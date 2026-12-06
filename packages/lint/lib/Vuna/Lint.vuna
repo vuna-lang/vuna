@@ -558,7 +558,7 @@ printDiff path oldSource newSource =
     cmd <- pure "diff -u '${oldPath}' '${newPath}' > '${outPath}' || true"
     _ <- fsWriteFile oldPath oldSource
     _ <- fsWriteFile newPath newSource
-    _ <- processRunIn "." ["sh", "-c", cmd]
+    _ <- childRunIn "." ["sh", "-c", cmd]
     exists <- fsFileExists outPath
     text <- if exists then fsReadFile outPath else pure ""
     msg <- pure (if text == "" then "" else "${text}\n")

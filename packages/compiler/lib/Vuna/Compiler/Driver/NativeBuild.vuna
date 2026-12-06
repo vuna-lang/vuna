@@ -34,5 +34,5 @@ buildNativeToDir ctx entry printResult outDir name =
         do
           _ <- fsWriteFile "${outDir}/build.sh" (nativeBuildScript name (firstOf p))
           _ <- ensureDirPath "${outDir}/bin"
-          code <- processRunIn outDir ["sh", "build.sh"]
+          code <- childRunIn outDir ["sh", "build.sh"]
           if code == 0 then pure (OkC 0) else pure (err "native link failed: `sh build.sh` exited ${strFromInt code} in ${outDir}")

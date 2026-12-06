@@ -347,7 +347,7 @@ runArgs more =
               toolError "未登记的 check：${join " " unknown}"
             else
               do
-                _ <- processRunIn reg.registryRoot ["mkdir", "-p", "${reg.registryRoot}/.ci/checks"]
+                _ <- childRunIn reg.registryRoot ["mkdir", "-p", "${reg.registryRoot}/.ci/checks"]
                 resolved <- resolveAll reg timeout names
                 case sequenceChecks resolved of
                   ErrC e => toolError (diagText e)
@@ -429,7 +429,7 @@ ensureDirs : Member nProcess ProcessOp r => String -> List Job -> Eff r Int
 ensureDirs _ [] = pure 0
 ensureDirs root (job :: rest) =
   do
-    _ <- processRunIn root ["mkdir", "-p", dirOf job.jobLog]
+    _ <- childRunIn root ["mkdir", "-p", dirOf job.jobLog]
     ensureDirs root rest
 
 -- | 内部：并行执行（`Par` 按 `jobs` 切块；每个 worker 在 `runProcessResult` 里收口
@@ -438,7 +438,7 @@ runJobs : Member nProcess ProcessOp r => Int -> String -> List Job -> Eff r (Lis
 runJobs jobs root jobList = Par.parMapEffWith jobs runProcessResult (runJobIn root) jobList
 
 runJobIn : String -> Job -> Eff [ProcessOp] Int
-runJobIn root job = processRunIn root (jobArgvOf job)
+runJobIn root job = childRunIn root (jobArgvOf job)
 
 jobArgvOf : Job -> List String
 jobArgvOf job = job.jobArgv

@@ -296,12 +296,12 @@
 每块一个 `spawn`，结果按输入顺序拼接；并行度收敛到 `1..min 32 parallelism n`，`k = 1` 时在调用
 线程顺序执行（不 spawn，也是 worker 内不要再并行的逃生口）。纯 body 用这三个；effectful body 用
 `parMapEff` / `parMapEffWith`，第一个参数是 worker 内的收口 runner `Eff r b -> Eff [] c`。
-每个宿主效应模块都有默认实例的闭合 runner：Console / Clock / Env / Args / Stdin / Tty / Exit 是
-`runConsoleEff` … `runExitEff : Eff [XOp] a -> Eff [] a`，Fs / Process / Net 是
+每个宿主效应模块都有默认实例的闭合 runner：Console / Clock / Env / Stdin / Tty 是
+`runConsoleEff` … `runTtyEff : Eff [XOp] a -> Eff [] a`，Fs / Process / Net 是
 `runFsResult` / `runProcessResult` / `runNetResult : Eff [XOp] a -> Eff [] (Result a)`
-（`Process` 的 `Exit` 在 runner 里仍是真实退出）。runner 在子线程里安装自己的 handler，
+（`Process` 的 `SelfExit` 在 runner 里仍是真实退出）。runner 在子线程里安装自己的 handler，
 父线程 handler 栈仍不继承；不提供取消；不可嵌套。夹具 `effect/common/106` 覆盖逐项
-读 → 算 → 写与失败收成 `Result`，`107` 覆盖 Console / Clock / Env / Args / Tty 的并行 runner，
+读 → 算 → 写与失败收成 `Result`，`107` 覆盖 Console / Clock / Env / Tty 的并行 runner，
 native `96` 与 ocaml `95` 分别覆盖 Process / Net 的 `Result` runner。
 
 **target 能力**：`Ir.RuntimeContract.irRtTargets` 是唯一判据。同步原语（Mutex / Condvar / Atomic）是
@@ -385,11 +385,9 @@ OCaml 端不需要额外链接库（`Domain` / `Mutex` / `Condition` / `Atomic` 
 | `Base.Effect.Fs` | `FsOp` | `fsReadFile` / `fsReadFileRange` / `fsWriteFile` / `fsWriteFileAtomic` / `fsReadDir` / `fsIsDirectory` / `fsMakeDir` / `fsRemoveFile` / `fsFileExists` / `fsFileMtime` / `fsFileSize` / `fsRemoveTree` / `fsRename` / `fsSymlink` / `fsMakeDirExclusive` | `@vuna@host@try*` + `@vuna@prim_eff_hostStatus` |
 | `Base.Effect.Clock` | `ClockOp` | `clockNow` / `clockSleepMicros` | `effTimeUs` / `@vuna@prim_eff_sleep` |
 | `Base.Effect.Env` | `EnvOp` | `envGetEnv` / `envGetCwd` / `envExecPath` / `envRealPath` | `@vuna@prim_eff_getenv` / `getcwd` / `execPath` / `realPath` |
-| `Base.Effect.Process` | `ProcessOp` | `processRunIn` / `processSpawn` / `processWait` / `processArgs` / `processExit` | `@vuna@prim_eff_runIn` / `spawn` / `wait` / `getArgs` / `exit`；宿主行变体 `@vuna@host@tryRunIn`、`@vuna@prim_eff_*_process_host` |
+| `Base.Effect.Process` | `ProcessOp` | `childRunIn` / `childSpawn` / `childWait` / `selfArgs` / `selfExit` | `@vuna@prim_eff_runIn` / `spawn` / `wait` / `getArgs` / `exit`；宿主行变体 `@vuna@host@tryRunIn`、`@vuna@prim_eff_*_process_host` |
 | `Base.Effect.Stdin` | `StdinOp` | `stdinReadLine`（`Maybe String`）/ `stdinReadBytes` | `@vuna@host@readLine` / `readBytes`；无 handler 行的库路径回落到 `@vuna@prim_eff_readLine` / `readBytes` |
-| `Base.Effect.Args` | `ArgsOp` | `argsGetArgs` | `@vuna@prim_eff_getArgs` |
 | `Base.Effect.Tty` | `TtyOp` | `ttyIsTty`（结果 `Bool`） | `@vuna@host@isTty`（wasm 恒 `False`） |
-| `Base.Effect.Exit` | `ExitOp` | `exitWith` | `@vuna@prim_eff_exit`（库路径）/ `@vuna@host@exitOp`（宿主行） |
 | `Base.Effect.Net` | `NetOp` | `netListen` / `netPort` / `netAccept` / `netRecv` / `netSend` / `netClose` / `netConnect`（含 `Within` 变体） | `@vuna@host@tryNet*` + `@vuna@prim_eff_hostStatus` |
 | （隐藏）`@vuna@Cell` | `Base.Container.MutRef` 句柄的内部表示 | — | `@vuna@prim_mrefNew` / `read` / `write`（由 `Base.Container.MutRef` 的 `newtype` 包住） |
 
@@ -427,7 +425,7 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 | --- | --- | --- |
 | `console` | `consolePrint` / `consoleEprint` | `@vuna@host@print`、`@vuna@prim_eff_eprint` |
 | `fs` | `fs*`（见上表） | `@vuna@host@try*` + `@vuna@prim_eff_hostStatus` |
-| `process` | `process*` / `exitWith` / `argsGetArgs` | `@vuna@prim_eff_{runIn,spawn,wait,getArgs,exit}`、`@vuna@host@tryRunIn`、`@vuna@prim_eff_{exit,getArgs}_process_host` |
+| `process` | `childRunIn` / `childSpawn` / `childWait` / `selfArgs` / `selfExit` | `@vuna@prim_eff_{runIn,spawn,wait,getArgs,exit}`、`@vuna@host@tryRunIn`、`@vuna@prim_eff_{exit,getArgs}_process_host` |
 | `env` | `envGetEnv` / `envGetCwd` / `envExecPath` / `envRealPath` | `@vuna@prim_eff_{getenv,getcwd,execPath,realPath}` |
 | `clock` | `clockNow` / `clockSleepMicros` | `effTimeUs`、`@vuna@prim_eff_sleep` |
 | `stdin` | `stdinReadLine` / `stdinReadBytes` | `@vuna@host@{readLine,readBytes}`、`@vuna@prim_eff_{readLine,readBytes}` |
@@ -465,12 +463,12 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 | `@vuna@prim_eff_getcwd` | 失败时返回 `"."` | `envGetCwd` |
 | `@vuna@prim_eff_execPath` | 先读 `/proc/self/exe`（**Linux 假设**），失败回落 `Sys.executable_name` | `envExecPath` |
 | `@vuna@prim_eff_realPath` | 解析符号链接与 `..`：OCaml 用 `Unix.realpath`，native 用 `readlink` 逐段展开（见下条）；**解析失败（不存在 / 无权限 / 链接成环）原样返回入参** | `envRealPath`；`Pkg.absolutePath` 折绝对后调它 |
-| `@vuna@prim_eff_getArgs` | 排除 `argv[0]` 的其余参数 | `argsGetArgs` |
-| `@vuna@prim_eff_exit` / `@vuna@host@exitOp` | 立即退出进程（执行即退出、**不返回**） | `exitWith` |
+| `@vuna@prim_eff_getArgs` | 排除 `argv[0]` 的其余参数 | `selfArgs` |
+| `@vuna@prim_eff_exit` | 立即退出进程（执行即退出、**不返回**） | `selfExit` |
 | `@vuna@prim_eff_sleep` | 阻塞 `Unix.sleepf (us / 1000000)`；`us <= 0` 立即返回 0（真实睡眠，非忙等） | `clockSleepMicros` |
 | `effTimeUs` | `Unix.gettimeofday` 换算微秒（可见内建，唯一例外） | `clockNow` |
-| `@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn` | 在给定目录执行 `sh` 命令并返回退出码（被信号终止给 255，同 `Sys.command`）；cwd 只切在子进程里（父进程 cwd 不动），目录不存在给状态槽 1、存在但不可进入给 2，都不 spawn、不打印。子进程登记在进程表里，父进程收到 TERM / HUP / QUIT / INT 时先收掉子进程再按原信号退出（INT 先发 INT，其余先发 TERM） | `processRunIn` |
-| `@vuna@prim_eff_spawn` / `wait` | 异步启动子进程（argv 列表，继承 stdio）返回 pid；等待返回退出码（signal/stopped 归 1）；同样登记在进程表里，随父进程的终止信号一起收掉 | `processSpawn` / `processWait` |
+| `@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn` | 在给定目录执行 `sh` 命令并返回退出码（被信号终止给 255，同 `Sys.command`）；cwd 只切在子进程里（父进程 cwd 不动），目录不存在给状态槽 1、存在但不可进入给 2，都不 spawn、不打印。子进程登记在进程表里，父进程收到 TERM / HUP / QUIT / INT 时先收掉子进程再按原信号退出（INT 先发 INT，其余先发 TERM） | `childRunIn` |
+| `@vuna@prim_eff_spawn` / `wait` | 异步启动子进程（argv 列表，继承 stdio）返回 pid；等待返回退出码（signal/stopped 归 1）；同样登记在进程表里，随父进程的终止信号一起收掉 | `childSpawn` / `childWait` |
 | `@vuna@host@tryNet*`（含 `Within`） | 失败写状态槽（1 = 对端关闭、2 = refused、3/7 = timeout、4 = closed、5 = addr-in-use、6 = bad-addr、8 = bad-handle、其它 = io）；`recv` 对端关闭是 `Nothing` | `net*`；base 抛 `NetErrorOp` |
 | `@vuna@prim_mrefNew` / `read` / `write` | `ref` / `!` / `:=`（命名可变单元，原地读写） | `Base.Effect.MutOpRef`（句柄由精化器合成） |
 | `@vuna@prim_eff_hostStatus` | 宿主 try 变体的失败码状态槽（0 = 成功；OCaml 用 Domain.DLS） | 仅 base 的 handler 读取 |

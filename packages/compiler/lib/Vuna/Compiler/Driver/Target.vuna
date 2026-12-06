@@ -131,7 +131,7 @@ isDurationTextGo (c :: rest) sawDigit sawDot =
 hasTimeoutCmd : Member nProcess ProcessOp r => Eff r Bool
 hasTimeoutCmd =
   do
-    code <- processRunIn "." ["sh", "-c", "command -v timeout >/dev/null 2>&1"]
+    code <- childRunIn "." ["sh", "-c", "command -v timeout >/dev/null 2>&1"]
     pure (code == 0)
 
 pluginTimedOutDiag : String -> String -> Diagnostic
@@ -175,7 +175,7 @@ runBackend target bin irText printResult outDir =
         pure (pluginRunArgv bin target outDir duration printResult)
       else
         pure (pluginArgv bin target outDir printResult)
-    code <- processRunIn "." argv
+    code <- childRunIn "." argv
     timedOut <- if hasTimeout then fsFileExists (pluginTimedOutPath outDir target) else pure False
     _ <- if timedOut then fsRemoveFile (pluginTimedOutPath outDir target) else pure 0
     hasDiag <- fsFileExists (diagPathOf outDir target)

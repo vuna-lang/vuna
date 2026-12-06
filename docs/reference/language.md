@@ -37,7 +37,7 @@
   `a == b` 与 `(==) a b` 同义，Int / String 上由内建实例特化，其它类型走 `Eq` / `Ord`
   字典。class 声明与实例的落点规则见 [operators.md](operators.md)；
 - 效果入口**只有 `Base.Effect.*` 的标签 + handler**（`consolePrint` / `fsReadFile` /
-  `envGetEnv` / `exitWith` …）：宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
+  `envGetEnv` / `selfExit` …）：宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
   （只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用）；`effTimeUs` 是唯一可见的
   效果内建（`Eff [] Int`）。没有 manifest 门控；见 [primitives.md](primitives.md) 的
   效果原语与宿主层一节；

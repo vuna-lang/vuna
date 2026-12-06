@@ -354,8 +354,8 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 | --- | --- | --- | --- |
 | stdout / stderr | console-backed，保留 UTF-8 分片 | `ConsoleOp` / `@vuna@prim_eff_print` | 支持 |
 | stdin | adapter-backed，默认 closed | `StdinOp` | 不支持（trap） |
-| args / env / initial cwd | 可配置；默认空快照 | `ArgsOp` / `EnvOp` | 支持；cwd 固定 `/`，env 可空 |
-| exit | cli/exit（`ComponentExit`） | `ExitOp` / `ProcessOp.Exit` | 支持 |
+| args / env / initial cwd | 可配置；默认空快照 | `ProcessOp.SelfArgs` / `EnvOp` | 支持；cwd 固定 `/`，env 可空 |
+| exit | cli/exit（`ComponentExit`） | `ProcessOp.SelfExit` | 支持 |
 | clocks | wall + monotonic + timer | `ClockOp.Now` / `SleepMicros` | `Now` 支持；`Sleep` trap |
 | random | `crypto.getRandomValues` | 无 | 未实现 |
 | filesystem | adapter + 显式 preopen；默认 ephemeral | `FsOp` / `@vuna@host@try*` | 核心支持；见 §8.2 |
@@ -366,7 +366,7 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 | TCP / UDP | 无 raw socket；仅 in-memory adapter | `NetOp` | 不支持（IR 校验拒绝） |
 | DNS | 需宿主 adapter | 无 | 非目标 |
 | terminal | adapter-backed；默认无资源 | `isTty` | 恒 `False` |
-| process spawn / exec | 无 | `ProcessOp.Spawn` / `Wait` / `RunIn` | 不支持（trap） |
+| process spawn / exec | 无 | `ProcessOp.ChildSpawn` / `ChildWait` / `ChildRunIn` | 不支持（trap） |
 | threads / signals | 无 | `Base.Thread` | 调度子集（spawn / join / detach / yield / id / parallelism）顺序退化；Mutex / Condvar / Atomic 与信号在 IR 校验拒绝 |
 
 ### 8.2 当前 wasm 多出来、已砍 / 降级的能力
@@ -392,7 +392,7 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 - **递归删除**：`RemoveTree` 在 guest 侧用 `fd_readdir` 逐条递归（深度上限 512，超出按
   `FsIo` 失败收口），文件与符号链接直接 unlink；宿主 `path_unlink_file` 用 `lstat` 判定，
   不跟随链接。
-- **进程**：`ProcessOp.Args` / `Exit` 可用（`Exit` 走 `proc_exit`）；`Spawn` / `Wait` /
+- **进程**：`ProcessOp.SelfArgs` / `SelfExit` 可用（`SelfExit` 走 `proc_exit`）；`ChildSpawn` / `ChildWait` /
   `RunIn` 运行期 trap。家族整体仍按不可用告警。
 - **stdin / raw 网络**：stdin 运行期 trap，raw 网络在 IR 校验阶段拒绝；浏览器默认 stdin
   closed，raw TCP/UDP/DNS 不暴露。
@@ -419,10 +419,10 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 | 纯计算、WasmGC 值、结构化比较 | 支持 | — |
 | `Eff` 的 handler | 全部走显式效应机器（`@ir@m@*`），宿主家族与用户/作用域 handler 同一套帧 | 产物默认引擎可跑；`bracket`/`finally` 的 cleanup 由机器弹帧前按深度执行 |
 | `FsOp` 核心（经 `@vuna@host@try*` + fd 3 preopen） | 支持 | 需 preopen + mutate 权限；失败经 errno 走 `FsOp` 错误通道 |
-| `ConsoleOp` / `ExitOp` / `ArgsOp` / `EnvOp` | 支持 | `getcwd` 恒 `/`、`execPath` 空串、`realPath` 恒等、`isTty` 恒 `False` |
+| `ConsoleOp` / `ProcessOp` / `EnvOp` | 支持 | `getcwd` 恒 `/`、`execPath` 空串、`realPath` 恒等、`isTty` 恒 `False` |
 | `ClockOp.Now` | 支持 | monotonic clock |
 | `ClockOp.SleepMicros` | 不支持 | 运行期 trap（浏览器不能阻塞事件循环） |
-| `ProcessOp` | 部分 | `Args` / `Exit` 可用；`Spawn` / `Wait` / `RunIn` trap；家族告警 |
+| `ProcessOp` | 部分 | `SelfArgs` / `SelfExit` 可用；`ChildSpawn` / `ChildWait` / `ChildRunIn` trap；家族告警 |
 | `StdinOp` | 不支持 | 构建期告警；执行到叶子 trap（exit 2） |
 | `NetOp` | 不支持 | 构建期告警；raw socket 在 IR 校验阶段拒绝 |
 | `FsOp.Symlink` / `FsOp.FileMtime` / `FsOp.ReadFileRange` | 降级 | symlink 与 readFileRange trap；mtime 得 `Nothing` |
@@ -444,8 +444,8 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
   应用侧每多一个实参就多一次 `call $rt_apply`。零参 lambda 内联，不产生闭包。
 - 变体分支只按 tag 一次线性分派（不做多模式矩阵）；结构化比较的用户族也按声明序线性
   `ref.test`。
-- **进程派生**：WASI preview1 没有 `fork`/`exec`。任何调用 `processSpawn` /
-  `processWait` / `processRunIn` 的程序在 wasm 上以
+- **进程派生**：WASI preview1 没有 `fork`/`exec`。任何调用 `childSpawn` /
+  `childWait` / `childRunIn` 的程序在 wasm 上以
   `vuna: runtime error: wasm host operation is not implemented` 退出（exit 2）；
   文本格式的多包 workspace `check` 若走这个路径同样失败。可行替代：
   `--error-format json`（机器格式走进程内顺序检查）或按包单独 `check <pkg-dir>`。

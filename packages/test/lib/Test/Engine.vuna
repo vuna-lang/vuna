@@ -15,12 +15,10 @@ import Base.Data.Nat
 import Base.Data.Result
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Core
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp as EffMut
 import Base.Effect.Process as EffProcess
@@ -272,7 +270,7 @@ runBucketIO opts env all idx jobs =
       )
 
 -- | 内部：把标准行收成 `Eff []`。
-runRowPure : {a : Type} -> Eff (EffMut.MutOp :: Named "default" EffFs.FsOp :: Named "default" EffConsole.ConsoleOp :: Named "default" EffClock.ClockOp :: Named "default" EffEnv.EnvOp :: Named "default" EffProcess.ProcessOp :: Named "default" EffExit.ExitOp :: Named "default" EffArgs.ArgsOp :: Nil) a -> Eff [] (Result a)
+runRowPure : {a : Type} -> Eff (EffMut.MutOp :: Named "default" EffFs.FsOp :: Named "default" EffConsole.ConsoleOp :: Named "default" EffClock.ClockOp :: Named "default" EffEnv.EnvOp :: Named "default" EffProcess.ProcessOp :: Nil) a -> Eff [] (Result a)
 runRowPure comp = RowRun.runTestRow comp
 
 -- | 内部：行收口失败时给每个 case 记失败。

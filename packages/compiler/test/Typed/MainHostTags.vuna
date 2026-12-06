@@ -58,18 +58,12 @@ fsTag = "Base.Effect.Fs.FsOp"
 envTag : String
 envTag = "Base.Effect.Env.EnvOp"
 
-exitTag : String
-exitTag = "Base.Effect.Exit.ExitOp"
-
-argsTag : String
-argsTag = "Base.Effect.Args.ArgsOp"
-
 ttyTag : String
 ttyTag = "Base.Effect.Tty.TtyOp"
 
 -- 每个内建标签在 ocaml 上都必须满档；标签集必须与 `builtinEffects` 对齐（数量变化会提醒更新本表）。
 allTagsOcamlFull : Bool
-allTagsOcamlFull = allFull "ocaml" allTags && allBuiltinTags && length builtinEffects == 10
+allTagsOcamlFull = allFull "ocaml" allTags && allBuiltinTags && length builtinEffects == 8
 
 allTags : List String
 allTags = builtinEffectTags
@@ -159,7 +153,7 @@ customTag = "Base.Effect.Custom.CustomOp"
 -- （标签 × 三端 → full/partial/none）。`none` ⇔ `CapUnavailable`，其余（含 partial）⇔ 可用。
 -- 这条把「新增家族只补了一张表」变成测试失败，而不是靠注释提醒。
 capabilityTableMatchesHostSupport : Bool
-capabilityTableMatchesHostSupport = allAgree builtinEffectTags && length builtinEffects == 10
+capabilityTableMatchesHostSupport = allAgree builtinEffectTags && length builtinEffects == 8
 
 allAgree : List String -> Bool
 allAgree [] = True
@@ -190,10 +184,10 @@ capWasmProcessWarn : Bool
 capWasmProcessWarn = warnOnce "wasm" processTag
 
 nativeCleanTags : List String
-nativeCleanTags = [consoleTag, fsTag, clockTag, envTag, processTag, exitTag, argsTag, ttyTag]
+nativeCleanTags = [consoleTag, fsTag, clockTag, envTag, processTag, ttyTag]
 
 wasmCleanTags : List String
-wasmCleanTags = [consoleTag, fsTag, clockTag, envTag, exitTag, argsTag, ttyTag]
+wasmCleanTags = [consoleTag, fsTag, clockTag, envTag, ttyTag]
 
 wasmCleanOk : Bool
 wasmCleanOk = length (rowCapabilityWarnings "wasm" wasmCleanTags) == 0

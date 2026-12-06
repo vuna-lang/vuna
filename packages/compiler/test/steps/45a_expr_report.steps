@@ -28,7 +28,7 @@ out-contains: at app/Main.vuna:5:
 out-not-contains: app/Main.vuna:4
 
 # 动作 main：宿主 handler 链里的除法仍带精确表达式位置，且不改变 handler 行为。
-run: sh -c 'printf "import Base.Effect.Core as Eff\nimport Base.Effect.Console\nimport Base.Effect.Exit\n\nmain : Eff [ConsoleOp, ExitOp] Int\nmain = do\n  consolePrint \"exprloc-start\\\\n\"\n  exitWith (10 / 0)\n" >"$TMPDIR/exprloc/app/Main.vuna"'
+run: sh -c 'printf "import Base.Effect.Core as Eff\nimport Base.Effect.Console\nimport Base.Effect.Process\n\nmain : Eff [ConsoleOp, ProcessOp] Int\nmain = do\n  consolePrint \"exprloc-start\\\\n\"\n  selfExit (10 / 0)\n" >"$TMPDIR/exprloc/app/Main.vuna"'
 run: "$VUNA" pack --out "$TMPDIR/exprloc-out" "$TMPDIR/exprloc" 2>&1
 run: sh -c '"$TMPDIR/exprloc-out/bin/exprloc" 2>&1'
 exit: 2

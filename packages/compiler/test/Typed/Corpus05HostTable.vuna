@@ -85,8 +85,6 @@ score =
     + bit (sendKeyIs "fs-error" "Base.Effect.Fs.fsErrorText")
     + bit (directKeyIs "Base.Effect.Clock.runClockHost" "clock")
     + bit (directKeyIs "Base.Effect.Env.runEnvHost" "env")
-    + bit (directKeyIs "Base.Effect.Args.runArgsHost" "args")
-    + bit (directKeyIs "Base.Effect.Exit.runExitHost" "exit")
     + bit (directKeyIs "Base.Effect.Stdin.runStdinHost" "stdin")
     + bit (handledOnly "Base.Effect.Process.runProcessHost")
     + bit (handledOnly "Base.Effect.Process.runProcessErrorHost")
@@ -112,4 +110,4 @@ score =
     + bit (hostEffOnly "@vuna@prim_eff_getenv") + bit (not (hostEffOnly "@vuna@prim_mrefRead"))
 
 export cases : List Case
-cases = [caseOf "05_host_table" (check (expectEq "score" "33" (strFromInt score)))]
+cases = [caseOf "05_host_table" (check (expectEq "score" "31" (strFromInt score)))]

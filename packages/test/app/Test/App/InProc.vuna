@@ -34,11 +34,9 @@ import Test.App.Pipeline.Session
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Clock as EffClock
-import Base.Effect.Args as EffArgs
 
 -- | 诊断上限：与 `CliOpts` 默认 `optMaxErrors = 20` 一致（`takeDiags` 同语义）。
 diagCap : Int
@@ -164,7 +162,7 @@ pathExistsFileEff path =
 --
 -- `checkFileSessionedTracked` 额外报告是否命中会话：回归用例要求覆盖会话面时用它，
 -- 因为全量回退会给出同样诊断、把「会话漏报」的回归掩盖掉。
-export checkFileSessionedTracked : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Bool, Check (List Diagnostic))
+export checkFileSessionedTracked : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Bool, Check (List Diagnostic))
 checkFileSessionedTracked sess base source =
   do
     probed <- sessionCheckSample sess base source
@@ -179,7 +177,7 @@ checkFileSessionedTracked sess base source =
           Nothing => pure (True, OkC sample.csDiags)
 
 -- | 会话优先的 check（只看诊断，见 `checkFileSessionedTracked`）。
-export checkFileSessioned : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check (List Diagnostic))
+export checkFileSessioned : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check (List Diagnostic))
 checkFileSessioned sess base source =
   do
     tracked <- checkFileSessionedTracked sess base source
@@ -187,7 +185,7 @@ checkFileSessioned sess base source =
 
 -- | 会话优先的 interp：增量会话命中就用求值展示文本，返回 `Nothing` 时退回全量
 -- `interpFile`。
-export interpFileSessioned : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check String)
+export interpFileSessioned : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Check String)
 interpFileSessioned sess base source =
   do
     probed <- sessionEvalSample sess base source

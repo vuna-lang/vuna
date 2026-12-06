@@ -31,10 +31,8 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Process as EffProcess
 
 -- | 地址校验（CLI 层）：只接受 `unix:PATH` 或 `tcp:127.0.0.1:PORT`，其余给带说明的错误。
@@ -84,7 +82,7 @@ data FeedResult : Type where
   FeedExit : FeedResult
 
 -- | 内部：把多行依次喂给 `inputStep`；`:q` / `:quit` 直接返回 `FeedExit`。
-feedLines : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> List String -> Eff r FeedResult
+feedLines : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> List String -> Eff r FeedResult
 feedLines st [] = pure (FeedContinue st)
 feedLines st (line :: rest) =
   do
@@ -95,7 +93,7 @@ feedLines st (line :: rest) =
 
 -- | 内部：处理 `eval`——code（必需，字符串）+ close（可选，默认 true）。返回
 -- (是否结束进程, (新状态, 响应帧))；`status` 为 `ok` / `incomplete` / `exit`。
-evalRequest : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> ReplState -> Eff r (Bool, ReplState, List Json)
+evalRequest : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> ReplState -> Eff r (Bool, ReplState, List Json)
 evalRequest msg st =
   case jsonGetIn ["params", "code"] msg >>= jsonAsStr of
     Nothing =>
@@ -134,13 +132,13 @@ pingRequest msg st =
 
 -- | 内部：请求分发——`eval` / `ping` / `shutdown`；未知方法回 `-32601`（不结束进程），
 -- 缺 `method` 回 `-32600`。
-handleRequest : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> ReplState -> Eff r (Bool, ReplState, List Json)
+handleRequest : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> ReplState -> Eff r (Bool, ReplState, List Json)
 handleRequest msg st =
   MutBuffer.withMutBuffer
     (\out => MutBuffer.withMutBuffer (\err => handleRequestCore msg (withSinks st (Just out) (Just err))))
 
 -- | 内部：请求本体——在本次请求的两个输出单元作用域里跑（`evalRequest` 收尾时读出）。
-handleRequestCore : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> ReplState -> Eff r (Bool, ReplState, List Json)
+handleRequestCore : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> ReplState -> Eff r (Bool, ReplState, List Json)
 handleRequestCore msg st =
   case methodOf msg of
     Nothing => pure (False, st, [responseErr (idOf msg) errInvalidRequest "missing method"])
@@ -161,7 +159,7 @@ listeningText addr h =
 
 -- | CLI 入口：起会话 → 监听 `addr` → 打印一行 `listening <地址>` → accept 循环。会话初始化失败
 -- 写 stderr 并给退出码 2。
-export runReplServer : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nNet NetOp r => PackageContext -> ReplStart -> String -> Eff r Int
+export runReplServer : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nNet NetOp r => PackageContext -> ReplStart -> String -> Eff r Int
 runReplServer ctx start addr =
   do
     session <- startReplSession ctx start True
@@ -184,7 +182,7 @@ serverFuelBound = 1073741824
 -- | 内部：accept 循环——每个连接跑一次 `serveConnection` 再关连接；退出请求则关监听
 -- （`unix:` 的 socket 路径随监听句柄关闭由运行时清理）并返回 0，对端关闭 / 致命错误则记录后
 -- 继续 accept。
-acceptLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nNet NetOp r => Int -> String -> Int -> ReplState -> Eff r Int
+acceptLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nNet NetOp r => Int -> String -> Int -> ReplState -> Eff r Int
 acceptLoop fuel addr h st =
   if fuel <= 0 then
     pure 0

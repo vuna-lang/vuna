@@ -40,8 +40,6 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Host
-import Base.Effect.Args as EffArgs
-import Base.Effect.Exit as EffExit
 import Base.Effect.Tty as EffTty
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
@@ -69,7 +67,7 @@ compilerUsage prog = "usage:\n${compilerUsageLines prog}"
 
 -- 效果辅助：`Base.Walk.mapEff`（工具链共用一份）。
 -- | CLI 辅助：runCompilerCli（参数/退出码约定见 tooling.md）。
-export runCompilerCli : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => List String -> Eff r Int
+export runCompilerCli : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => List String -> Eff r Int
 runCompilerCli args = runCompilerCliFor "vuna" args
 
 -- CLI 选项集中状态：入口构造一次，命令链显式传递（没有 ambient 存储）。
@@ -533,7 +531,7 @@ stripDiagFormatGo (arg :: rest) acc found =
     stripDiagFormatGo rest (arg :: acc) found
 
 -- | 编译器 CLI 入口：剥离诊断参数后分发。
-export runCompilerCliFor : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => String -> List String -> Eff r Int
+export runCompilerCliFor : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => String -> List String -> Eff r Int
 runCompilerCliFor prog args =
   do
     tty <- ttyIsTty
@@ -598,7 +596,7 @@ stripMaxErrorsGo (arg :: rest) acc n =
     stripMaxErrorsGo rest (arg :: acc) n
 
 -- | 编译器 CLI 子命令分发。
-runCompilerCliFor1 : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+runCompilerCliFor1 : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
 runCompilerCliFor1 prog args o =
   case args of
     [] => withOpts o (usageErr prog)
@@ -914,7 +912,7 @@ compilePkgDir printResult dir outDir o =
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）
 -- ---------------------------------------------------------------
 -- | CLI 辅助：checkArgs（参数/退出码约定见 tooling.md）。
-checkArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+checkArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
 checkArgs prog [] o = withOpts o (usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
 checkArgs prog ("--explain" :: rest) o = checkArgs prog rest (markExplain o)
@@ -932,7 +930,7 @@ checkArgs prog (arg :: rest) o =
       _ => withOpts o (usageErr prog)
 
 -- | CLI 辅助：checkEmit（参数/退出码约定见 tooling.md）。
-checkEmit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> CliOpts -> Eff r (Int, CliOpts)
+checkEmit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> CliOpts -> Eff r (Int, CliOpts)
 checkEmit path o =
   do
     exists <- fsFileExists path
@@ -943,7 +941,7 @@ checkEmit path o =
     else
       withOpts o (dtPathErr path)
 
-checkPkgDir : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> CliOpts -> Eff r (Int, CliOpts)
+checkPkgDir : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> CliOpts -> Eff r (Int, CliOpts)
 checkPkgDir dir o =
   do
     pkgsR <- workspacePackages dir
@@ -993,7 +991,7 @@ checkSpawnArgs o dir =
 isMachineFormat : String -> Bool
 isMachineFormat f = f == "json" || f == "sarif"
 
-checkPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkPackages [] code o = pure (code, o)
 checkPackages [pkg] code o = checkPackageSeq pkg code o
 -- 成员在父进程内逐个检查，诊断进同一个 optSarifItems，stdout 只在最后的
@@ -1013,7 +1011,7 @@ checkPackages pkgs code o =
 -- 为什么分层而不是一次全起：成员的 check 只有在「全部依赖包接口已落盘」时才走摘要路径
 -- （`summaryCheckExeParts` 的 `depIfacesOf`）；缺一个兄弟包接口就退回整闭包全量
 -- （`cache-path=full`），同一份编译器源码被精化多次。分层后同层仍并行，跨层等接口。
-checkPackagesSpawn : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPackagesSpawn : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkPackagesSpawn [] code o = pure (code, o)
 checkPackagesSpawn pkgs code o =
   do
@@ -1033,13 +1031,13 @@ memberCycleError o =
     pure (2, o)
 
 -- 成员依赖图按层调度：层内并行，跨层等接口。图成环 / 没有可运行层 ⇒ 显式错误。
-checkMemberLayers : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkMemberLayers : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkMemberLayers members code o =
   case topoLayers packageNameOf packageDepsOf members of
     ErrC _ => memberCycleError o
     OkC layers => runMemberLayers layers code o
 
-runMemberLayers : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List (List Package) -> Int -> CliOpts -> Eff r (Int, CliOpts)
+runMemberLayers : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List (List Package) -> Int -> CliOpts -> Eff r (Int, CliOpts)
 runMemberLayers [] code o = pure (code, o)
 runMemberLayers (layer :: rest) code o =
   do
@@ -1053,7 +1051,7 @@ packageDepsOf : Package -> List String
 packageDepsOf p = map packageName p.packageDependencies
 
 -- 依赖的成员包是否都已检查完；不在成员列表里的依赖（外部路径）视为已满足。
-checkMembersParallel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkMembersParallel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkMembersParallel [] code o = pure (code, o)
 checkMembersParallel members code o =
   do
@@ -1061,14 +1059,14 @@ checkMembersParallel members code o =
       mapEff (
           \pkg =>
             do
-              pid <- processSpawn (checkSpawnArgs o (packageDir pkg))
+              pid <- childSpawn (checkSpawnArgs o (packageDir pkg))
               pure (pkg, pid)
         ) members
-    codes <- mapEff (\pr => processWait (secondOf pr)) started
+    codes <- mapEff (\pr => childWait (secondOf pr)) started
     pure (countFailures code codes, o)
 
 -- 机器格式的工作区检查：父进程内顺序检查每个包，共享同一份 CliOpts/SARIF 收集器。
-checkPkgsInProcess : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPkgsInProcess : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkPkgsInProcess [] code o = pure (code, o)
 checkPkgsInProcess (pkg :: rest) code o =
   do
@@ -1080,7 +1078,7 @@ checkPkgsInProcess (pkg :: rest) code o =
 isWorkspaceRoot : Package -> Bool
 isWorkspaceRoot pkg = pkg.packageManifest.manifestIsWorkspace
 
-checkRootsSeq : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkRootsSeq : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkRootsSeq [] code o = pure (code, o)
 checkRootsSeq (pkg :: rest) code o =
   do
@@ -1089,7 +1087,7 @@ checkRootsSeq (pkg :: rest) code o =
       code1 = firstOf r
     in if o.optFailFast && code1 /= 0 then pure (code1, secondOf r) else checkRootsSeq rest code1 (secondOf r)
 
-checkPackageSeq : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageSeq : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 checkPackageSeq pkg code o =
   let
     o1 = applyDiagConfig (Just pkg) o
@@ -1353,7 +1351,7 @@ finishPackageWarnings pkg ws o =
 checkFixPasses : Int
 checkFixPasses = 8
 
-checkPackageWithFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CheckScopes -> CliOpts -> Int -> Eff r (Int, CliOpts)
+checkPackageWithFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Bool -> CheckScopes -> CliOpts -> Int -> Eff r (Int, CliOpts)
 checkPackageWithFixes pkg wantWarnings scopes o passes =
   do
     r <- checkPackage o.optRelease (wantWarnings || o.optFix) scopes pkg
@@ -1440,7 +1438,7 @@ effectiveCheckScopes pkg o =
         hasLib <- packageHasLibSurface pkg
         pure (if hasLib then checkScopesLib else checkScopesApp)
 
-checkPackageCode : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
+checkPackageCode : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Bool -> CliOpts -> Eff r (Int, CliOpts)
 checkPackageCode pkg wantWarnings o =
   do
     scopes <- effectiveCheckScopes pkg o
@@ -1586,10 +1584,10 @@ handleEntryCheckError ctx path o e =
 -- build meta（同哈希跳过）见 Vuna.Compiler.Driver.Compile。
 -- ---------------------------------------------------------------
 -- | CLI 辅助：buildArgs（参数/退出码约定见 tooling.md）。
-buildArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+buildArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
 buildArgs prog args o = buildParse prog False Nothing Nothing Nothing args o
 
-buildParse : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> Bool -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+buildParse : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff r (Int, CliOpts)
 buildParse prog noCompile out dir pkg args o =
   case args of
     [] => buildRun noCompile (defaultDir dir) out pkg o
@@ -1639,7 +1637,7 @@ buildParse prog noCompile out dir pkg args o =
           Nothing => buildParse prog noCompile out (Just arg) pkg rest o
           Just _ => withOpts o (usageErr prog)
 
-buildRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> String -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
+buildRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> String -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
 buildRun noCompile dir outM pkgM o =
   do
     workspaceR <- loadWorkspace dir
@@ -1689,7 +1687,7 @@ findPackageByName name (pkg :: rest) =
   if packageName pkg == name then Just pkg else findPackageByName name rest
 
 -- | CLI 辅助：buildTargets（参数/退出码约定见 tooling.md）。
-buildTargets : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+buildTargets : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
 buildTargets noCompile multiOut outM [] code o = pure (code, o)
 buildTargets noCompile multiOut outM (pkg :: rest) code o =
   do
@@ -1753,7 +1751,7 @@ buildBackendOne ctx target noCompile multiOut outM pkg o =
             else
               do
                 _ <- if isNative then ensureDirPath "${outDir}/bin" else pure 0
-                c <- processRunIn outDir ["sh", "build.sh"]
+                c <- childRunIn outDir ["sh", "build.sh"]
                 if c == 0 then
                   do
                     _ <- consolePrint "wrote ${artifactPath}\n"
@@ -1765,7 +1763,7 @@ buildBackendOne ctx target noCompile multiOut outM pkg o =
           if code == 0 then finishWarningsDir (secondOf p) o outDir 0 else pure (1, o)
 
 -- | OCaml 目标的 build：`--no-compile` 只 codegen；否则按 meta 判新后 codegen + 链接。
-buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOcamlOne ctx noCompile multiOut outM pkg o =
   let
     name = packageName pkg
@@ -1811,7 +1809,7 @@ buildOcamlOne ctx noCompile multiOut outM pkg o =
               pure (0, o)
 
 -- | 单包 build 入口：`--explain` 先打印包结构，再按 `--target` 分发。
-buildOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOne noCompile multiOut outM pkg o =
   if o.optExplain then
     do
@@ -1820,7 +1818,7 @@ buildOne noCompile multiOut outM pkg o =
   else
     buildOneGo noCompile multiOut outM pkg o
 
-buildOneGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOneGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
 buildOneGo noCompile multiOut outM pkg o =
   do
     ctxR <- appContextEff o.optRelease pkg

@@ -69,15 +69,13 @@
 | `Base.Effect.Console` | console 标签 `ConsoleOp`（实例名并进标签，如 `ConsoleOp@mock`/`ConsoleOp@real`）：`Print`/`EPrint`；`consolePrint`（结果 `Nat`）/`consoleEprint`（仍 `Int`）/`handleConsole`/`runConsoleHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_print`/`@vuna@prim_eff_eprint`，`Print` 在 result 族转 `Nat`）；`runConsoleEff` 把默认 console 行收成 `Eff []`（worker / 子计算用） |
 | `Base.Effect.Clock` | clock 标签 `ClockOp`：`Now`（微秒）/`SleepMicros`；`clockNow`/`clockSleepMicros`/`handleClock`/`runClockHost`（entry 预装的真实 handler，用 `effTimeUs` 与原生 `@vuna@prim_eff_sleep`）；`runClockEff` 把默认 clock 行收成 `Eff []`（worker / 子计算用） |
 | `Base.Effect.Env` | env 标签 `EnvOp`：`GetEnv`/`GetCwd`/`ExecPath`/`RealPath`；`envGetEnv`/`envGetEnvNonEmpty`（未设置或空串 ⇒ `Nothing`）/`envGetCwd`/`envExecPath`/`envRealPath`（符号链接与 `..` 都展开，失败原样返回入参）/`handleEnv`/`runEnvHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_getenv`/`@vuna@prim_eff_getcwd`/`@vuna@prim_eff_execPath`/`@vuna@prim_eff_realPath`）；`runEnvEff` 把默认 env 行收成 `Eff []`（worker / 子计算用） |
-| `Base.Effect.Args` | 参数标签 `ArgsOp`：`GetArgs`；`argsGetArgs`/`handleArgs`/`runArgsHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_getArgs`）；`runArgsEff` 把默认 args 行收成 `Eff []`（worker / 子计算用） |
 | `Base.Effect.Tty` | 终端元数据标签 `TtyOp`：`IsTty`（stdout 是否连接终端，结果 `Bool`）；`ttyIsTty`/`handleTty`/`runTtyHost`（entry 预装的真实 handler，用 `@vuna@host@isTty`；wasm 的 WASI preview1 没有 isatty，恒 `False`）；`runTtyEff` 把默认 tty 行收成 `Eff []`（worker / 子计算用）；诊断格式的默认值依赖它 |
 | `Base.Effect.Stdin` | 标准输入标签 `StdinOp`：`ReadLine`/`ReadBytes`；`stdinReadLine`/`stdinReadBytes`（返回 `Maybe String`，EOF = `Nothing`）/`handleStdin`/`runStdinHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_readLine`/`@vuna@prim_eff_readBytes`）；`runStdinEff` 把默认 stdin 行收成 `Eff []`（worker / 子计算用） |
-| `Base.Effect.Exit` | 退出标签：`ExitWith`；`exitWith`/`handleExit`/`runExitHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_exit`）；`runExitEff` 把默认 exit 行收成 `Eff []`（worker / 子计算用；`ExitWith` 仍立即结束进程） |
-| `Base.Effect.Process` | process 标签（命名实例，如 `"mock"`/`"real"`）：`Args`/`Exit`/`RunIn`；`processArgs`/`processExit`/`processRunIn`/`handleProcess`/`handleProcessHostWith`（自定义 `onExit` 的宿主 handler）/`runProcessHost`（entry 预装：`Exit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`（`ProcessError`，`processErrorText` 渲染），`runProcessError n` 收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`Exit` 仍真实退出），entry 预装的 `runProcessErrorHost` 打印 `vuna: process: …` 并 exit 1；**子进程非零退出码仍是值** |
+| `Base.Effect.Process` | process 标签 `ProcessOp`（`Self*` 当前进程、`Child*` 子进程）：`SelfArgs`/`SelfExit`/`ChildRunIn`/`ChildSpawn`/`ChildWait`；`selfArgs`/`selfExit`/`childRunIn`/`childSpawn`/`childWait`/`handleProcess`/`handleProcessHostWith`（观察 `SelfExit`）/`runProcessHost`（entry 预装：`SelfExit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`（`ProcessError`，`processErrorText` 渲染），`runProcessError n` 收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`SelfExit` 仍真实退出），entry 预装的 `runProcessErrorHost` 打印 `vuna: process: …` 并 exit 1；**子进程非零退出码仍是值** |
 | `Base.Data` | 数据门面：扁平重导出 元组（`Tuple2`..`Tuple8`）/ `TupleOps` / `Bool` / `List` / `Maybe` / `Result` / `String` / `Unit` / `Fin` / `Vec` / `Nat` / `Int` / `Float` / `Bits` / `Sort` / `Log`；也可写路径（`import Base.Data.List as List`）。叶子模块本身不跨包导出 |
 | `Base.Class` | class 门面：扁平重导出 `Eq` / `Ord` / `Show` / `Interp` / `Hashable` / `Monoid` / `Foldable` / `Traversable` / `Monad`（含 `Applicative` / `Functor`）/ `Record`（含 `Field`）/ `Num` / `Neg` / `FromInt` / `FromString` / `Convert`（含 `ConvertMaybe`）；也可写路径（`import Base.Class.Monad as Monad`） |
 | `Base.Container` | 容器门面（只提供路径）：`import Base.Container.HashMap as HashMap` / `...HashSet` / `...TreeMap` / `...TreeSet` / `...Queue` / `...PriorityQueue` / `...Array` / `...Region` / `...Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
-| `Base.Effect` | 效应门面（只提供路径）：`Core`（运行时核心）/ `CoreApi`（类型面）/ `State` / `Reader` / `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Args` / `Stdin` / `Exit` / `Net` / `Process`，以及 `Pure` 子树 |
+| `Base.Effect` | 效应门面（只提供路径）：`Core`（运行时核心）/ `CoreApi`（类型面）/ `State` / `Reader` / `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Stdin` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler）：`Base.Effect.Pure.State` / `Reader` / `Error` |
 | `Base` | 包门面：整模块重导出核心模块（含 `Base.Data.Nat` / `Base.Class.Num` / `Base.Data.Unit` / `Base.Class.Applicative`(经 Monad) / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`；不含 `Vec` / `Fin` 与哈希容器；`import Base` 即可用） |
 | `Prelude` | 顶层模块（`packages/base/lib/Prelude.vuna`）：重导出 `Base.Data.Tuple` / `Base.Data.Tuple.Ops` / `Base.Data.Function` / `Base.Data.Bool` / `Base.Class.Eq` / `Base.Class.Ord` / `Base.Class.Num` / `Base.Class.Show` / `Base.Class.Template` / `Base.Data.List` / `Base.Data.Maybe` / `Base.Data.Result` / `Base.Data.String` / `Base.Class.Monad`（含 `Applicative`）/ `Base.Data.Unit` / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`，按包上下文自动导入（规则见下节「Prelude 自动导入」；`[package]` 的 `implicit-prelude = false` 可关闭本包模块的注入）；显式 `import` 时不再重复注入；**不导出也不 import** `Base.Effect.Core`（效果 API 全需显式 import）与 `Base.Data.Nat` |
@@ -100,7 +98,7 @@ packages/base/lib/
               Functor,Applicative,Monad,Record,Field,Num,Neg,FromInt,FromString,Convert}.vuna
   Base/Container/{HashMap,HashSet,TreeMap,TreeSet,Queue,PriorityQueue,Array,ArrayCore,Region}.vuna
   Base/Effect/{Core,CoreApi,State,Reader,Error,ScopedError,Ref,Fs,Console,Clock,
-               Env,Args,Stdin,Exit,Net,Process}.vuna
+               Env,Stdin,Net,Process}.vuna
   Base/Effect/Pure.vuna      Base/Effect/Pure/{State,Reader,Error}.vuna
   Base/Internal/Operator.vuna
 ```
@@ -220,7 +218,7 @@ packages/base/lib/
   `Eq Bool` / `Ord Bool` 用模式匹配穷尽（不依赖 `==` / `<`，避免实例体自引用）。
 - **效果单表**：宿主层是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []`，外加可见的
   `effTimeUs`），只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用；用户面只有
-  `Base.Effect.Core.*` 标签 + handler（`consolePrint` / `fsReadFile` / `exitWith` …），没有别名模块。
+  `Base.Effect.Core.*` 标签 + handler（`consolePrint` / `fsReadFile` / `selfExit` …），没有别名模块。
   `prim_*`（纯原语）对任何包可见，没有 manifest 能力/特权声明。
   动作只在 `main` 执行（钩子 `dtp_sched_main (fun () -> runPure v_main)`）；`runPure` 是
   唯一 main 执行入口。Int/Nat 归一化只在 handler 的 result 族。
@@ -280,7 +278,7 @@ packages/base/lib/
   **效应标签在库层**：`Base.Effect.Fs` 是完整 fs 面并带命名实例（`Named "mock" FsOp` / `Named "real" FsOp`），
   `Base.Effect.Console` / `Base.Effect.Clock` / `Base.Effect.Env` / `Base.Effect.Process` 是命名实例 + 宿主 handler，宿主 handler
   内部直调隐藏原语 `@vuna@prim_eff_*`；原生 `@vuna@prim_eff_sleep`（`Base.Effect.Clock` 的 `SleepMicros` 用它）、可控
-  `Exit`（`handleProcessHostWith`/`…Observed`）与工具链一条 console 路径（`vuna version`）都在；
+  `SelfExit`（`handleProcessHostWith`/`…Observed`）与工具链一条 console 路径（`vuna version`）都在；
   见 [effects.md](effects.md) §8.6；
 - 抽象类型（`HashMap`、`HashSet`）跨包不可构造、不可模式匹配，只能经 API 使用；
 - **`Applicative` 有 `pure` / `ap` / `liftA2` 三个方法**（vuna 无 default method，实例

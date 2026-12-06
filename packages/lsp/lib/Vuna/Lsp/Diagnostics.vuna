@@ -53,10 +53,8 @@ import Vuna.Lint.Rules
 import Vuna.Lsp.Protocol
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Process as EffProcess
 import Obs as Obs
 import Vuna.Compiler.Elab.Driver
@@ -456,7 +454,7 @@ isCleanModule session name = memName name (map msNameOf session.dcClean)
 
 -- | 内部：单文件增量精化（会话可用）——依赖接口 + 本包干净模块预置，只精化当前 buffer；
 -- `applied = False` 表示安全阀判定不适用，调用方应回退全量。
-incrementalCheckedOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Bool -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+incrementalCheckedOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> ToolContext -> String -> String -> Maybe String -> List Import -> Bool -> Eff r (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 incrementalCheckedOf session tool label text _modName imports needPkg =
   let
     cleanNeeded = cleanNeededOf session tool imports
@@ -471,7 +469,7 @@ incrementalCheckedOf session tool label text _modName imports needPkg =
 
 -- | 内部：增量精化入口。返回（新会话,（错误, 警告））；会话为 `Nothing` 表示增量不适用、
 -- 调用方应回退全量。成功时把本次 termAux 缓存进会话，并在 buffer == 磁盘时写回模块接口。
-checkIncremental : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => DiagCache -> String -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
+checkIncremental : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> String -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
 checkIncremental session label text modName imports =
   case session.dcTool of
     Nothing => pure (Nothing, [], [])
@@ -508,7 +506,7 @@ sessionForFull Nothing ctx label =
 
 -- | 内部：全量精化的精简入口（`dtCheckSourceChecked` 需要包上下文），成功后写回当前模块接口。
 -- 返回（会话,（错误, 警告））；原来没有缓存时仍返回 `Nothing`，避免把无接口会话带进后续请求。
-checkFullWith : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Maybe DiagCache -> PackageContext -> String -> String -> Maybe String -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
+checkFullWith : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe DiagCache -> PackageContext -> String -> String -> Maybe String -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
 checkFullWith cache ctx label text modName =
   do
     checkedR <- dtCheckSourceChecked ctx label text
@@ -588,7 +586,7 @@ findingDiagJson f =
 -- 一次请求的完整诊断链
 -- ---------------------------------------------------------------
 -- | 内部：DT 诊断——会话可用时走单文件增量精化，否则回退全量（诊断语义不变）。
-checkDiagnostics : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Maybe DiagCache -> String -> PackageContext -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
+checkDiagnostics : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe DiagCache -> String -> PackageContext -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache, List Diagnostic, List Diagnostic)
 checkDiagnostics cache label ctx text modName imports =
   do
     session <- usableSession cache ctx label text modName imports
@@ -603,7 +601,7 @@ checkDiagnostics cache label ctx text modName imports =
 
 -- | 一次诊断请求：URI + buffer 文本 → （新缓存,（路径标签, 诊断列表））。
 -- 发布链路与代码动作链路共用这一份结果（`UN_UnusedImport` 也在其中）。
-export diagnosticsForCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, String, List Diagnostic)
+export diagnosticsForCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, String, List Diagnostic)
 diagnosticsForCached cache uri text =
   do
     ctxR <- contextForDoc uri
@@ -798,7 +796,7 @@ publishDiagnostics uri version text diags =
     (JObj [("uri", JStr uri), ("version", JNum version), ("diagnostics", JArr jsonDiags)])
 
 -- | 一次请求的完整发布帧 + 更新后的会话缓存（LSP 门面持有缓存，跨请求复用）。
-export publishDiagnosticsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Maybe DiagCache -> String -> Int -> String -> Eff r (Maybe DiagCache, Json)
+export publishDiagnosticsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe DiagCache -> String -> Int -> String -> Eff r (Maybe DiagCache, Json)
 publishDiagnosticsCached cache uri version text =
   do
     result <- diagnosticsForCached cache uri text
@@ -810,7 +808,7 @@ export publishDiagnosticsEmpty : String -> Int -> Json
 publishDiagnosticsEmpty uri version = publishDiagnostics uri version "" []
 
 -- | 无会话的便捷入口（测试 / 一次性请求）：内部从 `Nothing` 缓存起链，只返回发布帧。
-export publishDiagnosticsFor : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> Int -> String -> Eff r Json
+export publishDiagnosticsFor : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Int -> String -> Eff r Json
 publishDiagnosticsFor uri version text =
   do
     result <- publishDiagnosticsCached Nothing uri version text
@@ -821,7 +819,7 @@ publishDiagnosticsFor uri version text =
 -- 整包 check 的略有差异（擦除位残 meta 不同），重写会让依赖者的 `msDepHashes` 失配。
 -- 冷启动（还没有工具会话）用整包接口兜底写；失败静默跳过，不影响诊断。
 -- 无模块名（`Nothing`）时原样返回会话。
-writeBackModule : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => DiagCache -> String -> String -> CheckedPackage -> Maybe String -> Eff r DiagCache
+writeBackModule : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => DiagCache -> String -> String -> CheckedPackage -> Maybe String -> Eff r DiagCache
 writeBackModule session label text checked Nothing = pure session
 writeBackModule session label text checked (Just name) =
   do

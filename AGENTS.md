@@ -68,7 +68,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（只有第一方包可引用，只由 base 的 handler 与
    编译器/工具链内部使用），类型固定为 `Eff [HostOp] a`；关闭它的只有 `Base.Effect.Host` 的
    `runHost` / `hostSync`，`rowRem` 不对 `HostOp` 归约。用户面只有 `Base.Effect.Core.*`
-   标签 + handler 这一条路径（`consolePrint` / `fsReadFile` / `envGetEnv` / `exitWith` …）。
+   标签 + handler 这一条路径（`consolePrint` / `fsReadFile` / `envGetEnv` / `selfExit` …）。
    Int/Nat 归一化只在 handler 的结果索引（`Print`/`WriteFile`/`FileSize` 返回 `Nat`）。
    可变单元的隐藏原语（`@vuna@prim_mref*` 等）实现全是 `Eff []`。
    **无 manifest 门控**：没有能力/特权/信任机制；`prim_*`（纯原语）任何包（含 ad-hoc 文件）都可直调。

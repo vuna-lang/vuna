@@ -4,11 +4,9 @@ module Typed.Par where
 
 import Base
 import Base.Effect.Core
-import Base.Effect.Args
 import Base.Effect.Clock
 import Base.Effect.Console
 import Base.Effect.Env
-import Base.Effect.Exit
 import Base.Effect.Process
 import Base.Effect.Stdin
 import Base.Effect.Tty
@@ -63,8 +61,8 @@ clockComp = clockNow
 getCwdComp : Eff [EnvOp] String
 getCwdComp = envGetCwd
 
-getArgsComp : Eff [ArgsOp] (List String)
-getArgsComp = argsGetArgs
+getArgsComp : Eff [ProcessOp] (List String)
+getArgsComp = selfArgs
 
 ttyComp : Eff [TtyOp] Bool
 ttyComp = ttyIsTty
@@ -78,8 +76,19 @@ runClockComp = runClockEff
 runGetCwd : Eff [EnvOp] String -> Eff [] String
 runGetCwd = runEnvEff
 
-runGetArgs : Eff [ArgsOp] (List String) -> Eff [] (List String)
-runGetArgs = runArgsEff
+runGetArgs : Eff [ProcessOp] (List String) -> Eff [] (List String)
+runGetArgs comp = fmap unwrapList (runProcessResult comp)
+
+unwrapList : Result (List String) -> List String
+unwrapList (Ok xs) = xs
+unwrapList (Err _) = []
+
+runExitPure : Eff [ProcessOp] Int -> Eff [] Int
+runExitPure comp = fmap unwrapInt (runProcessResult comp)
+
+unwrapInt : Result Int -> Int
+unwrapInt (Ok x) = x
+unwrapInt (Err _) = 0
 
 runTtyComp : Eff [TtyOp] Bool -> Eff [] Bool
 runTtyComp = runTtyEff
@@ -89,7 +98,7 @@ checkCase =
   do
     par <- Thread.parallelism
     hostCwd <- runEnvEff getCwdComp
-    hostArgs <- runArgsEff getArgsComp
+    hostArgs <- runGetArgs getArgsComp
     ordered <- Par.parMap (\x => x * 2) (range 0 100)
     oneJob <- Par.parMapWith 1 (\x => x + 1) [1, 2, 3]
     clamped <- Par.parMapWith 100000 (\x => x + 1) [1, 2, 3]
@@ -109,9 +118,9 @@ checkCase =
     envRuns <- Par.parMapEff runGetCwd (\_ => getCwdComp) (range 0 8)
     argsRuns <- Par.parMapEff runGetArgs (\_ => getArgsComp) (range 0 8)
     ttyRuns <- Par.parMapEff runTtyComp (\_ => ttyComp) (range 0 8)
-    exitRuns <- Par.parMapEff runExitEff (\x => pure (x + 1)) (range 0 4)
+    exitRuns <- Par.parMapEff runExitPure (\x => pure (x + 1)) (range 0 4)
     stdinRuns <- Par.parMapEff runStdinEff (\_ => pure 5) (range 0 4)
-    processRuns <- Par.parMapEff runProcessResult (\_ => processArgs) (range 0 4)
+    processRuns <- Par.parMapEff runProcessResult (\_ => selfArgs) (range 0 4)
     a <- Thread.newAtomic 0
     b <- Thread.newAtomic 0
     flags <- Par.parMapWith 2 (\i => if i == 0 then spin a b else spin b a) [0, 1]
