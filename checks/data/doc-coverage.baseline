@@ -26,5 +26,5 @@ repl	6
 target-native	1066
 target-ocaml	118
 target-wasm	289
-toolchain	20
+toolchain	19
 toolkit	15
