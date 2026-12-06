@@ -15,6 +15,8 @@ effPrintFn                       "write"
 errFinish                        "write" "exit_group"
 execPathFn                       "readlink"
 exitWithFn                       "exit_group"
+fiberAltEntryFn                  231
+fiberSelftestFn                  "mmap" 231 231
 futexAcquireFn                   "futex"
 futexReleaseFn                   "futex"
 getcwdFn                         "getcwd"
@@ -86,6 +88,14 @@ deadCountLabel 8
 deadLockLabel 8
 deadStackLabel 98304
 envpLabel 8
+fiberAlloc0Label 8
+fiberAltBaseLabel 8
+fiberAltSpLabel 8
+fiberCountLabel 8
+fiberGcPhaseLabel 8
+fiberItersLabel 8
+fiberMainSpLabel 8
+fiberStageLabel 8
 heapLockLabel 8
 memLimitLabel 8
 nativeArenaEndLabel 8
@@ -113,6 +123,7 @@ timeoutArmedLabel 8
 /sys/fs/cgroup/cpu.max
 VUNA_NATIVE_
 VUNA_NATIVE_CPUS
+VUNA_NATIVE_FIBER_SELFTEST
 VUNA_NATIVE_INHERIT
 VUNA_NATIVE_MEM_LIMIT
 VUNA_NATIVE_STACK_MB
