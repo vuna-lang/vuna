@@ -125,6 +125,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收（小夹具），`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 在 `[N-N/8, N]` 内抖动（大包探针），`0` = 关闭。采样模式停用阈值触发（只有采样点与显式 `MEM_LIMIT` 压线会回收）；年轻代 / 整堆仍按计数轮换。抓漏根与漏屏障的调试开关，不是运行模式 |
 | `VUNA_NATIVE_GC_WORKERS` | `sched_getaffinity` 的核数（上限 64） | 并行清扫的 worker 数（`1` = 串行，与改动前逐条相同）。worker 在入口 `init_tcb` 之后常驻，每个一条 1 MiB mmap 栈（最低页护栏）；回收时主线程是 0 号分片，其余按 `segIdx % n == wid` 分片扫段。段数 < 2×worker 时自动走串行（派发一次唤醒 + 逐格等待不划算）。`0`/非法值按 1 处理。
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
+| `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 程序带堆时，存在即在 TCB 初始化后跑栈切换自检：两段栈来回切换 `100000` 次（校验次数、堆指针增量为 0），再让子栈分配一个只被挂起栈引用的对象、主栈强制 GC、恢复后校验哨兵；失败 `exit 1`。用于 P0 栈表示的 gate，不参与用户程序语义 |
 | `VUNA_NATIVE_TIMEOUT_MS` | 不限 | wall-clock 总超时；`setitimer(ITIMER_REAL)` + SIGALRM（`SA_RESTORER` + `rt_sigreturn` 桩）；到点先收掉在跑的子进程组，再写 `vuna: runtime error: timeout exceeded` + exit 2；`0` = 不限 |
 
 - 预算检查在 `alloc` 里分配之前（`live + 已分配 + 本次 > limit` → 先强制整堆回收；GC 后仍超才 trap）；
@@ -187,6 +188,9 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   3. **线程模式**（`rt_live_threads > 1`）：根集改为 STW——置 `rt_gc_requested`
      等全部 live 线程在 safepoint / `block_begin` 停车，扫本线程 `[rsp, stack_top)`，再按线程表
      逐个扫未结束线程的 `[saved_rsp, stack_top)`（见 [primitives.md](primitives.md) §6.2）。
+  4. **挂起 fiber 栈段**：`[rt_fiber_gc_lo, rt_fiber_gc_hi)`（`lo = 0` 表示没有挂起段），
+     与线程栈同一保守扫法。协作式栈切换把续延放在 fiber 栈上，挂起时这段栈就是根；
+     当前用单段，fiber 表落地后改成逐段遍历。
   handler 帧与续延是 `Base.Effect.Core` 的普通堆对象，随上面的根可达。
   寄存器不是根：跨调用的活值都在调用方的栈槽里（`alloc` 也按同一约定，不保存调用方
   的 caller-saved 寄存器）。
