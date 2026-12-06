@@ -111,6 +111,9 @@ irRtAllTargets = ["ocaml", "native", "wasm"]
 -- 后端都实现。
 export irRtTargets : IrRtSym -> List String
 irRtTargets (RtC c) = rtSupportTargets (rtTargetSupportOf c)
+irRtTargets (RtM RtIrDPerform) = ["native"]
+irRtTargets (RtM RtIrDHandle) = ["native"]
+irRtTargets (RtM RtIrDResume) = ["native"]
 irRtTargets (RtM _) = irRtAllTargets
 
 rtSupportTargets : RtTargetSupport -> List String

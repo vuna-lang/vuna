@@ -7,6 +7,7 @@ cmdRunShFn                       "pipe2" "fork" "close" "setpgid" "wait4" "read"
 condvarBroadcastFn               "futex"
 condvarSignalFn                  "futex"
 condvarWaitFn                    "futex"
+dSelftestCompFn                  "exit_group"
 dirCloseFn                       "close"
 dirNamesFn                       "getdents64"
 dirOpenFn                        "openat"
@@ -66,6 +67,7 @@ trapRmtreeDeepFn                 "write" "exit_group"
 trapThreadJoiningFn              "write" "exit_group"
 trapThreadLimitFn                "write" "exit_group"
 trapThreadTableFn                "write" "exit_group"
+trapUnhandledFn                  "write" "exit_group"
 tryMakeDirExclusiveFn            "mkdirat"
 tryMakeDirFn                     "mkdirat"
 tryReadFileFn                    "openat" "read" "close" "close"
@@ -86,6 +88,7 @@ childCountLabel 8
 childLockLabel 8
 childPidsLabel 512
 cpuCountLabel 8
+dAllocLabel 8
 deadCountLabel 8
 deadLockLabel 8
 deadStackLabel 98304
@@ -106,7 +109,6 @@ fiberHopKeyLabel 8
 fiberHopValLabel 8
 fiberHresumeLabel 8
 fiberItersLabel 8
-fiberMainLabel 48
 fiberOpLabel 8
 fiberPhaseLabel 8
 fiberResultLabel 8

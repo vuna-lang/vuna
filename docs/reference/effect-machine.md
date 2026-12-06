@@ -576,9 +576,10 @@ W1 / W2 / W4 / W3.0 / W3.1 已落地；W5 评估后删除（见下）。
 
 > 决策见 [decisions.md](decisions.md) `DEC-native-eff`。本节是 native 的续延表示；
 > wasm 仍用第 7 节的库机器，OCaml 仍是 `Effect.Deep` oracle。当前已落地的是运行时
-> 栈切换 / 段表 / GC 扫挂起段、perform/resume 自检，以及 handler 帧链原型
-> （两个嵌套帧、按 key 命中、间接调用 `opH`；见 `VUNA_NATIVE_FIBER_SELFTEST`）。
-> IR lowering 还没接到这套原语。
+> 栈切换 / 段表 / GC 扫挂起段与 fiber 的 handler 链、`@ir@d@perform/handle/resume`
+> 原语（堆 handler 帧、真实 Vuna 闭包、tail-resumptive resume 的 handler loop），
+> 由 `VUNA_NATIVE_FIBER_SELFTEST` 覆盖；IR lowering 还没接到这套原语，effectful
+> 程序仍走 `Ir.Cps` 库机器。
 
 **执行模型**
 
@@ -609,6 +610,24 @@ Handler = { keyId, nameId, ret, opH, compFiber, prev, answerMode }
 
 与 `@ir@m@*` 的区别：这些原语返回**普通值**（perform 的 op 结果 / handle 的 answer），
 不返回 `Control`；控制流由栈切换承担，`machineRun` 的 trampoline 不再是唯一驱动。
+
+**当前实现（运行时骨架）**
+
+- fiber 槽是 `sp / lo / hi / state / mapBase / mapBytes / handlers`；`rt_fiber_main`
+  是主 fiber 的静态槽。GC 对每个槽扫 `handlers`（handler 帧链头）与挂起时的
+  `[sp, hi)`，主槽也按同一规则扫；fiber 运行时用 `rt_fiber_cur` 记录当前槽。
+- handler 帧是普通堆对象（`alloc`）：`key/name/ret/opH/prev/compFiber/handlerFiber/
+  op/resume/result/status/used/comp`，末尾是 handler loop 的栈快照（`loopSp` + 6 个
+  callee-saved + 返回地址）。`ret` / `opH` / `comp` 是 Vuna 闭包，通过 `rt_apply` 调用。
+- `d_handle` 在当前 fiber 上装帧、创建子 fiber 跑 `comp`，再切过去；子 fiber 的
+  `d_perform` 按 `(keyId, nameId)` 找到帧并通过 loop 快照切回安装 fiber；`d_resume`
+  把值写回帧后尾切回子 fiber；子 fiber 正常结束时把结果写回帧并恢复 handler loop。
+  `opH` 返回（未 resume）按 abort 处理，结果直接作为 `handle` 的 answer。
+- 目前只覆盖 **tail-resumptive** 子集（`opH` 的最后一步是 resume；opH 返回即 abort）。
+  non-tail resume、answer row、cleanup 深度、one-shot epoch、delayed answer 与
+  lowering 接线还没做；effectful 程序仍走 `Ir.Cps`。
+- `@ir@d@*` 的能力矩阵只支持 native（`irRtTargets`），ocaml / wasm 显式拒绝；
+  `irInlineArity` 分别是 perform 3 / handle 5 / resume 2。
 
 **边界**
 

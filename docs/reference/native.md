@@ -236,6 +236,12 @@ perform，整程序仍走下面的库机器（CPS ABI 与 direct bind 融合不�
   内层 lambda，机器拿到答案函数后正常弹帧；答案函数被应用时由 `Base.Effect.Core.runDetached`
   用 `MkSeed` 快照重新驱动续延（见 [effect-machine.md](effect-machine.md) §11）。
 
+**栈式 direct 原语（尚未接线）**：运行时已有 `@ir@d@perform/handle/resume` 的 native
+实现——堆 handler 帧、真实 Vuna 闭包、tail-resumptive handler loop 与 fiber 切换，
+覆盖在 `VUNA_NATIVE_FIBER_SELFTEST`。IR lowering 还没把它们接到 `handleCore*` /
+`sendCoreId`，所以 effectful 程序的执行路径仍是上面的库机器；设计见
+[effect-machine.md](effect-machine.md) §10。
+
 ### 3.5 高阶参数特化
 
 CPS 之后的整程序 IR 在手里时，`Native.Specialize` 在调用点 `IrApp (IrGlobal g) args`
