@@ -2651,3 +2651,4 @@ rtImplOf (RtM RtIrMDone) = RtUnsupported
 rtImplOf (RtM RtIrDPerform) = RtUnsupported
 rtImplOf (RtM RtIrDHandle) = RtUnsupported
 rtImplOf (RtM RtIrDResume) = RtUnsupported
+rtImplOf (RtM RtIrDResumeNt) = RtUnsupported

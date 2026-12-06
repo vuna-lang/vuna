@@ -1,0 +1,21 @@
+-- native direct 效应的非尾 resume：`k n + 1` 先把 comp 的答案交回来再继续算。
+-- 续延里再次 perform 时，新的 clause 在同一个 handler 栈上接着跑。
+import Base.Effect.Core as Eff
+
+data TOp : Type -> Type where
+  Tick : Int -> TOp Int
+
+prog : Eff [TOp] Int
+prog =
+  do
+    a <- perform (Tick 1)
+    b <- perform (Tick 2)
+    pure (a + b)
+
+main : Int
+main =
+  runPure (
+      handle prog {
+        Tick n k -> k n + 1
+      }
+    )

@@ -1,8 +1,8 @@
 -- native direct 效应 lowering 的形状门禁：
 --   * tail-resumptive clause 展开成 `@ir@d@handle` / `@ir@d@resume`，perform 改成
 --     `@ir@d@perform`；
---   * 非尾 resume / Scoped / answer 行整程序回退（`Nothing`），不产出半套协议；
---     abort / 命名 clause / cleanup（bracket、finally）可以走 direct。
+--   * 多条 clause 各自 resume 一次、非尾 resume（`@ir@d@resumeNt`）都可 lower；
+--   * 同一路径上 resume 两次 / Scoped / 函数答案整程序回退（`Nothing`），不产出半套协议。
 module Typed.DirectEffect where
 
 import Base
@@ -20,7 +20,7 @@ problems : List String
 problems =
   append
     (append lowerableProblems abortProblems)
-    (append namedProblems (append cleanupProblems rejectProblems))
+    (append namedProblems (append shapeProblems rejectProblems))
 
 -- ---------------------------------------------------------------
 -- 可 lower 的最小程序
@@ -120,7 +120,7 @@ abortEffDef : IrDef
 abortEffDef = IrDef "main" 0 [] (Just IrTyInt) abortEffCall False False Nothing
 
 -- ---------------------------------------------------------------
--- 回退形状
+-- 非尾 resume：clause 的续延是「调用」，返回 handler 的 answer
 -- ---------------------------------------------------------------
 nonTailClause : Ir
 nonTailClause =
@@ -139,6 +139,87 @@ nonTailCall =
 
 nonTailDef : IrDef
 nonTailDef = IrDef "main" 0 [] (Just IrTyInt) nonTailCall False False Nothing
+
+nonTailLowered : Maybe (List IrDef)
+nonTailLowered = lowerFromSeeds ["main"] [nonTailDef, compDef]
+
+nonTailProblems : List String
+nonTailProblems =
+  case nonTailLowered of
+    Nothing => ["non-tail: expected Just"]
+    Just ds =>
+      append
+        (problem "non-tail-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (append (problem "non-tail-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds)) (problem "non-tail-no-tail-resume" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))))
+
+-- 两条 clause 各自尾 resume 一次：分支之间互斥，每条路径上仍只有一次。
+nBound : IrBinder
+nBound = IrBinder 30 (IrBUser "n") False (Just IrTyInt)
+
+uBound : IrBinder
+uBound = IrBinder 31 (IrBUser "u") False (Just IrTyInt)
+
+resumeN : Ir
+resumeN = IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar nBound)
+
+resumeU : Ir
+resumeU = IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar uBound)
+
+twoClauseBody : Ir
+twoClauseBody =
+  IrCase
+    Nothing
+    (Just IrTyInt)
+    (IrVar opBinder)
+    [IrAlt (Just ("SOp", "SOp.Get")) [nBound] resumeN, IrAlt (Just ("SOp", "SOp.Bump")) [uBound] resumeU]
+
+twoClause : Ir
+twoClause = IrLam [opBinder, kBinder] (Just IrTyInt) twoClauseBody
+
+twoClauseDef : IrDef
+twoClauseDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, twoClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+twoClauseLowered : Maybe (List IrDef)
+twoClauseLowered = lowerFromSeeds ["main"] [twoClauseDef, compDef]
+
+-- 同一条路径上 resume 两次（多射）必须回退。
+multiShotClause : Ir
+multiShotClause =
+  let
+    one = IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder)
+  in IrLam
+    [opBinder, kBinder]
+    (Just IrTyInt)
+    (IrApp (Just (IrTyOpaque, IrTyInt)) (IrApp (Just (IrTyOpaque, IrTyInt)) (IrRt (RtC RtAdd)) one) one)
+
+multiShotDef : IrDef
+multiShotDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, multiShotClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+shapeProblems : List String
+shapeProblems =
+  append nonTailProblems (
+      case twoClauseLowered of
+        Nothing => ["two-clause: expected Just"]
+        Just ds => append (problem "two-clause-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds)) (problem "two-clause-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))
+    )
 
 namedClauseCall : Ir
 namedClauseCall =
@@ -174,15 +255,11 @@ cleanupDef : IrDef
 cleanupDef =
   IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtCleanupPush) [IrInt 0]) False False Nothing
 
--- cleanup 的 push / pop 不再是回退信号。
-cleanupProblems : List String
-cleanupProblems = problem "cleanup" (not (isNothing (lowerFromSeeds ["main"] [cleanupDef])))
-
 rejectProblems : List String
 rejectProblems =
   append
-    (problem "non-tail" (isNothing (lowerFromSeeds ["main"] [nonTailDef, compDef])))
-    (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (problem "abort-eff" (isNothing (lowerFromSeeds ["main"] [abortEffDef, compDef]))))
+    (problem "multi-shot" (isNothing (lowerFromSeeds ["main"] [multiShotDef, compDef])))
+    (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (append (problem "cleanup" (not (isNothing (lowerFromSeeds ["main"] [cleanupDef])))) (problem "abort-eff" (isNothing (lowerFromSeeds ["main"] [abortEffDef, compDef])))))
 
 -- ---------------------------------------------------------------
 -- 小工具

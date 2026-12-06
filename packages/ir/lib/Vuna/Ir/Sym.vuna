@@ -14,7 +14,7 @@ import Base.Class.Enumerate
 import Vuna.Compiler.Base.RuntimeSym
 export module Vuna.Compiler.Base.RuntimeSym
 
--- | 机器符号（13 条）：只有 IR pass（Cps / native direct lowering）产出。
+-- | 机器符号（14 条）：只有 IR pass（Cps / native direct lowering）产出。
 export data IrRtMachineSym(..) : Type where
   RtIrCpsPerform : IrRtMachineSym
   RtIrCpsHandle : IrRtMachineSym
@@ -29,6 +29,7 @@ export data IrRtMachineSym(..) : Type where
   RtIrDPerform : IrRtMachineSym
   RtIrDHandle : IrRtMachineSym
   RtIrDResume : IrRtMachineSym
+  RtIrDResumeNt : IrRtMachineSym
 deriving (Enumerate)
 
 -- | IR 节点携带的运行时符号：契约符号或机器符号。
@@ -68,6 +69,7 @@ irRtMachineSymText RtIrMDone = "@ir@m@done"
 irRtMachineSymText RtIrDPerform = "@ir@d@perform"
 irRtMachineSymText RtIrDHandle = "@ir@d@handle"
 irRtMachineSymText RtIrDResume = "@ir@d@resume"
+irRtMachineSymText RtIrDResumeNt = "@ir@d@resumeNt"
 
 -- | 文本 → 符号：由 `irRtAllSyms` 建一次表（新增构造子自动进入解码）。
 symTbl : HashMap String IrRtSym

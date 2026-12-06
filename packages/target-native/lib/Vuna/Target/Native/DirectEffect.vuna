@@ -341,7 +341,9 @@ buildHandle keyId nameId ret opH comp next =
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`
 -- ---------------------------------------------------------------
--- | 只接受 `\op k -> body` 且 `k : _ -> _`、`body` 里 `k` 恰好一次、且在尾位置。
+-- | 只接受 `\op k -> body` 且 `k : _ -> _`：clause 的每条执行路径上最多 resume 一次。
+--   resume 在尾位置时改成 `@ir@d@resume`（不返回）；非尾位置改成 `@ir@d@resumeNt`
+--   （续延是「调用」，运行时把 comp 的答案交回来）。abort 路径（不 resume）原样保留。
 transformClause : Ir -> Maybe Ir
 transformClause opH0 =
   case stripClauseWrap opH0 of
@@ -350,14 +352,14 @@ transformClause opH0 =
         [op, k] =>
           if not (isFunBinder k) then
             Nothing
-          else if kFreeAt (64 + 8 * irSize body) k body then
-            if isAbortResult rt then Just (IrLam bs rt body) else Nothing
           else
-            case rewriteTailResume (64 + 8 * irSize body) k body of
+            case clauseGo (64 + 8 * irSize body) True k body of
+              Nothing => Nothing
               -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
               -- 只接纯结果；opH 自己跑 Eff（answer row / 在 handler 上再 perform）还不行。
-              Just body1 => Just (IrLam bs rt body1)
-              Nothing => Nothing
+              -- 非尾 resume 的返回值就是 handler 的 answer，所以结果类型必须是可
+              -- 直接返回的数据值（Eff / 函数答案仍回退 CPS）。
+              Just rw => if rw.crUses == 0 then if isAbortResult rt then Just (IrLam bs rt rw.crBody) else Nothing else if rw.crNonTail then if isAbortResult rt then Just (IrLam bs rt rw.crBody) else Nothing else Just (IrLam bs rt rw.crBody)
         _ => Nothing
     _ => Nothing
 
@@ -401,141 +403,269 @@ isVarOf k x =
     IrVar b => sameBinderId b k
     _ => False
 
--- | 整个 clause 体里恰好一次尾位置 resume，且没有其它 `k` 出现。
-rewriteTailResume : Int -> IrBinder -> Ir -> Maybe Ir
-rewriteTailResume fuel k body =
-  case tailGo fuel k body of
-    Nothing => Nothing
-    Just p => if secondOf p == 1 then Just (firstOf p) else Nothing
-
 -- | 表达式里是否完全不出现 `k`。
 kFreeAt : Int -> IrBinder -> Ir -> Bool
 kFreeAt fuel k e = usesBinder fuel k e == 0
 
--- | 尾位置遍历：返回改写后的表达式与已消费的 resume 次数。
-tailGo : Int -> IrBinder -> Ir -> Maybe (Ir, Int)
-tailGo fuel k e =
-  if fuel <= 0 then
-    Nothing
-  else
-    case e of
-      IrVar b => if sameBinderId b k then Nothing else Just (IrVar b, 0)
-      IrGlobal _ => Just (e, 0)
-      IrRt _ => Just (e, 0)
-      IrInt _ => Just (e, 0)
-      IrStr _ => Just (e, 0)
-      IrBool _ => Just (e, 0)
-      IrFloatLit _ => Just (e, 0)
-      IrApp _ _ _ => tailResumeApp fuel k e
-      IrLet bs rhs body =>
-        if not (kFreeAt (fuel - 1) k rhs) then
-          Nothing
-        else
-          case tailGo (fuel - 1) k body of
-            Nothing => Nothing
-            Just p => Just (IrLet bs rhs (firstOf p), secondOf p)
-      IrIf c t el =>
-        if not (kFreeAt (fuel - 1) k c) then
-          Nothing
-        else
-          case tailGo (fuel - 1) k t of
-            Nothing => Nothing
-            Just pt =>
-              case tailGo (fuel - 1) k el of
-                Nothing => Nothing
-                Just pe => Just (IrIf c (firstOf pt) (firstOf pe), secondOf pt + secondOf pe)
-      IrCase ct rt sc alts =>
-        if not (kFreeAt (fuel - 1) k sc) then
-          Nothing
-        else
-          case tailAlts (fuel - 1) k alts of
-            Nothing => Nothing
-            Just p => Just (IrCase ct rt sc (firstOf p), secondOf p)
-      IrNatCase sc fr z su ca =>
-        if not (kFreeAt (fuel - 1) k sc) then
-          Nothing
-        else
-          case tailAltM (fuel - 1) k z of
-            Nothing => Nothing
-            Just pz =>
-              case tailAltM (fuel - 1) k su of
-                Nothing => Nothing
-                Just ps =>
-                  case tailAltM (fuel - 1) k ca of
-                    Nothing => Nothing
-                    Just pc => Just (IrNatCase sc fr (firstOf pz) (firstOf ps) (firstOf pc), secondOf pz + secondOf ps + secondOf pc)
-      IrCast cFrom cTo inner =>
-        case tailGo (fuel - 1) k inner of
-          Nothing => Nothing
-          Just p => Just (IrCast cFrom cTo (firstOf p), secondOf p)
-      IrTail inner =>
-        case tailGo (fuel - 1) k inner of
-          Nothing => Nothing
-          Just p => Just (IrTail (firstOf p), secondOf p)
-      IrCtor _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-      IrProj _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-      IrRecUpd _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-      IrConcatMany _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-      IrEffThunk _ _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-      IrRtApp _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-      IrLam _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+-- | clause 改写结果：改写后的体、每条路径上的 resume 次数、是否出现过非尾 resume。
+record ClauseRewrite where
+  crBody : Ir
+  crUses : Int
+  crNonTail : Bool
 
--- | `k v` 或 `prim_erase k v`（`v` 里不能再出现 `k`）。
-tailResumeApp : Int -> IrBinder -> Ir -> Maybe (Ir, Int)
-tailResumeApp fuel k e =
+-- | 实参列表的改写结果。
+record ListRewrite where
+  lrItems : List Ir
+  lrUses : Int
+  lrNonTail : Bool
+
+-- | record 更新字段的改写结果。
+record FieldsRewrite where
+  frItems : List (String, Ir)
+  frUses : Int
+  frNonTail : Bool
+
+-- | case 分支列表的改写结果。
+record AltsRewrite where
+  asItems : List IrAlt
+  asUses : Int
+  asNonTail : Bool
+
+-- | 可选 case 分支的改写结果。
+record AltRewrite where
+  atAlt : Maybe IrAlt
+  atUses : Int
+  atNonTail : Bool
+
+-- | 严格求值的两处用量相加（同一条路径上都会执行）；超过 1 直接失败。
+addUses : Int -> Int -> Maybe Int
+addUses a b = if a + b <= 1 then Just (a + b) else Nothing
+
+-- | 分支的用量取最大值（一次执行只走一条）。
+maxUses : Int -> Int -> Int
+maxUses a b = if a >= b then a else b
+
+-- | 把 resume 应用脊拆成续延实参：`k v` / `prim_erase k v` 的 `[v]`（answer 参数
+--   会让实参多于一个，由调用点拒绝）。
+resumeArgsOf : IrBinder -> Ir -> Maybe (List Ir)
+resumeArgsOf k e =
   let
     p = flattenApp e
     head = firstOf p
     args = secondOf p
   in case head of
-    IrVar b =>
-      if sameBinderId b k then
-        case args of
-          [v] => if kFreeAt (fuel - 1) k v then Just (IrRtApp (RtM RtIrDResume) [IrVar k, v], 1) else Nothing
-          _ => Nothing
-      else if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+    IrVar b => if sameBinderId b k then Just args else Nothing
     IrRt (RtC RtErase) =>
       case args of
-        [x, v] =>
-          if isVarOf k x then
-            if kFreeAt (fuel - 1) k v then
-              Just (IrRtApp (RtM RtIrDResume) [IrVar k, v], 1)
-            else
-              Nothing
-          else if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-        _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
-    -- 其它 head 不是 resume 形状：整棵应用不含 `k` 就原样保留，含 `k` 就判失败。
+        x :: rest => if isVarOf k x then Just rest else Nothing
+        [] => Nothing
+    -- 其它 head 不是 resume 形状。
     -- vuna-lint: disable-next-line closed-adt-catch-all
-    _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+    _ => Nothing
 
--- | 逐个 case 分支做尾位置 resume 改写。
-tailAlts : Int -> IrBinder -> List IrAlt -> Maybe (List IrAlt, Int)
-tailAlts fuel k alts =
+-- | 逐路径改写 clause 体：`isTail` 表示当前位置是 clause 的尾位置。
+clauseGo : Int -> Bool -> IrBinder -> Ir -> Maybe ClauseRewrite
+clauseGo fuel isTail k e =
+  if fuel <= 0 then
+    Nothing
+  else
+    case e of
+      IrVar b => if sameBinderId b k then Nothing else Just (ClauseRewrite e 0 False)
+      IrGlobal _ => Just (ClauseRewrite e 0 False)
+      IrRt _ => Just (ClauseRewrite e 0 False)
+      IrInt _ => Just (ClauseRewrite e 0 False)
+      IrStr _ => Just (ClauseRewrite e 0 False)
+      IrBool _ => Just (ClauseRewrite e 0 False)
+      IrFloatLit _ => Just (ClauseRewrite e 0 False)
+      IrApp _ _ _ => clauseApp (fuel - 1) isTail k e
+      IrLet bs rhs body =>
+        case clauseGo (fuel - 1) False k rhs of
+          Nothing => Nothing
+          Just r =>
+            case clauseGo (fuel - 1) isTail k body of
+              Nothing => Nothing
+              Just bd =>
+                case addUses r.crUses bd.crUses of
+                  Nothing => Nothing
+                  Just n => Just (ClauseRewrite (IrLet bs r.crBody bd.crBody) n (r.crNonTail || bd.crNonTail))
+      IrIf c t el =>
+        case clauseGo (fuel - 1) False k c of
+          Nothing => Nothing
+          Just rc =>
+            case clauseGo (fuel - 1) isTail k t of
+              Nothing => Nothing
+              Just rt1 =>
+                case clauseGo (fuel - 1) isTail k el of
+                  Nothing => Nothing
+                  Just re =>
+                    case addUses rc.crUses (maxUses rt1.crUses re.crUses) of
+                      Nothing => Nothing
+                      Just n => Just (ClauseRewrite (IrIf rc.crBody rt1.crBody re.crBody) n (rc.crNonTail || (rt1.crNonTail || re.crNonTail)))
+      IrCase ct rt sc alts =>
+        case clauseGo (fuel - 1) False k sc of
+          Nothing => Nothing
+          Just rs =>
+            case clauseAlts (fuel - 1) isTail k alts of
+              Nothing => Nothing
+              Just ra =>
+                case addUses rs.crUses ra.asUses of
+                  Nothing => Nothing
+                  Just n => Just (ClauseRewrite (IrCase ct rt rs.crBody ra.asItems) n (rs.crNonTail || ra.asNonTail))
+      IrNatCase sc fr z su ca =>
+        case clauseGo (fuel - 1) False k sc of
+          Nothing => Nothing
+          Just rs =>
+            case clauseAltM (fuel - 1) isTail k z of
+              Nothing => Nothing
+              Just rz =>
+                case clauseAltM (fuel - 1) isTail k su of
+                  Nothing => Nothing
+                  Just rsu =>
+                    case clauseAltM (fuel - 1) isTail k ca of
+                      Nothing => Nothing
+                      Just rca =>
+                        case addUses rs.crUses (maxUses rz.atUses (maxUses rsu.atUses rca.atUses)) of
+                          Nothing => Nothing
+                          Just n => Just (ClauseRewrite (IrNatCase rs.crBody fr rz.atAlt rsu.atAlt rca.atAlt) n (rs.crNonTail || (rz.atNonTail || (rsu.atNonTail || rca.atNonTail))))
+      IrCast cFrom cTo inner =>
+        case clauseGo (fuel - 1) isTail k inner of
+          Nothing => Nothing
+          Just r => Just (ClauseRewrite (IrCast cFrom cTo r.crBody) r.crUses r.crNonTail)
+      IrTail inner =>
+        case clauseGo (fuel - 1) True k inner of
+          Nothing => Nothing
+          Just r => Just (ClauseRewrite (IrTail r.crBody) r.crUses r.crNonTail)
+      IrCtor f c ty args =>
+        case clauseList (fuel - 1) k args of
+          Nothing => Nothing
+          Just l => Just (ClauseRewrite (IrCtor f c ty l.lrItems) l.lrUses l.lrNonTail)
+      IrProj base f x ty =>
+        case clauseGo (fuel - 1) False k base of
+          Nothing => Nothing
+          Just r => Just (ClauseRewrite (IrProj r.crBody f x ty) r.crUses r.crNonTail)
+      IrRecUpd base f fs ty =>
+        case clauseGo (fuel - 1) False k base of
+          Nothing => Nothing
+          Just rb =>
+            case clauseFields (fuel - 1) k fs of
+              Nothing => Nothing
+              Just lf =>
+                case addUses rb.crUses lf.frUses of
+                  Nothing => Nothing
+                  Just n => Just (ClauseRewrite (IrRecUpd rb.crBody f lf.frItems ty) n (rb.crNonTail || lf.frNonTail))
+      IrConcatMany xs =>
+        case clauseList (fuel - 1) k xs of
+          Nothing => Nothing
+          Just l => Just (ClauseRewrite (IrConcatMany l.lrItems) l.lrUses l.lrNonTail)
+      IrRtApp sym args =>
+        case clauseList (fuel - 1) k args of
+          Nothing => Nothing
+          Just l => Just (ClauseRewrite (IrRtApp sym l.lrItems) l.lrUses l.lrNonTail)
+      -- 续延从 lambda / 效应 thunk 里逃出去：整条 clause 回退。
+      IrLam _ _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
+      IrEffThunk _ _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
+
+-- | 应用脊：resume 形状按位置选择原语；其它调用逐项严格改写。
+clauseApp : Int -> Bool -> IrBinder -> Ir -> Maybe ClauseRewrite
+clauseApp fuel isTail k e =
+  case resumeArgsOf k e of
+    Just args =>
+      case args of
+        [v] =>
+          if kFreeAt (fuel - 1) k v then
+            let
+              sym = if isTail then RtIrDResume else RtIrDResumeNt
+            in Just (ClauseRewrite (IrRtApp (RtM sym) [IrVar k, v]) 1 (not isTail))
+          else
+            Nothing
+        _ => Nothing
+    Nothing => clauseListApp (fuel - 1) k e
+
+-- | 非 resume 的应用：head 与实参都按非尾位置严格改写。
+clauseListApp : Int -> IrBinder -> Ir -> Maybe ClauseRewrite
+clauseListApp fuel k e =
+  let
+    p = flattenApp e
+    head = firstOf p
+    args = secondOf p
+  in case clauseGo (fuel - 1) False k head of
+    Nothing => Nothing
+    Just rh =>
+      case clauseList (fuel - 1) k args of
+        Nothing => Nothing
+        Just la =>
+          case addUses rh.crUses la.lrUses of
+            Nothing => Nothing
+            Just n =>
+              Just
+                (ClauseRewrite (applyAllIr rh.crBody la.lrItems) n (rh.crNonTail || la.lrNonTail))
+
+-- | 逐项严格改写列表。
+clauseList : Int -> IrBinder -> List Ir -> Maybe ListRewrite
+clauseList fuel k xs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case xs of
+      [] => Just (ListRewrite [] 0 False)
+      x :: rest =>
+        case clauseGo (fuel - 1) False k x of
+          Nothing => Nothing
+          Just r =>
+            case clauseList (fuel - 1) k rest of
+              Nothing => Nothing
+              Just q =>
+                case addUses r.crUses q.lrUses of
+                  Nothing => Nothing
+                  Just n => Just (ListRewrite (r.crBody :: q.lrItems) n (r.crNonTail || q.lrNonTail))
+
+-- | 逐字段严格改写 record 更新。
+clauseFields : Int -> IrBinder -> List (String, Ir) -> Maybe FieldsRewrite
+clauseFields fuel k fs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case fs of
+      [] => Just (FieldsRewrite [] 0 False)
+      (name, x) :: rest =>
+        case clauseGo (fuel - 1) False k x of
+          Nothing => Nothing
+          Just r =>
+            case clauseFields (fuel - 1) k rest of
+              Nothing => Nothing
+              Just q =>
+                case addUses r.crUses q.frUses of
+                  Nothing => Nothing
+                  Just n => Just (FieldsRewrite ((name, r.crBody) :: q.frItems) n (r.crNonTail || q.frNonTail))
+
+-- | 逐分支改写 case（分支之间取最大用量）。
+clauseAlts : Int -> Bool -> IrBinder -> List IrAlt -> Maybe AltsRewrite
+clauseAlts fuel isTail k alts =
   if fuel <= 0 then
     Nothing
   else
     case alts of
-      [] => Just ([], 0)
+      [] => Just (AltsRewrite [] 0 False)
       a :: rest =>
-        case tailGo (fuel - 1) k a.irAltBody of
+        case clauseGo (fuel - 1) isTail k a.irAltBody of
           Nothing => Nothing
-          Just p =>
-            case tailAlts (fuel - 1) k rest of
+          Just r =>
+            case clauseAlts (fuel - 1) isTail k rest of
               Nothing => Nothing
-              Just q => Just (IrAlt a.irAltCtor a.irAltBinders (firstOf p) :: firstOf q, secondOf p + secondOf q)
+              Just q => Just (AltsRewrite (IrAlt a.irAltCtor a.irAltBinders r.crBody :: q.asItems) (maxUses r.crUses q.asUses) (r.crNonTail || q.asNonTail))
 
--- | 可选 case 分支的尾位置 resume 改写。
-tailAltM : Int -> IrBinder -> Maybe IrAlt -> Maybe (Maybe IrAlt, Int)
-tailAltM fuel k m =
+-- | 改写可选 case 分支。
+clauseAltM : Int -> Bool -> IrBinder -> Maybe IrAlt -> Maybe AltRewrite
+clauseAltM fuel isTail k m =
   if fuel <= 0 then
     Nothing
   else
     case m of
-      Nothing => Just (Nothing, 0)
+      Nothing => Just (AltRewrite Nothing 0 False)
       Just a =>
-        case tailGo (fuel - 1) k a.irAltBody of
+        case clauseGo (fuel - 1) isTail k a.irAltBody of
           Nothing => Nothing
-          Just p => Just (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf p)), secondOf p)
+          Just r => Just (AltRewrite (Just (IrAlt a.irAltCtor a.irAltBinders r.crBody)) r.crUses r.crNonTail)
 
 -- ---------------------------------------------------------------
 -- 结构化改写：展开 handler 调用 + 改 perform

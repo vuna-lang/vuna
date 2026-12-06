@@ -147,8 +147,7 @@ vuna-test = "../test"
 
 `[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
 `packages/obs/test/Typed/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
-构建该包（`nix build .#vuna-ocaml-seed`），并在同一 PR 内按 [bootstrap.md](bootstrap.md) 轮换
-两个种子。
+构建该包（`nix build .#vuna-ocaml-seed`），需要时先按 [bootstrap.md](bootstrap.md) 轮换。
 
 需要调编译器进程内路径时，用 compiler 包内的 `test/Support/CompilerKit.vuna`
 （`import Support.CompilerKit`）：它依赖 `Vuna.Compiler.*` 与 `PackageContext`，因此不能
@@ -275,9 +274,9 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | --- | --- | --- |
 | `base` | 53 | 53 |
 | `cli` | 168 | 93 |
-| `compiler` | 1019 | 958 |
+| `compiler` | 1017 | 956 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1241** | **1104** |
+| **合计** | **1239** | **1102** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀

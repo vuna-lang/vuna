@@ -1,0 +1,23 @@
+-- 非尾 resume 里再次 perform 后 clause abort：abort 的 answer 先交给外层 resume
+-- 的剩余表达式（`+ 1`），结果 43。
+import Base.Effect.Core as Eff
+
+data TOp : Type -> Type where
+  Tick : Int -> TOp Int
+  Stop : TOp Int
+
+prog : Eff [TOp] Int
+prog =
+  do
+    a <- perform (Tick 1)
+    _ <- perform Stop
+    pure a
+
+main : Int
+main =
+  runPure (
+      handle prog {
+        Tick n k -> k n + 1
+        Stop k -> 42
+      }
+    )
