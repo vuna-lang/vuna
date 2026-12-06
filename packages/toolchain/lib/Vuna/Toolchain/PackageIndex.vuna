@@ -16,7 +16,7 @@
 module Vuna.Toolchain.PackageIndex where
 
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Pkg
+import Vuna.Compiler.Base.ErrorCatalog.Package
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Toml
 import Vuna.Toolkit.Cli.Args

@@ -10,8 +10,8 @@ module Vuna.Compiler.Elab.Records where
 -- record 表达式/模式降级成对**合成位置构造子**的引用（构造子名 = record 名）；合成构造子
 -- 由 `Elab.Data.elabDataBodies` 在精化期直接建立（服务 TMk/eval/codegen）。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Tc
-import Vuna.Compiler.Base.Diagnostics.Common
+import Vuna.Compiler.Base.ErrorCatalog.Elab
+import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Base.Intrinsics

@@ -1,7 +1,7 @@
 -- | 诊断告警去重（纯 helper）。
-module Vuna.Compiler.Base.Diagnostics.Sink where
+module Vuna.Compiler.Base.Diagnostic.Dedupe where
 
--- Vuna.Compiler.Base.Diagnostics.Sink：warning 去重。
+-- Vuna.Compiler.Base.Diagnostic.Dedupe：warning 去重。
 --
 -- 本模块不持有状态；诊断的来源与去向：
 --   * Elab 的 warning 经 `Ec.ecWarnings` 显式线程，精化出口挂到 `DtProgram`；
@@ -15,7 +15,7 @@ import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
 import Base.Data.List as List
 
--- | 严重度的键标签（与 `Diag.sameSeverity` 的等价类一一对应）。
+-- | 严重度的键标签（与 `Diagnostic.sameSeverity` 的等价类一一对应）。
 severityTag : Severity -> String
 severityTag SevError = "E"
 severityTag SevWarning = "W"

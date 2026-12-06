@@ -1,20 +1,20 @@
 -- | RN_ 域：名字解析（import/export/限定名/构造子/类型名）与内置宏展开诊断。
-module Vuna.Compiler.Base.Diagnostics.Rn where
+module Vuna.Compiler.Base.ErrorCatalog.Resolve where
 
--- Vuna.Compiler.Base.Diagnostics.Rn：名字解析阶段（phase = Resolve，category = Names）。
+-- Vuna.Compiler.Base.ErrorCatalog.Resolve：名字解析阶段（phase = Resolve，category = Names）。
 --
 -- 这些错误发生在 import/export/限定名/构造子解析与内置宏展开，语义是「名字不可用/
 -- 不唯一」或「宏调用形状不对」，与模块图加载（LD_）和类型检查（TC_）分开。消息体与旧
 -- 实现逐字一致（旧 label 前缀由 span/上下文承载，不再拼进消息）。
 -- 宏展开错误也归入本域：展开发生在名字解析之前、同样只依赖名字与 span，足够同构。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Common
+import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
 import Base.Class.Enumerate
 import Base.Class.Show
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.RnErr（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.RnErr（目录/模板见 diagnostics.md）。
 export data RnErr(..) : Nat -> Type where
   -- arity 0
   DuplicateImport : RnErr 0
@@ -281,30 +281,30 @@ rnDesc RN_MacroArity = "宏实参个数不匹配"
 rnDesc RN_AmbiguousName = "导入的条目名歧义"
 rnDesc RN_AmbiguousMacro = "导入的宏名歧义"
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnMsg（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnMsg（目录/模板见 diagnostics.md）。
 export rnMsg : {n : Nat} -> RnErr n -> Vec n String -> Diagnostic
 rnMsg e args =
   let
     c = rnCodeOf e
   in diagNoLoc SevError PhResolve CatNames (rnCodeText c) (diagBody (rnTemplate c) args)
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnErr（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnErr（目录/模板见 diagnostics.md）。
 export rnErr : Span -> {n : Nat} -> RnErr n -> Vec n String -> Check a
 rnErr sp e args = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (rnMsg e args))
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnNoLoc（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnNoLoc（目录/模板见 diagnostics.md）。
 rnNoLoc : {n : Nat} -> RnErr n -> Vec n String -> Check a
 rnNoLoc e args = ErrC (rnMsg e args)
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnAt0（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnAt0（目录/模板见 diagnostics.md）。
 export rnAt0 : Span -> RnErr 0 -> Check a
 rnAt0 sp e = rnErr sp e []
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnAt1（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnAt1（目录/模板见 diagnostics.md）。
 export rnAt1 : Span -> RnErr 1 -> String -> Check a
 rnAt1 sp e a0 = rnErr sp e [a0]
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnAt2（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnAt2（目录/模板见 diagnostics.md）。
 export rnAt2 : Span -> RnErr 2 -> String -> String -> Check a
 rnAt2 sp e a0 a1 = rnErr sp e [a0, a1]
 
@@ -312,23 +312,23 @@ rnAt2 sp e a0 a1 = rnErr sp e [a0, a1]
 export rnAt3 : Span -> RnErr 3 -> String -> String -> String -> Check a
 rnAt3 sp e a0 a1 a2 = rnErr sp e [a0, a1, a2]
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnNoLoc0（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnNoLoc0（目录/模板见 diagnostics.md）。
 export rnNoLoc0 : RnErr 0 -> Check a
 rnNoLoc0 e = rnNoLoc e []
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnNoLoc1（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnNoLoc1（目录/模板见 diagnostics.md）。
 export rnNoLoc1 : RnErr 1 -> String -> Check a
 rnNoLoc1 e a0 = rnNoLoc e [a0]
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnNoLoc2（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnNoLoc2（目录/模板见 diagnostics.md）。
 export rnNoLoc2 : RnErr 2 -> String -> String -> Check a
 rnNoLoc2 e a0 a1 = rnNoLoc e [a0, a1]
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.rnNoLoc3（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.rnNoLoc3（目录/模板见 diagnostics.md）。
 export rnNoLoc3 : RnErr 3 -> String -> String -> String -> Check a
 rnNoLoc3 e a0 a1 a2 = rnNoLoc e [a0, a1, a2]
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Rn.RnEntry（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Resolve.RnEntry（目录/模板见 diagnostics.md）。
 export record RnEntry(..) where
   rnEntryCode : String
   rnEntryTemplate : String

@@ -7,7 +7,7 @@ module Typed.UserMacro where
 import Base
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Rn
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Cst

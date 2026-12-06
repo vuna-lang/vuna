@@ -30,7 +30,7 @@ module Vuna.Lsp.Diagnostics where
 
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Dt.SessionCache
-import Vuna.Compiler.Base.Diagnostics.Sink
+import Vuna.Compiler.Base.Diagnostic.Dedupe
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Compile.ToolSession
 import Vuna.Compiler.Driver.Dt.Check

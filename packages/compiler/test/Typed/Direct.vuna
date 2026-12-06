@@ -12,7 +12,7 @@ import Test.Case
 import Test.Env
 import Test.Expect
 import Test.Kit
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
 export cases : List Case

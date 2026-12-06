@@ -10,7 +10,7 @@ import Base.Effect.Core
 import Base.Data.List
 import Base.Data.String
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 import Test.Case
 import Test.Env
@@ -35,7 +35,7 @@ escapeRejected =
     res <- CompilerKit.checkSource "RegionEscape" escapeSrc
     case res of
       ErrC _ => check (expectTrue "region/seal/escape" True "")
-      OkC ds => check (expectTrue "region/seal/escape" (length (filter (\d => Vuna.Compiler.Base.Diag.diagCode d == "TC_TypeMismatch") ds) > 0) "expected TC_TypeMismatch")
+      OkC ds => check (expectTrue "region/seal/escape" (length (filter (\d => Vuna.Compiler.Base.Diagnostic.diagCode d == "TC_TypeMismatch") ds) > 0) "expected TC_TypeMismatch")
 
 -- | 正常消费令牌：零诊断。
 normalUse : Eff [TestActionOp, TestEnv] Unit

@@ -1,5 +1,5 @@
 -- | 结构化诊断模型与编译器结果通道（`Check` 的 `ErrC` 载荷是 `Diagnostic`）。
-module Vuna.Compiler.Base.Diag where
+module Vuna.Compiler.Base.Diagnostic where
 
 -- 诊断的唯一数据模型。
 --
@@ -11,9 +11,9 @@ module Vuna.Compiler.Base.Diag where
 --   * `err` 只用于工具错误（phase = Tool）；源码诊断必须走各域带 code 的构造器。
 --   * `rawAt`/`rawNoLoc` 只用于尚未分类的裸消息。
 --
--- 本模块不 import `Common`（避免 Common -> Diag -> Common 成环）：Span 来自 `Source`。
+-- 本模块不 import `Common`（避免 Common -> Diagnostic -> Common 成环）：Span 来自 `Loc`。
 import Vuna.Compiler.Base.Loc
-import Vuna.Compiler.Base.Diagnostics.Ic
+import Vuna.Compiler.Base.ErrorCatalog.Internal
 import Base.Class.Monad as Monad
 import Base.Data.List as List
 

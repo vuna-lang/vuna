@@ -1,13 +1,13 @@
-module Vuna.Compiler.Base.Diagnostics.Loader where
+module Vuna.Compiler.Base.ErrorCatalog.Load where
 
--- Vuna.Compiler.Base.Diagnostics.Loader：模块加载 / 包图诊断的域枚举。
+-- Vuna.Compiler.Base.ErrorCatalog.Load：模块加载 / 包图诊断的域枚举。
 --
 -- 域 `LD_`：模块解析（Flatten/Modules/Resolve 的加载期错误）。这些诊断**无 Span**
 -- （错误发生在文件/模块粒度而非 token 粒度），输出 `[CODE] 消息`（无位置前缀）。
 -- 与 TC_/CG_/LX_/PS_/LN_ 同构：arity 由 `Nat` 索引在编译期锁定。
 -- `DT: internal:` 的 fuel 耗尽等内部不变量不占符号。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Common
+import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import qualified Base.Data.Vec as Vec
 import Base.Class.Enumerate
 import Base.Class.Show

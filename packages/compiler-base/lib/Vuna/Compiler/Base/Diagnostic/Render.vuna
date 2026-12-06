@@ -1,7 +1,7 @@
 -- | 诊断渲染：short（首行）/ human（源码片段 + notes）/ JSON。
-module Vuna.Compiler.Base.Diag.Format where
+module Vuna.Compiler.Base.Diagnostic.Render where
 
--- Vuna.Compiler.Base.Diag.Format：诊断的唯一渲染层。
+-- Vuna.Compiler.Base.Diagnostic.Render：诊断的唯一渲染层。
 --
 -- 三个视图共享同一个 `Diagnostic`：
 --   * `renderShort`：`file:line:col: [CODE] 消息`（编辑器 / grep / 文本夹具）；
@@ -13,8 +13,8 @@ module Vuna.Compiler.Base.Diag.Format where
 -- 行/列；LSP 适配器负责转 UTF-16。
 import Base.Data.List as List
 import Vuna.Compiler.Base.Loc
-import Vuna.Compiler.Base.Diag
-import qualified Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.Diagnostic
+import qualified Vuna.Compiler.Base.ErrorCatalog
 import Base.Data.Nat as Nat
 import Base.Data.String as String
 import Vuna.Compiler.Base.Version
@@ -257,7 +257,7 @@ renderGithub d =
 localizedMessage : String -> Diagnostic -> String
 localizedMessage lang d =
   if lang == "zh" then
-    case Vuna.Compiler.Base.Diagnostics.diagDescOf d.diagCode of
+    case Vuna.Compiler.Base.ErrorCatalog.diagDescOf d.diagCode of
       Just s => s
       Nothing => d.diagMessage
   else
@@ -513,15 +513,17 @@ ruleJson : String -> String
 ruleJson code =
   let
     desc =
-      case Vuna.Compiler.Base.Diagnostics.diagDescOf code of
+      case Vuna.Compiler.Base.ErrorCatalog.diagDescOf code of
         Just s => s
         Nothing => code
     sev =
-      Vuna.Compiler.Base.Diagnostics.diagSeverityOf (Vuna.Compiler.Base.Diagnostics.codeDomain code)
+      Vuna.Compiler.Base.ErrorCatalog.diagSeverityOf
+        (Vuna.Compiler.Base.ErrorCatalog.codeDomain code)
     phase =
-      Vuna.Compiler.Base.Diagnostics.diagPhaseOf (Vuna.Compiler.Base.Diagnostics.codeDomain code)
+      Vuna.Compiler.Base.ErrorCatalog.diagPhaseOf (Vuna.Compiler.Base.ErrorCatalog.codeDomain code)
     cat =
-      Vuna.Compiler.Base.Diagnostics.diagCategoryOf (Vuna.Compiler.Base.Diagnostics.codeDomain code)
+      Vuna.Compiler.Base.ErrorCatalog.diagCategoryOf
+        (Vuna.Compiler.Base.ErrorCatalog.codeDomain code)
   in "{\"id\":${jsonStr code},\"shortDescription\":{\"text\":${jsonStr desc}},\"help\":{\"text\":${jsonStr desc}},\"defaultConfiguration\":{\"level\":${jsonStr (sarifLevelName sev)}},\"properties\":{\"tags\":[${jsonStr phase},${jsonStr cat}]}}"
 
 sarifLevelName : String -> String

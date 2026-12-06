@@ -10,7 +10,7 @@ module Vuna.Compiler.Driver.Dt.AutoSig where
 -- 隐式 `{tN : Type}`；元变量的 kind 由它在类型项里被应用的最大元数决定
 -- （`Type -> … -> Type`）。超过 8 个类型参数时要求用户显式写签名。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Frontend.Ast

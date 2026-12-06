@@ -15,8 +15,8 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Loader.CompilerId
-import Vuna.Compiler.Base.Diagnostics.Sink
-import Vuna.Compiler.Base.Diagnostics.Warning
+import Vuna.Compiler.Base.Diagnostic.Dedupe
+import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Base.Walk
@@ -27,8 +27,8 @@ import Vuna.Compiler.Driver.NativeBuild
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Base.Version
-import Vuna.Compiler.Base.Diag
-import Vuna.Compiler.Base.Diag.Format
+import Vuna.Compiler.Base.Diagnostic
+import Vuna.Compiler.Base.Diagnostic.Render
 import Vuna.Compiler.Frontend.Manifest
 import Base.Data.Nat as Nat
 import Base.Data.List as List
@@ -690,7 +690,7 @@ removedFlag prog flag =
         _ <- consolePrint "error: ${flag} has been removed; ${hint}\n"
         pure 2
 
--- 文本输出：直接打印。诊断片段由 emitDiag 用结构化 label 渲染（见 Diag.Format），
+-- 文本输出：直接打印。诊断片段由 emitDiag 用结构化 label 渲染（见 Diagnostic.Render），
 -- 不再从消息文本里反解析 `file:line:col`。用法/工具错误（无 span）原样输出。
 -- | CLI 辅助：printErrText（参数/退出码约定见 tooling.md）。
 printErrText : Member nConsole ConsoleOp r => String -> Eff r Int

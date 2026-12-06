@@ -163,7 +163,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 ## 5. 输出约定
 
 - stdout = 结果数据；stderr = 诊断与进度。诊断文本统一 `文件:行:列: [CODE] 消息`
-  （Codegen 无位置时省略 `行:列:`），由 `Base.Diagnostics.Format` 渲染。
+  （Codegen 无位置时省略 `行:列:`），由 `Base.Diagnostic.Render` 渲染。
 - `--json` 是逐命令的稳定形状（`search` 的结果数组、`errors` 的条目对象、lint 的
   findings、`dev suite` 的汇总、`dev obs summarize` 的 summary）。不是「所有命令都有
   JSON」——`check` / `build` / `pack` / `run` 的机器接口是退出码与结构化诊断通道（见
@@ -186,7 +186,7 @@ vuna-target-<t> --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 ```
 
 - `--ir`：`Vuna.Ir.Codec` 的载荷；`--out`：输出目录；
-- `--diag`：诊断回传（`Vuna.Compiler.Base.Diag.Codec` 编码；错误与非阻塞告警都走它）；
+- `--diag`：诊断回传（`Vuna.Compiler.Base.Diagnostic.Codec` 编码；错误与非阻塞告警都走它）；
 - `--files`：产物清单（每行一个相对路径，编译器据此生成 native 链接脚本）；
 - 退出码：`0` 成功（诊断可为 warning）、`2` 后端拒绝（诊断已写回）、`3` 载荷无效。
 

@@ -6,12 +6,12 @@ module Vuna.Compiler.Loader.Resolve where
 -- 的名字；同时负责 DT prelude 名字放行（`builtinArity` 也在这里）。
 -- 导出表计算、加载流程与 flatten 在 `Loader.Flatten`。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Diagnostics.Frontend
+import Vuna.Compiler.Base.ErrorCatalog.LexParse
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Rn
-import Vuna.Compiler.Base.Diagnostics.Pkg
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
+import Vuna.Compiler.Base.ErrorCatalog.Package
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Lexer

@@ -4,7 +4,7 @@ module Vuna.Compiler.Lowering.Context where
 -- 共享元数据与定义体使用事实。单元 lowering（项/case/record/声明/入口）在
 -- `Vuna.Compiler.Lowering.Program.Impl`；本模块不递归进项。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Loc as Loc
 import Base.Container.HashMap as HashMap

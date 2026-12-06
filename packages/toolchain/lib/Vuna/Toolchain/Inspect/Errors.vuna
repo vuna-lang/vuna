@@ -16,12 +16,12 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
-import Vuna.Compiler.Base.Diagnostics
-import Vuna.Compiler.Base.Diagnostics.Frontend
-import Vuna.Compiler.Base.Diagnostics.Loader
-import Vuna.Compiler.Base.Diagnostics.Rn
-import Vuna.Compiler.Base.Diagnostics.Pkg
-import Vuna.Compiler.Base.Diagnostics.Warning
+import Vuna.Compiler.Base.ErrorCatalog
+import Vuna.Compiler.Base.ErrorCatalog.LexParse
+import Vuna.Compiler.Base.ErrorCatalog.Load
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
+import Vuna.Compiler.Base.ErrorCatalog.Package
+import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Lint.Diagnostics
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Console as EffConsole

@@ -13,9 +13,9 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Base.Diagnostics.Warning
+import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Frontend.Packages.Pkg

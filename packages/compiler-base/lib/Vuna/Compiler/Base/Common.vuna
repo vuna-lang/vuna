@@ -3,7 +3,7 @@ module Vuna.Compiler.Base.Common where
 
 -- Vuna.Compiler.Base.Common：编译器门面（诊断重设计后）。
 --
--- 分工：`Source` 只含位置/路径/近似名工具；`Diag` 只含诊断模型与
+-- 分工：`Loc` 只含位置/路径/近似名工具；`Diagnostic` 只含诊断模型与
 -- `Check a = OkC a | ErrC Diagnostic`。本模块把两者重导出，并保留固定类型的
 -- `bind`/`step`/`traverse`——811 处 `Vuna.Compiler.Base.Common.bind` 调用点零改动。
 --
@@ -18,7 +18,7 @@ module Vuna.Compiler.Base.Common where
 export import Base.Effect.Core (Eff)
 import Base.Class.Monad as Monad
 export module Vuna.Compiler.Base.Loc
-export module Vuna.Compiler.Base.Diag
+export module Vuna.Compiler.Base.Diagnostic
 
 -- | 编译器内部的 `Check` 绑定（固定类型）：与 `Base.Check` 的 `Monad` 实例 `bind` 同义，
 -- 错误载荷是新诊断模型。限定名调用 `Vuna.Compiler.Base.Common.bind` 保持不变。

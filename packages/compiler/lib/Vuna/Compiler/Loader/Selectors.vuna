@@ -5,8 +5,8 @@
 module Vuna.Compiler.Loader.Selectors where
 
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics
-import Vuna.Compiler.Base.Diagnostics.Rn
+import Vuna.Compiler.Base.ErrorCatalog
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Frontend.Ast
 
 -- 一条 record 的选择器视图：名字 / 参数 / 字段表 / 是否显式认领 / 线性标记 / 声明范围。

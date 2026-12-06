@@ -20,10 +20,10 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Dt.Check
-import Vuna.Compiler.Base.Diagnostics.Sink
+import Vuna.Compiler.Base.Diagnostic.Dedupe
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Toolkit.FixityCache

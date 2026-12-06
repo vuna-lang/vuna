@@ -451,5 +451,5 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   ——形状 / 尾随字节校验失败时 `decode*` 返回 `Nothing`；读侧因此必须与写侧同源
   （后端插件与编译器同一份构建，seed 用 rotation 跟上）；
 - 往返夹具在 `packages/ir/test/Codec.vuna`（全部构造子 + 单元 + 截断拒绝）；
-- 诊断走 `Vuna.Compiler.Base.Diag.Codec`，与 IR 载荷分离：编译器只解码诊断，
+- 诊断走 `Vuna.Compiler.Base.Diagnostic.Codec`，与 IR 载荷分离：编译器只解码诊断，
   不把后端的目标文本读回来。

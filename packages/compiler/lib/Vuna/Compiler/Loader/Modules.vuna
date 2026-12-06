@@ -6,9 +6,9 @@ module Vuna.Compiler.Loader.Modules where
 -- 校验、模块根查找（`findModuleFile`）、模块表与导出表的查询。名字解析在 Resolve，
 -- 导出表计算、加载流程与 flatten 在 Flatten；门面 `Vuna.Compiler.Loader` 重导出这些入口。
 import Vuna.Compiler.Frontend.Cst
-import Vuna.Compiler.Base.Diagnostics.Loader
+import Vuna.Compiler.Base.ErrorCatalog.Load
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Rn
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Loader.ClosureGraph
 import Base.Container.HashMap as HashMap

@@ -34,13 +34,13 @@ if [ -n "$bad3" ]; then
   exit 1
 fi
 
-# 位置渲染只允许出现在 Source / Diag / Format 与目标消息组装处。
+# 位置渲染只允许出现在 Loc / Diagnostic / Render 与目标消息组装处。
 badloc=$(grep -rn 'showSpanLoc' --include='*.vuna' packages/compiler/lib packages/compiler-base/lib packages/ir/lib packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib 2>/dev/null \
-  | grep -Ev '/(Loc|Diag)\.vuna:|/Diag/Format\.vuna:|/Elab/Driver\.vuna:' || true)
+  | grep -Ev '/(Loc|Diagnostic)\.vuna:|/Diagnostic/Render\.vuna:|/Elab/Driver\.vuna:' || true)
 if [ -n "$badloc" ]; then
   echo "diag-raw: showSpanLoc must not appear outside renderers/targets:" >&2
   printf '%s\n' "$badloc" >&2
   exit 1
 fi
 
-echo "diag-raw: ok (no raw diagnostics; positions rendered in Diag.Format only)"
+echo "diag-raw: ok (no raw diagnostics; positions rendered in Diagnostic.Render only)"

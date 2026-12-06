@@ -23,7 +23,7 @@ import Base.Effect.MutOp
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Driver.Dt.SessionCache
 import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt.Check

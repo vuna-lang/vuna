@@ -10,7 +10,7 @@ import Base.Data.Unit
 import Base.Effect.Core
 import qualified Vuna.Toolkit.Cli.Args
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.App.Pipeline.Action as Action

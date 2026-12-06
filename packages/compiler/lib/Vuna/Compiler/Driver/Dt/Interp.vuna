@@ -12,8 +12,8 @@ module Vuna.Compiler.Driver.Dt.Interp where
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import Vuna.Compiler.Base.Diagnostics
-import Vuna.Compiler.Base.Diagnostics.Cg
+import Vuna.Compiler.Base.ErrorCatalog
+import Vuna.Compiler.Base.ErrorCatalog.Codegen
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval

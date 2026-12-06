@@ -35,7 +35,7 @@ import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
 

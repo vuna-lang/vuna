@@ -4,14 +4,14 @@ module Vuna.Compiler.Elab.Meta where
 -- 全局签名表与 UTC 收集、dt data/ctor 查找、telescope 与结果 spine 计算、已解元变量内联、
 -- 擦除判据（piBinderRig / isIndexDomain 等）、以及 class/instance 的命名辅助。
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Elab.Prelude
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Elab.Representation

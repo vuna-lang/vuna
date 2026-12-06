@@ -18,10 +18,10 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Elab.Types
-import Vuna.Compiler.Base.Diagnostics.Warning
+import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Compiler.Frontend.Reserved
 
 -- | 编译器生成 / 内部约定的 binder 名（`_` 前缀或 `@vuna@` 保留命名空间）：
@@ -443,7 +443,7 @@ withUseSpans (sp :: rest) d = withUseSpans rest (withField (FieldSpan "use" sp) 
 
 -- ---------------------------------------------------------------
 -- warning 发射（Elab 期）：把 warning 目录条目追加进显式状态 `Ec.ecWarnings`。
--- 目录/模板的唯一真源是 `Vuna.Compiler.Base.Diagnostics.Warning`（叶子层，不依赖 Elab）；
+-- 目录/模板的唯一真源是 `Vuna.Compiler.Base.ErrorCatalog.Usage`（叶子层，不依赖 Elab）；
 -- 这里只做「构造 Diagnostic + 追加进 Ec」。本模块被 Case / Dt 复用（同一份状态语义）。
 -- ---------------------------------------------------------------
 -- | 在 span 上发一条 warning，追加进显式状态 `Ec`，返回更新后的 Ec。

@@ -8,7 +8,7 @@ import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Budget
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Lexer
-import Vuna.Compiler.Base.Diagnostics.Frontend
+import Vuna.Compiler.Base.ErrorCatalog.LexParse
 
 -- | 解析模式。决定「语义级语法错误」是否致命：
 --   * `PmStrict`：编译器路径。非线性格（重复 binder）等**语法层被借用的语义检查**

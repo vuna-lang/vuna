@@ -10,7 +10,7 @@ import Base.Effect.Core
 import Base.Data.List
 import Base.Data.String
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
 export cases : List Case

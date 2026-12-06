@@ -22,7 +22,7 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Lexer
-import Vuna.Compiler.Base.Diagnostics.Rn
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Base.Container.HashMap as HashMap
 
 -- 重排上下文：fixity 表 + 从树派生的表面事实（括号边界按节点 id 查）。

@@ -4,7 +4,7 @@
 --   vuna-target-<t> --ir FILE --out DIR [--print] [--diag FILE]
 --
 -- 写侧用 `Vuna.Ir.Codec.encodeProgram`，读侧只解码诊断
--- （`Vuna.Compiler.Base.Diag.Codec`）。后端插件与入口一样从 `<exeDir>` / `$VUNA_EXEC_PATH`
+-- （`Vuna.Compiler.Base.Diagnostic.Codec`）。后端插件与入口一样从 `<exeDir>` / `$VUNA_EXEC_PATH`
 -- 发现，不扫 `PATH`。
 --
 -- 边界：本模块不 import 任何后端实现，只依赖 IR 与诊断编码。
@@ -14,8 +14,8 @@ import Base.Effect.CoreApi as EffTypes
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diag
-import Vuna.Compiler.Base.Diag.Codec
+import Vuna.Compiler.Base.Diagnostic
+import Vuna.Compiler.Base.Diagnostic.Codec
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Dt.Load

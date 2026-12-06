@@ -1,7 +1,7 @@
 -- | 诊断载荷的规范编码（`Store` 对象用）。
-module Vuna.Compiler.Base.Diag.Codec where
+module Vuna.Compiler.Base.Diagnostic.Codec where
 
--- Vuna.Compiler.Base.Diag.Codec：`Diagnostic` / `DiagBundle` 的显式规范字节编码。
+-- Vuna.Compiler.Base.Diagnostic.Codec：`Diagnostic` / `DiagBundle` 的显式规范字节编码。
 --
 -- 为什么不用 marshal：缓存载荷必须是**输入的纯函数**（跨进程 / 跨机器可复现），
 -- 且坏字节要在解码前被 `Store` framing 拒绝。这里沿用 `Vuna.Compiler.Base.Encoding` 的
