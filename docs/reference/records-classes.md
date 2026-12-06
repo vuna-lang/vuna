@@ -423,6 +423,18 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
   随局部函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`——外层
   `helper` 的签名不会因为块里的 `==` 多出隐式字典参数。`Member` 约束只在顶层签名支持
   （局部签名里报 `[TC_ConstraintNotDict]`）。
+- class 方法签名同样可以写约束前缀：
+
+  ```vuna
+  class Box f where
+    showAll : Show a => f a -> String
+  ```
+
+  语义是**调用点义务**：方法的实现被精化成一个以隐式字典为参数的函数（字典 Pi 由
+  `elabLocalSigType` 插在方法签名的前导隐式 Pi 之后，`RigOmega`）；字典构造子字段、方法
+  投影与实例方法体都沿用现有机制——投影把字典作为运行时实参传给字段，实例方法体自动
+  绑定该隐式字典，调用点按实例搜索补。方法约束只承认**先前声明**的 class（与父类约束
+  同一条限制，自引用报 `unknown class`）；`Member` 仍只在顶层签名支持。
 - 仍只支持上述位置：`axiom` / `extern` / 构造子 / 记录字段 / instance 方法签名写 `=>` 报
   `[PS_ConstraintUnsupportedHere]`（instance 方法的约束写在 instance 头，父类约束写在
   class 头）。未声明接口头报 `unknown class <name>`；实参个数与 class 参数个数不符报
