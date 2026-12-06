@@ -1392,9 +1392,10 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 
 -- `keep` 里的模块已经解析过（来自接口文件），原样保留、不重解析。
 --
--- 阶段跨度：`vuna.resolve.reorder` / `.expand` / `.entry` / `.warn` 是入口声明的四段；
--- 逐模块的四段在 `resolveModulesKeep`（同名跨度，按次聚合）。名字解析本身没有内部的
--- 结构化子阶段，`vuna.resolve` 标记到这组跨度之间只剩 `checkUniqueFixities` 与函数分派。
+-- 阶段跨度：`vuna.resolve.macros` 之后，`vuna.resolve.reorder` / `.expand` / `.entry` /
+-- `.warn` 是入口声明的四段；逐模块的四段在 `resolveModulesKeep`（同名跨度，按次聚合）。
+-- 名字解析本身没有内部的结构化子阶段，`vuna.resolve` 标记到这组跨度之间只剩
+-- `checkUniqueFixities` 与函数分派。
 export resolveProjectKeeping : Bool -> List String -> Project -> Check ResolvedProject
 resolveProjectKeeping release keep (Project decls imports implicit modules entryPkg entryFixes entryMacros entryName entryModule entryFacts) =
   let
