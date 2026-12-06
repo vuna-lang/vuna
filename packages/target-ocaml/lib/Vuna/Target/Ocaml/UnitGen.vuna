@@ -11,7 +11,7 @@ module Vuna.Target.Ocaml.UnitGen where
 -- 单元文件头只 `open Vuna_runtime`，其余跨单元引用一律由 `Target.Ocaml.Decl` /
 -- `Target.Ocaml.Term` 生成 `Unit.name` 全限定名；`UnitParts` 同时带出该单元**直接引用**
 -- 到的依赖单元（`unitPartsDeps`），供 `Driver.SplitGen` 写进 `SplitFile` 与 build.sh。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
@@ -51,7 +51,7 @@ export genUnitPartsWith : (String -> String) -> QualCtx -> IrShared -> IrUnit ->
 genUnitPartsWith norm qc shared unitIr =
   let
     _ = log! "info" "cg-unit-ir-ready"
-  in Vuna.Compiler.Base.Common.bind (genTypePart shared.irSharedVecFlat qc unitIr) (
+  in Vuna.Compiler.Base.Check.bind (genTypePart shared.irSharedVecFlat qc unitIr) (
       \typeText =>
         let
           _ = log! "info" "cg-typedecls-done"

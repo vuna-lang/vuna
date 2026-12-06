@@ -17,7 +17,7 @@
 module Vuna.Toolchain.PackageStore where
 
 import Vuna.Compiler.Frontend.Canonical.Pkg
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.Content

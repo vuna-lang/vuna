@@ -1,6 +1,6 @@
 import Prelude
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 
 -- 指数级规模：600 层、每层三份子树（按出现次数计数是 3^600 节点）。

@@ -19,7 +19,7 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Maybe as Maybe
 import Vuna.Compiler.Loader.ContentAddress
 import Vuna.Compiler.Loader.ClosureGraph
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Driver.Dt.Emit
 import Vuna.Compiler.Base.Hash
@@ -223,7 +223,7 @@ ensureDirPathFuel fuel path =
           fsMakeDir path
 
 -- 去掉最后一段（`a/b/c` -> `a/b`；无 `/` -> "."；绝对路径的父仍绝对）由 `Content.parentOfPath`
--- 提供（`Common` 已重导出），这里不再保留第二份实现。
+-- 提供（`Check` 已重导出），这里不再保留第二份实现。
 -- 逐模块 split 输出到 outDir：各模块 .ml + Main.ml + build.sh；Ok 写出的文件数。
 -- outDir 在 codegen 成功后才创建（精化失败不留产物）。
 -- 包根 `ffi/*.c` 复制到 `OUTDIR/ffi/` 并写进 build.sh（受限 FFI 的 C 实现）。
@@ -551,7 +551,7 @@ isSelfModOf ctx m = m.cmPkg == contextPackageName ctx
 -- 依赖身份：直接用**依赖的源摘要**（不是已分配地址、也不是排序位置）。
 --
 -- 这里不能用「按模块名排序逐个赋值、未赋值的依赖取 ext:」：按名字排序时，**无环**的
--- 前向边（依赖名排在依赖方之后，例如 `Base.Common` → `Base.Source`）也会落在 `ext:` 上。
+-- 前向边（依赖名排在依赖方之后，例如 `Base.Check` → `Base.Loc`）也会落在 `ext:` 上。
 -- 那样依赖内容变化时依赖方的
 -- 输入摘要不变，`ownCleanInfo` 会按旧输入读到陈旧状态（跨 worktree 共享对象库时尤其
 -- 容易踩到）。改把每个 import 的 `pkgKey|源摘要` 编进地址：与遍历顺序/图规模无关，

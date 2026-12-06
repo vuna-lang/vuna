@@ -22,7 +22,7 @@ module Vuna.Compiler.Loader.Expand where
 -- 按**定义模块**的可见表递归展开，循环报 `RN_MacroCycle`。
 import Base.Data.List as List
 import Base.Data.Nat as Nat
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
@@ -74,7 +74,7 @@ expandExpr fuel ctx e =
         case fn of
           EVar name _ =>
             case macroNameOf name of
-              Just macroName => Vuna.Compiler.Base.Common.bind (mapExprList (expandExpr (fuel - 1) ctx) args) (\args2 => expandCall (fuel - 1) ctx macroName args2 sp)
+              Just macroName => Vuna.Compiler.Base.Check.bind (mapExprList (expandExpr (fuel - 1) ctx) args) (\args2 => expandCall (fuel - 1) ctx macroName args2 sp)
               Nothing => mapExpr (expandExpr (fuel - 1) ctx) e
           _ => mapExpr (expandExpr (fuel - 1) ctx) e
       -- 兜底刻意指向 `AstWalk.mapExpr`（形状表在那里）；叶子以外的新构造子登记后自动覆盖。
@@ -121,7 +121,7 @@ expandUserMacro fuel ctx def args sp =
   else if length args /= length def.macroDefParams then
     macroArityMismatch def.macroDefName (length def.macroDefParams) args sp
   else
-    Vuna.Compiler.Base.Common.bind (substAndStamp def.macroDefParams args def.macroDefBody (synthNodeRef sp)) (
+    Vuna.Compiler.Base.Check.bind (substAndStamp def.macroDefParams args def.macroDefBody (synthNodeRef sp)) (
         \body =>
           let
             table =
@@ -135,7 +135,7 @@ expandUserMacro fuel ctx def args sp =
 -- 模板节点先统一贴到调用点（id/span），再把参数洞替换成实参（实参保留自己的身份）。
 substAndStamp : List String -> List Expr -> Expr -> NodeRef -> Check Expr
 substAndStamp params args body sp =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (stampExpr expandFuelBound sp body)
     (\body2 => OkC (substParams expandFuelBound params args body2))
 
@@ -144,7 +144,7 @@ stampExpr fuel r e =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (mapExprPat (stampExpr (fuel - 1) r) (stampPat (fuel - 1) r) e)
       (\e2 => OkC (withExprRef r e2))
 
@@ -153,7 +153,7 @@ stampPat fuel r p =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (mapPat (stampPat (fuel - 1) r) p) (\p2 => OkC (withPatRef r p2))
+    Vuna.Compiler.Base.Check.bind (mapPat (stampPat (fuel - 1) r) p) (\p2 => OkC (withPatRef r p2))
 
 substParams : Int -> List String -> List Expr -> Expr -> Expr
 substParams fuel params args e =
@@ -202,7 +202,7 @@ argAt (a :: rest) i fallback = if i <= 0 then a else argAt rest (i - 1) fallback
 -- | 展开一个已解析的 `name!` 调用（单点展开，LSP hover 用；不带模块可见表）。
 export expandCallExpr : String -> String -> List Expr -> NodeRef -> Check Expr
 expandCallExpr scope name args sp =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (mapExprList (expandExpr expandFuelBound (ExpandCtx emptyMacroEnv scope emptyMacroTable [])) args)
     (\args2 => expandCall expandFuelBound (ExpandCtx emptyMacroEnv scope emptyMacroTable []) name args2 sp)
 
@@ -211,7 +211,7 @@ export expandCallExprWith : MacroEnv -> String -> MacroTable -> String -> List E
 expandCallExprWith env scope table name args sp =
   let
     ctx = ExpandCtx env scope table []
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (mapExprList (expandExpr expandFuelBound ctx) args)
     (\args2 => expandCall expandFuelBound ctx name args2 sp)
 

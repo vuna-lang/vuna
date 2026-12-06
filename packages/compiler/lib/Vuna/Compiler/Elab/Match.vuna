@@ -16,7 +16,7 @@ module Vuna.Compiler.Elab.Match where
 -- （内层 source case 各自降级）之间靠调用方传入的位置名区分（`checkCaseMatrixFuel` 用
 -- 上下文深度做前缀）。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Elab.Coverage
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Frontend.Ast
@@ -102,11 +102,11 @@ multiToExprWith reach table clauses =
       if clauseArityTooMany n clauses then
         tcErr0 (firstPatSpan clauses) ClauseTooManyPatterns
       else
-        Vuna.Compiler.Base.Common.bind (checkReachableWith reach table clauses) (
+        Vuna.Compiler.Base.Check.bind (checkReachableWith reach table clauses) (
             \_ =>
               let
                 names = paramNames n
-              in Vuna.Compiler.Base.Common.bind (buildColumnExpr table clauses names (firstPatSpan clauses) (coverageFuelFor (matrixOf clauses))) (\body => OkC (wrapLambdas names body))
+              in Vuna.Compiler.Base.Check.bind (buildColumnExpr table clauses names (firstPatSpan clauses) (coverageFuelFor (matrixOf clauses))) (\body => OkC (wrapLambdas names body))
           )
 
 -- | 每个子句必须匹配到前面子句没覆盖的值。
@@ -202,11 +202,11 @@ litAltExprGo table clauses pos restParams fb fuel =
         case p of
           PVar _pname _psp => buildColumnExpr table (prepVarColumn pos clauses) restParams fb (fuel - 1)
           PWild _psp => buildColumnExpr table (stripFirstCol clauses) restParams fb (fuel - 1)
-          PAs _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PCon _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PInt _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PStr _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PRecord _ _ _ => Vuna.Compiler.Base.Common.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Common.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PAs _ _ _ => Vuna.Compiler.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PCon _ _ _ => Vuna.Compiler.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PInt _ _ => Vuna.Compiler.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PStr _ _ => Vuna.Compiler.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PRecord _ _ _ => Vuna.Compiler.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vuna.Compiler.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
       -- 该字面量分支的子矩阵不只是「当前行 + 剩余列」——同一字面量的后续行与
       -- 变量/通配行也匹配这个字面量，必须一起进入子矩阵，否则内层列会缺分支
       -- （`TCon "a" [] => ...; TCon "b" _ => ...; TCon _ _ => ...` 报 missing Cons，
@@ -301,7 +301,7 @@ asColumn table clauses pos restParams fb fuel =
   if fuel <= 0 then
     ErrC (tcMsg PatternFuel [])
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (buildColumnExpr table (map (asInnerClause pos) clauses) (pos :: restParams) fb (fuel - 1))
       (\e => OkC e)
 
@@ -334,13 +334,13 @@ ctorColumn table clauses pos restParams fbSp fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
-    Vuna.Compiler.Base.Common.bind (ctorAltList table clauses pos restParams fbSp (fuel - 1)) (
+    Vuna.Compiler.Base.Check.bind (ctorAltList table clauses pos restParams fbSp (fuel - 1)) (
         \alts =>
           let
             caseSp = firstPatSpan clauses
           in case familyCoverVerdict table (matrixHeads clauses) of
             CoverProved => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) alts (detachedNodeRef caseSp))
-            _ => Vuna.Compiler.Base.Common.bind (fallbackAltList table pos clauses restParams fbSp (fuel - 1)) (\fbAlts => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) (append alts fbAlts) (detachedNodeRef caseSp)))
+            _ => Vuna.Compiler.Base.Check.bind (fallbackAltList table pos clauses restParams fbSp (fuel - 1)) (\fbAlts => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) (append alts fbAlts) (detachedNodeRef caseSp)))
       )
 
 -- 构造子名 → 所属族的构造子表；列表字面量哨兵按短名找族，其余找不到族时按未知处理。
@@ -666,7 +666,7 @@ ctorAltListGo table clauses (cname :: rest) pos restParams fbSp fuel =
       -- 合成 alt 的构造子 span 指回源模式：alt 上的诊断（参数过多/过少）才能报出位置。
       headSp = ctorHeadSpan clauses cname fbSp
       expanded = clausesForCtor cname branchPats pos clauses
-    in Vuna.Compiler.Base.Common.bind (buildColumnExpr table expanded subParams fbSp (fuel - 1)) (\bodyExpr => Vuna.Compiler.Base.Common.bind (ctorAltListGo table clauses rest pos restParams fbSp (fuel - 1)) (\tail => OkC ((::) (Alt (PCon (cname) branchPats (detachedNodeRef headSp)) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))) tail)))
+    in Vuna.Compiler.Base.Check.bind (buildColumnExpr table expanded subParams fbSp (fuel - 1)) (\bodyExpr => Vuna.Compiler.Base.Check.bind (ctorAltListGo table clauses rest pos restParams fbSp (fuel - 1)) (\tail => OkC ((::) (Alt (PCon (cname) branchPats (detachedNodeRef headSp)) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))) tail)))
 
 -- | 该构造子第一次出现在源模式里的位置；没有就回落到矩阵的 fallback span。
 ctorHeadSpan : List (List Pat, Expr) -> String -> Span -> Span
@@ -795,7 +795,7 @@ fallbackAltList table pos clauses restParams fbSp fuel =
   else
     case prepFallbacks pos (filterFallback clauses) of
       [] => OkC []
-      fbs => Vuna.Compiler.Base.Common.bind (buildColumnExpr table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild (detachedNodeRef (Span "" 0 0 0 0 0 0))) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
+      fbs => Vuna.Compiler.Base.Check.bind (buildColumnExpr table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild (detachedNodeRef (Span "" 0 0 0 0 0 0))) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
 
 prepFallbacks : String -> List (List Pat, Expr) -> List (List Pat, Expr)
 prepFallbacks pos clauses = prepColumn False pos clauses

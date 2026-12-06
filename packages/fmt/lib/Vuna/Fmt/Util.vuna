@@ -2,7 +2,7 @@
 -- [Vuna.Fmt.Comment]、[Vuna.Fmt.Decl] 与门面 [Vuna.Fmt] 共用。
 module Vuna.Fmt.Util where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 
 -- ---------------------------------------------------------------

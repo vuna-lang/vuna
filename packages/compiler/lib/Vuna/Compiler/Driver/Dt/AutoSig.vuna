@@ -9,7 +9,7 @@ module Vuna.Compiler.Driver.Dt.AutoSig where
 -- 泛化规则：类型里残余的未解元变量是定义边界上的自由类型变量，按出现顺序编号成
 -- 隐式 `{tN : Type}`；元变量的 kind 由它在类型项里被应用的最大元数决定
 -- （`Type -> … -> Type`）。超过 8 个类型参数时要求用户显式写签名。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Meta
@@ -27,8 +27,7 @@ aritiesOf [] decls = OkC []
 aritiesOf (t :: rest) decls =
   case findArity t decls of
     Nothing => err ("自动签名：找不到定义 " ++ t ++ "（需要 DFun）")
-    Just n =>
-      Vuna.Compiler.Base.Common.bind (aritiesOf rest decls) (\more => OkC ((::) (t, n) more))
+    Just n => Vuna.Compiler.Base.Check.bind (aritiesOf rest decls) (\more => OkC ((::) (t, n) more))
 
 -- | 首个同名 DFun 的参数个数（多 clause 取首子句）。
 export findArity : String -> List Decl -> Maybe Int

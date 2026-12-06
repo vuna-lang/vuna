@@ -14,7 +14,7 @@ import Base.Effect.Fs as EffFs
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Toml
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Lint.Diagnostics
@@ -201,7 +201,7 @@ applyIgnored selected cfg =
 -- | 解析一份 `vuna.toml` 的 `[lint]`；没有 `[lint]` 返回 `Nothing`。
 export parseLintConfig : String -> String -> Check (Maybe LintConfig)
 parseLintConfig path text =
-  Vuna.Compiler.Base.Common.bind (parseTomlAt path text) (\entries => parseLintEntries path entries)
+  Vuna.Compiler.Base.Check.bind (parseTomlAt path text) (\entries => parseLintEntries path entries)
 
 -- | 内部：只取 `[lint]` 下的条目。
 lintEntriesOf : List TomlEntry -> List TomlEntry
@@ -217,7 +217,7 @@ parseLintEntries path entries =
   case lintEntriesOf entries of
     [] => OkC Nothing
     lints =>
-      Vuna.Compiler.Base.Common.bind
+      Vuna.Compiler.Base.Check.bind
         (lintAcc path lints initAcc)
         (\acc => OkC (Just (finishAcc path acc)))
 

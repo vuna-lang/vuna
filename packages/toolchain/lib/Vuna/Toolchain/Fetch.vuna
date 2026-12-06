@@ -19,7 +19,7 @@ import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
 import Vuna.Compiler.Loader.ContentAddress
 import Vuna.Compiler.Frontend.Canonical.Pkg
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Package
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Packages.Pkg

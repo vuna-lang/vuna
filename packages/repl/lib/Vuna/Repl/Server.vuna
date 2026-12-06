@@ -17,7 +17,7 @@
 -- 临时编译运行会被拒绝——子进程会写真实 stdout，污染协议通道。
 module Vuna.Repl.Server where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Base.Version
 import Vuna.Json

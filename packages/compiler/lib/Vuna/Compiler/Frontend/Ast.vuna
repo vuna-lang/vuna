@@ -1,7 +1,7 @@
 module Vuna.Compiler.Frontend.Ast where
 
 -- Vuna.Compiler.Frontend.Ast：语法类型与 AST 辅助函数。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 export module Vuna.Compiler.Frontend.Reserved
 
 -- 保留 / 合成名的编码（`?hole` / `@vuna@...` / `#...`）在 `Frontend.Reserved`；

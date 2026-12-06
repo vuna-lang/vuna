@@ -18,7 +18,7 @@ module Vuna.Compiler.Frontend.Manifest where
 -- `hash = "sha256:<64 hex>"`（裸 64 位十六进制也接受）。
 -- parseManifest 只解析，不检查文件是否存在；validateManifest 做结构校验。
 -- 本模块不做文件 I/O：调用方用自己的 fsReadFile 读入内容后传入。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Toml
 import Vuna.Compiler.Base.ErrorCatalog.Package
 import Base.Container.Queue as Queue
@@ -290,7 +290,7 @@ collectLayers path ((TomlEntry section key value line) :: rest) seen =
         TArray xs =>
           case arrayStrings xs of
             Nothing => pkgAt1 path line (ExpectedStringArray key) key
-            Just uses => Vuna.Compiler.Base.Common.bind (collectLayers path rest (key :: seen)) (\ls => OkC (Layer key uses line :: ls))
+            Just uses => Vuna.Compiler.Base.Check.bind (collectLayers path rest (key :: seen)) (\ls => OkC (Layer key uses line :: ls))
         _ => pkgAt1 path line (ExpectedStringArray key) key
   else
     collectLayers path rest seen
@@ -694,9 +694,7 @@ buildManifest path entries =
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =
-  Vuna.Compiler.Base.Common.bind
-    (parseTomlAt path contents)
-    (\entries => buildManifest path entries)
+  Vuna.Compiler.Base.Check.bind (parseTomlAt path contents) (\entries => buildManifest path entries)
 
 -- 结构校验（不检查文件存在性）。
 validPackageName : String -> Bool

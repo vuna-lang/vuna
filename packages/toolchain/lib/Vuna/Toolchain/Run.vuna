@@ -20,7 +20,7 @@
 -- 执行 `<OUT>/bin/<包名>`。目标没有可执行入口、构建被跳过导致产物缺失都是输入错误（exit 2）。
 module Vuna.Toolchain.Run where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Driver.CompilerCli
 import Vuna.Toolkit.Cli.Args

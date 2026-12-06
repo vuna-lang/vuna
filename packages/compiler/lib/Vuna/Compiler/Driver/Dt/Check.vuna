@@ -4,7 +4,7 @@ module Vuna.Compiler.Driver.Dt.Check where
 --
 -- 只负责「加载 → 精化 → 检查 → 告警收尾」，不 import `Vuna.Compiler.Driver.Dt`；
 -- 对 `Dt` 零出边。`Dt` 的 split / eval 入口从这里取 `CheckedPackage` 与增量核心。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
@@ -221,7 +221,7 @@ dtCheckOursParts ctx resolved deps ifaces =
     termRecords = concatMap msRecordsOf ifaces
     preparedAux = concatMap msPreparedOf ifaces
     start = depStartOf deps
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (decls))
     (
       \prog =>
@@ -229,7 +229,7 @@ dtCheckOursParts ctx resolved deps ifaces =
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
           allDatas = append (concatMap cachedDatas deps) (dtProgDatas prog)
-        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) (dtProgGlobals prog))) (
+        in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) (dtProgGlobals prog))) (
             \_ =>
               let
                 warns = append loaderWarns (dtProgWarnings prog)
@@ -259,7 +259,7 @@ export record DtIncrInput(..) where
 
 export dtIncrementalChecked : DtIncrInput -> Check CheckedPackage
 dtIncrementalChecked inp =
-  Vuna.Compiler.Base.Common.bind (dtIncrementalCheckedCore inp True Nothing) (
+  Vuna.Compiler.Base.Check.bind (dtIncrementalCheckedCore inp True Nothing) (
       \r =>
         case checkedOfCore r of
           Just checked => OkC checked
@@ -329,7 +329,7 @@ dtIncrementalSetup inp =
       case hit of
         Just c => OkC c.auxCacheDecls
         Nothing => OkC ifacePrepared
-  in Vuna.Compiler.Base.Common.bind prepared (
+  in Vuna.Compiler.Base.Check.bind prepared (
       \preparedAux =>
         let
           next = if cacheable then Just (AuxCache key preparedAux start depCps cleanCps) else Nothing
@@ -341,13 +341,13 @@ dtIncrementalCheckedCore inp needPackage unusedFile =
   let
     ctx = inp.diCtx
     resolved = inp.diResolved
-  in Vuna.Compiler.Base.Common.bind (dtIncrementalSetup inp) (
+  in Vuna.Compiler.Base.Check.bind (dtIncrementalSetup inp) (
       \s =>
-        Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
+        Vuna.Compiler.Base.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
             \prog =>
               let
                 warns = append s.dsWarns (append (dtProgWarnings prog) (incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile (dtProgDefs prog)))
-              in Vuna.Compiler.Base.Common.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
+              in Vuna.Compiler.Base.Check.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
           )
     )
 
@@ -363,9 +363,9 @@ incrementalUnusedWarns ctx modules instSyms datas (Just file) defs =
 -- | 洞查询的增量收尾：不跑 codegen 检查、不组装整包，只取容错精化的目标与局部 binder 类型。
 dtElabIncrementalCore : DtIncrInput -> Check (DtElabInfo, Maybe AuxCache)
 dtElabIncrementalCore inp =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup inp))
-    (\s => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\info => OkC (info, s.dsNext)))
+    (\s => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\info => OkC (info, s.dsNext)))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
 -- codegen 检查只跑**本次新精化**的 defs（`dtCheckScoped`）——干净模块在它们自己的接口
@@ -395,7 +395,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
       append
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (dtCheckScoped allDatas (dtProgDefs prog) (dtProgGlobals prog))
     (\_ => OkC (Just checked, next))
 
@@ -408,7 +408,7 @@ dtFinishScoped depCps cleanCps prog cache =
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
     newDefs = dtProgDefs prog
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (dtCheckScoped allDatas newDefs (dtProgGlobals prog))
     (\_ => OkC (Nothing, cache))
 
@@ -536,7 +536,7 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
           OkC resolved =>
             let
               deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
-            in Vuna.Compiler.Base.Common.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
+            in Vuna.Compiler.Base.Check.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
 
 -- | 给检查结果追加未使用定义告警（纯后处理）。
@@ -552,7 +552,7 @@ addUnusedWarnsPair ctx p =
   in (warns, { checked | checkedWarnings = warns })
 
 export addUnusedWarns : PackageContext -> Check (List Diagnostic, CheckedPackage) -> Check (List Diagnostic, CheckedPackage)
-addUnusedWarns ctx r = Vuna.Compiler.Base.Common.bind r (\p => OkC (addUnusedWarnsPair ctx p))
+addUnusedWarns ctx r = Vuna.Compiler.Base.Check.bind r (\p => OkC (addUnusedWarnsPair ctx p))
 
 -- 恢复式检查（仅入口文件）：单遍精化，定义体/实例体的错误逐条收集（失败定义回滚后
 -- 跳过），不再重跑整程序。签名 / data / class / 实例头阶段的错误仍是硬错误。

@@ -14,7 +14,7 @@
 -- [Vuna.Lsp] 负责。命中返回 `Just`，未命中返回 `Nothing`，调用方继续走 Index 路径。
 module Vuna.Lsp.Bindings where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser

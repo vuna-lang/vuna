@@ -3,7 +3,7 @@ module Vuna.Compiler.Lowering.Context where
 -- Core → IR 的**程序级环境**：LwEnv / LwSt、表示判定、类型参数槽不动点、
 -- 共享元数据与定义体使用事实。单元 lowering（项/case/record/声明/入口）在
 -- `Vuna.Compiler.Lowering.Program.Impl`；本模块不递归进项。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Loc as Loc
@@ -487,7 +487,7 @@ ctorOpaqueTableOf datas =
 -- | 构建 lowering 环境（split 路径每个程序一份；check 路径用 `lwEnvWithUnit ""`）。
 export mkLwEnv : List DtData -> List DtDef -> List (String, Term) -> String -> Check LwEnv
 mkLwEnv datas defs globals unit =
-  Vuna.Compiler.Base.Common.bind (eraseDefs defs) (
+  Vuna.Compiler.Base.Check.bind (eraseDefs defs) (
       \p =>
         case p of
           (defs2, runtimeTbl) => OkC (mkLwEnvFromErased datas defs2 defs runtimeTbl globals unit)
@@ -501,7 +501,7 @@ eraseDefs defs =
   let
     runtimeNames = map dtDefName (firstOf (partitionDefs (defTable defs) defs))
     runtimeTbl = HashMap.insertAll (map (\n => (n, True)) runtimeNames) (HashMap.fromList [])
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (eraseDefsGo runtimeTbl defs [])
     (\defs2 => OkC (defs2, runtimeTbl))
 
@@ -511,7 +511,7 @@ eraseDefsGo runtimeTbl (d :: rest) acc =
   case d of
     DtDef name ty body sp =>
       if HashMap.member name runtimeTbl then
-        Vuna.Compiler.Base.Common.bind
+        Vuna.Compiler.Base.Check.bind
           (eraseTerm body)
           (\body2 => eraseDefsGo runtimeTbl rest (DtDef name ty body2 sp :: acc))
       else

@@ -6,7 +6,7 @@ module Vuna.Compiler.Base.ErrorCatalog.Load where
 -- （错误发生在文件/模块粒度而非 token 粒度），输出 `[CODE] 消息`（无位置前缀）。
 -- 与 TC_/CG_/LX_/PS_/LN_ 同构：arity 由 `Nat` 索引在编译期锁定。
 -- `DT: internal:` 的 fuel 耗尽等内部不变量不占符号。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import qualified Base.Data.Vec as Vec
 import Base.Class.Enumerate

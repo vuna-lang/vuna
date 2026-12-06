@@ -6,7 +6,7 @@
 module Typed.ReservedNames where
 
 import Base
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.TupleArity
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Name

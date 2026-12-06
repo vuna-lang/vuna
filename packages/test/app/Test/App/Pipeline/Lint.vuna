@@ -9,7 +9,7 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Test.App.Pipeline.Action
 import Test.App.Pipeline.Env as VEnv
 import Vuna.Lint

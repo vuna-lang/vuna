@@ -11,7 +11,7 @@ module Vuna.Compiler.Driver.CompilerCli where
 -- 拼装）保持纯函数。`CliOpts` 也没有 ambient 存储：入口构造一次后作为显式参数沿命令链
 -- 传递，需要写回的地方（manifest 诊断配置、sarif/json 收集）返回更新后的 `CliOpts`
 -- （`Pair Int CliOpts`）。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Loader.CompilerId

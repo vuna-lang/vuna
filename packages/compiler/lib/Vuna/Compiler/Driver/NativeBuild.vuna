@@ -4,7 +4,7 @@
 -- （`Vuna.Toolkit.EffectExec`）共用同一份脚本与链接流程，避免链接脚本出现两份。
 module Vuna.Compiler.Driver.NativeBuild where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Driver.Target
 import Vuna.Compiler.Frontend.Packages.Pkg

@@ -1,7 +1,7 @@
 module Vuna.Compiler.Lowering.TypeRender where
 
 -- Core → IR 的**类型表面**：类型参数槽渲染、`IrTy`、类型声明。纯函数（不进项）。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Core.Term
@@ -211,18 +211,18 @@ ctorFieldTys levels table dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: 
           next = applyClosure clo (VNeutral (NVar pname lvl []))
         in if keep then
           if opq then
-            Vuna.Compiler.Base.Common.bind (ctorFieldTys levels table dataTbl flags opqs rest (lvl + 1) next slot) (
+            Vuna.Compiler.Base.Check.bind (ctorFieldTys levels table dataTbl flags opqs rest (lvl + 1) next slot) (
                 \p =>
                   case p of
                     -- 不透明字段：整个字段渲染成不命名的运行时值；不消耗类型参数槽。
                     (tys, slot3) => OkC (IrTyOpaque :: tys, slot3)
               )
           else
-            Vuna.Compiler.Base.Common.bind (renderFieldTy levels table dataTbl lvl dom slot) (
+            Vuna.Compiler.Base.Check.bind (renderFieldTy levels table dataTbl lvl dom slot) (
                 \p =>
                   case p of
                     (text, slot2) =>
-                      Vuna.Compiler.Base.Common.bind (ctorFieldTys levels table dataTbl flags opqs rest (lvl + 1) next slot2) (
+                      Vuna.Compiler.Base.Check.bind (ctorFieldTys levels table dataTbl flags opqs rest (lvl + 1) next slot2) (
                           \q =>
                             case q of
                               (tys, slot3) => OkC (text :: tys, slot3)
@@ -236,14 +236,14 @@ ctorFieldTys levels table dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: 
 
 ctorArityNeed : HashMap String DtData -> List Int -> HashMap String (List Int) -> List DtData -> DtCtor -> Check Int
 ctorArityNeed dataTbl levels table datas c =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (ctorFieldTys levels table dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf datas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels))
     (\p => OkC (secondOf p - listLength levels))
 
 dataArityNeed : HashMap String DtData -> List Int -> HashMap String (List Int) -> List DtData -> List DtCtor -> Check Int
 dataArityNeed dataTbl levels table datas ctors =
-  Vuna.Compiler.Base.Common.bind
-    (Vuna.Compiler.Base.Common.traverse (ctorArityNeed dataTbl levels table datas) ctors)
+  Vuna.Compiler.Base.Check.bind
+    (Vuna.Compiler.Base.Check.traverse (ctorArityNeed dataTbl levels table datas) ctors)
     (\ns => OkC (listLength levels + maxIntListIn ns))
 
 maxIntListIn : List Int -> Int
@@ -608,7 +608,7 @@ ctorKeptFieldTys env ctor =
             Just c =>
               let
                 levels = lookupTyParamsIn env.lwTyParams family
-              in Vuna.Compiler.Base.Common.bind
+              in Vuna.Compiler.Base.Check.bind
                 (ctorFieldTys levels env.lwTyParams env.lwDataTbl keepFlags (ctorOpaqueFlagsOf env.lwDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels))
                 (\p => OkC (firstOf p))
 
@@ -625,9 +625,9 @@ tyDeclsOf dataTbl tyParams unboxed allDatas subset =
 export tyDeclsGo : HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> List DtData -> Check (List IrTyDecl)
 tyDeclsGo dataTbl table allDatas unboxed [] = OkC []
 tyDeclsGo dataTbl table allDatas unboxed (d :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (tyDeclOf dataTbl table allDatas unboxed d)
-    (\decl => Vuna.Compiler.Base.Common.bind (tyDeclsGo dataTbl table allDatas unboxed rest) (\tail => OkC ((::) decl tail)))
+    (\decl => Vuna.Compiler.Base.Check.bind (tyDeclsGo dataTbl table allDatas unboxed rest) (\tail => OkC ((::) decl tail)))
 
 export tyDeclOf : HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> DtData -> Check IrTyDecl
 tyDeclOf dataTbl table allDatas unboxed d =
@@ -636,7 +636,7 @@ tyDeclOf dataTbl table allDatas unboxed d =
     arity = listLength levels
   in case lookupUnboxedInfo (dtDataName d) unboxed of
     Just (c, idx) =>
-      Vuna.Compiler.Base.Common.bind
+      Vuna.Compiler.Base.Check.bind
         (ctorFieldTys levels table dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity)
         (
           \p =>
@@ -648,7 +648,7 @@ tyDeclOf dataTbl table allDatas unboxed d =
       if hasRecordRepr d then
         case dtDataCtors d of
           [c] =>
-            Vuna.Compiler.Base.Common.bind (ctorFieldTys levels table dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity) (
+            Vuna.Compiler.Base.Check.bind (ctorFieldTys levels table dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity) (
                 \p =>
                   let
                     fields = recordRtFields d
@@ -657,7 +657,7 @@ tyDeclOf dataTbl table allDatas unboxed d =
               )
           _ => icInternal "record family must have exactly one constructor: ${dtDataName d}"
       else
-        Vuna.Compiler.Base.Common.bind (dataArityNeed dataTbl levels table allDatas (dtDataCtors d)) (\fullArity => Vuna.Compiler.Base.Common.bind (Vuna.Compiler.Base.Common.traverse (\c => Vuna.Compiler.Base.Common.bind (ctorFieldTys levels table dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels)) (\p => OkC (dtCtorName c, firstOf p))) (dtDataCtors d)) (\ctors => OkC (IrVariantDecl (dtDataName d) fullArity ctors)))
+        Vuna.Compiler.Base.Check.bind (dataArityNeed dataTbl levels table allDatas (dtDataCtors d)) (\fullArity => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (\c => Vuna.Compiler.Base.Check.bind (ctorFieldTys levels table dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels)) (\p => OkC (dtCtorName c, firstOf p))) (dtDataCtors d)) (\ctors => OkC (IrVariantDecl (dtDataName d) fullArity ctors)))
 
 -- 类型声明里引用到的全局族名（去重、首现顺序）。后端据此算跨单元类型依赖。
 export tyDeclRefs : List IrTyDecl -> List String

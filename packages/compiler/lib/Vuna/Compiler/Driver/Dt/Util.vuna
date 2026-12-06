@@ -6,7 +6,7 @@ module Vuna.Compiler.Driver.Dt.Util where
 -- 只读视图、声明/缓存的拼接与命名、REPL 合成定义的摘除、增量精化的 elab 桥，以及
 -- codegen 检查的薄封装。`Dt` 与按阶段切出的 `Dt.Check*` / `Dt.Eval*` / `Dt.Repl*`
 -- 都从这里取工具，不再把同一份解包/拼接逻辑留在共享核心。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Core.Term
@@ -78,12 +78,12 @@ splitReplExpr decls =
 -- `TC_NoInstanceFound`（夹具 18/records_files/10_has_field 就是这条用例）。
 export dtElabFullWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
 dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals (decls)))
     (
       \p =>
         case p of
-          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records (terminationContext preparedAux) ds2)
+          (records, ds) => Vuna.Compiler.Base.Check.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records (terminationContext preparedAux) ds2)
     )
 
 -- | `vuna check` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配

@@ -12,7 +12,7 @@ module Vuna.Dev.GenErrors where
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Base.ErrorCatalog.Package

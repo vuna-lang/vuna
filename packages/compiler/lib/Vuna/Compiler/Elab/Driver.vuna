@@ -5,7 +5,7 @@ module Vuna.Compiler.Elab.Driver where
 -- 本模块按真实调用图与其余 `Elab.*` 子模块分工；门面仍是 `Vuna.Compiler.Elab`。
 import Base.Data.Sort as Sort
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
@@ -89,11 +89,11 @@ elabSigs sigs globals ec =
 elabSigsGo : List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> List (String, Term) -> Check (List (String, Term), Ec)
 elabSigsGo [] globals0 ec acc = OkC (append globals0 (reverse acc), ec)
 elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
-  Vuna.Compiler.Base.Common.bind (checkType globals emptyCtx ec tyExpr) (
+  Vuna.Compiler.Base.Check.bind (checkType globals emptyCtx ec tyExpr) (
       \p =>
         case p of
           (tyTerm0, _, ec1) =>
-            Vuna.Compiler.Base.Common.bind (elabSigDictBinders globals ec1 tyTerm0 ctxExprs sigSpan) (
+            Vuna.Compiler.Base.Check.bind (elabSigDictBinders globals ec1 tyTerm0 ctxExprs sigSpan) (
                 \q =>
                   case q of
                     (tyTerm1, ec2) =>
@@ -129,11 +129,11 @@ elabSigDictBinders globals ec tyTerm ctxExprs sp =
     memberExprs = firstOf split
     otherExprs = secondOf split
     leadCtx = leadingImplicitCtx tyTerm
-  in Vuna.Compiler.Base.Common.bind (constraintPartsOf sp otherExprs) (
+  in Vuna.Compiler.Base.Check.bind (constraintPartsOf sp otherExprs) (
       \parts =>
-        Vuna.Compiler.Base.Common.bind (elabConstraintDomains (ecClasses ec) globals leadCtx parts sp ec) (
+        Vuna.Compiler.Base.Check.bind (elabConstraintDomains (ecClasses ec) globals leadCtx parts sp ec) (
             \q =>
-              Vuna.Compiler.Base.Common.bind (elabMemberConstraintDoms globals leadCtx (secondOf q) memberExprs sp) (
+              Vuna.Compiler.Base.Check.bind (elabMemberConstraintDoms globals leadCtx (secondOf q) memberExprs sp) (
                   \m =>
                     let
                       doms = firstOf q
@@ -167,11 +167,11 @@ memberSugarExpr ec e = e
 elabMemberConstraintDoms : List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (List Term, Ec)
 elabMemberConstraintDoms globals ctx ec [] sp = OkC ([], ec)
 elabMemberConstraintDoms globals ctx ec (e :: rest) sp =
-  Vuna.Compiler.Base.Common.bind (checkType globals ctx ec (memberSugarExpr ec e)) (
+  Vuna.Compiler.Base.Check.bind (checkType globals ctx ec (memberSugarExpr ec e)) (
       \p =>
         case p of
           (domTerm, _, ec1) =>
-            Vuna.Compiler.Base.Common.bind (elabMemberConstraintDoms globals ctx ec1 rest sp) (
+            Vuna.Compiler.Base.Check.bind (elabMemberConstraintDoms globals ctx ec1 rest sp) (
                 \q =>
                   case q of
                     (doms, ec2) => OkC ((::) domTerm doms, ec2)
@@ -364,7 +364,7 @@ elabOneDef decls globals name tyTerm sp ec =
     _ = log! "debug" "DEF ${name}"
     -- 本次定义新产生的约束 id 下界：跨定义累积的待处理目标不能提升进本签名。
     startCid = ecNextConstraintId ec
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (obsDefCheck "vuna.def.elab" name (\_ => elabFunDef globals ec (clausesOfTbl ec decls name) (eval [] tyTerm) sp))
     (
       \p =>
@@ -542,7 +542,7 @@ checkExternValue sp fuel lvl (VPi name implicit _ dom clo) =
   else if implicit then
     tcErr1 sp (FfiTypeUnsupported "implicit parameter") "implicit parameter"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (checkExternDomain sp dom)
       (\_ => checkExternValue sp (fuel - 1) (lvl + 1) (applyClosure clo (VNeutral (NVar name lvl []))))
 checkExternValue sp fuel lvl v =
@@ -822,7 +822,7 @@ replNothingName = "Base.Data.Maybe.Maybe.Nothing"
 
 export dtEvalExprIn : DtProgram -> Expr -> Check String
 dtEvalExprIn prog expr =
-  Vuna.Compiler.Base.Common.bind (dtEvalExprInInfo prog expr) (\p => OkC (firstOf p))
+  Vuna.Compiler.Base.Check.bind (dtEvalExprInInfo prog expr) (\p => OkC (firstOf p))
 
 -- 核心求值器支持浮点，REPL/表达式求值没有「出现浮点就拒绝」的 guard。
 -- | 在程序环境里精化并求值一条表达式；默认（非 strict）入口返回纯值文本。
@@ -866,7 +866,7 @@ dtEvalExprInInfoCore prog expr =
             warnings
             []
             []
-      in Vuna.Compiler.Base.Common.bind (inferE globals emptyCtx ec0 expr) (
+      in Vuna.Compiler.Base.Check.bind (inferE globals emptyCtx ec0 expr) (
           \p =>
             case p of
               (term, ty, ec1) =>
@@ -956,10 +956,10 @@ export elabProgramFull : List Decl -> Check DtProgram
 elabProgramFull decls =
   let
     decls2 = maybeAddHasFieldInstances preludeGlobals decls
-  in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls decls2)) (
+  in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls decls2)) (
       \p =>
         case p of
-          (records, ds) => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (\ds2 => elabProgramGoWith ecEmpty preludeGlobals records ds2)
+          (records, ds) => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (\ds2 => elabProgramGoWith ecEmpty preludeGlobals records ds2)
     )
 
 -- 单遍逐定义恢复：返回收集到的错误（源序）。空列表 = 通过。
@@ -970,13 +970,13 @@ export elabProgramErrors : List Decl -> Check (List Diagnostic)
 elabProgramErrors decls =
   let
     decls2 = maybeAddHasFieldInstances preludeGlobals decls
-  in Vuna.Compiler.Base.Common.bind (prepareDecls decls2) (
+  in Vuna.Compiler.Base.Check.bind (prepareDecls decls2) (
       \p =>
         case p of
           (records, ds) =>
-            Vuna.Compiler.Base.Common.bind (expandDerivings ds) (
+            Vuna.Compiler.Base.Check.bind (expandDerivings ds) (
                 \ds2 =>
-                  Vuna.Compiler.Base.Common.bind (elabProgramCoreWithAux True ecEmpty preludeGlobals records ds2) (
+                  Vuna.Compiler.Base.Check.bind (elabProgramCoreWithAux True ecEmpty preludeGlobals records ds2) (
                       \core =>
                         let
                           -- 源序：`--max-errors` 取「最早 N 条」；发射侧按新→旧打印（`emitDiagRevSeq`）。
@@ -1006,18 +1006,18 @@ export elabProgramFullWithAux : Ec -> List (String, Term) -> List Decl -> List D
 elabProgramFullWithAux startEc startGlobals termAux decls =
   let
     decls2 = maybeAddHasFieldInstances startGlobals decls
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (obsCheck "vuna.elab.prepare" (\_ => prepareDeclsWith termAux decls2))
     (
       \p =>
         case p of
           (records, ds) =>
-            Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (
+            Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (
                 \ds2 =>
-                  Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls termAux)) (
+                  Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls termAux)) (
                       \ap =>
                         case ap of
-                          (_, ads) => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ads)) (\ads2 => elabProgramGoWithAux startEc startGlobals records ads2 ds2)
+                          (_, ads) => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ads)) (\ads2 => elabProgramGoWithAux startEc startGlobals records ads2 ds2)
                     )
               )
     )
@@ -1040,11 +1040,11 @@ record ElabCore where
 
 elabProgramCoreWithAux : Bool -> Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check ElabCore
 elabProgramCoreWithAux recover startEc startGlobals records decls =
-  Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.collectsigs" (\_ => collectSigs decls)) (
+  Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.collectsigs" (\_ => collectSigs decls)) (
       \sigs =>
         let
           _ = log! "info" "collectSigs-done"
-        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.datas" (\_ => elabDatas (collectDataDecls decls []) records startGlobals startEc)) (
+        in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.datas" (\_ => elabDatas (collectDataDecls decls []) records startGlobals startEc)) (
             \pd =>
               case pd of
                 (datas, globals0, ec0) =>
@@ -1053,7 +1053,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                     -- 索引 miss 会回落线性扫 `ecDatas`，所以这里只影响速度。
                     ec0b = ecPutCtorTbl ec0 (ctorTblOfDatas (ecDatas ec0))
                     _ = log! "info" "datas-done"
-                  in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.classes" (\_ => elabClasses (collectClassDecls decls []) globals0 ec0b)) (
+                  in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.classes" (\_ => elabClasses (collectClassDecls decls []) globals0 ec0b)) (
                       \pt =>
                         case pt of
                           (classDatas, projGlobals, _, projSpans, ec1) =>
@@ -1065,14 +1065,14 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                               -- `Base.Class.Eq.Eq` 找不到）。全量路径下两者相同。
                               classesAll = ecClasses ec1
                               _ = log! "info" "classes-done"
-                            in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (map (\d => (d, declSpan d)) decls) (collectInstDecls decls []) classesAll globals1 ec1)) (
+                            in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (map (\d => (d, declSpan d)) decls) (collectInstDecls decls []) classesAll globals1 ec1)) (
                                 \pih =>
                                   case pih of
                                     (instHeads, ec1b) =>
                                       let
                                         globals2 = append globals1 instHeads
                                         _ = log! "info" "instheads-done"
-                                      in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigs sigs globals2 ec1b)) (
+                                      in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigs sigs globals2 ec1b)) (
                                           \p =>
                                             case p of
                                               (globals, ec2) =>
@@ -1080,9 +1080,9 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                                                   -- 正文检查前的唯一一次建表：globals 此时已固定（sigs + inst heads）。
                                                   ec2b = ecPutClausesTbl (ecSetGlobalsComplete (ecPutGlobalsTbl ec2 (globalsTableOf globals)) True) (clausesTblOf decls)
                                                   _ = log! "info" "sigs-elab-done"
-                                                in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.defined" (\_ => checkAllDefined sigs globals decls)) (
+                                                in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.defined" (\_ => checkAllDefined sigs globals decls)) (
                                                     \_ =>
-                                                      Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.bodies" (\_ => elabBodies recover decls globals [] [] ec2b)) (
+                                                      Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.bodies" (\_ => elabBodies recover decls globals [] [] ec2b)) (
                                                           \q =>
                                                             case q of
                                                               -- 观测：逐定义精化是冷 check 的最大单项（约一半），单独包一个跨度
@@ -1100,7 +1100,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                                                                   -- 实例表索引自检（派生索引 == 权威表）。只在 VUNA_LOG=debug 下跑：
                                                                   -- `ecInstsAudit` 会扫全实例表，生产路径不付这个成本。
                                                                   _ = log! "debug" (if ecInstsAudit ec3a then "inst-index=ok" else "inst-index=MISMATCH")
-                                                                in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.instbodies" (\_ => elabInstanceBodies recover decls classesAll datas1 globals ec3)) (
+                                                                in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.instbodies" (\_ => elabInstanceBodies recover decls classesAll datas1 globals ec3)) (
                                                                     \pi =>
                                                                       case pi of
                                                                         (instDefs0, ec4a) =>
@@ -1241,7 +1241,7 @@ synthMainShow ec globals defs =
       in if mainHasParams inner then
         mainArityErr sp inner
       else
-        Vuna.Compiler.Base.Common.bind
+        Vuna.Compiler.Base.Check.bind
           (mainEntryRowCheck ec globals sp ty)
           (\_ => synthMainShowInner ec globals defs bodies sp inner kind)
 
@@ -1341,13 +1341,13 @@ finishCore termAux decls core =
                             (tcErr1NoLoc (NoInstanceFound sd) sd)
                     Nothing => ErrC (unsolvedMessage ec4 m)
             Nothing =>
-              Vuna.Compiler.Base.Common.bind
+              Vuna.Compiler.Base.Check.bind
                 (obsCheck "vuna.elab.extra" (\_ => extraDefsOf globals ec4 projSpans (append instDefs defs)))
                 (
                   \extra =>
                     let
                       allDefs0 = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 (append instDefs (append extra defs)))
-                    in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals allDefs0)) (
+                    in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals allDefs0)) (
                         \allDefs =>
                           let
                             -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
@@ -1361,11 +1361,11 @@ finishCore termAux decls core =
                                       Nothing => g
                                 ) globals
                             _ = log! "info" "extradefs-done"
-                          in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
+                          in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
                               \ec5 =>
                                 let
                                   termInput = elabTermInput datas1 (ecClasses ec5) allDefs
-                                in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (firstOf termInput) (secondOf termInput) termAux decls)) (
+                                in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (firstOf termInput) (secondOf termInput) termAux decls)) (
                                     \_ =>
                                       let
                                         -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
@@ -1379,7 +1379,7 @@ finishCore termAux decls core =
 
 export elabProgramGoWithAux : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
 elabProgramGoWithAux startEc startGlobals records termAux decls =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (elabProgramCoreWithAux False startEc startGlobals records decls)
     (\core => obsCheck "vuna.elab.tail" (\_ => finishCore termAux decls core))
 
@@ -1619,7 +1619,7 @@ ctxEntriesAt ((name, ty) :: rest) idx depth =
 
 export goalsOfProgram : List Decl -> Check (List DtGoalInfo)
 goalsOfProgram decls =
-  Vuna.Compiler.Base.Common.bind (elabProgramFull decls) (
+  Vuna.Compiler.Base.Check.bind (elabProgramFull decls) (
       \prog =>
         let
           ec = firstOf (ecOfProgram prog)
@@ -1632,15 +1632,15 @@ goalsOfProgram decls =
 -- | 容错精化入口：返回洞目标与局部 binder 类型（未解洞 / 未通过用量检查也返回）。
 export elabOfProgramTolerant : List Decl -> Check DtElabInfo
 elabOfProgramTolerant decls =
-  Vuna.Compiler.Base.Common.bind (prepareDecls decls) (
+  Vuna.Compiler.Base.Check.bind (prepareDecls decls) (
       \p =>
         case p of
-          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Common.bind (elabProgramCoreWithAux False (ecSetCollectLocals ecEmpty True) preludeGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
+          (records, ds) => Vuna.Compiler.Base.Check.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals ecEmpty True) preludeGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
 export goalsOfProgramTolerant : List Decl -> Check (List DtGoalInfo)
 goalsOfProgramTolerant decls =
-  Vuna.Compiler.Base.Common.bind (elabOfProgramTolerant decls) (\info => OkC info.dtElabGoals)
+  Vuna.Compiler.Base.Check.bind (elabOfProgramTolerant decls) (\info => OkC info.dtElabGoals)
 
 -- 容错洞查询的**注入环境**版本：起始 Ec / globals / termAux 由调用方给（增量路径把
 -- 依赖包与干净同包模块的产物预置进去），只对 `decls` 做容错精化并取洞目标。
@@ -1648,17 +1648,17 @@ goalsOfProgramTolerant decls =
 -- | 注入起始环境的容错精化入口（增量路径预置依赖接口与干净模块）。
 export elabInfoWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check DtElabInfo
 elabInfoWithPrepared startEc startGlobals termRecords decls =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals decls))
     (
       \p =>
         case p of
-          (records, ds) => Vuna.Compiler.Base.Common.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Common.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
+          (records, ds) => Vuna.Compiler.Base.Check.bind (expandDerivings ds) (\ds2 => Vuna.Compiler.Base.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
 export elabProgram : List Decl -> Check (List DtData, List DtDef)
 elabProgram decls =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (elabProgramFull decls)
     (\prog => OkC (dtProgDatas prog, dtProgDefs prog))
 

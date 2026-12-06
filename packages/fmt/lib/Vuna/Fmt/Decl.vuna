@@ -10,7 +10,7 @@
 -- `env` 只用于应用位置符号名的兜底打印；fmt 门面传空表（中缀按源码顺序打印）。
 module Vuna.Fmt.Decl where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Cst

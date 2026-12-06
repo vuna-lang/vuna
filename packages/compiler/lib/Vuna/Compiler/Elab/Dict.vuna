@@ -5,7 +5,7 @@ module Vuna.Compiler.Elab.Dict where
 -- 这一层必须在 `Elab.Term` 之前：`inferArgs` 的隐式字典插入要调用它。
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
@@ -215,7 +215,7 @@ tryViaArgs globals ctx depth ec sp fam (arg :: rest) idx =
   case viaWrapperOf ec fam arg of
     Nothing => tryViaArgs globals ctx depth ec sp fam rest (idx + 1)
     Just fieldTy =>
-      Vuna.Compiler.Base.Common.bind
+      Vuna.Compiler.Base.Check.bind
         (searchInstFuel globals ctx (depth - 1) ec (VNeutral (NGlobal fam (replaceAt idx fieldTy (arg :: rest)))) sp)
         (\p => OkC (Just p))
 
@@ -695,7 +695,7 @@ memberProofAtLabel fuel depth ec eF rF target =
       VCon cname cargs =>
         if cname == effRowConsCtor then
           case cargs of
-            h :: t :: _ => if target <= 0 then Vuna.Compiler.Base.Common.bind (convEc ec depth eF h) (\ec1 => OkC (ctorValue ec1 hereCtorName [eF, t], ec1)) else Vuna.Compiler.Base.Common.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
+            h :: t :: _ => if target <= 0 then Vuna.Compiler.Base.Check.bind (convEc ec depth eF h) (\ec1 => OkC (ctorValue ec1 hereCtorName [eF, t], ec1)) else Vuna.Compiler.Base.Check.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
             _ => icInternal "malformed row in member proof"
         else
           icInternal "member proof target out of range"
@@ -1189,7 +1189,7 @@ export specializeEqTy : List (String, Term) -> Ctx -> String -> Term -> Term -> 
 specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
   case builtinEqTyName (forceVal ec aTy) of
     Just tyName =>
-      Vuna.Compiler.Base.Common.bind
+      Vuna.Compiler.Base.Check.bind
         (eqRuntimeName (methodShortOf name) tyName)
         (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
     Nothing =>
@@ -1273,7 +1273,7 @@ export specializeCmpTy : List (String, Term) -> Ctx -> String -> Term -> Term ->
 specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
   case cmpBuiltinTyName (forceVal ec aTy) of
     Just tyName =>
-      Vuna.Compiler.Base.Common.bind
+      Vuna.Compiler.Base.Check.bind
         (cmpRuntimeName sp (methodShortOf name) tyName)
         (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
     Nothing =>

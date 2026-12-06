@@ -9,7 +9,7 @@
 -- TOML 解析与 case 建模保持纯。对外入口是 `parsePackageTestFile` / `discoverCases`。
 module Test.App.Suite where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Toml
 import Vuna.Toolkit.SourceScan

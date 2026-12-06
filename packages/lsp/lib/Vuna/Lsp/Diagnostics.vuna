@@ -28,7 +28,7 @@
 -- 精化；返回值里的「依赖是否完整」标记决定服务器能否把缓存复用给 case split。
 module Vuna.Lsp.Diagnostics where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Dt.SessionCache
 import Vuna.Compiler.Base.Diagnostic.Dedupe
 import Vuna.Compiler.Driver.Compile

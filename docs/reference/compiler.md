@@ -30,8 +30,8 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 | `Base.Diagnostic` | 结构化诊断模型（severity/phase/category/label/field/trace/ICE）与结果通道 `Check`（`ErrC Diagnostic`）；`diagText` 是 short 渲染 | `Check`、`Diagnostic`、`diagText`、`icFuel`、`withFallbackSpan` |
 | `Base.Diagnostic.Render` | 诊断渲染唯一入口：short/human/JSON | `renderShort`、`renderHuman`、`renderJsonList` |
 | `Base.Diagnostic.Codec` | `Diagnostic` / 检查结果的规范字节编码（`Base.Store` 对象载荷） | `encDiagnostics`、`decDiagnostics`、`encCheckOutcome`、`checkResultCodec` |
-| `Base.Common` | 编译器门面：重导出 `Base.Loc` + `Base.Diagnostic`，并保留固定类型的 `bind`/`step`/`traverse` | `bind`、`showSpanLoc`、`suggest`、`splitPath` |
-| `Base.ErrorCatalog`（门面） | 错误码体系入口：重导出 `Base.ErrorCatalog.Elab`/`Codegen`/`Internal`、`Base.Common` 与 `Base.Data.Nat`/`Vec` | `tcErr0`、`cgErr0`、`icFuel`、`tcAll`、`cgAll` |
+| `Base.Check` | 编译器门面：重导出 `Base.Loc` + `Base.Diagnostic`，并保留固定类型的 `bind`/`step`/`traverse` | `bind`、`showSpanLoc`、`suggest`、`splitPath` |
+| `Base.ErrorCatalog`（门面） | 错误码体系入口：重导出 `Base.ErrorCatalog.Elab`/`Codegen`/`Internal`、`Base.Check` 与 `Base.Data.Nat`/`Vec` | `tcErr0`、`cgErr0`、`icFuel`、`tcAll`、`cgAll` |
 | `Base.ErrorCatalog.Elab` / `Codegen` | `TcError : Nat -> Type` / `CgError : Nat -> Type` 域枚举（构造子携带模板、arity 由索引锁定）；`tcAll`/`cgAll` 按 arity 分块（避免单行巨表） | `tcCode`、`tcTemplate`、`cgCode`、`cgTemplate` |
 | `Base.ErrorCatalog.{Resolve,Package,Load,LexParse,Usage,Internal,CatalogSupport}` | 各阶段错误码域（`RN_` / `PKG_` / `LD_` / `LX_` / `UN_` / `IC_`）与共享拼装 helper | `rnCode`、`pkgCode`、`ldCode`、`lexCode`、`warnCode` |
 | `Base.Diagnostic.Dedupe` | 诊断告警去重入口（按首次出现顺序，键与 `sameDiag` 等价） | `dedupeWarnings` |

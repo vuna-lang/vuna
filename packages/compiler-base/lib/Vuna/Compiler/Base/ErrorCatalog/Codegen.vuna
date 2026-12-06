@@ -5,7 +5,7 @@ module Vuna.Compiler.Base.ErrorCatalog.Codegen where
 -- 对外名字集合不变，门面仍是 `Vuna.Compiler.Base.ErrorCatalog`。arity 同样由
 -- `CgError : Nat -> Type` 的构造子索引锁定；
 -- `cgAll` 是 `gen-errors` 的文档遍历源。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec

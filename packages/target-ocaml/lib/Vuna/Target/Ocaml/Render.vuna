@@ -5,7 +5,7 @@
 -- `Unit.t_*`）。渲染器不持有归属表。
 module Vuna.Target.Ocaml.Render where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Target.Ocaml.Model
 
 -- | 一次性线性拼接：先插分隔符成列表，再用运行时 `String.concat` 单遍拼出。

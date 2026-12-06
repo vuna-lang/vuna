@@ -13,7 +13,7 @@ module Vuna.Compiler.Base.Capabilities where
 --
 -- 入口行告警（`rowCapabilityWarnings`）也只在这里有一份：wasm 与 native 插件从 entry 的
 -- 行标签取出标签列表后共用它，后端不再各写一张会漂移的表。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Compiler.Base.Intrinsics

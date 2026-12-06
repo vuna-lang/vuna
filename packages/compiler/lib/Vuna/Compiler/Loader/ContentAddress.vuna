@@ -15,7 +15,7 @@ module Vuna.Compiler.Loader.ContentAddress where
 -- 再加分隔符」，因为那会 reintroduce `("a","bc")` 与 `("ab","c")` 同键的歧义。
 import Base.Data.List as List
 import Vuna.Compiler.Base.Encoding
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Base.Hash
 

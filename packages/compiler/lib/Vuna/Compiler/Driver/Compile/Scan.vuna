@@ -8,7 +8,7 @@ module Vuna.Compiler.Driver.Compile.Scan where
 --
 -- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Content.skipSourceDir`），
 -- 避免出现两套规则。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Base.Walk

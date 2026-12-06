@@ -9,7 +9,7 @@ module Vuna.Compiler.Base.ErrorCatalog.CatalogSupport where
 --   3. 给诊断补位置/定义级上下文（`withDiagSpan` / `withDiagDef`）。
 -- code / 模板 / arity 仍由各域枚举唯一持有（`ErrorCatalog.Elab` / `ErrorCatalog.Codegen`）。
 -- 本模块不依赖 `Elab/Types`（避免 Elab ↔ ErrorCatalog 成环）。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
 

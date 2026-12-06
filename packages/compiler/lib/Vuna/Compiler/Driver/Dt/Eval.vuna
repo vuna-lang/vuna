@@ -4,7 +4,7 @@ module Vuna.Compiler.Driver.Dt.Eval where
 --
 -- 只依赖 `Dt.Load` / `Dt.Check` / `Dt.Repl` / `Dt.Core` 与已抽出的纯层子模块，
 -- 不 import 任何 `Dt` 模块（`Vuna.Compiler.Driver.Dt` 已不再存在）。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Loader.Modules
@@ -50,7 +50,7 @@ dtEvalFile ctx entry =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in Vuna.Compiler.Base.Common.bind (elabProgramFull (decls)) evalDtMain
+            in Vuna.Compiler.Base.Check.bind (elabProgramFull (decls)) evalDtMain
       )
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
@@ -172,11 +172,11 @@ dtEvalTestEntryFull ctx entry =
               loaderWarns = resolvedWarns resolved
               modules = moduleTopoOrder (secondOf parts)
               decls = append (concatMap moduleDeclsOf modules) (firstOf parts)
-            in Vuna.Compiler.Base.Common.bind (elabProgramFull decls) (
+            in Vuna.Compiler.Base.Check.bind (elabProgramFull decls) (
                 \prog =>
                   let
                     checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] (append loaderWarns (dtProgWarnings prog))
-                  in Vuna.Compiler.Base.Common.bind (testEntryOutcome entry prog) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) parts [] checked))
+                  in Vuna.Compiler.Base.Check.bind (testEntryOutcome entry prog) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) parts [] checked))
               )
       )
 
@@ -207,5 +207,5 @@ dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
             in case dtIncrementalCheckedCore (DtIncrInput ctx resolved deps clean Nothing) True Nothing of
               ErrC e => ErrC e
               OkC (_, Nothing, _) => icInternal "test-entry-package"
-              OkC (_, Just checked, _) => Vuna.Compiler.Base.Common.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
+              OkC (_, Just checked, _) => Vuna.Compiler.Base.Check.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
       )

@@ -17,7 +17,7 @@ module Vuna.Compiler.Frontend.Canonical.Pkg where
 -- 规范编码沿用 `Vuna.Compiler.Base.Encoding` 的原子文法（自定界、累积器风格）；roundtrip 自检
 -- 在 `examples/infra`（`pkg-canon-rt` 断言）。
 import Vuna.Compiler.Base.Encoding
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Hash
 
 -- | 包内一个文件：相对包根的路径（正斜杠、无 `..`）+ 原始字节。

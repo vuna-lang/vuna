@@ -13,7 +13,7 @@ module Vuna.Compiler.Driver.SplitGen where
 -- 归属表**只从 Loader-resolved 的声明结构派生**（声明名、实例名、派生实例名、class
 -- 方法投影名与 `Dict_<class>`）；没有按字符串前缀猜归属的表。
 -- 推导不到的带点名字回落到「模块前缀必须是已知模块」，否则报错。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Effect.CoreApi as EffTypes
 import Base.Container.HashMap as HashMap
 import Base.Data.String as String
@@ -153,7 +153,7 @@ depsInOrder ordered self deps = filter (\u => not (u == self) && memName u deps)
 
 unitDepsOf : List String -> String -> List String -> Check (List String)
 unitDepsOf ordered self deps =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkDepsKnown ordered self deps)
     (\_ => OkC (depsInOrder ordered self deps))
 
@@ -270,14 +270,14 @@ checkModuleDeclName knownModules mname name =
 checkModuleDeclNames : List String -> String -> List String -> Check Int
 checkModuleDeclNames knownModules mname [] = OkC 0
 checkModuleDeclNames knownModules mname (n :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkModuleDeclName knownModules mname n)
     (\_ => checkModuleDeclNames knownModules mname rest)
 
 checkModuleDecls : List String -> List UnitOwners -> Check Int
 checkModuleDecls knownModules [] = OkC 0
 checkModuleDecls knownModules (u :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkModuleDeclNames knownModules (unitOwnerName u) (unitOwnerDeclNames u))
     (\_ => checkModuleDecls knownModules rest)
 
@@ -326,7 +326,7 @@ checkEntryDeclName seen identity =
 checkEntryDeclsGo : List String -> List (Bool, String) -> Check Int
 checkEntryDeclsGo seen [] = OkC 0
 checkEntryDeclsGo seen (n :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkEntryDeclName seen n)
     (\_ => checkEntryDeclsGo (entryDeclKey n :: seen) rest)
 
@@ -338,20 +338,20 @@ checkEntryDecls decls = checkEntryDeclsGo [] (entryDeclIdentities decls)
 checkDefOwners : SplitMeta -> List DtDef -> Check Int
 checkDefOwners meta [] = OkC 0
 checkDefOwners meta (d :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (splitDefOwnerOf meta (dtDefName d))
     (\_ => checkDefOwners meta rest)
 
 checkDataOwners : SplitMeta -> List DtData -> Check Int
 checkDataOwners meta [] = OkC 0
 checkDataOwners meta (d :: rest) =
-  Vuna.Compiler.Base.Common.bind (splitDataOwnerOf meta d) (\_ => checkDataOwners meta rest)
+  Vuna.Compiler.Base.Check.bind (splitDataOwnerOf meta d) (\_ => checkDataOwners meta rest)
 
 checkResolvedModules : SplitMeta -> List UnitOwners -> List Decl -> List DtDef -> List DtData -> Check Int
 checkResolvedModules meta modules entryDecls runtime datas =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkModuleDecls meta.smKnownModules modules)
-    (\_ => Vuna.Compiler.Base.Common.bind (checkEntryDecls entryDecls) (\_ => Vuna.Compiler.Base.Common.bind (checkDefOwners meta runtime) (\_ => checkDataOwners meta datas)))
+    (\_ => Vuna.Compiler.Base.Check.bind (checkEntryDecls entryDecls) (\_ => Vuna.Compiler.Base.Check.bind (checkDefOwners meta runtime) (\_ => checkDataOwners meta datas)))
 
 splitLocPath : List String -> String -> String -> String
 splitLocPath roots contextDir path = locationPathUnder roots contextDir path

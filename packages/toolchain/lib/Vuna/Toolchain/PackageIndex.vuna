@@ -15,7 +15,7 @@
 -- 索引不可信：写回 manifest 的永远是 `(源, hash)`，之后 fetch/check 只认摘要。
 module Vuna.Toolchain.PackageIndex where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Package
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Toml

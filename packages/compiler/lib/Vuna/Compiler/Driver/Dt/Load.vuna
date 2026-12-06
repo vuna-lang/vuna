@@ -5,7 +5,7 @@ module Vuna.Compiler.Driver.Dt.Load where
 -- 只负责「加载 + resolve 并保留模块归属」：不精化、不检查、不写回。`Dt.Check` 与
 -- `Compile` / `Target` / `IrDump` 从这里取 `CheckTarget` 与加载函数。本模块不 import
 -- `Vuna.Compiler.Driver.Dt`，对 `Dt` 零出边。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.CompilerObs
 import Base.Data.String as String
 import Vuna.Compiler.Frontend.Ast

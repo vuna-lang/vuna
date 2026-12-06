@@ -2,7 +2,7 @@ module Vuna.Compiler.Elab.Term where
 
 -- Vuna.Compiler.Elab.Term：项检查门面：对外暴露的 wrapper 按表达式规模派生步数预算
 -- （`exprBudget`，小表达式取下界 = 旧的固定值），实现见 `.Impl`，非递归 helper 见 `.Support`。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types
 export import Vuna.Compiler.Elab.Term.Impl (checkTypeAtKind, recordClauses)

@@ -12,7 +12,7 @@ module Vuna.Compiler.Lowering.Checks where
 -- SCC 分组已迁到 `Vuna.Ir.Analysis`（IR 层，不依赖 Core 的具体含义之外的东西）；
 -- 本模块只提供输入它的「名字级」分析。不产生 OCaml 文本。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.NatView
@@ -134,9 +134,7 @@ checkNoAxiomRuntimeGo axiomTbl (d :: rest) =
 export checkAllErasure : HashMap String Bool -> List DtDef -> Check Int
 checkAllErasure typeNames [] = OkC 0
 checkAllErasure typeNames (d :: rest) =
-  Vuna.Compiler.Base.Common.bind
-    (checkOneErasure typeNames d)
-    (\_ => checkAllErasure typeNames rest)
+  Vuna.Compiler.Base.Check.bind (checkOneErasure typeNames d) (\_ => checkAllErasure typeNames rest)
 
 -- 报错带上定义名：同一份程序里哪个函数有问题要能一眼看出来。
 -- 有 span 时前缀 `file:line:col:`（保留 `in `name`: ` 形状）。
@@ -176,7 +174,7 @@ checkErasureNode fuel typeNames binders t =
         case flattenConApp t of
           -- 嵌套在构造子上的应用按构造子实参检查（实参自带擦除标志，比 TApp 的更准）。
           Just (c, args) => checkConArgsErasureFuel (fuel - 1) typeNames binders args
-          Nothing => if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
+          Nothing => if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Vuna.Compiler.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
       -- 构造子应用只看非擦除实参（擦除实参是族参数/索引，允许是类型项）。
       TCon _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
       TMk _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
@@ -184,14 +182,14 @@ checkErasureNode fuel typeNames binders t =
       TRecord _name _args => OkC 0
       -- case 的分支把「完整 telescope（表面顺序）」压栈后再检查分支体。
       TProj base _c _tele _i _fi => checkErasureFuel (fuel - 1) typeNames binders base
-      TRecUpd base c tele _idxs body => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
-      TCase scrut alts => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
+      TRecUpd base c tele _idxs body => Vuna.Compiler.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
+      TCase scrut alts => Vuna.Compiler.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
       TInt _n => OkC 0
       TNat _n => OkC 0
       TStr _s => OkC 0
       TFloat _raw => OkC 0
       TBool _b => OkC 0
-      TIf c th el => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders c) (\_ => Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames binders th) (\_ => checkErasureFuel (fuel - 1) typeNames binders el))
+      TIf c th el => Vuna.Compiler.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders c) (\_ => Vuna.Compiler.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders th) (\_ => checkErasureFuel (fuel - 1) typeNames binders el))
 
 checkConArgsErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> List (Term, Rig) -> Check Int
 checkConArgsErasureFuel fuel typeNames binders [] = if fuel <= 0 then icFuel "erasure" else OkC 0
@@ -201,7 +199,7 @@ checkConArgsErasureFuel fuel typeNames binders ((arg, rig) :: rest) =
   else if rigIsErased rig then
     checkConArgsErasureFuel (fuel - 1) typeNames binders rest
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (checkErasureFuel (fuel - 1) typeNames binders arg)
       (\_ => checkConArgsErasureFuel (fuel - 1) typeNames binders rest)
 
@@ -214,7 +212,7 @@ checkAltErasureFuel fuel typeNames binders (alt :: rest) =
     let
       altBinders = binderPairs (caseAltBinders alt)
       env = append (reverse altBinders) binders
-    in Vuna.Compiler.Base.Common.bind (checkErasureFuel (fuel - 1) typeNames env (caseAltBody alt)) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders rest)
+    in Vuna.Compiler.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames env (caseAltBody alt)) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders rest)
 
 export binderAt : Int -> List (String, Rig) -> Maybe (String, Rig)
 binderAt i [] = Nothing
@@ -408,27 +406,27 @@ checkTermScopes depth (TMeta m) = OkC 0
 -- 作用域与运行时擦除无关——擦除只影响 codegen，不是「可以引用越界变量」的
 -- 许可证；TApp 的擦除实参与构造子实参同样要查。
 checkTermScopes depth (TApp f a rig _sp) =
-  Vuna.Compiler.Base.Common.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
+  Vuna.Compiler.Base.Check.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
 checkTermScopes depth (TCon c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TMk c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TRecord c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TLam name rig slot _ body) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTermScopesSlot depth slot)
     (\_ => checkTermScopes (depth + 1) body)
 checkTermScopes depth (TPi name implicit rig dom cod) =
-  Vuna.Compiler.Base.Common.bind (checkTermScopes depth dom) (\_ => checkTermScopes (depth + 1) cod)
+  Vuna.Compiler.Base.Check.bind (checkTermScopes depth dom) (\_ => checkTermScopes (depth + 1) cod)
 checkTermScopes depth (TIf c th el) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTermScopes depth c)
-    (\_ => Vuna.Compiler.Base.Common.bind (checkTermScopes depth th) (\_ => checkTermScopes depth el))
+    (\_ => Vuna.Compiler.Base.Check.bind (checkTermScopes depth th) (\_ => checkTermScopes depth el))
 checkTermScopes depth (TProj base c tele i fi) = checkTermScopes depth base
 checkTermScopes depth (TRecUpd base c tele idxs body) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTermScopes depth base)
     (\_ => checkTermScopes (depth + length tele) body)
 checkTermScopes depth (TCase scrut alts) =
-  Vuna.Compiler.Base.Common.bind (checkTermScopes depth scrut) (\_ => checkAltScopes depth alts)
+  Vuna.Compiler.Base.Check.bind (checkTermScopes depth scrut) (\_ => checkAltScopes depth alts)
 
 checkTermScopesMaybe : Int -> Maybe Term -> Check Int
 checkTermScopesMaybe depth Nothing = OkC 0
@@ -437,19 +435,19 @@ checkTermScopesMaybe depth (Just t) = checkTermScopes depth t
 checkTermScopesSlot : Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check Int
 checkTermScopesSlot depth Nothing = OkC 0
 checkTermScopesSlot depth (Just (_, a, b)) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTermScopesMaybe depth a)
     (\_ => checkTermScopesMaybe (depth + 1) b)
 
 checkTermScopesArgs : Int -> List (Term, Rig) -> Check Int
 checkTermScopesArgs depth [] = OkC 0
 checkTermScopesArgs depth ((arg, _) :: rest) =
-  Vuna.Compiler.Base.Common.bind (checkTermScopes depth arg) (\_ => checkTermScopesArgs depth rest)
+  Vuna.Compiler.Base.Check.bind (checkTermScopes depth arg) (\_ => checkTermScopesArgs depth rest)
 
 checkAltScopes : Int -> List CaseAlt -> Check Int
 checkAltScopes depth [] = OkC 0
 checkAltScopes depth (alt :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTermScopes (depth + length (caseAltBinders alt)) (caseAltBody alt))
     (\_ => checkAltScopes depth rest)
 
