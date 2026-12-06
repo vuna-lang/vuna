@@ -227,7 +227,7 @@ findCtorNamed name (c :: rest) =
 -- class 方法按 `ClassMethod` 取名字（`classMethodName`）。
 findMethodNamed : String -> List ClassMethod -> Maybe String
 findMethodNamed name [] = Nothing
-findMethodNamed name ((ClassMethod mname ty msp) :: rest) =
+findMethodNamed name ((ClassMethod mname _ctx ty msp) :: rest) =
   if mname == name then Just mname else findMethodNamed name rest
 
 -- | 本模块里名为 name 的**全部**构造子（不同族可同名）。裸名导出/重导出必须检测歧义。
