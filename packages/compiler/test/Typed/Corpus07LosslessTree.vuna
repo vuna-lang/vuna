@@ -336,7 +336,16 @@ fieldTypeSites : Int -> Field -> List Site
 fieldTypeSites fuel f = if fuel <= 0 then [] else exprSitesAt (fuel - 1) (fieldType f)
 
 methodTypeSites : Int -> ClassMethod -> List Site
-methodTypeSites fuel m = if fuel <= 0 then [] else exprSitesAt (fuel - 1) (methodTy m)
+methodTypeSites fuel m =
+  if fuel <= 0 then
+    []
+  else
+    append
+      (concatMap (\cx => exprSitesAt (fuel - 1) cx) (methodCtxOf m))
+      (exprSitesAt (fuel - 1) (methodTy m))
+
+methodCtxOf : ClassMethod -> List Expr
+methodCtxOf m = m.classMethodCtx
 
 methodTy : ClassMethod -> Expr
 methodTy m = m.classMethodType

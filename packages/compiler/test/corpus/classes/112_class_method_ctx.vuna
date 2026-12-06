@@ -1,0 +1,16 @@
+-- class 方法级约束：方法实现多一个隐式字典参数，调用点按实例搜索补；同一实例在
+-- 两个类型上调用。
+import Prelude
+
+class Box f where
+  showAll : Show a => f a -> String
+
+data Bx a : Type where
+  MkBx : a -> Bx a
+
+instance Box Bx where
+  showAll b = case b of
+    MkBx x => show x ++ "/" ++ show x
+
+main : String
+main = showAll (MkBx 7) ++ showAll (MkBx True)
