@@ -1,0 +1,8 @@
+-- 负例：方法约束只承认先前声明的 class；自引用报 unknown class。
+import Prelude
+
+class C a where
+  m : C a => a -> Bool
+
+main : Int
+main = 0
