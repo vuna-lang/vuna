@@ -9,7 +9,7 @@ import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core
 import qualified Vuna.Toolkit.Cli.Args
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Diagnostic
 import Test.Env as TEnv
 import Test.Expect as TExpect

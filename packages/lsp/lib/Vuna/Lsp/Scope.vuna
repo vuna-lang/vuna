@@ -15,7 +15,7 @@
 -- 有效 import 由 [Vuna.Toolkit.FixityCache.effectiveImportsOf] 给出（显式 import + 隐式 Prelude）。
 module Vuna.Lsp.Scope where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser

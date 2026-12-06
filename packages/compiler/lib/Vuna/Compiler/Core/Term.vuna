@@ -9,8 +9,8 @@ module Vuna.Compiler.Core.Term where
 -- `Level`。`Vuna.Compiler.Core` 之外**禁止**解构 `Rig` / `Level`，只能走字段/访问器；
 -- 详见 docs/reference/core.md 的映射表与不变量。
 --
--- 本模块是 Core 的叶子，只依赖 Common。
-import Vuna.Compiler.Base.Common
+-- 本模块是 Core 的叶子，只依赖 Check。
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.Intrinsics
 export import Base.Data (not)

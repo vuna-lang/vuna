@@ -33,7 +33,7 @@ module Vuna.Repl where
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Dt.SessionCache
 import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Driver.Compile

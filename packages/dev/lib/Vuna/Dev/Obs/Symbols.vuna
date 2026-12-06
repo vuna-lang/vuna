@@ -23,7 +23,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
 import Vuna.Dev.Commands as DevSpec
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Toolkit.SourceScan
 import Vuna.Json
 import Vuna.Dev.Obs.Path

@@ -5,7 +5,7 @@ module Typed.FixityInstanceBody where
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Fixity
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base
 import Base.Effect.Core
 import Test.Case

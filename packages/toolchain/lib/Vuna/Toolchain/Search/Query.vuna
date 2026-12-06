@@ -7,7 +7,7 @@
 -- 也不跑类型检查。
 module Vuna.Toolchain.Search.Query where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Toolkit.Index.Types

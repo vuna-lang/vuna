@@ -10,7 +10,7 @@ module Vuna.Compiler.Frontend.Packages.StateDir where
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 
 -- | 状态目录名（与 `.output` 同级）。
 export pkgStateDirName : String

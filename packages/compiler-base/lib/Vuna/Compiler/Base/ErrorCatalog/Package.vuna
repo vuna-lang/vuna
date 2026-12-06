@@ -5,7 +5,7 @@ module Vuna.Compiler.Base.ErrorCatalog.Package where
 --
 -- 位置来自 `vuna.toml` 的行号（列未知，统一取 1）；纯结构校验错误只有文件没有行。
 -- 消息体与旧 `atLine/manifestErr` 输出一致（路径/行号搬到 Label，不再拼进消息）。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec

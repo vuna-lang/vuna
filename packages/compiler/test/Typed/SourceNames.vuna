@@ -3,7 +3,7 @@
 module Typed.SourceNames where
 
 import Base
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Test.Case
 import Test.Kit
 

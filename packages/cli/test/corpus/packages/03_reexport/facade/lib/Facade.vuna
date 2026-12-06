@@ -3,4 +3,4 @@ module Facade where
 export module Base.Data
 
 -- 跨包重导出夹具：facade 包扁平重导出 vuna-base 的数据门面；
--- 只依赖 facade 的包应当能拿到这些名字（对应 compiler 包 Vuna.Compiler.Base.Common 的场景）。
+-- 只依赖 facade 的包应当能拿到这些名字（对应 compiler 包 Vuna.Compiler.Base.Check 的场景）。

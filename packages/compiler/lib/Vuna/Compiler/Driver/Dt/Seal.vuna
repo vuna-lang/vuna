@@ -6,7 +6,7 @@ module Vuna.Compiler.Driver.Dt.Seal where
 -- （定义模块自身也不能展开）。seal 是内部 `DAxiom`，名字带 `vuna_seal_` 前缀，
 -- `elabBodies` 见到后从 deftbl 移除目标体；体仍留在 ecDefs 供 codegen。
 -- 只吃 `List Module` / `List Decl`，不加载、不读盘。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Loader.Modules

@@ -15,7 +15,7 @@ module Vuna.Fmt.Comment where
 
 import Base.Container.HashMap as HashMap
 import Base.Data.Sort as Sort
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Lexer

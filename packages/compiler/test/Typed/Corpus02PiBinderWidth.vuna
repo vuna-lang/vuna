@@ -7,7 +7,7 @@ import Test.Env
 import Test.Expect
 -- Pi binder 组不再有 64 名上限：名字串沿 token 列表结构扫描。
 import Prelude
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast as Ast
 import Vuna.Compiler.Frontend.Parser
 

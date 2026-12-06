@@ -2,7 +2,7 @@
 module Typed.GraphNodes where
 
 import Base
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Graph
 import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Ir.PassTable

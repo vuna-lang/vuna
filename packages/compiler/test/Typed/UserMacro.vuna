@@ -6,7 +6,7 @@ module Typed.UserMacro where
 
 import Base
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
@@ -60,16 +60,16 @@ processed src =
     OkC p => processDecls site (firstOf p).sourceFileMacros
 
 tableOfOne : String -> Check MacroTable
-tableOfOne src = Vuna.Compiler.Base.Common.bind (processed src) (\defs => buildTable [defs])
+tableOfOne src = Vuna.Compiler.Base.Check.bind (processed src) (\defs => buildTable [defs])
 
 -- 解析一段源码并展开入口声明（test 只关心主函数体）。
 expandMain : String -> Check Expr
 expandMain src =
-  Vuna.Compiler.Base.Common.bind (tableOfOne src) (
+  Vuna.Compiler.Base.Check.bind (tableOfOne src) (
       \table =>
         case parseSourceWithComments "<t>" src of
           ErrC e => ErrC e
-          OkC p => Vuna.Compiler.Base.Common.bind (expandDecls (MacroEnv table []) "" table (firstOf p).sourceFileDecls) (\decls => mainBody decls)
+          OkC p => Vuna.Compiler.Base.Check.bind (expandDecls (MacroEnv table []) "" table (firstOf p).sourceFileDecls) (\decls => mainBody decls)
     )
 
 mainBody : List Decl -> Check Expr

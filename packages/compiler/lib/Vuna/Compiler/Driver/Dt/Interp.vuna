@@ -9,7 +9,7 @@ module Vuna.Compiler.Driver.Dt.Interp where
 -- interp 是**纯**的：只归约，不执行效果。动作 main（`Eff` 行）在这里一律报错，
 -- 而不是「尝试归约、卡住才报错」——后者会把效果静默丢弃（`do consolePrint "hi";
 -- pure 7` 也会算出一个值），对用户是误导。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Base.ErrorCatalog

@@ -48,8 +48,8 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 
 ## 3. 结果通道
 
-- `Vuna.Compiler.Base.Common` 重导出 `Source` + `Diag`；`Err` 载荷是 `Diagnostic`。
-- `Common.bind/step/traverse` 固定作用于 `Check`（`packages/compiler/lib/Vuna/Compiler/Base/Common.vuna`）；
+- `Vuna.Compiler.Base.Check` 重导出 `Source` + `Diag`；`Err` 载荷是 `Diagnostic`。
+- `Check.bind/step/traverse` 固定作用于 `Check`（`packages/compiler-base/lib/Vuna/Compiler/Base/Check.vuna`）；
   `OkC/ErrC` 构造子避免与 `Prelude` 的 `Base.Data.Result` 冲突。
 - `Base.Data.Result`（字符串错误）只留给 `packages/base/` 标准库内部；compiler 与根工具链统一 `Check`。
 - 构造函数：

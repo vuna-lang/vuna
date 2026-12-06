@@ -10,7 +10,7 @@ import Vuna.Plugin.Err
 import Vuna.Plugin.Parse
 import Vuna.Plugin.Help
 import Test.Spec
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Test.Runner
 import Vuna.Toolkit.SourceScan

@@ -7,7 +7,7 @@ module Vuna.Compiler.Loader.Modules where
 -- 导出表计算、加载流程与 flatten 在 Flatten；门面 `Vuna.Compiler.Loader` 重导出这些入口。
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Base.ErrorCatalog.Load
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Loader.ClosureGraph
@@ -573,7 +573,7 @@ modulesExportingFromIdx pick ((m, midx) :: rest) name =
       case pick idx name of
         [] => modulesExportingFromIdx pick rest name
         entries =>
-          Vuna.Compiler.Base.Common.bind
+          Vuna.Compiler.Base.Check.bind
             (modulesExportingFromIdx pick rest name)
             (\more => OkC (append (map (\e => (m, e)) entries) more))
 

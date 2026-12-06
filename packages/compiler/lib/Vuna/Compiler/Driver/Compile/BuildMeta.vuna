@@ -11,7 +11,7 @@ module Vuna.Compiler.Driver.Compile.BuildMeta where
 --   2. **编译器身份按源闭包定，不按二进制定**：本包含 `compilerClosureModule` 的包按源闭包
 --      定址（与谁构建它无关），其余包继承构建者身份。所以改 `lib/` 不换缓存、改 `compiler/`
 --      才换；同源跨目录、重建同源也一致。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Base.Walk

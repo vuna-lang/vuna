@@ -13,7 +13,7 @@ import Base.Effect.Console
 import Base.Effect.Env
 import Base.Effect.Fs
 import Base.Effect.Process
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Driver.Compile

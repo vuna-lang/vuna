@@ -4,7 +4,7 @@ module Typed.ClosedAdtCatchAll where
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Lint.Config
 import Vuna.Lint.Diagnostics
 import Vuna.Lint.Rules

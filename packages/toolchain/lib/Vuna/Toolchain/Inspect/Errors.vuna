@@ -14,7 +14,7 @@ import Vuna.Plugin.Args
 import Vuna.Toolchain.Inspect.Spec as InspectSpec
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.ErrorCatalog.LexParse

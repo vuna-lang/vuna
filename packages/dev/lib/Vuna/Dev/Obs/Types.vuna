@@ -8,7 +8,7 @@
 -- validate 只消费它，不复制字面量。
 module Vuna.Dev.Obs.Types where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Ir.PassTable as Passes
 import Vuna.Json
 

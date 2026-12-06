@@ -6,7 +6,7 @@
 module Vuna.Compiler.Loader.ClosureGraph where
 
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 
 -- ---------------------------------------------------------------
 -- 闭包节点（纯数据）

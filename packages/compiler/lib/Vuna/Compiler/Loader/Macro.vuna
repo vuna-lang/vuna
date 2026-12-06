@@ -8,7 +8,7 @@ module Vuna.Compiler.Loader.Macro where
 
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
@@ -81,7 +81,7 @@ buildTable tiers = buildTiers tiers emptyMacroTable
 buildTiers : List (List MacroDef) -> MacroTable -> Check MacroTable
 buildTiers [] acc = OkC acc
 buildTiers (tier :: rest) acc =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (uniqueTier tier [])
     (\kept => buildTiers rest (appendDefs acc kept))
 
@@ -138,7 +138,7 @@ macroDeclOfDef d = MacroDecl d.macroDefName d.macroDefParams d.macroDefBody d.ma
 -- binder 换名。重名宏 / 保留名在这里报错。
 export processDecls : MacroSite -> List MacroDecl -> Check (List MacroDef)
 processDecls site decls =
-  Vuna.Compiler.Base.Common.bind (checkNames decls) (\_ => processDeclsGo site decls [])
+  Vuna.Compiler.Base.Check.bind (checkNames decls) (\_ => processDeclsGo site decls [])
 
 -- | 模块内宏重名 / 保留名检查。
 checkNames : List MacroDecl -> Check (List MacroDecl)
@@ -149,7 +149,7 @@ checkNames (d :: rest) =
   else if hasDeclName rest d.macroName then
     rnAt1 (macroDeclSpan d) (DuplicateMacro d.macroName) d.macroName
   else
-    Vuna.Compiler.Base.Common.bind (checkNames rest) (\_ => OkC (d :: rest))
+    Vuna.Compiler.Base.Check.bind (checkNames rest) (\_ => OkC (d :: rest))
 
 -- | 剩余声明里是否已有同名字。
 hasDeclName : List MacroDecl -> String -> Bool
@@ -160,9 +160,9 @@ hasDeclName (d :: rest) name = if d.macroName == name then True else hasDeclName
 processDeclsGo : MacroSite -> List MacroDecl -> List MacroDef -> Check (List MacroDef)
 processDeclsGo _ [] acc = OkC (reverse acc)
 processDeclsGo site (d :: rest) acc =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkParams site d)
-    (\_ => Vuna.Compiler.Base.Common.bind (reorderExpr site.macroSiteFixity d.macroBody) (\body => Vuna.Compiler.Base.Common.bind (processExpr macroResolveFuel site d.macroName d.macroParams [] body) (\body2 => processDeclsGo site rest (MacroDef d.macroName d.macroParams body2 d.macroRef site.macroSiteModule :: acc))))
+    (\_ => Vuna.Compiler.Base.Check.bind (reorderExpr site.macroSiteFixity d.macroBody) (\body => Vuna.Compiler.Base.Check.bind (processExpr macroResolveFuel site d.macroName d.macroParams [] body) (\body2 => processDeclsGo site rest (MacroDef d.macroName d.macroParams body2 d.macroRef site.macroSiteModule :: acc))))
 
 -- | 参数表检查。
 checkParams : MacroSite -> MacroDecl -> Check (List String)
@@ -177,7 +177,7 @@ checkParamsGo site d (p :: rest) =
   else if memName p rest then
     rnAt2 (macroDeclSpan d) (DuplicateMacroParam d.macroName p) d.macroName p
   else
-    Vuna.Compiler.Base.Common.bind (checkParamsGo site d rest) (\_ => OkC (p :: rest))
+    Vuna.Compiler.Base.Check.bind (checkParamsGo site d rest) (\_ => OkC (p :: rest))
 
 -- ---------------------------------------------------------------
 -- 模板处理：自由名 → 定义点；模板 binder → `#macro…`
@@ -196,52 +196,52 @@ processExpr fuel site macroName params env expr =
       EStr s ref => OkC (EStr s ref)
       EFloat raw ref => OkC (EFloat raw ref)
       ELam ps body ref =>
-        Vuna.Compiler.Base.Common.bind (processLamParams site macroName params env ps []) (
+        Vuna.Compiler.Base.Check.bind (processLamParams site macroName params env ps []) (
             \r =>
               case r of
-                (ps2, env2) => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (ELam ps2 body2 ref))
+                (ps2, env2) => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (ELam ps2 body2 ref))
           )
-      EApp fn args ref => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env fn) (\fn2 => Vuna.Compiler.Base.Common.bind (processExprList (fuel - 1) site macroName params env args) (\args2 => OkC (EApp fn2 args2 ref)))
+      EApp fn args ref => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env fn) (\fn2 => Vuna.Compiler.Base.Check.bind (processExprList (fuel - 1) site macroName params env args) (\args2 => OkC (EApp fn2 args2 ref)))
       EPi name implicit qty dom cod ref =>
-        Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env dom) (
+        Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env dom) (
             \dom2 =>
               if name == "_" then
-                Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
+                Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
               else if isSynthName name then
-                Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params ((name, name) :: env) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
+                Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params ((name, name) :: env) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
               else if memName name params then
                 rnAt2 (nodeRefSpan ref) (MacroParamShadow name macroName) name macroName
               else
                 let
                   fresh = macroBinderName site.macroSiteModule macroName ("pi" ++ strFromInt (nodeRefId ref))
                   env2 = (name, fresh) :: env
-                in Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EPi fresh implicit qty dom2 cod2 ref))
+                in Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EPi fresh implicit qty dom2 cod2 ref))
           )
       ELet binds body rec_ ref =>
         if rec_ then
-          Vuna.Compiler.Base.Common.bind (processLetRec (fuel - 1) site macroName params env binds body) (
+          Vuna.Compiler.Base.Check.bind (processLetRec (fuel - 1) site macroName params env binds body) (
               \r =>
                 case r of
                   (binds2, body2) => OkC (ELet binds2 body2 rec_ ref)
             )
         else
-          Vuna.Compiler.Base.Common.bind (processLetSeq (fuel - 1) site macroName params env binds body) (
+          Vuna.Compiler.Base.Check.bind (processLetSeq (fuel - 1) site macroName params env binds body) (
               \r =>
                 case r of
                   (binds2, body2) => OkC (ELet binds2 body2 rec_ ref)
             )
-      ECase scrut alts ref => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env scrut) (\scrut2 => Vuna.Compiler.Base.Common.bind (processAlts (fuel - 1) site macroName params env alts) (\alts2 => OkC (ECase scrut2 alts2 ref)))
-      EIf c t e ref => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf c2 t2 e2 ref))))
-      EField base fname ref => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env base) (\b => OkC (EField b fname ref))
-      ERecord name fields ref => Vuna.Compiler.Base.Common.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Vuna.Compiler.Base.Common.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
-      ERecUpdate base fields ref => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env base) (\b => Vuna.Compiler.Base.Common.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecUpdate b fs ref)))
+      ECase scrut alts ref => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env scrut) (\scrut2 => Vuna.Compiler.Base.Check.bind (processAlts (fuel - 1) site macroName params env alts) (\alts2 => OkC (ECase scrut2 alts2 ref)))
+      EIf c t e ref => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf c2 t2 e2 ref))))
+      EField base fname ref => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => OkC (EField b fname ref))
+      ERecord name fields ref => Vuna.Compiler.Base.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Vuna.Compiler.Base.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
+      ERecUpdate base fields ref => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => Vuna.Compiler.Base.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecUpdate b fs ref)))
       EDo stmts ref =>
-        Vuna.Compiler.Base.Common.bind (processDo (fuel - 1) site macroName params env stmts) (
+        Vuna.Compiler.Base.Check.bind (processDo (fuel - 1) site macroName params env stmts) (
             \r =>
               case r of
                 (stmts2, _) => OkC (EDo stmts2 ref)
           )
-      EInterp parts ref => Vuna.Compiler.Base.Common.bind (mapInterpExpr (processExpr (fuel - 1) site macroName params env) parts) (\ps => OkC (EInterp ps ref))
+      EInterp parts ref => Vuna.Compiler.Base.Check.bind (mapInterpExpr (processExpr (fuel - 1) site macroName params env) parts) (\ps => OkC (EInterp ps ref))
 
 -- | 逐项处理模板表达式。
 processExprList : Int -> MacroSite -> String -> List String -> List (String, String) -> List Expr -> Check (List Expr)
@@ -250,9 +250,9 @@ processExprList fuel site macroName params env (e :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (processExpr (fuel - 1) site macroName params env e)
-      (\e2 => Vuna.Compiler.Base.Common.bind (processExprList (fuel - 1) site macroName params env rest) (\rest2 => OkC (e2 :: rest2)))
+      (\e2 => Vuna.Compiler.Base.Check.bind (processExprList (fuel - 1) site macroName params env rest) (\rest2 => OkC (e2 :: rest2)))
 
 -- 自由名：模板 binder 先换名；参数洞原样；洞 / 隐藏原语 / 内部名原样；其余在定义点解析。
 -- | 单个名字：改名 / 参数洞 / 定义点解析。
@@ -282,7 +282,7 @@ qualifyVar : MacroSite -> List String -> List (String, String) -> String -> Node
 qualifyVar site params env name ref =
   let
     scope = append params (map firstOf env)
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (resolveGlobal site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports scope name)
     (\resolved => OkC (EVar (qualifyResult name resolved) ref))
 
@@ -322,10 +322,10 @@ processAlts fuel site macroName params env (a :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (resolveRenamePat site macroName params env a.altPat) (
+    Vuna.Compiler.Base.Check.bind (resolveRenamePat site macroName params env a.altPat) (
         \r =>
           case r of
-            (pat2, added) => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params (append added env) a.altBody) (\body2 => Vuna.Compiler.Base.Common.bind (processAlts (fuel - 1) site macroName params env rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
+            (pat2, added) => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params (append added env) a.altBody) (\body2 => Vuna.Compiler.Base.Check.bind (processAlts (fuel - 1) site macroName params env rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
       )
 
 -- | 顺序 let 绑定。
@@ -335,13 +335,13 @@ processLetSeq fuel site macroName params env binds body =
     icFuel "macro expansion"
   else
     case binds of
-      [] => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env body) (\b => OkC ([], b))
+      [] => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env body) (\b => OkC ([], b))
       b :: rest =>
-        Vuna.Compiler.Base.Common.bind (processBinding (fuel - 1) site macroName params env b) (
+        Vuna.Compiler.Base.Check.bind (processBinding (fuel - 1) site macroName params env b) (
             \r =>
               case r of
                 (b2, added) =>
-                  Vuna.Compiler.Base.Common.bind (processLetSeq (fuel - 1) site macroName params (append added env) rest body) (
+                  Vuna.Compiler.Base.Check.bind (processLetSeq (fuel - 1) site macroName params (append added env) rest body) (
                       \rr =>
                         case rr of
                           (bs2, body2) => OkC (b2 :: bs2, body2)
@@ -354,13 +354,13 @@ processLetRec fuel site macroName params env binds body =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (collectRecPats (fuel - 1) site macroName params env binds) (
+    Vuna.Compiler.Base.Check.bind (collectRecPats (fuel - 1) site macroName params env binds) (
         \r =>
           case r of
             (binds2, added) =>
               let
                 env2 = append added env
-              in Vuna.Compiler.Base.Common.bind (processRecValues (fuel - 1) site macroName params env2 binds binds2) (\binds3 => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (binds3, body2)))
+              in Vuna.Compiler.Base.Check.bind (processRecValues (fuel - 1) site macroName params env2 binds binds2) (\binds3 => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (binds3, body2)))
       )
 
 -- | 递归组先收集所有 binder 的卫生名。
@@ -370,11 +370,11 @@ collectRecPats fuel site macroName params env (b :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (resolveRenamePat site macroName params env b.bindPat) (
+    Vuna.Compiler.Base.Check.bind (resolveRenamePat site macroName params env b.bindPat) (
         \r =>
           case r of
             (pat2, added) =>
-              Vuna.Compiler.Base.Common.bind (collectRecPats (fuel - 1) site macroName params env rest) (
+              Vuna.Compiler.Base.Check.bind (collectRecPats (fuel - 1) site macroName params env rest) (
                   \rr =>
                     case rr of
                       (bs2, added2) => OkC (Binding pat2 b.bindValue b.bindSig b.bindRef :: bs2, append added added2)
@@ -389,9 +389,9 @@ processRecValues fuel site macroName params env (b :: rest) (b2 :: rest2) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (processBindingSig (fuel - 1) site macroName params env b.bindSig)
-      (\sig2 => Vuna.Compiler.Base.Common.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (\value2 => Vuna.Compiler.Base.Common.bind (processRecValues (fuel - 1) site macroName params env rest rest2) (\tail => OkC (Binding b2.bindPat value2 sig2 b.bindRef :: tail))))
+      (\sig2 => Vuna.Compiler.Base.Check.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (\value2 => Vuna.Compiler.Base.Check.bind (processRecValues (fuel - 1) site macroName params env rest rest2) (\tail => OkC (Binding b2.bindPat value2 sig2 b.bindRef :: tail))))
 
 -- | 单条绑定：值 / 签名处理 + 模式换名。
 processBinding : Int -> MacroSite -> String -> List String -> List (String, String) -> Binding -> Check (Binding, List (String, String))
@@ -399,11 +399,11 @@ processBinding fuel site macroName params env b =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (processBindingSig (fuel - 1) site macroName params env b.bindSig) (
+    Vuna.Compiler.Base.Check.bind (processBindingSig (fuel - 1) site macroName params env b.bindSig) (
         \sig2 =>
-          Vuna.Compiler.Base.Common.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (
+          Vuna.Compiler.Base.Check.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (
               \value2 =>
-                Vuna.Compiler.Base.Common.bind (resolveRenamePat site macroName params env b.bindPat) (
+                Vuna.Compiler.Base.Check.bind (resolveRenamePat site macroName params env b.bindPat) (
                     \r =>
                       case r of
                         (pat2, added) => OkC (Binding pat2 value2 sig2 b.bindRef, added)
@@ -418,7 +418,7 @@ processBindingSig fuel site macroName params env (Just s) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (processExpr (fuel - 1) site macroName params env s.sigType)
       (\ty2 => OkC (Just (BindingSig ty2 s.sigRef)))
 
@@ -428,14 +428,14 @@ processBindingValue fuel site macroName params env (BVal e) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (processExpr (fuel - 1) site macroName params env e)
       (\e2 => OkC (BVal e2))
 processBindingValue fuel site macroName params env (BClauses clauses) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (processClauses (fuel - 1) site macroName params env clauses)
       (\cs => OkC (BClauses cs))
 
@@ -446,10 +446,10 @@ processClauses fuel site macroName params env (c :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (processLocalPats (fuel - 1) site macroName params env c.lcPats) (
+    Vuna.Compiler.Base.Check.bind (processLocalPats (fuel - 1) site macroName params env c.lcPats) (
         \r =>
           case r of
-            (pats2, added) => Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params (append added env) c.lcBody) (\body2 => Vuna.Compiler.Base.Common.bind (processClauses (fuel - 1) site macroName params env rest) (\rest2 => OkC (LocalClause pats2 body2 c.lcRef c.lcHead :: rest2)))
+            (pats2, added) => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params (append added env) c.lcBody) (\body2 => Vuna.Compiler.Base.Check.bind (processClauses (fuel - 1) site macroName params env rest) (\rest2 => OkC (LocalClause pats2 body2 c.lcRef c.lcHead :: rest2)))
       )
 
 -- | 局部函数参数模式处理。
@@ -459,11 +459,11 @@ processLocalPats fuel site macroName params env (p :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (resolveRenamePat site macroName params env p) (
+    Vuna.Compiler.Base.Check.bind (resolveRenamePat site macroName params env p) (
         \r =>
           case r of
             (p2, added) =>
-              Vuna.Compiler.Base.Common.bind (processLocalPats (fuel - 1) site macroName params env rest) (
+              Vuna.Compiler.Base.Check.bind (processLocalPats (fuel - 1) site macroName params env rest) (
                   \rr =>
                     case rr of
                       (ps2, added2) => OkC (p2 :: ps2, append added added2)
@@ -479,13 +479,13 @@ processDo fuel site macroName params env (s :: rest) =
   else
     case s of
       DBind pat e ref =>
-        Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env e) (
+        Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env e) (
             \e2 =>
-              Vuna.Compiler.Base.Common.bind (resolveRenamePat site macroName params env pat) (
+              Vuna.Compiler.Base.Check.bind (resolveRenamePat site macroName params env pat) (
                   \r =>
                     case r of
                       (pat2, added) =>
-                        Vuna.Compiler.Base.Common.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
+                        Vuna.Compiler.Base.Check.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
                             \rr =>
                               case rr of
                                 (rest2, _) => OkC (DBind pat2 e2 ref :: rest2, env)
@@ -493,20 +493,20 @@ processDo fuel site macroName params env (s :: rest) =
                 )
           )
       DExpr e ref =>
-        Vuna.Compiler.Base.Common.bind (processExpr (fuel - 1) site macroName params env e) (
+        Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env e) (
             \e2 =>
-              Vuna.Compiler.Base.Common.bind (processDo (fuel - 1) site macroName params env rest) (
+              Vuna.Compiler.Base.Check.bind (processDo (fuel - 1) site macroName params env rest) (
                   \rr =>
                     case rr of
                       (rest2, _) => OkC (DExpr e2 ref :: rest2, env)
                 )
           )
       DLet binds ref =>
-        Vuna.Compiler.Base.Common.bind (processLetStmt (fuel - 1) site macroName params env binds) (
+        Vuna.Compiler.Base.Check.bind (processLetStmt (fuel - 1) site macroName params env binds) (
             \r =>
               case r of
                 (binds2, added) =>
-                  Vuna.Compiler.Base.Common.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
+                  Vuna.Compiler.Base.Check.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
                       \rr =>
                         case rr of
                           (rest2, _) => OkC (DLet binds2 ref :: rest2, env)
@@ -520,11 +520,11 @@ processLetStmt fuel site macroName params env (b :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vuna.Compiler.Base.Common.bind (processBinding (fuel - 1) site macroName params env b) (
+    Vuna.Compiler.Base.Check.bind (processBinding (fuel - 1) site macroName params env b) (
         \r =>
           case r of
             (b2, added) =>
-              Vuna.Compiler.Base.Common.bind (processLetStmt (fuel - 1) site macroName params (append added env) rest) (
+              Vuna.Compiler.Base.Check.bind (processLetStmt (fuel - 1) site macroName params (append added env) rest) (
                   \rr =>
                     case rr of
                       (bs2, added2) => OkC (b2 :: bs2, append added added2)
@@ -537,7 +537,7 @@ processLetStmt fuel site macroName params env (b :: rest) =
 -- | 模式先按定义点解析构造子，再换 binder 名。
 resolveRenamePat : MacroSite -> String -> List String -> List (String, String) -> Pat -> Check (Pat, List (String, String))
 resolveRenamePat site macroName params env pat =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (resolvePattern macroResolveFuel site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports pat)
     (
       \r =>
@@ -563,13 +563,13 @@ renamePat _ _ _ _ (PInt n ref) = OkC (PInt n ref, [])
 renamePat _ _ _ _ (PStr s ref) = OkC (PStr s ref, [])
 renamePat site macroName params env (PAs name inner ref) =
   if name == "_" then
-    Vuna.Compiler.Base.Common.bind (renamePat site macroName params env inner) (
+    Vuna.Compiler.Base.Check.bind (renamePat site macroName params env inner) (
         \r =>
           case r of
             (p2, added) => OkC (PAs name p2 ref, added)
       )
   else if isSynthName name then
-    Vuna.Compiler.Base.Common.bind (renamePat site macroName params ((name, name) :: env) inner) (
+    Vuna.Compiler.Base.Check.bind (renamePat site macroName params ((name, name) :: env) inner) (
         \r =>
           case r of
             (p2, added) => OkC (PAs name p2 ref, (name, name) :: added)
@@ -579,19 +579,19 @@ renamePat site macroName params env (PAs name inner ref) =
   else
     let
       fresh = macroBinderName site.macroSiteModule macroName ("as" ++ strFromInt (nodeRefId ref))
-    in Vuna.Compiler.Base.Common.bind (renamePat site macroName params env inner) (
+    in Vuna.Compiler.Base.Check.bind (renamePat site macroName params env inner) (
         \r =>
           case r of
             (p2, added) => OkC (PAs fresh p2 ref, (name, fresh) :: added)
       )
 renamePat site macroName params env (PCon name pats ref) =
-  Vuna.Compiler.Base.Common.bind (renamePatList site macroName params env pats) (
+  Vuna.Compiler.Base.Check.bind (renamePatList site macroName params env pats) (
       \r =>
         case r of
           (ps2, added) => OkC (PCon (wrapResolvedName name) ps2 ref, added)
     )
 renamePat site macroName params env (PRecord name fields ref) =
-  Vuna.Compiler.Base.Common.bind (renamePatFields site macroName params env fields) (
+  Vuna.Compiler.Base.Check.bind (renamePatFields site macroName params env fields) (
       \r =>
         case r of
           (fs2, added) => OkC (PRecord (wrapResolvedName name) fs2 ref, added)
@@ -601,11 +601,11 @@ renamePat site macroName params env (PRecord name fields ref) =
 renamePatList : MacroSite -> String -> List String -> List (String, String) -> List Pat -> Check (List Pat, List (String, String))
 renamePatList _ _ _ _ [] = OkC ([], [])
 renamePatList site macroName params env (p :: rest) =
-  Vuna.Compiler.Base.Common.bind (renamePat site macroName params env p) (
+  Vuna.Compiler.Base.Check.bind (renamePat site macroName params env p) (
       \r =>
         case r of
           (p2, added) =>
-            Vuna.Compiler.Base.Common.bind (renamePatList site macroName params env rest) (
+            Vuna.Compiler.Base.Check.bind (renamePatList site macroName params env rest) (
                 \rr =>
                   case rr of
                     (ps2, added2) => OkC (p2 :: ps2, append added added2)
@@ -616,11 +616,11 @@ renamePatList site macroName params env (p :: rest) =
 renamePatFields : MacroSite -> String -> List String -> List (String, String) -> List (String, Pat) -> Check (List (String, Pat), List (String, String))
 renamePatFields _ _ _ _ [] = OkC ([], [])
 renamePatFields site macroName params env (f :: rest) =
-  Vuna.Compiler.Base.Common.bind (renamePat site macroName params env (secondOf f)) (
+  Vuna.Compiler.Base.Check.bind (renamePat site macroName params env (secondOf f)) (
       \r =>
         case r of
           (p2, added) =>
-            Vuna.Compiler.Base.Common.bind (renamePatFields site macroName params env rest) (
+            Vuna.Compiler.Base.Check.bind (renamePatFields site macroName params env rest) (
                 \rr =>
                   case rr of
                     (fs2, added2) => OkC ((firstOf f, p2) :: fs2, append added added2)

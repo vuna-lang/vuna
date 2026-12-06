@@ -4,7 +4,7 @@ module Vuna.Compiler.Elab.Representation where
 -- `newtype` 显式透明；普通 `data` / `record` 不参与去装箱。
 -- 这里只做结构与类型项判定，不依赖 Codegen：`Elab` 用它做 via-field 的表示校验，
 -- `Target.Ocaml.Decl` 用它生成类型别名 / 恒等构造 / case 绑定。判据见 `unboxedCandidateOfData`。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv

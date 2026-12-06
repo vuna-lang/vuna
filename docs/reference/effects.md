@@ -318,7 +318,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 - **长 do 链**：程序级字典目标求解是单趟 worklist（`Dict.resolveDictGoals` 每个目标
   每趟只处理一次），指数已消除：20 步纯 `Eff []` do 约 100ms、10 层 `Result >>=` 约 77ms、
   20 层 `>>=` 约 77ms（`packages/compiler/test/corpus/elab_perf/` 夹具）。期望结果类型定向走前导隐式前缀后
-  early solve 残余结果；do 块按块共享一个 monad/字典。编译器内部用限定 `Base.Common.bind`
+  early solve 残余结果；do 块按块共享一个 monad/字典。编译器内部用限定 `Base.Check.bind`
   （固定类型的内部选择，不是兼容层）。行多态 `Eff r` 的 `do` 不受影响。
 - **一阶效应核**：普通 send op 不含子计算；`Base.Effect.ScopedError.Try` 支持携带子计算，
   `bracketExn` 提供 Exn 路径的 cleanup；通用 `Base.Effect.Core.bracket`/`finally` 用运行时

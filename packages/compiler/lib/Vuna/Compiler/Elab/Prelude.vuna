@@ -11,7 +11,7 @@ module Vuna.Compiler.Elab.Prelude where
 --
 -- 名字解析（arity/放行/能力）在 `Loader.Resolve`，runtime 映射在 `Target.Ocaml.Term`，
 -- interp 归约在 `Core.Eval`——三处都消费同一张表。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv

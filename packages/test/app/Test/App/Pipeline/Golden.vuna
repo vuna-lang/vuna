@@ -10,7 +10,7 @@ import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Diagnostic
 import Test.App.Pipeline.Action as Action
 import Test.Matrix as Matrix

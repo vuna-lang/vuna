@@ -14,7 +14,7 @@ module Vuna.Compiler.Elab.Usage where
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import qualified Base.Data.Vec as Vec
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
@@ -119,7 +119,7 @@ checkLamBinder ec sp mEdit name rig (used :: rest) =
           _ => ec
       else
         ec
-  in Vuna.Compiler.Base.Common.bind (checkBinderRig ec1 sp name rig used) (\_ => OkC (rest, ec1))
+  in Vuna.Compiler.Base.Check.bind (checkBinderRig ec1 sp name rig used) (\_ => OkC (rest, ec1))
 
 -- 外层 env 里是否有同名、且**参与运行时**的 binder 吗（UN_ShadowedBinder 的比较对象）。
 --
@@ -162,7 +162,7 @@ checkAltBindersGo ec sp (b :: rest) us =
               _ => ec1
           else
             ec1
-      in Vuna.Compiler.Base.Common.bind
+      in Vuna.Compiler.Base.Check.bind
         (checkBinderRig ec2 bsp name rig used)
         (\_ => checkAltBindersGo ec2 sp rest more)
 
@@ -191,29 +191,29 @@ checkTerm ec sp env t =
           else
             ec
         env2 = (::) (name, rig) env
-      in Vuna.Compiler.Base.Common.step
+      in Vuna.Compiler.Base.Check.step
         (checkTerm ecW sp env2 body)
-        (\u => \ec2 => Vuna.Compiler.Base.Common.step (checkLamBinder ec2 bsp mEdit name rig u) (\rest => \ec3 => OkC (rest, ec3)))
+        (\u => \ec2 => Vuna.Compiler.Base.Check.step (checkLamBinder ec2 bsp mEdit name rig u) (\rest => \ec3 => OkC (rest, ec3)))
     TApp f a rig _sp =>
-      Vuna.Compiler.Base.Common.step
+      Vuna.Compiler.Base.Check.step
         (checkTerm ec sp env f)
-        (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Vuna.Compiler.Base.Common.step (checkTerm ec1 sp env a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
+        (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Vuna.Compiler.Base.Check.step (checkTerm ec1 sp env a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
     TCon _c args => checkArgs ec sp env args
     TMk _c args => checkArgs ec sp env args
     TRecord _c args => checkArgs ec sp env args
     TProj base _c _tele _i _fi => checkTerm ec sp env base
     TRecUpd base _c tele _idxs body =>
-      Vuna.Compiler.Base.Common.step
+      Vuna.Compiler.Base.Check.step
         (checkTerm ec sp env base)
-        (\ub => \ec1 => Vuna.Compiler.Base.Common.step (checkTerm ec1 sp (append (reverse tele) env) body) (\ua => \ec2 => Vuna.Compiler.Base.Common.step (checkAltBinders ec2 sp (bindersOfPairs tele) ua) (\outer => \ec3 => OkC (uAdd ub outer, ec3))))
+        (\ub => \ec1 => Vuna.Compiler.Base.Check.step (checkTerm ec1 sp (append (reverse tele) env) body) (\ua => \ec2 => Vuna.Compiler.Base.Check.step (checkAltBinders ec2 sp (bindersOfPairs tele) ua) (\outer => \ec3 => OkC (uAdd ub outer, ec3))))
     TCase scrut alts =>
-      Vuna.Compiler.Base.Common.step
+      Vuna.Compiler.Base.Check.step
         (checkTerm ec sp env scrut)
-        (\us => \ec1 => Vuna.Compiler.Base.Common.step (checkAlts ec1 sp env alts) (\ua => \ec2 => OkC (uAdd us ua, ec2)))
+        (\us => \ec1 => Vuna.Compiler.Base.Check.step (checkAlts ec1 sp env alts) (\ua => \ec2 => OkC (uAdd us ua, ec2)))
     TIf c th el =>
-      Vuna.Compiler.Base.Common.step
+      Vuna.Compiler.Base.Check.step
         (checkTerm ec sp env c)
-        (\uc => \ec1 => Vuna.Compiler.Base.Common.step (checkTerm ec1 sp env th) (\ut => \ec2 => Vuna.Compiler.Base.Common.step (checkTerm ec2 sp env el) (\ue => \ec3 => OkC (uAdd uc (uJoin ut ue), ec3))))
+        (\uc => \ec1 => Vuna.Compiler.Base.Check.step (checkTerm ec1 sp env th) (\ut => \ec2 => Vuna.Compiler.Base.Check.step (checkTerm ec2 sp env el) (\ue => \ec3 => OkC (uAdd uc (uJoin ut ue), ec3))))
     TInt _n => OkC (uZeroOf (natToInt (length env)), ec)
     TNat _n => OkC (uZeroOf (natToInt (length env)), ec)
     TStr _s => OkC (uZeroOf (natToInt (length env)), ec)
@@ -229,7 +229,7 @@ checkArgsGo ec sp env ((arg, rig) :: rest) acc =
   if isRigZero rig then
     checkArgsGo ec sp env rest acc
   else
-    Vuna.Compiler.Base.Common.step
+    Vuna.Compiler.Base.Check.step
       (checkTerm ec sp env arg)
       (\ua => \ec1 => checkArgsGo ec1 sp env rest (uAdd acc (uScale rig ua)))
 
@@ -245,10 +245,10 @@ checkAltsGo ec sp env ((CaseAlt cname binders body) :: rest) acc =
   let
     env2 = append (reverse (binderPairs binders)) env
     _k = natToInt (length binders)
-  in Vuna.Compiler.Base.Common.step (checkTerm ec sp env2 body) (
+  in Vuna.Compiler.Base.Check.step (checkTerm ec sp env2 body) (
       \u =>
         \ec1 =>
-          Vuna.Compiler.Base.Common.step (checkAltBinders ec1 sp binders u) (
+          Vuna.Compiler.Base.Check.step (checkAltBinders ec1 sp binders u) (
               \outer =>
                 \ec2 =>
                   checkAltsGo ec2 sp env rest (
@@ -276,7 +276,7 @@ checkDefUsage ec msp _name body =
         Just s => s
         Nothing => Span "" 0 0 0 0 0 0
     ec0 = resetUseSpans ec
-  in Vuna.Compiler.Base.Common.step (checkTerm ec0 sp [] body) (\_rest => \ec1 => OkC ec1)
+  in Vuna.Compiler.Base.Check.step (checkTerm ec0 sp [] body) (\_rest => \ec1 => OkC ec1)
 
 -- ---------------------------------------------------------------
 -- 线性捕获的「立即消费」规则
@@ -327,14 +327,14 @@ capCheckFuel fuel ec sp t allowed =
         case lamMarkOf slot of
           LamLinearClosure => if allowed then capCheckFuel (fuel - 1) ec sp body False else tcErr1 sp (LinearCaptureEscapes name) name
           LamPlain => capCheckFuel (fuel - 1) ec sp body False
-      TApp f a rig _sp => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp f True) (\_ => if isRigZero rig then capCheckFuel (fuel - 1) ec sp a False else capCheckFuel (fuel - 1) ec sp a (rigIsLinear rig))
+      TApp f a rig _sp => Vuna.Compiler.Base.Check.bind (capCheckFuel (fuel - 1) ec sp f True) (\_ => if isRigZero rig then capCheckFuel (fuel - 1) ec sp a False else capCheckFuel (fuel - 1) ec sp a (rigIsLinear rig))
       TCon c args => capArgsFuel fuel ec sp c args
       TMk c args => capArgsFuel fuel ec sp c args
       TRecord c args => capArgsFuel fuel ec sp c args
-      TIf c th el => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp c True) (\_ => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp th allowed) (\_ => capCheckFuel (fuel - 1) ec sp el allowed))
+      TIf c th el => Vuna.Compiler.Base.Check.bind (capCheckFuel (fuel - 1) ec sp c True) (\_ => Vuna.Compiler.Base.Check.bind (capCheckFuel (fuel - 1) ec sp th allowed) (\_ => capCheckFuel (fuel - 1) ec sp el allowed))
       TProj base _c _tele _i _fi => capCheckFuel (fuel - 1) ec sp base True
-      TRecUpd base _c _tele _idxs body => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp body allowed)
-      TCase scrut alts => Vuna.Compiler.Base.Common.bind (capCheckFuel (fuel - 1) ec sp scrut True) (\_ => capAltsFuel fuel ec sp allowed alts)
+      TRecUpd base _c _tele _idxs body => Vuna.Compiler.Base.Check.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp body allowed)
+      TCase scrut alts => Vuna.Compiler.Base.Check.bind (capCheckFuel (fuel - 1) ec sp scrut True) (\_ => capAltsFuel fuel ec sp allowed alts)
 
 capArgsFuel : Int -> Ec -> Span -> String -> List (Term, Rig) -> Check Int
 capArgsFuel fuel ec sp c args = capArgsGo fuel ec sp (ctorFamilyLinear ec c) args
@@ -344,14 +344,14 @@ capArgsGo fuel ec sp famLin [] = OkC 0
 capArgsGo fuel ec sp famLin ((arg, rig) :: rest) =
   let
     allowed = famLin && rigIsLinear rig
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (capCheckFuel (fuel - 1) ec sp arg allowed)
     (\_ => capArgsGo (fuel - 1) ec sp famLin rest)
 
 capAltsFuel : Int -> Ec -> Span -> Bool -> List CaseAlt -> Check Int
 capAltsFuel fuel ec sp allowed [] = OkC 0
 capAltsFuel fuel ec sp allowed ((CaseAlt cname binders body) :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (capCheckFuel (fuel - 1) ec sp body allowed)
     (\_ => capAltsFuel (fuel - 1) ec sp allowed rest)
 
@@ -395,7 +395,7 @@ checkProgramUsageGo ec (d :: rest) =
               -- 使用点登记是「每定义一份」的状态：在捕获检查之前清空，
               -- 不能等到用量遍历入口再清（否则捕获/顶层的诊断会读到上一个定义）。
               ec0 = resetUseSpans ec
-            in Vuna.Compiler.Base.Common.bind (checkDefCapture ec0 d body) (\_ => Vuna.Compiler.Base.Common.bind (checkDefUsage ec0 (dtDefSpan d) (dtDefName d) body) (\ec2 => checkProgramUsageGo ec2 rest))
+            in Vuna.Compiler.Base.Check.bind (checkDefCapture ec0 d body) (\_ => Vuna.Compiler.Base.Check.bind (checkDefUsage ec0 (dtDefSpan d) (dtDefName d) body) (\ec2 => checkProgramUsageGo ec2 rest))
 
 defSpanOf : DtDef -> Span
 defSpanOf d =

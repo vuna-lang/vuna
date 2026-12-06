@@ -13,7 +13,7 @@ module Vuna.Compiler.Driver.Target where
 import Base.Effect.CoreApi as EffTypes
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Base.Diagnostic.Codec
 import Vuna.Compiler.Driver.Compile

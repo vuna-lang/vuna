@@ -6,7 +6,7 @@ module Vuna.Compiler.Elab.Meta where
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
 import Vuna.Compiler.Base.Diagnostic
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
@@ -55,7 +55,7 @@ instantiateNullaryCtorFuel fuel ec ctx v =
         if isImplicitDomain ctx ec dom then
           case newMeta ctx ec of
             (metaTerm, ec1) =>
-              Vuna.Compiler.Base.Common.bind (instantiateNullaryCtorFuel (fuel - 1) ec1 ctx (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm))) (
+              Vuna.Compiler.Base.Check.bind (instantiateNullaryCtorFuel (fuel - 1) ec1 ctx (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm))) (
                   \p =>
                     case p of
                       (ty, metas, ec2) => OkC (ty, (::) metaTerm metas, ec2)

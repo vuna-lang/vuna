@@ -2,7 +2,7 @@ module Vuna.Compiler.Elab.Sig where
 
 -- Vuna.Compiler.Elab.Sig：签名工具：class 类参数的 kind 推断与顶层签名的自由名量化。
 -- 两者都只做 AST 变换，量化依赖 kind 推断，因此放在同一模块。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk

@@ -19,7 +19,7 @@ module Vuna.Compiler.Frontend.Lexer where
 import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.LexParse
 import Vuna.Compiler.Frontend.Budget
 

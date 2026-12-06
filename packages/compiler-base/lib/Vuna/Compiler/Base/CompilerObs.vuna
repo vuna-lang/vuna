@@ -12,7 +12,7 @@ module Vuna.Compiler.Base.CompilerObs where
 --
 -- 关闭时全部退化为一次 `Lazy.force` + 直接调用（见规范 §6）。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Effect.Core
 import Base.Effect.CoreApi as EffTypes
 import Base.Class.Monad

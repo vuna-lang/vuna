@@ -8,7 +8,7 @@ import Test.Expect
 -- 建树不靠缩进猜测：区间由 parser 的递归栈发出（`NodeEvent`），组装只做一遍线性遍历。
 -- 这里用合成事件流验证机制本身：嵌套层数不受硬上限约束，叶序列逐 token 对齐。
 import Prelude
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Cst
 
 tokenAtLine : Int -> CstToken
