@@ -578,21 +578,25 @@ W1 / W2 / W4 / W3.0 / W3.1 已落地；W5 评估后删除（见下）。
 > wasm 仍用第 7 节的库机器，OCaml 仍是 `Effect.Deep` oracle。当前已落地的是运行时
 > 栈切换 / 段表 / GC 扫挂起段与 fiber 的 handler 链、`@ir@d@perform/handle/resume`
 > 原语（堆 handler 帧、真实 Vuna 闭包、tail-resumptive resume 的 handler loop），
-> 由 `VUNA_NATIVE_FIBER_SELFTEST` 覆盖；IR lowering 还没接到这套原语，effectful
-> 程序仍走 `Ir.Cps` 库机器。
+> 由 `VUNA_NATIVE_FIBER_SELFTEST` 与 effect corpus 覆盖。native 后端的
+> `Vuna.Target.Native.DirectEffect` 已把**整程序**可证明为 tail-resumptive 的
+> `handleCore* / sendCoreId / resumption` 改写成这些原语；证明不了的形态仍整程序
+> 回退 `Ir.Cps` 库机器。
 
 **执行模型**
 
 ```text
 Fiber   = { sp, lo, hi, parent, handlers, cleanups, state, used }
-Handler = { keyId, nameId, ret, opH, compFiber, prev, answerMode }
+Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
 ```
 
 - 每个 `handle` 在当前 fiber 上压一个 `Handler` 帧，并在**子 fiber** 上运行 `comp`；
   子 fiber 继承父的 handler 链。
 - `perform`：在子 fiber 的 handler 链上找最内层 `(keyId, nameId)`，把 op 交给
   handler fiber（切栈），不拷贝栈段；续延就是子 fiber 的栈。
-- `resume k v`：handler 切回子 fiber，把 `v` 作为 `perform` 的返回值；子 fiber 继续跑。
+- `resume k v`：handler 切回**执行 perform 的 fiber**（`perfFiber`），把 `v` 作为
+  `perform` 的返回值；子 fiber 继续跑。内层 handler 的 comp 可以 perform 外层帧管理
+  的效果，这时 `perfFiber` 与装帧时的 `compFiber` 不是同一个。
 - 子 fiber 正常结束：切回 handler，`ret` 作用后弹帧；未 resume 的结果交 `kOuter`。
 - abort：丢弃子 fiber（归还段池），按帧记录的 cleanup 深度执行 release。
 - one-shot：子 fiber 的 `used` 位；第二次 resume trap（文案与现有机器一致）。
@@ -617,21 +621,24 @@ Handler = { keyId, nameId, ret, opH, compFiber, prev, answerMode }
   是主 fiber 的静态槽。GC 对每个槽扫 `handlers`（handler 帧链头）与挂起时的
   `[sp, hi)`，主槽也按同一规则扫；fiber 运行时用 `rt_fiber_cur` 记录当前槽。
 - handler 帧是普通堆对象（`alloc`）：`key/name/ret/opH/prev/compFiber/handlerFiber/
-  op/resume/result/status/used/comp`，末尾是 handler loop 的栈快照（`loopSp` + 6 个
-  callee-saved + 返回地址）。`ret` / `opH` / `comp` 是 Vuna 闭包，通过 `rt_apply` 调用。
+  op/resume/result/status/used/comp/perfFiber`，末尾是 handler loop 的栈快照
+  （`loopSp` + 6 个 callee-saved + 返回地址）。`ret` / `opH` / `comp` 是 Vuna 闭包，
+  通过 `rt_apply` 调用。`perfFiber` 是最近一次 perform 的执行 fiber，`d_resume` 切回它。
 - `d_handle` 在当前 fiber 上装帧、创建子 fiber 跑 `comp`，再切过去；子 fiber 的
   `d_perform` 按 `(keyId, nameId)` 找到帧并通过 loop 快照切回安装 fiber；`d_resume`
   把值写回帧后尾切回子 fiber；子 fiber 正常结束时把结果写回帧并恢复 handler loop。
   `opH` 返回（未 resume）按 abort 处理，结果直接作为 `handle` 的 answer。
-- 目前只覆盖 **tail-resumptive** 子集（`opH` 的最后一步是 resume；opH 返回即 abort）。
-  non-tail resume、answer row、cleanup 深度、one-shot epoch、delayed answer 与
-  lowering 接线还没做；effectful 程序仍走 `Ir.Cps`。
+- `DirectEffect` 只接受 `handleCore* / handleWith*` 的 clause 是 `k v` 且落在尾位置、
+  每个 clause 恰好 resume 一次的程序；展开调用点后仍残留 handler 入口 /
+  `prim_effectHandleId` / `prim_effectSelf` / cleanup，或 clause 不满足形状时整程序
+  回退 `Ir.Cps`。non-tail resume、answer row、cleanup 深度、one-shot epoch、
+  delayed answer 还没做。
 - `@ir@d@*` 的能力矩阵只支持 native（`irRtTargets`），ocaml / wasm 显式拒绝；
   `irInlineArity` 分别是 perform 3 / handle 5 / resume 2。
 
 **边界**
 
-- 栈段固定容量 + 低页护栏；分段增长（栈低水位检查）还没接。
-- fiber 池当前是主线程单池；每线程池、跨线程 resume 还没做。
-- lowering 需要把 `sendCoreId` / `handleCore*` / resumption 改写成上面的原语，并保留
-  `Ir.Cps` 作为 per-program fallback。
+- 栈段固定容量（512 KiB）+ 低页护栏；分段增长（栈低水位检查）还没接。
+- fiber 表与栈池当前是主线程单池（4096 槽）；每线程池、跨线程 resume 还没做。
+- `DirectEffect` 的展开在 `Vuna.Target.Native.DirectEffect`；`Ir.Cps` 仍是证明不了
+  的程序的 per-program fallback。
