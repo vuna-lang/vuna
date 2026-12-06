@@ -191,7 +191,7 @@ let v_psTemplate = (fun (mc0 : t_PsCode) -> (match mc0 with
   | C_PsCode_PS_uHandleNeedsOpClause -> "handle block must contain at least one operation clause"
   | C_PsCode_PS_uHandleClauseNotIndented -> "handle clause is not indented enough"
   | C_PsCode_PS_uHandleClauseNeedsCtor -> "handle operation clause must be a constructor pattern followed by the continuation binder"
-  | C_PsCode_PS_uConstraintUnsupportedHere -> "class constraints are not supported here (only on top-level signatures and class heads)"
+  | C_PsCode_PS_uConstraintUnsupportedHere -> "class constraints are not supported here (only on top-level / where / let signatures, class methods and class heads)"
   | C_PsCode_PS_uFixityLevelRange -> "fixity level must be between 0 and 9"
   | C_PsCode_PS_uExpectedFixityLevel -> "expected a fixity level (0-9)"
   | C_PsCode_PS_uUnexpectedIndentInBinding -> "unexpected indentation in a let/where binding block"
@@ -244,7 +244,7 @@ let v_psDesc = (fun (mc0 : t_PsCode) -> (match mc0 with
   | C_PsCode_PS_uHandleNeedsOpClause -> "handle \229\157\151\232\135\179\229\176\145\233\156\128\232\166\129\228\184\128\228\184\170\230\147\141\228\189\156\229\173\144\229\143\165"
   | C_PsCode_PS_uHandleClauseNotIndented -> "handle \229\173\144\229\143\165\231\188\169\232\191\155\228\184\141\232\182\179"
   | C_PsCode_PS_uHandleClauseNeedsCtor -> "handle \230\147\141\228\189\156\229\173\144\229\143\165\229\191\133\233\161\187\230\152\175\230\158\132\233\128\160\229\173\144\230\168\161\229\188\143\229\144\142\230\142\165\231\187\173\229\187\182\231\187\145\229\174\154"
-  | C_PsCode_PS_uConstraintUnsupportedHere -> "class \231\186\166\230\157\159\229\143\170\230\148\175\230\140\129\229\156\168\233\161\182\229\177\130\231\173\190\229\144\141\228\184\142 class \229\164\180\228\184\138"
+  | C_PsCode_PS_uConstraintUnsupportedHere -> "class \231\186\166\230\157\159\229\143\170\230\148\175\230\140\129\229\156\168\233\161\182\229\177\130 / where / let \231\173\190\229\144\141\227\128\129class \230\150\185\230\179\149\228\184\142 class \229\164\180\228\184\138"
   | C_PsCode_PS_uFixityLevelRange -> "fixity \228\188\152\229\133\136\231\186\167\229\191\133\233\161\187\229\156\168 0 \229\136\176 9 \228\185\139\233\151\180"
   | C_PsCode_PS_uExpectedFixityLevel -> "fixity \229\163\176\230\152\142\231\188\186\229\176\145\228\188\152\229\133\136\231\186\167"
   | C_PsCode_PS_uUnexpectedIndentInBinding -> "let/where \231\187\145\229\174\154\229\157\151\229\134\133\229\135\186\231\142\176\230\132\143\229\164\150\231\188\169\232\191\155"
@@ -280,73 +280,73 @@ let v_psDesc = (fun (mc0 : t_PsCode) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 425 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 426 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_allLexDiagCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_LexParse_x36_46_x36_LexCode)
 
-# 429 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 430 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_lexAll = ((B_dData_dList.v_map (fun (c : t_LexCode) -> { f_LexEntry_lexEntryCode = (v_lexCodeText c); f_LexEntry_lexEntryTemplate = (v_lexTemplate c); f_LexEntry_lexEntryDesc = (v_lexDesc c) })) v_allLexDiagCodes)
 
-# 437 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 438 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_allPsDiagCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_LexParse_x36_46_x36_PsCode)
 
-# 441 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 442 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psAll = ((B_dData_dList.v_map (fun (c : t_PsCode) -> { f_PsEntry_psEntryCode = (v_psCodeText c); f_PsEntry_psEntryTemplate = (v_psTemplate c); f_PsEntry_psEntryDesc = (v_psDesc c) })) v_allPsDiagCodes)
 
-# 449 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 450 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_lexMsg = (fun (e : t_LexError) (args : string B_dData_dVec.t_Vec) -> (let c = (v_lexCodeOf e) in (((((Base_dErrorCatalog_dCatalogSupport.v_mkDiag Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhLex) Base_dDiagnostic.C_Category_CatSyntax) (v_lexCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_lexTemplate c)) args))))
 
-# 455 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 456 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psMsg = (fun (e : t_PsError) (args : string B_dData_dVec.t_Vec) -> (let c = (v_psCodeOf e) in (((((Base_dErrorCatalog_dCatalogSupport.v_mkDiag Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhParse) Base_dDiagnostic.C_Category_CatSyntax) (v_psCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_psTemplate c)) args))))
 
-# 462 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 463 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_lexErrAt = (fun (sp : Base_dLoc.t_Span) (e : t_LexError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_lexMsg e) args)))))
 
-# 466 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 467 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psErrAt = (fun (sp : Base_dLoc.t_Span) (e : t_PsError) (args : string B_dData_dVec.t_Vec) -> (match e with
   | C_PsError_ExpectedToken (dtb__12) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldExpected (dtb__12))) ((v_psMsg e) args)))))
   | _ -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_psMsg e) args))))
 ))
 
-# 475 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 476 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_lexErr0At = (fun (sp : Base_dLoc.t_Span) (e : t_LexError) -> (((v_lexErrAt sp) e) [||]))
 
-# 479 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 480 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psErr0At = (fun (sp : Base_dLoc.t_Span) (e : t_PsError) -> (((v_psErrAt sp) e) [||]))
 
-# 483 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 484 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psErr1At = (fun (sp : Base_dLoc.t_Span) (e : t_PsError) (a0 : string) -> (((v_psErrAt sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
-# 420 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 421 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_lexEntryCode = (fun (p : t_LexEntry) -> (match p with
   | { f_LexEntry_lexEntryCode = dtb__13; f_LexEntry_lexEntryTemplate = dtb__14; f_LexEntry_lexEntryDesc = dtb__15 } -> dtb__13
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 421 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 422 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_lexEntryTemplate = (fun (p : t_LexEntry) -> (match p with
   | { f_LexEntry_lexEntryCode = dtb__16; f_LexEntry_lexEntryTemplate = dtb__17; f_LexEntry_lexEntryDesc = dtb__18 } -> dtb__17
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 422 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 423 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_lexEntryDesc = (fun (p : t_LexEntry) -> (match p with
   | { f_LexEntry_lexEntryCode = dtb__19; f_LexEntry_lexEntryTemplate = dtb__20; f_LexEntry_lexEntryDesc = dtb__21 } -> dtb__21
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 432 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 433 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psEntryCode = (fun (p : t_PsEntry) -> (match p with
   | { f_PsEntry_psEntryCode = dtb__22; f_PsEntry_psEntryTemplate = dtb__23; f_PsEntry_psEntryDesc = dtb__24 } -> dtb__22
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 433 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 434 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psEntryTemplate = (fun (p : t_PsEntry) -> (match p with
   | { f_PsEntry_psEntryCode = dtb__25; f_PsEntry_psEntryTemplate = dtb__26; f_PsEntry_psEntryDesc = dtb__27 } -> dtb__26
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 434 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
+# 435 "Vuna/Compiler/Base/ErrorCatalog/LexParse.vuna"
 let v_psEntryDesc = (fun (p : t_PsEntry) -> (match p with
   | { f_PsEntry_psEntryCode = dtb__28; f_PsEntry_psEntryTemplate = dtb__29; f_PsEntry_psEntryDesc = dtb__30 } -> dtb__30
   | _ -> failwith "DT: impossible branch"

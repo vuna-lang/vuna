@@ -1,14 +1,17 @@
 open Vuna_runtime
 type t_PatAlg = { f_PatAlg_paVar : (string) -> (Frontend_dAst.t_NodeRef) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check; f_PatAlg_paWild : (Frontend_dAst.t_NodeRef) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check; f_PatAlg_paInt : (int) -> (Frontend_dAst.t_NodeRef) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check; f_PatAlg_paStr : (string) -> (Frontend_dAst.t_NodeRef) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check; f_PatAlg_paAs : (string) -> ((Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (Frontend_dAst.t_NodeRef) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check; f_PatAlg_paCon : (string) -> ((Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Frontend_dAst.t_NodeRef) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check; f_PatAlg_paRecord : (string) -> (((string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Frontend_dAst.t_NodeRef) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check }
 
+# 66 "Vuna/Compiler/Frontend/AstWalk.vuna"
+let v_bindingSigExprs = (fun (s : Frontend_dAst.t_BindingSig) -> ((B_dData_dList.v_append (s).Frontend_dAst.f_BindingSig_sigCtx) (B_dData_dList.C_List__x58__x58_ ((s).Frontend_dAst.f_BindingSig_sigType, B_dData_dList.C_List_Nil))))
+
 # 61 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_bindingSigExprsOnto = (fun (mc0 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__0) -> (B_dData_dList.C_List__x58__x58_ ((dtb__0).Frontend_dAst.f_BindingSig_sigType, mc1))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__0) -> ((B_dData_dList.v_append (v_bindingSigExprs dtb__0)) mc1)
   | B_dData_dMaybe.C_Maybe_Nothing -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 66 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 70 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_clauseExprsOnto = (fun (mc0 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1, dtb__2) -> (B_dData_dList.C_List__x58__x58_ ((dtb__1).Frontend_dAst.f_LocalClause_lcBody, ((v_clauseExprsOnto dtb__2) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
@@ -29,21 +32,21 @@ let rec v_bindingExprsOnto = (fun (mc0 : Frontend_dAst.t_Binding B_dData_dList.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 71 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 75 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_altsExprsOnto = (fun (mc0 : Frontend_dAst.t_Alt B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__8) -> (B_dData_dList.C_List__x58__x58_ ((dtb__7).Frontend_dAst.f_Alt_altBody, ((v_altsExprsOnto dtb__8) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 76 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 80 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_fieldsExprsOnto = (fun (mc0 : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> (B_dData_dList.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_secondOf dtb__9), ((v_fieldsExprsOnto dtb__10) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 81 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 85 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_doStmtExprsOnto = (fun (mc0 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__11, dtb__12) -> (match dtb__11 with
   | Frontend_dAst.C_DoStmt_DBind (dtb__13, dtb__14, dtb__15) -> (B_dData_dList.C_List__x58__x58_ (dtb__14, ((v_doStmtExprsOnto dtb__12) mc1)))
@@ -55,7 +58,7 @@ let rec v_doStmtExprsOnto = (fun (mc0 : Frontend_dAst.t_DoStmt B_dData_dList.t_L
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 90 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 94 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_interpExprsOnto = (fun (mc0 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__20, dtb__21) -> (match dtb__20 with
   | Frontend_dAst.C_InterpPart_IPText (dtb__22) -> ((v_interpExprsOnto dtb__21) mc1)
@@ -89,28 +92,28 @@ let v_exprChildrenOnto = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.
 # 26 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_exprChildren = (fun (e : Frontend_dAst.t_Expr) -> ((v_exprChildrenOnto e) B_dData_dList.C_List_Nil))
 
-# 97 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 101 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_ctorTypes = (fun (mc0 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__68, dtb__69) -> (B_dData_dList.C_List__x58__x58_ ((dtb__68).Frontend_dAst.f_Ctor_ctorType, (v_ctorTypes dtb__69)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 101 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 105 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_fieldTypes = (fun (mc0 : Frontend_dAst.t_Field B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__70, dtb__71) -> (B_dData_dList.C_List__x58__x58_ ((dtb__70).Frontend_dAst.f_Field_fieldType, (v_fieldTypes dtb__71)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 105 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 109 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_classMethodTypes = (fun (mc0 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__72, dtb__73) -> (B_dData_dList.C_List__x58__x58_ ((dtb__72).Frontend_dAst.f_ClassMethod_classMethodType, (v_classMethodTypes dtb__73)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 109 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 113 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_paramKindExprs = (fun (mc0 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__74, dtb__75) -> (match (dtb__74).Frontend_dAst.f_ClassParam_classParamKind with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_paramKindExprs dtb__75)
@@ -121,14 +124,14 @@ let[@tail_mod_cons] rec v_paramKindExprs = (fun (mc0 : Frontend_dAst.t_ClassPara
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 130 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 134 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_fieldsPatsOnto = (fun (mc0 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__77, dtb__78) -> (B_dData_dList.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_secondOf dtb__77), ((v_fieldsPatsOnto dtb__78) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 120 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 124 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_patChildrenOnto = (fun (mc0 : Frontend_dAst.t_Pat) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_Pat_PRecord (dtb__79, dtb__80, dtb__81) -> ((v_fieldsPatsOnto dtb__80) mc1)
   | Frontend_dAst.C_Pat_PStr (dtb__82, dtb__83) -> mc1
@@ -140,38 +143,38 @@ let v_patChildrenOnto = (fun (mc0 : Frontend_dAst.t_Pat) (mc1 : Frontend_dAst.t_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 116 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 120 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_patChildren = (fun (p : Frontend_dAst.t_Pat) -> ((v_patChildrenOnto p) B_dData_dList.C_List_Nil))
 
-# 169 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 173 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_clausePatsOnto = (fun (mc0 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__95, dtb__96) -> ((B_dData_dList.v_append (dtb__95).Frontend_dAst.f_LocalClause_lcPats) ((v_clausePatsOnto dtb__96) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 164 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 168 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_bindingValuePatsOnto = (fun (mc0 : Frontend_dAst.t_BindingValue) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_BindingValue_BClauses (dtb__97) -> ((v_clausePatsOnto dtb__97) mc1)
   | Frontend_dAst.C_BindingValue_BVal (dtb__98) -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 158 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 162 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_bindingPatsOnto = (fun (mc0 : Frontend_dAst.t_Binding B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__99, dtb__100) -> (B_dData_dList.C_List__x58__x58_ ((dtb__99).Frontend_dAst.f_Binding_bindPat, ((v_bindingValuePatsOnto (dtb__99).Frontend_dAst.f_Binding_bindValue) ((v_bindingPatsOnto dtb__100) mc1))))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 174 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 178 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_altsPatsOnto = (fun (mc0 : Frontend_dAst.t_Alt B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__101, dtb__102) -> (B_dData_dList.C_List__x58__x58_ ((dtb__101).Frontend_dAst.f_Alt_altPat, ((v_altsPatsOnto dtb__102) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 179 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 183 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_doStmtPatsOnto = (fun (mc0 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__103, dtb__104) -> (match dtb__103 with
   | Frontend_dAst.C_DoStmt_DBind (dtb__105, dtb__106, dtb__107) -> (B_dData_dList.C_List__x58__x58_ (dtb__105, ((v_doStmtPatsOnto dtb__104) mc1)))
@@ -183,7 +186,7 @@ let rec v_doStmtPatsOnto = (fun (mc0 : Frontend_dAst.t_DoStmt B_dData_dList.t_Li
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 140 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 144 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_exprPatsOnto = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_Expr_EInterp (dtb__112, dtb__113) -> mc1
   | Frontend_dAst.C_Expr_EDo (dtb__114, dtb__115) -> ((v_doStmtPatsOnto dtb__114) mc1)
@@ -203,10 +206,10 @@ let v_exprPatsOnto = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.t_Pa
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 136 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 140 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_exprPats = (fun (e : Frontend_dAst.t_Expr) -> ((v_exprPatsOnto e) B_dData_dList.C_List_Nil))
 
-# 187 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 191 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_declExprs = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DInstance (dtb__156, dtb__157, dtb__158, dtb__159) -> ((B_dData_dList.v_append ((B_dData_dList.v_append dtb__156) (B_dData_dList.C_List__x58__x58_ (dtb__157, B_dData_dList.C_List_Nil)))) ((B_dData_dList.v_concatMap v_declExprs) dtb__158))
   | Frontend_dAst.C_Decl_DClass (dtb__160, dtb__161, dtb__162, dtb__163, dtb__164) -> ((B_dData_dList.v_append ((B_dData_dList.v_append (v_paramKindExprs dtb__161)) dtb__162)) (v_classMethodTypes dtb__163))
@@ -219,7 +222,7 @@ let rec v_declExprs = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 199 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 203 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_declPats = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | Frontend_dAst.C_Decl_DClass (dtb__197, dtb__198, dtb__199, dtb__200, dtb__201) -> B_dData_dList.C_List_Nil
   | Frontend_dAst.C_Decl_DRecord (dtb__202, dtb__203, dtb__204, dtb__205, dtb__206, dtb__207, dtb__208) -> B_dData_dList.C_List_Nil
@@ -232,92 +235,92 @@ let rec v_declPats = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 213 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 217 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_walkFuel = 1000000
 
-# 219 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 223 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_foldExprWork = (fun (fuel : int) f acc (work : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match work with
   | B_dData_dList.C_List_Nil -> acc
   | B_dData_dList.C_List__x58__x58_ (dtb__238, dtb__239) -> ((((v_foldExprWork (fuel - 1)) f) ((f acc) dtb__238)) ((v_exprChildrenOnto dtb__238) dtb__239))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 216 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 220 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_foldExpr = (fun f acc (e : Frontend_dAst.t_Expr) -> ((((v_foldExprWork v_walkFuel) f) acc) (B_dData_dList.C_List__x58__x58_ (e, B_dData_dList.C_List_Nil))))
 
-# 231 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 235 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_foldPatWork = (fun (fuel : int) f acc (work : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match work with
   | B_dData_dList.C_List_Nil -> acc
   | B_dData_dList.C_List__x58__x58_ (dtb__240, dtb__241) -> ((((v_foldPatWork (fuel - 1)) f) ((f acc) dtb__240)) ((v_patChildrenOnto dtb__240) dtb__241))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 228 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 232 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_foldPat = (fun f acc (p : Frontend_dAst.t_Pat) -> ((((v_foldPatWork v_walkFuel) f) acc) (B_dData_dList.C_List__x58__x58_ (p, B_dData_dList.C_List_Nil))))
 
-# 247 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 251 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_foldExprPatWork = (fun (fuel : int) f g acc (work : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match work with
   | B_dData_dList.C_List_Nil -> acc
   | B_dData_dList.C_List__x58__x58_ (dtb__242, dtb__243) -> (let acc1 = ((f acc) dtb__242) in (let acc2 = ((((v_foldPatWork fuel) g) acc1) (v_exprPats dtb__242)) in (((((v_foldExprPatWork (fuel - 1)) f) g) acc2) ((v_exprChildrenOnto dtb__242) dtb__243))))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 240 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 244 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_foldDecl = (fun f g acc (d : Frontend_dAst.t_Decl) -> (let accPats = ((((v_foldPatWork v_walkFuel) g) acc) (v_declPats d)) in (((((v_foldExprPatWork v_walkFuel) f) g) accPats) (v_declExprs d))))
 
-# 303 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 307 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapExprList = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__244, dtb__245) -> ((Base_dCheck.v_bind (mc0 dtb__244)) (fun (e2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapExprList mc0) dtb__245)) (fun (rest2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (e2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 328 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 332 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapBindingSigExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (match mc1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__246) -> ((Base_dCheck.v_bind (mc0 (dtb__246).Frontend_dAst.f_BindingSig_sigType)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ Frontend_dAst.f_BindingSig_sigType = ty2; Frontend_dAst.f_BindingSig_sigRef = (dtb__246).Frontend_dAst.f_BindingSig_sigRef }))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__246) -> ((Base_dCheck.v_bind ((Base_dCheck.v_traverse mc0) (dtb__246).Frontend_dAst.f_BindingSig_sigCtx)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCheck.v_bind (mc0 (dtb__246).Frontend_dAst.f_BindingSig_sigType)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ dtb__246 with Frontend_dAst.f_BindingSig_sigCtx = ctx2; Frontend_dAst.f_BindingSig_sigType = ty2 }))))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 333 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 339 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapClauseExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__247, dtb__248) -> ((Base_dCheck.v_bind (mc0 (dtb__247).Frontend_dAst.f_LocalClause_lcBody)) (fun (body2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapClauseExpr mc0) dtb__248)) (fun (rest2 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_LocalClause_lcPats = (dtb__247).Frontend_dAst.f_LocalClause_lcPats; Frontend_dAst.f_LocalClause_lcBody = body2; Frontend_dAst.f_LocalClause_lcRef = (dtb__247).Frontend_dAst.f_LocalClause_lcRef; Frontend_dAst.f_LocalClause_lcHead = (dtb__247).Frontend_dAst.f_LocalClause_lcHead }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 323 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 327 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapBindingValueExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_BindingValue) -> (match mc1 with
   | Frontend_dAst.C_BindingValue_BClauses (dtb__249) -> ((Base_dCheck.v_bind ((v_mapClauseExpr mc0) dtb__249)) (fun (cls2 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_BindingValue_BClauses (cls2))))))
   | Frontend_dAst.C_BindingValue_BVal (dtb__250) -> ((Base_dCheck.v_bind (mc0 dtb__250)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_BindingValue_BVal (e2))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 317 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 321 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapBindingOneExpr = (fun (f : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (b : Frontend_dAst.t_Binding) -> ((Base_dCheck.v_bind ((v_mapBindingValueExpr f) (b).Frontend_dAst.f_Binding_bindValue)) (fun (v2 : Frontend_dAst.t_BindingValue) -> ((Base_dCheck.v_bind ((v_mapBindingSigExpr f) (b).Frontend_dAst.f_Binding_bindSig)) (fun (s2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ({ Frontend_dAst.f_Binding_bindPat = (b).Frontend_dAst.f_Binding_bindPat; Frontend_dAst.f_Binding_bindValue = v2; Frontend_dAst.f_Binding_bindSig = s2; Frontend_dAst.f_Binding_bindRef = (b).Frontend_dAst.f_Binding_bindRef })))))))
 
-# 310 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 314 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapBindingExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__251, dtb__252) -> ((Base_dCheck.v_bind ((v_mapBindingOneExpr mc0) dtb__251)) (fun (b2 : Frontend_dAst.t_Binding) -> ((Base_dCheck.v_bind ((v_mapBindingExpr mc0) dtb__252)) (fun (rest2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (b2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 340 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 346 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapAltExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__253, dtb__254) -> ((Base_dCheck.v_bind (mc0 (dtb__253).Frontend_dAst.f_Alt_altBody)) (fun (body2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapAltExpr mc0) dtb__254)) (fun (rest2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (dtb__253).Frontend_dAst.f_Alt_altPat; Frontend_dAst.f_Alt_altBody = body2; Frontend_dAst.f_Alt_altRef = (dtb__253).Frontend_dAst.f_Alt_altRef }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 347 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 353 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapFieldExprs = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__255, dtb__256) -> ((Base_dCheck.v_bind (mc0 (B_dData_dTuple_dOps.v_secondOf dtb__255))) (fun (v2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapFieldExprs mc0) dtb__256)) (fun (rest2 : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__255); B_dData_dTuple.f_Tuple2_t2_u1 = v2 }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 361 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 367 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapOneDoStmtExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_DoStmt) -> (match mc1 with
   | Frontend_dAst.C_DoStmt_DLet (dtb__257, dtb__258) -> ((Base_dCheck.v_bind ((v_mapBindingExpr mc0) dtb__257)) (fun (binds2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_DoStmt_DLet (binds2, dtb__258))))))
   | Frontend_dAst.C_DoStmt_DExpr (dtb__259, dtb__260) -> ((Base_dCheck.v_bind (mc0 dtb__259)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_DoStmt_DExpr (e2, dtb__260))))))
@@ -325,28 +328,28 @@ let v_mapOneDoStmtExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_E
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 354 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 360 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapDoStmtExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__264, dtb__265) -> ((Base_dCheck.v_bind ((v_mapOneDoStmtExpr mc0) dtb__264)) (fun (s2 : Frontend_dAst.t_DoStmt) -> ((Base_dCheck.v_bind ((v_mapDoStmtExpr mc0) dtb__265)) (fun (rest2 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (s2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 375 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 381 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapOneInterpExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_InterpPart) -> (match mc1 with
   | Frontend_dAst.C_InterpPart_IPHole (dtb__266) -> ((Base_dCheck.v_bind (mc0 dtb__266)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_InterpPart_IPHole (e2))))))
   | Frontend_dAst.C_InterpPart_IPText (dtb__267) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_InterpPart_IPText (dtb__267))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 368 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 374 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapInterpExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__268, dtb__269) -> ((Base_dCheck.v_bind ((v_mapOneInterpExpr mc0) dtb__268)) (fun (p2 : Frontend_dAst.t_InterpPart) -> ((Base_dCheck.v_bind ((v_mapInterpExpr mc0) dtb__269)) (fun (rest2 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (p2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 263 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 267 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Expr) -> (match mc1 with
   | Frontend_dAst.C_Expr_EInterp (dtb__270, dtb__271) -> ((Base_dCheck.v_bind ((v_mapInterpExpr mc0) dtb__270)) (fun (parts2 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EInterp (parts2, dtb__271))))))
   | Frontend_dAst.C_Expr_EDo (dtb__272, dtb__273) -> ((Base_dCheck.v_bind ((v_mapDoStmtExpr mc0) dtb__272)) (fun (stmts2 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EDo (stmts2, dtb__273))))))
@@ -366,24 +369,24 @@ let v_mapExpr = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 400 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 406 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapBindingOneExprPat = (fun (f : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (g : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (b : Frontend_dAst.t_Binding) -> ((Base_dCheck.v_bind (g (b).Frontend_dAst.f_Binding_bindPat)) (fun (pat2 : Frontend_dAst.t_Pat) -> ((Base_dCheck.v_bind ((v_mapBindingValueExpr f) (b).Frontend_dAst.f_Binding_bindValue)) (fun (v2 : Frontend_dAst.t_BindingValue) -> ((Base_dCheck.v_bind ((v_mapBindingSigExpr f) (b).Frontend_dAst.f_Binding_bindSig)) (fun (s2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ({ Frontend_dAst.f_Binding_bindPat = pat2; Frontend_dAst.f_Binding_bindValue = v2; Frontend_dAst.f_Binding_bindSig = s2; Frontend_dAst.f_Binding_bindRef = (b).Frontend_dAst.f_Binding_bindRef })))))))))
 
-# 393 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 399 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapBindingExprPat = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__314, dtb__315) -> ((Base_dCheck.v_bind (((v_mapBindingOneExprPat mc0) mc1) dtb__314)) (fun (b2 : Frontend_dAst.t_Binding) -> ((Base_dCheck.v_bind (((v_mapBindingExprPat mc0) mc1) dtb__315)) (fun (rest2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (b2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 406 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 412 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapAltExprPat = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__316, dtb__317) -> ((Base_dCheck.v_bind (mc1 (dtb__316).Frontend_dAst.f_Alt_altPat)) (fun (pat2 : Frontend_dAst.t_Pat) -> ((Base_dCheck.v_bind (mc0 (dtb__316).Frontend_dAst.f_Alt_altBody)) (fun (body2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind (((v_mapAltExprPat mc0) mc1) dtb__317)) (fun (rest2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = pat2; Frontend_dAst.f_Alt_altBody = body2; Frontend_dAst.f_Alt_altRef = (dtb__316).Frontend_dAst.f_Alt_altRef }, rest2))))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 420 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 426 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapOneDoStmtExprPat = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc2 : Frontend_dAst.t_DoStmt) -> (match mc2 with
   | Frontend_dAst.C_DoStmt_DLet (dtb__318, dtb__319) -> ((Base_dCheck.v_bind (((v_mapBindingExprPat mc0) mc1) dtb__318)) (fun (binds2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_DoStmt_DLet (binds2, dtb__319))))))
   | Frontend_dAst.C_DoStmt_DExpr (dtb__320, dtb__321) -> ((Base_dCheck.v_bind (mc0 dtb__320)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_DoStmt_DExpr (e2, dtb__321))))))
@@ -391,14 +394,14 @@ let v_mapOneDoStmtExprPat = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 413 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 419 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapDoStmtExprPat = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc2 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__325, dtb__326) -> ((Base_dCheck.v_bind (((v_mapOneDoStmtExprPat mc0) mc1) dtb__325)) (fun (s2 : Frontend_dAst.t_DoStmt) -> ((Base_dCheck.v_bind (((v_mapDoStmtExprPat mc0) mc1) dtb__326)) (fun (rest2 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (s2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 380 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 386 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapExprPat = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc2 : Frontend_dAst.t_Expr) -> (match mc2 with
   | Frontend_dAst.C_Expr_EDo (dtb__327, dtb__328) -> ((Base_dCheck.v_bind (((v_mapDoStmtExprPat mc0) mc1) dtb__327)) (fun (stmts2 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EDo (stmts2, dtb__328))))))
   | Frontend_dAst.C_Expr_ECase (dtb__329, dtb__330, dtb__331) -> ((Base_dCheck.v_bind (mc0 dtb__329)) (fun (scrut2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind (((v_mapAltExprPat mc0) mc1) dtb__330)) (fun (alts2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_ECase (scrut2, alts2, dtb__331))))))))
@@ -406,7 +409,7 @@ let v_mapExprPat = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Ba
   | _ -> ((v_mapExpr mc0) mc2)
 ))
 
-# 442 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 448 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_foldPatAlg = (fun (mc0 : t_PatAlg) (mc1 : Frontend_dAst.t_Pat) -> (match mc1 with
   | Frontend_dAst.C_Pat_PRecord (dtb__336, dtb__337, dtb__338) -> ((Base_dCheck.v_bind ((v_foldPatAlgFields mc0) dtb__337)) (fun (fs : ((string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((((mc0).f_PatAlg_paRecord dtb__336) fs) dtb__338)))
   | Frontend_dAst.C_Pat_PCon (dtb__339, dtb__340, dtb__341) -> ((Base_dCheck.v_bind ((v_foldPatAlgList mc0) dtb__340)) (fun (ps : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((((mc0).f_PatAlg_paCon dtb__339) ps) dtb__341)))
@@ -417,34 +420,34 @@ let rec v_foldPatAlg = (fun (mc0 : t_PatAlg) (mc1 : Frontend_dAst.t_Pat) -> (mat
   | Frontend_dAst.C_Pat_PVar (dtb__350, dtb__351) -> (((mc0).f_PatAlg_paVar dtb__350) dtb__351)
   | _ -> failwith "DT: impossible branch"
 ))
-# 454 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 460 "Vuna/Compiler/Frontend/AstWalk.vuna"
 and v_foldPatAlgList = (fun (mc0 : t_PatAlg) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__352, dtb__353) -> ((Base_dCheck.v_bind ((v_foldPatAlg mc0) dtb__352)) (fun (p2 : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCheck.v_bind ((v_foldPatAlgList mc0) dtb__353)) (fun (rest2 : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (p2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
-# 461 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 467 "Vuna/Compiler/Frontend/AstWalk.vuna"
 and v_foldPatAlgFields = (fun (mc0 : t_PatAlg) (mc1 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__354, dtb__355) -> ((Base_dCheck.v_bind ((v_foldPatAlg mc0) (B_dData_dTuple_dOps.v_secondOf dtb__354))) (fun (p2 : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCheck.v_bind ((v_foldPatAlgFields mc0) dtb__355)) (fun (rest2 : ((string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__354); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf p2) }; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf p2) }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 480 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 486 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapPatList = (fun (mc0 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__356, dtb__357) -> ((Base_dCheck.v_bind (mc0 dtb__356)) (fun (p2 : Frontend_dAst.t_Pat) -> ((Base_dCheck.v_bind ((v_mapPatList mc0) dtb__357)) (fun (rest2 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (p2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 487 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 493 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapPatFields = (fun (mc0 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc1 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__358, dtb__359) -> ((Base_dCheck.v_bind (mc0 (B_dData_dTuple_dOps.v_secondOf dtb__358))) (fun (p2 : Frontend_dAst.t_Pat) -> ((Base_dCheck.v_bind ((v_mapPatFields mc0) dtb__359)) (fun (rest2 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__358); B_dData_dTuple.f_Tuple2_t2_u1 = p2 }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 468 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 474 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapPat = (fun (mc0 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Pat) -> (match mc1 with
   | Frontend_dAst.C_Pat_PRecord (dtb__360, dtb__361, dtb__362) -> ((Base_dCheck.v_bind ((v_mapPatFields mc0) dtb__361)) (fun (fields2 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Pat_PRecord (dtb__360, fields2, dtb__362))))))
   | Frontend_dAst.C_Pat_PCon (dtb__363, dtb__364, dtb__365) -> ((Base_dCheck.v_bind ((v_mapPatList mc0) dtb__364)) (fun (pats2 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Pat_PCon (dtb__363, pats2, dtb__365))))))
@@ -456,42 +459,42 @@ let v_mapPat = (fun (mc0 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDi
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 526 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 532 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapCtors = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__376, dtb__377) -> ((Base_dCheck.v_bind (mc0 (dtb__376).Frontend_dAst.f_Ctor_ctorType)) (fun (ty2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapCtors mc0) dtb__377)) (fun (rest2 : Frontend_dAst.t_Ctor B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Ctor_ctorName = (dtb__376).Frontend_dAst.f_Ctor_ctorName; Frontend_dAst.f_Ctor_ctorType = ty2; Frontend_dAst.f_Ctor_ctorArity = (dtb__376).Frontend_dAst.f_Ctor_ctorArity; Frontend_dAst.f_Ctor_ctorRef = (dtb__376).Frontend_dAst.f_Ctor_ctorRef }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 533 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 539 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapFields = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Field B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__378, dtb__379) -> ((Base_dCheck.v_bind (mc0 (dtb__378).Frontend_dAst.f_Field_fieldType)) (fun (ty2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapFields mc0) dtb__379)) (fun (rest2 : Frontend_dAst.t_Field B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Field_fieldName = (dtb__378).Frontend_dAst.f_Field_fieldName; Frontend_dAst.f_Field_fieldType = ty2; Frontend_dAst.f_Field_fieldRef = (dtb__378).Frontend_dAst.f_Field_fieldRef }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 540 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 546 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapClassMethods = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__380, dtb__381) -> ((Base_dCheck.v_bind (mc0 (dtb__380).Frontend_dAst.f_ClassMethod_classMethodType)) (fun (ty2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapClassMethods mc0) dtb__381)) (fun (rest2 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_ClassMethod_classMethodName = (dtb__380).Frontend_dAst.f_ClassMethod_classMethodName; Frontend_dAst.f_ClassMethod_classMethodType = ty2; Frontend_dAst.f_ClassMethod_classMethodRef = (dtb__380).Frontend_dAst.f_ClassMethod_classMethodRef }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 547 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 553 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapClassParams = (fun (mc0 : (Frontend_dAst.t_ClassParam) -> Frontend_dAst.t_ClassParam Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__382, dtb__383) -> ((Base_dCheck.v_bind (mc0 dtb__382)) (fun (p2 : Frontend_dAst.t_ClassParam) -> ((Base_dCheck.v_bind ((v_mapClassParams mc0) dtb__383)) (fun (rest2 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (p2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 554 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 560 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapDeclsWith = (fun (mc0 : (Frontend_dAst.t_Decl) -> Frontend_dAst.t_Decl Base_dDiagnostic.t_Check) (mc1 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__384, dtb__385) -> ((Base_dCheck.v_bind (mc0 dtb__384)) (fun (d2 : Frontend_dAst.t_Decl) -> ((Base_dCheck.v_bind ((v_mapDeclsWith mc0) dtb__385)) (fun (rest2 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (d2, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 496 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 502 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapDeclWith = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> Frontend_dAst.t_Pat Base_dDiagnostic.t_Check) (mc2 : (Frontend_dAst.t_Decl) -> Frontend_dAst.t_Decl Base_dDiagnostic.t_Check) (mc3 : (Frontend_dAst.t_ClassParam) -> Frontend_dAst.t_ClassParam Base_dDiagnostic.t_Check) (mc4 : Frontend_dAst.t_Decl) -> (match mc4 with
   | Frontend_dAst.C_Decl_DInstance (dtb__386, dtb__387, dtb__388, dtb__389) -> ((Base_dCheck.v_bind ((v_mapExprList mc0) dtb__386)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCheck.v_bind (mc0 dtb__387)) (fun (head2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((v_mapDeclsWith mc2) dtb__388)) (fun (methods2 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctx2, head2, methods2, dtb__389))))))))))
   | Frontend_dAst.C_Decl_DClass (dtb__390, dtb__391, dtb__392, dtb__393, dtb__394) -> ((Base_dCheck.v_bind ((v_mapClassParams mc3) dtb__391)) (fun (params2 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((v_mapExprList mc0) dtb__392)) (fun (supers2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((v_mapClassMethods mc0) dtb__393)) (fun (methods2 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Decl_DClass (dtb__390, params2, supers2, methods2, dtb__394))))))))))
@@ -504,7 +507,7 @@ let v_mapDeclWith = (fun (mc0 : (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr B
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 614 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 620 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapScopedAltsPat = (fun (mc0 : (string B_dData_dList.t_List) -> (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check) (mc2 : string B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__427, dtb__428) -> ((Base_dCheck.v_bind (mc1 (dtb__427).Frontend_dAst.f_Alt_altPat)) (fun (p : (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__429; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__430 } -> ((Base_dCheck.v_bind ((mc0 ((B_dData_dList.v_append dtb__430) mc2)) (dtb__427).Frontend_dAst.f_Alt_altBody)) (fun (body2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((((v_mapScopedAltsPat mc0) mc1) mc2) dtb__428)) (fun (rest2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = dtb__429; Frontend_dAst.f_Alt_altBody = body2; Frontend_dAst.f_Alt_altRef = (dtb__427).Frontend_dAst.f_Alt_altRef }, rest2))))))))
@@ -514,17 +517,17 @@ let rec v_mapScopedAltsPat = (fun (mc0 : (string B_dData_dList.t_List) -> (Front
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 623 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 629 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapScopedExprList = (fun (f : (string B_dData_dList.t_List) -> (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (scope : string B_dData_dList.t_List) (es : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((v_mapExprList (f scope)) es))
 
-# 661 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 667 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_sameScope = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__431, dtb__432) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__431 }, ((v_sameScope mc0) dtb__432)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 665 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 671 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_patBinders = (fun (mc0 : Frontend_dAst.t_Pat) -> (match mc0 with
   | Frontend_dAst.C_Pat_PRecord (dtb__433, dtb__434, dtb__435) -> ((B_dData_dList.v_concatMap (fun (field : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2) -> (v_patBinders (B_dData_dTuple_dOps.v_secondOf (Obj.magic field))))) dtb__434)
   | Frontend_dAst.C_Pat_PStr (dtb__436, dtb__437) -> B_dData_dList.C_List_Nil
@@ -536,14 +539,14 @@ let rec v_patBinders = (fun (mc0 : Frontend_dAst.t_Pat) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 626 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 632 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let rec v_mapScopedAlts = (fun (mc0 : (string B_dData_dList.t_List) -> (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : string B_dData_dList.t_List) (mc2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__449, dtb__450) -> ((Base_dCheck.v_bind ((mc0 ((B_dData_dList.v_append (v_patBinders (dtb__449).Frontend_dAst.f_Alt_altPat)) mc1)) (dtb__449).Frontend_dAst.f_Alt_altBody)) (fun (body2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind (((v_mapScopedAlts mc0) mc1) dtb__450)) (fun (rest2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (dtb__449).Frontend_dAst.f_Alt_altPat; Frontend_dAst.f_Alt_altBody = body2; Frontend_dAst.f_Alt_altRef = (dtb__449).Frontend_dAst.f_Alt_altRef }, rest2))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 567 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 573 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapScopedExpr = (fun (mc0 : (string B_dData_dList.t_List) -> (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : string B_dData_dList.t_List) (mc2 : Frontend_dAst.t_Expr) -> (match mc2 with
   | Frontend_dAst.C_Expr_EDo (dtb__451, dtb__452) -> (Base_dDiagnostic.v_icInternal "mapScopedExpr: caller must handle EDo")
   | Frontend_dAst.C_Expr_ELet (dtb__453, dtb__454, dtb__455, dtb__456) -> (Base_dDiagnostic.v_icInternal "mapScopedExpr: caller must handle ELet")
@@ -563,20 +566,20 @@ let v_mapScopedExpr = (fun (mc0 : (string B_dData_dList.t_List) -> (Frontend_dAs
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 607 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 613 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_mapScopedExprPat = (fun (mc0 : (string B_dData_dList.t_List) -> (Frontend_dAst.t_Expr) -> Frontend_dAst.t_Expr Base_dDiagnostic.t_Check) (mc1 : (Frontend_dAst.t_Pat) -> (Frontend_dAst.t_Pat, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 Base_dDiagnostic.t_Check) (mc2 : string B_dData_dList.t_List) (mc3 : Frontend_dAst.t_Expr) -> (match mc3 with
   | Frontend_dAst.C_Expr_ECase (dtb__495, dtb__496, dtb__497) -> ((Base_dCheck.v_bind ((mc0 mc2) dtb__495)) (fun (scrut2 : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind ((((v_mapScopedAltsPat mc0) mc1) mc2) dtb__496)) (fun (alts2 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_ECase (scrut2, alts2, dtb__497))))))))
   | _ -> (((v_mapScopedExpr mc0) mc2) mc3)
 ))
 
-# 656 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 662 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let[@tail_mod_cons] rec v_scopedAlts = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__498, dtb__499) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((B_dData_dList.v_append (v_patBinders (dtb__498).Frontend_dAst.f_Alt_altPat)) mc0); B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__498).Frontend_dAst.f_Alt_altBody }, ((v_scopedAlts mc0) dtb__499)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 638 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 644 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_scopedExprChildren = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Frontend_dAst.t_Expr) -> (match mc1 with
   | Frontend_dAst.C_Expr_EInterp (dtb__500, dtb__501) -> (B_dData_dMaybe.C_Maybe_Just (((v_sameScope mc0) ((v_interpExprsOnto dtb__500) B_dData_dList.C_List_Nil))))
   | Frontend_dAst.C_Expr_EDo (dtb__502, dtb__503) -> B_dData_dMaybe.C_Maybe_Nothing
@@ -596,43 +599,43 @@ let v_scopedExprChildren = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Front
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 433 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 439 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_paVar = (fun p -> (match p with
   | { f_PatAlg_paVar = dtb__544; f_PatAlg_paWild = dtb__545; f_PatAlg_paInt = dtb__546; f_PatAlg_paStr = dtb__547; f_PatAlg_paAs = dtb__548; f_PatAlg_paCon = dtb__549; f_PatAlg_paRecord = dtb__550 } -> dtb__544
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 434 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 440 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_paWild = (fun p -> (match p with
   | { f_PatAlg_paVar = dtb__551; f_PatAlg_paWild = dtb__552; f_PatAlg_paInt = dtb__553; f_PatAlg_paStr = dtb__554; f_PatAlg_paAs = dtb__555; f_PatAlg_paCon = dtb__556; f_PatAlg_paRecord = dtb__557 } -> dtb__552
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 435 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 441 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_paInt = (fun p -> (match p with
   | { f_PatAlg_paVar = dtb__558; f_PatAlg_paWild = dtb__559; f_PatAlg_paInt = dtb__560; f_PatAlg_paStr = dtb__561; f_PatAlg_paAs = dtb__562; f_PatAlg_paCon = dtb__563; f_PatAlg_paRecord = dtb__564 } -> dtb__560
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 436 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 442 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_paStr = (fun p -> (match p with
   | { f_PatAlg_paVar = dtb__565; f_PatAlg_paWild = dtb__566; f_PatAlg_paInt = dtb__567; f_PatAlg_paStr = dtb__568; f_PatAlg_paAs = dtb__569; f_PatAlg_paCon = dtb__570; f_PatAlg_paRecord = dtb__571 } -> dtb__568
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 437 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 443 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_paAs = (fun p -> (match p with
   | { f_PatAlg_paVar = dtb__572; f_PatAlg_paWild = dtb__573; f_PatAlg_paInt = dtb__574; f_PatAlg_paStr = dtb__575; f_PatAlg_paAs = dtb__576; f_PatAlg_paCon = dtb__577; f_PatAlg_paRecord = dtb__578 } -> dtb__576
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 438 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 444 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_paCon = (fun p -> (match p with
   | { f_PatAlg_paVar = dtb__579; f_PatAlg_paWild = dtb__580; f_PatAlg_paInt = dtb__581; f_PatAlg_paStr = dtb__582; f_PatAlg_paAs = dtb__583; f_PatAlg_paCon = dtb__584; f_PatAlg_paRecord = dtb__585 } -> dtb__584
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 439 "Vuna/Compiler/Frontend/AstWalk.vuna"
+# 445 "Vuna/Compiler/Frontend/AstWalk.vuna"
 let v_paRecord = (fun p -> (match p with
   | { f_PatAlg_paVar = dtb__586; f_PatAlg_paWild = dtb__587; f_PatAlg_paInt = dtb__588; f_PatAlg_paStr = dtb__589; f_PatAlg_paAs = dtb__590; f_PatAlg_paCon = dtb__591; f_PatAlg_paRecord = dtb__592 } -> dtb__592
   | _ -> failwith "DT: impossible branch"

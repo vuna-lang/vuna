@@ -317,7 +317,7 @@ and v_processBinding = (fun (fuel : int) (site : t_MacroSite) (macroName : strin
 )))))))))
 # 416 "Vuna/Compiler/Loader/Macro.vuna"
 and v_processBindingSig = (fun (mc0 : int) (mc1 : t_MacroSite) (mc2 : string) (mc3 : string B_dData_dList.t_List) (mc4 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (match mc5 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__164) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "macro expansion") else ((Base_dCheck.v_bind ((((((v_processExpr (mc0 - 1)) mc1) mc2) mc3) mc4) (dtb__164).Frontend_dAst.f_BindingSig_sigType)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ Frontend_dAst.f_BindingSig_sigType = ty2; Frontend_dAst.f_BindingSig_sigRef = (dtb__164).Frontend_dAst.f_BindingSig_sigRef })))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__164) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "macro expansion") else ((Base_dCheck.v_bind ((Base_dCheck.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> ((((((v_processExpr (mc0 - 1)) mc1) mc2) mc3) mc4) cx))) (dtb__164).Frontend_dAst.f_BindingSig_sigCtx)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((((((v_processExpr (mc0 - 1)) mc1) mc2) mc3) mc4) (dtb__164).Frontend_dAst.f_BindingSig_sigType)) (fun (ty2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ Frontend_dAst.f_BindingSig_sigCtx = ctx2; Frontend_dAst.f_BindingSig_sigType = ty2; Frontend_dAst.f_BindingSig_sigRef = (dtb__164).Frontend_dAst.f_BindingSig_sigRef })))))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))

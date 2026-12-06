@@ -257,7 +257,7 @@ and v_desugarBindingValueFuel = (fun (mc0 : int) (mc1 : t_RecordMeta B_dData_dLi
 ))
 # 275 "Vuna/Compiler/Elab/Records.vuna"
 and v_desugarBindingSigFuel = (fun (mc0 : int) (mc1 : t_RecordMeta B_dData_dList.t_List) (mc2 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (match mc2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__130) -> ((Base_dCheck.v_bind (((v_desugarExprFuel mc0) mc1) (dtb__130).Frontend_dAst.f_BindingSig_sigType)) (fun (t2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ dtb__130 with Frontend_dAst.f_BindingSig_sigType = t2 }))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__130) -> ((Base_dCheck.v_bind ((Base_dCheck.v_traverse (fun (cx : Frontend_dAst.t_Expr) -> (((v_desugarExprFuel mc0) mc1) cx))) (dtb__130).Frontend_dAst.f_BindingSig_sigCtx)) (fun (ctx2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> ((Base_dCheck.v_bind (((v_desugarExprFuel mc0) mc1) (dtb__130).Frontend_dAst.f_BindingSig_sigType)) (fun (t2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just ({ dtb__130 with Frontend_dAst.f_BindingSig_sigCtx = ctx2; Frontend_dAst.f_BindingSig_sigType = t2 }))))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))
