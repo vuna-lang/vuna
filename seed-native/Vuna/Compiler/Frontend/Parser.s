@@ -440,7 +440,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_dottedIdentRest_lam9:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -513,7 +513,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_dottedIdentRest:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L7:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -1781,7 +1781,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportNamespaceBody_lam6
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -1836,7 +1836,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportNamespaceBody_lam6
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L66:
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -1939,7 +1939,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportNamespaceBody_lam6
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -1978,7 +1978,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportNamespaceBody_lam6
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2009,7 +2009,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportNamespaceBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semExportNamespace
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semExportNamespace:
   mov rdi, rsi
@@ -2454,7 +2454,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImportAlias_lam92:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -2521,7 +2521,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImportAlias_lam89:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L90:
   mov rax, [rbp-48]
   mov qword ptr [rbp-120], rax
@@ -2645,7 +2645,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImportAlias:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImportAfterKeyword_lam97
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImportAfterKeyword_lam97:
   push rbp
@@ -2725,7 +2725,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImportAfterKeyword:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L95:
   mov rax, [rbp-16]
   mov qword ptr [rbp-96], rax
@@ -2803,7 +2803,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImportSpecBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semImport
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semImport:
   mov rdi, rsi
@@ -6842,7 +6842,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMemberNames_lam376:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L377:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -6874,7 +6874,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMemberNames_lam376:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L378:
   mov rsp, rbp
   pop rbp
@@ -6921,7 +6921,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMemberNames:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportMembers_lam388
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportMembers_lam388:
   push rbp
@@ -6980,7 +6980,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportMembers_lam387:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -7099,7 +7099,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportMembers_lam382:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L385:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_stateFuel
@@ -7116,7 +7116,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportMembers_lam382:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L386:
   .L384:
   mov rsp, rbp
@@ -7145,7 +7145,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportMembers:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItem_lam400
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItem_lam400:
   push rbp
@@ -7242,7 +7242,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItem_lam397:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   jmp .L399
   .L398:
   mov rax, [rbp-24]
@@ -7375,7 +7375,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItem_lam405:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -7503,7 +7503,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItem:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L395:
   cmp rbx, 1
   jne .L401
@@ -7544,7 +7544,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItem:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L403:
   mov rax, [rbp-16]
   mov qword ptr [rbp-288], rax
@@ -7687,7 +7687,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItemAt_lam410:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -7920,7 +7920,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItemsFrom_lam415:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L416:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -7952,7 +7952,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItemsFrom_lam415:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L417:
   mov rsp, rbp
   pop rbp
@@ -8007,7 +8007,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItemsFrom:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItems_lam421
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItems_lam421:
   push rbp
@@ -8107,7 +8107,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportItems:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseModDeclBody_lam432
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseModDeclBody_lam432:
   push rbp
@@ -8271,7 +8271,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseModDeclBody_lam431:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8446,7 +8446,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseModDeclBody_lam428:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L429:
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -8479,7 +8479,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseModDeclBody_lam428:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L430:
   mov rsp, rbp
   pop rbp
@@ -8512,7 +8512,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseModDeclBody_lam427:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -8557,7 +8557,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseModDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L425:
   call rt_alloc16
   mov qword ptr [rbp-80], rax
@@ -8852,7 +8852,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseReexportTail:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L439:
   mov rax, [rbp-24]
   mov qword ptr [rbp-88], rax
@@ -8878,7 +8878,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseReexportTail:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportImportBody_lam450
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportImportBody_lam450:
   push rbp
@@ -8927,7 +8927,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportImportBody_lam449:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -8975,7 +8975,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportImportBody_lam446:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L447:
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -9021,7 +9021,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportImportBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semReexportImport
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semReexportImport:
   mov rdi, rsi
@@ -9337,7 +9337,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_expectOpName:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L465:
   cmp qword ptr [rbp-64], 5
   jne .L470
@@ -9566,7 +9566,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityDeclBody_lam475:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -9614,7 +9614,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semFixity
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semFixity:
   mov rdi, rsi
@@ -11592,7 +11592,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImports_lam568:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -11750,7 +11750,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImports_lam574:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -11885,7 +11885,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImports_lam580:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -11949,7 +11949,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImports:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L566:
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -12003,7 +12003,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImports:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L572:
   mov rax, [rbp-24]
   mov qword ptr [rbp-136], rax
@@ -12057,7 +12057,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseImports:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L578:
   call rt_alloc16
   mov qword ptr [rbp-192], rax
@@ -12211,7 +12211,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHeaderRun_lam583:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -12258,7 +12258,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHeaderRun:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_headerAttempt
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_headerAttempt:
   push rbp
@@ -12776,7 +12776,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDerivingNames_lam613:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L614:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -12808,7 +12808,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDerivingNames_lam613:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L615:
   mov rsp, rbp
   pop rbp
@@ -12855,7 +12855,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDerivingNames:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDerivingParens_lam622
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDerivingParens_lam622:
   push rbp
@@ -12994,7 +12994,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDerivingParens_lam619:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L621:
   mov rsp, rbp
   pop rbp
@@ -13032,7 +13032,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDerivingParens:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeriving_lam630
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeriving_lam630:
   push rbp
@@ -13117,7 +13117,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeriving_lam629:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -13146,7 +13146,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeriving_lam626:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L627:
   mov rax, 0
   mov qword ptr [rbp-56], rax
@@ -13192,7 +13192,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeriving:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L624:
   call rt_alloc16
   mov qword ptr [rbp-72], rax
@@ -13800,7 +13800,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParams_lam664:
   mov qword ptr [rbp-56], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -13868,7 +13868,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParams:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L662:
   call rt_alloc16
   mov qword ptr [rbp-120], rax
@@ -14246,7 +14246,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldSuffix_lam699:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -14347,7 +14347,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldSuffix:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L697:
   mov rdi, rbx
   mov rsi, [rbp-24]
@@ -14518,7 +14518,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePostfixField_lam704:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -14579,7 +14579,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePostfixField:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_macroBangAt
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_macroBangAt:
   push rbp
@@ -15599,7 +15599,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiNamesRest:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L747:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -15722,7 +15722,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiNames:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_foldPiNames
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_foldPiNames:
   push rbp
@@ -16235,7 +16235,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambdaParam:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambdaParams_lam789
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambdaParams_lam789:
   push rbp
@@ -16365,7 +16365,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambdaParams:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L787:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -18153,7 +18153,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAsName:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L886:
   mov rax, [rbp-24]
   mov qword ptr [rbp-120], rax
@@ -18612,7 +18612,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternSingle_lam908:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -18883,7 +18883,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternCons_lam916:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L919:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -18982,7 +18982,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternCons:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternHead_lam941
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternHead_lam941:
   push rbp
@@ -19298,7 +19298,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternHead_lam944:
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   jmp .L948
   .L947:
   mov rdi, [rbp-32]
@@ -19344,7 +19344,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternHead_lam944:
   mov qword ptr [rbp-120], 0
   mov rsi, rax
   mov qword ptr [rbp-136], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   jmp .L951
   .L950:
   mov rax, [rbp-32]
@@ -19654,7 +19654,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternHead:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L939:
   mov rax, rbx
   sub rax, 1
@@ -19788,7 +19788,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternHead:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L942:
   mov rax, rbx
   sub rax, 1
@@ -19885,7 +19885,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternFields:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternList_lam967
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternList_lam967:
   push rbp
@@ -20065,7 +20065,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternList_lam964
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L965:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -20097,7 +20097,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternList_lam964
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L966:
   mov rsp, rbp
   pop rbp
@@ -20207,7 +20207,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternList:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L963:
   .L961:
   mov rsp, rbp
@@ -20318,7 +20318,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternField_lam97
   mov qword ptr [rbp-56], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -20381,7 +20381,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternField_lam97
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   jmp .L976
   .L975:
   mov rax, [rbp-32]
@@ -20529,7 +20529,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordPatternField:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L972:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -20651,7 +20651,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtoms_lam986:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -20724,7 +20724,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtoms:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L984:
   call rt_alloc16
   mov qword ptr [rbp-80], rax
@@ -20869,7 +20869,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtom:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_finishAsPattern_lam1003
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_finishAsPattern_lam1003:
   push rbp
@@ -21237,7 +21237,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_finishAsPattern:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1001:
   mov rax, rbx
   sub rax, 1
@@ -21280,7 +21280,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_finishAsPattern:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L999:
   mov rax, rbx
   sub rax, 1
@@ -21323,7 +21323,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_finishAsPattern:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1000:
   jmp .L998
   .L997:
@@ -21447,7 +21447,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtomBase_lam1018:
   mov qword ptr [rbp-56], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -21575,7 +21575,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtomBase_lam1015:
   mov qword ptr [rbp-120], 0
   mov rsi, rax
   mov qword ptr [rbp-136], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   jmp .L1017
   .L1016:
   mov rax, [rbp-40]
@@ -21607,7 +21607,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtomBase_lam1015:
   mov qword ptr [rbp-160], 0
   mov rsi, rax
   mov qword ptr [rbp-176], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1017:
   mov rsp, rbp
   pop rbp
@@ -22020,7 +22020,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtomBase:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1014:
   jmp .L1012
   .L1011:
@@ -22422,7 +22422,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternAtomBase:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1036:
   jmp .L1034
   .L1033:
@@ -22655,7 +22655,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListPattern_lam1045:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1047:
   mov rsp, rbp
   pop rbp
@@ -22716,7 +22716,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListPattern:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListPatternElems_lam1055
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListPatternElems_lam1055:
   push rbp
@@ -22833,7 +22833,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListPatternElems_lam1052
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1053:
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -22979,7 +22979,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListPatternElems:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternTupleRest_lam1064
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternTupleRest_lam1064:
   push rbp
@@ -23146,7 +23146,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternTupleRest_lam1061
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1063:
   mov rsp, rbp
   pop rbp
@@ -23215,7 +23215,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePatternTupleRest:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClausePatterns_lam1073
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClausePatterns_lam1073:
   push rbp
@@ -23320,7 +23320,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClausePatterns_lam1072:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -23387,7 +23387,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClausePatterns:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1070:
   call rt_alloc16
   mov qword ptr [rbp-80], rax
@@ -23537,7 +23537,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingItemsAt_lam1083:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -23713,7 +23713,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingItemsAt:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1081:
   mov rax, [rbp-176]
   cmp rax, rbx
@@ -23999,7 +23999,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingItemBody_lam1102:
   mov qword ptr [rbp-48], 0
   mov rsi, rax
   mov qword ptr [rbp-64], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -24055,7 +24055,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingItemBody_lam1101:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -24108,7 +24108,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingItemBody_lam1100:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -24219,7 +24219,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingItemBody:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1098:
   mov rdi, rbx
   mov rsi, [rbp-24]
@@ -24328,7 +24328,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingPattern:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef_lam1118
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef_lam1118:
   push rbp
@@ -24621,7 +24621,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef_lam1117:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -24692,7 +24692,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef_lam1116:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -24766,7 +24766,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef_lam1115:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -24978,7 +24978,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1113:
   mov rax, rbx
   sub rax, 1
@@ -25018,7 +25018,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1109:
   mov rax, rbx
   sub rax, 1
@@ -25058,7 +25058,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingDef:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1110:
   .L1108:
   mov rsp, rbp
@@ -25238,7 +25238,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingValue_lam1125:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -25302,7 +25302,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingValue_lam1124:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -25394,7 +25394,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseBindingValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExpr
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExpr:
   push rbp
@@ -25569,7 +25569,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExprWith_lam1130:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -25762,7 +25762,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExprBody:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1139:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -25990,7 +25990,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInfix_lam1152:
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -26052,7 +26052,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInfix_lam1151:
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -26412,7 +26412,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInfix:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1149:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -26562,7 +26562,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInfix:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1156:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -27448,7 +27448,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseNegation:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1193:
   .L1191:
   jmp .L1189
@@ -27485,7 +27485,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseNegation:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1189:
   .L1187:
   mov rsp, rbp
@@ -27700,7 +27700,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseApplication_lam1202:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -27998,7 +27998,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseApplication_lam1204:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1207:
   mov rax, [rbp-152]
   mov qword ptr [rbp-152], 0
@@ -28106,7 +28106,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseApplication_lam1199:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1200:
   mov rax, rbx
   sub rax, 1
@@ -28152,7 +28152,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseApplication_lam1199:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1201:
   mov rsp, rbp
   pop rbp
@@ -28222,7 +28222,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseApplication:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtPayload_lam1213
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtPayload_lam1213:
   push rbp
@@ -28334,7 +28334,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtPayload:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseArgs_lam1224
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseArgs_lam1224:
   push rbp
@@ -28439,7 +28439,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseArgs_lam1223:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -28512,7 +28512,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseArgs:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1221:
   call rt_alloc16
   mov qword ptr [rbp-80], rax
@@ -28620,7 +28620,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtom:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semMacroAtom
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semMacroAtom:
   mov rdi, rsi
@@ -28743,7 +28743,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMacroAtom_lam1231:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -28801,7 +28801,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMacroAtom_lam1230:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -29029,7 +29029,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1267:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -29082,7 +29082,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1266:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -29136,7 +29136,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1265:
   mov qword ptr [rbp-56], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -29317,7 +29317,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1289:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -29444,7 +29444,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtomBase_lam1284:
   mov qword ptr [rbp-152], 0
   mov rsi, rax
   mov qword ptr [rbp-168], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1288:
   jmp .L1286
   .L1285:
@@ -30012,7 +30012,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtomBase:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1263:
   call rt_trap_impossible
   .L1264:
@@ -30447,7 +30447,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAtomBase:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1282:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -30686,7 +30686,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseTemplateAtom:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseTemplateParts_lam1305
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseTemplateParts_lam1305:
   push rbp
@@ -30837,7 +30837,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseTemplateParts_lam1304:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -31023,7 +31023,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseTemplateParts:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1302:
   cmp qword ptr [rbp-96], 0
   jne .L1306
@@ -31074,7 +31074,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseTemplateParts:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1306:
   call rt_trap_impossible
   .L1307:
@@ -31606,7 +31606,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1333:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -31823,7 +31823,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1337:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -31953,7 +31953,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1330:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1331:
   mov rax, [rbp-40]
   mov qword ptr [rbp-144], rax
@@ -32009,7 +32009,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1330:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1335:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -32041,7 +32041,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1330:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1336:
   .L1332:
   mov rsp, rbp
@@ -32178,7 +32178,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenAtom_lam1327:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1329:
   mov rsp, rbp
   pop rbp
@@ -32239,7 +32239,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenAtom:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenTupleRest_lam1346
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenTupleRest_lam1346:
   push rbp
@@ -32406,7 +32406,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenTupleRest_lam1343:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1345:
   mov rsp, rbp
   pop rbp
@@ -32475,7 +32475,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseParenTupleRest:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSectionAtom_lam1355
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSectionAtom_lam1355:
   push rbp
@@ -32638,7 +32638,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSectionAtom_lam1354:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -32815,7 +32815,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSectionAtom_lam1351:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1353:
   mov rsp, rbp
   pop rbp
@@ -32867,7 +32867,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSectionAtom_lam1350:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -32930,7 +32930,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSectionAtom:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1368
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1368:
   push rbp
@@ -33083,7 +33083,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1367:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -33161,7 +33161,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1366:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -33236,7 +33236,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1365:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -33318,7 +33318,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1364:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -33395,7 +33395,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1363:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -33463,7 +33463,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1362:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -33523,7 +33523,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder_lam1361:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -33614,7 +33614,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePiBinder:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignments_lam1374
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignments_lam1374:
   push rbp
@@ -33742,7 +33742,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignments:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1373:
   .L1371:
   mov rsp, rbp
@@ -33976,7 +33976,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignList_lam1380
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1381:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -34016,7 +34016,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignList_lam1380
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1382:
   mov rsp, rbp
   pop rbp
@@ -34072,7 +34072,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignList_lam1379
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -34122,7 +34122,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignList_lam1378
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -34168,7 +34168,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordAssignList:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExpr_lam1391
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExpr_lam1391:
   push rbp
@@ -34354,7 +34354,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExpr_lam1388:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1390:
   mov rsp, rbp
   pop rbp
@@ -34415,7 +34415,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExpr:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExprElems_lam1399
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExprElems_lam1399:
   push rbp
@@ -34532,7 +34532,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExprElems_lam1396:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1397:
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -34668,7 +34668,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExprElems_lam1395:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -34728,7 +34728,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListExprElems:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListElemAt_lam1408
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListElemAt_lam1408:
   push rbp
@@ -34966,7 +34966,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListElemAt_lam1407:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -35039,7 +35039,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseListElemAt:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1405:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -35210,7 +35210,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambda_lam1416:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -35264,7 +35264,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambda_lam1415:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -35346,7 +35346,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambda_lam1414:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -35392,7 +35392,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambda_lam1413:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -35452,7 +35452,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLambda:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLet_lam1424
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLet_lam1424:
   push rbp
@@ -35590,7 +35590,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLet_lam1423:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -35644,7 +35644,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLet_lam1422:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -35699,7 +35699,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLet_lam1421:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -35759,7 +35759,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLet:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLetBindings_lam1436
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLetBindings_lam1436:
   push rbp
@@ -35831,7 +35831,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLetBindings_lam1435:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -35870,7 +35870,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLetBindings_lam1434:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -36169,7 +36169,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCase_lam1442:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -36223,7 +36223,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCase_lam1441:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -36278,7 +36278,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCase_lam1440:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -36338,7 +36338,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCase:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCaseAlts_lam1452
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCaseAlts_lam1452:
   push rbp
@@ -36475,7 +36475,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCaseAlts_lam1451:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -36720,7 +36720,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAltList_lam1464:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -36848,7 +36848,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAltList:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1462:
   call rt_alloc16
   mov qword ptr [rbp-176], rax
@@ -37037,7 +37037,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAlt_lam1467:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -37236,7 +37236,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAltBody_lam1472:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -37297,7 +37297,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAltBody_lam1471:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -37377,7 +37377,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAltBody_lam1470:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -37427,7 +37427,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAltBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePerform_lam1478
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePerform_lam1478:
   push rbp
@@ -37603,7 +37603,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePerform_lam1477:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -37663,7 +37663,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parsePerform:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandle_lam1485
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandle_lam1485:
   push rbp
@@ -37818,7 +37818,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandle_lam1484:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -37872,7 +37872,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandle_lam1483:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -37927,7 +37927,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandle_lam1482:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -37987,7 +37987,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandle:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleComp_lam1501
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleComp_lam1501:
   push rbp
@@ -38183,7 +38183,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleComp:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1499:
   mov rax, rbx
   sub rax, 1
@@ -38370,7 +38370,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleBody_lam1510:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -38427,7 +38427,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleBody_lam1509:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -38973,7 +38973,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleClauses:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1529:
   call rt_trap_impossible
   .L1530:
@@ -39029,7 +39029,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleClauses:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1522:
   jmp .L1520
   .L1519:
@@ -39237,7 +39237,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleRetClause_lam1539:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -39291,7 +39291,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleRetClause_lam1538:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -39338,7 +39338,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleRetClause_lam1537:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -39380,7 +39380,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleRetClause_lam1536:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -39987,7 +39987,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleOpClauseBody_lam15
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -40050,7 +40050,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHandleOpClauseBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_handleOpTail_lam1574
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_handleOpTail_lam1574:
   push rbp
@@ -40248,7 +40248,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_handleOpTail_lam1573:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -40339,7 +40339,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_handleOpTail:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf_lam1583
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf_lam1583:
   push rbp
@@ -40488,7 +40488,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf_lam1582:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -40548,7 +40548,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf_lam1581:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -40607,7 +40607,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf_lam1580:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -40661,7 +40661,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf_lam1579:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -40716,7 +40716,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf_lam1578:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -40776,7 +40776,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseIf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDo_lam1593
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDo_lam1593:
   push rbp
@@ -40972,7 +40972,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDo_lam1592:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -41164,7 +41164,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDoStmts_lam1607
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDoStmts_lam1607:
   push rbx
@@ -41569,7 +41569,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDoStmts:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1604:
   .L1602:
   .L1600:
@@ -41820,7 +41820,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDoStmtBody_lam1630:
   mov qword ptr [rbp-72], 0
   mov rsi, rax
   mov qword ptr [rbp-88], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -41883,7 +41883,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDoStmtBody_lam1629:
   mov qword ptr [rbp-80], 0
   mov rsi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -42092,7 +42092,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDoStmtBody:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1627:
   mov rax, rbx
   sub rax, 1
@@ -42483,7 +42483,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDoExprStmt:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassSupersRest_lam1655
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassSupersRest_lam1655:
   push rbp
@@ -42587,7 +42587,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassSupersRest_lam1654:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -42695,7 +42695,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassSupersRest:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1653:
   .L1651:
   mov rsp, rbp
@@ -42777,7 +42777,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassSupers_lam1659:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -42974,7 +42974,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMacroDeclBody_lam1665:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -43030,7 +43030,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMacroDeclBody_lam1664:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -43092,7 +43092,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMacroDeclBody_lam1663:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -43137,7 +43137,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMacroDeclBody_lam1662:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -43184,7 +43184,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMacroDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semMacroDecl
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semMacroDecl:
   mov rdi, rsi
@@ -43368,7 +43368,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiom_lam1673:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -43419,7 +43419,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiom_lam1672:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -43467,7 +43467,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiom_lam1671:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -43509,7 +43509,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiom_lam1670:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -43553,7 +43553,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiom:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiomExport_lam1678
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiomExport_lam1678:
   push rbp
@@ -43737,7 +43737,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseAxiomExport:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern_lam1689
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern_lam1689:
   push rbp
@@ -43859,7 +43859,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern_lam1688:
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -43913,7 +43913,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern_lam1687:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-72]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -43964,7 +43964,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern_lam1686:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-72]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -44051,7 +44051,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern_lam1683:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1684:
   mov rax, [rbp-40]
   mov qword ptr [rbp-168], rax
@@ -44117,7 +44117,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern_lam1682:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -44161,7 +44161,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExtern:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExternExport_lam1693
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExternExport_lam1693:
   push rbp
@@ -44349,7 +44349,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExternExport:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseWhereBindings_lam1703
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseWhereBindings_lam1703:
   push rbp
@@ -44412,7 +44412,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseWhereBindings_lam1702:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -44443,7 +44443,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseWhereBindings_lam1701:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -44662,7 +44662,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseWhere:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1709:
   call rt_alloc16
   mov qword ptr [rbp-136], rax
@@ -44933,7 +44933,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClause_lam1716:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -44989,7 +44989,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClause_lam1715:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -45046,7 +45046,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClause_lam1714:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -45098,7 +45098,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClause_lam1713:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -45146,7 +45146,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClause:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtorArgs_lam1729
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtorArgs_lam1729:
   push rbp
@@ -45341,7 +45341,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtorArgs:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1727:
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -45533,7 +45533,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtor_lam1732:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-104]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -45583,7 +45583,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtor:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtorsRest_lam1739
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtorsRest_lam1739:
   push rbp
@@ -45731,7 +45731,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtorsRest:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1737:
   mov rdi, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -45859,7 +45859,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCompactCtors:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldBody_lam1746
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldBody_lam1746:
   push rbp
@@ -45984,7 +45984,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldBody_lam1745:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -46035,7 +46035,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldBody_lam1744:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -46083,7 +46083,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldBody_lam1743:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -46122,7 +46122,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semField
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semField:
   mov rdi, rsi
@@ -46285,7 +46285,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldList_lam1756:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -46405,7 +46405,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFieldList:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1754:
   mov rax, [rbp-112]
   cmp rax, rbx
@@ -46880,7 +46880,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordExport_lam1772:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -46946,7 +46946,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordExport_lam1771:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47015,7 +47015,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordExport_lam1770:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -47067,7 +47067,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordExport_lam1769:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47122,7 +47122,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordExport_lam1768:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47167,7 +47167,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordExport_lam1767:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47214,7 +47214,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecordExport:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord_lam1780
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord_lam1780:
   push rbp
@@ -47382,7 +47382,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord_lam1779:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47435,7 +47435,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord_lam1778:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47491,7 +47491,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord_lam1777:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -47546,7 +47546,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord_lam1776:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47591,7 +47591,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord_lam1775:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47638,7 +47638,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseRecord:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1793
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1793:
   push rbp
@@ -47827,7 +47827,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1795:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47880,7 +47880,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1794:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -47941,7 +47941,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1792:
   mov qword ptr [rbp-72], 0
   mov rsi, rax
   mov qword ptr [rbp-88], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -47990,7 +47990,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1791:
   mov qword ptr [rbp-56], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -48033,7 +48033,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1790:
   mov qword ptr [rbp-48], 0
   mov rsi, rax
   mov qword ptr [rbp-64], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -48161,7 +48161,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams_lam1800:
   mov qword ptr [rbp-56], 0
   mov rsi, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -48295,7 +48295,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1789:
   jmp .L1787
   .L1786:
@@ -48366,7 +48366,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassParams:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1798:
   call rt_alloc16
   mov qword ptr [rbp-280], rax
@@ -48507,7 +48507,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassHead_lam1806:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -48544,7 +48544,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassHead_lam1805:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -48639,7 +48639,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassHead_lam1808:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -48670,7 +48670,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassHead:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1803:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_expectDottedIdent
@@ -48681,7 +48681,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassHead:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigBody_lam1814
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigBody_lam1814:
   push rbp
@@ -48806,7 +48806,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigBody_lam1813:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -48857,7 +48857,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigBody_lam1812:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -48905,7 +48905,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigBody_lam1811:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -48944,7 +48944,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semMethod
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semMethod:
   mov rdi, rsi
@@ -49107,7 +49107,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigList_lam1824:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -49227,7 +49227,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseMethodSigList:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1822:
   mov rax, [rbp-112]
   cmp rax, rbx
@@ -49666,7 +49666,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassExport_lam1838:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -49719,7 +49719,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassExport_lam1837:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -49763,7 +49763,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassExport_lam1836:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -49805,7 +49805,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassExport_lam1835:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -49849,7 +49849,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClassExport:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClass_lam1844
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClass_lam1844:
   push rbp
@@ -49977,7 +49977,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClass_lam1843:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -50025,7 +50025,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClass_lam1842:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -50067,7 +50067,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClass_lam1841:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -50111,7 +50111,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseClass:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxRest_lam1850
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxRest_lam1850:
   push rbp
@@ -50311,7 +50311,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxRest_lam1854:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -50416,7 +50416,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxRest_lam1851:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1853:
   mov rsp, rbp
   pop rbp
@@ -50491,7 +50491,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxRest:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1848:
   mov rdi, rbx
   mov rsi, [rbp-24]
@@ -50526,7 +50526,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxRest:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxThenExpr_lam1862
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxThenExpr_lam1862:
   push rbp
@@ -50615,7 +50615,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxThenExpr_lam1859:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1860:
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -50752,7 +50752,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtxThenExpr:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSignature_lam1867
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSignature_lam1867:
   push rbp
@@ -50977,7 +50977,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSignature_lam1866:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -51027,7 +51027,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSignature:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue_lam1880
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue_lam1880:
   push rbp
@@ -51390,7 +51390,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue_lam1877:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-104]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   jmp .L1879
   .L1878:
   mov rdi, [rbp-48]
@@ -51423,7 +51423,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue_lam1877:
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-128]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1879:
   mov rsp, rbp
   pop rbp
@@ -52090,7 +52090,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue_lam1890:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-104]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   jmp .L1892
   .L1891:
   mov rdi, [rbp-48]
@@ -52123,7 +52123,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue_lam1890:
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-128]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1892:
   mov rsp, rbp
   pop rbp
@@ -52192,7 +52192,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1875:
   mov rdi, [rbp-88]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_isReservedValueName
@@ -52272,7 +52272,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1884:
   mov rdi, [rbp-176]
   mov rsi, [rbp-88]
@@ -52306,7 +52306,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1873:
   cmp qword ptr [rbp-80], 0
   jne .L1888
@@ -52341,7 +52341,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1888:
   mov rax, [rbp-24]
   mov qword ptr [rbp-312], rax
@@ -52702,7 +52702,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseOpacityValue_lam1905:
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-104]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   jmp .L1907
   .L1906:
   mov rax, [rbp-24]
@@ -52835,7 +52835,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseOpacityValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1900:
   mov rax, [rbp-24]
   mov qword ptr [rbp-216], rax
@@ -52892,7 +52892,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseOpacityValue:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1903:
   mov rax, [rbp-24]
   mov qword ptr [rbp-288], rax
@@ -53054,7 +53054,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseOpacityDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1912:
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
@@ -53108,7 +53108,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseOpacityDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1917:
   mov rax, [rbp-152]
   mov qword ptr [rbp-216], rax
@@ -53143,7 +53143,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseOpacityDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1920:
   mov rax, [rbp-16]
   mov qword ptr [rbp-272], rax
@@ -53316,7 +53316,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstanceDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1926:
   mov rax, [rbp-16]
   mov qword ptr [rbp-56], rax
@@ -53520,7 +53520,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstanceDeclList_lam1942
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -53640,7 +53640,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstanceDeclList:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1940:
   mov rax, [rbp-112]
   cmp rax, rbx
@@ -53976,7 +53976,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstanceTail_lam1953:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -54027,7 +54027,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstanceTail:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstance_lam1957
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstance_lam1957:
   push rbp
@@ -54103,7 +54103,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstance_lam1956:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -54147,7 +54147,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseInstance:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorBody_lam1962
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorBody_lam1962:
   push rbp
@@ -54281,7 +54281,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorBody_lam1961:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -54332,7 +54332,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorBody_lam1960:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -54380,7 +54380,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorBody_lam1959:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -54419,7 +54419,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semCtor
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semCtor:
   mov rdi, rsi
@@ -54582,7 +54582,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorList_lam1972:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -54702,7 +54702,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseCtorList:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L1970:
   mov rax, [rbp-112]
   cmp rax, rbx
@@ -55135,7 +55135,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead_lam198
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -55205,7 +55205,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead_lam198
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -55404,7 +55404,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead_lam199
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -55473,7 +55473,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead_lam199
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -55545,7 +55545,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead_lam198
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -55617,7 +55617,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead_lam198
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -55690,7 +55690,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1983:
   mov rax, [rbp-48]
   mov qword ptr [rbp-120], rax
@@ -55739,7 +55739,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataDeclAfterHead:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExportLike_lam1998
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExportLike_lam1998:
   push rbp
@@ -55916,7 +55916,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExportLike_lam1997:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -55968,7 +55968,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExportLike_lam1996:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -56023,7 +56023,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExportLike_lam1995:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -56068,7 +56068,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExportLike_lam1994:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -56113,7 +56113,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExportLike:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExport
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataExport:
   push rbp
@@ -56357,7 +56357,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLinearExport:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedPlain
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportedPlain:
   push rbx
@@ -56971,7 +56971,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportDeclBody_lam2047:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L2048:
   mov rax, [rbp-32]
   mov qword ptr [rbp-96], rax
@@ -57006,7 +57006,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportDeclBody_lam2047:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L2051:
   mov rax, [rbp-32]
   mov qword ptr [rbp-152], rax
@@ -57036,7 +57036,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportDeclBody_lam2047:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2054:
   call rt_alloc16
   mov qword ptr [rbp-192], rax
@@ -57088,7 +57088,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseExportDeclBody:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semParsedDecl
 vuna_gv_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_semParsedDecl:
   mov rdi, rsi
@@ -57235,7 +57235,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataLike_lam2061:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -57280,7 +57280,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataLike_lam2060:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -57325,7 +57325,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDataLike:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseData
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseData:
   push rbp
@@ -57569,7 +57569,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseLinearDecl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeclBody_lam2080
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeclBody_lam2080:
   push rbp
@@ -57712,7 +57712,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeclBody:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2078:
   mov rdi, [rbp-80]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_isReservedValueName
@@ -57798,7 +57798,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDeclBody:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2087:
   cmp rbx, 1
   jne .L2092
@@ -58659,7 +58659,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityOrDecl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2115:
   mov rax, [rbp-72]
   mov qword ptr [rbp-112], rax
@@ -58681,7 +58681,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityOrDecl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2118:
   mov rax, [rbp-72]
   mov qword ptr [rbp-144], rax
@@ -58703,7 +58703,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityOrDecl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2121:
   mov rax, [rbp-72]
   mov qword ptr [rbp-176], rax
@@ -58724,7 +58724,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityOrDecl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2124:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_exportStart
@@ -58753,7 +58753,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityOrDecl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2113:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_exportStart
@@ -58782,7 +58782,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseFixityOrDecl:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   .L2114:
   mov rsp, rbp
   pop rbp
@@ -59196,7 +59196,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDecls:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L2146:
   mov rax, [rbp-184]
   mov qword ptr [rbp-184], 0
@@ -59301,7 +59301,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDecls:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L2153:
   mov rax, [rbp-352]
   mov qword ptr [rbp-352], 0
@@ -59409,7 +59409,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseDecls:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L2158:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -60042,7 +60042,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSourceFile_lam2163:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L2165:
   mov rsp, rbp
   pop rbp
@@ -60090,7 +60090,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSourceFile_lam2162:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
   mov rsp, rbp
   pop rbp
   ret
@@ -60122,7 +60122,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSourceFile:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_step
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSourceCore
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSourceCore:
   push rbp
@@ -60578,5 +60578,5 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

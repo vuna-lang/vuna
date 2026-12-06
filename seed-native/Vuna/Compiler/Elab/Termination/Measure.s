@@ -118,42 +118,39 @@
   .quad 16
   .ascii "Base.Data.Result"
 .Llit_39:
-  .quad 25
-  .ascii "Vuna.Compiler.Base.Common"
-.Llit_40:
   .quad 24
   .ascii "Vuna.Compiler.Base.Check"
-.Llit_41:
+.Llit_40:
   .quad 8
   .ascii "traverse"
-.Llit_42:
+.Llit_41:
   .quad 42
   .ascii "\345\274\261\347\216\257\345\217\257\350\276\276\346\200\247\346\243\200\346\237\245\350\266\205\345\207\272\346\255\245\346\225\260\344\270\212\351\231\220\357\274\210"
-.Llit_43:
+.Llit_42:
   .quad 42
   .ascii "\357\274\211\357\274\214\346\214\211\343\200\214\345\217\257\350\203\275\345\255\230\345\234\250\347\216\257\343\200\215\344\277\235\345\256\210\345\244\204\347\220\206"
-.Llit_44:
+.Llit_43:
   .quad 14
   .ascii "strict subterm"
-.Llit_45:
+.Llit_44:
   .quad 61
   .ascii "decreases by a constant, with the non-negativity guard proven"
-.Llit_46:
+.Llit_45:
   .quad 64
   .ascii "decreases by a constant, but the non-negativity guard is missing"
-.Llit_47:
+.Llit_46:
   .quad 44
   .ascii "no known size (not a subterm of a parameter)"
-.Llit_48:
+.Llit_47:
   .quad 31
   .ascii "decreases a different parameter"
-.Llit_49:
+.Llit_48:
   .quad 9
   .ascii "unchanged"
-.Llit_50:
+.Llit_49:
   .quad 115
   .ascii "increases instead of decreasing (bounded ascending counter needs a strict upper-bound guard and an unchanged bound)"
-.Llit_51:
+.Llit_50:
   .quad 16
   .ascii "no size relation"
 .section .text
@@ -17399,7 +17396,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_hofSpecIn:
   .L1273:
   mov rax, [rbp-16]
   mov qword ptr [rbp-232], rax
-  lea rax, [rip + .Llit_40]
+  lea rax, [rip + .Llit_39]
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-232]
   mov rsi, rax
@@ -17410,7 +17407,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_hofSpecIn:
   .L1274x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-248], rax
-  lea rax, [rip + .Llit_41]
+  lea rax, [rip + .Llit_40]
   mov qword ptr [rbp-256], rax
   mov rdi, [rbp-248]
   mov rsi, rax
@@ -18527,7 +18524,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_weakReachFuel:
   .L1356x:
   mov rax, 1
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_42]
+  lea rax, [rip + .Llit_41]
   mov qword ptr [rbp-72], rax
   mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_weakReachBound]
   call rt_str_from_int
@@ -18536,7 +18533,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_weakReachFuel:
   mov qword ptr [rbp-72], 0
   call rt_str_concat
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_43]
+  lea rax, [rip + .Llit_42]
   mov rsi, rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -20205,7 +20202,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   call rt_eq_int
   test rax, rax
   je .L1489
-  lea rax, [rip + .Llit_44]
+  lea rax, [rip + .Llit_43]
   jmp .L1490
   .L1489:
   mov rdi, rbx
@@ -20213,7 +20210,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   call rt_eq_int
   test rax, rax
   je .L1491
-  lea rax, [rip + .Llit_45]
+  lea rax, [rip + .Llit_44]
   jmp .L1492
   .L1491:
   mov rdi, rbx
@@ -20221,7 +20218,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   call rt_eq_int
   test rax, rax
   je .L1493
-  lea rax, [rip + .Llit_46]
+  lea rax, [rip + .Llit_45]
   jmp .L1494
   .L1493:
   mov rdi, rbx
@@ -20229,7 +20226,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   call rt_eq_int
   test rax, rax
   je .L1495
-  lea rax, [rip + .Llit_47]
+  lea rax, [rip + .Llit_46]
   jmp .L1496
   .L1495:
   mov rdi, rbx
@@ -20237,7 +20234,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   call rt_eq_int
   test rax, rax
   je .L1497
-  lea rax, [rip + .Llit_48]
+  lea rax, [rip + .Llit_47]
   jmp .L1498
   .L1497:
   mov rdi, rbx
@@ -20245,7 +20242,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   call rt_eq_int
   test rax, rax
   je .L1499
-  lea rax, [rip + .Llit_49]
+  lea rax, [rip + .Llit_48]
   jmp .L1500
   .L1499:
   mov rdi, rbx
@@ -20253,10 +20250,10 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Measure_x46_relText:
   call rt_eq_int
   test rax, rax
   je .L1501
-  lea rax, [rip + .Llit_50]
+  lea rax, [rip + .Llit_49]
   jmp .L1502
   .L1501:
-  lea rax, [rip + .Llit_51]
+  lea rax, [rip + .Llit_50]
   .L1502:
   .L1500:
   .L1498:

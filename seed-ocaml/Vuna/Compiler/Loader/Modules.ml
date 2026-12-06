@@ -318,7 +318,7 @@ let rec v_modulesExportingFromIdx = (fun (mc0 : ((string, t_ExportEntry B_dData_
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule dtb__91)
   | B_dData_dMaybe.C_Maybe_Just (dtb__93) -> (match ((mc0 dtb__93) mc2) with
   | B_dData_dList.C_List_Nil -> (((v_modulesExportingFromIdx mc0) dtb__90) mc2)
-  | dtb__94 -> ((Base_dCommon.v_bind (((v_modulesExportingFromIdx mc0) dtb__90) mc2)) (fun (more : (string, t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__94)) more)))))
+  | dtb__94 -> ((Base_dCheck.v_bind (((v_modulesExportingFromIdx mc0) dtb__90) mc2)) (fun (more : (string, t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__94)) more)))))
 )
   | _ -> failwith "DT: impossible branch"
 )

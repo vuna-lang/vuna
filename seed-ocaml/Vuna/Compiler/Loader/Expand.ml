@@ -5,10 +5,10 @@ type t_ExpandCtx = { f_ExpandCtx_ecEnv : Loader_dMacro.t_MacroEnv; f_ExpandCtx_e
 let v_expandFuelBound = 1073741824
 
 # 152 "Vuna/Compiler/Loader/Expand.vuna"
-let rec v_stampPat = (fun (fuel : int) (r : Frontend_dAst.t_NodeRef) (p : Frontend_dAst.t_Pat) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "macro expansion") else ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapPat ((v_stampPat (fuel - 1)) r)) p)) (fun (p2 : Frontend_dAst.t_Pat) -> (Base_dDiagnostic.C_Check_OkC (((Frontend_dAst.v_withPatRef r) p2)))))))
+let rec v_stampPat = (fun (fuel : int) (r : Frontend_dAst.t_NodeRef) (p : Frontend_dAst.t_Pat) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "macro expansion") else ((Base_dCheck.v_bind ((Frontend_dAstWalk.v_mapPat ((v_stampPat (fuel - 1)) r)) p)) (fun (p2 : Frontend_dAst.t_Pat) -> (Base_dDiagnostic.C_Check_OkC (((Frontend_dAst.v_withPatRef r) p2)))))))
 
 # 143 "Vuna/Compiler/Loader/Expand.vuna"
-let rec v_stampExpr = (fun (fuel : int) (r : Frontend_dAst.t_NodeRef) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "macro expansion") else ((Base_dCommon.v_bind (((Frontend_dAstWalk.v_mapExprPat ((v_stampExpr (fuel - 1)) r)) ((v_stampPat (fuel - 1)) r)) e)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC (((Frontend_dAst.v_withExprRef r) e2)))))))
+let rec v_stampExpr = (fun (fuel : int) (r : Frontend_dAst.t_NodeRef) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "macro expansion") else ((Base_dCheck.v_bind (((Frontend_dAstWalk.v_mapExprPat ((v_stampExpr (fuel - 1)) r)) ((v_stampPat (fuel - 1)) r)) e)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC (((Frontend_dAst.v_withExprRef r) e2)))))))
 
 # 188 "Vuna/Compiler/Loader/Expand.vuna"
 let rec v_foldFieldSegs = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : string B_dData_dList.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
@@ -66,7 +66,7 @@ let rec v_substParams = (fun (fuel : int) (params : string B_dData_dList.t_List)
 )))
 
 # 137 "Vuna/Compiler/Loader/Expand.vuna"
-let v_substAndStamp = (fun (params : string B_dData_dList.t_List) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCommon.v_bind (((v_stampExpr v_expandFuelBound) sp) body)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC (((((v_substParams v_expandFuelBound) params) args) body2))))))
+let v_substAndStamp = (fun (params : string B_dData_dList.t_List) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCheck.v_bind (((v_stampExpr v_expandFuelBound) sp) body)) (fun (body2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC (((((v_substParams v_expandFuelBound) params) args) body2))))))
 
 # 225 "Vuna/Compiler/Loader/Expand.vuna"
 let v_internalRef = (fun (name : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EVar (("!" ^ name), (Frontend_dAst.v_synthNodeRef sp))))
@@ -120,7 +120,7 @@ let rec v_expandExpr = (fun (fuel : int) (ctx : t_ExpandCtx) (e : Frontend_dAst.
 )
   | Frontend_dAst.C_Expr_EApp (dtb__30, dtb__31, dtb__32) -> (match dtb__30 with
   | Frontend_dAst.C_Expr_EVar (dtb__33, dtb__34) -> (match (Frontend_dReserved.v_macroNameOf dtb__33) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__35) -> ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapExprList ((v_expandExpr (fuel - 1)) ctx)) dtb__31)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (((((v_expandCall (fuel - 1)) ctx) dtb__35) args2) dtb__32)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__35) -> ((Base_dCheck.v_bind ((Frontend_dAstWalk.v_mapExprList ((v_expandExpr (fuel - 1)) ctx)) dtb__31)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (((((v_expandCall (fuel - 1)) ctx) dtb__35) args2) dtb__32)))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Frontend_dAstWalk.v_mapExpr ((v_expandExpr (fuel - 1)) ctx)) e)
   | _ -> failwith "DT: impossible branch"
 )
@@ -135,7 +135,7 @@ and v_expandCall = (fun (fuel : int) (ctx : t_ExpandCtx) (name : string) (args :
   | _ -> failwith "DT: impossible branch"
 )))))
 # 116 "Vuna/Compiler/Loader/Expand.vuna"
-and v_expandUserMacro = (fun (fuel : int) (ctx : t_ExpandCtx) (def : Loader_dMacro.t_MacroDef) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (let key = (String.concat "" [(def).Loader_dMacro.f_MacroDef_macroDefModule; "|"; (def).Loader_dMacro.f_MacroDef_macroDefName]) in (if ((B_dData_dList.v_memName key) (ctx).f_ExpandCtx_ecStack) then (((Base_dErrorCatalog_dResolve.v_rnAt1 (Frontend_dAst.v_nodeRefSpan sp)) (Base_dErrorCatalog_dResolve.C_RnError_MacroCycle ((def).Loader_dMacro.f_MacroDef_macroDefName))) (def).Loader_dMacro.f_MacroDef_macroDefName) else (if ((B_dData_dList.v_length args) <> (B_dData_dList.v_length (def).Loader_dMacro.f_MacroDef_macroDefParams)) then ((((v_macroArityMismatch (def).Loader_dMacro.f_MacroDef_macroDefName) (B_dData_dList.v_length (def).Loader_dMacro.f_MacroDef_macroDefParams)) args) sp) else ((Base_dCommon.v_bind ((((v_substAndStamp (def).Loader_dMacro.f_MacroDef_macroDefParams) args) (def).Loader_dMacro.f_MacroDef_macroDefBody) (Frontend_dAst.v_synthNodeRef sp))) (fun (body : Frontend_dAst.t_Expr) -> (let table = (match ((Loader_dMacro.v_tableForSite (ctx).f_ExpandCtx_ecEnv) (def).Loader_dMacro.f_MacroDef_macroDefModule) with
+and v_expandUserMacro = (fun (fuel : int) (ctx : t_ExpandCtx) (def : Loader_dMacro.t_MacroDef) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (let key = (String.concat "" [(def).Loader_dMacro.f_MacroDef_macroDefModule; "|"; (def).Loader_dMacro.f_MacroDef_macroDefName]) in (if ((B_dData_dList.v_memName key) (ctx).f_ExpandCtx_ecStack) then (((Base_dErrorCatalog_dResolve.v_rnAt1 (Frontend_dAst.v_nodeRefSpan sp)) (Base_dErrorCatalog_dResolve.C_RnError_MacroCycle ((def).Loader_dMacro.f_MacroDef_macroDefName))) (def).Loader_dMacro.f_MacroDef_macroDefName) else (if ((B_dData_dList.v_length args) <> (B_dData_dList.v_length (def).Loader_dMacro.f_MacroDef_macroDefParams)) then ((((v_macroArityMismatch (def).Loader_dMacro.f_MacroDef_macroDefName) (B_dData_dList.v_length (def).Loader_dMacro.f_MacroDef_macroDefParams)) args) sp) else ((Base_dCheck.v_bind ((((v_substAndStamp (def).Loader_dMacro.f_MacroDef_macroDefParams) args) (def).Loader_dMacro.f_MacroDef_macroDefBody) (Frontend_dAst.v_synthNodeRef sp))) (fun (body : Frontend_dAst.t_Expr) -> (let table = (match ((Loader_dMacro.v_tableForSite (ctx).f_ExpandCtx_ecEnv) (def).Loader_dMacro.f_MacroDef_macroDefModule) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__37) -> dtb__37
   | B_dData_dMaybe.C_Maybe_Nothing -> Loader_dMacro.v_emptyMacroTable
   | _ -> failwith "DT: impossible branch"
@@ -148,10 +148,10 @@ let rec v_expandDecl = (fun (fuel : int) (ctx : t_ExpandCtx) (d : Frontend_dAst.
 let v_expandDecls = (fun (env : Loader_dMacro.t_MacroEnv) (site : string) (table : Loader_dMacro.t_MacroTable) (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Frontend_dAstWalk.v_mapDeclsWith ((v_expandDecl v_expandFuelBound) { f_ExpandCtx_ecEnv = env; f_ExpandCtx_ecSite = site; f_ExpandCtx_ecTable = table; f_ExpandCtx_ecStack = B_dData_dList.C_List_Nil })) decls))
 
 # 204 "Vuna/Compiler/Loader/Expand.vuna"
-let v_expandCallExpr = (fun (scope : string) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapExprList ((v_expandExpr v_expandFuelBound) { f_ExpandCtx_ecEnv = Loader_dMacro.v_emptyMacroEnv; f_ExpandCtx_ecSite = scope; f_ExpandCtx_ecTable = Loader_dMacro.v_emptyMacroTable; f_ExpandCtx_ecStack = B_dData_dList.C_List_Nil })) args)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (((((v_expandCall v_expandFuelBound) { f_ExpandCtx_ecEnv = Loader_dMacro.v_emptyMacroEnv; f_ExpandCtx_ecSite = scope; f_ExpandCtx_ecTable = Loader_dMacro.v_emptyMacroTable; f_ExpandCtx_ecStack = B_dData_dList.C_List_Nil }) name) args2) sp))))
+let v_expandCallExpr = (fun (scope : string) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> ((Base_dCheck.v_bind ((Frontend_dAstWalk.v_mapExprList ((v_expandExpr v_expandFuelBound) { f_ExpandCtx_ecEnv = Loader_dMacro.v_emptyMacroEnv; f_ExpandCtx_ecSite = scope; f_ExpandCtx_ecTable = Loader_dMacro.v_emptyMacroTable; f_ExpandCtx_ecStack = B_dData_dList.C_List_Nil })) args)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (((((v_expandCall v_expandFuelBound) { f_ExpandCtx_ecEnv = Loader_dMacro.v_emptyMacroEnv; f_ExpandCtx_ecSite = scope; f_ExpandCtx_ecTable = Loader_dMacro.v_emptyMacroTable; f_ExpandCtx_ecStack = B_dData_dList.C_List_Nil }) name) args2) sp))))
 
 # 211 "Vuna/Compiler/Loader/Expand.vuna"
-let v_expandCallExprWith = (fun (env : Loader_dMacro.t_MacroEnv) (scope : string) (table : Loader_dMacro.t_MacroTable) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (let ctx = { f_ExpandCtx_ecEnv = env; f_ExpandCtx_ecSite = scope; f_ExpandCtx_ecTable = table; f_ExpandCtx_ecStack = B_dData_dList.C_List_Nil } in ((Base_dCommon.v_bind ((Frontend_dAstWalk.v_mapExprList ((v_expandExpr v_expandFuelBound) ctx)) args)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (((((v_expandCall v_expandFuelBound) ctx) name) args2) sp)))))
+let v_expandCallExprWith = (fun (env : Loader_dMacro.t_MacroEnv) (scope : string) (table : Loader_dMacro.t_MacroTable) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Frontend_dAst.t_NodeRef) -> (let ctx = { f_ExpandCtx_ecEnv = env; f_ExpandCtx_ecSite = scope; f_ExpandCtx_ecTable = table; f_ExpandCtx_ecStack = B_dData_dList.C_List_Nil } in ((Base_dCheck.v_bind ((Frontend_dAstWalk.v_mapExprList ((v_expandExpr v_expandFuelBound) ctx)) args)) (fun (args2 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (((((v_expandCall v_expandFuelBound) ctx) name) args2) sp)))))
 
 # 39 "Vuna/Compiler/Loader/Expand.vuna"
 let v_ecEnv = (fun (p : t_ExpandCtx) -> (match p with

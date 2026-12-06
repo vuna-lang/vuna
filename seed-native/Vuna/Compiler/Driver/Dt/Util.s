@@ -320,7 +320,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Util_x46_dtElabFullWithPrepared_lam
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -371,7 +371,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Util_x46_dtElabFullWithPrepared:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Util_x46_checkDtProgramOf
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Util_x46_checkDtProgramOf:
   push rbp

@@ -52,7 +52,7 @@ let v_closeWithSem = (fun (mc0 : int) (mc1 : Frontend_dCst.t_CstSem B_dData_dMay
 ))
 
 # 152 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_withExtent = (fun (kind : Frontend_dCst.t_CstKind) toSem (st : t_PState) k -> (let nid = (st).f_PState_nextNodeId in (let next = (if (st).f_PState_subStream then (nid - 1) else (nid + 1)) in (let opened = ((((v_openNodeState st) kind) nid) next) in ((Base_dCommon.v_step (k opened)) (fun v (st1 : t_PState) -> (match (st).f_PState_eventMode with
+let v_withExtent = (fun (kind : Frontend_dCst.t_CstKind) toSem (st : t_PState) k -> (let nid = (st).f_PState_nextNodeId in (let next = (if (st).f_PState_subStream then (nid - 1) else (nid + 1)) in (let opened = ((((v_openNodeState st) kind) nid) next) in ((Base_dCheck.v_step (k opened)) (fun v (st1 : t_PState) -> (match (st).f_PState_eventMode with
   | C_EventMode_EvFull -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_closeWithSem nid) (toSem v)) st1) }))
   | C_EventMode_EvLayout -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = (v_closedAt st1) }))
   | C_EventMode_EvNone -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = st1 }))
@@ -328,7 +328,7 @@ let v_layoutAtOrBelow = (fun (st : t_PState) (col : int) -> (match (v_layoutHead
 ))
 
 # 519 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_withLayout = (fun (frame : t_Layout) (st : t_PState) k -> ((Base_dCommon.v_step (k { st with f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (frame, (st).f_PState_layoutStackOf)) })) (fun v (st1 : t_PState) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = { st1 with f_PState_layoutStackOf = (st).f_PState_layoutStackOf } })))))
+let v_withLayout = (fun (frame : t_Layout) (st : t_PState) k -> ((Base_dCheck.v_step (k { st with f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (frame, (st).f_PState_layoutStackOf)) })) (fun v (st1 : t_PState) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = { st1 with f_PState_layoutStackOf = (st).f_PState_layoutStackOf } })))))
 
 # 571 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_closeDepth = (fun (d : int) -> (if (d > 0) then (d - 1) else 0))

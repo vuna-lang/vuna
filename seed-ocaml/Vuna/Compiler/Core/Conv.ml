@@ -432,10 +432,10 @@ and v_convNatNeutral = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_d
 and v_convNatApplied = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (f : Core_dTerm.t_Value) (x : Core_dTerm.t_Value) (f2 : Core_dTerm.t_Value) (x2 : Core_dTerm.t_Value) (a : Core_dTerm.t_Value) (b : Core_dTerm.t_Value) -> (match (Core_dEval.v_asNat a) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__243) -> (match (Core_dEval.v_asNat b) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__244) -> (if (dtb__243 = dtb__244) then (Base_dDiagnostic.C_Check_OkC (sols)) else (((v_mismatchAt depth) a) b))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) f) f2)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols2) depth) x) x2)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCheck.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) f) f2)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols2) depth) x) x2)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) f) f2)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols2) depth) x) x2)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCheck.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) f) f2)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols2) depth) x) x2)))
   | _ -> failwith "DT: impossible branch"
 ))
 # 232 "Vuna/Compiler/Core/Conv.vuna"
@@ -453,7 +453,7 @@ and v_convBothFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dCo
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VPi (dtb__251, dtb__252, dtb__253, dtb__254, dtb__255) -> (match b with
-  | Core_dTerm.C_Value_VPi (dtb__256, dtb__257, dtb__258, dtb__259, dtb__260) -> (if (((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__252) dtb__257) then ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__254) dtb__259)) (fun (sols2 : Core_dTerm.t_Sols) -> (let v = ((Core_dEval.v_freshVar dtb__251) depth) in ((((((v_convFuel (fuel - 1)) defs) sols2) (depth + 1)) ((Core_dEval.v_applyClosure dtb__255) v)) ((Core_dEval.v_applyClosure dtb__260) v))))) else (((v_mismatchAt depth) a) b))
+  | Core_dTerm.C_Value_VPi (dtb__256, dtb__257, dtb__258, dtb__259, dtb__260) -> (if (((B_dClass_dEq.v__x61__x61_ B_dClass_dEq.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool) dtb__252) dtb__257) then ((Base_dCheck.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__254) dtb__259)) (fun (sols2 : Core_dTerm.t_Sols) -> (let v = ((Core_dEval.v_freshVar dtb__251) depth) in ((((((v_convFuel (fuel - 1)) defs) sols2) (depth + 1)) ((Core_dEval.v_applyClosure dtb__255) v)) ((Core_dEval.v_applyClosure dtb__260) v))))) else (((v_mismatchAt depth) a) b))
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VLam (dtb__261, dtb__262, dtb__263) -> (match b with
@@ -518,7 +518,7 @@ and v_convBothFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dCo
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VApp (dtb__351, dtb__352) -> (match b with
-  | Core_dTerm.C_Value_VApp (dtb__353, dtb__354) -> (if (if (v_isNatLikeValue a) then (v_isNatLikeValue b) else false) then ((((((((((v_convNatApplied fuel) defs) sols) depth) dtb__351) dtb__352) dtb__353) dtb__354) a) b) else (let _u = (if ((dtp_log_on 3) "Vuna.Compiler.Core.Conv") then (((dtp_log_emit 3) "Vuna.Compiler.Core.Conv") (String.concat "" ["vapp: "; (Core_dEval.v_showValue a); " <> "; (Core_dEval.v_showValue b); " | x="; (Core_dEval.v_showValue dtb__352); " x2="; (Core_dEval.v_showValue dtb__354)])) else 0) in ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__351) dtb__353)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols2) depth) dtb__352) dtb__354)))))
+  | Core_dTerm.C_Value_VApp (dtb__353, dtb__354) -> (if (if (v_isNatLikeValue a) then (v_isNatLikeValue b) else false) then ((((((((((v_convNatApplied fuel) defs) sols) depth) dtb__351) dtb__352) dtb__353) dtb__354) a) b) else (let _u = (if ((dtp_log_on 3) "Vuna.Compiler.Core.Conv") then (((dtp_log_emit 3) "Vuna.Compiler.Core.Conv") (String.concat "" ["vapp: "; (Core_dEval.v_showValue a); " <> "; (Core_dEval.v_showValue b); " | x="; (Core_dEval.v_showValue dtb__352); " x2="; (Core_dEval.v_showValue dtb__354)])) else 0) in ((Base_dCheck.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__351) dtb__353)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols2) depth) dtb__352) dtb__354)))))
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VCase (dtb__355, dtb__356) -> (match b with
@@ -526,7 +526,7 @@ and v_convBothFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dCo
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VIf (dtb__359, dtb__360, dtb__361) -> (match b with
-  | Core_dTerm.C_Value_VIf (dtb__362, dtb__363, dtb__364) -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__359) dtb__362)) (fun (sols2 : Core_dTerm.t_Sols) -> ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols2) depth) (Core_dEval.v_evalClosure dtb__360)) (Core_dEval.v_evalClosure dtb__363))) (fun (sols3 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols3) depth) (Core_dEval.v_evalClosure dtb__361)) (Core_dEval.v_evalClosure dtb__364))))))
+  | Core_dTerm.C_Value_VIf (dtb__362, dtb__363, dtb__364) -> ((Base_dCheck.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) dtb__359) dtb__362)) (fun (sols2 : Core_dTerm.t_Sols) -> ((Base_dCheck.v_bind ((((((v_convFuel (fuel - 1)) defs) sols2) depth) (Core_dEval.v_evalClosure dtb__360)) (Core_dEval.v_evalClosure dtb__363))) (fun (sols3 : Core_dTerm.t_Sols) -> ((((((v_convFuel (fuel - 1)) defs) sols3) depth) (Core_dEval.v_evalClosure dtb__361)) (Core_dEval.v_evalClosure dtb__364))))))
   | _ -> (((v_mismatchAt depth) a) b)
 )
   | Core_dTerm.C_Value_VMeta (dtb__365, dtb__366) -> (((v_mismatchAt depth) a) b)
@@ -551,7 +551,7 @@ and v_convNeutralFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_
 # 390 "Vuna/Compiler/Core/Conv.vuna"
 and v_convSpinesFuel = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (mc2 : Core_dTerm.t_Sols) (mc3 : int) (mc4 : Core_dTerm.t_Value B_dData_dList.t_List) (mc5 : Core_dTerm.t_Value B_dData_dList.t_List) (mc6 : Core_dTerm.t_Value) (mc7 : Core_dTerm.t_Value) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__377, dtb__378) -> (match mc5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__379, dtb__380) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "conv") else ((Base_dCommon.v_bind ((((((v_convFuel (mc0 - 1)) mc1) mc2) mc3) dtb__377) dtb__379)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (mc0 - 1)) mc1) sols2) mc3) dtb__378) dtb__380) mc6) mc7))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__379, dtb__380) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "conv") else ((Base_dCheck.v_bind ((((((v_convFuel (mc0 - 1)) mc1) mc2) mc3) dtb__377) dtb__379)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (mc0 - 1)) mc1) sols2) mc3) dtb__378) dtb__380) mc6) mc7))))
   | _ -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "conv") else (((v_mismatchAt mc3) mc6) mc7))
 )
   | B_dData_dList.C_List_Nil -> (match mc5 with
@@ -563,7 +563,7 @@ and v_convSpinesFuel = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dCo
 # 402 "Vuna/Compiler/Core/Conv.vuna"
 and v_convValueListsFuel = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (mc2 : Core_dTerm.t_Sols) (mc3 : int) (mc4 : Core_dTerm.t_Value B_dData_dList.t_List) (mc5 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__381, dtb__382) -> (match mc5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__383, dtb__384) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "conv") else ((Base_dCommon.v_bind ((((((v_convFuel (mc0 - 1)) mc1) mc2) mc3) dtb__381) dtb__383)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convValueListsFuel (mc0 - 1)) mc1) sols2) mc3) dtb__382) dtb__384))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__383, dtb__384) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "conv") else ((Base_dCheck.v_bind ((((((v_convFuel (mc0 - 1)) mc1) mc2) mc3) dtb__381) dtb__383)) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((v_convValueListsFuel (mc0 - 1)) mc1) sols2) mc3) dtb__382) dtb__384))))
   | _ -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "conv") else (Base_dErrorCatalog_dElab.v_tcErr0NoLoc Base_dErrorCatalog_dElab.C_TcError_TypeMismatchCtorArity))
 )
   | B_dData_dList.C_List_Nil -> (match mc5 with
@@ -589,7 +589,7 @@ and v_convCaseAltsFuel = (fun (mc0 : int) (mc1 : t_StuckPair B_dData_dList.t_Lis
   | _ -> failwith "DT: impossible branch"
 ))
 # 433 "Vuna/Compiler/Core/Conv.vuna"
-and v_convCasePairFuel = (fun (fuel : int) (pairs : t_StuckPair B_dData_dList.t_List) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (scrut : Core_dTerm.t_Value) (alts : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) (scrut2 : Core_dTerm.t_Value) (alts2 : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "conv") else ((Base_dCommon.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) scrut) scrut2)) (fun (sols2 : Core_dTerm.t_Sols) -> (((((((v_convCaseAltsFuel (fuel - 1)) pairs) defs) sols2) depth) alts) alts2)))))
+and v_convCasePairFuel = (fun (fuel : int) (pairs : t_StuckPair B_dData_dList.t_List) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (scrut : Core_dTerm.t_Value) (alts : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) (scrut2 : Core_dTerm.t_Value) (alts2 : Core_dTerm.t_VCaseAlt B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "conv") else ((Base_dCheck.v_bind ((((((v_convFuel (fuel - 1)) defs) sols) depth) scrut) scrut2)) (fun (sols2 : Core_dTerm.t_Sols) -> (((((((v_convCaseAltsFuel (fuel - 1)) pairs) defs) sols2) depth) alts) alts2)))))
 # 442 "Vuna/Compiler/Core/Conv.vuna"
 and v_convOneAltFuel = (fun (fuel : int) (pairs : t_StuckPair B_dData_dList.t_List) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (a : Core_dTerm.t_VCaseAlt) (b : Core_dTerm.t_VCaseAlt) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "conv") else (let bs = (a).Core_dTerm.f_VCaseAlt_vCaseAltBinders in (let n = (B_dData_dList.v_length bs) in (let args = (((Core_dEval.v_argValsAt bs) depth) 0) in (((((((v_convBranchFuel (fuel - 1)) pairs) defs) sols) (depth + n)) ((Core_dEval.v_applyClosureBinder (a).Core_dTerm.f_VCaseAlt_vCaseAltClosure) args)) ((Core_dEval.v_applyClosureBinder (b).Core_dTerm.f_VCaseAlt_vCaseAltClosure) args)))))))
 # 518 "Vuna/Compiler/Core/Conv.vuna"
@@ -671,7 +671,7 @@ and v_convBranchFuel = (fun (fuel : int) (pairs : t_StuckPair B_dData_dList.t_Li
 and v_solveMetaHoLegacyFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (m : int) (sp : Core_dTerm.t_Value B_dData_dList.t_List) (rhs : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "conv") else (match rhs with
   | Core_dTerm.C_Value_VMeta (dtb__479, dtb__480) -> (match ((Core_dTerm.v_solsLookup dtb__479) sols) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__481) -> ((((((v_convFuel (fuel - 1)) defs) sols) depth) ((Core_dEval.v_applySpine (Core_dTerm.C_Value_VMeta (m, sp))) B_dData_dList.C_List_Nil)) ((Core_dEval.v_applySpine dtb__481) dtb__480))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if (m = dtb__479) then ((((((((v_convSpinesFuel (fuel - 1)) defs) sols) depth) sp) dtb__480) (Core_dTerm.C_Value_VMeta (m, sp))) rhs) else ((Base_dCommon.v_bind (((((((v_solveMetaFuel (fuel - 1)) defs) sols) depth) m) B_dData_dList.C_List_Nil) (Core_dTerm.C_Value_VMeta (dtb__479, B_dData_dList.C_List_Nil)))) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (fuel - 1)) defs) sols2) depth) sp) dtb__480) (Core_dTerm.C_Value_VMeta (m, sp))) rhs))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if (m = dtb__479) then ((((((((v_convSpinesFuel (fuel - 1)) defs) sols) depth) sp) dtb__480) (Core_dTerm.C_Value_VMeta (m, sp))) rhs) else ((Base_dCheck.v_bind (((((((v_solveMetaFuel (fuel - 1)) defs) sols) depth) m) B_dData_dList.C_List_Nil) (Core_dTerm.C_Value_VMeta (dtb__479, B_dData_dList.C_List_Nil)))) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (fuel - 1)) defs) sols2) depth) sp) dtb__480) (Core_dTerm.C_Value_VMeta (m, sp))) rhs))))
   | _ -> failwith "DT: impossible branch"
 )
   | Core_dTerm.C_Value_VNeutral (dtb__482) -> (match dtb__482 with
@@ -696,7 +696,7 @@ and v_solveMetaHoLegacyFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Te
 )))
 # 876 "Vuna/Compiler/Core/Conv.vuna"
 and v_solveMetaHeadLegacyFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dContainer_dHashMap.t_HashMap) (sols : Core_dTerm.t_Sols) (depth : int) (m : int) (sp : Core_dTerm.t_Value B_dData_dList.t_List) (whole : Core_dTerm.t_Value) (headVal : Core_dTerm.t_Value) (args : Core_dTerm.t_Value B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "conv") else (if ((B_dData_dList.v_length args) >= (B_dData_dList.v_length sp)) then (let extra = (bi_natSub (B_dData_dList.v_length args) (B_dData_dList.v_length sp)) in (match ((v_splitAtVals extra) args) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__516; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__517 } -> ((Base_dCommon.v_bind (((((((v_solveMetaFuel (fuel - 1)) defs) sols) depth) m) B_dData_dList.C_List_Nil) ((Core_dEval.v_applySpine headVal) dtb__516))) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (fuel - 1)) defs) sols2) depth) sp) dtb__517) (Core_dTerm.C_Value_VMeta (m, sp))) whole)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__516; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__517 } -> ((Base_dCheck.v_bind (((((((v_solveMetaFuel (fuel - 1)) defs) sols) depth) m) B_dData_dList.C_List_Nil) ((Core_dEval.v_applySpine headVal) dtb__516))) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (fuel - 1)) defs) sols2) depth) sp) dtb__517) (Core_dTerm.C_Value_VMeta (m, sp))) whole)))
   | _ -> failwith "DT: impossible branch"
 )) else ((Base_dErrorCatalog_dElab.v_tcErr1NoLoc (Base_dErrorCatalog_dElab.C_TcError_CannotSolveHigherOrder ((string_of_int m)))) (string_of_int m)))))
 # 888 "Vuna/Compiler/Core/Conv.vuna"
@@ -717,7 +717,7 @@ and v_solveMetaFuel = (fun (fuel : int) (defs : (string, Core_dTerm.t_Term) B_dC
   | _ -> (match rhs with
   | Core_dTerm.C_Value_VMeta (dtb__522, dtb__523) -> (if (dtb__522 = m) then ((((((((v_convSpinesFuel (fuel - 1)) defs) sols) depth) sp) dtb__523) (Core_dTerm.C_Value_VMeta (m, sp))) rhs) else (match ((Core_dTerm.v_solsLookup dtb__522) sols) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__524) -> (((((((v_solveMetaFuel (fuel - 1)) defs) sols) depth) m) sp) ((Core_dEval.v_applySpine dtb__524) dtb__523))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCommon.v_bind (((((((v_solveMetaFuel (fuel - 1)) defs) sols) depth) m) B_dData_dList.C_List_Nil) (Core_dTerm.C_Value_VMeta (dtb__522, B_dData_dList.C_List_Nil)))) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (fuel - 1)) defs) sols2) depth) sp) dtb__523) (Core_dTerm.C_Value_VMeta (m, sp))) rhs)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCheck.v_bind (((((((v_solveMetaFuel (fuel - 1)) defs) sols) depth) m) B_dData_dList.C_List_Nil) (Core_dTerm.C_Value_VMeta (dtb__522, B_dData_dList.C_List_Nil)))) (fun (sols2 : Core_dTerm.t_Sols) -> ((((((((v_convSpinesFuel (fuel - 1)) defs) sols2) depth) sp) dtb__523) (Core_dTerm.C_Value_VMeta (m, sp))) rhs)))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> (((((((v_solveMetaPattern (fuel - 1)) defs) sols) depth) m) sp) rhs)

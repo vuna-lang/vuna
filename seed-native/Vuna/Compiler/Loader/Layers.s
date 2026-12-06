@@ -541,7 +541,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_importAllowed:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L34:
   cmp qword ptr [rbp-48], 0
   jne .L39
@@ -1296,7 +1296,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_checkImports:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L74:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
@@ -1420,7 +1420,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_checkImports:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L81:
   call rt_trap_impossible
   .L82:

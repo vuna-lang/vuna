@@ -8693,7 +8693,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_derivingsForGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L241:
   cmp qword ptr [rbp-80], 0
   jne .L246
@@ -8885,7 +8885,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_collectDerivings_lam259:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8955,7 +8955,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_collectDerivings_lam267:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9117,7 +9117,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_collectDerivings:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L253:
   cmp qword ptr [rbp-72], 5
   jne .L261
@@ -9213,7 +9213,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_collectDerivings:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L261:
   cmp qword ptr [rbp-72], 1
   jne .L269
@@ -9423,5 +9423,5 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_expandDerivings:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

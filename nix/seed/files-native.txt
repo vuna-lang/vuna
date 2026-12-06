@@ -30,7 +30,7 @@ Base/Effect/Host.s
 Base/Effect/Process.s
 Base/Effect/Tty.s
 Main.s
-Vuna/Compiler/Base/Common.s
+Vuna/Compiler/Base/Check.s
 Vuna/Compiler/Base/CompilerObs.s
 Vuna/Compiler/Base/Diagnostic.s
 Vuna/Compiler/Base/Diagnostic/Codec.s

@@ -4244,7 +4244,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_memberProofAtLabel:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L328:
   mov rax, [rbp-16]
   sub rax, 1
@@ -4302,7 +4302,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_memberProofAtLabel:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L326:
   lea rax, [rip + .Llit_4]
   mov qword ptr [rbp-264], rax
@@ -11357,7 +11357,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_tryViaArgs:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L820:
   call rt_trap_impossible
   .L821:
@@ -14734,7 +14734,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeEqTy:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1003:
   cmp qword ptr [rbp-96], 0
   jne .L1006
@@ -15373,7 +15373,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Dict_x46_specializeCmpTy:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L1025:
   cmp qword ptr [rbp-96], 0
   jne .L1028

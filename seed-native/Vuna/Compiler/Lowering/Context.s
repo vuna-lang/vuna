@@ -3934,7 +3934,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Context_x46_eraseDefsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L283:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
@@ -4158,7 +4158,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Context_x46_eraseDefs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Lowering_x46_Context_x46_runtimeDefsOf_lam292
 vuna_Vuna_x46_Compiler_x46_Lowering_x46_Context_x46_runtimeDefsOf_lam292:
   push rbp
@@ -6616,5 +6616,5 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_Context_x46_mkLwEnv:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

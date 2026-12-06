@@ -45,7 +45,7 @@ Base/Effect/Host.ml
 Base/Effect/Process.ml
 Base/Effect/Tty.ml
 Main.ml
-Vuna/Compiler/Base/Common.ml
+Vuna/Compiler/Base/Check.ml
 Vuna/Compiler/Base/CompilerObs.ml
 Vuna/Compiler/Base/Diagnostic.ml
 Vuna/Compiler/Base/Diagnostic/Codec.ml

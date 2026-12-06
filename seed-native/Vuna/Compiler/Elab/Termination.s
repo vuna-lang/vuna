@@ -3914,7 +3914,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_collectMeasure:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L205:
   cmp qword ptr [rbp-88], 0
   jne .L208
@@ -5695,7 +5695,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_checkSccsWith:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L316:
   call rt_trap_impossible
   .L317:

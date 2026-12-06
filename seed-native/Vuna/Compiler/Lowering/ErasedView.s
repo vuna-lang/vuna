@@ -310,7 +310,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam44:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -368,7 +368,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam43:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -618,7 +618,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam51:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L53:
   mov rsp, rbp
   pop rbp
@@ -881,7 +881,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam68:
   mov qword ptr [rbp-88], 0
   mov rsi, rax
   mov qword ptr [rbp-104], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -967,7 +967,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam72:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -1393,7 +1393,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L41:
   cmp rbx, 5
   jne .L46
@@ -1485,7 +1485,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L46:
   cmp rbx, 6
   jne .L49
@@ -1546,7 +1546,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L49:
   cmp rbx, 7
   jne .L55
@@ -1658,7 +1658,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L59:
   cmp rbx, 10
   jne .L62
@@ -1719,7 +1719,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L62:
   cmp rbx, 11
   jne .L65
@@ -1807,7 +1807,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L65:
   cmp rbx, 9
   jne .L70
@@ -1856,7 +1856,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L70:
   cmp rbx, 4
   jne .L74
@@ -2142,7 +2142,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseAlts_lam83:
   mov qword ptr [rbp-64], 0
   mov rsi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2248,7 +2248,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseAlts:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L81:
   cmp qword ptr [rbp-48], 0
   jne .L85
@@ -2395,7 +2395,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseCtorArgs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseArgs_lam96
 vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseArgs_lam96:
   push rbp
@@ -2571,7 +2571,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseArgs_lam97:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -2640,7 +2640,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L94:
   mov qword ptr [rbp-104], rbx
   mov rax, [rbp-24]
@@ -2689,7 +2689,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L92:
   cmp qword ptr [rbp-48], 0
   jne .L99
@@ -2789,7 +2789,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn_lam122:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3122,7 +3122,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L120:
   cmp qword ptr [rbp-40], 5
   jne .L124
@@ -3214,7 +3214,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L126:
   cmp qword ptr [rbp-40], 7
   jne .L131
@@ -3348,7 +3348,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L141:
   cmp qword ptr [rbp-40], 4
   jne .L144
@@ -3519,7 +3519,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedArgs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L151:
   cmp qword ptr [rbp-40], 0
   jne .L156
@@ -3666,7 +3666,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedAlts:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L159:
   cmp qword ptr [rbp-40], 0
   jne .L162
@@ -3751,7 +3751,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTerm_lam165:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -3783,5 +3783,5 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTerm:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

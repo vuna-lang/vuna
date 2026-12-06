@@ -1022,7 +1022,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyIdxListGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L68:
   mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyErr]
   .L69:
@@ -6899,7 +6899,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchVerdict:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchReachable_lam450
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchReachable_lam450:
   push rbp
@@ -6946,7 +6946,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchReachable:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_firstColumnCoverGo_lam454
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_firstColumnCoverGo_lam454:
   push rbp
@@ -7154,7 +7154,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_firstColumnCoverGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L452:
   cmp qword ptr [rbp-72], 0
   jne .L457
@@ -8935,7 +8935,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_missingCtors_lam610:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L611:
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -9056,7 +9056,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_missingCtors:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L606:
   cmp qword ptr [rbp-64], 0
   jne .L614
@@ -9176,7 +9176,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCovered:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCoverage
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCoverage:
   push rbp
@@ -9371,7 +9371,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCaseDone:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Common_x46_bind
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
   .L623:
   mov rsp, rbp
   pop rbp
