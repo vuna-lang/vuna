@@ -105,6 +105,12 @@ for pkg in $PACKAGES; do
     report "$pkg：导出面没进入口闭包（检查 loader 的 [export].modules 额外根，或把只服务 dev 的模块移出 [export]）"
   fi
 
+  # 内建模块按包只应注入一次；lib/ 与 app/ 根各注入一次会让接口出现重复的 ModuleState。
+  if grep -q 'closure-builtin-dup' "$work/stderr"; then
+    grep 'closure-builtin-dup' "$work/stderr" >&2
+    report "$pkg：内建模块在闭包里出现多次（检查 Scan.appendBuiltinClosureMods）"
+  fi
+
   passes=$(grep -c 'collectSigs-done' "$work/stderr" || true)
   [ "$passes" = "1" ] || report "$pkg：collectSigs-done=$passes（应为 1）"
 
