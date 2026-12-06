@@ -18,6 +18,7 @@ import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Toolkit.Doc.Comments
 import Vuna.Toolkit.Doc.Types
+import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.FixityCache
 import Vuna.Toolkit.Index.Types
 import Vuna.Toolkit.TypeRender
@@ -96,7 +97,12 @@ packageSources pkg =
     libFiles <- if hasLib then collectVuna "${pkg.indexPackageDir}/lib" else pure []
     hasApp <- if pkg.indexPackageScanApp then dirExists "${pkg.indexPackageDir}/app" else pure False
     appFiles <- if hasApp then collectVuna "${pkg.indexPackageDir}/app" else pure []
-    pure (append libFiles appFiles)
+    builtinFiles <-
+      if pkg.indexPackageName == "vuna-base" then
+        missingBuiltinModulePaths pkg.indexPackageDir
+      else
+        pure []
+    pure (append builtinFiles (append libFiles appFiles))
 
 -- | 内部：包列表按规范化目录去重（保留首个），同时返回已见目录集合。
 dedupePackages : List String -> List Package -> (List String, List Package)
@@ -524,48 +530,45 @@ record Built where
 indexOne : Member nFs FsOp r => FixityEnv -> String -> String -> String -> Check PackageContext -> Eff r (FixityEnv, Check Built)
 indexOne env dir pkgName path ctxR =
   do
-    exists <- fsFileExists path
-    if exists then
-      indexOneExisting env dir pkgName path ctxR
-    else
-      pure (env, err "${path}: no such file")
+    sourceR <- readSourceOf pkgName path
+    case sourceR of
+      Nothing => pure (env, err "${path}: no such file")
+      Just source => indexOneSource env dir pkgName path ctxR source
 
--- | 内部：`indexOne` 的文件存在分支——读源码、按已解析上下文取本文件可见 fixity 并重排，
+-- | 内部：`indexOne` 的源文件分支——按已解析上下文取本文件可见 fixity 并重排，
 -- 再抽模块名、模块 doc、符号与引用。
-indexOneExisting : Member nFs FsOp r => FixityEnv -> String -> String -> String -> Check PackageContext -> Eff r (FixityEnv, Check Built)
-indexOneExisting env dir pkgName path ctxR =
-  do
-    source <- fsReadFile path
-    let
-      bytes = strLength source
-    in case parseSourceDetailed path source of
-      ErrC e => pure (env, err "${path}: ${diagText e}")
-      OkC parsed =>
-        case ctxR of
-          ErrC e => pure (env, err "${path}: cannot load package fixity context: ${diagText e}")
-          OkC ctx =>
-            do
-              looked <- fixitiesForCtx env ctx path parsed.parsedFile
-              let
-                env2 = firstOf looked
-              in case secondOf looked of
-                ErrC e => pure (env2, err "${path}: cannot load package fixity context: ${diagText e}")
-                OkC programFixities =>
-                  case parsed.parsedFile of
-                    -- 必须按**程序级** fixity 重排（本文件声明 ++ import 闭包，
-                    -- 本地优先）。只用本地声明会让用到 `+`/`==`/`::` 的文件报 unknown fixity，
-                    -- 然后被当错误跳过 → `vuna-dev map` 静默漏模块。
-                    SourceFile srcHdr _imports fx _ decls0 _ _ _ =>
-                      case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
-                        ErrC e => pure (env2, err "${path}: ${diagText e}")
-                        OkC decls =>
-                          let
-                            sMod = moduleNameOf dir path srcHdr
-                            table = docTableOf srcHdr decls parsed.parsedComments
-                            info = ModuleInfo sMod pkgName path bytes (length decls) (docTableModuleDoc table)
-                            syms = symbolsOfModule sMod decls table
-                            refs = refsInDecls sMod decls
-                          in pure (env2, OkC (Built [info] syms refs))
+indexOneSource : Member nFs FsOp r => FixityEnv -> String -> String -> String -> Check PackageContext -> String -> Eff r (FixityEnv, Check Built)
+indexOneSource env dir pkgName path ctxR source =
+  let
+    bytes = strLength source
+  in case parseSourceDetailed path source of
+    ErrC e => pure (env, err "${path}: ${diagText e}")
+    OkC parsed =>
+      case ctxR of
+        ErrC e => pure (env, err "${path}: cannot load package fixity context: ${diagText e}")
+        OkC ctx =>
+          do
+            looked <- fixitiesForCtx env ctx path parsed.parsedFile
+            let
+              env2 = firstOf looked
+            in case secondOf looked of
+              ErrC e => pure (env2, err "${path}: cannot load package fixity context: ${diagText e}")
+              OkC programFixities =>
+                case parsed.parsedFile of
+                  -- 必须按**程序级** fixity 重排（本文件声明 ++ import 闭包，
+                  -- 本地优先）。只用本地声明会让用到 `+`/`==`/`::` 的文件报 unknown fixity，
+                  -- 然后被当错误跳过 → `vuna-dev map` 静默漏模块。
+                  SourceFile srcHdr _imports fx _ decls0 _ _ _ =>
+                    case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
+                      ErrC e => pure (env2, err "${path}: ${diagText e}")
+                      OkC decls =>
+                        let
+                          sMod = moduleNameOf dir path srcHdr
+                          table = docTableOf srcHdr decls parsed.parsedComments
+                          info = ModuleInfo sMod pkgName path bytes (length decls) (docTableModuleDoc table)
+                          syms = symbolsOfModule sMod decls table
+                          refs = refsInDecls sMod decls
+                        in pure (env2, OkC (Built [info] syms refs))
 
 -- | 跨文件的累积器：模块表、符号表、引用表都倒序累积，最后统一 `reverse`。
 record Acc where
@@ -669,22 +672,17 @@ chunkIndexFilesGo size fuel xs start =
 indexUnitOf : Member nFs FsOp r => Int -> String -> String -> Check PackageContext -> (Int, List String) -> Eff r IndexUnit
 indexUnitOf pkgIndex dir pkgName ctxR chunk =
   do
-    weight <- sumFileSizes (secondOf chunk)
+    weight <- sumFileSizes pkgName (secondOf chunk)
     pure (IndexUnit pkgIndex (firstOf chunk) dir pkgName (secondOf chunk) ctxR weight)
 
 -- | 内部：一组源文件的字节数之和（只影响装箱权重）。
-sumFileSizes : Member nFs FsOp r => List String -> Eff r Int
-sumFileSizes [] = pure 0
-sumFileSizes (path :: rest) =
+sumFileSizes : Member nFs FsOp r => String -> List String -> Eff r Int
+sumFileSizes _ [] = pure 0
+sumFileSizes pkgName (path :: rest) =
   do
-    more <- sumFileSizes rest
-    sizeR <- fsFileSize path
-    let
-      size =
-        case sizeR of
-          Just n => natToInt n
-          Nothing => 0
-    in pure (size + more)
+    more <- sumFileSizes pkgName rest
+    size <- sourceSizeOf pkgName path
+    pure (size + more)
 
 emptyIndexBins : Int -> List IndexBin
 emptyIndexBins n = if n <= 0 then [] else IndexBin 0 [] :: emptyIndexBins (n - 1)

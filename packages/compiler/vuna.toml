@@ -12,6 +12,7 @@ name = "vuna-compiler"
 
 [export]
 modules = [
+  "Vuna.Compiler.Builtin",
   "Vuna.Compiler.Core.Canonical",
   "Vuna.Compiler.Core.Conv",
   "Vuna.Compiler.Core.Eval",

@@ -17,6 +17,7 @@ import Vuna.Compiler.Loader.Fixity
 import Vuna.Toolkit.Doc.Comments
 import Vuna.Toolkit.Doc.Types
 import Vuna.Toolkit.FixityCache
+import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.TypeRender
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
@@ -172,27 +173,17 @@ resolveDocTargetsGo (p :: rest) cache acc =
   in case lookupDocContext dir cache of
     Just ctxR =>
       do
-        size <- docFileSize p.docPendingPath
+        size <- sourceSizeOf p.docPendingPackage p.docPendingPath
         resolveDocTargetsGo rest cache (mkDocTarget p ctxR size :: acc)
     Nothing =>
       do
         ctxR <- contextForFile p.docPendingPath
-        size <- docFileSize p.docPendingPath
+        size <- sourceSizeOf p.docPendingPackage p.docPendingPath
         resolveDocTargetsGo rest ((dir, ctxR) :: cache) (mkDocTarget p ctxR size :: acc)
 
 lookupDocContext : String -> List (String, Check PackageContext) -> Maybe (Check PackageContext)
 lookupDocContext _ [] = Nothing
 lookupDocContext key ((k, v) :: rest) = if k == key then Just v else lookupDocContext key rest
-
-docFileSize : Member nFs FsOp r => String -> Eff r Int
-docFileSize path =
-  do
-    sizeR <- fsFileSize path
-    pure (
-        case sizeR of
-          Just n => natToInt n
-          Nothing => 0
-      )
 
 mkDocTarget : DocPending -> Check PackageContext -> Int -> BuildTarget
 mkDocTarget p ctxR size =
@@ -308,10 +299,10 @@ docUnitGo (t :: rest) env acc =
 docTargetBuild : BuildTarget -> FixityEnv -> Eff [FsOp] (FixityEnv, Check DocModule)
 docTargetBuild t env =
   do
-    textR <- readText t.docTargetPath
-    case textR of
-      ErrC e => pure (env, ErrC e)
-      OkC source =>
+    sourceR <- readSourceOf t.docTargetPackage t.docTargetPath
+    case sourceR of
+      Nothing => pure (env, err "${t.docTargetPath}: no such file")
+      Just source =>
         case parseSourceDetailed t.docTargetPath source of
           ErrC e => pure (env, err "${t.docTargetPath}: ${diagText e}")
           OkC parsed =>
