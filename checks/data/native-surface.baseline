@@ -95,6 +95,16 @@ fiberAlloc0Label 8
 fiberAlloc1Label 8
 fiberCountLabel 8
 fiberDoneLabel 8
+fiberH1Label 48
+fiberH2Label 48
+fiberHaccLabel 8
+fiberHallocLabel 8
+fiberHandlersLabel 8
+fiberHdoneLabel 8
+fiberHopFrameLabel 8
+fiberHopKeyLabel 8
+fiberHopValLabel 8
+fiberHresumeLabel 8
 fiberItersLabel 8
 fiberMainLabel 48
 fiberOpLabel 8
