@@ -115,7 +115,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxKey:
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -154,22 +154,14 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache:
   mov rax, rdx
   jmp .L6
   .L5:
-  call rt_alloc16
-  mov qword ptr [rbp-96], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   .L6:
   jmp .L4
   .L3:
   cmp qword ptr [rbp-40], 0
   jne .L7
   .L3x:
-  call rt_alloc16
-  mov qword ptr [rbp-104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L8
   .L7:
   call rt_trap_impossible

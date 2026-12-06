@@ -25,7 +25,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo:
   push r12
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-16], 0
@@ -69,11 +69,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo:
   mov qword ptr [rbp-80], 0
   jmp .L6
   .L5:
-  call rt_alloc16
-  mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   .L6:
   jmp .L4
   .L3:
@@ -98,12 +94,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_runtimeIndexGo:
   cmp qword ptr [rbp-48], 0
   jne .L9
   .L1x:
-  call rt_alloc16
-  mov qword ptr [rbp-96], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-96], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L10
   .L9:
   call rt_trap_impossible
@@ -2152,6 +2143,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseAlts:
   mov rbp, rsp
   sub rsp, 192
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -2253,24 +2245,19 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseAlts:
   cmp qword ptr [rbp-48], 0
   jne .L85
   .L81x:
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-176], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-176], 0
-  mov qword ptr [rbp-184], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-192], rax
+  mov qword ptr [rbp-184], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-184]
-  mov qword ptr [rbp-184], 0
-  mov rdx, [rbp-192]
+  mov rax, [rbp-176]
+  mov qword ptr [rbp-176], 0
+  mov rdx, [rbp-184]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-192], 0
+  mov qword ptr [rbp-184], 0
   jmp .L86
   .L85:
   call rt_trap_impossible
@@ -2581,9 +2568,8 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 176
+  sub rsp, 160
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-176], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -2694,24 +2680,19 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseArgs:
   cmp qword ptr [rbp-48], 0
   jne .L99
   .L92x:
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-152], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-152], 0
-  mov qword ptr [rbp-160], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-160], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-160]
-  mov qword ptr [rbp-160], 0
-  mov rdx, [rbp-168]
+  mov rax, [rbp-152]
+  mov qword ptr [rbp-152], 0
+  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-168], 0
+  mov qword ptr [rbp-160], 0
   jmp .L100
   .L99:
   call rt_trap_impossible
@@ -3722,32 +3703,29 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTerm_lam165:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rsi
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  mov rax, rsi
   mov qword ptr [rbp-32], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
+  mov rdi, [rbp-24]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   call rt_alloc32
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   lea rax, [rip + vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTerm_lam166]
-  mov rdx, [rbp-56]
+  mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
+  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-56]
+  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-48]
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-40]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
@@ -3765,21 +3743,18 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTerm:
   .L164:
   mov rax, 0
   mov qword ptr [rbp-24], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-32], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
-  mov rsi, [rbp-40]
+  mov rsi, [rbp-32]
   mov rdx, rax
   call vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTerm_lam165_1]
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-56]
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-48]
   mov rsi, rax
   mov rsp, rbp
   pop rbp

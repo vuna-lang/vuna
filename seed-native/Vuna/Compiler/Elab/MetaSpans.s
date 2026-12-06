@@ -52,9 +52,8 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_MetaSpans_x46_lookupMeta:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -111,12 +110,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_MetaSpans_x46_lookupMeta:
   cmp qword ptr [rbp-40], 0
   jne .L6
   .L2x:
-  call rt_alloc16
-  mov qword ptr [rbp-104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-104], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L7
   .L6:
   call rt_trap_impossible

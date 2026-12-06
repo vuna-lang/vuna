@@ -150,9 +150,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_step:
 vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse:
   push rbp
   mov rbp, rsp
-  sub rsp, 240
+  sub rsp, 224
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-240], 0
   mov qword ptr [rbp-144], 0
   mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], rdi
@@ -311,24 +310,19 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_traverse:
   cmp qword ptr [rbp-40], 0
   jne .L27
   .L15x:
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-216], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-216], 0
-  mov qword ptr [rbp-224], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-232], rax
+  mov qword ptr [rbp-224], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-224]
-  mov qword ptr [rbp-224], 0
-  mov rdx, [rbp-232]
+  mov rax, [rbp-216]
+  mov qword ptr [rbp-216], 0
+  mov rdx, [rbp-224]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-232], 0
+  mov qword ptr [rbp-224], 0
   jmp .L28
   .L27:
   call rt_trap_impossible

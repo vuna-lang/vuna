@@ -2116,7 +2116,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 1696
+  sub rsp, 304
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L417:
@@ -2124,58 +2124,38 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   mov rbx, [rdx]
   cmp rbx, 206
   jne .L418
-  call rt_alloc16
-  mov qword ptr [rbp-40], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L419
   .L418:
   cmp rbx, 205
   jne .L420
   .L418x:
-  call rt_alloc16
-  mov qword ptr [rbp-48], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L421
   .L420:
   cmp rbx, 204
   jne .L422
   .L420x:
-  call rt_alloc16
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L423
   .L422:
   cmp rbx, 203
   jne .L424
   .L422x:
-  call rt_alloc16
-  mov qword ptr [rbp-64], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L425
   .L424:
   cmp rbx, 202
   jne .L426
   .L424x:
-  call rt_alloc16
-  mov qword ptr [rbp-72], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L427
   .L426:
   cmp rbx, 201
   jne .L428
   .L426x:
   call rt_alloc16
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2184,48 +2164,32 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 200
   jne .L430
   .L428x:
-  call rt_alloc16
-  mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L431
   .L430:
   cmp rbx, 199
   jne .L432
   .L430x:
-  call rt_alloc16
-  mov qword ptr [rbp-96], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L433
   .L432:
   cmp rbx, 198
   jne .L434
   .L432x:
-  call rt_alloc16
-  mov qword ptr [rbp-104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L435
   .L434:
   cmp rbx, 197
   jne .L436
   .L434x:
-  call rt_alloc16
-  mov qword ptr [rbp-112], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L437
   .L436:
   cmp rbx, 196
   jne .L438
   .L436x:
   call rt_alloc16
-  mov qword ptr [rbp-120], rax
+  mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2234,128 +2198,80 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 195
   jne .L440
   .L438x:
-  call rt_alloc16
-  mov qword ptr [rbp-128], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L441
   .L440:
   cmp rbx, 194
   jne .L442
   .L440x:
-  call rt_alloc16
-  mov qword ptr [rbp-136], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L443
   .L442:
   cmp rbx, 193
   jne .L444
   .L442x:
-  call rt_alloc16
-  mov qword ptr [rbp-144], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L445
   .L444:
   cmp rbx, 192
   jne .L446
   .L444x:
-  call rt_alloc16
-  mov qword ptr [rbp-152], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L447
   .L446:
   cmp rbx, 191
   jne .L448
   .L446x:
-  call rt_alloc16
-  mov qword ptr [rbp-160], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L449
   .L448:
   cmp rbx, 190
   jne .L450
   .L448x:
-  call rt_alloc16
-  mov qword ptr [rbp-168], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L451
   .L450:
   cmp rbx, 189
   jne .L452
   .L450x:
-  call rt_alloc16
-  mov qword ptr [rbp-176], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L453
   .L452:
   cmp rbx, 188
   jne .L454
   .L452x:
-  call rt_alloc16
-  mov qword ptr [rbp-184], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L455
   .L454:
   cmp rbx, 187
   jne .L456
   .L454x:
-  call rt_alloc16
-  mov qword ptr [rbp-192], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L457
   .L456:
   cmp rbx, 186
   jne .L458
   .L456x:
-  call rt_alloc16
-  mov qword ptr [rbp-200], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L459
   .L458:
   cmp rbx, 185
   jne .L460
   .L458x:
-  call rt_alloc16
-  mov qword ptr [rbp-208], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L461
   .L460:
   cmp rbx, 184
   jne .L462
   .L460x:
-  call rt_alloc16
-  mov qword ptr [rbp-216], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L463
   .L462:
   cmp rbx, 183
   jne .L464
   .L462x:
   call rt_alloc16
-  mov qword ptr [rbp-224], rax
+  mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2365,7 +2281,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L466
   .L464x:
   call rt_alloc16
-  mov qword ptr [rbp-232], rax
+  mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2375,7 +2291,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L468
   .L466x:
   call rt_alloc16
-  mov qword ptr [rbp-240], rax
+  mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2385,7 +2301,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L470
   .L468x:
   call rt_alloc16
-  mov qword ptr [rbp-248], rax
+  mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2395,7 +2311,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L472
   .L470x:
   call rt_alloc16
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2405,7 +2321,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L474
   .L472x:
   call rt_alloc16
-  mov qword ptr [rbp-264], rax
+  mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2415,7 +2331,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L476
   .L474x:
   call rt_alloc16
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2425,7 +2341,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L478
   .L476x:
   call rt_alloc16
-  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2435,7 +2351,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L480
   .L478x:
   call rt_alloc16
-  mov qword ptr [rbp-288], rax
+  mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2445,7 +2361,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L482
   .L480x:
   call rt_alloc16
-  mov qword ptr [rbp-296], rax
+  mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2455,7 +2371,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L484
   .L482x:
   call rt_alloc16
-  mov qword ptr [rbp-304], rax
+  mov qword ptr [rbp-136], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2465,7 +2381,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L486
   .L484x:
   call rt_alloc16
-  mov qword ptr [rbp-312], rax
+  mov qword ptr [rbp-144], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2475,7 +2391,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L488
   .L486x:
   call rt_alloc16
-  mov qword ptr [rbp-320], rax
+  mov qword ptr [rbp-152], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2485,7 +2401,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L490
   .L488x:
   call rt_alloc16
-  mov qword ptr [rbp-328], rax
+  mov qword ptr [rbp-160], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2494,218 +2410,134 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 169
   jne .L492
   .L490x:
-  call rt_alloc16
-  mov qword ptr [rbp-336], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L493
   .L492:
   cmp rbx, 168
   jne .L494
   .L492x:
-  call rt_alloc16
-  mov qword ptr [rbp-344], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L495
   .L494:
   cmp rbx, 167
   jne .L496
   .L494x:
-  call rt_alloc16
-  mov qword ptr [rbp-352], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L497
   .L496:
   cmp rbx, 166
   jne .L498
   .L496x:
-  call rt_alloc16
-  mov qword ptr [rbp-360], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L499
   .L498:
   cmp rbx, 165
   jne .L500
   .L498x:
-  call rt_alloc16
-  mov qword ptr [rbp-368], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L501
   .L500:
   cmp rbx, 164
   jne .L502
   .L500x:
-  call rt_alloc16
-  mov qword ptr [rbp-376], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L503
   .L502:
   cmp rbx, 163
   jne .L504
   .L502x:
-  call rt_alloc16
-  mov qword ptr [rbp-384], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L505
   .L504:
   cmp rbx, 162
   jne .L506
   .L504x:
-  call rt_alloc16
-  mov qword ptr [rbp-392], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L507
   .L506:
   cmp rbx, 161
   jne .L508
   .L506x:
-  call rt_alloc16
-  mov qword ptr [rbp-400], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L509
   .L508:
   cmp rbx, 160
   jne .L510
   .L508x:
-  call rt_alloc16
-  mov qword ptr [rbp-408], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L511
   .L510:
   cmp rbx, 159
   jne .L512
   .L510x:
-  call rt_alloc16
-  mov qword ptr [rbp-416], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L513
   .L512:
   cmp rbx, 158
   jne .L514
   .L512x:
-  call rt_alloc16
-  mov qword ptr [rbp-424], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L515
   .L514:
   cmp rbx, 157
   jne .L516
   .L514x:
-  call rt_alloc16
-  mov qword ptr [rbp-432], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L517
   .L516:
   cmp rbx, 156
   jne .L518
   .L516x:
-  call rt_alloc16
-  mov qword ptr [rbp-440], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L519
   .L518:
   cmp rbx, 155
   jne .L520
   .L518x:
-  call rt_alloc16
-  mov qword ptr [rbp-448], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L521
   .L520:
   cmp rbx, 154
   jne .L522
   .L520x:
-  call rt_alloc16
-  mov qword ptr [rbp-456], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L523
   .L522:
   cmp rbx, 153
   jne .L524
   .L522x:
-  call rt_alloc16
-  mov qword ptr [rbp-464], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L525
   .L524:
   cmp rbx, 152
   jne .L526
   .L524x:
-  call rt_alloc16
-  mov qword ptr [rbp-472], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L527
   .L526:
   cmp rbx, 151
   jne .L528
   .L526x:
-  call rt_alloc16
-  mov qword ptr [rbp-480], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L529
   .L528:
   cmp rbx, 150
   jne .L530
   .L528x:
-  call rt_alloc16
-  mov qword ptr [rbp-488], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L531
   .L530:
   cmp rbx, 149
   jne .L532
   .L530x:
-  call rt_alloc16
-  mov qword ptr [rbp-496], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L533
   .L532:
   cmp rbx, 148
   jne .L534
   .L532x:
   call rt_alloc16
-  mov qword ptr [rbp-504], rax
+  mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2715,7 +2547,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L536
   .L534x:
   call rt_alloc16
-  mov qword ptr [rbp-512], rax
+  mov qword ptr [rbp-176], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2725,7 +2557,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L538
   .L536x:
   call rt_alloc16
-  mov qword ptr [rbp-520], rax
+  mov qword ptr [rbp-184], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2735,7 +2567,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L540
   .L538x:
   call rt_alloc16
-  mov qword ptr [rbp-528], rax
+  mov qword ptr [rbp-192], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2745,7 +2577,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L542
   .L540x:
   call rt_alloc16
-  mov qword ptr [rbp-536], rax
+  mov qword ptr [rbp-200], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2755,7 +2587,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L544
   .L542x:
   call rt_alloc16
-  mov qword ptr [rbp-544], rax
+  mov qword ptr [rbp-208], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2765,7 +2597,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L546
   .L544x:
   call rt_alloc16
-  mov qword ptr [rbp-552], rax
+  mov qword ptr [rbp-216], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2775,7 +2607,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L548
   .L546x:
   call rt_alloc16
-  mov qword ptr [rbp-560], rax
+  mov qword ptr [rbp-224], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2785,7 +2617,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L550
   .L548x:
   call rt_alloc16
-  mov qword ptr [rbp-568], rax
+  mov qword ptr [rbp-232], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2795,7 +2627,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L552
   .L550x:
   call rt_alloc16
-  mov qword ptr [rbp-576], rax
+  mov qword ptr [rbp-240], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -2804,18 +2636,14 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 138
   jne .L554
   .L552x:
-  call rt_alloc16
-  mov qword ptr [rbp-584], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L555
   .L554:
   cmp rbx, 137
   jne .L556
   .L554x:
   call rt_alloc16
-  mov qword ptr [rbp-592], rax
+  mov qword ptr [rbp-248], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, rdx
@@ -2825,7 +2653,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L558
   .L556x:
   call rt_alloc16
-  mov qword ptr [rbp-600], rax
+  mov qword ptr [rbp-256], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, rdx
@@ -2834,258 +2662,158 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 135
   jne .L560
   .L558x:
-  call rt_alloc16
-  mov qword ptr [rbp-608], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L561
   .L560:
   cmp rbx, 134
   jne .L562
   .L560x:
-  call rt_alloc16
-  mov qword ptr [rbp-616], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L563
   .L562:
   cmp rbx, 133
   jne .L564
   .L562x:
-  call rt_alloc16
-  mov qword ptr [rbp-624], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L565
   .L564:
   cmp rbx, 132
   jne .L566
   .L564x:
-  call rt_alloc16
-  mov qword ptr [rbp-632], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L567
   .L566:
   cmp rbx, 131
   jne .L568
   .L566x:
-  call rt_alloc16
-  mov qword ptr [rbp-640], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L569
   .L568:
   cmp rbx, 130
   jne .L570
   .L568x:
-  call rt_alloc16
-  mov qword ptr [rbp-648], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L571
   .L570:
   cmp rbx, 129
   jne .L572
   .L570x:
-  call rt_alloc16
-  mov qword ptr [rbp-656], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L573
   .L572:
   cmp rbx, 128
   jne .L574
   .L572x:
-  call rt_alloc16
-  mov qword ptr [rbp-664], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L575
   .L574:
   cmp rbx, 127
   jne .L576
   .L574x:
-  call rt_alloc16
-  mov qword ptr [rbp-672], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L577
   .L576:
   cmp rbx, 126
   jne .L578
   .L576x:
-  call rt_alloc16
-  mov qword ptr [rbp-680], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L579
   .L578:
   cmp rbx, 125
   jne .L580
   .L578x:
-  call rt_alloc16
-  mov qword ptr [rbp-688], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L581
   .L580:
   cmp rbx, 124
   jne .L582
   .L580x:
-  call rt_alloc16
-  mov qword ptr [rbp-696], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L583
   .L582:
   cmp rbx, 123
   jne .L584
   .L582x:
-  call rt_alloc16
-  mov qword ptr [rbp-704], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L585
   .L584:
   cmp rbx, 122
   jne .L586
   .L584x:
-  call rt_alloc16
-  mov qword ptr [rbp-712], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L587
   .L586:
   cmp rbx, 121
   jne .L588
   .L586x:
-  call rt_alloc16
-  mov qword ptr [rbp-720], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L589
   .L588:
   cmp rbx, 120
   jne .L590
   .L588x:
-  call rt_alloc16
-  mov qword ptr [rbp-728], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L591
   .L590:
   cmp rbx, 119
   jne .L592
   .L590x:
-  call rt_alloc16
-  mov qword ptr [rbp-736], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L593
   .L592:
   cmp rbx, 118
   jne .L594
   .L592x:
-  call rt_alloc16
-  mov qword ptr [rbp-744], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L595
   .L594:
   cmp rbx, 117
   jne .L596
   .L594x:
-  call rt_alloc16
-  mov qword ptr [rbp-752], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L597
   .L596:
   cmp rbx, 116
   jne .L598
   .L596x:
-  call rt_alloc16
-  mov qword ptr [rbp-760], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L599
   .L598:
   cmp rbx, 115
   jne .L600
   .L598x:
-  call rt_alloc16
-  mov qword ptr [rbp-768], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L601
   .L600:
   cmp rbx, 114
   jne .L602
   .L600x:
-  call rt_alloc16
-  mov qword ptr [rbp-776], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L603
   .L602:
   cmp rbx, 113
   jne .L604
   .L602x:
-  call rt_alloc16
-  mov qword ptr [rbp-784], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L605
   .L604:
   cmp rbx, 112
   jne .L606
   .L604x:
-  call rt_alloc16
-  mov qword ptr [rbp-792], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L607
   .L606:
   cmp rbx, 111
   jne .L608
   .L606x:
-  call rt_alloc16
-  mov qword ptr [rbp-800], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L609
   .L608:
   cmp rbx, 110
   jne .L610
   .L608x:
   call rt_alloc16
-  mov qword ptr [rbp-808], rax
+  mov qword ptr [rbp-264], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, rdx
@@ -3095,7 +2823,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L612
   .L610x:
   call rt_alloc16
-  mov qword ptr [rbp-816], rax
+  mov qword ptr [rbp-272], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, rdx
@@ -3104,308 +2832,188 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 108
   jne .L614
   .L612x:
-  call rt_alloc16
-  mov qword ptr [rbp-824], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L615
   .L614:
   cmp rbx, 107
   jne .L616
   .L614x:
-  call rt_alloc16
-  mov qword ptr [rbp-832], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L617
   .L616:
   cmp rbx, 106
   jne .L618
   .L616x:
-  call rt_alloc16
-  mov qword ptr [rbp-840], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L619
   .L618:
   cmp rbx, 105
   jne .L620
   .L618x:
-  call rt_alloc16
-  mov qword ptr [rbp-848], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L621
   .L620:
   cmp rbx, 104
   jne .L622
   .L620x:
-  call rt_alloc16
-  mov qword ptr [rbp-856], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L623
   .L622:
   cmp rbx, 103
   jne .L624
   .L622x:
-  call rt_alloc16
-  mov qword ptr [rbp-864], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L625
   .L624:
   cmp rbx, 102
   jne .L626
   .L624x:
-  call rt_alloc16
-  mov qword ptr [rbp-872], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L627
   .L626:
   cmp rbx, 101
   jne .L628
   .L626x:
-  call rt_alloc16
-  mov qword ptr [rbp-880], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L629
   .L628:
   cmp rbx, 100
   jne .L630
   .L628x:
-  call rt_alloc16
-  mov qword ptr [rbp-888], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L631
   .L630:
   cmp rbx, 99
   jne .L632
   .L630x:
-  call rt_alloc16
-  mov qword ptr [rbp-896], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L633
   .L632:
   cmp rbx, 98
   jne .L634
   .L632x:
-  call rt_alloc16
-  mov qword ptr [rbp-904], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L635
   .L634:
   cmp rbx, 97
   jne .L636
   .L634x:
-  call rt_alloc16
-  mov qword ptr [rbp-912], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L637
   .L636:
   cmp rbx, 96
   jne .L638
   .L636x:
-  call rt_alloc16
-  mov qword ptr [rbp-920], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L639
   .L638:
   cmp rbx, 95
   jne .L640
   .L638x:
-  call rt_alloc16
-  mov qword ptr [rbp-928], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L641
   .L640:
   cmp rbx, 94
   jne .L642
   .L640x:
-  call rt_alloc16
-  mov qword ptr [rbp-936], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L643
   .L642:
   cmp rbx, 93
   jne .L644
   .L642x:
-  call rt_alloc16
-  mov qword ptr [rbp-944], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L645
   .L644:
   cmp rbx, 92
   jne .L646
   .L644x:
-  call rt_alloc16
-  mov qword ptr [rbp-952], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L647
   .L646:
   cmp rbx, 91
   jne .L648
   .L646x:
-  call rt_alloc16
-  mov qword ptr [rbp-960], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L649
   .L648:
   cmp rbx, 90
   jne .L650
   .L648x:
-  call rt_alloc16
-  mov qword ptr [rbp-968], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L651
   .L650:
   cmp rbx, 89
   jne .L652
   .L650x:
-  call rt_alloc16
-  mov qword ptr [rbp-976], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L653
   .L652:
   cmp rbx, 88
   jne .L654
   .L652x:
-  call rt_alloc16
-  mov qword ptr [rbp-984], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L655
   .L654:
   cmp rbx, 87
   jne .L656
   .L654x:
-  call rt_alloc16
-  mov qword ptr [rbp-992], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L657
   .L656:
   cmp rbx, 86
   jne .L658
   .L656x:
-  call rt_alloc16
-  mov qword ptr [rbp-1000], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L659
   .L658:
   cmp rbx, 85
   jne .L660
   .L658x:
-  call rt_alloc16
-  mov qword ptr [rbp-1008], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L661
   .L660:
   cmp rbx, 84
   jne .L662
   .L660x:
-  call rt_alloc16
-  mov qword ptr [rbp-1016], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L663
   .L662:
   cmp rbx, 83
   jne .L664
   .L662x:
-  call rt_alloc16
-  mov qword ptr [rbp-1024], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L665
   .L664:
   cmp rbx, 82
   jne .L666
   .L664x:
-  call rt_alloc16
-  mov qword ptr [rbp-1032], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L667
   .L666:
   cmp rbx, 81
   jne .L668
   .L666x:
-  call rt_alloc16
-  mov qword ptr [rbp-1040], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L669
   .L668:
   cmp rbx, 80
   jne .L670
   .L668x:
-  call rt_alloc16
-  mov qword ptr [rbp-1048], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L671
   .L670:
   cmp rbx, 79
   jne .L672
   .L670x:
-  call rt_alloc16
-  mov qword ptr [rbp-1056], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L673
   .L672:
   cmp rbx, 78
   jne .L674
   .L672x:
   call rt_alloc16
-  mov qword ptr [rbp-1064], rax
+  mov qword ptr [rbp-280], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -3414,148 +3022,92 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 77
   jne .L676
   .L674x:
-  call rt_alloc16
-  mov qword ptr [rbp-1072], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L677
   .L676:
   cmp rbx, 76
   jne .L678
   .L676x:
-  call rt_alloc16
-  mov qword ptr [rbp-1080], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L679
   .L678:
   cmp rbx, 75
   jne .L680
   .L678x:
-  call rt_alloc16
-  mov qword ptr [rbp-1088], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L681
   .L680:
   cmp rbx, 74
   jne .L682
   .L680x:
-  call rt_alloc16
-  mov qword ptr [rbp-1096], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L683
   .L682:
   cmp rbx, 73
   jne .L684
   .L682x:
-  call rt_alloc16
-  mov qword ptr [rbp-1104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L685
   .L684:
   cmp rbx, 72
   jne .L686
   .L684x:
-  call rt_alloc16
-  mov qword ptr [rbp-1112], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L687
   .L686:
   cmp rbx, 71
   jne .L688
   .L686x:
-  call rt_alloc16
-  mov qword ptr [rbp-1120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L689
   .L688:
   cmp rbx, 70
   jne .L690
   .L688x:
-  call rt_alloc16
-  mov qword ptr [rbp-1128], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L691
   .L690:
   cmp rbx, 69
   jne .L692
   .L690x:
-  call rt_alloc16
-  mov qword ptr [rbp-1136], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L693
   .L692:
   cmp rbx, 68
   jne .L694
   .L692x:
-  call rt_alloc16
-  mov qword ptr [rbp-1144], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L695
   .L694:
   cmp rbx, 67
   jne .L696
   .L694x:
-  call rt_alloc16
-  mov qword ptr [rbp-1152], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L697
   .L696:
   cmp rbx, 66
   jne .L698
   .L696x:
-  call rt_alloc16
-  mov qword ptr [rbp-1160], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L699
   .L698:
   cmp rbx, 65
   jne .L700
   .L698x:
-  call rt_alloc16
-  mov qword ptr [rbp-1168], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L701
   .L700:
   cmp rbx, 64
   jne .L702
   .L700x:
-  call rt_alloc16
-  mov qword ptr [rbp-1176], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L703
   .L702:
   cmp rbx, 63
   jne .L704
   .L702x:
   call rt_alloc16
-  mov qword ptr [rbp-1184], rax
+  mov qword ptr [rbp-288], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -3564,258 +3116,158 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 62
   jne .L706
   .L704x:
-  call rt_alloc16
-  mov qword ptr [rbp-1192], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L707
   .L706:
   cmp rbx, 61
   jne .L708
   .L706x:
-  call rt_alloc16
-  mov qword ptr [rbp-1200], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L709
   .L708:
   cmp rbx, 60
   jne .L710
   .L708x:
-  call rt_alloc16
-  mov qword ptr [rbp-1208], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L711
   .L710:
   cmp rbx, 59
   jne .L712
   .L710x:
-  call rt_alloc16
-  mov qword ptr [rbp-1216], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L713
   .L712:
   cmp rbx, 58
   jne .L714
   .L712x:
-  call rt_alloc16
-  mov qword ptr [rbp-1224], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L715
   .L714:
   cmp rbx, 57
   jne .L716
   .L714x:
-  call rt_alloc16
-  mov qword ptr [rbp-1232], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L717
   .L716:
   cmp rbx, 56
   jne .L718
   .L716x:
-  call rt_alloc16
-  mov qword ptr [rbp-1240], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L719
   .L718:
   cmp rbx, 55
   jne .L720
   .L718x:
-  call rt_alloc16
-  mov qword ptr [rbp-1248], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L721
   .L720:
   cmp rbx, 54
   jne .L722
   .L720x:
-  call rt_alloc16
-  mov qword ptr [rbp-1256], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L723
   .L722:
   cmp rbx, 53
   jne .L724
   .L722x:
-  call rt_alloc16
-  mov qword ptr [rbp-1264], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L725
   .L724:
   cmp rbx, 52
   jne .L726
   .L724x:
-  call rt_alloc16
-  mov qword ptr [rbp-1272], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L727
   .L726:
   cmp rbx, 51
   jne .L728
   .L726x:
-  call rt_alloc16
-  mov qword ptr [rbp-1280], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L729
   .L728:
   cmp rbx, 50
   jne .L730
   .L728x:
-  call rt_alloc16
-  mov qword ptr [rbp-1288], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L731
   .L730:
   cmp rbx, 49
   jne .L732
   .L730x:
-  call rt_alloc16
-  mov qword ptr [rbp-1296], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L733
   .L732:
   cmp rbx, 48
   jne .L734
   .L732x:
-  call rt_alloc16
-  mov qword ptr [rbp-1304], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L735
   .L734:
   cmp rbx, 47
   jne .L736
   .L734x:
-  call rt_alloc16
-  mov qword ptr [rbp-1312], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L737
   .L736:
   cmp rbx, 46
   jne .L738
   .L736x:
-  call rt_alloc16
-  mov qword ptr [rbp-1320], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L739
   .L738:
   cmp rbx, 45
   jne .L740
   .L738x:
-  call rt_alloc16
-  mov qword ptr [rbp-1328], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L741
   .L740:
   cmp rbx, 44
   jne .L742
   .L740x:
-  call rt_alloc16
-  mov qword ptr [rbp-1336], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L743
   .L742:
   cmp rbx, 43
   jne .L744
   .L742x:
-  call rt_alloc16
-  mov qword ptr [rbp-1344], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L745
   .L744:
   cmp rbx, 42
   jne .L746
   .L744x:
-  call rt_alloc16
-  mov qword ptr [rbp-1352], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L747
   .L746:
   cmp rbx, 41
   jne .L748
   .L746x:
-  call rt_alloc16
-  mov qword ptr [rbp-1360], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L749
   .L748:
   cmp rbx, 40
   jne .L750
   .L748x:
-  call rt_alloc16
-  mov qword ptr [rbp-1368], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L751
   .L750:
   cmp rbx, 39
   jne .L752
   .L750x:
-  call rt_alloc16
-  mov qword ptr [rbp-1376], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L753
   .L752:
   cmp rbx, 38
   jne .L754
   .L752x:
-  call rt_alloc16
-  mov qword ptr [rbp-1384], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L755
   .L754:
   cmp rbx, 37
   jne .L756
   .L754x:
   call rt_alloc16
-  mov qword ptr [rbp-1392], rax
+  mov qword ptr [rbp-296], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -3825,7 +3277,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L758
   .L756x:
   call rt_alloc16
-  mov qword ptr [rbp-1400], rax
+  mov qword ptr [rbp-304], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -3834,361 +3286,217 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 35
   jne .L760
   .L758x:
-  call rt_alloc16
-  mov qword ptr [rbp-1408], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L761
   .L760:
   cmp rbx, 34
   jne .L762
   .L760x:
-  call rt_alloc16
-  mov qword ptr [rbp-1416], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L763
   .L762:
   cmp rbx, 33
   jne .L764
   .L762x:
-  call rt_alloc16
-  mov qword ptr [rbp-1424], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L765
   .L764:
   cmp rbx, 32
   jne .L766
   .L764x:
-  call rt_alloc16
-  mov qword ptr [rbp-1432], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L767
   .L766:
   cmp rbx, 31
   jne .L768
   .L766x:
-  call rt_alloc16
-  mov qword ptr [rbp-1440], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L769
   .L768:
   cmp rbx, 30
   jne .L770
   .L768x:
-  call rt_alloc16
-  mov qword ptr [rbp-1448], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L771
   .L770:
   cmp rbx, 29
   jne .L772
   .L770x:
-  call rt_alloc16
-  mov qword ptr [rbp-1456], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L773
   .L772:
   cmp rbx, 28
   jne .L774
   .L772x:
-  call rt_alloc16
-  mov qword ptr [rbp-1464], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L775
   .L774:
   cmp rbx, 27
   jne .L776
   .L774x:
-  call rt_alloc16
-  mov qword ptr [rbp-1472], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L777
   .L776:
   cmp rbx, 26
   jne .L778
   .L776x:
-  call rt_alloc16
-  mov qword ptr [rbp-1480], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L779
   .L778:
   cmp rbx, 25
   jne .L780
   .L778x:
-  call rt_alloc16
-  mov qword ptr [rbp-1488], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L781
   .L780:
   cmp rbx, 24
   jne .L782
   .L780x:
-  call rt_alloc16
-  mov qword ptr [rbp-1496], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L783
   .L782:
   cmp rbx, 23
   jne .L784
   .L782x:
-  call rt_alloc16
-  mov qword ptr [rbp-1504], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L785
   .L784:
   cmp rbx, 22
   jne .L786
   .L784x:
-  call rt_alloc16
-  mov qword ptr [rbp-1512], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L787
   .L786:
   cmp rbx, 21
   jne .L788
   .L786x:
-  call rt_alloc16
-  mov qword ptr [rbp-1520], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L789
   .L788:
   cmp rbx, 20
   jne .L790
   .L788x:
-  call rt_alloc16
-  mov qword ptr [rbp-1528], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L791
   .L790:
   cmp rbx, 19
   jne .L792
   .L790x:
-  call rt_alloc16
-  mov qword ptr [rbp-1536], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L793
   .L792:
   cmp rbx, 18
   jne .L794
   .L792x:
-  call rt_alloc16
-  mov qword ptr [rbp-1544], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L795
   .L794:
   cmp rbx, 17
   jne .L796
   .L794x:
-  call rt_alloc16
-  mov qword ptr [rbp-1552], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L797
   .L796:
   cmp rbx, 16
   jne .L798
   .L796x:
-  call rt_alloc16
-  mov qword ptr [rbp-1560], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L799
   .L798:
   cmp rbx, 15
   jne .L800
   .L798x:
-  call rt_alloc16
-  mov qword ptr [rbp-1568], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L801
   .L800:
   cmp rbx, 14
   jne .L802
   .L800x:
-  call rt_alloc16
-  mov qword ptr [rbp-1576], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L803
   .L802:
   cmp rbx, 13
   jne .L804
   .L802x:
-  call rt_alloc16
-  mov qword ptr [rbp-1584], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L805
   .L804:
   cmp rbx, 12
   jne .L806
   .L804x:
-  call rt_alloc16
-  mov qword ptr [rbp-1592], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L807
   .L806:
   cmp rbx, 11
   jne .L808
   .L806x:
-  call rt_alloc16
-  mov qword ptr [rbp-1600], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L809
   .L808:
   cmp rbx, 10
   jne .L810
   .L808x:
-  call rt_alloc16
-  mov qword ptr [rbp-1608], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L811
   .L810:
   cmp rbx, 9
   jne .L812
   .L810x:
-  call rt_alloc16
-  mov qword ptr [rbp-1616], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L813
   .L812:
   cmp rbx, 8
   jne .L814
   .L812x:
-  call rt_alloc16
-  mov qword ptr [rbp-1624], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L815
   .L814:
   cmp rbx, 7
   jne .L816
   .L814x:
-  call rt_alloc16
-  mov qword ptr [rbp-1632], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L817
   .L816:
   cmp rbx, 6
   jne .L818
   .L816x:
-  call rt_alloc16
-  mov qword ptr [rbp-1640], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L819
   .L818:
   cmp rbx, 5
   jne .L820
   .L818x:
-  call rt_alloc16
-  mov qword ptr [rbp-1648], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L821
   .L820:
   cmp rbx, 4
   jne .L822
   .L820x:
-  call rt_alloc16
-  mov qword ptr [rbp-1656], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L823
   .L822:
   cmp rbx, 3
   jne .L824
   .L822x:
-  call rt_alloc16
-  mov qword ptr [rbp-1664], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L825
   .L824:
   cmp rbx, 2
   jne .L826
   .L824x:
-  call rt_alloc16
-  mov qword ptr [rbp-1672], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L827
   .L826:
   cmp rbx, 1
   jne .L828
   .L826x:
-  call rt_alloc16
-  mov qword ptr [rbp-1680], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L829
   .L828:
   test rbx, rbx
   jne .L830
   .L828x:
-  call rt_alloc16
-  mov qword ptr [rbp-1688], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L831
   .L830:
   call rt_trap_impossible

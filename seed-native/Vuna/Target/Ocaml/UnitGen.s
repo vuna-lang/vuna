@@ -79,7 +79,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genTypePart:
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_addDep:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -110,23 +110,20 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_addDep:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-64], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-72], rdx
   call rt_alloc32
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
+  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-72]
-  mov rdx, [rbp-80]
+  mov rax, [rbp-64]
+  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-80], rax
   mov rdi, [rbp-48]
   mov rsi, rax
   mov rsp, rbp
@@ -152,15 +149,12 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_uniqueDeps:
   .L6:
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_addDep_2]
   mov qword ptr [rbp-24], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-32], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-40], rdx
   mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
-  mov rsi, [rbp-40]
+  mov rsi, [rbp-32]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -195,27 +189,24 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitText:
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_joinWith
   mov qword ptr [rbp-88], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-96], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-104], rdx
   call rt_alloc32
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
-  mov rdx, [rbp-112]
+  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-104]
-  mov rdx, [rbp-112]
+  mov rax, [rbp-96]
+  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-120], rax
+  mov qword ptr [rbp-112], rax
   mov rdi, [rbp-64]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
-  mov qword ptr [rbp-128], rax
+  mov qword ptr [rbp-120], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
@@ -295,6 +286,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_typeRefDeps:
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-176], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L14:
@@ -403,12 +395,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_typeRefDeps:
   cmp qword ptr [rbp-40], 0
   jne .L23
   .L15x:
-  call rt_alloc16
-  mov qword ptr [rbp-176], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-176], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L24
   .L23:
   call rt_trap_impossible
@@ -421,9 +408,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_typeRefDeps:
 vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith_lam28:
   push rbp
   mov rbp, rsp
-  sub rsp, 496
+  sub rsp, 480
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-480], 0
+  mov qword ptr [rbp-464], 0
   mov qword ptr [rbp-224], 0
   mov qword ptr [rbp-152], 0
   mov qword ptr [rbp-128], 0
@@ -513,71 +500,75 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith_lam28:
   .L34:
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_runtimeUnit]
   mov qword ptr [rbp-232], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-240], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-248], rax
   call rt_alloc32
-  mov qword ptr [rbp-256], rax
+  mov qword ptr [rbp-248], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-232]
-  mov rdx, [rbp-256]
+  mov rdx, [rbp-248]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-248]
-  mov rdx, [rbp-256]
+  mov rax, [rbp-240]
+  mov rdx, [rbp-248]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-264], rax
+  mov qword ptr [rbp-256], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-264], rax
   mov rax, [rbp-40]
-  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-272], rax
   mov rdx, rax
   mov rax, [rdx+24]
-  mov qword ptr [rbp-288], rax
-  mov rdi, [rbp-272]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_typeRefDeps
-  mov qword ptr [rbp-296], rax
+  mov qword ptr [rbp-280], rax
   mov rdi, [rbp-264]
   mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_append
-  mov qword ptr [rbp-304], rax
-  mov rax, [rbp-176]
-  mov qword ptr [rbp-312], rax
-  mov rdx, rax
-  mov rax, [rdx+16]
-  mov qword ptr [rbp-320], rax
-  mov rdi, [rbp-304]
+  call vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_typeRefDeps
+  mov qword ptr [rbp-288], rax
+  mov rdi, [rbp-256]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
-  mov qword ptr [rbp-328], rax
+  mov qword ptr [rbp-296], rax
+  mov rax, [rbp-176]
+  mov qword ptr [rbp-304], rax
+  mov rdx, rax
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-312], rax
+  mov rdi, [rbp-296]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_append
+  mov qword ptr [rbp-320], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_uniqueDeps
-  mov qword ptr [rbp-336], rax
+  mov qword ptr [rbp-328], rax
   mov rdi, [rbp-24]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_openHeader
-  mov qword ptr [rbp-344], rax
+  mov qword ptr [rbp-336], rax
   mov rax, [rbp-48]
-  mov qword ptr [rbp-352], rax
+  mov qword ptr [rbp-344], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_listBridgeFor
+  mov qword ptr [rbp-352], rax
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-360], rax
-  call rt_alloc16
+  call rt_alloc32
   mov qword ptr [rbp-368], rax
   mov rdx, rax
-  mov qword ptr [rdx], 0
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-352]
+  mov rdx, [rbp-368]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-360]
+  mov rdx, [rbp-368]
+  mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-376], rax
   call rt_alloc32
   mov qword ptr [rbp-384], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-360]
+  mov rax, [rbp-344]
   mov rdx, [rbp-384]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-376]
@@ -589,7 +580,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith_lam28:
   mov qword ptr [rbp-400], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-352]
+  mov rax, [rbp-336]
   mov rdx, [rbp-400]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-392]
@@ -597,51 +588,39 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith_lam28:
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-408], rax
-  call rt_alloc32
-  mov qword ptr [rbp-416], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-344]
-  mov rdx, [rbp-416]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-408]
-  mov rdx, [rbp-416]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov qword ptr [rbp-424], rax
   mov rax, [rbp-168]
-  mov qword ptr [rbp-432], rax
+  mov qword ptr [rbp-416], rax
   mov rax, [rbp-176]
-  mov qword ptr [rbp-440], rax
-  mov rax, [rbp-336]
-  mov qword ptr [rbp-448], rax
+  mov qword ptr [rbp-424], rax
+  mov rax, [rbp-328]
+  mov qword ptr [rbp-432], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-456], rax
-  mov rax, [rbp-424]
-  mov rdx, [rbp-456]
+  mov qword ptr [rbp-440], rax
+  mov rax, [rbp-408]
+  mov rdx, [rbp-440]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-432]
-  mov rdx, [rbp-456]
+  mov rax, [rbp-416]
+  mov rdx, [rbp-440]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-440]
-  mov rdx, [rbp-456]
+  mov rax, [rbp-424]
+  mov rdx, [rbp-440]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-448]
-  mov rdx, [rbp-456]
+  mov rax, [rbp-432]
+  mov rdx, [rbp-440]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  mov qword ptr [rbp-464], rax
+  mov qword ptr [rbp-448], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-472], rax
+  mov qword ptr [rbp-456], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-464]
-  mov rdx, [rbp-472]
+  mov rax, [rbp-448]
+  mov rdx, [rbp-456]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L32
@@ -650,14 +629,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_UnitGen_x46_genUnitPartsWith_lam28:
   jne .L35
   mov rdx, [rbp-136]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-488], rax
+  mov qword ptr [rbp-472], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-496], rax
+  mov qword ptr [rbp-480], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-488]
-  mov rdx, [rbp-496]
+  mov rax, [rbp-472]
+  mov rdx, [rbp-480]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L36

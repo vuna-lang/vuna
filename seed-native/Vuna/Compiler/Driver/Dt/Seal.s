@@ -64,6 +64,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType:
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-88], 0
   mov qword ptr [rbp-16], rdi
@@ -144,12 +145,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType:
   cmp qword ptr [rbp-40], 0
   jne .L7
   .L1x:
-  call rt_alloc16
-  mov qword ptr [rbp-128], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-128], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L8
   .L7:
   call rt_trap_impossible
@@ -243,9 +239,8 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Seal_x46_sealDeclOf:
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
   push rbp
   mov rbp, rsp
-  sub rsp, 256
+  sub rsp, 240
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-88], 0
@@ -410,12 +405,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
   cmp qword ptr [rbp-40], 0
   jne .L21
   .L15x:
-  call rt_alloc16
-  mov qword ptr [rbp-248], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-248], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L22
   .L21:
   call rt_trap_impossible
