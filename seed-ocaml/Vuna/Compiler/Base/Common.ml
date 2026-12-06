@@ -12,8 +12,8 @@ let v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x
 
 # 26 "Vuna/Compiler/Base/Common.vuna"
 let v_bind = (fun mc0 mc1 -> (match mc0 with
-  | Base_dDiag.C_Check_ErrC (dtb__7) -> (Base_dDiag.C_Check_ErrC (dtb__7))
-  | Base_dDiag.C_Check_OkC (dtb__8) -> (mc1 dtb__8)
+  | Base_dDiagnostic.C_Check_ErrC (dtb__7) -> (Base_dDiagnostic.C_Check_ErrC (dtb__7))
+  | Base_dDiagnostic.C_Check_OkC (dtb__8) -> (mc1 dtb__8)
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -25,8 +25,8 @@ let v_runEffCheck_u_udirect = (fun m _u_ueffTok -> ((Obj.magic (m).f_EffCheck_ef
 
 # 51 "Vuna/Compiler/Base/Common.vuna"
 let v_step = (fun mc0 mc1 -> (match mc0 with
-  | Base_dDiag.C_Check_ErrC (dtb__9) -> (Base_dDiag.C_Check_ErrC (dtb__9))
-  | Base_dDiag.C_Check_OkC (dtb__10) -> (match dtb__10 with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__9) -> (Base_dDiagnostic.C_Check_ErrC (dtb__9))
+  | Base_dDiagnostic.C_Check_OkC (dtb__10) -> (match dtb__10 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__11; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__12 } -> ((mc1 dtb__11) dtb__12)
   | _ -> failwith "DT: impossible branch"
 )
@@ -36,15 +36,15 @@ let v_step = (fun mc0 mc1 -> (match mc0 with
 # 56 "Vuna/Compiler/Base/Common.vuna"
 let rec v_traverse = (fun mc0 mc1 -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> (match (mc0 dtb__13) with
-  | Base_dDiag.C_Check_ErrC (dtb__15) -> (Base_dDiag.C_Check_ErrC (dtb__15))
-  | Base_dDiag.C_Check_OkC (dtb__16) -> (match ((v_traverse mc0) dtb__14) with
-  | Base_dDiag.C_Check_ErrC (dtb__17) -> (Base_dDiag.C_Check_ErrC (dtb__17))
-  | Base_dDiag.C_Check_OkC (dtb__18) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (dtb__16, dtb__18))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__15) -> (Base_dDiagnostic.C_Check_ErrC (dtb__15))
+  | Base_dDiagnostic.C_Check_OkC (dtb__16) -> (match ((v_traverse mc0) dtb__14) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__17) -> (Base_dDiagnostic.C_Check_ErrC (dtb__17))
+  | Base_dDiagnostic.C_Check_OkC (dtb__18) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (dtb__16, dtb__18))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 

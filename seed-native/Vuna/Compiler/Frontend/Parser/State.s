@@ -7584,7 +7584,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectSym:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr1At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr1At
   .L455:
   jmp .L453
   .L452:
@@ -7609,7 +7609,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectSym:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr1At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr1At
   .L453:
   mov rsp, rbp
   pop rbp
@@ -7681,7 +7681,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectKw:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr1At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr1At
   .L460:
   jmp .L458
   .L457:
@@ -7706,7 +7706,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectKw:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr1At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr1At
   .L458:
   mov rsp, rbp
   pop rbp
@@ -7774,7 +7774,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectIdent:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr0At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr0At
   .L463:
   mov rsp, rbp
   pop rbp
@@ -7830,7 +7830,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectValueName:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr1At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr1At
   .L467:
   mov rax, [rbp-72]
   mov qword ptr [rbp-120], rax
@@ -7890,7 +7890,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectValueName:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr1At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr1At
   .L471:
   mov rax, [rbp-160]
   mov qword ptr [rbp-208], rax
@@ -7932,7 +7932,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_State_x46_expectValueName:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Frontend_x46_psErr0At
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_LexParse_x46_psErr0At
   .L470:
   .L466:
   mov rsp, rbp

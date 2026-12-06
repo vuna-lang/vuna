@@ -6725,7 +6725,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_gaveUpDiagnostic:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-104], rax
   mov rdi, 136
   call rt_alloc_fast
@@ -6870,7 +6870,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_gaveUpDiagnostic:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_appendMessage
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_appendMessage
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_markGaveUp
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_markGaveUp:
   push rbp
@@ -7114,11 +7114,11 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-344], rax
   mov rdi, [rbp-336]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_appendMessage
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_appendMessage
   mov qword ptr [rbp-352], rax
   mov rdi, [rbp-320]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_appendMessage
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_appendMessage
   mov qword ptr [rbp-360], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -7168,7 +7168,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-424], rax
   mov rdi, [rbp-416]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withFallbackSpan
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withFallbackSpan
   mov qword ptr [rbp-432], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -7197,7 +7197,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-456], rax
   mov rdi, [rbp-448]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_appendMessage
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_appendMessage
   mov qword ptr [rbp-464], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -7220,7 +7220,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctCheckGo:
   mov qword ptr [rbp-488], rax
   mov rdi, [rbp-480]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_appendMessage
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_appendMessage
   mov qword ptr [rbp-496], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0

@@ -10,12 +10,12 @@ let rec v_usesOfLayer = (fun (mc0 : Frontend_dManifest.t_Layer B_dData_dList.t_L
 ))
 
 # 36 "Vuna/Compiler/Loader/Layers.vuna"
-let rec v_closureGo = (fun (fuel : int) (layers : Frontend_dManifest.t_Layer B_dData_dList.t_List) (todo : string B_dContainer_dQueue.t_Queue) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icInternal "layer closure fuel exhausted") else (let nd_uscrut4 = (B_dContainer_dQueue.v_pop todo) in (match nd_uscrut4 with
+let rec v_closureGo = (fun (fuel : int) (layers : Frontend_dManifest.t_Layer B_dData_dList.t_List) (todo : string B_dContainer_dQueue.t_Queue) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icInternal "layer closure fuel exhausted") else (let nd_uscrut4 = (B_dContainer_dQueue.v_pop todo) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> (match dtb__2 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__3; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__4 } -> (if ((B_dData_dList.v_memName dtb__3) acc) then ((((v_closureGo (fuel - 1)) layers) dtb__4) acc) else ((((v_closureGo (fuel - 1)) layers) ((B_dContainer_dQueue.v_pushAll ((v_usesOfLayer layers) dtb__3)) dtb__4)) (B_dData_dList.C_List__x58__x58_ (dtb__3, acc))))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (acc))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (acc))
   | _ -> failwith "DT: impossible branch"
 ))))
 
@@ -41,8 +41,8 @@ let rec v_covered = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string) -> (
 
 # 64 "Vuna/Compiler/Loader/Layers.vuna"
 let rec v_importAllowed = (fun (mc0 : Frontend_dManifest.t_Layer B_dData_dList.t_List) (mc1 : Frontend_dManifest.t_Layer B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> ((Base_dCommon.v_bind ((v_allowedByRow mc0) dtb__9)) (fun (allowed : string B_dData_dList.t_List) -> (if ((v_covered allowed) mc2) then (((v_importAllowed mc0) dtb__10) mc2) else (Base_dDiag.C_Check_OkC (false)))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (true))
+  | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> ((Base_dCommon.v_bind ((v_allowedByRow mc0) dtb__9)) (fun (allowed : string B_dData_dList.t_List) -> (if ((v_covered allowed) mc2) then (((v_importAllowed mc0) dtb__10) mc2) else (Base_dDiagnostic.C_Check_OkC (false)))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (true))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -74,27 +74,27 @@ let rec v_layersOfRoot = (fun (mc0 : Frontend_dPackages_dPkg.t_Root B_dData_dLis
 ))
 
 # 93 "Vuna/Compiler/Loader/Layers.vuna"
-let v_withImportSpan = (fun (imp : Frontend_dAst.t_Import) (e : Base_dDiag.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile (Frontend_dAst.v_importSpan imp)) = "") then e else ((Base_dDiag.v_withFallbackSpan (Frontend_dAst.v_importSpan imp)) e)))
+let v_withImportSpan = (fun (imp : Frontend_dAst.t_Import) (e : Base_dDiagnostic.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile (Frontend_dAst.v_importSpan imp)) = "") then e else ((Base_dDiagnostic.v_withFallbackSpan (Frontend_dAst.v_importSpan imp)) e)))
 
 # 97 "Vuna/Compiler/Loader/Layers.vuna"
 let rec v_checkImports = (fun (mc0 : Frontend_dManifest.t_Layer B_dData_dList.t_List) (mc1 : Frontend_dManifest.t_Layer B_dData_dList.t_List) (mc2 : string) (mc3 : string) (mc4 : string) (mc5 : Loader_dModules.t_Module B_dData_dList.t_List) (mc6 : Frontend_dAst.t_Import B_dData_dList.t_List) -> (match mc6 with
   | B_dData_dList.C_List__x58__x58_ (dtb__17, dtb__18) -> (match ((Loader_dModules.v_findModule mc5) (Frontend_dAst.v_importName dtb__17)) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if (if (mc3 = mc4) then ((B_dData_dList.v_length ((v_matchingLayers mc0) (Frontend_dAst.v_importName dtb__17))) > 0) else false) then ((Base_dCommon.v_bind (((v_importAllowed mc0) mc1) (Frontend_dAst.v_importName dtb__17))) (fun (ok : bool) -> (if ok then (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18) else ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb__17)) (((((Base_dDiagnostics_dLoader.v_ldErr4 Base_dDiagnostics_dLoader.C_LdDiag_LayerViolation) mc2) (Frontend_dAst.v_importName dtb__17)) ((v_labelOf mc0) mc2)) ((v_labelOf mc0) (Frontend_dAst.v_importName dtb__17))))))) else (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__19) -> (if ((Loader_dModules.v_modulePackageOf dtb__19) <> mc3) then (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18) else ((Base_dCommon.v_bind (((v_importAllowed mc0) mc1) (Loader_dModules.v_moduleNameOf dtb__19))) (fun (ok : bool) -> (if ok then (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18) else ((Base_dDiag.v_onErrDiag (v_withImportSpan dtb__17)) (((((Base_dDiagnostics_dLoader.v_ldErr4 Base_dDiagnostics_dLoader.C_LdDiag_LayerViolation) mc2) (Loader_dModules.v_moduleNameOf dtb__19)) ((v_labelOf mc0) mc2)) ((v_labelOf mc0) (Loader_dModules.v_moduleNameOf dtb__19))))))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if (if (mc3 = mc4) then ((B_dData_dList.v_length ((v_matchingLayers mc0) (Frontend_dAst.v_importName dtb__17))) > 0) else false) then ((Base_dCommon.v_bind (((v_importAllowed mc0) mc1) (Frontend_dAst.v_importName dtb__17))) (fun (ok : bool) -> (if ok then (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18) else ((Base_dDiagnostic.v_onErrDiag (v_withImportSpan dtb__17)) (((((Base_dErrorCatalog_dLoad.v_ldErr4 Base_dErrorCatalog_dLoad.C_LdError_LayerViolation) mc2) (Frontend_dAst.v_importName dtb__17)) ((v_labelOf mc0) mc2)) ((v_labelOf mc0) (Frontend_dAst.v_importName dtb__17))))))) else (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__19) -> (if ((Loader_dModules.v_modulePackageOf dtb__19) <> mc3) then (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18) else ((Base_dCommon.v_bind (((v_importAllowed mc0) mc1) (Loader_dModules.v_moduleNameOf dtb__19))) (fun (ok : bool) -> (if ok then (((((((v_checkImports mc0) mc1) mc2) mc3) mc4) mc5) dtb__18) else ((Base_dDiagnostic.v_onErrDiag (v_withImportSpan dtb__17)) (((((Base_dErrorCatalog_dLoad.v_ldErr4 Base_dErrorCatalog_dLoad.C_LdError_LayerViolation) mc2) (Loader_dModules.v_moduleNameOf dtb__19)) ((v_labelOf mc0) mc2)) ((v_labelOf mc0) (Loader_dModules.v_moduleNameOf dtb__19))))))))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dUnit.C_Unit_MkUnit))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dUnit.C_Unit_MkUnit))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 118 "Vuna/Compiler/Loader/Layers.vuna"
 let rec v_checkModules = (fun (mc0 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (mc1 : string) (mc2 : Loader_dModules.t_Module B_dData_dList.t_List) (mc3 : Loader_dModules.t_Module B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__20, dtb__21) -> (let rules = ((v_layersOfRoot mc0) (Loader_dModules.v_modulePackageOf dtb__20)) in (let matched = ((v_matchingLayers rules) (Loader_dModules.v_moduleNameOf dtb__20)) in (if ((B_dData_dList.v_length matched) = 0) then ((((v_checkModules mc0) mc1) mc2) dtb__21) else (match (((((((v_checkImports rules) matched) (Loader_dModules.v_moduleNameOf dtb__20)) (Loader_dModules.v_modulePackageOf dtb__20)) mc1) mc2) (Loader_dModules.v_moduleAllImportsOf dtb__20)) with
-  | Base_dDiag.C_Check_ErrC (dtb__22) -> (Base_dDiag.C_Check_ErrC (dtb__22))
-  | Base_dDiag.C_Check_OkC (dtb__23) -> ((((v_checkModules mc0) mc1) mc2) dtb__21)
+  | Base_dDiagnostic.C_Check_ErrC (dtb__22) -> (Base_dDiagnostic.C_Check_ErrC (dtb__22))
+  | Base_dDiagnostic.C_Check_OkC (dtb__23) -> ((((v_checkModules mc0) mc1) mc2) dtb__21)
   | _ -> failwith "DT: impossible branch"
 ))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dUnit.C_Unit_MkUnit))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dUnit.C_Unit_MkUnit))
   | _ -> failwith "DT: impossible branch"
 ))
 

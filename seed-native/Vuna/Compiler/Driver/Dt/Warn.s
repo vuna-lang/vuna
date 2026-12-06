@@ -540,7 +540,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Warn_x46_warnUnusedDefsTbl_lam54:
   mov qword ptr [rbp-144], 0
   mov rsi, rax
   mov qword ptr [rbp-152], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withSuggestion
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withSuggestion
   mov rsp, rbp
   pop rbp
   ret
@@ -739,7 +739,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Warn_x46_warnUnusedDefsTbl:
   mov qword ptr [rbp-216], 0
   mov rcx, rax
   mov qword ptr [rbp-248], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnDiagAtMod
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAtMod
   mov qword ptr [rbp-256], rax
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0

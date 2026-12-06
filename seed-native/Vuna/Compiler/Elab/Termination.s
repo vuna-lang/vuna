@@ -3420,7 +3420,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_applyCallFields:
   mov qword ptr [rbp-248], rax
   mov rdi, [rbp-240]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withField
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withField
   mov qword ptr [rbp-32], rax
   mov rax, rbx
   mov rbx, rax
@@ -3477,7 +3477,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_cannotProveMsgEdges:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-112], rax
@@ -3504,7 +3504,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_cannotProveMsgEdges:
   mov qword ptr [rbp-176], rax
   mov rdi, rax
   mov rsi, [rbp-104]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withFallbackSpan
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withFallbackSpan
   jmp .L192
   .L191:
   cmp qword ptr [rbp-136], 0
@@ -3519,7 +3519,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_cannotProveMsgEdges:
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-192]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withAbsent
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withAbsent
   jmp .L194
   .L193:
   call rt_trap_impossible
@@ -5985,7 +5985,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_checkTerminationGroups:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L328:
   jmp .L326
   .L325:
@@ -5994,7 +5994,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_checkTerminationGroups:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L326:
   mov rsp, rbp
   pop rbp

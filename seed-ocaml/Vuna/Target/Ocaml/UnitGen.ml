@@ -8,7 +8,7 @@ let v_runtimeUnit = "Vuna_runtime"
 let v_deflocsUnit = "Vuna_deflocs"
 
 # 68 "Vuna/Target/Ocaml/UnitGen.vuna"
-let v_genTypePart = (fun (vecFlat : bool) (qc : Vuna_dTarget_dOcaml_dDecl.t_QualCtx) (unitIr : Vuna_dIr_dModel.t_IrUnit) -> (Base_dDiag.C_Check_OkC ((((Vuna_dTarget_dOcaml_dDecl.v_irTypeDeclsText vecFlat) qc) (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls))))
+let v_genTypePart = (fun (vecFlat : bool) (qc : Vuna_dTarget_dOcaml_dDecl.t_QualCtx) (unitIr : Vuna_dIr_dModel.t_IrUnit) -> (Base_dDiagnostic.C_Check_OkC ((((Vuna_dTarget_dOcaml_dDecl.v_irTypeDeclsText vecFlat) qc) (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls))))
 
 # 72 "Vuna/Target/Ocaml/UnitGen.vuna"
 let v_addDep = (fun (acc : string B_dData_dList.t_List) (dep : string) -> (if (if (dep = "") then true else ((B_dData_dList.v_memName dep) acc)) then acc else ((B_dData_dList.v_append acc) (B_dData_dList.C_List__x58__x58_ (dep, B_dData_dList.C_List_Nil)))))
@@ -37,11 +37,11 @@ let rec v_typeRefDeps = (fun (mc0 : Vuna_dTarget_dOcaml_dDecl.t_QualCtx) (mc1 : 
 
 # 51 "Vuna/Target/Ocaml/UnitGen.vuna"
 let v_genUnitPartsWith = (fun (norm : (string) -> string) (qc : Vuna_dTarget_dOcaml_dDecl.t_QualCtx) (shared : Vuna_dIr_dModel.t_IrShared) (unitIr : Vuna_dIr_dModel.t_IrUnit) -> (let _u = (if ((dtp_log_on 2) "Vuna.Target.Ocaml.UnitGen") then (((dtp_log_emit 2) "Vuna.Target.Ocaml.UnitGen") "cg-unit-ir-ready") else 0) in ((Base_dCommon.v_bind (((v_genTypePart (shared).Vuna_dIr_dModel.f_IrShared_irSharedVecFlat) qc) unitIr)) (fun (typeText : string) -> (let _u = (if ((dtp_log_on 2) "Vuna.Target.Ocaml.UnitGen") then (((dtp_log_emit 2) "Vuna.Target.Ocaml.UnitGen") "cg-typedecls-done") else 0) in (let nd_uscrut5 = ((Vuna_dTarget_dOcaml_dTerm.v_genGroups (((Vuna_dTarget_dOcaml_dTerm.v_mkGenStWith norm) qc) shared)) (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__6) -> (match dtb__6 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__7; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__8 } -> (let _u = (if ((dtp_log_on 2) "Vuna.Target.Ocaml.UnitGen") then (((dtp_log_emit 2) "Vuna.Target.Ocaml.UnitGen") "cg-genGroups-done") else 0) in (let deps = (v_uniqueDeps ((B_dData_dList.v_append ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ (v_runtimeUnit, B_dData_dList.C_List_Nil))) ((v_typeRefDeps qc) (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs))) (dtb__8).Vuna_dTarget_dOcaml_dTerm.f_GenSt_gsDeps)) in (Base_dDiag.C_Check_OkC ({ f_UnitParts_unitPartsFragments = (B_dData_dList.C_List__x58__x58_ ((v_openHeader qc), (B_dData_dList.C_List__x58__x58_ (typeText, (B_dData_dList.C_List__x58__x58_ (((v_listBridgeFor shared) unitIr), B_dData_dList.C_List_Nil)))))); f_UnitParts_unitPartsBodies = dtb__7; f_UnitParts_unitPartsState = dtb__8; f_UnitParts_unitPartsDeps = deps }))))
+  | Base_dDiagnostic.C_Check_OkC (dtb__6) -> (match dtb__6 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__7; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__8 } -> (let _u = (if ((dtp_log_on 2) "Vuna.Target.Ocaml.UnitGen") then (((dtp_log_emit 2) "Vuna.Target.Ocaml.UnitGen") "cg-genGroups-done") else 0) in (let deps = (v_uniqueDeps ((B_dData_dList.v_append ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ (v_runtimeUnit, B_dData_dList.C_List_Nil))) ((v_typeRefDeps qc) (unitIr).Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs))) (dtb__8).Vuna_dTarget_dOcaml_dTerm.f_GenSt_gsDeps)) in (Base_dDiagnostic.C_Check_OkC ({ f_UnitParts_unitPartsFragments = (B_dData_dList.C_List__x58__x58_ ((v_openHeader qc), (B_dData_dList.C_List__x58__x58_ (typeText, (B_dData_dList.C_List__x58__x58_ (((v_listBridgeFor shared) unitIr), B_dData_dList.C_List_Nil)))))); f_UnitParts_unitPartsBodies = dtb__7; f_UnitParts_unitPartsState = dtb__8; f_UnitParts_unitPartsDeps = deps }))))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__9) -> (Base_dDiag.C_Check_ErrC (dtb__9))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__9) -> (Base_dDiagnostic.C_Check_ErrC (dtb__9))
   | _ -> failwith "DT: impossible branch"
 )))))))
 

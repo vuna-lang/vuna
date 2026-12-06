@@ -154,8 +154,8 @@ let v_graphLayers = (fun (nodes : t_GraphNode B_dData_dList.t_List) -> (((Loader
 
 # 95 "Vuna/Compiler/Driver/Graph.vuna"
 let v_planLayers = (fun (isHit : (string) -> bool) (nodes : t_GraphNode B_dData_dList.t_List) -> (match (((Loader_dClosureGraph.v_topoLayers v_gnKey) v_gnDeps) nodes) with
-  | Base_dDiag.C_Check_ErrC (dtb__34) -> (Base_dDiag.C_Check_ErrC (dtb__34))
-  | Base_dDiag.C_Check_OkC (dtb__35) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_map (B_dData_dList.v_map (v_planNode isHit))) dtb__35)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__34) -> (Base_dDiagnostic.C_Check_ErrC (dtb__34))
+  | Base_dDiagnostic.C_Check_OkC (dtb__35) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_map (B_dData_dList.v_map (v_planNode isHit))) dtb__35)))
   | _ -> failwith "DT: impossible branch"
 ))
 

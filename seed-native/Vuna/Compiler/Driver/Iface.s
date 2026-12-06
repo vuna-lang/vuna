@@ -5957,7 +5957,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_coverageResult:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L288:
   cmp qword ptr [rbp-64], 0
   jne .L290

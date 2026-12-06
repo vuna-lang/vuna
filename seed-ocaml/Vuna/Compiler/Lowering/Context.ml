@@ -303,12 +303,12 @@ let rec v_eraseDefsGo = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashM
   | Elab_dTypes.C_DtDef_DtDef (dtb__129, dtb__130, dtb__131, dtb__132) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__129) mc0) then ((Base_dCommon.v_bind (Lowering_dErasedView.v_eraseTerm dtb__131)) (fun (body2 : Core_dTerm.t_Term) -> (((v_eraseDefsGo mc0) dtb__128) (B_dData_dList.C_List__x58__x58_ ((Elab_dTypes.C_DtDef_DtDef (dtb__129, dtb__130, body2, dtb__132)), mc2))))) else (((v_eraseDefsGo mc0) dtb__128) (B_dData_dList.C_List__x58__x58_ (dtb__127, mc2))))
   | _ -> (((v_eraseDefsGo mc0) dtb__128) (B_dData_dList.C_List__x58__x58_ (dtb__127, mc2)))
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dList.v_reverse mc2)))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc2)))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 500 "Vuna/Compiler/Lowering/Context.vuna"
-let v_eraseDefs = (fun (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let runtimeNames = ((B_dData_dList.v_map Elab_dTypes.v_dtDefName) (B_dData_dTuple_dOps.v_firstOf ((Lowering_dChecks.v_partitionDefs (Lowering_dChecks.v_defTable defs)) defs))) in (let runtimeTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic n); B_dData_dTuple.f_Tuple2_t2_u1 = true })) runtimeNames)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)) in ((Base_dCommon.v_bind (((v_eraseDefsGo runtimeTbl) defs) B_dData_dList.C_List_Nil)) (fun (defs2 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = defs2; B_dData_dTuple.f_Tuple2_t2_u1 = runtimeTbl })))))))
+let v_eraseDefs = (fun (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (let runtimeNames = ((B_dData_dList.v_map Elab_dTypes.v_dtDefName) (B_dData_dTuple_dOps.v_firstOf ((Lowering_dChecks.v_partitionDefs (Lowering_dChecks.v_defTable defs)) defs))) in (let runtimeTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic n); B_dData_dTuple.f_Tuple2_t2_u1 = true })) runtimeNames)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)) in ((Base_dCommon.v_bind (((v_eraseDefsGo runtimeTbl) defs) B_dData_dList.C_List_Nil)) (fun (defs2 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = defs2; B_dData_dTuple.f_Tuple2_t2_u1 = runtimeTbl })))))))
 
 # 549 "Vuna/Compiler/Lowering/Context.vuna"
 let v_runtimeDefsOf = (fun (env : t_LwEnv) -> ((B_dData_dList.v_filter (fun (d : Elab_dTypes.t_DtDef) -> ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Elab_dTypes.v_dtDefName d)) (env).f_LwEnv_lwRuntimeTbl))) (env).f_LwEnv_lwDefs))
@@ -415,7 +415,7 @@ let v_mkLwEnvFromErased = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_Lis
 
 # 489 "Vuna/Compiler/Lowering/Context.vuna"
 let v_mkLwEnv = (fun (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (unit : string) -> ((Base_dCommon.v_bind (v_eraseDefs defs)) (fun (p : (Elab_dTypes.t_DtDef B_dData_dList.t_List, (string, bool) B_dContainer_dHashMap.t_HashMap) B_dData_dTuple.t_Tuple2) -> (match p with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__159; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__160 } -> (Base_dDiag.C_Check_OkC (((((((v_mkLwEnvFromErased datas) dtb__159) defs) dtb__160) globals) unit)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__159; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__160 } -> (Base_dDiagnostic.C_Check_OkC (((((((v_mkLwEnvFromErased datas) dtb__159) defs) dtb__160) globals) unit)))
   | _ -> failwith "DT: impossible branch"
 ))))
 

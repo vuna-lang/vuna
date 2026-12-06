@@ -4707,7 +4707,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_runBuildScript_lam206:
   mov qword ptr [rbp-64], rax
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_err
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_err
   .L208:
   mov qword ptr [rbp-80], rax
   call rt_alloc32
@@ -9487,7 +9487,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_checkSignatureOf:
   lea rax, [rip + .Llit_41]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagText
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagText
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -9530,7 +9530,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_splitSignatureOf:
   lea rax, [rip + .Llit_41]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagText
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagText
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -9751,7 +9751,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_auditCompare:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_err
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_err
   .L444:
   mov rsp, rbp
   pop rbp
@@ -19284,7 +19284,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_writeIfaceShadowGo_lam817:
   lea rax, [rip + .Llit_60]
   mov qword ptr [rbp-328], rax
   mov rdi, [rbp-288]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagText
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagText
   mov qword ptr [rbp-336], rax
   mov rdi, [rbp-328]
   mov rsi, rax
@@ -26260,7 +26260,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_checkPackageAt_lam1063:
   mov qword ptr [rbp-336], 0
   mov rcx, rax
   mov qword ptr [rbp-344], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgAt1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt1
   mov qword ptr [rbp-352], rax
   call rt_alloc32
   mov qword ptr [rbp-360], rax

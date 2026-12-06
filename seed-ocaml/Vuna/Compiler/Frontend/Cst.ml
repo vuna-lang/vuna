@@ -119,11 +119,11 @@ let v_lexTokensOfFrom = (fun (source : string) (start : Base_dLoc.t_Pos) (toks :
 
 # 297 "Vuna/Compiler/Frontend/Cst.vuna"
 let v_lexCst = (fun (source : string) -> (let nd_uscrut1 = (Frontend_dLexer.v_lexSourceWithComments source) in (match nd_uscrut1 with
-  | Base_dDiag.C_Check_OkC (dtb__20) -> (match dtb__20 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__20) -> (match dtb__20 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__21; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__22 } -> (B_dData_dMaybe.C_Maybe_Just (((Base_dCompilerObs.v_obsPure "vuna.parse.cst") (fun (_u : int) -> (((v_lexTokensOf source) dtb__21) dtb__22)))))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__23) -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dDiagnostic.C_Check_ErrC (dtb__23) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )))
 

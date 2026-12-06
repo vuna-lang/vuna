@@ -24,8 +24,8 @@ let v_depsReady = (fun _unameOf depsOf (names : string B_dData_dList.t_List) (do
 
 # 80 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let rec v_topoLayersGo = (fun (mc0 : int) mc1 mc2 (mc3 : string B_dData_dList.t_List) mc4 mc5 -> (match mc4 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dList.v_reverse mc5)))
-  | _ -> (if (mc0 <= 0) then (Base_dDiag.v_icInternal "closure: dependency cycle") else (let done_ = ((B_dData_dList.v_concatMap (B_dData_dList.v_map mc1)) mc5) in (let ready = ((B_dData_dList.v_filter (fun n -> (((((v_depsReady mc1) mc2) mc3) done_) n))) mc4) in (if ((B_dData_dList.v_length ready) = 0) then (Base_dDiag.v_icInternal "closure: dependency cycle") else (let rest = ((B_dData_dList.v_filter (fun n -> (B_dData_dBool.v_not (((((v_depsReady mc1) mc2) mc3) done_) n)))) mc4) in ((((((v_topoLayersGo (mc0 - 1)) mc1) mc2) mc3) rest) (B_dData_dList.C_List__x58__x58_ (ready, mc5))))))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc5)))
+  | _ -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icInternal "closure: dependency cycle") else (let done_ = ((B_dData_dList.v_concatMap (B_dData_dList.v_map mc1)) mc5) in (let ready = ((B_dData_dList.v_filter (fun n -> (((((v_depsReady mc1) mc2) mc3) done_) n))) mc4) in (if ((B_dData_dList.v_length ready) = 0) then (Base_dDiagnostic.v_icInternal "closure: dependency cycle") else (let rest = ((B_dData_dList.v_filter (fun n -> (B_dData_dBool.v_not (((((v_depsReady mc1) mc2) mc3) done_) n)))) mc4) in ((((((v_topoLayersGo (mc0 - 1)) mc1) mc2) mc3) rest) (B_dData_dList.C_List__x58__x58_ (ready, mc5))))))))
 ))
 
 # 74 "Vuna/Compiler/Loader/ClosureGraph.vuna"

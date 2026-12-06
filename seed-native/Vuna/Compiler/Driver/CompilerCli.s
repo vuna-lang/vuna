@@ -6804,7 +6804,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_flushSarif_lam327:
   mov rdi, [rbp-72]
   mov rsi, [rbp-80]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderJsonListWithSources
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_renderJsonListWithSources
   mov qword ptr [rbp-96], rax
   lea rax, [rip + .Llit_24]
   mov qword ptr [rbp-104], rax
@@ -7202,7 +7202,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_flushSarif:
   mov rax, [rbp-24]
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-88]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderSarif
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_renderSarif
   mov qword ptr [rbp-128], rax
   lea rax, [rip + .Llit_24]
   mov qword ptr [rbp-136], rax
@@ -7340,7 +7340,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_flushSarif:
   mov qword ptr [rbp-328], rax
   mov rdi, [rbp-320]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderJsonList
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_renderJsonList
   mov qword ptr [rbp-336], rax
   lea rax, [rip + .Llit_24]
   mov qword ptr [rbp-344], rax
@@ -11203,7 +11203,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_emitDiag_lam578:
   call rt_str_concat
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagText
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagText
   mov rsi, rax
   mov rdi, [rbp-64]
   call rt_str_concat
@@ -11218,7 +11218,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_emitDiag_lam578:
   mov rax, [rdx+56]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_callFieldSuffix
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_callFieldSuffix
   mov rsi, rax
   mov rdi, [rbp-64]
   call rt_str_concat
@@ -11465,7 +11465,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_emitDiag:
   mov rdi, [rbp-144]
   mov rsi, [rbp-160]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderHuman
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_renderHuman
   mov qword ptr [rbp-176], rax
   mov rdi, 40
   call rt_alloc_fast
@@ -11564,7 +11564,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_emitDiag:
   mov rax, [rbp-24]
   mov qword ptr [rbp-296], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderGithub
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_renderGithub
   mov qword ptr [rbp-304], rax
   lea rax, [rip + .Llit_24]
   mov qword ptr [rbp-312], rax
@@ -11616,7 +11616,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_emitDiag:
   .L568:
   mov rdi, [rbp-16]
   mov rsi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Format_x46_renderShortSnippetEff
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Render_x46_renderShortSnippetEff
   mov qword ptr [rbp-360], rax
   mov rdi, 48
   call rt_alloc_fast
@@ -12797,7 +12797,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_executablePackageAt_lam642
   mov qword ptr [rbp-48], rax
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_err
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_err
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
@@ -13258,7 +13258,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_executablePackage_lam663:
   mov qword ptr [rbp-56], rax
   mov qword ptr [rbp-64], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_err
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_err
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
@@ -13492,7 +13492,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_executablePackage_lam660:
   call rt_str_concat
   mov qword ptr [rbp-104], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_err
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_err
   mov qword ptr [rbp-112], rax
   call rt_alloc32
   mov qword ptr [rbp-120], rax
@@ -15563,7 +15563,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_fixableWarningCodes:
   mov rax, rdx
   mov qword ptr [rbp-32], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnCode
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode
   mov qword ptr [rbp-40], rax
   lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-48], rax
@@ -15578,7 +15578,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_fixableWarningCodes:
   mov rax, rdx
   mov qword ptr [rbp-64], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnCode
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode
   mov qword ptr [rbp-72], rax
   lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-80], rax
@@ -15593,7 +15593,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_fixableWarningCodes:
   mov rax, rdx
   mov qword ptr [rbp-96], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnCode
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode
   mov qword ptr [rbp-104], rax
   lea rax, [rip + .Llit_16]
   mov qword ptr [rbp-112], rax
@@ -15608,7 +15608,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_fixableWarningCodes:
   mov rax, rdx
   mov qword ptr [rbp-128], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnCode
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode
   mov qword ptr [rbp-136], rax
   call rt_alloc16
   mov qword ptr [rbp-144], rax
@@ -15617,7 +15617,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_fixableWarningCodes:
   mov rax, rdx
   mov qword ptr [rbp-152], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Warning_x46_warnCode
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnCode
   mov qword ptr [rbp-160], rax
   call rt_alloc16
   mov qword ptr [rbp-168], rax
@@ -23577,7 +23577,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_selectBuildTargets:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_err
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_err
   .L1192:
   cmp qword ptr [rbp-64], 1
   jne .L1194
@@ -25059,7 +25059,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_ownedByFile:
   .p2align 4
   .L1264:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagFileOf
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagFileOf
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_stripDotSlash
@@ -25414,7 +25414,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkModuleFileFixes_lam12
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-112]
   mov qword ptr [rbp-112], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_dedupeWarnings
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-136]
   mov qword ptr [rbp-136], 0
@@ -25816,7 +25816,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkModuleFileEntry_lam12
   .L1303:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-80]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_dedupeWarnings
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-128]
   mov rsi, rax
@@ -27328,7 +27328,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkEntryFileFixes_lam134
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-176]
   mov qword ptr [rbp-176], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_dedupeWarnings
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-200]
   mov qword ptr [rbp-200], 0
@@ -27761,7 +27761,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkEntryFile_lam1376:
   .L1382:
   mov qword ptr [rbp-216], rax
   mov rdi, [rbp-168]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_dedupeWarnings
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-216]
   mov rsi, rax
@@ -28544,7 +28544,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_ownedByPackage:
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_stripDotSlash
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagFileOf
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagFileOf
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_stripDotSlash
@@ -29089,7 +29089,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_finishWarningsDir:
   mov qword ptr [rbp-64], rax
   .L1419:
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_dedupeWarnings
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-80], rax
@@ -41744,7 +41744,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkPackageWithFixes_lam1
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-200]
   mov qword ptr [rbp-200], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_dedupeWarnings
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
   mov qword ptr [rbp-232], rax
   mov rdi, [rbp-224]
   mov qword ptr [rbp-224], 0
@@ -42271,7 +42271,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_CompilerCli_x46_checkPackageCode_lam2020:
   .L2026:
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-152]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Sink_x46_dedupeWarnings
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-200]
   mov rsi, rax

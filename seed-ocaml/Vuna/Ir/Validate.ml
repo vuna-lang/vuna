@@ -24,10 +24,10 @@ let v_firstUnorderedDep = (fun (nameTbl : (string, bool) B_dContainer_dHashMap.t
 let rec v_checkGroupOrderGo = (fun (mc0 : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, bool) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__5, dtb__6) -> (let members = (Vuna_dIr_dModel.v_irGroupDefs dtb__5) in (let visible = (((B_dData_dList.v_foldl (fun (acc : (string, bool) B_dContainer_dHashMap.t_HashMap) (d : Vuna_dIr_dModel.t_IrDef) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Vuna_dIr_dModel.v_irDefName d)) true) acc))) mc1) members) in (match (((v_firstUnorderedDep mc2) visible) members) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_checkGroupOrderGo dtb__6) visible) mc2)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__7) -> (Base_dDiag.v_icInternal (String.concat "" ["IR group order is inconsistent: `"; (B_dData_dTuple_dOps.v_secondOf dtb__7); "` referenced before it is defined (group of `"; (B_dData_dTuple_dOps.v_firstOf dtb__7); "`)"]))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__7) -> (Base_dDiagnostic.v_icInternal (String.concat "" ["IR group order is inconsistent: `"; (B_dData_dTuple_dOps.v_secondOf dtb__7); "` referenced before it is defined (group of `"; (B_dData_dTuple_dOps.v_firstOf dtb__7); "`)"]))
   | _ -> failwith "DT: impossible branch"
 )))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -47,10 +47,10 @@ let v_irSaturatedArity = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
 let rec v_checkSymbolRefs = (fun (mc0 : (Vuna_dIr_dSym.t_IrRtSym, int B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> (match (B_dData_dTuple_dOps.v_secondOf dtb__9) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_checkSymbolRefs dtb__10)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__11) -> (if (if (dtb__11 > 0) then ((v_irSaturatedArity (B_dData_dTuple_dOps.v_firstOf dtb__9)) = dtb__11) else false) then (v_checkSymbolRefs dtb__10) else (Base_dDiag.v_icInternal (String.concat "" ["IR saturated runtime symbol `"; (Vuna_dIr_dSym.v_irRtSymText (B_dData_dTuple_dOps.v_firstOf dtb__9)); "` has the wrong arity ("; (string_of_int dtb__11); ")"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__11) -> (if (if (dtb__11 > 0) then ((v_irSaturatedArity (B_dData_dTuple_dOps.v_firstOf dtb__9)) = dtb__11) else false) then (v_checkSymbolRefs dtb__10) else (Base_dDiagnostic.v_icInternal (String.concat "" ["IR saturated runtime symbol `"; (Vuna_dIr_dSym.v_irRtSymText (B_dData_dTuple_dOps.v_firstOf dtb__9)); "` has the wrong arity ("; (string_of_int dtb__11); ")"])))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -80,8 +80,8 @@ let rec v_firstUnsupported = (fun (mc0 : string) (mc1 : (Vuna_dIr_dSym.t_IrRtSym
 
 # 108 "Vuna/Ir/Validate.vuna"
 let v_validateTarget = (fun (target : string) (u : Vuna_dIr_dModel.t_IrUnit) -> (match ((v_firstUnsupported target) (v_targetSymbols u)) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__18) -> (((Base_dDiagnostics_dCg.v_cgErr2 (Base_dDiagnostics_dCg.C_CgErr_RuntimeSymbolUnsupported (target, (Vuna_dIr_dSym.v_irRtSymText dtb__18)))) target) (Vuna_dIr_dSym.v_irRtSymText dtb__18))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__18) -> (((Base_dErrorCatalog_dCodegen.v_cgErr2 (Base_dErrorCatalog_dCodegen.C_CgError_RuntimeSymbolUnsupported (target, (Vuna_dIr_dSym.v_irRtSymText dtb__18)))) target) (Vuna_dIr_dSym.v_irRtSymText dtb__18))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -93,10 +93,10 @@ let rec v_irTyArrowArity = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 wit
 
 # 155 "Vuna/Ir/Validate.vuna"
 let v_checkDefArityVsSig = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefExtern d) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (Base_dDiagnostic.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (Vuna_dIr_dModel.v_irDefTy d) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__22) -> (let arrows = (v_irTyArrowArity dtb__22) in (if (if ((Vuna_dIr_dModel.v_irDefArity d) = 0) then true else (arrows = 0)) then (Base_dDiag.C_Check_OkC (0)) else (if ((Vuna_dIr_dModel.v_irDefArity d) <= arrows) then (Base_dDiag.C_Check_OkC (0)) else (Base_dDiag.v_icInternal (String.concat "" ["definition `"; (Vuna_dIr_dModel.v_irDefName d); "` has "; (string_of_int (Vuna_dIr_dModel.v_irDefArity d)); " runtime parameters but its signature has "; (string_of_int arrows)])))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__22) -> (let arrows = (v_irTyArrowArity dtb__22) in (if (if ((Vuna_dIr_dModel.v_irDefArity d) = 0) then true else (arrows = 0)) then (Base_dDiagnostic.C_Check_OkC (0)) else (if ((Vuna_dIr_dModel.v_irDefArity d) <= arrows) then (Base_dDiagnostic.C_Check_OkC (0)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["definition `"; (Vuna_dIr_dModel.v_irDefName d); "` has "; (string_of_int (Vuna_dIr_dModel.v_irDefArity d)); " runtime parameters but its signature has "; (string_of_int arrows)])))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -112,10 +112,10 @@ let rec v_countKeptFlags = (fun (mc0 : bool B_dData_dList.t_List) -> (match mc0 
 # 248 "Vuna/Ir/Validate.vuna"
 let v_checkCtorArity = (fun (shared : Vuna_dIr_dModel.t_IrShared) (family : string) (ctor : string) (nargs : int) -> (let nd_uscrut4 = ((Vuna_dIr_dModel.v_irSharedCtorShapeOf ctor) (shared).Vuna_dIr_dModel.f_IrShared_irSharedCtorShapes) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__25) -> (match dtb__25 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__26; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__27 } -> (if (dtb__26 = family) then (let n = (v_countKeptFlags dtb__27) in (if (nargs = n) then (Base_dDiag.C_Check_OkC (0)) else (Base_dDiag.v_icInternal (String.concat "" ["constructor `"; ctor; "` has "; (string_of_int nargs); " runtime arguments, expected "; (string_of_int n)])))) else (Base_dDiag.v_icInternal (String.concat "" ["constructor `"; ctor; "` belongs to family `"; dtb__26; "`, not `"; family; "`"])))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__26; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__27 } -> (if (dtb__26 = family) then (let n = (v_countKeptFlags dtb__27) in (if (nargs = n) then (Base_dDiagnostic.C_Check_OkC (0)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["constructor `"; ctor; "` has "; (string_of_int nargs); " runtime arguments, expected "; (string_of_int n)])))) else (Base_dDiagnostic.v_icInternal (String.concat "" ["constructor `"; ctor; "` belongs to family `"; dtb__26; "`, not `"; family; "`"])))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal (String.concat "" ["IR references an undeclared constructor: `"; ctor; "`"]))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal (String.concat "" ["IR references an undeclared constructor: `"; ctor; "`"]))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -135,8 +135,8 @@ let rec v_memBinderId = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_IrBinder B_dDa
 
 # 283 "Vuna/Ir/Validate.vuna"
 let rec v_checkBinderIds = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__32, dtb__33) -> (if (dtb__32).Vuna_dIr_dModel.f_IrBinder_irBinderErased then (v_checkBinderIds dtb__33) else (if ((dtb__32).Vuna_dIr_dModel.f_IrBinder_irBinderId = 0) then (Base_dDiag.v_icInternal "runtime binder has no stable id") else (if ((v_memBinderId (dtb__32).Vuna_dIr_dModel.f_IrBinder_irBinderId) dtb__33) then (Base_dDiag.v_icInternal "duplicate binder id in the same telescope") else (v_checkBinderIds dtb__33))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List__x58__x58_ (dtb__32, dtb__33) -> (if (dtb__32).Vuna_dIr_dModel.f_IrBinder_irBinderErased then (v_checkBinderIds dtb__33) else (if ((dtb__32).Vuna_dIr_dModel.f_IrBinder_irBinderId = 0) then (Base_dDiagnostic.v_icInternal "runtime binder has no stable id") else (if ((v_memBinderId (dtb__32).Vuna_dIr_dModel.f_IrBinder_irBinderId) dtb__33) then (Base_dDiagnostic.v_icInternal "duplicate binder id in the same telescope") else (v_checkBinderIds dtb__33))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -162,21 +162,21 @@ let rec v_listLength = (fun mc0 -> (match mc0 with
 # 328 "Vuna/Ir/Validate.vuna"
 let rec v_checkTyArityIn = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : int B_dData_dMaybe.t_Maybe) (mc2 : Vuna_dIr_dModel.t_IrTy) -> (match mc2 with
   | Vuna_dIr_dModel.C_IrTy_IrTyData (dtb__48, dtb__49) -> (match ((v_tyDeclArityOf mc0) dtb__48) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__50) -> (if ((v_listLength dtb__49) = dtb__50) then (((v_checkTyArityListIn mc0) mc1) dtb__49) else (Base_dDiag.v_icInternal (String.concat "" ["binder type annotation has the wrong type argument count for `"; dtb__48; "` (expected "; (string_of_int dtb__50); ", got "; (string_of_int (v_listLength dtb__49)); ")"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__50) -> (if ((v_listLength dtb__49) = dtb__50) then (((v_checkTyArityListIn mc0) mc1) dtb__49) else (Base_dDiagnostic.v_icInternal (String.concat "" ["binder type annotation has the wrong type argument count for `"; dtb__48; "` (expected "; (string_of_int dtb__50); ", got "; (string_of_int (v_listLength dtb__49)); ")"])))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_checkTyArityListIn mc0) mc1) dtb__49)
   | _ -> failwith "DT: impossible branch"
 )
   | Vuna_dIr_dModel.C_IrTy_IrTyFun (dtb__51, dtb__52) -> ((Base_dCommon.v_bind (((v_checkTyArityIn mc0) mc1) dtb__51)) (fun (_u : int) -> (((v_checkTyArityIn mc0) mc1) dtb__52)))
   | Vuna_dIr_dModel.C_IrTy_IrTyRef (dtb__53) -> (((v_checkTyArityIn mc0) mc1) dtb__53)
   | Vuna_dIr_dModel.C_IrTy_IrTyArray (dtb__54) -> (((v_checkTyArityIn mc0) mc1) dtb__54)
-  | Vuna_dIr_dModel.C_IrTy_IrTyOpaque -> (Base_dDiag.C_Check_OkC (0))
-  | Vuna_dIr_dModel.C_IrTy_IrTyFloat -> (Base_dDiag.C_Check_OkC (0))
-  | Vuna_dIr_dModel.C_IrTy_IrTyBool -> (Base_dDiag.C_Check_OkC (0))
-  | Vuna_dIr_dModel.C_IrTy_IrTyStr -> (Base_dDiag.C_Check_OkC (0))
-  | Vuna_dIr_dModel.C_IrTy_IrTyInt -> (Base_dDiag.C_Check_OkC (0))
-  | Vuna_dIr_dModel.C_IrTy_IrTyVar (dtb__55) -> (if (dtb__55 < 0) then (Base_dDiag.v_icInternal "negative runtime type parameter slot") else (match mc1 with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__56) -> (if (dtb__55 < dtb__56) then (Base_dDiag.C_Check_OkC (0)) else (Base_dDiag.v_icInternal (String.concat "" ["runtime type parameter slot "; (string_of_int dtb__55); " is out of range (declaration has "; (string_of_int dtb__56); " type parameters)"])))
+  | Vuna_dIr_dModel.C_IrTy_IrTyOpaque -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dIr_dModel.C_IrTy_IrTyFloat -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dIr_dModel.C_IrTy_IrTyBool -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dIr_dModel.C_IrTy_IrTyStr -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dIr_dModel.C_IrTy_IrTyInt -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dIr_dModel.C_IrTy_IrTyVar (dtb__55) -> (if (dtb__55 < 0) then (Base_dDiagnostic.v_icInternal "negative runtime type parameter slot") else (match mc1 with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__56) -> (if (dtb__55 < dtb__56) then (Base_dDiagnostic.C_Check_OkC (0)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["runtime type parameter slot "; (string_of_int dtb__55); " is out of range (declaration has "; (string_of_int dtb__56); " type parameters)"])))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -184,7 +184,7 @@ let rec v_checkTyArityIn = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.
 # 358 "Vuna/Ir/Validate.vuna"
 and v_checkTyArityListIn = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : int B_dData_dMaybe.t_Maybe) (mc2 : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__57, dtb__58) -> ((Base_dCommon.v_bind (((v_checkTyArityIn mc0) mc1) dtb__57)) (fun (_u : int) -> (((v_checkTyArityListIn mc0) mc1) dtb__58)))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -194,32 +194,32 @@ let v_checkTyArity = (fun (decls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_Li
 # 177 "Vuna/Ir/Validate.vuna"
 let v_checkDefTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : string) (mc2 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__59) -> (match ((v_checkTyArity mc0) dtb__59) with
-  | Base_dDiag.C_Check_ErrC (dtb__60) -> (Base_dDiag.v_icInternal (String.concat "" ["definition `"; mc1; "` has an invalid runtime signature"]))
-  | Base_dDiag.C_Check_OkC (dtb__61) -> (Base_dDiag.C_Check_OkC (dtb__61))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__60) -> (Base_dDiagnostic.v_icInternal (String.concat "" ["definition `"; mc1; "` has an invalid runtime signature"]))
+  | Base_dDiagnostic.C_Check_OkC (dtb__61) -> (Base_dDiagnostic.C_Check_OkC (dtb__61))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 220 "Vuna/Ir/Validate.vuna"
 let v_checkAppTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : (Vuna_dIr_dModel.t_IrTy, Vuna_dIr_dModel.t_IrTy) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> ((Base_dCommon.v_bind ((v_checkTyArity mc0) (B_dData_dTuple_dOps.v_firstOf dtb__62))) (fun (_u : int) -> ((v_checkTyArity mc0) (B_dData_dTuple_dOps.v_secondOf dtb__62))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal "IR application has an empty runtime type slot")
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal "IR application has an empty runtime type slot")
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 264 "Vuna/Ir/Validate.vuna"
 let v_checkIrTyM = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__63) -> ((v_checkTyArity mc0) dtb__63)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 270 "Vuna/Ir/Validate.vuna"
 let v_checkNodeTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : string) (mc2 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__64) -> ((v_checkTyArity mc0) dtb__64)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal (String.concat "" ["IR node `"; mc1; "` has an empty runtime type slot"]))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal (String.concat "" ["IR node `"; mc1; "` has an empty runtime type slot"]))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -227,14 +227,14 @@ let v_checkNodeTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List)
 let rec v_checkBinderTysList = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__65, dtb__66) -> (if (dtb__65).Vuna_dIr_dModel.f_IrBinder_irBinderErased then (match (dtb__65).Vuna_dIr_dModel.f_IrBinder_irBinderTy with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_checkBinderTysList mc0) dtb__66)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (Base_dDiag.v_icInternal "erased binder carries a runtime type annotation")
+  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (Base_dDiagnostic.v_icInternal "erased binder carries a runtime type annotation")
   | _ -> failwith "DT: impossible branch"
 ) else (match (dtb__65).Vuna_dIr_dModel.f_IrBinder_irBinderTy with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_checkBinderTysList mc0) dtb__66)
   | B_dData_dMaybe.C_Maybe_Just (dtb__68) -> ((Base_dCommon.v_bind ((v_checkTyArity mc0) dtb__68)) (fun (_u : int) -> ((v_checkBinderTysList mc0) dtb__66)))
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -244,14 +244,14 @@ let v_checkBinderTysOf = (fun (decls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.
 # 312 "Vuna/Ir/Validate.vuna"
 let rec v_checkAltBinderTys = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__69, dtb__70) -> ((Base_dCommon.v_bind ((v_checkBinderTysOf mc0) (Vuna_dIr_dModel.v_irAltBindersOf dtb__69))) (fun (_u : int) -> ((v_checkAltBinderTys mc0) dtb__70)))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 319 "Vuna/Ir/Validate.vuna"
 let v_checkAltBinderTysM = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__71) -> ((v_checkBinderTysOf mc0) (Vuna_dIr_dModel.v_irAltBindersOf dtb__71))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -261,7 +261,7 @@ let v_checkTyArityList = (fun (decls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.
 # 242 "Vuna/Ir/Validate.vuna"
 let v_checkTyArityListM = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__72) -> ((v_checkTyArityList mc0) dtb__72)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -274,7 +274,7 @@ let v_checkCtorTys = (fun (shared : Vuna_dIr_dModel.t_IrShared) (decls : Vuna_dI
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> true
   | _ -> failwith "DT: impossible branch"
-) in (if typeArityOk then ((((v_checkCtorArity shared) family) ctor) nargs) else (Base_dDiag.v_icInternal (String.concat "" ["constructor application has the wrong runtime type argument count for `"; family; "`"])))))))
+) in (if typeArityOk then ((((v_checkCtorArity shared) family) ctor) nargs) else (Base_dDiagnostic.v_icInternal (String.concat "" ["constructor application has the wrong runtime type argument count for `"; family; "`"])))))))
 
 # 193 "Vuna/Ir/Validate.vuna"
 let rec v_checkNodeBinderTys = (fun (mc0 : Vuna_dIr_dModel.t_IrShared) (mc1 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc2 : Vuna_dIr_dModel.t_Ir) -> (match mc2 with
@@ -287,13 +287,13 @@ let rec v_checkNodeBinderTys = (fun (mc0 : Vuna_dIr_dModel.t_IrShared) (mc1 : Vu
   | Vuna_dIr_dModel.C_Ir_IrApp (dtb__96, dtb__97, dtb__98) -> ((v_checkAppTy mc1) dtb__96)
   | Vuna_dIr_dModel.C_Ir_IrCase (dtb__99, dtb__100, dtb__101, dtb__102) -> ((Base_dCommon.v_bind (((v_checkNodeTy mc1) "case scrutinee") dtb__99)) (fun (_u : int) -> ((Base_dCommon.v_bind (((v_checkNodeTy mc1) "case") dtb__100)) (fun (_u : int) -> ((v_checkAltBinderTys mc1) dtb__102)))))
   | Vuna_dIr_dModel.C_Ir_IrLet (dtb__103, dtb__104, dtb__105) -> ((v_checkBinderTysOf mc1) dtb__103)
-  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__106, dtb__107, dtb__108) -> (if (v_anyErasedBinder dtb__106) then (Base_dDiag.v_icInternal "IR lambda carries an erased binder placeholder") else ((Base_dCommon.v_bind ((v_checkBinderTysOf mc1) dtb__106)) (fun (_u : int) -> (((v_checkNodeTy mc1) "lambda") dtb__107))))
-  | _ -> (Base_dDiag.C_Check_OkC (0))
+  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__106, dtb__107, dtb__108) -> (if (v_anyErasedBinder dtb__106) then (Base_dDiagnostic.v_icInternal "IR lambda carries an erased binder placeholder") else ((Base_dCommon.v_bind ((v_checkBinderTysOf mc1) dtb__106)) (fun (_u : int) -> (((v_checkNodeTy mc1) "lambda") dtb__107))))
+  | _ -> (Base_dDiagnostic.C_Check_OkC (0))
 ))
 
 # 184 "Vuna/Ir/Validate.vuna"
-let rec v_checkBinderTysWork = (fun (shared : Vuna_dIr_dModel.t_IrShared) (fuel : int) (decls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (work : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "ir-binder-ty") else (match work with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+let rec v_checkBinderTysWork = (fun (shared : Vuna_dIr_dModel.t_IrShared) (fuel : int) (decls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (work : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "ir-binder-ty") else (match work with
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | B_dData_dList.C_List__x58__x58_ (dtb__109, dtb__110) -> ((Base_dCommon.v_bind (((v_checkNodeBinderTys shared) decls) dtb__109)) (fun (_u : int) -> ((((v_checkBinderTysWork shared) (fuel - 1)) decls) ((B_dData_dList.v_append (Vuna_dIr_dModel.v_irChildren dtb__109)) dtb__110))))
   | _ -> failwith "DT: impossible branch"
 )))
@@ -305,7 +305,7 @@ let rec v_checkBinderTys = (fun (mc0 : Vuna_dIr_dModel.t_IrShared) (mc1 : Vuna_d
   | B_dData_dMaybe.C_Maybe_Just (dtb__113) -> ((Base_dCommon.v_bind ((((v_checkBinderTysWork mc0) ((8 * (Vuna_dIr_dModel.v_irSize dtb__113)) + 64)) mc1) (B_dData_dList.C_List__x58__x58_ (dtb__113, B_dData_dList.C_List_Nil)))) (fun (_u : int) -> (((v_checkBinderTys mc0) mc1) dtb__112)))
   | _ -> failwith "DT: impossible branch"
 )))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -315,7 +315,7 @@ let rec v_checkDeclCtorSlots = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dL
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__116; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__117 } -> ((Base_dCommon.v_bind (((v_checkTyArityListIn mc0) (B_dData_dMaybe.C_Maybe_Just (mc2))) dtb__117)) (fun (_u : int) -> ((((v_checkDeclCtorSlots mc0) mc1) mc2) dtb__115)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -330,7 +330,7 @@ let v_checkDeclSlots = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_Li
 # 370 "Vuna/Ir/Validate.vuna"
 let rec v_validateTyDeclsGo = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__128, dtb__129) -> ((Base_dCommon.v_bind ((v_checkDeclSlots mc0) dtb__128)) (fun (_u : int) -> ((v_validateTyDeclsGo mc0) dtb__129)))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -391,15 +391,15 @@ let rec v_memBinder = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder) (mc1 : Vuna_dIr_dM
 ))
 
 # 433 "Vuna/Ir/Validate.vuna"
-let rec v_checkScopedWork = (fun (fuel : int) (work : (Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "ir-scope") else (let nd_uscrut2 = work in (match nd_uscrut2 with
+let rec v_checkScopedWork = (fun (fuel : int) (work : (Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "ir-scope") else (let nd_uscrut2 = work in (match nd_uscrut2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__187, dtb__188) -> (match dtb__187 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__189; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__190 } -> (match dtb__190 with
-  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__191) -> (if (dtb__191).Vuna_dIr_dModel.f_IrBinder_irBinderErased then (Base_dDiag.v_icInternal "erased binder reached runtime IR") else (if ((v_memBinder dtb__191) dtb__189) then ((v_checkScopedWork (fuel - 1)) dtb__188) else (Base_dDiag.v_icInternal "IR variable references a binder outside its scope")))
+  | Vuna_dIr_dModel.C_Ir_IrVar (dtb__191) -> (if (dtb__191).Vuna_dIr_dModel.f_IrBinder_irBinderErased then (Base_dDiagnostic.v_icInternal "erased binder reached runtime IR") else (if ((v_memBinder dtb__191) dtb__189) then ((v_checkScopedWork (fuel - 1)) dtb__188) else (Base_dDiagnostic.v_icInternal "IR variable references a binder outside its scope")))
   | _ -> ((v_checkScopedWork (fuel - 1)) ((B_dData_dList.v_append ((v_scopedChildren dtb__189) dtb__190)) dtb__188))
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))))
 
@@ -410,7 +410,7 @@ let rec v_checkScopedDefs = (fun (mc0 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_
   | B_dData_dMaybe.C_Maybe_Just (dtb__194) -> ((Base_dCommon.v_bind ((v_checkScopedWork ((v_scopedFuelOf dtb__194) + 1)) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__194 }, B_dData_dList.C_List_Nil)))) (fun (_u : int) -> (v_checkScopedDefs dtb__193)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -423,7 +423,7 @@ let v_validateUnit = (fun (shared : Vuna_dIr_dModel.t_IrShared) (u : Vuna_dIr_dM
 # 91 "Vuna/Ir/Validate.vuna"
 let v_validateProgram = (fun (p : Vuna_dIr_dModel.t_IrProgram) -> (let u = (p).Vuna_dIr_dModel.f_IrProgram_irProgUnit in (let shared = (p).Vuna_dIr_dModel.f_IrProgram_irProgShared in (let defs = ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) in (match (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_validateUnit shared) u)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__195) -> (if ((B_dData_dList.v_memName (dtb__195).Vuna_dIr_dModel.f_IrEntry_irEntryMain) ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) defs)) then ((v_validateUnit shared) u) else (Base_dDiag.v_icInternal (String.concat "" ["IR entry references an undefined main: `"; (dtb__195).Vuna_dIr_dModel.f_IrEntry_irEntryMain; "`"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__195) -> (if ((B_dData_dList.v_memName (dtb__195).Vuna_dIr_dModel.f_IrEntry_irEntryMain) ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) defs)) then ((v_validateUnit shared) u) else (Base_dDiagnostic.v_icInternal (String.concat "" ["IR entry references an undefined main: `"; (dtb__195).Vuna_dIr_dModel.f_IrEntry_irEntryMain; "`"])))
   | _ -> failwith "DT: impossible branch"
 )))))
 

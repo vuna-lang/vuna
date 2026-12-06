@@ -931,7 +931,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_failAt:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgAt1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgAt1
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_appendPath
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_appendPath:
   push rbp
@@ -1649,7 +1649,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_ensureTable:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L129:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -2598,7 +2598,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_appendTableArray:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L178:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -3632,7 +3632,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_insertValue:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L231:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -6281,7 +6281,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseHexCode:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L369:
   mov rax, [rbp-40]
   mov qword ptr [rbp-112], rax
@@ -6418,7 +6418,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseBasicChars:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L378:
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -6628,7 +6628,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseBasicEscape:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L391:
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -7179,7 +7179,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseUnicodeEscape:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L416:
   mov rdi, [rbp-48]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_cursorFuel
@@ -7442,7 +7442,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseLiteralChars:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L432:
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -7983,7 +7983,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseMultilineBasicChars:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L464:
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -8263,7 +8263,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseMultilineEscape:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L479:
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -8542,7 +8542,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseMultilineLiteralChars:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L493:
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -9365,7 +9365,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseKeySegments:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L542:
   mov rax, [rbp-24]
   mov qword ptr [rbp-56], rax
@@ -10262,7 +10262,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseIntegerDigits:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L596:
   mov rax, [rbp-40]
   mov qword ptr [rbp-80], rax
@@ -10899,7 +10899,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseValue:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L643:
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
@@ -11300,7 +11300,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseArrayValue:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L674:
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
@@ -11410,7 +11410,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseArrayItems:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L681:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -11840,7 +11840,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseInlineTable:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L702:
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
@@ -11953,7 +11953,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseInlineFields:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L709:
   mov rdi, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -12856,7 +12856,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseSectionLine:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L760:
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
@@ -13049,7 +13049,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_afterSingleBracket:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L773:
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
@@ -13246,7 +13246,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseTableArrayLine:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L784:
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
@@ -13451,7 +13451,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_afterDoubleBracket:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L797:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -13696,7 +13696,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseEntryValue:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L812:
   mov rax, rbx
   sub rax, 1
@@ -13927,7 +13927,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseKeyLine:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L827:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
@@ -14153,7 +14153,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseTomlLoop:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L840:
   cmp rbx, 1
   jg .L842
@@ -14165,7 +14165,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseTomlLoop:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L842:
   mov rdi, [rbp-32]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_skipGap
@@ -14306,7 +14306,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_parseBracketLine:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L851:
   mov rax, [rbp-32]
   mov qword ptr [rbp-64], rax

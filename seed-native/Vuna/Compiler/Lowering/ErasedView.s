@@ -1142,7 +1142,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L28:
   jmp .L26
   .L25:
@@ -2938,7 +2938,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L106:
   mov rax, 0
   mov qword ptr [rbp-96], rax
@@ -3369,7 +3369,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L144:
   cmp qword ptr [rbp-40], 3
   jne .L146
@@ -3382,7 +3382,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L146:
   cmp qword ptr [rbp-40], 1
   jne .L148
@@ -3395,7 +3395,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L148:
   call rt_trap_impossible
   .L149:

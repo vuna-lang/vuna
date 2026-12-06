@@ -98,7 +98,7 @@ let[@tail_mod_cons] rec v_stripCR = (fun (mc0 : int B_dData_dList.t_List) -> (ma
 ))
 
 # 151 "Vuna/Compiler/Frontend/Toml.vuna"
-let v_failAt = (fun (path : string) (line : int) (msg : string) -> ((((Base_dDiagnostics_dPkg.v_pkgAt1 path) line) (Base_dDiagnostics_dPkg.C_PkgErr_TomlSyntax (msg))) msg))
+let v_failAt = (fun (path : string) (line : int) (msg : string) -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 path) line) (Base_dErrorCatalog_dPackage.C_PkgError_TomlSyntax (msg))) msg))
 
 # 154 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_appendPath = (fun (xs : string B_dData_dList.t_List) (ys : string B_dData_dList.t_List) -> ((B_dData_dList.v_append xs) ys))
@@ -173,32 +173,32 @@ let v_kindIsDotted = (fun (mc0 : t_TableKind) -> (match mc0 with
 ))
 
 # 196 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_ensureTable = (fun (fuel : int) (path : string) (line : int) (pathSegs : string B_dData_dList.t_List) (kind : t_TableKind) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut6 = pathSegs in (match nd_uscrut6 with
+let rec v_ensureTable = (fun (fuel : int) (path : string) (line : int) (pathSegs : string B_dData_dList.t_List) (kind : t_TableKind) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut6 = pathSegs in (match nd_uscrut6 with
   | B_dData_dList.C_List__x58__x58_ (dtb__42, dtb__43) -> (match dtb__43 with
   | B_dData_dList.C_List_Nil -> (match ((v_lookupField dtb__42) fields) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__42; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (B_dData_dList.C_List_Nil, kind, line)) }, B_dData_dList.C_List_Nil)))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__42; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (B_dData_dList.C_List_Nil, kind, line)) }, B_dData_dList.C_List_Nil)))))
   | B_dData_dMaybe.C_Maybe_Just (dtb__44) -> (match dtb__44 with
-  | C_TomlNode_NodeTable (dtb__45, dtb__46, dtb__47) -> (if (if (v_kindIsExplicit kind) then (v_kindIsExplicit dtb__46) else false) then (((v_failAt path) line) (String.concat "" ["duplicate table ["; dtb__42; "]"])) else (if (if (v_kindIsExplicit kind) then (v_kindIsDotted dtb__46) else false) then (((v_failAt path) line) (String.concat "" ["table ["; dtb__42; "] was already defined by dotted keys"])) else (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__42) (C_TomlNode_NodeTable (dtb__45, kind, dtb__47))) fields)))))
+  | C_TomlNode_NodeTable (dtb__45, dtb__46, dtb__47) -> (if (if (v_kindIsExplicit kind) then (v_kindIsExplicit dtb__46) else false) then (((v_failAt path) line) (String.concat "" ["duplicate table ["; dtb__42; "]"])) else (if (if (v_kindIsExplicit kind) then (v_kindIsDotted dtb__46) else false) then (((v_failAt path) line) (String.concat "" ["table ["; dtb__42; "] was already defined by dotted keys"])) else (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__42) (C_TomlNode_NodeTable (dtb__45, kind, dtb__47))) fields)))))
   | _ -> (((v_failAt path) line) (String.concat "" ["key \""; dtb__42; "\" is not a table"]))
 )
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> (match ((v_lookupField dtb__42) fields) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (match ((((((v_ensureTable (fuel - 1)) path) line) dtb__43) kind) B_dData_dList.C_List_Nil) with
-  | Base_dDiag.C_Check_ErrC (dtb__48) -> (Base_dDiag.C_Check_ErrC (dtb__48))
-  | Base_dDiag.C_Check_OkC (dtb__49) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__42; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (dtb__49, C_TableKind_KindImplicit, line)) }, B_dData_dList.C_List_Nil)))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__48) -> (Base_dDiagnostic.C_Check_ErrC (dtb__48))
+  | Base_dDiagnostic.C_Check_OkC (dtb__49) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__42; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (dtb__49, C_TableKind_KindImplicit, line)) }, B_dData_dList.C_List_Nil)))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Just (dtb__50) -> (match dtb__50 with
   | C_TomlNode_NodeTable (dtb__51, dtb__52, dtb__53) -> (match ((((((v_ensureTable (fuel - 1)) path) line) dtb__43) kind) dtb__51) with
-  | Base_dDiag.C_Check_ErrC (dtb__54) -> (Base_dDiag.C_Check_ErrC (dtb__54))
-  | Base_dDiag.C_Check_OkC (dtb__55) -> (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__42) (C_TomlNode_NodeTable (dtb__55, dtb__52, dtb__53))) fields)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__54) -> (Base_dDiagnostic.C_Check_ErrC (dtb__54))
+  | Base_dDiagnostic.C_Check_OkC (dtb__55) -> (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__42) (C_TomlNode_NodeTable (dtb__55, dtb__52, dtb__53))) fields)))
   | _ -> failwith "DT: impossible branch"
 )
   | C_TomlNode_NodeTableArray (dtb__56, dtb__57) -> (match (v_lastFields dtb__56) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__58) -> (match ((((((v_ensureTable (fuel - 1)) path) line) dtb__43) kind) dtb__58) with
-  | Base_dDiag.C_Check_ErrC (dtb__59) -> (Base_dDiag.C_Check_ErrC (dtb__59))
-  | Base_dDiag.C_Check_OkC (dtb__60) -> (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__42) (C_TomlNode_NodeTableArray (((v_replaceLastFields dtb__60) dtb__56), dtb__57))) fields)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__59) -> (Base_dDiagnostic.C_Check_ErrC (dtb__59))
+  | Base_dDiagnostic.C_Check_OkC (dtb__60) -> (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__42) (C_TomlNode_NodeTableArray (((v_replaceLastFields dtb__60) dtb__56), dtb__57))) fields)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_failAt path) line) (String.concat "" ["table array \""; dtb__42; "\" has no current element"]))
@@ -215,12 +215,12 @@ let rec v_ensureTable = (fun (fuel : int) (path : string) (line : int) (pathSegs
 ))))
 
 # 232 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_appendTableArray = (fun (fuel : int) (path : string) (line : int) (pathSegs : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = pathSegs in (match nd_uscrut5 with
+let rec v_appendTableArray = (fun (fuel : int) (path : string) (line : int) (pathSegs : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut5 = pathSegs in (match nd_uscrut5 with
   | B_dData_dList.C_List__x58__x58_ (dtb__63, dtb__64) -> (match dtb__64 with
   | B_dData_dList.C_List_Nil -> (match ((v_lookupField dtb__63) fields) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__63; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTableArray ((B_dData_dList.C_List__x58__x58_ (B_dData_dList.C_List_Nil, B_dData_dList.C_List_Nil)), line)) }, B_dData_dList.C_List_Nil)))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__63; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTableArray ((B_dData_dList.C_List__x58__x58_ (B_dData_dList.C_List_Nil, B_dData_dList.C_List_Nil)), line)) }, B_dData_dList.C_List_Nil)))))
   | B_dData_dMaybe.C_Maybe_Just (dtb__65) -> (match dtb__65 with
-  | C_TomlNode_NodeTableArray (dtb__66, dtb__67) -> (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__63) (C_TomlNode_NodeTableArray (((B_dData_dList.v_append dtb__66) (B_dData_dList.C_List__x58__x58_ (B_dData_dList.C_List_Nil, B_dData_dList.C_List_Nil))), dtb__67))) fields)))
+  | C_TomlNode_NodeTableArray (dtb__66, dtb__67) -> (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__63) (C_TomlNode_NodeTableArray (((B_dData_dList.v_append dtb__66) (B_dData_dList.C_List__x58__x58_ (B_dData_dList.C_List_Nil, B_dData_dList.C_List_Nil))), dtb__67))) fields)))
   | C_TomlNode_NodeTable (dtb__68, dtb__69, dtb__70) -> (((v_failAt path) dtb__70) (String.concat "" ["table ["; dtb__63; "] cannot become a table array"]))
   | C_TomlNode_NodeLeaf (dtb__71, dtb__72) -> (((v_failAt path) dtb__72) (String.concat "" ["key \""; dtb__63; "\" is not a table"]))
   | _ -> failwith "DT: impossible branch"
@@ -229,20 +229,20 @@ let rec v_appendTableArray = (fun (fuel : int) (path : string) (line : int) (pat
 )
   | _ -> (match ((v_lookupField dtb__63) fields) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (((((v_appendTableArray (fuel - 1)) path) line) dtb__64) B_dData_dList.C_List_Nil) with
-  | Base_dDiag.C_Check_ErrC (dtb__73) -> (Base_dDiag.C_Check_ErrC (dtb__73))
-  | Base_dDiag.C_Check_OkC (dtb__74) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__63; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (dtb__74, C_TableKind_KindImplicit, line)) }, B_dData_dList.C_List_Nil)))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__73) -> (Base_dDiagnostic.C_Check_ErrC (dtb__73))
+  | Base_dDiagnostic.C_Check_OkC (dtb__74) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__63; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (dtb__74, C_TableKind_KindImplicit, line)) }, B_dData_dList.C_List_Nil)))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Just (dtb__75) -> (match dtb__75 with
   | C_TomlNode_NodeTable (dtb__76, dtb__77, dtb__78) -> (match (((((v_appendTableArray (fuel - 1)) path) line) dtb__64) dtb__76) with
-  | Base_dDiag.C_Check_ErrC (dtb__79) -> (Base_dDiag.C_Check_ErrC (dtb__79))
-  | Base_dDiag.C_Check_OkC (dtb__80) -> (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__63) (C_TomlNode_NodeTable (dtb__80, dtb__77, dtb__78))) fields)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__79) -> (Base_dDiagnostic.C_Check_ErrC (dtb__79))
+  | Base_dDiagnostic.C_Check_OkC (dtb__80) -> (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__63) (C_TomlNode_NodeTable (dtb__80, dtb__77, dtb__78))) fields)))
   | _ -> failwith "DT: impossible branch"
 )
   | C_TomlNode_NodeTableArray (dtb__81, dtb__82) -> (match (v_lastFields dtb__81) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__83) -> (match (((((v_appendTableArray (fuel - 1)) path) line) dtb__64) dtb__83) with
-  | Base_dDiag.C_Check_ErrC (dtb__84) -> (Base_dDiag.C_Check_ErrC (dtb__84))
-  | Base_dDiag.C_Check_OkC (dtb__85) -> (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__63) (C_TomlNode_NodeTableArray (((v_replaceLastFields dtb__85) dtb__81), dtb__82))) fields)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__84) -> (Base_dDiagnostic.C_Check_ErrC (dtb__84))
+  | Base_dDiagnostic.C_Check_OkC (dtb__85) -> (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__63) (C_TomlNode_NodeTableArray (((v_replaceLastFields dtb__85) dtb__81), dtb__82))) fields)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_failAt path) line) (String.concat "" ["table array \""; dtb__63; "\" has no current element"]))
@@ -272,10 +272,10 @@ let v_sectionOfPath = (fun (pathSegs : string B_dData_dList.t_List) -> (let nd_u
 let v_duplicateKeyMsg = (fun (name : string) (section : string B_dData_dList.t_List) -> (if ((v_lenInt section) = 0) then (String.concat "" ["duplicate key \""; name; "\""]) else (String.concat "" ["duplicate key \""; name; "\" in ["; (Base_dLoc.v_joinDots section); "]"])))
 
 # 283 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_insertValue = (fun (fuel : int) (path : string) (line : int) (pathSegs : string B_dData_dList.t_List) (section : string B_dData_dList.t_List) (value : t_TomlValue) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut7 = pathSegs in (match nd_uscrut7 with
+let rec v_insertValue = (fun (fuel : int) (path : string) (line : int) (pathSegs : string B_dData_dList.t_List) (section : string B_dData_dList.t_List) (value : t_TomlValue) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut7 = pathSegs in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__91, dtb__92) -> (match dtb__92 with
   | B_dData_dList.C_List_Nil -> (match ((v_lookupField dtb__91) fields) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeLeaf (value, line)) }, B_dData_dList.C_List_Nil)))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeLeaf (value, line)) }, B_dData_dList.C_List_Nil)))))
   | B_dData_dMaybe.C_Maybe_Just (dtb__93) -> (match dtb__93 with
   | C_TomlNode_NodeLeaf (dtb__94, dtb__95) -> (((v_failAt path) line) ((v_duplicateKeyMsg dtb__91) section))
   | _ -> (((v_failAt path) line) (String.concat "" ["key \""; dtb__91; "\" conflicts with a table"]))
@@ -284,20 +284,20 @@ let rec v_insertValue = (fun (fuel : int) (path : string) (line : int) (pathSegs
 )
   | _ -> (match ((v_lookupField dtb__91) fields) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (((((((v_insertValue (fuel - 1)) path) line) dtb__92) section) value) B_dData_dList.C_List_Nil) with
-  | Base_dDiag.C_Check_ErrC (dtb__96) -> (Base_dDiag.C_Check_ErrC (dtb__96))
-  | Base_dDiag.C_Check_OkC (dtb__97) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (dtb__97, C_TableKind_KindDotted, line)) }, B_dData_dList.C_List_Nil)))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__96) -> (Base_dDiagnostic.C_Check_ErrC (dtb__96))
+  | Base_dDiagnostic.C_Check_OkC (dtb__97) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append fields) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (C_TomlNode_NodeTable (dtb__97, C_TableKind_KindDotted, line)) }, B_dData_dList.C_List_Nil)))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Just (dtb__98) -> (match dtb__98 with
   | C_TomlNode_NodeTable (dtb__99, dtb__100, dtb__101) -> (match (((((((v_insertValue (fuel - 1)) path) line) dtb__92) section) value) dtb__99) with
-  | Base_dDiag.C_Check_ErrC (dtb__102) -> (Base_dDiag.C_Check_ErrC (dtb__102))
-  | Base_dDiag.C_Check_OkC (dtb__103) -> (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__91) (C_TomlNode_NodeTable (dtb__103, dtb__100, dtb__101))) fields)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__102) -> (Base_dDiagnostic.C_Check_ErrC (dtb__102))
+  | Base_dDiagnostic.C_Check_OkC (dtb__103) -> (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__91) (C_TomlNode_NodeTable (dtb__103, dtb__100, dtb__101))) fields)))
   | _ -> failwith "DT: impossible branch"
 )
   | C_TomlNode_NodeTableArray (dtb__104, dtb__105) -> (match (v_lastFields dtb__104) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__106) -> (match (((((((v_insertValue (fuel - 1)) path) line) dtb__92) section) value) dtb__106) with
-  | Base_dDiag.C_Check_ErrC (dtb__107) -> (Base_dDiag.C_Check_ErrC (dtb__107))
-  | Base_dDiag.C_Check_OkC (dtb__108) -> (Base_dDiag.C_Check_OkC ((((v_replaceField dtb__91) (C_TomlNode_NodeTableArray (((v_replaceLastFields dtb__108) dtb__104), dtb__105))) fields)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__107) -> (Base_dDiagnostic.C_Check_ErrC (dtb__107))
+  | Base_dDiagnostic.C_Check_OkC (dtb__108) -> (Base_dDiagnostic.C_Check_OkC ((((v_replaceField dtb__91) (C_TomlNode_NodeTableArray (((v_replaceLastFields dtb__108) dtb__104), dtb__105))) fields)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_failAt path) line) (String.concat "" ["table array \""; dtb__91; "\" has no current element"]))
@@ -415,31 +415,31 @@ let v_utf8OfCode = (fun (c : int) -> (if (c < 128) then (B_dData_dList.C_List__x
 let v_isSurrogate = (fun (c : int) -> (if (c >= 55296) then (c <= 57343) else false))
 
 # 469 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseHexCode = (fun (fuel : int) (digits : int) (path : string) (cs : t_TomlCursor) (count : int) (acc : int) -> (if (count >= digits) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = acc; B_dData_dTuple.f_Tuple2_t2_u1 = cs })) else (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+let rec v_parseHexCode = (fun (fuel : int) (digits : int) (path : string) (cs : t_TomlCursor) (count : int) (acc : int) -> (if (count >= digits) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = acc; B_dData_dTuple.f_Tuple2_t2_u1 = cs })) else (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "unterminated unicode escape")
   | B_dData_dList.C_List__x58__x58_ (dtb__154, dtb__155) -> (if (v_isHexDigit dtb__154) then ((((((v_parseHexCode (fuel - 1)) digits) path) (v_advanceCursor cs)) (count + 1)) ((acc * 16) + (v_hexValue dtb__154))) else (((v_failAt path) (cs).f_TomlCursor_cursorLine) "invalid hex digit in unicode escape"))
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 425 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseBasicChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+let rec v_parseBasicChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated basic string")
-  | B_dData_dList.C_List__x58__x58_ (dtb__156, dtb__157) -> (if (dtb__156 = 34) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor cs) })) else (if (dtb__156 = 10) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated basic string (newline in string)") else (if (dtb__156 = 92) then (((((v_parseBasicEscape (fuel - 1)) path) startCs) (v_advanceCursor cs)) acc) else (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__156, acc))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__156, dtb__157) -> (if (dtb__156 = 34) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor cs) })) else (if (dtb__156 = 10) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated basic string (newline in string)") else (if (dtb__156 = 92) then (((((v_parseBasicEscape (fuel - 1)) path) startCs) (v_advanceCursor cs)) acc) else (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__156, acc))))))
   | _ -> failwith "DT: impossible branch"
 )))
 # 439 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseBasicEscape = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+and v_parseBasicEscape = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated escape sequence")
   | B_dData_dList.C_List__x58__x58_ (dtb__158, dtb__159) -> (if (dtb__158 = 110) then (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (10, acc))) else (if (dtb__158 = 116) then (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (9, acc))) else (if (dtb__158 = 114) then (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (13, acc))) else (if (dtb__158 = 98) then (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (8, acc))) else (if (dtb__158 = 102) then (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (12, acc))) else (if (dtb__158 = 34) then (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (34, acc))) else (if (dtb__158 = 92) then (((((v_parseBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (92, acc))) else (if (dtb__158 = 117) then ((((((v_parseUnicodeEscape (fuel - 1)) 4) path) startCs) (v_advanceCursor cs)) acc) else (if (dtb__158 = 85) then ((((((v_parseUnicodeEscape (fuel - 1)) 8) path) startCs) (v_advanceCursor cs)) acc) else (((v_failAt path) (cs).f_TomlCursor_cursorLine) ("unknown escape sequence \\" ^ (B_dData_dList.dtp_pack (B_dData_dList.C_List__x58__x58_ (dtb__158, B_dData_dList.C_List_Nil))))))))))))))
   | _ -> failwith "DT: impossible branch"
 )))
 # 459 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseUnicodeEscape = (fun (fuel : int) (digits : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut6 = ((((((v_parseHexCode (v_cursorFuel cs)) digits) path) cs) 0) 0) in (match nd_uscrut6 with
-  | Base_dDiag.C_Check_OkC (dtb__160) -> (match dtb__160 with
+and v_parseUnicodeEscape = (fun (fuel : int) (digits : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut6 = ((((((v_parseHexCode (v_cursorFuel cs)) digits) path) cs) 0) 0) in (match nd_uscrut6 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__160) -> (match dtb__160 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__161; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__162 } -> (if (dtb__161 > 1114111) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unicode escape out of range") else (if (v_isSurrogate dtb__161) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unicode escape is a surrogate code point") else (((((v_parseBasicChars (fuel - 1)) path) startCs) dtb__162) ((B_dData_dList.v_append (B_dData_dList.v_reverse (v_utf8OfCode dtb__161))) acc))))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__163) -> (Base_dDiag.C_Check_ErrC (dtb__163))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__163) -> (Base_dDiagnostic.C_Check_ErrC (dtb__163))
   | _ -> failwith "DT: impossible branch"
 ))))
 
@@ -451,9 +451,9 @@ let v_parseBasicString = (fun (path : string) (cs : t_TomlCursor) -> (match (cs)
 ))
 
 # 487 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseLiteralChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+let rec v_parseLiteralChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated literal string")
-  | B_dData_dList.C_List__x58__x58_ (dtb__166, dtb__167) -> (if (dtb__166 = 39) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor cs) })) else (if (dtb__166 = 10) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated literal string (newline in string)") else (((((v_parseLiteralChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__166, acc)))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__166, dtb__167) -> (if (dtb__166 = 39) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor cs) })) else (if (dtb__166 = 10) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated literal string (newline in string)") else (((((v_parseLiteralChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__166, acc)))))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -485,13 +485,13 @@ let rec v_skipContinuation = (fun (mc0 : t_TomlCursor) -> (match mc0 with
 ))
 
 # 513 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseMultilineBasicChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+let rec v_parseMultilineBasicChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated multiline string")
-  | B_dData_dList.C_List__x58__x58_ (dtb__180, dtb__181) -> (if (dtb__180 = 34) then (if ((v_startsWithTripleOf 34) (cs).f_TomlCursor_cursorChars) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_advanceChars 3) cs) })) else (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (34, acc)))) else (if (dtb__180 = 10) then (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) { f_TomlCursor_cursorChars = dtb__181; f_TomlCursor_cursorLine = ((cs).f_TomlCursor_cursorLine + 1); f_TomlCursor_cursorCol = 1 }) (B_dData_dList.C_List__x58__x58_ (10, acc))) else (if (dtb__180 = 92) then (((((v_parseMultilineEscape (fuel - 1)) path) startCs) (v_advanceCursor cs)) acc) else (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__180, acc))))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__180, dtb__181) -> (if (dtb__180 = 34) then (if ((v_startsWithTripleOf 34) (cs).f_TomlCursor_cursorChars) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_advanceChars 3) cs) })) else (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (34, acc)))) else (if (dtb__180 = 10) then (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) { f_TomlCursor_cursorChars = dtb__181; f_TomlCursor_cursorLine = ((cs).f_TomlCursor_cursorLine + 1); f_TomlCursor_cursorCol = 1 }) (B_dData_dList.C_List__x58__x58_ (10, acc))) else (if (dtb__180 = 92) then (((((v_parseMultilineEscape (fuel - 1)) path) startCs) (v_advanceCursor cs)) acc) else (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__180, acc))))))
   | _ -> failwith "DT: impossible branch"
 )))
 # 528 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseMultilineEscape = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+and v_parseMultilineEscape = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated escape sequence")
   | B_dData_dList.C_List__x58__x58_ (dtb__182, dtb__183) -> (if (dtb__182 = 10) then (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) (v_skipContinuation { f_TomlCursor_cursorChars = dtb__183; f_TomlCursor_cursorLine = ((cs).f_TomlCursor_cursorLine + 1); f_TomlCursor_cursorCol = 1 })) acc) else (if (dtb__182 = 32) then (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) (v_skipContinuation cs)) acc) else (if (dtb__182 = 9) then (((((v_parseMultilineBasicChars (fuel - 1)) path) startCs) (v_skipContinuation cs)) acc) else (((((v_parseBasicEscape (fuel - 1)) path) startCs) cs) acc))))
   | _ -> failwith "DT: impossible branch"
@@ -501,9 +501,9 @@ and v_parseMultilineEscape = (fun (fuel : int) (path : string) (startCs : t_Toml
 let v_parseMultilineBasic = (fun (path : string) (cs : t_TomlCursor) -> (let afterOpen = (v_dropFirstNewline cs) in (((((v_parseMultilineBasicChars (v_cursorFuel afterOpen)) path) cs) afterOpen) B_dData_dList.C_List_Nil)))
 
 # 559 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseMultilineLiteralChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+let rec v_parseMultilineLiteralChars = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (acc : int B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "unterminated multiline literal string")
-  | B_dData_dList.C_List__x58__x58_ (dtb__184, dtb__185) -> (if (dtb__184 = 39) then (if ((v_startsWithTripleOf 39) (cs).f_TomlCursor_cursorChars) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_advanceChars 3) cs) })) else (((((v_parseMultilineLiteralChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (39, acc)))) else (if (dtb__184 = 10) then (((((v_parseMultilineLiteralChars (fuel - 1)) path) startCs) { f_TomlCursor_cursorChars = dtb__185; f_TomlCursor_cursorLine = ((cs).f_TomlCursor_cursorLine + 1); f_TomlCursor_cursorCol = 1 }) (B_dData_dList.C_List__x58__x58_ (10, acc))) else (((((v_parseMultilineLiteralChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__184, acc)))))
+  | B_dData_dList.C_List__x58__x58_ (dtb__184, dtb__185) -> (if (dtb__184 = 39) then (if ((v_startsWithTripleOf 39) (cs).f_TomlCursor_cursorChars) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.dtp_pack (B_dData_dList.v_reverse acc)); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_advanceChars 3) cs) })) else (((((v_parseMultilineLiteralChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (39, acc)))) else (if (dtb__184 = 10) then (((((v_parseMultilineLiteralChars (fuel - 1)) path) startCs) { f_TomlCursor_cursorChars = dtb__185; f_TomlCursor_cursorLine = ((cs).f_TomlCursor_cursorLine + 1); f_TomlCursor_cursorCol = 1 }) (B_dData_dList.C_List__x58__x58_ (10, acc))) else (((((v_parseMultilineLiteralChars (fuel - 1)) path) startCs) (v_advanceCursor cs)) (B_dData_dList.C_List__x58__x58_ (dtb__184, acc)))))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -523,7 +523,7 @@ let rec v_collectBareKey = (fun (mc0 : t_TomlCursor) (mc1 : int B_dData_dList.t_
 # 581 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_parseBareKey = (fun (path : string) (cs : t_TomlCursor) -> (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key")
-  | B_dData_dList.C_List__x58__x58_ (dtb__191, dtb__192) -> (if (v_isBareKeyChar dtb__191) then (Base_dDiag.C_Check_OkC (((v_collectBareKey cs) B_dData_dList.C_List_Nil))) else (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key"))
+  | B_dData_dList.C_List__x58__x58_ (dtb__191, dtb__192) -> (if (v_isBareKeyChar dtb__191) then (Base_dDiagnostic.C_Check_OkC (((v_collectBareKey cs) B_dData_dList.C_List_Nil))) else (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key"))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -531,37 +531,37 @@ let v_parseBareKey = (fun (path : string) (cs : t_TomlCursor) -> (match (cs).f_T
 let v_parseKeySegment = (fun (path : string) (cs : t_TomlCursor) -> (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key")
   | B_dData_dList.C_List__x58__x58_ (dtb__193, dtb__194) -> (if (dtb__193 = 34) then (let nd_uscrut5 = ((v_parseBasicString path) cs) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__195) -> (match dtb__195 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__196; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__197 } -> (if (dtb__196 = "") then (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key") else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__196; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__197 })))
+  | Base_dDiagnostic.C_Check_OkC (dtb__195) -> (match dtb__195 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__196; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__197 } -> (if (dtb__196 = "") then (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__196; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__197 })))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__198) -> (Base_dDiag.C_Check_ErrC (dtb__198))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__198) -> (Base_dDiagnostic.C_Check_ErrC (dtb__198))
   | _ -> failwith "DT: impossible branch"
 )) else (if (dtb__193 = 39) then (let nd_uscrut5 = ((v_parseLiteralString path) cs) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__199) -> (match dtb__199 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__200; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__201 } -> (if (dtb__200 = "") then (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key") else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__200; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__201 })))
+  | Base_dDiagnostic.C_Check_OkC (dtb__199) -> (match dtb__199 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__200; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__201 } -> (if (dtb__200 = "") then (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a key") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__200; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__201 })))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__202) -> (Base_dDiag.C_Check_ErrC (dtb__202))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__202) -> (Base_dDiagnostic.C_Check_ErrC (dtb__202))
   | _ -> failwith "DT: impossible branch"
 )) else ((v_parseBareKey path) cs)))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 614 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseKeySegments = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut4 = ((v_parseKeySegment path) (v_skipBlank cs)) in (match nd_uscrut4 with
-  | Base_dDiag.C_Check_OkC (dtb__203) -> (match dtb__203 with
+let rec v_parseKeySegments = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut4 = ((v_parseKeySegment path) (v_skipBlank cs)) in (match nd_uscrut4 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__203) -> (match dtb__203 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__204; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__205 } -> (match (v_skipBlank dtb__205) with
   | { f_TomlCursor_cursorChars = dtb__206; f_TomlCursor_cursorLine = dtb__207; f_TomlCursor_cursorCol = dtb__208 } -> (match dtb__206 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse (B_dData_dList.C_List__x58__x58_ (dtb__204, acc))); B_dData_dTuple.f_Tuple2_t2_u1 = { f_TomlCursor_cursorChars = dtb__206; f_TomlCursor_cursorLine = dtb__207; f_TomlCursor_cursorCol = dtb__208 } }))
-  | B_dData_dList.C_List__x58__x58_ (dtb__209, dtb__210) -> (if (dtb__209 = 46) then ((((v_parseKeySegments (fuel - 1)) path) { f_TomlCursor_cursorChars = dtb__210; f_TomlCursor_cursorLine = dtb__207; f_TomlCursor_cursorCol = (dtb__208 + 1) }) (B_dData_dList.C_List__x58__x58_ (dtb__204, acc))) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse (B_dData_dList.C_List__x58__x58_ (dtb__204, acc))); B_dData_dTuple.f_Tuple2_t2_u1 = { f_TomlCursor_cursorChars = dtb__206; f_TomlCursor_cursorLine = dtb__207; f_TomlCursor_cursorCol = dtb__208 } })))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse (B_dData_dList.C_List__x58__x58_ (dtb__204, acc))); B_dData_dTuple.f_Tuple2_t2_u1 = { f_TomlCursor_cursorChars = dtb__206; f_TomlCursor_cursorLine = dtb__207; f_TomlCursor_cursorCol = dtb__208 } }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__209, dtb__210) -> (if (dtb__209 = 46) then ((((v_parseKeySegments (fuel - 1)) path) { f_TomlCursor_cursorChars = dtb__210; f_TomlCursor_cursorLine = dtb__207; f_TomlCursor_cursorCol = (dtb__208 + 1) }) (B_dData_dList.C_List__x58__x58_ (dtb__204, acc))) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse (B_dData_dList.C_List__x58__x58_ (dtb__204, acc))); B_dData_dTuple.f_Tuple2_t2_u1 = { f_TomlCursor_cursorChars = dtb__206; f_TomlCursor_cursorLine = dtb__207; f_TomlCursor_cursorCol = dtb__208 } })))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__211) -> (Base_dDiag.C_Check_ErrC (dtb__211))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__211) -> (Base_dDiagnostic.C_Check_ErrC (dtb__211))
   | _ -> failwith "DT: impossible branch"
 ))))
 
@@ -572,18 +572,18 @@ let v_parseKeyPath = (fun (path : string) (cs : t_TomlCursor) -> ((((v_parseKeyS
 let v_parseSingleStringValue = (fun (path : string) (cs : t_TomlCursor) -> (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a string")
   | B_dData_dList.C_List__x58__x58_ (dtb__212, dtb__213) -> (if (dtb__212 = 34) then (let nd_uscrut5 = ((v_parseBasicString path) cs) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__214) -> (match dtb__214 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__215; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__216 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__215)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__216 }))
+  | Base_dDiagnostic.C_Check_OkC (dtb__214) -> (match dtb__214 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__215; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__216 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__215)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__216 }))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__217) -> (Base_dDiag.C_Check_ErrC (dtb__217))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__217) -> (Base_dDiagnostic.C_Check_ErrC (dtb__217))
   | _ -> failwith "DT: impossible branch"
 )) else (let nd_uscrut5 = ((v_parseLiteralString path) cs) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__218) -> (match dtb__218 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__219; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__220 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__219)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__220 }))
+  | Base_dDiagnostic.C_Check_OkC (dtb__218) -> (match dtb__218 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__219; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__220 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__219)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__220 }))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__221) -> (Base_dDiag.C_Check_ErrC (dtb__221))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__221) -> (Base_dDiagnostic.C_Check_ErrC (dtb__221))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -591,18 +591,18 @@ let v_parseSingleStringValue = (fun (path : string) (cs : t_TomlCursor) -> (matc
 
 # 673 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_parseMultilineValue = (fun (basic : bool) (path : string) (cs : t_TomlCursor) -> (let after = ((v_advanceChars 3) cs) in (if basic then (let nd_uscrut4 = ((v_parseMultilineBasic path) after) in (match nd_uscrut4 with
-  | Base_dDiag.C_Check_OkC (dtb__222) -> (match dtb__222 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__223; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__224 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__223)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__224 }))
+  | Base_dDiagnostic.C_Check_OkC (dtb__222) -> (match dtb__222 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__223; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__224 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__223)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__224 }))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__225) -> (Base_dDiag.C_Check_ErrC (dtb__225))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__225) -> (Base_dDiagnostic.C_Check_ErrC (dtb__225))
   | _ -> failwith "DT: impossible branch"
 )) else (let nd_uscrut4 = ((v_parseMultilineLiteral path) after) in (match nd_uscrut4 with
-  | Base_dDiag.C_Check_OkC (dtb__226) -> (match dtb__226 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__227; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__228 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__227)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__228 }))
+  | Base_dDiagnostic.C_Check_OkC (dtb__226) -> (match dtb__226 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__227; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__228 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TStr (dtb__227)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__228 }))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__229) -> (Base_dDiag.C_Check_ErrC (dtb__229))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__229) -> (Base_dDiagnostic.C_Check_ErrC (dtb__229))
   | _ -> failwith "DT: impossible branch"
 )))))
 
@@ -611,13 +611,13 @@ let v_makeInteger = (fun (mc0 : int) (mc1 : bool) -> (if mc1 then (0 - mc0) else
 
 # 796 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_finishInteger = (fun (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (count : int) (acc : int) (negative : bool) -> (if (count = 0) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "expected digits for integer") else (match (cs).f_TomlCursor_cursorChars with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_makeInteger acc) negative); B_dData_dTuple.f_Tuple2_t2_u1 = cs }))
-  | B_dData_dList.C_List__x58__x58_ (dtb__230, dtb__231) -> (if (dtb__230 = 46) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "floating point numbers are not supported") else (if (v_isBareKeyChar dtb__230) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "invalid integer literal") else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_makeInteger acc) negative); B_dData_dTuple.f_Tuple2_t2_u1 = cs }))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_makeInteger acc) negative); B_dData_dTuple.f_Tuple2_t2_u1 = cs }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__230, dtb__231) -> (if (dtb__230 = 46) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "floating point numbers are not supported") else (if (v_isBareKeyChar dtb__230) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "invalid integer literal") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_makeInteger acc) negative); B_dData_dTuple.f_Tuple2_t2_u1 = cs }))))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 781 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseIntegerDigits = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (count : int) (acc : int) (negative : bool) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+let rec v_parseIntegerDigits = (fun (fuel : int) (path : string) (startCs : t_TomlCursor) (cs : t_TomlCursor) (count : int) (acc : int) (negative : bool) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> ((((((v_finishInteger path) startCs) cs) count) acc) negative)
   | B_dData_dList.C_List__x58__x58_ (dtb__232, dtb__233) -> (if (v_isDigitChar dtb__232) then (let d = (dtb__232 - 48) in (if (acc > (if 10 = 0 then failwith "division by zero" else (Frontend_dLexer.v_maxIntLiteral - d) / 10)) then (((v_failAt path) (startCs).f_TomlCursor_cursorLine) "integer literal is out of range (max is 4611686018427387903)") else (((((((v_parseIntegerDigits (fuel - 1)) path) startCs) (v_advanceCursor cs)) (count + 1)) ((acc * 10) + d)) negative))) else ((((((v_finishInteger path) startCs) cs) count) acc) negative))
   | _ -> failwith "DT: impossible branch"
@@ -632,11 +632,11 @@ let v_parseInteger = (fun (path : string) (cs : t_TomlCursor) -> (match (cs).f_T
 
 # 809 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_parseIntValue = (fun (path : string) (cs : t_TomlCursor) -> (let nd_uscrut2 = ((v_parseInteger path) cs) in (match nd_uscrut2 with
-  | Base_dDiag.C_Check_OkC (dtb__236) -> (match dtb__236 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__237; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__238 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TInt (dtb__237)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__238 }))
+  | Base_dDiagnostic.C_Check_OkC (dtb__236) -> (match dtb__236 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__237; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__238 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TInt (dtb__237)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__238 }))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__239) -> (Base_dDiag.C_Check_ErrC (dtb__239))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__239) -> (Base_dDiagnostic.C_Check_ErrC (dtb__239))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -666,12 +666,12 @@ let v_matchWord = (fun (word : string) (cs : t_TomlCursor) -> (match ((v_matchCh
 ))
 
 # 629 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseValue = (fun (fuel : int) (path : string) (cs : t_TomlCursor) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+let rec v_parseValue = (fun (fuel : int) (path : string) (cs : t_TomlCursor) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a value")
   | B_dData_dList.C_List__x58__x58_ (dtb__250, dtb__251) -> (if (dtb__250 = 34) then (if ((v_startsWithTripleOf 34) (cs).f_TomlCursor_cursorChars) then (((v_parseMultilineValue true) path) cs) else ((v_parseSingleStringValue path) cs)) else (if (dtb__250 = 39) then (if ((v_startsWithTripleOf 39) (cs).f_TomlCursor_cursorChars) then (((v_parseMultilineValue false) path) cs) else ((v_parseSingleStringValue path) cs)) else (if (dtb__250 = 91) then (((v_parseArrayValue (fuel - 1)) path) cs) else (if (dtb__250 = 123) then (((v_parseInlineTable (fuel - 1)) path) cs) else (if (dtb__250 = 45) then ((v_parseIntValue path) cs) else (if (v_isDigitChar dtb__250) then ((v_parseIntValue path) cs) else (match ((v_matchWord "true") cs) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__252) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TBool (true)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__252 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__252) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TBool (true)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__252 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match ((v_matchWord "false") cs) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__253) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TBool (false)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__253 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__253) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TBool (false)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__253 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected a value")
   | _ -> failwith "DT: impossible branch"
 )
@@ -680,20 +680,20 @@ let rec v_parseValue = (fun (fuel : int) (path : string) (cs : t_TomlCursor) -> 
   | _ -> failwith "DT: impossible branch"
 )))
 # 687 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseArrayValue = (fun (fuel : int) (path : string) (cs : t_TomlCursor) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+and v_parseArrayValue = (fun (fuel : int) (path : string) (cs : t_TomlCursor) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "unterminated array")
   | B_dData_dList.C_List__x58__x58_ (dtb__254, dtb__255) -> ((((v_parseArrayItems (v_cursorFuel (v_advanceCursor cs))) path) (v_advanceCursor cs)) B_dData_dList.C_List_Nil)
   | _ -> failwith "DT: impossible branch"
 )))
 # 696 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseArrayItems = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (acc : t_TomlValue B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (v_skipGap cs) with
+and v_parseArrayItems = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (acc : t_TomlValue B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (v_skipGap cs) with
   | { f_TomlCursor_cursorChars = dtb__256; f_TomlCursor_cursorLine = dtb__257; f_TomlCursor_cursorCol = dtb__258 } -> (match dtb__256 with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) dtb__257) "unterminated array")
-  | B_dData_dList.C_List__x58__x58_ (dtb__259, dtb__260) -> (if (dtb__259 = 93) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TArray ((B_dData_dList.v_reverse acc))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__256; f_TomlCursor_cursorLine = dtb__257; f_TomlCursor_cursorCol = dtb__258 }) })) else (let nd_uscrut10 = (((v_parseValue (fuel - 1)) path) { f_TomlCursor_cursorChars = dtb__256; f_TomlCursor_cursorLine = dtb__257; f_TomlCursor_cursorCol = dtb__258 }) in (match nd_uscrut10 with
-  | Base_dDiag.C_Check_OkC (dtb__261) -> (match dtb__261 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__259, dtb__260) -> (if (dtb__259 = 93) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TArray ((B_dData_dList.v_reverse acc))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__256; f_TomlCursor_cursorLine = dtb__257; f_TomlCursor_cursorCol = dtb__258 }) })) else (let nd_uscrut10 = (((v_parseValue (fuel - 1)) path) { f_TomlCursor_cursorChars = dtb__256; f_TomlCursor_cursorLine = dtb__257; f_TomlCursor_cursorCol = dtb__258 }) in (match nd_uscrut10 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__261) -> (match dtb__261 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__262; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__263 } -> (match (v_skipGap dtb__263) with
   | { f_TomlCursor_cursorChars = dtb__264; f_TomlCursor_cursorLine = dtb__265; f_TomlCursor_cursorCol = dtb__266 } -> (let nd_uscrut20 = dtb__264 in (match nd_uscrut20 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__267, dtb__268) -> (if (dtb__267 = 44) then ((((v_parseArrayItems (fuel - 1)) path) (v_advanceCursor { f_TomlCursor_cursorChars = dtb__264; f_TomlCursor_cursorLine = dtb__265; f_TomlCursor_cursorCol = dtb__266 })) (B_dData_dList.C_List__x58__x58_ (dtb__262, acc))) else (if (dtb__267 = 93) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TArray ((B_dData_dList.v_reverse (B_dData_dList.C_List__x58__x58_ (dtb__262, acc))))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__264; f_TomlCursor_cursorLine = dtb__265; f_TomlCursor_cursorCol = dtb__266 }) })) else (((v_failAt path) dtb__265) "expected ',' or ']' in array")))
+  | B_dData_dList.C_List__x58__x58_ (dtb__267, dtb__268) -> (if (dtb__267 = 44) then ((((v_parseArrayItems (fuel - 1)) path) (v_advanceCursor { f_TomlCursor_cursorChars = dtb__264; f_TomlCursor_cursorLine = dtb__265; f_TomlCursor_cursorCol = dtb__266 })) (B_dData_dList.C_List__x58__x58_ (dtb__262, acc))) else (if (dtb__267 = 93) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TArray ((B_dData_dList.v_reverse (B_dData_dList.C_List__x58__x58_ (dtb__262, acc))))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__264; f_TomlCursor_cursorLine = dtb__265; f_TomlCursor_cursorCol = dtb__266 }) })) else (((v_failAt path) dtb__265) "expected ',' or ']' in array")))
   | B_dData_dList.C_List_Nil -> (((v_failAt path) dtb__265) "unterminated array")
   | _ -> failwith "DT: impossible branch"
 ))
@@ -701,7 +701,7 @@ and v_parseArrayItems = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (a
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__269) -> (Base_dDiag.C_Check_ErrC (dtb__269))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__269) -> (Base_dDiagnostic.C_Check_ErrC (dtb__269))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -709,27 +709,27 @@ and v_parseArrayItems = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (a
   | _ -> failwith "DT: impossible branch"
 )))
 # 721 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseInlineTable = (fun (fuel : int) (path : string) (cs : t_TomlCursor) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+and v_parseInlineTable = (fun (fuel : int) (path : string) (cs : t_TomlCursor) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "unterminated inline table")
   | B_dData_dList.C_List__x58__x58_ (dtb__270, dtb__271) -> ((((v_parseInlineFields (v_cursorFuel (v_advanceCursor cs))) path) (v_advanceCursor cs)) B_dData_dList.C_List_Nil)
   | _ -> failwith "DT: impossible branch"
 )))
 # 730 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseInlineFields = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (v_skipBlank cs) with
+and v_parseInlineFields = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (v_skipBlank cs) with
   | { f_TomlCursor_cursorChars = dtb__272; f_TomlCursor_cursorLine = dtb__273; f_TomlCursor_cursorCol = dtb__274 } -> (match dtb__272 with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) dtb__273) "unterminated inline table")
-  | B_dData_dList.C_List__x58__x58_ (dtb__275, dtb__276) -> (if (dtb__275 = 125) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TTable ((v_rootValue fields))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__272; f_TomlCursor_cursorLine = dtb__273; f_TomlCursor_cursorCol = dtb__274 }) })) else (let nd_uscrut10 = ((v_parseKeyPath path) { f_TomlCursor_cursorChars = dtb__272; f_TomlCursor_cursorLine = dtb__273; f_TomlCursor_cursorCol = dtb__274 }) in (match nd_uscrut10 with
-  | Base_dDiag.C_Check_OkC (dtb__277) -> (match dtb__277 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__275, dtb__276) -> (if (dtb__275 = 125) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TTable ((v_rootValue fields))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__272; f_TomlCursor_cursorLine = dtb__273; f_TomlCursor_cursorCol = dtb__274 }) })) else (let nd_uscrut10 = ((v_parseKeyPath path) { f_TomlCursor_cursorChars = dtb__272; f_TomlCursor_cursorLine = dtb__273; f_TomlCursor_cursorCol = dtb__274 }) in (match nd_uscrut10 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__277) -> (match dtb__277 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__278; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__279 } -> (match (v_skipBlank dtb__279) with
   | { f_TomlCursor_cursorChars = dtb__280; f_TomlCursor_cursorLine = dtb__281; f_TomlCursor_cursorCol = dtb__282 } -> (match dtb__280 with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) dtb__281) "expected '=' in inline table")
   | B_dData_dList.C_List__x58__x58_ (dtb__283, dtb__284) -> (if (dtb__283 = 61) then (let nd_uscrut23 = (((v_parseValue (fuel - 1)) path) (v_skipBlank { f_TomlCursor_cursorChars = dtb__284; f_TomlCursor_cursorLine = dtb__281; f_TomlCursor_cursorCol = (dtb__282 + 1) })) in (match nd_uscrut23 with
-  | Base_dDiag.C_Check_OkC (dtb__285) -> (match dtb__285 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__285) -> (match dtb__285 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__286; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__287 } -> (match (((((((v_insertValue (v_pathFuel dtb__278)) path) dtb__281) dtb__278) (v_sectionOfPath dtb__278)) dtb__286) fields) with
-  | Base_dDiag.C_Check_ErrC (dtb__288) -> (Base_dDiag.C_Check_ErrC (dtb__288))
-  | Base_dDiag.C_Check_OkC (dtb__289) -> (match (v_skipBlank dtb__287) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__288) -> (Base_dDiagnostic.C_Check_ErrC (dtb__288))
+  | Base_dDiagnostic.C_Check_OkC (dtb__289) -> (match (v_skipBlank dtb__287) with
   | { f_TomlCursor_cursorChars = dtb__290; f_TomlCursor_cursorLine = dtb__291; f_TomlCursor_cursorCol = dtb__292 } -> (let nd_uscrut35 = dtb__290 in (match nd_uscrut35 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__293, dtb__294) -> (if (dtb__293 = 44) then ((((v_parseInlineFields (fuel - 1)) path) { f_TomlCursor_cursorChars = dtb__294; f_TomlCursor_cursorLine = dtb__291; f_TomlCursor_cursorCol = (dtb__292 + 1) }) dtb__289) else (if (dtb__293 = 125) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TTable ((v_rootValue dtb__289))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__290; f_TomlCursor_cursorLine = dtb__291; f_TomlCursor_cursorCol = dtb__292 }) })) else (((v_failAt path) dtb__291) "expected ',' or '}' in inline table")))
+  | B_dData_dList.C_List__x58__x58_ (dtb__293, dtb__294) -> (if (dtb__293 = 44) then ((((v_parseInlineFields (fuel - 1)) path) { f_TomlCursor_cursorChars = dtb__294; f_TomlCursor_cursorLine = dtb__291; f_TomlCursor_cursorCol = (dtb__292 + 1) }) dtb__289) else (if (dtb__293 = 125) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_TomlValue_TTable ((v_rootValue dtb__289))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_advanceCursor { f_TomlCursor_cursorChars = dtb__290; f_TomlCursor_cursorLine = dtb__291; f_TomlCursor_cursorCol = dtb__292 }) })) else (((v_failAt path) dtb__291) "expected ',' or '}' in inline table")))
   | B_dData_dList.C_List_Nil -> (((v_failAt path) dtb__291) "unterminated inline table")
   | _ -> failwith "DT: impossible branch"
 ))
@@ -739,7 +739,7 @@ and v_parseInlineFields = (fun (fuel : int) (path : string) (cs : t_TomlCursor) 
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__295) -> (Base_dDiag.C_Check_ErrC (dtb__295))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__295) -> (Base_dDiagnostic.C_Check_ErrC (dtb__295))
   | _ -> failwith "DT: impossible branch"
 )) else (((v_failAt path) dtb__281) "expected '=' in inline table"))
   | _ -> failwith "DT: impossible branch"
@@ -748,7 +748,7 @@ and v_parseInlineFields = (fun (fuel : int) (path : string) (cs : t_TomlCursor) 
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__296) -> (Base_dDiag.C_Check_ErrC (dtb__296))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__296) -> (Base_dDiagnostic.C_Check_ErrC (dtb__296))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
@@ -759,8 +759,8 @@ and v_parseInlineFields = (fun (fuel : int) (path : string) (cs : t_TomlCursor) 
 # 844 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_expectEolAfterComment = (fun (path : string) (cs : t_TomlCursor) -> (match (v_skipComment cs) with
   | { f_TomlCursor_cursorChars = dtb__297; f_TomlCursor_cursorLine = dtb__298; f_TomlCursor_cursorCol = dtb__299 } -> (match dtb__297 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__297; f_TomlCursor_cursorLine = dtb__298; f_TomlCursor_cursorCol = dtb__299 }))
-  | B_dData_dList.C_List__x58__x58_ (dtb__300, dtb__301) -> (if (dtb__300 = 10) then (Base_dDiag.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__301; f_TomlCursor_cursorLine = (dtb__298 + 1); f_TomlCursor_cursorCol = 1 })) else (((v_failAt path) dtb__298) "unexpected character after comment"))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__297; f_TomlCursor_cursorLine = dtb__298; f_TomlCursor_cursorCol = dtb__299 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__300, dtb__301) -> (if (dtb__300 = 10) then (Base_dDiagnostic.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__301; f_TomlCursor_cursorLine = (dtb__298 + 1); f_TomlCursor_cursorCol = 1 })) else (((v_failAt path) dtb__298) "unexpected character after comment"))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -769,16 +769,16 @@ let v_expectEolAfterComment = (fun (path : string) (cs : t_TomlCursor) -> (match
 # 832 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_expectEol = (fun (path : string) (cs : t_TomlCursor) -> (match (v_skipBlank cs) with
   | { f_TomlCursor_cursorChars = dtb__302; f_TomlCursor_cursorLine = dtb__303; f_TomlCursor_cursorCol = dtb__304 } -> (match dtb__302 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__302; f_TomlCursor_cursorLine = dtb__303; f_TomlCursor_cursorCol = dtb__304 }))
-  | B_dData_dList.C_List__x58__x58_ (dtb__305, dtb__306) -> (if (dtb__305 = 10) then (Base_dDiag.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__306; f_TomlCursor_cursorLine = (dtb__303 + 1); f_TomlCursor_cursorCol = 1 })) else (if (dtb__305 = 35) then ((v_expectEolAfterComment path) { f_TomlCursor_cursorChars = dtb__302; f_TomlCursor_cursorLine = dtb__303; f_TomlCursor_cursorCol = dtb__304 }) else (((v_failAt path) (cs).f_TomlCursor_cursorLine) "unexpected character at end of line")))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__302; f_TomlCursor_cursorLine = dtb__303; f_TomlCursor_cursorCol = dtb__304 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__305, dtb__306) -> (if (dtb__305 = 10) then (Base_dDiagnostic.C_Check_OkC ({ f_TomlCursor_cursorChars = dtb__306; f_TomlCursor_cursorLine = (dtb__303 + 1); f_TomlCursor_cursorCol = 1 })) else (if (dtb__305 = 35) then ((v_expectEolAfterComment path) { f_TomlCursor_cursorChars = dtb__302; f_TomlCursor_cursorLine = dtb__303; f_TomlCursor_cursorCol = dtb__304 }) else (((v_failAt path) (cs).f_TomlCursor_cursorLine) "unexpected character at end of line")))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 857 "Vuna/Compiler/Frontend/Toml.vuna"
-let rec v_parseSectionLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (_ucurrentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor cs)) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__307) -> (match dtb__307 with
+let rec v_parseSectionLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (_ucurrentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor cs)) in (match nd_uscrut5 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__307) -> (match dtb__307 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__308; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__309 } -> (match (v_skipBlank dtb__309) with
   | { f_TomlCursor_cursorChars = dtb__310; f_TomlCursor_cursorLine = dtb__311; f_TomlCursor_cursorCol = dtb__312 } -> (match dtb__310 with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) dtb__311) "unterminated section header")
@@ -789,22 +789,22 @@ let rec v_parseSectionLine = (fun (fuel : int) (path : string) (cs : t_TomlCurso
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__315) -> (Base_dDiag.C_Check_ErrC (dtb__315))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__315) -> (Base_dDiagnostic.C_Check_ErrC (dtb__315))
   | _ -> failwith "DT: impossible branch"
 ))))
 # 871 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_afterSingleBracket = (fun (fuel : int) (path : string) (line : int) (col : int) (rest : int B_dData_dList.t_List) (newSection : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match ((v_expectEol path) { f_TomlCursor_cursorChars = rest; f_TomlCursor_cursorLine = line; f_TomlCursor_cursorCol = (col + 1) }) with
-  | Base_dDiag.C_Check_ErrC (dtb__316) -> (Base_dDiag.C_Check_ErrC (dtb__316))
-  | Base_dDiag.C_Check_OkC (dtb__317) -> (match ((((((v_ensureTable (v_pathFuel newSection)) path) line) newSection) C_TableKind_KindExplicit) fields) with
-  | Base_dDiag.C_Check_ErrC (dtb__318) -> (Base_dDiag.C_Check_ErrC (dtb__318))
-  | Base_dDiag.C_Check_OkC (dtb__319) -> (((((v_parseTomlLoop (fuel - 1)) path) dtb__317) newSection) dtb__319)
+and v_afterSingleBracket = (fun (fuel : int) (path : string) (line : int) (col : int) (rest : int B_dData_dList.t_List) (newSection : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match ((v_expectEol path) { f_TomlCursor_cursorChars = rest; f_TomlCursor_cursorLine = line; f_TomlCursor_cursorCol = (col + 1) }) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__316) -> (Base_dDiagnostic.C_Check_ErrC (dtb__316))
+  | Base_dDiagnostic.C_Check_OkC (dtb__317) -> (match ((((((v_ensureTable (v_pathFuel newSection)) path) line) newSection) C_TableKind_KindExplicit) fields) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__318) -> (Base_dDiagnostic.C_Check_ErrC (dtb__318))
+  | Base_dDiagnostic.C_Check_OkC (dtb__319) -> (((((v_parseTomlLoop (fuel - 1)) path) dtb__317) newSection) dtb__319)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )))
 # 884 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseTableArrayLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (_ucurrentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor (v_advanceCursor cs))) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__320) -> (match dtb__320 with
+and v_parseTableArrayLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (_ucurrentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) (v_advanceCursor (v_advanceCursor cs))) in (match nd_uscrut5 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__320) -> (match dtb__320 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__321; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__322 } -> (match (v_skipBlank dtb__322) with
   | { f_TomlCursor_cursorChars = dtb__323; f_TomlCursor_cursorLine = dtb__324; f_TomlCursor_cursorCol = dtb__325 } -> (match dtb__323 with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) dtb__324) "unterminated table array header")
@@ -815,16 +815,16 @@ and v_parseTableArrayLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__328) -> (Base_dDiag.C_Check_ErrC (dtb__328))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__328) -> (Base_dDiagnostic.C_Check_ErrC (dtb__328))
   | _ -> failwith "DT: impossible branch"
 ))))
 # 898 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_afterDoubleBracket = (fun (fuel : int) (path : string) (line : int) (col : int) (rest : int B_dData_dList.t_List) (newSection : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match rest with
+and v_afterDoubleBracket = (fun (fuel : int) (path : string) (line : int) (col : int) (rest : int B_dData_dList.t_List) (newSection : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match rest with
   | B_dData_dList.C_List__x58__x58_ (dtb__329, dtb__330) -> (if (dtb__329 = 93) then (match ((v_expectEol path) { f_TomlCursor_cursorChars = dtb__330; f_TomlCursor_cursorLine = line; f_TomlCursor_cursorCol = (col + 2) }) with
-  | Base_dDiag.C_Check_ErrC (dtb__331) -> (Base_dDiag.C_Check_ErrC (dtb__331))
-  | Base_dDiag.C_Check_OkC (dtb__332) -> (match (((((v_appendTableArray (v_pathFuel newSection)) path) line) newSection) fields) with
-  | Base_dDiag.C_Check_ErrC (dtb__333) -> (Base_dDiag.C_Check_ErrC (dtb__333))
-  | Base_dDiag.C_Check_OkC (dtb__334) -> (((((v_parseTomlLoop (fuel - 1)) path) dtb__332) newSection) dtb__334)
+  | Base_dDiagnostic.C_Check_ErrC (dtb__331) -> (Base_dDiagnostic.C_Check_ErrC (dtb__331))
+  | Base_dDiagnostic.C_Check_OkC (dtb__332) -> (match (((((v_appendTableArray (v_pathFuel newSection)) path) line) newSection) fields) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__333) -> (Base_dDiagnostic.C_Check_ErrC (dtb__333))
+  | Base_dDiagnostic.C_Check_OkC (dtb__334) -> (((((v_parseTomlLoop (fuel - 1)) path) dtb__332) newSection) dtb__334)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -832,25 +832,25 @@ and v_afterDoubleBracket = (fun (fuel : int) (path : string) (line : int) (col :
   | _ -> (((v_failAt path) line) "expected ']]' in table array header")
 )))
 # 916 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseEntryValue = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (keyLine : int) (keyPath : string B_dData_dList.t_List) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut7 = (((v_parseValue (fuel - 1)) path) (v_skipBlank cs)) in (match nd_uscrut7 with
-  | Base_dDiag.C_Check_OkC (dtb__335) -> (match dtb__335 with
+and v_parseEntryValue = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (keyLine : int) (keyPath : string B_dData_dList.t_List) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut7 = (((v_parseValue (fuel - 1)) path) (v_skipBlank cs)) in (match nd_uscrut7 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__335) -> (match dtb__335 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__336; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__337 } -> (match ((v_expectEol path) dtb__337) with
-  | Base_dDiag.C_Check_ErrC (dtb__338) -> (Base_dDiag.C_Check_ErrC (dtb__338))
-  | Base_dDiag.C_Check_OkC (dtb__339) -> (let fullPath = ((v_appendPath currentPath) keyPath) in (match (((((((v_insertValue (v_pathFuel fullPath)) path) keyLine) fullPath) (v_sectionOfPath fullPath)) dtb__336) fields) with
-  | Base_dDiag.C_Check_ErrC (dtb__340) -> (Base_dDiag.C_Check_ErrC (dtb__340))
-  | Base_dDiag.C_Check_OkC (dtb__341) -> (((((v_parseTomlLoop (fuel - 1)) path) dtb__339) currentPath) dtb__341)
+  | Base_dDiagnostic.C_Check_ErrC (dtb__338) -> (Base_dDiagnostic.C_Check_ErrC (dtb__338))
+  | Base_dDiagnostic.C_Check_OkC (dtb__339) -> (let fullPath = ((v_appendPath currentPath) keyPath) in (match (((((((v_insertValue (v_pathFuel fullPath)) path) keyLine) fullPath) (v_sectionOfPath fullPath)) dtb__336) fields) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__340) -> (Base_dDiagnostic.C_Check_ErrC (dtb__340))
+  | Base_dDiagnostic.C_Check_OkC (dtb__341) -> (((((v_parseTomlLoop (fuel - 1)) path) dtb__339) currentPath) dtb__341)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__342) -> (Base_dDiag.C_Check_ErrC (dtb__342))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__342) -> (Base_dDiagnostic.C_Check_ErrC (dtb__342))
   | _ -> failwith "DT: impossible branch"
 ))))
 # 933 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseKeyLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) cs) in (match nd_uscrut5 with
-  | Base_dDiag.C_Check_OkC (dtb__343) -> (match dtb__343 with
+and v_parseKeyLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (let nd_uscrut5 = ((v_parseKeyPath path) cs) in (match nd_uscrut5 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__343) -> (match dtb__343 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__344; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__345 } -> (match (v_skipBlank dtb__345) with
   | { f_TomlCursor_cursorChars = dtb__346; f_TomlCursor_cursorLine = dtb__347; f_TomlCursor_cursorCol = dtb__348 } -> (match dtb__346 with
   | B_dData_dList.C_List_Nil -> (((v_failAt path) (cs).f_TomlCursor_cursorLine) "expected '=' after key")
@@ -861,19 +861,19 @@ and v_parseKeyLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (curr
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_ErrC (dtb__351) -> (Base_dDiag.C_Check_ErrC (dtb__351))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__351) -> (Base_dDiagnostic.C_Check_ErrC (dtb__351))
   | _ -> failwith "DT: impossible branch"
 ))))
 # 947 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseTomlLoop = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (((((v_parseTomlLoopAt (fuel - 1)) path) (v_skipGap cs)) currentPath) fields)))
+and v_parseTomlLoop = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (((((v_parseTomlLoopAt (fuel - 1)) path) (v_skipGap cs)) currentPath) fields)))
 # 954 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseTomlLoopAt = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (fields))
+and v_parseTomlLoopAt = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (fields))
   | B_dData_dList.C_List__x58__x58_ (dtb__352, dtb__353) -> (if (dtb__352 = 91) then (((((v_parseBracketLine (fuel - 1)) path) cs) currentPath) fields) else (((((v_parseKeyLine (fuel - 1)) path) cs) currentPath) fields))
   | _ -> failwith "DT: impossible branch"
 )))
 # 964 "Vuna/Compiler/Frontend/Toml.vuna"
-and v_parseBracketLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
+and v_parseBracketLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (currentPath : string B_dData_dList.t_List) (fields : (string, t_TomlNode) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "toml") else (match (cs).f_TomlCursor_cursorChars with
   | B_dData_dList.C_List__x58__x58_ (dtb__354, dtb__355) -> (match dtb__355 with
   | B_dData_dList.C_List__x58__x58_ (dtb__356, dtb__357) -> (if (dtb__356 = 91) then (((((v_parseTableArrayLine (fuel - 1)) path) cs) currentPath) fields) else (((((v_parseSectionLine (fuel - 1)) path) cs) currentPath) fields))
   | _ -> (((((v_parseSectionLine (fuel - 1)) path) cs) currentPath) fields)
@@ -883,8 +883,8 @@ and v_parseBracketLine = (fun (fuel : int) (path : string) (cs : t_TomlCursor) (
 
 # 980 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_parseTomlAt = (fun (path : string) (source : string) -> (let cs = { f_TomlCursor_cursorChars = (v_stripCR (B_dData_dList.dtp_unpack source)); f_TomlCursor_cursorLine = 1; f_TomlCursor_cursorCol = 1 } in (match (((((v_parseTomlLoop (v_lineFuel cs)) path) cs) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) with
-  | Base_dDiag.C_Check_ErrC (dtb__358) -> (Base_dDiag.C_Check_ErrC (dtb__358))
-  | Base_dDiag.C_Check_OkC (dtb__359) -> (Base_dDiag.C_Check_OkC (((v_flattenFields B_dData_dList.C_List_Nil) dtb__359)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__358) -> (Base_dDiagnostic.C_Check_ErrC (dtb__358))
+  | Base_dDiagnostic.C_Check_OkC (dtb__359) -> (Base_dDiagnostic.C_Check_OkC (((v_flattenFields B_dData_dList.C_List_Nil) dtb__359)))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -893,8 +893,8 @@ let v_parseToml = (fun (source : string) -> ((v_parseTomlAt "") source))
 
 # 989 "Vuna/Compiler/Frontend/Toml.vuna"
 let v_parseTomlDoc = (fun (path : string) (source : string) -> (let cs = { f_TomlCursor_cursorChars = (v_stripCR (B_dData_dList.dtp_unpack source)); f_TomlCursor_cursorLine = 1; f_TomlCursor_cursorCol = 1 } in (match (((((v_parseTomlLoop (v_lineFuel cs)) path) cs) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) with
-  | Base_dDiag.C_Check_ErrC (dtb__360) -> (Obj.magic (Base_dDiag.C_Check_ErrC (dtb__360)))
-  | Base_dDiag.C_Check_OkC (dtb__361) -> (Obj.magic (Base_dDiag.C_Check_OkC ((v_rootValue dtb__361))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__360) -> (Obj.magic (Base_dDiagnostic.C_Check_ErrC (dtb__360)))
+  | Base_dDiagnostic.C_Check_OkC (dtb__361) -> (Obj.magic (Base_dDiagnostic.C_Check_OkC ((v_rootValue dtb__361))))
   | _ -> failwith "DT: impossible branch"
 )))
 

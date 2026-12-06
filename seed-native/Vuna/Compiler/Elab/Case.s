@@ -49,7 +49,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyErr:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -831,7 +831,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyIdxList:
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-88], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -1129,7 +1129,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_unifyIdx:
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-88], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -5457,7 +5457,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_bindCtorGo:
   mov qword ptr [rbp-304], 0
   mov rsi, rax
   mov qword ptr [rbp-376], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-384], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -5652,7 +5652,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_bindCtorGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L379:
   cmp qword ptr [rbp-424], 3
   jne .L381
@@ -5680,7 +5680,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_bindCtorGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L381:
   cmp qword ptr [rbp-424], 4
   jne .L383
@@ -5706,7 +5706,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_bindCtorGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L383:
   cmp qword ptr [rbp-424], 5
   jne .L385
@@ -5732,7 +5732,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_bindCtorGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L385:
   cmp qword ptr [rbp-424], 6
   jne .L387
@@ -5760,7 +5760,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_bindCtorGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L387:
   call rt_trap_impossible
   .L388:
@@ -6713,7 +6713,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchVerdict_lam439:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L440:
   mov rax, [rbp-16]
   mov qword ptr [rbp-88], rax
@@ -6763,7 +6763,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_branchVerdict_lam439:
   mov rax, rdx
   mov qword ptr [rbp-200], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcCode
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCode
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-184]
   mov rsi, rax
@@ -9131,7 +9131,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCovered_lam617:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcCoverageMissing
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing
   .L619:
   mov rsp, rbp
   pop rbp
@@ -9525,7 +9525,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_removeBranchSuggest:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withSuggestion
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withSuggestion
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCatchAll
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCatchAll:
   push rbp
@@ -9660,7 +9660,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Case_x46_checkCatchAll:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L631:
   .L629:
   mov rsp, rbp

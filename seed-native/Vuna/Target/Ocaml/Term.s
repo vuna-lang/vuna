@@ -9097,7 +9097,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam595:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L598:
   call rt_trap_impossible
   .L599:
@@ -9216,7 +9216,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam600:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L603:
   call rt_trap_impossible
   .L604:
@@ -9544,7 +9544,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam619:
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   jmp .L621
   .L620:
   mov rdi, [rbp-24]
@@ -10275,7 +10275,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam651:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L658:
   jmp .L656
   .L655:
@@ -10922,7 +10922,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam703:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L704:
   cmp qword ptr [rbp-72], 1
   jne .L706
@@ -11248,14 +11248,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L591:
   lea rax, [rip + .Llit_175]
   mov qword ptr [rbp-416], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L592:
   jmp .L590
   .L589:
@@ -11264,7 +11264,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L590:
   jmp .L588
   .L587:
@@ -11273,7 +11273,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L588:
   jmp .L586
   .L585:
@@ -11282,7 +11282,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L586:
   jmp .L584
   .L583:
@@ -11291,7 +11291,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L584:
   jmp .L582
   .L581:
@@ -11300,7 +11300,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L582:
   jmp .L580
   .L579:
@@ -11309,7 +11309,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L580:
   jmp .L578
   .L577:
@@ -11518,14 +11518,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L615:
   lea rax, [rip + .Llit_181]
   mov qword ptr [rbp-736], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L616:
   jmp .L614
   .L613:
@@ -12144,7 +12144,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L676:
   cmp qword ptr [rbp-1376], 0
   jne .L678
@@ -12446,14 +12446,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L695:
   lea rax, [rip + .Llit_185]
   mov qword ptr [rbp-1808], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L696:
   jmp .L694
   .L693:
@@ -14638,7 +14638,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam770:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L780:
   call rt_trap_impossible
   .L781:
@@ -14650,7 +14650,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam770:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L777:
   jmp .L775
   .L774:
@@ -15174,12 +15174,12 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef:
   mov rdx, [rbp-128]
   mov rcx, [rbp-136]
   mov r8, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagNoLoc
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagNoLoc
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-72]
   mov rsi, [rbp-80]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withContext
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withContext
   mov qword ptr [rbp-160], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -16440,7 +16440,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L875:
   cmp qword ptr [rbp-72], 1
   jne .L877

@@ -18,8 +18,8 @@ let v_teleAlphaEnv = (fun (n : int) -> ((v_teleAlphaEnvGo n) 0))
 
 # 98 "Vuna/Compiler/Elab/InstCoherence.vuna"
 let v_headsAlphaEqual = (fun (ec : Elab_dTypes.t_Ec) (n : int) (a : Core_dTerm.t_Term) (b : Core_dTerm.t_Term) -> (match (((((Core_dConv.v_conv (Elab_dTypes.v_ecDefTbl ec)) (Elab_dTypes.v_ecSolsP ec)) 0) ((Core_dEval.v_eval (v_teleAlphaEnv n)) a)) ((Core_dEval.v_eval (v_teleAlphaEnv n)) b)) with
-  | Base_dDiag.C_Check_OkC (dtb__0) -> true
-  | Base_dDiag.C_Check_ErrC (dtb__1) -> false
+  | Base_dDiagnostic.C_Check_OkC (dtb__0) -> true
+  | Base_dDiagnostic.C_Check_ErrC (dtb__1) -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -45,8 +45,8 @@ let v_teleGlobalEnv = (fun (n : int) -> ((v_teleGlobalEnvGo n) 0))
 # 139 "Vuna/Compiler/Elab/InstCoherence.vuna"
 let v_headsOverlapOne = (fun (ec : Elab_dTypes.t_Ec) (teleA : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (hA : Core_dTerm.t_Term) (teleB : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (hB : Core_dTerm.t_Term) -> (match ((((Elab_dDict.v_allocTeleMetas B_dData_dMaybe.C_Maybe_Nothing) Elab_dTypes.v_emptyCtx) ec) teleA) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__4; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__5 } -> (let envA = ((B_dData_dList.v_map (fun (m : int) -> (Core_dTerm.C_Value_VMeta (m, B_dData_dList.C_List_Nil)))) dtb__4) in (let envB = (v_teleGlobalEnv (B_dData_dList.v_length teleB)) in (match (((((Core_dConv.v_conv (Elab_dTypes.v_ecDefTbl dtb__5)) (Elab_dTypes.v_ecSolsP dtb__5)) 0) ((Core_dEval.v_eval envA) hA)) ((Core_dEval.v_eval envB) hB)) with
-  | Base_dDiag.C_Check_OkC (dtb__6) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((Elab_dTypes.v_ecPutSols dtb__5) (Core_dTerm.v_solsList dtb__6)) }
-  | Base_dDiag.C_Check_ErrC (dtb__7) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__5 }
+  | Base_dDiagnostic.C_Check_OkC (dtb__6) -> { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = ((Elab_dTypes.v_ecPutSols dtb__5) (Core_dTerm.v_solsList dtb__6)) }
+  | Base_dDiagnostic.C_Check_ErrC (dtb__7) -> { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__5 }
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"

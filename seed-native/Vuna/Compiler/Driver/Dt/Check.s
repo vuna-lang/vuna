@@ -2434,7 +2434,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_incrementalUnusedWarns_la
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
   mov rdi, rsi
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagFileOf
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagFileOf
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
@@ -3269,7 +3269,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalChecked_lam1
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L125:
   call rt_trap_impossible
   .L126:

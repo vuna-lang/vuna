@@ -60,7 +60,7 @@ let v_elabFieldSelector = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec)
   | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (match dtb__20 with
   | B_dData_dList.C_List_Nil -> (match ((v_fieldMetaOf fieldName) (Elab_dTypes.v_dtDataFields dtb__18)) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Elab_dTypes.v_errAt sp) (String.concat "" ["record "; recordName; " has no field "; fieldName]))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (((v_selectorTerm dtb__18) dtb__19) dtb__21); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) ((v_selectorType dtb__18) dtb__21)); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__21) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (((v_selectorTerm dtb__18) dtb__19) dtb__21); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) ((v_selectorType dtb__18) dtb__21)); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> ((Elab_dTypes.v_errAt sp) (String.concat "" ["record "; recordName; " is malformed: expected exactly one constructor"]))
@@ -92,16 +92,16 @@ let v_instantiateAllImplicit = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.
 let v_inferVarRef = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (sp : Base_dLoc.t_Span) -> (let nd_uscrut5 = (v_fieldSelectorOf name) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut7 = ((Elab_dTypes.v_ctxLookup name) ctx) in (match nd_uscrut7 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut9 = (((Elab_dMeta.v_valueLookup globals) ec) name) in (match nd_uscrut9 with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dDiagnostics_dTc.v_tcErr1 sp) (Base_dDiagnostics_dTc.C_TcErr_UnknownName (name))) name)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_UnknownName (name))) name)
   | B_dData_dMaybe.C_Maybe_Just (dtb__34) -> (match dtb__34 with
-  | Elab_dMeta.C_ValueEntry_VEDef (dtb__35) -> (if (v_allImplicitPrefix dtb__35) then (let inst = (((((v_instantiateAllImplicit ctx) ec) ((Elab_dMeta.v_ctorRefTermEc ec) name)) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) dtb__35)) B_dData_dList.C_List_Nil) in (Base_dDiag.C_Check_OkC (inst))) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((Elab_dMeta.v_ctorRefTermEc ec) name); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval B_dData_dList.C_List_Nil) dtb__35); B_dData_dTuple.f_Tuple3_t3_u2 = ec })))
+  | Elab_dMeta.C_ValueEntry_VEDef (dtb__35) -> (if (v_allImplicitPrefix dtb__35) then (let inst = (((((v_instantiateAllImplicit ctx) ec) ((Elab_dMeta.v_ctorRefTermEc ec) name)) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) dtb__35)) B_dData_dList.C_List_Nil) in (Base_dDiagnostic.C_Check_OkC (inst))) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((Elab_dMeta.v_ctorRefTermEc ec) name); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval B_dData_dList.C_List_Nil) dtb__35); B_dData_dTuple.f_Tuple3_t3_u2 = ec })))
   | Elab_dMeta.C_ValueEntry_VECtor (dtb__36) -> ((((Elab_dMeta.v_inferCtorRef ec) ctx) name) (Elab_dTypes.v_dtCtorType dtb__36))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ))
   | B_dData_dMaybe.C_Maybe_Just (dtb__37) -> (match dtb__37 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__38; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__39 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (Core_dTerm.C_Term_TVar (name, dtb__38, sp)); B_dData_dTuple.f_Tuple3_t3_u1 = (((Elab_dTypes.v_varTypeValue ctx) dtb__38) dtb__39); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__38; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__39 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (Core_dTerm.C_Term_TVar (name, dtb__38, sp)); B_dData_dTuple.f_Tuple3_t3_u1 = (((Elab_dTypes.v_varTypeValue ctx) dtb__38) dtb__39); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -123,19 +123,19 @@ let v_whereBindingName = (fun (mc0 : Frontend_dAst.t_Pat) -> (match mc0 with
 let rec v_checkWhereSigs = (fun (mc0 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__45, dtb__46) -> (match (dtb__45).Frontend_dAst.f_Binding_bindSig with
   | B_dData_dMaybe.C_Maybe_Just (dtb__47) -> (v_checkWhereSigs dtb__46)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (let name = (v_whereBindingName (dtb__45).Frontend_dAst.f_Binding_bindPat) in ((((Base_dDiagnostics_dTc.v_tcErr2 (Frontend_dAst.v_patSpan (dtb__45).Frontend_dAst.f_Binding_bindPat)) (Base_dDiagnostics_dTc.C_TcErr_WhereNeedsSig (name, name))) name) name))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (let name = (v_whereBindingName (dtb__45).Frontend_dAst.f_Binding_bindPat) in ((((Base_dErrorCatalog_dElab.v_tcErr2 (Frontend_dAst.v_patSpan (dtb__45).Frontend_dAst.f_Binding_bindPat)) (Base_dErrorCatalog_dElab.C_TcError_WhereNeedsSig (name, name))) name) name))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 142 "Vuna/Compiler/Elab/Term/Support.vuna"
-let v_checkBindingSigs = (fun (mc0 : bool) (mc1 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (if mc0 then (v_checkWhereSigs mc1) else (Base_dDiag.C_Check_OkC (0))))
+let v_checkBindingSigs = (fun (mc0 : bool) (mc1 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (if mc0 then (v_checkWhereSigs mc1) else (Base_dDiagnostic.C_Check_OkC (0))))
 
 # 161 "Vuna/Compiler/Elab/Term/Support.vuna"
-let rec v_withEffectLabels = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Base_dDiag.t_Diagnostic) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__48, dtb__49) -> ((v_withEffectLabels dtb__49) ((Base_dDiag.v_withField (Base_dDiag.C_DiagField_FieldEffect (("unhandled: " ^ dtb__48)))) mc1))
+let rec v_withEffectLabels = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Base_dDiagnostic.t_Diagnostic) -> (match mc0 with
+  | B_dData_dList.C_List__x58__x58_ (dtb__48, dtb__49) -> ((v_withEffectLabels dtb__49) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldEffect (("unhandled: " ^ dtb__48)))) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
