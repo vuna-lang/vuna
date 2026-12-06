@@ -14,6 +14,7 @@ import Vuna.Compiler.Loader.Layers
 import Vuna.Compiler.Base.ErrorCatalog.Load
 import Vuna.Compiler.Loader.Expand
 import Vuna.Compiler.Base.Check
+import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
@@ -30,6 +31,7 @@ import Vuna.Compiler.Loader.Macro
 import Vuna.Compiler.Loader.Modules
 import Vuna.Compiler.Loader.Resolve
 import Vuna.Compiler.Loader.Selectors
+import Vuna.Compiler.Builtin
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Packages.Pkg
@@ -783,6 +785,16 @@ rootSetFor ctx =
 
 loadAll : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
+  do
+    injected <- injectBuiltinModules (contextForBuiltin rset.rootsEntry) modules
+    case injected of
+      ErrC e => pure (ErrC e)
+      OkC modules2 => loadAllCore fuel rset importerPkg allowApp modules2 stack imports
+
+-- 内建模块注入只发生在 `loadAll`；核心循环不再回调 `injectBuiltinModules`，
+-- 这样 `injectOne -> loadModuleSource -> loadAllCore` 不构成递归环。
+loadAllCore : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
+loadAllCore fuel rset importerPkg allowApp modules stack imports =
   if fuel <= 0 then
     pure (icFuel "loader")
   else
@@ -793,7 +805,7 @@ loadAll fuel rset importerPkg allowApp modules stack imports =
           modulesR <- loadModule (fuel - 1) rset importerPkg allowApp modules stack imp
           case modulesR of
             ErrC e => pure (ErrC e)
-            OkC modules2 => loadAll (fuel - 1) rset importerPkg allowApp modules2 stack rest
+            OkC modules2 => loadAllCore (fuel - 1) rset importerPkg allowApp modules2 stack rest
 
 pathPrefixOf : Member nFs FsOp r => List Root -> String -> List String -> Int -> Eff r (Maybe (String, Int))
 pathPrefixOf roots importerPkg segs n =
@@ -828,6 +840,76 @@ appModuleExistsIn (r :: rest) n =
 entryImportsItself : RootSet -> List String -> Bool
 entryImportsItself rset (h :: _) = h == rset.rsEntryModule
 entryImportsItself _ [] = False
+
+-- ---------------------------------------------------------------
+-- 编译器提供的内建模块
+-- ---------------------------------------------------------------
+-- 服务模块的包归属必须是被服务模块自己的包（`Base.*` → `vuna-base`），不能是当前
+-- 编译单元；否则跨包可见性与接口身份都会错。装载时关闭隐式 Prelude：内建模块由
+-- 编译器直接给出，注入 Prelude 会 import 回自己的族。
+-- | 把编译器提供的内建模块放进预置模块表（同名旧接口被替换）。没有 `vuna-base`
+-- 根的上下文（不依赖 base）不会用到这些模块，直接跳过。
+injectBuiltinModules : Member nFs FsOp r => PackageContext -> List Module -> Eff r (Check (List Module))
+injectBuiltinModules ctx preloaded = injectChain builtinModuleSources ctx preloaded
+
+-- 按注册顺序逐个注入，后面的模块能看到前面注入的模块（Nat/Fin 依赖 Bool/Nat）。
+-- 递归只发生在列表尾上；累加器藏在返回的函数里，不参与终止性判定。
+injectChain : Member nFs FsOp r => List (String, String) -> PackageContext -> (List Module -> Eff r (Check (List Module)))
+injectChain [] ctx = \acc => pure (OkC acc)
+injectChain (src :: rest) ctx =
+  \acc =>
+    do
+      r <- injectOne ctx (firstOf src) (secondOf src) acc
+      case r of
+        ErrC e => pure (ErrC e)
+        OkC acc1 => injectChain rest ctx acc1
+
+-- | 磁盘上仍有同名模块时以文件为准（迁移期：旧 seed / 旧接口缓存仍读文件）。
+-- 文件删除后自动切到编译器版本，不需要额外开关。
+builtinFileExists : Member nFs FsOp r => PackageContext -> String -> Eff r Bool
+builtinFileExists ctx name =
+  do
+    r <- findModuleFile (contextAllRoots ctx) name (contextPackageName ctx) spanEmpty
+    case r of
+      OkC _ => pure True
+      ErrC _ => pure False
+
+injectOne : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check (List Module))
+injectOne ctx name source preloaded =
+  if memName name (map moduleNameOf preloaded) then
+    pure (OkC preloaded)
+  else
+    do
+      exists <- builtinFileExists ctx name
+      if exists then
+        pure (OkC preloaded)
+      else
+        do
+          r <- loadModuleSourceWithPreloadedRaw ctx False ("@builtin/" ++ name ++ ".vuna") source preloaded
+          case r of
+            -- 没有 base 依赖的上下文解析不了内建模块的 import；这种包也用不到 Bool，
+            -- 跳过即可，不要把「用不到」变成硬错误。
+            ErrC _ => pure (OkC preloaded)
+            OkC p =>
+              case findModule p.projectModules name of
+                Nothing => pure (icInternal ("builtin module not found: " ++ name))
+                Just m =>
+                  let
+                    -- 内建模块的 import 闭包也要进模块表：`loadAll` 命中预置模块时不会展开
+                    -- 它的 import，后续 flatten 会报「import list 与 module table 不一致」。
+                    accNames = map moduleNameOf preloaded
+                    missing = filter (\x => not (memName (moduleNameOf x) accNames) && moduleNameOf x /= name) p.projectModules
+                  in pure (OkC (m :: append missing (filter (\x => moduleNameOf x /= name) preloaded)))
+
+mergeBuiltinResults : List Module -> List (Check (List Module)) -> Check (List Module)
+mergeBuiltinResults acc [] = OkC acc
+mergeBuiltinResults acc (r :: rest) =
+  Check.bind r (
+      \mods =>
+        let
+          modNames = map moduleNameOf mods
+        in mergeBuiltinResults (append mods (filter (\m => not (memName (moduleNameOf m) modNames)) acc)) rest
+    )
 
 loadModule : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> Import -> Eff r (Check (List Module))
 loadModule fuel rset importerPkg allowApp modules stack imp =
@@ -911,7 +993,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                                   ErrC e => pure (ErrC e)
                                   OkC implicit =>
                                     do
-                                      modulesR <- loadAll (fuel - 1) rset (rootName root) fromApp modules (name :: stack) (append imports implicit)
+                                      modulesR <- loadAllCore (fuel - 1) rset (rootName root) fromApp modules (name :: stack) (append imports implicit)
                                       case modulesR of
                                         ErrC e => pure (ErrC e)
                                         OkC modules2 =>
@@ -1044,7 +1126,7 @@ loadEntryClosure ctx rset entry allowApp preloaded imports implicit includeExpor
         (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
     case modulesR of
       ErrC e => pure (ErrC e)
-      OkC modules => if includeExports then loadAll loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx entry) else pure (OkC modules)
+      OkC modules => if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx entry) else pure (OkC modules)
 
 -- 接口模式加载。`preloaded` 是依赖包里**已解析**的模块（来自模块接口），
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
@@ -1068,12 +1150,12 @@ loadCleanEntryProject includeExports ctx entry preloaded entryM =
     rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
     imports = preloadedImports (rootExportsOf ctx) pkg preloaded
   in do
-    modulesR <- loadAll loaderFuel rset pkg True preloaded [entryModule] imports
+    modulesR <- loadAllCore loaderFuel rset pkg True preloaded [entryModule] imports
     case modulesR of
       ErrC e => pure (ErrC e)
       OkC modules1 =>
         do
-          exportsR <- if includeExports then loadAll loaderFuel rset pkg False modules1 [] (packageExportRoots ctx entry) else pure (OkC modules1)
+          exportsR <- if includeExports then loadAllCore loaderFuel rset pkg False modules1 [] (packageExportRoots ctx entry) else pure (OkC modules1)
           pure (
               case exportsR of
                 ErrC e => ErrC e
@@ -1082,6 +1164,14 @@ loadCleanEntryProject includeExports ctx entry preloaded entryM =
 
 loadProjectWithPreloadedMode : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloadedMode includeExports ctx entry preloaded =
+  do
+    preloadedR <- injectBuiltinModules ctx preloaded
+    case preloadedR of
+      ErrC e => pure (ErrC e)
+      OkC preloaded2 => loadProjectWithPreloadedModeGo includeExports ctx entry preloaded2
+
+loadProjectWithPreloadedModeGo : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
+loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
   let
     entryModule = entryModuleOfPath entry
   in case (if entryModule == "" then Nothing else findModule preloaded entryModule) of
@@ -1142,12 +1232,12 @@ loadProjectFromEntrySource includeExports ctx entry preloaded =
                               ErrC e => pure (ErrC e)
                               OkC prelim =>
                                 do
-                                  modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx entry) (prelim :: preloaded) [entryModule] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                                  modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx entry) (prelim :: preloaded) [entryModule] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
                                   case modulesR of
                                     ErrC e => pure (ErrC e)
                                     OkC modules1 =>
                                       do
-                                        exportsR <- if includeExports then loadAll loaderFuel rset (contextPackageName ctx) False modules1 [] (packageExportRoots ctx entry) else pure (OkC modules1)
+                                        exportsR <- if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules1 [] (packageExportRoots ctx entry) else pure (OkC modules1)
                                         case exportsR of
                                           ErrC e => pure (ErrC e)
                                           OkC modules =>
@@ -1165,6 +1255,14 @@ loadProjectModules ctx names = loadProjectModulesWithPreloaded ctx names []
 
 export loadProjectModulesWithPreloaded : Member nFs FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
+  do
+    preloadedR <- injectBuiltinModules ctx preloaded
+    case preloadedR of
+      ErrC e => pure (ErrC e)
+      OkC preloaded2 => loadProjectModulesWithPreloadedGo ctx names preloaded2
+
+loadProjectModulesWithPreloadedGo : Member nFs FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
+loadProjectModulesWithPreloadedGo ctx names preloaded =
   let
     entryImports = map (\n => Import n False Nothing noNodeRef) names
     rset = rootSetFor ctx
@@ -1193,6 +1291,14 @@ loadProjectSource ctx label source = loadProjectSourceWithPreloaded ctx label so
 export loadProjectSourceWithPreloaded : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadProjectSourceWithPreloaded ctx label source preloaded =
   do
+    preloadedR <- injectBuiltinModules ctx preloaded
+    case preloadedR of
+      ErrC e => pure (ErrC e)
+      OkC preloaded2 => loadProjectSourceWithPreloadedGo ctx label source preloaded2
+
+loadProjectSourceWithPreloadedGo : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
+loadProjectSourceWithPreloadedGo ctx label source preloaded =
+  do
     parsed <- parseFileWithPathMode PmTool label source
     case parsed of
       ErrC e => pure (ErrC e)
@@ -1220,7 +1326,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
                     OkC implicit =>
                       if entryModule == "" then
                         do
-                          modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                          modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
                           pure (
                               case modulesR of
                                 ErrC e => ErrC e
@@ -1236,7 +1342,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
                           ErrC e => pure (ErrC e)
                           OkC prelim =>
                             do
-                              modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) (prelim :: preloaded) [entryModule] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                              modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) (prelim :: preloaded) [entryModule] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
                               pure (
                                   case modulesR of
                                     ErrC e => ErrC e
@@ -1261,8 +1367,17 @@ loadModuleSource ctx label source = loadModuleSourceWithPreloaded ctx label sour
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。
 export loadModuleSourceWithPreloaded : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadModuleSourceWithPreloaded ctx label source preloaded =
+  do
+    preloadedR <- injectBuiltinModules ctx preloaded
+    case preloadedR of
+      ErrC e => pure (ErrC e)
+      OkC preloaded2 => loadModuleSourceWithPreloadedRaw ctx True label source preloaded2
+
+-- | `injectPrelude = False` 只给编译器提供的内建模块用（避免 import 回自己的族）。
+loadModuleSourceWithPreloadedRaw : Member nFs FsOp r => PackageContext -> Bool -> String -> String -> List Module -> Eff r (Check Project)
+loadModuleSourceWithPreloadedRaw ctx injectPrelude label source preloaded =
   if isEntryModulePath label then
-    loadProjectSourceWithPreloaded ctx label source preloaded
+    loadProjectSourceWithPreloadedGo ctx label source preloaded
   else
     do
       -- 包入口路径（`<pkg>/app/Main.vuna`）按入口语义加载（即使写了 `module Main where`）：
@@ -1284,7 +1399,7 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
             opacity = sf.sourceFileOpacity
             rset = rootSetFor ctx
           in case hdr of
-            Nothing => loadProjectSourceWithPreloaded ctx label source preloaded
+            Nothing => loadProjectSourceWithPreloadedGo ctx label source preloaded
             Just (ModDecl name hasList items _ _ _ sp) =>
               let
                 imports = namespaceImportsOf imports0 reexports
@@ -1292,12 +1407,12 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
                 ErrC e => pure (ErrC e)
                 OkC _ =>
                   do
-                    implicitR <- implicitPrelude (contextAllRoots ctx) (contextPackageName ctx) name imports
+                    implicitR <- if injectPrelude then implicitPrelude (contextAllRoots ctx) (contextPackageName ctx) name imports else pure (OkC [])
                     case implicitR of
                       ErrC e => pure (ErrC e)
                       OkC implicit =>
                         do
-                          modulesR <- loadAll loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                          modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
                           case modulesR of
                             ErrC e => pure (ErrC e)
                             OkC modules =>

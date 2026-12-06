@@ -200,6 +200,16 @@ isTypeConstructorName name =
   name
     == intTypeName || name == strTypeName || name == floatTypeName || typeIntrinsicArityOf name >= 0
 
+-- | 编译器提供声明的内建族（定义不在 Base 源码里，由 `Vuna.Builtin` 持有）。
+-- 这些类型没有定义模块，实例可以落在任意模块（孤儿规则豁免），与 primitive /
+-- 内建类型构造子同口径。
+export builtinFamilyTypeNames : List String
+builtinFamilyTypeNames = [boolTypeName]
+
+-- | 没有定义模块的全局类型头：primitive 类型 + 内建类型构造子 + 编译器提供的内建族。
+export isBuiltinTypeHead : String -> Bool
+isBuiltinTypeHead name = isTypeConstructorName name || memName name builtinFamilyTypeNames
+
 -- | 内建宿主 handler 的接入方式（entry 预装与后端静态直连的唯一分类）。
 export data HostClass(..) : Type where
   -- | 只能由 entry 预装 `runXHost`、走库机器（默认路径）。
