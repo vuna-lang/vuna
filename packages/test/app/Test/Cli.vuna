@@ -21,17 +21,15 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String as String
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | `vuna test [DIR]` 的入口：位置参数至多一个目录（缺省 `.`）。
-export testArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => List String -> Eff r Int
+export testArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 testArgs rest =
   case parseTableArgs "vuna" commands ["test"] rest of
     ErrC e => toolError (diagText e)
@@ -118,7 +116,7 @@ testTimeoutSecs flagValueSecs =
         )
 
 -- | 内部：在一个目录上运行测试——目录必须先存在（exit 2），manifest 载入失败 exit 1。
-testRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> String -> Eff r Int
+testRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> String -> Eff r Int
 testRun parsed jobs timeout exec dir =
   do
     dirR <- requireDirectory dir
@@ -144,7 +142,7 @@ testRun parsed jobs timeout exec dir =
 -- `--all`：workspace 成员（family + 包内 typed）
 -- ---------------------------------------------------------------
 -- | 内部：`--all` 入口。
-allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Eff r Int
+allTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Eff r Int
 allTests parsed jobs timeout exec =
   if flagSet parsed "audit-ledger" then
     auditLedger parsed
@@ -161,7 +159,7 @@ skipPkgTests parsed =
   flagSet parsed "no-pkg-tests" || flagSet parsed "inventory" || flagSet parsed "audit"
 
 -- | 内部：包 / workspace 的统一入口：先跑包 manifest 的 family，再跑包内 typed。
-runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff r Int
+runCombined : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Bool -> Bool -> List Package -> String -> Eff r Int
 runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
   case suiteShardOf parsed of
     ErrC e => toolError (diagText e)
@@ -225,7 +223,7 @@ collectSuites (pkg :: rest) =
             )
 
 -- | 内部：依次跑包 suite；桶下标按序号轮转。
-runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> List Suite -> Int -> Eff r Int
+runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> List Suite -> Int -> Eff r Int
 runSuites _ _ _ _ _ _ _ [] _ = pure 0
 runSuites parsed jobs timeout exec shard repeat seed (suite :: rest) k =
   do
@@ -319,7 +317,7 @@ suiteShardOf parsed =
 -- 账本校验（vuna test --audit-ledger）
 -- ---------------------------------------------------------------
 -- | 内部：校验覆盖率账本与耗时基线；不执行 case。
-auditLedger : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Parsed -> Eff r Int
+auditLedger : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Eff r Int
 auditLedger _parsed =
   do
     pkgsR <- workspacePackages "."

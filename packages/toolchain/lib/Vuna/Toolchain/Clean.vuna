@@ -192,7 +192,7 @@ removeEachPath (path :: rest) =
     else
       do
         isDir <- fsIsDirectory path
-        _ <- if isDir then processRunIn "." ["rm", "-rf", path] else fsRemoveFile path
+        _ <- if isDir then childRunIn "." ["rm", "-rf", path] else fsRemoveFile path
         removeEachPath rest
 
 -- | 内部：输出用动词：`dry` 时为 `would remove`，否则 `removed`。

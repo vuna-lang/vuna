@@ -2,7 +2,7 @@
 -- 在开启观测的前提下透明执行用户命令，结束后打印 trace 路径，并原样返回子命令退出码。
 --
 -- 本进程不 `setenv`（仓库没有该宿主原语），改用「env 前置命令」范式：把
--- `["env", "VUNA_OBS=...", ...]` 拼在用户命令前交给 `processRunIn`（先 chdir 再
+-- `["env", "VUNA_OBS=...", ...]` 拼在用户命令前交给 `childRunIn`（先 chdir 再
 -- `Sys.command`，子进程继承这组 env）。用户命令与参数在 `--` 之后原样透传，不做 argv
 -- 注入、不拼 shell 片段。
 --
@@ -140,7 +140,7 @@ runChild opts argv =
     cwd <- envGetCwd
     target <- targetOf opts cwd
     envArgs <- envArgsOf opts cwd target
-    code <- processRunIn cwd (append envArgs argv)
+    code <- childRunIn cwd (append envArgs argv)
     _ <- printTracePaths target
     pure code
 
@@ -186,7 +186,7 @@ runDirPath tmp stamp =
         tmp
   in pure "${base}/vuna-obs-run-${strFromInt stamp}"
 
--- | 内部：前置 `env VAR=VAL ...` 参数（`processRunIn` 经 shell 执行，子进程继承）。
+-- | 内部：前置 `env VAR=VAL ...` 参数（`childRunIn` 经 shell 执行，子进程继承）。
 envArgsOf : {r : Row} -> RunOpts -> String -> (Maybe String, String) -> Eff r (List String)
 envArgsOf opts _cwd target =
   do

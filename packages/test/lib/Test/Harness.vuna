@@ -14,7 +14,6 @@ import Base.Effect.Clock
 import Base.Effect.Console
 import Base.Effect.Core
 import Base.Effect.Env
-import Base.Effect.Exit
 import Base.Effect.Fs
 import Base.Effect.Process
 import Test.Case
@@ -30,7 +29,7 @@ import Test.Report
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
 -- case id 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
 -- 全部 case。
-export runTypedModule : Member nConsole ConsoleOp r, Member nExit ExitOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => String -> String -> List Case -> Eff r String
+export runTypedModule : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => String -> String -> List Case -> Eff r String
 runTypedModule caseKey casePrefix cases =
   do
     env <- readRunEnv caseKey
@@ -70,7 +69,7 @@ runTypedModule caseKey casePrefix cases =
         else
           do
             _ <- consoleEprint (renderPretty results ++ "\n")
-            _ <- exitWith 1
+            _ <- selfExit 1
             pure ""
 
 -- | 把 inner case 结果写成 TSV（`id<TAB>status<TAB>ms`），供外层做结构化报告。

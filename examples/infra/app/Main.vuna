@@ -24,7 +24,7 @@ import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Env
 import Base.Effect.Fs
-import Base.Effect.Exit
+import Base.Effect.Process
 
 -- 基础设施自检：内容寻址摘要、无损 CST roundtrip、canonical 编码、TOML、包身份。
 -- 逐行输出由 test/suite/steps/64_infra.steps 断言；任何一项失败都会让 steps 失败。
@@ -43,7 +43,7 @@ f : Float
 f = 1.5
 """
 
-main : Eff [ConsoleOp, EnvOp, FsOp, ExitOp] Int
+main : Eff [ConsoleOp, EnvOp, FsOp, ProcessOp] Int
 main =
   do
     _ <- consolePrint (("hash-empty " ++ digestHex (digestOfString "")) ++ "\n")
@@ -112,7 +112,7 @@ main =
     _ <- consolePrint (("toml-float " ++ verdict (parsesNot "x = 1.5\n")) ++ "\n")
     _ <- consolePrint (("toml-dup-table " ++ verdict (parsesNot "[a]\n[a]\n")) ++ "\n")
     _ <- consolePrint (("toml-dotted-conflict " ++ verdict (parsesNot "a.b = 1\n[a]\n")) ++ "\n")
-    exitWith 0
+    selfExit 0
 
 -- ---------------------------------------------------------------
 -- 输出辅助

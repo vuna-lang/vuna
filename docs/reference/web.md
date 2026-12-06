@@ -69,10 +69,10 @@ myapp/.vuna-web/bin/myapp tcp:127.0.0.1:8080
 
 ## 4. 服务驱动与并发
 
-服务端行 = handler 的行：`[FsOp, EnvOp, ClockOp, NetOp, ConsoleOp]`；入口再多一个 `ArgsOp`
+服务端行 = handler 的行：`[FsOp, EnvOp, ClockOp, NetOp, ConsoleOp]`；入口再多一个 `ProcessOp`
 （读 argv）。所以 `Web.Server.respond : List Route -> Request -> Eff <服务端行> Response`，
 `Web.Main.serve : App -> String -> Eff <服务端行> Int`，
-`Web.Main.main : App -> Eff <服务端行 + ArgsOp> Int`。
+`Web.Main.main : App -> Eff <服务端行 + ProcessOp> Int`。
 
 `Web.Server.serve`：`netListen` → 打印 `listening <addr>`（`:0` 回填实际端口）→ 串行 accept →
 每个连接交给 `Http.Connection.serve`（keep-alive、400 收口、请求预算都在那里）。

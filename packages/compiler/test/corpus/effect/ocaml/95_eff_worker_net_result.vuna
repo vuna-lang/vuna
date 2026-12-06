@@ -5,7 +5,7 @@ import Base.Data.Tuple
 import Base.Data.Result
 import Base.Effect.Console as EffConsole
 import Base.Effect.Core
-import Base.Effect.Exit as EffExit
+import Base.Effect.Process
 import Base.Effect.Net as EffNet
 import Base.Class.Monad
 import Base.Thread as Thread
@@ -25,7 +25,7 @@ worker =
     bad <- runNetResult (netPort 99999)
     pure (good, bad)
 
-main : Eff [ConsoleOp, ExitOp] Int
+main : Eff [ConsoleOp, ProcessOp] Int
 main =
   do
     t <- Thread.spawn worker
@@ -49,5 +49,5 @@ main =
           else
             do
               _ <- consolePrint "bad\n"
-              _ <- exitWith 1
+              _ <- selfExit 1
               pure 1

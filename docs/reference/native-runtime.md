@@ -350,7 +350,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   压进固定缓存自行回收，join 也在清理时压回缓存。缓存与线程表同容量，`cache + live ≤
   4096`，正常路径不溢出。detach 后 join 与并发 join 显式 trap（栈可能已被复用）。
 - **自举运行**：`vuna pack packages/compiler --target native` 产出可链接的 `bin/vuna-compiler`
-  （`version` / 帮助可用）；成员包 `processSpawn` 按 argv 边界逐项传参（105 的 9u5），GC 逐帧
+  （`version` / 帮助可用）；成员包 `childSpawn` 按 argv 边界逐项传参（105 的 9u5），GC 逐帧
   保守扫根，入口自带栈（105 的 9u7）：深递归不再依赖 `ulimit -s`，40 万层非尾递归由 9u7 锁定。
   整仓 `check .` 的成本与 selfhost / parity / corpus 读数见 [native-selfhost.md](native-selfhost.md)：
   尾调用（[native.md](native.md) §3）只覆盖

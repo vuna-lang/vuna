@@ -12,11 +12,9 @@ import Vuna.Plugin.Help
 import Vuna.Plugin.Suggest
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
@@ -24,18 +22,18 @@ import Base.Effect.Stdin as EffStdin
 import Base.Effect.CoreApi as EffTypes
 
 -- | 独立入口：读 argv，处理 describe / help，其余交给 `devArgs` 分派。
-export runPlugin : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+export runPlugin : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 runPlugin =
   do
-    args <- argsGetArgs
+    args <- selfArgs
     runArgs args
 
 -- | 按 argv 执行；`--vuna-describe [FILE]` 与 `--help` 优先。
-export runArgs : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+export runArgs : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 runArgs raw = runArgsClean raw
 
 -- | 内部：`runArgs` 的主体。
-runArgsClean : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+runArgsClean : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 runArgsClean args =
   case args of
     ["--vuna-describe"] => printText (Describe.render "vuna-dev" commands)
@@ -47,25 +45,25 @@ runArgsClean args =
         Nothing => dispatch args
 
 -- | 内部：把命令表写到 `file`（入口据此收集命令面）。
-writeDescribe : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+writeDescribe : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 writeDescribe file =
   do
     _ <- fsWriteFileAtomic file (Describe.render "vuna-dev" commands)
     pure 0
 
 -- | 内部：打印某路径的帮助。
-printHelp : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+printHelp : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 printHelp path =
   case helpForPathIn commands noDelegated path of
     Just text => printText text
     Nothing => printText (unknownCommandText (join " " path))
 
 -- | 内部：分派——`vuna-dev` 的顶层命令交给 `devArgs`。
-dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 dispatch args = Vuna.Dev.Cli.devArgs args
 
 -- | 内部：打印文本并返回 0。
-printText : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+printText : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 printText text =
   do
     _ <- consolePrint text

@@ -63,8 +63,6 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
-import Base.Effect.Exit as EffExit
-import Base.Effect.Args as EffArgs
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.Tty as EffTty
 import Base.Effect.TestRow
@@ -337,7 +335,7 @@ runMarkerAlive root =
           Nothing => pure False
           Just pid =>
             do
-              code <- processRunIn "/" ["sh", "-c", markerAliveScript pid]
+              code <- childRunIn "/" ["sh", "-c", markerAliveScript pid]
               pure (code == 0)
 
 -- 僵尸进程（已退出但还没被回收）视为已死：只查 pid 存在会把它们误判成存活。
@@ -350,8 +348,8 @@ markerAliveScript pid =
 reclaimRunRoot : Member nProcess ProcessOp r => String -> Eff r Int
 reclaimRunRoot root =
   do
-    _ <- processRunIn "/" ["sh", "-c", reclaimScript root]
-    _ <- processRunIn "/" ["rm", "-rf", root]
+    _ <- childRunIn "/" ["sh", "-c", reclaimScript root]
+    _ <- childRunIn "/" ["rm", "-rf", root]
     pure 0
 
 -- 按环境变量认领：case 进程的 `TMPDIR` 是 `<根>/c-…`，iface 预热是 `<根>` 本身；
@@ -397,7 +395,7 @@ readMaybeFile path =
     exists <- pathExistsFile path
     if exists then fsReadFile path else pure ""
 
--- | 内部：经捕获 helper 跑 argv（cwd 由 `processRunIn` 给），超时按秒；`merge` 选
+-- | 内部：经捕获 helper 跑 argv（cwd 由 `childRunIn` 给），超时按秒；`merge` 选
 -- stdout/stderr 合并还是分离。返回退出码与输出，124/137 记为超时。
 runCmdWith : Member nFs FsOp r, Member nProcess ProcessOp r => Bool -> Env -> String -> String -> Int -> List String -> Eff r CmdResult
 runCmdWith merge env tag cwd secs argv =
@@ -409,7 +407,7 @@ runCmdWith merge env tag cwd secs argv =
         ["sh", env.envHelper, strOfInt secs, outPath, errPath, "-", if merge then "1" else "0"]
         argv
   in do
-    code <- processRunIn cwd fullArgv
+    code <- childRunIn cwd fullArgv
     out <- readMaybeFile outPath
     err <- readMaybeFile errPath
     pure (CmdResult code out err (code == 124 || code == 137))
@@ -532,7 +530,7 @@ warmIfaces env =
 
 -- | 内部：`rm -rf` 一个路径，返回退出码。
 removeTree : Member nProcess ProcessOp r => String -> Eff r Int
-removeTree path = processRunIn "/" ["rm", "-rf", path]
+removeTree path = childRunIn "/" ["rm", "-rf", path]
 
 -- ---------------------------------------------------------------
 -- 增量构建缓存：按「生成模块集」复用 ocamlopt 产物
@@ -1403,17 +1401,9 @@ cliConsoleOpH i (EPrint s) k =
   case k 0 of
     CmdResult code out err timed => CmdResult code out (s ++ err) timed
 
--- | 内部：Exit 捕获：`ExitWith` 立即收口（不恢复续延），已捕获的输出由 Console 层保留。
-cliExitOpH : (i : Type) -> ExitOp i -> (EffCore.resIdx i ExitOp -> CmdResult) -> CmdResult
-cliExitOpH i (ExitWith code) _k = CmdResult code "" "" False
-
 -- | 内部：Tty 固定 False（与管道 / CI 子进程一致，诊断走 short）。
 cliTtyOpH : (i : Type) -> TtyOp i -> (EffCore.resIdx i TtyOp -> CmdResult) -> CmdResult
 cliTtyOpH i IsTty k = k False
-
--- | 内部：Args 固定空表（命令行已经显式传给被测命令）。
-cliArgsOpH : (i : Type) -> ArgsOp i -> (EffCore.resIdx i ArgsOp -> CmdResult) -> CmdResult
-cliArgsOpH i GetArgs k = k []
 
 -- | 内部：Stdin 固定 EOF。
 cliStdinOpH : (i : Type) -> StdinOp i -> (EffCore.resIdx i StdinOp -> CmdResult) -> CmdResult
@@ -1427,14 +1417,14 @@ cliEnvOpH _ cwd i GetCwd k = k cwd
 cliEnvOpH _ _ i ExecPath k = k ""
 cliEnvOpH _ _ i (RealPath path) k = k path
 
--- | 内部：把命令的 Console / Exit / Tty / Args / Stdin / Env 收成「捕获输出 + 退出码」。
-captureCli : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => String -> List (String, String) -> Eff (Named "default" ConsoleOp :: Named "default" ExitOp :: Named "default" TtyOp :: Named "default" ArgsOp :: Named "default" StdinOp :: Named "default" EnvOp :: r) Int -> Eff r CmdResult
+-- | 内部：把命令的 Console / Tty / Stdin / Env 收成「捕获输出 + 退出码」；Process 留给调用方。
+captureCli : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => String -> List (String, String) -> Eff (Named "default" ConsoleOp :: Named "default" TtyOp :: Named "default" StdinOp :: Named "default" EnvOp :: r) Int -> Eff r CmdResult
 captureCli cwd overlay comp =
   handleEnv
     "default"
     (\x => x)
     (cliEnvOpH overlay cwd)
-    (handleStdin "default" (\x => x) cliStdinOpH (handleArgs "default" (\x => x) cliArgsOpH (handleTty "default" (\x => x) cliTtyOpH (handleExit "default" (\x => x) cliExitOpH (handleConsole "default" cliConsoleRet cliConsoleOpH comp)))))
+    (handleStdin "default" (\x => x) cliStdinOpH (handleTty "default" (\x => x) cliTtyOpH (handleConsole "default" cliConsoleRet cliConsoleOpH comp)))
 
 -- | 内部：进程内分派一条命令；`map` / `api` / `goal` / `errors` 走与 `vuna-dev` 同一份
 -- 实现（`Vuna.Inspect.*`），未实现的命令给退出码 2 并说明原因。
@@ -2354,7 +2344,7 @@ changedFilter env rev cases =
       Just [] => pure []
       Just flags => filterEff (caseAffected env flags) cases
 
-runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff r Int
+runNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> SuiteOpts -> Suite -> List String -> List Case -> Eff r Int
 runNext env opts suite knownIds cases =
   do
     jobs <- resolveJobs env opts suite
@@ -2435,7 +2425,7 @@ costOfCase costs c =
 
 -- | 内部：Driver 在 `--jobs <= 1` / fail-fast 时顺序执行，否则按 LPT 桶并行（桶 `Env`
 -- 由 `driverOf` 的 `withBuckets` 注入）。
-runDriver : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Env -> TDriver.Driver -> Eff r (List TReport.CaseResult)
+runDriver : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => Env -> TDriver.Driver -> Eff r (List TReport.CaseResult)
 runDriver env driver =
   do
     store <- driverStore env
@@ -2817,7 +2807,7 @@ concatAll [] = []
 concatAll (xs :: rest) = append xs (concatAll rest)
 
 -- | 内部：`--watch` 的轮询体：每 500ms 取一次快照，变化就重跑整个 suite。
-watchLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int -> Eff r Int
+watchLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int -> Eff r Int
 watchLoop fuel sess opts suite last rc =
   if fuel <= 0 then
     pure rc
@@ -2834,7 +2824,7 @@ watchLoop fuel sess opts suite last rc =
         watchLoop (fuel - 1) sess opts suite last rc
 
 -- | `--watch`：先跑一次 suite，再持续轮询重跑。
-watchSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> SuiteOpts -> Suite -> Eff r Int
+watchSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef Session -> SuiteOpts -> Suite -> Eff r Int
 watchSuite sess opts suite =
   do
     rc <- runSuiteOnce sess opts suite
@@ -2842,7 +2832,7 @@ watchSuite sess opts suite =
     watchLoop 100000000 sess opts suite snapshot rc
 
 -- | `vuna test` 的入口：`--audit`、`--watch`、正常跑一次三选一。
-export runSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => SuiteOpts -> Suite -> Eff r Int
+export runSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => SuiteOpts -> Suite -> Eff r Int
 runSuite opts suite =
   MutRef.withMutRef
     (sessionNew "")
@@ -2866,7 +2856,7 @@ readInterpCompile root =
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
 -- 父进程三条出口执行，最后删掉临时根。
-runSuiteOnce : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> SuiteOpts -> Suite -> Eff r Int
+runSuiteOnce : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef Session -> SuiteOpts -> Suite -> Eff r Int
 runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot
@@ -2927,7 +2917,7 @@ runSuiteOnce sess opts suite =
           Nothing => pure cases0
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
       result <- if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseIdOf discovered) cases
-      _ <- processRunIn "/" ["rm", "-rf", tmp]
+      _ <- childRunIn "/" ["rm", "-rf", tmp]
       pure result
 
 -- | 内部：`[start, start+fuel)`。

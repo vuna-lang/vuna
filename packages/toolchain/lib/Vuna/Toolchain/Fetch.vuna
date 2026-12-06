@@ -348,16 +348,16 @@ fetchGit root dep url rev expected =
     tmp = "${root}/tmp/git-${expected}"
   in do
     _ <- ensureDirPath root
-    _ <- processRunIn root ["rm", "-rf", tmp]
+    _ <- childRunIn root ["rm", "-rf", tmp]
     _ <- ensureDirPath tmp
-    cloneCode <- processRunIn tmp ["git", "clone", "--quiet", url, "."]
+    cloneCode <- childRunIn tmp ["git", "clone", "--quiet", url, "."]
     if cloneCode /= 0 then
       do
         _ <- fetchFail (FetchFailed url) url
         pure Nothing
     else
       do
-        checkoutCode <- processRunIn tmp ["git", "checkout", "--quiet", rev]
+        checkoutCode <- childRunIn tmp ["git", "checkout", "--quiet", rev]
         if checkoutCode /= 0 then
           do
             _ <- fetchFail (FetchFailed "${url}@${rev}") "${url}@${rev}"
@@ -419,7 +419,7 @@ fetchUrl root dep url expected =
     obj = objectPathOf root expected
   in do
     _ <- ensureDirPath (packageObjectsDir root)
-    code <- processRunIn root ["curl", "-fsSL", url, "-o", obj]
+    code <- childRunIn root ["curl", "-fsSL", url, "-o", obj]
     if code /= 0 then
       do
         _ <- fetchFail (FetchFailed url) url
@@ -467,7 +467,7 @@ fetchUrl root dep url expected =
                               else
                                 do
                                   _ <- identityMismatch (depAliasOf dep) (fromMaybeText (depIdentityOf dep)) (identityHashOf ps)
-                                  _ <- processRunIn root ["rm", "-rf", dir]
+                                  _ <- childRunIn root ["rm", "-rf", dir]
                                   pure Nothing
 
 -- | 内部：打印 `PKG_HashMismatch`（声明值与实际值并列）。
@@ -596,16 +596,16 @@ resolveGitDigest root dep url rev =
     tmp = "${root}/tmp/pin-${alias}"
   in do
     _ <- ensureDirPath root
-    _ <- processRunIn root ["rm", "-rf", tmp]
+    _ <- childRunIn root ["rm", "-rf", tmp]
     _ <- ensureDirPath tmp
-    cloneCode <- processRunIn tmp ["git", "clone", "--quiet", url, "."]
+    cloneCode <- childRunIn tmp ["git", "clone", "--quiet", url, "."]
     if cloneCode /= 0 then
       do
         _ <- consolePrint "pin: git clone failed for ${alias}\n"
         pure Nothing
     else
       do
-        checkoutCode <- processRunIn tmp ["git", "checkout", "--quiet", rev]
+        checkoutCode <- childRunIn tmp ["git", "checkout", "--quiet", rev]
         if checkoutCode /= 0 then
           do
             _ <- consolePrint "pin: git checkout failed for ${alias}\n"

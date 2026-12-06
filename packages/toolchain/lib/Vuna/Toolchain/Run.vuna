@@ -14,7 +14,7 @@
 -- 4. 否则列出候选并 exit 2（不猜）。
 --
 -- 构建走 in-process `runCompilerCliFor "vuna" (["pack", DIR] ++ 包选择)`（`--no-build`
--- 跳过）；执行走 `processRunIn <包目录> <.output/bin/<包名> :: 透传参数>`，子进程退出码
+-- 跳过）；执行走 `childRunIn <包目录> <.output/bin/<包名> :: 透传参数>`，子进程退出码
 -- 原样返回。`--target wasm` 用仓库自带的 JS 宿主跑 `<OUT>/main.wasm`
 -- （`wasm-host/run.mjs`，Node/V8；preopen 根 = 包目录），`--target native` 与 ocaml 一样
 -- 执行 `<OUT>/bin/<包名>`。目标没有可执行入口、构建被跳过导致产物缺失都是输入错误（exit 2）。
@@ -34,8 +34,6 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
 import Base.Effect.Clock as EffClock
-import Base.Effect.Exit as EffExit
-import Base.Effect.Args as EffArgs
 import Base.Effect.Tty as EffTty
 
 -- | 内部：按第一个 `--` 切分：前段是自身参数，后段原样透传。
@@ -48,7 +46,7 @@ splitPassthrough (arg :: rest) =
 
 -- | `vuna run` 的入口：先按 `--` 切分透传参数，再解析自身 flag 与可选目录。
 -- 参数个数或用法错误打印 `error: ...` 并返回 2；被运行程序的退出码原样返回。
-export runRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => List String -> Eff r Int
+export runRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => List String -> Eff r Int
 runRun args =
   let
     parts = splitPassthrough args
@@ -205,7 +203,7 @@ launchPrefix parsed targetName =
   in append timeoutPrefix envPrefix
 
 -- | 内部：校验 `--target` 后进入正式流程（不合法时打印用法错误并返回 2）。
-runGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Eff r Int
+runGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Eff r Int
 runGo parsed passthrough dir =
   case flagValue parsed "target" of
     Just t =>
@@ -221,7 +219,7 @@ validRunTarget t = t == "ocaml" || t == "wasm" || t == "native"
 
 -- | 内部：检查目录、加载包、选目标包，最后构建并执行。
 -- 目录 / 用法错误返回 2，包加载失败返回 1。
-runGoValid : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Eff r Int
+runGoValid : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Eff r Int
 runGoValid parsed passthrough dir =
   do
     dirR <- requireDirectory dir
@@ -320,7 +318,7 @@ nonNativeLimitFlag parsed targetName =
 
 -- | 构建（in-process，与 `vuna build` 完全同一条路径）后执行目标产物。
 -- `--no-build` 跳过构建直接执行；构建失败时原样返回其退出码。
-runTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Package -> Eff r Int
+runTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => Parsed -> List String -> String -> Package -> Eff r Int
 runTarget parsed passthrough dir target =
   let
     pkgFlag =
@@ -361,7 +359,7 @@ targetNameOf parsed =
 -- | 内部：执行：cwd 切到包目录，产物用**相对包目录**的路径（`@vuna@prim_eff_runIn` 先 chdir
 -- 再执行，传 `packageDir ++ "/.output/bin/..."` 会在相对 DIR 下被拼成两遍）。
 -- `--out DIR` 时产物在 DIR 下；相对 DIR 按调用方 cwd 解析成绝对路径
--- （`processRunIn` 会 chdir 到包目录，绝对路径不受影响）。
+-- （`childRunIn` 会 chdir 到包目录，绝对路径不受影响）。
 execTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> String -> List String -> Package -> Maybe String -> Eff r Int
 execTarget prefix targetName passthrough target outM =
   let
@@ -430,14 +428,14 @@ execArtifact prefix targetName passthrough pkgDir name relOut absOut =
         do
           runner <- wasmRunner
           case runner of
-            Just r => processRunIn pkgDir (append prefix (append ["node", r, "${relOut}/main.wasm"] passthrough))
+            Just r => childRunIn pkgDir (append prefix (append ["node", r, "${relOut}/main.wasm"] passthrough))
             Nothing => runError "wasm runner not found: set VUNA_WASM_RUNNER to wasm-host/run.mjs (Node is required for --target wasm)"
       else
         runError "wasm artifact not found: ${absOut}/main.wasm (build the package first, or drop --no-build)"
   else
     do
       exists <- pathExistsFile "${absOut}/bin/${name}"
-      if exists then processRunIn pkgDir (append prefix (append ["${relOut}/bin/${name}"] passthrough)) else runError "binary not found: ${absOut}/bin/${name} (build the package first, or drop --no-build)"
+      if exists then childRunIn pkgDir (append prefix (append ["${relOut}/bin/${name}"] passthrough)) else runError "binary not found: ${absOut}/bin/${name} (build the package first, or drop --no-build)"
 
 -- | 内部：打印 `error: <msg>` 并返回退出码 2（用法 / 输入错误）。
 runError : Member nConsole ConsoleOp r => String -> Eff r Int

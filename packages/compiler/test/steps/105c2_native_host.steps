@@ -25,7 +25,7 @@ out-equals: vuna: runtime error: timeout exceeded
 
 # 9u2) 超时连带子进程组：`runIn` 起的 `/bin/sh` 在超时生效时 `setpgid(0, 0)` 自成一组，
 #      SIGALRM 里 `kill(-pid)` 把它的后台 `sleep` 一起收掉（不能只剩父进程 exit 2）。
-run: sh -c 'd="$TMPDIR/timeoutkill"; mkdir -p "$d/app"; printf "[package]\nname = \"timeoutkill\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = processRunIn \".\" [\"sh\", \"-c\", \"sleep 300 & echo \$! > \$TMPDIR/child.pid; wait\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/timeoutkill-out" "$d"'
+run: sh -c 'd="$TMPDIR/timeoutkill"; mkdir -p "$d/app"; printf "[package]\nname = \"timeoutkill\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = childRunIn \".\" [\"sh\", \"-c\", \"sleep 300 & echo \$! > \$TMPDIR/child.pid; wait\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/timeoutkill-out" "$d"'
 exit: 0
 run: sh -c 'VUNA_NATIVE_TIMEOUT_MS=300 "$TMPDIR/timeoutkill-out/bin/timeoutkill" 2>&1'
 exit: 2
@@ -35,21 +35,21 @@ out-equals: swept
 
 # 9u3) 未装定时器时不改进程组：`runIn` 的子进程 pgid 仍等于父进程（steps 自己的 shell）的
 #      pgid，保持 Ctrl-C 的原有语义。产物还会打印 main 的返回值，取首行比较。
-run: sh -c 'd="$TMPDIR/pgid"; mkdir -p "$d/app"; printf "[package]\nname = \"pgid\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = processRunIn \".\" [\"sh\", \"-c\", \"ps -o pgid= -p \$\$\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/pgid-out" "$d"'
+run: sh -c 'd="$TMPDIR/pgid"; mkdir -p "$d/app"; printf "[package]\nname = \"pgid\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = childRunIn \".\" [\"sh\", \"-c\", \"ps -o pgid= -p \$\$\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/pgid-out" "$d"'
 exit: 0
 run: sh -c 'out=$("$TMPDIR/pgid-out/bin/pgid" | head -n 1 | tr -d " "); me=$(ps -o pgid= -p $$ | tr -d " "); [ "$out" = "$me" ] || { echo "pgid $out != $me"; exit 1; }; echo same-group'
 out-equals: same-group
 
 # 9u3b) runIn 不改进程级 cwd：`cd` 在子进程里做，父进程前后的 `envGetCwd` 必须一致
 #       （多线程下父进程 cwd 被改会让别的线程的相对路径落到别人的目录）。
-run: sh -c 'd="$TMPDIR/runincwd"; mkdir -p "$d/app"; printf "[package]\nname = \"runincwd\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Env as EffEnv\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [EnvOp, ProcessOp] Int\nmain = do\n  before <- envGetCwd\n  _ <- processRunIn \"/tmp\" [\"pwd\"]\n  after <- envGetCwd\n  pure (if before == after then 1 else 0)\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/runincwd-out" "$d"'
+run: sh -c 'd="$TMPDIR/runincwd"; mkdir -p "$d/app"; printf "[package]\nname = \"runincwd\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Env as EffEnv\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [EnvOp, ProcessOp] Int\nmain = do\n  before <- envGetCwd\n  _ <- childRunIn \"/tmp\" [\"pwd\"]\n  after <- envGetCwd\n  pure (if before == after then 1 else 0)\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/runincwd-out" "$d"'
 exit: 0
 run: sh -c '"$TMPDIR/runincwd-out/bin/runincwd" 2>&1 | tail -n 1'
 out-equals: 1
 
 # 9u3c) runIn 的目录进不去：子进程把 errno 经管道回传，父进程报 `ProcessNoDir`
 #       （typed error 收口，exit 1），不是静默返回 shell 的失败码。
-run: sh -c 'd="$TMPDIR/runinmiss"; mkdir -p "$d/app"; printf "[package]\nname = \"runinmiss\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = processRunIn \"$TMPDIR/no-such-runin-dir\" [\"true\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/runinmiss-out" "$d"'
+run: sh -c 'd="$TMPDIR/runinmiss"; mkdir -p "$d/app"; printf "[package]\nname = \"runinmiss\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = childRunIn \"$TMPDIR/no-such-runin-dir\" [\"true\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/runinmiss-out" "$d"'
 exit: 0
 run: "$TMPDIR/runinmiss-out/bin/runinmiss" 2>&1
 exit: 1
@@ -62,7 +62,7 @@ out-equals: 1
 
 # 9w) 限制相关 env 不传给 `runIn` / `spawn` 的子进程；`VUNA_NATIVE_INHERIT=1` 才继承。
 #     子命令 `printenv KEY` 的存在与否直接反映为退出码（不依赖 shell 变量展开）。
-run: sh -c 'd="$TMPDIR/envinh"; mkdir -p "$d/app"; printf "[package]\nname = \"envinh\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = processRunIn \".\" [\"sh\", \"-c\", \"printenv VUNA_NATIVE_MEM_LIMIT >/dev/null\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/envinh-out" "$d"'
+run: sh -c 'd="$TMPDIR/envinh"; mkdir -p "$d/app"; printf "[package]\nname = \"envinh\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process as EffProcess\n\nmain : Eff [ProcessOp] Int\nmain = childRunIn \".\" [\"sh\", \"-c\", \"printenv VUNA_NATIVE_MEM_LIMIT >/dev/null\"]\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/envinh-out" "$d"'
 exit: 0
 run: sh -c 'VUNA_NATIVE_MEM_LIMIT=12345 "$TMPDIR/envinh-out/bin/envinh"'
 out-equals: 1

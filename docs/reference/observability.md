@@ -310,7 +310,7 @@ vuna-dev obs symbols [--out FILE] [OUTDIR]
 vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 ```
 
-- `run`：经 `processRunIn`（`Base.Effect.Process.RunIn`，handler 内部是 `@vuna@prim_eff_runIn`）
+- `run`：经 `childRunIn`（`Base.Effect.Process.RunIn`，handler 内部是 `@vuna@prim_eff_runIn`）
   跑子命令，退出码原样返回；结束后打印 trace 路径。
   **env 注入用「`env` 前置命令」**（`["env", "VUNA_OBS=…", …]` ++ 用户 argv，与
   `Test.Run.withEnv` 同一范式）：本仓库没有设置环境变量的原语（`@vuna@host@*` 只有

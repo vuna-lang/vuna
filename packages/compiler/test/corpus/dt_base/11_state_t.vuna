@@ -1,6 +1,6 @@
 -- State 效应栈（`Base.Effect.State`）。
 -- 标签 `State "counter" Int`；handler 以 `s -> Pair a s` 为 answer 线程状态。
-import Base.Effect.Exit as EffExit
+import Base.Effect.Process
 import Base.Effect.Console as EffConsole
 import Base.Effect.Core as Eff
 import Base.Effect.State as EffState
@@ -19,10 +19,10 @@ opH i op k s = case op of
   Get => k s s
   Put x => k 0 x
 
-main : Eff [ConsoleOp, ExitOp] Int
+main : Eff [ConsoleOp, ProcessOp] Int
 main = do
   _ <- consolePrint "state\n"
   case runPure (handleState "counter" Int ret opH prog) 41 of
     (a, s) => do
       _ <- consolePrint ("result=" ++ strFromInt a ++ ",state=" ++ strFromInt s ++ "\n")
-      exitWith 0
+      selfExit 0
