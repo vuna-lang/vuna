@@ -1907,13 +1907,13 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Class_x46_projectionParamNames_lam78:
   lea rax, [rip + .Llit_2]
   mov qword ptr [rbp-24], rax
   mov rdi, [rip + rt_caf_Show_5d50346ebccee41e_Int]
-  call vuna_Interp_51011357a64af849_a
+  call vuna_Interp_b681b0d2aadb5010_a
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax

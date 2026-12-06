@@ -324,7 +324,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_showCounters_lam10:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-16], rsi
-  mov rax, [rip + rt_caf_Interp_51011357a64af849_String]
+  mov rax, [rip + rt_caf_Interp_b681b0d2aadb5010_String]
   mov qword ptr [rbp-24], rax
   mov rax, rsi
   mov qword ptr [rbp-32], rax
@@ -333,7 +333,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_showCounters_lam10:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov qword ptr [rbp-48], rax
   lea rax, [rip + .Llit_1]
   mov rsi, rax
@@ -341,7 +341,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_showCounters_lam10:
   call rt_str_concat
   mov qword ptr [rbp-48], rax
   mov rdi, [rip + rt_caf_Show_5d50346ebccee41e_Int]
-  call vuna_Interp_51011357a64af849_a
+  call vuna_Interp_b681b0d2aadb5010_a
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-64], rax
@@ -350,7 +350,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Driver_x46_showCounters_lam10:
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Base_x46_Class_x46_Interp_x46_interp
+  call vuna_Base_x46_Class_x46_Template_x46_interp
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat

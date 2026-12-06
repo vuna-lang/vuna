@@ -5177,9 +5177,9 @@ vuna_static_vuna_Monad_36d5386002e94315_Base_x36_46_x36_Data_x36_46_x36_Maybe_x3
 vuna_static_vuna_Functor_cb3149af90c98a8e_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_lam15_2:
   .quad vuna_Functor_cb3149af90c98a8e_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_lam15
   .quad 2
-.globl vuna_static_vuna_Interp_51011357a64af849_String_lam14_1
-vuna_static_vuna_Interp_51011357a64af849_String_lam14_1:
-  .quad vuna_Interp_51011357a64af849_String_lam14
+.globl vuna_static_vuna_Interp_b681b0d2aadb5010_String_lam14_1
+vuna_static_vuna_Interp_b681b0d2aadb5010_String_lam14_1:
+  .quad vuna_Interp_b681b0d2aadb5010_String_lam14
   .quad 1
 .globl vuna_static_vuna_Hashable_6a959e8f52297980_Int_lam13_1
 vuna_static_vuna_Hashable_6a959e8f52297980_Int_lam13_1:
@@ -5659,9 +5659,9 @@ rt_caf_Show_5d50346ebccee41e_Int:
 .align 8
 rt_caf_Hashable_6a959e8f52297980_Int:
   .zero 8
-.globl rt_caf_Interp_51011357a64af849_String
+.globl rt_caf_Interp_b681b0d2aadb5010_String
 .align 8
-rt_caf_Interp_51011357a64af849_String:
+rt_caf_Interp_b681b0d2aadb5010_String:
   .zero 8
 .globl rt_caf_Functor_cb3149af90c98a8e_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe
 .align 8

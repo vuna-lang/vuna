@@ -1184,8 +1184,8 @@ vuna_Hashable_6a959e8f52297980_Int:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Interp_51011357a64af849_String_lam14
-vuna_Interp_51011357a64af849_String_lam14:
+.globl vuna_Interp_b681b0d2aadb5010_String_lam14
+vuna_Interp_b681b0d2aadb5010_String_lam14:
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -1195,13 +1195,13 @@ vuna_Interp_51011357a64af849_String_lam14:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Interp_51011357a64af849_String
-vuna_Interp_51011357a64af849_String:
+.globl vuna_Interp_b681b0d2aadb5010_String
+vuna_Interp_b681b0d2aadb5010_String:
   push rbp
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + vuna_static_vuna_Interp_51011357a64af849_String_lam14_1]
+  lea rax, [rip + vuna_static_vuna_Interp_b681b0d2aadb5010_String_lam14_1]
   mov qword ptr [rbp-16], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -13994,8 +13994,8 @@ vuna_Enumerate_6f4d383ea39441f9_Vuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Interp_51011357a64af849_a_lam675
-vuna_Interp_51011357a64af849_a_lam675:
+.globl vuna_Interp_b681b0d2aadb5010_a_lam675
+vuna_Interp_b681b0d2aadb5010_a_lam675:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14043,8 +14043,8 @@ vuna_Interp_51011357a64af849_a_lam675:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Interp_51011357a64af849_a
-vuna_Interp_51011357a64af849_a:
+.globl vuna_Interp_b681b0d2aadb5010_a
+vuna_Interp_b681b0d2aadb5010_a:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -14053,7 +14053,7 @@ vuna_Interp_51011357a64af849_a:
   .L674:
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Interp_51011357a64af849_a_lam675]
+  lea rax, [rip + vuna_Interp_b681b0d2aadb5010_a_lam675]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-24]
@@ -18939,8 +18939,8 @@ _start:
   mov [rip + rt_caf_Show_5d50346ebccee41e_Int], rax
   call vuna_Hashable_6a959e8f52297980_Int
   mov [rip + rt_caf_Hashable_6a959e8f52297980_Int], rax
-  call vuna_Interp_51011357a64af849_String
-  mov [rip + rt_caf_Interp_51011357a64af849_String], rax
+  call vuna_Interp_b681b0d2aadb5010_String
+  mov [rip + rt_caf_Interp_b681b0d2aadb5010_String], rax
   call vuna_Functor_cb3149af90c98a8e_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe
   mov [rip + rt_caf_Functor_cb3149af90c98a8e_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe], rax
   call vuna_Monad_36d5386002e94315_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe
