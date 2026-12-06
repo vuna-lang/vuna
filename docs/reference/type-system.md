@@ -214,7 +214,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   参数之后、显式参数之前）；只出现在约束里的变量也参与量化。定义子句参数少于签名时，
   body 的类型须与剩余 Pi **η 收缩**相容（不合成额外 λ）；多于签名报 `TC_DefMoreParams`。
 - 局部绑定（`where` / `let` / do-let）的签名行同样量化自由小写名（外层作用域里的名字不量化），
-  并支持 `C a =>`：约束生成**局部**隐式字典 binder（`{_ctx<k> : Dict_C a}`，插在类型参数之后、
+  并支持 `C a =>`：约束生成**局部**隐式字典 binder（`{_dctx<level> : Dict_C a}`，插在类型参数之后、
   显式参数之前，`RigOmega` 运行时保留）。字典是局部 binder，调用点按实例搜索补；**不会**被
   `liftFreeDictGoals` 提升成外层定义的隐式参数。非 `Type` 的索引变量要显式写 binder。
 - class 方法签名也支持 `C a =>`：自由小写名按类参数之外量化，约束生成隐式字典 Pi

@@ -687,7 +687,7 @@ export leadingImplicitCount : Term -> Int
 leadingImplicitCount (TPi n True rig dom cod) = 1 + leadingImplicitCount cod
 leadingImplicitCount _ = 0
 
--- | 把字典域插到签名的前导隐式 binder 之后。
+-- | 把字典域插到签名的前导隐式 binder 之后（顶层签名用 `_ctx<k>` 命名）。
 -- 字典 binder 插在前导隐式 binder 之后（与 `liftFreeDictGoals` 同一位置）：
 --   * 有类型变量 / 用户隐式 binder（nImp > 0）：逆序插在第 nImp-1 个 binder 之后，
 --     后插的在外，最终顺序 = `_ctx0, _ctx1, ...`；`insertDictBinder` 的 shift 负责
@@ -696,40 +696,48 @@ leadingImplicitCount _ = 0
 --     prepend 给整条类型与后续域名加一层 binder，`prependSigDictsGo` 按层 shift
 --     （顶层类型是闭项，shift 恒等；局部签名的外层 ctx 引用靠它指向正确 binder）。
 export insertSigDicts : Term -> List Term -> Int -> Term
-insertSigDicts ty [] nImp = ty
-insertSigDicts ty doms nImp =
+insertSigDicts = insertSigDictsNamed sigDictName
+
+-- | 同 `insertSigDicts`，binder 名由 `nameOf` 给。局部 / 方法级签名用
+-- `localSigDictName`（带插入点的绝对 level）：codegen 按 binder 名打印变量，与外层
+-- 字典或实例 ctx 重名会让外层引用被内层遮蔽。
+export insertSigDictsNamed : (Int -> String) -> Term -> List Term -> Int -> Term
+insertSigDictsNamed nameOf ty [] nImp = ty
+insertSigDictsNamed nameOf ty doms nImp =
   if nImp <= 0 then
-    prependSigDicts ty doms 0
+    prependSigDicts nameOf ty doms 0
   else
-    insertSigDictsRev ty doms (length doms - 1) (nImp - 1)
+    insertSigDictsRev nameOf ty doms (length doms - 1) (nImp - 1)
 
 -- | nImp == 0 时的字典 prepend（逐层 shift）。
-prependSigDicts : Term -> List Term -> Int -> Term
-prependSigDicts ty doms k = prependSigDictsGo ty doms 0 k
+prependSigDicts : (Int -> String) -> Term -> List Term -> Int -> Term
+prependSigDicts nameOf ty doms k = prependSigDictsGo nameOf ty doms 0 k
 
 -- | prepend 的递归主体。
--- 字典按 `_ctx0, _ctx1, ...` 从外到内 prepend。第 i 条域名与体内已经跨过 i 个新 binder，
--- 因此按层数 `j` 逐层 shift（顶层类型是闭项，shift 是恒等；局部签名的外层 ctx 引用则需要
--- 这段 shift 才指向正确的 binder）。
-prependSigDictsGo : Term -> List Term -> Int -> Int -> Term
-prependSigDictsGo ty [] j k = ty
-prependSigDictsGo ty (dom :: rest) j k =
+prependSigDictsGo : (Int -> String) -> Term -> List Term -> Int -> Int -> Term
+prependSigDictsGo nameOf ty [] j k = ty
+prependSigDictsGo nameOf ty (dom :: rest) j k =
   TPi
-    (sigDictName k)
+    (nameOf k)
     True
     RigOmega
     (shift 0 j dom)
-    (prependSigDictsGo (shift 0 1 ty) rest (j + 1) (k + 1))
+    (prependSigDictsGo nameOf (shift 0 1 ty) rest (j + 1) (k + 1))
 
 -- | nImp > 0 时的逆序插入。
-insertSigDictsRev : Term -> List Term -> Int -> Int -> Term
-insertSigDictsRev ty [] k baseIdx = ty
-insertSigDictsRev ty (dom :: rest) k baseIdx =
-  insertSigDictsRev (insertDictBinder (sigDictName k) baseIdx dom ty) rest (k - 1) baseIdx
+insertSigDictsRev : (Int -> String) -> Term -> List Term -> Int -> Int -> Term
+insertSigDictsRev nameOf ty [] k baseIdx = ty
+insertSigDictsRev nameOf ty (dom :: rest) k baseIdx =
+  insertSigDictsRev nameOf (insertDictBinder (nameOf k) baseIdx dom ty) rest (k - 1) baseIdx
 
--- | 签名字典 binder 的名字（`_ctx<k>`）。
+-- | 顶层签名的字典 binder 名（`_ctx<k>`）。
 export sigDictName : Int -> String
 sigDictName k = "_ctx${k}"
+
+-- | 局部 / 方法级签名的字典 binder 名（`_dctx<level>`）：level = 外层 ctx 深度 +
+-- 前导隐式 binder 数 + ctx 序号，与实例 ctx 的 `_ctx<k>`、外层字典都不重名。
+export localSigDictName : Int -> Int -> String
+localSigDictName base k = "_dctx${base + k}"
 
 -- | 从前导隐式 Pi 构建 Ctx（从外层 ctx 起步）。
 -- 签名里的前导隐式 Pi 前缀 → Ctx（`{a : Type} -> {n : Nat} -> ...`）。

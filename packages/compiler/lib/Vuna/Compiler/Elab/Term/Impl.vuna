@@ -1519,7 +1519,11 @@ elabLocalSigType fuel globals ctx ec ctxExprs ty sp =
               in Vuna.Compiler.Base.Check.bind (elabSigDictDomains (fuel - 1) globals leadCtx ec1 ctxExprs sp) (
                   \q =>
                     case q of
-                      (doms, ec2) => OkC (insertSigDicts tyTerm doms (leadingImplicitCount tyTerm), ec2)
+                      (doms, ec2) =>
+                        let
+                          nImp = leadingImplicitCount tyTerm
+                          base = ctxDepth ctx + nImp
+                        in OkC (insertSigDictsNamed (localSigDictName base) tyTerm doms nImp, ec2)
                 )
       )
 
