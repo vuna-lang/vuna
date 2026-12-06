@@ -2648,3 +2648,6 @@ rtImplOf (RtM RtIrMApply) = RtUnsupported
 rtImplOf (RtM RtIrMRunEff) = RtFunc 2 "$rt_mRunEff"
 rtImplOf (RtM RtIrMRun) = RtUnsupported
 rtImplOf (RtM RtIrMDone) = RtUnsupported
+rtImplOf (RtM RtIrDPerform) = RtUnsupported
+rtImplOf (RtM RtIrDHandle) = RtUnsupported
+rtImplOf (RtM RtIrDResume) = RtUnsupported

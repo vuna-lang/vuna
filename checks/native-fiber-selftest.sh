@@ -6,7 +6,9 @@
 #   * 两个挂起段各持有一个只被自己栈引用的对象，主栈 `gc_collect` 后哨兵都在；
 #   * `fiber_free` 后 `fiber_new` 复用同一槽；
 #   * 100000 轮 perform/resume（子 fiber ↔ handler 栈，累加器 + 堆增量）；
-#   * handler 帧链：两个嵌套帧（不同 opH 代码指针），perform 按 key 命中并切栈。
+#   * handler 帧链：两个嵌套帧（不同 opH 代码指针），perform 按 key 命中并切栈；
+#   * 堆 handler 帧：`d_handle`/`d_perform`/`d_resume` 用真实闭包 + `rt_apply`，
+#     opH 内强制 `gc_collect`（帧/闭包/挂起栈都是根），结果 105、perform 期间堆增量 0。
 # 自检失败以 exit 1 结束，成功时在 `main` 之前 `exit 0`（因此 stdout 为空）。
 # 负控制（跳过段表扫描）已单独验证过会失败。
 #

@@ -120,6 +120,10 @@ todoPrefix = "TODO: "
 impossibleMessage : String
 impossibleMessage = "vuna: runtime error: impossible branch\n"
 
+-- | 无匹配 handler 的 perform。
+unhandledMessage : String
+unhandledMessage = "vuna: runtime error: unhandled effect\n"
+
 -- | 数组越界：与 OCaml `Invalid_argument ("index out of bounds")` 的报告器文本一致
 --   （native 没有位置表，因此没有 OCaml 报告器那行 `at ...`）。
 arrayOobMessage : String
@@ -157,7 +161,7 @@ rmtreeDeepMessage = "vuna: runtime error: directory tree too deep\n"
 export nativeRodata : List NativeRodata
 nativeRodata =
   append
-    [NativeRodata (nativeDataLabel "true") "True", NativeRodata (nativeDataLabel "false") "False", NativeRodata (nativeDataLabel "nl") "\n", NativeRodata (nativeDataLabel "divzero") divZeroMessage, NativeRodata (nativeDataLabel "oom") oomMessage, NativeRodata (nativeDataLabel "mem_limit") memLimitMessage, NativeRodata (nativeDataLabel "timeout") timeoutMessage, NativeRodata (nativeDataLabel "err_prefix") errPrefix, NativeRodata (nativeDataLabel "assert_prefix") assertPrefix, NativeRodata (nativeDataLabel "todo_prefix") todoPrefix, NativeRodata (nativeDataLabel "impossible") impossibleMessage, NativeRodata (nativeDataLabel "array_oob") arrayOobMessage, NativeRodata (nativeDataLabel "path_long") pathTooLongMessage, NativeRodata (nativeDataLabel "thread_limit") threadLimitMessage, NativeRodata (nativeDataLabel "thread_table") threadTableMessage, NativeRodata (nativeDataLabel "join_after_detach") joinAfterDetachMessage, NativeRodata (nativeDataLabel "detach_after_join") detachAfterJoinMessage, NativeRodata (nativeDataLabel "thread_joining") threadJoiningMessage, NativeRodata (nativeDataLabel "rmtree_deep") rmtreeDeepMessage, NativeRodata (nativeDataLabel "proc_self_exe") ("/proc/self/exe" ++ strPack [0]), NativeRodata (nativeDataLabel "tmp_suffix") (".tmp" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_path") ("/bin/sh" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_dash_c") ("-c" ++ strPack [0]), NativeRodata (nativeDataLabel "env_mem_limit") memLimitKey, NativeRodata (nativeDataLabel "env_stack") stackKey, NativeRodata (nativeDataLabel "env_timeout") timeoutKey, NativeRodata (nativeDataLabel "env_cpus") cpusKey, NativeRodata (nativeDataLabel "env_inherit") inheritKey, NativeRodata (nativeDataLabel "env_fiber_selftest") fiberEnvKey, NativeRodata (nativeDataLabel "env_prefix") nativeEnvPrefix, NativeRodata (nativeDataLabel "cg_cpu_max") cgroupCpuMaxPath]
+    [NativeRodata (nativeDataLabel "true") "True", NativeRodata (nativeDataLabel "false") "False", NativeRodata (nativeDataLabel "nl") "\n", NativeRodata (nativeDataLabel "divzero") divZeroMessage, NativeRodata (nativeDataLabel "oom") oomMessage, NativeRodata (nativeDataLabel "mem_limit") memLimitMessage, NativeRodata (nativeDataLabel "timeout") timeoutMessage, NativeRodata (nativeDataLabel "err_prefix") errPrefix, NativeRodata (nativeDataLabel "assert_prefix") assertPrefix, NativeRodata (nativeDataLabel "todo_prefix") todoPrefix, NativeRodata (nativeDataLabel "impossible") impossibleMessage, NativeRodata (nativeDataLabel "unhandled") unhandledMessage, NativeRodata (nativeDataLabel "array_oob") arrayOobMessage, NativeRodata (nativeDataLabel "path_long") pathTooLongMessage, NativeRodata (nativeDataLabel "thread_limit") threadLimitMessage, NativeRodata (nativeDataLabel "thread_table") threadTableMessage, NativeRodata (nativeDataLabel "join_after_detach") joinAfterDetachMessage, NativeRodata (nativeDataLabel "detach_after_join") detachAfterJoinMessage, NativeRodata (nativeDataLabel "thread_joining") threadJoiningMessage, NativeRodata (nativeDataLabel "rmtree_deep") rmtreeDeepMessage, NativeRodata (nativeDataLabel "proc_self_exe") ("/proc/self/exe" ++ strPack [0]), NativeRodata (nativeDataLabel "tmp_suffix") (".tmp" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_path") ("/bin/sh" ++ strPack [0]), NativeRodata (nativeDataLabel "sh_dash_c") ("-c" ++ strPack [0]), NativeRodata (nativeDataLabel "env_mem_limit") memLimitKey, NativeRodata (nativeDataLabel "env_stack") stackKey, NativeRodata (nativeDataLabel "env_timeout") timeoutKey, NativeRodata (nativeDataLabel "env_cpus") cpusKey, NativeRodata (nativeDataLabel "env_inherit") inheritKey, NativeRodata (nativeDataLabel "env_fiber_selftest") fiberEnvKey, NativeRodata (nativeDataLabel "env_prefix") nativeEnvPrefix, NativeRodata (nativeDataLabel "cg_cpu_max") cgroupCpuMaxPath]
     nativeGcRodata
 
 -- | `_start` 从初始栈拷下来的进程入参（`argc` / `argv` / `envp`）。
@@ -298,7 +302,7 @@ tcbBytes = 128
 export nativeBss : List NativeBss
 nativeBss =
   append
-    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss childLockLabel 8 8, NativeBss timeoutArmedLabel 8 8, NativeBss sigalrmSetLabel 8 8, NativeBss memLimitLabel 8 8, NativeBss cpuCountLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss cpuCurLabel cpuSetBytes 16, NativeBss cpuNewLabel cpuSetBytes 16, NativeBss cgBufLabel 64 8, NativeBss nativeThreadCountLabel 8 8, NativeBss threadStackBytesLabel 8 8, NativeBss heapLockLabel 8 8, NativeBss nativeMainTcbLabel tcbBytes 16, NativeBss nativeThreadTabLabel 32768 8, NativeBss nativeLiveThreadsLabel 8 8, NativeBss nativeParkedLabel 8 8, NativeBss nativeThreadHiLabel 8 8, NativeBss nativeThreadEventLabel 8 8, NativeBss nativeGcRequestedLabel 8 8, NativeBss nativeGcEpochLabel 8 8, NativeBss scratchNeededLabel 8 8, NativeBss deadStackLabel 98304 8, NativeBss deadCountLabel 8 8, NativeBss deadLockLabel 8 8, NativeBss fiberMainLabel 48 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8]
+    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss childLockLabel 8 8, NativeBss timeoutArmedLabel 8 8, NativeBss sigalrmSetLabel 8 8, NativeBss memLimitLabel 8 8, NativeBss cpuCountLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss cpuCurLabel cpuSetBytes 16, NativeBss cpuNewLabel cpuSetBytes 16, NativeBss cgBufLabel 64 8, NativeBss nativeThreadCountLabel 8 8, NativeBss threadStackBytesLabel 8 8, NativeBss heapLockLabel 8 8, NativeBss nativeMainTcbLabel tcbBytes 16, NativeBss nativeThreadTabLabel 32768 8, NativeBss nativeLiveThreadsLabel 8 8, NativeBss nativeParkedLabel 8 8, NativeBss nativeThreadHiLabel 8 8, NativeBss nativeThreadEventLabel 8 8, NativeBss nativeGcRequestedLabel 8 8, NativeBss nativeGcEpochLabel 8 8, NativeBss scratchNeededLabel 8 8, NativeBss deadStackLabel 98304 8, NativeBss deadCountLabel 8 8, NativeBss deadLockLabel 8 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
     nativeGcBss
 
 -- ---------------------------------------------------------------
@@ -1048,6 +1052,13 @@ trapImpossibleFn =
   rtRawFunc
     "trap_impossible"
     [IMov (OpReg Rax) (OpImm (sysNr "write")), IMov (OpReg Rdi) (OpImm 2), ILea Rsi (nativeDataLabel "impossible"), IMov (OpReg Rdx) (OpImm (strLength impossibleMessage)), ISyscall, IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall]
+
+-- | 无匹配 handler 的 perform 的失败路径：`vuna: runtime error: unhandled effect` + exit 2。
+trapUnhandledFn : NativeFunc
+trapUnhandledFn =
+  rtRawFunc
+    "trap_unhandled"
+    [IMov (OpReg Rax) (OpImm (sysNr "write")), IMov (OpReg Rdi) (OpImm 2), ILea Rsi (nativeDataLabel "unhandled"), IMov (OpReg Rdx) (OpImm (strLength unhandledMessage)), ISyscall, IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 2), ISyscall]
 
 trapDivZeroFn : NativeFunc
 trapDivZeroFn =
@@ -1859,6 +1870,8 @@ initTcbBase =
     IMov (OpMem Rax nativeTcbSelfOff) (OpReg Rax),
     IMov (OpReg Rdx) (OpRip nativeStackTopLabel),
     IMov (OpMem Rax nativeTcbStackTopOff) (OpReg Rdx),
+    ILea Rcx fiberMainLabel,
+    IMov (OpMem Rcx fiberHiOff) (OpReg Rdx),
     IMov (OpMem Rax nativeTcbSavedRspOff) (OpReg Rsp),
     IBinReg "xor" Rdx (OpReg Rdx),
     IMov (OpMem Rax nativeTcbStateOff) (OpReg Rdx),
@@ -2084,10 +2097,6 @@ atomicCasFn =
 -- 每个 fiber 一条固定栈段（带一页 PROT_NONE 护栏）。`fiber_switch(rdi = &from,
 -- rsi = &to)` 把 callee-saved 寄存器压到当前栈，保存 `sp`，换栈后恢复；稳态一次
 -- 切换 0 堆分配。段表在 `Gc.fiberTabLabel`，挂起段由 GC 保守扫描。
--- | 主 fiber 的段表槽（调度器在它上面运行）。
-fiberMainLabel : String
-fiberMainLabel = "rt_fiber_main"
-
 -- | 每个 fiber 的 GC 自检阶段（按 id 索引，每项 8 字节）。
 fiberStagesLabel : String
 fiberStagesLabel = "rt_fiber_stages"
@@ -2155,7 +2164,7 @@ fiberNewFn =
   rtFunc
     "fiber_new"
     64
-    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rdx), IBinReg "xor" R8 (OpReg R8), ILabel ".Lfn_find", ICmp (OpReg R8) (OpRip fiberNLabel), IJcc "jae" ".Lfn_fresh", IMov (OpReg R9) (OpReg R8), IBinReg "imul" R9 (OpImm fiberSlotBytes), ILea R10 fiberTabLabel, IBinReg "add" R9 (OpReg R10), ICmp (OpMem R9 fiberStateOff) (OpImm 0), IJcc "je" ".Lfn_reuse", IBinReg "add" R8 (OpImm 1), IJmp ".Lfn_find", ILabel ".Lfn_fresh", ICmp (OpReg R8) (OpImm fiberTabCapacity), IJcc "jae" ".Lfn_fail", IMov (OpReg R9) (OpReg R8), IBinReg "imul" R9 (OpImm fiberSlotBytes), ILea R10 fiberTabLabel, IBinReg "add" R9 (OpReg R10), IMov (OpReg R10) (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg R10), IJmp ".Lfn_slot", ILabel ".Lfn_reuse", IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg R10), ILabel ".Lfn_slot", IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg R9), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R8), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" Rdi (OpImm 4096), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rdi), IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpImm mmapProtReadWrite), IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve), IMov (OpReg R8) (OpImm (0 - 1)), IBinReg "xor" R9 (OpReg R9), IMov (OpReg Rax) (OpImm (sysNr "mmap")), ISyscall, ITest Rax Rax, IJcc "jl" ".Lfn_fail", IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rdi) (OpReg Rax), IMov (OpReg Rsi) (OpImm 4096), IMov (OpReg Rdx) (OpImm protNone), IMov (OpReg Rax) (OpImm (sysNr "mprotect")), ISyscall, IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 4)), IBinReg "add" Rcx (OpImm 4096), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "add" Rdx (OpMem Rbp (nativeSlotOff 0)), IBinReg "and" Rdx (OpImm (0 - 16)), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem R9 fiberLoOff) (OpReg Rcx), IMov (OpMem R9 fiberHiOff) (OpReg Rdx), IMov (OpMem R9 fiberStateOff) (OpImm fiberStateSuspended), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 4)), IMov (OpMem R9 fiberMapBaseOff) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 3)), IMov (OpMem R9 fiberMapBytesOff) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), IMov (OpMem Rdx (0 - 8)) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rdx (0 - 16)) (OpReg R10), IMov (OpMem Rdx (0 - 24)) (OpReg R10), IMov (OpMem Rdx (0 - 32)) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rdx (0 - 40)) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rdx (0 - 48)) (OpReg R10), IMov (OpMem Rdx (0 - 56)) (OpReg R10), IMov (OpReg R10) (OpReg Rdx), IBinReg "sub" R10 (OpImm 56), IMov (OpMem R9 fiberSpOff) (OpReg R10), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 6)), ITest Rax Rax, IJcc "jz" ".Lfn_no_grow", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 7)), IBinReg "add" Rax (OpImm 1), IMov (OpRip fiberNLabel) (OpReg Rax), ILabel ".Lfn_no_grow", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 5)), IJmp ".Lfn_done", ILabel ".Lfn_fail", IBinReg "xor" Rax (OpReg Rax), ILabel ".Lfn_done"]
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rdx), IBinReg "xor" R8 (OpReg R8), ILabel ".Lfn_find", ICmp (OpReg R8) (OpRip fiberNLabel), IJcc "jae" ".Lfn_fresh", IMov (OpReg R9) (OpReg R8), IBinReg "imul" R9 (OpImm fiberSlotBytes), ILea R10 fiberTabLabel, IBinReg "add" R9 (OpReg R10), ICmp (OpMem R9 fiberStateOff) (OpImm 0), IJcc "je" ".Lfn_reuse", IBinReg "add" R8 (OpImm 1), IJmp ".Lfn_find", ILabel ".Lfn_fresh", ICmp (OpReg R8) (OpImm fiberTabCapacity), IJcc "jae" ".Lfn_fail", IMov (OpReg R9) (OpReg R8), IBinReg "imul" R9 (OpImm fiberSlotBytes), ILea R10 fiberTabLabel, IBinReg "add" R9 (OpReg R10), IMov (OpReg R10) (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg R10), IJmp ".Lfn_slot", ILabel ".Lfn_reuse", IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg R10), ILabel ".Lfn_slot", IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg R9), IBinReg "xor" Rcx (OpReg Rcx), IMov (OpMem R9 fiberHandlersOff) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg R8), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" Rdi (OpImm 4096), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rdi), IBinReg "xor" Rdi (OpReg Rdi), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdx) (OpImm mmapProtReadWrite), IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve), IMov (OpReg R8) (OpImm (0 - 1)), IBinReg "xor" R9 (OpReg R9), IMov (OpReg Rax) (OpImm (sysNr "mmap")), ISyscall, ITest Rax Rax, IJcc "jl" ".Lfn_fail", IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rax), IMov (OpReg Rdi) (OpReg Rax), IMov (OpReg Rsi) (OpImm 4096), IMov (OpReg Rdx) (OpImm protNone), IMov (OpReg Rax) (OpImm (sysNr "mprotect")), ISyscall, IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 4)), IBinReg "add" Rcx (OpImm 4096), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "add" Rdx (OpMem Rbp (nativeSlotOff 0)), IBinReg "and" Rdx (OpImm (0 - 16)), IMov (OpReg R9) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem R9 fiberLoOff) (OpReg Rcx), IMov (OpMem R9 fiberHiOff) (OpReg Rdx), IMov (OpMem R9 fiberStateOff) (OpImm fiberStateSuspended), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 4)), IMov (OpMem R9 fiberMapBaseOff) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 3)), IMov (OpMem R9 fiberMapBytesOff) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 1)), IMov (OpMem Rdx (0 - 8)) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rdx (0 - 16)) (OpReg R10), IMov (OpMem Rdx (0 - 24)) (OpReg R10), IMov (OpMem Rdx (0 - 32)) (OpReg R10), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rdx (0 - 40)) (OpReg R10), IBinReg "xor" R10 (OpReg R10), IMov (OpMem Rdx (0 - 48)) (OpReg R10), IMov (OpMem Rdx (0 - 56)) (OpReg R10), IMov (OpReg R10) (OpReg Rdx), IBinReg "sub" R10 (OpImm 56), IMov (OpMem R9 fiberSpOff) (OpReg R10), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 6)), ITest Rax Rax, IJcc "jz" ".Lfn_no_grow", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 7)), IBinReg "add" Rax (OpImm 1), IMov (OpRip fiberNLabel) (OpReg Rax), ILabel ".Lfn_no_grow", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 5)), IJmp ".Lfn_done", ILabel ".Lfn_fail", IBinReg "xor" Rax (OpReg Rax), ILabel ".Lfn_done"]
 
 -- | `fiber_free(rdi = fiber 槽)`：归还栈映射并把槽标成 free；下一次 `fiber_new` 复用。
 fiberFreeFn : NativeFunc
@@ -2163,14 +2172,14 @@ fiberFreeFn =
   rtFunc
     "fiber_free"
     32
-    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdi) (OpMem Rax fiberMapBaseOff), IMov (OpReg Rsi) (OpMem Rax fiberMapBytesOff), IMov (OpReg Rax) (OpImm (sysNr "munmap")), ISyscall, IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem Rax fiberStateOff) (OpImm 0), IMov (OpMem Rax fiberSpOff) (OpImm 0), IBinReg "xor" Rax (OpReg Rax)]
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdi) (OpMem Rax fiberMapBaseOff), IMov (OpReg Rsi) (OpMem Rax fiberMapBytesOff), IMov (OpReg Rax) (OpImm (sysNr "munmap")), ISyscall, IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem Rax fiberStateOff) (OpImm 0), IMov (OpMem Rax fiberSpOff) (OpImm 0), IMov (OpMem Rax fiberHandlersOff) (OpImm 0), IBinReg "xor" Rax (OpReg Rax)]
 
 -- | `fiber_switch(&from, &to)`：保存 callee-saved、换栈、恢复。
 fiberSwitchFn : NativeFunc
 fiberSwitchFn =
   rtRawFunc
     "fiber_switch"
-    [IPush Rbp, IPush Rbx, IPush R12, IPush R13, IPush R14, IPush R15, IMov (OpMem Rdi fiberSpOff) (OpReg Rsp), IMov (OpMem Rdi fiberStateOff) (OpImm fiberStateSuspended), IMov (OpMem Rsi fiberStateOff) (OpImm fiberStateRunning), IMov (OpReg Rsp) (OpMem Rsi fiberSpOff), IPop R15, IPop R14, IPop R13, IPop R12, IPop Rbx, IPop Rbp, IRet]
+    [IPush Rbp, IPush Rbx, IPush R12, IPush R13, IPush R14, IPush R15, IMov (OpMem Rdi fiberSpOff) (OpReg Rsp), IMov (OpMem Rdi fiberStateOff) (OpImm fiberStateSuspended), IMov (OpMem Rsi fiberStateOff) (OpImm fiberStateRunning), IMov (OpRip fiberCurLabel) (OpReg Rsi), IMov (OpReg Rsp) (OpMem Rsi fiberSpOff), IPop R15, IPop R14, IPop R13, IPop R12, IPop Rbx, IPop Rbp, IRet]
 
 -- | 所有 fiber 共用的入口。`r13` = id（切换时由 callee-saved 槽恢复），
 --   `r12` = 本 fiber 的 GC 测试对象（只在挂起栈上存活）。
@@ -2189,7 +2198,7 @@ fiberSelftestFn =
   rtFunc
     "fiber_selftest"
     32
-    [ILea Rdi (nativeDataLabel "env_fiber_selftest"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lfs_off", IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberNLabel) (OpReg Rax), IMov (OpReg Rdi) (OpImm fiberStackBytes), ILea Rsi (nativeRtLabel "fiber_entry"), IBinReg "xor" Rdx (OpReg Rdx), ICall (nativeRtLabel "fiber_new"), ITest Rax Rax, IJcc "jz" ".Lfs_fail", IMov (OpReg Rdi) (OpImm fiberStackBytes), ILea Rsi (nativeRtLabel "fiber_entry"), IMov (OpReg Rdx) (OpImm 1), ICall (nativeRtLabel "fiber_new"), ITest Rax Rax, IJcc "jz" ".Lfs_fail", IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberCountLabel) (OpReg Rax), IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IMov (OpRip fiberAlloc0Label) (OpReg Rax), IMov (OpReg Rax) (OpImm fiberIters), IMov (OpRip fiberItersLabel) (OpReg Rax), ILabel ".Lfs_loop", IMov (OpReg Rax) (OpRip fiberItersLabel), ITest Rax Rax, IJcc "jz" ".Lfs_check", IBinReg "sub" Rax (OpImm 1), IMov (OpRip fiberItersLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), IJmp ".Lfs_loop", ILabel ".Lfs_check", IMov (OpReg Rax) (OpRip fiberCountLabel), ICmp (OpReg Rax) (OpImm fiberIters), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IBinReg "sub" Rax (OpRip fiberAlloc0Label), ITest Rax Rax, IJcc "jnz" ".Lfs_fail", IMov (OpReg Rax) (OpImm 1), IMov (OpRip fiberPhaseLabel) (OpReg Rax), ILea Rcx fiberStagesLabel, IBinReg "xor" Rax (OpReg Rax), IMov (OpMem Rcx 0) (OpReg Rax), IMov (OpMem Rcx 8) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, IBinReg "add" Rsi (OpImm fiberSlotBytes), ICall (nativeRtLabel "fiber_switch"), ILea Rcx fiberStagesLabel, ICmp (OpMem Rcx 0) (OpImm 1), IJcc "jne" ".Lfs_fail", ICmp (OpMem Rcx 8) (OpImm 1), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpImm 2), IMov (OpRip fiberPhaseLabel) (OpReg Rax), IMov (OpMem Rcx 0) (OpImm 2), IMov (OpMem Rcx 8) (OpImm 2), ICall (nativeRtLabel "gc_collect"), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, IBinReg "add" Rsi (OpImm fiberSlotBytes), ICall (nativeRtLabel "fiber_switch"), ILea Rcx fiberStagesLabel, ICmp (OpMem Rcx 0) (OpImm 3), IJcc "jne" ".Lfs_fail", ICmp (OpMem Rcx 8) (OpImm 3), IJcc "jne" ".Lfs_fail", ILea Rdi fiberTabLabel, IBinReg "add" Rdi (OpImm fiberSlotBytes), ICall (nativeRtLabel "fiber_free"), IMov (OpReg Rdi) (OpImm fiberStackBytes), ILea Rsi (nativeRtLabel "fiber_entry"), IMov (OpReg Rdx) (OpImm 1), ICall (nativeRtLabel "fiber_new"), ILea Rcx fiberTabLabel, IBinReg "add" Rcx (OpImm fiberSlotBytes), ICmp (OpReg Rax) (OpReg Rcx), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpRip fiberNLabel), ICmp (OpReg Rax) (OpImm 2), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpImm 3), IMov (OpRip fiberPhaseLabel) (OpReg Rax), IMov (OpReg Rax) (OpImm 1), IMov (OpRip fiberOpLabel) (OpReg Rax), IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberAccLabel) (OpReg Rax), IMov (OpRip fiberDoneLabel) (OpReg Rax), IMov (OpRip fiberResultLabel) (OpReg Rax), IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IMov (OpRip fiberAlloc1Label) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILabel ".Lfs_perf_loop", IMov (OpReg Rax) (OpRip fiberDoneLabel), ITest Rax Rax, IJcc "jnz" ".Lfs_perf_check", IMov (OpReg Rax) (OpRip fiberOpLabel), IBinReg "add" Rax (OpReg Rax), IMov (OpRip fiberResultLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), IJmp ".Lfs_perf_loop", ILabel ".Lfs_perf_check", IMov (OpReg Rax) (OpRip fiberAccLabel), IMov (OpReg Rcx) (OpImm fiberPerfIters), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "add" Rdx (OpImm 1), IBinReg "imul" Rcx (OpReg Rdx), ICmp (OpReg Rax) (OpReg Rcx), IJcc "jne" ".Lfs_fail_acc", IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IBinReg "sub" Rax (OpRip fiberAlloc1Label), ITest Rax Rax, IJcc "jnz" ".Lfs_fail_heap", IMov (OpReg Rax) (OpImm 4), IMov (OpRip fiberPhaseLabel) (OpReg Rax), IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberHaccLabel) (OpReg Rax), IMov (OpRip fiberHdoneLabel) (OpReg Rax), ILea Rax fiberH1Label, IMov (OpMem Rax handlerKeyOff) (OpImm 1), IMov (OpMem Rax handlerNameOff) (OpImm 1), IMov (OpMem Rax handlerRetOff) (OpImm 0), ILea Rcx (nativeRtLabel "op_add100"), IMov (OpMem Rax handlerOpHOff) (OpReg Rcx), IMov (OpMem Rax handlerPrevOff) (OpImm 0), ILea Rcx fiberTabLabel, IMov (OpMem Rax handlerCompOff) (OpReg Rcx), ILea Rax fiberH2Label, IMov (OpMem Rax handlerKeyOff) (OpImm 2), IMov (OpMem Rax handlerNameOff) (OpImm 1), IMov (OpMem Rax handlerRetOff) (OpImm 0), ILea Rcx (nativeRtLabel "op_double"), IMov (OpMem Rax handlerOpHOff) (OpReg Rcx), ILea Rcx fiberH1Label, IMov (OpMem Rax handlerPrevOff) (OpReg Rcx), ILea Rcx fiberTabLabel, IMov (OpMem Rax handlerCompOff) (OpReg Rcx), IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IMov (OpRip fiberHallocLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILabel ".Lfs_h_loop", IMov (OpReg Rax) (OpRip fiberHdoneLabel), ITest Rax Rax, IJcc "jnz" ".Lfs_h_check", IMov (OpReg Rax) (OpRip fiberHopFrameLabel), IMov (OpReg Rax) (OpMem Rax handlerOpHOff), IMov (OpReg Rdi) (OpRip fiberHopValLabel), ICallReg Rax, IMov (OpRip fiberHresumeLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), IJmp ".Lfs_h_loop", ILabel ".Lfs_h_check", IMov (OpReg Rax) (OpRip fiberHaccLabel), ICmp (OpReg Rax) (OpImm 117), IJcc "jne" ".Lfs_fail_acc", IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IBinReg "sub" Rax (OpRip fiberHallocLabel), ITest Rax Rax, IJcc "jnz" ".Lfs_fail_heap", ILabel ".Lfs_ok", IMov (OpReg Rax) (OpImm 231), IBinReg "xor" Rdi (OpReg Rdi), ISyscall, ILabel ".Lfs_fail", IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 1), ISyscall, ILabel ".Lfs_fail_acc", IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 7), ISyscall, ILabel ".Lfs_fail_heap", IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 8), ISyscall, ILabel ".Lfs_off", IRet]
+    [ILea Rdi (nativeDataLabel "env_fiber_selftest"), ICall (nativeRtLabel "env_lookup"), ITest Rax Rax, IJcc "jz" ".Lfs_off", IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberNLabel) (OpReg Rax), IMov (OpReg Rdi) (OpImm fiberStackBytes), ILea Rsi (nativeRtLabel "fiber_entry"), IBinReg "xor" Rdx (OpReg Rdx), ICall (nativeRtLabel "fiber_new"), ITest Rax Rax, IJcc "jz" ".Lfs_fail", IMov (OpReg Rdi) (OpImm fiberStackBytes), ILea Rsi (nativeRtLabel "fiber_entry"), IMov (OpReg Rdx) (OpImm 1), ICall (nativeRtLabel "fiber_new"), ITest Rax Rax, IJcc "jz" ".Lfs_fail", IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberCountLabel) (OpReg Rax), IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IMov (OpRip fiberAlloc0Label) (OpReg Rax), IMov (OpReg Rax) (OpImm fiberIters), IMov (OpRip fiberItersLabel) (OpReg Rax), ILabel ".Lfs_loop", IMov (OpReg Rax) (OpRip fiberItersLabel), ITest Rax Rax, IJcc "jz" ".Lfs_check", IBinReg "sub" Rax (OpImm 1), IMov (OpRip fiberItersLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), IJmp ".Lfs_loop", ILabel ".Lfs_check", IMov (OpReg Rax) (OpRip fiberCountLabel), ICmp (OpReg Rax) (OpImm fiberIters), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IBinReg "sub" Rax (OpRip fiberAlloc0Label), ITest Rax Rax, IJcc "jnz" ".Lfs_fail", IMov (OpReg Rax) (OpImm 1), IMov (OpRip fiberPhaseLabel) (OpReg Rax), ILea Rcx fiberStagesLabel, IBinReg "xor" Rax (OpReg Rax), IMov (OpMem Rcx 0) (OpReg Rax), IMov (OpMem Rcx 8) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, IBinReg "add" Rsi (OpImm fiberSlotBytes), ICall (nativeRtLabel "fiber_switch"), ILea Rcx fiberStagesLabel, ICmp (OpMem Rcx 0) (OpImm 1), IJcc "jne" ".Lfs_fail", ICmp (OpMem Rcx 8) (OpImm 1), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpImm 2), IMov (OpRip fiberPhaseLabel) (OpReg Rax), IMov (OpMem Rcx 0) (OpImm 2), IMov (OpMem Rcx 8) (OpImm 2), ICall (nativeRtLabel "gc_collect"), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, IBinReg "add" Rsi (OpImm fiberSlotBytes), ICall (nativeRtLabel "fiber_switch"), ILea Rcx fiberStagesLabel, ICmp (OpMem Rcx 0) (OpImm 3), IJcc "jne" ".Lfs_fail", ICmp (OpMem Rcx 8) (OpImm 3), IJcc "jne" ".Lfs_fail", ILea Rdi fiberTabLabel, IBinReg "add" Rdi (OpImm fiberSlotBytes), ICall (nativeRtLabel "fiber_free"), IMov (OpReg Rdi) (OpImm fiberStackBytes), ILea Rsi (nativeRtLabel "fiber_entry"), IMov (OpReg Rdx) (OpImm 1), ICall (nativeRtLabel "fiber_new"), ILea Rcx fiberTabLabel, IBinReg "add" Rcx (OpImm fiberSlotBytes), ICmp (OpReg Rax) (OpReg Rcx), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpRip fiberNLabel), ICmp (OpReg Rax) (OpImm 2), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpImm 3), IMov (OpRip fiberPhaseLabel) (OpReg Rax), IMov (OpReg Rax) (OpImm 1), IMov (OpRip fiberOpLabel) (OpReg Rax), IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberAccLabel) (OpReg Rax), IMov (OpRip fiberDoneLabel) (OpReg Rax), IMov (OpRip fiberResultLabel) (OpReg Rax), IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IMov (OpRip fiberAlloc1Label) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILabel ".Lfs_perf_loop", IMov (OpReg Rax) (OpRip fiberDoneLabel), ITest Rax Rax, IJcc "jnz" ".Lfs_perf_check", IMov (OpReg Rax) (OpRip fiberOpLabel), IBinReg "add" Rax (OpReg Rax), IMov (OpRip fiberResultLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), IJmp ".Lfs_perf_loop", ILabel ".Lfs_perf_check", IMov (OpReg Rax) (OpRip fiberAccLabel), IMov (OpReg Rcx) (OpImm fiberPerfIters), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "add" Rdx (OpImm 1), IBinReg "imul" Rcx (OpReg Rdx), ICmp (OpReg Rax) (OpReg Rcx), IJcc "jne" ".Lfs_fail_acc", IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IBinReg "sub" Rax (OpRip fiberAlloc1Label), ITest Rax Rax, IJcc "jnz" ".Lfs_fail_heap", IMov (OpReg Rax) (OpImm 4), IMov (OpRip fiberPhaseLabel) (OpReg Rax), IBinReg "xor" Rax (OpReg Rax), IMov (OpRip fiberHaccLabel) (OpReg Rax), IMov (OpRip fiberHdoneLabel) (OpReg Rax), ILea Rax fiberH1Label, IMov (OpMem Rax handlerKeyOff) (OpImm 1), IMov (OpMem Rax handlerNameOff) (OpImm 1), IMov (OpMem Rax handlerRetOff) (OpImm 0), ILea Rcx (nativeRtLabel "op_add100"), IMov (OpMem Rax handlerOpHOff) (OpReg Rcx), IMov (OpMem Rax handlerPrevOff) (OpImm 0), ILea Rcx fiberTabLabel, IMov (OpMem Rax handlerCompOff) (OpReg Rcx), ILea Rax fiberH2Label, IMov (OpMem Rax handlerKeyOff) (OpImm 2), IMov (OpMem Rax handlerNameOff) (OpImm 1), IMov (OpMem Rax handlerRetOff) (OpImm 0), ILea Rcx (nativeRtLabel "op_double"), IMov (OpMem Rax handlerOpHOff) (OpReg Rcx), ILea Rcx fiberH1Label, IMov (OpMem Rax handlerPrevOff) (OpReg Rcx), ILea Rcx fiberTabLabel, IMov (OpMem Rax handlerCompOff) (OpReg Rcx), IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IMov (OpRip fiberHallocLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), ILabel ".Lfs_h_loop", IMov (OpReg Rax) (OpRip fiberHdoneLabel), ITest Rax Rax, IJcc "jnz" ".Lfs_h_check", IMov (OpReg Rax) (OpRip fiberHopFrameLabel), IMov (OpReg Rax) (OpMem Rax handlerOpHOff), IMov (OpReg Rdi) (OpRip fiberHopValLabel), ICallReg Rax, IMov (OpRip fiberHresumeLabel) (OpReg Rax), ILea Rdi fiberMainLabel, ILea Rsi fiberTabLabel, ICall (nativeRtLabel "fiber_switch"), IJmp ".Lfs_h_loop", ILabel ".Lfs_h_check", IMov (OpReg Rax) (OpRip fiberHaccLabel), ICmp (OpReg Rax) (OpImm 117), IJcc "jne" ".Lfs_fail_acc", IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IBinReg "sub" Rax (OpRip fiberHallocLabel), ITest Rax Rax, IJcc "jnz" ".Lfs_fail_heap", IMov (OpReg Rdi) (OpImm 48), ICall (nativeRtLabel "alloc"), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), ILea Rdx (nativeRtLabel "d_selftest_ret"), IMov (OpMem Rcx 0) (OpReg Rdx), IMov (OpMem Rcx 8) (OpImm 1), IMov (OpReg Rcx) (OpReg Rax), IBinReg "add" Rcx (OpImm 16), ILea Rdx (nativeRtLabel "d_selftest_oph"), IMov (OpMem Rcx 0) (OpReg Rdx), IMov (OpMem Rcx 8) (OpImm 2), IMov (OpReg Rcx) (OpReg Rax), IBinReg "add" Rcx (OpImm 32), ILea Rdx (nativeRtLabel "d_selftest_comp"), IMov (OpMem Rcx 0) (OpReg Rdx), IMov (OpMem Rcx 8) (OpImm 1), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rcx) (OpReg Rdx), IBinReg "add" Rcx (OpImm 16), IMov (OpReg R8) (OpReg Rdx), IBinReg "add" R8 (OpImm 32), IMov (OpReg Rdi) (OpImm 1), IMov (OpReg Rsi) (OpImm 1), ICall (nativeRtLabel "d_handle"), ICmp (OpReg Rax) (OpImm 105), IJcc "jne" ".Lfs_fail_acc", ILea Rcx fiberMainLabel, ICmp (OpMem Rcx fiberHandlersOff) (OpImm 0), IJcc "jne" ".Lfs_fail", IMov (OpReg Rax) (OpRip fiberCurLabel), ILea Rcx fiberMainLabel, ICmp (OpReg Rax) (OpReg Rcx), IJcc "jne" ".Lfs_fail", ILabel ".Lfs_ok", IMov (OpReg Rax) (OpImm 231), IBinReg "xor" Rdi (OpReg Rdi), ISyscall, ILabel ".Lfs_fail", IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 1), ISyscall, ILabel ".Lfs_fail_acc", IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 7), ISyscall, ILabel ".Lfs_fail_heap", IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 8), ISyscall, ILabel ".Lfs_off", IRet]
 
 -- | 当前 fiber 的 handler 链头。
 fiberHandlersLabel : String
@@ -2243,7 +2252,7 @@ handlerNameOff = 8
 handlerRetOff : Int
 handlerRetOff = 16
 
--- | Handler 帧内 `opH` 代码指针偏移。
+-- | Handler 帧内 `opH` 闭包偏移。
 handlerOpHOff : Int
 handlerOpHOff = 24
 
@@ -2254,6 +2263,59 @@ handlerPrevOff = 32
 -- | Handler 帧内 `comp` fiber 偏移。
 handlerCompOff : Int
 handlerCompOff = 40
+
+-- | 堆 handler 帧的字节数（key/name/ret/opH/prev/compFiber/handlerFiber/
+--   op/resume/result/status/used/comp + handler loop 快照）。
+handlerFrameBytes : Int
+handlerFrameBytes = 168
+
+-- | 安装帧的 handler fiber 槽（perform 切到它）。
+handlerHandlerFiberOff : Int
+handlerHandlerFiberOff = 48
+
+-- | 最近一次 perform 的 op 值。
+handlerOpValOff : Int
+handlerOpValOff = 56
+
+-- | resume 交给 comp fiber 的值。
+handlerResumeValOff : Int
+handlerResumeValOff = 64
+
+-- | comp fiber 正常结束的结果。
+handlerResultOff : Int
+handlerResultOff = 72
+
+-- | 0 idle / 1 performed / 2 done。
+handlerStatusOff : Int
+handlerStatusOff = 80
+
+-- | 续延是否已被 resume（one-shot）。
+handlerUsedOff : Int
+handlerUsedOff = 88
+
+-- | `comp` 闭包（子 fiber 入口调用它）。
+handlerCompClosureOff : Int
+handlerCompClosureOff = 96
+
+-- | handler loop 的栈快照：`loopSp` 与 6 个 callee-saved + 返回地址。
+handlerLoopSpOff : Int
+handlerLoopSpOff = 104
+
+-- | 快照里第 `i` 个字的帧偏移（0 = callee-saved 槽，6 = 返回地址）。
+handlerLoopWordOff : Int -> Int
+handlerLoopWordOff i = 112 + 8 * i
+
+-- | 子 fiber 有 perform 待 handler 处理。
+handlerStatusPerformed : Int
+handlerStatusPerformed = 1
+
+-- | 子 fiber 正常结束。
+handlerStatusDone : Int
+handlerStatusDone = 2
+
+-- | 堆帧自检的堆基线。
+dAllocLabel : String
+dAllocLabel = "rt_d_alloc"
 
 -- | `fiber_perform(own, key, op)`：沿 handler 链找 key，切到 handler fiber，恢复后
 --   返回 handler 写进 `rt_fiber_hresume` 的值。
@@ -2273,13 +2335,97 @@ opAdd100Fn : NativeFunc
 opAdd100Fn = rtFunc "op_add100" 0 [IMov (OpReg Rax) (OpReg Rdi), IBinReg "add" Rax (OpImm 100)]
 
 -- ---------------------------------------------------------------
+-- 堆 handler 帧（native direct 效应的运行时骨架）
+-- ---------------------------------------------------------------
+-- 帧是普通堆对象（`alloc`），链头挂在 fiber 槽的 `handlers` 指针上，随 fiber 表进入
+-- GC 根集。`d_handle` 在子 fiber 上跑 comp；`d_perform` 按 (keyId, nameId) 找到帧并
+-- 切到安装它的 fiber；`d_resume` 把值交回 comp。P3c 先只支持 tail-resumptive 子集
+-- （opH 的最后一步是 resume；opH 返回即视为 abort）。
+
+-- | 尾切换：当前上下文已经保存（`from.sp`），只恢复 `to`。用于 `d_resume` 和
+--   子 fiber 正常结束——opH / child 的栈帧被丢弃。
+fiberSwitchTailFn : NativeFunc
+fiberSwitchTailFn =
+  rtRawFunc
+    "fiber_switch_tail"
+    [IMov (OpMem Rdi fiberStateOff) (OpImm fiberStateSuspended), IMov (OpMem Rsi fiberStateOff) (OpImm fiberStateRunning), IMov (OpRip fiberCurLabel) (OpReg Rsi), IMov (OpReg Rsp) (OpMem Rsi fiberSpOff), IPop R15, IPop R14, IPop R13, IPop R12, IPop Rbx, IPop Rbp, IRet]
+
+-- | 把帧里的 handler loop 快照写回 `loopSp`，切回 handler。调用前 `from` 的
+--   上下文/状态已保存（`switch_to_handler` 或子 fiber 正常结束）。
+restoreHandlerLoopFn : NativeFunc
+restoreHandlerLoopFn =
+  rtRawFunc
+    "restore_handler_loop"
+    [IMov (OpReg Rcx) (OpMem Rdi handlerLoopSpOff), IMov (OpReg Rdx) (OpMem Rdi (handlerLoopWordOff 0)), IMov (OpMem Rcx 0) (OpReg Rdx), IMov (OpReg Rdx) (OpMem Rdi (handlerLoopWordOff 1)), IMov (OpMem Rcx 8) (OpReg Rdx), IMov (OpReg Rdx) (OpMem Rdi (handlerLoopWordOff 2)), IMov (OpMem Rcx 16) (OpReg Rdx), IMov (OpReg Rdx) (OpMem Rdi (handlerLoopWordOff 3)), IMov (OpMem Rcx 24) (OpReg Rdx), IMov (OpReg Rdx) (OpMem Rdi (handlerLoopWordOff 4)), IMov (OpMem Rcx 32) (OpReg Rdx), IMov (OpReg Rdx) (OpMem Rdi (handlerLoopWordOff 5)), IMov (OpMem Rcx 40) (OpReg Rdx), IMov (OpReg Rdx) (OpMem Rdi (handlerLoopWordOff 6)), IMov (OpMem Rcx 48) (OpReg Rdx), IMov (OpReg Rax) (OpMem Rdi handlerHandlerFiberOff), IMov (OpMem Rax fiberSpOff) (OpReg Rcx), IMov (OpMem Rax fiberStateOff) (OpImm fiberStateRunning), IMov (OpRip fiberCurLabel) (OpReg Rax), IMov (OpReg Rsp) (OpReg Rcx), IPop R15, IPop R14, IPop R13, IPop R12, IPop Rbx, IPop Rbp, IRet]
+
+-- | `switch_to_handler(rdi = 帧)`：保存当前 fiber 的上下文，恢复帧里记录的 handler
+--   loop 快照并切回去（丢弃当前 fiber 里 perform 的调用帧；续延在保存的 sp 里）。
+switchToHandlerFn : NativeFunc
+switchToHandlerFn =
+  rtRawFunc
+    "switch_to_handler"
+    [IMov (OpReg Rax) (OpRip fiberCurLabel), IPush Rbp, IPush Rbx, IPush R12, IPush R13, IPush R14, IPush R15, IMov (OpMem Rax fiberSpOff) (OpReg Rsp), IMov (OpMem Rax fiberStateOff) (OpImm fiberStateSuspended), IJmp (nativeRtLabel "restore_handler_loop")]
+
+-- | `d_child_entry`：子 fiber 入口，`r13` = 帧。运行 comp(unit)，把结果/状态写回帧，
+--   再尾切换回安装帧的 fiber。
+dChildEntryFn : NativeFunc
+dChildEntryFn =
+  rtRawFunc
+    "d_child_entry"
+    [IBinReg "sub" Rsp (OpImm 32), IMov (OpMem Rsp 16) (OpReg R13), IMov (OpReg Rcx) (OpMem Rsp 16), IMov (OpMem Rsp 0) (OpImm 0), IMov (OpReg Rdi) (OpMem Rcx handlerCompClosureOff), IMov (OpReg Rsi) (OpImm 1), IMov (OpReg Rdx) (OpReg Rsp), ICall (nativeRtLabel "apply"), IMov (OpReg Rcx) (OpMem Rsp 16), IMov (OpMem Rcx handlerResultOff) (OpReg Rax), IMov (OpReg Rdi) (OpReg Rcx), ICall (nativeRtLabel "write_barrier"), IMov (OpReg Rcx) (OpMem Rsp 16), IMov (OpMem Rcx handlerStatusOff) (OpImm handlerStatusDone), IMov (OpReg Rcx) (OpMem Rsp 16), ICmp (OpMem Rcx handlerLoopSpOff) (OpImm 0), IJcc "jne" ".Ldc_snapshot", IMov (OpReg Rdi) (OpRip fiberCurLabel), IMov (OpReg Rsi) (OpMem Rcx handlerHandlerFiberOff), ICall (nativeRtLabel "fiber_switch_tail"), ILabel ".Ldc_snapshot", IMov (OpReg Rdi) (OpReg Rcx), IMov (OpReg Rax) (OpRip fiberCurLabel), IMov (OpMem Rax fiberStateOff) (OpImm fiberStateSuspended), ICall (nativeRtLabel "restore_handler_loop")]
+
+-- | `d_handle(rdi=key, rsi=name, rdx=ret, rcx=opH, r8=comp) -> rax = answer`。
+dHandleFn : NativeFunc
+dHandleFn =
+  rtFunc
+    "d_handle"
+    128
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rdx), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg R8), IMov (OpReg Rcx) (OpRip fiberCurLabel), IMov (OpReg Rcx) (OpMem Rcx fiberHandlersOff), IMov (OpMem Rbp (nativeSlotOff 6)) (OpReg Rcx), IMov (OpReg Rdi) (OpImm handlerFrameBytes), ICall (nativeRtLabel "alloc"), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem Rax handlerKeyOff) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IMov (OpMem Rax handlerNameOff) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rax handlerRetOff) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IMov (OpMem Rax handlerOpHOff) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 6)), IMov (OpMem Rax handlerPrevOff) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 4)), IMov (OpMem Rax handlerCompClosureOff) (OpReg Rcx), IMov (OpReg Rcx) (OpRip fiberCurLabel), IMov (OpMem Rax handlerHandlerFiberOff) (OpReg Rcx), IBinReg "xor" Rcx (OpReg Rcx), IMov (OpMem Rax handlerCompOff) (OpReg Rcx), IMov (OpMem Rax handlerOpValOff) (OpReg Rcx), IMov (OpMem Rax handlerResumeValOff) (OpReg Rcx), IMov (OpMem Rax handlerResultOff) (OpReg Rcx), IMov (OpMem Rax handlerStatusOff) (OpReg Rcx), IMov (OpMem Rax handlerUsedOff) (OpReg Rcx), IMov (OpMem Rax handlerLoopSpOff) (OpReg Rcx), IMov (OpMem Rax (handlerLoopWordOff 0)) (OpReg Rcx), IMov (OpMem Rax (handlerLoopWordOff 1)) (OpReg Rcx), IMov (OpMem Rax (handlerLoopWordOff 2)) (OpReg Rcx), IMov (OpMem Rax (handlerLoopWordOff 3)) (OpReg Rcx), IMov (OpMem Rax (handlerLoopWordOff 4)) (OpReg Rcx), IMov (OpMem Rax (handlerLoopWordOff 5)) (OpReg Rcx), IMov (OpMem Rax (handlerLoopWordOff 6)) (OpReg Rcx), IMov (OpReg Rcx) (OpRip fiberCurLabel), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem Rcx fiberHandlersOff) (OpReg Rdx), IMov (OpReg Rdi) (OpImm fiberStackBytes), ILea Rsi (nativeRtLabel "d_child_entry"), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), ICall (nativeRtLabel "fiber_new"), ITest Rax Rax, IJcc "jz" (nativeRtLabel "trap_oom"), IMov (OpMem Rbp (nativeSlotOff 7)) (OpReg Rax), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 5)), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 7)), IMov (OpMem Rdx handlerCompOff) (OpReg Rax), IMov (OpMem Rax fiberHandlersOff) (OpReg Rdx), ILabel ".Ldh_loop", IMov (OpReg Rdi) (OpRip fiberCurLabel), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 7)), ICall (nativeRtLabel "fiber_switch"), IMov (OpReg Rcx) (OpRip fiberCurLabel), IMov (OpReg Rdx) (OpMem Rcx fiberSpOff), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem Rax handlerLoopSpOff) (OpReg Rdx), IMov (OpReg Rcx) (OpMem Rdx 0), IMov (OpMem Rax (handlerLoopWordOff 0)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdx 8), IMov (OpMem Rax (handlerLoopWordOff 1)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdx 16), IMov (OpMem Rax (handlerLoopWordOff 2)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdx 24), IMov (OpMem Rax (handlerLoopWordOff 3)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdx 32), IMov (OpMem Rax (handlerLoopWordOff 4)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdx 40), IMov (OpMem Rax (handlerLoopWordOff 5)) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rdx 48), IMov (OpMem Rax (handlerLoopWordOff 6)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 5)), IMov (OpReg Rcx) (OpMem Rax handlerStatusOff), ICmp (OpReg Rcx) (OpImm handlerStatusDone), IJcc "je" ".Ldh_done", ICmp (OpReg Rcx) (OpImm handlerStatusPerformed), IJcc "je" ".Ldh_perf", ICall (nativeRtLabel "trap_impossible"), ILabel ".Ldh_perf", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 5)), IMov (OpReg Rdx) (OpMem Rax handlerOpValOff), IBinReg "sub" Rsp (OpImm 16), IMov (OpMem Rsp 0) (OpReg Rdx), IMov (OpMem Rsp 8) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rax handlerOpHOff), IMov (OpReg Rsi) (OpImm 2), IMov (OpReg Rdx) (OpReg Rsp), ICall (nativeRtLabel "apply"), IBinReg "add" Rsp (OpImm 16), IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg Rax), IJmp ".Ldh_pop", ILabel ".Ldh_done", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 5)), IMov (OpReg Rdx) (OpMem Rax handlerResultOff), IBinReg "sub" Rsp (OpImm 16), IMov (OpMem Rsp 0) (OpReg Rdx), IMov (OpReg Rdi) (OpMem Rax handlerRetOff), IMov (OpReg Rsi) (OpImm 1), IMov (OpReg Rdx) (OpReg Rsp), ICall (nativeRtLabel "apply"), IBinReg "add" Rsp (OpImm 16), IMov (OpMem Rbp (nativeSlotOff 8)) (OpReg Rax), ILabel ".Ldh_pop", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 5)), IMov (OpReg Rcx) (OpRip fiberCurLabel), IMov (OpReg Rdx) (OpMem Rax handlerPrevOff), IMov (OpMem Rcx fiberHandlersOff) (OpReg Rdx), IMov (OpReg Rdi) (OpMem Rax handlerCompOff), ICall (nativeRtLabel "fiber_free"), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 8))]
+
+-- | `d_perform(rdi=key, rsi=name, rdx=op) -> rax = resume 的值`。
+dPerformFn : NativeFunc
+dPerformFn =
+  rtFunc
+    "d_perform"
+    64
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rdx), IMov (OpReg Rcx) (OpRip fiberCurLabel), IMov (OpReg Rax) (OpMem Rcx fiberHandlersOff), ILabel ".Ldp_loop", ITest Rax Rax, IJcc "jz" ".Ldp_unhandled", IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), ICmp (OpMem Rax handlerKeyOff) (OpReg Rdx), IJcc "jne" ".Ldp_next", IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 1)), ICmp (OpMem Rax handlerNameOff) (OpReg Rdx), IJcc "jne" ".Ldp_next", IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rax), IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rax handlerOpValOff) (OpReg Rdx), IMov (OpMem Rax handlerStatusOff) (OpImm handlerStatusPerformed), IBinReg "xor" Rcx (OpReg Rcx), IMov (OpMem Rax handlerUsedOff) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "write_barrier"), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3)), ICmp (OpMem Rax handlerLoopSpOff) (OpImm 0), IJcc "jne" ".Ldp_snapshot", IMov (OpReg Rdi) (OpRip fiberCurLabel), IMov (OpReg Rsi) (OpMem Rax handlerHandlerFiberOff), ICall (nativeRtLabel "fiber_switch"), IJmp ".Ldp_after", ILabel ".Ldp_snapshot", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "switch_to_handler"), ILabel ".Ldp_after", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rax) (OpMem Rax handlerResumeValOff), IJmp ".Ldp_ret", ILabel ".Ldp_next", IMov (OpReg Rax) (OpMem Rax handlerPrevOff), IJmp ".Ldp_loop", ILabel ".Ldp_unhandled", ICall (nativeRtLabel "trap_unhandled"), ILabel ".Ldp_ret"]
+
+-- | `d_resume(rdi=resumption token, rsi=value)`：尾 resume 到 comp fiber；不返回。
+dResumeFn : NativeFunc
+dResumeFn =
+  rtFunc
+    "d_resume"
+    32
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), ICmp (OpMem Rax handlerUsedOff) (OpImm 0), IJcc "jne" (nativeRtLabel "trap_impossible"), IMov (OpReg Rcx) (OpImm 1), IMov (OpMem Rax handlerUsedOff) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 1)), IMov (OpMem Rax handlerResumeValOff) (OpReg Rcx), IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "write_barrier"), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdi) (OpRip fiberCurLabel), IMov (OpReg Rsi) (OpMem Rax handlerCompOff), ICall (nativeRtLabel "fiber_switch_tail"), ICall (nativeRtLabel "trap_impossible")]
+
+-- | 自检用 ret：恒等。
+dSelftestRetFn : NativeFunc
+dSelftestRetFn = rtFunc "d_selftest_ret" 0 [IMov (OpReg Rax) (OpReg Rsi)]
+
+-- | 自检用 opH：`op + 100`，先强制 GC 验证帧/闭包根，再尾 resume。
+dSelftestOphFn : NativeFunc
+dSelftestOphFn =
+  rtFunc
+    "d_selftest_oph"
+    32
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rsi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rdx), ICall (nativeRtLabel "gc_collect"), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" Rax (OpImm 100), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rsi) (OpReg Rax), ICall (nativeRtLabel "d_resume"), ICall (nativeRtLabel "trap_impossible")]
+
+-- | 自检用 comp：perform 一次，并检查 perform 期间堆指针不增长。
+dSelftestCompFn : NativeFunc
+dSelftestCompFn =
+  rtFunc
+    "d_selftest_comp"
+    32
+    [IMov (OpReg Rax) (OpRip nativeHeapPtrLabel), IMov (OpRip dAllocLabel) (OpReg Rax), IMov (OpReg Rdi) (OpImm 1), IMov (OpReg Rsi) (OpImm 1), IMov (OpReg Rdx) (OpImm 5), ICall (nativeRtLabel "d_perform"), IMov (OpReg Rcx) (OpRip dAllocLabel), IMov (OpReg Rdx) (OpRip nativeHeapPtrLabel), IBinReg "sub" Rdx (OpReg Rcx), ITest Rdx Rdx, IJcc "jnz" ".Ldsc_fail", IJmp ".Ldsc_ret", ILabel ".Ldsc_fail", IMov (OpReg Rax) (OpImm (sysNr "exit_group")), IMov (OpReg Rdi) (OpImm 8), ISyscall, ILabel ".Ldsc_ret"]
+
+-- ---------------------------------------------------------------
 -- 函数表与 IR 符号映射
 -- ---------------------------------------------------------------
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, obsZeroFn "obs_level", obsZero2Fn "obs_counter", obsZeroFn "obs_mark", obsZero2Fn "obs_span_begin", obsZeroFn "obs_span_end", obsZero2Fn "obs_sample_start", obsZeroFn "obs_sample_stop", obsSpanFn, obsSpanLabFn, logOnFn, logEmitFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, hostStatusFn, cleanupPushFn, cleanupPopFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, tryIsDirFn, tryReadFileFn, tryReadFileRangeFn, tryWriteFileFn, tryWriteFileAtomicFn, tryMakeDirFn, tryMakeDirExclusiveFn, tryRemoveFileFn, tryRenameFn, trySymlinkFn, removeTreeFn, tryRemoveTreeFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, waitPidFn, exitWithFn, trapImpossibleFn, trapDivZeroFn, trapArrayOobFn, trapOomFn, trapPathLongFn, trapThreadLimitFn, trapThreadTableFn, trapJoinAfterDetachFn, trapDetachAfterJoinFn, trapThreadJoiningFn, trapMemLimitFn, initStackFn, initMemFn, initCpusFn, initTimeoutFn, envLookupFn, parseU64Fn, cgroupCpusFn, envFilterFn, sigreturnStubFn, sigalrmFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, marrSetFn, mbufNewFn, mbufGrowFn, mbufAppendFn, mbufAppendRefFn, mbufAppendCharFn, mbufAppendCharRefFn, mbufLenFn, mbufClearFn, mbufClearRefFn, mbufToStringFn, regionNewFn, regionGrowFn, regionAppendFn, regionAppendCharFn, regionFinishFn, regionReleaseFn, regionClearFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, mRunEffFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
-    (append [heapLockFn, heapUnlockFn, childLockFn, childUnlockFn, initTcbFn, initTcbScratchFn, initThreadsFn, safepointFn, blockBeginFn, blockEndFn, blockBeginIfThreadedFn, blockEndIfThreadedFn, threadRegisterFn, deadStackPushFn, deadStackPopFn, threadWaitDeadFn, threadSpawnFn, threadJoinFn, threadDetachFn, threadYieldFn, threadIdFn, threadParallelismFn, mutexNewFn, mutexLockFn, mutexTryLockFn, mutexUnlockFn, condvarNewFn, condvarWaitFn, condvarSignalFn, condvarBroadcastFn, atomicNewFn, atomicLoadFn, atomicStoreFn, atomicFetchAddFn, atomicExchangeFn, atomicCasFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberEntryFn, fiberPerformFn, opDoubleFn, opAdd100Fn, fiberSelftestFn] nativeGcFuncs)
+    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, obsZeroFn "obs_level", obsZero2Fn "obs_counter", obsZeroFn "obs_mark", obsZero2Fn "obs_span_begin", obsZeroFn "obs_span_end", obsZero2Fn "obs_sample_start", obsZeroFn "obs_sample_stop", obsSpanFn, obsSpanLabFn, logOnFn, logEmitFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, hostStatusFn, cleanupPushFn, cleanupPopFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, tryIsDirFn, tryReadFileFn, tryReadFileRangeFn, tryWriteFileFn, tryWriteFileAtomicFn, tryMakeDirFn, tryMakeDirExclusiveFn, tryRemoveFileFn, tryRenameFn, trySymlinkFn, removeTreeFn, tryRemoveTreeFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, waitPidFn, exitWithFn, trapImpossibleFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapOomFn, trapPathLongFn, trapThreadLimitFn, trapThreadTableFn, trapJoinAfterDetachFn, trapDetachAfterJoinFn, trapThreadJoiningFn, trapMemLimitFn, initStackFn, initMemFn, initCpusFn, initTimeoutFn, envLookupFn, parseU64Fn, cgroupCpusFn, envFilterFn, sigreturnStubFn, sigalrmFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, marrSetFn, mbufNewFn, mbufGrowFn, mbufAppendFn, mbufAppendRefFn, mbufAppendCharFn, mbufAppendCharRefFn, mbufLenFn, mbufClearFn, mbufClearRefFn, mbufToStringFn, regionNewFn, regionGrowFn, regionAppendFn, regionAppendCharFn, regionFinishFn, regionReleaseFn, regionClearFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, mRunEffFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
+    (append [heapLockFn, heapUnlockFn, childLockFn, childUnlockFn, initTcbFn, initTcbScratchFn, initThreadsFn, safepointFn, blockBeginFn, blockEndFn, blockBeginIfThreadedFn, blockEndIfThreadedFn, threadRegisterFn, deadStackPushFn, deadStackPopFn, threadWaitDeadFn, threadSpawnFn, threadJoinFn, threadDetachFn, threadYieldFn, threadIdFn, threadParallelismFn, mutexNewFn, mutexLockFn, mutexTryLockFn, mutexUnlockFn, condvarNewFn, condvarWaitFn, condvarSignalFn, condvarBroadcastFn, atomicNewFn, atomicLoadFn, atomicStoreFn, atomicFetchAddFn, atomicExchangeFn, atomicCasFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleFn, dPerformFn, dResumeFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn, fiberSelftestFn] nativeGcFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。
 --   白名单之外显式 `Nothing`（Module 报 NativeUnsupported）；`&&` / `||` 由 Module 生成
@@ -2503,6 +2649,9 @@ nativeRtTarget (RtM RtIrMApply) = Nothing
 nativeRtTarget (RtM RtIrMRunEff) = Just (nativeRtLabel "m_run_eff")
 nativeRtTarget (RtM RtIrMRun) = Nothing
 nativeRtTarget (RtM RtIrMDone) = Nothing
+nativeRtTarget (RtM RtIrDPerform) = Just (nativeRtLabel "d_perform")
+nativeRtTarget (RtM RtIrDHandle) = Just (nativeRtLabel "d_handle")
+nativeRtTarget (RtM RtIrDResume) = Just (nativeRtLabel "d_resume")
 
 -- | 以**运行时值**（非 `IrRtApp`）出现的符号的 arity（`irInlineArity` 为 0 的那些）。
 --   `IrApp (IrRt sym) args` 只有饱和到这个 arity 才生成调用；部分应用仍拒绝。
@@ -2726,3 +2875,6 @@ nativeRtValueArity (RtM RtIrMApply) = 0
 nativeRtValueArity (RtM RtIrMRunEff) = 2
 nativeRtValueArity (RtM RtIrMRun) = 0
 nativeRtValueArity (RtM RtIrMDone) = 0
+nativeRtValueArity (RtM RtIrDPerform) = 0
+nativeRtValueArity (RtM RtIrDHandle) = 0
+nativeRtValueArity (RtM RtIrDResume) = 0

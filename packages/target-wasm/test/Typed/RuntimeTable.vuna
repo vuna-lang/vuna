@@ -50,12 +50,19 @@ moduleSpecial (RtC RtIrShowFloat) = True
 moduleSpecial _ = False
 
 -- 契约 arity > 0 时，后端表必须给出同一个 arity。
+-- `@ir@d@*` 是 native 专用契约；wasm 不实现，也不应被 arity/能力检查要求实现。
+nativeOnly : IrRtSym -> Bool
+nativeOnly (RtM RtIrDPerform) = True
+nativeOnly (RtM RtIrDHandle) = True
+nativeOnly (RtM RtIrDResume) = True
+nativeOnly _ = False
+
 arityProblems : IrRtSym -> List String
 arityProblems sym =
   let
     name = irRtSymText sym
     a = irInlineArity name
-  in if a <= 0 then
+  in if a <= 0 || nativeOnly sym then
     []
   else
     case rtImplOf sym of
