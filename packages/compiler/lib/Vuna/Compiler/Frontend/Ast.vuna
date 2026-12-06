@@ -172,7 +172,7 @@ export data Expr(..) : Type where
   -- `Loader.Fixity` 按 fixity 表重排并折叠 section 应用，Fmt 按表面形状还原书写。
   -- 模板字符串字面量。是否 `"""` 形式是书写形态，记在 `Frontend.Cst` 的
   -- `surfaceInterps`（按模板区间起点字节偏移）；AST 只保留语义分段。
-  -- `Loader.Resolve` 把它降级成 `Base.Class.Interp.interp` 调用 + `++` 链；
+  -- `Loader.Resolve` 把它降级成 `Base.Class.Template.interp` 调用 + `++` 链；
   -- Fmt / Lint / Index / Doc 在 parse 后处理它。
   --
   -- `(e : T)` 不在这里：parser 保持 `@vuna@ascribe` 应用，由 Elab 在应用处检查；

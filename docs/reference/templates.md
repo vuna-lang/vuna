@@ -9,10 +9,10 @@
 `"text ${e} rest"` 中每个 `${e}` 求值后转成字符串拼进结果：
 
 1. 文本块保持原样（转义按 §「转义」解码）；
-2. 洞 → `Base.Class.Interp.interp e`；
+2. 洞 → `Base.Class.Template.interp e`；
 3. 整体用 `++` 左结合链起（空文本块跳过；只有洞时直接返回该洞）。
 
-转换语义**完全由 base 的 `Interp` 实例决定**（`packages/base/lib/Base/Interp.vuna`）：
+转换语义**完全由 base 的 `Interp` 实例决定**（`packages/base/lib/Base/Class/Template.vuna`）：
 
 ```vuna
 class Interp a where
@@ -78,7 +78,7 @@ line1 ${interp n}
 - 文本里的 `$` 紧跟 `{` 写成 `\$`（如 `"插值 \${...} 需要表达式"`）；生成 shell/OCaml
   源码的块尤其注意。
 - 链内/洞内有注释时不要机械替换：把注释移到链外，不丢注释。
-- base 模块用模板要显式 `import Base.Class.Interp as Interp`：`check` 能过，但 split 依赖序需要这条 import。
+- base 模块用模板要显式 `import Base.Class.Template as Template`：`check` 能过，但 split 依赖序需要这条 import。
 - 洞内表达式类型必须有 `Interp`（或 `Show`）实例。编译器对 **String / Int / Nat / Float**
   洞有静态快捷路径（`Elab.Term.Impl.specializeInterpPrimApp`：恒等 / `strFromInt` /
   `strFromInt (toInt ...)` / `strFromFloat`），不建字典；String 由 base 的具体实例固定为
@@ -95,6 +95,6 @@ line1 ${interp n}
 ## 已知边界
 
 - `${...}` 里的注释由词法跳过、不进 AST，`fmt` 会丢失它们；
-- 插值要求 base 在包依赖里（`Base.Class.Interp` 由 `Prelude` 自动注入）；
+- 插值要求 base 在包依赖里（`Base.Class.Template` 由 `Prelude` 自动注入）；
 - 模板节点只活到 `Loader.Resolve`：Lint / Index / Doc / LSP 在 parse 后看到 `EInterp`，
   `vuna lint` 会照常遍历洞内表达式；`vuna doc` 的类型签名里不会出现模板。

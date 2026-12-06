@@ -17,7 +17,6 @@ export module Base.Class.Show
 export module Base.Class.Eq
 export module Base.Class.Ord
 export module Base.Class.Template
-export module Base.Class.Interp as Interp
 export module Base.Class.Foldable
 export module Base.Data.Float
 export module Base.Class.FromInt

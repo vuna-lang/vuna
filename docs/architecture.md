@@ -137,7 +137,7 @@ flatten / 精化 / codegen 与包内模块相同——无第二套加载语义�
 
 **模板字符串**：lexer 产出 `TTmpl`（洞内 token 原位保留），parser 组成 `EInterp`；`"""` 写法
 记在 `Frontend.Cst.surfaceInterps`，AST 只保留语义分段。`Loader.Resolve` 在名字解析后
-**降级**成 `Base.Class.Interp.interp` 调用 + `++` 链（纯语法糖，Elab/codegen 看不到模板）。
+**降级**成 `Base.Class.Template.interp` 调用 + `++` 链（纯语法糖，Elab/codegen 看不到模板）。
 fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 [templates.md](reference/templates.md)。
 

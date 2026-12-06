@@ -43,7 +43,7 @@
 | `Base.Class.Foldable` | `Foldable` class（方法 `fold`）+ 顶层 `foldMap : Foldable t, Monoid m, Semigroup m => ...`；`List` / `Maybe` / `Result` 实例 |
 | `Base.Class.Traversable` | `Traversable t f`（双参数：容器 + Applicative）与方法 `mapM : (a -> f b) -> t a -> f (t b)`；`List` / `Maybe` / `Result` 实例 |
 | `Base.Class.Show` | `Show` class（`show : a -> String`）+ `String` 实例；`DebugShow` class（`debugShow : a -> String`，blanket `instance Show a => DebugShow a`，所有 `Show` 实例自动获得）；`Show Int` / `Show Bool` 随类型模块（`Base.Data.Int` / `Base.Data.Bool`），`Show String` 因 String 经 Interp 依赖 Show 留在本模块 |
-| `Base.Class.Interp` | 模板插值的转换 class：`Interp a` + blanket `Show a => Interp a`（默认 = `show`）+ 具体 `Interp String`（原样输出）；插值降级与规则见 [templates.md](templates.md) |
+| `Base.Class.Template` | 模板插值的转换 class：`Interp a` + blanket `Show a => Interp a`（默认 = `show`）+ 具体 `Interp String`（原样输出）；插值降级与规则见 [templates.md](templates.md) |
 | `Base.Class.Eq` | `Eq` class（方法 `(==)` / `(/=) : a -> a -> Bool`）+ `Bool` 实例（Bool 是 `Eq` 返回类型，实例随 class） |
 | `Base.Class.Ord` | `Ord` class（方法 `(<)` / `(<=)` / `(>)` / `(>=) : a -> a -> Bool`）+ `Bool` 实例；另含 `Ordering(..)`（`LT`/`EQ`/`GT`，带 `Eq`/`Ord`/`Show`/`Hashable` 实例）与 `compare` / `min` / `max` / `clamp`（三参夹取 `lo hi x`） |
 | `Base.Data.Int` | `Int` 的 `Eq` / `Ord` / `Show` / `Hashable` / `Num` 实例宿主（`Int` 是 primitive 类型；实例跟类型模块走；`Num Int` 的方法体由精化器特化回 `bi_*` 原语） |
@@ -80,7 +80,7 @@
 | `Base.Effect` | 效应门面（只提供路径）：`Core`（运行时核心）/ `CoreApi`（类型面）/ `State` / `Reader` / `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Args` / `Stdin` / `Exit` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler）：`Base.Effect.Pure.State` / `Reader` / `Error` |
 | `Base` | 包门面：整模块重导出核心模块（含 `Base.Data.Nat` / `Base.Class.Num` / `Base.Data.Unit` / `Base.Class.Applicative`(经 Monad) / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`；不含 `Vec` / `Fin` 与哈希容器；`import Base` 即可用） |
-| `Prelude` | 顶层模块（`packages/base/lib/Prelude.vuna`）：重导出 `Base.Data.Tuple` / `Base.Data.Tuple.Ops` / `Base.Data.Function` / `Base.Data.Bool` / `Base.Class.Eq` / `Base.Class.Ord` / `Base.Class.Num` / `Base.Class.Show` / `Base.Class.Interp` / `Base.Data.List` / `Base.Data.Maybe` / `Base.Data.Result` / `Base.Data.String` / `Base.Class.Monad`（含 `Applicative`）/ `Base.Data.Unit` / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`，按包上下文自动导入（规则见下节「Prelude 自动导入」；`[package]` 的 `implicit-prelude = false` 可关闭本包模块的注入）；显式 `import` 时不再重复注入；**不导出也不 import** `Base.Effect.Core`（效果 API 全需显式 import）与 `Base.Data.Nat` |
+| `Prelude` | 顶层模块（`packages/base/lib/Prelude.vuna`）：重导出 `Base.Data.Tuple` / `Base.Data.Tuple.Ops` / `Base.Data.Function` / `Base.Data.Bool` / `Base.Class.Eq` / `Base.Class.Ord` / `Base.Class.Num` / `Base.Class.Show` / `Base.Class.Template` / `Base.Data.List` / `Base.Data.Maybe` / `Base.Data.Result` / `Base.Data.String` / `Base.Class.Monad`（含 `Applicative`）/ `Base.Data.Unit` / `Base.Class.Monoid` / `Base.Class.Foldable` / `Base.Class.Traversable` / `Base.Class.Hashable`，按包上下文自动导入（规则见下节「Prelude 自动导入」；`[package]` 的 `implicit-prelude = false` 可关闭本包模块的注入）；显式 `import` 时不再重复注入；**不导出也不 import** `Base.Effect.Core`（效果 API 全需显式 import）与 `Base.Data.Nat` |
 
 推荐入口层：应用默认依赖自动 `Prelude`（或显式 `import Base`）；数据用 `Base.Data.X`、
 class 用 `Base.Class.X`、容器用 `Base.Container.X`、效应用 `Base.Effect.X`，统一写

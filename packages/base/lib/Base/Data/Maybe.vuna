@@ -9,7 +9,7 @@ import Base.Class.Monad
 import Base.Class.Monoid
 import Base.Class.Traversable
 import Base.Class.Ord
--- 容器 `Show` 实例（`Interp` 由 Base.Class.Interp 的 blanket 实例免费获得）。
+-- 容器 `Show` 实例（`Interp` 由 Base.Class.Template 的 blanket 实例免费获得）。
 import Base.Class.Show
 
 -- | 可选值：`Nothing` 表示无值，`Just x` 表示有值；构造子导出，可直接模式匹配。

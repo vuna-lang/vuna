@@ -1416,7 +1416,7 @@ unusedImportWarnings tbl modules imports decls sourceDecls sourceMacros macroCal
           fixitySet = HashMap.ofNames (visibleFixityOps modules imports)
           -- 源码名只走一遍：`interp` 判定与「源码里出现过哪些运算符」共用同一次折叠。
           interpRef = anyDeclRef (\n => n == "interp" || n == interpMethodName) sourceDecls
-          -- 模板字符串降级会合成 `Base.Class.Interp.interp`（Resolve.lowerTemplate）：它是
+          -- 模板字符串降级会合成 `Base.Class.Template.interp`（Resolve.lowerTemplate）：它是
           -- 解析**之后**注入的 canonical 名，不算作 import 使用。源码没有显式引用 interp 时
           -- 剔除合成名，只被模板串引用的 import 仍报 unused。
           nameSet = declGlobalTbl interpRef decls

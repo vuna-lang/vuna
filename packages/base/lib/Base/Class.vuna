@@ -10,7 +10,6 @@ export module Base.Class.Show
 export module Base.Class.Show as Show
 export module Base.Class.Template
 export module Base.Class.Template as Template
-export module Base.Class.Interp as Interp
 export module Base.Class.Hashable
 export module Base.Class.Hashable as Hashable
 export module Base.Class.Monoid

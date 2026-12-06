@@ -56,7 +56,7 @@
 4. `Prelude` 只指 `packages/base/lib/Prelude.vuna`（`implicit-prelude` 自动注入的 stdlib
    门面）与 `Elab.Prelude`（内建签名翻译）。不要再用它命名其它门面。
 5. 模块名必须覆盖其主要导出，不能只覆盖其中一步或一部分：加载主体不叫 `Flatten`，
-   插值 class 不叫 `Interp`，构建元数据不叫 `Meta`，包内容不叫 `Source`。
+   插值模块不叫 `Interp`，构建元数据不叫 `Meta`，包内容不叫 `Source`。
 
 ## 4. 类型命名
 
