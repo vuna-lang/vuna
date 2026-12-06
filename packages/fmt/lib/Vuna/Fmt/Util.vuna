@@ -28,6 +28,7 @@ reservedAtomText (RsMacroRef canonical) = canonical
 reservedAtomText RsListCons = reservedText RsListCons
 reservedAtomText (RsTuple a) = reservedText (RsTuple a)
 reservedAtomText RsAscribe = reservedText RsAscribe
+reservedAtomText RsLocalSig = reservedText RsLocalSig
 reservedAtomText RsPerform = reservedText RsPerform
 reservedAtomText RsHandle = reservedText RsHandle
 reservedAtomText RsHandleNoRet = reservedText RsHandleNoRet

@@ -437,10 +437,11 @@ refsInBindingValue : String -> BindingValue -> List Ref -> List Ref
 refsInBindingValue sMod (BVal e) acc = refsInExprGo sMod e acc
 refsInBindingValue sMod (BClauses clauses) acc = refsInLocalClauses sMod clauses acc
 
--- | 内部：绑定签名行里的引用。
+-- | 内部：绑定签名行（约束前缀 + 类型）里的引用。
 refsInBindingSig : String -> Maybe BindingSig -> List Ref -> List Ref
 refsInBindingSig sMod Nothing acc = acc
-refsInBindingSig sMod (Just sig) acc = refsInExprGo sMod sig.sigType acc
+refsInBindingSig sMod (Just sig) acc =
+  refsInExprs sMod sig.sigCtx (refsInExprGo sMod sig.sigType acc)
 
 -- | 内部：`case` 分支的引用，只看分支体。
 refsInAlts : String -> List Alt -> List Ref -> List Ref

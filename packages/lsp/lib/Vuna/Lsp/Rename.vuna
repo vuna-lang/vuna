@@ -525,13 +525,20 @@ bindUses fuel ctx b =
   if fuel <= 0 then
     []
   else
-    append (patUses (fuel - 1) ctx b.bindPat) (
-        append (bindingValueUses (fuel - 1) ctx b.bindValue) (
-            case b.bindSig of
-              Just sig => usesInExpr (fuel - 1) ctx sig.sigType
-              Nothing => []
-          )
-      )
+    append
+      (patUses (fuel - 1) ctx b.bindPat)
+      (append (bindingValueUses (fuel - 1) ctx b.bindValue) (bindingSigUses (fuel - 1) ctx b.bindSig))
+
+-- | 内部：绑定签名行（约束前缀 + 类型）里的使用位置。
+bindingSigUses : Int -> UseCtx -> Maybe BindingSig -> List (Int, Int)
+bindingSigUses fuel ctx Nothing = []
+bindingSigUses fuel ctx (Just sig) =
+  if fuel <= 0 then
+    []
+  else
+    append
+      (concatMap (\e => usesInExpr (fuel - 1) ctx e) sig.sigCtx)
+      (usesInExpr (fuel - 1) ctx sig.sigType)
 
 -- | 内部：绑定右值里的使用位置（普通表达式递归；局部函数组逐 clause 查）。
 bindingValueUses : Int -> UseCtx -> BindingValue -> List (Int, Int)
