@@ -247,24 +247,6 @@ renderMethodSig env at m =
     m.classMethodRef
     (text "${declNameText (classMethodName m)} : ${renderTypeExpr env at m.classMethodType}")
 
--- | 内部：实例上下文 `C a, C b => `（空上下文输出空串）。
-renderInstanceCtx : List FixityDecl -> FmtCtx -> List Expr -> String
-renderInstanceCtx env at [] = ""
-renderInstanceCtx env at ctxE = "${joinTexts ", " (map (renderOneCtx env at) ctxE)} => "
-
--- | 内部：用分隔串连接字符串列表（单元素不追加分隔串）。
-joinTexts : String -> List String -> String
-joinTexts sep [] = ""
-joinTexts sep [x] = x
-joinTexts sep (x :: rest) = x ++ sep ++ joinTexts sep rest
-
--- | 内部：单条上下文文本；渲不出单行时给占位 `…`。
-renderOneCtx : List FixityDecl -> FmtCtx -> Expr -> String
-renderOneCtx env at e =
-  case inlineExpr env at e of
-    Just s => s
-    Nothing => "…"
-
 -- | 内部：函数子句（顶层 / instance 方法 / where 绑定共用）；body 是 `ELet .. True`
 -- 时按 where 形式还原。
 renderClause : List FixityDecl -> FmtCtx -> String -> List Pat -> Expr -> Doc

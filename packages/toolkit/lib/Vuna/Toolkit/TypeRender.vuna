@@ -69,6 +69,7 @@ reservedTypeAtomText RsTupleUnit = "()"
 reservedTypeAtomText RsListCons = reservedText RsListCons
 reservedTypeAtomText (RsTuple a) = reservedText (RsTuple a)
 reservedTypeAtomText RsAscribe = reservedText RsAscribe
+reservedTypeAtomText RsLocalSig = reservedText RsLocalSig
 reservedTypeAtomText RsPerform = reservedText RsPerform
 reservedTypeAtomText RsHandle = reservedText RsHandle
 reservedTypeAtomText RsHandleNoRet = reservedText RsHandleNoRet

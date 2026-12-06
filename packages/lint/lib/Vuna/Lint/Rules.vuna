@@ -1005,11 +1005,11 @@ mentionsFields fuel name fields =
       [] => False
       (f, e) :: rest => mentionsExpr (fuel - 1) name e || mentionsFields (fuel - 1) name rest
 
--- | 内部：单条绑定的值或签名类型是否引用该名字。
+-- | 内部：单条绑定的值或签名（约束前缀 + 类型）是否引用该名字。
 bindingMentions : Int -> String -> Binding -> Bool
 bindingMentions fuel name b =
   bindingValueMentions (fuel - 1) name b.bindValue || case b.bindSig of
-      Just sig => mentionsExpr (fuel - 1) name sig.sigType
+      Just sig => mentionsExprs (fuel - 1) name sig.sigCtx || mentionsExpr (fuel - 1) name sig.sigType
       Nothing => False
 
 -- | 内部：绑定右值是否引用该名字（局部函数组逐 clause 查）。
@@ -1833,16 +1833,25 @@ walkFields allow fuel src fields =
       [] => []
       (f, e) :: rest => append (walkExprGo allow (fuel - 1) src e) (walkFields allow (fuel - 1) src rest)
 
--- | 内部：单条绑定的模式 + 值 + 可选签名类型。
+-- | 内部：单条绑定的模式 + 值 + 可选签名（约束前缀 + 类型）。
 walkBinding : Bool -> Int -> LintSrc -> Binding -> List Finding
 walkBinding allow fuel src b =
   append (walkPairPat allow (fuel - 1) src b.bindPat) (
       append (walkBindingValue allow (fuel - 1) src b.bindValue) (
           case b.bindSig of
-            Just sig => walkExprGo allow (fuel - 1) src sig.sigType
+            Just sig => append (walkExprList allow (fuel - 1) src sig.sigCtx) (walkExprGo allow (fuel - 1) src sig.sigType)
             Nothing => []
         )
     )
+
+-- | 表达式列表的 lint 遍历。
+walkExprList : Bool -> Int -> LintSrc -> List Expr -> List Finding
+walkExprList allow fuel src [] = []
+walkExprList allow fuel src (e :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append (walkExprGo allow (fuel - 1) src e) (walkExprList allow (fuel - 1) src rest)
 
 -- | 内部：绑定右值（普通表达式递归；局部函数组逐 clause 查）。
 walkBindingValue : Bool -> Int -> LintSrc -> BindingValue -> List Finding
@@ -2367,14 +2376,23 @@ walkTypeSyntaxFields fuel src fields =
       [] => []
       (f, e) :: rest => append (walkTypeSyntax (fuel - 1) src e) (walkTypeSyntaxFields (fuel - 1) src rest)
 
--- | 内部：单条绑定的值 + 可选签名类型（类型位置语法归一）。
+-- | 内部：单条绑定的值 + 可选签名（约束前缀 + 类型；类型位置语法归一）。
 walkTypeSyntaxBinding : Int -> LintSrc -> Binding -> List Finding
 walkTypeSyntaxBinding fuel src b =
   append (walkTypeSyntaxBindingValue (fuel - 1) src b.bindValue) (
       case b.bindSig of
-        Just sig => walkTypeSyntax (fuel - 1) src sig.sigType
+        Just sig => append (walkTypeSyntaxList (fuel - 1) src sig.sigCtx) (walkTypeSyntax (fuel - 1) src sig.sigType)
         Nothing => []
     )
+
+-- | 表达式列表的类型语法归一。
+walkTypeSyntaxList : Int -> LintSrc -> List Expr -> List Finding
+walkTypeSyntaxList fuel src [] = []
+walkTypeSyntaxList fuel src (e :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append (walkTypeSyntax (fuel - 1) src e) (walkTypeSyntaxList (fuel - 1) src rest)
 
 -- | 内部：绑定右值的类型位置语法归一（局部函数组逐 clause 查）。
 walkTypeSyntaxBindingValue : Int -> LintSrc -> BindingValue -> List Finding

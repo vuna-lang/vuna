@@ -990,7 +990,7 @@ bindingChildren b =
   let
     sigKids =
       case b.bindSig of
-        Just sig => [(True, sig.sigType)]
+        Just sig => map (\e => (True, e)) (append sig.sigCtx [sig.sigType])
         Nothing => []
     valueKids =
       case b.bindValue of
@@ -1033,7 +1033,7 @@ bindingExprs b =
   let
     sigKids =
       case b.bindSig of
-        Just sig => [sig.sigType]
+        Just sig => append sig.sigCtx [sig.sigType]
         Nothing => []
     valueKids =
       case b.bindValue of
