@@ -70,6 +70,7 @@ Vuna/Compiler/Base/Store.ml
 Vuna/Compiler/Base/TupleArity.ml
 Vuna/Compiler/Base/Version.ml
 Vuna/Compiler/Base/Walk.ml
+Vuna/Compiler/Builtin.ml
 Vuna/Compiler/Core/Canonical.ml
 Vuna/Compiler/Core/Conv.ml
 Vuna/Compiler/Core/Eval.ml

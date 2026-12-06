@@ -224,7 +224,7 @@ let[@tail_mod_cons] rec v_headTypeNamesOf = (fun (mc0 : Frontend_dAst.t_Expr B_d
 ))
 
 # 311 "Vuna/Compiler/Elab/Class.vuna"
-let v_isGlobalHeadType = (fun (n : string) -> (if (if (if (n = "Int") then true else (n = "String")) then true else (n = "Float")) then true else (n = "Array")))
+let v_isGlobalHeadType = Base_dIntrinsics.v_isBuiltinTypeHead
 
 # 320 "Vuna/Compiler/Elab/Class.vuna"
 let rec v_anyDeclInFile = (fun (mc0 : (Frontend_dAst.t_Decl, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) (mc2 : string) -> (match mc1 with
