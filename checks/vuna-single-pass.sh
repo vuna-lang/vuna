@@ -37,6 +37,7 @@ toml_deps() {
 collect_deps() (
   cur=$1
   seen=$2
+  order=$3
   [ -f "$cur/vuna.toml" ] || {
     echo "single-pass: 缺少 $cur/vuna.toml" >&2
     return 1
@@ -48,9 +49,11 @@ collect_deps() (
     }
     if ! grep -Fqx "$dep" "$seen"; then
       printf '%s\n' "$dep" >>"$seen"
-      collect_deps "$dep" "$seen"
+      collect_deps "$dep" "$seen" "$order"
     fi
   done
+  # 后序：依赖先于依赖者，预热时依赖包先以自己的源码身份落接口。
+  printf '%s\n' "$cur" >>"$order"
 )
 
 # 被测包自己的依赖闭包（不含自身）。包拆分后新增依赖会自动进入预热列表，
@@ -58,12 +61,14 @@ collect_deps() (
 package_deps() (
   pkg=$1
   seen=$2
+  order=$3
   target=$(cd "$pkg" && pwd -P)
   : >"$seen"
-  collect_deps "$target" "$seen"
+  : >"$order"
+  collect_deps "$target" "$seen" "$order"
   while IFS= read -r dep; do
     [ "$dep" = "$target" ] || printf '%s\n' "$dep"
-  done <"$seen"
+  done <"$order"
 )
 
 for pkg in $PACKAGES; do
@@ -73,14 +78,22 @@ for pkg in $PACKAGES; do
   mkdir -p "$TMPDIR"
 
   # 依赖先预热：递归构建会自己 check 依赖，collectSigs 行不能算到被测包头上。
-  deps=$(package_deps "$pkg" "$work/deps.seen") || {
+  deps=$(package_deps "$pkg" "$work/deps.seen" "$work/deps.order") || {
     echo "single-pass: 计算 $pkg 的依赖闭包失败" >&2
     exit 1
   }
   for d in $deps; do
-    VUNA_LOG=off "$VUNA" check "$d" >/dev/null 2>&1 || { echo "single-pass: prewarm $d 失败" >&2; exit 1; }
+    # 每个依赖包从自己的干净状态预热；共享/上一次依赖检查留下的 <pkg>/.vuna
+    # 会让内建模块再次进入扫描（t_Unit 这类重复声明）。
+    rm -rf "$d/.vuna"
+    if ! VUNA_LOG=off "$VUNA" check "$d" >"$work/prewarm.out" 2>"$work/prewarm.err"; then
+      echo "single-pass: prewarm $d 失败" >&2
+      tail -n 40 "$work/prewarm.out" "$work/prewarm.err" >&2
+      exit 1
+    fi
   done
 
+  rm -rf "$pkg/.vuna"
   if ! VUNA_LOG=debug "$VUNA" check --lib --app "$pkg" >"$work/stdout" 2>"$work/stderr"; then
     echo "single-pass: check $pkg 失败" >&2
     tail -40 "$work/stdout" "$work/stderr" >&2
