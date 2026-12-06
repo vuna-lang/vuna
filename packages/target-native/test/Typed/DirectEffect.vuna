@@ -1,7 +1,8 @@
 -- native direct 效应 lowering 的形状门禁：
 --   * tail-resumptive clause 展开成 `@ir@d@handle` / `@ir@d@resume`，perform 改成
 --     `@ir@d@perform`；
---   * 非尾 resume / 命名 clause / Scoped / cleanup 整程序回退（`Nothing`），不产出半套协议。
+--   * 非尾 resume / Scoped / answer 行整程序回退（`Nothing`），不产出半套协议；
+--     abort / 命名 clause / cleanup（bracket、finally）可以走 direct。
 module Typed.DirectEffect where
 
 import Base
@@ -16,7 +17,10 @@ export cases : List Case
 cases = caseFailures "direct-effect" problems
 
 problems : List String
-problems = append (append lowerableProblems abortProblems) (append namedProblems rejectProblems)
+problems =
+  append
+    (append lowerableProblems abortProblems)
+    (append namedProblems (append cleanupProblems rejectProblems))
 
 -- ---------------------------------------------------------------
 -- 可 lower 的最小程序
@@ -170,11 +174,15 @@ cleanupDef : IrDef
 cleanupDef =
   IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtCleanupPush) [IrInt 0]) False False Nothing
 
+-- cleanup 的 push / pop 不再是回退信号。
+cleanupProblems : List String
+cleanupProblems = problem "cleanup" (not (isNothing (lowerFromSeeds ["main"] [cleanupDef])))
+
 rejectProblems : List String
 rejectProblems =
   append
     (problem "non-tail" (isNothing (lowerFromSeeds ["main"] [nonTailDef, compDef])))
-    (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (append (problem "cleanup" (isNothing (lowerFromSeeds ["main"] [cleanupDef]))) (problem "abort-eff" (isNothing (lowerFromSeeds ["main"] [abortEffDef, compDef])))))
+    (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (problem "abort-eff" (isNothing (lowerFromSeeds ["main"] [abortEffDef, compDef]))))
 
 -- ---------------------------------------------------------------
 -- 小工具
