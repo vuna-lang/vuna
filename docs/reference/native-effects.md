@@ -356,7 +356,7 @@ consolePrint@audit "hi"    -- 行 [ConsoleOp@audit] ⇒ 显式选 audit
   不参与实例搜索，生成隐式 **Rig0** 证明 binder `{_memberK : Member (Named n e) r}`，插在前导隐式
   binder 之后。`n`/`r` 的域由参数位置量化为 `String`/`Row`；标签 `e` 的其它自由名仍按
   现有 kind 规则量化。只在顶层签名生效：`where` / `let` 绑定签名里写 `Member` 报
-  `[TC_ConstraintNotDict]`，`axiom` / class 方法 / instance 方法 / 字段仍拒 `=>`。
+  `[TC_ConstraintNotDict]`，`axiom` / instance 方法 / 记录字段仍拒 `=>`。
 - **隐式 String 运行时例外**：`{n : String}` 是合法隐式 binder，且是 `RigOmega`（实例名
   要传给 `sendCore`/`handleCore`）；类型/索引/证明隐式仍 Rig0，字典隐式原为 Ω。
   `isImplicitDomain`/`inferPiFuel`/`inferArgsGo` 走同一例外；其它值类型隐式仍拒绝。
