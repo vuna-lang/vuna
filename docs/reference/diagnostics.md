@@ -110,7 +110,7 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 条目）、**fixity**（该模块声明的运算符在本模块源码里出现，或本模块自己声明了这个运算符——
 fixity 表随 import 闭包传播，要留给下游）、以及**实例**（实例搜索发生在 Elab，loader 的
 名字扫描看不到「加载实例」这件事，声明了实例的模块一律算已使用）。alias 归一到 import 名；
-模板字符串降级合成的 `Base.Class.Interp.interp` 不算使用。删除建议只在 import 独占一行时
+模板字符串降级合成的 `Base.Class.Template.interp` 不算使用。删除建议只在 import 独占一行时
 给出 machine-applicable 编辑（同行还有别的 import / 声明时整行删除会连带删掉它们）。
 warning 不写进 iface；check 结果缓存会带上 warning，但「干净模块复用」的运行可能不完整，
 `-W` / `--deny-warnings` 因此强制本包模块重新精化以避免漏报（见

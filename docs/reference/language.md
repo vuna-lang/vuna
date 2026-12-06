@@ -15,7 +15,7 @@
   （`Vec 3 a`、用户 data 的 String 索引如 `Box "books"`）；其它字面量（包括浮点）报
   `invalid type expression`。规则见 [type-system.md](type-system.md)。
 - **列表 / 行字面量与模板串**：列表字面量按**期望族**展开（`List` / `Vec` / `Row` / 用户同形族），
-  行位置的元素补默认实例名或 `@name`；模板串降级成 `Base.Class.Interp.interp` 调用。语义见
+  行位置的元素补默认实例名或 `@name`；模板串降级成 `Base.Class.Template.interp` 调用。语义见
   [effects.md](effects.md) 与 [templates.md](templates.md)，形式与降级表见
   [frontend-syntax.md](frontend-syntax.md)。
 - **`record` 不降级成 `data`**：`Elab.Data` 直接精化 `DRecord`，内部保留合成位置构造子服务

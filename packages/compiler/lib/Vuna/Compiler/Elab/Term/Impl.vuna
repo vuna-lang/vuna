@@ -3832,7 +3832,7 @@ specializeOpAppFuel fuel globals ctx ec name args sp =
                 )
       )
 
--- 模板洞 `${e}` 由 Loader 降级成 `Base.Class.Interp.interp e`。对**原始类型**可以按
+-- 模板洞 `${e}` 由 Loader 降级成 `Base.Class.Template.interp e`。对**原始类型**可以按
 -- base 里的实例定义直接降级，省掉每个洞的字典目标与实例搜索（模板密集的源码自检会因此
 -- 退化到分钟级）：
 --   * String：具体实例 `interp s = s`（恒等）；

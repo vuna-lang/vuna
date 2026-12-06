@@ -88,7 +88,6 @@ modules = [
   "Base.Class.Functor",
   "Base.Class.Hashable",
   "Base.Class.Template",
-  "Base.Class.Interp",
   "Base.Class.Monad",
   "Base.Class.Monoid",
   "Base.Class.Neg",
