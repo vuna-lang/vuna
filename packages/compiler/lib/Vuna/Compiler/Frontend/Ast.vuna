@@ -57,10 +57,11 @@ export record Field(..) where
 export fieldSpan : Field -> Span
 fieldSpan f = nodeRefSpan f.fieldRef
 
--- class 方法签名：方法名 + 类型表达式 + span（span 覆盖「方法名到类型结束」，
--- 让方法级诊断/符号/注释锚点能落到方法行，而不是整条 class 声明行）。
+-- class 方法签名：方法名 + class 约束前缀 + 类型表达式 + span（span 覆盖「方法名到
+-- 类型结束」，让方法级诊断/符号/注释锚点能落到方法行，而不是整条 class 声明行）。
 export record ClassMethod(..) where
   classMethodName : String
+  classMethodCtx : List Expr
   classMethodType : Expr
   classMethodRef : NodeRef
 

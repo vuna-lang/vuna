@@ -19,6 +19,18 @@ import Vuna.Compiler.Base.Intrinsics
 export classParamKindOf : String -> List (String, Expr) -> Term
 classParamKindOf pname methods = arityFun (methodMaxAppArity pname methods) (TType levelZero)
 
+-- class 方法（含约束前缀）里的应用次数：约束里的类参数应用也算（`m : D f => f a -> ...`
+-- 让 `f` 是 `Type -> Type`）。
+export classMethodParamKind : String -> List ClassMethod -> Term
+classMethodParamKind pname methods =
+  arityFun
+    (maxIntList (map (\m => exprMaxAppArityIn pname (methodSigExprs m)) methods))
+    (TType levelZero)
+
+-- 方法签名的表达式组（约束前缀 + 类型）：kind 扫描与量化共用同一口径。
+export methodSigExprs : ClassMethod -> List Expr
+methodSigExprs m = append m.classMethodCtx [m.classMethodType]
+
 export arityFun : Int -> Term -> Term
 arityFun n res = if n <= 0 then res else TPi "_" False Rig0 (TType levelZero) (arityFun (n - 1) res)
 
@@ -68,23 +80,9 @@ methodArgRigsOf _ = []
 -- ---------------------------------------------------------------------------
 -- 顶层签名量化（原 Elab/Quant.vuna）
 -- ---------------------------------------------------------------------------
--- 把 class 方法签名里的自由小写名量化为隐式类型参数。
--- `boundInScope` 给出「这个名字已在上下文里」的判定（class 的类参数不算自由变量，
--- 且它们的 kind 是 `Type -> Type` 这类高阶形态，不能被 `Type` 覆盖）。
-export quantifyClassSig : (String -> Bool) -> Expr -> Span -> Expr
-quantifyClassSig inScope ty sp = quantify (freeNames inScope ty) ty sp
-
-freeNames : (String -> Bool) -> Expr -> List String
-freeNames inScope ty = keepOut inScope (dropPiBound (lowerVarNames ty) (piBoundNames ty))
-
 keepOut : (String -> Bool) -> List String -> List String
 keepOut inScope [] = []
 keepOut inScope (n :: rest) = if inScope n then keepOut inScope rest else n :: keepOut inScope rest
-
-quantify : List String -> Expr -> Span -> Expr
-quantify [] e sp = e
-quantify (n :: rest) e sp =
-  EPi n True Nothing (EVar ("Type") (detachedNodeRef sp)) (quantify rest e sp) (detachedNodeRef sp)
 
 -- 带域覆盖的量化：`Member n e r => ...` 里的 n 是 String、r 是 Row（不是按应用次数
 -- 推出的 Type）。其余名字仍按「签名表达式组里的最大应用次数」定 kind（名字在签名里被
@@ -227,9 +225,7 @@ piBoundNames : Expr -> List String
 piBoundNames (EPi n implicit _ dom cod sp) = n :: piBoundNames cod
 piBoundNames _ = []
 
-lowerVarNames : Expr -> List String
-lowerVarNames e = nubNames (exprLowerVars e)
-
+-- 签名里的小写变量名（含点的限定名 / 投影不算候选）。
 export exprLowerVars : Expr -> List String
 exprLowerVars e = foldExpr addLowerName [] e
 

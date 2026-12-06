@@ -467,7 +467,8 @@ encClassParam (ClassParam name kind) acc = encTag 0 (encStr name (encMaybeExpr k
 
 -- | `ClassMethod` 的规范编码：class 方法签名：名字 / 类型；`span` 丢弃。
 encClassMethod : ClassMethod -> List String -> List String
-encClassMethod (ClassMethod name ty _) acc = encTag 0 (encStr name (encExpr ty acc))
+encClassMethod (ClassMethod name ctx ty _) acc =
+  encTag 0 (encStr name (encExprList ctx (encExpr ty acc)))
 
 -- | `Decl` 的规范编码：顶层声明；`span` 丢弃；tag 来自 `declTags` 的声明序。
 export encDecl : Decl -> List String -> List String
@@ -690,9 +691,12 @@ decClassMethod fuel bytes =
             case decStr (fuel - 1) b1 of
               Nothing => Nothing
               Just (v1, b2) =>
-                case decExpr (fuel - 1) b2 of
+                case decExprList (fuel - 1) b2 of
                   Nothing => Nothing
-                  Just (v2, b3) => Just (ClassMethod v1 v2 noNodeRef, b3)
+                  Just (ctx, b3) =>
+                    case decExpr (fuel - 1) b3 of
+                      Nothing => Nothing
+                      Just (v2, b4) => Just (ClassMethod v1 ctx v2 noNodeRef, b4)
           _ => Nothing
 
 -- | 解析 `Decl`：tag 落回 `declTags` 再穷尽匹配。

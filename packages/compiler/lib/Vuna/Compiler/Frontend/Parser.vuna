@@ -1810,9 +1810,17 @@ parseMethodSig st =
 
 parseMethodSigBody : PState -> Int -> Check (ClassMethod, PState)
 parseMethodSigBody st nid =
-  Vuna.Compiler.Base.Check.step
-    (expectDeclName st)
-    (\name, st1 => Vuna.Compiler.Base.Check.bind (expectSym st1 ":") (\st2 => Vuna.Compiler.Base.Check.step (parseExpr (stateFuel st2) st2) (\ty, st3 => Vuna.Compiler.Base.Check.bind (rejectCtxSuffix st3) (\st3b => OkC (ClassMethod name ty (NodeRef nid (spanOf st st3)), st3b)))))
+  Vuna.Compiler.Base.Check.step (expectDeclName st) (
+      \name, st1 =>
+        Vuna.Compiler.Base.Check.bind (expectSym st1 ":") (
+            \st2 =>
+              Vuna.Compiler.Base.Check.step (parseCtxThenExpr (stateFuel st2) st2) (
+                  \hc, st3 =>
+                    case hc of
+                      (ctx, ty) => OkC (ClassMethod name ctx ty (NodeRef nid (spanOf st st3)), st3)
+                )
+          )
+    )
 
 -- instance 声明：`instance [<ctx> ,... =>] Head where` + 缩进方法定义。
 -- ctx 是逗号分隔的字典约束（每个形如 `C arg`；只支持单参数 class）。

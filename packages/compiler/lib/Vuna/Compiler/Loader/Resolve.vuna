@@ -1532,9 +1532,11 @@ resolveDecl modules label prefix ns imports d =
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
         (\dn => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin sp))))
     DClass tname params supers methods sp =>
-      Vuna.Compiler.Base.Check.bind
+      let
+        bound = map classParamName params
+      in Vuna.Compiler.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix tname))
-        (\tn => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) supers) (\ss => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (resolveClassMethod modules label prefix ns imports) methods) (\ms => OkC (DClass tn params ss ms sp))))
+        (\tn => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports bound cx) supers) (\ss => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (resolveClassMethod modules label prefix ns imports bound) methods) (\ms => OkC (DClass tn params ss ms sp))))
     DInstance ctxE head methods sp =>
       Vuna.Compiler.Base.Check.bind
         (Vuna.Compiler.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctxE)
@@ -1563,11 +1565,11 @@ resolveRecordField modules label prefix ns imports (Field fname ty r) =
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (checkBinder label fname))
     (\_ => Vuna.Compiler.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Field fname ty2 r)))
 
-resolveClassMethod : List Module -> String -> String -> Namespaces -> List Import -> ClassMethod -> Check ClassMethod
-resolveClassMethod modules label prefix ns imports (ClassMethod mname ty r) =
+resolveClassMethod : List Module -> String -> String -> Namespaces -> List Import -> List String -> ClassMethod -> Check ClassMethod
+resolveClassMethod modules label prefix ns imports bound (ClassMethod mname ctx ty r) =
   Vuna.Compiler.Base.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveTopName label prefix mname))
-    (\n => Vuna.Compiler.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (ClassMethod n ty2 r)))
+    (\n => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports bound cx) ctx) (\ctx2 => Vuna.Compiler.Base.Check.bind (resolveTypeExprScoped resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (ClassMethod n ctx2 ty2 r))))
 
 resolveInstanceMethod : List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveInstanceMethod modules label prefix ns imports (DSig name ctx ty sp) =
