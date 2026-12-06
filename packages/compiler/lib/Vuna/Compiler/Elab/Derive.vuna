@@ -22,7 +22,7 @@ import Base.Data.List as List
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.TupleArity
 import Vuna.Compiler.Elab.Records

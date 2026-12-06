@@ -13,12 +13,12 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics
-import Vuna.Compiler.Base.Diagnostics.Rn
-import Vuna.Compiler.Base.Diagnostics.Pkg
-import Vuna.Compiler.Base.Diagnostics.Warning
-import Vuna.Compiler.Base.Diagnostics.Frontend
-import Vuna.Compiler.Base.Diagnostics.Loader
+import Vuna.Compiler.Base.ErrorCatalog
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
+import Vuna.Compiler.Base.ErrorCatalog.Package
+import Vuna.Compiler.Base.ErrorCatalog.Usage
+import Vuna.Compiler.Base.ErrorCatalog.LexParse
+import Vuna.Compiler.Base.ErrorCatalog.Load
 import Vuna.Toolkit.SourceScan
 import Vuna.Lint.Diagnostics
 import Base.Data.List as List
@@ -142,8 +142,8 @@ renderDoc examples entries =
     fxs = renderLintTable (fixEntries entries)
   in """# vuna 错误码
 
-由 `vuna-dev errors gen` 从枚举真源（`Vuna.Compiler.Base.Diagnostics` 的 `tcAll`/`cgAll`、
-`Vuna.Compiler.Base.Diagnostics.Frontend` 的 `lexAll`/`psAll`、`Vuna.Compiler.Base.Diagnostics.Loader` 的 `ldAll`、
+由 `vuna-dev errors gen` 从枚举真源（`Vuna.Compiler.Base.ErrorCatalog` 的 `tcAll`/`cgAll`、
+`Vuna.Compiler.Base.ErrorCatalog.LexParse` 的 `lexAll`/`psAll`、`Vuna.Compiler.Base.ErrorCatalog.Load` 的 `ldAll`、
 `Vuna.Lint.Diagnostics` 的 `lintAll`）生成；**勿手改**（生成物，不纳入 git）。
 
 约定：运行诊断输出 `[CODE] 消息`；符号语义稳定、只增不删；

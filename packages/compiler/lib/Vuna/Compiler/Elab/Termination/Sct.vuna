@@ -4,7 +4,7 @@ module Vuna.Compiler.Elab.Termination.Sct where
 -- 参数级 size-change 图、传递闭包、幂等图严格边判定（SCT 定理），以及 fuel 线程与
 -- 有界升序计数器。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.CompilerObs
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap

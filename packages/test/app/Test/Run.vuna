@@ -22,8 +22,8 @@ import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Walk
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
-import Vuna.Compiler.Base.Diag
-import qualified Vuna.Compiler.Base.Diag.Format
+import Vuna.Compiler.Base.Diagnostic
+import qualified Vuna.Compiler.Base.Diagnostic.Render
 import Vuna.Compiler.Driver.Compile
 import Vuna.Compiler.Loader.CompilerId
 import Vuna.Compiler.Driver.Iface

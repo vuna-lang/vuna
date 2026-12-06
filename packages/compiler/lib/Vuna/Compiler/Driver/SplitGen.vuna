@@ -22,7 +22,7 @@ import Base.Effect.Fs as EffFs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Driver.Owner
 import Vuna.Compiler.Driver.Split
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Target.Ocaml.UnitGen
 import Vuna.Target.Ocaml.Decl
 import Vuna.Compiler.Lowering.Program

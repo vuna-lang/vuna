@@ -435,5 +435,5 @@ native 后端在独立包 `packages/target-native`（二进制 `vuna-target-nati
 vuna-target-native --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 ```
 
-`--diag` 回传 `NativeErr` 诊断（`Vuna.Compiler.Base.Diag.Codec`），`--files` 回传产物清单
+`--diag` 回传 `NativeErr` 诊断（`Vuna.Compiler.Base.Diagnostic.Codec`），`--files` 回传产物清单
 （编译器据此生成链接脚本）；链接仍由 CLI 调 `cc` 完成。协议细节见 [cli.md](cli.md)「后端插件协议」。

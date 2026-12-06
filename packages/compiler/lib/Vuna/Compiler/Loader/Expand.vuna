@@ -23,7 +23,7 @@ module Vuna.Compiler.Loader.Expand where
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Rn
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Reserved

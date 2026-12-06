@@ -11,12 +11,12 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Base.Data.Nat as Nat
 import Vuna.Compiler.Loader.Layers
-import Vuna.Compiler.Base.Diagnostics.Loader
+import Vuna.Compiler.Base.ErrorCatalog.Load
 import Vuna.Compiler.Loader.Expand
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Loc
-import Vuna.Compiler.Base.Diagnostics.Warning
-import Vuna.Compiler.Base.Diagnostics.Rn
+import Vuna.Compiler.Base.ErrorCatalog.Usage
+import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast

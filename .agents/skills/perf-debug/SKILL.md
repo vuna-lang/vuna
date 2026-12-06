@@ -153,7 +153,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
       真实包每模块几十项时收益低——改前先量折叠点。
    6. **「集合成员」却用了线性扫描**：`memName x used` / `memList x members` 出现在
       「对每个元素各查一次」的循环里就是 n²，即使它看着像一次比较。已修两处都属于这类：
-      `Base.Diagnostics.Sink.dedupeWarnings`（`containsDiag` 对新诊断逐个线性扫历史；
+      `Base.Diagnostic.Dedupe.dedupeWarnings`（`containsDiag` 对新诊断逐个线性扫历史；
       16000 条未使用告警探针里占 ~3 s）与 `Driver.Dt.warnUnusedDefsGo`（逐 def `memName`
       查 `used`）。改法统一：入口 `HashMap.ofNames` / 键表**一次建表**，逐项 `member`。
       **注意键必须与既有等价关系等价**（`dedupeWarnings` 的键 = 码 + 消息 + 严重度 +

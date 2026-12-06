@@ -18,7 +18,7 @@ module Vuna.Compiler.Lowering.Program where
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.Loc as Loc
 import Vuna.Compiler.Base.CompilerObs
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Core.Term

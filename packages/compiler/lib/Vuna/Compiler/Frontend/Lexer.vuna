@@ -20,7 +20,7 @@ import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Frontend
+import Vuna.Compiler.Base.ErrorCatalog.LexParse
 import Vuna.Compiler.Frontend.Budget
 
 -- 模板字面量的片段：文本块或插值洞（洞内 token 列表）。
