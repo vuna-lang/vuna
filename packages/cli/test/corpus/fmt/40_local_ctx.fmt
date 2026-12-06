@@ -1,0 +1,18 @@
+import Prelude
+
+-- 局部签名的 class 约束前缀：ctx 与类型之间是 ` => `，与顶层签名同一渲染。
+helper : Int -> String
+helper n = go n ++ go "x"
+  where
+    go : Eq a => a -> String
+    go x = if x == x then "same" else "diff"
+
+render : String
+render =
+  let
+    pairTag : Show a, Eq a => a -> String
+    pairTag x = if x == x then show x else "?"
+  in pairTag 1
+
+main : String
+main = helper 1 ++ "/" ++ render

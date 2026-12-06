@@ -1,0 +1,13 @@
+-- 负例：`Member` 约束只支持顶层签名；局部签名里报 TC_ConstraintNotDict。
+import Prelude
+import Base.Effect.Core
+
+f : Int
+f =
+  let
+    g : Member n Unit r => Int
+    g = 0
+  in g
+
+main : Int
+main = f
