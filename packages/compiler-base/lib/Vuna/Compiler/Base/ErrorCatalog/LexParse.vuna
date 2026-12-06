@@ -52,19 +52,19 @@ export module Base.Log as Log
 -- ---------------------------------------------------------------
 -- LX_：词法诊断
 -- ---------------------------------------------------------------
-export data LexDiag(..) : Nat -> Type where
-  UnterminatedBlockComment : LexDiag 0
-  UnterminatedString : LexDiag 0
+export data LexError(..) : Nat -> Type where
+  UnterminatedBlockComment : LexError 0
+  UnterminatedString : LexError 0
   -- 模板字符串的插值洞没有闭合（缺 `}`）。
-  UnterminatedInterpolation : LexDiag 0
-  UnknownEscape : LexDiag 0
-  UnexpectedCharacter : LexDiag 0
+  UnterminatedInterpolation : LexError 0
+  UnknownEscape : LexError 0
+  UnexpectedCharacter : LexError 0
   -- 十进制字面量超出 63 位可表示范围（OCaml int 上界）。词法期直接报错，
   -- 不再按 `acc * 10 + d` 静默回绕。
-  IntLiteralOutOfRange : LexDiag 0
+  IntLiteralOutOfRange : LexError 0
 
 -- ---------------------------------------------------------------
--- 码集：与 `LexDiag` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `LexError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data LexCode : Type where
@@ -83,7 +83,7 @@ lexCodeText : LexCode -> String
 lexCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-lexCodeOf : {n : Nat} -> LexDiag n -> LexCode
+lexCodeOf : {n : Nat} -> LexError n -> LexCode
 lexCodeOf UnterminatedBlockComment = LX_UnterminatedBlockComment
 lexCodeOf UnterminatedString = LX_UnterminatedString
 lexCodeOf UnterminatedInterpolation = LX_UnterminatedInterpolation
@@ -92,7 +92,7 @@ lexCodeOf UnexpectedCharacter = LX_UnexpectedCharacter
 lexCodeOf IntLiteralOutOfRange = LX_IntLiteralOutOfRange
 
 -- | 诊断码派生：lexCode。
-export lexCode : {n : Nat} -> LexDiag n -> String
+export lexCode : {n : Nat} -> LexError n -> String
 lexCode e = lexCodeText (lexCodeOf e)
 
 -- ---------------------------------------------------------------
@@ -119,74 +119,74 @@ lexDesc LX_IntLiteralOutOfRange = "整数字面量超出范围"
 -- ---------------------------------------------------------------
 -- PS_：语法诊断
 -- ---------------------------------------------------------------
-export data PsDiag(..) : Nat -> Type where
+export data PsError(..) : Nat -> Type where
   -- arity 0
-  CaseAltNotIndented : PsDiag 0
-  CaseNeedsAlternative : PsDiag 0
-  DoBlockMustEndWithExpr : PsDiag 0
-  DoBlockNeedsStatement : PsDiag 0
-  DoStatementNotIndented : PsDiag 0
-  ExpectedCommaOrBracket : PsDiag 0
-  ExpectedEndOfInput : PsDiag 0
-  ExpectedEndOfExpr : PsDiag 0
-  ExpectedExportItem : PsDiag 0
-  ExpectedExpression : PsDiag 0
-  ExpectedIdentifier : PsDiag 0
-  ExpectedInstanceMethod : PsDiag 0
-  ExpectedLetBinding : PsDiag 0
-  ExpectedPattern : PsDiag 0
-  ExpectedRecordFieldPattern : PsDiag 0
-  ExpectedTopLevelDecl : PsDiag 0
+  CaseAltNotIndented : PsError 0
+  CaseNeedsAlternative : PsError 0
+  DoBlockMustEndWithExpr : PsError 0
+  DoBlockNeedsStatement : PsError 0
+  DoStatementNotIndented : PsError 0
+  ExpectedCommaOrBracket : PsError 0
+  ExpectedEndOfInput : PsError 0
+  ExpectedEndOfExpr : PsError 0
+  ExpectedExportItem : PsError 0
+  ExpectedExpression : PsError 0
+  ExpectedIdentifier : PsError 0
+  ExpectedInstanceMethod : PsError 0
+  ExpectedLetBinding : PsError 0
+  ExpectedPattern : PsError 0
+  ExpectedRecordFieldPattern : PsError 0
+  ExpectedTopLevelDecl : PsError 0
   -- 同一绑定作用域内重复的模式绑定名直接拒绝（不实现相等约束）。
   -- | 同一绑定作用域内出现重复的模式绑定名（非线性格），当前不支持。
-  RepeatedPatternBinder : PsDiag 0
+  RepeatedPatternBinder : PsError 0
   -- 模板字符串的两个语法边界（空洞 / 模式里带洞）。
-  TemplateHoleEmpty : PsDiag 0
-  TemplateInPattern : PsDiag 0
-  ExprNotIndented : PsDiag 0
-  LetBindingNotIndented : PsDiag 0
-  PiBinderNameNotSimple : PsDiag 0
-  UnexpectedEndOfInput : PsDiag 0
-  UnexpectedIndentAfterCaseAlt : PsDiag 0
-  UnexpectedIndentInData : PsDiag 0
-  UnexpectedIndentInDo : PsDiag 0
-  UnexpectedIndentInInstance : PsDiag 0
-  UnexpectedIndentInRecord : PsDiag 0
-  UnexpectedIndentInClass : PsDiag 0
+  TemplateHoleEmpty : PsError 0
+  TemplateInPattern : PsError 0
+  ExprNotIndented : PsError 0
+  LetBindingNotIndented : PsError 0
+  PiBinderNameNotSimple : PsError 0
+  UnexpectedEndOfInput : PsError 0
+  UnexpectedIndentAfterCaseAlt : PsError 0
+  UnexpectedIndentInData : PsError 0
+  UnexpectedIndentInDo : PsError 0
+  UnexpectedIndentInInstance : PsError 0
+  UnexpectedIndentInRecord : PsError 0
+  UnexpectedIndentInClass : PsError 0
   -- `let` / `where` 共用绑定块，缩进越界用统一诊断。
-  UnexpectedIndentInBinding : PsDiag 0
+  UnexpectedIndentInBinding : PsError 0
   -- `infix*` 声明的优先级必须是 0–9 的十进制字面量。
-  ExpectedFixityLevel : PsDiag 0
-  FixityLevelRange : PsDiag 0
+  ExpectedFixityLevel : PsError 0
+  FixityLevelRange : PsError 0
   -- `C a => τ` 的约束语法只允许在顶层签名上；其它签名位置给明确诊断。
-  ConstraintUnsupportedHere : PsDiag 0
+  ConstraintUnsupportedHere : PsError 0
   -- `handle` 语法的块与子句错误。
-  HandleClauseNeedsCtor : PsDiag 0
-  HandleClauseNotIndented : PsDiag 0
-  HandleNeedsOpClause : PsDiag 0
-  HandleReturnMisplaced : PsDiag 0
+  HandleClauseNeedsCtor : PsError 0
+  HandleClauseNotIndented : PsError 0
+  HandleNeedsOpClause : PsError 0
+  HandleReturnMisplaced : PsError 0
   -- arity 2
-  HandleContinuationNameMismatch : String -> String -> PsDiag 2
+  HandleContinuationNameMismatch : String -> String -> PsError 2
   -- arity 1（绑定块签名诊断；let/where 共用同一套码名，消息文案是通用
   -- "binding signature"）
-  WhereSigBeforeClause : String -> PsDiag 1
-  WhereSigDuplicate : String -> PsDiag 1
-  WhereSigMultiClause : String -> PsDiag 1
-  WhereSigNoDef : String -> PsDiag 1
+  WhereSigBeforeClause : String -> PsError 1
+  WhereSigDuplicate : String -> PsError 1
+  WhereSigMultiClause : String -> PsError 1
+  WhereSigNoDef : String -> PsError 1
   -- arity 1
-  ExpectedDeclAtColumn : String -> PsDiag 1
-  ExpectedToken : String -> PsDiag 1
+  ExpectedDeclAtColumn : String -> PsError 1
+  ExpectedToken : String -> PsError 1
   -- 顶层同名子句必须构成一个连续块（块内只允许空行 / 注释）。
-  ClauseNotAdjacent : String -> PsDiag 1
+  ClauseNotAdjacent : String -> PsError 1
   -- 零参定义只能有一条子句：第二条及以后永远不可达。
-  DefinitionDuplicate : String -> PsDiag 1
+  DefinitionDuplicate : String -> PsError 1
   -- 子句被前面的同名子句完全覆盖（语法蕴含）。
-  ClauseShadowed : String -> PsDiag 1
+  ClauseShadowed : String -> PsError 1
   -- 元组元素个数超过闭合 arity 集合的上界。
-  TupleTooManyElements : String -> PsDiag 1
+  TupleTooManyElements : String -> PsError 1
 
 -- ---------------------------------------------------------------
--- 码集：与 `PsDiag` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `PsError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data PsCode : Type where
@@ -247,7 +247,7 @@ psCodeText : PsCode -> String
 psCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-psCodeOf : {n : Nat} -> PsDiag n -> PsCode
+psCodeOf : {n : Nat} -> PsError n -> PsCode
 psCodeOf CaseAltNotIndented = PS_CaseAltNotIndented
 psCodeOf CaseNeedsAlternative = PS_CaseNeedsAlternative
 psCodeOf DoBlockMustEndWithExpr = PS_DoBlockMustEndWithExpr
@@ -298,7 +298,7 @@ psCodeOf (ClauseShadowed _) = PS_ClauseShadowed
 psCodeOf (TupleTooManyElements _) = PS_TupleTooManyElements
 
 -- | 诊断码派生：psCode。
-export psCode : {n : Nat} -> PsDiag n -> String
+export psCode : {n : Nat} -> PsError n -> String
 psCode e = psCodeText (psCodeOf e)
 
 -- ---------------------------------------------------------------
@@ -445,24 +445,24 @@ psAll = map (\c => PsEntry (psCodeText c) (psTemplate c) (psDesc c)) allPsDiagCo
 -- `Loader.Flatten` 的 parse 入口经 `withSpanFileIfEmpty` 注入），语法错误用当前 token
 -- 的 span。这里只有带位置的出口。
 -- ---------------------------------------------------------------
-export lexMsg : {n : Nat} -> LexDiag n -> Vec.Vec n String -> Diagnostic
+export lexMsg : {n : Nat} -> LexError n -> Vec.Vec n String -> Diagnostic
 lexMsg e args =
   let
     c = lexCodeOf e
   in mkDiag SevError PhLex CatSyntax (lexCodeText c) (diagBody (lexTemplate c) args)
 
-export psMsg : {n : Nat} -> PsDiag n -> Vec.Vec n String -> Diagnostic
+export psMsg : {n : Nat} -> PsError n -> Vec.Vec n String -> Diagnostic
 psMsg e args =
   let
     c = psCodeOf e
   in mkDiag SevError PhParse CatSyntax (psCodeText c) (diagBody (psTemplate c) args)
 
 -- | 带位置的词法诊断：span 的 `file` 可以为空（由入口注入）。
-export lexErrAt : Span -> {n : Nat} -> LexDiag n -> Vec.Vec n String -> Check a
+export lexErrAt : Span -> {n : Nat} -> LexError n -> Vec.Vec n String -> Check a
 lexErrAt sp e args = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (lexMsg e args))
 
 -- | 带位置的语法诊断。
-export psErrAt : Span -> {n : Nat} -> PsDiag n -> Vec.Vec n String -> Check a
+export psErrAt : Span -> {n : Nat} -> PsError n -> Vec.Vec n String -> Check a
 psErrAt sp e args =
   case e of
     ExpectedToken s =>
@@ -471,13 +471,13 @@ psErrAt sp e args =
     _ => ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (psMsg e args))
 
 -- | 零元词法诊断（带位置）。
-export lexErr0At : Span -> LexDiag 0 -> Check a
+export lexErr0At : Span -> LexError 0 -> Check a
 lexErr0At sp e = lexErrAt sp e []
 
 -- | 零元语法诊断（带位置）。
-export psErr0At : Span -> PsDiag 0 -> Check a
+export psErr0At : Span -> PsError 0 -> Check a
 psErr0At sp e = psErrAt sp e []
 
 -- | 一元语法诊断（带位置，实参填 `<0>`）。
-export psErr1At : Span -> PsDiag 1 -> String -> Check a
+export psErr1At : Span -> PsError 1 -> String -> Check a
 psErr1At sp e a0 = psErrAt sp e [a0]

@@ -294,7 +294,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   模式矩阵按 `Zero` / `Succ` 视图消费，与手写构造子模式落同一个矩阵，穷尽性、
   可达性与匹配顺序都不变（见 [type-system.md](type-system.md)）。
 - **可修复判据**：链单行；被替换行无 `--` / `{-` / tab / CR；切片走字节偏移并用末 token
-  补全、剥离**紧邻**的成对括号（`TcErr (Succ Zero)` → `TcErr 1`、`f (Succ Zero)` →
+  补全、剥离**紧邻**的成对括号（`TcError (Succ Zero)` → `TcError 1`、`f (Succ Zero)` →
   `f 1`、`x@(Succ Zero)` → `x@1`）。
 - **不可修复形态仍报告**（跨行、含注释 / tab），`--fix` 不写文件并在输出标
   ` (not auto-fixable)`。

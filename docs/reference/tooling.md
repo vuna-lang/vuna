@@ -146,7 +146,7 @@ $ vuna search --type "a -> a"
 （给下层错误加上下文，如 `in \`<def>\`: <inner>`、`json: <inner>`）、**工具链 CLI 错误**
 （`no such symbol` / `file not found` / `json: ...` 等，不属编译器诊断）。
 
-**真源是域枚举**：`Base.ErrorCatalog.Elab` / `Base.ErrorCatalog.Codegen` 的 `TcErr` / `CgErr` 是 `Nat` 索引
+**真源是域枚举**：`Base.ErrorCatalog.Elab` / `Base.ErrorCatalog.Codegen` 的 `TcError` / `CgError` 是 `Nat` 索引
 族（构造子 payload 是诊断的实际值），**arity 由类型索引在编译期锁定**；每个域另有闭合码枚举
 （`TcCode` / `CgCode` …，`deriving (Show, Enumerate)`，构造子名就是码文本），模板与说明按码
 穷尽匹配，`tcAll` / `cgAll` 由 `allValues` 推导。报错点统一用 `tcErr0/1/2`、`cgErr0/1`、

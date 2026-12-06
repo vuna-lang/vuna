@@ -493,7 +493,7 @@ solveDictCtxs globals ctx fuel ec sp (cv :: rest) acc =
     ErrC d => if instOutOfFuelDiag d then CtxOutOfFuel else CtxUnsolvable
     OkC (t, ec1) => solveDictCtxs globals ctx fuel ec1 sp rest ((t, RigOmega) :: acc)
 
--- 实例搜索用诊断码表达「深度预算耗尽」（code 的唯一真源是 `TcErr` 的 `tcCode`）。
+-- 实例搜索用诊断码表达「深度预算耗尽」（code 的唯一真源是 `TcError` 的 `tcCode`）。
 -- 候选 ctx 求解靠它把耗尽与「这条 ctx 没有实例」区分开，不另造一套耗尽标记。
 instOutOfFuelDiag : Diagnostic -> Bool
 instOutOfFuelDiag d = d.diagCode == tcCode (InstanceSearchExhausted "")

@@ -18,15 +18,15 @@ import Vuna.Compiler.Frontend.Parser.State
 -- 诊断位置：parser 的每条诊断都带当前 token 的 span（EOF 退到最后消费位置）。
 -- 位置必须在**产生点**给出：此处集中两个 helper，避免 `psErrAt (tokSpan st)` 铺满全文。
 -- ---------------------------------------------------------------
-ps0 : PState -> PsDiag 0 -> Check a
+ps0 : PState -> PsError 0 -> Check a
 ps0 st e = psErr0At (tokSpan st) e
 
-ps1 : PState -> PsDiag 1 -> String -> Check a
+ps1 : PState -> PsError 1 -> String -> Check a
 ps1 st e a0 = psErr1At (tokSpan st) e a0
 
 -- 恢复期诊断的**值**出口：`ps0` / `ps1` 直接短路成 `ErrC`，恢复路径要把同一形状的
 -- 诊断并进已收集的列表，所以单独构造（位置口径与 `ps0` 一致：当前 token 的 span）。
-psDiagAt : PState -> {n : Nat} -> PsDiag n -> Vec.Vec n String -> Diagnostic
+psDiagAt : PState -> {n : Nat} -> PsError n -> Vec.Vec n String -> Diagnostic
 psDiagAt st e args = withLabel (Label (Just (tokSpan st)) "" LabelPrimary Nothing) (psMsg e args)
 
 -- 解析收尾处仍有剩余 token 的诊断（与 `ps0 st ExpectedEndOfInput` 同一形状；恢复期

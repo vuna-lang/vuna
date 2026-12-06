@@ -447,21 +447,21 @@ withUseSpans (sp :: rest) d = withUseSpans rest (withField (FieldSpan "use" sp) 
 -- 这里只做「构造 Diagnostic + 追加进 Ec」。本模块被 Case / Dt 复用（同一份状态语义）。
 -- ---------------------------------------------------------------
 -- | 在 span 上发一条 warning，追加进显式状态 `Ec`，返回更新后的 Ec。
-warnAt : Ec -> Span -> {n : Nat} -> WarnErr n -> Vec.Vec n String -> Ec
+warnAt : Ec -> Span -> {n : Nat} -> WarnError n -> Vec.Vec n String -> Ec
 warnAt ec sp e args = ecAddWarning ec (warnDiagAt sp e args)
 
 -- | arity 0 的 warning。
-export warnAt0 : Ec -> Span -> WarnErr 0 -> Ec
+export warnAt0 : Ec -> Span -> WarnError 0 -> Ec
 warnAt0 ec sp e = warnAt ec sp e []
 
 -- | arity 1 的 warning。
-export warnAt1 : Ec -> Span -> WarnErr 1 -> String -> Ec
+export warnAt1 : Ec -> Span -> WarnError 1 -> String -> Ec
 warnAt1 ec sp e a0 = warnAt ec sp e [a0]
 
 -- | 带后处理（如附加 suggestion）的 arity-1 warning。
-export warnAt1Mod : Ec -> (Diagnostic -> Diagnostic) -> Span -> WarnErr 1 -> String -> Ec
+export warnAt1Mod : Ec -> (Diagnostic -> Diagnostic) -> Span -> WarnError 1 -> String -> Ec
 warnAt1Mod ec f sp e a0 = ecAddWarning ec (warnDiagAtMod f sp e [a0])
 
 -- | 带后处理（如附加 suggestion）的 arity-0 warning。
-export warnAt0Mod : Ec -> (Diagnostic -> Diagnostic) -> Span -> WarnErr 0 -> Ec
+export warnAt0Mod : Ec -> (Diagnostic -> Diagnostic) -> Span -> WarnError 0 -> Ec
 warnAt0Mod ec f sp e = ecAddWarning ec (warnDiagAtMod f sp e [])
