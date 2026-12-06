@@ -99,7 +99,27 @@ appendBuiltinClosureMods mode roots pkgs mods =
           do
             let baseNames = map closureModName (filter (\m => closureModPkg m == "vuna-base") mods)
             extras <- builtinClosureMods mode pe root baseNames builtinModuleSources
-            pure (append mods extras)
+            let
+              final = append mods extras
+              dups = builtinDupNames final
+              _ =
+                if length dups > 0 then
+                  log! "warn" "closure-builtin-dup=${String.join "," dups}"
+                else
+                  0
+            pure final
+
+-- | 内建模块在闭包里出现多次时返回名字（回归：lib/ 与 app/ 根各注入一次）。
+builtinDupNames : List ClosureMod -> List String
+builtinDupNames mods =
+  let
+    names = map closureModName mods
+  in filter (\n => countModName n names > 1) builtinModuleNames
+
+-- | 内部：名字在列表里出现的次数。
+countModName : String -> List String -> Int
+countModName _ [] = 0
+countModName name (x :: rest) = (if x == name then 1 else 0) + countModName name rest
 
 -- | 闭包里的本包 `lib/` 根：内建模块的虚拟路径挂在这里，与旧的磁盘源文件路径一致。
 baseRootOf : List Root -> Maybe Root
