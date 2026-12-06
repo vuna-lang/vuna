@@ -16,7 +16,7 @@ export cases : List Case
 cases = caseFailures "direct-effect" problems
 
 problems : List String
-problems = append lowerableProblems rejectProblems
+problems = append (append lowerableProblems abortProblems) (append namedProblems rejectProblems)
 
 -- ---------------------------------------------------------------
 -- 可 lower 的最小程序
@@ -76,6 +76,46 @@ lowerableProblems =
         (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Base.Effect.Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))
 
 -- ---------------------------------------------------------------
+-- abort：clause 一次都不 resume
+-- ---------------------------------------------------------------
+abortClause : Ir
+abortClause = IrLam [opBinder, kBinder] (Just IrTyInt) (IrInt 42)
+
+abortCall : Ir
+abortCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortClause, IrGlobal "comp"]
+
+abortDef : IrDef
+abortDef = IrDef "main" 0 [] (Just IrTyInt) abortCall False False Nothing
+
+abortLowered : Maybe (List IrDef)
+abortLowered = lowerFromSeeds ["main"] [abortDef, compDef]
+
+abortProblems : List String
+abortProblems =
+  case abortLowered of
+    Nothing => ["abort: expected Just"]
+    Just ds =>
+      append
+        (problem "abort-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (problem "abort-no-resume" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)))
+
+-- abort 的 opH 返回 Eff（answer row）仍不能走 direct。
+abortEffClause : Ir
+abortEffClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) (IrInt 42)
+
+abortEffCall : Ir
+abortEffCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortEffClause, IrGlobal "comp"]
+
+abortEffDef : IrDef
+abortEffDef = IrDef "main" 0 [] (Just IrTyInt) abortEffCall False False Nothing
+
+-- ---------------------------------------------------------------
 -- 回退形状
 -- ---------------------------------------------------------------
 nonTailClause : Ir
@@ -110,6 +150,18 @@ namedClauseDefs =
     compDef
   ]
 
+namedLowered : Maybe (List IrDef)
+namedLowered = lowerFromSeeds ["main"] namedClauseDefs
+
+namedProblems : List String
+namedProblems =
+  case namedLowered of
+    Nothing => ["named-clause: expected Just"]
+    Just ds =>
+      append
+        (problem "named-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (append (problem "named-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (problem "named-clone" (anyDef (mentions 1000 (MGlobal "clause@dclause")) ds)))
+
 selfDef : IrDef
 selfDef =
   IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtEffectSelf) [IrInt 0]) False False Nothing
@@ -122,7 +174,7 @@ rejectProblems : List String
 rejectProblems =
   append
     (problem "non-tail" (isNothing (lowerFromSeeds ["main"] [nonTailDef, compDef])))
-    (append (problem "named-clause" (isNothing (lowerFromSeeds ["main"] namedClauseDefs))) (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (problem "cleanup" (isNothing (lowerFromSeeds ["main"] [cleanupDef])))))
+    (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (append (problem "cleanup" (isNothing (lowerFromSeeds ["main"] [cleanupDef]))) (problem "abort-eff" (isNothing (lowerFromSeeds ["main"] [abortEffDef, compDef])))))
 
 -- ---------------------------------------------------------------
 -- 小工具
