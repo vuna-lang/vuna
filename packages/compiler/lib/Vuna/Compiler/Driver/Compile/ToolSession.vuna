@@ -12,7 +12,7 @@ module Vuna.Compiler.Driver.Compile.ToolSession where
 import Base.Container.HashMap as HashMap
 import Base.Data.Maybe as Maybe
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Base.Walk

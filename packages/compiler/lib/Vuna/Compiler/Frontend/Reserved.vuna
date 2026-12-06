@@ -5,7 +5,7 @@
 module Vuna.Compiler.Frontend.Reserved where
 
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Hash as Hash
 import Vuna.Compiler.Base.TupleArity
 

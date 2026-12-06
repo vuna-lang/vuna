@@ -4,7 +4,7 @@ module Vuna.Compiler.Elab.Types where
 -- 等精化结果、Ec 环境与 Ctx 局部上下文、以及「上下文环境求值 / 索引精化代入」的基础设施。
 -- 数据定义只在这里（叶子模块），其余模块只做模式匹配与访问器调用。
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Base.Container.Queue as Queue
 import Base.Data.List as List

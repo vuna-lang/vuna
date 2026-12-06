@@ -8,7 +8,7 @@
 -- 退出码：收到响应 0；连接失败（宿主异常，运行时报 `net: connect: ...`）或响应不完整 2。
 module Vuna.Repl.Client where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Json.Frame
 import Base.Container.MutBuffer as MutBuffer
 import Base.Effect.MutOp

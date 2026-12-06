@@ -15,7 +15,7 @@ module Vuna.Compiler.Frontend.AstView where
 -- 嵌套节点的载荷（表达式 / 模式 / 绑定 / 分支 / do 语句等）不参与文件级投影，
 -- 它们留给需要「源码位置 → 语法位置」的消费者（LSP / 宏展开）。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Cst
 

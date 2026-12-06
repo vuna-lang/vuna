@@ -9,7 +9,7 @@ module Vuna.Compiler.Base.ErrorCatalog.Elab where
 -- `allValues` 生成，新增错误构造子若没接上码/模板/说明就**编译失败**。
 --
 -- 约定：符号语义稳定、只增不删；一个码只承载一种语义；占位符 `<k>` 每个只出现一次。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec

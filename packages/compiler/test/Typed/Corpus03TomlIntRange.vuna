@@ -7,7 +7,7 @@ import Test.Env
 import Test.Expect
 -- TOML 整数按 `maxIntLiteral` 判界：越界报 `PKG_TomlSyntax`，不再静默回绕。
 import Prelude
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Toml
 
 maxOk : Bool

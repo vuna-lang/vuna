@@ -2,7 +2,7 @@
 module Typed.ClosureAlgebra where
 
 import Base
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Loader.ClosureGraph
 import Test.Case
 import Test.Kit

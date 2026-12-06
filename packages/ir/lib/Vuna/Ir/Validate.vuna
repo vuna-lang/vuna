@@ -15,7 +15,7 @@ import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Codegen
 
 -- | 单元级校验：定义名唯一、分组自洽（每个依赖要么在更早的组、要么在同组）、
@@ -25,9 +25,9 @@ validateUnit shared u =
   let
     defs = concatMap irGroupDefs u.irUnitGroups
     nameTbl = HashMap.ofNames (map irDefName defs)
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (checkUniqueDefNames defs)
-    (\_ => Vuna.Compiler.Base.Common.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Vuna.Compiler.Base.Common.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Vuna.Compiler.Base.Common.bind (checkScopedUnit u) (\_ => Vuna.Compiler.Base.Common.bind (validateTyDecls u.irUnitTyDecls) (\_ => checkBinderTys shared u.irUnitTyDecls defs)))))
+    (\_ => Vuna.Compiler.Base.Check.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Vuna.Compiler.Base.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Vuna.Compiler.Base.Check.bind (checkScopedUnit u) (\_ => Vuna.Compiler.Base.Check.bind (validateTyDecls u.irUnitTyDecls) (\_ => checkBinderTys shared u.irUnitTyDecls defs)))))
 
 -- 依赖可见性：组内成员可以互引；跨组引用只能指向已经产出的组。
 checkGroupOrder : List IrGroup -> HashMap String Bool -> Check Int
@@ -138,13 +138,13 @@ firstUnsupported target ((sym, _) :: rest) =
 checkBinderTys : IrShared -> List IrTyDecl -> List IrDef -> Check Int
 checkBinderTys shared decls [] = OkC 0
 checkBinderTys shared decls (d :: rest) =
-  Vuna.Compiler.Base.Common.bind (checkDefTy decls (irDefName d) (irDefTy d)) (
+  Vuna.Compiler.Base.Check.bind (checkDefTy decls (irDefName d) (irDefTy d)) (
       \_ =>
-        Vuna.Compiler.Base.Common.bind (checkDefArityVsSig d) (
+        Vuna.Compiler.Base.Check.bind (checkDefArityVsSig d) (
             \_ =>
               case irDefBody d of
                 Nothing => checkBinderTys shared decls rest
-                Just body => Vuna.Compiler.Base.Common.bind (checkBinderTysWork shared (8 * irSize body + 64) decls [body]) (\_ => checkBinderTys shared decls rest)
+                Just body => Vuna.Compiler.Base.Check.bind (checkBinderTysWork shared (8 * irSize body + 64) decls [body]) (\_ => checkBinderTys shared decls rest)
           )
     )
 
@@ -187,45 +187,45 @@ checkBinderTysWork shared fuel decls work =
   else
     case work of
       [] => OkC 0
-      ir :: rest => Vuna.Compiler.Base.Common.bind (checkNodeBinderTys shared decls ir) (\_ => checkBinderTysWork shared (fuel - 1) decls (append (irChildren ir) rest))
+      ir :: rest => Vuna.Compiler.Base.Check.bind (checkNodeBinderTys shared decls ir) (\_ => checkBinderTysWork shared (fuel - 1) decls (append (irChildren ir) rest))
 
 checkNodeBinderTys : IrShared -> List IrTyDecl -> Ir -> Check Int
 checkNodeBinderTys shared decls (IrLam bs resultTy _) =
   if anyErasedBinder bs then
     icInternal "IR lambda carries an erased binder placeholder"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (checkBinderTysOf decls bs)
       (\_ => checkNodeTy decls "lambda" resultTy)
 checkNodeBinderTys shared decls (IrLet bs scrut body) = checkBinderTysOf decls bs
 checkNodeBinderTys shared decls (IrCase caseTy resultTy _ alts) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkNodeTy decls "case scrutinee" caseTy)
-    (\_ => Vuna.Compiler.Base.Common.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
+    (\_ => Vuna.Compiler.Base.Check.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
 checkNodeBinderTys shared decls (IrApp appTy _ _) = checkAppTy decls appTy
 checkNodeBinderTys shared decls (IrCtor family ctor tys args) =
   checkCtorTys shared decls family ctor tys (listLength args)
 checkNodeBinderTys shared decls (IrProj _ _ _ resTy) = checkNodeTy decls "projection" resTy
 checkNodeBinderTys shared decls (IrRecUpd _ _ _ resTy) = checkNodeTy decls "update" resTy
 checkNodeBinderTys shared decls (IrNatCase scrut fresh zero succ catch) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkAltBinderTysM decls zero)
-    (\_ => Vuna.Compiler.Base.Common.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
+    (\_ => Vuna.Compiler.Base.Check.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
 checkNodeBinderTys shared decls (IrCast from to _) =
-  Vuna.Compiler.Base.Common.bind (checkIrTyM decls from) (\_ => checkIrTyM decls to)
+  Vuna.Compiler.Base.Check.bind (checkIrTyM decls from) (\_ => checkIrTyM decls to)
 checkNodeBinderTys shared decls (IrTail inner) = checkNodeBinderTys shared decls inner
 checkNodeBinderTys shared decls _ = OkC 0
 
 checkAppTy : List IrTyDecl -> Maybe (IrTy, IrTy) -> Check Int
 checkAppTy decls Nothing = icInternal "IR application has an empty runtime type slot"
 checkAppTy decls (Just p) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTyArity decls (firstOf p))
     (\_ => checkTyArity decls (secondOf p))
 
 checkCtorTys : IrShared -> List IrTyDecl -> String -> String -> Maybe (List IrTy) -> Int -> Check Int
 checkCtorTys shared decls family ctor tys nargs =
-  Vuna.Compiler.Base.Common.bind (checkTyArityListM decls tys) (
+  Vuna.Compiler.Base.Check.bind (checkTyArityListM decls tys) (
       \_ =>
         let
           typeArityOk =
@@ -276,7 +276,7 @@ anyErasedBinder (b :: rest) = if b.irBinderErased then True else anyErasedBinder
 
 checkBinderTysOf : List IrTyDecl -> List IrBinder -> Check Int
 checkBinderTysOf decls bs =
-  Vuna.Compiler.Base.Common.bind (checkBinderIds bs) (\_ => checkBinderTysList decls bs)
+  Vuna.Compiler.Base.Check.bind (checkBinderIds bs) (\_ => checkBinderTysList decls bs)
 
 -- 运行时 binder 必须有稳定 id，且同一 telescope 内不重复（擦除占位共享 0）。
 checkBinderIds : List IrBinder -> Check Int
@@ -306,12 +306,12 @@ checkBinderTysList decls (b :: rest) =
   else
     case b.irBinderTy of
       Nothing => checkBinderTysList decls rest
-      Just ty => Vuna.Compiler.Base.Common.bind (checkTyArity decls ty) (\_ => checkBinderTysList decls rest)
+      Just ty => Vuna.Compiler.Base.Check.bind (checkTyArity decls ty) (\_ => checkBinderTysList decls rest)
 
 checkAltBinderTys : List IrTyDecl -> List IrAlt -> Check Int
 checkAltBinderTys decls [] = OkC 0
 checkAltBinderTys decls (alt :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkBinderTysOf decls (irAltBindersOf alt))
     (\_ => checkAltBinderTys decls rest)
 
@@ -340,7 +340,7 @@ checkTyArityIn decls slots IrTyOpaque = OkC 0
 checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyFun d c) =
-  Vuna.Compiler.Base.Common.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
+  Vuna.Compiler.Base.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
 checkTyArityIn decls slots (IrTyData fam args) =
   case tyDeclArityOf decls fam of
     Just n =>
@@ -357,7 +357,7 @@ checkTyArityList decls tys = checkTyArityListIn decls Nothing tys
 checkTyArityListIn : List IrTyDecl -> Maybe Int -> List IrTy -> Check Int
 checkTyArityListIn decls slots [] = OkC 0
 checkTyArityListIn decls slots (t :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTyArityIn decls slots t)
     (\_ => checkTyArityListIn decls slots rest)
 
@@ -369,7 +369,7 @@ validateTyDecls decls = validateTyDeclsGo decls decls
 validateTyDeclsGo : List IrTyDecl -> List IrTyDecl -> Check Int
 validateTyDeclsGo all [] = OkC 0
 validateTyDeclsGo all (d :: rest) =
-  Vuna.Compiler.Base.Common.bind (checkDeclSlots all d) (\_ => validateTyDeclsGo all rest)
+  Vuna.Compiler.Base.Check.bind (checkDeclSlots all d) (\_ => validateTyDeclsGo all rest)
 
 checkDeclSlots : List IrTyDecl -> IrTyDecl -> Check Int
 checkDeclSlots all (IrVariantDecl name n ctors) = checkDeclCtorSlots all name n ctors
@@ -379,7 +379,7 @@ checkDeclSlots all (IrUnboxedDecl name n ty) = checkTyArityIn all (Just n) ty
 checkDeclCtorSlots : List IrTyDecl -> String -> Int -> List (String, List IrTy) -> Check Int
 checkDeclCtorSlots all name n [] = OkC 0
 checkDeclCtorSlots all name n ((ctor, tys) :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkTyArityListIn all (Just n) tys)
     (\_ => checkDeclCtorSlots all name n rest)
 
@@ -412,7 +412,7 @@ checkScopedUnit u = checkScopedDefs (concatMap irGroupDefs u.irUnitGroups)
 -- 指向语法作用域内的 binder。不查运行时符号契约（CPS / 机器符号不在契约里）。
 export validateScopedDefs : List IrDef -> Check Int
 validateScopedDefs defs =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (Vuna.Ir.Analysis.checkUniqueDefNames defs)
     (\_ => checkScopedDefs defs)
 
@@ -422,7 +422,7 @@ checkScopedDefs (d :: rest) =
   case irDefBody d of
     Nothing => checkScopedDefs rest
     Just body =>
-      Vuna.Compiler.Base.Common.bind
+      Vuna.Compiler.Base.Check.bind
         (checkScopedWork (scopedFuelOf body + 1) [([], body)])
         (\_ => checkScopedDefs rest)
 

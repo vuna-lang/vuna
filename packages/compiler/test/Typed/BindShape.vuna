@@ -4,7 +4,7 @@
 module Typed.BindShape where
 
 import Base
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Term.Impl
 import Test.Case

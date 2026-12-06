@@ -9,7 +9,7 @@ module Vuna.Compiler.Base.Diagnostic.Codec where
 --
 -- 位置路径的规范化（绝对 → 包相对）在 `Driver.Compile` 的存储边界做，本模块只编码
 -- 值本身；因此同一份内容在不同 checkout 下编码一致。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Encoding
 import Base.Data.List as List
 import Base.Data.Nat as Nat

@@ -12,7 +12,7 @@ module Vuna.Compiler.Driver.Dt.ElabStart where
 --   2. **摘要里的擦除位残 meta 已冻结成负编号**（`Driver/Cache.freezeCachedProgram`，
 --      写模块状态时完成）：负号与 fresh 编号（从 0 起）天然不相交，读侧直接合并，不做
 --      任何重编号。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types

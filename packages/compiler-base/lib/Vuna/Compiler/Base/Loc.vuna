@@ -3,9 +3,9 @@ module Vuna.Compiler.Base.Loc where
 
 -- 位置/路径层。
 --
--- 分层原因：`Diagnostic` 需要 `Span` 构造诊断，`Common` 需要 `Diagnostic` 提供
--- 结构化 `Result`；若 `Span` 与 `Result` 同处 `Common` 就会成环。这里只保留与错误
--- 通道无关的纯数据与路径/近似名工具，供 `Diagnostic` 与 `Common` 共用。
+-- 分层原因：`Diagnostic` 需要 `Span` 构造诊断，`Check` 需要 `Diagnostic` 提供
+-- 结构化 `Result`；若 `Span` 与 `Result` 同处 `Check` 就会成环。这里只保留与错误
+-- 通道无关的纯数据与路径/近似名工具，供 `Diagnostic` 与 `Check` 共用。
 --
 -- 位置约定：行、列均从 1 开始；列 = UTF-8 字节（与 lexer 的 `advanceChar` 一致）。
 -- LSP 的 UTF-16 换算只在 LSP 适配器做。

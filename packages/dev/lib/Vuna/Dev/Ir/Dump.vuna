@@ -3,7 +3,7 @@ module Vuna.Dev.Ir.Dump where
 -- `vuna-dev ir dump`：检查 + lowering 后输出确定性 IR 调试文本。
 -- 只服务工具链/调试，不写产物；属于 cli 包（`Vuna.Cli.*`），不进 seed。
 import Base.Effect.CoreApi as EffTypes
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Target.Ocaml.Decl
 import Vuna.Target.Ocaml.Render
 import Vuna.Target.Ocaml.Term

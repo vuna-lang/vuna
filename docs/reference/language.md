@@ -410,7 +410,7 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   export class Show a(..) where
     show : a -> String
 
-  export module Vuna.Compiler.Base.Common       -- 导入 + 整模块重导出
+  export module Vuna.Compiler.Base.Check       -- 导入 + 整模块重导出
   export import B (x, T(..))              -- 选择性重导出
   export module Base.Container.HashMap              -- 导入 + 平铺重导出 Base.Container.HashMap 的全部导出项
   export module Base.Container.HashMap as HashMap   -- 导入 + 只导出命名空间路径 HashMap（A.HashMap.* / A.Base.HashMap.*）

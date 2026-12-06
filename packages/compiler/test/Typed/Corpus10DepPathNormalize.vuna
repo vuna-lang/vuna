@@ -9,7 +9,7 @@ import Test.Expect
 -- `resolveManifestPath` 与 `Pkg.joinPath` 拼接同一套规则。`./`、`a/../b`、尾 `/` 等不同
 -- 拼写必须落到同一个字符串——缓存键 / 身份 / 循环检测都按字符串比较。
 import Prelude
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Manifest
 
 bit : Bool -> Int

@@ -9,7 +9,7 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
 import Vuna.Toolchain.Err
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.MacroMap
 import Vuna.Compiler.Frontend.Parser

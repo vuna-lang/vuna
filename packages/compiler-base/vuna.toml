@@ -12,7 +12,7 @@ vuna-base = "../base"
 modules = [
   "Vuna.Compiler.Base.Encoding",
   "Vuna.Compiler.Base.Capabilities",
-  "Vuna.Compiler.Base.Common",
+  "Vuna.Compiler.Base.Check",
   "Vuna.Compiler.Base.Diagnostic",
   "Vuna.Compiler.Base.Diagnostic.Codec",
   "Vuna.Compiler.Base.Diagnostic.Render",

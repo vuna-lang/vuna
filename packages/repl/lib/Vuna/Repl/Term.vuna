@@ -11,7 +11,7 @@ module Vuna.Repl.Term where
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

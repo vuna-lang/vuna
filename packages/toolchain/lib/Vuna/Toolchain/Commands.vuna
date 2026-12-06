@@ -10,7 +10,7 @@ module Vuna.Toolchain.Commands where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Plugin.Command
 import Base.Data.List as List
 import Base.Data.String as String

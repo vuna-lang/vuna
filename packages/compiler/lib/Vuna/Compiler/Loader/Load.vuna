@@ -13,7 +13,7 @@ import Base.Data.Nat as Nat
 import Vuna.Compiler.Loader.Layers
 import Vuna.Compiler.Base.ErrorCatalog.Load
 import Vuna.Compiler.Loader.Expand
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
@@ -357,11 +357,11 @@ ownOrImportedTypeRef tbl prefix decls imports name =
   case findOwnData name decls of
     Just (dname, ctorNames) => OkC (Just (ExportRef "type" (mangle prefix dname) ""))
     Nothing =>
-      Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
+      Vuna.Compiler.Base.Check.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
           \pairs =>
             case pairs of
               [] => OkC Nothing
-              _ => Vuna.Compiler.Base.Common.bind (unifyEntryPairs prefix "type" name pairs) (\p => OkC (Just (ExportRef "type" (secondOf p).target "")))
+              _ => Vuna.Compiler.Base.Check.bind (unifyEntryPairs prefix "type" name pairs) (\p => OkC (Just (ExportRef "type" (secondOf p).target "")))
         )
 
 ownOrImportedValueRef : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
@@ -379,12 +379,12 @@ ownOrImportedValueRef2 tbl prefix decls imports name =
     [e] => OkC (Just (ExportRef "ctor" e.target e.parent))
     _ :: _ :: _ => rnNoLoc1 (AmbiguousConstructorExport name) name
     [] =>
-      Vuna.Compiler.Base.Common.bind (modulesExportingValueIn tbl (openModuleNames imports) name) (
+      Vuna.Compiler.Base.Check.bind (modulesExportingValueIn tbl (openModuleNames imports) name) (
           \pairs =>
             case pairs of
               [] => OkC Nothing
               _ =>
-                Vuna.Compiler.Base.Common.bind (unifyEntryPairs prefix "name" name pairs) (
+                Vuna.Compiler.Base.Check.bind (unifyEntryPairs prefix "name" name pairs) (
                     \p =>
                       let
                         e = secondOf p
@@ -424,9 +424,9 @@ bareEntries decls prefix name entries = append entries (ownSelectorEntries prefi
 exportBare : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
 exportBare tbl prefix decls imports name sp =
   if not (containsDot name) then
-    Vuna.Compiler.Base.Common.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
+    Vuna.Compiler.Base.Check.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
         \tr =>
-          Vuna.Compiler.Base.Common.bind (ownOrImportedValueRef tbl prefix decls imports name) (
+          Vuna.Compiler.Base.Check.bind (ownOrImportedValueRef tbl prefix decls imports name) (
               \vr =>
                 case tr of
                   Nothing =>
@@ -440,7 +440,7 @@ exportBare tbl prefix decls imports name sp =
             )
       )
   else
-    Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports (prefixOfName name)) (\m => exportSelective tbl prefix m (lastSeg name) name sp)
+    Vuna.Compiler.Base.Check.bind (resolveImportPrefix imports (prefixOfName name)) (\m => exportSelective tbl prefix m (lastSeg name) name sp)
 
 renameExportEntry : String -> ExportEntry -> ExportEntry
 renameExportEntry public e =
@@ -453,7 +453,7 @@ renameTypeEntry public e =
 -- | 从指定模块按短名选择性导出：同名多 target 的条目全部保留，使用点再判定。
 exportSelective : HashMap String Module -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
 exportSelective tbl _prefix m base name sp =
-  Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
+  Vuna.Compiler.Base.Check.bind (exportsOfIn tbl m) (
       \es =>
         let
           values = map (renameExportEntry base) (findExportValues es base)
@@ -472,24 +472,24 @@ exportTypeAll tbl prefix decls imports name sp =
     case ownTypeEntries decls prefix decls name of
       Just entries => OkC entries
       Nothing =>
-        Vuna.Compiler.Base.Common.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
+        Vuna.Compiler.Base.Check.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
             \pairs =>
               case pairs of
                 [] => rnAt1 sp (CannotExportUnknownName name) name
                 _ =>
-                  Vuna.Compiler.Base.Common.bind (unifyEntryPairs prefix "type" name pairs) (
+                  Vuna.Compiler.Base.Check.bind (unifyEntryPairs prefix "type" name pairs) (
                       \p =>
                         let
                           m = firstOf p
                         in let
                           tgt = (secondOf p).target
-                        in Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
+                        in Vuna.Compiler.Base.Check.bind (exportsOfIn tbl m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
                     )
           )
   else
-    Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports (prefixOfName name)) (
+    Vuna.Compiler.Base.Check.bind (resolveImportPrefix imports (prefixOfName name)) (
         \m =>
-          Vuna.Compiler.Base.Common.bind (exportsOfIn tbl m) (
+          Vuna.Compiler.Base.Check.bind (exportsOfIn tbl m) (
               \es =>
                 let
                   base = lastSeg name
@@ -535,9 +535,9 @@ joinCommaNames (x :: rest) = "${x}, ${joinCommaNames rest}"
 
 exportItemEntries : HashMap String Module -> String -> List Decl -> List Import -> ExportItem -> Check (List ExportEntry)
 exportItemEntries tbl prefix decls imports (XModule name sp) =
-  Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports name) (\m => exportsOfIn tbl m)
+  Vuna.Compiler.Base.Check.bind (resolveImportPrefix imports name) (\m => exportsOfIn tbl m)
 exportItemEntries tbl prefix decls imports (XNamespace name alias sp) =
-  Vuna.Compiler.Base.Common.bind (resolveImportPrefix imports name) (
+  Vuna.Compiler.Base.Check.bind (resolveImportPrefix imports name) (
       \m =>
         case alias of
           Nothing => exportsOfIn tbl m
@@ -546,7 +546,7 @@ exportItemEntries tbl prefix decls imports (XNamespace name alias sp) =
 exportItemEntries tbl prefix decls imports (XTypeAll name sp) =
   exportTypeAll tbl prefix decls imports name (nodeRefSpan sp)
 exportItemEntries tbl prefix decls imports (XTypeSome name members sp) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (exportTypeAll tbl prefix decls imports name (nodeRefSpan sp))
     (\es => OkC (filterExportMembers members es))
 exportItemEntries tbl prefix decls imports (XBare name sp) =
@@ -585,7 +585,7 @@ explicitExports modules prefix decls imports [] = OkC []
 explicitExports modules prefix decls imports items =
   let
     tbl = moduleTblOf modules
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (exportItemsAll tbl prefix decls imports items)
     (\es => OkC (dedupeExportEntries es))
 
@@ -594,9 +594,9 @@ explicitExports modules prefix decls imports items =
 exportItemsAll : HashMap String Module -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
 exportItemsAll tbl prefix decls imports [] = OkC []
 exportItemsAll tbl prefix decls imports (item :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (exportItemEntries tbl prefix decls imports item)
-    (\es => Vuna.Compiler.Base.Common.bind (exportItemsAll tbl prefix decls imports rest) (\tail => OkC (append es tail)))
+    (\es => Vuna.Compiler.Base.Check.bind (exportItemsAll tbl prefix decls imports rest) (\tail => OkC (append es tail)))
 
 validateModuleHeader : String -> Maybe ModDecl -> Check (List a)
 validateModuleHeader label Nothing = OkC []
@@ -633,7 +633,7 @@ isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 -- 解析后的声明 + 自动生成的字段选择器（`Loader.Selectors` 的规则）：冲突直接让加载失败。
 withSelectors : List Decl -> Check (List Decl)
 withSelectors decls =
-  Vuna.Compiler.Base.Common.bind (selectorDecls decls) (\gen => OkC (append decls gen))
+  Vuna.Compiler.Base.Check.bind (selectorDecls decls) (\gen => OkC (append decls gen))
 
 computeExports : List Module -> String -> Maybe ModDecl -> List Import -> List Decl -> List ExportSpec -> List ExportItem -> Check (List ExportEntry)
 computeExports modules prefix hdr imports decls extraExports extraReexports =
@@ -704,7 +704,7 @@ implicitPreludeDeps importerPkg deps =
 -- 载入完成后跑一次层约束检查（`[layers]`）；未声明层的项目是零开销的空检查。
 withLayerCheck : List Root -> Project -> Check Project
 withLayerCheck roots project =
-  Vuna.Compiler.Base.Common.bind (checkProjectLayers roots project) (\_ => OkC project)
+  Vuna.Compiler.Base.Check.bind (checkProjectLayers roots project) (\_ => OkC project)
 
 withImportSpan : Import -> Diagnostic -> Diagnostic
 withImportSpan imp e =
@@ -1280,9 +1280,9 @@ resolveProjectKeeping release keep (Project decls imports implicit modules entry
     entryVisible = fixitiesVisibleFrom modules (append imports implicit) entryFixes
     -- 模块表整条解析链共用：逐模块只替换自己那一条（`resolveModuleGo`），不再重建整表。
     tbl = moduleTblOf modules
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep tbl prep modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2)))))))))
+    (\_ => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Vuna.Compiler.Base.Check.bind (resolveModulesKeep release keep tbl prep modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2)))))))))
 
 -- 宏定义期处理的结果：展开环境 + 每个模块自己的（已处理）宏声明。
 record MacroPrep where
@@ -1302,9 +1302,9 @@ prepMacros release tbl modules entryDecls entryImports entryImplicit entryFixes 
         entryNs
         (append entryImports entryImplicit)
         (tableOf entryFacts (fixitiesVisibleFrom modules (append entryImports entryImplicit) entryFixes))
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (processDecls entrySite entryMacros)
-    (\entryDefs => Vuna.Compiler.Base.Common.bind (processModuleMacros release tbl modules) (\modDefs => Vuna.Compiler.Base.Common.bind (buildTable (macroTiers modDefs modules (append entryImports entryImplicit) entryDefs)) (\entryTable => Vuna.Compiler.Base.Common.bind (buildModuleTables modDefs modules) (\moduleTables => OkC (MacroPrep (MacroEnv entryTable moduleTables) (map (\p => (firstOf p, map macroDeclOfDef (secondOf p))) modDefs))))))
+    (\entryDefs => Vuna.Compiler.Base.Check.bind (processModuleMacros release tbl modules) (\modDefs => Vuna.Compiler.Base.Check.bind (buildTable (macroTiers modDefs modules (append entryImports entryImplicit) entryDefs)) (\entryTable => Vuna.Compiler.Base.Check.bind (buildModuleTables modDefs modules) (\moduleTables => OkC (MacroPrep (MacroEnv entryTable moduleTables) (map (\p => (firstOf p, map macroDeclOfDef (secondOf p))) modDefs))))))
 
 processModuleMacros : Bool -> HashMap String Module -> List Module -> Check (List (String, List MacroDef))
 processModuleMacros release tbl modules = processModuleMacrosGo release tbl modules modules
@@ -1325,9 +1325,9 @@ processModuleMacrosGo release tbl all (m :: rest) =
         ns
         imports
         (tableOf m.moduleFixFactsOf (moduleFixitiesVisible all m))
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (processDecls site m.moduleMacrosOf)
-    (\defs => Vuna.Compiler.Base.Common.bind (processModuleMacrosGo release tbl all rest) (\rest2 => OkC ((name, defs) :: rest2)))
+    (\defs => Vuna.Compiler.Base.Check.bind (processModuleMacrosGo release tbl all rest) (\rest2 => OkC ((name, defs) :: rest2)))
 
 buildModuleTables : List (String, List MacroDef) -> List Module -> Check (List (String, MacroTable))
 buildModuleTables defs modules = buildModuleTablesGo defs modules []
@@ -1338,7 +1338,7 @@ buildModuleTablesGo defs (m :: rest) acc =
   let
     name = moduleNameOf m
     own = defsOfModule defs name
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (buildTable (macroTiers defs (m :: rest) (moduleAllImportsOf m) own))
     (\t => buildModuleTablesGo defs rest ((name, t) :: acc))
 
@@ -1366,9 +1366,9 @@ resolveModulesKeep : Bool -> List String -> HashMap String Module -> MacroPrep -
 resolveModulesKeep release keep tbl prep [] = OkC ([], [])
 resolveModulesKeep release keep tbl prep (m :: rest) =
   if memName (moduleNameOf m) keep then
-    Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
+    Vuna.Compiler.Base.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
   else
-    Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m))) (
+    Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m))) (
         \decls2 =>
           let
             name = moduleNameOf m
@@ -1376,14 +1376,14 @@ resolveModulesKeep release keep tbl prep (m :: rest) =
               case tableForSite prep.mpEnv name of
                 Just t => t
                 Nothing => emptyMacroTable
-          in Vuna.Compiler.Base.Common.bind (resolveModuleGo release tbl prep m rest (macroCallNamesOfDecls decls2) (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2))) (\p => Vuna.Compiler.Base.Common.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
+          in Vuna.Compiler.Base.Check.bind (resolveModuleGo release tbl prep m rest (macroCallNamesOfDecls decls2) (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2))) (\p => Vuna.Compiler.Base.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
       )
 
 -- | 单个模块 expand 之后的三段：命名空间建表 → 名字解析 → 未用 import 判定。
 -- `tbl` 是 `m :: rest` 的模块表；`rest` 参与模块表：解析期要看到后续模块的导出面。
 resolveModuleGo : Bool -> HashMap String Module -> MacroPrep -> Module -> List Module -> List String -> Check (List Decl) -> Check (Module, List Diagnostic)
 resolveModuleGo release tbl prep m rest macroCalls declsR =
-  Vuna.Compiler.Base.Common.bind declsR (
+  Vuna.Compiler.Base.Check.bind declsR (
       \decls3 =>
         let
           macros =
@@ -1394,7 +1394,7 @@ resolveModuleGo release tbl prep m rest macroCalls declsR =
           modules2 = m2 :: rest
           tbl2 = HashMap.insert (moduleNameOf m) m2 tbl
           ns = obsPure "vuna.resolve.ns" (\_ => namespacesOfWithTbl release tbl2 decls3 (moduleAllImportsOf m))
-        in Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Common.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleMacrosOf m) macroCalls (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
+        in Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vuna.Compiler.Base.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleMacrosOf m) macroCalls (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
     )
 
 lookupModuleMacros : List (String, List MacroDecl) -> String -> Maybe (List MacroDecl)
@@ -1446,11 +1446,11 @@ unusedImportWarningsGo : HashMap String Module -> List Module -> HashMap String 
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports [] =
   OkC []
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports (imp :: rest) =
-  Vuna.Compiler.Base.Common.bind (exportsOfIn tbl (importName imp)) (
+  Vuna.Compiler.Base.Check.bind (exportsOfIn tbl (importName imp)) (
       \es =>
         let
           used = memName (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp || anyNameIn macroCallSet (importMacroNames modules imp) || anyNameIn macroBodySet (importPublicNames modules imp)
-        in Vuna.Compiler.Base.Common.bind (unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
+        in Vuna.Compiler.Base.Check.bind (unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
     )
 
 -- | 当前检查单元里所有 import 的可见闭包里声明过的 fixity 运算符（去重前的集合源）。

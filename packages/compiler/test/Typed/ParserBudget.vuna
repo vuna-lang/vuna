@@ -7,7 +7,7 @@
 module Typed.ParserBudget where
 
 import Base
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Parser.State

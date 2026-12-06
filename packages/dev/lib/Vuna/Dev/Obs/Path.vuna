@@ -7,7 +7,7 @@
 module Vuna.Dev.Obs.Path where
 
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 
 -- | 路径最后一段：`a/b/c` → `c`，`/abs/x` → `x`，无 `/` 原样，空串 → 空串。
 export baseNameOf : String -> String

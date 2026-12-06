@@ -16,7 +16,7 @@
 -- 这些形态在仓库的 `.gitignore` 里没有出现；遇到时按字面字符处理。
 module Vuna.Compiler.Base.GitIgnore where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs

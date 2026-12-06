@@ -234,7 +234,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   的每个环都要有严格下降边；单测度位置覆盖不全时由 size-change termination 接管。
   递减要求覆盖所有调用形态：HOF 递归、`where` 绑定体里调外层函数、`Cons x (f x)` 这类
   藏在实参里的递归同样检查。HOF 只按 base 的规范模块名识别（`Base.Data.List.{map,filter,
-  concatMap,mapMaybe,foldl,foldr}`、`Base.Data.Result.traverse`、`Common.traverse`）：
+  concatMap,mapMaybe,foldl,foldr}`、`Base.Data.Result.traverse`、`Check.traverse`）：
   回调参数按容器的真子项计，折叠只有元素参数是子项、累加器不带尺寸；`\a, b =>` 与
   `\a => \b =>` 两种写法都识别，本地同名函数（如自定义 `map`）按普通调用处理。
   只把形参当函数调用、其余实参由形参拼出的转发器（`apply k x = k x`、

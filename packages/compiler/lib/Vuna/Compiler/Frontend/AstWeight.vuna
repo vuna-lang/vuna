@@ -9,7 +9,7 @@
 module Vuna.Compiler.Frontend.AstWeight where
 
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 
 weightCap : Int

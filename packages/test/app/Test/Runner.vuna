@@ -5,7 +5,7 @@
 -- 以及把包 / workspace 展开成 `Test.Source`。
 module Test.Runner where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Base.Store

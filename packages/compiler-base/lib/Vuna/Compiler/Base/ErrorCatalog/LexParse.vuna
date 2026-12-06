@@ -12,7 +12,7 @@ import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import qualified Base.Data.Vec as Vec
 import Base.Class.Enumerate
 import Base.Class.Show
-export module Vuna.Compiler.Base.Common
+export module Vuna.Compiler.Base.Check
 -- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
 -- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
 export module Base.Data.Function

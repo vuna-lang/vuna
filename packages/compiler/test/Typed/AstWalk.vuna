@@ -9,7 +9,7 @@
 module Typed.AstWalk where
 
 import Base
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Loader.Expand

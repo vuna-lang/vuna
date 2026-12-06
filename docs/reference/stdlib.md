@@ -1,7 +1,7 @@
 # 标准库（vuna-base）
 
 标准库是独立成员包 `vuna-base`（模块 `Base.*`，模块根 `packages/base/lib/`）。编译器是它的第一个
-用户：`packages/compiler/lib/Vuna/Compiler/Base/Common.vuna` 只是门面（整模块重导出 `Base.Data.Tuple.Ops` /
+用户：`packages/compiler-base/lib/Vuna/Compiler/Base/Check.vuna` 只是门面（整模块重导出 `Base.Data.Tuple.Ops` /
 `Base.Data.Bool` / `Base.Data.List` / `Base.Data.Maybe` / `Base.Data.Result` / `Base.Data.String` + 保留编译器的
 `Pos` / `Span`、模块路径与诊断工具），编译器不再私自重复定义 `Maybe` / `List` 等类型。
 包名 `vuna-base` 与模块命名空间 `Base.*` 是两回事（包名 ≠ 模块名）。

@@ -26,7 +26,7 @@ import Base.Data.Maybe as Maybe
 import Base.Class.Ord as Ord
 import Base.Data.Sort as Sort
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Read
 import Vuna.Dev.Obs.Types

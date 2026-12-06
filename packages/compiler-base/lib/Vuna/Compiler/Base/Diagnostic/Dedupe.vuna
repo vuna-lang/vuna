@@ -12,7 +12,7 @@ module Vuna.Compiler.Base.Diagnostic.Dedupe where
 -- 扫历史是 O(n²)：`UN_UnusedDefinition` 一次几千条时尾部 ~830 ms）。键必须与 `sameDiag`
 -- 等价：码 + 消息 + 严重度 + **全部 label 的 span 序列**（其余字段（建议/备注）不参与）。
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Data.List as List
 
 -- | 严重度的键标签（与 `Diagnostic.sameSeverity` 的等价类一一对应）。

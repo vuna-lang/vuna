@@ -6,7 +6,7 @@ module Vuna.Compiler.Elab.InstName where
 -- 纯函数、无状态；Class 与 Driver 共用 `instanceName`（显示）/ `instanceSymbol`（符号）/ `derivedInstName`。
 import Vuna.Compiler.Base.Encoding
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Frontend.Canonical.Ast

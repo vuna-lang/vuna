@@ -4,7 +4,7 @@
 -- 走同一条解析/精化路径，导出跟随 record 类型。
 module Vuna.Compiler.Loader.Selectors where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Base.ErrorCatalog.Resolve
 import Vuna.Compiler.Frontend.Ast
@@ -49,7 +49,7 @@ fieldNameSelected all r fieldName =
 -- | 生成一个模块的字段选择器声明（顺序 = 声明顺序 × 字段顺序，逐字节稳定）。
 export selectorDecls : List Decl -> Check (List Decl)
 selectorDecls decls =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkDataSelectors decls)
     (\_ => checkClaims (selectorRecords decls) (topLevelNames decls))
 
@@ -146,9 +146,9 @@ checkClaims recs topNames = checkClaimsGo recs recs topNames
 checkClaimsGo : List SelectorRecord -> List SelectorRecord -> List String -> Check (List Decl)
 checkClaimsGo all [] topNames = OkC []
 checkClaimsGo all (r :: rest) topNames =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkRecordClaims all r topNames)
-    (\ds => Vuna.Compiler.Base.Common.bind (checkClaimsGo all rest topNames) (\more => OkC (append ds more)))
+    (\ds => Vuna.Compiler.Base.Check.bind (checkClaimsGo all rest topNames) (\more => OkC (append ds more)))
 
 checkRecordClaims : List SelectorRecord -> SelectorRecord -> List String -> Check (List Decl)
 checkRecordClaims all r topNames =
@@ -160,9 +160,9 @@ checkRecordClaims all r topNames =
 checkFieldClaims : List SelectorRecord -> SelectorRecord -> List Field -> List String -> Check (List Decl)
 checkFieldClaims all r [] topNames = OkC []
 checkFieldClaims all r (f :: rest) topNames =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (checkOneField all r f topNames)
-    (\ds => Vuna.Compiler.Base.Common.bind (checkFieldClaims all r rest topNames) (\more => OkC (append ds more)))
+    (\ds => Vuna.Compiler.Base.Check.bind (checkFieldClaims all r rest topNames) (\more => OkC (append ds more)))
 
 checkOneField : List SelectorRecord -> SelectorRecord -> Field -> List String -> Check (List Decl)
 checkOneField all r f topNames =

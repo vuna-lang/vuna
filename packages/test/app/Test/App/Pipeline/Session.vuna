@@ -20,7 +20,7 @@ module Test.App.Pipeline.Session where
 
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Driver.Dt.SessionCache
 import Vuna.Compiler.Driver.Dt.Eval
 import Vuna.Compiler.Base.Diagnostic

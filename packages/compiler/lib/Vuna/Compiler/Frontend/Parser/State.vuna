@@ -3,7 +3,7 @@ module Vuna.Compiler.Frontend.Parser.State where
 -- Vuna.Compiler.Frontend.Parser.State：parser 的状态类型（PState）与 token/游标
 -- 辅助（lookahead、advance、span、fuel、infix 表、token 分类）。解析规则留在
 -- `Parser.vuna`；拆出本模块是为满足 `checks/data/context.budget` 的 max_module_lines。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Budget
 import Vuna.Compiler.Frontend.Cst
@@ -154,7 +154,7 @@ withExtent kind toSem st k =
     nid = st.nextNodeId
     next = if st.subStream then nid - 1 else nid + 1
     opened = openNodeState st kind nid next
-  in Vuna.Compiler.Base.Common.step (k opened) (
+  in Vuna.Compiler.Base.Check.step (k opened) (
       \v, st1 =>
         case st.eventMode of
           EvFull => OkC (v, closeWithSem nid (toSem v) st1)
@@ -517,7 +517,7 @@ layoutAtOrBelow st col =
 --   与 `withExtent` 一致，不需要补恢复。
 export withLayout : Layout -> PState -> (PState -> Check (a, PState)) -> Check (a, PState)
 withLayout frame st k =
-  Vuna.Compiler.Base.Common.step
+  Vuna.Compiler.Base.Check.step
     (k { st | layoutStackOf = frame :: st.layoutStackOf })
     (\v, st1 => OkC (v, { st1 | layoutStackOf = st.layoutStackOf }))
 

@@ -23,7 +23,7 @@
 -- 名）、`deriving (...)` 与 fixity 别名不改；带 `'` 的名字会被 `tokenAtCursor` 截断。
 module Vuna.Lsp.Rename where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser

@@ -2,7 +2,7 @@
 --
 -- 遍历骨架在 [Vuna.Compiler.Base.Walk]：`.gitignore` 生效（`result-*` / `.direnv` 等
 -- 生成物由仓库规则排除），本模块只提供 `skipGenerated` 名单与后缀谓词。
--- 路径拆分（`splitPath` / `baseName`）在 `Vuna.Compiler.Base.Common`，供编译器驱动与工具共用。
+-- 路径拆分（`splitPath` / `baseName`）在 `Vuna.Compiler.Base.Check`，供编译器驱动与工具共用。
 --
 -- 内建 `fsIsDirectory` 对**不存在的路径**会抛异常（直接终止进程），所以任何来自用户输入的
 -- 路径都必须先用 [Vuna.Toolkit.SourceScan.pathExistsDir] 判存在，不要直接调用 `fsIsDirectory`。
@@ -13,7 +13,7 @@ module Vuna.Toolkit.SourceScan where
 
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.SkipDir
 import Vuna.Compiler.Base.Walk
 

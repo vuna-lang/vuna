@@ -1,7 +1,7 @@
 -- | 检索结果的数据模型：`SearchHit` 是 `vuna search` 的一条命中，文本与 JSON 输出都从它渲染。
 module Vuna.Toolchain.Search.Types where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 
 -- | 一条检索命中：符号身份、位置、得分与命中来源。`hitScore` 为 0 的条目表示未匹配，
 -- 调用方在排序前过滤掉；`hitMatch` 是给人看的来源标签（`name` / `doc` / `name+doc`，

@@ -31,7 +31,7 @@ import Vuna.Compiler.Frontend.Canonical.Ast
 import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Core.Canonical
 import Vuna.Compiler.Elab.Canonical
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Base.Store
 import Base.Data.Sort as Sort
@@ -232,9 +232,9 @@ preparedForModule m = moduleTerminationContext (moduleDeclsOf m)
 preparedStates : List (String, String) -> List ModuleState -> List (Module, ModuleState) -> Check (List ModuleState)
 preparedStates tbl clean [] = OkC []
 preparedStates tbl clean ((m, mi) :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (preparedForModule m)
-    (\prep => Vuna.Compiler.Base.Common.bind (preparedStates tbl clean rest) (\tail => OkC (setPrepared prep (finishState tbl clean m mi) :: tail)))
+    (\prep => Vuna.Compiler.Base.Check.bind (preparedStates tbl clean rest) (\tail => OkC (setPrepared prep (finishState tbl clean m mi) :: tail)))
 
 setPrepared : List Decl -> ModuleState -> ModuleState
 setPrepared prepared mi =
@@ -681,7 +681,7 @@ statesGo pkg parts prog sources knownDeps clean norm modules =
     built = map (\m => (m, mkStateBase rigs pkg parts prog sources clean norm m)) modules
     hashes = map (\p => (msNameOf (secondOf p), msIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (preparedStates fullTbl clean built)
     (\ifaces => OkC (ifaces, fullTbl))
 
@@ -775,7 +775,7 @@ stateOfPackage pkg sources knownDeps inherited clean modules entryDecls prog nor
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog
     ourNames = map moduleNameOf ourModules
-  in Vuna.Compiler.Base.Common.bind
+  in Vuna.Compiler.Base.Check.bind
     (statesGo pkg parts prog sources knownDeps clean norm ourModules)
     (\res => coverageResult oi ourNames inherited (firstOf res) prog)
 
@@ -835,7 +835,7 @@ stateOfModule pkg si knownDeps inherited clean modules prog norm name =
         mi0 = mkStateBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
         tbl = append knownDeps (map (\x => (msNameOf x, msIfaceHashOf x)) (append clean [mi0]))
         mi = finishState tbl [] m mi0
-      in Vuna.Compiler.Base.Common.bind (preparedForModule m) (
+      in Vuna.Compiler.Base.Check.bind (preparedForModule m) (
           \prep =>
             let
               miP = setPrepared prep mi

@@ -4,7 +4,7 @@
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
 module Vuna.Toolkit.EffectExec where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Base.Store
 import Vuna.Compiler.Driver.Compile

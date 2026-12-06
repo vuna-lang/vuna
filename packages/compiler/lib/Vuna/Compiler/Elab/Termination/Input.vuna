@@ -21,7 +21,7 @@ module Vuna.Compiler.Elab.Termination.Input where
 
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.NatView

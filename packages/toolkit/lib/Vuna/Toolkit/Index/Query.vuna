@@ -3,7 +3,7 @@
 -- 影响面直接读 [Vuna.Toolkit.Index.Scan] 预先算好的 refs 反向边，不重新解析源码；本模块全是纯函数。
 module Vuna.Toolkit.Index.Query where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Toolkit.Index.Types
 
 -- ---------------------------------------------------------------

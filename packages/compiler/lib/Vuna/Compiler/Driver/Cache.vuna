@@ -14,7 +14,7 @@ module Vuna.Compiler.Driver.Cache where
 -- 字段都是「本包自己的声明」：datas（kind + 构造子类型）、defs（type + body，body 是
 -- delta 展开的唯一来源）、globals（签名面）、insts（tele / 约束 / 头）、classes。
 -- 依赖闭包由调用方逐包读取并在 `depStartOf` 去重合并。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Encoding
 import Vuna.Compiler.Base.Hash
 import Vuna.Compiler.Core.Canonical

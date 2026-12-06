@@ -12,7 +12,7 @@
 -- 返回空数组，编辑器继续用 TextMate 语法；列换算按 LSP 要求走 UTF-16。
 module Vuna.Lsp.Semantic where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Cst
 import Vuna.Compiler.Frontend.Parser

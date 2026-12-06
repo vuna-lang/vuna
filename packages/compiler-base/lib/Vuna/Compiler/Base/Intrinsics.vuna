@@ -17,7 +17,7 @@ module Vuna.Compiler.Base.Intrinsics where
 --   - Bool / List / Nat 是 base 的普通 data，身份 = 完整限定名
 --     `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`（见 `Loader`/`Codegen` 的常量）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.RuntimeSym
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap

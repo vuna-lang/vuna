@@ -36,7 +36,7 @@ import Vuna.Compiler.Base.ErrorCatalog.Package
 import Vuna.Compiler.Base.ErrorCatalog.Usage
 import Vuna.Compiler.Base.ErrorCatalog.LexParse
 import Vuna.Compiler.Base.ErrorCatalog.Load
-export module Vuna.Compiler.Base.Common
+export module Vuna.Compiler.Base.Check
 -- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
 -- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
 export module Base.Data.Function

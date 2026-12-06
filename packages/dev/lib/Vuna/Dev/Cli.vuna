@@ -15,7 +15,7 @@ import Vuna.Dev.Commands as DevSpec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Dev.Ir.Dump
 import Vuna.Dev.Macro
 import Vuna.Compiler.Frontend.Packages.Pkg

@@ -6,7 +6,7 @@ module Typed.MetaSubstScope where
 
 import Base
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Test.Case

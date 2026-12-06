@@ -18,7 +18,7 @@ module Vuna.Compiler.Driver.Compile.IfaceStore where
 -- 读侧一律「读到即自证」：帧头不符 / 解码失败都当作缺失，调用方回退全量；写侧按内容
 -- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
 import Vuna.Compiler.Base.Encoding
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Base.Loc
 import Vuna.Compiler.Base.Store

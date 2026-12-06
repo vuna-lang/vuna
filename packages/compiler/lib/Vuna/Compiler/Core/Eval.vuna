@@ -8,7 +8,7 @@ module Vuna.Compiler.Core.Eval where
 --
 -- 定义性相等（beta + delta + eta）在 Vuna.Compiler.Core.Conv；本模块是它的下游依赖。
 -- 依赖 Core.Term 的表示层与纯数据操作。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.NatView

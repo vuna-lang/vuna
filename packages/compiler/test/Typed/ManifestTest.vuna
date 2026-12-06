@@ -1,7 +1,7 @@
 -- | 包 manifest 的 `[test.family.*]` 是工具配置：编译器只放行，不校验 family 语义。
 module Typed.ManifestTest where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Manifest
 import Base
 import Base.Effect.Core

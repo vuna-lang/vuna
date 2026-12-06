@@ -6,7 +6,7 @@ module Vuna.Compiler.Driver.Dt.Repl where
 -- `Materialize` / `ElabStart` / `Aux`），不 import `Vuna.Compiler.Driver.Dt`。
 -- `Dt` 的表达式求值入口（`dtEvalExpr*`）从这里取 `replProgram*`，REPL 与 LSP 直接
 -- 调用本模块的 `dtInferDefTypes` / `dtBindingTypes` / `dtGoals*` / `dtElabSourceTolerant`。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
@@ -81,11 +81,11 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
       case cachedDecls of
         Just c => OkC c.auxCacheDecls
         Nothing => OkC (concatMap msPreparedOf ifaces)
-  in Vuna.Compiler.Base.Common.bind prepared (
+  in Vuna.Compiler.Base.Check.bind prepared (
       \preparedAux =>
-        Vuna.Compiler.Base.Common.bind (splitReplExpr sourceDecls) (
+        Vuna.Compiler.Base.Check.bind (splitReplExpr sourceDecls) (
             \p =>
-              Vuna.Compiler.Base.Common.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (firstOf p)) (
+              Vuna.Compiler.Base.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (firstOf p)) (
                   \prog =>
                     let
                       depDatas = concatMap cachedDatas deps
@@ -213,9 +213,9 @@ inferEachType (t :: rest) prog ec taken =
   case findDtDef t (dtProgDefs prog) of
     Nothing => err ("自动签名：精化结果里找不到定义 " ++ t)
     Just def =>
-      Vuna.Compiler.Base.Common.bind
+      Vuna.Compiler.Base.Check.bind
         (generalizeSignature (zonkTerm ec 0 (dtDefType def)) taken)
-        (\sigText => Vuna.Compiler.Base.Common.bind (inferEachType rest prog ec taken) (\more => OkC ((::) (t, sigText) more)))
+        (\sigText => Vuna.Compiler.Base.Check.bind (inferEachType rest prog ec taken) (\more => OkC ((::) (t, sigText) more)))
 
 findDtDef : String -> List DtDef -> Maybe DtDef
 findDtDef name [] = Nothing

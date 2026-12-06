@@ -25,7 +25,7 @@
 -- workspace/symbol：Index 过滤（上限 200）。
 module Vuna.Lsp.Query where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Walk
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Loader.Fixity

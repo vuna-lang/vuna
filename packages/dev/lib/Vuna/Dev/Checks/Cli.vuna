@@ -10,7 +10,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
 import Vuna.Dev.Checks.Catalog
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Thread.Par as Par
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

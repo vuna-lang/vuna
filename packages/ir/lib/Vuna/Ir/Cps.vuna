@@ -24,7 +24,7 @@ import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.PassTable
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Ir.TailMark
 import Vuna.Ir.Analysis
 

@@ -11,7 +11,7 @@
 -- （LSP）还是只关掉这个连接继续服务（REPL server）。
 module Vuna.Json.Server where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Json
 import Vuna.Json.Frame
 import Base.Effect.CoreApi as EffTypes

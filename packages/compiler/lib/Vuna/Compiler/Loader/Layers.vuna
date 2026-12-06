@@ -11,7 +11,7 @@ module Vuna.Compiler.Loader.Layers where
 --
 -- 依赖包的模块恒放行：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
 -- 入口文件（`Project.projectEntryImports`）没有模块名，不参与检查。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Base.ErrorCatalog.Load
 import Vuna.Compiler.Frontend.Ast
@@ -63,7 +63,7 @@ covered (p :: rest) name = isLayerPrefix p name || covered rest name
 importAllowed : List Layer -> List Layer -> String -> Check Bool
 importAllowed layers [] target = OkC True
 importAllowed layers (r :: rest) target =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (allowedByRow layers r)
     (\allowed => if covered allowed target then importAllowed layers rest target else OkC False)
 
@@ -101,7 +101,7 @@ checkImports allRules matched srcName srcPkg checkedPkg modules (imp :: rest) =
     -- 才可能判定（跨包/无层目标无法从名字推归属），此时仍按名字判定，不能跳过。
     Nothing =>
       if srcPkg == checkedPkg && length (matchingLayers allRules (importName imp)) > 0 then
-        Vuna.Compiler.Base.Common.bind
+        Vuna.Compiler.Base.Check.bind
           (importAllowed allRules matched (importName imp))
           (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (importName imp) (labelOf allRules srcName) (labelOf allRules (importName imp))))
       else
@@ -110,7 +110,7 @@ checkImports allRules matched srcName srcPkg checkedPkg modules (imp :: rest) =
       if modulePackageOf t /= srcPkg then
         checkImports allRules matched srcName srcPkg checkedPkg modules rest
       else
-        Vuna.Compiler.Base.Common.bind
+        Vuna.Compiler.Base.Check.bind
           (importAllowed allRules matched (moduleNameOf t))
           (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (moduleNameOf t) (labelOf allRules srcName) (labelOf allRules (moduleNameOf t))))
 

@@ -4,7 +4,7 @@ module Vuna.Compiler.Elab.Data where
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
@@ -49,14 +49,14 @@ elabCtor gl famKind fam arity famLin famLevel ec c =
         -- `EPi` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
         tyExpr2 =
           if hasFamParams tyExpr then tyExpr else prependFamParams famKind tyExpr (nodeRefSpan csp)
-      in Vuna.Compiler.Base.Common.bind (checkType gl emptyCtx ec tyExpr2) (
+      in Vuna.Compiler.Base.Check.bind (checkType gl emptyCtx ec tyExpr2) (
           \pk =>
             case pk of
               (tyTerm0, _, ec1) =>
                 let
                   tyTerm = zonkTerm ec1 0 tyTerm0
                 in case resultSpine (dropParams tyTerm) of
-                  (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Vuna.Compiler.Base.Common.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Vuna.Compiler.Base.Common.bind (checkFieldLinearity famLin fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm (Just (nodeRefSpan csp)), ec1)))
+                  (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Vuna.Compiler.Base.Check.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Vuna.Compiler.Base.Check.bind (checkFieldLinearity famLin fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm (Just (nodeRefSpan csp)), ec1)))
         )
 
 export elabCtors : List (String, Term) -> String -> Int -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
@@ -75,11 +75,11 @@ elabCtors globals fam arity famLin famLevel ec ctors =
 elabCtorsGo : List (String, Term) -> Term -> String -> Int -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
 elabCtorsGo gl famKind fam arity famLin famLevel ec [] = OkC ([], ec)
 elabCtorsGo gl famKind fam arity famLin famLevel ec (c :: rest) =
-  Vuna.Compiler.Base.Common.bind (elabCtor gl famKind fam arity famLin famLevel ec c) (
+  Vuna.Compiler.Base.Check.bind (elabCtor gl famKind fam arity famLin famLevel ec c) (
       \p =>
         case p of
           (dc, ec1) =>
-            Vuna.Compiler.Base.Common.bind (elabCtorsGo gl famKind fam arity famLin famLevel ec1 rest) (
+            Vuna.Compiler.Base.Check.bind (elabCtorsGo gl famKind fam arity famLin famLevel ec1 rest) (
                 \q =>
                   case q of
                     (dcs, ec2) => OkC ((::) dc dcs, ec2)
@@ -196,7 +196,7 @@ ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp _ = OkC ec
 
 ctorFieldSortsBinder : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> String -> String -> Span -> String -> Expr -> Expr -> Check Ec
 ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp name dom cod =
-  Vuna.Compiler.Base.Common.bind (checkType globals ctx ec dom) (
+  Vuna.Compiler.Base.Check.bind (checkType globals ctx ec dom) (
       \p =>
         case p of
           (domTerm, sort, ec1) =>
@@ -236,7 +236,7 @@ elabDataHead globals ec ds =
           if redeclareBannedName dname then
             tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
           else
-            Vuna.Compiler.Base.Common.bind (checkType globals emptyCtx ec kindExpr) (
+            Vuna.Compiler.Base.Check.bind (checkType globals emptyCtx ec kindExpr) (
                 \pk =>
                   case pk of
                     (kindTerm0, _, ec1) =>
@@ -327,7 +327,7 @@ dtFieldsOfRecordGo (f :: rest) i (TPi name implicit rig dom cod) =
   if not (recordFieldIndependent i dom) then
     icInternal "record field `${f.recordFieldName}` references a previous field"
   else
-    Vuna.Compiler.Base.Common.bind
+    Vuna.Compiler.Base.Check.bind
       (dtFieldsOfRecordGo rest (i + 1) cod)
       (\more => OkC (DtFieldMeta f.recordFieldName i (shift 0 (0 - i) dom) :: more))
 dtFieldsOfRecordGo (_ :: _) i ty =
@@ -358,11 +358,11 @@ elabDataBodies decls heads globals ec acc records =
                   in if viaField && not (dataIsNewtype dataKind) then
                     tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyNewtype
                   else
-                    Vuna.Compiler.Base.Common.bind (elabCtors globals dname arity lin famLevel ec ctors) (
+                    Vuna.Compiler.Base.Check.bind (elabCtors globals dname arity lin famLevel ec ctors) (
                         \q =>
                           case q of
                             (dctors, ec2) =>
-                              Vuna.Compiler.Base.Common.bind (dtFieldsOfRecord records dname (length tele) dctors) (
+                              Vuna.Compiler.Base.Check.bind (dtFieldsOfRecord records dname (length tele) dctors) (
                                   \fields =>
                                     let
                                       viaClasses = if viaField then derivings else []
@@ -392,13 +392,13 @@ elabDataBodies decls heads globals ec acc records =
                         (recordRetType dname params (nodeRefSpan dsp2))
                         (nodeRefSpan dsp2)
                     ctorAst = Ctor dname ctorExpr (length fields) dsp2
-                  in Vuna.Compiler.Base.Common.bind
+                  in Vuna.Compiler.Base.Check.bind
                     (elabCtors globals dname arity lin famLevel ec [ctorAst])
                     (
                       \q =>
                         case q of
                           (dctors, ec2) =>
-                            Vuna.Compiler.Base.Common.bind (dtFieldsOfRecord records dname (length tele) dctors) (
+                            Vuna.Compiler.Base.Check.bind (dtFieldsOfRecord records dname (length tele) dctors) (
                                 \fieldsMeta =>
                                   let
                                     viaClasses = if viaField then derivings else []
@@ -475,13 +475,13 @@ viaShapeOkWith dname datas fams info =
 -- records 是 `prepareDecls*` 返回的结构化字段表，写进 record 族的 DtData。
 export elabDatas : List (Decl, Span) -> List RecordMeta -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec)
 elabDatas decls records globals ec =
-  Vuna.Compiler.Base.Common.bind (elabDataHeads decls globals ec []) (
+  Vuna.Compiler.Base.Check.bind (elabDataHeads decls globals ec []) (
       \p =>
         case p of
           (heads, globals2, ec2) =>
-            Vuna.Compiler.Base.Common.bind (elabDataBodies decls heads globals2 ec2 [] records) (
+            Vuna.Compiler.Base.Check.bind (elabDataBodies decls heads globals2 ec2 [] records) (
                 \q =>
                   case q of
-                    (datas, globals3, ec3) => Vuna.Compiler.Base.Common.bind (checkViaDataDecls decls (append (ecDatas ec2) datas)) (\_ => OkC (datas, globals3, ec3))
+                    (datas, globals3, ec3) => Vuna.Compiler.Base.Check.bind (checkViaDataDecls decls (append (ecDatas ec2) datas)) (\_ => OkC (datas, globals3, ec3))
               )
     )

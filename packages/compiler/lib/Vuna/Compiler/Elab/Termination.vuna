@@ -3,7 +3,7 @@ module Vuna.Compiler.Elab.Termination where
 -- Vuna.Compiler.Elab.Termination：DT 终止性检查入口。
 -- 判据细节见 `.Measure`（size/守卫正事实/投影/关系/弱环）与 `.Scc`（size-change）。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Frontend.Ast
@@ -287,7 +287,7 @@ collectClauses (cl :: rest) comp ctors projs p caller facts acc =
 collectMeasure : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> Int -> HashMap String (List Int) -> List String -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
 collectMeasure comp defTbl ctors projs p facts [] acc = OkC acc
 collectMeasure comp defTbl ctors projs p facts (n :: rest) acc =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (collectClauses (clausesOfDefTbl n defTbl) comp ctors projs p n facts acc)
     (\acc2 => collectMeasure comp defTbl ctors projs p facts rest acc2)
 
@@ -481,7 +481,7 @@ checkSccsWith ownTbl (comp :: rest) defTbl ctors projs g factsTbl factsGiveUp =
   if anyOwnTbl ownTbl comp then
     case checkComp comp defTbl ctors projs g factsTbl of
       ErrC e => ErrC (markGaveUp comp factsGiveUp e)
-      OkC n => Vuna.Compiler.Base.Common.bind (checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp) (\m => OkC (n + m))
+      OkC n => Vuna.Compiler.Base.Check.bind (checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp) (\m => OkC (n + m))
   else
     checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp
 

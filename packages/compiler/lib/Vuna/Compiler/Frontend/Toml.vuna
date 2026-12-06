@@ -29,7 +29,7 @@ module Vuna.Compiler.Frontend.Toml where
 -- 表定义冲突（TOML 1.0 的主要规则）：重复 `[a]`、`[a]` 之后再 `[[a]]`、点键定义过的
 -- 表再 `[a]`、`[a]` 之后再 `[a.b]`（合法）等按规范处理；表数组元素内部再声明子表
 -- 这类 corner case 不支持，边界见文档。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.Package
 import Vuna.Compiler.Frontend.Lexer as Lexer
 import Base.Data.Bits as Bits

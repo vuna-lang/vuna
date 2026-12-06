@@ -11,7 +11,7 @@ module Vuna.Compiler.Frontend.MacroMap where
 -- （`synthNodeIdBase + offset`）。因此任何 AST 节点只要 `Ast.isSynthNodeRef` 成立，就能
 -- 用 `macroCallSynthId` 在调用表里找到它的来源；这正是 D115 的 source map 的两端。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
 import Vuna.Compiler.Frontend.Cst

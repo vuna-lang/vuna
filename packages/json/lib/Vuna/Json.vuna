@@ -12,7 +12,7 @@ module Vuna.Json where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Base.Data.String as String
 
 -- ---------------------------------------------------------------

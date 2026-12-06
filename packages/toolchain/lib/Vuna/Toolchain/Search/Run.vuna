@@ -9,7 +9,7 @@ import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Toolkit.Index
 import Vuna.Json
 import Vuna.Toolchain.Search.Query

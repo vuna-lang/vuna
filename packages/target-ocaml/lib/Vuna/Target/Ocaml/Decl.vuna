@@ -10,7 +10,7 @@ module Vuna.Target.Ocaml.Decl where
 -- 不消费 `DtData` / `DtDef` / `Value`：表示决策（族参数槽、keep flags、不透明字段、
 -- record 字段表、去装箱族）全部由 `Lowering` 在 IR 里定好。边界由
 -- `checks.ir-boundary` 守护。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Base.Loc as Loc
 import Base.Container.HashMap as HashMap

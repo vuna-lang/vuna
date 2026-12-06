@@ -7,7 +7,7 @@ module Vuna.Ir.PassTable where
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.CompilerObs
 import Vuna.Ir.Model
 import Vuna.Ir.Validate

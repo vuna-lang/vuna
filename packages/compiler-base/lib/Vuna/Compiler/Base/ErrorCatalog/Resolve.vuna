@@ -7,7 +7,7 @@ module Vuna.Compiler.Base.ErrorCatalog.Resolve where
 -- 不唯一」或「宏调用形状不对」，与模块图加载（LD_）和类型检查（TC_）分开。消息体与旧
 -- 实现逐字一致（旧 label 前缀由 span/上下文承载，不再拼进消息）。
 -- 宏展开错误也归入本域：展开发生在名字解析之前、同样只依赖名字与 span，足够同构。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec

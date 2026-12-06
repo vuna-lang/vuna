@@ -10,7 +10,7 @@ module Vuna.Compiler.Driver.Owner where
 -- 归属来源只有 Loader-resolved 的声明结构：声明名、`DInstance` 头（与 Elab 同一
 -- `instanceSymbol` 实现）、`DData`/`DRecord` 的 deriving 实例名、`DClass` 的方法投影名与
 -- `Dict_<class>`。推导不到的带点名字回落到「模块前缀必须是已知模块」，否则报错。
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Base.Intrinsics
 import Base.Container.HashMap as HashMap
@@ -203,7 +203,7 @@ terminationContext (d :: rest) =
 -- 不需要依赖方的 records / decls。
 export moduleTerminationContext : List Decl -> Check (List Decl)
 moduleTerminationContext decls =
-  Vuna.Compiler.Base.Common.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
+  Vuna.Compiler.Base.Check.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
 
 export record SplitMeta(..) where
   smDefOwners : List (String, String)
@@ -275,13 +275,13 @@ splitDefOwnerOf meta name =
 export nameOwnerPairsOfDefs : SplitMeta -> List DtDef -> Check (List (String, String))
 nameOwnerPairsOfDefs meta [] = OkC []
 nameOwnerPairsOfDefs meta (d :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (splitDefOwnerOf meta (dtDefName d))
-    (\o => Vuna.Compiler.Base.Common.bind (nameOwnerPairsOfDefs meta rest) (\ps => OkC ((dtDefName d, o) :: ps)))
+    (\o => Vuna.Compiler.Base.Check.bind (nameOwnerPairsOfDefs meta rest) (\ps => OkC ((dtDefName d, o) :: ps)))
 
 export nameOwnerPairsOfDatas : SplitMeta -> List DtData -> Check (List (String, String))
 nameOwnerPairsOfDatas meta [] = OkC []
 nameOwnerPairsOfDatas meta (d :: rest) =
-  Vuna.Compiler.Base.Common.bind
+  Vuna.Compiler.Base.Check.bind
     (splitDataOwnerOf meta d)
-    (\o => Vuna.Compiler.Base.Common.bind (nameOwnerPairsOfDatas meta rest) (\ps => OkC ((dtDataName d, o) :: ps)))
+    (\o => Vuna.Compiler.Base.Check.bind (nameOwnerPairsOfDatas meta rest) (\ps => OkC ((dtDataName d, o) :: ps)))

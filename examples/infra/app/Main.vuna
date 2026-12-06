@@ -8,7 +8,7 @@ import Vuna.Compiler.Frontend.Canonical.Pkg
 import Vuna.Compiler.Core.Canonical
 import Vuna.Compiler.Elab.Canonical
 import Vuna.Compiler.Base.Encoding
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Frontend.Ast

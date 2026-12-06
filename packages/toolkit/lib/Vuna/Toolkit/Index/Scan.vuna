@@ -5,7 +5,7 @@
 -- 序列化解析）保持纯函数。
 module Vuna.Toolkit.Index.Scan where
 
-import Vuna.Compiler.Base.Common
+import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.SkipDir
 import Vuna.Compiler.Base.Walk
 import Base.Data.Nat as Nat
