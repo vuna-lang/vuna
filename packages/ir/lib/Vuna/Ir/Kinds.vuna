@@ -431,6 +431,7 @@ irRtKindOfMachine RtIrMDone = RtKUnknown
 irRtKindOfMachine RtIrDPerform = RtKUnknown
 irRtKindOfMachine RtIrDHandle = RtKUnknown
 irRtKindOfMachine RtIrDResume = RtKUnknown
+irRtKindOfMachine RtIrDResumeNt = RtKUnknown
 
 -- ---------------------------------------------------------------
 -- binder / 值位置的 kind

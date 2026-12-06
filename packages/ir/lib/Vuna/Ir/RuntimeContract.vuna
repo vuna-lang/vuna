@@ -114,6 +114,7 @@ irRtTargets (RtC c) = rtSupportTargets (rtTargetSupportOf c)
 irRtTargets (RtM RtIrDPerform) = ["native"]
 irRtTargets (RtM RtIrDHandle) = ["native"]
 irRtTargets (RtM RtIrDResume) = ["native"]
+irRtTargets (RtM RtIrDResumeNt) = ["native"]
 irRtTargets (RtM _) = irRtAllTargets
 
 rtSupportTargets : RtTargetSupport -> List String

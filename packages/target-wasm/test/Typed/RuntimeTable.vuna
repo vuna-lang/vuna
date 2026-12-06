@@ -55,6 +55,7 @@ nativeOnly : IrRtSym -> Bool
 nativeOnly (RtM RtIrDPerform) = True
 nativeOnly (RtM RtIrDHandle) = True
 nativeOnly (RtM RtIrDResume) = True
+nativeOnly (RtM RtIrDResumeNt) = True
 nativeOnly _ = False
 
 arityProblems : IrRtSym -> List String
