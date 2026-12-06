@@ -408,10 +408,25 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
   名字是 `#dict<组序号>`；位置由 `Elab.Class` 的 `DictPlan` 一处给出，签名、λ 链与
   自调用点的字典实参不再各自推算索引。
 - 调用点没有新语法：类型实参由统一解出，字典实参按实例搜索填充。
-- 只支持顶层签名：`where` / `let`、`axiom`、class 方法、构造子 / 记录字段写 `=>` 报
-  `[PS_ConstraintUnsupportedHere]`（方法级约束未实现；父类约束写在 class 头）。未声明接口头报
-  `unknown class <name>`；实参个数与 class 参数个数不符报 `[TC_ConstraintNotDict]`；
-  kind 不符报 `[TC_TypeMismatch]`。
+- 同一套约束前缀也允许出现在 `where` / `let`（含 do-let）的绑定签名上：
+
+  ```vuna
+  helper : Int -> String
+  helper n = go n ++ "/" ++ go "x"
+    where
+      go : Eq a => a -> String
+      go x = if x == x then "same" else "diff"
+  ```
+
+  局部签名的自由小写名按**外层作用域之外**量化；约束生成**局部**字典
+  binder（`{_ctx<k> : Dict_C a}`，同一个位置规则与 `RigOmega`）。区别在作用域：这些字典
+  随局部函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`——外层
+  `helper` 的签名不会因为块里的 `==` 多出隐式字典参数。`Member` 约束只在顶层签名支持
+  （局部签名里报 `[TC_ConstraintNotDict]`）。
+- 仍只支持上述位置：`axiom` / `extern` / 构造子 / 记录字段 / instance 方法签名写 `=>` 报
+  `[PS_ConstraintUnsupportedHere]`（instance 方法的约束写在 instance 头，父类约束写在
+  class 头）。未声明接口头报 `unknown class <name>`；实参个数与 class 参数个数不符报
+  `[TC_ConstraintNotDict]`；kind 不符报 `[TC_TypeMismatch]`。
 
 ## 字面量转换类型类（FromString / FromInt / FromFloat）
 

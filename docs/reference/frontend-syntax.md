@@ -137,7 +137,7 @@
 | Pi binder | `(x : T) -> U` / `{x : T} -> U` | 显式 / 隐式；同一组多名字展开成嵌套 Pi（`(x y : T) ->`） | `Frontend.Parser.parsePiBinder` |
 | QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` | 0 = 擦除，1 = 线性，缺省 = ω；没有依赖 multiplicity / multiplicity 多态 | [qtt.md](qtt.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[type-system.md](type-system.md) |
-| 约束前缀 | `f : Eq a, Show a => a -> String` | 只允许顶层签名与 class 头；其它位置报 `PS_ConstraintUnsupportedHere` | [records-classes.md](records-classes.md) |
+| 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法仍报 `PS_ConstraintUnsupportedHere` | [records-classes.md](records-classes.md) |
 | `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (Named n e) r` + 隐式 `Rig0` 证明 binder | `Elab.Driver`、[native-effects.md](native-effects.md) |
 | 类型层字面量 | `Vec 3 a`、`Box "books"` | 只放行 `Int` / `String`；其它（含浮点）报 invalid type expression | [type-system.md](type-system.md) |
 | 索引族应用 | `Vec (Succ n) a` | 索引构造子按名字解析 | [type-system.md](type-system.md) |

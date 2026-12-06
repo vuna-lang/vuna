@@ -82,6 +82,9 @@ g =
   但**只有值 / 通配 / 模式绑定（`pat = expr`）可以省**——函数子句（含多子句模式匹配）
   没有签名时落成待推断的 lambda，没有可检查的期望类型，精化期报
   `[TC_LambdaNoSignature]`，因此函数子句要写完整签名；
+- 签名行可以带 class 约束前缀（`go : Eq a => a -> Bool`）：自由小写名按**外层作用域之外**
+  量化为隐式参数，约束生成**局部**字典 binder（`{_ctx<k> : Dict_C a}`），不提升到外层定义的
+  签名上；细节见 [records-classes.md](records-classes.md)；
 - 两种子句形态都支持：`pat = expr` 与函数子句 `name pats = expr`；
 - **局部多 clause 函数**：同一名字的**相邻**多条子句合并成一个局部函数（`where` 与
   `let` 都支持），参数是任意模式（构造子 / 字面量 / 记录 / 变量），匹配语义与顶层函数
@@ -178,10 +181,10 @@ M = Int
 
 ## 签名的 class 约束
 
-顶层签名可写约束前缀（`f : Eq a, Show a => a -> String`）；语义、绑定顺序、诊断与边界见
-[records-classes.md](records-classes.md)。约束只允许在顶层签名上（以及 class 头的父类前缀
-`class Functor f => Applicative f where`），其它位置写 `=>` 报
-`[PS_ConstraintUnsupportedHere]`。
+约束前缀（`f : Eq a, Show a => a -> String`）允许在：顶层签名、`where` / `let`（含 do-let）
+绑定签名、class 方法签名，以及 class 头的父类前缀（`class Functor f => Applicative f where`）。
+语义、绑定顺序、诊断与边界见 [records-classes.md](records-classes.md)。`axiom` / `extern` /
+构造子 / 记录字段 / instance 方法签名写 `=>` 仍报 `[PS_ConstraintUnsupportedHere]`。
 
 显式隐式 binder 可以写在约束之前（`{a b : Type} -> Convert a b => a -> b`）：同一
 binder 组内的多个名字展开成嵌套 Pi，解析器把这段 Pi 前缀搬到返回类型上，约束本身仍是
@@ -205,7 +208,8 @@ consolePrint s = sendCore (Named n ConsoleOp) "console" n (Print s)
   显式选（裸标识符是名字字面量）。实例名是静态的（行解或字面量），`@` 是可选的隐式实参
   覆盖，不参与位置实参。
 - `Member` 仍是 `Base.Effect.Core` 的 Type-1 data family（`Member e r`，`e` 是行条目，可为
-  `Named n e0`）；约束只允许在顶层签名。
+  `Named n e0`）；`Member` 约束只在顶层签名支持，`where` / `let` 绑定签名里报
+  `[TC_ConstraintNotDict]`。
 
 ## 源码写法惯例（现代形态）
 
@@ -213,8 +217,8 @@ vuna/base/compiler 三包源码统一按当前语言能力书写，新增/修改
 
 - **签名不写可量化的类型参数**：自由小写名由精化器量化为隐式参数（`vhead : Vec n a -> a`
   等价 `{a : Type} -> ...`）；纯索引写 `{n : Nat} ->`，子句与调用点不手写该参数；
-- **class 约束显式**：泛型函数依赖 Eq/Ord/Show 字典时在顶层签名写 `Eq a =>`，
-  不依赖 body 里 `==` 的隐式字典提升；
+- **class 约束显式**：泛型函数依赖 Eq/Ord/Show 字典时在需要字典的那一层签名写
+  `Eq a =>`（顶层或 where/let 局部函数），不依赖 body 里 `==` 的隐式字典提升；
 - **Bool 不做字面量搬运**：`if c then True else False` 写 `c`，`if c then e else False` 写
   `c && e`，`not (a == b)` 写 `a /= b`；单簇 helper 用 `Base.Data.Bool.not`；
 - **单构造器类型用 `record` + 字段访问**：需要一等函数形态时用生成的字段选择器
