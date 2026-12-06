@@ -3,8 +3,8 @@ module Vuna.Compiler.Base.ErrorCatalog.Elab where
 -- Vuna.Compiler.Base.ErrorCatalog.Elab：TC_ 域（精化 / 终止性 / 覆盖性诊断）。
 --
 -- 对外名字集合不变，门面仍是 `Vuna.Compiler.Base.ErrorCatalog`（选择性重导出，调用点零改动）。
--- arity 由 `TcErr : Nat -> Type` 的构造子索引在编译期锁定（`UnknownName : String ->
--- TcErr 1`），throw 点给 `Vec n String`——arity 拼错**编译失败**。
+-- arity 由 `TcError : Nat -> Type` 的构造子索引在编译期锁定（`UnknownName : String ->
+-- TcError 1`），throw 点给 `Vec n String`——arity 拼错**编译失败**。
 -- 码集是闭合枚举 `TcCode`（`deriving (Enumerate)`）：模板/说明按码穷尽匹配，`tcAll` 由
 -- `allValues` 生成，新增错误构造子若没接上码/模板/说明就**编译失败**。
 --
@@ -20,146 +20,146 @@ import Base.Class.Show
 -- TC_：精化 / 终止性 / 覆盖性诊断（Elab）
 -- arity = 构造子索引；String payload = 消息模板（占位符 `<0>` `<1>`…）
 -- ---------------------------------------------------------------
-export data TcErr(..) : Nat -> Type where
+export data TcError(..) : Nat -> Type where
   -- arity 0
-  BoolCaseRestriction : TcErr 0
-  CaseBranchTooFewArgs : String -> String -> TcErr 2
-  CaptureFuel : TcErr 0
-  CatchAllNotLast : TcErr 0
-  ClauseTooManyPatterns : TcErr 0
+  BoolCaseRestriction : TcError 0
+  CaseBranchTooFewArgs : String -> String -> TcError 2
+  CaptureFuel : TcError 0
+  CatchAllNotLast : TcError 0
+  ClauseTooManyPatterns : TcError 0
   -- 子句被前面的同名子句（并集）完全覆盖：永远不会被选中。
-  ClauseUnreachable : TcErr 0
-  DataKindArrows : TcErr 0
-  DefMoreParams : TcErr 0
-  DefParamsMustBeVars : TcErr 0
-  DoUnsupported : TcErr 0
-  FunctionNoClauses : TcErr 0
-  HoleNoExpectedType : TcErr 0
-  ImplicitParamKind : TcErr 0
-  ImpossibleBranchEmptyCtx : TcErr 0
-  ImpossibleBranchIndex : TcErr 0
-  IndexFuel : TcErr 0
-  InstanceHeadNotApp : TcErr 0
-  ConstraintNotDict : TcErr 0
-  InstanceMissingMethod : TcErr 0
-  OrphanInstance : TcErr 0
-  ClassNoParam : TcErr 0
-  NoInstParam : TcErr 0
-  IntStringCaseNeedsFallback : TcErr 0
-  IntStringCaseRestriction : TcErr 0
-  InvalidArrowType : TcErr 0
-  LambdaNoSignature : TcErr 0
-  LambdaTooManyParams : TcErr 0
-  NestedPatterns : TcErr 0
-  NatLiteralOutOfRange : TcErr 0
-  NotInductiveFamily : TcErr 0
-  OnlyCtorPatterns : TcErr 0
-  PatternFuel : TcErr 0
-  RecordsUnsupported : TcErr 0
-  TooManyArgs : TcErr 0
-  TypeLevelArg : TcErr 0
-  TypeMismatchCaseCount : TcErr 0
-  TypeMismatchCtorArity : TcErr 0
-  UniverseLevelNonNegative : TcErr 0
+  ClauseUnreachable : TcError 0
+  DataKindArrows : TcError 0
+  DefMoreParams : TcError 0
+  DefParamsMustBeVars : TcError 0
+  DoUnsupported : TcError 0
+  FunctionNoClauses : TcError 0
+  HoleNoExpectedType : TcError 0
+  ImplicitParamKind : TcError 0
+  ImpossibleBranchEmptyCtx : TcError 0
+  ImpossibleBranchIndex : TcError 0
+  IndexFuel : TcError 0
+  InstanceHeadNotApp : TcError 0
+  ConstraintNotDict : TcError 0
+  InstanceMissingMethod : TcError 0
+  OrphanInstance : TcError 0
+  ClassNoParam : TcError 0
+  NoInstParam : TcError 0
+  IntStringCaseNeedsFallback : TcError 0
+  IntStringCaseRestriction : TcError 0
+  InvalidArrowType : TcError 0
+  LambdaNoSignature : TcError 0
+  LambdaTooManyParams : TcError 0
+  NestedPatterns : TcError 0
+  NatLiteralOutOfRange : TcError 0
+  NotInductiveFamily : TcError 0
+  OnlyCtorPatterns : TcError 0
+  PatternFuel : TcError 0
+  RecordsUnsupported : TcError 0
+  TooManyArgs : TcError 0
+  TypeLevelArg : TcError 0
+  TypeMismatchCaseCount : TcError 0
+  TypeMismatchCtorArity : TcError 0
+  UniverseLevelNonNegative : TcError 0
   -- arity 1
-  AxiomWithDefinition : String -> TcErr 1
-  BranchTooManyArgs : String -> TcErr 1
-  CannotProveTermination : String -> TcErr 1
+  AxiomWithDefinition : String -> TcError 1
+  BranchTooManyArgs : String -> TcError 1
+  CannotProveTermination : String -> TcError 1
   -- 终止性分析的容量 / 收敛上限耗尽（不是真的证明不终止）。
-  TerminationBudgetExhausted : String -> TcErr 1
-  CannotRedefineBuiltin : String -> TcErr 1
-  CannotSolveMetavar : String -> TcErr 1
-  CannotSolveHigherOrder : String -> TcErr 1
-  CannotSolveOccurs : String -> TcErr 1
-  TypeMismatchCaseVars : String -> TcErr 1
-  DuplicateInstance : String -> TcErr 1
-  InstanceContextMissing : String -> TcErr 1
-  SuperclassNotSatisfied : String -> String -> TcErr 2
-  OverlappingInstances : String -> TcErr 1
-  DuplicateSignature : String -> TcErr 1
-  ExpectedSignature : String -> TcErr 1
-  ExpectedType : String -> TcErr 1
+  TerminationBudgetExhausted : String -> TcError 1
+  CannotRedefineBuiltin : String -> TcError 1
+  CannotSolveMetavar : String -> TcError 1
+  CannotSolveHigherOrder : String -> TcError 1
+  CannotSolveOccurs : String -> TcError 1
+  TypeMismatchCaseVars : String -> TcError 1
+  DuplicateInstance : String -> TcError 1
+  InstanceContextMissing : String -> TcError 1
+  SuperclassNotSatisfied : String -> String -> TcError 2
+  OverlappingInstances : String -> TcError 1
+  DuplicateSignature : String -> TcError 1
+  ExpectedSignature : String -> TcError 1
+  ExpectedType : String -> TcError 1
   -- extern 签名超出受限 FFI 子集（基本类型 + 简单 Array）。
-  FfiTypeUnsupported : String -> TcErr 1
-  EqRequiresEvidence : String -> TcErr 1
-  InstanceUnknownMethod : String -> TcErr 1
-  InstanceDuplicateMethod : String -> TcErr 1
-  NeedsTwoArgs : String -> TcErr 1
-  NoInstanceFound : String -> TcErr 1
+  FfiTypeUnsupported : String -> TcError 1
+  EqRequiresEvidence : String -> TcError 1
+  InstanceUnknownMethod : String -> TcError 1
+  InstanceDuplicateMethod : String -> TcError 1
+  NeedsTwoArgs : String -> TcError 1
+  NoInstanceFound : String -> TcError 1
   -- 实例搜索的递归深度 / via 链预算耗尽（不是真的缺实例）。
-  InstanceSearchExhausted : String -> TcErr 1
+  InstanceSearchExhausted : String -> TcError 1
   -- 模板字符串插值（`${e}` → `Base.Class.Interp.interp e`）找不到 `Interp`/`Show` 实例。
-  InterpNoInstance : String -> TcErr 1
-  NotExhaustive : String -> TcErr 1
-  SignatureNoDef : String -> TcErr 1
-  UnknownClass : String -> TcErr 1
-  UnknownName : String -> TcErr 1
-  UnsolvedHole : String -> TcErr 1
-  UnsolvedMetavarInfer : String -> TcErr 1
+  InterpNoInstance : String -> TcError 1
+  NotExhaustive : String -> TcError 1
+  SignatureNoDef : String -> TcError 1
+  UnknownClass : String -> TcError 1
+  UnknownName : String -> TcError 1
+  UnsolvedHole : String -> TcError 1
+  UnsolvedMetavarInfer : String -> TcError 1
   -- QTT 用量检查。
-  LinearUnused : String -> TcErr 1
-  LinearOverused : String -> TcErr 1
-  ErasedBinderUsed : String -> TcErr 1
-  MultiplicityImplicit : String -> TcErr 1
-  MultiplicityTypeDomain : String -> TcErr 1
-  LinearTypeNeedsOne : String -> TcErr 1
-  LinearValueNeedsLinearBinder : String -> TcErr 1
-  LinearTopLevel : String -> TcErr 1
-  LinearCaptureEscapes : String -> TcErr 1
-  LinearInNonLinearType : String -> TcErr 1
-  LinearFieldNeedsLinearFamily : String -> String -> TcErr 2
+  LinearUnused : String -> TcError 1
+  LinearOverused : String -> TcError 1
+  ErasedBinderUsed : String -> TcError 1
+  MultiplicityImplicit : String -> TcError 1
+  MultiplicityTypeDomain : String -> TcError 1
+  LinearTypeNeedsOne : String -> TcError 1
+  LinearValueNeedsLinearBinder : String -> TcError 1
+  LinearTopLevel : String -> TcError 1
+  LinearCaptureEscapes : String -> TcError 1
+  LinearInNonLinearType : String -> TcError 1
+  LinearFieldNeedsLinearFamily : String -> String -> TcError 2
   -- F3-1：效果运行入口仍有未处理效应（行必须为 Nil）。
-  UnhandledEffects : String -> TcErr 1
+  UnhandledEffects : String -> TcError 1
   -- F3 B：release 构建里的 debug-only 构造（assert / todo）。
-  DebugConstructInRelease : String -> TcErr 1
+  DebugConstructInRelease : String -> TcError 1
   -- D17：入口 `main` 不能带参数（结果类型拆掉动作层后是函数类型即 arity 错误）。
-  MainArity : String -> TcErr 1
+  MainArity : String -> TcError 1
   -- `perform` 找不到 op 族（`<Op> : params… -> Type -> Type`）。
-  EffResFamilyMissing : String -> TcErr 1
+  EffResFamilyMissing : String -> TcError 1
   -- `perform` / `handle` 的 op 族不满足降级协议：必须以结果类型为最后索引
   -- （`<Op> : params… -> Type -> Type`），且显式参数都是类型。
-  HandleFamilyUnsupported : String -> TcErr 1
+  HandleFamilyUnsupported : String -> TcError 1
   -- arity 2
-  AmbiguousCtor : String -> String -> TcErr 2
-  AmbiguousName : String -> String -> TcErr 2
-  AmbiguousInstance : String -> String -> TcErr 2
+  AmbiguousCtor : String -> String -> TcError 2
+  AmbiguousName : String -> String -> TcError 2
+  AmbiguousInstance : String -> String -> TcError 2
   -- 同一个 `handle` 块的 clause 构造子跨 op 族。
-  HandleClauseFamilyMismatch : String -> String -> TcErr 2
-  AppliedNotType : String -> TcErr 1
-  CtorDoesNotReturn : String -> String -> TcErr 2
-  CtorError : String -> String -> TcErr 2
-  CtorWrongIndices : String -> String -> TcErr 2
+  HandleClauseFamilyMismatch : String -> String -> TcError 2
+  AppliedNotType : String -> TcError 1
+  CtorDoesNotReturn : String -> String -> TcError 2
+  CtorError : String -> String -> TcError 2
+  CtorWrongIndices : String -> String -> TcError 2
   -- 严格正性：字段类型在负位置（Pi 定义域 / 其它族实参里的负位置）出现本族。
-  CtorNotStrictlyPositive : String -> String -> TcErr 2
-  NotClassMethod : String -> String -> TcErr 2
-  OpNotDefinedFor : String -> String -> TcErr 2
-  OpOnlyIntString : String -> String -> TcErr 2
-  UnknownConstructorInCase : String -> String -> TcErr 2
-  UnsolvedMetavar : String -> String -> TcErr 2
-  TypeMismatch : String -> String -> TcErr 2
-  TypeMismatchCaseBranch : String -> String -> TcErr 2
-  WhereNeedsSig : String -> String -> TcErr 2
+  CtorNotStrictlyPositive : String -> String -> TcError 2
+  NotClassMethod : String -> String -> TcError 2
+  OpNotDefinedFor : String -> String -> TcError 2
+  OpOnlyIntString : String -> String -> TcError 2
+  UnknownConstructorInCase : String -> String -> TcError 2
+  UnsolvedMetavar : String -> String -> TcError 2
+  TypeMismatch : String -> String -> TcError 2
+  TypeMismatchCaseBranch : String -> String -> TcError 2
+  WhereNeedsSig : String -> String -> TcError 2
   -- `deriving via field` 只允许显式透明的单字段包装。
-  DerivingViaUnboxedRequired : TcErr 0
+  DerivingViaUnboxedRequired : TcError 0
   -- `deriving via field` 只允许 `newtype`。
-  DerivingViaOnlyNewtype : TcErr 0
+  DerivingViaOnlyNewtype : TcError 0
   -- `newtype` 声明不满足「擦除后恰好一个运行时字段」（含递归）。
-  NewtypeInvalid : TcErr 0
-  RecordDuplicateField : TcErr 0
-  RecordMissingField : String -> TcErr 1
-  RecordUnknownField : String -> TcErr 1
-  UnknownRecord : String -> TcErr 1
-  DeriveCtorFieldCount : String -> TcErr 1
-  DeriveFieldType : String -> String -> String -> TcErr 3
-  DeriveSingleCtor : String -> TcErr 1
-  DeriveUnsupportedKind : String -> TcErr 1
+  NewtypeInvalid : TcError 0
+  RecordDuplicateField : TcError 0
+  RecordMissingField : String -> TcError 1
+  RecordUnknownField : String -> TcError 1
+  UnknownRecord : String -> TcError 1
+  DeriveCtorFieldCount : String -> TcError 1
+  DeriveFieldType : String -> String -> String -> TcError 3
+  DeriveSingleCtor : String -> TcError 1
+  DeriveUnsupportedKind : String -> TcError 1
   -- `deriving (Enumerate)` 只接受无类型参数、全部构造子无字段的 data。
-  DeriveNotEnumerable : String -> TcErr 1
+  DeriveNotEnumerable : String -> TcError 1
   -- 入口行的内建宿主效应用了非 `default` 的显式实例名：entry 只预装默认实例。
-  EntryInstanceNotDefault : String -> TcErr 1
+  EntryInstanceNotDefault : String -> TcError 1
 
 -- ---------------------------------------------------------------
--- 码集：与 `TcErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `TcError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data TcCode : Type where
@@ -286,7 +286,7 @@ tcCodeText : TcCode -> String
 tcCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-tcCodeOf : {n : Nat} -> TcErr n -> TcCode
+tcCodeOf : {n : Nat} -> TcError n -> TcCode
 tcCodeOf BoolCaseRestriction = TC_BoolCaseRestriction
 tcCodeOf (CaseBranchTooFewArgs _ _) = TC_CaseBranchTooFewArgs
 tcCodeOf CaptureFuel = TC_CaptureFuel
@@ -403,7 +403,7 @@ tcCodeOf (DeriveNotEnumerable _) = TC_DeriveNotEnumerable
 tcCodeOf (EntryInstanceNotDefault _) = TC_EntryInstanceNotDefault
 
 -- | 诊断码派生：tcCode。
-export tcCode : {n : Nat} -> TcErr n -> String
+export tcCode : {n : Nat} -> TcError n -> String
 tcCode e = tcCodeText (tcCodeOf e)
 
 -- ---------------------------------------------------------------
@@ -696,29 +696,29 @@ tcAll = map (\c => TcEntry (tcCodeText c) (tcTemplate c) (tcDesc c)) allTcCodes
 -- throw：构造结构化诊断（code/template 仍由本域枚举唯一持有）
 -- ---------------------------------------------------------------
 -- | 模板消息构造函数。
-export tcMsg : {n : Nat} -> TcErr n -> Vec n String -> Diagnostic
+export tcMsg : {n : Nat} -> TcError n -> Vec n String -> Diagnostic
 tcMsg e args =
   let
     c = tcCodeOf e
   in mkDiag SevError PhElab CatTypes (tcCodeText c) (diagBody (tcTemplate c) args)
 
 -- TC 诊断带位置（渲染器负责 `文件:行:列: [CODE] 消息`）。
-export tcErr : {n : Nat} -> Span -> TcErr n -> Vec n String -> Check a
+export tcErr : {n : Nat} -> Span -> TcError n -> Vec n String -> Check a
 tcErr sp e args = ErrC (withDiagSpan sp (tcMsg e args))
 
 -- ---------------------------------------------------------------
 -- 人体工学：按 arity 分档的 throw（调用点不必手搓 Vec）
 -- ---------------------------------------------------------------
 -- | 便捷入口：tcErr0。
-export tcErr0 : Span -> TcErr 0 -> Check a
+export tcErr0 : Span -> TcError 0 -> Check a
 tcErr0 sp e = tcErr sp e []
 
 -- | 便捷入口：tcErr1。
-export tcErr1 : Span -> TcErr 1 -> String -> Check a
+export tcErr1 : Span -> TcError 1 -> String -> Check a
 tcErr1 sp e a0 = tcErr sp e [a0]
 
 -- | 便捷入口：tcErr2。
-export tcErr2 : Span -> TcErr 2 -> String -> String -> Check a
+export tcErr2 : Span -> TcError 2 -> String -> String -> Check a
 tcErr2 sp e a0 a1 = tcErr sp e [a0, a1]
 
 -- ---------------------------------------------------------------
@@ -726,15 +726,15 @@ tcErr2 sp e a0 a1 = tcErr sp e [a0, a1]
 -- 输出形态是无前缀的 `[CODE] 消息`（与带位置的 `文件:行:列: [CODE] 消息` 区分）。
 -- ---------------------------------------------------------------
 -- | 便捷入口：tcErr0NoLoc。
-export tcErr0NoLoc : TcErr 0 -> Check a
+export tcErr0NoLoc : TcError 0 -> Check a
 tcErr0NoLoc e = ErrC (tcMsg e [])
 
 -- | 便捷入口：tcErr1NoLoc。
-export tcErr1NoLoc : TcErr 1 -> String -> Check a
+export tcErr1NoLoc : TcError 1 -> String -> Check a
 tcErr1NoLoc e a0 = ErrC (tcMsg e [a0])
 
 -- | 便捷入口：tcErr2NoLoc。
-export tcErr2NoLoc : TcErr 2 -> String -> String -> Check a
+export tcErr2NoLoc : TcError 2 -> String -> String -> Check a
 tcErr2NoLoc e a0 a1 = ErrC (tcMsg e [a0, a1])
 
 -- ---------------------------------------------------------------
@@ -753,7 +753,7 @@ tcTypeMismatchNoLoc expected found =
     (withField (FieldFound found) (withField (FieldExpected expected) (withTrace (TraceFrame PhUnify "unify: expected ${expected}" Nothing []) (withTrace (TraceFrame PhUnify "unify: found ${found}" Nothing []) (tcMsg (TypeMismatch expected found) [expected, found])))))
 
 -- | 诊断构造辅助：tcErr3（code/template 见本模块目录）。
-export tcErr3 : Span -> TcErr 3 -> String -> String -> String -> Check a
+export tcErr3 : Span -> TcError 3 -> String -> String -> String -> Check a
 tcErr3 sp e a0 a1 a2 = tcErr sp e [a0, a1, a2]
 
 -- | 覆盖性：把所有不可达/未覆盖的构造子一次性列出（每个构造子进 `fields.candidates`）。

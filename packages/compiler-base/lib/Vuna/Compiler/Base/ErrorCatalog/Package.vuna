@@ -12,61 +12,61 @@ import Base.Data.Vec as Vec
 import Base.Class.Enumerate
 import Base.Class.Show
 
--- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.PkgErr（目录/模板见 diagnostics.md）。
-export data PkgErr(..) : Nat -> Type where
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.PkgError（目录/模板见 diagnostics.md）。
+export data PkgError(..) : Nat -> Type where
   -- arity 0
-  EmptyDependencyName : PkgErr 0
-  EmptyMember : PkgErr 0
-  EmptyPackageName : PkgErr 0
-  MissingPackageName : PkgErr 0
-  EmptyWorkspace : PkgErr 0
-  NotPackage : PkgErr 0
+  EmptyDependencyName : PkgError 0
+  EmptyMember : PkgError 0
+  EmptyPackageName : PkgError 0
+  MissingPackageName : PkgError 0
+  EmptyWorkspace : PkgError 0
+  NotPackage : PkgError 0
   -- arity 1
-  DependencyPathNotString : String -> PkgErr 1
-  DuplicateDependency : String -> PkgErr 1
-  EmptyDependencyPath : String -> PkgErr 1
-  ExpectedBool : String -> PkgErr 1
-  ExpectedString : String -> PkgErr 1
-  ExpectedInt : String -> PkgErr 1
-  InvalidDiagFormat : String -> PkgErr 1
-  InvalidDiagMaxErrors : String -> PkgErr 1
-  InvalidDiagLang : String -> PkgErr 1
-  ExpectedStringArray : String -> PkgErr 1
-  Invalid : String -> PkgErr 1
-  InvalidExportModule : String -> PkgErr 1
-  InvalidPackageName : String -> PkgErr 1
-  MissingManifest : String -> PkgErr 1
-  MissingBase : String -> PkgErr 1
-  LibraryWithoutEntry : String -> PkgErr 1
-  NoManifestUpward : String -> PkgErr 1
-  TomlSyntax : String -> PkgErr 1
-  DependencySourceMissing : String -> PkgErr 1
-  GitRevRequired : String -> PkgErr 1
-  HashMalformed : String -> PkgErr 1
-  IdentityMalformed : String -> PkgErr 1
-  MissingHash : String -> PkgErr 1
-  SourceConflict : String -> PkgErr 1
-  NotMaterialized : String -> PkgErr 1
-  FetchFailed : String -> PkgErr 1
-  IndexMalformed : String -> PkgErr 1
-  UnexpectedTopLevelKey : String -> PkgErr 1
-  UnknownSection : String -> PkgErr 1
-  LayerInvalidName : String -> PkgErr 1
-  LayerInvalidTarget : String -> PkgErr 1
-  LayerKeyMustBeQuoted : String -> PkgErr 1
-  LayerCycle : String -> PkgErr 1
-  PackageSectionInWorkspaceRoot : String -> PkgErr 1
+  DependencyPathNotString : String -> PkgError 1
+  DuplicateDependency : String -> PkgError 1
+  EmptyDependencyPath : String -> PkgError 1
+  ExpectedBool : String -> PkgError 1
+  ExpectedString : String -> PkgError 1
+  ExpectedInt : String -> PkgError 1
+  InvalidDiagFormat : String -> PkgError 1
+  InvalidDiagMaxErrors : String -> PkgError 1
+  InvalidDiagLang : String -> PkgError 1
+  ExpectedStringArray : String -> PkgError 1
+  Invalid : String -> PkgError 1
+  InvalidExportModule : String -> PkgError 1
+  InvalidPackageName : String -> PkgError 1
+  MissingManifest : String -> PkgError 1
+  MissingBase : String -> PkgError 1
+  LibraryWithoutEntry : String -> PkgError 1
+  NoManifestUpward : String -> PkgError 1
+  TomlSyntax : String -> PkgError 1
+  DependencySourceMissing : String -> PkgError 1
+  GitRevRequired : String -> PkgError 1
+  HashMalformed : String -> PkgError 1
+  IdentityMalformed : String -> PkgError 1
+  MissingHash : String -> PkgError 1
+  SourceConflict : String -> PkgError 1
+  NotMaterialized : String -> PkgError 1
+  FetchFailed : String -> PkgError 1
+  IndexMalformed : String -> PkgError 1
+  UnexpectedTopLevelKey : String -> PkgError 1
+  UnknownSection : String -> PkgError 1
+  LayerInvalidName : String -> PkgError 1
+  LayerInvalidTarget : String -> PkgError 1
+  LayerKeyMustBeQuoted : String -> PkgError 1
+  LayerCycle : String -> PkgError 1
+  PackageSectionInWorkspaceRoot : String -> PkgError 1
   -- arity 2
-  UnknownKey : String -> String -> PkgErr 2
-  UnknownSourceKey : String -> String -> PkgErr 2
-  HashMismatch : String -> String -> PkgErr 2
-  IdentityMismatch : String -> String -> PkgErr 2
-  ProvenanceMismatch : String -> String -> PkgErr 2
+  UnknownKey : String -> String -> PkgError 2
+  UnknownSourceKey : String -> String -> PkgError 2
+  HashMismatch : String -> String -> PkgError 2
+  IdentityMismatch : String -> String -> PkgError 2
+  ProvenanceMismatch : String -> String -> PkgError 2
   -- arity 3
-  DuplicatePackageName : String -> String -> String -> PkgErr 3
+  DuplicatePackageName : String -> String -> String -> PkgError 3
 
 -- ---------------------------------------------------------------
--- 码集：与 `PkgErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `PkgError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data PkgCode : Type where
@@ -125,7 +125,7 @@ pkgCodeText : PkgCode -> String
 pkgCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-pkgCodeOf : {n : Nat} -> PkgErr n -> PkgCode
+pkgCodeOf : {n : Nat} -> PkgError n -> PkgCode
 pkgCodeOf EmptyDependencyName = PKG_EmptyDependencyName
 pkgCodeOf EmptyMember = PKG_EmptyMember
 pkgCodeOf EmptyPackageName = PKG_EmptyPackageName
@@ -174,7 +174,7 @@ pkgCodeOf (ProvenanceMismatch _ _) = PKG_ProvenanceMismatch
 pkgCodeOf (DuplicatePackageName _ _ _) = PKG_DuplicatePackageName
 
 -- | 诊断码派生：pkgCode。
-export pkgCode : {n : Nat} -> PkgErr n -> String
+export pkgCode : {n : Nat} -> PkgError n -> String
 pkgCode e = pkgCodeText (pkgCodeOf e)
 
 -- ---------------------------------------------------------------
@@ -294,7 +294,7 @@ pkgDesc PKG_ProvenanceMismatch = "包出处与 store 记录不符"
 pkgDesc PKG_DuplicatePackageName = "依赖图内包名重复"
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgMsg（目录/模板见 diagnostics.md）。
-export pkgMsg : {n : Nat} -> PkgErr n -> Vec n String -> Diagnostic
+export pkgMsg : {n : Nat} -> PkgError n -> Vec n String -> Diagnostic
 pkgMsg e args =
   let
     c = pkgCodeOf e
@@ -310,43 +310,43 @@ atSpan Nothing d = d
 atSpan (Just sp) d = withLabel (Label (Just sp) "" LabelPrimary Nothing) d
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgAt（目录/模板见 diagnostics.md）。
-pkgAt : String -> Int -> {n : Nat} -> PkgErr n -> Vec n String -> Check a
+pkgAt : String -> Int -> {n : Nat} -> PkgError n -> Vec n String -> Check a
 pkgAt path line e args = ErrC (atSpan (pkgSpan path line) (pkgMsg e args))
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgPath（目录/模板见 diagnostics.md）。
-pkgPath : String -> {n : Nat} -> PkgErr n -> Vec n String -> Check a
+pkgPath : String -> {n : Nat} -> PkgError n -> Vec n String -> Check a
 pkgPath path e args = pkgAt path 1 e args
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgNoLoc（目录/模板见 diagnostics.md）。
-export pkgNoLoc : {n : Nat} -> PkgErr n -> Vec n String -> Check a
+export pkgNoLoc : {n : Nat} -> PkgError n -> Vec n String -> Check a
 pkgNoLoc e args = ErrC (withAbsent NsPackageGraph (pkgMsg e args))
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgNoLoc1（目录/模板见 diagnostics.md）。
-export pkgNoLoc1 : PkgErr 1 -> String -> Check a
+export pkgNoLoc1 : PkgError 1 -> String -> Check a
 pkgNoLoc1 e a0 = pkgNoLoc e [a0]
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgAt0（目录/模板见 diagnostics.md）。
-export pkgAt0 : String -> Int -> PkgErr 0 -> Check a
+export pkgAt0 : String -> Int -> PkgError 0 -> Check a
 pkgAt0 path line e = pkgAt path line e []
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgAt1（目录/模板见 diagnostics.md）。
-export pkgAt1 : String -> Int -> PkgErr 1 -> String -> Check a
+export pkgAt1 : String -> Int -> PkgError 1 -> String -> Check a
 pkgAt1 path line e a0 = pkgAt path line e [a0]
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgAt2（目录/模板见 diagnostics.md）。
-export pkgAt2 : String -> Int -> PkgErr 2 -> String -> String -> Check a
+export pkgAt2 : String -> Int -> PkgError 2 -> String -> String -> Check a
 pkgAt2 path line e a0 a1 = pkgAt path line e [a0, a1]
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgPath0（目录/模板见 diagnostics.md）。
-export pkgPath0 : String -> PkgErr 0 -> Check a
+export pkgPath0 : String -> PkgError 0 -> Check a
 pkgPath0 path e = pkgPath path e []
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgPath1（目录/模板见 diagnostics.md）。
-export pkgPath1 : String -> PkgErr 1 -> String -> Check a
+export pkgPath1 : String -> PkgError 1 -> String -> Check a
 pkgPath1 path e a0 = pkgPath path e [a0]
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgPath2（目录/模板见 diagnostics.md）。
-export pkgPath2 : String -> PkgErr 2 -> String -> String -> Check a
+export pkgPath2 : String -> PkgError 2 -> String -> String -> Check a
 pkgPath2 path e a0 a1 = pkgPath path e [a0, a1]
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Package.pkgInvalid（目录/模板见 diagnostics.md）。

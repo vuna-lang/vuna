@@ -9,13 +9,13 @@ import Base.Data.Nat as Nat
 import Base.Class.Enumerate
 import Base.Class.Show
 
-export data IcErr(..) : Nat -> Type where
+export data IcError(..) : Nat -> Type where
   -- arity 1：`<0>` = 阶段/子系统（"inference"/"parser"/"codegen"…）
-  FuelExhausted : String -> IcErr 1
-  InvariantViolated : String -> IcErr 1
+  FuelExhausted : String -> IcError 1
+  InvariantViolated : String -> IcError 1
 
 -- ---------------------------------------------------------------
--- 码集：与 `IcErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `IcError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data IcCode : Type where
@@ -30,12 +30,12 @@ icCodeText : IcCode -> String
 icCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-icCodeOf : {n : Nat} -> IcErr n -> IcCode
+icCodeOf : {n : Nat} -> IcError n -> IcCode
 icCodeOf (FuelExhausted _) = IC_FuelExhausted
 icCodeOf (InvariantViolated _) = IC_InvariantViolated
 
 -- | 诊断码派生：icCode。
-export icCode : {n : Nat} -> IcErr n -> String
+export icCode : {n : Nat} -> IcError n -> String
 icCode e = icCodeText (icCodeOf e)
 
 -- ---------------------------------------------------------------

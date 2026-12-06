@@ -3,7 +3,7 @@ module Vuna.Compiler.Base.ErrorCatalog.Codegen where
 -- Vuna.Compiler.Base.ErrorCatalog.Codegen：CG_ 域（codegen / 驱动诊断；无位置）。
 --
 -- 对外名字集合不变，门面仍是 `Vuna.Compiler.Base.ErrorCatalog`。arity 同样由
--- `CgErr : Nat -> Type` 的构造子索引锁定；
+-- `CgError : Nat -> Type` 的构造子索引锁定；
 -- `cgAll` 是 `gen-errors` 的文档遍历源。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
@@ -15,25 +15,25 @@ import Base.Class.Show
 -- ---------------------------------------------------------------
 -- CG_：codegen / 驱动诊断（Codegen / Driver；无位置）
 -- ---------------------------------------------------------------
-export data CgErr(..) : Nat -> Type where
+export data CgError(..) : Nat -> Type where
   -- arity 0
-  DependencyCycle : CgErr 0
-  InterpCannotExecuteEffects : CgErr 0
-  NoMain : CgErr 0
-  TypeUsedAtRuntime : CgErr 0
+  DependencyCycle : CgError 0
+  InterpCannotExecuteEffects : CgError 0
+  NoMain : CgError 0
+  TypeUsedAtRuntime : CgError 0
   -- arity 1
-  AxiomAtRuntime : String -> CgErr 1
-  ListBridgeRequired : String -> CgErr 1
-  MainNotValue : String -> CgErr 1
-  RecursiveValueDefinition : String -> CgErr 1
-  TypeLevelBindingRuntime : String -> CgErr 1
-  TypeLevelNameRuntime : String -> CgErr 1
-  UnsolvedMetavarRuntime : String -> CgErr 1
+  AxiomAtRuntime : String -> CgError 1
+  ListBridgeRequired : String -> CgError 1
+  MainNotValue : String -> CgError 1
+  RecursiveValueDefinition : String -> CgError 1
+  TypeLevelBindingRuntime : String -> CgError 1
+  TypeLevelNameRuntime : String -> CgError 1
+  UnsolvedMetavarRuntime : String -> CgError 1
   -- arity 2
-  RuntimeSymbolUnsupported : String -> String -> CgErr 2
+  RuntimeSymbolUnsupported : String -> String -> CgError 2
 
 -- ---------------------------------------------------------------
--- 码集：与 `CgErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `CgError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data CgCode : Type where
@@ -58,7 +58,7 @@ cgCodeText : CgCode -> String
 cgCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-cgCodeOf : {n : Nat} -> CgErr n -> CgCode
+cgCodeOf : {n : Nat} -> CgError n -> CgCode
 cgCodeOf DependencyCycle = CG_DependencyCycle
 cgCodeOf InterpCannotExecuteEffects = CG_InterpCannotExecuteEffects
 cgCodeOf NoMain = CG_NoMain
@@ -73,7 +73,7 @@ cgCodeOf (UnsolvedMetavarRuntime _) = CG_UnsolvedMetavarRuntime
 cgCodeOf (RuntimeSymbolUnsupported _ _) = CG_RuntimeSymbolUnsupported
 
 -- | 诊断码派生：cgCode。
-export cgCode : {n : Nat} -> CgErr n -> String
+export cgCode : {n : Nat} -> CgError n -> String
 cgCode e = cgCodeText (cgCodeOf e)
 
 -- ---------------------------------------------------------------
@@ -127,33 +127,33 @@ cgAll = map (\c => CgEntry (cgCodeText c) (cgTemplate c) (cgDesc c)) allCgCodes
 -- ---------------------------------------------------------------
 -- throw：构造结构化诊断（CG 无位置；定义级由 cgErrDefAt 补上下文）
 -- ---------------------------------------------------------------
-export cgMsg : {n : Nat} -> CgErr n -> Vec n String -> Diagnostic
+export cgMsg : {n : Nat} -> CgError n -> Vec n String -> Diagnostic
 cgMsg e args =
   let
     c = cgCodeOf e
   in mkDiag SevError PhCodegen CatCodegen (cgCodeText c) (diagBody (cgTemplate c) args)
 
-export cgErr : {n : Nat} -> CgErr n -> Vec n String -> Check a
+export cgErr : {n : Nat} -> CgError n -> Vec n String -> Check a
 cgErr e args = ErrC (cgMsg e args)
 
 -- | 便捷入口：cgErr0。
-export cgErr0 : CgErr 0 -> Check a
+export cgErr0 : CgError 0 -> Check a
 cgErr0 e = cgErr e []
 
 -- | 便捷入口：cgErr1。
-export cgErr1 : CgErr 1 -> String -> Check a
+export cgErr1 : CgError 1 -> String -> Check a
 cgErr1 e a0 = cgErr e [a0]
 
 -- | 便捷入口：cgErr2。
-export cgErr2 : CgErr 2 -> String -> String -> Check a
+export cgErr2 : CgError 2 -> String -> String -> Check a
 cgErr2 e a0 a1 = cgErr e [a0, a1]
 
 -- | 带位置的 codegen 诊断（入口缺失等）。
-export cgErr0At : Span -> CgErr 0 -> Check a
+export cgErr0At : Span -> CgError 0 -> Check a
 cgErr0At sp e = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (cgMsg e []))
 
 -- ---------------------------------------------------------------
 -- 定义级 CG 诊断：主位置 + `in \`name\`` 上下文标签。
 -- ---------------------------------------------------------------
-export cgErrDefAt : Maybe Span -> String -> {n : Nat} -> CgErr n -> Vec n String -> Check a
+export cgErrDefAt : Maybe Span -> String -> {n : Nat} -> CgError n -> Vec n String -> Check a
 cgErrDefAt span name e args = ErrC (withContext span name (cgMsg e args))

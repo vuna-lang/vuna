@@ -47,22 +47,22 @@ export module Base.Data.Stream as Stream
 export module Base.Log
 export module Base.Log as Log
 
-export data LdDiag(..) : Nat -> Type where
+export data LdError(..) : Nat -> Type where
   -- arity 1
-  EntryFileNotFound : String -> LdDiag 1
-  ImportCycle : String -> LdDiag 1
-  InvalidModuleName : String -> LdDiag 1
-  ModuleHeaderInEntryFile : String -> LdDiag 1
-  ModuleHeaderInEntrySource : String -> LdDiag 1
-  ReservedEntryModule : String -> LdDiag 1
+  EntryFileNotFound : String -> LdError 1
+  ImportCycle : String -> LdError 1
+  InvalidModuleName : String -> LdError 1
+  ModuleHeaderInEntryFile : String -> LdError 1
+  ModuleHeaderInEntrySource : String -> LdError 1
+  ReservedEntryModule : String -> LdError 1
   -- arity 2
-  ModuleNotFound : String -> String -> LdDiag 2
-  ModuleNotExported : String -> String -> LdDiag 2
+  ModuleNotFound : String -> String -> LdError 2
+  ModuleNotExported : String -> String -> LdError 2
   -- arity 4
-  LayerViolation : LdDiag 4
+  LayerViolation : LdError 4
 
 -- ---------------------------------------------------------------
--- 码集：与 `LdDiag` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `LdError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data LdCode : Type where
@@ -84,7 +84,7 @@ ldCodeText : LdCode -> String
 ldCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-ldCodeOf : {n : Nat} -> LdDiag n -> LdCode
+ldCodeOf : {n : Nat} -> LdError n -> LdCode
 ldCodeOf (EntryFileNotFound _) = LD_EntryFileNotFound
 ldCodeOf (ImportCycle _) = LD_ImportCycle
 ldCodeOf (InvalidModuleName _) = LD_InvalidModuleName
@@ -96,7 +96,7 @@ ldCodeOf (ModuleNotExported _ _) = LD_ModuleNotExported
 ldCodeOf LayerViolation = LD_LayerViolation
 
 -- | 诊断码派生：ldCode。
-export ldCode : {n : Nat} -> LdDiag n -> String
+export ldCode : {n : Nat} -> LdError n -> String
 ldCode e = ldCodeText (ldCodeOf e)
 
 -- ---------------------------------------------------------------
@@ -137,27 +137,27 @@ allLdCodes = allValues
 export ldAll : List LdEntry
 ldAll = map (\c => LdEntry (ldCodeText c) (ldTemplate c) (ldDesc c)) allLdCodes
 
-export ldMsg : {n : Nat} -> LdDiag n -> Vec.Vec n String -> Diagnostic
+export ldMsg : {n : Nat} -> LdError n -> Vec.Vec n String -> Diagnostic
 ldMsg e args =
   let
     c = ldCodeOf e
   in mkDiag SevError PhLoad CatPackage (ldCodeText c) (diagBody (ldTemplate c) args)
 
-export ldErr : {n : Nat} -> LdDiag n -> Vec.Vec n String -> Check a
+export ldErr : {n : Nat} -> LdError n -> Vec.Vec n String -> Check a
 ldErr e args = ErrC (ldMsg e args)
 
 -- | 零元加载诊断（`Check` 里直接是 `ErrC`）。
-export ldErr0 : LdDiag 0 -> Check a
+export ldErr0 : LdError 0 -> Check a
 ldErr0 e = ldErr e []
 
 -- | 一元加载诊断（实参填 `<0>`）。
-export ldErr1 : LdDiag 1 -> String -> Check a
+export ldErr1 : LdError 1 -> String -> Check a
 ldErr1 e a0 = ldErr e [a0]
 
 -- | 四元加载诊断（实参填 `<0>`..`<3>`）。
-export ldErr4 : LdDiag 4 -> String -> String -> String -> String -> Check a
+export ldErr4 : LdError 4 -> String -> String -> String -> String -> Check a
 ldErr4 e a0 a1 a2 a3 = ldErr e [a0, a1, a2, a3]
 
 -- | 二元加载诊断（实参填 `<0>` / `<1>`）。
-export ldErr2 : LdDiag 2 -> String -> String -> Check a
+export ldErr2 : LdError 2 -> String -> String -> Check a
 ldErr2 e a0 a1 = ldErr e [a0, a1]
