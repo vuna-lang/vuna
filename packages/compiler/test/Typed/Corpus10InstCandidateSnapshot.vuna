@@ -17,7 +17,7 @@ import Test.Expect
 -- 只做纯断言（精化样例源码 → 直接调 `searchInstanceIn`），不编译不运行样例。
 import Prelude
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Dict

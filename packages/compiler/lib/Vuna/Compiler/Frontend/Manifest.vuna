@@ -20,7 +20,7 @@ module Vuna.Compiler.Frontend.Manifest where
 -- 本模块不做文件 I/O：调用方用自己的 fsReadFile 读入内容后传入。
 import Vuna.Compiler.Base.Common
 import Vuna.Compiler.Frontend.Toml
-import Vuna.Compiler.Base.Diagnostics.Pkg
+import Vuna.Compiler.Base.ErrorCatalog.Package
 import Base.Container.Queue as Queue
 import Base.Effect.Fs as EffFs
 

@@ -16,7 +16,7 @@ import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Cg
+import Vuna.Compiler.Base.ErrorCatalog.Codegen
 
 -- | 单元级校验：定义名唯一、分组自洽（每个依赖要么在更早的组、要么在同组）、
 -- 运行时符号已声明且 arity 一致。分组自洽用一次线性扫描，不重跑 SCC。

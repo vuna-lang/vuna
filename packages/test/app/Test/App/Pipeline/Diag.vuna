@@ -10,8 +10,8 @@ import Base.Data.Unit
 import Base.Effect.Core
 import qualified Vuna.Toolkit.Cli.Args
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diag
-import qualified Vuna.Compiler.Base.Diag.Format
+import Vuna.Compiler.Base.Diagnostic
+import qualified Vuna.Compiler.Base.Diagnostic.Render
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.App.Pipeline.Action as Action
@@ -74,7 +74,7 @@ diagsOfCheck (ErrC e) = flattenErr e
 export blessDiagText : VEnv.Env -> String -> List Diagnostic -> String
 blessDiagText env diagPath ds =
   let
-    raw = Vuna.Compiler.Base.Diag.Format.renderJsonList "en" ds
+    raw = Vuna.Compiler.Base.Diagnostic.Render.renderJsonList "en" ds
     dir = Vuna.Toolkit.Cli.Args.parentOf diagPath
     t1 = if endsWith "expected.diag.json" diagPath then replaceAllText "${dir}/" "./" raw else raw
     t2 = replaceAllText "${env.envTestRoot}/" "" t1

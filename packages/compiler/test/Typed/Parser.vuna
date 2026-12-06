@@ -8,7 +8,7 @@ import Test.Env
 import Test.Expect
 import Test.Kit
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diag
+import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Loader.ContentAddress

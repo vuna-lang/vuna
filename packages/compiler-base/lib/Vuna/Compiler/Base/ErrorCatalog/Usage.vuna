@@ -1,7 +1,7 @@
 -- | UN_ 域：不影响检查结果的告警（未使用/冗余/遮蔽），severity = warning。
-module Vuna.Compiler.Base.Diagnostics.Warning where
+module Vuna.Compiler.Base.ErrorCatalog.Usage where
 
--- Vuna.Compiler.Base.Diagnostics.Warning：warning 目录（phase/category 由具体检查给）。
+-- Vuna.Compiler.Base.ErrorCatalog.Usage：warning 目录（phase/category 由具体检查给）。
 --
 -- warning 与 error 共用 `Diagnostic`/渲染/LSP；区别只有 `Severity` 与退出码策略：
 -- 默认不影响退出码，`--deny-warnings` 时提升为失败。本模块是**叶子层**：只做
@@ -9,13 +9,13 @@ module Vuna.Compiler.Base.Diagnostics.Warning where
 -- `Vuna.Compiler.Elab.Warn`）。无 Ec 的调用方（loader 的 unused-import、驱动层的
 -- unused-def）直接用 `warnDiagAt*` 构造诊断并返回给驱动层；不存在进程内收集器。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Common
+import Vuna.Compiler.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
 import Base.Class.Enumerate
 import Base.Class.Show
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.WarnErr（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Usage.WarnErr（目录/模板见 diagnostics.md）。
 export data WarnErr(..) : Nat -> Type where
   -- arity 0
   WarnBranchAfterCatchAll : WarnErr 0
@@ -92,7 +92,7 @@ warnDesc UN_UnusedImport = "未使用的导入"
 warnDesc UN_ShadowedBinder = "遮蔽外层同名 binder"
 warnDesc UN_TargetEffectUnavailable = "目标不实现入口行声明的内建效应"
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.warnMsg（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Usage.warnMsg（目录/模板见 diagnostics.md）。
 export warnMsg : {n : Nat} -> WarnErr n -> Vec n String -> Diagnostic
 warnMsg e args =
   let
@@ -118,7 +118,7 @@ targetEffectWarn target tag =
     (warnCode (TargetEffectUnavailable target tag))
     (diagBody (warnTemplate (warnCodeOf (TargetEffectUnavailable target tag))) [target, tag])
 
--- | 诊断域实现：Vuna.Compiler.Base.Diagnostics.Warning.WarnEntry（目录/模板见 diagnostics.md）。
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Usage.WarnEntry（目录/模板见 diagnostics.md）。
 export record WarnEntry(..) where
   warnEntryCode : String
   warnEntryTemplate : String

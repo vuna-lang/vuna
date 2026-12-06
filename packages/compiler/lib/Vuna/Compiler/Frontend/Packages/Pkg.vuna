@@ -16,7 +16,7 @@ module Vuna.Compiler.Frontend.Packages.Pkg where
 -- 效果显式化：manifest 读盘、存在性探测、cwd / 环境 / 可执行文件路径全部显式在
 -- `Eff []` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diagnostics.Pkg
+import Vuna.Compiler.Base.ErrorCatalog.Package
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Canonical.Pkg
 import Vuna.Compiler.Frontend.Packages.Content

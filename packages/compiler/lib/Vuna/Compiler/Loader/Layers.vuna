@@ -12,8 +12,8 @@ module Vuna.Compiler.Loader.Layers where
 -- 依赖包的模块恒放行：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
 -- 入口文件（`Project.projectEntryImports`）没有模块名，不参与检查。
 import Vuna.Compiler.Base.Common
-import Vuna.Compiler.Base.Diag
-import Vuna.Compiler.Base.Diagnostics.Loader
+import Vuna.Compiler.Base.Diagnostic
+import Vuna.Compiler.Base.ErrorCatalog.Load
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Manifest
 import Vuna.Compiler.Frontend.Packages.Pkg

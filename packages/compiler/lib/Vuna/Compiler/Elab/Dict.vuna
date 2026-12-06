@@ -10,7 +10,7 @@ import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Core.Eval
 import Vuna.Compiler.Core.Conv
-import Vuna.Compiler.Base.Diagnostics
+import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Elab.MetaSpans
 import Vuna.Compiler.Elab.Representation
