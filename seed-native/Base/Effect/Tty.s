@@ -24,12 +24,8 @@ vuna_Base_x46_Effect_x46_Tty_x46_ttyIsTty:
   mov rdi, [rbp-16]
   call rt_effect_id
   mov qword ptr [rbp-48], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-64], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, [rbp-40]

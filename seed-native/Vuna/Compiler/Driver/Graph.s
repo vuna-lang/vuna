@@ -35,56 +35,53 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceKeyOf:
   mov rdi, rax
   call rt_str_from_int
   mov qword ptr [rbp-80], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-96], rdx
   call rt_alloc32
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-104]
+  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-96]
-  mov rdx, [rbp-104]
+  mov rax, [rbp-88]
+  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-112], rdx
+  mov qword ptr [rbp-104], rdx
   call rt_alloc32
-  mov qword ptr [rbp-120], rax
+  mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-120]
+  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-112]
-  mov rdx, [rbp-120]
+  mov rax, [rbp-104]
+  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-128], rdx
+  mov qword ptr [rbp-120], rdx
   call rt_alloc32
-  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-136]
+  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-128]
-  mov rdx, [rbp-136]
+  mov rax, [rbp-120]
+  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-144], rdx
+  mov qword ptr [rbp-136], rdx
   call rt_alloc32
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-144], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-152]
+  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-144]
-  mov rdx, [rbp-152]
+  mov rax, [rbp-136]
+  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-152], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
@@ -93,42 +90,36 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceKeyOf:
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceNodeOf:
   push rbp
   mov rbp, rsp
-  sub rsp, 80
+  sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L1:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceKeyOf
   mov qword ptr [rbp-24], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-32], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-40], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-48], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-56], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-40], rax
   mov rax, 1
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-48], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-56], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
+  mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-40]
-  mov rdx, [rbp-72]
+  mov rax, [rbp-32]
+  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-56]
-  mov rdx, [rbp-72]
+  mov rax, [rbp-40]
+  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-64]
-  mov rdx, [rbp-72]
+  mov rax, [rbp-48]
+  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov rsp, rbp
@@ -160,7 +151,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_sourceNodesOf:
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_findMod:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -220,12 +211,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_findMod:
   cmp qword ptr [rbp-40], 0
   jne .L8
   .L4x:
-  call rt_alloc16
-  mov qword ptr [rbp-104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-104], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L9
   .L8:
   call rt_trap_impossible
@@ -786,26 +772,22 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_graphStats:
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
   mov rsi, rax
   call vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_countExternal
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-64], rax
   call rt_alloc32
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-80]
+  mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
+  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-72]
-  mov rdx, [rbp-80]
+  mov rax, [rbp-64]
+  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp

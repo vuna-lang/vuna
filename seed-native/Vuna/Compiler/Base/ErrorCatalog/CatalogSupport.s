@@ -8,7 +8,7 @@
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_withDiagSpan:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -26,38 +26,32 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_withDiag
   mov qword ptr [rbp-48], rdx
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-56], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-64], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-72], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-80], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-88], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-72], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-80], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-96]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-96]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-72]
-  mov rdx, [rbp-96]
+  mov rax, [rbp-64]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
-  mov rax, [rbp-88]
-  mov rdx, [rbp-96]
+  mov rax, [rbp-72]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
-  mov qword ptr [rbp-104], rdx
+  mov qword ptr [rbp-88], rdx
   mov rax, [rbp-24]
-  mov qword ptr [rbp-112], rax
-  mov rdi, [rbp-104]
+  mov qword ptr [rbp-96], rax
+  mov rdi, [rbp-88]
   mov rsi, rax
   mov rsp, rbp
   pop rbp

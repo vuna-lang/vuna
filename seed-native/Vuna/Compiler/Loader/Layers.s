@@ -52,6 +52,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_usesOfLayer:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L3:
@@ -102,12 +103,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_usesOfLayer:
   cmp qword ptr [rbp-40], 0
   jne .L8
   .L4x:
-  call rt_alloc16
-  mov qword ptr [rbp-96], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-96], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L9
   .L8:
   call rt_trap_impossible
@@ -358,23 +354,20 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_allowedByRow:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-88], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-96], rdx
   call rt_alloc32
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-104]
+  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-96]
-  mov rdx, [rbp-104]
+  mov rax, [rbp-88]
+  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-112], rax
+  mov qword ptr [rbp-104], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, [rbp-64]
@@ -759,6 +752,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_layersOfRoot:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L57:
@@ -802,12 +796,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_layersOfRoot:
   cmp qword ptr [rbp-40], 0
   jne .L62
   .L58x:
-  call rt_alloc16
-  mov qword ptr [rbp-80], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-80], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L63
   .L62:
   call rt_trap_impossible
@@ -1158,6 +1147,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_checkImports:
   mov rbp, rsp
   sub rsp, 320
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-320], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -1430,24 +1420,19 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_checkImports:
   cmp qword ptr [rbp-80], 0
   jne .L90
   .L68x:
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-304], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-304], 0
-  mov qword ptr [rbp-312], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-320], rax
+  mov qword ptr [rbp-312], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-312]
-  mov qword ptr [rbp-312], 0
-  mov rdx, [rbp-320]
+  mov rax, [rbp-304]
+  mov qword ptr [rbp-304], 0
+  mov rdx, [rbp-312]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-320], 0
+  mov qword ptr [rbp-312], 0
   jmp .L91
   .L90:
   call rt_trap_impossible
@@ -1462,6 +1447,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_checkModules:
   mov rbp, rsp
   sub rsp, 272
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-272], 0
   mov qword ptr [rbp-248], 0
   mov qword ptr [rbp-224], 0
   mov qword ptr [rbp-16], rdi
@@ -1603,24 +1589,19 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Layers_x46_checkModules:
   cmp qword ptr [rbp-56], 0
   jne .L101
   .L93x:
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-256], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-256], 0
-  mov qword ptr [rbp-264], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-264], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-264]
-  mov qword ptr [rbp-264], 0
-  mov rdx, [rbp-272]
+  mov rax, [rbp-256]
+  mov qword ptr [rbp-256], 0
+  mov rdx, [rbp-264]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-272], 0
+  mov qword ptr [rbp-264], 0
   jmp .L102
   .L101:
   call rt_trap_impossible

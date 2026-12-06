@@ -108,7 +108,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_importNameOf:
 vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_exportItemDep:
   push rbp
   mov rbp, rsp
-  sub rsp, 144
+  sub rsp, 128
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L5:
@@ -128,20 +128,17 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_exportItemDep:
   mov rax, [rdx+24]
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
-  call rt_alloc16
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-72], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-80], rdx
   call rt_alloc32
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-88]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-80]
-  mov rdx, [rbp-88]
+  mov rax, [rbp-72]
+  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L7
@@ -151,34 +148,27 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_exportItemDep:
   .L6x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-88], rax
   mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rax, [rbp-96]
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-104], rax
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-112], rax
-  call rt_alloc16
+  call rt_alloc32
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov qword ptr [rbp-128], rdx
-  call rt_alloc32
-  mov qword ptr [rbp-136], rax
-  mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-112]
-  mov rdx, [rbp-136]
+  mov rax, [rbp-104]
+  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
-  mov rax, [rbp-128]
-  mov rdx, [rbp-136]
+  mov rax, [rbp-112]
+  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L9
   .L8:
-  call rt_alloc16
-  mov qword ptr [rbp-144], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   .L9:
   .L7:
   mov rsp, rbp
@@ -190,6 +180,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_dedupNames:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-16], rdi
   .L10:
   mov rax, [rbp-16]
@@ -242,12 +233,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ContentAddress_x46_dedupNames:
   cmp qword ptr [rbp-32], 0
   jne .L15
   .L11x:
-  call rt_alloc16
-  mov qword ptr [rbp-80], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-80], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L16
   .L15:
   call rt_trap_impossible

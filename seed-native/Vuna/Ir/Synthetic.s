@@ -1102,6 +1102,7 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_mapMaybeStripAlt:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rdi
   .L45:
   mov rax, [rbp-16]
@@ -1136,12 +1137,7 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_mapMaybeStripAlt:
   cmp qword ptr [rbp-32], 0
   jne .L48
   .L46x:
-  call rt_alloc16
-  mov qword ptr [rbp-64], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-64], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L49
   .L48:
   call rt_trap_impossible
@@ -1362,11 +1358,7 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripEntry:
   cmp qword ptr [rbp-32], 0
   jne .L59
   .L57x:
-  call rt_alloc16
-  mov qword ptr [rbp-128], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L60
   .L59:
   call rt_trap_impossible

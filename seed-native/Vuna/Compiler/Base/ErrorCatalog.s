@@ -487,9 +487,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_diagSeverityOf:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_tcDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L56:
   mov rax, [rbp-16]
@@ -557,12 +556,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_tcDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L59
   .L57x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L60
   .L59:
   call rt_trap_impossible
@@ -575,9 +569,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_tcDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_cgDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L61:
   mov rax, [rbp-16]
@@ -645,12 +638,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_cgDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L64
   .L62x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L65
   .L64:
   call rt_trap_impossible
@@ -663,9 +651,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_cgDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_icDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L66:
   mov rax, [rbp-16]
@@ -733,12 +720,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_icDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L69
   .L67x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L70
   .L69:
   call rt_trap_impossible
@@ -751,9 +733,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_icDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_lexDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L71:
   mov rax, [rbp-16]
@@ -821,12 +802,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_lexDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L74
   .L72x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L75
   .L74:
   call rt_trap_impossible
@@ -839,9 +815,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_lexDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_psDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L76:
   mov rax, [rbp-16]
@@ -909,12 +884,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_psDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L79
   .L77x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L80
   .L79:
   call rt_trap_impossible
@@ -927,9 +897,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_psDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_rnDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L81:
   mov rax, [rbp-16]
@@ -997,12 +966,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_rnDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L84
   .L82x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L85
   .L84:
   call rt_trap_impossible
@@ -1015,9 +979,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_rnDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_pkgDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L86:
   mov rax, [rbp-16]
@@ -1085,12 +1048,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_pkgDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L89
   .L87x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L90
   .L89:
   call rt_trap_impossible
@@ -1103,9 +1061,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_pkgDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_warnDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L91:
   mov rax, [rbp-16]
@@ -1173,12 +1130,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_warnDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L94
   .L92x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L95
   .L94:
   call rt_trap_impossible
@@ -1191,9 +1143,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_warnDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_ldDescPairs:
   push rbp
   mov rbp, rsp
-  sub rsp, 128
+  sub rsp, 112
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   .L96:
   mov rax, [rbp-16]
@@ -1261,12 +1212,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_ldDescPairs:
   cmp qword ptr [rbp-32], 0
   jne .L99
   .L97x:
-  call rt_alloc16
-  mov qword ptr [rbp-120], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-120], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L100
   .L99:
   call rt_trap_impossible
@@ -1345,9 +1291,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_allDescPairs:
 vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_lookupDesc:
   push rbp
   mov rbp, rsp
-  sub rsp, 112
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L101:
@@ -1407,12 +1352,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_lookupDesc:
   cmp qword ptr [rbp-40], 0
   jne .L106
   .L102x:
-  call rt_alloc16
-  mov qword ptr [rbp-104], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, rdx
-  mov qword ptr [rbp-104], 0
+  lea rax, [rip + rt_zero_ctor]
   jmp .L107
   .L106:
   call rt_trap_impossible
