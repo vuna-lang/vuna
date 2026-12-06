@@ -1492,38 +1492,6 @@ vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Iface_x46_msPreparedOf_1:
 vuna_static_vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram_lam19_1:
   .quad vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtCheckPartsWithProgram_lam19
   .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Exit_x46_handleExitHostHost_lam21_1
-vuna_static_vuna_Base_x46_Effect_x46_Exit_x46_handleExitHostHost_lam21_1:
-  .quad vuna_Base_x46_Effect_x46_Exit_x46_handleExitHostHost_lam21
-  .quad 1
-.globl vuna_static_vuna_gv_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_4
-vuna_static_vuna_gv_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_4:
-  .quad vuna_gv_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost
-  .quad 4
-.globl vuna_static_vuna_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_lam4_2
-vuna_static_vuna_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_lam4_2:
-  .quad vuna_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_lam4
-  .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_lam13_1
-vuna_static_vuna_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_lam13_1:
-  .quad vuna_Base_x46_Effect_x46_Exit_x46_exitOpHIOHost_lam13
-  .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Args_x46_handleArgsHostHost_lam20_1
-vuna_static_vuna_Base_x46_Effect_x46_Args_x46_handleArgsHostHost_lam20_1:
-  .quad vuna_Base_x46_Effect_x46_Args_x46_handleArgsHostHost_lam20
-  .quad 1
-.globl vuna_static_vuna_gv_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_4
-vuna_static_vuna_gv_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_4:
-  .quad vuna_gv_Base_x46_Effect_x46_Args_x46_argsOpHIOHost
-  .quad 4
-.globl vuna_static_vuna_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_lam4_2
-vuna_static_vuna_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_lam4_2:
-  .quad vuna_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_lam4
-  .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_lam13_2
-vuna_static_vuna_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_lam13_2:
-  .quad vuna_Base_x46_Effect_x46_Args_x46_argsOpHIOHost_lam13
-  .quad 2
 .globl vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne_1
 vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne_1:
   .quad vuna_gv_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne
@@ -3728,21 +3696,21 @@ vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam
 vuna_static_vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75_2:
   .quad vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeReadHeaderEff_lam75
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam155_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam155_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam155
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam157_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam157_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam157
   .quad 2
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam158_1
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam158_1:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam158
+  .quad 1
 .globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam156_1
 vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam156_1:
   .quad vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam156
   .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam154_1
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam154_1:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam154
-  .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam147_1
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam147_1:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam147
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam149_1
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam149_1:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_runProcessErrorHost_lam149
   .quad 1
 .globl vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorRet_1
 vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorRet_1:
@@ -3752,57 +3720,57 @@ vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorRet_1:
 vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOpHR_4:
   .quad vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOpHR
   .quad 4
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam138_1
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam138_1:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam138
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam140_1
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam140_1:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost_lam140
   .quad 1
 .globl vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_4
 vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_4:
   .quad vuna_gv_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost
   .quad 4
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam24_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam24_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam24
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam26_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam26_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam26
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam33_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam33_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam33
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam35_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam35_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam35
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam46_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam46_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam46
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam48_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam48_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam48
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam55_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam55_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam55
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam57_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam57_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam57
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam59_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam59_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam59
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam61_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam61_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam61
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam77_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam77_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam77
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam79_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam79_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam79
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam86_1
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam86_1:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam86
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam88_1
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam88_1:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam88
   .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam90_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam90_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam90
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam92_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam92_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam92
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam108_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam108_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam108
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam110_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam110_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam110
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam117_1
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam117_1:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam117
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam119_1
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam119_1:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam119
   .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam121_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam121_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam121
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam123_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam123_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processOpHIOWithHost_lam123
   .quad 2
 .globl vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2
 vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2:
@@ -3812,9 +3780,9 @@ vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processFail_2:
 vuna_static_vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode_2:
   .quad vuna_gv_Base_x46_Effect_x46_Process_x46_processErrorOfCode
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam20_2
-vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam20_2:
-  .quad vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam20
+.globl vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam22_2
+vuna_static_vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam22_2:
+  .quad vuna_Base_x46_Effect_x46_Process_x46_processHostStatus_lam22
   .quad 2
 .globl vuna_static_vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost_lam76_1
 vuna_static_vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost_lam76_1:
@@ -5442,6 +5410,46 @@ rt_fiber_done:
 .globl rt_fiber_alloc1
 .align 8
 rt_fiber_alloc1:
+  .zero 8
+.globl rt_fiber_handlers
+.align 8
+rt_fiber_handlers:
+  .zero 8
+.globl rt_fiber_h1
+.align 8
+rt_fiber_h1:
+  .zero 48
+.globl rt_fiber_h2
+.align 8
+rt_fiber_h2:
+  .zero 48
+.globl rt_fiber_hop_key
+.align 8
+rt_fiber_hop_key:
+  .zero 8
+.globl rt_fiber_hop_val
+.align 8
+rt_fiber_hop_val:
+  .zero 8
+.globl rt_fiber_hop_frame
+.align 8
+rt_fiber_hop_frame:
+  .zero 8
+.globl rt_fiber_hresume
+.align 8
+rt_fiber_hresume:
+  .zero 8
+.globl rt_fiber_hacc
+.align 8
+rt_fiber_hacc:
+  .zero 8
+.globl rt_fiber_hdone
+.align 8
+rt_fiber_hdone:
+  .zero 8
+.globl rt_fiber_halloc
+.align 8
+rt_fiber_halloc:
   .zero 8
 .globl rt_gc_live
 .align 8
@@ -13521,6 +13529,8 @@ rt_fiber_entry:
   je .Lfe_phase2
   cmp rax, 3
   je .Lfe_phase3
+  cmp rax, 4
+  je .Lfe_phase4
   jmp .Lfe_switch
   .Lfe_phase1:
   mov rcx, r13
@@ -13579,6 +13589,26 @@ rt_fiber_entry:
   mov rax, 1
   mov [rip + rt_fiber_done], rax
   jmp .Lfe_switch
+  .Lfe_phase4:
+  lea rax, [rip + rt_fiber_h2]
+  mov [rip + rt_fiber_handlers], rax
+  lea rdi, [rip + rt_fiber_tab]
+  mov rsi, 2
+  mov rdx, 5
+  call rt_fiber_perform
+  mov [rip + rt_fiber_hacc], rax
+  lea rax, [rip + rt_fiber_h1]
+  mov [rip + rt_fiber_handlers], rax
+  lea rdi, [rip + rt_fiber_tab]
+  mov rsi, 1
+  mov rdx, 7
+  call rt_fiber_perform
+  mov rcx, [rip + rt_fiber_hacc]
+  add rcx, rax
+  mov [rip + rt_fiber_hacc], rcx
+  mov rax, 1
+  mov [rip + rt_fiber_hdone], rax
+  jmp .Lfe_switch
   .Lfe_switch:
   mov rdi, r13
   imul rdi, 48
@@ -13591,6 +13621,62 @@ rt_fiber_entry:
   mov rax, 231
   mov rdi, 1
   syscall
+.globl rt_fiber_perform
+rt_fiber_perform:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 40
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  mov qword ptr [rbp-32], rdx
+  mov rax, [rip + rt_fiber_handlers]
+  .Lfp_find:
+  test rax, rax
+  jz rt_trap_impossible
+  mov rcx, [rbp-24]
+  cmp qword ptr [rax], rcx
+  je .Lfp_found
+  mov rax, [rax+32]
+  jmp .Lfp_find
+  .Lfp_found:
+  mov [rip + rt_fiber_hop_frame], rax
+  mov rcx, [rbp-24]
+  mov [rip + rt_fiber_hop_key], rcx
+  mov rcx, [rbp-32]
+  mov [rip + rt_fiber_hop_val], rcx
+  mov rdi, [rbp-16]
+  lea rsi, [rip + rt_fiber_main]
+  call rt_fiber_switch
+  mov rax, [rip + rt_fiber_hresume]
+  rt_fiber_perform_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_op_double
+rt_op_double:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  mov rax, rdi
+  add rax, rdi
+  rt_op_double_end:
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl rt_op_add100
+rt_op_add100:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 8
+  mov qword ptr [rbp-8], 0
+  mov rax, rdi
+  add rax, 100
+  rt_op_add100_end:
+  mov rsp, rbp
+  pop rbp
+  ret
 .globl rt_fiber_selftest
 rt_fiber_selftest:
   push rbp
@@ -13722,6 +13808,56 @@ rt_fiber_selftest:
   jne .Lfs_fail_acc
   mov rax, [rip + rt_heap_ptr]
   sub rax, [rip + rt_fiber_alloc1]
+  test rax, rax
+  jnz .Lfs_fail_heap
+  mov rax, 4
+  mov [rip + rt_fiber_phase], rax
+  xor rax, rax
+  mov [rip + rt_fiber_hacc], rax
+  mov [rip + rt_fiber_hdone], rax
+  lea rax, [rip + rt_fiber_h1]
+  mov qword ptr [rax], 1
+  mov qword ptr [rax+8], 1
+  mov qword ptr [rax+16], 0
+  lea rcx, [rip + rt_op_add100]
+  mov qword ptr [rax+24], rcx
+  mov qword ptr [rax+32], 0
+  lea rcx, [rip + rt_fiber_tab]
+  mov qword ptr [rax+40], rcx
+  lea rax, [rip + rt_fiber_h2]
+  mov qword ptr [rax], 2
+  mov qword ptr [rax+8], 1
+  mov qword ptr [rax+16], 0
+  lea rcx, [rip + rt_op_double]
+  mov qword ptr [rax+24], rcx
+  lea rcx, [rip + rt_fiber_h1]
+  mov qword ptr [rax+32], rcx
+  lea rcx, [rip + rt_fiber_tab]
+  mov qword ptr [rax+40], rcx
+  mov rax, [rip + rt_heap_ptr]
+  mov [rip + rt_fiber_halloc], rax
+  lea rdi, [rip + rt_fiber_main]
+  lea rsi, [rip + rt_fiber_tab]
+  call rt_fiber_switch
+  .Lfs_h_loop:
+  mov rax, [rip + rt_fiber_hdone]
+  test rax, rax
+  jnz .Lfs_h_check
+  mov rax, [rip + rt_fiber_hop_frame]
+  mov rax, [rax+24]
+  mov rdi, [rip + rt_fiber_hop_val]
+  call rax
+  mov [rip + rt_fiber_hresume], rax
+  lea rdi, [rip + rt_fiber_main]
+  lea rsi, [rip + rt_fiber_tab]
+  call rt_fiber_switch
+  jmp .Lfs_h_loop
+  .Lfs_h_check:
+  mov rax, [rip + rt_fiber_hacc]
+  cmp rax, 117
+  jne .Lfs_fail_acc
+  mov rax, [rip + rt_heap_ptr]
+  sub rax, [rip + rt_fiber_halloc]
   test rax, rax
   jnz .Lfs_fail_heap
   .Lfs_ok:
