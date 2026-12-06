@@ -245,7 +245,7 @@ renderMethodSig env at m =
   attachAt
     at
     m.classMethodRef
-    (text "${declNameText (classMethodName m)} : ${renderTypeExpr env at m.classMethodType}")
+    (text "${declNameText (classMethodName m)} : ${renderInstanceCtx env at m.classMethodCtx}${renderTypeExpr env at m.classMethodType}")
 
 -- | 内部：函数子句（顶层 / instance 方法 / where 绑定共用）；body 是 `ELet .. True`
 -- 时按 where 形式还原。

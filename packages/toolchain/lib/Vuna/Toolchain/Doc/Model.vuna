@@ -584,7 +584,7 @@ fieldLine (Field name ty sp) = "  ${name} : ${renderType ty}"
 
 -- | 内部：一行 class 方法声明。
 methodLine : ClassMethod -> String
-methodLine m = "  ${classMethodName m} : ${renderType m.classMethodType}"
+methodLine m = "  ${classMethodName m} : ${ctxText m.classMethodCtx}${renderType m.classMethodType}"
 
 -- ---------------------------------------------------------------
 -- 成员条目
@@ -607,5 +607,5 @@ fieldItems table parent fields =
 methodItems : DocTable -> String -> List ClassMethod -> List DocItem
 methodItems table parent methods =
   map
-    (\m => DocItem (classMethodName m) "method" "${classMethodName m} : ${renderType m.classMethodType}" (docForMember table parent (classMethodName m)) (spanStartLine (classMethodSpan m)) [])
+    (\m => DocItem (classMethodName m) "method" "${classMethodName m} : ${ctxText m.classMethodCtx}${renderType m.classMethodType}" (docForMember table parent (classMethodName m)) (spanStartLine (classMethodSpan m)) [])
     methods

@@ -921,7 +921,8 @@ fieldTypeHole line col f = typeHoleIn True line col (fieldType f)
 
 -- | 内部：class 方法类型里的类型位置洞。
 methodTypeHole : Int -> Int -> ClassMethod -> Bool
-methodTypeHole line col m = typeHoleIn True line col (m.classMethodType)
+methodTypeHole line col m =
+  anyOf (typeHoleIn True line col) m.classMethodCtx || typeHoleIn True line col (m.classMethodType)
 
 -- | 内部：从初始位置标记开始遍历，判断洞是否落在类型位置。
 typeHoleIn : Bool -> Int -> Int -> Expr -> Bool
@@ -1257,7 +1258,7 @@ methodSymbolJson lines m =
   symbolJson
     (classMethodName m)
     6
-    "${classMethodName m} : ${renderType m.classMethodType}"
+    "${classMethodName m} : ${renderTypeInCtx m.classMethodCtx m.classMethodType}"
     (spanRange (classMethodSpan m))
     (nameSelRange lines (classMethodSpan m) (classMethodName m))
     []

@@ -321,8 +321,8 @@ methodSymbol sMod parent m table =
     sMod
     (classMethodName m)
     "method"
-    "${classMethodName m} : ${renderType m.classMethodType}"
-    (renderType m.classMethodType)
+    "${classMethodName m} : ${renderTypeInCtx m.classMethodCtx m.classMethodType}"
+    (renderTypeInCtx m.classMethodCtx m.classMethodType)
     (docForMember table parent (classMethodName m))
     (spanStartLine (classMethodSpan m))
     (spanStartCol (classMethodSpan m))
@@ -407,7 +407,10 @@ refsInCtors sMod (c :: rest) acc = refsInCtors sMod rest (refsInExprGo sMod (cto
 refsInMethods : String -> List ClassMethod -> List Ref -> List Ref
 refsInMethods sMod [] acc = acc
 refsInMethods sMod (m :: rest) acc =
-  refsInMethods sMod rest (refsInExprGo sMod m.classMethodType acc)
+  refsInMethods
+    sMod
+    rest
+    (refsInExprs sMod m.classMethodCtx (refsInExprGo sMod m.classMethodType acc))
 
 -- | 内部：一组表达式里的引用。
 refsInExprs : String -> List Expr -> List Ref -> List Ref
