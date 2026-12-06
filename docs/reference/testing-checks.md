@@ -215,7 +215,7 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
 
 - `seed-native-selfhost`：`seed-native` → stage0 → stage1 → stage2 的 native fixed point、TCB、allowlist、滞后报告；
 - `seed-selfhost`：seed→stage0→stage1→stage2 逐字节一致、TCB 黑名单、seed 完整 allowlist、闭包数量、增量构建、
-  行为抽查与 seed 滞后报告（不阻塞）；
+  行为抽查与 seed 滞后报告（不阻塞；改动 seed 闭包的 PR 由流程要求两个种子滞后都为 0）；
 - `vuna-tests-wasm` / `vuna-tests-native`：各包 suite 在 `--backend wasm|native` 下跑
   `fast integration`，只覆盖 matrix 允许该目标的 case（`pure-cross` + 对应 `effect-*`）；
   wasm 的执行宿主是 Node/V8（`wasm-host/run.mjs`），即「浏览器可跑面」的行为门禁。
