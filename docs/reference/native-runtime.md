@@ -188,10 +188,13 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   3. **线程模式**（`rt_live_threads > 1`）：根集改为 STW——置 `rt_gc_requested`
      等全部 live 线程在 safepoint / `block_begin` 停车，扫本线程 `[rsp, stack_top)`，再按线程表
      逐个扫未结束线程的 `[saved_rsp, stack_top)`（见 [primitives.md](primitives.md) §6.2）。
-  4. **挂起 fiber 栈段**：`rt_fiber_tab` 每个槽 `{sp, lo, hi, state, mapBase, mapBytes}`，
-     只扫 `state = 1`（挂起）的 `[sp, hi)`，与线程栈同一保守扫法。协作式栈切换把续延
-     放在 fiber 栈上，挂起时这段栈就是根；正在运行的 fiber 的栈就是当前栈，不重复扫。
-  handler 帧与续延是 `Base.Effect.Core` 的普通堆对象，随上面的根可达。
+  4. **fiber 栈段与 handler 帧**：`rt_fiber_tab` 每槽 64 字节
+     `{sp, lo, hi, state, mapBase, mapBytes, handlers}`，只扫 `state = 1`（挂起）的
+     `[sp, hi)`；`handlers` 是 fiber 的 handler 帧链头，每个槽（含主 fiber 的
+     `rt_fiber_main` 静态槽）都作为根扫。handler 帧是普通堆对象（`ret` / `opH` /
+     `comp` 是 Vuna 闭包，随帧字段扫）。单线程模式下当前栈跨度用
+     `rt_fiber_cur.hi - rsp`，不再固定用 `rt_stack_top`。
+   handler 帧与续延是 `Base.Effect.Core` 的普通堆对象，随上面的根可达。
   寄存器不是根：跨调用的活值都在调用方的栈槽里（`alloc` 也按同一约定，不保存调用方
   的 caller-saved 寄存器）。
 - **候选判据**：字必须指向某个已注册堆段内、块头 16 对齐且合法、非空闲的 payload 起点

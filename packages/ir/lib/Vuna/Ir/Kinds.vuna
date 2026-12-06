@@ -428,6 +428,9 @@ irRtKindOfMachine RtIrMApply = RtKUnknown
 irRtKindOfMachine RtIrMRunEff = RtKRef
 irRtKindOfMachine RtIrMRun = RtKUnknown
 irRtKindOfMachine RtIrMDone = RtKUnknown
+irRtKindOfMachine RtIrDPerform = RtKUnknown
+irRtKindOfMachine RtIrDHandle = RtKUnknown
+irRtKindOfMachine RtIrDResume = RtKUnknown
 
 -- ---------------------------------------------------------------
 -- binder / 值位置的 kind
