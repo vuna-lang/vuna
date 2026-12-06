@@ -469,9 +469,9 @@ and v_encPatListGo = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List) (mc1 
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 352 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 353 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encStrPatList = (fun (xs : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encStrPatListGo xs) acc))))
-# 356 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 357 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encStrPatListGo = (fun (mc0 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> (match dtb__9 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__11; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__12 } -> ((Base_dEncoding.v_encStr dtb__11) ((v_encPat dtb__12) ((v_encStrPatListGo dtb__10) mc1)))
@@ -480,7 +480,7 @@ and v_encStrPatListGo = (fun (mc0 : (string, Frontend_dAst.t_Pat) B_dData_dTuple
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 411 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 412 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encPat = (fun (mc0 : Frontend_dAst.t_Pat) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_Pat_PRecord (dtb__13, dtb__14, dtb__15) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_PatTag) v_patTags) C_PatTag_PatTagRecord) ((Base_dEncoding.v_encStr dtb__13) ((v_encStrPatList dtb__14) mc1)))
   | Frontend_dAst.C_Pat_PStr (dtb__16, dtb__17) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_PatTag) v_patTags) C_PatTag_PatTagStr) ((Base_dEncoding.v_encStr dtb__16) mc1))
@@ -511,50 +511,50 @@ and v_encPatExprListGo = (fun (mc0 : Frontend_dAst.t_Binding B_dData_dList.t_Lis
 # 294 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encBindingSig = (fun (b : Frontend_dAst.t_Binding) (acc : string B_dData_dList.t_List) -> (match (b).Frontend_dAst.f_Binding_bindSig with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_BindSigTag) v_bindSigTags) C_BindSigTag_BindSigTagNone) acc)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__33) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_BindSigTag) v_bindSigTags) C_BindSigTag_BindSigTagSome) ((v_encExpr (dtb__33).Frontend_dAst.f_BindingSig_sigType) acc))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__33) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_BindSigTag) v_bindSigTags) C_BindSigTag_BindSigTagSome) ((v_encExprList (dtb__33).Frontend_dAst.f_BindingSig_sigCtx) ((v_encExpr (dtb__33).Frontend_dAst.f_BindingSig_sigType) acc)))
   | _ -> failwith "DT: impossible branch"
 ))
-# 301 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 302 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encBindingValue = (fun (mc0 : Frontend_dAst.t_BindingValue) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_BindingValue_BClauses (dtb__34) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_BindingValueTag) v_bindingValueTags) C_BindingValueTag_BindingValueTagClauses) ((v_encClauses dtb__34) mc1))
   | Frontend_dAst.C_BindingValue_BVal (dtb__35) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_BindingValueTag) v_bindingValueTags) C_BindingValueTag_BindingValueTagVal) ((v_encExpr dtb__35) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
-# 307 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 308 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encAltList = (fun (xs : Frontend_dAst.t_Alt B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encAltListGo xs) acc))))
-# 310 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 311 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encAltListGo = (fun (mc0 : Frontend_dAst.t_Alt B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__36, dtb__37) -> ((v_encPat (dtb__36).Frontend_dAst.f_Alt_altPat) ((v_encExpr (dtb__36).Frontend_dAst.f_Alt_altBody) ((v_encAltListGo dtb__37) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 315 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 316 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encClauses = (fun (xs : Frontend_dAst.t_LocalClause B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encClausesGo xs) acc))))
-# 319 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 320 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encClausesGo = (fun (mc0 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__38, dtb__39) -> ((v_encPatList (dtb__38).Frontend_dAst.f_LocalClause_lcPats) ((v_encExpr (dtb__38).Frontend_dAst.f_LocalClause_lcBody) ((v_encClausesGo dtb__39) mc1)))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 325 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 326 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encStmtList = (fun (xs : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encStmtListGo xs) acc))))
-# 329 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 330 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encStmtListGo = (fun (mc0 : Frontend_dAst.t_DoStmt B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__40, dtb__41) -> ((v_encDoStmt dtb__40) ((v_encStmtListGo dtb__41) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 334 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 335 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encPartList = (fun (xs : Frontend_dAst.t_InterpPart B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encPartListGo xs) acc))))
-# 338 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 339 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encPartListGo = (fun (mc0 : Frontend_dAst.t_InterpPart B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__42, dtb__43) -> ((v_encInterpPart dtb__42) ((v_encPartListGo dtb__43) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 343 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 344 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encStrExprList = (fun (xs : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encStrExprListGo xs) acc))))
-# 347 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 348 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encStrExprListGo = (fun (mc0 : (string, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__44, dtb__45) -> (match dtb__44 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__46; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__47 } -> ((Base_dEncoding.v_encStr dtb__46) ((v_encExpr dtb__47) ((v_encStrExprListGo dtb__45) mc1)))
@@ -563,20 +563,20 @@ and v_encStrExprListGo = (fun (mc0 : (string, Frontend_dAst.t_Expr) B_dData_dTup
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 406 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 407 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encInterpPart = (fun (mc0 : Frontend_dAst.t_InterpPart) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_InterpPart_IPHole (dtb__48) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_InterpPartTag) v_interpPartTags) C_InterpPartTag_InterpPartTagHole) ((v_encExpr dtb__48) mc1))
   | Frontend_dAst.C_InterpPart_IPText (dtb__49) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_InterpPartTag) v_interpPartTags) C_InterpPartTag_InterpPartTagText) ((Base_dEncoding.v_encStr dtb__49) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
-# 422 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 423 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encDoStmt = (fun (mc0 : Frontend_dAst.t_DoStmt) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_DoStmt_DLet (dtb__50, dtb__51) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_DoStmtTag) v_doStmtTags) C_DoStmtTag_DoStmtTagLet) ((v_encPatExprList dtb__50) mc1))
   | Frontend_dAst.C_DoStmt_DExpr (dtb__52, dtb__53) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_DoStmtTag) v_doStmtTags) C_DoStmtTag_DoStmtTagExpr) ((v_encExpr dtb__52) mc1))
   | Frontend_dAst.C_DoStmt_DBind (dtb__54, dtb__55, dtb__56) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_DoStmtTag) v_doStmtTags) C_DoStmtTag_DoStmtTagBind) ((v_encPat dtb__54) ((v_encExpr dtb__55) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
-# 428 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 429 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encExpr = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_Expr_EFloat (dtb__57, dtb__58) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExprTag) v_exprTags) C_ExprTag_ExprTagFloat) ((Base_dEncoding.v_encStr dtb__57) mc1))
   | Frontend_dAst.C_Expr_EInterp (dtb__59, dtb__60) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExprTag) v_exprTags) C_ExprTag_ExprTagInterp) ((v_encPartList dtb__59) mc1))
@@ -603,79 +603,79 @@ let v_encMaybeExpr = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) (m
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 457 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 458 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encCtor = (fun (mc0 : Frontend_dAst.t_Ctor) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__102; Frontend_dAst.f_Ctor_ctorType = dtb__103; Frontend_dAst.f_Ctor_ctorArity = dtb__104; Frontend_dAst.f_Ctor_ctorRef = dtb__105 } -> ((Base_dEncoding.v_encTag 0) ((Base_dEncoding.v_encStr dtb__102) ((v_encExpr dtb__103) ((Base_dEncoding.v_encInt dtb__104) mc1))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 365 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 366 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_encCtorListGo = (fun (mc0 : Frontend_dAst.t_Ctor B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__106, dtb__107) -> ((v_encCtor dtb__106) ((v_encCtorListGo dtb__107) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 361 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 362 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encCtorList = (fun (xs : Frontend_dAst.t_Ctor B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encCtorListGo xs) acc))))
 
-# 461 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 462 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encField = (fun (mc0 : Frontend_dAst.t_Field) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | { Frontend_dAst.f_Field_fieldName = dtb__108; Frontend_dAst.f_Field_fieldType = dtb__109; Frontend_dAst.f_Field_fieldRef = dtb__110 } -> ((Base_dEncoding.v_encTag 0) ((Base_dEncoding.v_encStr dtb__108) ((v_encExpr dtb__109) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 374 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 375 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_encFieldListGo = (fun (mc0 : Frontend_dAst.t_Field B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__111, dtb__112) -> ((v_encField dtb__111) ((v_encFieldListGo dtb__112) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 370 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 371 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encFieldList = (fun (xs : Frontend_dAst.t_Field B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encFieldListGo xs) acc))))
 
-# 465 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 466 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encClassParam = (fun (mc0 : Frontend_dAst.t_ClassParam) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | { Frontend_dAst.f_ClassParam_classParamName = dtb__113; Frontend_dAst.f_ClassParam_classParamKind = dtb__114 } -> ((Base_dEncoding.v_encTag 0) ((Base_dEncoding.v_encStr dtb__113) ((v_encMaybeExpr dtb__114) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 383 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 384 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_encClassParamListGo = (fun (mc0 : Frontend_dAst.t_ClassParam B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__115, dtb__116) -> ((v_encClassParam dtb__115) ((v_encClassParamListGo dtb__116) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 379 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 380 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encClassParamList = (fun (xs : Frontend_dAst.t_ClassParam B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encClassParamListGo xs) acc))))
 
-# 469 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 470 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encClassMethod = (fun (mc0 : Frontend_dAst.t_ClassMethod) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | { Frontend_dAst.f_ClassMethod_classMethodName = dtb__117; Frontend_dAst.f_ClassMethod_classMethodType = dtb__118; Frontend_dAst.f_ClassMethod_classMethodRef = dtb__119 } -> ((Base_dEncoding.v_encTag 0) ((Base_dEncoding.v_encStr dtb__117) ((v_encExpr dtb__118) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 392 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 393 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_encClassMethodListGo = (fun (mc0 : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__120, dtb__121) -> ((v_encClassMethod dtb__120) ((v_encClassMethodListGo dtb__121) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 388 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 389 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encClassMethodList = (fun (xs : Frontend_dAst.t_ClassMethod B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encClassMethodListGo xs) acc))))
 
-# 397 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 398 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_encDecls = (fun (xs : Frontend_dAst.t_Decl B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ((String.concat "" ["["; (string_of_int (Base_dEncoding.v_lenOf xs)); ":"]), ((v_encDeclsGo xs) acc))))
-# 401 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 402 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encDeclsGo = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__122, dtb__123) -> ((v_encDecl dtb__122) ((v_encDeclsGo dtb__123) mc1))
   | B_dData_dList.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 473 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 474 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_encDecl = (fun (mc0 : Frontend_dAst.t_Decl) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_Decl_DInstance (dtb__124, dtb__125, dtb__126, dtb__127) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_DeclTag) v_declTags) C_DeclTag_DeclTagInstance) ((v_encExprList dtb__124) ((v_encExpr dtb__125) ((v_encDecls dtb__126) mc1))))
   | Frontend_dAst.C_Decl_DClass (dtb__128, dtb__129, dtb__130, dtb__131, dtb__132) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_DeclTag) v_declTags) C_DeclTag_DeclTagClass) ((Base_dEncoding.v_encStr dtb__128) ((v_encClassParamList dtb__129) ((v_encExprList dtb__130) ((v_encClassMethodList dtb__131) mc1)))))
@@ -688,7 +688,7 @@ and v_encDecl = (fun (mc0 : Frontend_dAst.t_Decl) (mc1 : string B_dData_dList.t_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 503 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 504 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decQty = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_qtyTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__165) -> (match dtb__165 with
   | C_QtyTag_QtyTagOne -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Frontend_dAst.C_Qty_Q1; B_dData_dTuple.f_Tuple2_t2_u1 = b1 }))
@@ -699,7 +699,7 @@ let v_decQty = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 517 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 518 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDataKind = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_dataKindTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__166) -> (match dtb__166 with
   | C_DataKindTag_DataKindTagNewtype -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Frontend_dAst.C_DataKind_DataNewtype; B_dData_dTuple.f_Tuple2_t2_u1 = b1 }))
@@ -710,7 +710,7 @@ let v_decDataKind = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fue
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 531 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 532 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDataStyle = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_dataStyleTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__167) -> (match dtb__167 with
   | C_DataStyleTag_DataStyleTagCompact -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Frontend_dAst.C_DataStyle_DataCompact; B_dData_dTuple.f_Tuple2_t2_u1 = b1 }))
@@ -721,16 +721,16 @@ let v_decDataStyle = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fu
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 820 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 821 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decListDigitsGo = (fun (fuel : int) (acc : int) (s : string) (i : int) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (i >= (String.length s)) then B_dData_dMaybe.C_Maybe_Nothing else (let b = (let b = s in let k = i in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (b = 58) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = acc; B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dEncoding.f_Cur_curS = s; Base_dEncoding.f_Cur_curI = (i + 1) } })) else (if (if (b >= 48) then (b <= 57) else false) then ((((v_decListDigitsGo (fuel - 1)) ((acc * 10) + (b - 48))) s) (i + 1)) else B_dData_dMaybe.C_Maybe_Nothing))))))
 
-# 816 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 817 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decListDigits = (fun (fuel : int) (acc : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((((v_decListDigitsGo fuel) acc) (c).Base_dEncoding.f_Cur_curS) (c).Base_dEncoding.f_Cur_curI)))
 
-# 803 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 804 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decListHead = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then (((v_decListDigits (fuel - 1)) 0) (Base_dEncoding.v_curSkip c)) else B_dData_dMaybe.C_Maybe_Nothing)))
 
-# 559 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 560 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decPat = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_patTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__168) -> (match dtb__168 with
   | C_PatTag_PatTagRecord -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) b1)) (fun (v1 : string) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decStrPat) (fuel - 1)) b2)) (fun (v2 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (b3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PRecord (v1, v2, (Frontend_dAst.v_detachedNodeRef v_noSpan))); B_dData_dTuple.f_Tuple2_t2_u1 = b3 }))))))
@@ -745,7 +745,7 @@ let rec v_decPat = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 789 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 790 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decStrPat = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__169) -> (match dtb__169 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__170; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__171 } -> (let nd_uscrut9 = ((v_decPat (fuel - 1)) dtb__171) in (match nd_uscrut9 with
@@ -761,7 +761,7 @@ and v_decStrPat = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 859 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 860 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decPatList = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decListHead fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__175) -> (match dtb__175 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__176; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__177 } -> ((((v_decPatListItems (fuel - 1)) dtb__176) dtb__177) B_dData_dList.C_List_Nil)
@@ -770,7 +770,7 @@ and v_decPatList = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 869 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 870 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decPatListItems = (fun (fuel : int) (n : int) (bytes : Base_dEncoding.t_Cur) (acc : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = bytes })) else (let nd_uscrut4 = ((v_decPat (fuel - 1)) bytes) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__178) -> (match dtb__178 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__179; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__180 } -> ((((v_decPatListItems (fuel - 1)) (n - 1)) dtb__180) (B_dData_dList.C_List__x58__x58_ (dtb__179, acc)))
@@ -780,7 +780,7 @@ and v_decPatListItems = (fun (fuel : int) (n : int) (bytes : Base_dEncoding.t_Cu
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 545 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 546 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decInterpPart = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_interpPartTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__181) -> (match dtb__181 with
   | C_InterpPartTag_InterpPartTagHole -> ((Base_dEncoding.v_thenPair ((v_decExpr (fuel - 1)) b1)) (fun (v1 : Frontend_dAst.t_Expr) (b2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_InterpPart_IPHole (v1)); B_dData_dTuple.f_Tuple2_t2_u1 = b2 }))))
@@ -790,7 +790,7 @@ let rec v_decInterpPart = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (i
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 578 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 579 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decDoStmt = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_doStmtTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__182) -> (match dtb__182 with
   | C_DoStmtTag_DoStmtTagLet -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decBinding) (fuel - 1)) b1)) (fun (v1 : Frontend_dAst.t_Binding B_dData_dList.t_List) (b2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_DoStmt_DLet (v1, Frontend_dAst.v_noNodeRef)); B_dData_dTuple.f_Tuple2_t2_u1 = b2 }))))
@@ -801,7 +801,7 @@ and v_decDoStmt = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 593 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 594 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decExpr = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_exprTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__183) -> (match dtb__183 with
   | C_ExprTag_ExprTagFloat -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) b1)) (fun (v1 : string) (b2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Expr_EFloat (v1, (Frontend_dAst.v_detachedNodeRef v_noSpan))); B_dData_dTuple.f_Tuple2_t2_u1 = b2 }))))
@@ -824,12 +824,12 @@ and v_decExpr = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <=
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 719 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 720 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decBinding = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decPat (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__184) -> (match dtb__184 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__185; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__186 } -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) dtb__186)) (fun (tag : int) (b2 : Base_dEncoding.t_Cur) -> (let nd_uscrut11 = ((v_tagOfIndex v_bindSigTags) tag) in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__187) -> (match dtb__187 with
-  | C_BindSigTag_BindSigTagSome -> ((Base_dEncoding.v_thenPair ((v_decExpr (fuel - 1)) b2)) (fun (ty : Frontend_dAst.t_Expr) (b3 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decBindingValue (fuel - 1)) b3)) (fun (v : Frontend_dAst.t_BindingValue) (b4 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_Binding_bindPat = dtb__185; Frontend_dAst.f_Binding_bindValue = v; Frontend_dAst.f_Binding_bindSig = (B_dData_dMaybe.C_Maybe_Just ({ Frontend_dAst.f_BindingSig_sigType = ty; Frontend_dAst.f_BindingSig_sigRef = Frontend_dAst.v_noNodeRef })); Frontend_dAst.f_Binding_bindRef = Frontend_dAst.v_noNodeRef }; B_dData_dTuple.f_Tuple2_t2_u1 = b4 }))))))
+  | C_BindSigTag_BindSigTagSome -> ((Base_dEncoding.v_thenPair ((v_decExprList (fuel - 1)) b2)) (fun (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (b3 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decExpr (fuel - 1)) b3)) (fun (ty : Frontend_dAst.t_Expr) (b4 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decBindingValue (fuel - 1)) b4)) (fun (v : Frontend_dAst.t_BindingValue) (b5 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_Binding_bindPat = dtb__185; Frontend_dAst.f_Binding_bindValue = v; Frontend_dAst.f_Binding_bindSig = (B_dData_dMaybe.C_Maybe_Just ({ Frontend_dAst.f_BindingSig_sigCtx = ctx; Frontend_dAst.f_BindingSig_sigType = ty; Frontend_dAst.f_BindingSig_sigRef = Frontend_dAst.v_noNodeRef })); Frontend_dAst.f_Binding_bindRef = Frontend_dAst.v_noNodeRef }; B_dData_dTuple.f_Tuple2_t2_u1 = b5 }))))))))
   | C_BindSigTag_BindSigTagNone -> ((Base_dEncoding.v_thenPair ((v_decBindingValue (fuel - 1)) b2)) (fun (v : Frontend_dAst.t_BindingValue) (b3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_Binding_bindPat = dtb__185; Frontend_dAst.f_Binding_bindValue = v; Frontend_dAst.f_Binding_bindSig = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Binding_bindRef = Frontend_dAst.v_noNodeRef }; B_dData_dTuple.f_Tuple2_t2_u1 = b3 }))))
   | _ -> failwith "DT: impossible branch"
 )
@@ -841,7 +841,7 @@ and v_decBinding = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 736 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 737 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decBindingValue = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_bindingValueTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__188) -> (match dtb__188 with
   | C_BindingValueTag_BindingValueTagClauses -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decClause) (fuel - 1)) b1)) (fun (clauses : Frontend_dAst.t_LocalClause B_dData_dList.t_List) (b2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_BindingValue_BClauses (clauses)); B_dData_dTuple.f_Tuple2_t2_u1 = b2 }))))
@@ -851,7 +851,7 @@ and v_decBindingValue = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 750 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 751 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decAlt = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decPat (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__189) -> (match dtb__189 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__190; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__191 } -> (let nd_uscrut9 = ((v_decExpr (fuel - 1)) dtb__191) in (match nd_uscrut9 with
@@ -867,7 +867,7 @@ and v_decAlt = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 763 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 764 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decClause = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decPatList (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__195) -> (match dtb__195 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__196; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__197 } -> (let nd_uscrut9 = ((v_decExpr (fuel - 1)) dtb__197) in (match nd_uscrut9 with
@@ -883,7 +883,7 @@ and v_decClause = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 776 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 777 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decStrExpr = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__201) -> (match dtb__201 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__202; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__203 } -> (let nd_uscrut9 = ((v_decExpr (fuel - 1)) dtb__203) in (match nd_uscrut9 with
@@ -899,7 +899,7 @@ and v_decStrExpr = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 837 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 838 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decExprList = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decListHead fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__207) -> (match dtb__207 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__208; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__209 } -> ((((v_decExprListItems (fuel - 1)) dtb__208) dtb__209) B_dData_dList.C_List_Nil)
@@ -908,7 +908,7 @@ and v_decExprList = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fue
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 847 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 848 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decExprListItems = (fun (fuel : int) (n : int) (bytes : Base_dEncoding.t_Cur) (acc : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = bytes })) else (let nd_uscrut4 = ((v_decExpr (fuel - 1)) bytes) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__210) -> (match dtb__210 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__211; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__212 } -> ((((v_decExprListItems (fuel - 1)) (n - 1)) dtb__212) (B_dData_dList.C_List__x58__x58_ (dtb__211, acc)))
@@ -918,7 +918,7 @@ and v_decExprListItems = (fun (fuel : int) (n : int) (bytes : Base_dEncoding.t_C
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 620 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 621 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decCtor = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__213) -> (match dtb__213 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__214; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__215 } -> (if (dtb__214 = 0) then (let nd_uscrut9 = ((Base_dEncoding.v_decStr (fuel - 1)) dtb__215) in (match nd_uscrut9 with
@@ -949,7 +949,7 @@ let v_decCtor = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <=
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 642 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 643 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decField = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__225) -> (match dtb__225 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__226; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__227 } -> (if (dtb__226 = 0) then (let nd_uscrut9 = ((Base_dEncoding.v_decStr (fuel - 1)) dtb__227) in (match nd_uscrut9 with
@@ -973,7 +973,7 @@ let v_decField = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 661 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 662 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decClassParam = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__234) -> (match dtb__234 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__235; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__236 } -> (if (dtb__235 = 0) then (let nd_uscrut9 = ((Base_dEncoding.v_decStr (fuel - 1)) dtb__236) in (match nd_uscrut9 with
@@ -997,7 +997,7 @@ let v_decClassParam = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (f
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 680 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 681 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decClassMethod = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__243) -> (match dtb__243 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__244; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__245 } -> (if (dtb__244 = 0) then (let nd_uscrut9 = ((Base_dEncoding.v_decStr (fuel - 1)) dtb__245) in (match nd_uscrut9 with
@@ -1021,7 +1021,7 @@ let v_decClassMethod = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 699 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 700 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let rec v_decDecl = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) bytes)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_declTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__252) -> (match dtb__252 with
   | C_DeclTag_DeclTagInstance -> ((Base_dEncoding.v_thenPair ((v_decExprList (fuel - 1)) b1)) (fun (v1 : Frontend_dAst.t_Expr B_dData_dList.t_List) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decExpr (fuel - 1)) b2)) (fun (v2 : Frontend_dAst.t_Expr) (b3 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decDecls (fuel - 1)) b3)) (fun (v3 : Frontend_dAst.t_Decl B_dData_dList.t_List) (b4 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Decl_DInstance (v1, v2, v3, Frontend_dAst.v_noNodeRef)); B_dData_dTuple.f_Tuple2_t2_u1 = b4 }))))))))
@@ -1037,7 +1037,7 @@ let rec v_decDecl = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fue
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 881 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 882 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decDecls = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decListHead fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__253) -> (match dtb__253 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__254; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__255 } -> ((((v_decDeclsItems (fuel - 1)) dtb__254) dtb__255) B_dData_dList.C_List_Nil)
@@ -1046,7 +1046,7 @@ and v_decDecls = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 891 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 892 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 and v_decDeclsItems = (fun (fuel : int) (n : int) (bytes : Base_dEncoding.t_Cur) (acc : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = bytes })) else (let nd_uscrut4 = ((v_decDecl (fuel - 1)) bytes) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__256) -> (match dtb__256 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__257; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__258 } -> ((((v_decDeclsItems (fuel - 1)) (n - 1)) dtb__258) (B_dData_dList.C_List__x58__x58_ (dtb__257, acc)))
@@ -1056,7 +1056,7 @@ and v_decDeclsItems = (fun (fuel : int) (n : int) (bytes : Base_dEncoding.t_Cur)
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 903 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 904 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decPatComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decPat (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__259) -> (match dtb__259 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__260; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__261 } -> (if (Base_dEncoding.v_curAtEnd dtb__261) then (B_dData_dMaybe.C_Maybe_Just (dtb__260)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1066,7 +1066,7 @@ let v_decPatComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decPat (String
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 910 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 911 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExprComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decExpr (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__262) -> (match dtb__262 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__263; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__264 } -> (if (Base_dEncoding.v_curAtEnd dtb__264) then (B_dData_dMaybe.C_Maybe_Just (dtb__263)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1076,7 +1076,7 @@ let v_decExprComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decExpr (Stri
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 917 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 918 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDeclComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecl (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__265) -> (match dtb__265 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__266; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__267 } -> (if (Base_dEncoding.v_curAtEnd dtb__267) then (B_dData_dMaybe.C_Maybe_Just (dtb__266)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1086,7 +1086,7 @@ let v_decDeclComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecl (Stri
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 924 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 925 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decQtyComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decQty (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__268) -> (match dtb__268 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__269; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__270 } -> (if (Base_dEncoding.v_curAtEnd dtb__270) then (B_dData_dMaybe.C_Maybe_Just (dtb__269)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1096,7 +1096,7 @@ let v_decQtyComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decQty (String
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 931 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 932 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decInterpPartComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decInterpPart (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__271) -> (match dtb__271 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__272; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__273 } -> (if (Base_dEncoding.v_curAtEnd dtb__273) then (B_dData_dMaybe.C_Maybe_Just (dtb__272)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1106,7 +1106,7 @@ let v_decInterpPartComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decInte
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 938 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 939 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDoStmtComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDoStmt (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__274) -> (match dtb__274 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__275; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__276 } -> (if (Base_dEncoding.v_curAtEnd dtb__276) then (B_dData_dMaybe.C_Maybe_Just (dtb__275)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1116,7 +1116,7 @@ let v_decDoStmtComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDoStmt (
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 945 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 946 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decCtorComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decCtor (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__277) -> (match dtb__277 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__278; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__279 } -> (if (Base_dEncoding.v_curAtEnd dtb__279) then (B_dData_dMaybe.C_Maybe_Just (dtb__278)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1126,7 +1126,7 @@ let v_decCtorComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decCtor (Stri
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 952 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 953 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decFieldComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decField (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__280) -> (match dtb__280 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__281; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__282 } -> (if (Base_dEncoding.v_curAtEnd dtb__282) then (B_dData_dMaybe.C_Maybe_Just (dtb__281)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1136,7 +1136,7 @@ let v_decFieldComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decField (St
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 959 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 960 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decClassParamComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decClassParam (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__283) -> (match dtb__283 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__284; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__285 } -> (if (Base_dEncoding.v_curAtEnd dtb__285) then (B_dData_dMaybe.C_Maybe_Just (dtb__284)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1146,7 +1146,7 @@ let v_decClassParamComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decClas
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 966 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 967 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decClassMethodComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decClassMethod (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__286) -> (match dtb__286 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__287; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__288 } -> (if (Base_dEncoding.v_curAtEnd dtb__288) then (B_dData_dMaybe.C_Maybe_Just (dtb__287)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1156,7 +1156,7 @@ let v_decClassMethodComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decCla
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 973 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 974 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decDeclsComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecls (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__289) -> (match dtb__289 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__290; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__291 } -> (if (Base_dEncoding.v_curAtEnd dtb__291) then (B_dData_dMaybe.C_Maybe_Just (dtb__290)) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -1166,7 +1166,7 @@ let v_decDeclsComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decDecls (St
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 987 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 988 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encExportItem = (fun (mc0 : Frontend_dAst.t_ExportItem) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_ExportItem_XNamespace (dtb__292, dtb__293, dtb__294) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExportItemTag) v_exportItemTags) C_ExportItemTag_ExportItemTagNamespace) ((Base_dEncoding.v_encStr dtb__292) (((Base_dEncoding.v_encMaybe Base_dEncoding.v_encStr) dtb__293) mc1)))
   | Frontend_dAst.C_ExportItem_XModule (dtb__295, dtb__296) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExportItemTag) v_exportItemTags) C_ExportItemTag_ExportItemTagModule) ((Base_dEncoding.v_encStr dtb__295) mc1))
@@ -1176,7 +1176,7 @@ let v_encExportItem = (fun (mc0 : Frontend_dAst.t_ExportItem) (mc1 : string B_dD
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 996 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 997 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encExportMembers = (fun (mc0 : Frontend_dAst.t_ExportMembers) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_ExportMembers_EMOnly (dtb__304) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExportMembersTag) v_exportMembersTags) C_ExportMembersTag_ExportMembersTagOnly) (((Base_dEncoding.v_encList Base_dEncoding.v_encStr) dtb__304) mc1))
   | Frontend_dAst.C_ExportMembers_EMAll -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExportMembersTag) v_exportMembersTags) C_ExportMembersTag_ExportMembersTagAll) mc1)
@@ -1184,14 +1184,14 @@ let v_encExportMembers = (fun (mc0 : Frontend_dAst.t_ExportMembers) (mc1 : strin
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1002 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1003 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encExportSpec = (fun (mc0 : Frontend_dAst.t_ExportSpec) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_ExportSpec_ESType (dtb__305, dtb__306, dtb__307) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExportSpecTag) v_exportSpecTags) C_ExportSpecTag_ExportSpecTagType) ((Base_dEncoding.v_encStr dtb__305) ((v_encExportMembers dtb__306) mc1)))
   | Frontend_dAst.C_ExportSpec_ESValue (dtb__308, dtb__309) -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_ExportSpecTag) v_exportSpecTags) C_ExportSpecTag_ExportSpecTagValue) ((Base_dEncoding.v_encStr dtb__308) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1007 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1008 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encOpacity = (fun (mc0 : Frontend_dAst.t_Opacity) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | Frontend_dAst.C_Opacity_OpacityAbstract -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_OpacityTag) v_opacityTags) C_OpacityTag_OpacityTagAbstract) mc1)
   | Frontend_dAst.C_Opacity_OpacityTransparent -> ((((v_encTagAt v_Eq_u3a1097edcb32d251_uVuna_x36_46_x36_Compiler_x36_46_x36_Frontend_x36_46_x36_Canonical_x36_46_x36_Ast_x36_46_x36_OpacityTag) v_opacityTags) C_OpacityTag_OpacityTagTransparent) mc1)
@@ -1199,25 +1199,25 @@ let v_encOpacity = (fun (mc0 : Frontend_dAst.t_Opacity) (mc1 : string B_dData_dL
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1012 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1013 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encOpacitySpec = (fun (o : Frontend_dAst.t_OpacitySpec) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (o).Frontend_dAst.f_OpacitySpec_opacityName) ((v_encOpacity (o).Frontend_dAst.f_OpacitySpec_opacityKind) acc)))
 
-# 1016 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1017 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encModDecl = (fun (m : Frontend_dAst.t_ModDecl) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (m).Frontend_dAst.f_ModDecl_modDeclName) ((Base_dEncoding.v_encBool (m).Frontend_dAst.f_ModDecl_modDeclHasExportList) (((Base_dEncoding.v_encList v_encExportItem) (m).Frontend_dAst.f_ModDecl_modDeclExportItems) (((Base_dEncoding.v_encList v_encExportSpec) (m).Frontend_dAst.f_ModDecl_modDeclExports) (((Base_dEncoding.v_encList v_encExportItem) (m).Frontend_dAst.f_ModDecl_modDeclReexports) (((Base_dEncoding.v_encList v_encOpacitySpec) (m).Frontend_dAst.f_ModDecl_modDeclOpacity) acc)))))))
 
-# 1034 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1035 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encImport = (fun (i : Frontend_dAst.t_Import) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (i).Frontend_dAst.f_Import_importName) ((Base_dEncoding.v_encBool (i).Frontend_dAst.f_Import_importIsQualified) (((Base_dEncoding.v_encMaybe Base_dEncoding.v_encStr) (i).Frontend_dAst.f_Import_importAlias) acc))))
 
-# 1039 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1040 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encFixity = (fun (f : Frontend_dAst.t_FixityDecl) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (f).Frontend_dAst.f_FixityDecl_fixityOp) ((Base_dEncoding.v_encInt (f).Frontend_dAst.f_FixityDecl_fixityLevel) ((Base_dEncoding.v_encInt (f).Frontend_dAst.f_FixityDecl_fixityAssoc) acc))))
 
-# 1043 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1044 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encMacroDecl = (fun (m : Frontend_dAst.t_MacroDecl) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (m).Frontend_dAst.f_MacroDecl_macroName) (((Base_dEncoding.v_encList Base_dEncoding.v_encStr) (m).Frontend_dAst.f_MacroDecl_macroParams) ((v_encExpr (m).Frontend_dAst.f_MacroDecl_macroBody) acc))))
 
-# 1023 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1024 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_encSourceFile = (fun (f : Frontend_dAst.t_SourceFile) (acc : string B_dData_dList.t_List) -> (((Base_dEncoding.v_encMaybe v_encModDecl) (f).Frontend_dAst.f_SourceFile_sourceFileModDecl) (((Base_dEncoding.v_encList v_encImport) (f).Frontend_dAst.f_SourceFile_sourceFileImports) (((Base_dEncoding.v_encList v_encFixity) (f).Frontend_dAst.f_SourceFile_sourceFileFixities) (((Base_dEncoding.v_encList v_encMacroDecl) (f).Frontend_dAst.f_SourceFile_sourceFileMacros) (((Base_dEncoding.v_encList v_encDecl) (f).Frontend_dAst.f_SourceFile_sourceFileDecls) (((Base_dEncoding.v_encList v_encExportSpec) (f).Frontend_dAst.f_SourceFile_sourceFileExports) (((Base_dEncoding.v_encList v_encExportItem) (f).Frontend_dAst.f_SourceFile_sourceFileReexports) (((Base_dEncoding.v_encList v_encOpacitySpec) (f).Frontend_dAst.f_SourceFile_sourceFileOpacity) acc)))))))))
 
-# 1047 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1048 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExportItem = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_exportItemTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__310) -> (match dtb__310 with
   | C_ExportItemTag_ExportItemTagNamespace -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe Base_dEncoding.v_decStr) (fuel - 1)) b2)) (fun (alias : string B_dData_dMaybe.t_Maybe) (b3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_ExportItem_XNamespace (n, alias, Frontend_dAst.v_noNodeRef)); B_dData_dTuple.f_Tuple2_t2_u1 = b3 }))))))
@@ -1231,7 +1231,7 @@ let v_decExportItem = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel 
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 1063 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1064 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExportMembers = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_exportMembersTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__311) -> (match dtb__311 with
   | C_ExportMembersTag_ExportMembersTagOnly -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList Base_dEncoding.v_decStr) (fuel - 1)) b1)) (fun (ms : string B_dData_dList.t_List) (b2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_ExportMembers_EMOnly (ms)); B_dData_dTuple.f_Tuple2_t2_u1 = b2 }))))
@@ -1243,7 +1243,7 @@ let v_decExportMembers = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fu
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 1077 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1078 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decExportSpec = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_exportSpecTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__312) -> (match dtb__312 with
   | C_ExportSpecTag_ExportSpecTagType -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) b1)) (fun (n : string) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decExportMembers (fuel - 1)) b2)) (fun (ms : Frontend_dAst.t_ExportMembers) (b3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_ExportSpec_ESType (n, ms, v_noSpan)); B_dData_dTuple.f_Tuple2_t2_u1 = b3 }))))))
@@ -1254,7 +1254,7 @@ let v_decExportSpec = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel 
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 1090 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1091 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decOpacity = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (b1 : Base_dEncoding.t_Cur) -> (let nd_uscrut4 = ((v_tagOfIndex v_opacityTags) tag) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__313) -> (match dtb__313 with
   | C_OpacityTag_OpacityTagAbstract -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Frontend_dAst.C_Opacity_OpacityAbstract; B_dData_dTuple.f_Tuple2_t2_u1 = b1 }))
@@ -1266,25 +1266,25 @@ let v_decOpacity = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 1104 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1105 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decOpacitySpec = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decOpacity (fuel - 1)) b1)) (fun (kind : Frontend_dAst.t_Opacity) (b2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_OpacitySpec_opacityName = name; Frontend_dAst.f_OpacitySpec_opacityKind = kind; Frontend_dAst.f_OpacitySpec_opacitySpan = v_noSpan }; B_dData_dTuple.f_Tuple2_t2_u1 = b2 })))))))
 
-# 1111 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1112 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decModDecl = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool (fuel - 1)) b1)) (fun (hasList : bool) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decExportItem) (fuel - 1)) b2)) (fun (items : Frontend_dAst.t_ExportItem B_dData_dList.t_List) (b3 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decExportSpec) (fuel - 1)) b3)) (fun (exports : Frontend_dAst.t_ExportSpec B_dData_dList.t_List) (b4 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decExportItem) (fuel - 1)) b4)) (fun (reexports : Frontend_dAst.t_ExportItem B_dData_dList.t_List) (b5 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decOpacitySpec) (fuel - 1)) b5)) (fun (opacity : Frontend_dAst.t_OpacitySpec B_dData_dList.t_List) (b6 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_ModDecl_modDeclName = name; Frontend_dAst.f_ModDecl_modDeclHasExportList = hasList; Frontend_dAst.f_ModDecl_modDeclExportItems = items; Frontend_dAst.f_ModDecl_modDeclExports = exports; Frontend_dAst.f_ModDecl_modDeclReexports = reexports; Frontend_dAst.f_ModDecl_modDeclOpacity = opacity; Frontend_dAst.f_ModDecl_modDeclRef = Frontend_dAst.v_noNodeRef }; B_dData_dTuple.f_Tuple2_t2_u1 = b6 })))))))))))))))
 
-# 1118 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1119 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decImport = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool (fuel - 1)) b1)) (fun (qual : bool) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe Base_dEncoding.v_decStr) (fuel - 1)) b2)) (fun (alias : string B_dData_dMaybe.t_Maybe) (b3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_Import_importName = name; Frontend_dAst.f_Import_importIsQualified = qual; Frontend_dAst.f_Import_importAlias = alias; Frontend_dAst.f_Import_importRef = Frontend_dAst.v_noNodeRef }; B_dData_dTuple.f_Tuple2_t2_u1 = b3 })))))))))
 
-# 1125 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1126 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decFixity = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun (op : string) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt (fuel - 1)) b1)) (fun (level : int) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt (fuel - 1)) b2)) (fun (assoc : int) (b3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_FixityDecl_fixityOp = op; Frontend_dAst.f_FixityDecl_fixityLevel = level; Frontend_dAst.f_FixityDecl_fixityAssoc = assoc; Frontend_dAst.f_FixityDecl_fixityRef = Frontend_dAst.v_noNodeRef }; B_dData_dTuple.f_Tuple2_t2_u1 = b3 })))))))))
 
-# 1132 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1133 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decMacroDecl = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun (name : string) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList Base_dEncoding.v_decStr) (fuel - 1)) b1)) (fun (params : string B_dData_dList.t_List) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decExpr (fuel - 1)) b2)) (fun (body : Frontend_dAst.t_Expr) (b3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_MacroDecl_macroName = name; Frontend_dAst.f_MacroDecl_macroParams = params; Frontend_dAst.f_MacroDecl_macroBody = body; Frontend_dAst.f_MacroDecl_macroRef = Frontend_dAst.v_noNodeRef }; B_dData_dTuple.f_Tuple2_t2_u1 = b3 })))))))))
 
-# 1145 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1146 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decSourceFileGo = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe v_decModDecl) (fuel - 1)) c)) (fun (modDecl : Frontend_dAst.t_ModDecl B_dData_dMaybe.t_Maybe) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decImport) (fuel - 1)) b1)) (fun (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decFixity) (fuel - 1)) b2)) (fun (fixities : Frontend_dAst.t_FixityDecl B_dData_dList.t_List) (b3 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decMacroDecl) (fuel - 1)) b3)) (fun (macros : Frontend_dAst.t_MacroDecl B_dData_dList.t_List) (b3b : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decDecl) (fuel - 1)) b3b)) (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) (b4 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decExportSpec) (fuel - 1)) b4)) (fun (exports : Frontend_dAst.t_ExportSpec B_dData_dList.t_List) (b5 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decExportItem) (fuel - 1)) b5)) (fun (reexports : Frontend_dAst.t_ExportItem B_dData_dList.t_List) (b6 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decOpacitySpec) (fuel - 1)) b6)) (fun (opacity : Frontend_dAst.t_OpacitySpec B_dData_dList.t_List) (b7 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Frontend_dAst.f_SourceFile_sourceFileModDecl = modDecl; Frontend_dAst.f_SourceFile_sourceFileImports = imports; Frontend_dAst.f_SourceFile_sourceFileFixities = fixities; Frontend_dAst.f_SourceFile_sourceFileMacros = macros; Frontend_dAst.f_SourceFile_sourceFileDecls = decls; Frontend_dAst.f_SourceFile_sourceFileExports = exports; Frontend_dAst.f_SourceFile_sourceFileReexports = reexports; Frontend_dAst.f_SourceFile_sourceFileOpacity = opacity }; B_dData_dTuple.f_Tuple2_t2_u1 = b7 })))))))))))))))))))
 
-# 1139 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
+# 1140 "Vuna/Compiler/Frontend/Canonical/Ast.vuna"
 let v_decSourceFileComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decSourceFileGo (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__314) -> (match dtb__314 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__315; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__316 } -> (if (Base_dEncoding.v_curAtEnd dtb__316) then (B_dData_dMaybe.C_Maybe_Just (dtb__315)) else B_dData_dMaybe.C_Maybe_Nothing)
