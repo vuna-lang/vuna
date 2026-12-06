@@ -1296,7 +1296,7 @@ let dtp_spawn_prog (prog : string) (argv : string array) : int =
   if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());
   pid
 (* 起 `/bin/sh -c cmd` 并等它，返回退出码；被信号终止时给 255（与 `Sys.command` 同口径，
-   下游 `processRunIn` 的调用点行为不变）。子进程留在前台进程组：交互子进程读终端、
+   下游 `childRunIn` 的调用点行为不变）。子进程留在前台进程组：交互子进程读终端、
    收 Ctrl-C 的行为不变。 *)
 let dtp_sh (cmd : string) : int =
   (* 子进程继承 stdout/stderr：先落盘本进程的缓冲，否则缓冲内容会被两份进程各写一遍。 *)

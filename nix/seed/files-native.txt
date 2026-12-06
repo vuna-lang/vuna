@@ -19,12 +19,10 @@ Base/Data/Maybe.s
 Base/Data/Sort.s
 Base/Data/String.s
 Base/Data/Tuple/Ops.s
-Base/Effect/Args.s
 Base/Effect/Clock.s
 Base/Effect/Console.s
 Base/Effect/Core.s
 Base/Effect/Env.s
-Base/Effect/Exit.s
 Base/Effect/Fs.s
 Base/Effect/Host.s
 Base/Effect/Process.s

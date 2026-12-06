@@ -4893,7 +4893,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_runBuildScript:
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
   mov rdx, rax
-  call vuna_Base_x46_Effect_x46_Process_x46_processRunIn
+  call vuna_Base_x46_Effect_x46_Process_x46_childRunIn
   mov qword ptr [rbp-144], rax
   mov rdi, 40
   call rt_alloc_fast

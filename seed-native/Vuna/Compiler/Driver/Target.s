@@ -815,7 +815,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_hasTimeoutCmd:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
-  call vuna_Base_x46_Effect_x46_Process_x46_processRunIn
+  call vuna_Base_x46_Effect_x46_Process_x46_childRunIn
   mov qword ptr [rbp-120], rax
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_hasTimeoutCmd_lam41_1]
   mov qword ptr [rbp-128], rax
@@ -5062,7 +5062,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_runBackend_lam121:
   mov rdi, [rbp-80]
   mov rsi, [rbp-88]
   mov rdx, rax
-  call vuna_Base_x46_Effect_x46_Process_x46_processRunIn
+  call vuna_Base_x46_Effect_x46_Process_x46_childRunIn
   mov qword ptr [rbp-104], rax
   mov rdi, 64
   call rt_alloc_fast
