@@ -61,6 +61,9 @@
   每个块前有 8 字节块头 `[size | flags]`（标志：mark / free / leaf / old），对象指针指向
   块头之后。空闲块按 2 的幂尺寸类复用；**两代标记-清扫 GC**（非移动）见
   [native-runtime.md](native-runtime.md) §1.2。
+- **零字段构造子**：tag 0、无字段的构造子（`MkUnit` / `Nil` / `Nothing` …）结构完全
+  相同且不可变，共用一个 `.bss` 静态零对象（`rt_zero_ctor`），构造点只发 `lea`，不分配；
+  tag 非 0 的零字段构造子仍按普通变体分配。
 - 入口打印：`Int`/`Nat` 十进制 + `\n`，`Bool` 为 `True`/`False`，`String` 走
   `show`（`strShow` 带引号 + 转义）再打印，全部与 OCaml 入口钩子的
   `print_endline (show main)` 逐字一致。
@@ -209,7 +212,13 @@
 
 ### 3.4 效应 handler 与一次性续延
 
-native 与 wasm 跑同一份**库机器**（`Base.Effect.Core.Control` 循环，设计与能力矩阵见
+**无真实效应的程序不进 CPS**：可达闭包里没有 `perform` / `handle` / `self` thunk 时
+（例如纯 `Eff []` / `MutOp` 标记行、线程原语），native 整程序走 `Ir.Direct` 的 bind
+融合与 `__direct` twin，然后直接进 native pass 链；`MkEff` 在这里就是 thunk 本身，
+`runPure` 直接应用它，没有机器转移。判据是程序级：只要可达闭包里出现一个真实
+perform，整程序仍走下面的库机器（CPS ABI 与 direct bind 融合不能混用）。
+
+含真实效应的程序与 wasm 跑同一份**库机器**（`Base.Effect.Core.Control` 循环，设计与能力矩阵见
 [effect-machine.md](effect-machine.md)）：lowering 的机器 pass 把 `perform` / `handle`
 改写成 `MkPerform` / `MkHandle` 等 `Control` 步骤，`machineRun` 的 trampoline 驱动。
 
