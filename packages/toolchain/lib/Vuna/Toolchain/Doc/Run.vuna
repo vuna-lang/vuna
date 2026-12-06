@@ -10,7 +10,6 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
 import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Toolchain.Doc.Html
 import Vuna.Toolchain.Doc.Model
@@ -122,12 +121,17 @@ scopeSourceFiles s =
     root = "${scopeDir s}/lib"
   in do
     hasLib <- pathExistsDir root
-    if hasLib then
-      collectVunaFiles root
-    else
-      do
-        hasDir <- pathExistsDir (scopeDir s)
-        if hasDir then collectVunaFiles (scopeDir s) else pure []
+    files <-
+      if hasLib then
+        collectVunaFiles root
+      else
+        do
+          hasDir <- pathExistsDir (scopeDir s)
+          if hasDir then collectVunaFiles (scopeDir s) else pure []
+    -- 编译器提供的内建模块没有磁盘源文件；按 `vuna-base` 的 `lib/` 虚拟路径补进来。
+    builtinFiles <-
+      if scopeName s == "vuna-base" then missingBuiltinModulePaths (scopeDir s) else pure []
+    pure (append files builtinFiles)
 
 -- | 内部：汇总所有 scope 的源文件，只用于空输入检查（构建仍按 scope 分组）。
 filesOf : List (DocScope, List String) -> List String
@@ -198,13 +202,7 @@ selectModulesGo : List String -> List DocModule -> List DocModule -> Check (List
 selectModulesGo [] modules0 acc = OkC (reverse acc)
 selectModulesGo (name :: rest) modules0 acc =
   case findDocModule name modules0 of
-    -- 编译器提供的内建模块没有磁盘源文件（源码在 `Vuna.Compiler.Builtin`）；
-    -- 它们是语言契约的一部分，不在包源码的 doc 集里。
-    Nothing =>
-      if isBuiltinModuleName name then
-        selectModulesGo rest modules0 acc
-      else
-        err "exported module not found in sources: ${name} (from [export].modules)"
+    Nothing => err "exported module not found in sources: ${name} (from [export].modules)"
     Just m => selectModulesGo rest modules0 (m :: acc)
 
 -- | 内部：按模块全名查模块。

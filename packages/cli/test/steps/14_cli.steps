@@ -54,6 +54,13 @@ run: sh -c '"$VUNA_DEV" --help | grep -q "开发与维护"'
 run: sh -c '"$VUNA" help lint | grep -q -- "--fix"'
 run: sh -c '"$VUNA" lint --help | grep -q -- "--max-warnings"'
 run: sh -c '"$VUNA_DEV" map find --help | grep -q "vuna-dev map find"'
+# 编译器提供的内建模块没有磁盘源文件；索引 / 检索仍要能看到它们。
+run: sh -c '"$VUNA_DEV" map | grep -q "Base.Data.Bool"'
+exit: 0
+run: sh -c '"$VUNA_DEV" map find Base.Data.Bool.Bool | grep -q "Base.Data.Bool.Bool"'
+exit: 0
+run: sh -c '"$VUNA" search Bool | grep -q "Base.Data.Bool.Bool"'
+exit: 0
 run: sh -c '"$VUNA_DEV" --help | grep -q "源码索引"'
 run: sh -c '"$VUNA_DEV" errors --help | grep -q "errors explain"'
 # 未知命令 / flag 给最近候选。
