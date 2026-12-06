@@ -4847,18 +4847,27 @@ buildWithDump fullChecks program printResult dump =
                   reachPre = reachableDefs seeds0 defs0
                   directOn = not (anyDefHasEffectOp reachPre)
                   -- 效应程序先尝试 native-only 的 tail-resumptive direct lowering；
-                  -- 证明不了就整程序回退 CPS（不产出半套协议）。
-                  directLowered = if directOn then Nothing else DirectEffect.lowerFromSeeds seeds0 reachPre
-                  directEffectOn = Maybe.isJust directLowered
-                  unit = if directOn then Direct.directUnit (\_ => Nothing) unit0 else unit0
+                  -- 证明不了就整程序回退 CPS（不产出半套协议）。Direct 融合会新增
+                  -- `__direct` 双发射，所以先做一次便宜的探测，再在融合后的定义上重跑；
+                  -- 重跑若因形状变化失败，仍用探测结果（只是少了 bind 融合）。
+                  probeLowered = if directOn then Nothing else DirectEffect.lowerFromSeeds seeds0 reachPre
+                  fuseEffects = Maybe.isJust probeLowered
+                  fuseDirect = directOn || fuseEffects
+                  unit = if fuseDirect then Direct.directUnit (\_ => Nothing) unit0 else unit0
                   defs = concatMap irGroupDefs unit.irUnitGroups
-                  reach0 = if directOn then reachableDefsByRefs (\_ => False) 0 seeds0 defs else reachPre
-                  machineOn = not directOn && not directEffectOn && usesMachineLoop reach0
+                  reachFused = if fuseDirect then reachableDefsByRefs (\_ => False) 0 seeds0 defs else reachPre
+                  reLowered = if fuseEffects then DirectEffect.lowerFromSeeds seeds0 reachFused else Nothing
+                  directLowered =
+                    case reLowered of
+                      Just lowered => Just lowered
+                      Nothing => probeLowered
+                  directEffectOn = Maybe.isJust directLowered
+                  machineOn = not directOn && not directEffectOn && usesMachineLoop reachPre
                   seeds = if machineOn then append machineSeedRoots seeds0 else seeds0
                   ordered =
                     case directLowered of
                       Just lowered => lowered
-                      Nothing => if machineOn then reachableDefs seeds defs else reach0
+                      Nothing => if machineOn then reachableDefs seeds defs else reachPre
                   cpsIn =
                     if directOn then
                       annotateDefs (map Synthetic.effCaseToLetDef ordered)
