@@ -1,0 +1,16 @@
+-- 方法级字典与实例 ctx 字典共存：两者是不同的运行时字典（Show Int / Show Bool），
+-- 方法体里各自解析到正确的 binder。
+import Prelude
+
+class Render f where
+  renderAll : Show a => f a -> String
+
+data Pair a b : Type where
+  MkPair : a -> b -> Pair a b
+
+instance Show a => Render (Pair a) where
+  renderAll p = case p of
+    MkPair x y => show x ++ "/" ++ show y
+
+main : String
+main = renderAll (MkPair 1 True)
