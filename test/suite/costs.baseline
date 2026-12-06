@@ -1011,7 +1011,6 @@ compiler/classes_files/98_instance_head_not_type	1064
 compiler/classes_files/98_pi_head_dispatch	1636
 compiler/classes_files/99_explicit_bad_shape	1064
 compiler/classes_files/99_explicit_kind_mismatch	1054
-compiler/classes_files/99_explicit_class_method_rejected	724
 compiler/classes_files/99_explicit_unknown_class	942
 compiler/type_err/01_mismatch	1079
 compiler/type_err/02_infer_mismatch	853
