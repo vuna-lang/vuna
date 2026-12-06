@@ -572,3 +572,46 @@ W1 / W2 / W4 / W3.0 / W3.1 已落地；W5 评估后删除（见下）。
 
 夹具：`effect_common/108_eff_answer_fn`（`main : Eff [] Int`）与
 `pure_cross/97_eff_state_answer_fn`（`main : Int`），三端共享 golden。
+## 10. native 的栈式 direct machine（目标态）
+
+> 决策见 [decisions.md](decisions.md) `DEC-native-eff`。本节是 native 的续延表示；
+> wasm 仍用第 7 节的库机器，OCaml 仍是 `Effect.Deep` oracle。当前已落地的是运行时
+> 栈切换 / 段表 / GC 扫挂起段与 perform/resume 自检（`VUNA_NATIVE_FIBER_SELFTEST`），
+> IR lowering 还没接到这套原语。
+
+**执行模型**
+
+```text
+Fiber   = { sp, lo, hi, parent, handlers, cleanups, state, used }
+Handler = { keyId, nameId, ret, opH, compFiber, prev, answerMode }
+```
+
+- 每个 `handle` 在当前 fiber 上压一个 `Handler` 帧，并在**子 fiber** 上运行 `comp`；
+  子 fiber 继承父的 handler 链。
+- `perform`：在子 fiber 的 handler 链上找最内层 `(keyId, nameId)`，把 op 交给
+  handler fiber（切栈），不拷贝栈段；续延就是子 fiber 的栈。
+- `resume k v`：handler 切回子 fiber，把 `v` 作为 `perform` 的返回值；子 fiber 继续跑。
+- 子 fiber 正常结束：切回 handler，`ret` 作用后弹帧；未 resume 的结果交 `kOuter`。
+- abort：丢弃子 fiber（归还段池），按帧记录的 cleanup 深度执行 release。
+- one-shot：子 fiber 的 `used` 位；第二次 resume trap（文案与现有机器一致）。
+- answer row（`opH` 返回 `Eff`）：帧保持安装，答案在 handler fiber 上跑完再弹；
+  答案函数逃逸时按 `MkSeed` 的同一语义保存 fiber 句柄，而不是堆上的机器快照。
+
+**IR 契约（native 专用，名字暂定）**
+
+```text
+@ir@d@handle   key name ret opH comp
+@ir@d@perform  key name op
+@ir@d@resume   compFiber value
+@ir@d@done     value
+```
+
+与 `@ir@m@*` 的区别：这些原语返回**普通值**（perform 的 op 结果 / handle 的 answer），
+不返回 `Control`；控制流由栈切换承担，`machineRun` 的 trampoline 不再是唯一驱动。
+
+**边界**
+
+- 栈段固定容量 + 低页护栏；分段增长（栈低水位检查）还没接。
+- fiber 池当前是主线程单池；每线程池、跨线程 resume 还没做。
+- lowering 需要把 `sendCoreId` / `handleCore*` / resumption 改写成上面的原语，并保留
+  `Ir.Cps` 作为 per-program fallback。
