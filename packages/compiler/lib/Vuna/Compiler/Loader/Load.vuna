@@ -791,7 +791,7 @@ loadAll fuel rset importerPkg allowApp modules stack imports =
       ErrC e => pure (ErrC e)
       OkC modules2 => loadAllCore fuel rset importerPkg allowApp modules2 stack imports
 
--- 内建模块注入只发生在 `loadAll`；核心循环不再回调 `injectBuiltinModules`，
+-- | 内建模块注入只发生在 `loadAll`；核心循环不再回调 `injectBuiltinModules`，
 -- 这样 `injectOne -> loadModuleSource -> loadAllCore` 不构成递归环。
 loadAllCore : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
@@ -853,7 +853,7 @@ injectBuiltinModules : Member nFs FsOp r => PackageContext -> List Module -> Eff
 injectBuiltinModules ctx preloaded = injectChain builtinModuleSources ctx preloaded
 
 -- 按注册顺序逐个注入，后面的模块能看到前面注入的模块（Nat/Fin 依赖 Bool/Nat）。
--- 递归只发生在列表尾上；累加器藏在返回的函数里，不参与终止性判定。
+-- | 按注册顺序逐个注入；递归只发生在列表尾上，累加器藏在返回的函数里。
 injectChain : Member nFs FsOp r => List (String, String) -> PackageContext -> (List Module -> Eff r (Check (List Module)))
 injectChain [] ctx = \acc => pure (OkC acc)
 injectChain (src :: rest) ctx =
@@ -863,6 +863,10 @@ injectChain (src :: rest) ctx =
       case r of
         ErrC e => pure (ErrC e)
         OkC acc1 => injectChain rest ctx acc1
+
+-- | 该模块名是否由编译器提供（供工具链跳过没有磁盘源文件的模块）。
+export isBuiltinModuleName : String -> Bool
+isBuiltinModuleName name = isBuiltinModule name
 
 -- | 磁盘上仍有同名模块时以文件为准（迁移期：旧 seed / 旧接口缓存仍读文件）。
 -- 文件删除后自动切到编译器版本，不需要额外开关。
@@ -874,6 +878,7 @@ builtinFileExists ctx name =
       OkC _ => pure True
       ErrC _ => pure False
 
+-- | 注入单个内建模块；文件存在或没有 base 依赖时安全跳过。
 injectOne : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check (List Module))
 injectOne ctx name source preloaded =
   if memName name (map moduleNameOf preloaded) then
@@ -901,6 +906,7 @@ injectOne ctx name source preloaded =
                     missing = filter (\x => not (memName (moduleNameOf x) accNames) && moduleNameOf x /= name) p.projectModules
                   in pure (OkC (m :: append missing (filter (\x => moduleNameOf x /= name) preloaded)))
 
+-- | 合并各次注入的模块表（同名保留先注入者）。
 mergeBuiltinResults : List Module -> List (Check (List Module)) -> Check (List Module)
 mergeBuiltinResults acc [] = OkC acc
 mergeBuiltinResults acc (r :: rest) =
@@ -1170,6 +1176,7 @@ loadProjectWithPreloadedMode includeExports ctx entry preloaded =
       ErrC e => pure (ErrC e)
       OkC preloaded2 => loadProjectWithPreloadedModeGo includeExports ctx entry preloaded2
 
+-- | `loadProjectWithPreloadedMode` 的核心：预置表已注入内建模块。
 loadProjectWithPreloadedModeGo : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
   let
@@ -1261,6 +1268,7 @@ loadProjectModulesWithPreloaded ctx names preloaded =
       ErrC e => pure (ErrC e)
       OkC preloaded2 => loadProjectModulesWithPreloadedGo ctx names preloaded2
 
+-- | `loadProjectModulesWithPreloaded` 的核心：预置表已注入内建模块。
 loadProjectModulesWithPreloadedGo : Member nFs FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
 loadProjectModulesWithPreloadedGo ctx names preloaded =
   let
@@ -1296,6 +1304,7 @@ loadProjectSourceWithPreloaded ctx label source preloaded =
       ErrC e => pure (ErrC e)
       OkC preloaded2 => loadProjectSourceWithPreloadedGo ctx label source preloaded2
 
+-- | `loadProjectSourceWithPreloaded` 的核心：预置表已注入内建模块。
 loadProjectSourceWithPreloadedGo : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadProjectSourceWithPreloadedGo ctx label source preloaded =
   do

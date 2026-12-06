@@ -8,6 +8,7 @@ module Vuna.Compiler.Builtin where
 --
 -- 源码仍走正常 parse + 声明检查（与磁盘模块同一条链），只是 source 由编译器提供。
 -- 新增内建族时在这里登记一条 `(模块名, 源码)`；不要改服务模块的公开路径。
+-- | 编译器提供的内建模块源码（模块名 → 源码）。
 export builtinModuleSources : List (String, String)
 builtinModuleSources = [("Base.Data.Bool", """-- | 布尔类型与逻辑辅助函数。按「实例跟类型模块走」的落点规则承载 `Show Bool` 实例，因此依赖 [Base.Class.Show]；`Eq` / `Ord` 实例随 class 留在 [Base.Class.Eq] / [Base.Class.Ord]（`Bool` 是它们方法的返回类型，放这里会成环）。
 module Base.Data.Bool where
@@ -331,8 +332,10 @@ instance Show a => Show (Vec n a) where
   show xs = show (@vuna@prim_vecToArray xs)
 """)]
 
+-- | 全部由编译器提供的内建模块名。
 export builtinModuleNames : List String
 builtinModuleNames = map (\p => firstOf p) builtinModuleSources
 
+-- | 该模块名是否由编译器提供（没有磁盘源文件）。
 export isBuiltinModule : String -> Bool
 isBuiltinModule name = memName name builtinModuleNames
