@@ -15,22 +15,22 @@ import Base.Data.Vec as Vec
 import Base.Class.Enumerate
 import Base.Class.Show
 
--- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Usage.WarnErr（目录/模板见 diagnostics.md）。
-export data WarnErr(..) : Nat -> Type where
+-- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Usage.WarnError（目录/模板见 diagnostics.md）。
+export data WarnError(..) : Nat -> Type where
   -- arity 0
-  WarnBranchAfterCatchAll : WarnErr 0
+  WarnBranchAfterCatchAll : WarnError 0
   -- arity 1
-  WarnRedundantCtorBranch : String -> WarnErr 1
-  WarnRedundantLiteralBranch : String -> WarnErr 1
-  UnusedBinder : String -> WarnErr 1
-  UnusedDefinition : String -> WarnErr 1
-  UnusedImport : String -> WarnErr 1
-  ShadowedBinder : String -> WarnErr 1
+  WarnRedundantCtorBranch : String -> WarnError 1
+  WarnRedundantLiteralBranch : String -> WarnError 1
+  UnusedBinder : String -> WarnError 1
+  UnusedDefinition : String -> WarnError 1
+  UnusedImport : String -> WarnError 1
+  ShadowedBinder : String -> WarnError 1
   -- arity 2
-  TargetEffectUnavailable : String -> String -> WarnErr 2
+  TargetEffectUnavailable : String -> String -> WarnError 2
 
 -- ---------------------------------------------------------------
--- 码集：与 `WarnErr` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- 码集：与 `WarnError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
 -- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
 -- ---------------------------------------------------------------
 data WarnCode : Type where
@@ -51,7 +51,7 @@ warnCodeText : WarnCode -> String
 warnCodeText c = show c
 
 -- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
-warnCodeOf : {n : Nat} -> WarnErr n -> WarnCode
+warnCodeOf : {n : Nat} -> WarnError n -> WarnCode
 warnCodeOf WarnBranchAfterCatchAll = UN_BranchAfterCatchAll
 warnCodeOf (WarnRedundantCtorBranch _) = UN_RedundantCtorBranch
 warnCodeOf (WarnRedundantLiteralBranch _) = UN_RedundantLiteralBranch
@@ -62,7 +62,7 @@ warnCodeOf (ShadowedBinder _) = UN_ShadowedBinder
 warnCodeOf (TargetEffectUnavailable _ _) = UN_TargetEffectUnavailable
 
 -- | 诊断码派生：warnCode。
-export warnCode : {n : Nat} -> WarnErr n -> String
+export warnCode : {n : Nat} -> WarnError n -> String
 warnCode e = warnCodeText (warnCodeOf e)
 
 -- ---------------------------------------------------------------
@@ -93,18 +93,18 @@ warnDesc UN_ShadowedBinder = "遮蔽外层同名 binder"
 warnDesc UN_TargetEffectUnavailable = "目标不实现入口行声明的内建效应"
 
 -- | 诊断域实现：Vuna.Compiler.Base.ErrorCatalog.Usage.warnMsg（目录/模板见 diagnostics.md）。
-export warnMsg : {n : Nat} -> WarnErr n -> Vec n String -> Diagnostic
+export warnMsg : {n : Nat} -> WarnError n -> Vec n String -> Diagnostic
 warnMsg e args =
   let
     c = warnCodeOf e
   in diagNoLoc SevWarning PhUsage CatQuantity (warnCodeText c) (diagBody (warnTemplate c) args)
 
 -- | 在 span 上构造一条 warning（纯函数；无 Ec 的调用方直接把它返回给驱动层）。
-export warnDiagAt : Span -> {n : Nat} -> WarnErr n -> Vec n String -> Diagnostic
+export warnDiagAt : Span -> {n : Nat} -> WarnError n -> Vec n String -> Diagnostic
 warnDiagAt sp e args = withLabel (Label (Just sp) "" LabelPrimary Nothing) (warnMsg e args)
 
 -- | 带后处理（如附加 suggestion）的 span warning（纯函数）。
-export warnDiagAtMod : (Diagnostic -> Diagnostic) -> Span -> {n : Nat} -> WarnErr n -> Vec n String -> Diagnostic
+export warnDiagAtMod : (Diagnostic -> Diagnostic) -> Span -> {n : Nat} -> WarnError n -> Vec n String -> Diagnostic
 warnDiagAtMod f sp e args = f (warnDiagAt sp e args)
 
 -- | 目标能力告警：入口行在目标上不可用。无源码位置（判据是 `main` 的类型），

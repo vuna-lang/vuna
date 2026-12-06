@@ -32,7 +32,7 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 | `Base.Diagnostic.Codec` | `Diagnostic` / 检查结果的规范字节编码（`Base.Store` 对象载荷） | `encDiagnostics`、`decDiagnostics`、`encCheckOutcome`、`checkResultCodec` |
 | `Base.Common` | 编译器门面：重导出 `Base.Loc` + `Base.Diagnostic`，并保留固定类型的 `bind`/`step`/`traverse` | `bind`、`showSpanLoc`、`suggest`、`splitPath` |
 | `Base.ErrorCatalog`（门面） | 错误码体系入口：重导出 `Base.ErrorCatalog.Elab`/`Codegen`/`Internal`、`Base.Common` 与 `Base.Data.Nat`/`Vec` | `tcErr0`、`cgErr0`、`icFuel`、`tcAll`、`cgAll` |
-| `Base.ErrorCatalog.Elab` / `Codegen` | `TcErr : Nat -> Type` / `CgErr : Nat -> Type` 域枚举（构造子携带模板、arity 由索引锁定）；`tcAll`/`cgAll` 按 arity 分块（避免单行巨表） | `tcCode`、`tcTemplate`、`cgCode`、`cgTemplate` |
+| `Base.ErrorCatalog.Elab` / `Codegen` | `TcError : Nat -> Type` / `CgError : Nat -> Type` 域枚举（构造子携带模板、arity 由索引锁定）；`tcAll`/`cgAll` 按 arity 分块（避免单行巨表） | `tcCode`、`tcTemplate`、`cgCode`、`cgTemplate` |
 | `Base.ErrorCatalog.{Resolve,Package,Load,LexParse,Usage,Internal,CatalogSupport}` | 各阶段错误码域（`RN_` / `PKG_` / `LD_` / `LX_` / `UN_` / `IC_`）与共享拼装 helper | `rnCode`、`pkgCode`、`ldCode`、`lexCode`、`warnCode` |
 | `Base.Diagnostic.Dedupe` | 诊断告警去重入口（按首次出现顺序，键与 `sameDiag` 等价） | `dedupeWarnings` |
 | `Base.Encoding` | 规范字节编码的原子层：自定界文法 `#tag;` / `i<n>;` / `s<len>:<bytes>` / `b0\|b1` / `[<n>:…]` / `0\|1…`，累积器编码 + 游标解码器（`Cur` = 原串 + 偏移，避免 `strUnpack` 整串拷贝） | `encConcat`、`encTag`、`encInt`、`encStr`、`encMaybe`、`decStr`、`curOf`、`thenPair` |
