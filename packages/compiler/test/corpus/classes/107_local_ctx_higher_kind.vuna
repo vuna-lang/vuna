@@ -1,0 +1,23 @@
+-- 局部签名的类参数是高阶 kind：`m Int` 让 `m` 量化为 `Type -> Type`，字典实参按
+-- 类参数 kind 检查。
+import Prelude
+
+class Box f where
+  peek : f Int -> Int
+
+data Bx a : Type where
+  MkBx : a -> Bx a
+
+instance Box Bx where
+  peek b = case b of
+    MkBx n => n
+
+localBox : Int
+localBox =
+  let
+    go : Box m => m Int -> Int
+    go b = peek b
+  in go (MkBx 7)
+
+main : Int
+main = localBox

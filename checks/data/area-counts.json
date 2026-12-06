@@ -1,13 +1,13 @@
 {
   "base": 126,
   "codegen-native": 205,
-  "codegen-ocaml": 666,
+  "codegen-ocaml": 673,
   "codegen-wasm": 191,
-  "compiler-core": 986,
-  "compiler-frontend": 777,
+  "compiler-core": 994,
+  "compiler-frontend": 785,
   "compiler-frontend-load": 89,
-  "compiler-frontend-syntax": 363,
-  "ir": 441,
+  "compiler-frontend-syntax": 369,
+  "ir": 442,
   "runtime": 117,
   "seed": 1,
   "toolchain": 93
