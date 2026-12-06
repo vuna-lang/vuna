@@ -44,10 +44,8 @@ import Vuna.Lsp.Protocol
 import Vuna.Lsp.Scope
 import Vuna.Toolkit.TypeRender
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Vuna.Compiler.Elab.Driver
@@ -1544,7 +1542,7 @@ workspaceSymbols (Just idx) query =
 -- ---------------------------------------------------------------
 -- | 一次返回该 buffer 的全部 suggestion（0-based 起止行 + actions），由服务器按内容缓存、调用方
 -- 按请求 range 过滤；同时回传 `DiagCache` 供下一帧复用。
-export suggestionsForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, List ((Int, Int), List Json))
+export suggestionsForDoc : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe DiagCache -> String -> String -> Eff r (Maybe DiagCache, List ((Int, Int), List Json))
 suggestionsForDoc session uri text =
   do
     result <- diagnosticsForCached session uri text

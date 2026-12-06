@@ -40,8 +40,8 @@ run: "$TMPDIR/efftwice-out/bin/efftwice" 2>&1
 exit: 2
 out-contains: continuation already resumed
 
-# 9f) Exit 宿主 handler：exitWith 3 走宿主叶子，进程 exit 3。
-run: sh -c 'd="$TMPDIR/effexit"; mkdir -p "$d/app"; printf "[package]\nname = \"effexit\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Exit as EffExit\n\nmain : Eff [ExitOp] Int\nmain = do\n  _ <- exitWith 3\n  pure 0\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/effexit-out" "$d"'
+# 9f) Exit 宿主 handler：selfExit 3 走宿主叶子，进程 exit 3。
+run: sh -c 'd="$TMPDIR/effexit"; mkdir -p "$d/app"; printf "[package]\nname = \"effexit\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process\n\nmain : Eff [ProcessOp] Int\nmain = do\n  _ <- selfExit 3\n  pure 0\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/effexit-out" "$d"'
 exit: 0
 run: "$TMPDIR/effexit-out/bin/effexit" 2>&1
 exit: 3
@@ -49,7 +49,7 @@ exit: 3
 # 9g) 同一 handler 节点在自己的续延内再次 perform（外层交替另一个 handler）：
 #     perform 入口要清掉节点上的「当前 resume 记录」并在 opH 返回时恢复，否则内层
 #     resume 覆盖外层的记录后，外层 opH 返回时会把答案交给已放弃的续延栈段。
-run: sh -c 'd="$TMPDIR/effnest"; mkdir -p "$d/app"; printf "[package]\nname = \"effnest\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "hi" > "$TMPDIR/effnest-in.txt"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Args as EffArgs\nimport Base.Effect.Fs as EffFs\nimport Base.Data.Int as Int\nimport Base.Data.String as String\n\nmain : Eff [FsOp, ArgsOp] Int\nmain = do\n  s <- fsReadFile \"$TMPDIR/effnest-in.txt\"\n  _ <- argsGetArgs\n  t <- fsReadFile \"$TMPDIR/effnest-in.txt\"\n  _ <- argsGetArgs\n  pure (strLength s + strLength t)\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/effnest-out" "$d"'
+run: sh -c 'd="$TMPDIR/effnest"; mkdir -p "$d/app"; printf "[package]\nname = \"effnest\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "hi" > "$TMPDIR/effnest-in.txt"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Process\nimport Base.Effect.Fs as EffFs\nimport Base.Data.Int as Int\nimport Base.Data.String as String\n\nmain : Eff [FsOp, ProcessOp] Int\nmain = do\n  s <- fsReadFile \"$TMPDIR/effnest-in.txt\"\n  _ <- selfArgs\n  t <- fsReadFile \"$TMPDIR/effnest-in.txt\"\n  _ <- selfArgs\n  pure (strLength s + strLength t)\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/effnest-out" "$d"'
 exit: 0
 run: "$TMPDIR/effnest-out/bin/effnest" 2>&1
 out-equals: 4

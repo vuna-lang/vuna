@@ -18,11 +18,9 @@ import Vuna.Compiler.Base.Diagnostic
 import Vuna.Compiler.Base.Diagnostic.Codec
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
@@ -52,10 +50,10 @@ defaultFlags : Flags
 defaultFlags = Flags "" "" "" "" False
 
 -- | 插件入口。
-export runPlugin : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+export runPlugin : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 runPlugin =
   do
-    args <- argsGetArgs
+    args <- selfArgs
     runWith (parseFlags args defaultFlags)
 
 parseFlags : List String -> Flags -> Flags
@@ -81,7 +79,7 @@ parseFlags (a :: rest) f =
     "--print" => parseFlags rest (Flags f.flagIr f.flagOut f.flagDiag f.flagFiles True)
     _ => parseFlags rest f
 
-runWith : Flags -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+runWith : Flags -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 runWith f =
   if f.flagIr == "" || f.flagOut == "" then
     do
@@ -97,7 +95,7 @@ runWith f =
             pure 3
         Just program => execute f program
 
-execute : Flags -> IrProgram -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+execute : Flags -> IrProgram -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 execute f program =
   do
     _ <- ensureDirPath 256 f.flagOut
@@ -121,13 +119,13 @@ stageChecksWanted =
     pure (mode == "all")
 
 -- | 写诊断回传文件（错误路径退出 2）。
-failWith : Flags -> List Diagnostic -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+failWith : Flags -> List Diagnostic -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 failWith f diags =
   do
     _ <- writeDiagnostics f diags
     pure 2
 
-writeDiagnostics : Flags -> List Diagnostic -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+writeDiagnostics : Flags -> List Diagnostic -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 writeDiagnostics f diags =
   if f.flagDiag == "" then
     pure 0
@@ -136,7 +134,7 @@ writeDiagnostics f diags =
       _ <- fsWriteFile f.flagDiag (encDiagnostics diags)
       pure 0
 
-writeFiles : String -> List (String, String) -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+writeFiles : String -> List (String, String) -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 writeFiles _ [] = pure 0
 writeFiles outDir (f :: rest) =
   do
@@ -156,7 +154,7 @@ dropLast [_] = []
 dropLast (x :: rest) = x :: dropLast rest
 
 -- | 递归建目录（`fsMakeDir` 只建一层）。
-ensureDirPath : Int -> String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+ensureDirPath : Int -> String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 ensureDirPath fuel path =
   if fuel <= 0 then
     pure 0
@@ -173,7 +171,7 @@ ensureDirPath fuel path =
           fsMakeDir path
 
 -- | 产物清单（编译器据此生成 native 链接脚本）。
-writeFileList : Flags -> List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+writeFileList : Flags -> List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
 writeFileList f names =
   if f.flagFiles == "" then
     pure 0

@@ -4,7 +4,7 @@ module Web.Main where
 
 import Base
 import Base.Effect.Core
-import Base.Effect.Args as EffArgs
+import Base.Effect.Process
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
@@ -22,11 +22,11 @@ export serve : App.App -> String -> Eff [FsOp, EnvOp, ClockOp, NetOp, ConsoleOp]
 serve a addr = Server.serve (appRoutes a) addr
 
 -- | 进程入口：第一个参数是监听地址（缺省 [defaultAddr]；`:0` 由服务端打印实际端口）。
--- | 行里多出 `ArgsOp`（读 argv），其余与 [serve] 相同。
-export main : App.App -> Eff [ArgsOp, FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] Int
+-- | 行里多出 `ProcessOp`（读 argv），其余与 [serve] 相同。
+export main : App.App -> Eff [ProcessOp, FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] Int
 main a =
   do
-    args <- argsGetArgs
+    args <- selfArgs
     serve a (addrOf args)
 
 -- | 取第一个参数作为监听地址。

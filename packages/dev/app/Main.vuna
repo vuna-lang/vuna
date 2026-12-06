@@ -3,11 +3,9 @@
 -- 与产品工具链分开打包：suite / 观测 / 错误码文档生成只对 vuna 仓库成立。
 import Vuna.Dev.Wiring
 import Obs as Obs
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
@@ -21,11 +19,11 @@ sampleWanted =
     mode <- envGetEnv "VUNA_OBS_SAMPLE"
     pure (if mode == "" then False else True)
 
-main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, StdinOp, ArgsOp, NetOp] Int
+main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
 main =
   do
     sample <- sampleWanted
     _ <- if sample then pure (obsSampleStart "" 0) else pure 0
     code <- Vuna.Dev.Wiring.runPlugin
     _ <- if sample then pure (obsSampleStop 0) else pure 0
-    exitWith code
+    selfExit code

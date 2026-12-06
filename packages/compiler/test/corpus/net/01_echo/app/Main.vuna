@@ -7,13 +7,12 @@
 -- main 带具体宿主行，entry 自动预装 Console/Args/Exit handler；net 走带行 API。
 import Base.Class.Monad as Monad
 import Base.Effect.Core as Eff
-import Base.Effect.Args as EffArgs
+import Base.Effect.Process
 import Base.Effect.Console as EffConsole
-import Base.Effect.Exit as EffExit
 import Base.Effect.Net as EffNet
 import Base.Data.Maybe as Maybe
 
-serve : String -> Eff [ConsoleOp, ExitOp, ArgsOp, NetOp] Int
+serve : String -> Eff [ConsoleOp, ProcessOp, NetOp] Int
 serve path = do
   h <- netListen path
   _ <- consolePrint ("ready" ++ "\n")
@@ -23,9 +22,9 @@ serve path = do
   _ <- netClose c
   _ <- netClose h
   _ <- consolePrint ("server done" ++ "\n")
-  exitWith 0
+  selfExit 0
 
-serveTcp : Eff [ConsoleOp, ExitOp, ArgsOp, NetOp] Int
+serveTcp : Eff [ConsoleOp, ProcessOp, NetOp] Int
 serveTcp = do
   h <- netListen "tcp:127.0.0.1:0"
   p <- netPort h
@@ -35,26 +34,26 @@ serveTcp = do
   _ <- netSend c ("echo:" ++ msg)
   _ <- netClose c
   _ <- netClose h
-  exitWith 0
+  selfExit 0
 
-client : String -> Eff [ConsoleOp, ExitOp, ArgsOp, NetOp] Int
+client : String -> Eff [ConsoleOp, ProcessOp, NetOp] Int
 client addr = do
   c <- netConnect addr
   _ <- netSend c "ping\n"
   reply <- fmap (fromMaybe "") (netRecv c 4096)
   _ <- netClose c
   _ <- consolePrint reply
-  exitWith 0
+  selfExit 0
 
-dispatch : List String -> Eff [ConsoleOp, ExitOp, ArgsOp, NetOp] Int
+dispatch : List String -> Eff [ConsoleOp, ProcessOp, NetOp] Int
 dispatch (["serve", path]) = serve path
 dispatch (["serve-tcp"]) = serveTcp
 dispatch (["client", addr]) = client addr
 dispatch _ = do
   _ <- consolePrint "usage\n"
-  exitWith 2
+  selfExit 2
 
-main : Eff [ConsoleOp, ExitOp, ArgsOp, NetOp] Int
+main : Eff [ConsoleOp, ProcessOp, NetOp] Int
 main = do
-  args <- argsGetArgs
+  args <- selfArgs
   dispatch args

@@ -30,8 +30,6 @@ import Vuna.Compiler.Driver.Dt.ElabStart
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
-import Base.Effect.Args as EffArgs
-import Base.Effect.Exit as EffExit
 import Base.Effect.CoreApi as EffTypes
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
@@ -97,7 +95,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
           )
     )
 
-export replProgramWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (DtProgram, Expr))
+export replProgramWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (DtProgram, Expr))
 replProgramWithIfaces ctx program exprSource ifaces =
   do
     r <- replProgramWithIfacesAux ctx program exprSource ifaces Nothing
@@ -108,7 +106,7 @@ replProgramWithIfaces ctx program exprSource ifaces =
       )
 
 -- 会话入口带 termAux 预处理缓存（同一条加载/精化路径，缓存只是省的固定开销）。
-export replProgramWithIfacesAux : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((DtProgram, Expr), Maybe AuxCache))
+export replProgramWithIfacesAux : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((DtProgram, Expr), Maybe AuxCache))
 replProgramWithIfacesAux ctx program exprSource ifaces cache =
   let
     _ = log! "debug" "iface-source=repl modules=${length ifaces}"

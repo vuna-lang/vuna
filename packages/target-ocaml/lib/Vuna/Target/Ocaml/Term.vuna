@@ -25,7 +25,6 @@ import Vuna.Target.Ocaml.Decl
 import Vuna.Target.Ocaml.Model
 import Vuna.Target.Ocaml.Render
 import Vuna.Target.Ocaml.RuntimeSym
-import Base.Effect.Args as EffArgs
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
@@ -397,7 +396,7 @@ let dtp_net_parse (addr : string) =
   else failwith (\"net: invalid address (want tcp:HOST:PORT or unix:PATH): \" ^ addr)
 """)
 
--- 纯数据原语：按使用旗标追加（`dtRuntimeWith`）。`exit` 是入口 / `exitWith` 的落点，
+-- 纯数据原语：按使用旗标追加（`dtRuntimeWith`）。`exit` 是入口 / `selfExit` 的落点，
 -- 留在核心块；数组、字节缓冲、字符串 helper 各自按需出现，纯数值程序不背它们引用的
 -- `Array` / `Bytes` / `String` / `List` / `Char`。其余 effectful / 宿主原语在
 -- `dtEffRuntime` / `dtHostRuntime` 里按需追加。
@@ -1332,7 +1331,7 @@ let dtp_spawn_prog (prog : string) (argv : string array) : int =
   if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());
   pid
 (* 起 `/bin/sh -c cmd` 并等它，返回退出码；被信号终止时给 255（与 `Sys.command` 同口径，
-   下游 `processRunIn` 的调用点行为不变）。子进程留在前台进程组：交互子进程读终端、
+   下游 `childRunIn` 的调用点行为不变）。子进程留在前台进程组：交互子进程读终端、
    收 Ctrl-C 的行为不变。 *)
 let dtp_sh (cmd : string) : int =
   (* 子进程继承 stdout/stderr：先落盘本进程的缓冲，否则缓冲内容会被两份进程各写一遍。 *)
@@ -3162,7 +3161,7 @@ effThunkText _ctor unitTy rt arity =
   else
     "(fun ${argText} -> Obj.repr (fun (_ : ${unitTy}) -> ${rt} ${argText}))"
 
--- 原语最多 2 个运行时参数（`fsWriteFile` / `processRunIn`）；表比实际用到的长，
+-- 原语最多 2 个运行时参数（`fsWriteFile` / `childRunIn`）；表比实际用到的长，
 -- `takeNames` 按 arity 截断（结构递归在表尾上，终止性检查可见）。
 ioParamNames : List String
 ioParamNames = ["dtio_0", "dtio_1", "dtio_2", "dtio_3"]

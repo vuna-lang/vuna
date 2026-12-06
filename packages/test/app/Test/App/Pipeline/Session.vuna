@@ -29,10 +29,8 @@ import Vuna.Compiler.Driver.Iface
 import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
@@ -120,7 +118,7 @@ ensureSession sess baseDir =
                 pure (Just ifaces)
 
 -- | check 样本：会话不可用返回 `Nothing`（调用方改走全量 `checkFile`）。
-export sessionCheckSample : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe CheckSample)
+export sessionCheckSample : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe CheckSample)
 sessionCheckSample sess baseDir source =
   do
     ses <- ensureSession sess baseDir
@@ -157,7 +155,7 @@ applyCheckResult sess s baseDir ifaces result =
           pure (Just (CheckSample Nothing diags))
 
 -- | interp 样本：会话不可用返回 `Nothing`（调用方改走全量 `dtEvalFile`）。
-export sessionEvalSample : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe EvalSample)
+export sessionEvalSample : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe EvalSample)
 sessionEvalSample sess baseDir source =
   do
     ses <- ensureSession sess baseDir

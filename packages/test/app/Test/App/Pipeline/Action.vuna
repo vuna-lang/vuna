@@ -11,11 +11,9 @@ import Base.Data.Maybe
 import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core as EffCore
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp
 import Base.Effect.Process as EffProcess
@@ -104,7 +102,7 @@ export interpSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEn
 interpSession env source = TEnv.runScoped (scope (interpSessionIn env source))
 
 -- | 内部：会话 interp 的实际动作行。
-interpSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Check String)
+interpSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: EffCore.Nil) (Check String)
 interpSessionIn env source = Test.App.InProc.interpFileSessioned env.envSession env.envBase source
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
@@ -112,7 +110,7 @@ export checkSessionOnly : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.Tes
 checkSessionOnly env source = TEnv.runScoped (scope (checkSessionOnlyIn env source))
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionOnlyIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Check (List Diagnostic))
+checkSessionOnlyIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: EffCore.Nil) (Check (List Diagnostic))
 checkSessionOnlyIn env source = Test.App.InProc.checkFileSessioned env.envSession env.envBase source
 
 -- | 进程内 compile 到输出目录。
@@ -136,7 +134,7 @@ export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv
 checkSession env source = TEnv.runScoped (scope (checkSessionIn env source))
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Named "default" ExitOp :: Named "default" ArgsOp :: MutOp :: EffCore.Nil) (Bool, Check (List Diagnostic))
+checkSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: EffCore.Nil) (Bool, Check (List Diagnostic))
 checkSessionIn env source =
   Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
 

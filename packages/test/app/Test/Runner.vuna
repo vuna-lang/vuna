@@ -457,7 +457,6 @@ typedWrapperImports =
     "Base.Effect.Console",
     "Base.Effect.Core",
     "Base.Effect.Env",
-    "Base.Effect.Exit",
     "Base.Effect.Fs",
     "Base.Effect.Process"
   ]
@@ -849,4 +848,4 @@ typedWrapperSource spec =
         ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
   in join
     ""
-    [imports, "\n", "main : Eff [ConsoleOp, ExitOp, ClockOp, FsOp, ProcessOp, EnvOp] String\n", "main =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" TypedCase.cases\n"]
+    [imports, "\n", "main : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\n", "main =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" TypedCase.cases\n"]

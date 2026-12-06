@@ -84,14 +84,14 @@ runNativeEffect ctx source printResult =
             ErrC e => cleanupDir dir (ErrC e)
             OkC _ =>
               do
-                code <- processRunIn "${dir}/out" ["bin/${effectBinaryName}"]
+                code <- childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
                 cleanupDir dir (OkC code)
 
 -- | 内部：跑产物（cwd = 产物根，相对路径 `bin/vuna-effect`）。
 runEffectIn : Member nProcess ProcessOp r => String -> Eff r (Check Int)
 runEffectIn dir =
   do
-    code <- processRunIn dir ["bin/${effectBinaryName}"]
+    code <- childRunIn dir ["bin/${effectBinaryName}"]
     pure (OkC code)
 
 -- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/app/Main.vuna`）并加载上下文。
@@ -136,7 +136,7 @@ buildEffectSource ctx source printResult srcRoot out =
 cleanupDir : Member nProcess ProcessOp r => String -> Check Int -> Eff r (Check Int)
 cleanupDir dir result =
   do
-    _ <- processRunIn "/" ["rm", "-rf", dir]
+    _ <- childRunIn "/" ["rm", "-rf", dir]
     pure result
 
 -- | 内部：临时目录根：`$TMPDIR`（去尾部 `/`），没有就用 `/tmp`。
@@ -224,7 +224,7 @@ ${depsSection deps}""")
 hasOcamlopt : Member nProcess ProcessOp r => Int -> Eff r Bool
 hasOcamlopt _ =
   do
-    code <- processRunIn "." ["sh", "-c", "command -v ocamlopt >/dev/null 2>&1"]
+    code <- childRunIn "." ["sh", "-c", "command -v ocamlopt >/dev/null 2>&1"]
     pure (code == 0)
 
 -- | 内部：缺 `ocamlopt` 时的可操作提示。

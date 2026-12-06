@@ -21,8 +21,6 @@ import Vuna.Compiler.Driver.Dt.SessionCache
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
-import Base.Effect.Args as EffArgs
-import Base.Effect.Exit as EffExit
 import Base.Effect.CoreApi as EffTypes
 import Vuna.Compiler.Elab.Driver
 
@@ -79,7 +77,7 @@ dtEvalExprInfo ctx program exprSource =
       )
 
 -- REPL 会话入口：复用 termAux 预处理缓存，返回更新后的缓存。
-export dtEvalExprInfoWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((String, String), Maybe AuxCache))
+export dtEvalExprInfoWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((String, String), Maybe AuxCache))
 dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
   do
     pR <- replProgramWithIfacesAux ctx program exprSource ifaces cache
@@ -92,7 +90,7 @@ dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
               OkC info => OkC (info, secondOf p)
       )
 
-export dtEvalExprWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check (String, Maybe AuxCache))
+export dtEvalExprWithAuxCache : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check (String, Maybe AuxCache))
 dtEvalExprWithAuxCache ctx program exprSource ifaces cache =
   do
     pR <- replProgramWithIfacesAux ctx program exprSource ifaces cache
@@ -105,7 +103,7 @@ dtEvalExprWithAuxCache ctx program exprSource ifaces cache =
               OkC out => OkC (out, secondOf p)
       )
 
-export dtEvalExprInfoWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (String, String))
+export dtEvalExprInfoWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (String, String))
 dtEvalExprInfoWithIfaces ctx program exprSource ifaces =
   do
     pR <- replProgramWithIfaces ctx program exprSource ifaces
@@ -115,7 +113,7 @@ dtEvalExprInfoWithIfaces ctx program exprSource ifaces =
           OkC p => dtEvalExprInInfo (firstOf p) ((secondOf p))
       )
 
-export dtEvalExprWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check String)
+export dtEvalExprWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check String)
 dtEvalExprWithIfaces ctx program exprSource ifaces =
   do
     pR <- replProgramWithIfaces ctx program exprSource ifaces
@@ -129,7 +127,7 @@ dtEvalExprWithIfaces ctx program exprSource ifaces =
 -- 同包模块以接口预置，只精化当前入口），但需要整包组装后的 `CheckedPackage`——依赖
 -- 模块的 defs 要在场，`evalDtMain` 才能归约跨模块调用（`needPackage = True`）。
 -- 第一分量沿用后者的语义：False = 本路径不适用（调用方回退全量）。
-export dtEvalSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, String, Maybe AuxCache))
+export dtEvalSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check (Bool, String, Maybe AuxCache))
 dtEvalSourceIncremental ctx label source depIfaces cache =
   do
     rR <- dtCheckSourceIncremental ctx label source depIfaces [] cache True

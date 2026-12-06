@@ -7,27 +7,25 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help
 import Vuna.Plugin.Suggest
-import Base.Effect.Args as EffArgs
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 
 -- | 独立入口：读 argv，处理 describe / help，其余交给 `fmtArgs`。
-export runPlugin : Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+export runPlugin : Eff [FsOp, ConsoleOp, EnvOp, ProcessOp] Int
 runPlugin =
   do
-    args <- argsGetArgs
+    args <- selfArgs
     runArgs args
 
 -- | 按 argv 执行；`--vuna-describe [FILE]` 与 `--help` 优先。
-export runArgs : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+export runArgs : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp] Int
 runArgs raw = runArgsClean raw
 
 -- | 内部：`runArgs` 的主体。
-runArgsClean : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+runArgsClean : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp] Int
 runArgsClean args =
   case args of
     ["--vuna-describe"] => printText (Describe.render "fmt" commands)
@@ -39,27 +37,27 @@ runArgsClean args =
         Nothing => dispatch args
 
 -- | 内部：把命令表写到 `file`。
-writeDescribe : String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+writeDescribe : String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp] Int
 writeDescribe file =
   do
     _ <- fsWriteFileAtomic file (Describe.render "fmt" commands)
     pure 0
 
 -- | 内部：打印某路径的帮助。
-printHelp : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+printHelp : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp] Int
 printHelp path =
   case helpForPathIn commands noDelegated path of
     Just text => printText text
     Nothing => printText (unknownCommandText (join " " path))
 
 -- | 内部：分派——本插件只有 `fmt` 一条命令。
-dispatch : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+dispatch : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp] Int
 dispatch ("fmt" :: rest) = fmtArgs rest
 dispatch (arg :: _) = printText (unknownCommandText arg)
 dispatch [] = printText (unknownCommandText "")
 
 -- | 内部：打印文本并返回 0。
-printText : String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, ExitOp, ArgsOp] Int
+printText : String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp] Int
 printText text =
   do
     _ <- consolePrint text

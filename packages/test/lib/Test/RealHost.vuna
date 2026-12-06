@@ -62,7 +62,7 @@ hostRealOp i op k =
         k exists
     HostEnsureDir path =>
       do
-        _ <- processRunIn "/" ["mkdir", "-p", path]
+        _ <- childRunIn "/" ["mkdir", "-p", path]
         k MkUnit
     HostRemoveTree path =>
       do
@@ -82,7 +82,7 @@ hostRealOp i op k =
         k v
     HostGetArgs =>
       do
-        args <- processArgs
+        args <- selfArgs
         k args
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
@@ -99,7 +99,7 @@ runCaptured req =
         req.procArgv
   in do
     _ <- fsWriteFile helper captureHelper
-    code <- processRunIn req.procCwd fullArgv
+    code <- childRunIn req.procCwd fullArgv
     out <- readMaybeFile outPath
     err <- if req.procMerge then pure "" else readMaybeFile errPath
     pure (ProcResult code out err (code == 124 || code == 137))

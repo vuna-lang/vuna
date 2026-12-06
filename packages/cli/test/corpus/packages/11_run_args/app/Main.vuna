@@ -1,7 +1,6 @@
 -- `vuna run` 参数透传夹具：无参数时输出 "no args"（供包夹具循环比对）；
 -- 有参数时输出第一个参数（`vuna run <pkg> -- a b` 应输出 "a"）。
-import Base.Effect.Exit as EffExit
-import Base.Effect.Args as EffArgs
+import Base.Effect.Process
 import Base.Effect.Console as EffConsole
 import Base.Class.Monad as Monad
 import Base.Effect.Core as Eff
@@ -10,8 +9,8 @@ firstArg : List String -> String
 firstArg [] = "no args"
 firstArg (a :: _) = a
 
-main : Eff [ConsoleOp, ExitOp, ArgsOp] Int
+main : Eff [ConsoleOp, ProcessOp] Int
 main = do
-  args <- argsGetArgs
+  args <- selfArgs
   consolePrint ((firstArg args) ++ "\n")
-  exitWith 0
+  selfExit 0

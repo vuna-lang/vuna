@@ -192,7 +192,7 @@ describeAt domain bin file =
       readDescribe domain bin file
     else
       do
-        _ <- processRunIn "." ["sh", "-c", "'${bin}' --vuna-describe '${file}' >/dev/null 2>&1"]
+        _ <- childRunIn "." ["sh", "-c", "'${bin}' --vuna-describe '${file}' >/dev/null 2>&1"]
         readDescribe domain bin file
 
 -- | 内部：读回 describe 文件并解析；不存在给 `Nothing`。

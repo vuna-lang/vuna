@@ -4,8 +4,6 @@
 import Vuna.Lint.Plugin
 import Obs as Obs
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Args as EffArgs
-import Base.Effect.Exit as EffExit
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -19,11 +17,11 @@ sampleWanted =
     mode <- envGetEnv "VUNA_OBS_SAMPLE"
     pure (if mode == "" then False else True)
 
-main : Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, StdinOp, ExitOp, ArgsOp] Int
+main : Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, StdinOp] Int
 main =
   do
     sample <- sampleWanted
     _ <- if sample then pure (obsSampleStart "" 0) else pure 0
     code <- Vuna.Lint.Plugin.runPlugin
     _ <- if sample then pure (obsSampleStop 0) else pure 0
-    exitWith code
+    selfExit code

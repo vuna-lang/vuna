@@ -5,11 +5,9 @@ module Vuna.WebCli.Build where
 
 import Base
 import Base.Effect.Core
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Tty as EffTty
@@ -41,7 +39,7 @@ export record Layout(..) where
   adapterName : String
 
 -- | 构建应用：返回进程退出码（0 成功、1 构建失败、2 输入/环境错误）。
-export buildApp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => String -> BuildOpts -> Eff r Int
+export buildApp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => String -> BuildOpts -> Eff r Int
 buildApp appDir opts =
   do
     ctxR <- Pkg.contextForDir appDir
@@ -158,7 +156,7 @@ adapterSource =
   "-- 由 vuna-web-cli 生成（不要手改）：把应用接到 Web.Main。\n"
     ++ "import Base\n"
     ++ "import Base.Effect.Core\n"
-    ++ "import Base.Effect.Args as EffArgs\n"
+    ++ "import Base.Effect.Process as EffProcess\n"
     ++ "import Base.Effect.Clock as EffClock\n"
     ++ "import Base.Effect.Console as EffConsole\n"
     ++ "import Base.Effect.Env as EffEnv\n"
@@ -166,7 +164,7 @@ adapterSource =
     ++ "import Base.Effect.Net as EffNet\n"
     ++ "import App\n"
     ++ "import Web.Main\n\n"
-    ++ "main : Eff [ArgsOp, FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] Int\n"
+    ++ "main : Eff [ProcessOp, FsOp, EnvOp, ClockOp, NetOp, ConsoleOp] Int\n"
     ++ "main = Web.Main.main App.app\n"
 
 -- | 交给编译器的参数（与 `vuna build` 同一套口径）。
@@ -185,5 +183,5 @@ finishBuild l =
     pure 0
 
 -- | `check`：只对应用包做类型检查（不生成产物）。
-export checkApp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r, Member nTty TtyOp r => String -> Eff r Int
+export checkApp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nTty TtyOp r => String -> Eff r Int
 checkApp appDir = runCompilerCliFor "vuna-web-cli" ["check", appDir]

@@ -15,11 +15,9 @@ import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Repl
 import Vuna.Repl.Client
 import Vuna.Repl.Server
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
@@ -27,7 +25,7 @@ import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Stdin as EffStdin
 
 -- | `vuna repl [FILE|DIR|MODULE]` 的入口；`serve` / `client` 走各自的子命令。
-export replArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r, Member nNet NetOp r => List String -> Eff r Int
+export replArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r, Member nNet NetOp r => List String -> Eff r Int
 replArgs ("serve" :: more) = serveArgs more
 replArgs ("client" :: more) = clientArgs more
 replArgs rest =
@@ -45,7 +43,7 @@ replArgs rest =
         _ => usageErrorIn commands (renderOverviewAs "vuna-repl" commands) ["repl"]
 
 -- | 内部：`vuna repl serve --listen ADDR [FILE|DIR|MODULE]`。
-serveArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r, Member nNet NetOp r => List String -> Eff r Int
+serveArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r, Member nNet NetOp r => List String -> Eff r Int
 serveArgs more =
   case parseTableArgs "vuna" commands ["repl", "serve"] more of
     ErrC e => toolError (diagText e)
@@ -84,21 +82,21 @@ replClientWith addr =
     OkC _ => runReplClient addr
 
 -- | 内部：`--listen` 的常驻 server 启动（无启动目标）；地址先校验，再交给 `replWith`。
-replServerWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r, Member nNet NetOp r => Maybe String -> String -> ReplStart -> Check PackageContext -> Eff r Int
+replServerWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r, Member nNet NetOp r => Maybe String -> String -> ReplStart -> Check PackageContext -> Eff r Int
 replServerWith history addr start ctxRes =
   case checkReplAddr addr of
     ErrC e => toolError (diagText e)
     OkC _ => replWith history (Just addr) start ctxRes
 
 -- | 内部：带启动目标的 server 启动——目标解析与交互式同一套。
-replServerWithTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r, Member nNet NetOp r => Maybe String -> String -> String -> Eff r Int
+replServerWithTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r, Member nNet NetOp r => Maybe String -> String -> String -> Eff r Int
 replServerWithTarget history addr target =
   case checkReplAddr addr of
     ErrC e => toolError (diagText e)
     OkC _ => replTargetWith history (Just addr) target
 
 -- | 内部：按 `listen` 分派交互式 REPL 与常驻 server；包上下文解析失败 exit 1。
-replWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r, Member nNet NetOp r => Maybe String -> Maybe String -> ReplStart -> Check PackageContext -> Eff r Int
+replWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r, Member nNet NetOp r => Maybe String -> Maybe String -> ReplStart -> Check PackageContext -> Eff r Int
 replWith history listen start (ErrC e) = toolFailure (diagText e)
 replWith history listen start (OkC ctx) =
   case listen of
@@ -107,7 +105,7 @@ replWith history listen start (OkC ctx) =
 
 -- | 内部：解析启动目标——存在目录 → 该包上下文；存在文件 → 文件所在包上下文 + 启动加载；
 -- 不存在且像模块名 → cwd 上下文 + 启动导入；其它报可操作错误。
-replTargetWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r, Member nNet NetOp r => Maybe String -> Maybe String -> String -> Eff r Int
+replTargetWith : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r, Member nNet NetOp r => Maybe String -> Maybe String -> String -> Eff r Int
 replTargetWith history listen target =
   do
     exists <- fsFileExists target

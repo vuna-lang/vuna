@@ -58,10 +58,8 @@ import Vuna.Lsp.Scope
 import Vuna.Lsp.Semantic
 import Base.Effect.Console as EffConsole
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Args as EffArgs
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
-import Base.Effect.Exit as EffExit
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
@@ -386,7 +384,7 @@ clientSupportsPull msg =
     _ => False
 
 -- | didOpen：登记文档并推诊断（同 uri + 内容命中缓存则不重跑精化）；pull 客户端只登记。
-handleDidOpen : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleDidOpen : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleDidOpen msg state =
   let
     params = paramsOf msg
@@ -402,7 +400,7 @@ handleDidOpen msg state =
       pure (False, setRootHintIfEmpty uri (setDocs docs (firstOf pair)), [secondOf pair])
 
 -- | didChange（Full 同步）：覆盖全文并重推诊断；pull 客户端只更新文档表。
-handleDidChange : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleDidChange : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleDidChange msg state =
   let
     params = paramsOf msg
@@ -425,7 +423,7 @@ handleDidChange msg state =
       pure (False, setDocs docs (firstOf pair), [secondOf pair])
 
 -- | 内部：按 (uri, 内容哈希) 取诊断帧；未命中才跑完整精化并写缓存。
-diagnoseCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> Int -> String -> LspState -> Eff r (LspState, Json)
+diagnoseCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Int -> String -> LspState -> Eff r (LspState, Json)
 diagnoseCached uri version text state =
   let
     key = contentKeyOf uri text
@@ -457,7 +455,7 @@ handleDidClose msg state =
     (False, setDocs docs state, [publishDiagnosticsEmpty uri 0])
 
 -- | pull diagnostics（LSP 3.17）：与 push 同一条诊断链，返回完整报告，不额外发布通知。
-handlePullDiagnostics : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handlePullDiagnostics : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handlePullDiagnostics msg state =
   let
     params = paramsOf msg
@@ -506,7 +504,7 @@ goalsCompute allowFull allowBuild state uri text key entry =
 
 -- | 内部：诊断 suggestion（codeAction 的 quickfix 来源）按 (uri, 内容) 记忆化；同内容只跑
 -- 一次诊断。
-suggestionsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => LspState -> String -> String -> Eff r (LspState, List ((Int, Int), List Json))
+suggestionsCached : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => LspState -> String -> String -> Eff r (LspState, List ((Int, Int), List Json))
 suggestionsCached state uri text =
   let
     key = contentKeyOf uri text
@@ -619,7 +617,7 @@ onlyKindsOf params =
 
 -- | codeAction：当前缓冲 → lint quick fix / fix all command / 洞 case split（纯查询）。洞目标与
 -- 诊断 suggestion 都按 (uri, 内容) 缓存，客户端光标移动时反复请求也只有第一次付出计算成本。
-handleCodeAction : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleCodeAction : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleCodeAction msg state =
   let
     params = paramsOf msg
@@ -864,7 +862,7 @@ handleWorkspaceSymbol msg state =
 --
 -- 取消：主循环串行且读 stdin 是阻塞的，运行中的计算无法打断，能做的是「不再开始」——
 -- `$/cancelRequest` 先记账，派发前发现该 id 已取消就直接回 RequestCancelled。
-handleFrame : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
+handleFrame : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)
 handleFrame msg state =
   case jsonGet "method" msg of
     Nothing => pure (False, state, []) -- 客户端对我们请求的响应：忽略
@@ -899,7 +897,7 @@ handleCancel msg state =
   in pure (False, state1, [])
 
 -- | method 名 → handler；未知 method 回 `MethodNotFound`（`$/` 前缀的通知静默忽略）。
-dispatch : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => String -> Json -> LspState -> Eff r (Bool, LspState, List Json)
+dispatch : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Json -> LspState -> Eff r (Bool, LspState, List Json)
 dispatch "initialize" msg state =
   pure (False, setClientPull (clientSupportsPull msg) state, [initializeResult msg])
 dispatch "initialized" msg state = pure (False, state, [])
@@ -964,7 +962,7 @@ abnormalExit state =
 -- 零参顶层值在模块初始化时求值：入口若留成零参值，任何子命令启动都会跑帧循环。
 -- | LSP 入口：跑 stdin 帧循环，按退出原因给出退出码。连接循环（字节级切帧、坏帧丢弃、
 -- 16 MiB / fuel 上界）在 [Vuna.Json.Server] 的 `serveConnection`，本模块只决定退出策略。
-export runLsp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => Int -> Eff r Int
+export runLsp : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => Int -> Eff r Int
 runLsp _ =
   do
     outcome <-
@@ -984,7 +982,7 @@ runLsp _ =
 
 -- | CLI 入口：只接受位置参数为空的调用；`--stdio` 是空操作（LSP 客户端惯例会追加它，
 -- 例如 vscode-languageclient 在 transport=stdio 时），由 Vuna.Cli 插入分发。
-export runLspTool : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => List String -> Eff r Int
+export runLspTool : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => List String -> Eff r Int
 runLspTool args =
   case parseTableArgs "vuna" commands ["lsp"] args of
     ErrC e => lspToolError (diagText e)

@@ -170,7 +170,7 @@ loadRegistryEntryEff indexRoot name =
         tmp = "${dir}/vuna-registry-${name}.toml"
       in do
         _ <- ensureDirPath dir
-        code <- processRunIn dir ["curl", "-fsSL", "${root}/${fileName}", "-o", tmp]
+        code <- childRunIn dir ["curl", "-fsSL", "${root}/${fileName}", "-o", tmp]
         if code /= 0 then
           pure (pkgNoLoc1 (IndexMalformed "cannot fetch ${root}/${fileName}") fileName)
         else

@@ -20,8 +20,7 @@
 之外的 lib 代码位置。
 
 运行时核心（§8）：OCaml 5 一次性 delimited continuations + 开放行 + 命名实例 +
-一阶效应（`Base.Effect.Core` / Reader / State / Fs / Console / Clock / Env / Process / Stdin /
-Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续延与一次性闭包
+一阶效应（`Base.Effect.Core` / Reader / State / Fs / Console / Clock / Env / Process / Stdin）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续延与一次性闭包
 （`LinFun`）、通用 `bracket`（含非 `Exn` abort cleanup）。单线程 fiber
 调度器库面已删除（gh#100）。学习路径：写程序看 §2–§3；表示层看 §5；
 运行时核心看 §8。
@@ -62,13 +61,13 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 - **动作入口**：`IEffRow`/`IRowCons`/`IGlobal` 行 BuiltinTy、`IEffHost`（宿主原语类型 =
   `Eff [HostOp] a`）、隐藏
   `Base.Effect.Core.runMain`、`rowAppend` 行拼接与 `joinEff` 泛化、`builtinEffects` 表、entry
-  按 main 行自动嵌套 `runXHost`；Console/Fs/Clock/Env/Process/Exit/Stdin/Args/Net 有带行
+  按 main 行自动嵌套 `runXHost`；Console/Fs/Clock/Env/Process/Stdin/Net 有带行
   handler（Net 另带 `net-error` 收口），Ref 只允许行、不需要 handler（`beImpl=""`）。
   表项同时带直连分类（`HostClass`：`HostHandled` / `HostDirect` / `HostAbort`），
   entry 预装与 wasm 的静态直连改读同一张表；夹具 90–94。`runPure` 只收 Nil
   （纯性负例：`runPure (consolePrint ...)` → `TC_UnhandledEffects`）。
 - **编译器与工具链的 IO 走 labeled 效应**：叶子统一用 `Base.Effect.Core.*` labeled sender
-  （`consolePrint` / `fsReadFile` / `processSpawn` / `clockNow` / `envGetEnv` …），签名按
+  （`consolePrint` / `fsReadFile` / `childSpawn` / `clockNow` / `envGetEnv` …），签名按
   实际用到的标签写 `Member nX XOp r`（`nX` 可省略，由精化器补隐式实例名）；纯逻辑保持纯，
   `Eff []` 只用于确需空行的动作，`main` 写具体行字面量（`Eff [FsOp, ConsoleOp, …] Int`）。
   `forkTask` 行泛化、任务体 `runEff` 执行（Sched 仍是 `Eff []`）。`Base.Effect.CoreApi` 只重导出
@@ -78,7 +77,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
   的 `@vuna@` 规则），用户面经 `Base.Effect.*` 标签 + handler 使用；eff-boundary 守卫检查
   「可见宿主原语名不得出现在源码」。
 - **worker / 并行批次的行收口**：`Base.Effect.TestRow.runTestRow` 把
-  `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, ExitOp, ArgsOp]` 逐层删掉、宿主原语
+  `[MutOp, FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp]` 逐层删掉、宿主原语
   就地执行，成功给 `Ok`、fs / 进程启动失败给 `Err`；结果行是 `Eff []`，供
   `parMapEffWith` 的 worker 用（entry 的 handler 栈不跨线程继承）。
 
@@ -276,7 +275,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 | `Base.Effect.Tty` | 终端元数据标签 `TtyOp`：`IsTty`（stdout 是否连接终端，结果索引 `Bool`）；`ttyIsTty`/`handleTty`/`runTtyHost`（entry 预装的真实 handler，用 `@vuna@host@isTty`；wasm 的 WASI preview1 没有 isatty，恒 `False`）/`runTtyEff`（默认 tty 行收成 `Eff []`，worker / 子计算用）。诊断格式的默认值依赖它，所以它必须是正常效应——工具链不再用 `hostSync` 就地关闭宿主行 |
 | `Base.Effect.Clock` | clock 标签 `ClockOp`：`Now`（微秒时间戳）/`SleepMicros`；`clockNow`/`clockSleepMicros`/`handleClock`/`runClockHost`（entry 预装的真实 handler，用 `effTimeUs` 与编译器原生 `@vuna@prim_eff_sleep`）/`runClockEff`（默认 clock 行收成 `Eff []`，worker / 子计算用） |
 | `Base.Effect.Env` | env 标签 `EnvOp`：`GetEnv`/`GetCwd`/`ExecPath`/`RealPath`；`envGetEnv`/`envGetCwd`/`envExecPath`/`envRealPath`（解析符号链接与 `..`，失败原样返回入参）/`handleEnv`/`runEnvHost`（entry 预装的真实 handler，用 `@vuna@prim_eff_getenv`/`@vuna@prim_eff_getcwd`/`@vuna@prim_eff_execPath`/`@vuna@prim_eff_realPath`）/`runEnvEff`（默认 env 行收成 `Eff []`，worker / 子计算用）；wasm 的 `realPath` 恒等 |
-| `Base.Effect.Process` | process 标签 `ProcessOp`：`Args`/`Exit`/`RunIn`；`processArgs`/`processExit`/`processRunIn`/`handleProcess`/`handleProcessHostWith`（自定义 `onExit` 的宿主 handler）/`runProcessHost`（entry 预装：`Exit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`，`runProcessError` 可局部收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`Exit` 仍真实退出）；子进程非零退出码仍是**值** |
+| `Base.Effect.Process` | process 标签 `ProcessOp`（`Self*` 操作当前进程、`Child*` 操作子进程）：`SelfArgs`/`SelfExit`/`ChildRunIn`/`ChildSpawn`/`ChildWait`；`selfArgs`/`selfExit`/`childRunIn`/`childSpawn`/`childWait`/`handleProcess`/`handleProcessHostWith`（观察 `SelfExit` 的宿主 handler）/`runProcessHost`（entry 预装：`SelfExit` 走真实退出）；启动失败（cwd 不存在 / 权限 / 并发子进程超上限）抛 `ProcessErrorOp`，`runProcessError` 可局部收成 `Result`，`runProcessResult` 把默认 process 行收成 `Eff [] (Result a)`（worker / 子计算用，`SelfExit` 仍真实退出）；子进程非零退出码仍是**值** |
 | `Base.Effect.Error` | `ErrorOp` + `throw`/`handleError`/`runError`/`catch`（作用域 catch） |
 | `Base.Effect.ScopedError` | scoped Error：`ExnOp : Type -> Type`，`Try` 携带 `Scoped a`；`tryWith`/`runExn`/`catchExn`/`bracketExn`；`handle` 语法可直接写 Exn（`Try sub k -> k (handleScoped sub)`） |
 | ~~`Base.EffMutex` / `Base.EffChannel` / `Base.EffSched`~~ | 单线程 fiber 调度器库面与 `prim_sched*` 原语已删除（commit `1c90517`、gh#100）。多线程走 `Base.Thread` |
@@ -284,7 +283,7 @@ Args / Exit）；`Member` 行约束、`local`/`catch`/scoped `Exn`、线性续�
 夹具：`dt_base/16`（两个 Reader 实例嵌套 handler）、`17`（State 状态线程）、
 `18`（宿主-backed Fs 真实读写，实例名 `"real"`）、`20–21`（local/catch）、`23`
 （scoped handler）、`24–25`（线性续延 / bracketExn）、`26–30`（mock↔real 对拍）、
-`40–41`（fs 命名实例 / process 可控 Exit）、`42` / `44`（通用 bracket abort cleanup /
+`40–41`（fs 命名实例 / process 可控 SelfExit）、`42` / `44`（通用 bracket abort cleanup /
 一次性闭包）、`45`（行语法糖）；
 负例 `dt_err/70–81`；原语探针夹具 `packages/10_prim_io`（`clockSleepMicros`，内部走 `@vuna@prim_eff_sleep`）。
 细节见 §8.6 与 [effects-layers.md](effects-layers.md)。

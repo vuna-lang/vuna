@@ -65,8 +65,6 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Args as EffArgs
-import Base.Effect.Exit as EffExit
 
 -- | 解析临时源码用的虚拟文件名（不落盘，只给 parser 与诊断提供定位）。
 replTempFile : String
@@ -532,7 +530,7 @@ c st code s = if st.stateSettings.settingColorOn then ansi code s else s
 isTTY : Member nProcess ProcessOp r => Int -> Eff r Bool
 isTTY _ =
   do
-    code <- processRunIn "." ["sh", "-c", "test -t 0 && test -t 1"]
+    code <- childRunIn "." ["sh", "-c", "test -t 0 && test -t 1"]
     pure (code == 0)
 
 -- | 内部：环境是否允许自动着色（未设 `NO_COLOR` 且 `TERM` 不是 `dumb`）。
@@ -651,7 +649,7 @@ replPendingOpen st =
 
 -- | 「输入结束」收尾：pending 完整则提交（等价交互式空行 / Ctrl-D 的补交），
 -- `:{` 块未闭合或仍 `needsMore` 则保持 pending。
-export finishInput : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> Eff r ReplOutcome
+export finishInput : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> Eff r ReplOutcome
 finishInput st =
   if st.statePending == "" then
     pure (ReplContinue st)
@@ -809,8 +807,8 @@ persistHistory st unit =
     let
       dir = parentOf st.stateHistoryFile
     in do
-      _ <- processRunIn "." ["mkdir", "-p", dir]
-      writable <- processRunIn "." ["sh", "-c", "test -w ${shellQuote dir}"]
+      _ <- childRunIn "." ["mkdir", "-p", dir]
+      writable <- childRunIn "." ["sh", "-c", "test -w ${shellQuote dir}"]
       if writable /= 0 then
         pure 0
       else
@@ -916,7 +914,7 @@ completionCandidates st =
 -- ---------------------------------------------------------------
 -- | 交互式 REPL 入口：探测 tty、载入设置与历史、打印 banner，再按 `ReplStart` 预加载并进入
 -- `replLoop`；返回进程退出码（启动目标加载失败时为 2）。
-export runRepl : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => PackageContext -> Maybe String -> ReplStart -> Eff r Int
+export runRepl : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => PackageContext -> Maybe String -> ReplStart -> Eff r Int
 runRepl ctx historyOverride start =
   do
     tty <- isTTY 0
@@ -929,11 +927,11 @@ runRepl ctx historyOverride start =
       replStartAndLoop st0 start
 
 -- | 内部：在 `MutOp` 作用域里跑启动与主循环。
-replStartAndLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => ReplState -> ReplStart -> Eff r Int
+replStartAndLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => ReplState -> ReplStart -> Eff r Int
 replStartAndLoop st0 start = MutRef.withMutRef "" (\_ => replStartAndLoopIn st0 start)
 
 -- | 内部：打印 banner、按 `ReplStart` 预加载，再进入主循环。
-replStartAndLoopIn : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => ReplState -> ReplStart -> Eff r Int
+replStartAndLoopIn : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => ReplState -> ReplStart -> Eff r Int
 replStartAndLoopIn st0 start =
   do
     _ <- replEmit st0 (bannerText st0)
@@ -990,7 +988,7 @@ applyStart st (StartModule m) =
 
 -- | 内部：主循环（每次读入消耗一格 fuel）；EOF 走 `finishAtEof`，Ctrl-C 清空待续与块输入，
 -- 其余行交给 `inputStep` / `blankStep`。
-replLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nStdin StdinOp r, Member nArgs ArgsOp r => Int -> ReplState -> Eff r Int
+replLoop : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nStdin StdinOp r => Int -> ReplState -> Eff r Int
 replLoop fuel st =
   if fuel <= 0 then
     pure 0
@@ -1018,7 +1016,7 @@ replLoop fuel st =
 
 -- | 一行输入按当前模式分派：块模式走 `blockStep`，有待续输入走 `pendingStep`，否则走
 -- `lineStep`。
-export inputStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+export inputStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 inputStep st raw =
   case st.stateBlock of
     Just block => blockStep st block raw
@@ -1027,7 +1025,7 @@ inputStep st raw =
 -- 命令保留行尾空白（`:set prompt X> ` 的尾空格有意义）；历史里存 trim 后的文本。
 -- | 普通行处理：`:{` 进块模式；冒号命令交 `commandStep`；尚未结束的行进续行；
 -- `import ` 追加 import；其余按定义 / 表达式提交。
-lineStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+lineStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 lineStep st raw =
   let
     line = trim raw
@@ -1049,7 +1047,7 @@ lineStep st raw =
       submitText st2 line
 
 -- | `:{ ... :}` 块收集：原样累积；`:}` 去公共缩进后提交；`:abandon` 放弃；`:q` / `:quit` 退出。
-blockStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> String -> Eff r ReplOutcome
+blockStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> String -> Eff r ReplOutcome
 blockStep st block raw =
   if trim raw == ":}" then
     let
@@ -1068,7 +1066,7 @@ blockStep st block raw =
 
 -- | 续行处理：`raw` 原样追加（保留缩进）；`:q` 退出、`:abandon` 放弃；超过
 -- `replMaxPendingLines` 行则报错丢弃；仍不完整或下一行以缩进开头时继续收集，否则提交整段。
-pendingStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+pendingStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 pendingStep st raw =
   if trim raw == ":q" || trim raw == ":quit" then
     pure (ReplExit 0)
@@ -1096,7 +1094,7 @@ pendingStep st raw =
 
 -- | 空行处理：块内补一个空行继续收集；无 pending 时直接处理 `next`；pending 不完整则保留
 -- 并提示；完整则先提交再处理 `next`。
-blankStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+blankStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 blankStep st next =
   case st.stateBlock of
     Just block => inputStep (withBlock st (Just "${block}\n")) next
@@ -1118,7 +1116,7 @@ blankStep st next =
             ReplContinue st2 => inputStep st2 next
 
 -- | 内部：EOF 收尾——调用 `finishInput`；仍有未完成输入时报错丢弃并返回 0。
-finishAtEof : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> Eff r Int
+finishAtEof : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> Eff r Int
 finishAtEof st =
   do
     outcome <- finishInput st
@@ -1149,7 +1147,7 @@ addImport st line =
 
 -- | 定义还是表达式：`bufferProgram + text` 能解析成无模块头的顶层块就追加定义，否则按表达式
 -- 求值。缺签名的 DFun 在追加路径里走自动签名（写回后复查，失败回滚）。
-submitText : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+submitText : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 submitText st text =
   case parseSource replTempFile "${bufferProgram st}${text}\n" of
     OkC (SourceFile hdr imp fx _ decls _ _ _) =>
@@ -1160,7 +1158,7 @@ submitText st text =
 
 -- | 内部：追加定义块——先做重定义清理，缺签名的 DFun 交给 `inferAndAppend`；
 -- 解析不出顶层声明时退回表达式求值。
-appendDecls : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+appendDecls : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 appendDecls st text =
   case parseSource replTempFile text of
     OkC (SourceFile Nothing _ _ _ newDecls _ _ _) =>
@@ -1316,7 +1314,7 @@ sessionUsable st program =
 
 -- | 优先复用可用会话，否则重建；返回值带上本次实际使用的会话（由调用方写回状态），依赖接口
 -- 不全时不记会话。
-evalExprInfoWithSession : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> String -> Eff r (Maybe ReplToolSession, Check ((String, String), Maybe AuxCache))
+evalExprInfoWithSession : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> String -> Eff r (Maybe ReplToolSession, Check ((String, String), Maybe AuxCache))
 evalExprInfoWithSession st program expr =
   case st.stateToolSession of
     Just session =>
@@ -1331,7 +1329,7 @@ evalExprInfoWithSession st program expr =
     Nothing => evalExprInfoRebuild st program expr
 
 -- | 内部：重建会话后求值；依赖接口不全时退回不带 iface 的 `evalExprInfoWithAux`，且不记住会话。
-evalExprInfoRebuild : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> String -> Eff r (Maybe ReplToolSession, Check ((String, String), Maybe AuxCache))
+evalExprInfoRebuild : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> String -> Eff r (Maybe ReplToolSession, Check ((String, String), Maybe AuxCache))
 evalExprInfoRebuild st program expr =
   do
     session <- replToolSession st.stateCtx program
@@ -1350,7 +1348,7 @@ evalExprInfoRebuild st program expr =
 -- ---------------------------------------------------------------
 -- | 按表达式处理一段输入：先精化求值；顶层类型是动作类型（`Eff r a`）时改走 `evalIO`
 -- 临时编译运行，否则直接打印求值结果。清空待续输入，并把本次会话与 aux 缓存写回状态。
-evalText : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+evalText : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 evalText st text =
   do
     start <- clockNow
@@ -1469,9 +1467,7 @@ ioEffectModules =
     "Base.Effect.Fs",
     "Base.Effect.Env",
     "Base.Effect.Clock",
-    "Base.Effect.Exit",
     "Base.Effect.Stdin",
-    "Base.Effect.Args",
     "Base.Effect.Process",
     "Base.Effect.Net",
     "Base.Data.Nat"
@@ -1799,7 +1795,7 @@ printImplicitSegs st (seg :: rest) =
 
 -- | `:type EXPR`：只打印 zonk 后的类型（不求值、不执行效果）。类型构造子（`Maybe`）作为项
 -- 参与表达式精化，因此输出的是它的 kind；限定名同理（需先 import）。参数为空时给用法。
-typeStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+typeStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 typeStep st exprText =
   if exprText == "" then
     commandUsage st ":type"
@@ -1830,7 +1826,7 @@ typeStep st exprText =
 
 -- | `:typeinfo`（别名 `:ti`）：主行只显示显式部分，隐式 binder 单独列出；简单名字在工作区内
 -- 再附 docstring（索引不可用时静默跳过）。
-typeInfoStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+typeInfoStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 typeInfoStep st exprText =
   if exprText == "" then
     commandUsage st ":typeinfo"
@@ -1868,11 +1864,11 @@ typeInfoStep st exprText =
 -- 命令分发
 -- ---------------------------------------------------------------
 -- | 命令入口：展开别名并分派；给 `commandStepFuel` 16 步 fuel（`:again` 会重入）。
-commandStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => ReplState -> String -> Eff r ReplOutcome
+commandStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 commandStep st cmd = commandStepFuel 16 st cmd
 
 -- | 内部：展开别名后按命令名分派；fuel 用尽时静默继续（不改状态）。
-commandStepFuel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Int -> ReplState -> String -> Eff r ReplOutcome
+commandStepFuel : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> ReplState -> String -> Eff r ReplOutcome
 commandStepFuel fuel st cmd =
   if fuel <= 0 then
     pure (ReplContinue st)
@@ -2661,7 +2657,7 @@ historyLine unit =
     first :: rest => if lenInt rest == 0 then first else "${first} …"
 
 -- | `:again N`：按编号取出历史单元重新执行（命令走命令分派，其余按定义 / 表达式提交）。
-againStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Int -> ReplState -> String -> Eff r ReplOutcome
+againStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> ReplState -> String -> Eff r ReplOutcome
 againStep fuel st arg =
   if arg == "" then
     commandUsage st ":again"
@@ -2689,7 +2685,7 @@ nthHistoryGo i n [] = Nothing
 nthHistoryGo i n (x :: rest) = if i == n then Just x else nthHistoryGo (i + 1) n rest
 
 -- | 内部：执行一个历史单元：冒号命令交给命令分派，其余按定义 / 表达式提交；fuel 用尽即停下。
-processUnit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nExit ExitOp r, Member nArgs ArgsOp r => Int -> ReplState -> String -> Eff r ReplOutcome
+processUnit : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> ReplState -> String -> Eff r ReplOutcome
 processUnit fuel st unit =
   if fuel <= 0 then
     pure (ReplContinue st)
@@ -2720,7 +2716,7 @@ shellStep st cmd =
       pure (ReplContinue st)
   else
     do
-      code <- processRunIn "." ["sh", "-c", cmd]
+      code <- childRunIn "." ["sh", "-c", cmd]
       if code == 0 then
         pure (ReplContinue st)
       else

@@ -1,6 +1,6 @@
 -- | REPL 行编辑的终端层：终端模式 / 尺寸（POSIX `stty`）、逐字节读、转义与写 stdout。
 --
--- 只用现有原语：`processRunIn` 调 `stty` 切换模式与查询尺寸，`stdinReadBytes (natFromInt 1)`
+-- 只用现有原语：`childRunIn` 调 `stty` 切换模式与查询尺寸，`stdinReadBytes (natFromInt 1)`
 -- 逐字节读入，因此编译器不需要终端原语；非 POSIX 或 stty 不可用时调用方回退到
 -- `stdinReadLine`。
 --
@@ -58,13 +58,13 @@ termTempBase _ =
 
 -- | 删除文件（`rm -f`），返回子命令退出码。
 export rmFile : Member nProcess ProcessOp r => String -> Eff r Int
-rmFile path = processRunIn "/" ["rm", "-f", path]
+rmFile path = childRunIn "/" ["rm", "-f", path]
 
 -- | `stty -g > path`：把终端状态保存到 `path`；成功且文件存在给 0，否则给非 0。
 export termSaveState : Member nFs FsOp r, Member nProcess ProcessOp r => String -> Eff r Int
 termSaveState path =
   do
-    code <- processRunIn "." ["sh", "-c", "stty -g > ${shellQuote path}"]
+    code <- childRunIn "." ["sh", "-c", "stty -g > ${shellQuote path}"]
     if code == 0 then
       do
         exists <- fsFileExists path
@@ -83,22 +83,22 @@ termRestoreState path =
           ErrC _e => ""
           OkC s => trim s
     in do
-      code <- if saved == "" then pure 1 else processRunIn "." ["stty", saved]
+      code <- if saved == "" then pure 1 else childRunIn "." ["stty", saved]
       _ <- rmFile path
-      if code == 0 then pure 0 else processRunIn "." ["stty", "sane"]
+      if code == 0 then pure 0 else childRunIn "." ["stty", "sane"]
 
 -- | `stty raw -echo min 1 time 0`：进入原始模式（不回显），逐字节阻塞读。
 export termEnterRaw : Member nProcess ProcessOp r => Int -> Eff r Int
-termEnterRaw _ = processRunIn "." ["stty", "raw", "-echo", "min", "1", "time", "0"]
+termEnterRaw _ = childRunIn "." ["stty", "raw", "-echo", "min", "1", "time", "0"]
 
 -- | `stty min 0 time 1`：0.1s 超时读——无输入时读字节返回 -1，调用方据此轮询（Esc 序列探测、
 -- resize 检测）。
 export termReadTimeout : Member nProcess ProcessOp r => Int -> Eff r Int
-termReadTimeout _ = processRunIn "." ["stty", "min", "0", "time", "1"]
+termReadTimeout _ = childRunIn "." ["stty", "min", "0", "time", "1"]
 
 -- | `stty min 1 time 0`：恢复逐字节阻塞读。
 export termReadBlock : Member nProcess ProcessOp r => Int -> Eff r Int
-termReadBlock _ = processRunIn "." ["stty", "min", "1", "time", "0"]
+termReadBlock _ = childRunIn "." ["stty", "min", "1", "time", "0"]
 
 -- | 读 1 字节；EOF 或超时返回 -1（没有读到字节）。
 export termReadByte : Member nStdin StdinOp r => Int -> Eff r Int
@@ -122,7 +122,7 @@ termWidth _ =
     let
       path = "${base}.size"
     in do
-      _ <- processRunIn "." ["sh", "-c", "stty size > ${shellQuote path}"]
+      _ <- childRunIn "." ["sh", "-c", "stty size > ${shellQuote path}"]
       textR <- readText path
       let
         text =

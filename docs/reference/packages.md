@@ -116,11 +116,11 @@
   本地用 `vuna pack examples/multi` / `vuna test examples/multi` 验证包管理路径；
   CI 侧由 `cli/steps_native/41_workspace_build` 覆盖它的 build / run / test / fmt / doc。
 - 可执行入口：`vuna pack` 要求入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，
-  自定义效应必须先 handle 成 `Nil`；退出码用 `exitWith` / `Base.Effect.Exit`）。
+  自定义效应必须先 handle 成 `Nil`；退出码用 `selfExit` / `Base.Effect.Process`）。
   没有 manifest 级能力/特权/信任门控：`prim_*`（纯原语）对任何包（用户包、ad-hoc 文件）
   都可见（直接调用即可）；效果原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`（只有第一方包可引用）。
   用户面只有 `Base.Effect.Core.*` 标签 + handler 这一条路径（`consolePrint` / `fsReadFile` /
-  `exitWith` …）。纯测试的核心求值不执行效果；效果程序用 `compile` + 运行产物。
+  `selfExit` …）。纯测试的核心求值不执行效果；效果程序用 `compile` + 运行产物。
 
 ## 效应边界（无 manifest 门控）
 
@@ -131,7 +131,7 @@
   编译器/工具链内部使用。编译器没有包级原语白名单、宿主模块 import 门控、`unsafe` 的
   定义级审计，也没有 `REPL --privileged`。
 - **用户面唯一入口**：标准库与用户代码经 `Base.Effect.Core.*` 标签 + handler 表达效果
-  （`consolePrint` / `fsReadFile` / `exitWith` …；入口执行点 `runPure : Eff [] a -> a`）。
+  （`consolePrint` / `fsReadFile` / `selfExit` …；入口执行点 `runPure : Eff [] a -> a`）。
   宿主原语是 `@vuna@` 内部名，只有第一方包可引用——这条边界由名字可见性保证，不是能力位检查：
   `@vuna@` 名字只对第一方包（`vuna-base` / `vuna-compiler-base` / `vuna-compiler` /
   `vuna-obs`）放行，判据是包归属，伪造 `lib/Base/X.vuna` 不受信。

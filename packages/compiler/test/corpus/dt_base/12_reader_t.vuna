@@ -1,6 +1,6 @@
 -- Reader 效应栈（`Base.Effect.Reader`）。
 -- `ask` 读环境，`local` 在临时 handler 里改写；handler 的 answer 用 Int。
-import Base.Effect.Exit as EffExit
+import Base.Effect.Process
 import Base.Effect.Console as EffConsole
 import Base.Effect.Core as Eff
 import Base.Effect.Reader as EffReader
@@ -14,7 +14,7 @@ opH : (i : Type) -> (o : ReaderOp Int i) -> (Eff.resIdx i o -> Int) -> Int
 opH i op k = case op of
   Ask => k 41
 
-main : Eff [ConsoleOp, ExitOp] Int
+main : Eff [ConsoleOp, ProcessOp] Int
 main = do
   _ <- consolePrint "reader\n"
   a <- pure (runPure (handleReader "counter" Int (\x => x) opH prog))
@@ -22,4 +22,4 @@ main = do
     pure
       (runPure (handleReader "counter" Int (\x => x) opH (local "counter" Int (\x => x + 1) (ask "counter" Int))))
   _ <- consolePrint ("a=" ++ strFromInt a ++ ",b=" ++ strFromInt b ++ "\n")
-  exitWith 0
+  selfExit 0

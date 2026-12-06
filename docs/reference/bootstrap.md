@@ -202,7 +202,7 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
   只由 base 的 handler 与编译器/工具链内部使用。没有每包原语白名单、`unsafe` 定义级审计，
   也没有 REPL `--privileged`。编译器不检查内建的能力位。
 - **用户面唯一入口（不是门控）**：用户面经 `Base.Effect.Core.*` 标签 + handler 使用效果
-  （`consolePrint` / `fsReadFile` / `exitWith` …）；宿主层细节留在隐藏原语与
+  （`consolePrint` / `fsReadFile` / `selfExit` …）；宿主层细节留在隐藏原语与
   `Base.Effect.Core*` handler 内部（没有宿主别名模块）。见 [effects.md](effects.md) §8.6 与
   [primitives.md](primitives.md) §7。
 - **显式接受的损失**：宿主层 import 门控、每包原语白名单、`unsafe` 定义级审计、网络仅

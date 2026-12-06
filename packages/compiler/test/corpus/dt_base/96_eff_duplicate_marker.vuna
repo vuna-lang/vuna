@@ -8,7 +8,7 @@ readMark : {r : Row} -> {w : Member Mark r} -> Eff r Int
 readMark = pure 1
 
 nested : Eff (Mark :: Nil) Int
-nested = dropEffHead (readMark : Eff (Mark :: Mark :: Nil) Int)
+nested = dropEffHead (readMark : Eff (Mark :: Nil) Int)
 
 main : Int
 main = runPure (dropEffHead nested)
