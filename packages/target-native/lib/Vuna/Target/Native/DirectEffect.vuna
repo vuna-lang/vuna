@@ -8,9 +8,9 @@ module Vuna.Target.Native.DirectEffect where
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
 --
--- 只接受可以证明「每个 handler 的 clause 都只尾位置 resume 一次」的程序：任何
--- 非尾 resume / abort / answer 行 / `Scoped` / cleanup / 命名 clause 都整体回退到
--- CPS（返回 `Nothing`），不在这里做部分 lowering。
+-- 只接受可以证明「每个 handler 的 clause 要么尾位置 resume、要么不 resume（abort）」
+-- 的程序：非尾 resume / answer 行 / `Scoped` 整体回退到 CPS（返回 `Nothing`），
+-- 不在这里做部分 lowering。命名 clause 会克隆改写，cleanup 由运行时按 fiber 收尾。
 --
 -- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
 import Base.Data.List as List
