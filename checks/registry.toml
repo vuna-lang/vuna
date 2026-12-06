@@ -756,6 +756,12 @@ tier = "area"
 groups = ["deep"]
 needs = ["vuna", "exec-path", "alt-native"]
 
+[checks.vuna-native-fiber-selftest]
+script = "native-fiber-selftest.sh"
+tier = "fast"
+groups = ["deep"]
+needs = ["vuna", "exec-path"]
+
 # ---------------------------------------------------------------- 切片元数据
 
 # `vuna-dev checks` 与 Nix 校验从这里读 PR 切片配置（area / tier / 包内测试 / 下限）；`smokeArea` 是
