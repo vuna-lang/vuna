@@ -576,7 +576,8 @@ W1 / W2 / W4 / W3.0 / W3.1 已落地；W5 评估后删除（见下）。
 
 > 决策见 [decisions.md](decisions.md) `DEC-native-eff`。本节是 native 的续延表示；
 > wasm 仍用第 7 节的库机器，OCaml 仍是 `Effect.Deep` oracle。当前已落地的是运行时
-> 栈切换 / 段表 / GC 扫挂起段与 perform/resume 自检（`VUNA_NATIVE_FIBER_SELFTEST`），
+> 栈切换 / 段表 / GC 扫挂起段、perform/resume 自检，以及 handler 帧链原型
+> （两个嵌套帧、按 key 命中、间接调用 `opH`；见 `VUNA_NATIVE_FIBER_SELFTEST`）。
 > IR lowering 还没接到这套原语。
 
 **执行模型**
