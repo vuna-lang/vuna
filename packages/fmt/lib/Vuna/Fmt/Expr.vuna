@@ -1685,7 +1685,7 @@ bindingDoc fuel env at binding =
     case binding.bindSig of
       Just sig =>
         let
-          sigD = attachAt at sig.sigRef (text (renderPatGo formatFuelBound binding.bindPat ++ " : " ++ typeText (fuel - 1) env at sig.sigType))
+          sigD = attachAt at sig.sigRef (text (renderPatGo formatFuelBound binding.bindPat ++ " : " ++ renderInstanceCtx env at sig.sigCtx ++ typeText (fuel - 1) env at sig.sigType))
           defD = bindingDefDoc (fuel - 1) env at binding.bindPat binding.bindRef binding.bindValue
         in vsep [sigD, defD]
       Nothing => bindingDefDoc (fuel - 1) env at binding.bindPat binding.bindRef binding.bindValue
@@ -1864,6 +1864,19 @@ parenWrap env at e = blockParenDoc (exprDoc formatFuelBound env at e)
 -- | 单行渲染；含块结构（case / let / do 等）时返回 `Nothing`。
 export inlineExpr : List FixityDecl -> FmtCtx -> Expr -> Maybe String
 inlineExpr env at e = inlineExprGo formatFuelBound env at e
+
+-- | 约束前缀（`C a, D b => `）：顶层 / 局部签名、class 头、instance ctx 与 class 方法
+-- 共用同一份单行渲染；空表返回空串。
+export renderInstanceCtx : List FixityDecl -> FmtCtx -> List Expr -> String
+renderInstanceCtx env at [] = ""
+renderInstanceCtx env at ctxE = "${joinComma (map (renderOneCtx env at) ctxE)} => "
+
+-- | 单条约束文本（渲不出单行时给 `…`）。
+renderOneCtx : List FixityDecl -> FmtCtx -> Expr -> String
+renderOneCtx env at e =
+  case inlineExpr env at e of
+    Just s => s
+    Nothing => "…"
 
 -- | 按上下文最低优先级单行渲染；渲不出时返回 `Nothing`。
 export inlinePrec : List FixityDecl -> FmtCtx -> Int -> Expr -> Maybe String
