@@ -39,10 +39,10 @@ let rec v_findClosureMod = (fun (mc0 : string) (mc1 : Loader_dClosureGraph.t_Clo
 # 89 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_digestPkgFor = (fun (r : Frontend_dPackages_dPkg.t_Root) -> { Loader_dClosureGraph.f_ClosurePkg_peName = (Frontend_dPackages_dPkg.v_rootName r); Loader_dClosureGraph.f_ClosurePkg_peDir = (Frontend_dPackages_dPkg.v_rootDir r); Loader_dClosureGraph.f_ClosurePkg_peKey = ""; Loader_dClosureGraph.f_ClosurePkg_peEnv = ""; Loader_dClosureGraph.f_ClosurePkg_peImplicitPrelude = true })
 
-# 104 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 105 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_closureModName = (fun (m : Loader_dClosureGraph.t_ClosureMod) -> (m).Loader_dClosureGraph.f_ClosureMod_cmName)
 
-# 120 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 122 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_builtinClosureMod = (fun (dtb_u_u25 : string) (dtb_u_u28 : t_ScanMode) (dtb_u_u29 : Loader_dClosureGraph.t_ClosurePkg) (dtb_u_u30 : Frontend_dPackages_dPkg.t_Root) (dtb_u_u31 : string) (dtb_u_u32 : string) -> (let dtb_u_u33 = (String.concat "" [(Frontend_dPackages_dPkg.v_rootDir dtb_u_u30); "/"; ((B_dData_dString.v_join "/") ((B_dData_dString.v_split ".") dtb_u_u31)); ".vuna"]) in (let dtb_u_u34 = (Base_dHash.v_contentAddress dtb_u_u32) in (let dtb_u_u35 = (v_textHash dtb_u_u32) in (match dtb_u_u28 with
   | C_ScanMode_ScanDigest -> (let dtb_u_u37 = { Loader_dClosureGraph.f_ClosureMod_cmPkg = (dtb_u_u29).Loader_dClosureGraph.f_ClosurePkg_peName; Loader_dClosureGraph.f_ClosureMod_cmPkgKey = (dtb_u_u29).Loader_dClosureGraph.f_ClosurePkg_peKey; Loader_dClosureGraph.f_ClosureMod_cmPkgEnv = (dtb_u_u29).Loader_dClosureGraph.f_ClosurePkg_peEnv; Loader_dClosureGraph.f_ClosureMod_cmName = dtb_u_u31; Loader_dClosureGraph.f_ClosureMod_cmPath = dtb_u_u33; Loader_dClosureGraph.f_ClosureMod_cmSrc = dtb_u_u34; Loader_dClosureGraph.f_ClosureMod_cmKey = dtb_u_u35; Loader_dClosureGraph.f_ClosureMod_cmImports = B_dData_dList.C_List_Nil; Loader_dClosureGraph.f_ClosureMod_cmAddr = "" } in (Obj.repr ((fun (dtb_u_u38 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u37))))
   | C_ScanMode_ScanImports -> (Obj.repr ((fun (dtb_u_u43 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u46 = ((((Loader_dLoad.v_parseHeaderWithPath_u_udirect dtb_u_u25) dtb_u_u33) dtb_u_u32) dtb_u_u43) in (let dtb_u_u47 = (match dtb_u_u46 with
@@ -53,7 +53,7 @@ let v_builtinClosureMod = (fun (dtb_u_u25 : string) (dtb_u_u28 : t_ScanMode) (dt
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 120 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 122 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_builtinClosureMod_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (pe : Loader_dClosureGraph.t_ClosurePkg) (root : Frontend_dPackages_dPkg.t_Root) (name : string) (source : string) _u_ueffTok -> (let dtb_u_u33 = (String.concat "" [(Frontend_dPackages_dPkg.v_rootDir root); "/"; ((B_dData_dString.v_join "/") ((B_dData_dString.v_split ".") name)); ".vuna"]) in (let dtb_u_u34 = (Base_dHash.v_contentAddress source) in (let dtb_u_u35 = (v_textHash source) in (match mode with
   | C_ScanMode_ScanDigest -> (let dtb_u_u37 = { Loader_dClosureGraph.f_ClosureMod_cmPkg = (pe).Loader_dClosureGraph.f_ClosurePkg_peName; Loader_dClosureGraph.f_ClosureMod_cmPkgKey = (pe).Loader_dClosureGraph.f_ClosurePkg_peKey; Loader_dClosureGraph.f_ClosureMod_cmPkgEnv = (pe).Loader_dClosureGraph.f_ClosurePkg_peEnv; Loader_dClosureGraph.f_ClosureMod_cmName = name; Loader_dClosureGraph.f_ClosureMod_cmPath = dtb_u_u33; Loader_dClosureGraph.f_ClosureMod_cmSrc = dtb_u_u34; Loader_dClosureGraph.f_ClosureMod_cmKey = dtb_u_u35; Loader_dClosureGraph.f_ClosureMod_cmImports = B_dData_dList.C_List_Nil; Loader_dClosureGraph.f_ClosureMod_cmAddr = "" } in dtb_u_u37)
   | C_ScanMode_ScanImports -> (let dtb_u_u46 = ((((Loader_dLoad.v_parseHeaderWithPath_u_udirect nFs) dtb_u_u33) source) _u_ueffTok) in (let dtb_u_u47 = (match dtb_u_u46 with
@@ -64,7 +64,7 @@ let v_builtinClosureMod_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (pe 
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 109 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 110 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let rec v_builtinClosureMods = (fun (dtb_u_u53 : string) (dtb_u_u56 : t_ScanMode) (dtb_u_u57 : Loader_dClosureGraph.t_ClosurePkg) (dtb_u_u58 : Frontend_dPackages_dPkg.t_Root) (dtb_u_u59 : string B_dData_dList.t_List) (dtb_u_u60 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match dtb_u_u60 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u61, dtb_u_u62) -> (match dtb_u_u61 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u63; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u64 } -> (if ((B_dData_dList.v_memName dtb_u_u63) dtb_u_u59) then ((((((v_builtinClosureMods dtb_u_u53) dtb_u_u56) dtb_u_u57) dtb_u_u58) dtb_u_u59) dtb_u_u62) else (Obj.repr ((fun (dtb_u_u69 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u72 = (((((((v_builtinClosureMod_u_udirect dtb_u_u53) dtb_u_u56) dtb_u_u57) dtb_u_u58) dtb_u_u63) dtb_u_u64) dtb_u_u69) in (let dtb_u_u80 = (((((((v_builtinClosureMods_u_udirect dtb_u_u53) dtb_u_u56) dtb_u_u57) dtb_u_u58) dtb_u_u59) dtb_u_u62) dtb_u_u69) in (let dtb_u_u82 = (B_dData_dList.C_List__x58__x58_ (dtb_u_u72, dtb_u_u80)) in dtb_u_u82)))))))
@@ -73,7 +73,7 @@ let rec v_builtinClosureMods = (fun (dtb_u_u53 : string) (dtb_u_u56 : t_ScanMode
   | B_dData_dList.C_List_Nil -> (let dtb_u_u85 = B_dData_dList.C_List_Nil in (Obj.repr ((fun (dtb_u_u86 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u85))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 109 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 110 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 and v_builtinClosureMods_u_udirect = (fun (nFs : string) (mc0 : t_ScanMode) (mc1 : Loader_dClosureGraph.t_ClosurePkg) (mc2 : Frontend_dPackages_dPkg.t_Root) (mc3 : string B_dData_dList.t_List) (mc4 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) _u_ueffTok -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u61, dtb_u_u62) -> (match dtb_u_u61 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u63; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u64 } -> (if ((B_dData_dList.v_memName dtb_u_u63) mc3) then (((((((v_builtinClosureMods_u_udirect nFs) mc0) mc1) mc2) mc3) dtb_u_u62) _u_ueffTok) else (let dtb_u_u72 = (((((((v_builtinClosureMod_u_udirect nFs) mc0) mc1) mc2) dtb_u_u63) dtb_u_u64) _u_ueffTok) in (let dtb_u_u80 = (((((((v_builtinClosureMods_u_udirect nFs) mc0) mc1) mc2) mc3) dtb_u_u62) _u_ueffTok) in (let dtb_u_u82 = (B_dData_dList.C_List__x58__x58_ (dtb_u_u72, dtb_u_u80)) in dtb_u_u82))))
@@ -83,7 +83,7 @@ and v_builtinClosureMods_u_udirect = (fun (nFs : string) (mc0 : t_ScanMode) (mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 138 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 140 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_scanModEff = (fun (dtb_u_u87 : string) (dtb_u_u90 : t_ScanMode) (dtb_u_u91 : Loader_dClosureGraph.t_ClosurePkg) (dtb_u_u92 : Frontend_dPackages_dPkg.t_Root) (dtb_u_u93 : string) -> (Obj.repr ((fun (dtb_u_u98 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u101 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u87) dtb_u_u93) dtb_u_u98) in (let dtb_u_u102 = ((v_moduleNameOfPath (Frontend_dPackages_dPkg.v_rootDir dtb_u_u92)) dtb_u_u93) in (let dtb_u_u103 = (Base_dHash.v_contentAddress dtb_u_u101) in (let dtb_u_u104 = (v_textHash dtb_u_u101) in (match dtb_u_u90 with
   | C_ScanMode_ScanDigest -> (let dtb_u_u106 = { Loader_dClosureGraph.f_ClosureMod_cmPkg = (dtb_u_u91).Loader_dClosureGraph.f_ClosurePkg_peName; Loader_dClosureGraph.f_ClosureMod_cmPkgKey = (dtb_u_u91).Loader_dClosureGraph.f_ClosurePkg_peKey; Loader_dClosureGraph.f_ClosureMod_cmPkgEnv = (dtb_u_u91).Loader_dClosureGraph.f_ClosurePkg_peEnv; Loader_dClosureGraph.f_ClosureMod_cmName = dtb_u_u102; Loader_dClosureGraph.f_ClosureMod_cmPath = dtb_u_u93; Loader_dClosureGraph.f_ClosureMod_cmSrc = dtb_u_u103; Loader_dClosureGraph.f_ClosureMod_cmKey = dtb_u_u104; Loader_dClosureGraph.f_ClosureMod_cmImports = B_dData_dList.C_List_Nil; Loader_dClosureGraph.f_ClosureMod_cmAddr = "" } in dtb_u_u106)
   | C_ScanMode_ScanImports -> (let dtb_u_u115 = ((((Loader_dLoad.v_parseHeaderWithPath_u_udirect dtb_u_u87) dtb_u_u93) dtb_u_u101) dtb_u_u98) in (let dtb_u_u116 = (match dtb_u_u115 with
@@ -94,7 +94,7 @@ let v_scanModEff = (fun (dtb_u_u87 : string) (dtb_u_u90 : t_ScanMode) (dtb_u_u91
   | _ -> failwith "DT: impossible branch"
 )))))))))
 
-# 138 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 140 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_scanModEff_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (pe : Loader_dClosureGraph.t_ClosurePkg) (root : Frontend_dPackages_dPkg.t_Root) (p : string) _u_ueffTok -> (let dtb_u_u101 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) p) _u_ueffTok) in (let dtb_u_u102 = ((v_moduleNameOfPath (Frontend_dPackages_dPkg.v_rootDir root)) p) in (let dtb_u_u103 = (Base_dHash.v_contentAddress dtb_u_u101) in (let dtb_u_u104 = (v_textHash dtb_u_u101) in (match mode with
   | C_ScanMode_ScanDigest -> (let dtb_u_u106 = { Loader_dClosureGraph.f_ClosureMod_cmPkg = (pe).Loader_dClosureGraph.f_ClosurePkg_peName; Loader_dClosureGraph.f_ClosureMod_cmPkgKey = (pe).Loader_dClosureGraph.f_ClosurePkg_peKey; Loader_dClosureGraph.f_ClosureMod_cmPkgEnv = (pe).Loader_dClosureGraph.f_ClosurePkg_peEnv; Loader_dClosureGraph.f_ClosureMod_cmName = dtb_u_u102; Loader_dClosureGraph.f_ClosureMod_cmPath = p; Loader_dClosureGraph.f_ClosureMod_cmSrc = dtb_u_u103; Loader_dClosureGraph.f_ClosureMod_cmKey = dtb_u_u104; Loader_dClosureGraph.f_ClosureMod_cmImports = B_dData_dList.C_List_Nil; Loader_dClosureGraph.f_ClosureMod_cmAddr = "" } in dtb_u_u106)
   | C_ScanMode_ScanImports -> (let dtb_u_u115 = ((((Loader_dLoad.v_parseHeaderWithPath_u_udirect nFs) p) dtb_u_u101) _u_ueffTok) in (let dtb_u_u116 = (match dtb_u_u115 with
@@ -133,8 +133,8 @@ let v_scanRootsEff_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (roots : 
   | _ -> failwith "DT: impossible branch"
 ))) roots) _u_ueffTok) in (let dtb_u_u180 = ((B_dData_dList.v_concatMap (fun (dtb_u_u182 : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) -> (Obj.magic dtb_u_u182))) dtb_u_u178) in dtb_u_u180)))
 
-# 159 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 161 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_closureModsEff = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosureGraph.t_ClosurePkg B_dData_dList.t_List) -> ((((v_scanRootsEff nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextScanRoots ctx)) pkgs))
 
-# 159 "Vuna/Compiler/Driver/Compile/Scan.vuna"
+# 161 "Vuna/Compiler/Driver/Compile/Scan.vuna"
 let v_closureModsEff_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosureGraph.t_ClosurePkg B_dData_dList.t_List) _u_ueffTok -> (((((v_scanRootsEff_u_udirect nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextScanRoots ctx)) pkgs) _u_ueffTok))
