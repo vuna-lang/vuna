@@ -15,7 +15,6 @@ errFinish                        "write" "exit_group"
 execPathFn                       "readlink"
 exitWithFn                       "exit_group"
 fiberEntryFn                     231
-fiberFreeFn                      "munmap"
 fiberNewFn                       "mmap" "mprotect"
 fiberSelftestFn                  231 231 231 231
 futexAcquireFn                   "futex"
