@@ -49,31 +49,33 @@ Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compi
 （fmt/lint/repl/doc/test/lsp）由编译器编译出来，不在信任锚点里。当前闭包规模以
 `seed-ocaml/` 实际内容与 `nix/seed/files.txt` 为准。
 
-唯一的硬性不变量：
+硬性不变量：
 
-> **当前入库的种子必须能编译当前的 vuna 源码。**
+> **当前入库的种子必须能编译当前的 vuna 源码，并且与当前源码同步。**
 
-种子**不要求**与当前源码的生成结果逐字节同步（`diff -r seed s1` 不再作为 CI 门槛）。
-rotation 是**按需**事件；`seed-selfhost` 在 seed 落后时只输出滞后报告，仍然执行
-`stage1 == stage2` 的 fixed point 检查——它证明「当前源码被旧 seed 编译出的编译器自洽」，
-不要求信任锚点等于当前源码。
+第二条由 PR 流程保证：改动 seed 闭包的 PR 必须在同一 PR 内轮换 `seed-ocaml/` 与
+`seed-native/`，两个种子都不能落后。
 
-按需 rotation 的触发条件：
+种子**必须**与当前源码保持一致：**任何改动 seed 闭包的 PR 都要在同一 PR 内轮换两个种子**
+（`seed-ocaml/` 与 `seed-native/`），不把 rotation 推到后续 PR。seed 闭包指
+`packages/compiler/`、`packages/base/`、`packages/compiler-base/`、`packages/ir/`、
+`packages/target-ocaml/` 的源码。只改工具链（`packages/cli/`、`packages/toolkit/`、
+`packages/{fmt,lint,lsp,repl,dev,test}/` 等）、文档或测试夹具时不轮换。
 
-- **旧 seed 编不动当前源码**：新语法、新内建、种子闭包内新增依赖等。此时 `nix build .#vuna-ocaml-compiler`
-  本身就会失败；必须先按下面的「旧种子能编译新源码」规则把特性落成旧语法可编译的形式，
-  rotate 后再使用新语法；
-- **生成产物形状改变**：codegen 输出、模块划分或 `build.sh` 结构变化会让 `stage1 != stage2`
-  自然失败，从而强制 rotation（fixed point 是安全网，不另设同步检查）；
-- **修改现有语义**：旧 seed 会按旧语义翻译新编译器，可能产生语义偏差；先以旧语义可正确
-  编译的形式落地 → rotation → 再让源码依赖新语义；
-- **发布前**：发布流程必须 rotation 并跑完整 `checks` 门禁；
-- 日常新增 / 修改功能、只改 `packages/cli/`、`test/` 等工具链 / 夹具时，都不需要 rotation。
+`seed-selfhost` 的滞后报告仍只报告不失败（它守的是 `stage1 == stage2` 与「旧 seed 能编译当前
+源码」），但 PR 策略要求 seed 闭包改动的 PR 滞后为 0：两个种子的 `diff` 都干净。CI 的
+滞后报告与 `nix/seed/rotation.txt` / `nix/seed/rotation-native.txt` 元数据只用于审计。
 
-取舍：信任锚点因此可能落后于源码。这是明确接受的代价，换来的是不再为每次 `packages/compiler/`
-或 `packages/base/` 改动产生 3–4k 行生成物 diff、避免 feature 分支与 rebase 的 seed 冲突。fixed point
-仍保证当前编译器自洽；发布前由 rotation 收敛。滞后程度由 CI 报告与
-`nix/seed/rotation.txt` 元数据可见。
+轮换顺序与约束：
+
+- 先轮换 `seed-ocaml/`（`nix/seed/rotate.sh`），再轮换 `seed-native/`（`nix/seed/rotate-native.sh`）；
+  native rotation 用带 native 插件的 OCaml 宿主，见下面的「native 种子轮换流程」；
+- 如果新特性需要旧 seed 无法编译的新语法，先把特性实现成旧语法可编译的形式并轮换两个种子，
+  再在同一 PR 内改用新语法（需要时再轮换一次）；不允许用「旧 seed 编译不了」作为跳过轮换的理由；
+- **旧 seed 编不动当前源码**时先修好这一点：`nix build .#vuna-ocaml-compiler` / `.#vuna-native-compiler`
+  必须能从旧种子构建出当前源码；
+- 两个种子都在同一个 PR 内提交，各自（或合并成一条）独立成 `chore(seed): ...` 提交，不与特性
+  提交混合；含 seed 的 PR 加 `seed` 标签并优先合并。
 
 走 PR 流程时，含 `seed-ocaml/` 的轮换 PR 加 `seed` 标签并优先合并；其他打开的 PR 在它合并后
 rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提交，再重新 rotation。
@@ -96,11 +98,13 @@ rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提�
 ### 滞后报告与元数据
 
 - `checks.seed-selfhost` 用 `LC_ALL=C diff -rq seed s1` 统计差异文件数，写入
-  `$OUT/seed-lag.txt` 与 CI 日志，**不失败**；
-- `nix/seed/rotation.txt` 记录上次 rotation 的时间、`packages/compiler/` + `packages/base/` 源码指纹、
-  文件数、seed 闭包数量与 git commit（`nix/seed/rotate.sh` 写入）；它只用于审计，不参与
-  失败判定；
-- rotation 必须独立成 `chore(seed): ...` 提交，不与特性提交混合。
+  `$OUT/seed-lag.txt` 与 CI 日志，**不失败**；`checks.seed-native-selfhost` 同样输出滞后报告。
+  门禁不因滞后失败，但改动 seed 闭包的 PR 必须把两个滞后都轮换到 0；
+- `nix/seed/rotation.txt` / `nix/seed/rotation-native.txt` 记录上次 rotation 的时间、
+  seed 闭包源码指纹、文件数、闭包数量与 git commit（两个 rotate 脚本写入）；只用于审计，
+  不参与失败判定；
+- 两个种子的 rotation 都独立成 `chore(seed): ...` 提交，不与特性提交混合；同一次 PR 的两个
+  种子可以合并成一条提交。
 
 ## native 种子轮换流程
 
@@ -124,7 +128,14 @@ nix build .#vuna-ocaml-compiler --out-link result-compiler  # 固定二进制：
 sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 生成 → TCB + fixed point 校验 → 替换 seed-ocaml/ 并写元数据
 nix develop .#check -c vuna-dev checks run seed-selfhost  # fixed point 通过
 git diff seed-ocaml/                            # 确认变化可解释（文件集 + 路径/代码变化）
-git add seed-ocaml/ nix/seed/files.txt nix/seed/rotation.txt && git commit
+
+# 同一 PR 继续轮换 native 种子（见上一节）
+nix build .#vuna-ocaml-compiler-with-native --out-link result-compiler
+sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler
+nix develop .#check-native -c vuna-dev checks run seed-native-selfhost
+
+git add seed-ocaml/ nix/seed/files.txt nix/seed/rotation.txt seed-native/ nix/seed/files-native.txt nix/seed/rotation-native.txt
+git commit -m 'chore(seed): 轮换 ocaml 与 native seed'
 ```
 
 `nix/seed/rotate.sh` 在临时目录完成全部生成与校验：`vuna pack --no-compile --out

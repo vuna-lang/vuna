@@ -158,8 +158,7 @@ gh pr view <n> --json autoMergeRequest,labels,isDraft
   `git push --force-with-lease`、重新 arm；已在队列里的先 dequeue。
 - `Closes #N` 只放在真正关闭该 issue 的那个 PR；其余 phase 用 `Refs #N` 或 `no-issue`。
 - **不要给 PR 建 stack**：base 链不会被本仓库的合并队列正确处理。
-- seed rotation 跟随真正改变 codegen 的 phase，独立 `chore(seed): ...`；每个 phase 都要独立
-  满足「当前 seed 编译当前源码」，不推到后续 phase。
+- 改动 seed 闭包的 phase 在该 phase 的 PR 内轮换两个种子，独立 `chore(seed): ...`；不推到后续 phase。
 
 ```console
 git fetch origin
@@ -170,9 +169,13 @@ scripts/github/pr.sh open --body-file <body>        # 在 phase worktree 内执�
 
 ## 7. seed 轮换 PR
 
-- 轮换放在同一个 PR，独立 `chore(seed): ...` 提交；PR 加 `seed` 标签。
+- **改动 seed 闭包的 PR 必须在同一个 PR 内轮换两个种子**：先 `nix/seed/rotate.sh`（`seed-ocaml/`），
+  再 `nix/seed/rotate-native.sh`（`seed-native/`）；两个轮换各自（或合并成一条）独立
+  `chore(seed): ...` 提交，PR 加 `seed` 标签。seed 闭包是
+  `packages/{compiler,base,compiler-base,ir,target-ocaml}/`；只改工具链 / 文档 / 夹具不轮换。
+- 滞后不再是可接受的常态：合并前两个种子的 `diff` 都应为空。
 - rebase 到最新 `origin/main` 时如果 `seed-ocaml/` 冲突：abort，先 rebase 非 seed 提交，再重新
-  `nix build .#vuna --out-link result && sh nix/seed/rotate.sh ./result/bin/vuna`。
+  轮换两个种子（命令见 [bootstrap.md](../../../docs/reference/bootstrap.md)「种子轮换流程」）。
   **不要**手选 `seed-ocaml/` 冲突两侧。
 - 合并用 rebase，保证 `chore(seed)` 独立落库；其他打开的 PR 不需要跟着 rebase，队列会在
   最新 `main` 上重新验证；只有 `seed-ocaml/` 冲突时才按上面的流程处理。

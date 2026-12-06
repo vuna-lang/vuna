@@ -322,8 +322,8 @@ sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff
 
 命令 / 入口：`pack --no-compile --out`（`compileToDir` → `dtSplitProjectParts` / `dtSplitProjectWithIfaces` →
 `generateDtSplitProgram`）、`nix/seed/rotate.sh`、`checks.seed-selfhost`。**硬不变量**：
-旧 seed 能编译新源码；rotation 按需（见 [bootstrap.md](reference/bootstrap.md)）；之后
-stage1 == stage2；seed 只含 compiler 包入口闭包。
+旧 seed 能编译新源码；改动 seed 闭包的 PR 在同一 PR 内轮换两个种子（见
+[bootstrap.md](reference/bootstrap.md)）；之后 stage1 == stage2；seed 只含 compiler 包入口闭包。
 测试：第 13/38 段 + `checks.seed-selfhost`，详见 [bootstrap.md](reference/bootstrap.md)。
 
 ## 改一处 → 跑什么

@@ -24,8 +24,8 @@
 
 **seed 约束**：`Base.Effect.Core` 在 seed 闭包里（`Vuna.Compiler.Base.Check` import 它；
 `nix/seed/files.txt` 含 `Base/Effect/Core.ml`），base 的其余效应模块不在 seed。改标签形状而不
-引入新语法时，旧 seed 仍能编译新源码；rotation 按需触发（规则见
-[bootstrap.md](bootstrap.md)）。
+引入新语法时，旧 seed 仍能编译新源码；但改动 seed 闭包的 PR 仍要在同一 PR 内轮换两个种子
+（规则见 [bootstrap.md](bootstrap.md)）。
 
 ## 2. 表示
 

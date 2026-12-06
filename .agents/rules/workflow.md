@@ -66,6 +66,8 @@ nix develop .#check -c vuna-dev checks run --group pr
   别用 `--no-verify` 掩盖真正失败。
 - 提交前检查 `git status --short`：不应出现 `result`、`.output`、`_scratch/`、`.local/`、
   `docs/api.html`、`docs/.generated/` 等生成物。
+- **改动 seed 闭包的 PR 必须同 PR 轮换两个种子**：先 `seed-ocaml/`（`nix/seed/rotate.sh`），
+  再 `seed-native/`（`nix/seed/rotate-native.sh`）。**禁止手改**这两个目录。
 - **禁止手改 `seed-ocaml/`**：它只能由 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` 轮换（先
   `nix build .#vuna-ocaml-compiler --out-link result-compiler` 固定二进制）。
 
@@ -146,8 +148,8 @@ git -C <MAIN_ROOT> pull --ff-only
 - **远端写只有 orchestrator 做**：push / PR / label / `merge-queue.sh` / teardown；phase agent
   只改代码、跑验证、commit。
 - `Closes #N` 只放在真正关闭该 issue 的那个 PR，其余 phase 用 `Refs #N` 或 `no-issue`。
-- **seed**：rotation 跟随真正改变 codegen 的 phase，独立成 `chore(seed): ...`；每个 phase 都要
-  独立满足「当前 seed 编译当前源码」，不推到后续 phase；不改 codegen 的 phase 不碰 `seed-ocaml/`。
+- **seed**：改动 seed 闭包的 phase 在该 phase 的 PR 内轮换两个种子，独立成 `chore(seed): ...`；
+  不推到后续 phase；不改 seed 闭包的 phase 不碰 `seed-ocaml/` / `seed-native/`。
 
 ## 不要做的事
 

@@ -158,7 +158,8 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 
 ## 硬约束（改坏了 CI 会失败）
 
-1. **当前 seed 必须能编译当前源码**，rotation 后 stage1 == stage2（fixed point）；
+1. **当前 seed 必须能编译当前源码且与当前源码同步**：改动 seed 闭包的 PR 必须在同一 PR 内轮换
+   `seed-ocaml/` 与 `seed-native/`；rotation 后 stage1 == stage2（fixed point）；
 2. **`seed-ocaml/` 只含 compiler 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +
