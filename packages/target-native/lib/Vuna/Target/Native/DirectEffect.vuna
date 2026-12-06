@@ -757,8 +757,6 @@ residualContract : IrRtContractSym -> Bool
 residualContract RtEffectPerformId = True
 residualContract RtEffectHandleId = True
 residualContract RtEffectSelf = True
-residualContract RtCleanupPush = True
-residualContract RtCleanupPop = True
 residualContract _ = False
 
 -- | 列表里是否有残留。

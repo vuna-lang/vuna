@@ -631,9 +631,11 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
 - `DirectEffect` 接受两类 clause：尾位置 resume 一次（`k v`），以及完全不 resume 的
   纯 abort（opH 返回非 `Eff` / 非函数值；运行时直接把它作为 handler 的 answer）。
   opH 是全局函数时，lowering 会克隆一份 clause 本体并在调用点使用克隆，原函数保持
-  原样。展开调用点后仍残留 handler 入口 / `prim_effectHandleId` / `prim_effectSelf` /
-  cleanup，或 clause 不满足形状时整程序回退 `Ir.Cps`；non-tail resume、answer row、
-  cleanup 深度、one-shot epoch、delayed answer 还没做。
+  原样。`bracket` / `finally` 的 cleanup 也走 direct：`prim_cleanupPush/Pop` 维护
+  当前 fiber 的 LIFO，`d_handle` 在弹帧后调用 `cleanups_unwind` 执行 abort / 正常
+  收尾留下的 release。展开调用点后仍残留 handler 入口 / `prim_effectHandleId` /
+  `prim_effectSelf` / Scoped，或 clause 不满足形状时整程序回退 `Ir.Cps`；
+  non-tail resume、answer row、one-shot epoch、delayed answer 还没做。
 - lowering 成功的程序同时跑 `Ir.Direct` 融合（`__direct` 双发射）：do 链的 bind thunk
   在 run 位置被折成 token 传递，`eff_tick` 这类长跑尾递归不再把续延压在 comp fiber
   栈上（P3c-2 的 20000 次 perform 会撞 512 KiB 栈；`effect_perf/52_eff_tick` 守这条）。
@@ -646,7 +648,7 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
 **边界**
 
 - 栈段固定容量（512 KiB）+ 低页护栏；分段增长（栈低水位检查）还没接。
-- fiber 表是 4096 槽的全局单表；栈映射按槽缓存复用，但每线程池、跨线程 resume
-  还没做。
+- fiber 表是 4096 槽的全局单表；栈映射按槽缓存复用，cleanup 链按 fiber 槽保存；
+  每线程池、跨线程 resume 还没做。
 - `DirectEffect` 的展开在 `Vuna.Target.Native.DirectEffect`；`Ir.Cps` 仍是证明不了
   的程序的 per-program fallback。
