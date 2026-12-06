@@ -2529,7 +2529,8 @@ ctorTypes (c :: rest) = ctorType c :: ctorTypes rest
 -- | 内部：class 各方法的类型表达式。
 classMethodTypes : List ClassMethod -> List Expr
 classMethodTypes [] = []
-classMethodTypes (m :: rest) = m.classMethodType :: classMethodTypes rest
+classMethodTypes (m :: rest) =
+  append (append m.classMethodCtx [m.classMethodType]) (classMethodTypes rest)
 
 -- | 内部：class 参数的 kind 表达式（未标注 kind 的参数跳过）。
 classParamKinds : List ClassParam -> List Expr

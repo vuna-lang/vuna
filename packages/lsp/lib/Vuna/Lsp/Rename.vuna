@@ -485,7 +485,7 @@ methodUses fuel ctx m =
     []
   else
     case m of
-      ClassMethod _name ty _sp => usesInExpr (fuel - 1) ctx ty
+      ClassMethod _name mctx ty _sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) mctx) (usesInExpr (fuel - 1) ctx ty)
 
 -- | 内部：字符串插值里的使用位置（`IPText` 不产位置）。
 interpUses : Int -> UseCtx -> InterpPart -> List (Int, Int)
