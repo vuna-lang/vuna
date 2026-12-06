@@ -17,7 +17,7 @@
 | DEC-stack | 不用 stacked PR：phase 串行推进，有硬代码依赖时等前一 phase 合并进 `main` 再从 `origin/main` 切分支，每个 PR 一律 `--base main`；stack 在本仓库的合并队列里按独立 entry 处理，eject 与 retarget 的成本高于收益 | [github-workflow.md](github-workflow.md)「合并队列」、技能 `vuna-phase` |
 | DEC-phase-concurrency | 2 个 dev 槽（通用并发上限）；远端写归 orchestrator | 技能 `vuna-phase` |
 | DEC-phase-remote | 远端写（push / PR / label / arm / enqueue / merge / teardown）只由 orchestrator 执行；phase agent 只改代码、跑验证、commit | 技能 `vuna-phase` |
-| DEC-phase-seed | seed rotation 跟随真正改变 codegen 的 phase；每个 phase 独立满足「当前 seed 编译当前源码」，不假设后续 phase 补齐 | [github-workflow.md](github-workflow.md)「合并队列」 |
+| DEC-phase-seed | 改动 seed 闭包的 PR 必须在同一 PR 内轮换 `seed-ocaml/` 与 `seed-native/`，不再按需延迟；每个 phase 独立满足「种子与当前源码同步」，不假设后续 phase 补齐 | [bootstrap.md](bootstrap.md)「种子策略」 |
 | DEC-deadslot | native 死槽清零保留：递归 / 带回边函数在指针槽最后一次读后写 0，让已死对象当轮可回收；`self` 产物约 +1.5 MB 文本是接受的代价。不做按槽 kind 的逐帧精确扫（保守根见 D3） | [native.md](native.md) §3、[native-gc-design.md](native-gc-design.md) §5.3 |
 | DEC-nocompact | 不做移动 / 压缩 GC：精确根按槽 kind 过滤只省约 11% 的字，且 CPS 后约 39% 值位置 kind 未知；因此不为压缩 GC 补 CPS 合成 binder 的 kind | [native-gc-design.md](native-gc-design.md) §5.3、[architecture-target.md](../architecture-target.md) D3 |
 | DEC-native-eff | native 的无限制 one-shot handler 用**栈式续延（fiber / 栈段）**承载，不用 CPS 的堆闭包；`perform` 捕获或切换栈段，`resume` 恢复。`effect-machine.md` §7 的「常量栈 + 堆续延」只描述当前 CPS 实现，不是 native 的续延终态 | `Ir.Direct` 的 bind 融合只在 direct-style 调用约定下成立：融合结果喂给 CPS 会把 `MkEff` thunk 的 `(u, k)` ABI 降成单参应用（实测 `micro_mut_ref` 200000→4274808、`eff_named` 680000→4281224）；同时堆续延每 op 0.2–2 KB 也无法靠 IR pass 消掉 | 栈段表示（无拷贝分段 / 拷贝到 arena）与 token 显式性由 gh#637 的 P0 gate 定；wasm v1 保留 CPS |

@@ -125,8 +125,8 @@ phase <N>：<一句话目标>
 - [ ] `git status --short` 只有预期改动，没有 `result*` / `.output` / `_scratch/` / 生成物。
 - [ ] 无 `fixup!` / `squash!` / `WIP`，无 merge commit；提交按逻辑整理过。
 - [ ] `nix run .#vuna -- fmt --check <改动路径>`、`check .`、相关 suite 通过；没跑的要写明。
-- [ ] 只动了 ledger 里列出的文件边界；`seed-ocaml/` 只允许在真正改变 codegen 的 phase，独立
-      `chore(seed)`；每个 phase 都要独立自洽，不能把 rotation 推到后续 phase。
+- [ ] 只动了 ledger 里列出的文件边界；改动 seed 闭包的 phase 在本 PR 内轮换两个种子，独立
+      `chore(seed)`；不能把 rotation 推到后续 phase。
 - [ ] 分支从 `origin/main` 切出，且没有 base 到别的 phase 分支。
 - [ ] 报告含 SHA 与验证清单；orchestrator 已审过 diff。
 - [ ] 冻结动作完成：push、PR 打开（`--base main`）、已 arm。

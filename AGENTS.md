@@ -51,7 +51,8 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 
 ## 硬不变量（改坏了必须自己发现）
 
-1. **当前 seed 必须能编译当前源码**（rotation 按需，触发条件见 bootstrap.md）——`seed-ocaml/` 是提交入库的信任锚点；
+1. **当前 seed 必须能编译当前源码，并与当前源码同步**——改动 seed 闭包的 PR 必须在同一 PR 内轮换
+   `seed-ocaml/` 与 `seed-native/` 两个种子（[bootstrap.md](docs/reference/bootstrap.md)）；`seed-ocaml/` 是提交入库的信任锚点；
 2. **seed rotation 后 stage1 == stage2**（文件集逐字节一致，fixed point）；
 3. **`seed-ocaml/` 只含编译器入口闭包**（`packages/compiler/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，
    含它依赖的 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml` 模块；native/wasm 后端插件不在 seed）；
@@ -146,7 +147,7 @@ nix run .#vuna-run-tests -- --area compiler-frontend --tier fast # 只跑一个 
 nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vuna-ocaml-compiler --out-link result-compiler  # 构建用编译器（宿主 ocaml）
-sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 仅当需要轮换 ocaml seed；上面那条先跑过
+sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 改 seed 闭包时轮换 ocaml seed（上面那条先跑过）
 sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler  # 轮换 seed-native（需要带 native 插件的编译器）
 nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna

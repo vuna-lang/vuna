@@ -16,7 +16,8 @@ type(scope): 中文描述
   `toolchain` / `store` / `ci` / `seed` / `docs` / `debt` / `bench`。
 - 描述用中文，写清「改了什么、为什么」；不要写 `update`、`fix bug`、`wip`。
 - 一次提交只做一件事；格式化、重命名、行为变更分开。
-- `seed-ocaml/` 轮换必须独立成 `chore(seed): ...`，不与特性提交混在一起。
+- `seed-ocaml/` / `seed-native/` 轮换必须独立成 `chore(seed): ...`，不与特性提交混在一起；
+  改 seed 闭包的 PR 要在同一 PR 内轮换两个种子。
 - 跨后端原语 / 运行时变更在同一轮完成 OCaml → WASM → Native，提交里说明三端都已落地。
 
 ## 开 PR 前整理
