@@ -15,8 +15,10 @@ effPrintFn                       "write"
 errFinish                        "write" "exit_group"
 execPathFn                       "readlink"
 exitWithFn                       "exit_group"
-fiberAltEntryFn                  231
-fiberSelftestFn                  "mmap" 231 231
+fiberEntryFn                     231
+fiberFreeFn                      "munmap"
+fiberNewFn                       "mmap" "mprotect"
+fiberSelftestFn                  231 231
 futexAcquireFn                   "futex"
 futexReleaseFn                   "futex"
 getcwdFn                         "getcwd"
@@ -89,13 +91,11 @@ deadLockLabel 8
 deadStackLabel 98304
 envpLabel 8
 fiberAlloc0Label 8
-fiberAltBaseLabel 8
-fiberAltSpLabel 8
 fiberCountLabel 8
-fiberGcPhaseLabel 8
 fiberItersLabel 8
-fiberMainSpLabel 8
-fiberStageLabel 8
+fiberMainLabel 48
+fiberPhaseLabel 8
+fiberStagesLabel 64
 heapLockLabel 8
 memLimitLabel 8
 nativeArenaEndLabel 8
