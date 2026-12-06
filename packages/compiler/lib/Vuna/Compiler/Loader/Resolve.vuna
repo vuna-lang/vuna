@@ -853,8 +853,8 @@ resolveBindingSig : Int -> List Module -> String -> String -> Namespaces -> List
 resolveBindingSig fuel modules label prefix ns imports scope Nothing = OkC Nothing
 resolveBindingSig fuel modules label prefix ns imports scope (Just s) =
   Vuna.Compiler.Base.Check.bind
-    (resolveExpr (fuel - 1) modules label prefix ns imports scope s.sigType)
-    (\ty2 => OkC (Just (BindingSig ty2 s.sigRef)))
+    (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports scope s.sigType)
+    (\ty2 => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports scope cx) s.sigCtx) (\ctx2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
 
 -- 绑定右值：普通表达式递归；局部函数组逐 clause 解析（参数模式累加到 clause body 的作用域）。
 resolveBindingValue : Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> BindingValue -> Check BindingValue
@@ -1426,12 +1426,18 @@ typeProjectionBase modules label prefix ns imports bound head =
 -- 是误导。这里先解析头名，未绑定即报 `unknown class`；头名合法时其余实参仍按类型解析。
 resolveConstraintExpr : List Module -> String -> String -> Namespaces -> List Import -> Expr -> Check Expr
 resolveConstraintExpr modules label prefix ns imports cx =
+  resolveConstraintExprScoped modules label prefix ns imports [] cx
+
+-- 带作用域的约束解析：局部签名 / class 方法的 ctx 里，类名与实参都要让作用域里的
+-- binder 遮蔽全局名（`Eq a` 的 `a` 是外层变量，不能被解析成同名全局）。
+export resolveConstraintExprScoped : List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> Check Expr
+resolveConstraintExprScoped modules label prefix ns imports bound cx =
   case constraintHeadOf cx of
     Just n =>
       case resolveTypeName modules label prefix ns imports n of
         ErrC _ => onErrDiag (withFallbackSpan (exprSpan cx)) (rnNoLoc1 (UnknownClass n) n)
-        OkC _ => resolveTypeExpr resolveFuelBound modules label prefix ns imports cx
-    Nothing => resolveTypeExpr resolveFuelBound modules label prefix ns imports cx
+        OkC _ => resolveTypeExprScoped resolveFuelBound modules label prefix ns imports bound cx
+    Nothing => resolveTypeExprScoped resolveFuelBound modules label prefix ns imports bound cx
 
 constraintHeadOf : Expr -> Maybe String
 constraintHeadOf (EApp (EVar n _) _ _) = Just n

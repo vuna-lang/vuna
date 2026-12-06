@@ -419,8 +419,8 @@ processBindingSig fuel site macroName params env (Just s) =
     icFuel "macro expansion"
   else
     Vuna.Compiler.Base.Check.bind
-      (processExpr (fuel - 1) site macroName params env s.sigType)
-      (\ty2 => OkC (Just (BindingSig ty2 s.sigRef)))
+      (Vuna.Compiler.Base.Check.traverse (\cx => processExpr (fuel - 1) site macroName params env cx) s.sigCtx)
+      (\ctx2 => Vuna.Compiler.Base.Check.bind (processExpr (fuel - 1) site macroName params env s.sigType) (\ty2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
 
 -- | 绑定右值处理（含局部函数组）。
 processBindingValue : Int -> MacroSite -> String -> List String -> List (String, String) -> BindingValue -> Check BindingValue

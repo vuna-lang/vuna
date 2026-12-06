@@ -681,6 +681,71 @@ dictTypeName cname = "Dict_${cname}"
 export dictCtorName : String -> String
 dictCtorName cname = "MkDict_${cname}"
 
+-- | 签名前导隐式 Pi 的个数。
+-- 签名前导隐式 Pi 的个数（`{a} -> {b} -> ...`）；字典 binder 插在这段之后。
+export leadingImplicitCount : Term -> Int
+leadingImplicitCount (TPi n True rig dom cod) = 1 + leadingImplicitCount cod
+leadingImplicitCount _ = 0
+
+-- | 把字典域插到签名的前导隐式 binder 之后。
+-- 字典 binder 插在前导隐式 binder 之后（与 `liftFreeDictGoals` 同一位置）：
+--   * 有类型变量 / 用户隐式 binder（nImp > 0）：逆序插在第 nImp-1 个 binder 之后，
+--     后插的在外，最终顺序 = `_ctx0, _ctx1, ...`；`insertDictBinder` 的 shift 负责
+--     已插入 binder 的域移位。
+--   * 没有前导隐式 binder（nImp == 0，如 `Show Int => ...`）：直接在最外层 prepend；
+--     prepend 给整条类型与后续域名加一层 binder，`prependSigDictsGo` 按层 shift
+--     （顶层类型是闭项，shift 恒等；局部签名的外层 ctx 引用靠它指向正确 binder）。
+export insertSigDicts : Term -> List Term -> Int -> Term
+insertSigDicts ty [] nImp = ty
+insertSigDicts ty doms nImp =
+  if nImp <= 0 then
+    prependSigDicts ty doms 0
+  else
+    insertSigDictsRev ty doms (length doms - 1) (nImp - 1)
+
+-- | nImp == 0 时的字典 prepend（逐层 shift）。
+prependSigDicts : Term -> List Term -> Int -> Term
+prependSigDicts ty doms k = prependSigDictsGo ty doms 0 k
+
+-- | prepend 的递归主体。
+-- 字典按 `_ctx0, _ctx1, ...` 从外到内 prepend。第 i 条域名与体内已经跨过 i 个新 binder，
+-- 因此按层数 `j` 逐层 shift（顶层类型是闭项，shift 是恒等；局部签名的外层 ctx 引用则需要
+-- 这段 shift 才指向正确的 binder）。
+prependSigDictsGo : Term -> List Term -> Int -> Int -> Term
+prependSigDictsGo ty [] j k = ty
+prependSigDictsGo ty (dom :: rest) j k =
+  TPi
+    (sigDictName k)
+    True
+    RigOmega
+    (shift 0 j dom)
+    (prependSigDictsGo (shift 0 1 ty) rest (j + 1) (k + 1))
+
+-- | nImp > 0 时的逆序插入。
+insertSigDictsRev : Term -> List Term -> Int -> Int -> Term
+insertSigDictsRev ty [] k baseIdx = ty
+insertSigDictsRev ty (dom :: rest) k baseIdx =
+  insertSigDictsRev (insertDictBinder (sigDictName k) baseIdx dom ty) rest (k - 1) baseIdx
+
+-- | 签名字典 binder 的名字（`_ctx<k>`）。
+export sigDictName : Int -> String
+sigDictName k = "_ctx${k}"
+
+-- | 从前导隐式 Pi 构建 Ctx（从外层 ctx 起步）。
+-- 签名里的前导隐式 Pi 前缀 → Ctx（`{a : Type} -> {n : Nat} -> ...`）。
+-- 从外层 `ctx` 起步：局部签名的类型项在外层作用域里，字典域的 de Bruijn 索引正好落在
+-- 「外层 ctx ++ 前导隐式 binder」这一层，插入点与顶层一致。
+export leadingImplicitCtxGo : Ctx -> Term -> Ctx
+leadingImplicitCtxGo ctx (TPi n True rig dom cod) =
+  let
+    domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
+  in leadingImplicitCtxGo (ctxBindValue n domVal ctx) cod
+leadingImplicitCtxGo ctx _ = ctx
+
+-- | 闭包签名版本（空 ctx 起步）。
+export leadingImplicitCtx : Term -> Ctx
+leadingImplicitCtx ty0 = leadingImplicitCtxGo emptyCtx ty0
+
 -- 收集 class / instance 声明（按源顺序）。
 export collectClassDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectClassDecls [] acc = reverse acc
@@ -828,7 +893,9 @@ isImplicitDomain ctx ec dom =
       VFloat _ => False
 
 -- 隐式 binder 的 rig：String 实例名是运行时值（RigOmega），其余隐式仍 Rig0。
--- （`piBinderRig` 只用于显式 binder；隐式 binder 的 Pi rig 在 `inferPiFuel` 里由这里给出。）
+-- （`piBinderRig` 只用于显式 binder；隐式 binder 的 Pi rig 在 `inferPiFuel` 里由这里给出。
+-- 字典 binder 由 `insertSigDicts` / `liftFreeDictGoals` 直接构造 Pi，rig 是显式 RigOmega，
+-- 不走这条规则。）
 export isStringImplicitDomain : Ec -> Value -> Bool
 isStringImplicitDomain ec dom =
   case forceVal ec dom of

@@ -221,8 +221,17 @@ walkBinding fuel cfg sizes region b acc =
       WalkSite => acc1
       _ =>
         case b.bindSig of
-          Just sig => walk (fuel - 1) cfg sizes region sig.sigType acc1
+          Just sig => walk (fuel - 1) cfg sizes region sig.sigType (walkExprs (fuel - 1) cfg sizes region sig.sigCtx acc1)
           Nothing => acc1
+
+-- | 表达式列表的 walk。
+walkExprs : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List Expr -> WalkAcc -> WalkAcc
+walkExprs fuel cfg sizes region [] acc = acc
+walkExprs fuel cfg sizes region (e :: rest) acc =
+  if fuel <= 0 then
+    acc
+  else
+    walkExprs (fuel - 1) cfg sizes region rest (walk (fuel - 1) cfg sizes region e acc)
 
 walkClauses : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List LocalClause -> WalkAcc -> WalkAcc
 walkClauses fuel cfg sizes region [] acc = acc
@@ -451,9 +460,17 @@ inlBindingF fuel comp als b =
         BClauses cs => BClauses (inlClausesF (fuel - 1) comp als cs)
     sig =
       case b.bindSig of
-        Just s => Just ({ s | sigType = inlGoF (fuel - 1) comp als s.sigType })
+        Just s =>
+          Just
+            ({ s | sigCtx = inlExprsF (fuel - 1) comp als s.sigCtx, sigType = inlGoF (fuel - 1) comp als s.sigType })
         Nothing => Nothing
   in { b | bindValue = value, bindSig = sig }
+
+-- | 表达式列表的 inlining。
+inlExprsF : Int -> List String -> List (String, String) -> List Expr -> List Expr
+inlExprsF fuel comp als [] = []
+inlExprsF fuel comp als (e :: rest) =
+  inlGoF (fuel - 1) comp als e :: inlExprsF (fuel - 1) comp als rest
 
 inlAltsF : Int -> List String -> List (String, String) -> List Alt -> List Alt
 inlAltsF fuel comp als [] = []

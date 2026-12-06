@@ -91,9 +91,14 @@ bindingWeightF fuel (Binding pat value sig ref) =
           BClauses clauses => 1 + clauseWeightsF (fuel - 1) clauses
       sigWeight =
         case sig of
-          Just s => exprWeightF (fuel - 1) s.sigType
+          Just s => exprWeightsF (fuel - 1) s.sigCtx + exprWeightF (fuel - 1) s.sigType
           Nothing => 0
     in 1 + patWeightF (fuel - 1) pat + valueWeight + sigWeight
+
+exprWeightsF : Int -> List Expr -> Int
+exprWeightsF fuel [] = 0
+exprWeightsF fuel (e :: rest) =
+  if fuel <= 0 then 1 else exprWeightF (fuel - 1) e + exprWeightsF (fuel - 1) rest
 
 clauseWeightsF : Int -> List LocalClause -> Int
 clauseWeightsF fuel [] = 0

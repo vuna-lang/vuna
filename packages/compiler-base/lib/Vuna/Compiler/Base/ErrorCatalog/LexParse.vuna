@@ -339,7 +339,7 @@ psTemplate PS_UnexpectedIndentInBinding = "unexpected indentation in a let/where
 psTemplate PS_ExpectedFixityLevel = "expected a fixity level (0-9)"
 psTemplate PS_FixityLevelRange = "fixity level must be between 0 and 9"
 psTemplate PS_ConstraintUnsupportedHere =
-  "class constraints are not supported here (only on top-level signatures and class heads)"
+  "class constraints are not supported here (only on top-level / where / let signatures, class methods and class heads)"
 psTemplate PS_HandleClauseNeedsCtor =
   "handle operation clause must be a constructor pattern followed by the continuation binder"
 psTemplate PS_HandleClauseNotIndented = "handle clause is not indented enough"
@@ -395,7 +395,8 @@ psDesc PS_UnexpectedIndentInClass = "class 块内出现意外缩进"
 psDesc PS_UnexpectedIndentInBinding = "let/where 绑定块内出现意外缩进"
 psDesc PS_ExpectedFixityLevel = "fixity 声明缺少优先级"
 psDesc PS_FixityLevelRange = "fixity 优先级必须在 0 到 9 之间"
-psDesc PS_ConstraintUnsupportedHere = "class 约束只支持在顶层签名与 class 头上"
+psDesc PS_ConstraintUnsupportedHere =
+  "class 约束只支持在顶层 / where / let 签名、class 方法与 class 头上"
 psDesc PS_HandleClauseNeedsCtor = "handle 操作子句必须是构造子模式后接续延绑定"
 psDesc PS_HandleClauseNotIndented = "handle 子句缩进不足"
 psDesc PS_HandleNeedsOpClause = "handle 块至少需要一个操作子句"

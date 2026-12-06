@@ -3,6 +3,7 @@ module Vuna.Compiler.Elab.Term.Impl where
 -- Vuna.Compiler.Elab.Term.Impl：项检查的 fuel 版实现（组内互递归只经 *Fuel 名）。
 import Base.Data.List as List
 import Vuna.Compiler.Base.Check
+import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Base.CompilerObs
 import Base.Data.Nat as Nat
 import Vuna.Compiler.Core.Term
@@ -17,6 +18,7 @@ import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Elab.MetaSpans
 import Vuna.Compiler.Elab.Prelude
 import Vuna.Compiler.Elab.Records
+import Vuna.Compiler.Elab.Sig
 import Vuna.Compiler.Base.Intrinsics
 import Vuna.Compiler.Elab.Types
 import Vuna.Compiler.Elab.Term.Support
@@ -1150,11 +1152,13 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       EApp (EVar n fsp) [v, t] sp =>
         case classify (n) of
           Just RsAscribe => inferAnnFuel (fuel - 1) globals ctx ec v t (nodeRefSpan sp)
+          Just RsLocalSig => inferLocalSigFuel (fuel - 1) globals ctx ec [v, t] (nodeRefSpan sp)
           Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           Just (RsOverValue short targets) => tcErr2 (nodeRefSpan sp) (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
           _ => inferAppFuel (fuel - 1) globals ctx ec (EVar n fsp) [v, t] (nodeRefSpan sp) Nothing
       EApp (EVar n fsp) args sp =>
         case classify (n) of
+          Just RsLocalSig => inferLocalSigFuel (fuel - 1) globals ctx ec args (nodeRefSpan sp)
           Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           Just (RsOverValue short targets) => tcErr2 (nodeRefSpan sp) (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
           _ => inferAppFuel (fuel - 1) globals ctx ec (EVar n fsp) args (nodeRefSpan sp) Nothing
@@ -1470,6 +1474,90 @@ inferAnnFuel fuel globals ctx ec value ty _sp =
                       (term, ec2) => OkC (term, tyVal, ec2)
                 )
       )
+
+-- | 局部签名标记 `@vuna@localSig` 的消费入口。
+-- 局部签名（`where` / `let` 的 `name : [C a =>] Ty`）：先量化自由小写名（外层作用域里的
+-- 名字不量化），再把每条 class 约束按其类参数 kind 精化成隐式字典域、插在前导隐式 Pi
+-- 之后（rig Omega，字典运行时保留），最后把值按该类型 checking 精化。
+export inferLocalSigFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (Term, Value, Ec)
+inferLocalSigFuel fuel globals ctx ec args sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case args of
+      value :: ty :: ctxExprs =>
+        Vuna.Compiler.Base.Check.bind (elabLocalSigType (fuel - 1) globals ctx ec ctxExprs ty sp) (
+            \p =>
+              case p of
+                (tyTerm, ec1) =>
+                  let
+                    tyVal = eval (ctxEnv CtxEnvDeclared ctx) tyTerm
+                  in Vuna.Compiler.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 value tyVal) (
+                      \q =>
+                        case q of
+                          (term, ec2) =>
+                            let
+                              -- 局部字典 binder 只在体的检查期在作用域里；离开前把延迟目标解到它上。
+                              ctxAll = leadingImplicitCtxGo ctx tyTerm
+                            in OkC (term, tyVal, solveLocalDictGoals ctxAll ec2)
+                    )
+          )
+      _ => tcErr0 sp ConstraintNotDict
+
+-- | 局部签名的类型项：量化 + 字典 Pi 插入。
+export elabLocalSigType : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Expr -> Span -> Check (Term, Ec)
+elabLocalSigType fuel globals ctx ec ctxExprs ty sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Vuna.Compiler.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec (quantifyLocalSig (\n => isJust (ctxLookup n ctx) || HashMap.member n (ecGlobalsTbl ec)) ctxExprs ty sp)) (
+        \pt =>
+          case pt of
+            (tyTerm, _, ec1) =>
+              let
+                leadCtx = leadingImplicitCtxGo ctx tyTerm
+              in Vuna.Compiler.Base.Check.bind (elabSigDictDomains (fuel - 1) globals leadCtx ec1 ctxExprs sp) (
+                  \q =>
+                    case q of
+                      (doms, ec2) => OkC (insertSigDicts tyTerm doms (leadingImplicitCount tyTerm), ec2)
+                )
+      )
+
+-- | 约束列表 → 字典域项。
+-- 约束列表 → 字典域项（`Dict_C a1..an`），逐条按类参数 kind 检查实参。`Member` 只在
+-- 顶层签名支持（展开在 `Elab.Driver`），这里报 `ConstraintNotDict`。
+export elabSigDictDomains : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (List Term, Ec)
+elabSigDictDomains fuel globals ctx ec [] sp = OkC ([], ec)
+elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else if isMemberConstraintExpr cx then
+    tcErr0 (exprSpan cx) ConstraintNotDict
+  else
+    case instanceConstraintParts cx of
+      Nothing => tcErr0 (exprSpan cx) ConstraintNotDict
+      Just (cls, argExprs) =>
+        case dtDataLookupEc ec (dictTypeName cls) of
+          Nothing => tcErr1 (exprSpan cx) (UnknownClass cls) cls
+          Just _ =>
+            case dictArgKinds ec (VNeutral (NGlobal (dictTypeName cls) [])) of
+              Nothing => tcErr0 (exprSpan cx) ConstraintNotDict
+              Just kinds =>
+                if length kinds /= length argExprs then
+                  tcErr0 (exprSpan cx) ConstraintNotDict
+                else
+                  Vuna.Compiler.Base.Check.bind (checkArgsAtKinds (fuel - 1) globals ctx ec argExprs kinds sp) (
+                      \p =>
+                        case p of
+                          (argTerms, ec1) =>
+                            let
+                              dom = foldAppTerms (TGlobal (dictTypeName cls)) (map (\a => (a, Rig0)) argTerms)
+                            in Vuna.Compiler.Base.Check.bind (elabSigDictDomains (fuel - 1) globals ctx ec1 rest sp) (
+                                \r =>
+                                  case r of
+                                    (tvs, ec2) => OkC (dom :: tvs, ec2)
+                              )
+                    )
 
 export inferPiFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -> Maybe Qty -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
@@ -2685,10 +2773,22 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
                   case pt of
                     (tyTerm, _, ec1) => checkEFuel (fuel - 1) globals ctx ec1 v (eval (ctxEnv CtxEnvDeclared ctx) tyTerm)
               )
+          Just RsLocalSig =>
+            Vuna.Compiler.Base.Check.bind (inferLocalSigFuel (fuel - 1) globals ctx ec [v, t] (nodeRefSpan sp)) (
+                \p =>
+                  case p of
+                    (term, _, ec1) => OkC (term, ec1)
+              )
           Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           _ => checkAppFuel (fuel - 1) globals ctx ec (EVar n fsp) [v, t] expected (nodeRefSpan sp)
       EApp (EVar n fsp) args sp =>
         case classify (n) of
+          Just RsLocalSig =>
+            Vuna.Compiler.Base.Check.bind (inferLocalSigFuel (fuel - 1) globals ctx ec args (nodeRefSpan sp)) (
+                \p =>
+                  case p of
+                    (term, _, ec1) => OkC (term, ec1)
+              )
           Just RsInstArg => tcErr0 (nodeRefSpan sp) NoInstParam
           _ => checkAppFuel (fuel - 1) globals ctx ec (EVar n fsp) args expected (nodeRefSpan sp)
       EApp fn args sp => checkAppFuel (fuel - 1) globals ctx ec fn args expected (nodeRefSpan sp)
@@ -2737,8 +2837,8 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
 -- 不引入 `TLet`（`let` 是纯记法，不是类型论构造）；`rig` 由绑定值类型经 `piBinderRig` 决定，
 -- 与函数参数自动一致。后续绑定可见前面（顺序 let），不互递归；构造子模式 let 等价 case。
 -- 统一绑定块：`let` 与 `where` 走同一套顺序作用域；`where` 多一条记法约束
--- （签名行必填，`checkBindingSigs`）。绑定签名由 `bindingToExpr` 合成 `@vuna@ascribe` 应用，
--- 值一律按签名以 checking 模式精化（`inferEFuel` 的 EAnn 分支），因此这里不再区分来源。
+-- （签名行必填，`checkBindingSigs`）。绑定签名由 `bindingToExpr` 变换成带隐式字典 Pi 的
+-- 类型并合成 `@vuna@ascribe` 应用，值一律按签名以 checking 模式精化，因此这里不再区分来源。
 export checkLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Binding -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
 checkLetFuel fuel globals ctx ec binds body rec_ expected sp =
   if fuel <= 0 then
@@ -2874,7 +2974,10 @@ localClausesToPairs : List LocalClause -> List (List Pat, Expr)
 localClausesToPairs [] = []
 localClausesToPairs (c :: rest) = (c.lcPats, c.lcBody) :: localClausesToPairs rest
 
--- 绑定 + 签名 → 精化器认识的 (模式, 表达式)：签名合成 ascribe 应用（`(e : T)` 同形）。
+-- 绑定 + 签名 → 精化器认识的 (模式, 表达式)：签名合成 `@vuna@localSig` 应用
+-- （`@vuna@localSig [value, ty, ctx...]`），由 `inferLocalSigFuel` 在值的精化点上
+-- 量化自由名、插隐式字典 Pi。字典因此是**局部 binder**，不会被 `liftFreeDictGoals`
+-- 提升到外层定义签名上。
 letBindsToPairs : Int -> Ec -> List Binding -> Check (List (Pat, Expr))
 letBindsToPairs fuel ec [] = OkC []
 letBindsToPairs fuel ec (b :: rest) =
@@ -2887,7 +2990,7 @@ bindingToExpr fuel ec b =
   Vuna.Compiler.Base.Check.bind (expandBindingValueF (fuel - 1) ec b) (
       \value =>
         case b.bindSig of
-          Just sig => OkC (EApp (EVar (reservedText RsAscribe) sig.sigRef) [value, sig.sigType] sig.sigRef)
+          Just sig => OkC (EApp (EVar (reservedText RsLocalSig) sig.sigRef) (value :: sig.sigType :: sig.sigCtx) sig.sigRef)
           Nothing => OkC value
     )
 
@@ -3690,67 +3793,87 @@ inferAppUnderTypeFuel fuel globals ctx ec name args sp =
 -- 是箭头 kind 时以「类型名 + 实参」在类型的 kind 上应用实参（同 checkTypeFuel 的
 -- EApp 分支），再用 conv 把结果 kind 与期望 kind 对齐。
 export checkTypeAtKind : List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Span -> Check (Term, Ec)
-checkTypeAtKind globals ctx ec expr expected sp =
-  case forceVal ec expected of
-    VType _ =>
-      Vuna.Compiler.Base.Check.bind
-        (onErrDiag (withFallbackSpan sp) (checkTypeFuel 256 globals ctx ec expr))
-        (
-          \p =>
-            case p of
-              (term, _, ec2) => OkC (term, ec2)
-        )
-    _ =>
-      case expr of
-        EVar name _ =>
-          case ctxLookup (name) ctx of
-            -- 局部 binder 先于全局类型命名空间：实例头的 tele 变量与类型层全局同名时
-            -- （`instance Applicative f => Traversable Maybe f` 的 `f`），不能被全局抢走。
-            Just _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-            Nothing =>
-              if isTypeName globals ec (name) then
-                case typeHeadLookup globals ec (name) of
-                  Nothing => tcErr1 sp (UnknownName (name)) (name)
-                  Just kindTerm => Vuna.Compiler.Base.Check.bind (onErrDiag (withFallbackSpan sp) (convEc ec (ctxDepth ctx) expected (eval [] kindTerm))) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
-              else
-                onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EApp (EVar name _) args _ =>
-          case ctxLookup (name) ctx of
-            Just _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-            Nothing =>
-              if isTypeName globals ec (name) then
-                case typeHeadLookup globals ec (name) of
-                  Nothing => tcErr1 sp (UnknownName (name)) (name)
-                  Just kindTerm =>
-                    Vuna.Compiler.Base.Check.bind (inferArgsFuel 256 globals ctx ec (eval [] kindTerm) args sp Nothing) (
-                        \pa =>
-                          case pa of
-                            (argTerms, resTy, ec1) =>
-                              case convEc ec1 (ctxDepth ctx) expected resTy of
-                                OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
-                                ErrC _e => tcTypeMismatch sp (showValue expected) (showValue resTy)
-                      )
-              else
-                onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EInt _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EStr _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        ELam _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EApp _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EPi _ _ _ _ _ _ =>
-          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        ELet _ _ _ _ =>
-          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        ECase _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EIf _ _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EField _ _ _ =>
-          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        ERecord _ _ _ =>
-          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        ERecUpdate _ _ _ =>
-          onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EDo _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EInterp _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
-        EFloat _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel 256 globals ctx ec expr expected)
+checkTypeAtKind a1 a2 a3 a4 a5 a6 = checkTypeAtKindFuel 256 a1 a2 a3 a4 a5 a6
+
+-- | 带 fuel 的 `checkTypeAtKind`。
+export checkTypeAtKindFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Span -> Check (Term, Ec)
+checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case forceVal ec expected of
+      VType _ =>
+        Vuna.Compiler.Base.Check.bind (onErrDiag (withFallbackSpan sp) (checkTypeFuel (fuel - 1) globals ctx ec expr)) (
+            \p =>
+              case p of
+                (term, _, ec2) => OkC (term, ec2)
+          )
+      _ =>
+        case expr of
+          EVar name _ =>
+            case ctxLookup (name) ctx of
+              -- 局部 binder 先于全局类型命名空间：实例头的 tele 变量与类型层全局同名时
+              -- （`instance Applicative f => Traversable Maybe f` 的 `f`），不能被全局抢走。
+              Just _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+              Nothing =>
+                if isTypeName globals ec (name) then
+                  case typeHeadLookup globals ec (name) of
+                    Nothing => tcErr1 sp (UnknownName (name)) (name)
+                    Just kindTerm => Vuna.Compiler.Base.Check.bind (onErrDiag (withFallbackSpan sp) (convEc ec (ctxDepth ctx) expected (eval [] kindTerm))) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
+                else
+                  onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EApp (EVar name _) args _ =>
+            case ctxLookup (name) ctx of
+              Just _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+              Nothing =>
+                if isTypeName globals ec (name) then
+                  case typeHeadLookup globals ec (name) of
+                    Nothing => tcErr1 sp (UnknownName (name)) (name)
+                    Just kindTerm =>
+                      Vuna.Compiler.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] kindTerm) args sp Nothing) (
+                          \pa =>
+                            case pa of
+                              (argTerms, resTy, ec1) =>
+                                case convEc ec1 (ctxDepth ctx) expected resTy of
+                                  OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
+                                  ErrC _e => tcTypeMismatch sp (showValue expected) (showValue resTy)
+                        )
+                else
+                  onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EInt _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EStr _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          ELam _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EApp _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EPi _ _ _ _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          ELet _ _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          ECase _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EIf _ _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EField _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          ERecord _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          ERecUpdate _ _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EDo _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EInterp _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EFloat _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+
+-- | 逐个头实参按其类参数 kind 检查。
+-- 逐个头实参按其类参数 kind 检查（N>=1 参数 class；实例头与签名约束共用）。
+export checkArgsAtKinds : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> List Value -> Span -> Check (List Term, Ec)
+checkArgsAtKinds fuel globals ctx ec [] [] sp = OkC ([], ec)
+checkArgsAtKinds fuel globals ctx ec (a :: arest) (k :: ks) sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Vuna.Compiler.Base.Check.bind (checkTypeAtKindFuel (fuel - 1) globals ctx ec a k sp) (
+        \q =>
+          case q of
+            (t, ec1) =>
+              Vuna.Compiler.Base.Check.bind (checkArgsAtKinds (fuel - 1) globals ctx ec1 arest ks sp) (
+                  \r =>
+                    case r of
+                      (ts, ec2) => OkC ((::) t ts, ec2)
+                )
+      )
+checkArgsAtKinds fuel globals ctx ec _ _ sp = tcErr0 sp InstanceHeadNotApp
 
 -- `==` / `/=` 的饱和应用按实参类型特化。
 -- 返回 `Nothing` 表示「不是泛化比较运算符的饱和应用」，调用方走常规路径。

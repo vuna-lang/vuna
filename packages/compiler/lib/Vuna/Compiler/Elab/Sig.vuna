@@ -3,6 +3,7 @@ module Vuna.Compiler.Elab.Sig where
 -- Vuna.Compiler.Elab.Sig：签名工具：class 类参数的 kind 推断与顶层签名的自由名量化。
 -- 两者都只做 AST 变换，量化依赖 kind 推断，因此放在同一模块。
 import Vuna.Compiler.Base.Check
+import Vuna.Compiler.Base.ErrorCatalog
 import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWalk
@@ -344,16 +345,59 @@ qualifiedBannedTbl defined =
 qualifiedKey : String -> String -> String
 qualifiedKey prefix name = "${prefix}\t${name}"
 
+-- | 签名的共享量化核心（顶层 / 局部 / 类方法共用）。
+-- 签名量化的共享核心：`bannedLocal` 判定「这个名字已在作用域里（不是待量化的类型变量）」。
+-- 扫描目标是**一组表达式**（ctx ++ 返回类型），kind 优先级：
+-- `Member` 域覆盖 > `paramKinds` 给出的参数位置 kind > 按应用次数。
+quantifySigGroup : (String -> Bool) -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
+quantifySigGroup bannedLocal paramKinds ctx ty sp =
+  let
+    scan = scanSigExprs paramKinds (append ctx [ty])
+    lower = nubNames scan.stLower
+    names = keepOut bannedLocal (dropPiBound lower (piBoundNames ty))
+    memberOverrides = memberDomainOverrides ctx
+  in quantifyTopKindsWith (kindOverrideOf memberOverrides scan) names scan ty sp
+
 -- 带 class 约束的顶层签名量化，用 data 声明的参数 kind 给「作为类型构造子
 -- 实参的自由名」定 kind（优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数）。
 export quantifyTopSigCtxCachedKinds : String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
 quantifyTopSigCtxCachedKinds prefix banned preludeBanned paramKinds ctx ty sp =
-  let
-    scan = scanSigExprs paramKinds (append ctx [ty])
-    lower = nubNames scan.stLower
-    names = keepOutQualified prefix banned preludeBanned (dropPiBound lower (piBoundNames ty))
-    memberOverrides = memberDomainOverrides ctx
-  in quantifyTopKindsWith (kindOverrideOf memberOverrides scan) names scan ty sp
+  quantifySigGroup
+    (\n => HashMap.member n preludeBanned || HashMap.member (qualifiedKey prefix n) banned)
+    paramKinds
+    ctx
+    ty
+    sp
+
+-- | 局部签名（where / let）的自由名量化。
+-- 局部签名（where / let / do-let）的量化：外层作用域里的名字不量化（它们是真实变量），
+-- prelude 内建名不量化（`inScope` 由调用方补上「已定义全局名」——类型层的 lowercase
+-- 定义如 `resOp : Op -> Type` 不能被当成类型变量）；其余自由小写名按签名组里的应用次数
+-- 定 kind。局部签名拿不到 `data` 参数 kind 表，非 `Type` 的索引变量要显式写 binder
+-- （`{n : Nat} ->`）。
+export quantifyLocalSig : (String -> Bool) -> List Expr -> Expr -> Span -> Expr
+quantifyLocalSig inScope ctx ty sp =
+  quantifySigGroup (\n => inScope n || memName n dtPreludeNames) [] ctx ty sp
+
+-- | 约束列表拆分：`C a1..an` → 类名 + 实参。
+-- 约束列表 `[C a, D b]` → `[(C, [a]), (D, [b])]`；形状不是约束时在该项上报
+-- `ConstraintNotDict`。顶层签名、实例 ctx、局部签名与 class 方法签名共用同一份拆分。
+export constraintPartsOf : Span -> List Expr -> Check (List (String, List Expr))
+constraintPartsOf sp [] = OkC []
+constraintPartsOf sp (e :: rest) =
+  case instanceConstraintParts e of
+    Nothing => tcErr0 sp ConstraintNotDict
+    Just p => Check.bind (constraintPartsOf sp rest) (\ps => OkC ((::) p ps))
+
+-- | 单条约束的形状识别（类名 + 头实参）。
+-- 约束 `C a1..an`：类名 + 全部头实参（N>=1 参数 class 的签名约束与实例 ctx 共用）。
+export instanceConstraintParts : Expr -> Maybe (String, List Expr)
+instanceConstraintParts (EApp fn args sp) =
+  case fn of
+    EVar n _fsp => Just (n, args)
+    _ => Nothing
+instanceConstraintParts (EVar n sp) = Just (n, [])
+instanceConstraintParts _ = Nothing
 
 -- kind 来源优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数（后者由调用点兜底）。
 kindOverrideOf : List (String, Expr) -> SigScanTbl -> String -> Maybe Expr
@@ -361,16 +405,6 @@ kindOverrideOf memberOverrides scan n =
   case memberDomainOf memberOverrides n of
     Just d => Just d
     Nothing => sigArgKindOf scan n
-
-keepOutQualified : String -> HashMap String Bool -> HashMap String Bool -> List String -> List String
-keepOutQualified prefix banned preludeBanned [] = []
-keepOutQualified prefix banned preludeBanned (n :: rest) =
-  if HashMap.member n preludeBanned then
-    keepOutQualified prefix banned preludeBanned rest
-  else if HashMap.member (qualifiedKey prefix n) banned then
-    keepOutQualified prefix banned preludeBanned rest
-  else
-    n :: keepOutQualified prefix banned preludeBanned rest
 
 -- 本程序里另有定义（DFun / DAxiom）的顶层名字：签名里的这些名字不是类型变量。
 export definedNames : List Decl -> List String

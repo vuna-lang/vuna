@@ -432,9 +432,16 @@ fwBindingF fuel fwds b =
         BClauses cs => BClauses (fwClausesF (fuel - 1) fwds cs)
     sig =
       case b.bindSig of
-        Just s => Just ({ s | sigType = fwExprF (fuel - 1) fwds s.sigType })
+        Just s =>
+          Just
+            ({ s | sigCtx = fwExprsF (fuel - 1) fwds s.sigCtx, sigType = fwExprF (fuel - 1) fwds s.sigType })
         Nothing => Nothing
   in { b | bindValue = value, bindSig = sig }
+
+-- | 表达式列表的 forwarder 重写。
+fwExprsF : Int -> List Forwarder -> List Expr -> List Expr
+fwExprsF fuel fwds [] = []
+fwExprsF fuel fwds (e :: rest) = fwExprF (fuel - 1) fwds e :: fwExprsF (fuel - 1) fwds rest
 
 fwAltsF : Int -> List Forwarder -> List Alt -> List Alt
 fwAltsF fuel fwds [] = []

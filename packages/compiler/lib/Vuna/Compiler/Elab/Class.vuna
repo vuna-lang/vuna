@@ -428,22 +428,6 @@ instanceHeadParts (EApp fn args sp) =
     _ => Nothing
 instanceHeadParts _ = Nothing
 
-export constraintPartsOf : Span -> List Expr -> Check (List (String, List Expr))
-constraintPartsOf sp [] = OkC []
-constraintPartsOf sp (e :: rest) =
-  case instanceConstraintParts e of
-    Nothing => tcErr0 sp ConstraintNotDict
-    Just p => Check.bind (constraintPartsOf sp rest) (\ps => OkC ((::) p ps))
-
--- 约束 `C a1 .. an`：类名 + 全部头实参（N>=1 参数 class 的签名约束与实例 ctx 共用）。
-instanceConstraintParts : Expr -> Maybe (String, List Expr)
-instanceConstraintParts (EApp fn args sp) =
-  case fn of
-    EVar n _fsp => Just (n, args)
-    _ => Nothing
-instanceConstraintParts (EVar n sp) = Just (n, [])
-instanceConstraintParts _ = Nothing
-
 -- 实例 signatrue 的精化结果：类名、tele、ctx 字典域、头实参（tele 内）、结果头。
 record InstSigInfo where
   instSigClass : String
@@ -513,7 +497,7 @@ elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
           tele0 = firstOf init
           ec1 = secondOf init
           teleCtx0 = instanceTeleCtx tele0
-        in Check.bind (checkArgsAtKinds globals teleCtx0 ec1 argExprs kindVals sp) (
+        in Check.bind (checkArgsAtKinds 256 globals teleCtx0 ec1 argExprs kindVals sp) (
             \q =>
               case q of
                 (argTerms, ec2) =>
@@ -526,22 +510,6 @@ elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
                             in OkC (InstSigInfo (dtClassName cls) tele ctxTys argTerms (ctorResultType cls argTerms), ec3)
                     )
           )
-
--- 逐个头实参按其类参数 kind 检查（N>=1 参数 class）。
-checkArgsAtKinds : List (String, Term) -> Ctx -> Ec -> List Expr -> List Value -> Span -> Check (List Term, Ec)
-checkArgsAtKinds globals ctx ec [] [] sp = OkC ([], ec)
-checkArgsAtKinds globals ctx ec (a :: arest) (k :: ks) sp =
-  Check.bind (checkTypeAtKind globals ctx ec a k sp) (
-      \q =>
-        case q of
-          (t, ec1) =>
-            Check.bind (checkArgsAtKinds globals ctx ec1 arest ks sp) (
-                \r =>
-                  case r of
-                    (ts, ec2) => OkC ((::) t ts, ec2)
-              )
-    )
-checkArgsAtKinds globals ctx ec _ _ sp = tcErr0 sp InstanceHeadNotApp
 
 -- 单态实例头的类型项（`instance Eq (Box Int)` 的头实参是复合类型）。
 -- 只做语法 → 核心项的机械转换（EVar → TGlobal、应用落成 Rig0 TApp）；
@@ -705,7 +673,7 @@ elabConstraintDomains classes globals ctx ((cname, argExprs) :: rest) sp ec =
           in if length kindVals /= length argExprs then
             tcErr0 sp ConstraintNotDict
           else
-            Check.bind (checkArgsAtKinds globals ctx ec argExprs kindVals sp) (
+            Check.bind (checkArgsAtKinds 256 globals ctx ec argExprs kindVals sp) (
                 \q =>
                   case q of
                     (argTerms, ec1) =>
@@ -1204,10 +1172,7 @@ domainsEqual ec a b =
     OkC _ => True
     ErrC _e => False
 
--- 签名 Term 的隐式 Pi 前缀长度（`{a} -> {b} -> ...` 的隐式 binder 数）。
-export leadingImplicitCount : Term -> Int
-leadingImplicitCount (TPi n True rig dom cod) = 1 + leadingImplicitCount cod
-leadingImplicitCount _ = 0
+-- 签名 Term 的隐式 Pi 前缀长度在 `Elab.Meta`（`leadingImplicitCount`），Class 经 Meta 使用。
 
 -- 解掉被替换出体的孤儿 `?m`（否则 `unsolvedMeta` 报未解元变量）。`level` 是该字典 binder
 -- 的 de Bruijn level（从最外层数），供后续 quote/zonk 还原正确索引。

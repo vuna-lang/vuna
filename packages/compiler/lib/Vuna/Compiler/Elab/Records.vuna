@@ -275,8 +275,8 @@ desugarBindingSigFuel : Int -> List RecordMeta -> Maybe BindingSig -> Check (May
 desugarBindingSigFuel fuel records Nothing = OkC Nothing
 desugarBindingSigFuel fuel records (Just s) =
   Vuna.Compiler.Base.Check.bind
-    (desugarExprFuel fuel records s.sigType)
-    (\t2 => OkC (Just ({ s | sigType = t2 })))
+    (Vuna.Compiler.Base.Check.traverse (\cx => desugarExprFuel fuel records cx) s.sigCtx)
+    (\ctx2 => Vuna.Compiler.Base.Check.bind (desugarExprFuel fuel records s.sigType) (\t2 => OkC (Just ({ s | sigCtx = ctx2, sigType = t2 }))))
 
 -- 局部函数 clause（参数模式列表 + body）。
 desugarLocalClauseFuel : Int -> List RecordMeta -> LocalClause -> Check LocalClause
