@@ -201,9 +201,12 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
      fiber 栈固定 512 KiB + 低页护栏；`fiber_free` 只把槽标成 free，映射留在槽里给
      下一次 `fiber_new` 复用（重写栈顶初始帧，不重新 mmap）。handler 帧是普通堆对象
      （`ret` / `opH` / `comp` 是 Vuna 闭包，随帧字段扫；`perfFiber` 是最近一次 perform
-     的执行 fiber）。`prim_cleanupPush/Pop` 维护当前 fiber 的 LIFO；`d_handle` 在弹帧后
-     用 `cleanups_unwind` 执行 abort / 正常收尾留下的 release。单线程模式下当前栈跨度
-     用 `rt_fiber_cur.hi - rsp`，不再固定用 `rt_stack_top`。
+     的执行 fiber；`resumeDepth` 是还没返回的 `d_resume_nt` 层数）。`resumeDepth > 0`
+     时 `d_perform` / 子 fiber 收尾都直接切回 handler fiber 上最近的 `d_resume_nt`
+     等待点，而不是 handler loop 的快照。`prim_cleanupPush/Pop` 维护当前 fiber 的
+     LIFO；`d_handle` 在弹帧后用 `cleanups_unwind` 执行 abort / 正常收尾留下的
+     release。单线程模式下当前栈跨度用 `rt_fiber_cur.hi - rsp`，不再固定用
+     `rt_stack_top`。
    handler 帧与续延是 `Base.Effect.Core` 的普通堆对象，随上面的根可达。
   寄存器不是根：跨调用的活值都在调用方的栈槽里（`alloc` 也按同一约定，不保存调用方
   的 caller-saved 寄存器）。

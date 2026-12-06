@@ -167,7 +167,7 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 | 桥接内建名 | 14 | 运行时模板引用 canonical List 族的 `dtp_*` helper：缺 List 族报 `CG_ListBridgeRequired`，跨单元按 List 族单元限定；`irRtBridgesList = True` |
 | 合成符号 | 6 | `@ir@natSucc`、`@ir@show{Int,Nat,Str,Float,Bool}`（入口展示 / Nat 后继，不对应内建） |
 
-另有 10 条机器符号（`@ir@cps@*` / `@ir@m@*`，`IrRtMachineSym`）：只有 IR pass（Cps）产出，
+另有 14 条机器符号（`@ir@cps@*` / `@ir@m@*` / `@ir@d@*`，`IrRtMachineSym`）：只有 IR pass（Cps / native direct lowering）产出，
 不在 `irRtContract` 里；`allValues`（`deriving (Enumerate)`）让覆盖检查与 codec 解码表都不再
 手写清单。
 

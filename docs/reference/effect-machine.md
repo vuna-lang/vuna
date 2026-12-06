@@ -596,20 +596,24 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
   handler fiber（切栈），不拷贝栈段；续延就是子 fiber 的栈。
 - `resume k v`：handler 切回**执行 perform 的 fiber**（`perfFiber`），把 `v` 作为
   `perform` 的返回值；子 fiber 继续跑。内层 handler 的 comp 可以 perform 外层帧管理
-  的效果，这时 `perfFiber` 与装帧时的 `compFiber` 不是同一个。
+  的效果，这时 `perfFiber` 与装帧时的 `compFiber` 不是同一个。尾位置 resume 丢掉
+  clause 栈直接切走（`@ir@d@resume`，不返回）；非尾 resume 保留 handler 栈
+  （`@ir@d@resumeNt`），`comp` 正常收尾时把 `ret` 作用后的答案交回 clause，续延里
+  再次 perform 就在同一 handler 栈上接着跑新 clause。
 - 子 fiber 正常结束：切回 handler，`ret` 作用后弹帧；未 resume 的结果交 `kOuter`。
-- abort：丢弃子 fiber（归还段池），按帧记录的 cleanup 深度执行 release。
+  有在飞的非尾 resume 时回到最近的 `d_resume_nt` 等待点，而不是 handler loop。
+- abort：丢弃子 fiber（归还段池），按帧记录的 cleanup 深度执行 release；在
+  `d_resume_nt` 里 abort 的返回值就是该次 resume 的答案。
 - one-shot：子 fiber 的 `used` 位；第二次 resume trap（文案与现有机器一致）。
-- answer row（`opH` 返回 `Eff`）：帧保持安装，答案在 handler fiber 上跑完再弹；
-  答案函数逃逸时按 `MkSeed` 的同一语义保存 fiber 句柄，而不是堆上的机器快照。
+- answer row（`opH` 返回 `Eff`）还没接线：这类 clause 目前整程序回退 `Ir.Cps`。
 
 **IR 契约（native 专用，名字暂定）**
 
 ```text
 @ir@d@handle   key name ret opH comp
 @ir@d@perform  key name op
-@ir@d@resume   compFiber value
-@ir@d@done     value
+@ir@d@resume   compFiber value        -- 尾 resume：不返回
+@ir@d@resumeNt compFiber value        -- 非尾 resume：comp 的答案作为返回值
 ```
 
 与 `@ir@m@*` 的区别：这些原语返回**普通值**（perform 的 op 结果 / handle 的 answer），
@@ -621,21 +625,29 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
   是主 fiber 的静态槽。GC 对每个槽扫 `handlers`（handler 帧链头）与挂起时的
   `[sp, hi)`，主槽也按同一规则扫；fiber 运行时用 `rt_fiber_cur` 记录当前槽。
 - handler 帧是普通堆对象（`alloc`）：`key/name/ret/opH/prev/compFiber/handlerFiber/
-  op/resume/result/status/used/comp/perfFiber`，末尾是 handler loop 的栈快照
-  （`loopSp` + 6 个 callee-saved + 返回地址）。`ret` / `opH` / `comp` 是 Vuna 闭包，
-  通过 `rt_apply` 调用。`perfFiber` 是最近一次 perform 的执行 fiber，`d_resume` 切回它。
+  op/resume/result/status/used/comp/perfFiber/resumeDepth`，末尾是 handler loop 的栈
+  快照（`loopSp` + 6 个 callee-saved + 返回地址）。`ret` / `opH` / `comp` 是 Vuna 闭包，
+  通过 `rt_apply` 调用。`perfFiber` 是最近一次 perform 的执行 fiber，resume 切回它。
 - `d_handle` 在当前 fiber 上装帧、创建子 fiber 跑 `comp`，再切过去；子 fiber 的
-  `d_perform` 按 `(keyId, nameId)` 找到帧并通过 loop 快照切回安装 fiber；`d_resume`
-  把值写回帧后尾切回子 fiber；子 fiber 正常结束时把结果写回帧并恢复 handler loop。
-  `opH` 返回（未 resume）按 abort 处理，结果直接作为 `handle` 的 answer。
-- `DirectEffect` 接受两类 clause：尾位置 resume 一次（`k v`），以及完全不 resume 的
-  纯 abort（opH 返回非 `Eff` / 非函数值；运行时直接把它作为 handler 的 answer）。
-  opH 是全局函数时，lowering 会克隆一份 clause 本体并在调用点使用克隆，原函数保持
-  原样。`bracket` / `finally` 的 cleanup 也走 direct：`prim_cleanupPush/Pop` 维护
-  当前 fiber 的 LIFO，`d_handle` 在弹帧后调用 `cleanups_unwind` 执行 abort / 正常
-  收尾留下的 release。展开调用点后仍残留 handler 入口 / `prim_effectHandleId` /
-  `prim_effectSelf` / Scoped，或 clause 不满足形状时整程序回退 `Ir.Cps`；
-  non-tail resume、answer row、one-shot epoch、delayed answer 还没做。
+  `d_perform` 按 `(keyId, nameId)` 找到帧并切回安装 fiber：没有在飞的非尾 resume 时
+  通过 loop 快照回到 handler loop，否则直接回到最近的 `d_resume_nt` 等待点。
+  `d_resume` 把值写回帧后尾切回子 fiber（不返回，丢弃当前 clause 栈）；`d_resume_nt`
+  用普通切栈，子 fiber 正常收尾时把 `ret` 作用后的值交回来，在续延里再次 perform 时
+  就在同一 handler 栈上接着跑新 clause。子 fiber 正常结束（且没有在飞的
+  `d_resume_nt`）时把结果写回帧并恢复 handler loop。`opH` 返回（未 resume）按 abort
+  处理：顶层直接作为 answer；在 `d_resume_nt` 里则作为该次 resume 的返回值。
+- `DirectEffect` 按**每条执行路径**上最多一次 resume 判据接受 clause：尾位置 resume
+  改成 `@ir@d@resume`，非尾位置改成 `@ir@d@resumeNt`（返回 `ret(comp 的答案)`）；
+  完全不 resume 的路径是纯 abort（opH 返回非 `Eff` / 非函数值，顶层直接作为 handler
+  的 answer）。分支互斥，所以 `Get k -> k s` / `Put v k -> k ()` 这种多 clause 各自
+  resume 一次也能走 direct；同一路径 resume 两次（多射）、续延从 lambda / thunk 逃逸、
+  函数答案（answer 参数）仍回退。opH 是全局函数时，lowering 会克隆一份 clause 本体并在
+  调用点使用克隆，原函数保持原样。`bracket` / `finally` 的 cleanup 也走 direct：
+  `prim_cleanupPush/Pop` 维护当前 fiber 的 LIFO，`d_handle` 在弹帧后调用
+  `cleanups_unwind` 执行 abort / 正常收尾留下的 release。展开调用点后仍残留 handler
+  入口 / `prim_effectHandleId` / `prim_effectSelf` / Scoped，或 clause 不满足形状时
+  整程序回退 `Ir.Cps`；answer row（`opH` 返回 `Eff`）、`Scoped`/`self`、one-shot
+  epoch、delayed answer 还没做。
 - lowering 成功的程序同时跑 `Ir.Direct` 融合（`__direct` 双发射）：do 链的 bind thunk
   在 run 位置被折成 token 传递，`eff_tick` 这类长跑尾递归不再把续延压在 comp fiber
   栈上（P3c-2 的 20000 次 perform 会撞 512 KiB 栈；`effect_perf/52_eff_tick` 守这条）。
