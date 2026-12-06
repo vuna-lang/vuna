@@ -16,6 +16,7 @@ modules = [
   "Vuna.Target.Native.Affine",
   "Vuna.Target.Native.Audit",
   "Vuna.Target.Native.Dirty",
+  "Vuna.Target.Native.DirectEffect",
   "Vuna.Target.Native.Gc",
   "Vuna.Target.Native.Inline",
   "Vuna.Target.Native.Live",

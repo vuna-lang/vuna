@@ -510,21 +510,21 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "442" }
+env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "443" }
 
 [checks.vuna-tests-ocaml]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "673" }
+env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "674" }
 
 [checks.vuna-tests-runtime]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "117" }
+env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "118" }
 
 [checks.vuna-tests-base]
 script = "vuna-tests.sh"

@@ -326,7 +326,7 @@ fiberStateRunning = 2
 
 -- | 段表容量（spike 值）。
 export fiberTabCapacity : Int
-fiberTabCapacity = 8
+fiberTabCapacity = 4096
 
 -- | 内存预算是不是缺省的（1 = 缺省，按 live 自动抬高；显式 `VUNA_NATIVE_MEM_LIMIT`
 --   时是 0 = 硬上限）。`init_mem` 置位，`gc_collect` 每次回收后读它。

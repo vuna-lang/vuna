@@ -195,11 +195,12 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
      `block_begin` 同样先写 `saved_rsp` 再写 `state = 1`，GC 看到 blocked 时扫描用的
      rsp 必须已经是这一层。
   4. **fiber 栈段与 handler 帧**：`rt_fiber_tab` 每槽 64 字节
-     `{sp, lo, hi, state, mapBase, mapBytes, handlers}`，只扫 `state = 1`（挂起）的
-     `[sp, hi)`；`handlers` 是 fiber 的 handler 帧链头，每个槽（含主 fiber 的
-     `rt_fiber_main` 静态槽）都作为根扫。handler 帧是普通堆对象（`ret` / `opH` /
-     `comp` 是 Vuna 闭包，随帧字段扫）。单线程模式下当前栈跨度用
-     `rt_fiber_cur.hi - rsp`，不再固定用 `rt_stack_top`。
+     `{sp, lo, hi, state, mapBase, mapBytes, handlers}`（4096 槽），只扫 `state = 1`
+     （挂起）的 `[sp, hi)`；`handlers` 是 fiber 的 handler 帧链头，每个槽（含主 fiber
+     的 `rt_fiber_main` 静态槽）都作为根扫。每个 handler 的子 fiber 栈固定 512 KiB
+     + 低页护栏，`fiber_free` 归还映射。handler 帧是普通堆对象（`ret` / `opH` /
+     `comp` 是 Vuna 闭包，随帧字段扫；`perfFiber` 是最近一次 perform 的执行 fiber）。
+     单线程模式下当前栈跨度用 `rt_fiber_cur.hi - rsp`，不再固定用 `rt_stack_top`。
    handler 帧与续延是 `Base.Effect.Core` 的普通堆对象，随上面的根可达。
   寄存器不是根：跨调用的活值都在调用方的栈槽里（`alloc` 也按同一约定，不保存调用方
   的 caller-saved 寄存器）。
