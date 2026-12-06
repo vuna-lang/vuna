@@ -24,6 +24,7 @@
 | DEC-wasmstack | wasm 不追浏览器默认 1 MB 栈：非尾深程序在 `.bench` 里显式 `targets=ocaml,native` 排除，不为了凑 wasm 覆盖改程序机制；`--stack-size` 只用于本地诊断 | [wasm.md](wasm.md) §8、[TIERS.md](../../bench/programs/TIERS.md)「目标矩阵」 |
 | DEC-class-keyword | 类型约束声明关键字用 `class`：与 `instance` / `deriving` 组成 Haskell/Lean 同形三件套；不接受 `typeclass` / `interface` / `trait` 作别名 | [records-classes.md](records-classes.md)、[frontend-syntax.md](frontend-syntax.md) |
 | DEC-log-ambient | 日志 / 观测开关保持 ambient 运行时配置（`VUNA_LOG*` / `VUNA_OBS*` / 原始 argv），不作为显式参数穿过 `Elab` / `Conv` / codegen 纯函数 | [observability.md](observability.md) §1 O8/O13、[logging.md](logging.md) |
+| DEC-entry-module | 包入口 `app/Main.vuna` 是普通模块 `Main`：写接口、参与 `[layers]`、可被同包 app/test import；`main` 是私有程序入口绑定，永不出现在导出面，只有入口钩子执行它。匿名入口（ad-hoc / REPL）仍没有模块名、不写接口 | [packages.md](packages.md)、[language.md](language.md) |
 | DEC-test-form | 包内测试的唯一形态是 typed：`<pkg>/test/Typed/<Name>.vuna` 导出 `cases : List Test.Case.Case`；顶层 `test/*.vuna` 的 `main` 入口已删除，不做兼容 | [testing.md](testing.md) §1 |
 | DEC-test-target | 包内测试固定跑 OCaml，不给 `vuna test` 加 `--target`；跨后端覆盖由 suite 的 `matrix` 承担 | [testing.md](testing.md) §3 |
 | DEC-closed-linear | 线性值是**封闭子集**：线性性按类型结构传播；非线性类型构造子不允许线性实参（`List Token` / `Eff r Token` 是类型错误），非线性族不允许 rig-1 字段；不做 multiplicity 多态（触发条件见 gh#97） | [qtt.md](qtt.md) §5 / §9 |

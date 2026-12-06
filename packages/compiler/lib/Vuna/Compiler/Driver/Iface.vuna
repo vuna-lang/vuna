@@ -707,7 +707,9 @@ coverageIssueOf oi ourNames inherited merged prelude name =
     ""
   else
     case ownerOfAny oi name of
-      Just o => if o == entryOwner then "" else if HashMap.member o ourNames then if HashMap.member name merged then "" else "missing-from-iface ${name} -> ${o}" else ""
+      -- 匿名入口（没有命名入口模块）没有接口，入口声明不参与覆盖性判据；
+      -- 包入口是普通模块 `Main`，它的产物必须由自己的接口覆盖。
+      Just o => if o == entryOwner && not (HashMap.member entryOwner ourNames) then "" else if HashMap.member o ourNames then if HashMap.member name merged then "" else "missing-from-iface ${name} -> ${o}" else ""
       Nothing => "unowned ${name}"
 
 coverageIssueGo : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List String -> String
@@ -759,7 +761,8 @@ firstCoverageIssue oi ourNames inherited ifaces prog =
 -- 包接口构造
 -- ---------------------------------------------------------------
 -- 本包模块 → 模块接口列表（拓扑序：Loader 的列表是依赖者在前的反序）。
--- 入口声明（合成模块 `Main`）不写接口：它没有导出面、加载侧永远从源码进；
+-- 包入口是普通模块 `Main`（含 app 模块），和 lib 模块一样写接口；匿名入口的声明
+-- 仍然不写接口（没有可复用的模块面）。
 coverageResult : OwnerIndex -> List String -> List String -> List ModuleState -> DtProgram -> Check (List ModuleState)
 coverageResult oi ourNames inherited ifaces prog =
   case firstCoverageIssue oi ourNames inherited ifaces prog of
@@ -823,7 +826,7 @@ stateOfModule pkg si knownDeps inherited clean modules prog norm name =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith clean) modules
-    -- 单模块写回只切本模块：入口声明归 `Main`，不在本模块的覆盖性判据里。
+    -- 单模块写回只切本模块：入口模块 `Main` 也走普通模块覆盖性判据。
     meta = splitMetaOf declModules []
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog

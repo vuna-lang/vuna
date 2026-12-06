@@ -182,7 +182,8 @@ namespacesOfWithTbl release tbl decls imports =
     nsOpenNames = openNames,
     nsOpenIdx = openIndicesOf tbl openNames,
     nsRelease = release,
-    nsPackage = ""
+    nsPackage = "",
+    nsEntryModule = ""
   }
 
 -- 本模块内某个短名的构造子 canonical 目标（含 record）。
@@ -579,7 +580,7 @@ resolveDottedExpr modules label prefix ns imports scope name sp =
                 Just e => OkC e
                 Nothing =>
                   if HashMap.member head ns.nsValueSet then
-                    OkC (foldFieldChain (EVar (mangleEntryValue prefix head) sp) rest sp)
+                    OkC (foldFieldChain (EVar (mangleEntryValue ns.nsEntryModule prefix head) sp) rest sp)
                   else if isBuiltinName head then
                     OkC (foldFieldChain (EVar head sp) rest sp)
                   else if startsUpperName head then
@@ -700,7 +701,7 @@ resolveGlobal modules label prefix ns imports scope name =
   if memName name scope then
     OkC name
   else if HashMap.member name ns.nsValueSet then
-    OkC (mangleEntryValue prefix name)
+    OkC (mangleEntryValue ns.nsEntryModule prefix name)
   else
     case localCtorTargets prefix ns name of
       _t :: _rest => Vuna.Compiler.Base.Check.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
@@ -804,14 +805,17 @@ resolveTopName label prefix name =
   Vuna.Compiler.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
 -- | 入口模块的顶层**值**名：`main` 是程序入口绑定，不进模块命名空间（保持裸名），
--- 其余名字按入口模块名 mangle。模块里的 `main` 是普通名字，不受影响。
-mangleEntryValue : String -> String -> String
-mangleEntryValue prefix name =
-  if prefix == entryModuleName && name == "main" then name else mangle prefix name
+-- 其余名字按入口模块名 mangle。只有真正的入口模块（`nsEntryModule`）有这条例外；
+-- 库包里的同名模块 `Main` 仍按普通模块 mangle。
+mangleEntryValue : String -> String -> String -> String
+mangleEntryValue entryModule prefix name =
+  if entryModule /= "" && prefix == entryModule && name == "main" then name else mangle prefix name
 
-resolveTopValueName : String -> String -> String -> Check String
-resolveTopValueName label prefix name =
-  Vuna.Compiler.Base.Check.bind (checkTopName label name) (\_ => OkC (mangleEntryValue prefix name))
+resolveTopValueName : Namespaces -> String -> String -> String -> Check String
+resolveTopValueName ns label prefix name =
+  Vuna.Compiler.Base.Check.bind
+    (checkTopName label name)
+    (\_ => OkC (mangleEntryValue ns.nsEntryModule prefix name))
 
 export resolvePattern : Int -> List Module -> String -> String -> Namespaces -> List Import -> Pat -> Check (Pat, List String)
 resolvePattern fuel modules label prefix ns imports pat =
@@ -1531,20 +1535,20 @@ resolveDecl modules label prefix ns imports d =
         (\ctx2 => Vuna.Compiler.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports head) (\head2 => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (resolveInstanceMethod modules label prefix ns imports) methods) (\ms => OkC (DInstance ctx2 head2 ms sp))))
     DSig name ctx ty sp =>
       Vuna.Compiler.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
         (\n => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vuna.Compiler.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig n ctx2 ty2 sp))))
     -- axiom 与签名一样解析类型表达式；名字按顶层名 mangle。
     DAxiom name ty sp =>
       Vuna.Compiler.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
         (\n => Vuna.Compiler.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 sp)))
     DExtern name cName ty sp =>
       Vuna.Compiler.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
         (\n => Vuna.Compiler.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DExtern n cName ty2 sp)))
     DFun name pats body sp =>
       Vuna.Compiler.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
+        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
         (\n => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vuna.Compiler.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 
 resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> Field -> Check Field
@@ -1621,7 +1625,7 @@ scopeNamesOf n ((k, v) :: rest) = if k == n then v else scopeNamesOf n rest
 resolveDeclWithImplicitScopes : List (String, List String) -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports (DFun name pats body sp) =
   Vuna.Compiler.Base.Check.bind
-    (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
+    (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
     (\n => Vuna.Compiler.Base.Check.bind (Vuna.Compiler.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vuna.Compiler.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports d =
   resolveDecl modules label prefix ns imports d
@@ -1633,7 +1637,7 @@ resolveEntry release modules entryPkg entryModule imports decls =
     modules
     "<entry>"
     entryModule
-    ({ namespacesOfWith release modules decls imports | nsPackage = entryPkg })
+    ({ namespacesOfWith release modules decls imports | nsPackage = entryPkg, nsEntryModule = entryModule })
     imports
     decls
 

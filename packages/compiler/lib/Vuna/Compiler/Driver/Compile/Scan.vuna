@@ -115,4 +115,4 @@ scanModEff mode pe root p =
 
 -- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。
 export closureModsEff : Member nFs FsOp r => PackageContext -> List ClosurePkg -> Eff r (List ClosureMod)
-closureModsEff ctx pkgs = scanRootsEff ScanImports (contextAllRoots ctx) pkgs
+closureModsEff ctx pkgs = scanRootsEff ScanImports (contextScanRoots ctx) pkgs

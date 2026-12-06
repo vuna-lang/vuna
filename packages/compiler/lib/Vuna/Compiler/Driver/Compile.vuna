@@ -654,14 +654,29 @@ closureModOfRoot : String -> ClosureMod -> Bool
 closureModOfRoot name m = m.cmPkg == name
 
 closureModsOfRoots : List ClosureMod -> List Root -> List ClosureMod
-closureModsOfRoots raw roots = concatMap (\r => filter (closureModOfRoot (rootName r)) raw) roots
+closureModsOfRoots raw roots =
+  dedupClosureMods (concatMap (\r => filter (closureModOfRoot (rootName r)) raw) roots)
+
+-- 本包 `lib/` 与本包 `app/` 的 `rootName` 相同，按 rootName 投影会重复收集**同一个
+-- 源文件**；按路径去重，不能按模块名——不同依赖包可以各导出一个同名模块，那一层
+-- 歧义必须留给 loader 报 `RN_AmbiguousModule`。
+dedupClosureMods : List ClosureMod -> List ClosureMod
+dedupClosureMods mods = dedupClosureModsGo (HashMap.fromList []) mods
+
+dedupClosureModsGo : HashMap.HashMap String Bool -> List ClosureMod -> List ClosureMod
+dedupClosureModsGo seen [] = []
+dedupClosureModsGo seen (m :: rest) =
+  if HashMap.member m.cmPath seen then
+    dedupClosureModsGo seen rest
+  else
+    m :: dedupClosureModsGo (HashMap.insert m.cmPath True seen) rest
 
 -- | 某上下文的闭包投影：原始扫描 → 该上下文的 roots → Prelude 边 / 地址。
 contextIfaceModsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> PackageContext -> Eff r (List ClosureMod)
 contextIfaceModsEff raw ctx =
   do
     pkgs <- pkgTableEff ctx
-    pure (ifaceModsWithRaw pkgs (closureModsOfRoots raw (contextAllRoots ctx)))
+    pure (ifaceModsWithRaw pkgs (closureModsOfRoots raw (contextScanRoots ctx)))
 
 -- | 摘要路径与 iface 影子写共用的闭包扫描：无包上下文时给出空表
 -- （`depIfacesOfWith` 对无包上下文直接返回 `Nothing`，不会用到它）。
@@ -854,7 +869,7 @@ depIfacePairsEffAt raw fuel ctx mods =
 -- `SplitGen.splitLocPath` 同一套前缀规则）。接口会被别的包读走，存原始路径会让
 -- `#line` 归一失败。
 export ifaceLocNorm : PackageContext -> String -> String
-ifaceLocNorm ctx = locationPathUnder (map rootDir (contextAllRoots ctx)) (contextDir ctx)
+ifaceLocNorm ctx = locationPathUnder (map rootDir (contextScanRoots ctx)) (contextDir ctx)
 
 -- | 包级 check 入口：直接精化；`VUNA_ELAB_FULL=1` 强制全量。
 --
@@ -1178,10 +1193,8 @@ ownInfoOf m =
 
 -- 只有「声明了导出模块的包」才写接口对象。
 --
--- 入口-only 包（单文件夹具、`vuna compile <file>`）没有可复用的库模块面：给它们写接口
--- 会让同一份源码在后续阶段（check → compile）命中缓存而**跳过精化**，于是只在精化时
--- 产生的诊断（典型 `UN_UnusedImport`）静默消失。
--- 有包记录就写（含 `[export]` 为空的入口包：它的模块面 = 入口闭包）。
+-- 有包记录就写：包入口 `Main` 与 app 模块都按普通模块写接口。-W / --deny-warnings /
+-- --fix 会强制重算本包模块，因此 warning 不会因为后续命中缓存而静默消失。
 -- 没有包记录（单文件夹具 / base-only 上下文）不写：没有可判定的「本包」边界。
 shadowAllowed : PackageContext -> Bool
 shadowAllowed ctx =
@@ -1199,13 +1212,16 @@ nameExportedBy names m = memName m.cmName names
 -- lib check（冷 `check compiler` 实测 21.5 s vs 单遍 12.5 s）。
 -- 入口包（`[export]` 为空）的模块面 = 入口闭包本身：`own` 已经是「本包在闭包里出现的
 -- 全部模块」，所以 `Nothing` 分支直接返回 `own`。
-exportedOwnOf : PackageContext -> List ClosureMod -> List ClosureMod
-exportedOwnOf ctx own =
+-- 入口包（`[export]` 为空）的完整面 = 本次实际检查到的本包模块（入口闭包）。
+-- 扫描会把整个 `app/` 纳入，但没被入口 import 的 app 模块不在本次精化里，不能当成
+-- 「缺写的导出面」。
+exportedOwnOf : PackageContext -> List String -> List ClosureMod -> List ClosureMod
+exportedOwnOf ctx checkedNames own =
   case ctx.contextPackage of
     Nothing => own
     Just pkg =>
       case packageExports pkg of
-        Nothing => own
+        Nothing => filter (\m => memName (modNameOf m) checkedNames) own
         Just names => filter (nameExportedBy names) own
 
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
@@ -1251,7 +1267,7 @@ writeIfaceShadowGo ctx checked pre clean =
           own = selfModsOf ctx mods
           cleanNames = map msNameOf clean
           -- 完整性判据 = 导出面（不是 lib 根全部文件）。
-          required = exportedOwnOf ctx own
+          required = exportedOwnOf ctx (map moduleNameOf checked.checkedModules) own
         in do
           case stateOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) of
             ErrC e =>
@@ -1346,8 +1362,8 @@ ifaceSelfCheckGo (m :: rest) =
     _ = if h == h2 then 0 else obsCounter "vuna.counter.iface.hash.mismatch" 1
   in h == h2 && ifaceSelfCheckGo rest
 
--- 真正写接口：入口-only 包（没有 lib 模块）不写（没有可复用的模块接口；写空包只会让
--- 消费者读到 invalid 接口）。每模块按地址只写内容变化的接口对象，覆盖集最后提交。
+-- 真正写接口：有 manifest 的包按模块写（入口 `Main` 与 app 模块也在内）。
+-- 每模块按地址只写内容变化的接口对象，覆盖集最后提交。
 -- 目标存储不可写（Nix store / 只读 store）时读侧没有接口就回退全量。
 -- 写侧自证（`VUNA_IFACE_SELFTEST=1`）：写前逐个模块重算 `hashOfIface` 并与记录值比对
 -- （`ifaceSelfCheckEff`），不一致就不写并留 `iface-hash-mismatch`。

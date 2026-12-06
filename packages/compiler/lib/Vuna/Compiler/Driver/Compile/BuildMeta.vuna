@@ -85,7 +85,7 @@ entrySource entry =
 
 -- 本包自己的模块根（依赖根由 `depIdentitiesEff` 的接口身份负责，不进源闭包）。
 ownRootsOf : PackageContext -> List Root
-ownRootsOf ctx = filter (\r => rootName r == contextPackageName ctx) (contextRoots ctx)
+ownRootsOf ctx = filter (\r => rootName r == contextPackageName ctx) (contextScanRoots ctx)
 
 contextSources : Member nFs FsOp r => PackageContext -> String -> Eff r (List (String, Int))
 contextSources ctx entry =
