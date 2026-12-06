@@ -56,10 +56,14 @@ bindingValueExprsOnto : BindingValue -> List Expr -> List Expr
 bindingValueExprsOnto (BVal e) tail = e :: tail
 bindingValueExprsOnto (BClauses clauses) tail = clauseExprsOnto clauses tail
 
--- | 绑定签名的表达式接到 `tail`（无签名时原样返回）。
+-- | 绑定签名的表达式接到 `tail`（ctx 在前、类型在后；无签名时原样返回）。
 bindingSigExprsOnto : Maybe BindingSig -> List Expr -> List Expr
 bindingSigExprsOnto Nothing tail = tail
-bindingSigExprsOnto (Just s) tail = s.sigType :: tail
+bindingSigExprsOnto (Just s) tail = append (bindingSigExprs s) tail
+
+-- | 绑定签名的全部表达式（ctx 在前、类型在后）。
+export bindingSigExprs : BindingSig -> List Expr
+bindingSigExprs s = append s.sigCtx [s.sigType]
 
 -- | 子句体表达式按源码序接到 `tail`。
 clauseExprsOnto : List LocalClause -> List Expr -> List Expr
@@ -327,7 +331,9 @@ mapBindingValueExpr f (BClauses cls) =
 mapBindingSigExpr : (Expr -> Check Expr) -> Maybe BindingSig -> Check (Maybe BindingSig)
 mapBindingSigExpr _ Nothing = OkC Nothing
 mapBindingSigExpr f (Just s) =
-  Vuna.Compiler.Base.Check.bind (f s.sigType) (\ty2 => OkC (Just (BindingSig ty2 s.sigRef)))
+  Vuna.Compiler.Base.Check.bind
+    (Vuna.Compiler.Base.Check.traverse f s.sigCtx)
+    (\ctx2 => Vuna.Compiler.Base.Check.bind (f s.sigType) (\ty2 => OkC (Just ({ s | sigCtx = ctx2, sigType = ty2 }))))
 
 mapClauseExpr : (Expr -> Check Expr) -> List LocalClause -> Check (List LocalClause)
 mapClauseExpr _ [] = OkC []

@@ -98,9 +98,18 @@ exprRefsBindingF fuel bound (Binding pat value sig ref) =
           BClauses cs => exprRefsClausesF (fuel - 1) bound cs
       ) (
         case sig of
-          Just s => exprRefsBF (fuel - 1) bound s.sigType
+          Just s => append (exprRefsListF (fuel - 1) bound s.sigCtx) (exprRefsBF (fuel - 1) bound s.sigType)
           Nothing => []
       )
+
+-- | 表达式列表的引用收集。
+exprRefsListF : Int -> List String -> List Expr -> List String
+exprRefsListF fuel bound [] = []
+exprRefsListF fuel bound (e :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append (exprRefsBF (fuel - 1) bound e) (exprRefsListF (fuel - 1) bound rest)
 
 exprRefsClausesF : Int -> List String -> List LocalClause -> List String
 exprRefsClausesF fuel bound [] = []

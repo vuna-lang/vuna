@@ -127,8 +127,10 @@ export record Alt(..) where
   altBody : Expr
   altRef : NodeRef
 
--- | 绑定项的签名行：类型表达式 + 签名行自己的 `binding` 树节点。
+-- | 绑定项的签名行：class 约束前缀 + 类型表达式 + 签名行自己的 `binding` 树节点。
+-- `sigCtx` 与顶层签名的 ctx 同形（`C a, D b => ...`）；空表 = 无约束。
 export record BindingSig(..) where
+  sigCtx : List Expr
   sigType : Expr
   sigRef : NodeRef
 
