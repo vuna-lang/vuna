@@ -970,12 +970,12 @@ resolveRecValues fuel modules label prefix ns imports scope (binding :: rest) =
 -- 模板字符串降级（rename 之后、Elab 之前）。
 --
 --   * 文本块 → `EStr`（空文本块跳过）；
---   * 洞 → `EApp (EVar "Base.Class.Interp.interp") [e]`：转换语义**完全由 base 的 `Interp`
+--   * 洞 → `EApp (EVar "Base.Class.Template.interp") [e]`：转换语义**完全由 base 的 `Interp`
 --     实例决定**（blanket `Show a => Interp a` / `Interp String` / 用户实例），编译器
 --     只负责这一步纯语法糖；
 --   * 整体用 `++` 左结合链串起来（1 块直接返回；模板通常只有少量块）。
 --
--- 生成的名字已是 canonical（`Base.Class.Interp.interp` 由 `Intrinsics` 唯一给出，`++` 是内建名），
+-- 生成的名字已是 canonical（`Base.Class.Template.interp` 由 `Intrinsics` 唯一给出，`++` 是内建名），
 -- 不再走二次名字解析。
 lowerTemplate : NodeRef -> List InterpPart -> Expr
 lowerTemplate sp parts =

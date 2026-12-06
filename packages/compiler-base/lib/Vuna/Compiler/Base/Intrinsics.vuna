@@ -978,11 +978,11 @@ isFfiScalarName name = memName name ffiScalarNames
 -- | 模板字符串插值的 class 的 canonical 名。编译器把 `${e}` 降级成对
 -- `interp` 方法投影的调用（`Loader.Resolve`），转换语义完全由 base 里的实例决定。
 export interpTypeName : String
-interpTypeName = "Base.Class.Interp.Interp"
+interpTypeName = "Base.Class.Template.Interp"
 
 -- | 模板插值 class 的 `interp` 方法的 canonical 名。
 export interpMethodName : String
-interpMethodName = "Base.Class.Interp.interp"
+interpMethodName = "Base.Class.Template.interp"
 
 -- | 字面量转换：`FromString` class 的 canonical 名（checking 位置的字符串字面量按
 -- 期望类型降级时用；声明在 base 的 `Base.Class.FromString`）。

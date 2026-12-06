@@ -11,8 +11,8 @@ import Base.Class.Ord
 -- `+` / `-` / `*` / `/` 的 fixity 在 Base.Internal.Operator；本模块的算术运算符需要它进入闭包。
 import Base.Data.Int
 import Base.Data.Nat
--- 模板字符串降级引用 Base.Class.Interp.interp（split 依赖需要显式 import）。
-import Base.Class.Interp
+-- 模板字符串降级引用 Base.Class.Template.interp（split 依赖需要显式 import）。
+import Base.Class.Template
 import Base.Class.Monoid
 import Base.Class.Num
 import Base.Internal.Operator
