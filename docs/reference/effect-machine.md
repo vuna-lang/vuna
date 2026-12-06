@@ -628,11 +628,12 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
   `d_perform` 按 `(keyId, nameId)` 找到帧并通过 loop 快照切回安装 fiber；`d_resume`
   把值写回帧后尾切回子 fiber；子 fiber 正常结束时把结果写回帧并恢复 handler loop。
   `opH` 返回（未 resume）按 abort 处理，结果直接作为 `handle` 的 answer。
-- `DirectEffect` 只接受 `handleCore* / handleWith*` 的 clause 是 `k v` 且落在尾位置、
-  每个 clause 恰好 resume 一次的程序；展开调用点后仍残留 handler 入口 /
-  `prim_effectHandleId` / `prim_effectSelf` / cleanup，或 clause 不满足形状时整程序
-  回退 `Ir.Cps`。non-tail resume、answer row、cleanup 深度、one-shot epoch、
-  delayed answer 还没做。
+- `DirectEffect` 接受两类 clause：尾位置 resume 一次（`k v`），以及完全不 resume 的
+  纯 abort（opH 返回非 `Eff` / 非函数值；运行时直接把它作为 handler 的 answer）。
+  opH 是全局函数时，lowering 会克隆一份 clause 本体并在调用点使用克隆，原函数保持
+  原样。展开调用点后仍残留 handler 入口 / `prim_effectHandleId` / `prim_effectSelf` /
+  cleanup，或 clause 不满足形状时整程序回退 `Ir.Cps`；non-tail resume、answer row、
+  cleanup 深度、one-shot epoch、delayed answer 还没做。
 - lowering 成功的程序同时跑 `Ir.Direct` 融合（`__direct` 双发射）：do 链的 bind thunk
   在 run 位置被折成 token 传递，`eff_tick` 这类长跑尾递归不再把续延压在 comp fiber
   栈上（P3c-2 的 20000 次 perform 会撞 512 KiB 栈；`effect_perf/52_eff_tick` 守这条）。
