@@ -298,7 +298,7 @@ tcbBytes = 128
 export nativeBss : List NativeBss
 nativeBss =
   append
-    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss childLockLabel 8 8, NativeBss timeoutArmedLabel 8 8, NativeBss sigalrmSetLabel 8 8, NativeBss memLimitLabel 8 8, NativeBss cpuCountLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss cpuCurLabel cpuSetBytes 16, NativeBss cpuNewLabel cpuSetBytes 16, NativeBss cgBufLabel 64 8, NativeBss nativeThreadCountLabel 8 8, NativeBss threadStackBytesLabel 8 8, NativeBss heapLockLabel 8 8, NativeBss nativeMainTcbLabel tcbBytes 16, NativeBss nativeThreadTabLabel 32768 8, NativeBss nativeLiveThreadsLabel 8 8, NativeBss nativeParkedLabel 8 8, NativeBss nativeThreadHiLabel 8 8, NativeBss nativeThreadEventLabel 8 8, NativeBss nativeGcRequestedLabel 8 8, NativeBss nativeGcEpochLabel 8 8, NativeBss scratchNeededLabel 8 8, NativeBss deadStackLabel 98304 8, NativeBss deadCountLabel 8 8, NativeBss deadLockLabel 8 8, NativeBss fiberMainLabel 48 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8]
+    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss childLockLabel 8 8, NativeBss timeoutArmedLabel 8 8, NativeBss sigalrmSetLabel 8 8, NativeBss memLimitLabel 8 8, NativeBss cpuCountLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss cpuCurLabel cpuSetBytes 16, NativeBss cpuNewLabel cpuSetBytes 16, NativeBss cgBufLabel 64 8, NativeBss nativeThreadCountLabel 8 8, NativeBss threadStackBytesLabel 8 8, NativeBss heapLockLabel 8 8, NativeBss nativeMainTcbLabel tcbBytes 16, NativeBss nativeThreadTabLabel 32768 8, NativeBss nativeLiveThreadsLabel 8 8, NativeBss nativeParkedLabel 8 8, NativeBss nativeThreadHiLabel 8 8, NativeBss nativeThreadEventLabel 8 8, NativeBss nativeGcRequestedLabel 8 8, NativeBss nativeGcEpochLabel 8 8, NativeBss scratchNeededLabel 8 8, NativeBss deadStackLabel 98304 8, NativeBss deadCountLabel 8 8, NativeBss deadLockLabel 8 8, NativeBss fiberMainLabel 48 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8]
     nativeGcBss
 
 -- ---------------------------------------------------------------
@@ -611,6 +611,11 @@ floatSqrtFn = rtFunc "float_sqrt" 0 (append [IXmmLoad 0 (OpMem Rdi 0), IXmmUnop 
 -- | 当前 active 栈的栈顶（GC 用它确定保守扫描范围）。
 stackTopLabel : String
 stackTopLabel = nativeStackTopLabel
+
+-- | 零字段、tag 0 的构造子共用的静态对象（`[0]`）。`.bss` 零初始化，`genCtor`
+--   直接 `lea` 到它，不再为 `MkUnit` / `Nil` / `Nothing` 每次分配。
+export zeroCtorLabel : String
+zeroCtorLabel = "rt_zero_ctor"
 
 trapRmtreeDeepFn : NativeFunc
 trapRmtreeDeepFn =
