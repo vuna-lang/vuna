@@ -1,0 +1,647 @@
+module Vuna.Target.Native.DirectEffect where
+
+-- Vuna.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
+-- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
+--
+-- 输入是 CPS 之前、派发 pass 之后的可达定义：`handleWithAtId` / `handleCoreAtId`
+-- 等入口一层层转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
+-- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
+-- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
+--
+-- 只接受可以证明「每个 handler 的 clause 都只尾位置 resume 一次」的程序：任何
+-- 非尾 resume / abort / answer 行 / `Scoped` / cleanup / 命名 clause 都整体回退到
+-- CPS（返回 `Nothing`），不在这里做部分 lowering。
+--
+-- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
+import Base.Data.List as List
+import Vuna.Ir.Model
+import Vuna.Ir.Sym
+import Vuna.Ir.Analysis
+import Vuna.Ir.Synthetic as Synthetic
+
+-- | 降级 pass 合成 binder 的保留 id 区间（与 Lowering 正数、CPS / ANF / 后端区间不相交）。
+directEffectIdBase : Int
+directEffectIdBase = 400000000000000000
+
+-- | 分配一个 direct 效应合成 binder（类型按 `Opaque` 记）。
+freshBinderAt : Int -> String -> IrBinder
+freshBinderAt n name =
+  IrBinder (0 - (directEffectIdBase + n)) (IrBUser name) False (Just IrTyOpaque)
+
+-- ---------------------------------------------------------------
+-- 入口
+-- ---------------------------------------------------------------
+-- | 尝试把可达定义整体降成 direct 效应；不能证明 tail-resumptive 时返回 `Nothing`
+--   （调用方继续走 `Ir.Cps`）。成功时返回**重算可达性之后**的定义表。
+export lowerFromSeeds : List String -> List IrDef -> Maybe (List IrDef)
+lowerFromSeeds seeds defs =
+  let
+    rewritten = rewriteDefs defs
+    reach1 = reachableDefsByRefs (\_ => False) 0 seeds rewritten
+  in if anyDefResidual reach1 then Nothing else Just reach1
+
+-- ---------------------------------------------------------------
+-- 调用点展开
+-- ---------------------------------------------------------------
+-- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是派发后的
+--   实际入口；非 Id 版留在这里是为了把「漏网」变回退而不是生成错误代码。
+isHandlerCombinator : String -> Bool
+isHandlerCombinator n =
+  n
+    == "Base.Effect.Core.handleCore"
+    || n
+    == "Base.Effect.Core.handleCoreAt"
+    || n
+    == "Base.Effect.Core.handleCoreLin"
+    || n
+    == "Base.Effect.Core.handleWith"
+    || n
+    == "Base.Effect.Core.handleWithAt"
+    || n
+    == "Base.Effect.Core.handleCoreId"
+    || n
+    == "Base.Effect.Core.handleCoreAtId"
+    || n
+    == "Base.Effect.Core.handleCoreLinId"
+    || n == "Base.Effect.Core.handleWithId" || n == "Base.Effect.Core.handleWithAtId"
+
+-- | 能直接展开成 `d_handle` 的 Id 入口。
+isExpandableCombinator : String -> Bool
+isExpandableCombinator n =
+  n
+    == "Base.Effect.Core.handleCoreId"
+    || n
+    == "Base.Effect.Core.handleCoreAtId"
+    || n
+    == "Base.Effect.Core.handleCoreLinId"
+    || n == "Base.Effect.Core.handleWithId" || n == "Base.Effect.Core.handleWithAtId"
+
+-- | `handleWith*` 的实参顺序是 `(n, key, nId, keyId, comp, ret, opH)`；
+--   `handleCore*` 是 `(key, name, keyId, nameId, ret, opH, comp)`。
+expandHandlerCall : String -> List Ir -> Int -> Maybe (Ir, Int)
+expandHandlerCall name args next =
+  if not (isExpandableCombinator name) then
+    Nothing
+  else if length args /= 7 then
+    Nothing
+  else
+    case nthIr (opHIndex name) args of
+      Nothing => Nothing
+      Just opH0 =>
+        case transformClause opH0 of
+          Nothing => Nothing
+          Just opH1 =>
+            case argIdsOf name args of
+              Nothing => Nothing
+              Just ids => Just (buildHandle ids.haKeyId ids.haNameId ids.haRet opH1 ids.haComp next)
+
+-- | `handleWith*` 的 opH 是第 7 个实参；`handleCore*` 是第 6 个。
+opHIndex : String -> Int
+opHIndex name =
+  if name == "Base.Effect.Core.handleWithId" || name == "Base.Effect.Core.handleWithAtId" then
+    6
+  else
+    5
+
+-- | handler 展开所需的实参位置。
+record HandlerArgs where
+  haKeyId : Ir
+  haNameId : Ir
+  haRet : Ir
+  haComp : Ir
+
+-- | 按组合子种类取出 `d_handle` 需要的 keyId / nameId / ret / comp。
+argIdsOf : String -> List Ir -> Maybe HandlerArgs
+argIdsOf name args =
+  if name == "Base.Effect.Core.handleWithId" || name == "Base.Effect.Core.handleWithAtId" then
+    case (nthIr 2 args, nthIr 3 args, nthIr 4 args, nthIr 5 args) of
+      (Just nId, Just keyId, Just comp, Just ret) => Just (HandlerArgs keyId nId ret comp)
+      _ => Nothing
+  else
+    case (nthIr 2 args, nthIr 3 args, nthIr 4 args, nthIr 6 args) of
+      (Just keyId, Just nameId, Just ret, Just comp) => Just (HandlerArgs keyId nameId ret comp)
+      _ => Nothing
+
+-- | 列表下标访问（越界返回 `Nothing`）。
+nthIr : Int -> List Ir -> Maybe Ir
+nthIr i xs =
+  if i < 0 then
+    Nothing
+  else
+    case xs of
+      [] => Nothing
+      x :: rest => if i == 0 then Just x else nthIr (i - 1) rest
+
+-- | `MkEff (\u -> case comp of MkEff f -> @ir@d@handle keyId nameId ret opH f)`。
+buildHandle : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandle keyId nameId ret opH comp next =
+  let
+    u = freshBinderAt next ("__dHandleU" ++ strFromInt next)
+    fN = next + 1
+    f = freshBinderAt fN ("__dHandleF" ++ strFromInt fN)
+    alt =
+      IrAlt
+        (Just (irEffTypeName, irEffMkCtor))
+        [f]
+        (IrRtApp (RtM RtIrDHandle) [keyId, nameId, ret, opH, IrVar f])
+    body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
+  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
+
+-- ---------------------------------------------------------------
+-- clause 改写：`k v` → `@ir@d@resume k v`
+-- ---------------------------------------------------------------
+-- | 只接受 `\op k -> body` 且 `k : _ -> _`、`body` 里 `k` 恰好一次、且在尾位置。
+transformClause : Ir -> Maybe Ir
+transformClause opH0 =
+  case stripClauseWrap opH0 of
+    IrLam bs rt body =>
+      case runtimeBindersOf bs of
+        [op, k] =>
+          if isFunBinder k then
+            case rewriteTailResume (64 + 8 * irSize body) k body of
+              Just body1 => Just (IrLam bs rt body1)
+              Nothing => Nothing
+          else
+            Nothing
+        _ => Nothing
+    _ => Nothing
+
+-- | 剥掉 clause 外层的类型标注与 `prim_erase`。
+stripClauseWrap : Ir -> Ir
+stripClauseWrap (IrCast _ _ x) = stripClauseWrap x
+stripClauseWrap (IrApp _ (IrRt (RtC RtErase)) x) = stripClauseWrap x
+stripClauseWrap x = x
+
+-- | 只保留运行时 binder（擦除占位不进作用域）。
+runtimeBindersOf : List IrBinder -> List IrBinder
+runtimeBindersOf bs = filter isRuntimeBinder bs
+
+-- | 是否是运行时 binder。
+isRuntimeBinder : IrBinder -> Bool
+isRuntimeBinder b = not b.irBinderErased
+
+-- | binder 的运行时类型是否是函数（continuation 判据）。
+isFunBinder : IrBinder -> Bool
+isFunBinder b =
+  case b.irBinderTy of
+    Just (IrTyFun _ _) => True
+    _ => False
+
+-- | 表达式剥掉包装后是否就是给定 binder。
+isVarOf : IrBinder -> Ir -> Bool
+isVarOf k x =
+  case stripClauseWrap x of
+    IrVar b => sameBinderId b k
+    _ => False
+
+-- | 整个 clause 体里恰好一次尾位置 resume，且没有其它 `k` 出现。
+rewriteTailResume : Int -> IrBinder -> Ir -> Maybe Ir
+rewriteTailResume fuel k body =
+  case tailGo fuel k body of
+    Nothing => Nothing
+    Just p => if secondOf p == 1 then Just (firstOf p) else Nothing
+
+-- | 表达式里是否完全不出现 `k`。
+kFreeAt : Int -> IrBinder -> Ir -> Bool
+kFreeAt fuel k e = usesBinder fuel k e == 0
+
+-- | 尾位置遍历：返回改写后的表达式与已消费的 resume 次数。
+tailGo : Int -> IrBinder -> Ir -> Maybe (Ir, Int)
+tailGo fuel k e =
+  if fuel <= 0 then
+    Nothing
+  else
+    case e of
+      IrVar b => if sameBinderId b k then Nothing else Just (IrVar b, 0)
+      IrGlobal _ => Just (e, 0)
+      IrRt _ => Just (e, 0)
+      IrInt _ => Just (e, 0)
+      IrStr _ => Just (e, 0)
+      IrBool _ => Just (e, 0)
+      IrFloatLit _ => Just (e, 0)
+      IrApp _ _ _ => tailResumeApp fuel k e
+      IrLet bs rhs body =>
+        if not (kFreeAt (fuel - 1) k rhs) then
+          Nothing
+        else
+          case tailGo (fuel - 1) k body of
+            Nothing => Nothing
+            Just p => Just (IrLet bs rhs (firstOf p), secondOf p)
+      IrIf c t el =>
+        if not (kFreeAt (fuel - 1) k c) then
+          Nothing
+        else
+          case tailGo (fuel - 1) k t of
+            Nothing => Nothing
+            Just pt =>
+              case tailGo (fuel - 1) k el of
+                Nothing => Nothing
+                Just pe => Just (IrIf c (firstOf pt) (firstOf pe), secondOf pt + secondOf pe)
+      IrCase ct rt sc alts =>
+        if not (kFreeAt (fuel - 1) k sc) then
+          Nothing
+        else
+          case tailAlts (fuel - 1) k alts of
+            Nothing => Nothing
+            Just p => Just (IrCase ct rt sc (firstOf p), secondOf p)
+      IrNatCase sc fr z su ca =>
+        if not (kFreeAt (fuel - 1) k sc) then
+          Nothing
+        else
+          case tailAltM (fuel - 1) k z of
+            Nothing => Nothing
+            Just pz =>
+              case tailAltM (fuel - 1) k su of
+                Nothing => Nothing
+                Just ps =>
+                  case tailAltM (fuel - 1) k ca of
+                    Nothing => Nothing
+                    Just pc => Just (IrNatCase sc fr (firstOf pz) (firstOf ps) (firstOf pc), secondOf pz + secondOf ps + secondOf pc)
+      IrCast cFrom cTo inner =>
+        case tailGo (fuel - 1) k inner of
+          Nothing => Nothing
+          Just p => Just (IrCast cFrom cTo (firstOf p), secondOf p)
+      IrTail inner =>
+        case tailGo (fuel - 1) k inner of
+          Nothing => Nothing
+          Just p => Just (IrTail (firstOf p), secondOf p)
+      IrCtor _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+      IrProj _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+      IrRecUpd _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+      IrConcatMany _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+      IrEffThunk _ _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+      IrRtApp _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+      IrLam _ _ _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+
+-- | `k v` 或 `prim_erase k v`（`v` 里不能再出现 `k`）。
+tailResumeApp : Int -> IrBinder -> Ir -> Maybe (Ir, Int)
+tailResumeApp fuel k e =
+  let
+    p = flattenApp e
+    head = firstOf p
+    args = secondOf p
+  in case head of
+    IrVar b =>
+      if sameBinderId b k then
+        case args of
+          [v] => if kFreeAt (fuel - 1) k v then Just (IrRtApp (RtM RtIrDResume) [IrVar k, v], 1) else Nothing
+          _ => Nothing
+      else if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+    IrRt (RtC RtErase) =>
+      case args of
+        [x, v] =>
+          if isVarOf k x then
+            if kFreeAt (fuel - 1) k v then
+              Just (IrRtApp (RtM RtIrDResume) [IrVar k, v], 1)
+            else
+              Nothing
+          else if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+        _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+    -- 其它 head 不是 resume 形状：整棵应用不含 `k` 就原样保留，含 `k` 就判失败。
+    -- vuna-lint: disable-next-line closed-adt-catch-all
+    _ => if kFreeAt (fuel - 1) k e then Just (e, 0) else Nothing
+
+-- | 逐个 case 分支做尾位置 resume 改写。
+tailAlts : Int -> IrBinder -> List IrAlt -> Maybe (List IrAlt, Int)
+tailAlts fuel k alts =
+  if fuel <= 0 then
+    Nothing
+  else
+    case alts of
+      [] => Just ([], 0)
+      a :: rest =>
+        case tailGo (fuel - 1) k a.irAltBody of
+          Nothing => Nothing
+          Just p =>
+            case tailAlts (fuel - 1) k rest of
+              Nothing => Nothing
+              Just q => Just (IrAlt a.irAltCtor a.irAltBinders (firstOf p) :: firstOf q, secondOf p + secondOf q)
+
+-- | 可选 case 分支的尾位置 resume 改写。
+tailAltM : Int -> IrBinder -> Maybe IrAlt -> Maybe (Maybe IrAlt, Int)
+tailAltM fuel k m =
+  if fuel <= 0 then
+    Nothing
+  else
+    case m of
+      Nothing => Just (Nothing, 0)
+      Just a =>
+        case tailGo (fuel - 1) k a.irAltBody of
+          Nothing => Nothing
+          Just p => Just (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf p)), secondOf p)
+
+-- ---------------------------------------------------------------
+-- 结构化改写：展开 handler 调用 + 改 perform
+-- ---------------------------------------------------------------
+-- | 对定义表跑一次 lowering（handler 展开 + perform 改写）。
+rewriteDefs : List IrDef -> List IrDef
+rewriteDefs ds = firstOf (rewriteDefsGo 0 ds)
+
+-- | 带 fresh id 计数地遍历定义表。
+rewriteDefsGo : Int -> List IrDef -> (List IrDef, Int)
+rewriteDefsGo next [] = ([], next)
+rewriteDefsGo next (d :: rest) =
+  let
+    p = rewriteDef next d
+    q = rewriteDefsGo (secondOf p) rest
+  in (firstOf p :: firstOf q, secondOf q)
+
+-- | 改写单个定义体；外部定义原样返回。
+rewriteDef : Int -> IrDef -> (IrDef, Int)
+rewriteDef next (d@(IrDef name ar deps ty body r g sp)) =
+  let
+    p = rewriteExpr (64 + 8 * irSize body) next body
+  in (IrDef name ar deps ty (firstOf p) r g sp, secondOf p)
+rewriteDef next (d@(IrExternDef _ _ _ _)) = (d, next)
+
+-- | 结构化改写：展开 handler 调用、把 perform 换掉，并递归子项。
+rewriteExpr : Int -> Int -> Ir -> (Ir, Int)
+rewriteExpr fuel next e =
+  if fuel <= 0 then
+    (e, next)
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp e
+          head = firstOf p
+          args0 = secondOf p
+        in case head of
+          IrGlobal name =>
+            case rewriteList (fuel - 1) next args0 of
+              q =>
+                case expandHandlerCall name (firstOf q) (secondOf q) of
+                  Just expanded => expanded
+                  Nothing => (applyAllIr (IrGlobal name) (firstOf q), secondOf q)
+          IrRt (RtC RtEffectPerformId) =>
+            case rewriteList (fuel - 1) next args0 of
+              q =>
+                case firstOf q of
+                  [key, name, keyId, nameId, op] => (IrRtApp (RtM RtIrDPerform) [keyId, nameId, op], secondOf q)
+                  _ => (applyAllIr (IrRt (RtC RtEffectPerformId)) (firstOf q), secondOf q)
+          IrRt _ =>
+            case rewriteList (fuel - 1) next args0 of
+              q => (applyAllIr head (firstOf q), secondOf q)
+          -- 其它 head（变量 / lambda / ctor …）：递归改写 head 与实参。
+          -- vuna-lint: disable-next-line closed-adt-catch-all
+          _ =>
+            case rewriteExpr (fuel - 1) next head of
+              q =>
+                case rewriteList (fuel - 1) (secondOf q) args0 of
+                  r => (applyAllIr (firstOf q) (firstOf r), secondOf r)
+      IrCtor f c ty args =>
+        case rewriteList (fuel - 1) next args of
+          q => (IrCtor f c ty (firstOf q), secondOf q)
+      IrProj base f x ty =>
+        case rewriteExpr (fuel - 1) next base of
+          q => (IrProj (firstOf q) f x ty, secondOf q)
+      IrRecUpd base f fs ty =>
+        case rewriteExpr (fuel - 1) next base of
+          q =>
+            case rewriteFields (fuel - 1) (secondOf q) fs of
+              r => (IrRecUpd (firstOf q) f (firstOf r) ty, secondOf r)
+      IrCast cFrom cTo inner =>
+        case rewriteExpr (fuel - 1) next inner of
+          q => (IrCast cFrom cTo (firstOf q), secondOf q)
+      IrLet bs rhs body =>
+        case rewriteExpr (fuel - 1) next rhs of
+          q =>
+            case rewriteExpr (fuel - 1) (secondOf q) body of
+              r => (IrLet bs (firstOf q) (firstOf r), secondOf r)
+      IrLam bs rt body =>
+        case rewriteExpr (fuel - 1) next body of
+          q => (IrLam bs rt (firstOf q), secondOf q)
+      IrTail inner =>
+        case rewriteExpr (fuel - 1) next inner of
+          q => (IrTail (firstOf q), secondOf q)
+      IrIf c t el =>
+        case rewriteExpr (fuel - 1) next c of
+          q =>
+            case rewriteExpr (fuel - 1) (secondOf q) t of
+              r =>
+                case rewriteExpr (fuel - 1) (secondOf r) el of
+                  s => (IrIf (firstOf q) (firstOf r) (firstOf s), secondOf s)
+      IrCase ct rt sc alts =>
+        case rewriteExpr (fuel - 1) next sc of
+          q =>
+            case rewriteAlts (fuel - 1) (secondOf q) alts of
+              r => (IrCase ct rt (firstOf q) (firstOf r), secondOf r)
+      IrNatCase sc fr z su ca =>
+        case rewriteExpr (fuel - 1) next sc of
+          q =>
+            case rewriteAltM (fuel - 1) (secondOf q) z of
+              r =>
+                case rewriteAltM (fuel - 1) (secondOf r) su of
+                  s =>
+                    case rewriteAltM (fuel - 1) (secondOf s) ca of
+                      u => (IrNatCase (firstOf q) fr (firstOf r) (firstOf s) (firstOf u), secondOf u)
+      IrConcatMany xs =>
+        case rewriteList (fuel - 1) next xs of
+          q => (IrConcatMany (firstOf q), secondOf q)
+      IrEffThunk f c u ar prim =>
+        case rewriteExpr (fuel - 1) next prim of
+          q => (IrEffThunk f c u ar (firstOf q), secondOf q)
+      IrRtApp sym args =>
+        case rewriteList (fuel - 1) next args of
+          q => (IrRtApp sym (firstOf q), secondOf q)
+      IrVar _ => (e, next)
+      IrGlobal _ => (e, next)
+      IrRt _ => (e, next)
+      IrInt _ => (e, next)
+      IrStr _ => (e, next)
+      IrBool _ => (e, next)
+      IrFloatLit _ => (e, next)
+
+-- | 逐项改写表达式列表。
+rewriteList : Int -> Int -> List Ir -> (List Ir, Int)
+rewriteList fuel next xs =
+  if fuel <= 0 then
+    (xs, next)
+  else
+    case xs of
+      [] => ([], next)
+      x :: rest =>
+        case rewriteExpr (fuel - 1) next x of
+          p =>
+            case rewriteList (fuel - 1) (secondOf p) rest of
+              q => (firstOf p :: firstOf q, secondOf q)
+
+-- | 逐字段改写 record 更新。
+rewriteFields : Int -> Int -> List (String, Ir) -> (List (String, Ir), Int)
+rewriteFields fuel next fs =
+  if fuel <= 0 then
+    (fs, next)
+  else
+    case fs of
+      [] => ([], next)
+      (name, x) :: rest =>
+        case rewriteExpr (fuel - 1) next x of
+          p =>
+            case rewriteFields (fuel - 1) (secondOf p) rest of
+              q => ((name, firstOf p) :: firstOf q, secondOf q)
+
+-- | 逐分支改写 case。
+rewriteAlts : Int -> Int -> List IrAlt -> (List IrAlt, Int)
+rewriteAlts fuel next alts =
+  if fuel <= 0 then
+    (alts, next)
+  else
+    case alts of
+      [] => ([], next)
+      a :: rest =>
+        case rewriteExpr (fuel - 1) next a.irAltBody of
+          p =>
+            case rewriteAlts (fuel - 1) (secondOf p) rest of
+              q => (IrAlt a.irAltCtor a.irAltBinders (firstOf p) :: firstOf q, secondOf q)
+
+-- | 改写可选 case 分支。
+rewriteAltM : Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
+rewriteAltM fuel next m =
+  if fuel <= 0 then
+    (m, next)
+  else
+    case m of
+      Nothing => (Nothing, next)
+      Just a =>
+        case rewriteExpr (fuel - 1) next a.irAltBody of
+          p => (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf p)), secondOf p)
+
+-- ---------------------------------------------------------------
+-- 回退判据
+-- ---------------------------------------------------------------
+-- | 可达定义里是否还有没降掉的效应协议。
+anyDefResidual : List IrDef -> Bool
+anyDefResidual [] = False
+anyDefResidual (d :: rest) =
+  case irDefBody d of
+    Nothing => anyDefResidual rest
+    Just b => residualExpr b || anyDefResidual rest
+
+-- | 剩下任何 handler 安装入口 / 宿主效应机器原语都说明这次 lowering 不完整：
+--   整程序回退 CPS，绝不产出半套协议。
+residualExpr : Ir -> Bool
+residualExpr (IrGlobal n) = isHandlerCombinator n
+residualExpr (IrRt (RtC s)) = residualContract s
+residualExpr (IrRtApp (RtC s) args) = residualContract s || anyResidual args
+residualExpr (IrRtApp _ args) = anyResidual args
+residualExpr (IrCtor _ _ _ args) = anyResidual args
+residualExpr (IrProj base _ _ _) = residualExpr base
+residualExpr (IrRecUpd base _ fs _) = residualExpr base || anyResidualFields fs
+residualExpr (IrCast _ _ inner) = residualExpr inner
+residualExpr (IrLet _ rhs body) = residualExpr rhs || residualExpr body
+residualExpr (IrLam _ _ body) = residualExpr body
+residualExpr (IrApp _ f a) = residualExpr f || residualExpr a
+residualExpr (IrTail inner) = residualExpr inner
+residualExpr (IrIf c t el) = residualExpr c || (residualExpr t || residualExpr el)
+residualExpr (IrCase _ _ sc alts) = residualExpr sc || anyResidualAlts alts
+residualExpr (IrNatCase sc _ z su ca) =
+  residualExpr sc || (residualAltM z || (residualAltM su || residualAltM ca))
+residualExpr (IrConcatMany xs) = anyResidual xs
+residualExpr (IrEffThunk _ _ _ _ prim) = residualExpr prim
+residualExpr (IrVar _) = False
+residualExpr (IrRt _) = False
+residualExpr (IrInt _) = False
+residualExpr (IrStr _) = False
+residualExpr (IrBool _) = False
+residualExpr (IrFloatLit _) = False
+
+-- | 是否是本 pass 必须消掉的契约符号。
+residualContract : IrRtContractSym -> Bool
+residualContract RtEffectPerformId = True
+residualContract RtEffectHandleId = True
+residualContract RtEffectSelf = True
+residualContract RtCleanupPush = True
+residualContract RtCleanupPop = True
+residualContract _ = False
+
+-- | 列表里是否有残留。
+anyResidual : List Ir -> Bool
+anyResidual [] = False
+anyResidual (x :: rest) = residualExpr x || anyResidual rest
+
+-- | record 字段里是否有残留。
+anyResidualFields : List (String, Ir) -> Bool
+anyResidualFields [] = False
+anyResidualFields (p :: rest) = residualExpr (secondOf p) || anyResidualFields rest
+
+-- | case 分支里是否有残留。
+anyResidualAlts : List IrAlt -> Bool
+anyResidualAlts [] = False
+anyResidualAlts (a :: rest) = residualExpr a.irAltBody || anyResidualAlts rest
+
+-- | 可选 case 分支里是否有残留。
+residualAltM : Maybe IrAlt -> Bool
+residualAltM Nothing = False
+residualAltM (Just a) = residualExpr a.irAltBody
+
+-- ---------------------------------------------------------------
+-- binder 出现次数（尾位置判据）
+-- ---------------------------------------------------------------
+-- | binder 在表达式里出现的次数（尾位置判据用）。
+usesBinder : Int -> IrBinder -> Ir -> Int
+usesBinder fuel k e =
+  if fuel <= 0 then
+    0
+  else
+    case e of
+      IrVar b => if sameBinderId b k then 1 else 0
+      IrCtor _ _ _ xs => usesList (fuel - 1) k xs
+      IrProj base _ _ _ => usesBinder (fuel - 1) k base
+      IrRecUpd base _ fs _ => usesBinder (fuel - 1) k base + usesFields (fuel - 1) k fs
+      IrRtApp _ xs => usesList (fuel - 1) k xs
+      IrCast _ _ inner => usesBinder (fuel - 1) k inner
+      IrLet _ rhs body => usesBinder (fuel - 1) k rhs + usesBinder (fuel - 1) k body
+      IrLam _ _ body => usesBinder (fuel - 1) k body
+      IrApp _ f a => usesBinder (fuel - 1) k f + usesBinder (fuel - 1) k a
+      IrTail inner => usesBinder (fuel - 1) k inner
+      IrIf c t el => usesBinder (fuel - 1) k c + (usesBinder (fuel - 1) k t + usesBinder (fuel - 1) k el)
+      IrCase _ _ sc alts => usesBinder (fuel - 1) k sc + usesAlts (fuel - 1) k alts
+      IrNatCase sc _ z su ca => usesBinder (fuel - 1) k sc + (usesAltM (fuel - 1) k z + (usesAltM (fuel - 1) k su + usesAltM (fuel - 1) k ca))
+      IrConcatMany xs => usesList (fuel - 1) k xs
+      IrEffThunk _ _ _ _ prim => usesBinder (fuel - 1) k prim
+      IrGlobal _ => 0
+      IrRt _ => 0
+      IrInt _ => 0
+      IrStr _ => 0
+      IrBool _ => 0
+      IrFloatLit _ => 0
+
+-- | 列表里的 binder 出现次数。
+usesList : Int -> IrBinder -> List Ir -> Int
+usesList fuel k xs =
+  if fuel <= 0 then
+    0
+  else
+    case xs of
+      [] => 0
+      x :: rest => usesBinder (fuel - 1) k x + usesList (fuel - 1) k rest
+
+-- | record 字段里的 binder 出现次数。
+usesFields : Int -> IrBinder -> List (String, Ir) -> Int
+usesFields fuel k fs =
+  if fuel <= 0 then
+    0
+  else
+    case fs of
+      [] => 0
+      p :: rest => usesBinder (fuel - 1) k (secondOf p) + usesFields (fuel - 1) k rest
+
+-- | case 分支里的 binder 出现次数。
+usesAlts : Int -> IrBinder -> List IrAlt -> Int
+usesAlts fuel k alts =
+  if fuel <= 0 then
+    0
+  else
+    case alts of
+      [] => 0
+      a :: rest => usesBinder (fuel - 1) k a.irAltBody + usesAlts (fuel - 1) k rest
+
+-- | 可选 case 分支里的 binder 出现次数。
+usesAltM : Int -> IrBinder -> Maybe IrAlt -> Int
+usesAltM fuel k m =
+  if fuel <= 0 then
+    0
+  else
+    case m of
+      Nothing => 0
+      Just a => usesBinder (fuel - 1) k a.irAltBody

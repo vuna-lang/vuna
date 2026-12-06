@@ -1,0 +1,237 @@
+-- native direct 效应 lowering 的形状门禁：
+--   * tail-resumptive clause 展开成 `@ir@d@handle` / `@ir@d@resume`，perform 改成
+--     `@ir@d@perform`；
+--   * 非尾 resume / 命名 clause / Scoped / cleanup 整程序回退（`Nothing`），不产出半套协议。
+module Typed.DirectEffect where
+
+import Base
+import Vuna.Ir.Model
+import Vuna.Ir.Sym
+import Vuna.Ir.Synthetic as Synthetic
+import Vuna.Target.Native.DirectEffect
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseFailures "direct-effect" problems
+
+problems : List String
+problems = append lowerableProblems rejectProblems
+
+-- ---------------------------------------------------------------
+-- 可 lower 的最小程序
+-- ---------------------------------------------------------------
+lowered : Maybe (List IrDef)
+lowered = lowerFromSeeds ["main"] [mainDef, compDef]
+
+mainDef : IrDef
+mainDef = IrDef "main" 0 [] (Just IrTyInt) handlerCall False False Nothing
+
+compDef : IrDef
+compDef = IrDef "comp" 0 [] (Just IrTyInt) compBody False False Nothing
+
+-- `perform` 的 5 个实参：key / name / keyId / nameId / op；用 `applyAllIr` 拼成
+-- 同一应用脊。
+compBody : Ir
+compBody =
+  Synthetic.applyAllIr
+    (IrRt (RtC RtEffectPerformId))
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, IrInt 7]
+
+handlerCall : Ir
+handlerCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, clauseLam, IrGlobal "comp"]
+
+retBinder : IrBinder
+retBinder = IrBinder 10 (IrBUser "ret") False (Just IrTyInt)
+
+retLam : Ir
+retLam = IrLam [retBinder] (Just IrTyInt) (IrVar retBinder)
+
+opBinder : IrBinder
+opBinder = IrBinder 11 (IrBUser "op") False (Just IrTyOpaque)
+
+kFuncTy : IrTy
+kFuncTy = IrTyFun IrTyOpaque IrTyInt
+
+kBinder : IrBinder
+kBinder = IrBinder 12 (IrBUser "k") False (Just kFuncTy)
+
+clauseLam : Ir
+clauseLam =
+  IrLam
+    [opBinder, kBinder]
+    (Just IrTyInt)
+    (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder))
+
+lowerableProblems : List String
+lowerableProblems =
+  case lowered of
+    Nothing => ["lowerable: expected Just"]
+    Just ds =>
+      append
+        (problem "handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Base.Effect.Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))
+
+-- ---------------------------------------------------------------
+-- 回退形状
+-- ---------------------------------------------------------------
+nonTailClause : Ir
+nonTailClause =
+  let
+    x = IrBinder 20 (IrBUser "x") False (Just IrTyInt)
+  in IrLam
+    [opBinder, kBinder]
+    (Just IrTyInt)
+    (IrLet [x] (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder)) (IrVar x))
+
+nonTailCall : Ir
+nonTailCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, nonTailClause, IrGlobal "comp"]
+
+nonTailDef : IrDef
+nonTailDef = IrDef "main" 0 [] (Just IrTyInt) nonTailCall False False Nothing
+
+namedClauseCall : Ir
+namedClauseCall =
+  Synthetic.applyAllIr
+    (IrGlobal "Base.Effect.Core.handleCoreId")
+    [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, IrGlobal "clause", IrGlobal "comp"]
+
+namedClauseDefs : List IrDef
+namedClauseDefs =
+  [
+    IrDef "main" 0 [] (Just IrTyInt) namedClauseCall False False Nothing,
+    IrDef "clause" 2 [] Nothing clauseLam False False Nothing,
+    compDef
+  ]
+
+selfDef : IrDef
+selfDef =
+  IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtEffectSelf) [IrInt 0]) False False Nothing
+
+cleanupDef : IrDef
+cleanupDef =
+  IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtCleanupPush) [IrInt 0]) False False Nothing
+
+rejectProblems : List String
+rejectProblems =
+  append
+    (problem "non-tail" (isNothing (lowerFromSeeds ["main"] [nonTailDef, compDef])))
+    (append (problem "named-clause" (isNothing (lowerFromSeeds ["main"] namedClauseDefs))) (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (problem "cleanup" (isNothing (lowerFromSeeds ["main"] [cleanupDef])))))
+
+-- ---------------------------------------------------------------
+-- 小工具
+-- ---------------------------------------------------------------
+problem : String -> Bool -> List String
+problem label ok = if ok then [] else [label ++ ": drifted"]
+
+isNothing : Maybe a -> Bool
+isNothing Nothing = True
+isNothing (Just _) = False
+
+anyDef : (Ir -> Bool) -> List IrDef -> Bool
+anyDef p ds =
+  case ds of
+    [] => False
+    d :: rest =>
+      case irDefBody d of
+        Nothing => anyDef p rest
+        Just b => p b || anyDef p rest
+
+data Mention : Type where
+  MGlobal : String -> Mention
+  MRt : IrRtSym -> Mention
+  MContract : IrRtContractSym -> Mention
+
+matchMention : Mention -> Ir -> Bool
+matchMention (MGlobal n) (IrGlobal x) = n == x
+matchMention (MRt s) (IrRt x) = sameRt s x
+matchMention (MRt s) (IrRtApp x _) = sameRt s x
+matchMention (MContract s) (IrRt (RtC x)) = sameContract s x
+matchMention (MContract s) (IrRtApp (RtC x) _) = sameContract s x
+-- 测试辅助只关心目标符号；其它形状一律不命中。
+-- vuna-lint: disable-next-line closed-adt-catch-all
+matchMention (MGlobal _) _ = False
+-- vuna-lint: disable-next-line closed-adt-catch-all
+matchMention (MRt _) _ = False
+-- vuna-lint: disable-next-line closed-adt-catch-all
+matchMention (MContract _) _ = False
+
+mentions : Int -> Mention -> Ir -> Bool
+mentions fuel m e =
+  if fuel <= 0 then
+    False
+  else if matchMention m e then
+    True
+  else
+    case e of
+      IrCtor _ _ _ xs => anyMention (fuel - 1) m xs
+      IrProj b _ _ _ => mentions (fuel - 1) m b
+      IrRecUpd b _ fs _ => mentions (fuel - 1) m b || anyMentionField (fuel - 1) m fs
+      IrRtApp _ xs => anyMention (fuel - 1) m xs
+      IrCast _ _ x => mentions (fuel - 1) m x
+      IrLet _ r b => mentions (fuel - 1) m r || mentions (fuel - 1) m b
+      IrLam _ _ b => mentions (fuel - 1) m b
+      IrApp _ f a => mentions (fuel - 1) m f || mentions (fuel - 1) m a
+      IrTail x => mentions (fuel - 1) m x
+      IrIf c t el => mentions (fuel - 1) m c || (mentions (fuel - 1) m t || mentions (fuel - 1) m el)
+      IrCase _ _ sc alts => mentions (fuel - 1) m sc || anyMentionAlt (fuel - 1) m alts
+      IrNatCase sc _ z su ca => mentions (fuel - 1) m sc || (anyMentionAltM (fuel - 1) m z || (anyMentionAltM (fuel - 1) m su || anyMentionAltM (fuel - 1) m ca))
+      IrConcatMany xs => anyMention (fuel - 1) m xs
+      IrEffThunk _ _ _ _ prim => mentions (fuel - 1) m prim
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRt _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+
+anyMention : Int -> Mention -> List Ir -> Bool
+anyMention fuel m xs =
+  if fuel <= 0 then
+    False
+  else
+    case xs of
+      [] => False
+      x :: rest => mentions (fuel - 1) m x || anyMention (fuel - 1) m rest
+
+anyMentionField : Int -> Mention -> List (String, Ir) -> Bool
+anyMentionField fuel m fs =
+  if fuel <= 0 then
+    False
+  else
+    case fs of
+      [] => False
+      p :: rest => mentions (fuel - 1) m (secondOf p) || anyMentionField (fuel - 1) m rest
+
+anyMentionAlt : Int -> Mention -> List IrAlt -> Bool
+anyMentionAlt fuel m alts =
+  if fuel <= 0 then
+    False
+  else
+    case alts of
+      [] => False
+      a :: rest => mentions (fuel - 1) m a.irAltBody || anyMentionAlt (fuel - 1) m rest
+
+anyMentionAltM : Int -> Mention -> Maybe IrAlt -> Bool
+anyMentionAltM fuel m alt =
+  if fuel <= 0 then
+    False
+  else
+    case alt of
+      Nothing => False
+      Just a => mentions (fuel - 1) m a.irAltBody
+
+sameRt : IrRtSym -> IrRtSym -> Bool
+sameRt (RtC a) (RtC b) = sameContract a b
+sameRt (RtM a) (RtM b) = irRtSymText (RtM a) == irRtSymText (RtM b)
+sameRt _ _ = False
+
+sameContract : IrRtContractSym -> IrRtContractSym -> Bool
+sameContract a b = irRtSymText (RtC a) == irRtSymText (RtC b)
