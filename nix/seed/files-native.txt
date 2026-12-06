@@ -3,10 +3,10 @@ Base/Class/Enumerate.s
 Base/Class/Eq.s
 Base/Class/Functor.s
 Base/Class/Hashable.s
-Base/Class/Interp.s
 Base/Class/Monad.s
 Base/Class/Num.s
 Base/Class/Ord.s
+Base/Class/Template.s
 Base/Class/Traversable.s
 Base/Container/HashMap.s
 Base/Container/MutRef.s
