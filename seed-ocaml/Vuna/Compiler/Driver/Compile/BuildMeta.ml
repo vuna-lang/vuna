@@ -33,7 +33,7 @@ let v_entrySource = (fun (dtb_u_u36 : string) (dtb_u_u39 : string) -> (Obj.repr 
 let v_entrySource_u_udirect = (fun (nFs : string) (entry : string) _u_ueffTok -> (let dtb_u_u47 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) entry) _u_ueffTok) in (let dtb_u_u49 = { B_dData_dTuple.f_Tuple2_t2_u0 = "<entry>"; B_dData_dTuple.f_Tuple2_t2_u1 = (Driver_dCompile_dScan.v_textHash dtb_u_u47) } in dtb_u_u49)))
 
 # 88 "Vuna/Compiler/Driver/Compile/BuildMeta.vuna"
-let v_ownRootsOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> ((B_dData_dList.v_filter (fun (r : Frontend_dPackages_dPkg.t_Root) -> ((Frontend_dPackages_dPkg.v_rootName r) = (Frontend_dPackages_dPkg.v_contextPackageName ctx)))) (Frontend_dPackages_dPkg.v_contextRoots ctx)))
+let v_ownRootsOf = (fun (ctx : Frontend_dPackages_dPkg.t_PackageContext) -> ((B_dData_dList.v_filter (fun (r : Frontend_dPackages_dPkg.t_Root) -> ((Frontend_dPackages_dPkg.v_rootName r) = (Frontend_dPackages_dPkg.v_contextPackageName ctx)))) (Frontend_dPackages_dPkg.v_contextScanRoots ctx)))
 
 # 91 "Vuna/Compiler/Driver/Compile/BuildMeta.vuna"
 let v_contextSources = (fun (dtb_u_u53 : string) (dtb_u_u56 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u57 : string) -> (Obj.repr ((fun (dtb_u_u62 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u65 = (((Base_dWalk.v_concatMapEff_u_udirect (v_rootSources dtb_u_u53)) (v_ownRootsOf dtb_u_u56)) dtb_u_u62) in (let dtb_u_u73 = (((v_entrySource_u_udirect dtb_u_u53) dtb_u_u57) dtb_u_u62) in (let dtb_u_u75 = ((B_dData_dList.v_append dtb_u_u65) (B_dData_dList.C_List__x58__x58_ (dtb_u_u73, B_dData_dList.C_List_Nil))) in dtb_u_u75)))))))
