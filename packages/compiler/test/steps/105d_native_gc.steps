@@ -90,7 +90,7 @@ run: sh -c 'VUNA_NATIVE_GC_STRESS=1 timeout 120 "$TMPDIR/gcthread-out/bin/gcthre
 out-equals: 1
 run: sh -c 'VUNA_NATIVE_GC_MIN=4096 timeout 120 "$TMPDIR/gcthread-out/bin/gcthread" 2>&1'
 out-equals: 1
-run: sh -c 'grep -rq "call rt_thread_spawn" "$TMPDIR/gcthread-out"'
+run: sh -c 'grep -rqE "call rt_thread_spawn|jmp rt_thread_spawn" "$TMPDIR/gcthread-out"'
 exit: 0
 run: sh -c 'grep -rq "call rt_init_threads" "$TMPDIR/gcthread-out"'
 exit: 0

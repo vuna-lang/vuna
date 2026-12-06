@@ -117,6 +117,7 @@ sigalrmSetLabel 8
 stackTopLabel 8
 threadStackBytesLabel 8
 timeoutArmedLabel 8
+zeroCtorLabel 8
 # 内核路径 / env 键
 /bin/sh
 /proc/self/exe

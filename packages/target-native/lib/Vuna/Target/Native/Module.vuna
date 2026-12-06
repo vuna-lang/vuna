@@ -31,6 +31,7 @@ import Vuna.Ir.Sym
 import Vuna.Ir.Kinds as Kinds
 import Vuna.Ir.PassTable
 import Vuna.Ir.Cps
+import Vuna.Ir.Direct as Direct
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
 import Vuna.Ir.TailMark
@@ -3155,6 +3156,18 @@ storeSlotFields obj idx [] = []
 storeSlotFields obj idx (s :: rest) =
   append (setObjFromSlotFresh obj (8 * idx) s) (storeSlotFields obj (idx + 1) rest)
 
+zeroFieldTagZero : FGen -> String -> String -> Bool
+zeroFieldTagZero st family ctor =
+  case Layout.irDeclOf family st.fgFams of
+    Just (IrVariantDecl _ _ ctors) =>
+      case Layout.irCtorTagIn ctors ctor of
+        Just 0 =>
+          case Layout.irCtorArityIn ctors ctor of
+            Just 0 => True
+            _ => False
+        _ => False
+    _ => False
+
 -- | 变体构造：分配 `1 + arity` 槽；写 tag，按实参顺序写字段。
 genCtor : Int -> FGen -> String -> String -> List Ir -> NRes (List Instr, FGen)
 genCtor fuel st family ctor args =
@@ -3165,8 +3178,11 @@ genCtor fuel st family ctor args =
       -- `Eff` 就是 thunk 本身：`MkEff f` 不分配，直接求值 `f`。
       [x] => genExpr (fuel - 1) st x
       _ => internal "Eff thunk must have exactly one argument"
+  else if zeroFieldTagZero st family ctor then
+    NOk ([ILea Rax zeroCtorLabel], st)
   else
     case Layout.irDeclOf family st.fgFams of
+      -- tag 0、无字段的构造子结构完全相同（不可变、无身份观察），共用一个静态零对象。
       Nothing => internal "unknown data family in native codegen: ${family}"
       Just (IrVariantDecl _ _ ctors) => genCtorGo fuel st ctors ctor args
       Just (IrRecordDecl _ _ flds _) => genRecord fuel st family flds args
@@ -4690,21 +4706,112 @@ stageDefs : String -> List (PassSpec, List IrDef) -> Maybe (List IrDef)
 stageDefs name [] = Nothing
 stageDefs name ((spec, ds) :: rest) = if spec.psName == name then Just ds else stageDefs name rest
 
+-- ---------------------------------------------------------------------------
+-- 无真实效应的程序：整程序 direct-style，跳过 CPS
+-- ---------------------------------------------------------------------------
+-- `Ir.Direct` 只能在 direct-style 调用约定下用；native 的 CPS 会把 `MkEff` thunk
+-- 改成 `(u, k)`，融合结果喂进去就会把单参应用当续延。这里用**整程序门控**：可达
+-- 闭包里没有任何真实 perform / handle / self thunk 时，整程序没有机器协议，CPS
+-- 只是给纯代码加续延闭包；这时直接走 `Ir.Direct`（含 `__direct` twin）并跳过 CPS。
+-- 有真实效应的程序仍走原 CPS 链，行为不变。
+isEffectOpSym : IrRtSym -> Bool
+isEffectOpSym (RtC RtEffectPerformId) = True
+isEffectOpSym (RtC RtEffectHandleId) = True
+isEffectOpSym (RtC RtEffectSelf) = True
+isEffectOpSym _ = False
+
+isEffectOpApp : Ir -> Bool
+isEffectOpApp (IrRt sym) = isEffectOpSym sym
+isEffectOpApp (IrRtApp sym _) = isEffectOpSym sym
+isEffectOpApp _ = False
+
+hasEffectOpThunk : Int -> Ir -> Bool
+hasEffectOpThunk fuel ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrEffThunk _ _ _ _ prim => isEffectOpApp prim || hasEffectOpThunk (fuel - 1) prim
+      IrCtor _ _ _ xs => anyEffectOpThunk (fuel - 1) xs
+      IrProj base _ _ _ => hasEffectOpThunk (fuel - 1) base
+      IrRecUpd base _ fs _ => hasEffectOpThunk (fuel - 1) base || anyEffectOpField (fuel - 1) fs
+      IrRtApp sym args => isEffectOpSym sym || anyEffectOpThunk (fuel - 1) args
+      IrCast _ _ x => hasEffectOpThunk (fuel - 1) x
+      IrLet _ rhs body => hasEffectOpThunk (fuel - 1) rhs || hasEffectOpThunk (fuel - 1) body
+      IrLam _ _ body => hasEffectOpThunk (fuel - 1) body
+      IrApp _ f a => hasEffectOpThunk (fuel - 1) f || hasEffectOpThunk (fuel - 1) a
+      IrTail inner => hasEffectOpThunk (fuel - 1) inner
+      IrIf c t e => hasEffectOpThunk (fuel - 1) c || (hasEffectOpThunk (fuel - 1) t || hasEffectOpThunk (fuel - 1) e)
+      IrCase _ _ sc alts => hasEffectOpThunk (fuel - 1) sc || anyEffectOpAlt (fuel - 1) alts
+      IrNatCase sc _ z su ca => hasEffectOpThunk (fuel - 1) sc || (anyEffectOpAltM (fuel - 1) z || (anyEffectOpAltM (fuel - 1) su || anyEffectOpAltM (fuel - 1) ca))
+      IrConcatMany xs => anyEffectOpThunk (fuel - 1) xs
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRt sym => isEffectOpSym sym
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+
+anyEffectOpThunk : Int -> List Ir -> Bool
+anyEffectOpThunk fuel xs =
+  if fuel <= 0 then
+    False
+  else
+    case xs of
+      [] => False
+      x :: rest => hasEffectOpThunk (fuel - 1) x || anyEffectOpThunk (fuel - 1) rest
+
+anyEffectOpField : Int -> List (String, Ir) -> Bool
+anyEffectOpField fuel fs =
+  if fuel <= 0 then
+    False
+  else
+    case fs of
+      [] => False
+      p :: rest => hasEffectOpThunk (fuel - 1) (secondOf p) || anyEffectOpField (fuel - 1) rest
+
+anyEffectOpAlt : Int -> List IrAlt -> Bool
+anyEffectOpAlt fuel alts =
+  if fuel <= 0 then
+    False
+  else
+    case alts of
+      [] => False
+      a :: rest => hasEffectOpThunk (fuel - 1) a.irAltBody || anyEffectOpAlt (fuel - 1) rest
+
+anyEffectOpAltM : Int -> Maybe IrAlt -> Bool
+anyEffectOpAltM fuel m =
+  if fuel <= 0 then
+    False
+  else
+    case m of
+      Nothing => False
+      Just a => hasEffectOpThunk (fuel - 1) a.irAltBody
+
+defHasEffectOp : IrDef -> Bool
+defHasEffectOp (IrDef _ _ _ _ body _ _ _) = hasEffectOpThunk (64 + 8 * irSize body) body
+defHasEffectOp _ = False
+
+anyDefHasEffectOp : List IrDef -> Bool
+anyDefHasEffectOp [] = False
+anyDefHasEffectOp (d :: rest) = defHasEffectOp d || anyDefHasEffectOp rest
+
 buildWithDump : Bool -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
 buildWithDump fullChecks program printResult dump =
   let
     -- 表达式级位置标注是 OCaml 专用的：native 在进入 pass 链前剥掉，产物与原 IR 一致。
     program0 = Synthetic.stripRtLocsProgram program
-    unit = irProgUnitOf program0
-    defs = concatMap irGroupDefs unit.irUnitGroups
-  in case unit.irUnitEntry of
+    unit0 = irProgUnitOf program0
+    defs0 = concatMap irGroupDefs unit0.irUnitGroups
+  in case unit0.irUnitEntry of
     Nothing =>
       NativeBuildOutcome (NativeRejected (NativeUnsupported "native target: no main definition"))
     Just e =>
       let
         mainName = irEntryMainOf e
         runMainM = if irEntryIsActionOf e then irEntryRunMainOf e else Nothing
-      in case findDef mainName defs of
+      in case findDef mainName defs0 of
         Nothing =>
           NativeBuildOutcome
             (NativeRejected (NativeUnsupported "native target: main definition not found"))
@@ -4726,10 +4833,16 @@ buildWithDump fullChecks program printResult dump =
                       Just rm => append [mainName, rm] (irEntryHandlersOf e)
                       Nothing => append [mainName] (irEntryHandlersOf e)
                   seeds0 = if kind == "float" then floatRenderName :: baseSeeds else baseSeeds
-                  reach0 = reachableDefs seeds0 defs
-                  seeds = if usesMachineLoop reach0 then append machineSeedRoots seeds0 else seeds0
-                  ordered = if usesMachineLoop reach0 then reachableDefs seeds defs else reach0
-                in case PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered) of
+                  reachPre = reachableDefs seeds0 defs0
+                  directOn = not (anyDefHasEffectOp reachPre)
+                  unit = if directOn then Direct.directUnit (\_ => Nothing) unit0 else unit0
+                  defs = concatMap irGroupDefs unit.irUnitGroups
+                  reach0 = if directOn then reachableDefsByRefs (\_ => False) 0 seeds0 defs else reachPre
+                  machineOn = not directOn && usesMachineLoop reach0
+                  seeds = if machineOn then append machineSeedRoots seeds0 else seeds0
+                  ordered = if machineOn then reachableDefs seeds defs else reach0
+                  cpsIn = if directOn then annotateDefs (map Synthetic.effCaseToLetDef ordered) else PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered)
+                in case cpsIn of
                   Err msg => NativeBuildOutcome (NativeRejected (NativeUnsupported msg))
                   Ok cps0 =>
                     let
