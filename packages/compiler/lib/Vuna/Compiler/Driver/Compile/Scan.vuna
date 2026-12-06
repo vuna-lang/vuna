@@ -83,7 +83,33 @@ scanRootsEff mode roots pkgs =
                   Nothing => pure []
                   Just pe => scanRootEff ScanImports pe r []
         ) roots
-    pure (concatMap (\xs => xs) per)
+    appendBuiltinClosureMods mode roots pkgs (concatMap (\xs => xs) per)
+
+-- | 内建模块按**包**注入一次，而不是按模块根：本包 `lib/` 与 `app/` 同名，
+-- 逐根注入会让同一内建模块以 lib/app 两个虚拟路径各进一份。磁盘上仍有同名
+-- 模块时以文件为准（迁移期）。
+appendBuiltinClosureMods : Member nFs FsOp r => ScanMode -> List Root -> List ClosurePkg -> List ClosureMod -> Eff r (List ClosureMod)
+appendBuiltinClosureMods mode roots pkgs mods =
+  case baseRootOf roots of
+    Nothing => pure mods
+    Just root =>
+      case basePkgOf mode root pkgs of
+        Nothing => pure mods
+        Just pe =>
+          do
+            let baseNames = map closureModName (filter (\m => closureModPkg m == "vuna-base") mods)
+            extras <- builtinClosureMods mode pe root baseNames builtinModuleSources
+            pure (append mods extras)
+
+-- | 闭包里的本包 `lib/` 根：内建模块的虚拟路径挂在这里，与旧的磁盘源文件路径一致。
+baseRootOf : List Root -> Maybe Root
+baseRootOf [] = Nothing
+baseRootOf (r :: rest) = if rootName r == "vuna-base" then Just r else baseRootOf rest
+
+-- | 内建模块归属的包：`ScanImports` 只在该包进入扫描表时注入；`ScanDigest` 用根占位。
+basePkgOf : ScanMode -> Root -> List ClosurePkg -> Maybe ClosurePkg
+basePkgOf ScanDigest root _ = Just (digestPkgFor root)
+basePkgOf ScanImports _ pkgs = findClosurePkg "vuna-base" pkgs
 
 digestPkgFor : Root -> ClosurePkg
 digestPkgFor r = ClosurePkg (rootName r) (rootDir r) "" "" True
@@ -92,17 +118,15 @@ scanRootEff : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> List Closur
 scanRootEff mode pe root _acc =
   do
     paths <- collectVunaMeta (rootDir root)
-    mods <- mapEff (\p => scanModEff mode pe root p) paths
-    if pe.peName == "vuna-base" then
-      do
-        extras <- builtinClosureMods mode pe root (map closureModName mods) builtinModuleSources
-        pure (append mods extras)
-    else
-      pure mods
+    mapEff (\p => scanModEff mode pe root p) paths
 
 -- | 闭包模块名（供内建模块去重）。
 closureModName : ClosureMod -> String
 closureModName m = m.cmName
+
+-- | 闭包模块所属包（内建模块按包去重）。
+closureModPkg : ClosureMod -> String
+closureModPkg m = m.cmPkg
 
 -- | 编译器提供的内建模块也是 `vuna-base` 的模块：路径挂在该包 lib 下，源摘要取
 -- 编译器里的源码。磁盘上仍有同名文件时文件优先（迁移期）。
