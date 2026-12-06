@@ -5512,7 +5512,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_errAt:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_rawAt
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_rawAt
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_ecPutDefTbl
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_ecPutDefTbl:
   push rbp

@@ -200,7 +200,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkFieldLinearity:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L7:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], rax
@@ -1661,7 +1661,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_ctorFieldSortsBinder_lam120:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L127:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -1807,7 +1807,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_ctorFieldSortsBinder_lam120:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L126:
   .L122:
   mov rsp, rbp
@@ -1960,7 +1960,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkCtorFieldSorts:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L130:
   mov rax, [rbp-16]
   mov qword ptr [rbp-160], rax
@@ -2248,7 +2248,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtor_lam135:
   mov rsi, [rbp-192]
   mov rdx, [rbp-200]
   mov rcx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   jmp .L137
   .L136:
   mov rdi, [rbp-152]
@@ -2292,7 +2292,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabCtor_lam135:
   mov rsi, [rbp-272]
   mov rdx, [rbp-280]
   mov rcx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   jmp .L139
   .L138:
   mov rax, [rbp-16]
@@ -2975,7 +2975,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHead_lam164:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L165:
   mov rax, [rbp-16]
   mov qword ptr [rbp-152], rax
@@ -3135,7 +3135,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHead:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L162:
   mov rdi, [rbp-16]
   mov rsi, [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_emptyCtx]
@@ -3219,7 +3219,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHead:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L169:
   mov rax, [rbp-232]
   mov qword ptr [rbp-320], rax
@@ -3264,7 +3264,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHead:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L171:
   mov rax, [rbp-224]
   mov qword ptr [rbp-400], rax
@@ -3718,7 +3718,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHeadsNoProgress:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L199:
   call rt_trap_impossible
   .L200:
@@ -3733,7 +3733,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHeadsNoProgress:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L201:
   call rt_trap_impossible
   .L202:
@@ -3768,7 +3768,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHeadsFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L204:
   mov rdx, [rbp-24]
   mov rax, [rdx]
@@ -4226,7 +4226,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_dtFieldsOfRecordGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L224:
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
@@ -4286,7 +4286,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_dtFieldsOfRecordGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L223:
   jmp .L221
   .L220:
@@ -4720,7 +4720,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies_lam259:
   mov qword ptr [rbp-416], 0
   mov rdx, rax
   mov qword ptr [rbp-424], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L265:
   jmp .L263
   .L262:
@@ -5186,7 +5186,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies_lam279:
   mov qword ptr [rbp-408], 0
   mov rdx, rax
   mov qword ptr [rbp-416], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L285:
   jmp .L283
   .L282:
@@ -5636,7 +5636,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L256:
   mov rax, [rbp-32]
   mov qword ptr [rbp-392], rax
@@ -6491,7 +6491,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkViaDataDeclsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L321:
   mov rax, [rbp-160]
   test rax, rax
@@ -6524,7 +6524,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkViaDataDeclsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L325:
   mov rax, [rbp-160]
   test rax, rax
@@ -6561,7 +6561,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkViaDataDeclsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L329:
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
@@ -6613,7 +6613,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkViaDataDeclsGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0
   .L333:
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0

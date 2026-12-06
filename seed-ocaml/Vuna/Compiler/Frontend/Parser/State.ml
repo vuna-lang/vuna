@@ -53,9 +53,9 @@ let v_closeWithSem = (fun (mc0 : int) (mc1 : Frontend_dCst.t_CstSem B_dData_dMay
 
 # 152 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_withExtent = (fun (kind : Frontend_dCst.t_CstKind) toSem (st : t_PState) k -> (let nid = (st).f_PState_nextNodeId in (let next = (if (st).f_PState_subStream then (nid - 1) else (nid + 1)) in (let opened = ((((v_openNodeState st) kind) nid) next) in ((Base_dCommon.v_step (k opened)) (fun v (st1 : t_PState) -> (match (st).f_PState_eventMode with
-  | C_EventMode_EvFull -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_closeWithSem nid) (toSem v)) st1) }))
-  | C_EventMode_EvLayout -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = (v_closedAt st1) }))
-  | C_EventMode_EvNone -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = st1 }))
+  | C_EventMode_EvFull -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_closeWithSem nid) (toSem v)) st1) }))
+  | C_EventMode_EvLayout -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = (v_closedAt st1) }))
+  | C_EventMode_EvNone -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = st1 }))
   | _ -> failwith "DT: impossible branch"
 )))))))
 
@@ -328,7 +328,7 @@ let v_layoutAtOrBelow = (fun (st : t_PState) (col : int) -> (match (v_layoutHead
 ))
 
 # 519 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_withLayout = (fun (frame : t_Layout) (st : t_PState) k -> ((Base_dCommon.v_step (k { st with f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (frame, (st).f_PState_layoutStackOf)) })) (fun v (st1 : t_PState) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = { st1 with f_PState_layoutStackOf = (st).f_PState_layoutStackOf } })))))
+let v_withLayout = (fun (frame : t_Layout) (st : t_PState) k -> ((Base_dCommon.v_step (k { st with f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (frame, (st).f_PState_layoutStackOf)) })) (fun v (st1 : t_PState) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = { st1 with f_PState_layoutStackOf = (st).f_PState_layoutStackOf } })))))
 
 # 571 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_closeDepth = (fun (d : int) -> (if (d > 0) then (d - 1) else 0))
@@ -598,8 +598,8 @@ let v_canContinue = (fun (st : t_PState) -> (match (v_layoutHead (st).f_PState_l
 # 576 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_expectSym = (fun (st : t_PState) (s : string) -> (let nd_uscrut2 = (v_peekTok st) in (match nd_uscrut2 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__245; Frontend_dLexer.f_PTok_ptokPos = dtb__246 } -> (match dtb__245 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__247) -> (if (dtb__247 = s) then (Base_dDiag.C_Check_OkC ((v_advance st))) else (((Base_dDiagnostics_dFrontend.v_psErr1At (v_tokSpan st)) (Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedToken (s))) s))
-  | _ -> (((Base_dDiagnostics_dFrontend.v_psErr1At (v_tokSpan st)) (Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedToken (s))) s)
+  | Frontend_dLexer.C_Tok_TSym (dtb__247) -> (if (dtb__247 = s) then (Base_dDiagnostic.C_Check_OkC ((v_advance st))) else (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (s))) s))
+  | _ -> (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (s))) s)
 )
   | _ -> failwith "DT: impossible branch"
 )))
@@ -607,8 +607,8 @@ let v_expectSym = (fun (st : t_PState) (s : string) -> (let nd_uscrut2 = (v_peek
 # 583 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_expectKw = (fun (st : t_PState) (k : string) -> (let nd_uscrut2 = (v_peekTok st) in (match nd_uscrut2 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__248; Frontend_dLexer.f_PTok_ptokPos = dtb__249 } -> (match dtb__248 with
-  | Frontend_dLexer.C_Tok_TKw (dtb__250) -> (if (dtb__250 = k) then (Base_dDiag.C_Check_OkC ((v_advance st))) else (((Base_dDiagnostics_dFrontend.v_psErr1At (v_tokSpan st)) (Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedToken (k))) k))
-  | _ -> (((Base_dDiagnostics_dFrontend.v_psErr1At (v_tokSpan st)) (Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedToken (k))) k)
+  | Frontend_dLexer.C_Tok_TKw (dtb__250) -> (if (dtb__250 = k) then (Base_dDiagnostic.C_Check_OkC ((v_advance st))) else (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (k))) k))
+  | _ -> (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (k))) k)
 )
   | _ -> failwith "DT: impossible branch"
 )))
@@ -616,8 +616,8 @@ let v_expectKw = (fun (st : t_PState) (k : string) -> (let nd_uscrut2 = (v_peekT
 # 589 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_expectIdent = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__251; Frontend_dLexer.f_PTok_ptokPos = dtb__252 } -> (match dtb__251 with
-  | Frontend_dLexer.C_Tok_TIdent (dtb__253) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__253; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) }))
-  | _ -> ((Base_dDiagnostics_dFrontend.v_psErr0At (v_tokSpan st)) Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedIdentifier)
+  | Frontend_dLexer.C_Tok_TIdent (dtb__253) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__253; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) }))
+  | _ -> ((Base_dErrorCatalog_dLexParse.v_psErr0At (v_tokSpan st)) Base_dErrorCatalog_dLexParse.C_PsError_ExpectedIdentifier)
 )
   | _ -> failwith "DT: impossible branch"
 )))
@@ -625,9 +625,9 @@ let v_expectIdent = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in 
 # 597 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_expectValueName = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__254; Frontend_dLexer.f_PTok_ptokPos = dtb__255 } -> (match dtb__254 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__256) -> (if (v_isReservedValueName dtb__256) then (((Base_dDiagnostics_dFrontend.v_psErr1At (v_tokSpan st)) (Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedToken ("value name"))) "value name") else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__256; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
-  | Frontend_dLexer.C_Tok_TIdent (dtb__257) -> (if (v_isReservedValueName dtb__257) then (((Base_dDiagnostics_dFrontend.v_psErr1At (v_tokSpan st)) (Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedToken ("value name"))) "value name") else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__257; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
-  | _ -> ((Base_dDiagnostics_dFrontend.v_psErr0At (v_tokSpan st)) Base_dDiagnostics_dFrontend.C_PsDiag_ExpectedIdentifier)
+  | Frontend_dLexer.C_Tok_TSym (dtb__256) -> (if (v_isReservedValueName dtb__256) then (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken ("value name"))) "value name") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__256; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
+  | Frontend_dLexer.C_Tok_TIdent (dtb__257) -> (if (v_isReservedValueName dtb__257) then (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken ("value name"))) "value name") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__257; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
+  | _ -> ((Base_dErrorCatalog_dLexParse.v_psErr0At (v_tokSpan st)) Base_dErrorCatalog_dLexParse.C_PsError_ExpectedIdentifier)
 )
   | _ -> failwith "DT: impossible branch"
 )))

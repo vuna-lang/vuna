@@ -345,7 +345,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkDataSelectors:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt1
   .L19:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -2364,7 +2364,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkOneField:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt2
   .L136:
   mov rax, [rbp-64]
   cmp rax, 1
@@ -2417,7 +2417,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkOneField:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt2
   .L140:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
@@ -2488,7 +2488,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkOneField:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt2
   .L144:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
@@ -2771,7 +2771,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkRecordClaims:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt1
   .L156:
   call rt_alloc16
   mov qword ptr [rbp-128], rax

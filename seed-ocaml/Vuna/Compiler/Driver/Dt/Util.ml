@@ -29,10 +29,10 @@ let v_replExprName = "vuna_repl_expr"
 # 66 "Vuna/Compiler/Driver/Dt/Util.vuna"
 let v_splitReplExpr = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let nd_uscrut1 = (B_dData_dList.v_reverse decls) in (match nd_uscrut1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__0 with
-  | Frontend_dAst.C_Decl_DFun (dtb__2, dtb__3, dtb__4, dtb__5) -> (if (dtb__2 = v_replExprName) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse dtb__1); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__4 })) else (Base_dDiag.v_icInternal "REPL expression definition is not last"))
-  | _ -> (Base_dDiag.v_icInternal "REPL expression was not parsed as a definition")
+  | Frontend_dAst.C_Decl_DFun (dtb__2, dtb__3, dtb__4, dtb__5) -> (if (dtb__2 = v_replExprName) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse dtb__1); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__4 })) else (Base_dDiagnostic.v_icInternal "REPL expression definition is not last"))
+  | _ -> (Base_dDiagnostic.v_icInternal "REPL expression was not parsed as a definition")
 )
-  | _ -> (Base_dDiag.v_icInternal "REPL expression was not parsed as a definition")
+  | _ -> (Base_dDiagnostic.v_icInternal "REPL expression was not parsed as a definition")
 )))
 
 # 80 "Vuna/Compiler/Driver/Dt/Util.vuna"

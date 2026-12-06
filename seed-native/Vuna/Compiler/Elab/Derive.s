@@ -747,7 +747,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_enumErr:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_anyCtorNonNullary
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_anyCtorNonNullary:
   push rbp
@@ -1685,7 +1685,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr3
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr3
   .L103:
   jmp .L101
   .L100:
@@ -1712,7 +1712,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L101:
   jmp .L99
   .L98:
@@ -1742,7 +1742,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L104:
   call rt_trap_impossible
   .L105:
@@ -1772,7 +1772,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapperCtor:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L97:
   mov rsp, rbp
   pop rbp
@@ -1839,7 +1839,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapper:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L107:
   cmp qword ptr [rbp-72], 0
   jne .L111
@@ -1867,7 +1867,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveWrapper:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L111:
   call rt_trap_impossible
   .L112:
@@ -8491,7 +8491,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_deriveInstance:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L231:
   .L229:
   .L227:

@@ -2577,7 +2577,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_orderGroupsGo:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Cg_x46_cgErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr0
   .L146:
   test rbx, rbx
   jne .L148
@@ -2619,7 +2619,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_orderGroupsGo:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Cg_x46_cgErr0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr0
   .L150:
   cmp qword ptr [rbp-112], 1
   jne .L152
@@ -2830,7 +2830,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_checkGroupsCover:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L168:
   mov rsp, rbp
   pop rbp
@@ -4456,7 +4456,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_checkUniqueDefNamesGo:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L261:
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -4832,7 +4832,7 @@ vuna_Vuna_x46_Ir_x46_Analysis_x46_assembleGo:
   mov qword ptr [rbp-160], 0
   mov rcx, rax
   mov qword ptr [rbp-192], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Cg_x46_cgErrDefAt
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErrDefAt
   jmp .L281
   .L280:
   cmp qword ptr [rbp-96], 0

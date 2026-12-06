@@ -86,7 +86,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampPat:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L1:
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampPat_3]
   mov qword ptr [rbp-48], rax
@@ -213,7 +213,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampExpr:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L7:
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_stampExpr_3]
   mov qword ptr [rbp-48], rax
@@ -1443,7 +1443,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_macroArityMismatch:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt3
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt3
 .globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandLog
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandLog:
   push rbp
@@ -1545,7 +1545,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandLog:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt1
   .L79:
   call rt_trap_impossible
   .L80:
@@ -1565,7 +1565,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandLog:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt0
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt0
   .L76:
   jmp .L74
   .L73:
@@ -1814,7 +1814,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandExpr:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L87:
   mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
@@ -2186,7 +2186,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandCall:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L113:
   mov rax, [rbp-32]
   mov qword ptr [rbp-64], rax
@@ -2286,7 +2286,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandCall:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt1
   .L119:
   cmp qword ptr [rbp-160], 1
   jne .L121
@@ -2549,7 +2549,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandUserMacro:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnAt1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt1
   .L124:
   mov rdi, [rbp-40]
   call vuna_Base_x46_Data_x46_List_x46_length
@@ -2747,7 +2747,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandDecl:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L134:
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Compiler_x46_Loader_x46_Expand_x46_expandExpr_3]
   mov qword ptr [rbp-48], rax

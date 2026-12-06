@@ -907,7 +907,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_pluginTimedOutDiag:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagNoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_pluginTimedOutPath
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_pluginTimedOutPath:
   push rbp
@@ -941,7 +941,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_decodedDiags:
   mov qword ptr [rbp-16], rdi
   .L51:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_Codec_x46_decDiagnostics
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiagnostics
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1029,7 +1029,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_firstDiagOr:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagNoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagNoLoc
   .L57:
   cmp qword ptr [rbp-48], 1
   jne .L59
@@ -1094,7 +1094,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_missingBackendDiag:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_diagNoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagNoLoc
 .globl vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_splitNames_lam63
 vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_splitNames_lam63:
   push rbp

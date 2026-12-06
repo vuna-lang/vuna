@@ -191,8 +191,8 @@ let[@tail_mod_cons] rec v_insertReady = (fun (mc0 : int) (mc1 : int B_dData_dLis
 ))
 
 # 230 "Vuna/Ir/Analysis.vuna"
-let rec v_orderGroupsGo = (fun (fuel : int) (grpTbl : (int, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (revTbl : (int, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (indeg : (int, int) B_dContainer_dHashMap.t_HashMap) (ready : int B_dData_dList.t_List) (remaining : int) (acc : string B_dData_dList.t_List B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dDiagnostics_dCg.v_cgErr0 Base_dDiagnostics_dCg.C_CgErr_DependencyCycle) else (if (remaining = 0) then (Base_dDiag.C_Check_OkC ((B_dData_dList.v_reverse acc))) else (match ready with
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostics_dCg.v_cgErr0 Base_dDiagnostics_dCg.C_CgErr_DependencyCycle)
+let rec v_orderGroupsGo = (fun (fuel : int) (grpTbl : (int, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (revTbl : (int, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (indeg : (int, int) B_dContainer_dHashMap.t_HashMap) (ready : int B_dData_dList.t_List) (remaining : int) (acc : string B_dData_dList.t_List B_dData_dList.t_List) -> (if (fuel <= 0) then (Base_dErrorCatalog_dCodegen.v_cgErr0 Base_dErrorCatalog_dCodegen.C_CgError_DependencyCycle) else (if (remaining = 0) then (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse acc))) else (match ready with
+  | B_dData_dList.C_List_Nil -> (Base_dErrorCatalog_dCodegen.v_cgErr0 Base_dErrorCatalog_dCodegen.C_CgError_DependencyCycle)
   | B_dData_dList.C_List__x58__x58_ (dtb__51, dtb__52) -> (let deps = ((v_lookupDeps revTbl) dtb__51) in (let indeg2 = (((B_dData_dList.v_foldl (fun (acc2 : (int, int) B_dContainer_dHashMap.t_HashMap) (d : int) -> (((((B_dContainer_dHashMap.v_insert B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) d) (((v_lookupInt indeg) d) - 1)) acc2))) indeg) deps) in (let ready2 = (((B_dData_dList.v_foldl (fun (r : int B_dData_dList.t_List) (d : int) -> (if (((v_lookupInt indeg2) d) = 0) then ((v_insertReady d) r) else r))) dtb__52) deps) in (((((((v_orderGroupsGo (fuel - 1)) grpTbl) revTbl) indeg2) ready2) (remaining - 1)) (B_dData_dList.C_List__x58__x58_ (((v_lookupNames grpTbl) dtb__51), acc))))))
   | _ -> failwith "DT: impossible branch"
 ))))
@@ -205,7 +205,7 @@ let rec v_allCovered = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMa
 ))
 
 # 270 "Vuna/Ir/Analysis.vuna"
-let v_checkGroupsCover = (fun (groups : string B_dData_dList.t_List B_dData_dList.t_List) (names : string B_dData_dList.t_List) -> (let covered = (B_dContainer_dHashMap.v_ofNames ((B_dData_dList.v_concatMap (fun (g : string B_dData_dList.t_List) -> (Obj.magic g))) groups)) in (if ((v_allCovered covered) names) then (Base_dDiag.C_Check_OkC (groups)) else (Base_dDiag.v_icInternal "SCC grouping dropped definitions (DFS budget exhausted?)"))))
+let v_checkGroupsCover = (fun (groups : string B_dData_dList.t_List B_dData_dList.t_List) (names : string B_dData_dList.t_List) -> (let covered = (B_dContainer_dHashMap.v_ofNames ((B_dData_dList.v_concatMap (fun (g : string B_dData_dList.t_List) -> (Obj.magic g))) groups)) in (if ((v_allCovered covered) names) then (Base_dDiagnostic.C_Check_OkC (groups)) else (Base_dDiagnostic.v_icInternal "SCC grouping dropped definitions (DFS budget exhausted?)"))))
 
 # 284 "Vuna/Ir/Analysis.vuna"
 let v_groupNeedsRec = (fun (mc0 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
@@ -246,14 +246,14 @@ let[@tail_mod_cons] rec v_groupDefsOf = (fun (mc0 : Vuna_dIr_dModel.t_IrDef B_dD
 let rec v_assembleGroups = (fun (mc0 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__64, dtb__65) -> (let members = ((v_groupDefsOf mc1) dtb__64) in (let isRec = ((v_groupNeedsRec mc0) dtb__64) in (let checked = (if isRec then (match (v_firstBadRecursiveValue members) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (Obj.magic (match ((v_findDefByName dtb__66) members) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (Obj.magic ((((Base_dDiagnostics_dCg.v_cgErrDefAt (Vuna_dIr_dModel.v_irDefSpan dtb__67)) dtb__66) (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__66))) (((dtp_arrayInsertAt [||]) 0) dtb__66)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic ((Base_dDiagnostics_dCg.v_cgErr1 (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__66))) dtb__66))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (Obj.magic ((((Base_dErrorCatalog_dCodegen.v_cgErrDefAt (Vuna_dIr_dModel.v_irDefSpan dtb__67)) dtb__66) (Base_dErrorCatalog_dCodegen.C_CgError_RecursiveValueDefinition (dtb__66))) (((dtp_arrayInsertAt [||]) 0) dtb__66)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic ((Base_dErrorCatalog_dCodegen.v_cgErr1 (Base_dErrorCatalog_dCodegen.C_CgError_RecursiveValueDefinition (dtb__66))) dtb__66))
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ({ Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = true; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = members }))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC ({ Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = true; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = members }))
   | _ -> failwith "DT: impossible branch"
-) else (Base_dDiag.C_Check_OkC ({ Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = false; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = members }))) in ((Base_dCommon.v_bind checked) (fun (grp : Vuna_dIr_dModel.t_IrGroup) -> ((Base_dCommon.v_bind (((v_assembleGroups mc0) mc1) dtb__65)) (fun (tail : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail)))))))))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+) else (Base_dDiagnostic.C_Check_OkC ({ Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = false; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = members }))) in ((Base_dCommon.v_bind checked) (fun (grp : Vuna_dIr_dModel.t_IrGroup) -> ((Base_dCommon.v_bind (((v_assembleGroups mc0) mc1) dtb__65)) (fun (tail : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail)))))))))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -451,8 +451,8 @@ let v_irFloatLitsOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_
 
 # 555 "Vuna/Ir/Analysis.vuna"
 let rec v_checkUniqueDefNamesGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__244, dtb__245) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__244) mc1) then (Base_dDiag.v_icInternal (String.concat "" ["duplicate runtime definition name in IR: `"; dtb__244; "`"])) else ((v_checkUniqueDefNamesGo dtb__245) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__244) true) mc1)))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List__x58__x58_ (dtb__244, dtb__245) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__244) mc1) then (Base_dDiagnostic.v_icInternal (String.concat "" ["duplicate runtime definition name in IR: `"; dtb__244; "`"])) else ((v_checkUniqueDefNamesGo dtb__245) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__244) true) mc1)))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -469,18 +469,18 @@ let rec v_firstBadRecName = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (str
 # 576 "Vuna/Ir/Analysis.vuna"
 let rec v_assembleGo = (fun (mc0 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List B_dData_dList.t_List) (mc2 : (string) -> bool) (mc3 : (string) -> Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__248, dtb__249) -> (let isRec = ((v_groupNeedsRec mc0) dtb__248) in (let checked = (if isRec then (match ((v_firstBadRecName dtb__248) mc2) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__250) -> (Obj.magic ((((Base_dDiagnostics_dCg.v_cgErrDefAt (mc3 dtb__250)) dtb__250) (Base_dDiagnostics_dCg.C_CgErr_RecursiveValueDefinition (dtb__250))) (((dtp_arrayInsertAt [||]) 0) dtb__250)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__250) -> (Obj.magic ((((Base_dErrorCatalog_dCodegen.v_cgErrDefAt (mc3 dtb__250)) dtb__250) (Base_dErrorCatalog_dCodegen.C_CgError_RecursiveValueDefinition (dtb__250))) (((dtp_arrayInsertAt [||]) 0) dtb__250)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))
   | _ -> failwith "DT: impossible branch"
-) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))) in ((Base_dCommon.v_bind checked) (fun (grp : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCommon.v_bind ((((v_assembleGo mc0) dtb__249) mc2) mc3)) (fun (tail : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail))))))))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__248 }))) in ((Base_dCommon.v_bind checked) (fun (grp : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) -> ((Base_dCommon.v_bind ((((v_assembleGo mc0) dtb__249) mc2) mc3)) (fun (tail : (bool, string B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (grp, tail))))))))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 572 "Vuna/Ir/Analysis.vuna"
-let v_groupNamesGo = (fun (mc0 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List B_dData_dList.t_List Base_dDiag.t_Check) (mc3 : (string) -> bool) (mc4 : (string) -> Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) -> (match mc2 with
-  | Base_dDiag.C_Check_OkC (dtb__251) -> ((((v_assembleGo mc0) dtb__251) mc3) mc4)
-  | Base_dDiag.C_Check_ErrC (dtb__252) -> (Base_dDiag.C_Check_ErrC (dtb__252))
+let v_groupNamesGo = (fun (mc0 : (string, string B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc1 : string B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List B_dData_dList.t_List Base_dDiagnostic.t_Check) (mc3 : (string) -> bool) (mc4 : (string) -> Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) -> (match mc2 with
+  | Base_dDiagnostic.C_Check_OkC (dtb__251) -> ((((v_assembleGo mc0) dtb__251) mc3) mc4)
+  | Base_dDiagnostic.C_Check_ErrC (dtb__252) -> (Base_dDiagnostic.C_Check_ErrC (dtb__252))
   | _ -> failwith "DT: impossible branch"
 ))
 

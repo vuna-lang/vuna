@@ -1689,7 +1689,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_convEc:
   mov rax, [rdx+48]
   mov qword ptr [rbp-1008], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_hasPrimaryLabel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_hasPrimaryLabel
   test rax, rax
   je .L48
   mov rax, [rbp-968]
@@ -1741,7 +1741,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_convEc:
   mov qword ptr [rbp-1096], rax
   mov rdi, [rbp-1088]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withLabel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withLabel
   .L49:
   mov qword ptr [rbp-1104], rax
   call rt_alloc32
@@ -1776,7 +1776,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_convEc:
   mov rax, [rdx+48]
   mov qword ptr [rbp-1152], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_hasPrimaryLabel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_hasPrimaryLabel
   test rax, rax
   je .L54
   mov rax, [rbp-968]
@@ -1828,7 +1828,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_convEc:
   mov qword ptr [rbp-1240], rax
   mov rdi, [rbp-1232]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withLabel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withLabel
   .L55:
   mov qword ptr [rbp-1248], rax
   call rt_alloc32
@@ -4069,7 +4069,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_collectSigsInto:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L226:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], rax
@@ -4304,7 +4304,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_collectSigOne:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L239:
   mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_String]
   mov rsi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
@@ -4340,7 +4340,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_collectSigOne:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L241:
   mov rax, [rbp-16]
   mov qword ptr [rbp-176], rax
@@ -6435,7 +6435,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_defaultOrOver:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L407:
   jmp .L405
   .L404:
@@ -6468,7 +6468,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_defaultOrOver:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L405:
   mov rsp, rbp
   pop rbp
@@ -6571,7 +6571,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_resolveOverCtorGo:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L414:
   jmp .L412
   .L411:
@@ -6604,7 +6604,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_resolveOverCtorGo:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2
   .L412:
   jmp .L410
   .L409:
@@ -14510,7 +14510,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_rigForLinearDomain:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L992:
   cmp qword ptr [rbp-64], 0
   jne .L994
@@ -14561,7 +14561,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_rigForLinearDomain:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1
   .L999:
   jmp .L997
   .L996:

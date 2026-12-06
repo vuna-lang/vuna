@@ -501,7 +501,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_withImportSite:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withFallbackSpan
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withFallbackSpan
   .L48:
   mov rsp, rbp
   pop rbp
@@ -866,14 +866,14 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_checkImportAliasSyntax:
   mov qword ptr [rbp-128], 0
   mov rsi, rax
   mov qword ptr [rbp-136], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnNoLoc1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc1
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-104]
   mov qword ptr [rbp-104], 0
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_onErrDiag
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_onErrDiag
   .L71:
   call rt_trap_impossible
   .L72:
@@ -1778,7 +1778,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_missingModule:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
 .globl vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_entriesByName
 vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_entriesByName:
   push rbp
@@ -3257,7 +3257,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_unifyEntryPairs:
   mov rcx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnNoLoc3
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc3
   .L245:
   jmp .L243
   .L242:
@@ -3269,7 +3269,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_unifyEntryPairs:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L246:
   call rt_trap_impossible
   .L247:
@@ -4022,7 +4022,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_withImporterSpan:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withFallbackSpan
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withFallbackSpan
   .L288:
   mov rsp, rbp
   pop rbp
@@ -4181,11 +4181,11 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_findModuleFile_lam290:
   mov rdi, [rbp-200]
   mov rsi, [rbp-208]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Rn_x46_rnNoLoc2
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnNoLoc2
   mov qword ptr [rbp-248], rax
   mov rdi, [rbp-144]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_onErrDiag
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_onErrDiag
   .L294:
   jmp .L292
   .L291:
@@ -4247,11 +4247,11 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_findModuleFile_lam290:
   mov rdi, [rbp-320]
   mov rsi, [rbp-328]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Loader_x46_ldErr2
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Load_x46_ldErr2
   mov qword ptr [rbp-344], rax
   mov rdi, [rbp-288]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_onErrDiag
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_onErrDiag
   jmp .L300
   .L299:
   mov rax, [rbp-256]
@@ -4304,11 +4304,11 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_findModuleFile_lam290:
   mov rdi, [rbp-408]
   mov rsi, [rbp-416]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Loader_x46_ldErr2
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Load_x46_ldErr2
   mov qword ptr [rbp-432], rax
   mov rdi, [rbp-376]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_onErrDiag
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_onErrDiag
   .L300:
   jmp .L298
   .L297:

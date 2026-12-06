@@ -2094,7 +2094,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadManifestAt_lam7
   mov rdi, [rbp-72]
   mov rsi, [rbp-104]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgPath1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath1
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
@@ -3066,13 +3066,13 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_provenanceDiagnosti
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-112]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgMsg
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-80]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_withAbsent
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withAbsent
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyProvenanceEff_lam175
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyProvenanceEff_lam175:
   push rbp
@@ -3837,7 +3837,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyIdentityEff_l
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-144]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgNoLoc
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc
   mov qword ptr [rbp-208], rax
   call rt_alloc32
   mov qword ptr [rbp-216], rax
@@ -4333,7 +4333,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_verifyPathHashEff_l
   mov qword ptr [rbp-248], rax
   mov rdi, [rbp-192]
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgNoLoc
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc
   mov qword ptr [rbp-256], rax
   call rt_alloc32
   mov qword ptr [rbp-264], rax
@@ -6084,7 +6084,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadStoreDependency
   mov qword ptr [rbp-144], 0
   mov rsi, rax
   mov qword ptr [rbp-152], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgNoLoc1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc1
   mov qword ptr [rbp-160], rax
   call rt_alloc32
   mov qword ptr [rbp-168], rax
@@ -6407,7 +6407,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadStoreDependency
   mov qword ptr [rbp-176], 0
   mov rsi, rax
   mov qword ptr [rbp-184], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgNoLoc1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc1
   mov qword ptr [rbp-192], rax
   call rt_alloc32
   mov qword ptr [rbp-200], rax
@@ -6602,7 +6602,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadStoreDependency
   mov qword ptr [rbp-104], 0
   mov rsi, rax
   mov qword ptr [rbp-112], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgNoLoc1
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc1
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rbp-128], rax
@@ -7421,7 +7421,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadDependencyList:
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   mov qword ptr [rbp-88], rax
   call rt_alloc32
   mov qword ptr [rbp-96], rax
@@ -9516,7 +9516,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadPackageWalk_lam
   mov qword ptr [rbp-160], 0
   mov rsi, rax
   mov qword ptr [rbp-176], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgPath0
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgPath0
   mov qword ptr [rbp-184], rax
   call rt_alloc32
   mov qword ptr [rbp-192], rax
@@ -9681,7 +9681,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadPackageWalk_lam
   mov qword ptr [rbp-368], rax
   mov rdi, rax
   mov qword ptr [rbp-368], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgInvalid
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgInvalid
   mov qword ptr [rbp-376], rax
   call rt_alloc32
   mov qword ptr [rbp-384], rax
@@ -9920,7 +9920,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadPackageWalk_lam
   mov qword ptr [rbp-160], rax
   mov rdi, rax
   mov qword ptr [rbp-160], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgInvalid
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgInvalid
   mov qword ptr [rbp-168], rax
   call rt_alloc32
   mov qword ptr [rbp-176], rax
@@ -10188,7 +10188,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadPackageWalk:
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   mov qword ptr [rbp-88], rax
   call rt_alloc32
   mov qword ptr [rbp-96], rax
@@ -10225,7 +10225,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_loadPackageWalk:
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   mov qword ptr [rbp-112], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgInvalid
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgInvalid
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rbp-128], rax
@@ -10563,7 +10563,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_checkUniqueNamesGo:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgNoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc
   .L465:
   call rt_trap_impossible
   .L466:
@@ -11335,7 +11335,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_baseNotFound:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Pkg_x46_pkgNoLoc1
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Package_x46_pkgNoLoc1
 .globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_firstExistingBase_lam509
 vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Pkg_x46_firstExistingBase_lam509:
   push rbp

@@ -2645,7 +2645,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_mismatchAt:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcTypeMismatchNoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc
 .globl vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_metaCreatedDepth
 vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_metaCreatedDepth:
   push rbp
@@ -2719,7 +2719,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_metaCreatedDepth:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L350:
   call rt_trap_impossible
   .L351:
@@ -5799,7 +5799,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaEmptyStore:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L548:
   mov rax, [rbp-88]
   mov qword ptr [rbp-200], rax
@@ -5858,7 +5858,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaEmptyStore:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L551:
   .L549:
   jmp .L545
@@ -6627,7 +6627,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convNatNeutral:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L599:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -7218,7 +7218,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L627:
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
@@ -7992,7 +7992,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convBothFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L638:
   mov rax, [rbp-48]
   mov qword ptr [rbp-72], rax
@@ -11008,7 +11008,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_etaLeftFuel:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L877:
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
@@ -11152,7 +11152,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_etaRightFuel:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L880:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -11307,7 +11307,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convNeutralFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L883:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
@@ -11645,7 +11645,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convSpinesFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L902:
   mov rax, rbx
   sub rax, 1
@@ -11736,7 +11736,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convSpinesFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L905:
   mov rdi, r12
   mov rsi, [rbp-64]
@@ -11769,7 +11769,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convSpinesFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L911:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -11797,7 +11797,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convSpinesFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L913:
   mov rdi, r12
   mov rsi, [rbp-64]
@@ -11927,7 +11927,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convValueListsFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L920:
   mov rax, rbx
   sub rax, 1
@@ -12005,7 +12005,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convValueListsFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L923:
   call rt_alloc16
   mov qword ptr [rbp-216], rax
@@ -12019,7 +12019,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convValueListsFuel:
   mov rdi, [rbp-224]
   mov qword ptr [rbp-224], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-240], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -12054,7 +12054,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convValueListsFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L929:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
@@ -12082,7 +12082,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convValueListsFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L931:
   call rt_alloc16
   mov qword ptr [rbp-304], rax
@@ -12096,7 +12096,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convValueListsFuel:
   mov rdi, [rbp-312]
   mov qword ptr [rbp-312], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -12182,7 +12182,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L938:
   mov rax, [rbp-88]
   mov qword ptr [rbp-144], rax
@@ -12336,7 +12336,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L943:
   jmp .L941
   .L940:
@@ -12390,7 +12390,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr2NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2NoLoc
   .L941:
   .L939:
   jmp .L937
@@ -12405,7 +12405,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L948:
   call rt_alloc16
   mov qword ptr [rbp-480], rax
@@ -12419,7 +12419,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   mov rdi, [rbp-488]
   mov qword ptr [rbp-488], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-504], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -12454,7 +12454,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L954:
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
@@ -12482,7 +12482,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L956:
   call rt_alloc16
   mov qword ptr [rbp-568], rax
@@ -12496,7 +12496,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   mov rdi, [rbp-576]
   mov qword ptr [rbp-576], 0
   mov rsi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcMsg
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-592], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -12613,7 +12613,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convCasePairFuel:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L959:
   mov rax, rbx
   sub rax, 1
@@ -12716,7 +12716,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convOneAltFuel:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L963:
   mov rax, [rbp-56]
   mov qword ptr [rbp-80], rax
@@ -12933,7 +12933,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_convBranchFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L966:
   mov rdi, [rbp-56]
   mov rsi, [rbp-64]
@@ -14852,7 +14852,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L1061:
   mov rax, [rbp-64]
   mov qword ptr [rbp-80], rax
@@ -15395,7 +15395,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1077:
   .L1075:
   jmp .L1073
@@ -15435,7 +15435,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1078:
   cmp r12, 1
   jne .L1080
@@ -15480,7 +15480,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1080:
   cmp r12, 2
   jne .L1082
@@ -15521,7 +15521,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1082:
   cmp r12, 5
   jne .L1084
@@ -15560,7 +15560,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1084:
   cmp r12, 6
   jne .L1086
@@ -15599,7 +15599,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1086:
   cmp r12, 7
   jne .L1088
@@ -15638,7 +15638,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1088:
   cmp r12, 8
   jne .L1090
@@ -15683,7 +15683,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1090:
   cmp r12, 9
   jne .L1092
@@ -15720,7 +15720,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1092:
   cmp r12, 14
   jne .L1094
@@ -15757,7 +15757,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1094:
   cmp r12, 10
   jne .L1096
@@ -15794,7 +15794,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1096:
   cmp r12, 11
   jne .L1098
@@ -15831,7 +15831,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1098:
   cmp r12, 12
   jne .L1100
@@ -15872,7 +15872,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1100:
   cmp r12, 13
   jne .L1102
@@ -15909,7 +15909,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHoLegacyFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1102:
   call rt_trap_impossible
   .L1103:
@@ -16051,7 +16051,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHeadLegacyFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L1105:
   mov rdi, [rbp-80]
   call vuna_Base_x46_Data_x46_List_x46_lengthInt
@@ -16227,7 +16227,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaHeadLegacyFuel:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
 .globl vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaPattern
 vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaPattern:
   push rbx
@@ -16263,7 +16263,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaPattern:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L1111:
   mov rdi, [rbp-56]
   call vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_patternSpineOf
@@ -16430,7 +16430,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaPattern:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1123:
   mov rdi, [rbp-200]
   mov rsi, r12
@@ -16530,7 +16530,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaPattern:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Tc_x46_tcErr1NoLoc
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc
   .L1126:
   .L1124:
   jmp .L1120
@@ -16671,7 +16671,7 @@ vuna_Vuna_x46_Compiler_x46_Core_x46_Conv_x46_solveMetaFuel:
   pop r13
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   .L1128:
   mov rax, [rbp-32]
   mov qword ptr [rbp-80], rax

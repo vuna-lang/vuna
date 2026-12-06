@@ -54,16 +54,16 @@ let rec v_metaSpanOf = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Core_dTerm.t_Value) 
 
 # 126 "Vuna/Compiler/Elab/Meta.vuna"
 let v_convEc = (fun (ec : Elab_dTypes.t_Ec) (depth : int) (expected : Core_dTerm.t_Value) (actual : Core_dTerm.t_Value) -> (match (((((Core_dConv.v_conv (Elab_dTypes.v_ecDefTbl ec)) (Elab_dTypes.v_ecSolsP ec)) depth) expected) actual) with
-  | Base_dDiag.C_Check_ErrC (dtb__18) -> (match ((v_metaSpanOf ec) actual) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__19) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withFallbackSpan dtb__19) dtb__18)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__18) -> (match ((v_metaSpanOf ec) actual) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__19) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withFallbackSpan dtb__19) dtb__18)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match ((v_metaSpanOf ec) expected) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__20) -> (Base_dDiag.C_Check_ErrC (((Base_dDiag.v_withFallbackSpan dtb__20) dtb__18)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_ErrC (dtb__18))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__20) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withFallbackSpan dtb__20) dtb__18)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_ErrC (dtb__18))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiag.C_Check_OkC (dtb__21) -> (Base_dDiag.C_Check_OkC (((Elab_dTypes.v_ecPutSols ec) (Core_dTerm.v_solsList dtb__21))))
+  | Base_dDiagnostic.C_Check_OkC (dtb__21) -> (Base_dDiagnostic.C_Check_OkC (((Elab_dTypes.v_ecPutSols ec) (Core_dTerm.v_solsList dtb__21))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -197,18 +197,18 @@ let rec v_collectSigsInto = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_H
   | Frontend_dAst.C_Decl_DSig (dtb__137, dtb__138, dtb__139, dtb__140) -> ((((((((((v_collectSigOne mc0) mc1) mc2) mc3) mc4) dtb__137) dtb__138) dtb__139) (Frontend_dAst.v_nodeRefSpan dtb__140)) dtb__136)
   | Frontend_dAst.C_Decl_DAxiom (dtb__141, dtb__142, dtb__143) -> ((((((((((v_collectSigOne mc0) mc1) mc2) mc3) mc4) dtb__141) B_dData_dList.C_List_Nil) dtb__142) (Frontend_dAst.v_nodeRefSpan dtb__143)) dtb__136)
   | Frontend_dAst.C_Decl_DExtern (dtb__144, dtb__145, dtb__146, dtb__147) -> ((((((((((v_collectSigOne mc0) mc1) mc2) mc3) mc4) dtb__144) B_dData_dList.C_List_Nil) dtb__146) (Frontend_dAst.v_nodeRefSpan dtb__147)) dtb__136)
-  | Frontend_dAst.C_Decl_DFun (dtb__148, dtb__149, dtb__150, dtb__151) -> (if (Elab_dPrelude.v_redeclareBannedName dtb__148) then (((Base_dDiagnostics_dTc.v_tcErr1 (Frontend_dAst.v_nodeRefSpan dtb__151)) (Base_dDiagnostics_dTc.C_TcErr_CannotRedefineBuiltin (dtb__148))) dtb__148) else ((((((v_collectSigsInto mc0) mc1) mc2) mc3) mc4) dtb__136))
+  | Frontend_dAst.C_Decl_DFun (dtb__148, dtb__149, dtb__150, dtb__151) -> (if (Elab_dPrelude.v_redeclareBannedName dtb__148) then (((Base_dErrorCatalog_dElab.v_tcErr1 (Frontend_dAst.v_nodeRefSpan dtb__151)) (Base_dErrorCatalog_dElab.C_TcError_CannotRedefineBuiltin (dtb__148))) dtb__148) else ((((((v_collectSigsInto mc0) mc1) mc2) mc3) mc4) dtb__136))
   | Frontend_dAst.C_Decl_DData (dtb__152, dtb__153, dtb__154, dtb__155, dtb__156, dtb__157, dtb__158, dtb__159, dtb__160, dtb__161) -> ((((((v_collectSigsInto mc0) mc1) mc2) mc3) mc4) dtb__136)
   | Frontend_dAst.C_Decl_DRecord (dtb__162, dtb__163, dtb__164, dtb__165, dtb__166, dtb__167, dtb__168) -> ((((((v_collectSigsInto mc0) mc1) mc2) mc3) mc4) dtb__136)
   | Frontend_dAst.C_Decl_DClass (dtb__169, dtb__170, dtb__171, dtb__172, dtb__173) -> ((((((v_collectSigsInto mc0) mc1) mc2) mc3) mc4) dtb__136)
   | Frontend_dAst.C_Decl_DInstance (dtb__174, dtb__175, dtb__176, dtb__177) -> ((((((v_collectSigsInto mc0) mc1) mc2) mc3) mc4) dtb__136)
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((B_dData_dList.v_reverse mc4)))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc4)))
   | _ -> failwith "DT: impossible branch"
 ))
 # 300 "Vuna/Compiler/Elab/Meta.vuna"
-and v_collectSigOne = (fun (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (paramKinds : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (seen : (string, bool) B_dContainer_dHashMap.t_HashMap) (acc : (string, Frontend_dAst.t_Expr B_dData_dList.t_List, Frontend_dAst.t_Expr, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (name : string) (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dLoc.t_Span) (rest : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (if (Elab_dPrelude.v_redeclareBannedName name) then (((Base_dDiagnostics_dTc.v_tcErr1 sp) (Base_dDiagnostics_dTc.C_TcErr_CannotRedefineBuiltin (name))) name) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) seen) then (((Base_dDiagnostics_dTc.v_tcErr1 sp) (Base_dDiagnostics_dTc.C_TcErr_DuplicateSignature (name))) name) else ((((((v_collectSigsInto banned) preludeBanned) paramKinds) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) true) seen)) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple4_t4_u0 = name; B_dData_dTuple.f_Tuple4_t4_u1 = ctx; B_dData_dTuple.f_Tuple4_t4_u2 = (((((((Elab_dSig.v_quantifyTopSigCtxCachedKinds (Elab_dSig.v_modulePrefixOf name)) banned) preludeBanned) paramKinds) ctx) ty) sp); B_dData_dTuple.f_Tuple4_t4_u3 = sp }, acc))) rest))))
+and v_collectSigOne = (fun (banned : (string, bool) B_dContainer_dHashMap.t_HashMap) (preludeBanned : (string, bool) B_dContainer_dHashMap.t_HashMap) (paramKinds : (string, Frontend_dAst.t_Expr B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (seen : (string, bool) B_dContainer_dHashMap.t_HashMap) (acc : (string, Frontend_dAst.t_Expr B_dData_dList.t_List, Frontend_dAst.t_Expr, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple4 B_dData_dList.t_List) (name : string) (ctx : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dLoc.t_Span) (rest : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (if (Elab_dPrelude.v_redeclareBannedName name) then (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_CannotRedefineBuiltin (name))) name) else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) seen) then (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_DuplicateSignature (name))) name) else ((((((v_collectSigsInto banned) preludeBanned) paramKinds) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) true) seen)) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple4_t4_u0 = name; B_dData_dTuple.f_Tuple4_t4_u1 = ctx; B_dData_dTuple.f_Tuple4_t4_u2 = (((((((Elab_dSig.v_quantifyTopSigCtxCachedKinds (Elab_dSig.v_modulePrefixOf name)) banned) preludeBanned) paramKinds) ctx) ty) sp); B_dData_dTuple.f_Tuple4_t4_u3 = sp }, acc))) rest))))
 
 # 259 "Vuna/Compiler/Elab/Meta.vuna"
 let v_collectSigs = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (let defined = (Elab_dSig.v_definedNames decls) in (let banned = (Elab_dSig.v_qualifiedBannedTbl defined) in (let preludeBanned = (Elab_dSig.v_topQuantBanned B_dData_dList.C_List_Nil) in ((((((v_collectSigsInto banned) preludeBanned) (Elab_dSig.v_dataParamKindTbl decls)) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) B_dData_dList.C_List_Nil)) B_dData_dList.C_List_Nil) decls)))))
@@ -400,20 +400,20 @@ let v_candidatesInFamily = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : string B_dData_d
 # 543 "Vuna/Compiler/Elab/Meta.vuna"
 let v_defaultOrOver = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : string) (mc3 : string B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__333, dtb__334) -> (match dtb__334 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (dtb__333))
-  | _ -> ((((Base_dDiagnostics_dTc.v_tcErr2 mc1) (Base_dDiagnostics_dTc.C_TcErr_AmbiguousCtor (mc2, (v_overCandidatesText mc3)))) mc2) (v_overCandidatesText mc3))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (dtb__333))
+  | _ -> ((((Base_dErrorCatalog_dElab.v_tcErr2 mc1) (Base_dErrorCatalog_dElab.C_TcError_AmbiguousCtor (mc2, (v_overCandidatesText mc3)))) mc2) (v_overCandidatesText mc3))
 )
-  | _ -> ((((Base_dDiagnostics_dTc.v_tcErr2 mc1) (Base_dDiagnostics_dTc.C_TcErr_AmbiguousCtor (mc2, (v_overCandidatesText mc3)))) mc2) (v_overCandidatesText mc3))
+  | _ -> ((((Base_dErrorCatalog_dElab.v_tcErr2 mc1) (Base_dErrorCatalog_dElab.C_TcError_AmbiguousCtor (mc2, (v_overCandidatesText mc3)))) mc2) (v_overCandidatesText mc3))
 ))
 
 # 527 "Vuna/Compiler/Elab/Meta.vuna"
 let v_resolveOverCtorGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : string B_dData_dMaybe.t_Maybe) (mc3 : string) (mc4 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__335) -> (let nd_uscrut7 = (((v_candidatesInFamily mc0) (B_dData_dMaybe.C_Maybe_Just (dtb__335))) mc4) in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__336, dtb__337) -> (match dtb__337 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (dtb__336))
-  | _ -> ((((Base_dDiagnostics_dTc.v_tcErr2 mc1) (Base_dDiagnostics_dTc.C_TcErr_AmbiguousCtor (mc3, (v_overCandidatesText mc4)))) mc3) (v_overCandidatesText mc4))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (dtb__336))
+  | _ -> ((((Base_dErrorCatalog_dElab.v_tcErr2 mc1) (Base_dErrorCatalog_dElab.C_TcError_AmbiguousCtor (mc3, (v_overCandidatesText mc4)))) mc3) (v_overCandidatesText mc4))
 )
-  | _ -> ((((Base_dDiagnostics_dTc.v_tcErr2 mc1) (Base_dDiagnostics_dTc.C_TcErr_AmbiguousCtor (mc3, (v_overCandidatesText mc4)))) mc3) (v_overCandidatesText mc4))
+  | _ -> ((((Base_dErrorCatalog_dElab.v_tcErr2 mc1) (Base_dErrorCatalog_dElab.C_TcError_AmbiguousCtor (mc3, (v_overCandidatesText mc4)))) mc3) (v_overCandidatesText mc4))
 ))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_defaultOrOver mc0) mc1) mc3) mc4)
   | _ -> failwith "DT: impossible branch"
@@ -1001,11 +1001,11 @@ let v_linFunArgs = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (mat
 
 # 1434 "Vuna/Compiler/Elab/Meta.vuna"
 let v_rigForLinearDomain = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (name : string) (rig : Core_dTerm.t_Rig) (dom : Core_dTerm.t_Value) -> (match ((v_linearContainmentOf ec) dom) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__660) -> (((Base_dDiagnostics_dTc.v_tcErr1 sp) (Base_dDiagnostics_dTc.C_TcErr_LinearInNonLinearType (dtb__660))) dtb__660)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__660) -> (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_LinearInNonLinearType (dtb__660))) dtb__660)
   | B_dData_dMaybe.C_Maybe_Nothing -> (if ((v_isLinearType ec) dom) then (match rig with
-  | Core_dTerm.C_Rig_Rig1 -> (Base_dDiag.C_Check_OkC (Core_dTerm.C_Rig_Rig1))
-  | _ -> (((Base_dDiagnostics_dTc.v_tcErr1 sp) (Base_dDiagnostics_dTc.C_TcErr_LinearValueNeedsLinearBinder (name))) name)
-) else (Base_dDiag.C_Check_OkC (rig)))
+  | Core_dTerm.C_Rig_Rig1 -> (Base_dDiagnostic.C_Check_OkC (Core_dTerm.C_Rig_Rig1))
+  | _ -> (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_LinearValueNeedsLinearBinder (name))) name)
+) else (Base_dDiagnostic.C_Check_OkC (rig)))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -1179,15 +1179,15 @@ let v_isImplicitDomain = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) 
 ))))
 
 # 49 "Vuna/Compiler/Elab/Meta.vuna"
-let rec v_instantiateNullaryCtorFuel = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec })) else (let nd_uscrut4 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut4 with
+let rec v_instantiateNullaryCtorFuel = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec })) else (let nd_uscrut4 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut4 with
   | Core_dTerm.C_Value_VPi (dtb__827, dtb__828, dtb__829, dtb__830, dtb__831) -> (if dtb__828 then (if (((v_isImplicitDomain ctx) ec) dtb__830) then (match ((Elab_dTypes.v_newMeta ctx) ec) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__832; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__833 } -> ((Base_dCommon.v_bind ((((v_instantiateNullaryCtorFuel (fuel - 1)) dtb__833) ctx) ((Core_dEval.v_applyClosure dtb__831) ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) dtb__832)))) (fun (p : (Core_dTerm.t_Value, Core_dTerm.t_Term B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match p with
-  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__834; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__835; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__836 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = dtb__834; B_dData_dTuple.f_Tuple3_t3_u1 = (B_dData_dList.C_List__x58__x58_ (dtb__832, dtb__835)); B_dData_dTuple.f_Tuple3_t3_u2 = dtb__836 }))
+  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__834; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__835; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__836 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = dtb__834; B_dData_dTuple.f_Tuple3_t3_u1 = (B_dData_dList.C_List__x58__x58_ (dtb__832, dtb__835)); B_dData_dTuple.f_Tuple3_t3_u2 = dtb__836 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
-) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec }))) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec })))
-  | _ -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
+) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec }))) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec })))
+  | _ -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = v; B_dData_dTuple.f_Tuple3_t3_u1 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
 ))))
 
 # 46 "Vuna/Compiler/Elab/Meta.vuna"
@@ -1221,7 +1221,7 @@ let v_isSortVal = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (matc
 # 516 "Vuna/Compiler/Elab/Meta.vuna"
 let v_resolveOverCtor = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) (mc3 : string) (mc4 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__844) -> (if ((v_isSortVal mc0) dtb__844) then (match (((v_dualFamilyOf mc0) mc3) mc4) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__845) -> (Base_dDiag.C_Check_OkC (dtb__845))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__845) -> (Base_dDiagnostic.C_Check_OkC (dtb__845))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_resolveOverCtorGo mc0) mc1) ((v_expectedFamilyOf mc0) dtb__844)) mc3) mc4)
   | _ -> failwith "DT: impossible branch"
 ) else (((((v_resolveOverCtorGo mc0) mc1) ((v_expectedFamilyOf mc0) dtb__844)) mc3) mc4))
@@ -1278,15 +1278,15 @@ let v_ctorRefTermEc = (fun (ec : Elab_dTypes.t_Ec) (name : string) -> ((v_ctorRe
 
 # 97 "Vuna/Compiler/Elab/Meta.vuna"
 let v_inferCtorRef = (fun (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (name : string) (tyTerm : Core_dTerm.t_Term) -> (match ((v_dtCtorLookupEc ec) name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__858) -> (if (Base_dIntrinsics.v_isBoolCanonical (Elab_dTypes.v_dtCtorFamily dtb__858)) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (v_boolCtorTerm (Elab_dTypes.v_dtCtorName dtb__858)); B_dData_dTuple.f_Tuple3_t3_u1 = Elab_dPrelude.v_boolTyValue; B_dData_dTuple.f_Tuple3_t3_u2 = ec })) else (let ctorTy = ((Core_dEval.v_eval B_dData_dList.C_List_Nil) tyTerm) in (if ((v_hasNoExplicitPi ec) ctorTy) then (let nd_uscrut7 = (((v_instantiateNullaryCtor ec) ctx) ctorTy) in (match nd_uscrut7 with
-  | Base_dDiag.C_Check_ErrC (dtb__859) -> (Base_dDiag.C_Check_ErrC (dtb__859))
-  | Base_dDiag.C_Check_OkC (dtb__860) -> (match dtb__860 with
-  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__861; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__862; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__863 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_nullaryCtorTerm dtb__858) dtb__862); B_dData_dTuple.f_Tuple3_t3_u1 = dtb__861; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__863 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__858) -> (if (Base_dIntrinsics.v_isBoolCanonical (Elab_dTypes.v_dtCtorFamily dtb__858)) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (v_boolCtorTerm (Elab_dTypes.v_dtCtorName dtb__858)); B_dData_dTuple.f_Tuple3_t3_u1 = Elab_dPrelude.v_boolTyValue; B_dData_dTuple.f_Tuple3_t3_u2 = ec })) else (let ctorTy = ((Core_dEval.v_eval B_dData_dList.C_List_Nil) tyTerm) in (if ((v_hasNoExplicitPi ec) ctorTy) then (let nd_uscrut7 = (((v_instantiateNullaryCtor ec) ctx) ctorTy) in (match nd_uscrut7 with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__859) -> (Base_dDiagnostic.C_Check_ErrC (dtb__859))
+  | Base_dDiagnostic.C_Check_OkC (dtb__860) -> (match dtb__860 with
+  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__861; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__862; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__863 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_nullaryCtorTerm dtb__858) dtb__862); B_dData_dTuple.f_Tuple3_t3_u1 = dtb__861; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__863 }))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
-)) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_ctorRefTermEc ec) name); B_dData_dTuple.f_Tuple3_t3_u1 = ctorTy; B_dData_dTuple.f_Tuple3_t3_u2 = ec })))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_ctorRefTermEc ec) name); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval B_dData_dList.C_List_Nil) tyTerm); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
+)) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_ctorRefTermEc ec) name); B_dData_dTuple.f_Tuple3_t3_u1 = ctorTy; B_dData_dTuple.f_Tuple3_t3_u2 = ec })))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_ctorRefTermEc ec) name); B_dData_dTuple.f_Tuple3_t3_u1 = ((Core_dEval.v_eval B_dData_dList.C_List_Nil) tyTerm); B_dData_dTuple.f_Tuple3_t3_u2 = ec }))
   | _ -> failwith "DT: impossible branch"
 ))
 

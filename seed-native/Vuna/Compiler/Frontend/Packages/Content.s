@@ -1540,7 +1540,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_collectDirFiles
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   mov qword ptr [rbp-56], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
@@ -2340,7 +2340,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_collectNames:
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   mov qword ptr [rbp-104], rax
   call rt_alloc32
   mov qword ptr [rbp-112], rax
@@ -3284,7 +3284,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Packages_x46_Content_x46_walkName:
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   mov qword ptr [rbp-64], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icFuel
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax

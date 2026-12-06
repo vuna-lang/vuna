@@ -2422,7 +2422,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_knownModuleOrErr:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L116:
   mov rsp, rbp
   pop rbp
@@ -2517,7 +2517,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_splitDataOwnerOf:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L120:
   call rt_trap_impossible
   .L121:
@@ -2650,7 +2650,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Owner_x46_splitDefOwnerOf:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L135:
   .L133:
   jmp .L131

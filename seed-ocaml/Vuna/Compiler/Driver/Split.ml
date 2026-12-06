@@ -225,42 +225,42 @@ let v_splitText = (fun (p : t_SplitFile) -> (match p with
 # 46 "Vuna/Compiler/Driver/Split.vuna"
 let rec v_writeSplitFiles = (fun (dtb_u_u168 : string) (dtb_u_u171 : string) (dtb_u_u172 : t_SplitFile B_dData_dList.t_List) -> (match dtb_u_u172 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u173, dtb_u_u174) -> (Obj.repr ((fun (dtb_u_u179 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u182 = ((((v_writeSplitFiles_u_udirect dtb_u_u168) dtb_u_u171) dtb_u_u174) dtb_u_u179) in (match dtb_u_u182 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u183) -> (let dtb_u_u185 = (Base_dDiag.C_Check_ErrC (dtb_u_u183)) in dtb_u_u185)
-  | Base_dDiag.C_Check_OkC (dtb_u_u187) -> (let dtb_u_u195 = (((v_ensureSplitDir_u_udirect dtb_u_u168) (String.concat "" [dtb_u_u171; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u173))])) dtb_u_u179) in (let dtb_u_u203 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect dtb_u_u168) (String.concat "" [dtb_u_u171; "/"; (v_splitPath dtb_u_u173)])) (v_splitText dtb_u_u173)) dtb_u_u179) in (let dtb_u_u205 = (Base_dDiag.C_Check_OkC ((dtb_u_u187 + 1))) in dtb_u_u205)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u183) -> (let dtb_u_u185 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u183)) in dtb_u_u185)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u187) -> (let dtb_u_u195 = (((v_ensureSplitDir_u_udirect dtb_u_u168) (String.concat "" [dtb_u_u171; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u173))])) dtb_u_u179) in (let dtb_u_u203 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect dtb_u_u168) (String.concat "" [dtb_u_u171; "/"; (v_splitPath dtb_u_u173)])) (v_splitText dtb_u_u173)) dtb_u_u179) in (let dtb_u_u205 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u187 + 1))) in dtb_u_u205)))
   | _ -> failwith "DT: impossible branch"
 )))))
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u208 = (Base_dDiag.C_Check_OkC (0)) in (Obj.repr ((fun (dtb_u_u209 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u208))))
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u208 = (Base_dDiagnostic.C_Check_OkC (0)) in (Obj.repr ((fun (dtb_u_u209 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u208))))
   | _ -> failwith "DT: impossible branch"
 ))
 # 46 "Vuna/Compiler/Driver/Split.vuna"
 and v_writeSplitFiles_u_udirect = (fun (nFs : string) (mc0 : string) (mc1 : t_SplitFile B_dData_dList.t_List) _u_ueffTok -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u173, dtb_u_u174) -> (let dtb_u_u182 = ((((v_writeSplitFiles_u_udirect nFs) mc0) dtb_u_u174) _u_ueffTok) in (match dtb_u_u182 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u183) -> (let dtb_u_u185 = (Base_dDiag.C_Check_ErrC (dtb_u_u183)) in dtb_u_u185)
-  | Base_dDiag.C_Check_OkC (dtb_u_u187) -> (let dtb_u_u195 = (((v_ensureSplitDir_u_udirect nFs) (String.concat "" [mc0; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u173))])) _u_ueffTok) in (let dtb_u_u203 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect nFs) (String.concat "" [mc0; "/"; (v_splitPath dtb_u_u173)])) (v_splitText dtb_u_u173)) _u_ueffTok) in (let dtb_u_u205 = (Base_dDiag.C_Check_OkC ((dtb_u_u187 + 1))) in dtb_u_u205)))
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u183) -> (let dtb_u_u185 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u183)) in dtb_u_u185)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u187) -> (let dtb_u_u195 = (((v_ensureSplitDir_u_udirect nFs) (String.concat "" [mc0; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u173))])) _u_ueffTok) in (let dtb_u_u203 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect nFs) (String.concat "" [mc0; "/"; (v_splitPath dtb_u_u173)])) (v_splitText dtb_u_u173)) _u_ueffTok) in (let dtb_u_u205 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u187 + 1))) in dtb_u_u205)))
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u208 = (Base_dDiag.C_Check_OkC (0)) in dtb_u_u208)
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u208 = (Base_dDiagnostic.C_Check_OkC (0)) in dtb_u_u208)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 60 "Vuna/Compiler/Driver/Split.vuna"
 let rec v_writeSplitFilesIfChanged = (fun (dtb_u_u210 : string) (dtb_u_u213 : string) (dtb_u_u214 : t_SplitFile B_dData_dList.t_List) -> (match dtb_u_u214 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u215, dtb_u_u216) -> (Obj.repr ((fun (dtb_u_u221 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u224 = ((((v_writeSplitFilesIfChanged_u_udirect dtb_u_u210) dtb_u_u213) dtb_u_u216) dtb_u_u221) in (match dtb_u_u224 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u225) -> (let dtb_u_u227 = (Base_dDiag.C_Check_ErrC (dtb_u_u225)) in dtb_u_u227)
-  | Base_dDiag.C_Check_OkC (dtb_u_u229) -> (let dtb_u_u230 = (String.concat "" [dtb_u_u213; "/"; (v_splitPath dtb_u_u215)]) in (let dtb_u_u231 = (v_splitText dtb_u_u215) in (let dtb_u_u239 = (((v_ensureSplitDir_u_udirect dtb_u_u210) (String.concat "" [dtb_u_u213; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u215))])) dtb_u_u221) in (let dtb_u_u247 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u221) in (if dtb_u_u247 then (let dtb_u_u255 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u221) in (if (dtb_u_u255 = dtb_u_u231) then (let dtb_u_u257 = (Base_dDiag.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u257) else (let dtb_u_u266 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u231) dtb_u_u221) in (let dtb_u_u268 = (Base_dDiag.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u268)))) else (let dtb_u_u277 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u231) dtb_u_u221) in (let dtb_u_u279 = (Base_dDiag.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u279)))))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u225) -> (let dtb_u_u227 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u225)) in dtb_u_u227)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u229) -> (let dtb_u_u230 = (String.concat "" [dtb_u_u213; "/"; (v_splitPath dtb_u_u215)]) in (let dtb_u_u231 = (v_splitText dtb_u_u215) in (let dtb_u_u239 = (((v_ensureSplitDir_u_udirect dtb_u_u210) (String.concat "" [dtb_u_u213; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u215))])) dtb_u_u221) in (let dtb_u_u247 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u221) in (if dtb_u_u247 then (let dtb_u_u255 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u221) in (if (dtb_u_u255 = dtb_u_u231) then (let dtb_u_u257 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u257) else (let dtb_u_u266 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u231) dtb_u_u221) in (let dtb_u_u268 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u268)))) else (let dtb_u_u277 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect dtb_u_u210) dtb_u_u230) dtb_u_u231) dtb_u_u221) in (let dtb_u_u279 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u279)))))))
   | _ -> failwith "DT: impossible branch"
 )))))
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u282 = (Base_dDiag.C_Check_OkC (0)) in (Obj.repr ((fun (dtb_u_u283 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u282))))
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u282 = (Base_dDiagnostic.C_Check_OkC (0)) in (Obj.repr ((fun (dtb_u_u283 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u282))))
   | _ -> failwith "DT: impossible branch"
 ))
 # 60 "Vuna/Compiler/Driver/Split.vuna"
 and v_writeSplitFilesIfChanged_u_udirect = (fun (nFs : string) (mc0 : string) (mc1 : t_SplitFile B_dData_dList.t_List) _u_ueffTok -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u215, dtb_u_u216) -> (let dtb_u_u224 = ((((v_writeSplitFilesIfChanged_u_udirect nFs) mc0) dtb_u_u216) _u_ueffTok) in (match dtb_u_u224 with
-  | Base_dDiag.C_Check_ErrC (dtb_u_u225) -> (let dtb_u_u227 = (Base_dDiag.C_Check_ErrC (dtb_u_u225)) in dtb_u_u227)
-  | Base_dDiag.C_Check_OkC (dtb_u_u229) -> (let dtb_u_u230 = (String.concat "" [mc0; "/"; (v_splitPath dtb_u_u215)]) in (let dtb_u_u231 = (v_splitText dtb_u_u215) in (let dtb_u_u239 = (((v_ensureSplitDir_u_udirect nFs) (String.concat "" [mc0; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u215))])) _u_ueffTok) in (let dtb_u_u247 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) dtb_u_u230) _u_ueffTok) in (if dtb_u_u247 then (let dtb_u_u255 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u230) _u_ueffTok) in (if (dtb_u_u255 = dtb_u_u231) then (let dtb_u_u257 = (Base_dDiag.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u257) else (let dtb_u_u266 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect nFs) dtb_u_u230) dtb_u_u231) _u_ueffTok) in (let dtb_u_u268 = (Base_dDiag.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u268)))) else (let dtb_u_u277 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect nFs) dtb_u_u230) dtb_u_u231) _u_ueffTok) in (let dtb_u_u279 = (Base_dDiag.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u279)))))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u225) -> (let dtb_u_u227 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u225)) in dtb_u_u227)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u229) -> (let dtb_u_u230 = (String.concat "" [mc0; "/"; (v_splitPath dtb_u_u215)]) in (let dtb_u_u231 = (v_splitText dtb_u_u215) in (let dtb_u_u239 = (((v_ensureSplitDir_u_udirect nFs) (String.concat "" [mc0; "/"; (Base_dLoc.v_parentOfPath (v_splitPath dtb_u_u215))])) _u_ueffTok) in (let dtb_u_u247 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) dtb_u_u230) _u_ueffTok) in (if dtb_u_u247 then (let dtb_u_u255 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u230) _u_ueffTok) in (if (dtb_u_u255 = dtb_u_u231) then (let dtb_u_u257 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u257) else (let dtb_u_u266 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect nFs) dtb_u_u230) dtb_u_u231) _u_ueffTok) in (let dtb_u_u268 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u268)))) else (let dtb_u_u277 = ((((B_dEffect_dFs.v_fsWriteFile_u_udirect nFs) dtb_u_u230) dtb_u_u231) _u_ueffTok) in (let dtb_u_u279 = (Base_dDiagnostic.C_Check_OkC ((dtb_u_u229 + 1))) in dtb_u_u279)))))))
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dList.C_List_Nil -> (let dtb_u_u282 = (Base_dDiag.C_Check_OkC (0)) in dtb_u_u282)
+  | B_dData_dList.C_List_Nil -> (let dtb_u_u282 = (Base_dDiagnostic.C_Check_OkC (0)) in dtb_u_u282)
   | _ -> failwith "DT: impossible branch"
 ))
 

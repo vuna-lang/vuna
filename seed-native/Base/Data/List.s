@@ -1905,14 +1905,14 @@ vuna_Base_x46_Data_x46_List_x46_map_x36_s7:
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Ic_x46_icCodeText
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icCodeText
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-40]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Ic_x46_icTemplate
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icTemplate
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov qword ptr [rbp-40], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostics_x46_Ic_x46_icDesc
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icDesc
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax

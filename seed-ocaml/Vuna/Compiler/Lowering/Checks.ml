@@ -80,7 +80,7 @@ let rec v_partitionDefsGo = (fun (mc0 : (string, Core_dTerm.t_Term) B_dContainer
 let v_partitionDefs = (fun (table : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (defs : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> ((((v_partitionDefsGo (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) table)) defs) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil))
 
 # 116 "Vuna/Compiler/Lowering/Checks.vuna"
-let v_defLocDiag = (fun (d : Elab_dTypes.t_DtDef) (e : Base_dDiag.t_Diagnostic) -> (((Base_dDiag.v_withContext (Elab_dTypes.v_dtDefSpan d)) (Elab_dTypes.v_dtDefName d)) e))
+let v_defLocDiag = (fun (d : Elab_dTypes.t_DtDef) (e : Base_dDiagnostic.t_Diagnostic) -> (((Base_dDiagnostic.v_withContext (Elab_dTypes.v_dtDefSpan d)) (Elab_dTypes.v_dtDefName d)) e))
 
 # 158 "Vuna/Compiler/Lowering/Checks.vuna"
 let v_showMetaHint = (fun (m : int) -> (" ?" ^ (string_of_int m)))
@@ -93,19 +93,19 @@ let rec v_binderAt = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Rig) B_dData_
 ))
 
 # 161 "Vuna/Compiler/Lowering/Checks.vuna"
-let rec v_checkErasureNode = (fun (fuel : int) (typeNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (binders : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "erasure") else (match t with
+let rec v_checkErasureNode = (fun (fuel : int) (typeNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (binders : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "erasure") else (match t with
   | Core_dTerm.C_Term_TVar (dtb__63, dtb__64, dtb__65) -> (let nd_uscrut7 = ((v_binderAt dtb__64) binders) in (match nd_uscrut7 with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal (String.concat "" ["unbound runtime variable "; dtb__63; " (index "; (string_of_int dtb__64); ", binders "; (string_of_int (B_dData_dList.v_length binders)); ")"]))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal (String.concat "" ["unbound runtime variable "; dtb__63; " (index "; (string_of_int dtb__64); ", binders "; (string_of_int (B_dData_dList.v_length binders)); ")"]))
   | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (match dtb__66 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__67; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__68 } -> (if (Core_dTerm.v_rigIsErased dtb__68) then ((Base_dDiagnostics_dCg.v_cgErr1 (Base_dDiagnostics_dCg.C_CgErr_TypeLevelBindingRuntime (dtb__63))) dtb__63) else (Base_dDiag.C_Check_OkC (0)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__67; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__68 } -> (if (Core_dTerm.v_rigIsErased dtb__68) then ((Base_dErrorCatalog_dCodegen.v_cgErr1 (Base_dErrorCatalog_dCodegen.C_CgError_TypeLevelBindingRuntime (dtb__63))) dtb__63) else (Base_dDiagnostic.C_Check_OkC (0)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core_dTerm.C_Term_TGlobal (dtb__69) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__69) typeNames) then ((Base_dDiagnostics_dCg.v_cgErr1 (Base_dDiagnostics_dCg.C_CgErr_TypeLevelNameRuntime (dtb__69))) dtb__69) else (Base_dDiag.C_Check_OkC (0)))
-  | Core_dTerm.C_Term_TType (dtb__70) -> (Base_dDiagnostics_dCg.v_cgErr0 Base_dDiagnostics_dCg.C_CgErr_TypeUsedAtRuntime)
-  | Core_dTerm.C_Term_TPi (dtb__71, dtb__72, dtb__73, dtb__74, dtb__75) -> (Base_dDiagnostics_dCg.v_cgErr0 Base_dDiagnostics_dCg.C_CgErr_TypeUsedAtRuntime)
-  | Core_dTerm.C_Term_TMeta (dtb__76) -> ((Base_dDiagnostics_dCg.v_cgErr1 (Base_dDiagnostics_dCg.C_CgErr_UnsolvedMetavarRuntime ((v_showMetaHint dtb__76)))) (v_showMetaHint dtb__76))
+  | Core_dTerm.C_Term_TGlobal (dtb__69) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__69) typeNames) then ((Base_dErrorCatalog_dCodegen.v_cgErr1 (Base_dErrorCatalog_dCodegen.C_CgError_TypeLevelNameRuntime (dtb__69))) dtb__69) else (Base_dDiagnostic.C_Check_OkC (0)))
+  | Core_dTerm.C_Term_TType (dtb__70) -> (Base_dErrorCatalog_dCodegen.v_cgErr0 Base_dErrorCatalog_dCodegen.C_CgError_TypeUsedAtRuntime)
+  | Core_dTerm.C_Term_TPi (dtb__71, dtb__72, dtb__73, dtb__74, dtb__75) -> (Base_dErrorCatalog_dCodegen.v_cgErr0 Base_dErrorCatalog_dCodegen.C_CgError_TypeUsedAtRuntime)
+  | Core_dTerm.C_Term_TMeta (dtb__76) -> ((Base_dErrorCatalog_dCodegen.v_cgErr1 (Base_dErrorCatalog_dCodegen.C_CgError_UnsolvedMetavarRuntime ((v_showMetaHint dtb__76)))) (v_showMetaHint dtb__76))
   | Core_dTerm.C_Term_TLam (dtb__77, dtb__78, dtb__79, dtb__80, dtb__81) -> ((((v_checkErasureFuel (fuel - 1)) typeNames) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__77; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__78 }, binders))) dtb__81)
   | Core_dTerm.C_Term_TApp (dtb__82, dtb__83, dtb__84, dtb__85) -> (let nd_uscrut8 = (v_flattenConApp t) in (match nd_uscrut8 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (Core_dTerm.v_rigIsErased dtb__84) then ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__82) else ((Base_dCommon.v_bind ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__82)) (fun (_u : int) -> ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__83))))
@@ -117,36 +117,36 @@ let rec v_checkErasureNode = (fun (fuel : int) (typeNames : (string, bool) B_dCo
 ))
   | Core_dTerm.C_Term_TCon (dtb__89, dtb__90) -> ((((v_checkConArgsErasureFuel (fuel - 1)) typeNames) binders) dtb__90)
   | Core_dTerm.C_Term_TMk (dtb__91, dtb__92) -> ((((v_checkConArgsErasureFuel (fuel - 1)) typeNames) binders) dtb__92)
-  | Core_dTerm.C_Term_TRecord (dtb__93, dtb__94) -> (Base_dDiag.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TRecord (dtb__93, dtb__94) -> (Base_dDiagnostic.C_Check_OkC (0))
   | Core_dTerm.C_Term_TProj (dtb__95, dtb__96, dtb__97, dtb__98, dtb__99) -> ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__95)
   | Core_dTerm.C_Term_TRecUpd (dtb__100, dtb__101, dtb__102, dtb__103, dtb__104) -> ((Base_dCommon.v_bind ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__100)) (fun (_u : int) -> ((((v_checkAltErasureFuel (fuel - 1)) typeNames) binders) (B_dData_dList.C_List__x58__x58_ ({ Core_dTerm.f_CaseAlt_caseAltName = dtb__101; Core_dTerm.f_CaseAlt_caseAltBinders = (Core_dTerm.v_bindersOfPairs dtb__102); Core_dTerm.f_CaseAlt_caseAltBody = dtb__104 }, B_dData_dList.C_List_Nil)))))
   | Core_dTerm.C_Term_TCase (dtb__105, dtb__106) -> ((Base_dCommon.v_bind ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__105)) (fun (_u : int) -> ((((v_checkAltErasureFuel (fuel - 1)) typeNames) binders) dtb__106)))
-  | Core_dTerm.C_Term_TInt (dtb__107) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TNat (dtb__108) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TStr (dtb__109) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TFloat (dtb__110) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TBool (dtb__111) -> (Base_dDiag.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TInt (dtb__107) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TNat (dtb__108) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TStr (dtb__109) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TFloat (dtb__110) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TBool (dtb__111) -> (Base_dDiagnostic.C_Check_OkC (0))
   | Core_dTerm.C_Term_TIf (dtb__112, dtb__113, dtb__114) -> ((Base_dCommon.v_bind ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__112)) (fun (_u : int) -> ((Base_dCommon.v_bind ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__113)) (fun (_u : int) -> ((((v_checkErasureFuel (fuel - 1)) typeNames) binders) dtb__114)))))
   | _ -> failwith "DT: impossible branch"
 )))
 # 197 "Vuna/Compiler/Lowering/Checks.vuna"
 and v_checkConArgsErasureFuel = (fun (mc0 : int) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__115, dtb__116) -> (match dtb__115 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__117; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__118 } -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "erasure") else (if (Core_dTerm.v_rigIsErased dtb__118) then ((((v_checkConArgsErasureFuel (mc0 - 1)) mc1) mc2) dtb__116) else ((Base_dCommon.v_bind ((((v_checkErasureFuel (mc0 - 1)) mc1) mc2) dtb__117)) (fun (_u : int) -> ((((v_checkConArgsErasureFuel (mc0 - 1)) mc1) mc2) dtb__116)))))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__117; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__118 } -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "erasure") else (if (Core_dTerm.v_rigIsErased dtb__118) then ((((v_checkConArgsErasureFuel (mc0 - 1)) mc1) mc2) dtb__116) else ((Base_dCommon.v_bind ((((v_checkErasureFuel (mc0 - 1)) mc1) mc2) dtb__117)) (fun (_u : int) -> ((((v_checkConArgsErasureFuel (mc0 - 1)) mc1) mc2) dtb__116)))))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "erasure") else (Base_dDiag.C_Check_OkC (0)))
+  | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "erasure") else (Base_dDiagnostic.C_Check_OkC (0)))
   | _ -> failwith "DT: impossible branch"
 ))
 # 209 "Vuna/Compiler/Lowering/Checks.vuna"
 and v_checkAltErasureFuel = (fun (mc0 : int) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc3 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__119, dtb__120) -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "erasure") else (let altBinders = (Core_dTerm.v_binderPairs (Core_dTerm.v_caseAltBinders dtb__119)) in (let env = ((B_dData_dList.v_append (B_dData_dList.v_reverse altBinders)) mc2) in ((Base_dCommon.v_bind ((((v_checkErasureFuel (mc0 - 1)) mc1) env) (Core_dTerm.v_caseAltBody dtb__119))) (fun (_u : int) -> ((((v_checkAltErasureFuel (mc0 - 1)) mc1) mc2) dtb__120))))))
-  | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiag.v_icFuel "erasure") else (Base_dDiag.C_Check_OkC (0)))
+  | B_dData_dList.C_List__x58__x58_ (dtb__119, dtb__120) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "erasure") else (let altBinders = (Core_dTerm.v_binderPairs (Core_dTerm.v_caseAltBinders dtb__119)) in (let env = ((B_dData_dList.v_append (B_dData_dList.v_reverse altBinders)) mc2) in ((Base_dCommon.v_bind ((((v_checkErasureFuel (mc0 - 1)) mc1) env) (Core_dTerm.v_caseAltBody dtb__119))) (fun (_u : int) -> ((((v_checkAltErasureFuel (mc0 - 1)) mc1) mc2) dtb__120))))))
+  | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "erasure") else (Base_dDiagnostic.C_Check_OkC (0)))
   | _ -> failwith "DT: impossible branch"
 ))
 # 478 "Vuna/Compiler/Lowering/Checks.vuna"
-and v_checkErasureFuel = (fun (fuel : int) (typeNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (binders : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (if (fuel <= 0) then (Base_dDiag.v_icFuel "erasure") else (match (Core_dNatView.v_natTermValue t) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__121) -> (Base_dDiag.C_Check_OkC (0))
+and v_checkErasureFuel = (fun (fuel : int) (typeNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (binders : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (t : Core_dTerm.t_Term) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "erasure") else (match (Core_dNatView.v_natTermValue t) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__121) -> (Base_dDiagnostic.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_checkErasureNode fuel) typeNames) binders) t)
   | _ -> failwith "DT: impossible branch"
 )))
@@ -280,21 +280,21 @@ let rec v_checkTermScopes = (fun (mc0 : int) (mc1 : Core_dTerm.t_Term) -> (match
   | Core_dTerm.C_Term_TMk (dtb__260, dtb__261) -> ((v_checkTermScopesArgs mc0) dtb__261)
   | Core_dTerm.C_Term_TCon (dtb__262, dtb__263) -> ((v_checkTermScopesArgs mc0) dtb__263)
   | Core_dTerm.C_Term_TApp (dtb__264, dtb__265, dtb__266, dtb__267) -> ((Base_dCommon.v_bind ((v_checkTermScopes mc0) dtb__264)) (fun (_u : int) -> ((v_checkTermScopes mc0) dtb__265)))
-  | Core_dTerm.C_Term_TMeta (dtb__268) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TType (dtb__269) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TBool (dtb__270) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TFloat (dtb__271) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TStr (dtb__272) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TNat (dtb__273) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TInt (dtb__274) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TGlobal (dtb__275) -> (Base_dDiag.C_Check_OkC (0))
-  | Core_dTerm.C_Term_TVar (dtb__276, dtb__277, dtb__278) -> (if (dtb__277 >= 0) then (if (dtb__277 < mc0) then (Base_dDiag.C_Check_OkC (0)) else (Base_dDiag.v_icInternal (String.concat "" ["out-of-scope de Bruijn index "; (string_of_int dtb__277); " (depth "; (string_of_int mc0); ")"]))) else (Base_dDiag.v_icInternal ("negative de Bruijn index " ^ (string_of_int dtb__277))))
+  | Core_dTerm.C_Term_TMeta (dtb__268) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TType (dtb__269) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TBool (dtb__270) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TFloat (dtb__271) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TStr (dtb__272) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TNat (dtb__273) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TInt (dtb__274) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TGlobal (dtb__275) -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Core_dTerm.C_Term_TVar (dtb__276, dtb__277, dtb__278) -> (if (dtb__277 >= 0) then (if (dtb__277 < mc0) then (Base_dDiagnostic.C_Check_OkC (0)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["out-of-scope de Bruijn index "; (string_of_int dtb__277); " (depth "; (string_of_int mc0); ")"]))) else (Base_dDiagnostic.v_icInternal ("negative de Bruijn index " ^ (string_of_int dtb__277))))
   | _ -> failwith "DT: impossible branch"
 ))
 # 434 "Vuna/Compiler/Lowering/Checks.vuna"
 and v_checkTermScopesMaybe = (fun (mc0 : int) (mc1 : Core_dTerm.t_Term B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__279) -> ((v_checkTermScopes mc0) dtb__279)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 # 438 "Vuna/Compiler/Lowering/Checks.vuna"
@@ -303,7 +303,7 @@ and v_checkTermScopesSlot = (fun (mc0 : int) (mc1 : (Core_dTerm.t_LamMark, Core_
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__281; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__282; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__283 } -> ((Base_dCommon.v_bind ((v_checkTermScopesMaybe mc0) dtb__282)) (fun (_u : int) -> ((v_checkTermScopesMaybe (mc0 + 1)) dtb__283)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 # 445 "Vuna/Compiler/Lowering/Checks.vuna"
@@ -312,13 +312,13 @@ and v_checkTermScopesArgs = (fun (mc0 : int) (mc1 : (Core_dTerm.t_Term, Core_dTe
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__286; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__287 } -> ((Base_dCommon.v_bind ((v_checkTermScopes mc0) dtb__286)) (fun (_u : int) -> ((v_checkTermScopesArgs mc0) dtb__285)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 # 450 "Vuna/Compiler/Lowering/Checks.vuna"
 and v_checkAltScopes = (fun (mc0 : int) (mc1 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__288, dtb__289) -> ((Base_dCommon.v_bind ((v_checkTermScopes (mc0 + (B_dData_dList.v_length (Core_dTerm.v_caseAltBinders dtb__288)))) (Core_dTerm.v_caseAltBody dtb__288))) (fun (_u : int) -> ((v_checkAltScopes mc0) dtb__289)))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -327,13 +327,13 @@ let rec v_checkAllDefScopes = (fun (mc0 : Elab_dTypes.t_DtDef B_dData_dList.t_Li
   | B_dData_dList.C_List__x58__x58_ (dtb__290, dtb__291) -> (match (Elab_dTypes.v_dtDefBody dtb__290) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_checkAllDefScopes dtb__291)
   | B_dData_dMaybe.C_Maybe_Just (dtb__292) -> (match ((v_checkTermScopes 0) dtb__292) with
-  | Base_dDiag.C_Check_ErrC (dtb__293) -> (Base_dDiag.C_Check_ErrC (((v_defLocDiag dtb__290) dtb__293)))
-  | Base_dDiag.C_Check_OkC (dtb__294) -> (v_checkAllDefScopes dtb__291)
+  | Base_dDiagnostic.C_Check_ErrC (dtb__293) -> (Base_dDiagnostic.C_Check_ErrC (((v_defLocDiag dtb__290) dtb__293)))
+  | Base_dDiagnostic.C_Check_OkC (dtb__294) -> (v_checkAllDefScopes dtb__291)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -346,12 +346,12 @@ let rec v_checkNoAxiomRuntimeGo = (fun (mc0 : (string, bool) B_dContainer_dHashM
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_checkNoAxiomRuntimeGo mc0) dtb__296)
   | B_dData_dMaybe.C_Maybe_Just (dtb__297) -> (match (((v_termDepsInto mc0) B_dData_dList.C_List_Nil) dtb__297) with
   | B_dData_dList.C_List_Nil -> ((v_checkNoAxiomRuntimeGo mc0) dtb__296)
-  | B_dData_dList.C_List__x58__x58_ (dtb__298, dtb__299) -> ((((Base_dDiagnostics_dCg.v_cgErrDefAt (Elab_dTypes.v_dtDefSpan dtb__295)) (Elab_dTypes.v_dtDefName dtb__295)) (Base_dDiagnostics_dCg.C_CgErr_AxiomAtRuntime (dtb__298))) (((dtp_arrayInsertAt [||]) 0) dtb__298))
+  | B_dData_dList.C_List__x58__x58_ (dtb__298, dtb__299) -> ((((Base_dErrorCatalog_dCodegen.v_cgErrDefAt (Elab_dTypes.v_dtDefSpan dtb__295)) (Elab_dTypes.v_dtDefName dtb__295)) (Base_dErrorCatalog_dCodegen.C_CgError_AxiomAtRuntime (dtb__298))) (((dtp_arrayInsertAt [||]) 0) dtb__298))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -369,12 +369,12 @@ let v_checkErasure = (fun (typeNames : (string, bool) B_dContainer_dHashMap.t_Ha
 
 # 144 "Vuna/Compiler/Lowering/Checks.vuna"
 let v_checkOneErasure = (fun (typeNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (d : Elab_dTypes.t_DtDef) -> (match (Elab_dTypes.v_dtDefExtern d) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__300) -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__300) -> (Base_dDiagnostic.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (Elab_dTypes.v_dtDefBody d) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal "axiom reached the runtime erasure check (partition must erase it)")
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal "axiom reached the runtime erasure check (partition must erase it)")
   | B_dData_dMaybe.C_Maybe_Just (dtb__301) -> (match (((v_checkErasure typeNames) B_dData_dList.C_List_Nil) dtb__301) with
-  | Base_dDiag.C_Check_ErrC (dtb__302) -> (Base_dDiag.C_Check_ErrC (((v_defLocDiag d) dtb__302)))
-  | Base_dDiag.C_Check_OkC (dtb__303) -> (Base_dDiag.C_Check_OkC (dtb__303))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__302) -> (Base_dDiagnostic.C_Check_ErrC (((v_defLocDiag d) dtb__302)))
+  | Base_dDiagnostic.C_Check_OkC (dtb__303) -> (Base_dDiagnostic.C_Check_OkC (dtb__303))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -385,7 +385,7 @@ let v_checkOneErasure = (fun (typeNames : (string, bool) B_dContainer_dHashMap.t
 # 135 "Vuna/Compiler/Lowering/Checks.vuna"
 let rec v_checkAllErasure = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__304, dtb__305) -> ((Base_dCommon.v_bind ((v_checkOneErasure mc0) dtb__304)) (fun (_u : int) -> ((v_checkAllErasure mc0) dtb__305)))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (0))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 

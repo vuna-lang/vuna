@@ -112,23 +112,23 @@ let v_renderPiTy = (fun (levels : int B_dData_dList.t_List) (table : (string, in
 let v_renderFieldTy = (fun (mc0 : int B_dData_dList.t_List) (mc1 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, Elab_dTypes.t_DtData) B_dContainer_dHashMap.t_HashMap) (mc3 : int) (mc4 : Core_dTerm.t_Value) (mc5 : int) -> (match mc4 with
   | Core_dTerm.C_Value_VNeutral (dtb__32) -> (match dtb__32 with
   | Core_dTerm.C_Neutral_NVar (dtb__33, dtb__34, dtb__35) -> (match ((Lowering_dContext.v_levelSlotIn mc0) dtb__34) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__36) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyVar (dtb__36)); B_dData_dTuple.f_Tuple2_t2_u1 = mc5 }))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.v_icInternal "constructor field type mentions a type variable outside the family's runtime parameter slots")
+  | B_dData_dMaybe.C_Maybe_Just (dtb__36) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyVar (dtb__36)); B_dData_dTuple.f_Tuple2_t2_u1 = mc5 }))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal "constructor field type mentions a type variable outside the family's runtime parameter slots")
   | _ -> failwith "DT: impossible branch"
 )
   | Core_dTerm.C_Neutral_NGlobal (dtb__37, dtb__38) -> (match (((v_renderTyIntrinsicWith (fun (x : Core_dTerm.t_Value) -> (((((v_renderTyFuel 256) mc0) mc1) mc2) x))) dtb__37) dtb__38) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__39) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__39; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 }))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__39) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__39; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (v_reprTyIr dtb__37) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__40) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__40; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 }))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__37) mc2) then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyData (dtb__37, ((((((v_renderFamilyArgs 256) mc0) mc1) mc2) ((Lowering_dContext.v_lookupTyParamsIn mc1) dtb__37)) dtb__38))); B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })) else (Base_dDiag.v_icInternal ("constructor field type head is not a known family: " ^ dtb__37)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__40) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__40; B_dData_dTuple.f_Tuple2_t2_u1 = mc5 }))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__37) mc2) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyData (dtb__37, ((((((v_renderFamilyArgs 256) mc0) mc1) mc2) ((Lowering_dContext.v_lookupTyParamsIn mc1) dtb__37)) dtb__38))); B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })) else (Base_dDiagnostic.v_icInternal ("constructor field type head is not a known family: " ^ dtb__37)))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Core_dTerm.C_Value_VPi (dtb__41, dtb__42, dtb__43, dtb__44, dtb__45) -> (if dtb__42 then (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyVar (mc5)); B_dData_dTuple.f_Tuple2_t2_u1 = (mc5 + 1) })) else (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((((v_renderPiTy mc0) mc1) mc2) mc3) mc4); B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })))
-  | _ -> (Base_dDiag.v_icInternal "constructor field type has no runtime rendering")
+  | Core_dTerm.C_Value_VPi (dtb__41, dtb__42, dtb__43, dtb__44, dtb__45) -> (if dtb__42 then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyVar (mc5)); B_dData_dTuple.f_Tuple2_t2_u1 = (mc5 + 1) })) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((((v_renderPiTy mc0) mc1) mc2) mc3) mc4); B_dData_dTuple.f_Tuple2_t2_u1 = mc5 })))
+  | _ -> (Base_dDiagnostic.v_icInternal "constructor field type has no runtime rendering")
 ))
 
 # 177 "Vuna/Compiler/Lowering/TypeRender.vuna"
@@ -151,38 +151,38 @@ let rec v_ctorFieldTys = (fun (mc0 : int B_dData_dList.t_List) (mc1 : (string, i
   | B_dData_dList.C_List__x58__x58_ (dtb__52, dtb__53) -> (match dtb__52 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__54; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__55 } -> (if ((v_flagMatchesRigIn dtb__48) dtb__55) then (match mc7 with
   | Core_dTerm.C_Value_VPi (dtb__56, dtb__57, dtb__58, dtb__59, dtb__60) -> (let next = ((Core_dEval.v_applyClosure dtb__60) (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NVar (dtb__56, mc6, B_dData_dList.C_List_Nil))))) in (if dtb__48 then (if dtb__50 then ((Base_dCommon.v_bind (((((((((v_ctorFieldTys mc0) mc1) mc2) dtb__49) dtb__51) dtb__53) (mc6 + 1)) next) mc8)) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (match p with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__61; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (Vuna_dIr_dModel.C_IrTy_IrTyOpaque, dtb__61)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 }))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__61; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (Vuna_dIr_dModel.C_IrTy_IrTyOpaque, dtb__61)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 }))
   | _ -> failwith "DT: impossible branch"
 ))) else ((Base_dCommon.v_bind ((((((v_renderFieldTy mc0) mc1) mc2) mc6) dtb__59) mc8)) (fun (p : (Vuna_dIr_dModel.t_IrTy, int) B_dData_dTuple.t_Tuple2) -> (match p with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__63; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__64 } -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys mc0) mc1) mc2) dtb__49) dtb__51) dtb__53) (mc6 + 1)) next) dtb__64)) (fun (q : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (match q with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__65; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__66 } -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (dtb__63, dtb__65)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__66 }))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__65; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__66 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (dtb__63, dtb__65)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__66 }))
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
 )))) else (((((((((v_ctorFieldTys mc0) mc1) mc2) dtb__49) dtb__51) dtb__53) (mc6 + 1)) next) mc8)))
-  | _ -> (Base_dDiag.v_icInternal "constructor telescope does not match its type")
-) else (Base_dDiag.v_icInternal "constructor keep flag disagrees with telescope rig"))
+  | _ -> (Base_dDiagnostic.v_icInternal "constructor telescope does not match its type")
+) else (Base_dDiagnostic.v_icInternal "constructor keep flag disagrees with telescope rig"))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (match mc5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__67, dtb__68) -> (Base_dDiag.v_icInternal "constructor opaque flags shorter than its shape")
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__67, dtb__68) -> (Base_dDiagnostic.v_icInternal "constructor opaque flags shorter than its shape")
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List_Nil -> (match mc4 with
   | B_dData_dList.C_List_Nil -> (match mc5 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__69, dtb__70) -> (Base_dDiag.v_icInternal "constructor shape has more binders than its telescope")
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
+  | B_dData_dList.C_List__x58__x58_ (dtb__69, dtb__70) -> (Base_dDiagnostic.v_icInternal "constructor shape has more binders than its telescope")
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dList.C_List__x58__x58_ (dtb__71, dtb__72) -> (match mc5 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
-  | _ -> (Base_dDiag.v_icInternal "constructor opaque flags longer than its shape")
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc8 }))
+  | _ -> (Base_dDiagnostic.v_icInternal "constructor opaque flags longer than its shape")
 )
   | _ -> failwith "DT: impossible branch"
 )
@@ -190,7 +190,7 @@ let rec v_ctorFieldTys = (fun (mc0 : int B_dData_dList.t_List) (mc1 : (string, i
 ))
 
 # 238 "Vuna/Compiler/Lowering/TypeRender.vuna"
-let v_ctorArityNeed = (fun (dataTbl : (string, Elab_dTypes.t_DtData) B_dContainer_dHashMap.t_HashMap) (levels : int B_dData_dList.t_List) (table : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (c : Elab_dTypes.t_DtCtor) -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) table) dataTbl) (Elab_dRepresentation.v_ctorKeepFlags c)) ((Lowering_dContext.v_ctorOpaqueFlagsOf datas) c)) (Elab_dTypes.v_dtCtorTelescope c)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType c))) (Lowering_dContext.v_listLength levels))) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC (((B_dData_dTuple_dOps.v_secondOf p) - (Lowering_dContext.v_listLength levels)))))))
+let v_ctorArityNeed = (fun (dataTbl : (string, Elab_dTypes.t_DtData) B_dContainer_dHashMap.t_HashMap) (levels : int B_dData_dList.t_List) (table : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (c : Elab_dTypes.t_DtCtor) -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) table) dataTbl) (Elab_dRepresentation.v_ctorKeepFlags c)) ((Lowering_dContext.v_ctorOpaqueFlagsOf datas) c)) (Elab_dTypes.v_dtCtorTelescope c)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType c))) (Lowering_dContext.v_listLength levels))) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dTuple_dOps.v_secondOf p) - (Lowering_dContext.v_listLength levels)))))))
 
 # 250 "Vuna/Compiler/Lowering/TypeRender.vuna"
 let rec v_maxIntListIn = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
@@ -200,7 +200,7 @@ let rec v_maxIntListIn = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 wit
 ))
 
 # 244 "Vuna/Compiler/Lowering/TypeRender.vuna"
-let v_dataArityNeed = (fun (dataTbl : (string, Elab_dTypes.t_DtData) B_dContainer_dHashMap.t_HashMap) (levels : int B_dData_dList.t_List) (table : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (ctors : Elab_dTypes.t_DtCtor B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((v_ctorArityNeed dataTbl) levels) table) datas)) ctors)) (fun (ns : int B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((Lowering_dContext.v_listLength levels) + (v_maxIntListIn ns)))))))
+let v_dataArityNeed = (fun (dataTbl : (string, Elab_dTypes.t_DtData) B_dContainer_dHashMap.t_HashMap) (levels : int B_dData_dList.t_List) (table : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) (ctors : Elab_dTypes.t_DtCtor B_dData_dList.t_List) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse ((((v_ctorArityNeed dataTbl) levels) table) datas)) ctors)) (fun (ns : int B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((Lowering_dContext.v_listLength levels) + (v_maxIntListIn ns)))))))
 
 # 270 "Vuna/Compiler/Lowering/TypeRender.vuna"
 let v_tempAnnotBinderId = (0 - 1)
@@ -537,17 +537,17 @@ let rec v_findCtorInLocal = (fun (mc0 : string) (mc1 : Elab_dTypes.t_DtCtor B_dD
 let v_ctorKeptFieldTys = (fun (env : Lowering_dContext.t_LwEnv) (ctor : string) -> (let nd_uscrut2 = ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) ctor) (env).Lowering_dContext.f_LwEnv_lwCtors) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__238) -> (match dtb__238 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__239; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__240 } -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__239) (env).Lowering_dContext.f_LwEnv_lwDataTbl) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | B_dData_dMaybe.C_Maybe_Just (dtb__241) -> (match ((v_findCtorInLocal ctor) (Elab_dTypes.v_dtDataCtors dtb__241)) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__242) -> (let levels = ((Lowering_dContext.v_lookupTyParamsIn (env).Lowering_dContext.f_LwEnv_lwTyParams) dtb__239) in ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) (env).Lowering_dContext.f_LwEnv_lwTyParams) (env).Lowering_dContext.f_LwEnv_lwDataTbl) dtb__240) ((Lowering_dContext.v_ctorOpaqueFlagsOf (env).Lowering_dContext.f_LwEnv_lwDatas) dtb__242)) (Elab_dTypes.v_dtCtorTelescope dtb__242)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType dtb__242))) (Lowering_dContext.v_listLength levels))) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC ((B_dData_dTuple_dOps.v_firstOf p))))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__242) -> (let levels = ((Lowering_dContext.v_lookupTyParamsIn (env).Lowering_dContext.f_LwEnv_lwTyParams) dtb__239) in ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) (env).Lowering_dContext.f_LwEnv_lwTyParams) (env).Lowering_dContext.f_LwEnv_lwDataTbl) dtb__240) ((Lowering_dContext.v_ctorOpaqueFlagsOf (env).Lowering_dContext.f_LwEnv_lwDatas) dtb__242)) (Elab_dTypes.v_dtCtorTelescope dtb__242)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType dtb__242))) (Lowering_dContext.v_listLength levels))) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dTuple_dOps.v_firstOf p))))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -555,18 +555,18 @@ let v_ctorKeptFieldTys = (fun (env : Lowering_dContext.t_LwEnv) (ctor : string) 
 let v_tyDeclOf = (fun (dataTbl : (string, Elab_dTypes.t_DtData) B_dContainer_dHashMap.t_HashMap) (table : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (allDatas : Elab_dTypes.t_DtData B_dData_dList.t_List) (unboxed : (string, Elab_dTypes.t_DtCtor, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (d : Elab_dTypes.t_DtData) -> (let levels = ((Lowering_dContext.v_lookupTyParamsIn table) (Elab_dTypes.v_dtDataName d)) in (let arity = (Lowering_dContext.v_listLength levels) in (let nd_uscrut7 = ((Elab_dRepresentation.v_lookupUnboxedInfo (Elab_dTypes.v_dtDataName d)) unboxed) in (match nd_uscrut7 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (Lowering_dContext.v_hasRecordRepr d) then (let nd_uscrut9 = (Elab_dTypes.v_dtDataCtors d) in (match nd_uscrut9 with
   | B_dData_dList.C_List__x58__x58_ (dtb__243, dtb__244) -> (match dtb__244 with
-  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) table) dataTbl) (Elab_dRepresentation.v_ctorKeepFlags dtb__243)) ((Lowering_dContext.v_ctorOpaqueFlagsOf allDatas) dtb__243)) (Elab_dTypes.v_dtCtorTelescope dtb__243)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType dtb__243))) arity)) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (let fields = (Lowering_dContext.v_recordRtFields d) in (let tys = (B_dData_dTuple_dOps.v_firstOf p) in (if ((Lowering_dContext.v_listLength fields) = (Lowering_dContext.v_listLength tys)) then (Base_dDiag.C_Check_OkC ((Vuna_dIr_dModel.C_IrTyDecl_IrRecordDecl ((Elab_dTypes.v_dtDataName d), (B_dData_dTuple_dOps.v_secondOf p), fields, tys)))) else (Base_dDiag.v_icInternal (String.concat "" ["record `"; (Elab_dTypes.v_dtDataName d); "` has "; (string_of_int (Lowering_dContext.v_listLength fields)); " runtime fields but "; (string_of_int (Lowering_dContext.v_listLength tys)); " field types"])))))))
-  | _ -> (Base_dDiag.v_icInternal ("record family must have exactly one constructor: " ^ (Elab_dTypes.v_dtDataName d)))
+  | B_dData_dList.C_List_Nil -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) table) dataTbl) (Elab_dRepresentation.v_ctorKeepFlags dtb__243)) ((Lowering_dContext.v_ctorOpaqueFlagsOf allDatas) dtb__243)) (Elab_dTypes.v_dtCtorTelescope dtb__243)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType dtb__243))) arity)) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (let fields = (Lowering_dContext.v_recordRtFields d) in (let tys = (B_dData_dTuple_dOps.v_firstOf p) in (if ((Lowering_dContext.v_listLength fields) = (Lowering_dContext.v_listLength tys)) then (Base_dDiagnostic.C_Check_OkC ((Vuna_dIr_dModel.C_IrTyDecl_IrRecordDecl ((Elab_dTypes.v_dtDataName d), (B_dData_dTuple_dOps.v_secondOf p), fields, tys)))) else (Base_dDiagnostic.v_icInternal (String.concat "" ["record `"; (Elab_dTypes.v_dtDataName d); "` has "; (string_of_int (Lowering_dContext.v_listLength fields)); " runtime fields but "; (string_of_int (Lowering_dContext.v_listLength tys)); " field types"])))))))
+  | _ -> (Base_dDiagnostic.v_icInternal ("record family must have exactly one constructor: " ^ (Elab_dTypes.v_dtDataName d)))
 )
-  | _ -> (Base_dDiag.v_icInternal ("record family must have exactly one constructor: " ^ (Elab_dTypes.v_dtDataName d)))
-)) else ((Base_dCommon.v_bind (((((v_dataArityNeed dataTbl) levels) table) allDatas) (Elab_dTypes.v_dtDataCtors d))) (fun (fullArity : int) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (c : Elab_dTypes.t_DtCtor) -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) table) dataTbl) (Elab_dRepresentation.v_ctorKeepFlags c)) ((Lowering_dContext.v_ctorOpaqueFlagsOf allDatas) c)) (Elab_dTypes.v_dtCtorTelescope c)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType c))) (Lowering_dContext.v_listLength levels))) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (Base_dDiag.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtCtorName c); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf p) })))))) (Elab_dTypes.v_dtDataCtors d))) (fun (ctors : (string, Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((Vuna_dIr_dModel.C_IrTyDecl_IrVariantDecl ((Elab_dTypes.v_dtDataName d), fullArity, ctors)))))))))
+  | _ -> (Base_dDiagnostic.v_icInternal ("record family must have exactly one constructor: " ^ (Elab_dTypes.v_dtDataName d)))
+)) else ((Base_dCommon.v_bind (((((v_dataArityNeed dataTbl) levels) table) allDatas) (Elab_dTypes.v_dtDataCtors d))) (fun (fullArity : int) -> ((Base_dCommon.v_bind ((Base_dCommon.v_traverse (fun (c : Elab_dTypes.t_DtCtor) -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) table) dataTbl) (Elab_dRepresentation.v_ctorKeepFlags c)) ((Lowering_dContext.v_ctorOpaqueFlagsOf allDatas) c)) (Elab_dTypes.v_dtCtorTelescope c)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType c))) (Lowering_dContext.v_listLength levels))) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtCtorName c); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf p) })))))) (Elab_dTypes.v_dtDataCtors d))) (fun (ctors : (string, Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Vuna_dIr_dModel.C_IrTyDecl_IrVariantDecl ((Elab_dTypes.v_dtDataName d), fullArity, ctors)))))))))
   | B_dData_dMaybe.C_Maybe_Just (dtb__245) -> (match dtb__245 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__246; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__247 } -> ((Base_dCommon.v_bind (((((((((v_ctorFieldTys levels) table) dataTbl) (Elab_dRepresentation.v_ctorKeepFlags dtb__246)) ((Lowering_dContext.v_ctorOpaqueFlagsOf allDatas) dtb__246)) (Elab_dTypes.v_dtCtorTelescope dtb__246)) 0) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType dtb__246))) arity)) (fun (p : (Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List, int) B_dData_dTuple.t_Tuple2) -> (let nd_uscrut15 = (B_dData_dTuple_dOps.v_firstOf p) in (match nd_uscrut15 with
   | B_dData_dList.C_List__x58__x58_ (dtb__248, dtb__249) -> (match dtb__249 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC ((Vuna_dIr_dModel.C_IrTyDecl_IrUnboxedDecl ((Elab_dTypes.v_dtDataName d), (B_dData_dTuple_dOps.v_secondOf p), dtb__248))))
-  | _ -> (Base_dDiag.v_icInternal ("unboxed constructor does not have exactly one kept field: " ^ (Elab_dTypes.v_dtCtorName dtb__246)))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((Vuna_dIr_dModel.C_IrTyDecl_IrUnboxedDecl ((Elab_dTypes.v_dtDataName d), (B_dData_dTuple_dOps.v_secondOf p), dtb__248))))
+  | _ -> (Base_dDiagnostic.v_icInternal ("unboxed constructor does not have exactly one kept field: " ^ (Elab_dTypes.v_dtCtorName dtb__246)))
 )
-  | _ -> (Base_dDiag.v_icInternal ("unboxed constructor does not have exactly one kept field: " ^ (Elab_dTypes.v_dtCtorName dtb__246)))
+  | _ -> (Base_dDiagnostic.v_icInternal ("unboxed constructor does not have exactly one kept field: " ^ (Elab_dTypes.v_dtCtorName dtb__246)))
 ))))
   | _ -> failwith "DT: impossible branch"
 )
@@ -575,8 +575,8 @@ let v_tyDeclOf = (fun (dataTbl : (string, Elab_dTypes.t_DtData) B_dContainer_dHa
 
 # 626 "Vuna/Compiler/Lowering/TypeRender.vuna"
 let rec v_tyDeclsGo = (fun (mc0 : (string, Elab_dTypes.t_DtData) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, int B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : Elab_dTypes.t_DtData B_dData_dList.t_List) (mc3 : (string, Elab_dTypes.t_DtCtor, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (mc4 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc4 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__250, dtb__251) -> ((Base_dCommon.v_bind (((((v_tyDeclOf mc0) mc1) mc2) mc3) dtb__250)) (fun (decl : Vuna_dIr_dModel.t_IrTyDecl) -> ((Base_dCommon.v_bind (((((v_tyDeclsGo mc0) mc1) mc2) mc3) dtb__251)) (fun (tail : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (decl, tail))))))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dList.C_List__x58__x58_ (dtb__250, dtb__251) -> ((Base_dCommon.v_bind (((((v_tyDeclOf mc0) mc1) mc2) mc3) dtb__250)) (fun (decl : Vuna_dIr_dModel.t_IrTyDecl) -> ((Base_dCommon.v_bind (((((v_tyDeclsGo mc0) mc1) mc2) mc3) dtb__251)) (fun (tail : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ (decl, tail))))))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 

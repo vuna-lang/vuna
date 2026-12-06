@@ -1739,7 +1739,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_renderFieldTy:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L129:
   call rt_trap_impossible
   .L130:
@@ -1930,7 +1930,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_renderFieldTy:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L143:
   jmp .L141
   .L140:
@@ -2039,7 +2039,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_renderFieldTy:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L145:
   .L124:
   mov rsp, rbp
@@ -2772,7 +2772,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L173:
   jmp .L171
   .L170:
@@ -2783,7 +2783,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L171:
   jmp .L169
   .L168:
@@ -2852,7 +2852,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L185:
   cmp qword ptr [rbp-576], 0
   jne .L187
@@ -2932,7 +2932,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L193:
   cmp qword ptr [rbp-680], 0
   jne .L195
@@ -3032,7 +3032,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_ctorFieldTys:
   pop rbp
   pop r12
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L200:
   jmp .L198
   .L197:
@@ -8063,7 +8063,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf_lam554:
   mov qword ptr [rbp-120], rax
   mov qword ptr [rbp-144], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L556:
   mov rsp, rbp
   pop rbp
@@ -8392,7 +8392,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf_lam563:
   call rt_str_concat
   mov qword ptr [rbp-160], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L567:
   jmp .L565
   .L564:
@@ -8406,7 +8406,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf_lam563:
   call rt_str_concat
   mov qword ptr [rbp-184], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L565:
   mov rsp, rbp
   pop rbp
@@ -8548,7 +8548,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L550:
   lea rax, [rip + .Llit_12]
   mov qword ptr [rbp-328], rax
@@ -8562,7 +8562,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_TypeRender_x46_tyDeclOf:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L551:
   jmp .L549
   .L548:

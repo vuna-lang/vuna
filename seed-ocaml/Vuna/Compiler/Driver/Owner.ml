@@ -136,18 +136,18 @@ let[@tail_mod_cons] rec v_terminationContext = (fun (mc0 : Frontend_dAst.t_Decl 
 ))
 
 # 205 "Vuna/Compiler/Driver/Owner.vuna"
-let v_moduleTerminationContext = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind (Elab_dDerive.v_expandDerivings decls)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((v_terminationContext ds))))))
+let v_moduleTerminationContext = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((Base_dCommon.v_bind (Elab_dDerive.v_expandDerivings decls)) (fun (ds : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((v_terminationContext ds))))))
 
 # 236 "Vuna/Compiler/Driver/Owner.vuna"
 let v_lookupModuleOf = (fun (pairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (name : string) -> ((B_dData_dList.v_lookupPair name) pairs))
 
 # 239 "Vuna/Compiler/Driver/Owner.vuna"
-let v_knownModuleOrErr = (fun (knownModules : string B_dData_dList.t_List) (what : string) (name : string) -> (let prefix = (v_modulePrefixOfName name) in (if ((B_dData_dList.v_memName prefix) knownModules) then (Base_dDiag.C_Check_OkC (prefix)) else (Base_dDiag.v_icInternal (String.concat "" ["DT split: `"; what; "` "; name; " has module prefix `"; prefix; "` but no such module"])))))
+let v_knownModuleOrErr = (fun (knownModules : string B_dData_dList.t_List) (what : string) (name : string) -> (let prefix = (v_modulePrefixOfName name) in (if ((B_dData_dList.v_memName prefix) knownModules) then (Base_dDiagnostic.C_Check_OkC (prefix)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["DT split: `"; what; "` "; name; " has module prefix `"; prefix; "` but no such module"])))))
 
 # 248 "Vuna/Compiler/Driver/Owner.vuna"
 let v_splitDataOwnerOf = (fun (meta : t_SplitMeta) (d : Elab_dTypes.t_DtData) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (Elab_dTypes.v_dtDataName d)) (meta).f_SplitMeta_smDataOwnerT) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__138) -> (Base_dDiag.C_Check_OkC (dtb__138))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if (Base_dLoc.v_containsDot (Elab_dTypes.v_dtDataName d)) then (((v_knownModuleOrErr (meta).f_SplitMeta_smKnownModules) "data") (Elab_dTypes.v_dtDataName d)) else (Base_dDiag.v_icInternal (String.concat "" ["DT split: cannot determine module for data `"; (Elab_dTypes.v_dtDataName d); "`"])))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__138) -> (Base_dDiagnostic.C_Check_OkC (dtb__138))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if (Base_dLoc.v_containsDot (Elab_dTypes.v_dtDataName d)) then (((v_knownModuleOrErr (meta).f_SplitMeta_smKnownModules) "data") (Elab_dTypes.v_dtDataName d)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["DT split: cannot determine module for data `"; (Elab_dTypes.v_dtDataName d); "`"])))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -156,22 +156,22 @@ let v_isSyntheticInternalName = (fun (name : string) -> (if (name = Base_dIntrin
 
 # 264 "Vuna/Compiler/Driver/Owner.vuna"
 let v_splitDefOwnerOf = (fun (meta : t_SplitMeta) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) (meta).f_SplitMeta_smDefOwnerT) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> (Base_dDiag.C_Check_OkC (dtb__139))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if (Base_dLoc.v_containsDot name) then (((v_knownModuleOrErr (meta).f_SplitMeta_smKnownModules) "definition") name) else (if (v_isSyntheticInternalName name) then (Base_dDiag.C_Check_OkC (v_entryOwner)) else (Base_dDiag.v_icInternal (String.concat "" ["DT split: cannot determine module for definition `"; name; "`"]))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> (Base_dDiagnostic.C_Check_OkC (dtb__139))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if (Base_dLoc.v_containsDot name) then (((v_knownModuleOrErr (meta).f_SplitMeta_smKnownModules) "definition") name) else (if (v_isSyntheticInternalName name) then (Base_dDiagnostic.C_Check_OkC (v_entryOwner)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["DT split: cannot determine module for definition `"; name; "`"]))))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 276 "Vuna/Compiler/Driver/Owner.vuna"
 let rec v_nameOwnerPairsOfDefs = (fun (mc0 : t_SplitMeta) (mc1 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__140, dtb__141) -> ((Base_dCommon.v_bind ((v_splitDefOwnerOf mc0) (Elab_dTypes.v_dtDefName dtb__140))) (fun (o : string) -> ((Base_dCommon.v_bind ((v_nameOwnerPairsOfDefs mc0) dtb__141)) (fun (ps : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDefName dtb__140); B_dData_dTuple.f_Tuple2_t2_u1 = o }, ps))))))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dList.C_List__x58__x58_ (dtb__140, dtb__141) -> ((Base_dCommon.v_bind ((v_splitDefOwnerOf mc0) (Elab_dTypes.v_dtDefName dtb__140))) (fun (o : string) -> ((Base_dCommon.v_bind ((v_nameOwnerPairsOfDefs mc0) dtb__141)) (fun (ps : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDefName dtb__140); B_dData_dTuple.f_Tuple2_t2_u1 = o }, ps))))))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 283 "Vuna/Compiler/Driver/Owner.vuna"
 let rec v_nameOwnerPairsOfDatas = (fun (mc0 : t_SplitMeta) (mc1 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__142, dtb__143) -> ((Base_dCommon.v_bind ((v_splitDataOwnerOf mc0) dtb__142)) (fun (o : string) -> ((Base_dCommon.v_bind ((v_nameOwnerPairsOfDatas mc0) dtb__143)) (fun (ps : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDataName dtb__142); B_dData_dTuple.f_Tuple2_t2_u1 = o }, ps))))))))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dList.C_List__x58__x58_ (dtb__142, dtb__143) -> ((Base_dCommon.v_bind ((v_splitDataOwnerOf mc0) dtb__142)) (fun (o : string) -> ((Base_dCommon.v_bind ((v_nameOwnerPairsOfDatas mc0) dtb__143)) (fun (ps : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Elab_dTypes.v_dtDataName dtb__142); B_dData_dTuple.f_Tuple2_t2_u1 = o }, ps))))))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 

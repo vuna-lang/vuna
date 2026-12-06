@@ -231,7 +231,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L15:
   lea rax, [rip + vuna_static_vuna_gv_Base_x46_Data_x46_List_x46_map_2]
   mov qword ptr [rbp-104], rax
@@ -312,7 +312,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diag_x46_icInternal
+  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
   .L20:
   mov rdi, 48
   call rt_alloc_fast

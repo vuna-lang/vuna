@@ -133,15 +133,15 @@ let rec v_findPass = (fun (mc0 : string) (mc1 : t_PassSpec B_dData_dList.t_List)
 
 # 205 "Vuna/Ir/PassTable.vuna"
 let v_checkPassAfter = (fun (spec : t_PassSpec) (ds : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (if (spec).f_PassSpec_psCheckAfter then (match (Vuna_dIr_dValidate.v_validateScopedDefs ds) with
-  | Base_dDiag.C_Check_ErrC (dtb__2) -> (B_dData_dResult.C_Result_Err ((String.concat "" ["pass "; (spec).f_PassSpec_psName; ": "; (Base_dDiag.v_diagText dtb__2)])))
-  | Base_dDiag.C_Check_OkC (dtb__3) -> (B_dData_dResult.C_Result_Ok (dtb__3))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__2) -> (B_dData_dResult.C_Result_Err ((String.concat "" ["pass "; (spec).f_PassSpec_psName; ": "; (Base_dDiagnostic.v_diagText dtb__2)])))
+  | Base_dDiagnostic.C_Check_OkC (dtb__3) -> (B_dData_dResult.C_Result_Ok (dtb__3))
   | _ -> failwith "DT: impossible branch"
 ) else (B_dData_dResult.C_Result_Ok (0))))
 
 # 216 "Vuna/Ir/PassTable.vuna"
 let v_checkPassBefore = (fun (spec : t_PassSpec) (ds : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (if (spec).f_PassSpec_psCheckBefore then (match (Vuna_dIr_dValidate.v_validateScopedDefs ds) with
-  | Base_dDiag.C_Check_ErrC (dtb__4) -> (B_dData_dResult.C_Result_Err ((String.concat "" ["pass "; (spec).f_PassSpec_psName; " (before): "; (Base_dDiag.v_diagText dtb__4)])))
-  | Base_dDiag.C_Check_OkC (dtb__5) -> (B_dData_dResult.C_Result_Ok (dtb__5))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__4) -> (B_dData_dResult.C_Result_Err ((String.concat "" ["pass "; (spec).f_PassSpec_psName; " (before): "; (Base_dDiagnostic.v_diagText dtb__4)])))
+  | Base_dDiagnostic.C_Check_OkC (dtb__5) -> (B_dData_dResult.C_Result_Ok (dtb__5))
   | _ -> failwith "DT: impossible branch"
 ) else (B_dData_dResult.C_Result_Ok (0))))
 

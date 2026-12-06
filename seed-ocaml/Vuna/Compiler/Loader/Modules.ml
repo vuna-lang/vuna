@@ -94,7 +94,7 @@ let v_ctorCanonical = (fun (prefix : string) (dname : string) (cname : string) -
 let v_importModuleNames = (fun (imports : Frontend_dAst.t_Import B_dData_dList.t_List) -> ((B_dData_dList.v_map Frontend_dAst.v_importName) imports))
 
 # 220 "Vuna/Compiler/Loader/Modules.vuna"
-let v_withImportSite = (fun (sp : Base_dLoc.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile sp) = "") then d else ((Base_dDiag.v_withFallbackSpan sp) d)))
+let v_withImportSite = (fun (sp : Base_dLoc.t_Span) (d : Base_dDiagnostic.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile sp) = "") then d else ((Base_dDiagnostic.v_withFallbackSpan sp) d)))
 
 # 236 "Vuna/Compiler/Loader/Modules.vuna"
 let v_aliasIs = (fun (q : string) (imp : Frontend_dAst.t_Import) -> (match (imp).Frontend_dAst.f_Import_importAlias with
@@ -120,10 +120,10 @@ let v_qualifierCandidates = (fun (imports : Frontend_dAst.t_Import B_dData_dList
 let rec v_checkImportAliasSyntax = (fun (mc0 : Frontend_dAst.t_Import B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__41, dtb__42) -> (match (dtb__41).Frontend_dAst.f_Import_importAlias with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_checkImportAliasSyntax dtb__42)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__43) -> (if (v_validSegment dtb__43) then (v_checkImportAliasSyntax dtb__42) else ((Base_dDiag.v_onErrDiag (v_withImportSite (Frontend_dAst.v_importSpan dtb__41))) ((Base_dDiagnostics_dRn.v_rnNoLoc1 (Base_dDiagnostics_dRn.C_RnErr_InvalidModuleAlias (dtb__43))) dtb__43)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__43) -> (if (v_validSegment dtb__43) then (v_checkImportAliasSyntax dtb__42) else ((Base_dDiagnostic.v_onErrDiag (v_withImportSite (Frontend_dAst.v_importSpan dtb__41))) ((Base_dErrorCatalog_dResolve.v_rnNoLoc1 (Base_dErrorCatalog_dResolve.C_RnError_InvalidModuleAlias (dtb__43))) dtb__43)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -216,7 +216,7 @@ let rec v__ujoinNames = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 w
 ))
 
 # 354 "Vuna/Compiler/Loader/Modules.vuna"
-let v_missingModule = (fun (name : string) -> (Base_dDiag.v_icInternal (String.concat "" ["module "; name; " is not loaded (import list and module table disagree)"])))
+let v_missingModule = (fun (name : string) -> (Base_dDiagnostic.v_icInternal (String.concat "" ["module "; name; " is not loaded (import list and module table disagree)"])))
 
 # 462 "Vuna/Compiler/Loader/Modules.vuna"
 let v_entriesByName = (fun (name : string) (idx : (string, t_ExportEntry B_dData_dList.t_List) B_dContainer_dHashMap.t_HashMap) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) idx) with
@@ -318,13 +318,13 @@ let rec v_modulesExportingFromIdx = (fun (mc0 : ((string, t_ExportEntry B_dData_
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule dtb__91)
   | B_dData_dMaybe.C_Maybe_Just (dtb__93) -> (match ((mc0 dtb__93) mc2) with
   | B_dData_dList.C_List_Nil -> (((v_modulesExportingFromIdx mc0) dtb__90) mc2)
-  | dtb__94 -> ((Base_dCommon.v_bind (((v_modulesExportingFromIdx mc0) dtb__90) mc2)) (fun (more : (string, t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiag.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__94)) more)))))
+  | dtb__94 -> ((Base_dCommon.v_bind (((v_modulesExportingFromIdx mc0) dtb__90) mc2)) (fun (more : (string, t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map (fun (e : t_ExportEntry) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = (Obj.magic e) })) dtb__94)) more)))))
 )
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -358,8 +358,8 @@ let rec v_sameTargetRest = (fun (mc0 : t_ExportEntry) mc1 -> (match mc1 with
 
 # 606 "Vuna/Compiler/Loader/Modules.vuna"
 let v_unifyEntryPairs = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 : (string, t_ExportEntry) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__99, dtb__100) -> (if ((v_sameTargetRest (B_dData_dTuple_dOps.v_secondOf dtb__99)) dtb__100) then (Base_dDiag.C_Check_OkC (dtb__99)) else (let mods = (v__ujoinNames ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) (B_dData_dList.C_List__x58__x58_ (dtb__99, dtb__100)))) in ((((Base_dDiagnostics_dRn.v_rnNoLoc3 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousName (mc1, mc2, mods))) mc1) mc2) mods)))
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.v_icInternal "unifyEntryPairs: empty candidates")
+  | B_dData_dList.C_List__x58__x58_ (dtb__99, dtb__100) -> (if ((v_sameTargetRest (B_dData_dTuple_dOps.v_secondOf dtb__99)) dtb__100) then (Base_dDiagnostic.C_Check_OkC (dtb__99)) else (let mods = (v__ujoinNames ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) (B_dData_dList.C_List__x58__x58_ (dtb__99, dtb__100)))) in ((((Base_dErrorCatalog_dResolve.v_rnNoLoc3 (Base_dErrorCatalog_dResolve.C_RnError_AmbiguousName (mc1, mc2, mods))) mc1) mc2) mods)))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.v_icInternal "unifyEntryPairs: empty candidates")
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -400,17 +400,17 @@ let v_joinRootDirs = (fun (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.
 let v_candidateDir = (fun (candidate : (string, Frontend_dPackages_dPkg.t_Root) B_dData_dTuple.t_Tuple2) -> (Frontend_dPackages_dPkg.v_rootDir (B_dData_dTuple_dOps.v_secondOf candidate)))
 
 # 669 "Vuna/Compiler/Loader/Modules.vuna"
-let v_withImporterSpan = (fun (sp : Base_dLoc.t_Span) (d : Base_dDiag.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile sp) = "") then d else ((Base_dDiag.v_withFallbackSpan sp) d)))
+let v_withImporterSpan = (fun (sp : Base_dLoc.t_Span) (d : Base_dDiagnostic.t_Diagnostic) -> (if ((Base_dLoc.v_spanFile sp) = "") then d else ((Base_dDiagnostic.v_withFallbackSpan sp) d)))
 
 # 672 "Vuna/Compiler/Loader/Modules.vuna"
 let v_findModuleFile = (fun (dtb_u_u289 : string) (dtb_u_u292 : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (dtb_u_u293 : string) (dtb_u_u294 : string) (dtb_u_u295 : Base_dLoc.t_Span) -> (Obj.repr ((fun (dtb_u_u300 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u303 = (((((((v_collectModuleFiles_u_udirect dtb_u_u289) dtb_u_u292) dtb_u_u293) dtb_u_u294) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) dtb_u_u300) in (let dtb_u_u304 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u303) in (let dtb_u_u305 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u303) in (let dtb_u_u307 = (let dtb_u_u309 = dtb_u_u304 in (match dtb_u_u309 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u310, dtb_u_u311) -> (match dtb_u_u311 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (dtb_u_u310))
-  | _ -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan dtb_u_u295)) (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousModule (dtb_u_u293, (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))) dtb_u_u293) (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u310))
+  | _ -> ((Base_dDiagnostic.v_onErrDiag (v_withImporterSpan dtb_u_u295)) (((Base_dErrorCatalog_dResolve.v_rnNoLoc2 (Base_dErrorCatalog_dResolve.C_RnError_AmbiguousModule (dtb_u_u293, (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))) dtb_u_u293) (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))
 )
   | B_dData_dList.C_List_Nil -> (match dtb_u_u305 with
-  | B_dData_dList.C_List_Nil -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan dtb_u_u295)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotFound (dtb_u_u293, (v_joinRootDirs dtb_u_u292)))) dtb_u_u293) (v_joinRootDirs dtb_u_u292)))
-  | dtb_u_u312 -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan dtb_u_u295)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotExported (dtb_u_u293, (v__ujoinNames dtb_u_u305)))) dtb_u_u293) (v__ujoinNames dtb_u_u305)))
+  | B_dData_dList.C_List_Nil -> ((Base_dDiagnostic.v_onErrDiag (v_withImporterSpan dtb_u_u295)) (((Base_dErrorCatalog_dLoad.v_ldErr2 (Base_dErrorCatalog_dLoad.C_LdError_ModuleNotFound (dtb_u_u293, (v_joinRootDirs dtb_u_u292)))) dtb_u_u293) (v_joinRootDirs dtb_u_u292)))
+  | dtb_u_u312 -> ((Base_dDiagnostic.v_onErrDiag (v_withImporterSpan dtb_u_u295)) (((Base_dErrorCatalog_dLoad.v_ldErr2 (Base_dErrorCatalog_dLoad.C_LdError_ModuleNotExported (dtb_u_u293, (v__ujoinNames dtb_u_u305)))) dtb_u_u293) (v__ujoinNames dtb_u_u305)))
 )
   | _ -> failwith "DT: impossible branch"
 )) in dtb_u_u307))))))))
@@ -418,12 +418,12 @@ let v_findModuleFile = (fun (dtb_u_u289 : string) (dtb_u_u292 : Frontend_dPackag
 # 672 "Vuna/Compiler/Loader/Modules.vuna"
 let v_findModuleFile_u_udirect = (fun (nFs : string) (roots : Frontend_dPackages_dPkg.t_Root B_dData_dList.t_List) (name : string) (importerPkg : string) (importerSpan : Base_dLoc.t_Span) _u_ueffTok -> (let dtb_u_u303 = (((((((v_collectModuleFiles_u_udirect nFs) roots) name) importerPkg) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil) _u_ueffTok) in (let dtb_u_u304 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u303) in (let dtb_u_u305 = (B_dData_dTuple_dOps.v_secondOf dtb_u_u303) in (let dtb_u_u307 = (let dtb_u_u309 = dtb_u_u304 in (match dtb_u_u309 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u310, dtb_u_u311) -> (match dtb_u_u311 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiag.C_Check_OkC (dtb_u_u310))
-  | _ -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan importerSpan)) (((Base_dDiagnostics_dRn.v_rnNoLoc2 (Base_dDiagnostics_dRn.C_RnErr_AmbiguousModule (name, (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))) name) (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))
+  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u310))
+  | _ -> ((Base_dDiagnostic.v_onErrDiag (v_withImporterSpan importerSpan)) (((Base_dErrorCatalog_dResolve.v_rnNoLoc2 (Base_dErrorCatalog_dResolve.C_RnError_AmbiguousModule (name, (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))) name) (v__ujoinNames ((B_dData_dList.v_map v_candidateDir) dtb_u_u304))))
 )
   | B_dData_dList.C_List_Nil -> (match dtb_u_u305 with
-  | B_dData_dList.C_List_Nil -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan importerSpan)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotFound (name, (v_joinRootDirs roots)))) name) (v_joinRootDirs roots)))
-  | dtb_u_u312 -> ((Base_dDiag.v_onErrDiag (v_withImporterSpan importerSpan)) (((Base_dDiagnostics_dLoader.v_ldErr2 (Base_dDiagnostics_dLoader.C_LdDiag_ModuleNotExported (name, (v__ujoinNames dtb_u_u305)))) name) (v__ujoinNames dtb_u_u305)))
+  | B_dData_dList.C_List_Nil -> ((Base_dDiagnostic.v_onErrDiag (v_withImporterSpan importerSpan)) (((Base_dErrorCatalog_dLoad.v_ldErr2 (Base_dErrorCatalog_dLoad.C_LdError_ModuleNotFound (name, (v_joinRootDirs roots)))) name) (v_joinRootDirs roots)))
+  | dtb_u_u312 -> ((Base_dDiagnostic.v_onErrDiag (v_withImporterSpan importerSpan)) (((Base_dErrorCatalog_dLoad.v_ldErr2 (Base_dErrorCatalog_dLoad.C_LdError_ModuleNotExported (name, (v__ujoinNames dtb_u_u305)))) name) (v__ujoinNames dtb_u_u305)))
 )
   | _ -> failwith "DT: impossible branch"
 )) in dtb_u_u307)))))
@@ -562,10 +562,10 @@ let v_findModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_Hash
 
 # 470 "Vuna/Compiler/Loader/Modules.vuna"
 let v_exportIndexOfModuleIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) tbl) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__216) -> (Base_dDiag.C_Check_OkC ((dtb__216).f_Module_moduleExportIndexOf))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__216) -> (Base_dDiagnostic.C_Check_OkC ((dtb__216).f_Module_moduleExportIndexOf))
   | B_dData_dMaybe.C_Maybe_Nothing -> (let segs = (Base_dLoc.v_splitOnDot name) in (match (((v_resolvePathModuleIn tbl) segs) ((B_dData_dList.v_length segs) - 1)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__217) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__217) tbl) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__218) -> (Base_dDiag.C_Check_OkC ((dtb__218).f_Module_moduleExportIndexOf))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__218) -> (Base_dDiagnostic.C_Check_OkC ((dtb__218).f_Module_moduleExportIndexOf))
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule name)
   | _ -> failwith "DT: impossible branch"
 )
@@ -645,7 +645,7 @@ let v_moduleDeclsOf = (fun (p : t_Module) -> (match p with
 
 # 359 "Vuna/Compiler/Loader/Modules.vuna"
 let v_moduleDeclsIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((v_findModuleIn tbl) name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__281) -> (Base_dDiag.C_Check_OkC ((v_moduleDeclsOf dtb__281)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__281) -> (Base_dDiagnostic.C_Check_OkC ((v_moduleDeclsOf dtb__281)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule name)
   | _ -> failwith "DT: impossible branch"
 ))
@@ -661,7 +661,7 @@ let v_moduleExportsOf = (fun (p : t_Module) -> (match p with
 
 # 430 "Vuna/Compiler/Loader/Modules.vuna"
 let v_exportsOfIn = (fun (tbl : (string, t_Module) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((v_findModuleIn tbl) name) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__295) -> (Base_dDiag.C_Check_OkC ((v_moduleExportsOf dtb__295)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__295) -> (Base_dDiagnostic.C_Check_OkC ((v_moduleExportsOf dtb__295)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_missingModule name)
   | _ -> failwith "DT: impossible branch"
 ))
