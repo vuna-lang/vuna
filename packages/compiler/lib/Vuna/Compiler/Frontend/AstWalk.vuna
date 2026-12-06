@@ -107,7 +107,8 @@ fieldTypes (f :: rest) = f.fieldType :: fieldTypes rest
 
 classMethodTypes : List ClassMethod -> List Expr
 classMethodTypes [] = []
-classMethodTypes (m :: rest) = m.classMethodType :: classMethodTypes rest
+classMethodTypes (m :: rest) =
+  append (append m.classMethodCtx [m.classMethodType]) (classMethodTypes rest)
 
 paramKindExprs : List ClassParam -> List Expr
 paramKindExprs [] = []
@@ -546,8 +547,8 @@ mapClassMethods : (Expr -> Check Expr) -> List ClassMethod -> Check (List ClassM
 mapClassMethods _ [] = OkC []
 mapClassMethods f (m :: rest) =
   Vuna.Compiler.Base.Check.bind
-    (f m.classMethodType)
-    (\ty2 => Vuna.Compiler.Base.Check.bind (mapClassMethods f rest) (\rest2 => OkC (ClassMethod m.classMethodName ty2 m.classMethodRef :: rest2)))
+    (Vuna.Compiler.Base.Check.traverse f m.classMethodCtx)
+    (\ctx2 => Vuna.Compiler.Base.Check.bind (f m.classMethodType) (\ty2 => Vuna.Compiler.Base.Check.bind (mapClassMethods f rest) (\rest2 => OkC (ClassMethod m.classMethodName ctx2 ty2 m.classMethodRef :: rest2))))
 
 mapClassParams : (ClassParam -> Check ClassParam) -> List ClassParam -> Check (List ClassParam)
 mapClassParams _ [] = OkC []

@@ -33,24 +33,23 @@ export bindClassParams : List (String, Term) -> Ctx -> Ctx
 bindClassParams [] ctx = ctx
 bindClassParams ((p, k) :: rest) ctx = bindClassParams rest (ctxBind p k ctx)
 
--- 每个方法的字段类型（在类参数 binders 之下检查）。
-export classFieldTys : List (String, Term) -> Ec -> List (String, Term) -> List (String, Expr) -> Check (List Term, Ec)
+-- 每个方法的字段类型（在类参数 binders 之下检查）。签名的自由小写名量化为隐式类型
+-- 参数，class 约束生成隐式字典 Pi（与 where/let 局部签名同一实现 `elabLocalSigType`）：
+-- 方法实现因此是一个以隐式字典为参数的函数，投影把字典传给字段，调用点按实例搜索补。
+export classFieldTys : List (String, Term) -> Ec -> List (String, Term) -> List ClassMethod -> Check (List Term, Ec)
 classFieldTys globals ec paramsKinds methods =
   classFieldTysGo globals (bindClassParams paramsKinds emptyCtx) ec methods []
 
-export classFieldTysGo : List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> List Term -> Check (List Term, Ec)
+export classFieldTysGo : List (String, Term) -> Ctx -> Ec -> List ClassMethod -> List Term -> Check (List Term, Ec)
 classFieldTysGo globals ctx ec [] acc = OkC (reverse acc, ec)
 classFieldTysGo globals ctx ec (m :: rest) acc =
-  case m of
-    (_mname, mexpr) =>
-      Check.bind
-        (checkType globals ctx ec (quantifyClassSig (\nm => isJust (ctxLookup nm ctx)) mexpr (exprSpan mexpr)))
-        (
-          \p =>
-            case p of
-              -- class 方法签名里的自由小写名（`fmap` 的 `a`/`b`）量化为隐式类型参数。
-              (tyTerm, _, ec1) => classFieldTysGo globals ctx ec1 rest (tyTerm :: acc)
-        )
+  Check.bind
+    (elabLocalSigType 256 globals ctx ec m.classMethodCtx m.classMethodType (classMethodSpan m))
+    (
+      \p =>
+        case p of
+          (tyTerm, ec1) => classFieldTysGo globals ctx ec1 rest (tyTerm :: acc)
+    )
 
 -- 批量把定义体塞进 Ec 的 defs 表（delta 展开用）。
 export foldlAddDef : Ec -> List (String, Term) -> Ec
@@ -80,9 +79,9 @@ elabClass globals ec (d, dsp) =
         tcErr0 (nodeRefSpan sp) ClassNoParam
       else
         let
-          -- 方法投影/kind 推断仍吃 (名字, 类型) 对；span 只在 projSpans 里用。
+          -- 方法投影仍吃 (名字, 类型) 对；span 只在 projSpans 里用。
           methodsP = classMethodPairs methods
-        in Check.bind (elabClassParamKinds globals ec params methodsP) (\pk => elabClassKinds globals (secondOf pk) tname params supers methods methodsP (firstOf pk) (nodeRefSpan sp))
+        in Check.bind (elabClassParamKinds globals ec params methods) (\pk => elabClassKinds globals (secondOf pk) tname params supers methods methodsP (firstOf pk) (nodeRefSpan sp))
     _ => errAt dsp "DT: internal: expected a class declaration"
 
 -- 拿到类参数 kind 后：父类约束 → 字段类型 → 字典族/构造子 → 投影 → 类表项。
@@ -93,7 +92,7 @@ elabClassKinds globals ec tname params supers methods methodsP pKinds sp =
     paramsKinds = zip paramNames pKinds
   in Check.bind
     (constraintPartsOf sp supers)
-    (\superParts => Check.bind (classFieldTys globals ec paramsKinds methodsP) (\p => elabClassFinal globals (secondOf p) tname paramNames superParts methods methodsP pKinds (firstOf p) sp))
+    (\superParts => Check.bind (classFieldTys globals ec paramsKinds methods) (\p => elabClassFinal globals (secondOf p) tname paramNames superParts methods methodsP pKinds (firstOf p) sp))
 
 elabClassFinal : List (String, Term) -> Ec -> String -> List String -> List (String, List Expr) -> List ClassMethod -> List (String, Expr) -> List Term -> List Term -> Span -> Check (DtData, List (String, Term), DtClass, List (String, Span), Ec)
 elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fieldTys sp =
@@ -127,23 +126,23 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
     )
 
 -- 逐参数推断 kind（多参数 class 每个参数独立按它在方法签名里的应用次数定 kind）。
-classParamKinds : List String -> List (String, Expr) -> List Term
+classParamKinds : List String -> List ClassMethod -> List Term
 classParamKinds [] methods = []
-classParamKinds (p :: rest) methods = classParamKindOf p methods :: classParamKinds rest methods
+classParamKinds (p :: rest) methods = classMethodParamKind p methods :: classParamKinds rest methods
 
 -- 逐参数 kind：显式 `(p : Kind)` 直接精化；裸参数从方法签名推断。
 classParamNames : List ClassParam -> List String
 classParamNames [] = []
 classParamNames ((ClassParam name _) :: rest) = name :: classParamNames rest
 
-elabClassParamKinds : List (String, Term) -> Ec -> List ClassParam -> List (String, Expr) -> Check (List Term, Ec)
+elabClassParamKinds : List (String, Term) -> Ec -> List ClassParam -> List ClassMethod -> Check (List Term, Ec)
 elabClassParamKinds globals ec [] methods = OkC ([], ec)
 elabClassParamKinds globals ec ((ClassParam pname pkind) :: rest) methods =
   case pkind of
     Just kexpr => classKindExplicit globals ec kexpr rest methods
     Nothing => classKindInfer globals ec pname rest methods
 
-classKindExplicit : List (String, Term) -> Ec -> Expr -> List ClassParam -> List (String, Expr) -> Check (List Term, Ec)
+classKindExplicit : List (String, Term) -> Ec -> Expr -> List ClassParam -> List ClassMethod -> Check (List Term, Ec)
 classKindExplicit globals ec kexpr rest methods =
   Check.bind (checkType globals emptyCtx ec kexpr) (
       \pk =>
@@ -156,12 +155,12 @@ classKindExplicit globals ec kexpr rest methods =
               )
     )
 
-classKindInfer : List (String, Term) -> Ec -> String -> List ClassParam -> List (String, Expr) -> Check (List Term, Ec)
+classKindInfer : List (String, Term) -> Ec -> String -> List ClassParam -> List ClassMethod -> Check (List Term, Ec)
 classKindInfer globals ec pname rest methods =
   Check.bind (elabClassParamKinds globals ec rest methods) (
       \pr =>
         case pr of
-          (ks, ec2) => OkC ((::) (classParamKindOf pname methods) ks, ec2)
+          (ks, ec2) => OkC ((::) (classMethodParamKind pname methods) ks, ec2)
     )
 
 -- 类参数 binder 的 Pi 链（外到内 = 声明顺序）。binder 是隐式擦除的（字典的类参数）。
