@@ -4364,10 +4364,15 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
         (\n => [ICall (nativeFuncLabel n), IMov (OpRip (nativeCafCellLabel n)) (OpReg Rax)])
         cafs
     tcbInit = if needs.inScratch then "init_tcb_scratch" else "init_tcb"
+    -- P0：栈切换自检放在 TCB / GC 初始化之后、CAF 之前（`gc_collect` 依赖 TCB）；
+    -- 未设置 `VUNA_NATIVE_FIBER_SELFTEST` 时只有一次 `env_lookup`。
+    -- 自检依赖堆（分配 + `gc_collect`）：只在程序本来就带堆时接入，避免把整条
+    -- allocator/GC 拉进纯算术程序的可达集。
+    selftest = if needs.inHeap then [ICall (nativeRtLabel "fiber_selftest")] else []
     callMain =
       append
         [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel tcbInit)]
-        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) (append cafInit (append [ICall (nativeFuncLabel mainName)] (append handlerPart runPart))))
+        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) (append selftest (append cafInit (append [ICall (nativeFuncLabel mainName)] (append handlerPart runPart)))))
     printer =
       if printResult then
         case kind of
