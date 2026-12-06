@@ -133,3 +133,15 @@ run: sh -c 'timeout 120 "$TMPDIR/gcmany-out/bin/gcmany" 2>&1'
 out-equals: 1
 run: sh -c 'VUNA_NATIVE_GC_MIN=2048 timeout 120 "$TMPDIR/gcmany-out/bin/gcmany" 2>&1'
 out-equals: 1
+
+# 9ag) 阻塞 syscall 醒来时的 GC 握手：两个 worker 反复 write/read，回收器在它们
+#      blocked / parked 的窗口触发。醒来必须先发布 state=0 再复查请求；漏掉本轮请求时
+#      线程新分配的对象不会被标记，当轮就被回收（GC_STRESS 放大这个窗口）。
+run: sh -c 'd="$TMPDIR/gcfsrace"; mkdir -p "$d/app"; printf "[package]\nname = \"gcfsrace\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Fs as EffFs\nimport Base.Data.Result\nimport Base.Thread as Thread\n\nonce : Int -> Eff [FsOp] Bool\nonce k = do\n  let path = \"race-par-\" ++ strFromInt k ++ \".txt\"\n  _ <- fsWriteFile path \"payload\"\n  back <- fsReadFile path\n  pure (back == \"payload\")\n\nloop : Int -> Int -> Eff [FsOp] Bool\nloop k n = if n <= 0 then pure True else do\n  ok <- once k\n  if ok then loop k (n - 1) else pure False\n\nworker : Int -> Eff [] (Result Bool)\nworker k = runFsError \"fs-error\" (runFsHost (loop k 80))\n\nmain : Eff [] Int\nmain = do\n  t0 <- Thread.spawn (worker 0)\n  t1 <- Thread.spawn (worker 1)\n  r0 <- Thread.join t0\n  r1 <- Thread.join t1\n  case r0 of\n    Ok a => case r1 of\n      Ok b => pure (if a && b then 11 else 0)\n      Err _ => pure 1\n    Err _ => pure 1\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/gcfsrace-out" "$d"'
+exit: 0
+run: sh -c 'cd "$TMPDIR" && "$TMPDIR/gcfsrace-out/bin/gcfsrace" 2>&1'
+out-equals: 11
+run: sh -c 'cd "$TMPDIR" && VUNA_NATIVE_GC_STRESS=1 timeout 120 "$TMPDIR/gcfsrace-out/bin/gcfsrace" 2>&1'
+out-equals: 11
+run: sh -c 'cd "$TMPDIR" && VUNA_NATIVE_GC_MIN=4096 timeout 120 "$TMPDIR/gcfsrace-out/bin/gcfsrace" 2>&1'
+out-equals: 11
