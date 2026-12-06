@@ -4,7 +4,8 @@
 # `VUNA_NATIVE_FIBER_SELFTEST=1` 时运行时在 TCB 初始化后跑：
 #   * 两个 fiber 来回切换 100000 次，堆指针增量必须为 0；
 #   * 两个挂起段各持有一个只被自己栈引用的对象，主栈 `gc_collect` 后哨兵都在；
-#   * `fiber_free` 后 `fiber_new` 复用同一槽。
+#   * `fiber_free` 后 `fiber_new` 复用同一槽；
+#   * 100000 轮 perform/resume（子 fiber ↔ handler 栈，累加器 + 堆增量）。
 # 自检失败以 exit 1 结束，成功时在 `main` 之前 `exit 0`（因此 stdout 为空）。
 # 负控制（跳过段表扫描）已单独验证过会失败。
 #
