@@ -2084,30 +2084,39 @@ atomicCasFn =
 -- 每个 fiber 一条固定栈段（带一页 PROT_NONE 护栏）。`fiber_switch(rdi = &from,
 -- rsi = &to)` 把 callee-saved 寄存器压到当前栈，保存 `sp`，换栈后恢复；稳态一次
 -- 切换 0 堆分配。段表在 `Gc.fiberTabLabel`，挂起段由 GC 保守扫描。
+-- | 主 fiber 的段表槽（调度器在它上面运行）。
 fiberMainLabel : String
 fiberMainLabel = "rt_fiber_main"
 
+-- | 每个 fiber 的 GC 自检阶段（按 id 索引，每项 8 字节）。
 fiberStagesLabel : String
 fiberStagesLabel = "rt_fiber_stages"
 
+-- | 自检剩余切换次数。
 fiberItersLabel : String
 fiberItersLabel = "rt_fiber_iters"
 
+-- | 自检累计切换次数。
 fiberCountLabel : String
 fiberCountLabel = "rt_fiber_count"
 
+-- | 自检开始前的 `rt_heap_ptr` 基线。
 fiberAlloc0Label : String
 fiberAlloc0Label = "rt_fiber_alloc0"
 
+-- | 自检阶段（0 纯切换 / 1 分配 / 2 GC 后校验）。
 fiberPhaseLabel : String
 fiberPhaseLabel = "rt_fiber_phase"
 
+-- | 自检开关的 env 键（NUL 结尾）。
 fiberEnvKey : String
 fiberEnvKey = "VUNA_NATIVE_FIBER_SELFTEST" ++ strPack [0]
 
+-- | 每个 fiber 的栈容量（不含 4 KiB 护栏页）。
 fiberStackBytes : Int
 fiberStackBytes = 65536
 
+-- | 自检的切换次数。
 fiberIters : Int
 fiberIters = 100000
 
@@ -2132,6 +2141,7 @@ fiberFreeFn =
     32
     [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg Rdi) (OpMem Rax fiberMapBaseOff), IMov (OpReg Rsi) (OpMem Rax fiberMapBytesOff), IMov (OpReg Rax) (OpImm (sysNr "munmap")), ISyscall, IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 0)), IMov (OpMem Rax fiberStateOff) (OpImm 0), IMov (OpMem Rax fiberSpOff) (OpImm 0), IBinReg "xor" Rax (OpReg Rax)]
 
+-- | `fiber_switch(&from, &to)`：保存 callee-saved、换栈、恢复。
 fiberSwitchFn : NativeFunc
 fiberSwitchFn =
   rtRawFunc

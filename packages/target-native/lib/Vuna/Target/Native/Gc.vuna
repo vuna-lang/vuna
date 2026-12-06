@@ -262,42 +262,55 @@ gcBoundLabel = "rt_gc_bound"
 -- | fiber 表与段布局。每个槽 48 字节：`sp / lo / hi / state / mapBase / mapBytes`。
 --   挂起 fiber（state = 1）的 `[sp, hi)` 是普通保守根，扫描方式与线程 TCB 的
 --   `[saved_rsp, top)` 相同；`state = 2` 是正在运行的 fiber（它的栈就是当前栈）。
+-- | fiber 段表（每槽 `sp/lo/hi/state/mapBase/mapBytes`）。
 export fiberTabLabel : String
 fiberTabLabel = "rt_fiber_tab"
 
+-- | 段表当前高水位槽数（GC 只遍历 `[0, n)`）。
 export fiberNLabel : String
 fiberNLabel = "rt_fiber_n"
 
+-- | GC 遍历段表的游标（避免占用 `gc_collect` 的帧槽）。
 export fiberScanILabel : String
 fiberScanILabel = "rt_fiber_scan_i"
 
+-- | 一个段表槽的字节数。
 export fiberSlotBytes : Int
 fiberSlotBytes = 48
 
+-- | 槽内 `sp` 偏移（挂起时的保存栈指针）。
 export fiberSpOff : Int
 fiberSpOff = 0
 
+-- | 槽内 `lo` 偏移（可用栈下界，护栏页之后）。
 export fiberLoOff : Int
 fiberLoOff = 8
 
+-- | 槽内 `hi` 偏移（栈顶）。
 export fiberHiOff : Int
 fiberHiOff = 16
 
+-- | 槽内 `state` 偏移（0 free / 1 suspended / 2 running）。
 export fiberStateOff : Int
 fiberStateOff = 24
 
+-- | 槽内 mmap 基址偏移（`fiber_free` 归还用）。
 export fiberMapBaseOff : Int
 fiberMapBaseOff = 32
 
+-- | 槽内 mmap 长度偏移。
 export fiberMapBytesOff : Int
 fiberMapBytesOff = 40
 
+-- | 槽状态：已挂起，栈段是 GC 根。
 export fiberStateSuspended : Int
 fiberStateSuspended = 1
 
+-- | 槽状态：正在运行，栈就是当前栈。
 export fiberStateRunning : Int
 fiberStateRunning = 2
 
+-- | 段表容量（spike 值）。
 export fiberTabCapacity : Int
 fiberTabCapacity = 8
 

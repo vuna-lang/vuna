@@ -3156,6 +3156,7 @@ storeSlotFields obj idx [] = []
 storeSlotFields obj idx (s :: rest) =
   append (setObjFromSlotFresh obj (8 * idx) s) (storeSlotFields obj (idx + 1) rest)
 
+-- | 是否是 tag 0 且无字段的构造子（可共用静态零对象）。
 zeroFieldTagZero : FGen -> String -> String -> Bool
 zeroFieldTagZero st family ctor =
   case Layout.irDeclOf family st.fgFams of
@@ -4714,17 +4715,20 @@ stageDefs name ((spec, ds) :: rest) = if spec.psName == name then Just ds else s
 -- 闭包里没有任何真实 perform / handle / self thunk 时，整程序没有机器协议，CPS
 -- 只是给纯代码加续延闭包；这时直接走 `Ir.Direct`（含 `__direct` twin）并跳过 CPS。
 -- 有真实效应的程序仍走原 CPS 链，行为不变。
+-- | 是否是真实效应操作（perform / handle / self）。
 isEffectOpSym : IrRtSym -> Bool
 isEffectOpSym (RtC RtEffectPerformId) = True
 isEffectOpSym (RtC RtEffectHandleId) = True
 isEffectOpSym (RtC RtEffectSelf) = True
 isEffectOpSym _ = False
 
+-- | `IrRt` / `IrRtApp` 头是否是真实效应操作。
 isEffectOpApp : Ir -> Bool
 isEffectOpApp (IrRt sym) = isEffectOpSym sym
 isEffectOpApp (IrRtApp sym _) = isEffectOpSym sym
 isEffectOpApp _ = False
 
+-- | 体内是否出现真实效应 op（含 `IrApp (IrRt op)` 形状）。
 hasEffectOpThunk : Int -> Ir -> Bool
 hasEffectOpThunk fuel ir =
   if fuel <= 0 then
@@ -4753,6 +4757,7 @@ hasEffectOpThunk fuel ir =
       IrBool _ => False
       IrFloatLit _ => False
 
+-- | 列表里是否有真实效应 op。
 anyEffectOpThunk : Int -> List Ir -> Bool
 anyEffectOpThunk fuel xs =
   if fuel <= 0 then
@@ -4762,6 +4767,7 @@ anyEffectOpThunk fuel xs =
       [] => False
       x :: rest => hasEffectOpThunk (fuel - 1) x || anyEffectOpThunk (fuel - 1) rest
 
+-- | record 字段里是否有真实效应 op。
 anyEffectOpField : Int -> List (String, Ir) -> Bool
 anyEffectOpField fuel fs =
   if fuel <= 0 then
@@ -4771,6 +4777,7 @@ anyEffectOpField fuel fs =
       [] => False
       p :: rest => hasEffectOpThunk (fuel - 1) (secondOf p) || anyEffectOpField (fuel - 1) rest
 
+-- | case 分支里是否有真实效应 op。
 anyEffectOpAlt : Int -> List IrAlt -> Bool
 anyEffectOpAlt fuel alts =
   if fuel <= 0 then
@@ -4780,6 +4787,7 @@ anyEffectOpAlt fuel alts =
       [] => False
       a :: rest => hasEffectOpThunk (fuel - 1) a.irAltBody || anyEffectOpAlt (fuel - 1) rest
 
+-- | 可选 case 分支里是否有真实效应 op。
 anyEffectOpAltM : Int -> Maybe IrAlt -> Bool
 anyEffectOpAltM fuel m =
   if fuel <= 0 then
@@ -4789,10 +4797,12 @@ anyEffectOpAltM fuel m =
       Nothing => False
       Just a => hasEffectOpThunk (fuel - 1) a.irAltBody
 
+-- | 单个定义是否含真实效应 op。
 defHasEffectOp : IrDef -> Bool
 defHasEffectOp (IrDef _ _ _ _ body _ _ _) = hasEffectOpThunk (64 + 8 * irSize body) body
 defHasEffectOp _ = False
 
+-- | 可达定义里是否含真实效应 op（整程序门控）。
 anyDefHasEffectOp : List IrDef -> Bool
 anyDefHasEffectOp [] = False
 anyDefHasEffectOp (d :: rest) = defHasEffectOp d || anyDefHasEffectOp rest
