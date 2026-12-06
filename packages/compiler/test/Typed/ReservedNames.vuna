@@ -41,6 +41,7 @@ results =
           && not (isParserSurface (RsOverCtor "X" ["A.B.C"]))
           && not (isParserSurface (RsOverValue "f" ["A.B.g"]))
           && not (isParserSurface (RsMacro "dbg"))
+          && not (isParserSurface RsLocalSig)
           && not (isParserSurface (RsDoBind "Base.Class.Monad.bind"))
           && not (isParserSurface (RsFieldSel "A.B" "f"))
       )),
@@ -89,6 +90,7 @@ allReserved =
     RsTuple Arity3,
     RsTupleUnit,
     RsAscribe,
+    RsLocalSig,
     RsPerform,
     RsHandle,
     RsHandleNoRet,

@@ -196,7 +196,7 @@ ctorSamples =
       (EVar "cod" (nodeRefFor 9 sampleSpan))
       (nodeRefFor 10 sampleSpan),
     ELet
-      [Binding (PCon "Some" [PVar "v" (nodeRefFor 12 sampleSpan)] (nodeRefFor 13 sampleSpan)) (BVal (EVar "bval" (nodeRefFor 14 sampleSpan))) (Just (BindingSig (EVar "bt" (nodeRefFor 15 sampleSpan)) (nodeRefFor 16 sampleSpan))) (nodeRefFor 17 sampleSpan)]
+      [Binding (PCon "Some" [PVar "v" (nodeRefFor 12 sampleSpan)] (nodeRefFor 13 sampleSpan)) (BVal (EVar "bval" (nodeRefFor 14 sampleSpan))) (Just (BindingSig [] (EVar "bt" (nodeRefFor 15 sampleSpan)) (nodeRefFor 16 sampleSpan))) (nodeRefFor 17 sampleSpan)]
       (EVar "body" (nodeRefFor 18 sampleSpan))
       False
       (nodeRefFor 19 sampleSpan),

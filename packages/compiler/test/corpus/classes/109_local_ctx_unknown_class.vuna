@@ -1,0 +1,12 @@
+-- 负例：局部签名的约束头不是已知 class。
+import Prelude
+
+f : Int
+f =
+  let
+    g : Nope a => a -> Int
+    g x = 0
+  in g 1
+
+main : Int
+main = f

@@ -1,0 +1,15 @@
+-- 局部签名的自由小写名量化为隐式类型参数（与顶层签名一致）：`g : a -> a` 在两处复用。
+import Prelude
+
+pick : String
+pick =
+  let
+    g : a -> a
+    g x = x
+  in g "a" ++ (if same (g 1) 1 then "same" else "diff")
+
+same : Int -> Int -> Bool
+same x y = x == y
+
+main : String
+main = pick

@@ -273,7 +273,13 @@ bindingSigSites fuel sig =
   else
     case sig of
       Nothing => []
-      Just s => Site "binding" "sig" s.sigRef :: exprSitesAt (fuel - 1) s.sigType
+      Just s => append (Site "binding" "sig" s.sigRef :: sigCtxSites (fuel - 1) s.sigCtx) (exprSitesAt (fuel - 1) s.sigType)
+
+-- 签名行约束前缀里的表达式节点（与树按源码顺序一致：ctx 在前、类型在后）。
+sigCtxSites : Int -> List Expr -> List Site
+sigCtxSites fuel [] = []
+sigCtxSites fuel (cx :: rest) =
+  if fuel <= 0 then [] else append (exprSitesAt (fuel - 1) cx) (sigCtxSites (fuel - 1) rest)
 
 bindingDefSites : Int -> Binding -> List Site
 bindingDefSites fuel b =
@@ -661,7 +667,7 @@ isMethodSem _ = False
 
 isBindingSem : Maybe CstSem -> Bool
 isBindingSem (Just (SemBinding _)) = True
-isBindingSem (Just (SemBindingSig _ _ _)) = True
+isBindingSem (Just (SemBindingSig _ _ _ _)) = True
 isBindingSem _ = False
 
 isAltSem : Maybe CstSem -> Bool

@@ -1,0 +1,13 @@
+-- let 签名带 class 约束：`tag` 自包含字典参数，`render` / `main` 都保持 nullary
+-- （字典若被提升到外层签名，`main` 会因带隐式参数触发 `TC_MainArity`）。
+import Prelude
+
+render : String
+render =
+  let
+    tag : Show a => a -> String
+    tag x = show x
+  in tag 1 ++ "/" ++ tag True ++ "/" ++ tag "s"
+
+main : String
+main = render

@@ -468,7 +468,7 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "777" }
+env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "785" }
 
 # 前端按 source 子系统拆开的窄切片：Parser / Lexer / Ast / Cst 等走 syntax；
 # Packages（含 manifest / TOML / macro）走 load。
@@ -479,7 +479,7 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "363" }
+env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "369" }
 
 [checks.vuna-tests-frontend-load]
 script = "vuna-tests.sh"
@@ -496,28 +496,28 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/2", VUNA_TEST_MIN_CASES = "419" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/2", VUNA_TEST_MIN_CASES = "422" }
 
 [checks.vuna-tests-core-1]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/2", VUNA_TEST_MIN_CASES = "419" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/2", VUNA_TEST_MIN_CASES = "422" }
 
 [checks.vuna-tests-ir]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "441" }
+env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "442" }
 
 [checks.vuna-tests-ocaml]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "666" }
+env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "673" }
 
 [checks.vuna-tests-runtime]
 script = "vuna-tests.sh"

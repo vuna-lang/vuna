@@ -1,0 +1,2 @@
+-- 负例：axiom 签名仍不允许 class 约束。
+axiom bad : Eq a => a

@@ -1,0 +1,12 @@
+-- 负例：instance 方法签名不写约束（约束写在 instance 头）。
+import Prelude
+
+class C a where
+  m : a -> Bool
+
+instance C Int where
+  m : Eq a => Int -> Bool
+  m x = True
+
+main : Bool
+main = m 1

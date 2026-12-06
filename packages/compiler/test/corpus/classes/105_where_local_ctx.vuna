@@ -1,0 +1,12 @@
+-- where 签名带 class 约束：字典是局部 binder，两个不同类型各按局部实例搜索解一次；
+-- 外层 `helper` 的签名保持 `Int -> String`（块里的 `==` 不提升成外层定义参数）。
+import Prelude
+
+helper : Int -> String
+helper n = go n ++ "/" ++ go "x"
+  where
+    go : Eq a => a -> String
+    go x = if x == x then "same" else "diff"
+
+main : String
+main = helper 3
