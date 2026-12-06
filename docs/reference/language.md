@@ -83,7 +83,7 @@ g =
   没有签名时落成待推断的 lambda，没有可检查的期望类型，精化期报
   `[TC_LambdaNoSignature]`，因此函数子句要写完整签名；
 - 签名行可以带 class 约束前缀（`go : Eq a => a -> Bool`）：自由小写名按**外层作用域之外**
-  量化为隐式参数，约束生成**局部**字典 binder（`{_ctx<k> : Dict_C a}`），不提升到外层定义的
+  量化为隐式参数，约束生成**局部**字典 binder（`{_dctx<level> : Dict_C a}`），不提升到外层定义的
   签名上；细节见 [records-classes.md](records-classes.md)；
 - 两种子句形态都支持：`pat = expr` 与函数子句 `name pats = expr`；
 - **局部多 clause 函数**：同一名字的**相邻**多条子句合并成一个局部函数（`where` 与

@@ -419,7 +419,7 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
   ```
 
   局部签名的自由小写名按**外层作用域之外**量化；约束生成**局部**字典
-  binder（`{_ctx<k> : Dict_C a}`，同一个位置规则与 `RigOmega`）。区别在作用域：这些字典
+  binder（`{_dctx<level> : Dict_C a}`，同一个位置规则与 `RigOmega`；名字按插入点的绝对 level，避免与外层字典 / 实例 ctx 重名）。区别在作用域：这些字典
   随局部函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`——外层
   `helper` 的签名不会因为块里的 `==` 多出隐式字典参数。`Member` 约束只在顶层签名支持
   （局部签名里报 `[TC_ConstraintNotDict]`）。
