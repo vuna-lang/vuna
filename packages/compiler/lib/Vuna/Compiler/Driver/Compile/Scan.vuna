@@ -19,6 +19,7 @@ import Base.Effect.CoreApi as EffTypes
 import Vuna.Compiler.Loader.ContentAddress
 import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Loader.Load
+import Vuna.Compiler.Builtin
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.Content
@@ -91,7 +92,47 @@ scanRootEff : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> List Closur
 scanRootEff mode pe root _acc =
   do
     paths <- collectVunaMeta (rootDir root)
-    mapEff (\p => scanModEff mode pe root p) paths
+    mods <- mapEff (\p => scanModEff mode pe root p) paths
+    if pe.peName == "vuna-base" then
+      do
+        extras <- builtinClosureMods mode pe root (map closureModName mods) builtinModuleSources
+        pure (append mods extras)
+    else
+      pure mods
+
+closureModName : ClosureMod -> String
+closureModName m = m.cmName
+
+-- | 编译器提供的内建模块也是 `vuna-base` 的模块：路径挂在该包 lib 下，源摘要取
+-- 编译器里的源码。磁盘上仍有同名文件时文件优先（迁移期）。
+builtinClosureMods : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> List String -> List (String, String) -> Eff r (List ClosureMod)
+builtinClosureMods mode pe root seen [] = pure []
+builtinClosureMods mode pe root seen ((name, source) :: rest) =
+  if memName name seen then
+    builtinClosureMods mode pe root seen rest
+  else
+    do
+      m <- builtinClosureMod mode pe root name source
+      ms <- builtinClosureMods mode pe root seen rest
+      pure (m :: ms)
+
+builtinClosureMod : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> String -> String -> Eff r ClosureMod
+builtinClosureMod mode pe root name source =
+  let
+    path = "${rootDir root}/" ++ String.join "/" (String.split "." name) ++ ".vuna"
+    src = contentAddress source
+    key = textHash source
+  in case mode of
+    ScanDigest => pure (ClosureMod pe.peName pe.peKey pe.peEnv name path src key [] "")
+    ScanImports =>
+      do
+        parsed <- parseHeaderWithPath path source
+        let
+          imports =
+            case parsed of
+              ErrC _ => []
+              OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports
+        pure (ClosureMod pe.peName pe.peKey pe.peEnv name path src key imports "")
 
 scanModEff : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> String -> Eff r ClosureMod
 scanModEff mode pe root p =
