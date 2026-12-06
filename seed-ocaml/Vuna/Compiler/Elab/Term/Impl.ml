@@ -765,7 +765,7 @@ let v_hasFieldAccessFuel = (fun (_ufuel : int) (_uglobals : (string, Core_dTerm.
 ))
 )))
 
-# 1738 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1742 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_listLitElems = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__392, dtb__393, dtb__394) -> (match dtb__392 with
   | Frontend_dAst.C_Expr_EVar (dtb__395, dtb__396) -> (match dtb__393 with
@@ -795,35 +795,35 @@ let rec v_listLitElems = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
 ))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
-# 1750 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1754 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_listLitConsTail = (fun (h : Frontend_dAst.t_Expr) (t : Frontend_dAst.t_Expr) -> (match (v_listLitElems t) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__405) -> (B_dData_dMaybe.C_Maybe_Just ((B_dData_dList.C_List__x58__x58_ (h, dtb__405))))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1757 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1761 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_findCtorByShort = (fun (mc0 : string) (mc1 : Elab_dTypes.t_DtCtor B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__406, dtb__407) -> (if ((Frontend_dAst.v_ctorShortName (Elab_dTypes.v_dtCtorName dtb__406)) = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__406)) else ((v_findCtorByShort mc0) dtb__407))
   | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1763 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1767 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_litFamilyCtor = (fun (ec : Elab_dTypes.t_Ec) (fam : string) (short : string) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) fam) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__408) -> ((v_findCtorByShort short) (Elab_dTypes.v_dtDataCtors dtb__408))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1770 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1774 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_expandListLitGo = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc3 : Base_dLoc.t_Span) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__409, dtb__410) -> ((Base_dCheck.v_bind ((((v_expandListLitGo mc0) mc1) dtb__410) mc3)) (fun (t : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (mc1, (Frontend_dAst.v_detachedNodeRef mc3))), (B_dData_dList.C_List__x58__x58_ (dtb__409, (B_dData_dList.C_List__x58__x58_ (t, B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef mc3)))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (mc0, (Frontend_dAst.v_detachedNodeRef mc3)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1781 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1785 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowAtParts = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__411, dtb__412, dtb__413) -> (match dtb__411 with
   | Frontend_dAst.C_Expr_EVar (dtb__414, dtb__415) -> (match dtb__412 with
@@ -847,7 +847,7 @@ let v_rowAtParts = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 1788 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1792 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_appAtParts = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__421, dtb__422, dtb__423) -> (match dtb__421 with
   | Frontend_dAst.C_Expr_EVar (dtb__424, dtb__425) -> (match dtb__422 with
@@ -868,13 +868,13 @@ let v_appAtParts = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 1806 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1810 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_applyExtra = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> (Frontend_dAst.C_Expr_EApp (mc0, mc1, (Frontend_dAst.v_exprRef mc0)))
 ))
 
-# 1797 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1801 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowEntryParts = (fun (e : Frontend_dAst.t_Expr) -> (match (v_rowAtParts e) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__431) -> (B_dData_dMaybe.C_Maybe_Just (dtb__431))
   | B_dData_dMaybe.C_Maybe_Nothing -> (let nd_uscrut2 = (v_appAtParts e) in (match nd_uscrut2 with
@@ -888,7 +888,7 @@ let v_rowEntryParts = (fun (e : Frontend_dAst.t_Expr) -> (match (v_rowAtParts e)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1811 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1815 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowLitLabel = (fun (e : Frontend_dAst.t_Expr) -> (let nd_uscrut1 = (v_rowEntryParts e) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Nothing -> e
   | B_dData_dMaybe.C_Maybe_Just (dtb__436) -> (match dtb__436 with
@@ -898,7 +898,7 @@ let v_rowLitLabel = (fun (e : Frontend_dAst.t_Expr) -> (let nd_uscrut1 = (v_rowE
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1817 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1821 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowLitNameArg = (fun (e : Frontend_dAst.t_Expr) -> (let nd_uscrut1 = (v_rowEntryParts e) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__439) -> (match dtb__439 with
@@ -908,17 +908,17 @@ let v_rowLitNameArg = (fun (e : Frontend_dAst.t_Expr) -> (let nd_uscrut1 = (v_ro
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1823 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1827 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowLitNameExpr = (fun (e : Frontend_dAst.t_Expr) (sp : Base_dLoc.t_Span) -> (match (v_rowLitNameArg e) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__442) -> dtb__442
   | B_dData_dMaybe.C_Maybe_Nothing -> (Frontend_dAst.C_Expr_EStr (Base_dIntrinsics.v_effDefaultInstance, (Frontend_dAst.v_detachedNodeRef sp)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1846 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1850 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_wrapRowEntry = (fun (e : Frontend_dAst.t_Expr) (sp : Base_dLoc.t_Span) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_effNamedName, (Frontend_dAst.v_detachedNodeRef sp))), (B_dData_dList.C_List__x58__x58_ (((v_rowLitNameExpr e) sp), (B_dData_dList.C_List__x58__x58_ ((v_rowLitLabel e), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef sp))))
 
-# 1842 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1846 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowConsEntry = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Base_dLoc.t_Span) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__443, dtb__444, dtb__445) -> (match dtb__443 with
   | Frontend_dAst.C_Expr_EVar (dtb__446, dtb__447) -> (match dtb__444 with
@@ -936,17 +936,17 @@ let v_rowConsEntry = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : Base_dLoc.t_Span) 
   | _ -> ((v_wrapRowEntry mc0) mc1)
 ))
 
-# 1839 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1843 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowConsArgs = (fun (e : Frontend_dAst.t_Expr) (t : Frontend_dAst.t_Expr) (sp : Base_dLoc.t_Span) -> (B_dData_dList.C_List__x58__x58_ (((v_rowConsEntry e) sp), (B_dData_dList.C_List__x58__x58_ (t, B_dData_dList.C_List_Nil)))))
 
-# 1829 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1833 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_expandRowListLitGo = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc3 : Base_dLoc.t_Span) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__452, dtb__453) -> ((Base_dCheck.v_bind ((((v_expandRowListLitGo mc0) mc1) dtb__453) mc3)) (fun (t : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (mc1, (Frontend_dAst.v_detachedNodeRef mc3))), (((v_rowConsArgs dtb__452) t) mc3), (Frontend_dAst.v_detachedNodeRef mc3)))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (mc0, (Frontend_dAst.v_detachedNodeRef mc3)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1857 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1861 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_firstCtorOf = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : string) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__454, dtb__455) -> (match (((v_litFamilyCtor mc0) mc1) dtb__454) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__456) -> (B_dData_dMaybe.C_Maybe_Just (dtb__456))
@@ -957,10 +957,10 @@ let rec v_firstCtorOf = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : string) (mc2 : stri
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1854 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1858 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_litFamilyCons = (fun (ec : Elab_dTypes.t_Ec) (fam : string) -> (((v_firstCtorOf ec) fam) (B_dData_dList.C_List__x58__x58_ ("::", (B_dData_dList.C_List__x58__x58_ ("Cons", B_dData_dList.C_List_Nil))))))
 
-# 1865 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1869 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_expandListLit = (fun (ec : Elab_dTypes.t_Ec) (fam : string) (elems : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fam = Base_dIntrinsics.v_effRowFamilyName) then (match (((v_litFamilyCtor ec) fam) "Nil") with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_UnknownName (fam))) fam)
   | B_dData_dMaybe.C_Maybe_Just (dtb__457) -> (match ((v_litFamilyCons ec) fam) with
@@ -979,39 +979,39 @@ let v_expandListLit = (fun (ec : Elab_dTypes.t_Ec) (fam : string) (elems : Front
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1883 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1887 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_listLitFamily = (fun (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) -> (match ((Elab_dMeta.v_expectedFamilyOf ec) expected) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__461) -> dtb__461
   | B_dData_dMaybe.C_Maybe_Nothing -> Base_dIntrinsics.v_listFamilyName
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1890 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1894 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_expandArgListLit = (fun (ec : Elab_dTypes.t_Ec) (dom : Core_dTerm.t_Value) (a : Frontend_dAst.t_Expr) -> (match (v_listLitElems a) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__462) -> ((((v_expandListLit ec) ((v_listLitFamily ec) ((Elab_dTypes.v_forceVal ec) dom))) dtb__462) (Frontend_dAst.v_exprSpan a))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (a))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2138 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2142 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_natLitTerm = (fun (n : int) -> (Core_dTerm.C_Term_TNat (n)))
 
-# 2143 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2147 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_natLitResult = (fun (sp : Base_dLoc.t_Span) (n : int) -> (if (n < 0) then ((Base_dErrorCatalog_dElab.v_tcErr0 sp) Base_dErrorCatalog_dElab.C_TcError_NatLiteralOutOfRange) else (Base_dDiagnostic.C_Check_OkC ((v_natLitTerm n)))))
 
-# 2146 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2150 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_natToIntTerm = (fun (t : Core_dTerm.t_Term) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal ("natToInt")), t, Core_dTerm.C_Rig_Rig1, Base_dLoc.v_spanEmpty)))
 
-# 2149 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2153 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_intTyValue = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal (Base_dIntrinsics.v_intTypeName, B_dData_dList.C_List_Nil))))
 
-# 2152 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2156 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_natTyValue = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal (Base_dIntrinsics.v_natTypeName, B_dData_dList.C_List_Nil))))
 
-# 2156 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2160 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_floatTyValue = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal (Base_dIntrinsics.v_floatTypeName, B_dData_dList.C_List_Nil))))
 
-# 2159 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2163 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isIntTy = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd_uscrut2 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut2 with
   | Core_dTerm.C_Value_VNeutral (dtb__463) -> (match dtb__463 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__464, dtb__465) -> (match dtb__465 with
@@ -1023,7 +1023,7 @@ let v_isIntTy = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd
   | _ -> false
 )))
 
-# 2165 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2169 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isNatTy = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd_uscrut2 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut2 with
   | Core_dTerm.C_Value_VNeutral (dtb__466) -> (match dtb__466 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__467, dtb__468) -> (match dtb__468 with
@@ -1038,7 +1038,7 @@ let v_isNatTy = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd
 # 614 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_natLitCaseFast = (fun (ec : Elab_dTypes.t_Ec) (scrutTy : Core_dTerm.t_Value) (alts : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (if ((v_isNatTy ec) scrutTy) then (v_natLitCaseAlts alts) else false) then (v_natLitCaseHasCatchAll alts) else false))
 
-# 2172 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2176 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isFloatTy = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd_uscrut2 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut2 with
   | Core_dTerm.C_Value_VNeutral (dtb__469) -> (match dtb__469 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__470, dtb__471) -> (match dtb__471 with
@@ -1050,7 +1050,7 @@ let v_isFloatTy = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let 
   | _ -> false
 )))
 
-# 1605 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1609 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_skipArithSpecForExpected = (fun (ec : Elab_dTypes.t_Ec) (name : string) (expected : Core_dTerm.t_Value) -> (match ((Elab_dDict.v_numMethodOpName ec) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__472) -> (if ((v_isIntTy ec) expected) then false else (if ((v_isNatTy ec) expected) then false else (if ((v_isFloatTy ec) expected) then false else (match ((Elab_dTypes.v_forceVal ec) expected) with
   | Core_dTerm.C_Value_VMeta (dtb__473, dtb__474) -> false
@@ -1060,50 +1060,50 @@ let v_skipArithSpecForExpected = (fun (ec : Elab_dTypes.t_Ec) (name : string) (e
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1622 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1626 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_skipArithSpecForHint = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : string) (mc2 : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__475) -> (((v_skipArithSpecForExpected mc0) mc1) dtb__475)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2179 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2183 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_coerceTerm = (fun (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) (actual : Core_dTerm.t_Value) (term : Core_dTerm.t_Term) -> (if (if ((v_isIntTy ec) expected) then ((v_isNatTy ec) actual) else false) then (B_dData_dMaybe.C_Maybe_Just ((v_natToIntTerm term))) else B_dData_dMaybe.C_Maybe_Nothing))
 
-# 2184 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2188 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_coerceNatOperands = (fun (ec : Elab_dTypes.t_Ec) (aTy : Core_dTerm.t_Value) (bTy : Core_dTerm.t_Value) (aTerm : Core_dTerm.t_Term) (bTerm : Core_dTerm.t_Term) -> (if (if ((v_isNatTy ec) aTy) then ((v_isNatTy ec) bTy) else false) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple3_t3_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = v_intTyValue; B_dData_dTuple.f_Tuple2_t2_u1 = v_intTyValue }; B_dData_dTuple.f_Tuple3_t3_u1 = (v_natToIntTerm aTerm); B_dData_dTuple.f_Tuple3_t3_u2 = (v_natToIntTerm bTerm) })) else (if (if ((v_isNatTy ec) aTy) then ((v_isIntTy ec) bTy) else false) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple3_t3_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = v_intTyValue; B_dData_dTuple.f_Tuple2_t2_u1 = bTy }; B_dData_dTuple.f_Tuple3_t3_u1 = (v_natToIntTerm aTerm); B_dData_dTuple.f_Tuple3_t3_u2 = bTerm })) else (if (if ((v_isIntTy ec) aTy) then ((v_isNatTy ec) bTy) else false) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple3_t3_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = aTy; B_dData_dTuple.f_Tuple2_t2_u1 = v_intTyValue }; B_dData_dTuple.f_Tuple3_t3_u1 = aTerm; B_dData_dTuple.f_Tuple3_t3_u2 = (v_natToIntTerm bTerm) })) else B_dData_dMaybe.C_Maybe_Nothing))))
 
-# 2202 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2206 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_arithOpNameOf = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : string) -> (if (mc1 = "+") then (B_dData_dMaybe.C_Maybe_Just ("+")) else (if (mc1 = "-") then (B_dData_dMaybe.C_Maybe_Just ("-")) else (if (mc1 = "*") then (B_dData_dMaybe.C_Maybe_Just ("*")) else (if (mc1 = "/") then (B_dData_dMaybe.C_Maybe_Just ("/")) else (if (Base_dLoc.v_containsDot mc1) then ((Elab_dDict.v_numMethodOpName mc0) mc1) else B_dData_dMaybe.C_Maybe_Nothing))))))
 
-# 2209 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2213 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_arithNatName = (fun (mc0 : string) -> (if (mc0 = "+") then "natAdd" else (if (mc0 = "-") then "natSub" else (if (mc0 = "*") then "natMul" else "natDiv"))))
 
-# 2217 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2221 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_stampAppSpan = (fun (mc0 : Base_dLoc.t_Span) (mc1 : Core_dTerm.t_Term) -> (match mc1 with
   | Core_dTerm.C_Term_TApp (dtb__476, dtb__477, dtb__478, dtb__479) -> (Core_dTerm.C_Term_TApp (dtb__476, dtb__477, dtb__478, mc0))
   | _ -> mc1
 ))
 
-# 2221 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2225 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_intApp2 = (fun (sp : Base_dLoc.t_Span) (name : string) (a : Core_dTerm.t_Term) (b : Core_dTerm.t_Term) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (name)), a, Core_dTerm.C_Rig_Rig1, sp)), b, Core_dTerm.C_Rig_Rig1, sp)))
 
-# 2224 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2228 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_natApp2 = (fun (sp : Base_dLoc.t_Span) (name : string) (a : Core_dTerm.t_Term) (b : Core_dTerm.t_Term) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal ((v_arithNatName name))), a, Core_dTerm.C_Rig_Rig1, sp)), b, Core_dTerm.C_Rig_Rig1, sp)))
 
-# 2233 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2237 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_arithFloatName = (fun (mc0 : string) -> (if (mc0 = "+") then "bi_add_float" else (if (mc0 = "-") then "bi_sub_float" else (if (mc0 = "*") then "bi_mul_float" else "bi_div_float"))))
 
-# 2229 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2233 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_floatApp2 = (fun (sp : Base_dLoc.t_Span) (name : string) (a : Core_dTerm.t_Term) (b : Core_dTerm.t_Term) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal ((v_arithFloatName name))), a, Core_dTerm.C_Rig_Rig1, sp)), b, Core_dTerm.C_Rig_Rig1, sp)))
 
-# 2239 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2243 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isEIntExpr = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EInt (dtb__480, dtb__481) -> (B_dData_dMaybe.C_Maybe_Just (dtb__480))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 2374 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2378 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_literalClassLower = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (className : string) (methodName : string) (lit : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (let dictDom = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal ((Elab_dMeta.v_dictTypeName className), (B_dData_dList.C_List__x58__x58_ (((Elab_dTypes.v_forceVal ec) expected), B_dData_dList.C_List_Nil)))))) in (let nd_uscrut9 = (((((Elab_dDict.v_searchInstanceIn globals) ctx) ec) dictDom) sp) in (match nd_uscrut9 with
   | Base_dDiagnostic.C_Check_OkC (dtb__482) -> (match dtb__482 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__483; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__484 } -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (methodName, (Frontend_dAst.v_detachedNodeRef sp))), (B_dData_dList.C_List__x58__x58_ (lit, B_dData_dList.C_List_Nil)), (Frontend_dAst.v_detachedNodeRef sp))); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__484 }))
@@ -1113,7 +1113,7 @@ let v_literalClassLower = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dT
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 2384 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2388 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_exprFormName = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EFloat (dtb__486, dtb__487) -> "EFloat"
   | Frontend_dAst.C_Expr_EInterp (dtb__488, dtb__489) -> "EInterp"
@@ -1133,7 +1133,7 @@ let v_exprFormName = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2420 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2424 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_overValueCandidateMatches = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) (target : string) -> (let nd_uscrut5 = (((Elab_dMeta.v_valueLookup globals) ec) target) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__530) -> (match dtb__530 with
   | Elab_dMeta.C_ValueEntry_VECtor (dtb__531) -> (match (((((Core_dConv.v_conv (Elab_dTypes.v_ecDefTbl ec)) (Elab_dTypes.v_ecSolsP ec)) (Elab_dTypes.v_ctxDepth ctx)) ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) (dtb__531).Elab_dTypes.f_DtCtor_dtCtorType)) expected) with
@@ -1151,7 +1151,7 @@ let v_overValueCandidateMatches = (fun (globals : (string, Core_dTerm.t_Term) B_
   | _ -> false
 )))
 
-# 2458 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2462 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_stripPiWithMetasFuel = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = ec } else (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VPi (dtb__537, dtb__538, dtb__539, dtb__540, dtb__541) -> (let m = (Elab_dTypes.v_ecNext ec) in (match ((Elab_dTypes.v_newMeta ctx) ec) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__542; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__543 } -> ((((v_stripPiWithMetasFuel (fuel - 1)) ctx) dtb__543) ((Core_dEval.v_applyClosure dtb__541) (Core_dTerm.C_Value_VMeta (m, B_dData_dList.C_List_Nil))))
@@ -1160,10 +1160,10 @@ let rec v_stripPiWithMetasFuel = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec
   | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = ec }
 )))
 
-# 2455 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2459 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_stripPiWithMetas = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> ((((v_stripPiWithMetasFuel 64) ctx) ec) v))
 
-# 2446 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2450 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_overValueAppResultMatches = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) (v : Core_dTerm.t_Value) -> (match (((v_stripPiWithMetas ctx) ec) v) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__544; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__545 } -> (match (((((Core_dConv.v_conv (Elab_dTypes.v_ecDefTbl dtb__545)) (Elab_dTypes.v_ecSolsP dtb__545)) (Elab_dTypes.v_ctxDepth ctx)) dtb__544) expected) with
   | Base_dDiagnostic.C_Check_OkC (dtb__546) -> true
@@ -1173,7 +1173,7 @@ let v_overValueAppResultMatches = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTyp
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2437 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2441 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_overValueAppCandidateMatches = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) (target : string) -> (let nd_uscrut5 = (((Elab_dMeta.v_valueLookup globals) ec) target) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__548) -> (match dtb__548 with
   | Elab_dMeta.C_ValueEntry_VECtor (dtb__549) -> ((((v_overValueAppResultMatches ctx) ec) expected) ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) (dtb__549).Elab_dTypes.f_DtCtor_dtCtorType))
@@ -1183,7 +1183,7 @@ let v_overValueAppCandidateMatches = (fun (globals : (string, Core_dTerm.t_Term)
   | _ -> false
 )))
 
-# 2475 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2479 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_stripImplicitPisFuel = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VPi (dtb__551, dtb__552, dtb__553, dtb__554, dtb__555) -> (if dtb__552 then (let m = (Elab_dTypes.v_ecNext ec) in (match ((Elab_dTypes.v_newMeta ctx) ec) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__556; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__557 } -> ((((v_stripImplicitPisFuel (fuel - 1)) ctx) dtb__557) ((Core_dEval.v_applyClosure dtb__555) (Core_dTerm.C_Value_VMeta (m, B_dData_dList.C_List_Nil))))
@@ -1192,10 +1192,10 @@ let rec v_stripImplicitPisFuel = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )))
 
-# 2472 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2476 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_stripImplicitPis = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> ((((v_stripImplicitPisFuel 64) ctx) ec) v))
 
-# 2514 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2518 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let[@tail_mod_cons] rec v_selectByBools = (fun (mc0 : string B_dData_dList.t_List) (mc1 : bool B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__558, dtb__559) -> (match mc1 with
   | B_dData_dList.C_List_Nil -> ((v_selectByBools dtb__559) B_dData_dList.C_List_Nil)
@@ -1206,7 +1206,7 @@ let[@tail_mod_cons] rec v_selectByBools = (fun (mc0 : string B_dData_dList.t_Lis
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2539 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2543 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_resolveOverValueTarget = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (short : string) (targets : string B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (let nd_uscrut7 = ((B_dData_dList.v_filter ((((v_overValueCandidateMatches globals) ctx) ec) expected)) targets) in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__562, dtb__563) -> (match dtb__563 with
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (dtb__562))
@@ -1215,20 +1215,20 @@ let v_resolveOverValueTarget = (fun (globals : (string, Core_dTerm.t_Term) B_dDa
   | _ -> ((((Base_dErrorCatalog_dElab.v_tcErr2 sp) (Base_dErrorCatalog_dElab.C_TcError_AmbiguousName (short, (Frontend_dReserved.v_joinWithAt targets)))) short) (Frontend_dReserved.v_joinWithAt targets))
 )))
 
-# 2857 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2861 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_patHasOverCtor = (fun (mc0 : Frontend_dAst.t_Pat) -> (match mc0 with
   | Frontend_dAst.C_Pat_PRecord (dtb__564, dtb__565, dtb__566) -> (v_anyFieldHasOverCtor dtb__565)
   | Frontend_dAst.C_Pat_PAs (dtb__567, dtb__568, dtb__569) -> (v_patHasOverCtor dtb__568)
   | Frontend_dAst.C_Pat_PCon (dtb__570, dtb__571, dtb__572) -> (if (Frontend_dReserved.v_isInternalSyntaxName dtb__570) then true else (v_anyPatHasOverCtor dtb__571))
   | _ -> false
 ))
-# 2865 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2869 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_anyPatHasOverCtor = (fun (mc0 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__573, dtb__574) -> (if (v_patHasOverCtor dtb__573) then true else (v_anyPatHasOverCtor dtb__574))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
-# 2870 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2874 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_anyFieldHasOverCtor = (fun (mc0 : (string, Frontend_dAst.t_Pat) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__575, dtb__576) -> (match dtb__575 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__577; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__578 } -> (if (v_patHasOverCtor dtb__578) then true else (v_anyFieldHasOverCtor dtb__576))
@@ -1238,7 +1238,7 @@ and v_anyFieldHasOverCtor = (fun (mc0 : (string, Frontend_dAst.t_Pat) B_dData_dT
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2875 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2879 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_clausesHaveOverCtor = (fun (mc0 : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__579, dtb__580) -> (match dtb__579 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__581; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__582 } -> (if (v_anyPatHasOverCtor dtb__581) then true else (v_clausesHaveOverCtor dtb__580))
@@ -1248,7 +1248,7 @@ let rec v_clausesHaveOverCtor = (fun (mc0 : (Frontend_dAst.t_Pat B_dData_dList.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2934 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2938 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_firstDomExpr = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__583, dtb__584, dtb__585) -> (match dtb__583 with
   | Frontend_dAst.C_Expr_EVar (dtb__586, dtb__587) -> (if (dtb__586 = "->") then (match dtb__584 with
@@ -1261,7 +1261,7 @@ let rec v_firstDomExpr = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 2939 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2943 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isNatDomExpr = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__596) -> (match dtb__596 with
   | Frontend_dAst.C_Expr_EVar (dtb__597, dtb__598) -> (if (if (dtb__597 = "Nat") then true else (dtb__597 = "Nat.Nat")) then true else (dtb__597 = "Base.Data.Nat.Nat"))
@@ -1271,21 +1271,21 @@ let v_isNatDomExpr = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) ->
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2930 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2934 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_sigStartsNat = (fun (mc0 : Frontend_dAst.t_BindingSig B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__599) -> (v_isNatDomExpr (v_firstDomExpr (dtb__599).Frontend_dAst.f_BindingSig_sigType))
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2964 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2968 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let[@tail_mod_cons] rec v_pairsToBindings = (fun (mc0 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__600, dtb__601) -> (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Binding_bindPat = (B_dData_dTuple_dOps.v_firstOf dtb__600); Frontend_dAst.f_Binding_bindValue = (Frontend_dAst.C_BindingValue_BVal ((B_dData_dTuple_dOps.v_secondOf dtb__600))); Frontend_dAst.f_Binding_bindSig = B_dData_dMaybe.C_Maybe_Nothing; Frontend_dAst.f_Binding_bindRef = (Frontend_dAst.v_detachedNodeRef Base_dLoc.v_spanEmpty) }, (v_pairsToBindings dtb__601)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2970 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2974 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let[@tail_mod_cons] rec v_altsToPairs = (fun (mc0 : Frontend_dAst.t_Alt B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__602, dtb__603) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__602).Frontend_dAst.f_Alt_altPat; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__602).Frontend_dAst.f_Alt_altBody }, (v_altsToPairs dtb__603)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
@@ -1338,14 +1338,14 @@ let v_handleCandidateCall = (fun (mc0 : (string, Core_dTerm.t_Term) B_dData_dTup
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2974 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2978 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let[@tail_mod_cons] rec v_localClausesToPairs = (fun (mc0 : Frontend_dAst.t_LocalClause B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__622, dtb__623) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__622).Frontend_dAst.f_LocalClause_lcPats; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__622).Frontend_dAst.f_LocalClause_lcBody }, (v_localClausesToPairs dtb__623)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2879 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2883 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_expandLocalFunsF = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (e : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiagnostic.C_Check_OkC (e)) else (match e with
   | Frontend_dAst.C_Expr_EVar (dtb__624, dtb__625) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EVar (dtb__624, dtb__625))))
   | Frontend_dAst.C_Expr_EInt (dtb__626, dtb__627) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EInt (dtb__626, dtb__627))))
@@ -1364,17 +1364,17 @@ let rec v_expandLocalFunsF = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (e : Fron
   | Frontend_dAst.C_Expr_EInterp (dtb__666, dtb__667) -> (Base_dDiagnostic.C_Check_OkC (e))
   | _ -> failwith "DT: impossible branch"
 )))
-# 2901 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2905 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_expandBindingF = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (b : Frontend_dAst.t_Binding) -> ((Base_dCheck.v_bind (((v_expandBindingValueF (fuel - 1)) ec) b)) (fun (e2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ({ b with Frontend_dAst.f_Binding_bindValue = (Frontend_dAst.C_BindingValue_BVal (e2)) })))))
-# 2912 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2916 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_expandBindingValueF = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (b : Frontend_dAst.t_Binding) -> (match (b).Frontend_dAst.f_Binding_bindValue with
   | Frontend_dAst.C_BindingValue_BVal (dtb__668) -> (((v_expandLocalFunsF (fuel - 1)) ec) dtb__668)
   | Frontend_dAst.C_BindingValue_BClauses (dtb__669) -> (let pairs = (v_localClausesToPairs dtb__669) in (if (v_clausesHaveOverCtor pairs) then ((((Base_dErrorCatalog_dElab.v_tcErr2 (Frontend_dAst.v_nodeRefSpan (b).Frontend_dAst.f_Binding_bindRef)) (Base_dErrorCatalog_dElab.C_TcError_AmbiguousCtor ("constructor pattern", "local function needs an explicit signature"))) "constructor pattern") "local function needs an explicit signature") else (if (if (Elab_dMatch.v_allPIntFirstCol pairs) then (v_sigStartsNat (b).Frontend_dAst.f_Binding_bindSig) else false) then (let missing = (if (Elab_dMatch.v_firstPIntHasZero pairs) then (Frontend_dAst.v_ctorDisplayName Base_dIntrinsics.v_natSuccCtor) else (Frontend_dAst.v_ctorDisplayName Base_dIntrinsics.v_natZeroCtor)) in (((Base_dErrorCatalog_dElab.v_tcErr1 (Elab_dMatch.v_firstPatSpan pairs)) (Base_dErrorCatalog_dElab.C_TcError_NotExhaustive (missing))) missing)) else ((Elab_dMatch.v_multiToExpr (Elab_dMeta.v_ctorFamilyTable ec)) pairs))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 2946 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2950 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_expandAltF = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (alt : Frontend_dAst.t_Alt) -> ((Base_dCheck.v_bind (((v_expandLocalFunsF (fuel - 1)) ec) (alt).Frontend_dAst.f_Alt_altBody)) (fun (b2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ({ alt with Frontend_dAst.f_Alt_altBody = b2 })))))
-# 2952 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2956 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_expandDoStmtF = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Frontend_dAst.t_DoStmt) -> (match mc2 with
   | Frontend_dAst.C_DoStmt_DLet (dtb__670, dtb__671) -> ((Base_dCheck.v_bind ((Base_dCheck.v_traverse ((v_expandBindingF (mc0 - 1)) mc1)) dtb__670)) (fun (b2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_DoStmt_DLet (b2, dtb__671))))))
   | Frontend_dAst.C_DoStmt_DExpr (dtb__672, dtb__673) -> ((Base_dCheck.v_bind (((v_expandLocalFunsF (mc0 - 1)) mc1) dtb__672)) (fun (v2 : Frontend_dAst.t_Expr) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_DoStmt_DExpr (v2, dtb__673))))))
@@ -1382,21 +1382,21 @@ and v_expandDoStmtF = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Frontend_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2989 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2993 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bindingToExpr = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (b : Frontend_dAst.t_Binding) -> ((Base_dCheck.v_bind (((v_expandBindingValueF (fuel - 1)) ec) b)) (fun (value : Frontend_dAst.t_Expr) -> (match (b).Frontend_dAst.f_Binding_bindSig with
   | B_dData_dMaybe.C_Maybe_Just (dtb__677) -> (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText Frontend_dReserved.C_Reserved_RsLocalSig), (dtb__677).Frontend_dAst.f_BindingSig_sigRef)), (B_dData_dList.C_List__x58__x58_ (value, (B_dData_dList.C_List__x58__x58_ ((dtb__677).Frontend_dAst.f_BindingSig_sigType, (dtb__677).Frontend_dAst.f_BindingSig_sigCtx)))), (dtb__677).Frontend_dAst.f_BindingSig_sigRef))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (value))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 2982 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2986 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_letBindsToPairs = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Frontend_dAst.t_Binding B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__678, dtb__679) -> ((Base_dCheck.v_bind (((v_bindingToExpr mc0) mc1) dtb__678)) (fun (e : Frontend_dAst.t_Expr) -> ((Base_dCheck.v_bind (((v_letBindsToPairs (mc0 - 1)) mc1) dtb__679)) (fun (r : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (dtb__678).Frontend_dAst.f_Binding_bindPat; B_dData_dTuple.f_Tuple2_t2_u1 = e }, r))))))))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3134 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3138 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_stripPisWithMetas = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VPi (dtb__680, dtb__681, dtb__682, dtb__683, dtb__684) -> (match ((Elab_dTypes.v_newMeta ctx) ec) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__685; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__686 } -> ((((v_stripPisWithMetas (fuel - 1)) ctx) dtb__686) ((Core_dEval.v_applyClosure dtb__684) ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) dtb__685)))
@@ -1405,13 +1405,13 @@ let rec v_stripPisWithMetas = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec : 
   | _ -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = ec }))
 )))
 
-# 3149 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3153 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isMetaHeadedValue = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VMeta (dtb__687, dtb__688) -> true
   | _ -> false
 ))
 
-# 3156 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3160 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isRigidHeadValue = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd_uscrut2 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut2 with
   | Core_dTerm.C_Value_VFloat (dtb__689) -> false
   | Core_dTerm.C_Value_VIf (dtb__690, dtb__691, dtb__692) -> false
@@ -1435,7 +1435,7 @@ let v_isRigidHeadValue = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 3180 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3184 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_remainingExplicitPis = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (if (fuel <= 0) then 0 else (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VPi (dtb__725, dtb__726, dtb__727, dtb__728, dtb__729) -> (let v2 = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NVar (dtb__725, (Elab_dTypes.v_ctxDepth ctx), B_dData_dList.C_List_Nil)))) in (let rest = ((((v_remainingExplicitPis (fuel - 1)) ctx) ec) ((Core_dEval.v_applyClosure dtb__729) v2)) in (if dtb__726 then rest else (rest + 1))))
   | _ -> (let nd_uscrut4 = ((Elab_dMeta.v_linFunArgs ec) v) in (match nd_uscrut4 with
@@ -1448,7 +1448,7 @@ let rec v_remainingExplicitPis = (fun (fuel : int) (ctx : Elab_dTypes.t_Ctx) (ec
 ))
 )))
 
-# 3201 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3205 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_tryUseHint = (fun (ctx : Elab_dTypes.t_Ctx) (expected : Core_dTerm.t_Value) (ec : Elab_dTypes.t_Ec) (piTy : Core_dTerm.t_Value) -> (let nd_uscrut4 = ((((v_stripPisWithMetas 64) ctx) ec) piTy) in (match nd_uscrut4 with
   | Base_dDiagnostic.C_Check_OkC (dtb__733) -> (match dtb__733 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__734; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__735 } -> (let forcedRes = ((Elab_dTypes.v_forceVal dtb__735) dtb__734) in (if ((v_isMetaHeadedValue dtb__735) forcedRes) then (if ((v_isRigidHeadValue dtb__735) expected) then (match ((((Elab_dMeta.v_convEc dtb__735) (Elab_dTypes.v_ctxDepth ctx)) expected) forcedRes) with
@@ -1462,7 +1462,7 @@ let v_tryUseHint = (fun (ctx : Elab_dTypes.t_Ctx) (expected : Core_dTerm.t_Value
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 3248 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3252 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_effRowAndResult = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
   | Core_dTerm.C_Value_VNeutral (dtb__739) -> (match dtb__739 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__740, dtb__741) -> (match dtb__741 with
@@ -1477,20 +1477,20 @@ let v_effRowAndResult = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 3254 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3258 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_effRowOfValue = (fun (v : Core_dTerm.t_Value) -> (match (v_effRowAndResult v) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__746) -> (B_dData_dMaybe.C_Maybe_Just ((B_dData_dTuple_dOps.v_firstOf dtb__746)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3261 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3265 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isNilRowValue = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VCon (dtb__747, dtb__748) -> (dtb__747 = Base_dIntrinsics.v_effRowNilCtor)
   | _ -> false
 ))
 
-# 3268 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3272 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowEntryLabelTail = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
   | Core_dTerm.C_Value_VCon (dtb__749, dtb__750) -> (if (dtb__749 = Base_dIntrinsics.v_effRowConsCtor) then (let nd_uscrut3 = dtb__750 in (match nd_uscrut3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__751, dtb__752) -> (match dtb__752 with
@@ -1502,17 +1502,17 @@ let v_rowEntryLabelTail = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 3279 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3283 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_shortGlobalName = (fun (g : string) -> (Base_dLoc.v_lastSeg g))
 
-# 3289 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3293 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_labelHeadArgs = (fun (mc0 : string) (mc1 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__755, dtb__756) -> ((v_labelHeadArgs (String.concat "" [mc0; " "; ((Core_dEval.v_showValueAt 6) dtb__755)])) dtb__756)
   | B_dData_dList.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3283 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3287 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowLabelText = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd_uscrut2 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut2 with
   | Core_dTerm.C_Value_VNeutral (dtb__757) -> (match dtb__757 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__758, dtb__759) -> ((v_labelHeadArgs (v_shortGlobalName dtb__758)) dtb__759)
@@ -1521,16 +1521,16 @@ let v_rowLabelText = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (l
   | _ -> ((Core_dEval.v_showValueAt 6) v)
 )))
 
-# 3294 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3298 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowNameText = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (match ((Elab_dTypes.v_forceVal ec) v) with
   | Core_dTerm.C_Value_VStr (dtb__760) -> dtb__760
   | _ -> ((Core_dEval.v_showValueAt 6) v)
 ))
 
-# 3301 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3305 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowEntryText = (fun (ec : Elab_dTypes.t_Ec) (n : Core_dTerm.t_Value) (h : Core_dTerm.t_Value) -> (if (((v_rowNameText ec) n) = "default") then ((v_rowLabelText ec) h) else (String.concat "" [((v_rowLabelText ec) h); "@"; ((v_rowNameText ec) n)])))
 
-# 3309 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3313 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_namedLabelParts = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) -> (let nd_uscrut2 = ((Elab_dTypes.v_forceVal ec) v) in (match nd_uscrut2 with
   | Core_dTerm.C_Value_VNeutral (dtb__761) -> (match dtb__761 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__762, dtb__763) -> (if (dtb__762 = Base_dIntrinsics.v_effNamedName) then (let nd_uscrut6 = dtb__763 in (match nd_uscrut6 with
@@ -1545,7 +1545,7 @@ let v_namedLabelParts = (fun (ec : Elab_dTypes.t_Ec) (v : Core_dTerm.t_Value) ->
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )))
 
-# 3321 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3325 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_rowEntryTextOf = (fun (ec : Elab_dTypes.t_Ec) (label : Core_dTerm.t_Value) -> (let nd_uscrut2 = ((v_namedLabelParts ec) label) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((v_rowLabelText ec) label)
   | B_dData_dMaybe.C_Maybe_Just (dtb__768) -> (match dtb__768 with
@@ -1555,7 +1555,7 @@ let v_rowEntryTextOf = (fun (ec : Elab_dTypes.t_Ec) (label : Core_dTerm.t_Value)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 3328 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3332 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_rowEffectLabels = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (row : Core_dTerm.t_Value) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match ((Elab_dTypes.v_forceVal ec) row) with
   | Core_dTerm.C_Value_VCon (dtb__771, dtb__772) -> (if (dtb__771 = Base_dIntrinsics.v_effRowNilCtor) then (B_dData_dMaybe.C_Maybe_Just (B_dData_dList.C_List_Nil)) else (if (dtb__771 = Base_dIntrinsics.v_effRowConsCtor) then (let nd_uscrut5 = (v_rowEntryLabelTail (Core_dTerm.C_Value_VCon (dtb__771, dtb__772))) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -1572,7 +1572,7 @@ let rec v_rowEffectLabels = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (row : Cor
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )))
 
-# 3354 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3358 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_rowNonDefaultHostEntries = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (row : Core_dTerm.t_Value) -> (if (fuel <= 0) then B_dData_dList.C_List_Nil else (match ((Elab_dTypes.v_forceVal ec) row) with
   | Core_dTerm.C_Value_VCon (dtb__777, dtb__778) -> (if (dtb__777 = Base_dIntrinsics.v_effRowNilCtor) then B_dData_dList.C_List_Nil else (if (dtb__777 = Base_dIntrinsics.v_effRowConsCtor) then (let nd_uscrut5 = (v_rowEntryLabelTail (Core_dTerm.C_Value_VCon (dtb__777, dtb__778))) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
@@ -1598,7 +1598,7 @@ let rec v_rowNonDefaultHostEntries = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (
   | _ -> B_dData_dList.C_List_Nil
 )))
 
-# 3380 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3384 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_joinEffectLabels = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__788, dtb__789) -> (match dtb__789 with
   | B_dData_dList.C_List_Nil -> dtb__788
@@ -1608,7 +1608,7 @@ let rec v_joinEffectLabels = (fun (mc0 : string B_dData_dList.t_List) -> (match 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3388 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3392 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_unhandledEffectLabel = (fun (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) (actual : Core_dTerm.t_Value) -> (match (v_effRowOfValue ((Elab_dTypes.v_forceVal ec) expected)) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__790) -> (if ((v_isNilRowValue ec) dtb__790) then (match (v_effRowOfValue ((Elab_dTypes.v_forceVal ec) actual)) with
@@ -1623,13 +1623,13 @@ let v_unhandledEffectLabel = (fun (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3410 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3414 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_sameLabelValue = (fun (ec : Elab_dTypes.t_Ec) (a : Core_dTerm.t_Value) (b : Core_dTerm.t_Value) -> (let defs = (Elab_dTypes.v_ecDefTbl ec) in (let sols = (Elab_dTypes.v_ecSolsP ec) in (let fa = ((((Core_dEval.v_forceLabelArgs defs) sols) Core_dTerm.v_defaultFuel) a) in (let fb = ((((Core_dEval.v_forceLabelArgs defs) sols) Core_dTerm.v_defaultFuel) b) in (let nd_uscrut7 = (((Core_dEval.v_valueEqFuel Core_dTerm.v_defaultFuel) fa) fb) in (match nd_uscrut7 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__793) -> (if dtb__793 then true else false)
   | _ -> false
 )))))))
 
-# 3421 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3425 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_rowContainsValue = (fun (ec : Elab_dTypes.t_Ec) (fuel : int) (expected : Core_dTerm.t_Value) (label : Core_dTerm.t_Value) -> (if (fuel <= 0) then false else (match ((Elab_dTypes.v_forceVal ec) expected) with
   | Core_dTerm.C_Value_VCon (dtb__794, dtb__795) -> (if (dtb__794 = Base_dIntrinsics.v_effRowConsCtor) then (let nd_uscrut6 = (v_rowEntryLabelTail (Core_dTerm.C_Value_VCon (dtb__794, dtb__795))) in (match nd_uscrut6 with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
@@ -1642,7 +1642,7 @@ let rec v_rowContainsValue = (fun (ec : Elab_dTypes.t_Ec) (fuel : int) (expected
   | _ -> false
 )))
 
-# 3436 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3440 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_rowSubValue = (fun (ec : Elab_dTypes.t_Ec) (fuel : int) (actual : Core_dTerm.t_Value) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then false else (match ((Elab_dTypes.v_forceVal ec) actual) with
   | Core_dTerm.C_Value_VCon (dtb__799, dtb__800) -> (if (dtb__799 = Base_dIntrinsics.v_effRowNilCtor) then true else (if (dtb__799 = Base_dIntrinsics.v_effRowConsCtor) then (let nd_uscrut6 = (v_rowEntryLabelTail (Core_dTerm.C_Value_VCon (dtb__799, dtb__800))) in (match nd_uscrut6 with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
@@ -1655,10 +1655,10 @@ let rec v_rowSubValue = (fun (ec : Elab_dTypes.t_Ec) (fuel : int) (actual : Core
   | _ -> false
 )))
 
-# 3500 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3504 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_weakenLabelTerm = (fun (d : int) (label : Core_dTerm.t_Value) (tailF : Core_dTerm.t_Value) (result : Core_dTerm.t_Value) (term : Core_dTerm.t_Term) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal (Base_dIntrinsics.v_effWeakenName)), ((Core_dEval.v_quote d) label), Core_dTerm.C_Rig_Rig0, Base_dLoc.v_spanEmpty)), ((Core_dEval.v_quote d) tailF), Core_dTerm.C_Rig_Rig0, Base_dLoc.v_spanEmpty)), ((Core_dEval.v_quote d) result), Core_dTerm.C_Rig_Rig0, Base_dLoc.v_spanEmpty)), term, Core_dTerm.C_Rig_RigOmega, Base_dLoc.v_spanEmpty)))
 
-# 3456 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3460 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_tryEffLift = (fun (ctx : Elab_dTypes.t_Ctx) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) (actual : Core_dTerm.t_Value) (term : Core_dTerm.t_Term) -> (match (((Elab_dMeta.v_globalsLookup Base_dIntrinsics.v_effWeakenName) globals) ec) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__804) -> (let d = (Elab_dTypes.v_ctxDepth ctx) in (match (v_effRowAndResult ((Elab_dTypes.v_forceVal ec) expected)) with
@@ -1692,30 +1692,30 @@ let v_tryEffLift = (fun (ctx : Elab_dTypes.t_Ctx) (globals : (string, Core_dTerm
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3638 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3642 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_typeHeadTerm = (fun (ec : Elab_dTypes.t_Ec) (name : string) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__815) -> (if (Elab_dTypes.v_dtDataIsRecord dtb__815) then (Core_dTerm.C_Term_TRecord (name, B_dData_dList.C_List_Nil)) else (Core_dTerm.C_Term_TGlobal (name)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Core_dTerm.C_Term_TGlobal (name))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3645 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3649 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_typeAppTerm = (fun (ec : Elab_dTypes.t_Ec) (name : string) (args : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__816) -> (if (Elab_dTypes.v_dtDataIsRecord dtb__816) then (Core_dTerm.C_Term_TRecord (name, args)) else ((Elab_dMeta.v_foldAppTerms (Core_dTerm.C_Term_TGlobal (name))) args))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Elab_dMeta.v_foldAppTerms (Core_dTerm.C_Term_TGlobal (name))) args)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 3988 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3992 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_strFromIntTerm = (fun (t : Core_dTerm.t_Term) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal ("strFromInt")), t, Core_dTerm.C_Rig_Rig1, Base_dLoc.v_spanEmpty)))
 
-# 3992 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3996 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_strFromFloatTerm = (fun (t : Core_dTerm.t_Term) -> (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TGlobal ("strFromFloat")), t, Core_dTerm.C_Rig_Rig1, Base_dLoc.v_spanEmpty)))
 
-# 3995 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3999 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_strTyValue = (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NGlobal (Base_dIntrinsics.v_strTypeName, B_dData_dList.C_List_Nil))))
 
-# 3998 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4002 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isStringTyValue = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
   | Core_dTerm.C_Value_VNeutral (dtb__817) -> (match dtb__817 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__818, dtb__819) -> (match dtb__819 with
@@ -1727,7 +1727,7 @@ let v_isStringTyValue = (fun (mc0 : Core_dTerm.t_Value) -> (match mc0 with
   | _ -> false
 ))
 
-# 4080 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4084 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_ctorSpineOfType = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TGlobal (dtb__820) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__820; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }
   | Core_dTerm.C_Term_TRecord (dtb__821, dtb__822) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__821; B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) dtb__822) }
@@ -1738,19 +1738,19 @@ let rec v_ctorSpineOfType = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = ""; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }
 ))
 
-# 4076 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4080 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_ctorResultArgs = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TPi (dtb__829, dtb__830, dtb__831, dtb__832, dtb__833) -> (v_ctorResultArgs dtb__833)
   | _ -> (B_dData_dTuple_dOps.v_secondOf (v_ctorSpineOfType mc0))
 ))
 
-# 4088 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4092 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_dropPis = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TPi (dtb__834, dtb__835, dtb__836, dtb__837, dtb__838) -> (v_dropPis dtb__838)
   | _ -> mc0
 ))
 
-# 4092 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4096 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_identityArgs = (fun (mc0 : int) (mc1 : int) (mc2 : Core_dTerm.t_Term B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__839, dtb__840) -> (match dtb__839 with
   | Core_dTerm.C_Term_TVar (dtb__841, dtb__842, dtb__843) -> (if (dtb__842 = ((mc1 - 1) - mc0)) then (((v_identityArgs (mc0 + 1)) mc1) dtb__840) else false)
@@ -1760,23 +1760,23 @@ let rec v_identityArgs = (fun (mc0 : int) (mc1 : int) (mc2 : Core_dTerm.t_Term B
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4102 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4106 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_ctorIdentitySpine = (fun (fam : string) (ctor : Elab_dTypes.t_DtCtor) -> (let k = (B_dData_dList.v_length (Elab_dTypes.v_dtCtorTelescope ctor)) in (let args = (v_ctorResultArgs (Elab_dTypes.v_dtCtorType ctor)) in (match (v_ctorSpineOfType (v_dropPis (Elab_dTypes.v_dtCtorType ctor))) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__844; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__845 } -> (if (dtb__844 = fam) then (if ((B_dData_dList.v_length args) > 0) then (if ((B_dData_dList.v_length args) <= k) then (((v_identityArgs 0) k) args) else false) else false) else false)
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 4118 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4122 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let[@tail_mod_cons] rec v_takeRigsGo = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__846, dtb__847) -> (if (mc0 <= 0) then B_dData_dList.C_List_Nil else (B_dData_dList.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_secondOf dtb__846), ((v_takeRigsGo (mc0 - 1)) dtb__847))))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4115 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4119 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_takeRigs = (fun (n : int) (bs : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((v_takeRigsGo n) bs))
 
-# 4136 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4140 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_ctorFamilyArgsGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Core_dTerm.t_Value) (mc2 : Core_dTerm.t_Value B_dData_dList.t_List) (mc3 : Core_dTerm.t_Rig B_dData_dList.t_List) (mc4 : int) (mc5 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__848, dtb__849) -> (match mc3 with
   | B_dData_dList.C_List__x58__x58_ (dtb__850, dtb__851) -> (match ((Elab_dTypes.v_forceVal mc0) mc1) with
@@ -1790,7 +1790,7 @@ let rec v_ctorFamilyArgsGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Core_dTerm.t_V
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4122 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4126 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_ctorFamilyArgs = (fun (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (ctor : Elab_dTypes.t_DtCtor) (expected : Core_dTerm.t_Value) -> (let fam = (Elab_dTypes.v_dtCtorFamily ctor) in (if ((v_ctorIdentitySpine fam) ctor) then (let nd_uscrut5 = ((Elab_dTypes.v_forceVal ec) expected) in (match nd_uscrut5 with
   | Core_dTerm.C_Value_VNeutral (dtb__857) -> (match dtb__857 with
   | Core_dTerm.C_Neutral_NGlobal (dtb__858, dtb__859) -> (let arity = (B_dData_dList.v_length (v_ctorResultArgs (Elab_dTypes.v_dtCtorType ctor))) in (if (dtb__858 = fam) then (if ((B_dData_dList.v_length dtb__859) = arity) then ((((((v_ctorFamilyArgsGo ec) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) (Elab_dTypes.v_dtCtorType ctor))) dtb__859) ((v_takeRigs arity) (Elab_dTypes.v_dtCtorTelescope ctor))) (Elab_dTypes.v_ctxDepth ctx)) B_dData_dList.C_List_Nil) else B_dData_dMaybe.C_Maybe_Nothing) else B_dData_dMaybe.C_Maybe_Nothing))
@@ -1799,7 +1799,7 @@ let v_ctorFamilyArgs = (fun (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (c
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )) else B_dData_dMaybe.C_Maybe_Nothing)))
 
-# 4154 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4158 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_resolveOverPatFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Core_dTerm.t_Value) (mc4 : Frontend_dAst.t_Pat) -> (let dtnat__860 = mc0 in (if (dtnat__860 = 0) then (Base_dDiagnostic.v_icFuel "pattern resolve") else (let dtb__861 = (dtnat__860 - 1) in (match mc4 with
   | Frontend_dAst.C_Pat_PCon (dtb__862, dtb__863, dtb__864) -> (let nd_uscrut9 = (Frontend_dReserved.v_classify dtb__862) in (match nd_uscrut9 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__865) -> (match dtb__865 with
@@ -1826,7 +1826,7 @@ let rec v_resolveOverPatFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : 
   | Frontend_dAst.C_Pat_PStr (dtb__881, dtb__882) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc4; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 4181 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4185 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_resolveCtorPatFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Core_dTerm.t_Value) (mc4 : string) (mc5 : Frontend_dAst.t_Pat B_dData_dList.t_List) (mc6 : Base_dLoc.t_Span) -> (let dtnat__883 = mc0 in (if (dtnat__883 = 0) then (Base_dDiagnostic.v_icFuel "pattern resolve") else (let dtb__884 = (dtnat__883 - 1) in (match ((Elab_dMeta.v_dtCtorLookupEc mc1) mc4) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Frontend_dAst.C_Pat_PCon (mc4, mc5, (Frontend_dAst.v_detachedNodeRef mc6))); B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }))
   | B_dData_dMaybe.C_Maybe_Just (dtb__885) -> (let nd_uscrut10 = ((((v_ctorFamilyArgs mc1) mc2) dtb__885) mc3) in (match nd_uscrut10 with
@@ -1842,7 +1842,7 @@ and v_resolveCtorPatFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab
 ))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 4197 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4201 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_resolvePatArgsFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Core_dTerm.t_Value) (mc4 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (let dtnat__892 = mc0 in (if (dtnat__892 = 0) then (Base_dDiagnostic.v_icFuel "pattern resolve") else (let dtb__893 = (dtnat__892 - 1) in (match mc4 with
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }))
   | B_dData_dList.C_List__x58__x58_ (dtb__894, dtb__895) -> (match ((Elab_dTypes.v_forceVal mc1) mc3) with
@@ -1858,7 +1858,7 @@ and v_resolvePatArgsFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 4229 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4233 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_resolveOverAltsGo = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Core_dTerm.t_Value) (mc4 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let dtnat__905 = mc0 in (if (dtnat__905 = 0) then (Base_dDiagnostic.v_icFuel "pattern resolve") else (let dtb__906 = (dtnat__905 - 1) in (let nd_uscrut6 = mc4 in (match nd_uscrut6 with
   | B_dData_dList.C_List__x58__x58_ (dtb__907, dtb__908) -> (match dtb__907 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__909; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__910 } -> ((Base_dCheck.v_bind (((((v_resolveOverPatFuel (bi_natFromInt 512)) mc1) mc2) mc3) dtb__909)) (fun (p : (Frontend_dAst.t_Pat, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple2) -> (match p with
@@ -1874,10 +1874,10 @@ let rec v_resolveOverAltsGo = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : E
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 4225 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4229 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_resolveOverAlts = (fun (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (ty : Core_dTerm.t_Value) (alts : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((((v_resolveOverAltsGo (bi_natFromInt 512)) ec) ctx) ty) alts))
 
-# 4271 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4275 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_resolveClausePatsFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Core_dTerm.t_Value) (mc4 : Frontend_dAst.t_Pat B_dData_dList.t_List) -> (let dtnat__915 = mc0 in (if (dtnat__915 = 0) then (Base_dDiagnostic.v_icFuel "pattern resolve") else (let dtb__916 = (dtnat__915 - 1) in (match mc4 with
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }))
   | B_dData_dList.C_List__x58__x58_ (dtb__917, dtb__918) -> (match ((Elab_dTypes.v_forceVal mc1) mc3) with
@@ -1893,7 +1893,7 @@ let rec v_resolveClausePatsFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 4253 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4257 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_resolveOverFunPatsGo = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Core_dTerm.t_Value) (mc4 : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (let dtnat__928 = mc0 in (if (dtnat__928 = 0) then (Base_dDiagnostic.v_icFuel "pattern resolve") else (let dtb__929 = (dtnat__928 - 1) in (let nd_uscrut6 = mc4 in (match nd_uscrut6 with
   | B_dData_dList.C_List__x58__x58_ (dtb__930, dtb__931) -> (match dtb__930 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__932; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__933 } -> ((Base_dCheck.v_bind (((((v_resolveClausePatsFuel (bi_natFromInt 512)) mc1) mc2) mc3) dtb__932)) (fun (q : (Frontend_dAst.t_Pat B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple2) -> (match q with
@@ -1909,10 +1909,10 @@ let rec v_resolveOverFunPatsGo = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 4248 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4252 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_resolveOverFunPats = (fun (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (expected : Core_dTerm.t_Value) (clauses : (Frontend_dAst.t_Pat B_dData_dList.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((((v_resolveOverFunPatsGo (bi_natFromInt 512)) ec) ctx) expected) clauses))
 
-# 4352 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4356 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doMarkerHead = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__938, dtb__939, dtb__940) -> (match dtb__938 with
   | Frontend_dAst.C_Expr_EVar (dtb__941, dtb__942) -> (match (Frontend_dReserved.v_doSyntaxCanonical dtb__941) with
@@ -1925,7 +1925,7 @@ let v_doMarkerHead = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> false
 ))
 
-# 4375 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4379 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_decodeDoChain = (fun (fuel : int) (canonical : string) (acc : t_DoChainStep B_dData_dList.t_List) (expr : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut4 = expr in (match nd_uscrut4 with
   | Frontend_dAst.C_Expr_EApp (dtb__944, dtb__945, dtb__946) -> (match dtb__944 with
   | Frontend_dAst.C_Expr_EVar (dtb__947, dtb__948) -> (match (Frontend_dReserved.v_doSyntaxCanonical dtb__947) with
@@ -1959,7 +1959,7 @@ let rec v_decodeDoChain = (fun (fuel : int) (canonical : string) (acc : t_DoChai
   | _ -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = expr }))
 ))))
 
-# 4394 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4398 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_decodeDoBlock = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__961, dtb__962, dtb__963) -> (match dtb__961 with
   | Frontend_dAst.C_Expr_EVar (dtb__964, dtb__965) -> (match (Frontend_dReserved.v_doSyntaxCanonical dtb__964) with
@@ -1979,7 +1979,7 @@ let v_decodeDoBlock = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 4406 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4410 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_doChainBuild = (fun (mc0 : string) (mc1 : t_DoChainStep B_dData_dList.t_List) (mc2 : Frontend_dAst.t_Expr) (mc3 : Base_dLoc.t_Span) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__970, dtb__971) -> (match dtb__970 with
   | C_DoChainStep_DoChainStep (dtb__972, dtb__973, dtb__974, dtb__975) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (mc0, (Frontend_dAst.v_detachedNodeRef dtb__974))), (B_dData_dList.C_List__x58__x58_ (dtb__973, (B_dData_dList.C_List__x58__x58_ ((Frontend_dAst.C_Expr_ELam ((B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__972; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__975 }, B_dData_dList.C_List_Nil)), ((((v_doChainBuild mc0) dtb__971) mc2) mc3), (Frontend_dAst.v_detachedNodeRef dtb__974))), B_dData_dList.C_List_Nil)))), (Frontend_dAst.v_detachedNodeRef dtb__974)))
@@ -1989,10 +1989,10 @@ let rec v_doChainBuild = (fun (mc0 : string) (mc1 : t_DoChainStep B_dData_dList.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4415 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4419 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doChainFallback = (fun (chain : t_DoChain) -> ((((v_doChainBuild (chain).f_DoChain_doChainCanonical) (chain).f_DoChain_doChainSteps) (chain).f_DoChain_doChainLast) (chain).f_DoChain_doChainSpan))
 
-# 4422 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4426 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_splitDoSpine = (fun (mc0 : Core_dTerm.t_Value) (mc1 : Core_dTerm.t_Value B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__976, dtb__977) -> (match ((v_splitDoSpine ((Core_dEval.v_applyValue mc0) dtb__976)) dtb__977) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__976 }))
@@ -2003,7 +2003,7 @@ let rec v_splitDoSpine = (fun (mc0 : Core_dTerm.t_Value) (mc1 : Core_dTerm.t_Val
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4430 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4434 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_splitDoExpected = (fun (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Value) -> (match ((Elab_dTypes.v_forceVal ec) expected) with
   | Core_dTerm.C_Value_VNeutral (dtb__979) -> (match dtb__979 with
   | Core_dTerm.C_Neutral_NVar (dtb__980, dtb__981, dtb__982) -> ((v_splitDoSpine (Core_dTerm.C_Value_VNeutral ((Core_dTerm.C_Neutral_NVar (dtb__980, dtb__981, B_dData_dList.C_List_Nil))))) dtb__982)
@@ -2013,7 +2013,7 @@ let v_splitDoExpected = (fun (ec : Elab_dTypes.t_Ec) (expected : Core_dTerm.t_Va
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 4460 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4464 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let rec v_bindPiTele = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TPi (dtb__985, dtb__986, dtb__987, dtb__988, dtb__989) -> (match (v_bindPiTele dtb__989) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__990; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__991 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ ({ f_BindPi_bpImplicit = dtb__986; f_BindPi_bpRig = dtb__987; f_BindPi_bpDom = dtb__988 }, dtb__990)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__991 }
@@ -2022,29 +2022,29 @@ let rec v_bindPiTele = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }
 ))
 
-# 4467 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4471 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bindPiRef = (fun (depth : int) (i : int) -> (if (if (i < 0) then true else (i >= depth)) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (((depth - 1) - i)))))
 
-# 4471 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4475 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bindPiRefers = (fun (pos : int) (depth : int) (i : int) -> (match ((v_bindPiRef depth) i) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__992) -> (dtb__992 = pos)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4478 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4482 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isTypeDom0 = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TType (dtb__993) -> ((Core_dTerm.v_levelToInt dtb__993) = 0)
   | _ -> false
 ))
 
-# 4483 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4487 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isUnaryTypeFun = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TPi (dtb__994, dtb__995, dtb__996, dtb__997, dtb__998) -> (if (v_isTypeDom0 dtb__997) then (v_isTypeDom0 dtb__998) else false)
   | _ -> false
 ))
 
-# 4488 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4492 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_isDictPi = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TApp (dtb__999, dtb__1000, dtb__1001, dtb__1002) -> (match dtb__999 with
   | Core_dTerm.C_Term_TGlobal (dtb__1003) -> (match dtb__1000 with
@@ -2056,7 +2056,7 @@ let v_isDictPi = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | _ -> false
 ))
 
-# 4493 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4497 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bindArgElementPos = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | Core_dTerm.C_Term_TApp (dtb__1007, dtb__1008, dtb__1009, dtb__1010) -> (match dtb__1007 with
   | Core_dTerm.C_Term_TVar (dtb__1011, dtb__1012, dtb__1013) -> (match dtb__1008 with
@@ -2072,7 +2072,7 @@ let v_bindArgElementPos = (fun (mc0 : Core_dTerm.t_Term) -> (match mc0 with
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 4504 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4508 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bindLambdaRig = (fun (mc0 : Core_dTerm.t_Term) (mc1 : int) (mc2 : int) -> (match mc0 with
   | Core_dTerm.C_Term_TPi (dtb__1018, dtb__1019, dtb__1020, dtb__1021, dtb__1022) -> (match dtb__1021 with
   | Core_dTerm.C_Term_TVar (dtb__1023, dtb__1024, dtb__1025) -> (match dtb__1022 with
@@ -2090,7 +2090,7 @@ let v_bindLambdaRig = (fun (mc0 : Core_dTerm.t_Term) (mc1 : int) (mc2 : int) -> 
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 4513 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4517 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bindResultIsM = (fun (mc0 : Core_dTerm.t_Term) (mc1 : int) -> (match mc0 with
   | Core_dTerm.C_Term_TApp (dtb__1036, dtb__1037, dtb__1038, dtb__1039) -> (match dtb__1036 with
   | Core_dTerm.C_Term_TVar (dtb__1040, dtb__1041, dtb__1042) -> (match dtb__1037 with
@@ -2102,7 +2102,7 @@ let v_bindResultIsM = (fun (mc0 : Core_dTerm.t_Term) (mc1 : int) -> (match mc0 w
   | _ -> false
 ))
 
-# 4521 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4525 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bindShapeOf = (fun (ty : Core_dTerm.t_Term) -> (let nd_uscrut1 = (v_bindPiTele ty) in (match nd_uscrut1 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1046; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1047 } -> (match dtb__1046 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1048, dtb__1049) -> (match dtb__1049 with
@@ -2137,7 +2137,7 @@ let v_bindShapeOf = (fun (ty : Core_dTerm.t_Term) -> (let nd_uscrut1 = (v_bindPi
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 4544 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4548 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doBindHeadOf = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (bindName : string) -> (match ((Elab_dTypes.v_ctxLookup bindName) ctx) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1062) -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (((Elab_dMeta.v_globalsLookup bindName) globals) ec) with
@@ -2148,7 +2148,7 @@ let v_doBindHeadOf = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4555 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4559 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doBlockShapeOf = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (bindName : string) -> (let nd_uscrut4 = ((((v_doBindHeadOf globals) ctx) ec) bindName) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1064) -> (match dtb__1064 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1065; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1066 } -> (match (v_bindShapeOf dtb__1066) with
@@ -2162,13 +2162,13 @@ let v_doBlockShapeOf = (fun (globals : (string, Core_dTerm.t_Term) B_dData_dTupl
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 4567 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4571 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doDictDefer = (fun (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (dom : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (let m = (Elab_dTypes.v_ecNext ec) in (match (((Elab_dMetaSpans.v_newMetaAt sp) ctx) ec) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1068; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1069 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1068; B_dData_dTuple.f_Tuple2_t2_u1 = ((((((Elab_dTypes.v_ecAddConstraint dtb__1069) Elab_dTypes.C_ConstraintKind_CkDict) m) ((Elab_dTypes.v_forceVal dtb__1069) dom)) (B_dData_dMaybe.C_Maybe_Just (sp))) (Elab_dTypes.v_ctxDepth ctx)) }))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 4576 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4580 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doDictStep = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (dom : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (if ((Elab_dDict.v_dictArgUnsolvedMeta ec) dom) then ((((v_doDictDefer ctx) ec) dom) sp) else (let nd_uscrut6 = (((((Elab_dDict.v_searchInstanceIn globals) ctx) ec) ((Elab_dTypes.v_forceVal ec) dom)) sp) in (match nd_uscrut6 with
   | Base_dDiagnostic.C_Check_ErrC (dtb__1070) -> (if ((Core_dTerm.v_hasUnsolvedMetaValue (Elab_dTypes.v_ecSolsP ec)) ((Elab_dTypes.v_forceVal ec) dom)) then ((((v_doDictDefer ctx) ec) dom) sp) else (if ((Elab_dDict.v_isRigidDictArg ec) ((Elab_dTypes.v_forceVal ec) dom)) then ((((v_doDictDefer ctx) ec) dom) sp) else (Base_dDiagnostic.C_Check_ErrC (dtb__1070))))
   | Base_dDiagnostic.C_Check_OkC (dtb__1071) -> (match dtb__1071 with
@@ -2178,7 +2178,7 @@ let v_doDictStep = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dD
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 4606 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4610 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planDoBlock = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (bindName : string) (headTerm : Core_dTerm.t_Term) (bindTyTerm : Core_dTerm.t_Term) (shape : t_DoBindShape) (mVal : Core_dTerm.t_Value) (aVal : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match shape with
   | C_DoBindShape_DoBindShape (dtb__1074, dtb__1075, dtb__1076, dtb__1077) -> (let nd_uscrut15 = ((Elab_dTypes.v_forceVal ec) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) bindTyTerm)) in (match nd_uscrut15 with
   | Core_dTerm.C_Value_VPi (dtb__1078, dtb__1079, dtb__1080, dtb__1081, dtb__1082) -> (if dtb__1079 then (let nd_uscrut21 = ((Elab_dTypes.v_forceVal ec) ((Core_dEval.v_applyClosure dtb__1082) mVal)) in (match nd_uscrut21 with
@@ -2193,7 +2193,7 @@ let v_planDoBlock = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_d
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 4633 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4637 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doBindAppTerm = (fun (ecLinear : Elab_dTypes.t_Ec) (ecPaper : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (_usp : Base_dLoc.t_Span) (binderSp : Base_dLoc.t_Span) (plan : t_DoPlan) (binder : string) (aVal : Core_dTerm.t_Value) (eTerm : Core_dTerm.t_Term) (argRig : Core_dTerm.t_Rig) (lamRig : Core_dTerm.t_Rig) (inner : Core_dTerm.t_Term) -> (let depth = (Elab_dTypes.v_ctxDepth ctx) in (let ctx2 = (((Elab_dTypes.v_ctxBindValue binder) aVal) ctx) in (let inner2 = (if ((((Elab_dMeta.v_opaqueRuntimeBinder ecPaper) ctx) lamRig) aVal) then ((Elab_dMeta.v_wrapOpaqueUses (B_dData_dList.C_List__x58__x58_ (0, B_dData_dList.C_List_Nil))) inner) else inner) in (let slot0 = ((Core_dTerm.v_lamTyOf B_dData_dMaybe.C_Maybe_Nothing) (B_dData_dMaybe.C_Maybe_Just ((((Core_dTerm.v_shift 0) 1) ((Core_dEval.v_quote depth) ((Core_dEval.v_applyValue (plan).f_DoPlan_planMVal) (plan).f_DoPlan_planAVal)))))) in (let slot = (if ((Elab_dMeta.v_ctxHasLinear ecLinear) ctx) then (if (((Elab_dMeta.v_termHasOuterLinear ecLinear) ctx2) inner) then (Core_dTerm.v_markLamLinear slot0) else slot0) else slot0) in (let lamTerm = (Core_dTerm.C_Term_TLam (binder, lamRig, slot, binderSp, inner2)) in (let firstTyArg = (if (plan).f_DoPlan_planElemFirst then aVal else (plan).f_DoPlan_planAVal) in (let secondTyArg = (if (plan).f_DoPlan_planElemFirst then (plan).f_DoPlan_planAVal else aVal) in (let args = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (plan).f_DoPlan_planMTerm; B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (plan).f_DoPlan_planDictTerm; B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_RigOmega }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((Core_dEval.v_quote depth) firstTyArg); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((Core_dEval.v_quote depth) secondTyArg); B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_Rig0 }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = eTerm; B_dData_dTuple.f_Tuple2_t2_u1 = argRig }, (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = lamTerm; B_dData_dTuple.f_Tuple2_t2_u1 = (plan).f_DoPlan_planRigL }, B_dData_dList.C_List_Nil)))))))))))) in ((Elab_dMeta.v_foldAppTerms (plan).f_DoPlan_planHead) args)))))))))))
 
 # 69 "Vuna/Compiler/Elab/Term/Impl.vuna"
@@ -2583,12 +2583,12 @@ and v_inferLocalSigFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Ter
 # 1509 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_elabLocalSigType = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (ctxExprs : Frontend_dAst.t_Expr B_dData_dList.t_List) (ty : Frontend_dAst.t_Expr) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((v_checkTypeFuel (fuel - 1)) globals) ctx) ec) ((((Elab_dSig.v_quantifyLocalSig (fun (n : string) -> (if (B_dData_dMaybe.v_isJust ((Elab_dTypes.v_ctxLookup n) ctx)) then true else ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) n) (Elab_dTypes.v_ecGlobalsTbl ec))))) ctxExprs) ty) sp))) (fun (pt : (Core_dTerm.t_Term, Core_dTerm.t_Level, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pt with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1350; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1351; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1352 } -> (let leadCtx = ((Elab_dMeta.v_leadingImplicitCtxGo ctx) dtb__1350) in ((Base_dCheck.v_bind ((((((v_elabSigDictDomains (fuel - 1)) globals) leadCtx) dtb__1352) ctxExprs) sp)) (fun (q : (Core_dTerm.t_Term B_dData_dList.t_List, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple2) -> (match q with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1353; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1354 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((Elab_dMeta.v_insertSigDicts dtb__1350) dtb__1353) (Elab_dMeta.v_leadingImplicitCount dtb__1350)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1354 }))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1353; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1354 } -> (let nImp = (Elab_dMeta.v_leadingImplicitCount dtb__1350) in (let base = ((Elab_dTypes.v_ctxDepth ctx) + nImp) in (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((((Elab_dMeta.v_insertSigDictsNamed (Elab_dMeta.v_localSigDictName base)) dtb__1350) dtb__1353) nImp); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1354 }))))
   | _ -> failwith "DT: impossible branch"
 ))))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 1530 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1534 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_elabSigDictDomains = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Elab_dTypes.t_Ec) (mc4 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc5 : Base_dLoc.t_Span) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1355, dtb__1356) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (if (Frontend_dName.v_isMemberConstraintExpr dtb__1355) then ((Base_dErrorCatalog_dElab.v_tcErr0 (Frontend_dAst.v_exprSpan dtb__1355)) Base_dErrorCatalog_dElab.C_TcError_ConstraintNotDict) else (let nd_uscrut9 = (Elab_dSig.v_instanceConstraintParts dtb__1355) in (match nd_uscrut9 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1357) -> (match dtb__1357 with
@@ -2615,7 +2615,7 @@ and v_elabSigDictDomains = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dList.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc3 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 1563 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1567 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferPiFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (implicit : bool) (qty : Frontend_dAst.t_Qty B_dData_dMaybe.t_Maybe) (dom : Frontend_dAst.t_Expr) (cod : Frontend_dAst.t_Expr) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((v_checkTypeFuel (fuel - 1)) globals) ctx) ec) dom)) (fun (pd : (Core_dTerm.t_Term, Core_dTerm.t_Level, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pd with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1366; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1367; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1368 } -> (let domVal = ((Elab_dTypes.v_evalCtx ctx) dtb__1366) in (let isTypeDom = (Elab_dMeta.v_isTypeDomain domVal) in (let isLinDom = ((Elab_dMeta.v_isLinearType ec) domVal) in (let _ulvl = (Elab_dTypes.v_ctxDepth ctx) in (let ctx2 = (((Elab_dTypes.v_ctxBind name) dtb__1366) ctx) in (let badQty = (match qty with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1373) -> (if implicit then true else isTypeDom)
@@ -2631,7 +2631,7 @@ and v_inferPiFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_d
 ))))))))))))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 1627 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1631 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) (hint : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut8 = fn in (match nd_uscrut8 with
   | Frontend_dAst.C_Expr_EVar (dtb__1374, dtb__1375) -> (if (dtb__1374 = "->") then (let nd_uscrut11 = args in (match nd_uscrut11 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1376, dtb__1377) -> (match dtb__1377 with
@@ -2718,7 +2718,7 @@ and v_inferAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_
   | _ -> ((((((((v_inferAppGeneralFuel (fuel - 1)) globals) ctx) ec) fn) args) sp) hint)
 )
 ))))
-# 1700 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1704 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferAppGeneralFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) (hint : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match fn with
   | Frontend_dAst.C_Expr_EVar (dtb__1416, dtb__1417) -> ((Base_dCheck.v_bind (((((((v_specializeOpAppFuel (fuel - 1)) globals) ctx) ec) dtb__1416) args) sp)) (fun (mspec : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3 B_dData_dMaybe.t_Maybe) -> (match mspec with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1418) -> (Base_dDiagnostic.C_Check_OkC (dtb__1418))
@@ -2727,7 +2727,7 @@ and v_inferAppGeneralFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
 )))
   | _ -> ((((((((v_inferAppGeneralGoFuel (fuel - 1)) globals) ctx) ec) fn) args) sp) hint)
 )))
-# 1715 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1719 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferAppGeneralGoFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) (hint : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) fn)) (fun (pf : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pf with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1419; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1420; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1421 } -> ((Base_dCheck.v_bind ((((((((v_inferArgsFuel (fuel - 1)) globals) ctx) dtb__1421) dtb__1420) args) sp) hint)) (fun (pa : ((Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pa with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1422; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1423; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1424 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_stampAppSpan sp) (((Elab_dMeta.v_ctorAppTermEc dtb__1424) dtb__1419) dtb__1422)); B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1423; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1424 }))
@@ -2735,9 +2735,9 @@ and v_inferAppGeneralGoFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t
 )))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 1731 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1735 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferArgsFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (ty : Core_dTerm.t_Value) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) (hint : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((((((((v_inferArgsGo 64) globals) ctx) ec) ty) args) sp) hint)))
-# 1896 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 1900 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferArgsGo = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (ty : Core_dTerm.t_Value) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) (hint : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let forced = ((Elab_dTypes.v_forceVal ec) ty) in (match forced with
   | Core_dTerm.C_Value_VPi (dtb__1425, dtb__1426, dtb__1427, dtb__1428, dtb__1429) -> (if dtb__1426 then (if ((Elab_dDict.v_isDictDomain ec) dtb__1428) then (if ((Elab_dDict.v_dictArgUnsolvedMeta ec) dtb__1428) then (((((((((v_deferDictBinderFuel (fuel - 1)) globals) ctx) ec) dtb__1428) dtb__1429) args) sp) hint) else ((Base_dCheck.v_bind (((((((v_constrainDictDomFuel (fuel - 1)) globals) ec) ctx) dtb__1428) args) sp)) (fun (ec0 : Elab_dTypes.t_Ec) -> (let nd_uscrut15 = (((((Elab_dDict.v_searchInstanceIn globals) ctx) ec0) ((Elab_dTypes.v_forceVal ec0) dtb__1428)) sp) in (match nd_uscrut15 with
   | Base_dDiagnostic.C_Check_ErrC (dtb__1430) -> (if ((Core_dTerm.v_hasUnsolvedMetaValue (Elab_dTypes.v_ecSolsP ec0)) ((Elab_dTypes.v_forceVal ec0) dtb__1428)) then (((((((((v_deferDictBinderFuel (fuel - 1)) globals) ctx) ec0) dtb__1428) dtb__1429) args) sp) hint) else (if ((Elab_dDict.v_isRigidDictArg ec0) ((Elab_dTypes.v_forceVal ec0) dtb__1428)) then (((((((((v_deferDictBinderFuel (fuel - 1)) globals) ctx) ec0) dtb__1428) dtb__1429) args) sp) hint) else (Base_dDiagnostic.C_Check_ErrC (dtb__1430))))
@@ -2849,7 +2849,7 @@ and v_inferArgsGo = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_d
   | _ -> failwith "DT: impossible branch"
 )
 ))))
-# 2065 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2069 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_deferDictBinderFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (dom : Core_dTerm.t_Value) (clo : Core_dTerm.t_Closure) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) (hint : Core_dTerm.t_Value B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let m = (Elab_dTypes.v_ecNext ec) in (match (((Elab_dMetaSpans.v_newMetaAt sp) ctx) ec) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1500; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1501 } -> ((Base_dCheck.v_bind ((((((((v_inferArgsGo (fuel - 1)) globals) ctx) ((((((Elab_dTypes.v_ecAddConstraint dtb__1501) Elab_dTypes.C_ConstraintKind_CkDict) m) ((Elab_dTypes.v_forceVal dtb__1501) dom)) (B_dData_dMaybe.C_Maybe_Just (sp))) (Elab_dTypes.v_ctxDepth ctx))) ((Core_dEval.v_applyClosure clo) ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) dtb__1500))) args) sp) hint)) (fun (p : ((Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match p with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1502; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1503; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1504 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1500; B_dData_dTuple.f_Tuple2_t2_u1 = Core_dTerm.C_Rig_RigOmega }, dtb__1502)); B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1503; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1504 }))
@@ -2857,7 +2857,7 @@ and v_deferDictBinderFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
 )))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 2083 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2087 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_constrainDictDomFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (dom : Core_dTerm.t_Value) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match ((Elab_dDict.v_dictClassArg ec) dom) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (ec))
   | B_dData_dMaybe.C_Maybe_Just (dtb__1505) -> (match ((Elab_dDict.v_dictArgKind ec) dom) with
@@ -2881,7 +2881,7 @@ and v_constrainDictDomFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 2111 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2115 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_constrainDictDomGoKFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ec : Elab_dTypes.t_Ec) (ctx : Elab_dTypes.t_Ctx) (argTy : Core_dTerm.t_Value) (argKind : Core_dTerm.t_Value) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match args with
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (ec))
   | B_dData_dList.C_List__x58__x58_ (dtb__1512, dtb__1513) -> (let nd_uscrut11 = (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) dtb__1512) in (match nd_uscrut11 with
@@ -2898,13 +2898,13 @@ and v_constrainDictDomGoKFuel = (fun (fuel : int) (globals : (string, Core_dTerm
 ))
   | _ -> failwith "DT: impossible branch"
 )))
-# 2246 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2250 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeArithCheckFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match ((v_arithOpNameOf ec) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1521) -> ((((((((v_specializeArithCheckOpFuel (fuel - 1)) globals) ctx) ec) dtb__1521) args) expected) sp)
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 )))
-# 2256 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2260 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeArithCheckOpFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (op : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut8 = args in (match nd_uscrut8 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1522, dtb__1523) -> (match dtb__1523 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1524, dtb__1525) -> (match dtb__1525 with
@@ -2933,13 +2933,13 @@ and v_specializeArithCheckOpFuel = (fun (fuel : int) (globals : (string, Core_dT
 )
   | _ -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
 ))))
-# 2302 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2306 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeArithAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match ((v_arithOpNameOf ec) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1538) -> (((((((v_specializeArithAppOpFuel (fuel - 1)) globals) ctx) ec) dtb__1538) args) sp)
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 )))
-# 2312 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2316 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeArithAppOpFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (op : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut7 = args in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1539, dtb__1540) -> (match dtb__1540 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1541, dtb__1542) -> (match dtb__1542 with
@@ -2964,7 +2964,7 @@ and v_specializeArithAppOpFuel = (fun (fuel : int) (globals : (string, Core_dTer
 )
   | _ -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
 ))))
-# 2348 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2352 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkEFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut6 = (v_handleOperand expr) in (match nd_uscrut6 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (v_performOperand expr) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1551) -> ((Base_dCompilerObs.v_obsCheck "vuna.elab.term.infer") (fun (_u : int) -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)))
@@ -2985,7 +2985,7 @@ and v_checkEFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dD
 )
   | _ -> failwith "DT: impossible branch"
 ))))
-# 2401 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2405 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkEFuelNoRow = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (if (v_doMarkerHead expr) then (match (v_decodeDoBlock expr) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1558) -> ((Base_dCheck.v_bind ((((((v_checkDoBlockFuel (fuel - 1)) globals) ctx) ec) dtb__1558) expected)) (fun (r : (Core_dTerm.t_Term, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) -> (match r with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1559) -> (Base_dDiagnostic.C_Check_OkC (dtb__1559))
@@ -2995,7 +2995,7 @@ and v_checkEFuelNoRow = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term)
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_checkEFuelNoRowPlain fuel) globals) ctx) ec) expr) expected)
   | _ -> failwith "DT: impossible branch"
 ) else ((((((v_checkEFuelNoRowPlain fuel) globals) ctx) ec) expr) expected))))
-# 2492 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2496 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_overValueAppArgMatches = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (arg : Frontend_dAst.t_Expr) (target : string) -> (let nd_uscrut6 = (((Elab_dMeta.v_valueLookup globals) ec) target) in (match nd_uscrut6 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1560) -> (match dtb__1560 with
   | Elab_dMeta.C_ValueEntry_VECtor (dtb__1561) -> ((((((v_argMatchesAgainst fuel) globals) ctx) ec) arg) ((Core_dEval.v_eval ((Elab_dTypes.v_ctxEnv Elab_dTypes.C_CtxEnvView_CtxEnvDeclared) ctx)) (dtb__1561).Elab_dTypes.f_DtCtor_dtCtorType))
@@ -3004,7 +3004,7 @@ and v_overValueAppArgMatches = (fun (fuel : int) (globals : (string, Core_dTerm.
 )
   | _ -> (Base_dDiagnostic.C_Check_OkC (false))
 )))
-# 2501 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2505 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_argMatchesAgainst = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (arg : Frontend_dAst.t_Expr) (ty : Core_dTerm.t_Value) -> (let nd_uscrut6 = (((v_stripImplicitPis ctx) ec) ty) in (match nd_uscrut6 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1563) -> (match dtb__1563 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1564; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1565 } -> (match ((((((v_checkEFuel fuel) globals) ctx) dtb__1565) arg) dtb__1564) with
@@ -3017,9 +3017,9 @@ and v_argMatchesAgainst = (fun (fuel : int) (globals : (string, Core_dTerm.t_Ter
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (false))
   | _ -> failwith "DT: impossible branch"
 )))
-# 2510 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2514 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_overValueAppArgMatchesAll = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (arg : Frontend_dAst.t_Expr) (targets : string B_dData_dList.t_List) -> (((B_dClass_dTraversable.v_mapM (B_dData_dList.v_Traversable_u8d5b00b732ee433e_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_uf Base_dDiagnostic.v_Applicative_u83f629f6859439d4_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check)) (((((v_overValueAppArgMatches fuel) globals) ctx) ec) arg)) targets))
-# 2521 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2525 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_resolveOverValueAppTarget = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (short : string) (targets : string B_dData_dList.t_List) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (let nd_uscrut9 = ((B_dData_dList.v_filter ((((v_overValueAppCandidateMatches globals) ctx) ec) expected)) targets) in (match nd_uscrut9 with
   | B_dData_dList.C_List_Nil -> ((((Base_dErrorCatalog_dElab.v_tcErr2 sp) (Base_dErrorCatalog_dElab.C_TcError_AmbiguousName (short, (Frontend_dReserved.v_joinWithAt targets)))) short) (Frontend_dReserved.v_joinWithAt targets))
   | B_dData_dList.C_List__x58__x58_ (dtb__1568, dtb__1569) -> (match dtb__1569 with
@@ -3038,9 +3038,9 @@ and v_resolveOverValueAppTarget = (fun (fuel : int) (globals : (string, Core_dTe
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 2545 "Vuna/Compiler/Elab/Term/Impl.vuna"
-and v_checkEFuelNoRowPlain = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((((((v_checkEFuelNoRowPlainGo fuel) globals) ctx) ec) expr) expected)))
 # 2549 "Vuna/Compiler/Elab/Term/Impl.vuna"
+and v_checkEFuelNoRowPlain = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((((((v_checkEFuelNoRowPlainGo fuel) globals) ctx) ec) expr) expected)))
+# 2553 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut6 = expr in (match nd_uscrut6 with
   | Frontend_dAst.C_Expr_EInterp (dtb__1574, dtb__1575) -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
   | Frontend_dAst.C_Expr_EDo (dtb__1576, dtb__1577) -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) expr) expected)
@@ -3547,17 +3547,17 @@ and v_checkEFuelNoRowPlainGo = (fun (fuel : int) (globals : (string, Core_dTerm.
 )))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 2843 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 2847 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkLetFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (rec_u : bool) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind ((Elab_dTerm_dSupport.v_checkBindingSigs rec_u) binds)) (fun (_u : int) -> ((Base_dCheck.v_bind (((v_letBindsToPairs (fuel - 1)) ec) binds)) (fun (binds2 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (((((((((v_checkLetGoFuel (fuel - 1)) globals) ctx) ec) binds2) body) rec_u) expected) sp)))))))
-# 2999 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3003 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferLetFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (binds : Frontend_dAst.t_Binding B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (rec_u : bool) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind ((Elab_dTerm_dSupport.v_checkBindingSigs rec_u) binds)) (fun (_u : int) -> ((Base_dCheck.v_bind (((v_letBindsToPairs (fuel - 1)) ec) binds)) (fun (binds2 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((((((((v_inferLetGoFuel (fuel - 1)) globals) ctx) ec) binds2) body) rec_u) sp)))))))
-# 3009 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3013 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkLetGoFuel = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Elab_dTypes.t_Ec) (mc4 : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : Frontend_dAst.t_Expr) (mc6 : bool) (mc7 : Core_dTerm.t_Value) (mc8 : Base_dLoc.t_Span) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1903, dtb__1904) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((((((((((v_checkLetOneFuel (mc0 - 1)) mc1) mc2) mc3) dtb__1903) dtb__1904) mc5) mc6) mc7) mc8))
   | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((((((v_checkEFuel (mc0 - 1)) mc1) mc2) mc3) mc5) mc7))
   | _ -> failwith "DT: impossible branch"
 ))
-# 3018 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3022 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkLetOneFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (bnd : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2) (rest : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (rec_u : bool) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match (B_dData_dTuple_dOps.v_firstOf bnd) with
   | Frontend_dAst.C_Pat_PVar (dtb__1905, dtb__1906) -> (let value = (B_dData_dTuple_dOps.v_secondOf bnd) in ((Base_dCheck.v_bind (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) value)) (fun (pv : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pv with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1907; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1908; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1909 } -> (let rig = ((Elab_dMeta.v_rigOfLinearValue ec) dtb__1908) in (let ctx2 = (((Elab_dTypes.v_ctxBindValue dtb__1905) dtb__1908) ctx) in (let ec1a = ((((v_recordBinderAt dtb__1905) ((v_binderSpanFor dtb__1905) (Frontend_dAst.v_nodeRefSpan dtb__1906))) ctx2) dtb__1909) in ((Base_dCheck.v_bind (((((((((v_checkLetGoFuel (fuel - 1)) globals) ctx2) ec1a) rest) body) rec_u) expected) sp)) (fun (pb : (Core_dTerm.t_Term, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple2) -> (match pb with
@@ -3580,7 +3580,7 @@ and v_checkLetOneFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term)
   | Frontend_dAst.C_Pat_PRecord (dtb__1928, dtb__1929, dtb__1930) -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) ec) (Frontend_dAst.C_Expr_ECase ((B_dData_dTuple_dOps.v_secondOf bnd), (B_dData_dList.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (B_dData_dTuple_dOps.v_firstOf bnd); Frontend_dAst.f_Alt_altBody = (Frontend_dAst.C_Expr_ELet ((v_pairsToBindings rest), body, rec_u, (Frontend_dAst.v_detachedNodeRef sp))); Frontend_dAst.f_Alt_altRef = (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_patSpan (B_dData_dTuple_dOps.v_firstOf bnd))) }, B_dData_dList.C_List_Nil)), (Frontend_dAst.v_detachedNodeRef (Frontend_dAst.v_patSpan (B_dData_dTuple_dOps.v_firstOf bnd)))))) expected)
   | _ -> failwith "DT: impossible branch"
 )))
-# 3071 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3075 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferLetGoFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (binds : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (rec_u : bool) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut8 = binds in (match nd_uscrut8 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1931, dtb__1932) -> (match dtb__1931 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1933; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1934 } -> (match dtb__1933 with
@@ -3598,7 +3598,7 @@ and v_inferLetGoFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) 
   | B_dData_dList.C_List_Nil -> (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) body)
   | _ -> failwith "DT: impossible branch"
 ))))
-# 3089 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3093 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferLetBoundFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (value : Frontend_dAst.t_Expr) (rest : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (rec_u : bool) (binderSp : Base_dLoc.t_Span) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) value)) (fun (pv : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pv with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1951; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1952; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1953 } -> (let rig = ((Elab_dMeta.v_rigOfLinearValue ec) dtb__1952) in (let ctx2 = (((Elab_dTypes.v_ctxBindValue name) dtb__1952) ctx) in (let ec1a = ((((v_recordBinderAt name) binderSp) ctx2) dtb__1953) in ((Base_dCheck.v_bind ((((((((v_inferLetGoFuel (fuel - 1)) globals) ctx2) ec1a) rest) body) rec_u) sp)) (fun (pb : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pb with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1954; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1955; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1956 } -> (let bodyTerm2 = (if ((((Elab_dMeta.v_opaqueRuntimeBinder dtb__1956) ctx) rig) dtb__1952) then ((Elab_dMeta.v_wrapOpaqueUses (B_dData_dList.C_List__x58__x58_ (0, B_dData_dList.C_List_Nil))) dtb__1954) else dtb__1954) in (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TLam (name, rig, B_dData_dMaybe.C_Maybe_Nothing, binderSp, bodyTerm2)), dtb__1951, Core_dTerm.C_Rig_Rig1, Base_dLoc.v_spanEmpty)); B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1955; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1956 })))
@@ -3606,7 +3606,7 @@ and v_inferLetBoundFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Ter
 ))))))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 3112 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3116 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferLetIgnoredFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (value : Frontend_dAst.t_Expr) (rest : (Frontend_dAst.t_Pat, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (body : Frontend_dAst.t_Expr) (rec_u : bool) (binderSp : Base_dLoc.t_Span) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) value)) (fun (pv : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pv with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1957; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1958; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1959 } -> (let rig = ((Elab_dMeta.v_rigOfLinearValue ec) dtb__1958) in ((Base_dCheck.v_bind ((((((((v_inferLetGoFuel (fuel - 1)) globals) ctx) dtb__1959) rest) body) rec_u) sp)) (fun (pb : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pb with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1960; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1961; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1962 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = (Core_dTerm.C_Term_TApp ((Core_dTerm.C_Term_TLam ("_", rig, B_dData_dMaybe.C_Maybe_Nothing, binderSp, (((Core_dTerm.v_shift 0) 1) dtb__1960))), dtb__1957, Core_dTerm.C_Rig_Rig1, Base_dLoc.v_spanEmpty)); B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1961; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1962 }))
@@ -3614,7 +3614,7 @@ and v_inferLetIgnoredFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
 ))))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 3221 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3225 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferEFuelHint = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match (v_handleOperand expr) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1963) -> (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) expr)
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (v_performOperand expr) with
@@ -3631,7 +3631,7 @@ and v_inferEFuelHint = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) 
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 3508 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3512 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkByInferFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut6 = ((((((v_inferEFuelHint (fuel - 1)) globals) ctx) ec) expr) expected) in (match nd_uscrut6 with
   | Base_dDiagnostic.C_Check_OkC (dtb__1969) -> (match dtb__1969 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1970; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1971; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1972 } -> (match ((((v_coerceTerm dtb__1972) expected) dtb__1971) dtb__1970) with
@@ -3656,7 +3656,7 @@ and v_checkByInferFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term
   | Base_dDiagnostic.C_Check_ErrC (dtb__1978) -> (Base_dDiagnostic.C_Check_ErrC (dtb__1978))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 3529 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3533 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkLamFuel = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Elab_dTypes.t_Ec) (mc4 : (string, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc5 : Frontend_dAst.t_Expr) (mc6 : Core_dTerm.t_Value) (mc7 : Base_dLoc.t_Span) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__1979, dtb__1980) -> (match dtb__1979 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1981; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1982 } -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let forced = ((Elab_dTypes.v_forceVal mc3) mc6) in (let nd_uscrut16 = forced in (match nd_uscrut16 with
@@ -3711,7 +3711,7 @@ and v_checkLamFuel = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dData
   | B_dData_dList.C_List_Nil -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((((((v_checkEFuel (mc0 - 1)) mc1) mc2) mc3) mc5) mc6))
   | _ -> failwith "DT: impossible branch"
 ))
-# 3651 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3655 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkTypeFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut5 = expr in (match nd_uscrut5 with
   | Frontend_dAst.C_Expr_EFloat (dtb__2029, dtb__2030) -> (((((v_checkTypeInferFuel (fuel - 1)) globals) ctx) ec) expr)
   | Frontend_dAst.C_Expr_EInterp (dtb__2031, dtb__2032) -> (((((v_checkTypeInferFuel (fuel - 1)) globals) ctx) ec) expr)
@@ -3753,7 +3753,7 @@ and v_checkTypeFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B
 )
   | _ -> failwith "DT: impossible branch"
 ))))
-# 3697 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3701 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkTypeInferFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) expr)) (fun (p : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match p with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__2081; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__2082; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__2083 } -> (let forced = ((Elab_dTypes.v_forceVal dtb__2083) dtb__2082) in (match (Core_dTerm.v_typeLevelOf forced) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2084) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = dtb__2081; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__2084; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__2083 }))
@@ -3762,7 +3762,7 @@ and v_checkTypeInferFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Te
 ))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 3715 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3719 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match fn with
   | Frontend_dAst.C_Expr_EVar (dtb__2085, dtb__2086) -> (if (Frontend_dReserved.v_isOverCtorName dtb__2085) then ((Base_dCheck.v_bind (((((Elab_dMeta.v_resolveOverCtor ec) (Frontend_dAst.v_nodeRefSpan dtb__2086)) (B_dData_dMaybe.C_Maybe_Just (expected))) (Frontend_dReserved.v_overCtorShort dtb__2085)) (Frontend_dReserved.v_overCtorTargets dtb__2085))) (fun (t : string) -> ((((((((v_checkAppFuel (fuel - 1)) globals) ctx) ec) (Frontend_dAst.C_Expr_EVar (t, dtb__2086))) args) expected) sp))) else (if (Frontend_dReserved.v_isOverValueName dtb__2085) then ((Base_dCheck.v_bind (((((((((v_resolveOverValueAppTarget (fuel - 1)) globals) ctx) ec) (Frontend_dReserved.v_overValueShort dtb__2085)) (Frontend_dReserved.v_overValueTargets dtb__2085)) args) expected) sp)) (fun (t : string) -> ((((((((v_checkAppFuel (fuel - 1)) globals) ctx) ec) (Frontend_dAst.C_Expr_EVar (t, dtb__2086))) args) expected) sp))) else (match ((Elab_dTypes.v_ctxLookup dtb__2085) ctx) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2087) -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) (Frontend_dAst.C_Expr_EApp (fn, args, (Frontend_dAst.v_detachedNodeRef sp)))) expected)
@@ -3775,7 +3775,7 @@ and v_checkAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_
 )))
   | _ -> ((((((((v_checkAppGeneralFuel (fuel - 1)) globals) ctx) ec) fn) args) expected) sp)
 )))
-# 3748 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3752 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkAppByValueFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (fn : Frontend_dAst.t_Expr) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) (vsp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut10 = (((Elab_dMeta.v_valueLookup globals) ec) name) in (match nd_uscrut10 with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((((((v_checkAppGeneralFuel (fuel - 1)) globals) ctx) ec) fn) args) expected) sp)
   | B_dData_dMaybe.C_Maybe_Just (dtb__2089) -> (match dtb__2089 with
@@ -3785,12 +3785,12 @@ and v_checkAppByValueFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
 )
   | _ -> failwith "DT: impossible branch"
 ))))
-# 3761 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3765 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkAppUnderTypeFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((((v_inferAppUnderTypeFuel (fuel - 1)) globals) ctx) ec) name) args) sp)) (fun (p : (Core_dTerm.t_Term, Core_dTerm.t_Level, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match p with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__2092; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__2093; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__2094 } -> ((Base_dCheck.v_bind ((((Elab_dMeta.v_convEc dtb__2094) (Elab_dTypes.v_ctxDepth ctx)) expected) (Core_dTerm.C_Value_VType (dtb__2093)))) (fun (ec2 : Elab_dTypes.t_Ec) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__2092; B_dData_dTuple.f_Tuple2_t2_u1 = ec2 }))))
   | _ -> failwith "DT: impossible branch"
 )))))
-# 3772 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3776 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferAppUnderTypeFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match (((Elab_dMeta.v_typeHeadLookup globals) ec) name) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_UnknownName (name))) name)
   | B_dData_dMaybe.C_Maybe_Just (dtb__2095) -> ((Base_dCheck.v_bind ((((((((v_inferArgsFuel (fuel - 1)) globals) ctx) ec) ((Core_dEval.v_eval B_dData_dList.C_List_Nil) dtb__2095)) args) sp) B_dData_dMaybe.C_Maybe_Nothing)) (fun (pa : ((Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pa with
@@ -3803,7 +3803,7 @@ and v_inferAppUnderTypeFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t
 )))
   | _ -> failwith "DT: impossible branch"
 )))
-# 3800 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3804 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkTypeAtKindFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (expr : Frontend_dAst.t_Expr) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match ((Elab_dTypes.v_forceVal ec) expected) with
   | Core_dTerm.C_Value_VType (dtb__2100) -> ((Base_dCheck.v_bind ((Base_dDiagnostic.v_onErrDiag (Base_dDiagnostic.v_withFallbackSpan sp)) (((((v_checkTypeFuel (fuel - 1)) globals) ctx) ec) expr))) (fun (p : (Core_dTerm.t_Term, Core_dTerm.t_Level, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match p with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__2101; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__2102; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__2103 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__2101; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__2103 }))
@@ -3854,7 +3854,7 @@ and v_checkTypeAtKindFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
   | _ -> failwith "DT: impossible branch"
 ))
 )))
-# 3861 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3865 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkArgsAtKinds = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc2 : Elab_dTypes.t_Ctx) (mc3 : Elab_dTypes.t_Ec) (mc4 : Frontend_dAst.t_Expr B_dData_dList.t_List) (mc5 : Core_dTerm.t_Value B_dData_dList.t_List) (mc6 : Base_dLoc.t_Span) -> (match mc4 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2159, dtb__2160) -> (match mc5 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2161, dtb__2162) -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icFuel "inference") else ((Base_dCheck.v_bind (((((((v_checkTypeAtKindFuel (mc0 - 1)) mc1) mc2) mc3) dtb__2159) dtb__2161) mc6)) (fun (q : (Core_dTerm.t_Term, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple2) -> (match q with
@@ -3872,7 +3872,7 @@ and v_checkArgsAtKinds = (fun (mc0 : int) (mc1 : (string, Core_dTerm.t_Term) B_d
 )
   | _ -> failwith "DT: impossible branch"
 ))
-# 3883 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3887 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeEqAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (if ((Elab_dDict.v_isEqMethod ec) name) then (let nd_uscrut7 = args in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2167, dtb__2168) -> (match dtb__2168 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2169, dtb__2170) -> (match dtb__2170 with
@@ -3896,7 +3896,7 @@ and v_specializeEqAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
 )
   | _ -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
 )) else (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing)))))
-# 3907 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3911 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeCmpAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (if ((Elab_dDict.v_isCmpMethod ec) name) then (let nd_uscrut7 = args in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2181, dtb__2182) -> (match dtb__2182 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2183, dtb__2184) -> (match dtb__2184 with
@@ -3920,7 +3920,7 @@ and v_specializeCmpAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_
 )
   | _ -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
 )) else (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing)))))
-# 3933 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3937 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeOpAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (if (name = Base_dIntrinsics.v_interpMethodName) then (((((((v_specializeInterpPrimApp (fuel - 1)) globals) ctx) ec) name) args) sp) else ((Base_dCheck.v_bind (((((((v_specializeEqAppFuel (fuel - 1)) globals) ctx) ec) name) args) sp)) (fun (r : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3 B_dData_dMaybe.t_Maybe) -> (match r with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2195) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (dtb__2195))))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dCheck.v_bind (((((((v_specializeCmpAppFuel (fuel - 1)) globals) ctx) ec) name) args) sp)) (fun (r2 : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3 B_dData_dMaybe.t_Maybe) -> (match r2 with
@@ -3934,7 +3934,7 @@ and v_specializeOpAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
 )))
   | _ -> failwith "DT: impossible branch"
 ))))))
-# 3970 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3974 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeInterpPrimApp = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (_uname : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (_usp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut7 = args in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2198, dtb__2199) -> (match dtb__2199 with
   | B_dData_dList.C_List_Nil -> ((Base_dCheck.v_bind (((((v_inferEFuel (fuel - 1)) globals) ctx) ec) dtb__2198)) (fun (pa : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pa with
@@ -3945,7 +3945,7 @@ and v_specializeInterpPrimApp = (fun (fuel : int) (globals : (string, Core_dTerm
 )
   | _ -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
 ))))
-# 4010 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4014 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_specializeBoolAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (if (if (name = "&&") then true else (name = "||")) then (let nd_uscrut7 = args in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2203, dtb__2204) -> (match dtb__2204 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2205, dtb__2206) -> (match dtb__2206 with
@@ -3962,7 +3962,7 @@ and v_specializeBoolAppFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t
 )
   | _ -> (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_NeedsTwoArgs (name))) name)
 )) else (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing)))))
-# 4031 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4035 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkAppGeneralFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (fn : Frontend_dAst.t_Expr) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match fn with
   | Frontend_dAst.C_Expr_EVar (dtb__2211, dtb__2212) -> ((Base_dCheck.v_bind ((((((((v_specializeArithCheckFuel (fuel - 1)) globals) ctx) ec) dtb__2211) args) expected) sp)) (fun (arith : (Core_dTerm.t_Term, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) -> (let nd_uscrut11 = arith in (match nd_uscrut11 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (((v_skipArithSpecForExpected ec) dtb__2211) expected) then ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) (Frontend_dAst.C_Expr_EApp (fn, args, (Frontend_dAst.v_detachedNodeRef sp)))) expected) else ((Base_dCheck.v_bind (((((((v_specializeOpAppFuel (fuel - 1)) globals) ctx) ec) dtb__2211) args) sp)) (fun (mspec : (Core_dTerm.t_Term, Core_dTerm.t_Value, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3 B_dData_dMaybe.t_Maybe) -> (let nd_uscrut14 = mspec in (match nd_uscrut14 with
@@ -3985,7 +3985,7 @@ and v_checkAppGeneralFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_T
 ))))
   | _ -> ((((((v_checkByInferFuel (fuel - 1)) globals) ctx) ec) (Frontend_dAst.C_Expr_EApp (fn, args, (Frontend_dAst.v_detachedNodeRef sp)))) expected)
 )))
-# 4298 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4302 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkAppCtorFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (name : string) (args : Frontend_dAst.t_Expr B_dData_dList.t_List) (expected : Core_dTerm.t_Value) (sp : Base_dLoc.t_Span) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (match ((Elab_dMeta.v_dtCtorLookupEc ec) name) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_UnknownName (name))) name)
   | B_dData_dMaybe.C_Maybe_Just (dtb__2221) -> (let nd_uscrut10 = ((((v_ctorFamilyArgs ec) ctx) dtb__2221) expected) in (match nd_uscrut10 with
@@ -4020,7 +4020,7 @@ and v_checkAppCtorFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term
 ))
   | _ -> failwith "DT: impossible branch"
 )))
-# 4663 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4667 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_elabDoChain = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (plan : t_DoPlan) (steps : t_DoChainStep B_dData_dList.t_List) (last : Frontend_dAst.t_Expr) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut7 = steps in (match nd_uscrut7 with
   | B_dData_dList.C_List__x58__x58_ (dtb__2238, dtb__2239) -> (match dtb__2238 with
   | C_DoChainStep_DoChainStep (dtb__2240, dtb__2241, dtb__2242, dtb__2243) -> (match (((Elab_dMetaSpans.v_newMetaAt dtb__2242) ctx) ec) with
@@ -4038,7 +4038,7 @@ and v_elabDoChain = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_d
   | B_dData_dList.C_List_Nil -> ((((((v_checkEFuel (fuel - 1)) globals) ctx) ec) last) ((Core_dEval.v_applyValue (plan).f_DoPlan_planMVal) (plan).f_DoPlan_planAVal))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 4697 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4701 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_checkDoBlockFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (chain : t_DoChain) (expected : Core_dTerm.t_Value) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut6 = ((((v_doBlockShapeOf globals) ctx) ec) (chain).f_DoChain_doChainCanonical) in (match nd_uscrut6 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2250) -> (match dtb__2250 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__2251; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__2252; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__2253 } -> (let nd_uscrut15 = ((v_splitDoExpected ec) expected) in (match nd_uscrut15 with
@@ -4074,7 +4074,7 @@ and v_checkDoBlockFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (B_dData_dMaybe.C_Maybe_Nothing))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 4740 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4744 "Vuna/Compiler/Elab/Term/Impl.vuna"
 and v_inferDoBlockFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (ctx : Elab_dTypes.t_Ctx) (ec : Elab_dTypes.t_Ec) (chain : t_DoChain) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "inference") else (let nd_uscrut5 = ((((v_doBlockShapeOf globals) ctx) ec) (chain).f_DoChain_doChainCanonical) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__2267) -> (match dtb__2267 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__2268; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__2269; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__2270 } -> (match (((Elab_dMetaSpans.v_newMetaAt (chain).f_DoChain_doChainSpan) ctx) ec) with
@@ -4097,7 +4097,7 @@ and v_inferDoBlockFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 3796 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 3800 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_checkTypeAtKind = (fun (a1 : (string, Core_dTerm.t_Term) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (a2 : Elab_dTypes.t_Ctx) (a3 : Elab_dTypes.t_Ec) (a4 : Frontend_dAst.t_Expr) (a5 : Core_dTerm.t_Value) (a6 : Base_dLoc.t_Span) -> (((((((v_checkTypeAtKindFuel 256) a1) a2) a3) a4) a5) a6))
 
 # 1299 "Vuna/Compiler/Elab/Term/Impl.vuna"
@@ -4184,109 +4184,109 @@ let v_upBodyArgs = (fun (p : t_UpdateAccessPlan) -> (match p with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4366 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4370 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doChainCanonical = (fun (p : t_DoChain) -> (match p with
   | { f_DoChain_doChainCanonical = dtb__2376; f_DoChain_doChainSteps = dtb__2377; f_DoChain_doChainLast = dtb__2378; f_DoChain_doChainSpan = dtb__2379 } -> dtb__2376
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4367 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4371 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doChainSteps = (fun (p : t_DoChain) -> (match p with
   | { f_DoChain_doChainCanonical = dtb__2380; f_DoChain_doChainSteps = dtb__2381; f_DoChain_doChainLast = dtb__2382; f_DoChain_doChainSpan = dtb__2383 } -> dtb__2381
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4368 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4372 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doChainLast = (fun (p : t_DoChain) -> (match p with
   | { f_DoChain_doChainCanonical = dtb__2384; f_DoChain_doChainSteps = dtb__2385; f_DoChain_doChainLast = dtb__2386; f_DoChain_doChainSpan = dtb__2387 } -> dtb__2386
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4369 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4373 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_doChainSpan = (fun (p : t_DoChain) -> (match p with
   | { f_DoChain_doChainCanonical = dtb__2388; f_DoChain_doChainSteps = dtb__2389; f_DoChain_doChainLast = dtb__2390; f_DoChain_doChainSpan = dtb__2391 } -> dtb__2391
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4454 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4458 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bpImplicit = (fun (p : t_BindPi) -> (match p with
   | { f_BindPi_bpImplicit = dtb__2392; f_BindPi_bpRig = dtb__2393; f_BindPi_bpDom = dtb__2394 } -> dtb__2392
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4455 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4459 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bpRig = (fun (p : t_BindPi) -> (match p with
   | { f_BindPi_bpImplicit = dtb__2395; f_BindPi_bpRig = dtb__2396; f_BindPi_bpDom = dtb__2397 } -> dtb__2396
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4456 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4460 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_bpDom = (fun (p : t_BindPi) -> (match p with
   | { f_BindPi_bpImplicit = dtb__2398; f_BindPi_bpRig = dtb__2399; f_BindPi_bpDom = dtb__2400 } -> dtb__2400
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4590 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4594 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planBind = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2401; f_DoPlan_planHead = dtb__2402; f_DoPlan_planMTerm = dtb__2403; f_DoPlan_planMVal = dtb__2404; f_DoPlan_planAVal = dtb__2405; f_DoPlan_planDictTerm = dtb__2406; f_DoPlan_planRigE = dtb__2407; f_DoPlan_planRigL = dtb__2408; f_DoPlan_planInnerRig = dtb__2409; f_DoPlan_planElemFirst = dtb__2410; f_DoPlan_planEc = dtb__2411 } -> dtb__2401
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4591 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4595 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planHead = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2412; f_DoPlan_planHead = dtb__2413; f_DoPlan_planMTerm = dtb__2414; f_DoPlan_planMVal = dtb__2415; f_DoPlan_planAVal = dtb__2416; f_DoPlan_planDictTerm = dtb__2417; f_DoPlan_planRigE = dtb__2418; f_DoPlan_planRigL = dtb__2419; f_DoPlan_planInnerRig = dtb__2420; f_DoPlan_planElemFirst = dtb__2421; f_DoPlan_planEc = dtb__2422 } -> dtb__2413
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4592 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4596 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planMTerm = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2423; f_DoPlan_planHead = dtb__2424; f_DoPlan_planMTerm = dtb__2425; f_DoPlan_planMVal = dtb__2426; f_DoPlan_planAVal = dtb__2427; f_DoPlan_planDictTerm = dtb__2428; f_DoPlan_planRigE = dtb__2429; f_DoPlan_planRigL = dtb__2430; f_DoPlan_planInnerRig = dtb__2431; f_DoPlan_planElemFirst = dtb__2432; f_DoPlan_planEc = dtb__2433 } -> dtb__2425
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4593 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4597 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planMVal = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2434; f_DoPlan_planHead = dtb__2435; f_DoPlan_planMTerm = dtb__2436; f_DoPlan_planMVal = dtb__2437; f_DoPlan_planAVal = dtb__2438; f_DoPlan_planDictTerm = dtb__2439; f_DoPlan_planRigE = dtb__2440; f_DoPlan_planRigL = dtb__2441; f_DoPlan_planInnerRig = dtb__2442; f_DoPlan_planElemFirst = dtb__2443; f_DoPlan_planEc = dtb__2444 } -> dtb__2437
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4594 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4598 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planAVal = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2445; f_DoPlan_planHead = dtb__2446; f_DoPlan_planMTerm = dtb__2447; f_DoPlan_planMVal = dtb__2448; f_DoPlan_planAVal = dtb__2449; f_DoPlan_planDictTerm = dtb__2450; f_DoPlan_planRigE = dtb__2451; f_DoPlan_planRigL = dtb__2452; f_DoPlan_planInnerRig = dtb__2453; f_DoPlan_planElemFirst = dtb__2454; f_DoPlan_planEc = dtb__2455 } -> dtb__2449
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4595 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4599 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planDictTerm = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2456; f_DoPlan_planHead = dtb__2457; f_DoPlan_planMTerm = dtb__2458; f_DoPlan_planMVal = dtb__2459; f_DoPlan_planAVal = dtb__2460; f_DoPlan_planDictTerm = dtb__2461; f_DoPlan_planRigE = dtb__2462; f_DoPlan_planRigL = dtb__2463; f_DoPlan_planInnerRig = dtb__2464; f_DoPlan_planElemFirst = dtb__2465; f_DoPlan_planEc = dtb__2466 } -> dtb__2461
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4596 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4600 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planRigE = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2467; f_DoPlan_planHead = dtb__2468; f_DoPlan_planMTerm = dtb__2469; f_DoPlan_planMVal = dtb__2470; f_DoPlan_planAVal = dtb__2471; f_DoPlan_planDictTerm = dtb__2472; f_DoPlan_planRigE = dtb__2473; f_DoPlan_planRigL = dtb__2474; f_DoPlan_planInnerRig = dtb__2475; f_DoPlan_planElemFirst = dtb__2476; f_DoPlan_planEc = dtb__2477 } -> dtb__2473
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4597 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4601 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planRigL = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2478; f_DoPlan_planHead = dtb__2479; f_DoPlan_planMTerm = dtb__2480; f_DoPlan_planMVal = dtb__2481; f_DoPlan_planAVal = dtb__2482; f_DoPlan_planDictTerm = dtb__2483; f_DoPlan_planRigE = dtb__2484; f_DoPlan_planRigL = dtb__2485; f_DoPlan_planInnerRig = dtb__2486; f_DoPlan_planElemFirst = dtb__2487; f_DoPlan_planEc = dtb__2488 } -> dtb__2485
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4598 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4602 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planInnerRig = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2489; f_DoPlan_planHead = dtb__2490; f_DoPlan_planMTerm = dtb__2491; f_DoPlan_planMVal = dtb__2492; f_DoPlan_planAVal = dtb__2493; f_DoPlan_planDictTerm = dtb__2494; f_DoPlan_planRigE = dtb__2495; f_DoPlan_planRigL = dtb__2496; f_DoPlan_planInnerRig = dtb__2497; f_DoPlan_planElemFirst = dtb__2498; f_DoPlan_planEc = dtb__2499 } -> dtb__2497
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4600 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4604 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planElemFirst = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2500; f_DoPlan_planHead = dtb__2501; f_DoPlan_planMTerm = dtb__2502; f_DoPlan_planMVal = dtb__2503; f_DoPlan_planAVal = dtb__2504; f_DoPlan_planDictTerm = dtb__2505; f_DoPlan_planRigE = dtb__2506; f_DoPlan_planRigL = dtb__2507; f_DoPlan_planInnerRig = dtb__2508; f_DoPlan_planElemFirst = dtb__2509; f_DoPlan_planEc = dtb__2510 } -> dtb__2509
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4601 "Vuna/Compiler/Elab/Term/Impl.vuna"
+# 4605 "Vuna/Compiler/Elab/Term/Impl.vuna"
 let v_planEc = (fun (p : t_DoPlan) -> (match p with
   | { f_DoPlan_planBind = dtb__2511; f_DoPlan_planHead = dtb__2512; f_DoPlan_planMTerm = dtb__2513; f_DoPlan_planMVal = dtb__2514; f_DoPlan_planAVal = dtb__2515; f_DoPlan_planDictTerm = dtb__2516; f_DoPlan_planRigE = dtb__2517; f_DoPlan_planRigL = dtb__2518; f_DoPlan_planInnerRig = dtb__2519; f_DoPlan_planElemFirst = dtb__2520; f_DoPlan_planEc = dtb__2521 } -> dtb__2521
   | _ -> failwith "DT: impossible branch"
