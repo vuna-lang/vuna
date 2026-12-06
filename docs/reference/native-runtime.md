@@ -198,7 +198,8 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
      `{sp, lo, hi, state, mapBase, mapBytes, handlers}`（4096 槽），只扫 `state = 1`
      （挂起）的 `[sp, hi)`；`handlers` 是 fiber 的 handler 帧链头，每个槽（含主 fiber
      的 `rt_fiber_main` 静态槽）都作为根扫。每个 handler 的子 fiber 栈固定 512 KiB
-     + 低页护栏，`fiber_free` 归还映射。handler 帧是普通堆对象（`ret` / `opH` /
+     + 低页护栏；`fiber_free` 只把槽标成 free，映射留在槽里给下一次 `fiber_new`
+     复用（重写栈顶初始帧，不重新 mmap）。handler 帧是普通堆对象（`ret` / `opH` /
      `comp` 是 Vuna 闭包，随帧字段扫；`perfFiber` 是最近一次 perform 的执行 fiber）。
      单线程模式下当前栈跨度用 `rt_fiber_cur.hi - rsp`，不再固定用 `rt_stack_top`。
    handler 帧与续延是 `Base.Effect.Core` 的普通堆对象，随上面的根可达。

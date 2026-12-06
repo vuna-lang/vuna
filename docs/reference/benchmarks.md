@@ -379,6 +379,28 @@ ratio 相对手写 OCaml；wasm 括号里是减掉 `meta.node_startup_ms` = 22 m
 `eff_bracket` 的 vuna 与 `.ml` 都是尾递归（`loop n acc`）；修正前 vuna 版本是非尾递归，
 历史表里它的旧读数（90x / 57x）不可与修正后对照。
 
+**native direct lowering（P3c-2 / P3c-3）**：上表的 native 列是 direct lowering 之前的
+读数；`eff_tick` / `eff_deep` / `eff_deepseq` / `eff_nested` / `eff_install` 现在走
+`@ir@d@*`，并在 lowering 成功的程序上跑 `Ir.Direct` 融合。同机
+`--target native --runs 7 --warmup 2 --c-ref off` 的前后对比（before = `e55acf3`，
+after = P3c-3 分支；只测 native，不重写 `programs.json`）：
+
+| benchmark | before native ms | after native ms | 说明 |
+| --- | --- | --- | --- |
+| eff_tick（20000 次 perform） | SIGSEGV | 1.55 | P3c-2 无融合时续延压在 comp fiber 栈上；融合后常数栈 |
+| eff_deep（深度 2000 捕获一次） | 1.05 | 0.73 | 单次捕获，direct 派发 |
+| eff_deepseq（深度 2000 每层 perform） | 1.38 | 0.90 | 每层 perform + resume |
+| eff_nested（2000 层 handler） | 19.37 | 16.42 | 2000 次装帧/栈映射主导 |
+| eff_install（每轮安装 handler） | 65.36 | 2.64 | 栈映射按槽缓存复用；alloc 472 → 210 B/op |
+| eff_abort（abort 路径 cleanup） | 2.81 | 2.86 | 仍走 CPS（cleanup） |
+| eff_bracket（10000 轮 bracket） | 6.83 | 6.51 | 仍走 CPS（cleanup） |
+| eff_entry_host（入口宿主叶子） | 5.96 | 5.74 | 仍走 CPS（宿主 handler） |
+| eff_host（answer 是 Eff 的 Console） | 13.06 | 12.86 | 仍走 CPS（answer row） |
+
+`eff_install` 的 before 是每次安装都 mmap + mprotect + munmap 512 KiB 栈；`fiber_free`
+改为保留映射、`fiber_new` 复用时只重写栈顶初始帧后降到 2.64 ms。`eff_tick` 的
+SIGSEGV 由 `effect_perf/52_eff_tick` repo 回归覆盖。
+
 **派发 id（P1c）**：机器与 OCaml 运行时的 handler 匹配从 `(key, name)` 字符串改成
 整数 id（`effectId`，字面量在 lowering 折叠）；三端 ratio 与改前同窗口一致
 （`eff_tick` native 4.7x、`eff_install` 15.4x、`eff_host` 31.9x），没有可测收益——
