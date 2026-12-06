@@ -330,7 +330,15 @@ native `96` 与 ocaml `95` 分别覆盖 Process / Net 的 `Result` runner。
   `block_end`）以及阻塞的宿主 syscall（read / write / wait4 / nanosleep / getdents64，
   begin 按子线程数决定，end 按 TCB state 收尾）发布 `saved_rsp` 并停车。根集 = 每个
   live 线程的 `[saved_rsp, stack_top)` 保守扫描 + CAF + 每个线程 TCB 的 cleanup 链。回收结束清请求、推进 `rt_gc_epoch` 并唤醒
-  全部停车线程（先读 epoch 再查请求，避免丢失唤醒）。扫描上界取 `rt_thread_hi`（已用最高
+  全部停车线程（先读 epoch 再查请求，避免丢失唤醒）。停车 / 恢复的握手顺序固定为
+  **发布 `state` → 推进 `rt_thread_event` → 复查 `rt_gc_requested`**：恢复运行的线程若
+  漏掉本轮请求，GC 必然看到它的 `state = 0` 并继续等下一次停车；反过来先读请求再发布
+  `state`，GC 可能在「线程还 blocked / parked」时开始标记，线程随后分配的新对象不会被
+  标记、当轮就被回收。`block_begin` 也先写 `saved_rsp` 再写 `state = 1`；它内部的
+  futex syscall 会清掉 `rcx` / `r11`（以及 rdi / rsi / rdx / r10），调用点要在
+  `block_begin` 之后重载实参。线程退出时先把 TCB 的 retired 标记置 1，再推进
+  `rt_thread_event`；STW 轮询看到 retired 就跳过——否则「GC 在事件推进之后读到
+  `state = 0`，而线程随后只把 state 改成 3、不再推进事件」会丢唤醒，GC 永久等待。扫描上界取 `rt_thread_hi`（已用最高
   槽 + 1，单调）而不是表容量：并发通常只有几十，扫满 4096 槽会在 `GC_STRESS` 下变成可测
   开销；槽里解引用 TCB 前核对 magic，表被写坏时 trap 而不是把任意内存当 TCB 扫。
 - `Mutex` 是 3 态 futex（0 空闲 / 1 锁定 / 2 有等待者）；`Condvar` 是 32-bit 序号 + futex

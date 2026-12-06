@@ -188,6 +188,12 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   3. **线程模式**（`rt_live_threads > 1`）：根集改为 STW——置 `rt_gc_requested`
      等全部 live 线程在 safepoint / `block_begin` 停车，扫本线程 `[rsp, stack_top)`，再按线程表
      逐个扫未结束线程的 `[saved_rsp, stack_top)`（见 [primitives.md](primitives.md) §6.2）。
+     停车 / 恢复的握手顺序固定为 **发布 `state` → 推进 `rt_thread_event` → 复查
+     `rt_gc_requested`**：恢复运行的线程若漏掉本轮请求，GC 必然看到它的 `state = 0`
+     并继续等下一次停车；反过来先读请求再发布 `state`，GC 可能在「线程还 blocked /
+     parked」时就开始标记，线程随后跑起来分配的新对象不会被标记、当轮就被回收。
+     `block_begin` 同样先写 `saved_rsp` 再写 `state = 1`，GC 看到 blocked 时扫描用的
+     rsp 必须已经是这一层。
   4. **fiber 栈段与 handler 帧**：`rt_fiber_tab` 每槽 64 字节
      `{sp, lo, hi, state, mapBase, mapBytes, handlers}`，只扫 `state = 1`（挂起）的
      `[sp, hi)`；`handlers` 是 fiber 的 handler 帧链头，每个槽（含主 fiber 的

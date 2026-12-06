@@ -264,6 +264,13 @@ nativeTcbMagicOff = 64
 export nativeTcbMagic : Int
 nativeTcbMagic = 1413697057
 
+-- | 线程已停止触碰 mutator 堆、正在退出：退出路径在最后一次推进 `rt_thread_event`
+--   之前置 1。STW 轮询看到它就不再等这个线程停车——否则「GC 在事件推进之后读到
+--   `state = 0`，而线程随后只把 state 改成 3、不再推进事件」会丢唤醒并永久等待。
+--   线程栈在退出路径上仍被复用，所以 join 仍等 `state = 3`；本标记只给 GC 看。
+export nativeTcbRetiredOff : Int
+nativeTcbRetiredOff = 72
+
 -- ---------------------------------------------------------------
 -- 线程私有宿主 scratch 块
 -- ---------------------------------------------------------------
