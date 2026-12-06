@@ -849,8 +849,13 @@ entryImportsItself _ [] = False
 -- 编译器直接给出，注入 Prelude 会 import 回自己的族。
 -- | 把编译器提供的内建模块放进预置模块表（同名旧接口被替换）。没有 `vuna-base`
 -- 根的上下文（不依赖 base）不会用到这些模块，直接跳过。
+-- | 内建模块的服务包恒为 `vuna-base`（不是当前编译单元）；否则 `@vuna@` 内部名
+-- 在非第一方包里会被拒。
+builtinContext : PackageContext -> PackageContext
+builtinContext ctx = contextForBuiltin (contextAllRoots ctx)
+
 injectBuiltinModules : Member nFs FsOp r => PackageContext -> List Module -> Eff r (Check (List Module))
-injectBuiltinModules ctx preloaded = injectChain builtinModuleSources ctx preloaded
+injectBuiltinModules ctx preloaded = injectChain builtinModuleSources (builtinContext ctx) preloaded
 
 -- 按注册顺序逐个注入，后面的模块能看到前面注入的模块（Nat/Fin 依赖 Bool/Nat）。
 -- | 按注册顺序逐个注入；递归只发生在列表尾上，累加器藏在返回的函数里。
