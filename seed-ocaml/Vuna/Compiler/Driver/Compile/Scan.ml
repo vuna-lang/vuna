@@ -90,7 +90,7 @@ let v_scanRootsEff_u_udirect = (fun (nFs : string) (mode : t_ScanMode) (roots : 
 ))) roots) _u_ueffTok) in (let dtb_u_u95 = ((B_dData_dList.v_concatMap (fun (dtb_u_u97 : Loader_dClosureGraph.t_ClosureMod B_dData_dList.t_List) -> (Obj.magic dtb_u_u97))) dtb_u_u93) in dtb_u_u95)))
 
 # 118 "Vuna/Compiler/Driver/Compile/Scan.vuna"
-let v_closureModsEff = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosureGraph.t_ClosurePkg B_dData_dList.t_List) -> ((((v_scanRootsEff nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) pkgs))
+let v_closureModsEff = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosureGraph.t_ClosurePkg B_dData_dList.t_List) -> ((((v_scanRootsEff nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextScanRoots ctx)) pkgs))
 
 # 118 "Vuna/Compiler/Driver/Compile/Scan.vuna"
-let v_closureModsEff_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosureGraph.t_ClosurePkg B_dData_dList.t_List) _u_ueffTok -> (((((v_scanRootsEff_u_udirect nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextAllRoots ctx)) pkgs) _u_ueffTok))
+let v_closureModsEff_u_udirect = (fun (nFs : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (pkgs : Loader_dClosureGraph.t_ClosurePkg B_dData_dList.t_List) _u_ueffTok -> (((((v_scanRootsEff_u_udirect nFs) C_ScanMode_ScanImports) (Frontend_dPackages_dPkg.v_contextScanRoots ctx)) pkgs) _u_ueffTok))

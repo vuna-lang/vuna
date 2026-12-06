@@ -153,23 +153,23 @@ let v_datasOfUnit = (fun (ctx : t_SplitGenCtx) (u : string) -> (match ((((B_dCon
 let v_mapToUnit = (fun (pairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((B_dData_dList.v_map (fun (q : (string, string) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf (Obj.magic q)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_splitUnitOfModule (B_dData_dTuple_dOps.v_secondOf (Obj.magic q))) })) pairs))
 
 # 259 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_checkModuleDeclName = (fun (knownModules : string B_dData_dList.t_List) (mname : string) (name : string) -> (if (Base_dLoc.v_containsDot name) then (if ((B_dData_dList.v_memName (Driver_dOwner.v_modulePrefixOfName name)) knownModules) then (Base_dDiagnostic.C_Check_OkC (0)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["module "; mname; " declares `"; name; "` whose module prefix `"; (Driver_dOwner.v_modulePrefixOfName name); "` is not a known module (codegen requires Loader-resolved decls)"]))) else (Base_dDiagnostic.v_icInternal (String.concat "" ["module "; mname; " has an unresolved declaration name `"; name; "` (codegen requires Loader-resolved decls)"]))))
+let v_checkModuleDeclName = (fun (knownModules : string B_dData_dList.t_List) (mname : string) (name : string) -> (if (if (mname = Driver_dOwner.v_entryOwner) then (name = "main") else false) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (Base_dLoc.v_containsDot name) then (if ((B_dData_dList.v_memName (Driver_dOwner.v_modulePrefixOfName name)) knownModules) then (Base_dDiagnostic.C_Check_OkC (0)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["module "; mname; " declares `"; name; "` whose module prefix `"; (Driver_dOwner.v_modulePrefixOfName name); "` is not a known module (codegen requires Loader-resolved decls)"]))) else (Base_dDiagnostic.v_icInternal (String.concat "" ["module "; mname; " has an unresolved declaration name `"; name; "` (codegen requires Loader-resolved decls)"])))))
 
-# 271 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 273 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkModuleDeclNames = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb__29, dtb__30) -> ((Base_dCheck.v_bind (((v_checkModuleDeclName mc0) mc1) dtb__29)) (fun (_u : int) -> (((v_checkModuleDeclNames mc0) mc1) dtb__30)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 278 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 280 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkModuleDecls = (fun (mc0 : string B_dData_dList.t_List) (mc1 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__31, dtb__32) -> ((Base_dCheck.v_bind (((v_checkModuleDeclNames mc0) (Driver_dOwner.v_unitOwnerName dtb__31)) (Driver_dOwner.v_unitOwnerDeclNames dtb__31))) (fun (_u : int) -> ((v_checkModuleDecls mc0) dtb__32)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 289 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 291 "Vuna/Compiler/Driver/SplitGen.vuna"
 let[@tail_mod_cons] rec v_entryDeclIdentities = (fun (mc0 : Frontend_dAst.t_Decl B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__33, dtb__34) -> (match dtb__33 with
   | Frontend_dAst.C_Decl_DSig (dtb__35, dtb__36, dtb__37, dtb__38) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__35 }, (v_entryDeclIdentities dtb__34)))
@@ -186,70 +186,70 @@ let[@tail_mod_cons] rec v_entryDeclIdentities = (fun (mc0 : Frontend_dAst.t_Decl
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 306 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 308 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_entryDeclKey = (fun (mc0 : (bool, string) B_dData_dTuple.t_Tuple2) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__76; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__77 } -> (if dtb__76 then ("type\t" ^ dtb__77) else ("value\t" ^ dtb__77))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 312 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 314 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_checkEntryDeclName = (fun (seen : string B_dData_dList.t_List) (identity : (bool, string) B_dData_dTuple.t_Tuple2) -> (let name = (B_dData_dTuple_dOps.v_secondOf identity) in (let key = (v_entryDeclKey identity) in (if (name = "") then (Base_dDiagnostic.v_icInternal "entry declaration has an empty name") else (if (Base_dLoc.v_containsDot name) then (if ((Driver_dOwner.v_modulePrefixOfName name) = Driver_dOwner.v_entryOwner) then (if ((B_dData_dList.v_memName key) seen) then (Base_dDiagnostic.v_icInternal (String.concat "" ["duplicate entry declaration `"; name; "`"])) else (Base_dDiagnostic.C_Check_OkC (0))) else (Base_dDiagnostic.v_icInternal (String.concat "" ["entry declaration `"; name; "` is neither bare nor under the entry module `"; Driver_dOwner.v_entryOwner; "` (codegen requires Loader-resolved decls)"]))) else (if ((B_dData_dList.v_memName key) seen) then (Base_dDiagnostic.v_icInternal (String.concat "" ["duplicate entry declaration `"; name; "`"])) else (Base_dDiagnostic.C_Check_OkC (0))))))))
 
-# 327 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 329 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkEntryDeclsGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : (bool, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__78, dtb__79) -> ((Base_dCheck.v_bind ((v_checkEntryDeclName mc0) dtb__78)) (fun (_u : int) -> ((v_checkEntryDeclsGo (B_dData_dList.C_List__x58__x58_ ((v_entryDeclKey dtb__78), mc0))) dtb__79)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 334 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 336 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_checkEntryDecls = (fun (decls : Frontend_dAst.t_Decl B_dData_dList.t_List) -> ((v_checkEntryDeclsGo B_dData_dList.C_List_Nil) (v_entryDeclIdentities decls)))
 
-# 339 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 341 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkDefOwners = (fun (mc0 : Driver_dOwner.t_SplitMeta) (mc1 : Elab_dTypes.t_DtDef B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__80, dtb__81) -> ((Base_dCheck.v_bind ((Driver_dOwner.v_splitDefOwnerOf mc0) (Elab_dTypes.v_dtDefName dtb__80))) (fun (_u : string) -> ((v_checkDefOwners mc0) dtb__81)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 346 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 348 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_checkDataOwners = (fun (mc0 : Driver_dOwner.t_SplitMeta) (mc1 : Elab_dTypes.t_DtData B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__82, dtb__83) -> ((Base_dCheck.v_bind ((Driver_dOwner.v_splitDataOwnerOf mc0) dtb__82)) (fun (_u : string) -> ((v_checkDataOwners mc0) dtb__83)))
   | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 351 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 353 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_checkResolvedModules = (fun (meta : Driver_dOwner.t_SplitMeta) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (runtime : Elab_dTypes.t_DtDef B_dData_dList.t_List) (datas : Elab_dTypes.t_DtData B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((v_checkModuleDecls (meta).Driver_dOwner.f_SplitMeta_smKnownModules) modules)) (fun (_u : int) -> ((Base_dCheck.v_bind (v_checkEntryDecls entryDecls)) (fun (_u : int) -> ((Base_dCheck.v_bind ((v_checkDefOwners meta) runtime)) (fun (_u : int) -> ((v_checkDataOwners meta) datas))))))))
 
-# 357 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 359 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_splitLocPath = (fun (roots : string B_dData_dList.t_List) (contextDir : string) (path : string) -> (((Base_dLoc.v_locationPathUnder roots) contextDir) path))
 
-# 364 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 366 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_helperInText = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__84, dtb__85) -> (if ((B_dData_dString.v_contains mc0) dtb__84) then true else ((v_helperInText mc0) dtb__85))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 368 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 370 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_helperInTexts = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__86, dtb__87) -> (if ((v_helperInText dtb__86) mc1) then true else ((v_helperInTexts dtb__87) mc1))
   | B_dData_dList.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 374 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 376 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_dtRuntimeFor = (fun (shared : Vuna_dIr_dModel.t_IrShared) (entryIsAction : bool) (keptTexts : string B_dData_dList.t_List) -> (((((((((Vuna_dTarget_dOcaml_dTerm.v_dtRuntimeWith (shared).Vuna_dIr_dModel.f_IrShared_irSharedUsesFloat) (shared).Vuna_dIr_dModel.f_IrShared_irSharedUsesTrace) (shared).Vuna_dIr_dModel.f_IrShared_irSharedUsesObs) (shared).Vuna_dIr_dModel.f_IrShared_irSharedUsesHost) entryIsAction) (if (shared).Vuna_dIr_dModel.f_IrShared_irSharedUsesEff then true else entryIsAction)) ((v_helperInTexts Vuna_dTarget_dOcaml_dTerm.v_dtStrHelperNames) keptTexts)) ((v_helperInTexts Vuna_dTarget_dOcaml_dTerm.v_dtArrHelperNames) keptTexts)) ((v_helperInTexts Vuna_dTarget_dOcaml_dTerm.v_dtBufHelperNames) keptTexts)))
 
-# 388 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 390 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_entryIsActionM = (fun (mc0 : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__88) -> (Vuna_dIr_dModel.v_irEntryIsActionOf dtb__88)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 596 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 601 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_reuseKeyOf = (fun (mc0 : string) (mc1 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
   | B_dData_dList.C_List__x58__x58_ (dtb__89, dtb__90) -> (match dtb__89 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__91; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__92 } -> (if (dtb__91 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__92)) else ((v_reuseKeyOf mc0) dtb__90))
@@ -259,7 +259,7 @@ let rec v_reuseKeyOf = (fun (mc0 : string) (mc1 : (string, string) B_dData_dTupl
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 601 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 606 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_readReuseFile = (fun (dtb_u_u195 : string) (dtb_u_u198 : Driver_dSplit.t_SplitReuse) (dtb_u_u199 : string) (dtb_u_u200 : string) -> (let dtb_u_u201 = (String.concat "" [(dtb_u_u198).Driver_dSplit.f_SplitReuse_srDir; "/.codegen-reuse/"; dtb_u_u200; ".meta"]) in (Obj.repr ((fun (dtb_u_u206 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u209 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u195) dtb_u_u201) dtb_u_u206) in (if (B_dData_dBool.v_not dtb_u_u209) then (let dtb_u_u211 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u211) else (let dtb_u_u220 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u195) dtb_u_u201) dtb_u_u206) in (let dtb_u_u221 = ((B_dData_dString.v_split "\n") dtb_u_u220) in (match dtb_u_u221 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u222, dtb_u_u223) -> (match dtb_u_u223 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u224, dtb_u_u225) -> (match dtb_u_u225 with
@@ -274,7 +274,7 @@ let v_readReuseFile = (fun (dtb_u_u195 : string) (dtb_u_u198 : Driver_dSplit.t_S
   | _ -> (let dtb_u_u266 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u266)
 ))))))))))
 
-# 601 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 606 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_readReuseFile_u_udirect = (fun (nFs : string) (r : Driver_dSplit.t_SplitReuse) (key : string) (unit : string) _u_ueffTok -> (let dtb_u_u201 = (String.concat "" [(r).Driver_dSplit.f_SplitReuse_srDir; "/.codegen-reuse/"; unit; ".meta"]) in (let dtb_u_u209 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) dtb_u_u201) _u_ueffTok) in (if (B_dData_dBool.v_not dtb_u_u209) then (let dtb_u_u211 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u211) else (let dtb_u_u220 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u201) _u_ueffTok) in (let dtb_u_u221 = ((B_dData_dString.v_split "\n") dtb_u_u220) in (match dtb_u_u221 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u222, dtb_u_u223) -> (match dtb_u_u223 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u224, dtb_u_u225) -> (match dtb_u_u225 with
@@ -289,7 +289,7 @@ let v_readReuseFile_u_udirect = (fun (nFs : string) (r : Driver_dSplit.t_SplitRe
   | _ -> (let dtb_u_u266 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u266)
 )))))))
 
-# 543 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 548 "Vuna/Compiler/Driver/SplitGen.vuna"
 let rec v_splitModuleFiles = (fun (dtb_u_u268 : string) (dtb_u_u271 : t_SplitGenCtx) (dtb_u_u272 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) (dtb_u_u273 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) -> (match dtb_u_u273 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u274, dtb_u_u275) -> (let dtb_u_u276 = (Driver_dOwner.v_unitOwnerName dtb_u_u274) in (let dtb_u_u277 = (v_splitUnitOfModule dtb_u_u276) in (Obj.repr ((fun (dtb_u_u282 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u283 = Obj.obj ((match dtb_u_u272 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (let dtb_u_u286 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u287 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u286)))))
@@ -327,7 +327,7 @@ let rec v_splitModuleFiles = (fun (dtb_u_u268 : string) (dtb_u_u271 : t_SplitGen
   | B_dData_dList.C_List_Nil -> (let dtb_u_u351 = (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil)) in (Obj.repr ((fun (dtb_u_u352 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u351))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 543 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 548 "Vuna/Compiler/Driver/SplitGen.vuna"
 and v_splitModuleFiles_u_udirect = (fun (nFs : string) (mc0 : t_SplitGenCtx) (mc1 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) (mc2 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) _u_ueffTok -> (match mc2 with
   | B_dData_dList.C_List__x58__x58_ (dtb_u_u274, dtb_u_u275) -> (let dtb_u_u276 = (Driver_dOwner.v_unitOwnerName dtb_u_u274) in (let dtb_u_u277 = (v_splitUnitOfModule dtb_u_u276) in (let dtb_u_u283 = Obj.obj ((match mc1 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic (let dtb_u_u286 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u287 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u286)))))
@@ -366,7 +366,7 @@ and v_splitModuleFiles_u_udirect = (fun (nFs : string) (mc0 : t_SplitGenCtx) (mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 628 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 633 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_splitMainFile = (fun (dtb_u_u354 : t_SplitGenCtx) (dtb_u_u355 : bool) -> (let dtb_u_u356 = (v_splitUnitOfModule Driver_dOwner.v_entryOwner) in (let dtb_u_u357 = ((v_defsOfUnit dtb_u_u354) Driver_dOwner.v_entryOwner) in (let dtb_u_u358 = ((v_datasOfUnit dtb_u_u354) Driver_dOwner.v_entryOwner) in (let dtb_u_u359 = { Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcUnit = dtb_u_u356; Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcDefs = (dtb_u_u354).f_SplitGenCtx_sgcDefUnitT; Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcDatas = (dtb_u_u354).f_SplitGenCtx_sgcDataUnitT } in (let dtb_u_u360 = ((Lowering_dContext.v_lwEnvWithUnit dtb_u_u356) (dtb_u_u354).f_SplitGenCtx_sgcEnv) in (match (((Lowering_dProgram.v_lowerUnitCheckedFrom dtb_u_u360) dtb_u_u358) dtb_u_u357) with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u361) -> (let dtb_u_u363 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u361)) in (Obj.repr ((fun (dtb_u_u364 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u363))))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u365) -> (let dtb_u_u366 = ((Vuna_dIr_dDirect.v_directUnit ((v_effPredFor (dtb_u_u354).f_SplitGenCtx_sgcEffArity) dtb_u_u357)) dtb_u_u365) in (match (Lowering_dEntry.v_lowerEntryOf (dtb_u_u354).f_SplitGenCtx_sgcAllDefs) with
@@ -393,7 +393,7 @@ let v_splitMainFile = (fun (dtb_u_u354 : t_SplitGenCtx) (dtb_u_u355 : bool) -> (
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 628 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 633 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_splitMainFile_u_udirect = (fun (ctx : t_SplitGenCtx) (printResult : bool) _u_ueffTok -> (let dtb_u_u356 = (v_splitUnitOfModule Driver_dOwner.v_entryOwner) in (let dtb_u_u357 = ((v_defsOfUnit ctx) Driver_dOwner.v_entryOwner) in (let dtb_u_u358 = ((v_datasOfUnit ctx) Driver_dOwner.v_entryOwner) in (let dtb_u_u359 = { Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcUnit = dtb_u_u356; Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcDefs = (ctx).f_SplitGenCtx_sgcDefUnitT; Vuna_dTarget_dOcaml_dDecl.f_QualCtx_qcDatas = (ctx).f_SplitGenCtx_sgcDataUnitT } in (let dtb_u_u360 = ((Lowering_dContext.v_lwEnvWithUnit dtb_u_u356) (ctx).f_SplitGenCtx_sgcEnv) in (match (((Lowering_dProgram.v_lowerUnitCheckedFrom dtb_u_u360) dtb_u_u358) dtb_u_u357) with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u361) -> (let dtb_u_u363 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u361)) in dtb_u_u363)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u365) -> (let dtb_u_u366 = ((Vuna_dIr_dDirect.v_directUnit ((v_effPredFor (ctx).f_SplitGenCtx_sgcEffArity) dtb_u_u357)) dtb_u_u365) in (match (Lowering_dEntry.v_lowerEntryOf (ctx).f_SplitGenCtx_sgcAllDefs) with
@@ -420,52 +420,52 @@ let v_splitMainFile_u_udirect = (fun (ctx : t_SplitGenCtx) (printResult : bool) 
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 483 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_splitWithOwners = (fun (dtb_u_u395 : string) (dtb_u_u398 : Lowering_dContext.t_LwEnv) (dtb_u_u399 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u400 : bool) (dtb_u_u401 : Elab_dTypes.t_DtData B_dData_dList.t_List) (dtb_u_u402 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (dtb_u_u403 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (dtb_u_u404 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (dtb_u_u405 : (string) -> string) (dtb_u_u406 : Vuna_dIr_dModel.t_IrShared) (dtb_u_u407 : bool) (dtb_u_u408 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u409 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (let dtb_u_u410 = ((v_effArityTblOf dtb_u_u398) dtb_u_u402) in (let dtb_u_u411 = ((B_dData_dList.v_append dtb_u_u403) ((B_dData_dList.v_concatMap (v_directPairOf dtb_u_u410)) dtb_u_u403)) in (let dtb_u_u412 = (v_ownerTblOf dtb_u_u411) in (let dtb_u_u413 = (v_ownerTblOf dtb_u_u404) in (let dtb_u_u414 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dtb_u_u411)) in (let dtb_u_u415 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dtb_u_u404)) in (let dtb_u_u416 = ((B_dData_dList.v_append ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, B_dData_dList.C_List_Nil))))) ((B_dData_dList.v_map (fun (dtb_u_u460 : Driver_dOwner.t_UnitOwners) -> (v_splitUnitOfModule (Driver_dOwner.v_unitOwnerName dtb_u_u460)))) dtb_u_u399))) (B_dData_dList.C_List__x58__x58_ ((v_splitUnitOfModule Driver_dOwner.v_entryOwner), B_dData_dList.C_List_Nil))) in (let dtb_u_u417 = { f_SplitGenCtx_sgcEnv = dtb_u_u398; f_SplitGenCtx_sgcAllDefs = dtb_u_u402; f_SplitGenCtx_sgcDefOwnerT = dtb_u_u412; f_SplitGenCtx_sgcDataOwnerT = dtb_u_u413; f_SplitGenCtx_sgcDefUnitT = dtb_u_u414; f_SplitGenCtx_sgcDataUnitT = dtb_u_u415; f_SplitGenCtx_sgcOrdered = dtb_u_u416; f_SplitGenCtx_sgcDefBuckets = ((v_defBucketsOf dtb_u_u412) dtb_u_u402); f_SplitGenCtx_sgcDataBuckets = ((v_dataBucketsOf dtb_u_u413) dtb_u_u401); f_SplitGenCtx_sgcNormPath = dtb_u_u405; f_SplitGenCtx_sgcEffArity = dtb_u_u410 } in (Obj.repr ((fun (dtb_u_u422 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u425 = (((((v_splitModuleFiles_u_udirect dtb_u_u395) dtb_u_u417) dtb_u_u409) dtb_u_u399) dtb_u_u422) in (match dtb_u_u425 with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u426) -> (let dtb_u_u428 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u426)) in dtb_u_u428)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u430) -> (let dtb_u_u438 = (((v_splitMainFile_u_udirect dtb_u_u417) dtb_u_u400) dtb_u_u422) in (let dtb_u_u440 = (match dtb_u_u438 with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u442) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u442))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u443) -> (let dtb_u_u444 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = B_dData_dList.C_List_Nil } in (let dtb_u_u445 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, B_dData_dList.C_List_Nil)) } in (let dtb_u_u446 = ((Driver_dSplit.v_pruneSplitFiles (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, (B_dData_dList.C_List__x58__x58_ ((Driver_dSplit.v_splitUnitOfFile dtb_u_u443), B_dData_dList.C_List_Nil))))))) (B_dData_dList.C_List__x58__x58_ (dtb_u_u444, (B_dData_dList.C_List__x58__x58_ (dtb_u_u445, ((B_dData_dList.v_append dtb_u_u430) (B_dData_dList.C_List__x58__x58_ (dtb_u_u443, B_dData_dList.C_List_Nil)))))))) in (let dtb_u_u447 = ((B_dData_dList.v_map Driver_dSplit.v_splitUnitOfFile) dtb_u_u446) in (let dtb_u_u448 = ((B_dData_dList.v_map Driver_dSplit.v_splitText) ((B_dData_dList.v_filter (fun (dtb_u_u459 : Driver_dSplit.t_SplitFile) -> (B_dData_dBool.v_not (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u459) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then true else ((Driver_dSplit.v_splitUnitOfFile dtb_u_u459) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit))))) dtb_u_u446)) in (let dtb_u_u449 = (((v_dtRuntimeFor dtb_u_u406) dtb_u_u407) dtb_u_u448) in (let dtb_u_u450 = ((B_dData_dList.v_filter (fun (dtb_u_u458 : (string, string, int) B_dData_dTuple.t_Tuple3) -> ((B_dData_dList.v_memName (v_unitOfLocName (v_locRowName dtb_u_u458))) dtb_u_u447))) dtb_u_u408) in (let dtb_u_u451 = (Vuna_dTarget_dOcaml_dTerm.v_dtDefLocsUnit (((Vuna_dTarget_dOcaml_dTerm.v_dtDefLocTable dtb_u_u405) v_unitOfLocName) dtb_u_u450)) in (let dtb_u_u452 = ((B_dData_dList.v_map (fun (dtb_u_u457 : Driver_dSplit.t_SplitFile) -> (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u457) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u457); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u457); Driver_dSplit.f_SplitFile_splitText = dtb_u_u449; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u457) } else (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u457) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u457); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u457); Driver_dSplit.f_SplitFile_splitText = dtb_u_u451; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u457) } else dtb_u_u457)))) dtb_u_u446) in (match (v_checkSplitNames dtb_u_u452) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u453) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u453))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u454) -> (match (v_checkSplitAcyclic dtb_u_u452) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u455) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u455))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u456) -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u452))
+# 485 "Vuna/Compiler/Driver/SplitGen.vuna"
+let v_splitWithOwners = (fun (dtb_u_u395 : string) (dtb_u_u398 : Lowering_dContext.t_LwEnv) (dtb_u_u399 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u400 : bool) (dtb_u_u401 : Elab_dTypes.t_DtData B_dData_dList.t_List) (dtb_u_u402 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (dtb_u_u403 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (dtb_u_u404 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (dtb_u_u405 : (string) -> string) (dtb_u_u406 : Vuna_dIr_dModel.t_IrShared) (dtb_u_u407 : bool) (dtb_u_u408 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u409 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (let dtb_u_u410 = ((v_effArityTblOf dtb_u_u398) dtb_u_u402) in (let dtb_u_u411 = ((B_dData_dList.v_append dtb_u_u403) ((B_dData_dList.v_concatMap (v_directPairOf dtb_u_u410)) dtb_u_u403)) in (let dtb_u_u412 = (v_ownerTblOf dtb_u_u411) in (let dtb_u_u413 = (v_ownerTblOf dtb_u_u404) in (let dtb_u_u414 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dtb_u_u411)) in (let dtb_u_u415 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dtb_u_u404)) in (let dtb_u_u416 = ((B_dData_dList.v_filter (fun (dtb_u_u462 : Driver_dOwner.t_UnitOwners) -> (B_dData_dBool.v_not ((Driver_dOwner.v_unitOwnerName dtb_u_u462) = Driver_dOwner.v_entryOwner)))) dtb_u_u399) in (let dtb_u_u417 = ((B_dData_dList.v_append ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, B_dData_dList.C_List_Nil))))) ((B_dData_dList.v_map (fun (dtb_u_u461 : Driver_dOwner.t_UnitOwners) -> (v_splitUnitOfModule (Driver_dOwner.v_unitOwnerName dtb_u_u461)))) dtb_u_u416))) (B_dData_dList.C_List__x58__x58_ ((v_splitUnitOfModule Driver_dOwner.v_entryOwner), B_dData_dList.C_List_Nil))) in (let dtb_u_u418 = { f_SplitGenCtx_sgcEnv = dtb_u_u398; f_SplitGenCtx_sgcAllDefs = dtb_u_u402; f_SplitGenCtx_sgcDefOwnerT = dtb_u_u412; f_SplitGenCtx_sgcDataOwnerT = dtb_u_u413; f_SplitGenCtx_sgcDefUnitT = dtb_u_u414; f_SplitGenCtx_sgcDataUnitT = dtb_u_u415; f_SplitGenCtx_sgcOrdered = dtb_u_u417; f_SplitGenCtx_sgcDefBuckets = ((v_defBucketsOf dtb_u_u412) dtb_u_u402); f_SplitGenCtx_sgcDataBuckets = ((v_dataBucketsOf dtb_u_u413) dtb_u_u401); f_SplitGenCtx_sgcNormPath = dtb_u_u405; f_SplitGenCtx_sgcEffArity = dtb_u_u410 } in (Obj.repr ((fun (dtb_u_u423 : B_dEffect_dCore.t_EffUnit) -> (let dtb_u_u426 = (((((v_splitModuleFiles_u_udirect dtb_u_u395) dtb_u_u418) dtb_u_u409) dtb_u_u416) dtb_u_u423) in (match dtb_u_u426 with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u427) -> (let dtb_u_u429 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u427)) in dtb_u_u429)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u431) -> (let dtb_u_u439 = (((v_splitMainFile_u_udirect dtb_u_u418) dtb_u_u400) dtb_u_u423) in (let dtb_u_u441 = (match dtb_u_u439 with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u443) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u443))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u444) -> (let dtb_u_u445 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = B_dData_dList.C_List_Nil } in (let dtb_u_u446 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, B_dData_dList.C_List_Nil)) } in (let dtb_u_u447 = ((Driver_dSplit.v_pruneSplitFiles (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, (B_dData_dList.C_List__x58__x58_ ((Driver_dSplit.v_splitUnitOfFile dtb_u_u444), B_dData_dList.C_List_Nil))))))) (B_dData_dList.C_List__x58__x58_ (dtb_u_u445, (B_dData_dList.C_List__x58__x58_ (dtb_u_u446, ((B_dData_dList.v_append dtb_u_u431) (B_dData_dList.C_List__x58__x58_ (dtb_u_u444, B_dData_dList.C_List_Nil)))))))) in (let dtb_u_u448 = ((B_dData_dList.v_map Driver_dSplit.v_splitUnitOfFile) dtb_u_u447) in (let dtb_u_u449 = ((B_dData_dList.v_map Driver_dSplit.v_splitText) ((B_dData_dList.v_filter (fun (dtb_u_u460 : Driver_dSplit.t_SplitFile) -> (B_dData_dBool.v_not (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u460) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then true else ((Driver_dSplit.v_splitUnitOfFile dtb_u_u460) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit))))) dtb_u_u447)) in (let dtb_u_u450 = (((v_dtRuntimeFor dtb_u_u406) dtb_u_u407) dtb_u_u449) in (let dtb_u_u451 = ((B_dData_dList.v_filter (fun (dtb_u_u459 : (string, string, int) B_dData_dTuple.t_Tuple3) -> ((B_dData_dList.v_memName (v_unitOfLocName (v_locRowName dtb_u_u459))) dtb_u_u448))) dtb_u_u408) in (let dtb_u_u452 = (Vuna_dTarget_dOcaml_dTerm.v_dtDefLocsUnit (((Vuna_dTarget_dOcaml_dTerm.v_dtDefLocTable dtb_u_u405) v_unitOfLocName) dtb_u_u451)) in (let dtb_u_u453 = ((B_dData_dList.v_map (fun (dtb_u_u458 : Driver_dSplit.t_SplitFile) -> (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u458) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u458); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u458); Driver_dSplit.f_SplitFile_splitText = dtb_u_u450; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u458) } else (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u458) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u458); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u458); Driver_dSplit.f_SplitFile_splitText = dtb_u_u452; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u458) } else dtb_u_u458)))) dtb_u_u447) in (match (v_checkSplitNames dtb_u_u453) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u454) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u454))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u455) -> (match (v_checkSplitAcyclic dtb_u_u453) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u456) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u456))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u457) -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u453))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ))))))))))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u440))
+) in dtb_u_u441))
   | _ -> failwith "DT: impossible branch"
-))))))))))))))
+)))))))))))))))
 
-# 483 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_splitWithOwners_u_udirect = (fun (nFs : string) (env : Lowering_dContext.t_LwEnv) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (printResult : bool) (allDatas : Elab_dTypes.t_DtData B_dData_dList.t_List) (allDefs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (defPairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (dataPairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (normPath : (string) -> string) (shared : Vuna_dIr_dModel.t_IrShared) (entryIsAction : bool) (locRows : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (reuse : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) _u_ueffTok -> (let dtb_u_u410 = ((v_effArityTblOf env) allDefs) in (let dtb_u_u411 = ((B_dData_dList.v_append defPairs) ((B_dData_dList.v_concatMap (v_directPairOf dtb_u_u410)) defPairs)) in (let dtb_u_u412 = (v_ownerTblOf dtb_u_u411) in (let dtb_u_u413 = (v_ownerTblOf dataPairs) in (let dtb_u_u414 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dtb_u_u411)) in (let dtb_u_u415 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dataPairs)) in (let dtb_u_u416 = ((B_dData_dList.v_append ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, B_dData_dList.C_List_Nil))))) ((B_dData_dList.v_map (fun (dtb_u_u460 : Driver_dOwner.t_UnitOwners) -> (v_splitUnitOfModule (Driver_dOwner.v_unitOwnerName dtb_u_u460)))) modules))) (B_dData_dList.C_List__x58__x58_ ((v_splitUnitOfModule Driver_dOwner.v_entryOwner), B_dData_dList.C_List_Nil))) in (let dtb_u_u417 = { f_SplitGenCtx_sgcEnv = env; f_SplitGenCtx_sgcAllDefs = allDefs; f_SplitGenCtx_sgcDefOwnerT = dtb_u_u412; f_SplitGenCtx_sgcDataOwnerT = dtb_u_u413; f_SplitGenCtx_sgcDefUnitT = dtb_u_u414; f_SplitGenCtx_sgcDataUnitT = dtb_u_u415; f_SplitGenCtx_sgcOrdered = dtb_u_u416; f_SplitGenCtx_sgcDefBuckets = ((v_defBucketsOf dtb_u_u412) allDefs); f_SplitGenCtx_sgcDataBuckets = ((v_dataBucketsOf dtb_u_u413) allDatas); f_SplitGenCtx_sgcNormPath = normPath; f_SplitGenCtx_sgcEffArity = dtb_u_u410 } in (let dtb_u_u425 = (((((v_splitModuleFiles_u_udirect nFs) dtb_u_u417) reuse) modules) _u_ueffTok) in (match dtb_u_u425 with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u426) -> (let dtb_u_u428 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u426)) in dtb_u_u428)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u430) -> (let dtb_u_u438 = (((v_splitMainFile_u_udirect dtb_u_u417) printResult) _u_ueffTok) in (let dtb_u_u440 = (match dtb_u_u438 with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u442) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u442))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u443) -> (let dtb_u_u444 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = B_dData_dList.C_List_Nil } in (let dtb_u_u445 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, B_dData_dList.C_List_Nil)) } in (let dtb_u_u446 = ((Driver_dSplit.v_pruneSplitFiles (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, (B_dData_dList.C_List__x58__x58_ ((Driver_dSplit.v_splitUnitOfFile dtb_u_u443), B_dData_dList.C_List_Nil))))))) (B_dData_dList.C_List__x58__x58_ (dtb_u_u444, (B_dData_dList.C_List__x58__x58_ (dtb_u_u445, ((B_dData_dList.v_append dtb_u_u430) (B_dData_dList.C_List__x58__x58_ (dtb_u_u443, B_dData_dList.C_List_Nil)))))))) in (let dtb_u_u447 = ((B_dData_dList.v_map Driver_dSplit.v_splitUnitOfFile) dtb_u_u446) in (let dtb_u_u448 = ((B_dData_dList.v_map Driver_dSplit.v_splitText) ((B_dData_dList.v_filter (fun (dtb_u_u459 : Driver_dSplit.t_SplitFile) -> (B_dData_dBool.v_not (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u459) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then true else ((Driver_dSplit.v_splitUnitOfFile dtb_u_u459) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit))))) dtb_u_u446)) in (let dtb_u_u449 = (((v_dtRuntimeFor shared) entryIsAction) dtb_u_u448) in (let dtb_u_u450 = ((B_dData_dList.v_filter (fun (dtb_u_u458 : (string, string, int) B_dData_dTuple.t_Tuple3) -> ((B_dData_dList.v_memName (v_unitOfLocName (v_locRowName dtb_u_u458))) dtb_u_u447))) locRows) in (let dtb_u_u451 = (Vuna_dTarget_dOcaml_dTerm.v_dtDefLocsUnit (((Vuna_dTarget_dOcaml_dTerm.v_dtDefLocTable normPath) v_unitOfLocName) dtb_u_u450)) in (let dtb_u_u452 = ((B_dData_dList.v_map (fun (dtb_u_u457 : Driver_dSplit.t_SplitFile) -> (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u457) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u457); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u457); Driver_dSplit.f_SplitFile_splitText = dtb_u_u449; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u457) } else (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u457) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u457); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u457); Driver_dSplit.f_SplitFile_splitText = dtb_u_u451; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u457) } else dtb_u_u457)))) dtb_u_u446) in (match (v_checkSplitNames dtb_u_u452) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u453) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u453))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u454) -> (match (v_checkSplitAcyclic dtb_u_u452) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u455) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u455))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u456) -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u452))
+# 485 "Vuna/Compiler/Driver/SplitGen.vuna"
+let v_splitWithOwners_u_udirect = (fun (nFs : string) (env : Lowering_dContext.t_LwEnv) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (printResult : bool) (allDatas : Elab_dTypes.t_DtData B_dData_dList.t_List) (allDefs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (defPairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (dataPairs : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (normPath : (string) -> string) (shared : Vuna_dIr_dModel.t_IrShared) (entryIsAction : bool) (locRows : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (reuse : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) _u_ueffTok -> (let dtb_u_u410 = ((v_effArityTblOf env) allDefs) in (let dtb_u_u411 = ((B_dData_dList.v_append defPairs) ((B_dData_dList.v_concatMap (v_directPairOf dtb_u_u410)) defPairs)) in (let dtb_u_u412 = (v_ownerTblOf dtb_u_u411) in (let dtb_u_u413 = (v_ownerTblOf dataPairs) in (let dtb_u_u414 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dtb_u_u411)) in (let dtb_u_u415 = (Vuna_dTarget_dOcaml_dDecl.v_unitTblOf (v_mapToUnit dataPairs)) in (let dtb_u_u416 = ((B_dData_dList.v_filter (fun (dtb_u_u462 : Driver_dOwner.t_UnitOwners) -> (B_dData_dBool.v_not ((Driver_dOwner.v_unitOwnerName dtb_u_u462) = Driver_dOwner.v_entryOwner)))) modules) in (let dtb_u_u417 = ((B_dData_dList.v_append ((B_dData_dList.v_append (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, B_dData_dList.C_List_Nil))))) ((B_dData_dList.v_map (fun (dtb_u_u461 : Driver_dOwner.t_UnitOwners) -> (v_splitUnitOfModule (Driver_dOwner.v_unitOwnerName dtb_u_u461)))) dtb_u_u416))) (B_dData_dList.C_List__x58__x58_ ((v_splitUnitOfModule Driver_dOwner.v_entryOwner), B_dData_dList.C_List_Nil))) in (let dtb_u_u418 = { f_SplitGenCtx_sgcEnv = env; f_SplitGenCtx_sgcAllDefs = allDefs; f_SplitGenCtx_sgcDefOwnerT = dtb_u_u412; f_SplitGenCtx_sgcDataOwnerT = dtb_u_u413; f_SplitGenCtx_sgcDefUnitT = dtb_u_u414; f_SplitGenCtx_sgcDataUnitT = dtb_u_u415; f_SplitGenCtx_sgcOrdered = dtb_u_u417; f_SplitGenCtx_sgcDefBuckets = ((v_defBucketsOf dtb_u_u412) allDefs); f_SplitGenCtx_sgcDataBuckets = ((v_dataBucketsOf dtb_u_u413) allDatas); f_SplitGenCtx_sgcNormPath = normPath; f_SplitGenCtx_sgcEffArity = dtb_u_u410 } in (let dtb_u_u426 = (((((v_splitModuleFiles_u_udirect nFs) dtb_u_u418) reuse) dtb_u_u416) _u_ueffTok) in (match dtb_u_u426 with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u427) -> (let dtb_u_u429 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u427)) in dtb_u_u429)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u431) -> (let dtb_u_u439 = (((v_splitMainFile_u_udirect dtb_u_u418) printResult) _u_ueffTok) in (let dtb_u_u441 = (match dtb_u_u439 with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u443) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u443))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u444) -> (let dtb_u_u445 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = B_dData_dList.C_List_Nil } in (let dtb_u_u446 = { Driver_dSplit.f_SplitFile_splitName = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitPath = (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit ^ ".ml"); Driver_dSplit.f_SplitFile_splitText = ""; Driver_dSplit.f_SplitFile_splitDeps = (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, B_dData_dList.C_List_Nil)) } in (let dtb_u_u447 = ((Driver_dSplit.v_pruneSplitFiles (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit, (B_dData_dList.C_List__x58__x58_ (Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit, (B_dData_dList.C_List__x58__x58_ ((Driver_dSplit.v_splitUnitOfFile dtb_u_u444), B_dData_dList.C_List_Nil))))))) (B_dData_dList.C_List__x58__x58_ (dtb_u_u445, (B_dData_dList.C_List__x58__x58_ (dtb_u_u446, ((B_dData_dList.v_append dtb_u_u431) (B_dData_dList.C_List__x58__x58_ (dtb_u_u444, B_dData_dList.C_List_Nil)))))))) in (let dtb_u_u448 = ((B_dData_dList.v_map Driver_dSplit.v_splitUnitOfFile) dtb_u_u447) in (let dtb_u_u449 = ((B_dData_dList.v_map Driver_dSplit.v_splitText) ((B_dData_dList.v_filter (fun (dtb_u_u460 : Driver_dSplit.t_SplitFile) -> (B_dData_dBool.v_not (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u460) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then true else ((Driver_dSplit.v_splitUnitOfFile dtb_u_u460) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit))))) dtb_u_u447)) in (let dtb_u_u450 = (((v_dtRuntimeFor shared) entryIsAction) dtb_u_u449) in (let dtb_u_u451 = ((B_dData_dList.v_filter (fun (dtb_u_u459 : (string, string, int) B_dData_dTuple.t_Tuple3) -> ((B_dData_dList.v_memName (v_unitOfLocName (v_locRowName dtb_u_u459))) dtb_u_u448))) locRows) in (let dtb_u_u452 = (Vuna_dTarget_dOcaml_dTerm.v_dtDefLocsUnit (((Vuna_dTarget_dOcaml_dTerm.v_dtDefLocTable normPath) v_unitOfLocName) dtb_u_u451)) in (let dtb_u_u453 = ((B_dData_dList.v_map (fun (dtb_u_u458 : Driver_dSplit.t_SplitFile) -> (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u458) = Vuna_dTarget_dOcaml_dUnitGen.v_runtimeUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u458); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u458); Driver_dSplit.f_SplitFile_splitText = dtb_u_u450; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u458) } else (if ((Driver_dSplit.v_splitUnitOfFile dtb_u_u458) = Vuna_dTarget_dOcaml_dUnitGen.v_deflocsUnit) then { Driver_dSplit.f_SplitFile_splitName = (Driver_dSplit.v_splitName dtb_u_u458); Driver_dSplit.f_SplitFile_splitPath = (Driver_dSplit.v_splitPath dtb_u_u458); Driver_dSplit.f_SplitFile_splitText = dtb_u_u452; Driver_dSplit.f_SplitFile_splitDeps = (Driver_dSplit.v_splitDeps dtb_u_u458) } else dtb_u_u458)))) dtb_u_u447) in (match (v_checkSplitNames dtb_u_u453) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u454) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u454))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u455) -> (match (v_checkSplitAcyclic dtb_u_u453) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u456) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u456))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u457) -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u453))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 ))))))))))
   | _ -> failwith "DT: impossible branch"
-) in dtb_u_u440))
+) in dtb_u_u441))
   | _ -> failwith "DT: impossible branch"
-)))))))))))
+))))))))))))
 
-# 458 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_splitProgramChecked = (fun (dtb_u_u461 : string) (dtb_u_u464 : Lowering_dContext.t_LwEnv) (dtb_u_u465 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u466 : Frontend_dAst.t_Decl B_dData_dList.t_List) (dtb_u_u467 : bool) (dtb_u_u468 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (dtb_u_u469 : Elab_dTypes.t_DtData B_dData_dList.t_List) (dtb_u_u470 : Driver_dOwner.t_SplitMeta) (dtb_u_u471 : (string) -> string) (dtb_u_u472 : Vuna_dIr_dModel.t_IrShared) (dtb_u_u473 : bool) (dtb_u_u474 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u475 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (match (((((v_checkResolvedModules dtb_u_u470) dtb_u_u465) dtb_u_u466) dtb_u_u468) dtb_u_u469) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u476) -> (let dtb_u_u478 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u476)) in (Obj.repr ((fun (dtb_u_u479 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u478))))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u480) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDefs dtb_u_u470) dtb_u_u468) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u481) -> (let dtb_u_u483 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u481)) in (Obj.repr ((fun (dtb_u_u484 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u483))))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u485) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDatas dtb_u_u470) dtb_u_u469) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u486) -> (let dtb_u_u488 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u486)) in (Obj.repr ((fun (dtb_u_u489 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u488))))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u490) -> (((((((((((((v_splitWithOwners dtb_u_u461) dtb_u_u464) dtb_u_u465) dtb_u_u467) dtb_u_u469) dtb_u_u468) dtb_u_u485) dtb_u_u490) dtb_u_u471) dtb_u_u472) dtb_u_u473) dtb_u_u474) dtb_u_u475)
+# 460 "Vuna/Compiler/Driver/SplitGen.vuna"
+let v_splitProgramChecked = (fun (dtb_u_u463 : string) (dtb_u_u466 : Lowering_dContext.t_LwEnv) (dtb_u_u467 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u468 : Frontend_dAst.t_Decl B_dData_dList.t_List) (dtb_u_u469 : bool) (dtb_u_u470 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (dtb_u_u471 : Elab_dTypes.t_DtData B_dData_dList.t_List) (dtb_u_u472 : Driver_dOwner.t_SplitMeta) (dtb_u_u473 : (string) -> string) (dtb_u_u474 : Vuna_dIr_dModel.t_IrShared) (dtb_u_u475 : bool) (dtb_u_u476 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u477 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (match (((((v_checkResolvedModules dtb_u_u472) dtb_u_u467) dtb_u_u468) dtb_u_u470) dtb_u_u471) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u478) -> (let dtb_u_u480 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u478)) in (Obj.repr ((fun (dtb_u_u481 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u480))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u482) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDefs dtb_u_u472) dtb_u_u470) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u483) -> (let dtb_u_u485 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u483)) in (Obj.repr ((fun (dtb_u_u486 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u485))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u487) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDatas dtb_u_u472) dtb_u_u471) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u488) -> (let dtb_u_u490 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u488)) in (Obj.repr ((fun (dtb_u_u491 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u490))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u492) -> (((((((((((((v_splitWithOwners dtb_u_u463) dtb_u_u466) dtb_u_u467) dtb_u_u469) dtb_u_u471) dtb_u_u470) dtb_u_u487) dtb_u_u492) dtb_u_u473) dtb_u_u474) dtb_u_u475) dtb_u_u476) dtb_u_u477)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -473,14 +473,14 @@ let v_splitProgramChecked = (fun (dtb_u_u461 : string) (dtb_u_u464 : Lowering_dC
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 458 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 460 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_splitProgramChecked_u_udirect = (fun (nFs : string) (env : Lowering_dContext.t_LwEnv) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (printResult : bool) (runtimeDefs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (allDatas : Elab_dTypes.t_DtData B_dData_dList.t_List) (meta : Driver_dOwner.t_SplitMeta) (normPath : (string) -> string) (shared : Vuna_dIr_dModel.t_IrShared) (entryIsAction : bool) (locRows : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (reuse : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) _u_ueffTok -> (match (((((v_checkResolvedModules meta) modules) entryDecls) runtimeDefs) allDatas) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u476) -> (let dtb_u_u478 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u476)) in dtb_u_u478)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u480) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDefs meta) runtimeDefs) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u481) -> (let dtb_u_u483 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u481)) in dtb_u_u483)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u485) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDatas meta) allDatas) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u486) -> (let dtb_u_u488 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u486)) in dtb_u_u488)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u490) -> ((((((((((((((v_splitWithOwners_u_udirect nFs) env) modules) printResult) allDatas) runtimeDefs) dtb_u_u485) dtb_u_u490) normPath) shared) entryIsAction) locRows) reuse) _u_ueffTok)
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u478) -> (let dtb_u_u480 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u478)) in dtb_u_u480)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u482) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDefs meta) runtimeDefs) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u483) -> (let dtb_u_u485 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u483)) in dtb_u_u485)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u487) -> (match ((Driver_dOwner.v_nameOwnerPairsOfDatas meta) allDatas) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u488) -> (let dtb_u_u490 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u488)) in dtb_u_u490)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u492) -> ((((((((((((((v_splitWithOwners_u_udirect nFs) env) modules) printResult) allDatas) runtimeDefs) dtb_u_u487) dtb_u_u492) normPath) shared) entryIsAction) locRows) reuse) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -488,27 +488,27 @@ let v_splitProgramChecked_u_udirect = (fun (nFs : string) (env : Lowering_dConte
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 439 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_splitProgramFiles = (fun (dtb_u_u491 : string) (dtb_u_u494 : Lowering_dContext.t_LwEnv) (dtb_u_u495 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u496 : Frontend_dAst.t_Decl B_dData_dList.t_List) (dtb_u_u497 : bool) (dtb_u_u498 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (dtb_u_u499 : Elab_dTypes.t_DtData B_dData_dList.t_List) (dtb_u_u500 : Driver_dOwner.t_SplitMeta) (dtb_u_u501 : (string) -> string) (dtb_u_u502 : Vuna_dIr_dModel.t_IrShared) (dtb_u_u503 : bool) (dtb_u_u504 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u505 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (match (Lowering_dProgram.v_checkProgramOf dtb_u_u494) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u506) -> (let dtb_u_u508 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u506)) in (Obj.repr ((fun (dtb_u_u509 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u508))))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u510) -> (((((((((((((v_splitProgramChecked dtb_u_u491) dtb_u_u494) dtb_u_u495) dtb_u_u496) dtb_u_u497) dtb_u_u498) dtb_u_u499) dtb_u_u500) dtb_u_u501) dtb_u_u502) dtb_u_u503) dtb_u_u504) dtb_u_u505)
+# 441 "Vuna/Compiler/Driver/SplitGen.vuna"
+let v_splitProgramFiles = (fun (dtb_u_u493 : string) (dtb_u_u496 : Lowering_dContext.t_LwEnv) (dtb_u_u497 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u498 : Frontend_dAst.t_Decl B_dData_dList.t_List) (dtb_u_u499 : bool) (dtb_u_u500 : Elab_dTypes.t_DtDef B_dData_dList.t_List) (dtb_u_u501 : Elab_dTypes.t_DtData B_dData_dList.t_List) (dtb_u_u502 : Driver_dOwner.t_SplitMeta) (dtb_u_u503 : (string) -> string) (dtb_u_u504 : Vuna_dIr_dModel.t_IrShared) (dtb_u_u505 : bool) (dtb_u_u506 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u507 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (match (Lowering_dProgram.v_checkProgramOf dtb_u_u496) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u508) -> (let dtb_u_u510 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u508)) in (Obj.repr ((fun (dtb_u_u511 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u510))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u512) -> (((((((((((((v_splitProgramChecked dtb_u_u493) dtb_u_u496) dtb_u_u497) dtb_u_u498) dtb_u_u499) dtb_u_u500) dtb_u_u501) dtb_u_u502) dtb_u_u503) dtb_u_u504) dtb_u_u505) dtb_u_u506) dtb_u_u507)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 439 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 441 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_splitProgramFiles_u_udirect = (fun (nFs : string) (env : Lowering_dContext.t_LwEnv) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (printResult : bool) (runtimeDefs : Elab_dTypes.t_DtDef B_dData_dList.t_List) (allDatas : Elab_dTypes.t_DtData B_dData_dList.t_List) (meta : Driver_dOwner.t_SplitMeta) (normPath : (string) -> string) (shared : Vuna_dIr_dModel.t_IrShared) (entryIsAction : bool) (locRows : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (reuse : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) _u_ueffTok -> (match (Lowering_dProgram.v_checkProgramOf env) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u506) -> (let dtb_u_u508 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u506)) in dtb_u_u508)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u510) -> ((((((((((((((v_splitProgramChecked_u_udirect nFs) env) modules) entryDecls) printResult) runtimeDefs) allDatas) meta) normPath) shared) entryIsAction) locRows) reuse) _u_ueffTok)
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u508) -> (let dtb_u_u510 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u508)) in dtb_u_u510)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u512) -> ((((((((((((((v_splitProgramChecked_u_udirect nFs) env) modules) entryDecls) printResult) runtimeDefs) allDatas) meta) normPath) shared) entryIsAction) locRows) reuse) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 392 "Vuna/Compiler/Driver/SplitGen.vuna"
-let v_generateDtSplitProgram = (fun (dtb_u_u511 : string) (dtb_u_u514 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u515 : Frontend_dAst.t_Decl B_dData_dList.t_List) (dtb_u_u516 : Elab_dTypes.t_DtProgram) (dtb_u_u517 : bool) (dtb_u_u518 : string B_dData_dList.t_List) (dtb_u_u519 : string) (dtb_u_u520 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u521 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (match (Lowering_dContext.v_eraseDefs (Elab_dTypes.v_dtProgDefs dtb_u_u516)) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u522) -> (let dtb_u_u524 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u522)) in (Obj.repr ((fun (dtb_u_u525 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u524))))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u526) -> (match dtb_u_u526 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u527; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u528 } -> (match (Lowering_dEntry.v_lowerEntryOf dtb_u_u527) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u529) -> (let dtb_u_u531 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u529)) in (Obj.repr ((fun (dtb_u_u532 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u531))))
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u533) -> (let dtb_u_u534 = (v_entryIsActionM dtb_u_u533) in (let dtb_u_u535 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitstart") else 0) in (let dtb_u_u536 = (Lowering_dContext.v_rtDatasOf (Elab_dTypes.v_dtProgDatas dtb_u_u516)) in (let dtb_u_u537 = ((((((Lowering_dContext.v_mkLwEnvFromErased (Elab_dTypes.v_dtProgDatas dtb_u_u516)) dtb_u_u527) (Elab_dTypes.v_dtProgDefs dtb_u_u516)) dtb_u_u528) (Elab_dTypes.v_dtProgGlobals dtb_u_u516)) (v_splitUnitOfModule Driver_dOwner.v_entryOwner)) in (let dtb_u_u538 = (Lowering_dContext.v_runtimeDefsOf dtb_u_u537) in (let dtb_u_u539 = (Lowering_dContext.v_lwEnvShared dtb_u_u537) in (let dtb_u_u540 = ((Driver_dOwner.v_splitMetaOf dtb_u_u514) dtb_u_u515) in (let dtb_u_u541 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitmeta-done") else 0) in (let dtb_u_u542 = ((B_dData_dList.v_append (dtb_u_u539).Vuna_dIr_dModel.f_IrShared_irSharedDefLocs) dtb_u_u520) in (let dtb_u_u543 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-deflocs-done") else 0) in (((((((((((((v_splitProgramFiles dtb_u_u511) dtb_u_u537) dtb_u_u514) dtb_u_u515) dtb_u_u517) dtb_u_u538) dtb_u_u536) dtb_u_u540) ((v_splitLocPath dtb_u_u518) dtb_u_u519)) dtb_u_u539) dtb_u_u534) dtb_u_u542) dtb_u_u521)))))))))))
+# 394 "Vuna/Compiler/Driver/SplitGen.vuna"
+let v_generateDtSplitProgram = (fun (dtb_u_u513 : string) (dtb_u_u516 : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (dtb_u_u517 : Frontend_dAst.t_Decl B_dData_dList.t_List) (dtb_u_u518 : Elab_dTypes.t_DtProgram) (dtb_u_u519 : bool) (dtb_u_u520 : string B_dData_dList.t_List) (dtb_u_u521 : string) (dtb_u_u522 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (dtb_u_u523 : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) -> (match (Lowering_dContext.v_eraseDefs (Elab_dTypes.v_dtProgDefs dtb_u_u518)) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u524) -> (let dtb_u_u526 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u524)) in (Obj.repr ((fun (dtb_u_u527 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u526))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u528) -> (match dtb_u_u528 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u529; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u530 } -> (match (Lowering_dEntry.v_lowerEntryOf dtb_u_u529) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u531) -> (let dtb_u_u533 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u531)) in (Obj.repr ((fun (dtb_u_u534 : B_dEffect_dCore.t_EffUnit) -> dtb_u_u533))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u535) -> (let dtb_u_u536 = (v_entryIsActionM dtb_u_u535) in (let dtb_u_u537 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitstart") else 0) in (let dtb_u_u538 = (Lowering_dContext.v_rtDatasOf (Elab_dTypes.v_dtProgDatas dtb_u_u518)) in (let dtb_u_u539 = ((((((Lowering_dContext.v_mkLwEnvFromErased (Elab_dTypes.v_dtProgDatas dtb_u_u518)) dtb_u_u529) (Elab_dTypes.v_dtProgDefs dtb_u_u518)) dtb_u_u530) (Elab_dTypes.v_dtProgGlobals dtb_u_u518)) (v_splitUnitOfModule Driver_dOwner.v_entryOwner)) in (let dtb_u_u540 = (Lowering_dContext.v_runtimeDefsOf dtb_u_u539) in (let dtb_u_u541 = (Lowering_dContext.v_lwEnvShared dtb_u_u539) in (let dtb_u_u542 = ((Driver_dOwner.v_splitMetaOf dtb_u_u516) dtb_u_u517) in (let dtb_u_u543 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitmeta-done") else 0) in (let dtb_u_u544 = ((B_dData_dList.v_append (dtb_u_u541).Vuna_dIr_dModel.f_IrShared_irSharedDefLocs) dtb_u_u522) in (let dtb_u_u545 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-deflocs-done") else 0) in (((((((((((((v_splitProgramFiles dtb_u_u513) dtb_u_u539) dtb_u_u516) dtb_u_u517) dtb_u_u519) dtb_u_u540) dtb_u_u538) dtb_u_u542) ((v_splitLocPath dtb_u_u520) dtb_u_u521)) dtb_u_u541) dtb_u_u536) dtb_u_u544) dtb_u_u523)))))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -516,13 +516,13 @@ let v_generateDtSplitProgram = (fun (dtb_u_u511 : string) (dtb_u_u514 : Driver_d
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 392 "Vuna/Compiler/Driver/SplitGen.vuna"
+# 394 "Vuna/Compiler/Driver/SplitGen.vuna"
 let v_generateDtSplitProgram_u_udirect = (fun (nFs : string) (modules : Driver_dOwner.t_UnitOwners B_dData_dList.t_List) (entryDecls : Frontend_dAst.t_Decl B_dData_dList.t_List) (prog : Elab_dTypes.t_DtProgram) (printResult : bool) (roots : string B_dData_dList.t_List) (contextDir : string) (extraDefLocs : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (reuse : Driver_dSplit.t_SplitReuse B_dData_dMaybe.t_Maybe) _u_ueffTok -> (match (Lowering_dContext.v_eraseDefs (Elab_dTypes.v_dtProgDefs prog)) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u522) -> (let dtb_u_u524 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u522)) in dtb_u_u524)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u526) -> (match dtb_u_u526 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u527; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u528 } -> (match (Lowering_dEntry.v_lowerEntryOf dtb_u_u527) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u529) -> (let dtb_u_u531 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u529)) in dtb_u_u531)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u533) -> (let dtb_u_u534 = (v_entryIsActionM dtb_u_u533) in (let dtb_u_u535 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitstart") else 0) in (let dtb_u_u536 = (Lowering_dContext.v_rtDatasOf (Elab_dTypes.v_dtProgDatas prog)) in (let dtb_u_u537 = ((((((Lowering_dContext.v_mkLwEnvFromErased (Elab_dTypes.v_dtProgDatas prog)) dtb_u_u527) (Elab_dTypes.v_dtProgDefs prog)) dtb_u_u528) (Elab_dTypes.v_dtProgGlobals prog)) (v_splitUnitOfModule Driver_dOwner.v_entryOwner)) in (let dtb_u_u538 = (Lowering_dContext.v_runtimeDefsOf dtb_u_u537) in (let dtb_u_u539 = (Lowering_dContext.v_lwEnvShared dtb_u_u537) in (let dtb_u_u540 = ((Driver_dOwner.v_splitMetaOf modules) entryDecls) in (let dtb_u_u541 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitmeta-done") else 0) in (let dtb_u_u542 = ((B_dData_dList.v_append (dtb_u_u539).Vuna_dIr_dModel.f_IrShared_irSharedDefLocs) extraDefLocs) in (let dtb_u_u543 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-deflocs-done") else 0) in ((((((((((((((v_splitProgramFiles_u_udirect nFs) dtb_u_u537) modules) entryDecls) printResult) dtb_u_u538) dtb_u_u536) dtb_u_u540) ((v_splitLocPath roots) contextDir)) dtb_u_u539) dtb_u_u534) dtb_u_u542) reuse) _u_ueffTok)))))))))))
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u524) -> (let dtb_u_u526 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u524)) in dtb_u_u526)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u528) -> (match dtb_u_u528 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u529; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u530 } -> (match (Lowering_dEntry.v_lowerEntryOf dtb_u_u529) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb_u_u531) -> (let dtb_u_u533 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u531)) in dtb_u_u533)
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u535) -> (let dtb_u_u536 = (v_entryIsActionM dtb_u_u535) in (let dtb_u_u537 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitstart") else 0) in (let dtb_u_u538 = (Lowering_dContext.v_rtDatasOf (Elab_dTypes.v_dtProgDatas prog)) in (let dtb_u_u539 = ((((((Lowering_dContext.v_mkLwEnvFromErased (Elab_dTypes.v_dtProgDatas prog)) dtb_u_u529) (Elab_dTypes.v_dtProgDefs prog)) dtb_u_u530) (Elab_dTypes.v_dtProgGlobals prog)) (v_splitUnitOfModule Driver_dOwner.v_entryOwner)) in (let dtb_u_u540 = (Lowering_dContext.v_runtimeDefsOf dtb_u_u539) in (let dtb_u_u541 = (Lowering_dContext.v_lwEnvShared dtb_u_u539) in (let dtb_u_u542 = ((Driver_dOwner.v_splitMetaOf modules) entryDecls) in (let dtb_u_u543 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-splitmeta-done") else 0) in (let dtb_u_u544 = ((B_dData_dList.v_append (dtb_u_u541).Vuna_dIr_dModel.f_IrShared_irSharedDefLocs) extraDefLocs) in (let dtb_u_u545 = (if ((dtp_log_on 2) "Vuna.Compiler.Driver.SplitGen") then (((dtp_log_emit 2) "Vuna.Compiler.Driver.SplitGen") "cg-deflocs-done") else 0) in ((((((((((((((v_splitProgramFiles_u_udirect nFs) dtb_u_u539) modules) entryDecls) printResult) dtb_u_u540) dtb_u_u538) dtb_u_u542) ((v_splitLocPath roots) contextDir)) dtb_u_u541) dtb_u_u536) dtb_u_u544) reuse) _u_ueffTok)))))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
