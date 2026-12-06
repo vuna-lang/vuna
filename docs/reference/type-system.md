@@ -217,6 +217,9 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   并支持 `C a =>`：约束生成**局部**隐式字典 binder（`{_ctx<k> : Dict_C a}`，插在类型参数之后、
   显式参数之前，`RigOmega` 运行时保留）。字典是局部 binder，调用点按实例搜索补；**不会**被
   `liftFreeDictGoals` 提升成外层定义的隐式参数。非 `Type` 的索引变量要显式写 binder。
+- class 方法签名也支持 `C a =>`：自由小写名按类参数之外量化，约束生成隐式字典 Pi
+  （方法实现因此以字典为参数；调用点补字典）。方法约束只承认先前声明的 class；`Member`
+  只在顶层签名支持。
 - **终止性**：递归（含互递归组内调用）必须在某个固定测度位置上递减。测度可以是形参的
   真子项（含嵌套构造子模式、`case` 分支、`let` / `do` 绑定的别名与解构、`f v` 形式的单
   clause 投影 / accessor、非 newtype 的字段投影 `r.f`——`case r.f of` 的模式同样
