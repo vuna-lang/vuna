@@ -289,12 +289,13 @@ encPatExprListGo [] acc = acc
 encPatExprListGo (b :: rest) acc =
   encPat b.bindPat (encBindingSig b (encBindingValue b.bindValue (encPatExprListGo rest acc)))
 
--- | 绑定签名行：`BindSigTagNone` = 无，`BindSigTagSome` = 有 + 类型表达式。
+-- | 绑定签名行：`BindSigTagNone` = 无，`BindSigTagSome` = 有 + 约束前缀 + 类型表达式。
 encBindingSig : Binding -> List String -> List String
 encBindingSig b acc =
   case b.bindSig of
     Nothing => encTagAt bindSigTags BindSigTagNone acc
-    Just sig => encTagAt bindSigTags BindSigTagSome (encExpr sig.sigType acc)
+    Just sig =>
+      encTagAt bindSigTags BindSigTagSome (encExprList sig.sigCtx (encExpr sig.sigType acc))
 
 -- | 绑定右值：普通表达式 / 局部函数子句组（tag 来自 `bindingValueTags`）。
 encBindingValue : BindingValue -> List String -> List String
@@ -728,7 +729,7 @@ decBinding fuel bytes =
               case tagOfIndex bindSigTags tag of
                 Nothing => Nothing
                 Just BindSigTagNone => thenPair (decBindingValue (fuel - 1) b2) (\v, b3 => Just ((Binding p v Nothing noNodeRef), b3))
-                Just BindSigTagSome => thenPair (decExpr (fuel - 1) b2) (\ty, b3 => thenPair (decBindingValue (fuel - 1) b3) (\v, b4 => Just ((Binding p v (Just (BindingSig ty noNodeRef)) noNodeRef), b4)))
+                Just BindSigTagSome => thenPair (decExprList (fuel - 1) b2) (\ctx, b3 => thenPair (decExpr (fuel - 1) b3) (\ty, b4 => thenPair (decBindingValue (fuel - 1) b4) (\v, b5 => Just ((Binding p v (Just (BindingSig ctx ty noNodeRef)) noNodeRef), b5))))
           )
 
 -- | 解析绑定右值：tag 落回 `bindingValueTags` 再穷尽匹配。

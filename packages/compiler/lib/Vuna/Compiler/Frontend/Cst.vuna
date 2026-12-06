@@ -421,8 +421,8 @@ export data CstSem(..) : Type where
   SemField : Field -> CstSem
   SemMethod : ClassMethod -> CstSem
   SemBinding : Binding -> CstSem
-  -- | `let` / `where` 的签名行（名字 + 类型 + 该 `binding` 节点的身份）。
-  SemBindingSig : String -> Expr -> NodeRef -> CstSem
+  -- | `let` / `where` 的签名行（名字 + class 约束前缀 + 类型 + 该 `binding` 节点的身份）。
+  SemBindingSig : String -> List Expr -> Expr -> NodeRef -> CstSem
   SemAlt : Alt -> CstSem
   SemExpr : Expr -> CstSem
   SemPat : Pat -> CstSem

@@ -64,6 +64,9 @@ export data Reserved(..) : Type where
   RsTupleUnit : Reserved
   -- 类型标注 `(e : T)`：parser 保持 `@vuna@ascribe` 应用，由 Elab 在应用处按标注类型检查。
   RsAscribe : Reserved
+  -- 局部签名（`where` / `let` 的 `name : [C a =>] Ty`）：精化器内部合成
+  -- `@vuna@localSig [value, ty, ctx...]`，由 Elab 量化自由名、插隐式字典 Pi 后按签名检查。
+  RsLocalSig : Reserved
   -- `perform <op>`：Elab 推导 key / 实例名 / 效应签名后降级到 `performCore`。
   RsPerform : Reserved
   -- `handle <comp> { ... }`：`EApp [comp, ret, opH]`。
@@ -110,6 +113,11 @@ rsTupleUnitText = "@vuna@tuple@unit"
 
 rsAscribeText : String
 rsAscribeText = "@vuna@ascribe"
+
+-- 局部签名标记：`@vuna@localSig [value, ty, ctx...]`，只在精化器内部由 `bindingToExpr`
+-- 合成（源码层不可写），由 `inferLocalSigFuel` 消费。
+rsLocalSigText : String
+rsLocalSigText = "@vuna@localSig"
 
 rsPerformText : String
 rsPerformText = "@vuna@perform"
@@ -159,6 +167,7 @@ reservedText RsListCons = rsListConsText
 reservedText (RsTuple a) = "${rsTuplePrefix}${strFromInt (tupleArityInt a)}"
 reservedText RsTupleUnit = rsTupleUnitText
 reservedText RsAscribe = rsAscribeText
+reservedText RsLocalSig = rsLocalSigText
 reservedText RsPerform = rsPerformText
 reservedText RsHandle = rsHandleText
 reservedText RsHandleNoRet = rsHandleNoRetText
@@ -190,6 +199,8 @@ classify name =
       Nothing => Nothing
   else if name == rsAscribeText then
     Just RsAscribe
+  else if name == rsLocalSigText then
+    Just RsLocalSig
   else if name == rsPerformText then
     Just RsPerform
   else if name == rsHandleText then
@@ -237,6 +248,7 @@ isParserSurface RsListCons = True
 isParserSurface (RsTuple _) = True
 isParserSurface RsTupleUnit = True
 isParserSurface RsAscribe = True
+isParserSurface RsLocalSig = False
 isParserSurface RsPerform = True
 isParserSurface RsHandle = True
 isParserSurface RsHandleNoRet = True

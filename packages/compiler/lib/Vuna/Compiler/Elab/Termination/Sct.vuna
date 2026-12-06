@@ -329,8 +329,17 @@ argBasesBindingF fuel sizes locals b =
           BVal e => argBasesGoF (fuel - 1) sizes locals e
           BClauses cs => argBasesClausesF (fuel - 1) sizes locals cs
     in case b.bindSig of
-      Just sig => append value (argBasesGoF (fuel - 1) sizes locals sig.sigType)
+      Just sig => append value (append (argBasesExprsF (fuel - 1) sizes locals sig.sigCtx) (argBasesGoF (fuel - 1) sizes locals sig.sigType))
       Nothing => value
+
+-- | 表达式列表的 arg-bases 收集。
+argBasesExprsF : Int -> List (String, Int, Int, List Int) -> List String -> List Expr -> List Int
+argBasesExprsF fuel sizes locals [] = []
+argBasesExprsF fuel sizes locals (e :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append (argBasesGoF (fuel - 1) sizes locals e) (argBasesExprsF (fuel - 1) sizes locals rest)
 
 argBasesAltsF : Int -> List (String, Int, Int, List Int) -> List String -> List Alt -> List Int
 argBasesAltsF fuel sizes locals [] = []
@@ -667,8 +676,17 @@ bindingHasFuelGuardF fuel p0 b =
       True
     else
       case b.bindSig of
-        Just sig => hasFuelGuardF (fuel - 1) p0 sig.sigType
+        Just sig => hasFuelGuardF (fuel - 1) p0 sig.sigType || anyFuelGuardExprsF (fuel - 1) p0 sig.sigCtx
         Nothing => False
+
+-- | 表达式列表的 fuel-guard 检查。
+anyFuelGuardExprsF : Int -> String -> List Expr -> Bool
+anyFuelGuardExprsF fuel p0 [] = False
+anyFuelGuardExprsF fuel p0 (e :: rest) =
+  if fuel <= 0 then
+    False
+  else
+    hasFuelGuardF (fuel - 1) p0 e || anyFuelGuardExprsF (fuel - 1) p0 rest
 
 anyClauseFuelGuardF : Int -> String -> List LocalClause -> Bool
 anyClauseFuelGuardF fuel p0 [] = False

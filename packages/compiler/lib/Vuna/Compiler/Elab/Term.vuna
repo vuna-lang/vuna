@@ -5,7 +5,7 @@ module Vuna.Compiler.Elab.Term where
 import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term
 import Vuna.Compiler.Elab.Types
-export import Vuna.Compiler.Elab.Term.Impl (checkTypeAtKind, recordClauses)
+export import Vuna.Compiler.Elab.Term.Impl (checkArgsAtKinds, checkTypeAtKind, elabLocalSigType, inferLocalSigFuel, recordClauses)
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.AstWeight
 

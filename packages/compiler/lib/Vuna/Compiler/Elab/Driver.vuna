@@ -17,6 +17,7 @@ import Vuna.Compiler.Elab.Derive
 import Vuna.Compiler.Elab.Dict
 import Vuna.Compiler.Elab.Meta
 import Vuna.Compiler.Elab.Prelude
+import Vuna.Compiler.Elab.Sig
 import Vuna.Compiler.Elab.Records
 import Vuna.Compiler.Elab.Term
 import Vuna.Compiler.Elab.Term.Impl
@@ -102,17 +103,6 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
                       in elabSigsGo rest ((name, sigTy0) :: globals) (ecPutGlobalsTbl ec2 (HashMap.insert name sigTy0 (ecGlobalsTbl ec2))) ((name, sigTy0) :: acc)
               )
     )
-
--- 顶层签名里的前导隐式 Pi 前缀 → Ctx（`{a : Type} -> {n : Nat} -> ...`）。
-leadingImplicitCtx : Term -> Ctx
-leadingImplicitCtx ty0 = leadingImplicitCtxGo emptyCtx ty0
-
-leadingImplicitCtxGo : Ctx -> Term -> Ctx
-leadingImplicitCtxGo ctx (TPi n True rig dom cod) =
-  let
-    domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
-  in leadingImplicitCtxGo (ctxBindValue n domVal ctx) cod
-leadingImplicitCtxGo ctx _ = ctx
 
 -- 把签名的 class 约束 `C1 a, C2 b =>` 精化成隐式 Rig1 字典 binder，插在前导隐式
 -- binder 之后（与 `liftFreeDictGoals` 的插入点同一规则）。约束域名里的类型变量在此处
@@ -202,33 +192,6 @@ insertSigMembersRev ty (dom :: rest) k baseIdx =
 
 sigMemberName : Int -> String
 sigMemberName k = "_member${k}"
-
--- 字典 binder 插在前导隐式 binder 之后（与 `liftFreeDictGoals` 同一位置）：
---   * 有类型变量 / 用户隐式 binder（nImp > 0）：逆序插在第 nImp-1 个 binder 之后，
---     后插的在外，最终顺序 = `_ctx0, _ctx1, ...`；`insertDictBinder` 的 shift 负责
---     已插入 binder 的域移位。
---   * 没有前导隐式 binder（nImp == 0，如 `Show Int => ...`）：直接在最外层 prepend。
---     此时域名里没有前缀变量可引用（自由变量都已被量化成隐式 binder），无需 shift。
-insertSigDicts : Term -> List Term -> Int -> Term
-insertSigDicts ty [] nImp = ty
-insertSigDicts ty doms nImp =
-  if nImp <= 0 then
-    prependSigDicts ty doms 0
-  else
-    insertSigDictsRev ty doms (length doms - 1) (nImp - 1)
-
-prependSigDicts : Term -> List Term -> Int -> Term
-prependSigDicts ty [] k = ty
-prependSigDicts ty (dom :: rest) k =
-  TPi (sigDictName k) True RigOmega dom (prependSigDicts ty rest (k + 1))
-
-insertSigDictsRev : Term -> List Term -> Int -> Int -> Term
-insertSigDictsRev ty [] k baseIdx = ty
-insertSigDictsRev ty (dom :: rest) k baseIdx =
-  insertSigDictsRev (insertDictBinder (sigDictName k) baseIdx dom ty) rest (k - 1) baseIdx
-
-sigDictName : Int -> String
-sigDictName k = "_ctx${k}"
 
 -- ---------------------------------------------------------------
 -- 显式签名约束下的字典目标消解

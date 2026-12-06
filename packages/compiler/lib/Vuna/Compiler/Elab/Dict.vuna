@@ -324,6 +324,57 @@ localDictLookupGo ctx i dom ec ((name, ty) :: rest) =
   else
     localDictLookupGo ctx (i + 1) dom ec rest
 
+-- | 把局部签名体里的延迟字典目标解到局部 binder。
+-- ---------------------------------------------------------------
+-- 局部签名的延迟字典目标
+-- ---------------------------------------------------------------
+-- `where` / `let` 的签名约束 `C a =>` 生成的是**局部**字典 binder：它不在外层定义的类型里，
+-- 因此定义出口的 `solveDeclaredDictGoals` / `liftFreeDictGoals` 看不到它。这里在离开局部
+-- 作用域前，把体里延迟的目标按 ctx（含刚插入的字典 binder）解到局部 binder 上：
+-- 解成 `NVar name level`，定义出口的 meta 代入再按深度 quote 成正确的 de Bruijn index。
+-- 目标创建点的 ctx 比签名根深，但 binder 的 level 是绝对的，conv 判定不受影响。
+export solveLocalDictGoals : Ctx -> Ec -> Ec
+solveLocalDictGoals ctx ec =
+  if ecPendingCount ec <= 0 then ec else solveLocalDictGoalsGo ctx ec (ecPendingList ec) []
+
+-- | solveLocalDictGoals 的递归主体。
+solveLocalDictGoalsGo : Ctx -> Ec -> List Constraint -> List Constraint -> Ec
+solveLocalDictGoalsGo ctx ec [] kept = ecPutPending ec (reverse kept)
+solveLocalDictGoalsGo ctx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: rest) kept =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+    Nothing =>
+      if isMemberDomain ec dom then
+        solveLocalDictGoalsGo ctx ec rest (g :: kept)
+      else
+        case findLocalDictBinder ctx (forceVal ec dom) ec of
+          Nothing => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+          Just (name, lvl, ec1) =>
+            if lvl >= cdepth then
+              solveLocalDictGoalsGo ctx ec rest (g :: kept)
+            else
+              case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (lvl + 1) m [] (VNeutral (NVar name lvl [])) of
+                OkC sols2 => solveLocalDictGoalsGo ctx (ecPutSols ec1 (solsList sols2)) rest kept
+                ErrC _e => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+
+-- | 在 ctx 里找与目标域 conv 相等的字典 binder。
+-- 在 ctx 里找类型与 `dom` conv 相等的字典 binder，返回（名字 / level / 更新后的 Ec）。
+findLocalDictBinder : Ctx -> Value -> Ec -> Maybe (String, Int, Ec)
+findLocalDictBinder ctx dom ec = findLocalDictBinderGo ctx 0 dom ec ctx.ctxItems
+
+-- | findLocalDictBinder 的递归主体。
+findLocalDictBinderGo : Ctx -> Int -> Value -> Ec -> List (String, Term) -> Maybe (String, Int, Ec)
+findLocalDictBinderGo ctx i dom ec [] = Nothing
+findLocalDictBinderGo ctx i dom ec ((name, ty) :: rest) =
+  let
+    v = forceVal ec (varTypeValue ctx i ty)
+  in if isDictDomain ec v then
+    case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
+      OkC sols2 => Just (name, ctxDepth ctx - 1 - i, ecPutSols ec (solsList sols2))
+      ErrC _e => findLocalDictBinderGo ctx (i + 1) dom ec rest
+  else
+    findLocalDictBinderGo ctx (i + 1) dom ec rest
+
 -- 刚性类参数快路径：目标字典族的**全部候选实例**都是单态（tele/ctx 均空）时，
 -- 具体实例头必然匹配不上刚性目标，可以确定放弃（不必再搜）。判据只有这一份：
 -- 候选取 `searchCandidates ec dom`（该族的精确桶），不是全实例表——别的类有 blanket

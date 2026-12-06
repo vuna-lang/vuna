@@ -217,7 +217,7 @@ semMethod : ClassMethod -> Maybe CstSem
 semMethod m = Just (SemMethod m)
 
 semBindingItem : BindingItem -> Maybe CstSem
-semBindingItem (BISig name ty r) = Just (SemBindingSig name ty r)
+semBindingItem (BISig name ctx ty r) = Just (SemBindingSig name ctx ty r)
 semBindingItem (BIBind b) = Just (SemBinding b)
 
 semAlt : Alt -> Maybe CstSem
@@ -1295,9 +1295,9 @@ parseExtern st ds =
           )
     )
 
--- 只有顶层签名允许 class 约束 `C a =>`。其它签名位置（axiom / where / let /
--- class 方法 / 构造子 / 记录字段）见到 `=>` 时直接给出明确诊断，而不是让 `=>` 作为
--- 残留 token 触发难懂的收尾错误。
+-- class 约束 `C a =>` 允许在顶层签名、where / let（含 do-let）绑定签名与 class 方法
+-- 签名上。其它签名位置（axiom / extern / 构造子 / 记录字段 / instance 方法）见到 `=>`
+-- 时直接给出明确诊断，而不是让 `=>` 作为残留 token 触发难懂的收尾错误。
 rejectCtxSuffix : PState -> Check PState
 rejectCtxSuffix st = if atSym st "=>" then ps0 st ConstraintUnsupportedHere else OkC st
 
@@ -1371,9 +1371,9 @@ parseWhereBindings st =
     case peekPos st of
       Pos _line col _ _ => if layoutContinuesAt st col then withLayout (LayoutBlock col) st (\stB => Vuna.Compiler.Base.Check.step (parseBindingItemsAt (stateFuel stB) stB col) (\items, st1 => Vuna.Compiler.Base.Check.bind (bindingItemsToBinds items) (\binds => OkC (binds, st1)))) else OkC ([], st)
 
--- 绑定块的条目：签名行或一条绑定（`pat = expr` / `name pats = expr`）。
+-- 绑定块的条目：签名行（`[C a, D b =>] Ty`）或一条绑定（`pat = expr` / `name pats = expr`）。
 data BindingItem : Type where
-  BISig : String -> Expr -> NodeRef -> BindingItem
+  BISig : String -> List Expr -> Expr -> NodeRef -> BindingItem
   BIBind : Binding -> BindingItem
 
 parseBindingItemsAt : Int -> PState -> Int -> Check (List BindingItem, PState)
@@ -1401,10 +1401,26 @@ parseBindingItemBody fuel st =
     icFuel "parser"
   else
     case peekTok st of
-      -- `name : Ty` 是签名行，**不是**模式：名字按 binder 直接读，不建 `pat` 节点
+      -- `name : [C a =>] Ty` 是签名行，**不是**模式：名字按 binder 直接读，不建 `pat` 节点
       -- （签名行在树里只有 `binding` 节点；模式节点留给定义行 / case 分支等真模式）。
       -- 签名行的身份就是该 `binding` 节点的 id（入口处的 `openNodeId`）。
-      PTok (TIdent name0) _ => if name0 == "_" then parseBindingPattern fuel st else if dottedNameFollowedBy st ":" then Vuna.Compiler.Base.Check.step (expectDottedIdent st) (\name, st1 => Vuna.Compiler.Base.Check.bind (expectSym st1 ":") (\st2 => Vuna.Compiler.Base.Check.step (parseExpr (fuel - 1) st2) (\ty, st3 => Vuna.Compiler.Base.Check.bind (rejectCtxSuffix st3) (\st4 => OkC (BISig name ty (NodeRef st.openNodeId (spanOf st st4)), st4))))) else parseBindingPattern fuel st
+      PTok (TIdent name0) _ =>
+        if name0 == "_" then
+          parseBindingPattern fuel st
+        else if dottedNameFollowedBy st ":" then
+          Vuna.Compiler.Base.Check.step (expectDottedIdent st) (
+              \name, st1 =>
+                Vuna.Compiler.Base.Check.bind (expectSym st1 ":") (
+                    \st2 =>
+                      Vuna.Compiler.Base.Check.step (parseCtxThenExpr (fuel - 1) st2) (
+                          \hc, st3 =>
+                            case hc of
+                              (ctx, ty) => OkC (BISig name ctx ty (NodeRef st.openNodeId (spanOf st st3)), st3)
+                        )
+                  )
+            )
+        else
+          parseBindingPattern fuel st
       _ => parseBindingPattern fuel st
 
 -- 绑定项里的模式（`pat = expr` / `name pats = expr`）。
@@ -1438,7 +1454,7 @@ parseBindingValue fuel stStart st nid pat =
 bindingItemsToBinds : List BindingItem -> Check (List Binding)
 bindingItemsToBinds items = bindingBindsGo items [] [] []
 
-bindingBindsGo : List BindingItem -> List (String, Expr, NodeRef) -> List String -> List Binding -> Check (List Binding)
+bindingBindsGo : List BindingItem -> List (String, List Expr, Expr, NodeRef) -> List String -> List Binding -> Check (List Binding)
 bindingBindsGo [] sigs bound acc =
   case firstDanglingSig (reverse sigs) bound of
     Nothing => OkC (reverse acc)
@@ -1447,7 +1463,7 @@ bindingBindsGo [] sigs bound acc =
         (withLabel (Label (Just (nodeRefSpan sp)) "" LabelPrimary Nothing) (psMsg (WhereSigNoDef name) [name]))
 bindingBindsGo (item :: rest) sigs bound acc =
   case item of
-    BISig name ty sp =>
+    BISig name ctx ty sp =>
       if memName name bound then
         ErrC
           (withLabel (Label (Just (nodeRefSpan sp)) "" LabelPrimary Nothing) (psMsg (WhereSigBeforeClause name) [name]))
@@ -1455,13 +1471,13 @@ bindingBindsGo (item :: rest) sigs bound acc =
         ErrC
           (withLabel (Label (Just (nodeRefSpan sp)) "" LabelPrimary Nothing) (psMsg (WhereSigDuplicate name) [name]))
       else
-        bindingBindsGo rest ((name, ty, sp) :: sigs) bound acc
+        bindingBindsGo rest ((name, ctx, ty, sp) :: sigs) bound acc
     BIBind binding =>
       case localFunMerge (patBoundName binding.bindPat) binding.bindValue acc of
         Just merged => bindingBindsGo rest sigs bound merged
         Nothing =>
           case bindingSigOf (patBoundName binding.bindPat) sigs of
-            Just (ty, sp) =>
+            Just (ctx, ty, sp) =>
               if memName (patBoundName binding.bindPat) bound then
                 ErrC
                   (withLabel (Label (Just (nodeRefSpan sp)) "" LabelPrimary Nothing) (psMsg (WhereSigMultiClause (patBoundName binding.bindPat)) [patBoundName binding.bindPat]))
@@ -1470,7 +1486,7 @@ bindingBindsGo (item :: rest) sigs bound acc =
                   rest
                   sigs
                   (patBoundName binding.bindPat :: bound)
-                  (Binding binding.bindPat binding.bindValue (Just (BindingSig ty sp)) binding.bindRef :: acc)
+                  (Binding binding.bindPat binding.bindValue (Just (BindingSig ctx ty sp)) binding.bindRef :: acc)
             Nothing =>
               bindingBindsGo rest sigs (patBoundName binding.bindPat :: bound) (binding :: acc)
 
@@ -1498,19 +1514,20 @@ patBoundName : Pat -> String
 patBoundName (PVar name _) = name
 patBoundName _ = ""
 
-bindingSigOf : String -> List (String, Expr, NodeRef) -> Maybe (Expr, NodeRef)
+bindingSigOf : String -> List (String, List Expr, Expr, NodeRef) -> Maybe (List Expr, Expr, NodeRef)
 bindingSigOf name [] = Nothing
-bindingSigOf name ((n, v, r) :: rest) = if n == name then Just (v, r) else bindingSigOf name rest
+bindingSigOf name ((n, ctx, v, r) :: rest) =
+  if n == name then Just (ctx, v, r) else bindingSigOf name rest
 
-hasBindingSig : String -> List (String, Expr, NodeRef) -> Bool
+hasBindingSig : String -> List (String, List Expr, Expr, NodeRef) -> Bool
 hasBindingSig name sigs =
   case bindingSigOf name sigs of
     Just _ => True
     Nothing => False
 
-firstDanglingSig : List (String, Expr, NodeRef) -> List String -> Maybe (String, NodeRef)
+firstDanglingSig : List (String, List Expr, Expr, NodeRef) -> List String -> Maybe (String, NodeRef)
 firstDanglingSig [] bound = Nothing
-firstDanglingSig ((name, ty, sp) :: rest) bound =
+firstDanglingSig ((name, _ctx, _ty, sp) :: rest) bound =
   if memName name bound then firstDanglingSig rest bound else Just (name, sp)
 
 -- λ 参数名：绑定块里的函数子句参数必须是简单变量名（模式版本见 parseBindingDef）。
