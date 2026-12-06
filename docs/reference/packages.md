@@ -37,7 +37,9 @@
 - 每包固定三目录：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
   `test/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
   `lib/` 不能 import 本包 `app/`（`LD_ModuleNotFound`，消息只列库根）；可执行包里模块名
-  `Main` 保留给入口（`LD_ReservedEntryModule`）；依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守 `.gitignore`，
+  `Main` 保留给入口（`LD_ReservedEntryModule`）。入口 `Main` 是普通模块：写接口、参与
+  `[layers]`、可被同包 `app/` 与 `test/` import；`main` 是私有程序入口绑定，不在导出面。
+  依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守 `.gitignore`，
   并跳过生成物目录（`.output`、`.vuna`、`node_modules` 等）：被忽略的源文件不进入包内容，
   生成物与包状态不会改变包摘要。
 - **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/base/lib/Base/List.vuna` ⇔ `Base.Data.List`）；
@@ -255,7 +257,8 @@ modules = ["My.Lib", "My.Lib.Internal"]
   `t` 落在 `L` 自己的子树，或落在 `closure(L.uses)` 中某个层的子树。
 - **未写的层不约束**；不存在恒允许的特殊层。
 - **依赖包的模块恒放行**：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
-- 只看**直接 import 边**；入口（`app/Main.vuna`）不进 `modules` 图，不参与检查。
+- 只看**直接 import 边**；入口 `Main` 与 app 模块是普通模块，同样参与检查（未声明匹配层时
+  仍不约束）。
 - 错误：manifest 侧 `PKG_LayerInvalidName`（层名不是合法模块前缀）、
   `PKG_LayerInvalidTarget`（值里的层名不是合法模块前缀）、`PKG_LayerKeyMustBeQuoted`、
   `PKG_LayerCycle`（层依赖成环）；import 越层报 `LD_LayerViolation`

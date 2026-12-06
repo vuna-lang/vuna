@@ -51,9 +51,10 @@ export record Module(..) where
   -- | 模块是否声明了实例。接口加载的模块没有源码 decls，unused-import 判定读这个布尔。
   moduleHasInstances : Bool
 
--- 已加载项目：入口声明/import + 依赖模块列表（保持 flatten 前的形态）。
--- entryPkg 用于按包限制 effectful 内建（普通包只能经 Eff + handler 使用效果）。
--- entryFixities 是入口文件自己的 fixity 声明（入口 decls 的重排要用）。
+-- 已加载项目：依赖模块列表 + 匿名入口声明（保持 flatten 前的形态）。包入口
+-- `app/Main.vuna` 是普通模块 `Main`，在 `projectModules` 里；入口字段只服务
+-- ad-hoc / REPL 的匿名入口。entryPkg 用于按包限制 effectful 内建；entryFixities
+-- 是匿名入口自己的 fixity 声明。
 export record Project(..) where
   projectEntryDecls : List Decl
   projectEntryImports : List Import
@@ -66,8 +67,8 @@ export record Project(..) where
   -- | 入口文件名（文件入口取 basename 去掉 `.vuna`；纯库包没有入口文件，取包名）。
   -- 内置宏展开用它当 `log!` 的模块 scope。
   projectEntryName : String
-  -- | 入口模块名：包入口 `app/Main.vuna` 按路径得到 `Main`；ad-hoc / REPL 入口没有
-  -- 模块名（空串）。入口声明按它 mangle；入口不进模块图（不可 import、不写接口）。
+  -- | 入口模块名：包入口 `app/Main.vuna` 按路径得到 `Main`，并作为普通模块进图；
+  -- ad-hoc / REPL 入口没有模块名（空串）。只有匿名入口的声明按它 mangle。
   projectEntryModule : String
   -- | 入口文件的 fixity 事实（从树派生）：入口声明重排用它判定括号边界。
   projectEntryFacts : FixityFacts
@@ -108,6 +109,8 @@ export record Namespaces(..) where
   nsRelease : Bool
   -- | 当前编译单元所属包（`Frontend.Name.allowsInternalNames` 的判据）。ad-hoc 文件为空串。
   nsPackage : String
+  -- | 当前编译单元是包入口时，入口模块名（`main` 保持裸名的唯一判据）；否则空串。
+  nsEntryModule : String
 
 -- 字段访问按全局唯一字段名解析（Elab 降级成模式绑定）；构造用命名字段。
 -- 模块导出表。每条是「本模块公开名 → 定义处带模块前缀的名字」。
@@ -156,6 +159,10 @@ validModuleName name =
 -- ad-hoc / REPL 入口没有模块名（空串）。
 export entryModuleName : String
 entryModuleName = "Main"
+
+-- | 程序入口绑定的源码名。它只存在于入口模块，且永不出现在模块导出面。
+export entryMainName : String
+entryMainName = "main"
 
 -- | 是否是包入口路径（`<dir>/app/Main.vuna`）。命名与入口判定都只看这条路径约定，
 -- 与 header 是否书写无关。
@@ -647,11 +654,8 @@ collectModuleFiles (root :: rest) name importerPkg allowed hidden =
     path = modulePath root name
   in do
     exists <- fsFileExists path
-    -- `app/Main.vuna` 是程序入口，不是可 import 的模块。
     if exists then
-      if isAppRoot root && name == entryModuleName then
-        collectModuleFiles rest name importerPkg allowed hidden
-      else if rootAllows importerPkg root name then
+      if rootAllows importerPkg root name then
         collectModuleFiles rest name importerPkg ((path, root) :: allowed) hidden
       else
         collectModuleFiles rest name importerPkg allowed (rootName root :: hidden)

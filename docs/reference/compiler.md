@@ -225,8 +225,9 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 - `Pkg.contextForFile` / `contextForDir` 给出唯一 `PackageContext`（最近 manifest + 依赖
   闭包；无 manifest 为 base-only）；
 - `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource` 解析 import 图并
-  flatten（内部名字带模块前缀；包入口按路径得到 `Main`、`main` 保持裸名，匿名 ad-hoc 单文件
-  没有前缀；自动注入 `Prelude`，包内模块按该包 manifest 的 `implicit-prelude` 决定），随后
+  flatten（内部名字带模块前缀；包入口按路径得到普通模块 `Main`、`main` 保持裸名且不进
+  导出面，匿名 ad-hoc 单文件没有前缀；自动注入 `Prelude`，包内模块按该包 manifest 的
+  `implicit-prelude` 决定），随后
   `Loader.Expand`
   在名字解析前展开内置宏；
 - `Loader.Resolve` 的内建 arity / prelude 放行、`Elab.Prelude` 的签名全部来自
@@ -284,7 +285,7 @@ check / build pkg
               modulesOfStates + cleanModules → Loader.loadProjectWithPreloaded（依赖 + 干净模块零 parse）
                 → resolveProjectKeeping（种子模块已解析，跳过）
                 → depStartOf（起始 Ec + globals；依赖 artifacts 来自模块状态）
-                → elabProgramFullWithAux（只喂脏模块 decls + 入口；干净/依赖 decls 只作终止性/record 上下文）
+                → elabProgramFullWithAux（只喂脏模块 decls；干净/依赖 decls 只作终止性/record 上下文）
                 → checkDtProgram（擦除/名字护栏；datas = 依赖 datas + 本包 datas）
                 → 写本包 per-module 状态（stateOfPackage：按归属切分 + zonk + iface 哈希）
 ```
@@ -401,7 +402,7 @@ runtime 单元依赖为空，其余依赖只记实际引用到的单元，不是
    `B_dData_dList.C_List_Cons`），同单元内仍是裸名。名字只编码**本地段**：单元内的声明
    共享同一个模块前缀，所以 `A.B.foo` 写成 `v_foo` 而不是把整条路径背进标识符；`List` 桥接放在声明 `List`
    族的模块文件里；
-3. `Main.ml`：entry decls 的 datas + defs + `main` 钩子（入口文件里的 `data` 也必须发进来）；
+3. `Main.ml`：入口模块 `Main` 的 datas + defs + `main` 钩子（入口文件里的 `data` 也必须发进来）；
    首行是 `Printexc.record_backtrace` 序言，钩子在 `try` 内执行入口动作；
 4. `build.sh`：不在生成器内，由 `Driver.Compile.compileToDir` 用 `Driver.Split.buildScript`
    写盘；`vuna pack` 随后执行它。
