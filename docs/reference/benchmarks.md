@@ -401,6 +401,12 @@ after = P3c-3 分支；只测 native，不重写 `programs.json`）：
 改为保留映射、`fiber_new` 复用时只重写栈顶初始帧后降到 2.64 ms。`eff_tick` 的
 SIGSEGV 由 `effect_perf/52_eff_tick` repo 回归覆盖。
 
+P3c-5 起 `bracket` / `finally` 也走 native direct（清理链挂在 fiber 槽上，abort 时在
+弹帧后执行）：同机 `--target native --runs 7 --warmup 2 --c-ref off` 下 `eff_bracket`
+从 6.51 ms 降到 1.61 ms（alloc 104.86 B/op）；`eff_abort` 仍走 CPS（Scoped/cleanup
+语义），读数在噪声内。回归见 `effect_common/112_eff_bracket_direct` 与
+`113_eff_bracket_abort_direct`。
+
 **派发 id（P1c）**：机器与 OCaml 运行时的 handler 匹配从 `(key, name)` 字符串改成
 整数 id（`effectId`，字面量在 lowering 折叠）；三端 ratio 与改前同窗口一致
 （`eff_tick` native 4.7x、`eff_install` 15.4x、`eff_host` 31.9x），没有可测收益——
