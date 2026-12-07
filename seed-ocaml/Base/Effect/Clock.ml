@@ -40,10 +40,10 @@ let v_handleClockHostHost = (fun (dtb_u_u41 : string) dtb_u_u42 -> (((((((Core.v
 let v_handleClockHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "clock") n) 363073373) (dtp_effectId n)) (fun dtb_u_u43 -> (let dtb_u_u45 = (Obj.magic dtb_u_u43) in (Obj.repr ((fun dtb_u_u46 -> dtb_u_u45)))))) v_clockOpHIOHost) comp) _u_ueffTok))
 
 # 54 "Base/Effect/Clock.vuna"
-let v_runClockHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleClockHostHost "default") comp)))
+let v_runClockHost = (fun comp -> (Core.v_joinEff ((v_handleClockHostHost "default") comp)))
 
 # 54 "Base/Effect/Clock.vuna"
-let v_runClockHost_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dCore.v_joinEff_u_udirect ((v_handleClockHostHost "default") comp)) _u_ueffTok))
+let v_runClockHost_u_udirect = (fun comp _u_ueffTok -> ((Core.v_joinEff_u_udirect ((v_handleClockHostHost "default") comp)) _u_ueffTok))
 
 # 59 "Base/Effect/Clock.vuna"
 let v_runClockIn = (fun dtb_u_u52 -> (Obj.repr ((fun dtb_u_u57 -> (let dtb_u_u60 = (((v_handleClockHostHost_u_udirect "default") dtb_u_u52) dtb_u_u57) in ((B_dEffect_dHost.v_hostSync_u_udirect dtb_u_u60) dtb_u_u57))))))

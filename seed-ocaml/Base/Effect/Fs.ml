@@ -206,10 +206,10 @@ let v_handleFsHostHost = (fun (dtb_u_u407 : string) dtb_u_u408 -> (((((((Core.v_
 let v_handleFsHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "fs") n) 371381598) (dtp_effectId n)) (fun dtb_u_u409 -> (let dtb_u_u411 = (Obj.magic dtb_u_u409) in (Obj.repr ((fun dtb_u_u412 -> dtb_u_u411)))))) v_fsOpHIOHost) comp) _u_ueffTok))
 
 # 344 "Base/Effect/Fs.vuna"
-let v_runFsHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleFsHostHost "default") comp)))
+let v_runFsHost = (fun comp -> (Core.v_joinEff ((v_handleFsHostHost "default") comp)))
 
 # 344 "Base/Effect/Fs.vuna"
-let v_runFsHost_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dCore.v_joinEff_u_udirect ((v_handleFsHostHost "default") comp)) _u_ueffTok))
+let v_runFsHost_u_udirect = (fun comp _u_ueffTok -> ((Core.v_joinEff_u_udirect ((v_handleFsHostHost "default") comp)) _u_ueffTok))
 
 # 348 "Base/Effect/Fs.vuna"
 let v_fsErrorRet = (fun a -> (B_dData_dResult.C_Result_Ok (a)))
@@ -227,10 +227,10 @@ let v_runFsError = (fun (n : string) comp -> (((((((Core.v_handleCoreAtId "fs-er
 let v_runFsError_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "fs-error") n) 1044473165) (dtp_effectId n)) v_fsErrorRet) v_fsErrorOpHR) comp) _u_ueffTok))
 
 # 363 "Base/Effect/Fs.vuna"
-let v_runFsIn = (fun dtb_u_u429 -> (Obj.repr ((fun dtb_u_u434 -> (let dtb_u_u437 = (((v_handleFsHostHost_u_udirect "default") dtb_u_u429) dtb_u_u434) in (((v_runFsError_u_udirect "fs-error") dtb_u_u437) dtb_u_u434))))))
+let v_runFsIn = (fun dtb_u_u429 -> (Obj.repr ((fun dtb_u_u434 -> (let dtb_u_u437 = (((v_handleFsHostHost_u_udirect "default") dtb_u_u429) dtb_u_u434) in ((Core.v_raise_u_udirect ((v_runFsError "fs-error") dtb_u_u437)) dtb_u_u434))))))
 
 # 363 "Base/Effect/Fs.vuna"
-let v_runFsIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u437 = (((v_handleFsHostHost_u_udirect "default") comp) _u_ueffTok) in (((v_runFsError_u_udirect "fs-error") dtb_u_u437) _u_ueffTok)))
+let v_runFsIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u437 = (((v_handleFsHostHost_u_udirect "default") comp) _u_ueffTok) in ((Core.v_raise_u_udirect ((v_runFsError "fs-error") dtb_u_u437)) _u_ueffTok)))
 
 # 369 "Base/Effect/Fs.vuna"
 let v_runFsResult = (fun comp -> ((v_runFsError "fs-error") (v_runFsHost comp)))

@@ -18808,8 +18808,8 @@ _start:
   mov [rip + rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_Int], rax
   call vuna_Interp_cb964ee77653e38e_Core_x36_46_x36_String
   mov [rip + rt_caf_Interp_cb964ee77653e38e_Core_x36_46_x36_String], rax
-  call vuna_Core_x46_effThunk
-  mov [rip + rt_caf_Core_x46_effThunk], rax
+  call vuna_Core_x46_effUnit
+  mov [rip + rt_caf_Core_x46_effUnit], rax
   call vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_Bool
   mov [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Bool], rax
   call vuna_Hashable_6a959e8f52297980_Core_x36_46_x36_Int
@@ -19218,6 +19218,8 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Reserved_x46_sectionBinderName], rax
   call vuna_Vunac_x46_Frontend_x46_Reserved_x46_teleProbeBinderName
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Reserved_x46_teleProbeBinderName], rax
+  call vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus
+  mov [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus], rax
   call vuna_Vunac_x46_Frontend_x46_Ast_x46_synthNodeIdBase
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Ast_x46_synthNodeIdBase], rax
   call vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_noSpan
@@ -19270,6 +19272,8 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityTag], rax
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_pkgSourceDepth
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Packages_x46_Content_x46_pkgSourceDepth], rax
+  call vuna_Base_x46_Effect_x46_Process_x46_processHostStatus
+  mov [rip + rt_caf_Base_x46_Effect_x46_Process_x46_processHostStatus], rax
   call vuna_Vunac_x46_Base_x46_Store_x46_storeMagic
   mov [rip + rt_caf_Vunac_x46_Base_x46_Store_x46_storeMagic], rax
   call vuna_Vunac_x46_Base_x46_Store_x46_storeParentPathOf
@@ -19544,8 +19548,6 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Driver_x46_CompilerCli_x46_checkFixPasses], rax
   call vuna_Main_x46_describeText
   mov [rip + rt_caf_Main_x46_describeText], rax
-  call vuna_Core_x46_effRun
-  mov [rip + rt_caf_Core_x46_effRun], rax
   call vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes
   mov [rip + rt_caf_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes], rax
   call vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms
@@ -19584,8 +19586,6 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Base_x46_Hash_x46_shaK2], rax
   call vuna_Vunac_x46_Base_x46_Hash_x46_shaK3
   mov [rip + rt_caf_Vunac_x46_Base_x46_Hash_x46_shaK3], rax
-  call vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus
-  mov [rip + rt_caf_Base_x46_Effect_x46_Fs_x46_fsHostStatus], rax
   call vuna_Vunac_x46_Frontend_x46_Ast_x46_noNodeRef
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Ast_x46_noNodeRef], rax
   call vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_qtyTags
@@ -19632,8 +19632,6 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Elab_x46_Types_x46_pendingEmpty], rax
   call vuna_Vunac_x46_Frontend_x46_Cst_x46_emptyParenTable
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Cst_x46_emptyParenTable], rax
-  call vuna_Base_x46_Effect_x46_Process_x46_processHostStatus
-  mov [rip + rt_caf_Base_x46_Effect_x46_Process_x46_processHostStatus], rax
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_emptyPackageMemo
   mov [rip + rt_caf_Vunac_x46_Frontend_x46_Packages_x46_Pkg_x46_emptyPackageMemo], rax
   call vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intTy

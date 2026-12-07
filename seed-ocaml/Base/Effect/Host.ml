@@ -3,7 +3,7 @@ open Vuna_runtime
 let v_runHost = (fun e -> (Core.v_runEff e))
 
 # 29 "Base/Effect/Host.vuna"
-let v_hostSync = (fun e -> (B_dEffect_dCore.v_raise (B_dEffect_dCore.v_dropEffHead e)))
+let v_hostSync = (fun e -> (Core.v_raise (Core.v_dropEffHead e)))
 
 # 29 "Base/Effect/Host.vuna"
-let v_hostSync_u_udirect = (fun e _u_ueffTok -> ((B_dEffect_dCore.v_dropEffHead_u_udirect e) _u_ueffTok))
+let v_hostSync_u_udirect = (fun e _u_ueffTok -> ((Core.v_raise_u_udirect (Core.v_dropEffHead e)) _u_ueffTok))

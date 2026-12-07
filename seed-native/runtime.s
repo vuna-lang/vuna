@@ -179,9 +179,9 @@ vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decStrPat_2:
 vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorRet_1:
   .quad vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorRet
   .quad 1
-.globl vuna_static_vuna_Core_x46_handleCoreAtId_x36_s33_lam71_1
-vuna_static_vuna_Core_x46_handleCoreAtId_x36_s33_lam71_1:
-  .quad vuna_Core_x46_handleCoreAtId_x36_s33_lam71
+.globl vuna_static_vuna_Core_x46_handleCoreAtId_x36_s33_lam85_1
+vuna_static_vuna_Core_x46_handleCoreAtId_x36_s33_lam85_1:
+  .quad vuna_Core_x46_handleCoreAtId_x36_s33_lam85
   .quad 1
 .globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s31_lam86_2
 vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s31_lam86_2:
@@ -219,9 +219,9 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt_2:
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt_2:
   .quad vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
   .quad 2
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s0_lam66_2
-vuna_static_vuna_Core_x46_liftA2_x36_s0_lam66_2:
-  .quad vuna_Core_x46_liftA2_x36_s0_lam66
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s0_lam80_2
+vuna_static_vuna_Core_x46_liftA2_x36_s0_lam80_2:
+  .quad vuna_Core_x46_liftA2_x36_s0_lam80
   .quad 2
 .globl vuna_static_vuna_main_lam1053_2
 vuna_static_vuna_main_lam1053_2:
@@ -4987,21 +4987,21 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_binderPair_1:
 vuna_static_vuna_Vunac_x46_Core_x46_Term_x46_noArgRigs_lam52_1:
   .quad vuna_Vunac_x46_Core_x46_Term_x46_noArgRigs_lam52
   .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam227_1
-vuna_static_vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam227_1:
-  .quad vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam227
+.globl vuna_static_vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam215_1
+vuna_static_vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam215_1:
+  .quad vuna_Base_x46_Effect_x46_Core_x46_machineScoped_lam215
   .quad 1
 .globl vuna_static_vuna_gv_Base_x46_Effect_x46_Core_x46_frameKOuter_1
 vuna_static_vuna_gv_Base_x46_Effect_x46_Core_x46_frameKOuter_1:
   .quad vuna_gv_Base_x46_Effect_x46_Core_x46_frameKOuter
   .quad 1
-.globl vuna_static_vuna_Base_x46_Effect_x46_Core_x46_finally_lam60_2
-vuna_static_vuna_Base_x46_Effect_x46_Core_x46_finally_lam60_2:
-  .quad vuna_Base_x46_Effect_x46_Core_x46_finally_lam60
+.globl vuna_static_vuna_Base_x46_Effect_x46_Core_x46_finally_lam48_2
+vuna_static_vuna_Base_x46_Effect_x46_Core_x46_finally_lam48_2:
+  .quad vuna_Base_x46_Effect_x46_Core_x46_finally_lam48
   .quad 2
-.globl vuna_static_vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam14_2
-vuna_static_vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam14_2:
-  .quad vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam14
+.globl vuna_static_vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam2_2
+vuna_static_vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam2_2:
+  .quad vuna_Base_x46_Effect_x46_Core_x46_popCleanup_lam2
   .quad 2
 .globl vuna_static_vuna_Vunac_x46_Base_x46_Intrinsics_x46_intrinsicTbl_lam133_1
 vuna_static_vuna_Vunac_x46_Base_x46_Intrinsics_x46_intrinsicTbl_lam133_1:
@@ -5239,21 +5239,13 @@ vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_Bool_lam14_2:
 vuna_static_vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_Bool_lam17_2:
   .quad vuna_Eq_e3b81211eb806eeb_Core_x36_46_x36_Bool_lam17
   .quad 2
-.globl vuna_static_vuna_Core_x46_runMain_lam56_1
-vuna_static_vuna_Core_x46_runMain_lam56_1:
-  .quad vuna_Core_x46_runMain_lam56
+.globl vuna_static_vuna_Core_x46_runMain_lam58_1
+vuna_static_vuna_Core_x46_runMain_lam58_1:
+  .quad vuna_Core_x46_runMain_lam58
   .quad 1
-.globl vuna_static_vuna_gv_Core_x46_runEff_1
-vuna_static_vuna_gv_Core_x46_runEff_1:
-  .quad vuna_gv_Core_x46_runEff
-  .quad 1
-.globl vuna_static_vuna_Core_x46_runEff_lam52_1
-vuna_static_vuna_Core_x46_runEff_lam52_1:
-  .quad vuna_Core_x46_runEff_lam52
-  .quad 1
-.globl vuna_static_vuna_gv_Core_x46_runThunk_1
-vuna_static_vuna_gv_Core_x46_runThunk_1:
-  .quad vuna_gv_Core_x46_runThunk
+.globl vuna_static_vuna_Core_x46_runEff_lam54_1
+vuna_static_vuna_Core_x46_runEff_lam54_1:
+  .quad vuna_Core_x46_runEff_lam54
   .quad 1
 .globl vuna_static_vuna_Interp_cb964ee77653e38e_Core_x36_46_x36_String_lam7_1
 vuna_static_vuna_Interp_cb964ee77653e38e_Core_x36_46_x36_String_lam7_1:
@@ -5829,13 +5821,9 @@ rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_Int:
 .align 8
 rt_caf_Interp_cb964ee77653e38e_Core_x36_46_x36_String:
   .zero 8
-.globl rt_caf_Core_x46_effThunk
+.globl rt_caf_Core_x46_effUnit
 .align 8
-rt_caf_Core_x46_effThunk:
-  .zero 8
-.globl rt_caf_Core_x46_effRun
-.align 8
-rt_caf_Core_x46_effRun:
+rt_caf_Core_x46_effUnit:
   .zero 8
 .globl rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Bool
 .align 8

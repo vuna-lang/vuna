@@ -32,10 +32,10 @@ let v_handleTtyHostHost = (fun (dtb_u_u28 : string) dtb_u_u29 -> (((((((Core.v_h
 let v_handleTtyHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "tty") n) 808136164) (dtp_effectId n)) (fun dtb_u_u30 -> (let dtb_u_u32 = (Obj.magic dtb_u_u30) in (Obj.repr ((fun dtb_u_u33 -> dtb_u_u32)))))) v_ttyOpHIOHost) comp) _u_ueffTok))
 
 # 46 "Base/Effect/Tty.vuna"
-let v_runTtyHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleTtyHostHost "default") comp)))
+let v_runTtyHost = (fun comp -> (Core.v_joinEff ((v_handleTtyHostHost "default") comp)))
 
 # 46 "Base/Effect/Tty.vuna"
-let v_runTtyHost_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dCore.v_joinEff_u_udirect ((v_handleTtyHostHost "default") comp)) _u_ueffTok))
+let v_runTtyHost_u_udirect = (fun comp _u_ueffTok -> ((Core.v_joinEff_u_udirect ((v_handleTtyHostHost "default") comp)) _u_ueffTok))
 
 # 50 "Base/Effect/Tty.vuna"
 let v_runTtyEff = (fun comp -> (B_dEffect_dHost.v_hostSync (v_runTtyHost comp)))

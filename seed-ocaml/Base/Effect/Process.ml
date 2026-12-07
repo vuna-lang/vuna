@@ -121,10 +121,10 @@ let v_handleProcessHostWithHost = (fun (dtb_u_u176 : string) dtb_u_u177 -> (((((
 let v_handleProcessHostWithHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "process") n) 485051770) (dtp_effectId n)) (fun dtb_u_u178 -> (let dtb_u_u180 = (Obj.magic dtb_u_u178) in (Obj.repr ((fun dtb_u_u181 -> dtb_u_u180)))))) v_processOpHIOWithHost) comp) _u_ueffTok))
 
 # 161 "Base/Effect/Process.vuna"
-let v_runProcessHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleProcessHostWithHost "default") comp)))
+let v_runProcessHost = (fun comp -> (Core.v_joinEff ((v_handleProcessHostWithHost "default") comp)))
 
 # 161 "Base/Effect/Process.vuna"
-let v_runProcessHost_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dCore.v_joinEff_u_udirect ((v_handleProcessHostWithHost "default") comp)) _u_ueffTok))
+let v_runProcessHost_u_udirect = (fun comp _u_ueffTok -> ((Core.v_joinEff_u_udirect ((v_handleProcessHostWithHost "default") comp)) _u_ueffTok))
 
 # 165 "Base/Effect/Process.vuna"
 let v_processErrorRet = (fun a -> (B_dData_dResult.C_Result_Ok (a)))
@@ -142,10 +142,10 @@ let v_runProcessError = (fun (n : string) comp -> (((((((Core.v_handleCoreAtId "
 let v_runProcessError_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "process-error") n) 44116993) (dtp_effectId n)) v_processErrorRet) v_processErrorOpHR) comp) _u_ueffTok))
 
 # 181 "Base/Effect/Process.vuna"
-let v_runProcessIn = (fun dtb_u_u198 -> (Obj.repr ((fun dtb_u_u203 -> (let dtb_u_u206 = (((v_handleProcessHostWithHost_u_udirect "default") dtb_u_u198) dtb_u_u203) in (((v_runProcessError_u_udirect "process-error") dtb_u_u206) dtb_u_u203))))))
+let v_runProcessIn = (fun dtb_u_u198 -> (Obj.repr ((fun dtb_u_u203 -> (let dtb_u_u206 = (((v_handleProcessHostWithHost_u_udirect "default") dtb_u_u198) dtb_u_u203) in ((Core.v_raise_u_udirect ((v_runProcessError "process-error") dtb_u_u206)) dtb_u_u203))))))
 
 # 181 "Base/Effect/Process.vuna"
-let v_runProcessIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u206 = (((v_handleProcessHostWithHost_u_udirect "default") comp) _u_ueffTok) in (((v_runProcessError_u_udirect "process-error") dtb_u_u206) _u_ueffTok)))
+let v_runProcessIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u206 = (((v_handleProcessHostWithHost_u_udirect "default") comp) _u_ueffTok) in ((Core.v_raise_u_udirect ((v_runProcessError "process-error") dtb_u_u206)) _u_ueffTok)))
 
 # 187 "Base/Effect/Process.vuna"
 let v_runProcessResult = (fun comp -> ((v_runProcessError "process-error") (v_runProcessHost comp)))

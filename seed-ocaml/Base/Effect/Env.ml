@@ -62,10 +62,10 @@ let v_handleEnvHostHost = (fun (dtb_u_u80 : string) dtb_u_u81 -> (((((((Core.v_h
 let v_handleEnvHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "env") n) 948865972) (dtp_effectId n)) (fun dtb_u_u82 -> (let dtb_u_u84 = (Obj.magic dtb_u_u82) in (Obj.repr ((fun dtb_u_u85 -> dtb_u_u84)))))) v_envOpHIOHost) comp) _u_ueffTok))
 
 # 87 "Base/Effect/Env.vuna"
-let v_runEnvHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleEnvHostHost "default") comp)))
+let v_runEnvHost = (fun comp -> (Core.v_joinEff ((v_handleEnvHostHost "default") comp)))
 
 # 87 "Base/Effect/Env.vuna"
-let v_runEnvHost_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dCore.v_joinEff_u_udirect ((v_handleEnvHostHost "default") comp)) _u_ueffTok))
+let v_runEnvHost_u_udirect = (fun comp _u_ueffTok -> ((Core.v_joinEff_u_udirect ((v_handleEnvHostHost "default") comp)) _u_ueffTok))
 
 # 92 "Base/Effect/Env.vuna"
 let v_runEnvIn = (fun dtb_u_u91 -> (Obj.repr ((fun dtb_u_u96 -> (let dtb_u_u99 = (((v_handleEnvHostHost_u_udirect "default") dtb_u_u91) dtb_u_u96) in ((B_dEffect_dHost.v_hostSync_u_udirect dtb_u_u99) dtb_u_u96))))))

@@ -281,9 +281,11 @@ let v_Show_u3e145ddacaf73fcb_uCore_x36_46_x36_Fin_un = (C_Show_Show ((fun j -> (
 
 let[@tail_mod_cons] rec v_vecToList = (fun mc0 -> (if ((bi_eq_int (Array.length mc0)) 0) then C_List_Nil else (let dtb__63 = ((Array.get mc0) 0) in (let dtb__64 = ((dtp_arrayRemoveAt mc0) 0) in (C_List__x58__x58_ (dtb__63, (v_vecToList dtb__64)))))))
 
-let v_effPrim = (fun dtb_u_u261 -> (Obj.repr (dtb_u_u261)))
+let v_effUnit = C_EffUnit_MkEffUnit
 
-let v_effPrim_u_udirect = (fun f _u_ueffTok -> ((Obj.magic (Obj.repr (f))) _u_ueffTok))
+let v_effPrim = (fun dtb_u_u261 -> (Obj.repr ((fun dtb_u_u262 -> (dtb_u_u261 v_effUnit)))))
+
+let v_effPrim_u_udirect = (fun f _u_ueffTok -> (f v_effUnit))
 
 let v_runThunk = (fun e -> (let dtb__65 = Obj.obj (e) in dtb__65))
 
@@ -297,14 +299,42 @@ let v_runPure = (fun e -> ((v_runThunk e) C_EffUnit_MkEffUnit))
 
 let v_runMain = (fun e -> ((v_runThunk e) C_EffUnit_MkEffUnit))
 
-let v_weaken = (fun comp -> (v_effPrim (v_effThunk comp)))
+let v_joinEff = (fun dtb_u_u282 -> (Obj.repr ((fun dtb_u_u283 -> (let dtb_u_u284 = Obj.obj (dtb_u_u282) in (let dtb_u_u285 = Obj.obj ((dtb_u_u284 dtb_u_u283)) in (dtb_u_u285 dtb_u_u283)))))))
 
-let v_weaken_u_udirect = (fun comp _u_ueffTok -> ((v_effPrim_u_udirect (v_effThunk comp)) _u_ueffTok))
+let v_joinEff_u_udirect = (fun m _u_ueffTok -> (let dtb_u_u284 = Obj.obj (m) in (let dtb_u_u285 = Obj.obj ((dtb_u_u284 _u_ueffTok)) in (dtb_u_u285 _u_ueffTok))))
+
+let v_joinEffNilOuter = (fun dtb_u_u288 -> (Obj.repr ((fun dtb_u_u289 -> (let dtb_u_u290 = Obj.obj (dtb_u_u288) in (let dtb_u_u291 = Obj.obj ((dtb_u_u290 dtb_u_u289)) in (dtb_u_u291 dtb_u_u289)))))))
+
+let v_joinEffNilOuter_u_udirect = (fun m _u_ueffTok -> (let dtb_u_u290 = Obj.obj (m) in (let dtb_u_u291 = Obj.obj ((dtb_u_u290 _u_ueffTok)) in (dtb_u_u291 _u_ueffTok))))
+
+let v_joinEffNilInner = (fun dtb_u_u294 -> (Obj.repr ((fun dtb_u_u295 -> (let dtb_u_u296 = Obj.obj (dtb_u_u294) in (let dtb_u_u297 = Obj.obj ((dtb_u_u296 dtb_u_u295)) in (dtb_u_u297 dtb_u_u295)))))))
+
+let v_joinEffNilInner_u_udirect = (fun m _u_ueffTok -> (let dtb_u_u296 = Obj.obj (m) in (let dtb_u_u297 = Obj.obj ((dtb_u_u296 _u_ueffTok)) in (dtb_u_u297 _u_ueffTok))))
+
+let v_dropEffHead = (fun dtb_u_u301 -> (let dtb_u_u302 = Obj.obj (dtb_u_u301) in (Obj.repr (dtb_u_u302))))
+
+let v_dropEffHead_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u302 = Obj.obj (comp) in ((Obj.magic (Obj.repr (dtb_u_u302))) _u_ueffTok)))
+
+let v_weakenRow = (fun (dtb_u_u304 : t_Row) dtb_u_u306 -> (Obj.repr ((fun dtb_u_u307 -> (let dtb_u_u308 = Obj.obj (dtb_u_u306) in (dtb_u_u308 dtb_u_u307))))))
+
+let v_weakenRow_u_udirect = (fun (_u : t_Row) e _u_ueffTok -> (let dtb_u_u308 = Obj.obj (e) in (dtb_u_u308 _u_ueffTok)))
+
+let v_raise = (fun dtb_u_u311 -> (Obj.repr ((fun dtb_u_u312 -> (let dtb_u_u313 = Obj.obj (dtb_u_u311) in (dtb_u_u313 dtb_u_u312))))))
+
+let v_raise_u_udirect = (fun e _u_ueffTok -> (let dtb_u_u313 = Obj.obj (e) in (dtb_u_u313 _u_ueffTok)))
+
+let v_raiseTo = (fun (dtb_u_u314 : t_Row) dtb_u_u316 -> (Obj.repr ((fun dtb_u_u317 -> (let dtb_u_u318 = Obj.obj (dtb_u_u316) in (dtb_u_u318 dtb_u_u317))))))
+
+let v_raiseTo_u_udirect = (fun (_u : t_Row) e _u_ueffTok -> (let dtb_u_u318 = Obj.obj (e) in (dtb_u_u318 _u_ueffTok)))
+
+let v_weaken = (fun dtb_u_u322 -> (let dtb_u_u323 = Obj.obj (dtb_u_u322) in (Obj.repr (dtb_u_u323))))
+
+let v_weaken_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u323 = Obj.obj (comp) in ((Obj.magic (Obj.repr (dtb_u_u323))) _u_ueffTok)))
 
 let rec v_showParts = (fun _uctx0 mc0 -> (match mc0 with
-  | C_List__x58__x58_ (dtb__66, dtb__67) -> (match dtb__67 with
-  | C_List_Nil -> (((v_show _uctx0) dtb__66) ^ "]")
-  | _ -> (String.concat "" [((v_show _uctx0) dtb__66); ", "; ((v_showParts _uctx0) dtb__67)])
+  | C_List__x58__x58_ (dtb__77, dtb__78) -> (match dtb__78 with
+  | C_List_Nil -> (((v_show _uctx0) dtb__77) ^ "]")
+  | _ -> (String.concat "" [((v_show _uctx0) dtb__77); ", "; ((v_showParts _uctx0) dtb__78)])
 )
   | C_List_Nil -> "]"
   | _ -> failwith "DT: impossible branch"
@@ -318,14 +348,14 @@ let rec v_showArrayParts = (fun _uctx0 xs (i : int) (k : int) -> (if (k <= 0) th
 
 let v_Show_u3e145ddacaf73fcb_uCore_x36_46_x36_Array_ua = (fun _uctx0 -> (C_Show_Show ((fun xs -> ("[" ^ ((((v_showArrayParts _uctx0) xs) 0) (Array.length xs)))))))
 
-let v_sendCoreId = (fun (dtb_u_u306 : string) (dtb_u_u307 : string) (dtb_u_u308 : int) (dtb_u_u309 : int) dtb_u_u310 -> (Obj.repr ((fun dtb_u_u311 -> ((((((fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v)))) dtb_u_u306) dtb_u_u307) dtb_u_u308) dtb_u_u309) dtb_u_u310)))))
+let v_sendCoreId = (fun (dtb_u_u348 : string) (dtb_u_u349 : string) (dtb_u_u350 : int) (dtb_u_u351 : int) dtb_u_u352 -> (Obj.repr ((fun dtb_u_u353 -> ((((((fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v)))) dtb_u_u348) dtb_u_u349) dtb_u_u350) dtb_u_u351) dtb_u_u352)))))
 
 let v_sendCoreId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) o _u_ueffTok -> ((((((fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v)))) key) name) keyId) nameId) o))
 
-let v_handleCoreId = (fun (dtb_u_u318 : string) (dtb_u_u319 : string) (dtb_u_u320 : int) (dtb_u_u321 : int) dtb_u_u322 dtb_u_u323 dtb_u_u324 -> (Obj.repr ((fun dtb_u_u325 -> (let dtb_u_u326 = Obj.obj (dtb_u_u324) in ((((((((dtp_effect_handle_id dtb_u_u318) dtb_u_u319) dtb_u_u320) dtb_u_u321) dtb_u_u322) dtb_u_u323) dtb_u_u326) dtb_u_u325))))))
+let v_handleCoreId = (fun (dtb_u_u360 : string) (dtb_u_u361 : string) (dtb_u_u362 : int) (dtb_u_u363 : int) dtb_u_u364 dtb_u_u365 dtb_u_u366 -> (Obj.repr ((fun dtb_u_u367 -> (let dtb_u_u368 = Obj.obj (dtb_u_u366) in ((((((((dtp_effect_handle_id dtb_u_u360) dtb_u_u361) dtb_u_u362) dtb_u_u363) dtb_u_u364) dtb_u_u365) dtb_u_u368) dtb_u_u367))))))
 
-let v_handleCoreId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> (let dtb_u_u326 = Obj.obj (comp) in ((((((((dtp_effect_handle_id key) name) keyId) nameId) ret) opH) dtb_u_u326) _u_ueffTok)))
+let v_handleCoreId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> (let dtb_u_u368 = Obj.obj (comp) in ((((((((dtp_effect_handle_id key) name) keyId) nameId) ret) opH) dtb_u_u368) _u_ueffTok)))
 
-let v_handleCoreAtId = (fun (dtb_u_u333 : string) (dtb_u_u334 : string) (dtb_u_u335 : int) (dtb_u_u336 : int) dtb_u_u337 dtb_u_u338 dtb_u_u339 -> (Obj.repr ((fun dtb_u_u340 -> (let dtb_u_u341 = Obj.obj (dtb_u_u339) in ((((((((dtp_effect_handle_id dtb_u_u333) dtb_u_u334) dtb_u_u335) dtb_u_u336) dtb_u_u337) dtb_u_u338) dtb_u_u341) dtb_u_u340))))))
+let v_handleCoreAtId = (fun (dtb_u_u375 : string) (dtb_u_u376 : string) (dtb_u_u377 : int) (dtb_u_u378 : int) dtb_u_u379 dtb_u_u380 dtb_u_u381 -> (Obj.repr ((fun dtb_u_u382 -> (let dtb_u_u383 = Obj.obj (dtb_u_u381) in ((((((((dtp_effect_handle_id dtb_u_u375) dtb_u_u376) dtb_u_u377) dtb_u_u378) dtb_u_u379) dtb_u_u380) dtb_u_u383) dtb_u_u382))))))
 
-let v_handleCoreAtId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> (let dtb_u_u341 = Obj.obj (comp) in ((((((((dtp_effect_handle_id key) name) keyId) nameId) ret) opH) dtb_u_u341) _u_ueffTok)))
+let v_handleCoreAtId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> (let dtb_u_u383 = Obj.obj (comp) in ((((((((dtp_effect_handle_id key) name) keyId) nameId) ret) opH) dtb_u_u383) _u_ueffTok)))
