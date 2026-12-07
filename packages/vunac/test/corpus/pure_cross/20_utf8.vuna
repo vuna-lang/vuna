@@ -1,0 +1,3 @@
+import Base
+main : String
+main = "héllo|λ|" ++ strFromInt 7

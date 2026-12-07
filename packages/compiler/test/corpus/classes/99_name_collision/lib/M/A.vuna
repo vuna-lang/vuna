@@ -1,9 +1,0 @@
-module M.A where
-
-import Base.Class.Show
-
-export data B(..) : Type where
-  MkB : B
-
-instance Show B where
-  show _ = "M.A.B"

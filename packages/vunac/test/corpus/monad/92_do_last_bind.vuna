@@ -1,0 +1,5 @@
+import Base
+-- 反例：do 块最后一条不能是 `<-` 绑定。
+main : Int
+main = do
+  x <- 1

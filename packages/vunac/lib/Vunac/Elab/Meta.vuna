@@ -1,0 +1,1757 @@
+module Vunac.Elab.Meta where
+
+import Base
+-- Vunac.Elab.Meta：Elab 的共享工具层：值/构造子引用（零参构造子、Bool 专用表示）、convEc 与元变量解的作用域复核、
+-- 全局签名表与 UTC 收集、dt data/ctor 查找、telescope 与结果 spine 计算、已解元变量内联、
+-- 擦除判据（piBinderRig / isIndexDomain 等）、以及 class/instance 的命名辅助。
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
+import Vunac.Base.Diagnostic
+import Base.Data.List as List
+import Vunac.Base.Check
+import Base.Container.HashMap as HashMap
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Conv
+import Vunac.Base.ErrorCatalog
+import Vunac.Elab.BuiltinEnv
+import Vunac.Base.Intrinsics
+import Vunac.Elab.Representation
+import Vunac.Elab.Sig
+import Vunac.Elab.Types
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+import Vunac.Base.CompilerObs
+
+-- 引用零参（无显式参数）构造子时，其隐式类型/族参数必须实例化成元变量；
+-- 否则 `inferE (EVar "Nil")` 会给出 `{a}->List a`（函数类型），而 `Nil` 是值。
+-- 仅在「整个类型链没有显式 Pi」（纯零参构造子）时实例化；`Cons`/`Just` 等有显式
+-- 参数的构造子保持多态类型（应用时由 `inferArgsGo` 实例化）。
+export hasNoExplicitPi : Ec -> Value -> Bool
+hasNoExplicitPi ec v = hasNoExplicitPiFuel 128 ec v
+
+hasNoExplicitPiFuel : Int -> Ec -> Value -> Bool
+hasNoExplicitPiFuel fuel ec v =
+  if fuel <= 0 then
+    True
+  else
+    case forceVal ec v of
+      VPi _ True _ dom clo => hasNoExplicitPiFuel (fuel - 1) ec (applyClosure clo (forceVal ec dom))
+      VPi _ False _ dom clo => False
+      _ => True
+
+-- 实例化零参构造子的隐式参数，返回「剩余类型 + 依次新建的元变量项」。
+-- 元变量项要作为 `TCon` 的擦除实参保留：核心求值器的 `VCon` 实参表与构造子
+-- telescope **逐位对齐**（case 分支按 telescope 绑定子压环境），少一个擦除实参就会让
+-- 分支体里的变量索引整体偏移（`foldl` 的 `Nil` 分支取到错误的值）。
+export instantiateNullaryCtor : Ec -> Ctx -> Value -> Check (Value, List Term, Ec)
+instantiateNullaryCtor ec ctx v = instantiateNullaryCtorFuel 64 ec ctx v
+
+instantiateNullaryCtorFuel : Int -> Ec -> Ctx -> Value -> Check (Value, List Term, Ec)
+instantiateNullaryCtorFuel fuel ec ctx v =
+  if fuel <= 0 then
+    OkC (v, [], ec)
+  else
+    case forceVal ec v of
+      VPi _ True _ dom clo =>
+        if isImplicitDomain ctx ec dom then
+          case newMeta ctx ec of
+            (metaTerm, ec1) =>
+              Vunac.Base.Check.bind (instantiateNullaryCtorFuel (fuel - 1) ec1 ctx (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm))) (
+                  \p =>
+                    case p of
+                      (ty, metas, ec2) => OkC (ty, (::) metaTerm metas, ec2)
+                )
+        else
+          OkC (v, [], ec)
+      _ => OkC (v, [], ec)
+
+-- 零参构造子的项：`TCon name [擦除实参...]`。元变量个数必须与 telescope 等长才
+-- 能保持 VCon 实参对齐；长度对不上（隐式非索引参数等边缘形态）退回 `TGlobal`。
+export nullaryCtorTerm : DtCtor -> List Term -> Term
+nullaryCtorTerm ctor metas =
+  if length metas == length (dtCtorTelescope ctor) then
+    TCon (dtCtorName ctor) (zipTeleRigs metas (dtCtorTelescope ctor))
+  else
+    TGlobal (dtCtorName ctor)
+
+export zipTeleRigs : List Term -> List (String, Rig) -> List (Term, Rig)
+zipTeleRigs [] bs = []
+zipTeleRigs ms [] = []
+zipTeleRigs (m :: ms) (b :: bs) = (m, secondOf b) :: zipTeleRigs ms bs
+
+-- Bool 是 base 的普通 data 声明，身份 = 完整符号 `Base.Data.Bool.Bool`；canonical 族的
+-- `True` / `False` 精化成核心 `TBool`（OCaml bool），用户 `data Bool` 是普通 data。
+boolCtorValue : String -> Maybe Bool
+boolCtorValue name =
+  if name == boolTrueCtor then Just True else if name == boolFalseCtor then Just False else Nothing
+
+boolCtorTerm : String -> Term
+boolCtorTerm name =
+  case boolCtorValue name of
+    Just True => TBool True
+    Just False => TBool False
+    Nothing => TGlobal name
+
+-- `inferE (EVar ctor)`：零参构造子（`Nil`/`Nothing` 等）的隐式类型参数实例化成元变量，
+-- 使其类型为 `List ?m`/`Maybe ?m`（值），而非 `{a}->List a`（函数）。
+export inferCtorRef : Ec -> Ctx -> String -> Term -> Check (Term, Value, Ec)
+inferCtorRef ec ctx name tyTerm =
+  case dtCtorLookupEc ec name of
+    Just ctor =>
+      if isBoolCanonical (dtCtorFamily ctor) then
+        OkC (boolCtorTerm (dtCtorName ctor), boolTyValue, ec)
+      else
+        let
+          ctorTy = eval [] tyTerm
+        in if hasNoExplicitPi ec ctorTy then
+          case instantiateNullaryCtor ec ctx ctorTy of
+            OkC (instTy, metas, ec1) => OkC (nullaryCtorTerm ctor metas, instTy, ec1)
+            ErrC e => ErrC e
+        else
+          OkC (ctorRefTermEc ec name, ctorTy, ec)
+    Nothing => OkC (ctorRefTermEc ec name, eval [] tyTerm, ec)
+
+-- 定义性相等（唯一入口；Bool 与其它 primitive 类型一样按同名全局比较）。
+-- 解的作用域在求解点就地检查（Core.Conv.solveMeta*），这里只把解表写回 Ec；
+-- 不在事后扫新增解。
+metaSpanOf : Ec -> Value -> Maybe Span
+metaSpanOf ec (VMeta m _) = lookupSpanPair m (ecMetaSpans ec)
+metaSpanOf ec (VApp f _) = metaSpanOf ec f
+metaSpanOf ec _ = Nothing
+
+lookupSpanPair : Int -> List (Int, Span) -> Maybe Span
+lookupSpanPair m [] = Nothing
+lookupSpanPair m ((k, sp) :: rest) = if k == m then Just sp else lookupSpanPair m rest
+
+export convEc : Ec -> Int -> Value -> Value -> Check Ec
+convEc ec depth expected actual =
+  case conv (ecDefTbl ec) (ecSolsP ec) depth expected actual of
+    ErrC e =>
+      case metaSpanOf ec actual of
+        Just sp => ErrC (withFallbackSpan sp e)
+        Nothing =>
+          case metaSpanOf ec expected of
+            Just sp => ErrC (withFallbackSpan sp e)
+            Nothing => ErrC e
+    OkC sols2 => OkC (ecPutSols ec (solsList sols2))
+
+-- 未解元变量：返回第一个未解的编号。
+export unsolvedFrom : Int -> Int -> HashMap Int Value -> Maybe Int
+unsolvedFrom i stop sols = unsolvedFromGo (stop - i) stop sols
+
+unsolvedFromGo : Int -> Int -> HashMap Int Value -> Maybe Int
+unsolvedFromGo remaining stop sols =
+  if remaining <= 0 then
+    Nothing
+  else
+    let
+      i = stop - remaining
+    in case metaLookup i sols of
+      Just _ => unsolvedFromGo (remaining - 1) stop sols
+      Nothing => Just i
+
+export memMetaId : Int -> List Int -> Bool
+memMetaId i [] = False
+memMetaId i (x :: rest) = x == i || memMetaId i rest
+
+export relevantMetas : Ec -> List Int
+relevantMetas ec =
+  append
+    (concatMap (\d => termMetasRuntime (secondOf d)) (ecDefs ec))
+    (concatMap (\d => concatMap termMetasAll (map dtCtorType (dtDataCtors d))) (ecDatas ec))
+
+-- 运行时位置：构造子/函数应用的擦除实参不生成代码，跳过；其余位置都算。
+export termMetasRuntime : Term -> List Int
+termMetasRuntime (TMeta m) = [m]
+termMetasRuntime (TVar n i _) = []
+termMetasRuntime (TGlobal g) = []
+termMetasRuntime (TType l) = []
+termMetasRuntime (TPi n implicit rig dom cod) = append (termMetasAll dom) (termMetasAll cod)
+termMetasRuntime (TLam n rig _ _ body) = termMetasRuntime body
+termMetasRuntime (TApp f a rig _sp) =
+  if rigIsErased rig then termMetasRuntime f else append (termMetasRuntime f) (termMetasRuntime a)
+termMetasRuntime (TCon c args) =
+  concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
+termMetasRuntime (TMk c args) =
+  concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
+termMetasRuntime (TRecord c args) =
+  concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
+termMetasRuntime (TProj base c tele i fi) = termMetasRuntime base
+termMetasRuntime (TRecUpd base c tele idxs body) =
+  append (termMetasRuntime base) (termMetasRuntime body)
+termMetasRuntime (TCase scrut alts) =
+  append (termMetasRuntime scrut) (concatMap (\alt => termMetasRuntime (caseAltBody alt)) alts)
+termMetasRuntime (TInt n) = []
+termMetasRuntime (TNat n) = []
+termMetasRuntime (TStr s) = []
+termMetasRuntime (TFloat raw) = []
+termMetasRuntime (TBool b) = []
+termMetasRuntime (TIf c th el) =
+  append (termMetasRuntime c) (append (termMetasRuntime th) (termMetasRuntime el))
+
+-- 全部位置（类型里出现的元变量也算）。
+export termMetasAll : Term -> List Int
+termMetasAll (TMeta m) = [m]
+termMetasAll (TVar n i _) = []
+termMetasAll (TGlobal g) = []
+termMetasAll (TType l) = []
+termMetasAll (TPi n implicit rig dom cod) = append (termMetasAll dom) (termMetasAll cod)
+termMetasAll (TLam n rig slot _ body) =
+  let
+    tys =
+      case slot of
+        Nothing => []
+        Just (_, b, r) => append (termMetasAllMaybe b) (termMetasAllMaybe r)
+  in append tys (termMetasAll body)
+termMetasAll (TApp f a rig _sp) = append (termMetasAll f) (termMetasAll a)
+termMetasAll (TCon c args) = concatMap (\p => termMetasAll (firstOf p)) args
+termMetasAll (TMk c args) = concatMap (\p => termMetasAll (firstOf p)) args
+termMetasAll (TRecord c args) = concatMap (\p => termMetasAll (firstOf p)) args
+termMetasAll (TProj base c tele i fi) = termMetasAll base
+termMetasAll (TRecUpd base c tele idxs body) = append (termMetasAll base) (termMetasAll body)
+termMetasAll (TCase scrut alts) =
+  append (termMetasAll scrut) (concatMap (\alt => termMetasAll (caseAltBody alt)) alts)
+termMetasAll (TInt n) = []
+termMetasAll (TNat n) = []
+termMetasAll (TStr s) = []
+termMetasAll (TFloat raw) = []
+termMetasAll (TBool b) = []
+termMetasAll (TIf c th el) = append (termMetasAll c) (append (termMetasAll th) (termMetasAll el))
+
+termMetasAllMaybe : Maybe Term -> List Int
+termMetasAllMaybe Nothing = []
+termMetasAllMaybe (Just t) = termMetasAll t
+
+export maxInt : Int -> Int -> Int
+maxInt a b = if a >= b then a else b
+
+export globalLookup : String -> List (String, Term) -> Maybe Term
+globalLookup name [] = Nothing
+globalLookup name ((n, ty) :: rest) = if name == n then Just ty else globalLookup name rest
+
+-- 全局名查找的**热路径**入口：先查 Ec 里的哈希索引（O(1)），未命中再回落到线性扫。
+-- 回落是必要的：索引只在 `elabBodies` 之前从当时的 globals 建一次，之前的数据族/class/
+-- 签名阶段索引为空（那些阶段总量小，线性扫可接受）；索引与 globals 不一致时以列表为准。
+export globalsLookup : String -> List (String, Term) -> Ec -> Maybe Term
+globalsLookup name globals ec =
+  case HashMap.lookup name (ecGlobalsTbl ec) of
+    Just ty => Just ty
+    -- 表已完整（bodies 阶段）时，未命中就意味着「不是全局」：省掉线性扫全 globals
+    -- 的回落（未命中的绝大多数是数据族名，如 Base.Data.List.List / String / Int）。
+    Nothing => if ec.ecGlobalsComplete then Nothing else globalLookup name globals
+
+-- 全局签名表的构造：同名条目**后出现的获胜**。globals 的顺序是「数据族 kind 先登记、
+-- 值签名后追加」，因此值位置取到值签名；类型位置由 `typeHeadLookup` 走
+-- `dtDataKind`，不依赖这张表。注意 `Base.Container.HashMap.fromList` 是**先出现获胜**，用它建
+-- 这张表会让同名值定义被族 kind 盖掉——所以这里用 `insertAll`（后出现获胜）。
+export globalsTableOf : List (String, Term) -> HashMap String Term
+globalsTableOf globals = HashMap.insertAll globals (HashMap.fromList [])
+
+-- ---------------------------------------------------------------
+export memSig : Eq a => List (a, b) -> a -> Bool
+memSig [] name = False
+memSig ((n, ty) :: rest) name = n == name || memSig rest name
+
+export memDefName : String -> List (String, Term) -> Bool
+memDefName name [] = False
+memDefName name ((n, ty) :: rest) = n == name || memDefName name rest
+
+export collectSigs : List Decl -> Check (List (String, List Expr, Expr, Span))
+collectSigs decls =
+  let
+    defined = definedNames decls
+    -- banned 表一次性建（一次 O(#defined)），之后每个签名 O(1) 查；逐签名扫全
+    -- defined 重建表是 O(#sigs × #defined)。
+    banned = qualifiedBannedTbl defined
+    builtinBanned = topQuantBanned []
+  in collectSigsInto banned builtinBanned (dataParamKindTbl decls) (HashMap.fromList []) [] decls
+
+-- 声明收集（签名里的自由小写名量化为隐式类型参数，见 `Elab.Sig.quantifyTopSigCtxCachedKinds`）。
+-- banned 集按**签名所属模块**作用域，且是共享缓存：
+-- `banned` 的键是「模块前缀 \t 名字」（`Sig.qualifiedBannedTbl`），`builtinBanned` 是
+-- 全局 prelude 名单，两者都只建一次。
+export collectSigsInto : HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> List Decl -> Check (List (String, List Expr, Expr, Span))
+collectSigsInto banned builtinBanned paramKinds seen acc [] = OkC (reverse acc)
+collectSigsInto banned builtinBanned paramKinds seen acc (d :: rest) =
+  case d of
+    DSig name ctx ty sp =>
+      collectSigOne banned builtinBanned paramKinds seen acc name ctx ty (nodeRefSpan sp) rest
+    -- axiom 与签名同一套类型检查/量化；区别只在 `checkAllDefined` 不要求它有体。
+    DAxiom name ty sp =>
+      collectSigOne banned builtinBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
+    DExtern name _cName ty sp =>
+      collectSigOne banned builtinBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
+    -- 无签名的 `def`：名字同样不能与 prelude / intrinsic 相撞（匿名入口是裸名；
+    -- 模块与包入口已 mangle，不会命中）。
+    DFun name _pats _body sp =>
+      if redeclareBannedName name then
+        tcErr1 (nodeRefSpan sp) (CannotRedefineBuiltin name) name
+      else
+        collectSigsInto banned builtinBanned paramKinds seen acc rest
+    DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+      collectSigsInto banned builtinBanned paramKinds seen acc rest
+    DRecord _name _params _fields _derivings _viaField _lin _sp =>
+      collectSigsInto banned builtinBanned paramKinds seen acc rest
+    DClass _name _params _supers _methods _sp =>
+      collectSigsInto banned builtinBanned paramKinds seen acc rest
+    DInstance _ctxE _head _methods _sp =>
+      collectSigsInto banned builtinBanned paramKinds seen acc rest
+
+collectSigOne : HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
+collectSigOne banned builtinBanned paramKinds seen acc name ctx ty sp rest =
+  if redeclareBannedName name then
+    tcErr1 sp (CannotRedefineBuiltin name) name
+  else if HashMap.member name seen then
+    tcErr1 sp (DuplicateSignature name) name
+  else
+    collectSigsInto
+      banned
+      builtinBanned
+      paramKinds
+      (HashMap.insert name True seen)
+      ((name, ctx, quantifyTopSigCtxCachedKinds (modulePrefixOf name) banned builtinBanned paramKinds ctx ty sp, sp) :: acc)
+      rest
+
+-- 已精化的族按源顺序积累在 Ec 的 datas 里（case 精化需要族的 ctor telescope）。
+-- 收集 data 声明（按源顺序）。
+export collectDataDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
+collectDataDecls [] acc = reverse acc
+collectDataDecls (d :: rest) acc =
+  case d of
+    DData _dname _params _kind _ctors _derivings _viaField _dataKind _style _lin sp =>
+      collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
+    -- record 声明直接进 `elabDatas` 精化（不再先降级成 DData）。
+    DRecord _dname _params _fields _derivings _viaField _lin sp =>
+      collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
+    DAxiom _ _ _ => collectDataDecls rest acc
+    DExtern _ _ _ _ => collectDataDecls rest acc
+    DSig _ _ _ _ => collectDataDecls rest acc
+    DFun _ _ _ _ => collectDataDecls rest acc
+    DClass _ _ _ _ _ => collectDataDecls rest acc
+    DInstance _ _ _ _ => collectDataDecls rest acc
+
+-- 绑到实际族上。
+export dataNamesOf : List Decl -> List String
+dataNamesOf [] = []
+dataNamesOf (d :: rest) =
+  case d of
+    DData dname _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+      dname :: dataNamesOf rest
+    DRecord dname _params _fields _derivings _viaField _lin _sp => dname :: dataNamesOf rest
+    DAxiom _ _ _ => dataNamesOf rest
+    DExtern _ _ _ _ => dataNamesOf rest
+    DSig _ _ _ _ => dataNamesOf rest
+    DFun _ _ _ _ => dataNamesOf rest
+    DClass _ _ _ _ _ => dataNamesOf rest
+    DInstance _ _ _ _ => dataNamesOf rest
+
+export nonEmpty : List a -> Bool
+nonEmpty [] = False
+nonEmpty (_ :: _) = True
+
+-- 族的 kind 必须是「Pi 链 + 宇宙结尾」（严格分层、非累积）：
+-- - 结果必须是 `Type l` 且 `l` 非负（`Type i : Type (i+1)`；不允许 `Type : Type`、
+--   也没有 subtyping / cumulativity，所以 `Type i` 与 `Type j`（i≠j）不相等）；
+-- - 每个 binder 的域必须是能赋 sort 的类型（宇宙 / 递归 Pi 链）。索引域（归纳族、
+--   类型变量、族应用）的类型正确性由 `checkType` 的 Pi formation 保证，这里只复核
+--   结构里出现的宇宙层级非负——kind 会被存进 globals 并在别处按域求值，负层级是
+--   内部不变量被破坏的信号，必须就地拒绝。
+export kindWellFormed : Term -> Bool
+kindWellFormed (TPi name implicit rig dom cod) = kindDomainWellFormed dom && kindWellFormed cod
+kindWellFormed (TType l) = levelToInt l >= 0
+kindWellFormed _ = False
+
+-- kind binder 域的防御性复核：宇宙层级非负；Pi 链逐层递归；其余形态（类型变量 /
+-- 归纳族 / 族应用）是索引域，类型正确性已由 checkType 保证。
+kindDomainWellFormed : Term -> Bool
+kindDomainWellFormed (TType l) = levelToInt l >= 0
+kindDomainWellFormed (TPi _ _ _ d c) = kindDomainWellFormed d && kindDomainWellFormed c
+kindDomainWellFormed _ = True
+
+-- 族的参数/索引 telescope：binder 名 + 声明的 Rig（直接用 TPi 携带的量，不重算）。
+export splitKind : Term -> List (String, Rig)
+splitKind (TPi name implicit rig dom cod) = (name, rig) :: splitKind cod
+splitKind _ = []
+
+export dtDataLookup : String -> List DtData -> Maybe DtData
+dtDataLookup name [] = Nothing
+dtDataLookup name (d :: rest) = if dtDataName d == name then Just d else dtDataLookup name rest
+
+-- | `dtDataLookup` 的 Ec 版本：先查 `ecDataTbl`（O(1)），未命中再回落线性扫
+-- （外部/旁路构造的 Ec 没有索引时保证语义不变）。
+export dtDataLookupEc : Ec -> String -> Maybe DtData
+dtDataLookupEc ec name =
+  case HashMap.lookup name (ecDataTbl ec) of
+    Just d => Just d
+    Nothing => dtDataLookup name (ecDatas ec)
+
+export findCtorIn : String -> List DtCtor -> Maybe DtCtor
+findCtorIn name [] = Nothing
+findCtorIn name (c :: rest) = if dtCtorName c == name then Just c else findCtorIn name rest
+
+export dtCtorLookup : String -> List DtData -> Maybe DtCtor
+dtCtorLookup name [] = Nothing
+dtCtorLookup name (d :: rest) =
+  case findCtorIn name (dtDataCtors d) of
+    Just c => Just c
+    Nothing => dtCtorLookup name rest
+
+-- 构造子索引的**唯一热路径入口**：查 `ecCtorTbl`（O(1)）。索引随 `ecDatas` 同步维护
+-- （`ecAddData` 插入新族的构造子），因此未命中即「不是构造子」，不需要回落线性扫。
+export dtCtorLookupEc : Ec -> String -> Maybe DtCtor
+dtCtorLookupEc ec name = HashMap.lookup name (ecCtorTbl ec)
+
+-- ---------------------------------------------------------------
+-- Elab 侧的**显式命名空间查询**
+-- ---------------------------------------------------------------
+-- 核心项里的名字是 Loader mangle 过的全局串；同名族与构造子**共享同一个串**
+-- （`data Pair a b where Pair : ...` 的族与构造子都叫 `<M>.Pair`），所以「这个名字属于
+-- 类型还是值命名空间」不能在调用点靠「kind 是不是宇宙」猜，而要按表查：
+--
+--   typeLookup  —— 类型命名空间：数据族（含 class 字典族，字典族也是普通 DtData）与
+--                  **类型层全局**（签名是「Pi 链 → 宇宙」的 def，如 `sel : Nat -> Type`）；
+--   valueLookup —— 值命名空间：构造子优先（同名时值位置取构造子），再全局定义；
+--                  数据族名也在这里命中——它作为「类型作为项」有 kind 当类型。
+-- 名字是否在类型命名空间里声明（数据族 / 字典族）。
+isDataFamilyName : Ec -> String -> Bool
+isDataFamilyName ec name =
+  case dtDataLookupEc ec name of
+    Just _ => True
+    Nothing => False
+
+-- 全局签名是否是类型层：`Type`、`Type -> Type`、`Nat -> Type` 这类 Pi 链 → 宇宙。
+isTypeLevelGlobal : List (String, Term) -> Ec -> String -> Bool
+isTypeLevelGlobal globals ec name =
+  case globalsLookup name globals ec of
+    Just ty => kindWellFormed ty
+    Nothing => False
+
+export isTypeName : List (String, Term) -> Ec -> String -> Bool
+isTypeName globals ec name = isTypeLevelGlobal globals ec name || isDataFamilyName ec name
+
+-- 与族同名的构造子（`data Pair ... where Pair : ...`）。data 构造子的 canonical 名
+-- 是 `Module.Data.Ctor`；若族前缀是一个数据族且其短名 == 构造子短名，那么该构造子在
+-- 「期望是宇宙」的位置按「类型作为项」解析（type / value 双命名空间规则）。
+-- | 全局名（含数据族名）的最后一段。
+dataShortNameOf : String -> String
+dataShortNameOf name = lastSeg name
+
+-- | 与族同名的构造子（`Pair ... where Pair : ...`）在类型位置解析出的族名；不是这种形态时返回 Nothing。
+export typeNameOfDualCtor : Ec -> String -> Maybe String
+typeNameOfDualCtor ec name =
+  case prefixOfName name of
+    "" => Nothing
+    fam =>
+      if dataShortNameOf fam == lastSeg name then
+        case dtDataLookupEc ec fam of
+          Just _dd => Just fam
+          Nothing => Nothing
+      else
+        Nothing
+
+-- | 构造子所属的族名（查构造子表）；未知构造子返回 Nothing。
+export ctorFamilyNameOf : Ec -> String -> Maybe String
+ctorFamilyNameOf ec target =
+  case dtCtorLookupEc ec target of
+    Just c => Just (dtCtorFamily c)
+    Nothing => Nothing
+
+-- | 期望类型 force 后的头部族名；固定 64 步燃料。
+export expectedFamilyOf : Ec -> Value -> Maybe String
+expectedFamilyOf ec v = expectedFamilyOfFuel 64 ec v
+
+-- | expectedFamilyOf 的带燃料实现：沿 Pi 链实例化直到看到中性族头。
+expectedFamilyOfFuel : Int -> Ec -> Value -> Maybe String
+expectedFamilyOfFuel fuel ec v =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec v of
+      VNeutral (NGlobal fam args) => Just fam
+      VPi name implicit rig dom clo => expectedFamilyOfFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_over" 0 [])))
+      VType _ => Nothing
+      VLam _ _ _ => Nothing
+      VNeutral _ => Nothing
+      VMeta _ _ => Nothing
+      VApp _ _ => Nothing
+      VCon _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VInt _ => Nothing
+      VNat _ => Nothing
+      VStr _ => Nothing
+      VBool _ => Nothing
+      VIf _ _ _ => Nothing
+      VFloat _ => Nothing
+
+-- | 重载构造子候选集拼成诊断文本（逗号分隔的显示名）。
+overCandidatesText : List String -> String
+overCandidatesText targets = join ", " (map ctorDisplayName targets)
+
+-- | 候选里短名与给定短名相同的构造子所属的族名。
+dualFamilyOf : Ec -> String -> List String -> Maybe String
+dualFamilyOf ec short [] = Nothing
+dualFamilyOf ec short (t :: rest) =
+  case dtCtorLookupEc ec t of
+    Just c =>
+      if dataShortNameOf (dtCtorFamily c) == short then
+        Just (dtCtorFamily c)
+      else
+        dualFamilyOf ec short rest
+    Nothing => dualFamilyOf ec short rest
+
+-- | 构造子是否属于给定族。
+ctorFamilyIs : Ec -> String -> String -> Bool
+ctorFamilyIs ec target fam =
+  case ctorFamilyNameOf ec target of
+    Just f => f == fam
+    Nothing => False
+
+-- | 按族过滤重载构造子候选；族未知（Nothing）时原样返回全部候选。
+candidatesInFamily : Ec -> Maybe String -> List String -> List String
+candidatesInFamily ec Nothing targets = targets
+candidatesInFamily ec (Just fam) targets = filter (\t => ctorFamilyIs ec t fam) targets
+
+-- | 按期望类型解析重载构造子候选；期望是宇宙时按「类型作为项」的双命名空间规则走。
+export resolveOverCtor : Ec -> Span -> Maybe Value -> String -> List String -> Check String
+resolveOverCtor ec sp Nothing short targets = defaultOrOver ec sp short targets
+resolveOverCtor ec sp (Just expected) short targets =
+  if isSortVal ec expected then
+    case dualFamilyOf ec short targets of
+      Just fam => OkC fam
+      Nothing => resolveOverCtorGo ec sp (expectedFamilyOf ec expected) short targets
+  else
+    resolveOverCtorGo ec sp (expectedFamilyOf ec expected) short targets
+
+-- | 已知期望族名时在候选里取唯一命中；多候选报 `TC_AmbiguousCtor`。
+resolveOverCtorGo : Ec -> Span -> Maybe String -> String -> List String -> Check String
+resolveOverCtorGo ec sp Nothing short targets = defaultOrOver ec sp short targets
+resolveOverCtorGo ec sp (Just fam) short targets =
+  case candidatesInFamily ec (Just fam) targets of
+    [t] => OkC t
+    _ =>
+      tcErr2
+        sp
+        (AmbiguousCtor short (overCandidatesText targets))
+        short
+        (overCandidatesText targets)
+
+-- | 单候选直接选；多候选报 `TC_AmbiguousCtor`（不默认到 List 族）。
+-- 推断位（无期望类型）**不默认**到 List 族——`Nil` / `Fs :: Nil` 这类在 `List a`
+-- 与其他族都有同名构造子时，猜 List 会把错误藏到后面（或静默选错族）；多候选一律报
+-- `TC_AmbiguousCtor`，由用户补期望类型消歧。单候选可直接选。
+defaultOrOver : Ec -> Span -> String -> List String -> Check String
+defaultOrOver ec sp short [t] = OkC t
+defaultOrOver ec sp short targets =
+  tcErr2 sp (AmbiguousCtor short (overCandidatesText targets)) short (overCandidatesText targets)
+
+-- 类型头的签名项：数据族以 `DtData.dtDataKind` 为准。globals 是 name→Term 单表，
+-- 同模块同名值定义（`data T` 与 `T : Int`）会覆盖族的 kind；类型位置不受
+-- 该覆盖影响，值位置仍由 `valueLookup` 取值签名。数据头登记阶段 `ecDatas` 尚未含
+-- 当前族，此时回退到 globals 里的 kind，因此前向引用 / 互递归语义不变。
+export typeHeadLookup : List (String, Term) -> Ec -> String -> Maybe Term
+typeHeadLookup globals ec name =
+  case dtDataLookupEc ec name of
+    Just dd => Just (dtDataKind dd)
+    Nothing => if isTypeLevelGlobal globals ec name then globalsLookup name globals ec else Nothing
+
+-- 类型位置查类型命名空间：返回该名字的签名项（族的 kind / 类型层 def 的类型）。
+export typeLookup : List (String, Term) -> Ec -> String -> Maybe Term
+typeLookup globals ec name = typeHeadLookup globals ec name
+
+-- 值命名空间的查询结果：构造子（值位置优先）或全局定义（含数据族名）。
+export data ValueEntry(..) : Type where
+  VECtor : DtCtor -> ValueEntry
+  VEDef : Term -> ValueEntry
+
+-- 值位置查值命名空间（构造子 + 全局定义）：同名时构造子优先——族 kind 与构造子同串，
+-- 直接查 globals 会先拿到族 kind（`Type -> ... -> Type`）而不是构造子类型。
+export valueLookup : List (String, Term) -> Ec -> String -> Maybe ValueEntry
+valueLookup globals ec name =
+  case dtCtorLookupEc ec name of
+    Just ctor => Just (VECtor ctor)
+    Nothing =>
+      case globalsLookup name globals ec of
+        Just ty => Just (VEDef ty)
+        Nothing => Nothing
+
+-- 构造子类型的 telescope：逐个 binder 求值域。
+-- 隐式 binder（族参数/索引）一律擦除；显式 binder 只有在域是宇宙时才擦除。
+export teleOfType : Term -> List (String, Rig)
+teleOfType ty = teleOf ty []
+
+export teleOf : Term -> List Value -> List (String, Rig)
+teleOf (TPi name implicit rig dom cod) env =
+  let
+    v = VNeutral (NVar name (length env) [])
+  in (name, rig) :: teleOf cod (v :: env)
+teleOf _ env = []
+
+-- 结果类型 `F r1..rk` 的「头 + 实参」/ 剥掉 Pi 后的结果脊在 `Core.Term`
+-- （`spineOfType` / `resultSpine`），这里不再重复定义。
+
+-- ---------------------------------------------------------------
+-- 统一 zonk——把「检查期已解」的元变量替换进**会被存下来**的项
+-- （签名 / 构造子类型 / 族 kind）。
+-- ---------------------------------------------------------------
+-- 典型来源：`data Eq : {a : Type} -> a -> a -> Type` 的构造子写
+-- `Refl : {a : Type} -> (x : a) -> Eq x x`——结果类型 `Eq x x` 里隐式族参数由检查器插成
+-- 元变量 `?m`，检查时解成构造子自己的 `a`（level 形态的局部变量）。若把 `?m` 留在
+-- dtCtorType 里，使用点按另一份上下文求值时解出来的 `a` 就是悬空变量
+-- （否则会报 `constructor Refl: type mismatch: expected Nat, got a`）。
+-- 解是 level 形态：按**当前 binder 深度** quote 成项即可；解里出现越界 index（负数）说明
+-- 它引用了当前项作用域外的变量，此时不替换（保守，留原元变量）。
+-- 策略与遍历都复用 `Core.Eval.substSolvedMetasAtTblFuel`（唯一实现：覆盖全部 Term
+-- 构造子，`TRecUpd.body` 的深度加 `tele`）；这里只保留观察计数与固定 fuel。
+export zonkTerm : Ec -> Int -> Term -> Term
+zonkTerm ec depth t =
+  let
+    _ = obsCountAt 2 "vuna.counter.meta.zonk" 1
+  in substSolvedMetasAtTblFuelWith (argRigsOfEc ec) zonkFuelMax (ecSolTbl ec) depth t
+
+-- | 燃料上限。递归在子项上结构递减，替换已解元变量最多把项展开到整张解表的规模，
+-- 都远小于这个上限；每次调用派生一遍 `termSize` 只会让热路径多一次遍历。
+zonkFuelMax : Int
+zonkFuelMax = 1000000
+
+-- quote 出来的项里出现负 index：解引用了当前项作用域外的变量，不能替换。
+-- 判据与遍历**只有一份**：`Core.Term.hasNegativeVar`（含 `TRecord`/`TProj`/`TRecUpd`
+-- 分支）。这里保留旧名作为薄转发（调用点零改动），新增核心节点时必须同步 Core 的那份。
+export hasOutOfScopeVar : Term -> Bool
+hasOutOfScopeVar t = hasNegativeVar t
+
+export hasOutOfScopeVarArgs : List (Term, Rig) -> Bool
+hasOutOfScopeVarArgs args = anyNegativeVarArgs args
+
+export hasOutOfScopeVarAlts : List CaseAlt -> Bool
+hasOutOfScopeVarAlts alts = anyNegativeVarAlts alts
+
+-- 族的 kind 里的**参数**（前导的宇宙域 binder，`data Foo a : ...` 的 a）补成隐式 `EPi`，
+-- 遇到第一个非宇宙域 binder（索引：`Nat` / `Row` / `a -> Type`）即停。
+-- 不能把 kind 的**每个** binder 都补成 `{_ : Type}`：`data Eff : Row -> Type -> Type`
+-- 没有参数，它的 binder 全是索引，全补会给构造子凭空加一个域为 `Type` 的隐式 binder，
+-- 字段宇宙层级检查随后报「sorts into Type 1, above the family level」。
+export prependFamParams : Term -> Expr -> Span -> Expr
+prependFamParams (TPi n implicit rigB dom cod) tyExpr sp =
+  case dom of
+    TType _l =>
+      EPi
+        n
+        True
+        Nothing
+        (EVar ("Type") (detachedNodeRef sp))
+        (prependFamParams cod tyExpr sp)
+        (detachedNodeRef sp)
+    _ => tyExpr
+prependFamParams _ tyExpr sp = tyExpr
+
+-- 剥掉外层 Pi（`resultSpine` 需要看返回类型）。
+export dropParams : Term -> Term
+dropParams (TPi n implicit rigB dom cod) = dropParams cod
+dropParams t = t
+
+export ctorGlobals : List DtCtor -> List (String, Term)
+ctorGlobals [] = []
+ctorGlobals (c :: rest) = (dtCtorName c, dtCtorType c) :: ctorGlobals rest
+
+-- 一个 data 头的两阶段精化结果：族名、完整 kind、参数个数。
+export record DataHead(..) where
+  dataHeadName : String
+  dataHeadKind : Term
+  dataHeadArity : Int
+
+export lookupDataHead : String -> List DataHead -> Maybe (Term, Int)
+lookupDataHead name [] = Nothing
+lookupDataHead name (h :: rest) =
+  if h.dataHeadName == name then
+    Just (h.dataHeadKind, h.dataHeadArity)
+  else
+    lookupDataHead name rest
+
+-- ---------------------------------------------------------------
+-- 接口（class）与实例（instance）——字典编码
+-- ---------------------------------------------------------------
+-- 不新增 Core 节点，全部落到既有 data / 隐式 Pi / 构造子上：
+-- `class Show a` ⇒ `data Dict_Show : Type -> Type` + 方法投影
+-- `show : {a : Type} -> {d : Dict_Show a} -> a -> String`（字典当隐式参数穿进来）。
+-- 实例搜索发生在隐式 binder 的域是接口字典时：在已注册实例里找头能统一到 `Dict_C args`
+-- 的那一个并插入；找不到 ⇒ 明确缺失诊断。设计见 `docs/reference/core.md`。
+export dictTypeName : String -> String
+dictTypeName cname = "Dict_${cname}"
+
+export dictCtorName : String -> String
+dictCtorName cname = "MkDict_${cname}"
+
+-- | 签名前导隐式 Pi 的个数。
+-- 签名前导隐式 Pi 的个数（`{a} -> {b} -> ...`）；字典 binder 插在这段之后。
+export leadingImplicitCount : Term -> Int
+leadingImplicitCount (TPi n True rig dom cod) = 1 + leadingImplicitCount cod
+leadingImplicitCount _ = 0
+
+-- | 把字典域插到签名的前导隐式 binder 之后（顶层签名用 `_ctx<k>` 命名）。
+-- 字典 binder 插在前导隐式 binder 之后（与 `liftFreeDictGoals` 同一位置）：
+--   * 有类型变量 / 用户隐式 binder（nImp > 0）：逆序插在第 nImp-1 个 binder 之后，
+--     后插的在外，最终顺序 = `_ctx0, _ctx1, ...`；`insertDictBinder` 的 shift 负责
+--     已插入 binder 的域移位。
+--   * 没有前导隐式 binder（nImp == 0，如 `Show Int => ...`）：直接在最外层 prepend；
+--     prepend 给整条类型与后续域名加一层 binder，`prependSigDictsGo` 按层 shift
+--     （顶层类型是闭项，shift 恒等；局部签名的外层 ctx 引用靠它指向正确 binder）。
+export insertSigDicts : Term -> List Term -> Int -> Term
+insertSigDicts = insertSigDictsNamed sigDictName
+
+-- | 同 `insertSigDicts`，binder 名由 `nameOf` 给。局部 / 方法级签名用
+-- `localSigDictName`（带插入点的绝对 level）：codegen 按 binder 名打印变量，与外层
+-- 字典或实例 ctx 重名会让外层引用被内层遮蔽。
+export insertSigDictsNamed : (Int -> String) -> Term -> List Term -> Int -> Term
+insertSigDictsNamed nameOf ty [] nImp = ty
+insertSigDictsNamed nameOf ty doms nImp =
+  if nImp <= 0 then
+    prependSigDicts nameOf ty doms 0
+  else
+    insertSigDictsRev nameOf ty doms (length doms - 1) (nImp - 1)
+
+-- | nImp == 0 时的字典 prepend（逐层 shift）。
+prependSigDicts : (Int -> String) -> Term -> List Term -> Int -> Term
+prependSigDicts nameOf ty doms k = prependSigDictsGo nameOf ty doms 0 k
+
+-- | prepend 的递归主体。
+prependSigDictsGo : (Int -> String) -> Term -> List Term -> Int -> Int -> Term
+prependSigDictsGo nameOf ty [] j k = ty
+prependSigDictsGo nameOf ty (dom :: rest) j k =
+  TPi
+    (nameOf k)
+    True
+    RigOmega
+    (shift 0 j dom)
+    (prependSigDictsGo nameOf (shift 0 1 ty) rest (j + 1) (k + 1))
+
+-- | nImp > 0 时的逆序插入。
+insertSigDictsRev : (Int -> String) -> Term -> List Term -> Int -> Int -> Term
+insertSigDictsRev nameOf ty [] k baseIdx = ty
+insertSigDictsRev nameOf ty (dom :: rest) k baseIdx =
+  insertSigDictsRev nameOf (insertDictBinder (nameOf k) baseIdx dom ty) rest (k - 1) baseIdx
+
+-- | 顶层签名的字典 binder 名（`_ctx<k>`）。
+export sigDictName : Int -> String
+sigDictName k = "_ctx${k}"
+
+-- | 局部 / 方法级签名的字典 binder 名（`_dctx<level>`）：level = 外层 ctx 深度 +
+-- 前导隐式 binder 数 + ctx 序号，与实例 ctx 的 `_ctx<k>`、外层字典都不重名。
+export localSigDictName : Int -> Int -> String
+localSigDictName base k = "_dctx${base + k}"
+
+-- | 从前导隐式 Pi 构建 Ctx（从外层 ctx 起步）。
+-- 签名里的前导隐式 Pi 前缀 → Ctx（`{a : Type} -> {n : Nat} -> ...`）。
+-- 从外层 `ctx` 起步：局部签名的类型项在外层作用域里，字典域的 de Bruijn 索引正好落在
+-- 「外层 ctx ++ 前导隐式 binder」这一层，插入点与顶层一致。
+export leadingImplicitCtxGo : Ctx -> Term -> Ctx
+leadingImplicitCtxGo ctx (TPi n True rig dom cod) =
+  let
+    domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
+  in leadingImplicitCtxGo (ctxBindValue n domVal ctx) cod
+leadingImplicitCtxGo ctx _ = ctx
+
+-- | 闭包签名版本（空 ctx 起步）。
+export leadingImplicitCtx : Term -> Ctx
+leadingImplicitCtx ty0 = leadingImplicitCtxGo emptyCtx ty0
+
+-- 收集 class / instance 声明（按源顺序）。
+export collectClassDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
+collectClassDecls [] acc = reverse acc
+collectClassDecls (d :: rest) acc =
+  case d of
+    DClass _tname _params _supers _methods sp => collectClassDecls rest ((d, nodeRefSpan sp) :: acc)
+    _ => collectClassDecls rest acc
+
+export collectInstDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
+collectInstDecls [] acc = reverse acc
+collectInstDecls (d :: rest) acc =
+  case d of
+    DInstance _ctxE _head _methods sp => collectInstDecls rest ((d, nodeRefSpan sp) :: acc)
+    _ => collectInstDecls rest acc
+
+-- 单参数接口的参数名（elabClass 已校验 length params == 1）。
+export paramNameOf : List String -> String
+paramNameOf [] = "_"
+paramNameOf (p :: rest) = p
+
+-- 方法参数 x_i 的 (项, rig)：index = n + (ar - 1 - i)。
+export methodArgTerms : List Rig -> Int -> List (Term, Rig)
+methodArgTerms rigs nFields = methodArgTermsGo rigs nFields 0 (length rigs)
+
+export methodArgTermsGo : List Rig -> Int -> Int -> Int -> List (Term, Rig)
+methodArgTermsGo [] nFields i arity = []
+methodArgTermsGo (rig :: rest) nFields i arity =
+  (TVar "x${i}" (nFields + (arity - 1 - i)) (Span "" 0 0 0 0 0 0), rig)
+    :: methodArgTermsGo rest nFields (i + 1) arity
+
+-- 逐层 lambda 绑定方法参数（x_0 最外），每层用各自 rig。
+export methodArgLams : List Rig -> Int -> Term -> Term
+methodArgLams [] i body = body
+methodArgLams (rig :: rest) i body =
+  TLam "x${i}" rig Nothing spanEmpty (methodArgLams rest (i + 1) body)
+
+-- 方法显式参数的 multiplicity 表：逐 binder 按域判断（域是宇宙 ⇒ Rig0 擦除）。
+-- 字典字段 binder 用 `_` 前缀（编译器生成的内部 binder，不参与 UN_UnusedBinder /
+-- UN_ShadowedBinder 告警；OCaml 侧也按「可能未用」抑制 unused 警告）。
+export fieldVarName : Int -> String
+fieldVarName i = "_f${i}"
+
+export fieldBinderNames : Int -> List (String, Rig)
+fieldBinderNames n = fieldBinderGo n 0 []
+
+export fieldBinderGo : Int -> Int -> List (String, Rig) -> List (String, Rig)
+fieldBinderGo n i acc = fieldBinderGoGo (n - i) n acc
+
+fieldBinderGoGo : Int -> Int -> List (String, Rig) -> List (String, Rig)
+fieldBinderGoGo remaining n acc =
+  if remaining <= 0 then
+    reverse acc
+  else
+    fieldBinderGoGo (remaining - 1) n ((fieldVarName (n - remaining), RigOmega) :: acc)
+
+-- | 方法投影全名 → owning class：按类的**方法表**精确匹配，不靠从名字切前缀
+-- （类的完整名是 `<模块>.<类短名>`，投影名是 `<模块>.<方法短名>`，不能简单去尾段）。
+export findClassByMethod : String -> List DtClass -> Maybe DtClass
+findClassByMethod name [] = Nothing
+findClassByMethod name (c :: rest) =
+  if memName name (map firstOf c.dtClassMethods) then Just c else findClassByMethod name rest
+
+-- blanket 实例（fallback 实例）判定——头是 `Dict_C x1 .. xn`，且每个 `x` 都是
+-- 本实例自己的**裸 tele 变量**（例如 `instance Show a => Interp a`）。`n` 是 tele 长度，
+-- head 在该 n 个 binder 之下，所以合法索引是 0..n-1。多参数 class 的所有头实参都满足
+-- 才算 blanket。
+--
+-- 用途分两处消费：`Elab/InstCoherence`（coherence：blanket 与具体实例可共存）与
+-- `Elab/Dict`（实例搜索：具体实例优先、blanket 兜底）。
+export isBlanketInstHead : Int -> Term -> Bool
+isBlanketInstHead n head =
+  if n <= 0 then
+    False
+  else
+    case flattenTaggedApp head of
+      Just (g, args) => nonEmpty args && allTeleArgs n args
+      Nothing => False
+
+allTeleArgs : Int -> List (Term, Rig) -> Bool
+allTeleArgs n [] = True
+allTeleArgs n (arg :: rest) =
+  case firstOf arg of
+    TVar _vname i _ => i >= 0 && i < n && allTeleArgs n rest
+    _ => False
+
+export isBlanketInst : DtInst -> Bool
+isBlanketInst (DtInst name sym key tele ctx head sp) = isBlanketInstHead (length tele) head
+
+-- 把方法类型里对类参数的引用（de Bruijn 0）替换成实例头实参。
+-- 字段类型是在 `{a : Type}` 之下检查的闭合项，所以类参数恒为 index 0；
+-- 这里按 **索引** 替换（不按名字），避免上游换名失效。
+export substClassParam : String -> Term -> Term -> Term
+substClassParam _pname arg ty = substVarAt 0 arg ty
+
+-- 字面量比较的运行时函数名（`==` 的跨类型特化；codegen 按名字映射）。
+export litEqName : String -> String
+litEqName tyName = if tyName == strTypeName then "bi_eq_str" else "bi_eq_int"
+
+-- 隐式 binder 的域可以是：宇宙、已声明归纳族（`{n : Nat}` 这类索引），或**高阶 kind**
+-- （`{f : Type -> Type}`，`class Mapper f` 需要）。其它类型（Int/String/…）仍
+-- 拒绝：隐式实参不参与运行时计算。
+export isIndexDomain : Ec -> Value -> Bool
+isIndexDomain ec dom = isTypeDomain dom || isDataHead (ecDatas ec) (forceVal ec dom)
+
+-- 隐式 binder 域的**放行判据**（比 isIndexDomain 宽一档）。
+-- 隐式值参数 `{x : a}`（域是类型/索引变量）不被 isIndexDomain 接受：
+--   `a` 求值是 `VNeutral (NVar ...)`，既不是宇宙/Pi 链也不是 data 头。
+-- 这里额外放行两类域：
+--   1) 未解元变量：**使用侧** `{x : a}` 的 `a` 在调用点已被实例化成 meta
+--      （`inferArgsGo` 先给 `a` 建 meta，再处理 `x`），必须允许插入隐式实参；
+--      meta 的最终域由后续合一决定；若解成运行时类型，运行时使用会被擦除检查拒绝。
+--   2) 中性局部变量：**定义侧** `{x : a}` 的 `a` 是上下文里的类型/索引变量；
+--      查它的 binder 类型，若 binder 类型本身是 index domain（`Type` / 高阶 kind /
+--      `Nat` 之类索引族）则放行。`Int` / `String` 这类非类型域仍拒绝。
+-- 放行**不改变擦除判据**：隐式 binder 恒 Rig0（`piBinderRig`），值只在类型/证明位置可用；
+-- 运行时使用由 `Checks` 的擦除检查报错（`dt_err/42_implicit_value_runtime`）。
+export isImplicitDomain : Ctx -> Ec -> Value -> Bool
+isImplicitDomain ctx ec dom =
+  if isIndexDomain ec dom then
+    True
+  else
+    case forceVal ec dom of
+      -- 实例名（String）是唯一允许的运行时隐式值：它不参与位置实参，由行 `Member`
+      -- 证据解出或由 `@name` 显式给出；rig 为 RigOmega（见 `implicitBinderRig`）。
+      VNeutral (NGlobal g []) => g == strTypeName
+      VMeta m sp => True
+      VNeutral n =>
+        case n of
+          NVar _name lvl _sp => neutralBinderIndexDomain ctx ec lvl
+          _ => False
+      -- 高阶 kind 形态（`{p : a -> Type}`）：域本身是「类型构造子的 kind」也放行；
+      -- 值层函数类型（`a -> b`，cod 不是宇宙）仍拒绝。
+      VPi _ _ _ d clo => isKindWithCtx ctx ec (forceVal ec dom)
+      VType _ => False
+      VLam _ _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+-- 隐式 binder 的 rig：String 实例名是运行时值（RigOmega），其余隐式仍 Rig0。
+-- （`piBinderRig` 只用于显式 binder；隐式 binder 的 Pi rig 在 `inferPiFuel` 里由这里给出。
+-- 字典 binder 由 `insertSigDicts` / `liftFreeDictGoals` 直接构造 Pi，rig 是显式 RigOmega，
+-- 不走这条规则。）
+export isStringImplicitDomain : Ec -> Value -> Bool
+isStringImplicitDomain ec dom =
+  case forceVal ec dom of
+    VNeutral (NGlobal g []) => g == strTypeName
+    _ => False
+
+export implicitBinderRig : Ec -> Value -> Rig
+implicitBinderRig ec dom = if isStringImplicitDomain ec dom then RigOmega else Rig0
+
+-- 上下文里 level 为 lvl 的 binder 的类型是不是 index domain。
+-- Ctx 项按「最近绑定在前」存；level 0 是最外层 binder，所以位置 = depth - lvl - 1。
+neutralBinderIndexDomain : Ctx -> Ec -> Int -> Bool
+neutralBinderIndexDomain ctx ec lvl =
+  case neutralBinderType ctx ec lvl of
+    Just tyVal => isIndexDomain ec tyVal
+    Nothing => False
+
+-- level 为 lvl 的 binder 的类型（在完整上下文里求值）。
+neutralBinderType : Ctx -> Ec -> Int -> Maybe Value
+neutralBinderType ctx _ec lvl =
+  let
+    d = ctxDepth ctx
+    idx = d - lvl - 1
+  in if lvl < 0 then
+    Nothing
+  else if idx < 0 then
+    Nothing
+  else
+    case ctxItemAt idx ctx.ctxItems of
+      Nothing => Nothing
+      Just item => Just (varTypeValue ctx idx (secondOf item))
+
+-- 「kind 形态」：Pi 链每个域都是类型（type-like），终点是宇宙。
+-- 例：`Type`、`Type -> Type`、`a -> Type`（a 是类型变量）、`Nat -> Type`。
+-- 这是**隐式域放行**判据（比 `isTypeDomain` 宽），不参与擦除。
+isKindWithCtx : Ctx -> Ec -> Value -> Bool
+isKindWithCtx ctx ec v = isKindWithCtxFuel 64 ctx ec v
+
+isKindWithCtxFuel : Int -> Ctx -> Ec -> Value -> Bool
+isKindWithCtxFuel fuel ctx ec v =
+  if fuel <= 0 then
+    False
+  else
+    case forceVal ec v of
+      VType _l => True
+      VPi _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "kind" 0 [])))
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+-- 值是不是「类型/类型构造子」（可以当 kind 的域）。
+-- 中性类型变量（`a : Type`）与类型构造子变量（`f : Type -> Type`）算；`n : Nat` 这类
+-- 值变量不算；未解元变量放行（由后续合一与擦除检查兜底）。
+isTypeLikeWithCtx : Int -> Ctx -> Ec -> Value -> Bool
+isTypeLikeWithCtx fuel ctx ec v =
+  if fuel <= 0 then
+    False
+  else
+    case forceVal ec v of
+      VType _l => True
+      VPi _ _ _ _d clo => isTypeLikeWithCtx (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "ty" 0 [])))
+      VNeutral n =>
+        case n of
+          NVar _name lvl _sp =>
+            case neutralBinderType ctx ec lvl of
+              Just tyVal => isTypeDomain tyVal
+              Nothing => False
+          NGlobal _g _sp => isDataHead (ecDatas ec) v
+          _ => False
+      VMeta _m _sp => True
+      VLam _ _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+export ctxItemAt : Int -> List (String, Term) -> Maybe (String, Term)
+ctxItemAt i [] = Nothing
+ctxItemAt i (x :: rest) = if i <= 0 then Just x else ctxItemAt (i - 1) rest
+
+-- ---------------------------------------------------------------
+-- 类型层 / 擦除判据（定义只在这里；上层按需重导出）
+-- ---------------------------------------------------------------
+--
+-- 四个问题、四个具名谓词——不要用一个替另一个：
+--
+--   * `isTypeLayerSignature`：一个**定义签名**是不是类型层（Pi 链只看余域，终点是
+--     宇宙）。域是运行时索引不影响判定：`Int -> Type` / `Nat -> Type` 仍是类型族签名，
+--     定义体是类型（`Usage` 跳过用量检查、`Lowering.Checks` 分到类型级分区）。
+--   * `isTypeDomain`：一个 **binder 的域**是不是类型（决定 binder 的擦除 rig）。
+--     只认裸宇宙与「每个域也是类型层」的 Pi 链：`Type`、`Type -> Type` 擦除；
+--     `Int -> Type` / `a -> Type` **不擦除**——显式类型族参数在表示层是运行时类型
+--     参数，这条可观察行为由 `dt_err/45_generic_sigma_runtime` 锁住。
+--   * `isKindWithCtx`：隐式 binder 域的**放行**判据（比 `isTypeDomain` 宽：索引域与
+--     类型变量也放行），只用于「能不能插隐式实参」，不参与擦除。
+--   * `isFamilyKindValue`：kind 的 Pi 链里出现非宇宙域 ⇒ 类型族参数，运行时不可命名
+--     （不透明表示）；与擦除 rig 无关。
+--
+-- 擦除规则（`piBinderRig` 是**唯一的 Rig 构造入口**）：隐式 / 类型层 binder 擦除
+-- （rig 0）；显式 binder 按 quantity：`0` 擦除、`1`/ω 保留。显式索引 `(n : Nat)` 未标注
+-- 时是 ω（保留，`vlen` 能读回来）；写成隐式才擦除。quantity 由 `rigOfQty` 决定；
+-- 用量检查在 `Elab.Usage`（精化后），这里只算擦除 rig。
+
+-- 定义签名在类型层：只看余域，域是运行时索引也仍然是（`Int -> Type` 为 True）。
+export isTypeLayerSignature : Value -> Bool
+isTypeLayerSignature v = isTypeLayerSignatureFuel 128 v
+
+isTypeLayerSignatureFuel : Int -> Value -> Bool
+isTypeLayerSignatureFuel fuel v =
+  if fuel <= 0 then
+    False
+  else
+    case v of
+      VType _l => True
+      VPi name _implicit _rig _dom clo => isTypeLayerSignatureFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+-- binder 域是不是类型层（擦除判据；定义与理由见本节开头）。
+-- 与 `isKindWithCtx` 是**两个问题**：这里管擦除，那里管隐式实参能不能插；
+-- 后者放行索引域（`Nat -> Type`、类型变量），前者不放行（见本节表）。
+export isTypeDomain : Value -> Bool
+isTypeDomain v = isTypeDomainFuel 128 v
+
+isTypeDomainFuel : Int -> Value -> Bool
+isTypeDomainFuel fuel v =
+  if fuel <= 0 then
+    False
+  else
+    case v of
+      VType _l => True
+      VPi pname _implicit _rig dom clo => isTypeDomainFuel (fuel - 1) dom && isTypeDomainFuel (fuel - 1) (applyClosure clo (VNeutral (NVar pname 0 [])))
+      VLam _ _ _ => False
+      VNeutral _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCon _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+export piBinderRig : Bool -> Value -> Rig
+piBinderRig implicit dom = rigOfBinder implicit (isTypeDomain dom)
+
+-- 源码 quantity → Rig（唯一映射；隐式/类型层域强制 0，标注由上层校验）。
+export rigOfQty : Bool -> Bool -> Maybe Qty -> Rig
+rigOfQty implicit isTypeDom qty =
+  if implicit || isTypeDom then
+    Rig0
+  else
+    case qty of
+      Nothing => RigOmega
+      Just Q0 => Rig0
+      Just Q1 => Rig1
+
+-- ---------------------------------------------------------------
+-- 值层 quote 的实参 rig 来源
+-- ---------------------------------------------------------------
+-- `quote` 的 Value 表示不携带应用脊 / 构造子实参的 rig，所以「值 → 项」要按符号签名
+-- 把 multiplicity 还回去。四类签名按名字查：构造子 telescope、数据族参数、实例签名、
+-- 全局签名；都没有时返回空表（调用方按 `RigOmega` 处理，保持展示口径）。
+export argRigsOfGlobals : HashMap String Term -> List DtInst -> List DtData -> ArgRigs
+argRigsOfGlobals globals insts datas = ArgRigs (\g => headArgRigsOf globals insts datas g)
+
+export argRigsOfEc : Ec -> ArgRigs
+argRigsOfEc ec = argRigsOfGlobals (ecGlobalsTbl ec) (ecInstList ec) (ecDatas ec)
+
+-- 全局签名是 O(1) 的主路径（含构造子 / 族名 / 实例符号的类型）；
+-- 表缺失时才回退到 datas / insts 的线性扫描。实例符号名含 `$`，源码标识符写不出来，
+-- 所以不会被同名值定义覆盖。
+headArgRigsOf : HashMap String Term -> List DtInst -> List DtData -> String -> List Rig
+headArgRigsOf globals insts datas g =
+  case HashMap.lookup g globals of
+    Just ty => piPrefixRigs ty
+    Nothing =>
+      case ctorTelescopeRigsIn g datas of
+        Just rigs => rigs
+        Nothing =>
+          case dataParamRigsIn g datas of
+            Just rigs => rigs
+            Nothing =>
+              case instSignatureRigsIn g insts of
+                Just rigs => rigs
+                Nothing => []
+
+ctorTelescopeRigsIn : String -> List DtData -> Maybe (List Rig)
+ctorTelescopeRigsIn g datas =
+  case dtCtorLookup g datas of
+    Just ctor => Just (map secondOf (dtCtorTelescope ctor))
+    Nothing => Nothing
+
+dataParamRigsIn : String -> List DtData -> Maybe (List Rig)
+dataParamRigsIn g [] = Nothing
+dataParamRigsIn g (d :: rest) =
+  if dtDataName d == g then Just (map secondOf (dtDataParams d)) else dataParamRigsIn g rest
+
+-- 字典签名：`Π tele(Rig0). Π ctx(RigOmega). head`，与 `instTypeOf` 的唯一构造点对齐。
+instSignatureRigsIn : String -> List DtInst -> Maybe (List Rig)
+instSignatureRigsIn g [] = Nothing
+instSignatureRigsIn g (i :: rest) =
+  if dtInstSym i == g then
+    Just (append (map (\_p => Rig0) (dtInstTele i)) (map (\_c => RigOmega) (dtInstCtx i)))
+  else
+    instSignatureRigsIn g rest
+
+piPrefixRigs : Term -> List Rig
+piPrefixRigs (TPi _n _i r _dom cod) = r :: piPrefixRigs cod
+piPrefixRigs _ = []
+
+-- ---------------------------------------------------------------
+-- 类型族 kind 与表现层 cast：不可命名的擦除依赖类型（规避 debt D27；effects.md §5–§6）
+-- ---------------------------------------------------------------
+--
+-- 运行时类型里出现「卡住的类型族应用」（如 `res op`）时，OCaml 侧无法命名它：
+--   * 声明位置（data 字段）→ `Target.Ocaml.Decl` 渲染成不透明运行时值（`Obj.t`）；
+--   * 表达式位置（binder）→ 每个使用点包 `prim_erase`（运行时 `%identity`，求值期
+--     归约成实参本身，对定义性相等透明）。
+-- 判据与 `Target.Ocaml.Decl` 同源：`valueOpaqueScoped` + 同一「可表示类型头」表
+-- （`isTypeHeadOpaqueFor`，Elab 与 Lowering 共用；Bool/Nat 这类 canonical 无装箱族一律
+-- 不算不透明）。类型族有两种来源：全局类型头不可表示（类型族定义 / axiom），或
+-- **类型族参数**（kind 的 Pi 链里出现非宇宙域，如 `res : f -> Type`）。普通类型构造子参数
+-- （`m : Type -> Type`）仍然可表示，字典方法字段 / base 泛型代码不受影响。
+
+-- 运行时不可命名的全局类型头：不是已知数据族，也不是 primitive / 内建类型构造子。
+-- `isKnownData` 是**数据族视图**：Elab 传 Ec（`isDataFamilyName`），Lowering 传已过滤
+-- 运行时族表（`hasDataNamed`）；Bool/Nat 的过滤在这里统一，不靠调用方先滤一遍。
+export isTypeHeadOpaqueFor : (String -> Bool) -> String -> Bool
+isTypeHeadOpaqueFor isKnownData name =
+  if isUnboxedCanonical name then
+    False
+  else if isKnownData name then False else not (isTypeConstructorName name)
+
+isTypeHeadOpaqueEc : Ec -> String -> Bool
+isTypeHeadOpaqueEc ec name = isTypeHeadOpaqueFor (\n => isDataFamilyName ec n) name
+
+-- kind 判定：Pi 链里出现非宇宙域 ⇒ 类型族参数（由值决定类型，运行时不可命名）。
+export isFamilyKindValue : Value -> Bool
+isFamilyKindValue v = isFamilyKindFuel 64 v
+
+isFamilyKindFuel : Int -> Value -> Bool
+isFamilyKindFuel fuel v =
+  if fuel <= 0 then
+    False
+  else
+    case v of
+      VPi name _implicit _rig dom clo => not (isUniverseValue dom) || isFamilyKindFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
+      _ => False
+
+isUniverseValue : Value -> Bool
+isUniverseValue (VType _) = True
+isUniverseValue _ = False
+
+-- 通用结构遍历：
+--   * `forceV` 把每个节点规范化到 WHNF（只解元变量、不做 delta）：已解元变量必须替换成
+--     解，否则「终解成类型族」的形状会被当成可表示而漏 cast；
+--   * `metaOpaque` 是**强制后仍未解**的元变量落在哪一侧：表达式位置取保守方向 `True`
+--     （未解按不可表示插 cast，cast 对语义透明）；声明位置取 `False`，与 codegen 的
+--     字段表示（不看精化期解表）保持同一视角；
+--   * `depth` 是已进入的 Pi binder 数；`lvl < depth` 的 NVar 由 `outerNVar` 判定
+--     （表达式位置查 ctx；声明位置查已判定的 telescope 类型族参数集）；
+--   * 类型内部的 Pi binder 若其 kind 是类型族参数，把它的 level 记进 `famLevels`。
+-- 判据本身只有一份：外层 binder 是不是类型族参数统一读 `isFamilyKindValue`；两个视图
+-- 只差「level → binder 域」的取法（`Ctx` vs 已遍历的 telescope），不复制判定。
+export valueOpaqueScoped : (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> Value -> Bool
+valueOpaqueScoped forceV metaOpaque outerNVar headOpaque depth famLevels v =
+  valueOpaqueGo 128 forceV metaOpaque outerNVar headOpaque depth famLevels v
+
+-- | 类型里是否出现**隐式 Pi**：这种值（类方法）在 OCaml 记录里没有单一类型，
+-- 只能按不透明字段（`Obj.t`）+ 使用点 cast 表示。判定只看形状，不看取值。
+export valueHasImplicitPi : Value -> Bool
+valueHasImplicitPi v = valueHasImplicitPiFuel 64 v
+
+valueHasImplicitPiFuel : Int -> Value -> Bool
+valueHasImplicitPiFuel fuel v =
+  if fuel <= 0 then
+    False
+  else
+    case v of
+      VPi nm implicit _rig _dom clo => implicit || valueHasImplicitPiFuel (fuel - 1) (applyClosure clo (VNeutral (NVar nm 0 [])))
+      _ => False
+
+valueOpaqueGo : Int -> (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> Value -> Bool
+valueOpaqueGo fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
+  if fuel <= 0 then
+    True
+  else
+    case forceV v of
+      VType _ => False
+      -- 强制后仍未解：表达式位置按保守方向算不可表示，声明位置按可表示处理。
+      VMeta _ _ => metaOpaque
+      VNeutral n =>
+        case n of
+          NVar _name lvl _sp => if lvl < depth then outerNVar lvl else if memLevel lvl famLevels then True else False
+          NGlobal g sp => headOpaque g || valueOpaqueTypeSpine fuel forceV metaOpaque outerNVar headOpaque depth famLevels sp
+      VPi name _implicit _rig dom clo =>
+        let
+          fam2 = if isFamilyKindValue (forceV dom) then (::) depth famLevels else famLevels
+        in valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure clo (VNeutral (NVar name depth [])))
+      -- 类型族展开后卡住的形态（VCase/VIf 悬挂在中性值上）、以及不可能出现在类型位置
+      -- 的构造子/字面量：都不可命名。
+      VLam _ _ _ => True
+      VApp _ _ => True
+      VCon _ _ => True
+      VCase _ _ => True
+      VProj _ _ _ _ _ => True
+      VInt _ => True
+      VNat _ => True
+      VStr _ => True
+      VBool _ => True
+      VIf _ _ _ => True
+      VFloat _ => True
+
+valueOpaqueTypeSpine : Int -> (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> List Value -> Bool
+valueOpaqueTypeSpine fuel forceV metaOpaque outerNVar headOpaque depth famLevels sp =
+  if fuel <= 0 then
+    True
+  else
+    case sp of
+      [] => False
+      v :: rest => isTypeishValue v && valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels v || valueOpaqueTypeSpine (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels rest
+
+-- 类型实参 vs 索引值实参：数据族 / 内建类型构造子的值实参（`Vec (Succ n) a` 的
+-- `Succ n`）是擦除后的索引，不进 OCaml 类型，不参与「不可命名」判定。
+isTypeishValue : Value -> Bool
+isTypeishValue (VType _) = True
+isTypeishValue (VPi _ _ _ _ _) = True
+isTypeishValue (VNeutral _) = True
+isTypeishValue (VMeta _ _) = True
+isTypeishValue _ = False
+
+memLevel : Int -> List Int -> Bool
+memLevel i [] = False
+memLevel i (x :: rest) = if x == i then True else memLevel i rest
+
+-- 表达式位置：外层 ctx binder 的类型族参数判定（kind 从 ctx 取）——与 Lowering 的
+-- telescope 视图同一个谓词 `isFamilyKindValue`，只是 level → 域的取法不同。
+nvarOpaqueCtx : Ctx -> Int -> Bool
+nvarOpaqueCtx ctx lvl =
+  let
+    idx = ctxDepth ctx - 1 - lvl
+  in if idx < 0 then
+    False
+  else
+    case ctxItemAt idx ctx.ctxItems of
+      Just (name, ty) => isFamilyKindValue (varTypeValue ctx idx ty)
+      Nothing => False
+
+-- 只解元变量、不做 delta：判据必须与 codegen（看不到定义展开）保持同一视角，
+-- 否则「声明成 Obj.t、使用处却因 delta 归约没 cast」会错配。
+zonkValueOnly : Ec -> Value -> Value
+zonkValueOnly ec v = force (HashMap.fromList []) (ecSolsP ec) defaultFuel v
+
+export isOpaqueRuntimeTyIn : Ec -> Ctx -> Value -> Bool
+isOpaqueRuntimeTyIn ec ctx v =
+  valueOpaqueScoped
+    (zonkValueOnly ec)
+    True
+    (nvarOpaqueCtx ctx)
+    (isTypeHeadOpaqueEc ec)
+    (ctxDepth ctx)
+    []
+    v
+
+-- 声明位置（data / 字典字段的表示判定）必须与 codegen 同源：codegen 看不到精化期解表，
+-- 所以这里不逐节点解元变量、未解元变量按可表示处理。表达式位置的 `isOpaqueRuntimeTyIn`
+-- 走保守方向，两者只在「精化期仍未解」的元变量上分叉。
+export isOpaqueRuntimeTyDecl : Ec -> Ctx -> Value -> Bool
+isOpaqueRuntimeTyDecl ec ctx v =
+  valueOpaqueScoped
+    (\x => x)
+    False
+    (nvarOpaqueCtx ctx)
+    (isTypeHeadOpaqueEc ec)
+    (ctxDepth ctx)
+    []
+    (zonkValueOnly ec v)
+
+-- 声明位置字段的表示判据：不可命名的类型，或含隐式 Pi 的类方法类型（OCaml 记录里
+-- 没有单一类型）。Elab（`Class` 的字典字段）与 Lowering（`ctorOpaqueFlagsOf`）的
+-- datas 视图共用这一层包装，字段能不能表示只判一次。
+export opaqueDeclFieldOf : (Value -> Bool) -> Value -> Bool
+opaqueDeclFieldOf isOpaque v = isOpaque v || valueHasImplicitPi v
+
+-- 运行时 cast 的**唯一插入条件**：擦除 binder / 字段永不 cast（擦除纪律——cast 本身
+-- 是一次运行时使用），非擦除位置按「不透明表示」判定。Elab 插 `prim_erase`、Lowering
+-- 插 `IrCast` 都消费这个谓词。
+export needsRuntimeCastFlag : Rig -> Bool -> Bool
+needsRuntimeCastFlag rig isOpaque = if rigIsErased rig then False else isOpaque
+
+-- binder 的使用点是否要包表现层 cast：只有**运行时** binder 才有使用点；
+-- 擦除 binder 不进 OCaml，给它包 cast 反而会把它变成一次运行时使用（违反擦除纪律）。
+export opaqueRuntimeBinder : Ec -> Ctx -> Rig -> Value -> Bool
+opaqueRuntimeBinder ec ctx rig dom = needsRuntimeCastFlag rig (isOpaqueRuntimeTyIn ec ctx dom)
+
+export castErased : Term -> Term
+castErased t = TApp (TGlobal primEraseName) t Rig1 spanEmpty
+
+-- 把 root-relative 索引集合对应的 binder 的自由使用逐个包 cast。
+-- de Bruijn：目标 binder 在深度 d 下的出现是 `idx + d`；嵌套 binder 只增加深度、
+-- 不改变 cast 后的索引（cast 只包住原有 TVar，不移动作用域）。
+export wrapOpaqueUses : List Int -> Term -> Term
+wrapOpaqueUses idxs t = wrapOpaqueUsesFuel 512 0 idxs t
+
+wrapOpaqueUsesFuel : Int -> Int -> List Int -> Term -> Term
+wrapOpaqueUsesFuel fuel depth idxs t =
+  if fuel <= 0 then
+    t
+  else
+    case t of
+      TVar name i _ => wrapOpaqueVar depth idxs name i
+      TGlobal name => TGlobal name
+      TMeta m => TMeta m
+      TType l => TType l
+      TInt n => TInt n
+      TNat n => TNat n
+      TStr s => TStr s
+      TFloat raw => TFloat raw
+      TBool b => TBool b
+      TPi name implicit rig dom cod => TPi name implicit rig (wrapOpaqueUsesFuel (fuel - 1) depth idxs dom) (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs cod)
+      TLam name rig slot sp body =>
+        let
+          slot2 =
+            case slot of
+              Nothing => Nothing
+              Just (mark, bt, rt) =>
+                let
+                  bt2 =
+                    case bt of
+                      Nothing => Nothing
+                      Just t => Just (wrapOpaqueUsesFuel (fuel - 1) depth idxs t)
+                  rt2 =
+                    case rt of
+                      Nothing => Nothing
+                      Just t => Just (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs t)
+                in Just (mark, bt2, rt2)
+        in TLam name rig slot2 sp (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs body)
+      TApp f a rig sp => TApp (wrapOpaqueUsesFuel (fuel - 1) depth idxs f) (wrapOpaqueUsesFuel (fuel - 1) depth idxs a) rig sp
+      TCon c args => TCon c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
+      TMk c args => TMk c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
+      TRecord name args => TRecord name (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
+      TProj base c tele i fi => TProj (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele i fi
+      TRecUpd base c tele idxs2 body => TRecUpd (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele idxs2 (wrapOpaqueUsesFuel (fuel - 1) (depth + length tele) idxs body)
+      TCase scrut alts => TCase (wrapOpaqueUsesFuel (fuel - 1) depth idxs scrut) (map (\alt => wrapOpaqueAltFuel (fuel - 1) depth idxs alt) alts)
+      TIf c th el => TIf (wrapOpaqueUsesFuel (fuel - 1) depth idxs c) (wrapOpaqueUsesFuel (fuel - 1) depth idxs th) (wrapOpaqueUsesFuel (fuel - 1) depth idxs el)
+
+wrapOpaqueVar : Int -> List Int -> String -> Int -> Term
+wrapOpaqueVar depth idxs name i =
+  if i < depth then
+    TVar name i (Span "" 0 0 0 0 0 0)
+  else if memLevel (i - depth) idxs then
+    castErased (TVar name i (Span "" 0 0 0 0 0 0))
+  else
+    TVar name i (Span "" 0 0 0 0 0 0)
+
+wrapOpaqueAltFuel : Int -> Int -> List Int -> CaseAlt -> CaseAlt
+wrapOpaqueAltFuel fuel depth idxs (CaseAlt name binders body) =
+  CaseAlt name binders (wrapOpaqueUsesFuel (fuel - 1) (depth + length binders) idxs body)
+
+-- 线性类型判定（结构保守）：线性族头或内建一次性闭包 `LinFun`。
+export isLinearType : Ec -> Value -> Bool
+isLinearType ec v =
+  if ecHasLinear ec then
+    isLinearTypeFuel 64 ec v
+  else
+    case forceVal ec v of
+      -- `LinFun` 是内建线性类型，不依赖环境里是否出现过 `linear data`。
+      VNeutral (NGlobal g _sp) => g == linFunTypeName
+      _ => False
+
+isLinearTypeFuel : Int -> Ec -> Value -> Bool
+isLinearTypeFuel fuel ec v =
+  if fuel <= 0 then
+    False
+  else
+    case forceVal ec v of
+      VNeutral n =>
+        case n of
+          -- 非线性族带线性实参时，值里可能夹带线性值（`List Token` / `Eff r Token`）。
+          NGlobal g sp => if g == linFunTypeName then True else if dataLinearName ec g then True else anyLinearVals (fuel - 1) ec sp
+          NVar _name _lvl _sp => False
+      VCon c _args => ctorLinearName ec c
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VMeta _ _ => False
+      VApp _ _ => False
+      VCase _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VIf _ _ _ => False
+      VFloat _ => False
+
+anyLinearVals : Int -> Ec -> List Value -> Bool
+anyLinearVals fuel ec [] = False
+anyLinearVals fuel ec (v :: rest) = isLinearTypeFuel fuel ec v || anyLinearVals fuel ec rest
+
+dataLinearName : Ec -> String -> Bool
+dataLinearName ec g =
+  case dtDataLookupEc ec g of
+    Just d => dtDataLinear d
+    Nothing => False
+
+ctorLinearName : Ec -> String -> Bool
+ctorLinearName ec c =
+  case dtCtorLookupEc ec c of
+    Just ctor => dataLinearName ec (dtCtorFamily ctor)
+    Nothing => False
+
+-- | 非线性类型构造子带线性实参（`List Token` / `Eff r Token`）：返回该构造子名。
+-- `Pi` 与内建 `LinFun`、以及声明为 `linear` 的族豁免。
+export linearContainmentOf : Ec -> Value -> Maybe String
+linearContainmentOf ec v =
+  case forceVal ec v of
+    VNeutral n =>
+      case n of
+        NGlobal g sp =>
+          if g == linFunTypeName || dataLinearName ec g then
+            Nothing
+          else
+            case firstLinearValue 64 ec sp of
+              Just _ => Just g
+              Nothing => Nothing
+        _ => Nothing
+    _ => Nothing
+
+firstLinearValue : Int -> Ec -> List Value -> Maybe Value
+firstLinearValue fuel ec [] = Nothing
+firstLinearValue fuel ec (v :: rest) =
+  if fuel <= 0 then
+    Nothing
+  else if isLinearTypeFuel (fuel - 1) ec v then Just v else firstLinearValue (fuel - 1) ec rest
+
+-- | 顶层签名（Pi 链）里任一 binder 域或最终余域出现「非线性构造子带线性实参」。
+export containmentInType : Ec -> Value -> Maybe String
+containmentInType ec v = containmentInTypeFuel 64 ec v
+
+containmentInTypeFuel : Int -> Ec -> Value -> Maybe String
+containmentInTypeFuel fuel ec v =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec v of
+      VPi name _ _ dom clo =>
+        case linearContainmentOf ec dom of
+          Just head => Just head
+          Nothing => containmentInTypeFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar name 0 [])))
+      _ => linearContainmentOf ec v
+
+-- | 一次性闭包类型 `LinFun a b` 拆出定义域与余域；其它类型返回 `Nothing`。
+-- `LinFun` 是内建类型头（中性全局应用），不是 Pi：普通函数类型仍走 `VPi`。
+export linFunArgs : Ec -> Value -> Maybe (Value, Value)
+linFunArgs ec v =
+  case forceVal ec v of
+    VNeutral n =>
+      case n of
+        NGlobal g sp =>
+          if g == linFunTypeName then
+            case sp of
+              [dom, cod] => Just (dom, cod)
+              _ => Nothing
+          else
+            Nothing
+        _ => Nothing
+    _ => Nothing
+
+-- Pi 域若线性，binder 必须是 1；否则保留声明量。
+export rigForLinearDomain : Ec -> Span -> String -> Rig -> Value -> Check Rig
+rigForLinearDomain ec sp name rig dom =
+  case linearContainmentOf ec dom of
+    Just head => tcErr1 sp (LinearInNonLinearType head) head
+    Nothing =>
+      if isLinearType ec dom then
+        case rig of
+          Rig1 => OkC Rig1
+          _ => tcErr1 sp (LinearValueNeedsLinearBinder name) name
+      else
+        OkC rig
+
+-- case 分支字段：线性域强制 1（构造侧已经检查过；这里防御手写的不安全值）。
+export rigCaseField : Ec -> Value -> Rig -> Rig
+rigCaseField ec dom rig = if isLinearType ec dom then Rig1 else rig
+
+-- let 绑定：线性值必须按 1 绑定；其余默认 ω。
+export rigOfLinearValue : Ec -> Value -> Rig
+rigOfLinearValue ec dom = if isLinearType ec dom then Rig1 else RigOmega
+
+-- 外层 context 是否含线性类型（决定是否需要对 λ body 做捕获扫描）。
+export ctxHasLinear : Ec -> Ctx -> Bool
+ctxHasLinear ec ctx = ctxHasLinearItems ec ctx ctx.ctxItems 0
+
+ctxHasLinearItems : Ec -> Ctx -> List (String, Term) -> Int -> Bool
+ctxHasLinearItems ec ctx [] i = False
+ctxHasLinearItems ec ctx ((name, ty) :: rest) i =
+  isLinearType ec (varTypeValue ctx i ty) || ctxHasLinearItems ec ctx rest (i + 1)
+
+-- λ body 是否引用了外层（非本 λ binder）的线性值。ctx 传当前 binder 已入栈的上下文；
+-- 变量 index 与 ctx 的对应：depth 个内层 binder 之后，i > depth 才指向 ctx。
+export termHasOuterLinear : Ec -> Ctx -> Term -> Bool
+termHasOuterLinear ec ctx t = outerScan ec ctx 0 t
+
+outerScan : Ec -> Ctx -> Int -> Term -> Bool
+outerScan ec ctx depth (TVar name i _) =
+  if i > depth then
+    case ctxItemAt (i - depth) ctx.ctxItems of
+      Just (n, ty) => isLinearType ec (varTypeValue ctx (i - depth) ty)
+      Nothing => False
+  else
+    False
+outerScan ec ctx depth (TPi n i r dom cod) = False
+outerScan ec ctx depth (TLam n r _ _ b) = outerScan ec ctx (depth + 1) b
+outerScan ec ctx depth (TApp f a r _sp) = outerScan ec ctx depth f || outerScan ec ctx depth a
+outerScan ec ctx depth (TCon c args) = outerScanArgs ec ctx depth args
+outerScan ec ctx depth (TMk c args) = outerScanArgs ec ctx depth args
+outerScan ec ctx depth (TProj b c tele i fi) = outerScan ec ctx depth b
+outerScan ec ctx depth (TRecord c args) = outerScanArgs ec ctx depth args
+outerScan ec ctx depth (TRecUpd b c tele idxs body) =
+  outerScan ec ctx depth b || outerScan ec ctx (depth + natToInt (length tele)) body
+outerScan ec ctx depth (TCase s alts) = outerScan ec ctx depth s || outerScanAlts ec ctx depth alts
+outerScan ec ctx depth (TIf c th el) =
+  outerScan ec ctx depth c || outerScan ec ctx depth th || outerScan ec ctx depth el
+outerScan ec ctx depth t = False
+
+outerScanArgs : Ec -> Ctx -> Int -> List (Term, Rig) -> Bool
+outerScanArgs ec ctx depth [] = False
+outerScanArgs ec ctx depth ((a, r) :: rest) =
+  outerScan ec ctx depth a || outerScanArgs ec ctx depth rest
+
+outerScanAlts : Ec -> Ctx -> Int -> List CaseAlt -> Bool
+outerScanAlts ec ctx depth [] = False
+outerScanAlts ec ctx depth ((CaseAlt n bs b) :: rest) =
+  outerScan ec ctx (depth + natToInt (length bs)) b || outerScanAlts ec ctx depth rest
+
+export isDataHead : List DtData -> Value -> Bool
+isDataHead datas (VNeutral n) =
+  case n of
+    NGlobal g _sp =>
+      case dtDataLookup g datas of
+        Just _ => True
+        Nothing => False
+    _ => False
+isDataHead datas _ = False
+
+export freshVarValue : String -> Int -> Value
+freshVarValue name level = VNeutral (NVar name level [])
+
+-- ---------------------------------------------------------------
+-- 双向检查
+-- ---------------------------------------------------------------
+-- `if` 条件 / `Bool` 判定：只认 canonical `Base.Data.Bool.Bool`（`NGlobal boolTypeName`）。
+export isBoolType : Value -> Bool
+isBoolType (VNeutral n) = isBoolGlobal (neutralHeadName n)
+isBoolType _ = False
+
+export neutralHeadName : Neutral -> String
+neutralHeadName (NVar name _ _) = name
+neutralHeadName (NGlobal name _) = name
+
+export isBoolGlobal : String -> Bool
+isBoolGlobal name = isBoolCanonical name
+
+-- 名字既是构造子又是数据类型（如 `data Pair a b where Pair : a -> b -> Pair a b`）：
+-- 在类型位置（expected 是宇宙）应走 `checkAppGeneral`，值位置走 `checkAppCtor`。
+export isSortVal : Ec -> Value -> Bool
+isSortVal ec v =
+  case forceVal ec v of
+    VType _ => True
+    _ => False
+
+-- 引用一个名字：零参构造子必须直接是 TCon（否则求值器给不出 VCon，case 命不中）。
+-- **运行时零参**的构造子（telescope 只剩擦除 binder，如 `Nil : {a : Type} -> List a`）
+-- 走 `inferCtorRef` 的 `nullaryCtorTerm`——那里能拿到实例化隐式参数用的元变量项，
+-- 保证 `TCon` 实参与 telescope 逐位对齐（求值器的 VCon 依赖这个对齐）。
+-- **非零参**构造子的**未饱和引用**做 η 展开（`etaCtorTerm`），不再留
+-- `TGlobal`——见 `etaCtorTerm` 注释。
+-- | 两个 `ctorRefTerm*` 入口共用的判定：`Bool` 用规范构造子，零参直接 `TCon`，
+-- 非零参未饱和引用做 η 展开，查不到才退回 `TGlobal`。
+ctorRefTermOf : Maybe DtCtor -> String -> Term
+ctorRefTermOf Nothing name = TGlobal name
+ctorRefTermOf (Just ctor) name =
+  if isBoolCanonical (dtCtorFamily ctor) then
+    boolCtorTerm (dtCtorName ctor)
+  else if length (dtCtorTelescope ctor) == 0 then TCon name [] else etaCtorTerm ctor []
+
+-- | `ctorRefTerm` 的 Ec 版本：构造子查 `ecCtorTbl`（O(1)），不走族表线性扫。
+export ctorRefTermEc : Ec -> String -> Term
+ctorRefTermEc ec name = ctorRefTermOf (dtCtorLookupEc ec name) name
+
+export ctorRefTerm : List DtData -> String -> Term
+ctorRefTerm datas name = ctorRefTermOf (dtCtorLookup name datas) name
+
+-- 构造子应用必须饱和成 TCon，求值器才能给 case 造出 VCon（中性 NGlobal 命不中分支）。
+-- 未饱和应用做 η 展开（与 `ctorRefTerm` 共用 `etaCtorTerm`），
+-- 否则「构造子当函数值传递」会留 TGlobal 脊：精化期 conv 与 VCon 对不上、
+-- codegen 也会把裸构造子名当运行期值输出（OCaml 报 should not be a constructor）。
+-- | `ctorAppTerm` 的 Ec 版本（构造子查表；record 判定仍需族表）。
+export ctorAppTermEc : Ec -> Term -> List (Term, Rig) -> Term
+ctorAppTermEc ec (TGlobal g) args =
+  case dtCtorLookupEc ec g of
+    Just ctor =>
+      if isBoolCanonical (dtCtorFamily ctor) then
+        boolCtorTerm g
+      else if length args >= length (dtCtorTelescope ctor) then
+        mkCtorTerm (ecDatas ec) ctor g args
+      else
+        etaCtorTerm ctor args
+    Nothing => foldAppTerms (TGlobal g) args
+ctorAppTermEc ec fn args = foldAppTerms fn args
+
+export ctorAppTerm : List DtData -> Term -> List (Term, Rig) -> Term
+ctorAppTerm datas (TGlobal g) args =
+  case dtCtorLookup g datas of
+    Just ctor =>
+      if isBoolCanonical (dtCtorFamily ctor) then
+        boolCtorTerm g
+      else if length args >= length (dtCtorTelescope ctor) then
+        mkCtorTerm datas ctor g args
+      else
+        etaCtorTerm ctor args
+    Nothing => foldAppTerms (TGlobal g) args
+ctorAppTerm datas fn args = foldAppTerms fn args
+
+-- | record 族的构造产出 `TMk` 原语（语义同 `TCon`，多带记录身份）；
+-- 普通 data 仍生成 `TCon`。
+-- 按 `dtDataIsRecord` 判定（零字段 record 也走 TMk）。
+mkCtorTerm : List DtData -> DtCtor -> String -> List (Term, Rig) -> Term
+mkCtorTerm datas ctor g args =
+  case findDtData (dtCtorFamily ctor) datas of
+    Just dd => if dtDataIsRecord dd then TMk g args else TCon g args
+    Nothing => TCon g args
+
+-- 构造子**未饱和**引用/应用的 η 展开。
+--
+-- `cong ... Succ ...` 这类「把构造子当函数值传」若留 `TGlobal`：求值成 `NGlobal` 脊，
+-- 与饱和应用产生的 `VCon` 在 conv 里对不上（报 `expected (Succ n), got (Succ n)`，
+-- `Elab/Case.vuna` 的 `ctorValueIn` 用 `_tele` 名字可见）；且 codegen 把裸构造子名
+-- 当运行期值输出，OCaml 报 `This expression should not be a constructor`。
+-- 这里按 telescope 补 λ：`Succ` ⇒ `\x -> Succ x`、`Cons a` ⇒ `\n -> \x -> \xs -> Cons a n x xs`，
+-- 于是精化期 β 归约直接得到 `VCon`，运行期得到合法闭包。
+-- 已收到的实参先 `shift` 到 λ 之下（外层 de Bruijn 索引整体 +k）；零参与饱和应用不变。
+etaCtorTerm : DtCtor -> List (Term, Rig) -> Term
+etaCtorTerm ctor args =
+  let
+    rest = dropCount (length args) (dtCtorTelescope ctor)
+    k = length rest
+  in etaCtorLa (dtCtorName ctor) 0 rest (shiftCtorArgs k args)
+
+-- 把构造子已收到的实参搬到 k 个 λ 之下（外层 de Bruijn 索引整体 +k）。
+shiftCtorArgs : Int -> List (Term, Rig) -> List (Term, Rig)
+shiftCtorArgs n [] = []
+shiftCtorArgs n ((a, rig) :: rest) = (shift 0 n a, rig) :: shiftCtorArgs n rest
+
+-- 逐层搭 λ：第 i 个剩余形参在最终体里的 de Bruijn 索引 = 剩余 binder 数 - 1。
+-- binder 名必须**唯一**（用 `#eta<i>`）：telescope 里的匿名字段名都是 `_`，codegen 按
+-- binder 名渲染 OCaml 变量、不做 shadow 规避——两个 `_` 都被渲染成 `_u`，体里同时引用
+-- 两个形参就会互相捕获（实测 OCaml 类型错误 `'a t_List` vs `'a t_List t_List`）。
+-- `#` 不是源码标识符字符（sanitize 成 `_h`），因此不会和用户变量撞名。
+etaCtorLa : String -> Int -> List (String, Rig) -> List (Term, Rig) -> Term
+etaCtorLa name i [] args = TCon name args
+etaCtorLa name i ((_, rig) :: rest) args =
+  let
+    binder = etaBinderName i
+  in TLam
+    binder
+    rig
+    Nothing
+    spanEmpty
+    (etaCtorLa name (i + 1) rest (append args [(TVar binder (length rest) (Span "" 0 0 0 0 0 0), rig)]))
+
+-- 丢掉列表前 n 个元素（构造子已收到的实参前缀）。
+dropCount : Int -> List a -> List a
+dropCount n xs =
+  if n <= 0 then
+    xs
+  else
+    case xs of
+      [] => []
+      _ :: rest => dropCount (n - 1) rest
+
+export foldAppTerms : Term -> List (Term, Rig) -> Term
+foldAppTerms fn [] = fn
+foldAppTerms fn ((arg, erased) :: rest) = foldAppTerms (TApp fn arg erased spanEmpty) rest
+
+-- 构造子类型是否已**显式写出**族参数 binder。
+-- 判据是「首个 binder 有名字且域是宇宙」：`(a : Type) ->` / `{a : Type} ->` 这类构造子
+-- 自己绑定了族参数，不能再前置一份（否则重复 binder，codegen 的运行时类型参数表与
+-- 构造子 telescope 对不上）。不能只看「binder 有名字」：`MkBox : (1 x : a) -> Box a`
+-- 的首个 binder 是**字段** x（域是族参数 a），只按名字判断会把 `{a : Type}` 跳过，
+-- 报 `TC_UnknownName a`。record 降级生成的构造子类型用匿名显式 `EPi "_" False` 写字段，
+-- 因此仍要走 `prependFamParams`。
+export hasFamParams : Expr -> Bool
+hasFamParams (EPi n implicit _ dom cod sp) = n /= "_" && isSortExpr dom
+hasFamParams _ = False
+
+-- 语法层的宇宙判定：`Type` / `Type 1`（`Type` 的层级是应用实参）。
+isSortExpr : Expr -> Bool
+isSortExpr (EVar "Type" sp) = True
+isSortExpr (EApp (EVar "Type" sp) args sp2) = True
+isSortExpr _ = False
+
+-- 模块限定名的最后一段（`Base.Class.Monad.fmap` → `fmap`）；实现收敛到 `Source.lastSeg`。
+export baseNameOf : String -> String
+baseNameOf name = lastSeg name
+
+-- | 族名 → (是否索引族, [(构造子, 显式参数个数)])。缓存由 `ecAddData` 增量维护
+-- （真相仍是 `ecDatas`）；参数个数供模式矩阵的穷尽性见证使用。
+export ctorFamilyTable : Ec -> List (String, Bool, List (String, Int))
+ctorFamilyTable ec = ecCtorFamily ec
+
+-- 后续分支里的兜底体（`case` 最后一个变量/通配分支），供嵌套模式的折叠使用。
+export findCatchAllBody : List (Pat, Expr) -> Maybe Expr
+findCatchAllBody [] = Nothing
+findCatchAllBody ((pat, body) :: rest) =
+  case pat of
+    PCon _cname _args _psp => findCatchAllBody rest
+    _ => Just body

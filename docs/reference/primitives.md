@@ -2,8 +2,8 @@
 
 本文是 vuna **原语语义的唯一权威**：值域与宽度、字符串编码、错误行为、核心求值归约边界、
 效果原语与宿主层模型、生成 runtime 的契约。内建声明面只有一份真源
-`Vuna.Compiler.Base.Intrinsics`（`allIntrinsics` / `IntrinsicOp`），消费方是
-`Loader.Resolve`（解析）、`Elab.Prelude`（签名）、`Target.Ocaml.Term`（runtime
+`Vunac.Base.Intrinsics`（`allIntrinsics` / `IntrinsicOp`），消费方是
+`Loader.Resolve`（解析）、`Elab.BuiltinEnv`（签名）、`Target.Ocaml.Term`（runtime
 映射）、`Core.Eval`（核心求值归约）。语法见 [language.md](language.md)，类型规则见
 [type-system.md](type-system.md)，库的边界见 [stdlib.md](stdlib.md)，开放债务见
 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
@@ -30,28 +30,28 @@
   比较与 `Base` 叶模块拆分，功能零增益；用户自定义 primitive 类型的需求归受限 FFI
   （gh#96）。
   实例落点规则见 [operators.md](operators.md)。
-- **比较/相等运算符不是内建值**：`==` `/=` `<` `<=` `>` `>=` 是 `Vuna.Core` 的 `Eq` /
+- **比较/相等运算符不是内建值**：`==` `/=` `<` `<=` `>` `>=` 是 `Core` 的 `Eq` /
   `Ord` class 的方法名本身（`(==)` / `(/=)` / `(<)` / `(<=)` / `(>)` / `(>=)`；经 `Base.Class` /
   `Base` 门面可见）；Int/String 上的
   `bi_eq_int` / `bi_eq_str` / `bi_*_int` / `bi_*_str` / `bi_*_bool` 是这两个类的**内建实例实现**
   （不是运算符的独立语义）。详见 [operators.md](operators.md)。
-- **`Eff` 是唯一动作类型**，`Bool` / `List` / `Nat` / `Fin` 是 `Vuna.Core` 的
+- **`Eff` 是唯一动作类型**，`Bool` / `List` / `Nat` / `Fin` 是 `Core` 的
   普通 `data` 声明（`Base.Data.*` 重导出）：
   内建类型按名字恒可见；族身份是完整符号而不是短名：
 
   | 声明 | canonical 符号 | 来源 | 常量 |
   | --- | --- | --- | --- |
-  | `Bool` | `Vuna.Core.Bool` | `packages/core/lib/Vuna/Core.vuna` | `Base.Intrinsics.boolTypeName` |
-  | `True` / `False` | `Vuna.Core.Bool.True` / `Vuna.Core.Bool.False` | 同上 | `boolTrueCtor` / `boolFalseCtor` |
-  | `List` | `Vuna.Core.List`（`(::)` / `Nil`） | 同上 | `listFamilyName` / `listConsCtor` / `listNilCtor` |
-  | `Nat` | `Vuna.Core.Nat`（`Zero` / `Succ` 同理） | 同上 | `natTypeName` / `natZeroCtor` / `natSuccCtor` |
-  | `Fin` | `Vuna.Core.Fin`（`FZero` / `FSucc` 同理） | 同上 | `finTypeName` / `finZeroCtor` / `finSuccCtor` |
+  | `Bool` | `Core.Bool` | `packages/core/lib/Core.vuna` | `Base.Intrinsics.boolTypeName` |
+  | `True` / `False` | `Core.Bool.True` / `Core.Bool.False` | 同上 | `boolTrueCtor` / `boolFalseCtor` |
+  | `List` | `Core.List`（`(::)` / `Nil`） | 同上 | `listFamilyName` / `listConsCtor` / `listNilCtor` |
+  | `Nat` | `Core.Nat`（`Zero` / `Succ` 同理） | 同上 | `natTypeName` / `natZeroCtor` / `natSuccCtor` |
+  | `Fin` | `Core.Fin`（`FZero` / `FSucc` 同理） | 同上 | `finTypeName` / `finZeroCtor` / `finSuccCtor` |
 
   四族的身份、固定构造子与运行时表示类别在 `Base.Intrinsics.canonicalFamilies` 单点声明
   （`FamilyRepr` = `FamReprBool` / `FamReprNat` / `FamReprBoxed`）：表示判定、IR 类型、
   展示与 FFI 白名单都查这张表，新增 canonical 族只改这里。
 
-- `Eff`（`Vuna.Core.Eff`）：`Row -> Type -> Type` 的语言内建 data，装箱表示 `MkEff`（不导出）；
+- `Eff`（`Core.Eff`）：`Row -> Type -> Type` 的语言内建 data，装箱表示 `MkEff`（不导出）；
   行是擦除索引。入口 `main : Eff r a`（内建宿主标签由 entry 预装 handler），执行 `runPure`（[effects.md](effects.md) §2）。
 
 
@@ -59,20 +59,20 @@
   族**不生成变体声明**（`Lowering.Context.rtDatasOf` 按 canonical 族表剔除 `FamReprBool` /
   `FamReprNat`）。
 - **没有短名 / `lastName` 判定，也没有「全局构造子放行」**：`True` / `False` / `Cons` /
-  `Nil` 与其他构造子一样经 import 的导出表解析（`Vuna.Core` 自动可见，`Bool` / `List` 的
+  `Nil` 与其他构造子一样经 import 的导出表解析（`Core` 自动可见，`Bool` / `List` 的
   构造子因此在作用域；`Base` 门面再带入库 helper）。类型位置按 `resolveTypeName` 判定：`Int` / `String` /
   `Type` / `->` 等是内建，其余（含 `Bool`）查导出表。
 - 用户写的 `data Bool` / `data List` 是**普通 data**、不与 canonical 冲突：模块内名字被
   mangle 成 `<Module>.Bool`（包入口是 `Main.Bool`）；匿名 ad-hoc 入口（不做 mangle）里
   声明 `data Bool` 时族名才是
-  `Bool`，与 `Vuna.Core.Bool` 是两个族。`if` / 字面量 `case` 等只认 canonical。
+  `Bool`，与 `Core.Bool` 是两个族。`if` / 字面量 `case` 等只认 canonical。
 
 ## 3. Int
 
 - 表示：宿主 OCaml `int`，**固定 63 位**：`max_int = 4611686018427387903`、
   `min_int = -4611686018427387904`。类型层没有宽度 / 区间信息，`Int` 就是 `Type`。
 - 算术：`+` `-` `*` 在溢出时按**二进制补码回绕**（`max_int + 1 = min_int`），不报错、
-  不饱和、不提升为大整数。**无大整数计划**。`+ - * /` 是 `Vuna.Core` 的 `Num` class 方法
+  不饱和、不提升为大整数。**无大整数计划**。`+ - * /` 是 `Core` 的 `Num` class 方法
   （`(+)` / `(-)` / `(*)` / `(/)`）的中缀写法，`Int` 实例的方法体由精化器特化回
   `bi_*` 内建原语；下面的数值语义不变。
 - `/`：整数除法向零截断；`a / 0` 在产物运行期抛宿主 `Failure "division by zero"`
@@ -100,7 +100,7 @@
 
 ## 3.1 Nat
 
-- **身份**：`Vuna.Core.Nat` 是 canonical data（固定 `Zero` / `Succ`），类型层仍是普通归纳族；
+- **身份**：`Core.Nat` 是 canonical data（固定 `Zero` / `Succ`），类型层仍是普通归纳族；
   运行时表示是 OCaml `int`，值域 `0..max_int`（4611686018427387903）：`Zero = 0`、
   `Succ n = min(n + 1, max_int)`，**不生成变体类型**。
 - **字面量**：期望类型为 Nat 时 `3` 精化成 canonical `TNat 3`（类型层仍与
@@ -117,7 +117,7 @@
   `Base.Data.Nat.fromIntClamp`（负数 clamp 0，有损）/ `fromIntMaybe`。混合算术的结果由操作数决定：
   两侧 Nat（或 Nat 与字面量）→ Nat；出现真正的 `Int` → `Int`（Nat 侧经 `natToInt` 提升）。
   低层原语（`strLength` / `arrayLength` 等）仍是 Int，Base 负责暴露 Nat 度量。
-- **算术 = `Num` 方法**：`+ - * /` 是 `Vuna.Core` 的 `Num` class 方法
+- **算术 = `Num` 方法**：`+ - * /` 是 `Core` 的 `Num` class 方法
   `(+)` / `(-)` / `(*)` / `(/)` 的中缀写法；`Int` / `Nat` / `Float` 实例由精化器按期望类型/实参类型特化回内建原语，
   其它类型走普通 class 方法应用。用户类型实现 `Num`（并配 `FromInt` 收字面量）即可重载
   四则（`1 + 2 : MyNum`），见 [operators.md](operators.md)「`Num` 的唯一真源」。
@@ -151,7 +151,7 @@
 实现：加双引号，并转义 `"` → `\"`、`\` → `\\`、LF → `\n`、TAB → `\t`、CR → `\r`；
 其余字节原样输出（不走 OCaml 源码发射时的 `\ddd` 转义——那是 `Target.Ocaml.Decl` 的内部细节）。
 
-- `Vuna.Core` 的 `Show String` 实例委托给它：`show s = strShow s`，因此 `show` 与
+- `Core` 的 `Show String` 实例委托给它：`show s = strShow s`，因此 `show` 与
   `main : String` 的展示一致。
 - `main` 展示钩子（`Lowering.Entry` 的 `mainShowRtIr` + `Target.Ocaml.Term.genEntryHook`）：`Int` / `Nat` → `string_of_int`、
   `String` → `dt_show_string`（即 `strShow`）、`Bool` → `dt_show_bool`（输出 `True` /
@@ -202,8 +202,8 @@
 `@vuna@MBuffer`）同样在这张表里：它们是 `Base.Container.Mut*` 句柄的内部表示，
 由 `newtype` 包住（[effects.md](effects.md) §8.8）。
 
-这些是**类型层构造子**，不是 `data` 声明：没有构造子可模式匹配，只能经原语 / 库 API 使用。
-类型参数在签名里用隐式 `{a : Type}` 绑定（`Elab.Prelude.ityToTerm` 生成 de Bruijn）。
+这些是**类型层构造子**：`Int` / `String` / `Float` / `Array` / `LinFun` 由 `Core` 的 `axiom` 声明类型身份（运行时表示与擦除规则在编译器 / 后端），其余是编译器内建类型构造子；都没有构造子可模式匹配，只能经原语 / 库 API 使用。
+类型参数在签名里用隐式 `{a : Type}` 绑定（`Elab.BuiltinEnv.ityToTerm` 生成 de Bruijn）。
 
 **纯原语**（直接返回值）：
 
@@ -226,7 +226,7 @@
 
 - 效果原语的 runtime 表达仍是「立即算完的 OCaml 表达式」，由 `effThunkText` 按 arity
   包成 `MkEff` thunk（`fun args -> fun (_ : int) -> rt args`；零参 `fun (_ : int) -> rt`）。
-- `arrayFromList` / `arrayToList` 依赖 canonical `Vuna.Core.List` 桥接（契约里
+- `arrayFromList` / `arrayToList` 依赖 canonical `Core.List` 桥接（契约里
   `irRtBridgesList = True`，实现见 `Target.Ocaml.RuntimeSym`）；完整的桥接清单与缺失时的诊断见 §9。
 - `@vuna@prim_dynToArray` 把 `MDynArray` 的已用前缀复制成不可变 `Array`（O(n)）；
   `Array.map` / `Array.init` 用它冻结 `MutDynArray` 的构建结果。`MutDynArray.toList` 在 base
@@ -378,10 +378,10 @@ OCaml 端不需要额外链接库（`Domain` / `Mutex` / `Condition` / `Atomic` 
 
 ## 7. 效果原语、Eff 动作与宿主层
 
-**动作类型**：唯一动作类型是 `Eff r a`（`Vuna.Core`，装箱 data；行是擦除索引）。
+**动作类型**：唯一动作类型是 `Eff r a`（`Core`，装箱 data；行是擦除索引）。
 入口 `main : Eff r a`：行里的内建宿主标签由 entry 自动预装 handler；自定义效应必须在入口前
 `handle` 成 `Nil`，否则是类型错误（`TC_UnhandledEffects`）。纯动作的执行入口是
-`Vuna.Core.runPure : Eff [] a -> a`（`Base.Effect.Core` 重导出）。
+`Core.runPure : Eff [] a -> a`（`Base.Effect.Core` 重导出）。
 
 **宿主原语是隐藏名**：宿主叶子只有 `@vuna@prim_eff_*` / `@vuna@host@*` 两族，只有第一方包可引用
 （`Frontend/Lexer` 的 `@vuna@` 内部名规则 + 解析期按包归属放行），类型固定为 `Eff [HostOp] a`。
@@ -426,7 +426,7 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 `assert` / `todo` 在 release 构建里由 `Loader.Resolve` 拒绝（`TC_DebugConstructInRelease`）。
 文本日志与观测原语（`@vuna@log@*` / `@vuna@obs@*`）同样隐藏，只由 `log!` / `mark!` 与
 `Base.Log` / 生态包 `vuna-obs`（模块 `Obs`）使用；编译器用自己的
-`Vuna.Compiler.Base.CompilerObs` 包装。
+`Vunac.Base.CompilerObs` 包装。
 
 **分组只是文档归类**（内建表不带能力位，也没有 manifest 门控）：
 
@@ -502,7 +502,7 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
 | `bitAnd` / `bitOr` / `bitXor` / `bitNot` / `bitShl` / `bitShr` | 是 | 63-bit 补码语义，与 runtime `bi_bit*` 同公式（移位越界 = 0） |
 | `strFromInt` / `strLength` / `strHash` / `strAt` / `strSubstring` / `strShow` | 是 | 与 runtime **同语义同公式** |
 | `natAdd` / `natSub` / `natMul` / `natDiv` / `natToInt` / `natFromInt` | 是 | 与 runtime 同饱和 / 截断语义 |
-| `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` | **否** | 结果依赖 `Vuna.Core.List` 的构造子表示（List 桥接），核心求值器不构造该表示 |
+| `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` | **否** | 结果依赖 `Core.List` 的构造子表示（List 桥接），核心求值器不构造该表示 |
 | 全部 `OpNone` 原语：效果原语（`@vuna@prim_eff_*`）、容器原语、`prim_fail` | **否** | 纯求值器不执行效果 / 不构造内建容器表示 |
 | `a / 0` | **否** | 核心求值器表达不了运行期异常；显式分类，不返回 0 |
 
@@ -516,8 +516,8 @@ writeFileAtomic,readDir,isDirectory,makeDir,removeFile}`、`@vuna@prim_eff_net*`
   `dtp_pack` / `dtp_concatMany` / `dtp_substTemplate` / `dtp_listOf` / `dtp_ocamlOf`）：
   `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate`、`@vuna@prim_eff_getArgs` /
   `@vuna@host@tryReadDir` / `@vuna@prim_eff_runIn` / `@vuna@prim_eff_spawn`、`arrayFromList` / `arrayToList`。桥接只为
-  canonical `Vuna.Core.List` 声明生成；包内没有该族时 codegen 报
-  ``[CG_ListBridgeRequired] builtin `<name>` requires the canonical Vuna.Core.List declaration ...``。
+  canonical `Core.List` 声明生成；包内没有该族时 codegen 报
+  ``[CG_ListBridgeRequired] builtin `<name>` requires the canonical Core.List declaration ...``。
 - 相关夹具关闭 interp 阶段，只做 `compile` + 运行产物。
 
 ## 10. 受限 FFI

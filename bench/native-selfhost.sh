@@ -14,8 +14,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-NATIVE=${VUNA_NATIVE:-$ROOT/result-native/bin/vuna-compiler}
-OCAML=${VUNA_OCAML:-$ROOT/result-compiler/bin/vuna-compiler}
+NATIVE=${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}
+OCAML=${VUNA_OCAML:-$ROOT/result-compiler/bin/vunac}
 RUNS=3
 JSON_OUT=""
 ONLY=""
@@ -28,8 +28,8 @@ usage() {
 usage: native-selfhost [options]
 
 options:
-  --native PATH      native 编译器（默认 $VUNA_NATIVE 或 ./result-native/bin/vuna-compiler）
-  --ocaml PATH       OCaml 编译器（默认 $VUNA_OCAML 或 ./result-compiler/bin/vuna-compiler）
+  --native PATH      native 编译器（默认 $VUNA_NATIVE 或 ./result-native/bin/vunac）
+  --ocaml PATH       OCaml 编译器（默认 $VUNA_OCAML 或 ./result-compiler/bin/vunac）
   --runs N           每个成员冷/热重复次数（默认 3）
   --only PKG         只测一个成员（可重复；PKG 是 basename 或 packages/ 下的路径）
   --mode app|lib     check 的口径：app = --lib --app（默认），lib = 只查库面
@@ -38,8 +38,8 @@ options:
   -h, --help         显示帮助
 
 前置：
-  nix build .#vuna-native-compiler-with-native --out-link result-native
-  nix build .#vuna-ocaml-compiler --out-link result-compiler
+  nix build .#vunac-native-with-native --out-link result-native
+  nix build .#vunac-ocaml --out-link result-compiler
 EOF
 }
 

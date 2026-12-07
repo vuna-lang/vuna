@@ -15,8 +15,8 @@
 
 ```console
 nix build .#vuna --out-link result
-nix build .#vuna-native-compiler-with-native --out-link result-native
-nix build .#vuna-ocaml-compiler --out-link result-compiler
+nix build .#vunac-native-with-native --out-link result-native
+nix build .#vunac-ocaml --out-link result-compiler
 nix build .#vuna-dev --out-link result-dev
 sh bench/update-baselines.sh            # programs + bootstrap + compiler + artifacts + native + native-selfhost
 sh bench/update-baselines.sh --only programs

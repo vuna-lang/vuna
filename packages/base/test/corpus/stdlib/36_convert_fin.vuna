@@ -1,3 +1,4 @@
+import Base
 -- 显式转换：Fin 出向无损；进入 Fin 要运行时界，负数与越界都返回 Nothing。
 import Base.Data.Fin as Fin
 import Base.Data.Maybe as Maybe

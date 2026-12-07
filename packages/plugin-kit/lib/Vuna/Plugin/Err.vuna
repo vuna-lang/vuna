@@ -3,6 +3,7 @@
 -- 文案前缀与退出码语义只有一处；命令表由调用方传入，因此本模块不绑定某张具体的表。
 module Vuna.Plugin.Err where
 
+import Base
 import Vuna.Plugin.Command
 import Vuna.Plugin.Suggest
 import Base.Effect.Console as EffConsole

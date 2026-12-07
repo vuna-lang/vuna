@@ -1,0 +1,5 @@
+# 夹具隔离：本夹具自定义 `data List`（Nil/Cons）验证跨模块 data。
+# `Core` 恒注入会带来 `Core.List` 的 `Nil` / `::`；本地构造子按本地声明优先，
+# 只验证跨模块 data 本身。本包因此不依赖 vuna-base。
+[package]
+name = "fix-02-data"

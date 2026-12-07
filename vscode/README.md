@@ -104,7 +104,7 @@ sh vscode/check.sh
 ```
 
 语法关键字与 lexer 的**同源校验**在 suite 里（`test/suite/steps/83_vscode_grammar.steps`）：
-它从 `packages/compiler/lib/Vuna/Compiler/Frontend/Lexer.vuna` 的 `isKeyword` 抽出硬关键字表喂给
+它从 `packages/vunac/lib/Vunac/Frontend/Lexer.vuna` 的 `isKeyword` 抽出硬关键字表喂给
 `scripts/check-grammar.mjs --keywords`，并确认软关键字（`export` / `alias` / `via` …）仍有
 `keyword` / `support` 作用域——词法表或语法任何一侧漂移都会失败。
 

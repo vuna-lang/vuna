@@ -1,3 +1,4 @@
+import Base
 -- Applicative 的 pure / liftA2 / ap。
 import Base.Class.Monad as Monad
 import Base.Class.Eq as Eq

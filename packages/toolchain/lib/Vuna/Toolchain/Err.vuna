@@ -4,6 +4,7 @@
 -- [Vuna.Toolchain.Commands.parseCmdArgs] 给出文本，命令只负责选 1 还是 2。
 module Vuna.Toolchain.Err where
 
+import Base
 import Vuna.Toolchain.Help
 import Vuna.Plugin.Suggest
 import Vuna.Plugin.Command

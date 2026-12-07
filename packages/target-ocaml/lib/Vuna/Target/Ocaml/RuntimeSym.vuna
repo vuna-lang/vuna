@@ -1,5 +1,6 @@
 module Vuna.Target.Ocaml.RuntimeSym where
 
+import Base
 -- OCaml 后端的**运行时符号表**（契约的 OCaml 实现）。
 --
 -- 分工：

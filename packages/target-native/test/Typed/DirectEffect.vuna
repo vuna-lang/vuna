@@ -46,7 +46,7 @@ compBody =
 handlerCall : Ir
 handlerCall =
   Synthetic.applyAllIr
-    (IrGlobal "Base.Effect.Core.handleCoreId")
+    (IrGlobal "Core.handleCoreId")
     [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, clauseLam, IrGlobal "comp"]
 
 retBinder : IrBinder
@@ -78,7 +78,7 @@ lowerableProblems =
     Just ds =>
       append
         (problem "handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
-        (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Base.Effect.Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))
+        (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))
 
 -- ---------------------------------------------------------------
 -- abort：clause 一次都不 resume
@@ -89,7 +89,7 @@ abortClause = IrLam [opBinder, kBinder] (Just IrTyInt) (IrInt 42)
 abortCall : Ir
 abortCall =
   Synthetic.applyAllIr
-    (IrGlobal "Base.Effect.Core.handleCoreId")
+    (IrGlobal "Core.handleCoreId")
     [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortClause, IrGlobal "comp"]
 
 abortDef : IrDef
@@ -114,7 +114,7 @@ abortEffClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) (I
 abortEffCall : Ir
 abortEffCall =
   Synthetic.applyAllIr
-    (IrGlobal "Base.Effect.Core.handleCoreId")
+    (IrGlobal "Core.handleCoreId")
     [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, abortEffClause, IrGlobal "comp"]
 
 abortEffDef : IrDef
@@ -161,7 +161,7 @@ ansDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -223,7 +223,7 @@ ansBetaDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansBetaClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansBetaClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -264,7 +264,7 @@ nonTailClause =
 nonTailCall : Ir
 nonTailCall =
   Synthetic.applyAllIr
-    (IrGlobal "Base.Effect.Core.handleCoreId")
+    (IrGlobal "Core.handleCoreId")
     [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, nonTailClause, IrGlobal "comp"]
 
 nonTailDef : IrDef
@@ -313,7 +313,7 @@ twoClauseDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, twoClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, twoClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -338,7 +338,7 @@ multiShotDef =
     0
     []
     (Just IrTyInt)
-    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, multiShotClause, IrGlobal "comp"])
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, multiShotClause, IrGlobal "comp"])
     False
     False
     Nothing
@@ -354,7 +354,7 @@ shapeProblems =
 namedClauseCall : Ir
 namedClauseCall =
   Synthetic.applyAllIr
-    (IrGlobal "Base.Effect.Core.handleCoreId")
+    (IrGlobal "Core.handleCoreId")
     [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, IrGlobal "clause", IrGlobal "comp"]
 
 namedClauseDefs : List IrDef
@@ -404,7 +404,7 @@ wrapperDef =
     5
     []
     Nothing
-    (IrLam [wrapKey, wrapName, wrapRetB, wrapOpHB, wrapCompB] (Just IrTyOpaque) (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrVar wrapKey, IrVar wrapName, IrInt 1, IrInt 2, IrVar wrapRetB, IrVar wrapOpHB, IrVar wrapCompB]))
+    (IrLam [wrapKey, wrapName, wrapRetB, wrapOpHB, wrapCompB] (Just IrTyOpaque) (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrVar wrapKey, IrVar wrapName, IrInt 1, IrInt 2, IrVar wrapRetB, IrVar wrapOpHB, IrVar wrapCompB]))
     False
     False
     Nothing

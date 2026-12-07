@@ -1,0 +1,19 @@
+import Base
+-- Nat 字面量模式与 `Succ` 构造子模式混用：模式矩阵按 Zero/Succ 视图消费字面量，
+-- 不把 100000 展开成构造子链。
+import Base.Data.Nat as Nat
+
+classify : Nat -> Int
+classify n =
+  case n of
+    100000 => 1
+    Succ k => 2
+    _ => 3
+
+clause : Nat -> Int
+clause 100000 = 10
+clause (Succ k) = 20
+clause _ = 30
+
+main : Int
+main = classify 100000 + classify 5 + classify 0 + clause 100000 + clause 5 + clause 0

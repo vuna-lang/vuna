@@ -4,14 +4,15 @@
 -- 本模块只做参数解析与包 / workspace 的来源编排。
 module Test.Cli where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Args
 import Vuna.Plugin.Err
 import Vuna.Plugin.Parse
 import Vuna.Plugin.Help
 import Test.Spec
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Base.Check
+import Vunac.Frontend.Packages.Pkg
 import Test.Runner
 import Vuna.Toolkit.SourceScan
 import Test.App.Suite

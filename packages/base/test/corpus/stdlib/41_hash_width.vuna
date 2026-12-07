@@ -1,3 +1,4 @@
+import Base
 -- stdlib：满位宽哈希辅助（popcount32）与 String 哈希不再截断到 1024 桶。
 import Base.Data.Bits as Bits
 import Base.Class.Hashable

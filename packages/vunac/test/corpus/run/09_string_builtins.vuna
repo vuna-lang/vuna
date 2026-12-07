@@ -1,0 +1,3 @@
+import Base
+main : Int
+main = strLength "hello" + strLength "!!"

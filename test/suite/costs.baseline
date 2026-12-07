@@ -94,7 +94,6 @@ cli/lint/21_pair_sugar	4
 cli/lint/22_nat_literal	6
 cli/pkg_err/43_module_not_exported	5
 cli/pkg_err/46_ambiguous_module	3
-cli/pkg_err/47_ambiguous_prelude	5
 cli/pkg_err/48_duplicate_import	1
 cli/pkg_err/51_type_not_exported	1
 cli/pkg_err/53_unknown_type	1
@@ -613,7 +612,6 @@ compiler/modules/109_facade_ctor_value	1612
 compiler/modules/10_explicit_exports	1229
 compiler/modules/110_ambiguous_value_app	661
 compiler/modules/111_overload_app_by_type	1271
-compiler/modules/113_no_implicit_prelude	725
 compiler/modules/11_abstract_type	1130
 compiler/modules/11_lower_import	1606
 compiler/modules/12_ctor_export	1608

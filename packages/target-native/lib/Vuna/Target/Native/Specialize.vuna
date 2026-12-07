@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Specialize where
 
+import Base
 -- 高阶参数特化：整程序 IR 在手里，调用点上函数实参**静态已知**（无自由变量的 lambda /
 -- 顶层函数 / 运行时叶子 / 已知定义的部分应用）时，克隆被调定义并把那个形参替换成已知
 -- 函数值，于是 `twice f x = f (f x)` / `foldl f` 里的 `f` 变成直调（不再每次按闭包 arity

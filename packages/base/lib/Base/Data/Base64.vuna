@@ -4,7 +4,7 @@
 -- 解码按索引扫描，不经过 `strUnpack` / 分组列表。
 module Base.Data.Base64 where
 
-import Vuna.Core
+import Core
 import Base.Data.Bits
 import Base.Data.Bool
 import Base.Data.Int

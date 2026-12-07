@@ -37,11 +37,12 @@
 -- 多根 workspace 未支持（workspace/symbol 用首个打开文档推断工作区根）。
 module Vuna.Lsp where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Lsp.Spec
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Toolkit.Index
 import Vuna.Json
 import Vuna.Json.Server
@@ -66,8 +67,8 @@ import Base.Effect.Stdin as EffStdin
 import Base.Class.Hashable
 import Base.Data.Nat as Nat
 import Obs as Obs
-import Vuna.Compiler.Elab.Driver
-import Vuna.Compiler.Elab.Term
+import Vunac.Elab.Driver
+import Vunac.Elab.Term
 
 -- ---------------------------------------------------------------
 -- 常量

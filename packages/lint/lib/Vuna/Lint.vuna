@@ -9,6 +9,7 @@
 -- `max-warnings`；2 表示用法错误、配置/读盘/解析/fixity 上下文错误。
 module Vuna.Lint where
 
+import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Result
@@ -22,11 +23,11 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Thread as Thread
 import Base.Thread.Par as Par
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.Hash
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Parser
+import Vunac.Base.Check
+import Vunac.Base.Hash
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Parser
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args

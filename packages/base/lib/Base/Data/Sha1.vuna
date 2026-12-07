@@ -3,7 +3,7 @@
 -- | 没有数值递归，因此不需要 fuel。
 module Base.Data.Sha1 where
 
-import Vuna.Core
+import Core
 import Base.Data.Bits
 import Base.Data.Int
 import Base.Data.List

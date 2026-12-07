@@ -1,10 +1,11 @@
--- | 插件发现：扫 `<exeDir>` → `$VUNA_EXEC_PATH` → `PATH` 上的 `vuna-*` 可执行文件，
--- 逐个用 `--vuna-describe` 取回命令表。
+-- | 插件发现：扫 `<exeDir>` 与 `$VUNA_EXEC_PATH` 上的 `vuna-*` 可执行文件与编译器
+-- `vunac`，逐个用 `--vuna-describe` 取回命令表。
 --
 -- 目录顺序即优先级；同名域只取第一个。候选二进制只按文件名筛选，不认识 describe 协议的
 -- 可执行文件会写不出元数据文件，被静默跳过（不是插件）。
 module Vuna.Cli.Discover where
 
+import Base
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Base.Data.List as List
@@ -59,7 +60,7 @@ discoverIn dirs =
 
 -- | 内部：搜索目录顺序——可执行文件所在目录优先，其次 `VUNA_EXEC_PATH`。
 --
--- 不扫 `PATH`：那里可能挂着别的 `vuna-*` 工具（`vuna-seed` / `vuna-compiler`），
+-- 不扫 `PATH`：那里可能挂着别的 `vuna-*` 工具（`vunac-seed` / `vunac`），
 -- 它们不是插件；nix profile 与 systemPackages 会把同包的二进制装进同一个 bin 目录，
 -- 因此“插件与 entry 相邻”这条规则已经覆盖常规安装方式。
 searchDirs : String -> String -> List String
@@ -108,18 +109,19 @@ scanDir dir =
     else
       pure []
 
--- | 内部：文件名 → 候选；只认 `vuna-<domain>`（无点、不是 `vuna` 自身）。
+-- | 内部：文件名 → 候选；认 `vuna-<domain>`（无点、不是 `vuna` 自身）与编译器 `vunac`。
 candidateOf : String -> String -> Maybe (String, String)
 candidateOf dir name =
   if pluginName name then Just (domainOf name, appendPath dir name) else Nothing
 
 -- | 内部：是否是插件可执行文件名。
 pluginName : String -> Bool
-pluginName name = startsWith "vuna-" name && name /= "vuna" && not (contains "." name)
+pluginName name =
+  (startsWith "vuna-" name && name /= "vuna" && not (contains "." name)) || name == "vunac"
 
--- | 内部：`vuna-<domain>` → `<domain>`。
+-- | 内部：`vuna-<domain>` → `<domain>`；`vunac` 是编译器插件，域为 `compiler`。
 domainOf : String -> String
-domainOf name = substring 5 (byteLength name - 5) name
+domainOf name = if name == "vunac" then "compiler" else substring 5 (byteLength name - 5) name
 
 -- | 内部：目录 + 文件名（`dir` 为 `.` 或 `/` 时也要拼对）。
 appendPath : String -> String -> String

@@ -39,21 +39,21 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 | --- | --- |
 | `packages/cli/`（工具链）/ `docs`/`nix` | 相关 family + `vuna check --lib --app .` |
 | `packages/base/`（含效应 monad、`dbg!`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vuna check --lib --app .` |
-| `packages/compiler/`（语法 / 类型 / 精化 / 擦除） | 相关 family + `vuna check --lib --app .`；合并前 `checks.seed-selfhost` |
+| `packages/vunac/`（语法 / 类型 / 精化 / 擦除） | 相关 family + `vuna check --lib --app .`；合并前 `checks.seed-selfhost` |
 | codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | CLI（`run`/`test`/REPL/LSP） | `--only steps_native` 下的 `14_cli` / `42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` + `corpus/lsp/smoke.sh` |
 
 ## 硬门禁（改到相关面时必须确认）
 
 - **seed 自举与轮换**：改 seed 闭包后先确认「旧种子能编译新源码」——本地
-  `nix build .#vuna-ocaml-seed` / `nix build .#vuna-native-compiler`；要用的新语法先以旧语法落地
+  `nix build .#vunac-ocaml-seed` / `nix build .#vunac-native`；要用的新语法先以旧语法落地
   → 轮换两个种子 → 再用新语法。改动 seed 闭包的 PR 必须在同一 PR 内轮换
   `seed-ocaml/` 与 `seed-native/`。
 - **隐藏效果守卫**：`sh checks/lib/eff-boundary.sh`（基线 `checks/data/eff-boundary.allowlist` 为空，
   只允许减少、不允许新增）；编译器/工具链不得用 `runPure` 在纯签名里隐藏 Eff 执行。
 - **格式化**：`vuna fmt --check <PATH>`；省略 PATH 时扫 workspace 各包 `lib/app/test`
   （`test/corpus/` 夹具跳过）。
-- **层方向**：`packages/compiler/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check --lib --app .` 时强制（越层报
+- **层方向**：`packages/vunac/vuna.toml` 的 `[layers]` 由 loader 在 `vuna check --lib --app .` 时强制（越层报
   `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
 - **TCB 边界**：`seed-ocaml/` 只含 compiler 包入口闭包；工具链（整个 `packages/cli/`）不进 seed，
   黑名单见 `nix/seed/forbidden.txt`。

@@ -5,7 +5,7 @@
 -- 目标带运行时索引（如 `Fin n` 的界）时同样用具名函数，因为类方法没有位置接收这个界。
 module Base.Class.Convert where
 
-import Vuna.Core
+import Core
 import Base.Data.Maybe
 
 -- | 全函数、无损转换：实例必须总能返回且不丢信息。

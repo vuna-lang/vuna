@@ -13,13 +13,14 @@
 -- 文档里并列，投影也平铺一层，顺序与输出一致。
 module Test.App.Expect where
 
+import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.Diagnostic
-import Vuna.Compiler.Base.Loc
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Base.Loc
 import Vuna.Json
 
 -- | 一条比较结果。runner 把它翻译成自己的 `Assertion`；本模块不定义断言记录，

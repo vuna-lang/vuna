@@ -1,42 +1,42 @@
 open Vuna_runtime
 # 269 "Base/Data/String.vuna"
-let v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String = (Vuna_dCore.C_Eq_Eq ((fun x y -> (x = y)), (fun x y -> (x <> y))))
+let v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String = (Core.C_Eq_Eq ((fun x y -> (x = y)), (fun x y -> (x <> y))))
 
 # 273 "Base/Data/String.vuna"
-let v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_String = (Vuna_dCore.C_Ord_Ord ((fun x y -> (x < y)), (fun x y -> (x <= y)), (fun x y -> (x > y)), (fun x y -> (x >= y))))
+let v_Ord_ua2c7c5ae522c2e5b_uCore_x36_46_x36_String = (Core.C_Ord_Ord ((fun x y -> (x < y)), (fun x y -> (x <= y)), (fun x y -> (x > y)), (fun x y -> (x >= y))))
 
 # 280 "Base/Data/String.vuna"
-let v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_String = (B_dClass_dHashable.C_Hashable_Hashable ((fun s -> (B_dClass_dHashable.v_hashStr s))))
+let v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String = (B_dClass_dHashable.C_Hashable_Hashable ((fun s -> (B_dClass_dHashable.v_hashStr s))))
 
 # 283 "Base/Data/String.vuna"
-let v_Semigroup_u21c0490139bd4559_uVuna_x36_46_x36_Core_x36_46_x36_String = (B_dClass_dMonoid.C_Semigroup_Semigroup ((fun x y -> (x ^ y))))
+let v_Semigroup_u21c0490139bd4559_uCore_x36_46_x36_String = (B_dClass_dMonoid.C_Semigroup_Semigroup ((fun x y -> (x ^ y))))
 
 # 286 "Base/Data/String.vuna"
-let v_Monoid_ud4aafb6b5f0fb215_uVuna_x36_46_x36_Core_x36_46_x36_String = (B_dClass_dMonoid.C_Monoid_Monoid (""))
+let v_Monoid_ud4aafb6b5f0fb215_uCore_x36_46_x36_String = (B_dClass_dMonoid.C_Monoid_Monoid (""))
 
 # 23 "Base/Data/String.vuna"
 let v_byteLength = (fun (s : string) -> (bi_natFromInt (String.length s)))
 
 # 39 "Base/Data/String.vuna"
-let rec v_splitChars = (fun (s : string) (i : int) (n : int) (fuel : int) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then (B_dData_dList.v_reverse acc) else (if (i >= n) then (B_dData_dList.v_reverse acc) else (((((v_splitChars s) (i + 1)) n) (fuel - 1)) (Vuna_dCore.C_List__x58__x58_ ((((dtp_substring i) 1) s), acc))))))
+let rec v_splitChars = (fun (s : string) (i : int) (n : int) (fuel : int) (acc : string Core.t_List) -> (if (fuel <= 0) then (B_dData_dList.v_reverse acc) else (if (i >= n) then (B_dData_dList.v_reverse acc) else (((((v_splitChars s) (i + 1)) n) (fuel - 1)) (Core.C_List__x58__x58_ ((((dtp_substring i) 1) s), acc))))))
 
 # 67 "Base/Data/String.vuna"
-let[@tail_mod_cons] rec v__uinterleave = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__1 with
-  | Vuna_dCore.C_List_Nil -> (Vuna_dCore.C_List__x58__x58_ (dtb__0, Vuna_dCore.C_List_Nil))
-  | _ -> (Vuna_dCore.C_List__x58__x58_ (dtb__0, (Vuna_dCore.C_List__x58__x58_ (mc0, ((v__uinterleave mc0) dtb__1)))))
+let[@tail_mod_cons] rec v__uinterleave = (fun (mc0 : string) (mc1 : string Core.t_List) -> (match mc1 with
+  | Core.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__1 with
+  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__0, Core.C_List_Nil))
+  | _ -> (Core.C_List__x58__x58_ (dtb__0, (Core.C_List__x58__x58_ (mc0, ((v__uinterleave mc0) dtb__1)))))
 )
-  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
+  | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 63 "Base/Data/String.vuna"
-let v_join = (fun (sep : string) (xs : string Vuna_dCore.t_List) -> (Vuna_dCore.dtp_concatMany ((v__uinterleave sep) xs)))
+let v_join = (fun (sep : string) (xs : string Core.t_List) -> (Core.dtp_concatMany ((v__uinterleave sep) xs)))
 
 # 77 "Base/Data/String.vuna"
-let v_unlines = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
-  | Vuna_dCore.C_List_Nil -> ""
-  | _ -> (Vuna_dCore.dtp_concatMany ((B_dData_dList.v_map (fun (x : string) -> (((Vuna_dCore.v_interp Vuna_dCore.v_Interp_u3c3051b2959760c5_uVuna_x36_46_x36_Core_x36_46_x36_String) (Obj.magic x)) ^ "\n"))) mc0))
+let v_unlines = (fun (mc0 : string Core.t_List) -> (match mc0 with
+  | Core.C_List_Nil -> ""
+  | _ -> (Core.dtp_concatMany ((B_dData_dList.v_map (fun (x : string) -> (((Core.v_interp Core.v_Interp_ucb964ee77653e38e_uCore_x36_46_x36_String) (Obj.magic x)) ^ "\n"))) mc0))
 ))
 
 # 147 "Base/Data/String.vuna"
@@ -46,10 +46,10 @@ let rec v_sameBytes = (fun (off : int) (pat : string) (text : string) (i : int) 
 let v__usepAt = (fun (sep : string) (text : string) (i : int) (n : int) (ls : int) -> (if ((i + ls) <= n) then ((((((v_sameBytes i) sep) text) 0) ls) ls) else false))
 
 # 47 "Base/Data/String.vuna"
-let rec v_splitSep = (fun (sep : string) (text : string) (start : int) (i : int) (n : int) (ls : int) (fuel : int) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then (B_dData_dList.v_reverse (Vuna_dCore.C_List__x58__x58_ ((((dtp_substring start) (n - start)) text), acc))) else (if (i >= n) then (B_dData_dList.v_reverse (Vuna_dCore.C_List__x58__x58_ ((((dtp_substring start) (n - start)) text), acc))) else (if (((((v__usepAt sep) text) i) n) ls) then ((((((((v_splitSep sep) text) (i + ls)) (i + ls)) n) ls) (fuel - 1)) (Vuna_dCore.C_List__x58__x58_ ((((dtp_substring start) (i - start)) text), acc))) else ((((((((v_splitSep sep) text) start) (i + 1)) n) ls) (fuel - 1)) acc)))))
+let rec v_splitSep = (fun (sep : string) (text : string) (start : int) (i : int) (n : int) (ls : int) (fuel : int) (acc : string Core.t_List) -> (if (fuel <= 0) then (B_dData_dList.v_reverse (Core.C_List__x58__x58_ ((((dtp_substring start) (n - start)) text), acc))) else (if (i >= n) then (B_dData_dList.v_reverse (Core.C_List__x58__x58_ ((((dtp_substring start) (n - start)) text), acc))) else (if (((((v__usepAt sep) text) i) n) ls) then ((((((((v_splitSep sep) text) (i + ls)) (i + ls)) n) ls) (fuel - 1)) (Core.C_List__x58__x58_ ((((dtp_substring start) (i - start)) text), acc))) else ((((((((v_splitSep sep) text) start) (i + 1)) n) ls) (fuel - 1)) acc)))))
 
 # 28 "Base/Data/String.vuna"
-let v_split = (fun (sep : string) (text : string) -> (let lt = (String.length text) in (let ls = (String.length sep) in (if (ls = 0) then (((((v_splitChars text) 0) lt) ((2 * lt) + 2)) Vuna_dCore.C_List_Nil) else ((((((((v_splitSep sep) text) 0) 0) lt) ls) (((2 * lt) + ls) + 2)) Vuna_dCore.C_List_Nil)))))
+let v_split = (fun (sep : string) (text : string) -> (let lt = (String.length text) in (let ls = (String.length sep) in (if (ls = 0) then (((((v_splitChars text) 0) lt) ((2 * lt) + 2)) Core.C_List_Nil) else ((((((((v_splitSep sep) text) 0) 0) lt) ls) (((2 * lt) + ls) + 2)) Core.C_List_Nil)))))
 
 # 73 "Base/Data/String.vuna"
 let v_lines = (fun (s : string) -> ((v_split "\n") s))

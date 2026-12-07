@@ -1,3 +1,4 @@
+import Base
 -- 数值转换策略：clamp / 饱和 / 截断 / 可失败，以及十进制解析。
 -- 边界（NaN、±inf、超界）只用 floatToIntSat / floatToIntMaybe，避免 wasm 的 trunc trap。
 import Base.Data.Nat as Nat

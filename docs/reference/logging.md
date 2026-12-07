@@ -41,7 +41,7 @@ log! "level" msg
 
 `scope` 在**展开期烘入**，运行时不再拼模块名：
 
-- 模块文件取**模块名**（如 `Vuna.Compiler.Driver.Dt.Check`）；
+- 模块文件取**模块名**（如 `Vunac.Driver.Dt.Check`）；
 - 入口文件取**文件名**（basename 去掉 `.vuna`，如 `app/Main.vuna` → `Main`；取不到时退回包名）。
 
 门控在 `if` 的条件里，所以关闭或 scope 被过滤时 `msg` 的构造（字符串拼接、`show` 等）
@@ -75,7 +75,7 @@ log! "level" msg
 
 | 模式形态 | 匹配 |
 | --- | --- |
-| 不含 `*` / `?` 且不含 `.` | **原始前缀**：`Vuna` 命中 `Vuna.Compiler`，也命中 `VunaX` |
+| 不含 `*` / `?` 且不含 `.` | **原始前缀**：`Vuna` 命中 `Vunac`，也命中 `VunaX` |
 | 含 `.` 且不含通配符 | **点边界前缀**：`Lib.A` 命中 `Lib.A` 与 `Lib.A.B`，不命中 `Lib.AB` |
 | 含 `*` / `?` | glob：`*` 匹配任意长度（含空），`?` 匹配单个字符 |
 | `!pat` | 否定：`pat` 按上面三条匹配后**排除** |
@@ -84,8 +84,8 @@ log! "level" msg
 再减去任一否定模式的命中。例：
 
 ```console
-VUNA_LOG_SCOPE='Vuna.Compiler,!Vuna.Compiler.Elab'   # compiler 全部，但排除 Elab 子树
-VUNA_LOG_SCOPE='!Vuna.Compiler'                     # 全开，只排除 compiler
+VUNA_LOG_SCOPE='Vunac,!Vunac.Elab'   # compiler 全部，但排除 Elab 子树
+VUNA_LOG_SCOPE='!Vunac'                     # 全开，只排除 compiler
 VUNA_LOG_SCOPE='Vuna.*.Dt,Main'                     # glob + 点边界前缀
 ```
 

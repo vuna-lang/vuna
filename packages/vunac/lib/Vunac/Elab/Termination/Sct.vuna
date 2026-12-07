@@ -1,0 +1,1211 @@
+module Vunac.Elab.Termination.Sct where
+
+import Base
+-- Vunac.Elab.Termination.Sct：终止性判据的 SCT 引擎与兜底判据——
+-- 参数级 size-change 图、传递闭包、幂等图严格边判定（SCT 定理），以及 fuel 线程与
+-- 有界升序计数器。
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog
+import Vunac.Base.CompilerObs
+import Base.Data.List as List
+import Base.Container.HashMap as HashMap
+import Vunac.Frontend.Ast
+import Vunac.Frontend.AstWalk
+import Vunac.Frontend.Name
+import Vunac.Elab.Termination.Measure
+import Vunac.Elab.Termination.Visit
+import Vunac.Frontend.AstWeight
+
+record ScEdge where
+  edgeFrom : Int
+  edgeTo : Int
+  scStrictEdge : Bool
+
+scIsStrict : Int -> Bool
+scIsStrict m = m /= 0
+
+maxBaseOf : List (String, Int, Int, List Int) -> Int
+maxBaseOf [] = 0
+maxBaseOf ((n, base, depth, path) :: rest) = maxInt base (maxBaseOf rest)
+
+insertEdge : ScEdge -> List ScEdge -> List ScEdge
+insertEdge e [] = [e]
+insertEdge e (x :: rest) =
+  if e.edgeFrom < x.edgeFrom then
+    e :: x :: rest
+  else if e.edgeFrom == x.edgeFrom then
+    if e.edgeTo <= x.edgeTo then e :: x :: rest else x :: insertEdge e rest
+  else
+    x :: insertEdge e rest
+
+sortEdges : List ScEdge -> List ScEdge
+sortEdges [] = []
+sortEdges (e :: rest) = insertEdge e (sortEdges rest)
+
+mergeStrict : ScEdge -> ScEdge -> ScEdge
+mergeStrict a b = ScEdge a.edgeFrom a.edgeTo (if a.scStrictEdge then True else b.scStrictEdge)
+
+compactEdges : List ScEdge -> List ScEdge
+compactEdges [] = []
+compactEdges (e :: rest) =
+  case rest of
+    [] => [e]
+    x :: xs =>
+      if e.edgeFrom == x.edgeFrom then
+        if e.edgeTo == x.edgeTo then mergeStrict e x :: compactEdges xs else e :: compactEdges rest
+      else
+        e :: compactEdges rest
+
+canonEdges : List ScEdge -> List ScEdge
+canonEdges edges = compactEdges (sortEdges edges)
+
+edgesEqCanon : List ScEdge -> List ScEdge -> Bool
+edgesEqCanon [] [] = True
+edgesEqCanon (x :: xs) (y :: ys) =
+  if x.edgeFrom == y.edgeFrom then
+    if x.edgeTo == y.edgeTo then
+      if x.scStrictEdge == y.scStrictEdge then edgesEqCanon xs ys else False
+    else
+      False
+  else
+    False
+edgesEqCanon (x :: xs) [] = False
+edgesEqCanon [] (y :: ys) = False
+
+edgesEq : List ScEdge -> List ScEdge -> Bool
+edgesEq a b = edgesEqCanon (canonEdges a) (canonEdges b)
+
+combineWith : ScEdge -> List ScEdge -> List ScEdge
+combineWith e [] = []
+combineWith e (x :: rest) =
+  if e.edgeTo == x.edgeFrom then
+    ScEdge e.edgeFrom x.edgeTo (if e.scStrictEdge then True else x.scStrictEdge)
+      :: combineWith e rest
+  else
+    combineWith e rest
+
+composeGo : List ScEdge -> List ScEdge -> List ScEdge
+composeGo [] g2 = []
+composeGo (e :: rest) g2 = append (combineWith e g2) (composeGo rest g2)
+
+composeEdges : List ScEdge -> List ScEdge -> List ScEdge
+composeEdges g1 g2 = canonEdges (composeGo g1 g2)
+
+hasStrict : List ScEdge -> Bool
+hasStrict [] = False
+hasStrict (e :: rest) = e.scStrictEdge || hasStrict rest
+
+graphIdempotent : List ScEdge -> Bool
+graphIdempotent edges = edgesEq (composeEdges edges edges) edges
+
+-- `closureLoop` 收敛后，表是传递闭包的超集：非幂等图还会在闭包里继续合成，所以
+-- 只在幂等图上要求严格边（SCT 定理）。未收敛的闭包不进这里判定。
+graphOK : List ScEdge -> Bool
+graphOK edges = if graphIdempotent edges then hasStrict edges else True
+
+graphsOK : List (List ScEdge) -> Bool
+graphsOK [] = True
+graphsOK (g :: rest) = graphOK g && graphsOK rest
+
+-- ---------------------------------------------------------------
+-- 表：caller -> (callee -> 图集合)
+-- ---------------------------------------------------------------
+-- 原先是扁平的 `List ((String, String), List (List ScEdge))`：每次读表线性扫过全部
+-- pair（按函数名比较）。闭包一轮对每个 (f,g) 的每张图 × 每个 (g,h) 的每张图都要查一次
+-- 表，54 个函数的 SCC 上是 10^6 量级的查表 —— 两层 HashMap 把查表降到 O(1)。
+tableGraphCap : Int
+tableGraphCap = 512
+
+tableLookup : String -> String -> HashMap String (HashMap String (List (List ScEdge))) -> Maybe (List (List ScEdge))
+tableLookup f g tbl =
+  case HashMap.lookup f tbl of
+    Nothing => Nothing
+    Just inner => HashMap.lookup g inner
+
+tableInsertPair : String -> String -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge)))
+tableInsertPair f g gs tbl =
+  let
+    inner =
+      case HashMap.lookup f tbl of
+        Nothing => HashMap.fromList []
+        Just m => m
+  in HashMap.insert f (HashMap.insert g gs inner) tbl
+
+graphListHas : List ScEdge -> List (List ScEdge) -> Bool
+graphListHas g [] = False
+graphListHas g (x :: rest) = edgesEq g x || graphListHas g rest
+
+graphListSubset : List (List ScEdge) -> List (List ScEdge) -> Bool
+graphListSubset [] b = True
+graphListSubset (g :: rest) b = graphListHas g b && graphListSubset rest b
+
+tableAddPair : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge)))
+tableAddPair f g edges tbl =
+  let
+    gs =
+      case tableLookup f g tbl of
+        Nothing => []
+        Just xs => xs
+  in tableInsertPair f g (edges :: gs) tbl
+
+tableAdd : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+tableAdd f g edges table =
+  case tableLookup f g table of
+    Nothing => (tableAddPair f g edges table, True)
+    Just gs =>
+      if graphListHas edges gs then
+        (table, True)
+      else if length gs >= tableGraphCap then
+        (table, False)
+      else
+        (tableAddPair f g edges table, True)
+
+-- | 表里的所有 (caller, callee, 图集合) 条目（顺序由 HashMap 决定，确定）。
+tableEntries : HashMap String (HashMap String (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
+tableEntries tbl = tableEntriesGo (HashMap.toList tbl)
+
+tableEntriesGo : List (String, HashMap String (List (List ScEdge))) -> List ((String, String), List (List ScEdge))
+tableEntriesGo [] = []
+tableEntriesGo ((f, inner) :: rest) =
+  append (innerEntries f (HashMap.toList inner)) (tableEntriesGo rest)
+
+innerEntries : String -> List (String, List (List ScEdge)) -> List ((String, String), List (List ScEdge))
+innerEntries f [] = []
+innerEntries f ((g, gs) :: xs) = ((f, g), gs) :: innerEntries f xs
+
+tableSize : HashMap String (HashMap String (List (List ScEdge))) -> Int
+tableSize tbl = foldl (\n, p => n + length (secondOf p)) 0 (tableEntries tbl)
+
+-- ---------------------------------------------------------------
+-- 传递闭包（每轮：对表中每张图 a:(f,g) 与每张图 b:(g,h) 合成加入 (f,h)）
+-- ---------------------------------------------------------------
+-- `(h, hs)` 是右图的条目：合成落到 `(f, h)`，不是 `(f, g)`。
+closureStepHs : String -> List ScEdge -> List (String, List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepHs f a [] acc = (acc, True)
+closureStepHs f a ((h, bs) :: rest) acc =
+  case closureStepHsGraphs f h a bs acc of
+    (acc2, True) => closureStepHs f a rest acc2
+    (acc2, False) => (acc2, False)
+
+closureStepHsGraphs : String -> String -> List ScEdge -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepHsGraphs f h a [] acc = (acc, True)
+closureStepHsGraphs f h a (b :: bs) acc =
+  case tableAdd f h (composeEdges a b) acc of
+    (acc2, True) => closureStepHsGraphs f h a bs acc2
+    (acc2, False) => (acc2, False)
+
+closureStepOne : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepOne f g a table acc =
+  case HashMap.lookup g table of
+    Nothing => (acc, True)
+    Just inner => closureStepHs f a (HashMap.toList inner) acc
+
+closureStepGraphs : String -> String -> List (List ScEdge) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepGraphs f g [] table acc = (acc, True)
+closureStepGraphs f g (a :: arest) table acc =
+  case closureStepOne f g a table acc of
+    (acc2, True) => closureStepGraphs f g arest table acc2
+    (acc2, False) => (acc2, False)
+
+closureStepGo : List ((String, String), List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStepGo [] table acc = (acc, True)
+closureStepGo (((f, g), gs) :: rest) table acc =
+  case closureStepGraphs f g gs table acc of
+    (acc2, True) => closureStepGo rest table acc2
+    (acc2, False) => (acc2, False)
+
+closureStep : HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+closureStep table = closureStepGo (tableEntries table) table table
+
+-- 收敛判据与扁平版一致：**pair 数**不再长 && a ⊆ b。不要改成「图总数不变」——
+-- 那会多跑几轮、把幂等但没有严格边的图也并进闭包，判定结果随之变化。
+tableSame : HashMap String (HashMap String (List (List ScEdge))) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool
+tableSame a b = length (tableEntries a) == length (tableEntries b) && tableSubset (tableEntries a) b
+
+tableSubset : List ((String, String), List (List ScEdge)) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool
+tableSubset [] b = True
+tableSubset (((f, g), gs) :: rest) b =
+  case tableLookup f g b of
+    Nothing => False
+    Just gs2 => graphListSubset gs gs2 && tableSubset rest b
+
+closureLoop : HashMap String (HashMap String (List (List ScEdge))) -> Int -> (HashMap String (HashMap String (List (List ScEdge))), Bool, Int)
+closureLoop table fuel =
+  if fuel <= 0 then
+    (table, False, fuel)
+  else
+    case closureStep table of
+      (table2, True) => if tableSame table table2 then (table2, True, fuel) else closureLoop table2 (fuel - 1)
+      (table2, False) => (table2, False, fuel)
+
+-- ---------------------------------------------------------------
+-- 从调用点构造图
+-- ---------------------------------------------------------------
+
+-- 实参依赖的 caller 形参位：关系证不出时用它决定落哪些弱边。只按真实依赖落边，
+-- 否则 `f x y = f x (y - 1)` 会凭空得到 0→1 / 1→0 的弱环，把正常程序判失败。
+argBases : List (String, Int, Int, List Int) -> Expr -> List Int
+argBases sizes e = dedupBases (argBasesGo sizes [] e)
+
+basesUpToGo : Int -> List Int -> List Int
+basesUpToGo i acc = if i <= 0 then 0 :: acc else basesUpToGo (i - 1) (i :: acc)
+
+basesUpTo : Int -> List Int
+basesUpTo n = if n < 0 then [] else basesUpToGo n []
+
+hasBase : Int -> List Int -> Bool
+hasBase i [] = False
+hasBase i (x :: rest) = i == x || hasBase i rest
+
+dedupBases : List Int -> List Int
+dedupBases [] = []
+dedupBases (x :: rest) = if hasBase x rest then dedupBases rest else x :: dedupBases rest
+
+bindingPatBinders : Binding -> List String
+bindingPatBinders b = patBinders b.bindPat
+
+argBasesGo : List (String, Int, Int, List Int) -> List String -> Expr -> List Int
+argBasesGo sizes locals e = argBasesGoF (exprBudget 32 e) sizes locals e
+
+argBasesGoF : Int -> List (String, Int, Int, List Int) -> List String -> Expr -> List Int
+argBasesGoF fuel sizes locals e =
+  if fuel <= 0 then
+    []
+  else
+    case e of
+      EVar n _sp =>
+        case sizeOfVarStrict n sizes of
+          Just (base, _, _) => [base]
+          Nothing => if memName n locals then basesUpTo (maxBaseOf sizes) else []
+      ELam ns body _sp => argBasesGoF (fuel - 1) sizes (append (map firstOf ns) locals) body
+      EApp fn args _sp => append (argBasesGoF (fuel - 1) sizes locals fn) (argBasesArgsF (fuel - 1) sizes locals args)
+      EPi _n _implicit _qty dom cod _sp => append (argBasesGoF (fuel - 1) sizes locals dom) (argBasesGoF (fuel - 1) sizes locals cod)
+      ELet binds body _rec_ _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
+      ECase scrut alts _sp => append (argBasesGoF (fuel - 1) sizes locals scrut) (argBasesAltsF (fuel - 1) sizes locals alts)
+      EIf c t el _sp => append (argBasesGoF (fuel - 1) sizes locals c) (append (argBasesGoF (fuel - 1) sizes locals t) (argBasesGoF (fuel - 1) sizes locals el))
+      EField base _f _sp => argBasesGoF (fuel - 1) sizes locals base
+      ERecord _rn fields _sp => argBasesFieldsF (fuel - 1) sizes locals fields
+      ERecUpdate base fields _sp => append (argBasesGoF (fuel - 1) sizes locals base) (argBasesFieldsF (fuel - 1) sizes locals fields)
+      EDo stmts _sp => argBasesStmtsF (fuel - 1) sizes locals stmts
+      EInterp parts _sp => argBasesPartsF (fuel - 1) sizes locals parts
+      -- 字面量叶子不携带尺寸 base。
+      EInt _ _ => []
+      EStr _ _ => []
+      EFloat _ _ => []
+
+argBasesArgsF : Int -> List (String, Int, Int, List Int) -> List String -> List Expr -> List Int
+argBasesArgsF fuel sizes locals [] = []
+argBasesArgsF fuel sizes locals (a :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append (argBasesGoF (fuel - 1) sizes locals a) (argBasesArgsF (fuel - 1) sizes locals rest)
+
+argBasesFieldsF : Int -> List (String, Int, Int, List Int) -> List String -> List (String, Expr) -> List Int
+argBasesFieldsF fuel sizes locals [] = []
+argBasesFieldsF fuel sizes locals ((fn, fe) :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append (argBasesGoF (fuel - 1) sizes locals fe) (argBasesFieldsF (fuel - 1) sizes locals rest)
+
+argBasesBindsF : Int -> List (String, Int, Int, List Int) -> List String -> List Binding -> List Int
+argBasesBindsF fuel sizes locals [] = []
+argBasesBindsF fuel sizes locals (b :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append
+      (argBasesBindingF (fuel - 1) sizes locals b)
+      (argBasesBindsF (fuel - 1) sizes locals rest)
+
+argBasesBindingF : Int -> List (String, Int, Int, List Int) -> List String -> Binding -> List Int
+argBasesBindingF fuel sizes locals b =
+  if fuel <= 0 then
+    []
+  else
+    let
+      value =
+        case b.bindValue of
+          BVal e => argBasesGoF (fuel - 1) sizes locals e
+          BClauses cs => argBasesClausesF (fuel - 1) sizes locals cs
+    in case b.bindSig of
+      Just sig => append value (append (argBasesExprsF (fuel - 1) sizes locals sig.sigCtx) (argBasesGoF (fuel - 1) sizes locals sig.sigType))
+      Nothing => value
+
+-- | 表达式列表的 arg-bases 收集。
+argBasesExprsF : Int -> List (String, Int, Int, List Int) -> List String -> List Expr -> List Int
+argBasesExprsF fuel sizes locals [] = []
+argBasesExprsF fuel sizes locals (e :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append (argBasesGoF (fuel - 1) sizes locals e) (argBasesExprsF (fuel - 1) sizes locals rest)
+
+argBasesAltsF : Int -> List (String, Int, Int, List Int) -> List String -> List Alt -> List Int
+argBasesAltsF fuel sizes locals [] = []
+argBasesAltsF fuel sizes locals (a :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append
+      (argBasesGoF (fuel - 1) sizes (append (patBinders a.altPat) locals) a.altBody)
+      (argBasesAltsF (fuel - 1) sizes locals rest)
+
+argBasesClausesF : Int -> List (String, Int, Int, List Int) -> List String -> List LocalClause -> List Int
+argBasesClausesF fuel sizes locals [] = []
+argBasesClausesF fuel sizes locals (c :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    append
+      (argBasesGoF (fuel - 1) sizes (append (concatMap patBinders c.lcPats) locals) c.lcBody)
+      (argBasesClausesF (fuel - 1) sizes locals rest)
+
+argBasesStmtsF : Int -> List (String, Int, Int, List Int) -> List String -> List DoStmt -> List Int
+argBasesStmtsF fuel sizes locals [] = []
+argBasesStmtsF fuel sizes locals (s :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    case s of
+      DBind pat e _sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes (append (patBinders pat) locals) rest)
+      DExpr e _sp => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesStmtsF (fuel - 1) sizes locals rest)
+      DLet binds _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesStmtsF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) rest)
+
+argBasesPartsF : Int -> List (String, Int, Int, List Int) -> List String -> List InterpPart -> List Int
+argBasesPartsF fuel sizes locals [] = []
+argBasesPartsF fuel sizes locals (p :: rest) =
+  if fuel <= 0 then
+    []
+  else
+    case p of
+      IPText _t => argBasesPartsF (fuel - 1) sizes locals rest
+      IPHole e => append (argBasesGoF (fuel - 1) sizes locals e) (argBasesPartsF (fuel - 1) sizes locals rest)
+
+-- 盲站点（callee 以值传递 / 遍历预算耗尽）：caller 全形参位 × callee arity 全弱边。
+blindEdgesJ : Int -> Int -> List ScEdge
+blindEdgesJ arity i =
+  if arity <= 0 then [] else ScEdge i (arity - 1) False :: blindEdgesJ (arity - 1) i
+
+blindEdgesI : Int -> Int -> List ScEdge
+blindEdgesI i arity =
+  if i <= 0 then
+    if i == 0 then blindEdgesJ arity 0 else []
+  else
+    append (blindEdgesJ arity i) (blindEdgesI (i - 1) arity)
+
+blindEdges : HashMap String (List (List Pat, Expr)) -> Site -> List ScEdge
+blindEdges defTbl s =
+  blindEdgesI
+    (defArity (clausesOfDefTbl s.siteCaller defTbl) - 1)
+    (defArity (clausesOfDefTbl s.siteCallee defTbl))
+
+siteEdgeAt : Int -> Int -> List Int -> Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> List ScEdge
+siteEdgeAt i j deps s ctors projs facts =
+  case nthExpr s.siteArgs j of
+    Nothing => []
+    Just a =>
+      case relOfArg i a s.siteSizes ctors projs s.siteCaller facts s.siteRegion of
+        Just m => [ScEdge i j (scIsStrict m)]
+        -- 关系证不出：按实参真实依赖落弱边，让调用仍留在图上（弱环不能消失）。
+        Nothing => if hasBase i deps then [ScEdge i j False] else []
+
+nthDeps : List (List Int) -> Int -> List Int
+nthDeps [] i = []
+nthDeps (d :: rest) i = if i <= 0 then d else nthDeps rest (i - 1)
+
+siteEdgesJ : Int -> Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> List ScEdge
+siteEdgesJ i count deps s ctors projs facts =
+  if count <= 0 then
+    []
+  else
+    append
+      (siteEdgeAt i (count - 1) (nthDeps deps (count - 1)) s ctors projs facts)
+      (siteEdgesJ i (count - 1) deps s ctors projs facts)
+
+siteEdgesI : Int -> List (List Int) -> Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> List ScEdge
+siteEdgesI i deps s ctors projs facts =
+  if i <= 0 then
+    siteEdgesJ 0 (length s.siteArgs) deps s ctors projs facts
+  else
+    append
+      (siteEdgesJ i (length s.siteArgs) deps s ctors projs facts)
+      (siteEdgesI (i - 1) deps s ctors projs facts)
+
+siteEdgesOf : HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Site -> List ScEdge
+siteEdgesOf defTbl ctors projs facts s =
+  if s.siteBlind then
+    blindEdges defTbl s
+  else
+    siteEdgesI (maxBaseOf s.siteSizes) (map (argBases s.siteSizes) s.siteArgs) s ctors projs facts
+
+initialTable : HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+initialTable defTbl sites ctors projs facts =
+  initialTableGo defTbl sites ctors projs facts (HashMap.fromList []) True
+
+initialTableGo : HashMap String (List (List Pat, Expr)) -> List Site -> List String -> List (String, List Int) -> HashMap String (List Int) -> HashMap String (HashMap String (List (List ScEdge))) -> Bool -> (HashMap String (HashMap String (List (List ScEdge))), Bool)
+initialTableGo defTbl [] ctors projs facts acc ok = (acc, ok)
+initialTableGo defTbl (s :: rest) ctors projs facts acc ok =
+  if ok then
+    case tableAdd s.siteCaller s.siteCallee (siteEdgesOf defTbl ctors projs facts s) acc of
+      (acc2, ok2) => initialTableGo defTbl rest ctors projs facts acc2 ok2
+  else
+    (acc, False)
+
+-- ---------------------------------------------------------------
+-- 判定
+-- ---------------------------------------------------------------
+-- 闭包迭代上限：每轮把路径长度翻倍，实际上限来自 `tableGraphCap`（每对函数的图数）。
+sctClosureFuel : Int
+sctClosureFuel = 240
+
+-- 幂等图的起点必然等于终点（幂等即自合成），所以只检查 `f == g` 的配对。
+sctCheckTable : HashMap String (HashMap String (List (List ScEdge))) -> Bool
+sctCheckTable tbl = sctCheckEntries (tableEntries tbl)
+
+sctCheckEntries : List ((String, String), List (List ScEdge)) -> Bool
+sctCheckEntries [] = True
+sctCheckEntries (((f, g), gs) :: rest) =
+  if f == g then if graphsOK gs then sctCheckEntries rest else False else sctCheckEntries rest
+
+edgeText : ScEdge -> String
+edgeText e = if e.scStrictEdge then strictEdgeText e else weakEdgeText e
+
+strictEdgeText : ScEdge -> String
+strictEdgeText e = "${e.edgeFrom}->>${e.edgeTo}"
+
+weakEdgeText : ScEdge -> String
+weakEdgeText e = "${e.edgeFrom}->${e.edgeTo}"
+
+edgesText : List ScEdge -> String
+edgesText [] = ""
+edgesText [e] = edgeText e
+edgesText (e :: rest) = "${edgeText e},${edgesText rest}"
+
+badGraphText : String -> List (List ScEdge) -> List String
+badGraphText f [] = []
+badGraphText f (g :: rest) =
+  if graphOK g then badGraphText f rest else "${f}{${edgesText g}}" :: badGraphText f rest
+
+sctBadText : HashMap String (HashMap String (List (List ScEdge))) -> List String
+sctBadText tbl = sctBadTextGo (tableEntries tbl)
+
+sctBadTextGo : List ((String, String), List (List ScEdge)) -> List String
+sctBadTextGo [] = []
+sctBadTextGo (((f, g), gs) :: rest) =
+  if f == g then append (badGraphText f gs) (sctBadTextGo rest) else sctBadTextGo rest
+
+sctDiag : HashMap String (HashMap String (List (List ScEdge))) -> String
+sctDiag table = joinComma (dedup (sctBadText table))
+
+-- 盲调用（callee 以值传递 / 遍历预算耗尽）只按弱边计入；单独点名，避免与
+-- 「有调用但关系证不出」的图混在一起读。
+isBlindSite : Site -> Bool
+isBlindSite s = s.siteBlind
+
+blindPairText : Site -> String
+blindPairText s = "${s.siteCaller}->${s.siteCallee}"
+
+blindDetailOf : List Site -> String
+blindDetailOf sites =
+  case dedup (map blindPairText (filter isBlindSite sites)) of
+    [] => ""
+    ns =>
+      "SCT 未识别调用：${joinComma ns}（callee 以值传递或遍历预算耗尽，只按弱边计入）"
+
+-- 第一个带真实文件的盲调用点：放弃诊断优先落在具体书写位置。
+firstBlindSpan : List Site -> Maybe Span
+firstBlindSpan [] = Nothing
+firstBlindSpan (s :: rest) =
+  if isBlindSite s then
+    if spanFile s.siteSpan == "" then firstBlindSpan rest else Just s.siteSpan
+  else
+    firstBlindSpan rest
+
+sctBlindNote : List Site -> String
+sctBlindNote sites =
+  case blindDetailOf sites of
+    "" => ""
+    d => " [${d}]"
+
+-- | 「放弃」→ 用户面 `TC_TerminationBudgetExhausted`：保留上游诊断的位置 / call 字段，
+--   只换 code 与模板，再追加具体原因。绝不能把「没算完」当成「证明不终止」。
+export gaveUpDiagnostic : String -> String -> Diagnostic -> Diagnostic
+gaveUpDiagnostic subject detail msg =
+  let
+    base = tcMsg (TerminationBudgetExhausted subject) [subject]
+    kept = { base | diagLabels = msg.diagLabels, diagFields = msg.diagFields }
+  in appendMessage " [${detail}]" kept
+
+-- | 上游是普通证明失败时才把「放弃」改写成预算耗尽；已经是预算耗尽 / 其它错误就保持原样。
+export markGaveUp : List String -> GiveUp -> Diagnostic -> Diagnostic
+markGaveUp comp g msg =
+  if isGaveUp g then
+    if msg.diagCode == "TC_CannotProveTermination" then
+      gaveUpDiagnostic (joinComma comp) (gaveUpDetail g) msg
+    else
+      msg
+  else
+    msg
+
+sctGaveUpDetail : String
+sctGaveUpDetail =
+  "size-change 图闭包未收敛（每对函数上限 ${strFromInt tableGraphCap} 张图，${strFromInt sctClosureFuel} 轮）"
+
+export sctCheck : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Diagnostic -> Check Int
+sctCheck comp defTbl ctors projs facts msg =
+  obsCheck "vuna.term.sct" (\_ => sctCheckGo comp defTbl ctors projs facts msg)
+
+-- | 表内图总数（SCT 规模读数）。
+countGraphs : HashMap String (HashMap String (List (List ScEdge))) -> Int
+countGraphs = tableSize
+
+sctCheckGo : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Diagnostic -> Check Int
+sctCheckGo comp defTbl ctors projs facts msg =
+  let
+    sites = siteCollect comp ctors projs defTbl facts
+    blind = blindDetailOf sites
+    note = sctBlindNote sites
+    subject = joinComma comp
+    _ = obsCounter "vuna.counter.term.scc_size" (length comp)
+    _ = obsCounter "vuna.counter.term.sites" (length sites)
+  in case initialTable defTbl sites ctors projs facts of
+    (table0, ok0) =>
+      if ok0 then
+        let
+          _ = obsCounter "vuna.counter.term.graphs" (countGraphs table0)
+        in case closureLoop table0 sctClosureFuel of
+          (table1, closed, remaining) =>
+            let
+              _ = obsCounter "vuna.counter.term.closure_rounds" (sctClosureFuel - remaining)
+              _ = obsCounter "vuna.counter.term.graphs_final" (countGraphs table1)
+            in if closed then
+              if sctCheckTable table1 then
+                OkC 0
+              else if blind == "" then
+                ErrC (appendMessage note (appendMessage " [SCT 无下降环：${sctDiag table1}]" msg))
+              else
+                case firstBlindSpan sites of
+                  Nothing => ErrC (gaveUpDiagnostic subject blind msg)
+                  Just sp => ErrC (withFallbackSpan sp (gaveUpDiagnostic subject blind msg))
+            else
+              ErrC (appendMessage note (gaveUpDiagnostic subject sctGaveUpDetail msg))
+      else
+        ErrC (appendMessage note (gaveUpDiagnostic subject sctGaveUpDetail msg))
+
+-- ===============================================================
+-- 12. fuel 线程判据：组内函数的某个形参是 Int fuel（通常第 0 个，也可能在别的
+-- 位置，如 `elsePartDoc blocky fuel …`），函数体以 `if fuel <= 0 then <基例> else <body>`
+-- 守卫；每条组内调用把 callee 的 fuel 传成 caller 的 fuel（`=`）或 `fuel - k`（k>0，
+-- 严格下降）；每个环至少一条严格边。则任意调用链的 fuel 严格下降，触底即返回基例
+-- ⇒ 终止（Int 可负也安全：callee 在 fuel <= 0 时不再递归）。不涉及具体函数/豁免。
+-- ===============================================================
+paramNamesOf : List Pat -> List String
+paramNamesOf [] = []
+paramNamesOf (p :: rest) =
+  case p of
+    PVar n _sp => n :: paramNamesOf rest
+    _ => paramNamesOf rest
+
+paramIndexGo : List Pat -> String -> Int -> Maybe Int
+paramIndexGo [] name i = Nothing
+paramIndexGo (p :: rest) name i =
+  case p of
+    PVar n _sp => if n == name then Just i else paramIndexGo rest name (i + 1)
+    _ => paramIndexGo rest name (i + 1)
+
+-- | `p0` 是否在体里被某个 `if p0 <= 0` 守卫。
+--
+-- 精化后多子句函数的体先是一层 `case`（子句模式），守卫在各分支里；源码层每个 clause
+-- 的体顶层就是 `if`。两层都看，判定口径保持「这个形参是 fuel」。
+hasFuelGuard : String -> Expr -> Bool
+hasFuelGuard p0 e = hasFuelGuardF (exprBudget 32 e) p0 e
+
+hasFuelGuardF : Int -> String -> Expr -> Bool
+hasFuelGuardF fuel p0 e =
+  if fuel <= 0 then
+    False
+  else
+    case e of
+      EIf c t el _sp =>
+        case guardPosVar c of
+          Just v => v == p0
+          Nothing => hasFuelGuardF (fuel - 1) p0 t || hasFuelGuardF (fuel - 1) p0 el
+      ECase _scrut alts _sp => anyAltFuelGuardF (fuel - 1) p0 alts
+      ELet binds body _rec_ _sp => hasFuelGuardF (fuel - 1) p0 body || anyBindFuelGuardF (fuel - 1) p0 binds
+      ELam _ns b _sp => hasFuelGuardF (fuel - 1) p0 b
+      EVar _ _ => False
+      EInt _ _ => False
+      EStr _ _ => False
+      EApp _ _ _ => False
+      EPi _ _ _ _ _ _ => False
+      EField _ _ _ => False
+      ERecord _ _ _ => False
+      ERecUpdate _ _ _ => False
+      EDo _ _ => False
+      EInterp _ _ => False
+      EFloat _ _ => False
+
+anyAltFuelGuardF : Int -> String -> List Alt -> Bool
+anyAltFuelGuardF fuel p0 [] = False
+anyAltFuelGuardF fuel p0 (a :: rest) =
+  if fuel <= 0 then
+    False
+  else
+    hasFuelGuardF (fuel - 1) p0 a.altBody || anyAltFuelGuardF (fuel - 1) p0 rest
+
+anyBindFuelGuardF : Int -> String -> List Binding -> Bool
+anyBindFuelGuardF fuel p0 [] = False
+anyBindFuelGuardF fuel p0 (b :: rest) =
+  if fuel <= 0 then
+    False
+  else
+    bindingHasFuelGuardF (fuel - 1) p0 b || anyBindFuelGuardF (fuel - 1) p0 rest
+
+bindingHasFuelGuardF : Int -> String -> Binding -> Bool
+bindingHasFuelGuardF fuel p0 b =
+  if fuel <= 0 then
+    False
+  else
+    let
+      value =
+        case b.bindValue of
+          BVal e => hasFuelGuardF (fuel - 1) p0 e
+          BClauses cs => anyClauseFuelGuardF (fuel - 1) p0 cs
+    in if value then
+      True
+    else
+      case b.bindSig of
+        Just sig => hasFuelGuardF (fuel - 1) p0 sig.sigType || anyFuelGuardExprsF (fuel - 1) p0 sig.sigCtx
+        Nothing => False
+
+-- | 表达式列表的 fuel-guard 检查。
+anyFuelGuardExprsF : Int -> String -> List Expr -> Bool
+anyFuelGuardExprsF fuel p0 [] = False
+anyFuelGuardExprsF fuel p0 (e :: rest) =
+  if fuel <= 0 then
+    False
+  else
+    hasFuelGuardF (fuel - 1) p0 e || anyFuelGuardExprsF (fuel - 1) p0 rest
+
+anyClauseFuelGuardF : Int -> String -> List LocalClause -> Bool
+anyClauseFuelGuardF fuel p0 [] = False
+anyClauseFuelGuardF fuel p0 (c :: rest) =
+  if fuel <= 0 then
+    False
+  else
+    hasFuelGuardF (fuel - 1) p0 c.lcBody || anyClauseFuelGuardF (fuel - 1) p0 rest
+
+guardParamGo : List String -> Expr -> Maybe String
+guardParamGo [] body = Nothing
+guardParamGo (n :: rest) body = if hasFuelGuard n body then Just n else guardParamGo rest body
+
+-- | 首个 clause 里被 `<= 0` 守卫的形参名（fuel 参数）。
+fuelParamNameOf : String -> HashMap String (List (List Pat, Expr)) -> Maybe String
+fuelParamNameOf name defTbl =
+  case clausesOfDefTbl name defTbl of
+    [] => Nothing
+    cl :: _rest => guardParamGo (paramNamesOf (firstOf cl)) (secondOf cl)
+
+-- | callee 的 fuel 实参位置：有守卫时取守卫形参；否则按「与 caller 的 fuel 同名」的
+-- 形参定位（同一组里命名通常一致），都没有则退回第 0 个参数。
+fuelParamIndexOf : String -> String -> HashMap String (List (List Pat, Expr)) -> Maybe Int
+fuelParamIndexOf callee callerFuel defTbl =
+  case clausesOfDefTbl callee defTbl of
+    [] => Just 0
+    cl :: _rest =>
+      let
+        pats = firstOf cl
+      in case fuelParamNameOf callee defTbl of
+        Just n => paramIndexGo pats n 0
+        Nothing =>
+          case paramIndexGo pats callerFuel 0 of
+            Just i => Just i
+            Nothing => Just 0
+
+callerFuelName : String -> HashMap String (List (List Pat, Expr)) -> String
+callerFuelName name defTbl =
+  case fuelParamNameOf name defTbl of
+    Just n => n
+    Nothing =>
+      case clausesOfDefTbl name defTbl of
+        [] => ""
+        cl :: _rest =>
+          case paramNamesOf (firstOf cl) of
+            [] => ""
+            n :: _rest2 => n
+
+paramsOf : String -> HashMap String (List (List Pat, Expr)) -> List String
+paramsOf name defTbl =
+  case clausesOfDefTbl name defTbl of
+    [] => []
+    cl :: _rest => paramNamesOf (firstOf cl)
+
+-- 单个调用点：callee 的 fuel 实参是否 = caller 的 fuel（False）或 fuel-k（True）。
+-- caller 有守卫时按守卫变量名匹配；没有守卫时按「实参是 caller 的某个形参 / 形参减 k」
+-- 判弱边 / 严格边（这种调用者的环另外由 `fuelAcceptable` 的无守卫子图判定兜住）。
+siteFuelStrict : List String -> Maybe String -> Maybe Int -> Site -> Maybe Bool
+siteFuelStrict callerParams callerGuard Nothing site = Nothing
+siteFuelStrict callerParams callerGuard (Just i) site =
+  case nthExpr site.siteArgs i of
+    Nothing => Nothing
+    Just a =>
+      case callerGuard of
+        Nothing =>
+          case a of
+            EApp (EVar op osp) xs sp =>
+              if isSubOpName (op) then
+                case xs of
+                  [EVar n nsp, EInt k ksp] => if k > 0 && memName (n) callerParams then Just True else Just False
+                  _ => Just False
+              else
+                Just False
+            _ => Just False
+        Just callerFuel =>
+          case a of
+            EVar n sp => if n == callerFuel then Just False else Nothing
+            EApp (EVar op osp) xs sp =>
+              if isSubOpName (op) then
+                case xs of
+                  [EVar n nsp, EInt k ksp] => if n == callerFuel then if k > 0 then Just True else Nothing else Nothing
+                  _ => Nothing
+              else
+                Nothing
+            EInt _ _ => Nothing
+            EStr _ _ => Nothing
+            ELam _ _ _ => Nothing
+            EApp _ _ _ => Nothing
+            EPi _ _ _ _ _ _ => Nothing
+            ELet _ _ _ _ => Nothing
+            ECase _ _ _ => Nothing
+            EIf _ _ _ _ => Nothing
+            EField _ _ _ => Nothing
+            ERecord _ _ _ => Nothing
+            ERecUpdate _ _ _ => Nothing
+            EDo _ _ => Nothing
+            EInterp _ _ => Nothing
+            EFloat _ _ => Nothing
+
+fuelEdgesOf : List String -> HashMap String (List (List Pat, Expr)) -> List Site -> List (((String, String), Int), Span)
+fuelEdgesOf comp defTbl sites = fuelEdgesGo comp defTbl sites []
+
+-- | 收集调用边：识别出「fuel / fuel-k」的站点标严格边，其余**组内**站点按弱边计入。
+--   把未识别站点当弱边（而不是丢掉）是判据成立的前提：丢掉会让「弱环」在图上消失。
+fuelEdgesGo : List String -> HashMap String (List (List Pat, Expr)) -> List Site -> List (((String, String), Int), Span) -> List (((String, String), Int), Span)
+fuelEdgesGo comp defTbl [] acc = acc
+fuelEdgesGo comp defTbl (s :: rest) acc =
+  let
+    inGroup = memName s.siteCallee comp
+    mode =
+      case siteFuelStrict (paramsOf s.siteCaller defTbl) (fuelParamNameOf s.siteCaller defTbl) (fuelParamIndexOf s.siteCallee (callerFuelName s.siteCaller defTbl) defTbl) s of
+        Just True => 1
+        Just False => 0
+        Nothing => 0
+    acc2 =
+      if inGroup then (((s.siteCaller, s.siteCallee), mode), Span "" 0 0 0 0 0 0) :: acc else acc
+  in fuelEdgesGo comp defTbl rest acc2
+
+-- | 单个成员是否有 `fuel <= 0` 守卫（取首个 clause 里的守卫参数）。
+memberGuarded : String -> HashMap String (List (List Pat, Expr)) -> Bool
+memberGuarded f defTbl =
+  case fuelParamNameOf f defTbl of
+    Just _ => True
+    Nothing => False
+
+unguardedOf : List String -> HashMap String (List (List Pat, Expr)) -> List String
+unguardedOf [] defTbl = []
+unguardedOf (f :: rest) defTbl =
+  if memberGuarded f defTbl then unguardedOf rest defTbl else f :: unguardedOf rest defTbl
+
+-- 只问「有没有环」：严格边也参与，否则同一对之间的严格边会让弱邻接丢失。
+allWeakEdges : List (((String, String), Int), Span) -> List (((String, String), Int), Span)
+allWeakEdges [] = []
+allWeakEdges ((((c, g), m), sp) :: rest) = (((c, g), 0), sp) :: allWeakEdges rest
+
+onlyUnguarded : List String -> List (((String, String), Int), Span) -> List (((String, String), Int), Span)
+onlyUnguarded unguarded [] = []
+onlyUnguarded unguarded ((((c, g), m), sp) :: rest) =
+  if memName c unguarded then
+    if memName g unguarded then
+      (((c, g), m), sp) :: onlyUnguarded unguarded rest
+    else
+      onlyUnguarded unguarded rest
+  else
+    onlyUnguarded unguarded rest
+
+-- 不含守卫的子图是否有环：有环 ⇒ 存在一条永不触底的路径，判据不成立。
+unguardedCycle : List String -> List (((String, String), Int), Span) -> (Bool, GiveUp)
+unguardedCycle unguarded edges =
+  hasWeakCycle unguarded (allWeakEdges (onlyUnguarded unguarded edges))
+
+-- | 守卫条件：全组都守卫，或任何环都穿过守卫节点（不含守卫的子图无环）。
+-- 后者覆盖「守卫只写在少数几个入口函数上」的写法，仍然 sound：无限下降必然反复
+-- 经过守卫节点，而守卫节点在 `fuel <= 0` 时直接返回。
+fuelAcceptable : List String -> HashMap String (List (List Pat, Expr)) -> List (((String, String), Int), Span) -> (Bool, GiveUp)
+fuelAcceptable comp defTbl edges =
+  case unguardedOf comp defTbl of
+    [] => (True, NoGiveUp)
+    unguarded =>
+      case unguardedCycle unguarded edges of
+        (cyc, g) => (if cyc then False else True, g)
+
+export tryFuelThread : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> HashMap String (List Int) -> Diagnostic -> Check Int
+tryFuelThread comp defTbl ctors projs facts msg =
+  let
+    sites = siteCollect comp ctors projs defTbl facts
+    edges = fuelEdgesOf comp defTbl sites
+    strictCount = length (filterModes (map edgeModeOf edges))
+    subject = joinComma comp
+  in if strictCount <= 0 then
+    ErrC msg
+  else
+    case fuelAcceptable comp defTbl edges of
+      (acceptable, guAccept) =>
+        case hasWeakCycle comp edges of
+          (cyc, guCycle) =>
+            let
+              gu = mergeGiveUp guAccept guCycle
+            in if isGaveUp gu then ErrC (gaveUpDiagnostic subject (gaveUpDetail gu) msg) else if acceptable && not cyc then OkC 0 else ErrC msg
+
+-- | 取边上的参数关系编号。
+edgeModeOf : (((String, String), Int), Span) -> Int
+edgeModeOf (((caller, callee), mode), sp) = mode
+
+-- ===============================================================
+-- 13. 有界升序计数器判据：单函数自递归，counter 参数在每次自调用里恰好 `counter + 1`，
+-- 界参数原样传回，且调用点处于 `counter < 界` 的严格上界分支。测度 `界 - counter`
+-- 在每次递归上严格下降，递归分支带 `>= 0` 的下界，所以触界即返回基例。
+--
+-- 只认严格上界（`i < n`）：Int 是 63-bit 且 `+` 会回绕，非严格上界 `i <= n` 在
+-- `i = n = maxInt` 时 `i + 1` 会回绕成负数，判据不成立。步长只认常量 1，同理
+-- `i + k`（k > 1）可能越过 maxInt。
+-- ===============================================================
+
+-- | 严格上界事实 `(小, 大)` 的查找：分支内成立 `小 < 大`。
+upFactHas : String -> String -> List (String, String) -> Bool
+upFactHas x y [] = False
+upFactHas x y ((a, b) :: rest) =
+  if a == x then if b == y then True else upFactHas x y rest else upFactHas x y rest
+
+-- | 新 binder 遮蔽事实里的变量时丢弃该事实；只收集变量对变量的严格比较。
+dropUpFacts : List String -> List (String, String) -> List (String, String)
+dropUpFacts names [] = []
+dropUpFacts names ((a, b) :: rest) =
+  if memName a names then
+    dropUpFacts names rest
+  else if memName b names then dropUpFacts names rest else (a, b) :: dropUpFacts names rest
+
+-- | `l op r` 为真时成立的严格上界对；只有 `<` / `>` 直接给出严格关系。
+strictThenPair : String -> List Expr -> Maybe (String, String)
+strictThenPair op args =
+  case lastTwo args of
+    Just (l, r) =>
+      case varOfExpr l of
+        Just x =>
+          case varOfExpr r of
+            Just y =>
+              if op == "lt" || op == "<" then
+                Just (x, y)
+              else if op == "gt" || op == ">" then Just (y, x) else Nothing
+            Nothing => Nothing
+        Nothing => Nothing
+    Nothing => Nothing
+
+-- | `l op r` 为假时成立的严格上界对：`l <= r` 假 ⇒ `r < l`；`l >= r` 假 ⇒ `l < r`。
+strictElsePair : String -> List Expr -> Maybe (String, String)
+strictElsePair op args =
+  case lastTwo args of
+    Just (l, r) =>
+      case varOfExpr l of
+        Just x =>
+          case varOfExpr r of
+            Just y =>
+              if op == "le" || op == "<=" then
+                Just (y, x)
+              else if op == "ge" || op == ">=" then Just (x, y) else Nothing
+            Nothing => Nothing
+        Nothing => Nothing
+    Nothing => Nothing
+
+-- | 条件为真时的严格上界事实：`&&` 的真分支两侧都成立；`||` 的真分支只有一侧
+--   成立，不能给出确定事实。
+strictThenFacts : Expr -> List (String, String)
+strictThenFacts (EIf c t el _sp) =
+  case el of
+    EInt k _ksp => if k == 0 then append (strictThenFacts c) (strictThenFacts t) else []
+    _ => []
+strictThenFacts (EApp (EVar op osp) args sp) =
+  let
+    opn = cmpOpOf (opBaseName (op))
+  in if opn == "&&" then
+    case args of
+      [a, b] => append (strictThenFacts a) (strictThenFacts b)
+      _ => []
+  else if opn == "||" then
+    []
+  else
+    case strictThenPair opn args of
+      Just f => [f]
+      Nothing => []
+strictThenFacts _ = []
+
+-- | 条件为假时的严格上界事实：`||` 的假分支两侧都成立；`&&` 的假分支只有一侧
+--   成立，不能给出确定事实。
+strictElseFacts : Expr -> List (String, String)
+strictElseFacts (EIf c t el _sp) =
+  case t of
+    EInt k _ksp => if k /= 0 then append (strictElseFacts c) (strictElseFacts el) else []
+    _ => []
+strictElseFacts (EApp (EVar op osp) args sp) =
+  let
+    opn = cmpOpOf (opBaseName (op))
+  in if opn == "||" then
+    case args of
+      [a, b] => append (strictElseFacts a) (strictElseFacts b)
+      _ => []
+  else if opn == "&&" then
+    []
+  else
+    case strictElsePair opn args of
+      Just f => [f]
+      Nothing => []
+strictElseFacts _ = []
+
+-- | 变量是否就是第 p 个形参本身（而不是它的真子项）。
+sizeBaseIs : Int -> String -> List (String, Int, Int, List Int) -> Bool
+sizeBaseIs p x sizes =
+  case sizeOfVarStrict (x) sizes of
+    Just sz =>
+      case sz of
+        (base, depth, _) => base == p && depth == 0
+    Nothing => False
+
+-- | 升序步长只认 `x + 1` / `1 + x`（常量 1）。
+boundStepOf : List Expr -> Maybe String
+boundStepOf [EVar x _xsp, EInt k _ksp] = if k == 1 then Just x else Nothing
+boundStepOf [EInt k _ksp, EVar x _xsp] = if k == 1 then Just x else Nothing
+boundStepOf _ = Nothing
+
+-- | 单个自调用点是否满足 `counter := counter + 1`、`界 := 界`、`counter < 界`。
+boundCallOk : Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List Expr -> Bool
+boundCallOk p b arity sizes facts args =
+  if length args < arity then
+    False
+  else
+    case nthExpr args p of
+      Just (EApp (EVar op osp) xs sp) =>
+        if isAddOpName (op) then
+          case boundStepOf xs of
+            Just x =>
+              if sizeBaseIs p x sizes then
+                case nthExpr args b of
+                  Just (EVar y _ysp) => sizeBaseIs b y sizes && upFactHas x y facts
+                  _ => False
+              else
+                False
+            Nothing => False
+        else
+          False
+      _ => False
+
+-- | 合并两个 `(全部成立, 自调用点数)` 结果。
+resAdd : (Bool, Int) -> (Bool, Int) -> (Bool, Int)
+resAdd a b = (firstOf a && firstOf b, secondOf a + secondOf b)
+
+-- | 应用脊椎：`(g a) b` 拼平成 `g [a, b]`。
+callSpine : Expr -> (Expr, List Expr)
+callSpine (EApp fn args sp) =
+  let
+    inner = callSpine fn
+  in (firstOf inner, append (secondOf inner) args)
+callSpine e = (e, [])
+
+-- | 遍历实参表并合并每个实参里的自调用检查结果。
+boundArgsRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List Expr -> (Bool, Int)
+boundArgsRes fuel f arity p b sizes facts [] = (True, 0)
+boundArgsRes fuel f arity p b sizes facts (a :: rest) =
+  if fuel <= 0 then
+    (False, 0)
+  else
+    resAdd
+      (boundWalk (fuel - 1) f arity p b sizes facts a)
+      (boundArgsRes (fuel - 1) f arity p b sizes facts rest)
+
+-- | 遍历记录字段值并合并自调用检查结果。
+boundFieldsRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List (String, Expr) -> (Bool, Int)
+boundFieldsRes fuel f arity p b sizes facts [] = (True, 0)
+boundFieldsRes fuel f arity p b sizes facts ((fn, fe) :: rest) =
+  if fuel <= 0 then
+    (False, 0)
+  else
+    resAdd
+      (boundWalk (fuel - 1) f arity p b sizes facts fe)
+      (boundFieldsRes (fuel - 1) f arity p b sizes facts rest)
+
+-- | 遍历字符串插值洞并合并自调用检查结果。
+boundPartsRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List InterpPart -> (Bool, Int)
+boundPartsRes fuel f arity p b sizes facts [] = (True, 0)
+boundPartsRes fuel f arity p b sizes facts (part :: rest) =
+  if fuel <= 0 then
+    (False, 0)
+  else
+    case part of
+      IPText _t => boundPartsRes (fuel - 1) f arity p b sizes facts rest
+      IPHole e => resAdd (boundWalk (fuel - 1) f arity p b sizes facts e) (boundPartsRes (fuel - 1) f arity p b sizes facts rest)
+
+-- | 遍历 `case` 分支；分支 binder 遮蔽的事实先丢弃。
+boundAltsRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List Alt -> (Bool, Int)
+boundAltsRes fuel f arity p b sizes facts [] = (True, 0)
+boundAltsRes fuel f arity p b sizes facts (a :: rest) =
+  if fuel <= 0 then
+    (False, 0)
+  else
+    resAdd
+      (boundWalk (fuel - 1) f arity p b sizes (dropUpFacts (patBinders a.altPat) facts) a.altBody)
+      (boundAltsRes (fuel - 1) f arity p b sizes facts rest)
+
+-- | 遍历局部 clause 函数体；clause 模式遮蔽的事实先丢弃。
+boundClausesRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List LocalClause -> (Bool, Int)
+boundClausesRes fuel f arity p b sizes facts [] = (True, 0)
+boundClausesRes fuel f arity p b sizes facts (c :: rest) =
+  if fuel <= 0 then
+    (False, 0)
+  else
+    resAdd
+      (boundWalk (fuel - 1) f arity p b sizes (dropUpFacts (concatMap patBinders c.lcPats) facts) c.lcBody)
+      (boundClausesRes (fuel - 1) f arity p b sizes facts rest)
+
+-- | 遍历单个 `let` / `do` 绑定值。
+boundBindingRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> Binding -> (Bool, Int)
+boundBindingRes fuel f arity p b sizes facts bd =
+  if fuel <= 0 then
+    (False, 0)
+  else
+    case bd.bindValue of
+      BVal e => boundWalk (fuel - 1) f arity p b sizes facts e
+      BClauses cs => boundClausesRes (fuel - 1) f arity p b sizes facts cs
+
+-- | 顺序遍历绑定块，返回检查结果与后续作用域可见的上界事实。
+boundBindsRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List Binding -> ((Bool, Int), List (String, String))
+boundBindsRes fuel f arity p b sizes facts [] = ((True, 0), facts)
+boundBindsRes fuel f arity p b sizes facts (bd :: rest) =
+  if fuel <= 0 then
+    ((False, 0), facts)
+  else
+    let
+      r = boundBindingRes (fuel - 1) f arity p b sizes facts bd
+      facts2 = dropUpFacts (patBinders bd.bindPat) facts
+      more = boundBindsRes (fuel - 1) f arity p b sizes facts2 rest
+    in (resAdd r (firstOf more), secondOf more)
+
+-- | 顺序遍历 `do` 语句，返回检查结果与后续语句可见的上界事实。
+boundStmtsRes : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> List DoStmt -> ((Bool, Int), List (String, String))
+boundStmtsRes fuel f arity p b sizes facts [] = ((True, 0), facts)
+boundStmtsRes fuel f arity p b sizes facts (s :: rest) =
+  if fuel <= 0 then
+    ((False, 0), facts)
+  else
+    case s of
+      DBind pat e _sp =>
+        let
+          r = boundWalk (fuel - 1) f arity p b sizes facts e
+          facts2 = dropUpFacts (patBinders pat) facts
+          more = boundStmtsRes (fuel - 1) f arity p b sizes facts2 rest
+        in (resAdd r (firstOf more), secondOf more)
+      DExpr e _sp =>
+        let
+          r = boundWalk (fuel - 1) f arity p b sizes facts e
+          more = boundStmtsRes (fuel - 1) f arity p b sizes facts rest
+        in (resAdd r (firstOf more), secondOf more)
+      DLet binds _sp =>
+        let
+          r = boundBindsRes (fuel - 1) f arity p b sizes facts binds
+          more = boundStmtsRes (fuel - 1) f arity p b sizes (secondOf r) rest
+        in (resAdd (firstOf r) (firstOf more), secondOf more)
+
+-- | 以当前严格上界事实遍历体：返回 `(所有自调用都满足, 自调用点数)`。
+--   遇到本组函数的裸引用（未应用）按「无法验证的调用」拒绝。
+boundWalk : Int -> String -> Int -> Int -> Int -> List (String, Int, Int, List Int) -> List (String, String) -> Expr -> (Bool, Int)
+boundWalk fuel f arity p b sizes facts e =
+  if fuel <= 0 then
+    (False, 0)
+  else
+    case e of
+      EApp fn args sp =>
+        let
+          flat = callSpine (EApp fn args sp)
+          head = firstOf flat
+          cargs = secondOf flat
+        in case head of
+          EVar g _gsp => if g == f then resAdd (boundCallOk p b arity sizes facts cargs, 1) (boundArgsRes (fuel - 1) f arity p b sizes facts cargs) else resAdd (boundWalk (fuel - 1) f arity p b sizes facts (EVar g _gsp)) (boundArgsRes (fuel - 1) f arity p b sizes facts cargs)
+          _ => resAdd (boundWalk (fuel - 1) f arity p b sizes facts head) (boundArgsRes (fuel - 1) f arity p b sizes facts cargs)
+      EIf c t el _sp => resAdd (boundWalk (fuel - 1) f arity p b sizes facts c) (resAdd (boundWalk (fuel - 1) f arity p b sizes (append (strictThenFacts c) facts) t) (boundWalk (fuel - 1) f arity p b sizes (append (strictElseFacts c) facts) el))
+      ECase scrut alts _sp => resAdd (boundWalk (fuel - 1) f arity p b sizes facts scrut) (boundAltsRes (fuel - 1) f arity p b sizes facts alts)
+      ELam ns body _sp => boundWalk (fuel - 1) f arity p b sizes (dropUpFacts (map firstOf ns) facts) body
+      ELet binds body _rec_ _sp =>
+        let
+          br = boundBindsRes (fuel - 1) f arity p b sizes facts binds
+        in resAdd (firstOf br) (boundWalk (fuel - 1) f arity p b sizes (secondOf br) body)
+      EPi _n _implicit _ dom cod _sp => resAdd (boundWalk (fuel - 1) f arity p b sizes facts dom) (boundWalk (fuel - 1) f arity p b sizes facts cod)
+      EField base _fld _sp => boundWalk (fuel - 1) f arity p b sizes facts base
+      ERecord _rn fields _sp => boundFieldsRes (fuel - 1) f arity p b sizes facts fields
+      ERecUpdate base fields _sp => resAdd (boundWalk (fuel - 1) f arity p b sizes facts base) (boundFieldsRes (fuel - 1) f arity p b sizes facts fields)
+      EDo stmts _sp => firstOf (boundStmtsRes (fuel - 1) f arity p b sizes facts stmts)
+      EInterp parts _sp => boundPartsRes (fuel - 1) f arity p b sizes facts parts
+      EVar n _sp => if n == f then (False, 0) else (True, 0)
+      EInt _ _ => (True, 0)
+      EStr _ _ => (True, 0)
+      EFloat _ _ => (True, 0)
+
+-- | 检查一个 (counter, 界) 组合在本函数全部子句上的自调用。
+boundClauseRes : String -> Int -> Int -> Int -> List (List Pat, Expr) -> (Bool, Int)
+boundClauseRes f arity p b clauses = boundClauseGo f arity p b clauses (True, 0)
+
+-- | `boundClauseRes` 的子句累加器。
+boundClauseGo : String -> Int -> Int -> Int -> List (List Pat, Expr) -> (Bool, Int) -> (Bool, Int)
+boundClauseGo f arity p b [] acc = acc
+boundClauseGo f arity p b (cl :: rest) acc =
+  if firstOf acc then
+    let
+      sizes = strSizeEntries (firstOf cl)
+      r = boundWalk (exprBudget 64 (secondOf cl)) f arity p b sizes [] (secondOf cl)
+    in boundClauseGo f arity p b rest (resAdd acc r)
+  else
+    acc
+
+-- | 一个 (counter, 界) 参数组合是否覆盖全部自调用且至少有一个自调用点。
+pairWorks : String -> Int -> List (List Pat, Expr) -> (Int, Int) -> Bool
+pairWorks f arity clauses pair =
+  let
+    r = boundClauseRes f arity (firstOf pair) (secondOf pair) clauses
+  in firstOf r && secondOf r > 0
+
+-- | 首个成立参数组合；全部不成立即拒绝。
+anyPairWorks : String -> Int -> List (List Pat, Expr) -> List (Int, Int) -> Bool
+anyPairWorks f arity clauses [] = False
+anyPairWorks f arity clauses (pair :: rest) =
+  if pairWorks f arity clauses pair then True else anyPairWorks f arity clauses rest
+
+-- | 全部有序参数对 `(counter, 界)`（两个位置不同）。
+counterPairs : Int -> List (Int, Int)
+counterPairs arity =
+  concatMap (\p => map (\b => (p, b)) (otherIndices arity p)) (List.range 0 arity)
+
+-- | `[0, arity)` 中除去 `skip` 的下标。
+otherIndices : Int -> Int -> List Int
+otherIndices arity skip = filter (\i => i /= skip) (List.range 0 arity)
+
+-- | 在单个函数的子句里寻找成立的 (counter, 界) 参数组合。
+boundedCounterProof : String -> HashMap String (List (List Pat, Expr)) -> Bool
+boundedCounterProof f defTbl =
+  let
+    clauses = clausesOfDefTbl f defTbl
+    arity = defArity clauses
+  in arity >= 2 && notEmpty clauses && anyPairWorks f arity clauses (counterPairs arity)
+
+-- | 有界升序计数器判据的入口：单函数 SCC 且上面三条同时成立时证明终止；
+--   其余形状保持上游诊断（不把「没证出来」升级成「证明不终止」）。
+export tryBoundedCounter : List String -> HashMap String (List (List Pat, Expr)) -> Diagnostic -> Check Int
+tryBoundedCounter [f] defTbl msg = if boundedCounterProof f defTbl then OkC 0 else ErrC msg
+tryBoundedCounter _comp _defTbl msg = ErrC msg

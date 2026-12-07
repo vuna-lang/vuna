@@ -1,0 +1,48 @@
+import Base
+-- 效应基准：每轮 bracket 的 use 都 abort，release（cleanup）恰好执行一次。
+-- 计数器是值句柄（作用域在整轮循环外，cleanup 写它）。
+import Base.Effect.Core as Eff
+import Base.Effect.MutOp
+import Base.Container.MutRef as MutRef
+import Base.Effect.ScopedError as EffExn
+import Base.Data.Nat as Nat
+import Base.Class.Monad
+import Base.Class.Num
+
+bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Int -> Eff r Int
+bump counter k =
+  do
+    v <- MutRef.read counter
+    MutRef.write counter (v + 1)
+    pure k
+
+abortOnce : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Int -> Eff r Int
+abortOnce counter k =
+  do
+    _ <-
+      runExn "boom" (
+          bracket (pure 0) (\_ => bump counter 0) (
+              \_ =>
+                do
+                  _ <- throwExn "boom" "x"
+                  pure k
+            )
+        )
+    pure k
+
+loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int
+loop counter n =
+  case n of
+    Zero => pure 0
+    Succ m =>
+      do
+        _ <- abortOnce counter m
+        loop counter m
+
+main : Int
+main =
+  MutRef.withMutRefPure 0 (\counter =>
+      do
+        _ <- loop counter (natFromInt 2000)
+        MutRef.read counter
+  )

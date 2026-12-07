@@ -1,0 +1,12 @@
+import Base
+-- 多效应 main（FsOp + ConsoleOp）；entry 自动装两个 handler。
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Effect.Fs as EffFs
+
+main : Eff [FsOp, ConsoleOp] Int
+main = do
+  _ <- fsWriteFile "vuna-host-multi.txt" "multi\n"
+  s <- fsReadFile "vuna-host-multi.txt"
+  _ <- consolePrint s
+  pure 0

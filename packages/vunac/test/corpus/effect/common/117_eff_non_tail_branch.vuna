@@ -1,0 +1,22 @@
+import Base
+-- 分支级 one-shot：同一 clause 里 k 只在 `n > 0` 分支出现；另一条分支是 abort。
+-- Tick 2 走 resume（2 + 1），Tick 0 走 abort（0），abort 的 0 再交给外层 `+ 1`。
+import Base.Effect.Core as Eff
+
+data TOp : Type -> Type where
+  Tick : Int -> TOp Int
+
+prog : Eff [TOp] Int
+prog =
+  do
+    a <- perform (Tick 2)
+    b <- perform (Tick 0)
+    pure (a + b)
+
+main : Int
+main =
+  runPure (
+      handle prog {
+        Tick n k -> if n > 0 then (k n) + 1 else 0
+      }
+    )

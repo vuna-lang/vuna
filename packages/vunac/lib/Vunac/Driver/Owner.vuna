@@ -1,0 +1,288 @@
+module Vunac.Driver.Owner where
+
+import Base
+-- **声明归属表**——声明名 / 实例名 / 方法投影名 / 派生实例名
+-- → 所属模块（入口模块是普通模块 `Main`；匿名入口归合成单元 `Main`）。
+--
+-- 归属不只服务 codegen 的逐单元切分，也服务
+-- 模块级接口摘要（Driver.Iface 把 DtProgram 按模块切开）。两侧共用
+-- 同一份推导，避免「Elab 生成的名字」与「归属表」各写一套、互相漂移。
+--
+-- 归属来源只有 Loader-resolved 的声明结构：声明名、`DInstance` 头（与 Elab 同一
+-- `instanceSymbol` 实现）、`DData`/`DRecord` 的 deriving 实例名、`DClass` 的方法投影名与
+-- `Dict_<class>`。推导不到的带点名字回落到「模块前缀必须是已知模块」，否则报错。
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Base.Intrinsics
+import Base.Container.HashMap as HashMap
+import Vunac.Driver.Cache
+import Vunac.Elab.Derive
+import Vunac.Elab.Driver
+import Vunac.Elab.InstName
+import Vunac.Elab.Termination.Measure
+import Vunac.Elab.Term
+import Vunac.Elab.Types
+
+splitNoSpan : Span
+splitNoSpan = Span "" 0 0 0 0 0 0
+
+-- 入口单元的固定名（包入口模块与匿名入口声明都归到 `Main`）。
+export entryOwner : String
+entryOwner = "Main"
+
+-- | 名字的模块前缀（`A.B.f` → `A.B`；无点时 `""`）；实现收敛到 `Source.prefixOfName`。
+export modulePrefixOfName : String -> String
+modulePrefixOfName name = prefixOfName name
+
+-- ---------------------------------------------------------------
+-- 归属表：声明名 / 实例名 / 方法投影名 → 模块；data / 字典 data → 模块
+-- ---------------------------------------------------------------
+export splitDeclNames : List Decl -> List String
+splitDeclNames [] = []
+splitDeclNames (d :: rest) =
+  case d of
+    DSig name _ctx _ty _sp => name :: splitDeclNames rest
+    DExtern name _cName _ty _sp => name :: splitDeclNames rest
+    DFun name _pats _body _sp => name :: splitDeclNames rest
+    DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+      name :: splitDeclNames rest
+    DRecord name _params _fields _derivings _viaField _lin _sp => name :: splitDeclNames rest
+    DClass name _params _supers _methods _sp => name :: splitDeclNames rest
+    -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
+    DAxiom _ _ _ => splitDeclNames rest
+    DInstance _ _ _ _ => splitDeclNames rest
+
+splitDataNames : List Decl -> List String
+splitDataNames [] = []
+splitDataNames (d :: rest) =
+  case d of
+    DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+      name :: splitDataNames rest
+    DRecord name _params _fields _derivings _viaField _lin _sp => name :: splitDataNames rest
+    -- 其余声明都不是 data 族。
+    DAxiom _ _ _ => splitDataNames rest
+    DExtern _ _ _ _ => splitDataNames rest
+    DSig _ _ _ _ => splitDataNames rest
+    DFun _ _ _ _ => splitDataNames rest
+    DClass _ _ _ _ _ => splitDataNames rest
+    DInstance _ _ _ _ => splitDataNames rest
+
+headClassName : Expr -> Maybe String
+headClassName (EApp fn args _) =
+  case fn of
+    EVar n _ => Just n
+    _ => Nothing
+headClassName (EVar n _) = Just n
+headClassName _ = Nothing
+
+-- 实例符号与派生实例符号用 Elab 的同一实现（`Elab.instanceSymbol` / `Elab.instHead`），
+-- 不再复制命名逻辑：Elab 生成的 `DtDef` 名字与本表逐字一致。
+splitInstanceOwnerOf : String -> Decl -> List (String, String)
+splitInstanceOwnerOf owner (DInstance ctxE headExpr methods sp) =
+  case headClassName headExpr of
+    Just c => [(instanceSymbol c (headExpr), owner)]
+    Nothing => []
+splitInstanceOwnerOf owner (DData dname params kind ctors derivings viaField dataKind style lin sp) =
+  splitDerivedOwners owner dname params derivings
+splitInstanceOwnerOf owner (DRecord dname params fields derivings viaField lin sp) =
+  append
+    (splitDerivedOwners owner dname params derivings)
+    (splitHasFieldOwners owner dname params fields)
+splitInstanceOwnerOf owner _ = []
+
+hasFieldRecordTypeExpr : String -> List String -> Expr
+hasFieldRecordTypeExpr dname [] = EVar dname (detachedNodeRef splitNoSpan)
+hasFieldRecordTypeExpr dname params =
+  EApp
+    (EVar dname (detachedNodeRef splitNoSpan))
+    (map (\p => EVar p (detachedNodeRef splitNoSpan)) params)
+    (detachedNodeRef splitNoSpan)
+
+hasFieldOwnerOf : String -> String -> List String -> Field -> (String, String)
+hasFieldOwnerOf owner dname params f =
+  let
+    fname = fieldName f
+    fty = fieldType f
+    label =
+      EApp
+        (EVar hasFieldLabelName (detachedNodeRef splitNoSpan))
+        [EStr fname (detachedNodeRef splitNoSpan)]
+        (detachedNodeRef splitNoSpan)
+    head =
+      EApp
+        (EVar hasFieldClassName (detachedNodeRef splitNoSpan))
+        [label, hasFieldRecordTypeExpr dname params, fty]
+        (detachedNodeRef splitNoSpan)
+  in (instanceSymbol hasFieldClassName (head), owner)
+
+splitHasFieldOwners : String -> String -> List String -> List Field -> List (String, String)
+splitHasFieldOwners owner dname params [] = []
+splitHasFieldOwners owner dname params (f :: rest) =
+  hasFieldOwnerOf owner dname params f :: splitHasFieldOwners owner dname params rest
+
+splitDerivedOwners : String -> String -> List String -> List String -> List (String, String)
+splitDerivedOwners owner dname params [] = []
+splitDerivedOwners owner dname params (t :: rest) =
+  (instanceSymbol t (instHead t dname params (detachedNodeRef splitNoSpan)), owner)
+    :: splitDerivedOwners owner dname params rest
+
+-- class 的运行时产物不在顶层声明名里：方法投影定义与字典类型都由 Elab 生成，
+-- 因此按 `DClass` 结构显式补上（入口 class 没有模块前缀，这一步是唯一归属来源）。
+splitClassDefOwnerOf : String -> Decl -> List (String, String)
+splitClassDefOwnerOf owner (DClass tname params supers methods sp) =
+  map (\m => (classMethodName m, owner)) methods
+splitClassDefOwnerOf owner _ = []
+
+splitClassDataOwnerOf : String -> Decl -> List (String, String)
+splitClassDataOwnerOf owner (DClass tname params supers methods sp) = [("Dict_${tname}", owner)]
+splitClassDataOwnerOf owner _ = []
+
+splitInstanceOwnersGo : String -> List Decl -> List (String, String)
+splitInstanceOwnersGo owner [] = []
+splitInstanceOwnersGo owner (d :: rest) =
+  append (splitInstanceOwnerOf owner d) (splitInstanceOwnersGo owner rest)
+
+export splitOwnerEntriesOf : String -> List Decl -> List (String, String)
+splitOwnerEntriesOf owner decls =
+  append
+    (map (\n => (n, owner)) (splitDeclNames decls))
+    (append (splitInstanceOwnersGo owner decls) (concatMap (splitClassDefOwnerOf owner) decls))
+
+export splitDataOwnerEntriesOf : String -> List Decl -> List (String, String)
+splitDataOwnerEntriesOf owner decls =
+  append
+    (map (\n => (n, owner)) (splitDataNames decls))
+    (concatMap (splitClassDataOwnerOf owner) decls)
+
+-- | 一个 codegen 单元（模块 / 入口）的归属表。归属来源只有两种：源码模块的已解析
+-- 声明，或接口模块的闭合产物。`unitOwnerDeclNames` 只服务「声明身份可归属」断言，
+-- 接口模块没有源码声明（空表，接口在写侧已经验过）。
+export record UnitOwners(..) where
+  unitOwnerName : String
+  unitOwnerDeclNames : List String
+  unitOwnerDefs : List (String, String)
+  unitOwnerDatas : List (String, String)
+
+-- | 源码模块：归属从已解析声明推导（声明名 / 实例 / 方法投影 / 派生实例 / 字典类型）。
+export unitOwnersOfDecls : String -> List Decl -> UnitOwners
+unitOwnersOfDecls name decls =
+  UnitOwners
+    name
+    (splitDeclNames decls)
+    (splitOwnerEntriesOf name decls)
+    (splitDataOwnerEntriesOf name decls)
+
+-- | 接口模块：没有源码 decls，归属从接口载荷的闭合产物重建。名字集合与
+-- `splitOwnerEntriesOf` 对齐：defs / 实例 / 类名 / 全局签名进 def 表，data（含
+-- `Dict_` 字典类型）进 data 表。
+export unitOwnersOfCached : String -> CachedProgram -> UnitOwners
+unitOwnersOfCached name cp =
+  let
+    defNames =
+      append
+        (map dtDefName (cachedDefs cp))
+        (append (map dtInstSym (cachedInsts cp)) (append (map dtClassName (cachedClasses cp)) (map firstOf (cachedGlobals cp))))
+    dataNames = map dtDataName (cachedDatas cp)
+  in UnitOwners name [] (map (\n => (n, name)) defNames) (map (\n => (n, name)) dataNames)
+
+-- | 终止性 SCT 的上下文裁剪：依赖方 / 干净模块的终止性已在它们自己的检查里验过，
+-- 这里只报告要检查的模块。import 图无环 ⇒ 调用图无跨模块环 ⇒「含本模块函数的 SCC」
+-- 只含本模块声明；因此上下文里的函数体对 size-change 判定没有贡献，SCT 只需要
+-- **构造子**（data / record 头）、class 头与**投影**（单子句选择子）。裁掉其余函数后
+-- call-graph / 正事实不动点从 O(整包函数) 降到 O(投影)，判据等价。
+export terminationContext : List Decl -> List Decl
+terminationContext [] = []
+terminationContext (d :: rest) =
+  case d of
+    DFun n pats body _sp =>
+      case projectionOfDef (n, [(map (\x => x) pats, body)]) of
+        Just _ => d :: terminationContext rest
+        Nothing => terminationContext rest
+    _ => d :: terminationContext rest
+
+-- | 模块状态里持久化的终止性上下文（`msPrepared`）：只用自己的声明 + 派生展开，
+-- 不需要依赖方的 records / decls。
+export moduleTerminationContext : List Decl -> Check (List Decl)
+moduleTerminationContext decls =
+  Vunac.Base.Check.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
+
+export record SplitMeta(..) where
+  smDefOwners : List (String, String)
+  smDataOwners : List (String, String)
+  smKnownModules : List String
+  -- 同一份归属表的哈希索引。清单保留给 `Driver.Iface.ownerIndexOf`（它按
+  -- `Base.Container.HashMap.fromList` 建自己的表），但 codegen 侧逐 def/data 查归属不用线性扫清单
+  -- （那是 O(#def × #owner-pairs)）。
+  smDefOwnerT : HashMap String String
+  smDataOwnerT : HashMap String String
+
+export splitMetaOf : List UnitOwners -> List Decl -> SplitMeta
+splitMetaOf units entryDecls =
+  let
+    knownModules = map (\u => unitOwnerName u) units
+    defOwners =
+      append (concatMap (\u => unitOwnerDefs u) units) (splitOwnerEntriesOf entryOwner entryDecls)
+    dataOwners =
+      append
+        (concatMap (\u => unitOwnerDatas u) units)
+        (splitDataOwnerEntriesOf entryOwner entryDecls)
+  in SplitMeta
+    defOwners
+    dataOwners
+    knownModules
+    (HashMap.fromList defOwners)
+    (HashMap.fromList dataOwners)
+
+export lookupModuleOf : List (String, String) -> String -> Maybe String
+lookupModuleOf pairs name = lookupPair name pairs
+
+export knownModuleOrErr : List String -> String -> String -> Check String
+knownModuleOrErr knownModules what name =
+  let
+    prefix = modulePrefixOfName name
+  in if memName prefix knownModules then
+    OkC prefix
+  else
+    icInternal "DT split: `${what}` ${name} has module prefix `${prefix}` but no such module"
+
+export splitDataOwnerOf : SplitMeta -> DtData -> Check String
+splitDataOwnerOf meta d =
+  case HashMap.lookup (dtDataName d) meta.smDataOwnerT of
+    Just o => OkC o
+    Nothing =>
+      if containsDot (dtDataName d) then
+        knownModuleOrErr meta.smKnownModules "data" (dtDataName d)
+      else
+        icInternal "DT split: cannot determine module for data `${dtDataName d}`"
+
+-- Elab 收尾合成的内部名字（`@vuna@` 前缀，如 `@vuna@main_show`）不属于任何源
+-- 模块、也没有模块前缀；它们由入口收尾阶段产生，归入口单元 `Main`。
+-- 只放行这一族名字：普通无前缀定义仍按「无法确定模块」报错（不静默归到入口）。
+isSyntheticInternalName : String -> Bool
+isSyntheticInternalName name = name == mainShowDefName || isInternalSyntaxName name
+
+export splitDefOwnerOf : SplitMeta -> String -> Check String
+splitDefOwnerOf meta name =
+  case HashMap.lookup name meta.smDefOwnerT of
+    Just o => OkC o
+    Nothing =>
+      if containsDot name then
+        knownModuleOrErr meta.smKnownModules "definition" name
+      else if isSyntheticInternalName name then
+        OkC entryOwner
+      else
+        icInternal "DT split: cannot determine module for definition `${name}`"
+
+export nameOwnerPairsOfDefs : SplitMeta -> List DtDef -> Check (List (String, String))
+nameOwnerPairsOfDefs meta [] = OkC []
+nameOwnerPairsOfDefs meta (d :: rest) =
+  Vunac.Base.Check.bind
+    (splitDefOwnerOf meta (dtDefName d))
+    (\o => Vunac.Base.Check.bind (nameOwnerPairsOfDefs meta rest) (\ps => OkC ((dtDefName d, o) :: ps)))
+
+export nameOwnerPairsOfDatas : SplitMeta -> List DtData -> Check (List (String, String))
+nameOwnerPairsOfDatas meta [] = OkC []
+nameOwnerPairsOfDatas meta (d :: rest) =
+  Vunac.Base.Check.bind
+    (splitDataOwnerOf meta d)
+    (\o => Vunac.Base.Check.bind (nameOwnerPairsOfDatas meta rest) (\ps => OkC ((dtDataName d, o) :: ps)))

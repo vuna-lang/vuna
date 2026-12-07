@@ -5,7 +5,7 @@
 -- （`@vuna@prim_eff_exit_process_host`，不返回），并把失败收口行 `ProcessErrorOp` 接到行尾。
 module Base.Effect.Process where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Class.Eq

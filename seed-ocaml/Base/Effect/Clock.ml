@@ -2,27 +2,27 @@ open Vuna_runtime
 type t_ClockOp = C_ClockOp_Now | C_ClockOp_SleepMicros of (int)
 
 # 20 "Base/Effect/Clock.vuna"
-let v_clockNow = (fun (n : string) -> (((((Vuna_dCore.v_sendCoreId "clock") n) 363073373) (dtp_effectId n)) C_ClockOp_Now))
+let v_clockNow = (fun (n : string) -> (((((Core.v_sendCoreId "clock") n) 363073373) (dtp_effectId n)) C_ClockOp_Now))
 
 # 20 "Base/Effect/Clock.vuna"
-let v_clockNow_u_udirect = (fun (n : string) _u_ueffTok -> ((((((Vuna_dCore.v_sendCoreId_u_udirect "clock") n) 363073373) (dtp_effectId n)) C_ClockOp_Now) _u_ueffTok))
+let v_clockNow_u_udirect = (fun (n : string) _u_ueffTok -> ((((((Core.v_sendCoreId_u_udirect "clock") n) 363073373) (dtp_effectId n)) C_ClockOp_Now) _u_ueffTok))
 
 # 24 "Base/Effect/Clock.vuna"
-let v_clockSleepMicros = (fun (n : string) (us : int) -> (((((Vuna_dCore.v_sendCoreId "clock") n) 363073373) (dtp_effectId n)) (C_ClockOp_SleepMicros (us))))
+let v_clockSleepMicros = (fun (n : string) (us : int) -> (((((Core.v_sendCoreId "clock") n) 363073373) (dtp_effectId n)) (C_ClockOp_SleepMicros (us))))
 
 # 24 "Base/Effect/Clock.vuna"
-let v_clockSleepMicros_u_udirect = (fun (n : string) (us : int) _u_ueffTok -> ((((((Vuna_dCore.v_sendCoreId_u_udirect "clock") n) 363073373) (dtp_effectId n)) (C_ClockOp_SleepMicros (us))) _u_ueffTok))
+let v_clockSleepMicros_u_udirect = (fun (n : string) (us : int) _u_ueffTok -> ((((((Core.v_sendCoreId_u_udirect "clock") n) 363073373) (dtp_effectId n)) (C_ClockOp_SleepMicros (us))) _u_ueffTok))
 
 # 28 "Base/Effect/Clock.vuna"
-let v_handleClock = (fun (n : string) ret opH comp -> (((((((Vuna_dCore.v_handleCoreId "clock") n) 363073373) (dtp_effectId n)) ret) (Obj.magic opH)) comp))
+let v_handleClock = (fun (n : string) ret opH comp -> (((((((Core.v_handleCoreId "clock") n) 363073373) (dtp_effectId n)) ret) (Obj.magic opH)) comp))
 
 # 28 "Base/Effect/Clock.vuna"
-let v_handleClock_u_udirect = (fun (n : string) ret opH comp _u_ueffTok -> ((((((((Vuna_dCore.v_handleCoreId_u_udirect "clock") n) 363073373) (dtp_effectId n)) ret) (Obj.magic opH)) comp) _u_ueffTok))
+let v_handleClock_u_udirect = (fun (n : string) ret opH comp _u_ueffTok -> ((((((((Core.v_handleCoreId_u_udirect "clock") n) 363073373) (dtp_effectId n)) ret) (Obj.magic opH)) comp) _u_ueffTok))
 
 # 36 "Base/Effect/Clock.vuna"
 let v_clockOpHIOHost = (fun (dtb_u_u20 : t_ClockOp) dtb_u_u21 -> (match dtb_u_u20 with
-  | C_ClockOp_Now -> (Obj.repr ((fun (dtb_u_u26 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u29 = (dtp_timeUs ()) in ((Obj.magic ((Obj.magic dtb_u_u21) dtb_u_u29)) dtb_u_u26)))))
-  | C_ClockOp_SleepMicros (dtb_u_u30) -> (Obj.repr ((fun (dtb_u_u35 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u38 = (dtp_sleep dtb_u_u30) in ((Obj.magic ((Obj.magic dtb_u_u21) 0)) dtb_u_u35)))))
+  | C_ClockOp_Now -> (Obj.repr ((fun (dtb_u_u26 : Core.t_EffUnit) -> (let dtb_u_u29 = (dtp_timeUs ()) in ((Obj.magic ((Obj.magic dtb_u_u21) dtb_u_u29)) dtb_u_u26)))))
+  | C_ClockOp_SleepMicros (dtb_u_u30) -> (Obj.repr ((fun (dtb_u_u35 : Core.t_EffUnit) -> (let dtb_u_u38 = (dtp_sleep dtb_u_u30) in ((Obj.magic ((Obj.magic dtb_u_u21) 0)) dtb_u_u35)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -34,10 +34,10 @@ let v_clockOpHIOHost_u_udirect = (fun (op : t_ClockOp) k _u_ueffTok -> (match op
 ))
 
 # 49 "Base/Effect/Clock.vuna"
-let v_handleClockHostHost = (fun (dtb_u_u41 : string) dtb_u_u42 -> (((((((Vuna_dCore.v_handleCoreAtId "clock") dtb_u_u41) 363073373) (dtp_effectId dtb_u_u41)) (fun dtb_u_u43 -> (let dtb_u_u45 = (Obj.magic dtb_u_u43) in (Obj.repr ((fun (dtb_u_u46 : Vuna_dCore.t_EffUnit) -> dtb_u_u45)))))) v_clockOpHIOHost) dtb_u_u42))
+let v_handleClockHostHost = (fun (dtb_u_u41 : string) dtb_u_u42 -> (((((((Core.v_handleCoreAtId "clock") dtb_u_u41) 363073373) (dtp_effectId dtb_u_u41)) (fun dtb_u_u43 -> (let dtb_u_u45 = (Obj.magic dtb_u_u43) in (Obj.repr ((fun (dtb_u_u46 : Core.t_EffUnit) -> dtb_u_u45)))))) v_clockOpHIOHost) dtb_u_u42))
 
 # 49 "Base/Effect/Clock.vuna"
-let v_handleClockHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Vuna_dCore.v_handleCoreAtId_u_udirect "clock") n) 363073373) (dtp_effectId n)) (fun dtb_u_u43 -> (let dtb_u_u45 = (Obj.magic dtb_u_u43) in (Obj.repr ((fun (dtb_u_u46 : Vuna_dCore.t_EffUnit) -> dtb_u_u45)))))) v_clockOpHIOHost) comp) _u_ueffTok))
+let v_handleClockHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "clock") n) 363073373) (dtp_effectId n)) (fun dtb_u_u43 -> (let dtb_u_u45 = (Obj.magic dtb_u_u43) in (Obj.repr ((fun (dtb_u_u46 : Core.t_EffUnit) -> dtb_u_u45)))))) v_clockOpHIOHost) comp) _u_ueffTok))
 
 # 54 "Base/Effect/Clock.vuna"
 let v_runClockHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleClockHostHost "default") comp)))
@@ -46,7 +46,7 @@ let v_runClockHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleClockHost
 let v_runClockHost_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dCore.v_joinEff_u_udirect ((v_handleClockHostHost "default") comp)) _u_ueffTok))
 
 # 59 "Base/Effect/Clock.vuna"
-let v_runClockIn = (fun dtb_u_u52 -> (Obj.repr ((fun (dtb_u_u57 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u60 = (((v_handleClockHostHost_u_udirect "default") dtb_u_u52) dtb_u_u57) in ((B_dEffect_dHost.v_hostSync_u_udirect dtb_u_u60) dtb_u_u57))))))
+let v_runClockIn = (fun dtb_u_u52 -> (Obj.repr ((fun (dtb_u_u57 : Core.t_EffUnit) -> (let dtb_u_u60 = (((v_handleClockHostHost_u_udirect "default") dtb_u_u52) dtb_u_u57) in ((B_dEffect_dHost.v_hostSync_u_udirect dtb_u_u60) dtb_u_u57))))))
 
 # 59 "Base/Effect/Clock.vuna"
 let v_runClockIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u60 = (((v_handleClockHostHost_u_udirect "default") comp) _u_ueffTok) in ((B_dEffect_dHost.v_hostSync_u_udirect dtb_u_u60) _u_ueffTok)))

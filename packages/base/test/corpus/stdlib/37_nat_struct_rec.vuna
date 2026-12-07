@@ -1,3 +1,4 @@
+import Base
 -- stdlib：结构递归产出的 Nat 必须是完整构造子链，interp 与编译产物一致。
 import Base.Data.List as List
 import Base.Data.Nat as Nat

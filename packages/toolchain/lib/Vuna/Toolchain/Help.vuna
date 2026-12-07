@@ -4,6 +4,7 @@
 -- 用法文本（零重复）。
 module Vuna.Toolchain.Help where
 
+import Base
 import Vuna.Toolchain.Commands
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help

@@ -15,14 +15,15 @@
 -- 索引不可信：写回 manifest 的永远是 `(源, hash)`，之后 fetch/check 只认摘要。
 module Vuna.Toolchain.PackageIndex where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.ErrorCatalog.Package
-import Vuna.Compiler.Frontend.Manifest
-import Vuna.Compiler.Frontend.Toml
+import Base
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.Package
+import Vunac.Frontend.Manifest
+import Vunac.Frontend.Toml
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Frontend.Packages.Content
+import Vunac.Frontend.Packages.Content
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs

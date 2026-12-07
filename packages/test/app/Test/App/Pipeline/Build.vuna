@@ -1,6 +1,7 @@
 -- | 产物构建的共享缓存与进程封装，供 runtime / golden / seed 复用。
 module Test.App.Pipeline.Build where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
@@ -9,8 +10,8 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Host
-import Vuna.Compiler.Base.Loc
-import Vuna.Compiler.Driver.Iface
+import Vunac.Base.Loc
+import Vunac.Driver.Iface
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Lock as Lock

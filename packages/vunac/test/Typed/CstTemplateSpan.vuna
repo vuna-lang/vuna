@@ -1,0 +1,112 @@
+-- 模板字面量的 token 边界：lexer / Cst / AST 三处都记「尾后偏移」。
+--
+-- `TTmpl` 的 `endPos` 是字面量**之后**的位置（与 `PTok.ptokPos.posEndOffset` 同一口径）：
+-- 多行 `"""` 要跨过三个结束引号，单行只跨过那一个。CST 叶的直接后缀（逐字节还原）
+-- 锁不住宽度——少一字节仍能靠 trivia 补回来——所以这里比三处记录的结束偏移。
+module Typed.CstTemplateSpan where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Cst
+import Vunac.Frontend.Lexer
+import Vunac.Frontend.Parser
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "cst-template-span" results
+
+results : List (String, Bool)
+results =
+  [
+    ("multiline-lexer-tail", tokEndOffsetOf multiSource == multiLiteralEnd),
+    ("multiline-pos-end", tokPosEndOf multiSource == multiLiteralEnd),
+    ("multi-end-line-col", multiEndAtLine3),
+    ("multiline-cst-leaf", cstLeafEndOf multiSource == multiLiteralEnd),
+    ("multiline-ast-span", astSpanEndOf multiSource == multiLiteralEnd),
+    ("single-hole-lexer-tail", tokEndOffsetOf holeSource == holeLiteralEnd),
+    ("single-hole-ast-span", astSpanEndOf holeSource == holeLiteralEnd)
+  ]
+
+-- 多行字面量的结束位置 = 三个结束引号之后（第 3 行第 4 列）。
+multiSource : String
+multiSource = "x = " ++ multiLiteral ++ "\n"
+
+multiLiteral : String
+multiLiteral = "\"\"\"\nhi\n\"\"\""
+
+multiLiteralEnd : Int
+multiLiteralEnd = strLength "x = " + strLength multiLiteral
+
+multiEndAtLine3 : Bool
+multiEndAtLine3 =
+  case lexSource multiSource of
+    ErrC _ => False
+    OkC toks => tmplEndAt toks 3 4
+
+-- 单行带洞的结束位置 = 结束引号之后。
+holeSource : String
+holeSource = "x = " ++ holeLiteral ++ "\n"
+
+holeLiteral : String
+holeLiteral = "\"hi \${y}\""
+
+holeLiteralEnd : Int
+holeLiteralEnd = strLength "x = " + strLength holeLiteral
+
+-- 模板 token 的 `endPos` 偏移。
+tokEndOffsetOf : String -> Int
+tokEndOffsetOf src =
+  case lexSource src of
+    ErrC _ => 0 - 1
+    OkC toks => tmplEndOffset toks
+
+-- 模板 token 在 `PTok.ptokPos` 上记的尾后偏移。
+tokPosEndOf : String -> Int
+tokPosEndOf src =
+  case lexSource src of
+    ErrC _ => 0 - 1
+    OkC toks => tmplPosEnd toks
+
+tmplEndOffset : List PTok -> Int
+tmplEndOffset [] = 0 - 1
+tmplEndOffset (t :: rest) =
+  case t.ptokTok of
+    TTmpl _ _ endP => posOffset endP
+    _ => tmplEndOffset rest
+
+tmplPosEnd : List PTok -> Int
+tmplPosEnd [] = 0 - 1
+tmplPosEnd (t :: rest) =
+  case t.ptokTok of
+    TTmpl _ _ _ => posEndOffset t.ptokPos
+    _ => tmplPosEnd rest
+
+tmplEndAt : List PTok -> Int -> Int -> Bool
+tmplEndAt [] _ _ = False
+tmplEndAt (t :: rest) line col =
+  case t.ptokTok of
+    TTmpl _ _ endP => posLine endP == line && posCol endP == col
+    _ => tmplEndAt rest line col
+
+-- 模板叶在 CST 里的结束偏移。
+cstLeafEndOf : String -> Int
+cstLeafEndOf src =
+  case parseSourceDetailed "<tmpl>" src of
+    ErrC _ => 0 - 1
+    OkC p => tmplLeafEnd (collectLeaves p.parsedCst)
+
+tmplLeafEnd : List CstToken -> Int
+tmplLeafEnd [] = 0 - 1
+tmplLeafEnd (t :: rest) = if t.cstTag == "tmpl" then spanEndOffset t.cstSpan else tmplLeafEnd rest
+
+-- 定义体（模板表达式）AST span 的结束偏移。
+astSpanEndOf : String -> Int
+astSpanEndOf src =
+  case parseSource "<tmpl-ast>" src of
+    ErrC _ => 0 - 1
+    OkC sf =>
+      case sf.sourceFileDecls of
+        [DFun _ _ body _] => spanEndOffset (exprSpan body)
+        _ => 0 - 1

@@ -11,22 +11,23 @@
 --
 -- 单 case 的两条执行路径：golden / error / check / lint / fix / runtime 走进程内
 -- 探针（不起 CLI 子进程）；steps 的 `cli:` 步也进程内分派（捕获 Console + 退出码），
--- 只有 `run:` 步、seed 与产物执行走子进程——seed 用 `vuna-seed` 真实编译，`run:` 与
+-- 只有 `run:` 步、seed 与产物执行走子进程——seed 用 `vunac-seed` 真实编译，`run:` 与
 -- 产物执行在跑真实 shell / 二进制，进程内无法替代。子进程输出捕获不新增编译器原语：把一段固定的 shell helper 写入临时
 -- 目录，由 helper 做 `timeout ... >out 2>err`，Vuna 侧只读文件与退出码。
 --
 -- 结果缓存：没有。golden / error / steps 每次都真正执行，结果不落对象库。
 module Test.Run where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.Walk
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Walk
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
-import Vuna.Compiler.Base.Diagnostic
-import qualified Vuna.Compiler.Base.Diagnostic.Render
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Loader.CompilerId
-import Vuna.Compiler.Driver.Iface
+import Vunac.Base.Diagnostic
+import qualified Vunac.Base.Diagnostic.Render
+import Vunac.Driver.Compile
+import Vunac.Loader.CompilerId
+import Vunac.Driver.Iface
 import qualified Vuna.Toolkit.Cli.Args
 import Test.App.Expect
 import Test.App.Lock as Lock
@@ -48,7 +49,7 @@ import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
 import Vuna.Json
 import Vuna.Lint
-import Vuna.Compiler.Driver.CompilerCli
+import Vunac.Driver.CompilerCli
 import Vuna.Fmt.Cli
 import Vuna.Toolchain.Inspect.Map as InspectIndex
 import Vuna.Toolchain.Inspect.Errors as InspectErrors
@@ -69,7 +70,7 @@ import Base.Effect.TestRow
 import qualified Base.Thread as Thread
 import Base.Thread.Par as Par
 import Base.Data.Sort
-import Vuna.Core
+import Core
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
 record CmdResult where
@@ -1376,7 +1377,7 @@ cliInheritedEnv =
     "VUNA_IFACE_WRITE",
     "VUNA_IFACE_TOOL",
     "VUNA_CACHE_TAG",
-    "VUNA_COMPILER_TAG",
+    "VUNAC_TAG",
     "VUNA_EXEC_PATH",
     "VUNA_KEEP_PLUGIN_IR",
     "VUNA_PLUGIN_TIMEOUT",
@@ -2538,7 +2539,7 @@ runRepeated env c fuel i acc =
       runRepeated env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
 -- | 内部：steps 的实际动作行。
-stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: Vuna.Core.Row.Nil) StepsOutcome
+stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: Core.Row.Nil) StepsOutcome
 stepsRun env c path = stepsCase env c path
 
 -- | 内部：steps 的 body；执行交给 `stepsCase`，结果映射成 `Test.Expect`。
@@ -2792,7 +2793,7 @@ watchSnapshot suite =
     toolkitFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/toolkit/lib"
     jsonFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/json/lib"
     pluginKitFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/plugin-kit/lib"
-    compilerFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/compiler/lib"
+    compilerFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/vunac/lib"
     baseFiles <- collectSourceFiles "${suite.suiteRepoRoot}/packages/base/lib"
     extra <-
       filterEff pathExistsFile ["${suite.suiteRoot}/vuna.toml", "${suite.suiteRepoRoot}/vuna.toml"]
@@ -2883,7 +2884,7 @@ runSuiteOnce sess opts suite =
     -- 未设置时各包写自己的 `.vuna`。
     vunaSelf <- envExecPath
     vuna <- envOr "VUNA" "${Vuna.Toolkit.Cli.Args.parentOf vunaSelf}/vuna"
-    vunaSeed <- envOr "VUNA_SEED" "vuna-seed"
+    vunaSeed <- envOr "VUNA_SEED" "vunac-seed"
     ocamlopt <- envOr "OCAMLOPT" "ocamlopt"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
     buildJobs <- envOr "VUNA_TEST_BUILD_JOBS" "1"

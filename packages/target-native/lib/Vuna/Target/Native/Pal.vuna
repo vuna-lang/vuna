@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Pal where
 
+import Base
 -- native 后端的**平台面**：x86-64 Linux 的 syscall 号、syscall 参数常量、内核结构
 -- 布局与 errno 码表。
 --

@@ -1,6 +1,6 @@
 module Base.Data.Bool where
 
-export import Vuna.Core (Bool, False, True, not, and, or, xor, bool)
+export import Core (Bool(..), not, and, or, xor, bool)
 import Base.Class.Hashable
 
 instance Hashable Bool where

@@ -1,0 +1,213 @@
+-- 内建宿主能力矩阵与 main 行标签提取：`Intrinsics.hostSupportOf` 是 suite matrix / 文档 /
+-- 后续 test-target 的唯一真源，这里锁住三端分档与 `mainRowTags` 的提取口径；
+-- `Capabilities` 的家族能力表与入口行告警（wasm / native 共用）也在这里锁。
+module Typed.MainHostTags where
+
+import Base
+import Vunac.Base.Capabilities
+import Vunac.Base.Intrinsics
+import Vunac.Base.Loc
+import Vunac.Core.Term
+import Vunac.Lowering.Entry
+import Base.Data.String as String
+import Base.Effect.Core
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "main-host-tags" results
+
+results : List (String, Bool)
+results =
+  [
+    ("all-tags-ocaml-full", allTagsOcamlFull),
+    ("native-missing-stdin-net", nativeMissingStdinNet),
+    ("wasm-missing-process", wasmMissingProcess),
+    ("wasm-partial-clock-fs", wasmPartialClockFs),
+    ("wasm-unsupported-filter", wasmUnsupportedFilter),
+    ("row-tags-order", rowTagsOk),
+    ("row-tags-wasm", rowTagsWasmOk),
+    ("cap-native-stdin-warn", capNativeStdinWarn),
+    ("cap-native-net-warn", capNativeNetWarn),
+    ("cap-native-clean", capNativeClean),
+    ("cap-wasm-process-warn", capWasmProcessWarn),
+    ("cap-families-native", nativeFamilies),
+    ("cap-families-wasm", wasmFamilies),
+    ("cap-unknown-tag", unknownTagAvailable),
+    ("cap-table-matches-host-support", capabilityTableMatchesHostSupport)
+  ]
+
+consoleTag : String
+consoleTag = "Base.Effect.Console.ConsoleOp"
+
+clockTag : String
+clockTag = "Base.Effect.Clock.ClockOp"
+
+processTag : String
+processTag = "Base.Effect.Process.ProcessOp"
+
+stdinTag : String
+stdinTag = "Base.Effect.Stdin.StdinOp"
+
+netTag : String
+netTag = "Base.Effect.Net.NetOp"
+
+fsTag : String
+fsTag = "Base.Effect.Fs.FsOp"
+
+envTag : String
+envTag = "Base.Effect.Env.EnvOp"
+
+ttyTag : String
+ttyTag = "Base.Effect.Tty.TtyOp"
+
+-- 每个内建标签在 ocaml 上都必须满档；标签集必须与 `builtinEffects` 对齐（数量变化会提醒更新本表）。
+allTagsOcamlFull : Bool
+allTagsOcamlFull = allFull "ocaml" allTags && allBuiltinTags && length builtinEffects == 8
+
+allTags : List String
+allTags = builtinEffectTags
+
+allBuiltinTags : Bool
+allBuiltinTags = allBuiltinGo allTags
+
+allBuiltinGo : List String -> Bool
+allBuiltinGo [] = True
+allBuiltinGo (t :: rest) = isBuiltinEffectTag t && allBuiltinGo rest
+
+allFull : String -> List String -> Bool
+allFull target [] = True
+allFull target (t :: rest) = hostSupportOf target t == "full" && allFull target rest
+
+-- native 有 fs / clock / process，但没有 stdin / net。
+nativeMissingStdinNet : Bool
+nativeMissingStdinNet =
+  hostSupportOf "native" stdinTag
+    == "none"
+    && hostSupportOf "native" netTag == "none" && hostSupportOf "native" processTag == "full"
+
+-- wasm 没有 process；console 满档。
+wasmMissingProcess : Bool
+wasmMissingProcess =
+  hostSupportOf "wasm" processTag == "none" && hostSupportOf "wasm" consoleTag == "full"
+
+-- wasm 的 clock（缺 SleepMicros）与 fs（缺 symlink）是 partial，不是 full。
+wasmPartialClockFs : Bool
+wasmPartialClockFs =
+  hostSupportOf "wasm" clockTag == "partial" && hostSupportOf "wasm" fsTag == "partial"
+
+-- 过滤保持输入顺序，partial 也算不可依赖。
+wasmUnsupportedFilter : Bool
+wasmUnsupportedFilter =
+  unsupportedHostTags "wasm" [consoleTag, processTag, clockTag] == [processTag, clockTag]
+
+-- `main : Eff [ClockOp, ConsoleOp] Int` 的行标签按声明顺序提取。
+rowTagsOk : Bool
+rowTagsOk = mainRowTags effClockConsole == [clockTag, consoleTag]
+
+rowTagsWasmOk : Bool
+rowTagsWasmOk = unsupportedHostTags "wasm" (mainRowTags effClockConsole) == [clockTag]
+
+-- ---------------------------------------------------------------
+-- 家族能力表与入口行告警（`Capabilities.capabilityOf` / `rowCapabilityWarnings`）：
+-- wasm 与 native 共用同一份实现，两个目标各锁一条正例 + 一条干净入口的负例。
+-- -----------------------------------------------------------
+-- native 的 stdin / net 家族不可用，其余家族可用。
+nativeFamilies : Bool
+nativeFamilies =
+  familyIs "native" stdinTag CapUnavailable
+    && familyIs "native" netTag CapUnavailable
+    && familyIs "native" processTag CapAvailable
+    && familyIs "native" consoleTag CapAvailable
+    && familyIs "native" fsTag CapAvailable && familyIs "native" ttyTag CapAvailable
+
+-- wasm 侧保持原样（进程 / stdin / net 不可用，clock / fs 家族级可用）。
+wasmFamilies : Bool
+wasmFamilies =
+  familyIs "wasm" processTag CapUnavailable
+    && familyIs "wasm" stdinTag CapUnavailable
+    && familyIs "wasm" netTag CapUnavailable && familyIs "wasm" clockTag CapAvailable
+
+familyIs : String -> String -> Capability -> Bool
+familyIs target tag expected =
+  case capabilityOf target tag of
+    CapAvailable =>
+      case expected of
+        CapAvailable => True
+        CapUnavailable => False
+    CapUnavailable =>
+      case expected of
+        CapUnavailable => True
+        CapAvailable => False
+
+-- 非内建标签不属于任何家族：一律可用，不产生告警。
+unknownTagAvailable : Bool
+unknownTagAvailable =
+  familyIs "native" customTag CapAvailable
+    && length (rowCapabilityWarnings "native" [customTag]) == 0
+
+customTag : String
+customTag = "Base.Effect.Custom.CustomOp"
+
+-- 两份视图必须一致：`Capabilities`（家族级可用性）与 `Intrinsics.hostSupportOf`
+-- （标签 × 三端 → full/partial/none）。`none` ⇔ `CapUnavailable`，其余（含 partial）⇔ 可用。
+-- 这条把「新增家族只补了一张表」变成测试失败，而不是靠注释提醒。
+capabilityTableMatchesHostSupport : Bool
+capabilityTableMatchesHostSupport = allAgree builtinEffectTags && length builtinEffects == 8
+
+allAgree : List String -> Bool
+allAgree [] = True
+allAgree (tag :: rest) = agreeOn tag && allAgree rest
+
+agreeOn : String -> Bool
+agreeOn tag = agreeOnTarget "ocaml" tag && agreeOnTarget "native" tag && agreeOnTarget "wasm" tag
+
+agreeOnTarget : String -> String -> Bool
+agreeOnTarget target tag = sameCapability (capabilityOf target tag) (hostSupportOf target tag)
+
+sameCapability : Capability -> String -> Bool
+sameCapability CapUnavailable support = support == "none"
+sameCapability CapAvailable support = support /= "none"
+
+-- 入口行含 native 不可用的 stdin：正好一条 `UN_TargetEffectUnavailable` 告警。
+capNativeStdinWarn : Bool
+capNativeStdinWarn = warnOnce "native" stdinTag
+
+capNativeNetWarn : Bool
+capNativeNetWarn = warnOnce "native" netTag
+
+-- 干净入口（native 可用的家族）不产生告警；wasm 同理。
+capNativeClean : Bool
+capNativeClean = length (rowCapabilityWarnings "native" nativeCleanTags) == 0 && wasmCleanOk
+
+capWasmProcessWarn : Bool
+capWasmProcessWarn = warnOnce "wasm" processTag
+
+nativeCleanTags : List String
+nativeCleanTags = [consoleTag, fsTag, clockTag, envTag, processTag, ttyTag]
+
+wasmCleanTags : List String
+wasmCleanTags = [consoleTag, fsTag, clockTag, envTag, ttyTag]
+
+wasmCleanOk : Bool
+wasmCleanOk = length (rowCapabilityWarnings "wasm" wasmCleanTags) == 0
+
+-- 单标签告警的形状：一条、码 `UN_TargetEffectUnavailable`、消息点名目标与标签。
+warnOnce : String -> String -> Bool
+warnOnce target tag =
+  case rowCapabilityWarnings target [tag] of
+    [d] =>
+      d.diagCode
+        == "UN_TargetEffectUnavailable"
+        && String.contains target d.diagMessage && String.contains tag d.diagMessage
+    _ => False
+
+effClockConsole : Term
+effClockConsole =
+  TApp (TApp (TGlobal effTypeName) rowTerm Rig0 spanEmpty) (TGlobal "Int") Rig1 spanEmpty
+
+rowTerm : Term
+rowTerm =
+  TCon
+    effRowConsCtor
+    [(TGlobal clockTag, Rig0), (TCon effRowConsCtor [(TGlobal consoleTag, Rig0), (TCon effRowNilCtor [], Rig0)], Rig0)]

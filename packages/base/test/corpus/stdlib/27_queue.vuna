@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Base.Container.Queue（FIFO：push / pop / peek / size / toList）。
 import Base.Container.Queue as Queue
 import Base.Data.Bool

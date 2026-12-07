@@ -1,5 +1,6 @@
--- Prelude 自动导入：不写 import 也能使用 List/String 的常用名。
+-- `Base` 显式 import：List/String helper 与 `++` 都来自它。
 -- 宿主 console 走 Eff [ConsoleOp]（entry 自动预装 handler）；main 返回 0，golden 含尾随 0。
+import Base
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 

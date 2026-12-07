@@ -4,6 +4,7 @@
 -- `runPar` 把桶交给 `parMapEffWith`，worker 结果按全局下标稳定合并回输入顺序。
 module Test.Schedule where
 
+import Base
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Tuple

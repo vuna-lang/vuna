@@ -257,7 +257,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - 语法等价性由「列表字面量按期望族展开」保证：`[..]` 与 `::` 链在 List / Vec / Row /
   用户同形族上落到同一组构造子。`::` 仍是源码运算符名，规则不做作用域解析：同名自定义
   `(::)` 由 `vuna check` 裁决。模式里的 `::` 保持原样。
-- 一个已知边界：仓库里 `packages/compiler/lib/Vuna/Compiler/Frontend/Parser.vuna` 的 4 处
+- 一个已知边界：仓库里 `packages/vunac/lib/Vunac/Frontend/Parser.vuna` 的 4 处
   `(name :: [])` 位于模板插值 `${...}` 内，规则跳过；这 4 处已手工改写为 `[name]`。
 - 显式 `Cons` / `Nil` 不属于本规则：它们是普通构造子名，`--fix` 在没有期望类型时会按
   `Base.Data.List` 展开（换族）。语料中 `dt/67` / `dt_err/70` 的显式 `Cons`/`Nil` 与
@@ -409,7 +409,7 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   实测会把 `Cons` 错配到 `n : Nat`）；`literal-if-chain` / `dispatch-lift` 都跳过这类声明。
   `list-literal` / `pair-sugar` / `nat-literal` 不改变 clause 结构，因此这类函数的体仍会扫描。
 - **Bool 名字解析**：Bool if 提升按源码名字生成 `True` / `False` 模式；vuna 包内它们就是
-  canonical `Vuna.Core.Bool` 构造子。用户自定义同名构造子的极端情况不由 lint 判定，`vuna check`
+  canonical `Core.Bool` 构造子。用户自定义同名构造子的极端情况不由 lint 判定，`vuna check`
   是最终裁决（与现有 case 拆分边界一致）。
 - **只做提升，不做 Bool 化简**：`if c then True else False` 在定义级会被提升成
   `f True = True` / `f False = False`，而不会化到 `f c = c`（后者需要作用域/名字解析，

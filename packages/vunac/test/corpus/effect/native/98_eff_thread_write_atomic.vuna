@@ -1,0 +1,67 @@
+import Base
+-- `fsWriteFileAtomic` 的并发：同进程多个线程写同一路径时，临时文件必须按写入者区分。
+-- 临时文件共用时，先完成的线程会把它 rename 走，其余线程的 rename 撞 ENOENT；
+-- 最终文件也可能被截断或混入两次写入。
+import Base.Data.Nat
+import Base.Data.String as String
+import Base.Effect.Console as EffConsole
+import Base.Effect.Core as Eff
+import Base.Effect.Fs as EffFs
+import Base.Thread as Thread
+
+-- 单次写入的字节数：足够大，让两个线程的写入区间重叠。
+size : Nat
+size = 8192
+
+-- 每个线程的写入次数。
+rounds : Int
+rounds = 300
+
+path : String
+path = "atomic-out.txt"
+
+writeMany : String -> Int -> Eff [FsOp] Int
+writeMany content n =
+  if n <= 0 then
+    pure 0
+  else
+    do
+      _ <- fsWriteFileAtomic path content
+      writeMany content (n - 1)
+
+writer : Atomic -> String -> Eff [] Int
+writer failed content =
+  do
+    r <- runFsIn (writeMany content rounds)
+    case r of
+      Ok _ => pure 0
+      Err _ =>
+        do
+          _ <- Thread.atomicFetchAdd failed 1
+          pure 0
+
+valid : String -> Bool
+valid s =
+  s
+    == String.repeat size "a"
+    || s == String.repeat size "b" || s == String.repeat size "c" || s == String.repeat size "d"
+
+main : Eff [FsOp, ConsoleOp] Int
+main =
+  do
+    _ <- fsRemoveFile path
+    failed <- Thread.newAtomic 0
+    ta <- Thread.spawn (writer failed (String.repeat size "a"))
+    tb <- Thread.spawn (writer failed (String.repeat size "b"))
+    tc <- Thread.spawn (writer failed (String.repeat size "c"))
+    td <- Thread.spawn (writer failed (String.repeat size "d"))
+    _ <- Thread.join ta
+    _ <- Thread.join tb
+    _ <- Thread.join tc
+    _ <- Thread.join td
+    errs <- Thread.atomicLoad failed
+    s <- fsReadFile path
+    _ <-
+      consolePrint
+        (if errs == 0 && valid s then "ok\n" else "bad " ++ strFromInt errs ++ " " ++ strFromInt (strLength s) ++ "\n")
+    pure 0

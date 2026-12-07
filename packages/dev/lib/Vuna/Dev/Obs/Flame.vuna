@@ -11,11 +11,12 @@
 -- （渲染是只读视图，先画出其余部分）。
 module Vuna.Dev.Obs.Flame where
 
+import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Sort as Sort
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Dev.Obs.Types
 
 -- | 一条 CPU 采样：时间戳（epoch 微秒）+ 栈（叶在前）。

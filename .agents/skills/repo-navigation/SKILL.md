@@ -22,7 +22,7 @@ description: 在 vuna 仓库中探索代码时的工具选择规则——哪些�
 ## 维度 A：要改的模块 → 整篇 `read`
 
 ```console
-read packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna
+read packages/vunac/lib/Vunac/Elab/Driver.vuna
 ```
 
 **不要**试图用查询工具省这一步。理由：
@@ -43,7 +43,7 @@ read packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna
 **（a）知道名字，不知道在哪** → `vuna-dev map find`
 
 ```console
-vuna-dev map find Vuna.Compiler.Elab.Driver.elabProgramFull   # 完全限定名，推荐
+vuna-dev map find Vunac.Elab.Driver.elabProgramFull   # 完全限定名，推荐
 vuna-dev map find lookupEnv                        # 短名也行，但见下方警告
 ```
 
@@ -56,7 +56,7 @@ vuna-dev map find lookupEnv                        # 短名也行，但见下方
 **（b）要一个模块的接口面** → `vuna-dev api <Module>`
 
 ```console
-vuna-dev api Vuna.Compiler.Elab.Driver
+vuna-dev api Vunac.Elab.Driver
 ```
 
 给 data 定义 + 注释 + 行号。**已知缺陷**：只回显源码里**显式写出**的签名；vuna 大量
@@ -66,9 +66,9 @@ vuna-dev api Vuna.Compiler.Elab.Driver
 **（c）改跨模块符号，想知道波及面** → `vuna-dev map impact`
 
 ```console
-$ vuna-dev map impact Vuna.Compiler.Elab.Driver.elabProgramFull
-symbol: Vuna.Compiler.Elab.Driver.elabProgramFull
-readers: Vuna.Compiler.Dt
+$ vuna-dev map impact Vunac.Elab.Driver.elabProgramFull
+symbol: Vunac.Elab.Driver.elabProgramFull
+readers: Vunac.Dt
 tests: run, stdlib
 ```
 
@@ -80,11 +80,11 @@ tests: run, stdlib
 
 ### 为什么不用 grep
 
-实测（`packages/compiler/lib` 下）：
+实测（`packages/vunac/lib` 下）：
 
 | 问题 | grep | `map find` |
 | --- | --- | --- |
-| **拿多**：查 `lookup` | 命中 `lookupEntry` `lookupEntryLine` `lookupEnv` `lookupDtDef` `lookupProvided` `lookupKV` `lookup` `lookupPair` 一整族；`lookup`/`apply` 前缀单在 `packages/compiler/lib` 就 57 行 | 唯一定位 + 模块前缀 + 签名 + 行号 |
+| **拿多**：查 `lookup` | 命中 `lookupEntry` `lookupEntryLine` `lookupEnv` `lookupDtDef` `lookupProvided` `lookupKV` `lookup` `lookupPair` 一整族；`lookup`/`apply` 前缀单在 `packages/vunac/lib` 就 57 行 | 唯一定位 + 模块前缀 + 签名 + 行号 |
 | **拿少**：多 clause 函数 | `lookupEnv` 有签名 + 2 个 clause，`grep '^lookupEnv '` 抓 3 行但看不出是一个函数 | 明确给出唯一签名与定义点 |
 | **拿不到签名** | 只给名字 | 直接给类型 |
 
@@ -121,7 +121,7 @@ tests: run, stdlib
 
 ```console
 # 维度 A：要改的模块 —— 整篇读
-read packages/compiler/lib/Vuna/Compiler/Elab/Driver.vuna
+read packages/vunac/lib/Vunac/Elab/Driver.vuna
 
 # 维度 B：不改，只查
 vuna-dev map                                        # 主题落在哪些模块

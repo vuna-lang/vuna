@@ -1,6 +1,7 @@
 -- | `vuna-test` 插件入口：describe / help / 分发。
 module Test.Plugin where
 
+import Base
 import Test.Cli
 import Test.Spec
 import Vuna.Plugin.Command

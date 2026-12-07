@@ -116,7 +116,7 @@ jobs:
         run: |
           set -- .#prewarm
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            set -- "$@" .#vuna-native-compiler
+            set -- "$@" .#vunac-native
           fi
           paths=$(nix build --no-link --print-out-paths "$@")
           cachix push vuna-lang $paths

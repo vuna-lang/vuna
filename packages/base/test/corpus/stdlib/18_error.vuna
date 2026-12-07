@@ -1,3 +1,4 @@
+import Base
 -- Base.Effect.Pure.Error 的 Monad/do + catchError 路径（interp 可归约）。
 import Base.Effect.Pure.Error as Error
 import Base.Data.Int as Int

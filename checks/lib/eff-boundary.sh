@@ -15,7 +15,7 @@
 # 用法：sh checks/lib/eff-boundary.sh [--update]
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-if [ ! -d "$root/packages/compiler/lib" ]; then root=$(pwd); fi
+if [ ! -d "$root/packages/vunac/lib" ]; then root=$(pwd); fi
 allow="$root/checks/data/eff-boundary.allowlist"
 exc="$root/nix/eff-boundary.exceptions"
 tmp="${TMPDIR:-/tmp}/eff-boundary.$$"
@@ -25,7 +25,7 @@ trap 'rm -f "$tmp" "$excTmp"' EXIT
 : >"$excTmp"
 # 显式例外：设计上保留的 tracing/调试通道（nix/eff-boundary.exceptions，每行一个路径；当前不存在）。
 is_exempt() { [ -f "$exc" ] && grep -qxF -- "$1" "$exc"; }
-for f in $(cd "$root" && find packages/compiler/lib packages/compiler-base/lib packages/ir/lib packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib packages/plugin-web/lib packages/dev/lib packages/cli/lib packages/toolchain/lib packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib -name '*.vuna' 2>/dev/null | sort); do
+for f in $(cd "$root" && find packages/vunac/lib packages/compiler-base/lib packages/ir/lib packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib packages/plugin-web/lib packages/dev/lib packages/cli/lib packages/toolchain/lib packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib -name '*.vuna' 2>/dev/null | sort); do
   # 跨行也算：`runPure` 与 `(` 被 fmt 拆成两行时，逐行 grep 会漏计。
   n=$(tr '\n' ' ' <"$root/$f" | grep -oE '\brunPure[[:space:]]*\(' | wc -l | tr -d ' ')
   if is_exempt "$f"; then
@@ -72,7 +72,7 @@ fi
 oldNames=$(
   cd "$root" || exit 1
   find \
-    packages/compiler/lib packages/compiler-base/lib packages/ir/lib \
+    packages/vunac/lib packages/compiler-base/lib packages/ir/lib \
     packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib \
     packages/plugin-web/lib packages/dev/lib packages/cli/lib packages/toolchain/lib \
     packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib \
@@ -97,7 +97,7 @@ fi
 hostClosers=$(
   cd "$root" || exit 1
   find \
-    packages/compiler/lib packages/compiler-base/lib packages/ir/lib \
+    packages/vunac/lib packages/compiler-base/lib packages/ir/lib \
     packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib \
     packages/plugin-web/lib packages/dev/lib packages/cli/lib packages/toolchain/lib \
     packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib \

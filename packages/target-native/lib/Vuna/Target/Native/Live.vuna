@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Live where
 
+import Base
 -- 帧内死槽清零（逐帧保守扫根的补充）。
 --
 -- GC 沿 `rbp` 链整帧保守扫根，所以帧里**已经死掉**的指针槽仍会被当成根：`gc_low_live`

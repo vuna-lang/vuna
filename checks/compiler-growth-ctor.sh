@@ -1,5 +1,5 @@
 #!/bin/sh
-# vuna-compiler-growth-ctor：**构造子密集 + 反向依赖**探针的增长率门槛。
+# vunac-growth-ctor：**构造子密集 + 反向依赖**探针的增长率门槛。
 #
 # 单形 `fi : Int` 探针（compiler-growth.sh）测不到两件事：
 #   1. 构造子 / 类型参数表的查找随族数增长（每个定义按名字找构造子形状）；
@@ -29,7 +29,7 @@ printf '[package]\nname = "growth-ctor"\n\n[dependencies]\nvuna-base = "%s"\n' "
 gen_probe() { # n file
   n=$1 file=$2
   : >"$file"
-  printf 'import Prelude\n\n' >>"$file"
+  printf 'import Base\n\n' >>"$file"
   i=0
   while [ "$i" -lt "$n" ]; do
     next=$((i + 1))

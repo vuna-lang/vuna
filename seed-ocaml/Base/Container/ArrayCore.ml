@@ -1,12 +1,12 @@
 open Vuna_runtime
 # 20 "Base/Container/ArrayCore.vuna"
-let v_fromList = (fun xs -> ((fun xs -> Array.of_list (Vuna_dCore.dtp_ocamlOf xs)) xs))
+let v_fromList = (fun xs -> ((fun xs -> Array.of_list (Core.dtp_ocamlOf xs)) xs))
 
 # 24 "Base/Container/ArrayCore.vuna"
-let v_toList = (fun a -> ((fun a -> Vuna_dCore.dtp_listOf (Array.to_list a)) a))
+let v_toList = (fun a -> ((fun a -> Core.dtp_listOf (Array.to_list a)) a))
 
 # 67 "Base/Container/ArrayCore.vuna"
-let rec v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Array_ua = (fun _uctx0 -> (Vuna_dCore.C_Eq_Eq ((fun a b -> (((Vuna_dCore.v__x61__x61_ (B_dData_dList.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_List_ua _uctx0)) (v_toList a)) (v_toList b))), (fun a b -> (if (((Vuna_dCore.v__x61__x61_ (v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Array_ua _uctx0)) a) b) then false else true)))))
+let rec v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Array_ua = (fun _uctx0 -> (Core.C_Eq_Eq ((fun a b -> (((Core.v__x61__x61_ (B_dData_dList.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_List_ua _uctx0)) (v_toList a)) (v_toList b))), (fun a b -> (if (((Core.v__x61__x61_ (v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Array_ua _uctx0)) a) b) then false else true)))))
 
 # 28 "Base/Container/ArrayCore.vuna"
 let v_length = (fun a -> (bi_natFromInt (Array.length a)))

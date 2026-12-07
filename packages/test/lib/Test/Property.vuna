@@ -4,6 +4,7 @@
 -- 递增种子采样；首个失败点用 `Shrink` 逐级缩小，返回原值与收缩后的最小反例。
 module Test.Property where
 
+import Base
 import Base.Class.Eq
 import Base.Data.Bool
 import Base.Data.Int

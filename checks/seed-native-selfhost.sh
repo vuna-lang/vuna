@@ -2,7 +2,7 @@
 # checks.seed-native-selfhost：seed-native → stage0 → stage1 → stage2 的 fixed point 验证。
 #
 # 由 vuna-dev checks 调用：cwd 是已按 fileset 暂存的工作树，
-# $1 是输出目录，$VUNA_SEED 是 packages.vuna-native-seed 的二进制（由 Nix 注入），
+# $1 是输出目录，$VUNA_SEED 是 packages.vunac-native-seed 的二进制（由 Nix 注入），
 # $VUNA_TARGET_NATIVE 是 native 后端插件目录（seed 自己重生成时需要）。
 #
 # rotation 按需：seed 落后于当前源码只报告滞后，不失败；硬要求是旧 seed 能编译当前源码。
@@ -26,7 +26,7 @@ if [ "$ACTUAL_SEED_S" != "$EXPECTED_SEED_S" ]; then
 fi
 
 # stage0 对 compiler 包生成 stage1 文件集。
-"$VUNA_SEED" pack --no-compile --target native --out s1 packages/compiler
+"$VUNA_SEED" pack --no-compile --target native --out s1 packages/vunac
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt s1
 
 total_seed_files=$(find seed-native -type f | wc -l | tr -d ' ')
@@ -51,9 +51,9 @@ fi
 # 在副本里构建 stage1，避免 bin/ 与 build/ 污染文件集比较。
 cp -r s1 b1
 ( cd b1 && sh build.sh )
-cp b1/bin/vuna-compiler vuna-stage1
+cp b1/bin/vunac vuna-stage1
 
 # stage1 再生成 → stage2；两者逐字节一致。
-VUNA_EXEC_PATH="$VUNA_TARGET_NATIVE" ./vuna-stage1 pack --no-compile --target native --out s2 packages/compiler
+VUNA_EXEC_PATH="$VUNA_TARGET_NATIVE" ./vuna-stage1 pack --no-compile --target native --out s2 packages/vunac
 diff -r s1 s2
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt s2

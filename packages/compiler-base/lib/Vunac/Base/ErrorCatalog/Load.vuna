@@ -1,0 +1,164 @@
+module Vunac.Base.ErrorCatalog.Load where
+
+import Base
+-- Vunac.Base.ErrorCatalog.Load：模块加载 / 包图诊断的域枚举。
+--
+-- 域 `LD_`：模块解析（Flatten/Modules/Resolve 的加载期错误）。这些诊断**无 Span**
+-- （错误发生在文件/模块粒度而非 token 粒度），输出 `[CODE] 消息`（无位置前缀）。
+-- 与 TC_/CG_/LX_/PS_/LN_ 同构：arity 由 `Nat` 索引在编译期锁定。
+-- `DT: internal:` 的 fuel 耗尽等内部不变量不占符号。
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.CatalogSupport
+import qualified Base.Data.Vec as Vec
+import Base.Class.Enumerate
+import Base.Class.Show
+-- 只重导出除 `Base.Data.Vec` 外的数据模块：Vec 的 `(::)` 与 List 的 `::` 同名，
+-- 重导出会让推断位的 `(::)` 变成 `TC_AmbiguousCtor`；需要 Vec 的模块显式 import。
+export module Base.Data.Function
+export module Base.Data.Function as Function
+export module Base.Data.Bool
+export module Base.Data.Bool as Bool
+export module Base.Data.List
+export module Base.Data.List as List
+export module Base.Data.Maybe
+export module Base.Data.Maybe as Maybe
+export module Base.Data.Result
+export module Base.Data.Result as Result
+export module Base.Data.String
+export module Base.Data.String as String
+export module Base.Data.Unit
+export module Base.Data.Unit as Unit
+export module Base.Data.Fin
+export module Base.Data.Fin as Fin
+export module Base.Data.Nat
+export module Base.Data.Nat as Nat
+export module Base.Data.Int
+export module Base.Data.Int as Int
+export module Base.Data.Float
+export module Base.Data.Float as Float
+export module Base.Data.Bits
+export module Base.Data.Bits as Bits
+export module Base.Data.Sha1
+export module Base.Data.Sha1 as Sha1
+export module Base.Data.Base64
+export module Base.Data.Base64 as Base64
+export module Base.Data.Sort
+export module Base.Data.Sort as Sort
+export module Base.Data.Stream as Stream
+export module Base.Log
+export module Base.Log as Log
+
+export data LdError(..) : Nat -> Type where
+  -- arity 1
+  EntryFileNotFound : String -> LdError 1
+  ImportCycle : String -> LdError 1
+  InvalidModuleName : String -> LdError 1
+  ModuleHeaderInEntryFile : String -> LdError 1
+  ModuleHeaderInEntrySource : String -> LdError 1
+  ReservedEntryModule : String -> LdError 1
+  -- arity 2
+  ModuleNotFound : String -> String -> LdError 2
+  ModuleNotExported : String -> String -> LdError 2
+  -- arity 4
+  LayerViolation : LdError 4
+
+-- ---------------------------------------------------------------
+-- 码集：与 `LdError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data LdCode : Type where
+  LD_EntryFileNotFound : LdCode
+  LD_ImportCycle : LdCode
+  LD_InvalidModuleName : LdCode
+  LD_ModuleHeaderInEntryFile : LdCode
+  LD_ModuleHeaderInEntrySource : LdCode
+  LD_ReservedEntryModule : LdCode
+  LD_ModuleNotFound : LdCode
+  LD_ModuleNotExported : LdCode
+  LD_LayerViolation : LdCode
+deriving (Show, Enumerate)
+
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+ldCodeText : LdCode -> String
+ldCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+ldCodeOf : {n : Nat} -> LdError n -> LdCode
+ldCodeOf (EntryFileNotFound _) = LD_EntryFileNotFound
+ldCodeOf (ImportCycle _) = LD_ImportCycle
+ldCodeOf (InvalidModuleName _) = LD_InvalidModuleName
+ldCodeOf (ModuleHeaderInEntryFile _) = LD_ModuleHeaderInEntryFile
+ldCodeOf (ModuleHeaderInEntrySource _) = LD_ModuleHeaderInEntrySource
+ldCodeOf (ReservedEntryModule _) = LD_ReservedEntryModule
+ldCodeOf (ModuleNotFound _ _) = LD_ModuleNotFound
+ldCodeOf (ModuleNotExported _ _) = LD_ModuleNotExported
+ldCodeOf LayerViolation = LD_LayerViolation
+
+-- | 诊断码派生：ldCode。
+export ldCode : {n : Nat} -> LdError n -> String
+ldCode e = ldCodeText (ldCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+ldTemplate : LdCode -> String
+ldTemplate LD_EntryFileNotFound = "entry file not found: <0>"
+ldTemplate LD_ImportCycle = "import cycle: <0>"
+ldTemplate LD_InvalidModuleName = "invalid module name: <0>"
+ldTemplate LD_ModuleHeaderInEntryFile = "module header is not supported in the entry file (<0>)"
+ldTemplate LD_ModuleHeaderInEntrySource = "module header is not supported in the entry source (<0>)"
+ldTemplate LD_ReservedEntryModule = "module name <0> is reserved for the package entry"
+ldTemplate LD_ModuleNotFound = "cannot find module <0> (roots: <1>)"
+ldTemplate LD_ModuleNotExported = "module <0> is not exported by package <1>"
+ldTemplate LD_LayerViolation = "module <0> (layer <2>) cannot import <1> (layer <3>)"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+ldDesc : LdCode -> String
+ldDesc LD_EntryFileNotFound = "入口文件不存在"
+ldDesc LD_ImportCycle = "导入循环"
+ldDesc LD_InvalidModuleName = "非法模块名"
+ldDesc LD_ModuleHeaderInEntryFile = "入口文件不允许这种模块头"
+ldDesc LD_ModuleHeaderInEntrySource = "入口源码不允许模块头"
+ldDesc LD_ReservedEntryModule = "入口模块名保留给入口"
+ldDesc LD_ModuleNotFound = "模块未找到"
+ldDesc LD_ModuleNotExported = "模块未被包导出"
+ldDesc LD_LayerViolation = "跨层导入"
+
+export record LdEntry(..) where
+  ldEntryCode : String
+  ldEntryTemplate : String
+  ldEntryDesc : String
+
+allLdCodes : List LdCode
+allLdCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
+export ldAll : List LdEntry
+ldAll = map (\c => LdEntry (ldCodeText c) (ldTemplate c) (ldDesc c)) allLdCodes
+
+export ldMsg : {n : Nat} -> LdError n -> Vec.Vec n String -> Diagnostic
+ldMsg e args =
+  let
+    c = ldCodeOf e
+  in mkDiag SevError PhLoad CatPackage (ldCodeText c) (diagBody (ldTemplate c) args)
+
+export ldErr : {n : Nat} -> LdError n -> Vec.Vec n String -> Check a
+ldErr e args = ErrC (ldMsg e args)
+
+-- | 零元加载诊断（`Check` 里直接是 `ErrC`）。
+export ldErr0 : LdError 0 -> Check a
+ldErr0 e = ldErr e []
+
+-- | 一元加载诊断（实参填 `<0>`）。
+export ldErr1 : LdError 1 -> String -> Check a
+ldErr1 e a0 = ldErr e [a0]
+
+-- | 四元加载诊断（实参填 `<0>`..`<3>`）。
+export ldErr4 : LdError 4 -> String -> String -> String -> String -> Check a
+ldErr4 e a0 a1 a2 a3 = ldErr e [a0, a1, a2, a3]
+
+-- | 二元加载诊断（实参填 `<0>` / `<1>`）。
+export ldErr2 : LdError 2 -> String -> String -> Check a
+ldErr2 e a0 a1 = ldErr e [a0, a1]

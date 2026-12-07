@@ -1,0 +1,8 @@
+import Base
+-- newtype 字段直接提到包装类型自身时拒绝（循环类型别名）。
+newtype Loop : Type where
+  MkLoop : Loop -> Loop
+deriving via field (Show)
+
+main : Int
+main = 0

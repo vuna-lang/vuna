@@ -1,0 +1,673 @@
+-- | AST 的单一形状表与遍历代数：子节点、重写、折叠、作用域。
+--
+-- 这张表是**唯一**枚举 `Expr` / `Pat` / `Decl` 构造子的地方：新增构造子时这里编译
+-- 失败，而不是让各 pass 的 `_` 兜底静默跳过。所有重建都原样保留 `NodeRef`（Fixity
+-- 按 id/span 查表面事实，宏展开的 source map 也按 id 反查）。
+--
+-- 分层：
+--   * `exprChildren` / `patChildren` / `declExprs` / `declPats`：只读子节点表；
+--   * `foldExpr` / `foldPat` / `foldDecl`：只读折叠（工作队列，不递归 AST）；
+--   * `mapExpr` / `mapExprPat` / `mapPat` / `mapDeclWith` / `mapDeclsWith`：重写；
+--   * `scopedExprChildren` / `patBinders`：带 binder 作用域的下降（给 Resolve）。
+--
+-- 子节点顺序固定为源码顺序（函数在实参前，左到右）；`Binding` 固定为
+-- pat → value → sig。顺序会影响诊断先后与 binder 可见性，pass 不要按方便重排。
+module Vunac.Frontend.AstWalk where
+
+import Base
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+
+-- ---------------------------------------------------------------
+-- 只读子节点
+-- ---------------------------------------------------------------
+export exprChildren : Expr -> List Expr
+exprChildren e = exprChildrenOnto e []
+
+-- 子节点直接 cons 到 `tail`：折叠的工作队列把它接到剩余工作上，不再
+-- `append (exprChildren e) rest` 把子节点列表复制一遍。
+-- | 把表达式子节点按源码序直接 cons 到 `tail`。
+exprChildrenOnto : Expr -> List Expr -> List Expr
+exprChildrenOnto (EVar _ _) tail = tail
+exprChildrenOnto (EInt _ _) tail = tail
+exprChildrenOnto (EStr _ _) tail = tail
+exprChildrenOnto (EFloat _ _) tail = tail
+exprChildrenOnto (ELam _ body _) tail = body :: tail
+exprChildrenOnto (EApp fn args _) tail = fn :: append args tail
+exprChildrenOnto (EPi _ _ _ dom cod _) tail = dom :: cod :: tail
+exprChildrenOnto (ELet binds body _ _) tail = bindingExprsOnto binds (body :: tail)
+exprChildrenOnto (ECase scrut alts _) tail = scrut :: altsExprsOnto alts tail
+exprChildrenOnto (EIf c t el _) tail = c :: t :: el :: tail
+exprChildrenOnto (EField base _ _) tail = base :: tail
+exprChildrenOnto (ERecord _ fields _) tail = fieldsExprsOnto fields tail
+exprChildrenOnto (ERecUpdate base fields _) tail = base :: fieldsExprsOnto fields tail
+exprChildrenOnto (EDo stmts _) tail = doStmtExprsOnto stmts tail
+exprChildrenOnto (EInterp parts _) tail = interpExprsOnto parts tail
+
+-- | 绑定里的表达式（值 + 签名）按源码序接到 `tail`。
+bindingExprsOnto : List Binding -> List Expr -> List Expr
+bindingExprsOnto [] tail = tail
+bindingExprsOnto (b :: rest) tail =
+  bindingValueExprsOnto b.bindValue (bindingSigExprsOnto b.bindSig (bindingExprsOnto rest tail))
+
+-- | 绑定值的表达式按源码序接到 `tail`。
+bindingValueExprsOnto : BindingValue -> List Expr -> List Expr
+bindingValueExprsOnto (BVal e) tail = e :: tail
+bindingValueExprsOnto (BClauses clauses) tail = clauseExprsOnto clauses tail
+
+-- | 绑定签名的表达式接到 `tail`（ctx 在前、类型在后；无签名时原样返回）。
+bindingSigExprsOnto : Maybe BindingSig -> List Expr -> List Expr
+bindingSigExprsOnto Nothing tail = tail
+bindingSigExprsOnto (Just s) tail = append (bindingSigExprs s) tail
+
+-- | 绑定签名的全部表达式（ctx 在前、类型在后）。
+export bindingSigExprs : BindingSig -> List Expr
+bindingSigExprs s = append s.sigCtx [s.sigType]
+
+-- | 子句体表达式按源码序接到 `tail`。
+clauseExprsOnto : List LocalClause -> List Expr -> List Expr
+clauseExprsOnto [] tail = tail
+clauseExprsOnto (c :: rest) tail = c.lcBody :: clauseExprsOnto rest tail
+
+-- | case 分支体表达式按源码序接到 `tail`。
+altsExprsOnto : List Alt -> List Expr -> List Expr
+altsExprsOnto [] tail = tail
+altsExprsOnto (a :: rest) tail = a.altBody :: altsExprsOnto rest tail
+
+-- | record 字段值按源码序接到 `tail`。
+fieldsExprsOnto : List (String, Expr) -> List Expr -> List Expr
+fieldsExprsOnto [] tail = tail
+fieldsExprsOnto (field :: rest) tail = secondOf field :: fieldsExprsOnto rest tail
+
+-- | do 语句里的表达式按源码序接到 `tail`。
+doStmtExprsOnto : List DoStmt -> List Expr -> List Expr
+doStmtExprsOnto [] tail = tail
+doStmtExprsOnto (s :: rest) tail =
+  case s of
+    DBind _ e _ => e :: doStmtExprsOnto rest tail
+    DExpr e _ => e :: doStmtExprsOnto rest tail
+    DLet binds _ => bindingExprsOnto binds (doStmtExprsOnto rest tail)
+
+-- | 模板插值洞里的表达式按源码序接到 `tail`。
+interpExprsOnto : List InterpPart -> List Expr -> List Expr
+interpExprsOnto [] tail = tail
+interpExprsOnto (p :: rest) tail =
+  case p of
+    IPText _ => interpExprsOnto rest tail
+    IPHole e => e :: interpExprsOnto rest tail
+
+ctorTypes : List Ctor -> List Expr
+ctorTypes [] = []
+ctorTypes (c :: rest) = c.ctorType :: ctorTypes rest
+
+fieldTypes : List Field -> List Expr
+fieldTypes [] = []
+fieldTypes (f :: rest) = f.fieldType :: fieldTypes rest
+
+classMethodTypes : List ClassMethod -> List Expr
+classMethodTypes [] = []
+classMethodTypes (m :: rest) =
+  append (append m.classMethodCtx [m.classMethodType]) (classMethodTypes rest)
+
+paramKindExprs : List ClassParam -> List Expr
+paramKindExprs [] = []
+paramKindExprs (p :: rest) =
+  case p.classParamKind of
+    Nothing => paramKindExprs rest
+    Just e => e :: paramKindExprs rest
+
+export patChildren : Pat -> List Pat
+patChildren p = patChildrenOnto p []
+
+-- | 把模式子节点按源码序直接 cons 到 `tail`。
+patChildrenOnto : Pat -> List Pat -> List Pat
+patChildrenOnto (PVar _ _) tail = tail
+patChildrenOnto (PAs _ inner _) tail = inner :: tail
+patChildrenOnto (PWild _) tail = tail
+patChildrenOnto (PCon _ pats _) tail = append pats tail
+patChildrenOnto (PInt _ _) tail = tail
+patChildrenOnto (PStr _ _) tail = tail
+patChildrenOnto (PRecord _ fields _) tail = fieldsPatsOnto fields tail
+
+-- | record 模式字段里的子模式按源码序接到 `tail`。
+fieldsPatsOnto : List (String, Pat) -> List Pat -> List Pat
+fieldsPatsOnto [] tail = tail
+fieldsPatsOnto (field :: rest) tail = secondOf field :: fieldsPatsOnto rest tail
+
+-- | 表达式节点直接携带的模式子节点（`let` 绑定 / `case` 分支 / do 绑定）。
+-- 模式本身不含表达式，所以 `foldDecl` 把它们交给 `foldPat` 后不需要再回到表达式。
+export exprPats : Expr -> List Pat
+exprPats e = exprPatsOnto e []
+
+-- | 表达式直接携带的模式（let / case / do）按源码序接到 `tail`。
+exprPatsOnto : Expr -> List Pat -> List Pat
+exprPatsOnto (EVar _ _) tail = tail
+exprPatsOnto (EInt _ _) tail = tail
+exprPatsOnto (EStr _ _) tail = tail
+exprPatsOnto (EFloat _ _) tail = tail
+exprPatsOnto (ELam _ _ _) tail = tail
+exprPatsOnto (EApp _ _ _) tail = tail
+exprPatsOnto (EPi _ _ _ _ _ _) tail = tail
+exprPatsOnto (ELet binds _ _ _) tail = bindingPatsOnto binds tail
+exprPatsOnto (ECase _ alts _) tail = altsPatsOnto alts tail
+exprPatsOnto (EIf _ _ _ _) tail = tail
+exprPatsOnto (EField _ _ _) tail = tail
+exprPatsOnto (ERecord _ _ _) tail = tail
+exprPatsOnto (ERecUpdate _ _ _) tail = tail
+exprPatsOnto (EDo stmts _) tail = doStmtPatsOnto stmts tail
+exprPatsOnto (EInterp _ _) tail = tail
+
+-- | 绑定模式（含子句模式）按源码序接到 `tail`。
+bindingPatsOnto : List Binding -> List Pat -> List Pat
+bindingPatsOnto [] tail = tail
+bindingPatsOnto (b :: rest) tail =
+  b.bindPat :: bindingValuePatsOnto b.bindValue (bindingPatsOnto rest tail)
+
+-- | 绑定值里的子句模式按源码序接到 `tail`。
+bindingValuePatsOnto : BindingValue -> List Pat -> List Pat
+bindingValuePatsOnto (BVal _) tail = tail
+bindingValuePatsOnto (BClauses clauses) tail = clausePatsOnto clauses tail
+
+-- | 子句模式按源码序接到 `tail`。
+clausePatsOnto : List LocalClause -> List Pat -> List Pat
+clausePatsOnto [] tail = tail
+clausePatsOnto (c :: rest) tail = append c.lcPats (clausePatsOnto rest tail)
+
+-- | case 分支模式按源码序接到 `tail`。
+altsPatsOnto : List Alt -> List Pat -> List Pat
+altsPatsOnto [] tail = tail
+altsPatsOnto (a :: rest) tail = a.altPat :: altsPatsOnto rest tail
+
+-- | do 语句里的模式按源码序接到 `tail`。
+doStmtPatsOnto : List DoStmt -> List Pat -> List Pat
+doStmtPatsOnto [] tail = tail
+doStmtPatsOnto (s :: rest) tail =
+  case s of
+    DBind pat _ _ => pat :: doStmtPatsOnto rest tail
+    DExpr _ _ => doStmtPatsOnto rest tail
+    DLet binds _ => bindingPatsOnto binds (doStmtPatsOnto rest tail)
+
+export declExprs : Decl -> List Expr
+declExprs (DData _ _ kind ctors _ _ _ _ _ _) = kind :: ctorTypes ctors
+declExprs (DAxiom _ ty _) = [ty]
+declExprs (DExtern _ _ ty _) = [ty]
+declExprs (DSig _ ctx ty _) = append ctx [ty]
+declExprs (DFun _ _ body _) = [body]
+declExprs (DRecord _ _ fields _ _ _ _) = fieldTypes fields
+declExprs (DClass _ params supers methods _) =
+  append (append (paramKindExprs params) supers) (classMethodTypes methods)
+declExprs (DInstance ctxE head methods _) =
+  append (append ctxE [head]) (concatMap declExprs methods)
+
+export declPats : Decl -> List Pat
+declPats (DFun _ pats _ _) = pats
+declPats (DInstance _ _ methods _) = concatMap declPats methods
+declPats (DData _ _ _ _ _ _ _ _ _ _) = []
+declPats (DAxiom _ _ _) = []
+declPats (DExtern _ _ _ _) = []
+declPats (DSig _ _ _ _) = []
+declPats (DRecord _ _ _ _ _ _ _) = []
+declPats (DClass _ _ _ _ _) = []
+
+-- ---------------------------------------------------------------
+-- 只读折叠（工作队列，不做非结构递归）
+-- ---------------------------------------------------------------
+-- 折叠用固定上界：每个节点至少消耗 1，合法语法树远低于它；上界只防 traversal 自身有病。
+walkFuel : Int
+walkFuel = 1000000
+
+export foldExpr : (a -> Expr -> a) -> a -> Expr -> a
+foldExpr f acc e = foldExprWork walkFuel f acc [e]
+
+foldExprWork : Int -> (a -> Expr -> a) -> a -> List Expr -> a
+foldExprWork fuel f acc work =
+  if fuel <= 0 then
+    acc
+  else
+    case work of
+      [] => acc
+      e :: rest => foldExprWork (fuel - 1) f (f acc e) (exprChildrenOnto e rest)
+
+export foldPat : (a -> Pat -> a) -> a -> Pat -> a
+foldPat f acc p = foldPatWork walkFuel f acc [p]
+
+foldPatWork : Int -> (a -> Pat -> a) -> a -> List Pat -> a
+foldPatWork fuel f acc work =
+  if fuel <= 0 then
+    acc
+  else
+    case work of
+      [] => acc
+      p :: rest => foldPatWork (fuel - 1) f (f acc p) (patChildrenOnto p rest)
+
+export foldDecl : (a -> Expr -> a) -> (a -> Pat -> a) -> a -> Decl -> a
+foldDecl f g acc d =
+  let
+    accPats = foldPatWork walkFuel g acc (declPats d)
+  in foldExprPatWork walkFuel f g accPats (declExprs d)
+
+-- 表达式折叠 + 其直接模式子节点：`let` / `case` / do 里的模式也要收集（引用名、节点数）。
+foldExprPatWork : Int -> (a -> Expr -> a) -> (a -> Pat -> a) -> a -> List Expr -> a
+foldExprPatWork fuel f g acc work =
+  if fuel <= 0 then
+    acc
+  else
+    case work of
+      [] => acc
+      e :: rest =>
+        let
+          acc1 = f acc e
+          acc2 = foldPatWork fuel g acc1 (exprPats e)
+        in foldExprPatWork (fuel - 1) f g acc2 (exprChildrenOnto e rest)
+
+-- ---------------------------------------------------------------
+-- 重写（子节点由 `f` / `g` 处理；重建保留所有 NodeRef）
+-- ---------------------------------------------------------------
+export mapExpr : (Expr -> Check Expr) -> Expr -> Check Expr
+mapExpr f (e@(EVar _ _)) = OkC e
+mapExpr f (e@(EInt _ _)) = OkC e
+mapExpr f (e@(EStr _ _)) = OkC e
+mapExpr f (e@(EFloat _ _)) = OkC e
+mapExpr f (ELam ps body sp) = Vunac.Base.Check.bind (f body) (\body2 => OkC (ELam ps body2 sp))
+mapExpr f (EApp fn args sp) =
+  Vunac.Base.Check.bind
+    (f fn)
+    (\fn2 => Vunac.Base.Check.bind (mapExprList f args) (\args2 => OkC (EApp fn2 args2 sp)))
+mapExpr f (EPi name implicit qty dom cod sp) =
+  Vunac.Base.Check.bind
+    (f dom)
+    (\dom2 => Vunac.Base.Check.bind (f cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+mapExpr f (ELet binds body rec_ sp) =
+  Vunac.Base.Check.bind
+    (mapBindingExpr f binds)
+    (\binds2 => Vunac.Base.Check.bind (f body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
+mapExpr f (ECase scrut alts sp) =
+  Vunac.Base.Check.bind
+    (f scrut)
+    (\scrut2 => Vunac.Base.Check.bind (mapAltExpr f alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+mapExpr f (EIf c t el sp) =
+  Vunac.Base.Check.bind
+    (f c)
+    (\c2 => Vunac.Base.Check.bind (f t) (\t2 => Vunac.Base.Check.bind (f el) (\el2 => OkC (EIf c2 t2 el2 sp))))
+mapExpr f (EField base fname sp) =
+  Vunac.Base.Check.bind (f base) (\base2 => OkC (EField base2 fname sp))
+mapExpr f (ERecord name fields sp) =
+  Vunac.Base.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ERecord name fields2 sp))
+mapExpr f (ERecUpdate base fields sp) =
+  Vunac.Base.Check.bind
+    (f base)
+    (\base2 => Vunac.Base.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
+mapExpr f (EDo stmts sp) =
+  Vunac.Base.Check.bind (mapDoStmtExpr f stmts) (\stmts2 => OkC (EDo stmts2 sp))
+mapExpr f (EInterp parts sp) =
+  Vunac.Base.Check.bind (mapInterpExpr f parts) (\parts2 => OkC (EInterp parts2 sp))
+
+export mapExprList : (Expr -> Check Expr) -> List Expr -> Check (List Expr)
+mapExprList _ [] = OkC []
+mapExprList f (e :: rest) =
+  Vunac.Base.Check.bind
+    (f e)
+    (\e2 => Vunac.Base.Check.bind (mapExprList f rest) (\rest2 => OkC (e2 :: rest2)))
+
+mapBindingExpr : (Expr -> Check Expr) -> List Binding -> Check (List Binding)
+mapBindingExpr _ [] = OkC []
+mapBindingExpr f (b :: rest) =
+  Vunac.Base.Check.bind
+    (mapBindingOneExpr f b)
+    (\b2 => Vunac.Base.Check.bind (mapBindingExpr f rest) (\rest2 => OkC (b2 :: rest2)))
+
+mapBindingOneExpr : (Expr -> Check Expr) -> Binding -> Check Binding
+mapBindingOneExpr f b =
+  Vunac.Base.Check.bind
+    (mapBindingValueExpr f b.bindValue)
+    (\v2 => Vunac.Base.Check.bind (mapBindingSigExpr f b.bindSig) (\s2 => OkC (Binding b.bindPat v2 s2 b.bindRef)))
+
+mapBindingValueExpr : (Expr -> Check Expr) -> BindingValue -> Check BindingValue
+mapBindingValueExpr f (BVal e) = Vunac.Base.Check.bind (f e) (\e2 => OkC (BVal e2))
+mapBindingValueExpr f (BClauses cls) =
+  Vunac.Base.Check.bind (mapClauseExpr f cls) (\cls2 => OkC (BClauses cls2))
+
+mapBindingSigExpr : (Expr -> Check Expr) -> Maybe BindingSig -> Check (Maybe BindingSig)
+mapBindingSigExpr _ Nothing = OkC Nothing
+mapBindingSigExpr f (Just s) =
+  Vunac.Base.Check.bind
+    (Vunac.Base.Check.traverse f s.sigCtx)
+    (\ctx2 => Vunac.Base.Check.bind (f s.sigType) (\ty2 => OkC (Just ({ s | sigCtx = ctx2, sigType = ty2 }))))
+
+mapClauseExpr : (Expr -> Check Expr) -> List LocalClause -> Check (List LocalClause)
+mapClauseExpr _ [] = OkC []
+mapClauseExpr f (c :: rest) =
+  Vunac.Base.Check.bind
+    (f c.lcBody)
+    (\body2 => Vunac.Base.Check.bind (mapClauseExpr f rest) (\rest2 => OkC (LocalClause c.lcPats body2 c.lcRef c.lcHead :: rest2)))
+
+mapAltExpr : (Expr -> Check Expr) -> List Alt -> Check (List Alt)
+mapAltExpr _ [] = OkC []
+mapAltExpr f (a :: rest) =
+  Vunac.Base.Check.bind
+    (f a.altBody)
+    (\body2 => Vunac.Base.Check.bind (mapAltExpr f rest) (\rest2 => OkC (Alt a.altPat body2 a.altRef :: rest2)))
+
+export mapFieldExprs : (Expr -> Check Expr) -> List (String, Expr) -> Check (List (String, Expr))
+mapFieldExprs _ [] = OkC []
+mapFieldExprs f (field :: rest) =
+  Vunac.Base.Check.bind
+    (f (secondOf field))
+    (\v2 => Vunac.Base.Check.bind (mapFieldExprs f rest) (\rest2 => OkC ((firstOf field, v2) :: rest2)))
+
+mapDoStmtExpr : (Expr -> Check Expr) -> List DoStmt -> Check (List DoStmt)
+mapDoStmtExpr _ [] = OkC []
+mapDoStmtExpr f (s :: rest) =
+  Vunac.Base.Check.bind
+    (mapOneDoStmtExpr f s)
+    (\s2 => Vunac.Base.Check.bind (mapDoStmtExpr f rest) (\rest2 => OkC (s2 :: rest2)))
+
+mapOneDoStmtExpr : (Expr -> Check Expr) -> DoStmt -> Check DoStmt
+mapOneDoStmtExpr f (DBind pat e sp) = Vunac.Base.Check.bind (f e) (\e2 => OkC (DBind pat e2 sp))
+mapOneDoStmtExpr f (DExpr e sp) = Vunac.Base.Check.bind (f e) (\e2 => OkC (DExpr e2 sp))
+mapOneDoStmtExpr f (DLet binds sp) =
+  Vunac.Base.Check.bind (mapBindingExpr f binds) (\binds2 => OkC (DLet binds2 sp))
+
+export mapInterpExpr : (Expr -> Check Expr) -> List InterpPart -> Check (List InterpPart)
+mapInterpExpr _ [] = OkC []
+mapInterpExpr f (p :: rest) =
+  Vunac.Base.Check.bind
+    (mapOneInterpExpr f p)
+    (\p2 => Vunac.Base.Check.bind (mapInterpExpr f rest) (\rest2 => OkC (p2 :: rest2)))
+
+mapOneInterpExpr : (Expr -> Check Expr) -> InterpPart -> Check InterpPart
+mapOneInterpExpr f (IPText s) = OkC (IPText s)
+mapOneInterpExpr f (IPHole e) = Vunac.Base.Check.bind (f e) (\e2 => OkC (IPHole e2))
+
+-- | 模式对表达式不透明（Expand 用）：只重写 Expr，Pat 原样保留。
+export mapExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> Expr -> Check Expr
+mapExprPat f g (ELet binds body rec_ sp) =
+  Vunac.Base.Check.bind
+    (mapBindingExprPat f g binds)
+    (\binds2 => Vunac.Base.Check.bind (f body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
+mapExprPat f g (ECase scrut alts sp) =
+  Vunac.Base.Check.bind
+    (f scrut)
+    (\scrut2 => Vunac.Base.Check.bind (mapAltExprPat f g alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+mapExprPat f g (EDo stmts sp) =
+  Vunac.Base.Check.bind (mapDoStmtExprPat f g stmts) (\stmts2 => OkC (EDo stmts2 sp))
+mapExprPat f g e = mapExpr f e
+
+mapBindingExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> List Binding -> Check (List Binding)
+mapBindingExprPat _ _ [] = OkC []
+mapBindingExprPat f g (b :: rest) =
+  Vunac.Base.Check.bind
+    (mapBindingOneExprPat f g b)
+    (\b2 => Vunac.Base.Check.bind (mapBindingExprPat f g rest) (\rest2 => OkC (b2 :: rest2)))
+
+mapBindingOneExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> Binding -> Check Binding
+mapBindingOneExprPat f g b =
+  Vunac.Base.Check.bind
+    (g b.bindPat)
+    (\pat2 => Vunac.Base.Check.bind (mapBindingValueExpr f b.bindValue) (\v2 => Vunac.Base.Check.bind (mapBindingSigExpr f b.bindSig) (\s2 => OkC (Binding pat2 v2 s2 b.bindRef))))
+
+mapAltExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> List Alt -> Check (List Alt)
+mapAltExprPat _ _ [] = OkC []
+mapAltExprPat f g (a :: rest) =
+  Vunac.Base.Check.bind
+    (g a.altPat)
+    (\pat2 => Vunac.Base.Check.bind (f a.altBody) (\body2 => Vunac.Base.Check.bind (mapAltExprPat f g rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2))))
+
+mapDoStmtExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> List DoStmt -> Check (List DoStmt)
+mapDoStmtExprPat _ _ [] = OkC []
+mapDoStmtExprPat f g (s :: rest) =
+  Vunac.Base.Check.bind
+    (mapOneDoStmtExprPat f g s)
+    (\s2 => Vunac.Base.Check.bind (mapDoStmtExprPat f g rest) (\rest2 => OkC (s2 :: rest2)))
+
+mapOneDoStmtExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> DoStmt -> Check DoStmt
+mapOneDoStmtExprPat f g (DBind pat e sp) =
+  Vunac.Base.Check.bind
+    (g pat)
+    (\pat2 => Vunac.Base.Check.bind (f e) (\e2 => OkC (DBind pat2 e2 sp)))
+mapOneDoStmtExprPat f g (DExpr e sp) = Vunac.Base.Check.bind (f e) (\e2 => OkC (DExpr e2 sp))
+mapOneDoStmtExprPat f g (DLet binds sp) =
+  Vunac.Base.Check.bind (mapBindingExprPat f g binds) (\binds2 => OkC (DLet binds2 sp))
+
+-- | 返回 binder 表的模式代数：每个构造子一个钩子，子节点已经先折叠。
+-- 名字解析 / binder 检查这类需要返回值的 pass 用它，避免再抄一遍 7 个构造子
+-- （`PAs` / `PCon` / `PRecord` 的 binder 合并顺序由调用方钩子决定）。
+export record PatAlg where
+  paVar : String -> NodeRef -> Check (Pat, List String)
+  paWild : NodeRef -> Check (Pat, List String)
+  paInt : Int -> NodeRef -> Check (Pat, List String)
+  paStr : String -> NodeRef -> Check (Pat, List String)
+  paAs : String -> (Pat, List String) -> NodeRef -> Check (Pat, List String)
+  paCon : String -> List (Pat, List String) -> NodeRef -> Check (Pat, List String)
+  paRecord : String -> List ((String, Pat), List String) -> NodeRef -> Check (Pat, List String)
+
+export foldPatAlg : PatAlg -> Pat -> Check (Pat, List String)
+foldPatAlg alg (PVar name ref) = alg.paVar name ref
+foldPatAlg alg (PWild ref) = alg.paWild ref
+foldPatAlg alg (PInt n ref) = alg.paInt n ref
+foldPatAlg alg (PStr s ref) = alg.paStr s ref
+foldPatAlg alg (PAs name inner ref) =
+  Vunac.Base.Check.bind (foldPatAlg alg inner) (\p => alg.paAs name p ref)
+foldPatAlg alg (PCon name pats ref) =
+  Vunac.Base.Check.bind (foldPatAlgList alg pats) (\ps => alg.paCon name ps ref)
+foldPatAlg alg (PRecord name fields ref) =
+  Vunac.Base.Check.bind (foldPatAlgFields alg fields) (\fs => alg.paRecord name fs ref)
+
+foldPatAlgList : PatAlg -> List Pat -> Check (List (Pat, List String))
+foldPatAlgList _ [] = OkC []
+foldPatAlgList alg (p :: rest) =
+  Vunac.Base.Check.bind
+    (foldPatAlg alg p)
+    (\p2 => Vunac.Base.Check.bind (foldPatAlgList alg rest) (\rest2 => OkC (p2 :: rest2)))
+
+foldPatAlgFields : PatAlg -> List (String, Pat) -> Check (List ((String, Pat), List String))
+foldPatAlgFields _ [] = OkC []
+foldPatAlgFields alg (field :: rest) =
+  Vunac.Base.Check.bind
+    (foldPatAlg alg (secondOf field))
+    (\p2 => Vunac.Base.Check.bind (foldPatAlgFields alg rest) (\rest2 => OkC (((firstOf field, firstOf p2), secondOf p2) :: rest2)))
+
+export mapPat : (Pat -> Check Pat) -> Pat -> Check Pat
+mapPat f (p@(PVar _ _)) = OkC p
+mapPat f (p@(PWild _)) = OkC p
+mapPat f (p@(PInt _ _)) = OkC p
+mapPat f (p@(PStr _ _)) = OkC p
+mapPat f (PAs name inner sp) = Vunac.Base.Check.bind (f inner) (\inner2 => OkC (PAs name inner2 sp))
+mapPat f (PCon name pats sp) =
+  Vunac.Base.Check.bind (mapPatList f pats) (\pats2 => OkC (PCon name pats2 sp))
+mapPat f (PRecord name fields sp) =
+  Vunac.Base.Check.bind (mapPatFields f fields) (\fields2 => OkC (PRecord name fields2 sp))
+
+mapPatList : (Pat -> Check Pat) -> List Pat -> Check (List Pat)
+mapPatList _ [] = OkC []
+mapPatList f (p :: rest) =
+  Vunac.Base.Check.bind
+    (f p)
+    (\p2 => Vunac.Base.Check.bind (mapPatList f rest) (\rest2 => OkC (p2 :: rest2)))
+
+mapPatFields : (Pat -> Check Pat) -> List (String, Pat) -> Check (List (String, Pat))
+mapPatFields _ [] = OkC []
+mapPatFields f (field :: rest) =
+  Vunac.Base.Check.bind
+    (f (secondOf field))
+    (\p2 => Vunac.Base.Check.bind (mapPatFields f rest) (\rest2 => OkC ((firstOf field, p2) :: rest2)))
+
+-- | 声明的重建：Expr / Pat / class 参数 kind 各一个回调；instance 体用 `declF`
+-- 继续下降（各 pass 的形状限制留在自己的 `declF` 里）。
+export mapDeclWith : (Expr -> Check Expr) -> (Pat -> Check Pat) -> (Decl -> Check Decl) -> (ClassParam -> Check ClassParam) -> Decl -> Check Decl
+mapDeclWith ef pf df tf (DData name params kind ctors derivings viaField dataKind style lin sp) =
+  Vunac.Base.Check.bind
+    (ef kind)
+    (\kind2 => Vunac.Base.Check.bind (mapCtors ef ctors) (\ctors2 => OkC (DData name params kind2 ctors2 derivings viaField dataKind style lin sp)))
+mapDeclWith ef pf df tf (DAxiom name ty sp) =
+  Vunac.Base.Check.bind (ef ty) (\ty2 => OkC (DAxiom name ty2 sp))
+mapDeclWith ef pf df tf (DExtern name cName ty sp) =
+  Vunac.Base.Check.bind (ef ty) (\ty2 => OkC (DExtern name cName ty2 sp))
+mapDeclWith ef pf df tf (DSig name ctx ty sp) =
+  Vunac.Base.Check.bind
+    (mapExprList ef ctx)
+    (\ctx2 => Vunac.Base.Check.bind (ef ty) (\ty2 => OkC (DSig name ctx2 ty2 sp)))
+mapDeclWith ef pf df tf (DFun name pats body sp) =
+  Vunac.Base.Check.bind
+    (mapPatList pf pats)
+    (\pats2 => Vunac.Base.Check.bind (ef body) (\body2 => OkC (DFun name pats2 body2 sp)))
+mapDeclWith ef pf df tf (DRecord name params fields derivings viaField lin sp) =
+  Vunac.Base.Check.bind
+    (mapFields ef fields)
+    (\fields2 => OkC (DRecord name params fields2 derivings viaField lin sp))
+mapDeclWith ef pf df tf (DClass name params supers methods sp) =
+  Vunac.Base.Check.bind
+    (mapClassParams tf params)
+    (\params2 => Vunac.Base.Check.bind (mapExprList ef supers) (\supers2 => Vunac.Base.Check.bind (mapClassMethods ef methods) (\methods2 => OkC (DClass name params2 supers2 methods2 sp))))
+mapDeclWith ef pf df tf (DInstance ctxE head methods sp) =
+  Vunac.Base.Check.bind
+    (mapExprList ef ctxE)
+    (\ctx2 => Vunac.Base.Check.bind (ef head) (\head2 => Vunac.Base.Check.bind (mapDeclsWith df methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
+
+mapCtors : (Expr -> Check Expr) -> List Ctor -> Check (List Ctor)
+mapCtors _ [] = OkC []
+mapCtors f (c :: rest) =
+  Vunac.Base.Check.bind
+    (f c.ctorType)
+    (\ty2 => Vunac.Base.Check.bind (mapCtors f rest) (\rest2 => OkC (Ctor c.ctorName ty2 c.ctorArity c.ctorRef :: rest2)))
+
+mapFields : (Expr -> Check Expr) -> List Field -> Check (List Field)
+mapFields _ [] = OkC []
+mapFields f (field :: rest) =
+  Vunac.Base.Check.bind
+    (f field.fieldType)
+    (\ty2 => Vunac.Base.Check.bind (mapFields f rest) (\rest2 => OkC (Field field.fieldName ty2 field.fieldRef :: rest2)))
+
+mapClassMethods : (Expr -> Check Expr) -> List ClassMethod -> Check (List ClassMethod)
+mapClassMethods _ [] = OkC []
+mapClassMethods f (m :: rest) =
+  Vunac.Base.Check.bind
+    (Vunac.Base.Check.traverse f m.classMethodCtx)
+    (\ctx2 => Vunac.Base.Check.bind (f m.classMethodType) (\ty2 => Vunac.Base.Check.bind (mapClassMethods f rest) (\rest2 => OkC (ClassMethod m.classMethodName ctx2 ty2 m.classMethodRef :: rest2))))
+
+mapClassParams : (ClassParam -> Check ClassParam) -> List ClassParam -> Check (List ClassParam)
+mapClassParams _ [] = OkC []
+mapClassParams f (p :: rest) =
+  Vunac.Base.Check.bind
+    (f p)
+    (\p2 => Vunac.Base.Check.bind (mapClassParams f rest) (\rest2 => OkC (p2 :: rest2)))
+
+export mapDeclsWith : (Decl -> Check Decl) -> List Decl -> Check (List Decl)
+mapDeclsWith _ [] = OkC []
+mapDeclsWith f (d :: rest) =
+  Vunac.Base.Check.bind
+    (f d)
+    (\d2 => Vunac.Base.Check.bind (mapDeclsWith f rest) (\rest2 => OkC (d2 :: rest2)))
+
+-- ---------------------------------------------------------------
+-- 作用域下降
+-- ---------------------------------------------------------------
+-- | 带 binder 作用域的重写：子节点按 `scopedExprChildren` 的规则拿到扩展后的 scope。
+-- `ELet` / `EDo` 的顺序绑定无法由静态表表达，**调用方必须先处理**；走到这里说明
+-- pass 漏了钩子，按内部错误报出（不静默按同一 scope 下降）。
+export mapScopedExpr : (List String -> Expr -> Check Expr) -> List String -> Expr -> Check Expr
+mapScopedExpr f scope (EVar name sp) = OkC (EVar name sp)
+mapScopedExpr f scope (EInt n sp) = OkC (EInt n sp)
+mapScopedExpr f scope (EStr s sp) = OkC (EStr s sp)
+mapScopedExpr f scope (EFloat raw sp) = OkC (EFloat raw sp)
+mapScopedExpr f scope (ELam params body sp) =
+  Vunac.Base.Check.bind (f (append (map firstOf params) scope) body) (\b => OkC (ELam params b sp))
+mapScopedExpr f scope (EApp fn args sp) =
+  Vunac.Base.Check.bind
+    (f scope fn)
+    (\fn2 => Vunac.Base.Check.bind (mapScopedExprList f scope args) (\args2 => OkC (EApp fn2 args2 sp)))
+mapScopedExpr f scope (EPi name implicit qty dom cod sp) =
+  Vunac.Base.Check.bind
+    (f scope dom)
+    (\dom2 => Vunac.Base.Check.bind (f (name :: scope) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+mapScopedExpr f scope (ECase scrut alts sp) =
+  Vunac.Base.Check.bind
+    (f scope scrut)
+    (\scrut2 => Vunac.Base.Check.bind (mapScopedAlts f scope alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+mapScopedExpr f scope (EIf c t el sp) =
+  Vunac.Base.Check.bind
+    (f scope c)
+    (\c2 => Vunac.Base.Check.bind (f scope t) (\t2 => Vunac.Base.Check.bind (f scope el) (\el2 => OkC (EIf c2 t2 el2 sp))))
+mapScopedExpr f scope (EField base fname sp) =
+  Vunac.Base.Check.bind (f scope base) (\b => OkC (EField b fname sp))
+mapScopedExpr f scope (ERecord name fields sp) =
+  Vunac.Base.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecord name fs sp))
+mapScopedExpr f scope (ERecUpdate base fields sp) =
+  Vunac.Base.Check.bind
+    (f scope base)
+    (\b => Vunac.Base.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecUpdate b fs sp)))
+mapScopedExpr f scope (EInterp parts sp) =
+  Vunac.Base.Check.bind (mapInterpExpr (f scope) parts) (\ps => OkC (EInterp ps sp))
+mapScopedExpr f scope (ELet _ _ _ _) = icInternal "mapScopedExpr: caller must handle ELet"
+mapScopedExpr f scope (EDo _ _) = icInternal "mapScopedExpr: caller must handle EDo"
+
+-- | 同 `mapScopedExpr`，但 `case` 分支的模式交给 `pf` 解析（返回解析后的模式与
+-- 引入的 binder）。`ELet` / `EDo` 仍由 pass 自己处理。
+export mapScopedExprPat : (List String -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> List String -> Expr -> Check Expr
+mapScopedExprPat f pf scope (ECase scrut alts sp) =
+  Vunac.Base.Check.bind
+    (f scope scrut)
+    (\scrut2 => Vunac.Base.Check.bind (mapScopedAltsPat f pf scope alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+mapScopedExprPat f pf scope e = mapScopedExpr f scope e
+
+mapScopedAltsPat : (List String -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> List String -> List Alt -> Check (List Alt)
+mapScopedAltsPat _ _ _ [] = OkC []
+mapScopedAltsPat f pf scope (a :: rest) =
+  Vunac.Base.Check.bind (pf a.altPat) (
+      \p =>
+        case p of
+          (pat2, bound) => Vunac.Base.Check.bind (f (append bound scope) a.altBody) (\body2 => Vunac.Base.Check.bind (mapScopedAltsPat f pf scope rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
+    )
+
+mapScopedExprList : (List String -> Expr -> Check Expr) -> List String -> List Expr -> Check (List Expr)
+mapScopedExprList f scope es = mapExprList (f scope) es
+
+mapScopedAlts : (List String -> Expr -> Check Expr) -> List String -> List Alt -> Check (List Alt)
+mapScopedAlts _ _ [] = OkC []
+mapScopedAlts f scope (a :: rest) =
+  Vunac.Base.Check.bind
+    (f (append (patBinders a.altPat) scope) a.altBody)
+    (\body2 => Vunac.Base.Check.bind (mapScopedAlts f scope rest) (\rest2 => OkC (Alt a.altPat body2 a.altRef :: rest2)))
+
+-- ---------------------------------------------------------------
+-- 作用域表
+-- ---------------------------------------------------------------
+-- `Nothing` = 该构造子的 binder 可见性不是静态子节点表能表达的（顺序 `let` / do 链），
+-- 由 pass 自己的钩子处理；`Just kids` 里的每个子节点都已带好扩展后的 scope。
+export scopedExprChildren : List String -> Expr -> Maybe (List (List String, Expr))
+scopedExprChildren scope (EVar _ _) = Just []
+scopedExprChildren scope (EInt _ _) = Just []
+scopedExprChildren scope (EStr _ _) = Just []
+scopedExprChildren scope (EFloat _ _) = Just []
+scopedExprChildren scope (ELam ps body _) = Just [(append (map firstOf ps) scope, body)]
+scopedExprChildren scope (EApp fn args _) = Just (sameScope scope (fn :: args))
+scopedExprChildren scope (EPi name _ _ dom cod _) = Just [(scope, dom), (name :: scope, cod)]
+scopedExprChildren scope (ELet _ _ _ _) = Nothing
+scopedExprChildren scope (ECase scrut alts _) = Just ((scope, scrut) :: scopedAlts scope alts)
+scopedExprChildren scope (EIf c t el _) = Just (sameScope scope [c, t, el])
+scopedExprChildren scope (EField base _ _) = Just (sameScope scope [base])
+scopedExprChildren scope (ERecord _ fields _) = Just (sameScope scope (map secondOf fields))
+scopedExprChildren scope (ERecUpdate base fields _) =
+  Just (sameScope scope (base :: map secondOf fields))
+scopedExprChildren scope (EDo _ _) = Nothing
+scopedExprChildren scope (EInterp parts _) = Just (sameScope scope (interpExprsOnto parts []))
+
+scopedAlts : List String -> List Alt -> List (List String, Expr)
+scopedAlts _ [] = []
+scopedAlts scope (a :: rest) =
+  (append (patBinders a.altPat) scope, a.altBody) :: scopedAlts scope rest
+
+sameScope : List String -> List Expr -> List (List String, Expr)
+sameScope _ [] = []
+sameScope scope (e :: rest) = (scope, e) :: sameScope scope rest
+
+export patBinders : Pat -> List String
+patBinders (PVar name _) = [name]
+patBinders (PAs name inner _) = name :: patBinders inner
+patBinders (PWild _) = []
+patBinders (PCon _ pats _) = concatMap patBinders pats
+patBinders (PInt _ _) = []
+patBinders (PStr _ _) = []
+patBinders (PRecord _ fields _) = concatMap (\field => patBinders (secondOf field)) fields

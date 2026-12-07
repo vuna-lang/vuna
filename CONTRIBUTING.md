@@ -161,7 +161,7 @@ scripts/github/pr.sh open --body-file <body>          # 在 phase-1 worktree 内
 按语义保留双方改动，跑 `fmt` + `check --lib --app .` + 该 area 的 suite，提交；`push --force-with-lease`
 / 重新 arm / 盯队列由 orchestrator 做。worker 已结束或 worktree 已 teardown 时，接手者拿
 PR 描述 + 冲突文件清单处理，不要靠猜，不要 `-X ours` / `-X theirs`。`seed-ocaml/` 冲突不参与语义
-合并：abort → 先 rebase 非 seed 提交 → 重新 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler` → 独立
+合并：abort → 先 rebase 非 seed 提交 → 重新 `sh nix/seed/rotate.sh ./result-compiler/bin/vunac` → 独立
 `chore(seed):` 提交。`BEHIND` 不动分支。
 
 完整说明见 [docs/reference/github-workflow.md](docs/reference/github-workflow.md)「合并队列」，

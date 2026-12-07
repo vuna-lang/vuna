@@ -10,9 +10,10 @@
 
 | 目录 | `[package] name` | 现状根 | 目标根 |
 |---|---|---|---|
+| `packages/core` | `core` | `Core` | `Core` |
 | `packages/base` | `vuna-base` | `Base.*` | `Base.*` |
-| `packages/compiler` | `vuna-compiler` | `Vuna.Compiler.*` | `Vuna.Compiler.*` |
-| `packages/compiler-base` | `vuna-compiler-base` | `Vuna.Compiler.Base.*` | `Vuna.Compiler.Base.*` |
+| `packages/vunac` | `vunac` | `Vunac.*` | `Vunac.*` |
+| `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` | `Vunac.Base.*` |
 | `packages/ir` | `vuna-ir` | `Vuna.Ir.*` | `Vuna.Ir.*` |
 | `packages/target-ocaml` | `vuna-target-ocaml` | `Vuna.Target.Ocaml.*` | `Vuna.Target.Ocaml.*` |
 | `packages/target-native` | `vuna-target-native` | `Vuna.Target.Native.*` | `Vuna.Target.Native.*` |
@@ -53,9 +54,8 @@
 2. 数据叶子可以用 `Model` / `Types`，但只放数据定义；状态、上下文、求值搬到独立模块。
 3. 禁止无信息模块名：`Common` / `Aux` / `Support` / `Util` / `Misc`。门面命名为主类型
    （如 `Check`）或包根门面。
-4. `Elab.Prelude` 专指编译器的内建签名翻译模块；不要把 `Prelude` 用作其它门面名。
-   `implicit-prelude` 这个 manifest key 保留旧名，语义是「是否自动注入 `Vuna.Core` 与
-   `Base`」。
+4. `Elab.BuiltinEnv` 专指编译器的内建签名 / 类型头翻译模块；不要把 `Prelude` 用作
+   门面名。`Core` 恒注入，`Base` 必须显式 `import Base`，没有自动导入开关。
 5. 模块名必须覆盖其主要导出，不能只覆盖其中一步或一部分：加载主体不叫 `Flatten`，
    插值模块不叫 `Interp`，构建元数据不叫 `Meta`，包内容不叫 `Source`。
 

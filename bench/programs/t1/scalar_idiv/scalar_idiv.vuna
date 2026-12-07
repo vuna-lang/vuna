@@ -1,3 +1,4 @@
+import Base
 -- T1 micro：非 2 幂常量除法（`cqo` + `idiv`），被除数含负数（向零截断）。
 -- 手写 OCaml 对照见 scalar_idiv.ml（同算法）。
 loop : Int -> Int -> Int

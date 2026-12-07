@@ -16,15 +16,16 @@
 -- 本地表继续（那会退化成 unknown fixity 或错优先级）。本模块只属于工具链，不进 seed 闭包。
 module Vuna.Toolkit.FixityCache where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Loader.Load
-import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Parser
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Loader.Load
+import Vunac.Loader.Modules
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Parser
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -141,7 +142,7 @@ fixityEnvModulesOf path env =
         Nothing => []
         Just ms => ms
 
--- | 该文件**显式 import 闭包**里各模块的声明（不含本文件的声明、不含隐式 Prelude）。
+-- | 该文件**显式 import 闭包**里各模块的声明（不含本文件的声明、不含自动注入的 Core）。
 --
 -- lint 的跨文件 `data` 族判定用它：只看本文件写了 import 的模块，别的文件凑巧加载过的
 -- 模块不会进入判据（同一文件单独 lint 与和别的文件一起 lint 结果一致）。
@@ -149,11 +150,11 @@ export importedDeclsOf : FixityEnv -> String -> SourceFile -> List Decl
 importedDeclsOf env path sf =
   concatMap moduleDeclsOf (modulesImportedBy (fixityEnvModulesOf path env) sf)
 
--- | 该文件**实际参与名字解析**的 import：显式 import（含 `export module` 合成项）+ 隐式 Prelude。
+-- | 该文件**实际参与名字解析**的 import：显式 import（含 `export module` 合成项）+ 自动注入的 Core。
 --
 -- 与 `fixitiesForParsed` 同一条口径：Loader 的未限定名解析只看 `openModuleNames`（非
--- qualified 的直接 import），而隐式 Prelude 在加载期就是一条普通 import。包上下文缺失或
--- Prelude 探测失败时只回显式 import——解析随之退化为「只认显式 import」，不会回落到
+-- qualified 的直接 import），而自动注入的 Core 在加载期就是一条普通 import。包上下文缺失或
+-- 自动导入探测失败时只回显式 import——解析随之退化为「只认显式 import」，不会回落到
 -- 全 workspace 的同名候选。
 export effectiveImportsOf : Member nFs FsOp r => FixityEnv -> String -> SourceFile -> Eff r (List Import)
 effectiveImportsOf env path sf =
@@ -175,7 +176,7 @@ effectiveImportsOf env path sf =
               OkC implicit => append imports implicit
           )
 
--- | 内部：源码的模块名（无模块头时为空串，与 Loader 的隐式 Prelude 判定一致）。
+-- | 内部：源码的模块名（无模块头时为空串，与 Loader 的自动注入的 Core 判定一致）。
 sourceModuleNameOf : SourceFile -> String
 sourceModuleNameOf sf =
   case sf.sourceFileModDecl of

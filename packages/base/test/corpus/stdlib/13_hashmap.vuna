@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Base.Container.HashMap / Base.Container.HashSet（String 键的持久哈希容器）。
 import Base.Container.HashMap as HashMap
 import Base.Container.HashSet as HashSet

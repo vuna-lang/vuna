@@ -1,6 +1,6 @@
 module Base.Data.Vec where
 
-export import Vuna.Core (Vec, vecToList)
+export import Core (Vec(..), vecToList)
 import Base.Data.Int
 import Base.Data.String
 import Base.Data.Maybe

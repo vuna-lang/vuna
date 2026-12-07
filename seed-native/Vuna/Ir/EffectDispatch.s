@@ -10,14 +10,14 @@
   .quad 27
   .ascii "Base.Effect.Core.handleCore"
 .Llit_3:
-  .quad 22
-  .ascii "Vuna.Core.handleCoreId"
+  .quad 17
+  .ascii "Core.handleCoreId"
 .Llit_4:
   .quad 29
   .ascii "Base.Effect.Core.handleCoreAt"
 .Llit_5:
-  .quad 24
-  .ascii "Vuna.Core.handleCoreAtId"
+  .quad 19
+  .ascii "Core.handleCoreAtId"
 .Llit_6:
   .quad 30
   .ascii "Base.Effect.Core.handleCoreLin"
@@ -49,13 +49,13 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdNameOf:
   mov rbx, rsi
   .L0:
   mov rdi, [rbp-16]
-  mov rsi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_effSendCoreName]
+  mov rsi, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_effSendCoreName]
   call rt_str_eq
   test rax, rax
   je .L1
   cmp rbx, 3
   jne .L3
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_effSendCoreIdName]
+  mov rax, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_effSendCoreIdName]
   mov qword ptr [rbp-32], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -507,7 +507,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchIdArg:
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_dispatchIdOf
+  call vuna_Vunac_x46_Base_x46_Intrinsics_x46_dispatchIdOf
   mov qword ptr [rbp-48], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -1923,7 +1923,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatch:
   jne .L116
   mov rdi, [rbp-1408]
   mov qword ptr [rbp-1408], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_dispatchIdOf
+  call vuna_Vunac_x46_Base_x46_Intrinsics_x46_dispatchIdOf
   mov qword ptr [rbp-1432], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
