@@ -19584,6 +19584,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_emptyDeclBlock], rax
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHeaderSource
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHeaderSource], rax
+  call vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames
+  mov [rip + rt_caf_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames], rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctGaveUpDetail
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Termination_x46_Sct_x46_sctGaveUpDetail], rax
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Canonical_x46_Ast_x46_qtyTags
