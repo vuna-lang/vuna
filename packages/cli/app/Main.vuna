@@ -15,7 +15,6 @@ import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 
@@ -27,7 +26,7 @@ sampleWanted =
     pure (if mode == "" then False else True)
 
 -- | 进程入口：按需启动采样，读 argv 交给 `runCli`，最后以它的返回码 `selfExit` 退出。
-main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp, TtyOp] Int
+main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, TtyOp] Int
 main =
   do
     sample <- sampleWanted

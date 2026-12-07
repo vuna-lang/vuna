@@ -62,7 +62,6 @@ modules = [
   "Base.Effect.Fs",
   "Base.Effect.Host",
   "Base.Effect.MutOp",
-  "Base.Effect.Net",
   "Base.Effect.Process",
   "Base.Effect.Pure",
   "Base.Effect.Pure.Error",
