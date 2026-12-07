@@ -20,6 +20,8 @@ import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Eval
 import Vunac.Driver.Dt.Load
 import Vunac.Driver.Dt.ElabStart
+import Vunac.Driver.Dt.BuiltinElab
+import Vunac.Driver.BuiltinState
 import Vunac.Driver.Dt.Materialize
 import Vunac.Driver.Split
 import Vunac.Driver.SplitGen
@@ -181,11 +183,11 @@ dtSplitProjectParts ctx entry printResult =
           -- `reverse` 只在模块名恰好也按依赖排序时成立。
           modules = moduleTopoOrder (secondOf parts)
           allDecls = append (concatMap moduleDeclsOf modules) (firstOf parts)
-        in case elabProgramFull (allDecls) of
+        in case elabProgramWithBuiltin ctx allDecls of
           ErrC e => pure (ErrC e)
           OkC prog =>
             do
-              filesR <- splitGenerate ctx (unitOwnersOfModules modules []) (firstOf parts) prog printResult [] Nothing
+              filesR <- splitGenerate ctx (unitOwnersOfModules modules (builtinIfacesFor ctx)) (firstOf parts) prog printResult [] Nothing
               pure (
                   case filesR of
                     ErrC e => ErrC e

@@ -16,8 +16,8 @@ out-not-contains: C_Tag_MkTag
 out-contains: C_Wrap_MkWrap
 
 # newtype 同样支持 `deriving via field`：实例体委托到底层字段（Core 求值不做表示委托，故只编译）。
-run: printf 'newtype UserId : Type where\n  MkUserId : Int -> UserId\nderiving via field (Show, Eq)\n\nu : UserId\nu = MkUserId 3\n\nmain : String\nmain = show u ++ (if u == u then "/eq" else "/ne")\n' >"$TMPDIR/newtype-shape/Deleg.vuna"
+run: printf 'import Base\n\nnewtype UserId : Type where\n  MkUserId : Int -> UserId\nderiving via field (Show, Eq)\n\nu : UserId\nu = MkUserId 3\n\nmain : String\nmain = show u ++ (if u == u then "/eq" else "/ne")\n' >"$TMPDIR/newtype-shape/Deleg.vuna"
 cli: compile --no-print "$TMPDIR/newtype-shape/Deleg.vuna" "$TMPDIR/newtype-shape/deleg"
 read: $TMPDIR/newtype-shape/deleg/Main.ml
-out-contains: B_dClass_dShow.v_show B_dData_dInt.v_Show_u5d50346ebccee41e_uInt
-out-contains: B_dClass_dEq.v__x61__x61_ B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt
+out-contains: Core.v_show Core.v_Show_u3e145ddacaf73fcb_uCore_x36_46_x36_Int
+out-contains: Core.v__x61__x61_ Core.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Int

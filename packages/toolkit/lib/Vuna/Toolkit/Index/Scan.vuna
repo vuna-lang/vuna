@@ -98,12 +98,7 @@ packageSources pkg =
     libFiles <- if hasLib then collectVuna "${pkg.indexPackageDir}/lib" else pure []
     hasApp <- if pkg.indexPackageScanApp then dirExists "${pkg.indexPackageDir}/app" else pure False
     appFiles <- if hasApp then collectVuna "${pkg.indexPackageDir}/app" else pure []
-    builtinFiles <-
-      if pkg.indexPackageName == "vuna-base" then
-        missingBuiltinModulePaths pkg.indexPackageDir
-      else
-        pure []
-    pure (append builtinFiles (append libFiles appFiles))
+    pure (append libFiles appFiles)
 
 -- | 内部：包列表按规范化目录去重（保留首个），同时返回已见目录集合。
 dedupePackages : List String -> List Package -> (List String, List Package)

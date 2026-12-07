@@ -91,6 +91,10 @@ export record ModuleState(..) where
   -- `DtDef` 的 span 不在载荷里，必须用本表把干净模块的行补回位置表；否则「首次全量
   -- 构建」与「后续增量构建」的 `Vuna_runtime.ml` 不一致，产物身份就破了。
   msDefLocs : List (String, String, Int)
+  -- 名字 → docstring（内建模块的产物用；常规 `check` 写 state 时为空表）。
+  -- 键约定：`""` 是模块头 doc，顶层声明用名字本身，成员用 `父名.成员名`。
+  -- **不进 `msIfaceHash`**：注释变化不是语义变化。
+  msDocs : List (String, String)
 
 export siPathOf : SourceInfo -> String
 siPathOf s = s.siPath
@@ -150,6 +154,50 @@ msPreparedOf m = m.msPrepared
 export msDefLocsOf : ModuleState -> List (String, String, Int)
 msDefLocsOf m = m.msDefLocs
 
+-- | 名字 → docstring（键约定见 record 字段注释）；常规 `check` 写出的状态为空表。
+export msDocsOf : ModuleState -> List (String, String)
+msDocsOf m = m.msDocs
+
+-- | 换源信息（内建产物把磁盘路径换成逻辑名，mtime/size 归零）。
+export setSourceInfo : SourceInfo -> ModuleState -> ModuleState
+setSourceInfo si mi =
+  ModuleState
+    mi.msName
+    mi.msPackage
+    si
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msMacros
+    mi.msRecords
+    mi.msPrepared
+    mi.msCached
+    mi.msDefLocs
+    mi.msDocs
+
+-- | 换 docstring 表（内建产物由生成器填；不进接口哈希）。
+export setDocs : List (String, String) -> ModuleState -> ModuleState
+setDocs docs mi =
+  ModuleState
+    mi.msName
+    mi.msPackage
+    mi.msSource
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msMacros
+    mi.msRecords
+    mi.msPrepared
+    mi.msCached
+    mi.msDefLocs
+    docs
+
 -- | 接口载荷不存 `DtDef` 的 span；`msDefLocs` 保留 (名字, 文件, 起始行)。codegen 的
 -- `#line` 直接读 `irDefSpan`，所以从接口恢复定义前要把这一列贴回去。其余位置字段用
 -- 1/1/0/0 占位（`#line` 只用文件与起始行）。
@@ -183,6 +231,7 @@ restoreDefLocsSpansState mi =
     mi.msPrepared
     cp2
     mi.msDefLocs
+    mi.msDocs
 
 restoreDefLocsSpansDef : List (String, String, Int) -> DtDef -> DtDef
 restoreDefLocsSpansDef locs d =
@@ -254,6 +303,7 @@ setPrepared prepared mi =
     prepared
     mi.msCached
     mi.msDefLocs
+    mi.msDocs
 
 -- | 换位置表（`setPrepared` 的同族：只改一个字段，其余原样）。
 export setDefLocs : List (String, String, Int) -> ModuleState -> ModuleState
@@ -273,6 +323,7 @@ setDefLocs locs mi =
     mi.msPrepared
     mi.msCached
     locs
+    mi.msDocs
 
 hasLocName : List String -> (String, String, Int) -> Bool
 hasLocName names (name, _, _) = memName name names
@@ -653,6 +704,7 @@ mkStateBase rigs pkg parts prog sources clean norm m =
         []
         cp
         (defLocsOfDefs norm (cachedDefs cp))
+        []
 
 finishState : List (String, String) -> List ModuleState -> Module -> ModuleState -> ModuleState
 finishState tbl clean m mi =
@@ -674,6 +726,7 @@ finishState tbl clean m mi =
         (msPreparedOf mi)
         (msCachedOf mi)
         (msDefLocsOf mi)
+        (msDocsOf mi)
 
 statesGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ModuleState -> (String -> String) -> List Module -> Check (List ModuleState, List (String, String))
 statesGo pkg parts prog sources knownDeps clean norm modules =
@@ -872,7 +925,7 @@ encModuleStatePayload : ModuleState -> List String -> List String
 encModuleStatePayload m acc =
   encStr
     m.msName
-    (encStr m.msPackage (encSourceInfo m.msSource (encStr m.msIfaceHash (encList encDepPair m.msDepHashes (encList encImport m.msImports (encList encImport m.msImplicitImports (encList encExportEntry m.msExports (encList encFixity m.msFixities (encList encMacroDecl m.msMacros (encList encRecordMeta m.msRecords (encList encDecl m.msPrepared (encCachedProgram m.msCached (encList encDefLoc m.msDefLocs acc)))))))))))))
+    (encStr m.msPackage (encSourceInfo m.msSource (encStr m.msIfaceHash (encList encDepPair m.msDepHashes (encList encImport m.msImports (encList encImport m.msImplicitImports (encList encExportEntry m.msExports (encList encFixity m.msFixities (encList encMacroDecl m.msMacros (encList encRecordMeta m.msRecords (encList encDecl m.msPrepared (encCachedProgram m.msCached (encList encDefLoc m.msDefLocs (encList encDepPair m.msDocs acc))))))))))))))
 
 -- | `ModuleState` 载荷字节（落盘用）。
 export encModuleStateAt : ModuleState -> List String -> List String
@@ -901,8 +954,9 @@ decModuleStatePayload fuel c =
     p11 <- decList decDecl (fuel - 1) (secondOf p10)
     p12 <- decCachedProgram (fuel - 1) (secondOf p11)
     p13 <- decList decDefLoc (fuel - 1) (secondOf p12)
+    p14 <- decList decDepPair (fuel - 1) (secondOf p13)
     pure
-      (ModuleState (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13), secondOf p13)
+      (ModuleState (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13) (firstOf p14), secondOf p14)
 
 export decModuleStateComplete : String -> Maybe ModuleState
 decModuleStateComplete s =

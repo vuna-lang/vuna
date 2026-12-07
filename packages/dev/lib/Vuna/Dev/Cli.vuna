@@ -18,6 +18,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
 import Vunac.Base.Check
+import Vuna.Dev.BuiltinArtifact
 import Vuna.Dev.Ir.Dump
 import Vuna.Dev.Macro
 import Vunac.Frontend.Packages.Pkg
@@ -44,13 +45,18 @@ devArgs ("map" :: more) = InspectIndex.mapArgs "vuna-dev" more
 devArgs ("api" :: more) = InspectIndex.apiArgs "vuna-dev" more
 devArgs ("errors" :: "list" :: more) = InspectErrors.runExplainList "vuna-dev" more
 devArgs ("errors" :: "explain" :: more) = InspectErrors.runExplainCode "vuna-dev" more
+devArgs ("builtin-artifact" :: more) = builtinArtifactArgs more
 devArgs ("errors" :: "gen" :: genArgs) = genErrorsArgs genArgs
 devArgs ["errors"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["errors"]
 devArgs ("errors" :: bad :: _) =
   unknownSubcommandAs "vuna-dev" ["errors"] bad ["list", "explain", "gen"]
 devArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands []
 devArgs (bad :: _) =
-  unknownSubcommandAs "vuna-dev" [] bad ["checks", "obs", "errors", "ir", "macro", "map", "api"]
+  unknownSubcommandAs
+    "vuna-dev"
+    []
+    bad
+    ["checks", "obs", "errors", "ir", "macro", "map", "api", "builtin-artifact"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int

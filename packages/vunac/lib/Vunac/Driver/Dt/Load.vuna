@@ -15,6 +15,7 @@ import Vunac.Loader.Load
 import Vunac.Driver.Iface
 import Vunac.Driver.Dt.Util
 import Vunac.Driver.Dt.ElabStart
+import Vunac.Driver.BuiltinState
 import Vunac.Driver.Dt.Visibility
 import Vunac.Driver.Dt.Materialize
 import Base.Effect.Env as EffEnv
@@ -51,7 +52,7 @@ dtLoad ctx entry =
   let
     _ = log! "info" "load-start"
   in do
-    projectR <- loadProject ctx entry
+    projectR <- loadProjectWithPreloaded ctx entry (builtinModulesFor ctx)
     pure (
         case projectR of
           ErrC e => ErrC e
@@ -77,9 +78,10 @@ dtLoadParts ctx target =
     _ <- obsMarkEff "vuna.load"
     projectR <-
       case target of
-        TargetEntry entry => loadProject ctx entry
-        TargetEntryNoExports entry => loadProjectWithPreloadedNoExports ctx entry []
-        TargetModules names => loadProjectModules ctx names
+        TargetEntry entry => loadProjectWithPreloaded ctx entry (builtinModulesFor ctx)
+        TargetEntryNoExports entry =>
+          loadProjectWithPreloadedNoExports ctx entry (builtinModulesFor ctx)
+        TargetModules names => loadProjectModulesWithPreloaded ctx names (builtinModulesFor ctx)
     case projectR of
       ErrC e => pure (ErrC e)
       OkC project =>
@@ -101,7 +103,10 @@ dtLoadParts ctx target =
 export dtLoadTargetPartsIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> List ModuleState -> Eff r (Check ResolvedProject)
 dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
   let
-    preloaded = append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces))
+    preloaded =
+      withBuiltinModules
+        ctx
+        (append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces)))
     allIfaces = append depIfaces cleanIfaces
   in do
     _ <- obsMarkEff "vuna.load"

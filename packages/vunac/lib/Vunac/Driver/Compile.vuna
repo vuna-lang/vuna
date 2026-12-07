@@ -41,6 +41,7 @@ import Vunac.Driver.Compile.Scan
 import Vunac.Driver.Compile.BuildMeta
 import Vunac.Driver.Compile.IfaceStore
 import Vunac.Driver.Iface
+import Vunac.Driver.BuiltinState
 import Vunac.Base.Diagnostic.Codec
 import Vunac.Driver.Split
 import Vunac.Driver.SplitGen
@@ -687,7 +688,12 @@ export ifacesForContextEff : Member nFs FsOp r, Member nClock ClockOp r, Member 
 ifacesForContextEff ctx =
   do
     mods <- ifaceModsEff ctx
-    readStateListInEff ctx mods
+    states <- readStateListInEff ctx mods
+    pure (
+        case states of
+          Nothing => Nothing
+          Just xs => Just (withBuiltinIfaces ctx xs)
+      )
 
 export depModsOf : PackageContext -> List ClosureMod -> List ClosureMod
 depModsOf ctx mods = filter (isDepModOf ctx) mods
@@ -717,7 +723,7 @@ depIfacesOfWithAt raw fuel ctx mods =
                 _ = log! "debug" "iface-reject=dep-iface-missing"
               in do
                 pure Nothing
-          Just ps => pure (Just (map secondOf ps))
+          Just ps => pure (Just (withBuiltinIfaces ctx (map secondOf ps)))
 
 closureName : ClosureMod -> String
 closureName m = m.cmName
