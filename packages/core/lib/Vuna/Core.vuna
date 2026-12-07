@@ -1,0 +1,207 @@
+module Vuna.Core where
+
+-- ---------------------------------------------------------------
+-- 运算符 / 字面量 / do / 插值 / 记录用到的 class
+-- ---------------------------------------------------------------
+infixl 4 ==
+infixl 4 /=
+infixl 4 <
+infixl 4 <=
+infixl 4 >
+infixl 4 >=
+infixl 6 +
+infixl 6 -
+infixl 7 *
+infixl 7 /
+infixr 5 ::
+infixr 1 >>=
+infixl 1 >>
+
+-- Vuna.Core：语言内建层。随编译器分发，不可替换。
+--
+-- 只放语言形式必需的身份与最小实例：primitive 类型、canonical 数据族、运算符 / 字面量 /
+-- do / 插值 / 记录用到的 class、`Eff`/`Row`、内置类型的 `Show`。helper 与生态类型留在
+-- `vuna-base`；本模块不 import `Base.*`。
+
+-- ---------------------------------------------------------------
+-- primitive 类型（axiom 是真实声明，不是文档影子）
+-- ---------------------------------------------------------------
+export axiom Int : Type
+
+export axiom String : Type
+
+export axiom Float : Type
+
+export axiom Array : Type -> Type
+
+export axiom LinFun : Type -> Type -> Type
+
+-- ---------------------------------------------------------------
+-- canonical 数据族
+-- ---------------------------------------------------------------
+export data Bool(..) : Type where
+  False : Bool
+  True : Bool
+
+export data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+export data List a(..) : Type where
+  Nil : List a
+  (::) : a -> List a -> List a
+
+export data Fin(..) : Nat -> Type where
+  FZero : {n : Nat} -> Fin (Succ n)
+  FSucc : {n : Nat} -> Fin n -> Fin (Succ n)
+
+export data Unit(..) : Type where
+  MkUnit : Unit
+
+-- | `Vec` 的平坦表示标记：未 export 的空族，只作后端 pragma。
+data _VecFlatMarker : Type where
+
+export data Vec(..) : Nat -> Type -> Type where
+  -- vuna-lint: disable-next-line nat-literal
+  Nil : {a : Type} -> Vec Zero a
+  (::) : {n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a
+
+-- | 三值比较结果。
+export data Ordering(..) : Type where
+  LT : Ordering
+  EQ : Ordering
+  GT : Ordering
+
+-- ---------------------------------------------------------------
+-- 效应行与动作
+-- ---------------------------------------------------------------
+export data Named : String -> (Type -> Type) -> Type where
+
+export data Row(..) : Type 1 where
+  Nil : Row
+  (::) : Type -> Row -> Row
+
+export data Member(..) : Type -> Row -> Type 1 where
+  Here : {e : Type} -> {r : Row} -> Member e (e :: r)
+  There : {e : Type} -> {x : Type} -> {r : Row} -> Member e r -> Member e (x :: r)
+
+export axiom rowRem : Type -> Row -> Row
+
+export axiom rowAppend : Row -> Row -> Row
+
+data EffUnit : Type where
+  MkEffUnit : EffUnit
+
+export data Eff : Row -> Type -> Type where
+  MkEff : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
+
+-- | 宿主行标记：出现在行里表示可能观察或改变外部世界。
+export data HostOp : Type -> Type where
+
+-- ---------------------------------------------------------------
+-- 记录字段
+-- ---------------------------------------------------------------
+export data Field : String -> Type where
+
+export class Eq a(..) where
+  (==) : a -> a -> Bool
+  (/=) : a -> a -> Bool
+
+export class Ord a(..) where
+  (<) : a -> a -> Bool
+  (<=) : a -> a -> Bool
+  (>) : a -> a -> Bool
+  (>=) : a -> a -> Bool
+
+export class Num a(..) where
+  (+) : a -> a -> a
+  (-) : a -> a -> a
+  (*) : a -> a -> a
+  (/) : a -> a -> a
+
+export class Neg a(..) where
+  negate : a -> a
+
+export class Show a(..) where
+  show : a -> String
+
+export class Functor f(..) where
+  fmap : (a -> b) -> f a -> f b
+
+export class Functor f => Applicative f(..) where
+  pure : a -> f a
+  ap : f (a -> b) -> f a -> f b
+  liftA2 : (a -> b -> c) -> f a -> f b -> f c
+
+export class Applicative m => Monad m(..) where
+  (>>=) : m a -> (a -> m b) -> m b
+
+export class Interp a(..) where
+  interp : a -> String
+
+export class FromString a(..) where
+  fromString : String -> a
+
+export class FromInt a(..) where
+  fromInt : Int -> a
+
+export class FromFloat a(..) where
+  fromFloat : Float -> a
+
+export class HasField (l : Type) (a : Type) (t : Type)(..) where
+  getField : a -> t
+
+-- ---------------------------------------------------------------
+-- 最小实例：插值 / 字面量恒等 / Eff 组合
+-- ---------------------------------------------------------------
+instance Show a => Interp a where
+  interp x = show x
+
+instance Interp String where
+  interp s = s
+
+instance FromString String where
+  fromString s = s
+
+instance FromInt Int where
+  fromInt n = n
+
+instance FromFloat Float where
+  fromFloat x = x
+
+instance Functor (Eff r) where
+  fmap f e =
+    MkEff (
+        \u =>
+          case e of
+            MkEff g => f (g u)
+      )
+
+instance Monad (Eff r) where
+  (>>=) e k =
+    MkEff (
+        \u =>
+          case e of
+            MkEff f =>
+              case k (f u) of
+                MkEff g => g u
+      )
+
+instance Applicative (Eff r) where
+  pure x = MkEff (\_ => x)
+  ap mf mx =
+    MkEff (
+        \u =>
+          case mf of
+            MkEff fg =>
+              case mx of
+                MkEff fb => fg u (fb u)
+      )
+  liftA2 f ma mb =
+    MkEff (
+        \u =>
+          case ma of
+            MkEff fa =>
+              case mb of
+                MkEff fb => f (fa u) (fb u)
+      )
