@@ -1,17 +1,10 @@
-Base/Class/Applicative.ml
 Base/Class/Convert.ml
 Base/Class/Enumerate.ml
 Base/Class/Eq.ml
 Base/Class/Foldable.ml
-Base/Class/Functor.ml
 Base/Class/Hashable.ml
-Base/Class/Monad.ml
 Base/Class/Monoid.ml
-Base/Class/Neg.ml
-Base/Class/Num.ml
 Base/Class/Ord.ml
-Base/Class/Show.ml
-Base/Class/Template.ml
 Base/Class/Traversable.ml
 Base/Container/Array.ml
 Base/Container/ArrayCore.ml
@@ -20,7 +13,6 @@ Base/Container/MutDynArray.ml
 Base/Container/MutRef.ml
 Base/Container/Queue.ml
 Base/Data/Bits.ml
-Base/Data/Bool.ml
 Base/Data/Float.ml
 Base/Data/Int.ml
 Base/Data/List.ml
@@ -31,7 +23,6 @@ Base/Data/Sort.ml
 Base/Data/String.ml
 Base/Data/Tuple.ml
 Base/Data/Tuple/Ops.ml
-Base/Data/Unit.ml
 Base/Data/Vec.ml
 Base/Effect/Clock.ml
 Base/Effect/Console.ml
@@ -168,6 +159,7 @@ Vuna/Compiler/Lowering/Entry.ml
 Vuna/Compiler/Lowering/ErasedView.ml
 Vuna/Compiler/Lowering/Program.ml
 Vuna/Compiler/Lowering/TypeRender.ml
+Vuna/Core.ml
 Vuna/Ir/Analysis.ml
 Vuna/Ir/Codec.ml
 Vuna/Ir/Direct.ml
