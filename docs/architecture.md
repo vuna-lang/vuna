@@ -19,13 +19,13 @@ packages/compiler-base/lib/Vunac/Base/   （独立包 vunac-base：IR 与编译�
 ├─ Loc Check Diagnostic{,.Codec,.Render,.Dedupe} Encoding Hash Version Store CompilerObs Intrinsics RuntimeSym
 │               ErrorCatalog.vuna ErrorCatalog/{CatalogSupport,Internal,Codegen,Package,Resolve,Usage,Elab,Load,LexParse}
 │                             位置/诊断模型、编码原语、摘要与身份、落盘层、内建真源
-packages/ir/lib/Vuna/Ir/              （独立包 vuna-ir：擦除后的中间表示，后端插件的唯一输入面）
+packages/ir/lib/Vuna/Ir/              （独立包 vuna-ir：擦除后的中间表示，后端（含内建 native）的唯一输入面）
 ├─ Model Analysis RuntimeContract Validate Represent Anf Cps EffectDispatch TailMark Kinds FamilyShape
-│  Alias Synthetic Codec     形状 / SCC / 运行时契约 / 校验 / 表示选择 / 变换 /
-│                             kind 与布局 / 跨进程编码
+│  Alias Synthetic Codec Render   形状 / SCC / 运行时契约 / 校验 / 表示选择 / 变换 /
+│                             kind 与布局 / 跨进程编码 / 调试文本
 packages/target-ocaml/lib/Vuna/Target/Ocaml/  （独立包 vuna-target-ocaml：OCaml 后端，仍在种子闭包内）
 ├─ Decl Term UnitGen Model Render RuntimeSym   IR→OCaml 文本（不 import Core / Elab / Intrinsics）
-packages/target-native/lib/Vuna/Target/Native/  （独立包 vuna-target-native 插件：native 后端，不在种子内）
+packages/vunac/app/Vuna/Target/Native/  （native 后端，随编译器进种子；模块名 Vuna.Target.Native.*）
 ├─ Abi Gc Model Module Render Runtime Audit Pal Repr Select Plugin   IR→x86-64 汇编文本
 │                            （不 import Core / Elab）
 packages/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm 插件：wasm 后端，不在种子内）
@@ -56,7 +56,8 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 可观测性工具链，见 [reference/observability.md](reference/observability.md)）、错误码文档、IR dump）
 在 `packages/dev`（二进制 `vuna-dev`）。
 依赖图：vuna → vunac → {vuna-ir, vunac-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
-  vuna-target-native / vuna-target-wasm 只依赖 base + compiler-base + ir，由编译器按 `--target` 起进程。
+  native 后端在 vunac 内（`--target native` 进程内完成）；vuna-target-wasm 只依赖 base +
+  compiler-base + ir，由编译器按 `--target wasm` 起进程。
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,RealHost,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
   宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
@@ -76,7 +77,7 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 `Frontend/Parser.vuna`（2.6k）、`Driver/Compile.vuna`（2.7k）、
 `Elab/Class.vuna`（1.7k）、`Elab/Term/Impl.vuna`（3.8k）。
 `packages/vunac/` 的入口闭包是 seed 唯一来源（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vunac-base` / `vuna-target-ocaml`；数量以 `seed-ocaml/` 与
-`nix/seed/files.txt` 与 `nix/seed/rotation.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-native` / `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
+`nix/seed/files.txt` 与 `nix/seed/rotation.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
 
@@ -181,9 +182,9 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 （见 [testing.md](reference/testing.md)）；包构建 / split 见第 28/29/33/34 段；上下文回归见第 39 段。
 
 **native 后端**：`IR --Native.Module.build--> NativeProgram --Native.Render--> runtime.s + <Module/Path>.s`
-再由 `vuna-target-native` 插件落盘、CLI 的 `build` 分支调 `cc` 链接成静态 ELF；
-编译器侧驱动是 `Vunac.Driver.Target.compileBackend`（编码 IR → 起
-`vuna-target-<t>` 子进程）。覆盖 Int/Nat/Bool 纯值 + String
+由编译器进程内落盘、CLI 的 `build` 分支调 `cc` 链接成静态 ELF；
+编译器侧驱动是 `Vunac.Driver.Target.compileBackend`（`--target native` 走 `dispatchNative`）。
+覆盖 Int/Nat/Bool 纯值 + String
 （字面量 / `++` / `strFromInt` / `strLength` / `strAt` / `strSubstring` / `strHash` /
 `strShow` / 字符串相等 / String 入口）与堆段 + 尺寸类复用 + 两代标记-清扫 GC；支持面、
 ABI 与值表示见 [native.md](reference/native.md)，运行时符号、GC、验证与边界见
@@ -298,9 +299,9 @@ sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff
 包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，
 再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` / `vuna-dev`）。
 编译器按宿主拆成 `vunac-ocaml` /
-`vunac-native`，`vunac-<host>-with-<backend>` 只把选定的后端插件拷进同一个
-`bin/`（`ocaml` 后端在进程内，所以 `-with-ocaml` 没有额外插件）；native 宿主由
-`vunac-ocaml-with-native` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
+`vunac-native`，`vunac-<host>-with-<backend>` 只把选定的 wasm 插件拷进同一个
+`bin/`（ocaml 与 native 后端都在进程内，所以 `-with-ocaml` / `-with-native` 是宿主别名）；
+native 宿主 `vunac-native` 由 `vunac-native-seed` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
 二进制（`vunac-seed`），stage 1 只用于 `seed-selfhost` 等自举门禁。`vuna` 是面向
 最终用户的完整捆绑包，Nix 生态与自动化不依赖它。入口用可执行文件自身位置做插件发现，所以安装是
 拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag` 随每个产物安装

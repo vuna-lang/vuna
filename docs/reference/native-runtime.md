@@ -2,8 +2,8 @@
 
 本页是 [native.md](native.md) 的另一半：那里讲产物与工具链、平台与值表示、ABI 与栈帧、
 IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时符号与资源限制（§1）、模块布局与
-确定性（§2）、验证（§3）、已知边界（§4）、对象表示与 List 桥接（§5）、相关阅读与插件
-形态（§6 / §7）。
+确定性（§2）、验证（§3）、已知边界（§4）、对象表示与 List 桥接（§5）、相关阅读与
+实现形态（§6 / §7）。
 
 ## 1. 运行时符号
 
@@ -89,7 +89,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   `Native.Runtime.nativeRodata` 提供。字符串 / 浮点字面量由 `Native.Module` 按模块收集成
   `NativeStrLit`（`npModuleLits`）/ `NativeFloatLit`（`npModuleFloats`）。
 - 契约一致性：`irInlineArity` 声明的 arity 与未实现符号清理由
-  `packages/target-native/test/Typed/RuntimeTable.vuna` 冻结（CI 的 `vuna test` 会跑）；关闭缺口
+  `packages/vunac/test/Typed/RuntimeTable.vuna` 冻结（CI 的 `vuna test` 会跑）；关闭缺口
   时同步删掉登记项，否则测试报「listed as a gap but implemented」。
 
 ### 1.1 资源限制（栈 / 内存 / 核数 / 超时）
@@ -285,8 +285,8 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   字面量池**、**模块内 `.L` label 编号**、fuel）。
 - `Native.Render`：`NativeProgram` → `.s` 文件集（`runtime.s` + 每模块一个文件；固定段
   顺序、缩进、一条指令一行、八进制转义字节）。
-- `Native.Plugin`：插件入口（IR codec → 检查 → lowering → 写 `.s` 文件集）；
-  不 import Core/Elab/Intrinsics。
+- `Native.Plugin`：入口能力告警（`entryCapabilityWarnings`）；`--target native` 的 codegen
+  由 `Native.Module` / `Native.Render` 在编译器进程内完成；不 import Core/Elab/Intrinsics。
 
 平台面的守卫：`checks.vuna-native-surface` 把 `Runtime` 的 syscall 站点、`.bss` 宿主缓冲
 尺寸与内核路径摊平成 `checks/data/native-surface.baseline`；`checks.vuna-native-artifact`
@@ -326,13 +326,13 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   由 9u5 覆盖；部分应用的实参根（`rt_apply` 慢路径）由 9u6 覆盖。
 - 浮点字面量：9ao 断言产物里有 `.double` 常量且三端读数一致（长字面量 + `-0.0`）；
   9ao2 断言超出 double 范围的整数部分改写成 `.double inf` 并打印 `inf`。
-- 死槽清零（`packages/target-native/test/Typed/Live.vuna`）：锁住「最后一次读之后写 0」、
+- 死槽清零（`packages/vunac/test/Typed/Live.vuna`）：锁住「最后一次读之后写 0」、
   回边上的读让槽保持活跃、非递归无回边的函数不付成本、含 `rt_apply` 的块整块不清、
   死存储被删；GC 一侧由 9y / 9z（`GC_STRESS`）与 `gc_low_live` / `gc_array_churn`
   的 RSS 读数兜住。
 - 共享语义（算术 / 字符串 / data / record / List 桥接 / 闭包 / 高阶 API）由
   suite 的 `pure-cross` 分类（`packages/vunac/test/corpus/pure_cross/`）对拍三端，OCaml 是语义 oracle。
-- 指令选择与窥孔：`packages/target-native/test/Typed/Select.vuna` 锁序列形状与边界
+- 指令选择与窥孔：`packages/vunac/test/Typed/Select.vuna` 锁序列形状与边界
   （63-bit wrap、Nat 饱和、`cmov`、立即数折叠的保留条件、常数除法的展开判据与
   `IrIf` 的反向条件）；`RuntimeTable` 锁内联计划与
   `nativeRtTarget` 的标签一致；`pure_cross` 的 `62_nat_sat` / `63_nested_scalar` /
@@ -446,14 +446,12 @@ arity 分配）；桥接的四个符号没有专用表示，它们只是这套�
 - [architecture.md](../architecture.md)：子系统地图与改动定位。
 - [wasm.md](wasm.md)：第二个产品后端（同样的「文本 canonical + 外部工具」策略）。
 
-## 7. 插件形态
+## 7. 实现形态
 
-native 后端在独立包 `packages/target-native`（二进制 `vuna-target-native`），不在 `seed-ocaml/` 内。
-编译器完成 DT 检查 + Lowering 后，把 `IrProgram` 用 `Vuna.Ir.Codec` 编码，以子进程调用：
-
-```console
-vuna-target-native --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
-```
-
-`--diag` 回传 `NativeErr` 诊断（`Vunac.Base.Diagnostic.Codec`），`--files` 回传产物清单
-（编译器据此生成链接脚本）；链接仍由 CLI 调 `cc` 完成。协议细节见 [cli.md](cli.md)「后端插件协议」。
+native 后端内建在编译器里：模块 `Vuna.Target.Native.*` 位于
+`packages/vunac/app/Vuna/Target/Native/`，随编译器进入 TCB。编译器完成 DT 检查 + Lowering 后
+直接在进程内跑 `Module.buildWith` → `Render.renderFiles`，不编码 IR、不起后端子进程，也没有
+`.vuna-ir-native` / `.vuna-diag-native` / `.vuna-files-native` 临时文件。`VUNA_KEEP_PLUGIN_IR`
+非空时仍写出 `.vuna-ir-native` 载荷，供调试重放与 `checks.vuna-native-ir-stability` 的稳定性
+探针使用。产物落盘后由 CLI 调 `cc` 链接。wasm 仍是独立进程插件，协议见
+[cli.md](cli.md)「后端插件协议」。

@@ -114,8 +114,9 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 ### pkg（工作区包归属）
 
 对应 `vuna.toml` 的成员包：`pkg:compiler`、`pkg:compiler-base`、`pkg:ir`、
-`pkg:target-ocaml`、`pkg:target-native`、`pkg:target-wasm`、
+`pkg:target-ocaml`、`pkg:target-wasm`、
 `pkg:dev`、`pkg:base`、`pkg:plugin-kit`、`pkg:toolchain`、`pkg:cli`、`pkg:obs`。
+（`pkg:target-native` 是历史标签，保留用于筛选旧 PR；新 PR 不再产生它。）
 
 `pkg:*` 表示“改到了哪个包”，由路径自动派生；主要用于筛选、归属和 fallback。
 一个 PR 可以有多个 `pkg:*`。关联 issue 的 `pkg:*` 不会复制到 PR。
