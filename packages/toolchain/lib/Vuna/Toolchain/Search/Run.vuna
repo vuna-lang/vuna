@@ -1,6 +1,6 @@
--- | `vuna search` 的参数、索引、模式选择与文本 / JSON 输出。
+-- | `vuna-dev map search` 的参数、索引、模式选择与文本 / JSON 输出。
 --
--- 用法：`vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>`。
+-- 用法：`vuna-dev map search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>`。
 -- 默认模式看查询内容：含 `->` 或 `=>` 走类型检索，否则名称 + doc 检索。退出码：0 有命中、
 -- 1 无命中、2 用法 / 查询解析 / 非 workspace 错误。
 module Vuna.Toolchain.Search.Run where
@@ -8,7 +8,7 @@ module Vuna.Toolchain.Search.Run where
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Toolchain.Commands
+import Vuna.Toolchain.Inspect.Spec as InspectSpec
 import Vuna.Compiler.Base.Check
 import Vuna.Toolkit.Index
 import Vuna.Json
@@ -29,17 +29,17 @@ data SearchMode : Type where
   -- | 名称 / doc 检索；`nameOnly` 只算名称分，`docOnly` 只算 doc 分，都为 False 时相加。
   NameDocMode : Bool -> Bool -> SearchMode
 
--- | `vuna search` 的入口：解析参数与模式，加载（或构建）当前 workspace 索引，输出命中。
+-- | `vuna-dev map search` 的入口：解析参数与模式，加载（或构建）当前 workspace 索引，输出命中。
 -- 用法错误、索引构建失败、查询解析失败都打印 `error: ...` 并返回 2。
-export runSearch : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-runSearch args =
-  case parseCmdArgs ["search"] args of
+export runSearch : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
+runSearch prog args =
+  case parseTableArgs prog InspectSpec.commands ["map", "search"] args of
     ErrC e => toolError (diagText e)
     OkC parsed =>
       let
         query = join " " parsed.positionals
       in if query == "" then
-        toolError "usage: vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query>"
+        toolError "usage: ${prog} map search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query>"
       else
         case modeOf parsed query of
           ErrC e => toolError (diagText e)

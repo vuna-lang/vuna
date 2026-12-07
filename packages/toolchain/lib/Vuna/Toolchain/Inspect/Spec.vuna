@@ -13,8 +13,8 @@ commands =
     topCmd
       ["map"]
       GDev
-      "源码索引：模块总览 / 符号定位 / 影响面"
-      "vuna-dev map | vuna-dev map find <Module.name> | vuna-dev map impact <Module.name>"
+      "源码索引：模块总览 / 符号定位 / 影响面 / 名称检索"
+      "vuna-dev map | map find <Module.name> | map impact <Module.name> | map search <query>..."
       []
       ["无子命令时打印模块总览。详见 `vuna-dev help map find`。"],
     subCmd
@@ -25,6 +25,13 @@ commands =
       []
       [],
     subCmd ["map", "impact"] GDev "改动影响面" "vuna-dev map impact <Module.name>" [] [],
+    subCmd
+      ["map", "search"]
+      GDev
+      "按名称 / docstring / 类型检索"
+      "vuna-dev map search [--name|--type|--doc] <query>..."
+      [boolFlag "name" "按名字检索（缺省）", boolFlag "type" "按类型检索（parse 级）", boolFlag "doc" "按 docstring 检索", valueFlag "module" "PFX" "限定模块前缀", valueFlag "limit" "N" "最多返回 N 条", boolFlag "json" "输出单行 JSON"]
+      ["无命中退出码 1。"],
     topCmd ["api"] GDev "打印模块的签名面" "vuna-dev api <Module.name>" [] [],
     topCmd
       ["errors"]

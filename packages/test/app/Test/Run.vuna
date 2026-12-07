@@ -581,7 +581,7 @@ withBuildLock = Lock.withBuildLock lockOps
 -- `file-exists:`、`file-absent:`、`file-contains: <path> <fragment>`。
 --
 -- `run:` 起真实子进程（sh -c）；`cli:` 在进程内分派 check / compile / fmt / lint / doc /
--- errors / map / api / goal / search，捕获 Console 与退出码，不 spawn 产品 CLI。
+-- errors / map / api / search，捕获 Console 与退出码，不 spawn 产品 CLI。
 -- 路径：`$TMPDIR` 展开为 case 临时根；相对路径按 cwd = `test/` 解析成绝对路径。
 record Step where
   -- | `run:` 的 shell 命令（空 = 不是 run 步）。
@@ -1440,7 +1440,7 @@ dispatchCli overlay cwd ("pack" :: rest) =
 dispatchCli overlay cwd ("fmt" :: rest) = captureCli cwd overlay (fmtArgs rest)
 dispatchCli overlay cwd ("lint" :: rest) = captureCli cwd overlay (runLint rest)
 dispatchCli overlay cwd ("doc" :: rest) = captureCli cwd overlay (runDoc rest)
-dispatchCli overlay cwd ("search" :: rest) = captureCli cwd overlay (runSearch rest)
+dispatchCli overlay cwd ("map" :: "search" :: rest) = captureCli cwd overlay (runSearch "vuna" rest)
 dispatchCli overlay cwd ("map" :: rest) = captureCli cwd overlay (InspectIndex.mapArgs "vuna" rest)
 dispatchCli overlay cwd ("api" :: rest) = captureCli cwd overlay (InspectIndex.apiArgs "vuna" rest)
 dispatchCli overlay cwd ("errors" :: rest) = captureCli cwd overlay (errorsInProc rest)

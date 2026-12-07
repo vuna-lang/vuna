@@ -1,4 +1,4 @@
--- | 名称 / docstring / 类型检索的纯函数部分（`vuna search` 与 REPL `:search` 共用）。
+-- | 名称 / docstring / 类型检索的纯函数部分（`vuna-dev map search` 与 REPL `:search` 共用）。
 --
 -- 名称匹配分级：全名 / 裸名精确 > 裸名前缀 > 裸名子串 > 全名前缀 > 全名子串 > 模块名子串；
 -- doc 匹配按空格分词（连续空格忽略），要求全部 token 出现在 docstring 里，整串也出现时再加分。

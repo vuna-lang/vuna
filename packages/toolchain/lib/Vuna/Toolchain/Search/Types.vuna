@@ -1,4 +1,4 @@
--- | 检索结果的数据模型：`SearchHit` 是 `vuna search` 的一条命中，文本与 JSON 输出都从它渲染。
+-- | 检索结果的数据模型：`SearchHit` 是 `vuna-dev map search` 的一条命中，文本与 JSON 输出都从它渲染。
 module Vuna.Toolchain.Search.Types where
 
 import Vuna.Compiler.Base.Check

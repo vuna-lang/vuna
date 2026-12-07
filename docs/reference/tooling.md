@@ -95,7 +95,7 @@ LSP 细节（帧格式、已实现方法、模块解析、诊断来源、编辑�
 ```console
 $ vuna doc <dir> [out.html]
 $ vuna doc --check <dir>
-$ vuna search --type "a -> a"
+$ vuna-dev map search --type "a -> a"
 ```
 
 生成物只有 `docs/api.html`（gitignored）。
@@ -158,7 +158,7 @@ CLI 统一使用 0 / 1 / 2 三档：
 
 约定之外：`vuna check` 的 warning（`UN_` 域）默认静默：`-W`/`--warnings` 打开显示，`--deny-warnings` 显示并把退出码提升为 1（源码检查本身仍成功）。`check` 默认只查 `--lib`；仓内门禁 `checks.vuna-typecheck` 与 pre-commit 跑 `vuna check --lib --app --deny-warnings .`，保持入口 + 库面的旧覆盖（测试面的编译由 suite / `vuna test` 负责）。warning 与 error 同级。`vuna check --fix` 应用 warning 的 machine-applicable suggestion，放行 `UN_UnusedImport`（删 import，独占一行时连行删除）、`UN_UnusedBinder`（binder 改名加 `_`）、`UN_RedundantCtorBranch` / `UN_RedundantLiteralBranch` / `UN_BranchAfterCatchAll`（删不可达分支）；每轮重新 check，最多 8 轮；有源码错误时不写盘。`UN_UnusedDefinition` 的删除建议不自动落盘（会改动公开面）。`vuna pack` / `vuna compile` 的入口能力告警（`UN_TargetEffectUnavailable`）走同一条显示与退出码策略；`--deny-warnings` 失败时按「编译失败不留产物」删除输出目录。warning 只报当前检查单元自己的文件（依赖包不重复刷屏）。**warning 可能不完整**：`-W` / `--deny-warnings`（以及 manifest `[diagnostics] warnings/deny-warnings`）会让**本包**模块全部重新精化（依赖包仍复用模块接口），代价是该次 check 从「接口命中 ~ms」回到「本包精化秒级」；普通 `vuna check` 不显示 warning（没有检查结果重放）。
 
-约定之外：`vuna search` 无命中为 1（用法 / 查询解析 / 非 workspace 仍为 2）；`vuna run` 透传子进程退出
+约定之外：`vuna-dev map search` 无命中为 1（用法 / 查询解析 / 非 workspace 仍为 2）；`vuna run` 透传子进程退出
 码；`vuna repl` 的启动目标既不存在也不是模块名时为 1、加载失败为 2。（ICE 的独立退出码为 70，见 [diagnostics.md](diagnostics.md) §7。）
 
 产物运行期未捕获
@@ -229,7 +229,7 @@ REPL（`vuna repl [FILE|DIR|MODULE]`，实现入口 `Vuna.Repl.runRepl`；行编
 | `:type EXPR` | 精化表达式或类型表达式并打印 zonk 后的类型（类型构造子打印 kind；不求值、不执行效果；类型文本按 token 着色） |
 | `:typeinfo EXPR` | 主行只显示显式类型，隐式 binder 单独列出；工作区内附 docstring（别名 `:ti`） |
 | `:info NAME` | 先查 REPL 缓冲（精化后的类型），再查 `Vuna.Toolkit.Index`：全名 / kind / 签名 / 文档 / 位置 |
-| `:search [--type\|--name\|--doc] QUERY` | 复用 `vuna search` 的检索；含 `->` / `=>` 自动类型检索；最多 20 条 |
+| `:search [--type\|--name\|--doc] QUERY` | 复用 `vuna-dev map search` 的检索；含 `->` / `=>` 自动类型检索；最多 20 条 |
 | `:load TARGET` | 见下方加载矩阵；成功才改变状态，失败保持缓冲 |
 | `:reload` | 上次是文件则重读；是模块则重新校验导入；都没有给可操作提示 |
 | `:browse [MODULE]` | 惰性构建 `Vuna.Toolkit.Index`（进程内，不落对象库）后打印模块接口；无参列出模块。会话内后续 `:browse`/`:info`/`:search` 直接用 `stateBrowseIndex` 的内存索引，不再逐条比较。索引覆盖 workspace 包与 `[dependencies]` 依赖闭包的 `lib/` 源码（按包目录去重；依赖包不扫 `app/`）；git / url 依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时索引构建报 `PKG_NotMaterialized`，不静默跳过 |

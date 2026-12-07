@@ -17,7 +17,6 @@ import Vuna.Toolchain.Clean
 import Vuna.Toolchain.Doc
 import Vuna.Toolchain.Fetch
 import Vuna.Toolchain.Run
-import Vuna.Toolchain.Search
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Tty as EffTty
 import Base.Effect.Clock as EffClock
@@ -41,7 +40,6 @@ handlers =
   [
     Handler ["run"] (\rest => Vuna.Toolchain.Run.runRun rest),
     Handler ["doc"] (\rest => Vuna.Toolchain.Doc.runDoc rest),
-    Handler ["search"] (\rest => Vuna.Toolchain.Search.runSearch rest),
     Handler ["deps"] (\rest => depsArgs rest)
   ]
 

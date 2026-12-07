@@ -34,13 +34,6 @@ commands =
       "vuna doc [--check] [--package NAME] [DIR [OUT]]"
       [boolFlag "check" "报告缺 docstring 的导出项，不写文件", valueFlag "package" "NAME" "只渲染指定包"]
       ["默认输出 `DIR/docs/api.html`。"],
-    topCmd
-      ["search"]
-      GInspect
-      "按名称 / docstring / 类型检索"
-      "vuna search [--name|--type|--doc] <query>..."
-      [boolFlag "name" "按名字检索（缺省）", boolFlag "type" "按类型检索（parse 级）", boolFlag "doc" "按 docstring 检索", valueFlag "module" "PFX" "限定模块前缀", valueFlag "limit" "N" "最多返回 N 条", boolFlag "json" "输出单行 JSON"]
-      ["无命中退出码 1。"],
     topCmd ["deps"] GDeps "管理依赖" "vuna deps add|fetch|pin|clean|prune ..." [] [],
     subCmd
       ["deps", "add"]
