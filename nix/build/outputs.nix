@@ -32,7 +32,6 @@ let
         packages.vuna-repl
         packages.vuna-test
         packages.vunac-seed
-        packages.vuna-target-native
         packages.vuna-target-wasm
       ];
       automation = {
@@ -147,9 +146,9 @@ let
                 automation.cli
                 automation.dev
                 packages.vunac-ocaml-seed
-                packages.vuna-target-native
                 packages.vuna-target-wasm
                 packages.vuna-builtin-artifact
+                packages.vuna-native-ir
               ]
               ++ extraPackages;
             shellHook = ''
@@ -160,7 +159,7 @@ let
               export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               export VUNA_EXEC_PATH="${automation.execPath}"
               export VUNA_SEED="${packages.vunac-ocaml-seed}/bin/vunac-seed"
-              export VUNA_TARGET_NATIVE="${packages.vuna-target-native}/bin"
+              export VUNA_NATIVE_IR="${packages.vuna-native-ir}/bin/vuna-native-ir"
               export VUNA_BASE="$root/packages/base"
               export VUNA_OBS_PKG="$root/packages/obs"
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"

@@ -55,8 +55,7 @@ knownNeeds =
     "seed",
     "alt-native",
     "base",
-    "obs-pkg",
-    "target-native"
+    "obs-pkg"
   ]
 
 -- | 能力名 → 环境变量名。
@@ -70,7 +69,6 @@ needEnvName "seed" = "VUNA_SEED"
 needEnvName "alt-native" = "VUNA_ALT_NATIVE"
 needEnvName "base" = "VUNA_BASE"
 needEnvName "obs-pkg" = "VUNA_OBS_PKG"
-needEnvName "target-native" = "VUNA_TARGET_NATIVE"
 needEnvName other = other
 
 -- | 读登记表：仓库根取 `VUNA_REPO_ROOT`（devShell 注入），未设置时用 cwd。

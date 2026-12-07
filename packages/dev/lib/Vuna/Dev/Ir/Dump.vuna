@@ -8,8 +8,6 @@ import Vunac.Base.Check
 import Vuna.Target.Ocaml.Decl
 import Vuna.Target.Ocaml.Render
 import Vuna.Target.Ocaml.Term
-import Vuna.Target.Native.Module as NativeModule
-import Vuna.Target.Native.Repr
 import Vuna.Target.Wasm.Module as WasmModule
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Load
@@ -17,7 +15,7 @@ import Vunac.Frontend.Packages.Pkg
 import Vuna.Ir.Anf
 import Vuna.Ir.Cps
 import Vuna.Ir.Model
-import Vuna.Dev.Ir.Render
+import Vuna.Ir.Render
 import Vunac.Lowering.Program
 import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv
@@ -58,20 +56,10 @@ dumpAfter "machine" program = dumpMachine program
 dumpAfter "anf" program = dumpAnf 1 program
 dumpAfter "anf2" program = dumpAnf 2 program
 dumpAfter "ocaml" program = dumpOcaml program
-dumpAfter "repr" program = dumpRepr "raw" program
-dumpAfter "repr-cps" program = dumpReprCps program
 dumpAfter name program =
   if startsWith "ir." name then
     dumpIrPass name program
-  else if startsWith "native." name then
-    dumpNativePass name program
   else if startsWith "wasm." name then dumpWasmPass name program else OkC (renderProgram program)
-
-dumpNativePass : String -> IrProgram -> Check String
-dumpNativePass name program =
-  case NativeModule.buildDump program name of
-    Just ds => OkC (renderDefs ds)
-    Nothing => OkC ("unknown pass: ${name}")
 
 dumpWasmPass : String -> IrProgram -> Check String
 dumpWasmPass name program =
@@ -87,23 +75,6 @@ dumpIrPass name program =
   in case cpsMachineAfter name defs of
     Err msg => OkC ("MACHINE ERROR: " ++ msg)
     Ok ds => OkC (renderDefs ds)
-
--- | 槽/值 kind 分布：lowering 之后（`raw`）与 native 实际输入的 CPS 之后（`cps`）。
-dumpRepr : String -> IrProgram -> Check String
-dumpRepr mode program =
-  let
-    unit = program.irProgUnit
-    defs = concatMap irGroupDefs unit.irUnitGroups
-  in OkC (nReprReport mode unit.irUnitTyDecls defs)
-
-dumpReprCps : IrProgram -> Check String
-dumpReprCps program =
-  let
-    unit = program.irProgUnit
-    defs = concatMap irGroupDefs unit.irUnitGroups
-  in case cpsDefsMachine defs of
-    Err msg => OkC ("repr-cps: " ++ msg)
-    Ok switched => OkC (nReprReport "cps" unit.irUnitTyDecls switched)
 
 -- | OCaml 后端视图：类型声明 + 每个顶层的 `name = <渲染后的 OTerm>`。
 -- 名字编码与前缀是完整的（`v_` / `C_` / `f_`），整程序 dump 的 `noQual` 因此不写跨单元限定。

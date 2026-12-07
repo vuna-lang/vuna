@@ -721,6 +721,8 @@ record RootSet where
   rsEntryModule : String
   -- | 上下文包名（空串 = ad-hoc）；用来区分「本包 lib」与「依赖包模块」。
   rsPackageName : String
+  -- | 本包测试目录（空串 = 非测试上下文）：测试模块 import 的本包 `app/` 模块可见。
+  rsTestDir : String
 
 visibleRootsOf : RootSet -> Bool -> String -> List Root
 visibleRootsOf rset True _ = rset.rootsEntry
@@ -739,6 +741,11 @@ allowSelfAppOf ctx label =
         )
     )
 
+-- | 本包测试目录里的模块（测试上下文才成立）。
+isSelfTestModule : RootSet -> String -> Bool
+isSelfTestModule rset path =
+  rset.rsTestDir /= "" && (path == rset.rsTestDir || startsWith (rset.rsTestDir ++ "/") path)
+
 -- | 包上下文 → 三档根。无包上下文（ad-hoc / base-only）没有 app 根。
 rootSetFor : PackageContext -> RootSet
 rootSetFor ctx =
@@ -746,9 +753,10 @@ rootSetFor ctx =
     lib = contextRoots ctx
     deps = append lib (contextAppRoots ctx)
     name = contextPackageName ctx
+    testDir = if contextIsTest ctx then "${contextDir ctx}/test" else ""
   in case contextPackageOf ctx of
-    Just pkg => RootSet lib deps (append deps [packageAppRoot pkg]) "" name
-    Nothing => RootSet lib lib lib "" name
+    Just pkg => RootSet lib deps (append deps [packageAppRoot pkg]) "" name testDir
+    Nothing => RootSet lib lib lib "" name testDir
 
 loadAll : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
@@ -850,7 +858,9 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                 let
                   path = firstOf found
                   root = secondOf found
-                  fromApp = isAppRoot root
+                  -- 测试模块也是「本包 app 作用域」：它 import 的本包 `app/` 模块要在
+                  -- 测试上下文里可见（`test/` 可以 import `app/`），而它的 lib 依赖仍不可见。
+                  fromApp = isAppRoot root || isSelfTestModule rset path
                   isEntry = isEntryModulePath path
                   -- `compiler/steps_native/44f_incremental` 用这行断言「只 parse 脏模块」。
                   _ = log! "debug" "parse-module=${name}"

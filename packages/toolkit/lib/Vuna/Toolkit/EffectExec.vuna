@@ -9,7 +9,6 @@ import Vunac.Base.Check
 import Vunac.Base.Walk
 import Vunac.Base.Store
 import Vunac.Driver.Compile
-import Vunac.Driver.NativeBuild
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.CompilerId
 import Vuna.Toolkit.SourceScan
@@ -65,11 +64,10 @@ runOcamlEffect ctx source printResult =
           code <- runEffectIn dir
           cleanupDir dir code
 
--- | 内部：native 目标——编到私有目录再链接（不发布视图）。
--- 不做视图缓存：`target-out` 只缓存插件写出的文本，链接在驱动层；要把插件身份与 `cc`
--- 版本都算进视图 key 才能安全命中，等这一步真正需要时再加。
+-- | 内部：native 目标——合成包后走 `$VUNA pack`（与用户手敲命令同一条插件路径）。
+-- native 后端内建在编译器里，工具侧不再进程内链接。
 runNativeEffect : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Eff r (Check Int)
-runNativeEffect ctx source printResult =
+runNativeEffect ctx source _ =
   do
     base <- tempBase 0
     now <- clockNow
@@ -78,15 +76,23 @@ runNativeEffect ctx source printResult =
     prepared <- prepareEffectPackage ctx source "${dir}/src"
     case prepared of
       ErrC e => cleanupDir dir (ErrC e)
-      OkC pkgCtx =>
+      OkC _ =>
         do
-          built <- buildNativeToDir pkgCtx "${dir}/src/pkg/app/Main.vuna" printResult "${dir}/out" effectBinaryName
-          case built of
-            ErrC e => cleanupDir dir (ErrC e)
-            OkC _ =>
-              do
-                code <- childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
-                cleanupDir dir (OkC code)
+          code <- packEffectPackage "${dir}/src/pkg" "${dir}/out"
+          if code /= 0 then
+            cleanupDir dir (err "native effect build failed: `vuna pack` exited ${strFromInt code}")
+          else
+            do
+              runCode <- childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
+              cleanupDir dir (OkC runCode)
+
+-- | 内部：子进程 `$VUNA pack --target native --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
+packEffectPackage : Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> String -> Eff r Int
+packEffectPackage pkgDir outDir =
+  do
+    vunaEnv <- envGetEnv "VUNA"
+    let prog = if vunaEnv == "" then "vuna" else vunaEnv
+    childRunIn "." [prog, "pack", pkgDir, "--target", "native", "--out", outDir]
 
 -- | 内部：跑产物（cwd = 产物根，相对路径 `bin/vuna-effect`）。
 runEffectIn : Member nProcess ProcessOp r => String -> Eff r (Check Int)

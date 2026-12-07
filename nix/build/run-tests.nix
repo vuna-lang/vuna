@@ -13,13 +13,14 @@
   vunaExecPath,
   vunac-ocaml-seed,
   vuna-dev,
+  vuna-native-ir,
 }:
 let
   inherit (pkgs) lib;
 in
 pkgs.writeShellScriptBin "vuna-run-tests" ''
   set -eu
-  export PATH="${lib.makeBinPath tools}:$PATH"
+  export PATH="${lib.makeBinPath (tools ++ [ vuna-native-ir ])}:$PATH"
   repo=$PWD
   while [ ! -f "$repo/test/features.toml" ]; do
     if [ "$repo" = "/" ]; then
@@ -35,6 +36,8 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA_SEED="${vunac-ocaml-seed}/bin/vunac-seed"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
   export VUNA_EXEC_PATH="${vunaExecPath}"
+  # `vuna-dev ir dump --after native.*|repr*` 的调试入口（native 后端在编译器 app 里）。
+  export VUNA_NATIVE_IR="${vuna-native-ir}/bin/vuna-native-ir"
   # suite 用**独立**包状态：`52_cache_framing` 会故意破坏接口对象，与开发缓存共用
   # 会把所有 worktree 的重建成本一次性打回冷态。持久根保证 `--only <owner/family>`
   # 反复跑仍有命中；`VUNA_PKG_STATE` 已设置时尊重调用方。

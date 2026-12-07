@@ -136,7 +136,7 @@ if [ -f "$LOWER" ] && ! imports_of "$LOWER" | grep -qE '^Vuna\.Ir\.(RuntimeContr
 fi
 
 # 规则 9（native 后端）：`Native.Module` 必须消费 IR。
-NATIVE_MODULE=packages/target-native/lib/Vuna/Target/Native/Module.vuna
+NATIVE_MODULE=packages/vunac/app/Vuna/Target/Native/Module.vuna
 if [ -f "$NATIVE_MODULE" ]; then
   if ! imports_of "$NATIVE_MODULE" | grep -qE '^Vuna\.Ir(\.|$)'; then
     echo "ir-boundary: $NATIVE_MODULE does not import Vuna.Ir (native backend must consume IR)"
