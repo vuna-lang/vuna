@@ -30,6 +30,7 @@ modules = [
   "Vuna.Compiler.Base.Hash",
   "Vuna.Compiler.Base.GitIgnore",
   "Vuna.Compiler.Base.Intrinsics",
+  "Vuna.Compiler.Base.LangItem",
   "Vuna.Compiler.Base.CompilerObs",
   "Vuna.Compiler.Base.RuntimeSym",
   "Vuna.Compiler.Base.SkipDir",
