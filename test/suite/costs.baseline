@@ -1033,4 +1033,3 @@ compiler/typed_ok/09_eff_cps	1385
 compiler/warn_err/01_unused_definition	59
 compiler/warn_err/02_unused_open_import	101
 compiler/warn_err/03_fixity_only_import	94
-web-cli/steps_native/109_web_static	3036
