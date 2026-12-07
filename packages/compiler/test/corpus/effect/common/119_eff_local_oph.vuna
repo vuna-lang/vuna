@@ -1,0 +1,23 @@
+-- 局部变量 opH：handler 经库包装 `handleReader` 转发到安装点，opH 在安装点是包装层
+-- 的参数。lowering 先内联「只做转发」的包装层，安装点恢复成命名 opH，再克隆 clause
+-- 走 direct（无需整程序回退 CPS）。
+import Base.Effect.Core as Eff
+import Base.Effect.Reader as EffReader
+
+prog : Eff [Eff.Named "r" (EffReader.ReaderOp Int)] Int
+prog =
+  do
+    a <- EffReader.ask "r" Int
+    b <- EffReader.ask "r" Int
+    pure (a + b)
+
+ret : Int -> Int
+ret a = a
+
+opH : (i : Type) -> (o : EffReader.ReaderOp Int i) -> (Eff.resIdx i o -> Int) -> Int
+opH i op k =
+  case op of
+    EffReader.Ask => k 21
+
+main : Int
+main = Eff.runPure (EffReader.handleReader "r" Int ret opH prog)

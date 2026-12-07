@@ -20,7 +20,7 @@ problems : List String
 problems =
   append
     (append lowerableProblems abortProblems)
-    (append namedProblems (append shapeProblems rejectProblems))
+    (append wrapperProblems (append namedProblems (append shapeProblems rejectProblems)))
 
 -- ---------------------------------------------------------------
 -- 可 lower 的最小程序
@@ -246,6 +246,66 @@ namedProblems =
       append
         (problem "named-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
         (append (problem "named-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (problem "named-clone" (anyDef (mentions 1000 (MGlobal "clause@dclause")) ds)))
+
+-- ---------------------------------------------------------------
+-- 包装层内联：opH 到达安装点时是包装层的参数（局部变量）
+-- ---------------------------------------------------------------
+-- `wrap key name ret opH comp = handleCoreId key name 1 2 ret opH comp`：
+-- 用户调用 `wrap "k" "n" ret clause comp` 时 opH 在安装点是参数，先内联包装层。
+wrapKey : IrBinder
+wrapKey = IrBinder 41 (IrBUser "wkey") False (Just IrTyStr)
+
+wrapName : IrBinder
+wrapName = IrBinder 42 (IrBUser "wname") False (Just IrTyStr)
+
+wrapRetB : IrBinder
+wrapRetB = IrBinder 43 (IrBUser "wret") False (Just IrTyOpaque)
+
+wrapOpHB : IrBinder
+wrapOpHB = IrBinder 44 (IrBUser "wopH") False (Just IrTyOpaque)
+
+wrapCompB : IrBinder
+wrapCompB = IrBinder 45 (IrBUser "wcomp") False (Just IrTyOpaque)
+
+wrapperDef : IrDef
+wrapperDef =
+  IrDef
+    "wrap"
+    5
+    []
+    Nothing
+    (IrLam [wrapKey, wrapName, wrapRetB, wrapOpHB, wrapCompB] (Just IrTyOpaque) (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrVar wrapKey, IrVar wrapName, IrInt 1, IrInt 2, IrVar wrapRetB, IrVar wrapOpHB, IrVar wrapCompB]))
+    False
+    False
+    Nothing
+
+wrapperMainDef : IrDef
+wrapperMainDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "wrap") [IrStr "k", IrStr "n", retLam, IrGlobal "clause", IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+wrapperDefs : List IrDef
+wrapperDefs =
+  [wrapperMainDef, wrapperDef, IrDef "clause" 2 [] Nothing clauseLam False False Nothing, compDef]
+
+wrapperLowered : Maybe (List IrDef)
+wrapperLowered = lowerFromSeeds ["main"] wrapperDefs
+
+wrapperProblems : List String
+wrapperProblems =
+  case wrapperLowered of
+    Nothing => ["wrapper-local-oph: expected Just"]
+    Just ds =>
+      append
+        (problem "wrapper-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
+        (append (problem "wrapper-resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (problem "wrapper-clone" (anyDef (mentions 1000 (MGlobal "clause@dclause")) ds)))
 
 selfDef : IrDef
 selfDef =
