@@ -120,6 +120,7 @@ vuna-base = "../base"
 core = "../core"
 vuna-target-ocaml = "../target-ocaml"
 vuna-ir = "../ir"
+vuna-target-native = "../target-native"
 vunac-base = "../compiler-base"
 
 # 层依赖约束：只写需要严格方向的层（层 = 模块前缀，未写的层不约束）。
