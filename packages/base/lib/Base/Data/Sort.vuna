@@ -4,11 +4,11 @@
 -- 稳定性：归并相等时取左侧（`le x y` 成立），插入排序只在 `le y x` 成立时前插。
 module Base.Data.Sort where
 
+import Vuna.Core
 import Base.Data.List
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.Tuple
-import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
 import Base.Class.Num
 -- `mergeSort` 的 `<=` 是 Ord 方法别名；显式 import 保证类存在与 split 单元顺序。

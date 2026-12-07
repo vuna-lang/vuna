@@ -3,7 +3,6 @@ module Test.Kit where
 
 import Base.Data.List
 import Base.Data.Tuple.Ops
-import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect

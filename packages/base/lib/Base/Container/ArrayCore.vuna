@@ -5,6 +5,7 @@
 -- [Base.Container.Array] 里实现。
 module Base.Container.ArrayCore where
 
+import Vuna.Core
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Class.Eq
@@ -68,5 +69,3 @@ instance Eq a => Eq (Array a) where
   (/=) a b = if a == b then False else True
 
 -- 展示为与 List 相同的 `[a, b, c]`（经 `toList` 复用 `Show (List a)`）。
-instance Show a => Show (Array a) where
-  show a = show (toList a)

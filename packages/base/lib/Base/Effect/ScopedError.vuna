@@ -4,6 +4,7 @@
 -- 重新运行它，实现 scoped handler——其余效应仍由外层运行时 handler 处理。
 module Base.Effect.ScopedError where
 
+import Vuna.Core
 import Base.Effect.Core
 import Base.Class.Monad
 import Base.Data.Result

@@ -929,7 +929,7 @@ isUniverseTerm _ = False
 
 -- | op 族参数（洞）：`?p1 … ?pk`。
 handleHoleArgs : Int -> NodeRef -> List Expr
-handleHoleArgs k sp = if k <= 0 then List.Nil else (::) (EVar ("_") sp) (handleHoleArgs (k - 1) sp)
+handleHoleArgs k sp = if k <= 0 then Nil else (::) (EVar ("_") sp) (handleHoleArgs (k - 1) sp)
 
 -- | op 类型值：`<Op> ?p1 … ?pk`。
 handleOpArg : String -> Int -> NodeRef -> Expr
@@ -1627,6 +1627,27 @@ skipArithSpecForHint ec name Nothing = False
 skipArithSpecForHint ec name (Just expected) = skipArithSpecForExpected ec name expected
 
 -- 应用：逐个消费显式实参，遇到隐式 Pi 先插入元变量。
+-- | 重载构造子应用：先用**最后一个显式实参**的类型选族（cons 链的尾决定 List/Vec/Row），
+-- 再按候选构造子的结果族过滤；没有可推断尾部时退回期望类型路径。
+inferOverCtorAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> String -> List String -> Check (Term, Value, Ec)
+inferOverCtorAppFuel fuel globals ctx ec _fn args sp hint short targets =
+  if length targets <= 1 then
+    Vuna.Compiler.Base.Check.bind (resolveOverCtor ec sp Nothing short targets) (\t => inferAppFuel fuel globals ctx ec (EVar t (detachedNodeRef sp)) args sp hint)
+  else
+    case lastArgOf args of
+      Nothing => Vuna.Compiler.Base.Check.bind (resolveOverCtor ec sp Nothing short targets) (\t => inferAppFuel fuel globals ctx ec (EVar t (detachedNodeRef sp)) args sp hint)
+      Just lastArg =>
+        Vuna.Compiler.Base.Check.bind (inferEFuel fuel globals ctx ec lastArg) (
+            \p =>
+              case p of
+                (_, argTy, ec1) => Vuna.Compiler.Base.Check.bind (resolveOverCtor ec1 sp (Just argTy) short targets) (\t => inferAppFuel fuel globals ctx ec1 (EVar t (detachedNodeRef sp)) args sp hint)
+          )
+
+lastArgOf : List Expr -> Maybe Expr
+lastArgOf [] = Nothing
+lastArgOf [x] = Just x
+lastArgOf (_ :: rest) = lastArgOf rest
+
 export inferAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
 inferAppFuel fuel globals ctx ec fn args sp hint =
   if fuel <= 0 then
@@ -1647,7 +1668,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
             if isFieldSelectorName (name) then
               inferAppGeneralGoFuel (fuel - 1) globals ctx ec fn args sp hint
             else if isOverCtorName (name) then
-              Vuna.Compiler.Base.Check.bind (resolveOverCtor ec (nodeRefSpan vsp) Nothing (overCtorShort (name)) (overCtorTargets (name))) (\t => inferAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args sp hint)
+              inferOverCtorAppFuel (fuel - 1) globals ctx ec (EVar name vsp) args sp hint (overCtorShort (name)) (overCtorTargets (name))
             else
               case ctxLookup (name) ctx of
                 -- 字段选择器：按 `inferVarRef` 合成的 Pi 类型消费显式实参。
@@ -2943,7 +2964,7 @@ isNatDomExpr : Maybe Expr -> Bool
 isNatDomExpr Nothing = False
 isNatDomExpr (Just dom) =
   case dom of
-    EVar name _ => name == "Nat" || name == "Nat.Nat" || name == "Base.Data.Nat.Nat"
+    EVar name _ => name == "Nat" || name == "Nat.Nat" || name == natTypeName
     _ => False
 
 expandAltF : Int -> Ec -> Alt -> Check Alt
@@ -3715,6 +3736,25 @@ checkTypeInferFuel fuel globals ctx ec expr =
 
 -- 检查方向的应用：构造子的隐式族参数/索引由期望类型反向约束（索引推断）。
 -- 非构造子仍走「先推断再统一」。
+-- | check 位的重载构造子应用：期望类型能定族时直接选；期望是未解 meta（族未知）时，
+-- 用最后一个显式实参的类型选族（cons 链的尾决定 List/Vec/Row）。
+checkOverCtorAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> String -> List String -> List Expr -> Span -> NodeRef -> Check (Term, Ec)
+checkOverCtorAppFuel fuel globals ctx ec expected short targets args sp vsp =
+  case resolveOverCtor ec sp (Just expected) short targets of
+    OkC t => checkAppFuel fuel globals ctx ec (EVar t vsp) args expected sp
+    ErrC e =>
+      case lastArgOf args of
+        Nothing => ErrC e
+        Just lastArg =>
+          Vuna.Compiler.Base.Check.bind (inferEFuel fuel globals ctx ec lastArg) (
+              \p =>
+                case p of
+                  (_, argTy, ec1) =>
+                    case resolveOverCtor ec1 sp (Just argTy) short targets of
+                      OkC t => checkAppFuel fuel globals ctx ec1 (EVar t vsp) args expected sp
+                      ErrC _ => ErrC e
+            )
+
 export checkAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Value -> Span -> Check (Term, Ec)
 checkAppFuel fuel globals ctx ec fn args expected sp =
   if fuel <= 0 then
@@ -3723,7 +3763,7 @@ checkAppFuel fuel globals ctx ec fn args expected sp =
     case fn of
       EVar name vsp =>
         if isOverCtorName (name) then
-          Vuna.Compiler.Base.Check.bind (resolveOverCtor ec (nodeRefSpan vsp) (Just expected) (overCtorShort (name)) (overCtorTargets (name))) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args expected sp)
+          checkOverCtorAppFuel (fuel - 1) globals ctx ec expected (overCtorShort (name)) (overCtorTargets (name)) args sp vsp
         else if isOverValueName (name) then
           Vuna.Compiler.Base.Check.bind (resolveOverValueAppTarget (fuel - 1) globals ctx ec (overValueShort (name)) (overValueTargets (name)) args expected sp) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args expected sp)
         else

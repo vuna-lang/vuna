@@ -3,6 +3,7 @@
 -- `Foldable` 实例。`map` / `init` 构建期走 `MutDynArray`，收尾经 `dynToArray` 一次拷贝。
 module Base.Container.Array where
 
+import Vuna.Core
 export import Base.Container.ArrayCore (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
 import Base.Class.Foldable
 import Base.Class.Functor

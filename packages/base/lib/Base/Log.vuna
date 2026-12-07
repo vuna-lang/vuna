@@ -11,6 +11,7 @@
 -- `scope` 是模块名（入口文件是文件名）；宏会自动填，函数形态由调用方给。
 module Base.Log where
 
+import Vuna.Core
 import Base.Data.Bool
 import Base.Data.Int
 -- `dbgShow` 走 `DebugShow`（blanket 实例在 Show）。

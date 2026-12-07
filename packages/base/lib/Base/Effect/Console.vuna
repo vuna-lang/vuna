@@ -5,6 +5,7 @@
 -- `@vuna@prim_eff_eprint`；`runConsoleHost` 是 entry 预装用的已展平宿主 handler。
 module Base.Effect.Console where
 
+import Vuna.Core
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Data.Nat

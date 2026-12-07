@@ -608,11 +608,11 @@ appendLastTerm xs x = append xs [x]
 
 -- | `Base.Data.Nat.Zero` 的构造子全名（REPL 把 Nat 值渲染成十进制时识别它）。
 replNatZeroName : String
-replNatZeroName = "Base.Data.Nat.Nat.Zero"
+replNatZeroName = natZeroCtor
 
 -- | `Base.Data.Nat.Succ` 的构造子全名（REPL 沿 Succ 链把 Nat 值渲染成十进制）。
 replNatSuccName : String
-replNatSuccName = "Base.Data.Nat.Nat.Succ"
+replNatSuccName = natSuccCtor
 
 replNatValue : Int -> List DtCtor -> Term -> Maybe Int
 replNatValue fuel ctors t =
@@ -762,11 +762,11 @@ zipKeptArgs (b :: bs) ((a, rig) :: rest) =
 
 -- | `Base.Data.List.Nil` 的构造子全名（REPL 列表显示用）。
 replListNilName : String
-replListNilName = "Base.Data.List.List.Nil"
+replListNilName = listNilCtor
 
 -- | `(::)` 的构造子全名（REPL 列表显示用）。
 replListConsName : String
-replListConsName = "Base.Data.List.List.::"
+replListConsName = listConsCtor
 
 -- | 构造子全名是否是元组族（arity 2..8）。
 isReplTupleCtor : String -> Bool
@@ -1227,7 +1227,7 @@ synthMainShowInner ec globals defs bodies sp inner _kind =
 
 synthMainShowGo : Ec -> List (String, Term) -> List DtDef -> Span -> Value -> Check (List DtDef)
 synthMainShowGo ec globals defs sp tyVal =
-  case findClass "Base.Class.Show.Show" (ecClasses ec) of
+  case findClass showClassName (ecClasses ec) of
     Nothing => mainShowMissing sp tyVal
     Just cls =>
       let
