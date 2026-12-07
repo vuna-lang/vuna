@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-VUNA_PKG_STATE="$TMP/state" "$VUNA_DEV" builtin-artifact \
+VUNA_PKG_STATE="$TMP/state" "$VUNA_BUILTIN_ARTIFACT" \
   --pkg packages/core \
   --out "$TMP/CoreState.vuna" >/dev/null
 
