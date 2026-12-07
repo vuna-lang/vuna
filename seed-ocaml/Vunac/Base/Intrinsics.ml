@@ -113,7 +113,7 @@ let v_effectRuntimeNames = (fun (e : t_BuiltinEffect) -> ((B_dData_dList.v_appen
 let v_builtinEffects = ((B_dData_dList.v_map v_builtinEffectOf) (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVunac_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind))
 
 # 332 "Vunac/Base/Intrinsics.vuna"
-let v_runtimeContractNames = (Core.C_List__x58__x58_ ("Base.Effect.Core.runMain", ((B_dData_dList.v_concatMap v_effectRuntimeNames) v_builtinEffects)))
+let v_runtimeContractNames = (Core.C_List__x58__x58_ ("Core.runMain", ((B_dData_dList.v_concatMap v_effectRuntimeNames) v_builtinEffects)))
 
 # 353 "Vunac/Base/Intrinsics.vuna"
 let v_builtinEffectTags = ((B_dData_dList.v_map v_builtinEffectTag) (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVunac_x36_46_x36_Base_x36_46_x36_Intrinsics_x36_46_x36_BuiltinEffectKind))

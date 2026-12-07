@@ -509,5 +509,5 @@ vuna_Base_x46_Effect_x46_Tty_x46_runTtyHost:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_joinEff
+  jmp vuna_Core_x46_joinEff
 .section .note.GNU-stack,"",@progbits

@@ -15,7 +15,7 @@ let v_handleTty_u_udirect = (fun (n : string) ret opH comp _u_ueffTok -> (((((((
 
 # 33 "Base/Effect/Tty.vuna"
 let v_ttyOpHIOHost = (fun (dtb_u_u16 : t_TtyOp) dtb_u_u17 -> (match dtb_u_u16 with
-  | C_TtyOp_IsTty -> (Obj.repr ((fun (dtb_u_u22 : Core.t_EffUnit) -> (let dtb_u_u25 = (dtp_isTty ()) in ((Obj.magic ((Obj.magic dtb_u_u17) dtb_u_u25)) dtb_u_u22)))))
+  | C_TtyOp_IsTty -> (Obj.repr ((fun dtb_u_u22 -> (let dtb_u_u25 = (dtp_isTty ()) in ((Obj.magic ((Obj.magic dtb_u_u17) dtb_u_u25)) dtb_u_u22)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -26,16 +26,16 @@ let v_ttyOpHIOHost_u_udirect = (fun (op : t_TtyOp) k _u_ueffTok -> (match op wit
 ))
 
 # 42 "Base/Effect/Tty.vuna"
-let v_handleTtyHostHost = (fun (dtb_u_u28 : string) dtb_u_u29 -> (((((((Core.v_handleCoreAtId "tty") dtb_u_u28) 808136164) (dtp_effectId dtb_u_u28)) (fun dtb_u_u30 -> (let dtb_u_u32 = (Obj.magic dtb_u_u30) in (Obj.repr ((fun (dtb_u_u33 : Core.t_EffUnit) -> dtb_u_u32)))))) v_ttyOpHIOHost) dtb_u_u29))
+let v_handleTtyHostHost = (fun (dtb_u_u28 : string) dtb_u_u29 -> (((((((Core.v_handleCoreAtId "tty") dtb_u_u28) 808136164) (dtp_effectId dtb_u_u28)) (fun dtb_u_u30 -> (let dtb_u_u32 = (Obj.magic dtb_u_u30) in (Obj.repr ((fun dtb_u_u33 -> dtb_u_u32)))))) v_ttyOpHIOHost) dtb_u_u29))
 
 # 42 "Base/Effect/Tty.vuna"
-let v_handleTtyHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "tty") n) 808136164) (dtp_effectId n)) (fun dtb_u_u30 -> (let dtb_u_u32 = (Obj.magic dtb_u_u30) in (Obj.repr ((fun (dtb_u_u33 : Core.t_EffUnit) -> dtb_u_u32)))))) v_ttyOpHIOHost) comp) _u_ueffTok))
+let v_handleTtyHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "tty") n) 808136164) (dtp_effectId n)) (fun dtb_u_u30 -> (let dtb_u_u32 = (Obj.magic dtb_u_u30) in (Obj.repr ((fun dtb_u_u33 -> dtb_u_u32)))))) v_ttyOpHIOHost) comp) _u_ueffTok))
 
 # 46 "Base/Effect/Tty.vuna"
-let v_runTtyHost = (fun comp -> (B_dEffect_dCore.v_joinEff ((v_handleTtyHostHost "default") comp)))
+let v_runTtyHost = (fun comp -> (Core.v_joinEff ((v_handleTtyHostHost "default") comp)))
 
 # 46 "Base/Effect/Tty.vuna"
-let v_runTtyHost_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dCore.v_joinEff_u_udirect ((v_handleTtyHostHost "default") comp)) _u_ueffTok))
+let v_runTtyHost_u_udirect = (fun comp _u_ueffTok -> ((Core.v_joinEff_u_udirect ((v_handleTtyHostHost "default") comp)) _u_ueffTok))
 
 # 50 "Base/Effect/Tty.vuna"
 let v_runTtyEff = (fun comp -> (B_dEffect_dHost.v_hostSync (v_runTtyHost comp)))
