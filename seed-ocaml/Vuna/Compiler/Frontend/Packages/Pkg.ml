@@ -1,13 +1,13 @@
 open Vuna_runtime
 type t_RootKind = C_RootKind_RootLib | C_RootKind_RootApp
-and t_Root = { f_Root_rootDir : string; f_Root_rootPkgDir : string; f_Root_rootName : string; f_Root_rootExports : string Vuna_dCore.t_List B_dData_dMaybe.t_Maybe; f_Root_rootLayerRules : Frontend_dManifest.t_Layer Vuna_dCore.t_List; f_Root_rootImplicitPrelude : bool; f_Root_rootKind : t_RootKind }
+and t_Root = { f_Root_rootDir : string; f_Root_rootPkgDir : string; f_Root_rootName : string; f_Root_rootExports : string Vuna_dCore.t_List B_dData_dMaybe.t_Maybe; f_Root_rootLayerRules : Frontend_dManifest.t_Layer Vuna_dCore.t_List; f_Root_rootImplicitImports : bool; f_Root_rootKind : t_RootKind }
 and t_Package = { f_Package_packageManifest : Frontend_dManifest.t_Manifest; f_Package_packageDependencies : t_Package Vuna_dCore.t_List; f_Package_packageAppDependencies : Frontend_dManifest.t_Dependency Vuna_dCore.t_List; f_Package_packageTestDependencies : Frontend_dManifest.t_Dependency Vuna_dCore.t_List; f_Package_packageDir : string }
 and t_PackageContext = { f_PackageContext_contextDir : string; f_PackageContext_contextPackage : t_Package B_dData_dMaybe.t_Maybe; f_PackageContext_contextRoots : t_Root Vuna_dCore.t_List; f_PackageContext_contextAppRoots : t_Root Vuna_dCore.t_List; f_PackageContext_contextPackageName : string; f_PackageContext_contextRelease : bool }
 and t_Workspace = { f_Workspace_workspaceDir : string; f_Workspace_workspaceRoot : t_Package B_dData_dMaybe.t_Maybe; f_Workspace_workspaceMembers : t_Package Vuna_dCore.t_List }
 
 # 85 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_rootLayers = (fun (mc0 : t_Root) -> (match mc0 with
-  | { f_Root_rootDir = dtb__0; f_Root_rootPkgDir = dtb__1; f_Root_rootName = dtb__2; f_Root_rootExports = dtb__3; f_Root_rootLayerRules = dtb__4; f_Root_rootImplicitPrelude = dtb__5; f_Root_rootKind = dtb__6 } -> dtb__4
+  | { f_Root_rootDir = dtb__0; f_Root_rootPkgDir = dtb__1; f_Root_rootName = dtb__2; f_Root_rootExports = dtb__3; f_Root_rootLayerRules = dtb__4; f_Root_rootImplicitImports = dtb__5; f_Root_rootKind = dtb__6 } -> dtb__4
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -18,10 +18,10 @@ let v_contextPackageOf = (fun (ctx : t_PackageContext) -> (ctx).f_PackageContext
 let v_contextWithPackageName = (fun (pkg : string) (ctx : t_PackageContext) -> { ctx with f_PackageContext_contextPackageName = pkg })
 
 # 111 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_clearImplicitPreludeRoot = (fun (r : t_Root) -> { r with f_Root_rootImplicitPrelude = false })
+let v_clearImplicitImportsRoot = (fun (r : t_Root) -> { r with f_Root_rootImplicitImports = false })
 
 # 103 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_contextWithoutImplicitPrelude = (fun (ctx : t_PackageContext) -> { ctx with f_PackageContext_contextRoots = ((B_dData_dList.v_map v_clearImplicitPreludeRoot) (ctx).f_PackageContext_contextRoots); f_PackageContext_contextAppRoots = ((B_dData_dList.v_map v_clearImplicitPreludeRoot) (ctx).f_PackageContext_contextAppRoots) })
+let v_contextWithoutImplicitImports = (fun (ctx : t_PackageContext) -> { ctx with f_PackageContext_contextRoots = ((B_dData_dList.v_map v_clearImplicitImportsRoot) (ctx).f_PackageContext_contextRoots); f_PackageContext_contextAppRoots = ((B_dData_dList.v_map v_clearImplicitImportsRoot) (ctx).f_PackageContext_contextAppRoots) })
 
 # 172 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextWithRelease = (fun (release : bool) (ctx : t_PackageContext) -> { ctx with f_PackageContext_contextRelease = release })
@@ -40,7 +40,7 @@ let v_packageExports = (fun (package : t_Package) -> ((package).f_Package_packag
 let v_packageLayers = (fun (package : t_Package) -> ((package).f_Package_packageManifest).Frontend_dManifest.f_Manifest_manifestLayers)
 
 # 187 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_packageImplicitPrelude = (fun (package : t_Package) -> ((package).f_Package_packageManifest).Frontend_dManifest.f_Manifest_manifestImplicitPrelude)
+let v_packageImplicitImports = (fun (package : t_Package) -> ((package).f_Package_packageManifest).Frontend_dManifest.f_Manifest_manifestImplicitImports)
 
 # 196 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_absolutePath = (fun (dtb_u_u21 : string) (dtb_u_u24 : string) -> (Obj.repr ((fun (dtb_u_u29 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u30 = Obj.obj ((if ((B_dData_dString.v_startsWith "/") dtb_u_u24) then (let dtb_u_u33 = (Base_dLoc.v_normalizePath dtb_u_u24) in (Obj.repr ((fun (dtb_u_u34 : Vuna_dCore.t_EffUnit) -> dtb_u_u33)))) else (Obj.repr ((fun (dtb_u_u39 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u42 = ((B_dEffect_dEnv.v_envGetCwd_u_udirect dtb_u_u21) dtb_u_u39) in (let dtb_u_u44 = (Base_dLoc.v_normalizePath (String.concat "" [dtb_u_u42; "/"; dtb_u_u24])) in dtb_u_u44))))))) in (let dtb_u_u46 = (dtb_u_u30 dtb_u_u29) in (((B_dEffect_dEnv.v_envRealPath_u_udirect dtb_u_u21) dtb_u_u46) dtb_u_u29)))))))
@@ -442,7 +442,7 @@ let v_workspaceAllPackages = (fun (workspace : t_Workspace) -> (match (workspace
 let v_contextAllRoots = (fun (ctx : t_PackageContext) -> ((B_dData_dList.v_append (ctx).f_PackageContext_contextRoots) (ctx).f_PackageContext_contextAppRoots))
 
 # 811 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_contextForBuiltin = (fun (roots : t_Root Vuna_dCore.t_List) -> { f_PackageContext_contextDir = ""; f_PackageContext_contextPackage = B_dData_dMaybe.C_Maybe_Nothing; f_PackageContext_contextRoots = roots; f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = "vuna-base"; f_PackageContext_contextRelease = false })
+let v_contextForBuiltin = (fun (roots : t_Root Vuna_dCore.t_List) -> { f_PackageContext_contextDir = ""; f_PackageContext_contextPackage = B_dData_dMaybe.C_Maybe_Nothing; f_PackageContext_contextRoots = roots; f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = "vuna-core"; f_PackageContext_contextRelease = false })
 
 # 835 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_findManifestUpMaybe = (fun (dtb_u_u593 : string) (dtb_u_u596 : int) (dtb_u_u597 : string) -> (if (dtb_u_u596 <= 0) then (let dtb_u_u599 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u600 : Vuna_dCore.t_EffUnit) -> dtb_u_u599)))) else (Obj.repr ((fun (dtb_u_u605 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u608 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u593) (dtb_u_u597 ^ "/vuna.toml")) dtb_u_u605) in (if dtb_u_u608 then (let dtb_u_u610 = (B_dData_dMaybe.C_Maybe_Just (dtb_u_u597)) in dtb_u_u610) else (((((v_findManifestUpMaybeStep_u_udirect dtb_u_u593) (dtb_u_u596 - 1)) dtb_u_u597) (Frontend_dManifest.v_manifestDir dtb_u_u597)) dtb_u_u605))))))))
@@ -506,7 +506,7 @@ let v_locateBase_u_udirect = (fun (nFs : string) (nEnv : string) (_u : Vuna_dCor
 
 # 47 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_rootDir = (fun (p : t_Root) -> (match p with
-  | { f_Root_rootDir = dtb__148; f_Root_rootPkgDir = dtb__149; f_Root_rootName = dtb__150; f_Root_rootExports = dtb__151; f_Root_rootLayerRules = dtb__152; f_Root_rootImplicitPrelude = dtb__153; f_Root_rootKind = dtb__154 } -> dtb__148
+  | { f_Root_rootDir = dtb__148; f_Root_rootPkgDir = dtb__149; f_Root_rootName = dtb__150; f_Root_rootExports = dtb__151; f_Root_rootLayerRules = dtb__152; f_Root_rootImplicitImports = dtb__153; f_Root_rootKind = dtb__154 } -> dtb__148
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -519,13 +519,13 @@ let rec v_hasTestRoot = (fun (mc0 : string) (mc1 : t_Root Vuna_dCore.t_List) -> 
 
 # 48 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_rootPkgDir = (fun (p : t_Root) -> (match p with
-  | { f_Root_rootDir = dtb__157; f_Root_rootPkgDir = dtb__158; f_Root_rootName = dtb__159; f_Root_rootExports = dtb__160; f_Root_rootLayerRules = dtb__161; f_Root_rootImplicitPrelude = dtb__162; f_Root_rootKind = dtb__163 } -> dtb__158
+  | { f_Root_rootDir = dtb__157; f_Root_rootPkgDir = dtb__158; f_Root_rootName = dtb__159; f_Root_rootExports = dtb__160; f_Root_rootLayerRules = dtb__161; f_Root_rootImplicitImports = dtb__162; f_Root_rootKind = dtb__163 } -> dtb__158
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 49 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_rootName = (fun (p : t_Root) -> (match p with
-  | { f_Root_rootDir = dtb__164; f_Root_rootPkgDir = dtb__165; f_Root_rootName = dtb__166; f_Root_rootExports = dtb__167; f_Root_rootLayerRules = dtb__168; f_Root_rootImplicitPrelude = dtb__169; f_Root_rootKind = dtb__170 } -> dtb__166
+  | { f_Root_rootDir = dtb__164; f_Root_rootPkgDir = dtb__165; f_Root_rootName = dtb__166; f_Root_rootExports = dtb__167; f_Root_rootLayerRules = dtb__168; f_Root_rootImplicitImports = dtb__169; f_Root_rootKind = dtb__170 } -> dtb__166
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -534,25 +534,25 @@ let v_rootPackage = (fun (root : t_Root) -> (v_rootName root))
 
 # 50 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_rootExports = (fun (p : t_Root) -> (match p with
-  | { f_Root_rootDir = dtb__171; f_Root_rootPkgDir = dtb__172; f_Root_rootName = dtb__173; f_Root_rootExports = dtb__174; f_Root_rootLayerRules = dtb__175; f_Root_rootImplicitPrelude = dtb__176; f_Root_rootKind = dtb__177 } -> dtb__174
+  | { f_Root_rootDir = dtb__171; f_Root_rootPkgDir = dtb__172; f_Root_rootName = dtb__173; f_Root_rootExports = dtb__174; f_Root_rootLayerRules = dtb__175; f_Root_rootImplicitImports = dtb__176; f_Root_rootKind = dtb__177 } -> dtb__174
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 51 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_rootLayerRules = (fun (p : t_Root) -> (match p with
-  | { f_Root_rootDir = dtb__178; f_Root_rootPkgDir = dtb__179; f_Root_rootName = dtb__180; f_Root_rootExports = dtb__181; f_Root_rootLayerRules = dtb__182; f_Root_rootImplicitPrelude = dtb__183; f_Root_rootKind = dtb__184 } -> dtb__182
+  | { f_Root_rootDir = dtb__178; f_Root_rootPkgDir = dtb__179; f_Root_rootName = dtb__180; f_Root_rootExports = dtb__181; f_Root_rootLayerRules = dtb__182; f_Root_rootImplicitImports = dtb__183; f_Root_rootKind = dtb__184 } -> dtb__182
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 53 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_rootImplicitPrelude = (fun (p : t_Root) -> (match p with
-  | { f_Root_rootDir = dtb__185; f_Root_rootPkgDir = dtb__186; f_Root_rootName = dtb__187; f_Root_rootExports = dtb__188; f_Root_rootLayerRules = dtb__189; f_Root_rootImplicitPrelude = dtb__190; f_Root_rootKind = dtb__191 } -> dtb__190
+let v_rootImplicitImports = (fun (p : t_Root) -> (match p with
+  | { f_Root_rootDir = dtb__185; f_Root_rootPkgDir = dtb__186; f_Root_rootName = dtb__187; f_Root_rootExports = dtb__188; f_Root_rootLayerRules = dtb__189; f_Root_rootImplicitImports = dtb__190; f_Root_rootKind = dtb__191 } -> dtb__190
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 55 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_rootKind = (fun (p : t_Root) -> (match p with
-  | { f_Root_rootDir = dtb__192; f_Root_rootPkgDir = dtb__193; f_Root_rootName = dtb__194; f_Root_rootExports = dtb__195; f_Root_rootLayerRules = dtb__196; f_Root_rootImplicitPrelude = dtb__197; f_Root_rootKind = dtb__198 } -> dtb__198
+  | { f_Root_rootDir = dtb__192; f_Root_rootPkgDir = dtb__193; f_Root_rootName = dtb__194; f_Root_rootExports = dtb__195; f_Root_rootLayerRules = dtb__196; f_Root_rootImplicitImports = dtb__197; f_Root_rootKind = dtb__198 } -> dtb__198
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -729,7 +729,7 @@ let v_workspacePackages_u_udirect = (fun (nFs : string) (nEnv : string) (rootBas
 ) in dtb_u_u980)))
 
 # 720 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_dependencyRootOf = (fun (package : t_Package) -> { f_Root_rootDir = ((v_packageDir package) ^ "/lib"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = (v_packageName package); f_Root_rootExports = (v_packageExports package); f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitPrelude = (v_packageImplicitPrelude package); f_Root_rootKind = C_RootKind_RootLib })
+let v_dependencyRootOf = (fun (package : t_Package) -> { f_Root_rootDir = ((v_packageDir package) ^ "/lib"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = (v_packageName package); f_Root_rootExports = (v_packageExports package); f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitImports = (v_packageImplicitImports package); f_Root_rootKind = C_RootKind_RootLib })
 
 # 709 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceContext = (fun (workspace : t_Workspace) -> { f_PackageContext_contextDir = (workspace).f_Workspace_workspaceDir; f_PackageContext_contextPackage = B_dData_dMaybe.C_Maybe_Nothing; f_PackageContext_contextRoots = ((B_dData_dList.v_map v_dependencyRootOf) (v_workspaceMembersOf workspace)); f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = ""; f_PackageContext_contextRelease = false })
@@ -748,7 +748,7 @@ let rec v_dependencyRoots = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : t_Packa
 ))
 
 # 748 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_packageRoots = (fun (package : t_Package) -> (let selfName = (v_packageName package) in (let selfRoot = { f_Root_rootDir = ((v_packageDir package) ^ "/lib"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = selfName; f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitPrelude = (v_packageImplicitPrelude package); f_Root_rootKind = C_RootKind_RootLib } in (match ((v_dependencyRoots (Vuna_dCore.C_List__x58__x58_ (selfName, Vuna_dCore.C_List_Nil))) (package).f_Package_packageDependencies) with
+let v_packageRoots = (fun (package : t_Package) -> (let selfName = (v_packageName package) in (let selfRoot = { f_Root_rootDir = ((v_packageDir package) ^ "/lib"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = selfName; f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitImports = (v_packageImplicitImports package); f_Root_rootKind = C_RootKind_RootLib } in (match ((v_dependencyRoots (Vuna_dCore.C_List__x58__x58_ (selfName, Vuna_dCore.C_List_Nil))) (package).f_Package_packageDependencies) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__277; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__278 } -> (Vuna_dCore.C_List__x58__x58_ (selfRoot, dtb__278))
   | _ -> failwith "DT: impossible branch"
 ))))
@@ -757,7 +757,7 @@ let v_packageRoots = (fun (package : t_Package) -> (let selfName = (v_packageNam
 let v_packageEntry = (fun (package : t_Package) -> ((v_packageDir package) ^ "/app/Main.vuna"))
 
 # 770 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
-let v_packageAppRoot = (fun (package : t_Package) -> { f_Root_rootDir = ((v_packageDir package) ^ "/app"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = (v_packageName package); f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitPrelude = (v_packageImplicitPrelude package); f_Root_rootKind = C_RootKind_RootApp })
+let v_packageAppRoot = (fun (package : t_Package) -> { f_Root_rootDir = ((v_packageDir package) ^ "/app"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = (v_packageName package); f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitImports = (v_packageImplicitImports package); f_Root_rootKind = C_RootKind_RootApp })
 
 # 782 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageContext = (fun (package : t_Package) -> { f_PackageContext_contextDir = (v_packageDir package); f_PackageContext_contextPackage = (B_dData_dMaybe.C_Maybe_Just (package)); f_PackageContext_contextRoots = (v_packageRoots package); f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = (v_packageName package); f_PackageContext_contextRelease = false })
@@ -767,7 +767,7 @@ let v_packageTestContext = (fun (dtb_u_u1002 : string) (dtb_u_u1003 : string) (d
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1025) -> ((Obj.magic (Obj.magic (let dtb_u_u1027 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1025)) in (Obj.repr ((fun (dtb_u_u1028 : Vuna_dCore.t_EffUnit) -> dtb_u_u1027)))))) dtb_u_u1013)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1029) -> (let dtb_u_u1037 = (((((((((v_loadDependencyList_u_udirect dtb_u_u1002) dtb_u_u1003) dtb_u_u1008) (v_pkgStoreRootOf dtb_u_u1016)) 64) Vuna_dCore.C_List_Nil) (v_packageDir dtb_u_u1007)) (dtb_u_u1007).f_Package_packageTestDependencies) dtb_u_u1013) in (match dtb_u_u1037 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1038) -> ((Obj.magic (Obj.magic (let dtb_u_u1040 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1038)) in (Obj.repr ((fun (dtb_u_u1041 : Vuna_dCore.t_EffUnit) -> dtb_u_u1040)))))) dtb_u_u1013)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u1042) -> (let dtb_u_u1043 = { dtb_u_u1007 with f_Package_packageDependencies = ((B_dData_dList.v_append (dtb_u_u1007).f_Package_packageDependencies) ((B_dData_dList.v_append dtb_u_u1029) dtb_u_u1042)) } in (let dtb_u_u1044 = (v_packageContext dtb_u_u1043) in (let dtb_u_u1045 = { f_Root_rootDir = ((v_packageDir dtb_u_u1007) ^ "/test"); f_Root_rootPkgDir = (v_packageDir dtb_u_u1007); f_Root_rootName = (v_packageName dtb_u_u1007); f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers dtb_u_u1007); f_Root_rootImplicitPrelude = false; f_Root_rootKind = C_RootKind_RootLib } in (let dtb_u_u1047 = (Base_dDiagnostic.C_Check_OkC ({ dtb_u_u1044 with f_PackageContext_contextRoots = ((B_dData_dList.v_append (dtb_u_u1044).f_PackageContext_contextRoots) (Vuna_dCore.C_List__x58__x58_ (dtb_u_u1045, Vuna_dCore.C_List_Nil))) })) in dtb_u_u1047))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u1042) -> (let dtb_u_u1043 = { dtb_u_u1007 with f_Package_packageDependencies = ((B_dData_dList.v_append (dtb_u_u1007).f_Package_packageDependencies) ((B_dData_dList.v_append dtb_u_u1029) dtb_u_u1042)) } in (let dtb_u_u1044 = (v_packageContext dtb_u_u1043) in (let dtb_u_u1045 = { f_Root_rootDir = ((v_packageDir dtb_u_u1007) ^ "/test"); f_Root_rootPkgDir = (v_packageDir dtb_u_u1007); f_Root_rootName = (v_packageName dtb_u_u1007); f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers dtb_u_u1007); f_Root_rootImplicitImports = false; f_Root_rootKind = C_RootKind_RootLib } in (let dtb_u_u1047 = (Base_dDiagnostic.C_Check_OkC ({ dtb_u_u1044 with f_PackageContext_contextRoots = ((B_dData_dList.v_append (dtb_u_u1044).f_PackageContext_contextRoots) (Vuna_dCore.C_List__x58__x58_ (dtb_u_u1045, Vuna_dCore.C_List_Nil))) })) in dtb_u_u1047))))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -778,7 +778,7 @@ let v_packageTestContext_u_udirect = (fun (nFs : string) (nEnv : string) (pkg : 
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1025) -> ((Obj.magic (Obj.magic (let dtb_u_u1027 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1025)) in (Obj.repr ((fun (dtb_u_u1028 : Vuna_dCore.t_EffUnit) -> dtb_u_u1027)))))) dtb_u_u1013)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1029) -> (let dtb_u_u1037 = (((((((((v_loadDependencyList_u_udirect nFs) nEnv) dtb_u_u1008) (v_pkgStoreRootOf dtb_u_u1016)) 64) Vuna_dCore.C_List_Nil) (v_packageDir pkg)) (pkg).f_Package_packageTestDependencies) dtb_u_u1013) in (match dtb_u_u1037 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1038) -> ((Obj.magic (Obj.magic (let dtb_u_u1040 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1038)) in (Obj.repr ((fun (dtb_u_u1041 : Vuna_dCore.t_EffUnit) -> dtb_u_u1040)))))) dtb_u_u1013)
-  | Base_dDiagnostic.C_Check_OkC (dtb_u_u1042) -> (let dtb_u_u1043 = { pkg with f_Package_packageDependencies = ((B_dData_dList.v_append (pkg).f_Package_packageDependencies) ((B_dData_dList.v_append dtb_u_u1029) dtb_u_u1042)) } in (let dtb_u_u1044 = (v_packageContext dtb_u_u1043) in (let dtb_u_u1045 = { f_Root_rootDir = ((v_packageDir pkg) ^ "/test"); f_Root_rootPkgDir = (v_packageDir pkg); f_Root_rootName = (v_packageName pkg); f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers pkg); f_Root_rootImplicitPrelude = false; f_Root_rootKind = C_RootKind_RootLib } in (let dtb_u_u1047 = (Base_dDiagnostic.C_Check_OkC ({ dtb_u_u1044 with f_PackageContext_contextRoots = ((B_dData_dList.v_append (dtb_u_u1044).f_PackageContext_contextRoots) (Vuna_dCore.C_List__x58__x58_ (dtb_u_u1045, Vuna_dCore.C_List_Nil))) })) in dtb_u_u1047))))
+  | Base_dDiagnostic.C_Check_OkC (dtb_u_u1042) -> (let dtb_u_u1043 = { pkg with f_Package_packageDependencies = ((B_dData_dList.v_append (pkg).f_Package_packageDependencies) ((B_dData_dList.v_append dtb_u_u1029) dtb_u_u1042)) } in (let dtb_u_u1044 = (v_packageContext dtb_u_u1043) in (let dtb_u_u1045 = { f_Root_rootDir = ((v_packageDir pkg) ^ "/test"); f_Root_rootPkgDir = (v_packageDir pkg); f_Root_rootName = (v_packageName pkg); f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers pkg); f_Root_rootImplicitImports = false; f_Root_rootKind = C_RootKind_RootLib } in (let dtb_u_u1047 = (Base_dDiagnostic.C_Check_OkC ({ dtb_u_u1044 with f_PackageContext_contextRoots = ((B_dData_dList.v_append (dtb_u_u1044).f_PackageContext_contextRoots) (Vuna_dCore.C_List__x58__x58_ (dtb_u_u1045, Vuna_dCore.C_List_Nil))) })) in dtb_u_u1047))))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"

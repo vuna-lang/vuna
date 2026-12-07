@@ -68,6 +68,7 @@ Vuna/Compiler/Core/Conv.ml
 Vuna/Compiler/Core/Eval.ml
 Vuna/Compiler/Core/NatView.ml
 Vuna/Compiler/Core/Term.ml
+Vuna/Compiler/CoreSource.ml
 Vuna/Compiler/Driver/Cache.ml
 Vuna/Compiler/Driver/Compile.ml
 Vuna/Compiler/Driver/Compile/BuildMeta.ml
