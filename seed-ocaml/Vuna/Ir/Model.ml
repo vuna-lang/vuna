@@ -238,59 +238,59 @@ let rec v_irSharedRecordFieldsOf = (fun (mc0 : string) (mc1 : (string, (int, str
 ))
 
 # 469 "Vuna/Ir/Model.vuna"
-let v_irInlineArity = (fun (mc0 : string) -> (if (mc0 = "+") then 2 else (if (mc0 = "-") then 2 else (if (mc0 = "*") then 2 else (if (mc0 = "/") then 2 else (if (mc0 = "&&") then 2 else (if (mc0 = "||") then 2 else (if (mc0 = "bitAnd") then 2 else (if (mc0 = "bitOr") then 2 else (if (mc0 = "bitXor") then 2 else (if (mc0 = "bitNot") then 1 else (if (mc0 = "bitShl") then 2 else (if (mc0 = "bitShr") then 2 else (if (mc0 = "++") then 2 else (if (mc0 = "strLength") then 1 else (if (mc0 = "strAt") then 2 else (if (mc0 = "strFromInt") then 1 else (if (mc0 = "bi_eq_int") then 2 else (if (mc0 = "bi_neq_int") then 2 else (if (mc0 = "effectId") then 1 else (if (mc0 = "bi_eq_str") then 2 else (if (mc0 = "bi_neq_str") then 2 else (if (mc0 = "bi_lt_int") then 2 else (if (mc0 = "bi_le_int") then 2 else (if (mc0 = "bi_gt_int") then 2 else (if (mc0 = "bi_ge_int") then 2 else (if (mc0 = "bi_lt_str") then 2 else (if (mc0 = "bi_le_str") then 2 else (if (mc0 = "bi_gt_str") then 2 else (if (mc0 = "bi_ge_str") then 2 else (if (mc0 = "bi_lt_bool") then 2 else (if (mc0 = "bi_le_bool") then 2 else (if (mc0 = "bi_gt_bool") then 2 else (if (mc0 = "bi_ge_bool") then 2 else (if (mc0 = "bi_add_float") then 2 else (if (mc0 = "bi_sub_float") then 2 else (if (mc0 = "bi_mul_float") then 2 else (if (mc0 = "bi_div_float") then 2 else (if (mc0 = "bi_eq_float") then 2 else (if (mc0 = "bi_neq_float") then 2 else (if (mc0 = "bi_lt_float") then 2 else (if (mc0 = "bi_le_float") then 2 else (if (mc0 = "bi_gt_float") then 2 else (if (mc0 = "bi_ge_float") then 2 else (if (mc0 = "@ir@m@runEff") then 2 else (if (mc0 = "@ir@d@perform") then 3 else (if (mc0 = "@ir@d@handle") then 5 else (if (mc0 = "@ir@d@resume") then 2 else (if (mc0 = "@ir@d@resumeNt") then 2 else (if (mc0 = "natToInt") then 1 else (if (mc0 = "natFromInt") then 1 else (if (mc0 = "natAdd") then 2 else (if (mc0 = "natSub") then 2 else (if (mc0 = "natMul") then 2 else (if (mc0 = "natDiv") then 2 else 0)))))))))))))))))))))))))))))))))))))))))))))))))))))))
+let v_irInlineArity = (fun (mc0 : string) -> (if (mc0 = "+") then 2 else (if (mc0 = "-") then 2 else (if (mc0 = "*") then 2 else (if (mc0 = "/") then 2 else (if (mc0 = "&&") then 2 else (if (mc0 = "||") then 2 else (if (mc0 = "bitAnd") then 2 else (if (mc0 = "bitOr") then 2 else (if (mc0 = "bitXor") then 2 else (if (mc0 = "bitNot") then 1 else (if (mc0 = "bitShl") then 2 else (if (mc0 = "bitShr") then 2 else (if (mc0 = "++") then 2 else (if (mc0 = "strLength") then 1 else (if (mc0 = "strAt") then 2 else (if (mc0 = "strFromInt") then 1 else (if (mc0 = "bi_eq_int") then 2 else (if (mc0 = "bi_neq_int") then 2 else (if (mc0 = "effectId") then 1 else (if (mc0 = "bi_eq_str") then 2 else (if (mc0 = "bi_neq_str") then 2 else (if (mc0 = "bi_lt_int") then 2 else (if (mc0 = "bi_le_int") then 2 else (if (mc0 = "bi_gt_int") then 2 else (if (mc0 = "bi_ge_int") then 2 else (if (mc0 = "bi_lt_str") then 2 else (if (mc0 = "bi_le_str") then 2 else (if (mc0 = "bi_gt_str") then 2 else (if (mc0 = "bi_ge_str") then 2 else (if (mc0 = "bi_lt_bool") then 2 else (if (mc0 = "bi_le_bool") then 2 else (if (mc0 = "bi_gt_bool") then 2 else (if (mc0 = "bi_ge_bool") then 2 else (if (mc0 = "bi_add_float") then 2 else (if (mc0 = "bi_sub_float") then 2 else (if (mc0 = "bi_mul_float") then 2 else (if (mc0 = "bi_div_float") then 2 else (if (mc0 = "bi_eq_float") then 2 else (if (mc0 = "bi_neq_float") then 2 else (if (mc0 = "bi_lt_float") then 2 else (if (mc0 = "bi_le_float") then 2 else (if (mc0 = "bi_gt_float") then 2 else (if (mc0 = "bi_ge_float") then 2 else (if (mc0 = "@ir@m@runEff") then 2 else (if (mc0 = "@ir@d@perform") then 3 else (if (mc0 = "@ir@d@handle") then 5 else (if (mc0 = "@ir@d@resume") then 2 else (if (mc0 = "@ir@d@resumeNt") then 2 else (if (mc0 = "@ir@d@handleA") then 5 else (if (mc0 = "@ir@d@self") then 1 else (if (mc0 = "natToInt") then 1 else (if (mc0 = "natFromInt") then 1 else (if (mc0 = "natAdd") then 2 else (if (mc0 = "natSub") then 2 else (if (mc0 = "natMul") then 2 else (if (mc0 = "natDiv") then 2 else 0)))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
-# 527 "Vuna/Ir/Model.vuna"
+# 529 "Vuna/Ir/Model.vuna"
 let v_irListFamilyOf = (fun (mc0 : t_IrListFam) -> (match mc0 with
   | { f_IrListFam_irListFamily = dtb__196; f_IrListFam_irListNil = dtb__197; f_IrListFam_irListCons = dtb__198 } -> dtb__196
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 531 "Vuna/Ir/Model.vuna"
+# 533 "Vuna/Ir/Model.vuna"
 let v_irListNilOf = (fun (mc0 : t_IrListFam) -> (match mc0 with
   | { f_IrListFam_irListFamily = dtb__199; f_IrListFam_irListNil = dtb__200; f_IrListFam_irListCons = dtb__201 } -> dtb__200
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 535 "Vuna/Ir/Model.vuna"
+# 537 "Vuna/Ir/Model.vuna"
 let v_irListConsOf = (fun (mc0 : t_IrListFam) -> (match mc0 with
   | { f_IrListFam_irListFamily = dtb__202; f_IrListFam_irListNil = dtb__203; f_IrListFam_irListCons = dtb__204 } -> dtb__204
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 539 "Vuna/Ir/Model.vuna"
+# 541 "Vuna/Ir/Model.vuna"
 let v_irAltCtorOf = (fun (mc0 : t_IrAlt) -> (match mc0 with
   | { f_IrAlt_irAltCtor = dtb__205; f_IrAlt_irAltBinders = dtb__206; f_IrAlt_irAltBody = dtb__207 } -> dtb__205
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 543 "Vuna/Ir/Model.vuna"
+# 545 "Vuna/Ir/Model.vuna"
 let v_irAltBindersOf = (fun (mc0 : t_IrAlt) -> (match mc0 with
   | { f_IrAlt_irAltCtor = dtb__208; f_IrAlt_irAltBinders = dtb__209; f_IrAlt_irAltBody = dtb__210 } -> dtb__209
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 547 "Vuna/Ir/Model.vuna"
+# 549 "Vuna/Ir/Model.vuna"
 let v_irAltBodyOf = (fun (mc0 : t_IrAlt) -> (match mc0 with
   | { f_IrAlt_irAltCtor = dtb__211; f_IrAlt_irAltBinders = dtb__212; f_IrAlt_irAltBody = dtb__213 } -> dtb__213
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 578 "Vuna/Ir/Model.vuna"
+# 580 "Vuna/Ir/Model.vuna"
 let[@tail_mod_cons] rec v_altBodies = (fun (mc0 : t_IrAlt B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__214, dtb__215) -> (B_dData_dList.C_List__x58__x58_ ((v_irAltBodyOf dtb__214), (v_altBodies dtb__215)))
   | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 582 "Vuna/Ir/Model.vuna"
+# 584 "Vuna/Ir/Model.vuna"
 let v_maybeAltBodies = (fun (mc0 : t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__216) -> (B_dData_dList.C_List__x58__x58_ ((v_irAltBodyOf dtb__216), B_dData_dList.C_List_Nil))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 552 "Vuna/Ir/Model.vuna"
+# 554 "Vuna/Ir/Model.vuna"
 let v_irChildren = (fun (mc0 : t_Ir) -> (match mc0 with
   | C_Ir_IrFloatLit (dtb__217) -> B_dData_dList.C_List_Nil
   | C_Ir_IrBool (dtb__218) -> B_dData_dList.C_List_Nil
@@ -316,60 +316,60 @@ let v_irChildren = (fun (mc0 : t_Ir) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 587 "Vuna/Ir/Model.vuna"
+# 589 "Vuna/Ir/Model.vuna"
 let v_irEntryShowOf = (fun (mc0 : t_IrEntry) -> (match mc0 with
   | { f_IrEntry_irEntryShow = dtb__269; f_IrEntry_irEntryMain = dtb__270; f_IrEntry_irEntryIsAction = dtb__271; f_IrEntry_irEntryRunMain = dtb__272; f_IrEntry_irEntryHandlers = dtb__273; f_IrEntry_irEntryRowTags = dtb__274 } -> dtb__269
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 591 "Vuna/Ir/Model.vuna"
+# 593 "Vuna/Ir/Model.vuna"
 let v_irEntryMainOf = (fun (mc0 : t_IrEntry) -> (match mc0 with
   | { f_IrEntry_irEntryShow = dtb__275; f_IrEntry_irEntryMain = dtb__276; f_IrEntry_irEntryIsAction = dtb__277; f_IrEntry_irEntryRunMain = dtb__278; f_IrEntry_irEntryHandlers = dtb__279; f_IrEntry_irEntryRowTags = dtb__280 } -> dtb__276
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 595 "Vuna/Ir/Model.vuna"
+# 597 "Vuna/Ir/Model.vuna"
 let v_irEntryIsActionOf = (fun (mc0 : t_IrEntry) -> (match mc0 with
   | { f_IrEntry_irEntryShow = dtb__281; f_IrEntry_irEntryMain = dtb__282; f_IrEntry_irEntryIsAction = dtb__283; f_IrEntry_irEntryRunMain = dtb__284; f_IrEntry_irEntryHandlers = dtb__285; f_IrEntry_irEntryRowTags = dtb__286 } -> dtb__283
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 599 "Vuna/Ir/Model.vuna"
+# 601 "Vuna/Ir/Model.vuna"
 let v_irEntryRunMainOf = (fun (mc0 : t_IrEntry) -> (match mc0 with
   | { f_IrEntry_irEntryShow = dtb__287; f_IrEntry_irEntryMain = dtb__288; f_IrEntry_irEntryIsAction = dtb__289; f_IrEntry_irEntryRunMain = dtb__290; f_IrEntry_irEntryHandlers = dtb__291; f_IrEntry_irEntryRowTags = dtb__292 } -> dtb__290
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 603 "Vuna/Ir/Model.vuna"
+# 605 "Vuna/Ir/Model.vuna"
 let v_irEntryHandlersOf = (fun (mc0 : t_IrEntry) -> (match mc0 with
   | { f_IrEntry_irEntryShow = dtb__293; f_IrEntry_irEntryMain = dtb__294; f_IrEntry_irEntryIsAction = dtb__295; f_IrEntry_irEntryRunMain = dtb__296; f_IrEntry_irEntryHandlers = dtb__297; f_IrEntry_irEntryRowTags = dtb__298 } -> dtb__297
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 607 "Vuna/Ir/Model.vuna"
+# 609 "Vuna/Ir/Model.vuna"
 let v_irEntryRowTagsOf = (fun (mc0 : t_IrEntry) -> (match mc0 with
   | { f_IrEntry_irEntryShow = dtb__299; f_IrEntry_irEntryMain = dtb__300; f_IrEntry_irEntryIsAction = dtb__301; f_IrEntry_irEntryRunMain = dtb__302; f_IrEntry_irEntryHandlers = dtb__303; f_IrEntry_irEntryRowTags = dtb__304 } -> dtb__304
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 611 "Vuna/Ir/Model.vuna"
+# 613 "Vuna/Ir/Model.vuna"
 let v_irProgSharedOf = (fun (mc0 : t_IrProgram) -> (match mc0 with
   | { f_IrProgram_irProgShared = dtb__305; f_IrProgram_irProgUnit = dtb__306 } -> dtb__305
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 615 "Vuna/Ir/Model.vuna"
+# 617 "Vuna/Ir/Model.vuna"
 let v_irProgUnitOf = (fun (mc0 : t_IrProgram) -> (match mc0 with
   | { f_IrProgram_irProgShared = dtb__307; f_IrProgram_irProgUnit = dtb__308 } -> dtb__308
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 622 "Vuna/Ir/Model.vuna"
+# 624 "Vuna/Ir/Model.vuna"
 let rec v_irSize = (fun (mc0 : t_Ir) -> (match mc0 with
   | C_Ir_IrTail (dtb__309) -> (v_irSize dtb__309)
   | _ -> (1 + (v_irSizeChildren mc0))
 ))
-# 626 "Vuna/Ir/Model.vuna"
+# 628 "Vuna/Ir/Model.vuna"
 and v_irSizeChildren = (fun (mc0 : t_Ir) -> (match mc0 with
   | C_Ir_IrFloatLit (dtb__310) -> 0
   | C_Ir_IrBool (dtb__311) -> 0
@@ -394,13 +394,13 @@ and v_irSizeChildren = (fun (mc0 : t_Ir) -> (match mc0 with
   | C_Ir_IrCtor (dtb__358, dtb__359, dtb__360, dtb__361) -> (v_irSizeList dtb__361)
   | _ -> failwith "DT: impossible branch"
 ))
-# 650 "Vuna/Ir/Model.vuna"
+# 652 "Vuna/Ir/Model.vuna"
 and v_irSizeList = (fun (mc0 : t_Ir B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__362, dtb__363) -> ((v_irSize dtb__362) + (v_irSizeList dtb__363))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
-# 654 "Vuna/Ir/Model.vuna"
+# 656 "Vuna/Ir/Model.vuna"
 and v_irSizeFields = (fun (mc0 : (string, t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__364, dtb__365) -> (match dtb__364 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__366; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__367 } -> ((v_irSize dtb__367) + (v_irSizeFields dtb__365))
@@ -409,13 +409,13 @@ and v_irSizeFields = (fun (mc0 : (string, t_Ir) B_dData_dTuple.t_Tuple2 B_dData_
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
-# 658 "Vuna/Ir/Model.vuna"
+# 660 "Vuna/Ir/Model.vuna"
 and v_irSizeAlts = (fun (mc0 : t_IrAlt B_dData_dList.t_List) -> (match mc0 with
   | B_dData_dList.C_List__x58__x58_ (dtb__368, dtb__369) -> ((v_irSize (v_irAltBodyOf dtb__368)) + (v_irSizeAlts dtb__369))
   | B_dData_dList.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
-# 662 "Vuna/Ir/Model.vuna"
+# 664 "Vuna/Ir/Model.vuna"
 and v_irSizeAlt = (fun (mc0 : t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__370) -> (v_irSize (v_irAltBodyOf dtb__370))
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
