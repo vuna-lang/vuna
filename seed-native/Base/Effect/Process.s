@@ -3176,7 +3176,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessHost:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_joinEff
+  jmp vuna_Core_x46_joinEff
 .globl vuna_Base_x46_Effect_x46_Process_x46_processErrorRet
 vuna_Base_x46_Effect_x46_Process_x46_processErrorRet:
   push rbp

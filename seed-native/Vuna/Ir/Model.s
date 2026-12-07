@@ -7,8 +7,8 @@
   .quad 14
   .ascii "Core.Eff.MkEff"
 .Llit_2:
-  .quad 22
-  .ascii "Base.Effect.Core.raise"
+  .quad 10
+  .ascii "Core.raise"
 .Llit_3:
   .quad 1
   .ascii "+"

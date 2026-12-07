@@ -6,7 +6,7 @@ let v_cursorOfState = (fun s step -> (C_Cursor_MkCursor (s, step)))
 
 # 32 "Base/Effect/Cursor.vuna"
 let v_next = (fun dtb_u_u9 -> (match dtb_u_u9 with
-  | C_Cursor_MkCursor (dtb_u_u10, dtb_u_u11) -> (Obj.repr ((fun (dtb_u_u16 : Core.t_EffUnit) -> (let dtb_u_u17 = Obj.obj ((dtb_u_u11 dtb_u_u10)) in (let dtb_u_u19 = (dtb_u_u17 dtb_u_u16) in (let dtb_u_u21 = { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u19); B_dData_dTuple.f_Tuple2_t2_u1 = (C_Cursor_MkCursor ((B_dData_dTuple_dOps.v_secondOf dtb_u_u19), dtb_u_u11)) } in dtb_u_u21))))))
+  | C_Cursor_MkCursor (dtb_u_u10, dtb_u_u11) -> (Obj.repr ((fun dtb_u_u16 -> (let dtb_u_u17 = Obj.obj ((dtb_u_u11 dtb_u_u10)) in (let dtb_u_u19 = (dtb_u_u17 dtb_u_u16) in (let dtb_u_u21 = { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb_u_u19); B_dData_dTuple.f_Tuple2_t2_u1 = (C_Cursor_MkCursor ((B_dData_dTuple_dOps.v_secondOf dtb_u_u19), dtb_u_u11)) } in dtb_u_u21))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -17,7 +17,7 @@ let v_next_u_udirect = (fun mc0 _u_ueffTok -> (match mc0 with
 ))
 
 # 40 "Base/Effect/Cursor.vuna"
-let v_mapStep = (fun dtb_u_u27 dtb_u_u28 dtb_u_u29 -> (Obj.repr ((fun (dtb_u_u34 : Core.t_EffUnit) -> (let dtb_u_u35 = Obj.obj ((dtb_u_u28 dtb_u_u29)) in (let dtb_u_u37 = (dtb_u_u35 dtb_u_u34) in (match dtb_u_u37 with
+let v_mapStep = (fun dtb_u_u27 dtb_u_u28 dtb_u_u29 -> (Obj.repr ((fun dtb_u_u34 -> (let dtb_u_u35 = Obj.obj ((dtb_u_u28 dtb_u_u29)) in (let dtb_u_u37 = (dtb_u_u35 dtb_u_u34) in (match dtb_u_u37 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u38; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u39 } -> (let dtb_u_u41 = { B_dData_dTuple.f_Tuple2_t2_u0 = (((Core.v_fmap B_dData_dMaybe.v_Functor_u1585bd5821564ec3_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) dtb_u_u27) dtb_u_u38); B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u39 } in dtb_u_u41)
   | _ -> failwith "DT: impossible branch"
 )))))))
@@ -39,8 +39,8 @@ let v_Functor_u1585bd5821564ec3_uBase_x36_46_x36_Effect_x36_46_x36_Cursor_x36_46
 
 # 51 "Base/Effect/Cursor.vuna"
 let v_ofListStep = (fun dtb_u_u59 -> (match dtb_u_u59 with
-  | Core.C_List__x58__x58_ (dtb_u_u60, dtb_u_u61) -> (let dtb_u_u63 = { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dMaybe.C_Maybe_Just (dtb_u_u60)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u61 } in (Obj.repr ((fun (dtb_u_u64 : Core.t_EffUnit) -> dtb_u_u63))))
-  | Core.C_List_Nil -> (let dtb_u_u66 = { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = Core.C_List_Nil } in (Obj.repr ((fun (dtb_u_u67 : Core.t_EffUnit) -> dtb_u_u66))))
+  | Core.C_List__x58__x58_ (dtb_u_u60, dtb_u_u61) -> (let dtb_u_u63 = { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dMaybe.C_Maybe_Just (dtb_u_u60)); B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u61 } in (Obj.repr ((fun dtb_u_u64 -> dtb_u_u63))))
+  | Core.C_List_Nil -> (let dtb_u_u66 = { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = Core.C_List_Nil } in (Obj.repr ((fun dtb_u_u67 -> dtb_u_u66))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -55,7 +55,7 @@ let v_ofListStep_u_udirect = (fun mc0 _u_ueffTok -> (match mc0 with
 let v_ofList = (fun xs -> (C_Cursor_MkCursor (xs, v_ofListStep)))
 
 # 56 "Base/Effect/Cursor.vuna"
-let rec v_takeC = (fun (dtb_u_u74 : int) dtb_u_u75 -> (if (dtb_u_u74 <= 0) then (let dtb_u_u77 = { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u75 } in (Obj.repr ((fun (dtb_u_u78 : Core.t_EffUnit) -> dtb_u_u77)))) else (Obj.repr ((fun (dtb_u_u83 : Core.t_EffUnit) -> (let dtb_u_u86 = ((v_next_u_udirect dtb_u_u75) dtb_u_u83) in (match dtb_u_u86 with
+let rec v_takeC = (fun (dtb_u_u74 : int) dtb_u_u75 -> (if (dtb_u_u74 <= 0) then (let dtb_u_u77 = { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u75 } in (Obj.repr ((fun dtb_u_u78 -> dtb_u_u77)))) else (Obj.repr ((fun dtb_u_u83 -> (let dtb_u_u86 = ((v_next_u_udirect dtb_u_u75) dtb_u_u83) in (match dtb_u_u86 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u87; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u88 } -> (match dtb_u_u87 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u90 = { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u88 } in dtb_u_u90)
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u92) -> (let dtb_u_u100 = (((v_takeC_u_udirect (dtb_u_u74 - 1)) dtb_u_u88) dtb_u_u83) in (match dtb_u_u100 with
@@ -80,7 +80,7 @@ and v_takeC_u_udirect = (fun (n : int) c _u_ueffTok -> (if (n <= 0) then (let dt
 ))))
 
 # 72 "Base/Effect/Cursor.vuna"
-let rec v_foldC = (fun (dtb_u_u110 : int) dtb_u_u111 dtb_u_u112 dtb_u_u113 -> (if (dtb_u_u110 <= 0) then (let dtb_u_u115 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u112; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u113 } in (Obj.repr ((fun (dtb_u_u116 : Core.t_EffUnit) -> dtb_u_u115)))) else (Obj.repr ((fun (dtb_u_u121 : Core.t_EffUnit) -> (let dtb_u_u124 = ((v_next_u_udirect dtb_u_u113) dtb_u_u121) in (match dtb_u_u124 with
+let rec v_foldC = (fun (dtb_u_u110 : int) dtb_u_u111 dtb_u_u112 dtb_u_u113 -> (if (dtb_u_u110 <= 0) then (let dtb_u_u115 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u112; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u113 } in (Obj.repr ((fun dtb_u_u116 -> dtb_u_u115)))) else (Obj.repr ((fun dtb_u_u121 -> (let dtb_u_u124 = ((v_next_u_udirect dtb_u_u113) dtb_u_u121) in (match dtb_u_u124 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u125; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u126 } -> (match dtb_u_u125 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u128 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb_u_u112; B_dData_dTuple.f_Tuple2_t2_u1 = dtb_u_u126 } in dtb_u_u128)
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u130) -> (((((v_foldC_u_udirect (dtb_u_u110 - 1)) dtb_u_u111) ((dtb_u_u111 dtb_u_u112) dtb_u_u130)) dtb_u_u126) dtb_u_u121)

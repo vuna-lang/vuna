@@ -169,8 +169,8 @@
   .quad 12
   .ascii "Core.runPure"
 .Llit_56:
-  .quad 22
-  .ascii "Base.Effect.Core.raise"
+  .quad 10
+  .ascii "Core.raise"
 .Llit_57:
   .quad 11
   .ascii "Core.weaken"

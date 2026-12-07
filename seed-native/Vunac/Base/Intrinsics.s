@@ -112,8 +112,8 @@
   .quad 36
   .ascii "Base.Effect.Console.consoleOpHIOHost"
 .Llit_37:
-  .quad 24
-  .ascii "Base.Effect.Core.runMain"
+  .quad 12
+  .ascii "Core.runMain"
 .Llit_38:
   .quad 10
   .ascii "prim_erase"

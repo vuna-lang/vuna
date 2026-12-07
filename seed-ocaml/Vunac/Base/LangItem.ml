@@ -62,7 +62,7 @@ let v_langItemText = (fun (mc0 : t_LangItem) -> (match mc0 with
   | C_LangItem_LiAssertIntrinsicName -> "assert"
   | C_LangItem_LiEffMainRunName -> "Core.runMain"
   | C_LangItem_LiEffRunName -> "Core.runPure"
-  | C_LangItem_LiEffRaiseName -> "Base.Effect.Core.raise"
+  | C_LangItem_LiEffRaiseName -> "Core.raise"
   | C_LangItem_LiEffWeakenName -> "Core.weaken"
   | C_LangItem_LiEffHandleWithAtName -> "Base.Effect.Core.handleWithAt"
   | C_LangItem_LiEffHandleWithName -> "Base.Effect.Core.handleWith"

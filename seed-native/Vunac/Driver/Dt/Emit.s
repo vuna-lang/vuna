@@ -2257,8 +2257,9 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectParts_lam73:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
   mov qword ptr [rbp-176], rax
-  mov rdi, rax
-  call vuna_Vunac_x46_Elab_x46_Driver_x46_elabProgramFull
+  mov rdi, [rbp-48]
+  mov rsi, rax
+  call vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin
   mov qword ptr [rbp-184], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2298,7 +2299,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Emit_x46_dtSplitProjectParts_lam73:
   mov qword ptr [rbp-256], rax
   mov rax, [rbp-136]
   mov qword ptr [rbp-264], rax
-  lea rax, [rip + rt_zero_ctor]
+  mov rdi, [rbp-48]
+  call vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
   mov qword ptr [rbp-272], rax
   mov rdi, [rbp-264]
   mov rsi, rax

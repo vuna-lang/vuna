@@ -69,7 +69,7 @@ vuna_Base_x46_Container_x46_MutRef_x46_read:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_raise
+  jmp vuna_Core_x46_raise
 .globl vuna_Base_x46_Container_x46_MutRef_x46_write_lam4
 vuna_Base_x46_Container_x46_MutRef_x46_write_lam4:
   push rbp
@@ -288,7 +288,7 @@ vuna_Base_x46_Container_x46_MutRef_x46_write:
   mov rax, rdx
   mov qword ptr [rbp-56], rax
   mov rdi, rax
-  call vuna_Base_x46_Effect_x46_Core_x46_raise
+  call vuna_Core_x46_raise
   mov qword ptr [rbp-64], rax
   lea rax, [rip + vuna_static_vuna_Base_x46_Container_x46_MutRef_x46_write_lam5_1]
   mov qword ptr [rbp-72], rax
@@ -350,5 +350,5 @@ vuna_Base_x46_Container_x46_MutRef_x46_withMutRef:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_dropEffHead
+  jmp vuna_Core_x46_dropEffHead
 .section .note.GNU-stack,"",@progbits

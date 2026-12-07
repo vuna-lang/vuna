@@ -155,7 +155,7 @@ let v_irEffTypeName = "Core.Eff"
 let v_irEffMkCtor = "Core.Eff.MkEff"
 
 # 301 "Vuna/Ir/Model.vuna"
-let v_irEffRaiseName = "Base.Effect.Core.raise"
+let v_irEffRaiseName = "Core.raise"
 
 # 331 "Vuna/Ir/Model.vuna"
 let v_irDefName = (fun (mc0 : t_IrDef) -> (match mc0 with

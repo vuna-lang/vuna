@@ -11701,7 +11701,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsHost:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_joinEff
+  jmp vuna_Core_x46_joinEff
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet
 vuna_Base_x46_Effect_x46_Fs_x46_fsErrorRet:
   push rbp

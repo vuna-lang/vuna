@@ -1724,5 +1724,5 @@ vuna_Base_x46_Effect_x46_Env_x46_runEnvHost:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_joinEff
+  jmp vuna_Core_x46_joinEff
 .section .note.GNU-stack,"",@progbits
