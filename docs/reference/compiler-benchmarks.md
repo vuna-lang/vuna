@@ -4,46 +4,41 @@
 阶段跨度的构成与解读见 [performance.md](performance.md) §1 / §6 与
 [performance-hotspots.md](performance-hotspots.md) §2；生成程序（运行时）基准见 [benchmarks.md](benchmarks.md)。
 
-`sh bench/compiler.sh`（仓库根；`--runs N` / `--check` / `--save-baseline` / `--alloc`）测
-编译器 / 工具链自身墙钟。基线 `bench/baselines/compiler.txt`（机器相关，只做同机回归对比）；
-`--check` 超过 `--threshold`%（默认 20）打 WARN、超过 `--fail-threshold`%（默认 50）exit 1。
+`sh bench/compiler.sh`（仓库根；`--runs N` / `--check` / `--save-baseline` / `--alloc` /
+`--dev PATH`）测编译器 / 工具链自身墙钟。`build-*` 走 `vuna pack --no-compile`；`map-*`
+走 `vuna-dev map`（默认 PATH 里的 `vuna-dev`，或 `--dev ./result-dev/bin/vuna-dev`）。
+基线 `bench/baselines/compiler.json`（机器相关，只做同机回归对比）；
+`meta` 记 arch / nproc / 编译器版本 / `runs`，`results` 是各 benchmark 的中位 ms。
+`--check` 超过 `--threshold`%（默认 20）打 WARN、超过 `--fail-threshold`%（默认 50）exit 1；
+arch / nproc / 编译器版本不一致时只报告 delta，不计 WARN。
 **产物尺寸与产出它的构建时间**走 `sh bench/artifact.sh`（`nix run .#vuna-artifacts`）：
 基线 `bench/baselines/artifacts.json`，尺寸跨机器可比（§1「产物规模」），
 `--check` 的尺寸阈值默认 5% / 20%，耗时默认 20% / 50%（同机）。
 跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`（单文件全量路径）与
 `checks/compiler-growth-pkg.sh`（包路径增量收尾）的增长率门槛（§5）。
 
-当前读数（本机 16 核，`--runs 3` 中位数）：
+当前读数（本机 16 核，`--runs 3` 中位数，`vuna 0.1.0`，loadavg 2.73）：
 
 | benchmark | 当前 ms |
 | --- | --- |
-| check-all | 1314 |
-| check-compiler | 1205 |
-| check-warm | 53 |
-| build-all | 8717 |
-| build-compiler | 3469 |
-| map（整仓索引重建） | 2111 |
-| fmt-check | 1139 |
+| check-all | 17073 |
+| check-compiler | 4585 |
+| check-warm | 7480 |
+| build-all | 112632 |
+| build-compiler | 13000 |
+| build-warm | 11476 |
+| map-cold | 4332 |
+| map-hot | 4252 |
+| fmt-check | 1286 |
 
-**编译器自身编到 native**（`sh bench/native.sh`，基线 `bench/baselines/native.json`，只做同机
-对比）：`325ca0b` 的 `check packages/base` 冷（空 store）**2.4 s**、热 **38 ms**，二进制
-11,370,816 B；指令选择与窥孔落地后冷 **2.4–2.6 s**、热 **29–31 ms**、二进制 ≈**10.98 MB**；
-逐帧保守扫根（去掉逐 call 栈图）后编译器二进制降到 **5.69 MB**。闭包只捕获自由变量、
-无捕获静态化与调用点去虚拟化落地后，同机（`--runs 3`）编译器二进制 **5.26 MB**、
-冷 **2.2–2.3 s**、热 **26–28 ms**；自举 native 产物文本 **21.9 MB / 91.6 万行**，
-产物里的 `call rt_apply` 静态点 604 → 484（其余是函数参数 / 未知闭包）、静态闭包 495 → 942。
-分配入口去掉每次调用的 12 条调用方寄存器快照（旧精确栈图时代的 `.bss` 保活槽，当前
-逐帧保守扫根不读）后，runtime.s 少 697 B / 29 行、编译器二进制 5,261,552 → 5,261,384 B；
-分配密集微基准（2000 万个小变体）198 → 180 ms（-9%）、`records` 35 → 33 ms，
-`gc_pressure` / `list_recursion` 与编译器冷路径（≈2.5–2.7 s）在噪声内。
-冷读数从 24–25 s 降到 2 s 量级：段索引把 GC 的段定位从线性走链表改成
-二分（[native-runtime.md](native-runtime.md) §1.2），缺省内存预算也不再在 live 见顶后死锁。与 OCaml
-产物同命令（~0.4 s）的剩余差距主要来自带捕获的高阶函数参数（仍按闭包 arity 分派）、
-部分应用 shim 与年轻代 GC（gh#92），标量算术已在 `Native.Select` 内联，能静态解析的
-闭包调用已不再发 `rt_apply`，闭合函数值实参已做高阶参数特化、已知小函数的调用点
-已内联（[native.md](native.md) §3.5、§3.6）。`check packages/compiler`
-现在跑得完（live 1.1 GB，同机 40–100 s），但重复读数散布大，基线仍只含 base 一档
-（`"full": false`）。
+**编译器自身编到 native**（`sh bench/native.sh --full --growth`，基线 `bench/baselines/native.json`，
+只做同机对比）：2026-12-07 / 16 核，native 编译器二进制 **5,082,672 B**；`check packages/base`
+冷 **894 ms** / 热 **280 ms**，`check packages/compiler` 冷 **14,196 ms** / 热 **2,456 ms**
+（`--runs 3` 中位数，每个成员独立空 `VUNA_PKG_STATE`）。`check` 增长率（单文件
+500/1000/2000/4000 个定义，独立空 store）**220 / 269 / 425 / 717 ms**，相邻档
+1.22× / 1.58× / 1.69×；4000 档 live **68 MB**、full 4 / minor 32 次回收。与 OCaml 产物
+同命令的逐包对比见 [native-selfhost.md](native-selfhost.md) §4；剩余差距主要来自带捕获的
+高阶函数参数、部分应用 shim 与年轻代 GC（gh#92），能静态解析的闭包调用已不再发 `rt_apply`。
 
 **冷路径的成本来源（显式编码与 `Base.Store` framing 的代价）**：check-compiler /
 build-compiler / build-all 要为每个模块把缓存载荷**显式规范编码 + `Base.Store` framing（含 SHA-256
@@ -53,8 +48,8 @@ build-compiler / build-all 要为每个模块把缓存载荷**显式规范编码
 依赖去重后每个名字只算一次 tie key、文件名 `HashMap` 索引。每次 codegen 都要按拓扑序排单元；
 冷路径总时长由 codegen 主导。
 
-`fmt-check`（1139）高于基线 546，来自源码规模增长与仓内路径差异（同一棵树、两个二进制的
-A/B 读数一致）。`map`（2111）是整仓索引的重建时间：索引不落盘，每次 `vuna-dev map` 都重算。
+`fmt-check`（1286）是整仓格式检查；`map-cold` / `map-hot`（4332 / 4252）几乎相同：
+索引不落盘，每次 `vuna-dev map` 都重算。
 
 **CI 门槛**：`bench/compiler.sh --check` 硬失败阈值；`vuna-compiler-growth`
 （合成 500/1000/2000/4000 单文件，每翻倍 ≤2.5×；**脚本上限只到 4000，8000 档实测 3.03×
@@ -80,7 +75,7 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
   调用量：`vuna-dev ir dump
   packages/compiler` 的 IR 有 36,250 个应用 / 8,912 个 `rtapp`；`flattenIntrinsicAppIn` /
   `inlineArityMatchesIn` 对每个全局头应用各查 1–2 次，加 `Validate` 每个 `rtapp` 一次，
-  整包构建约 6–9×10⁴ 次 × 39 ns ≈ **2–3.5 ms**，对 `build-all` 8.7 s（wall）是 ≤0.04%；
+  整包构建约 6–9×10⁴ 次 × 39 ns ≈ **2–3.5 ms**，对 `build-all` 113 s（wall）是 ≤0.003%；
   `check` 路径不做 lowering，调用为 0。更有决定性的是调用点手里是 `Term` 的全局名
   `String`：要「类型化」必须先 `irRtSymOfText`（30 ns）再分派（2 ns），合计 32 ns，与现状
   39 ns 基本同级——微基准里的 2 ns 构造子分派在真实调用点拿不到。HashMap 侧，冷
