@@ -22,6 +22,7 @@ import Vuna.Compiler.Base.RuntimeSym
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap
 import Base.Class.Enumerate
+import Vuna.Compiler.Base.LangItem
 
 -- ---------------------------------------------------------------
 -- 签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）
@@ -96,20 +97,20 @@ export record TypeIntrinsic(..) where
 
 -- | 内建类型构造子的源码名（`Elab` / `Lowering` 的判定与渲染共用，避免同一字面串多处手写）。
 export arrayTypeName : String
-arrayTypeName = "Array"
+arrayTypeName = langItemText LiArrayTypeName
 
 -- | 一次性闭包类型 `LinFun a b`：函数值本身只能被消费一次。
 -- 运行时不带包装（降成裸函数）；与普通 Pi `a -> b` 是不同类型头，不可互转。
 export linFunTypeName : String
-linFunTypeName = "LinFun"
+linFunTypeName = langItemText LiLinFunTypeName
 
 -- | `Base.Data.Unit.Unit` 的 canonical 族名（丢弃续延时构造 Unit 值用）。
 export unitTypeName : String
-unitTypeName = "Base.Data.Unit.Unit"
+unitTypeName = langItemText LiUnitTypeName
 
 -- | `Base.Data.Unit.Unit` 的 canonical 构造子名。
 export unitCtorName : String
-unitCtorName = "Base.Data.Unit.Unit.MkUnit"
+unitCtorName = langItemText LiUnitCtorName
 
 -- | 编译器内建的一次性续延丢弃入口（隐藏名，只出现在 base；lowering 直接降成 Unit）。
 export discardLinFunName : String
@@ -117,16 +118,16 @@ discardLinFunName = "@vuna@discardLinFun"
 
 -- | `Vec` 的 canonical 族名（IR / 签名里用它引用）。
 export vecTypeName : String
-vecTypeName = "Base.Data.Vec.Vec"
+vecTypeName = langItemText LiVecTypeName
 
 -- | `Vec.get` 的 canonical 全名：平坦表示下 lowering 把它直接降到数组取下标。
 export vecGetName : String
-vecGetName = "Base.Data.Vec.get"
+vecGetName = langItemText LiVecGetName
 
 -- | `Vec` 平坦表示的源级标记：该标记存在时，后端正向把 `Vec` 渲染成元素数组、
 -- 并把 `Nil` / `(::)` 降到数组构造。未 export 的空族，只作表示 pragma。
 export vecFlatMarkerName : String
-vecFlatMarkerName = "_VecFlatMarker"
+vecFlatMarkerName = langItemText LiVecFlatMarkerName
 
 -- | `@vuna@Cell a`：`Base.Container.MutRef` 私有的可变单元类型（源码写不出）。
 export cellTypeName : String
@@ -146,19 +147,19 @@ mbufferTypeName = "@vuna@MBuffer"
 
 -- | 线程句柄 `Thread a`（native / OCaml 多线程运行时）。
 export threadTypeName : String
-threadTypeName = "Thread"
+threadTypeName = langItemText LiThreadTypeName
 
 -- | 互斥锁 `Mutex`。
 export mutexTypeName : String
-mutexTypeName = "Mutex"
+mutexTypeName = langItemText LiMutexTypeName
 
 -- | 条件变量 `Condvar`。
 export condvarTypeName : String
-condvarTypeName = "Condvar"
+condvarTypeName = langItemText LiCondvarTypeName
 
 -- | 原子单元 `Atomic`。
 export atomicTypeName : String
-atomicTypeName = "Atomic"
+atomicTypeName = langItemText LiAtomicTypeName
 
 -- | 全部内建类型构造子及其 arity（Elab.Prelude 生成 kind、Target.Ocaml.Decl 渲染的唯一真源）。
 export typeIntrinsicArities : List TypeIntrinsic
@@ -462,10 +463,10 @@ pickHostSupport _ s = "none"
 -- | `sendCore` 的两种名字：派发前的源码形与派发 pass 之后的 `*Id` 形；后端的静态
 -- 直连改写必须同时认（`isSendCoreName`）。
 export effSendCoreName : String
-effSendCoreName = "Base.Effect.Core.sendCore"
+effSendCoreName = langItemText LiEffSendCoreName
 
 export effSendCoreIdName : String
-effSendCoreIdName = "Base.Effect.Core.sendCoreId"
+effSendCoreIdName = langItemText LiEffSendCoreIdName
 
 -- | 是否是 `sendCore` 入口（两种名字）。
 export isSendCoreName : String -> Bool
@@ -473,27 +474,27 @@ isSendCoreName name = name == effSendCoreName || name == effSendCoreIdName
 
 -- | `perform` 降级的目标：`Base.Effect.Core.performCore`。
 export effPerformCoreName : String
-effPerformCoreName = "Base.Effect.Core.performCore"
+effPerformCoreName = langItemText LiEffPerformCoreName
 
 -- | handle 的效应签名包装：`Base.Effect.Core.sigFn`。
 export effSigFnName : String
-effSigFnName = "Base.Effect.Core.sigFn"
+effSigFnName = langItemText LiEffSigFnName
 
 -- | handle 降级的目标（rowRem 版）：`Base.Effect.Core.handleWith`。
 export effHandleWithName : String
-effHandleWithName = "Base.Effect.Core.handleWith"
+effHandleWithName = langItemText LiEffHandleWithName
 
 -- | handle 降级的目标（行首条目版）：`Base.Effect.Core.handleWithAt`。
 export effHandleWithAtName : String
-effHandleWithAtName = "Base.Effect.Core.handleWithAt"
+effHandleWithAtName = langItemText LiEffHandleWithAtName
 
 -- | 行扩展入口：`Base.Effect.Core.weaken`（运行时恒等，只改类型）。
 export effWeakenName : String
-effWeakenName = "Base.Effect.Core.weaken"
+effWeakenName = langItemText LiEffWeakenName
 
 -- | 行内操作执行入口：`Base.Effect.Core.raise`。
 export effRaiseName : String
-effRaiseName = "Base.Effect.Core.raise"
+effRaiseName = langItemText LiEffRaiseName
 
 -- | 表现层 cast：精化器在「运行时位置出现不可命名的擦除依赖类型」时插入
 -- （见 docs/reference/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，
@@ -509,12 +510,12 @@ mainShowDefName = "@vuna@main_show"
 
 -- | 关闭动作入口（`Base.Effect.Core.runPure : Eff [] a -> a`）的 canonical 名（协议常量）。
 export effRunName : String
-effRunName = "Base.Effect.Core.runPure"
+effRunName = langItemText LiEffRunName
 
 -- | main 入口的隐藏执行名（`Base.Effect.Core.runMain`，未导出）：codegen 的 main 钩子引用它，
 -- 用于执行带内建宿主效应行的 `main`（`runPure` 只收 Nil）。
 export effMainRunName : String
-effMainRunName = "Base.Effect.Core.runMain"
+effMainRunName = langItemText LiEffMainRunName
 
 -- ---------------------------------------------------------------
 -- 调试构造：语言级 debug 名字
@@ -595,11 +596,11 @@ obsSampleStopIntrinsicName = "@vuna@obs@sampleStop"
 
 -- | `assert`：debug-only 断言（release 构建拒绝）。
 export assertIntrinsicName : String
-assertIntrinsicName = "assert"
+assertIntrinsicName = langItemText LiAssertIntrinsicName
 
 -- | `todo`：debug-only 未实现占位（release 构建拒绝）。
 export todoIntrinsicName : String
-todoIntrinsicName = "todo"
+todoIntrinsicName = langItemText LiTodoIntrinsicName
 
 -- | 是否是 release 构建要拒绝的 debug-only 构造名（assert / todo）。
 export isDebugOnlyName : String -> Bool
@@ -616,57 +617,57 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- `rowRem : Type -> Row -> Row`（axiom，由编译器按标签值结构相等归约）。
 -- | 效应行族 `Base.Effect.Core.Row`（Type-1 数据）。
 export effRowFamilyName : String
-effRowFamilyName = "Base.Effect.Core.Row"
+effRowFamilyName = langItemText LiEffRowFamilyName
 
 -- | 空行构造子 `Base.Effect.Core.Row.Nil`。
 export effRowNilCtor : String
-effRowNilCtor = "Base.Effect.Core.Row.Nil"
+effRowNilCtor = langItemText LiEffRowNilCtor
 
 -- | 行扩展构造子 `Base.Effect.Core.Row.(::)`（标签 + 尾行）。
 export effRowConsCtor : String
-effRowConsCtor = "Base.Effect.Core.Row.::"
+effRowConsCtor = langItemText LiEffRowConsCtor
 
 -- | 命名标签 `Base.Effect.Core.Named`（二元行）：`Named n e` 把实例名并进标签类型。
 export effNamedName : String
-effNamedName = "Base.Effect.Core.Named"
+effNamedName = langItemText LiEffNamedName
 
 -- | 行删除 `Base.Effect.Core.rowRem`（axiom，由编译器归约）。
 export effRowRemName : String
-effRowRemName = "Base.Effect.Core.rowRem"
+effRowRemName = langItemText LiEffRowRemName
 
 -- | 行拼接 `Base.Effect.Core.rowAppend`（axiom，由编译器归约：Nil 单位 + `::` 递归）。
 export effRowAppendName : String
-effRowAppendName = "Base.Effect.Core.rowAppend"
+effRowAppendName = langItemText LiEffRowAppendName
 
 -- | 行成员证明族 `Base.Effect.Core.Member`（Type-1 归纳族）。
 export effMemberFamilyName : String
-effMemberFamilyName = "Base.Effect.Core.Member"
+effMemberFamilyName = langItemText LiEffMemberFamilyName
 
 -- | 行成员证明构造子 `Base.Effect.Core.Member.Here`（头部命中）。
 export effMemberHereCtor : String
-effMemberHereCtor = "Base.Effect.Core.Member.Here"
+effMemberHereCtor = langItemText LiEffMemberHereCtor
 
 -- | 行成员证明构造子 `Base.Effect.Core.Member.There`（跳过头部）。
 export effMemberThereCtor : String
-effMemberThereCtor = "Base.Effect.Core.Member.There"
+effMemberThereCtor = langItemText LiEffMemberThereCtor
 
 -- | 效应动作类型 `Base.Effect.Core.Eff`（`Eff : Row -> Type -> Type`，用户面效果类型）。
 export effTypeName : String
-effTypeName = "Base.Effect.Core.Eff"
+effTypeName = langItemText LiEffTypeName
 
 -- | 宿主行标记 `Base.Effect.Host.HostOp`：出现在行里表示可能碰外部世界；
 -- 宿主原语类型固定为 `Eff (HostOp :: Nil) a`，`rowRem` 不对它归约。
 export effHostOpName : String
-effHostOpName = "Base.Effect.Host.HostOp"
+effHostOpName = langItemText LiEffHostOpName
 
 -- | `Base.Effect.Core.EffUnit`：Eff 的 dummy thunk 参数类型（codegen 包 `MkEff` 时用作
 -- `fun (_ : EffUnit) -> ...` 的标注；不进求值语义）。
 export effUnitTypeName : String
-effUnitTypeName = "Base.Effect.Core.EffUnit"
+effUnitTypeName = langItemText LiEffUnitTypeName
 
 -- | `Base.Effect.Core.Eff.MkEff`：Eff 的唯一构造子（codegen 构造宿主原语动作时引用）。
 export effMkCtor : String
-effMkCtor = "Base.Effect.Core.Eff.MkEff"
+effMkCtor = langItemText LiEffMkCtor
 
 -- | 默认实例名：裸标签条目 `Named "default" e :: Nil` 与 `handleWithAt` 共用；
 -- 单点定义在 `Base.Effect.Core.defaultInstance`，此处是编译器侧的镜像常量。
@@ -808,61 +809,61 @@ typeIntrinsicNames = [intTypeName, strTypeName, floatTypeName]
 
 -- | `Int` primitive 类型的源码名字。
 export intTypeName : String
-intTypeName = "Int"
+intTypeName = langItemText LiIntTypeName
 
 -- | `String` primitive 类型的源码名字。
 export strTypeName : String
-strTypeName = "String"
+strTypeName = langItemText LiStrTypeName
 
 -- | `Float` primitive 类型的源码名字（运行时是 OCaml IEEE-754 double，无 data 声明）。
 export floatTypeName : String
-floatTypeName = "Float"
+floatTypeName = langItemText LiFloatTypeName
 
 -- | Bool 的完整符号身份：它是 base 里的普通 data 声明，身份 = `Base.Data.Bool.Bool`。
 export boolTypeName : String
-boolTypeName = "Base.Data.Bool.Bool"
+boolTypeName = langItemText LiBoolTypeName
 
 -- | canonical `True` 构造子的完整符号。
 export boolTrueCtor : String
-boolTrueCtor = "Base.Data.Bool.Bool.True"
+boolTrueCtor = langItemText LiBoolTrueCtor
 
 -- | canonical `False` 构造子的完整符号。
 export boolFalseCtor : String
-boolFalseCtor = "Base.Data.Bool.Bool.False"
+boolFalseCtor = langItemText LiBoolFalseCtor
 
 -- | Nat 的完整符号身份（`Base.Data.Nat.Nat`）；运行时表示固定为 OCaml `int`
 -- （Zero=0、Succ n=n+1 饱和），所以**不生成**变体类型（见 Target.Ocaml.Decl）。
 export natTypeName : String
-natTypeName = "Base.Data.Nat.Nat"
+natTypeName = langItemText LiNatTypeName
 
 -- | canonical `Zero` 构造子的完整符号。
 export natZeroCtor : String
-natZeroCtor = "Base.Data.Nat.Nat.Zero"
+natZeroCtor = langItemText LiNatZeroCtor
 
 -- | canonical `Succ` 构造子的完整符号。
 export natSuccCtor : String
-natSuccCtor = "Base.Data.Nat.Nat.Succ"
+natSuccCtor = langItemText LiNatSuccCtor
 
 -- | Fin 的完整符号身份（`Base.Data.Fin.Fin`）；和 Nat 一样运行时表示固定为
 -- OCaml `int`（FZero=0、FSucc n=n+1 饱和），所以**不生成**变体类型。
 export finTypeName : String
-finTypeName = "Base.Data.Fin.Fin"
+finTypeName = langItemText LiFinTypeName
 
 -- | canonical `FZero` 构造子的完整符号。
 export finZeroCtor : String
-finZeroCtor = "Base.Data.Fin.Fin.FZero"
+finZeroCtor = langItemText LiFinZeroCtor
 
 -- | canonical `FSucc` 构造子的完整符号。
 export finSuccCtor : String
-finSuccCtor = "Base.Data.Fin.Fin.FSucc"
+finSuccCtor = langItemText LiFinSuccCtor
 
 -- | `finToNat`（`Fin n -> Nat`）：Fin 已是 int，运行时就是恒等。
 export finToNatName : String
-finToNatName = "Base.Data.Fin.finToNat"
+finToNatName = langItemText LiFinToNatName
 
 -- | `finOfNatSucc`（`Vec.tabulate` 的下标构造）：Fin 已是 int，运行时是 `min i k`，不必按构造子递归。
 export finOfNatSuccName : String
-finOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
+finOfNatSuccName = langItemText LiFinOfNatSuccName
 
 -- | 类型位置的放行面：primitive 类型名 + 内建类型构造子。
 export isIntrinsicTypeName : String -> Bool
@@ -870,31 +871,31 @@ isIntrinsicTypeName name = memName name preludeTypeNames
 
 -- | List 的完整符号身份（base 里普通 data 声明，不是短名）：List 的判定只认它。
 export listFamilyName : String
-listFamilyName = "Base.Data.List.List"
+listFamilyName = langItemText LiListFamilyName
 
 -- | canonical `Nil` 构造子的完整符号。
 export listNilCtor : String
-listNilCtor = "Base.Data.List.List.Nil"
+listNilCtor = langItemText LiListNilCtor
 
 -- | canonical cons 构造子（`::`）的完整符号。
 export listConsCtor : String
-listConsCtor = "Base.Data.List.List.::"
+listConsCtor = langItemText LiListConsCtor
 
 -- | 记录字段标签族（`Base.Class.Field.Field : String -> Type`）的完整符号。
 export hasFieldLabelName : String
-hasFieldLabelName = "Base.Class.Field.Field"
+hasFieldLabelName = langItemText LiHasFieldLabelName
 
 -- | `HasField` class 的完整符号：自动生成的记录字段实例挂在这个 class 下。
 export hasFieldClassName : String
-hasFieldClassName = "Base.Class.Record.HasField"
+hasFieldClassName = langItemText LiHasFieldClassName
 
 -- | `HasField` 方法 / 投影的完整符号。
 export hasFieldGetFieldName : String
-hasFieldGetFieldName = "Base.Class.Record.getField"
+hasFieldGetFieldName = langItemText LiHasFieldGetFieldName
 
 -- | `HasField` 方法的短名（实例声明的 `DFun` 用）。
 export hasFieldMethodName : String
-hasFieldMethodName = "getField"
+hasFieldMethodName = langItemText LiHasFieldMethodName
 
 -- ---------------------------------------------------------------
 -- canonical 族表
@@ -970,36 +971,36 @@ isFfiScalarName name = memName name ffiScalarNames
 -- | 模板字符串插值的 class 的 canonical 名。编译器把 `${e}` 降级成对
 -- `interp` 方法投影的调用（`Loader.Resolve`），转换语义完全由 base 里的实例决定。
 export interpTypeName : String
-interpTypeName = "Base.Class.Template.Interp"
+interpTypeName = langItemText LiInterpTypeName
 
 -- | 模板插值 class 的 `interp` 方法的 canonical 名。
 export interpMethodName : String
-interpMethodName = "Base.Class.Template.interp"
+interpMethodName = langItemText LiInterpMethodName
 
 -- | 字面量转换：`FromString` class 的 canonical 名（checking 位置的字符串字面量按
 -- 期望类型降级时用；声明在 base 的 `Base.Class.FromString`）。
 export fromStringTypeName : String
-fromStringTypeName = "Base.Class.FromString.FromString"
+fromStringTypeName = langItemText LiFromStringTypeName
 
 -- | `FromString` 的方法投影 canonical 名。
 export fromStringMethodName : String
-fromStringMethodName = "Base.Class.FromString.fromString"
+fromStringMethodName = langItemText LiFromStringMethodName
 
 -- | 字面量转换：`FromInt` class 的 canonical 名（声明在 base 的 `Base.Class.FromInt`）。
 export fromIntTypeName : String
-fromIntTypeName = "Base.Class.FromInt.FromInt"
+fromIntTypeName = langItemText LiFromIntTypeName
 
 -- | `FromInt` 的方法投影 canonical 名。
 export fromIntMethodName : String
-fromIntMethodName = "Base.Class.FromInt.fromInt"
+fromIntMethodName = langItemText LiFromIntMethodName
 
 -- | 字面量转换：`FromFloat` class 的 canonical 名（声明在 base 的 `Base.Data.Float`）。
 export fromFloatTypeName : String
-fromFloatTypeName = "Base.Data.Float.FromFloat"
+fromFloatTypeName = langItemText LiFromFloatTypeName
 
 -- | `FromFloat` 的方法投影 canonical 名。
 export fromFloatMethodName : String
-fromFloatMethodName = "Base.Data.Float.fromFloat"
+fromFloatMethodName = langItemText LiFromFloatMethodName
 
 -- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/prelude；
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
@@ -1487,7 +1488,7 @@ preludeIntrinsicNames = append preludeTypeNames preludeValueNames
 
 -- | 效应派发的运行时 id 内建名（源码可见；基库与 IR pass 共用）。
 export dispatchIdIntrinsicName : String
-dispatchIdIntrinsicName = "effectId"
+dispatchIdIntrinsicName = langItemText LiDispatchIdIntrinsicName
 
 -- | 字符串 → 派发 id：FNV-1a 32 位，最后取低 30 位。
 -- 与 OCaml / native / wasm 三端运行时的实现一致（见 primitives.md）；
