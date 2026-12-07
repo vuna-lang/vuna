@@ -13,8 +13,6 @@ vuna-plugin-kit = "../plugin-kit"
 [export]
 modules = [
   "Vuna.Toolkit.Cli.Args",
-  "Vuna.Toolkit.Doc.Comments",
-  "Vuna.Toolkit.Doc.Types",
   "Vuna.Toolkit.EffectExec",
   "Vuna.Toolkit.SourceScan",
   "Vuna.Toolkit.FixityCache",

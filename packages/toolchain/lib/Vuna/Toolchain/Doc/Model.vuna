@@ -2,7 +2,7 @@
 --
 -- 输入是一组源文件路径与包名，输出 `DocBook`（模块 -> 条目/成员 + docstring）。
 -- 不跑类型检查：签名 / 类型 / data 形状都来自 parse 级 AST，docstring 来自
--- [Vuna.Toolkit.Doc.Comments]；`[export]` 过滤在 [Vuna.Toolchain.Doc.Run]，HTML 渲染在 [Vuna.Toolchain.Doc.Html]。
+-- [Vunac.Frontend.DocComments]；`[export]` 过滤在 [Vuna.Toolchain.Doc.Run]，HTML 渲染在 [Vuna.Toolchain.Doc.Html]。
 module Vuna.Toolchain.Doc.Model where
 
 import Base
@@ -15,8 +15,8 @@ import Vunac.Frontend.Lexer
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.Fixity
-import Vuna.Toolkit.Doc.Comments
-import Vuna.Toolkit.Doc.Types
+import Vunac.Frontend.DocComments
+import Vunac.Frontend.DocTypes
 import Vuna.Toolkit.FixityCache
 import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.TypeRender
