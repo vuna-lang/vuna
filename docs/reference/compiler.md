@@ -209,7 +209,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Vuna.Repl` | 交互式 REPL（`vuna repl`；定义自动签名、行编辑/Ctrl-R、`:load` 文件/目录/模块；表达式经 DT 求值） |
 | `Vuna.Toolchain.Doc`（+ `Doc.Types`/`Comments`/`Model`/`Prose`/`Html`/`Run`） | docstring 提取 + 单文件交互 HTML（`vuna doc`）；见 [api-docs.md](api-docs.md) |
 | `Vuna.Toolkit.TypeRender` | 语法级类型打印单一真源（api / doc / search 共用） |
-| `Vuna.Toolchain.Search`（+ `Search.Types`/`Query`/`Run`） | 名称 / docstring / 类型检索（`vuna search`） |
+| `Vuna.Toolchain.Search`（+ `Search.Types`/`Query`/`Run`） | 名称 / docstring / 类型检索（`vuna-dev map search`） |
 | `Vuna.Toolkit.Index`（+ `Index.Types`/`Scan`/`Query`/`Render`） | 源码符号索引（`vuna-dev map` / `vuna-dev api`；parse 级，进程内重建、不落对象库） |
 | `Vuna.Lsp`（+ `Lsp.Protocol`/`Diagnostics`/`Query`） | LSP 服务端（JSON-RPC over stdio；方法见 [tooling.md](tooling.md)） |
 | `Vuna.Json` | JSON 值模型 + Content-Length 帧 + JSON-RPC 信封 + 连接循环（LSP/REPL 共用） |

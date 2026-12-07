@@ -59,7 +59,7 @@ run: sh -c '"$VUNA_DEV" map | grep -q "Base.Data.Bool"'
 exit: 0
 run: sh -c '"$VUNA_DEV" map find Base.Data.Bool.Bool | grep -q "Base.Data.Bool.Bool"'
 exit: 0
-run: sh -c '"$VUNA" search Bool | grep -q "Base.Data.Bool.Bool"'
+run: sh -c '"$VUNA_DEV" map search Bool | grep -q "Base.Data.Bool.Bool"'
 exit: 0
 run: sh -c '"$VUNA_DEV" --help | grep -q "源码索引"'
 run: sh -c '"$VUNA_DEV" errors --help | grep -q "errors explain"'
