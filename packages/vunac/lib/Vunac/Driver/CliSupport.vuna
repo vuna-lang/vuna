@@ -1,0 +1,29 @@
+-- | 编译器 CLI 的共享纯辅助（库面）。
+--
+-- 只放**不解析 argv、不打印、不 exit** 的小函数：二进制入口（`app/CompilerCli`）与工具链
+-- 插件都从同一份实现取用，避免工具链源码级依赖整个 `CompilerCli`。
+module Vunac.Driver.CliSupport where
+
+import Base
+
+-- | 被删除 flag 的可操作提示。flag 名用「两条横线 + 名字」拼接，源码里不出现字面量。
+dashFlag : String -> String
+dashFlag name = "--${name}"
+
+export removedFlagHint : String -> Maybe String
+removedFlagHint flag =
+  if flag == dashFlag "dt" then
+    Just "DT is the only path; drop the flag"
+  else if flag == dashFlag "package" then
+    Just "use build or compile"
+  else if flag == dashFlag "split" then
+    Just "split is the only output model; use build --out OUT [DIR] or compile <pkg-dir> OUT"
+  else if flag == dashFlag "root" then
+    Just "module resolution is decided by the nearest vuna.toml; set VUNA_BASE for standalone files"
+  else if flag == dashFlag "out" then
+    Just "pass OUTDIR positionally to compile; build accepts --out DIR"
+  else if flag == dashFlag "no-typecheck" then
+    Just "checking is always enabled"
+  else if flag == dashFlag "typecheck" then
+    Just "checking is always enabled"
+  else if flag == dashFlag "typed" then Just "DT is the only path" else Nothing

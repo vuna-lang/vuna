@@ -26,6 +26,7 @@ modules = [
   "Vunac.Driver.Compile.IfaceStore",
   "Vunac.Driver.Compile.ToolSession",
   "Vunac.Driver.CompilerCli",
+  "Vunac.Driver.CliSupport",
   "Vunac.Driver.Dt.SessionCache",
   "Vunac.Driver.Dt.AutoSig",
   "Vunac.Driver.Dt.Util",
