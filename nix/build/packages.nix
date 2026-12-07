@@ -132,15 +132,6 @@ let
   httpSrc = dirSrc "vuna-http-src" "packages/http";
   webSrc = dirSrc "vuna-web-src" "packages/web";
   seedSrc = dirSrc "vunac-ocaml-seed-src" "seed-ocaml";
-  coreSrc = dirSrc "core-src" "packages/core";
-
-  # 编译器内嵌 `Core` 源码：从 `packages/core` 生成到拷贝后的编译器源码树。
-  # `srcFor` 不再把 core 当包依赖；这里显式把源码传给生成脚本。
-  genCoreSource = ''
-    if [ -d packages/vunac ]; then
-      sh ${../../nix/tools/gen-core-source.sh} ${coreSrc}/lib/Core.vuna "$PWD/packages/vunac/lib/Vunac/CoreSource.vuna"
-    fi
-  '';
   nativeSeedSrc = dirSrc "vunac-native-seed-src" "seed-native";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
@@ -190,7 +181,6 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
       chmod -R u+w .
-      ${genCoreSource}
       # 接口影子写完后这个 store 不会再被读，接口计算与落盘是纯开销。
       export VUNA_IFACE_WRITE=0
       export VUNA_ELAB_FULL=1
@@ -229,8 +219,7 @@ let
         mkdir -p "$out"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
-        ${genCoreSource}
-        export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+          export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         # 内建 `Core` 的身份切换后，旧接口缓存可能把 core 的类型按旧包身份复用；
         # 构建期强制全量精化，避免读到不兼容的接口。
         export VUNA_ELAB_FULL=1
@@ -303,8 +292,7 @@ let
         mkdir -p "$out/bin"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
-        ${genCoreSource}
-        mkdir -p "$TMPDIR/vuna-state"
+          mkdir -p "$TMPDIR/vuna-state"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$TMPDIR/vuna-state/"''
         ) (libStoresFor dir ++ extraStores)}
@@ -558,7 +546,6 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "web-cli" pkgDeps.web-cli}/packages packages
       chmod -R u+w packages
-      ${genCoreSource}
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
       export VUNA_ELAB_FULL=1
       mkdir -p "$VUNA_PKG_STATE"
@@ -591,7 +578,6 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "native" pkgDeps.vunac}/packages packages
       chmod -R u+w packages
-      ${genCoreSource}
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
       export VUNA_ELAB_FULL=1
       mkdir -p "$VUNA_PKG_STATE"

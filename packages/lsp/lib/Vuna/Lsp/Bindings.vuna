@@ -16,7 +16,6 @@ module Vuna.Lsp.Bindings where
 
 import Base
 import Vunac.Base.Check
-import Vunac.Builtin
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Parser
@@ -334,10 +333,9 @@ modulePathOf uri name =
       ErrC e => pure ""
       OkC (label, ctx) => probeRoots (contextRoots ctx) name
 
--- | 内建模块（`Base.Data.Bool` 等）磁盘上没有源文件，源码由编译器提供；与 Loader 同源，
--- 供 case split 之类的 parse 级构造子查询使用。
+-- | 内建模块没有源码（`Core` 只以内嵌精化产物存在，工具面取类型 + doc）。
 builtinSource : String -> Maybe String
-builtinSource name = lookupPair name builtinModuleSources
+builtinSource _name = Nothing
 
 -- | 模块名 → 源文本：按给定模块根探测（`probeRoots`）；磁盘没有时回退内建模块源码，
 -- 两者都没有返回 `Nothing`；读盘失败由宿主层硬失败。

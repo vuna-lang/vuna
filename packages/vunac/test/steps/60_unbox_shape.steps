@@ -16,8 +16,8 @@ out-not-contains: C_UserId
 out-contains: C_Wrap_MkWrap
 out-not-contains: C_Pair2_Pair2
 # `deriving via field`：生成实例，但方法体委托到底层字段的实例（newtype）。
-run: printf 'newtype UserId : Type where\n  MkUserId : Int -> UserId\nderiving via field (Show, Eq)\n\nu : UserId\nu = MkUserId 3\n\nmain : String\nmain = show u ++ (if u == u then "/eq" else "/ne")\n' >"$TMPDIR/unbox-shape/Deleg.vuna"
+run: printf 'import Base\n\nnewtype UserId : Type where\n  MkUserId : Int -> UserId\nderiving via field (Show, Eq)\n\nu : UserId\nu = MkUserId 3\n\nmain : String\nmain = show u ++ (if u == u then "/eq" else "/ne")\n' >"$TMPDIR/unbox-shape/Deleg.vuna"
 cli: compile --no-print "$TMPDIR/unbox-shape/Deleg.vuna" "$TMPDIR/unbox-shape/deleg"
 read: $TMPDIR/unbox-shape/deleg/Main.ml
-out-contains: B_dClass_dShow.v_show B_dData_dInt.v_Show_u5d50346ebccee41e_uInt
-out-contains: B_dClass_dEq.v__x61__x61_ B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt
+out-contains: Core.v_show Core.v_Show_u3e145ddacaf73fcb_uCore_x36_46_x36_Int
+out-contains: Core.v__x61__x61_ Core.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Int

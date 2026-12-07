@@ -18,7 +18,6 @@ import Base.Effect.Fs as EffFs
 import Vunac.Base.Check
 import Vunac.Base.SkipDir
 import Vunac.Base.Walk
-import Vunac.Builtin
 
 -- | 遍历时按条目名跳过的目录：生成物、本地缓存、工具产物与夹具目录。它们可能包含符号链接或
 -- 超大文件，既不该被格式化，也不该被 doc / test 扫描；`corpus` 下的 `.vuna` 大量是故意
@@ -39,50 +38,9 @@ collectVunaFiles dir =
 export collectSourceFiles : Member n FsOp r => String -> Eff r (List String)
 collectSourceFiles dir = collectFilesEff skipGenerated (\_ => True) (normalizePath dir)
 
--- ---------------------------------------------------------------
--- 编译器提供的内建模块（虚拟源文件）
--- ---------------------------------------------------------------
--- | 内建模块在包 `lib/` 下的虚拟路径；与编译器闭包扫描使用同一路径口径。
-export builtinModulePath : String -> String -> String
-builtinModulePath pkgDir name =
-  "${pkgDir}/lib/" ++ String.join "/" (String.split "." name) ++ ".vuna"
-
--- | 包的全部内建模块虚拟路径。
-export builtinModulePaths : String -> List String
-builtinModulePaths pkgDir = map (\n => builtinModulePath pkgDir n) builtinModuleNames
-
--- | 磁盘上不存在的内建模块虚拟路径：文件仍存在时以文件为准。
-export missingBuiltinModulePaths : Member n FsOp r => String -> Eff r (List String)
-missingBuiltinModulePaths pkgDir = filterMissingPaths (builtinModulePaths pkgDir)
-
--- | 内部：去掉磁盘上已存在的路径。
-filterMissingPaths : Member n FsOp r => List String -> Eff r (List String)
-filterMissingPaths [] = pure []
-filterMissingPaths (path :: rest) =
-  do
-    exists <- fsFileExists path
-    more <- filterMissingPaths rest
-    pure (if exists then more else path :: more)
-
--- | 虚拟路径 → 内建模块源码；只有 `vuna-base` 的 `lib/` 路径会命中。
-export builtinModuleSourceAt : String -> String -> Maybe String
-builtinModuleSourceAt pkgName path =
-  if pkgName == "vuna-base" then builtinSourceBySuffix path else Nothing
-
--- | 内部：按 `Base/Data/<Name>.vuna` 后缀匹配注册表里的模块。
-builtinSourceBySuffix : String -> Maybe String
-builtinSourceBySuffix path =
-  case filter (\n => endsWith (builtinRelPath n) path) builtinModuleNames of
-    n :: _ => builtinModuleSourceOf n
-    [] => Nothing
-
--- | 内部：模块名 → `lib/` 下的相对路径。
-builtinRelPath : String -> String
-builtinRelPath name = String.join "/" (String.split "." name) ++ ".vuna"
-
--- | 读源文件；磁盘不存在时回退到编译器提供的内建模块源码。
+-- | 读源文件；磁盘不存在时返回 `Nothing`（内建模块没有源码）。
 export readSourceOf : Member n FsOp r => String -> String -> Eff r (Maybe String)
-readSourceOf pkgName path =
+readSourceOf _pkgName path =
   do
     exists <- fsFileExists path
     if exists then
@@ -90,11 +48,11 @@ readSourceOf pkgName path =
         text <- fsReadFile path
         pure (Just text)
     else
-      pure (builtinModuleSourceAt pkgName path)
+      pure Nothing
 
--- | 源文件字节数；虚拟源文件按编译器里的字符串长度计。
+-- | 源文件字节数（磁盘不存在时为 0）。
 export sourceSizeOf : Member n FsOp r => String -> String -> Eff r Int
-sourceSizeOf pkgName path =
+sourceSizeOf _pkgName path =
   do
     exists <- fsFileExists path
     if exists then
@@ -106,11 +64,7 @@ sourceSizeOf pkgName path =
               Nothing => 0
           )
     else
-      pure (
-          case builtinModuleSourceAt pkgName path of
-            Just source => strLength source
-            Nothing => 0
-        )
+      pure 0
 
 -- | 安全的目录判定：不存在返回 `False`，而不是抛异常（`fsIsDirectory` 的前置守卫）。
 export pathExistsDir : Member n FsOp r => String -> Eff r Bool

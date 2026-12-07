@@ -18,6 +18,8 @@ import Vunac.Elab.Types
 import Vunac.Core.Term
 import Vunac.Driver.Cache
 import Vunac.Driver.Iface
+import Vunac.Driver.BuiltinState
+import Vunac.Driver.Dt.BuiltinElab
 import Vunac.Driver.Dt.Util
 import Vunac.Driver.Dt.Load
 import Vunac.Driver.Dt.Warn
@@ -50,7 +52,7 @@ checkDeclsWithWarns : PackageContext -> List Module -> List Diagnostic -> List D
 checkDeclsWithWarns ctx modules loaderWarns decls =
   let
     _ = log! "info" "decls-ready"
-  in case obsCheck "vuna.elab" (\_ => elabProgramFull (obsPure "vuna.elab.rast" (\_ => decls))) of
+  in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin ctx (obsPure "vuna.elab.rast" (\_ => decls))) of
     ErrC e => ErrC e
     OkC program =>
       let
@@ -70,11 +72,16 @@ checkDeclsWithWarns ctx modules loaderWarns decls =
 export dtCheckTargetParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetParts ctx target =
   do
-    r <- dtCheckPartsWithProgram (contextPackageName ctx) (dtLoadParts ctx target)
+    r <-
+      dtCheckPartsWithProgram
+        (contextPackageName ctx)
+        (builtinIfacesFor ctx)
+        (dtLoadParts ctx target)
     pure (addUnusedWarns ctx r)
 
-dtCheckPartsWithProgram : {r : Row} -> String -> Eff r (Check ResolvedProject) -> Eff r (Check (List Diagnostic, CheckedPackage))
-dtCheckPartsWithProgram _pkg loaded =
+-- | 全量路径：依赖模块从源码加载、`Core` 以产物作为起始依赖；整条闭包按源码精化。
+dtCheckPartsWithProgram : {r : Row} -> String -> List ModuleState -> Eff r (Check ResolvedProject) -> Eff r (Check (List Diagnostic, CheckedPackage))
+dtCheckPartsWithProgram _pkg builtin loaded =
   do
     loadedR <- loaded
     pure (
@@ -86,7 +93,7 @@ dtCheckPartsWithProgram _pkg loaded =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in case obsCheck "vuna.elab" (\_ => elabProgramFull (obsPure "vuna.elab.rast" (\_ => decls))) of
+            in case obsCheck "vuna.elab" (\_ => elabProgramWithIfaces builtin (obsPure "vuna.elab.rast" (\_ => decls))) of
               ErrC e => ErrC e
               OkC program =>
                 let
@@ -160,17 +167,11 @@ dtCheckModuleFile ctx path =
 export dtCheckSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List Diagnostic))
 dtCheckSource ctx label source =
   do
-    projectR <- loadModuleSource ctx label source
+    checked <- dtCheckSourceChecked ctx label source
     pure (
-        case projectR of
+        case checked of
           ErrC e => ErrC e
-          OkC project =>
-            case resolveProjectWith (contextRelease ctx) project of
-              ErrC e => ErrC e
-              OkC resolved =>
-                case elabProgramFull ((sealOpaqueDecls (resolvedModules resolved) (resolvedDecls resolved))) of
-                  ErrC e => ErrC e
-                  OkC prog => OkC (append (resolvedWarns resolved) (dtProgWarnings prog))
+          OkC p => OkC (firstOf p)
       )
 
 -- 依赖包模块从接口预置（零 parse/resolve/elab），只精化当前
@@ -183,7 +184,12 @@ dtCheckSourceWithIfaces ctx label source ifaces =
   let
     _ = log! "debug" "iface-source=check modules=${length ifaces}"
   in do
-    projectR <- loadModuleSourceWithPreloaded ctx label source (modulesOfIfaces ifaces)
+    projectR <-
+      loadModuleSourceWithPreloaded
+        ctx
+        label
+        source
+        (withBuiltinModules ctx (modulesOfIfaces ifaces))
     case projectR of
       ErrC e => pure (ErrC e)
       OkC project =>
@@ -433,8 +439,11 @@ dtCheckSourceIncrementalWith : Member nFs FsOp r, Member nEnv EnvOp r, Member nP
 dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPackage unusedFile =
   let
     pkgName = contextPackageName ctx
-    preloaded = append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces))
-    allIfaces = append depIfaces cleanIfaces
+    preloaded =
+      withBuiltinModules
+        ctx
+        (append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces)))
+    allIfaces = append (builtinIfacesFor ctx) (append depIfaces cleanIfaces)
   in do
     projectR <- loadModuleSourceWithPreloaded ctx label source preloaded
     pure (
@@ -465,8 +474,11 @@ export dtElabSourceIncremental : Member nFs FsOp r, Member nEnv EnvOp r, Member 
 dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
   let
     pkgName = contextPackageName ctx
-    preloaded = append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces))
-    allIfaces = append depIfaces cleanIfaces
+    preloaded =
+      withBuiltinModules
+        ctx
+        (append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces)))
+    allIfaces = append (builtinIfacesFor ctx) (append depIfaces cleanIfaces)
   in do
     projectR <- loadModuleSourceWithPreloaded ctx label source preloaded
     pure (
@@ -504,13 +516,13 @@ dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
 export dtCheckSourceChecked : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckSourceChecked ctx label source =
   do
-    projectR <- loadModuleSource ctx label source
+    projectR <- loadModuleSourceWithPreloaded ctx label source (builtinModulesFor ctx)
     case projectR of
       ErrC e => pure (ErrC e)
       OkC project =>
         do
           _ <- obsMarkEff "vuna.resolve"
-          dtCheckPartsWithProgram (contextPackageName ctx) (pure (resolveProjectWith (contextRelease ctx) project))
+          dtCheckPartsWithProgram (contextPackageName ctx) (builtinIfacesFor ctx) (pure (resolveProjectWith (contextRelease ctx) project))
 
 export dtCheckTargetIncrementalParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> List ModuleState -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =

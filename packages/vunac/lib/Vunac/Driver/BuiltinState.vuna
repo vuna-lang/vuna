@@ -1,0 +1,71 @@
+-- | 编译器内建模块的接口视图（`Core` 的精化产物）。
+--
+-- 产物常量在 [Vunac.Builtin.CoreState]（构建期生成），这里只负责解码与包级注入规则：
+-- **正在编译的包自己导出 `Core` 时不注入**（编译 `packages/core` 与生成产物都走这条）。
+-- 解码失败视为编译器损坏：内建模块缺失会让加载直接报未知模块。
+module Vunac.Driver.BuiltinState where
+
+import Base
+import Vunac.Builtin.CoreState
+import Vunac.Driver.Iface
+import Vunac.Driver.Dt.ElabStart
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.Modules
+
+-- | 内建模块名（构建期产物固定只含 `Core`）。
+builtinIfaceNames : List String
+builtinIfaceNames = ["Core"]
+
+-- | 解码一次得到的模块状态；载荷坏了就是编译器坏了（得到空表，加载期报未知模块）。
+export builtinIfaces : List ModuleState
+builtinIfaces =
+  case decModuleStateComplete coreStatePayload of
+    Just st => [st]
+    Nothing => []
+
+-- | 内建模块的源码摘要（闭包扫描用；也是状态的 `siHash`）。
+export builtinIfaceDigest : String
+builtinIfaceDigest = coreStateSrcDigest
+
+-- | 当前包自己导出 `Core` 吗（编译 `core` 包 / 生成产物时为真）。
+export packageOwnsBuiltin : PackageContext -> Bool
+packageOwnsBuiltin ctx =
+  case contextPackageOf ctx of
+    Nothing => False
+    Just pkg =>
+      case packageExports pkg of
+        Nothing => False
+        Just names => memName "Core" names
+
+-- | 应注入的内建接口（本包自己导出 `Core` 时为空表）。
+export builtinIfacesFor : PackageContext -> List ModuleState
+builtinIfacesFor ctx = if packageOwnsBuiltin ctx then [] else builtinIfaces
+
+-- | 应预置给 loader 的内建模块。
+export builtinModulesFor : PackageContext -> List Module
+builtinModulesFor ctx = modulesOfIfaces (builtinIfacesFor ctx)
+
+-- | 内建接口**替换**依赖表里的同名模块：磁盘上的 `core` 包状态可能由源码精化
+-- （span 指向磁盘路径，产物里是逻辑名），语义相同但身份不一致，必须统一用产物。
+export withBuiltinIfaces : PackageContext -> List ModuleState -> List ModuleState
+withBuiltinIfaces ctx ifaces =
+  if packageOwnsBuiltin ctx then
+    ifaces
+  else
+    let
+      cleaned = filter (\st => not (isBuiltinName (msNameOf st))) ifaces
+    in append builtinIfaces cleaned
+
+-- | 合并内建模块到预置表：同名模块先剔除，再放产物版本。
+export withBuiltinModules : PackageContext -> List Module -> List Module
+withBuiltinModules ctx preloaded =
+  if packageOwnsBuiltin ctx then
+    preloaded
+  else
+    let
+      cleaned = filter (\m => not (isBuiltinName (moduleNameOf m))) preloaded
+    in append (builtinModulesFor ctx) cleaned
+
+-- | 内部：名字是否是编译器内建模块。
+isBuiltinName : String -> Bool
+isBuiltinName name = memName name builtinIfaceNames

@@ -129,10 +129,8 @@ scopeSourceFiles s =
         do
           hasDir <- pathExistsDir (scopeDir s)
           if hasDir then collectVunaFiles (scopeDir s) else pure []
-    -- 编译器提供的内建模块没有磁盘源文件；按 `vuna-base` 的 `lib/` 虚拟路径补进来。
-    builtinFiles <-
-      if scopeName s == "vuna-base" then missingBuiltinModulePaths (scopeDir s) else pure []
-    pure (append files builtinFiles)
+    -- 内建模块（`Core`）没有源文件；`vuna doc` 从产物取类型 + doc（不扫描虚拟源码）。
+    pure files
 
 -- | 内部：汇总所有 scope 的源文件，只用于空输入检查（构建仍按 scope 分组）。
 filesOf : List (DocScope, List String) -> List String

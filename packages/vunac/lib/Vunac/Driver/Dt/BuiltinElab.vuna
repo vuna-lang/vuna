@@ -1,0 +1,74 @@
+-- | 全量精化路径的内建依赖种子。
+--
+-- `Core` 不再作为源码模块进入加载表（Loader 只预置它的接口），因此任何「直接
+-- `elabProgramFull`」的全量路径都必须显式把内建接口的闭合产物 / record / 终止性上下文
+-- 作为起始状态，否则 `Core` 的类、实例与不可变全局在精化期不可见。
+module Vunac.Driver.Dt.BuiltinElab where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Core.Term
+import Vunac.Frontend.Ast
+import Vunac.Elab.Types
+import Vunac.Driver.Iface
+import Vunac.Driver.Cache
+import Vunac.Driver.BuiltinState
+import Vunac.Driver.Dt.ElabStart
+import Vunac.Driver.Dt.Util
+import Vunac.Frontend.Packages.Pkg
+
+-- | 用内建接口作为起始依赖精化一批声明（与 `elabProgramFull` 的降级链一致）。
+-- 返回的 `DtProgram` 已拼上内建接口的 data / def / global / instance / class 视图：
+-- 求值器与 codegen 都把它当作「整程序」消费。
+export elabProgramWithBuiltin : PackageContext -> List Decl -> Check DtProgram
+elabProgramWithBuiltin ctx decls =
+  let
+    ifaces = builtinIfacesFor ctx
+    start = depStartOf (depProgramsOf ifaces)
+  in Vunac.Base.Check.bind
+    (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap msRecordsOf ifaces) (concatMap msPreparedOf ifaces) decls)
+    (\prog => OkC (withBuiltinProgram ctx prog))
+
+-- | 同上，但调用方自己提供起始 `Ec` / globals（REPL 的自动签名在元变量上下文里起步）。
+export elabProgramWithBuiltinFrom : PackageContext -> Ec -> List (String, Term) -> List Decl -> Check DtProgram
+elabProgramWithBuiltinFrom ctx startEc startGlobals decls =
+  let
+    ifaces = builtinIfacesFor ctx
+    start = depStartOf (depProgramsOf ifaces)
+  in Vunac.Base.Check.bind
+    (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) (concatMap msRecordsOf ifaces) (concatMap msPreparedOf ifaces) decls)
+    (\prog => OkC (withBuiltinProgram ctx prog))
+
+-- | 内建接口贡献的起始 `Ec` / globals（REPL 需要在它上面继续分配元变量）。
+export builtinStart : PackageContext -> (Ec, List (String, Term))
+builtinStart ctx = depStartOf (depProgramsOf (builtinIfacesFor ctx))
+
+-- | 用给定接口（不查上下文）作为起始依赖精化。
+export elabProgramWithIfaces : List ModuleState -> List Decl -> Check DtProgram
+elabProgramWithIfaces ifaces decls =
+  let
+    start = depStartOf (depProgramsOf ifaces)
+  in Vunac.Base.Check.bind
+    (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap msRecordsOf ifaces) (concatMap msPreparedOf ifaces) decls)
+    (\prog => OkC (assembleWithIfaces ifaces prog))
+
+-- | 把内建接口的整程序视图拼到一个本包程序上（求值器需要 data / instance / class）。
+export withBuiltinProgram : PackageContext -> DtProgram -> DtProgram
+withBuiltinProgram ctx prog = assembleWithIfaces (builtinIfacesFor ctx) prog
+
+-- | 把给定接口的整程序视图拼到程序上。
+export assembleWithIfaces : List ModuleState -> DtProgram -> DtProgram
+assembleWithIfaces ifaces prog =
+  let
+    deps = depProgramsOf ifaces
+  in DtProgram
+    (append (concatMap cachedDatas deps) (dtProgDatas prog))
+    (append (concatMap cachedDefs deps) (dtProgDefs prog))
+    (dtProgGoals prog)
+    (dtProgSols prog)
+    (dedupGlobals (append (concatMap cachedGlobals deps) (dtProgGlobals prog)))
+    (append (concatMap cachedInsts deps) (dtProgInsts prog))
+    (append (concatMap cachedClasses deps) (dtProgClasses prog))
+    prog.dtProgNext
+    prog.dtProgDepths
+    (dtProgWarnings prog)

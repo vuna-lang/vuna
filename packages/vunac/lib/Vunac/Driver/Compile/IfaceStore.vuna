@@ -8,7 +8,7 @@ import Base
 -- 它的状态文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/cache.md）。
 --
 -- 内容寻址仍然保留，但从**文件名**搬到了**帧头**：文件是标准 `Store` framing，codec 写成
--- `module-state 1@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
+-- `module-state 2@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
 -- 包环境 / 直接依赖源摘要）。读侧只需一次有界前缀读拿到帧头，比对 codec 就知道这份状态
 -- 是不是当前输入的产物；不匹配按 miss 处理，绝不静默复用。
 --
@@ -20,6 +20,7 @@ import Base
 -- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
 import Vunac.Base.Encoding
 import Vunac.Base.Check
+import Vunac.Builtin
 import Vunac.Base.CompilerObs
 import Vunac.Base.Loc
 import Vunac.Base.Store
@@ -43,9 +44,9 @@ import Base.Effect.CoreApi as EffTypes
 -- 对象族与路径
 -- ---------------------------------------------------------------
 export stateObjectCodec : String
-stateObjectCodec = "module-state 1"
+stateObjectCodec = "module-state 2"
 
--- | 帧 codec：`module-state 1@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
+-- | 帧 codec：`module-state 2@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
 -- 分隔符不能是 `|`（`Store` 的帧头用它分段）。
 export stateCodecOf : String -> String
 stateCodecOf key = "${stateObjectCodec}@${key}"
@@ -271,36 +272,52 @@ lookupPlanned _ [] = Nothing
 lookupPlanned name ((n, st) :: rest) = if n == name then st else lookupPlanned name rest
 
 -- 依赖面：all-or-nothing。先只读头；缺一个 / 不匹配就整批回退，不读任何载荷。
+-- | 当前包自己导出 `Core`（编译 `core` 包 / 生成内建产物）：它的状态必须走正常读路径。
+ctxOwnsBuiltin : PackageContext -> Bool
+ctxOwnsBuiltin ctx =
+  case ctx.contextPackage of
+    Nothing => False
+    Just pkg =>
+      case packageExports pkg of
+        Nothing => False
+        Just names => memName "Core" names
+
 stateHeadersOkEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r Bool
 stateHeadersOkEff ctx [] = pure True
 stateHeadersOkEff ctx (m :: rest) =
-  do
-    ok <- stateHeaderMatchesEff ctx m
-    if ok then stateHeadersOkEff ctx rest else pure False
+  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
+    stateHeadersOkEff ctx rest
+  else
+    do
+      ok <- stateHeaderMatchesEff ctx m
+      if ok then stateHeadersOkEff ctx rest else pure False
 
 readAllStatesEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleState))
 readAllStatesEff ctx [] = pure (Just [])
 readAllStatesEff ctx (m :: rest) =
-  do
-    st <- readStateOfModEff ctx m
-    case st of
-      Nothing =>
-        do
-          let
-            _ = log! "debug" "iface-miss ${m.cmName} ${m.cmAddr} pkg=${m.cmPkg} src=${m.cmSrc}"
-            _ = obsMark "vuna.tool.iface.miss:${m.cmName}:${m.cmAddr}"
-          in do
-            _ <- obsCountEff "vuna.counter.cache.miss" 1
-            pure Nothing
-      Just x =>
-        do
-          _ <- obsCountEff "vuna.counter.cache.hit" 1
-          xs <- readAllStatesEff ctx rest
-          pure (
-              case xs of
-                Nothing => Nothing
-                Just ys => Just (x :: ys)
-            )
+  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
+    readAllStatesEff ctx rest
+  else
+    do
+      st <- readStateOfModEff ctx m
+      case st of
+        Nothing =>
+          do
+            let
+              _ = log! "debug" "iface-miss ${m.cmName} ${m.cmAddr} pkg=${m.cmPkg} src=${m.cmSrc}"
+              _ = obsMark "vuna.tool.iface.miss:${m.cmName}:${m.cmAddr}"
+            in do
+              _ <- obsCountEff "vuna.counter.cache.miss" 1
+              pure Nothing
+        Just x =>
+          do
+            _ <- obsCountEff "vuna.counter.cache.hit" 1
+            xs <- readAllStatesEff ctx rest
+            pure (
+                case xs of
+                  Nothing => Nothing
+                  Just ys => Just (x :: ys)
+              )
 
 export readStateListInEff : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> Eff r (Maybe (List ModuleState))
 readStateListInEff ctx mods =

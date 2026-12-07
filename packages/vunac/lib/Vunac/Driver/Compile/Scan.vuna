@@ -21,7 +21,7 @@ import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.Load
 import Vunac.Builtin
-import Vunac.CoreSource
+import Vunac.Builtin.CoreState
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.Content
@@ -95,12 +95,12 @@ scanRootsEff mode roots pkgs =
 appendBuiltinClosureMods : Member nFs FsOp r => ScanMode -> List Root -> List ClosurePkg -> List ClosureMod -> Eff r (List ClosureMod)
 appendBuiltinClosureMods ScanDigest _ _ mods = pure mods
 appendBuiltinClosureMods _ [] _ mods = pure mods
-appendBuiltinClosureMods mode (root :: _) _ mods =
+appendBuiltinClosureMods _ (root :: _) _ mods =
   if memName "Core" (map closureModName mods) then
     pure mods
   else
     do
-      m <- builtinClosureMod mode corePkg root "Core" coreSource
+      let m = builtinClosureMod corePkg root "Core" coreStateSrcDigest
       pure (m :: mods)
 
 -- | 闭包模块名。
@@ -120,24 +120,13 @@ scanRootEff mode pe root _acc =
     paths <- collectVunaMeta (rootDir root)
     mapEff (\p => scanModEff mode pe root p) paths
 
--- | 内建模块的闭包条目：虚拟路径 + 编译器源码摘要。
-builtinClosureMod : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> String -> String -> Eff r ClosureMod
-builtinClosureMod mode pe root name source =
+-- | 内建模块的闭包条目：虚拟路径 + 产物源摘要（`Core` 没有 header import）。
+builtinClosureMod : ClosurePkg -> Root -> String -> String -> ClosureMod
+builtinClosureMod pe root name src =
   let
     path = "${rootDir root}/" ++ String.join "/" (String.split "." name) ++ ".vuna"
-    src = contentAddress source
-    key = textHash source
-  in case mode of
-    ScanDigest => pure (ClosureMod pe.peName pe.peKey pe.peEnv name path src key [] "")
-    ScanImports =>
-      do
-        parsed <- parseHeaderWithPath path source
-        let
-          imports =
-            case parsed of
-              ErrC _ => []
-              OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports
-        pure (ClosureMod pe.peName pe.peKey pe.peEnv name path src key imports "")
+    key = textHash src
+  in ClosureMod pe.peName pe.peKey pe.peEnv name path src key [] ""
 
 scanModEff : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> String -> Eff r ClosureMod
 scanModEff mode pe root p =

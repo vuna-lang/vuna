@@ -13,6 +13,7 @@ import Vunac.Elab.Types
 import Vunac.Driver.Iface
 import Vunac.Driver.Dt.Util
 import Vunac.Driver.Dt.Check
+import Vunac.Driver.Dt.BuiltinElab
 import Vunac.Driver.Dt.Repl
 import Vunac.Driver.Dt.Load
 import Vunac.Driver.Dt.Interp
@@ -49,7 +50,7 @@ dtEvalFile ctx entry =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in Vunac.Base.Check.bind (elabProgramFull (decls)) evalDtMain
+            in Vunac.Base.Check.bind (elabProgramWithBuiltin ctx decls) evalDtMain
       )
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
@@ -171,7 +172,7 @@ dtEvalTestEntryFull ctx entry =
               loaderWarns = resolvedWarns resolved
               modules = moduleTopoOrder (secondOf parts)
               decls = append (concatMap moduleDeclsOf modules) (firstOf parts)
-            in Vunac.Base.Check.bind (elabProgramFull decls) (
+            in Vunac.Base.Check.bind (elabProgramWithBuiltin ctx decls) (
                 \prog =>
                   let
                     checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] (append loaderWarns (dtProgWarnings prog))

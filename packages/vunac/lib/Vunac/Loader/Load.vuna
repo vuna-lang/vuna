@@ -757,14 +757,8 @@ rootSetFor ctx =
 
 loadAll : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
-  do
-    injected <- injectBuiltinModules (contextForBuiltin rset.rootsEntry) modules
-    case injected of
-      ErrC e => pure (ErrC e)
-      OkC modules2 => loadAllCore fuel rset importerPkg allowApp modules2 stack imports
+  loadAllCore fuel rset importerPkg allowApp modules stack imports
 
--- | 内建模块注入只发生在 `loadAll`；核心循环不再回调 `injectBuiltinModules`，
--- 这样 `injectOne -> loadModuleSource -> loadAllCore` 不构成递归环。
 loadAllCore : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff r (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
   if fuel <= 0 then
@@ -812,88 +806,6 @@ appModuleExistsIn (r :: rest) n =
 entryImportsItself : RootSet -> List String -> Bool
 entryImportsItself rset (h :: _) = h == rset.rsEntryModule
 entryImportsItself _ [] = False
-
--- ---------------------------------------------------------------
--- 编译器提供的内建模块
--- ---------------------------------------------------------------
--- 服务模块的包归属必须是被服务模块自己的包（`Base.*` → `vuna-base`），不能是当前
--- 编译单元；否则跨包可见性与接口身份都会错。装载时关闭自动注入的 Core：内建模块由
--- 编译器直接给出，注入 Core 会 import 回自己的族。
--- | 把编译器提供的内建模块放进预置模块表（同名旧接口被替换）。没有 `vuna-base`
--- 根的上下文（不依赖 base）不会用到这些模块，直接跳过。
--- | 内建模块的服务包恒为 `vuna-base`（不是当前编译单元）；否则 `@vuna@` 内部名
--- 在非第一方包里会被拒。
-builtinContext : PackageContext -> PackageContext
-builtinContext ctx = contextForBuiltin (contextAllRoots ctx)
-
-injectBuiltinModules : Member nFs FsOp r => PackageContext -> List Module -> Eff r (Check (List Module))
-injectBuiltinModules ctx preloaded = injectChain builtinModuleSources (builtinContext ctx) preloaded
-
--- 按注册顺序逐个注入，后面的模块能看到前面注入的模块（Nat/Fin 依赖 Bool/Nat）。
--- | 按注册顺序逐个注入；递归只发生在列表尾上，累加器藏在返回的函数里。
-injectChain : Member nFs FsOp r => List (String, String) -> PackageContext -> (List Module -> Eff r (Check (List Module)))
-injectChain [] ctx = \acc => pure (OkC acc)
-injectChain (src :: rest) ctx =
-  \acc =>
-    do
-      r <- injectOne ctx (firstOf src) (secondOf src) acc
-      case r of
-        ErrC e => pure (ErrC e)
-        OkC acc1 => injectChain rest ctx acc1
-
--- | 该模块名是否由编译器提供（供工具链跳过没有磁盘源文件的模块）。
-export isBuiltinModuleName : String -> Bool
-isBuiltinModuleName name = isBuiltinModule name
-
--- | 磁盘上仍有同名模块时以文件为准（迁移期：旧 seed / 旧接口缓存仍读文件）。
--- 文件删除后自动切到编译器版本，不需要额外开关。
-builtinFileExists : Member nFs FsOp r => PackageContext -> String -> Eff r Bool
-builtinFileExists ctx name =
-  do
-    r <- findModuleFile (contextAllRoots ctx) name (contextPackageName ctx) spanEmpty
-    case r of
-      OkC _ => pure True
-      ErrC _ => pure False
-
--- | 注入单个内建模块；文件存在或没有 base 依赖时安全跳过。
-injectOne : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check (List Module))
-injectOne ctx name source preloaded =
-  if not (isBuiltinModule name) && memName name (map moduleNameOf preloaded) then
-    pure (OkC preloaded)
-  else
-    do
-      -- 内建模块以编译器源码为准：预置接口里可能只有某个 `export import` 的受限视图，
-      -- 不能拿它替代完整模块。
-      exists <- if isBuiltinModule name then pure False else builtinFileExists ctx name
-      if exists then
-        pure (OkC preloaded)
-      else
-        do
-          r <- loadModuleSourceWithPreloadedRaw ctx False ("@builtin/" ++ name ++ ".vuna") source preloaded
-          case r of
-            -- 内建模块是语言层前提：加载失败必须暴露，不能静默退回预置接口。
-            ErrC e => pure (ErrC e)
-            OkC p =>
-              case findModule p.projectModules name of
-                Nothing => pure (icInternal ("builtin module not found: " ++ name))
-                Just m =>
-                  let
-                    -- 内建模块的 import 闭包也要进模块表：`loadAll` 命中预置模块时不会展开
-                    -- 它的 import，后续 flatten 会报「import list 与 module table 不一致」。
-                    accNames = map moduleNameOf preloaded
-                    missing = filter (\x => not (memName (moduleNameOf x) accNames) && moduleNameOf x /= name) p.projectModules
-                  in pure (OkC (append (filter (\x => moduleNameOf x /= name) preloaded) (m :: missing)))
-
--- | 合并各次注入的模块表（同名保留先注入者）。
-mergeBuiltinResults : List Module -> List (Check (List Module)) -> Check (List Module)
-mergeBuiltinResults acc [] = OkC acc
-mergeBuiltinResults acc (r :: rest) =
-  Check.bind r (
-      \mods =>
-        let
-          modNames = map moduleNameOf mods
-        in mergeBuiltinResults (append mods (filter (\m => not (memName (moduleNameOf m) modNames)) acc)) rest
-    )
 
 loadModule : Member nFs FsOp r => Int -> RootSet -> String -> Bool -> List Module -> List String -> Import -> Eff r (Check (List Module))
 loadModule fuel rset importerPkg allowApp modules stack imp =
@@ -1148,13 +1060,8 @@ loadCleanEntryProject includeExports ctx entry preloaded entryM =
 
 loadProjectWithPreloadedMode : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloadedMode includeExports ctx entry preloaded =
-  do
-    preloadedR <- injectBuiltinModules ctx preloaded
-    case preloadedR of
-      ErrC e => pure (ErrC e)
-      OkC preloaded2 => loadProjectWithPreloadedModeGo includeExports ctx entry preloaded2
+  loadProjectWithPreloadedModeGo includeExports ctx entry preloaded
 
--- | `loadProjectWithPreloadedMode` 的核心：预置表已注入内建模块。
 loadProjectWithPreloadedModeGo : Member nFs FsOp r => Bool -> PackageContext -> String -> List Module -> Eff r (Check Project)
 loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
   let
@@ -1240,13 +1147,8 @@ loadProjectModules ctx names = loadProjectModulesWithPreloaded ctx names []
 
 export loadProjectModulesWithPreloaded : Member nFs FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
-  do
-    preloadedR <- injectBuiltinModules ctx preloaded
-    case preloadedR of
-      ErrC e => pure (ErrC e)
-      OkC preloaded2 => loadProjectModulesWithPreloadedGo ctx names preloaded2
+  loadProjectModulesWithPreloadedGo ctx names preloaded
 
--- | `loadProjectModulesWithPreloaded` 的核心：预置表已注入内建模块。
 loadProjectModulesWithPreloadedGo : Member nFs FsOp r => PackageContext -> List String -> List Module -> Eff r (Check Project)
 loadProjectModulesWithPreloadedGo ctx names preloaded =
   let
@@ -1276,13 +1178,8 @@ loadProjectSource ctx label source = loadProjectSourceWithPreloaded ctx label so
 -- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。
 export loadProjectSourceWithPreloaded : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadProjectSourceWithPreloaded ctx label source preloaded =
-  do
-    preloadedR <- injectBuiltinModules ctx preloaded
-    case preloadedR of
-      ErrC e => pure (ErrC e)
-      OkC preloaded2 => loadProjectSourceWithPreloadedGo ctx label source preloaded2
+  loadProjectSourceWithPreloadedGo ctx label source preloaded
 
--- | `loadProjectSourceWithPreloaded` 的核心：预置表已注入内建模块。
 loadProjectSourceWithPreloadedGo : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadProjectSourceWithPreloadedGo ctx label source preloaded =
   do
@@ -1354,15 +1251,10 @@ loadModuleSource ctx label source = loadModuleSourceWithPreloaded ctx label sour
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。
 export loadModuleSourceWithPreloaded : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
 loadModuleSourceWithPreloaded ctx label source preloaded =
-  do
-    preloadedR <- injectBuiltinModules ctx preloaded
-    case preloadedR of
-      ErrC e => pure (ErrC e)
-      OkC preloaded2 => loadModuleSourceWithPreloadedRaw ctx True label source preloaded2
+  loadModuleSourceWithPreloadedRaw ctx label source preloaded
 
--- | `injectCore = False` 只给编译器提供的内建模块用（避免 import 回自己的族）。
-loadModuleSourceWithPreloadedRaw : Member nFs FsOp r => PackageContext -> Bool -> String -> String -> List Module -> Eff r (Check Project)
-loadModuleSourceWithPreloadedRaw ctx injectCore label source preloaded =
+loadModuleSourceWithPreloadedRaw : Member nFs FsOp r => PackageContext -> String -> String -> List Module -> Eff r (Check Project)
+loadModuleSourceWithPreloadedRaw ctx label source preloaded =
   if isEntryModulePath label then
     loadProjectSourceWithPreloadedGo ctx label source preloaded
   else
@@ -1394,7 +1286,7 @@ loadModuleSourceWithPreloadedRaw ctx injectCore label source preloaded =
                 ErrC e => pure (ErrC e)
                 OkC _ =>
                   do
-                    implicitR <- if injectCore then implicitImports (contextAllRoots ctx) (contextPackageName ctx) name imports else pure (OkC [])
+                    implicitR <- implicitImports (contextAllRoots ctx) (contextPackageName ctx) name imports
                     case implicitR of
                       ErrC e => pure (ErrC e)
                       OkC implicit =>
@@ -1501,8 +1393,8 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 export resolveProjectKeeping : Bool -> List String -> Project -> Check ResolvedProject
 resolveProjectKeeping release keep0 (Project decls imports implicit modules entryPkg entryFixes entryMacros entryName entryModule entryFacts) =
   let
-    -- 内建模块永远从编译器源码精化：接口缓存只有导出表，没有 data/class 声明，
-    -- 把它当作 clean 会让「data 头里的 core 类型」在 elab 里找不到全局。
+    -- 内建模块由产物预置（不走 clean 接口路径）：接口缓存只有导出表，没有 data/class
+    -- 声明，把它当作 clean 会让「data 头里的 core 类型」在 elab 里找不到全局。
     keep = filter (\n => not (isBuiltinModule n)) keep0
     -- 唯一性的判据仍是整个加载闭包：同一运算符在程序里只能有一处声明。
     projectFixities = dedupeFixitiesOf modules entryFixes

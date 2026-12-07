@@ -1,0 +1,212 @@
+-- | `vuna-dev builtin-artifact`：把 `packages/core` 的精化产物生成为 Vuna 模块。
+--
+-- 产物是 `ModuleState` 的规范编码（`encModuleState`）：它随编译器二进制分发，冷启动时
+-- 直接解码成已精化的内建模块，不再 parse / resolve / elab `Core.vuna`。生成物与
+-- `packages/core/lib/Core.vuna` 的同步由 `checks.vuna-builtin-artifact` 校验。
+module Vuna.Dev.BuiltinArtifact where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Encoding
+import Vunac.Base.Hash
+import Vunac.Driver.Compile
+import Vunac.Driver.Iface
+import Vunac.Frontend.Ast
+import Vunac.Elab.Types
+import Vunac.Driver.Cache
+import Vunac.Frontend.Lexer
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Parser
+import Vuna.Toolkit.Cli.Args
+import Vuna.Toolkit.Doc.Comments
+import Vuna.Toolkit.Doc.Types
+import Vuna.Plugin.Args
+import Vuna.Dev.Commands as DevSpec
+import Vuna.Toolchain.Commands
+import Vuna.Toolchain.Err
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Console as EffConsole
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.Clock as EffClock
+import Base.Effect.CoreApi as EffTypes
+
+-- | 内建模块在产物里的逻辑路径（不含磁盘路径）。
+coreLogicalPath : String
+coreLogicalPath = "@builtin/Core.vuna"
+
+-- | `vuna-dev builtin-artifact [--pkg DIR] [--out FILE]`。
+export builtinArtifactArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => List String -> Eff r Int
+builtinArtifactArgs rest =
+  case parseCmdArgsIn DevSpec.commands ["builtin-artifact"] rest of
+    ErrC e => toolError (diagText e)
+    OkC parsed =>
+      case (flagValue parsed "pkg", flagValue parsed "out", parsed.positionals) of
+        (Just pkgDir, Just outFile, []) => runBuiltinArtifact pkgDir outFile
+        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["builtin-artifact"]
+
+-- | 生成产物：精化 `pkgDir`，取 `Core` 模块状态，换成逻辑源信息 + docstring 后写模块。
+runBuiltinArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> String -> Eff r Int
+runBuiltinArtifact pkgDir outFile =
+  do
+    pkgR <- loadPackage pkgDir
+    case pkgR of
+      ErrC e => toolError (diagText e)
+      OkC pkg =>
+        do
+          ctxR <- packageAppContext pkg
+          case ctxR of
+            ErrC e => toolError (diagText e)
+            OkC ctx =>
+              do
+                checked <- checkPackage False False checkScopesLib pkg
+                case checked of
+                  ErrC e => toolError (diagText e)
+                  OkC _ =>
+                    do
+                      ifacesR <- ifacesForContextEff ctx
+                      case ifacesR of
+                        Nothing => toolError "builtin-artifact: cannot read module states for ${pkgDir}"
+                        Just ifaces =>
+                          case findState "Core" ifaces of
+                            Nothing => toolError "builtin-artifact: package does not export module Core"
+                            Just st => buildArtifact pkgDir outFile st
+
+-- | 按模块名找状态。
+findState : String -> List ModuleState -> Maybe ModuleState
+findState _ [] = Nothing
+findState name (st :: rest) = if msNameOf st == name then Just st else findState name rest
+
+buildArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> String -> ModuleState -> Eff r Int
+buildArtifact pkgDir outFile st =
+  do
+    src <- fsReadFile (coreSourcePath pkgDir)
+    let
+      digest = contentAddress src
+      docs = docsOfSource src
+      st2 = withLogicalArtifact digest docs st
+      payload = encModuleState st2
+    in case decModuleStateComplete payload of
+      Nothing => toolError "builtin-artifact: encoded payload does not decode"
+      Just back =>
+        if encModuleState back == payload then
+          do
+            _ <- fsWriteFileAtomic outFile (renderModule digest payload)
+            _ <- consolePrint "wrote ${outFile}\n"
+            pure 0
+        else
+          toolError "builtin-artifact: payload roundtrip mismatch"
+
+-- | `Core` 真源路径（包内固定布局）。
+coreSourcePath : String -> String
+coreSourcePath pkgDir = "${pkgDir}/lib/Core.vuna"
+
+-- | 换成逻辑源信息、日志文件名与 docstring。
+withLogicalArtifact : String -> List (String, String) -> ModuleState -> ModuleState
+withLogicalArtifact digest docs st =
+  let
+    st1 = setSourceInfo (SourceInfo coreLogicalPath digest 0 0) st
+    locs = map defLocFile (msDefLocsOf st1)
+    st2 = { st1 | msCached = scrubSpans (msCachedOf st1) }
+  in setDocs docs (setDefLocs locs st2)
+
+-- | 载荷里的 span 只保留行号，文件换成逻辑名（产物不能含构建路径）。
+scrubSpans : CachedProgram -> CachedProgram
+scrubSpans cp =
+  CachedProgram
+    (cachedDatas cp)
+    (cachedDefs cp)
+    (cachedGlobals cp)
+    (map scrubInst (cachedInsts cp))
+    (map scrubClass (cachedClasses cp))
+    (cachedOpaqueOf cp)
+
+scrubSpan : Span -> Span
+scrubSpan sp = { sp | spanFile = coreLogicalPath }
+
+scrubInst : DtInst -> DtInst
+scrubInst d =
+  DtInst d.dtInstName d.dtInstSym d.dtInstKey d.dtInstTele d.dtInstCtx d.dtInstHead (
+      case d.dtInstSpan of
+        Nothing => Nothing
+        Just sp => Just (scrubSpan sp)
+    )
+
+scrubClass : DtClass -> DtClass
+scrubClass c =
+  DtClass
+    c.dtClassName
+    c.dtClassParams
+    c.dtClassSupers
+    c.dtClassMethods
+    c.dtClassFieldTys
+    (map scrubMethodSpan c.dtClassMethodSpans)
+
+scrubMethodSpan : (String, Span) -> (String, Span)
+scrubMethodSpan (n, sp) = (n, scrubSpan sp)
+
+-- | 位置表：文件列换成逻辑名（行号保留）。
+defLocFile : (String, String, Int) -> (String, String, Int)
+defLocFile (name, _, line) = (name, coreLogicalPath, line)
+
+-- | 从源码的 docstring 表生成 `msDocs`：`""` 是模块头，成员键用 `父名.成员名`。
+docsOfSource : String -> List (String, String)
+docsOfSource src =
+  case parseSource coreLogicalPath src of
+    ErrC _ => []
+    OkC sf =>
+      case lexComments src of
+        ErrC _ => []
+        OkC comments =>
+          let
+            table = docTableOf sf.sourceFileModDecl sf.sourceFileDecls comments
+            moduleDoc = docTableModuleDoc table
+            decls = docTableDecls table
+            members = map dotKey (docTableMembers table)
+            merged = if moduleDoc == "" then decls else ("", moduleDoc) :: decls
+          in append merged members
+
+-- | `父名<TAB>成员名` → `父名.成员名`。
+dotKey : (String, String) -> (String, String)
+dotKey (k, v) =
+  let
+    parts = String.split "\t" k
+  in case parts of
+    [parent, member] => ("${parent}.${member}", v)
+    _ => (k, v)
+
+-- | 生成模块文本。转义 `\` / `"` / `$`（插值），其余逐字。
+renderModule : String -> String -> String
+renderModule digest payload =
+  "module Vunac.Builtin.CoreState where\n"
+    ++ "\n"
+    ++ "-- | 语言内建层 `Core` 的精化产物（构建期生成，不要手改）。\n"
+    ++ "-- 生成：`vuna-dev builtin-artifact --pkg packages/core --out packages/vunac/lib/Vunac/Builtin/CoreState.vuna`。\n"
+    ++ "export coreStateCodec : String\n"
+    ++ "coreStateCodec = \"module-state 2\"\n"
+    ++ "\n"
+    ++ "export coreStateSrcDigest : String\n"
+    ++ "coreStateSrcDigest = \"${digest}\"\n"
+    ++ "\n"
+    ++ "export coreStatePayload : String\n"
+    ++ "coreStatePayload =\n" ++ "  \"\"\"${escapePayload payload}\"\"\"\n"
+
+-- | 模板字符串转义：反斜杠总是转义；`"` 转义；`$` 只在 `{` 前转义（避免插值，
+-- 其余 `$` 保持原样，与 fmt 的规范形式一致）。
+escapePayload : String -> String
+escapePayload s = strPack (escapeChars (strUnpack s))
+
+escapeChars : List Int -> List Int
+escapeChars [] = []
+escapeChars (c :: rest) =
+  case c of
+    92 => 92 :: 92 :: escapeChars rest
+    34 => 92 :: 34 :: escapeChars rest
+    36 => if nextIsBrace rest then 92 :: 36 :: escapeChars rest else c :: escapeChars rest
+    _ => c :: escapeChars rest
+
+nextIsBrace : List Int -> Bool
+nextIsBrace (c :: _) = c == 123
+nextIsBrace [] = False
