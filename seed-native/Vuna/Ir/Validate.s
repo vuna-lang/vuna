@@ -6668,4 +6668,50 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_validateProgram:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs_lam436
+vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs_lam436:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-24], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
+  mov rax, rsi
+  mov rdi, [rbp-16]
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vuna_x46_Ir_x46_Validate_x46_checkScopedDefs
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs
+vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .L435:
+  mov rdi, [rbp-16]
+  call vuna_Vuna_x46_Ir_x46_Analysis_x46_checkUniqueDefNames
+  mov qword ptr [rbp-24], rax
+  call rt_alloc32
+  mov qword ptr [rbp-32], rax
+  lea rax, [rip + vuna_Vuna_x46_Ir_x46_Validate_x46_validateScopedDefs_lam436]
+  mov rdx, [rbp-32]
+  mov qword ptr [rdx], rax
+  mov rdx, [rbp-32]
+  mov qword ptr [rdx+8], 1
+  mov rax, [rbp-16]
+  mov rdx, [rbp-32]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-24]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

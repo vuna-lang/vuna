@@ -14,8 +14,7 @@ Toolkit
 Toolchain
 Lsp
 Json
-# 后端插件（由编译器按 --target 起进程，不进信任锚点）。
-Target_dNative
+# 后端（native 已内建进编译器、属于信任锚点；wasm 仍是按 --target 起进程的插件）。
 Target_dWasm
 # 开发/维护插件模块（独立包 vuna-dev，不进信任锚点）。
 Dev

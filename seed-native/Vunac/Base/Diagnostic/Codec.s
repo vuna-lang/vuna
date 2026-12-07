@@ -889,6 +889,10 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_readCountGo:
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-40], 0
+  mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-16], 0
   mov r13, rdi
   mov r12, rsi
   mov qword ptr [rbp-32], rdx
@@ -6530,6 +6534,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiag:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
   .L199:
@@ -6585,6 +6590,9 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiagList:
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-72], 0
+  mov qword ptr [rbp-48], 0
+  mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
   .L239:
@@ -6667,6 +6675,10 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decDiagItems:
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-128], 0
+  mov qword ptr [rbp-104], 0
+  mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov r12, rsi
   mov qword ptr [rbp-32], rdx

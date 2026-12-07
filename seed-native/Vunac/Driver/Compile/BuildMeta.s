@@ -3329,6 +3329,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_joinJsonList:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-16], rdi
   .L140:
   mov rax, [rbp-16]
