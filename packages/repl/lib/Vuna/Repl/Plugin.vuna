@@ -11,24 +11,23 @@ import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.CoreApi as EffTypes
 
 -- | 独立入口：读 argv，处理 describe / help，其余交给 `replArgs`。
-export runPlugin : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
+export runPlugin : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
 runPlugin =
   do
     args <- selfArgs
     runArgs args
 
 -- | 按 argv 执行；`--vuna-describe [FILE]` 与 `--help` 优先。
-export runArgs : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
+export runArgs : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
 runArgs raw = runArgsClean raw
 
 -- | 内部：`runArgs` 的主体。
-runArgsClean : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
+runArgsClean : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
 runArgsClean args =
   case args of
     ["--vuna-describe"] => printText (Describe.render "repl" commands)
@@ -40,27 +39,27 @@ runArgsClean args =
         Nothing => dispatch args
 
 -- | 内部：把命令表写到 `file`。
-writeDescribe : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
+writeDescribe : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
 writeDescribe file =
   do
     _ <- fsWriteFileAtomic file (Describe.render "repl" commands)
     pure 0
 
 -- | 内部：打印某路径的帮助。
-printHelp : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
+printHelp : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
 printHelp path =
   case helpForPathIn commands noDelegated path of
     Just text => printText text
     Nothing => printText (unknownCommandText (join " " path))
 
--- | 内部：分派——`repl` / `repl serve` / `repl client` 都由 `replArgs` 解析。
-dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
+-- | 内部：分派——`repl` 由 `replArgs` 解析。
+dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
 dispatch ("repl" :: rest) = replArgs rest
 dispatch (arg :: _) = printText (unknownCommandText arg)
 dispatch [] = printText (unknownCommandText "")
 
 -- | 内部：打印文本并返回 0。
-printText : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp] Int
+printText : String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp] Int
 printText text =
   do
     _ <- consolePrint text

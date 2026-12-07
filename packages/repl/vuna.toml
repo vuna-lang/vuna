@@ -16,14 +16,12 @@ vuna-obs = "../obs"
 modules = [
   "Vuna.Repl",
   "Vuna.Repl.Cli",
-  "Vuna.Repl.Client",
   "Vuna.Repl.Complete",
   "Vuna.Repl.Edit",
   "Vuna.Repl.History",
   "Vuna.Repl.Paste",
   "Vuna.Repl.Paste.Decode",
   "Vuna.Repl.Plugin",
-  "Vuna.Repl.Server",
   "Vuna.Repl.Spec",
   "Vuna.Repl.Term",
 ]

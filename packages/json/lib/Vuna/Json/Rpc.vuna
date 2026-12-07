@@ -5,7 +5,7 @@
 -- （见 [Vuna.Lsp.Protocol]）。
 --
 -- **错误策略不在本模块**：LSP 对坏帧是「丢帧 + 写日志继续」，REPL server 会回 `-32700`
--- 错误帧——那是各 server 分发层（[Vuna.Lsp] / `Vuna.Repl.Server`）决定的。
+-- 错误帧——那是各 server 分发层（[Vuna.Lsp]）决定的。
 module Vuna.Json.Rpc where
 
 import Vuna.Compiler.Base.Check
