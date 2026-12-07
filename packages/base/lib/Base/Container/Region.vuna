@@ -11,6 +11,7 @@
 -- 一次，两者合起来，`withRegion` 内的缓冲一定在 `finish` / `release` 处被消费。
 module Base.Container.Region where
 
+import Vuna.Core
 import Base.Data.Int
 import Base.Data.Nat
 import Base.Data.String

@@ -1,0 +1,29 @@
+module Base.Data.Fin where
+
+export import Vuna.Core (Fin, FZero, FSucc, finToNat)
+import Base.Data.Int
+import Base.Data.Maybe
+import Base.Class.Convert
+import Base.Class.Functor
+
+export finWeaken : {n : Nat} -> Fin n -> Fin (Succ n)
+finWeaken FZero = FZero
+finWeaken (FSucc j) = FSucc (finWeaken j)
+
+export finLast : (n : Nat) -> Fin (Succ n)
+finLast 0 = FZero
+finLast (Succ k) = FSucc (finLast k)
+
+export finFromNat : (n : Nat) -> Nat -> Maybe (Fin n)
+finFromNat 0 _ = Nothing
+finFromNat (Succ k) 0 = Just FZero
+finFromNat (Succ k) (Succ j) = fmap (\x => FSucc x) (finFromNat k j)
+
+export finFromInt : (n : Nat) -> Int -> Maybe (Fin n)
+finFromInt n i = if i < 0 then Nothing else finFromNat n (natFromInt i)
+
+instance Convert (Fin n) Nat where
+  convert = finToNat
+
+instance Convert (Fin n) Int where
+  convert j = natToInt (finToNat j)

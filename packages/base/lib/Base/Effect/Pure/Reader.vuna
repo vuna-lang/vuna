@@ -3,7 +3,7 @@
 -- handler 是 `runReader`；`localPure` 在局部改写环境。
 module Base.Effect.Pure.Reader where
 
-import Base.Class.Monad
+import Vuna.Core
 
 -- | 库级 Reader monad：在只读环境 `e` 下求值得到 `a`（构造器不导出，用 `runReader` 运行）。
 export record Reader e a where

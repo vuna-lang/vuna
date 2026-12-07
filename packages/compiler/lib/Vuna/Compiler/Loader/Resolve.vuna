@@ -427,19 +427,23 @@ resolveTypeTarget : String -> String -> Namespaces -> List Import -> String -> C
 resolveTypeTarget label prefix ns imports name =
   if HashMap.member name ns.nsTypeSet then
     OkC (mangle prefix name)
-  else if isIntrinsicTypeName name then
-    OkC name
-  else if isTypeFormName name then
-    OkC name
-  else if containsDot name then
-    resolveDottedTypeTargetOnly ns.nsModuleTbl label imports name
   else
-    Vuna.Compiler.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
-        \pairs =>
-          case pairs of
-            [] => rnNoLoc1 (UnknownType name) name
-            _ => Vuna.Compiler.Base.Check.bind (unifyEntryPairs label "type" name pairs) (\p => OkC (secondOf p).target)
-      )
+    case intrinsicTypeTarget name of
+      Just t => OkC t
+      Nothing =>
+        if isIntrinsicTypeName name then
+          OkC name
+        else if isTypeFormName name then
+          OkC name
+        else if containsDot name then
+          resolveDottedTypeTargetOnly ns.nsModuleTbl label imports name
+        else
+          Vuna.Compiler.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
+              \pairs =>
+                case pairs of
+                  [] => rnNoLoc1 (UnknownType name) name
+                  _ => Vuna.Compiler.Base.Check.bind (unifyEntryPairs label "type" name pairs) (\p => OkC (secondOf p).target)
+            )
 
 -- | 只按模块限定的类型名解析（不走构造子退化）。
 resolveDottedTypeTargetOnly : HashMap String Module -> String -> List Import -> String -> Check String
@@ -710,35 +714,39 @@ resolveGlobal modules label prefix ns imports scope name =
           OkC (mangle prefix name)
         else if containsDot name then
           resolveQualified ns.nsModuleTbl label imports name
-        else if isBuiltinName name then
-          OkC name
-        else if isDtPreludeName name then
-          OkC name
         else
-          Vuna.Compiler.Base.Check.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
-              \pairs =>
-                case pairs of
-                  [] =>
-                    if HashMap.member name ns.nsTypeSet then
-                      OkC (mangle prefix name)
-                    else
-                      Vuna.Compiler.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
-                          \tpairs =>
-                            case tpairs of
-                              [] => onErrDiag (appendMessage "${suggest name (append ns.nsValues (append ns.nsCtors (append ns.nsTypes scope)))}") (onErrDiag (appendMessage (classImportHint name)) (rnNoLoc1 (UnknownVariable name) name))
-                              _ => Vuna.Compiler.Base.Check.bind (unifyEntryPairs label "name" name tpairs) (\p => OkC (secondOf p).target)
-                        )
-                  _ =>
-                    case ctorPairTargets modules pairs of
-                      [] => OkC (pickValueOrOver name pairs)
-                      targets =>
-                        case valuePairTargets modules pairs of
-                          -- 纯构造子：保留按族消歧（`Nil` 等列表/行构造子依赖这条）。
-                          [] => OkC (pickCtorOrOver name (nubNames targets))
-                          -- 同名值与构造子并存：两者都作为重载候选，交给使用点按期望类型选
-                          -- （与 val/val 同一口径）；不再让构造子无条件吞掉值条目。
-                          _ => OkC (reservedText (RsOverValue name (nubNames (map pairExportTarget pairs))))
-            )
+          case intrinsicTypeTarget name of
+            Just t => OkC t
+            Nothing =>
+              if isBuiltinName name then
+                OkC name
+              else if isDtPreludeName name then
+                OkC name
+              else
+                Vuna.Compiler.Base.Check.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
+                    \pairs =>
+                      case pairs of
+                        [] =>
+                          if HashMap.member name ns.nsTypeSet then
+                            OkC (mangle prefix name)
+                          else
+                            Vuna.Compiler.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
+                                \tpairs =>
+                                  case tpairs of
+                                    [] => onErrDiag (appendMessage "${suggest name (append ns.nsValues (append ns.nsCtors (append ns.nsTypes scope)))}") (onErrDiag (appendMessage (classImportHint name)) (rnNoLoc1 (UnknownVariable name) name))
+                                    _ => Vuna.Compiler.Base.Check.bind (unifyEntryPairs label "name" name tpairs) (\p => OkC (secondOf p).target)
+                              )
+                        _ =>
+                          case ctorPairTargets modules pairs of
+                            [] => OkC (pickValueOrOver name pairs)
+                            targets =>
+                              case valuePairTargets modules pairs of
+                                -- 纯构造子：保留按族消歧（`Nil` 等列表/行构造子依赖这条）。
+                                [] => OkC (pickCtorOrOver name (nubNames targets))
+                                -- 同名值与构造子并存：两者都作为重载候选，交给使用点按期望类型选
+                                -- （与 val/val 同一口径）；不再让构造子无条件吞掉值条目。
+                                _ => OkC (reservedText (RsOverValue name (nubNames (map pairExportTarget pairs))))
+                  )
 
 -- 同一批导出命中里的真值条目 target（排除 kind=ctor 与 target 是 data/record 构造子的条目）。
 valuePairTargets : List Module -> List (String, ExportEntry) -> List String
@@ -1287,14 +1295,10 @@ resolveTypeName : List Module -> String -> String -> Namespaces -> List Import -
 resolveTypeName modules label prefix ns imports name =
   if HashMap.member name ns.nsTypeSet then
     OkC (mangle prefix name)
-  else if isIntrinsicTypeName name then
-    OkC name
-  else if isTypeFormName name then
-    OkC name
-  else if isLowerTypeName name then
-    resolveLowerTypeName modules label prefix ns imports name
   else
-    resolveNonLowerTypeName modules label prefix ns imports name
+    case intrinsicTypeTarget name of
+      Just t => OkC t
+      Nothing => if isIntrinsicTypeName name then OkC name else if isTypeFormName name then OkC name else if isLowerTypeName name then resolveLowerTypeName modules label prefix ns imports name else resolveNonLowerTypeName modules label prefix ns imports name
 
 -- 本地构造子（索引）候选：0 = 继续按导入面找；1 = 命中；>1 = 重载候选，交给使用点按期望类型选。
 -- | 本地构造子（索引）候选：`Nothing` = 继续按导入面找；`Just` = 命中或重载候选。
@@ -1679,8 +1683,7 @@ ctorPairTargets modules ((m, e) :: rest) =
 -- 其它域（`{x : a}` / `{n : Nat}`）不是可引用的隐式 binder——子句体按名字引用它们会报
 -- `RN_UnknownVariable`（负例 `dt_err/43_implicit_unnameable`）。
 implicitBinderDomainNames : List String
-implicitBinderDomainNames =
-  [strTypeName, "Base.Data.String.String", "Type", "Row", effRowFamilyName]
+implicitBinderDomainNames = [strTypeName, strTypeName, "Type", "Row", effRowFamilyName]
 
 isImplicitBinderDomain : Expr -> Bool
 isImplicitBinderDomain (EVar name _) = memName name implicitBinderDomainNames

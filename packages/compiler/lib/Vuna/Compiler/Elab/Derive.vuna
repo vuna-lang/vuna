@@ -34,10 +34,10 @@ classShortName tname = lastSeg tname
 
 -- 支持派生的类用**完整类名**匹配：用户模块里同短名的 class 不会被当成内建类。
 showEqClassName : String
-showEqClassName = "Base.Class.Eq.Eq"
+showEqClassName = eqClassName
 
 showOrdClassName : String
-showOrdClassName = "Base.Class.Ord.Ord"
+showOrdClassName = ordClassName
 
 -- 类方法的投影全局名：Loader 把 class 方法 mangle 成 `<模块前缀>.<方法短名>`
 -- （`resolveClassMethod`）；单文件内联 class 没有模块前缀时就是短名。
@@ -172,7 +172,7 @@ deriveInstance all dname params ctors tn sp =
     used = deriveCtxParams params ctors
     ctxExprs = map (\p => EApp (EVar (tn) sp) [EVar (p) sp] sp) used
   in case tn of
-    "Base.Class.Show.Show" =>
+    "Vuna.Core.Show" =>
       let
         proj = classMethodGlobal tn "show"
         body =
@@ -181,7 +181,7 @@ deriveInstance all dname params ctors tn sp =
             Nothing => showBody proj ctors "sx" sp
         ms = [DFun "show" [PVar "sx" sp] body sp]
       in OkC (DInstance ctxExprs hd ms sp)
-    "Base.Class.Eq.Eq" =>
+    "Vuna.Core.Eq" =>
       let
         eqName = classMethodOf all showEqClassName "==" "eq"
         neqName = classMethodOf all showEqClassName "/=" "neq"
@@ -191,7 +191,7 @@ deriveInstance all dname params ctors tn sp =
             DFun neqName [PVar "sx" sp, PVar "sy" sp] (neqBody "==" sp) sp
           ]
       in OkC (DInstance ctxExprs hd ms sp)
-    "Base.Class.Ord.Ord" =>
+    "Vuna.Core.Ord" =>
       let
         ltName = classMethodOf all showOrdClassName "<" "lt"
         leName = classMethodOf all showOrdClassName "<=" "le"
@@ -211,9 +211,9 @@ deriveInstance all dname params ctors tn sp =
         combineProj = classMethodGlobal tn "hashCombine"
         ms = [DFun "hash" [PVar "sx" sp] (hashBody hashProj combineProj ctors sp) sp]
       in OkC (DInstance ctxExprs hd ms sp)
-    "Base.Class.FromString.FromString" => deriveWrapper tn "fromString" "String" ctors hd sp
-    "Base.Class.FromInt.FromInt" => deriveWrapper tn "fromInt" "Int" ctors hd sp
-    "Base.Data.Float.FromFloat" => deriveWrapper tn "fromFloat" "Float" ctors hd sp
+    "Vuna.Core.FromString" => deriveWrapper tn "fromString" strTypeName ctors hd sp
+    "Vuna.Core.FromInt" => deriveWrapper tn "fromInt" intTypeName ctors hd sp
+    "Vuna.Core.FromFloat" => deriveWrapper tn "fromFloat" floatTypeName ctors hd sp
     "Base.Class.Enumerate.Enumerate" => deriveEnumerate tn params ctors hd sp
     kind => tcErr1 (nodeRefSpan sp) (DeriveUnsupportedKind kind) kind
 

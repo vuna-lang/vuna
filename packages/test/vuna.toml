@@ -10,6 +10,7 @@ name = "vuna-test"
 
 [dependencies]
 vuna-base = "../base"
+vuna-core = "../core"
 
 [app-dependencies]
 vuna-compiler = "../compiler"

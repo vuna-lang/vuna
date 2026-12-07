@@ -1,0 +1,53 @@
+module Base.Data.Vec where
+
+export import Vuna.Core (Vec, vecToList)
+import Base.Data.Int
+import Base.Data.String
+import Base.Data.Maybe
+import Base.Class.Num
+import Base.Class.Ord
+import Base.Class.Functor
+import Base.Class.Foldable
+import Base.Class.Eq
+import Base.Container.Array as Array
+
+export vhead : {n : Nat} -> Vec (Succ n) a -> a
+vhead xs = arrayGet (@vuna@prim_vecToArray xs) 0
+
+export vtail : {n : Nat} -> Vec (Succ n) a -> Vec n a
+vtail xs = @vuna@prim_vecFromArray (arrayRemoveAt (@vuna@prim_vecToArray xs) 0)
+
+export vlen : {n : Nat} -> Vec n a -> Nat
+vlen xs = natFromInt (arrayLength (@vuna@prim_vecToArray xs))
+
+export get : {n : Nat} -> Vec n a -> Fin n -> a
+get xs i = arrayGet (@vuna@prim_vecToArray xs) (natToInt (finToNat i))
+
+export getMaybe : {n : Nat} -> Vec n a -> Nat -> Maybe a
+getMaybe xs n =
+  if natToInt n < arrayLength (@vuna@prim_vecToArray xs) then
+    Just (arrayGet (@vuna@prim_vecToArray xs) (natToInt n))
+  else
+    Nothing
+
+export tabulate : (n : Nat) -> (Fin n -> a) -> Vec n a
+tabulate 0 _ = []
+tabulate (Succ k) f = @vuna@prim_vecFromArray (Array.init (Succ k) (\i => f (finOfNatSucc k i)))
+
+finOfNatSucc : (k : Nat) -> Nat -> Fin (Succ k)
+finOfNatSucc _ 0 = FZero
+finOfNatSucc 0 (Succ _) = FZero
+finOfNatSucc (Succ j) (Succ i) = FSucc (finOfNatSucc j i)
+
+export substTemplate : {n : Nat} -> String -> Vec n String -> String
+substTemplate template args = strSubstTemplate template (vecToList args)
+
+instance Functor (Vec n) where
+  fmap f xs = @vuna@prim_vecFromArray (Array.map f (@vuna@prim_vecToArray xs))
+
+instance Foldable (Vec n) where
+  fold f z xs = Array.foldr f z (@vuna@prim_vecToArray xs)
+
+instance Eq a => Eq (Vec n a) where
+  (==) xs ys = (@vuna@prim_vecToArray xs) == (@vuna@prim_vecToArray ys)
+  (/=) xs ys = if xs == ys then False else True

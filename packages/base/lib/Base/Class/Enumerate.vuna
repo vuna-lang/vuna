@@ -5,6 +5,7 @@
 -- 需要穷尽某个闭合符号集时用它替代手写清单。
 module Base.Class.Enumerate where
 
+import Vuna.Core
 import Base.Data.List
 
 -- | 有限类型：`allValues` 是全部取值，顺序为构造子声明顺序。

@@ -12,11 +12,8 @@
 -- 作用域结束时关闭标记），所以 `Eff []` 里读不到任何可变句柄。
 module Base.Effect.Host where
 
+import Vuna.Core
 import Base.Effect.Core
-
--- | 宿主能力标记：出现在行里表示「可能碰外部世界」。按行标签的统一形状声明为
--- `Type -> Type`（结果类型索引）；没有操作、没有构造子，行条目只需要类型身份。
-export data HostOp : Type -> Type where
 
 -- | 关闭宿主行：给宿主 handler 的同步 op 解释（后端把 `HostDirect` 叶子改写成直连调用时，
 -- opH 需要裸值答案）与同一套原语在库机器上的实现使用。只接受 `Eff [HostOp] a`，

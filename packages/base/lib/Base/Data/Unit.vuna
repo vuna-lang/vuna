@@ -1,0 +1,24 @@
+module Base.Data.Unit where
+
+export import Vuna.Core (Unit, MkUnit)
+import Base.Class.Hashable
+import Base.Class.Monoid
+
+instance Eq Unit where
+  (==) MkUnit MkUnit = True
+  (/=) MkUnit MkUnit = False
+
+instance Ord Unit where
+  (<) _ _ = False
+  (<=) _ _ = True
+  (>) _ _ = False
+  (>=) _ _ = True
+
+instance Hashable Unit where
+  hash MkUnit = 0
+
+instance Semigroup Unit where
+  mappend MkUnit MkUnit = MkUnit
+
+instance Monoid Unit where
+  mempty = MkUnit

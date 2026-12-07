@@ -3,6 +3,7 @@
 -- 边界：睡眠是阻塞睡眠，不是忙等；`Base.Effect.Clock` 直调原生原语，不存在忙等回退。
 module Base.Effect.Clock where
 
+import Vuna.Core
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Class.Monad

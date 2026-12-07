@@ -1,0 +1,54 @@
+module Base.Data.Nat where
+
+export import Vuna.Core (Nat, Zero, Succ, plus, minus, mult, toInt)
+import Base.Data.Int
+import Base.Data.Maybe
+import Base.Class.Convert
+import Base.Class.Hashable
+import Base.Class.Monoid
+import Base.Class.Num
+import Base.Class.Ord
+import Base.Class.Eq
+
+export fromIntClamp : Int -> Nat
+fromIntClamp = natFromInt
+
+export fromIntMaybe : Int -> Maybe Nat
+fromIntMaybe n = if n < 0 then Nothing else Just (fromIntClamp n)
+
+export pred : Nat -> Nat
+pred n = minus n 1
+
+export isZero : Nat -> Bool
+isZero n = toInt n == 0
+
+instance Eq Nat where
+  (==) x y = toInt x == toInt y
+  (/=) x y = toInt x /= toInt y
+
+instance Ord Nat where
+  (<) x y = toInt x < toInt y
+  (<=) x y = toInt x <= toInt y
+  (>) x y = toInt x > toInt y
+  (>=) x y = toInt x >= toInt y
+
+instance Num Nat where
+  (+) x y = x + y
+  (-) x y = x - y
+  (*) x y = x * y
+  (/) x y = x / y
+
+instance Hashable Nat where
+  hash n = toInt n
+
+instance Semigroup Nat where
+  mappend = plus
+
+instance Monoid Nat where
+  mempty = 0
+
+instance Convert Nat Int where
+  convert = toInt
+
+instance ConvertMaybe Int Nat where
+  convertMaybe = fromIntMaybe

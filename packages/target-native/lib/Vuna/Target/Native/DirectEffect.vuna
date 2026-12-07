@@ -621,7 +621,7 @@ isHandlerCombinator n =
     || n
     == "Base.Effect.Core.handleWithAt"
     || n
-    == "Base.Effect.Core.handleCoreId"
+    == "Vuna.Core.handleCoreId"
     || n
     == "Base.Effect.Core.handleCoreAtId"
     || n
@@ -632,7 +632,7 @@ isHandlerCombinator n =
 isExpandableCombinator : String -> Bool
 isExpandableCombinator n =
   n
-    == "Base.Effect.Core.handleCoreId"
+    == "Vuna.Core.handleCoreId"
     || n
     == "Base.Effect.Core.handleCoreAtId"
     || n

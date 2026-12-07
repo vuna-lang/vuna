@@ -74,16 +74,16 @@ irScopedMkCtor = "Base.Effect.Core.Scoped.MkScoped"
 
 -- | trampoline 边界的定义名。
 runThunkName : String
-runThunkName = "Base.Effect.Core.runThunk"
+runThunkName = "Vuna.Core.runThunk"
 
 runPureName : String
-runPureName = "Base.Effect.Core.runPure"
+runPureName = "Vuna.Core.runPure"
 
 runEffName : String
-runEffName = "Base.Effect.Core.runEff"
+runEffName = "Vuna.Core.runEff"
 
 runMainName : String
-runMainName = "Base.Effect.Core.runMain"
+runMainName = "Vuna.Core.runMain"
 
 -- | 延迟 answer 的恢复入口（`MkSeed` 快照重新驱动续延）。
 runDetachedName : String
@@ -1183,9 +1183,9 @@ isCoreHandleCombinator n =
     || n
     == "Base.Effect.Core.handleWithAt"
     || n
-    == "Base.Effect.Core.handleCoreId"
+    == "Vuna.Core.handleCoreId"
     || n
-    == "Base.Effect.Core.handleCoreAtId"
+    == "Vuna.Core.handleCoreAtId"
     || n
     == "Base.Effect.Core.handleCoreLinId"
     || n == "Base.Effect.Core.handleWithId" || n == "Base.Effect.Core.handleWithAtId"

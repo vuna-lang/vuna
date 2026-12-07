@@ -5,6 +5,7 @@
 -- 读写都是原地操作（同一块存储），不是函数式 state 的线程化。
 module Base.Container.MutRef where
 
+import Vuna.Core
 import Base.Effect.Core
 import Base.Effect.MutOp
 import Base.Class.Monad

@@ -6,6 +6,7 @@
 -- 就地关闭宿主行。
 module Base.Effect.Tty where
 
+import Vuna.Core
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Data.Bool

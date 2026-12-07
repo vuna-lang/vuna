@@ -3,6 +3,8 @@
 -- 方法名用 `mapM` 而不是 `traverse`：`Base.Data.Result.traverse` 是 List + Result 的具体组合子（编译器大量使用），保留它避免同名短名冲突。
 module Base.Class.Traversable where
 
+import Vuna.Core
+
 -- class 方法签名不能写 `Applicative f =>`（debt B29），因此把 `f` 提升为 class 的第二个参数，
 -- 约束落在实例 ctx 上：`instance Applicative f => Traversable List f where ...`。调用点
 -- `mapM (\x => Ok x) xs` 由实参推出 `f = Result`，再按实例 ctx 求 `Applicative Result` 字典

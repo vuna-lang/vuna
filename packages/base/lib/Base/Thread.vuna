@@ -12,6 +12,7 @@
 -- 这些是阻塞的宿主操作：不经过单线程 fiber 调度器，也不让出纤程。
 module Base.Thread where
 
+import Vuna.Core
 import Base.Data.Bool
 import Base.Effect.CoreApi
 import Base.Class.Eq

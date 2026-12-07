@@ -3,6 +3,7 @@
 # 只放语言形式必需的类型 / 构造子 / class / 最小实例；helper 与生态类型留在 vuna-base。
 [package]
 name = "vuna-core"
+implicit-prelude = false
 
 [export]
 modules = [

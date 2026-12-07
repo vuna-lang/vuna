@@ -5,6 +5,8 @@
 -- 方法名用 `mappend` / `mempty`（与 `Base.Data.List.append`、容器模块的 `empty` 错开），避免 Prelude 自动注入后的短名歧义。
 module Base.Class.Monoid where
 
+import Vuna.Core
+
 -- | 结合二元运算 class：`mappend` 可结合（List 拼接、String 拼接、Nat 加法等）。
 export class Semigroup a(..) where
   -- | 结合二元运算（`List` 拼接、`String` 拼接、`Nat` 加法等）。

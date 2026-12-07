@@ -3,11 +3,11 @@
 -- 构造器不导出。
 module Base.Container.TreeSet where
 
+import Vuna.Core
 import Base.Data.Bool
 import Base.Data.List
 import Base.Data.Nat
 import Base.Data.Tuple
-import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
 import Base.Data.Unit
 -- base 模块不自动注入 Prelude，限定名与实例需要显式 import。

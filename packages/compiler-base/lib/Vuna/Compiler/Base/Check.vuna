@@ -15,7 +15,7 @@ module Vuna.Compiler.Base.Check where
 -- `Row(..)` 构造子），避免与 `Base.Data.List` 的 `Cons`/`Nil` 在无期望类型的列表表达式上
 -- 产生 TC_AmbiguousCtor，也避免每个模块重复 `import Base.Effect.Core`。需要行/续延等接口的模块
 -- 仍显式 `import Base.Effect.Core`。
-export import Base.Effect.Core (Eff)
+export import Vuna.Core (Eff)
 import Base.Class.Monad as Monad
 export module Vuna.Compiler.Base.Loc
 export module Vuna.Compiler.Base.Diagnostic

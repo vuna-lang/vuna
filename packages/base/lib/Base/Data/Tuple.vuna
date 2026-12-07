@@ -5,6 +5,7 @@
 -- 解析到这里。实例由 `deriving` 生成（`Show` 走产品格式 `(a, b, c)`，其余逐字段）。
 module Base.Data.Tuple where
 
+import Vuna.Core
 import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Class.Ord
