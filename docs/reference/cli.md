@@ -105,7 +105,7 @@ vuna-dev api <Module.name>          模块签名面
 vuna-dev goal <file.vuna>           洞的目标与上下文
 vuna-dev errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]   错误码查询 / 文档生成
 vuna-dev macro FILE [--json]        内置宏调用表 / 展开合成 id
-vuna-dev obs run|summarize|validate|convert|render|merge|symbols|serve
+vuna-dev obs run|summarize|validate|convert
 ```
 
 **为什么这样分组**：顶层只放「用户在自己项目上会跑的命令」。conformance suite 的

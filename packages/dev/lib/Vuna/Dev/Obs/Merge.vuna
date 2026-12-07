@@ -1,4 +1,4 @@
--- | 多份 trace 合并成一份合法 JSONL：`vuna-dev obs merge [--out FILE] TRACE...`。
+-- | 把多份 trace 合并成一份合法 JSONL（`vuna-dev obs run --out` 在多进程时复用）。
 --
 -- 输入是 N 份 trace（典型来源：workspace 多成员 / 每进程一份的 `vuna-<pid>.jsonl`）。
 -- 合并顺序按每份 trace 的 `t0`（元数据 `args.t0`；缺失则取该文件里第一个带 `ts` 的事件；
@@ -20,61 +20,18 @@
 -- 事件分组意味着同一 `pid`/`tid` 跨组出现时仍要求 `ts` 单调：同一台机器的多进程 trace 满足
 -- （`t0` 排序 + 组内文件序），跨机器合并不保证（分组本身就是不混排这些时钟的理由）。
 --
--- 输出：`--out` 省略 → stdout；否则先建父目录、写文件，再打印 `wrote <path> (<N> trace(s))`。
 module Vuna.Dev.Obs.Merge where
 
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Sort as Sort
 import Base.Data.String as String
-import Vuna.Toolkit.Cli.Args
-import Vuna.Plugin.Command
-import Vuna.Plugin.Args
-import Vuna.Toolchain.Commands
-import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Read
 import Vuna.Dev.Obs.Types
-import Base.Effect.Console as EffConsole
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
-import Base.Effect.Process as EffProcess
-
--- ---------------------------------------------------------------
--- 入口
--- ---------------------------------------------------------------
--- | `merge` 的用法文本。
-mergeUsage : String
-mergeUsage = "usage: vuna-dev obs merge [--out FILE] TRACE..."
-
--- | `vuna-dev obs merge` 的入口；参数错误 / 读盘失败 / 空 trace 文件都是退出码 2。
-export runObsMerge : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-runObsMerge args =
-  case parseCmdArgsIn DevSpec.commands ["obs", "merge"] args of
-    ErrC e => mergeFail 2 (diagText e)
-    OkC parsed =>
-      case outOf parsed of
-        ErrC e => mergeFail 2 (diagText e)
-        OkC out =>
-          case parsed.positionals of
-            [] => mergeFail 2 mergeUsage
-            paths => mergeTraces out paths
-
--- | 内部：读 `--out`（空串 = 用法错误）。
-outOf : Parsed -> Check (Maybe String)
-outOf parsed =
-  case flagValue parsed "out" of
-    Nothing => OkC Nothing
-    Just text =>
-      if text == "" then err "`--out` requires a non-empty file path" else OkC (Just text)
-
--- | 内部：打印 `error: ...` 并返回给定退出码。
-mergeFail : Member nConsole ConsoleOp r => Int -> String -> Eff r Int
-mergeFail code e =
-  do
-    _ <- consolePrint "error: ${e}\n"
-    pure code
 
 -- ---------------------------------------------------------------
 -- 读入 + 排序
@@ -87,16 +44,6 @@ export record MergeMember(..) where
   memberTrace : ObsTrace
   -- | 排序键：元数据 `args.t0`，缺失时取首个带 `ts` 的事件，再缺为 0。
   memberT0 : Int
-
--- | 内部：逐份读入、按 `t0` 排序后产出；任一文件失败即停（错误带路径前缀，不静默跳过
--- 坏 trace）。
-mergeTraces : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => Maybe String -> List String -> Eff r Int
-mergeTraces out paths =
-  do
-    membersR <- readMembers paths []
-    case membersR of
-      ErrC e => mergeFail 2 (diagText e)
-      OkC members => emitMerged out (sortMembers members)
 
 -- | 内部：递归读入成员；空 trace 文件、读盘失败都记为该路径的错误。
 readMembers : Member nFs FsOp r => List String -> List MergeMember -> Eff r (Check (List MergeMember))
@@ -137,23 +84,6 @@ memberLe a b = a.memberT0 <= b.memberT0
 -- ---------------------------------------------------------------
 -- 产出
 -- ---------------------------------------------------------------
--- | 内部：`--out` 省略则整份内容打到 stdout；否则建父目录、写文件，并打印写入路径与
--- 成员条数。
-emitMerged : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => Maybe String -> List MergeMember -> Eff r Int
-emitMerged out members =
-  let
-    content = mergedText members
-  in case out of
-    Nothing =>
-      do
-        _ <- consolePrint content
-        pure 0
-    Just path =>
-      do
-        _ <- ensureDirPath (parentOf path)
-        _ <- fsWriteFile path content
-        _ <- consolePrint "wrote ${path} (${strFromInt (length members)} trace(s))\n"
-        pure 0
 
 -- | 合并文本（纯；键序固定、无时间戳、无绝对路径 ⇒ 同一组输入逐字节一致）。
 export mergedText : List MergeMember -> String
@@ -300,14 +230,3 @@ zipIndicesGo (m :: rest) index acc = zipIndicesGo rest (index + 1) ((index, m) :
 -- | 内部：事件行渲染（丢弃行号）。
 renderRowLine : (Int, ObsEvent) -> String
 renderRowLine row = renderEventLine (secondOf row)
-
--- ---------------------------------------------------------------
--- golden（`_scratch/t/`，不提交）
---
--- `b.jsonl` = `_scratch/r2/vuna-6.jsonl` 的副本（pid 6→9、t0 +1000）：
---   `merge a b --out m.jsonl` 的首行是 a 的元数据（逐字），第 2/3 行是两条
---   `{"ph":"i","ts":0,...,"name":"vuna.mark.merge-member",...}` 成员行（t0 升序），
---   随后 a 的 4 个事件（不加 member）与 b 的 4 个事件（`args` 里多 `"member":"vuna"`），
---   `obs validate m.jsonl` 通过（0 error）；两次 merge md5 相同；
---   `--out` 省略时整份内容打到 stdout；空 trace 文件 = error + 退出码 2。
--- ---------------------------------------------------------------
