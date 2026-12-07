@@ -177,7 +177,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    入口加载现在自动并入本包 `[export].modules`，漏写入口 import 不再产生 `iface-skip`。
    注：`build` 不走这条 lib 补做路径，读数不变（`pack . --no-compile` 仍 ~41 s）。
 10. **workspace 成员一次全起 ⇒ 依赖包被重复精化（已修）**：`check .` 的成员子进程过去同时
-    spawn，`cli` 成员的 `depIfacesOf` 缺兄弟包（`vuna-http` 等）接口 ⇒ `cache-path=full`，
+    spawn，`cli` 成员的 `depIfacesOf` 缺兄弟包（`vuna-json` 等）接口 ⇒ `cache-path=full`，
     把 compiler 闭包又精化一遍（`bodies-done defs=10744` = compiler 7157 + cli 3587）。
     改为**按依赖分层**（同层并行、跨层等接口）：同一份源码 `check .` 冷跑 A/B
     （同窗口交替、空 store）**CPU 40.1–42.4 s → 20.1–20.7 s（-51%）**，冷 wall **16.6–17.6 s →

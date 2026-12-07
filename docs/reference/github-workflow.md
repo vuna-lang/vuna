@@ -114,9 +114,8 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 ### pkg（工作区包归属）
 
 对应 `vuna.toml` 的成员包：`pkg:compiler`、`pkg:compiler-base`、`pkg:ir`、
-`pkg:target-ocaml`、`pkg:target-native`、`pkg:target-wasm`、`pkg:plugin-web`、
-`pkg:dev`、`pkg:base`、`pkg:plugin-kit`、`pkg:toolchain`、`pkg:cli`、`pkg:http`、
-`pkg:web`、`pkg:web-cli`、`pkg:obs`。
+`pkg:target-ocaml`、`pkg:target-native`、`pkg:target-wasm`、
+`pkg:dev`、`pkg:base`、`pkg:plugin-kit`、`pkg:toolchain`、`pkg:cli`、`pkg:obs`。
 
 `pkg:*` 表示“改到了哪个包”，由路径自动派生；主要用于筛选、归属和 fallback。
 一个 PR 可以有多个 `pkg:*`。关联 issue 的 `pkg:*` 不会复制到 PR。
@@ -127,7 +126,7 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 兜底）、`compiler-frontend-syntax`（Parser / Lexer / Ast / Cst）、
 `compiler-frontend-load`（Packages / manifest / TOML / 宏）、`compiler-core`、`ir`、
 `codegen-ocaml`、`codegen-native`、`codegen-wasm`、`base`、`runtime`、`toolchain`、
-`obs`、`editor`、`web`、`seed`、`tests`、`ci`、`docs`、`repo`。
+`obs`、`editor`、`seed`、`tests`、`ci`、`docs`、`repo`。
 
 `area:*` 优先决定 `gates` 要跑哪些检查；suite 侧映射到 `checks/registry.toml` 的
 `[plan.areas]`（只跑该影响面的夹具，完整覆盖由 nightly 的 `suite` 组兜底）。没有 area 时用
