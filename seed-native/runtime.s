@@ -4387,9 +4387,9 @@ vuna_static_vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt_1:
 vuna_static_vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs_lam39_1:
   .quad vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs_lam39
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam34_1
-vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam34_1:
-  .quad vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam34
+.globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam36_1
+vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam36_1:
+  .quad vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam36
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1_1
 vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1_1:
@@ -13935,8 +13935,12 @@ rt_d_child_entry:
   mov rcx, [rsp+16]
   mov qword ptr [rcx+80], 2
   mov rcx, [rsp+16]
+  mov rdx, [rcx+176]
+  test rdx, rdx
+  jnz .Ldc_plain
   cmp qword ptr [rcx+104], 0
   jne .Ldc_snapshot
+  .Ldc_plain:
   mov rdi, [rip + rt_fiber_cur]
   mov rsi, [rcx+48]
   call rt_fiber_switch_tail
@@ -13959,7 +13963,7 @@ rt_d_handle:
   mov rcx, [rip + rt_fiber_cur]
   mov rcx, [rcx+48]
   mov qword ptr [rbp-64], rcx
-  mov rdi, 176
+  mov rdi, 184
   call rt_alloc
   mov qword ptr [rbp-56], rax
   mov rcx, [rbp-16]
@@ -13984,6 +13988,7 @@ rt_d_handle:
   mov qword ptr [rax+80], rcx
   mov qword ptr [rax+88], rcx
   mov qword ptr [rax+168], rcx
+  mov qword ptr [rax+176], rcx
   mov qword ptr [rax+104], rcx
   mov qword ptr [rax+112], rcx
   mov qword ptr [rax+120], rcx
@@ -14116,8 +14121,12 @@ rt_d_perform:
   mov rdi, rax
   call rt_write_barrier
   mov rax, [rbp-40]
+  mov rcx, [rax+176]
+  test rcx, rcx
+  jnz .Ldp_plain
   cmp qword ptr [rax+104], 0
   jne .Ldp_snapshot
+  .Ldp_plain:
   mov rdi, [rip + rt_fiber_cur]
   mov rsi, [rax+48]
   call rt_fiber_switch
