@@ -279,8 +279,6 @@ collectSigsInto banned builtinBanned paramKinds seen acc (d :: rest) =
     -- axiom 与签名同一套类型检查/量化；区别只在 `checkAllDefined` 不要求它有体。
     DAxiom name ty sp =>
       collectSigOne banned builtinBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
-    DExtern name _cName ty sp =>
-      collectSigOne banned builtinBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
     -- 无签名的 `def`：名字同样不能与 prelude / intrinsic 相撞（匿名入口是裸名；
     -- 模块与包入口已 mangle，不会命中）。
     DFun name _pats _body sp =>
@@ -324,7 +322,6 @@ collectDataDecls (d :: rest) acc =
     DRecord _dname _params _fields _derivings _viaField _lin sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
     DAxiom _ _ _ => collectDataDecls rest acc
-    DExtern _ _ _ _ => collectDataDecls rest acc
     DSig _ _ _ _ => collectDataDecls rest acc
     DFun _ _ _ _ => collectDataDecls rest acc
     DClass _ _ _ _ _ => collectDataDecls rest acc
@@ -339,7 +336,6 @@ dataNamesOf (d :: rest) =
       dname :: dataNamesOf rest
     DRecord dname _params _fields _derivings _viaField _lin _sp => dname :: dataNamesOf rest
     DAxiom _ _ _ => dataNamesOf rest
-    DExtern _ _ _ _ => dataNamesOf rest
     DSig _ _ _ _ => dataNamesOf rest
     DFun _ _ _ _ => dataNamesOf rest
     DClass _ _ _ _ _ => dataNamesOf rest

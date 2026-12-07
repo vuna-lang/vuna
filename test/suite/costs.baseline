@@ -856,7 +856,6 @@ compiler/steps_native/118_derived_bool_literal	295
 compiler/steps_native/119_pkg_state	5874
 compiler/steps_native/14b_binary_fingerprint	527
 compiler/steps_native/34a_repr	1222
-compiler/steps_native/34b_ffi	881
 compiler/steps_native/34c_dt_pkg	1233
 compiler/steps_native/34d_build_split	1603
 compiler/steps_native/44c2_codegen_parity	1864

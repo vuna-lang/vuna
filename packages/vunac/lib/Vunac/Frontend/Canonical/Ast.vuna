@@ -172,6 +172,8 @@ exprTags = allValues
 data DeclTag : Type where
   DeclTagData : DeclTag
   DeclTagAxiom : DeclTag
+  -- 保留的 wire tag：`extern` 已从语言删除，但编号不复用——
+  -- 已提交的内建 `Core` 状态与包状态按声明序编码，复用编号会让旧载荷静默错位。
   DeclTagExtern : DeclTag
   DeclTagSig : DeclTag
   DeclTagFun : DeclTag
@@ -479,8 +481,6 @@ encDecl (DData name params kind ctors derivings viaField dataKind style lin _) a
     DeclTagData
     (encStr name (encStrList params (encExpr kind (encCtorList ctors (encStrList derivings (encBool viaField (encDataKind dataKind (encDataStyle style (encBool lin acc)))))))))
 encDecl (DAxiom name ty _) acc = encTagAt declTags DeclTagAxiom (encStr name (encExpr ty acc))
-encDecl (DExtern name cName ty _) acc =
-  encTagAt declTags DeclTagExtern (encStr name (encStr cName (encExpr ty acc)))
 encDecl (DSig name ctx ty _) acc =
   encTagAt declTags DeclTagSig (encStr name (encExprList ctx (encExpr ty acc)))
 encDecl (DFun name pats body _) acc =
@@ -712,7 +712,8 @@ decDecl fuel bytes =
             Nothing => Nothing
             Just DeclTagData => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => thenPair (decList decCtor (fuel - 1) b4) (\v4, b5 => thenPair (decList decStr (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decDataKind (fuel - 1) b7) (\v7, b8 => thenPair (decDataStyle (fuel - 1) b8) (\v8, b9 => thenPair (decBool (fuel - 1) b9) (\v9, b10 => Just (DData v1 v2 v3 v4 v5 v6 v7 v8 v9 noNodeRef, b10))))))))))
             Just DeclTagAxiom => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (DAxiom v1 v2 noNodeRef, b3)))
-            Just DeclTagExtern => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decStr (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DExtern v1 v2 v3 noNodeRef, b4))))
+            -- 保留的 wire tag：extern 已删除，旧载荷里出现即视为损坏。
+            Just DeclTagExtern => Nothing
             Just DeclTagSig => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExprList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DSig v1 v2 v3 noNodeRef, b4))))
             Just DeclTagFun => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decPatList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DFun v1 v2 v3 noNodeRef, b4))))
             Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => Just (DRecord v1 v2 v3 v4 v5 v6 noNodeRef, b7)))))))

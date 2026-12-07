@@ -100,8 +100,6 @@ record PkgTestCache where
   pcContext : String
   -- | 本包与依赖包 `vuna.toml` 的内容摘要（依赖 / test-dependencies / layers 等）。
   pcManifest : String
-  -- | `ffi/*.c` 的内容摘要（codegen 会把它们链接进产物）。
-  pcFfi : String
   -- | 文件级过滤（`--filter` / `--only`），转发给 typed wrapper 收缩 inner case。
   pcFilters : List String
   -- | inner case 过滤（`--case`）。
@@ -352,11 +350,10 @@ materializePackage opts pkg specs =
           clean <- ownCleanModulesWith ctx inputs.siClosure
           root <- cacheRoot opts pkg
           fp <- compilerFingerprintEff
-          ffi <- ffiKey (packageDir pkg)
           manifestKey <- manifestKey ctx
           let
             ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-            cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey ffi opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips
+            cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips
             cases = map (\s => caseOf cache ctx inputs clean s) specs
           in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
 
@@ -400,31 +397,6 @@ manifestDeps (pkg :: rest) =
     here <- manifestPart (Just pkg)
     more <- manifestDeps rest
     pure (here :: more)
-
--- | 内部：`ffi/*.c` 的内容摘要（与 codegen 复制进产物的文件同一集合）。
-ffiKey : Member nFs FsOp r => String -> Eff r String
-ffiKey dir =
-  do
-    let ffiDir = "${dir}/ffi"
-    exists <- fsFileExists ffiDir
-    isDir <- if exists then fsIsDirectory ffiDir else pure False
-    if not (exists && isDir) then
-      pure ""
-    else
-      do
-        names <- fsReadDir ffiDir
-        let cs = sortBy (\a, b => a <= b) (filter (\n => endsWith ".c" n) names)
-        parts <- ffiParts ffiDir cs
-        pure (join "\n" parts)
-
--- | 内部：逐个读 `ffi/*.c` 并折叠摘要。
-ffiParts : Member nFs FsOp r => String -> List String -> Eff r (List String)
-ffiParts _ [] = pure []
-ffiParts dir (name :: rest) =
-  do
-    raw <- fsReadFile "${dir}/${name}"
-    more <- ffiParts dir rest
-    pure ("${name}|${strFromInt (hashTextStrong raw)}" :: more)
 
 -- | 内部：spec → `Test.Case`。
 caseOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> PkgTestSpec -> TCase.Case
@@ -484,7 +456,7 @@ typedCacheKey cache inputs spec wrapper =
       keyText =
         join
           "|"
-          [buildCacheSchema, "typed", cache.pcContext, cache.pcManifest, spec.specId, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, cache.pcFfi, closureText]
+          [buildCacheSchema, "typed", cache.pcContext, cache.pcManifest, spec.specId, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
     pure (strFromInt (hashTextStrong keyText))
 
 -- | 内部：typed wrapper 运行时的环境前缀（运行目录 + 选择条件都在这里注入）。

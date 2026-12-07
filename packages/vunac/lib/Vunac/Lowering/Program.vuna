@@ -1563,64 +1563,24 @@ initGuardOf env True name body = False
 initGuardOf env False name body =
   if env.lwUnit == "Main" && name == "main" && runtimeArityIn body == 0 then True else False
 
--- 单个运行时定义 → `IrDef`（extern 走 `IrExternDef`）。
+-- 单个运行时定义 → `IrDef`。
 --
 -- fresh binder 编号是**单元内**全局递增的（整单元生成期累积，跨组也不重置），
 -- 所以 `LwSt` 必须跨定义顺序传递。
 lowerDef : LwEnv -> LwSt -> DtDef -> Check (IrDef, LwSt)
 lowerDef env st d =
-  case dtDefExtern d of
-    Just cName =>
-      case lowerExternTy (dtDefType d) of
+  case dtDefBody d of
+    Just body =>
+      let
+        defTy = Just (renderPiTy [] env.lwTyParams env.lwDataTbl 0 (eval [] (dtDefType d)))
+      in case lowerDefBodyTerm env st body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
-        OkC ty => OkC (IrExternDef (dtDefName d) ty cName (dtDefSpan d), st)
+        OkC (bodyIr, st2) =>
+          OkC
+            (IrDef (dtDefName d) (runtimeArityIn body) (factsDepsOf env (dtDefName d)) defTy bodyIr (recursiveValueAllowedIn body) (initGuardOf env False (dtDefName d) body) (dtDefSpan d), st2)
     Nothing =>
-      case dtDefBody d of
-        Just body =>
-          let
-            defTy = Just (renderPiTy [] env.lwTyParams env.lwDataTbl 0 (eval [] (dtDefType d)))
-          in case lowerDefBodyTerm env st body defTy of
-            ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
-            OkC (bodyIr, st2) =>
-              OkC
-                (IrDef (dtDefName d) (runtimeArityIn body) (factsDepsOf env (dtDefName d)) defTy bodyIr (recursiveValueAllowedIn body) (initGuardOf env False (dtDefName d) body) (dtDefSpan d), st2)
-        Nothing =>
-          ErrC
-            (withContext (dtDefSpan d) (dtDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))
-
--- extern 类型 → `IrTy`（判据：Int/String/Bool/Array 基本类型，
--- 显式 Pi 链；隐式参数与非基本类型是内部错）。
-lowerExternTy : Term -> Check IrTy
-lowerExternTy ty = externTyIr 64 0 (eval [] ty)
-
-externTyIr : Int -> Int -> Value -> Check IrTy
-externTyIr fuel lvl (VPi name implicit _ dom clo) =
-  if fuel <= 0 then
-    icInternal "extern type is too deep"
-  else if implicit then
-    icInternal "extern has an implicit parameter"
-  else
-    Vunac.Base.Check.bind
-      (externDomIr dom)
-      (\domIr => Vunac.Base.Check.bind (externTyIr (fuel - 1) (lvl + 1) (applyClosure clo (VNeutral (NVar name lvl [])))) (\resIr => OkC (IrTyFun domIr resIr)))
-externTyIr fuel lvl v = if fuel <= 0 then icInternal "extern type is too deep" else externDomIr v
-
-externDomIr : Value -> Check IrTy
-externDomIr (VNeutral (NGlobal "Array" [elem])) =
-  Vunac.Base.Check.bind (externBasicIr elem) (\e => OkC (IrTyArray e))
-externDomIr (VNeutral (NGlobal "Array" _)) = icInternal "extern Array needs one type argument"
-externDomIr v = externBasicIr v
-
-externBasicIr : Value -> Check IrTy
-externBasicIr (VNeutral (NGlobal g args)) =
-  if isFfiScalarName g then
-    case reprTyIr g of
-      Just t => OkC t
-      Nothing => icInternal "extern type has no runtime representation: ${g}"
-  else
-    icInternal "extern type is not basic: ${g}"
-externBasicIr (VNeutral _) = icInternal "extern type is not a global type"
-externBasicIr _ = icInternal "extern type is not basic"
+      ErrC
+        (withContext (dtDefSpan d) (dtDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))
 
 lowerDefs : LwEnv -> LwSt -> List DtDef -> Check (List IrDef, LwSt)
 lowerDefs env st [] = OkC ([], st)

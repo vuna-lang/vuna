@@ -212,7 +212,6 @@ declSigText decls (DRecord name params fields derivings viaField lin sp) =
 declSigText decls (DClass name params supers methods sp) =
   "class ${classCtxText supers}${name}${classParamSuffix params}"
 declSigText decls (DAxiom name ty sp) = "${name} : ${renderType ty}"
-declSigText decls (DExtern name cName ty sp) = "${name} : ${renderType ty}"
 declSigText decls (DSig name ctx ty sp) = "${name} : ${renderTypeInCtx ctx ty}"
 declSigText decls (DFun name pats body sp) =
   case signatureOf name decls of
@@ -271,18 +270,6 @@ symbolsOfDecl sMod decls table d =
           name
           "axiom"
           "axiom ${name} : ${renderType ty}"
-          (renderType ty)
-          (docForDecl table name)
-          line
-          col
-      ]
-    DExtern name _cName ty _sp =>
-      [
-        Sym
-          sMod
-          name
-          "extern"
-          "extern ${name} : ${renderType ty}"
           (renderType ty)
           (docForDecl table name)
           line
@@ -382,7 +369,6 @@ refsInDecl : String -> Decl -> List Ref -> List Ref
 refsInDecl sMod (DFun name pats body sp) acc = refsInExprGo sMod body acc
 refsInDecl sMod (DSig name ctx ty sp) acc = refsInExprGo sMod ty (refsInExprs sMod ctx acc)
 refsInDecl sMod (DAxiom name ty sp) acc = refsInExprGo sMod ty acc
-refsInDecl sMod (DExtern cname name ty sp) acc = refsInExprGo sMod ty acc
 refsInDecl sMod (DData name params kind ctors derivings viaField dataKind style lin sp) acc =
   refsInCtors sMod ctors (refsInExprGo sMod kind acc)
 refsInDecl sMod (DRecord name params fields derivings viaField lin sp) acc =

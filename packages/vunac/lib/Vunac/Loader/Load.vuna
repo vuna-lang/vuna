@@ -183,7 +183,6 @@ findOwnData name (d :: rest) =
     DClass tname _params _supers methods _sp =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
     DAxiom _ _ _ => findOwnData name rest
-    DExtern _ _ _ _ => findOwnData name rest
     DSig _ _ _ _ => findOwnData name rest
     DFun _ _ _ _ => findOwnData name rest
     DInstance _ _ _ _ => findOwnData name rest
@@ -195,7 +194,6 @@ findOwnFn name (d :: rest) =
     DFun n _pats _body _sp => if n == name then Just name else findOwnFn name rest
     DSig n _ctx _ty _sp => if n == name then Just name else findOwnFn name rest
     DAxiom n _ty _sp => if n == name then Just name else findOwnFn name rest
-    DExtern n _c _ty _sp => if n == name then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
     DData _ _ _ _ _ _ _ _ _ _ => findOwnFn name rest
     DRecord _ _ _ _ _ _ _ => findOwnFn name rest
@@ -249,7 +247,6 @@ findOwnCtorNames name (d :: rest) =
         (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
         (findOwnCtorNames name rest)
     DAxiom _ _ _ => findOwnCtorNames name rest
-    DExtern _ _ _ _ => findOwnCtorNames name rest
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
     DInstance _ _ _ _ => findOwnCtorNames name rest
@@ -296,7 +293,6 @@ ownTypeEntries all prefix (d :: rest) name =
       else
         ownTypeEntries all prefix rest name
     DAxiom _ _ _ => ownTypeEntries all prefix rest name
-    DExtern _ _ _ _ => ownTypeEntries all prefix rest name
     DSig _ _ _ _ => ownTypeEntries all prefix rest name
     DFun _ _ _ _ => ownTypeEntries all prefix rest name
     DInstance _ _ _ _ => ownTypeEntries all prefix rest name
@@ -413,7 +409,6 @@ ownCtorEntriesNamed prefix name (d :: rest) =
         (ownCtorEntries prefix tname (map classMethodName (filter (\m => classMethodName m == name) methods)))
         (ownCtorEntriesNamed prefix name rest)
     DAxiom _ _ _ => ownCtorEntriesNamed prefix name rest
-    DExtern _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
@@ -1625,7 +1620,7 @@ anyNameSuffixIn _ [] = False
 anyNameSuffixIn suffix (n :: rest) =
   if n == suffix || endsWith ("." ++ suffix) n then True else anyNameSuffixIn suffix rest
 
--- | 声明引入的名字（定义 / 签名 / axiom / extern / data / record / class 方法）。
+-- | 声明引入的名字（定义 / 签名 / axiom / data / record / class 方法）。
 definedNamesOf : List Decl -> List String
 definedNamesOf [] = []
 definedNamesOf (d :: rest) = append (definedNamesOfDecl d) (definedNamesOf rest)
@@ -1638,7 +1633,6 @@ definedNamesOfDecl (DClass tname params supers methods sp) = tname :: classMetho
 definedNamesOfDecl (DInstance ctxE head methods sp) = []
 definedNamesOfDecl (DSig name ctx ty sp) = [name]
 definedNamesOfDecl (DAxiom name ty sp) = [name]
-definedNamesOfDecl (DExtern name cName ty sp) = [name]
 definedNamesOfDecl (DFun name pats body sp) = [name]
 
 classMethodNames : List ClassMethod -> List String

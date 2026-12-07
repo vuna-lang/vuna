@@ -557,7 +557,7 @@ wasm 删掉 wat 机器后连纯程序也小了 ~4%。上表 native 两列是「�
 用例按机制归到 `bench/programs/t<N>/`，清单与新增规则见
 [`bench/programs/TIERS.md`](../../bench/programs/TIERS.md)。tier 是累积的：诊断从 T0 往上走，
 **第一个不达标的 tier 就是问题所在**。T4–T12 的机制覆盖与目标矩阵见
-[`bench/programs/TIERS.md`](../../bench/programs/TIERS.md)；深栈 / 线程 / Fs / FFI 的
+[`bench/programs/TIERS.md`](../../bench/programs/TIERS.md)；深栈 / 线程 / Fs 的
 target 例外在 sidecar 里显式登记，不再用 wasm 静默 `run_ok=false` 代替。三端同窗口：`vuna`（native）、`vuna_ocaml`
 （vuna 源码走 OCaml 后端）、`ml`（手写 OCaml）、`c`（手写 C，同形；N 从 argv 读）。
 
@@ -891,5 +891,4 @@ T10 覆盖 `Base.Container.Mut*`：`micro_mut_ref`（MutRef 读改写）、`mut_
 T12 覆盖宿主层：`host_clock`（Clock.Now）、`host_env`（Env.GetEnv）三端都跑；
 `fs_roundtrip` / `fs_cursor` 用 `${TMPDIR:-/tmp}` 下的临时文件，只开 `ocaml,native`
 （bench 的 wasm 宿主 preopen 当前工作目录，绝对 TMPDIR 路径在 preopen 外）；
-`ffi_arith` 用受限 `extern` + case 私有 `vuna.toml` / `ffi/*.c`，只开 `ocaml`。
-宿主 IO 的墙钟受 OS 调度影响，判定先看 CPU；FFI 的 C 对照是直接加法，比值含调用边界成本。
+宿主 IO 的墙钟受 OS 调度影响，判定先看 CPU。

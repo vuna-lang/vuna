@@ -120,7 +120,6 @@ declValueNames d =
     DSig name _ctx _ty _sp => [name]
     -- axiom 是无体的值命名空间条目（类型层使用；运行时使用由 Elab/Codegen 拒绝）。
     DAxiom name _ty _sp => [name]
-    DExtern name _cName _ty _sp => [name]
     DInstance _ctxE _head _methods _sp => []
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。
     DData _ _ _ _ _ _ _ _ _ _ => []
@@ -145,7 +144,6 @@ ctorCandsOf (d :: rest) =
     DRecord dname _params _fields _derivings _viaField _lin _sp =>
       (dname, dname) :: ctorCandsOf rest
     DAxiom _ _ _ => ctorCandsOf rest
-    DExtern _ _ _ _ => ctorCandsOf rest
     DSig _ _ _ _ => ctorCandsOf rest
     DFun _ _ _ _ => ctorCandsOf rest
     DClass _ _ _ _ _ => ctorCandsOf rest
@@ -391,7 +389,6 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
       else
         ctorTargetInDecls mname famTarget base rest
     DAxiom _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DExtern _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DClass _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
@@ -1553,10 +1550,6 @@ resolveDecl modules label prefix ns imports d =
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
         (\n => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 sp)))
-    DExtern name cName ty sp =>
-      Vunac.Base.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))
-        (\n => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DExtern n cName ty2 sp)))
     DFun name pats body sp =>
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName ns label prefix name))

@@ -416,10 +416,8 @@ nKids decls defs env (IrEffThunk _ _ _ _ prim) = nWalk decls defs env prim
 
 nWalkDefs : List IrTyDecl -> List IrDef -> List IrDef -> NWalk
 nWalkDefs decls defs [] = nEmptyWalk
-nWalkDefs decls defs (d :: rest) =
-  case d of
-    IrDef _ _ _ _ body _ _ _ => nAddWalk (nWalk decls defs [] body) (nWalkDefs decls defs rest)
-    IrExternDef _ _ _ _ => nWalkDefs decls defs rest
+nWalkDefs decls defs ((IrDef _ _ _ _ body _ _ _) :: rest) =
+  nAddWalk (nWalk decls defs [] body) (nWalkDefs decls defs rest)
 
 -- | binder（槽）与值位置的 kind 分布。缺类型的 binder 按绑定点推断。
 export nReprCounts : List IrTyDecl -> List IrDef -> NWalk

@@ -426,9 +426,7 @@ runtime 单元依赖为空，其余依赖只记实际引用到的单元，不是
 命令边界：`compile` 成功静默（不写 `build-meta.json`、不调 `ocamlopt`）；`build` 默认输出到
 `<PKG-DIR>/.output`（`--out DIR` 覆盖），codegen 后执行 `build.sh` 链接，`pack --no-compile`
 只产源码。workspace 根是多包时 `--out DIR` 落在 `DIR/<包名>`，最终二进制是
-`DIR/<包名>/bin/<包名>`（无 `--out` 时各成员仍写自己的 `<包目录>/.output`）。包根有
-`ffi/*.c` 时 `compileToDir` 会把 C 源复制到 `<OUTDIR>/ffi/` 并写进 `build.sh` 参与编译链接；
-没有 `ffi/` 的包产物不变。确定性、build meta 与增量语义见 [packages.md](packages.md) 的
+`DIR/<包名>/bin/<包名>`（无 `--out` 时各成员仍写自己的 `<包目录>/.output`）。确定性、build meta 与增量语义见 [packages.md](packages.md) 的
 「构建确定性与增量」。
 
 文件划分只由源码顺序与名字决定，不依赖时间 / 环境（确定性）；无法归属的 `DtDef` /

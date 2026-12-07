@@ -65,4 +65,3 @@ export data OTerm(..) : Type where
 -- | 一条顶层定义：值绑定（`name = body`）或受限 FFI（`external name : ty = "c"`）。
 export data ODef(..) : Type where
   ODValue : String -> OTerm -> ODef
-  ODExternal : String -> String -> String -> ODef

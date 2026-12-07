@@ -1013,12 +1013,6 @@ export cmpSpecializedTyNames : List String
 cmpSpecializedTyNames = [intTypeName, strTypeName, floatTypeName, boolTypeName]
 
 -- | 受限 FFI 允许的标量类型（`extern` 的参数 / 结果 / `Array` 元素）。
-export ffiScalarNames : List String
-ffiScalarNames = [intTypeName, strTypeName, boolTypeName]
-
--- | 该类型名是否是 FFI 允许的标量。
-export isFfiScalarName : String -> Bool
-isFfiScalarName name = memName name ffiScalarNames
 
 -- | 模板字符串插值的 class 的 canonical 名。编译器把 `${e}` 降级成对
 -- `interp` 方法投影的调用（`Loader.Resolve`），转换语义完全由 base 里的实例决定。

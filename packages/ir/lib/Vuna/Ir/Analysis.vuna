@@ -533,7 +533,7 @@ closeRefsByRefs fuel tbl keepDep work seen =
             Nothing => closeRefsByRefs (fuel - 1) tbl keepDep rest (HashMap.insert name True seen)
             Just d => closeRefsByRefs (fuel - 1) tbl keepDep (append (refsOfDef keepDep d) rest) (HashMap.insert name True seen)
 
--- | 一个运行时定义体的字符串字面量（extern / 无体定义为空）。
+-- | 一个运行时定义体的字符串字面量（无体定义为空）。
 export irStringsOfDef : IrDef -> List String
 irStringsOfDef d =
   case irDefBody d of

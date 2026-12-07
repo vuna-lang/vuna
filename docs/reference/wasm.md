@@ -7,7 +7,7 @@
 > `main : Eff r a` 与 handler（全部走显式效应机器 `@ir@m@*`：续延只返回 Control，见 [effect-machine.md](effect-machine.md)）；
 > WASI preview1 宿主层（fs / env / args / clock），能力上限是浏览器 WASI 可提供的子集。
 > 后端没有实现的运行时符号在 IR 校验阶段拒绝（`CG_RuntimeSymbolUnsupported`）；其余
-> 未实现的宿主操作在运行期显式失败（不伪造结果）；符号表外的原语（extern 等）在引用点拒绝。实现入口：`Vuna.Target.Wasm.{Model,Instr,Types,Runtime,Module,Render}`，
+> 未实现的宿主操作在运行期显式失败（不伪造结果）；符号表外的原语在引用点拒绝。实现入口：`Vuna.Target.Wasm.{Model,Instr,Types,Runtime,Module,Render}`，
 > 插件入口 `Vuna.Target.Wasm.Plugin.runPlugin`；编译器侧驱动是 `Vunac.Driver.Target`。
 
 ## 1. 产物与工具链
@@ -178,7 +178,6 @@ binder 全量拷进 `$env` 数组（与 native 同策略），闭包应用经 `$
 | Float | 支持 | `$float` struct + f64 指令；比较按 IEEE 语义；展示走 `Base.Data.Float.floatRender` |
 | Eff thunk / 可变单元 | 支持 | `Eff` 就是 thunk（`MkEff` 与 `case` 恒等展开，不分配）；`@vuna@Cell` 是长度 1 的 `$arr` |
 | Effect handlers | 支持 | 泛型 tag + `resume`/`suspend`；key/name 不匹配时转发外层；见 [effect-machine.md](effect-machine.md) |
-| extern / FFI | 拒绝 | `IrExternDef` 在生成期报 `WasmUnsupported` |
 
 - 入口：`main` 必须是零参值；`main : Eff r a` 支持——入口按 `irEntryHandlersOf`
   预装 base 内建效应的 `run*Host`（清单见 `Vunac.Base.Intrinsics.builtinEffects`），
@@ -427,7 +426,6 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 | `NetOp` | 不支持 | 构建期告警；raw socket 在 IR 校验阶段拒绝 |
 | `FsOp.Symlink` / `FsOp.FileMtime` / `FsOp.ReadFileRange` | 降级 | symlink 与 readFileRange trap；mtime 得 `Nothing` |
 | 网络宿主原语 | 不支持 | IR 校验阶段拒绝 |
-| extern / FFI | 不支持 | 生成期拒绝（exit 1） |
 
 入口行的能力检查在构建期给出：`vuna pack --target wasm -W` 显示
 `UN_TargetEffectUnavailable`，`--deny-warnings` 提升为失败（不留产物）。产物本身仍然
@@ -450,7 +448,7 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
   文本格式的多包 workspace `check` 若走这个路径同样失败。可行替代：
   `--error-format json`（机器格式走进程内顺序检查）或按包单独 `check <pkg-dir>`。
 - stdin（`readLine` / `readBytes`）在运行期 trap；网络（`@vuna@host@tryNet*`）在 IR 校验
-  阶段拒绝；extern / FFI 在生成期拒绝。
+  阶段拒绝。
 - `@vuna@host@tryReadFileRange` / `trySymlink` 这类未实现的宿主叶子是运行期 trap；base 的
   `FsOp` handler 走 `@vuna@host@try*`，其余叶子是可用路径（见 §5）。
 - wasm 的 `tryRemoveTree` 在 guest 侧递归：先 `path_unlink_file`（宿主用 `lstat`，符号链接

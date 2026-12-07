@@ -340,7 +340,6 @@ declHead d =
     DSig name _ _ _ => ["sig|${name}"]
     DFun name _ _ _ => ["fun|${name}"]
     DAxiom name _ _ => ["axiom|${name}"]
-    DExtern name cName _ _ => ["extern|${name}|${cName}"]
     DInstance _ _ _ _ => ["instance"]
     -- 上面八种就是 `Decl` 的全部形态；新增声明先让 `AstWalk.mapDeclWith` 编译失败。
     -- vuna-lint: disable-next-line closed-adt-catch-all

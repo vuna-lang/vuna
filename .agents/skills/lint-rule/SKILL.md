@@ -65,7 +65,7 @@ lint 属于 `packages/toolchain`（**不进 seed**）；改它不影响自举链
 三类入口，缺一就会漏报：
 
 1. **表达式位置**：`walkExprGo` / `walkAppList`（模板插值洞传 `allow=False`，不应报告）；
-2. **类型位置**：`walkTypeSyntax*`（签名、axiom/extern、data kind/构造子、record 字段、class
+2. **类型位置**：`walkTypeSyntax*`（签名、axiom、data kind/构造子、record 字段、class
    方法、instance 上下文/head/方法）；表达式与类型共用 `Expr` AST，但走不同遍历；
 3. **模式位置**：没有现成 walker，按需新增（`walkPairPat*` 是模板），挂到 6 处：
    `declFindings` 的 clause 头、`walkAlts`（case alt）、`walkBinds`（let）、`walkStmt` 的

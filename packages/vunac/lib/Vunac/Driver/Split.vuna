@@ -194,16 +194,14 @@ maxInt a b = if a > b then a else b
 -- 源文件按模块路径存放在子目录；脚本先在 `.vuna-build/` 里用单元名建立映射
 -- （根单元本来就是单元文件名，跳过），再在映射目录里编译/链接，因此调试信息与
 -- 回溯里的文件名仍是单元名（`B_dData_dList.ml`），不是模块路径。
--- cFiles 是包根 `ffi/*.c` 复制到 OUTDIR 后的相对路径（如 `ffi/add.c`），
--- 由 ocamlopt 编译成 .o 并参与链接；空列表时不编译任何 C 文件。
 -- 并行度由 `$JOBS` 决定（`VUNA_BUILD_JOBS` > `NIX_BUILD_CORES` > `nproc`）：
 --   * 干净构建（没有 .cmx，例如 Nix 构建 seed / stage1）**且 JOBS ≤ 1**：一次 ocamlopt
 --     调用，避免几十次进程启动（单核下分层并行的进程/I/O 开销反而更慢）；
 --   * 其余情况（干净 + 多核，或已有 .cmx 的增量）：按**内容哈希**（.ml/.mli + 直接依赖
 --     的 .cmx）逐单元编译，同层 `&` 并行 + 层间 `wait` 收尾。
 -- 单元表只写一份（`UNIT_TABLE`）：编译、stamp 与链接顺序都从它派生。
-export buildScript : List SplitFile -> List String -> String
-buildScript files cFiles =
+export buildScript : List SplitFile -> String
+buildScript files =
   let
     graph = splitGraph files
     paths = HashMap.fromList (map (\f => (stripMl (splitName f), splitPath f)) files)
@@ -227,7 +225,6 @@ outdir=\"\${OUT%/*}\"
 if [ -n \"$outdir\" ]; then mkdir -p \"$outdir\"; fi
 BUILD=\"$ORIG/.vuna-build\"
 mkdir -p \"$BUILD\"
-if [ -d ffi ]; then cp -R ffi \"$BUILD/\"; fi
 cd \"$BUILD\"
 FLAGS=\"-g -w -a+39 -warn-error +39\"
 JOBS=\${VUNA_BUILD_JOBS:-}
@@ -239,8 +236,6 @@ if [ -z \"$JOBS\" ]; then
     *) JOBS=$NIX_BUILD_CORES ;;
   esac
 fi
-C_MODULES=\"${spaceJoin cFiles}\"
-C_OBJS=\"\"
 hash_of() {
   for f in \"$@\"; do
     if [ -f \"$f\" ]; then cat \"$f\"; else printf '%s' '-'; fi
@@ -313,23 +308,20 @@ each_unit materialize
 # `unix.cmxa`——它的模块初始化在进程启动时值几百微秒。
 UNIX=\"\"
 if grep -q 'Unix\\.' Vuna_runtime.ml 2>/dev/null; then UNIX=\"unix.cmxa\"; fi
-if [ -n \"$C_MODULES\" ]; then
-  for c in $C_MODULES; do ocamlopt -I +unix -c \"$c\"; b=\${c##*/}; C_OBJS=\"$C_OBJS \${b%.c}.o\"; done
-fi
 clean=1
 each_unit clean
 if [ \"$clean\" -eq 1 ] && [ \"$JOBS\" -le 1 ]; then
   SOURCES=\"\"
   CMXS=\"\"
   each_unit source
-  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $SOURCES $C_OBJS
+  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $SOURCES
   each_unit stamps
   echo \"built $OUT\"
   exit 0
 fi
 CMXS=\"\"
 each_unit parallel
-ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $CMXS $C_OBJS
+ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $CMXS
 echo \"built $OUT\"
 """
 

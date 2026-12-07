@@ -48,11 +48,10 @@ encDtData (DtData name params ctors kind viaClasses lin isNewtype fields isRec) 
     name
     (encList encBinder params (encList encDtCtor ctors (encTerm kind (encList encStr viaClasses (encBool lin (encBool isNewtype (encList encDtFieldMeta fields (encBool isRec acc))))))))
 
--- | `DtDef`：三类定义（有体 / axiom / extern），tag 0/1/2；span 丢弃。
+-- | `DtDef`：有体定义 / axiom，tag 0/1；span 丢弃。
 export encDtDef : DtDef -> List String -> List String
 encDtDef (DtDef name ty body _) acc = encTag 0 (encStr name (encTerm ty (encTerm body acc)))
 encDtDef (DtAxiom name ty _) acc = encTag 1 (encStr name (encTerm ty acc))
-encDtDef (DtExtern name ty cName _) acc = encTag 2 (encStr name (encTerm ty (encStr cName acc)))
 
 -- | 定义表（iface 的 `cachedDefs`）：元素数 + 逐个编码。
 export encDtDefs : List DtDef -> List String -> List String
@@ -178,7 +177,7 @@ decDtData fuel bytes =
     (decStr (fuel - 1) bytes)
     (\name, b1 => thenPair (decList decBinder (fuel - 1) b1) (\params, b2 => thenPair (decList decDtCtor (fuel - 1) b2) (\ctors, b3 => thenPair (decTerm (fuel - 1) b3) (\kind, b4 => thenPair (decList decStr (fuel - 1) b4) (\viaClasses, b5 => thenPair (decBool (fuel - 1) b5) (\lin, b6 => thenPair (decBool (fuel - 1) b6) (\isNewtype, b7 => thenPair (decList decDtFieldMeta (fuel - 1) b7) (\fields, b8 => thenPair (decBool (fuel - 1) b8) (\isRec, b9 => Just (DtData name params ctors kind viaClasses lin isNewtype fields isRec, b9))))))))))
 
--- | 解析 `DtDef`（tag 0/1/2）。
+-- | 解析 `DtDef`（tag 0/1）。
 export decDtDef : Int -> Cur -> Maybe (DtDef, Cur)
 decDtDef fuel bytes =
   if fuel <= 0 then
@@ -189,7 +188,6 @@ decDtDef fuel bytes =
           case tag of
             0 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => Just (DtDef name ty body Nothing, b4))))
             1 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
-            2 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decStr (fuel - 1) b3) (\cName, b4 => Just (DtExtern name ty cName Nothing, b4))))
             _ => Nothing
       )
 

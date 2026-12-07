@@ -126,7 +126,6 @@ effCaseToLetAltM fuel m =
 export effCaseToLetDef : IrDef -> IrDef
 effCaseToLetDef (IrDef n ar deps sigTy body r g sp) =
   IrDef n ar deps sigTy (effCaseToLet (64 + 8 * irSize body) body) r g sp
-effCaseToLetDef d = d
 
 -- ---------------------------------------------------------------
 -- 位置标注剥离（非 OCaml 后端入口）

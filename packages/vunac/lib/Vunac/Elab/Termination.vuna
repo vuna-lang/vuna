@@ -431,7 +431,6 @@ dfunNames (d :: rest) =
     DInstance _ctx _head methods _sp => append (dfunNames methods) (dfunNames rest)
     DData _ _ _ _ _ _ _ _ _ _ => dfunNames rest
     DAxiom _ _ _ => dfunNames rest
-    DExtern _ _ _ _ => dfunNames rest
     DSig _ _ _ _ => dfunNames rest
     DRecord _ _ _ _ _ _ _ => dfunNames rest
     DClass _ _ _ _ _ => dfunNames rest

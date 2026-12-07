@@ -293,7 +293,6 @@ entryDeclIdentities [] = []
 entryDeclIdentities (d :: rest) =
   case d of
     DSig name _ctx _ty _sp => (False, name) :: entryDeclIdentities rest
-    DExtern name _cName _ty _sp => (False, name) :: entryDeclIdentities rest
     DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       (True, name) :: entryDeclIdentities rest
     DRecord name _params _fields _derivings _viaField _lin _sp =>

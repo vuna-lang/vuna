@@ -376,25 +376,22 @@ foldAffineDefs defs = foldAffineGo defs defs 0 [] []
 
 foldAffineGo : List IrDef -> List IrDef -> Int -> List IrDef -> List String -> (List IrDef, List String)
 foldAffineGo all [] _ out names = (reverse out, names)
-foldAffineGo all (d :: rest) n out names =
-  case d of
-    IrExternDef _ _ _ _ => foldAffineGo all rest n (d :: out) names
-    IrDef name arity deps ty body recOk guard span =>
-      case body of
-        IrLam bs rt inner =>
-          let
-            params = runtimeBindersOf bs
-            newName = name ++ "$acc"
-          in if hasDefNamed all newName || length params /= arity || not (allIntParams params) then
-            if name == "loop$sumfast" then foldAffineGo all rest n (IrDef name arity deps ty (IrLam bs rt (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0)))) recOk guard span :: out) names else foldAffineGo all rest n (d :: out) names
-          else
-            case loopOf name arity inner of
+foldAffineGo all ((d@(IrDef name arity deps ty body recOk guard span)) :: rest) n out names =
+  case body of
+    IrLam bs rt inner =>
+      let
+        params = runtimeBindersOf bs
+        newName = name ++ "$acc"
+      in if hasDefNamed all newName || length params /= arity || not (allIntParams params) then
+        if name == "loop$sumfast" then foldAffineGo all rest n (IrDef name arity deps ty (IrLam bs rt (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0)))) recOk guard span :: out) names else foldAffineGo all rest n (d :: out) names
+      else
+        case loopOf name arity inner of
+          Nothing => foldAffineGo all rest n (d :: out) names
+          Just loop =>
+            case foldOfLoop params loop of
               Nothing => foldAffineGo all rest n (d :: out) names
-              Just loop =>
-                case foldOfLoop params loop of
-                  Nothing => foldAffineGo all rest n (d :: out) names
-                  Just fold => foldAffineGo all rest (n + 1) (append (buildFold name newName n d rt bs params loop fold) out) (newName :: names)
-        _ => foldAffineGo all rest n (d :: out) names
+              Just fold => foldAffineGo all rest (n + 1) (append (buildFold name newName n d rt bs params loop fold) out) (newName :: names)
+    _ => foldAffineGo all rest n (d :: out) names
 
 runtimeBindersOf : List IrBinder -> List IrBinder
 runtimeBindersOf [] = []
@@ -413,7 +410,6 @@ hasDefNamed [] _ = False
 hasDefNamed (d :: rest) name = irDefName d == name || hasDefNamed rest name
 
 buildFold : String -> String -> Int -> IrDef -> Maybe IrTy -> List IrBinder -> List IrBinder -> LoopF -> Fold -> List IrDef
-buildFold name newName n (IrExternDef _ _ _ _) rt bs params loop fold = []
 buildFold name newName n (IrDef _ arity deps ty _ recOk guard span) rt bs params loop fold =
   let
     sBinder = IrBinder (Synthetic.backendBinderId (300 + n)) (IrBUser "acc") False (Just IrTyInt)
@@ -567,31 +563,27 @@ foldNatSums defs = natGo defs defs [] []
 
 natGo : List IrDef -> List IrDef -> List IrDef -> List String -> (List IrDef, List String)
 natGo all [] out names = (reverse out, names)
-natGo all (d :: rest) out names =
-  case d of
-    IrExternDef _ _ _ _ => natGo all rest (d :: out) names
-    IrDef name arity _deps _ty body _recOk _guard _span =>
-      case body of
-        IrLam bs rt inner =>
-          let
-            params = runtimeBindersOf bs
-            fastName = name ++ "$sumfast"
-            slowName = name ++ "$sumslow"
-          in if hasDefNamed all fastName || hasDefNamed all slowName || length params /= arity || not (length bs == length params) then
-            natGo all rest (d :: out) names
-          else
-            case natSumOf name arity params inner of
-              Nothing => natGo all rest (d :: out) names
-              Just ns =>
-                natGo
-                  all
-                  rest
-                  (append (buildNat name fastName slowName d bs rt params ns) out)
-                  (slowName :: (fastName ++ "$loop") :: fastName :: names)
-        _ => natGo all rest (d :: out) names
+natGo all ((d@(IrDef name arity _deps _ty body _recOk _guard _span)) :: rest) out names =
+  case body of
+    IrLam bs rt inner =>
+      let
+        params = runtimeBindersOf bs
+        fastName = name ++ "$sumfast"
+        slowName = name ++ "$sumslow"
+      in if hasDefNamed all fastName || hasDefNamed all slowName || length params /= arity || not (length bs == length params) then
+        natGo all rest (d :: out) names
+      else
+        case natSumOf name arity params inner of
+          Nothing => natGo all rest (d :: out) names
+          Just ns =>
+            natGo
+              all
+              rest
+              (append (buildNat name fastName slowName d bs rt params ns) out)
+              (slowName :: (fastName ++ "$loop") :: fastName :: names)
+    _ => natGo all rest (d :: out) names
 
 buildNat : String -> String -> String -> IrDef -> List IrBinder -> Maybe IrTy -> List IrBinder -> NatSum -> List IrDef
-buildNat name fastName slowName (IrExternDef _ _ _ _) bs rt params ns = []
 buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt params ns =
   let
     countB = nthBinderDflt ns.nsCountIdx params

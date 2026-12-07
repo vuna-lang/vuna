@@ -169,9 +169,6 @@ renderDeclBody mods env at (DData name params kind ctors derivings viaField data
 renderDeclBody mods env at (DAxiom name ty sp) =
   text
     (lookupText name mods.fdmPrefix ++ "axiom " ++ declNameText name ++ " : " ++ renderTypeExpr env at ty)
-renderDeclBody mods env at (DExtern name cName ty sp) =
-  text
-    (lookupText name mods.fdmPrefix ++ "extern ${name} ${strShow cName} : " ++ renderTypeExpr env at ty)
 renderDeclBody mods env at (DSig name ctx ty sp) =
   text
     (lookupText name mods.fdmPrefix ++ declNameText name ++ " : " ++ renderInstanceCtx env at ctx ++ renderTypeExpr env at ty)

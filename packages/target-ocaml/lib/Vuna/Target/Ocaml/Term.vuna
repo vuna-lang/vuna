@@ -3405,14 +3405,7 @@ genGroup st group =
   Vunac.Base.Check.bind (genGroupDefs st (irGroupDefs group)) (
       \p =>
         case p of
-          -- 单定义 + extern：`external` 前不能有 `let` 头；指令由 `renderDefOf` 自己写在前面。
-          (defs, st1) =>
-            case irGroupDefs group of
-              [d] =>
-                case irDefExtern d of
-                  Just _ => OkC (joinWith "\n" (map (\pd => renderDefOf (secondOf pd)) defs), st1)
-                  Nothing => OkC (bindGroupOf st1 group defs, st1)
-              _ => OkC (bindGroupOf st1 group defs, st1)
+          (defs, st1) => OkC (bindGroupOf st1 group defs, st1)
     )
 
 -- 分组装配：`#line` 指令在前（自成一行），`let` / `let rec` / `and` 关键字与绑定名
@@ -3489,27 +3482,23 @@ genGroupDefs st (d :: rest) =
 
 genDef : GenSt -> IrDef -> Check (ODef, GenSt)
 genDef st d =
-  case irDefExtern d of
-    Just (ty, cName) => OkC (ODExternal (valueName (irDefName d)) (irTyText st.gsQual ty) cName, st)
+  case irDefBody d of
     Nothing =>
-      case irDefBody d of
-        Nothing =>
-          ErrC
-            (withContext (irDefSpan d) (irDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))
-        Just body =>
-          Vunac.Base.Check.bind (genIr st body) (
-              \p =>
-                case p of
-                  (bodyTerm, st1) =>
-                    let
-                      guarded = if irDefInitGuard d then ORaw "(try ${renderTerm bodyTerm} with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2)" else bodyTerm
-                    in OkC (ODValue (valueName (irDefName d)) guarded, st1)
-            )
+      ErrC
+        (withContext (irDefSpan d) (irDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))
+    Just body =>
+      Vunac.Base.Check.bind (genIr st body) (
+          \p =>
+            case p of
+              (bodyTerm, st1) =>
+                let
+                  guarded = if irDefInitGuard d then ORaw "(try ${renderTerm bodyTerm} with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2)" else bodyTerm
+                in OkC (ODValue (valueName (irDefName d)) guarded, st1)
+        )
 
 -- 定义文本：值绑定 `name = body`；受限 FFI `external name : ty = "c"`。
 renderDefOf : ODef -> String
 renderDefOf (ODValue name body) = "${name} = ${renderTerm body}"
-renderDefOf (ODExternal name ty cName) = "external ${name} : ${ty} = ${ocamlString cName}"
 
 -- ---------------------------------------------------------------
 -- main 钩子
