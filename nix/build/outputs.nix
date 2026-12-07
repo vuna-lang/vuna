@@ -149,7 +149,6 @@ let
                 packages.vunac-ocaml-seed
                 packages.vuna-target-native
                 packages.vuna-target-wasm
-                packages.vuna-web-cli
               ]
               ++ extraPackages;
             shellHook = ''
@@ -160,7 +159,6 @@ let
               export VUNA_EXEC_PATH="${automation.execPath}"
               export VUNA_SEED="${packages.vunac-ocaml-seed}/bin/vunac-seed"
               export VUNA_TARGET_NATIVE="${packages.vuna-target-native}/bin"
-              export VUNA_WEB_CLI="${packages.vuna-web-cli}/bin/vuna-web-cli"
               export VUNA_BASE="$root/packages/base"
               export VUNA_OBS_PKG="$root/packages/obs"
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"

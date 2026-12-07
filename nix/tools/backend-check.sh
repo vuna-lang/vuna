@@ -420,8 +420,7 @@ corpus_roots() {
   printf '%s\n' \
     "$repo/packages/vunac/test/corpus" \
     "$repo/packages/base/test/corpus" \
-    "$repo/packages/cli/test/corpus" \
-    "$repo/packages/web-cli/test/corpus"
+    "$repo/packages/cli/test/corpus"
 }
 
 corpus_family() {

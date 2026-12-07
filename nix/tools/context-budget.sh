@@ -72,7 +72,6 @@ for f in $(for d in \
   packages/target-ocaml/lib/Vuna \
   packages/target-native/lib/Vuna \
   packages/target-wasm/lib/Vuna \
-  packages/plugin-web/lib/Vuna \
   packages/dev/lib/Vuna \
   packages/core/lib \
   packages/base/lib; do

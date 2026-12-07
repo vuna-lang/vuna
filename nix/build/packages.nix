@@ -5,7 +5,7 @@
 #   → vuna（面向最终用户的完整捆绑包；nix 生态与自动化不依赖它）
 #   编译器按宿主拆成 ocaml / native 两个派生；native 宿主由 ocaml 宿主 + native 插件编出。
 #   派生只依赖自己用到的后端插件：需要 native 的构建用 vunac-ocaml-with-native。
-#   vuna-web-cli / vuna-wasm-browser-smoke 按需构建；vuna-run-tests / vuna-bench /
+#   vuna-wasm-browser-smoke 按需构建；vuna-run-tests / vuna-bench /
 #   vuna-perf / vuna-artifacts / backend-check / vuna-native-conformance 是开发用包装
 #   （nix run .#vuna-run-tests / .#vuna-bench / .#vuna-perf / .#vuna-artifacts）。
 {
@@ -72,7 +72,6 @@ let
     "repl"
     "test"
     "dev"
-    "plugin-web"
     "target-native"
     "target-wasm"
   ];
@@ -129,8 +128,6 @@ let
 
   baseSrc = dirSrc "vuna-base-src" "packages/base";
   obsSrc = dirSrc "vuna-obs-src" "packages/obs";
-  httpSrc = dirSrc "vuna-http-src" "packages/http";
-  webSrc = dirSrc "vuna-web-src" "packages/web";
   seedSrc = dirSrc "vunac-ocaml-seed-src" "seed-ocaml";
   nativeSeedSrc = dirSrc "vunac-native-seed-src" "seed-native";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
@@ -398,15 +395,6 @@ let
     propagateStore = true;
   };
 
-  vuna-plugin-web = mkPlugin {
-    name = "vuna-plugin-web-${version}";
-    pkg = "vuna-plugin-web";
-    dir = "plugin-web";
-    deps = pkgDeps.plugin-web;
-    installAs = "vuna-web";
-    description = "vuna web application plugin";
-  };
-
   vuna-dev = mkPlugin {
     name = "vuna-dev-${version}";
     pkg = "vuna-dev";
@@ -423,7 +411,7 @@ let
     ];
   };
 
-  # 面向最终用户的完整捆绑包：入口 + 工具链 / web 插件 + 编译器 + 两个后端插件
+  # 面向最终用户的完整捆绑包：入口 + 工具链 + 编译器 + 两个后端插件
   # `vuna-dev` 是独立命令，不随产品安装。
   # + base / wasm-host / 身份文件。nix 生态与自动化不依赖它（用 `automationPlugins` 组合
   # CLI + `VUNA_EXEC_PATH`），只在用户安装 / 手工跑产品时使用。
@@ -449,7 +437,6 @@ let
         cp ${vuna-test}/bin/vuna-test "$out/bin/vuna-test"
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
-        cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
         cp ${vunac-seed}/bin/vunac "$out/bin/vunac"
         cp ${vunac-seed}/cache-tag "$out/cache-tag"
         cp -r ${baseSrc} "$out/base"
@@ -527,40 +514,12 @@ let
     inherit
       pkgs
       vunac-ocaml-seed
-      vuna-web-cli
       ;
     vuna-cli = vuna-cli;
     vuna-dev = vuna-dev;
     vunaExecPath = automationExecPath;
     # 与 checks 的 e2e 同一份 PATH：wasm-tools/cc/node 都在。
     tools = e2eTools;
-  };
-
-  # vuna-web 的编排工具（生态层，不进 seed）：把应用包接到 Web.Main 上，
-  # 复用同一个 seed 编译器构建产物；运行期需要 base / http / web 的源码做适配包依赖。
-  vuna-web-cli = mkStage {
-    name = "vuna-web-cli-${version}";
-    description = "vuna-web full-stack build orchestrator (server artifacts)";
-    mainProgram = "vuna-web-cli";
-    build = ''
-      mkdir -p "$out/bin"
-      cp -r ${srcFor "web-cli" pkgDeps.web-cli}/packages packages
-      chmod -R u+w packages
-      export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-      export VUNA_ELAB_FULL=1
-      mkdir -p "$VUNA_PKG_STATE"
-      # 复用 vuna-lib-web-cli 的包状态：base / http / web / compiler 的接口按地址命中，
-      # 这里只算 web-cli 自己的模块。
-      cp -a --reflink=auto --no-preserve=mode ${libPkgs.web-cli}/store/. "$VUNA_PKG_STATE/"
-      chmod -R u+w "$VUNA_PKG_STATE"
-      ${vunac-ocaml-seed}/bin/vunac-seed pack packages/web-cli --out "$TMPDIR/webcli"
-      cp "$TMPDIR/webcli/bin/vuna-web-cli" "$out/bin/vuna-web-cli"
-      cp -r ${baseSrc} "$out/base"
-      cp -r ${httpSrc} "$out/http"
-      cp -r ${webSrc} "$out/web"
-      # 内嵌编译器的工具链产物与插件同一口径：身份跟随构建它的 seed（产品编译器）。
-      cp ${vunac-ocaml-seed}/build-id "$out/build-id"
-    '';
   };
 
   # native 宿主编译器：由 `seed-native`（stage 0）把当前编译器源码编到 native。
@@ -676,7 +635,7 @@ let
       {
         nativeBuildInputs = [ vuna-cli ] ++ e2eTools ++ [ pkgs.playwright-driver.browsers-chromium ];
         VUNA = "${vuna-cli}/bin/vuna";
-        VUNA_EXEC_PATH = "${automationExecPath}:${vuna-plugin-web}/bin";
+        VUNA_EXEC_PATH = "${automationExecPath}";
         VUNA_WASM_RUNNER = "${wasmHostSrc}/run.mjs";
         VUNA_PLAYWRIGHT = "${pkgs.playwright}";
         PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers-chromium}";
@@ -868,8 +827,6 @@ let
       vuna-repl
       vuna-test
       vuna-dev
-      vuna-web-cli
-      vuna-plugin-web
       vunac-seed
       vunac-ocaml-with-native
       vuna-target-wasm
@@ -894,7 +851,6 @@ in
     vuna-dev
     vuna-target-native
     vuna-target-wasm
-    vuna-plugin-web
     vunac-ocaml-seed
     vunac-seed
     vunac-native-seed
@@ -909,7 +865,6 @@ in
     vuna-artifacts
     vuna-perf
     vuna-run-tests
-    vuna-web-cli
     vuna-wasm-browser-smoke
     backend-check
     vuna-native-conformance

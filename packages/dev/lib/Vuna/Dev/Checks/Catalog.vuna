@@ -52,7 +52,6 @@ knownNeeds =
     "exec-path",
     "wasm-runner",
     "seed",
-    "web-cli",
     "alt-native",
     "base",
     "obs-pkg",
@@ -66,7 +65,6 @@ needEnvName "vuna-dev" = "VUNA_DEV"
 needEnvName "exec-path" = "VUNA_EXEC_PATH"
 needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"
 needEnvName "seed" = "VUNA_SEED"
-needEnvName "web-cli" = "VUNA_WEB_CLI"
 needEnvName "alt-native" = "VUNA_ALT_NATIVE"
 needEnvName "base" = "VUNA_BASE"
 needEnvName "obs-pkg" = "VUNA_OBS_PKG"

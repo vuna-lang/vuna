@@ -82,13 +82,7 @@ pathExistsFile path = fsFileExists path
 -- ---------------------------------------------------------------
 -- | 内部：各包的 suite corpus 目录（相对仓库根）。
 corpusDirs : List String
-corpusDirs =
-  [
-    "packages/vunac/test/corpus",
-    "packages/base/test/corpus",
-    "packages/cli/test/corpus",
-    "packages/web-cli/test/corpus"
-  ]
+corpusDirs = ["packages/vunac/test/corpus", "packages/base/test/corpus", "packages/cli/test/corpus"]
 
 -- | 内部：`exampleOf` / `exampleIndex` 的候选目录，按查找优先级排列。
 exampleDirs : List String
