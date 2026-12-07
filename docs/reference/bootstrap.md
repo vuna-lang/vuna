@@ -59,9 +59,10 @@ Nix 侧的对应关系：`packages.vunac-ocaml-seed`、`packages.vunac-ocaml` �
 种子**必须**与当前源码保持一致：**任何改动 seed 闭包的 PR 都要在同一 PR 内轮换两个种子**
 （`seed-ocaml/` 与 `seed-native/`），不把 rotation 推到后续 PR。seed 闭包指
 `packages/vunac/`、`packages/base/`、`packages/compiler-base/`、`packages/ir/`、
-`packages/target-ocaml/` 的源码；`seed-native/` 还包含 `packages/target-native/` 的运行时。
-改动只有 target-native 时仍需跑两个 rotation，但 `seed-ocaml/` 的结果应与当前提交一致
-（无 diff，作为确认）。只改工具链（`packages/cli/`、`packages/toolkit/`、
+`packages/target-ocaml/` 的源码；`packages/vunac/app/Vuna/Target/Native/`（`Vuna.Target.Native.*`）
+也在闭包内，`seed-native/` 把它落成 `.s`。
+native 后端改动同时落在两个种子的闭包里，按同一 PR 轮换两者。
+只改工具链（`packages/cli/`、`packages/toolkit/`、
 `packages/{fmt,lint,lsp,repl,dev,test}/` 等）、文档或测试夹具时不轮换。
 
 `seed-selfhost` 的滞后报告仍只报告不失败（它守的是 `stage1 == stage2` 与「旧 seed 能编译当前
@@ -71,7 +72,7 @@ Nix 侧的对应关系：`packages.vunac-ocaml-seed`、`packages.vunac-ocaml` �
 轮换顺序与约束：
 
 - 先轮换 `seed-ocaml/`（`nix/seed/rotate.sh`），再轮换 `seed-native/`（`nix/seed/rotate-native.sh`）；
-  native rotation 用带 native 插件的 OCaml 宿主，见下面的「native 种子轮换流程」；
+  native rotation 用 OCaml 宿主（`vunac-ocaml`，native 后端已内建），见下面的「native 种子轮换流程」；
 - 如果新特性需要旧 seed 无法编译的新语法，先把特性实现成旧语法可编译的形式并轮换两个种子，
   再在同一 PR 内改用新语法（需要时再轮换一次）；不允许用「旧 seed 编译不了」作为跳过轮换的理由；
 - **旧 seed 编不动当前源码**时先修好这一点：`nix build .#vunac-ocaml` / `.#vunac-native`

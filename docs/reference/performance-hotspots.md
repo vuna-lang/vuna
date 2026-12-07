@@ -172,8 +172,9 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    compiler 的 `[export]`，但入口 `app/Main.vuna` 没 import ⇒ `iface-skip partial`（covered=118/120）
    ⇒ 每轮补一遍 lib check、包接口写不出去（依赖方只能回退全量）。冷 `check packages/vunac`
    **19.8 s → 10.8 s（-45%）**、`collectSigs-done` 2 → 1、`iface-write=118/118`；冷 `check .`
-   CPU **55.3 s → 39.3 s**（wall 22.8 s → 16.5 s）。处置：两个模块搬进 cli 包
-   （`Vuna.Dev.Ir.Dump` / `Vuna.Dev.Ir.Render`，seed 不变），门禁 `checks.vuna-single-pass`；
+   CPU **55.3 s → 39.3 s**（wall 22.8 s → 16.5 s）。处置：dump 入口在 cli 包
+   （`Vuna.Dev.Ir.Dump`），IR 文本渲染器是 `Vuna.Ir.Render`（`vuna-ir`，调试入口与
+   `vuna-dev` 共用），门禁 `checks.vuna-single-pass`；
    入口加载现在自动并入本包 `[export].modules`，漏写入口 import 不再产生 `iface-skip`。
    注：`build` 不走这条 lib 补做路径，读数不变（`pack . --no-compile` 仍 ~41 s）。
 10. **workspace 成员一次全起 ⇒ 依赖包被重复精化（已修）**：`check .` 的成员子进程过去同时
@@ -403,7 +404,7 @@ build 的整程序 lowering 分段（`lowerProgramOf`；整跑、互不重叠的
 `lowerDefs` **351 ms**（其中 `lowerDefBodyTerm` 307 ms / 412 MB）、`validateProgram` **210 ms**
 （`checkBinderTys` 160 ms）、SCC 分组 **151 ms** / 229 MB、`prepareProgram` 88 ms / 177 MB、
 `makeLwEnv` 48 ms、`tyDeclsOf` <10 ms。check 路径不装配 IR（gh#80），只跑 `prepareProgram`
-一次；`validateProgram` 只在后端插件路径（`lowerProgramCheckedOf`）与单单元 build
+一次；`validateProgram` 只在非 OCaml 后端路径（`lowerProgramCheckedOf`）与单单元 build
 （`lowerUnitCheckedFrom`）执行。
 
 同一口径的计数（`VUNA_OBS=2` 出 10^5 级、`VUNA_OBS=3` 出 `eval`）：
@@ -693,7 +694,7 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 - 位置在 `foldSlotRoundTrips` 之后：两访问的纯中转槽仍由后者折成一次寄存器搬运，
   本 pass 只吃「读写次数 ≥3」的剩余部分。
 
-确定性读数（同一份编译器源码，旧/新插件各编一遍 `compile packages/vunac --target native`）：
+确定性读数（同一份编译器源码，改动前后各编一遍 `compile packages/vunac --target native`）：
 
 | 量（生成的 `.s` 全集） | 改动前 | 改动后 |
 | --- | --- | --- |

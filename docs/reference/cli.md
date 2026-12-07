@@ -49,8 +49,11 @@
 | `vuna-test` | `test` | test |
 | `vunac` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
-| `vuna-target-native` | `target-native` | `--target native` 的后端：读 IR 编码、写 x86-64 汇编文件集 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
+
+`--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
+没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/vunac/app/Debug/NativeIr.vuna`
+（构建为 `vuna-native-ir`，见 [tooling.md](tooling.md) §6）。
 
 `vunac` 与自举 stage-1 是**同一个产物**：包的入口就是产品插件入口，nix 把它装成两个名字。
 
@@ -172,25 +175,25 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 - lint / fmt / doc：[lint.md](lint.md)、[api-docs.md](api-docs.md)、[tooling.md](tooling.md)
 - 测试与 suite：[testing.md](testing.md)
 - 观测：[observability.md](observability.md)
-### 后端插件协议（`vuna-target-*`）
+### 后端插件协议（`vuna-target-wasm`）
 
-编译器把 DT 检查 + Lowering 后的 IR 编码成字节（`Vuna.Ir.Codec.encodeProgram`），再以
-子进程调用后端：
+`--target native` 在编译器进程内完成，不走插件协议。wasm 仍是独立进程插件：编译器把
+DT 检查 + Lowering 后的 IR 编码成字节（`Vuna.Ir.Codec.encodeProgram`），再以子进程调用：
 
 ```console
-vuna-target-<t> --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
+vuna-target-wasm --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 ```
 
 - `--ir`：`Vuna.Ir.Codec` 的载荷；`--out`：输出目录；
 - `--diag`：诊断回传（`Vunac.Base.Diagnostic.Codec` 编码；错误与非阻塞告警都走它）；
-- `--files`：产物清单（每行一个相对路径，编译器据此生成 native 链接脚本）；
+- `--files`：产物清单（每行一个相对路径，编译器据此生成构建脚本）；
 - 退出码：`0` 成功（诊断可为 warning）、`2` 后端拒绝（诊断已写回）、`3` 载荷无效。
 
-发现规则与命令插件相同（`<exeDir>` → `$VUNA_EXEC_PATH`）：缺插件时 `--target <t>`
+发现规则与命令插件相同（`<exeDir>` → `$VUNA_EXEC_PATH`）：缺插件时 `--target wasm`
 报 `target backend plugin ... is not installed`，不静默回落到 OCaml。
 
-产物不缓存：每次 `compile` / `pack` 都启动插件，IR 只经临时文件传给子进程，不落对象库；
-插件写出的文件表与诊断直接消费。见 [cache.md](cache.md) 的域表。
+产物不缓存：每次 `compile` / `pack` 都重新跑 codegen，IR 只经临时文件传给 wasm 子进程，
+不落对象库；插件写出的文件表与诊断直接消费。见 [cache.md](cache.md) 的域表。
 
 插件调用有超时：默认 300s（`VUNA_PLUGIN_TIMEOUT` 覆盖，允许小数、`0` = 关闭；负数 / 非数字
 回落默认），驱动用 `timeout -s KILL` 包住插件进程；到点插件被杀、命令以「timed out after Ns」

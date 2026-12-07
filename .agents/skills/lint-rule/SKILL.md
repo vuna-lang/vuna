@@ -155,7 +155,7 @@ nix run .#vuna -- test packages/cli --only cli --filter 39_lint_cli
 #    test/ 这类被排除的目标时加 --no-config）
 nix run .#vuna -- lint --fix --select <rule> packages/base packages/compiler-base packages/ir \
   packages/target-ocaml packages/vunac
-nix run .#vuna -- lint --fix --select <rule> packages/toolchain packages/dev packages/target-native \
+nix run .#vuna -- lint --fix --select <rule> packages/toolchain packages/dev \
   packages/target-wasm packages/plugin-kit packages/cli
 nix run .#vuna -- lint --no-config --fix --select <rule> examples
 ```

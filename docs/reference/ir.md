@@ -144,7 +144,7 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
   SCC 分组吃它。
 - `IrGroup`：`irGroupIsRec` + 成员（SCC 序）。
 - `IrUnit`：类型声明 + 分组 + `hasListFamily` + `typeRefs` + 可选 `IrEntry`。
-- `IrProgram`：`IrShared` + 一个 `IrUnit`（整程序装配；`vuna-dev ir` 与后端插件路径）。
+- `IrProgram`：`IrShared` + 一个 `IrUnit`（整程序装配；`vuna-dev ir` 与非 OCaml 后端路径）。
 - `IrShared`：record 运行时字段表、canonical List 族、`usesFloat` / `usesTrace`（文本日志
   runtime）/ `usesObs`、定义位置行。它只承载**后端渲染要消费**的表示决策结果；构造子形状、去装箱
   集合、类型参数槽是 Lowering 内部的查表输入，不进 IR。
@@ -317,7 +317,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   或同组，线性扫描，不重跑 SCC）+ 入口引用的 `main` 存在 + 运行时符号已声明且 arity 一致
   （见上节）。`vuna check` 不跑（check 不装配 IR，见 `checkProgramCodegenOf`）。
   build 路径跑——split 经 `Lowering.Program.lowerUnitCheckedFrom` 逐单元一次（单元的定义
-  / 数据由归属桶直接给出），后端插件经 `lowerProgramCheckedOf` 整程序一次。
+  / 数据由归属桶直接给出），非 OCaml 后端经 `lowerProgramCheckedOf` 整程序一次。
 - **类型形状**：`checkDefTy` 校验 `IrDef` 的运行时签名；`checkNodeBinderTys` 校验 λ binder
   注解、`IrLam` 结果、`IrCast` 源/目标、`IrApp` 函数/结果、`IrCase` scrutinee/结果、
   `IrCtor` 类型实参与值实参个数、record/projection/update 结果类型
@@ -354,7 +354,8 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   `--after ir.tail.annotate` 与 `--after machine` 输出逐字节一致。
 - native / wasm 的中间步骤同样可见：`--after native.<pass>`（18 步）与
   `--after wasm.<pass>`（5 步）分别由 `Native.Module.buildDump` / `Wasm.Module.buildDump`
-  跑完整链后返回该步定义；`--only` 可混合三层。
+  跑完整链后返回该步定义；native 侧由 `vuna-dev` 转发给调试入口 `vuna-native-ir`（见
+  [tooling.md](tooling.md) §6）。`--only` 覆盖 `ir.*` / `wasm.*` / `native.*`；native 名字交给 `vuna-native-ir`，其余仍由 `vuna-dev` 进程内输出。
 - `vuna-dev ir dump --only ir.<pass>...` 是**dump 选择器，不是执行器**：整条机器链照常跑，
   只打印点名步骤之后的文本（可重复；与 `--after` 互斥，未知名字显式报 `unknown pass`）。
   链上每一步的输入形状由**前一步的输出**产生（`cpsMachineStages` 闭包捕获链前的 `defs`，
@@ -363,7 +364,7 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
   `directable` 分流都读前面步骤的结果）。
 
   单步本身的可观察性质只有**幂等**，且只在少数 pass 上有依据（门禁见
-  `packages/ir/test/Typed/Passes.vuna` 与 `packages/target-native/test/Typed/Inline.vuna`）：
+  `packages/ir/test/Typed/Passes.vuna` 与 `packages/vunac/test/Typed/Inline.vuna`）：
 
   | pass | 幂等 | 依据 |
   | --- | --- | --- |
@@ -441,7 +442,8 @@ wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。
 
 ## 跨进程编码（`Vuna.Ir.Codec`）
 
-后端插件是独立进程，IR 必须能落成字节再读回（协议见 [cli.md](cli.md)「后端插件协议」）：
+wasm 后端插件是独立进程，IR 必须能落成字节再读回（协议见 [cli.md](cli.md)「后端插件协议」）；
+native 已内建在编译器进程，不经过编码路径：
 
 - `encodeProgram : IrProgram -> String` / `decodeProgram : Int -> String -> Maybe IrProgram`
   （`encodeUnit` / `decodeUnit` 用于单单元载荷）；

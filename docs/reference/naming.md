@@ -16,7 +16,7 @@
 | `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` | `Vunac.Base.*` |
 | `packages/ir` | `vuna-ir` | `Vuna.Ir.*` | `Vuna.Ir.*` |
 | `packages/target-ocaml` | `vuna-target-ocaml` | `Vuna.Target.Ocaml.*` | `Vuna.Target.Ocaml.*` |
-| `packages/target-native` | `vuna-target-native` | `Vuna.Target.Native.*` | `Vuna.Target.Native.*` |
+| `packages/vunac/app/Vuna/Target/Native` | `vunac`（app 内，不进 `[export]`） | `Vuna.Target.Native.*` | `Vuna.Target.Native.*` |
 | `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` | `Vuna.Target.Wasm.*` |
 | `packages/cli` | `vuna` | `Vuna.Cli.*` | `Vuna.Cli.*`（入口独占） |
 | `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` | `Vuna.Toolchain.*` |

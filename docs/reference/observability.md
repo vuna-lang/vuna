@@ -116,7 +116,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   （名字解析：宏定义期处理 / fixity 重排 / 宏展开 / 入口声明 / 命名空间建表 / 逐模块名字解析 /
   未用 import 判定；逐模块四段同名按次聚合）与 `vuna.resolve.warn.names` / `.sources` /
   `.imports`（未用 import 判定内部的两次名字收集与逐 import 检查）；
-- `ph:"X"` 后端优化链：`vuna.pass.ir.*` / `native.*` / `wasm.*`（IR 5 步、native 16 次
+- `ph:"X"` 后端优化链：`vuna.pass.ir.*` / `native.*` / `wasm.*`（IR 5 步、native 18 次
   执行与 wasm 5 步逐步计时；同名多轮用 `native.inline` / `native.inline.again` 区分）。名字与顺序的唯一
   真源是 `Vuna.Ir.PassTable.allPassNames`；`Vuna.Dev.Obs.Types.vunaEventVocabulary` 把
   `passEventName` 并进词汇表，表外 `vuna.pass.*` 会被 `vuna-dev obs validate` 拒绝；
@@ -272,7 +272,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 ## 6.1 工具链自采样
 
 `vuna` 自己就是被观测程序：结构化 span 走 `VUNA_OBS`，CPU/内存采样由各入口（`packages/cli`、
-`toolchain`、`dev`、`compiler`、`target-native`、`target-wasm` 的 `app/Main.vuna`）在
+`toolchain`、`dev`、`compiler`、`target-wasm` 的 `app/Main.vuna`）在
 `VUNA_OBS_SAMPLE` 非空时调用 `obsSampleStart` / `obsSampleStop`（普通 `VUNA_OBS=1`
 不启动定时器）。所以可以直接 profile 工具链，包括 `vuna check/build` 拆出去的
 `vunac` 与后端插件子进程。`dev obs run --out` 会把整棵进程树的

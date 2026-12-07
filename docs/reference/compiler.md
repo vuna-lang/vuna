@@ -175,7 +175,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Target.Ocaml.Term` | IR → 后端模型（`OTerm` / `ODef`）+ DT 运行时模板（`bi_*`、`dtp_*`、宿主原语桥接）+ 定义位置表/异常报告器 + main 钩子模板；`IrRt` 的文本从 `Target.Ocaml.RuntimeSym` 查表；**不感知 Core** | `dtRuntime`、`dtRuntimeWith`、`dtObsRuntime`、`dtDefLocTable`、`genIr`、`genGroups`、`genEntryHook`、`lineDirectiveOf`（`#line` 注入） |
 | `Target.Ocaml.RuntimeSym` | **契约的 OCaml 实现**：符号 → OCaml 运行时表达式（`ocamlRtText`，按 `IrRtContractSym` 穷尽匹配）+ List 桥接 helper 名单 | `ocamlRtText`、`ocamlRtHelperNames` |
 | `Target.Ocaml.UnitGen` | `IrUnit` 装配：open 头 + 类型声明 + List 桥接 + 分组正文 + 直接依赖表 | `genUnitParts`、`genUnitText`、`unitPartsDeps` |
-| `Target.Native.*`（独立包 `vuna-target-native`） | native 插件：`IrProgram` → `NativeProgram` → x86-64 汇编文本；入口 `Plugin.runPlugin`，支持面 / ABI / GC 见 [native.md](native.md) | `Module.build`、`Render.renderModule` |
+| `Target.Native.*`（`packages/vunac/app/Vuna/Target/Native/`，随编译器进 TCB） | native 后端：`IrProgram` → `NativeProgram` → x86-64 汇编文本；`--target native` 在进程内调用 `Module.buildWith` + `Render.renderFiles`，支持面 / ABI / GC 见 [native.md](native.md) | `Module.buildWith`、`Render.renderFiles` |
 | `Target.Wasm.*`（独立包 `vuna-target-wasm`） | wasm 插件：`IrProgram` → `WasmModule` → WAT；入口 `Plugin.runPlugin`，WasmGC 表示 / 布局 / 能力上限见 [wasm.md](wasm.md) | `Module.build`、`Render.renderModule` |
 
 ### Driver（输出模型、facade、后端驱动、CLI）
@@ -191,7 +191,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Driver.Compile` | 编译入口：`PackageContext` 检查/编译、目录式 codegen、构建脚本执行；源码扫描的唯一实现是 `scanRootsEff ScanDigest|ScanImports`（`rootSources` 与 `closureModsEff` 都是它的投影；`ScanImports` 只解析模块头 + import 区取依赖边，不解析声明区；`ClosureMod.cmKey` 同时保留 build-meta 用的 63-bit 键）；包级 check 按固定路径读 `<包状态>/modules/<pkgKey>/<模块>.state` 的帧头（本包与依赖各自目录；依赖导出面缺件 ⇒ 回退全量），同树 build 由 `<pkg>/.output` 的 `build-meta.json` 判新鲜、显式 `--no-compile --out` 每次重跑 codegen；依赖模块状态按帧头逐模块探测（导出面缺件 ⇒ 递归构建依赖，仍缺才回退全量；模块顺序按内容键 / 模块名排序，不落盘），依赖身份由依赖根的源码闭包 + manifest 现场算；状态影子写、`VUNA_ELAB_FULL=1` 强制全量、`VUNA_IFACE_AUDIT=1` 双路径对拍；判据见 [cache.md](cache.md) | `checkPackage`、`compileToDir`、`depIfacesOf`、`buildMetaText`、`metaUpToDate` |
 | `Driver.Graph` | 查询图节点表：`GraphNode`（key = 输入地址、kind = 源摘要/模块状态/pass、deps、cost）与 `ifaceNodesOf` / `graphLayers` / `graphStats`。当前接模块状态 / 源摘要 / 优化 pass 节点（`ifaceGraphOf` / `passNodesOf`），闭包外依赖保留 `ext:` 哨兵；`planLayers` 按依赖层输出 `NodeHit` / `NodeRecompute`（`isHit` 由调用方给，图本身不做 I/O），`planSummary` 给命中/重算计数；有效性由模块状态的帧头回答。生产路径只接模块状态节点：pass 节点不执行、不落盘，IR pass 链仍走 `PassTable.passSpan` | `ifaceNodesOf`、`graphLayers`、`graphStats` |
 | `Driver.CompilerCli` | 编译器自己的 CLI（`vunac`）；含受限进程执行入口 `runIn`；workspace check/build 单元、`pack --package`、`version` | `runCompilerCli`、`compilerUsageLines`、`runIn` |
-| `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering，把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-<t>`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存，每次启动插件；不 import 任何后端实现 | `compileBackend`、`dispatch` |
+| `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering 后分派；native 在进程内跑（`dispatchNative`），wasm 把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-wasm`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存 | `compileBackend`、`dispatch` |
 
 `packages/vunac/vuna.toml` 的 `[export]` 列出全部 96 个模块（模块即公开面，没有内部模块；
 `seed-ocaml/` 闭包另含 `vuna-ir` / `vunac-base` / `vuna-target-ocaml`）；
@@ -243,7 +243,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
   `checkProgramCodegenOf`，不装配）——它是 **Core 的唯一消费者**；
 - `Target.Ocaml.UnitGen.genUnitParts` 把 `IrUnit` 装配成「open 头 + 类型 + 桥接 + 正文」；
   `Target.Ocaml.Term.genEntryHook` 渲染 main 钩子；native / wasm 走 `Driver.Target.compileBackend`
-  （IR 编码后交 `vuna-target-<t>` 插件进程）；
+  （native 在进程内 codegen；wasm 编码 IR 后交 `vuna-target-wasm` 插件进程）；
 - `Driver.SplitGen.generateDtSplitProgram` 按 loader 模块序与声明归属切成逐模块 `SplitFile`
   （每单元经 `Lowering.Program` 出 `IrUnit`；含直接依赖；**唯一输出模型**；`compile` 与 `build` 都走它）。
 

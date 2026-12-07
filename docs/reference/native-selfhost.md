@@ -23,10 +23,11 @@
 ## 2. 产物与平台前提
 
 - `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-native-seed`（stage 0，
-  来自 `seed-native/`）+ `vuna-target-native` 插件把 `packages/vunac` 编到 native，产出
-  `bin/vunac`；不再经过 ocaml 宿主编译器。它只装二进制与身份文件；需要同目录带 native 插件时用组装产物
-  `vunac-native-with-native`，多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的
-  wasm 侧）。`build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要。
+  来自 `seed-native/`）把 `packages/vunac` 编到 native，产出 `bin/vunac`；不再经过 ocaml
+  宿主编译器。`--target native` 在编译器进程内完成，产物只装二进制与身份文件；
+  `vunac-native-with-native` / `vunac-ocaml-with-native` 只是宿主别名（`vunac-native` /
+  `vunac-ocaml`），多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的 wasm 侧）。
+  `build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要。
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
   面向最终用户的 `vuna` 才按可执行文件相对布局安装 `base/`。
 - 平台是 x86-64 Linux（SysV AMD64），静态链接、无 libc。构建期只需要 `cc` / `as` / `ld`；
@@ -45,8 +46,8 @@
   codegen 的判据是**同机比值**而不是绝对秒数：`checks.vuna-native-codegen-budget` 在同一个
   driver 二进制下各跑一次 `--target native` / `--target ocaml`，比值 ≤3 才算通过。
   逐段构成用 `VUNA_OBS=1 vuna pack --no-compile --target native packages/vunac`
-  ＋ `vuna-dev obs summarize` 查看；插件的 pass 链也可以脱离整条编译命令单独重跑
-  （`VUNA_KEEP_PLUGIN_IR=1` 保留载荷后直接调 `vuna-target-native`）。
+  ＋ `vuna-dev obs summarize` 查看；native 的 pass 链也可以脱离整条编译命令单独重跑
+  （`vuna-native-ir --after native.<pass> packages/vunac`，见 [tooling.md](tooling.md) §6）。
 
 ## 3. 复现
 
@@ -79,22 +80,24 @@ VUNA_ALT_NATIVE=<out>/bin/vunac \
   bash nix/tools/backend-check.sh --compiler native --scope selfhost
 ```
 
-codegen（后端插件）的读数不必每次重建整条链：`VUNA_KEEP_PLUGIN_IR=1` 让编译器保留
-`<out>/.vuna-ir-<target>` 载荷，之后直接跑插件就能复现插件侧的全部耗时与产物：
+codegen 的读数不必每次重建整条链：`--target native` 在编译器进程内完成，
+`VUNA_OBS=1 vuna pack --no-compile --target native packages/vunac` 的
+`vuna.pass.native.*` 跨度就是每步耗时：
 
 ```console
-VUNA_KEEP_PLUGIN_IR=1 vuna pack --no-compile --target native packages/vunac --out OUT
-VUNA_OBS=1 vuna-target-native --ir OUT/.vuna-ir-native --out OUT2 --print
+VUNA_OBS=1 vuna pack --no-compile --target native packages/vunac --out OUT
 vuna-dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
 ```
 
-`VUNA_OBS=1` 下每条 `vuna.pass.native.*` 是一段：16 步变换之外，可达性收尾
+`VUNA_KEEP_PLUGIN_IR=1` 仍会把 `<out>/.vuna-ir-native` 载荷落盘；它是
+`checks.vuna-native-ir-stability` 的重放输入，不再有独立的插件进程消费它。
+
+`VUNA_OBS=1` 下每条 `vuna.pass.native.*` 是一段：18 步变换之外，可达性收尾
 （`native.reach`）、形参区间不动点（`native.params`）、作用域校验（`native.validate`）、
 代码发射（`native.emit`）与入口装配（`native.init`）各占一段，所以份额能闭合到墙钟。
 校验缺省只跑首末两步；`VUNA_STAGE_CHECK=all` 打开全量（每步之后都跑 scoped 校验）。
 CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编译器自身的 codegen 上
-全量比缺省只多约 2–3 % 墙钟（`vuna.pass.native.validate` 从 ~40 ms 涨到 ~230 ms，
-`VUNA_OBS=1` 下插件整段 6.11 s → 6.28 s；插件进程墙钟 8.69 s → 8.90 s），
+全量比缺省只多约 2–3 % 墙钟（`vuna.pass.native.validate` 从 ~40 ms 涨到 ~230 ms），
 换来每一步的形状回归都当场报出来。
 
 内存与回收形状用运行时的诊断开关观察（[native-runtime.md](native-runtime.md) §1.1）：
@@ -148,7 +151,6 @@ OCaml 二进制摘要见 `meta.native_sha256` / `meta.ocaml_sha256`）。
 | `toolkit` | 17016 | 5336 | 3.2× | 578 MB / 1.51 GB | 16 / 124 |
 | `cli` | 16510 | 5253 | 3.1× | 653 MB / 1.50 GB | 17 / 134 |
 | `compiler` | 14542 | 4552 | 3.2× | 518 MB / 1.12 GB | 14 / 110 |
-| `target-native` | 9549 | 2890 | 3.3× | 264 MB / 771 MB | 12 / 96 |
 | `target-wasm` | 4487 | 1590 | 2.8× | 136 MB / 430 MB | 12 / 97 |
 | `target-ocaml` | 3789 | 1314 | 2.9× | 108 MB / 367 MB | 12 / 91 |
 | `ir` | 3179 | 1098 | 2.9× | 68 MB / 351 MB | 10 / 81 |
@@ -158,7 +160,7 @@ OCaml 二进制摘要见 `meta.native_sha256` / `meta.ocaml_sha256`）。
 | `obs` | 1017 | 359 | 2.8× | 45 MB / 139 MB | 8 / 58 |
 | `base` | 880 | 308 | 2.9× | 33 MB / 110 MB | 7 / 53 |
 
-冷档比值集中在 **2.7–3.3×**，热档 **2.0–2.6×**：小包是固定成本（进程启动 + 解析 + 接口摘要）
+冷档比值集中在 **2.7–3.2×**，热档 **2.0–2.6×**：小包是固定成本（进程启动 + 解析 + 接口摘要）
 之比，大包是「同一份精化 + 同一份 codegen 检查」在 native 运行时上跑出来的比值。**指令质量
 不是主因**：生成程序基准里 native 的 CPU 中位比是 0.86、几何均值 1.06（[benchmarks.md](benchmarks.md) §1），
 差距在运行时——分配吞吐与 GC（§4.3）。

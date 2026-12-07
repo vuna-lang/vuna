@@ -165,8 +165,10 @@ vuna 的运行时报错与回栈标签来自 `dt_def_locs` 数据表和 `-g` 编
 ### 槽 kind 分布（GC 根集模型的输入）
 
 `nix run .#vuna-dev -- ir dump --after repr|repr-cps <带入口的包>` 用
-`Vuna.Target.Native.Repr` 把 binder 槽与值位置归到 ptr / static / scalar / unknown，
-未知按来源（类型变量 / opaque / 缺类型 / 未归类符号）与绑定位置（lam / let / alt）拆开；
+`Vuna.Target.Native.Repr` 把 binder 槽与值位置归到 ptr / static / scalar / unknown
+（`vuna-dev` 把 native / repr 视图转发给调试入口 `vuna-native-ir`，见
+[tooling.md](tooling.md) §6），未知按来源（类型变量 / opaque / 缺类型 / 未归类符号）与
+绑定位置（lam / let / alt）拆开；
 缺类型的 binder 按绑定点推断（`let` 的 scrutinee、`case` 构造子字段、Nat 分支）。
 `packages/vunac`（`self` 负载）的读数：
 
