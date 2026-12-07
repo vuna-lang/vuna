@@ -167,4 +167,35 @@ vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleSources:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames_lam0
+vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames_lam0:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-16], 0
+  mov qword ptr [rbp-24], rsi
+  mov rdi, rsi
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames
+vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  lea rax, [rip + vuna_static_vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames_lam0_1]
+  mov qword ptr [rbp-16], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleSources]
+  mov qword ptr [rbp-24], rax
+  mov rdi, [rbp-16]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Base_x46_Data_x46_List_x46_map
 .section .note.GNU-stack,"",@progbits
