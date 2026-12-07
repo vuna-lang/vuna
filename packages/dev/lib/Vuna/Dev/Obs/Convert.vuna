@@ -145,7 +145,7 @@ convertContent fmt trace =
     OkC [] => err (noCpuSamplesText fmt)
     OkC samples => OkC (sampledFormatContent fmt samples)
 
--- | trace 事件 -> CDP Profile（`convert --to cpuprofile` 与 `obs serve --cdp` 的唯一构造点）。
+-- | trace 事件 -> CDP Profile（`convert --to cpuprofile` 的唯一构造点）。
 -- 空 CPU 采样 = 内容性错误（`ErrC`，调用方映射退出码 1 / JSON-RPC content 错误）。
 export cpuProfileOf : List (Int, ObsEvent) -> Check Json
 cpuProfileOf rows =

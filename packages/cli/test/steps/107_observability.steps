@@ -4,7 +4,7 @@
 # 覆盖：关闭口径不产 trace；`log!` 文本日志与 `mark!` 结构化事件各自独立；
 # `VUNA_OBS=2` trace 的结构与 `obs validate`；`#line` 是包相对 `.vuna` 路径、产物可跑；
 # DWARF `.debug_line` 指向 `.vuna`；运行时错误回栈落到 `.vuna`；`VUNA_OBS=3` 采样；
-# convert（cpuprofile/folded/speedscope）与 render 的确定性；summarize --json / --baseline；
+# convert（cpuprofile/folded/speedscope）的确定性；summarize --json / --baseline；
 # 非 OCaml 后端：叶子原语 no-op 桩；wasm / native 的 obsSpan 直接应用 thunk 并返回值。
 
 # requires: readelf
@@ -178,7 +178,7 @@ run: sh -c 'v=$(grep "vuna[.]counter[.]sample[.]mem" "$TMPDIR/tool-trace.jsonl" 
 exit: 0
 out-contains: sampled
 
-# ---------------------------------------------------------------- 8) convert / render
+# ---------------------------------------------------------------- 8) convert
 run: sh -c '"$VUNA_DEV" obs convert --to cpuprofile --out "$TMPDIR/a.cpuprofile" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 run: sh -c '"$VUNA_DEV" obs convert --to cpuprofile --out "$TMPDIR/b.cpuprofile" "$TMPDIR"/sam-trace/*.jsonl'
@@ -201,17 +201,6 @@ out-contains: ;
 run: sh -c '"$VUNA_DEV" obs convert --to speedscope --out "$TMPDIR/a.speedscope.json" "$TMPDIR"/sam-trace/*.jsonl'
 exit: 0
 file-contains: $TMPDIR/a.speedscope.json speedscope.app
-
-run: sh -c '"$VUNA_DEV" obs render --out "$TMPDIR/a.html" "$TMPDIR"/sam-trace/*.jsonl'
-exit: 0
-run: sh -c '"$VUNA_DEV" obs render --out "$TMPDIR/b.html" "$TMPDIR"/sam-trace/*.jsonl'
-exit: 0
-run: sh -c 'cmp "$TMPDIR/a.html" "$TMPDIR/b.html"'
-exit: 0
-file-contains: $TMPDIR/a.html vuna-obs-data
-run: sh -c 'grep -c "https[:]//" "$TMPDIR/a.html" || true'
-exit: 0
-out-equals: 0
 
 # ---------------------------------------------------------------- 9) summarize --json / baseline
 run: sh -c '"$VUNA_DEV" obs summarize --json "$TMPDIR"/mac-trace/*.jsonl | wc -l | tr -d " "'

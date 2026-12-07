@@ -18,7 +18,7 @@ exit: 0
 # 114b) 路由层被 kill 后插件子进程一起退出（issue #36）。
 #       `vuna` 只做发现与路由，`vuna-dev …` 真正在跑的是它起的 `vuna-dev`；
 #       终止信号必须转发到子进程，否则杀路由层只留下仍在监听 socket 的孤儿插件。
-#       回归脚本用真实长驻插件（`dev obs serve --cdp`），不走 mock。
+#       回归脚本用真实长驻插件（`vuna-dev obs run`），不走 mock。
 run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/plugin-kill/smoke.sh "$VUNA"
 exit: 0
 out-contains: passed, 0 failed

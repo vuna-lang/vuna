@@ -173,9 +173,9 @@ suite 调度（`Test.Driver`）：
 - `Bundle.bundleTrace` 只是字段，当前没有写入者；runner 不为 case 分配 trace 目录，也不把
   trace 关联到结果。
 - 子进程继承 `VUNA_OBS` / `VUNA_OBS_*`，所以 suite 里的 `sh -c` 可以自行产 trace；
-  `vuna-dev obs run|summarize|validate|convert|render|merge|symbols|serve` 是独立命令面。
-- OCaml 后端生成 `#line`，诊断的 file/line/col 因此指向 `.vuna`；`vuna-dev obs symbols`
-  从 split 产物抽符号。wasm / native 的 `VUNA_OBS` 是 no-op 桩。
+  `vuna-dev obs run|summarize|validate|convert` 是独立命令面。
+- OCaml 后端生成 `#line`，诊断的 file/line/col 因此指向 `.vuna`。wasm / native 的
+  `VUNA_OBS` 是 no-op 桩。
 - `checks/vuna-obs-schema.sh` 是独立门禁（`VUNA_OBS=2` 的 trace 结构），不是 suite case。
 
 ## 9. CI 与测量

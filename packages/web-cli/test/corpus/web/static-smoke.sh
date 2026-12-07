@@ -4,7 +4,7 @@
 # 用法：sh test/corpus/web/static-smoke.sh <path-to-vuna-web-cli>
 # 覆盖：`vuna-web-cli build` examples/web-static → 起 `tcp:127.0.0.1:0` → 用 curl 断言状态码、正文、
 # Content-Type、405 的 Allow、HEAD、尾斜杠归一、百分号解码 + 文本转义。
-# 没有 curl 时打印 SKIP（与 obs-cdp 缺 Node 时同风格）；端口在沙箱不保证，故不进 checks 门禁。
+# 没有 curl 时打印 SKIP；端口在沙箱不保证，故不进 checks 门禁。
 set -u
 
 [ "$#" -ge 1 ] || {
