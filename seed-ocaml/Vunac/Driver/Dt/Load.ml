@@ -1,7 +1,7 @@
 open Vuna_runtime
 type t_CheckTarget = C_CheckTarget_TargetEntry of (string) | C_CheckTarget_TargetEntryNoExports of (string) | C_CheckTarget_TargetModules of (string Core.t_List)
 
-# 38 "Vunac/Driver/Dt/Load.vuna"
+# 39 "Vunac/Driver/Dt/Load.vuna"
 let v_targetSubject = (fun (mc0 : t_CheckTarget) -> (match mc0 with
   | C_CheckTarget_TargetModules (dtb__0) -> ((B_dData_dString.v_join "\n") dtb__0)
   | C_CheckTarget_TargetEntryNoExports (dtb__1) -> dtb__1
@@ -9,7 +9,7 @@ let v_targetSubject = (fun (mc0 : t_CheckTarget) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 44 "Vunac/Driver/Dt/Load.vuna"
+# 45 "Vunac/Driver/Dt/Load.vuna"
 let v_targetSubjectKind = (fun (mc0 : t_CheckTarget) -> (match mc0 with
   | C_CheckTarget_TargetModules (dtb__3) -> "check-lib"
   | C_CheckTarget_TargetEntryNoExports (dtb__4) -> "check"
@@ -17,8 +17,8 @@ let v_targetSubjectKind = (fun (mc0 : t_CheckTarget) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 50 "Vunac/Driver/Dt/Load.vuna"
-let v_dtLoad = (fun (dtb_u_u9 : string) (dtb_u_u10 : string) (dtb_u_u11 : string) (dtb_u_u16 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u17 : string) -> (let dtb_u_u18 = (if ((dtp_log_on 2) "Vunac.Driver.Dt.Load") then (((dtp_log_emit 2) "Vunac.Driver.Dt.Load") "load-start") else 0) in (Obj.repr ((fun (dtb_u_u23 : Core.t_EffUnit) -> (let dtb_u_u26 = ((((Loader_dLoad.v_loadProject_u_udirect dtb_u_u9) dtb_u_u16) dtb_u_u17) dtb_u_u23) in (let dtb_u_u28 = (match dtb_u_u26 with
+# 51 "Vunac/Driver/Dt/Load.vuna"
+let v_dtLoad = (fun (dtb_u_u9 : string) (dtb_u_u10 : string) (dtb_u_u11 : string) (dtb_u_u16 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u17 : string) -> (let dtb_u_u18 = (if ((dtp_log_on 2) "Vunac.Driver.Dt.Load") then (((dtp_log_emit 2) "Vunac.Driver.Dt.Load") "load-start") else 0) in (Obj.repr ((fun dtb_u_u23 -> (let dtb_u_u26 = (((((Loader_dLoad.v_loadProjectWithPreloaded_u_udirect dtb_u_u9) dtb_u_u16) dtb_u_u17) (Driver_dBuiltinState.v_builtinModulesFor dtb_u_u16)) dtb_u_u23) in (let dtb_u_u28 = (match dtb_u_u26 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u30) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u30))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u31) -> (let dtb_u_u32 = (if ((dtp_log_on 2) "Vunac.Driver.Dt.Load") then (((dtp_log_emit 2) "Vunac.Driver.Dt.Load") "load-modules-done") else 0) in (match ((Loader_dLoad.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease dtb_u_u16)) dtb_u_u31) with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u33) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u33))
@@ -28,8 +28,8 @@ let v_dtLoad = (fun (dtb_u_u9 : string) (dtb_u_u10 : string) (dtb_u_u11 : string
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u28)))))))
 
-# 50 "Vunac/Driver/Dt/Load.vuna"
-let v_dtLoad_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) _u_ueffTok -> (let dtb_u_u18 = (if ((dtp_log_on 2) "Vunac.Driver.Dt.Load") then (((dtp_log_emit 2) "Vunac.Driver.Dt.Load") "load-start") else 0) in (let dtb_u_u26 = ((((Loader_dLoad.v_loadProject_u_udirect nFs) ctx) entry) _u_ueffTok) in (let dtb_u_u28 = (match dtb_u_u26 with
+# 51 "Vunac/Driver/Dt/Load.vuna"
+let v_dtLoad_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (entry : string) _u_ueffTok -> (let dtb_u_u18 = (if ((dtp_log_on 2) "Vunac.Driver.Dt.Load") then (((dtp_log_emit 2) "Vunac.Driver.Dt.Load") "load-start") else 0) in (let dtb_u_u26 = (((((Loader_dLoad.v_loadProjectWithPreloaded_u_udirect nFs) ctx) entry) (Driver_dBuiltinState.v_builtinModulesFor ctx)) _u_ueffTok) in (let dtb_u_u28 = (match dtb_u_u26 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u30) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u30))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u31) -> (let dtb_u_u32 = (if ((dtp_log_on 2) "Vunac.Driver.Dt.Load") then (((dtp_log_emit 2) "Vunac.Driver.Dt.Load") "load-modules-done") else 0) in (match ((Loader_dLoad.v_resolveProjectWith (Frontend_dPackages_dPkg.v_contextRelease ctx)) dtb_u_u31) with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u33) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u33))
@@ -39,11 +39,11 @@ let v_dtLoad_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string)
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u28))))
 
-# 75 "Vunac/Driver/Dt/Load.vuna"
-let v_dtLoadParts = (fun (dtb_u_u36 : string) (dtb_u_u37 : string) (dtb_u_u38 : string) (dtb_u_u43 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u44 : t_CheckTarget) -> (Obj.repr ((fun (dtb_u_u49 : Core.t_EffUnit) -> (let dtb_u_u52 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") dtb_u_u49) in (let dtb_u_u58 = Obj.obj ((match dtb_u_u44 with
-  | C_CheckTarget_TargetEntry (dtb_u_u60) -> (((Loader_dLoad.v_loadProject dtb_u_u36) dtb_u_u43) dtb_u_u60)
-  | C_CheckTarget_TargetEntryNoExports (dtb_u_u61) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports dtb_u_u36) dtb_u_u43) dtb_u_u61) Core.C_List_Nil)
-  | C_CheckTarget_TargetModules (dtb_u_u62) -> (((Loader_dLoad.v_loadProjectModules dtb_u_u36) dtb_u_u43) dtb_u_u62)
+# 76 "Vunac/Driver/Dt/Load.vuna"
+let v_dtLoadParts = (fun (dtb_u_u36 : string) (dtb_u_u37 : string) (dtb_u_u38 : string) (dtb_u_u43 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u44 : t_CheckTarget) -> (Obj.repr ((fun dtb_u_u49 -> (let dtb_u_u52 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") dtb_u_u49) in (let dtb_u_u58 = Obj.obj ((match dtb_u_u44 with
+  | C_CheckTarget_TargetEntry (dtb_u_u60) -> ((((Loader_dLoad.v_loadProjectWithPreloaded dtb_u_u36) dtb_u_u43) dtb_u_u60) (Driver_dBuiltinState.v_builtinModulesFor dtb_u_u43))
+  | C_CheckTarget_TargetEntryNoExports (dtb_u_u61) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports dtb_u_u36) dtb_u_u43) dtb_u_u61) (Driver_dBuiltinState.v_builtinModulesFor dtb_u_u43))
+  | C_CheckTarget_TargetModules (dtb_u_u62) -> ((((Loader_dLoad.v_loadProjectModulesWithPreloaded dtb_u_u36) dtb_u_u43) dtb_u_u62) (Driver_dBuiltinState.v_builtinModulesFor dtb_u_u43))
   | _ -> failwith "DT: impossible branch"
 )) in (let dtb_u_u63 = (dtb_u_u58 dtb_u_u49) in (match dtb_u_u63 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u64) -> (let dtb_u_u66 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u64)) in dtb_u_u66)
@@ -51,11 +51,11 @@ let v_dtLoadParts = (fun (dtb_u_u36 : string) (dtb_u_u37 : string) (dtb_u_u38 : 
   | _ -> failwith "DT: impossible branch"
 ))))))))
 
-# 75 "Vunac/Driver/Dt/Load.vuna"
+# 76 "Vunac/Driver/Dt/Load.vuna"
 let v_dtLoadParts_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (target : t_CheckTarget) _u_ueffTok -> (let dtb_u_u52 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") _u_ueffTok) in (let dtb_u_u58 = Obj.obj ((match target with
-  | C_CheckTarget_TargetEntry (dtb_u_u60) -> (((Loader_dLoad.v_loadProject nFs) ctx) dtb_u_u60)
-  | C_CheckTarget_TargetEntryNoExports (dtb_u_u61) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports nFs) ctx) dtb_u_u61) Core.C_List_Nil)
-  | C_CheckTarget_TargetModules (dtb_u_u62) -> (((Loader_dLoad.v_loadProjectModules nFs) ctx) dtb_u_u62)
+  | C_CheckTarget_TargetEntry (dtb_u_u60) -> ((((Loader_dLoad.v_loadProjectWithPreloaded nFs) ctx) dtb_u_u60) (Driver_dBuiltinState.v_builtinModulesFor ctx))
+  | C_CheckTarget_TargetEntryNoExports (dtb_u_u61) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports nFs) ctx) dtb_u_u61) (Driver_dBuiltinState.v_builtinModulesFor ctx))
+  | C_CheckTarget_TargetModules (dtb_u_u62) -> ((((Loader_dLoad.v_loadProjectModulesWithPreloaded nFs) ctx) dtb_u_u62) (Driver_dBuiltinState.v_builtinModulesFor ctx))
   | _ -> failwith "DT: impossible branch"
 )) in (let dtb_u_u63 = (dtb_u_u58 _u_ueffTok) in (match dtb_u_u63 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u64) -> (let dtb_u_u66 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u64)) in dtb_u_u66)
@@ -63,8 +63,8 @@ let v_dtLoadParts_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : st
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 102 "Vunac/Driver/Dt/Load.vuna"
-let v_dtLoadTargetPartsIncremental = (fun (dtb_u_u81 : string) (dtb_u_u82 : string) (dtb_u_u83 : string) (dtb_u_u88 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u89 : t_CheckTarget) (dtb_u_u90 : Driver_dIface.t_ModuleState Core.t_List) (dtb_u_u91 : Driver_dIface.t_ModuleState Core.t_List) -> (let dtb_u_u92 = ((B_dData_dList.v_append (Driver_dDt_dElabStart.v_modulesOfIfaces dtb_u_u90)) (B_dData_dList.v_reverse ((B_dData_dList.v_map Driver_dDt_dElabStart.v_moduleOfIface) dtb_u_u91))) in (let dtb_u_u93 = ((B_dData_dList.v_append dtb_u_u90) dtb_u_u91) in (Obj.repr ((fun (dtb_u_u98 : Core.t_EffUnit) -> (let dtb_u_u101 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") dtb_u_u98) in (let dtb_u_u107 = Obj.obj ((match dtb_u_u89 with
+# 104 "Vunac/Driver/Dt/Load.vuna"
+let v_dtLoadTargetPartsIncremental = (fun (dtb_u_u81 : string) (dtb_u_u82 : string) (dtb_u_u83 : string) (dtb_u_u88 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u89 : t_CheckTarget) (dtb_u_u90 : Driver_dIface.t_ModuleState Core.t_List) (dtb_u_u91 : Driver_dIface.t_ModuleState Core.t_List) -> (let dtb_u_u92 = ((Driver_dBuiltinState.v_withBuiltinModules dtb_u_u88) ((B_dData_dList.v_append (Driver_dDt_dElabStart.v_modulesOfIfaces dtb_u_u90)) (B_dData_dList.v_reverse ((B_dData_dList.v_map Driver_dDt_dElabStart.v_moduleOfIface) dtb_u_u91)))) in (let dtb_u_u93 = ((B_dData_dList.v_append dtb_u_u90) dtb_u_u91) in (Obj.repr ((fun dtb_u_u98 -> (let dtb_u_u101 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") dtb_u_u98) in (let dtb_u_u107 = Obj.obj ((match dtb_u_u89 with
   | C_CheckTarget_TargetEntry (dtb_u_u109) -> ((((Loader_dLoad.v_loadProjectWithPreloaded dtb_u_u81) dtb_u_u88) dtb_u_u109) dtb_u_u92)
   | C_CheckTarget_TargetEntryNoExports (dtb_u_u110) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports dtb_u_u81) dtb_u_u88) dtb_u_u110) dtb_u_u92)
   | C_CheckTarget_TargetModules (dtb_u_u111) -> ((((Loader_dLoad.v_loadProjectModulesWithPreloaded dtb_u_u81) dtb_u_u88) dtb_u_u111) dtb_u_u92)
@@ -78,8 +78,8 @@ let v_dtLoadTargetPartsIncremental = (fun (dtb_u_u81 : string) (dtb_u_u82 : stri
   | _ -> failwith "DT: impossible branch"
 ))))))))))
 
-# 102 "Vunac/Driver/Dt/Load.vuna"
-let v_dtLoadTargetPartsIncremental_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (target : t_CheckTarget) (depIfaces : Driver_dIface.t_ModuleState Core.t_List) (cleanIfaces : Driver_dIface.t_ModuleState Core.t_List) _u_ueffTok -> (let dtb_u_u92 = ((B_dData_dList.v_append (Driver_dDt_dElabStart.v_modulesOfIfaces depIfaces)) (B_dData_dList.v_reverse ((B_dData_dList.v_map Driver_dDt_dElabStart.v_moduleOfIface) cleanIfaces))) in (let dtb_u_u93 = ((B_dData_dList.v_append depIfaces) cleanIfaces) in (let dtb_u_u101 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") _u_ueffTok) in (let dtb_u_u107 = Obj.obj ((match target with
+# 104 "Vunac/Driver/Dt/Load.vuna"
+let v_dtLoadTargetPartsIncremental_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (target : t_CheckTarget) (depIfaces : Driver_dIface.t_ModuleState Core.t_List) (cleanIfaces : Driver_dIface.t_ModuleState Core.t_List) _u_ueffTok -> (let dtb_u_u92 = ((Driver_dBuiltinState.v_withBuiltinModules ctx) ((B_dData_dList.v_append (Driver_dDt_dElabStart.v_modulesOfIfaces depIfaces)) (B_dData_dList.v_reverse ((B_dData_dList.v_map Driver_dDt_dElabStart.v_moduleOfIface) cleanIfaces)))) in (let dtb_u_u93 = ((B_dData_dList.v_append depIfaces) cleanIfaces) in (let dtb_u_u101 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") _u_ueffTok) in (let dtb_u_u107 = Obj.obj ((match target with
   | C_CheckTarget_TargetEntry (dtb_u_u109) -> ((((Loader_dLoad.v_loadProjectWithPreloaded nFs) ctx) dtb_u_u109) dtb_u_u92)
   | C_CheckTarget_TargetEntryNoExports (dtb_u_u110) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports nFs) ctx) dtb_u_u110) dtb_u_u92)
   | C_CheckTarget_TargetModules (dtb_u_u111) -> ((((Loader_dLoad.v_loadProjectModulesWithPreloaded nFs) ctx) dtb_u_u111) dtb_u_u92)
@@ -93,8 +93,8 @@ let v_dtLoadTargetPartsIncremental_u_udirect = (fun (nFs : string) (nEnv : strin
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 124 "Vunac/Driver/Dt/Load.vuna"
-let v_dtLoadTargetPartsWithIfaces = (fun (dtb_u_u131 : string) (dtb_u_u132 : string) (dtb_u_u133 : string) (dtb_u_u138 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u139 : t_CheckTarget) (dtb_u_u140 : Driver_dIface.t_ModuleState Core.t_List) -> (let dtb_u_u141 = (Driver_dDt_dElabStart.v_modulesOfIfaces dtb_u_u140) in (Obj.repr ((fun (dtb_u_u146 : Core.t_EffUnit) -> (let dtb_u_u149 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") dtb_u_u146) in (let dtb_u_u155 = Obj.obj ((match dtb_u_u139 with
+# 129 "Vunac/Driver/Dt/Load.vuna"
+let v_dtLoadTargetPartsWithIfaces = (fun (dtb_u_u131 : string) (dtb_u_u132 : string) (dtb_u_u133 : string) (dtb_u_u138 : Frontend_dPackages_dPkg.t_PackageContext) (dtb_u_u139 : t_CheckTarget) (dtb_u_u140 : Driver_dIface.t_ModuleState Core.t_List) -> (let dtb_u_u141 = (Driver_dDt_dElabStart.v_modulesOfIfaces dtb_u_u140) in (Obj.repr ((fun dtb_u_u146 -> (let dtb_u_u149 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") dtb_u_u146) in (let dtb_u_u155 = Obj.obj ((match dtb_u_u139 with
   | C_CheckTarget_TargetEntry (dtb_u_u157) -> ((((Loader_dLoad.v_loadProjectWithPreloaded dtb_u_u131) dtb_u_u138) dtb_u_u157) dtb_u_u141)
   | C_CheckTarget_TargetEntryNoExports (dtb_u_u158) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports dtb_u_u131) dtb_u_u138) dtb_u_u158) dtb_u_u141)
   | C_CheckTarget_TargetModules (dtb_u_u159) -> ((((Loader_dLoad.v_loadProjectModulesWithPreloaded dtb_u_u131) dtb_u_u138) dtb_u_u159) dtb_u_u141)
@@ -108,7 +108,7 @@ let v_dtLoadTargetPartsWithIfaces = (fun (dtb_u_u131 : string) (dtb_u_u132 : str
   | _ -> failwith "DT: impossible branch"
 )))))))))
 
-# 124 "Vunac/Driver/Dt/Load.vuna"
+# 129 "Vunac/Driver/Dt/Load.vuna"
 let v_dtLoadTargetPartsWithIfaces_u_udirect = (fun (nFs : string) (nEnv : string) (nProcess : string) (ctx : Frontend_dPackages_dPkg.t_PackageContext) (target : t_CheckTarget) (ifaces : Driver_dIface.t_ModuleState Core.t_List) _u_ueffTok -> (let dtb_u_u141 = (Driver_dDt_dElabStart.v_modulesOfIfaces ifaces) in (let dtb_u_u149 = ((Base_dCompilerObs.v_obsMarkEff_u_udirect "vuna.load") _u_ueffTok) in (let dtb_u_u155 = Obj.obj ((match target with
   | C_CheckTarget_TargetEntry (dtb_u_u157) -> ((((Loader_dLoad.v_loadProjectWithPreloaded nFs) ctx) dtb_u_u157) dtb_u_u141)
   | C_CheckTarget_TargetEntryNoExports (dtb_u_u158) -> ((((Loader_dLoad.v_loadProjectWithPreloadedNoExports nFs) ctx) dtb_u_u158) dtb_u_u141)

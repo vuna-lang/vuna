@@ -160,16 +160,16 @@ let v_pushCleanup_u_udirect = (fun (th : (int) -> int) _u_ueffTok -> ((Core.v_ef
 let v_popCleanup = (Core.v_effPrim (fun (_u : Core.t_EffUnit) -> (dtp_cleanup_pop 0)))
 
 # 229 "Base/Effect/Core.vuna"
-let v_bracket = (fun dtb_u_u180 dtb_u_u181 dtb_u_u182 -> (Obj.repr ((fun (dtb_u_u187 : Core.t_EffUnit) -> (let dtb_u_u188 = Obj.obj (dtb_u_u180) in (let dtb_u_u190 = (dtb_u_u188 dtb_u_u187) in (let dtb_u_u199 = ((v_pushCleanup_u_udirect (fun (dtb_u_u198 : int) -> (Core.v_runEff (dtb_u_u181 dtb_u_u190)))) dtb_u_u187) in (let dtb_u_u205 = Obj.obj ((dtb_u_u182 dtb_u_u190)) in (let dtb_u_u207 = (dtb_u_u205 dtb_u_u187) in (let dtb_u_u213 = Obj.obj (v_popCleanup) in (let dtb_u_u215 = (dtb_u_u213 dtb_u_u187) in (let dtb_u_u221 = Obj.obj ((dtb_u_u181 dtb_u_u190)) in (let dtb_u_u223 = (dtb_u_u221 dtb_u_u187) in (let dtb_u_u225 = dtb_u_u207 in dtb_u_u225))))))))))))))
+let v_bracket = (fun dtb_u_u180 dtb_u_u181 dtb_u_u182 -> (Obj.repr ((fun dtb_u_u187 -> (let dtb_u_u188 = Obj.obj (dtb_u_u180) in (let dtb_u_u190 = (dtb_u_u188 dtb_u_u187) in (let dtb_u_u199 = ((v_pushCleanup_u_udirect (fun (dtb_u_u198 : int) -> (Core.v_runEff (dtb_u_u181 dtb_u_u190)))) dtb_u_u187) in (let dtb_u_u205 = Obj.obj ((dtb_u_u182 dtb_u_u190)) in (let dtb_u_u207 = (dtb_u_u205 dtb_u_u187) in (let dtb_u_u213 = Obj.obj (v_popCleanup) in (let dtb_u_u215 = (dtb_u_u213 dtb_u_u187) in (let dtb_u_u221 = Obj.obj ((dtb_u_u181 dtb_u_u190)) in (let dtb_u_u223 = (dtb_u_u221 dtb_u_u187) in (let dtb_u_u225 = dtb_u_u207 in dtb_u_u225))))))))))))))
 
 # 229 "Base/Effect/Core.vuna"
 let v_bracket_u_udirect = (fun acquire release use _u_ueffTok -> (let dtb_u_u188 = Obj.obj (acquire) in (let dtb_u_u190 = (dtb_u_u188 _u_ueffTok) in (let dtb_u_u199 = ((v_pushCleanup_u_udirect (fun (dtb_u_u198 : int) -> (Core.v_runEff (release dtb_u_u190)))) _u_ueffTok) in (let dtb_u_u205 = Obj.obj ((use dtb_u_u190)) in (let dtb_u_u207 = (dtb_u_u205 _u_ueffTok) in (let dtb_u_u213 = Obj.obj (v_popCleanup) in (let dtb_u_u215 = (dtb_u_u213 _u_ueffTok) in (let dtb_u_u221 = Obj.obj ((release dtb_u_u190)) in (let dtb_u_u223 = (dtb_u_u221 _u_ueffTok) in (let dtb_u_u225 = dtb_u_u207 in dtb_u_u225)))))))))))
 
 # 240 "Base/Effect/Core.vuna"
-let v_finally = (fun dtb_u_u229 (dtb_u_u230 : int Core.t_Eff) -> (((v_bracket (let dtb_u_u232 = 0 in (Obj.repr ((fun (dtb_u_u233 : Core.t_EffUnit) -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> dtb_u_u230)) (fun (dtb_u_u235 : int) -> dtb_u_u229)))
+let v_finally = (fun dtb_u_u229 (dtb_u_u230 : int Core.t_Eff) -> (((v_bracket (let dtb_u_u232 = 0 in (Obj.repr ((fun dtb_u_u233 -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> dtb_u_u230)) (fun (dtb_u_u235 : int) -> dtb_u_u229)))
 
 # 240 "Base/Effect/Core.vuna"
-let v_finally_u_udirect = (fun comp (cleanup : int Core.t_Eff) _u_ueffTok -> ((((v_bracket_u_udirect (let dtb_u_u232 = 0 in (Obj.repr ((fun (dtb_u_u233 : Core.t_EffUnit) -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> cleanup)) (fun (dtb_u_u235 : int) -> comp)) _u_ueffTok))
+let v_finally_u_udirect = (fun comp (cleanup : int Core.t_Eff) _u_ueffTok -> ((((v_bracket_u_udirect (let dtb_u_u232 = 0 in (Obj.repr ((fun dtb_u_u233 -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> cleanup)) (fun (dtb_u_u235 : int) -> comp)) _u_ueffTok))
 
 # 286 "Base/Effect/Core.vuna"
 let v_usedSmallLimit = 8

@@ -12,10 +12,10 @@ let v_obsMark = (fun (name : string) -> (dtp_obs_mark name))
 let v_obsSpan = (fun (name : string) (cat : string) f -> (((dtp_obs_span name) cat) f))
 
 # 42 "Vunac/Base/CompilerObs.vuna"
-let v_obsSpanEff = (fun (dtb_u_u11 : string) (dtb_u_u12 : string) dtb_u_u13 -> (Obj.repr ((fun (dtb_u_u18 : Core.t_EffUnit) -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin dtb_u_u11) dtb_u_u12) in (Obj.repr ((fun (dtb_u_u23 : Core.t_EffUnit) -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 dtb_u_u18) in (((B_dEffect_dCore.v_finally_u_udirect dtb_u_u13) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun (dtb_u_u27 : Core.t_EffUnit) -> dtb_u_u26))))) dtb_u_u18)))))))
+let v_obsSpanEff = (fun (dtb_u_u11 : string) (dtb_u_u12 : string) dtb_u_u13 -> (Obj.repr ((fun dtb_u_u18 -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin dtb_u_u11) dtb_u_u12) in (Obj.repr ((fun dtb_u_u23 -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 dtb_u_u18) in (((B_dEffect_dCore.v_finally_u_udirect dtb_u_u13) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun dtb_u_u27 -> dtb_u_u26))))) dtb_u_u18)))))))
 
 # 42 "Vunac/Base/CompilerObs.vuna"
-let v_obsSpanEff_u_udirect = (fun (name : string) (cat : string) action _u_ueffTok -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin name) cat) in (Obj.repr ((fun (dtb_u_u23 : Core.t_EffUnit) -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 _u_ueffTok) in (((B_dEffect_dCore.v_finally_u_udirect action) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun (dtb_u_u27 : Core.t_EffUnit) -> dtb_u_u26))))) _u_ueffTok))))
+let v_obsSpanEff_u_udirect = (fun (name : string) (cat : string) action _u_ueffTok -> (let dtb_u_u19 = Obj.obj ((let dtb_u_u22 = ((dtp_obs_span_begin name) cat) in (Obj.repr ((fun dtb_u_u23 -> dtb_u_u22))))) in (let dtb_u_u24 = (dtb_u_u19 _u_ueffTok) in (((B_dEffect_dCore.v_finally_u_udirect action) (let dtb_u_u26 = (dtp_obs_span_end dtb_u_u24) in (Obj.repr ((fun dtb_u_u27 -> dtb_u_u26))))) _u_ueffTok))))
 
 # 49 "Vunac/Base/CompilerObs.vuna"
 let v_obsSampleStart = (fun (mode : string) (intervalUs : int) -> ((dtp_obs_sample_start mode) intervalUs))

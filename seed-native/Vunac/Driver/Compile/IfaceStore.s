@@ -2,7 +2,7 @@
 .section .rodata
 .Llit_0:
   .quad 14
-  .ascii "module-state 1"
+  .ascii "module-state 2"
 .Llit_1:
   .quad 1
   .ascii "@"
