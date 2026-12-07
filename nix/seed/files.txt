@@ -63,6 +63,7 @@ Vuna/Compiler/Base/ErrorCatalog/Usage.ml
 Vuna/Compiler/Base/GitIgnore.ml
 Vuna/Compiler/Base/Hash.ml
 Vuna/Compiler/Base/Intrinsics.ml
+Vuna/Compiler/Base/LangItem.ml
 Vuna/Compiler/Base/Loc.ml
 Vuna/Compiler/Base/RuntimeSym.ml
 Vuna/Compiler/Base/SkipDir.ml

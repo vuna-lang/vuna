@@ -48,6 +48,7 @@ Vuna/Compiler/Base/ErrorCatalog/Usage.s
 Vuna/Compiler/Base/GitIgnore.s
 Vuna/Compiler/Base/Hash.s
 Vuna/Compiler/Base/Intrinsics.s
+Vuna/Compiler/Base/LangItem.s
 Vuna/Compiler/Base/Loc.s
 Vuna/Compiler/Base/RuntimeSym.s
 Vuna/Compiler/Base/SkipDir.s
