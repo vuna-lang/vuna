@@ -6060,7 +6060,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderInstanceMethodDeclF:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 4
+  cmp qword ptr [rbp-48], 3
   jne .L269
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
@@ -6188,7 +6188,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderInstanceMethodDeclF:
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-232], rax
   mov rdx, rax
-  mov qword ptr [rdx], 4
+  mov qword ptr [rdx], 3
   mov rax, [rbp-200]
   mov rdx, [rbp-232]
   mov qword ptr [rdx+8], rax
@@ -6214,7 +6214,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderInstanceMethodDeclF:
   pop rbx
   jmp vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith
   .L269:
-  cmp qword ptr [rbp-48], 3
+  cmp qword ptr [rbp-48], 2
   jne .L280
   .L269x:
   mov rdx, [rbp-40]
@@ -6343,7 +6343,7 @@ vuna_Vunac_x46_Loader_x46_Fixity_x46_reorderInstanceMethodDeclF:
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-424], rax
   mov rdx, rax
-  mov qword ptr [rdx], 3
+  mov qword ptr [rdx], 2
   mov rax, [rbp-392]
   mov rdx, [rbp-424]
   mov qword ptr [rdx+8], rax

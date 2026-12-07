@@ -16,8 +16,8 @@
   .quad 574
   .ascii "let dtp_cleanup_push (f : int -> int) : int =\012  let s = dtp_cleanup_current () in\012  if s.dtp_cs_len = Array.length s.dtp_cs_items then begin\012    let b = Array.make (2 * s.dtp_cs_len + 8) (fun _ -> 0) in\012    Array.blit s.dtp_cs_items 0 b 0 s.dtp_cs_len;\012    s.dtp_cs_items <- b\012  end;\012  s.dtp_cs_items.(s.dtp_cs_len) <- f;\012  s.dtp_cs_len <- s.dtp_cs_len + 1;\012  0\012let dtp_cleanup_pop (_ : int) : int =\012  let s = dtp_cleanup_current () in\012  if s.dtp_cs_len > 0 then begin\012    let i = s.dtp_cs_len - 1 in\012    s.dtp_cs_items.(i) <- (fun _ -> 0);\012    s.dtp_cs_len <- i\012  end;\012  0\012"
 .Llit_5:
-  .quad 4994
-  .ascii "let dtp_output_mutex = Mutex.create ()\012let dtp_with_output_lock (f : unit -> int) : int =\012  Mutex.lock dtp_output_mutex;\012  (try\012     let r = f () in\012     Mutex.unlock dtp_output_mutex; r\012   with e -> Mutex.unlock dtp_output_mutex; raise e)\012let dtp_print s =\012  (* \345\206\231\345\244\261\350\264\245\357\274\210\345\205\270\345\236\213 EPIPE\357\274\232`vuna \342\200\246 | head`\357\274\211\344\270\215\345\206\215\346\230\257\345\256\277\344\270\273\345\264\251\346\272\203\357\274\233\350\276\223\345\207\272\345\210\260\346\255\244\344\270\272\346\255\242\343\200\202\012     \351\224\201\344\277\235\350\257\201\345\244\232 domain \345\271\266\345\217\221\346\211\223\345\215\260\346\227\266\346\257\217\346\254\241\350\260\203\347\224\250\346\225\264\344\275\223\350\276\223\345\207\272\343\200\201\344\270\215\344\272\244\351\224\231\343\200\202 *)\012  dtp_with_output_lock (fun () -> try print_string s; flush stdout; String.length s with _ -> 0)\012let dtp_eprint s =\012  dtp_with_output_lock (fun () -> try prerr_string s; flush stderr; String.length s with _ -> 0)\012(* \345\256\277\344\270\273\345\244\261\350\264\245\351\200\232\351\201\223\357\274\232try \345\217\230\344\275\223\344\270\215\346\212\233\345\256\277\344\270\273\345\274\202\345\270\270\357\274\214\350\200\214\346\230\257\346\212\212\345\244\261\350\264\245\347\240\201\345\206\231\350\277\233**\345\275\223\345\211\215 Domain** \347\232\204\347\212\266\346\200\201\346\247\275\357\274\214\012   \350\277\224\345\233\236\351\273\230\350\256\244\345\200\274\357\274\233base \347\232\204\345\256\277\344\270\273 handler \351\232\217\345\220\216\350\257\273 status \350\275\254\346\210\220 typed error\343\200\2020 = \346\210\220\345\212\237\343\200\202\012   \347\224\250 Domain.DLS \350\200\214\344\270\215\346\230\257\345\205\250\345\261\200 ref\357\274\232\345\274\202\346\255\245\344\273\273\345\212\241\344\274\232\345\234\250\345\210\253\347\232\204 Domain \344\270\212\350\267\221\343\200\202 *)\012let dtp_hostStatusK = Domain.DLS.new_key (fun () -> ref 0)\012let dtp_hostSetStatus c = (Domain.DLS.get dtp_hostStatusK) := c\012let dtp_hostStatus () = !(Domain.DLS.get dtp_hostStatusK)\012let dtp_hostFail code = dtp_hostSetStatus (if code = 0 then 9 else code)\012let dtp_hostReset () = dtp_hostSetStatus 0\012let dtp_hostMark code e =\012  ignore e;\012  dtp_hostSetStatus (if code = 0 then 9 else code)\012let dtp_readFile path =\012  try\012    let ch = open_in_bin path in\012    (try\012       let r = really_input_string ch (in_channel_length ch) in\012       close_in_noerr ch; r\012     with e -> close_in_noerr ch; raise e)\012  with Sys_error msg -> failwith (\"readFile: \" ^ msg)\012let dtp_readFileRange path offset length =\012  try\012    if offset < 0 || length <= 0 then \"\"\012    else\012      let ch = open_in_bin path in\012      (try\012         let r =\012           let size = in_channel_length ch in\012           if offset >= size then \"\"\012           else (seek_in ch offset; really_input_string ch (min length (size - offset))) in\012         close_in_noerr ch; r\012       with e -> close_in_noerr ch; raise e)\012  with Sys_error msg -> failwith (\"readFileRange: \" ^ msg)\012let dtp_writeFile path contents =\012  try\012    let ch = open_out_bin path in\012    (try output_string ch contents; close_out_noerr ch\012     with e -> close_out_noerr ch; raise e);\012    String.length contents\012  with Sys_error msg -> failwith (\"writeFile: \" ^ msg)\012let dtp_getArgs () =\012  let argv = Sys.argv in\012  let n = Array.length argv in\012  if n <= 1 then [] else Array.to_list (Array.sub argv 1 (n - 1))\012let dtp_readLine () =\012  (try dtp_hostReset (); input_line stdin\012   with End_of_file -> dtp_hostSetStatus 1; \"\")\012let dtp_readBytes n =\012  if n <= 0 then (dtp_hostSetStatus 1; \"\")\012  else\012    let b = Bytes.create n in\012    let k = (try dtp_hostReset (); input stdin b 0 n with _ -> 0) in\012    if k <= 0 then (dtp_hostSetStatus 1; \"\") else Bytes.sub_string b 0 k\012let dtp_readDir path =\012  try List.sort compare (Array.to_list (Sys.readdir path))\012  with Sys_error msg -> failwith (\"readDir: \" ^ msg)\012let dtp_isDirectory path =\012  try Sys.is_directory path with Sys_error msg -> failwith (\"isDirectory: \" ^ msg)\012let dtp_makeDir path =\012  try (if Sys.file_exists path then 0 else (Sys.mkdir path 0o755; 0))\012  with Sys_error msg -> failwith (\"makeDir: \" ^ msg)\012let dtp_removeFile path =\012  try (if Sys.file_exists path then (Sys.remove path; 0) else 0)\012  with Sys_error msg -> failwith (\"removeFile: \" ^ msg)\012let dtp_fileExists path = Sys.file_exists path\012let dtp_getenv k = try Sys.getenv k with Not_found -> \"\"\012let dtp_getcwd () = try Sys.getcwd () with _ -> \".\"\012(* \350\247\243\346\236\220\347\254\246\345\217\267\351\223\276\346\216\245\344\270\216 `..`\357\274\232\344\270\216\345\206\205\346\240\270 realpath(3) \345\220\214\345\217\243\345\276\204\357\274\233\350\267\257\345\276\204\344\270\215\345\255\230\345\234\250 / \346\227\240\346\235\203\351\231\220\346\227\266\345\216\237\346\240\267\350\277\224\345\233\236\012   \345\205\245\345\217\202\357\274\210\350\260\203\347\224\250\346\226\271\345\217\252\345\205\263\345\277\203\343\200\214\345\220\214\344\270\200\347\233\256\345\275\225\347\232\204\344\270\244\347\247\215\345\206\231\346\263\225\350\220\275\345\210\260\345\220\214\344\270\200\344\270\252\345\255\227\347\254\246\344\270\262\343\200\215\357\274\211\343\200\202 *)\012let dtp_realPath p = try Unix.realpath p with _ -> p\012(* POSIX shell \345\215\225\345\274\225\345\217\267\350\275\254\344\271\211\357\274\210\344\270\216 Filename.quote \345\220\214\345\275\242\357\274\232\347\273\223\346\235\237\345\215\225\345\274\225\345\217\267 \342\206\222 \345\217\215\346\226\234\346\235\240\350\275\254\344\271\211\345\274\225\345\217\267 \342\206\222 \351\207\215\345\274\200\012   \345\215\225\345\274\225\345\217\267\357\274\211\343\200\202\344\270\215\345\274\225\347\224\250 Filename \346\250\241\345\235\227\342\200\224\342\200\224\345\256\203\344\274\232\346\212\212 Printexc / Printf / Buffer \346\213\226\350\277\233\346\257\217\344\270\252\344\272\247\347\211\251\343\200\202 *)\012let dtp_shell_quote s =\012  let q = String.make 1 (Char.chr 39) in\012  let bslash = String.make 1 (Char.chr 92) in\012  let esc = q ^ bslash ^ q ^ q in\012  q ^ String.concat esc (String.split_on_char (Char.chr 39) s) ^ q\012let dtp_net_next = ref 1\012let dtp_net_parse (addr : string) =\012  let n = String.length addr in\012  if n > 5 && String.sub addr 0 5 = \"unix:\" then `Unix (String.sub addr 5 (n - 5))\012  else if n > 4 && String.sub addr 0 4 = \"tcp:\" then\012    let rest = String.sub addr 4 (n - 4) in\012    (match (try Some (String.rindex rest ':') with Not_found -> None) with\012     | None -> failwith (\"net: invalid address (want tcp:HOST:PORT or unix:PATH): \" ^ addr)\012     | Some i ->\012       let host = String.sub rest 0 i in\012       let portstr = String.sub rest (i + 1) (String.length rest - i - 1) in\012       let port = try int_of_string portstr with _ -> failwith (\"net: invalid port: \" ^ portstr) in\012       `Tcp (host, port))\012  else failwith (\"net: invalid address (want tcp:HOST:PORT or unix:PATH): \" ^ addr)\012"
+  .quad 4209
+  .ascii "let dtp_output_mutex = Mutex.create ()\012let dtp_with_output_lock (f : unit -> int) : int =\012  Mutex.lock dtp_output_mutex;\012  (try\012     let r = f () in\012     Mutex.unlock dtp_output_mutex; r\012   with e -> Mutex.unlock dtp_output_mutex; raise e)\012let dtp_print s =\012  (* \345\206\231\345\244\261\350\264\245\357\274\210\345\205\270\345\236\213 EPIPE\357\274\232`vuna \342\200\246 | head`\357\274\211\344\270\215\345\206\215\346\230\257\345\256\277\344\270\273\345\264\251\346\272\203\357\274\233\350\276\223\345\207\272\345\210\260\346\255\244\344\270\272\346\255\242\343\200\202\012     \351\224\201\344\277\235\350\257\201\345\244\232 domain \345\271\266\345\217\221\346\211\223\345\215\260\346\227\266\346\257\217\346\254\241\350\260\203\347\224\250\346\225\264\344\275\223\350\276\223\345\207\272\343\200\201\344\270\215\344\272\244\351\224\231\343\200\202 *)\012  dtp_with_output_lock (fun () -> try print_string s; flush stdout; String.length s with _ -> 0)\012let dtp_eprint s =\012  dtp_with_output_lock (fun () -> try prerr_string s; flush stderr; String.length s with _ -> 0)\012(* \345\256\277\344\270\273\345\244\261\350\264\245\351\200\232\351\201\223\357\274\232try \345\217\230\344\275\223\344\270\215\346\212\233\345\256\277\344\270\273\345\274\202\345\270\270\357\274\214\350\200\214\346\230\257\346\212\212\345\244\261\350\264\245\347\240\201\345\206\231\350\277\233**\345\275\223\345\211\215 Domain** \347\232\204\347\212\266\346\200\201\346\247\275\357\274\214\012   \350\277\224\345\233\236\351\273\230\350\256\244\345\200\274\357\274\233base \347\232\204\345\256\277\344\270\273 handler \351\232\217\345\220\216\350\257\273 status \350\275\254\346\210\220 typed error\343\200\2020 = \346\210\220\345\212\237\343\200\202\012   \347\224\250 Domain.DLS \350\200\214\344\270\215\346\230\257\345\205\250\345\261\200 ref\357\274\232\345\274\202\346\255\245\344\273\273\345\212\241\344\274\232\345\234\250\345\210\253\347\232\204 Domain \344\270\212\350\267\221\343\200\202 *)\012let dtp_hostStatusK = Domain.DLS.new_key (fun () -> ref 0)\012let dtp_hostSetStatus c = (Domain.DLS.get dtp_hostStatusK) := c\012let dtp_hostStatus () = !(Domain.DLS.get dtp_hostStatusK)\012let dtp_hostFail code = dtp_hostSetStatus (if code = 0 then 9 else code)\012let dtp_hostReset () = dtp_hostSetStatus 0\012let dtp_hostMark code e =\012  ignore e;\012  dtp_hostSetStatus (if code = 0 then 9 else code)\012let dtp_readFile path =\012  try\012    let ch = open_in_bin path in\012    (try\012       let r = really_input_string ch (in_channel_length ch) in\012       close_in_noerr ch; r\012     with e -> close_in_noerr ch; raise e)\012  with Sys_error msg -> failwith (\"readFile: \" ^ msg)\012let dtp_readFileRange path offset length =\012  try\012    if offset < 0 || length <= 0 then \"\"\012    else\012      let ch = open_in_bin path in\012      (try\012         let r =\012           let size = in_channel_length ch in\012           if offset >= size then \"\"\012           else (seek_in ch offset; really_input_string ch (min length (size - offset))) in\012         close_in_noerr ch; r\012       with e -> close_in_noerr ch; raise e)\012  with Sys_error msg -> failwith (\"readFileRange: \" ^ msg)\012let dtp_writeFile path contents =\012  try\012    let ch = open_out_bin path in\012    (try output_string ch contents; close_out_noerr ch\012     with e -> close_out_noerr ch; raise e);\012    String.length contents\012  with Sys_error msg -> failwith (\"writeFile: \" ^ msg)\012let dtp_getArgs () =\012  let argv = Sys.argv in\012  let n = Array.length argv in\012  if n <= 1 then [] else Array.to_list (Array.sub argv 1 (n - 1))\012let dtp_readLine () =\012  (try dtp_hostReset (); input_line stdin\012   with End_of_file -> dtp_hostSetStatus 1; \"\")\012let dtp_readBytes n =\012  if n <= 0 then (dtp_hostSetStatus 1; \"\")\012  else\012    let b = Bytes.create n in\012    let k = (try dtp_hostReset (); input stdin b 0 n with _ -> 0) in\012    if k <= 0 then (dtp_hostSetStatus 1; \"\") else Bytes.sub_string b 0 k\012let dtp_readDir path =\012  try List.sort compare (Array.to_list (Sys.readdir path))\012  with Sys_error msg -> failwith (\"readDir: \" ^ msg)\012let dtp_isDirectory path =\012  try Sys.is_directory path with Sys_error msg -> failwith (\"isDirectory: \" ^ msg)\012let dtp_makeDir path =\012  try (if Sys.file_exists path then 0 else (Sys.mkdir path 0o755; 0))\012  with Sys_error msg -> failwith (\"makeDir: \" ^ msg)\012let dtp_removeFile path =\012  try (if Sys.file_exists path then (Sys.remove path; 0) else 0)\012  with Sys_error msg -> failwith (\"removeFile: \" ^ msg)\012let dtp_fileExists path = Sys.file_exists path\012let dtp_getenv k = try Sys.getenv k with Not_found -> \"\"\012let dtp_getcwd () = try Sys.getcwd () with _ -> \".\"\012(* \350\247\243\346\236\220\347\254\246\345\217\267\351\223\276\346\216\245\344\270\216 `..`\357\274\232\344\270\216\345\206\205\346\240\270 realpath(3) \345\220\214\345\217\243\345\276\204\357\274\233\350\267\257\345\276\204\344\270\215\345\255\230\345\234\250 / \346\227\240\346\235\203\351\231\220\346\227\266\345\216\237\346\240\267\350\277\224\345\233\236\012   \345\205\245\345\217\202\357\274\210\350\260\203\347\224\250\346\226\271\345\217\252\345\205\263\345\277\203\343\200\214\345\220\214\344\270\200\347\233\256\345\275\225\347\232\204\344\270\244\347\247\215\345\206\231\346\263\225\350\220\275\345\210\260\345\220\214\344\270\200\344\270\252\345\255\227\347\254\246\344\270\262\343\200\215\357\274\211\343\200\202 *)\012let dtp_realPath p = try Unix.realpath p with _ -> p\012(* POSIX shell \345\215\225\345\274\225\345\217\267\350\275\254\344\271\211\357\274\210\344\270\216 Filename.quote \345\220\214\345\275\242\357\274\232\347\273\223\346\235\237\345\215\225\345\274\225\345\217\267 \342\206\222 \345\217\215\346\226\234\346\235\240\350\275\254\344\271\211\345\274\225\345\217\267 \342\206\222 \351\207\215\345\274\200\012   \345\215\225\345\274\225\345\217\267\357\274\211\343\200\202\344\270\215\345\274\225\347\224\250 Filename \346\250\241\345\235\227\342\200\224\342\200\224\345\256\203\344\274\232\346\212\212 Printexc / Printf / Buffer \346\213\226\350\277\233\346\257\217\344\270\252\344\272\247\347\211\251\343\200\202 *)\012let dtp_shell_quote s =\012  let q = String.make 1 (Char.chr 39) in\012  let bslash = String.make 1 (Char.chr 92) in\012  let esc = q ^ bslash ^ q ^ q in\012  q ^ String.concat esc (String.split_on_char (Char.chr 39) s) ^ q\012"
 .Llit_6:
   .quad 24
   .ascii "let dtp_exit n = exit n\012"
@@ -115,8 +115,8 @@
   .quad 2367
   .ascii "(* ------------------------------------------------------------------ *)\012(* Threads and synchronization primitives (OCaml 5 domains).           *)\012(* ------------------------------------------------------------------ *)\012\012type dtp_thread_handle = {\012  mutable dtp_th_done : bool;\012  mutable dtp_th_value : Obj.t;\012  dtp_th_domain : Obj.t Domain.t;\012}\012\012let dtp_thread_spawn (th : int -> 'a) : Obj.t =\012  let d = Domain.spawn (fun () -> Obj.repr (th 0)) in\012  Obj.repr { dtp_th_done = false; dtp_th_value = Obj.repr (); dtp_th_domain = d }\012\012let dtp_thread_join (t : Obj.t) : 'a =\012  let h : dtp_thread_handle = Obj.obj t in\012  if h.dtp_th_done then Obj.obj h.dtp_th_value\012  else if Domain.get_id h.dtp_th_domain = Domain.self () then failwith \"thread: join self\"\012  else begin\012    let v = Domain.join h.dtp_th_domain in\012    h.dtp_th_value <- v;\012    h.dtp_th_done <- true;\012    Obj.obj v\012  end\012\012let dtp_thread_yield () : int =\012  (try Unix.sleepf 0.0 with _ -> ());\012  0\012\012let dtp_thread_id () : int = (Domain.self () :> int)\012\012let dtp_thread_parallelism () : int = Domain.recommended_domain_count ()\012\012let dtp_mutex_new () : Obj.t = Obj.repr (Mutex.create ())\012let dtp_mutex_lock (m : Obj.t) : int = Mutex.lock (Obj.obj m); 0\012let dtp_mutex_try_lock (m : Obj.t) : bool = Mutex.try_lock (Obj.obj m)\012let dtp_mutex_unlock (m : Obj.t) : int = Mutex.unlock (Obj.obj m); 0\012\012let dtp_condvar_new () : Obj.t = Obj.repr (Condition.create ())\012let dtp_condvar_wait (c : Obj.t) (m : Obj.t) : int =\012  Condition.wait (Obj.obj c) (Obj.obj m);\012  0\012let dtp_condvar_signal (c : Obj.t) : int = Condition.signal (Obj.obj c); 0\012let dtp_condvar_broadcast (c : Obj.t) : int = Condition.broadcast (Obj.obj c); 0\012\012let dtp_atomic_new (v : int) : Obj.t = Obj.repr (Atomic.make v)\012let dtp_atomic_load (a : Obj.t) : int = Atomic.get (Obj.obj a)\012let dtp_atomic_store (a : Obj.t) (v : int) : int =\012  Atomic.set (Obj.obj a) v;\012  0\012let dtp_atomic_fetch_add (a : Obj.t) (v : int) : int =\012  Atomic.fetch_and_add (Obj.obj a) v\012let dtp_atomic_exchange (a : Obj.t) (v : int) : int = Atomic.exchange (Obj.obj a) v\012let dtp_atomic_compare_exchange (a : Obj.t) (expected : int) (desired : int) : int =\012  let cell : int Atomic.t = Obj.obj a in\012  let rec loop () =\012    let prev = Atomic.get cell in\012    if prev <> expected then prev\012    else if Atomic.compare_and_set cell expected desired then prev\012    else loop ()\012  in\012  loop ()\012"
 .Llit_38:
-  .quad 20260
-  .ascii "(* net \345\217\245\346\237\204\347\232\204\345\261\236\344\270\273\350\267\257\345\276\204\350\241\250\357\274\210\345\217\252\346\234\211\345\256\277\344\270\273\347\275\221\347\273\234\345\216\237\350\257\255\347\224\250\345\210\260\357\274\211\343\200\202 *)\012let dtp_net_owned : (int, string * int) Hashtbl.t = Hashtbl.create 4\012let dtp_hostCode (e : exn) : int =\012  match e with\012  | Unix.Unix_error (Unix.ENOENT, _, _) -> 1\012  | Unix.Unix_error ((Unix.EACCES | Unix.EPERM), _, _) -> 2\012  | Unix.Unix_error (Unix.ENOSPC, _, _) -> 3\012  | Unix.Unix_error (Unix.ENOTDIR, _, _) -> 4\012  | Unix.Unix_error (Unix.EISDIR, _, _) -> 5\012  | Unix.Unix_error (Unix.EEXIST, _, _) -> 6\012  | _ -> 9\012(* `Sys_error` \344\270\215\345\270\246 errno\357\274\233\345\205\210 `Unix.stat` \344\270\200\346\254\241\346\213\277\345\210\260\345\205\267\344\275\223\345\216\237\345\233\240\357\274\214\345\206\215\351\200\200\345\233\236\351\200\232\347\224\250\347\240\201\343\200\202 *)\012let dtp_hostCodeAt path (e : exn) : int =\012  try ignore (Unix.stat path); dtp_hostCode e\012  with e2 -> dtp_hostCode e2\012(* \344\270\264\346\227\266\346\226\207\344\273\266\345\220\215\345\270\246 pid + domain id\357\274\232\345\220\214\350\277\233\347\250\213\345\244\232\344\270\252 domain \345\271\266\345\217\221\345\206\231\345\220\214\344\270\200\350\267\257\345\276\204\346\227\266\344\272\222\344\270\215\350\246\206\347\233\226\343\200\202 *)\012let dtp_tmpSuffix () : string =\012  \".\" ^ string_of_int (Unix.getpid ()) ^ \".\" ^ string_of_int (Domain.self () :> int) ^ \".tmp\"\012let dtp_writeFileAtomic path contents =\012  let tmp = path ^ dtp_tmpSuffix () in\012  let write () =\012    let ch = open_out_bin tmp in\012    Fun.protect ~finally:(fun () -> close_out_noerr ch) (fun () -> output_string ch contents) in\012  (try write (); Sys.rename tmp path; String.length contents\012   with e -> (try Sys.remove tmp with _ -> ()); raise e)\012let dtp_fileMtime path =\012  (try dtp_hostReset (); int_of_float (Unix.stat path).Unix.st_mtime\012   with e -> dtp_hostMark (dtp_hostCode e) e; 0)\012let dtp_fileSize path =\012  (try dtp_hostReset (); (Unix.stat path).Unix.st_size\012   with e -> dtp_hostMark (dtp_hostCode e) e; 0)\012let dtp_tryReadFile path =\012  (try\012     dtp_hostReset ();\012     let fd = Unix.openfile path [Unix.O_RDONLY] 0 in\012     Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012       (fun () ->\012          let buf = Buffer.create 65536 in\012          let tmp = Bytes.create 65536 in\012          let rec go () =\012            let n = Unix.read fd tmp 0 (Bytes.length tmp) in\012            if n > 0 then (Buffer.add_subbytes buf tmp 0 n; go ()) in\012          go (); Buffer.contents buf)\012   with e -> dtp_hostMark (dtp_hostCode e) e; \"\")\012let dtp_tryReadFileRange path offset length =\012  (try\012     dtp_hostReset ();\012     if offset < 0 || length <= 0 then \"\"\012     else\012       let fd = Unix.openfile path [Unix.O_RDONLY] 0 in\012       Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012         (fun () ->\012            let size = (Unix.stat path).Unix.st_size in\012            if offset >= size then \"\"\012            else\012              let want = min length (size - offset) in\012              ignore (Unix.lseek fd offset Unix.SEEK_SET);\012              let b = Bytes.create want in\012              let rec go pos =\012                if pos < want then\012                  let k = Unix.read fd b pos (want - pos) in\012                  if k > 0 then go (pos + k) in\012              go 0; Bytes.sub_string b 0 want)\012   with e -> dtp_hostMark (dtp_hostCode e) e; \"\")\012let dtp_tryWriteFile path contents =\012  (try\012     dtp_hostReset ();\012     let fd = Unix.openfile path [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o666 in\012     Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012       (fun () ->\012          let b = Bytes.of_string contents in\012          let n = Bytes.length b in\012          let rec go off =\012            if off < n then\012              let k = Unix.write fd b off (n - off) in\012              if k > 0 then go (off + k) in\012          go 0);\012     String.length contents\012   with e -> dtp_hostMark (dtp_hostCode e) e; 0)\012let dtp_tryWriteFileAtomic path contents =\012  let tmp = path ^ dtp_tmpSuffix () in\012  (try\012     dtp_hostReset ();\012     (let fd = Unix.openfile tmp [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o666 in\012      Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012        (fun () ->\012           let b = Bytes.of_string contents in\012           let n = Bytes.length b in\012           let rec go off =\012             if off < n then\012               let k = Unix.write fd b off (n - off) in\012               if k > 0 then go (off + k) in\012           go 0));\012     Unix.rename tmp path;\012     String.length contents\012   with e -> (try Unix.unlink tmp with _ -> ()); dtp_hostFail (dtp_hostCode e); 0)\012let dtp_tryReadDir path =\012  (try dtp_hostReset (); List.sort compare (Array.to_list (Sys.readdir path))\012   with e -> dtp_hostFail (dtp_hostCodeAt path e); [])\012let dtp_tryIsDirectory path =\012  (try dtp_hostReset (); (Unix.stat path).Unix.st_kind = Unix.S_DIR\012   with e -> dtp_hostMark (dtp_hostCode e) e; false)\012let dtp_tryMakeDir path =\012  (try\012     dtp_hostReset ();\012     (try Unix.mkdir path 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());\012     0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryRemoveFile path =\012  (try\012     dtp_hostReset ();\012     (try Unix.unlink path with Unix.Unix_error (Unix.ENOENT, _, _) -> ());\012     0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryRemoveTree path =\012  let rec go p =\012    try\012      let st = Unix.lstat p in\012      (match st.Unix.st_kind with\012       | Unix.S_DIR ->\012           Array.iter (fun e -> go (Filename.concat p e)) (Sys.readdir p);\012           Unix.rmdir p\012       | _ -> Unix.unlink p)\012    with Unix.Unix_error (Unix.ENOENT, _, _) -> () in\012  (try dtp_hostReset (); go path; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryRename src dst =\012  (try dtp_hostReset (); Unix.rename src dst; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_trySymlink target link =\012  (try dtp_hostReset (); Unix.symlink target link; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryMakeDirExclusive path =\012  (try dtp_hostReset (); Unix.mkdir path 0o755; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_isTty () = Unix.isatty Unix.stdout\012(* \345\234\250\350\267\221\347\232\204\345\255\220\350\277\233\347\250\213 pid \346\247\275\357\274\21064 \344\270\252\357\274\211\357\274\232`dtp_runIn` / `dtp_tryRunIn` / `dtp_spawn` \347\231\273\350\256\260\357\274\214\012   \345\233\236\346\224\266\346\227\266\346\221\230\346\216\211\357\274\233\347\210\266\350\277\233\347\250\213\346\224\266\345\210\260\347\273\210\346\255\242\347\261\273\344\277\241\345\217\267\346\227\266\351\200\220\344\270\252\346\224\266\346\216\211\357\274\214\350\267\257\347\224\261\345\261\202\350\242\253 kill \344\271\237\344\270\215\344\274\232\346\212\212\346\217\222\344\273\266\345\255\220\350\277\233\347\250\213\347\225\231\346\210\220\345\255\244\345\204\277\343\200\202\012\012   \350\257\273\350\200\205\346\230\257\344\277\241\345\217\267\345\244\204\347\220\206\345\231\250\357\274\232\345\256\203\345\217\257\350\203\275\346\255\243\345\245\275\346\211\223\346\226\255\345\206\231\350\200\205\357\274\214\346\211\200\344\273\245\346\247\275\347\224\250 `Atomic` \345\217\221\345\270\203\343\200\201\344\270\215\346\213\277\351\224\201\343\200\202\345\217\252\346\234\211\345\271\266\345\217\221\345\255\220\350\277\233\347\250\213\012   \350\266\205\350\277\207 64 \344\270\252\346\227\266\357\274\214\345\220\216\346\235\245\347\232\204\345\255\220\350\277\233\347\250\213\346\211\215\344\274\232\344\270\215\350\242\253\350\267\237\350\270\252\343\200\202 *)\012let dtp_child_slots = 64\012let dtp_child_pids : int Atomic.t array =\012  Array.init dtp_child_slots (fun _ -> Atomic.make 0)\012let dtp_child_add (pid : int) =\012  let rec go i =\012    if i < dtp_child_slots then\012      if Atomic.compare_and_set dtp_child_pids.(i) 0 pid then () else go (i + 1) in\012  go 0\012let dtp_child_drop (pid : int) =\012  let rec go i =\012    if i < dtp_child_slots then\012      if Atomic.compare_and_set dtp_child_pids.(i) pid 0 then () else go (i + 1) in\012  go 0\012let dtp_child_kill (sig_ : int) =\012  for i = 0 to dtp_child_slots - 1 do\012    let pid = Atomic.get dtp_child_pids.(i) in\012    if pid <> 0 then (try Unix.kill pid sig_ with _ -> ())\012  done\012(* \346\224\266\346\216\211\345\267\262\351\200\200\345\207\272\347\232\204\345\255\220\350\277\233\347\250\213\357\274\210`WNOHANG`\357\274\211\357\274\232\344\277\241\345\217\267\345\244\204\347\220\206\345\231\250\347\255\211\345\256\275\351\231\220\346\227\266\347\224\250\357\274\214\351\201\277\345\205\215\346\212\212\345\203\265\345\260\270\345\275\223\346\210\220\350\277\230\346\264\273\347\235\200\343\200\202 *)\012let dtp_child_reap () =\012  for i = 0 to dtp_child_slots - 1 do\012    let pid = Atomic.get dtp_child_pids.(i) in\012    if pid <> 0 then\012      match Unix.waitpid [Unix.WNOHANG] pid with\012      | (0, _) -> ()\012      | _ -> dtp_child_drop pid\012      | exception _ -> dtp_child_drop pid\012  done\012(* \346\230\257\345\220\246\350\277\230\346\234\211\350\242\253\350\267\237\350\270\252\347\232\204\345\255\220\350\277\233\347\250\213\357\274\210\345\220\253\346\234\252\350\242\253\345\233\236\346\224\266\347\232\204\345\203\265\345\260\270\357\274\211\343\200\202 *)\012let dtp_child_any () =\012  let any = ref false in\012  for i = 0 to dtp_child_slots - 1 do\012    if Atomic.get dtp_child_pids.(i) <> 0 then any := true\012  done;\012  !any\012(* \347\273\210\346\255\242\346\265\201\347\250\213\345\267\262\347\273\217\345\274\200\345\247\213\357\274\232\345\271\266\350\241\214 domain \351\207\214\345\210\232 spawn \347\232\204\345\255\220\350\277\233\347\250\213\350\246\201\347\253\213\345\210\273\346\224\266\346\216\211\357\274\214\345\220\246\345\210\231\345\256\203\344\274\232\344\273\216\346\224\266\345\260\276\347\232\204\012   \345\255\220\350\277\233\347\250\213\350\241\250\346\211\253\350\277\207\344\271\213\345\220\216\346\211\215\347\231\273\350\256\260\357\274\214\347\210\266\350\277\233\347\250\213\346\214\211\344\277\241\345\217\267\351\200\200\345\207\272\345\220\216\347\225\231\346\210\220\345\255\244\345\204\277\343\200\202 *)\012let dtp_terminating = ref false\012(* \347\273\210\346\255\242\347\261\273\344\277\241\345\217\267\347\232\204\347\273\237\344\270\200\345\207\272\345\217\243\357\274\232\345\205\210\346\212\212 `first` \345\217\221\347\273\231\345\255\220\350\277\233\347\250\213\357\274\214\345\256\275\351\231\220\345\206\205\344\273\215\345\234\250\345\260\261 KILL\357\274\214\346\234\200\345\220\216\346\201\242\345\244\215\351\273\230\350\256\244\345\244\204\347\220\206\345\231\250\012   \351\207\215\345\217\221 `sig_`\342\200\224\342\200\224\351\200\200\345\207\272\347\212\266\346\200\201\344\277\235\346\214\201\343\200\214\350\242\253\344\277\241\345\217\267\347\273\210\346\255\242\343\200\215\357\274\214\350\200\214\344\270\215\346\230\257\344\270\200\344\270\252\346\231\256\351\200\232\351\200\200\345\207\272\347\240\201\343\200\202 *)\012let dtp_terminate_children_and_die (first : int) (sig_ : int) =\012  dtp_terminating := true;\012  dtp_child_kill first;\012  let rec grace n =\012    if n > 0 && dtp_child_any () then begin\012      Unix.sleepf 0.02;\012      dtp_child_reap ();\012      grace (n - 1)\012    end in\012  grace 25;\012  if dtp_child_any () then dtp_child_kill Sys.sigkill;\012  Sys.set_signal sig_ Sys.Signal_default;\012  (try Unix.kill (Unix.getpid ()) sig_ with _ -> exit (128 + sig_))\012(* \351\246\226\346\254\241\350\265\267\345\255\220\350\277\233\347\250\213\346\227\266\350\243\205\344\270\212\347\273\210\346\255\242\350\275\254\345\217\221\357\274\232\346\262\241\346\234\211\345\255\220\350\277\233\347\250\213\347\232\204\347\250\213\345\272\217\350\241\214\344\270\272\344\270\215\345\217\230\343\200\202TERM / HUP / QUIT / INT \351\203\275\346\230\257\012   \343\200\214\345\205\210\350\275\254\347\273\231\345\255\220\350\277\233\347\250\213\343\200\201\345\206\215\346\214\211\345\216\237\344\277\241\345\217\267\351\200\200\345\207\272\343\200\215\357\274\233INT \345\205\210\345\217\221 INT\357\274\214\345\205\266\344\275\231\345\205\210\345\217\221 TERM\343\200\202Ctrl-C \350\246\201\345\201\234\346\216\211\346\225\264\346\243\265\345\221\275\344\273\244\346\240\221\357\274\232\012   \345\217\252\350\275\254\345\217\221\344\270\215\351\200\200\344\274\232\350\256\251\346\217\222\344\273\266\347\232\204\345\276\252\347\216\257\346\212\212\345\275\223\345\211\215\345\255\220\350\277\233\347\250\213\347\232\204\345\244\261\350\264\245\345\275\223\346\210\220\344\270\200\351\241\271\347\273\223\346\236\234\357\274\214\346\216\245\347\235\200\350\267\221\344\270\213\344\270\200\351\241\271\343\200\202 *)\012let dtp_children_armed = ref false\012let dtp_kill_children_and_die sig_ =\012  dtp_terminate_children_and_die Sys.sigterm sig_\012let dtp_handle_term sig_ _ =\012  (try dtp_kill_children_and_die sig_ with _ -> exit (128 + sig_))\012let dtp_handle_int _ =\012  (try dtp_terminate_children_and_die Sys.sigint Sys.sigint\012   with _ -> exit (128 + Sys.sigint))\012let dtp_arm_children () =\012  if not !dtp_children_armed then begin\012    dtp_children_armed := true;\012    Sys.set_signal Sys.sigterm (Sys.Signal_handle (dtp_handle_term Sys.sigterm));\012    Sys.set_signal Sys.sighup (Sys.Signal_handle (dtp_handle_term Sys.sighup));\012    Sys.set_signal Sys.sigquit (Sys.Signal_handle (dtp_handle_term Sys.sigquit));\012    Sys.set_signal Sys.sigint (Sys.Signal_handle dtp_handle_int);\012    at_exit (fun () -> dtp_child_kill Sys.sigterm)\012  end\012(* fork + exec `prog`\357\274\210argv \351\246\226\351\241\271\347\224\261\350\260\203\347\224\250\346\226\271\347\273\231\345\205\250\357\274\211\357\274\214\347\210\266\350\277\233\347\250\213\347\231\273\350\256\260\345\255\220\350\277\233\347\250\213 pid \345\271\266\350\277\224\345\233\236\343\200\202\012   \347\224\250 `Unix.create_process` \350\200\214\344\270\215\346\230\257 `Unix.fork`\357\274\232OCaml 5 \347\232\204 `Unix.fork` \345\234\250\350\277\233\347\250\213\351\207\214\346\234\211\350\277\207 domain\012   \344\271\213\345\220\216\347\233\264\346\216\245\345\244\261\350\264\245\357\274\210REPL \347\232\204\347\264\242\345\274\225\346\236\204\345\273\272\344\274\232\347\224\250 domain \345\271\266\350\241\214\357\274\211\357\274\214\350\200\214 `create_process` \346\262\241\346\234\211\350\277\231\344\270\252\351\231\220\345\210\266\357\274\233\345\256\203\012   \345\206\205\351\203\250\346\230\257 `execvp`\357\274\214\344\270\216\346\227\247\350\267\257\345\276\204\344\270\200\346\240\267\346\214\211 PATH \346\237\245\346\211\276\357\274\210`Sys.executable_name` \345\217\257\350\203\275\344\270\215\345\270\246\347\233\256\345\275\225\357\274\211\343\200\202 *)\012let dtp_spawn_prog (prog : string) (argv : string array) : int =\012  dtp_arm_children ();\012  let pid = Unix.create_process prog argv Unix.stdin Unix.stdout Unix.stderr in\012  dtp_child_add pid;\012  if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());\012  pid\012(* \350\265\267 `/bin/sh -c cmd` \345\271\266\347\255\211\345\256\203\357\274\214\350\277\224\345\233\236\351\200\200\345\207\272\347\240\201\357\274\233\350\242\253\344\277\241\345\217\267\347\273\210\346\255\242\346\227\266\347\273\231 255\357\274\210\344\270\216 `Sys.command` \345\220\214\345\217\243\345\276\204\357\274\214\012   \344\270\213\346\270\270 `childRunIn` \347\232\204\350\260\203\347\224\250\347\202\271\350\241\214\344\270\272\344\270\215\345\217\230\357\274\211\343\200\202\345\255\220\350\277\233\347\250\213\347\225\231\345\234\250\345\211\215\345\217\260\350\277\233\347\250\213\347\273\204\357\274\232\344\272\244\344\272\222\345\255\220\350\277\233\347\250\213\350\257\273\347\273\210\347\253\257\343\200\201\012   \346\224\266 Ctrl-C \347\232\204\350\241\214\344\270\272\344\270\215\345\217\230\343\200\202 *)\012let dtp_sh (cmd : string) : int =\012  (* \345\255\220\350\277\233\347\250\213\347\273\247\346\211\277 stdout/stderr\357\274\232\345\205\210\350\220\275\347\233\230\346\234\254\350\277\233\347\250\213\347\232\204\347\274\223\345\206\262\357\274\214\345\220\246\345\210\231\347\274\223\345\206\262\345\206\205\345\256\271\344\274\232\350\242\253\344\270\244\344\273\275\350\277\233\347\250\213\345\220\204\345\206\231\344\270\200\351\201\215\343\200\202 *)\012  flush_all ();\012  let pid = dtp_spawn_prog \"/bin/sh\" [| \"/bin/sh\"; \"-c\"; cmd |] in\012  let rec go () =\012    match Unix.waitpid [] pid with\012    | (_, Unix.WEXITED c) -> c\012    | (_, _) -> 255\012    | exception Unix.Unix_error (Unix.EINTR, _, _) -> go ()\012    (* \345\267\262\350\242\253\344\277\241\345\217\267\345\244\204\347\220\206\345\231\250\345\233\236\346\224\266\357\274\210\350\277\233\347\250\213\346\255\243\350\246\201\346\214\211\344\277\241\345\217\267\351\200\200\345\207\272\357\274\211\357\274\232\344\273\215\346\214\211\343\200\214\350\242\253\344\277\241\345\217\267\347\273\210\346\255\242\343\200\215\346\212\245\345\221\212\343\200\202 *)\012    | exception Unix.Unix_error (Unix.ECHILD, _, _) -> 255 in\012  let code = go () in\012  dtp_child_drop pid;\012  code\012(* \347\233\256\345\275\225\345\255\230\345\234\250\344\270\224\347\241\256\345\256\236\346\230\257\347\233\256\345\275\225\357\274\233\344\273\273\344\275\225\345\274\202\345\270\270\346\214\211\343\200\214\344\270\215\345\255\230\345\234\250\343\200\215\345\244\204\347\220\206\357\274\210\344\270\216 `Sys.chdir` \345\244\261\350\264\245\347\232\204\346\230\240\345\260\204\344\270\200\350\207\264\357\274\211\343\200\202 *)\012let dtp_dirExists path =\012  (try Sys.file_exists path && Sys.is_directory path with _ -> false)\012(* \345\275\223\345\211\215\350\277\233\347\250\213\350\203\275\345\220\246\350\277\233\345\205\245\350\277\231\344\270\252\347\233\256\345\275\225\357\274\210`X_OK` \345\234\250\347\233\256\345\275\225\344\270\212\345\260\261\346\230\257\343\200\214\345\217\257\346\220\234\347\264\242 / \347\251\277\350\277\207\343\200\215\357\274\211\357\274\233\345\274\202\345\270\270\346\214\211\344\270\215\345\217\257\347\224\250\345\244\204\347\220\206\343\200\202 *)\012let dtp_dirUsable path =\012  (try Unix.access path [Unix.X_OK]; true with _ -> false)\012let dtp_runIn dir args =\012  dtp_hostReset ();\012  let quote s = dtp_shell_quote s in\012  let cmd = String.concat \" \" (List.map quote args) in\012  (* \345\256\277\344\270\273\344\276\247\345\205\210\345\210\244\347\233\256\345\275\225\357\274\232\344\270\215\345\255\230\345\234\250 / \344\270\215\346\230\257\347\233\256\345\275\225\347\273\231\347\212\266\346\200\201 1\357\274\214\345\255\230\345\234\250\344\275\206\350\277\233\344\270\215\345\216\273\357\274\210\346\235\203\351\231\220\357\274\211\347\273\231\347\212\266\346\200\201 2\357\274\233\344\270\244\350\200\205\351\203\275\012     \344\270\215 spawn \344\271\237\344\270\215\346\211\223\345\215\260\357\274\210`sh` \347\232\204 `cd` \345\244\261\350\264\245\344\274\232\346\212\212\351\224\231\350\257\257\345\206\231\345\210\260 stderr\357\274\214\346\261\241\346\237\223\350\260\203\347\224\250\346\226\271\346\215\225\350\216\267\347\232\204\350\276\223\345\207\272\357\274\233\012     \346\227\247\345\256\236\347\216\260\345\234\250 OCaml \351\207\214 `Sys.chdir` \345\244\261\350\264\245\345\220\214\346\240\267\346\262\241\346\234\211\350\276\223\345\207\272\357\274\214\345\271\266\346\214\211 errno \345\214\272\345\210\206\350\277\231\344\270\244\347\261\273\357\274\211\343\200\202 *)\012  if not (dtp_dirExists dir) then (dtp_hostSetStatus 1; -1)\012  else if not (dtp_dirUsable dir) then (dtp_hostSetStatus 2; -1)\012  else\012    (* `cd` \344\273\215\345\234\250 shell \351\207\214\345\201\232\357\274\232\350\277\233\347\250\213\347\272\247 cwd \344\270\215\345\212\250\357\274\210\345\244\232 domain \344\270\213\344\270\215\350\203\275\346\224\271\350\277\233\347\250\213 cwd\357\274\211\343\200\202\345\210\244\347\233\256\345\275\225\344\270\216\012       spawn \344\271\213\351\227\264\347\233\256\345\275\225\345\217\257\350\203\275\350\242\253\345\210\240\357\274\210TOCTOU\357\274\211\357\274\214`cd` \347\232\204 stderr \345\261\217\350\224\275\346\216\211\357\274\214\345\244\261\350\264\245\344\273\215\346\227\247\350\265\260 125 \345\223\250\345\205\265\012       \357\274\210\344\270\216\345\221\275\344\273\244\350\207\252\345\267\261\347\232\204\351\200\200\345\207\272\347\240\201\345\214\272\345\210\206\357\274\211\342\206\222 \347\212\266\346\200\201 1\343\200\202\012       \346\234\253\345\260\276 `exec` \350\256\251 shell \347\233\264\346\216\245\345\217\230\346\210\220\345\221\275\344\273\244\357\274\232\344\270\215 exec \347\232\204 `/bin/sh` \344\274\232\345\244\232\344\270\200\345\261\202\347\210\266\350\277\233\347\250\213\357\274\214\012       \347\210\266\350\277\233\347\250\213\346\224\266\345\210\260 TERM \346\227\266\345\217\252\346\235\200\346\216\211\351\202\243\344\270\200\345\261\202\357\274\214\347\234\237\346\255\243\347\232\204\345\221\275\344\273\244\357\274\210\345\217\212\345\205\266\345\255\220\350\277\233\347\250\213\357\274\211\344\274\232\347\225\231\344\270\213\343\200\202 *)\012    let code = dtp_sh (\"cd \" ^ quote dir ^ \" 2>/dev/null || exit 125; exec \" ^ cmd) in\012    if code = 125 then (dtp_hostSetStatus 1; -1) else code\012let dtp_tryRunIn dir args =\012  (* cwd \347\224\261 `dtp_runIn` \345\234\250 shell \351\207\214\345\210\207\357\274\232\344\270\215\346\224\271\350\277\233\347\250\213 cwd\357\274\210\345\244\232 domain \344\270\213 chdir \346\230\257\350\277\233\347\250\213\347\272\247\347\232\204\357\274\211\357\274\214\012     \347\233\256\345\275\225\350\277\233\344\270\215\345\216\273\345\220\214\346\240\267\350\265\260 125 \345\223\250\345\205\265 \342\206\222 \347\212\266\346\200\201\346\247\275 1\343\200\202 *)\012  (try dtp_runIn dir args with e -> dtp_hostFail (dtp_hostCodeAt dir e); -1)\012let dtp_timeUs () = int_of_float (Unix.gettimeofday () *. 1000000.0)\012let dtp_sleep us =\012  (if us > 0 then Unix.sleepf (float_of_int us /. 1000000.0));\012  0\012let dtp_execPath () = try Unix.readlink \"/proc/self/exe\" with _ -> Sys.executable_name\012let dtp_spawn (args : string list) : int =\012  let prog = Sys.executable_name in\012  dtp_spawn_prog prog (Array.of_list (prog :: args))\012let dtp_wait (pid : int) : int =\012  let rec go () =\012    match Unix.waitpid [] pid with\012    | (_, Unix.WEXITED c) -> c\012    | (_, _) -> 1\012    | exception Unix.Unix_error (Unix.EINTR, _, _) -> go ()\012    | exception Unix.Unix_error (Unix.ECHILD, _, _) -> 1 in\012  let code = go () in\012  dtp_child_drop pid;\012  code\012let dtp_net_tbl : (int, Unix.file_descr) Hashtbl.t = Hashtbl.create 16\012(* \347\233\221\345\220\254\345\217\245\346\237\204\347\273\221\345\256\232\347\232\204 unix socket \350\267\257\345\276\204\344\270\216\345\275\223\346\227\266\347\232\204 inode\357\274\232\345\205\263\351\227\255\345\217\245\346\237\204\346\227\266\345\217\252\345\210\240\344\273\215\347\204\266\346\214\207\345\220\221\350\207\252\345\267\261\347\232\204\351\202\243\344\273\275\346\226\207\344\273\266\343\200\202\012   \346\262\241\346\234\211\350\277\231\346\235\241\350\256\260\345\275\225\357\274\210tcp \345\217\245\346\237\204 / \345\267\262\350\242\253\346\233\277\346\215\242\347\232\204\350\267\257\345\276\204\357\274\211\345\260\261\344\270\215\345\210\240\357\274\214\345\205\215\345\276\227\345\210\240\346\216\211\345\220\214\344\270\200\350\267\257\345\276\204\344\270\212\345\220\216\347\273\247\350\277\233\347\250\213\347\232\204 socket\343\200\202 *)\012let dtp_net_put (fd : Unix.file_descr) : int =\012  let k = !dtp_net_next in\012  dtp_net_next := k + 1;\012  Hashtbl.replace dtp_net_tbl k fd;\012  k\012let dtp_net_put_owned (fd : Unix.file_descr) (path : string) : int =\012  let h = dtp_net_put fd in\012  (try Hashtbl.replace dtp_net_owned h (path, (Unix.stat path).Unix.st_ino) with _ -> ());\012  h\012let dtp_net_get (h : int) : Unix.file_descr =\012  match Hashtbl.find_opt dtp_net_tbl h with\012  | Some fd -> fd\012  | None -> dtp_hostSetStatus 8; failwith \"net: invalid handle\"\012let dtp_net_unlink_owned (h : int) =\012  match Hashtbl.find_opt dtp_net_owned h with\012  | Some (path, ino) ->\012    (try if (Unix.stat path).Unix.st_ino = ino then Sys.remove path with _ -> ())\012  | None -> ()\012let dtp_net_drop (h : int) =\012  (try Hashtbl.remove dtp_net_tbl h with _ -> ());\012  (try Hashtbl.remove dtp_net_owned h with _ -> ())\012let dtp_netCodeOf (ue : Unix.error) : int =\012  match ue with\012  | Unix.ECONNREFUSED | Unix.ENOENT -> 2\012  | Unix.ETIMEDOUT -> 3\012  | Unix.EPIPE | Unix.ECONNRESET -> 4\012  | Unix.EADDRINUSE -> 5\012  | _ -> 9\012let dtp_net_error (what : string) (e : exn) : 'a =\012  (match e with\012   | Unix.Unix_error (ue, _, _) -> dtp_hostSetStatus (dtp_netCodeOf ue)\012   | _ -> dtp_hostSetStatus 9);\012  match e with\012  | Unix.Unix_error (ue, fn, arg) ->\012    failwith (\"net: \" ^ what ^ \": \" ^ Unix.error_message ue ^ (if arg = \"\" then \"\" else \" (\" ^ arg ^ \")\"))\012  | _ -> failwith (\"net: \" ^ what ^ \": \" ^ Printexc.to_string e)\012let dtp_net_listen (addr : string) : int =\012  match dtp_net_parse addr with\012  | `Unix path ->\012    (try if Sys.file_exists path then Sys.remove path with _ -> ());\012    let s = Unix.socket Unix.PF_UNIX Unix.SOCK_STREAM 0 in\012    (try Unix.bind s (Unix.ADDR_UNIX path); Unix.listen s 8; dtp_net_put_owned s path\012     with e -> (try Unix.close s with _ -> ()); dtp_net_error \"listen\" e)\012  | `Tcp (host, port) ->\012    let s = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in\012    (try\012       Unix.setsockopt s Unix.SO_REUSEADDR true;\012       Unix.bind s (Unix.ADDR_INET (Unix.inet_addr_of_string host, port));\012       Unix.listen s 8;\012       dtp_net_put s\012     with e -> (try Unix.close s with _ -> ()); dtp_net_error \"listen\" e)\012let dtp_net_port (h : int) : int =\012  match Unix.getsockname (dtp_net_get h) with\012  | Unix.ADDR_INET (_, p) -> p\012  | Unix.ADDR_UNIX _ -> 0\012let dtp_net_accept (h : int) : int =\012  (try let (fd, _) = Unix.accept (dtp_net_get h) in dtp_net_put fd\012   with e -> dtp_net_error \"accept\" e)\012let dtp_net_recv (h : int) (n : int) : string =\012  if n <= 0 then \"\"\012  else\012    let b = Bytes.create n in\012    (try\012       let k = Unix.read (dtp_net_get h) b 0 n in\012       if k <= 0 then \"\" else Bytes.sub_string b 0 k\012     with e -> dtp_net_error \"recv\" e)\012let dtp_net_send (h : int) (s : string) : int =\012  let fd = dtp_net_get h in\012  let n = String.length s in\012  let rec go off =\012    if off >= n then ()\012    else\012      let k = (try Unix.write_substring fd s off (n - off) with e -> dtp_net_error \"send\" e) in\012      if k <= 0 then failwith \"net: send: connection closed\" else go (off + k)\012  in\012  go 0; n\012let dtp_net_close (h : int) : int =\012  (try Unix.close (dtp_net_get h) with _ -> ());\012  dtp_net_unlink_owned h;\012  dtp_net_drop h; 0\012let dtp_netStatus (e : exn) : int =\012  match e with\012  | Unix.Unix_error (ue, _, _) -> dtp_netCodeOf ue\012  | _ -> 6\012let dtp_netMarkStatus (e : exn) =\012  let c = dtp_hostStatus () in\012  dtp_hostMark (if c = 0 then dtp_netStatus e else c) e\012let dtp_try_net_listen addr =\012  (try dtp_hostReset (); dtp_net_listen addr\012   with e -> dtp_netMarkStatus e; -1)\012let dtp_try_net_port h =\012  (try dtp_hostReset (); dtp_net_port h\012   with e -> dtp_netMarkStatus e; -1)\012let dtp_try_net_accept h =\012  (try dtp_hostReset (); dtp_net_accept h\012   with e -> dtp_netMarkStatus e; -1)\012let dtp_try_net_send h s =\012  (try dtp_hostReset (); dtp_net_send h s\012   with e -> dtp_netMarkStatus e; 0)\012let dtp_try_net_recv h n =\012  if n <= 0 then (dtp_hostSetStatus 1; \"\")\012  else\012    let b = Bytes.create n in\012    (try\012       let k = Unix.read (dtp_net_get h) b 0 n in\012       if k <= 0 then (dtp_hostSetStatus 1; \"\")\012       else (dtp_hostReset (); Bytes.sub_string b 0 k)\012     with e -> dtp_netMarkStatus e; \"\")\012let dtp_try_net_close h =\012  (try dtp_hostReset (); dtp_net_close h\012   with e -> dtp_netMarkStatus e; 0)\012let dtp_net_connect (addr : string) : int =\012  match dtp_net_parse addr with\012  | `Unix path ->\012    let s = Unix.socket Unix.PF_UNIX Unix.SOCK_STREAM 0 in\012    (try Unix.connect s (Unix.ADDR_UNIX path); dtp_net_put s\012     with e -> (try Unix.close s with _ -> ()); dtp_net_error \"connect\" e)\012  | `Tcp (host, port) ->\012    let s = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in\012    (try Unix.connect s (Unix.ADDR_INET (Unix.inet_addr_of_string host, port)); dtp_net_put s\012     with e -> (try Unix.close s with _ -> ()); dtp_net_error \"connect\" e)\012let dtp_try_net_connect addr =\012  (try dtp_hostReset (); dtp_net_connect addr\012   with e -> dtp_netMarkStatus e; -1)\012let dtp_try_net_accept_within h micros =\012  (try\012     dtp_hostReset ();\012     let lfd = dtp_net_get h in\012     let (r, _, _) = Unix.select [lfd] [] [] (float_of_int micros /. 1000000.0) in\012     if r = [] then (dtp_hostSetStatus 7; -1)\012     else let (fd, _) = Unix.accept lfd in dtp_net_put fd\012   with e -> dtp_netMarkStatus e; -1)\012let dtp_try_net_recv_within h n micros =\012  if n <= 0 then (dtp_hostReset (); dtp_hostSetStatus 1; \"\")\012  else\012    (try\012       dtp_hostReset ();\012       let fd = dtp_net_get h in\012       let b = Bytes.create n in\012       let (r, _, _) = Unix.select [fd] [] [] (float_of_int micros /. 1000000.0) in\012       if r = [] then (dtp_hostSetStatus 7; \"\")\012       else\012         let k = Unix.read fd b 0 n in\012         if k <= 0 then (dtp_hostSetStatus 1; \"\") else Bytes.sub_string b 0 k\012     with e -> dtp_netMarkStatus e; \"\")\012let dtp_try_net_send_within h s micros =\012  (try\012     dtp_hostReset ();\012     let fd = dtp_net_get h in\012     let n = String.length s in\012     let secs = float_of_int micros /. 1000000.0 in\012     let rec go off =\012       if off >= n then true\012       else\012         let (_, w, _) = Unix.select [] [fd] [] secs in\012         if w = [] then false\012         else\012           let k = Unix.write_substring fd s off (n - off) in\012           if k <= 0 then false else go (off + k) in\012     if go 0 then n else (dtp_hostSetStatus 7; 0)\012   with e -> dtp_netMarkStatus e; 0)\012"
+  .quad 13508
+  .ascii "let dtp_hostCode (e : exn) : int =\012  match e with\012  | Unix.Unix_error (Unix.ENOENT, _, _) -> 1\012  | Unix.Unix_error ((Unix.EACCES | Unix.EPERM), _, _) -> 2\012  | Unix.Unix_error (Unix.ENOSPC, _, _) -> 3\012  | Unix.Unix_error (Unix.ENOTDIR, _, _) -> 4\012  | Unix.Unix_error (Unix.EISDIR, _, _) -> 5\012  | Unix.Unix_error (Unix.EEXIST, _, _) -> 6\012  | _ -> 9\012(* `Sys_error` \344\270\215\345\270\246 errno\357\274\233\345\205\210 `Unix.stat` \344\270\200\346\254\241\346\213\277\345\210\260\345\205\267\344\275\223\345\216\237\345\233\240\357\274\214\345\206\215\351\200\200\345\233\236\351\200\232\347\224\250\347\240\201\343\200\202 *)\012let dtp_hostCodeAt path (e : exn) : int =\012  try ignore (Unix.stat path); dtp_hostCode e\012  with e2 -> dtp_hostCode e2\012(* \344\270\264\346\227\266\346\226\207\344\273\266\345\220\215\345\270\246 pid + domain id\357\274\232\345\220\214\350\277\233\347\250\213\345\244\232\344\270\252 domain \345\271\266\345\217\221\345\206\231\345\220\214\344\270\200\350\267\257\345\276\204\346\227\266\344\272\222\344\270\215\350\246\206\347\233\226\343\200\202 *)\012let dtp_tmpSuffix () : string =\012  \".\" ^ string_of_int (Unix.getpid ()) ^ \".\" ^ string_of_int (Domain.self () :> int) ^ \".tmp\"\012let dtp_writeFileAtomic path contents =\012  let tmp = path ^ dtp_tmpSuffix () in\012  let write () =\012    let ch = open_out_bin tmp in\012    Fun.protect ~finally:(fun () -> close_out_noerr ch) (fun () -> output_string ch contents) in\012  (try write (); Sys.rename tmp path; String.length contents\012   with e -> (try Sys.remove tmp with _ -> ()); raise e)\012let dtp_fileMtime path =\012  (try dtp_hostReset (); int_of_float (Unix.stat path).Unix.st_mtime\012   with e -> dtp_hostMark (dtp_hostCode e) e; 0)\012let dtp_fileSize path =\012  (try dtp_hostReset (); (Unix.stat path).Unix.st_size\012   with e -> dtp_hostMark (dtp_hostCode e) e; 0)\012let dtp_tryReadFile path =\012  (try\012     dtp_hostReset ();\012     let fd = Unix.openfile path [Unix.O_RDONLY] 0 in\012     Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012       (fun () ->\012          let buf = Buffer.create 65536 in\012          let tmp = Bytes.create 65536 in\012          let rec go () =\012            let n = Unix.read fd tmp 0 (Bytes.length tmp) in\012            if n > 0 then (Buffer.add_subbytes buf tmp 0 n; go ()) in\012          go (); Buffer.contents buf)\012   with e -> dtp_hostMark (dtp_hostCode e) e; \"\")\012let dtp_tryReadFileRange path offset length =\012  (try\012     dtp_hostReset ();\012     if offset < 0 || length <= 0 then \"\"\012     else\012       let fd = Unix.openfile path [Unix.O_RDONLY] 0 in\012       Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012         (fun () ->\012            let size = (Unix.stat path).Unix.st_size in\012            if offset >= size then \"\"\012            else\012              let want = min length (size - offset) in\012              ignore (Unix.lseek fd offset Unix.SEEK_SET);\012              let b = Bytes.create want in\012              let rec go pos =\012                if pos < want then\012                  let k = Unix.read fd b pos (want - pos) in\012                  if k > 0 then go (pos + k) in\012              go 0; Bytes.sub_string b 0 want)\012   with e -> dtp_hostMark (dtp_hostCode e) e; \"\")\012let dtp_tryWriteFile path contents =\012  (try\012     dtp_hostReset ();\012     let fd = Unix.openfile path [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o666 in\012     Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012       (fun () ->\012          let b = Bytes.of_string contents in\012          let n = Bytes.length b in\012          let rec go off =\012            if off < n then\012              let k = Unix.write fd b off (n - off) in\012              if k > 0 then go (off + k) in\012          go 0);\012     String.length contents\012   with e -> dtp_hostMark (dtp_hostCode e) e; 0)\012let dtp_tryWriteFileAtomic path contents =\012  let tmp = path ^ dtp_tmpSuffix () in\012  (try\012     dtp_hostReset ();\012     (let fd = Unix.openfile tmp [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o666 in\012      Fun.protect ~finally:(fun () -> (try Unix.close fd with _ -> ()))\012        (fun () ->\012           let b = Bytes.of_string contents in\012           let n = Bytes.length b in\012           let rec go off =\012             if off < n then\012               let k = Unix.write fd b off (n - off) in\012               if k > 0 then go (off + k) in\012           go 0));\012     Unix.rename tmp path;\012     String.length contents\012   with e -> (try Unix.unlink tmp with _ -> ()); dtp_hostFail (dtp_hostCode e); 0)\012let dtp_tryReadDir path =\012  (try dtp_hostReset (); List.sort compare (Array.to_list (Sys.readdir path))\012   with e -> dtp_hostFail (dtp_hostCodeAt path e); [])\012let dtp_tryIsDirectory path =\012  (try dtp_hostReset (); (Unix.stat path).Unix.st_kind = Unix.S_DIR\012   with e -> dtp_hostMark (dtp_hostCode e) e; false)\012let dtp_tryMakeDir path =\012  (try\012     dtp_hostReset ();\012     (try Unix.mkdir path 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());\012     0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryRemoveFile path =\012  (try\012     dtp_hostReset ();\012     (try Unix.unlink path with Unix.Unix_error (Unix.ENOENT, _, _) -> ());\012     0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryRemoveTree path =\012  let rec go p =\012    try\012      let st = Unix.lstat p in\012      (match st.Unix.st_kind with\012       | Unix.S_DIR ->\012           Array.iter (fun e -> go (Filename.concat p e)) (Sys.readdir p);\012           Unix.rmdir p\012       | _ -> Unix.unlink p)\012    with Unix.Unix_error (Unix.ENOENT, _, _) -> () in\012  (try dtp_hostReset (); go path; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryRename src dst =\012  (try dtp_hostReset (); Unix.rename src dst; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_trySymlink target link =\012  (try dtp_hostReset (); Unix.symlink target link; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_tryMakeDirExclusive path =\012  (try dtp_hostReset (); Unix.mkdir path 0o755; 0\012   with e -> dtp_hostMark (dtp_hostCode e) e; 1)\012let dtp_isTty () = Unix.isatty Unix.stdout\012(* \345\234\250\350\267\221\347\232\204\345\255\220\350\277\233\347\250\213 pid \346\247\275\357\274\21064 \344\270\252\357\274\211\357\274\232`dtp_runIn` / `dtp_tryRunIn` / `dtp_spawn` \347\231\273\350\256\260\357\274\214\012   \345\233\236\346\224\266\346\227\266\346\221\230\346\216\211\357\274\233\347\210\266\350\277\233\347\250\213\346\224\266\345\210\260\347\273\210\346\255\242\347\261\273\344\277\241\345\217\267\346\227\266\351\200\220\344\270\252\346\224\266\346\216\211\357\274\214\350\267\257\347\224\261\345\261\202\350\242\253 kill \344\271\237\344\270\215\344\274\232\346\212\212\346\217\222\344\273\266\345\255\220\350\277\233\347\250\213\347\225\231\346\210\220\345\255\244\345\204\277\343\200\202\012\012   \350\257\273\350\200\205\346\230\257\344\277\241\345\217\267\345\244\204\347\220\206\345\231\250\357\274\232\345\256\203\345\217\257\350\203\275\346\255\243\345\245\275\346\211\223\346\226\255\345\206\231\350\200\205\357\274\214\346\211\200\344\273\245\346\247\275\347\224\250 `Atomic` \345\217\221\345\270\203\343\200\201\344\270\215\346\213\277\351\224\201\343\200\202\345\217\252\346\234\211\345\271\266\345\217\221\345\255\220\350\277\233\347\250\213\012   \350\266\205\350\277\207 64 \344\270\252\346\227\266\357\274\214\345\220\216\346\235\245\347\232\204\345\255\220\350\277\233\347\250\213\346\211\215\344\274\232\344\270\215\350\242\253\350\267\237\350\270\252\343\200\202 *)\012let dtp_child_slots = 64\012let dtp_child_pids : int Atomic.t array =\012  Array.init dtp_child_slots (fun _ -> Atomic.make 0)\012let dtp_child_add (pid : int) =\012  let rec go i =\012    if i < dtp_child_slots then\012      if Atomic.compare_and_set dtp_child_pids.(i) 0 pid then () else go (i + 1) in\012  go 0\012let dtp_child_drop (pid : int) =\012  let rec go i =\012    if i < dtp_child_slots then\012      if Atomic.compare_and_set dtp_child_pids.(i) pid 0 then () else go (i + 1) in\012  go 0\012let dtp_child_kill (sig_ : int) =\012  for i = 0 to dtp_child_slots - 1 do\012    let pid = Atomic.get dtp_child_pids.(i) in\012    if pid <> 0 then (try Unix.kill pid sig_ with _ -> ())\012  done\012(* \346\224\266\346\216\211\345\267\262\351\200\200\345\207\272\347\232\204\345\255\220\350\277\233\347\250\213\357\274\210`WNOHANG`\357\274\211\357\274\232\344\277\241\345\217\267\345\244\204\347\220\206\345\231\250\347\255\211\345\256\275\351\231\220\346\227\266\347\224\250\357\274\214\351\201\277\345\205\215\346\212\212\345\203\265\345\260\270\345\275\223\346\210\220\350\277\230\346\264\273\347\235\200\343\200\202 *)\012let dtp_child_reap () =\012  for i = 0 to dtp_child_slots - 1 do\012    let pid = Atomic.get dtp_child_pids.(i) in\012    if pid <> 0 then\012      match Unix.waitpid [Unix.WNOHANG] pid with\012      | (0, _) -> ()\012      | _ -> dtp_child_drop pid\012      | exception _ -> dtp_child_drop pid\012  done\012(* \346\230\257\345\220\246\350\277\230\346\234\211\350\242\253\350\267\237\350\270\252\347\232\204\345\255\220\350\277\233\347\250\213\357\274\210\345\220\253\346\234\252\350\242\253\345\233\236\346\224\266\347\232\204\345\203\265\345\260\270\357\274\211\343\200\202 *)\012let dtp_child_any () =\012  let any = ref false in\012  for i = 0 to dtp_child_slots - 1 do\012    if Atomic.get dtp_child_pids.(i) <> 0 then any := true\012  done;\012  !any\012(* \347\273\210\346\255\242\346\265\201\347\250\213\345\267\262\347\273\217\345\274\200\345\247\213\357\274\232\345\271\266\350\241\214 domain \351\207\214\345\210\232 spawn \347\232\204\345\255\220\350\277\233\347\250\213\350\246\201\347\253\213\345\210\273\346\224\266\346\216\211\357\274\214\345\220\246\345\210\231\345\256\203\344\274\232\344\273\216\346\224\266\345\260\276\347\232\204\012   \345\255\220\350\277\233\347\250\213\350\241\250\346\211\253\350\277\207\344\271\213\345\220\216\346\211\215\347\231\273\350\256\260\357\274\214\347\210\266\350\277\233\347\250\213\346\214\211\344\277\241\345\217\267\351\200\200\345\207\272\345\220\216\347\225\231\346\210\220\345\255\244\345\204\277\343\200\202 *)\012let dtp_terminating = ref false\012(* \347\273\210\346\255\242\347\261\273\344\277\241\345\217\267\347\232\204\347\273\237\344\270\200\345\207\272\345\217\243\357\274\232\345\205\210\346\212\212 `first` \345\217\221\347\273\231\345\255\220\350\277\233\347\250\213\357\274\214\345\256\275\351\231\220\345\206\205\344\273\215\345\234\250\345\260\261 KILL\357\274\214\346\234\200\345\220\216\346\201\242\345\244\215\351\273\230\350\256\244\345\244\204\347\220\206\345\231\250\012   \351\207\215\345\217\221 `sig_`\342\200\224\342\200\224\351\200\200\345\207\272\347\212\266\346\200\201\344\277\235\346\214\201\343\200\214\350\242\253\344\277\241\345\217\267\347\273\210\346\255\242\343\200\215\357\274\214\350\200\214\344\270\215\346\230\257\344\270\200\344\270\252\346\231\256\351\200\232\351\200\200\345\207\272\347\240\201\343\200\202 *)\012let dtp_terminate_children_and_die (first : int) (sig_ : int) =\012  dtp_terminating := true;\012  dtp_child_kill first;\012  let rec grace n =\012    if n > 0 && dtp_child_any () then begin\012      Unix.sleepf 0.02;\012      dtp_child_reap ();\012      grace (n - 1)\012    end in\012  grace 25;\012  if dtp_child_any () then dtp_child_kill Sys.sigkill;\012  Sys.set_signal sig_ Sys.Signal_default;\012  (try Unix.kill (Unix.getpid ()) sig_ with _ -> exit (128 + sig_))\012(* \351\246\226\346\254\241\350\265\267\345\255\220\350\277\233\347\250\213\346\227\266\350\243\205\344\270\212\347\273\210\346\255\242\350\275\254\345\217\221\357\274\232\346\262\241\346\234\211\345\255\220\350\277\233\347\250\213\347\232\204\347\250\213\345\272\217\350\241\214\344\270\272\344\270\215\345\217\230\343\200\202TERM / HUP / QUIT / INT \351\203\275\346\230\257\012   \343\200\214\345\205\210\350\275\254\347\273\231\345\255\220\350\277\233\347\250\213\343\200\201\345\206\215\346\214\211\345\216\237\344\277\241\345\217\267\351\200\200\345\207\272\343\200\215\357\274\233INT \345\205\210\345\217\221 INT\357\274\214\345\205\266\344\275\231\345\205\210\345\217\221 TERM\343\200\202Ctrl-C \350\246\201\345\201\234\346\216\211\346\225\264\346\243\265\345\221\275\344\273\244\346\240\221\357\274\232\012   \345\217\252\350\275\254\345\217\221\344\270\215\351\200\200\344\274\232\350\256\251\346\217\222\344\273\266\347\232\204\345\276\252\347\216\257\346\212\212\345\275\223\345\211\215\345\255\220\350\277\233\347\250\213\347\232\204\345\244\261\350\264\245\345\275\223\346\210\220\344\270\200\351\241\271\347\273\223\346\236\234\357\274\214\346\216\245\347\235\200\350\267\221\344\270\213\344\270\200\351\241\271\343\200\202 *)\012let dtp_children_armed = ref false\012let dtp_kill_children_and_die sig_ =\012  dtp_terminate_children_and_die Sys.sigterm sig_\012let dtp_handle_term sig_ _ =\012  (try dtp_kill_children_and_die sig_ with _ -> exit (128 + sig_))\012let dtp_handle_int _ =\012  (try dtp_terminate_children_and_die Sys.sigint Sys.sigint\012   with _ -> exit (128 + Sys.sigint))\012let dtp_arm_children () =\012  if not !dtp_children_armed then begin\012    dtp_children_armed := true;\012    Sys.set_signal Sys.sigterm (Sys.Signal_handle (dtp_handle_term Sys.sigterm));\012    Sys.set_signal Sys.sighup (Sys.Signal_handle (dtp_handle_term Sys.sighup));\012    Sys.set_signal Sys.sigquit (Sys.Signal_handle (dtp_handle_term Sys.sigquit));\012    Sys.set_signal Sys.sigint (Sys.Signal_handle dtp_handle_int);\012    at_exit (fun () -> dtp_child_kill Sys.sigterm)\012  end\012(* fork + exec `prog`\357\274\210argv \351\246\226\351\241\271\347\224\261\350\260\203\347\224\250\346\226\271\347\273\231\345\205\250\357\274\211\357\274\214\347\210\266\350\277\233\347\250\213\347\231\273\350\256\260\345\255\220\350\277\233\347\250\213 pid \345\271\266\350\277\224\345\233\236\343\200\202\012   \347\224\250 `Unix.create_process` \350\200\214\344\270\215\346\230\257 `Unix.fork`\357\274\232OCaml 5 \347\232\204 `Unix.fork` \345\234\250\350\277\233\347\250\213\351\207\214\346\234\211\350\277\207 domain\012   \344\271\213\345\220\216\347\233\264\346\216\245\345\244\261\350\264\245\357\274\210REPL \347\232\204\347\264\242\345\274\225\346\236\204\345\273\272\344\274\232\347\224\250 domain \345\271\266\350\241\214\357\274\211\357\274\214\350\200\214 `create_process` \346\262\241\346\234\211\350\277\231\344\270\252\351\231\220\345\210\266\357\274\233\345\256\203\012   \345\206\205\351\203\250\346\230\257 `execvp`\357\274\214\344\270\216\346\227\247\350\267\257\345\276\204\344\270\200\346\240\267\346\214\211 PATH \346\237\245\346\211\276\357\274\210`Sys.executable_name` \345\217\257\350\203\275\344\270\215\345\270\246\347\233\256\345\275\225\357\274\211\343\200\202 *)\012let dtp_spawn_prog (prog : string) (argv : string array) : int =\012  dtp_arm_children ();\012  let pid = Unix.create_process prog argv Unix.stdin Unix.stdout Unix.stderr in\012  dtp_child_add pid;\012  if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());\012  pid\012(* \350\265\267 `/bin/sh -c cmd` \345\271\266\347\255\211\345\256\203\357\274\214\350\277\224\345\233\236\351\200\200\345\207\272\347\240\201\357\274\233\350\242\253\344\277\241\345\217\267\347\273\210\346\255\242\346\227\266\347\273\231 255\357\274\210\344\270\216 `Sys.command` \345\220\214\345\217\243\345\276\204\357\274\214\012   \344\270\213\346\270\270 `childRunIn` \347\232\204\350\260\203\347\224\250\347\202\271\350\241\214\344\270\272\344\270\215\345\217\230\357\274\211\343\200\202\345\255\220\350\277\233\347\250\213\347\225\231\345\234\250\345\211\215\345\217\260\350\277\233\347\250\213\347\273\204\357\274\232\344\272\244\344\272\222\345\255\220\350\277\233\347\250\213\350\257\273\347\273\210\347\253\257\343\200\201\012   \346\224\266 Ctrl-C \347\232\204\350\241\214\344\270\272\344\270\215\345\217\230\343\200\202 *)\012let dtp_sh (cmd : string) : int =\012  (* \345\255\220\350\277\233\347\250\213\347\273\247\346\211\277 stdout/stderr\357\274\232\345\205\210\350\220\275\347\233\230\346\234\254\350\277\233\347\250\213\347\232\204\347\274\223\345\206\262\357\274\214\345\220\246\345\210\231\347\274\223\345\206\262\345\206\205\345\256\271\344\274\232\350\242\253\344\270\244\344\273\275\350\277\233\347\250\213\345\220\204\345\206\231\344\270\200\351\201\215\343\200\202 *)\012  flush_all ();\012  let pid = dtp_spawn_prog \"/bin/sh\" [| \"/bin/sh\"; \"-c\"; cmd |] in\012  let rec go () =\012    match Unix.waitpid [] pid with\012    | (_, Unix.WEXITED c) -> c\012    | (_, _) -> 255\012    | exception Unix.Unix_error (Unix.EINTR, _, _) -> go ()\012    (* \345\267\262\350\242\253\344\277\241\345\217\267\345\244\204\347\220\206\345\231\250\345\233\236\346\224\266\357\274\210\350\277\233\347\250\213\346\255\243\350\246\201\346\214\211\344\277\241\345\217\267\351\200\200\345\207\272\357\274\211\357\274\232\344\273\215\346\214\211\343\200\214\350\242\253\344\277\241\345\217\267\347\273\210\346\255\242\343\200\215\346\212\245\345\221\212\343\200\202 *)\012    | exception Unix.Unix_error (Unix.ECHILD, _, _) -> 255 in\012  let code = go () in\012  dtp_child_drop pid;\012  code\012(* \347\233\256\345\275\225\345\255\230\345\234\250\344\270\224\347\241\256\345\256\236\346\230\257\347\233\256\345\275\225\357\274\233\344\273\273\344\275\225\345\274\202\345\270\270\346\214\211\343\200\214\344\270\215\345\255\230\345\234\250\343\200\215\345\244\204\347\220\206\357\274\210\344\270\216 `Sys.chdir` \345\244\261\350\264\245\347\232\204\346\230\240\345\260\204\344\270\200\350\207\264\357\274\211\343\200\202 *)\012let dtp_dirExists path =\012  (try Sys.file_exists path && Sys.is_directory path with _ -> false)\012(* \345\275\223\345\211\215\350\277\233\347\250\213\350\203\275\345\220\246\350\277\233\345\205\245\350\277\231\344\270\252\347\233\256\345\275\225\357\274\210`X_OK` \345\234\250\347\233\256\345\275\225\344\270\212\345\260\261\346\230\257\343\200\214\345\217\257\346\220\234\347\264\242 / \347\251\277\350\277\207\343\200\215\357\274\211\357\274\233\345\274\202\345\270\270\346\214\211\344\270\215\345\217\257\347\224\250\345\244\204\347\220\206\343\200\202 *)\012let dtp_dirUsable path =\012  (try Unix.access path [Unix.X_OK]; true with _ -> false)\012let dtp_runIn dir args =\012  dtp_hostReset ();\012  let quote s = dtp_shell_quote s in\012  let cmd = String.concat \" \" (List.map quote args) in\012  (* \345\256\277\344\270\273\344\276\247\345\205\210\345\210\244\347\233\256\345\275\225\357\274\232\344\270\215\345\255\230\345\234\250 / \344\270\215\346\230\257\347\233\256\345\275\225\347\273\231\347\212\266\346\200\201 1\357\274\214\345\255\230\345\234\250\344\275\206\350\277\233\344\270\215\345\216\273\357\274\210\346\235\203\351\231\220\357\274\211\347\273\231\347\212\266\346\200\201 2\357\274\233\344\270\244\350\200\205\351\203\275\012     \344\270\215 spawn \344\271\237\344\270\215\346\211\223\345\215\260\357\274\210`sh` \347\232\204 `cd` \345\244\261\350\264\245\344\274\232\346\212\212\351\224\231\350\257\257\345\206\231\345\210\260 stderr\357\274\214\346\261\241\346\237\223\350\260\203\347\224\250\346\226\271\346\215\225\350\216\267\347\232\204\350\276\223\345\207\272\357\274\233\012     \346\227\247\345\256\236\347\216\260\345\234\250 OCaml \351\207\214 `Sys.chdir` \345\244\261\350\264\245\345\220\214\346\240\267\346\262\241\346\234\211\350\276\223\345\207\272\357\274\214\345\271\266\346\214\211 errno \345\214\272\345\210\206\350\277\231\344\270\244\347\261\273\357\274\211\343\200\202 *)\012  if not (dtp_dirExists dir) then (dtp_hostSetStatus 1; -1)\012  else if not (dtp_dirUsable dir) then (dtp_hostSetStatus 2; -1)\012  else\012    (* `cd` \344\273\215\345\234\250 shell \351\207\214\345\201\232\357\274\232\350\277\233\347\250\213\347\272\247 cwd \344\270\215\345\212\250\357\274\210\345\244\232 domain \344\270\213\344\270\215\350\203\275\346\224\271\350\277\233\347\250\213 cwd\357\274\211\343\200\202\345\210\244\347\233\256\345\275\225\344\270\216\012       spawn \344\271\213\351\227\264\347\233\256\345\275\225\345\217\257\350\203\275\350\242\253\345\210\240\357\274\210TOCTOU\357\274\211\357\274\214`cd` \347\232\204 stderr \345\261\217\350\224\275\346\216\211\357\274\214\345\244\261\350\264\245\344\273\215\346\227\247\350\265\260 125 \345\223\250\345\205\265\012       \357\274\210\344\270\216\345\221\275\344\273\244\350\207\252\345\267\261\347\232\204\351\200\200\345\207\272\347\240\201\345\214\272\345\210\206\357\274\211\342\206\222 \347\212\266\346\200\201 1\343\200\202\012       \346\234\253\345\260\276 `exec` \350\256\251 shell \347\233\264\346\216\245\345\217\230\346\210\220\345\221\275\344\273\244\357\274\232\344\270\215 exec \347\232\204 `/bin/sh` \344\274\232\345\244\232\344\270\200\345\261\202\347\210\266\350\277\233\347\250\213\357\274\214\012       \347\210\266\350\277\233\347\250\213\346\224\266\345\210\260 TERM \346\227\266\345\217\252\346\235\200\346\216\211\351\202\243\344\270\200\345\261\202\357\274\214\347\234\237\346\255\243\347\232\204\345\221\275\344\273\244\357\274\210\345\217\212\345\205\266\345\255\220\350\277\233\347\250\213\357\274\211\344\274\232\347\225\231\344\270\213\343\200\202 *)\012    let code = dtp_sh (\"cd \" ^ quote dir ^ \" 2>/dev/null || exit 125; exec \" ^ cmd) in\012    if code = 125 then (dtp_hostSetStatus 1; -1) else code\012let dtp_tryRunIn dir args =\012  (* cwd \347\224\261 `dtp_runIn` \345\234\250 shell \351\207\214\345\210\207\357\274\232\344\270\215\346\224\271\350\277\233\347\250\213 cwd\357\274\210\345\244\232 domain \344\270\213 chdir \346\230\257\350\277\233\347\250\213\347\272\247\347\232\204\357\274\211\357\274\214\012     \347\233\256\345\275\225\350\277\233\344\270\215\345\216\273\345\220\214\346\240\267\350\265\260 125 \345\223\250\345\205\265 \342\206\222 \347\212\266\346\200\201\346\247\275 1\343\200\202 *)\012  (try dtp_runIn dir args with e -> dtp_hostFail (dtp_hostCodeAt dir e); -1)\012let dtp_timeUs () = int_of_float (Unix.gettimeofday () *. 1000000.0)\012let dtp_sleep us =\012  (if us > 0 then Unix.sleepf (float_of_int us /. 1000000.0));\012  0\012let dtp_execPath () = try Unix.readlink \"/proc/self/exe\" with _ -> Sys.executable_name\012let dtp_spawn (args : string list) : int =\012  let prog = Sys.executable_name in\012  dtp_spawn_prog prog (Array.of_list (prog :: args))\012let dtp_wait (pid : int) : int =\012  let rec go () =\012    match Unix.waitpid [] pid with\012    | (_, Unix.WEXITED c) -> c\012    | (_, _) -> 1\012    | exception Unix.Unix_error (Unix.EINTR, _, _) -> go ()\012    | exception Unix.Unix_error (Unix.ECHILD, _, _) -> 1 in\012  let code = go () in\012  dtp_child_drop pid;\012  code\012"
 .Llit_39:
   .quad 5628
   .ascii "type dt_raw_backtrace = int array\012type dt_backtrace_slot =\012  | Known_location of {\012      is_raise : bool;\012      filename : string;\012      start_lnum : int;\012      start_char : int;\012      end_offset : int;\012      end_lnum : int;\012      end_char : int;\012      is_inline : bool;\012      defname : string;\012    }\012  | Unknown_location of { is_raise : bool }\012external dt_record_backtrace : bool -> unit = \"caml_record_backtrace\"\012external dt_get_raw_backtrace_prim : unit -> dt_raw_backtrace = \"caml_get_exception_raw_backtrace\"\012external dt_convert_raw_backtrace : dt_raw_backtrace -> dt_backtrace_slot array = \"caml_convert_raw_backtrace\"\012(* \345\233\236\346\272\257 / \344\275\215\347\275\256\350\241\250\350\267\257\345\276\204\345\217\252\347\224\250\345\255\227\347\254\246\344\270\216\345\255\227\350\212\202\345\216\237\350\257\255\357\274\232\345\274\225\347\224\250 `List` / `Array` / `String` / `Bytes`\012   \344\274\232\346\212\212\346\225\264\344\270\262 stdlib \346\250\241\345\235\227\346\213\226\350\277\233\346\257\217\344\270\252\344\272\247\347\211\251\347\232\204\345\220\257\345\212\250\350\267\257\345\276\204\357\274\210\347\272\257 `main = 42` \347\232\204 text \346\234\211\344\270\200\345\215\212\346\235\245\350\207\252\350\277\231\351\207\214\357\274\211\343\200\202 *)\012external dt_str_len : string -> int = \"%string_length\"\012external dt_str_get : string -> int -> char = \"%string_safe_get\"\012external dt_arr_len : 'a array -> int = \"%array_length\"\012external dt_arr_get : 'a array -> int -> 'a = \"%array_safe_get\"\012external dt_bytes_create : int -> bytes = \"caml_create_bytes\"\012external dt_blit_string : string -> int -> bytes -> int -> int -> unit = \"caml_blit_string\" [@@noalloc]\012external dt_bytes_set : bytes -> int -> char -> unit = \"%bytes_safe_set\"\012external dt_bytes_to_string : bytes -> string = \"%bytes_to_string\"\012let dt_sub s ofs len =\012  let b = dt_bytes_create len in\012  dt_blit_string s ofs b 0 len;\012  dt_bytes_to_string b\012let dt_quote_char = dt_bytes_create 1\012let () = dt_bytes_set dt_quote_char 0 '\"'\012let dt_quote () = dt_bytes_to_string dt_quote_char\012let dt_eq_sub s ofs len (t : string) =\012  if dt_str_len t <> len then false\012  else begin\012    let ok = ref true in\012    let i = ref 0 in\012    while !ok && !i < len do\012      if dt_str_get s (ofs + !i) <> dt_str_get t !i then ok := false;\012      incr i\012    done;\012    !ok\012  end\012let dt_is_fun s a b =\012  b - a = 5 && dt_str_get s a = '(' && dt_str_get s (a + 1) = 'f'\012  && dt_str_get s (a + 2) = 'u' && dt_str_get s (a + 3) = 'n' && dt_str_get s (a + 4) = ')'\012(* \345\270\247\345\220\215 `Unit.value`\357\274\232\345\217\226\346\234\200\345\220\216\344\270\244\346\256\265\357\274\210\350\267\263\350\277\207 `(fun)`\357\274\211\357\274\214\344\270\215\345\273\272\344\270\255\351\227\264\345\210\227\350\241\250\343\200\202 *)\012let dt_frame_key nm =\012  let n = dt_str_len nm in\012  let name = ref (0, 0) and prev = ref (0, 0) and have = ref 0 in\012  let start = ref 0 in\012  let i = ref 0 in\012  while !i <= n do\012    (if !i = n || dt_str_get nm !i = '.' then begin\012      if not (dt_is_fun nm !start !i) then begin\012        prev := !name;\012        name := (!start, !i);\012        incr have\012      end;\012      start := !i + 1\012    end);\012    incr i\012  done;\012  if !have < 2 then None\012  else\012    let (a, b) = !name and (c, d) = !prev in\012    Some (dt_sub nm c (d - c) ^ \".\" ^ dt_sub nm a (b - a))\012(* \344\275\215\347\275\256\350\241\250\346\230\257\345\216\213\345\271\263\347\232\204 `key\\ndisplay\\nloc\\n` \345\255\227\347\254\246\344\270\262\357\274\232\346\214\211\350\241\214\346\211\253\346\217\217\357\274\214\344\270\215\345\273\272\344\270\255\351\227\264\345\210\227\350\241\250\343\200\202 *)\012let dt_scan_nl s pos =\012  let n = dt_str_len s in\012  let i = ref pos in\012  while !i < n && dt_str_get s !i <> '\\n' do incr i done;\012  !i\012let dt_def_loc_find key =\012  let raw = !dt_def_locs_raw_ref in\012  let n = dt_str_len raw in\012  let rec go pos =\012    if pos >= n then None\012    else\012      let k_end = dt_scan_nl raw pos in\012      if k_end >= n then None\012      else\012        let d_start = k_end + 1 in\012        let d_end = dt_scan_nl raw d_start in\012        if d_end >= n then None\012        else\012          let l_start = d_end + 1 in\012          let l_end = dt_scan_nl raw l_start in\012          if dt_eq_sub raw pos (k_end - pos) key then\012            Some (dt_sub raw d_start (d_end - d_start), dt_sub raw l_start (l_end - l_start))\012          else go (l_end + 1)\012  in go 0\012let dt_get_raw_backtrace () = try dt_get_raw_backtrace_prim () with _ -> [||]\012let dt_backtrace_slots bt = (try Some (dt_convert_raw_backtrace bt) with Failure _ -> None)\012let dt_slot_defname slot =\012  match slot with\012  | Unknown_location _ -> None\012  | Known_location l -> if l.defname = \"\" then None else Some l.defname\012(* \350\241\250\350\276\276\345\274\217\347\272\247\344\275\215\347\275\256\357\274\232`dt_at_reraise` \351\205\215\345\220\210\347\224\237\346\210\220\344\273\243\347\240\201\351\207\214\347\232\204 `try \342\200\246 with`\357\274\214\345\214\205\344\275\217\345\217\257\350\203\275\345\244\261\350\264\245\347\232\204\347\272\257\345\206\205\345\273\272\012   \357\274\210\351\231\244\351\233\266 / \350\266\212\347\225\214 / \346\226\255\350\250\200\357\274\211\343\200\202\345\256\203\345\217\252\345\244\204\347\220\206\350\277\231\344\272\233**\347\272\257**\345\216\237\350\257\255\347\232\204\345\274\202\345\270\270\357\274\214\344\270\215\347\242\260\346\225\210\345\272\224\357\274\210\346\225\210\345\272\224\345\274\202\345\270\270\344\270\215\344\274\232\347\273\217\350\277\207\012   \350\277\231\351\207\214\357\274\211\357\274\214\345\233\240\346\255\244\344\270\215\344\274\232\346\224\271\345\217\230 handler \347\232\204\346\250\241\345\274\217\345\214\271\351\205\215\343\200\202\345\265\214\345\245\227\346\227\266\344\277\235\347\225\231\346\234\200\345\206\205\345\261\202\344\275\215\347\275\256\343\200\202\012   \347\224\237\346\210\220\347\253\257\347\224\250 `try` \350\200\214\344\270\215\346\230\257\351\227\255\345\214\205\357\274\232`try` \345\234\250\346\227\240\345\274\202\345\270\270\350\267\257\345\276\204\344\270\212\344\270\215\345\210\206\351\205\215\357\274\214\347\203\255\345\276\252\347\216\257\351\207\214\347\232\204\346\257\217\346\254\241\344\270\213\346\240\207\350\257\273\345\217\226\344\270\215\345\206\215\012   \346\236\204\351\200\240\351\227\255\345\214\205\343\200\202 *)\012exception Dt_at of string * exn\012let dt_at_reraise loc e =\012  match e with\012  | Dt_at _ as inner -> raise inner\012  | _ -> raise (Dt_at (loc, e))\012let dt_exn_loc e = match e with Dt_at (loc, _) -> Some loc | _ -> None\012(* \345\270\247\347\232\204\346\272\220\347\240\201\344\275\215\347\275\256\357\274\232\344\274\230\345\205\210\347\224\250 slot \350\207\252\345\270\246\347\232\204 debug location\357\274\210\350\241\250\350\276\276\345\274\217\347\272\247 `#line` \345\267\262\346\212\212\350\241\214\345\217\267\345\206\231\346\210\220\012   `.vuna` \347\232\204\350\241\214\357\274\211\343\200\202\350\277\231\351\207\214\345\217\252\347\273\231\343\200\214\346\226\207\344\273\266:\350\241\214\343\200\215\357\274\233\347\262\276\347\241\256\345\210\227\347\224\261 `dt_at_reraise` \347\232\204\350\275\275\350\215\267\345\215\225\347\213\254\346\211\223\345\215\260\343\200\202slot \346\262\241\346\234\211\012   \344\275\215\347\275\256\346\227\266\345\233\236\350\220\275\345\210\260\345\256\232\344\271\211\344\275\215\347\275\256\350\241\250\357\274\210\346\227\240 DWARF \347\232\204\350\243\201\345\211\252\344\272\247\347\211\251\343\200\201\346\210\226\350\257\245\345\270\247\344\270\215\345\234\250 `#line` \350\246\206\347\233\226\345\206\205\357\274\211\343\200\202 *)\012let dt_slot_loc slot =\012  match slot with\012  | Unknown_location _ -> None\012  | Known_location l ->\012      if l.filename = \"\" || l.start_lnum <= 0 then None\012      else Some (l.filename ^ \":\" ^ string_of_int l.start_lnum)\012let dt_frame_label slot =\012  match dt_slot_defname slot with\012  | None -> None\012  | Some nm ->\012    match dt_frame_key nm with\012    | None -> None\012    | Some key ->\012      (match dt_def_loc_find key with\012       | Some (display, loc) ->\012         let text = match dt_slot_loc slot with Some s -> s | None -> loc in\012         Some (display ^ \" (\" ^ text ^ \")\")\012       | None -> None)\012let dt_exn_quote m = dt_quote () ^ m ^ dt_quote ()\012let rec dt_exn_msg e =\012  match e with\012  | Dt_at (_, inner) -> dt_exn_msg inner\012"
@@ -604,33 +604,27 @@
   .quad 61
   .ascii " with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2)"
 .Llit_201:
-  .quad 9
-  .ascii "external "
-.Llit_202:
-  .quad 3
-  .ascii " : "
-.Llit_203:
   .quad 4
   .ascii "and "
-.Llit_204:
+.Llit_202:
   .quad 44
   .ascii "\012let () =\012  dt_record_backtrace true;\012  try "
-.Llit_205:
+.Llit_203:
   .quad 63
   .ascii "\012  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2\012"
-.Llit_206:
+.Llit_204:
   .quad 15
   .ascii "print_endline ("
-.Llit_207:
+.Llit_205:
   .quad 2
   .ascii " ("
-.Llit_208:
+.Llit_206:
   .quad 8
   .ascii "ignore ("
-.Llit_209:
+.Llit_207:
   .quad 27
   .ascii "action entry has no runMain"
-.Llit_210:
+.Llit_208:
   .quad 26
   .ascii "dtp_sched_main (fun () -> "
 .section .text
@@ -10496,7 +10490,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdx, [rdx+8]
   mov rax, [rdx]
   mov qword ptr [rbp-184], rax
-  cmp qword ptr [rbp-184], 201
+  cmp qword ptr [rbp-184], 191
   jne .L577
   mov rax, [rbp-144]
   mov qword ptr [rbp-144], 0
@@ -14367,8 +14361,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_lineDirectiveOf:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam819
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam819:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam817
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam817:
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -14387,7 +14381,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam819:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irDefInitGuard
   test rax, rax
-  je .L820
+  je .L818
   lea rax, [rip + .Llit_199]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-40]
@@ -14411,10 +14405,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam819:
   mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L821
-  .L820:
+  jmp .L819
+  .L818:
   mov rax, [rbp-40]
-  .L821:
+  .L819:
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irDefName
@@ -14465,185 +14459,100 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam819:
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef:
   push rbp
   mov rbp, rsp
-  sub rsp, 336
+  sub rsp, 176
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L812:
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Ir_x46_Model_x46_irDefExtern
-  mov qword ptr [rbp-40], rax
+  call vuna_Vuna_x46_Ir_x46_Model_x46_irDefBody
+  mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-48], rax
-  cmp qword ptr [rbp-48], 0
+  mov qword ptr [rbp-40], rax
+  cmp qword ptr [rbp-40], 0
   jne .L813
   mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Ir_x46_Model_x46_irDefBody
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 0
-  jne .L815
-  mov rdi, [rbp-24]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irDefSpan
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irDefName
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-56], rax
   lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-64], rax
+  call rt_alloc16
+  mov qword ptr [rbp-72], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 13
+  mov qword ptr [rbp-80], rdx
+  call rt_alloc16
   mov qword ptr [rbp-88], rax
-  call rt_alloc16
-  mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 13
-  mov qword ptr [rbp-104], rdx
-  call rt_alloc16
-  mov qword ptr [rbp-112], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 13
-  mov qword ptr [rbp-120], rdx
+  mov qword ptr [rbp-96], rdx
   lea rax, [rip + .Llit_197]
-  mov qword ptr [rbp-128], rax
+  mov qword ptr [rbp-104], rax
   lea rax, [rip + .Llit_198]
-  mov qword ptr [rbp-136], rax
-  mov rdi, [rbp-88]
-  mov rsi, [rbp-104]
-  mov rdx, [rbp-120]
-  mov rcx, [rbp-128]
+  mov qword ptr [rbp-112], rax
+  mov rdi, [rbp-64]
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-96]
+  mov rcx, [rbp-104]
   mov r8, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
-  mov qword ptr [rbp-144], rax
-  mov rdi, [rbp-72]
-  mov rsi, [rbp-80]
+  mov qword ptr [rbp-120], rax
+  mov rdi, [rbp-48]
+  mov rsi, [rbp-56]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_withContext
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-136], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-152]
-  mov rdx, [rbp-160]
+  mov rax, [rbp-128]
+  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L816
-  .L815:
-  cmp qword ptr [rbp-64], 1
-  jne .L817
-  .L815x:
-  mov rdx, [rbp-56]
+  jmp .L814
+  .L813:
+  cmp qword ptr [rbp-40], 1
+  jne .L815
+  .L813x:
+  mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-144], rax
   mov rdi, [rbp-16]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIr
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-152], rax
   call rt_alloc32
-  mov qword ptr [rbp-184], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam819]
-  mov rdx, [rbp-184]
+  mov qword ptr [rbp-160], rax
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef_lam817]
+  mov rdx, [rbp-160]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-184]
+  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-184]
+  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
-  mov qword ptr [rbp-192], rax
-  mov rdi, [rbp-176]
+  mov qword ptr [rbp-168], rax
+  mov rdi, [rbp-152]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-  .L817:
+  .L815:
   call rt_trap_impossible
-  .L818:
   .L816:
-  jmp .L814
-  .L813:
-  cmp qword ptr [rbp-48], 1
-  jne .L822
-  .L813x:
-  mov rdx, [rbp-40]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-208], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-216], rax
-  mov rdx, [rbp-208]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-224], rax
-  mov rdi, [rbp-24]
-  call vuna_Vuna_x46_Ir_x46_Model_x46_irDefName
-  mov qword ptr [rbp-232], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_valueName
-  mov qword ptr [rbp-240], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-248], rax
-  mov rdx, rax
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-256], rax
-  mov rax, [rbp-216]
-  mov qword ptr [rbp-264], rax
-  mov rdi, [rbp-256]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyText
-  mov qword ptr [rbp-272], rax
-  mov rax, [rbp-224]
-  mov qword ptr [rbp-280], rax
-  mov rdi, 32
-  call rt_alloc_fast
-  mov qword ptr [rax+32], 0
-  mov qword ptr [rax+40], 0
-  mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-288], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-240]
-  mov rdx, [rbp-288]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-272]
-  mov rdx, [rbp-288]
-  mov qword ptr [rdx+16], rax
-  mov rax, [rbp-280]
-  mov rdx, [rbp-288]
-  mov qword ptr [rdx+24], rax
-  mov qword ptr [rbp-296], rdx
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-304], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-312], rax
-  mov rax, [rbp-296]
-  mov rdx, [rbp-312]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-304]
-  mov rdx, [rbp-312]
-  mov qword ptr [rdx+8], rax
-  mov qword ptr [rbp-320], rdx
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-328], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-320]
-  mov rdx, [rbp-328]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L823
-  .L822:
-  call rt_trap_impossible
-  .L823:
   .L814:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam828
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam828:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam824
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam824:
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -14729,8 +14638,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam828:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam827
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam827:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam823
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam823:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -14760,7 +14669,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam827:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam828]
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam824]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -14794,7 +14703,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L824:
+  .L820:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-32], rax
@@ -14802,7 +14711,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L825
+  jne .L821
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -14821,7 +14730,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam827]
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam823]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -14843,10 +14752,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-  .L825:
+  .L821:
   cmp qword ptr [rbp-40], 0
-  jne .L829
-  .L825x:
+  jne .L825
+  .L821x:
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
@@ -14877,11 +14786,11 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
-  jmp .L830
-  .L829:
+  jmp .L826
+  .L825:
   call rt_trap_impossible
-  .L830:
   .L826:
+  .L822:
   mov rsp, rbp
   pop rbp
   ret
@@ -14889,81 +14798,40 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_renderDefOf:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L831:
+  .L827:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 1
-  jne .L832
+  cmp qword ptr [rbp-32], 0
+  jne .L828
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
   mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-24]
-  mov rax, [rdx+24]
+  mov rax, [rbp-40]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_201]
-  mov qword ptr [rbp-64], rax
-  mov rsi, [rbp-40]
-  mov rdi, rax
-  call rt_str_concat
-  mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_202]
-  mov rsi, rax
-  mov rdi, [rbp-64]
-  call rt_str_concat
-  mov qword ptr [rbp-64], rax
-  mov rsi, [rbp-48]
-  mov rdi, rax
-  call rt_str_concat
-  mov qword ptr [rbp-64], rax
   lea rax, [rip + .Llit_89]
   mov rsi, rax
-  mov rdi, [rbp-64]
-  call rt_str_concat
-  mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlString
-  mov rsi, rax
-  mov rdi, [rbp-64]
   call rt_str_concat
-  mov qword ptr [rbp-64], rax
-  jmp .L833
-  .L832:
-  cmp qword ptr [rbp-32], 0
-  jne .L834
-  .L832x:
-  mov rdx, [rbp-24]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-72], rax
-  mov rdx, [rbp-24]
-  mov rax, [rdx+16]
-  mov qword ptr [rbp-80], rax
-  mov rax, [rbp-72]
-  mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_89]
-  mov rsi, rax
-  mov rdi, [rbp-88]
-  call rt_str_concat
-  mov qword ptr [rbp-88], rax
-  mov rdi, [rbp-80]
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-48]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-88]
+  mov rdi, [rbp-56]
   call rt_str_concat
-  mov qword ptr [rbp-88], rax
-  jmp .L835
-  .L834:
+  mov qword ptr [rbp-56], rax
+  jmp .L829
+  .L828:
   call rt_trap_impossible
-  .L835:
-  .L833:
+  .L829:
   mov rsp, rbp
   pop rbp
   ret
@@ -14976,7 +14844,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindFirstOf:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L836:
+  .L830:
   mov rax, [rbp-32]
   mov qword ptr [rbp-40], rax
   mov rdx, rax
@@ -15013,7 +14881,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindAndOf:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L837:
+  .L831:
   mov rax, [rbp-24]
   mov qword ptr [rbp-32], rax
   mov rdx, rax
@@ -15026,7 +14894,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindAndOf:
   mov rsi, [rbp-40]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_lineDirectiveOf
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_203]
+  lea rax, [rip + .Llit_201]
   mov rsi, rax
   mov rdi, [rbp-56]
   call rt_str_concat
@@ -15054,14 +14922,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L838:
+  .L832:
   mov rax, [rbp-32]
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L839
+  jne .L833
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -15082,13 +14950,13 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf:
   mov rax, [rbp-88]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L841
+  jne .L835
   mov rsi, [rbp-96]
   mov rdi, [rbp-88]
   mov r11, [rdi]
   call r11
-  jmp .L842
-  .L841:
+  jmp .L836
+  .L835:
   sub rsp, 8
   mov rax, [rbp-96]
   push rax
@@ -15097,7 +14965,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf:
   mov rdi, [rbp-88]
   call rt_apply
   add rsp, 16
-  .L842:
+  .L836:
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-112], rax
@@ -15122,45 +14990,26 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_joinWith
-  .L839:
+  .L833:
   cmp qword ptr [rbp-48], 0
-  jne .L843
-  .L839x:
+  jne .L837
+  .L833x:
   lea rax, [rip + .Llit_41]
-  jmp .L844
-  .L843:
+  jmp .L838
+  .L837:
   call rt_trap_impossible
-  .L844:
-  .L840:
+  .L838:
+  .L834:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam853
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam853:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam840
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam840:
   push rbp
   mov rbp, rsp
-  sub rsp, 32
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-16], 0
-  mov qword ptr [rbp-24], rsi
-  mov rdi, rsi
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
-  mov qword ptr [rbp-32], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_renderDefOf
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam846
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam846:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 320
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-96], 0
-  mov qword ptr [rbp-88], 0
-  mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-24], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
@@ -15171,165 +15020,33 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam846:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Ir_x46_Model_x46_irGroupDefs
+  mov rdi, rax
+  mov rsi, [rbp-16]
+  mov rdx, [rbp-40]
+  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf
+  mov qword ptr [rbp-56], rax
+  mov rax, [rbp-48]
   mov qword ptr [rbp-64], rax
-  mov rdx, rax
-  mov rax, [rdx]
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
   mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 1
-  jne .L847
-  mov rdx, [rbp-64]
-  mov rax, [rdx+8]
+  mov rax, [rbp-56]
+  mov rdx, [rbp-72]
+  mov qword ptr [rdx], rax
+  mov rax, [rbp-64]
+  mov rdx, [rbp-72]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
   mov qword ptr [rbp-80], rax
-  mov rdx, [rbp-64]
-  mov rdx, [rdx+16]
-  mov rax, [rdx]
-  mov qword ptr [rbp-104], rax
-  cmp qword ptr [rbp-104], 0
-  jne .L849
-  mov rdi, [rbp-80]
-  call vuna_Vuna_x46_Ir_x46_Model_x46_irDefExtern
-  mov qword ptr [rbp-112], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-120], rax
-  cmp qword ptr [rbp-120], 1
-  jne .L851
-  mov rdx, [rbp-112]
-  mov rax, [rdx+8]
-  lea rax, [rip + .Llit_144]
-  mov qword ptr [rbp-136], rax
-  lea rax, [rip + vuna_static_vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam853_1]
-  mov qword ptr [rbp-144], rax
-  mov rax, [rbp-40]
-  mov qword ptr [rbp-152], rax
-  mov rdi, [rbp-144]
-  mov rsi, rax
-  call vuna_Base_x46_Data_x46_List_x46_map
-  mov qword ptr [rbp-160], rax
-  mov rdi, [rbp-136]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_joinWith
-  mov qword ptr [rbp-168], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rbp-176], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-184], rax
-  mov rax, [rbp-168]
-  mov rdx, [rbp-184]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-176]
-  mov rdx, [rbp-184]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-192], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-200], rax
+  mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-192]
-  mov rdx, [rbp-200]
+  mov rax, [rbp-80]
+  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L852
-  .L851:
-  cmp qword ptr [rbp-120], 0
-  jne .L854
-  mov rdi, [rbp-48]
-  mov rsi, [rbp-16]
-  mov rdx, [rbp-40]
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf
-  mov qword ptr [rbp-208], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rbp-216], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-224], rax
-  mov rax, [rbp-208]
-  mov rdx, [rbp-224]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-216]
-  mov rdx, [rbp-224]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-232], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-240], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-232]
-  mov rdx, [rbp-240]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L855
-  .L854:
-  call rt_trap_impossible
-  .L855:
-  .L852:
-  jmp .L850
-  .L849:
-  mov rdi, [rbp-48]
-  mov rsi, [rbp-16]
-  mov rdx, [rbp-40]
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf
-  mov qword ptr [rbp-248], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rbp-256], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-264], rax
-  mov rax, [rbp-248]
-  mov rdx, [rbp-264]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-256]
-  mov rdx, [rbp-264]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-272], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-280], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-272]
-  mov rdx, [rbp-280]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  .L850:
-  jmp .L848
-  .L847:
-  mov rdi, [rbp-48]
-  mov rsi, [rbp-16]
-  mov rdx, [rbp-40]
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_bindGroupOf
-  mov qword ptr [rbp-288], rax
-  mov rax, [rbp-48]
-  mov qword ptr [rbp-296], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-304], rax
-  mov rax, [rbp-288]
-  mov rdx, [rbp-304]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-296]
-  mov rdx, [rbp-304]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  mov qword ptr [rbp-312], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-320], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-312]
-  mov rdx, [rbp-320]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  .L848:
   mov rsp, rbp
   pop rbp
   ret
@@ -15341,7 +15058,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L845:
+  .L839:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
@@ -15353,7 +15070,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup:
   mov qword ptr [rbp-48], rax
   call rt_alloc32
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam846]
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup_lam840]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -15368,8 +15085,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam845
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam845:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -15436,8 +15153,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam859
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam859:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam844
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam844:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -15462,7 +15179,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam859:
   mov qword ptr [rbp-56], rax
   call rt_alloc32
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860]
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam845]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -15492,7 +15209,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L856:
+  .L841:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-32], rax
@@ -15500,7 +15217,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L857
+  jne .L842
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -15516,7 +15233,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   mov qword ptr [rbp-64], rax
   call rt_alloc32
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam859]
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam844]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -15534,10 +15251,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-  .L857:
+  .L842:
   cmp qword ptr [rbp-40], 0
-  jne .L861
-  .L857x:
+  jne .L846
+  .L842x:
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
@@ -15568,11 +15285,11 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
-  jmp .L862
-  .L861:
+  jmp .L847
+  .L846:
   call rt_trap_impossible
-  .L862:
-  .L858:
+  .L847:
+  .L843:
   mov rsp, rbp
   pop rbp
   ret
@@ -15586,7 +15303,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L863:
+  .L848:
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-40], rax
@@ -15594,7 +15311,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 1
-  jne .L864
+  jne .L849
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -15641,11 +15358,11 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-32], rax
-  jmp .L863
-  .L864:
+  jmp .L848
+  .L849:
   cmp qword ptr [rbp-48], 0
-  jne .L866
-  .L864x:
+  jne .L851
+  .L849x:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-88], rax
@@ -15665,11 +15382,11 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
-  jmp .L867
-  .L866:
+  jmp .L852
+  .L851:
   call rt_trap_impossible
-  .L867:
-  .L865:
+  .L852:
+  .L850:
   mov rsp, rbp
   pop rbp
   ret
@@ -15682,17 +15399,17 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L868:
+  .L853:
   mov rax, [rbp-32]
   test rax, rax
-  je .L869
-  lea rax, [rip + .Llit_206]
+  je .L854
+  lea rax, [rip + .Llit_204]
   mov qword ptr [rbp-40], rax
   mov rsi, [rbp-16]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_207]
+  lea rax, [rip + .Llit_205]
   mov rsi, rax
   mov rdi, [rbp-40]
   call rt_str_concat
@@ -15706,9 +15423,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText:
   mov rdi, [rbp-40]
   call rt_str_concat
   mov qword ptr [rbp-40], rax
-  jmp .L870
-  .L869:
-  lea rax, [rip + .Llit_208]
+  jmp .L855
+  .L854:
+  lea rax, [rip + .Llit_206]
   mov qword ptr [rbp-48], rax
   mov rsi, [rbp-24]
   mov rdi, rax
@@ -15719,15 +15436,15 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText:
   mov rdi, [rbp-48]
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  .L870:
+  .L855:
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_204]
+  lea rax, [rip + .Llit_202]
   mov qword ptr [rbp-64], rax
   mov rsi, [rbp-56]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_205]
+  lea rax, [rip + .Llit_203]
   mov rsi, rax
   mov rdi, [rbp-64]
   call rt_str_concat
@@ -15735,8 +15452,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857:
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -15757,7 +15474,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irEntryIsActionOf
   test rax, rax
-  je .L873
+  je .L858
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRunMainOf
   mov qword ptr [rbp-64], rax
@@ -15765,16 +15482,16 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
   cmp qword ptr [rbp-72], 0
-  jne .L875
-  lea rax, [rip + .Llit_209]
+  jne .L860
+  lea rax, [rip + .Llit_207]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
-  .L875:
+  .L860:
   cmp qword ptr [rbp-72], 1
-  jne .L877
+  jne .L862
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
@@ -15814,7 +15531,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
   mov rdx, [rbp-168]
   mov rax, [rdx+8]
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + .Llit_210]
+  lea rax, [rip + .Llit_208]
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-128]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
@@ -15874,13 +15591,13 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
   mov rdx, [rbp-272]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L878
-  .L877:
+  jmp .L863
+  .L862:
   call rt_trap_impossible
-  .L878:
-  .L876:
-  jmp .L874
-  .L873:
+  .L863:
+  .L861:
+  jmp .L859
+  .L858:
   mov rax, [rbp-56]
   mov qword ptr [rbp-280], rax
   mov rdi, [rbp-16]
@@ -15929,7 +15646,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
   mov rdx, [rbp-368]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  .L874:
+  .L859:
   mov rsp, rbp
   pop rbp
   ret
@@ -15942,7 +15659,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L871:
+  .L856:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
@@ -15958,7 +15675,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872]
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]

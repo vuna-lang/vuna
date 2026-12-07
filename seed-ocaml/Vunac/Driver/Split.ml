@@ -70,28 +70,28 @@ let v_splitLayers = (fun (mc0 : (string, string Core.t_List) B_dData_dTuple.t_Tu
   | _ -> (let depths = ((v_splitDepths mc0) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) Core.C_List_Nil)) in (let maxD = (((v_graphMaxDepth mc0) depths) 0) in ((B_dData_dList.v_map (fun (d : int) -> ((B_dData_dList.v_filter (fun (q : (string, string Core.t_List) B_dData_dTuple.t_Tuple2) -> (((v_depthOfUnit depths) (B_dData_dTuple_dOps.v_firstOf (Obj.magic q))) = d))) mc0))) ((B_dData_dList.v_range 0) (maxD + 1)))))
 ))
 
-# 351 "Vunac/Driver/Split.vuna"
+# 343 "Vunac/Driver/Split.vuna"
 let v_pathOfUnit = (fun (paths : (string, string) B_dContainer_dHashMap.t_HashMap) (unit : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) unit) paths) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__18) -> dtb__18
   | B_dData_dMaybe.C_Maybe_Nothing -> (unit ^ ".ml")
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 357 "Vunac/Driver/Split.vuna"
+# 349 "Vunac/Driver/Split.vuna"
 let rec v_spaceJoin = (fun (mc0 : string Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__19, dtb__20) -> (String.concat "" [dtb__19; " "; (v_spaceJoin dtb__20)])
   | Core.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 361 "Vunac/Driver/Split.vuna"
+# 353 "Vunac/Driver/Split.vuna"
 let rec v_depsSuffix = (fun (mc0 : string Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__21, dtb__22) -> (String.concat "" [" "; dtb__21; (v_depsSuffix dtb__22)])
   | Core.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 342 "Vunac/Driver/Split.vuna"
+# 334 "Vunac/Driver/Split.vuna"
 let rec v_tableRows = (fun (mc0 : (string, string) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__23, dtb__24) -> (match dtb__23 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__25; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__26 } -> (String.concat "" [dtb__25; " "; ((v_pathOfUnit mc0) dtb__25); (v_depsSuffix dtb__26); "\n"; ((v_tableRows mc0) dtb__24)])
@@ -101,31 +101,31 @@ let rec v_tableRows = (fun (mc0 : (string, string) B_dContainer_dHashMap.t_HashM
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 347 "Vunac/Driver/Split.vuna"
+# 339 "Vunac/Driver/Split.vuna"
 let rec v_tableRest = (fun (mc0 : (string, string) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__27, dtb__28) -> (String.concat "" ["@\n"; ((v_tableRows mc0) dtb__27); ((v_tableRest mc0) dtb__28)])
   | Core.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 338 "Vunac/Driver/Split.vuna"
+# 330 "Vunac/Driver/Split.vuna"
 let v_unitTableText = (fun (mc0 : (string, string) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__29, dtb__30) -> (((v_tableRows mc0) dtb__29) ^ ((v_tableRest mc0) dtb__30))
   | Core.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 394 "Vunac/Driver/Split.vuna"
+# 386 "Vunac/Driver/Split.vuna"
 let v_unitTieKey = (fun (name : string) -> (Base_dHash.v_contentKey ("t:" ^ name)))
 
-# 403 "Vunac/Driver/Split.vuna"
+# 395 "Vunac/Driver/Split.vuna"
 let rec v_markNames = (fun (mc0 : string Core.t_List) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__31, dtb__32) -> ((v_markNames dtb__32) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__31) true) mc1))
   | Core.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 398 "Vunac/Driver/Split.vuna"
+# 390 "Vunac/Driver/Split.vuna"
 let rec v_nameSetOf = (fun (mc0 : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__33, dtb__34) -> (match dtb__33 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__35; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__36 } -> ((v_nameSetOf dtb__34) ((v_markNames dtb__36) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__35) true) mc1)))
@@ -135,50 +135,50 @@ let rec v_nameSetOf = (fun (mc0 : (string, string Core.t_List) B_dData_dTuple.t_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 407 "Vunac/Driver/Split.vuna"
+# 399 "Vunac/Driver/Split.vuna"
 let v_tieTableOf = (fun (graph : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) -> (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = n; B_dData_dTuple.f_Tuple2_t2_u1 = (v_unitTieKey n) })) ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) (B_dContainer_dHashMap.v_toList ((v_nameSetOf graph) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) Core.C_List_Nil)))))))
 
-# 412 "Vunac/Driver/Split.vuna"
+# 404 "Vunac/Driver/Split.vuna"
 let v_tieOf = (fun (ties : (string, int) B_dContainer_dHashMap.t_HashMap) (name : string) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) name) ties) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__37) -> dtb__37
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 420 "Vunac/Driver/Split.vuna"
+# 412 "Vunac/Driver/Split.vuna"
 let rec v_maxDepth = (fun (mc0 : (string, int) B_dContainer_dHashMap.t_HashMap) (mc1 : string Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__38, dtb__39) -> (let dd = ((v_depthOfUnit mc0) dtb__38) in (let mm = ((v_maxDepth mc0) dtb__39) in (if (dd > mm) then dd else mm)))
   | Core.C_List_Nil -> (0 - 1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 428 "Vunac/Driver/Split.vuna"
+# 420 "Vunac/Driver/Split.vuna"
 let rec v_stepDepths = (fun (mc0 : (string, int) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__40, dtb__41) -> (let md = ((v_maxDepth mc0) (B_dData_dTuple_dOps.v_secondOf dtb__40)) in (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__40); B_dData_dTuple.f_Tuple2_t2_u1 = (if (md < 0) then 0 else (md + 1)) }, ((v_stepDepths mc0) dtb__41))))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 436 "Vunac/Driver/Split.vuna"
+# 428 "Vunac/Driver/Split.vuna"
 let rec v_sameDepthTable = (fun (mc0 : (string, int) B_dContainer_dHashMap.t_HashMap) (mc1 : (string, int) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__42, dtb__43) -> (if (((v_depthOfUnit mc0) (B_dData_dTuple_dOps.v_firstOf dtb__42)) = (B_dData_dTuple_dOps.v_secondOf dtb__42)) then ((v_sameDepthTable mc0) dtb__43) else false)
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 374 "Vunac/Driver/Split.vuna"
+# 366 "Vunac/Driver/Split.vuna"
 let rec v_convergedWithin = (fun (fuel : int) (graph : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (memo : (string, int) B_dContainer_dHashMap.t_HashMap) -> (if (fuel <= 0) then false else (let next = ((v_stepDepths memo) graph) in (if ((v_sameDepthTable memo) next) then true else (((v_convergedWithin (fuel - 1)) graph) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) next))))))
 
-# 441 "Vunac/Driver/Split.vuna"
+# 433 "Vunac/Driver/Split.vuna"
 let rec v_fixDepths = (fun (fuel : int) (graph : (string, string Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (memo : (string, int) B_dContainer_dHashMap.t_HashMap) -> (if (fuel <= 0) then memo else (let next = ((v_stepDepths memo) graph) in (if ((v_sameDepthTable memo) next) then memo else (((v_fixDepths (fuel - 1)) graph) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) next))))))
 
-# 451 "Vunac/Driver/Split.vuna"
+# 443 "Vunac/Driver/Split.vuna"
 let v_depthEntryLess = (fun (a : ((int, int) B_dData_dTuple.t_Tuple2, string) B_dData_dTuple.t_Tuple2) (b : ((int, int) B_dData_dTuple.t_Tuple2, string) B_dData_dTuple.t_Tuple2) -> (if ((B_dData_dTuple_dOps.v_firstOf (B_dData_dTuple_dOps.v_firstOf a)) <> (B_dData_dTuple_dOps.v_firstOf (B_dData_dTuple_dOps.v_firstOf b))) then ((B_dData_dTuple_dOps.v_firstOf (B_dData_dTuple_dOps.v_firstOf a)) < (B_dData_dTuple_dOps.v_firstOf (B_dData_dTuple_dOps.v_firstOf b))) else ((B_dData_dTuple_dOps.v_secondOf (B_dData_dTuple_dOps.v_firstOf a)) <= (B_dData_dTuple_dOps.v_secondOf (B_dData_dTuple_dOps.v_firstOf b)))))
 
-# 458 "Vunac/Driver/Split.vuna"
+# 450 "Vunac/Driver/Split.vuna"
 let v_sortDepthEntries = (fun (xs : ((int, int) B_dData_dTuple.t_Tuple2, string) B_dData_dTuple.t_Tuple2 Core.t_List) -> ((B_dData_dSort.v_sortBy v_depthEntryLess) xs))
 
-# 462 "Vunac/Driver/Split.vuna"
+# 454 "Vunac/Driver/Split.vuna"
 let[@tail_mod_cons] rec v_filesOfDepthEntries = (fun (mc0 : (string, t_SplitFile) B_dContainer_dHashMap.t_HashMap) (mc1 : string Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__44, dtb__45) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) (dtb__44 ^ ".ml")) mc0) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__46) -> (Core.C_List__x58__x58_ (dtb__46, ((v_filesOfDepthEntries mc0) dtb__45)))
@@ -189,16 +189,16 @@ let[@tail_mod_cons] rec v_filesOfDepthEntries = (fun (mc0 : (string, t_SplitFile
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 484 "Vunac/Driver/Split.vuna"
+# 476 "Vunac/Driver/Split.vuna"
 let v_sortDepEntries = (fun (xs : (string, int) B_dData_dTuple.t_Tuple2 Core.t_List) -> ((B_dData_dSort.v_sortBy (fun (a : (string, int) B_dData_dTuple.t_Tuple2) (b : (string, int) B_dData_dTuple.t_Tuple2) -> (((Core.v__x60__x61_ Core.v_Ord_ua2c7c5ae522c2e5b_uCore_x36_46_x36_Int) (B_dData_dTuple_dOps.v_secondOf (Obj.magic a))) (B_dData_dTuple_dOps.v_secondOf (Obj.magic b))))) xs))
 
-# 481 "Vunac/Driver/Split.vuna"
+# 473 "Vunac/Driver/Split.vuna"
 let v_sortDepsByTie = (fun (ties : (string, int) B_dContainer_dHashMap.t_HashMap) (deps : string Core.t_List) -> ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) (v_sortDepEntries ((B_dData_dList.v_map (fun (d : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = d; B_dData_dTuple.f_Tuple2_t2_u1 = ((v_tieOf ties) d) })) deps))))
 
-# 498 "Vunac/Driver/Split.vuna"
+# 490 "Vunac/Driver/Split.vuna"
 let v_encSplitFile = (fun (f : t_SplitFile) (acc : string Core.t_List) -> ((Base_dEncoding.v_encStr (f).f_SplitFile_splitName) ((Base_dEncoding.v_encStr (f).f_SplitFile_splitPath) ((Base_dEncoding.v_encStr (f).f_SplitFile_splitText) (((Base_dEncoding.v_encList Base_dEncoding.v_encStr) (f).f_SplitFile_splitDeps) acc)))))
 
-# 503 "Vunac/Driver/Split.vuna"
+# 495 "Vunac/Driver/Split.vuna"
 let v_encSplitFiles = (fun (fs : t_SplitFile Core.t_List) (acc : string Core.t_List) -> (((Base_dEncoding.v_encList v_encSplitFile) fs) acc))
 
 # 27 "Vunac/Driver/Split.vuna"
@@ -280,16 +280,16 @@ let rec v_splitGraph = (fun (mc0 : t_SplitFile Core.t_List) -> (match mc0 with
 # 133 "Vunac/Driver/Split.vuna"
 let v_pruneSplitFiles = (fun (roots : string Core.t_List) (files : t_SplitFile Core.t_List) -> (let graph = (v_splitGraph files) in (let edgeCount = (((B_dData_dList.v_foldl (fun (acc : int) (p : (string, string Core.t_List) B_dData_dTuple.t_Tuple2) -> (((Core.v__x43_ B_dData_dNat.v_Num_u2439e30f660c6628_uCore_x36_46_x36_Nat) acc) (B_dData_dList.v_length (B_dData_dTuple_dOps.v_secondOf (Obj.magic p)))))) 0) graph) in (let budget = (bi_natAdd (bi_natAdd 8 (bi_natMul 4 (B_dData_dList.v_length roots))) edgeCount) in (let graphT = ((((B_dContainer_dHashMap.v_insertAll B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) graph) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) Core.C_List_Nil)) in (let kept = (((((v_pruneNames budget) roots) graphT) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) Core.C_List_Nil)) Core.C_List_Nil) in ((B_dData_dList.v_filter (fun (f : t_SplitFile) -> ((B_dData_dList.v_memName (v_splitUnitOfFile f)) kept))) files)))))))
 
-# 206 "Vunac/Driver/Split.vuna"
-let v_buildScript = (fun (files : t_SplitFile Core.t_List) (cFiles : string Core.t_List) -> (let graph = (v_splitGraph files) in (let paths = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) ((B_dData_dList.v_map (fun (f : t_SplitFile) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_stripMl (v_splitName f)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_splitPath f) })) files)) in (String.concat "" ["#!/bin/sh\n# \231\148\177 vuna \231\148\159\230\136\144\239\188\154\229\136\134\231\166\187\231\188\150\232\175\145\230\158\132\229\187\186\232\132\154\230\156\172\239\188\136\231\155\180\230\142\165\228\190\157\232\181\150\232\161\168 + \229\134\133\229\174\185\229\147\136\229\184\140\229\162\158\233\135\143 + \229\136\134\229\177\130\229\185\182\232\161\140\239\188\137\227\128\130\231\148\168\230\179\149: ./build.sh [OUT]\n# \229\141\149\229\133\131\232\161\168\229\156\168\230\156\172\230\150\135\228\187\182\230\156\171\229\176\190\231\154\132 `VUNA_UNIT_TABLE` \233\135\140\239\188\154`@` \229\136\134\233\154\148\229\185\182\232\161\140\229\177\130\239\188\140\229\133\182\228\189\153\230\175\143\232\161\140 `\229\141\149\229\133\131 \230\186\144\232\183\175\229\190\132 \231\155\180\230\142\165\228\190\157\232\181\150...`\n# \239\188\136\230\139\147\230\137\145\229\186\143\239\188\137\227\128\130\230\186\144\230\150\135\228\187\182\230\140\137\230\168\161\229\157\151\232\183\175\229\190\132\229\173\152\230\148\190\239\188\155\232\132\154\230\156\172\230\138\138\229\174\131\228\187\172\230\152\160\229\176\132\229\136\176 `.vuna-build/<\229\141\149\229\133\131>.ml` \229\144\142\231\188\150\232\175\145\227\128\130\n# \229\185\178\229\135\128\230\158\132\229\187\186\228\184\148 JOBS<=1\239\188\154\228\184\128\230\172\161 ocamlopt \231\188\150\232\175\145\229\133\168\233\131\168 .mli/.ml\239\188\155\229\133\182\228\189\153\230\140\137\229\134\133\229\174\185\229\147\136\229\184\140\233\128\144\229\141\149\229\133\131\231\188\150\232\175\145\227\128\130\n# \229\162\158\233\135\143\231\154\132\229\136\164\230\141\174\230\152\175\227\128\140\230\156\172\229\141\149\229\133\131 .ml/.mli + \231\155\180\230\142\165\228\190\157\232\181\150\231\154\132 .cmx\227\128\141\239\188\154\228\190\157\232\181\150\229\174\158\231\142\176\229\143\152\228\186\134\229\176\177\233\135\141\231\188\150\228\184\139\230\184\184\239\188\140\228\190\157\232\181\150\n# \229\143\170\230\152\175\233\135\141\230\150\176\231\148\159\230\136\144\228\186\134\229\144\140\230\160\183\231\154\132 .cmx \229\136\153\232\183\179\232\191\135\227\128\130\231\168\139\229\186\143\232\135\170\229\183\177\231\154\132\229\174\154\228\185\137\228\189\141\231\189\174\232\161\168\229\156\168\231\139\172\231\171\139\229\141\149\229\133\131\239\188\136`Vuna_deflocs`\239\188\137\239\188\140\n# `Vuna_runtime` \228\184\142 base \229\141\149\229\133\131\232\183\168\231\168\139\229\186\143\228\191\157\230\140\129\229\144\140\228\184\128\228\187\189 .cmx\227\128\130\nset -eu\ncd \"$(dirname \"$0\")\"\nORIG=$PWD\nOUT=${1:-program}\ncase \"$OUT\" in\n  /*) ;;\n  *) OUT=\"$ORIG/$OUT\" ;;\nesac\noutdir=\"${OUT%/*}\"\nif [ -n \"$outdir\" ]; then mkdir -p \"$outdir\"; fi\nBUILD=\"$ORIG/.vuna-build\"\nmkdir -p \"$BUILD\"\nif [ -d ffi ]; then cp -R ffi \"$BUILD/\"; fi\ncd \"$BUILD\"\nFLAGS=\"-g -w -a+39 -warn-error +39\"\nJOBS=${VUNA_BUILD_JOBS:-}\nif [ -z \"$JOBS\" ]; then\n  JOBS=$(nproc 2>/dev/null || echo 1)\n  case \"${NIX_BUILD_CORES:-}\" in\n    ''|*[!0-9]*) ;;\n    0) ;;\n    *) JOBS=$NIX_BUILD_CORES ;;\n  esac\nfi\nC_MODULES=\""; (v_spaceJoin cFiles); "\"\nC_OBJS=\"\"\nhash_of() {\n  for f in \"$@\"; do\n    if [ -f \"$f\" ]; then cat \"$f\"; else printf '%s' '-'; fi\n  done | sha256sum | awk '{print $1}'\n}\nstamp_want() {\n  base=$1\n  shift\n  deps=\"\"\n  for d in \"$@\"; do deps=\"$deps $d.cmx\"; done\n  hash_of \"$base.ml\" \"$base.mli\" $deps\n}\ncompile_mod() {\n  base=$1\n  shift\n  want=$(stamp_want \"$base\" \"$@\")\n  if [ -f \"$base.cmx\" ] && [ -f \"$base.stamp\" ] && [ \"$(cat \"$base.stamp\")\" = \"$want\" ]; then return 0; fi\n  echo \"compile $base\"\n  if [ -f \"$base.mli\" ]; then ocamlopt $FLAGS -I +unix -c \"$base.mli\"; fi\n  ocamlopt $FLAGS -I +unix -c \"$base.ml\"\n  printf '%s' \"$want\" > \"$base.stamp\"\n}\npids=\"\"\nflush_layer() {\n  for p in $pids; do wait \"$p\" || exit 1; done\n  pids=\"\"\n}\n# \230\140\137\229\141\149\229\133\131\232\161\168\233\169\177\229\138\168\239\188\140\228\186\148\231\167\141\231\148\168\233\128\148\229\133\177\231\148\168\229\144\140\228\184\128\228\187\189\228\190\157\232\181\150\232\161\168\239\188\154\n#   materialize \230\138\138\230\186\144\232\183\175\229\190\132\230\152\160\229\176\132\229\136\176 `.vuna-build/<\229\141\149\229\133\131>.ml`\239\188\136\230\160\185\229\141\149\229\133\131\232\183\179\232\191\135\239\188\137\n#   clean    \230\142\162\230\181\139\230\152\175\229\144\166\229\183\178\230\156\137 .cmx\239\188\136\229\134\179\229\174\154\232\181\176\229\141\149\230\172\161\232\176\131\231\148\168\232\191\152\230\152\175\233\128\144\229\141\149\229\133\131\232\183\175\229\190\132\239\188\137\n#   source   \230\148\182\233\155\134\229\141\149\230\172\161 ocamlopt \231\154\132\229\133\168\233\131\168\232\190\147\229\133\165\239\188\136SOURCES\239\188\137\228\184\142\233\147\190\230\142\165\229\186\143\239\188\136CMXS\239\188\137\n#   parallel \233\128\144\229\177\130\229\185\182\232\161\140\231\188\150\232\175\145\239\188\154\229\177\130\229\134\133 `&`\239\188\140\229\177\130\230\156\171 flush_layer \233\128\144\228\184\170 wait\n#   stamps   \229\185\178\229\135\128\230\158\132\229\187\186\229\144\142\232\161\165\229\134\153\230\175\143\229\141\149\229\133\131 .stamp\239\188\136\229\162\158\233\135\143\230\158\132\229\187\186\231\154\132\232\190\147\229\133\165\239\188\137\neach_unit() {\n  mode=$1\n  while IFS= read -r line; do\n    case \"$line\" in\n      ''|'#'*) continue ;;\n      '@') flush_layer; continue ;;\n    esac\n    set -- $line\n    base=$1\n    src=$2\n    shift 2\n    case \"$mode\" in\n      materialize)\n        ln -sf \"$ORIG/$src\" \"$base.ml\"\n        mli=\"${src%.ml}.mli\"\n        if [ -f \"$ORIG/$mli\" ]; then ln -sf \"$ORIG/$mli\" \"$base.mli\"; fi\n        ;;\n      clean) if [ -f \"$base.cmx\" ]; then clean=0; fi ;;\n      source)\n        CMXS=\"$CMXS $base.cmx\"\n        if [ -f \"$base.mli\" ]; then SOURCES=\"$SOURCES $base.mli\"; fi\n        SOURCES=\"$SOURCES $base.ml\"\n        ;;\n      parallel)\n        CMXS=\"$CMXS $base.cmx\"\n        compile_mod \"$base\" \"$@\" &\n        pids=\"$pids $!\"\n        ;;\n      stamps) printf '%s' \"$(stamp_want \"$base\" \"$@\")\" > \"$base.stamp\" ;;\n    esac\n  done <<'VUNA_UNIT_TABLE'\n"; ((v_unitTableText paths) (v_splitLayers graph)); "VUNA_UNIT_TABLE\n  flush_layer\n}\neach_unit materialize\n# \229\174\191\228\184\187\232\191\144\232\161\140\230\151\182\239\188\136`dtHostRuntime`\239\188\137\230\152\175\229\148\175\228\184\128\229\188\149\231\148\168 `Unix.` \231\154\132\229\157\151\239\188\155\228\184\141\231\148\168\229\174\191\228\184\187\229\142\159\232\175\173\231\154\132\231\168\139\229\186\143\228\184\141\233\147\190\230\142\165\n# `unix.cmxa`\226\128\148\226\128\148\229\174\131\231\154\132\230\168\161\229\157\151\229\136\157\229\167\139\229\140\150\229\156\168\232\191\155\231\168\139\229\144\175\229\138\168\230\151\182\229\128\188\229\135\160\231\153\190\229\190\174\231\167\146\227\128\130\nUNIX=\"\"\nif grep -q 'Unix\\.' Vuna_runtime.ml 2>/dev/null; then UNIX=\"unix.cmxa\"; fi\nif [ -n \"$C_MODULES\" ]; then\n  for c in $C_MODULES; do ocamlopt -I +unix -c \"$c\"; b=${c##*/}; C_OBJS=\"$C_OBJS ${b%.c}.o\"; done\nfi\nclean=1\neach_unit clean\nif [ \"$clean\" -eq 1 ] && [ \"$JOBS\" -le 1 ]; then\n  SOURCES=\"\"\n  CMXS=\"\"\n  each_unit source\n  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $SOURCES $C_OBJS\n  each_unit stamps\n  echo \"built $OUT\"\n  exit 0\nfi\nCMXS=\"\"\neach_unit parallel\nocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $CMXS $C_OBJS\necho \"built $OUT\"\n"]))))
+# 204 "Vunac/Driver/Split.vuna"
+let v_buildScript = (fun (files : t_SplitFile Core.t_List) -> (let graph = (v_splitGraph files) in (let paths = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) ((B_dData_dList.v_map (fun (f : t_SplitFile) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_stripMl (v_splitName f)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_splitPath f) })) files)) in (String.concat "" ["#!/bin/sh\n# \231\148\177 vuna \231\148\159\230\136\144\239\188\154\229\136\134\231\166\187\231\188\150\232\175\145\230\158\132\229\187\186\232\132\154\230\156\172\239\188\136\231\155\180\230\142\165\228\190\157\232\181\150\232\161\168 + \229\134\133\229\174\185\229\147\136\229\184\140\229\162\158\233\135\143 + \229\136\134\229\177\130\229\185\182\232\161\140\239\188\137\227\128\130\231\148\168\230\179\149: ./build.sh [OUT]\n# \229\141\149\229\133\131\232\161\168\229\156\168\230\156\172\230\150\135\228\187\182\230\156\171\229\176\190\231\154\132 `VUNA_UNIT_TABLE` \233\135\140\239\188\154`@` \229\136\134\233\154\148\229\185\182\232\161\140\229\177\130\239\188\140\229\133\182\228\189\153\230\175\143\232\161\140 `\229\141\149\229\133\131 \230\186\144\232\183\175\229\190\132 \231\155\180\230\142\165\228\190\157\232\181\150...`\n# \239\188\136\230\139\147\230\137\145\229\186\143\239\188\137\227\128\130\230\186\144\230\150\135\228\187\182\230\140\137\230\168\161\229\157\151\232\183\175\229\190\132\229\173\152\230\148\190\239\188\155\232\132\154\230\156\172\230\138\138\229\174\131\228\187\172\230\152\160\229\176\132\229\136\176 `.vuna-build/<\229\141\149\229\133\131>.ml` \229\144\142\231\188\150\232\175\145\227\128\130\n# \229\185\178\229\135\128\230\158\132\229\187\186\228\184\148 JOBS<=1\239\188\154\228\184\128\230\172\161 ocamlopt \231\188\150\232\175\145\229\133\168\233\131\168 .mli/.ml\239\188\155\229\133\182\228\189\153\230\140\137\229\134\133\229\174\185\229\147\136\229\184\140\233\128\144\229\141\149\229\133\131\231\188\150\232\175\145\227\128\130\n# \229\162\158\233\135\143\231\154\132\229\136\164\230\141\174\230\152\175\227\128\140\230\156\172\229\141\149\229\133\131 .ml/.mli + \231\155\180\230\142\165\228\190\157\232\181\150\231\154\132 .cmx\227\128\141\239\188\154\228\190\157\232\181\150\229\174\158\231\142\176\229\143\152\228\186\134\229\176\177\233\135\141\231\188\150\228\184\139\230\184\184\239\188\140\228\190\157\232\181\150\n# \229\143\170\230\152\175\233\135\141\230\150\176\231\148\159\230\136\144\228\186\134\229\144\140\230\160\183\231\154\132 .cmx \229\136\153\232\183\179\232\191\135\227\128\130\231\168\139\229\186\143\232\135\170\229\183\177\231\154\132\229\174\154\228\185\137\228\189\141\231\189\174\232\161\168\229\156\168\231\139\172\231\171\139\229\141\149\229\133\131\239\188\136`Vuna_deflocs`\239\188\137\239\188\140\n# `Vuna_runtime` \228\184\142 base \229\141\149\229\133\131\232\183\168\231\168\139\229\186\143\228\191\157\230\140\129\229\144\140\228\184\128\228\187\189 .cmx\227\128\130\nset -eu\ncd \"$(dirname \"$0\")\"\nORIG=$PWD\nOUT=${1:-program}\ncase \"$OUT\" in\n  /*) ;;\n  *) OUT=\"$ORIG/$OUT\" ;;\nesac\noutdir=\"${OUT%/*}\"\nif [ -n \"$outdir\" ]; then mkdir -p \"$outdir\"; fi\nBUILD=\"$ORIG/.vuna-build\"\nmkdir -p \"$BUILD\"\ncd \"$BUILD\"\nFLAGS=\"-g -w -a+39 -warn-error +39\"\nJOBS=${VUNA_BUILD_JOBS:-}\nif [ -z \"$JOBS\" ]; then\n  JOBS=$(nproc 2>/dev/null || echo 1)\n  case \"${NIX_BUILD_CORES:-}\" in\n    ''|*[!0-9]*) ;;\n    0) ;;\n    *) JOBS=$NIX_BUILD_CORES ;;\n  esac\nfi\nhash_of() {\n  for f in \"$@\"; do\n    if [ -f \"$f\" ]; then cat \"$f\"; else printf '%s' '-'; fi\n  done | sha256sum | awk '{print $1}'\n}\nstamp_want() {\n  base=$1\n  shift\n  deps=\"\"\n  for d in \"$@\"; do deps=\"$deps $d.cmx\"; done\n  hash_of \"$base.ml\" \"$base.mli\" $deps\n}\ncompile_mod() {\n  base=$1\n  shift\n  want=$(stamp_want \"$base\" \"$@\")\n  if [ -f \"$base.cmx\" ] && [ -f \"$base.stamp\" ] && [ \"$(cat \"$base.stamp\")\" = \"$want\" ]; then return 0; fi\n  echo \"compile $base\"\n  if [ -f \"$base.mli\" ]; then ocamlopt $FLAGS -I +unix -c \"$base.mli\"; fi\n  ocamlopt $FLAGS -I +unix -c \"$base.ml\"\n  printf '%s' \"$want\" > \"$base.stamp\"\n}\npids=\"\"\nflush_layer() {\n  for p in $pids; do wait \"$p\" || exit 1; done\n  pids=\"\"\n}\n# \230\140\137\229\141\149\229\133\131\232\161\168\233\169\177\229\138\168\239\188\140\228\186\148\231\167\141\231\148\168\233\128\148\229\133\177\231\148\168\229\144\140\228\184\128\228\187\189\228\190\157\232\181\150\232\161\168\239\188\154\n#   materialize \230\138\138\230\186\144\232\183\175\229\190\132\230\152\160\229\176\132\229\136\176 `.vuna-build/<\229\141\149\229\133\131>.ml`\239\188\136\230\160\185\229\141\149\229\133\131\232\183\179\232\191\135\239\188\137\n#   clean    \230\142\162\230\181\139\230\152\175\229\144\166\229\183\178\230\156\137 .cmx\239\188\136\229\134\179\229\174\154\232\181\176\229\141\149\230\172\161\232\176\131\231\148\168\232\191\152\230\152\175\233\128\144\229\141\149\229\133\131\232\183\175\229\190\132\239\188\137\n#   source   \230\148\182\233\155\134\229\141\149\230\172\161 ocamlopt \231\154\132\229\133\168\233\131\168\232\190\147\229\133\165\239\188\136SOURCES\239\188\137\228\184\142\233\147\190\230\142\165\229\186\143\239\188\136CMXS\239\188\137\n#   parallel \233\128\144\229\177\130\229\185\182\232\161\140\231\188\150\232\175\145\239\188\154\229\177\130\229\134\133 `&`\239\188\140\229\177\130\230\156\171 flush_layer \233\128\144\228\184\170 wait\n#   stamps   \229\185\178\229\135\128\230\158\132\229\187\186\229\144\142\232\161\165\229\134\153\230\175\143\229\141\149\229\133\131 .stamp\239\188\136\229\162\158\233\135\143\230\158\132\229\187\186\231\154\132\232\190\147\229\133\165\239\188\137\neach_unit() {\n  mode=$1\n  while IFS= read -r line; do\n    case \"$line\" in\n      ''|'#'*) continue ;;\n      '@') flush_layer; continue ;;\n    esac\n    set -- $line\n    base=$1\n    src=$2\n    shift 2\n    case \"$mode\" in\n      materialize)\n        ln -sf \"$ORIG/$src\" \"$base.ml\"\n        mli=\"${src%.ml}.mli\"\n        if [ -f \"$ORIG/$mli\" ]; then ln -sf \"$ORIG/$mli\" \"$base.mli\"; fi\n        ;;\n      clean) if [ -f \"$base.cmx\" ]; then clean=0; fi ;;\n      source)\n        CMXS=\"$CMXS $base.cmx\"\n        if [ -f \"$base.mli\" ]; then SOURCES=\"$SOURCES $base.mli\"; fi\n        SOURCES=\"$SOURCES $base.ml\"\n        ;;\n      parallel)\n        CMXS=\"$CMXS $base.cmx\"\n        compile_mod \"$base\" \"$@\" &\n        pids=\"$pids $!\"\n        ;;\n      stamps) printf '%s' \"$(stamp_want \"$base\" \"$@\")\" > \"$base.stamp\" ;;\n    esac\n  done <<'VUNA_UNIT_TABLE'\n"; ((v_unitTableText paths) (v_splitLayers graph)); "VUNA_UNIT_TABLE\n  flush_layer\n}\neach_unit materialize\n# \229\174\191\228\184\187\232\191\144\232\161\140\230\151\182\239\188\136`dtHostRuntime`\239\188\137\230\152\175\229\148\175\228\184\128\229\188\149\231\148\168 `Unix.` \231\154\132\229\157\151\239\188\155\228\184\141\231\148\168\229\174\191\228\184\187\229\142\159\232\175\173\231\154\132\231\168\139\229\186\143\228\184\141\233\147\190\230\142\165\n# `unix.cmxa`\226\128\148\226\128\148\229\174\131\231\154\132\230\168\161\229\157\151\229\136\157\229\167\139\229\140\150\229\156\168\232\191\155\231\168\139\229\144\175\229\138\168\230\151\182\229\128\188\229\135\160\231\153\190\229\190\174\231\167\146\227\128\130\nUNIX=\"\"\nif grep -q 'Unix\\.' Vuna_runtime.ml 2>/dev/null; then UNIX=\"unix.cmxa\"; fi\nclean=1\neach_unit clean\nif [ \"$clean\" -eq 1 ] && [ \"$JOBS\" -le 1 ]; then\n  SOURCES=\"\"\n  CMXS=\"\"\n  each_unit source\n  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $SOURCES\n  each_unit stamps\n  echo \"built $OUT\"\n  exit 0\nfi\nCMXS=\"\"\neach_unit parallel\nocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $CMXS\necho \"built $OUT\"\n"]))))
 
-# 367 "Vunac/Driver/Split.vuna"
+# 359 "Vunac/Driver/Split.vuna"
 let v_splitGraphAcyclic = (fun (files : t_SplitFile Core.t_List) -> (let graph = (v_splitGraph files) in (let baseMemo = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) ((B_dData_dList.v_map (fun (p : (string, string Core.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf (Obj.magic p)); B_dData_dTuple.f_Tuple2_t2_u1 = 0 })) graph)) in (((v_convergedWithin ((B_dData_dList.v_length graph) + 2)) graph) baseMemo))))
 
-# 487 "Vunac/Driver/Split.vuna"
+# 479 "Vunac/Driver/Split.vuna"
 let v_normalizeFileDeps = (fun (ties : (string, int) B_dContainer_dHashMap.t_HashMap) (f : t_SplitFile) -> { f_SplitFile_splitName = (v_splitName f); f_SplitFile_splitPath = (v_splitPath f); f_SplitFile_splitText = (v_splitText f); f_SplitFile_splitDeps = ((v_sortDepsByTie ties) (v_splitDeps f)) })
 
-# 469 "Vunac/Driver/Split.vuna"
+# 461 "Vunac/Driver/Split.vuna"
 let v_canonicalTopo = (fun (files : t_SplitFile Core.t_List) -> (let graph = (v_splitGraph files) in (let ties = (v_tieTableOf graph) in (let fileTable = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) ((B_dData_dList.v_map (fun (f : t_SplitFile) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_splitName f); B_dData_dTuple.f_Tuple2_t2_u1 = f })) files)) in (let baseMemo = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) ((B_dData_dList.v_map (fun (p : (string, string Core.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf (Obj.magic p)); B_dData_dTuple.f_Tuple2_t2_u1 = 0 })) graph)) in (let depths = (((v_fixDepths ((B_dData_dList.v_length graph) + 2)) graph) baseMemo) in (let keyed = ((B_dData_dList.v_map (fun (p : (string, string Core.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = ((v_depthOfUnit depths) (B_dData_dTuple_dOps.v_firstOf (Obj.magic p))); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_tieOf ties) (B_dData_dTuple_dOps.v_firstOf (Obj.magic p))) }; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf (Obj.magic p)) })) graph) in (let ordered = ((B_dData_dList.v_map B_dData_dTuple_dOps.v_secondOf) (v_sortDepthEntries keyed)) in ((B_dData_dList.v_map (v_normalizeFileDeps ties)) ((v_filesOfDepthEntries fileTable) ordered))))))))))
 
 # 39 "Vunac/Driver/Split.vuna"

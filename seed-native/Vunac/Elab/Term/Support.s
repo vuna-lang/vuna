@@ -1377,7 +1377,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_inferVarRef:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-144], rax
   mov rdx, rax
-  mov qword ptr [rdx], 65
+  mov qword ptr [rdx], 64
   mov rax, [rbp-136]
   mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
@@ -1715,7 +1715,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkWhereSigs:
   call rt_alloc32
   mov qword ptr [rbp-152], rax
   mov rdx, rax
-  mov qword ptr [rdx], 100
+  mov qword ptr [rdx], 99
   mov rax, [rbp-136]
   mov qword ptr [rbp-136], 0
   mov rdx, [rbp-152]

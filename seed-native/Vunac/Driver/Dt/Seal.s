@@ -87,7 +87,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_opaqueSigType:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 3
+  cmp qword ptr [rbp-72], 2
   jne .L3
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -261,7 +261,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Seal_x46_sealAbstractAfter:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 4
+  cmp qword ptr [rbp-72], 3
   jne .L17
   mov rdx, [rbp-64]
   mov rax, [rdx+8]

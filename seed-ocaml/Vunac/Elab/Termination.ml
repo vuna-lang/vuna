@@ -341,28 +341,27 @@ let rec v_dfunNames = (fun (mc0 : Frontend_dAst.t_Decl Core.t_List) -> (match mc
   | Frontend_dAst.C_Decl_DInstance (dtb__155, dtb__156, dtb__157, dtb__158) -> ((B_dData_dList.v_append (v_dfunNames dtb__157)) (v_dfunNames dtb__150))
   | Frontend_dAst.C_Decl_DData (dtb__159, dtb__160, dtb__161, dtb__162, dtb__163, dtb__164, dtb__165, dtb__166, dtb__167, dtb__168) -> (v_dfunNames dtb__150)
   | Frontend_dAst.C_Decl_DAxiom (dtb__169, dtb__170, dtb__171) -> (v_dfunNames dtb__150)
-  | Frontend_dAst.C_Decl_DExtern (dtb__172, dtb__173, dtb__174, dtb__175) -> (v_dfunNames dtb__150)
-  | Frontend_dAst.C_Decl_DSig (dtb__176, dtb__177, dtb__178, dtb__179) -> (v_dfunNames dtb__150)
-  | Frontend_dAst.C_Decl_DRecord (dtb__180, dtb__181, dtb__182, dtb__183, dtb__184, dtb__185, dtb__186) -> (v_dfunNames dtb__150)
-  | Frontend_dAst.C_Decl_DClass (dtb__187, dtb__188, dtb__189, dtb__190, dtb__191) -> (v_dfunNames dtb__150)
+  | Frontend_dAst.C_Decl_DSig (dtb__172, dtb__173, dtb__174, dtb__175) -> (v_dfunNames dtb__150)
+  | Frontend_dAst.C_Decl_DRecord (dtb__176, dtb__177, dtb__178, dtb__179, dtb__180, dtb__181, dtb__182) -> (v_dfunNames dtb__150)
+  | Frontend_dAst.C_Decl_DClass (dtb__183, dtb__184, dtb__185, dtb__186, dtb__187) -> (v_dfunNames dtb__150)
   | _ -> failwith "DT: impossible branch"
 )
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 485 "Vunac/Elab/Termination.vuna"
+# 484 "Vunac/Elab/Termination.vuna"
 let rec v_anyOwnTbl = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : string Core.t_List) -> (match mc1 with
-  | Core.C_List__x58__x58_ (dtb__192, dtb__193) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__192) mc0) then true else ((v_anyOwnTbl mc0) dtb__193))
+  | Core.C_List__x58__x58_ (dtb__188, dtb__189) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__188) mc0) then true else ((v_anyOwnTbl mc0) dtb__189))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 500 "Vunac/Elab/Termination.vuna"
+# 499 "Vunac/Elab/Termination.vuna"
 let v_callMode = (fun (mc0 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2) -> (match mc0 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__194; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__195 } -> (match dtb__194 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__196; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__197 } -> (match dtb__196 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__198; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__199 } -> dtb__197
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__190; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__191 } -> (match dtb__190 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__192; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__193 } -> (match dtb__192 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__194; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__195 } -> dtb__193
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -372,14 +371,14 @@ let v_callMode = (fun (mc0 : (((string, string) B_dData_dTuple.t_Tuple2, int) B_
 
 # 345 "Vunac/Elab/Termination.vuna"
 let rec v_tryMeasureGo = (fun (comp : string Core.t_List) (defTbl : (string, (Frontend_dAst.t_Pat Core.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 Core.t_List) B_dContainer_dHashMap.t_HashMap) (ctors : string Core.t_List) (projs : (string, int Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (facts : (string, int Core.t_List) B_dContainer_dHashMap.t_HashMap) (remaining : int) (maxP : int) (lastP : int) (lastEdges : (((string, string) B_dData_dTuple.t_Tuple2, int) B_dData_dTuple.t_Tuple2, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 Core.t_List) (best : t_FailCandidate) (gaveUp : Elab_dTermination_dMeasure.t_GiveUp) -> (if (remaining <= 0) then (let base = (if ((best).f_FailCandidate_fcRank > 0) then (((v_cannotProveMsgEdges comp) (best).f_FailCandidate_fcPos) (best).f_FailCandidate_fcEdges) else (((v_cannotProveMsgEdges comp) lastP) lastEdges)) in (if (Elab_dTermination_dMeasure.v_isGaveUp gaveUp) then (Base_dDiagnostic.C_Check_ErrC ((((Elab_dTermination_dSct.v_gaveUpDiagnostic (Elab_dTermination_dMeasure.v_joinComma comp)) (Elab_dTermination_dMeasure.v_gaveUpDetail gaveUp)) base))) else (Base_dDiagnostic.C_Check_ErrC (base)))) else (let p = (maxP - remaining) in (let nd_uscrut12 = ((((((((v_collectMeasure comp) defTbl) ctors) projs) p) facts) comp) { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = Core.C_List_Nil }) in (match nd_uscrut12 with
-  | Base_dDiagnostic.C_Check_OkC (dtb__200) -> (match dtb__200 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__201; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__202 } -> (if dtb__201 then (let modes = (Elab_dTermination_dMeasure.v_filterModes ((B_dData_dList.v_map v_callMode) dtb__202)) in (if (Elab_dTermination_dMeasure.v_notEmpty modes) then (if (Elab_dTermination_dMeasure.v_allSame modes) then (match ((Elab_dTermination_dMeasure.v_hasWeakCycle comp) dtb__202) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__203; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__204 } -> (if (Elab_dTermination_dMeasure.v_isGaveUp dtb__204) then (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__202) best) ((Elab_dTermination_dMeasure.v_mergeGiveUp gaveUp) dtb__204)) else (if dtb__203 then (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__202) best) gaveUp) else (Base_dDiagnostic.C_Check_OkC (0))))
+  | Base_dDiagnostic.C_Check_OkC (dtb__196) -> (match dtb__196 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__197; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__198 } -> (if dtb__197 then (let modes = (Elab_dTermination_dMeasure.v_filterModes ((B_dData_dList.v_map v_callMode) dtb__198)) in (if (Elab_dTermination_dMeasure.v_notEmpty modes) then (if (Elab_dTermination_dMeasure.v_allSame modes) then (match ((Elab_dTermination_dMeasure.v_hasWeakCycle comp) dtb__198) with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__199; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__200 } -> (if (Elab_dTermination_dMeasure.v_isGaveUp dtb__200) then (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__198) best) ((Elab_dTermination_dMeasure.v_mergeGiveUp gaveUp) dtb__200)) else (if dtb__199 then (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__198) best) gaveUp) else (Base_dDiagnostic.C_Check_OkC (0))))
   | _ -> failwith "DT: impossible branch"
-) else (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__202) best) gaveUp)) else (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__202) best) gaveUp))) else (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__202) (((v_betterFail p) dtb__202) best)) gaveUp))
+) else (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__198) best) gaveUp)) else (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__198) best) gaveUp))) else (((((((((((v_tryMeasureGo comp) defTbl) ctors) projs) facts) (remaining - 1)) maxP) p) dtb__198) (((v_betterFail p) dtb__198) best)) gaveUp))
   | _ -> failwith "DT: impossible branch"
 )
-  | Base_dDiagnostic.C_Check_ErrC (dtb__205) -> (Base_dDiagnostic.C_Check_ErrC (dtb__205))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__201) -> (Base_dDiagnostic.C_Check_ErrC (dtb__201))
   | _ -> failwith "DT: impossible branch"
 )))))
 
@@ -388,12 +387,12 @@ let v_tryMeasure = (fun (comp : string Core.t_List) (defTbl : (string, (Frontend
 
 # 373 "Vunac/Elab/Termination.vuna"
 let v_checkStrictGroup = (fun (comp : string Core.t_List) (defTbl : (string, (Frontend_dAst.t_Pat Core.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 Core.t_List) B_dContainer_dHashMap.t_HashMap) (ctors : string Core.t_List) (projs : (string, int Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (factsTbl : (string, int Core.t_List) B_dContainer_dHashMap.t_HashMap) -> (match (((((((v_tryMeasure comp) defTbl) ctors) projs) factsTbl) 0) ((Elab_dTermination_dMeasure.v_maxArityOf comp) defTbl)) with
+  | Base_dDiagnostic.C_Check_OkC (dtb__202) -> (Base_dDiagnostic.C_Check_OkC (dtb__202))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__203) -> (match ((((((Elab_dTermination_dSct.v_tryFuelThread comp) defTbl) ctors) projs) factsTbl) dtb__203) with
+  | Base_dDiagnostic.C_Check_OkC (dtb__204) -> (Base_dDiagnostic.C_Check_OkC (dtb__204))
+  | Base_dDiagnostic.C_Check_ErrC (dtb__205) -> (match (((Elab_dTermination_dSct.v_tryBoundedCounter comp) defTbl) dtb__205) with
   | Base_dDiagnostic.C_Check_OkC (dtb__206) -> (Base_dDiagnostic.C_Check_OkC (dtb__206))
-  | Base_dDiagnostic.C_Check_ErrC (dtb__207) -> (match ((((((Elab_dTermination_dSct.v_tryFuelThread comp) defTbl) ctors) projs) factsTbl) dtb__207) with
-  | Base_dDiagnostic.C_Check_OkC (dtb__208) -> (Base_dDiagnostic.C_Check_OkC (dtb__208))
-  | Base_dDiagnostic.C_Check_ErrC (dtb__209) -> (match (((Elab_dTermination_dSct.v_tryBoundedCounter comp) defTbl) dtb__209) with
-  | Base_dDiagnostic.C_Check_OkC (dtb__210) -> (Base_dDiagnostic.C_Check_OkC (dtb__210))
-  | Base_dDiagnostic.C_Check_ErrC (dtb__211) -> ((((((Elab_dTermination_dSct.v_sctCheck comp) defTbl) ctors) projs) factsTbl) dtb__211)
+  | Base_dDiagnostic.C_Check_ErrC (dtb__207) -> ((((((Elab_dTermination_dSct.v_sctCheck comp) defTbl) ctors) projs) factsTbl) dtb__207)
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -403,32 +402,32 @@ let v_checkStrictGroup = (fun (comp : string Core.t_List) (defTbl : (string, (Fr
 
 # 385 "Vunac/Elab/Termination.vuna"
 let v_checkComp = (fun (mc0 : string Core.t_List) (mc1 : (string, (Frontend_dAst.t_Pat Core.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 Core.t_List) B_dContainer_dHashMap.t_HashMap) (mc2 : string Core.t_List) (mc3 : (string, int Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (mc4 : (string, string Core.t_List) B_dContainer_dHashMap.t_HashMap) (mc5 : (string, int Core.t_List) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__212, dtb__213) -> (match dtb__213 with
-  | Core.C_List_Nil -> (if ((B_dData_dList.v_memName dtb__212) ((v_adjOf dtb__212) mc4)) then (((((v_checkStrictGroup mc0) mc1) mc2) mc3) mc5) else (Base_dDiagnostic.C_Check_OkC (0)))
+  | Core.C_List__x58__x58_ (dtb__208, dtb__209) -> (match dtb__209 with
+  | Core.C_List_Nil -> (if ((B_dData_dList.v_memName dtb__208) ((v_adjOf dtb__208) mc4)) then (((((v_checkStrictGroup mc0) mc1) mc2) mc3) mc5) else (Base_dDiagnostic.C_Check_OkC (0)))
   | _ -> (((((v_checkStrictGroup mc0) mc1) mc2) mc3) mc5)
 )
   | Core.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 489 "Vunac/Elab/Termination.vuna"
+# 488 "Vunac/Elab/Termination.vuna"
 let rec v_checkSccsWith = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : string Core.t_List Core.t_List) (mc2 : (string, (Frontend_dAst.t_Pat Core.t_List, Frontend_dAst.t_Expr) B_dData_dTuple.t_Tuple2 Core.t_List) B_dContainer_dHashMap.t_HashMap) (mc3 : string Core.t_List) (mc4 : (string, int Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (mc5 : (string, string Core.t_List) B_dContainer_dHashMap.t_HashMap) (mc6 : (string, int Core.t_List) B_dContainer_dHashMap.t_HashMap) (mc7 : Elab_dTermination_dMeasure.t_GiveUp) -> (match mc1 with
-  | Core.C_List__x58__x58_ (dtb__214, dtb__215) -> (if ((v_anyOwnTbl mc0) dtb__214) then (match ((((((v_checkComp dtb__214) mc2) mc3) mc4) mc5) mc6) with
-  | Base_dDiagnostic.C_Check_ErrC (dtb__216) -> (Base_dDiagnostic.C_Check_ErrC ((((Elab_dTermination_dSct.v_markGaveUp dtb__214) mc7) dtb__216)))
-  | Base_dDiagnostic.C_Check_OkC (dtb__217) -> ((Base_dCheck.v_bind ((((((((v_checkSccsWith mc0) dtb__215) mc2) mc3) mc4) mc5) mc6) mc7)) (fun (m : int) -> (Base_dDiagnostic.C_Check_OkC ((dtb__217 + m)))))
+  | Core.C_List__x58__x58_ (dtb__210, dtb__211) -> (if ((v_anyOwnTbl mc0) dtb__210) then (match ((((((v_checkComp dtb__210) mc2) mc3) mc4) mc5) mc6) with
+  | Base_dDiagnostic.C_Check_ErrC (dtb__212) -> (Base_dDiagnostic.C_Check_ErrC ((((Elab_dTermination_dSct.v_markGaveUp dtb__210) mc7) dtb__212)))
+  | Base_dDiagnostic.C_Check_OkC (dtb__213) -> ((Base_dCheck.v_bind ((((((((v_checkSccsWith mc0) dtb__211) mc2) mc3) mc4) mc5) mc6) mc7)) (fun (m : int) -> (Base_dDiagnostic.C_Check_OkC ((dtb__213 + m)))))
   | _ -> failwith "DT: impossible branch"
-) else ((((((((v_checkSccsWith mc0) dtb__215) mc2) mc3) mc4) mc5) mc6) mc7))
+) else ((((((((v_checkSccsWith mc0) dtb__211) mc2) mc3) mc4) mc5) mc6) mc7))
   | Core.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 446 "Vunac/Elab/Termination.vuna"
+# 445 "Vunac/Elab/Termination.vuna"
 let v_checkTerminationGroups = (fun (own : string Core.t_List) (ownDecls : Frontend_dAst.t_Decl Core.t_List) (depDecls : Frontend_dAst.t_Decl Core.t_List) (tableDecls : Frontend_dAst.t_Decl Core.t_List) -> (let allDecls = ((B_dData_dList.v_append depDecls) ownDecls) in (let resolved = (Elab_dTermination_dMeasure.v_expandForwarders allDecls) in (let defs = (Elab_dTermination_dMeasure.v_groupDefs resolved) in (let defTbl = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) defs) in (let ctors = (Elab_dTermination_dMeasure.v_ctorNamesOf ((B_dData_dList.v_append depDecls) tableDecls)) in (let projs = ((B_dData_dList.v_append (Elab_dTermination_dMeasure.v_projectionsOf defs)) (Elab_dTermination_dMeasure.v_fieldProjectionsOf ((B_dData_dList.v_append depDecls) tableDecls))) in (let g = (v_callGraph defs) in (let gT = (v_adjTblOf g) in (let nodes = (Elab_dTermination_dMeasure.v_defNames defs) in (let rgT = (v_reverseAdjOf g) in (let callerNames = ((B_dData_dList.v_filter (fun (n : string) -> (Elab_dTermination_dMeasure.v_notEmpty ((v_adjOf n) gT)))) nodes) in (let ownTbl = (B_dContainer_dHashMap.v_ofNames own) in (let _u = (if ((dtp_log_on 3) "Vunac.Elab.Termination") then (((dtp_log_emit 3) "Vunac.Elab.Termination") "term-facts") else 0) in (let fuel = ((v_graphFuel g) nodes) in (let postR = (((v_postOrder gT) g) nodes) in (let compsR = (((((v_sccOf (B_dData_dTuple_dOps.v_secondOf postR)) fuel) rgT) (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) Core.C_List_Nil)) Core.C_List_Nil) in (match ((((((v_computePosFactsWork nodes) defTbl) rgT) v_posFactsFuelBound) Core.C_List_Nil) callerNames) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__218; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__219 } -> (if (B_dData_dTuple_dOps.v_firstOf postR) then (if (B_dData_dTuple_dOps.v_firstOf compsR) then ((((((((v_checkSccsWith ownTbl) (B_dData_dList.v_reverse (B_dData_dTuple_dOps.v_secondOf compsR))) defTbl) ctors) projs) gT) (Elab_dTermination_dMeasure.v_posTblOf dtb__218)) dtb__219) else (Base_dDiagnostic.v_icFuel "termination-scc")) else (Base_dDiagnostic.v_icFuel "termination-scc"))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__214; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__215 } -> (if (B_dData_dTuple_dOps.v_firstOf postR) then (if (B_dData_dTuple_dOps.v_firstOf compsR) then ((((((((v_checkSccsWith ownTbl) (B_dData_dList.v_reverse (B_dData_dTuple_dOps.v_secondOf compsR))) defTbl) ctors) projs) gT) (Elab_dTermination_dMeasure.v_posTblOf dtb__214)) dtb__215) else (Base_dDiagnostic.v_icFuel "termination-scc")) else (Base_dDiagnostic.v_icFuel "termination-scc"))
   | _ -> failwith "DT: impossible branch"
 ))))))))))))))))))
 
-# 440 "Vunac/Elab/Termination.vuna"
+# 439 "Vunac/Elab/Termination.vuna"
 let v_checkTerminationDeclsWith = (fun (own : string Core.t_List) (decls : Frontend_dAst.t_Decl Core.t_List) -> ((((v_checkTerminationGroups own) decls) Core.C_List_Nil) decls))
 
 # 422 "Vunac/Elab/Termination.vuna"
@@ -436,18 +435,18 @@ let v_checkTerminationDecls = (fun (decls : Frontend_dAst.t_Decl Core.t_List) ->
 
 # 306 "Vunac/Elab/Termination.vuna"
 let v_fcRank = (fun (p : t_FailCandidate) -> (match p with
-  | { f_FailCandidate_fcRank = dtb__220; f_FailCandidate_fcPos = dtb__221; f_FailCandidate_fcEdges = dtb__222 } -> dtb__220
+  | { f_FailCandidate_fcRank = dtb__216; f_FailCandidate_fcPos = dtb__217; f_FailCandidate_fcEdges = dtb__218 } -> dtb__216
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 307 "Vunac/Elab/Termination.vuna"
 let v_fcPos = (fun (p : t_FailCandidate) -> (match p with
-  | { f_FailCandidate_fcRank = dtb__223; f_FailCandidate_fcPos = dtb__224; f_FailCandidate_fcEdges = dtb__225 } -> dtb__224
+  | { f_FailCandidate_fcRank = dtb__219; f_FailCandidate_fcPos = dtb__220; f_FailCandidate_fcEdges = dtb__221 } -> dtb__220
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 308 "Vunac/Elab/Termination.vuna"
 let v_fcEdges = (fun (p : t_FailCandidate) -> (match p with
-  | { f_FailCandidate_fcRank = dtb__226; f_FailCandidate_fcPos = dtb__227; f_FailCandidate_fcEdges = dtb__228 } -> dtb__228
+  | { f_FailCandidate_fcRank = dtb__222; f_FailCandidate_fcPos = dtb__223; f_FailCandidate_fcEdges = dtb__224 } -> dtb__224
   | _ -> failwith "DT: impossible branch"
 ))

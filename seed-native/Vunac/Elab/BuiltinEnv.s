@@ -396,7 +396,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_eqRuntimeName:
   call rt_alloc32
   mov qword ptr [rbp-192], rax
   mov rdx, rax
-  mov qword ptr [rdx], 95
+  mov qword ptr [rdx], 94
   mov rax, [rbp-176]
   mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax

@@ -18,7 +18,6 @@ outdir="${OUT%/*}"
 if [ -n "$outdir" ]; then mkdir -p "$outdir"; fi
 BUILD="$ORIG/.vuna-build"
 mkdir -p "$BUILD"
-if [ -d ffi ]; then cp -R ffi "$BUILD/"; fi
 cd "$BUILD"
 FLAGS="-g -w -a+39 -warn-error +39"
 JOBS=${VUNA_BUILD_JOBS:-}
@@ -30,8 +29,6 @@ if [ -z "$JOBS" ]; then
     *) JOBS=$NIX_BUILD_CORES ;;
   esac
 fi
-C_MODULES=""
-C_OBJS=""
 hash_of() {
   for f in "$@"; do
     if [ -f "$f" ]; then cat "$f"; else printf '%s' '-'; fi
@@ -320,21 +317,18 @@ each_unit materialize
 # `unix.cmxa`——它的模块初始化在进程启动时值几百微秒。
 UNIX=""
 if grep -q 'Unix\.' Vuna_runtime.ml 2>/dev/null; then UNIX="unix.cmxa"; fi
-if [ -n "$C_MODULES" ]; then
-  for c in $C_MODULES; do ocamlopt -I +unix -c "$c"; b=${c##*/}; C_OBJS="$C_OBJS ${b%.c}.o"; done
-fi
 clean=1
 each_unit clean
 if [ "$clean" -eq 1 ] && [ "$JOBS" -le 1 ]; then
   SOURCES=""
   CMXS=""
   each_unit source
-  ocamlopt $FLAGS -I +unix -o "$OUT" $UNIX $SOURCES $C_OBJS
+  ocamlopt $FLAGS -I +unix -o "$OUT" $UNIX $SOURCES
   each_unit stamps
   echo "built $OUT"
   exit 0
 fi
 CMXS=""
 each_unit parallel
-ocamlopt $FLAGS -I +unix -o "$OUT" $UNIX $CMXS $C_OBJS
+ocamlopt $FLAGS -I +unix -o "$OUT" $UNIX $CMXS
 echo "built $OUT"

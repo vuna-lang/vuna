@@ -59,16 +59,6 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffExecPath -> "(dtp_execPath ())"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffGetcwd -> "(dtp_getcwd ())"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffGetenv -> "dtp_getenv"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetSendWithin -> "dtp_try_net_send_within"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetRecvWithin -> "dtp_try_net_recv_within"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetAcceptWithin -> "dtp_try_net_accept_within"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetConnect -> "dtp_try_net_connect"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetClose -> "dtp_try_net_close"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetSend -> "dtp_try_net_send"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetRecv -> "dtp_try_net_recv"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetAccept -> "dtp_try_net_accept"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetPort -> "dtp_try_net_port"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtHostTryNetListen -> "dtp_try_net_listen"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffWait -> "dtp_wait"
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostReadBytes -> "dtp_readBytes"
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostReadLine -> "(dtp_readLine ())"
@@ -211,5 +201,5 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 243 "Vuna/Target/Ocaml/RuntimeSym.vuna"
+# 233 "Vuna/Target/Ocaml/RuntimeSym.vuna"
 let v_ocamlRtHelperNames = (Core.C_List__x58__x58_ ("dtp_unpack", (Core.C_List__x58__x58_ ("dtp_pack", (Core.C_List__x58__x58_ ("dtp_listOf", (Core.C_List__x58__x58_ ("dtp_ocamlOf", (Core.C_List__x58__x58_ ("dtp_concatMany", (Core.C_List__x58__x58_ ("dtp_substTemplate", Core.C_List_Nil))))))))))))

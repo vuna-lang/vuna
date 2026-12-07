@@ -364,37 +364,35 @@ let[@tail_mod_cons] rec v_definedNames = (fun (mc0 : Frontend_dAst.t_Decl Core.t
   | Core.C_List__x58__x58_ (dtb__242, dtb__243) -> (match dtb__242 with
   | Frontend_dAst.C_Decl_DFun (dtb__244, dtb__245, dtb__246, dtb__247) -> (Core.C_List__x58__x58_ (dtb__244, (v_definedNames dtb__243)))
   | Frontend_dAst.C_Decl_DAxiom (dtb__248, dtb__249, dtb__250) -> (Core.C_List__x58__x58_ (dtb__248, (v_definedNames dtb__243)))
-  | Frontend_dAst.C_Decl_DExtern (dtb__251, dtb__252, dtb__253, dtb__254) -> (Core.C_List__x58__x58_ (dtb__251, (v_definedNames dtb__243)))
-  | Frontend_dAst.C_Decl_DData (dtb__255, dtb__256, dtb__257, dtb__258, dtb__259, dtb__260, dtb__261, dtb__262, dtb__263, dtb__264) -> (v_definedNames dtb__243)
-  | Frontend_dAst.C_Decl_DSig (dtb__265, dtb__266, dtb__267, dtb__268) -> (v_definedNames dtb__243)
-  | Frontend_dAst.C_Decl_DRecord (dtb__269, dtb__270, dtb__271, dtb__272, dtb__273, dtb__274, dtb__275) -> (v_definedNames dtb__243)
-  | Frontend_dAst.C_Decl_DClass (dtb__276, dtb__277, dtb__278, dtb__279, dtb__280) -> (v_definedNames dtb__243)
-  | Frontend_dAst.C_Decl_DInstance (dtb__281, dtb__282, dtb__283, dtb__284) -> (v_definedNames dtb__243)
+  | Frontend_dAst.C_Decl_DData (dtb__251, dtb__252, dtb__253, dtb__254, dtb__255, dtb__256, dtb__257, dtb__258, dtb__259, dtb__260) -> (v_definedNames dtb__243)
+  | Frontend_dAst.C_Decl_DSig (dtb__261, dtb__262, dtb__263, dtb__264) -> (v_definedNames dtb__243)
+  | Frontend_dAst.C_Decl_DRecord (dtb__265, dtb__266, dtb__267, dtb__268, dtb__269, dtb__270, dtb__271) -> (v_definedNames dtb__243)
+  | Frontend_dAst.C_Decl_DClass (dtb__272, dtb__273, dtb__274, dtb__275, dtb__276) -> (v_definedNames dtb__243)
+  | Frontend_dAst.C_Decl_DInstance (dtb__277, dtb__278, dtb__279, dtb__280) -> (v_definedNames dtb__243)
   | _ -> failwith "DT: impossible branch"
 )
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 434 "Vunac/Elab/Sig.vuna"
+# 433 "Vunac/Elab/Sig.vuna"
 let v_declDefinedName = (fun (mc0 : Frontend_dAst.t_Decl) -> (match mc0 with
-  | Frontend_dAst.C_Decl_DClass (dtb__285, dtb__286, dtb__287, dtb__288, dtb__289) -> (B_dData_dMaybe.C_Maybe_Just (dtb__285))
-  | Frontend_dAst.C_Decl_DRecord (dtb__290, dtb__291, dtb__292, dtb__293, dtb__294, dtb__295, dtb__296) -> (B_dData_dMaybe.C_Maybe_Just (dtb__290))
-  | Frontend_dAst.C_Decl_DData (dtb__297, dtb__298, dtb__299, dtb__300, dtb__301, dtb__302, dtb__303, dtb__304, dtb__305, dtb__306) -> (B_dData_dMaybe.C_Maybe_Just (dtb__297))
-  | Frontend_dAst.C_Decl_DExtern (dtb__307, dtb__308, dtb__309, dtb__310) -> (B_dData_dMaybe.C_Maybe_Just (dtb__307))
-  | Frontend_dAst.C_Decl_DAxiom (dtb__311, dtb__312, dtb__313) -> (B_dData_dMaybe.C_Maybe_Just (dtb__311))
-  | Frontend_dAst.C_Decl_DFun (dtb__314, dtb__315, dtb__316, dtb__317) -> (B_dData_dMaybe.C_Maybe_Just (dtb__314))
+  | Frontend_dAst.C_Decl_DClass (dtb__281, dtb__282, dtb__283, dtb__284, dtb__285) -> (B_dData_dMaybe.C_Maybe_Just (dtb__281))
+  | Frontend_dAst.C_Decl_DRecord (dtb__286, dtb__287, dtb__288, dtb__289, dtb__290, dtb__291, dtb__292) -> (B_dData_dMaybe.C_Maybe_Just (dtb__286))
+  | Frontend_dAst.C_Decl_DData (dtb__293, dtb__294, dtb__295, dtb__296, dtb__297, dtb__298, dtb__299, dtb__300, dtb__301, dtb__302) -> (B_dData_dMaybe.C_Maybe_Just (dtb__293))
+  | Frontend_dAst.C_Decl_DAxiom (dtb__303, dtb__304, dtb__305) -> (B_dData_dMaybe.C_Maybe_Just (dtb__303))
+  | Frontend_dAst.C_Decl_DFun (dtb__306, dtb__307, dtb__308, dtb__309) -> (B_dData_dMaybe.C_Maybe_Just (dtb__306))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 424 "Vunac/Elab/Sig.vuna"
+# 423 "Vunac/Elab/Sig.vuna"
 let[@tail_mod_cons] rec v_definedNamesInFile = (fun (mc0 : (Frontend_dAst.t_Decl, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : string) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__318, dtb__319) -> (match dtb__318 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__320; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__321 } -> (if ((dtb__321).Base_dLoc.f_Span_spanFile = mc1) then (match (v_declDefinedName dtb__320) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__322) -> (Core.C_List__x58__x58_ (dtb__322, ((v_definedNamesInFile dtb__319) mc1)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_definedNamesInFile dtb__319) mc1)
+  | Core.C_List__x58__x58_ (dtb__310, dtb__311) -> (match dtb__310 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__312; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__313 } -> (if ((dtb__313).Base_dLoc.f_Span_spanFile = mc1) then (match (v_declDefinedName dtb__312) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__314) -> (Core.C_List__x58__x58_ (dtb__314, ((v_definedNamesInFile dtb__311) mc1)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((v_definedNamesInFile dtb__311) mc1)
   | _ -> failwith "DT: impossible branch"
-) else ((v_definedNamesInFile dtb__319) mc1))
+) else ((v_definedNamesInFile dtb__311) mc1))
   | _ -> failwith "DT: impossible branch"
 )
   | Core.C_List_Nil -> Core.C_List_Nil
@@ -403,36 +401,36 @@ let[@tail_mod_cons] rec v_definedNamesInFile = (fun (mc0 : (Frontend_dAst.t_Decl
 
 # 109 "Vunac/Elab/Sig.vuna"
 let v_ssLower = (fun (p : t_SigScan) -> (match p with
-  | { f_SigScan_ssLower = dtb__323; f_SigScan_ssArityList = dtb__324; f_SigScan_ssArgKindList = dtb__325 } -> dtb__323
+  | { f_SigScan_ssLower = dtb__315; f_SigScan_ssArityList = dtb__316; f_SigScan_ssArgKindList = dtb__317 } -> dtb__315
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 110 "Vunac/Elab/Sig.vuna"
 let v_ssArityList = (fun (p : t_SigScan) -> (match p with
-  | { f_SigScan_ssLower = dtb__326; f_SigScan_ssArityList = dtb__327; f_SigScan_ssArgKindList = dtb__328 } -> dtb__327
+  | { f_SigScan_ssLower = dtb__318; f_SigScan_ssArityList = dtb__319; f_SigScan_ssArgKindList = dtb__320 } -> dtb__319
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 111 "Vunac/Elab/Sig.vuna"
 let v_ssArgKindList = (fun (p : t_SigScan) -> (match p with
-  | { f_SigScan_ssLower = dtb__329; f_SigScan_ssArityList = dtb__330; f_SigScan_ssArgKindList = dtb__331 } -> dtb__331
+  | { f_SigScan_ssLower = dtb__321; f_SigScan_ssArityList = dtb__322; f_SigScan_ssArgKindList = dtb__323 } -> dtb__323
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 115 "Vunac/Elab/Sig.vuna"
 let v_stLower = (fun (p : t_SigScanTbl) -> (match p with
-  | { f_SigScanTbl_stLower = dtb__332; f_SigScanTbl_stArity = dtb__333; f_SigScanTbl_stArgKind = dtb__334 } -> dtb__332
+  | { f_SigScanTbl_stLower = dtb__324; f_SigScanTbl_stArity = dtb__325; f_SigScanTbl_stArgKind = dtb__326 } -> dtb__324
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 116 "Vunac/Elab/Sig.vuna"
 let v_stArity = (fun (p : t_SigScanTbl) -> (match p with
-  | { f_SigScanTbl_stLower = dtb__335; f_SigScanTbl_stArity = dtb__336; f_SigScanTbl_stArgKind = dtb__337 } -> dtb__336
+  | { f_SigScanTbl_stLower = dtb__327; f_SigScanTbl_stArity = dtb__328; f_SigScanTbl_stArgKind = dtb__329 } -> dtb__328
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 117 "Vunac/Elab/Sig.vuna"
 let v_stArgKind = (fun (p : t_SigScanTbl) -> (match p with
-  | { f_SigScanTbl_stLower = dtb__338; f_SigScanTbl_stArity = dtb__339; f_SigScanTbl_stArgKind = dtb__340 } -> dtb__340
+  | { f_SigScanTbl_stLower = dtb__330; f_SigScanTbl_stArity = dtb__331; f_SigScanTbl_stArgKind = dtb__332 } -> dtb__332
   | _ -> failwith "DT: impossible branch"
 ))

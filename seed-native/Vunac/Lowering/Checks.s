@@ -6894,112 +6894,81 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasure:
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkOneErasure:
   push rbp
   mov rbp, rsp
-  sub rsp, 192
+  sub rsp, 144
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L442:
   mov rdi, [rbp-24]
-  call vuna_Vunac_x46_Elab_x46_Types_x46_dtDefExtern
+  call vuna_Vunac_x46_Elab_x46_Types_x46_dtDefBody
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 1
-  jne .L443
-  mov rdx, [rbp-32]
-  mov rax, [rdx+8]
-  mov rax, 0
-  mov qword ptr [rbp-56], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-64], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
-  mov rax, [rbp-56]
-  mov rdx, [rbp-64]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L444
-  .L443:
   cmp qword ptr [rbp-40], 0
-  jne .L445
-  .L443x:
-  mov rdi, [rbp-24]
-  call vuna_Vunac_x46_Elab_x46_Types_x46_dtDefBody
-  mov qword ptr [rbp-72], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 0
-  jne .L447
+  jne .L443
   lea rax, [rip + .Llit_9]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-48], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
-  .L447:
-  cmp qword ptr [rbp-80], 1
-  jne .L449
-  .L447x:
-  mov rdx, [rbp-72]
+  .L443:
+  cmp qword ptr [rbp-40], 1
+  jne .L445
+  .L443x:
+  mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-96], rax
+  mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-64], rax
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-112], rax
-  mov rax, [rbp-96]
-  mov qword ptr [rbp-120], rax
-  mov rdi, [rbp-104]
-  mov rsi, [rbp-112]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp-56]
+  mov qword ptr [rbp-80], rax
+  mov rdi, [rbp-64]
+  mov rsi, [rbp-72]
   mov rdx, rax
   call vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasure
-  mov qword ptr [rbp-128], rax
+  mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-136], rax
-  cmp qword ptr [rbp-136], 1
-  jne .L451
-  mov rdx, [rbp-128]
+  mov qword ptr [rbp-96], rax
+  cmp qword ptr [rbp-96], 1
+  jne .L447
+  mov rdx, [rbp-88]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-104], rax
   mov rdi, [rbp-24]
   mov rsi, rax
   call vuna_Vunac_x46_Lowering_x46_Checks_x46_defLocDiag
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-112], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-152]
-  mov rdx, [rbp-160]
+  mov rax, [rbp-112]
+  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L452
-  .L451:
-  cmp qword ptr [rbp-136], 0
-  jne .L453
-  .L451x:
-  mov rdx, [rbp-128]
+  jmp .L448
+  .L447:
+  cmp qword ptr [rbp-96], 0
+  jne .L449
+  .L447x:
+  mov rdx, [rbp-88]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-184], rax
+  mov qword ptr [rbp-144], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-176]
-  mov rdx, [rbp-184]
+  mov rax, [rbp-136]
+  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L454
-  .L453:
-  call rt_trap_impossible
-  .L454:
-  .L452:
   jmp .L450
   .L449:
   call rt_trap_impossible
@@ -7013,8 +6982,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkOneErasure:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure_lam458
-vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure_lam458:
+.globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure_lam454
+vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure_lam454:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -7042,7 +7011,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L455:
+  .L451:
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-32], rax
@@ -7050,7 +7019,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure:
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 1
-  jne .L456
+  jne .L452
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
@@ -7069,7 +7038,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure_lam458]
+  lea rax, [rip + vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure_lam454]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -7091,10 +7060,10 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
-  .L456:
+  .L452:
   cmp qword ptr [rbp-40], 0
-  jne .L459
-  .L456x:
+  jne .L455
+  .L452x:
   mov rax, 0
   mov qword ptr [rbp-88], rax
   call rt_alloc32
@@ -7107,11 +7076,11 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
-  jmp .L460
-  .L459:
+  jmp .L456
+  .L455:
   call rt_trap_impossible
-  .L460:
-  .L457:
+  .L456:
+  .L453:
   mov rsp, rbp
   pop rbp
   ret

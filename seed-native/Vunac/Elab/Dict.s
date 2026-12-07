@@ -1352,7 +1352,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_exhaustedInstance:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-64], rax
   mov rdx, rax
-  mov qword ptr [rdx], 60
+  mov qword ptr [rdx], 59
   mov rax, [rbp-56]
   mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
@@ -2608,7 +2608,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_instOutOfFuelDiag:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov qword ptr [rdx], 60
+  mov qword ptr [rdx], 59
   mov rax, [rbp-40]
   mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
@@ -6516,7 +6516,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_missingInstance:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov qword ptr [rdx], 61
+  mov qword ptr [rdx], 60
   mov rax, [rbp-112]
   mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
@@ -6538,7 +6538,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_missingInstance:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-160], rax
   mov rdx, rax
-  mov qword ptr [rdx], 59
+  mov qword ptr [rdx], 58
   mov rax, [rbp-152]
   mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
@@ -8635,7 +8635,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_cmpRuntimeName:
   call rt_alloc32
   mov qword ptr [rbp-152], rax
   mov rdx, rax
-  mov qword ptr [rdx], 94
+  mov qword ptr [rdx], 93
   mov rax, [rbp-136]
   mov rdx, [rbp-152]
   mov qword ptr [rdx+8], rax
@@ -8672,7 +8672,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_cmpRuntimeName:
   call rt_alloc32
   mov qword ptr [rbp-208], rax
   mov rdx, rax
-  mov qword ptr [rdx], 94
+  mov qword ptr [rdx], 93
   mov rax, [rbp-192]
   mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
@@ -10663,7 +10663,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_finishInstanceSearch:
   call rt_alloc32
   mov qword ptr [rbp-296], rax
   mov rdx, rax
-  mov qword ptr [rdx], 86
+  mov qword ptr [rdx], 85
   mov rax, [rbp-280]
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
@@ -13265,7 +13265,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-312], rax
   mov rdx, rax
-  mov qword ptr [rdx], 59
+  mov qword ptr [rdx], 58
   mov rax, [rbp-304]
   mov qword ptr [rbp-304], 0
   mov rdx, [rbp-312]
@@ -13309,7 +13309,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo:
   call rt_alloc32
   mov qword ptr [rbp-384], rax
   mov rdx, rax
-  mov qword ptr [rdx], 86
+  mov qword ptr [rdx], 85
   mov rax, [rbp-352]
   mov qword ptr [rbp-352], 0
   mov rdx, [rbp-384]
@@ -13378,7 +13378,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_resolveRowGoalsCtxGo:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-496], rax
   mov rdx, rax
-  mov qword ptr [rdx], 59
+  mov qword ptr [rdx], 58
   mov rax, [rbp-488]
   mov qword ptr [rbp-488], 0
   mov rdx, [rbp-496]
@@ -14891,7 +14891,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_specializeEqTy:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-200], rax
   mov rdx, rax
-  mov qword ptr [rdx], 55
+  mov qword ptr [rdx], 54
   mov rax, [rbp-192]
   mov rdx, [rbp-200]
   mov qword ptr [rdx+8], rax
@@ -15526,7 +15526,7 @@ vuna_Vunac_x46_Elab_x46_Dict_x46_specializeCmpTy:
   call rt_alloc32
   mov qword ptr [rbp-216], rax
   mov rdx, rax
-  mov qword ptr [rdx], 94
+  mov qword ptr [rdx], 93
   mov rax, [rbp-200]
   mov rdx, [rbp-216]
   mov qword ptr [rdx+8], rax
