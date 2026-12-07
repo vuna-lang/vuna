@@ -397,24 +397,6 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
               OkC _ => elabBodies recover rest globals doneDefs acc ec
               ErrC e => resumeBodies recover rest globals doneDefs acc ec e
           Just tyTerm => elabBodies recover rest globals doneDefs (DtAxiom name tyTerm (Just (nodeRefSpan sp)) :: acc) ec
-    -- extern 的签名同样已在 globals；这里只做受限 FFI 类型检查并落成 DtExtern。
-    DExtern name cName _tyExpr sp =>
-      case globalsLookup name globals ec of
-        Nothing =>
-          case tcErr1 (nodeRefSpan sp) (ExpectedSignature name) name of
-            OkC _ => elabBodies recover rest globals doneDefs acc ec
-            ErrC e => resumeBodies recover rest globals doneDefs acc ec e
-        Just tyTerm =>
-          case checkExternTy (nodeRefSpan sp) tyTerm of
-            ErrC e => resumeBodies recover rest globals doneDefs acc ec e
-            OkC _ =>
-              elabBodies
-                recover
-                rest
-                globals
-                doneDefs
-                (DtExtern name tyTerm cName (Just (nodeRefSpan sp)) :: acc)
-                ec
     DData _ _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DSig _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DRecord _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
@@ -454,7 +436,7 @@ checkAllDefinedGo ((name, ctx, tyExpr, sigSpan) :: rest) globalsTbl funTbl axiom
 funNamesTbl : List Decl -> HashMap String Bool
 funNamesTbl decls = HashMap.ofNames (dfunNames decls)
 
--- `axiom` / `extern` 声明的名字 → span（保留**首个**声明的 span，与线性首匹配一致：
+-- `axiom` 声明的名字 → span（保留**首个**声明的 span，与线性首匹配一致：
 -- `HashMap.fromList` 同键时先出现的元素覆盖后出现的）。
 axiomSpansTbl : List Decl -> HashMap String Span
 axiomSpansTbl decls = HashMap.fromList (axiomSpanPairs decls)
@@ -464,7 +446,6 @@ axiomSpanPairs [] = []
 axiomSpanPairs (d :: rest) =
   case d of
     DAxiom n _ty sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
-    DExtern n _c _ty sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
     DData _ _ _ _ _ _ _ _ _ _ => axiomSpanPairs rest
     DSig _ _ _ _ => axiomSpanPairs rest
     DFun _ _ _ _ => axiomSpanPairs rest
@@ -485,54 +466,12 @@ axiomSpanOf name [] = Nothing
 axiomSpanOf name (d :: rest) =
   case d of
     DAxiom n _ty sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
-    DExtern n _c _ty sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
     DData _ _ _ _ _ _ _ _ _ _ => axiomSpanOf name rest
     DSig _ _ _ _ => axiomSpanOf name rest
     DFun _ _ _ _ => axiomSpanOf name rest
     DRecord _ _ _ _ _ _ _ => axiomSpanOf name rest
     DClass _ _ _ _ _ => axiomSpanOf name rest
     DInstance _ _ _ _ => axiomSpanOf name rest
-
--- ---------------------------------------------------------------
--- 受限 FFI 类型检查。允许的类型：Int / String / Bool，以及 Array Int /
--- Array String / Array Bool；只允许显式参数（不允许隐式 / 依赖类型 / 回调 / 泛型）。
-checkExternTy : Span -> Term -> Check Int
-checkExternTy sp tyTerm = checkExternValue sp 64 0 (eval [] tyTerm)
-
-checkExternValue : Span -> Int -> Int -> Value -> Check Int
-checkExternValue sp fuel lvl (VPi name implicit _ dom clo) =
-  if fuel <= 0 then
-    tcErr1 sp (FfiTypeUnsupported "too many parameters") "too many parameters"
-  else if implicit then
-    tcErr1 sp (FfiTypeUnsupported "implicit parameter") "implicit parameter"
-  else
-    Vunac.Base.Check.bind
-      (checkExternDomain sp dom)
-      (\_ => checkExternValue sp (fuel - 1) (lvl + 1) (applyClosure clo (VNeutral (NVar name lvl []))))
-checkExternValue sp fuel lvl v =
-  if fuel <= 0 then
-    tcErr1 sp (FfiTypeUnsupported "too many parameters") "too many parameters"
-  else
-    checkExternDomain sp v
-
-checkExternDomain : Span -> Value -> Check Int
-checkExternDomain sp (VNeutral (NGlobal g args)) =
-  if isFfiScalarName g then
-    OkC 0
-  else if g == "Array" then
-    case args of
-      [elem] => checkExternArrayElem sp elem
-      _ => tcErr1 sp (FfiTypeUnsupported "Array needs one type argument") "Array"
-  else
-    tcErr1 sp (FfiTypeUnsupported g) g
-checkExternDomain sp (VNeutral _) = tcErr1 sp (FfiTypeUnsupported "non-global type") "non-global"
-checkExternDomain sp _ = tcErr1 sp (FfiTypeUnsupported "non-basic type") "non-basic"
-
-checkExternArrayElem : Span -> Value -> Check Int
-checkExternArrayElem sp (VNeutral (NGlobal g args)) =
-  if isFfiScalarName g then OkC 0 else tcErr1 sp (FfiTypeUnsupported "Array ${g}") g
-checkExternArrayElem sp _ =
-  tcErr1 sp (FfiTypeUnsupported "Array element is not a basic type") "array-element"
 
 -- REPL 表达式求值（`Vunac.Driver.Dt.dtEvalExpr` 的下半段）
 -- ---------------------------------------------------------------

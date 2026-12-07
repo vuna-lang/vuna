@@ -154,21 +154,18 @@ checkBinderTys shared decls (d :: rest) =
 -- 投影定义的运行时字典参数必须出现在签名里，这条守它。
 checkDefArityVsSig : IrDef -> Check Int
 checkDefArityVsSig d =
-  case irDefExtern d of
-    Just _ => OkC 0
-    Nothing =>
-      case irDefTy d of
-        Nothing => OkC 0
-        Just ty =>
-          let
-            arrows = irTyArrowArity ty
-          in if irDefArity d == 0 || arrows == 0 then
-            OkC 0
-          else if irDefArity d <= arrows then
-            OkC 0
-          else
-            icInternal
-              "definition `${irDefName d}` has ${strFromInt (irDefArity d)} runtime parameters but its signature has ${strFromInt arrows}"
+  case irDefTy d of
+    Nothing => OkC 0
+    Just ty =>
+      let
+        arrows = irTyArrowArity ty
+      in if irDefArity d == 0 || arrows == 0 then
+        OkC 0
+      else if irDefArity d <= arrows then
+        OkC 0
+      else
+        icInternal
+          "definition `${irDefName d}` has ${strFromInt (irDefArity d)} runtime parameters but its signature has ${strFromInt arrows}"
 
 irTyArrowArity : IrTy -> Int
 irTyArrowArity (IrTyFun _ cod) = 1 + irTyArrowArity cod

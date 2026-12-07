@@ -830,7 +830,6 @@ exportMarkerFollows st =
     PTok (TKw "record") _ => True
     PTok (TKw "class") _ => True
     PTok (TKw "axiom") _ => True
-    PTok (TKw "extern") _ => True
     PTok (TKw "linear") _ => True
     PTok (TKw "opaque") _ => True
     PTok (TKw "transparent") _ => True
@@ -891,7 +890,6 @@ parseExportedPlain op st ds =
       else
         parseClassExport st ds
     PTok (TKw "axiom") _ => parseAxiomExport op st ds
-    PTok (TKw "extern") _ => parseExternExport op st ds
     PTok (TKw "transparent") _ => ps1 st (ExpectedToken "value signature") "value signature"
     PTok (TKw "opaque") _ => ps1 st (ExpectedToken "value signature") "value signature"
     PTok (TIdent _) _ => parseExportedValue op st ds
@@ -938,18 +936,6 @@ parseAxiomExport op st ds =
           case decl of
             DAxiom name _ r => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (nodeRefSpan r))) Nothing Nothing, st1)
             _ => icInternal "parseAxiomExport: not an axiom"
-      )
-
-parseExternExport : Maybe Opacity -> PState -> DeclStart -> Check (ParsedDecl, PState)
-parseExternExport op st ds =
-  if opacityGiven op then
-    ps1 st (ExpectedToken "value signature") "value signature"
-  else
-    Vunac.Base.Check.step (parseExtern st ds) (
-        \decl, st1 =>
-          case decl of
-            DExtern name _ _ r => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (nodeRefSpan r))) Nothing Nothing, st1)
-            _ => icInternal "parseExternExport: not an extern"
       )
 
 -- | `export linear data/record ...`。
@@ -1243,7 +1229,6 @@ parseDeclBody st ds =
     -- 表示档位前缀只允许 record（data 收归位置/求和类型）。
     -- `alias` / `boxed` 是软关键字（只在紧跟 record/linear record 时生效）。
     PTok (TKw "axiom") _ => parseAxiom st ds
-    PTok (TKw "extern") _ => parseExtern st ds
     PTok (TKw "record") _ => parseRecord False st ds
     PTok (TKw "class") _ => parseClass st ds
     PTok (TKw "instance") _ => parseInstance st ds
@@ -1275,20 +1260,6 @@ parseAxiom st ds =
   Vunac.Base.Check.bind
     (expectKw st "axiom")
     (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 ":") (\st3 => Vunac.Base.Check.step (parseExpr (stateFuel st3) st3) (\ty, st4 => Vunac.Base.Check.bind (rejectCtxSuffix st4) (\st5 => OkC (DAxiom name ty (declRefAt st ds st5), st5))))))
-
--- 受限 FFI 声明 `extern name "c_name" : Ty`（无体）。类型只允许基本类型，
--- 由 Elab 检查；运行时由包根 `ffi/*.c` 提供，codegen 生成 OCaml `external`。
-parseExtern : PState -> DeclStart -> Check (Decl, PState)
-parseExtern st ds =
-  Vunac.Base.Check.bind (expectKw st "extern") (
-      \st1 =>
-        Vunac.Base.Check.step (expectDottedIdent st1) (
-            \name, st2 =>
-              case peekTok st2 of
-                PTok (TStr cName) cp => Vunac.Base.Check.step (OkC (cName, advance st2)) (\cName2, st3 => Vunac.Base.Check.bind (expectSym st3 ":") (\st4 => Vunac.Base.Check.step (parseExpr (stateFuel st4) st4) (\ty, st5 => Vunac.Base.Check.bind (rejectCtxSuffix st5) (\st6 => OkC (DExtern name cName2 ty (declRefAt st ds st6), st6)))))
-                _ => ps1 st2 (ExpectedToken "string") "string"
-          )
-    )
 
 -- class 约束 `C a =>` 允许在顶层签名、where / let（含 do-let）绑定签名与 class 方法
 -- 签名上。其它签名位置（axiom / extern / 构造子 / 记录字段 / instance 方法）见到 `=>`

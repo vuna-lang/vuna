@@ -784,7 +784,6 @@ isCtorTargetInDecls mname target dprefix cname (d :: rest) =
     DRecord dname _params _fields _derivings _viaField _lin _sp =>
       isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
     DAxiom _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DExtern _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DClass _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest

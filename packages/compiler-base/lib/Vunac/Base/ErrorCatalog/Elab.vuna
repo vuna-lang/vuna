@@ -80,8 +80,6 @@ export data TcError(..) : Nat -> Type where
   DuplicateSignature : String -> TcError 1
   ExpectedSignature : String -> TcError 1
   ExpectedType : String -> TcError 1
-  -- extern 签名超出受限 FFI 子集（基本类型 + 简单 Array）。
-  FfiTypeUnsupported : String -> TcError 1
   EqRequiresEvidence : String -> TcError 1
   InstanceUnknownMethod : String -> TcError 1
   InstanceDuplicateMethod : String -> TcError 1
@@ -218,7 +216,6 @@ data TcCode : Type where
   TC_DuplicateSignature : TcCode
   TC_ExpectedSignature : TcCode
   TC_ExpectedType : TcCode
-  TC_FfiTypeUnsupported : TcCode
   TC_EqRequiresEvidence : TcCode
   TC_InstanceUnknownMethod : TcCode
   TC_InstanceDuplicateMethod : TcCode
@@ -342,7 +339,6 @@ tcCodeOf (OverlappingInstances _) = TC_OverlappingInstances
 tcCodeOf (DuplicateSignature _) = TC_DuplicateSignature
 tcCodeOf (ExpectedSignature _) = TC_ExpectedSignature
 tcCodeOf (ExpectedType _) = TC_ExpectedType
-tcCodeOf (FfiTypeUnsupported _) = TC_FfiTypeUnsupported
 tcCodeOf (EqRequiresEvidence _) = TC_EqRequiresEvidence
 tcCodeOf (InstanceUnknownMethod _) = TC_InstanceUnknownMethod
 tcCodeOf (InstanceDuplicateMethod _) = TC_InstanceDuplicateMethod
@@ -474,7 +470,6 @@ tcTemplate TC_OverlappingInstances = "overlapping instance <0>"
 tcTemplate TC_DuplicateSignature = "duplicate signature for <0>"
 tcTemplate TC_ExpectedSignature = "expected a type signature for <0>"
 tcTemplate TC_ExpectedType = "expected a type (got <0>)"
-tcTemplate TC_FfiTypeUnsupported = "extern type is outside the supported FFI subset: <0>"
 tcTemplate TC_EqRequiresEvidence =
   "cannot use == or /= on values of type <0> without an Eq instance (derive Eq or bring the Eq class into scope)"
 tcTemplate TC_InstanceUnknownMethod = "instance has unknown method <0>"
@@ -614,7 +609,6 @@ tcDesc TC_OverlappingInstances = "重叠的实例"
 tcDesc TC_DuplicateSignature = "重复的签名"
 tcDesc TC_ExpectedSignature = "缺少类型签名"
 tcDesc TC_ExpectedType = "需要类型（该表达式不是类型）"
-tcDesc TC_FfiTypeUnsupported = "extern 类型超出受限的 FFI 子集"
 tcDesc TC_EqRequiresEvidence = "相等比较需要 Eq 实例（没有泛型兜底）"
 tcDesc TC_InstanceUnknownMethod = "instance 含未知的类型类方法"
 tcDesc TC_InstanceDuplicateMethod = "instance 重复声明同一类型类方法（两种写法）"

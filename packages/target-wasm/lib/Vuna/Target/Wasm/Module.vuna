@@ -1654,8 +1654,6 @@ rtTryReadDirF lf =
   in WatFunc "$rt_tryReadDir" "" [("$p0", WvAnyRef)] [WvAnyRef] locals body
 
 genDefFunc : Int -> GenState -> IrDef -> Result (List WatFunc, GenState)
-genDefFunc fuel st (IrExternDef name _ _ _) =
-  Err "wasm target: extern definition `${name}` is not supported yet"
 genDefFunc fuel st (IrDef name arity _deps _ty body _recOk _initGuard _span) =
   if arity == 0 then Ok ([], st) else genDefFuncBody fuel st name arity body
 
@@ -1771,7 +1769,6 @@ genDefFuncs fuel st (d :: rest) =
 -- 顶层初始化（`_start`）
 -- ---------------------------------------------------------------
 genDefInit : Int -> GenState -> IrDef -> Result (List Instr, GenState)
-genDefInit fuel st (IrExternDef _ _ _ _) = Err "extern definition reached wasm codegen"
 genDefInit fuel st (IrDef name arity _deps _ty body _recOk _initGuard _span) =
   if arity /= 0 then
     Ok ([], st)

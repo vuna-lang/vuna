@@ -322,7 +322,6 @@ declExprSites fuel d =
     case d of
       DData _ _ kind ctors _ _ _ _ _ _ => append (exprSitesAt (fuel - 1) kind) (concatMap (ctorTypeSites (fuel - 1)) ctors)
       DAxiom _ ty _ => exprSitesAt (fuel - 1) ty
-      DExtern _ _ ty _ => exprSitesAt (fuel - 1) ty
       DSig _ ctx ty _ => append (concatMap (exprSitesAt (fuel - 1)) ctx) (exprSitesAt (fuel - 1) ty)
       DFun _ pats body _ => exprSitesAt (fuel - 1) body
       DRecord _ _ fields _ _ _ _ => concatMap (fieldTypeSites (fuel - 1)) fields

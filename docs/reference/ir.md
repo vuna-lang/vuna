@@ -137,8 +137,8 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 
 - `IrTyDecl`：`IrVariantDecl`（变体族）/ `IrRecordDecl`（OCaml record）/ `IrUnboxedDecl`
   （去装箱别名）。参数槽分配、不透明字段、record 字段表都在 Lowering 定好。
-- `IrDef`：`IrDef name arity deps sig body recOk initGuard span`（运行时定义）或
-  `IrExternDef name ty cSym span`（受限 FFI）。`sig` 是 `renderPiTy` 产出的运行时签名
+- `IrDef`：`IrDef name arity deps sig body recOk initGuard span`（运行时定义）。
+  `sig` 是 `renderPiTy` 产出的运行时签名
   （隐式/擦除 binder 已剥掉，不可命名的部分落 `IrTyOpaque`）；`arity` 仍是调用约定里的
   运行时参数个数。`irDefDeps` 是运行时引用到的顶层定义（Core 遍历顺序的去重表），
   SCC 分组吃它。

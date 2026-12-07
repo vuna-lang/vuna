@@ -25,7 +25,6 @@ compiler-frontend	cli/steps_native/90_steps_dsl
 compiler-core	cli/steps_native/117_build_core
 compiler-core	cli/steps_native/29_package_errors
 compiler-core	compiler/steps_native/34a_repr
-compiler-core	compiler/steps_native/34b_ffi
 compiler-core	compiler/steps_native/60_unbox_shape
 compiler-core	compiler/steps_native/63_debug_release
 compiler-core	compiler/steps_native/70_run_sweep
@@ -37,7 +36,6 @@ compiler-core	compiler/steps_native/34d_build_split
 compiler-core	compiler/steps_native/79_dep_identity
 
 ir	compiler/steps_native/34a_repr
-ir	compiler/steps_native/34b_ffi
 ir	compiler/steps_native/34d_build_split
 ir	compiler/steps_native/60_unbox_shape
 ir	compiler/steps_native/63_debug_release
@@ -52,7 +50,6 @@ ir	compiler/steps_native/79_dep_identity
 
 codegen-ocaml	compiler/steps_native/14b_binary_fingerprint
 codegen-ocaml	compiler/steps_native/34a_repr
-codegen-ocaml	compiler/steps_native/34b_ffi
 codegen-ocaml	compiler/steps_native/34c_dt_pkg
 codegen-ocaml	compiler/steps_native/34d_build_split
 codegen-ocaml	compiler/steps_native/60_unbox_shape
@@ -68,7 +65,6 @@ base	cli/steps_native/49_repl_debug
 base	cli/steps_native/51_import_fix_span
 base	cli/steps_native/59_clean
 base	cli/steps_native/90_steps_dsl
-base	compiler/steps_native/34b_ffi
 base	compiler/steps_native/105f3a_native_artifacts
 base	compiler/steps_native/112_stdin_eof
 base	compiler/steps_native/118_derived_bool_literal

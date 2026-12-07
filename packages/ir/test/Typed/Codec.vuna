@@ -72,10 +72,7 @@ sampleTyDecls =
 
 sampleDefs : List IrDef
 sampleDefs =
-  [
-    IrDef "f" 1 ["g"] (Just sampleTy) richIr True False (Just (Span "M.vuna" 1 2 3 4 5 6)),
-    IrExternDef "c_ffi" IrTyInt "c_ffi_impl" Nothing
-  ]
+  [IrDef "f" 1 ["g"] (Just sampleTy) richIr True False (Just (Span "M.vuna" 1 2 3 4 5 6))]
 
 sampleUnit : IrUnit
 sampleUnit =

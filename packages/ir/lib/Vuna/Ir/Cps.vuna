@@ -508,7 +508,6 @@ transformDef fuel d =
     Ok d
   else
     case d of
-      IrExternDef _ _ _ _ => Ok d
       IrDef name arity deps sigTy body recOk initGuard span =>
         if name == runPureName || name == runEffName || name == runMainName then
           case trampolineBody name body of
@@ -1480,7 +1479,6 @@ mDef handlers fuel d =
     d
   else
     case d of
-      IrExternDef _ _ _ _ => d
       IrDef n ar deps sigTy body r g sp =>
         let
           marked = memName n handlers
@@ -1662,13 +1660,11 @@ mMarkedAltM fuel m =
 mMarkedDef : IrDef -> IrDef
 mMarkedDef (IrDef n ar deps sigTy body r g sp) =
   IrDef n ar deps sigTy (mMarked (cpsFuelOfBody body) body) r g sp
-mMarkedDef d = d
 
 -- ---------------------------------------------------------------
 mApplysDef : IrDef -> IrDef
 mApplysDef (IrDef n ar deps sigTy body r g sp) =
   IrDef n ar deps sigTy (mApplys (cpsFuelOfBody body) body) r g sp
-mApplysDef d = d
 
 -- | 方案 2 第一层：选择性 CPS 后把 handler clause 改成 (o, k, kDone)，resumption 为 (v, kRest)。
 -- ---------------------------------------------------------------
@@ -1878,7 +1874,6 @@ mStepsDef (IrDef n ar deps sigTy body r g sp) =
     deps2 =
       if irMentionsGlobal machineRunGlobal body2 then addDepOnce machineRunGlobal deps else deps
   in IrDef n ar deps2 sigTy body2 r g sp
-mStepsDef d = d
 
 -- | 机器链的分段：每一步是「前一步输出 → 结果」，顺序与 span 名字的唯一真源。
 cpsMachineStages : List IrDef -> List (PassSpec, List IrDef -> Result (List IrDef))

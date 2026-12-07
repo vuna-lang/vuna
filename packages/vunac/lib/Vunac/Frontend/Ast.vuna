@@ -236,7 +236,6 @@ export data Decl(..) : Type where
   -- 它是**类型层**定义：类型层引用合法，运行时使用由擦除检查报错。
   DAxiom : String -> Expr -> NodeRef -> Decl
   -- 受限 FFI：`extern "c_name" : Ty`（无体；运行时由 C 链接提供）。
-  DExtern : String -> String -> Expr -> NodeRef -> Decl
   -- 顶层签名可带 class 约束上下文（`f : Eq a, Show b => τ`）；ctx 是约束表达式
   -- （每个形如 `C arg`，都是单参数 class 应用）。空 ctx = 无显式约束。
   DSig : String -> List Expr -> Expr -> NodeRef -> Decl
@@ -460,7 +459,6 @@ doStmtRef (DLet binds r) = r
 export declRef : Decl -> NodeRef
 declRef (DData name params kind ctors derivings viaField dataKind style lin r) = r
 declRef (DAxiom name ty r) = r
-declRef (DExtern name cName ty r) = r
 declRef (DSig name ctx ty r) = r
 declRef (DFun name pats body r) = r
 declRef (DRecord name params fields derivings viaField lin r) = r
@@ -554,7 +552,6 @@ declCtorArity name (d :: rest) =
     DRecord dname _params fields _derivings _viaField _lin _sp =>
       if name == dname then Just (natToInt (length fields)) else declCtorArity name rest
     DAxiom name _ty _sp => declCtorArity name rest
-    DExtern name _cName _ty _sp => declCtorArity name rest
     DSig name _ctx _ty _sp => declCtorArity name rest
     DFun name _pats _body _sp => declCtorArity name rest
     DClass _tname _params _supers _methods _sp => declCtorArity name rest
@@ -563,7 +560,6 @@ declCtorArity name (d :: rest) =
 export declNames : Decl -> List String
 declNames (DFun name pats body _) = [name]
 declNames (DAxiom name ty _) = [name]
-declNames (DExtern name cName ty _) = [name]
 declNames (DSig name ctx ty _) = [name]
 declNames (DData dname params kind ctors derivings viaField dataKind style lin _) =
   map ctorName ctors
@@ -584,7 +580,6 @@ declAllNames (DRecord dname params fields derivings viaField lin _) = [dname]
 declAllNames (DClass tname params supers methods _) = tname :: map classMethodName methods
 declAllNames (DFun name pats body _) = [name]
 declAllNames (DAxiom name ty _) = [name]
-declAllNames (DExtern name cName ty _) = [name]
 declAllNames (DSig name ctx ty _) = [name]
 declAllNames (DInstance ctxE head methods _) = []
 
@@ -595,7 +590,6 @@ _declCtors (DRecord dname params fields derivings viaField lin _) = [dname]
 _declCtors (DClass tname params supers methods _) = map classMethodName methods
 _declCtors (DFun name pats body _) = []
 _declCtors (DAxiom name ty _) = []
-_declCtors (DExtern name cName ty _) = []
 _declCtors (DSig name ctx ty _) = []
 _declCtors (DInstance ctxE head methods _) = []
 
@@ -608,7 +602,6 @@ declTypeNames (DRecord name params fields derivings viaField lin _) = [name]
 declTypeNames (DClass name params supers methods _) = [name]
 declTypeNames (DFun name pats body _) = []
 declTypeNames (DAxiom name ty _) = []
-declTypeNames (DExtern name cName ty _) = []
 declTypeNames (DSig name ctx ty _) = []
 declTypeNames (DInstance ctxE head methods _) = []
 
@@ -619,7 +612,6 @@ export declDerivings : Decl -> List String
 declDerivings (DData name params kind ctors derivings viaField dataKind style lin _) = derivings
 declDerivings (DRecord name params fields derivings viaField lin _) = derivings
 declDerivings (DAxiom name ty _) = []
-declDerivings (DExtern name cName ty _) = []
 declDerivings (DSig name ctx ty _) = []
 declDerivings (DFun name pats body _) = []
 declDerivings (DClass name params supers methods _) = []

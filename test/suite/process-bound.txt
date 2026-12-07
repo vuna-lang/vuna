@@ -37,7 +37,6 @@
 29_package_errors.steps	build	build-link
 31_doc_repl_smoke.steps	doc,repl	repl-session;cli-text;tooling-output	repl
 33_package_split.steps	compile	artifact-exec;cli-text
-34b_ffi.steps	build	artifact-exec;build-link;cli-text
 34c_dt_pkg.steps	check,compile,help	artifact-exec;cli-text;tooling-output
 34d_build_split.steps	build,compile,fmt	artifact-exec;build-link;cli-text;fmt-text
 35_goal_lsp.steps	check,fmt,lint	cli-text;fmt-text	lsp

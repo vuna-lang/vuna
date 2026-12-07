@@ -58,7 +58,6 @@ encDeclChecks =
       encD (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False sp)
         == "#0;s1:T[0:#0;s4:Type[0:[0:b0#0;#0;b0"),
     ("enc-DAxiom", encD (DAxiom "T" (EVar "Type" sp) sp) == "#1;s1:T#0;s4:Type"),
-    ("enc-DExtern", encD (DExtern "e" "c_e" (EVar "Type" sp) sp) == "#2;s1:es3:c_e#0;s4:Type"),
     ("enc-DSig", encD (DSig "f" [] (EVar "A" sp) sp) == "#3;s1:f[0:#0;s1:A"),
     ("enc-DFun", encD (DFun "f" [] (EVar "x" sp) sp) == "#4;s1:f[0:#0;s1:x"),
     ("enc-DRecord", encD (DRecord "R" [] [] [] False False sp) == "#5;s1:R[0:[0:[0:b0b0"),
@@ -87,7 +86,6 @@ roundtripChecks =
     ("rt-EFloat", rtExpr (EFloat "1.5" sp)),
     ("rt-DData", rtDecl (DData "T" [] (EVar "Type" sp) [] [] False DataPlain DataFull False sp)),
     ("rt-DAxiom", rtDecl (DAxiom "T" (EVar "Type" sp) sp)),
-    ("rt-DExtern", rtDecl (DExtern "e" "c_e" (EVar "Type" sp) sp)),
     ("rt-DSig", rtDecl (DSig "f" [] (EVar "A" sp) sp)),
     ("rt-DFun", rtDecl (DFun "f" [] (EVar "x" sp) sp)),
     ("rt-DRecord", rtDecl (DRecord "R" [] [] [] False False sp)),

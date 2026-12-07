@@ -436,7 +436,7 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
   投影与实例方法体都沿用现有机制——投影把字典作为运行时实参传给字段，实例方法体自动
   绑定该隐式字典，调用点按实例搜索补。方法约束只承认**先前声明**的 class（与父类约束
   同一条限制，自引用报 `unknown class`）；`Member` 仍只在顶层签名支持。
-- 仍只支持上述位置：`axiom` / `extern` / 构造子 / 记录字段 / instance 方法签名写 `=>` 报
+- 仍只支持上述位置：`axiom` / 构造子 / 记录字段 / instance 方法签名写 `=>` 报
   `[PS_ConstraintUnsupportedHere]`（instance 方法的约束写在 instance 头，父类约束写在
   class 头）。未声明接口头报 `unknown class <name>`；实参个数与 class 参数个数不符报
   `[TC_ConstraintNotDict]`；kind 不符报 `[TC_TypeMismatch]`。
