@@ -15825,6 +15825,10 @@ rt_gc_try:
   and r11, -16
   cmp r11, 16
   jb .Lgc_try_ret
+  mov r10, r11
+  sub r10, 1
+  test r11, r10
+  jnz .Lgc_try_ret
   mov rdx, rax
   add rdx, r11
   cmp rdx, r9
