@@ -11,7 +11,7 @@
 #   - doc：--with-comments 已删提示；目录/源文件校验；[export].modules 过滤（按
 #         manifest 顺序、缺模块报错）；默认 OUT=DIR/docs/api.html；输出父目录递归创建；
 #   - gen-errors：ROOT 必须存在且是目录；docs/.generated 递归创建；
-#   - test/interp/goal/lint：不存在路径或目录输入给可读错误；
+#   - test/interp/lint：不存在路径或目录输入给可读错误；
 #   - 参数模型：未知/重复/缺值 flag 给可读错误 + exit 2（不抛宿主异常）。
 #
 # 注意：vuna 的诊断走 stdout（prim_print，没有独立 stderr 原语），断言统一用 2>&1。
@@ -218,15 +218,11 @@ if [ -f "$tmp/errroot/docs/.generated/errors.md" ]; then ok; else bad "gen-error
 check_contains "gen-errors content" "$(cat "$tmp/errroot/docs/.generated/errors.md" 2>/dev/null)" "TC_"
 
 # ---------------------------------------------------------------
-# 5) test / goal / lint：坏路径给可读错误
+# 5) test / lint：坏路径给可读错误
 # ---------------------------------------------------------------
 run "test missing dir" "$tmp" test "$tmp/no-such-dir"
 check_eq "test missing dir exit" "2" "$code"
 check_contains "test missing dir error" "$out" "no such directory"
-
-run_dev "goal missing file" "$tmp" goal "$tmp/no-such-file.vuna"
-check_eq "goal missing file exit" "2" "$code"
-check_contains "goal missing file error" "$out" "no such file"
 
 run "lint missing file" "$tmp" lint "$tmp/no-such-file.vuna"
 check_eq "lint missing file exit" "2" "$code"

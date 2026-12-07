@@ -34,11 +34,11 @@ export devArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock C
 devArgs ("checks" :: more) = checksArgs more
 devArgs ("obs" :: more) = runObs more
 devArgs ("ir" :: "dump" :: more) = irDumpArgs more
-devArgs ("ir" :: "decode" :: more) = irDecodeArgs more
+devArgs ["ir"] = usageErrorForInAs "vuna-dev" DevSpec.commands ["ir"]
+devArgs ("ir" :: bad :: _) = unknownSubcommandAs "vuna-dev" ["ir"] bad ["dump"]
 devArgs ("macro" :: more) = macroArgs more
 devArgs ("map" :: more) = InspectIndex.mapArgs "vuna-dev" more
 devArgs ("api" :: more) = InspectIndex.apiArgs "vuna-dev" more
-devArgs ("goal" :: more) = InspectIndex.goalArgs "vuna-dev" more
 devArgs ("errors" :: "list" :: more) = InspectErrors.runExplainList "vuna-dev" more
 devArgs ("errors" :: "explain" :: more) = InspectErrors.runExplainCode "vuna-dev" more
 devArgs ("errors" :: "gen" :: genArgs) = genErrorsArgs genArgs
@@ -47,24 +47,11 @@ devArgs ("errors" :: bad :: _) =
   unknownSubcommandAs "vuna-dev" ["errors"] bad ["list", "explain", "gen"]
 devArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands []
 devArgs (bad :: _) =
-  unknownSubcommandAs
-    "vuna-dev"
-    []
-    bad
-    ["checks", "obs", "errors", "ir", "macro", "map", "api", "goal"]
+  unknownSubcommandAs "vuna-dev" [] bad ["checks", "obs", "errors", "ir", "macro", "map", "api"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
 irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 irDumpArgs rest = dumpGo Nothing Nothing [] [] rest
-
--- | `vuna-dev ir decode FILE`：解码后端插件的 IR 载荷并打印（对齐 dump 与后端输入）。
-irDecodeArgs : Member nFs FsOp r, Member nConsole ConsoleOp r => List String -> Eff r Int
-irDecodeArgs (path :: _) =
-  do
-    text <- decodeIrFile path
-    _ <- consolePrint (text ++ "\n")
-    pure 0
-irDecodeArgs [] = usageErrorForInAs "vuna-dev" DevSpec.commands ["ir", "decode"]
 
 dumpGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> Maybe String -> List String -> List String -> List String -> Eff r Int
 dumpGo out after onlys dirs rest =

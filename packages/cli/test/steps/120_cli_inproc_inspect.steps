@@ -1,4 +1,4 @@
-# 120) 进程内 `cli:` 步支持 `map` / `api` / `goal` / `errors`：实现与 `vuna-dev` 共用
+# 120) 进程内 `cli:` 步支持 `map` / `api` / `errors`：实现与 `vuna-dev` 共用
 #      `Vuna.Inspect.*`，不 spawn 产品 CLI、也不让 `vuna-test` 依赖 `vuna-dev`。
 #
 # 索引只在 workspace 根构建，所以这些步在仓库根（`$VUNA_SUITE_ROOT`）下跑；失败/未知
@@ -25,12 +25,6 @@ out-contains: no such symbol
 cli: map extra-arg
 exit: 2
 out-contains: usage:
-# `goal` 容错入口：临时的无洞文件打印 `<file>: no holes`，exit 0。
-run: printf 'module NoHoles where\n\nvalue : Int\nvalue = 1\n' > "$TMPDIR/noholes.vuna"
-exit: 0
-cli: goal "$TMPDIR/noholes.vuna"
-exit: 0
-out-contains: no holes
 # 未知命令仍然 exit 2（分派表没有悄悄吞掉拼错的名字）。
 cli: no-such-subcommand-xyz
 exit: 2

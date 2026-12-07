@@ -192,7 +192,7 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
   局部绑定的推断类型来自精化器记录（λ / `as` / record pun / 模式子 binder；语法类型为空时才查询并缓存，
   精化失败退回名字 / 值显示）；Pi binder 的类型仍取 domain 语法类型，构造子 / record / 元组 / 列表模式
   优先按声明或被匹配类型分解；
-  洞查询用容错入口，跳过用量/终止性校验（只影响 hover / `goal`，不影响 `check`）；同名 `?name`
+  洞查询用容错入口，跳过用量/终止性校验（只影响 hover，不影响 `check`）；同名 `?name`
   不共享求解。Pi binder 解析与 `references` 局部名识别已支持（见上）。
 - URI：`file://` + `%XX` 解码；非 file / 不存在的路径用 cwd 包上下文，不崩溃。
 
@@ -206,7 +206,7 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 - **洞目标三级来源**（`Lsp.Diagnostics.goalsForDoc`）：
   1. 增量装配（依赖包接口 + 本包干净模块预置，`Dt.dtGoalsSourceIncremental`）——语义最完整，
      需要本机 iface 对象可用；
-  2. 只精化当前 buffer（与 `vuna-dev goal` 同源）：分钟级 store 失效时仍可用，导入类型的签名
+  2. 只精化当前 buffer（与容错查询同源）：分钟级 store 失效时仍可用，导入类型的签名
      解不开时不产出目标（hover 退化到符号查询）；
   3. 整包从源码加载（`dtGoalsSourceTolerant`）只在 **codeAction case split** 需要完整洞上下文
      时才用作最后回退。

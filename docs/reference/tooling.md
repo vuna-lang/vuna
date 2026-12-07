@@ -60,37 +60,21 @@ Nix 侧（同一台机，`nix build .#vuna`，含安装拷贝；改的同样是�
 来自两点：库包的接口由各自的派生算一次（含 `compiler` / `web-cli`），插件派生彼此独立、
 可以并行构建。
 
-## 1. `vuna-dev goal`：洞目标与上下文
+## 1. 洞目标与上下文（LSP hover）
 
-DT 里 `_` 是匿名洞，`?name` 是命名洞（`?` 与标识符紧邻）。`vuna-dev goal` 列出文件里
-每个洞的位置、目标类型与上下文：
-
-```console
-$ vuna-dev goal packages/compiler/test/corpus/dt/15_goal.vuna
-packages/compiler/test/corpus/dt/15_goal.vuna:7:11: goal Type
-
-$ vuna-dev goal Holes.vuna        # 未解洞同样列出（容错查询）
-Holes.vuna:6:6: goal Int
-  m : Int
-  n : Int
-
-$ vuna-dev goal Named.vuna        # 命名洞带名字
-Named.vuna:6:6: goal ?goal : Int
-  m : Int
-  n : Int
-```
+DT 里 `_` 是匿名洞，`?name` 是命名洞（`?` 与标识符紧邻）。LSP hover 对洞返回位置、
+目标类型与上下文：
 
 - 位置是 `文件:行:列`，与所有其他诊断一致（**1-based**）。
 - 目标类型是精化后 zonk（代入已解元变量）再打印的。
 - 上下文是洞建立时精化上下文快照里的**全部可见绑定**（名字 : 类型，最内层在前）。
-- 若文件里没有洞，输出 `<file>: no holes`。
-- 所有记录的洞都会列出（已解 / 未解都算 goal）。**未解洞不让 `goal` 直接失败**：
-  查询走容错入口 `goalsOfProgramTolerant`；`check` / `compile` / `build` 仍在严格收尾处报
-  `TC_UnsolvedHole`（命名洞的诊断带洞名）。精化中途有硬错误（未绑定名 / 类型不匹配等）时
-  仍返回错误。
+- 所有记录的洞都会列出（已解 / 未解都算 goal）。未解洞走容错查询，不让 hover 直接失败；
+  `check` / `compile` / `build` 仍在严格收尾处报 `TC_UnsolvedHole`（命名洞的诊断带洞名）。
+  精化中途有硬错误（未绑定名 / 类型不匹配等）时仍返回错误。
 
 实现入口：`Vuna.Compiler.Elab.Driver.goalsOfProgramTolerant`（返回 `List DtGoalInfo`，含
-span、目标类型文本、上下文条目与洞名），CLI 侧在 `Vuna.Cli.goalArgs`。
+span、目标类型文本、上下文条目与洞名），LSP 侧在 `Vuna.Compiler.Driver.Dt.Repl` 的
+`dtGoalsSourceTolerant`。
 
 ## 2. LSP server（`vuna lsp`）
 
@@ -165,7 +149,7 @@ CLI 统一使用 0 / 1 / 2 三档：
 | --- | --- | --- |
 | 0 | 成功 | 命令完成；`--check` 无差异；lint 无 finding；测试全过 |
 | 1 | 源码 / 诊断错误 | `check` / `build` / `pack` / `compile` 的一切失败（解析、精化、覆盖性、终止性、codegen，以及入口路径不存在；**解析错误也是 1**）；`lint` 有 error finding 或 warning 超过 `max-warnings`；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败 |
-| 2 | 用法 / 工具错误 | 未知命令或 flag、缺值、参数个数不对；工具命令的宿主操作 / 上下文错误（`lint` / `fmt` / `test` / `goal` / `doc` 的路径不存在、配置非法、非 workspace、包或依赖加载失败） |
+| 2 | 用法 / 工具错误 | 未知命令或 flag、缺值、参数个数不对；工具命令的宿主操作 / 上下文错误（`lint` / `fmt` / `test` / `doc` 的路径不存在、配置非法、非 workspace、包或依赖加载失败） |
 
 `vuna check --explain` / `vuna pack --explain` 在文本输出前逐模块打印一行
 `explain <包> <模块> hit|stale:<原因>`；当前原因取检查路径的判据（`no-iface` =
@@ -472,7 +456,7 @@ dedent，开引号后的首个换行由 lexer 丢弃、渲染时按需补回）�
 `--only <layer>.<pass>` 可重复：**不跳过任何 pass**，整条链照常跑，只打印点名步骤之后的文本；
 它是 dump 选择器、不是执行器（每步输入形状由前一步输出产生，「单跑某步」不在支持面，
 幂等边界见 [ir.md](ir.md)「pass 表与观测」）；与 `--after` 互斥。 |
-| `vuna-dev ir decode FILE` | 把后端插件收到的 IR 载荷（`vuna-target-*` 的 `--ir` 文件）解回同一套渲染文本：用于核对「dump 看到的 IR」与「插件实际拿到的 def 集」是否一致（插件拿的是可达子集，且 CPS 之后还在插件里跑一次）。 |
+
 
 只用于 diff / 观测，不是稳定 ABI，也不写构建产物。
 

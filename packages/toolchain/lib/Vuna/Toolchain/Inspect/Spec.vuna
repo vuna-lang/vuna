@@ -1,4 +1,4 @@
--- | 源码检查类命令（`map` / `api` / `goal` / `errors`）的命令表。
+-- | 源码检查类命令（`map` / `api` / `errors`）的命令表。
 --
 -- 这些命令同时暴露在 `vuna-dev` 与 `vuna test` 的进程内 `cli:` 分派里，命令表是
 -- 唯一来源；`vuna-dev` 的命令表从这里拼接，避免两处描述漂移。
@@ -26,7 +26,6 @@ commands =
       [],
     subCmd ["map", "impact"] GDev "改动影响面" "vuna-dev map impact <Module.name>" [] [],
     topCmd ["api"] GDev "打印模块的签名面" "vuna-dev api <Module.name>" [] [],
-    topCmd ["goal"] GDev "列出洞的目标与上下文" "vuna-dev goal <file.vuna>" [] [],
     topCmd
       ["errors"]
       GDev

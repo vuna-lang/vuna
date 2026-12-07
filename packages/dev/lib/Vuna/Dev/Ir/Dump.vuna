@@ -14,7 +14,6 @@ import Vuna.Compiler.Driver.Dt.Check
 import Vuna.Compiler.Driver.Dt.Load
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Ir.Anf
-import Vuna.Ir.Codec
 import Vuna.Ir.Cps
 import Vuna.Ir.Model
 import Vuna.Dev.Ir.Render
@@ -39,18 +38,6 @@ dumpIr onlys after ctx entry =
                 case onlys of
                   [] => dumpAfter after program
                   _ => dumpOnly onlys program
-      )
-
--- | `vuna-dev ir decode FILE`：把后端插件收到的 IR 载荷（`Ir.Codec` 文本）解回渲染形式。
--- 用于把「dump 看到的 IR」与「插件实际拿到的 IR」对齐：载荷里的 def 集是后端可达子集。
-export decodeIrFile : Member nFs FsOp r => String -> Eff r String
-decodeIrFile path =
-  do
-    text <- EffFs.fsReadFile path
-    pure (
-        case decodeProgram (strLength text + 1) text of
-          Nothing => "decode failed: ${path}"
-          Just program => renderDefs (concatMap irGroupDefs (irProgUnitOf program).irUnitGroups)
       )
 
 -- | `--only <pass>...`：整条机器链照常跑，只打印点名 pass 之后的定义文本。

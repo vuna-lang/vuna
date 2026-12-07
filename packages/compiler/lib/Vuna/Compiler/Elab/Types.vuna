@@ -923,7 +923,7 @@ newMeta ctx ec =
 export forceVal : Ec -> Value -> Value
 forceVal ec v = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
 
--- 完整精化，额外返回洞目标与最终状态（供 `vuna-dev goal` / LSP 的洞显示）。
+-- 完整精化，额外返回洞目标与最终状态（供 LSP 的洞显示）。
 -- 还带上收尾时的 globals / 实例表 / 类表 / 元变量游标——REPL 的表达式求值要在
 -- 与程序相同的环境里精化一条表达式（`dtEvalExprIn`），这些状态不属于「定义」但对
 -- 精化是必需的。

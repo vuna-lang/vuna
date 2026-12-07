@@ -1426,7 +1426,7 @@ captureCli cwd overlay comp =
     (cliEnvOpH overlay cwd)
     (handleStdin "default" (\x => x) cliStdinOpH (handleTty "default" (\x => x) cliTtyOpH (handleConsole "default" cliConsoleRet cliConsoleOpH comp)))
 
--- | 内部：进程内分派一条命令；`map` / `api` / `goal` / `errors` 走与 `vuna-dev` 同一份
+-- | 内部：进程内分派一条命令；`map` / `api` / `errors` 走与 `vuna-dev` 同一份
 -- 实现（`Vuna.Inspect.*`），未实现的命令给退出码 2 并说明原因。
 dispatchCli : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => List (String, String) -> String -> List String -> Eff r CmdResult
 dispatchCli overlay cwd ("check" :: rest) =
@@ -1443,8 +1443,6 @@ dispatchCli overlay cwd ("doc" :: rest) = captureCli cwd overlay (runDoc rest)
 dispatchCli overlay cwd ("search" :: rest) = captureCli cwd overlay (runSearch rest)
 dispatchCli overlay cwd ("map" :: rest) = captureCli cwd overlay (InspectIndex.mapArgs "vuna" rest)
 dispatchCli overlay cwd ("api" :: rest) = captureCli cwd overlay (InspectIndex.apiArgs "vuna" rest)
-dispatchCli overlay cwd ("goal" :: rest) =
-  captureCli cwd overlay (InspectIndex.goalArgs "vuna" rest)
 dispatchCli overlay cwd ("errors" :: rest) = captureCli cwd overlay (errorsInProc rest)
 dispatchCli _ _ [] = pure (CmdResult 2 "" "cli: empty command\n" False)
 dispatchCli _ _ (_ :: _) = pure (CmdResult 2 "" "cli: unknown command\n" False)

@@ -254,7 +254,7 @@ vuna/base/compiler 三包源码统一按当前语言能力书写，新增/修改
 ## 洞（`_` / `?name`）
 
 表达式（check 位）可以留洞：匿名 `_`，或命名洞 `?name`（`?` 与标识符**紧邻**，不隔空格）。
-洞在精化时变成目标（goal）；`vuna-dev goal` / LSP hover 报位置、目标类型与作用域内可见的绑定
+洞在精化时变成目标（goal）；LSP hover 报位置、目标类型与作用域内可见的绑定
 （名字 + 类型），未解的洞在 `check` / `compile` / `build` 时报 `TC_UnsolvedHole`
 （命名洞的诊断带洞名）。
 
