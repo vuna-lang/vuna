@@ -97,8 +97,8 @@
   .quad 21
   .ascii "RN_LogLevelNotLiteral"
 .Llit_32:
-  .quad 19
-  .ascii "RN_AmbiguousPrelude"
+  .quad 20
+  .ascii "RN_AmbiguousImplicit"
 .Llit_33:
   .quad 23
   .ascii "RN_AmbiguousConstructor"
@@ -19342,8 +19342,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_emptyDeclAcc], rax
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_headerBudget
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_headerBudget], rax
-  call vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleSources
-  mov [rip + rt_caf_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleSources], rax
+  call vuna_Vuna_x46_Compiler_x46_CoreSource_x46_coreSource
+  mov [rip + rt_caf_Vuna_x46_Compiler_x46_CoreSource_x46_coreSource], rax
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Load_x46_abstractOpaquePrefix
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Loader_x46_Load_x46_abstractOpaquePrefix], rax
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Load_x46_loaderFuel
@@ -19650,8 +19650,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_emptyDeclBlock], rax
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHeaderSource
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Parser_x46_parseHeaderSource], rax
-  call vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames
-  mov [rip + rt_caf_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames], rax
+  call vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleSources
+  mov [rip + rt_caf_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleSources], rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_showEqClassName
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_showEqClassName], rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Derive_x46_showOrdClassName
@@ -19730,8 +19730,12 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Frontend_x46_Cst_x46_emptyFixityFacts], rax
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_builtinFixityDecls
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Loader_x46_Fixity_x46_builtinFixityDecls], rax
+  call vuna_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames
+  mov [rip + rt_caf_Vuna_x46_Compiler_x46_Builtin_x46_builtinModuleNames], rax
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Class_x46_isGlobalHeadType
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Elab_x46_Class_x46_isGlobalHeadType], rax
+  call vuna_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Scan_x46_corePkg
+  mov [rip + rt_caf_Vuna_x46_Compiler_x46_Driver_x46_Compile_x46_Scan_x46_corePkg], rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_intrinsicSourceTypeNames
   mov [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_intrinsicSourceTypeNames], rax
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_intrinsicTbl

@@ -1,5 +1,5 @@
 open Vuna_runtime
-type t_ClosurePkg = { f_ClosurePkg_peName : string; f_ClosurePkg_peDir : string; f_ClosurePkg_peKey : string; f_ClosurePkg_peEnv : string; f_ClosurePkg_peImplicitPrelude : bool }
+type t_ClosurePkg = { f_ClosurePkg_peName : string; f_ClosurePkg_peDir : string; f_ClosurePkg_peKey : string; f_ClosurePkg_peEnv : string; f_ClosurePkg_peImplicitImports : bool }
 and t_ClosureMod = { f_ClosureMod_cmPkg : string; f_ClosureMod_cmPkgKey : string; f_ClosureMod_cmPkgEnv : string; f_ClosureMod_cmName : string; f_ClosureMod_cmPath : string; f_ClosureMod_cmSrc : string; f_ClosureMod_cmKey : int; f_ClosureMod_cmImports : string Vuna_dCore.t_List; f_ClosureMod_cmAddr : string }
 
 # 50 "Vuna/Compiler/Loader/ClosureGraph.vuna"
@@ -70,31 +70,31 @@ let v_topoOrderBy = (fun nameOf depsOf nodes -> (B_dData_dTuple_dOps.v_secondOf 
 
 # 16 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let v_peName = (fun (p : t_ClosurePkg) -> (match p with
-  | { f_ClosurePkg_peName = dtb__12; f_ClosurePkg_peDir = dtb__13; f_ClosurePkg_peKey = dtb__14; f_ClosurePkg_peEnv = dtb__15; f_ClosurePkg_peImplicitPrelude = dtb__16 } -> dtb__12
+  | { f_ClosurePkg_peName = dtb__12; f_ClosurePkg_peDir = dtb__13; f_ClosurePkg_peKey = dtb__14; f_ClosurePkg_peEnv = dtb__15; f_ClosurePkg_peImplicitImports = dtb__16 } -> dtb__12
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 17 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let v_peDir = (fun (p : t_ClosurePkg) -> (match p with
-  | { f_ClosurePkg_peName = dtb__17; f_ClosurePkg_peDir = dtb__18; f_ClosurePkg_peKey = dtb__19; f_ClosurePkg_peEnv = dtb__20; f_ClosurePkg_peImplicitPrelude = dtb__21 } -> dtb__18
+  | { f_ClosurePkg_peName = dtb__17; f_ClosurePkg_peDir = dtb__18; f_ClosurePkg_peKey = dtb__19; f_ClosurePkg_peEnv = dtb__20; f_ClosurePkg_peImplicitImports = dtb__21 } -> dtb__18
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 18 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let v_peKey = (fun (p : t_ClosurePkg) -> (match p with
-  | { f_ClosurePkg_peName = dtb__22; f_ClosurePkg_peDir = dtb__23; f_ClosurePkg_peKey = dtb__24; f_ClosurePkg_peEnv = dtb__25; f_ClosurePkg_peImplicitPrelude = dtb__26 } -> dtb__24
+  | { f_ClosurePkg_peName = dtb__22; f_ClosurePkg_peDir = dtb__23; f_ClosurePkg_peKey = dtb__24; f_ClosurePkg_peEnv = dtb__25; f_ClosurePkg_peImplicitImports = dtb__26 } -> dtb__24
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 19 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let v_peEnv = (fun (p : t_ClosurePkg) -> (match p with
-  | { f_ClosurePkg_peName = dtb__27; f_ClosurePkg_peDir = dtb__28; f_ClosurePkg_peKey = dtb__29; f_ClosurePkg_peEnv = dtb__30; f_ClosurePkg_peImplicitPrelude = dtb__31 } -> dtb__30
+  | { f_ClosurePkg_peName = dtb__27; f_ClosurePkg_peDir = dtb__28; f_ClosurePkg_peKey = dtb__29; f_ClosurePkg_peEnv = dtb__30; f_ClosurePkg_peImplicitImports = dtb__31 } -> dtb__30
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 20 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let v_peImplicitPrelude = (fun (p : t_ClosurePkg) -> (match p with
-  | { f_ClosurePkg_peName = dtb__32; f_ClosurePkg_peDir = dtb__33; f_ClosurePkg_peKey = dtb__34; f_ClosurePkg_peEnv = dtb__35; f_ClosurePkg_peImplicitPrelude = dtb__36 } -> dtb__36
+let v_peImplicitImports = (fun (p : t_ClosurePkg) -> (match p with
+  | { f_ClosurePkg_peName = dtb__32; f_ClosurePkg_peDir = dtb__33; f_ClosurePkg_peKey = dtb__34; f_ClosurePkg_peEnv = dtb__35; f_ClosurePkg_peImplicitImports = dtb__36 } -> dtb__36
   | _ -> failwith "DT: impossible branch"
 ))
 

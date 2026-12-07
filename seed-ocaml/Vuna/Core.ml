@@ -95,22 +95,22 @@ let dtp_substTemplate tmpl xs =
   in
   let m = fill 0 0 in
   Bytes.sub_string out 0 m
-# 245 "Vuna/Core.vuna"
+# 245 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Bool = (C_Show_Show ((fun (mc0 : bool) -> (if mc0 then "True" else "False"))))
 
-# 249 "Vuna/Core.vuna"
+# 249 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Int = (C_Show_Show ((fun n -> (string_of_int n))))
 
-# 252 "Vuna/Core.vuna"
+# 252 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_String = (C_Show_Show ((fun s -> (dt_show_string s))))
 
-# 261 "Vuna/Core.vuna"
+# 261 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Unit = (C_Show_Show ((fun (mc0 : t_Unit) -> (match mc0 with
   | C_Unit_MkUnit -> "MkUnit"
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 264 "Vuna/Core.vuna"
+# 264 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Ordering = (C_Show_Show ((fun o -> (match o with
   | C_Ordering_LT -> "LT"
   | C_Ordering_EQ -> "EQ"
@@ -118,262 +118,262 @@ let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Ordering = (C_Show
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 271 "Vuna/Core.vuna"
+# 271 "@builtin/Vuna.Core.vuna"
 let v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int = (C_Eq_Eq ((fun x y -> (x = y)), (fun x y -> (x <> y))))
 
-# 275 "Vuna/Core.vuna"
+# 275 "@builtin/Vuna.Core.vuna"
 let v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Int = (C_Ord_Ord ((fun x y -> (x < y)), (fun x y -> (x <= y)), (fun x y -> (x > y)), (fun x y -> (x >= y))))
 
-# 281 "Vuna/Core.vuna"
+# 281 "@builtin/Vuna.Core.vuna"
 let v_Num_u0f17b37b18c1daa4_uVuna_x36_46_x36_Core_x36_46_x36_Int = (C_Num_Num ((fun x y -> (x + y)), (fun x y -> (x - y)), (fun x y -> (x * y)), (fun x y -> (
-# 285 "Vuna/Core.vuna"
-try (if y = 0 then failwith "division by zero" else x / y) with dt_at_exn -> dt_at_reraise "Vuna/Core.vuna:285:15" dt_at_exn))))
+# 285 "@builtin/Vuna.Core.vuna"
+try (if y = 0 then failwith "division by zero" else x / y) with dt_at_exn -> dt_at_reraise "@builtin/Vuna.Core.vuna:285:15" dt_at_exn))))
 
-# 287 "Vuna/Core.vuna"
+# 287 "@builtin/Vuna.Core.vuna"
 let v_Neg_uc898b970b9e8e8c6_uVuna_x36_46_x36_Core_x36_46_x36_Int = (C_Neg_Neg ((fun x -> (0 - x))))
 
-# 290 "Vuna/Core.vuna"
+# 290 "@builtin/Vuna.Core.vuna"
 let v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Float = (C_Eq_Eq ((fun x y -> (x = y)), (fun x y -> (x <> y))))
 
-# 294 "Vuna/Core.vuna"
+# 294 "@builtin/Vuna.Core.vuna"
 let v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Float = (C_Ord_Ord ((fun x y -> (x < y)), (fun x y -> (x <= y)), (fun x y -> (x > y)), (fun x y -> (x >= y))))
 
-# 300 "Vuna/Core.vuna"
+# 300 "@builtin/Vuna.Core.vuna"
 let v_Num_u0f17b37b18c1daa4_uVuna_x36_46_x36_Core_x36_46_x36_Float = (C_Num_Num ((fun x y -> (x +. y)), (fun x y -> (x -. y)), (fun x y -> (x *. y)), (fun x y -> (x /. y))))
 
-# 306 "Vuna/Core.vuna"
+# 306 "@builtin/Vuna.Core.vuna"
 let v_Neg_uc898b970b9e8e8c6_uVuna_x36_46_x36_Core_x36_46_x36_Float = (C_Neg_Neg ((fun x -> (0.0 -. x))))
 
-# 312 "Vuna/Core.vuna"
+# 312 "@builtin/Vuna.Core.vuna"
 let v_Interp_u3c3051b2959760c5_uVuna_x36_46_x36_Core_x36_46_x36_String = (C_Interp_Interp ((fun s -> s)))
 
-# 315 "Vuna/Core.vuna"
+# 315 "@builtin/Vuna.Core.vuna"
 let v_FromString_ucff8637e4c5abc0f_uVuna_x36_46_x36_Core_x36_46_x36_String = (C_FromString_FromString ((fun s -> s)))
 
-# 318 "Vuna/Core.vuna"
+# 318 "@builtin/Vuna.Core.vuna"
 let v_FromInt_u8a9ca37f4a1a7a6a_uVuna_x36_46_x36_Core_x36_46_x36_Int = (C_FromInt_FromInt ((fun n -> n)))
 
-# 321 "Vuna/Core.vuna"
+# 321 "@builtin/Vuna.Core.vuna"
 let v_FromFloat_u315f5923556230c1_uVuna_x36_46_x36_Core_x36_46_x36_Float = (C_FromFloat_FromFloat ((fun x -> x)))
 
-# 324 "Vuna/Core.vuna"
+# 324 "@builtin/Vuna.Core.vuna"
 let v_Functor_u455773e5ead4bacc_uVuna_x36_46_x36_Core_x36_46_x36_Eff_ur = (C_Functor_Functor (((Obj.magic (fun dtb_u_u55 dtb_u_u56 -> (Obj.repr ((fun (dtb_u_u57 : t_EffUnit) -> (let dtb_u_u58 = Obj.obj (dtb_u_u56) in (dtb_u_u55 (dtb_u_u58 dtb_u_u57)))))))) : Obj.t)))
 
-# 332 "Vuna/Core.vuna"
+# 332 "@builtin/Vuna.Core.vuna"
 let v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Core_x36_46_x36_Eff_ur = (C_Monad_Monad (((Obj.magic (fun dtb_u_u62 dtb_u_u63 -> (Obj.repr ((fun (dtb_u_u64 : t_EffUnit) -> (let dtb_u_u65 = Obj.obj (dtb_u_u62) in (let dtb_u_u66 = Obj.obj ((dtb_u_u63 (dtb_u_u65 dtb_u_u64))) in (dtb_u_u66 dtb_u_u64)))))))) : Obj.t)))
 
-# 342 "Vuna/Core.vuna"
+# 342 "@builtin/Vuna.Core.vuna"
 let v_Applicative_u2b2b444bd70c3f37_uVuna_x36_46_x36_Core_x36_46_x36_Eff_ur = (C_Applicative_Applicative (((Obj.magic (fun dtb_u_u69 -> (Obj.repr ((fun (dtb_u_u70 : t_EffUnit) -> dtb_u_u69))))) : Obj.t), ((Obj.magic (fun dtb_u_u73 dtb_u_u74 -> (Obj.repr ((fun (dtb_u_u75 : t_EffUnit) -> (let dtb_u_u76 = Obj.obj (dtb_u_u73) in (let dtb_u_u77 = Obj.obj (dtb_u_u74) in ((dtb_u_u76 dtb_u_u75) (dtb_u_u77 dtb_u_u75))))))))) : Obj.t), ((Obj.magic (fun dtb_u_u81 dtb_u_u82 dtb_u_u83 -> (Obj.repr ((fun (dtb_u_u84 : t_EffUnit) -> (let dtb_u_u85 = Obj.obj (dtb_u_u82) in (let dtb_u_u86 = Obj.obj (dtb_u_u83) in ((dtb_u_u81 (dtb_u_u85 dtb_u_u84)) (dtb_u_u86 dtb_u_u84))))))))) : Obj.t)))
 
-# 171 "Vuna/Core.vuna"
+# 171 "@builtin/Vuna.Core.vuna"
 let v__x61__x61_ = (fun _ud x0 x1 -> (match _ud with
   | C_Eq_Eq (dtb__7, dtb__8) -> ((dtb__7 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 172 "Vuna/Core.vuna"
+# 172 "@builtin/Vuna.Core.vuna"
 let v__x47__x61_ = (fun _ud x0 x1 -> (match _ud with
   | C_Eq_Eq (dtb__9, dtb__10) -> ((dtb__10 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 175 "Vuna/Core.vuna"
+# 175 "@builtin/Vuna.Core.vuna"
 let v__x60_ = (fun _ud x0 x1 -> (match _ud with
   | C_Ord_Ord (dtb__11, dtb__12, dtb__13, dtb__14) -> ((dtb__11 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 176 "Vuna/Core.vuna"
+# 176 "@builtin/Vuna.Core.vuna"
 let v__x60__x61_ = (fun _ud x0 x1 -> (match _ud with
   | C_Ord_Ord (dtb__15, dtb__16, dtb__17, dtb__18) -> ((dtb__16 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 177 "Vuna/Core.vuna"
+# 177 "@builtin/Vuna.Core.vuna"
 let v__x62_ = (fun _ud x0 x1 -> (match _ud with
   | C_Ord_Ord (dtb__19, dtb__20, dtb__21, dtb__22) -> ((dtb__21 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 178 "Vuna/Core.vuna"
+# 178 "@builtin/Vuna.Core.vuna"
 let v__x62__x61_ = (fun _ud x0 x1 -> (match _ud with
   | C_Ord_Ord (dtb__23, dtb__24, dtb__25, dtb__26) -> ((dtb__26 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 181 "Vuna/Core.vuna"
+# 181 "@builtin/Vuna.Core.vuna"
 let v__x43_ = (fun _ud x0 x1 -> (match _ud with
   | C_Num_Num (dtb__27, dtb__28, dtb__29, dtb__30) -> ((dtb__27 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 182 "Vuna/Core.vuna"
+# 182 "@builtin/Vuna.Core.vuna"
 let v__x45_ = (fun _ud x0 x1 -> (match _ud with
   | C_Num_Num (dtb__31, dtb__32, dtb__33, dtb__34) -> ((dtb__32 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 183 "Vuna/Core.vuna"
+# 183 "@builtin/Vuna.Core.vuna"
 let v__x42_ = (fun _ud x0 x1 -> (match _ud with
   | C_Num_Num (dtb__35, dtb__36, dtb__37, dtb__38) -> ((dtb__37 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 184 "Vuna/Core.vuna"
+# 184 "@builtin/Vuna.Core.vuna"
 let v__x47_ = (fun _ud x0 x1 -> (match _ud with
   | C_Num_Num (dtb__39, dtb__40, dtb__41, dtb__42) -> ((dtb__42 x0) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 187 "Vuna/Core.vuna"
+# 187 "@builtin/Vuna.Core.vuna"
 let v_negate = (fun _ud x0 -> (match _ud with
   | C_Neg_Neg (dtb__43) -> (dtb__43 x0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 190 "Vuna/Core.vuna"
+# 190 "@builtin/Vuna.Core.vuna"
 let v_show = (fun _ud x0 -> (match _ud with
   | C_Show_Show (dtb__44) -> (dtb__44 x0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 309 "Vuna/Core.vuna"
+# 309 "@builtin/Vuna.Core.vuna"
 let v_Interp_u3c3051b2959760c5_ua = (fun _uctx0 -> (C_Interp_Interp ((fun x -> ((v_show _uctx0) x)))))
 
-# 193 "Vuna/Core.vuna"
+# 193 "@builtin/Vuna.Core.vuna"
 let v_fmap = (fun _ud x2 x3 -> (match _ud with
   | C_Functor_Functor (dtb__45) -> (((Obj.magic dtb__45) x2) x3)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 196 "Vuna/Core.vuna"
+# 196 "@builtin/Vuna.Core.vuna"
 let v_pure = (fun _ud x1 -> (match _ud with
   | C_Applicative_Applicative (dtb__46, dtb__47, dtb__48) -> ((Obj.magic dtb__46) x1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 197 "Vuna/Core.vuna"
+# 197 "@builtin/Vuna.Core.vuna"
 let v_ap = (fun _ud x2 x3 -> (match _ud with
   | C_Applicative_Applicative (dtb__49, dtb__50, dtb__51) -> (((Obj.magic dtb__50) x2) x3)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 198 "Vuna/Core.vuna"
+# 198 "@builtin/Vuna.Core.vuna"
 let v_liftA2 = (fun _ud x3 x4 x5 -> (match _ud with
   | C_Applicative_Applicative (dtb__52, dtb__53, dtb__54) -> ((((Obj.magic dtb__54) x3) x4) x5)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 201 "Vuna/Core.vuna"
+# 201 "@builtin/Vuna.Core.vuna"
 let v__x62__x62__x61_ = (fun _ud x2 x3 -> (match _ud with
   | C_Monad_Monad (dtb__55) -> (((Obj.magic dtb__55) x2) x3)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 204 "Vuna/Core.vuna"
+# 204 "@builtin/Vuna.Core.vuna"
 let v_interp = (fun _ud x0 -> (match _ud with
   | C_Interp_Interp (dtb__56) -> (dtb__56 x0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 207 "Vuna/Core.vuna"
+# 207 "@builtin/Vuna.Core.vuna"
 let v_fromString = (fun _ud (x0 : string) -> (match _ud with
   | C_FromString_FromString (dtb__57) -> (dtb__57 x0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 210 "Vuna/Core.vuna"
+# 210 "@builtin/Vuna.Core.vuna"
 let v_fromInt = (fun _ud (x0 : int) -> (match _ud with
   | C_FromInt_FromInt (dtb__58) -> (dtb__58 x0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 213 "Vuna/Core.vuna"
+# 213 "@builtin/Vuna.Core.vuna"
 let v_fromFloat = (fun _ud (x0 : float) -> (match _ud with
   | C_FromFloat_FromFloat (dtb__59) -> (dtb__59 x0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 216 "Vuna/Core.vuna"
+# 216 "@builtin/Vuna.Core.vuna"
 let v_getField = (fun _ud x0 -> (match _ud with
   | C_HasField_HasField (dtb__60) -> (dtb__60 x0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 38 "Vuna/Core.vuna"
+# 38 "@builtin/Vuna.Core.vuna"
 let v_not = (fun (mc0 : bool) -> (if mc0 then false else true))
 
-# 42 "Vuna/Core.vuna"
+# 42 "@builtin/Vuna.Core.vuna"
 let v_and = (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then mc1 else false))
 
-# 46 "Vuna/Core.vuna"
+# 46 "@builtin/Vuna.Core.vuna"
 let v_or = (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then true else mc1))
 
-# 50 "Vuna/Core.vuna"
+# 50 "@builtin/Vuna.Core.vuna"
 let v_xor = (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then (v_not mc1) else mc1))
 
-# 54 "Vuna/Core.vuna"
+# 54 "@builtin/Vuna.Core.vuna"
 let v_bool = (fun mc0 mc1 (mc2 : bool) -> (if mc2 then mc1 else mc0))
 
-# 62 "Vuna/Core.vuna"
+# 62 "@builtin/Vuna.Core.vuna"
 let v_plus = bi_natAdd
 
-# 65 "Vuna/Core.vuna"
+# 65 "@builtin/Vuna.Core.vuna"
 let v_minus = bi_natSub
 
-# 68 "Vuna/Core.vuna"
+# 68 "@builtin/Vuna.Core.vuna"
 let v_mult = bi_natMul
 
-# 71 "Vuna/Core.vuna"
+# 71 "@builtin/Vuna.Core.vuna"
 let v_toInt = bi_natToInt
 
-# 255 "Vuna/Core.vuna"
+# 255 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Nat = (C_Show_Show ((fun n -> (string_of_int (v_toInt n)))))
 
-# 82 "Vuna/Core.vuna"
+# 82 "@builtin/Vuna.Core.vuna"
 let v_finToNat = (fun (mc0 : int) -> (let dtnat__61 = mc0 in (if (dtnat__61 = 0) then 0 else (let dtb__62 = (dtnat__61 - 1) in (bi_natSucc (bi_natToInt dtb__62))))))
 
-# 258 "Vuna/Core.vuna"
+# 258 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Fin_un = (C_Show_Show ((fun j -> (string_of_int (bi_natToInt j)))))
 
-# 97 "Vuna/Core.vuna"
+# 97 "@builtin/Vuna.Core.vuna"
 let[@tail_mod_cons] rec v_vecToList = (fun mc0 -> (match mc0 with
   | C_Vec__x58__x58_ (dtb__63, dtb__64) -> (C_List__x58__x58_ (dtb__63, (v_vecToList dtb__64)))
   | C_Vec_Nil -> C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 132 "Vuna/Core.vuna"
+# 132 "@builtin/Vuna.Core.vuna"
 let v_effPrim = (fun dtb_u_u261 -> (Obj.repr (dtb_u_u261)))
 
-# 132 "Vuna/Core.vuna"
+# 132 "@builtin/Vuna.Core.vuna"
 let v_effPrim_u_udirect = (fun f _u_ueffTok -> ((Obj.magic (Obj.repr (f))) _u_ueffTok))
 
-# 137 "Vuna/Core.vuna"
+# 137 "@builtin/Vuna.Core.vuna"
 let v_runThunk = (fun e -> (let dtb__65 = Obj.obj (e) in dtb__65))
 
-# 142 "Vuna/Core.vuna"
+# 142 "@builtin/Vuna.Core.vuna"
 let v_effThunk = v_runThunk
 
-# 146 "Vuna/Core.vuna"
+# 146 "@builtin/Vuna.Core.vuna"
 let v_runEff = (fun e -> ((v_runThunk e) C_EffUnit_MkEffUnit))
 
-# 149 "Vuna/Core.vuna"
+# 149 "@builtin/Vuna.Core.vuna"
 let v_effRun = v_runEff
 
-# 153 "Vuna/Core.vuna"
+# 153 "@builtin/Vuna.Core.vuna"
 let v_runPure = (fun e -> ((v_runThunk e) C_EffUnit_MkEffUnit))
 
-# 157 "Vuna/Core.vuna"
+# 157 "@builtin/Vuna.Core.vuna"
 let v_runMain = (fun e -> ((v_runThunk e) C_EffUnit_MkEffUnit))
 
-# 160 "Vuna/Core.vuna"
+# 160 "@builtin/Vuna.Core.vuna"
 let v_weaken = (fun comp -> (v_effPrim (v_effThunk comp)))
 
-# 160 "Vuna/Core.vuna"
+# 160 "@builtin/Vuna.Core.vuna"
 let v_weaken_u_udirect = (fun comp _u_ueffTok -> ((v_effPrim_u_udirect (v_effThunk comp)) _u_ueffTok))
 
-# 222 "Vuna/Core.vuna"
+# 222 "@builtin/Vuna.Core.vuna"
 let rec v_showParts = (fun _uctx0 mc0 -> (match mc0 with
   | C_List__x58__x58_ (dtb__66, dtb__67) -> (match dtb__67 with
   | C_List_Nil -> (((v_show _uctx0) dtb__66) ^ "]")
@@ -383,36 +383,36 @@ let rec v_showParts = (fun _uctx0 mc0 -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 226 "Vuna/Core.vuna"
+# 226 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_List_ua = (fun _uctx0 -> (C_Show_Show ((fun xs -> ("[" ^ ((v_showParts _uctx0) xs))))))
 
-# 229 "Vuna/Core.vuna"
+# 229 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Vec_un_ua = (fun _uctx0 -> (C_Show_Show ((fun xs -> ((v_show (v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_List_ua _uctx0)) (v_vecToList xs))))))
 
-# 234 "Vuna/Core.vuna"
+# 234 "@builtin/Vuna.Core.vuna"
 let rec v_showArrayParts = (fun _uctx0 xs (i : int) (k : int) -> (if (k <= 0) then "]" else (if (k = 1) then (((v_show _uctx0) (
-# 238 "Vuna/Core.vuna"
-try ((Array.get xs) i) with dt_at_exn -> dt_at_reraise "Vuna/Core.vuna:238:11" dt_at_exn)) ^ "]") else (String.concat "" [((v_show _uctx0) (
-# 240 "Vuna/Core.vuna"
-try ((Array.get xs) i) with dt_at_exn -> dt_at_reraise "Vuna/Core.vuna:240:11" dt_at_exn)); ", "; ((((v_showArrayParts _uctx0) xs) (i + 1)) (k - 1))]))))
+# 238 "@builtin/Vuna.Core.vuna"
+try ((Array.get xs) i) with dt_at_exn -> dt_at_reraise "@builtin/Vuna.Core.vuna:238:11" dt_at_exn)) ^ "]") else (String.concat "" [((v_show _uctx0) (
+# 240 "@builtin/Vuna.Core.vuna"
+try ((Array.get xs) i) with dt_at_exn -> dt_at_reraise "@builtin/Vuna.Core.vuna:240:11" dt_at_exn)); ", "; ((((v_showArrayParts _uctx0) xs) (i + 1)) (k - 1))]))))
 
-# 242 "Vuna/Core.vuna"
+# 242 "@builtin/Vuna.Core.vuna"
 let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_Array_ua = (fun _uctx0 -> (C_Show_Show ((fun xs -> ("[" ^ ((((v_showArrayParts _uctx0) xs) 0) (Array.length xs)))))))
 
-# 363 "Vuna/Core.vuna"
+# 363 "@builtin/Vuna.Core.vuna"
 let v_sendCoreId = (fun (dtb_u_u306 : string) (dtb_u_u307 : string) (dtb_u_u308 : int) (dtb_u_u309 : int) dtb_u_u310 -> (Obj.repr ((fun (dtb_u_u311 : t_EffUnit) -> ((((((fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v)))) dtb_u_u306) dtb_u_u307) dtb_u_u308) dtb_u_u309) dtb_u_u310)))))
 
-# 363 "Vuna/Core.vuna"
+# 363 "@builtin/Vuna.Core.vuna"
 let v_sendCoreId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) o _u_ueffTok -> ((((((fun key name kid nid v -> Obj.obj (Effect.perform (Perform (kid, nid, key, name, Obj.repr v)))) key) name) keyId) nameId) o))
 
-# 367 "Vuna/Core.vuna"
+# 367 "@builtin/Vuna.Core.vuna"
 let v_handleCoreId = (fun (dtb_u_u318 : string) (dtb_u_u319 : string) (dtb_u_u320 : int) (dtb_u_u321 : int) dtb_u_u322 dtb_u_u323 dtb_u_u324 -> (Obj.repr ((fun (dtb_u_u325 : t_EffUnit) -> (let dtb_u_u326 = Obj.obj (dtb_u_u324) in ((((((((dtp_effect_handle_id dtb_u_u318) dtb_u_u319) dtb_u_u320) dtb_u_u321) dtb_u_u322) dtb_u_u323) dtb_u_u326) dtb_u_u325))))))
 
-# 367 "Vuna/Core.vuna"
+# 367 "@builtin/Vuna.Core.vuna"
 let v_handleCoreId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> (let dtb_u_u326 = Obj.obj (comp) in ((((((((dtp_effect_handle_id key) name) keyId) nameId) ret) opH) dtb_u_u326) _u_ueffTok)))
 
-# 376 "Vuna/Core.vuna"
+# 376 "@builtin/Vuna.Core.vuna"
 let v_handleCoreAtId = (fun (dtb_u_u333 : string) (dtb_u_u334 : string) (dtb_u_u335 : int) (dtb_u_u336 : int) dtb_u_u337 dtb_u_u338 dtb_u_u339 -> (Obj.repr ((fun (dtb_u_u340 : t_EffUnit) -> (let dtb_u_u341 = Obj.obj (dtb_u_u339) in ((((((((dtp_effect_handle_id dtb_u_u333) dtb_u_u334) dtb_u_u335) dtb_u_u336) dtb_u_u337) dtb_u_u338) dtb_u_u341) dtb_u_u340))))))
 
-# 376 "Vuna/Core.vuna"
+# 376 "@builtin/Vuna.Core.vuna"
 let v_handleCoreAtId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> (let dtb_u_u341 = Obj.obj (comp) in ((((((((dtp_effect_handle_id key) name) keyId) nameId) ret) opH) dtb_u_u341) _u_ueffTok)))

@@ -1369,8 +1369,8 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_orEmptyList:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_preludeEnabled
-vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_preludeEnabled:
+.globl vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_implicitEnabled
+vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_implicitEnabled:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -10238,7 +10238,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_buildManifest_lam651:
   mov rax, [rbp-64]
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_preludeEnabled
+  call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Manifest_x46_implicitEnabled
   mov qword ptr [rbp-208], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-216], rax

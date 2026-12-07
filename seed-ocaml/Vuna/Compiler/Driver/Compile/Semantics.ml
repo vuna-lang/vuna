@@ -15,7 +15,7 @@ let v_manifestSemanticText = (fun (mc0 : Frontend_dPackages_dPkg.t_Package B_dDa
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> ((B_dData_dString.v_join ",") dtb__2)
   | _ -> failwith "DT: impossible branch"
-) in (let preludeText = (if (man).Frontend_dManifest.f_Manifest_manifestImplicitPrelude then "true" else "false") in ((B_dData_dString.v_join "\n") (Vuna_dCore.C_List__x58__x58_ (("name:" ^ (v_maybeSemanticText (man).Frontend_dManifest.f_Manifest_manifestName)), (Vuna_dCore.C_List__x58__x58_ (("exports:" ^ exportsText), (Vuna_dCore.C_List__x58__x58_ (("implicit-prelude:" ^ preludeText), ((B_dData_dList.v_map v_depSemanticText) (man).Frontend_dManifest.f_Manifest_manifestDependencies)))))))))))
+) in (let implicitText = (if (man).Frontend_dManifest.f_Manifest_manifestImplicitImports then "true" else "false") in ((B_dData_dString.v_join "\n") (Vuna_dCore.C_List__x58__x58_ (("name:" ^ (v_maybeSemanticText (man).Frontend_dManifest.f_Manifest_manifestName)), (Vuna_dCore.C_List__x58__x58_ (("exports:" ^ exportsText), (Vuna_dCore.C_List__x58__x58_ (("implicit-prelude:" ^ implicitText), ((B_dData_dList.v_map v_depSemanticText) (man).Frontend_dManifest.f_Manifest_manifestDependencies)))))))))))
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | _ -> failwith "DT: impossible branch"
 ))
