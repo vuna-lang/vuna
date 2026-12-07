@@ -7,9 +7,11 @@ module Vuna.Target.Native.DirectEffect where
 -- 等入口一层层转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
+-- `handleConsole` / `handleReader` 这类只做转发的包装层先原地内联：安装点的 `opH`
+-- 此时是包装层的参数（局部变量），内联后恢复成调用点的全局函数或内联 lambda。
 --
--- 只接受可以证明「每个 handler 的 clause 要么尾位置 resume、要么不 resume（abort）」
--- 的程序：非尾 resume / answer 行 / `Scoped` 整体回退到 CPS（返回 `Nothing`），
+-- 只接受可以证明「每个 handler 的 clause 每条执行路径最多 resume 一次」的程序：
+-- answer 行（`opH` 返回 `Eff`）/ `Scoped` / 续延逃逸整体回退到 CPS（返回 `Nothing`），
 -- 不在这里做部分 lowering。命名 clause 会克隆改写，cleanup 由运行时按 fiber 收尾。
 --
 -- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
@@ -217,6 +219,351 @@ expandOpH clones opH0 =
     _ => transformClause opH0
 
 -- ---------------------------------------------------------------
+-- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
+-- ---------------------------------------------------------------
+-- 用户的 handler 常经一层小包装到达安装点（`handleConsole n ret opH comp =
+-- handleCore ... n ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
+-- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
+-- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
+-- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
+record Wrapper where
+  wrBinders : List IrBinder
+  wrBody : Ir
+
+-- | 包装层：体是单个 handler 组合子调用，参数各最多用一次（避免代换复制实参）。
+wrapperOfDef : IrDef -> Maybe Wrapper
+wrapperOfDef d =
+  case irDefBody d of
+    Nothing => Nothing
+    Just (IrLam bs _ body) =>
+      let
+        rbs = runtimeBindersOf bs
+        p = flattenApp body
+      in case firstOf p of
+        IrGlobal n =>
+          if isHandlerCombinator n && allForwardable rbs body then
+            Just (Wrapper rbs body)
+          else
+            Nothing
+        -- vuna-lint: disable-next-line closed-adt-catch-all
+        _ => Nothing
+    _ => Nothing
+
+-- | 参数代换不会复制大实参：非标量参数最多用一次；`String` / `Int` 这类标量
+--   （key / name 既作实参又喂 `effectId`）允许少量重复。
+allForwardable : List IrBinder -> Ir -> Bool
+allForwardable [] _ = True
+allForwardable (b :: rest) body =
+  let
+    n = usesBinder (64 + 8 * irSize body) b body
+  in (if n <= 1 then True else isScalarBinder b && n <= 4) && allForwardable rest body
+
+-- | binder 的运行时类型是可直接复制的标量。
+isScalarBinder : IrBinder -> Bool
+isScalarBinder b =
+  case b.irBinderTy of
+    Just IrTyStr => True
+    Just IrTyInt => True
+    _ => False
+
+-- | 收集所有可内联的包装层。
+collectWrappers : List IrDef -> List (String, Wrapper)
+collectWrappers [] = []
+collectWrappers (d :: rest) =
+  case wrapperOfDef d of
+    Just w => (irDefName d, w) :: collectWrappers rest
+    Nothing => collectWrappers rest
+
+-- | 按定义名查包装层。
+lookupWrapper : List (String, Wrapper) -> String -> Maybe Wrapper
+lookupWrapper [] _ = Nothing
+lookupWrapper ((n, w) :: rest) g = if n == g then Just w else lookupWrapper rest g
+
+-- | 参数 binder 与实参一一配对。
+zipBinderArgs : List IrBinder -> List Ir -> Maybe (List (Int, Ir))
+zipBinderArgs [] [] = Just []
+zipBinderArgs [] (_ :: _) = Nothing
+zipBinderArgs (_ :: _) [] = Nothing
+zipBinderArgs (b :: bs) (x :: xs) =
+  case zipBinderArgs bs xs of
+    Nothing => Nothing
+    Just rest => Just ((b.irBinderId, x) :: rest)
+
+-- | 按 binder id 查代换实参。
+lookupArg : List (Int, Ir) -> Int -> Maybe Ir
+lookupArg [] _ = Nothing
+lookupArg ((i, x) :: rest) id = if i == id then Just x else lookupArg rest id
+
+-- | 把包装层参数代换成调用实参。binder id 全局唯一，没有捕获问题。
+substArgs : Int -> List (Int, Ir) -> Ir -> Ir
+substArgs fuel env e =
+  if fuel <= 0 then
+    e
+  else
+    case e of
+      IrVar b =>
+        case lookupArg env b.irBinderId of
+          Just x => x
+          Nothing => e
+      IrCtor f c ty xs => IrCtor f c ty (substArgsList (fuel - 1) env xs)
+      IrProj base f x ty => IrProj (substArgs (fuel - 1) env base) f x ty
+      IrRecUpd base f fs ty => IrRecUpd (substArgs (fuel - 1) env base) f (substArgsFields (fuel - 1) env fs) ty
+      IrRtApp sym xs => IrRtApp sym (substArgsList (fuel - 1) env xs)
+      IrCast cFrom cTo inner => IrCast cFrom cTo (substArgs (fuel - 1) env inner)
+      IrLet bs rhs body => IrLet bs (substArgs (fuel - 1) env rhs) (substArgs (fuel - 1) env body)
+      IrLam bs rt body => IrLam bs rt (substArgs (fuel - 1) env body)
+      IrApp appTy f a => IrApp appTy (substArgs (fuel - 1) env f) (substArgs (fuel - 1) env a)
+      IrTail inner => IrTail (substArgs (fuel - 1) env inner)
+      IrIf c t el => IrIf (substArgs (fuel - 1) env c) (substArgs (fuel - 1) env t) (substArgs (fuel - 1) env el)
+      IrCase ct rt sc alts => IrCase ct rt (substArgs (fuel - 1) env sc) (substArgsAlts (fuel - 1) env alts)
+      IrNatCase sc fr z su ca => IrNatCase (substArgs (fuel - 1) env sc) fr (substArgsAltM (fuel - 1) env z) (substArgsAltM (fuel - 1) env su) (substArgsAltM (fuel - 1) env ca)
+      IrConcatMany xs => IrConcatMany (substArgsList (fuel - 1) env xs)
+      IrEffThunk f c u ar prim => IrEffThunk f c u ar (substArgs (fuel - 1) env prim)
+      IrGlobal _ => e
+      IrRt _ => e
+      IrInt _ => e
+      IrStr _ => e
+      IrBool _ => e
+      IrFloatLit _ => e
+
+-- | 列表逐项代换。
+substArgsList : Int -> List (Int, Ir) -> List Ir -> List Ir
+substArgsList fuel env xs =
+  if fuel <= 0 then
+    xs
+  else
+    case xs of
+      [] => []
+      x :: rest => substArgs (fuel - 1) env x :: substArgsList (fuel - 1) env rest
+
+-- | record 字段逐项代换。
+substArgsFields : Int -> List (Int, Ir) -> List (String, Ir) -> List (String, Ir)
+substArgsFields fuel env fs =
+  if fuel <= 0 then
+    fs
+  else
+    case fs of
+      [] => []
+      (name, x) :: rest => (name, substArgs (fuel - 1) env x) :: substArgsFields (fuel - 1) env rest
+
+-- | case 分支逐项代换。
+substArgsAlts : Int -> List (Int, Ir) -> List IrAlt -> List IrAlt
+substArgsAlts fuel env alts =
+  if fuel <= 0 then
+    alts
+  else
+    case alts of
+      [] => []
+      a :: rest => IrAlt a.irAltCtor a.irAltBinders (substArgs (fuel - 1) env a.irAltBody) :: substArgsAlts (fuel - 1) env rest
+
+-- | 可选 case 分支代换。
+substArgsAltM : Int -> List (Int, Ir) -> Maybe IrAlt -> Maybe IrAlt
+substArgsAltM fuel env m =
+  if fuel <= 0 then
+    m
+  else
+    case m of
+      Nothing => Nothing
+      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (substArgs (fuel - 1) env a.irAltBody))
+
+-- | 命中的包装调用原地代换；没命中的应用重建 head / 实参。
+inlineAppIn : List (String, Wrapper) -> Int -> Ir -> (Ir, Bool)
+inlineAppIn ws fuel e =
+  let
+    p = flattenApp e
+    head = firstOf p
+    args = secondOf p
+  in case head of
+    IrGlobal g =>
+      case lookupWrapper ws g of
+        Just w =>
+          case zipBinderArgs w.wrBinders args of
+            Just env =>
+              let
+                body1 = substArgs (64 + 8 * (irSize w.wrBody + irSizeOfList args)) env w.wrBody
+                q = inlineWrappersIn ws (fuel - 1) body1
+              in (firstOf q, True)
+            Nothing => inlineAppKids ws (fuel - 1) head args
+        Nothing => inlineAppKids ws (fuel - 1) head args
+    _ => inlineAppKids ws (fuel - 1) head args
+
+-- | 重建应用的 head 与实参。
+inlineAppKids : List (String, Wrapper) -> Int -> Ir -> List Ir -> (Ir, Bool)
+inlineAppKids ws fuel head args =
+  let
+    h = inlineWrappersIn ws (fuel - 1) head
+    q = inlineListIn ws (fuel - 1) args
+  in (applyAllIr (firstOf h) (firstOf q), secondOf h || secondOf q)
+
+-- | 对单个表达式跑一次包装内联。
+inlineWrappersIn : List (String, Wrapper) -> Int -> Ir -> (Ir, Bool)
+inlineWrappersIn ws fuel e =
+  if fuel <= 0 then
+    (e, False)
+  else
+    case e of
+      IrApp _ _ _ => inlineAppIn ws (fuel - 1) e
+      IrCtor f c ty xs =>
+        let
+          q = inlineListIn ws (fuel - 1) xs
+        in (IrCtor f c ty (firstOf q), secondOf q)
+      IrProj base f x ty =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) base
+        in (IrProj (firstOf q) f x ty, secondOf q)
+      IrRecUpd base f fs ty =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) base
+          r = inlineFieldsIn ws (fuel - 1) fs
+        in (IrRecUpd (firstOf q) f (firstOf r) ty, secondOf q || secondOf r)
+      IrRtApp sym xs =>
+        let
+          q = inlineListIn ws (fuel - 1) xs
+        in (IrRtApp sym (firstOf q), secondOf q)
+      IrCast cFrom cTo inner =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) inner
+        in (IrCast cFrom cTo (firstOf q), secondOf q)
+      IrLet bs rhs body =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) rhs
+          r = inlineWrappersIn ws (fuel - 1) body
+        in (IrLet bs (firstOf q) (firstOf r), secondOf q || secondOf r)
+      IrLam bs rt body =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) body
+        in (IrLam bs rt (firstOf q), secondOf q)
+      IrTail inner =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) inner
+        in (IrTail (firstOf q), secondOf q)
+      IrIf c t el =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) c
+          r = inlineWrappersIn ws (fuel - 1) t
+          s = inlineWrappersIn ws (fuel - 1) el
+        in (IrIf (firstOf q) (firstOf r) (firstOf s), secondOf q || (secondOf r || secondOf s))
+      IrCase ct rt sc alts =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) sc
+          r = inlineAltsIn ws (fuel - 1) alts
+        in (IrCase ct rt (firstOf q) (firstOf r), secondOf q || secondOf r)
+      IrNatCase sc fr z su ca =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) sc
+          r = inlineAltMIn ws (fuel - 1) z
+          s = inlineAltMIn ws (fuel - 1) su
+          t = inlineAltMIn ws (fuel - 1) ca
+        in (IrNatCase (firstOf q) fr (firstOf r) (firstOf s) (firstOf t), secondOf q || (secondOf r || (secondOf s || secondOf t)))
+      IrConcatMany xs =>
+        let
+          q = inlineListIn ws (fuel - 1) xs
+        in (IrConcatMany (firstOf q), secondOf q)
+      IrEffThunk f c u ar prim =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) prim
+        in (IrEffThunk f c u ar (firstOf q), secondOf q)
+      IrVar _ => (e, False)
+      IrGlobal _ => (e, False)
+      IrRt _ => (e, False)
+      IrInt _ => (e, False)
+      IrStr _ => (e, False)
+      IrBool _ => (e, False)
+      IrFloatLit _ => (e, False)
+
+-- | 列表逐项内联。
+inlineListIn : List (String, Wrapper) -> Int -> List Ir -> (List Ir, Bool)
+inlineListIn ws fuel xs =
+  if fuel <= 0 then
+    (xs, False)
+  else
+    case xs of
+      [] => ([], False)
+      x :: rest =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) x
+          r = inlineListIn ws (fuel - 1) rest
+        in (firstOf q :: firstOf r, secondOf q || secondOf r)
+
+-- | record 字段逐项内联。
+inlineFieldsIn : List (String, Wrapper) -> Int -> List (String, Ir) -> (List (String, Ir), Bool)
+inlineFieldsIn ws fuel fs =
+  if fuel <= 0 then
+    (fs, False)
+  else
+    case fs of
+      [] => ([], False)
+      (name, x) :: rest =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) x
+          r = inlineFieldsIn ws (fuel - 1) rest
+        in ((name, firstOf q) :: firstOf r, secondOf q || secondOf r)
+
+-- | case 分支逐项内联。
+inlineAltsIn : List (String, Wrapper) -> Int -> List IrAlt -> (List IrAlt, Bool)
+inlineAltsIn ws fuel alts =
+  if fuel <= 0 then
+    (alts, False)
+  else
+    case alts of
+      [] => ([], False)
+      a :: rest =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) a.irAltBody
+          r = inlineAltsIn ws (fuel - 1) rest
+        in (IrAlt a.irAltCtor a.irAltBinders (firstOf q) :: firstOf r, secondOf q || secondOf r)
+
+-- | 可选 case 分支内联。
+inlineAltMIn : List (String, Wrapper) -> Int -> Maybe IrAlt -> (Maybe IrAlt, Bool)
+inlineAltMIn ws fuel m =
+  if fuel <= 0 then
+    (m, False)
+  else
+    case m of
+      Nothing => (Nothing, False)
+      Just a =>
+        let
+          q = inlineWrappersIn ws (fuel - 1) a.irAltBody
+        in (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf q)), secondOf q)
+
+-- | 列表节点数之和（派生代换预算）。
+irSizeOfList : List Ir -> Int
+irSizeOfList [] = 0
+irSizeOfList (x :: rest) = irSize x + irSizeOfList rest
+
+-- | 逐个定义跑一次包装内联。
+inlineDefsOnce : List (String, Wrapper) -> List IrDef -> (List IrDef, Bool)
+inlineDefsOnce ws ds = inlineDefsOnceGo ws [] ds
+
+-- | 带累积表的逐项遍历。
+inlineDefsOnceGo : List (String, Wrapper) -> List IrDef -> List IrDef -> (List IrDef, Bool)
+inlineDefsOnceGo ws acc [] = (reverse acc, False)
+inlineDefsOnceGo ws acc (d :: rest) =
+  let
+    p = inlineDefOnce ws d
+    q = inlineDefsOnceGo ws (firstOf p :: acc) rest
+  in (firstOf q, secondOf p || secondOf q)
+
+-- | 单个定义跑一次包装内联；外部定义原样返回。
+inlineDefOnce : List (String, Wrapper) -> IrDef -> (IrDef, Bool)
+inlineDefOnce ws (IrExternDef n t s sp) = (IrExternDef n t s sp, False)
+inlineDefOnce ws (IrDef name ar deps ty body r g sp) =
+  let
+    q = inlineWrappersIn ws (64 + 8 * irSize body) body
+  in (IrDef name ar deps ty (firstOf q) r g sp, secondOf q)
+
+-- | 反复内联包装层直到不再变化（包装链最多几层，16 足够）。
+inlineWrappers : Int -> List IrDef -> List IrDef
+inlineWrappers fuel defs =
+  if fuel <= 0 then
+    defs
+  else
+    let
+      ws = collectWrappers defs
+      p = inlineDefsOnce ws defs
+    in if secondOf p then inlineWrappers (fuel - 1) (firstOf p) else defs
+
+-- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
 -- | 尝试把可达定义整体降成 direct 效应；不能证明 tail-resumptive 时返回 `Nothing`
@@ -224,9 +571,10 @@ expandOpH clones opH0 =
 export lowerFromSeeds : List String -> List IrDef -> Maybe (List IrDef)
 lowerFromSeeds seeds defs =
   let
-    clonePairs = collectClauseClones defs
+    inlined = inlineWrappers 16 defs
+    clonePairs = collectClauseClones inlined
     cloneMap = map (\p => (firstOf p, irDefName (secondOf p))) clonePairs
-    rewritten = rewriteDefs cloneMap defs
+    rewritten = rewriteDefs cloneMap inlined
     withClones = append rewritten (map secondOf clonePairs)
     reach1 = reachableDefsByRefs (\_ => False) 0 seeds withClones
   in if anyDefResidual reach1 then Nothing else Just reach1
