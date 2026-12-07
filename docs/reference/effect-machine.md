@@ -605,15 +605,22 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
 - abort：丢弃子 fiber（归还段池），按帧记录的 cleanup 深度执行 release；在
   `d_resume_nt` 里 abort 的返回值就是该次 resume 的答案。
 - one-shot：子 fiber 的 `used` 位；第二次 resume trap（文案与现有机器一致）。
-- answer row（`opH` 返回 `Eff`）还没接线：这类 clause 目前整程序回退 `Ir.Cps`。
+- answer row（`opH` 返回 `Eff`）：`d_handle_a` 与普通 `d_handle` 共用实现，多一个
+  answer 模式标志；opH / ret 返回的 `Eff` 在弹帧前求值成普通值，外面再包一层 `pure`
+  让 handler 的运行时值仍是 `Eff t a`。
+- `Scoped`：`@ir@d@self th` 读取当前 fiber 的 handler 帧，用同一组 key/name/ret/opH
+  在子 fiber 上重装一层（复用 `d_handle`），跑 `th 0` 并返回该 handler 的 answer；
+  子计算里的 perform（含同一 handler）由这一层处理。
 
 **IR 契约（native 专用，名字暂定）**
 
 ```text
 @ir@d@handle   key name ret opH comp
+@ir@d@handleA  key name ret opH comp   -- answer row：最后把 answer Eff 求值
 @ir@d@perform  key name op
 @ir@d@resume   compFiber value        -- 尾 resume：不返回
 @ir@d@resumeNt compFiber value        -- 非尾 resume：comp 的答案作为返回值
+@ir@d@self     th                      -- 在当前 handler 下跑 Scoped 子计算
 ```
 
 与 `@ir@m@*` 的区别：这些原语返回**普通值**（perform 的 op 结果 / handle 的 answer），
@@ -647,10 +654,11 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
   内联 lambda，因此库 handler 也能走 direct；包装层本身不再可达，可达性重算会丢掉它。
   `bracket` / `finally` 的 cleanup 也走 direct：
   `prim_cleanupPush/Pop` 维护当前 fiber 的 LIFO，`d_handle` 在弹帧后调用
-  `cleanups_unwind` 执行 abort / 正常收尾留下的 release。展开调用点后仍残留 handler
-  入口 / `prim_effectHandleId` / `prim_effectSelf` / Scoped，或 clause 不满足形状时
-  整程序回退 `Ir.Cps`；answer row（`opH` 返回 `Eff`）、`Scoped`/`self`、one-shot
-  epoch、delayed answer 还没做。
+  `cleanups_unwind` 执行 abort / 正常收尾留下的 release。answer row 的 do 块先做
+  立即 λ 应用的 β 归约，把 `k v` 归到 case / 应用脊上，再用 `@ir@d@handleA`；
+  `prim_effectSelf` 改写成 `@ir@d@self`。展开调用点后仍残留 handler 入口 /
+  `prim_effectHandleId` / `prim_effectSelf`，或 clause 不满足形状时整程序回退
+  `Ir.Cps`；one-shot epoch、delayed answer 还没做。
 - lowering 成功的程序同时跑 `Ir.Direct` 融合（`__direct` 双发射）：do 链的 bind thunk
   在 run 位置被折成 token 传递，`eff_tick` 这类长跑尾递归不再把续延压在 comp fiber
   栈上（P3c-2 的 20000 次 perform 曾在固定栈上越界；`effect_perf/52_eff_tick` 守这条）。
