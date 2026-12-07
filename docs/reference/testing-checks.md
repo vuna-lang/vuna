@@ -385,7 +385,7 @@ CI 里 native 组的 job 就是 `vuna-native-conformance` 派生的构建结果�
 
 ```console
 nix develop .#check
-vuna-dev checks list
+vuna-dev checks plan --list
 vuna-dev checks validate
 vuna-dev checks plan --group pr
 vuna-dev checks run --group pr --jobs 4
@@ -402,7 +402,7 @@ vuna-dev checks run vuna-fmt vuna-lint --timeout 600
 ```console
 nix build                   # 默认 = vuna（面向最终用户的完整捆绑包）
 nix develop .#check -c vuna-dev checks run --group pr   # 纯脚本 runner（不建 Nix 派生）
-nix run .#vuna-dev -- checks list                       # 登记表：名字 / 脚本 / 分组
+nix run .#vuna-dev -- checks plan --list                       # 登记表：名字 / 脚本 / 分组
 nix develop .#check -c vuna-dev checks validate         # 登记表 ↔ 脚本 ↔ 分组
 nix develop .#check-native -c vuna-dev checks run --group deep  # 含 native 自举的完整便宜门禁
 nix run .#vuna-dev -- checks plan type:perf area:base      # 预览 PR 增量检查

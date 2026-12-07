@@ -131,3 +131,10 @@ exit: 0
 run: sh -c '"$VUNA" --vuna-describe 2>/dev/null | head -1 | grep -q "^vuna-plugin"'
 run: sh -c '"$VUNA" --vuna-describe 2>/dev/null | grep -qE "^cmd[[:space:]]+check[[:space:]]"'
 run: sh -c '"$VUNA" --vuna-describe 2>/dev/null | grep -qE "^flag[[:space:]]+fmt[[:space:]]+bool[[:space:]]+check"'
+
+# `checks plan --list` 接管已删除的 `checks list`。
+run: sh -c 'cd "$VUNA_SUITE_ROOT" && "$VUNA_DEV" checks plan --list | grep -q "^vuna-static"'
+exit: 0
+run: "$VUNA_DEV" checks list 2>&1
+exit: 2
+out-contains: usage:

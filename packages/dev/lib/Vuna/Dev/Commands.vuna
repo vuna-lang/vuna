@@ -73,15 +73,8 @@ devCommands =
       ["checks"]
       GDev
       "仓库门禁（checks/registry.toml）"
-      "vuna-dev checks list|validate|plan|run ..."
+      "vuna-dev checks validate|plan|run ..."
       []
-      [],
-    subCmd
-      ["checks", "list"]
-      GDev
-      "列出登记的 check"
-      "vuna-dev checks list [--group NAME]..."
-      [multiFlag "group" "NAME" "只列该分组（可重复）"]
       [],
     subCmd
       ["checks", "validate"]
@@ -94,8 +87,8 @@ devCommands =
       ["checks", "plan"]
       GDev
       "按分组展开，或按 type/area/pkg 标签计算 PR 计划"
-      "vuna-dev checks plan [--group NAME]... [--all] | [--profile pr|merge|nightly] [--json|--matrix] [--without-suite|--without-suite-covered] TYPE:AREA:PKG..."
-      [multiFlag "group" "NAME" "分组名（可重复）", boolFlag "all" "全部登记项", valueFlag "profile" "pr|merge|nightly" "按 tier 裁剪（缺省 full）", boolFlag "json" "单行 JSON（refs）", boolFlag "matrix" "单行 JSON（parallel / core 切分）", boolFlag "without-suite" "去掉完整 gate / e2e", boolFlag "without-suite-covered" "再去掉 gate/e2e 已覆盖的切片"]
+      "vuna-dev checks plan [--list] [--group NAME]... [--all] | [--profile pr|merge|nightly] [--json|--matrix] [--without-suite|--without-suite-covered] TYPE:AREA:PKG..."
+      [boolFlag "list" "只列出登记的 check（可配 --group）", multiFlag "group" "NAME" "分组名（可重复）", boolFlag "all" "全部登记项", valueFlag "profile" "pr|merge|nightly" "按 tier 裁剪（缺省 full）", boolFlag "json" "单行 JSON（refs）", boolFlag "matrix" "单行 JSON（parallel / core 切分）", boolFlag "without-suite" "去掉完整 gate / e2e", boolFlag "without-suite-covered" "再去掉 gate/e2e 已覆盖的切片"]
       [],
     subCmd
       ["checks", "run"]

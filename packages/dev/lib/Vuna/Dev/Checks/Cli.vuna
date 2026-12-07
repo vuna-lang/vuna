@@ -27,28 +27,12 @@ record Job where
 
 -- | `vuna-dev checks` 的入口。
 export checksArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
-checksArgs ("list" :: more) = listArgs more
 checksArgs ("validate" :: more) = validateArgs more
 checksArgs ("plan" :: more) = planArgs more
 checksArgs ("run" :: more) = runArgs more
 checksArgs _ = usageErrorForInAs "vuna-dev" DevSpec.commands ["checks"]
 
--- | `checks list [--group NAME]...`。
-listArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => List String -> Eff r Int
-listArgs more =
-  case parseCmdArgsIn DevSpec.commands ["checks", "list"] more of
-    ErrC e => toolError (diagText e)
-    OkC parsed =>
-      do
-        loaded <- loadRegistry
-        case loaded of
-          ErrC e => toolError (diagText e)
-          OkC reg =>
-            let
-              groups = flagValues parsed "group"
-              names = if groups == [] then allNames reg else nubNames (concatMap (groupMembers reg) groups)
-            in printSpecs reg names
-
+-- | 打印 check 的登记行（名字 / 脚本 / tier / 分组），供 `checks plan --list` 使用。
 printSpecs : Member nConsole ConsoleOp r => Registry -> List String -> Eff r Int
 printSpecs reg names = printSpecsGo reg names
 
@@ -188,7 +172,11 @@ planArgs more =
               profile = fromMaybe "full" (flagValue parsed "profile")
               badProfile = not (memName profile planProfiles)
               mode = if flagSet parsed "without-suite-covered" then "suite-covered" else if flagSet parsed "without-suite" then "without-suite" else "full"
-            in if badProfile then
+            in if flagSet parsed "list" then
+              let
+                names = if groups == [] then allNames reg else nubNames (concatMap (groupMembers reg) groups)
+              in printSpecs reg names
+            else if badProfile then
               toolError "未知 --profile：${profile}（可选 full / pr / merge / nightly）"
             else if groups /= [] || useAll then
               let
