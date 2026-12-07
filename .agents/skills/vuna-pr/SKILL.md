@@ -172,7 +172,9 @@ scripts/github/pr.sh open --body-file <body>        # 在 phase worktree 内执�
 - **改动 seed 闭包的 PR 必须在同一个 PR 内轮换两个种子**：先 `nix/seed/rotate.sh`（`seed-ocaml/`），
   再 `nix/seed/rotate-native.sh`（`seed-native/`）；两个轮换各自（或合并成一条）独立
   `chore(seed): ...` 提交，PR 加 `seed` 标签。seed 闭包是
-  `packages/{compiler,base,compiler-base,ir,target-ocaml}/`；只改工具链 / 文档 / 夹具不轮换。
+  `packages/{compiler,base,compiler-base,ir,target-ocaml}/`，`seed-native/` 还包含
+  `packages/target-native/` 的运行时；只改 target-native 时 `seed-ocaml/` 应无 diff。
+  只改工具链 / 文档 / 夹具不轮换。
 - 滞后不再是可接受的常态：合并前两个种子的 `diff` 都应为空。
 - rebase 到最新 `origin/main` 时如果 `seed-ocaml/` 冲突：abort，先 rebase 非 seed 提交，再重新
   轮换两个种子（命令见 [bootstrap.md](../../../docs/reference/bootstrap.md)「种子轮换流程」）。
