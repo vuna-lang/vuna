@@ -1,28 +1,18 @@
--- | 源码索引类命令：`map`（模块总览 / 符号定位 / 影响面）、`api`、`goal`。
+-- | 源码索引类命令：`map`（模块总览 / 符号定位 / 影响面）与 `api`。
 --
 -- 由 `vuna-dev` 与 `vuna test` 的进程内 `cli:` 分派共用；命令表在 `Vuna.Toolchain.Inspect.Spec`。
 --
 -- 索引每次调用从源重建，不落盘；没有「刷新索引」命令（详见 `Vuna.Toolkit.Index`）。
--- `goal` 走容错入口，未解洞不让查询失败。
 module Vuna.Toolchain.Inspect.Map where
 
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Plugin.Help as PluginHelp
 import Vuna.Toolkit.Index.Render as IndexRender
-import Base.Data.String
 import Vuna.Toolchain.Err
 import Vuna.Toolchain.Inspect.Spec as InspectSpec
 import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Elab.Driver
-import Vuna.Compiler.Elab.Term
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Parser
 import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Loader.Fixity
-import Vuna.Toolkit.SourceScan
-import Vuna.Toolkit.FixityCache
 import Vuna.Toolkit.Index
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -158,62 +148,3 @@ runApi prog modName =
               _ <- consolePrint "${text}\n"
               pure 0
     )
-
--- | `goal <file.vuna>` 的入口：恰好一个 DT 源文件。
-export goalArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Eff r Int
-goalArgs prog rest =
-  case parseTableArgs prog InspectSpec.commands ["goal"] rest of
-    ErrC e => toolError (diagText e)
-    OkC parsed =>
-      case parsed.positionals of
-        [file] => goalRun file
-        _ => usageErrorForInAs prog InspectSpec.commands ["goal"]
-
--- | 内部：列出文件里每个洞 `_` 的位置、目标类型与上下文；没有洞时只打印
--- `<file>: no holes`。
-goalRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Eff r Int
-goalRun file =
-  do
-    textR <- readText file
-    case textR of
-      ErrC e => toolError (diagText e)
-      OkC source =>
-        case parseSourceDetailed file source of
-          ErrC e => toolFailure (diagText e)
-          OkC parsed =>
-            case parsed.parsedFile of
-              SourceFile _ _ fx _ decls0 _ _ _ =>
-                do
-                  looked <- fixitiesForParsed emptyFixityEnv file parsed.parsedFile
-                  case secondOf looked of
-                    ErrC e => toolFailure (diagText e)
-                    OkC programFixities =>
-                      case reorderProgram (tableOfKeepOpsCst parsed.parsedCst (append programFixities fx)) decls0 of
-                        ErrC e => toolFailure (diagText e)
-                        OkC decls =>
-                          case goalsOfProgramTolerant (decls) of
-                            ErrC e => toolFailure (diagText e)
-                            OkC infos =>
-                              do
-                                _ <- consolePrint (goalHeader file (length infos) ++ renderGoals file infos)
-                                pure 0
-
--- | 内部：逐个洞渲染 `位置: goal <标签>` 行，后接上下文变量行。
-renderGoals : String -> List DtGoalInfo -> String
-renderGoals file [] = ""
-renderGoals file (i :: rest) =
-  "${showSpanLoc i.dtGoalInfoSpan}: goal ${goalLabel i}\n${renderGoalCtx i.dtGoalInfoCtx}${renderGoals file rest}"
-
--- | 内部：命名洞显示 `?name : <目标类型>`；匿名洞只显示 `<目标类型>`。
-goalLabel : DtGoalInfo -> String
-goalLabel i =
-  if i.dtGoalInfoName == "" then i.dtGoalInfoGoal else "${i.dtGoalInfoName} : ${i.dtGoalInfoGoal}"
-
--- | 内部：渲染洞的上下文（每条 `  <变量> : <类型>` 一行，保持给定顺序）。
-renderGoalCtx : List (String, String) -> String
-renderGoalCtx [] = ""
-renderGoalCtx ((n, ty) :: rest) = "  ${n} : ${ty}\n${renderGoalCtx rest}"
-
--- | 内部：没有洞时的提示行（有洞时返回空串，由 `renderGoals` 逐条输出）。
-goalHeader : String -> Int -> String
-goalHeader file n = if n == 0 then "${file}: no holes\n" else ""
