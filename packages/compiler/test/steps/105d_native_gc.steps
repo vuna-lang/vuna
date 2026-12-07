@@ -145,3 +145,15 @@ run: sh -c 'cd "$TMPDIR" && VUNA_NATIVE_GC_STRESS=1 timeout 120 "$TMPDIR/gcfsrac
 out-equals: 11
 run: sh -c 'cd "$TMPDIR" && VUNA_NATIVE_GC_MIN=4096 timeout 120 "$TMPDIR/gcfsrace-out/bin/gcfsrace" 2>&1'
 out-equals: 11
+
+# 9ah) 保守根候选落在对象内部时不能改坏字段：两个递归构造的变体树，第一个根跨第二个
+#      构造的回收仍必须存活。块头 size 必须是 2 的幂；否则 `gc_try` 会把对象内部的字当
+#      块头标记，改坏树（gh#788）。
+run: sh -c 'd="$TMPDIR/gcblind"; mkdir -p "$d/app"; printf "[package]\nname = \"gcblind\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "data Expr : Type where\n  Lit : Int -> Expr\n  Add : Expr -> Expr -> Expr\n  Mul : Expr -> Expr -> Expr\n  Max : Expr -> Expr -> Expr\n  Min : Expr -> Expr -> Expr\n\nbound : Int -> Int\nbound x = x - x / 1000003 * 1000003\n\nbuild : Int -> Int -> Expr\nbuild d seed =\n  if d <= 0 then\n    Lit (bound seed)\n  else\n    Add\n      (build (d - 1) (seed * 2 + 1))\n      (Max (Mul (build (d - 1) (seed * 3 + 1)) (Lit (seed + 7))) (Min (Lit seed) (Lit 7)))\n\neval : Expr -> Int\neval (Lit n) = n\neval (Add a b) = bound (eval a + eval b)\neval (Mul a b) = bound (bound (eval a) * bound (eval b))\neval (Max a b) = if eval a > eval b then eval a else eval b\neval (Min a b) = if eval a < eval b then eval a else eval b\n\nmain : Int\nmain = eval (Add (build 15 3) (build 15 4))\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/gcblind-out" "$d"'
+exit: 0
+run: "$TMPDIR/gcblind-out/bin/gcblind" 2>&1
+out-equals: 738997
+run: sh -c 'VUNA_NATIVE_GC_MIN=2097152 "$TMPDIR/gcblind-out/bin/gcblind" 2>&1'
+out-equals: 738997
+run: sh -c 'VUNA_NATIVE_GC_MIN=16777216 "$TMPDIR/gcblind-out/bin/gcblind" 2>&1'
+out-equals: 738997
