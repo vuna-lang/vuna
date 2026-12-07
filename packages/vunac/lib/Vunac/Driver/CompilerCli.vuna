@@ -13,6 +13,7 @@ import Base
 -- 传递，需要写回的地方（manifest 诊断配置、sarif/json 收集）返回更新后的 `CliOpts`
 -- （`Pair Int CliOpts`）。
 import Vunac.Base.Check
+import Vunac.Driver.CliSupport
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.Modules
 import Vunac.Loader.CompilerId
@@ -655,29 +656,6 @@ removedCommand _prog cmd hint =
   do
     _ <- consolePrint "error: ${cmd} has been removed; ${hint}\n"
     pure 2
-
--- 被删除 flag 的可操作提示（Vuna.Cli 的工具命令复用同一张表）。
--- flag 名用「两条横线 + 名字」拼接，源码里不出现这些 flag 的字面量。
-dashFlag : String -> String
-dashFlag name = "--${name}"
-
-export removedFlagHint : String -> Maybe String
-removedFlagHint flag =
-  if flag == dashFlag "dt" then
-    Just "DT is the only path; drop the flag"
-  else if flag == dashFlag "package" then
-    Just "use build or compile"
-  else if flag == dashFlag "split" then
-    Just "split is the only output model; use build --out OUT [DIR] or compile <pkg-dir> OUT"
-  else if flag == dashFlag "root" then
-    Just "module resolution is decided by the nearest vuna.toml; set VUNA_BASE for standalone files"
-  else if flag == dashFlag "out" then
-    Just "pass OUTDIR positionally to compile; build accepts --out DIR"
-  else if flag == dashFlag "no-typecheck" then
-    Just "checking is always enabled"
-  else if flag == dashFlag "typecheck" then
-    Just "checking is always enabled"
-  else if flag == dashFlag "typed" then Just "DT is the only path" else Nothing
 
 -- | CLI 辅助：removedFlag（参数/退出码约定见 tooling.md）。
 removedFlag : Member nConsole ConsoleOp r => String -> String -> Eff r Int
