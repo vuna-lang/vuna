@@ -1,4 +1,4 @@
-import Prelude
+import Base
 
 class Cmp a where
   describe : a -> String

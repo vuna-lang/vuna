@@ -1,6 +1,6 @@
 -- `firstSuccess` 命中即停：命中之后的候选动作只构造、不执行；
 -- 全部失败时才会逐个执行。用值句柄记录「候选是否跑过」。
-import Prelude
+import Base
 import Base.Effect.Core as Eff
 import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef

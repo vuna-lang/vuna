@@ -1,6 +1,6 @@
 -- 实例 ctx 蕴含父类实例：`instance Base a => Ext (Box a)` 的父类字典
 -- `Base (Box a)` 由 `Base a` 与参数化实例递归得到。
-import Prelude
+import Base
 
 class Base a where
   base : a -> Int

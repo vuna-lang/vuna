@@ -1,5 +1,5 @@
 -- 负例：父类只能在 class 声明之前引用（按源顺序）⇒ TC_UnknownClass。
-import Prelude
+import Base
 
 class A a => B a where
   b : a -> Int

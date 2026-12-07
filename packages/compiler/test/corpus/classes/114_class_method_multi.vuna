@@ -1,6 +1,6 @@
 -- 多方法 class：只有中间那个方法带约束；字典字段顺序 / 投影 arity / 调用点实参
 -- 都必须按方法逐个对齐。
-import Prelude
+import Base
 
 class Two f where
   plain : f Int -> Int

@@ -7,7 +7,7 @@
 --
 -- 左/右 section 展开成 lambda：DT 精化在**推断位置**不接受无签名的 lambda
 -- （TC_LambdaNoSignature），所以这里按真实用法把它们传给带函数签名的参数（检查模式）。
-import Prelude
+import Base
 
 applyTo : (Int -> Int) -> Int
 applyTo f = f 5

@@ -1,5 +1,5 @@
 -- HOF 的部分应用实参：`map (add k) xs`（cb = EApp (EVar) pargs）同样按元素尺寸展开。
-import Prelude
+import Base
 
 data Nat : Type where
   Zero : Nat

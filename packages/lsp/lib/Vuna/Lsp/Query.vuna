@@ -749,16 +749,16 @@ exportModuleName (XModule name sp) = Just name
 exportModuleName (XNamespace name Nothing sp) = Just name
 exportModuleName item = Nothing
 
--- | 内部：Prelude 的整模块重导出面（`module Base.Data.Bool` 等）——这些模块的短名在任意模块里
--- 可见；读不到或解析失败时为 []。
+-- | 内部：默认门面 `Base` 的整模块重导出面（`module Base.Data.Bool` 等）——这些模块的短名在
+-- 任意模块里可见；读不到或解析失败时为 []。
 preludeReexportModules : Member nFs FsOp r => List Root -> Eff r (List String)
 preludeReexportModules roots =
   do
-    src <- moduleSourceIn roots "Prelude"
+    src <- moduleSourceIn roots "Base"
     case src of
       Nothing => pure []
       Just source =>
-        case parseSource "<prelude>" source of
+        case parseSource "<base>" source of
           ErrC _e => pure []
           OkC sf =>
             let

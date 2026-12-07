@@ -1,6 +1,6 @@
 -- 局部签名的类参数是高阶 kind：`m Int` 让 `m` 量化为 `Type -> Type`，字典实参按
 -- 类参数 kind 检查。
-import Prelude
+import Base
 
 class Box f where
   peek : f Int -> Int

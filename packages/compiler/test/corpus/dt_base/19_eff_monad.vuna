@@ -1,6 +1,6 @@
 -- `Base.Effect.Core` 自带 `Monad (Eff r)` 实例；import 后可直接 do / >>= / >> / bind。
 -- 本夹具用纯行 Nil 跑 runPure。
-import Prelude
+import Base
 import Base.Effect.Core as Eff
 
 prog : Eff [] Int

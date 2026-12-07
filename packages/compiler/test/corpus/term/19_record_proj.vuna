@@ -1,5 +1,5 @@
 -- 记录字段投影是构造子的真子项；`case <投影>` 的模式仍然继承尺寸。元组按位置模式解构。
-import Prelude
+import Base
 
 record Node2 where
   left : Tree

@@ -1,5 +1,5 @@
 -- 转发器被部分应用后再调用（`via k = apply k`）：拼起来是相等调用，必须拒绝。
-import Prelude
+import Base
 
 data Nat : Type where
   Zero : Nat

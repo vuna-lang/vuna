@@ -1,6 +1,6 @@
 -- let 签名带 class 约束：`tag` 自包含字典参数，`render` / `main` 都保持 nullary
 -- （字典若被提升到外层签名，`main` 会因带隐式参数触发 `TC_MainArity`）。
-import Prelude
+import Base
 
 render : String
 render =

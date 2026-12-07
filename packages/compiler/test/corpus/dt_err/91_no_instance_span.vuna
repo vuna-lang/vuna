@@ -1,7 +1,7 @@
 -- 位置夹具：定义级收尾的未解字典目标必须带位置（而不是无位置的 NoLoc 消息）。
 -- span 指在 `bad = nameOf MkB` 里的 `nameOf`（16:7），片段不依赖仓库绝对路径；
 -- `.diag.json` 锁定错误码与位置。
-import Prelude
+import Base
 
 data B : Type where
   MkB : B

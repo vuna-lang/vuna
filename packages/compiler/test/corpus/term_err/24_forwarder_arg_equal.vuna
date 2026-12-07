@@ -1,5 +1,5 @@
 -- 回调实参不是纯形参（`k (Link Zero c)`）：替换后拿不到尺寸关系，必须拒绝。
-import Prelude
+import Base
 
 data Nat : Type where
   Zero : Nat

@@ -1,6 +1,6 @@
 -- 运算符的声明位统一带括号：顶层签名/定义、导出、data 构造子、class 与 instance 方法。
 -- 使用位才裸写（中缀 `a <=> b`、前缀/传值 `(<=>)`）。
-import Prelude
+import Base
 
 export (<=>) : Int -> Int -> Int
 (<=>) x y = x * 10 + y

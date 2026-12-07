@@ -1,6 +1,6 @@
 -- 局部签名里的类型层函数是 lowercase 全局定义（`resOp : Op -> Type`），不能当成
 -- 待量化的类型变量；只有作用域外的**未定义**小写名才量化。
-import Prelude
+import Base
 
 data Op : Type where
   Bump : Int -> Op

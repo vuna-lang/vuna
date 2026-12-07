@@ -50,7 +50,7 @@ export record Root where
   rootExports : Maybe (List String)
   rootLayerRules : List Layer
   -- | 本根对应包的模块是否自动注入 `Prelude`（来自 `[package] implicit-prelude`）。
-  rootImplicitPrelude : Bool
+  rootImplicitImports : Bool
   -- | 本根是库面还是入口目录。
   rootKind : RootKind
 
@@ -99,16 +99,16 @@ contextWithPackageName pkg ctx = { ctx | contextPackageName = pkg }
 
 -- | 关闭所有模块根的隐式 Prelude 注入。编译器提供的内建模块由编译器直接装载，
 -- 不能再注入 Prelude（否则会 import 回自己的族，形成环）。
-export contextWithoutImplicitPrelude : PackageContext -> PackageContext
-contextWithoutImplicitPrelude ctx =
+export contextWithoutImplicitImports : PackageContext -> PackageContext
+contextWithoutImplicitImports ctx =
   { ctx
-    | contextRoots = List.map clearImplicitPreludeRoot ctx.contextRoots,
-    contextAppRoots = List.map clearImplicitPreludeRoot ctx.contextAppRoots
+    | contextRoots = List.map clearImplicitImportsRoot ctx.contextRoots,
+    contextAppRoots = List.map clearImplicitImportsRoot ctx.contextAppRoots
   }
 
 -- | 清掉单个根上的隐式 Prelude 标记。
-clearImplicitPreludeRoot : Root -> Root
-clearImplicitPreludeRoot r = { r | rootImplicitPrelude = False }
+clearImplicitImportsRoot : Root -> Root
+clearImplicitImportsRoot r = { r | rootImplicitImports = False }
 
 -- | 上下文身份：包目录 + 各模块根。普通包上下文与测试上下文的 `contextDir` 相同，
 -- 但 roots 不同（测试上下文多一个 `<pkg>/test`）；缓存 / 分组键必须用本函数，不能只用
@@ -183,8 +183,8 @@ packageExports package = package.packageManifest.manifestExports
 export packageLayers : Package -> List Layer
 packageLayers package = package.packageManifest.manifestLayers
 
-export packageImplicitPrelude : Package -> Bool
-packageImplicitPrelude package = package.packageManifest.manifestImplicitPrelude
+export packageImplicitImports : Package -> Bool
+packageImplicitImports package = package.packageManifest.manifestImplicitImports
 
 -- ---------------------------------------------------------------- 路径工具
 -- 相对路径按当前工作目录归一为绝对路径（向上找 manifest 前必须先绝对化，
@@ -724,7 +724,7 @@ dependencyRootOf package =
     (packageName package)
     (packageExports package)
     (packageLayers package)
-    (packageImplicitPrelude package)
+    (packageImplicitImports package)
     RootLib
 
 -- DFS 后序：先深依赖、再直接依赖本体；按包名去重（首次出现保留）。
@@ -755,7 +755,7 @@ packageRoots package =
         selfName
         Nothing
         (packageLayers package)
-        (packageImplicitPrelude package)
+        (packageImplicitImports package)
         RootLib
   in case dependencyRoots [selfName] package.packageDependencies of
     (_seen, roots) => selfRoot :: roots
@@ -774,7 +774,7 @@ packageAppRoot package =
     (packageName package)
     Nothing
     (packageLayers package)
-    (packageImplicitPrelude package)
+    (packageImplicitImports package)
     RootApp
 
 -- 已知 Package 的上下文（调用方已有包对象时不必重新读盘）。
@@ -806,9 +806,9 @@ export contextScanRoots : PackageContext -> List Root
 contextScanRoots ctx = append (contextAllRoots ctx) (contextSelfAppRoots ctx)
 
 -- | 编译器提供的内建模块用的最小上下文：只有模块根，没有包对象 / app 根。
--- 包名固定为 `vuna-base`（服务模块都属于该包），隐式 Prelude 由调用方关闭。
+-- 包名固定为 `vuna-core`（`Vuna.Core` 的声明身份），隐式导入由调用方关闭。
 export contextForBuiltin : List Root -> PackageContext
-contextForBuiltin roots = PackageContext "" Nothing roots [] "vuna-base" False
+contextForBuiltin roots = PackageContext "" Nothing roots [] "vuna-core" False
 
 -- | `app/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `app/` 根由 loader 追加。
 export packageAppContext : Member nFs FsOp r, Member nEnv EnvOp r => Package -> Eff r (Check PackageContext)
