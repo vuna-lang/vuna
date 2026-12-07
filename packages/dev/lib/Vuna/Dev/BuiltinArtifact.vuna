@@ -18,8 +18,8 @@ import Vunac.Frontend.Lexer
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
 import Vuna.Toolkit.Cli.Args
-import Vuna.Toolkit.Doc.Comments
-import Vuna.Toolkit.Doc.Types
+import Vunac.Frontend.DocComments
+import Vunac.Frontend.DocTypes
 import Vuna.Plugin.Args
 import Vuna.Dev.Commands as DevSpec
 import Vuna.Toolchain.Commands

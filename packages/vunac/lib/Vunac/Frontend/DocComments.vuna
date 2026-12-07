@@ -9,13 +9,13 @@
 -- 左侧的目标（模块头不参与）。两种位置同时存在时前置优先，孤儿 doc 忽略。
 --
 -- 顶层签名 `DSig` 与同名 `DFun`：doc 写在签名前或首子句前都归到该名字（先出现者优先）。
-module Vuna.Toolkit.Doc.Comments where
+module Vunac.Frontend.DocComments where
 
 import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Lexer
-import Vuna.Toolkit.Doc.Types
+import Vunac.Frontend.DocTypes
 
 -- ---------------------------------------------------------------
 -- 目标

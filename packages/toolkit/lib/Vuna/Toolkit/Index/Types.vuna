@@ -22,7 +22,7 @@ export record ModuleInfo(..) where
   modBytes : Int
   -- | 顶层声明条数（按本文件可见 fixity 重排后计数）。
   modDecls : Int
-  -- | 模块 docstring（`module` 头之前的 `-- |` 块，识别规则见 [Vuna.Toolkit.Doc.Comments]），
+  -- | 模块 docstring（`module` 头之前的 `-- |` 块，识别规则见 [Vunac.Frontend.DocComments]），
   -- `vuna-dev api` 用它渲染模块标题下的说明。
   modDoc : String
 
