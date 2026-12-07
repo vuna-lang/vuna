@@ -15,6 +15,7 @@
 module Vuna.Lsp.Bindings where
 
 import Vuna.Compiler.Base.Check
+import Vuna.Compiler.Builtin
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Lexer
 import Vuna.Compiler.Frontend.Parser
@@ -332,7 +333,13 @@ modulePathOf uri name =
       ErrC e => pure ""
       OkC (label, ctx) => probeRoots (contextRoots ctx) name
 
--- | 模块名 → 源文本：按给定模块根探测（`probeRoots`），找不到返回 `Nothing`；读盘失败由宿主层硬失败。
+-- | 内建模块（`Base.Data.Bool` 等）磁盘上没有源文件，源码由编译器提供；与 Loader 同源，
+-- 供 case split 之类的 parse 级构造子查询使用。
+builtinSource : String -> Maybe String
+builtinSource name = lookupPair name builtinModuleSources
+
+-- | 模块名 → 源文本：按给定模块根探测（`probeRoots`）；磁盘没有时回退内建模块源码，
+-- 两者都没有返回 `Nothing`；读盘失败由宿主层硬失败。
 -- 调用方持有一份 `PackageContext`，直接传它的 roots，避免每个 binder 都重算一次上下文；
 -- 依赖模块每次读盘，未保存的改动不反映。
 export moduleSourceIn : Member nFs FsOp r => List Root -> String -> Eff r (Maybe String)
@@ -340,7 +347,7 @@ moduleSourceIn roots name =
   do
     path <- probeRoots roots name
     if path == "" then
-      pure Nothing
+      pure (builtinSource name)
     else
       do
         exists <- fsFileExists path
@@ -349,7 +356,7 @@ moduleSourceIn roots name =
             source <- fsReadFile path
             pure (Just source)
         else
-          pure Nothing
+          pure (builtinSource name)
 
 -- | 内部：从源文本的注释里取模块级 docstring；词法失败时返回 ""。
 moduleDocOf : SourceFile -> String -> String
