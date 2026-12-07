@@ -240,8 +240,9 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh checks/native-ir-stability.
 
 **落地形态**：清扫按**段**分片（`segIdx % n == wid`），标记仍单线程。
 
-- **线程数**：`VUNA_NATIVE_GC_WORKERS`，缺省 = `sched_getaffinity` 的核数（上限 64）；
-  `1` = 串行，与改动前逐条相同。worker 在入口 `init_tcb` 之后常驻，等代数（`futex_wait`）。
+- **线程数**：`VUNA_NATIVE_GC_WORKERS`，缺省 `1`（串行，与改动前逐条相同）。并行清扫目前
+  会漏扫：native 自举的 parity 门禁可复现随机越界；修好前不默认开启。设 `>1`（上限 64）才
+  启用并行；worker 在入口 `init_tcb` 之后常驻，等代数（`futex_wait`）。
 - **派发与等齐**：主线程 `lock inc` 代数 → 唤醒全部 worker → 自己扫 0 号分片 → 逐格等
   `rt_gc_worker_ack[wid] == 这一代`（**每格的 futex 就是这一格自己**）。
   不能用全局完成计数：上一代迟到的 ack 会被算进这一代，主线程提前返回就会和还在扫的
