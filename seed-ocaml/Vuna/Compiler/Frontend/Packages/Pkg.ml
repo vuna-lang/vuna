@@ -39,16 +39,16 @@ let v_packageExports = (fun (package : t_Package) -> ((package).f_Package_packag
 # 184 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageLayers = (fun (package : t_Package) -> ((package).f_Package_packageManifest).Frontend_dManifest.f_Manifest_manifestLayers)
 
-# 187 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 188 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageImplicitImports = (fun (package : t_Package) -> ((package).f_Package_packageManifest).Frontend_dManifest.f_Manifest_manifestImplicitImports)
 
-# 196 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 197 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_absolutePath = (fun (dtb_u_u21 : string) (dtb_u_u24 : string) -> (Obj.repr ((fun (dtb_u_u29 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u30 = Obj.obj ((if ((B_dData_dString.v_startsWith "/") dtb_u_u24) then (let dtb_u_u33 = (Base_dLoc.v_normalizePath dtb_u_u24) in (Obj.repr ((fun (dtb_u_u34 : Vuna_dCore.t_EffUnit) -> dtb_u_u33)))) else (Obj.repr ((fun (dtb_u_u39 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u42 = ((B_dEffect_dEnv.v_envGetCwd_u_udirect dtb_u_u21) dtb_u_u39) in (let dtb_u_u44 = (Base_dLoc.v_normalizePath (String.concat "" [dtb_u_u42; "/"; dtb_u_u24])) in dtb_u_u44))))))) in (let dtb_u_u46 = (dtb_u_u30 dtb_u_u29) in (((B_dEffect_dEnv.v_envRealPath_u_udirect dtb_u_u21) dtb_u_u46) dtb_u_u29)))))))
 
-# 196 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 197 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_absolutePath_u_udirect = (fun (nEnv : string) (path : string) _u_ueffTok -> (let dtb_u_u30 = Obj.obj ((if ((B_dData_dString.v_startsWith "/") path) then (let dtb_u_u33 = (Base_dLoc.v_normalizePath path) in (Obj.repr ((fun (dtb_u_u34 : Vuna_dCore.t_EffUnit) -> dtb_u_u33)))) else (Obj.repr ((fun (dtb_u_u39 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u42 = ((B_dEffect_dEnv.v_envGetCwd_u_udirect nEnv) dtb_u_u39) in (let dtb_u_u44 = (Base_dLoc.v_normalizePath (String.concat "" [dtb_u_u42; "/"; path])) in dtb_u_u44))))))) in (let dtb_u_u46 = (dtb_u_u30 _u_ueffTok) in (((B_dEffect_dEnv.v_envRealPath_u_udirect nEnv) dtb_u_u46) _u_ueffTok))))
 
-# 208 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 209 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_joinPathsText = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__12, dtb__13) -> (match dtb__13 with
   | Vuna_dCore.C_List_Nil -> dtb__12
@@ -58,39 +58,39 @@ let rec v_joinPathsText = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 wi
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 227 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 228 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_findWorkspaceUp = (fun (dtb_u_u50 : string) (dtb_u_u53 : int) (dtb_u_u54 : string) (dtb_u_u55 : string) -> (if (dtb_u_u53 <= 0) then (let dtb_u_u57 = dtb_u_u55 in (Obj.repr ((fun (dtb_u_u58 : Vuna_dCore.t_EffUnit) -> dtb_u_u57)))) else (Obj.repr ((fun (dtb_u_u63 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u66 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u50) (dtb_u_u54 ^ "/vuna.toml")) dtb_u_u63) in (if dtb_u_u66 then (let dtb_u_u74 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u50) (dtb_u_u54 ^ "/vuna.toml")) dtb_u_u63) in (match ((Frontend_dManifest.v_parseManifest (dtb_u_u54 ^ "/vuna.toml")) dtb_u_u74) with
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u75) -> (if (dtb_u_u75).Frontend_dManifest.f_Manifest_manifestIsWorkspace then (let dtb_u_u77 = dtb_u_u54 in dtb_u_u77) else (((((v_workspaceUp_u_udirect dtb_u_u50) dtb_u_u53) dtb_u_u54) dtb_u_u55) dtb_u_u63))
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u79) -> (((((v_workspaceUp_u_udirect dtb_u_u50) dtb_u_u53) dtb_u_u54) dtb_u_u55) dtb_u_u63)
   | _ -> failwith "DT: impossible branch"
 )) else (((((v_workspaceUp_u_udirect dtb_u_u50) dtb_u_u53) dtb_u_u54) dtb_u_u55) dtb_u_u63))))))))
-# 243 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 244 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_workspaceUp = (fun (dtb_u_u80 : string) (dtb_u_u83 : int) (dtb_u_u84 : string) (dtb_u_u85 : string) -> (let dtb_u_u86 = (Base_dStore.v_storeParentPathOf dtb_u_u84) in (if (dtb_u_u86 = dtb_u_u84) then (let dtb_u_u88 = dtb_u_u85 in (Obj.repr ((fun (dtb_u_u89 : Vuna_dCore.t_EffUnit) -> dtb_u_u88)))) else ((((v_findWorkspaceUp dtb_u_u80) (dtb_u_u83 - 1)) dtb_u_u86) dtb_u_u85))))
-# 227 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 228 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_findWorkspaceUp_u_udirect = (fun (nFs : string) (fuel : int) (dir : string) (start : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u57 = start in dtb_u_u57) else (let dtb_u_u66 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) (dir ^ "/vuna.toml")) _u_ueffTok) in (if dtb_u_u66 then (let dtb_u_u74 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) (dir ^ "/vuna.toml")) _u_ueffTok) in (match ((Frontend_dManifest.v_parseManifest (dir ^ "/vuna.toml")) dtb_u_u74) with
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u75) -> (if (dtb_u_u75).Frontend_dManifest.f_Manifest_manifestIsWorkspace then (let dtb_u_u77 = dir in dtb_u_u77) else (((((v_workspaceUp_u_udirect nFs) fuel) dir) start) _u_ueffTok))
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u79) -> (((((v_workspaceUp_u_udirect nFs) fuel) dir) start) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 )) else (((((v_workspaceUp_u_udirect nFs) fuel) dir) start) _u_ueffTok)))))
-# 243 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 244 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_workspaceUp_u_udirect = (fun (nFs : string) (fuel : int) (dir : string) (start : string) _u_ueffTok -> (let dtb_u_u86 = (Base_dStore.v_storeParentPathOf dir) in (if (dtb_u_u86 = dir) then (let dtb_u_u88 = start in dtb_u_u88) else (((((v_findWorkspaceUp_u_udirect nFs) (fuel - 1)) dtb_u_u86) start) _u_ueffTok))))
 
-# 221 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 222 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_projectRootAbsEff = (fun (nFs : string) (start : string) -> (let base = (Base_dLoc.v_normalizePath start) in ((((v_findWorkspaceUp nFs) ((2 * (String.length base)) + 4)) base) base)))
 
-# 221 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 222 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_projectRootAbsEff_u_udirect = (fun (nFs : string) (start : string) _u_ueffTok -> (let dtb_u_u94 = (Base_dLoc.v_normalizePath start) in (((((v_findWorkspaceUp_u_udirect nFs) ((2 * (String.length dtb_u_u94)) + 4)) dtb_u_u94) dtb_u_u94) _u_ueffTok)))
 
-# 215 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 216 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_projectRootEff = (fun (dtb_u_u95 : string) (dtb_u_u96 : string) (dtb_u_u100 : string) -> (Obj.repr ((fun (dtb_u_u105 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u108 = (((v_absolutePath_u_udirect dtb_u_u96) dtb_u_u100) dtb_u_u105) in (((v_projectRootAbsEff_u_udirect dtb_u_u95) dtb_u_u108) dtb_u_u105))))))
 
-# 215 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 216 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_projectRootEff_u_udirect = (fun (nFs : string) (nEnv : string) (start : string) _u_ueffTok -> (let dtb_u_u108 = (((v_absolutePath_u_udirect nEnv) start) _u_ueffTok) in (((v_projectRootAbsEff_u_udirect nFs) dtb_u_u108) _u_ueffTok)))
 
-# 250 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 251 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_pkgStoreRootOf = (fun (projectRoot : string) -> (projectRoot ^ "/.vuna/packages"))
 
-# 255 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 256 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_loadManifestAt = (fun (dtb_u_u110 : string) (dtb_u_u113 : string) -> (Obj.repr ((fun (dtb_u_u118 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u121 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u110) dtb_u_u113) dtb_u_u118) in (if dtb_u_u121 then (let dtb_u_u129 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u110) dtb_u_u113) dtb_u_u118) in (let dtb_u_u131 = (match ((Frontend_dManifest.v_parseManifest dtb_u_u113) dtb_u_u129) with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u133) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u133))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u134) -> (match (Frontend_dManifest.v_validateManifest dtb_u_u134) with
@@ -101,7 +101,7 @@ let v_loadManifestAt = (fun (dtb_u_u110 : string) (dtb_u_u113 : string) -> (Obj.
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u131)) else (let dtb_u_u138 = (((Base_dErrorCatalog_dPackage.v_pkgPath1 dtb_u_u113) (Base_dErrorCatalog_dPackage.C_PkgError_MissingManifest ((Base_dLoc.v_normalizePath (Frontend_dManifest.v_manifestDir dtb_u_u113))))) (Base_dLoc.v_normalizePath (Frontend_dManifest.v_manifestDir dtb_u_u113))) in dtb_u_u138)))))))
 
-# 255 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 256 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_loadManifestAt_u_udirect = (fun (nFs : string) (path : string) _u_ueffTok -> (let dtb_u_u121 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) path) _u_ueffTok) in (if dtb_u_u121 then (let dtb_u_u129 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) path) _u_ueffTok) in (let dtb_u_u131 = (match ((Frontend_dManifest.v_parseManifest path) dtb_u_u129) with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u133) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u133))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u134) -> (match (Frontend_dManifest.v_validateManifest dtb_u_u134) with
@@ -112,21 +112,21 @@ let v_loadManifestAt_u_udirect = (fun (nFs : string) (path : string) _u_ueffTok 
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u131)) else (let dtb_u_u138 = (((Base_dErrorCatalog_dPackage.v_pkgPath1 path) (Base_dErrorCatalog_dPackage.C_PkgError_MissingManifest ((Base_dLoc.v_normalizePath (Frontend_dManifest.v_manifestDir path))))) (Base_dLoc.v_normalizePath (Frontend_dManifest.v_manifestDir path))) in dtb_u_u138))))
 
-# 273 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 274 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_manifestNameString = (fun (manifest : Frontend_dManifest.t_Manifest) -> (match (manifest).Frontend_dManifest.f_Manifest_manifestName with
   | B_dData_dMaybe.C_Maybe_Nothing -> ""
   | B_dData_dMaybe.C_Maybe_Just (dtb__30) -> dtb__30
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 281 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 282 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_memStackDir = (fun _uctx0 mc0 mc1 -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__31, dtb__32) -> (if (((Vuna_dCore.v__x61__x61_ _uctx0) (B_dData_dTuple_dOps.v_firstOf dtb__31)) mc0) then true else (((v_memStackDir _uctx0) mc0) dtb__32))
   | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 285 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 286 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_cyclePrefix = (fun _uctx0 mc0 mc1 -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__33, dtb__34) -> (if (((Vuna_dCore.v__x61__x61_ _uctx0) (B_dData_dTuple_dOps.v_firstOf dtb__33)) mc0) then (B_dData_dMaybe.C_Maybe_Just ((Vuna_dCore.C_List__x58__x58_ (dtb__33, Vuna_dCore.C_List_Nil)))) else (match (((v_cyclePrefix _uctx0) mc0) dtb__34) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -137,7 +137,7 @@ let rec v_cyclePrefix = (fun _uctx0 mc0 mc1 -> (match mc1 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 295 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 296 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_cycleMessage = (fun (mc0 : string) (mc1 : string B_dData_dMaybe.t_Maybe) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__36) -> (match (((v_cyclePrefix B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) mc0) mc2) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ("pkg: dependency cycle at " ^ mc0)
@@ -148,59 +148,59 @@ let v_cycleMessage = (fun (mc0 : string) (mc1 : string B_dData_dMaybe.t_Maybe) (
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 303 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 304 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_dependencyNameOk = (fun _uctx0 mc0 mc1 -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__38) -> (((Vuna_dCore.v__x61__x61_ _uctx0) dtb__38) mc1)
   | B_dData_dMaybe.C_Maybe_Nothing -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 307 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 308 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_mismatchMessage = (fun (mc0 : string B_dData_dMaybe.t_Maybe) (mc1 : string) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__39) -> (String.concat "" ["pkg: dependency "; dtb__39; " expects package name "; dtb__39; " but found "; mc1])
   | B_dData_dMaybe.C_Maybe_Nothing -> "pkg: package name mismatch"
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 354 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 355 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_originRecordPath = (fun (dir : string) -> (dir ^ "/.origin"))
 
-# 361 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 362 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_keepOriginLines = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__40, dtb__41) -> (let t = (B_dData_dString.v_trim dtb__40) in (if (t = "") then (v_keepOriginLines dtb__41) else (Vuna_dCore.C_List__x58__x58_ (t, (v_keepOriginLines dtb__41)))))
   | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 358 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 359 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_originLines = (fun (originText : string) -> (v_keepOriginLines ((B_dData_dString.v_split "\n") originText)))
 
-# 368 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 369 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_originHas = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__42, dtb__43) -> (if (dtb__42 = mc0) then true else ((v_originHas mc0) dtb__43))
   | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 372 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 373 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_originDetail = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
   | Vuna_dCore.C_List_Nil -> (String.concat "" ["declared "; mc0; ", store recorded no source"])
   | _ -> (String.concat "" ["declared "; mc0; ", store recorded "; ((B_dData_dString.v_join ", ") mc1)])
 ))
 
-# 377 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 378 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_originRecorded = (fun (dep : Frontend_dManifest.t_Dependency) (originText : string) -> ((v_originHas (Frontend_dManifest.v_depSourceText (Frontend_dManifest.v_depSourceOf dep))) (v_originLines originText)))
 
-# 382 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 383 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_provenanceDiagnostic = (fun (dep : Frontend_dManifest.t_Dependency) (originText : string) -> (let declared = (Frontend_dManifest.v_depSourceText (Frontend_dManifest.v_depSourceOf dep)) in (let detail = ((v_originDetail declared) (v_originLines originText)) in ((Base_dDiagnostic.v_withAbsent Base_dDiagnostic.C_NoSourceReason_NsPackageGraph) ((Base_dErrorCatalog_dPackage.v_pkgMsg (Base_dErrorCatalog_dPackage.C_PkgError_ProvenanceMismatch ((Frontend_dManifest.v_depAliasOf dep), detail))) (Vuna_dCore.C_Vec__x58__x58_ ((Frontend_dManifest.v_depAliasOf dep), (Vuna_dCore.C_Vec__x58__x58_ (detail, Vuna_dCore.C_Vec_Nil)))))))))
 
-# 395 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 396 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_verifyProvenanceEff = (fun (dtb_u_u188 : string) (dtb_u_u191 : Frontend_dManifest.t_Dependency) (dtb_u_u192 : string) -> (let dtb_u_u193 = (v_originRecordPath dtb_u_u192) in (Obj.repr ((fun (dtb_u_u198 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u201 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u188) dtb_u_u193) dtb_u_u198) in (if dtb_u_u201 then (let dtb_u_u209 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u188) dtb_u_u193) dtb_u_u198) in (if ((v_originRecorded dtb_u_u191) dtb_u_u209) then (let dtb_u_u211 = (Base_dDiagnostic.C_Check_OkC (0)) in dtb_u_u211) else (let dtb_u_u214 = (Base_dDiagnostic.C_Check_ErrC (((v_provenanceDiagnostic dtb_u_u191) dtb_u_u209))) in dtb_u_u214))) else (let dtb_u_u217 = (Base_dDiagnostic.C_Check_ErrC (((v_provenanceDiagnostic dtb_u_u191) ""))) in dtb_u_u217))))))))
 
-# 395 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 396 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_verifyProvenanceEff_u_udirect = (fun (nFs : string) (dep : Frontend_dManifest.t_Dependency) (dir : string) _u_ueffTok -> (let dtb_u_u193 = (v_originRecordPath dir) in (let dtb_u_u201 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) dtb_u_u193) _u_ueffTok) in (if dtb_u_u201 then (let dtb_u_u209 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) dtb_u_u193) _u_ueffTok) in (if ((v_originRecorded dep) dtb_u_u209) then (let dtb_u_u211 = (Base_dDiagnostic.C_Check_OkC (0)) in dtb_u_u211) else (let dtb_u_u214 = (Base_dDiagnostic.C_Check_ErrC (((v_provenanceDiagnostic dep) dtb_u_u209))) in dtb_u_u214))) else (let dtb_u_u217 = (Base_dDiagnostic.C_Check_ErrC (((v_provenanceDiagnostic dep) ""))) in dtb_u_u217)))))
 
-# 409 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 410 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_verifyIdentityEff = (fun (dtb_u_u219 : string) (dtb_u_u222 : Frontend_dManifest.t_Dependency) (dtb_u_u223 : string) (dtb_u_u224 : Frontend_dManifest.t_Manifest) -> (match (Frontend_dManifest.v_depIdentityOf dtb_u_u222) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u226 = (Base_dDiagnostic.C_Check_OkC (0)) in (Obj.repr ((fun (dtb_u_u227 : Vuna_dCore.t_EffUnit) -> dtb_u_u226))))
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u228) -> (Obj.repr ((fun (dtb_u_u233 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u236 = ((((Frontend_dPackages_dContent.v_packageSourceEff_u_udirect dtb_u_u219) dtb_u_u223) dtb_u_u224) dtb_u_u233) in (match dtb_u_u236 with
@@ -211,7 +211,7 @@ let v_verifyIdentityEff = (fun (dtb_u_u219 : string) (dtb_u_u222 : Frontend_dMan
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 409 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 410 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_verifyIdentityEff_u_udirect = (fun (nFs : string) (dep : Frontend_dManifest.t_Dependency) (dir : string) (manifest : Frontend_dManifest.t_Manifest) _u_ueffTok -> (match (Frontend_dManifest.v_depIdentityOf dep) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u226 = (Base_dDiagnostic.C_Check_OkC (0)) in dtb_u_u226)
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u228) -> (let dtb_u_u236 = ((((Frontend_dPackages_dContent.v_packageSourceEff_u_udirect nFs) dir) manifest) _u_ueffTok) in (match dtb_u_u236 with
@@ -222,7 +222,7 @@ let v_verifyIdentityEff_u_udirect = (fun (nFs : string) (dep : Frontend_dManifes
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 430 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 431 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_verifyPathHashEff = (fun (dtb_u_u250 : string) (dtb_u_u253 : Frontend_dManifest.t_Dependency) (dtb_u_u254 : string) -> (match (Frontend_dManifest.v_depHashOf dtb_u_u253) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u256 = (Base_dDiagnostic.C_Check_OkC (0)) in (Obj.repr ((fun (dtb_u_u257 : Vuna_dCore.t_EffUnit) -> dtb_u_u256))))
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u258) -> (Obj.repr ((fun (dtb_u_u263 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u266 = (((Frontend_dPackages_dContent.v_packageFilesEff_u_udirect dtb_u_u250) dtb_u_u254) dtb_u_u263) in (match dtb_u_u266 with
@@ -233,7 +233,7 @@ let v_verifyPathHashEff = (fun (dtb_u_u250 : string) (dtb_u_u253 : Frontend_dMan
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 430 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 431 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_verifyPathHashEff_u_udirect = (fun (nFs : string) (dep : Frontend_dManifest.t_Dependency) (dir : string) _u_ueffTok -> (match (Frontend_dManifest.v_depHashOf dep) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u256 = (Base_dDiagnostic.C_Check_OkC (0)) in dtb_u_u256)
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u258) -> (let dtb_u_u266 = (((Frontend_dPackages_dContent.v_packageFilesEff_u_udirect nFs) dir) _u_ueffTok) in (match dtb_u_u266 with
@@ -244,22 +244,22 @@ let v_verifyPathHashEff_u_udirect = (fun (nFs : string) (dep : Frontend_dManifes
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 500 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 501 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_emptyPackageMemo = (((B_dContainer_dHashMap.v_fromList B_dData_dString.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_String) B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) Vuna_dCore.C_List_Nil)
 
-# 503 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 504 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_memoLookup = (fun (dtb_u_u282 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dtb_u_u283 : string) -> (Obj.repr ((fun (dtb_u_u288 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u291 = ((B_dContainer_dMutRef.v_read_u_udirect dtb_u_u282) dtb_u_u288) in (let dtb_u_u293 = ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_String) B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb_u_u283) dtb_u_u291) in dtb_u_u293))))))
 
-# 503 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 504 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_memoLookup_u_udirect = (fun (memo : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dir : string) _u_ueffTok -> (let dtb_u_u291 = ((B_dContainer_dMutRef.v_read_u_udirect memo) _u_ueffTok) in (let dtb_u_u293 = ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_String) B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dir) dtb_u_u291) in dtb_u_u293)))
 
-# 509 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 510 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_memoInsert = (fun (dtb_u_u297 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dtb_u_u298 : string) (dtb_u_u299 : t_Package) -> (Obj.repr ((fun (dtb_u_u304 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u307 = ((B_dContainer_dMutRef.v_read_u_udirect dtb_u_u297) dtb_u_u304) in (((B_dContainer_dMutRef.v_write_u_udirect dtb_u_u297) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_String) B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb_u_u298) dtb_u_u299) dtb_u_u307)) dtb_u_u304))))))
 
-# 509 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 510 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_memoInsert_u_udirect = (fun (memo : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dir : string) (pkg : t_Package) _u_ueffTok -> (let dtb_u_u307 = ((B_dContainer_dMutRef.v_read_u_udirect memo) _u_ueffTok) in (((B_dContainer_dMutRef.v_write_u_udirect memo) (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_String) B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dir) pkg) dtb_u_u307)) _u_ueffTok)))
 
-# 315 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 316 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_loadStoreDependency = (fun (dtb_u_u308 : string) (dtb_u_u309 : string) (dtb_u_u314 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dtb_u_u315 : string) (dtb_u_u316 : int) (dtb_u_u317 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (dtb_u_u318 : Frontend_dManifest.t_Dependency) -> (match (Frontend_dManifest.v_depHashOf dtb_u_u318) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u320 = ((Base_dErrorCatalog_dPackage.v_pkgNoLoc1 (Base_dErrorCatalog_dPackage.C_PkgError_NotMaterialized ((Frontend_dManifest.v_depAliasOf dtb_u_u318)))) (Frontend_dManifest.v_depAliasOf dtb_u_u318)) in (Obj.repr ((fun (dtb_u_u321 : Vuna_dCore.t_EffUnit) -> dtb_u_u320))))
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u322) -> (let dtb_u_u323 = (Frontend_dPackages_dContent.v_normalizeHash dtb_u_u322) in (let dtb_u_u324 = (String.concat "" [dtb_u_u315; "/pkgs/"; dtb_u_u323]) in (Obj.repr ((fun (dtb_u_u329 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u332 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u308) (dtb_u_u324 ^ "/.complete")) dtb_u_u329) in (if dtb_u_u332 then (let dtb_u_u340 = (((B_dEffect_dFs.v_fsReadFile_u_udirect dtb_u_u308) (dtb_u_u324 ^ "/.complete")) dtb_u_u329) in (if (dtb_u_u340 = dtb_u_u323) then (let dtb_u_u348 = ((((v_verifyProvenanceEff_u_udirect dtb_u_u308) dtb_u_u318) dtb_u_u324) dtb_u_u329) in (match dtb_u_u348 with
@@ -277,7 +277,7 @@ let rec v_loadStoreDependency = (fun (dtb_u_u308 : string) (dtb_u_u309 : string)
 )) else (let dtb_u_u384 = ((Base_dErrorCatalog_dPackage.v_pkgNoLoc1 (Base_dErrorCatalog_dPackage.C_PkgError_NotMaterialized ((Frontend_dManifest.v_depAliasOf dtb_u_u318)))) (Frontend_dManifest.v_depAliasOf dtb_u_u318)) in dtb_u_u384))) else (let dtb_u_u387 = ((Base_dErrorCatalog_dPackage.v_pkgNoLoc1 (Base_dErrorCatalog_dPackage.C_PkgError_NotMaterialized ((Frontend_dManifest.v_depAliasOf dtb_u_u318)))) (Frontend_dManifest.v_depAliasOf dtb_u_u318)) in dtb_u_u387))))))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 450 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 451 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadDependencyList = (fun (dtb_u_u389 : string) (dtb_u_u390 : string) (dtb_u_u395 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dtb_u_u396 : string) (dtb_u_u397 : int) (dtb_u_u398 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (dtb_u_u399 : string) (dtb_u_u400 : Frontend_dManifest.t_Dependency Vuna_dCore.t_List) -> (if (dtb_u_u397 <= 0) then (let dtb_u_u402 = (Base_dDiagnostic.v_icFuel "pkg") in (Obj.repr ((fun (dtb_u_u403 : Vuna_dCore.t_EffUnit) -> dtb_u_u402)))) else (match dtb_u_u400 with
   | Vuna_dCore.C_List_Nil -> (let dtb_u_u405 = (Base_dDiagnostic.C_Check_OkC (Vuna_dCore.C_List_Nil)) in (Obj.repr ((fun (dtb_u_u406 : Vuna_dCore.t_EffUnit) -> dtb_u_u405))))
   | Vuna_dCore.C_List__x58__x58_ (dtb_u_u407, dtb_u_u408) -> (Obj.repr ((fun (dtb_u_u413 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u416 = (((((((((v_loadOneDependency_u_udirect dtb_u_u389) dtb_u_u390) dtb_u_u395) dtb_u_u396) (dtb_u_u397 - 1)) dtb_u_u398) dtb_u_u399) dtb_u_u407) dtb_u_u413) in (match dtb_u_u416 with
@@ -291,7 +291,7 @@ and v_loadDependencyList = (fun (dtb_u_u389 : string) (dtb_u_u390 : string) (dtb
 )))))
   | _ -> failwith "DT: impossible branch"
 )))
-# 472 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 473 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadOneDependency = (fun (dtb_u_u435 : string) (dtb_u_u436 : string) (dtb_u_u441 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dtb_u_u442 : string) (dtb_u_u443 : int) (dtb_u_u444 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (dtb_u_u445 : string) (dtb_u_u446 : Frontend_dManifest.t_Dependency) -> (match (Frontend_dManifest.v_depSourceOf dtb_u_u446) with
   | Frontend_dManifest.C_DependencySource_DepPath (dtb_u_u447) -> (let dtb_u_u448 = ((Base_dLoc.v_joinPath dtb_u_u445) dtb_u_u447) in (Obj.repr ((fun (dtb_u_u453 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u456 = (((((((((v_loadPackageWalk_u_udirect dtb_u_u435) dtb_u_u436) dtb_u_u441) dtb_u_u442) dtb_u_u443) dtb_u_u444) (B_dData_dMaybe.C_Maybe_Just ((Frontend_dManifest.v_depAliasOf dtb_u_u446)))) dtb_u_u448) dtb_u_u453) in (match dtb_u_u456 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u457) -> (let dtb_u_u459 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u457)) in dtb_u_u459)
@@ -310,7 +310,7 @@ and v_loadOneDependency = (fun (dtb_u_u435 : string) (dtb_u_u436 : string) (dtb_
   | Frontend_dManifest.C_DependencySource_DepUrl (dtb_u_u493) -> (((((((v_loadStoreDependency dtb_u_u435) dtb_u_u436) dtb_u_u441) dtb_u_u442) dtb_u_u443) dtb_u_u444) dtb_u_u446)
   | _ -> failwith "DT: impossible branch"
 ))
-# 515 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 516 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadPackageWalk = (fun (dtb_u_u494 : string) (dtb_u_u495 : string) (dtb_u_u500 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (dtb_u_u501 : string) (dtb_u_u502 : int) (dtb_u_u503 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (dtb_u_u504 : string B_dData_dMaybe.t_Maybe) (dtb_u_u505 : string) -> (if (dtb_u_u502 <= 0) then (let dtb_u_u507 = (Base_dDiagnostic.v_icFuel "pkg") in (Obj.repr ((fun (dtb_u_u508 : Vuna_dCore.t_EffUnit) -> dtb_u_u507)))) else (let dtb_u_u509 = (Base_dLoc.v_normalizePath dtb_u_u505) in (if (((v_memStackDir B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb_u_u509) dtb_u_u503) then (let dtb_u_u511 = (Base_dErrorCatalog_dPackage.v_pkgInvalid (((v_cycleMessage dtb_u_u509) dtb_u_u504) dtb_u_u503)) in (Obj.repr ((fun (dtb_u_u512 : Vuna_dCore.t_EffUnit) -> dtb_u_u511)))) else (Obj.repr ((fun (dtb_u_u517 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u520 = (((v_memoLookup_u_udirect dtb_u_u500) dtb_u_u509) dtb_u_u517) in (match dtb_u_u520 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u521) -> (if (((v_dependencyNameOk B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb_u_u504) (v_packageName dtb_u_u521)) then (let dtb_u_u523 = (Base_dDiagnostic.C_Check_OkC (dtb_u_u521)) in dtb_u_u523) else (let dtb_u_u526 = (Base_dErrorCatalog_dPackage.v_pkgInvalid ((v_mismatchMessage dtb_u_u504) (v_packageName dtb_u_u521))) in dtb_u_u526))
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u535 = (((v_loadManifestAt_u_udirect dtb_u_u494) (dtb_u_u509 ^ "/vuna.toml")) dtb_u_u517) in (match dtb_u_u535 with
@@ -328,7 +328,7 @@ and v_loadPackageWalk = (fun (dtb_u_u494 : string) (dtb_u_u495 : string) (dtb_u_
 ))
   | _ -> failwith "DT: impossible branch"
 )))))))))
-# 315 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 316 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadStoreDependency_u_udirect = (fun (nFs : string) (nEnv : string) (memo : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (storeRoot : string) (fuel : int) (stack : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (dep : Frontend_dManifest.t_Dependency) _u_ueffTok -> (match (Frontend_dManifest.v_depHashOf dep) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u320 = ((Base_dErrorCatalog_dPackage.v_pkgNoLoc1 (Base_dErrorCatalog_dPackage.C_PkgError_NotMaterialized ((Frontend_dManifest.v_depAliasOf dep)))) (Frontend_dManifest.v_depAliasOf dep)) in dtb_u_u320)
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u322) -> (let dtb_u_u323 = (Frontend_dPackages_dContent.v_normalizeHash dtb_u_u322) in (let dtb_u_u324 = (String.concat "" [storeRoot; "/pkgs/"; dtb_u_u323]) in (let dtb_u_u332 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) (dtb_u_u324 ^ "/.complete")) _u_ueffTok) in (if dtb_u_u332 then (let dtb_u_u340 = (((B_dEffect_dFs.v_fsReadFile_u_udirect nFs) (dtb_u_u324 ^ "/.complete")) _u_ueffTok) in (if (dtb_u_u340 = dtb_u_u323) then (let dtb_u_u348 = ((((v_verifyProvenanceEff_u_udirect nFs) dep) dtb_u_u324) _u_ueffTok) in (match dtb_u_u348 with
@@ -346,7 +346,7 @@ and v_loadStoreDependency_u_udirect = (fun (nFs : string) (nEnv : string) (memo 
 )) else (let dtb_u_u384 = ((Base_dErrorCatalog_dPackage.v_pkgNoLoc1 (Base_dErrorCatalog_dPackage.C_PkgError_NotMaterialized ((Frontend_dManifest.v_depAliasOf dep)))) (Frontend_dManifest.v_depAliasOf dep)) in dtb_u_u384))) else (let dtb_u_u387 = ((Base_dErrorCatalog_dPackage.v_pkgNoLoc1 (Base_dErrorCatalog_dPackage.C_PkgError_NotMaterialized ((Frontend_dManifest.v_depAliasOf dep)))) (Frontend_dManifest.v_depAliasOf dep)) in dtb_u_u387)))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 450 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 451 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadDependencyList_u_udirect = (fun (nFs : string) (nEnv : string) (memo : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (storeRoot : string) (fuel : int) (stack : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (baseDir : string) (deps : Frontend_dManifest.t_Dependency Vuna_dCore.t_List) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u402 = (Base_dDiagnostic.v_icFuel "pkg") in dtb_u_u402) else (match deps with
   | Vuna_dCore.C_List_Nil -> (let dtb_u_u405 = (Base_dDiagnostic.C_Check_OkC (Vuna_dCore.C_List_Nil)) in dtb_u_u405)
   | Vuna_dCore.C_List__x58__x58_ (dtb_u_u407, dtb_u_u408) -> (let dtb_u_u416 = (((((((((v_loadOneDependency_u_udirect nFs) nEnv) memo) storeRoot) (fuel - 1)) stack) baseDir) dtb_u_u407) _u_ueffTok) in (match dtb_u_u416 with
@@ -360,7 +360,7 @@ and v_loadDependencyList_u_udirect = (fun (nFs : string) (nEnv : string) (memo :
 ))
   | _ -> failwith "DT: impossible branch"
 )))
-# 472 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 473 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadOneDependency_u_udirect = (fun (nFs : string) (nEnv : string) (memo : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (storeRoot : string) (fuel : int) (stack : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (baseDir : string) (dep : Frontend_dManifest.t_Dependency) _u_ueffTok -> (match (Frontend_dManifest.v_depSourceOf dep) with
   | Frontend_dManifest.C_DependencySource_DepPath (dtb_u_u447) -> (let dtb_u_u448 = ((Base_dLoc.v_joinPath baseDir) dtb_u_u447) in (let dtb_u_u456 = (((((((((v_loadPackageWalk_u_udirect nFs) nEnv) memo) storeRoot) fuel) stack) (B_dData_dMaybe.C_Maybe_Just ((Frontend_dManifest.v_depAliasOf dep)))) dtb_u_u448) _u_ueffTok) in (match dtb_u_u456 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u457) -> (let dtb_u_u459 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u457)) in dtb_u_u459)
@@ -379,7 +379,7 @@ and v_loadOneDependency_u_udirect = (fun (nFs : string) (nEnv : string) (memo : 
   | Frontend_dManifest.C_DependencySource_DepUrl (dtb_u_u493) -> ((((((((v_loadStoreDependency_u_udirect nFs) nEnv) memo) storeRoot) fuel) stack) dep) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))
-# 515 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 516 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadPackageWalk_u_udirect = (fun (nFs : string) (nEnv : string) (memo : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) (storeRoot : string) (fuel : int) (stack : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (depName : string B_dData_dMaybe.t_Maybe) (dir : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u507 = (Base_dDiagnostic.v_icFuel "pkg") in dtb_u_u507) else (let dtb_u_u509 = (Base_dLoc.v_normalizePath dir) in (if (((v_memStackDir B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb_u_u509) stack) then (let dtb_u_u511 = (Base_dErrorCatalog_dPackage.v_pkgInvalid (((v_cycleMessage dtb_u_u509) depName) stack)) in dtb_u_u511) else (let dtb_u_u520 = (((v_memoLookup_u_udirect memo) dtb_u_u509) _u_ueffTok) in (match dtb_u_u520 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u521) -> (if (((v_dependencyNameOk B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) depName) (v_packageName dtb_u_u521)) then (let dtb_u_u523 = (Base_dDiagnostic.C_Check_OkC (dtb_u_u521)) in dtb_u_u523) else (let dtb_u_u526 = (Base_dErrorCatalog_dPackage.v_pkgInvalid ((v_mismatchMessage depName) (v_packageName dtb_u_u521))) in dtb_u_u526))
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u535 = (((v_loadManifestAt_u_udirect nFs) (dtb_u_u509 ^ "/vuna.toml")) _u_ueffTok) in (match dtb_u_u535 with
@@ -398,7 +398,7 @@ and v_loadPackageWalk_u_udirect = (fun (nFs : string) (nEnv : string) (memo : (s
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 568 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 569 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_lookupPackageDir = (fun (mc0 : string) (mc1 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__119, dtb__120) -> (match dtb__119 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__121; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__122 } -> (if (dtb__121 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__122)) else ((v_lookupPackageDir mc0) dtb__120))
@@ -408,7 +408,7 @@ let rec v_lookupPackageDir = (fun (mc0 : string) (mc1 : (string, string) B_dData
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 573 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 574 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_checkUniqueNamesGo = (fun (mc0 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (mc1 : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__123, dtb__124) -> (match dtb__123 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__125; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__126 } -> (match ((v_lookupPackageDir dtb__125) mc0) with
@@ -422,86 +422,86 @@ let rec v_checkUniqueNamesGo = (fun (mc0 : (string, string) B_dData_dTuple.t_Tup
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 595 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 596 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_pkgFuelBound = 1048576
 
-# 643 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 644 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceRootOf = (fun (workspace : t_Workspace) -> (workspace).f_Workspace_workspaceRoot)
 
-# 646 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 647 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceMembersOf = (fun (workspace : t_Workspace) -> (workspace).f_Workspace_workspaceMembers)
 
-# 650 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 651 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceAllPackages = (fun (workspace : t_Workspace) -> (match (workspace).f_Workspace_workspaceRoot with
   | B_dData_dMaybe.C_Maybe_Nothing -> (workspace).f_Workspace_workspaceMembers
   | B_dData_dMaybe.C_Maybe_Just (dtb__128) -> (Vuna_dCore.C_List__x58__x58_ (dtb__128, (workspace).f_Workspace_workspaceMembers))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 793 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 794 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextAllRoots = (fun (ctx : t_PackageContext) -> ((B_dData_dList.v_append (ctx).f_PackageContext_contextRoots) (ctx).f_PackageContext_contextAppRoots))
 
-# 811 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 812 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextForBuiltin = (fun (roots : t_Root Vuna_dCore.t_List) -> { f_PackageContext_contextDir = ""; f_PackageContext_contextPackage = B_dData_dMaybe.C_Maybe_Nothing; f_PackageContext_contextRoots = roots; f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = "vuna-core"; f_PackageContext_contextRelease = false })
 
-# 835 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 836 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_findManifestUpMaybe = (fun (dtb_u_u593 : string) (dtb_u_u596 : int) (dtb_u_u597 : string) -> (if (dtb_u_u596 <= 0) then (let dtb_u_u599 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u600 : Vuna_dCore.t_EffUnit) -> dtb_u_u599)))) else (Obj.repr ((fun (dtb_u_u605 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u608 = (((B_dEffect_dFs.v_fsFileExists_u_udirect dtb_u_u593) (dtb_u_u597 ^ "/vuna.toml")) dtb_u_u605) in (if dtb_u_u608 then (let dtb_u_u610 = (B_dData_dMaybe.C_Maybe_Just (dtb_u_u597)) in dtb_u_u610) else (((((v_findManifestUpMaybeStep_u_udirect dtb_u_u593) (dtb_u_u596 - 1)) dtb_u_u597) (Frontend_dManifest.v_manifestDir dtb_u_u597)) dtb_u_u605))))))))
-# 844 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 845 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_findManifestUpMaybeStep = (fun (dtb_u_u612 : string) (dtb_u_u615 : int) (dtb_u_u616 : string) (dtb_u_u617 : string) -> (if (dtb_u_u615 <= 0) then (let dtb_u_u619 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u620 : Vuna_dCore.t_EffUnit) -> dtb_u_u619)))) else (if (dtb_u_u617 = dtb_u_u616) then (let dtb_u_u622 = B_dData_dMaybe.C_Maybe_Nothing in (Obj.repr ((fun (dtb_u_u623 : Vuna_dCore.t_EffUnit) -> dtb_u_u622)))) else (((v_findManifestUpMaybe dtb_u_u612) (dtb_u_u615 - 1)) dtb_u_u617))))
-# 835 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 836 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_findManifestUpMaybe_u_udirect = (fun (nFs : string) (fuel : int) (dir : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u599 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u599) else (let dtb_u_u608 = (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) (dir ^ "/vuna.toml")) _u_ueffTok) in (if dtb_u_u608 then (let dtb_u_u610 = (B_dData_dMaybe.C_Maybe_Just (dir)) in dtb_u_u610) else (((((v_findManifestUpMaybeStep_u_udirect nFs) (fuel - 1)) dir) (Frontend_dManifest.v_manifestDir dir)) _u_ueffTok)))))
-# 844 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 845 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_findManifestUpMaybeStep_u_udirect = (fun (nFs : string) (fuel : int) (dir : string) (parent : string) _u_ueffTok -> (if (fuel <= 0) then (let dtb_u_u619 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u619) else (if (parent = dir) then (let dtb_u_u622 = B_dData_dMaybe.C_Maybe_Nothing in dtb_u_u622) else ((((v_findManifestUpMaybe_u_udirect nFs) (fuel - 1)) parent) _u_ueffTok))))
 
-# 855 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 856 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_findManifestDirMaybe = (fun (nFs : string) (startDir : string) -> (let start = (Base_dLoc.v_normalizePath startDir) in (((v_findManifestUpMaybe nFs) ((2 * (String.length start)) + 4)) start)))
 
-# 855 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 856 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_findManifestDirMaybe_u_udirect = (fun (nFs : string) (startDir : string) _u_ueffTok -> (let dtb_u_u628 = (Base_dLoc.v_normalizePath startDir) in ((((v_findManifestUpMaybe_u_udirect nFs) ((2 * (String.length dtb_u_u628)) + 4)) dtb_u_u628) _u_ueffTok)))
 
-# 863 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 864 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_findManifestDir = (fun (dtb_u_u629 : string) (dtb_u_u632 : string) -> (Obj.repr ((fun (dtb_u_u637 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u640 = (((v_findManifestDirMaybe_u_udirect dtb_u_u629) dtb_u_u632) dtb_u_u637) in (let dtb_u_u642 = (match dtb_u_u640 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u644) -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u644))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dErrorCatalog_dPackage.v_pkgNoLoc (Base_dErrorCatalog_dPackage.C_PkgError_NoManifestUpward ((Base_dLoc.v_normalizePath dtb_u_u632)))) (Vuna_dCore.C_Vec__x58__x58_ ((Base_dLoc.v_normalizePath dtb_u_u632), Vuna_dCore.C_Vec_Nil)))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u642))))))
 
-# 863 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 864 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_findManifestDir_u_udirect = (fun (nFs : string) (startDir : string) _u_ueffTok -> (let dtb_u_u640 = (((v_findManifestDirMaybe_u_udirect nFs) startDir) _u_ueffTok) in (let dtb_u_u642 = (match dtb_u_u640 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u644) -> (Base_dDiagnostic.C_Check_OkC (dtb_u_u644))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dErrorCatalog_dPackage.v_pkgNoLoc (Base_dErrorCatalog_dPackage.C_PkgError_NoManifestUpward ((Base_dLoc.v_normalizePath startDir)))) (Vuna_dCore.C_Vec__x58__x58_ ((Base_dLoc.v_normalizePath startDir), Vuna_dCore.C_Vec_Nil)))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u642)))
 
-# 877 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 878 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_hasManifest = (fun (nFs : string) (dir : string) -> ((B_dEffect_dFs.v_fsFileExists nFs) (dir ^ "/vuna.toml")))
 
-# 877 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 878 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_hasManifest_u_udirect = (fun (nFs : string) (dir : string) _u_ueffTok -> (((B_dEffect_dFs.v_fsFileExists_u_udirect nFs) (dir ^ "/vuna.toml")) _u_ueffTok))
 
-# 880 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 881 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_baseCandidates = (fun (exeDir : string) -> (Vuna_dCore.C_List__x58__x58_ (((Base_dLoc.v_joinPath exeDir) "base"), (Vuna_dCore.C_List__x58__x58_ (((Base_dLoc.v_joinPath exeDir) "../base"), (Vuna_dCore.C_List__x58__x58_ (((Base_dLoc.v_joinPath exeDir) "../../base"), (Vuna_dCore.C_List__x58__x58_ (((Base_dLoc.v_joinPath exeDir) "../../../base"), Vuna_dCore.C_List_Nil)))))))))
 
-# 889 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 890 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_baseNotFound = (fun (tried : string Vuna_dCore.t_List) -> ((Base_dErrorCatalog_dPackage.v_pkgNoLoc1 (Base_dErrorCatalog_dPackage.C_PkgError_MissingBase ((v_joinPathsText tried)))) (v_joinPathsText tried)))
 
-# 892 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 893 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_firstExistingBase = (fun (dtb_u_u652 : string) (dtb_u_u655 : string Vuna_dCore.t_List) (dtb_u_u656 : string Vuna_dCore.t_List) -> (match dtb_u_u656 with
   | Vuna_dCore.C_List__x58__x58_ (dtb_u_u657, dtb_u_u658) -> (Obj.repr ((fun (dtb_u_u663 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u666 = (((v_hasManifest_u_udirect dtb_u_u652) dtb_u_u657) dtb_u_u663) in (if dtb_u_u666 then (let dtb_u_u668 = (Base_dDiagnostic.C_Check_OkC (dtb_u_u657)) in dtb_u_u668) else ((((v_firstExistingBase_u_udirect dtb_u_u652) dtb_u_u655) dtb_u_u658) dtb_u_u663))))))
   | Vuna_dCore.C_List_Nil -> (let dtb_u_u671 = (v_baseNotFound dtb_u_u655) in (Obj.repr ((fun (dtb_u_u672 : Vuna_dCore.t_EffUnit) -> dtb_u_u671))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 892 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 893 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_firstExistingBase_u_udirect = (fun (nFs : string) (mc0 : string Vuna_dCore.t_List) (mc1 : string Vuna_dCore.t_List) _u_ueffTok -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb_u_u657, dtb_u_u658) -> (let dtb_u_u666 = (((v_hasManifest_u_udirect nFs) dtb_u_u657) _u_ueffTok) in (if dtb_u_u666 then (let dtb_u_u668 = (Base_dDiagnostic.C_Check_OkC (dtb_u_u657)) in dtb_u_u668) else ((((v_firstExistingBase_u_udirect nFs) mc0) dtb_u_u658) _u_ueffTok)))
   | Vuna_dCore.C_List_Nil -> (let dtb_u_u671 = (v_baseNotFound mc0) in dtb_u_u671)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 901 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 902 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_locateBase = (fun (dtb_u_u673 : string) (dtb_u_u674 : string) (dtb_u_u678 : Vuna_dCore.t_Unit) -> (Obj.repr ((fun (dtb_u_u683 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u686 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u674) "VUNA_BASE") dtb_u_u683) in (if (dtb_u_u686 = "") then (let dtb_u_u694 = ((B_dEffect_dEnv.v_envExecPath_u_udirect dtb_u_u674) dtb_u_u683) in (let dtb_u_u702 = (((v_absolutePath_u_udirect dtb_u_u674) dtb_u_u694) dtb_u_u683) in (let dtb_u_u703 = (v_baseCandidates (Frontend_dManifest.v_manifestDir dtb_u_u702)) in ((((v_firstExistingBase_u_udirect dtb_u_u673) dtb_u_u703) dtb_u_u703) dtb_u_u683)))) else (let dtb_u_u711 = (((v_absolutePath_u_udirect dtb_u_u674) dtb_u_u686) dtb_u_u683) in (let dtb_u_u719 = (((v_hasManifest_u_udirect dtb_u_u673) dtb_u_u711) dtb_u_u683) in (if dtb_u_u719 then (let dtb_u_u721 = (Base_dDiagnostic.C_Check_OkC (dtb_u_u711)) in dtb_u_u721) else (let dtb_u_u724 = (v_baseNotFound (Vuna_dCore.C_List__x58__x58_ (dtb_u_u711, Vuna_dCore.C_List_Nil))) in dtb_u_u724))))))))))
 
-# 901 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 902 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_locateBase_u_udirect = (fun (nFs : string) (nEnv : string) (_u : Vuna_dCore.t_Unit) _u_ueffTok -> (let dtb_u_u686 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect nEnv) "VUNA_BASE") _u_ueffTok) in (if (dtb_u_u686 = "") then (let dtb_u_u694 = ((B_dEffect_dEnv.v_envExecPath_u_udirect nEnv) _u_ueffTok) in (let dtb_u_u702 = (((v_absolutePath_u_udirect nEnv) dtb_u_u694) _u_ueffTok) in (let dtb_u_u703 = (v_baseCandidates (Frontend_dManifest.v_manifestDir dtb_u_u702)) in ((((v_firstExistingBase_u_udirect nFs) dtb_u_u703) dtb_u_u703) _u_ueffTok)))) else (let dtb_u_u711 = (((v_absolutePath_u_udirect nEnv) dtb_u_u686) _u_ueffTok) in (let dtb_u_u719 = (((v_hasManifest_u_udirect nFs) dtb_u_u711) _u_ueffTok) in (if dtb_u_u719 then (let dtb_u_u721 = (Base_dDiagnostic.C_Check_OkC (dtb_u_u711)) in dtb_u_u721) else (let dtb_u_u724 = (v_baseNotFound (Vuna_dCore.C_List__x58__x58_ (dtb_u_u711, Vuna_dCore.C_List_Nil))) in dtb_u_u724)))))))
 
 # 47 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
@@ -589,19 +589,19 @@ let v_packageDir = (fun (p : t_Package) -> (match p with
 # 134 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_isTestPathOf = (fun (pkg : t_Package) (path : string) -> (let testDir = ((v_packageDir pkg) ^ "/test") in (if (path = testDir) then true else ((B_dData_dString.v_startsWith (testDir ^ "/")) path))))
 
-# 559 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 560 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_collectPackageIds = (fun (package : t_Package) -> (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (v_packageName package); B_dData_dTuple.f_Tuple2_t2_u1 = (v_packageDir package) }, (v_collectDependencyIds (v_packageDependencies package)))))
-# 563 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 564 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_collectDependencyIds = (fun (mc0 : t_Package Vuna_dCore.t_List) -> (match mc0 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__224, dtb__225) -> ((B_dData_dList.v_append (v_collectPackageIds dtb__224)) (v_collectDependencyIds dtb__225))
   | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 584 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 585 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_checkUniquePackageNames = (fun (packages : t_Package Vuna_dCore.t_List) -> ((v_checkUniqueNamesGo Vuna_dCore.C_List_Nil) (v_collectDependencyIds packages)))
 
-# 599 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 600 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_loadPackage = (fun (dtb_u_u825 : string) (dtb_u_u826 : string) (dtb_u_u830 : string) -> ((B_dContainer_dMutRef.v_withMutRef v_emptyPackageMemo) (fun (dtb_u_u831 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) -> (Obj.repr ((fun (dtb_u_u836 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u839 = (((v_absolutePath_u_udirect dtb_u_u826) dtb_u_u830) dtb_u_u836) in (let dtb_u_u847 = (((v_projectRootAbsEff_u_udirect dtb_u_u825) dtb_u_u839) dtb_u_u836) in (let dtb_u_u855 = (((((((((v_loadPackageWalk_u_udirect dtb_u_u825) dtb_u_u826) dtb_u_u831) (v_pkgStoreRootOf dtb_u_u847)) v_pkgFuelBound) Vuna_dCore.C_List_Nil) B_dData_dMaybe.C_Maybe_Nothing) dtb_u_u839) dtb_u_u836) in (let dtb_u_u857 = (match dtb_u_u855 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u859) -> (Obj.magic (Base_dDiagnostic.C_Check_ErrC (dtb_u_u859)))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u860) -> (match (v_checkUniquePackageNames (Vuna_dCore.C_List__x58__x58_ (dtb_u_u860, Vuna_dCore.C_List_Nil))) with
@@ -612,7 +612,7 @@ let v_loadPackage = (fun (dtb_u_u825 : string) (dtb_u_u826 : string) (dtb_u_u830
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u857))))))))))
 
-# 599 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 600 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_loadPackage_u_udirect = (fun (nFs : string) (nEnv : string) (dir : string) _u_ueffTok -> (((B_dContainer_dMutRef.v_withMutRef_u_udirect v_emptyPackageMemo) (fun (dtb_u_u831 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) -> (Obj.repr ((fun (dtb_u_u836 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u839 = (((v_absolutePath_u_udirect nEnv) dir) dtb_u_u836) in (let dtb_u_u847 = (((v_projectRootAbsEff_u_udirect nFs) dtb_u_u839) dtb_u_u836) in (let dtb_u_u855 = (((((((((v_loadPackageWalk_u_udirect nFs) nEnv) dtb_u_u831) (v_pkgStoreRootOf dtb_u_u847)) v_pkgFuelBound) Vuna_dCore.C_List_Nil) B_dData_dMaybe.C_Maybe_Nothing) dtb_u_u839) dtb_u_u836) in (let dtb_u_u857 = (match dtb_u_u855 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u859) -> (Obj.magic (Base_dDiagnostic.C_Check_ErrC (dtb_u_u859)))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u860) -> (match (v_checkUniquePackageNames (Vuna_dCore.C_List__x58__x58_ (dtb_u_u860, Vuna_dCore.C_List_Nil))) with
@@ -623,7 +623,7 @@ let v_loadPackage_u_udirect = (fun (nFs : string) (nEnv : string) (dir : string)
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u857))))))))) _u_ueffTok))
 
-# 618 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 619 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_loadMembers = (fun (dtb_u_u863 : string) (dtb_u_u864 : string) (dtb_u_u868 : string) (dtb_u_u869 : string Vuna_dCore.t_List) -> (match dtb_u_u869 with
   | Vuna_dCore.C_List__x58__x58_ (dtb_u_u870, dtb_u_u871) -> (Obj.repr ((fun (dtb_u_u876 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u879 = ((((v_loadPackage_u_udirect dtb_u_u863) dtb_u_u864) ((Base_dLoc.v_joinPath dtb_u_u868) dtb_u_u870)) dtb_u_u876) in (match dtb_u_u879 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u880) -> (let dtb_u_u882 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u880)) in dtb_u_u882)
@@ -637,7 +637,7 @@ let rec v_loadMembers = (fun (dtb_u_u863 : string) (dtb_u_u864 : string) (dtb_u_
   | Vuna_dCore.C_List_Nil -> (let dtb_u_u899 = (Base_dDiagnostic.C_Check_OkC (Vuna_dCore.C_List_Nil)) in (Obj.repr ((fun (dtb_u_u900 : Vuna_dCore.t_EffUnit) -> dtb_u_u899))))
   | _ -> failwith "DT: impossible branch"
 ))
-# 618 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 619 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 and v_loadMembers_u_udirect = (fun (nFs : string) (nEnv : string) (mc0 : string) (mc1 : string Vuna_dCore.t_List) _u_ueffTok -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb_u_u870, dtb_u_u871) -> (let dtb_u_u879 = ((((v_loadPackage_u_udirect nFs) nEnv) ((Base_dLoc.v_joinPath mc0) dtb_u_u870)) _u_ueffTok) in (match dtb_u_u879 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u880) -> (let dtb_u_u882 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u880)) in dtb_u_u882)
@@ -652,7 +652,7 @@ and v_loadMembers_u_udirect = (fun (nFs : string) (nEnv : string) (mc0 : string)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 658 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 659 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_loadWorkspace = (fun (dtb_u_u901 : string) (dtb_u_u902 : string) (dtb_u_u906 : string) -> (let dtb_u_u907 = (Base_dLoc.v_normalizePath dtb_u_u906) in (Obj.repr ((fun (dtb_u_u912 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u915 = (((v_loadManifestAt_u_udirect dtb_u_u901) (dtb_u_u907 ^ "/vuna.toml")) dtb_u_u912) in (match dtb_u_u915 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u916) -> (let dtb_u_u918 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u916)) in dtb_u_u918)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u920) -> (match (dtb_u_u920).Frontend_dManifest.f_Manifest_manifestName with
@@ -683,7 +683,7 @@ let v_loadWorkspace = (fun (dtb_u_u901 : string) (dtb_u_u902 : string) (dtb_u_u9
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 658 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 659 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_loadWorkspace_u_udirect = (fun (nFs : string) (nEnv : string) (rootBaseDir : string) _u_ueffTok -> (let dtb_u_u907 = (Base_dLoc.v_normalizePath rootBaseDir) in (let dtb_u_u915 = (((v_loadManifestAt_u_udirect nFs) (dtb_u_u907 ^ "/vuna.toml")) _u_ueffTok) in (match dtb_u_u915 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u916) -> (let dtb_u_u918 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u916)) in dtb_u_u918)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u920) -> (match (dtb_u_u920).Frontend_dManifest.f_Manifest_manifestName with
@@ -714,27 +714,27 @@ let v_loadWorkspace_u_udirect = (fun (nFs : string) (nEnv : string) (rootBaseDir
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 696 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 697 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspacePackages = (fun (dtb_u_u965 : string) (dtb_u_u966 : string) (dtb_u_u970 : string) -> (Obj.repr ((fun (dtb_u_u975 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u978 = ((((v_loadWorkspace_u_udirect dtb_u_u965) dtb_u_u966) dtb_u_u970) dtb_u_u975) in (let dtb_u_u980 = (match dtb_u_u978 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u982) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u982))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u983) -> (Base_dDiagnostic.C_Check_OkC ((v_workspaceAllPackages dtb_u_u983)))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u980))))))
 
-# 696 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 697 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspacePackages_u_udirect = (fun (nFs : string) (nEnv : string) (rootBaseDir : string) _u_ueffTok -> (let dtb_u_u978 = ((((v_loadWorkspace_u_udirect nFs) nEnv) rootBaseDir) _u_ueffTok) in (let dtb_u_u980 = (match dtb_u_u978 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u982) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u982))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u983) -> (Base_dDiagnostic.C_Check_OkC ((v_workspaceAllPackages dtb_u_u983)))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u980)))
 
-# 720 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 721 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_dependencyRootOf = (fun (package : t_Package) -> { f_Root_rootDir = ((v_packageDir package) ^ "/lib"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = (v_packageName package); f_Root_rootExports = (v_packageExports package); f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitImports = (v_packageImplicitImports package); f_Root_rootKind = C_RootKind_RootLib })
 
-# 709 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 710 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceContext = (fun (workspace : t_Workspace) -> { f_PackageContext_contextDir = (workspace).f_Workspace_workspaceDir; f_PackageContext_contextPackage = B_dData_dMaybe.C_Maybe_Nothing; f_PackageContext_contextRoots = ((B_dData_dList.v_map v_dependencyRootOf) (v_workspaceMembersOf workspace)); f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = ""; f_PackageContext_contextRelease = false })
 
-# 735 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 736 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let rec v_dependencyRoots = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : t_Package Vuna_dCore.t_List) -> (match mc1 with
   | Vuna_dCore.C_List__x58__x58_ (dtb__271, dtb__272) -> (if ((B_dData_dList.v_memName (v_packageName dtb__271)) mc0) then ((v_dependencyRoots mc0) dtb__272) else (match ((v_dependencyRoots (Vuna_dCore.C_List__x58__x58_ ((v_packageName dtb__271), mc0))) (v_packageDependencies dtb__271)) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__273; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__274 } -> (match ((v_dependencyRoots dtb__273) dtb__272) with
@@ -747,19 +747,19 @@ let rec v_dependencyRoots = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : t_Packa
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 748 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 749 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageRoots = (fun (package : t_Package) -> (let selfName = (v_packageName package) in (let selfRoot = { f_Root_rootDir = ((v_packageDir package) ^ "/lib"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = selfName; f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitImports = (v_packageImplicitImports package); f_Root_rootKind = C_RootKind_RootLib } in (match ((v_dependencyRoots (Vuna_dCore.C_List__x58__x58_ (selfName, Vuna_dCore.C_List_Nil))) (package).f_Package_packageDependencies) with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__277; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__278 } -> (Vuna_dCore.C_List__x58__x58_ (selfRoot, dtb__278))
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 765 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 766 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageEntry = (fun (package : t_Package) -> ((v_packageDir package) ^ "/app/Main.vuna"))
 
-# 770 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 771 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageAppRoot = (fun (package : t_Package) -> { f_Root_rootDir = ((v_packageDir package) ^ "/app"); f_Root_rootPkgDir = (v_packageDir package); f_Root_rootName = (v_packageName package); f_Root_rootExports = B_dData_dMaybe.C_Maybe_Nothing; f_Root_rootLayerRules = (v_packageLayers package); f_Root_rootImplicitImports = (v_packageImplicitImports package); f_Root_rootKind = C_RootKind_RootApp })
 
-# 782 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 783 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageContext = (fun (package : t_Package) -> { f_PackageContext_contextDir = (v_packageDir package); f_PackageContext_contextPackage = (B_dData_dMaybe.C_Maybe_Just (package)); f_PackageContext_contextRoots = (v_packageRoots package); f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = (v_packageName package); f_PackageContext_contextRelease = false })
 
 # 149 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
@@ -798,17 +798,17 @@ let v_contextWithTestIfUnder_u_udirect = (fun (nFs : string) (nEnv : string) (ta
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 798 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 799 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextSelfAppRoots = (fun (ctx : t_PackageContext) -> (match (ctx).f_PackageContext_contextPackage with
   | B_dData_dMaybe.C_Maybe_Nothing -> Vuna_dCore.C_List_Nil
   | B_dData_dMaybe.C_Maybe_Just (dtb__290) -> (Vuna_dCore.C_List__x58__x58_ ((v_packageAppRoot dtb__290), Vuna_dCore.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 806 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 807 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextScanRoots = (fun (ctx : t_PackageContext) -> ((B_dData_dList.v_append (v_contextAllRoots ctx)) (v_contextSelfAppRoots ctx)))
 
-# 815 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 816 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageAppContext = (fun (dtb_u_u1066 : string) (dtb_u_u1067 : string) (dtb_u_u1071 : t_Package) -> ((B_dContainer_dMutRef.v_withMutRef v_emptyPackageMemo) (fun (dtb_u_u1072 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) -> (Obj.repr ((fun (dtb_u_u1077 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u1080 = ((((v_projectRootEff_u_udirect dtb_u_u1066) dtb_u_u1067) (v_packageDir dtb_u_u1071)) dtb_u_u1077) in (let dtb_u_u1088 = (((((((((v_loadDependencyList_u_udirect dtb_u_u1066) dtb_u_u1067) dtb_u_u1072) (v_pkgStoreRootOf dtb_u_u1080)) 64) Vuna_dCore.C_List_Nil) (v_packageDir dtb_u_u1071)) (dtb_u_u1071).f_Package_packageAppDependencies) dtb_u_u1077) in (match dtb_u_u1088 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1089) -> ((Obj.magic (Obj.magic (let dtb_u_u1091 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1089)) in (Obj.repr ((fun (dtb_u_u1092 : Vuna_dCore.t_EffUnit) -> dtb_u_u1091)))))) dtb_u_u1077)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1093) -> (let dtb_u_u1094 = { dtb_u_u1071 with f_Package_packageDependencies = ((B_dData_dList.v_append (dtb_u_u1071).f_Package_packageDependencies) dtb_u_u1093) } in (let dtb_u_u1095 = (v_packageContext dtb_u_u1071) in (let dtb_u_u1096 = ((B_dData_dList.v_map v_rootName) (dtb_u_u1095).f_PackageContext_contextRoots) in (match ((v_dependencyRoots Vuna_dCore.C_List_Nil) dtb_u_u1093) with
@@ -818,7 +818,7 @@ let v_packageAppContext = (fun (dtb_u_u1066 : string) (dtb_u_u1067 : string) (dt
   | _ -> failwith "DT: impossible branch"
 )))))))))
 
-# 815 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 816 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_packageAppContext_u_udirect = (fun (nFs : string) (nEnv : string) (pkg : t_Package) _u_ueffTok -> (((B_dContainer_dMutRef.v_withMutRef_u_udirect v_emptyPackageMemo) (fun (dtb_u_u1072 : (string, t_Package) B_dContainer_dHashMap.t_HashMap B_dContainer_dMutRef.t_MutRef) -> (Obj.repr ((fun (dtb_u_u1077 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u1080 = ((((v_projectRootEff_u_udirect nFs) nEnv) (v_packageDir pkg)) dtb_u_u1077) in (let dtb_u_u1088 = (((((((((v_loadDependencyList_u_udirect nFs) nEnv) dtb_u_u1072) (v_pkgStoreRootOf dtb_u_u1080)) 64) Vuna_dCore.C_List_Nil) (v_packageDir pkg)) (pkg).f_Package_packageAppDependencies) dtb_u_u1077) in (match dtb_u_u1088 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1089) -> ((Obj.magic (Obj.magic (let dtb_u_u1091 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1089)) in (Obj.repr ((fun (dtb_u_u1092 : Vuna_dCore.t_EffUnit) -> dtb_u_u1091)))))) dtb_u_u1077)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1093) -> (let dtb_u_u1094 = { pkg with f_Package_packageDependencies = ((B_dData_dList.v_append (pkg).f_Package_packageDependencies) dtb_u_u1093) } in (let dtb_u_u1095 = (v_packageContext pkg) in (let dtb_u_u1096 = ((B_dData_dList.v_map v_rootName) (dtb_u_u1095).f_PackageContext_contextRoots) in (match ((v_dependencyRoots Vuna_dCore.C_List_Nil) dtb_u_u1093) with
@@ -828,21 +828,21 @@ let v_packageAppContext_u_udirect = (fun (nFs : string) (nEnv : string) (pkg : t
   | _ -> failwith "DT: impossible branch"
 )))))))) _u_ueffTok))
 
-# 922 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 923 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_baseOnlyContext = (fun (dtb_u_u1104 : string) (dtb_u_u1105 : string) (dtb_u_u1109 : string) -> (Obj.repr ((fun (dtb_u_u1114 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u1117 = ((((v_loadPackage_u_udirect dtb_u_u1104) dtb_u_u1105) dtb_u_u1109) dtb_u_u1114) in (let dtb_u_u1119 = (match dtb_u_u1117 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1121) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1121))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1122) -> (Base_dDiagnostic.C_Check_OkC ({ f_PackageContext_contextDir = ""; f_PackageContext_contextPackage = B_dData_dMaybe.C_Maybe_Nothing; f_PackageContext_contextRoots = (Vuna_dCore.C_List__x58__x58_ ((v_dependencyRootOf dtb_u_u1122), Vuna_dCore.C_List_Nil)); f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = ""; f_PackageContext_contextRelease = false }))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u1119))))))
 
-# 922 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 923 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_baseOnlyContext_u_udirect = (fun (nFs : string) (nEnv : string) (base : string) _u_ueffTok -> (let dtb_u_u1117 = ((((v_loadPackage_u_udirect nFs) nEnv) base) _u_ueffTok) in (let dtb_u_u1119 = (match dtb_u_u1117 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1121) -> (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1121))
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1122) -> (Base_dDiagnostic.C_Check_OkC ({ f_PackageContext_contextDir = ""; f_PackageContext_contextPackage = B_dData_dMaybe.C_Maybe_Nothing; f_PackageContext_contextRoots = (Vuna_dCore.C_List__x58__x58_ ((v_dependencyRootOf dtb_u_u1122), Vuna_dCore.C_List_Nil)); f_PackageContext_contextAppRoots = Vuna_dCore.C_List_Nil; f_PackageContext_contextPackageName = ""; f_PackageContext_contextRelease = false }))
   | _ -> failwith "DT: impossible branch"
 ) in dtb_u_u1119)))
 
-# 935 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 936 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextAt = (fun (dtb_u_u1123 : string) (dtb_u_u1124 : string) (dtb_u_u1128 : string) -> (Obj.repr ((fun (dtb_u_u1133 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u1136 = (((v_findManifestDirMaybe_u_udirect dtb_u_u1123) dtb_u_u1128) dtb_u_u1133) in (match dtb_u_u1136 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1137) -> (let dtb_u_u1145 = (((v_loadManifestAt_u_udirect dtb_u_u1123) (dtb_u_u1137 ^ "/vuna.toml")) dtb_u_u1133) in (match dtb_u_u1145 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1146) -> (let dtb_u_u1148 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1146)) in dtb_u_u1148)
@@ -869,7 +869,7 @@ let v_contextAt = (fun (dtb_u_u1123 : string) (dtb_u_u1124 : string) (dtb_u_u112
   | _ -> failwith "DT: impossible branch"
 ))))))
 
-# 935 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 936 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextAt_u_udirect = (fun (nFs : string) (nEnv : string) (start : string) _u_ueffTok -> (let dtb_u_u1136 = (((v_findManifestDirMaybe_u_udirect nFs) start) _u_ueffTok) in (match dtb_u_u1136 with
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1137) -> (let dtb_u_u1145 = (((v_loadManifestAt_u_udirect nFs) (dtb_u_u1137 ^ "/vuna.toml")) _u_ueffTok) in (match dtb_u_u1145 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1146) -> (let dtb_u_u1148 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1146)) in dtb_u_u1148)
@@ -896,42 +896,42 @@ let v_contextAt_u_udirect = (fun (nFs : string) (nEnv : string) (start : string)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 983 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 984 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextWithAppOrTest = (fun (dtb_u_u1191 : string) (dtb_u_u1192 : string) (dtb_u_u1196 : string) (dtb_u_u1197 : t_PackageContext) -> (match (v_contextPackageOf dtb_u_u1197) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u1199 = (Base_dDiagnostic.C_Check_OkC (dtb_u_u1197)) in (Obj.repr ((fun (dtb_u_u1200 : Vuna_dCore.t_EffUnit) -> dtb_u_u1199))))
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1201) -> (if ((B_dData_dString.v_startsWith ((v_packageDir dtb_u_u1201) ^ "/app/")) dtb_u_u1196) then (((v_packageAppContext dtb_u_u1191) dtb_u_u1192) dtb_u_u1201) else ((((v_contextWithTestIfUnder dtb_u_u1191) dtb_u_u1192) dtb_u_u1196) dtb_u_u1197))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 983 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 984 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextWithAppOrTest_u_udirect = (fun (nFs : string) (nEnv : string) (absolute : string) (ctx : t_PackageContext) _u_ueffTok -> (match (v_contextPackageOf ctx) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (let dtb_u_u1199 = (Base_dDiagnostic.C_Check_OkC (ctx)) in dtb_u_u1199)
   | B_dData_dMaybe.C_Maybe_Just (dtb_u_u1201) -> (if ((B_dData_dString.v_startsWith ((v_packageDir dtb_u_u1201) ^ "/app/")) absolute) then ((((v_packageAppContext_u_udirect nFs) nEnv) dtb_u_u1201) _u_ueffTok) else (((((v_contextWithTestIfUnder_u_udirect nFs) nEnv) absolute) ctx) _u_ueffTok))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 972 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 973 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextForFile = (fun (dtb_u_u1202 : string) (dtb_u_u1203 : string) (dtb_u_u1207 : string) -> (Obj.repr ((fun (dtb_u_u1212 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u1215 = (((v_absolutePath_u_udirect dtb_u_u1203) dtb_u_u1207) dtb_u_u1212) in (let dtb_u_u1223 = ((((v_contextAt_u_udirect dtb_u_u1202) dtb_u_u1203) (Frontend_dManifest.v_manifestDir dtb_u_u1215)) dtb_u_u1212) in (match dtb_u_u1223 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1224) -> (let dtb_u_u1226 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1224)) in dtb_u_u1226)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1228) -> (((((v_contextWithAppOrTest_u_udirect dtb_u_u1202) dtb_u_u1203) dtb_u_u1215) dtb_u_u1228) dtb_u_u1212)
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 972 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 973 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextForFile_u_udirect = (fun (nFs : string) (nEnv : string) (path : string) _u_ueffTok -> (let dtb_u_u1215 = (((v_absolutePath_u_udirect nEnv) path) _u_ueffTok) in (let dtb_u_u1223 = ((((v_contextAt_u_udirect nFs) nEnv) (Frontend_dManifest.v_manifestDir dtb_u_u1215)) _u_ueffTok) in (match dtb_u_u1223 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1224) -> (let dtb_u_u1226 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1224)) in dtb_u_u1226)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1228) -> (((((v_contextWithAppOrTest_u_udirect nFs) nEnv) dtb_u_u1215) dtb_u_u1228) _u_ueffTok)
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 997 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 998 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextForDir = (fun (dtb_u_u1229 : string) (dtb_u_u1230 : string) (dtb_u_u1234 : string) -> (Obj.repr ((fun (dtb_u_u1239 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u1242 = (((v_absolutePath_u_udirect dtb_u_u1230) dtb_u_u1234) dtb_u_u1239) in (let dtb_u_u1250 = ((((v_contextAt_u_udirect dtb_u_u1229) dtb_u_u1230) dtb_u_u1242) dtb_u_u1239) in (match dtb_u_u1250 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1251) -> (let dtb_u_u1253 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1251)) in dtb_u_u1253)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1255) -> (((((v_contextWithTestIfUnder_u_udirect dtb_u_u1229) dtb_u_u1230) dtb_u_u1242) dtb_u_u1255) dtb_u_u1239)
   | _ -> failwith "DT: impossible branch"
 )))))))
 
-# 997 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 998 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_contextForDir_u_udirect = (fun (nFs : string) (nEnv : string) (dir : string) _u_ueffTok -> (let dtb_u_u1242 = (((v_absolutePath_u_udirect nEnv) dir) _u_ueffTok) in (let dtb_u_u1250 = ((((v_contextAt_u_udirect nFs) nEnv) dtb_u_u1242) _u_ueffTok) in (match dtb_u_u1250 with
   | Base_dDiagnostic.C_Check_ErrC (dtb_u_u1251) -> (let dtb_u_u1253 = (Base_dDiagnostic.C_Check_ErrC (dtb_u_u1251)) in dtb_u_u1253)
   | Base_dDiagnostic.C_Check_OkC (dtb_u_u1255) -> (((((v_contextWithTestIfUnder_u_udirect nFs) nEnv) dtb_u_u1242) dtb_u_u1255) _u_ueffTok)
@@ -980,19 +980,19 @@ let v_contextRelease = (fun (p : t_PackageContext) -> (match p with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 638 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 639 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceDir = (fun (p : t_Workspace) -> (match p with
   | { f_Workspace_workspaceDir = dtb__372; f_Workspace_workspaceRoot = dtb__373; f_Workspace_workspaceMembers = dtb__374 } -> dtb__372
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 639 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 640 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceRoot = (fun (p : t_Workspace) -> (match p with
   | { f_Workspace_workspaceDir = dtb__375; f_Workspace_workspaceRoot = dtb__376; f_Workspace_workspaceMembers = dtb__377 } -> dtb__376
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 640 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
+# 641 "Vuna/Compiler/Frontend/Packages/Pkg.vuna"
 let v_workspaceMembers = (fun (p : t_Workspace) -> (match p with
   | { f_Workspace_workspaceDir = dtb__378; f_Workspace_workspaceRoot = dtb__379; f_Workspace_workspaceMembers = dtb__380 } -> dtb__380
   | _ -> failwith "DT: impossible branch"
