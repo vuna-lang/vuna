@@ -1882,7 +1882,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup_lam83:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rip + rt_caf_Eq_3a1097edcb32d251_Base_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool]
+  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_Bool]
   mov qword ptr [rbp-32], rax
   mov rdi, rsi
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Modules_x46_moduleNameOf
@@ -1898,7 +1898,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Check_x46_dtIncrementalSetup_lam83:
   mov rdi, [rbp-32]
   mov rsi, [rbp-56]
   mov rdx, rax
-  call vuna_Base_x46_Class_x46_Eq_x46__x61__x61_
+  call vuna_Vuna_x46_Core_x46__x61__x61_
   mov rsp, rbp
   pop rbp
   ret

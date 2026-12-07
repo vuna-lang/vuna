@@ -18,7 +18,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Representation_x46_ctorKeepFlags_lam1:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
   mov rsp, rbp
   pop rbp
   ret
@@ -1098,7 +1098,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Representation_x46_unboxedCandidateOfData:
   mov rax, [rdx+48]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L90
   lea rax, [rip + rt_zero_ctor]

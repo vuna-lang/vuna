@@ -10,14 +10,14 @@
   .quad 27
   .ascii "Base.Effect.Core.handleCore"
 .Llit_3:
-  .quad 29
-  .ascii "Base.Effect.Core.handleCoreId"
+  .quad 22
+  .ascii "Vuna.Core.handleCoreId"
 .Llit_4:
   .quad 29
   .ascii "Base.Effect.Core.handleCoreAt"
 .Llit_5:
-  .quad 31
-  .ascii "Base.Effect.Core.handleCoreAtId"
+  .quad 24
+  .ascii "Vuna.Core.handleCoreAtId"
 .Llit_6:
   .quad 30
   .ascii "Base.Effect.Core.handleCoreLin"

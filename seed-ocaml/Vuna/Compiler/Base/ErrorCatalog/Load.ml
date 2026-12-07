@@ -4,7 +4,7 @@ and t_LdCode = C_LdCode_LD_uEntryFileNotFound | C_LdCode_LD_uImportCycle | C_LdC
 and t_LdEntry = { f_LdEntry_ldEntryCode : string; f_LdEntry_ldEntryTemplate : string; f_LdEntry_ldEntryDesc : string }
 
 # 68 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Load_x36_46_x36_LdCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Load_x36_46_x36_LdCode = (Vuna_dCore.C_Show_Show ((fun sx -> (match sx with
   | C_LdCode_LD_uEntryFileNotFound -> "LD_EntryFileNotFound"
   | C_LdCode_LD_uImportCycle -> "LD_ImportCycle"
   | C_LdCode_LD_uInvalidModuleName -> "LD_InvalidModuleName"
@@ -18,10 +18,10 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
 ))))
 
 # 68 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Load_x36_46_x36_LdCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uEntryFileNotFound, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uImportCycle, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uInvalidModuleName, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleHeaderInEntryFile, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleHeaderInEntrySource, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uReservedEntryModule, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleNotFound, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uModuleNotExported, (B_dData_dList.C_List__x58__x58_ (C_LdCode_LD_uLayerViolation, B_dData_dList.C_List_Nil))))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Load_x36_46_x36_LdCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uEntryFileNotFound, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uImportCycle, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uInvalidModuleName, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uModuleHeaderInEntryFile, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uModuleHeaderInEntrySource, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uReservedEntryModule, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uModuleNotFound, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uModuleNotExported, (Vuna_dCore.C_List__x58__x58_ (C_LdCode_LD_uLayerViolation, Vuna_dCore.C_List_Nil))))))))))))))))))))
 
 # 84 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_ldCodeText = (fun (c : t_LdCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Load_x36_46_x36_LdCode) c))
+let v_ldCodeText = (fun (c : t_LdCode) -> ((Vuna_dCore.v_show v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Load_x36_46_x36_LdCode) c))
 
 # 88 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
 let v_ldCodeOf = (fun (mc0 : t_LdError) -> (match mc0 with
@@ -75,22 +75,22 @@ let v_allLdCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f
 let v_ldAll = ((B_dData_dList.v_map (fun (c : t_LdCode) -> { f_LdEntry_ldEntryCode = (v_ldCodeText c); f_LdEntry_ldEntryTemplate = (v_ldTemplate c); f_LdEntry_ldEntryDesc = (v_ldDesc c) })) v_allLdCodes)
 
 # 141 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_ldMsg = (fun (e : t_LdError) (args : string B_dData_dVec.t_Vec) -> (let c = (v_ldCodeOf e) in (((((Base_dErrorCatalog_dCatalogSupport.v_mkDiag Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhLoad) Base_dDiagnostic.C_Category_CatPackage) (v_ldCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_ldTemplate c)) args))))
+let v_ldMsg = (fun (e : t_LdError) (args : string Vuna_dCore.t_Vec) -> (let c = (v_ldCodeOf e) in (((((Base_dErrorCatalog_dCatalogSupport.v_mkDiag Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhLoad) Base_dDiagnostic.C_Category_CatPackage) (v_ldCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_ldTemplate c)) args))))
 
 # 147 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_ldErr = (fun (e : t_LdError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_ldMsg e) args))))
+let v_ldErr = (fun (e : t_LdError) (args : string Vuna_dCore.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_ldMsg e) args))))
 
 # 151 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_ldErr0 = (fun (e : t_LdError) -> ((v_ldErr e) [||]))
+let v_ldErr0 = (fun (e : t_LdError) -> ((v_ldErr e) Vuna_dCore.C_Vec_Nil))
 
 # 155 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_ldErr1 = (fun (e : t_LdError) (a0 : string) -> ((v_ldErr e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_ldErr1 = (fun (e : t_LdError) (a0 : string) -> ((v_ldErr e) (Vuna_dCore.C_Vec__x58__x58_ (a0, Vuna_dCore.C_Vec_Nil))))
 
 # 159 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_ldErr4 = (fun (e : t_LdError) (a0 : string) (a1 : string) (a2 : string) (a3 : string) -> ((v_ldErr e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a3)) 0) a2)) 0) a1)) 0) a0)))
+let v_ldErr4 = (fun (e : t_LdError) (a0 : string) (a1 : string) (a2 : string) (a3 : string) -> ((v_ldErr e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, (Vuna_dCore.C_Vec__x58__x58_ (a2, (Vuna_dCore.C_Vec__x58__x58_ (a3, Vuna_dCore.C_Vec_Nil))))))))))
 
 # 163 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
-let v_ldErr2 = (fun (e : t_LdError) (a0 : string) (a1 : string) -> ((v_ldErr e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
+let v_ldErr2 = (fun (e : t_LdError) (a0 : string) (a1 : string) -> ((v_ldErr e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, Vuna_dCore.C_Vec_Nil))))))
 
 # 129 "Vuna/Compiler/Base/ErrorCatalog/Load.vuna"
 let v_ldEntryCode = (fun (p : t_LdEntry) -> (match p with

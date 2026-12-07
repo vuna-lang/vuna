@@ -4,7 +4,7 @@ and t_CgCode = C_CgCode_CG_uDependencyCycle | C_CgCode_CG_uInterpCannotExecuteEf
 and t_CgEntry = { f_CgEntry_cgEntryCode : string; f_CgEntry_cgEntryTemplate : string; f_CgEntry_cgEntryDesc : string }
 
 # 39 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Codegen_x36_46_x36_CgCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Codegen_x36_46_x36_CgCode = (Vuna_dCore.C_Show_Show ((fun sx -> (match sx with
   | C_CgCode_CG_uDependencyCycle -> "CG_DependencyCycle"
   | C_CgCode_CG_uInterpCannotExecuteEffects -> "CG_InterpCannotExecuteEffects"
   | C_CgCode_CG_uNoMain -> "CG_NoMain"
@@ -21,10 +21,10 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
 ))))
 
 # 39 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Codegen_x36_46_x36_CgCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uDependencyCycle, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uInterpCannotExecuteEffects, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uNoMain, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeUsedAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uAxiomAtRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uListBridgeRequired, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uMainNotValue, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uRecursiveValueDefinition, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelBindingRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelNameRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uUnsolvedMetavarRuntime, (B_dData_dList.C_List__x58__x58_ (C_CgCode_CG_uRuntimeSymbolUnsupported, B_dData_dList.C_List_Nil))))))))))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Codegen_x36_46_x36_CgCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uDependencyCycle, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uInterpCannotExecuteEffects, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uNoMain, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uTypeUsedAtRuntime, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uAxiomAtRuntime, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uListBridgeRequired, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uMainNotValue, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uRecursiveValueDefinition, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelBindingRuntime, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uTypeLevelNameRuntime, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uUnsolvedMetavarRuntime, (Vuna_dCore.C_List__x58__x58_ (C_CgCode_CG_uRuntimeSymbolUnsupported, Vuna_dCore.C_List_Nil))))))))))))))))))))))))))
 
 # 58 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgCodeText = (fun (c : t_CgCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Codegen_x36_46_x36_CgCode) c))
+let v_cgCodeText = (fun (c : t_CgCode) -> ((Vuna_dCore.v_show v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Codegen_x36_46_x36_CgCode) c))
 
 # 62 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
 let v_cgCodeOf = (fun (mc0 : t_CgError) -> (match mc0 with
@@ -87,25 +87,25 @@ let v_allCgCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f
 let v_cgAll = ((B_dData_dList.v_map (fun (c : t_CgCode) -> { f_CgEntry_cgEntryCode = (v_cgCodeText c); f_CgEntry_cgEntryTemplate = (v_cgTemplate c); f_CgEntry_cgEntryDesc = (v_cgDesc c) })) v_allCgCodes)
 
 # 131 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgMsg = (fun (e : t_CgError) (args : string B_dData_dVec.t_Vec) -> (let c = (v_cgCodeOf e) in (((((Base_dErrorCatalog_dCatalogSupport.v_mkDiag Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhCodegen) Base_dDiagnostic.C_Category_CatCodegen) (v_cgCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_cgTemplate c)) args))))
+let v_cgMsg = (fun (e : t_CgError) (args : string Vuna_dCore.t_Vec) -> (let c = (v_cgCodeOf e) in (((((Base_dErrorCatalog_dCatalogSupport.v_mkDiag Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhCodegen) Base_dDiagnostic.C_Category_CatCodegen) (v_cgCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_cgTemplate c)) args))))
 
 # 137 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgErr = (fun (e : t_CgError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_cgMsg e) args))))
+let v_cgErr = (fun (e : t_CgError) (args : string Vuna_dCore.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_cgMsg e) args))))
 
 # 141 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgErr0 = (fun (e : t_CgError) -> ((v_cgErr e) [||]))
+let v_cgErr0 = (fun (e : t_CgError) -> ((v_cgErr e) Vuna_dCore.C_Vec_Nil))
 
 # 145 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgErr1 = (fun (e : t_CgError) (a0 : string) -> ((v_cgErr e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_cgErr1 = (fun (e : t_CgError) (a0 : string) -> ((v_cgErr e) (Vuna_dCore.C_Vec__x58__x58_ (a0, Vuna_dCore.C_Vec_Nil))))
 
 # 149 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgErr2 = (fun (e : t_CgError) (a0 : string) (a1 : string) -> ((v_cgErr e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
+let v_cgErr2 = (fun (e : t_CgError) (a0 : string) (a1 : string) -> ((v_cgErr e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, Vuna_dCore.C_Vec_Nil))))))
 
 # 153 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgErr0At = (fun (sp : Base_dLoc.t_Span) (e : t_CgError) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_cgMsg e) [||])))))
+let v_cgErr0At = (fun (sp : Base_dLoc.t_Span) (e : t_CgError) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_cgMsg e) Vuna_dCore.C_Vec_Nil)))))
 
 # 159 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
-let v_cgErrDefAt = (fun (span : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (name : string) (e : t_CgError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC ((((Base_dDiagnostic.v_withContext span) name) ((v_cgMsg e) args)))))
+let v_cgErrDefAt = (fun (span : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (name : string) (e : t_CgError) (args : string Vuna_dCore.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC ((((Base_dDiagnostic.v_withContext span) name) ((v_cgMsg e) args)))))
 
 # 116 "Vuna/Compiler/Base/ErrorCatalog/Codegen.vuna"
 let v_cgEntryCode = (fun (p : t_CgEntry) -> (match p with

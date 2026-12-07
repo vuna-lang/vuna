@@ -1,18 +1,11 @@
-Base/Class/Applicative.s
 Base/Class/Enumerate.s
-Base/Class/Eq.s
-Base/Class/Functor.s
 Base/Class/Hashable.s
-Base/Class/Monad.s
-Base/Class/Num.s
 Base/Class/Ord.s
-Base/Class/Template.s
 Base/Class/Traversable.s
 Base/Container/HashMap.s
 Base/Container/MutRef.s
 Base/Container/Queue.s
 Base/Data/Bits.s
-Base/Data/Bool.s
 Base/Data/Float.s
 Base/Data/List.s
 Base/Data/Maybe.s
@@ -148,6 +141,7 @@ Vuna/Compiler/Lowering/Entry.s
 Vuna/Compiler/Lowering/ErasedView.s
 Vuna/Compiler/Lowering/Program.s
 Vuna/Compiler/Lowering/TypeRender.s
+Vuna/Core.s
 Vuna/Ir/Analysis.s
 Vuna/Ir/Codec.s
 Vuna/Ir/Direct.s

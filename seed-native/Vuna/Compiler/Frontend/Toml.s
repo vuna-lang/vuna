@@ -14442,7 +14442,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_samePath:
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rdx, [rbp-88]
-  call vuna_Base_x46_Class_x46_Eq_x46__x61__x61_
+  call vuna_Vuna_x46_Core_x46__x61__x61_
   test rax, rax
   je .L880
   mov rax, [rbp-16]
@@ -14526,7 +14526,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_lookupEntry:
   mov qword ptr [rbp-96], rax
   mov rdx, [rbp-72]
   mov rax, [rdx+24]
-  mov rdi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
+  mov rdi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-80]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_samePath
@@ -14622,7 +14622,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_lookupEntryLine:
   mov rdx, [rbp-72]
   mov rax, [rdx+24]
   mov qword ptr [rbp-104], rax
-  mov rdi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
+  mov rdi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-80]
   call vuna_Vuna_x46_Compiler_x46_Frontend_x46_Toml_x46_samePath

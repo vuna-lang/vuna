@@ -18,48 +18,48 @@ let v_curSlice = (fun (c : t_Cur) (start : int) (len : int) -> (((dtp_substring 
 
 # 70 "Vuna/Compiler/Base/Encoding.vuna"
 let rec v_lenOf = (fun mc0 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (1 + (v_lenOf dtb__1))
-  | B_dData_dList.C_List_Nil -> 0
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (1 + (v_lenOf dtb__1))
+  | Vuna_dCore.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 75 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encConcat = (fun (parts : string B_dData_dList.t_List) -> (B_dData_dList.dtp_concatMany parts))
+let v_encConcat = (fun (parts : string Vuna_dCore.t_List) -> (Vuna_dCore.dtp_concatMany parts))
 
 # 79 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encTop = (fun f x -> (v_encConcat ((f x) B_dData_dList.C_List_Nil)))
+let v_encTop = (fun f x -> (v_encConcat ((f x) Vuna_dCore.C_List_Nil)))
 
 # 83 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encTag = (fun (n : int) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("#", (B_dData_dList.C_List__x58__x58_ ((string_of_int n), (B_dData_dList.C_List__x58__x58_ (";", acc)))))))
+let v_encTag = (fun (n : int) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("#", (Vuna_dCore.C_List__x58__x58_ ((string_of_int n), (Vuna_dCore.C_List__x58__x58_ (";", acc)))))))
 
 # 87 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encInt = (fun (n : int) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("i", (B_dData_dList.C_List__x58__x58_ ((string_of_int n), (B_dData_dList.C_List__x58__x58_ (";", acc)))))))
+let v_encInt = (fun (n : int) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("i", (Vuna_dCore.C_List__x58__x58_ ((string_of_int n), (Vuna_dCore.C_List__x58__x58_ (";", acc)))))))
 
 # 91 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encStr = (fun (s : string) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("s", (B_dData_dList.C_List__x58__x58_ ((string_of_int (String.length s)), (B_dData_dList.C_List__x58__x58_ (":", (B_dData_dList.C_List__x58__x58_ (s, acc)))))))))
+let v_encStr = (fun (s : string) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("s", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (String.length s)), (Vuna_dCore.C_List__x58__x58_ (":", (Vuna_dCore.C_List__x58__x58_ (s, acc)))))))))
 
 # 95 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encBool = (fun (mc0 : bool) (mc1 : string B_dData_dList.t_List) -> (if mc0 then (B_dData_dList.C_List__x58__x58_ ("b1", mc1)) else (B_dData_dList.C_List__x58__x58_ ("b0", mc1))))
+let v_encBool = (fun (mc0 : bool) (mc1 : string Vuna_dCore.t_List) -> (if mc0 then (Vuna_dCore.C_List__x58__x58_ ("b1", mc1)) else (Vuna_dCore.C_List__x58__x58_ ("b0", mc1))))
 
 # 104 "Vuna/Compiler/Base/Encoding.vuna"
-let rec v_encListGo = (fun mc0 mc1 (mc2 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__2, dtb__3) -> ((mc0 dtb__2) (((v_encListGo mc0) dtb__3) mc2))
-  | B_dData_dList.C_List_Nil -> mc2
+let rec v_encListGo = (fun mc0 mc1 (mc2 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__2, dtb__3) -> ((mc0 dtb__2) (((v_encListGo mc0) dtb__3) mc2))
+  | Vuna_dCore.C_List_Nil -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 100 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encList = (fun f xs (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", (((v_encListGo f) xs) acc))))))))
+let v_encList = (fun f xs (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", (((v_encListGo f) xs) acc))))))))
 
 # 109 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encMaybe = (fun mc0 mc1 (mc2 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__4) -> (B_dData_dList.C_List__x58__x58_ ("1", ((mc0 dtb__4) mc2)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dList.C_List__x58__x58_ ("0", mc2))
+let v_encMaybe = (fun mc0 mc1 (mc2 : string Vuna_dCore.t_List) -> (match mc1 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__4) -> (Vuna_dCore.C_List__x58__x58_ ("1", ((mc0 dtb__4) mc2)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dCore.C_List__x58__x58_ ("0", mc2))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 114 "Vuna/Compiler/Base/Encoding.vuna"
-let v_encPair = (fun mc0 mc1 mc2 (mc3 : string B_dData_dList.t_List) -> (match mc2 with
+let v_encPair = (fun mc0 mc1 mc2 (mc3 : string Vuna_dCore.t_List) -> (match mc2 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__5; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__6 } -> ((mc0 dtb__5) ((mc1 dtb__6) mc3))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -96,10 +96,10 @@ let v_decBool = (fun (fuel : int) (c : t_Cur) -> (if (fuel <= 0) then B_dData_dM
 let v_decStr = (fun (fuel : int) (c : t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((v_curChar c) = 115) then ((v_thenPair ((((v_decNumStop (fuel - 1)) 58) 0) (v_curSkip c))) (fun (n : int) (b : t_Cur) -> (if (if (n < 0) then true else (((b).f_Cur_curI + n) > (String.length (b).f_Cur_curS))) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((v_curSlice b) (b).f_Cur_curI) n); B_dData_dTuple.f_Tuple2_t2_u1 = { f_Cur_curS = (b).f_Cur_curS; f_Cur_curI = ((b).f_Cur_curI + n) } }))))) else B_dData_dMaybe.C_Maybe_Nothing)))
 
 # 204 "Vuna/Compiler/Base/Encoding.vuna"
-let rec v_decItems = (fun fp (n : int) (fuel : int) (c : t_Cur) acc -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((v_thenPair ((fp fuel) c)) (fun x (b : t_Cur) -> (((((v_decItems fp) (n - 1)) (fuel - 1)) b) (B_dData_dList.C_List__x58__x58_ (x, acc))))))))
+let rec v_decItems = (fun fp (n : int) (fuel : int) (c : t_Cur) acc -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((v_thenPair ((fp fuel) c)) (fun x (b : t_Cur) -> (((((v_decItems fp) (n - 1)) (fuel - 1)) b) (Vuna_dCore.C_List__x58__x58_ (x, acc))))))))
 
 # 194 "Vuna/Compiler/Base/Encoding.vuna"
-let v_decList = (fun fp (fuel : int) (c : t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((v_curChar c) = 91) then ((v_thenPair ((((v_decNumStop (fuel - 1)) 58) 0) (v_curSkip c))) (fun (n : int) (b : t_Cur) -> (((((v_decItems fp) n) (fuel - 1)) b) B_dData_dList.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
+let v_decList = (fun fp (fuel : int) (c : t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((v_curChar c) = 91) then ((v_thenPair ((((v_decNumStop (fuel - 1)) 58) 0) (v_curSkip c))) (fun (n : int) (b : t_Cur) -> (((((v_decItems fp) n) (fuel - 1)) b) Vuna_dCore.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
 
 # 214 "Vuna/Compiler/Base/Encoding.vuna"
 let v_decMaybe = (fun fp (fuel : int) (c : t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((v_curChar c) = 48) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = (v_curSkip c) })) else (if ((v_curChar c) = 49) then ((v_thenPair ((fp (fuel - 1)) (v_curSkip c))) (fun x (b : t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dMaybe.C_Maybe_Just (x)); B_dData_dTuple.f_Tuple2_t2_u1 = b })))) else B_dData_dMaybe.C_Maybe_Nothing))))

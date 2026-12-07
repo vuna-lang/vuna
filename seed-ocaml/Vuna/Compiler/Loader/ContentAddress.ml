@@ -6,7 +6,7 @@ let v_addrSchema = "vuna-addr 1"
 let v_hashHex = (fun (s : string) -> (Base_dHash.v_digestHex (Base_dHash.v_digestOfString s)))
 
 # 32 "Vuna/Compiler/Loader/ContentAddress.vuna"
-let v_addrOf = (fun (parts : string B_dData_dList.t_List) -> (v_hashHex ((Base_dEncoding.v_encTop (Base_dEncoding.v_encList Base_dEncoding.v_encStr)) (B_dData_dList.C_List__x58__x58_ (v_addrSchema, parts)))))
+let v_addrOf = (fun (parts : string Vuna_dCore.t_List) -> (v_hashHex ((Base_dEncoding.v_encTop (Base_dEncoding.v_encList Base_dEncoding.v_encStr)) (Vuna_dCore.C_List__x58__x58_ (v_addrSchema, parts)))))
 
 # 45 "Vuna/Compiler/Loader/ContentAddress.vuna"
 let v_importNameOf = (fun (mc0 : Frontend_dAst.t_Import) -> (match mc0 with
@@ -16,17 +16,17 @@ let v_importNameOf = (fun (mc0 : Frontend_dAst.t_Import) -> (match mc0 with
 
 # 51 "Vuna/Compiler/Loader/ContentAddress.vuna"
 let v_exportItemDep = (fun (mc0 : Frontend_dAst.t_ExportItem) -> (match mc0 with
-  | Frontend_dAst.C_ExportItem_XNamespace (dtb__4, dtb__5, dtb__6) -> (B_dData_dList.C_List__x58__x58_ (dtb__4, B_dData_dList.C_List_Nil))
-  | Frontend_dAst.C_ExportItem_XModule (dtb__7, dtb__8) -> (B_dData_dList.C_List__x58__x58_ (dtb__7, B_dData_dList.C_List_Nil))
-  | _ -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_ExportItem_XNamespace (dtb__4, dtb__5, dtb__6) -> (Vuna_dCore.C_List__x58__x58_ (dtb__4, Vuna_dCore.C_List_Nil))
+  | Frontend_dAst.C_ExportItem_XModule (dtb__7, dtb__8) -> (Vuna_dCore.C_List__x58__x58_ (dtb__7, Vuna_dCore.C_List_Nil))
+  | _ -> Vuna_dCore.C_List_Nil
 ))
 
 # 56 "Vuna/Compiler/Loader/ContentAddress.vuna"
-let[@tail_mod_cons] rec v_dedupNames = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> (if ((B_dData_dList.v_memName dtb__9) dtb__10) then (v_dedupNames dtb__10) else (B_dData_dList.C_List__x58__x58_ (dtb__9, (v_dedupNames dtb__10))))
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+let[@tail_mod_cons] rec v_dedupNames = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__9, dtb__10) -> (if ((B_dData_dList.v_memName dtb__9) dtb__10) then (v_dedupNames dtb__10) else (Vuna_dCore.C_List__x58__x58_ (dtb__9, (v_dedupNames dtb__10))))
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 61 "Vuna/Compiler/Loader/ContentAddress.vuna"
-let v_importNamesOfHeader = (fun (imports : Frontend_dAst.t_Import B_dData_dList.t_List) (reexports : Frontend_dAst.t_ExportItem B_dData_dList.t_List) -> (v_dedupNames ((B_dData_dList.v_append ((B_dData_dList.v_map v_importNameOf) imports)) ((B_dData_dList.v_concatMap v_exportItemDep) reexports))))
+let v_importNamesOfHeader = (fun (imports : Frontend_dAst.t_Import Vuna_dCore.t_List) (reexports : Frontend_dAst.t_ExportItem Vuna_dCore.t_List) -> (v_dedupNames ((B_dData_dList.v_append ((B_dData_dList.v_map v_importNameOf) imports)) ((B_dData_dList.v_concatMap v_exportItemDep) reexports))))

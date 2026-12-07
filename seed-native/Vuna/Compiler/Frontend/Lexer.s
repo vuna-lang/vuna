@@ -5529,7 +5529,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_scanTextEscapedGo:
   jmp .L440
   .L439:
   mov rdi, r12
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L447
   xor rax, rax
@@ -5955,7 +5955,7 @@ vuna_Vuna_x46_Compiler_x46_Frontend_x46_Lexer_x46_scanTextRun:
   jmp .L470
   .L469:
   mov rdi, r12
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L477
   xor rax, rax

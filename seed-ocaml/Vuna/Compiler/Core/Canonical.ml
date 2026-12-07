@@ -3,7 +3,7 @@ open Vuna_runtime
 let v_noSpan = { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = 0; Base_dLoc.f_Span_spanStartCol = 0; Base_dLoc.f_Span_spanEndLine = 0; Base_dLoc.f_Span_spanEndCol = 0; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }
 
 # 33 "Vuna/Compiler/Core/Canonical.vuna"
-let v_encRig = (fun (mc0 : Core_dTerm.t_Rig) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+let v_encRig = (fun (mc0 : Core_dTerm.t_Rig) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | Core_dTerm.C_Rig_RigOmega -> ((Base_dEncoding.v_encTag 2) mc1)
   | Core_dTerm.C_Rig_Rig1 -> ((Base_dEncoding.v_encTag 1) mc1)
   | Core_dTerm.C_Rig_Rig0 -> ((Base_dEncoding.v_encTag 0) mc1)
@@ -11,45 +11,45 @@ let v_encRig = (fun (mc0 : Core_dTerm.t_Rig) (mc1 : string B_dData_dList.t_List)
 ))
 
 # 52 "Vuna/Compiler/Core/Canonical.vuna"
-let v_encBinder = (fun (mc0 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+let v_encBinder = (fun (mc0 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__0; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1 } -> ((Base_dEncoding.v_encStr dtb__0) ((v_encRig dtb__1) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 56 "Vuna/Compiler/Core/Canonical.vuna"
-let v_encBinders = (fun (bs : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (((Base_dEncoding.v_encList v_encBinder) bs) acc))
+let v_encBinders = (fun (bs : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (((Base_dEncoding.v_encList v_encBinder) bs) acc))
 
 # 73 "Vuna/Compiler/Core/Canonical.vuna"
-let v_encInts = (fun (xs : int B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (((Base_dEncoding.v_encList Base_dEncoding.v_encInt) xs) acc))
+let v_encInts = (fun (xs : int Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (((Base_dEncoding.v_encList Base_dEncoding.v_encInt) xs) acc))
 
 # 39 "Vuna/Compiler/Core/Canonical.vuna"
-let rec v_encArg = (fun (mc0 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+let rec v_encArg = (fun (mc0 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__2; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__3 } -> ((v_encTerm dtb__2) ((v_encRig dtb__3) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
 # 43 "Vuna/Compiler/Core/Canonical.vuna"
-and v_encArgs = (fun (xs : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", ((v_encArgsGo xs) acc))))))))
+and v_encArgs = (fun (xs : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", ((v_encArgsGo xs) acc))))))))
 # 47 "Vuna/Compiler/Core/Canonical.vuna"
-and v_encArgsGo = (fun (mc0 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__4, dtb__5) -> ((v_encArg dtb__4) ((v_encArgsGo dtb__5) mc1))
-  | B_dData_dList.C_List_Nil -> mc1
+and v_encArgsGo = (fun (mc0 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__4, dtb__5) -> ((v_encArg dtb__4) ((v_encArgsGo dtb__5) mc1))
+  | Vuna_dCore.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 # 60 "Vuna/Compiler/Core/Canonical.vuna"
-and v_encAlt = (fun (mc0 : Core_dTerm.t_CaseAlt) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+and v_encAlt = (fun (mc0 : Core_dTerm.t_CaseAlt) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | { Core_dTerm.f_CaseAlt_caseAltName = dtb__6; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__7; Core_dTerm.f_CaseAlt_caseAltBody = dtb__8 } -> ((Base_dEncoding.v_encStr dtb__6) ((v_encBinders (Core_dTerm.v_binderPairs dtb__7)) ((v_encTerm dtb__8) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
 # 64 "Vuna/Compiler/Core/Canonical.vuna"
-and v_encAlts = (fun (xs : Core_dTerm.t_CaseAlt B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", ((v_encAltsGo xs) acc))))))))
+and v_encAlts = (fun (xs : Core_dTerm.t_CaseAlt Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", ((v_encAltsGo xs) acc))))))))
 # 68 "Vuna/Compiler/Core/Canonical.vuna"
-and v_encAltsGo = (fun (mc0 : Core_dTerm.t_CaseAlt B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__9, dtb__10) -> ((v_encAlt dtb__9) ((v_encAltsGo dtb__10) mc1))
-  | B_dData_dList.C_List_Nil -> mc1
+and v_encAltsGo = (fun (mc0 : Core_dTerm.t_CaseAlt Vuna_dCore.t_List) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__9, dtb__10) -> ((v_encAlt dtb__9) ((v_encAltsGo dtb__10) mc1))
+  | Vuna_dCore.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 # 77 "Vuna/Compiler/Core/Canonical.vuna"
-and v_encTerm = (fun (mc0 : Core_dTerm.t_Term) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+and v_encTerm = (fun (mc0 : Core_dTerm.t_Term) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | Core_dTerm.C_Term_TNat (dtb__11) -> ((Base_dEncoding.v_encTag 18) ((Base_dEncoding.v_encInt dtb__11) mc1))
   | Core_dTerm.C_Term_TRecord (dtb__12, dtb__13) -> ((Base_dEncoding.v_encTag 17) ((Base_dEncoding.v_encStr dtb__12) ((v_encArgs dtb__13) mc1)))
   | Core_dTerm.C_Term_TFloat (dtb__14) -> ((Base_dEncoding.v_encTag 16) ((Base_dEncoding.v_encStr dtb__14) mc1))

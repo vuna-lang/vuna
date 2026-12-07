@@ -11028,11 +11028,12 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_buildColumnExpr:
   mov rax, rdx
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-64], rax
-  call rt_array_empty
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rsi, rax
+  mov qword ptr [rbp-72], 0
   call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-80], rax
   call rt_alloc32
@@ -11393,11 +11394,12 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_asColumn:
   mov rax, rdx
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-72], rax
-  call rt_array_empty
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rsi, rax
+  mov qword ptr [rbp-80], 0
   call vuna_Vuna_x46_Compiler_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcMsg
   mov qword ptr [rbp-88], rax
   call rt_alloc32
@@ -12810,7 +12812,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_multiToExprWith:
   mov rdx, rax
   mov qword ptr [rdx], 10
   mov qword ptr [rbp-64], rdx
-  call rt_array_empty
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-64]
   mov rsi, rax

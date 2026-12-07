@@ -1,72 +1,72 @@
 open Vuna_runtime
 type t_ClosurePkg = { f_ClosurePkg_peName : string; f_ClosurePkg_peDir : string; f_ClosurePkg_peKey : string; f_ClosurePkg_peEnv : string; f_ClosurePkg_peImplicitPrelude : bool }
-and t_ClosureMod = { f_ClosureMod_cmPkg : string; f_ClosureMod_cmPkgKey : string; f_ClosureMod_cmPkgEnv : string; f_ClosureMod_cmName : string; f_ClosureMod_cmPath : string; f_ClosureMod_cmSrc : string; f_ClosureMod_cmKey : int; f_ClosureMod_cmImports : string B_dData_dList.t_List; f_ClosureMod_cmAddr : string }
+and t_ClosureMod = { f_ClosureMod_cmPkg : string; f_ClosureMod_cmPkgKey : string; f_ClosureMod_cmPkgEnv : string; f_ClosureMod_cmName : string; f_ClosureMod_cmPath : string; f_ClosureMod_cmSrc : string; f_ClosureMod_cmKey : int; f_ClosureMod_cmImports : string Vuna_dCore.t_List; f_ClosureMod_cmAddr : string }
 
 # 50 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let rec v_closureEdges = (fun mc0 mc1 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> ((B_dData_dList.v_length (mc1 dtb__0)) + ((v_closureEdges dtb__1) mc1))
-  | B_dData_dList.C_List_Nil -> 0
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> ((B_dData_dList.v_length (mc1 dtb__0)) + ((v_closureEdges dtb__1) mc1))
+  | Vuna_dCore.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 47 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let v_closureFuel = (fun (starts : string B_dData_dList.t_List) nodes depsOf -> ((((B_dData_dList.v_length starts) + (B_dData_dList.v_length nodes)) + ((v_closureEdges nodes) depsOf)) + 1))
+let v_closureFuel = (fun (starts : string Vuna_dCore.t_List) nodes depsOf -> ((((B_dData_dList.v_length starts) + (B_dData_dList.v_length nodes)) + ((v_closureEdges nodes) depsOf)) + 1))
 
 # 99 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let rec v_depsReadyGo = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__2, dtb__3) -> (if (if (B_dData_dBool.v_not ((B_dData_dList.v_memName dtb__2) mc0)) then true else ((B_dData_dList.v_memName dtb__2) mc1)) then (((v_depsReadyGo mc0) mc1) dtb__3) else false)
-  | B_dData_dList.C_List_Nil -> true
+let rec v_depsReadyGo = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : string Vuna_dCore.t_List) (mc2 : string Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__2, dtb__3) -> (if (if (Vuna_dCore.v_not ((B_dData_dList.v_memName dtb__2) mc0)) then true else ((B_dData_dList.v_memName dtb__2) mc1)) then (((v_depsReadyGo mc0) mc1) dtb__3) else false)
+  | Vuna_dCore.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 96 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let v_depsReady = (fun _unameOf depsOf (names : string B_dData_dList.t_List) (done_ : string B_dData_dList.t_List) n -> (((v_depsReadyGo names) done_) (depsOf n)))
+let v_depsReady = (fun _unameOf depsOf (names : string Vuna_dCore.t_List) (done_ : string Vuna_dCore.t_List) n -> (((v_depsReadyGo names) done_) (depsOf n)))
 
 # 80 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let rec v_topoLayersGo = (fun (mc0 : int) mc1 mc2 (mc3 : string B_dData_dList.t_List) mc4 mc5 -> (match mc4 with
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc5)))
-  | _ -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icInternal "closure: dependency cycle") else (let done_ = ((B_dData_dList.v_concatMap (B_dData_dList.v_map mc1)) mc5) in (let ready = ((B_dData_dList.v_filter (fun n -> (((((v_depsReady mc1) mc2) mc3) done_) n))) mc4) in (if ((B_dData_dList.v_length ready) = 0) then (Base_dDiagnostic.v_icInternal "closure: dependency cycle") else (let rest = ((B_dData_dList.v_filter (fun n -> (B_dData_dBool.v_not (((((v_depsReady mc1) mc2) mc3) done_) n)))) mc4) in ((((((v_topoLayersGo (mc0 - 1)) mc1) mc2) mc3) rest) (B_dData_dList.C_List__x58__x58_ (ready, mc5))))))))
+let rec v_topoLayersGo = (fun (mc0 : int) mc1 mc2 (mc3 : string Vuna_dCore.t_List) mc4 mc5 -> (match mc4 with
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc5)))
+  | _ -> (if (mc0 <= 0) then (Base_dDiagnostic.v_icInternal "closure: dependency cycle") else (let done_ = ((B_dData_dList.v_concatMap (B_dData_dList.v_map mc1)) mc5) in (let ready = ((B_dData_dList.v_filter (fun n -> (((((v_depsReady mc1) mc2) mc3) done_) n))) mc4) in (if ((B_dData_dList.v_length ready) = 0) then (Base_dDiagnostic.v_icInternal "closure: dependency cycle") else (let rest = ((B_dData_dList.v_filter (fun n -> (Vuna_dCore.v_not (((((v_depsReady mc1) mc2) mc3) done_) n)))) mc4) in ((((((v_topoLayersGo (mc0 - 1)) mc1) mc2) mc3) rest) (Vuna_dCore.C_List__x58__x58_ (ready, mc5))))))))
 ))
 
 # 74 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let v_topoLayers = (fun nameOf depsOf nodes -> (let names = ((B_dData_dList.v_map nameOf) nodes) in ((((((v_topoLayersGo ((B_dData_dList.v_length nodes) + 1)) nameOf) depsOf) names) nodes) B_dData_dList.C_List_Nil)))
+let v_topoLayers = (fun nameOf depsOf nodes -> (let names = ((B_dData_dList.v_map nameOf) nodes) in ((((((v_topoLayersGo ((B_dData_dList.v_length nodes) + 1)) nameOf) depsOf) names) nodes) Vuna_dCore.C_List_Nil)))
 
 # 139 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let rec v_findByName = (fun mc0 mc1 (mc2 : string) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__4, dtb__5) -> (if ((mc0 dtb__4) = mc2) then (B_dData_dMaybe.C_Maybe_Just (dtb__4)) else (((v_findByName mc0) dtb__5) mc2))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | Vuna_dCore.C_List__x58__x58_ (dtb__4, dtb__5) -> (if ((mc0 dtb__4) = mc2) then (B_dData_dMaybe.C_Maybe_Just (dtb__4)) else (((v_findByName mc0) dtb__5) mc2))
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 54 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let rec v_reachableGo = (fun (fuel : int) nameOf depsOf nodes (work : string B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match work with
-  | B_dData_dList.C_List_Nil -> acc
-  | B_dData_dList.C_List__x58__x58_ (dtb__6, dtb__7) -> (if ((B_dData_dList.v_memName dtb__6) acc) then ((((((v_reachableGo (fuel - 1)) nameOf) depsOf) nodes) dtb__7) acc) else (match (((v_findByName nameOf) nodes) dtb__6) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_reachableGo (fuel - 1)) nameOf) depsOf) nodes) dtb__7) (B_dData_dList.C_List__x58__x58_ (dtb__6, acc)))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__8) -> ((((((v_reachableGo (fuel - 1)) nameOf) depsOf) nodes) ((B_dData_dList.v_append (depsOf dtb__8)) dtb__7)) (B_dData_dList.C_List__x58__x58_ (dtb__6, acc)))
+let rec v_reachableGo = (fun (fuel : int) nameOf depsOf nodes (work : string Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match work with
+  | Vuna_dCore.C_List_Nil -> acc
+  | Vuna_dCore.C_List__x58__x58_ (dtb__6, dtb__7) -> (if ((B_dData_dList.v_memName dtb__6) acc) then ((((((v_reachableGo (fuel - 1)) nameOf) depsOf) nodes) dtb__7) acc) else (match (((v_findByName nameOf) nodes) dtb__6) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((((((v_reachableGo (fuel - 1)) nameOf) depsOf) nodes) dtb__7) (Vuna_dCore.C_List__x58__x58_ (dtb__6, acc)))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__8) -> ((((((v_reachableGo (fuel - 1)) nameOf) depsOf) nodes) ((B_dData_dList.v_append (depsOf dtb__8)) dtb__7)) (Vuna_dCore.C_List__x58__x58_ (dtb__6, acc)))
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 43 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let v_reachableFrom = (fun nameOf depsOf (starts : string B_dData_dList.t_List) nodes -> ((((((v_reachableGo (((v_closureFuel starts) nodes) depsOf)) nameOf) depsOf) nodes) starts) B_dData_dList.C_List_Nil))
+let v_reachableFrom = (fun nameOf depsOf (starts : string Vuna_dCore.t_List) nodes -> ((((((v_reachableGo (((v_closureFuel starts) nodes) depsOf)) nameOf) depsOf) nodes) starts) Vuna_dCore.C_List_Nil))
 
 # 113 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let rec v_topoVisit = (fun (fuel : int) nameOf depsOf nodes (name : string) (visited : string B_dData_dList.t_List) acc -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (if ((B_dData_dList.v_memName name) visited) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (match (((v_findByName nameOf) nodes) name) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.C_List__x58__x58_ (name, visited)); B_dData_dTuple.f_Tuple2_t2_u1 = acc }
-  | B_dData_dMaybe.C_Maybe_Just (dtb__9) -> (let step = (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) (depsOf dtb__9)) (B_dData_dList.C_List__x58__x58_ (name, visited))) acc) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf step); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf step)) (B_dData_dList.C_List__x58__x58_ (dtb__9, B_dData_dList.C_List_Nil))) })
+let rec v_topoVisit = (fun (fuel : int) nameOf depsOf nodes (name : string) (visited : string Vuna_dCore.t_List) acc -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (if ((B_dData_dList.v_memName name) visited) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (match (((v_findByName nameOf) nodes) name) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dCore.C_List__x58__x58_ (name, visited)); B_dData_dTuple.f_Tuple2_t2_u1 = acc }
+  | B_dData_dMaybe.C_Maybe_Just (dtb__9) -> (let step = (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) (depsOf dtb__9)) (Vuna_dCore.C_List__x58__x58_ (name, visited))) acc) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf step); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf step)) (Vuna_dCore.C_List__x58__x58_ (dtb__9, Vuna_dCore.C_List_Nil))) })
   | _ -> failwith "DT: impossible branch"
 ))))
 # 127 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-and v_topoVisitAll = (fun (fuel : int) nameOf depsOf nodes (work : string B_dData_dList.t_List) (visited : string B_dData_dList.t_List) acc -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (match work with
-  | B_dData_dList.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc }
-  | B_dData_dList.C_List__x58__x58_ (dtb__10, dtb__11) -> (let step = (((((((v_topoVisit fuel) nameOf) depsOf) nodes) dtb__10) visited) acc) in (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) dtb__11) (B_dData_dTuple_dOps.v_firstOf step)) (B_dData_dTuple_dOps.v_secondOf step)))
+and v_topoVisitAll = (fun (fuel : int) nameOf depsOf nodes (work : string Vuna_dCore.t_List) (visited : string Vuna_dCore.t_List) acc -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc } else (match work with
+  | Vuna_dCore.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = visited; B_dData_dTuple.f_Tuple2_t2_u1 = acc }
+  | Vuna_dCore.C_List__x58__x58_ (dtb__10, dtb__11) -> (let step = (((((((v_topoVisit fuel) nameOf) depsOf) nodes) dtb__10) visited) acc) in (((((((v_topoVisitAll (fuel - 1)) nameOf) depsOf) nodes) dtb__11) (B_dData_dTuple_dOps.v_firstOf step)) (B_dData_dTuple_dOps.v_secondOf step)))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 109 "Vuna/Compiler/Loader/ClosureGraph.vuna"
-let v_topoOrderBy = (fun nameOf depsOf nodes -> (B_dData_dTuple_dOps.v_secondOf (((((((v_topoVisitAll ((B_dData_dList.v_length nodes) + 1)) nameOf) depsOf) nodes) ((B_dData_dList.v_map nameOf) nodes)) B_dData_dList.C_List_Nil) B_dData_dList.C_List_Nil)))
+let v_topoOrderBy = (fun nameOf depsOf nodes -> (B_dData_dTuple_dOps.v_secondOf (((((((v_topoVisitAll ((B_dData_dList.v_length nodes) + 1)) nameOf) depsOf) nodes) ((B_dData_dList.v_map nameOf) nodes)) Vuna_dCore.C_List_Nil) Vuna_dCore.C_List_Nil)))
 
 # 16 "Vuna/Compiler/Loader/ClosureGraph.vuna"
 let v_peName = (fun (p : t_ClosurePkg) -> (match p with

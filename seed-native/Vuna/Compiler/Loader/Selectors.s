@@ -977,7 +977,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_fieldNameSelected:
   mov rax, [rdx+32]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L69
   mov rax, [rbp-24]
@@ -1300,8 +1300,8 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_joinWithComma:
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
-  mov rdi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
-  call vuna_Eq_3a1097edcb32d251_Base_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_a
+  mov rdi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  call vuna_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_List_a
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-64], rax
@@ -1313,7 +1313,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_joinWithComma:
   mov qword ptr [rbp-64], 0
   mov rdx, rax
   mov qword ptr [rbp-72], 0
-  call vuna_Base_x46_Class_x46_Eq_x46__x61__x61_
+  call vuna_Vuna_x46_Core_x46__x61__x61_
   test rax, rax
   je .L102
   mov rax, [rbp-40]
@@ -2330,7 +2330,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_checkOneField:
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Selectors_x46_fieldNameSelected
   mov qword ptr [rbp-224], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L142
   lea rax, [rip + rt_zero_ctor]

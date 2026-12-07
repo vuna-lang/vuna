@@ -804,7 +804,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_Support_x46_elabFieldSelector:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtDataIsRecord
   mov qword ptr [rbp-112], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L34
   mov rax, [rbp-48]

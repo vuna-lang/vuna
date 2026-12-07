@@ -1,36 +1,36 @@
 open Vuna_runtime
 # 16 "Vuna/Target/Ocaml/Render.vuna"
-let[@tail_mod_cons] rec v_interpose = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__1 with
-  | B_dData_dList.C_List_Nil -> (B_dData_dList.C_List__x58__x58_ (dtb__0, B_dData_dList.C_List_Nil))
-  | _ -> (B_dData_dList.C_List__x58__x58_ (dtb__0, (B_dData_dList.C_List__x58__x58_ (mc0, ((v_interpose mc0) dtb__1)))))
+let[@tail_mod_cons] rec v_interpose = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__1 with
+  | Vuna_dCore.C_List_Nil -> (Vuna_dCore.C_List__x58__x58_ (dtb__0, Vuna_dCore.C_List_Nil))
+  | _ -> (Vuna_dCore.C_List__x58__x58_ (dtb__0, (Vuna_dCore.C_List__x58__x58_ (mc0, ((v_interpose mc0) dtb__1)))))
 )
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 13 "Vuna/Target/Ocaml/Render.vuna"
-let v_joinWith = (fun (sep : string) (xs : string B_dData_dList.t_List) -> (B_dData_dList.dtp_concatMany ((v_interpose sep) xs)))
+let v_joinWith = (fun (sep : string) (xs : string Vuna_dCore.t_List) -> (Vuna_dCore.dtp_concatMany ((v_interpose sep) xs)))
 
 # 21 "Vuna/Target/Ocaml/Render.vuna"
 let v_typeParamName = (fun (i : int) -> ("'a" ^ (string_of_int i)))
 
 # 24 "Vuna/Target/Ocaml/Render.vuna"
 let v_typeParamDecl = (fun (mc0 : int) -> (if (mc0 = 0) then "" else (let nd_uscrut1 = ((B_dData_dList.v_map v_typeParamName) ((B_dData_dList.v_range 0) mc0)) in (match nd_uscrut1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__2, dtb__3) -> (match dtb__3 with
-  | B_dData_dList.C_List_Nil -> (dtb__2 ^ " ")
+  | Vuna_dCore.C_List__x58__x58_ (dtb__2, dtb__3) -> (match dtb__3 with
+  | Vuna_dCore.C_List_Nil -> (dtb__2 ^ " ")
   | _ -> (String.concat "" ["("; ((v_joinWith ", ") nd_uscrut1); ") "])
 )
   | _ -> (String.concat "" ["("; ((v_joinWith ", ") nd_uscrut1); ") "])
 ))))
 
 # 31 "Vuna/Target/Ocaml/Render.vuna"
-let v_familyTy = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__4, dtb__5) -> (match dtb__5 with
-  | B_dData_dList.C_List_Nil -> (String.concat "" [dtb__4; " "; mc0])
+let v_familyTy = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__4, dtb__5) -> (match dtb__5 with
+  | Vuna_dCore.C_List_Nil -> (String.concat "" [dtb__4; " "; mc0])
   | _ -> (String.concat "" ["("; ((v_joinWith ", ") mc1); ") "; mc0])
 )
-  | B_dData_dList.C_List_Nil -> mc0
+  | Vuna_dCore.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -51,11 +51,11 @@ let rec v_renderTy = (fun (mc0 : (string) -> string) (mc1 : Vuna_dTarget_dOcaml_
 
 # 49 "Vuna/Target/Ocaml/Render.vuna"
 let v_ctorDecl = (fun (qual : (string) -> string) (c : Vuna_dTarget_dOcaml_dModel.t_OCtor) -> (let nd_uscrut2 = (c).Vuna_dTarget_dOcaml_dModel.f_OCtor_ocFields in (match nd_uscrut2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> (match dtb__14 with
-  | B_dData_dList.C_List_Nil -> (String.concat "" [(c).Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName; " of ("; ((v_renderTy qual) dtb__13); ")"])
+  | Vuna_dCore.C_List__x58__x58_ (dtb__13, dtb__14) -> (match dtb__14 with
+  | Vuna_dCore.C_List_Nil -> (String.concat "" [(c).Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName; " of ("; ((v_renderTy qual) dtb__13); ")"])
   | _ -> (String.concat "" [(c).Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName; " of "; ((v_joinWith " * ") ((B_dData_dList.v_map (fun (t : Vuna_dTarget_dOcaml_dModel.t_OTy) -> (String.concat "" ["("; ((v_renderTy qual) t); ")"]))) nd_uscrut2))])
 )
-  | B_dData_dList.C_List_Nil -> (c).Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName
+  | Vuna_dCore.C_List_Nil -> (c).Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -70,15 +70,15 @@ let v_renderDecl = (fun (mc0 : (string) -> string) (mc1 : Vuna_dTarget_dOcaml_dM
   | Vuna_dTarget_dOcaml_dModel.C_ODecl_ODAlias (dtb__17, dtb__18, dtb__19) -> (String.concat "" [(v_typeParamDecl dtb__17); dtb__18; " = "; ((v_renderTy mc0) dtb__19)])
   | Vuna_dTarget_dOcaml_dModel.C_ODecl_ODRecord (dtb__20, dtb__21, dtb__22) -> (String.concat "" [(v_typeParamDecl dtb__20); dtb__21; " = { "; ((v_joinWith "; ") ((B_dData_dList.v_map (v_fieldDecl mc0)) dtb__22)); " }"])
   | Vuna_dTarget_dOcaml_dModel.C_ODecl_ODVariant (dtb__23, dtb__24, dtb__25) -> (match dtb__25 with
-  | B_dData_dList.C_List_Nil -> (String.concat "" [(v_typeParamDecl dtb__23); dtb__24; " = |"])
+  | Vuna_dCore.C_List_Nil -> (String.concat "" [(v_typeParamDecl dtb__23); dtb__24; " = |"])
   | _ -> (String.concat "" [(v_typeParamDecl dtb__23); dtb__24; " = "; ((v_joinWith " | ") ((B_dData_dList.v_map (v_ctorDecl mc0)) dtb__25))])
 )
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 69 "Vuna/Target/Ocaml/Render.vuna"
-let v_renderDecls = (fun (mc0 : (string) -> string) (mc1 : Vuna_dTarget_dOcaml_dModel.t_ODecl B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List_Nil -> ""
+let v_renderDecls = (fun (mc0 : (string) -> string) (mc1 : Vuna_dTarget_dOcaml_dModel.t_ODecl Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> (String.concat "" ["type "; ((v_joinWith "\nand ") ((B_dData_dList.v_map (v_renderDecl mc0)) mc1)); "\n\n"])
 ))
 
@@ -86,7 +86,7 @@ let v_renderDecls = (fun (mc0 : (string) -> string) (mc1 : Vuna_dTarget_dOcaml_d
 let rec v_renderPat = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_OPat) -> (match mc0 with
   | Vuna_dTarget_dOcaml_dModel.C_OPat_OPRecordPat (dtb__26) -> (String.concat "" ["{ "; ((v_joinWith "; ") ((B_dData_dList.v_map v_fieldAssign) dtb__26)); " }"])
   | Vuna_dTarget_dOcaml_dModel.C_OPat_OPCtorPat (dtb__27, dtb__28) -> (match dtb__28 with
-  | B_dData_dList.C_List_Nil -> dtb__27
+  | Vuna_dCore.C_List_Nil -> dtb__27
   | _ -> (String.concat "" [dtb__27; " ("; ((v_joinWith ", ") ((B_dData_dList.v_map v_renderPat) dtb__28)); ")"])
 )
   | Vuna_dTarget_dOcaml_dModel.C_OPat_OPWild -> "_"
@@ -118,18 +118,18 @@ let rec v_renderTerm = (fun (mc0 : Vuna_dTarget_dOcaml_dModel.t_OTerm) -> (match
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_ORecordUpd (dtb__41, dtb__42) -> (String.concat "" ["{ "; (v_renderTerm dtb__41); " with "; ((v_joinWith "; ") (v_recordFields dtb__42)); " }"])
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_ORecordCon (dtb__43) -> (String.concat "" ["{ "; ((v_joinWith "; ") (v_recordFields dtb__43)); " }"])
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_OCtorApp (dtb__44, dtb__45) -> (match dtb__45 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__46, dtb__47) -> (match dtb__47 with
-  | B_dData_dList.C_List_Nil -> (String.concat "" ["("; dtb__44; " ("; (v_renderTerm dtb__46); "))"])
+  | Vuna_dCore.C_List__x58__x58_ (dtb__46, dtb__47) -> (match dtb__47 with
+  | Vuna_dCore.C_List_Nil -> (String.concat "" ["("; dtb__44; " ("; (v_renderTerm dtb__46); "))"])
   | _ -> (String.concat "" ["("; dtb__44; " ("; ((v_joinWith ", ") ((B_dData_dList.v_map v_renderTerm) dtb__45)); "))"])
 )
-  | B_dData_dList.C_List_Nil -> dtb__44
+  | Vuna_dCore.C_List_Nil -> dtb__44
   | _ -> (String.concat "" ["("; dtb__44; " ("; ((v_joinWith ", ") ((B_dData_dList.v_map v_renderTerm) dtb__45)); "))"])
 )
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_OMatch (dtb__48, dtb__49, dtb__50) -> (let body = ((v_joinWith "") ((B_dData_dList.v_map v_renderArm) dtb__49)) in (let fb = (if dtb__50 then "" else "  | _ -> failwith \"DT: impossible branch\"\n") in (String.concat "" ["(match "; (v_renderTerm dtb__48); " with\n"; body; fb; ")"])))
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_OIf (dtb__51, dtb__52, dtb__53) -> (String.concat "" ["(if "; (v_renderTerm dtb__51); " then "; (v_renderTerm dtb__52); " else "; (v_renderTerm dtb__53); ")"])
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_OLet (dtb__54, dtb__55, dtb__56) -> (String.concat "" ["(let "; (v_renderPat dtb__54); " = "; (v_renderTerm dtb__55); " in "; (v_renderTerm dtb__56); ")"])
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_OLam (dtb__57, dtb__58) -> (match dtb__57 with
-  | B_dData_dList.C_List_Nil -> (v_renderTerm dtb__58)
+  | Vuna_dCore.C_List_Nil -> (v_renderTerm dtb__58)
   | _ -> (String.concat "" ["(fun "; ((v_joinWith " ") ((B_dData_dList.v_map v_binderText) dtb__57)); " -> "; (v_renderTerm dtb__58); ")"])
 )
   | Vuna_dTarget_dOcaml_dModel.C_OTerm_OApp (dtb__59, dtb__60) -> (String.concat "" ["("; (v_renderTerm dtb__59); " "; (v_renderTerm dtb__60); ")"])
@@ -148,4 +148,4 @@ and v_recordField = (fun (mc0 : (string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_d
   | _ -> failwith "DT: impossible branch"
 ))
 # 123 "Vuna/Target/Ocaml/Render.vuna"
-and v_recordFields = (fun (fields : (string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((B_dData_dList.v_map v_recordField) fields))
+and v_recordFields = (fun (fields : (string, Vuna_dTarget_dOcaml_dModel.t_OTerm) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> ((B_dData_dList.v_map v_recordField) fields))

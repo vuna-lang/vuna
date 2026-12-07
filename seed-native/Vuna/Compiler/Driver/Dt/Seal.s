@@ -426,7 +426,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Seal_x46_sealModule_lam24:
   call vuna_Vuna_x46_Compiler_x46_Loader_x46_Load_x46_isAbstractOpaqueName
   mov qword ptr [rbp-24], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   mov rsp, rbp
   pop rbp
   ret

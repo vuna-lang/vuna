@@ -1039,7 +1039,7 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_nonzeroIntDivisor:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
   .L61:
   mov rax, 0
   .L62:
@@ -1071,7 +1071,7 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtAppMayRaise:
   call vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtMayRaise
   mov qword ptr [rbp-32], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L64
   mov rax, 0
@@ -1096,7 +1096,7 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtAppMayRaise:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
   .L68:
   cmp qword ptr [rbp-72], 3
   jne .L70
@@ -1107,7 +1107,7 @@ vuna_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtAppMayRaise:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
   .L70:
   mov rax, 1
   .L71:

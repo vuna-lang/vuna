@@ -2,13 +2,13 @@ open Vuna_runtime
 type t_ParseMode = C_ParseMode_PmStrict | C_ParseMode_PmTool
 and t_EventMode = C_EventMode_EvNone | C_EventMode_EvLayout | C_EventMode_EvFull
 and t_Layout = C_Layout_LayoutBlock of (int) | C_Layout_LayoutOff
-and t_PState = { f_PState_fileOf : string; f_PState_sourceOf : string; f_PState_toksOf : Frontend_dLexer.t_PTok B_dData_dList.t_List; f_PState_lastPos : Base_dLoc.t_Pos; f_PState_toksLeft : int; f_PState_pmodeOf : t_ParseMode; f_PState_tokIndex : int; f_PState_pendEvents : Frontend_dCst.t_NodeEvent B_dData_dList.t_List; f_PState_nextNodeId : int; f_PState_openNodeId : int; f_PState_subStream : bool; f_PState_backtickShapes : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_sectionShapes : (int, Frontend_dCst.t_SectionShape) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_interpMultis : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_templateHoles : (int, Frontend_dCst.t_CstNode B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PState_layoutStackOf : t_Layout B_dData_dList.t_List; f_PState_eventMode : t_EventMode }
+and t_PState = { f_PState_fileOf : string; f_PState_sourceOf : string; f_PState_toksOf : Frontend_dLexer.t_PTok Vuna_dCore.t_List; f_PState_lastPos : Base_dLoc.t_Pos; f_PState_toksLeft : int; f_PState_pmodeOf : t_ParseMode; f_PState_tokIndex : int; f_PState_pendEvents : Frontend_dCst.t_NodeEvent Vuna_dCore.t_List; f_PState_nextNodeId : int; f_PState_openNodeId : int; f_PState_subStream : bool; f_PState_backtickShapes : (int, bool) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_PState_sectionShapes : (int, Frontend_dCst.t_SectionShape) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_PState_interpMultis : (int, bool) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_PState_templateHoles : (int, Frontend_dCst.t_CstNode Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_PState_layoutStackOf : t_Layout Vuna_dCore.t_List; f_PState_eventMode : t_EventMode }
 
 # 90 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_mkState = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = { Base_dLoc.f_Pos_posLine = 1; Base_dLoc.f_Pos_posCol = 0; Base_dLoc.f_Pos_posOffset = 0; Base_dLoc.f_Pos_posEndOffset = 0 }; f_PState_toksLeft = (B_dData_dList.v_length toks); f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = B_dData_dList.C_List_Nil; f_PState_nextNodeId = 1; f_PState_openNodeId = 0; f_PState_subStream = false; f_PState_backtickShapes = B_dData_dList.C_List_Nil; f_PState_sectionShapes = B_dData_dList.C_List_Nil; f_PState_interpMultis = B_dData_dList.C_List_Nil; f_PState_templateHoles = B_dData_dList.C_List_Nil; f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (C_Layout_LayoutOff, B_dData_dList.C_List_Nil)); f_PState_eventMode = events })
+let v_mkState = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok Vuna_dCore.t_List) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = { Base_dLoc.f_Pos_posLine = 1; Base_dLoc.f_Pos_posCol = 0; Base_dLoc.f_Pos_posOffset = 0; Base_dLoc.f_Pos_posEndOffset = 0 }; f_PState_toksLeft = (B_dData_dList.v_length toks); f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = Vuna_dCore.C_List_Nil; f_PState_nextNodeId = 1; f_PState_openNodeId = 0; f_PState_subStream = false; f_PState_backtickShapes = Vuna_dCore.C_List_Nil; f_PState_sectionShapes = Vuna_dCore.C_List_Nil; f_PState_interpMultis = Vuna_dCore.C_List_Nil; f_PState_templateHoles = Vuna_dCore.C_List_Nil; f_PState_layoutStackOf = (Vuna_dCore.C_List__x58__x58_ (C_Layout_LayoutOff, Vuna_dCore.C_List_Nil)); f_PState_eventMode = events })
 
 # 114 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_mkStateAt = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (last : Base_dLoc.t_Pos) (count : int) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = last; f_PState_toksLeft = count; f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = B_dData_dList.C_List_Nil; f_PState_nextNodeId = (0 - (2 + (Base_dLoc.v_posOffset last))); f_PState_openNodeId = 0; f_PState_subStream = true; f_PState_backtickShapes = B_dData_dList.C_List_Nil; f_PState_sectionShapes = B_dData_dList.C_List_Nil; f_PState_interpMultis = B_dData_dList.C_List_Nil; f_PState_templateHoles = B_dData_dList.C_List_Nil; f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (C_Layout_LayoutOff, B_dData_dList.C_List_Nil)); f_PState_eventMode = events })
+let v_mkStateAt = (fun (file : string) (source : string) (toks : Frontend_dLexer.t_PTok Vuna_dCore.t_List) (last : Base_dLoc.t_Pos) (count : int) (mode : t_ParseMode) (events : t_EventMode) -> { f_PState_fileOf = file; f_PState_sourceOf = source; f_PState_toksOf = toks; f_PState_lastPos = last; f_PState_toksLeft = count; f_PState_pmodeOf = mode; f_PState_tokIndex = 0; f_PState_pendEvents = Vuna_dCore.C_List_Nil; f_PState_nextNodeId = (0 - (2 + (Base_dLoc.v_posOffset last))); f_PState_openNodeId = 0; f_PState_subStream = true; f_PState_backtickShapes = Vuna_dCore.C_List_Nil; f_PState_sectionShapes = Vuna_dCore.C_List_Nil; f_PState_interpMultis = Vuna_dCore.C_List_Nil; f_PState_templateHoles = Vuna_dCore.C_List_Nil; f_PState_layoutStackOf = (Vuna_dCore.C_List__x58__x58_ (C_Layout_LayoutOff, Vuna_dCore.C_List_Nil)); f_PState_eventMode = events })
 
 # 137 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_eventsOf = (fun (st : t_PState) -> (B_dData_dList.v_reverse (st).f_PState_pendEvents))
@@ -16,25 +16,25 @@ let v_eventsOf = (fun (st : t_PState) -> (B_dData_dList.v_reverse (st).f_PState_
 # 167 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_openNodeState = (fun (st : t_PState) (kind : Frontend_dCst.t_CstKind) (nid : int) (next : int) -> (match (st).f_PState_eventMode with
   | C_EventMode_EvNone -> { st with f_PState_nextNodeId = next; f_PState_openNodeId = nid }
-  | _ -> { st with f_PState_pendEvents = (B_dData_dList.C_List__x58__x58_ ((Frontend_dCst.C_NodeEvent_EvOpen (kind, (st).f_PState_tokIndex, nid)), (st).f_PState_pendEvents)); f_PState_nextNodeId = next; f_PState_openNodeId = nid }
+  | _ -> { st with f_PState_pendEvents = (Vuna_dCore.C_List__x58__x58_ ((Frontend_dCst.C_NodeEvent_EvOpen (kind, (st).f_PState_tokIndex, nid)), (st).f_PState_pendEvents)); f_PState_nextNodeId = next; f_PState_openNodeId = nid }
 ))
 
 # 188 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_addBacktickShape = (fun (nid : int) (st : t_PState) -> { st with f_PState_backtickShapes = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = nid; B_dData_dTuple.f_Tuple2_t2_u1 = true }, (st).f_PState_backtickShapes)) })
+let v_addBacktickShape = (fun (nid : int) (st : t_PState) -> { st with f_PState_backtickShapes = (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = nid; B_dData_dTuple.f_Tuple2_t2_u1 = true }, (st).f_PState_backtickShapes)) })
 
 # 192 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_addSectionShape = (fun (off : int) (shape : Frontend_dCst.t_SectionShape) (st : t_PState) -> { st with f_PState_sectionShapes = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = off; B_dData_dTuple.f_Tuple2_t2_u1 = shape }, (st).f_PState_sectionShapes)) })
+let v_addSectionShape = (fun (off : int) (shape : Frontend_dCst.t_SectionShape) (st : t_PState) -> { st with f_PState_sectionShapes = (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = off; B_dData_dTuple.f_Tuple2_t2_u1 = shape }, (st).f_PState_sectionShapes)) })
 
 # 196 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_addInterpMulti = (fun (off : int) (multi : bool) (st : t_PState) -> { st with f_PState_interpMultis = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = off; B_dData_dTuple.f_Tuple2_t2_u1 = multi }, (st).f_PState_interpMultis)) })
+let v_addInterpMulti = (fun (off : int) (multi : bool) (st : t_PState) -> { st with f_PState_interpMultis = (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = off; B_dData_dTuple.f_Tuple2_t2_u1 = multi }, (st).f_PState_interpMultis)) })
 
 # 200 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_addTemplateHoles = (fun (nid : int) (trees : Frontend_dCst.t_CstNode B_dData_dList.t_List) (st : t_PState) -> { st with f_PState_templateHoles = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = nid; B_dData_dTuple.f_Tuple2_t2_u1 = trees }, (st).f_PState_templateHoles)) })
+let v_addTemplateHoles = (fun (nid : int) (trees : Frontend_dCst.t_CstNode Vuna_dCore.t_List) (st : t_PState) -> { st with f_PState_templateHoles = (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = nid; B_dData_dTuple.f_Tuple2_t2_u1 = trees }, (st).f_PState_templateHoles)) })
 
 # 212 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let[@tail_mod_cons] rec v_rekeyInfixGo = (fun (mc0 : int) (mc1 : int) (mc2 : (int, bool) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((B_dData_dTuple_dOps.v_firstOf dtb__0) = mc0) then (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb__0) }, dtb__1)) else (B_dData_dList.C_List__x58__x58_ (dtb__0, (((v_rekeyInfixGo mc0) mc1) dtb__1))))
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+let[@tail_mod_cons] rec v_rekeyInfixGo = (fun (mc0 : int) (mc1 : int) (mc2 : (int, bool) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((B_dData_dTuple_dOps.v_firstOf dtb__0) = mc0) then (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf dtb__0) }, dtb__1)) else (Vuna_dCore.C_List__x58__x58_ (dtb__0, (((v_rekeyInfixGo mc0) mc1) dtb__1))))
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -42,11 +42,11 @@ let[@tail_mod_cons] rec v_rekeyInfixGo = (fun (mc0 : int) (mc1 : int) (mc2 : (in
 let v_rekeyInfix = (fun (from : int) (to_ : int) (st : t_PState) -> (if (if (from < 0) then true else (from = to_)) then st else { st with f_PState_backtickShapes = (((v_rekeyInfixGo from) to_) (st).f_PState_backtickShapes) }))
 
 # 218 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_closedAt = (fun (st : t_PState) -> { st with f_PState_pendEvents = (B_dData_dList.C_List__x58__x58_ ((Frontend_dCst.C_NodeEvent_EvClose ((st).f_PState_tokIndex)), (st).f_PState_pendEvents)) })
+let v_closedAt = (fun (st : t_PState) -> { st with f_PState_pendEvents = (Vuna_dCore.C_List__x58__x58_ ((Frontend_dCst.C_NodeEvent_EvClose ((st).f_PState_tokIndex)), (st).f_PState_pendEvents)) })
 
 # 180 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_closeWithSem = (fun (mc0 : int) (mc1 : Frontend_dCst.t_CstSem B_dData_dMaybe.t_Maybe) (mc2 : t_PState) -> (match mc1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> (let st1 = { mc2 with f_PState_pendEvents = (B_dData_dList.C_List__x58__x58_ ((Frontend_dCst.C_NodeEvent_EvSem (mc0, dtb__2)), (mc2).f_PState_pendEvents)) } in (v_closedAt st1))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__2) -> (let st1 = { mc2 with f_PState_pendEvents = (Vuna_dCore.C_List__x58__x58_ ((Frontend_dCst.C_NodeEvent_EvSem (mc0, dtb__2)), (mc2).f_PState_pendEvents)) } in (v_closedAt st1))
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_closedAt mc2)
   | _ -> failwith "DT: impossible branch"
 ))
@@ -67,8 +67,8 @@ let v_lastEndCol = (fun (p : Base_dLoc.t_Pos) -> ((Base_dLoc.v_posCol p) + ((Bas
 
 # 277 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_peekTok = (fun (st : t_PState) -> (match (st).f_PState_toksOf with
-  | B_dData_dList.C_List__x58__x58_ (dtb__3, dtb__4) -> dtb__3
-  | B_dData_dList.C_List_Nil -> { Frontend_dLexer.f_PTok_ptokTok = Frontend_dLexer.C_Tok_TEof; Frontend_dLexer.f_PTok_ptokPos = { Base_dLoc.f_Pos_posLine = 1; Base_dLoc.f_Pos_posCol = 1; Base_dLoc.f_Pos_posOffset = 0; Base_dLoc.f_Pos_posEndOffset = 0 } }
+  | Vuna_dCore.C_List__x58__x58_ (dtb__3, dtb__4) -> dtb__3
+  | Vuna_dCore.C_List_Nil -> { Frontend_dLexer.f_PTok_ptokTok = Frontend_dLexer.C_Tok_TEof; Frontend_dLexer.f_PTok_ptokPos = { Base_dLoc.f_Pos_posLine = 1; Base_dLoc.f_Pos_posCol = 1; Base_dLoc.f_Pos_posOffset = 0; Base_dLoc.f_Pos_posEndOffset = 0 } }
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -77,14 +77,14 @@ let v_peekPos = (fun (st : t_PState) -> ((v_peekTok st)).Frontend_dLexer.f_PTok_
 
 # 298 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_advance = (fun (st : t_PState) -> (match (st).f_PState_toksOf with
-  | B_dData_dList.C_List__x58__x58_ (dtb__5, dtb__6) -> (let nd_uscrut4 = dtb__5 in (match nd_uscrut4 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__5, dtb__6) -> (let nd_uscrut4 = dtb__5 in (match nd_uscrut4 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__7; Frontend_dLexer.f_PTok_ptokPos = dtb__8 } -> (match dtb__7 with
   | Frontend_dLexer.C_Tok_TEof -> st
   | _ -> { st with f_PState_toksOf = dtb__6; f_PState_lastPos = (dtb__5).Frontend_dLexer.f_PTok_ptokPos; f_PState_toksLeft = (if ((st).f_PState_toksLeft > 0) then ((st).f_PState_toksLeft - 1) else 0); f_PState_tokIndex = ((st).f_PState_tokIndex + 1) }
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dList.C_List_Nil -> st
+  | Vuna_dCore.C_List_Nil -> st
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -131,9 +131,9 @@ let v_atSym = (fun (st : t_PState) (s : string) -> (let nd_uscrut2 = (v_peekTok 
 )))
 
 # 385 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let rec v_nthTok = (fun (mc0 : Frontend_dLexer.t_PTok B_dData_dList.t_List) (mc1 : int) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__14, dtb__15) -> (if (mc1 <= 0) then (B_dData_dMaybe.C_Maybe_Just (dtb__14)) else ((v_nthTok dtb__15) (mc1 - 1)))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+let rec v_nthTok = (fun (mc0 : Frontend_dLexer.t_PTok Vuna_dCore.t_List) (mc1 : int) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__14, dtb__15) -> (if (mc1 <= 0) then (B_dData_dMaybe.C_Maybe_Just (dtb__14)) else ((v_nthTok dtb__15) (mc1 - 1)))
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -141,18 +141,18 @@ let rec v_nthTok = (fun (mc0 : Frontend_dLexer.t_PTok B_dData_dList.t_List) (mc1
 let v_peekTokAt = (fun (st : t_PState) (n : int) -> ((v_nthTok (st).f_PState_toksOf) n))
 
 # 407 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_tokTail = (fun (mc0 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__16, dtb__17) -> dtb__17
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+let v_tokTail = (fun (mc0 : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__16, dtb__17) -> dtb__17
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 419 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let rec v_dottedNameRest = (fun (mc0 : string) (mc1 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__18, dtb__19) -> (match dtb__18 with
+let rec v_dottedNameRest = (fun (mc0 : string) (mc1 : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__18, dtb__19) -> (match dtb__18 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__20; Frontend_dLexer.f_PTok_ptokPos = dtb__21 } -> (match dtb__20 with
   | Frontend_dLexer.C_Tok_TSym (dtb__22) -> (if (dtb__22 = ".") then (match dtb__19 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__23, dtb__24) -> (match dtb__23 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__23, dtb__24) -> (match dtb__23 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__25; Frontend_dLexer.f_PTok_ptokPos = dtb__26 } -> (match dtb__25 with
   | Frontend_dLexer.C_Tok_TIdent (dtb__27) -> ((v_dottedNameRest (String.concat "" [mc0; "."; dtb__27])) dtb__24)
   | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }
@@ -169,20 +169,20 @@ let rec v_dottedNameRest = (fun (mc0 : string) (mc1 : Frontend_dLexer.t_PTok B_d
 ))
 
 # 413 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_splitDottedName = (fun (mc0 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__28, dtb__29) -> (match dtb__28 with
+let v_splitDottedName = (fun (mc0 : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__28, dtb__29) -> (match dtb__28 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__30; Frontend_dLexer.f_PTok_ptokPos = dtb__31 } -> (match dtb__30 with
   | Frontend_dLexer.C_Tok_TIdent (dtb__32) -> (B_dData_dMaybe.C_Maybe_Just (((v_dottedNameRest dtb__32) dtb__29)))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 425 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_skipDottedName = (fun (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (let nd_uscrut1 = (v_splitDottedName toks) in (match nd_uscrut1 with
+let v_skipDottedName = (fun (toks : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (let nd_uscrut1 = (v_splitDottedName toks) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Nothing -> toks
   | B_dData_dMaybe.C_Maybe_Just (dtb__33) -> (match dtb__33 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__34; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__35 } -> dtb__35
@@ -192,8 +192,8 @@ let v_skipDottedName = (fun (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List)
 )))
 
 # 437 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let rec v_binderNamesGo = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut3 = toks in (match nd_uscrut3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__36, dtb__37) -> (match dtb__36 with
+let rec v_binderNamesGo = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut3 = toks in (match nd_uscrut3 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__36, dtb__37) -> (match dtb__36 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__38; Frontend_dLexer.f_PTok_ptokPos = dtb__39 } -> (match dtb__38 with
   | Frontend_dLexer.C_Tok_TIdent (dtb__40) -> ((((v_binderNameSegs (fuel - 1)) dtb__37) acc) dtb__40)
   | Frontend_dLexer.C_Tok_TSym (dtb__41) -> (if (dtb__41 = ":") then (B_dData_dMaybe.C_Maybe_Just ((B_dData_dList.v_reverse acc))) else B_dData_dMaybe.C_Maybe_Nothing)
@@ -204,28 +204,28 @@ let rec v_binderNamesGo = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok B_dDa
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))))
 # 448 "Vuna/Compiler/Frontend/Parser/State.vuna"
-and v_binderNameSegs = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) (acc : string B_dData_dList.t_List) (name : string) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut4 = toks in (match nd_uscrut4 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__42, dtb__43) -> (match dtb__42 with
+and v_binderNameSegs = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) (name : string) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut4 = toks in (match nd_uscrut4 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__42, dtb__43) -> (match dtb__42 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__44; Frontend_dLexer.f_PTok_ptokPos = dtb__45 } -> (match dtb__44 with
   | Frontend_dLexer.C_Tok_TSym (dtb__46) -> (if (dtb__46 = ".") then (match dtb__43 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__47, dtb__48) -> (match dtb__47 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__47, dtb__48) -> (match dtb__47 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__49; Frontend_dLexer.f_PTok_ptokPos = dtb__50 } -> (match dtb__49 with
   | Frontend_dLexer.C_Tok_TIdent (dtb__51) -> ((((v_binderNameSegs (fuel - 1)) dtb__48) acc) (String.concat "" [name; "."; dtb__51]))
-  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (B_dData_dList.C_List__x58__x58_ (name, acc)))
+  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (Vuna_dCore.C_List__x58__x58_ (name, acc)))
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (B_dData_dList.C_List__x58__x58_ (name, acc)))
-) else (((v_binderNamesGo (fuel - 1)) toks) (B_dData_dList.C_List__x58__x58_ (name, acc))))
-  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (B_dData_dList.C_List__x58__x58_ (name, acc)))
+  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (Vuna_dCore.C_List__x58__x58_ (name, acc)))
+) else (((v_binderNamesGo (fuel - 1)) toks) (Vuna_dCore.C_List__x58__x58_ (name, acc))))
+  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (Vuna_dCore.C_List__x58__x58_ (name, acc)))
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (B_dData_dList.C_List__x58__x58_ (name, acc)))
+  | _ -> (((v_binderNamesGo (fuel - 1)) toks) (Vuna_dCore.C_List__x58__x58_ (name, acc)))
 ))))
 
 # 433 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_binderNamesFrom = (fun (toks : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (((v_binderNamesGo ((2 * (B_dData_dList.v_length toks)) + 1)) toks) B_dData_dList.C_List_Nil))
+let v_binderNamesFrom = (fun (toks : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (((v_binderNamesGo ((2 * (B_dData_dList.v_length toks)) + 1)) toks) Vuna_dCore.C_List_Nil))
 
 # 457 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_quantifiedHead = (fun (st : t_PState) (q : Frontend_dAst.t_Qty) -> (let nd_uscrut2 = ((v_peekTokAt st) 1) in (match nd_uscrut2 with
@@ -259,7 +259,7 @@ let v_binderHead = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (
 
 # 467 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_dottedNameFollowedBy = (fun (st : t_PState) (s : string) -> (let nd_uscrut2 = (v_skipDottedName (st).f_PState_toksOf) in (match nd_uscrut2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__62, dtb__63) -> (match dtb__62 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__62, dtb__63) -> (match dtb__62 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__64; Frontend_dLexer.f_PTok_ptokPos = dtb__65 } -> (match dtb__64 with
   | Frontend_dLexer.C_Tok_TSym (dtb__66) -> (dtb__66 = s)
   | _ -> false
@@ -270,8 +270,8 @@ let v_dottedNameFollowedBy = (fun (st : t_PState) (s : string) -> (let nd_uscrut
 )))
 
 # 486 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_arrowAt = (fun (mc0 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__67, dtb__68) -> (match dtb__67 with
+let v_arrowAt = (fun (mc0 : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__67, dtb__68) -> (match dtb__67 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__69; Frontend_dLexer.f_PTok_ptokPos = dtb__70 } -> (match dtb__69 with
   | Frontend_dLexer.C_Tok_TSym (dtb__71) -> (if (dtb__71 = "->") then true else false)
   | _ -> false
@@ -282,15 +282,15 @@ let v_arrowAt = (fun (mc0 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (mat
 ))
 
 # 479 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let rec v_piArrowAheadGo = (fun (mc0 : int) (mc1 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__72, dtb__73) -> (match dtb__72 with
+let rec v_piArrowAheadGo = (fun (mc0 : int) (mc1 : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__72, dtb__73) -> (match dtb__72 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__74; Frontend_dLexer.f_PTok_ptokPos = dtb__75 } -> (match dtb__74 with
   | Frontend_dLexer.C_Tok_TSym (dtb__76) -> (if (dtb__76 = "(") then ((v_piArrowAheadGo (mc0 + 1)) dtb__73) else (if (dtb__76 = ")") then (if (mc0 = 1) then (v_arrowAt dtb__73) else ((v_piArrowAheadGo (mc0 - 1)) dtb__73)) else ((v_piArrowAheadGo mc0) dtb__73)))
   | _ -> ((v_piArrowAheadGo mc0) dtb__73)
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> false
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -307,9 +307,9 @@ let v_atKw = (fun (st : t_PState) (k : string) -> (let nd_uscrut2 = (v_peekTok s
 )))
 
 # 497 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_layoutHead = (fun (mc0 : t_Layout B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__80, dtb__81) -> dtb__80
-  | B_dData_dList.C_List_Nil -> C_Layout_LayoutOff
+let v_layoutHead = (fun (mc0 : t_Layout Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__80, dtb__81) -> dtb__80
+  | Vuna_dCore.C_List_Nil -> C_Layout_LayoutOff
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -328,7 +328,7 @@ let v_layoutAtOrBelow = (fun (st : t_PState) (col : int) -> (match (v_layoutHead
 ))
 
 # 519 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_withLayout = (fun (frame : t_Layout) (st : t_PState) k -> ((Base_dCheck.v_step (k { st with f_PState_layoutStackOf = (B_dData_dList.C_List__x58__x58_ (frame, (st).f_PState_layoutStackOf)) })) (fun v (st1 : t_PState) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = { st1 with f_PState_layoutStackOf = (st).f_PState_layoutStackOf } })))))
+let v_withLayout = (fun (frame : t_Layout) (st : t_PState) k -> ((Base_dCheck.v_step (k { st with f_PState_layoutStackOf = (Vuna_dCore.C_List__x58__x58_ (frame, (st).f_PState_layoutStackOf)) })) (fun v (st1 : t_PState) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = { st1 with f_PState_layoutStackOf = (st).f_PState_layoutStackOf } })))))
 
 # 571 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_closeDepth = (fun (d : int) -> (if (d > 0) then (d - 1) else 0))
@@ -340,8 +340,8 @@ let v_tokBracketStep = (fun (mc0 : Frontend_dLexer.t_Tok) (mc1 : int) -> (match 
 ))
 
 # 544 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) (mc1 : int) (mc2 : int) (mc3 : int) (mc4 : Frontend_dLexer.t_PTok B_dData_dList.t_List) -> (match mc4 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__85, dtb__86) -> (match dtb__85 with
+let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) (mc1 : int) (mc2 : int) (mc3 : int) (mc4 : Frontend_dLexer.t_PTok Vuna_dCore.t_List) -> (match mc4 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__85, dtb__86) -> (match dtb__85 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 } -> (if (if (if (mc2 = 0) then ((Base_dLoc.v_posLine dtb__88) > mc3) else false) then ((Base_dLoc.v_posCol dtb__88) <= mc1) else false) then false else (match ((v_tokBracketStep dtb__87) mc2) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (((((v_stmtScanGo mc0) mc1) dtb__89) (Base_dLoc.v_posLine dtb__88)) dtb__86)
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (mc2 > 0) then (((((v_stmtScanGo mc0) mc1) mc2) (Base_dLoc.v_posLine dtb__88)) dtb__86) else (match (mc0 { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 }) with
@@ -353,7 +353,7 @@ let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMay
 ))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> false
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -361,32 +361,32 @@ let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMay
 let v_scanDoStmtLevel = (fun (st : t_PState) (stmtCol : int) (decide : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) -> (((((v_stmtScanGo decide) stmtCol) 0) (Base_dLoc.v_posLine (v_peekPos st))) (st).f_PState_toksOf))
 
 # 612 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_upperFirst = (fun (s : string) -> (match (B_dData_dList.dtp_unpack s) with
-  | B_dData_dList.C_List__x58__x58_ (dtb__91, dtb__92) -> (if (dtb__91 >= 65) then (dtb__91 <= 90) else false)
-  | B_dData_dList.C_List_Nil -> false
+let v_upperFirst = (fun (s : string) -> (match (Vuna_dCore.dtp_unpack s) with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__91, dtb__92) -> (if (dtb__91 >= 65) then (dtb__91 <= 90) else false)
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 620 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_underscoreCtorName = (fun (s : string) -> (match (B_dData_dList.dtp_unpack s) with
-  | B_dData_dList.C_List__x58__x58_ (dtb__93, dtb__94) -> (if (dtb__93 = 95) then (match dtb__94 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__95, dtb__96) -> (if (dtb__95 >= 65) then (dtb__95 <= 90) else false)
-  | B_dData_dList.C_List_Nil -> false
+let v_underscoreCtorName = (fun (s : string) -> (match (Vuna_dCore.dtp_unpack s) with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__93, dtb__94) -> (if (dtb__93 = 95) then (match dtb__94 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__95, dtb__96) -> (if (dtb__95 >= 65) then (dtb__95 <= 90) else false)
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ) else false)
-  | B_dData_dList.C_List_Nil -> false
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 632 "Vuna/Compiler/Frontend/Parser/State.vuna"
-let v_ctorPatternStart = (fun (name : string) -> (if (v_upperFirst name) then true else (v_underscoreCtorName name)))
+let v_ctorPatternStart = (fun (name : string) -> (if (if (v_upperFirst name) then true else (v_underscoreCtorName name)) then true else ((B_dData_dString.v_startsWith "@vuna@") name)))
 
 # 638 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_recordUpdateAhead = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokAt st) 1) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__97) -> (match dtb__97 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__98; Frontend_dLexer.f_PTok_ptokPos = dtb__99 } -> (match dtb__98 with
   | Frontend_dLexer.C_Tok_TIdent (dtb__100) -> (let nd_uscrut7 = (v_skipDottedName (v_tokTail (st).f_PState_toksOf)) in (match nd_uscrut7 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__101, dtb__102) -> (match dtb__101 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__101, dtb__102) -> (match dtb__101 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__103; Frontend_dLexer.f_PTok_ptokPos = dtb__104 } -> (match dtb__103 with
   | Frontend_dLexer.C_Tok_TSym (dtb__105) -> (if (dtb__105 = "|") then true else false)
   | _ -> false
@@ -450,9 +450,9 @@ let v_minusLiteralAt = (fun (p : Base_dLoc.t_Pos) (st : t_PState) -> (let nd_usc
 let rec v_countArrows = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__124, dtb__125, dtb__126) -> (match dtb__124 with
   | Frontend_dAst.C_Expr_EVar (dtb__127, dtb__128) -> (if (dtb__127 = "->") then (match dtb__125 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__129, dtb__130) -> (match dtb__130 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__131, dtb__132) -> (match dtb__132 with
-  | B_dData_dList.C_List_Nil -> (1 + (v_countArrows dtb__131))
+  | Vuna_dCore.C_List__x58__x58_ (dtb__129, dtb__130) -> (match dtb__130 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__131, dtb__132) -> (match dtb__132 with
+  | Vuna_dCore.C_List_Nil -> (1 + (v_countArrows dtb__131))
   | _ -> 0
 )
   | _ -> 0
@@ -483,7 +483,7 @@ let v_followsExpression = (fun (mc0 : Frontend_dLexer.t_PTok) -> (match mc0 with
 
 # 771 "Vuna/Compiler/Frontend/Parser/State.vuna"
 let v_badCaseIndent = (fun (st : t_PState) (altCol : int) -> (if (v_isEof st) then false else (match (v_peekPos st) with
-  | { Base_dLoc.f_Pos_posLine = dtb__138; Base_dLoc.f_Pos_posCol = dtb__139; Base_dLoc.f_Pos_posOffset = dtb__140; Base_dLoc.f_Pos_posEndOffset = dtb__141 } -> (if (dtb__139 > altCol) then (B_dData_dBool.v_not (v_followsExpression (v_peekTok st))) else false)
+  | { Base_dLoc.f_Pos_posLine = dtb__138; Base_dLoc.f_Pos_posCol = dtb__139; Base_dLoc.f_Pos_posOffset = dtb__140; Base_dLoc.f_Pos_posEndOffset = dtb__141 } -> (if (dtb__139 > altCol) then (Vuna_dCore.v_not (v_followsExpression (v_peekTok st))) else false)
   | _ -> failwith "DT: impossible branch"
 )))
 

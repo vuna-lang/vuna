@@ -1,13 +1,13 @@
 open Vuna_runtime
 type t_DependencySource = C_DependencySource_DepPath of (string) | C_DependencySource_DepGit of (string) * (string) | C_DependencySource_DepUrl of (string)
 and t_Dependency = { f_Dependency_depAlias : string; f_Dependency_depSource : t_DependencySource; f_Dependency_depHash : string B_dData_dMaybe.t_Maybe; f_Dependency_depIdentity : string B_dData_dMaybe.t_Maybe }
-and t_Layer = { f_Layer_layerName : string; f_Layer_layerUses : string B_dData_dList.t_List; f_Layer_layerLine : int }
-and t_Manifest = { f_Manifest_manifestName : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestMembers : string B_dData_dList.t_List; f_Manifest_manifestIsWorkspace : bool; f_Manifest_manifestExports : string B_dData_dList.t_List B_dData_dMaybe.t_Maybe; f_Manifest_manifestImplicitPrelude : bool; f_Manifest_manifestDependencies : t_Dependency B_dData_dList.t_List; f_Manifest_manifestAppDependencies : t_Dependency B_dData_dList.t_List; f_Manifest_manifestTestDependencies : t_Dependency B_dData_dList.t_List; f_Manifest_manifestPath : string; f_Manifest_manifestDiagFormat : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagWarnings : bool B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagMaxErrors : int B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagLang : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagDenyWarnings : bool B_dData_dMaybe.t_Maybe; f_Manifest_manifestRegistryIndex : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestLayers : t_Layer B_dData_dList.t_List }
+and t_Layer = { f_Layer_layerName : string; f_Layer_layerUses : string Vuna_dCore.t_List; f_Layer_layerLine : int }
+and t_Manifest = { f_Manifest_manifestName : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestMembers : string Vuna_dCore.t_List; f_Manifest_manifestIsWorkspace : bool; f_Manifest_manifestExports : string Vuna_dCore.t_List B_dData_dMaybe.t_Maybe; f_Manifest_manifestImplicitPrelude : bool; f_Manifest_manifestDependencies : t_Dependency Vuna_dCore.t_List; f_Manifest_manifestAppDependencies : t_Dependency Vuna_dCore.t_List; f_Manifest_manifestTestDependencies : t_Dependency Vuna_dCore.t_List; f_Manifest_manifestPath : string; f_Manifest_manifestDiagFormat : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagWarnings : bool B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagMaxErrors : int B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagLang : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestDiagDenyWarnings : bool B_dData_dMaybe.t_Maybe; f_Manifest_manifestRegistryIndex : string B_dData_dMaybe.t_Maybe; f_Manifest_manifestLayers : t_Layer Vuna_dCore.t_List }
 and t_FieldKind = C_FieldKind_FkString | C_FieldKind_FkStringList | C_FieldKind_FkInt | C_FieldKind_FkBool
-and t_FieldValue = C_FieldValue_FvString of (string) | C_FieldValue_FvStringList of (string B_dData_dList.t_List) | C_FieldValue_FvInt of (int) | C_FieldValue_FvBool of (bool)
-and t_Field = { f_Field_fieldSection : string B_dData_dList.t_List; f_Field_fieldKey : string; f_Field_fieldKind : t_FieldKind }
+and t_FieldValue = C_FieldValue_FvString of (string) | C_FieldValue_FvStringList of (string Vuna_dCore.t_List) | C_FieldValue_FvInt of (int) | C_FieldValue_FvBool of (bool)
+and t_Field = { f_Field_fieldSection : string Vuna_dCore.t_List; f_Field_fieldKey : string; f_Field_fieldKind : t_FieldKind }
 and t_DepSourceField = { f_DepSourceField_depSourceFieldKey : string; f_DepSourceField_depSourceFieldSet : (string) -> (t_DepAcc) -> t_DepAcc }
-and t_ManifestSchema = { f_ManifestSchema_schemaFields : t_Field B_dData_dList.t_List; f_ManifestSchema_schemaDepKeys : t_DepSourceField B_dData_dList.t_List }
+and t_ManifestSchema = { f_ManifestSchema_schemaFields : t_Field Vuna_dCore.t_List; f_ManifestSchema_schemaDepKeys : t_DepSourceField Vuna_dCore.t_List }
 and t_DepAcc = { f_DepAcc_depAccAlias : string; f_DepAcc_depAccPath : string B_dData_dMaybe.t_Maybe; f_DepAcc_depAccGit : string B_dData_dMaybe.t_Maybe; f_DepAcc_depAccRev : string B_dData_dMaybe.t_Maybe; f_DepAcc_depAccUrl : string B_dData_dMaybe.t_Maybe; f_DepAcc_depAccHash : string B_dData_dMaybe.t_Maybe; f_DepAcc_depAccIdentity : string B_dData_dMaybe.t_Maybe; f_DepAcc_depAccTableLine : int }
 
 # 44 "Vuna/Compiler/Frontend/Manifest.vuna"
@@ -43,9 +43,9 @@ let v_depSourceText = (fun (mc0 : t_DependencySource) -> (match mc0 with
 ))
 
 # 144 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_lookupDepSourceField = (fun (mc0 : string) (mc1 : t_DepSourceField B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__20, dtb__21) -> (if ((dtb__20).f_DepSourceField_depSourceFieldKey = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__20)) else ((v_lookupDepSourceField mc0) dtb__21))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+let rec v_lookupDepSourceField = (fun (mc0 : string) (mc1 : t_DepSourceField Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__20, dtb__21) -> (if ((dtb__20).f_DepSourceField_depSourceFieldKey = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__20)) else ((v_lookupDepSourceField mc0) dtb__21))
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -63,33 +63,33 @@ let v_isLowerAlphaChar = (fun (c : int) -> (if (c >= 97) then (c <= 122) else fa
 
 # 173 "Vuna/Compiler/Frontend/Manifest.vuna"
 let rec v_sameSection = (fun _uctx0 mc0 mc1 -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__22, dtb__23) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__24, dtb__25) -> (if (((B_dClass_dEq.v__x61__x61_ _uctx0) dtb__22) dtb__24) then (((v_sameSection _uctx0) dtb__23) dtb__25) else false)
+  | Vuna_dCore.C_List__x58__x58_ (dtb__22, dtb__23) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__24, dtb__25) -> (if (((Vuna_dCore.v__x61__x61_ _uctx0) dtb__22) dtb__24) then (((v_sameSection _uctx0) dtb__23) dtb__25) else false)
   | _ -> false
 )
-  | B_dData_dList.C_List_Nil -> (match mc1 with
-  | B_dData_dList.C_List_Nil -> true
+  | Vuna_dCore.C_List_Nil -> (match mc1 with
+  | Vuna_dCore.C_List_Nil -> true
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 135 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_lookupFieldIn = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string) (mc2 : t_Field B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__26, dtb__27) -> (if (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (dtb__26).f_Field_fieldSection) mc0) then ((dtb__26).f_Field_fieldKey = mc1) else false) then (B_dData_dMaybe.C_Maybe_Just (dtb__26)) else (((v_lookupFieldIn mc0) mc1) dtb__27))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+let rec v_lookupFieldIn = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : string) (mc2 : t_Field Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__26, dtb__27) -> (if (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) (dtb__26).f_Field_fieldSection) mc0) then ((dtb__26).f_Field_fieldKey = mc1) else false) then (B_dData_dMaybe.C_Maybe_Just (dtb__26)) else (((v_lookupFieldIn mc0) mc1) dtb__27))
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 178 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_fieldLine = (fun (_upath : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (match (((Frontend_dToml.v_lookupEntryLine section) key) entries) with
+let v_fieldLine = (fun (_upath : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (match (((Frontend_dToml.v_lookupEntryLine section) key) entries) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__28) -> dtb__28
   | B_dData_dMaybe.C_Maybe_Nothing -> 1
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 184 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_rawStringField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
+let v_rawStringField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__29) -> (match dtb__29 with
   | Frontend_dToml.C_TomlValue_TStr (dtb__30) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (dtb__30))))
   | _ -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 path) ((((v_fieldLine path) section) key) entries)) (Base_dErrorCatalog_dPackage.C_PkgError_ExpectedString (key))) key)
@@ -99,7 +99,7 @@ let v_rawStringField = (fun (path : string) (section : string B_dData_dList.t_Li
 )))
 
 # 191 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_rawStringListField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
+let v_rawStringListField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__31) -> (match dtb__31 with
   | Frontend_dToml.C_TomlValue_TArray (dtb__32) -> (match (Frontend_dToml.v_arrayStrings dtb__32) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 path) ((((v_fieldLine path) section) key) entries)) (Base_dErrorCatalog_dPackage.C_PkgError_ExpectedStringArray (key))) key)
@@ -113,7 +113,7 @@ let v_rawStringListField = (fun (path : string) (section : string B_dData_dList.
 )))
 
 # 201 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_rawIntField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
+let v_rawIntField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__34) -> (match dtb__34 with
   | Frontend_dToml.C_TomlValue_TInt (dtb__35) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (dtb__35))))
   | _ -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 path) ((((v_fieldLine path) section) key) entries)) (Base_dErrorCatalog_dPackage.C_PkgError_ExpectedInt (key))) key)
@@ -123,7 +123,7 @@ let v_rawIntField = (fun (path : string) (section : string B_dData_dList.t_List)
 )))
 
 # 208 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_rawBoolField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
+let v_rawBoolField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (let nd_uscrut4 = (((Frontend_dToml.v_lookupEntry section) key) entries) in (match nd_uscrut4 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__36) -> (match dtb__36 with
   | Frontend_dToml.C_TomlValue_TBool (dtb__37) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dMaybe.C_Maybe_Just (dtb__37))))
   | _ -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 path) ((((v_fieldLine path) section) key) entries)) (Base_dErrorCatalog_dPackage.C_PkgError_ExpectedBool (key))) key)
@@ -159,7 +159,7 @@ let v_fvBool = (fun (mc0 : t_FieldValue) -> (match mc0 with
 # 263 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_orEmptyList = (fun mc0 -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__42) -> dtb__42
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
+  | B_dData_dMaybe.C_Maybe_Nothing -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -171,49 +171,49 @@ let v_preludeEnabled = (fun (mc0 : bool B_dData_dMaybe.t_Maybe) -> (match mc0 wi
 ))
 
 # 275 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_isLayersSection = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__44, dtb__45) -> (if (dtb__44 = "layers") then (match dtb__45 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__46, dtb__47) -> true
+let v_isLayersSection = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__44, dtb__45) -> (if (dtb__44 = "layers") then (match dtb__45 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__46, dtb__47) -> true
   | _ -> false
 ) else false)
   | _ -> false
 ))
 
 # 279 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_layerSeen = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__48, dtb__49) -> (if (mc0 = dtb__48) then true else ((v_layerSeen mc0) dtb__49))
-  | B_dData_dList.C_List_Nil -> false
+let rec v_layerSeen = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__48, dtb__49) -> (if (mc0 = dtb__48) then true else ((v_layerSeen mc0) dtb__49))
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 283 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_collectLayers = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__50, dtb__51) -> (match dtb__50 with
-  | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__52; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__53; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__54; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__55 } -> (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__52) (B_dData_dList.C_List__x58__x58_ ("layers", B_dData_dList.C_List_Nil))) then (if ((v_layerSeen dtb__53) mc2) then (((v_collectLayers mc0) dtb__51) mc2) else (match dtb__54 with
+let rec v_collectLayers = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) (mc2 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__50, dtb__51) -> (match dtb__50 with
+  | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__52; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__53; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__54; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__55 } -> (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__52) (Vuna_dCore.C_List__x58__x58_ ("layers", Vuna_dCore.C_List_Nil))) then (if ((v_layerSeen dtb__53) mc2) then (((v_collectLayers mc0) dtb__51) mc2) else (match dtb__54 with
   | Frontend_dToml.C_TomlValue_TArray (dtb__56) -> (match (Frontend_dToml.v_arrayStrings dtb__56) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__55) (Base_dErrorCatalog_dPackage.C_PkgError_ExpectedStringArray (dtb__53))) dtb__53)
-  | B_dData_dMaybe.C_Maybe_Just (dtb__57) -> ((Base_dCheck.v_bind (((v_collectLayers mc0) dtb__51) (B_dData_dList.C_List__x58__x58_ (dtb__53, mc2)))) (fun (ls : t_Layer B_dData_dList.t_List) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.C_List__x58__x58_ ({ f_Layer_layerName = dtb__53; f_Layer_layerUses = dtb__57; f_Layer_layerLine = dtb__55 }, ls))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__57) -> ((Base_dCheck.v_bind (((v_collectLayers mc0) dtb__51) (Vuna_dCore.C_List__x58__x58_ (dtb__53, mc2)))) (fun (ls : t_Layer Vuna_dCore.t_List) -> (Base_dDiagnostic.C_Check_OkC ((Vuna_dCore.C_List__x58__x58_ ({ f_Layer_layerName = dtb__53; f_Layer_layerUses = dtb__57; f_Layer_layerLine = dtb__55 }, ls))))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__55) (Base_dErrorCatalog_dPackage.C_PkgError_ExpectedStringArray (dtb__53))) dtb__53)
 )) else (((v_collectLayers mc0) dtb__51) mc2))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (B_dData_dList.C_List_Nil))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (Vuna_dCore.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 299 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_layerUsesOf = (fun (mc0 : t_Layer B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__58, dtb__59) -> (if ((dtb__58).f_Layer_layerName = mc1) then (dtb__58).f_Layer_layerUses else ((v_layerUsesOf dtb__59) mc1))
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+let rec v_layerUsesOf = (fun (mc0 : t_Layer Vuna_dCore.t_List) (mc1 : string) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__58, dtb__59) -> (if ((dtb__58).f_Layer_layerName = mc1) then (dtb__58).f_Layer_layerUses else ((v_layerUsesOf dtb__59) mc1))
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 303 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_reachesFrom = (fun (fuel : int) (layers : t_Layer B_dData_dList.t_List) (todo : string B_dContainer_dQueue.t_Queue) (seen : string B_dData_dList.t_List) (target : string) -> (if (fuel <= 0) then false else (let nd_uscrut5 = (B_dContainer_dQueue.v_pop todo) in (match nd_uscrut5 with
+let rec v_reachesFrom = (fun (fuel : int) (layers : t_Layer Vuna_dCore.t_List) (todo : string B_dContainer_dQueue.t_Queue) (seen : string Vuna_dCore.t_List) (target : string) -> (if (fuel <= 0) then false else (let nd_uscrut5 = (B_dContainer_dQueue.v_pop todo) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__60) -> (match dtb__60 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__61; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 } -> (if (dtb__61 = target) then true else (if ((v_layerSeen dtb__61) seen) then (((((v_reachesFrom (fuel - 1)) layers) dtb__62) seen) target) else (((((v_reachesFrom (fuel - 1)) layers) ((B_dContainer_dQueue.v_pushAll ((v_layerUsesOf layers) dtb__61)) dtb__62)) (B_dData_dList.C_List__x58__x58_ (dtb__61, seen))) target)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__61; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 } -> (if (dtb__61 = target) then true else (if ((v_layerSeen dtb__61) seen) then (((((v_reachesFrom (fuel - 1)) layers) dtb__62) seen) target) else (((((v_reachesFrom (fuel - 1)) layers) ((B_dContainer_dQueue.v_pushAll ((v_layerUsesOf layers) dtb__61)) dtb__62)) (Vuna_dCore.C_List__x58__x58_ (dtb__61, seen))) target)))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> false
@@ -221,23 +221,23 @@ let rec v_reachesFrom = (fun (fuel : int) (layers : t_Layer B_dData_dList.t_List
 ))))
 
 # 317 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_layerUsesTotal = (fun (mc0 : t_Layer B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__63, dtb__64) -> ((B_dData_dList.v_length (dtb__63).f_Layer_layerUses) + (v_layerUsesTotal dtb__64))
-  | B_dData_dList.C_List_Nil -> 0
+let rec v_layerUsesTotal = (fun (mc0 : t_Layer Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__63, dtb__64) -> ((B_dData_dList.v_length (dtb__63).f_Layer_layerUses) + (v_layerUsesTotal dtb__64))
+  | Vuna_dCore.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 314 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_layerVisitBound = (fun (layers : t_Layer B_dData_dList.t_List) -> (((v_layerUsesTotal layers) + (B_dData_dList.v_length layers)) + 1))
+let v_layerVisitBound = (fun (layers : t_Layer Vuna_dCore.t_List) -> (((v_layerUsesTotal layers) + (B_dData_dList.v_length layers)) + 1))
 
 # 321 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_layerHasCycle = (fun (layers : t_Layer B_dData_dList.t_List) (l : t_Layer) -> (((((v_reachesFrom (v_layerVisitBound layers)) layers) (B_dContainer_dQueue.v_fromList ((v_layerUsesOf layers) (l).f_Layer_layerName))) B_dData_dList.C_List_Nil) (l).f_Layer_layerName))
+let v_layerHasCycle = (fun (layers : t_Layer Vuna_dCore.t_List) (l : t_Layer) -> (((((v_reachesFrom (v_layerVisitBound layers)) layers) (B_dContainer_dQueue.v_fromList ((v_layerUsesOf layers) (l).f_Layer_layerName))) Vuna_dCore.C_List_Nil) (l).f_Layer_layerName))
 
 # 349 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_isDepTableSectionFor = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__65, dtb__66) -> (match dtb__66 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__67, dtb__68) -> (match dtb__68 with
-  | B_dData_dList.C_List_Nil -> (dtb__65 = mc0)
+let v_isDepTableSectionFor = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__65, dtb__66) -> (match dtb__66 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__67, dtb__68) -> (match dtb__68 with
+  | Vuna_dCore.C_List_Nil -> (dtb__65 = mc0)
   | _ -> false
 )
   | _ -> false
@@ -249,22 +249,22 @@ let v_isDepTableSectionFor = (fun (mc0 : string) (mc1 : string B_dData_dList.t_L
 let v_isDepTableSection = (v_isDepTableSectionFor "dependencies")
 
 # 358 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_isLintSection = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__69, dtb__70) -> (if (dtb__69 = "lint") then true else false)
+let v_isLintSection = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__69, dtb__70) -> (if (dtb__69 = "lint") then true else false)
   | _ -> false
 ))
 
 # 362 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_isTestSection = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__71, dtb__72) -> (if (dtb__71 = "test") then true else false)
+let v_isTestSection = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__71, dtb__72) -> (if (dtb__71 = "test") then true else false)
   | _ -> false
 ))
 
 # 366 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_depAliasOfSection = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__73, dtb__74) -> (match dtb__74 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__75, dtb__76) -> (match dtb__76 with
-  | B_dData_dList.C_List_Nil -> dtb__75
+let v_depAliasOfSection = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__73, dtb__74) -> (match dtb__74 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__75, dtb__76) -> (match dtb__76 with
+  | Vuna_dCore.C_List_Nil -> dtb__75
   | _ -> ""
 )
   | _ -> ""
@@ -273,26 +273,26 @@ let v_depAliasOfSection = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0
 ))
 
 # 374 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_sectionHasField = (fun (mc0 : string B_dData_dList.t_List) (mc1 : t_Field B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__77, dtb__78) -> (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) (dtb__77).f_Field_fieldSection) mc0) then true else ((v_sectionHasField mc0) dtb__78))
-  | B_dData_dList.C_List_Nil -> false
+let rec v_sectionHasField = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : t_Field Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__77, dtb__78) -> (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) (dtb__77).f_Field_fieldSection) mc0) then true else ((v_sectionHasField mc0) dtb__78))
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 428 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_hasAcc = (fun (mc0 : string) (mc1 : t_DepAcc B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__79, dtb__80) -> (if ((dtb__79).f_DepAcc_depAccAlias = mc0) then true else ((v_hasAcc mc0) dtb__80))
-  | B_dData_dList.C_List_Nil -> false
+let rec v_hasAcc = (fun (mc0 : string) (mc1 : t_DepAcc Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__79, dtb__80) -> (if ((dtb__79).f_DepAcc_depAccAlias = mc0) then true else ((v_hasAcc mc0) dtb__80))
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 432 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_ensureAcc = (fun (alias : string) (line : int) (acc : t_DepAcc B_dData_dList.t_List) -> (if ((v_hasAcc alias) acc) then acc else ((B_dData_dList.v_append acc) (B_dData_dList.C_List__x58__x58_ (((v_emptyDepAcc alias) line), B_dData_dList.C_List_Nil)))))
+let v_ensureAcc = (fun (alias : string) (line : int) (acc : t_DepAcc Vuna_dCore.t_List) -> (if ((v_hasAcc alias) acc) then acc else ((B_dData_dList.v_append acc) (Vuna_dCore.C_List__x58__x58_ (((v_emptyDepAcc alias) line), Vuna_dCore.C_List_Nil)))))
 
 # 435 "Vuna/Compiler/Frontend/Manifest.vuna"
-let[@tail_mod_cons] rec v_mapAcc = (fun (mc0 : string) (mc1 : (t_DepAcc) -> t_DepAcc) (mc2 : t_DepAcc B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__81, dtb__82) -> (if ((dtb__81).f_DepAcc_depAccAlias = mc0) then (B_dData_dList.C_List__x58__x58_ ((mc1 dtb__81), dtb__82)) else (B_dData_dList.C_List__x58__x58_ (dtb__81, (((v_mapAcc mc0) mc1) dtb__82))))
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+let[@tail_mod_cons] rec v_mapAcc = (fun (mc0 : string) (mc1 : (t_DepAcc) -> t_DepAcc) (mc2 : t_DepAcc Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__81, dtb__82) -> (if ((dtb__81).f_DepAcc_depAccAlias = mc0) then (Vuna_dCore.C_List__x58__x58_ ((mc1 dtb__81), dtb__82)) else (Vuna_dCore.C_List__x58__x58_ (dtb__81, (((v_mapAcc mc0) mc1) dtb__82))))
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -315,42 +315,42 @@ let v_setAccHash = (fun (s : string) (acc : t_DepAcc) -> { acc with f_DepAcc_dep
 let v_setAccIdentity = (fun (s : string) (acc : t_DepAcc) -> { acc with f_DepAcc_depAccIdentity = (B_dData_dMaybe.C_Maybe_Just (s)) })
 
 # 128 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_manifestSchema = { f_ManifestSchema_schemaFields = (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("package", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "name"; f_Field_fieldKind = C_FieldKind_FkString }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("package", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "implicit-prelude"; f_Field_fieldKind = C_FieldKind_FkBool }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("workspace", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "members"; f_Field_fieldKind = C_FieldKind_FkStringList }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("export", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "modules"; f_Field_fieldKind = C_FieldKind_FkStringList }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "format"; f_Field_fieldKind = C_FieldKind_FkString }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "warnings"; f_Field_fieldKind = C_FieldKind_FkBool }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "max-errors"; f_Field_fieldKind = C_FieldKind_FkInt }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "lang"; f_Field_fieldKind = C_FieldKind_FkString }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "deny-warnings"; f_Field_fieldKind = C_FieldKind_FkBool }, (B_dData_dList.C_List__x58__x58_ ({ f_Field_fieldSection = (B_dData_dList.C_List__x58__x58_ ("registry", B_dData_dList.C_List_Nil)); f_Field_fieldKey = "index"; f_Field_fieldKind = C_FieldKind_FkString }, B_dData_dList.C_List_Nil)))))))))))))))))))); f_ManifestSchema_schemaDepKeys = (B_dData_dList.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "path"; f_DepSourceField_depSourceFieldSet = v_setAccPath }, (B_dData_dList.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "git"; f_DepSourceField_depSourceFieldSet = v_setAccGit }, (B_dData_dList.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "rev"; f_DepSourceField_depSourceFieldSet = v_setAccRev }, (B_dData_dList.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "url"; f_DepSourceField_depSourceFieldSet = v_setAccUrl }, (B_dData_dList.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "hash"; f_DepSourceField_depSourceFieldSet = v_setAccHash }, (B_dData_dList.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "identity"; f_DepSourceField_depSourceFieldSet = v_setAccIdentity }, B_dData_dList.C_List_Nil)))))))))))) }
+let v_manifestSchema = { f_ManifestSchema_schemaFields = (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("package", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "name"; f_Field_fieldKind = C_FieldKind_FkString }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("package", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "implicit-prelude"; f_Field_fieldKind = C_FieldKind_FkBool }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("workspace", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "members"; f_Field_fieldKind = C_FieldKind_FkStringList }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("export", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "modules"; f_Field_fieldKind = C_FieldKind_FkStringList }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "format"; f_Field_fieldKind = C_FieldKind_FkString }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "warnings"; f_Field_fieldKind = C_FieldKind_FkBool }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "max-errors"; f_Field_fieldKind = C_FieldKind_FkInt }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "lang"; f_Field_fieldKind = C_FieldKind_FkString }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "deny-warnings"; f_Field_fieldKind = C_FieldKind_FkBool }, (Vuna_dCore.C_List__x58__x58_ ({ f_Field_fieldSection = (Vuna_dCore.C_List__x58__x58_ ("registry", Vuna_dCore.C_List_Nil)); f_Field_fieldKey = "index"; f_Field_fieldKind = C_FieldKind_FkString }, Vuna_dCore.C_List_Nil)))))))))))))))))))); f_ManifestSchema_schemaDepKeys = (Vuna_dCore.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "path"; f_DepSourceField_depSourceFieldSet = v_setAccPath }, (Vuna_dCore.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "git"; f_DepSourceField_depSourceFieldSet = v_setAccGit }, (Vuna_dCore.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "rev"; f_DepSourceField_depSourceFieldSet = v_setAccRev }, (Vuna_dCore.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "url"; f_DepSourceField_depSourceFieldSet = v_setAccUrl }, (Vuna_dCore.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "hash"; f_DepSourceField_depSourceFieldSet = v_setAccHash }, (Vuna_dCore.C_List__x58__x58_ ({ f_DepSourceField_depSourceFieldKey = "identity"; f_DepSourceField_depSourceFieldSet = v_setAccIdentity }, Vuna_dCore.C_List_Nil)))))))))))) }
 
 # 217 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_readField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (match (((v_lookupFieldIn section) key) (v_manifestSchema).f_ManifestSchema_schemaFields) with
+let v_readField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (match (((v_lookupFieldIn section) key) (v_manifestSchema).f_ManifestSchema_schemaFields) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__83) -> (match (dtb__83).f_Field_fieldKind with
-  | C_FieldKind_FkString -> ((Base_dCheck.v_bind ((((v_rawStringField path) section) key) entries)) (fun (v : string B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dClass_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvString (_heta0)))) v)))))
-  | C_FieldKind_FkStringList -> ((Base_dCheck.v_bind ((((v_rawStringListField path) section) key) entries)) (fun (v : string B_dData_dList.t_List B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dClass_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvStringList (_heta0)))) v)))))
-  | C_FieldKind_FkInt -> ((Base_dCheck.v_bind ((((v_rawIntField path) section) key) entries)) (fun (v : int B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dClass_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvInt (_heta0)))) v)))))
-  | C_FieldKind_FkBool -> ((Base_dCheck.v_bind ((((v_rawBoolField path) section) key) entries)) (fun (v : bool B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dClass_dFunctor.v_fmap B_dData_dMaybe.v_Functor_ucb3149af90c98a8e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvBool (_heta0)))) v)))))
+  | C_FieldKind_FkString -> ((Base_dCheck.v_bind ((((v_rawStringField path) section) key) entries)) (fun (v : string B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((Vuna_dCore.v_fmap B_dData_dMaybe.v_Functor_u455773e5ead4bacc_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvString (_heta0)))) v)))))
+  | C_FieldKind_FkStringList -> ((Base_dCheck.v_bind ((((v_rawStringListField path) section) key) entries)) (fun (v : string Vuna_dCore.t_List B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((Vuna_dCore.v_fmap B_dData_dMaybe.v_Functor_u455773e5ead4bacc_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvStringList (_heta0)))) v)))))
+  | C_FieldKind_FkInt -> ((Base_dCheck.v_bind ((((v_rawIntField path) section) key) entries)) (fun (v : int B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((Vuna_dCore.v_fmap B_dData_dMaybe.v_Functor_u455773e5ead4bacc_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvInt (_heta0)))) v)))))
+  | C_FieldKind_FkBool -> ((Base_dCheck.v_bind ((((v_rawBoolField path) section) key) entries)) (fun (v : bool B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((Vuna_dCore.v_fmap B_dData_dMaybe.v_Functor_u455773e5ead4bacc_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (fun _heta0 -> (C_FieldValue_FvBool (_heta0)))) v)))))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal (String.concat "" ["manifest field "; (Base_dLoc.v_joinDots ((B_dData_dList.v_append section) (B_dData_dList.C_List__x58__x58_ (key, B_dData_dList.C_List_Nil)))); " is not in the schema table"]))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal (String.concat "" ["manifest field "; (Base_dLoc.v_joinDots ((B_dData_dList.v_append section) (Vuna_dCore.C_List__x58__x58_ (key, Vuna_dCore.C_List_Nil)))); " is not in the schema table"]))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 246 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_stringField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvString) v))))))
+let v_stringField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvString) v))))))
 
 # 250 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_stringListField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvStringList) v))))))
+let v_stringListField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvStringList) v))))))
 
 # 255 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_intField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvInt) v))))))
+let v_intField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvInt) v))))))
 
 # 259 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_boolField = (fun (path : string) (section : string B_dData_dList.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvBool) v))))))
+let v_boolField = (fun (path : string) (section : string Vuna_dCore.t_List) (key : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> ((Base_dCheck.v_bind ((((v_readField path) section) key) entries)) (fun (v : t_FieldValue B_dData_dMaybe.t_Maybe) -> (Base_dDiagnostic.C_Check_OkC ((((B_dData_dMaybe.v_maybe B_dData_dMaybe.C_Maybe_Nothing) v_fvBool) v))))))
 
 # 371 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_schemaSectionKnown = (fun (section : string B_dData_dList.t_List) -> ((v_sectionHasField section) (v_manifestSchema).f_ManifestSchema_schemaFields))
+let v_schemaSectionKnown = (fun (section : string Vuna_dCore.t_List) -> ((v_sectionHasField section) (v_manifestSchema).f_ManifestSchema_schemaFields))
 
 # 380 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_checkOneEntry = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry) -> (match mc1 with
-  | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__84; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__85; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__86; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__87 } -> (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) B_dData_dList.C_List_Nil) then ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_UnexpectedTopLevelKey (dtb__85))) dtb__85) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("layers", B_dData_dList.C_List_Nil))) then (match dtb__86 with
+  | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__84; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__85; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__86; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__87 } -> (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__84) Vuna_dCore.C_List_Nil) then ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_UnexpectedTopLevelKey (dtb__85))) dtb__85) else (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__84) (Vuna_dCore.C_List__x58__x58_ ("layers", Vuna_dCore.C_List_Nil))) then (match dtb__86 with
   | Frontend_dToml.C_TomlValue_TArray (dtb__88) -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_ExpectedStringArray (dtb__85))) dtb__85)
-) else (if (v_isLayersSection dtb__84) then ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_LayerKeyMustBeQuoted ((Base_dLoc.v_joinDots ((B_dData_dList.v_append dtb__84) (B_dData_dList.C_List__x58__x58_ (dtb__85, B_dData_dList.C_List_Nil))))))) (Base_dLoc.v_joinDots ((B_dData_dList.v_append dtb__84) (B_dData_dList.C_List__x58__x58_ (dtb__85, B_dData_dList.C_List_Nil))))) else (if ((v_isDepTableSectionFor "app-dependencies") dtb__84) then (match ((v_lookupDepSourceField dtb__85) (v_manifestSchema).f_ManifestSchema_schemaDepKeys) with
+) else (if (v_isLayersSection dtb__84) then ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_LayerKeyMustBeQuoted ((Base_dLoc.v_joinDots ((B_dData_dList.v_append dtb__84) (Vuna_dCore.C_List__x58__x58_ (dtb__85, Vuna_dCore.C_List_Nil))))))) (Base_dLoc.v_joinDots ((B_dData_dList.v_append dtb__84) (Vuna_dCore.C_List__x58__x58_ (dtb__85, Vuna_dCore.C_List_Nil))))) else (if ((v_isDepTableSectionFor "app-dependencies") dtb__84) then (match ((v_lookupDepSourceField dtb__85) (v_manifestSchema).f_ManifestSchema_schemaDepKeys) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (Base_dDiagnostic.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((Base_dErrorCatalog_dPackage.v_pkgAt2 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_UnknownSourceKey (dtb__85, (v_depAliasOfSection dtb__84)))) dtb__85) (v_depAliasOfSection dtb__84))
   | _ -> failwith "DT: impossible branch"
@@ -362,7 +362,7 @@ let v_checkOneEntry = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry) -> 
   | B_dData_dMaybe.C_Maybe_Just (dtb__91) -> (Base_dDiagnostic.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((Base_dErrorCatalog_dPackage.v_pkgAt2 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_UnknownSourceKey (dtb__85, (v_depAliasOfSection dtb__84)))) dtb__85) (v_depAliasOfSection dtb__84))
   | _ -> failwith "DT: impossible branch"
-) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("dependencies", B_dData_dList.C_List_Nil))) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("app-dependencies", B_dData_dList.C_List_Nil))) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__84) (B_dData_dList.C_List__x58__x58_ ("test-dependencies", B_dData_dList.C_List_Nil))) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (v_isLintSection dtb__84) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (v_isTestSection dtb__84) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (v_schemaSectionKnown dtb__84) then (match (((v_lookupFieldIn dtb__84) dtb__85) (v_manifestSchema).f_ManifestSchema_schemaFields) with
+) else (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__84) (Vuna_dCore.C_List__x58__x58_ ("dependencies", Vuna_dCore.C_List_Nil))) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__84) (Vuna_dCore.C_List__x58__x58_ ("app-dependencies", Vuna_dCore.C_List_Nil))) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__84) (Vuna_dCore.C_List__x58__x58_ ("test-dependencies", Vuna_dCore.C_List_Nil))) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (v_isLintSection dtb__84) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (v_isTestSection dtb__84) then (Base_dDiagnostic.C_Check_OkC (0)) else (if (v_schemaSectionKnown dtb__84) then (match (((v_lookupFieldIn dtb__84) dtb__85) (v_manifestSchema).f_ManifestSchema_schemaFields) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__92) -> (Base_dDiagnostic.C_Check_OkC (0))
   | B_dData_dMaybe.C_Maybe_Nothing -> (((((Base_dErrorCatalog_dPackage.v_pkgAt2 mc0) dtb__87) (Base_dErrorCatalog_dPackage.C_PkgError_UnknownKey (dtb__85, (Base_dLoc.v_joinDots dtb__84)))) dtb__85) (Base_dLoc.v_joinDots dtb__84))
   | _ -> failwith "DT: impossible branch"
@@ -371,13 +371,13 @@ let v_checkOneEntry = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry) -> 
 ))
 
 # 419 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_checkEntries = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__93, dtb__94) -> (match ((v_checkOneEntry mc0) dtb__93) with
+let rec v_checkEntries = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__93, dtb__94) -> (match ((v_checkOneEntry mc0) dtb__93) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__95) -> (Base_dDiagnostic.C_Check_ErrC (dtb__95))
   | Base_dDiagnostic.C_Check_OkC (dtb__96) -> ((v_checkEntries mc0) dtb__94)
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -388,15 +388,15 @@ let v_stringValueOf = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dToml.t
 ))
 
 # 464 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_applyDepEntry = (fun (path : string) (alias : string) (key : string) (value : Frontend_dToml.t_TomlValue) (line : int) (acc : t_DepAcc B_dData_dList.t_List) -> (let ensured = (((v_ensureAcc alias) line) acc) in (match ((v_lookupDepSourceField key) (v_manifestSchema).f_ManifestSchema_schemaDepKeys) with
+let v_applyDepEntry = (fun (path : string) (alias : string) (key : string) (value : Frontend_dToml.t_TomlValue) (line : int) (acc : t_DepAcc Vuna_dCore.t_List) -> (let ensured = (((v_ensureAcc alias) line) acc) in (match ((v_lookupDepSourceField key) (v_manifestSchema).f_ManifestSchema_schemaDepKeys) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__98) -> ((Base_dCheck.v_bind ((((v_stringValueOf path) key) value) line)) (fun (s : string) -> (Base_dDiagnostic.C_Check_OkC ((((v_mapAcc alias) ((dtb__98).f_DepSourceField_depSourceFieldSet s)) ensured)))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal (String.concat "" ["dependency source key "; key; " is not in the schema table"]))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 475 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_collectTables = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) (mc3 : t_DepAcc B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__99, dtb__100) -> (match dtb__99 with
+let rec v_collectTables = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) (mc3 : t_DepAcc Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__99, dtb__100) -> (match dtb__99 with
   | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__101; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__102; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__103; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__104 } -> (if ((v_isDepTableSectionFor mc1) dtb__101) then (match ((((((v_applyDepEntry mc0) (v_depAliasOfSection dtb__101)) dtb__102) dtb__103) dtb__104) mc3) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__105) -> (Base_dDiagnostic.C_Check_ErrC (dtb__105))
   | Base_dDiagnostic.C_Check_OkC (dtb__106) -> ((((v_collectTables mc0) mc1) dtb__100) dtb__106)
@@ -404,20 +404,20 @@ let rec v_collectTables = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dTo
 ) else ((((v_collectTables mc0) mc1) dtb__100) mc3))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (mc3))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (mc3))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 486 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_collectStrings = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) (mc3 : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__107, dtb__108) -> (match dtb__107 with
-  | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__109; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__110; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__111; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__112 } -> (if (((v_sameSection B_dData_dString.v_Eq_u3a1097edcb32d251_uString) dtb__109) (B_dData_dList.C_List__x58__x58_ (mc1, B_dData_dList.C_List_Nil))) then (match dtb__111 with
-  | Frontend_dToml.C_TomlValue_TStr (dtb__113) -> ((((v_collectStrings mc0) mc1) dtb__108) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple3_t3_u0 = dtb__110; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__113; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__112 }, mc3)))
+let rec v_collectStrings = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) (mc3 : (string, string, int) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__107, dtb__108) -> (match dtb__107 with
+  | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__109; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__110; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__111; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__112 } -> (if (((v_sameSection B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__109) (Vuna_dCore.C_List__x58__x58_ (mc1, Vuna_dCore.C_List_Nil))) then (match dtb__111 with
+  | Frontend_dToml.C_TomlValue_TStr (dtb__113) -> ((((v_collectStrings mc0) mc1) dtb__108) (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple3_t3_u0 = dtb__110; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__113; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__112 }, mc3)))
   | _ -> ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) dtb__112) (Base_dErrorCatalog_dPackage.C_PkgError_DependencyPathNotString (dtb__110))) dtb__110)
 ) else ((((v_collectStrings mc0) mc1) dtb__108) mc3))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc3)))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc3)))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -456,13 +456,13 @@ let v_buildDependency = (fun (path : string) (acc : t_DepAcc) -> (match (acc).f_
 ))
 
 # 535 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_buildTables = (fun (mc0 : string) (mc1 : t_DepAcc B_dData_dList.t_List) (mc2 : t_Dependency B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__121, dtb__122) -> (match ((v_buildDependency mc0) dtb__121) with
+let rec v_buildTables = (fun (mc0 : string) (mc1 : t_DepAcc Vuna_dCore.t_List) (mc2 : t_Dependency Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__121, dtb__122) -> (match ((v_buildDependency mc0) dtb__121) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__123) -> (Base_dDiagnostic.C_Check_ErrC (dtb__123))
-  | Base_dDiagnostic.C_Check_OkC (dtb__124) -> (((v_buildTables mc0) dtb__122) (B_dData_dList.C_List__x58__x58_ (dtb__124, mc2)))
+  | Base_dDiagnostic.C_Check_OkC (dtb__124) -> (((v_buildTables mc0) dtb__122) (Vuna_dCore.C_List__x58__x58_ (dtb__124, mc2)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc2)))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc2)))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -473,11 +473,11 @@ let v_depOfString = (fun (mc0 : (string, string, int) B_dData_dTuple.t_Tuple3) -
 ))
 
 # 551 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_collectDependenciesNamed = (fun (path : string) (name : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (match ((((v_collectStrings path) name) entries) B_dData_dList.C_List_Nil) with
+let v_collectDependenciesNamed = (fun (path : string) (name : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (match ((((v_collectStrings path) name) entries) Vuna_dCore.C_List_Nil) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__128) -> (Base_dDiagnostic.C_Check_ErrC (dtb__128))
-  | Base_dDiagnostic.C_Check_OkC (dtb__129) -> (match ((((v_collectTables path) name) entries) B_dData_dList.C_List_Nil) with
+  | Base_dDiagnostic.C_Check_OkC (dtb__129) -> (match ((((v_collectTables path) name) entries) Vuna_dCore.C_List_Nil) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__130) -> (Base_dDiagnostic.C_Check_ErrC (dtb__130))
-  | Base_dDiagnostic.C_Check_OkC (dtb__131) -> (match (((v_buildTables path) dtb__131) B_dData_dList.C_List_Nil) with
+  | Base_dDiagnostic.C_Check_OkC (dtb__131) -> (match (((v_buildTables path) dtb__131) Vuna_dCore.C_List_Nil) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__132) -> (Base_dDiagnostic.C_Check_ErrC (dtb__132))
   | Base_dDiagnostic.C_Check_OkC (dtb__133) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append ((B_dData_dList.v_map v_depOfString) dtb__129)) dtb__133)))
   | _ -> failwith "DT: impossible branch"
@@ -488,26 +488,26 @@ let v_collectDependenciesNamed = (fun (path : string) (name : string) (entries :
 ))
 
 # 542 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_collectDependencies = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (((v_collectDependenciesNamed path) "dependencies") entries))
+let v_collectDependencies = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (((v_collectDependenciesNamed path) "dependencies") entries))
 
 # 545 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_collectAppDependencies = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (((v_collectDependenciesNamed path) "app-dependencies") entries))
+let v_collectAppDependencies = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (((v_collectDependenciesNamed path) "app-dependencies") entries))
 
 # 548 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_collectTestDependencies = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (((v_collectDependenciesNamed path) "test-dependencies") entries))
+let v_collectTestDependencies = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (((v_collectDependenciesNamed path) "test-dependencies") entries))
 
 # 568 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_isHexChar = (fun (c : int) -> (if (if (v_isDigitChar c) then true else (if (c >= 65) then (c <= 70) else false)) then true else (if (c >= 97) then (c <= 102) else false)))
 
 # 571 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_allHex = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__134, dtb__135) -> (if (v_isHexChar dtb__134) then (v_allHex dtb__135) else false)
-  | B_dData_dList.C_List_Nil -> true
+let rec v_allHex = (fun (mc0 : int Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__134, dtb__135) -> (if (v_isHexChar dtb__134) then (v_allHex dtb__135) else false)
+  | Vuna_dCore.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 576 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validHashText = (fun (s : string) -> (if ((B_dData_dString.v_startsWith "sha256:") s) then (if ((String.length s) = 71) then (v_allHex (B_dData_dList.dtp_unpack (((B_dData_dString.v_substring 7) 64) s))) else false) else (if ((String.length s) = 64) then (v_allHex (B_dData_dList.dtp_unpack s)) else false)))
+let v_validHashText = (fun (s : string) -> (if ((B_dData_dString.v_startsWith "sha256:") s) then (if ((String.length s) = 71) then (v_allHex (Vuna_dCore.dtp_unpack (((B_dData_dString.v_substring 7) 64) s))) else false) else (if ((String.length s) = 64) then (v_allHex (Vuna_dCore.dtp_unpack s)) else false)))
 
 # 583 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_checkHashForm = (fun (mc0 : string) (mc1 : string) (mc2 : string B_dData_dMaybe.t_Maybe) -> (match mc2 with
@@ -547,18 +547,18 @@ let v_validateDependency = (fun (mc0 : string) (mc1 : t_Dependency) -> (match mc
 ))
 
 # 612 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validateDepsSeen = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) (mc2 : t_Dependency B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__150, dtb__151) -> (if ((B_dData_dList.v_memName (v_depAliasOf dtb__150)) mc1) then (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_DuplicateDependency ((v_depAliasOf dtb__150)))) (v_depAliasOf dtb__150)) else (match ((v_validateDependency mc0) dtb__150) with
+let rec v_validateDepsSeen = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) (mc2 : t_Dependency Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__150, dtb__151) -> (if ((B_dData_dList.v_memName (v_depAliasOf dtb__150)) mc1) then (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_DuplicateDependency ((v_depAliasOf dtb__150)))) (v_depAliasOf dtb__150)) else (match ((v_validateDependency mc0) dtb__150) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__152) -> (Base_dDiagnostic.C_Check_ErrC (dtb__152))
-  | Base_dDiagnostic.C_Check_OkC (dtb__153) -> (((v_validateDepsSeen mc0) (B_dData_dList.C_List__x58__x58_ ((v_depAliasOf dtb__150), mc1))) dtb__151)
+  | Base_dDiagnostic.C_Check_OkC (dtb__153) -> (((v_validateDepsSeen mc0) (Vuna_dCore.C_List__x58__x58_ ((v_depAliasOf dtb__150), mc1))) dtb__151)
   | _ -> failwith "DT: impossible branch"
 ))
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 622 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validateDependencies = (fun (path : string) (deps : t_Dependency B_dData_dList.t_List) -> (((v_validateDepsSeen path) B_dData_dList.C_List_Nil) deps))
+let v_validateDependencies = (fun (path : string) (deps : t_Dependency Vuna_dCore.t_List) -> (((v_validateDepsSeen path) Vuna_dCore.C_List_Nil) deps))
 
 # 626 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_validateDiagFormat = (fun (mc0 : string) (mc1 : string B_dData_dMaybe.t_Maybe) -> (match mc1 with
@@ -575,67 +575,67 @@ let v_validateDiagMax = (fun (mc0 : string) (mc1 : int B_dData_dMaybe.t_Maybe) -
 ))
 
 # 645 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_startsWithSection = (fun (mc0 : string B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__156, dtb__157) -> (dtb__156 = mc1)
-  | B_dData_dList.C_List_Nil -> false
+let v_startsWithSection = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : string) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__156, dtb__157) -> (dtb__156 = mc1)
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 640 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_sectionPresent = (fun (mc0 : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__158, dtb__159) -> (match dtb__158 with
+let rec v_sectionPresent = (fun (mc0 : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) (mc1 : string) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__158, dtb__159) -> (match dtb__158 with
   | { Frontend_dToml.f_TomlEntry_tomlEntrySection = dtb__160; Frontend_dToml.f_TomlEntry_tomlEntryKey = dtb__161; Frontend_dToml.f_TomlEntry_tomlEntryValue = dtb__162; Frontend_dToml.f_TomlEntry_tomlEntryLine = dtb__163 } -> (if ((v_startsWithSection dtb__160) mc1) then true else ((v_sectionPresent dtb__159) mc1))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> false
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 663 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_checkRootSections = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) (mc2 : string B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__164, dtb__165) -> (if ((v_sectionPresent mc1) dtb__164) then (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_PackageSectionInWorkspaceRoot (dtb__164))) dtb__164) else (((v_checkRootSections mc0) mc1) dtb__165))
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
+let rec v_checkRootSections = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) (mc2 : string Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__164, dtb__165) -> (if ((v_sectionPresent mc1) dtb__164) then (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_PackageSectionInWorkspaceRoot (dtb__164))) dtb__164) else (((v_checkRootSections mc0) mc1) dtb__165))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 650 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validateRootShape = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) (mc2 : string B_dData_dMaybe.t_Maybe) (mc3 : string B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if (B_dData_dBool.v_not ((v_sectionPresent mc1) "workspace")) then ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc0) Base_dErrorCatalog_dPackage.C_PkgError_MissingPackageName) else (if (((B_dClass_dEq.v__x61__x61_ (B_dData_dList.v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_ua B_dData_dString.v_Eq_u3a1097edcb32d251_uString)) mc3) B_dData_dList.C_List_Nil) then ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc0) Base_dErrorCatalog_dPackage.C_PkgError_EmptyWorkspace) else (((v_checkRootSections mc0) mc1) (B_dData_dList.C_List__x58__x58_ ("package", (B_dData_dList.C_List__x58__x58_ ("export", (B_dData_dList.C_List__x58__x58_ ("layers", (B_dData_dList.C_List__x58__x58_ ("dependencies", (B_dData_dList.C_List__x58__x58_ ("app-dependencies", (B_dData_dList.C_List__x58__x58_ ("test-dependencies", B_dData_dList.C_List_Nil)))))))))))))))
+let v_validateRootShape = (fun (mc0 : string) (mc1 : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) (mc2 : string B_dData_dMaybe.t_Maybe) (mc3 : string Vuna_dCore.t_List) -> (match mc2 with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if (Vuna_dCore.v_not ((v_sectionPresent mc1) "workspace")) then ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc0) Base_dErrorCatalog_dPackage.C_PkgError_MissingPackageName) else (if (((Vuna_dCore.v__x61__x61_ (B_dData_dList.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_List_ua B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String)) mc3) Vuna_dCore.C_List_Nil) then ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc0) Base_dErrorCatalog_dPackage.C_PkgError_EmptyWorkspace) else (((v_checkRootSections mc0) mc1) (Vuna_dCore.C_List__x58__x58_ ("package", (Vuna_dCore.C_List__x58__x58_ ("export", (Vuna_dCore.C_List__x58__x58_ ("layers", (Vuna_dCore.C_List__x58__x58_ ("dependencies", (Vuna_dCore.C_List__x58__x58_ ("app-dependencies", (Vuna_dCore.C_List__x58__x58_ ("test-dependencies", Vuna_dCore.C_List_Nil)))))))))))))))
   | B_dData_dMaybe.C_Maybe_Just (dtb__166) -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 704 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validPackageChars = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__167, dtb__168) -> (if (if (if (v_isLowerAlphaChar dtb__167) then true else (v_isDigitChar dtb__167)) then true else (dtb__167 = 45)) then (v_validPackageChars dtb__168) else false)
-  | B_dData_dList.C_List_Nil -> true
+let rec v_validPackageChars = (fun (mc0 : int Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__167, dtb__168) -> (if (if (if (v_isLowerAlphaChar dtb__167) then true else (v_isDigitChar dtb__167)) then true else (dtb__167 = 45)) then (v_validPackageChars dtb__168) else false)
+  | Vuna_dCore.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 701 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validPackageName = (fun (name : string) -> (v_validPackageChars (B_dData_dList.dtp_unpack name)))
+let v_validPackageName = (fun (name : string) -> (v_validPackageChars (Vuna_dCore.dtp_unpack name)))
 
 # 723 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validModuleTail = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__169, dtb__170) -> (if (if (if (if (v_isUpperAlphaChar dtb__169) then true else (v_isLowerAlphaChar dtb__169)) then true else (v_isDigitChar dtb__169)) then true else (dtb__169 = 95)) then (v_validModuleTail dtb__170) else false)
-  | B_dData_dList.C_List_Nil -> true
+let rec v_validModuleTail = (fun (mc0 : int Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__169, dtb__170) -> (if (if (if (if (v_isUpperAlphaChar dtb__169) then true else (v_isLowerAlphaChar dtb__169)) then true else (v_isDigitChar dtb__169)) then true else (dtb__169 = 95)) then (v_validModuleTail dtb__170) else false)
+  | Vuna_dCore.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 719 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validModuleSegmentChars = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__171, dtb__172) -> (if (v_isUpperAlphaChar dtb__171) then (v_validModuleTail dtb__172) else false)
-  | B_dData_dList.C_List_Nil -> false
+let v_validModuleSegmentChars = (fun (mc0 : int Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__171, dtb__172) -> (if (v_isUpperAlphaChar dtb__171) then (v_validModuleTail dtb__172) else false)
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 716 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validModuleSegment = (fun (seg : string) -> (v_validModuleSegmentChars (B_dData_dList.dtp_unpack seg)))
+let v_validModuleSegment = (fun (seg : string) -> (v_validModuleSegmentChars (Vuna_dCore.dtp_unpack seg)))
 
 # 712 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validModuleSegments = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__173, dtb__174) -> (if (v_validModuleSegment dtb__173) then (v_validModuleSegments dtb__174) else false)
-  | B_dData_dList.C_List_Nil -> true
+let rec v_validModuleSegments = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__173, dtb__174) -> (if (v_validModuleSegment dtb__173) then (v_validModuleSegments dtb__174) else false)
+  | Vuna_dCore.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -643,46 +643,46 @@ let rec v_validModuleSegments = (fun (mc0 : string B_dData_dList.t_List) -> (mat
 let v_validModuleName = (fun (name : string) -> (v_validModuleSegments (Base_dLoc.v_splitOnDot name)))
 
 # 340 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validateLayerTargets = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__175, dtb__176) -> (if (v_validModuleName dtb__175) then ((v_validateLayerTargets mc0) dtb__176) else (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_LayerInvalidTarget (dtb__175))) dtb__175))
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
+let rec v_validateLayerTargets = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__175, dtb__176) -> (if (v_validModuleName dtb__175) then ((v_validateLayerTargets mc0) dtb__176) else (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_LayerInvalidTarget (dtb__175))) dtb__175))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 330 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validateLayers = (fun (mc0 : string) (mc1 : t_Layer B_dData_dList.t_List) (mc2 : t_Layer B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__177, dtb__178) -> (if (v_validModuleName (dtb__177).f_Layer_layerName) then (match ((v_validateLayerTargets mc0) (dtb__177).f_Layer_layerUses) with
+let rec v_validateLayers = (fun (mc0 : string) (mc1 : t_Layer Vuna_dCore.t_List) (mc2 : t_Layer Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__177, dtb__178) -> (if (v_validModuleName (dtb__177).f_Layer_layerName) then (match ((v_validateLayerTargets mc0) (dtb__177).f_Layer_layerUses) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__179) -> (Base_dDiagnostic.C_Check_ErrC (dtb__179))
   | Base_dDiagnostic.C_Check_OkC (dtb__180) -> (if ((v_layerHasCycle mc1) dtb__177) then ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) (dtb__177).f_Layer_layerLine) (Base_dErrorCatalog_dPackage.C_PkgError_LayerCycle ((dtb__177).f_Layer_layerName))) (dtb__177).f_Layer_layerName) else (((v_validateLayers mc0) mc1) dtb__178))
   | _ -> failwith "DT: impossible branch"
 ) else ((((Base_dErrorCatalog_dPackage.v_pkgAt1 mc0) (dtb__177).f_Layer_layerLine) (Base_dErrorCatalog_dPackage.C_PkgError_LayerInvalidName ((dtb__177).f_Layer_layerName))) (dtb__177).f_Layer_layerName))
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 733 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validateName = (fun (mc0 : bool) (mc1 : string B_dData_dList.t_List) (mc2 : string) (mc3 : string B_dData_dMaybe.t_Maybe) -> (match mc3 with
+let v_validateName = (fun (mc0 : bool) (mc1 : string Vuna_dCore.t_List) (mc2 : string) (mc3 : string B_dData_dMaybe.t_Maybe) -> (match mc3 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__181) -> (if (dtb__181 = "") then ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc2) Base_dErrorCatalog_dPackage.C_PkgError_EmptyPackageName) else (if (v_validPackageName dtb__181) then (Base_dDiagnostic.C_Check_OkC (0)) else (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc2) (Base_dErrorCatalog_dPackage.C_PkgError_InvalidPackageName (dtb__181))) dtb__181)))
   | B_dData_dMaybe.C_Maybe_Nothing -> (if (if mc0 then ((B_dData_dList.v_length mc1) > 0) else false) then (Base_dDiagnostic.C_Check_OkC (0)) else ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc2) Base_dErrorCatalog_dPackage.C_PkgError_MissingPackageName))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 741 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validateMembers = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__182, dtb__183) -> (if (dtb__182 = "") then ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc0) Base_dErrorCatalog_dPackage.C_PkgError_EmptyMember) else ((v_validateMembers mc0) dtb__183))
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
+let rec v_validateMembers = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__182, dtb__183) -> (if (dtb__182 = "") then ((Base_dErrorCatalog_dPackage.v_pkgPath0 mc0) Base_dErrorCatalog_dPackage.C_PkgError_EmptyMember) else ((v_validateMembers mc0) dtb__183))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 746 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_validateModules = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__184, dtb__185) -> (if (v_validModuleName dtb__184) then ((v_validateModules mc0) dtb__185) else (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_InvalidExportModule (dtb__184))) dtb__184))
-  | B_dData_dList.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
+let rec v_validateModules = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__184, dtb__185) -> (if (v_validModuleName dtb__184) then ((v_validateModules mc0) dtb__185) else (((Base_dErrorCatalog_dPackage.v_pkgPath1 mc0) (Base_dErrorCatalog_dPackage.C_PkgError_InvalidExportModule (dtb__184))) dtb__184))
+  | Vuna_dCore.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 751 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_validateExports = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List B_dData_dMaybe.t_Maybe) -> (match mc1 with
+let v_validateExports = (fun (mc0 : string) (mc1 : string Vuna_dCore.t_List B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__186) -> ((v_validateModules mc0) dtb__186)
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
@@ -690,7 +690,7 @@ let v_validateExports = (fun (mc0 : string) (mc1 : string B_dData_dList.t_List B
 
 # 755 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_validateManifest = (fun (mc0 : t_Manifest) -> (match mc0 with
-  | { f_Manifest_manifestName = dtb__187; f_Manifest_manifestMembers = dtb__188; f_Manifest_manifestIsWorkspace = dtb__189; f_Manifest_manifestExports = dtb__190; f_Manifest_manifestImplicitPrelude = dtb__191; f_Manifest_manifestDependencies = dtb__192; f_Manifest_manifestAppDependencies = dtb__193; f_Manifest_manifestTestDependencies = dtb__194; f_Manifest_manifestPath = dtb__195; f_Manifest_manifestDiagFormat = dtb__196; f_Manifest_manifestDiagWarnings = dtb__197; f_Manifest_manifestDiagMaxErrors = dtb__198; f_Manifest_manifestDiagLang = dtb__199; f_Manifest_manifestDiagDenyWarnings = dtb__200; f_Manifest_manifestRegistryIndex = dtb__201; f_Manifest_manifestLayers = dtb__202 } -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_validateName dtb__189) dtb__188) dtb__195) dtb__187)) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateMembers dtb__195) dtb__188)) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateExports dtb__195) dtb__190)) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDependencies dtb__195) ((B_dData_dList.v_append dtb__192) dtb__193))) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) (((v_validateLayers dtb__195) dtb__202) dtb__202)) (fun _u -> ((B_dClass_dApplicative.v_pure Base_dDiagnostic.v_Applicative_u83f629f6859439d4_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) { f_Manifest_manifestName = dtb__187; f_Manifest_manifestMembers = dtb__188; f_Manifest_manifestIsWorkspace = dtb__189; f_Manifest_manifestExports = dtb__190; f_Manifest_manifestImplicitPrelude = dtb__191; f_Manifest_manifestDependencies = dtb__192; f_Manifest_manifestAppDependencies = dtb__193; f_Manifest_manifestTestDependencies = dtb__194; f_Manifest_manifestPath = dtb__195; f_Manifest_manifestDiagFormat = dtb__196; f_Manifest_manifestDiagWarnings = dtb__197; f_Manifest_manifestDiagMaxErrors = dtb__198; f_Manifest_manifestDiagLang = dtb__199; f_Manifest_manifestDiagDenyWarnings = dtb__200; f_Manifest_manifestRegistryIndex = dtb__201; f_Manifest_manifestLayers = dtb__202 })))))))))))
+  | { f_Manifest_manifestName = dtb__187; f_Manifest_manifestMembers = dtb__188; f_Manifest_manifestIsWorkspace = dtb__189; f_Manifest_manifestExports = dtb__190; f_Manifest_manifestImplicitPrelude = dtb__191; f_Manifest_manifestDependencies = dtb__192; f_Manifest_manifestAppDependencies = dtb__193; f_Manifest_manifestTestDependencies = dtb__194; f_Manifest_manifestPath = dtb__195; f_Manifest_manifestDiagFormat = dtb__196; f_Manifest_manifestDiagWarnings = dtb__197; f_Manifest_manifestDiagMaxErrors = dtb__198; f_Manifest_manifestDiagLang = dtb__199; f_Manifest_manifestDiagDenyWarnings = dtb__200; f_Manifest_manifestRegistryIndex = dtb__201; f_Manifest_manifestLayers = dtb__202 } -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_validateName dtb__189) dtb__188) dtb__195) dtb__187)) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateMembers dtb__195) dtb__188)) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateExports dtb__195) dtb__190)) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDependencies dtb__195) ((B_dData_dList.v_append dtb__192) dtb__193))) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) (((v_validateLayers dtb__195) dtb__202) dtb__202)) (fun _u -> ((Vuna_dCore.v_pure Base_dDiagnostic.v_Applicative_u2b2b444bd70c3f37_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) { f_Manifest_manifestName = dtb__187; f_Manifest_manifestMembers = dtb__188; f_Manifest_manifestIsWorkspace = dtb__189; f_Manifest_manifestExports = dtb__190; f_Manifest_manifestImplicitPrelude = dtb__191; f_Manifest_manifestDependencies = dtb__192; f_Manifest_manifestAppDependencies = dtb__193; f_Manifest_manifestTestDependencies = dtb__194; f_Manifest_manifestPath = dtb__195; f_Manifest_manifestDiagFormat = dtb__196; f_Manifest_manifestDiagWarnings = dtb__197; f_Manifest_manifestDiagMaxErrors = dtb__198; f_Manifest_manifestDiagLang = dtb__199; f_Manifest_manifestDiagDenyWarnings = dtb__200; f_Manifest_manifestRegistryIndex = dtb__201; f_Manifest_manifestLayers = dtb__202 })))))))))))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -698,14 +698,14 @@ let v_validateManifest = (fun (mc0 : t_Manifest) -> (match mc0 with
 let v_dirResult = (fun (dir : string) -> (if (dir = "") then "/" else dir))
 
 # 770 "Vuna/Compiler/Frontend/Manifest.vuna"
-let rec v_dirFromRev = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__203, dtb__204) -> (if (dtb__203 = 47) then (v_dirResult (B_dData_dList.dtp_pack (B_dData_dList.v_reverse dtb__204))) else (v_dirFromRev dtb__204))
-  | B_dData_dList.C_List_Nil -> "."
+let rec v_dirFromRev = (fun (mc0 : int Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__203, dtb__204) -> (if (dtb__203 = 47) then (v_dirResult (Vuna_dCore.dtp_pack (B_dData_dList.v_reverse dtb__204))) else (v_dirFromRev dtb__204))
+  | Vuna_dCore.C_List_Nil -> "."
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 767 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_manifestDir = (fun (path : string) -> (v_dirFromRev (B_dData_dList.v_reverse (B_dData_dList.dtp_unpack path))))
+let v_manifestDir = (fun (path : string) -> (v_dirFromRev (B_dData_dList.v_reverse (Vuna_dCore.dtp_unpack path))))
 
 # 778 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_resolveManifestPath = (fun (manifest : t_Manifest) (rel : string) -> ((Base_dLoc.v_joinPath (v_manifestDir (manifest).f_Manifest_manifestPath)) rel))
@@ -718,10 +718,10 @@ let v_validateDiagLang = (fun (mc0 : string) (mc1 : string B_dData_dMaybe.t_Mayb
 ))
 
 # 671 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_buildManifest = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_checkEntries path) entries)) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) (((v_collectLayers path) entries) B_dData_dList.C_List_Nil)) (fun layers -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (B_dData_dList.C_List__x58__x58_ ("package", B_dData_dList.C_List_Nil))) "name") entries)) (fun name -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_boolField path) (B_dData_dList.C_List__x58__x58_ ("package", B_dData_dList.C_List_Nil))) "implicit-prelude") entries)) (fun preludeField -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringListField path) (B_dData_dList.C_List__x58__x58_ ("workspace", B_dData_dList.C_List_Nil))) "members") entries)) (fun members -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_validateRootShape path) entries) name) (v_orEmptyList members))) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringListField path) (B_dData_dList.C_List__x58__x58_ ("export", B_dData_dList.C_List_Nil))) "modules") entries)) (fun exports -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_collectDependencies path) entries)) (fun deps -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_collectAppDependencies path) entries)) (fun appDeps -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_collectTestDependencies path) entries)) (fun testDeps -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil))) "format") entries)) (fun diagFmt -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_boolField path) (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil))) "warnings") entries)) (fun diagWarns -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_intField path) (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil))) "max-errors") entries)) (fun diagMax -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil))) "lang") entries)) (fun diagLang -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_boolField path) (B_dData_dList.C_List__x58__x58_ ("diagnostics", B_dData_dList.C_List_Nil))) "deny-warnings") entries)) (fun diagDeny -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (B_dData_dList.C_List__x58__x58_ ("registry", B_dData_dList.C_List_Nil))) "index") entries)) (fun regIndex -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDiagFormat path) diagFmt)) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDiagMax path) diagMax)) (fun _u -> (((B_dClass_dMonad.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u36d5386002e94315_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDiagLang path) diagLang)) (fun _u -> ((B_dClass_dApplicative.v_pure Base_dDiagnostic.v_Applicative_u83f629f6859439d4_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) { f_Manifest_manifestName = name; f_Manifest_manifestMembers = (v_orEmptyList members); f_Manifest_manifestIsWorkspace = ((v_sectionPresent entries) "workspace"); f_Manifest_manifestExports = exports; f_Manifest_manifestImplicitPrelude = (v_preludeEnabled preludeField); f_Manifest_manifestDependencies = deps; f_Manifest_manifestAppDependencies = appDeps; f_Manifest_manifestTestDependencies = testDeps; f_Manifest_manifestPath = path; f_Manifest_manifestDiagFormat = diagFmt; f_Manifest_manifestDiagWarnings = diagWarns; f_Manifest_manifestDiagMaxErrors = diagMax; f_Manifest_manifestDiagLang = diagLang; f_Manifest_manifestDiagDenyWarnings = diagDeny; f_Manifest_manifestRegistryIndex = regIndex; f_Manifest_manifestLayers = layers }))))))))))))))))))))))))))))))))))))))))
+let v_buildManifest = (fun (path : string) (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_checkEntries path) entries)) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) (((v_collectLayers path) entries) Vuna_dCore.C_List_Nil)) (fun layers -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (Vuna_dCore.C_List__x58__x58_ ("package", Vuna_dCore.C_List_Nil))) "name") entries)) (fun name -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_boolField path) (Vuna_dCore.C_List__x58__x58_ ("package", Vuna_dCore.C_List_Nil))) "implicit-prelude") entries)) (fun preludeField -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringListField path) (Vuna_dCore.C_List__x58__x58_ ("workspace", Vuna_dCore.C_List_Nil))) "members") entries)) (fun members -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_validateRootShape path) entries) name) (v_orEmptyList members))) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringListField path) (Vuna_dCore.C_List__x58__x58_ ("export", Vuna_dCore.C_List_Nil))) "modules") entries)) (fun exports -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_collectDependencies path) entries)) (fun deps -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_collectAppDependencies path) entries)) (fun appDeps -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_collectTestDependencies path) entries)) (fun testDeps -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil))) "format") entries)) (fun diagFmt -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_boolField path) (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil))) "warnings") entries)) (fun diagWarns -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_intField path) (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil))) "max-errors") entries)) (fun diagMax -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil))) "lang") entries)) (fun diagLang -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_boolField path) (Vuna_dCore.C_List__x58__x58_ ("diagnostics", Vuna_dCore.C_List_Nil))) "deny-warnings") entries)) (fun diagDeny -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((((v_stringField path) (Vuna_dCore.C_List__x58__x58_ ("registry", Vuna_dCore.C_List_Nil))) "index") entries)) (fun regIndex -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDiagFormat path) diagFmt)) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDiagMax path) diagMax)) (fun _u -> (((Vuna_dCore.v__x62__x62__x61_ Base_dDiagnostic.v_Monad_u18bce8eb51c93fdf_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) ((v_validateDiagLang path) diagLang)) (fun _u -> ((Vuna_dCore.v_pure Base_dDiagnostic.v_Applicative_u2b2b444bd70c3f37_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_Diagnostic_x36_46_x36_Check) { f_Manifest_manifestName = name; f_Manifest_manifestMembers = (v_orEmptyList members); f_Manifest_manifestIsWorkspace = ((v_sectionPresent entries) "workspace"); f_Manifest_manifestExports = exports; f_Manifest_manifestImplicitPrelude = (v_preludeEnabled preludeField); f_Manifest_manifestDependencies = deps; f_Manifest_manifestAppDependencies = appDeps; f_Manifest_manifestTestDependencies = testDeps; f_Manifest_manifestPath = path; f_Manifest_manifestDiagFormat = diagFmt; f_Manifest_manifestDiagWarnings = diagWarns; f_Manifest_manifestDiagMaxErrors = diagMax; f_Manifest_manifestDiagLang = diagLang; f_Manifest_manifestDiagDenyWarnings = diagDeny; f_Manifest_manifestRegistryIndex = regIndex; f_Manifest_manifestLayers = layers }))))))))))))))))))))))))))))))))))))))))
 
 # 696 "Vuna/Compiler/Frontend/Manifest.vuna"
-let v_parseManifest = (fun (path : string) (contents : string) -> ((Base_dCheck.v_bind ((Frontend_dToml.v_parseTomlAt path) contents)) (fun (entries : Frontend_dToml.t_TomlEntry B_dData_dList.t_List) -> ((v_buildManifest path) entries))))
+let v_parseManifest = (fun (path : string) (contents : string) -> ((Base_dCheck.v_bind ((Frontend_dToml.v_parseTomlAt path) contents)) (fun (entries : Frontend_dToml.t_TomlEntry Vuna_dCore.t_List) -> ((v_buildManifest path) entries))))
 
 # 38 "Vuna/Compiler/Frontend/Manifest.vuna"
 let v_depAlias = (fun (p : t_Dependency) -> (match p with

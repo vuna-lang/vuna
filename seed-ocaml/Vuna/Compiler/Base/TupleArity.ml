@@ -2,7 +2,7 @@ open Vuna_runtime
 type t_TupleArity = C_TupleArity_Arity2 | C_TupleArity_Arity3 | C_TupleArity_Arity4 | C_TupleArity_Arity5 | C_TupleArity_Arity6 | C_TupleArity_Arity7 | C_TupleArity_Arity8
 
 # 23 "Vuna/Compiler/Base/TupleArity.vuna"
-let v_tupleArities = (B_dData_dList.C_List__x58__x58_ (C_TupleArity_Arity2, (B_dData_dList.C_List__x58__x58_ (C_TupleArity_Arity3, (B_dData_dList.C_List__x58__x58_ (C_TupleArity_Arity4, (B_dData_dList.C_List__x58__x58_ (C_TupleArity_Arity5, (B_dData_dList.C_List__x58__x58_ (C_TupleArity_Arity6, (B_dData_dList.C_List__x58__x58_ (C_TupleArity_Arity7, (B_dData_dList.C_List__x58__x58_ (C_TupleArity_Arity8, B_dData_dList.C_List_Nil))))))))))))))
+let v_tupleArities = (Vuna_dCore.C_List__x58__x58_ (C_TupleArity_Arity2, (Vuna_dCore.C_List__x58__x58_ (C_TupleArity_Arity3, (Vuna_dCore.C_List__x58__x58_ (C_TupleArity_Arity4, (Vuna_dCore.C_List__x58__x58_ (C_TupleArity_Arity5, (Vuna_dCore.C_List__x58__x58_ (C_TupleArity_Arity6, (Vuna_dCore.C_List__x58__x58_ (C_TupleArity_Arity7, (Vuna_dCore.C_List__x58__x58_ (C_TupleArity_Arity8, Vuna_dCore.C_List_Nil))))))))))))))
 
 # 27 "Vuna/Compiler/Base/TupleArity.vuna"
 let v_tupleArityInt = (fun (mc0 : t_TupleArity) -> (match mc0 with
@@ -29,9 +29,9 @@ let v_tupleFamilyName = (fun (a : t_TupleArity) -> ("Base.Data.Tuple.Tuple" ^ (s
 let v_tupleCtorName = (fun (a : t_TupleArity) -> ("Tuple" ^ (string_of_int (v_tupleArityInt a))))
 
 # 65 "Vuna/Compiler/Base/TupleArity.vuna"
-let rec v_tupleArityOfFamilyGo = (fun (mc0 : t_TupleArity B_dData_dList.t_List) (mc1 : string) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((v_tupleFamilyName dtb__0) = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__0)) else ((v_tupleArityOfFamilyGo dtb__1) mc1))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+let rec v_tupleArityOfFamilyGo = (fun (mc0 : t_TupleArity Vuna_dCore.t_List) (mc1 : string) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((v_tupleFamilyName dtb__0) = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__0)) else ((v_tupleArityOfFamilyGo dtb__1) mc1))
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 

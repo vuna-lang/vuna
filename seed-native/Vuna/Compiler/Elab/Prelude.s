@@ -1,8 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
 .Llit_0:
-  .quad 3
-  .ascii "Int"
+  .quad 13
+  .ascii "Vuna.Core.Int"
 .Llit_1:
   .quad 2
   .ascii "=="
@@ -16,8 +16,8 @@
   .quad 10
   .ascii "bi_neq_int"
 .Llit_5:
-  .quad 6
-  .ascii "String"
+  .quad 16
+  .ascii "Vuna.Core.String"
 .Llit_6:
   .quad 9
   .ascii "bi_eq_str"
@@ -25,8 +25,8 @@
   .quad 10
   .ascii "bi_neq_str"
 .Llit_8:
-  .quad 5
-  .ascii "Float"
+  .quad 15
+  .ascii "Vuna.Core.Float"
 .Llit_9:
   .quad 11
   .ascii "bi_eq_float"
@@ -360,25 +360,34 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Prelude_x46_eqRuntimeName:
   mov rdx, [rbp-288]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-296], rdx
-  call rt_array_empty
-  mov qword ptr [rbp-304], rax
-  mov rax, 0
-  mov qword ptr [rbp-312], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-320], rax
-  mov rdi, [rbp-304]
-  mov rsi, [rbp-312]
-  mov rdx, rax
-  call rt_array_insert_at
-  mov qword ptr [rbp-328], rax
-  mov rax, 0
-  mov qword ptr [rbp-336], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-344], rax
-  mov rdi, [rbp-328]
-  mov rsi, [rbp-336]
+  mov qword ptr [rbp-304], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-312], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-320], rax
+  call rt_alloc32
+  mov qword ptr [rbp-328], rax
   mov rdx, rax
-  call rt_array_insert_at
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-312]
+  mov rdx, [rbp-328]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-320]
+  mov rdx, [rbp-328]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-336], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-344], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-304]
+  mov rdx, [rbp-344]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-336]
+  mov rdx, [rbp-344]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
   mov qword ptr [rbp-352], rax
   mov rdi, [rbp-296]
   mov rsi, rax
@@ -2568,7 +2577,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Prelude_x46_intrinsicNamesOfAll:
   mov rdi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_allIntrinsics]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s12
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s13
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Prelude_x46_redeclareBannedName
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Prelude_x46_redeclareBannedName:
   push rbp

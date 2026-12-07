@@ -305,7 +305,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Target_x46_isDurationTextGo:
   cmp rax, 46
   jne .L20
   mov rdi, rbx
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L21
   .L20:
   mov rax, 0

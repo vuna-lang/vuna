@@ -194,7 +194,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_binderKept:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
 .globl vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam45
 vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn_lam45:
   push rbp
@@ -1411,7 +1411,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_eraseTermIn:
   mov qword ptr [rbp-552], rax
   mov rdi, rax
   mov qword ptr [rbp-552], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   mov qword ptr [rbp-560], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
@@ -3125,7 +3125,7 @@ vuna_Vuna_x46_Compiler_x46_Lowering_x46_ErasedView_x46_validateErasedIn:
   call vuna_Vuna_x46_Compiler_x46_Core_x46_Term_x46_rigIsErased
   mov qword ptr [rbp-344], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   mov qword ptr [rbp-352], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0

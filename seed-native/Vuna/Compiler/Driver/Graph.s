@@ -550,7 +550,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Graph_x46_countExternalDeps:
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   mov qword ptr [rbp-64], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L32
   .L31:
   mov rax, 0

@@ -44,7 +44,7 @@ vuna_Base_x46_Effect_x46_Console_x46_consolePrint:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Console_x46_consoleEprint
 vuna_Base_x46_Effect_x46_Console_x46_consoleEprint:
   push rbp
@@ -82,7 +82,7 @@ vuna_Base_x46_Effect_x46_Console_x46_consoleEprint:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib_lam7
 vuna_Base_x46_Effect_x46_Console_x46_consoleOpHILib_lam7:
   push rbp
@@ -1104,7 +1104,7 @@ vuna_Base_x46_Effect_x46_Console_x46_handleConsoleHostHost:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-72]
-  call vuna_Base_x46_Effect_x46_Core_x46_handleCoreAtId
+  call vuna_Vuna_x46_Core_x46_handleCoreAtId
   add rsp, 16
   mov rsp, rbp
   pop rbp

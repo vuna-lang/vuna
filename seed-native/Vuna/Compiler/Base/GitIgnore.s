@@ -2076,8 +2076,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_loadChain:
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
-  mov rdi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
-  call vuna_Eq_3a1097edcb32d251_Base_x36_46_x36_Data_x36_46_x36_List_x36_46_x36_List_a
+  mov rdi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  call vuna_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_List_a
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-88], rax
@@ -2089,7 +2089,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_loadChain:
   mov qword ptr [rbp-88], 0
   mov rdx, rax
   mov qword ptr [rbp-96], 0
-  call vuna_Base_x46_Class_x46_Eq_x46__x61__x61_
+  call vuna_Vuna_x46_Core_x46__x61__x61_
   test rax, rax
   je .L93
   call rt_alloc32
@@ -3104,7 +3104,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_ruleMatches:
   test rax, rax
   je .L185
   mov rdi, [rbp-32]
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L186
   .L185:
   mov rax, 0
@@ -3261,7 +3261,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_GitIgnore_x46_lastMatch:
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L201
   .L200:
   mov rax, rbx

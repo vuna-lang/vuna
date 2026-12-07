@@ -3096,16 +3096,21 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_warnAt1:
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-64], rax
-  call rt_array_empty
-  mov qword ptr [rbp-72], rax
-  mov rax, 0
-  mov qword ptr [rbp-80], rax
   mov rax, [rbp-40]
+  mov qword ptr [rbp-72], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-80], rax
+  call rt_alloc32
   mov qword ptr [rbp-88], rax
-  mov rdi, [rbp-72]
-  mov rsi, [rbp-80]
   mov rdx, rax
-  call rt_array_insert_at
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-72]
+  mov rdx, [rbp-88]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-80]
+  mov rdx, [rbp-88]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-48]
   mov rsi, [rbp-56]
@@ -3134,16 +3139,21 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_warnAt1Mod:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-80], rax
-  call rt_array_empty
-  mov qword ptr [rbp-88], rax
-  mov rax, 0
-  mov qword ptr [rbp-96], rax
   mov rax, [rbp-48]
+  mov qword ptr [rbp-88], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-96], rax
+  call rt_alloc32
   mov qword ptr [rbp-104], rax
-  mov rdi, [rbp-88]
-  mov rsi, [rbp-96]
   mov rdx, rax
-  call rt_array_insert_at
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-88]
+  mov rdx, [rbp-104]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-96]
+  mov rdx, [rbp-104]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-64]
   mov rsi, [rbp-72]
@@ -3300,7 +3310,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_checkLamBinder:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_isInternalBinderName
   mov qword ptr [rbp-96], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L192
   .L191:
   mov rax, 0
@@ -3502,7 +3512,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_checkAltBindersGo:
   mov qword ptr [rbp-192], rax
   mov rdi, rax
   mov qword ptr [rbp-192], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L209
   mov rdi, [rbp-80]
@@ -3560,7 +3570,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_checkAltBindersGo:
   mov qword ptr [rbp-256], rax
   mov rdi, rax
   mov qword ptr [rbp-256], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L214
   .L213:
   mov rax, 0
@@ -4760,7 +4770,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_checkTerm:
   mov qword ptr [rbp-528], rax
   mov rdi, rax
   mov qword ptr [rbp-528], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L240
   mov rdi, [rbp-472]
@@ -6602,7 +6612,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Usage_x46_warnAt0Mod:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-72], rax
-  call rt_array_empty
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
   mov rsi, [rbp-64]
