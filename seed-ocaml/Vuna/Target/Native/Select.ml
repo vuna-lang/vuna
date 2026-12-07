@@ -2,7 +2,7 @@ open Vuna_runtime
 type t_ScalarOp = C_ScalarOp_ScalarWrap of (string) | C_ScalarOp_ScalarBitOp of (string) | C_ScalarOp_ScalarCmp of (string) | C_ScalarOp_ScalarBitNot | C_ScalarOp_ScalarNatAdd | C_ScalarOp_ScalarNatMul | C_ScalarOp_ScalarNatSub | C_ScalarOp_ScalarNatFromInt | C_ScalarOp_ScalarNatToInt | C_ScalarOp_ScalarConst of (int)
 and t_DivPlan = C_DivPlan_DivShift of (int) | C_DivPlan_DivMagic of (int) * (int) * (int) | C_DivPlan_DivIdiv of (int)
 
-# 53 "Vuna/Target/Native/Select.vuna"
+# 53 "app/Vuna/Target/Native/Select.vuna"
 let v_scalarPlanOf = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__0) -> (match dtb__0 with
   | Vuna_dIr_dSym.C_IrRtMachineSym_RtIrDSelf -> B_dData_dMaybe.C_Maybe_Nothing
@@ -226,7 +226,7 @@ let v_scalarPlanOf = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 271 "Vuna/Target/Native/Select.vuna"
+# 271 "app/Vuna/Target/Native/Select.vuna"
 let v_scalarInstrs = (fun (mc0 : t_ScalarOp) (mc1 : Vuna_dTarget_dNative_dModel.t_Reg) (mc2 : Vuna_dTarget_dNative_dModel.t_Reg) -> (match mc0 with
   | C_ScalarOp_ScalarConst (dtb__2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (mc1)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__2)))), Core.C_List_Nil)) }
   | C_ScalarOp_ScalarNatToInt -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = Core.C_List_Nil }
@@ -241,44 +241,44 @@ let v_scalarInstrs = (fun (mc0 : t_ScalarOp) (mc1 : Vuna_dTarget_dNative_dModel.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 309 "Vuna/Target/Native/Select.vuna"
+# 309 "app/Vuna/Target/Native/Select.vuna"
 let v_scalarInstrsNoWrap = (fun (mc0 : t_ScalarOp) (mc1 : Vuna_dTarget_dNative_dModel.t_Reg) (mc2 : Vuna_dTarget_dNative_dModel.t_Reg) -> (match mc0 with
   | C_ScalarOp_ScalarWrap (dtb__6) -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__6, mc1, (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (mc2)))), Core.C_List_Nil)) }
   | _ -> (((v_scalarInstrs mc0) mc1) mc2)
 ))
 
-# 316 "Vuna/Target/Native/Select.vuna"
+# 316 "app/Vuna/Target/Native/Select.vuna"
 let v_scalarInstrsNormalized = (fun (mc0 : t_ScalarOp) (mc1 : Vuna_dTarget_dNative_dModel.t_Reg) (mc2 : Vuna_dTarget_dNative_dModel.t_Reg) -> (match mc0 with
   | C_ScalarOp_ScalarBitNot -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("xor", mc1, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm ((0 - 1))))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("shl", mc1, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (1)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("sar", mc1, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (1)))), Core.C_List_Nil)))))) }
   | C_ScalarOp_ScalarBitOp (dtb__7) -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc1; B_dData_dTuple.f_Tuple2_t2_u1 = (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__7, mc1, (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (mc2)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("shl", mc1, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (1)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("sar", mc1, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (1)))), Core.C_List_Nil)))))) }
   | _ -> (((v_scalarInstrs mc0) mc1) mc2)
 ))
 
-# 394 "Vuna/Target/Native/Select.vuna"
+# 394 "app/Vuna/Target/Native/Select.vuna"
 let v_ceilDiv = (fun (a : int) (d : int) -> (let q = (
-# 396 "Vuna/Target/Native/Select.vuna"
-try (if d = 0 then failwith "division by zero" else a / d) with dt_at_exn -> dt_at_reraise "Vuna/Target/Native/Select.vuna:396:11" dt_at_exn) in (if ((a - (q * d)) = 0) then q else (q + 1))))
+# 396 "app/Vuna/Target/Native/Select.vuna"
+try (if d = 0 then failwith "division by zero" else a / d) with dt_at_exn -> dt_at_reraise "app/Vuna/Target/Native/Select.vuna:396:11" dt_at_exn) in (if ((a - (q * d)) = 0) then q else (q + 1))))
 
-# 376 "Vuna/Target/Native/Select.vuna"
+# 376 "app/Vuna/Target/Native/Select.vuna"
 let rec v_pickMagicShift = (fun (fuel : int) (s : int) (p2 : int) (q64 : int) (rem : int) (d : int) (best : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then best else (if (if (q64 > (
-# 379 "Vuna/Target/Native/Select.vuna"
-try (if p2 = 0 then failwith "division by zero" else Vuna_dTarget_dNative_dAbi.v_nativeMaxInt / p2) with dt_at_exn -> dt_at_reraise "Vuna/Target/Native/Select.vuna:379:15" dt_at_exn)) then true else (rem > (
-# 379 "Vuna/Target/Native/Select.vuna"
-try (if p2 = 0 then failwith "division by zero" else Vuna_dTarget_dNative_dAbi.v_nativeMaxInt / p2) with dt_at_exn -> dt_at_reraise "Vuna/Target/Native/Select.vuna:379:15" dt_at_exn))) then best else (let num = (rem * p2) in (let m = ((q64 * p2) + ((v_ceilDiv num) d)) in (if (m > Vuna_dTarget_dNative_dAbi.v_nativeMaxInt) then best else (let rA = (num - ((
-# 389 "Vuna/Target/Native/Select.vuna"
-try (if d = 0 then failwith "division by zero" else num / d) with dt_at_exn -> dt_at_reraise "Vuna/Target/Native/Select.vuna:389:25" dt_at_exn) * d)) in (let err = (if (rA = 0) then 0 else (d - rA)) in (if (err <= (4 * p2)) then (((((((v_pickMagicShift (fuel - 1)) (s + 1)) (2 * p2)) q64) rem) d) (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = s }))) else (((((((v_pickMagicShift (fuel - 1)) (s + 1)) (2 * p2)) q64) rem) d) best))))))))))
+# 379 "app/Vuna/Target/Native/Select.vuna"
+try (if p2 = 0 then failwith "division by zero" else Vuna_dTarget_dNative_dAbi.v_nativeMaxInt / p2) with dt_at_exn -> dt_at_reraise "app/Vuna/Target/Native/Select.vuna:379:15" dt_at_exn)) then true else (rem > (
+# 379 "app/Vuna/Target/Native/Select.vuna"
+try (if p2 = 0 then failwith "division by zero" else Vuna_dTarget_dNative_dAbi.v_nativeMaxInt / p2) with dt_at_exn -> dt_at_reraise "app/Vuna/Target/Native/Select.vuna:379:15" dt_at_exn))) then best else (let num = (rem * p2) in (let m = ((q64 * p2) + ((v_ceilDiv num) d)) in (if (m > Vuna_dTarget_dNative_dAbi.v_nativeMaxInt) then best else (let rA = (num - ((
+# 389 "app/Vuna/Target/Native/Select.vuna"
+try (if d = 0 then failwith "division by zero" else num / d) with dt_at_exn -> dt_at_reraise "app/Vuna/Target/Native/Select.vuna:389:25" dt_at_exn) * d)) in (let err = (if (rA = 0) then 0 else (d - rA)) in (if (err <= (4 * p2)) then (((((((v_pickMagicShift (fuel - 1)) (s + 1)) (2 * p2)) q64) rem) d) (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = s }))) else (((((((v_pickMagicShift (fuel - 1)) (s + 1)) (2 * p2)) q64) rem) d) best))))))))))
 
-# 358 "Vuna/Target/Native/Select.vuna"
+# 358 "app/Vuna/Target/Native/Select.vuna"
 let v_signedMagicOf = (fun (d : int) -> (if (d < 5) then B_dData_dMaybe.C_Maybe_Nothing else (let n62 = 4611686018427387903 in (let q0 = (
-# 364 "Vuna/Target/Native/Select.vuna"
-try (if d = 0 then failwith "division by zero" else n62 / d) with dt_at_exn -> dt_at_reraise "Vuna/Target/Native/Select.vuna:364:16" dt_at_exn) in (let r0 = (n62 - (q0 * d)) in (let fourR0 = (4 * r0) in (let q1 = (
-# 367 "Vuna/Target/Native/Select.vuna"
-try (if d = 0 then failwith "division by zero" else fourR0 / d) with dt_at_exn -> dt_at_reraise "Vuna/Target/Native/Select.vuna:367:19" dt_at_exn) in (let r1 = (fourR0 - (q1 * d)) in (let rem0 = (r1 + 4) in (let q64 = (if (rem0 >= d) then (((4 * q0) + q1) + 1) else ((4 * q0) + q1)) in (let rem64 = (if (rem0 >= d) then (rem0 - d) else rem0) in (((((((v_pickMagicShift 32) 0) 1) q64) rem64) d) B_dData_dMaybe.C_Maybe_Nothing))))))))))))
+# 364 "app/Vuna/Target/Native/Select.vuna"
+try (if d = 0 then failwith "division by zero" else n62 / d) with dt_at_exn -> dt_at_reraise "app/Vuna/Target/Native/Select.vuna:364:16" dt_at_exn) in (let r0 = (n62 - (q0 * d)) in (let fourR0 = (4 * r0) in (let q1 = (
+# 367 "app/Vuna/Target/Native/Select.vuna"
+try (if d = 0 then failwith "division by zero" else fourR0 / d) with dt_at_exn -> dt_at_reraise "app/Vuna/Target/Native/Select.vuna:367:19" dt_at_exn) in (let r1 = (fourR0 - (q1 * d)) in (let rem0 = (r1 + 4) in (let q64 = (if (rem0 >= d) then (((4 * q0) + q1) + 1) else ((4 * q0) + q1)) in (let rem64 = (if (rem0 >= d) then (rem0 - d) else rem0) in (((((((v_pickMagicShift 32) 0) 1) q64) rem64) d) B_dData_dMaybe.C_Maybe_Nothing))))))))))))
 
-# 400 "Vuna/Target/Native/Select.vuna"
+# 400 "app/Vuna/Target/Native/Select.vuna"
 let rec v_pow2Shift = (fun (fuel : int) (d : int) (k : int) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (d = 1) then (B_dData_dMaybe.C_Maybe_Just (k)) else (if ((d - ((if 2 = 0 then failwith "division by zero" else d / 2) * 2)) = 0) then (((v_pow2Shift (fuel - 1)) (if 2 = 0 then failwith "division by zero" else d / 2)) (k + 1)) else B_dData_dMaybe.C_Maybe_Nothing))))
 
-# 337 "Vuna/Target/Native/Select.vuna"
+# 337 "app/Vuna/Target/Native/Select.vuna"
 let v_divPlanOf = (fun (d : int) -> (if (if (d = 0) then true else (d = (0 - 1))) then B_dData_dMaybe.C_Maybe_Nothing else (if (d < 0) then B_dData_dMaybe.C_Maybe_Nothing else (if (d > 2147483647) then B_dData_dMaybe.C_Maybe_Nothing else (match (((v_pow2Shift 64) d) 0) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__8) -> (B_dData_dMaybe.C_Maybe_Just ((C_DivPlan_DivShift (dtb__8))))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match (v_signedMagicOf d) with
@@ -289,34 +289,34 @@ let v_divPlanOf = (fun (d : int) -> (if (if (d = 0) then true else (d = (0 - 1))
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 409 "Vuna/Target/Native/Select.vuna"
+# 409 "app/Vuna/Target/Native/Select.vuna"
 let v_branchInverse = (fun (mc0 : string) -> (if (mc0 = "bi_eq_int") then (B_dData_dMaybe.C_Maybe_Just ("jne")) else (if (mc0 = "bi_neq_int") then (B_dData_dMaybe.C_Maybe_Just ("je")) else (if (mc0 = "bi_lt_int") then (B_dData_dMaybe.C_Maybe_Just ("jge")) else (if (mc0 = "bi_le_int") then (B_dData_dMaybe.C_Maybe_Just ("jg")) else (if (mc0 = "bi_gt_int") then (B_dData_dMaybe.C_Maybe_Just ("jle")) else (if (mc0 = "bi_ge_int") then (B_dData_dMaybe.C_Maybe_Just ("jl")) else (if (mc0 = "bi_eq_bool") then (B_dData_dMaybe.C_Maybe_Just ("jne")) else (if (mc0 = "bi_neq_bool") then (B_dData_dMaybe.C_Maybe_Just ("je")) else (if (mc0 = "bi_lt_bool") then (B_dData_dMaybe.C_Maybe_Just ("jge")) else (if (mc0 = "bi_le_bool") then (B_dData_dMaybe.C_Maybe_Just ("jg")) else (if (mc0 = "bi_gt_bool") then (B_dData_dMaybe.C_Maybe_Just ("jle")) else (if (mc0 = "bi_ge_bool") then (B_dData_dMaybe.C_Maybe_Just ("jl")) else B_dData_dMaybe.C_Maybe_Nothing)))))))))))))
 
-# 429 "Vuna/Target/Native/Select.vuna"
+# 429 "app/Vuna/Target/Native/Select.vuna"
 let v_floatOrderedCmpAt = (fun (a : int) (b : int) (cc : string) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmp (a, b)), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ISetcc ("setnp", Vuna_dTarget_dNative_dModel.C_Reg_Rax)), (Core.C_List__x58__x58_ (Vuna_dTarget_dNative_dModel.C_Instr_IMovzxAl, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ISetcc (cc, Vuna_dTarget_dNative_dModel.C_Reg_Rdx)), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("and", Vuna_dTarget_dNative_dModel.C_Reg_Rdx, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (1)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("and", Vuna_dTarget_dNative_dModel.C_Reg_Rax, (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rdx)))), Core.C_List_Nil)))))))))))))
 
-# 440 "Vuna/Target/Native/Select.vuna"
+# 440 "app/Vuna/Target/Native/Select.vuna"
 let v_floatOrderedCmp = (fun (cc : string) -> (((v_floatOrderedCmpAt 0) 1) cc))
 
-# 444 "Vuna/Target/Native/Select.vuna"
+# 444 "app/Vuna/Target/Native/Select.vuna"
 let v_floatNeqCmpAt = (fun (a : int) (b : int) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmp (a, b)), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ISetcc ("setne", Vuna_dTarget_dNative_dModel.C_Reg_Rax)), (Core.C_List__x58__x58_ (Vuna_dTarget_dNative_dModel.C_Instr_IMovzxAl, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ISetcc ("setp", Vuna_dTarget_dNative_dModel.C_Reg_Rdx)), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("and", Vuna_dTarget_dNative_dModel.C_Reg_Rdx, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (1)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg ("or", Vuna_dTarget_dNative_dModel.C_Reg_Rax, (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rdx)))), Core.C_List_Nil)))))))))))))
 
-# 455 "Vuna/Target/Native/Select.vuna"
+# 455 "app/Vuna/Target/Native/Select.vuna"
 let v_floatNeqCmp = ((v_floatNeqCmpAt 0) 1)
 
-# 459 "Vuna/Target/Native/Select.vuna"
+# 459 "app/Vuna/Target/Native/Select.vuna"
 let v_floatCompareInstrsAt = (fun (mc0 : int) (mc1 : int) (mc2 : string) -> (if (mc2 = "bi_eq_float") then (B_dData_dMaybe.C_Maybe_Just ((((v_floatOrderedCmpAt mc0) mc1) "sete"))) else (if (mc2 = "bi_neq_float") then (B_dData_dMaybe.C_Maybe_Just (((v_floatNeqCmpAt mc0) mc1))) else (if (mc2 = "bi_lt_float") then (B_dData_dMaybe.C_Maybe_Just ((((v_floatOrderedCmpAt mc0) mc1) "setb"))) else (if (mc2 = "bi_le_float") then (B_dData_dMaybe.C_Maybe_Just ((((v_floatOrderedCmpAt mc0) mc1) "setbe"))) else (if (mc2 = "bi_gt_float") then (B_dData_dMaybe.C_Maybe_Just ((((v_floatOrderedCmpAt mc0) mc1) "seta"))) else (if (mc2 = "bi_ge_float") then (B_dData_dMaybe.C_Maybe_Just ((((v_floatOrderedCmpAt mc0) mc1) "setae"))) else B_dData_dMaybe.C_Maybe_Nothing)))))))
 
-# 468 "Vuna/Target/Native/Select.vuna"
+# 468 "app/Vuna/Target/Native/Select.vuna"
 let v_floatCompareInstrs = (fun (sym : string) -> (((v_floatCompareInstrsAt 0) 1) sym))
 
-# 511 "Vuna/Target/Native/Select.vuna"
+# 511 "app/Vuna/Target/Native/Select.vuna"
 let v_isScratchReg = (fun (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R10) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R11)))
 
-# 556 "Vuna/Target/Native/Select.vuna"
+# 556 "app/Vuna/Target/Native/Select.vuna"
 let v_isCopyScratch = (fun (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R10)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R11)))
 
-# 571 "Vuna/Target/Native/Select.vuna"
+# 571 "app/Vuna/Target/Native/Select.vuna"
 let v_scratchKilled = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IRet -> true
   | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__10) -> true
@@ -326,10 +326,10 @@ let v_scratchKilled = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match
   | _ -> false
 ))
 
-# 632 "Vuna/Target/Native/Select.vuna"
+# 632 "app/Vuna/Target/Native/Select.vuna"
 let v_substReadReg = (fun (d : Vuna_dTarget_dNative_dModel.t_Reg) (s : Vuna_dTarget_dNative_dModel.t_Reg) (x : Vuna_dTarget_dNative_dModel.t_Reg) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg d) x) then s else x))
 
-# 624 "Vuna/Target/Native/Select.vuna"
+# 624 "app/Vuna/Target/Native/Select.vuna"
 let v_substOpRead = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Reg) (mc2 : Vuna_dTarget_dNative_dModel.t_Operand) -> (match mc2 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__14, dtb__15, dtb__16) -> (Vuna_dTarget_dNative_dModel.C_Operand_OpMemS ((((v_substReadReg mc0) mc1) dtb__14), (((v_substReadReg mc0) mc1) dtb__15), dtb__16))
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMemX (dtb__17, dtb__18, dtb__19) -> (Vuna_dTarget_dNative_dModel.C_Operand_OpMemX ((((v_substReadReg mc0) mc1) dtb__17), (((v_substReadReg mc0) mc1) dtb__18), dtb__19))
@@ -338,7 +338,7 @@ let v_substOpRead = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_d
   | _ -> mc2
 ))
 
-# 581 "Vuna/Target/Native/Select.vuna"
+# 581 "app/Vuna/Target/Native/Select.vuna"
 let v_replaceReadReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Reg) (mc2 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc2 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IMulSigned (dtb__23) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMulSigned ((((v_substReadReg mc0) mc1) dtb__23)))
   | Vuna_dTarget_dNative_dModel.C_Instr_IDivUnsigned (dtb__24) -> (Vuna_dTarget_dNative_dModel.C_Instr_IDivUnsigned ((((v_substReadReg mc0) mc1) dtb__24)))
@@ -383,33 +383,33 @@ let v_replaceReadReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vun
   | _ -> mc2
 ))
 
-# 663 "Vuna/Target/Native/Select.vuna"
+# 663 "app/Vuna/Target/Native/Select.vuna"
 let v_isLogicOp = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__98, dtb__99) -> (if (if (dtb__98 = "and") then true else (dtb__98 = "or")) then true else (dtb__98 = "xor"))
   | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__100, dtb__101, dtb__102) -> (if (if (dtb__100 = "and") then true else (dtb__100 = "or")) then true else (dtb__100 = "xor"))
   | _ -> false
 ))
 
-# 668 "Vuna/Target/Native/Select.vuna"
+# 668 "app/Vuna/Target/Native/Select.vuna"
 let v_zfSfJcc = (fun (cc : string) -> (if (if (if (if (if (cc = "je") then true else (cc = "jne")) then true else (cc = "jz")) then true else (cc = "jnz")) then true else (cc = "js")) then true else (cc = "jns")))
 
-# 671 "Vuna/Target/Native/Select.vuna"
+# 671 "app/Vuna/Target/Native/Select.vuna"
 let v_signedJcc = (fun (cc : string) -> (if (if (if (if (if (if (if (if (if (cc = "je") then true else (cc = "jne")) then true else (cc = "jz")) then true else (cc = "jnz")) then true else (cc = "jg")) then true else (cc = "jge")) then true else (cc = "jl")) then true else (cc = "jle")) then true else (cc = "js")) then true else (cc = "jns")))
 
-# 687 "Vuna/Target/Native/Select.vuna"
+# 687 "app/Vuna/Target/Native/Select.vuna"
 let v_flagOp = (fun (op : string) -> (if (if (if (if (op = "add") then true else (op = "sub")) then true else (op = "and")) then true else (op = "or")) then true else (op = "xor")))
 
-# 682 "Vuna/Target/Native/Select.vuna"
+# 682 "app/Vuna/Target/Native/Select.vuna"
 let v_setsFlagsFor = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc1 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__103, dtb__104) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then (v_flagOp dtb__103) else false)
   | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__105, dtb__106, dtb__107) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__106) then (v_flagOp dtb__105) else false)
   | _ -> false
 ))
 
-# 660 "Vuna/Target/Native/Select.vuna"
+# 660 "app/Vuna/Target/Native/Select.vuna"
 let v_flagReuseSafe = (fun (cc : string) (i : Vuna_dTarget_dNative_dModel.t_Instr) (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if ((v_setsFlagsFor r) i) then (if (if (v_isLogicOp i) then (v_signedJcc cc) else false) then true else (v_zfSfJcc cc)) else false))
 
-# 640 "Vuna/Target/Native/Select.vuna"
+# 640 "app/Vuna/Target/Native/Select.vuna"
 let rec v_dropRedundantTests = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__108, dtb__109) -> (let nd_uscrut5 = dtb__109 in (match nd_uscrut5 with
   | Core.C_List__x58__x58_ (dtb__110, dtb__111) -> (match dtb__110 with
@@ -441,7 +441,7 @@ let rec v_dropRedundantTests = (fun (mc0 : (string, bool) B_dContainer_dHashMap.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 707 "Vuna/Target/Native/Select.vuna"
+# 707 "app/Vuna/Target/Native/Select.vuna"
 let rec v_hasJumpTable = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__127, dtb__128) -> (match dtb__127 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IQuadLabel (dtb__129) -> true
@@ -451,7 +451,7 @@ let rec v_hasJumpTable = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 807 "Vuna/Target/Native/Select.vuna"
+# 807 "app/Vuna/Target/Native/Select.vuna"
 let v_isSelfXor = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__130, dtb__131, dtb__132) -> (if (dtb__130 = "xor") then (match dtb__131 with
   | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__132 with
@@ -466,13 +466,13 @@ let v_isSelfXor = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0
   | _ -> false
 ))
 
-# 811 "Vuna/Target/Native/Select.vuna"
+# 811 "app/Vuna/Target/Native/Select.vuna"
 let v_isCalleeSaved = (fun (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_Rbx) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R12)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R13)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R14)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R15)))
 
-# 816 "Vuna/Target/Native/Select.vuna"
+# 816 "app/Vuna/Target/Native/Select.vuna"
 let v_switchIndexOk = (fun (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if (if (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R11)) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_Rsp)) else false) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_Rbp)) else false))
 
-# 695 "Vuna/Target/Native/Select.vuna"
+# 695 "app/Vuna/Target/Native/Select.vuna"
 let[@tail_mod_cons] rec v_switchCopy = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__134, dtb__135) -> (match dtb__134 with
@@ -524,7 +524,7 @@ let[@tail_mod_cons] rec v_switchCopy = (fun (mc0 : Vuna_dTarget_dNative_dModel.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 824 "Vuna/Target/Native/Select.vuna"
+# 824 "app/Vuna/Target/Native/Select.vuna"
 let[@tail_mod_cons] rec v_dropUnreachableGo = (fun (mc0 : bool) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__156, dtb__157) -> (match dtb__156 with
   | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__158) -> (if (if mc0 then (Core.v_not ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__158) mc1)) else false) then (((v_dropUnreachableGo true) mc1) dtb__157) else (Core.C_List__x58__x58_ (dtb__156, (((v_dropUnreachableGo false) mc1) dtb__157))))
@@ -540,7 +540,7 @@ let[@tail_mod_cons] rec v_dropUnreachableGo = (fun (mc0 : bool) (mc1 : (string, 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 853 "Vuna/Target/Native/Select.vuna"
+# 853 "app/Vuna/Target/Native/Select.vuna"
 let v_addJumpTarget = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IQuadLabel (dtb__162) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__162) true) mc1)
   | Vuna_dTarget_dNative_dModel.C_Instr_ILea (dtb__163, dtb__164) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__164) true) mc1)
@@ -549,19 +549,19 @@ let v_addJumpTarget = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) (mc1 : (s
   | _ -> mc1
 ))
 
-# 850 "Vuna/Target/Native/Select.vuna"
+# 850 "app/Vuna/Target/Native/Select.vuna"
 let v_jumpTargets = (fun (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (((B_dData_dList.v_foldl (fun (acc : (string, bool) B_dContainer_dHashMap.t_HashMap) (i : Vuna_dTarget_dNative_dModel.t_Instr) -> ((v_addJumpTarget i) acc))) (B_dContainer_dHashMap.v_ofNames Core.C_List_Nil)) instrs))
 
-# 821 "Vuna/Target/Native/Select.vuna"
+# 821 "app/Vuna/Target/Native/Select.vuna"
 let v_dropUnreachable = (fun (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (((v_dropUnreachableGo false) (v_jumpTargets instrs)) instrs))
 
-# 860 "Vuna/Target/Native/Select.vuna"
+# 860 "app/Vuna/Target/Native/Select.vuna"
 let v_immFits32 = (fun (n : int) -> (if (n >= (0 - 2147483648)) then (n <= 2147483647) else false))
 
-# 864 "Vuna/Target/Native/Select.vuna"
+# 864 "app/Vuna/Target/Native/Select.vuna"
 let v_leaScaleOf = (fun (mc0 : int) -> (if (mc0 = 2) then (B_dData_dMaybe.C_Maybe_Just (1)) else (if (mc0 = 3) then (B_dData_dMaybe.C_Maybe_Just (2)) else (if (mc0 = 5) then (B_dData_dMaybe.C_Maybe_Just (4)) else (if (mc0 = 9) then (B_dData_dMaybe.C_Maybe_Just (8)) else B_dData_dMaybe.C_Maybe_Nothing)))))
 
-# 880 "Vuna/Target/Native/Select.vuna"
+# 880 "app/Vuna/Target/Native/Select.vuna"
 let v_isBlockBoundary = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IRet -> true
   | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__168, dtb__169) -> true
@@ -572,7 +572,7 @@ let v_isBlockBoundary = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (mat
   | _ -> false
 ))
 
-# 889 "Vuna/Target/Native/Select.vuna"
+# 889 "app/Vuna/Target/Native/Select.vuna"
 let v_operandReadsReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Operand) -> (match mc1 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpRip (dtb__174) -> false
   | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__175) -> false
@@ -583,7 +583,7 @@ let v_operandReadsReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vu
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 899 "Vuna/Target/Native/Select.vuna"
+# 899 "app/Vuna/Target/Native/Select.vuna"
 let v_instrReadsReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc1 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromReg (dtb__185, dtb__186) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__186)
   | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromInt (dtb__187, dtb__188) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__188)
@@ -630,7 +630,7 @@ let v_instrReadsReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna
   | _ -> false
 ))
 
-# 946 "Vuna/Target/Native/Select.vuna"
+# 946 "app/Vuna/Target/Native/Select.vuna"
 let v_instrWritesReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc1 with
   | Vuna_dTarget_dNative_dModel.C_Instr_ISyscall -> true
   | Vuna_dTarget_dNative_dModel.C_Instr_ICqo -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx)
@@ -668,14 +668,14 @@ let v_instrWritesReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vun
   | _ -> false
 ))
 
-# 562 "Vuna/Target/Native/Select.vuna"
+# 562 "app/Vuna/Target/Native/Select.vuna"
 let rec v_regDeadAfter = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__304, dtb__305) -> (if ((v_instrReadsReg mc0) dtb__304) then false else (if ((v_instrWritesReg mc0) dtb__304) then true else (if (v_scratchKilled dtb__304) then true else ((v_regDeadAfter mc0) dtb__305))))
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 537 "Vuna/Target/Native/Select.vuna"
+# 537 "app/Vuna/Target/Native/Select.vuna"
 let rec v_copyProp = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__306, dtb__307) -> (let nd_uscrut4 = dtb__306 in (match nd_uscrut4 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__308, dtb__309) -> (match dtb__308 with
@@ -695,7 +695,7 @@ let rec v_copyProp = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 790 "Vuna/Target/Native/Select.vuna"
+# 790 "app/Vuna/Target/Native/Select.vuna"
 let rec v_raxSafeAfter = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__314, dtb__315) -> (match dtb__314 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__316, dtb__317) -> (match dtb__315 with
@@ -722,7 +722,7 @@ let rec v_raxSafeAfter = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 721 "Vuna/Target/Native/Select.vuna"
+# 721 "app/Vuna/Target/Native/Select.vuna"
 let rec v_cleanupOnce = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__324, dtb__325) -> (match dtb__325 with
   | Core.C_List__x58__x58_ (dtb__326, dtb__327) -> (let nd_uscrut7 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__324; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__326 } in (match nd_uscrut7 with
@@ -883,20 +883,20 @@ let rec v_cleanupOnce = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_L
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 712 "Vuna/Target/Native/Select.vuna"
+# 712 "app/Vuna/Target/Native/Select.vuna"
 let rec v_cleanupFix = (fun (fuel : int) (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (if (fuel <= 0) then instrs else (let once = (v_cleanupOnce instrs) in (if ((B_dData_dList.v_length once) = (B_dData_dList.v_length instrs)) then once else ((v_cleanupFix (fuel - 1)) once)))))
 
-# 522 "Vuna/Target/Native/Select.vuna"
+# 522 "app/Vuna/Target/Native/Select.vuna"
 let v_cleanup = (fun (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (let folded = ((v_cleanupFix 8) instrs) in (let copied = (v_copyProp folded) in (let switched = (v_switchCopy copied) in (let tested = ((v_dropRedundantTests (v_jumpTargets switched)) switched) in (if (v_hasJumpTable tested) then tested else (v_dropUnreachable tested)))))))
 
-# 873 "Vuna/Target/Native/Select.vuna"
+# 873 "app/Vuna/Target/Native/Select.vuna"
 let rec v_regFreeAhead = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__401, dtb__402) -> (if ((v_instrReadsReg mc0) dtb__401) then false else (if ((v_instrWritesReg mc0) dtb__401) then true else (if (v_isBlockBoundary dtb__401) then true else ((v_regFreeAhead mc0) dtb__402))))
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 477 "Vuna/Target/Native/Select.vuna"
+# 477 "app/Vuna/Target/Native/Select.vuna"
 let rec v_peephole = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__403, dtb__404) -> (match dtb__404 with
   | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__403, Core.C_List_Nil))

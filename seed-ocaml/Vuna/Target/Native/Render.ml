@@ -1,8 +1,8 @@
 open Vuna_runtime
-# 25 "Vuna/Target/Native/Render.vuna"
+# 25 "app/Vuna/Target/Native/Render.vuna"
 let v_indent = (fun (line : string) -> ("  " ^ line))
 
-# 29 "Vuna/Target/Native/Render.vuna"
+# 29 "app/Vuna/Target/Native/Render.vuna"
 let v_reg32Text = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Reg_R15 -> "r15d"
   | Vuna_dTarget_dNative_dModel.C_Reg_R14 -> "r14d"
@@ -23,16 +23,16 @@ let v_reg32Text = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) -> (match mc0 w
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 47 "Vuna/Target/Native/Render.vuna"
+# 47 "app/Vuna/Target/Native/Render.vuna"
 let v_memText = (fun (base : Vuna_dTarget_dNative_dModel.t_Reg) (off : int) -> (if (off = 0) then (String.concat "" ["["; (Vuna_dTarget_dNative_dModel.v_regText base); "]"]) else (if (off < 0) then (String.concat "" ["["; (Vuna_dTarget_dNative_dModel.v_regText base); "-"; (string_of_int (0 - off)); "]"]) else (String.concat "" ["["; (Vuna_dTarget_dNative_dModel.v_regText base); "+"; (string_of_int off); "]"]))))
 
-# 56 "Vuna/Target/Native/Render.vuna"
+# 56 "app/Vuna/Target/Native/Render.vuna"
 let v_memXText = (fun (base : Vuna_dTarget_dNative_dModel.t_Reg) (idx : Vuna_dTarget_dNative_dModel.t_Reg) (off : int) -> (if (off = 0) then (String.concat "" ["["; (Vuna_dTarget_dNative_dModel.v_regText base); "+"; (Vuna_dTarget_dNative_dModel.v_regText idx); "]"]) else (if (off < 0) then (String.concat "" ["["; (Vuna_dTarget_dNative_dModel.v_regText base); "+"; (Vuna_dTarget_dNative_dModel.v_regText idx); "-"; (string_of_int (0 - off)); "]"]) else (String.concat "" ["["; (Vuna_dTarget_dNative_dModel.v_regText base); "+"; (Vuna_dTarget_dNative_dModel.v_regText idx); "+"; (string_of_int off); "]"]))))
 
-# 66 "Vuna/Target/Native/Render.vuna"
+# 66 "app/Vuna/Target/Native/Render.vuna"
 let v_dispText = (fun (off : int) -> (if (off = 0) then "" else (if (off < 0) then ("-" ^ (string_of_int (0 - off))) else ("+" ^ (string_of_int off)))))
 
-# 70 "Vuna/Target/Native/Render.vuna"
+# 70 "app/Vuna/Target/Native/Render.vuna"
 let v_renderOperand = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Operand) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpRip (dtb__0) -> (String.concat "" ["[rip + "; dtb__0; "]"])
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__1, dtb__2, dtb__3) -> (String.concat "" ["["; (Vuna_dTarget_dNative_dModel.v_regText dtb__1); "+"; (Vuna_dTarget_dNative_dModel.v_regText dtb__2); "*"; (string_of_int dtb__3); "]"])
@@ -43,7 +43,7 @@ let v_renderOperand = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Operand) -> (mat
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 78 "Vuna/Target/Native/Render.vuna"
+# 78 "app/Vuna/Target/Native/Render.vuna"
 let v_isMemOperand = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Operand) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__11, dtb__12, dtb__13) -> true
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMemX (dtb__14, dtb__15, dtb__16) -> true
@@ -51,13 +51,13 @@ let v_isMemOperand = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Operand) -> (matc
   | _ -> false
 ))
 
-# 84 "Vuna/Target/Native/Render.vuna"
+# 84 "app/Vuna/Target/Native/Render.vuna"
 let v_renderMov = (fun (dst : Vuna_dTarget_dNative_dModel.t_Operand) (src : Vuna_dTarget_dNative_dModel.t_Operand) -> (if (v_isMemOperand dst) then (String.concat "" ["mov qword ptr "; (v_renderOperand dst); ", "; (v_renderOperand src)]) else (String.concat "" ["mov "; (v_renderOperand dst); ", "; (v_renderOperand src)])))
 
-# 91 "Vuna/Target/Native/Render.vuna"
+# 91 "app/Vuna/Target/Native/Render.vuna"
 let v_isShiftOp = (fun (op : string) -> (if (if (op = "shl") then true else (op = "shr")) then true else (op = "sar")))
 
-# 94 "Vuna/Target/Native/Render.vuna"
+# 94 "app/Vuna/Target/Native/Render.vuna"
 let v_renderBinReg = (fun (mc0 : string) (mc1 : Vuna_dTarget_dNative_dModel.t_Reg) (mc2 : Vuna_dTarget_dNative_dModel.t_Operand) -> (match mc2 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__19) -> (match dtb__19 with
   | Vuna_dTarget_dNative_dModel.C_Reg_Rcx -> (if (v_isShiftOp mc0) then (String.concat "" [mc0; " "; (Vuna_dTarget_dNative_dModel.v_regText mc1); ", cl"]) else (String.concat "" [mc0; " "; (Vuna_dTarget_dNative_dModel.v_regText mc1); ", "; (v_renderOperand (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rcx)))]))
@@ -66,10 +66,10 @@ let v_renderBinReg = (fun (mc0 : string) (mc1 : Vuna_dTarget_dNative_dModel.t_Re
   | _ -> (String.concat "" [mc0; " "; (Vuna_dTarget_dNative_dModel.v_regText mc1); ", "; (v_renderOperand mc2)])
 ))
 
-# 102 "Vuna/Target/Native/Render.vuna"
+# 102 "app/Vuna/Target/Native/Render.vuna"
 let v_renderByteOp = (fun (op : Vuna_dTarget_dNative_dModel.t_Operand) -> ("byte ptr " ^ (v_renderOperand op)))
 
-# 105 "Vuna/Target/Native/Render.vuna"
+# 105 "app/Vuna/Target/Native/Render.vuna"
 let v_renderInstr = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_INop -> "nop"
   | Vuna_dTarget_dNative_dModel.C_Instr_IPop (dtb__20) -> ("pop " ^ (Vuna_dTarget_dNative_dModel.v_regText dtb__20))
@@ -137,77 +137,77 @@ let v_renderInstr = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match m
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 185 "Vuna/Target/Native/Render.vuna"
+# 185 "app/Vuna/Target/Native/Render.vuna"
 let v_padOct = (fun (c : int) -> (let a = (if 64 = 0 then failwith "division by zero" else c / 64) in (let b = ((if 8 = 0 then failwith "division by zero" else c / 8) - (a * 8)) in (let d = ((c - (a * 64)) - (b * 8)) in (String.concat "" [(string_of_int a); (string_of_int b); (string_of_int d)])))))
 
-# 180 "Vuna/Target/Native/Render.vuna"
+# 180 "app/Vuna/Target/Native/Render.vuna"
 let v_asmEscapeChar = (fun (mc0 : int) -> (if (mc0 = 34) then "\\\"" else (if (mc0 = 92) then "\\\\" else (if (if (mc0 >= 32) then (mc0 <= 126) else false) then (Core.dtp_pack (Core.C_List__x58__x58_ (mc0, Core.C_List_Nil))) else ("\\" ^ (v_padOct mc0))))))
 
-# 193 "Vuna/Target/Native/Render.vuna"
+# 193 "app/Vuna/Target/Native/Render.vuna"
 let v_asmString = (fun (s : string) -> (Core.dtp_pack ((B_dData_dList.v_concatMap (fun (c : int) -> (Core.dtp_unpack (v_asmEscapeChar c)))) (Core.dtp_unpack s))))
 
-# 196 "Vuna/Target/Native/Render.vuna"
+# 196 "app/Vuna/Target/Native/Render.vuna"
 let v_renderRodata = (fun (d : Vuna_dTarget_dNative_dModel.t_NativeRodata) -> (Core.C_List__x58__x58_ ((".globl " ^ (d).Vuna_dTarget_dNative_dModel.f_NativeRodata_nrLabel), (Core.C_List__x58__x58_ (((d).Vuna_dTarget_dNative_dModel.f_NativeRodata_nrLabel ^ ":"), (Core.C_List__x58__x58_ ((v_indent (String.concat "" [".ascii \""; (v_asmString (d).Vuna_dTarget_dNative_dModel.f_NativeRodata_nrText); "\""])), Core.C_List_Nil)))))))
 
-# 200 "Vuna/Target/Native/Render.vuna"
+# 200 "app/Vuna/Target/Native/Render.vuna"
 let v_renderStrLit = (fun (l : Vuna_dTarget_dNative_dModel.t_NativeStrLit) -> (Core.C_List__x58__x58_ (((l).Vuna_dTarget_dNative_dModel.f_NativeStrLit_nsLabel ^ ":"), (Core.C_List__x58__x58_ ((v_indent (".quad " ^ (string_of_int (String.length (l).Vuna_dTarget_dNative_dModel.f_NativeStrLit_nsText)))), (Core.C_List__x58__x58_ ((v_indent (String.concat "" [".ascii \""; (v_asmString (l).Vuna_dTarget_dNative_dModel.f_NativeStrLit_nsText); "\""])), Core.C_List_Nil)))))))
 
-# 209 "Vuna/Target/Native/Render.vuna"
+# 209 "app/Vuna/Target/Native/Render.vuna"
 let v_renderFloatLit = (fun (f : Vuna_dTarget_dNative_dModel.t_NativeFloatLit) -> (Core.C_List__x58__x58_ (".align 8", (Core.C_List__x58__x58_ (((f).Vuna_dTarget_dNative_dModel.f_NativeFloatLit_nflLabel ^ ":"), (Core.C_List__x58__x58_ ((v_indent (".double " ^ (f).Vuna_dTarget_dNative_dModel.f_NativeFloatLit_nflText)), Core.C_List_Nil)))))))
 
-# 212 "Vuna/Target/Native/Render.vuna"
+# 212 "app/Vuna/Target/Native/Render.vuna"
 let v_renderBss = (fun (b : Vuna_dTarget_dNative_dModel.t_NativeBss) -> (let alignLine = (if ((b).Vuna_dTarget_dNative_dModel.f_NativeBss_nbAlign > 0) then (Core.C_List__x58__x58_ ((".align " ^ (string_of_int (b).Vuna_dTarget_dNative_dModel.f_NativeBss_nbAlign)), Core.C_List_Nil)) else Core.C_List_Nil) in (let dataLine = (if ((b).Vuna_dTarget_dNative_dModel.f_NativeBss_nbSize > 0) then (Core.C_List__x58__x58_ ((v_indent (".zero " ^ (string_of_int (b).Vuna_dTarget_dNative_dModel.f_NativeBss_nbSize))), Core.C_List_Nil)) else Core.C_List_Nil) in ((B_dData_dList.v_append (Core.C_List__x58__x58_ ((".globl " ^ (b).Vuna_dTarget_dNative_dModel.f_NativeBss_nbLabel), Core.C_List_Nil))) ((B_dData_dList.v_append alignLine) ((B_dData_dList.v_append (Core.C_List__x58__x58_ (((b).Vuna_dTarget_dNative_dModel.f_NativeBss_nbLabel ^ ":"), Core.C_List_Nil))) dataLine))))))
 
-# 219 "Vuna/Target/Native/Render.vuna"
+# 219 "app/Vuna/Target/Native/Render.vuna"
 let v_renderClosure = (fun (c : Vuna_dTarget_dNative_dModel.t_NativeClosure) -> (Core.C_List__x58__x58_ ((".globl " ^ (c).Vuna_dTarget_dNative_dModel.f_NativeClosure_ncLabel), (Core.C_List__x58__x58_ (((c).Vuna_dTarget_dNative_dModel.f_NativeClosure_ncLabel ^ ":"), (Core.C_List__x58__x58_ ((v_indent (".quad " ^ (c).Vuna_dTarget_dNative_dModel.f_NativeClosure_ncCode)), (Core.C_List__x58__x58_ ((v_indent (".quad " ^ (string_of_int (c).Vuna_dTarget_dNative_dModel.f_NativeClosure_ncArity))), Core.C_List_Nil)))))))))
 
-# 229 "Vuna/Target/Native/Render.vuna"
+# 229 "app/Vuna/Target/Native/Render.vuna"
 let v_renderFunc = (fun (f : Vuna_dTarget_dNative_dModel.t_NativeFunc) -> ((B_dData_dList.v_append (Core.C_List__x58__x58_ ((".globl " ^ (f).Vuna_dTarget_dNative_dModel.f_NativeFunc_nfLabel), (Core.C_List__x58__x58_ (((f).Vuna_dTarget_dNative_dModel.f_NativeFunc_nfLabel ^ ":"), Core.C_List_Nil))))) ((B_dData_dList.v_map (fun (i : Vuna_dTarget_dNative_dModel.t_Instr) -> (v_indent (v_renderInstr i)))) (f).Vuna_dTarget_dNative_dModel.f_NativeFunc_nfBody)))
 
-# 237 "Vuna/Target/Native/Render.vuna"
+# 237 "app/Vuna/Target/Native/Render.vuna"
 let v_isEmpty = (fun mc0 -> (match mc0 with
   | Core.C_List_Nil -> true
   | _ -> false
 ))
 
-# 241 "Vuna/Target/Native/Render.vuna"
+# 241 "app/Vuna/Target/Native/Render.vuna"
 let rec v_memString = (fun (mc0 : string) (mc1 : string Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__124, dtb__125) -> (if (mc0 = dtb__124) then true else ((v_memString mc0) dtb__125))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 245 "Vuna/Target/Native/Render.vuna"
+# 245 "app/Vuna/Target/Native/Render.vuna"
 let v_moduleKeyOfFunc = (fun (f : Vuna_dTarget_dNative_dModel.t_NativeFunc) -> ((B_dData_dString.v_join ".") (f).Vuna_dTarget_dNative_dModel.f_NativeFunc_nfModule))
 
-# 248 "Vuna/Target/Native/Render.vuna"
+# 248 "app/Vuna/Target/Native/Render.vuna"
 let v_pushModuleKey = (fun (keys : string Core.t_List) (k : string) -> (if ((v_memString k) keys) then keys else ((B_dData_dList.v_append keys) (Core.C_List__x58__x58_ (k, Core.C_List_Nil)))))
 
-# 253 "Vuna/Target/Native/Render.vuna"
+# 253 "app/Vuna/Target/Native/Render.vuna"
 let v_moduleKeysOf = (fun (p : Vuna_dTarget_dNative_dModel.t_NativeProgram) -> (let withFuncs = (((B_dData_dList.v_foldl v_pushModuleKey) Core.C_List_Nil) ((B_dData_dList.v_map v_moduleKeyOfFunc) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npFuncs)) in (let withLits = (((B_dData_dList.v_foldl v_pushModuleKey) withFuncs) ((B_dData_dList.v_map (fun (q : (string Core.t_List, Vuna_dTarget_dNative_dModel.t_NativeStrLit Core.t_List) B_dData_dTuple.t_Tuple2) -> ((B_dData_dString.v_join ".") (B_dData_dTuple_dOps.v_firstOf (Obj.magic q))))) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleLits)) in (((B_dData_dList.v_foldl v_pushModuleKey) withLits) ((B_dData_dList.v_map (fun (q : (string Core.t_List, Vuna_dTarget_dNative_dModel.t_NativeFloatLit Core.t_List) B_dData_dTuple.t_Tuple2) -> ((B_dData_dString.v_join ".") (B_dData_dTuple_dOps.v_firstOf (Obj.magic q))))) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleFloats)))))
 
-# 260 "Vuna/Target/Native/Render.vuna"
+# 260 "app/Vuna/Target/Native/Render.vuna"
 let v_funcsOfKey = (fun key -> (B_dData_dList.v_filter (fun (f : Vuna_dTarget_dNative_dModel.t_NativeFunc) -> ((v_moduleKeyOfFunc f) = key))))
 
-# 263 "Vuna/Target/Native/Render.vuna"
+# 263 "app/Vuna/Target/Native/Render.vuna"
 let rec v_litsOfKey = (fun (mc0 : string) (mc1 : (string Core.t_List, Vuna_dTarget_dNative_dModel.t_NativeStrLit Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__126, dtb__127) -> (if (((B_dData_dString.v_join ".") (B_dData_dTuple_dOps.v_firstOf dtb__126)) = mc0) then (B_dData_dTuple_dOps.v_secondOf dtb__126) else ((v_litsOfKey mc0) dtb__127))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 267 "Vuna/Target/Native/Render.vuna"
+# 267 "app/Vuna/Target/Native/Render.vuna"
 let rec v_floatsOfKey = (fun (mc0 : string) (mc1 : (string Core.t_List, Vuna_dTarget_dNative_dModel.t_NativeFloatLit Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__128, dtb__129) -> (if (((B_dData_dString.v_join ".") (B_dData_dTuple_dOps.v_firstOf dtb__128)) = mc0) then (B_dData_dTuple_dOps.v_secondOf dtb__128) else ((v_floatsOfKey mc0) dtb__129))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 273 "Vuna/Target/Native/Render.vuna"
+# 273 "app/Vuna/Target/Native/Render.vuna"
 let v_fileOfKey = (fun (key : string) -> (((B_dData_dString.v_join "/") ((B_dData_dString.v_split ".") key)) ^ ".s"))
 
-# 276 "Vuna/Target/Native/Render.vuna"
+# 276 "app/Vuna/Target/Native/Render.vuna"
 let v_renderProgramFile = (fun (p : Vuna_dTarget_dNative_dModel.t_NativeProgram) (key : string) -> (let isRuntime = (key = "runtime") in (let funcs = ((v_funcsOfKey key) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npFuncs) in (let rodataLits = ((B_dData_dList.v_concatMap v_renderStrLit) ((v_litsOfKey key) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleLits)) in (let rodataFloats = ((B_dData_dList.v_concatMap v_renderFloatLit) ((v_floatsOfKey key) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleFloats)) in (let rodataConsts = (if isRuntime then ((B_dData_dList.v_concatMap v_renderRodata) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npRodata) else Core.C_List_Nil) in (let rodataClosures = (if isRuntime then ((B_dData_dList.v_concatMap v_renderClosure) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npClosures) else Core.C_List_Nil) in (let rodataPart = ((B_dData_dList.v_append rodataConsts) ((B_dData_dList.v_append rodataClosures) ((B_dData_dList.v_append rodataLits) rodataFloats))) in (let rodataSection = (if (v_isEmpty rodataPart) then Core.C_List_Nil else (Core.C_List__x58__x58_ (".section .rodata", rodataPart))) in (let bssPart = (if isRuntime then ((B_dData_dList.v_concatMap v_renderBss) (p).Vuna_dTarget_dNative_dModel.f_NativeProgram_npBss) else Core.C_List_Nil) in (let bssSection = (if (v_isEmpty bssPart) then Core.C_List_Nil else (Core.C_List__x58__x58_ (".section .bss", bssPart))) in (let textSection = (Core.C_List__x58__x58_ (".section .text", ((B_dData_dList.v_concatMap v_renderFunc) funcs))) in (let body = ((B_dData_dList.v_append (Core.C_List__x58__x58_ (".intel_syntax noprefix", Core.C_List_Nil))) ((B_dData_dList.v_append rodataSection) ((B_dData_dList.v_append bssSection) textSection))) in (((B_dData_dString.v_join "\n") ((B_dData_dList.v_append body) (Core.C_List__x58__x58_ (".section .note.GNU-stack,\"\",@progbits", Core.C_List_Nil)))) ^ "\n"))))))))))))))
 
-# 295 "Vuna/Target/Native/Render.vuna"
+# 295 "app/Vuna/Target/Native/Render.vuna"
 let v_renderFiles = (fun (p : Vuna_dTarget_dNative_dModel.t_NativeProgram) -> ((B_dData_dList.v_map (fun (k : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_fileOfKey k); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_renderProgramFile p) k) })) (v_moduleKeysOf p)))
