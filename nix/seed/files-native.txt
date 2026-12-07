@@ -74,6 +74,7 @@ Vunac/Core/NatView.s
 Vunac/Core/Term.s
 Vunac/Driver/BuiltinState.s
 Vunac/Driver/Cache.s
+Vunac/Driver/CliSupport.s
 Vunac/Driver/Compile.s
 Vunac/Driver/Compile/BuildMeta.s
 Vunac/Driver/Compile/IfaceStore.s
