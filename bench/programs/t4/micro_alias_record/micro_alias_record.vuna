@@ -1,4 +1,5 @@
 import Base
+
 -- 零成本单字段 newtype：构造 / 投影都不分配。
 -- 手写 OCaml 对照见 micro_alias_record.ml（两者都退化成 int）。
 newtype UserId = MkUserId Int

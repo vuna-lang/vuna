@@ -1,4 +1,5 @@
 import Base
+
 -- 宽 tag 分派：16 个 nullary 构造子，逐轮 next + code（跳转表 / 决策树）。
 -- 手写 OCaml 对照见 micro_variant_wide.ml（同形 variant）。
 data Tag : Type where

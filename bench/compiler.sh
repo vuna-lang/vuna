@@ -13,6 +13,7 @@
 # **范围（不可直接互比）**：
 #   check-all            workspace 全部包（`packages/cli/lib/Vuna/*` + packages/vunac、packages/base 闭包）+ 成员子进程并行
 #   check-compiler       仅 compiler 包（base 只是依赖）
+#   check-file           单文件冷 check（4 行入口；Core 走内嵌产物）
 #   check-warm           同 check-all，但缓存已预热
 #   build-all            workspace 全部包（packages/cli + packages/vunac + packages/base，串行；= check 全部 + codegen）
 #   build-compiler       仅 compiler 包（= check-compiler + codegen）
@@ -107,7 +108,7 @@ done
 
 case $RUNS in ''|*[!0-9]*|0) die "--runs must be a positive integer" ;; esac
 
-NAMES="check-all check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check"
+NAMES="check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check"
 if [ -n "$ONLY" ]; then
   for n in $ONLY; do
     case " $NAMES " in *" $n "*) ;; *) die "unknown benchmark: $n" ;; esac
@@ -132,6 +133,10 @@ run_once() {
     check-all)
       clear_store_cache
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+    check-file)
+      clear_store_cache
+      printf 'main : Int\nmain = 1 + 2\n' > "$WORK/cold.vuna"
+      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check "$WORK/cold.vuna" >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     check-compiler)
       clear_store_cache
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check packages/vunac >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;

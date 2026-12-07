@@ -1,4 +1,5 @@
 import Base
+
 -- 强制装箱的单字段 record：每轮构造一个新 Handle，和 micro_alias_record 对照。
 -- 手写 OCaml 对照见 micro_boxed_record.ml（单构造子 variant）。
 record Handle where

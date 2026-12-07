@@ -290,8 +290,9 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
   `1 + (2 + (… + x))` 与 N 个顶层闭包 `g0 … gN`——各 100/400/800 档，每档在 120 s 硬上限内
   完成、相邻档墙钟 ≤6×+5 s（线性 ≈2×）。这两类形状分别对应标量链回溯与跳转目标枚举的
   指数级退化，每档独立空 `VUNA_PKG_STATE`；
-- `context-budget`：入口文档字节数与单模块行数对 `checks/data/context.budget`（预算按实测 ×1.5
-  留余量；超过预算失败，达到 70% 只打印 `WARN`。`WARN` 在本机跑 check 时可见，nix 只在
+- `context-budget`：入口文档字节数与单模块行数对 `checks/data/context.budget`。入口文档按实测
+  ×1.5 留余量；单篇参考页与单模块上限按「可通读」区间固定，不随实测继续上浮（超过预算失败，
+  达到 70% 只打印 `WARN`。`WARN` 在本机跑 check 时可见，nix 只在
   失败时打印 builder 日志，所以 CI 成功时不显示）；
 - `vscode-ext`：提交的 `vscode/dist/extension.js` 与清单 / 语法文件的离线自检，不跑
   `npm install`。
