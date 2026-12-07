@@ -1,20 +1,29 @@
 {
   "schema": 1,
   "meta": {
-    "timestamp": "2026-11-21T03:17:50Z",
-    "git_head": "7ca9adbea44ec80de10268e8bc4272e5559d3f0d",
-    "git_dirty": true,
+    "timestamp": "2026-12-07T05:26:06Z",
+    "git_head": "7a8476f6a49f8ae97d65d97b88ba7ca78f7ed65f",
+    "git_dirty": false,
     "compiler": "vuna-compiler 0.1.0",
-    "compiler_sha256": "a0e1301a185d808fa5554053407bb2686532a2e5050a697a842128394b48d960",
+    "compiler_sha256": "ecb1d1aadfc12b8e1c1351b9bb74c9731a2cb2c7032736e855a32d4ee5251e99",
     "arch": "x86_64",
     "nproc": 16,
-    "loadavg": "4.94",
+    "loadavg": "1.96",
     "runs": 3,
-    "full": false
+    "full": true
   },
   "metrics": {
-    "size_bytes": 5261384,
-    "check_base_cold_ms": 2594,
-    "check_base_warm_ms": 27
+    "size_bytes": 5082672,
+    "check_base_cold_ms": 894,
+    "check_base_warm_ms": 280,
+    "check_compiler_cold_ms": 14196,
+    "check_compiler_warm_ms": 2456,
+    "check_growth_500_ms": 220,
+    "check_growth_1000_ms": 269,
+    "check_growth_2000_ms": 425,
+    "check_growth_4000_ms": 717,
+    "check_growth_live_bytes": 68213632,
+    "check_growth_full_gcs": 4,
+    "check_growth_minor_gcs": 32
   }
 }
