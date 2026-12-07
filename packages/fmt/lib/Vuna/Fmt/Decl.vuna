@@ -496,6 +496,47 @@ renderNamespaceReexport (XNamespace target alias _) =
     Nothing => "export module ${target}"
 renderNamespaceReexport _ = ""
 
+-- | 内部：import 的 alias 文本（无 alias 用空串）。
+importAliasText : Import -> String
+importAliasText imp =
+  case imp.importAlias of
+    Just name => name
+    Nothing => ""
+
+-- | 内部：import 的身份键（模块名 + alias + 是否 qualified）。
+importKey : Import -> String
+importKey imp =
+  "${imp.importName}|${importAliasText imp}|${if imp.importIsQualified then "q" else "p"}"
+
+-- | 内部：同一模块的 `import` + `export import` 是同一个导入（`export import` 替换普通
+-- import），只保留首次出现；否则两条都会挂上同一组重导出项。
+dedupeImports : List Import -> List Import
+dedupeImports imports = dedupeImportsGo [] imports
+
+dedupeImportsGo : List String -> List Import -> List Import
+dedupeImportsGo seen [] = []
+dedupeImportsGo seen (imp :: rest) =
+  let
+    key = importKey imp
+  in if memName key seen then
+    dedupeImportsGo seen rest
+  else
+    imp :: dedupeImportsGo (key :: seen) rest
+
+-- | 内部：同一模块被重复重导出时按渲染文本去重（保持首次出现顺序）。
+dedupeReexportItems : String -> List ExportItem -> List ExportItem
+dedupeReexportItems prefix items = dedupeReexportItemsGo prefix [] items
+
+dedupeReexportItemsGo : String -> List String -> List ExportItem -> List ExportItem
+dedupeReexportItemsGo _ _ [] = []
+dedupeReexportItemsGo prefix seen (item :: rest) =
+  let
+    key = renderSelectiveItem prefix item
+  in if memName key seen then
+    dedupeReexportItemsGo prefix seen rest
+  else
+    item :: dedupeReexportItemsGo prefix (key :: seen) rest
+
 -- | 内部：import section；带重导出项的 import 渲染成 `export import` 行，
 -- `export module` 行单独追加在 import 之后。
 renderImportLines : FmtCtx -> Maybe ModDecl -> List Import -> Doc
@@ -504,10 +545,10 @@ renderImportLines at hdr imports =
     importDocs =
       map (
           \imp =>
-            case itemsForImport imp (headerReexports hdr) of
+            case dedupeReexportItems (importPrefixText imp) (itemsForImport imp (headerReexports hdr)) of
               [] => renderImportLine at imp
               items => attachAtTop at imp.importRef (text (renderReexportLine imp items))
-        ) imports
+        ) (dedupeImports imports)
     nsDocs =
       map
         (\item => attachAtTop at (exportItemRef item) (text (renderNamespaceReexport item)))

@@ -33,7 +33,6 @@ import Vuna.Compiler.Loader.Resolve
 import Vuna.Compiler.Loader.Selectors
 import Vuna.Compiler.Builtin
 import Vuna.Compiler.Base.Intrinsics
-import Vuna.Compiler.Base.CompilerObs
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
