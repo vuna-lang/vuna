@@ -1216,6 +1216,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_ensureDirPathFuel:
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-128], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -5614,6 +5615,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_dedupClosureModsGo:
   mov rbp, rsp
   sub rsp, 192
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-192], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L240:
@@ -7062,6 +7064,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_probePairs:
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-112], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -7160,6 +7163,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_findDepPackage:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L312:
@@ -10704,6 +10708,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_readStates:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-16], rdi
   .L475:
   mov rax, [rbp-16]
@@ -10784,6 +10789,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_fromDirty:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L484:
@@ -10966,6 +10972,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_dirtyFix:
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-112], 0
+  mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -15298,6 +15306,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_ifaceSelfCheckGo:
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-144], 0
+  mov qword ptr [rbp-120], 0
   mov qword ptr [rbp-16], rdi
   .L697:
   mov rax, [rbp-16]
@@ -24838,6 +24848,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_checkPackageAt:
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-144], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -25269,6 +25280,9 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_depIfacesOfWithAt:
   mov rbp, rsp
   sub rsp, 208
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-208], 0
+  mov qword ptr [rbp-168], 0
+  mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -25892,6 +25906,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_buildDepEffAt:
   mov rbp, rsp
   sub rsp, 224
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-224], 0
+  mov qword ptr [rbp-176], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -27017,6 +27033,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_goPkgsAt:
   mov rbp, rsp
   sub rsp, 288
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-288], 0
+  mov qword ptr [rbp-272], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -27229,6 +27247,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_depIfacePairsEffAt:
   mov rbp, rsp
   sub rsp, 176
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-176], 0
+  mov qword ptr [rbp-168], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -29370,6 +29390,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_summaryCheckPartsAt:
   mov rbp, rsp
   sub rsp, 192
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-192], 0
+  mov qword ptr [rbp-152], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -30597,6 +30619,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_auditCheckAt:
   mov rbp, rsp
   sub rsp, 272
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-240], 0
+  mov qword ptr [rbp-160], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx

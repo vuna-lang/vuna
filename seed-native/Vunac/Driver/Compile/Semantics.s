@@ -277,6 +277,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov rbp, rsp
   sub rsp, 256
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L16:
@@ -445,6 +446,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_allNamesIn:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L23:

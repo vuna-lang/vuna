@@ -1466,6 +1466,11 @@ vuna_gv_Base_x46_Data_x46_List_x46_map:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Base_x46_Data_x46_List_x46_map
+.globl vuna_gv_Base_x46_Data_x46_List_x46_filter
+vuna_gv_Base_x46_Data_x46_List_x46_filter:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Base_x46_Data_x46_List_x46_filter
 .globl vuna_Base_x46_Data_x46_List_x46_foldl_x36_s1
 vuna_Base_x46_Data_x46_List_x46_foldl_x36_s1:
   push rbp

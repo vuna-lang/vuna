@@ -68,6 +68,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_fieldNameAt:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-80], 0
+  mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-16], rdi
   mov rbx, rsi
   .L3:
@@ -386,6 +388,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_dtDefsUsedNames:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-80], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -533,6 +536,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Warn_x46_warnUnusedDefsTbl:
   mov rbp, rsp
   sub rsp, 272
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-144], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx

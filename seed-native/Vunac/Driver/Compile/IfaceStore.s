@@ -4969,6 +4969,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_IfaceStore_x46_writeStates:
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-160], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
