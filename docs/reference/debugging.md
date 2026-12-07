@@ -8,7 +8,7 @@ REPL `:type`）。语言语义见 [language.md](language.md)，文本日志规�
 ## 1. 编译期诊断：源码片段
 
 `vuna check` / `compile` / `build` 的错误在原有
-`<file>:<line>:<col>: [CODE] <消息>` 之后追加源码片段（结构化渲染：`Vuna.Compiler.Base.Diagnostic.Render`
+`<file>:<line>:<col>: [CODE] <消息>` 之后追加源码片段（结构化渲染：`Vunac.Base.Diagnostic.Render`
 的 `renderShortSnippetEff` / `renderHuman`，从 label 的 span 取位置，不再反解析消息文本）；
 列按 UTF-8 码点换算成显示列（CJK / tab 不再错位）：
 
@@ -102,7 +102,7 @@ vuna: runtime error: division by zero
 
 `DebugShow` 在 `Base.Class.Show` 里声明，并有一个 blanket instance `Show a => DebugShow a`，
 所以**所有 `Show` 实例自动获得 `debugShow`**；需要不同调试格式的类型可另写实例。
-`dbgShow` 本身在 `Base.Log`（它引用文本日志 runtime，不属于 `Vuna.Core`；可经 `Base`
+`dbgShow` 本身在 `Base.Log`（它引用文本日志 runtime，不属于 `Core`；可经 `Base`
 门面或显式 `import Base.Log` 使用）。
 
 ```console
@@ -136,7 +136,7 @@ vuna: runtime error: assertion failed: broken invariant
 
 ## 4. 相关原语
 
-`Vuna.Compiler.Base.Intrinsics` 的调试/诊断内建（真源在 Intrinsics，语义见
+`Vunac.Base.Intrinsics` 的调试/诊断内建（真源在 Intrinsics，语义见
 [primitives.md](primitives.md) §7）：
 
 - `assert` / `todo`：§3 的语言级调试构造（由 `Loader.Resolve` 在 release 构建拒绝）；
@@ -152,7 +152,7 @@ vuna: runtime error: assertion failed: broken invariant
 编译器的性能/诊断探针分两层：
 
 - **`log! "debug"`**：单条文本日志行（`VUNA_LOG=debug`，见 [logging.md](logging.md)）；
-- **观测 span / 计数**（`Vuna.Compiler.Base.CompilerObs` 的 `obsCheck` / `obsDefCheck` / `obsMarkEff`）：
+- **观测 span / 计数**（`Vunac.Base.CompilerObs` 的 `obsCheck` / `obsDefCheck` / `obsMarkEff`）：
   结构化事件（`VUNA_OBS>=1`），阶段跨度与逐定义跨度见
   [observability.md](observability.md) §3.3 词汇表。两者独立开关，可以只开其一。
 

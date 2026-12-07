@@ -153,7 +153,7 @@ exit: 0
 out-contains: degraded
 
 # 工具链自采样：`vuna` 自己也是被观测程序（`VUNA_OBS_SAMPLE` 驱动 Main 的
-# sampleStart/Stop）。`check` 的真实工作在 `vuna-compiler` 子进程里，`--out` 必须把
+# sampleStart/Stop）。`check` 的真实工作在 `vunac` 子进程里，`--out` 必须把
 # 整棵进程树的 trace 合并成一份（不是最后 flush 的进程覆盖）；顺带验证 reservoir
 # 把抽样前总数写进 `vuna.counter.sample.mem`。
 # 探针用现生成的 8000 定义包（无依赖）：抽样量与编译器自身分配无关，稳定高于

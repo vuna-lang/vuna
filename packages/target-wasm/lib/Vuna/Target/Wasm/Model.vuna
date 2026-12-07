@@ -1,5 +1,6 @@
 module Vuna.Target.Wasm.Model where
 
+import Base
 -- Vuna.Target.Wasm.Model：wasm 后端的 WAT 模块数据模型。
 --
 -- 产物只有 WAT（D16）；`.wasm` 由 `wasm-tools parse` 汇编，再由 `wasm-opt`（binaryen）优化。

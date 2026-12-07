@@ -4,9 +4,9 @@
 name = "vuna-web-cli"
 
 [dependencies]
-vuna-compiler-base = "../compiler-base"
+vunac-base = "../compiler-base"
 vuna-base = "../base"
-vuna-compiler = "../compiler"
+vunac = "../vunac"
 vuna-web = "../web"
 
 [export]

@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Inline where
 
+import Base
 -- 已知小函数的调用点内联：特化把函数值形参换成了直调，但直调仍是一次 `call`；
 -- 这里把「体足够小、非递归、实参可重复求值」的顶层函数直接代进调用点，连调用都省掉。
 --
@@ -32,14 +33,14 @@ import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.TailMark as Tail
-import Vuna.Compiler.Base.CompilerObs as Obs
+import Vunac.Base.CompilerObs as Obs
 
 -- | 单次内联允许的体节点数（只收直线小函数）。
 inlineSize : Int
 inlineSize = 16
 
 -- | 单遍内联次数上限（防止代码膨胀）。按定义顺序取前 `inlineBudget` 个调用点；管线跑两遍。
---   实测 400–1000 之间是平台（`check packages/compiler` 的退休指令数差 <0.15%），
+--   实测 400–1000 之间是平台（`check packages/vunac` 的退休指令数差 <0.15%），
 --   600 最低且 `.text` 比 800 小，见 performance-hotspots.md §2.4。
 inlineBudget : Int
 inlineBudget = 600

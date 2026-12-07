@@ -1,6 +1,7 @@
 -- | `vuna-repl` 的命令表（插件 `vuna-repl` 的 describe 面）。
 module Vuna.Repl.Spec where
 
+import Base
 import Vuna.Plugin.Command
 
 -- | 本插件的命令与 flag。

@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Traversable 的 mapM（双参数 class：t 与 Applicative 的 f）。
 import Base.Class.Monad as Monad
 import Base.Class.Eq as Eq

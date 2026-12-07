@@ -5,6 +5,7 @@
 -- 让快照可以入库。
 module Test.Expect where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

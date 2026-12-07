@@ -1,3 +1,4 @@
+import Base
 -- stdlib：泛型 HashMap 的 Int 键路径（0 / 负数 / 相邻值 / min_int）。
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List

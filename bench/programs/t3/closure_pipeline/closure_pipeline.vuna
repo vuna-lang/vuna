@@ -1,3 +1,4 @@
+import Base
 -- 闭包表派发：一组部分应用闭包（List (Int -> Int)）逐轮 fold；fold 的 lambda
 -- 把每个 op 当动态 head 应用（rt_apply），列表元素是启动时构造的部分应用 shim。
 -- 一次 op 是一次表内闭包应用；手写 OCaml 对照见 closure_pipeline.ml（同算法）。

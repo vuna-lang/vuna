@@ -44,7 +44,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envGetEnv:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Core_x46_sendCoreId
+  jmp vuna_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Env_x46_envGetCwd
 vuna_Base_x46_Effect_x46_Env_x46_envGetCwd:
   push rbp
@@ -75,7 +75,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envGetCwd:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Core_x46_sendCoreId
+  jmp vuna_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Env_x46_envExecPath
 vuna_Base_x46_Effect_x46_Env_x46_envExecPath:
   push rbp
@@ -106,7 +106,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envExecPath:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Core_x46_sendCoreId
+  jmp vuna_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Env_x46_envRealPath
 vuna_Base_x46_Effect_x46_Env_x46_envRealPath:
   push rbp
@@ -144,7 +144,7 @@ vuna_Base_x46_Effect_x46_Env_x46_envRealPath:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Core_x46_sendCoreId
+  jmp vuna_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam9
 vuna_Base_x46_Effect_x46_Env_x46_envOpHIOHost_lam9:
   push rbp
@@ -1699,7 +1699,7 @@ vuna_Base_x46_Effect_x46_Env_x46_handleEnvHostHost:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-72]
-  call vuna_Vuna_x46_Core_x46_handleCoreAtId
+  call vuna_Core_x46_handleCoreAtId
   add rsp, 16
   mov rsp, rbp
   pop rbp

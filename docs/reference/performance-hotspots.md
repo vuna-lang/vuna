@@ -47,7 +47,7 @@ HashMap.fromList / insert / insertAll / lookup / member / toList / size / ofName
 
 ## 2. 仍然存在的热点
 
-冷 `check packages/compiler` ~10 s（修后）的阶段构成（`VUNA_LOG=debug` 时间戳相减，单次采样）：
+冷 `check packages/vunac` ~10 s（修后）的阶段构成（`VUNA_LOG=debug` 时间戳相减，单次采样）：
 load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-done` → `bodies-done`）
 **~4.6 s** → 实例体/终止性 **~0.4 s** → codegen 检查 + iface 影子写 **~3.2 s**
 （其中 compute 1.09 s + write 0.48 s，单遍 `iface-write=118/118`）。
@@ -57,18 +57,18 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    同包干净模块（`cmAddr` 上已有接口）现在记录原样复用、只编码脏模块：单模块增量
    `compute` 410 → 53 ms、`write` 366 → 26 ms（68 个模块里 67 个干净）。自举 / CI 的每级
    一次性对象库里接口写完之后不会再被读，`VUNA_IFACE_WRITE=0` 直接跳过：冷
-   `pack --no-compile packages/compiler` user 4.49–4.54 s → 3.70–3.74 s。接口哈希的
+   `pack --no-compile packages/vunac` user 4.49–4.54 s → 3.70–3.74 s。接口哈希的
    「排序规范化」已改为混合归并（O(d log d)），单模块数千项时不再二次退化
    （[performance.md](performance.md) §5.2 的 8000 档 3116 → 1067 ms）。
 
    `cpOfModule` 过去每模块重建一次整程序实参 rig 表（`argRigsOfProgram`：整包 globals
    `HashMap.fromList`），O(#模块 × #globals)。现在由 `stateOfPackage` 整包建一次传入：
-   冷 `check packages/compiler` 的 `cpOfModule` 分配 **216.0M → 15.9M words**（581 → 69 ms），
+   冷 `check packages/vunac` 的 `cpOfModule` 分配 **216.0M → 15.9M words**（581 → 69 ms），
    整轮分配 **11.36 GB → 9.79 GB（−13.8%）**、minor GC **1507 → 1316**。同一轮里
    iface 哈希编码 37.4M words、模块载荷编码 35.0M words——编码不是这条路径的大头。
-2. **load/parse 前缀 ~4.0 s（冷 store，含 iface 摘要读取）**：`check packages/compiler` 的闭包要
+2. **load/parse 前缀 ~4.0 s（冷 store，含 iface 摘要读取）**：`check packages/vunac` 的闭包要
    加载 301 个模块（base + compiler）；冷 TMPDIR 还含 lex 载荷写。前端本身（lex + 语法分析）
-   在 `VUNA_OBS=1` 下可单独归因：冷 `check packages/compiler` = `vuna.parse.lex` 301 次 /
+   在 `VUNA_OBS=1` 下可单独归因：冷 `check packages/vunac` = `vuna.parse.lex` 301 次 /
    ~**0.54 s** + `vuna.parse.syntax` 301 次 / ~**0.86 s**；闭包扫描的 217 个模块只走
    `vuna.parse.header`（~**25 ms**，见 [performance.md](performance.md) §6.1）。剩下的前缀耗时
    在 iface 摘要、地址计算与 flatten，不在词法/语法。
@@ -83,12 +83,12 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    数据族判定走 `LwEnv.lwDataTbl`（按名 O(1)），不再对全部运行时族线性扫（采样为
    ~52 万次判定：`renderTyGlobal` 37 万、`annotHeadTy` 5.6 万、`annotCalleeTy` 4.6 万、
    `annotGlobalTy` 2 万、字段渲染 2.1 万；lowering 588 → 514 ms）。   同机 A/B（空 store、同窗口交替，取最小，基线 = 本轮改动前的主干二进制）：
-   冷 `pack --no-compile packages/compiler` user **4.49–4.54 s → 3.70–3.74 s**（含
+   冷 `pack --no-compile packages/vunac` user **4.49–4.54 s → 3.70–3.74 s**（含
    `VUNA_IFACE_WRITE=0`）；接口缓存开启的单模块增量构建 user **4.27–4.36 s → 3.88–3.93 s**
    （接口 compute/write 见第 1 条）。`groupRuntimeDefs` 已表化，`dtDefLocTable` 的右嵌套
    `++` 已改 `strConcatMany`。
 5. **终止性 ~0.3 s（冷 build）**：`anyOwn` 的 O(n²) 已修；剩余是逐组 measure/SCT 与
-   usage/callGraph 的真实工作。冷 `check packages/compiler` 的 `VUNA_OBS=1` 读数：
+   usage/callGraph 的真实工作。冷 `check packages/vunac` 的 `VUNA_OBS=1` 读数：
    `vuna.term`（两处调用）共 ~0.92 s，其中 `vuna.term.sct` 52 次共 ~15 ms、单次最大
    1.6 ms；SCT 规模上界：SCC ≤ 8 个函数、站点 ≤ 37、初始图 ≤ 19、闭包后图 ≤ 196/对、
    闭包轮数 ≤ 3。512 图 / 240 轮的上限离触发很远，表结构重写的上限收益 ~15 ms，不做；
@@ -96,7 +96,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 6. **`genGroups`**：OCaml 文本生成，没有一眼可去的 O(n²)；codegen 并行的**逐单元可并
    部分只有 ~7–8%**，fork+序列化 DtProgram 的净收益 ~6–7%（不划算，不做；
    `build.sh` 的层内并行已覆盖链接侧）。
-7. **分配（累计量，不是内存占用）**：冷 `check packages/compiler` 单进程 `minor_words`
+7. **分配（累计量，不是内存占用）**：冷 `check packages/vunac` 单进程 `minor_words`
    **1.17e9 words（×8 B ≈ 9.3 GB 累计分配）**、`major_words`（晋升）74M words（590 MB）、
    `top_heap_words`（堆高水位）37M words（294 MB）、maxRSS 437 MB；同一次 check 精化
    7157 个定义 ⇒ **每定义 163k words ≈ 1.3 MB**（其中 `vuna.def.elab` span 自身均值
@@ -107,12 +107,12 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    最大单项是 `vuna.elab.term.body`（逐表达式正文检查）1.5 GB——term 重写（`conv`/
    `force`/`quote`/`applySpine`）是分配的大头之一，但**不是九成**；分配份额 ≠ 墙钟份额
    （词法分配多但快，term 重写在判等逻辑本身）。
-   计数（level 3、冷 `check packages/compiler`）：`eval` 1.59e6、`conv` 1.8e5（失配 3.2e4，
+   计数（level 3、冷 `check packages/vunac`）：`eval` 1.59e6、`conv` 1.8e5（失配 3.2e4，
    18%）、`meta.zonk` 7.5e3、**delta 展开 1.4e4（≈`eval` 的 1%）**。⇒ 按定义缓存 delta
    求值的上限就是这 1%，与既有 A/B 的 −2~3% 一致。
    **三个 1.x e9 不同口径**：本节 1.1–1.2e9 是单包单进程；第 11 条的 1.63e9 是 `check .`
    全树；cli 成员的 1.55e9 是子进程合计。复现：
-   `VN_PERF_STATS=1 VUNA_PKG_STATE=$(mktemp -d) ./result/bin/vuna check packages/compiler`
+   `VN_PERF_STATS=1 VUNA_PKG_STATE=$(mktemp -d) ./result/bin/vuna check packages/vunac`
    （结束在 stderr 打 `VN_PERF minor_words=… major_words=… minor_collections=… top_heap_words=…
    allocated_words=…`）。**分辨率**：`minor_words` 只在 minor GC 边界推进，分辨率为
    minor heap（16M words ≈ 整跑的 1.4%），小于它的改动在这行上看不出来；跨轮比较小改动
@@ -126,7 +126,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
    O(n²)、写接口的包接口双读、build 的重复闭包扫描**；`Elab.Usage` 全程序扫描（实测
    10–13 ms）、实例体/方法子句查找（13.5 ms）、`refsOfDef`（12–16 ms）、签名 banned 集、
    ctor/解表索引、`unsolvedFrom` 全解表扫描、iface 子哈希共享
-   （`defs` / `decls` 不再各编码一遍：冷 `check packages/compiler` 分配
+   （`defs` / `decls` 不再各编码一遍：冷 `check packages/vunac` 分配
    **1.187e9 → 1.131e9 words（−4.7%）**、CPU **4.76 s → 4.52 s（−5.2%）**）。
 
    build 的重复闭包扫描已合并：`Driver.Compile.SplitInputs`（`splitInputsOf`）把闭包 /
@@ -170,7 +170,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 
 9. **导出面落在入口闭包外（已修，同一类的第二个实例）**：`Driver.IrDump` / `Ir.Render` 被列进
    compiler 的 `[export]`，但入口 `app/Main.vuna` 没 import ⇒ `iface-skip partial`（covered=118/120）
-   ⇒ 每轮补一遍 lib check、包接口写不出去（依赖方只能回退全量）。冷 `check packages/compiler`
+   ⇒ 每轮补一遍 lib check、包接口写不出去（依赖方只能回退全量）。冷 `check packages/vunac`
    **19.8 s → 10.8 s（-45%）**、`collectSigs-done` 2 → 1、`iface-write=118/118`；冷 `check .`
    CPU **55.3 s → 39.3 s**（wall 22.8 s → 16.5 s）。处置：两个模块搬进 cli 包
    （`Vuna.Dev.Ir.Dump` / `Vuna.Dev.Ir.Render`，seed 不变），门禁 `checks.vuna-single-pass`；
@@ -185,7 +185,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     代价是 wall 走依赖关键路径（base → compiler → cli），换来的是不重复精化；同一 store
     的第二遍也因此从 6.1 s 降到 0.23 s（**两段收敛**，见 [performance.md](performance.md) §1）。成员依赖来自
     `Package.packageDependencies`（`checkMembersByLevel`）。
-11. **字符串当字符表 + 名字重复解析（已修两轮）**：冷 `check packages/compiler` 用工具链自采样
+11. **字符串当字符表 + 名字重复解析（已修两轮）**：冷 `check packages/vunac` 用工具链自采样
     （`VUNA_OBS=3 VUNA_OBS_SAMPLE=cpu VUNA_OBS_INTERVAL=2000`，取 `args.stack[1]`）归因，
     当时 5383 个样本里 **string↔`List Int` 20.9% + 容器/List 15.6%**：`strUnpack` 把整串摊成
     cons cell，`splitOnDot`/`lastSeg`/`startsWith` 每次调用各摊一遍；`openModuleNames` 逐层
@@ -199,23 +199,23 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     - `Base.Encoding` 的**解码侧**不再逐字节装箱：十进制扫描（`decNumStop`、
       `Canonical.Ast.decListDigits`、`Diagnostic.Codec.readCount`）改用 `(String, Int)` 偏移，只在
       终点构造一次 `Cur`；`curChar` 返回 `Int`（越界 -1）而不是 `Maybe Int`，去掉每个原子的
-      `Just`。暖 store `check packages/compiler`：累计分配 **2.63 → 2.27 GB（-14%）**、
+      `Just`。暖 store `check packages/vunac`：累计分配 **2.63 → 2.27 GB（-14%）**、
       `minor_words` **269M → 224M words（-17%）**、minor GC **420 → 379**；冷 store
       **12.34 → 12.16 GB（-1.5%）**（冷路径的大头在精化，解码占比小）。墙钟受同机其它负载
       影响，本轮未取到可判定的差值。
     - `Base.Hash` 的 SHA-256 压缩去掉每块 64 字消息表与 `(w, k)` pair 列表：4 组 16 轮
       直接吃 `expand16` 的三组结果与 `shaK0..shaK3`，`chunkWords` 顺扫 4 字节、
-      `zipAdd` 显式解构 8 字。暖 store `check packages/compiler`：累计分配
+      `zipAdd` 显式解构 8 字。暖 store `check packages/vunac`：累计分配
       **2.89 → 2.61 GB（-10%）**、`minor_words` **301M → 265M words（-12%）**、
       minor GC **435 → 406**；摘要逐位不变（`compiler/typed` 的 Hash golden）。
     - `Driver.Dt.Warn` 的未使用定义扫描不再用 `concatMap` + 嵌套 `append`：引用名走
       尾递归累加器，全局名与记录投影在 `foldTermPlain` 的同一次遍历里 cons 到累加器；
       `foldTermPlain` 改成直接结构递归，不再为每个节点建子项列表。
-      暖 store `check packages/compiler`：累计分配 **2.62 → 2.51 GB（-4.1%）**、
+      暖 store `check packages/vunac`：累计分配 **2.62 → 2.51 GB（-4.1%）**、
       `minor_words` **266M → 253M words（-5.0%）**、minor GC **406 → 394**。
     - SHA-256 的轮函数改用**固定旋转量**的 `rotrC x n (32-n)`：`rotr32` 每次调用都要
       做 `n / 32` 取模与动态 `1 << m`，在每次哈希的 64 轮 / 48 次扩展里被放大。
-      暖 store `check packages/compiler`：累计分配 **2.51 → 2.13 GB（-15%）**、
+      暖 store `check packages/vunac`：累计分配 **2.51 → 2.13 GB（-15%）**、
       `minor_words` **253M → 206M words（-19%）**、minor GC **394 → 377**；摘要 golden 不变。
     读数（同机、空 store、3 轮、user）：**10.0 s → 7.1 s（-29%）**；冷 `check .` **20.5 s →
     15.1 s（-26%）**；`minor_words` **6.42e9 → 1.63e9（-75%，51 GB → 13 GB）**
@@ -226,7 +226,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     `exportIndexOfModule`+`resolveModuleName` 7.7%（每次查导出现在都重解析模块名，没有按名字的
     解析缓存）、`Lowering.TypeRender.renderTyGlobal` 3.0%、`Core.Eval.quote` 2.6%。
     后续那次把编码原子、`joinDots`、`mangle`/`ctorCanonical` 的名字比较都改成零分配形式，
-    冷 `check packages/compiler` **7.10 s → 7.02 s（噪声级）**：剩下的 `String.concat` 已经不是
+    冷 `check packages/vunac` **7.10 s → 7.02 s（噪声级）**：剩下的 `String.concat` 已经不是
     逐节点拼接，而是**每个哈希输入那一次** `strConcatMany`（整包载荷 ~MB 级），要再降必须把
     `contentAddress`/`sha256` 改成对分片流增量计算（`sha256OfParts`，纯 vuna、摘要不变可对拍），
     名字解析则仍需要一张按名字的表。
@@ -241,7 +241,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       `declGlobalNames` 还重复跑 `declRefNames`。改为直接折叠进 `HashMap String Bool`，
       import 使用判定不再 `map exportTargetOf` 建中间列表。`vuna.resolve.warn.names`
       **43.80M → 35.56M words（−18.8%）**。
-    冷 `check packages/compiler`（stage1，空 store）合计 **allocated_words 7.828 →
+    冷 `check packages/vunac`（stage1，空 store）合计 **allocated_words 7.828 →
     7.539 GB（−3.7%）**、minor GC **1117 → 1083**；同窗口墙钟 ~4.0 → ~3.8 s。
     `91_duplicate_instance` / `95_overlapping_instance` 诊断逐字不变。
 
@@ -253,7 +253,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     - `Frontend.Name.splitGlobalKey` 从 `strUnpack` + `take/drop/strPack` 改成
       `strAt` 反向扫 + `strSubstring`；`holeNamed` / `isLowerName` 只看首字符，
       不再摊整串。`vuna.elab.term.body` **208.09M → 203.51M words（−2.2%）**。
-    冷 `check packages/compiler`（stage1，空 store）合计 **allocated_words 7.537 →
+    冷 `check packages/vunac`（stage1，空 store）合计 **allocated_words 7.537 →
     7.265 GB（−3.6%）**、minor GC **1083 → 1048**。
 
 14. **构造子族查找不再走 `Maybe` 等式字典（gh#727，已修）**：`ctorFamily` /
@@ -262,7 +262,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
     分配方法闭包；干净采样（`VUNA_OBS=1` + `VUNA_OBS_SAMPLE=mem`）里
     `ctorFamily`/`entryMatches` 占 **6.5% 分配事件**，叶子全是 `Maybe.Eq`。
     改成 Bool 扫描 `hasCtorName` + 单匹配直接扫（0 / 1 / ≥2 语义不变），不再分配
-    中间列表。冷 `check packages/compiler`：**allocated_words 7.280 → 6.813 GB
+    中间列表。冷 `check packages/vunac`：**allocated_words 7.280 → 6.813 GB
     （−6.4%）**、minor GC **1050 → 994**。
 
 15. **元变量深度段表与运行时分区复用（P1.5，已修）**：两处逐项建表。
@@ -276,7 +276,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       `partitionRuntimeDefs` 一次。运行时名字集随 `LwEnv.lwRuntimeTbl` 保存，后续按
       名字过滤；`checkRecursiveValueGuard` 直接用 `env.lwDefTbl`，不再
       `defTblOf runtime`。
-    冷 `check packages/compiler`（seed 构建 stage1，同机两次取中位）：
+    冷 `check packages/vunac`（seed 构建 stage1，同机两次取中位）：
     **allocated_words 8.795 → 8.609 GB（−2.14%）**、`minor_words`
     **1033.7M → 1010.0M**、minor GC **1180 → 1159**、`top_heap_words`
     **38.07M → 33.91M words（−10.9%）**。其中段表一刀 −1.76%，分区复用一刀
@@ -293,7 +293,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       行注释的扫描只推进 `offset`，不再逐字符构造 `Chars`，结束时一次补列
       （token 体不含换行，行号不变）。`LexerBudget` 新增
       `positions-match-offsets`，用独立的 offset 回算校验每个 token 的 line/col。
-    冷 `check packages/compiler`（seed 构建 stage1，同机两次取中位）：
+    冷 `check packages/vunac`（seed 构建 stage1，同机两次取中位）：
 
     | 版本 | allocated_words | minor_words | minor GC | top_heap_words |
     | --- | ---: | ---: | ---: | ---: |
@@ -311,7 +311,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
       `modulePrefixOf` / `ctorRelFamily` / `classMethodGlobal` 换成 `prefixOfName`；
       导出/记录目标用 `containsDot` + `prefixOfName` + `lastSeg`，`Flatten` / `Resolve`
       里同一表达式内的重复 `splitOnDot` 提成一次；`isEntryModulePath` 用 `endsWith`。
-    冷 `check packages/compiler`（seed 构建 stage1，同机两次取中位）：
+    冷 `check packages/vunac`（seed 构建 stage1，同机两次取中位）：
 
     | 版本 | allocated_words | minor_words | minor GC | top_heap_words |
     | --- | ---: | ---: | ---: | ---: |
@@ -335,7 +335,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 
 读数（16 核、空 store、与「处置前源码」构建的编译器同窗口交替、各 8 次最小）：
 
-| | 冷 `check packages/compiler` 墙钟 | user | 热 `check packages/compiler` |
+| | 冷 `check packages/vunac` 墙钟 | user | 热 `check packages/vunac` |
 | --- | --- | --- | --- |
 | 处置前 | 14.31 s | 14.03 s | 49 ms |
 | 处置后 | 14.24 s | 13.96 s | 49 ms |
@@ -345,7 +345,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 
 `elabCtor` 的 `gl`（globals + 索引表）与 `famKind` 再提升到**每个族算一次**：两者只依赖
 本族开始时的 `globals` / `ec`，而 `elabCtor` 不改写 `ecGlobalsTbl`，所以同族构造子可以共用。
-冷 `check packages/compiler`：累计分配 **12.16 → 11.65 GB（-4.2%）**、`minor_words`
+冷 `check packages/vunac`：累计分配 **12.16 → 11.65 GB（-4.2%）**、`minor_words`
 **1.434e9 → 1.370e9（-4.5%）**、minor GC **1576 → 1515**；墙钟 4 对交替里 3 对更快
 （中位 -2%），负载噪声下不单独判定。
 
@@ -378,7 +378,7 @@ load/parse 前缀 + iface 摘要 **~2.6 s** → 逐定义精化（`collectSigs-d
 
 ### 2.2 逐定义精化与 codegen 检查的分段（span 口径）
 
-`VUNA_OBS=1`、空 `VUNA_PKG_STATE`、单进程冷跑 `check packages/compiler`（整跑 5.9 s；绝对数随
+`VUNA_OBS=1`、空 `VUNA_PKG_STATE`、单进程冷跑 `check packages/vunac`（整跑 5.9 s；绝对数随
 机器负载浮动，看份额即可）。`vuna.elab` 的账已闭合到毫秒级残差：下表各段之和等于
 `vuna.elab`（2193 ms 对 2200 ms），`vuna.codegen.check` 是它的**兄弟**跨度，不再被算进精化：
 
@@ -425,29 +425,29 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
 `EApp` ~5.5×10^4、`ECase` ~8.2×10^3、`ELam` ~7.3×10^3、`EIf` ~3.4×10^3、`ELet` ~1.8×10^3——
 约 21 个节点/定义。所以剩余成本是**每个表达式节点的推断/统一**，不是可以整段跳过的阶段。
 
-用工具链自采样（`observability.md` §6.1）看函数级热点，冷 `check packages/compiler` 的顶部是
+用工具链自采样（`observability.md` §6.1）看函数级热点，冷 `check packages/vunac` 的顶部是
 **解析期的名字解析**（`Loader.Modules.isDataOrRecordCtorTarget` 与 `mangle` 的字符串拼接、
 `lookupExport` 的线性扫描）、`Elab.Types.ecTriedAt` 的约束尝试记录、以及
 `Elab.Meta.dtCtorLookup`；`Core.Eval.quote` 与 `List` 的 `unpack` 次之。
 
 据此落地的改动：
-- 局部 binder 的引用不再走运算符特化链（`+` / `==` / `Vuna.Core.Num.*` 只可能是全局名）：
+- 局部 binder 的引用不再走运算符特化链（`+` / `==` / `Core.Num.*` 只可能是全局名）：
   `EVar` 自用时间 4.6 s → 3.6 s；
 - check 路径只跑程序级检查 + 名字级分组护栏 / List 桥接判据
   （`Lowering.Program.checkProgramCodegenOf`），不 lowering、不装配 unit / entry（gh#80）；
-  当前冷 `check packages/compiler` 的 `vuna.codegen.check` 约 0.42 s（`.env` + `.prepare`）。
+  当前冷 `check packages/vunac` 的 `vuna.codegen.check` 约 0.42 s（`.env` + `.prepare`）。
 - `isDataOrRecordCtorTarget` 先按 canonical 的「数据前缀」筛族、再比构造子短名（不再为每个
   构造子拼一次 `${mname}.${dname}.${cname}`）；重试表从关联表改成
   `HashMap Int Int`（否则尝试记录变长后每次 `ecTriedAt` 线性扫描）。
-  冷 `check packages/compiler` 与上一版同一窗口交替对比快 17–20%（负载波动大，只作同机参考）。
+  冷 `check packages/vunac` 与上一版同一窗口交替对比快 17–20%（负载波动大，只作同机参考）。
 - `Module` 增加 `moduleExportIndexOf`（公开名 → 导出条目，构造时建一次）：解析期按名字查
   导出不再线性扫整张导出表；`modulesExporting{Value,Ctor,Type}` 走索引。
-  同窗口交替对比冷 `check packages/compiler` 再快 5–10%。
+  同窗口交替对比冷 `check packages/vunac` 再快 5–10%。
 
 - 字典求解：解表条目数直接取索引计数（`ecSolsCountOf`），上一轮结束时把 `(下一 id, 解表数)`
   记进 `PassMarker`；没有新约束、解表也没增长的轮次整体跳过。epoch 比较改用 O(1)
   计数（原来每步 `length (ecSols ec)`，解表 2.8 万条时是 O(解表) × 约束步数）。冷
-  `check packages/compiler` 的 `elab.dict.round` 55863 → 22359，同机 CPU 时间 −33%
+  `check packages/vunac` 的 `elab.dict.round` 55863 → 22359，同机 CPU 时间 −33%
   （`ru_utime+ru_stime`，负载波动大时只看这一项）。
 
 - `dtp_unpack` / `dtp_pack` 改成直接循环（原来 `List.init` + `fold_right` 两趟、`dtp_pack`
@@ -455,19 +455,19 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
   `List.init` 与 unpack 闭包从 ~17% 降到 ~6%。
 - 构造子查表命中失败时不再盲目线性扫族表：`ecCtorTbl` 随 `ecAddData` 同步维护，
   覆盖全部已加载 data，因此「查不到 = 不是构造子」直接返回。
-  冷 `check packages/compiler` 实测 96k 次回落全部是「不是构造子」，现在不再各扫 285 个族；
+  冷 `check packages/vunac` 实测 96k 次回落全部是「不是构造子」，现在不再各扫 285 个族；
   `ctorRefTerm` / `ctorAppTerm` 也改用 Ec 版本（查 `ecCtorTbl`）。
 
 - lexer 的字符游标从 `List Int` 改成「原串 + 偏移」（`Chars { source, offset, pos }`），
   扫描器按 `charsPeek` / `charsStep` 推进，不再整串 `strUnpack`。实测 `vuna.parse.lex`
-  冷 `check packages/compiler` 194 ms → 174 ms（~10%），占整条冷检查不到 0.3%——**采样里剩下的
+  冷 `check packages/vunac` 194 ms → 174 ms（~10%），占整条冷检查不到 0.3%——**采样里剩下的
   `dtp_unpack` 主要来自 Canonical/Store/Hash 的字节编码，不是 lexer**。
 
 - 精化的三处「按次浪费」：`eval` / `zonkTerm` 的燃料改固定上限（原来每次调用按 `termSize`
   派生一遍，`eval` 1.6×10^6 次/检查）；`isMemberDomain` 直接看值头部，不再 `quote` 整个字典域；
   `Ctx` 在精化/绑定点缓存「已代入精化的求值环境」（`refineValue` 8.3×10^6 次/检查 → 分支内
   每次类型求值不再重建整个环境），并给 `refineValue []` 加恒等快路径。
-  同一窗口 3 轮交替：冷 `check packages/compiler` 5.60 → 5.46 s（user 5.30 → 5.19，**−2.5%**）。
+  同一窗口 3 轮交替：冷 `check packages/vunac` 5.60 → 5.46 s（user 5.30 → 5.19，**−2.5%**）。
 
 此时自采样的剩余热点：`dtp_unpack`（Canonical/Store 的字节处理）、`String.concat`
 （Canonical/地址编码）、`dtp_strHash`、`nubNames`/`reverseOnto`、`Core.Eval.quote`；
@@ -475,7 +475,7 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
 
 ### 2.3 名字解析（`vuna.resolve` 窗口）的分段读数
 
-冷 `check packages/compiler`（空 store、单进程、wall 5.1–5.3 s）的 `vuna.resolve` 标记到
+冷 `check packages/vunac`（空 store、单进程、wall 5.1–5.3 s）的 `vuna.resolve` 标记到
 `vuna.elab` 起点之间是 **0.76–0.80 s（≈15%）**，此前只有标记没有子跨度。按模块聚合的
 子跨度（157 个模块，`VUNA_OBS=1`，处置前读数）：
 
@@ -508,7 +508,7 @@ import 调 `exportIndexOfModule` → `resolvedName` → `resolveModuleName` → 
 | `vuna.resolve` 窗口（标记 → `vuna.elab`） | 0.76–0.80 s | **0.52 s** |
 | `vuna.resolve.module` | 663–680 ms | **426–447 ms** |
 | `vuna.resolve.warn` | 141 ms | **68 ms** |
-| 冷 `check packages/compiler` CPU（4 轮交替最小值） | 5.12 s | **4.87 s（−4.9%）** |
+| 冷 `check packages/vunac` CPU（4 轮交替最小值） | 5.12 s | **4.87 s（−4.9%）** |
 
 剩余 `.module` 仍是**逐节点成本**（合成探针：1 个引用/定义 ≈3.2 µs；4000 引用单表达式
 ≈1.2 µs/节点）：每个 `EVar` 付 `mangle` 拼接 + 3 个命名空间哈希查表 +
@@ -545,7 +545,7 @@ import 调 `exportIndexOfModule` → `resolvedName` → `resolveModuleName` → 
 
 ### 2.4 native 后端与 OCaml 后端的阶段对照
 
-同一份编译器源码、同一个输入（`check packages/compiler`，空 store），两个后端各建一遍。
+同一份编译器源码、同一个输入（`check packages/vunac`，空 store），两个后端各建一遍。
 （读数取自 gh#80 之前；当前 check 的 codegen 段只有 `.env` + `.prepare`，`.lower` / `.unit`
 只出现在 build / `vuna-dev ir` 路径。）
 native 侧的读数靠一条**临时**的时间线拿到：native 的 obs 原语按 [observability.md](observability.md)
@@ -575,7 +575,7 @@ span 总和 native **61.5 s** / OCaml **18.4 s** ⇒ **3.35×**（wall 36.2 s / 
    lowering 的普遍常数，不是某一段算法坏掉。阶段表里直接显形的算法问题都已处置
    （`resolve.warn` 的 fixity 闭包、SCT 闭包查表、词法游标分配）。
 2. **`elab.term` 没有「少数巨型定义」**：把逐定义 span 的 label（定义名）打出来聚合，
-   `check packages/compiler` 是 14450 个定义、7.1 s；Top-1 1.7%、Top-10 7.9%、
+   `check packages/vunac` 是 14450 个定义、7.1 s；Top-1 1.7%、Top-10 7.9%、
    Top-100 22.4%。少数 30–130 ms 的「巨型定义」全部是 **GC 暂停落在当时打开的 span 上**：
    同一个二进制把 `VUNA_NATIVE_GC_MIN` 改成 64 MiB 后，这批名字整批换掉
    （`mapEdges` / `findCtorByShort` → `decTerm` / `lowerTermsFuel`），总和不变；OCaml trace
@@ -585,13 +585,13 @@ span 总和 native **61.5 s** / OCaml **18.4 s** ⇒ **3.35×**（wall 36.2 s / 
    1176 次 lex 里 662 次是这种重复扫描（唯一文件只有 216 个）。
 
 **试过又撤掉**：调大内联器预算（`Inline.vuna` 的 `inlineSize` 16→32 / `inlineBudget`
-400→4000）。二进制 +16~23%，`check packages/compiler` 的墙钟 -1~3%（在负载噪声内），
+400→4000）。二进制 +16~23%，`check packages/vunac` 的墙钟 -1~3%（在负载噪声内），
 代码量换来的收益不成比例，不做。要动内联得先解决「实参必须可重复求值」这条限制
 （否则只能内联 `advanceChar` 这类纯小函数的一小部分），属于 lowering 结构改动。
 
 **已处置**：游标不再每字符分配 `Pos` —— `line` / `col` 并进 `Chars`，`Pos` 只在产 token /
 诊断时用 `charsPos` 构造，一个字符从「两次分配 + 一次 `advanceChar` 调用」降到一次分配。
-`check packages/compiler`（native，同机交替三轮）：累计分配 **35.36 → 34.64 GB**（-2%；
+`check packages/vunac`（native，同机交替三轮）：累计分配 **35.36 → 34.64 GB**（-2%；
 词法只占其中一小块，省下来的是一次分配和一次调用逐字符累计的部分）、CPU
 **53.9–54.3 s → 52.3–52.8 s**、墙钟 **36.2–36.4 s → 34.6–35.1 s**、编译器二进制
 5067 → 5030 KB。
@@ -602,7 +602,7 @@ span 总和 native **61.5 s** / OCaml **18.4 s** ⇒ **3.35×**（wall 36.2 s / 
 就要 `tableLookup` 一次，每次线性扫过全部 pair（按函数名比较），54 个函数的 SCC 上是 10^6
 量级的查表。改成两层 `HashMap String (HashMap String …)`（caller → callee → 图集合）后：
 
-`check packages/compiler`（native，同机交替三轮，宿主 loadavg ≈ 8）：
+`check packages/vunac`（native，同机交替三轮，宿主 loadavg ≈ 8）：
 
 | 量 | 改动前 | 改动后 |
 | --- | --- | --- |
@@ -622,7 +622,7 @@ per-root 的 `pkgKey` / `pkgEnv` 与上下文无关，所以过滤结果与逐�
 
 - OCaml trace 的 `vuna.parse.lex` 事件 **1176 → 514** 次；`p/core` 对象内容与改动前逐字节一致
   （编译器 tag 变了只改输入摘要，不改精化结果）。
-- `check packages/compiler`（native，同机交替四轮，取负载稳定后的两轮）：墙钟
+- `check packages/vunac`（native，同机交替四轮，取负载稳定后的两轮）：墙钟
   **33.1–33.2 s → 31.0–31.1 s（约 -6.4%）**、CPU **51.3–51.4 s → 47.8–47.9 s（-6.9%）**、
   GC 累计 5.52–5.57 s → 5.16–5.20 s、maxrss 1007 → 929 MB。
 
@@ -667,7 +667,7 @@ per-root 的 `pkgKey` / `pkgEnv` 与上下文无关，所以过滤结果与逐�
   一次 push/pop，放进 `rbx` / `r12`–`r15`；槽评分改成一次遍历建表（原来是每个候选各扫
   一遍指令流，全部直线函数都开之后会把 codegen 时间推过 3× 预算）。
 
-读数（`check packages/compiler`，空 store，负载 1.3–2.0，交替 4 轮）：
+读数（`check packages/vunac`，空 store，负载 1.3–2.0，交替 4 轮）：
 
 | 量 | 改动前 | 改动后 |
 | --- | --- | --- |
@@ -693,7 +693,7 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 - 位置在 `foldSlotRoundTrips` 之后：两访问的纯中转槽仍由后者折成一次寄存器搬运，
   本 pass 只吃「读写次数 ≥3」的剩余部分。
 
-确定性读数（同一份编译器源码，旧/新插件各编一遍 `compile packages/compiler --target native`）：
+确定性读数（同一份编译器源码，旧/新插件各编一遍 `compile packages/vunac --target native`）：
 
 | 量（生成的 `.s` 全集） | 改动前 | 改动后 |
 | --- | --- | --- |
@@ -708,7 +708,7 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 
 | 量 | 改动前 | 改动后 |
 | --- | --- | --- |
-| `check packages/compiler` CPU（6 轮） | 最小 56.08 s / 中位 58.07 s | **最小 55.00 s（-1.9%）/ 中位 58.14 s（±0）** |
+| `check packages/vunac` CPU（6 轮） | 最小 56.08 s / 中位 58.07 s | **最小 55.00 s（-1.9%）/ 中位 58.14 s（±0）** |
 | 同上墙钟 | 最小 37.64 s / 中位 39.35 s | 最小 37.41 s / 中位 40.20 s |
 | `check packages/compiler-base` CPU（8 轮） | 最小 4.26 s / 中位 4.33 s | **最小 4.18 s（-1.9%）/ 中位 4.38 s** |
 
@@ -721,7 +721,7 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 （尺寸 fail=0）都通过。
 
 **已处置（内联预算按指令数标定）**：内联的判据与「实参可重复求值」检查本来就在 codegen 里
-（`Native.Inline`），先用 counter 定位真正的限制：编译 `packages/compiler`（`VUNA_OBS=3`）时
+（`Native.Inline`），先用 counter 定位真正的限制：编译 `packages/vunac`（`VUNA_OBS=3`）时
 全局调用点 155,816（含内联后的重遍历）、命中 800（两遍 × 每遍 400）、被**实参检查**拒绝 777
 （0.5%）、arity 27——预算是唯一实质限制，放开实参检查不会多出多少调用点。
 
@@ -729,7 +729,7 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 `inherit=1`）统计子进程退休指令数：同一二进制两次差 <0.02%，可以直接做确定性 A/B。按
 「定义顺序取前 N 个调用点」扫预算（管线跑两遍）：
 
-| 每遍预算 | 编译器 `.text` | `check packages/compiler` 指令数 |
+| 每遍预算 | 编译器 `.text` | `check packages/vunac` 指令数 |
 | --- | --- | --- |
 | 0（只 β 归约） | 4,753,242 B | 289.33 G |
 | 400（改动前） | 4,805,282 B | 280.71 G（相对 0：-2.98%） |
@@ -742,7 +742,7 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 以及单纯把预算放到 100000（11,144 次命中、`.text` +22%、指令数不降）。
 
 **已处置（SHA-256 消息表的滑动窗口）**：用 `obs --sample mem` 归因分配（OCaml 编译器、
-冷 `check packages/compiler`、8192 个分配样本）时，top 1 不在精化器里，而是
+冷 `check packages/vunac`、8192 个分配样本）时，top 1 不在精化器里，而是
 `Base/Data/List.vuna:129 take`（1024 样本 = 12.5%），其中 1012 次的调用者是
 `Hash.scheduleGo`：SHA-256 每生成一个消息字就 `take 15` 重建「最近 16 字」窗口，一个
 64 字节块约 720 个 cons。CPU 采样（8192 样本）里 `take` 3.9%、`scheduleGo` 2.6%、
@@ -757,12 +757,12 @@ binder 每次读仍是一条 `mov r, [rbp-N]`。`Native.Regs.cacheSlotLoads` 在
 | --- | --- | --- |
 | `allocated_words`（OCaml，`VN_PERF_STATS`） | 20.90 GB | **18.23 GB（-12.8%）** |
 | `minor_words` | 2.533 G | **2.198 G（-13.2%）** |
-| native 退休指令数（`check packages/compiler`） | 279.39 G | **250.01 G（-10.5%）** |
+| native 退休指令数（`check packages/vunac`） | 279.39 G | **250.01 G（-10.5%）** |
 | 分配样本 `take` / `Base.Hash` 相关 | 1024 / 1363 | **14 / 376（-72%）** |
 
 指令数用 `perf_event_open` 自计数（同一二进制两次差 <0.02%），墙钟在负载窗口不可靠；
 改动后 `take` 的调用者只剩 `Name.splitGlobalKey` / `Measure.hofSpecOf` 等 14 次样本。
-摘要逐字节不变：新增 `packages/compiler/test/Typed/Hash.vuna` 锁 FIPS 向量（空串 / `abc` /
+摘要逐字节不变：新增 `packages/vunac/test/Typed/Hash.vuna` 锁 FIPS 向量（空串 / `abc` /
 56 字节 / 64 字节 / UTF-8）与「字符串直读 = 字节列表」，并用新旧编译器对同一组输入的
 `digestHex` / `contentAddress` 对拍（含 native 产物）。剩下与 Hash 有关的 376 个分配样本
 主要是 `schedule` 组间 `append`（96 个 cons/块）与 `roundsGo` 的 `zip` 参数对，CPU 侧是
@@ -791,7 +791,7 @@ import 名，但每个裸名解析仍对**每个 open 模块**走 `exportIndexOf
   导出索引解析一次；`modulesExporting*FromIdx` 直接扫索引，不再逐模块查表；
 - 未加载模块仍按 `missingModule` 报错，歧义收集顺序不变。
 
-读数（native，空 store 冷 `check packages/compiler`）：退休指令 **148.12 G → 145.17 G
+读数（native，空 store 冷 `check packages/vunac`）：退休指令 **148.12 G → 145.17 G
 （-2.0%）**，native GC 分配 **16.24 GB → 15.93 GB（-1.9%）**，同窗口 6 组交替 CPU
 中位 **25.24 s → 24.21 s（-4.1%）**、墙钟中位 **17.19 s → 16.33 s（-5.0%）**。OCaml
 口径：指令 **62.56 G → 60.53 G（-3.2%）**、`allocated_words` **11.47 GB → 11.06 GB
@@ -814,7 +814,7 @@ selector。
   判定变 O(1)；
 - `spineOfType` / `resultSpine` 下沉到 `Core.Term`（族表判定在 Types 里复用）。
 
-读数（native，空 store 冷 `check packages/compiler`）：退休指令 **146.06 G → 136.95 G
+读数（native，空 store 冷 `check packages/vunac`）：退休指令 **146.06 G → 136.95 G
 （-6.2%）**，native GC 分配 **16.19 GB → 15.39 GB（-5.0%）**，6 组交替 CPU 中位
 **26.21 s → 24.71 s（-5.7%）**、墙钟中位 **18.51 s → 17.62 s（-4.8%）**。OCaml 口径：
 指令 **60.45 G → 57.02 G（-5.7%）**、`allocated_words` **11.06 GB → 10.64 GB（-3.9%）**。
@@ -831,7 +831,7 @@ filter），cycle 在噪声内，撤。
 查表、未命中回落线性扫（覆盖旁路构造的 Ec）；热调用点切到 Ec 版本，
 `dtEvalExprInInfoCore` 用 `dataTblOfDatas` 一次填好。
 
-读数（空 store 冷 `check packages/compiler`）：native 退休指令 **136.97 G → 134.67 G
+读数（空 store 冷 `check packages/vunac`）：native 退休指令 **136.97 G → 134.67 G
 （-1.7%）**；OCaml 指令 **56.80 G → 55.78 G（-1.8%）**，`allocated_words` 约 +0.3%
 （索引本身）。
 
@@ -870,7 +870,7 @@ filter），cycle 在噪声内，撤。
 追加也不再分配 pair。
 
 同一个机制落在词法上（P1.1，gh#689）：单段文本 / 注释改成源串切片，多段模板文本用
-分段切片 + 一次 join，Store 头行解析去掉 `strUnpack`。冷 store 的 `check packages/compiler`
+分段切片 + 一次 join，Store 头行解析去掉 `strUnpack`。冷 store 的 `check packages/vunac`
 （230 个模块）`vuna.parse.lex` 分配 **56.26M → 41.72M words（−25.8%）**、
 `vuna.parse.header` **10.17M → 7.96M（−21.7%）**，`vuna.parse.syntax` 不变。多段文本
 最终没用 region（线性令牌过不了多分支递归扫描器的用量 join），设计与取舍见

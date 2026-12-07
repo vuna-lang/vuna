@@ -1,7 +1,7 @@
 -- | 一阶 Error 效应 + 作用域 catch：`catch n comp fallback` 在 comp 内安装临时 Error handler，`Throw` 截获后不恢复续延（一次性续延直接丢弃），返回 `Result` 给外层，再在 handler 之外执行 `fallback`。
 module Base.Effect.Error where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Class.Monad
 import Base.Data.Result

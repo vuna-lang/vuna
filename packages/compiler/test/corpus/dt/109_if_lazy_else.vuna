@@ -1,3 +1,0 @@
--- 条件为 False 时只求 else 分支：then 分支的除零不影响结果。
-main : Int
-main = if False then 1 / 0 else 2

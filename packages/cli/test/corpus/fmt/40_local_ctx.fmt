@@ -1,4 +1,4 @@
-import Prelude
+import Base
 
 -- 局部签名的 class 约束前缀：ctx 与类型之间是 ` => `，与顶层签名同一渲染。
 helper : Int -> String

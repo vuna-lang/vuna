@@ -6,6 +6,7 @@
 -- 不 import 这些模块。
 module Vuna.Dev.Cli where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Dev.Checks.Cli
 import Vuna.Toolchain.Inspect.Map as InspectIndex
@@ -16,10 +17,10 @@ import Vuna.Dev.Commands as DevSpec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Dev.Ir.Dump
 import Vuna.Dev.Macro
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Dev.GenErrors
 import Vuna.Dev.Obs
 import Base.Effect.Clock as EffClock

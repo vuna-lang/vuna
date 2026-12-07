@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Dirty where
 
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

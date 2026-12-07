@@ -1,4 +1,4 @@
--- | 工具链侧的核心求值 facade（编译入口见 [Vuna.Compiler.Driver.Compile]）。
+-- | 工具链侧的核心求值 facade（编译入口见 [Vunac.Driver.Compile]）。
 --
 -- 语义是**精化后的核心求值**：按包上下文（最近 `vuna.toml` 的依赖闭包；无 manifest 时
 -- base-only）加载，经 DT 精化器检查，再用 Core 的 NbE 求 `main` 的值。因此子句元数、类型、
@@ -13,13 +13,14 @@
 -- 动作程序（`main : Eff r a`）的执行入口是 [Vuna.Toolkit.EffectExec.runEffectSource]。
 module Vuna.Toolkit.Interp where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Driver.Dt.SessionCache
-import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Driver.Dt.Check
-import Vuna.Compiler.Driver.Dt.Repl
-import Vuna.Compiler.Driver.Compile.ToolSession
+import Base
+import Vunac.Base.Check
+import Vunac.Driver.Dt.SessionCache
+import Vunac.Driver.Dt.Eval
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Driver.Dt.Check
+import Vunac.Driver.Dt.Repl
+import Vunac.Driver.Compile.ToolSession
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs

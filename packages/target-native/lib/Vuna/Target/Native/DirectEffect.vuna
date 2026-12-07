@@ -1,5 +1,6 @@
 module Vuna.Target.Native.DirectEffect where
 
+import Base
 -- Vuna.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
@@ -621,7 +622,7 @@ isHandlerCombinator n =
     || n
     == "Base.Effect.Core.handleWithAt"
     || n
-    == "Vuna.Core.handleCoreId"
+    == "Core.handleCoreId"
     || n
     == "Base.Effect.Core.handleCoreAtId"
     || n
@@ -632,7 +633,7 @@ isHandlerCombinator n =
 isExpandableCombinator : String -> Bool
 isExpandableCombinator n =
   n
-    == "Vuna.Core.handleCoreId"
+    == "Core.handleCoreId"
     || n
     == "Base.Effect.Core.handleCoreAtId"
     || n

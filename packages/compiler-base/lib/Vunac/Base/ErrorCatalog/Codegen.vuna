@@ -1,0 +1,160 @@
+module Vunac.Base.ErrorCatalog.Codegen where
+
+import Base
+-- Vunac.Base.ErrorCatalog.Codegen：CG_ 域（codegen / 驱动诊断；无位置）。
+--
+-- 对外名字集合不变，门面仍是 `Vunac.Base.ErrorCatalog`。arity 同样由
+-- `CgError : Nat -> Type` 的构造子索引锁定；
+-- `cgAll` 是 `gen-errors` 的文档遍历源。
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.CatalogSupport
+import Base.Data.Nat as Nat
+import Base.Data.Vec as Vec
+import Base.Class.Enumerate
+import Base.Class.Show
+
+-- ---------------------------------------------------------------
+-- CG_：codegen / 驱动诊断（Codegen / Driver；无位置）
+-- ---------------------------------------------------------------
+export data CgError(..) : Nat -> Type where
+  -- arity 0
+  DependencyCycle : CgError 0
+  InterpCannotExecuteEffects : CgError 0
+  NoMain : CgError 0
+  TypeUsedAtRuntime : CgError 0
+  -- arity 1
+  AxiomAtRuntime : String -> CgError 1
+  ListBridgeRequired : String -> CgError 1
+  MainNotValue : String -> CgError 1
+  RecursiveValueDefinition : String -> CgError 1
+  TypeLevelBindingRuntime : String -> CgError 1
+  TypeLevelNameRuntime : String -> CgError 1
+  UnsolvedMetavarRuntime : String -> CgError 1
+  -- arity 2
+  RuntimeSymbolUnsupported : String -> String -> CgError 2
+
+-- ---------------------------------------------------------------
+-- 码集：与 `CgError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data CgCode : Type where
+  CG_DependencyCycle : CgCode
+  CG_InterpCannotExecuteEffects : CgCode
+  CG_NoMain : CgCode
+  CG_TypeUsedAtRuntime : CgCode
+  CG_AxiomAtRuntime : CgCode
+  CG_ListBridgeRequired : CgCode
+  CG_MainNotValue : CgCode
+  CG_RecursiveValueDefinition : CgCode
+  CG_TypeLevelBindingRuntime : CgCode
+  CG_TypeLevelNameRuntime : CgCode
+  CG_UnsolvedMetavarRuntime : CgCode
+  CG_RuntimeSymbolUnsupported : CgCode
+deriving (Show, Enumerate)
+
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+cgCodeText : CgCode -> String
+cgCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+cgCodeOf : {n : Nat} -> CgError n -> CgCode
+cgCodeOf DependencyCycle = CG_DependencyCycle
+cgCodeOf InterpCannotExecuteEffects = CG_InterpCannotExecuteEffects
+cgCodeOf NoMain = CG_NoMain
+cgCodeOf TypeUsedAtRuntime = CG_TypeUsedAtRuntime
+cgCodeOf (AxiomAtRuntime _) = CG_AxiomAtRuntime
+cgCodeOf (ListBridgeRequired _) = CG_ListBridgeRequired
+cgCodeOf (MainNotValue _) = CG_MainNotValue
+cgCodeOf (RecursiveValueDefinition _) = CG_RecursiveValueDefinition
+cgCodeOf (TypeLevelBindingRuntime _) = CG_TypeLevelBindingRuntime
+cgCodeOf (TypeLevelNameRuntime _) = CG_TypeLevelNameRuntime
+cgCodeOf (UnsolvedMetavarRuntime _) = CG_UnsolvedMetavarRuntime
+cgCodeOf (RuntimeSymbolUnsupported _ _) = CG_RuntimeSymbolUnsupported
+
+-- | 诊断码派生：cgCode。
+export cgCode : {n : Nat} -> CgError n -> String
+cgCode e = cgCodeText (cgCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+cgTemplate : CgCode -> String
+cgTemplate CG_DependencyCycle = "dependency cycle between runtime definitions"
+cgTemplate CG_InterpCannotExecuteEffects =
+  "interp cannot execute effects (main : Eff [] a), so compile and run the program instead"
+cgTemplate CG_MainNotValue = "main does not reduce to a value (stuck at <0>)"
+cgTemplate CG_NoMain = "no main definition"
+cgTemplate CG_TypeUsedAtRuntime = "a type is used at runtime"
+cgTemplate CG_AxiomAtRuntime = "axiom <0> cannot be used at runtime (it has no runtime definition)"
+cgTemplate CG_ListBridgeRequired =
+  "builtin <0> requires the canonical Base.Data.List.List declaration from vuna-base (no base dependency in this package)"
+cgTemplate CG_RecursiveValueDefinition =
+  "top-level value definition <0> cannot be recursive, so make it a function or remove the cycle"
+cgTemplate CG_TypeLevelBindingRuntime = "type-level binding <0> is used at runtime"
+cgTemplate CG_TypeLevelNameRuntime = "type-level name <0> is used at runtime"
+cgTemplate CG_UnsolvedMetavarRuntime = "unsolved metavariable in runtime code<0>"
+cgTemplate CG_RuntimeSymbolUnsupported = "runtime symbol <1> is not supported by this target (<0>)"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+cgDesc : CgCode -> String
+cgDesc CG_DependencyCycle = "运行时定义间依赖成环"
+cgDesc CG_InterpCannotExecuteEffects = "interp 不能执行效应"
+cgDesc CG_NoMain = "入口缺少 main 定义"
+cgDesc CG_TypeUsedAtRuntime = "类型出现在运行时"
+cgDesc CG_AxiomAtRuntime = "axiom 出现在运行时（它没有运行时定义）"
+cgDesc CG_ListBridgeRequired =
+  "内建需要 vuna-base 的 Base.Data.List.List 声明才能桥接，但包内没有 base 依赖"
+cgDesc CG_MainNotValue = "main 未归约为值"
+cgDesc CG_RecursiveValueDefinition = "递归组中的零参值定义无法安全生成"
+cgDesc CG_TypeLevelBindingRuntime = "类型级绑定出现在运行时"
+cgDesc CG_TypeLevelNameRuntime = "类型级名字出现在运行时"
+cgDesc CG_UnsolvedMetavarRuntime = "运行时代码中存在未解元变量"
+cgDesc CG_RuntimeSymbolUnsupported = "运行时符号在该目标上不可用"
+
+export record CgEntry(..) where
+  cgEntryCode : String
+  cgEntryTemplate : String
+  cgEntryDesc : String
+
+allCgCodes : List CgCode
+allCgCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
+export cgAll : List CgEntry
+cgAll = map (\c => CgEntry (cgCodeText c) (cgTemplate c) (cgDesc c)) allCgCodes
+
+-- ---------------------------------------------------------------
+-- throw：构造结构化诊断（CG 无位置；定义级由 cgErrDefAt 补上下文）
+-- ---------------------------------------------------------------
+export cgMsg : {n : Nat} -> CgError n -> Vec n String -> Diagnostic
+cgMsg e args =
+  let
+    c = cgCodeOf e
+  in mkDiag SevError PhCodegen CatCodegen (cgCodeText c) (diagBody (cgTemplate c) args)
+
+export cgErr : {n : Nat} -> CgError n -> Vec n String -> Check a
+cgErr e args = ErrC (cgMsg e args)
+
+-- | 便捷入口：cgErr0。
+export cgErr0 : CgError 0 -> Check a
+cgErr0 e = cgErr e []
+
+-- | 便捷入口：cgErr1。
+export cgErr1 : CgError 1 -> String -> Check a
+cgErr1 e a0 = cgErr e [a0]
+
+-- | 便捷入口：cgErr2。
+export cgErr2 : CgError 2 -> String -> String -> Check a
+cgErr2 e a0 a1 = cgErr e [a0, a1]
+
+-- | 带位置的 codegen 诊断（入口缺失等）。
+export cgErr0At : Span -> CgError 0 -> Check a
+cgErr0At sp e = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (cgMsg e []))
+
+-- ---------------------------------------------------------------
+-- 定义级 CG 诊断：主位置 + `in \`name\`` 上下文标签。
+-- ---------------------------------------------------------------
+export cgErrDefAt : Maybe Span -> String -> {n : Nat} -> CgError n -> Vec n String -> Check a
+cgErrDefAt span name e args = ErrC (withContext span name (cgMsg e args))

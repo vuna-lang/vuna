@@ -1,0 +1,69 @@
+module Vunac.Base.TupleArity where
+
+import Base
+
+-- Vunac.Base.TupleArity：元组 arity 的**闭合集合**与族名映射。
+--
+-- 为什么是闭合集合：元组没有用户声明，arity 必须由语言固定。用枚举而不是 `Int`
+-- 判断，新增 arity 会让 parser / loader / 精化 / 后端的所有穷尽匹配同时编译失败，
+-- 不会出现「parser 认了、后端没认」的半接状态。
+--
+-- 只放纯数据：不 import Model / 后端，parser、loader、精化、IR 都能引用。
+
+-- | 元组的 arity（2..8）。arity 1 不是元组（`(a)` 就是 `a`），arity 0 是 `Unit`。
+export data TupleArity(..) : Type where
+  Arity2 : TupleArity
+  Arity3 : TupleArity
+  Arity4 : TupleArity
+  Arity5 : TupleArity
+  Arity6 : TupleArity
+  Arity7 : TupleArity
+  Arity8 : TupleArity
+
+-- | 全部 arity（闭合集合的唯一遍历入口；新增 arity 不改这里也要改所有穷尽匹配）。
+export tupleArities : List TupleArity
+tupleArities = [Arity2, Arity3, Arity4, Arity5, Arity6, Arity7, Arity8]
+
+-- | arity 的数值。
+export tupleArityInt : TupleArity -> Int
+tupleArityInt Arity2 = 2
+tupleArityInt Arity3 = 3
+tupleArityInt Arity4 = 4
+tupleArityInt Arity5 = 5
+tupleArityInt Arity6 = 6
+tupleArityInt Arity7 = 7
+tupleArityInt Arity8 = 8
+
+-- | 数值 → arity；超出闭合集合返回 `Nothing`（parser 据此报诊断）。
+export tupleArityOfInt : Int -> Maybe TupleArity
+tupleArityOfInt 2 = Just Arity2
+tupleArityOfInt 3 = Just Arity3
+tupleArityOfInt 4 = Just Arity4
+tupleArityOfInt 5 = Just Arity5
+tupleArityOfInt 6 = Just Arity6
+tupleArityOfInt 7 = Just Arity7
+tupleArityOfInt 8 = Just Arity8
+tupleArityOfInt _ = Nothing
+
+-- | 元组最大 arity（诊断文案与 parser 上界共用）。
+export maxTupleArity : Int
+maxTupleArity = 8
+
+-- | arity 对应的元组族全名。元组是库声明（`Base.Data.Tuple.TupleN`），
+--   族名是语言与库之间的唯一契约点；解析期与 IR 都按这个全名识别。
+export tupleFamilyName : TupleArity -> String
+tupleFamilyName a = "Base.Data.Tuple.Tuple${strFromInt (tupleArityInt a)}"
+
+-- | 元组构造子的源码短名（`Tuple2` …）。parser 归一后按普通名字解析，经 Core / Base 重导出
+--   可见；族全名只用于 IR / 派生判定（`tupleFamilyName`）。
+export tupleCtorName : TupleArity -> String
+tupleCtorName a = "Tuple${strFromInt (tupleArityInt a)}"
+
+-- | 元组族全名 → arity；不是元组族返回 `Nothing`。
+export tupleArityOfFamily : String -> Maybe TupleArity
+tupleArityOfFamily name = tupleArityOfFamilyGo tupleArities name
+
+tupleArityOfFamilyGo : List TupleArity -> String -> Maybe TupleArity
+tupleArityOfFamilyGo [] _ = Nothing
+tupleArityOfFamilyGo (a :: rest) name =
+  if tupleFamilyName a == name then Just a else tupleArityOfFamilyGo rest name

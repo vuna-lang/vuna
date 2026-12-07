@@ -11,12 +11,13 @@
 -- 本模块属于 `lib/` 工具链，不进 seed 闭包。
 module Vuna.Dev.Obs where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
 import Vuna.Dev.Commands as DevSpec
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Convert
 import Vuna.Dev.Obs.Read

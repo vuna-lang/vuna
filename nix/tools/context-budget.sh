@@ -59,10 +59,25 @@ for f in docs/reference/*.md; do
   if [ "$n" -gt "$max_ref_lines" ]; then max_ref_lines=$n; fi
 done
 
-# ---- max_module_lines：源码模块最大行数（只统计 packages/cli/lib/、packages/compiler/lib/、packages/base/lib/） ----
+# ---- max_module_lines：源码模块最大行数（统计各包 lib/ 下的 .vuna 模块） ----
 max_module_lines=0
 max_module_path=""
-for f in $(find packages/cli/lib/Vuna packages/toolchain/lib/Vuna packages/plugin-kit/lib/Vuna packages/compiler/lib/Vuna packages/compiler-base/lib/Vuna packages/ir/lib/Vuna packages/target-ocaml/lib/Vuna packages/target-native/lib/Vuna packages/target-wasm/lib/Vuna packages/plugin-web/lib/Vuna packages/dev/lib/Vuna packages/base/lib -name "*.vuna" | sort); do
+for f in $(for d in \
+  packages/cli/lib/Vuna \
+  packages/toolchain/lib/Vuna \
+  packages/plugin-kit/lib/Vuna \
+  packages/vunac/lib/Vunac \
+  packages/compiler-base/lib/Vunac \
+  packages/ir/lib/Vuna \
+  packages/target-ocaml/lib/Vuna \
+  packages/target-native/lib/Vuna \
+  packages/target-wasm/lib/Vuna \
+  packages/plugin-web/lib/Vuna \
+  packages/dev/lib/Vuna \
+  packages/core/lib \
+  packages/base/lib; do
+  if [ -d "$d" ]; then find "$d" -name "*.vuna"; fi
+done | sort); do
   [ -f "$f" ] || continue
   n=$(lines_of "$f")
   if [ "$n" -gt "$max_module_lines" ]; then

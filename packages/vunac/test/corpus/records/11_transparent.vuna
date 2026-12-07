@@ -1,0 +1,17 @@
+import Base
+-- newtype 透明（构造/模式定义性恒等）；record 恒装箱。
+newtype UserId : Type where
+  MkUserId : Int -> UserId
+deriving via field (Show)
+
+record Handle where
+  h : Int
+
+u : UserId
+u = MkUserId 7
+
+hd : Handle
+hd = Handle { h = 3 }
+
+main : Int
+main = (case u of MkUserId n => n) * 10 + hd.h

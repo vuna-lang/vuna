@@ -1,0 +1,117 @@
+-- 约束存储拆分后的不变量（gh#70）：
+--   * 构造子索引随 `ecDatas` 同步维护（`ecAddData` 后即可命中，无需额外“完整性”状态），
+--     `ecPutCtorTbl` 只换表、不碰约束状态；
+--   * 解表计数与解表条目一致，空转快照只比较「下一 id」与「解表数」；
+--   * 待处理队列、id 分配、重试表各自独立：pop / push / 记录重试互不改写其它状态。
+module Typed.ConstraintStoreSplit where
+
+import Base
+import Vunac.Core.Term
+import Vunac.Elab.Types
+import Vunac.Elab.Meta
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "constraint-store-split" results
+
+results : List (String, Bool)
+results =
+  [
+    ("ctor-index-follows-table", ctorIndexFollowsTable),
+    ("ctor-index-detached-from-constraints", ctorIndexDetachedFromConstraints),
+    ("solved-count-matches-entries", solvedCountMatchesEntries),
+    ("pass-marker-tracks-id-and-sols", passMarkerTracksIdAndSols),
+    ("retry-table-independent-of-queue", retryTableIndependentOfQueue)
+  ]
+
+demoCtor : DtCtor
+demoCtor = DtCtor "Demo.C" "Demo" [] (TGlobal "Demo") Nothing
+
+demoData : DtData
+demoData = DtData "Demo" [] [demoCtor] (TType levelZero) [] False False [] False
+
+otherCtor : DtCtor
+otherCtor = DtCtor "Other.C" "Other" [] (TGlobal "Other") Nothing
+
+otherData : DtData
+otherData = DtData "Other" [] [otherCtor] (TType levelZero) [] False False [] False
+
+constraintDom : Value
+constraintDom = VType levelZero
+
+-- 构造子索引随 `ecAddData` 同步增长，`ecPutCtorTbl` 整表替换后仍能命中。
+ctorIndexFollowsTable : Bool
+ctorIndexFollowsTable =
+  let
+    ec1 = ecAddData ecEmpty demoData
+    ec2 = ecAddData ec1 otherData
+    ec3 = ecPutCtorTbl ec2 (ctorTblOfDatas (ecDatas ec2))
+  in ctorLookupHits ec1 "Demo.C"
+    && ctorLookupHits ec2 "Demo.C"
+    && ctorLookupHits ec2 "Other.C"
+    && ctorLookupHits ec3 "Demo.C"
+    && ctorLookupHits ec3 "Other.C" && not (ctorLookupHits ec3 "Nope")
+
+-- `ecPutCtorTbl` 只换索引表：待处理队列、id 分配、重试表都不变。
+ctorIndexDetachedFromConstraints : Bool
+ctorIndexDetachedFromConstraints =
+  let
+    ec0 =
+      ecAddConstraint
+        (ecAddConstraint ecEmpty CkDict 0 constraintDom Nothing 0)
+        CkRow
+        1
+        constraintDom
+        Nothing
+        0
+    ec1 = ecRecordTried ec0 0 3
+    ec2 = ecPutCtorTbl ec1 (ctorTblOfDatas [])
+  in ecPendingCount ec2 == 2 && ecNextConstraintId ec2 == 2 && ecTriedAt ec2 0 == Just 3
+
+-- 解表计数直接来自索引，必须等于权威列表的条目数。
+solvedCountMatchesEntries : Bool
+solvedCountMatchesEntries =
+  let
+    ec0 = ecPutSols ecEmpty [(0, constraintDom)]
+    ec1 = ecPutSols ec0 [(1, constraintDom), (0, constraintDom)]
+  in ecSolsCountOf ecEmpty
+    == 0 && ecSolsCountOf ec0 == 1 && ecSolsCountOf ec1 == 2 && length (ecSols ec1) == 2
+
+-- 空转快照记下当时的下一 id 与解表数：加约束或加解都会让它失效。
+passMarkerTracksIdAndSols : Bool
+passMarkerTracksIdAndSols =
+  let
+    marked = ecPutPassMarker ecEmpty
+    afterSol = ecPutSols marked [(0, constraintDom)]
+    afterAdd = ecAddConstraint marked CkDict 0 constraintDom Nothing 0
+  in ecDictPassIdle marked && not (ecDictPassIdle afterSol) && not (ecDictPassIdle afterAdd)
+
+-- pop / push / 记录重试各自只改自己那一份状态。
+retryTableIndependentOfQueue : Bool
+retryTableIndependentOfQueue =
+  let
+    ec0 =
+      ecAddConstraint
+        (ecAddConstraint ecEmpty CkDict 0 constraintDom Nothing 0)
+        CkRow
+        1
+        constraintDom
+        Nothing
+        0
+    ec1 = ecRecordTried ec0 0 3
+    pushed = ecPushPending ec0 (Constraint 99 CkDict 0 constraintDom Nothing 0)
+  in ecPendingCount ec1
+    == 2
+    && ecNextConstraintId ec1
+    == 2 && ecNextConstraintId pushed == 2 && ecPendingCount pushed == 3 && (
+      case ecPopPending ec1 of
+        Just (c, ec2) => conId c == 0 && ecPendingCount ec2 == 1 && ecNextConstraintId ec2 == 2 && ecTriedAt ec2 0 == Just 3
+        Nothing => False
+    )
+
+ctorLookupHits : Ec -> String -> Bool
+ctorLookupHits ec name =
+  case dtCtorLookupEc ec name of
+    Just c => dtCtorName c == name
+    Nothing => False

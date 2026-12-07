@@ -28,7 +28,7 @@
 
 | 契约 | 说明 |
 | --- | --- |
-| 搜索目录 | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`vuna-seed` / `vuna-compiler`），不是插件 |
+| 搜索目录 | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`vunac-seed` / `vunac`），不是插件 |
 | 候选 | 文件名 `vuna-<domain>`（无点、非 `vuna` 自身） |
 | `vuna-<domain> --vuna-describe` | 打印命令表（stdout） |
 | `vuna-<domain> --vuna-describe FILE` | 把命令表写到 FILE（入口用这个形态收集，子进程 stdout/stderr 被丢弃） |
@@ -47,13 +47,13 @@
 | `vuna-lsp` | `lsp` | lsp |
 | `vuna-repl` | `repl` | repl |
 | `vuna-test` | `test` | test |
-| `vuna-compiler` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
+| `vunac` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-native` | `target-native` | `--target native` 的后端：读 IR 编码、写 x86-64 汇编文件集 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 | `vuna-web` | `web` | `vuna web build / check / version`（服务端目标 ocaml/native，不依赖后端插件） |
 
-`vuna-compiler` 与自举 stage-1 是**同一个产物**：包的入口就是产品插件入口，nix 把它装成两个名字。
+`vunac` 与自举 stage-1 是**同一个产物**：包的入口就是产品插件入口，nix 把它装成两个名字。
 
 describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 `vuna-plugin 1 cli <domain>`，
 其余行是 `cmd` / `flag` / `note`。`summary` 与 `synopsis` 放在最后，正文里的空格与 `|` 无需转义。
@@ -144,7 +144,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
   `pin` / `clean` / `seed`，以及旧的模式 flag（`test --suite`、`map --find`、
   `map --impact`、`map --modules`、`repl --listen`、`repl --client`）。
 - 编译器命令（`check` / `build` / `pack` / `compile`）的详细 flag 帮助转发编译器用法文本
-  （`Vuna.Compiler.Driver.CompilerCli.compilerUsageLines`），不在 CLI 层重复一份。
+  （`Vunac.Driver.CompilerCli.compilerUsageLines`），不在 CLI 层重复一份。
 
 ## 4. 退出码
 
@@ -183,7 +183,7 @@ vuna-target-<t> --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 ```
 
 - `--ir`：`Vuna.Ir.Codec` 的载荷；`--out`：输出目录；
-- `--diag`：诊断回传（`Vuna.Compiler.Base.Diagnostic.Codec` 编码；错误与非阻塞告警都走它）；
+- `--diag`：诊断回传（`Vunac.Base.Diagnostic.Codec` 编码；错误与非阻塞告警都走它）；
 - `--files`：产物清单（每行一个相对路径，编译器据此生成 native 链接脚本）；
 - 退出码：`0` 成功（诊断可为 warning）、`2` 后端拒绝（诊断已写回）、`3` 载荷无效。
 

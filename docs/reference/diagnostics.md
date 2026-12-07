@@ -9,13 +9,13 @@ LSP 映射、错误码目录、测试与门禁。工具链命令语义（退出�
 1. 诊断从产生到消费都是**结构化值**（`Diagnostic`），字符串只在最终渲染器出现。
 2. 位置只放在 `Label` 里（起止 span）；禁止在错误路径拼 `file:line:col`。
 3. 每条用户可见诊断有**稳定错误码**、严重度、阶段、分类、机器可读字段。
-4. 一个结果通道：`Vuna.Compiler.Base.Diagnostic` 的 `Check a = OkC a | ErrC Diagnostic`。
+4. 一个结果通道：`Vunac.Base.Diagnostic` 的 `Check a = OkC a | ErrC Diagnostic`。
 5. 三个消费视图（CLI short/human、JSON、LSP）同源；任何下游都不反解析文本。
 
 ## 2. 数据模型
 
-实现：`packages/compiler/lib/Vuna/Compiler/Base/Diagnostic.vuna`（模型 + 结果通道）、
-`packages/compiler/lib/Vuna/Compiler/Base/Source.vuna`（`Pos`/`Span`/路径工具）。
+实现：`packages/vunac/lib/Vunac/Base/Diagnostic.vuna`（模型 + 结果通道）、
+`packages/vunac/lib/Vunac/Base/Source.vuna`（`Pos`/`Span`/路径工具）。
 
 ```text
 Severity = SevError | SevWarning | SevNote | SevHelp
@@ -48,8 +48,8 @@ Diagnostic = { id, severity, phase, category, code, message, labels, fields, tra
 
 ## 3. 结果通道
 
-- `Vuna.Compiler.Base.Check` 重导出 `Source` + `Diag`；`Err` 载荷是 `Diagnostic`。
-- `Check.bind/step/traverse` 固定作用于 `Check`（`packages/compiler-base/lib/Vuna/Compiler/Base/Check.vuna`）；
+- `Vunac.Base.Check` 重导出 `Source` + `Diag`；`Err` 载荷是 `Diagnostic`。
+- `Check.bind/step/traverse` 固定作用于 `Check`（`packages/compiler-base/lib/Vunac/Base/Check.vuna`）；
   `OkC/ErrC` 构造子避免与 `Base` 门面重导出的 `Base.Data.Result` 冲突。
 - `Base.Data.Result`（字符串错误）只留给 `packages/base/` 标准库内部；compiler 与根工具链统一 `Check`。
 - 构造函数：
@@ -141,7 +141,7 @@ token 时，已收集的诊断与新诊断一起交回，不会被单条首错�
 
 ## 5. 渲染视图
 
-实现：`packages/compiler/lib/Vuna/Compiler/Base/Diagnostic/Render.vuna`。
+实现：`packages/vunac/lib/Vunac/Base/Diagnostic/Render.vuna`。
 
 | 视图 | 入口 | 形态 |
 | --- | --- | --- |
@@ -220,7 +220,7 @@ JSON 字段是机器契约：`code/severity/phase/category/message/labels[]/fiel
   登记在 `checks/data/diag-located.allow`（只减不增）；当前 320/324 有位置，4 条按码登记（3 package-graph + 1 synthetic）。
 - `checks/lib/diag-coverage.sh`：目录码 vs 结构化夹具覆盖门禁（allowlist 记录缺口、
   基线 `checks/data/diag-coverage.min` 防回退；当前 191/242，缺口在 allowlist 且必须于 `checks/data/diag-unreachable.txt` 登记不可达原因）。
-- `vuna check .`、全量 suite、`nix build .#vuna-ocaml-seed` 必须通过。
+- `vuna check .`、全量 suite、`nix build .#vunac-ocaml-seed` 必须通过。
 
 ## 9. 能力现状
 

@@ -1,0 +1,911 @@
+module Vunac.Driver.Iface where
+
+import Base
+-- **模块编译状态**（TTC 思路）的载体与读写。
+-- 粒度是模块：每个模块一份 `ModuleState`（写侧按拓扑序）。`Driver.Cache.CachedProgram` 保留包级闭合结果。
+--
+-- 字段设计（对照 Idris2 TTC）：
+--   - `msCached`：模块自己的闭合精化产物（datas / defs 含 body / globals / insts /
+--     classes），等价于 TTC 里的「编译后定义」；消费方用它重建起始 `Ec`；
+--   - `msPrepared`：模块的**终止性上下文**（data / record / class 头与投影，函数体已裁掉）；
+--     依赖方 SCT 只需要这些事实。record 语法降级读 `msRecords`，不再依赖源码 AST。
+--     Idris2 存的是编译后的 case tree，vuna 的等价物就是这份裁剪后的上下文：比 TTC 少了
+--     源码 decls 与编译后端产物（codegen 在 vuna 侧由 `Target.Ocaml.*` / `Driver.Split`
+--     从 DtProgram 现生成）。
+--   - `msExports` / `msFixities` / imports：加载器把依赖模块「当已加载模块」
+--     复用时需要的模块图数据（不读源码）。
+--   - `msSource`：LSP 会话的磁盘新鲜度（CLI 的失效由帧头输入摘要判定）；
+--     `msIfaceHash`：依赖链的逻辑指纹，覆盖**下游可见语义面**
+--     （导出表、imports、fixity、record 头、data/ctor、defs、globals、实例、类），
+--     只排除 span / 源路径与 `opaque`/`abstract` 体，因此换行/注释/路径变化不会误失效。
+--     读方实际消费的任何字段都必须参与摘要，否则会出现「载荷变了、哈希没变」的陈旧复用。
+--     摘要算法是 **SHA-256**（D5）；`siHash` 是源内容摘要，同一函数。
+--
+-- 物理布局：`<包状态>/modules/<pkgKey>/<模块名路径>.state`。文件是标准 `Store` framing，
+-- codec 里带**输入摘要**（`stateCodecOf`），tag 里带**编译器身份**（`stateTagOf`）：
+-- 读侧只读帧头就能判断（tag / codec / 长度之外）这份状态是不是当前输入 + 当前编译器的
+-- 产物；不匹配即按 miss 处理。写侧只写内容变化的模块。
+--
+-- 效果显式化：接口对象的读、写、存在性探测全部显式在 `Eff r` 里；纯构造
+-- （接口哈希、覆盖性检查、布局计算）保持纯函数。
+import Vunac.Frontend.Canonical.Ast
+import Vunac.Base.Encoding
+import Vunac.Core.Canonical
+import Vunac.Elab.Canonical
+import Vunac.Base.Check
+import Vunac.Base.Hash
+import Vunac.Base.Store
+import Base.Data.Sort as Sort
+import Base.Container.HashMap as HashMap
+import Base.Data.List as List
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Conv
+import Vunac.Frontend.Ast
+import Vunac.Elab.Types
+import Vunac.Elab.BuiltinEnv
+import Vunac.Elab.Records
+import Vunac.Driver.Cache
+import Vunac.Driver.Owner
+import Vunac.Base.Intrinsics
+import Vunac.Base.Loc
+import Vunac.Loader.Modules
+import Vunac.Loader.Load
+import Vunac.Frontend.Packages.Pkg
+
+-- 源信息：模块名 → (绝对路径, 内容哈希, mtime, size)。路径只用于本机校验（换 checkout
+-- 会失效，回退全量）；mtime/size 只用于校验时的同秒安全窗，判据仍是内容哈希。
+export record SourceInfo(..) where
+  siPath : String
+  siHash : String
+  siMtime : Int
+  siSize : Int
+
+export record ModuleState(..) where
+  msName : String
+  msPackage : String
+  msSource : SourceInfo
+  msIfaceHash : String
+  -- 直接 import 的模块接口哈希（含同包模块与隐式 import）：TTC 的 `importHashes`。
+  -- 依赖接口变化会通过它使本模块失效；`depMissingHash` = 写接口时该依赖接口不可得
+  -- （哨兵，永不失配任何真实哈希）。
+  msDepHashes : List (String, String)
+  msImports : List Import
+  msImplicitImports : List Import
+  msExports : List ExportEntry
+  msFixities : List FixityDecl
+  -- | 本模块自己的宏声明（定义期处理后）；依赖方与增量路径从这里取模板。
+  msMacros : List MacroDecl
+  -- R2（records-v2）：结构化字段表（名字 / 类型 / 序号 / 派生 / 表示档位），
+  -- 工具与下游包按表查字段，不再依赖 `@vuna@record@field@` 前缀约定。
+  msRecords : List RecordMeta
+  -- 本模块的终止性上下文（`Owner.terminationContext` 作用在 `expandDerivings` 之后）：
+  -- data / record / class 头与投影，函数体已裁掉。供包内增量直接拼接，免去每次重算干净
+  -- 模块的上下文。空表 = 本模块没有可贡献的构造子/投影。有效性由模块自身的源哈希 +
+  -- 依赖哈希链（`msDepHashes`，clean 判定已包含）保证。
+  msPrepared : List Decl
+  msCached : CachedProgram
+  -- 本模块每个定义的位置表（vuna 全名 → (spanFile, spanStartLine)），**不进
+  -- `msIfaceHash`**：span 不是语义面，移动代码不能失效依赖方。
+  -- 只服务 codegen 的 `dt_def_locs`（运行时错误回溯）：增量路径从接口复用干净模块时，
+  -- `DtDef` 的 span 不在载荷里，必须用本表把干净模块的行补回位置表；否则「首次全量
+  -- 构建」与「后续增量构建」的 `Vuna_runtime.ml` 不一致，产物身份就破了。
+  msDefLocs : List (String, String, Int)
+
+export siPathOf : SourceInfo -> String
+siPathOf s = s.siPath
+
+export siHashOf : SourceInfo -> String
+siHashOf s = s.siHash
+
+export siMtimeOf : SourceInfo -> Int
+siMtimeOf s = s.siMtime
+
+export siSizeOf : SourceInfo -> Int
+siSizeOf s = s.siSize
+
+export msNameOf : ModuleState -> String
+msNameOf m = m.msName
+
+export msPackageOf : ModuleState -> String
+msPackageOf m = m.msPackage
+
+export msCachedOf : ModuleState -> CachedProgram
+msCachedOf m = m.msCached
+
+export msIfaceHashOf : ModuleState -> String
+msIfaceHashOf m = m.msIfaceHash
+
+export msDepHashesOf : ModuleState -> List (String, String)
+msDepHashesOf m = m.msDepHashes
+
+export msSourceOf : ModuleState -> SourceInfo
+msSourceOf m = m.msSource
+
+export msImportsOf : ModuleState -> List Import
+msImportsOf m = m.msImports
+
+export msImplicitImportsOf : ModuleState -> List Import
+msImplicitImportsOf m = m.msImplicitImports
+
+export msExportsOf : ModuleState -> List ExportEntry
+msExportsOf m = m.msExports
+
+export msFixitiesOf : ModuleState -> List FixityDecl
+msFixitiesOf m = m.msFixities
+
+export msMacrosOf : ModuleState -> List MacroDecl
+-- | 模块自己的宏声明（定义期处理后）。
+msMacrosOf m = m.msMacros
+
+-- | R2：模块的结构化 record 字段表。
+export msRecordsOf : ModuleState -> List RecordMeta
+msRecordsOf m = m.msRecords
+
+export msPreparedOf : ModuleState -> List Decl
+msPreparedOf m = m.msPrepared
+
+-- | 本模块定义的位置表（vuna 全名 → (spanFile, spanStartLine)）；不进接口哈希，
+-- 只用于 codegen 的位置表补行（见字段注释）。
+export msDefLocsOf : ModuleState -> List (String, String, Int)
+msDefLocsOf m = m.msDefLocs
+
+-- | 接口载荷不存 `DtDef` 的 span；`msDefLocs` 保留 (名字, 文件, 起始行)。codegen 的
+-- `#line` 直接读 `irDefSpan`，所以从接口恢复定义前要把这一列贴回去。其余位置字段用
+-- 1/1/0/0 占位（`#line` 只用文件与起始行）。
+export restoreDefLocsSpans : List ModuleState -> List ModuleState
+restoreDefLocsSpans ifaces = map restoreDefLocsSpansState ifaces
+
+restoreDefLocsSpansState : ModuleState -> ModuleState
+restoreDefLocsSpansState mi =
+  let
+    cp = mi.msCached
+    cp2 =
+      CachedProgram
+        (cachedDatas cp)
+        (map (restoreDefLocsSpansDef mi.msDefLocs) (cachedDefs cp))
+        (cachedGlobals cp)
+        (cachedInsts cp)
+        (cachedClasses cp)
+        (cachedOpaque cp)
+  in ModuleState
+    mi.msName
+    mi.msPackage
+    mi.msSource
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msMacros
+    mi.msRecords
+    mi.msPrepared
+    cp2
+    mi.msDefLocs
+
+restoreDefLocsSpansDef : List (String, String, Int) -> DtDef -> DtDef
+restoreDefLocsSpansDef locs d =
+  case dtDefSpan d of
+    Just _ => d
+    Nothing =>
+      case lookupDefLoc (dtDefName d) locs of
+        Nothing => d
+        Just (file, line) =>
+          let
+            sp = Just (Span file line 1 line 1 0 0)
+          in case d of
+            DtDef n ty body _ => DtDef n ty body sp
+            DtAxiom n ty _ => DtAxiom n ty sp
+            DtExtern n ty c _ => DtExtern n ty c sp
+
+lookupDefLoc : String -> List (String, String, Int) -> Maybe (String, Int)
+lookupDefLoc _ [] = Nothing
+lookupDefLoc n ((n2, file, line) :: rest) =
+  if n == n2 then Just (file, line) else lookupDefLoc n rest
+
+defLocOf : (String -> String) -> DtDef -> Maybe (String, String, Int)
+defLocOf norm d =
+  case dtDefSpan d of
+    Nothing => Nothing
+    Just sp => Just (dtDefName d, norm sp.spanFile, sp.spanStartLine)
+
+-- 位置表按 vuna 名排序：写侧（整包接口）与读侧（增量 codegen 补行）各取一次，顺序
+-- 必须与全量路径 codegen 的位置表逐字节一致（产物是输入摘要的纯函数）。无 span 的定义跳过
+-- （与 `dtDefLocTable` 的跳过语义一致）。文件路径在**写侧**就归一成与 CWD 无关的形式
+-- （`locationPathUnder`），否则同一份接口在别的包里读出来会得到不同的 `#line`。
+defLocsOfDefs : (String -> String) -> List DtDef -> List (String, String, Int)
+defLocsOfDefs norm ds = sortBy defLocLE (mapMaybe (defLocOf norm) ds)
+
+-- | 位置表按 vuna 名排序。
+defLocLE : (String, String, Int) -> (String, String, Int) -> Bool
+defLocLE (a, _, _) (b, _, _) = a <= b
+
+-- | 定义视图的名字（排序键）。
+defViewName : (String, a, b) -> String
+defViewName (name, _, _) = name
+
+-- 模块的终止性上下文：只用自己的声明（+ 派生展开），不需要依赖方的 decls / records。
+preparedForModule : Module -> Check (List Decl)
+preparedForModule m = moduleTerminationContext (moduleDeclsOf m)
+
+-- 整包写回：每个本包模块都带上自己的终止性上下文。
+preparedStates : List (String, String) -> List ModuleState -> List (Module, ModuleState) -> Check (List ModuleState)
+preparedStates tbl clean [] = OkC []
+preparedStates tbl clean ((m, mi) :: rest) =
+  Vunac.Base.Check.bind
+    (preparedForModule m)
+    (\prep => Vunac.Base.Check.bind (preparedStates tbl clean rest) (\tail => OkC (setPrepared prep (finishState tbl clean m mi) :: tail)))
+
+setPrepared : List Decl -> ModuleState -> ModuleState
+setPrepared prepared mi =
+  ModuleState
+    mi.msName
+    mi.msPackage
+    mi.msSource
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msMacros
+    mi.msRecords
+    prepared
+    mi.msCached
+    mi.msDefLocs
+
+-- | 换位置表（`setPrepared` 的同族：只改一个字段，其余原样）。
+export setDefLocs : List (String, String, Int) -> ModuleState -> ModuleState
+setDefLocs locs mi =
+  ModuleState
+    mi.msName
+    mi.msPackage
+    mi.msSource
+    mi.msIfaceHash
+    mi.msDepHashes
+    mi.msImports
+    mi.msImplicitImports
+    mi.msExports
+    mi.msFixities
+    mi.msMacros
+    mi.msRecords
+    mi.msPrepared
+    mi.msCached
+    locs
+
+hasLocName : List String -> (String, String, Int) -> Bool
+hasLocName names (name, _, _) = memName name names
+
+-- | 写接口时的位置表保底：程序若来自缓存视图（视图不带 span），新算出的 `msDefLocs`
+-- 会是空的——直接用它会**覆盖掉**同一地址上原本正确的位置表，之后所有增量构建都丢
+-- `#line` 与 `dt_def_locs`。这里按定义名精确取旧表（只补新载荷里仍存在的定义），
+-- 位置表只服务 `#line` 与错误回溯，多补一分也不会改变语义。
+export mergeDefLocsFrom : Maybe ModuleState -> ModuleState -> ModuleState
+mergeDefLocsFrom Nothing mi = mi
+mergeDefLocsFrom (Just old) mi =
+  if length mi.msDefLocs > 0 then
+    mi
+  else
+    let
+      names = map dtDefName (cachedDefs mi.msCached)
+      kept = filter (hasLocName names) old.msDefLocs
+    in if length kept == 0 then mi else setDefLocs kept mi
+
+-- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
+-- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
+ifaceHashVersion : String
+ifaceHashVersion = "vuna-iface-hash 17 (user macros)"
+
+-- ---------------------------------------------------------------
+-- 哈希：接口身份需要强哈希，不能用通用容器哈希
+-- ---------------------------------------------------------------
+-- `strHash` / `hashStr` 是容器分布哈希，碰撞概率不适合作为「错误复用」的判定；
+-- 接口哈希用 SHA-256（`shaText`）；
+-- `hashTextStrong` 是「必须落成 Int」位置（排序键 / 工具缓存 / codegen unit key）的统一
+-- 强哈希：SHA-256 的 63-bit 派生键（`Hash.contentKey`），不做多 lane 盐折叠。
+export hashTextStrong : String -> Int
+hashTextStrong s = Vunac.Base.Hash.contentKey s
+
+-- | 内容摘要（SHA-256，64 位小写十六进制）：碰撞面在几百模块规模上必须可忽略。
+export shaText : String -> String
+shaText s = Vunac.Base.Hash.digestHex (Vunac.Base.Hash.digestOfString s)
+
+-- | 大载荷段（源文本 / 规范编码字节）的内容地址：先 4-lane 预哈希折叠，再做 SHA-256
+-- （与 `Hash.contentAddress` 同一函数）。
+export payloadDigest : String -> String
+payloadDigest s = Vunac.Base.Hash.contentAddress s
+
+-- | 可解析分片：长度前缀，保证多段拼接无歧义。
+partOf : String -> List String
+partOf s = [strFromInt (strLength s), ":", s]
+
+-- | 多个规范分片 → 一个内容摘要。
+digestParts : List String -> String
+digestParts ps = shaText (strConcatMany (flatParts ps))
+
+flatParts : List String -> List String
+flatParts [] = []
+flatParts (p :: rest) = append (partOf p) (flatParts rest)
+
+-- | 依赖接口不可得时的哨兵（永不失配任何真实哈希）。
+export depMissingHash : String
+depMissingHash = "missing"
+
+-- 哈希前按**语义键文本**规范化顺序（不再用哈希值当排序键）：同一集合在「全量 / 增量」
+-- 两条路径上的列表顺序可能不同（globals 由「干净模块产物 + 本次精化产物」拼接），
+-- 接口哈希不能因此漂移。按键文本排序是确定性的，也消除「两个名字哈希碰撞 ⇒ 顺序歧义」
+-- 这一类隐患。`sortBy` 是混合归并（已有序输入直接返回，O(d log d)）。
+sortTextPairs : List (String, a) -> List (String, a)
+sortTextPairs ps = sortBy (\a, b => firstOf a <= firstOf b) ps
+
+sortByText : (a -> String) -> List a -> List a
+sortByText key xs = map secondOf (sortTextPairs (map (\x => (key x, x)) xs))
+
+-- 接口哈希里的项直接用模块状态里的项：擦除位残 meta 在写摘要时已冻结成稳定负编号
+-- （`Driver/Cache.freezeCachedProgram`），全量 / 增量两条路径对同一模块给出同一组 id，
+-- 不需要再按出现顺序重编号。
+
+-- ---------------------------------------------------------------
+-- 接口哈希的各段（显式规范编码）
+-- ---------------------------------------------------------------
+-- 段输入先规范化顺序（`sortByText`），再由 `Canonical.*` 编码：span / 路径不参与，
+-- 读方消费的字段全部覆盖（含 `ExportEntry.parent`、fixity 别名目标、record 字段类型）。
+encDefView : (String, Term, Maybe Term) -> List String -> List String
+encDefView (name, ty, body) acc = encStr name (encTerm ty (encMaybe encTerm body acc))
+
+hashDefView : List String -> DtDef -> (String, Term, Maybe Term)
+hashDefView names d =
+  let
+    name = dtDefName d
+    body = if memName name names then Nothing else dtDefBody d
+  in (name, dtDefType d, body)
+
+hashDefs : List String -> List DtDef -> String
+hashDefs names ds =
+  payloadDigest (encTop (encList encDefView) (sortByText defViewName (map (hashDefView names) ds)))
+
+hashOpaque : List String -> String
+hashOpaque names = payloadDigest (encTop (encList encStr) (sortByText (\n => n) names))
+
+-- 数据族 + 构造子 / 实例 / 类 / globals / 导出表：闭合项，无 span / 无路径，显式编码。
+hashDatas : List DtData -> String
+hashDatas ds = payloadDigest (encTop (encList encDtData) (sortByText (\d => dtDataName d) ds))
+
+hashInsts : List DtInst -> String
+hashInsts is = payloadDigest (encTop (encList encDtInstSem) (sortByText dtInstKey is))
+
+hashClasses : List DtClass -> String
+hashClasses cs =
+  payloadDigest (encTop (encList encDtClassSem) (sortByText (\c => dtClassName c) cs))
+
+-- | globals 的（名字, 项）对。
+encGlobal : (String, Term) -> List String -> List String
+encGlobal (n, t) acc = encStr n (encTerm t acc)
+
+hashGlobals : List (String, Term) -> String
+hashGlobals gs = payloadDigest (encTop (encList encGlobal) (sortByText (\p => firstOf p) gs))
+
+-- 导出条目：ctor 条目的 `parent`（所属类型）也参与键与编码。
+exportKeyOf : ExportEntry -> String
+exportKeyOf e = "${e.public}|${e.kind}|${e.target}|${e.parent}"
+
+hashExports : List ExportEntry -> String
+hashExports es = payloadDigest (encTop (encList encExportEntry) (sortByText exportKeyOf es))
+
+-- fixity 带 span：编码器丢弃 span，只写操作符 / 级别 / 结合性 / 别名目标。
+hashFixities : List FixityDecl -> String
+hashFixities fs = payloadDigest (encTop (encList encFixity) fs)
+
+-- 宏模板进下游可见语义面：定义变了，下游展开结果就变，缓存必须失效。
+hashMacros : List MacroDecl -> String
+hashMacros ms = payloadDigest (encTop (encList encMacroDecl) (sortByText macroName ms))
+
+-- record 头：结构化 `RecordMeta`（字段类型表达式也进编码；只覆盖名字+序号会漏失效）。
+hashRecords : List RecordMeta -> String
+hashRecords recs = payloadDigest (encTop (encList encRecordMeta) recs)
+
+-- 模块图数据（import 名 / alias / 限定标志；span 不参与）。
+hashImports : List Import -> String
+hashImports is = payloadDigest (encTop (encList encImport) is)
+
+-- 模块接口摘要：`defs` 是最贵的一项。`opaque` 体在摘要里不可见，签名参与。
+moduleHashes : String -> String -> List Import -> List Import -> List FixityDecl -> List MacroDecl -> List RecordMeta -> List ExportEntry -> CachedProgram -> String
+moduleHashes name pkg imports implicitImports fixities macros records exports cp =
+  let
+    opaqueNames = map opaqueBaseName (cachedOpaqueOf cp)
+    im = hashImports imports
+    imi = hashImports implicitImports
+    fx = hashFixities fixities
+    mc = hashMacros macros
+    re = hashRecords records
+    ex = hashExports exports
+    da = hashDatas (cachedDatas cp)
+    gl = hashGlobals (cachedGlobals cp)
+    inst = hashInsts (cachedInsts cp)
+    cl = hashClasses (cachedClasses cp)
+    op = hashOpaque (cachedOpaqueOf cp)
+    defsIface = hashDefs opaqueNames (cachedDefs cp)
+  in digestParts
+    [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, defsIface, gl, inst, cl, ex, op]
+
+export hashOfIface : ModuleState -> String
+hashOfIface m =
+  moduleHashes
+    (msNameOf m)
+    (msPackageOf m)
+    (msImportsOf m)
+    (msImplicitImportsOf m)
+    (msFixitiesOf m)
+    (msMacrosOf m)
+    (msRecordsOf m)
+    (msExportsOf m)
+    (msCachedOf m)
+
+-- ---------------------------------------------------------------
+-- 归属索引（与 codegen 同一规则）：decl/data 表命中优先，带点名字回落模块前缀。
+-- 用 HashMap 而不是线性 lookupPair：一个包有上千个 global、几十个模块，线性扫描会让
+-- 写接口的代价变成 O(#模块 × #声明 × #归属项)。
+-- ---------------------------------------------------------------
+record OwnerIndex where
+  oiDef : HashMap String String
+  oiData : HashMap String String
+  oiCtor : HashMap String String
+  oiKnown : List String
+
+tblOwner : HashMap String String -> String -> Maybe String
+tblOwner t name = HashMap.lookup name t
+
+prefixOwner : List String -> String -> Maybe String
+prefixOwner knownModules name =
+  let
+    prefix = modulePrefixOfName name
+  in if memName prefix knownModules then Just prefix else Nothing
+
+defOwnerOf : OwnerIndex -> String -> Maybe String
+defOwnerOf oi name =
+  case tblOwner oi.oiDef name of
+    Just o => Just o
+    Nothing => if containsDot name then prefixOwner oi.oiKnown name else Nothing
+
+dataOwnerOf : OwnerIndex -> String -> Maybe String
+dataOwnerOf oi name =
+  case tblOwner oi.oiData name of
+    Just o => Just o
+    Nothing => if containsDot name then prefixOwner oi.oiKnown name else Nothing
+
+-- 构造子 → 数据族名；数据族自身的归属在 oiData 里。
+ctorFamilyPairs : List DtData -> List (String, String)
+ctorFamilyPairs [] = []
+ctorFamilyPairs (d :: rest) =
+  append (map (\c => (dtCtorName c, dtDataName d)) (dtDataCtors d)) (ctorFamilyPairs rest)
+
+ctorOwnerOf : OwnerIndex -> String -> Maybe String
+ctorOwnerOf oi name =
+  case tblOwner oi.oiCtor name of
+    Just fam => dataOwnerOf oi fam
+    Nothing => Nothing
+
+-- iface 覆盖性/归属检查用的 prelude 名单：用户可见内建 + 编译器 tracing 隐藏原语
+-- （`@vuna@…` 是 prelude 共享项，不归属任何模块）。
+stateBuiltinNames : List String
+stateBuiltinNames = append builtinNames internalIntrinsicNames
+
+-- global 的归属：prelude 名字（内建 primitive/原语）是共享项，不进任何模块；
+-- 其余按 def / data / 构造子 → 模块前缀。
+globalOwnerOf : OwnerIndex -> String -> Maybe String
+globalOwnerOf oi name =
+  if memName name stateBuiltinNames then
+    Nothing
+  else
+    case defOwnerOf oi name of
+      Just o => Just o
+      Nothing =>
+        case dataOwnerOf oi name of
+          Just o => Just o
+          Nothing => ctorOwnerOf oi name
+
+ownerIndexOf : SplitMeta -> List DtData -> OwnerIndex
+ownerIndexOf meta datas =
+  OwnerIndex
+    (HashMap.fromList meta.smDefOwners)
+    (HashMap.fromList meta.smDataOwners)
+    (HashMap.fromList (ctorFamilyPairs datas))
+    meta.smKnownModules
+
+-- 按 owner **一次分桶**。让每个模块对整包 datas/defs/globals/insts/classes
+-- 各做一遍 `filter` 是 O(#模块 × #程序项)；这里整包扫一遍建五张
+-- owner → 项表，逐模块 O(1) 取桶。桶内保持程序原顺序（前插后统一 reverse）。
+-- 整包 sols 的 HashMap Int 也只建一次：逐模块切片后重建
+-- `HashMap.fromList (dtProgSols prog)` 是 O(#模块 × #sols)。
+record ProgParts where
+  ppSols : HashMap Int Value
+  ppDatas : HashMap String (List DtData)
+  ppDefs : HashMap String (List DtDef)
+  ppGlobals : HashMap String (List (String, Term))
+  ppInsts : HashMap String (List DtInst)
+  ppClasses : HashMap String (List DtClass)
+
+partitionByOwner : (a -> Maybe String) -> List a -> HashMap String (List a)
+partitionByOwner ownerOf xs = reverseBuckets (partitionByOwnerGo ownerOf xs (HashMap.fromList []))
+
+partitionByOwnerGo : (a -> Maybe String) -> List a -> HashMap String (List a) -> HashMap String (List a)
+partitionByOwnerGo ownerOf [] tbl = tbl
+partitionByOwnerGo ownerOf (x :: rest) tbl =
+  case ownerOf x of
+    Nothing => partitionByOwnerGo ownerOf rest tbl
+    Just o => partitionByOwnerGo ownerOf rest (HashMap.insert o ((::) x (bucketOf o tbl)) tbl)
+
+bucketOf : String -> HashMap String (List a) -> List a
+bucketOf name tbl =
+  case HashMap.lookup name tbl of
+    Just xs => xs
+    Nothing => []
+
+reverseBuckets : HashMap String (List a) -> HashMap String (List a)
+reverseBuckets tbl = HashMap.fromList (map reverseBucket (HashMap.toList tbl))
+
+reverseBucket : (String, List a) -> (String, List a)
+reverseBucket (k, xs) = (k, reverse xs)
+
+progPartsOf : OwnerIndex -> DtProgram -> ProgParts
+progPartsOf oi prog =
+  ProgParts
+    (HashMap.fromList (dtProgSols prog))
+    (partitionByOwner (\d => dataOwnerOf oi (dtDataName d)) (dtProgDatas prog))
+    (partitionByOwner (\d => defOwnerOf oi (dtDefName d)) (dtProgDefs prog))
+    (partitionByOwner (\p => globalOwnerOf oi (firstOf p)) (dtProgGlobals prog))
+    (partitionByOwner (\i => defOwnerOf oi (dtInstSym i)) (dtProgInsts prog))
+    (partitionByOwner (\c => defOwnerOf oi (dtClassName c)) (dtProgClasses prog))
+
+-- 单模块的闭合产物：从预分桶取切片，再用整包 sols 做一次深度 zonk。sols 表与
+-- 实参 rig 表都由调用方整包建一次（`ProgParts` / `argRigsOfProgram`），不逐模块重建。
+-- zonk 后残留的擦除位 meta 按模块名冻结成负编号（`freezeCachedProgram`）——跨包共享
+-- 不再需要读侧重编号。
+cpOfModule : ArgRigs -> ProgParts -> DtProgram -> String -> List String -> CachedProgram
+cpOfModule rigs parts prog mod opaqueNames =
+  let
+    datas = bucketOf mod parts.ppDatas
+    defs = bucketOf mod parts.ppDefs
+    globals = bucketOf mod parts.ppGlobals
+    insts = bucketOf mod parts.ppInsts
+    classes = bucketOf mod parts.ppClasses
+    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] []
+  in withCachedOpaque
+    opaqueNames
+    (freezeCachedProgram mod (cachedOfProgramWithRigs rigs parts.ppSols slice))
+
+sourceOf : List (String, SourceInfo) -> String -> SourceInfo
+sourceOf [] _ = SourceInfo "" "" 0 0
+sourceOf ((n, s) :: rest) name = if n == name then s else sourceOf rest name
+
+importNameOf : Import -> String
+importNameOf imp = imp.importName
+
+importNamesOfModule : Module -> List String
+importNamesOfModule m = map importNameOf (append m.moduleImportsOf m.moduleImplicitImportsOf)
+
+-- | 依赖哈希表里是否还有"写接口时不可得"的哨兵：有则说明这份接口是在依赖接口缺失时
+-- 写下的，读侧不能信任它的依赖链（要重算并重写，见 Compile 的 clean 判定）。
+export hasMissingDep : List (String, String) -> Bool
+hasMissingDep [] = False
+hasMissingDep ((_, h) :: rest) = h == depMissingHash || hasMissingDep rest
+
+hashOfImportName : List (String, String) -> String -> String
+hashOfImportName tbl name =
+  case lookupPair name tbl of
+    Just h => h
+    Nothing => depMissingHash
+
+depHashesOf : List (String, String) -> Module -> List (String, String)
+depHashesOf tbl m = map (\n => (n, hashOfImportName tbl n)) (importNamesOfModule m)
+
+-- 归属表：干净模块没有源码 decls（由接口预置），归属从接口载荷的闭合产物重建；
+-- 其余模块（源码加载的脏模块）从已解析声明推导。
+unitOwnersOfModuleWith : List ModuleState -> Module -> UnitOwners
+unitOwnersOfModuleWith ifaces m =
+  case cleanStateOf ifaces (moduleNameOf m) of
+    Just mi => unitOwnersOfCached (moduleNameOf m) (msCachedOf mi)
+    Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
+
+cleanStateOf : List ModuleState -> String -> Maybe ModuleState
+cleanStateOf [] _ = Nothing
+cleanStateOf (m :: rest) name = if msNameOf m == name then Just m else cleanStateOf rest name
+
+-- 记录分两步：先算内容 + 接口哈希（哈希**不含**依赖哈希，与 TTC 的 ifaceHash 一致），
+-- 再用「全部模块 + 外部依赖」的完整哈希表回填 `msDepHashes`。这样不依赖折叠顺序，
+-- 也不会出现「依赖还没算到 → 哨兵/旧值」导致下一次运行误判脏。
+-- `clean` = 包内增量复用的模块（记录原样保留：增量路径没有干净模块的 sols，重算既贵
+-- 又可能改变签名面的 zonk 结果；原记录是唯一稳妥来源）。
+mkStateBase : ArgRigs -> String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List ModuleState -> (String -> String) -> Module -> ModuleState
+mkStateBase rigs pkg parts prog sources clean norm m =
+  case cleanStateOf clean (moduleNameOf m) of
+    Just old => old
+    Nothing =>
+      let
+        name = moduleNameOf m
+        cp = cpOfModule rigs parts prog name (moduleOpaqueOf m)
+        records = recordsOfDecls (m.moduleDeclsOf)
+        macros = m.moduleMacrosOf
+        h =
+          moduleHashes
+            name
+            pkg
+            m.moduleImportsOf
+            m.moduleImplicitImportsOf
+            m.moduleFixitiesOf
+            macros
+            records
+            m.moduleExportsOf
+            cp
+      in ModuleState
+        name
+        pkg
+        (sourceOf sources name)
+        h
+        []
+        m.moduleImportsOf
+        m.moduleImplicitImportsOf
+        m.moduleExportsOf
+        m.moduleFixitiesOf
+        macros
+        records
+        []
+        cp
+        (defLocsOfDefs norm (cachedDefs cp))
+
+finishState : List (String, String) -> List ModuleState -> Module -> ModuleState -> ModuleState
+finishState tbl clean m mi =
+  case cleanStateOf clean (msNameOf mi) of
+    Just old => old
+    Nothing =>
+      ModuleState
+        (msNameOf mi)
+        (msPackageOf mi)
+        (msSourceOf mi)
+        (msIfaceHashOf mi)
+        (depHashesOf tbl m)
+        (msImportsOf mi)
+        (msImplicitImportsOf mi)
+        (msExportsOf mi)
+        (msFixitiesOf mi)
+        (msMacrosOf mi)
+        (msRecordsOf mi)
+        (msPreparedOf mi)
+        (msCachedOf mi)
+        (msDefLocsOf mi)
+
+statesGo : String -> ProgParts -> DtProgram -> List (String, SourceInfo) -> List (String, String) -> List ModuleState -> (String -> String) -> List Module -> Check (List ModuleState, List (String, String))
+statesGo pkg parts prog sources knownDeps clean norm modules =
+  let
+    rigs = argRigsOfProgram prog
+    built = map (\m => (m, mkStateBase rigs pkg parts prog sources clean norm m)) modules
+    hashes = map (\p => (msNameOf (secondOf p), msIfaceHashOf (secondOf p))) built
+    fullTbl = append knownDeps hashes
+  in Vunac.Base.Check.bind (preparedStates fullTbl clean built) (\ifaces => OkC (ifaces, fullTbl))
+
+-- ---------------------------------------------------------------
+-- 覆盖性检查：本包模块拥有的 def/data/inst/class/global 必须全部出现在某个模块摘要里
+-- （归属表漏项会让依赖方静默拿到不完整接口，所以写侧宁可失败，不写缓存）。
+-- 四个成员判断用 `HashMap String Bool`：对每个 artifact 名线性扫 merged 是 O(n²)。
+-- ---------------------------------------------------------------
+ownerOfAny : OwnerIndex -> String -> Maybe String
+ownerOfAny oi name =
+  case defOwnerOf oi name of
+    Just o => Just o
+    Nothing =>
+      case dataOwnerOf oi name of
+        Just o => Just o
+        Nothing => ctorOwnerOf oi name
+
+coverageIssueOf : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> String -> String
+coverageIssueOf oi ourNames inherited merged prelude name =
+  if HashMap.member name prelude then
+    ""
+  else if HashMap.member name inherited then
+    ""
+  else
+    case ownerOfAny oi name of
+      -- 匿名入口（没有命名入口模块）没有接口，入口声明不参与覆盖性判据；
+      -- 包入口是普通模块 `Main`，它的产物必须由自己的接口覆盖。
+      Just o => if o == entryOwner && not (HashMap.member entryOwner ourNames) then "" else if HashMap.member o ourNames then if HashMap.member name merged then "" else "missing-from-iface ${name} -> ${o}" else ""
+      Nothing => "unowned ${name}"
+
+coverageIssueGo : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List String -> String
+coverageIssueGo oi ourNames inherited merged prelude [] = ""
+coverageIssueGo oi ourNames inherited merged prelude (name :: rest) =
+  let
+    issue = coverageIssueOf oi ourNames inherited merged prelude name
+  in if issue == "" then coverageIssueGo oi ourNames inherited merged prelude rest else issue
+
+isSealName : String -> Bool
+isSealName n = startsWith "vuna_seal_" n
+
+artifactNamesOf : DtProgram -> List String
+artifactNamesOf prog =
+  filter
+    (\n => not (isSealName n))
+    (append (map dtDataName (dtProgDatas prog)) (append (map dtDefName (dtProgDefs prog)) (append (map dtInstSym (dtProgInsts prog)) (append (map dtClassName (dtProgClasses prog)) (map firstOf (dtProgGlobals prog))))))
+
+-- 摘要里已出现的全部名字（data / ctor / def / inst / class / global），用于覆盖性检查。
+dataNamesOf : CachedProgram -> List String
+dataNamesOf cp = map dtDataName (cachedDatas cp)
+
+ctorNamesOf : CachedProgram -> List String
+ctorNamesOf cp = concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)
+
+stateNamesOf : ModuleState -> List String
+stateNamesOf m =
+  let
+    cp = msCachedOf m
+  in append
+    (dataNamesOf cp)
+    (append (ctorNamesOf cp) (append (map dtDefName (cachedDefs cp)) (append (map dtInstSym (cachedInsts cp)) (append (map dtClassName (cachedClasses cp)) (map firstOf (cachedGlobals cp))))))
+
+stateArtifactNames : List ModuleState -> List String
+stateArtifactNames ifaces = concatMap stateNamesOf ifaces
+
+firstCoverageIssue : OwnerIndex -> List String -> List String -> List ModuleState -> DtProgram -> Maybe String
+firstCoverageIssue oi ourNames inherited ifaces prog =
+  let
+    merged = stateArtifactNames ifaces
+    mergedTbl = HashMap.ofNames merged
+    ourTbl = HashMap.ofNames ourNames
+    inhTbl = HashMap.ofNames inherited
+    preludeTbl = HashMap.ofNames stateBuiltinNames
+    issue = coverageIssueGo oi ourTbl inhTbl mergedTbl preludeTbl (artifactNamesOf prog)
+  in if issue == "" then Nothing else Just issue
+
+-- ---------------------------------------------------------------
+-- 包接口构造
+-- ---------------------------------------------------------------
+-- 本包模块 → 模块接口列表（拓扑序：Loader 的列表是依赖者在前的反序）。
+-- 包入口是普通模块 `Main`（含 app 模块），和 lib 模块一样写接口；匿名入口的声明
+-- 仍然不写接口（没有可复用的模块面）。
+coverageResult : OwnerIndex -> List String -> List String -> List ModuleState -> DtProgram -> Check (List ModuleState)
+coverageResult oi ourNames inherited ifaces prog =
+  case firstCoverageIssue oi ourNames inherited ifaces prog of
+    Just issue => icInternal "iface: ${issue}"
+    Nothing => OkC ifaces
+
+export stateOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ModuleState -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ModuleState)
+stateOfPackage pkg sources knownDeps inherited clean modules entryDecls prog norm =
+  let
+    ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
+    declModules = map (unitOwnersOfModuleWith clean) modules
+    meta = splitMetaOf declModules entryDecls
+    oi = ownerIndexOf meta (dtProgDatas prog)
+    parts = progPartsOf oi prog
+    ourNames = map moduleNameOf ourModules
+  in Vunac.Base.Check.bind
+    (statesGo pkg parts prog sources knownDeps clean norm ourModules)
+    (\res => coverageResult oi ourNames inherited (firstOf res) prog)
+
+-- ---------------------------------------------------------------
+-- 单模块接口（LSP 增量写回）
+-- ---------------------------------------------------------------
+-- 与 `stateOfPackage` 同一套归属 / 接口哈希 / 覆盖性语义，只构造 `name` 这一个模块的
+-- 摘要（LSP 每次请求只精化当前模块，写回也只写它）。
+--   - `clean`：包内其余已判干净的模块记录（原样参与覆盖性检查，不重算）；
+--   - `knownDeps`：依赖包模块的接口哈希表（调用方从依赖 manifest 汇总）；
+--   - 覆盖性检查用 clean ∪ {本模块} 的 artifact 名字集合：任一 artifact 缺归属或未被
+--     覆盖（例如同时还有别的脏模块被精化）⇒ Err，调用方跳过写（不写不完整摘要）。
+findNamedModule : List Module -> String -> Maybe Module
+findNamedModule [] _ = Nothing
+findNamedModule (m :: rest) name =
+  if moduleNameOf m == name then Just m else findNamedModule rest name
+
+-- 单模块覆盖性：只要求「归属本模块的 artifact」都出现在摘要里。依赖包注入的 artifact
+-- （`inherited`）与包内其它模块的 artifact 不参与（它们各自有接口，或不由本次写回负责）。
+sameOwner : String -> Maybe String -> Bool
+sameOwner mod (Just o) = o == mod
+sameOwner mod Nothing = False
+
+ownedByModule : OwnerIndex -> String -> String -> Bool
+ownedByModule oi name artifact = sameOwner name (globalOwnerOf oi artifact)
+
+moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ModuleState -> Bool
+moduleCoverageOk oi inherited name prog mi =
+  let
+    present = stateNamesOf mi
+  in allOwnedPresent oi inherited name (artifactNamesOf prog) present
+
+allOwnedPresent : OwnerIndex -> List String -> String -> List String -> List String -> Bool
+allOwnedPresent oi inherited name [] present = True
+allOwnedPresent oi inherited name (a :: rest) present =
+  let
+    skip = memName a inherited || not (ownedByModule oi name a)
+  in if skip then
+    allOwnedPresent oi inherited name rest present
+  else
+    memName a present && allOwnedPresent oi inherited name rest present
+
+export stateOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ModuleState -> List Module -> DtProgram -> (String -> String) -> String -> Check ModuleState
+stateOfModule pkg si knownDeps inherited clean modules prog norm name =
+  let
+    ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
+    declModules = map (unitOwnersOfModuleWith clean) modules
+    -- 单模块写回只切本模块：入口模块 `Main` 也走普通模块覆盖性判据。
+    meta = splitMetaOf declModules []
+    oi = ownerIndexOf meta (dtProgDatas prog)
+    parts = progPartsOf oi prog
+    _ourNames = map moduleNameOf ourModules
+  in case findNamedModule ourModules name of
+    Nothing => icInternal "iface: module ${name} is not part of the checked package"
+    Just m =>
+      let
+        mi0 = mkStateBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
+        tbl = append knownDeps (map (\x => (msNameOf x, msIfaceHashOf x)) (append clean [mi0]))
+        mi = finishState tbl [] m mi0
+      in Vunac.Base.Check.bind (preparedForModule m) (
+          \prep =>
+            let
+              miP = setPrepared prep mi
+            in if moduleCoverageOk oi inherited name prog miP then OkC miP else icInternal "iface: module ${name} has uncovered artifacts"
+        )
+
+export moduleNamesOf : List ModuleState -> List String
+moduleNamesOf [] = []
+moduleNamesOf (m :: rest) = msNameOf m :: moduleNamesOf rest
+
+-- | `SourceInfo`：路径 / 源内容摘要 / mtime / size（全部参与载荷 roundtrip）。
+export encSourceInfo : SourceInfo -> List String -> List String
+encSourceInfo s acc = encStr s.siPath (encStr s.siHash (encInt s.siMtime (encInt s.siSize acc)))
+
+export decSourceInfo : Int -> Cur -> Maybe (SourceInfo, Cur)
+decSourceInfo fuel c =
+  thenPair
+    (decStr (fuel - 1) c)
+    (\path, b1 => thenPair (decStr (fuel - 1) b1) (\hash, b2 => thenPair (decInt (fuel - 1) b2) (\mtime, b3 => thenPair (decInt (fuel - 1) b3) (\size, b4 => Just (SourceInfo path hash mtime size, b4)))))
+
+export encDepPair : (String, String) -> List String -> List String
+encDepPair (n, h) acc = encStr n (encStr h acc)
+
+export decDepPair : Int -> Cur -> Maybe ((String, String), Cur)
+decDepPair fuel c =
+  thenPair
+    (decStr (fuel - 1) c)
+    (\n, b1 => thenPair (decStr (fuel - 1) b1) (\h, b2 => Just ((n, h), b2)))
+
+-- | `ModuleState` 的规范编码（字段顺序 = record 声明顺序）。
+encModuleStatePayload : ModuleState -> List String -> List String
+encModuleStatePayload m acc =
+  encStr
+    m.msName
+    (encStr m.msPackage (encSourceInfo m.msSource (encStr m.msIfaceHash (encList encDepPair m.msDepHashes (encList encImport m.msImports (encList encImport m.msImplicitImports (encList encExportEntry m.msExports (encList encFixity m.msFixities (encList encMacroDecl m.msMacros (encList encRecordMeta m.msRecords (encList encDecl m.msPrepared (encCachedProgram m.msCached (encList encDefLoc m.msDefLocs acc)))))))))))))
+
+-- | `ModuleState` 载荷字节（落盘用）。
+export encModuleStateAt : ModuleState -> List String -> List String
+encModuleStateAt = encModuleStatePayload
+
+export encModuleState : ModuleState -> String
+encModuleState m = encTop encModuleStatePayload m
+
+export decModuleStateAt : Int -> Cur -> Maybe (ModuleState, Cur)
+decModuleStateAt = decModuleStatePayload
+
+decModuleStatePayload : Int -> Cur -> Maybe (ModuleState, Cur)
+decModuleStatePayload fuel c =
+  do
+    p1 <- decStr (fuel - 1) c
+    p2 <- decStr (fuel - 1) (secondOf p1)
+    p3 <- decSourceInfo (fuel - 1) (secondOf p2)
+    p4 <- decStr (fuel - 1) (secondOf p3)
+    p5 <- decList decDepPair (fuel - 1) (secondOf p4)
+    p6 <- decList decImport (fuel - 1) (secondOf p5)
+    p7 <- decList decImport (fuel - 1) (secondOf p6)
+    p8 <- decList decExportEntry (fuel - 1) (secondOf p7)
+    p9 <- decList decFixity (fuel - 1) (secondOf p8)
+    p9b <- decList decMacroDecl (fuel - 1) (secondOf p9)
+    p10 <- decList decRecordMeta (fuel - 1) (secondOf p9b)
+    p11 <- decList decDecl (fuel - 1) (secondOf p10)
+    p12 <- decCachedProgram (fuel - 1) (secondOf p11)
+    p13 <- decList decDefLoc (fuel - 1) (secondOf p12)
+    pure
+      (ModuleState (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4) (firstOf p5) (firstOf p6) (firstOf p7) (firstOf p8) (firstOf p9) (firstOf p9b) (firstOf p10) (firstOf p11) (firstOf p12) (firstOf p13), secondOf p13)
+
+export decModuleStateComplete : String -> Maybe ModuleState
+decModuleStateComplete s =
+  case decModuleStatePayload (strLength s) (curOf s) of
+    Nothing => Nothing
+    Just (m, rest) => if curAtEnd rest then Just m else Nothing

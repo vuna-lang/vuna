@@ -77,7 +77,7 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtContractSyms:
   mov qword ptr [rbp-8], 0
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_irRtContractSyms_lam0_1]
   mov qword ptr [rbp-16], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms]
+  mov rax, [rip + rt_caf_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   mov rsi, rax
@@ -292,7 +292,7 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymText:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_RuntimeSym_x46_irRtContractSymText
+  jmp vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText
   .L38:
   call rt_trap_impossible
   .L39:
@@ -332,9 +332,9 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
   mov qword ptr [rbp-16], rax
-  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-24], rax
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40_1]
   mov qword ptr [rbp-32], rax
@@ -344,9 +344,9 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_map
   mov qword ptr [rbp-48], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
   mov qword ptr [rbp-56], rax
-  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-64], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-72], rax
@@ -371,8 +371,8 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymOfText:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L41:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
+  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rdx, [rbp-16]
   mov rcx, [rip + rt_caf_Vuna_x46_Ir_x46_Sym_x46_symTbl]
   mov rsp, rbp

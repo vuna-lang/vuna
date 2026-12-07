@@ -1,5 +1,6 @@
 module Vuna.Ir.EffectDispatch where
 
+import Base
 -- Vuna.Ir.EffectDispatch：效应派发的字符串路由 → 整数 id。
 --
 -- Elab 产出 `performCore n key sig op` / `handleWith n key …`；基库包装调用
@@ -13,7 +14,7 @@ module Vuna.Ir.EffectDispatch where
 --
 -- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import 后端。
 import Base.Data.List as List
-import Vuna.Compiler.Base.Intrinsics
+import Vunac.Base.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 
@@ -26,8 +27,8 @@ dispatchIdNameOf name arity =
   else
     case name of
       "Base.Effect.Core.performCore" => if arity == 3 then Just "Base.Effect.Core.performCoreId" else Nothing
-      "Base.Effect.Core.handleCore" => if arity == 5 then Just "Vuna.Core.handleCoreId" else Nothing
-      "Base.Effect.Core.handleCoreAt" => if arity == 5 then Just "Vuna.Core.handleCoreAtId" else Nothing
+      "Base.Effect.Core.handleCore" => if arity == 5 then Just "Core.handleCoreId" else Nothing
+      "Base.Effect.Core.handleCoreAt" => if arity == 5 then Just "Core.handleCoreAtId" else Nothing
       "Base.Effect.Core.handleCoreLin" => if arity == 5 then Just "Base.Effect.Core.handleCoreLinId" else Nothing
       "Base.Effect.Core.handleWith" => if arity == 5 then Just "Base.Effect.Core.handleWithId" else Nothing
       "Base.Effect.Core.handleWithAt" => if arity == 5 then Just "Base.Effect.Core.handleWithAtId" else Nothing

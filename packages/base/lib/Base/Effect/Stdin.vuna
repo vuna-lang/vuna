@@ -4,7 +4,7 @@
 -- 直调 `@vuna@prim_eff_*`，EOF 由宿主状态槽区分。
 module Base.Effect.Stdin where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Class.Eq

@@ -1,9 +1,0 @@
--- 没有 `class Monad` / 没有 Prelude：do 的 bind 双名都不可见。
-prog : Int
-prog =
-  do
-    x <- 1
-    x
-
-main : Int
-main = 0

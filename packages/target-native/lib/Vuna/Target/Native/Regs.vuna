@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Regs where
 
+import Base
 -- 标量帧槽提升到 callee-saved 寄存器。
 --
 -- 帧槽是所有 binder 的统一落点，因此热点循环的每次迭代都在「写槽 → 读回」上绕一圈。

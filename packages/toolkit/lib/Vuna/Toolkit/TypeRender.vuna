@@ -12,11 +12,12 @@
 -- 不受打印改动影响。
 module Vuna.Toolkit.TypeRender where
 
+import Base
 import Base.Data.List as List
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.TupleArity
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Lexer
+import Vunac.Base.Check
+import Vunac.Base.TupleArity
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Lexer
 
 -- | 打印一个类型表达式（无签名约束前缀）：箭头右结合、应用参数与嵌套类型加括号。
 export renderType : Expr -> String

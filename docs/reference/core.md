@@ -7,7 +7,7 @@
 
 ## 1. Core 表示
 
-`Vuna.Compiler.Core.Term` 是表示层的唯一真源：
+`Vunac.Core.Term` 是表示层的唯一真源：
 
 ```vuna
 data Term where
@@ -138,7 +138,7 @@ data Term where
   `CtxEnvDeclared` 是**未代入**索引精化的声明侧环境，`CtxEnvRefined` 是取用侧（类型求值
   享受分支等式）。不透明判定（`isOpaqueRuntimeTyIn` / 分支 binder / 字段）必须用前者：
   把精化塞进声明侧会让 `res x` 在具体索引下归约成 `Int`，擦除决定与生成的 `Obj.t` 表示
-  错配（回归夹具 `packages/compiler/test/corpus/dt/74_ctor_check_index.vuna`，ocamlopt
+  错配（回归夹具 `packages/vunac/test/corpus/dt/74_ctor_check_index.vuna`，ocamlopt
   报类型错）。
 - **表现层 cast**：`prim_erase` 是隐藏 intrinsic，`IntrinsicOp.OpIdentity`
   让求值期把它归约为唯一实参；`Core.Eval.applyValueFuel` 另外在**函数位置**直接消去，
@@ -189,7 +189,7 @@ Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**�
   匿名入口声明必须不带点、非空、不重复；每个运行时 `DtDef` / `DtData` 必须有归属。
 - **依赖分组**：Kosaraju SCC（`Ir.Analysis.assembleGroupNames`）在 Lowering 期算出，结果带
   `irGroupIsRec`；自 / 互递归才用 `let rec ... and ...`；零参顶层定义生成 `let v_x = body`。
-- **边界护栏**：依赖方向由 `packages/compiler/vuna.toml` 的 `[layers]` 声明、loader 强制（`Ir` 只依赖
+- **边界护栏**：依赖方向由 `packages/vunac/vuna.toml` 的 `[layers]` 声明、loader 强制（`Ir` 只依赖
   `Base`，见 [packages.md](packages.md)「层约束」）；`checks.ir-boundary`
   （`checks/lib/ir-boundary.sh`）只留正向断言（必须 import 某模块）与 IR 形状断言。
 

@@ -4,6 +4,7 @@
 -- 唯一来源；`vuna-dev` 的命令表从这里拼接，避免两处描述漂移。
 module Vuna.Toolchain.Inspect.Spec where
 
+import Base
 import Vuna.Plugin.Command
 
 -- | 源码检查类命令与子命令。

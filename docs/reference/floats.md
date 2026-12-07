@@ -56,7 +56,7 @@ floatToNat / floatToNatMaybe : Float -> Nat / Maybe Nat
 
 `Base.Data.Float` 随 `Base` 门面自动可见：`abs`、`sqrt`、上述转换/取整 helper、
 `FromFloat` 字面量转换与 `Show` 实例都不需要 import（`Eq` / `Ord` / `Num` / `Neg` 实例在
-`Vuna.Core`；显式 `import Base.Data.Float as Float` 仍允许）。`show` 的文本规则与 OCaml `string_of_float`
+`Core`；显式 `import Base.Data.Float as Float` 仍允许）。`show` 的文本规则与 OCaml `string_of_float`
 一致（`%.12g`：12 位有效数字、去掉尾随零、定点范围 `[-4, 12)`、整数值保留结尾 `.`）：
 
 | 值 | 文本 |
@@ -82,7 +82,7 @@ floatToNat / floatToNatMaybe : Float -> Nat / Maybe Nat
 True）。`VFloat` 的值形态就是宿主 double：算术与比较**不经过文本**，字面量文本只在
 求值入口解析一次（`quote` 时才按 `%.12g` 落回文本），因此 `1.0 / 3.0 * 3.0` 是 `1.0`、
 `0.1 + 0.2 == 0.3` 是 `False`，与产物逐位一致（回归夹具
-`packages/compiler/test/corpus/float/12_precision_roundtrip`）：
+`packages/vunac/test/corpus/float/12_precision_roundtrip`）：
 
 ```console
 vuna> 1.5 + 2.25
@@ -110,17 +110,17 @@ REPL 的 `:type` 仍只做类型检查，不等价于求值。**类型表达式�
 class 定义：
 
 ```vuna
--- Vuna.Core（Base.Class.FromString 重导出）
+-- Core（Base.Class.FromString 重导出）
 class FromString a where
   fromString : String -> a
 instance FromString String where fromString s = s
 
--- Vuna.Core（Base.Class.FromInt 重导出）
+-- Core（Base.Class.FromInt 重导出）
 class FromInt a where
   fromInt : Int -> a
 instance FromInt Int where fromInt n = n
 
--- Vuna.Core（Base.Data.Float / Base.Class 重导出）
+-- Core（Base.Data.Float / Base.Class 重导出）
 class FromFloat a where
   fromFloat : Float -> a
 instance FromFloat Float where fromFloat x = x
@@ -165,13 +165,13 @@ main =
 ## Base 与产物影响
 
 `Base.Data.Float` 由 `Base` 门面重导出（`module Base.Data.Float` + `export module Base.Data.Float`）。
-Float 语法/类型/运算符/`main` 支持一直在编译器里，不需要库导入；`Vuna.Core` 提供
+Float 语法/类型/运算符/`main` 支持一直在编译器里，不需要库导入；`Core` 提供
 `FromFloat` class 与 `Eq` / `Ord` / `Num` / `Neg` 实例，`Base.Data.Float` 提供 helper 与
 `Show Float`。取舍：
 
 * `FromFloat`、`abs` / `sqrt` / `intToFloat` / `floatToIntTrunc` / `floatToIntSat` /
   `floatToIntMaybe` / 取整 helper 与 `Show/Eq/Ord Float` 随自动导入可见
-  （`Vuna.Core` 恒可见，`Base.Data.Float` 随 `Base` 门面）；`deriving (Show, Eq, Ord)` 的
+  （`Core` 恒可见，`Base.Data.Float` 随 `Base` 门面）；`deriving (Show, Eq, Ord)` 的
   包装类型字段是 Float 时也不需要额外 import。
 * 代价：`Base` 门面的导入闭包包含 `Base.Data.Float`，`Driver.SplitGen` 按**全部定义**扫描
   浮点用法，因此所有依赖 `vuna-base` 的程序的 `Vuna_runtime.ml` 都会追加浮点 helper；
@@ -182,7 +182,7 @@ Float 语法/类型/运算符/`main` 支持一直在编译器里，不需要库�
 
 ## 测试
 
-`packages/compiler/test/corpus/float`（`[test.family.float]`，章节 60）覆盖字面量/算术、比较/相等、转换、
+`packages/vunac/test/corpus/float`（`[test.family.float]`，章节 60）覆盖字面量/算术、比较/相等、转换、
 模板插值、`Show/Eq/Ord` 实例、`FromFloat` + `deriving`、`main : Float`、默认可见性
 （`10_prelude_float`）、核心求值的 double 精度（`12_precision_roundtrip`：文本往返
 不再参与算术/比较）与两条负例（隐式混用、类型表达式里的浮点字面量）。浮点夹具

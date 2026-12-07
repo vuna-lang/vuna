@@ -6,5 +6,5 @@
 -- 仍导入 `Base.Effect.Core`。
 module Base.Effect.CoreApi where
 
-export import Vuna.Core (Eff, Row, Named, Member, rowRem, rowAppend, effPrim, weaken, runPure, runEff)
+export import Core (Eff(..), Row(..), Named(..), Member(..), rowRem, rowAppend, effPrim, weaken, runPure, runEff)
 export import Base.Effect.Core (defaultInstance, weakenRow, raise, raiseTo, Scoped, scope, handleScoped, handleSelf, sendCore, performCore, handleCore, handleCoreLin, discardLinFun, EffSig, sigFn, sigOf, handleWith, handleWithAt, bracket, finally, joinEff, joinEffNilOuter)

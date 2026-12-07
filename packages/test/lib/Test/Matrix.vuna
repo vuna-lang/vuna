@@ -5,6 +5,7 @@
 -- 都读它，避免各写一份。
 module Test.Matrix where
 
+import Base
 import Base.Data.List
 import Base.Data.String
 

@@ -20,13 +20,13 @@
 #   nix/tools/dev-loop.sh -p toolchain -- fmt --check packages/toolchain
 #   nix/tools/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
 #   nix/tools/dev-loop.sh -p compiler -- version        # 构建工作树编译器
-#   nix/tools/dev-loop.sh --compiler packages/compiler/.output/bin/vuna-compiler -- check .
+#   nix/tools/dev-loop.sh --compiler packages/vunac/.output/bin/vunac -- check .
 #   nix/tools/dev-loop.sh --all -- version
 #   eval "$(nix/tools/dev-loop.sh --print-env)"
 #
 # 构建与执行用同一个编译器（默认 stage 1，路径缓存在 .local/dev-loop/compiler）：
 # 两处用不同身份会让包状态互相 miss。要试刚构建出的工作树编译器，用
-# `--compiler packages/compiler/.output/bin/vuna-compiler`。
+# `--compiler packages/vunac/.output/bin/vunac`。
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -44,7 +44,7 @@ usage() {
 
 pkg_of_alias() {
   case $1 in
-    compiler) printf 'vuna-compiler\n' ;;
+    compiler) printf 'vunac\n' ;;
     cli) printf 'vuna\n' ;;
     toolchain) printf 'vuna-toolchain\n' ;;
     fmt) printf 'vuna-fmt\n' ;;
@@ -62,7 +62,7 @@ pkg_of_alias() {
 
 dir_of_pkg() {
   case $1 in
-    vuna-compiler) printf 'compiler\n' ;;
+    vunac) printf 'compiler\n' ;;
     vuna) printf 'cli\n' ;;
     vuna-toolchain) printf 'toolchain\n' ;;
     vuna-fmt) printf 'fmt\n' ;;
@@ -116,13 +116,13 @@ resolve_compiler() {
       return 0
     fi
   fi
-  log 'resolving .#vuna-ocaml-compiler (stage 1)'
+  log 'resolving .#vunac-ocaml (stage 1)'
   local out
-  out=$(nix build --no-link --print-out-paths "$ROOT#vuna-ocaml-compiler" | tail -n 1)
-  [ -n "$out" ] || die 'nix build .#vuna-ocaml-compiler 没有返回产物路径'
+  out=$(nix build --no-link --print-out-paths "$ROOT#vunac-ocaml" | tail -n 1)
+  [ -n "$out" ] || die 'nix build .#vunac-ocaml 没有返回产物路径'
   mkdir -p "$(dirname -- "$memo")"
-  printf '%s/bin/vuna-compiler\n' "$out" >"$memo"
-  printf '%s/bin/vuna-compiler\n' "$out"
+  printf '%s/bin/vunac\n' "$out" >"$memo"
+  printf '%s/bin/vunac\n' "$out"
 }
 
 add_exec_dir() {

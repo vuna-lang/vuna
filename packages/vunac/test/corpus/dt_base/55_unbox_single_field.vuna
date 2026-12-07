@@ -1,0 +1,17 @@
+import Base
+-- newtype 单字段透明；普通 data 保持装箱，两者语义一致。
+newtype UserId : Type where
+  UserId : Int -> UserId
+
+data Wrap : Type where
+  MkWrap : Int -> Wrap
+
+getUser : UserId -> Int
+getUser (UserId n) = n
+
+getWrap : Wrap -> Int
+getWrap w = case w of
+  MkWrap n => n
+
+main : Int
+main = getUser (UserId 40) + getWrap (MkWrap 2)

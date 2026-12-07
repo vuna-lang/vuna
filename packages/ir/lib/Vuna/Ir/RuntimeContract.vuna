@@ -1,5 +1,6 @@
 module Vuna.Ir.RuntimeContract where
 
+import Base
 -- Vuna.Ir.RuntimeContract：IR ↔ 运行时的**契约**。
 --
 -- 定位：`Core --Lower--> IR --后端--> 目标文本`。IR 节点里只有**符号**，没有目标文本：

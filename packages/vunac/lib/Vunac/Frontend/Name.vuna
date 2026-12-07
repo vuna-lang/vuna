@@ -1,0 +1,186 @@
+-- | 名字身份：局部 / 全局 / 内建 / 宏 / 洞，唯一的字符串分类入口，以及内建名字在
+-- AST 形状里的识别（`Member` 约束）。
+module Vunac.Frontend.Name where
+
+import Base
+import Base.Data.List as List
+import Vunac.Base.Check
+import Vunac.Base.Intrinsics
+import Vunac.Frontend.Ast as Ast
+
+-- | 解析后的名字：
+--   * `RLocal`：局部 binder（源码里的短名）；
+--   * `RGlobal`：模块导出的名字（模块名 + 基名，还原为 `Module.name`）；
+--   * `RIntrinsic`：内建原语与编译器合成名（`@vuna@...`）；
+--   * `RMacro`：宏调用标记（`@vuna@macro@name` 的 `name`）；
+--   * `RHole`：`_` 与 `?name`。
+export data RName(..) : Type where
+  RLocal : String -> RName
+  RGlobal : String -> String -> RName
+  RIntrinsic : String -> RName
+  RMacro : String -> RName
+  RHole : String -> RName
+
+-- | 还原成解析器 / Loader 使用的字符串编码（逐字节兼容）。
+export rnameKey : RName -> String
+rnameKey (RLocal name) = name
+rnameKey (RGlobal moduleName base) = "${moduleName}.${base}"
+rnameKey (RIntrinsic name) = name
+rnameKey (RMacro name) = reservedText (RsMacro name)
+rnameKey (RHole name) = name
+
+-- | 名字是否是全局引用（模块名 + 基名）。
+export rnameIsGlobal : RName -> Bool
+rnameIsGlobal (RGlobal moduleName base) = True
+rnameIsGlobal _ = False
+
+-- | 名字是否是内建 / 编译器合成名。
+export rnameIsIntrinsic : RName -> Bool
+rnameIsIntrinsic (RIntrinsic name) = True
+rnameIsIntrinsic _ = False
+
+-- | 名字是否是宏调用标记。
+export rnameIsMacro : RName -> Bool
+rnameIsMacro (RMacro name) = True
+rnameIsMacro _ = False
+
+-- | 名字是否是洞（`_` / `?name`）。
+export rnameIsHole : RName -> Bool
+rnameIsHole (RHole name) = True
+rnameIsHole _ = False
+
+-- | 全局名字的模块部分（非全局给空串）。
+export rnameModule : RName -> String
+rnameModule (RGlobal moduleName _) = moduleName
+rnameModule _ = ""
+
+-- | 全局名字的基名（非全局给空串）。
+export rnameBase : RName -> String
+rnameBase (RGlobal _ base) = base
+rnameBase _ = ""
+
+-- | 第一方包：编译器自身与随它发布的 TCB / 生态包。`@vuna@…` 内部名的放行按
+-- **包归属**判定，不按模块名前缀：模块名来自路径（`Loader/Modules.validModuleName`），
+-- 没有身份，所以普通包把文件放成 `lib/Base/X.vuna` 并声明 `module Base.X` 时，
+-- 按前缀判定会误放行。放进本名单是一次显式的信任决定，不是能力门控。
+export isFirstPartyPackage : String -> Bool
+isFirstPartyPackage pkg = memName pkg firstPartyPackages
+
+-- 受信包名（唯一清单）：base 与 compiler-base 的源码直调隐藏原语，obs 是
+-- `@vuna@obs@*` 的薄包装；compiler 自身属于 TCB。其余包（工具链 / 后端插件 /
+-- 用户包 / ad-hoc 文件）一律不放行。
+firstPartyPackages : List String
+firstPartyPackages = ["vuna-base", "core", "vunac-base", "vunac", "vuna-obs"]
+
+-- | 当前编译单元（包名）是否可以引用 `@vuna@…` 内部名。ad-hoc 文件没有包（空串），
+-- 因此同样不放行。
+export allowsInternalNames : String -> Bool
+allowsInternalNames pkg = isFirstPartyPackage pkg
+
+-- ---------------------------------------------------------------
+-- `Member` 约束的表达式形状
+-- ---------------------------------------------------------------
+-- 这是 `Member` 形状的唯一识别点；`Elab.Sig`（量化域覆盖）与 `Elab.Driver`（挑出约束
+-- 走证明 binder）都从这里取，不再各写一份。
+export isMemberConstraintExpr : Expr -> Bool
+isMemberConstraintExpr (EApp (EVar g _) args _) =
+  g == effMemberFamilyName && (length args == 3 || length args == 2)
+isMemberConstraintExpr _ = False
+
+-- | 约束里的域覆盖：`Member (Named n e) r` 的 `n` 是 String、`r` 是 Row。
+--   2 参显式形与 3 参糖形都接受（`Named n e` 本身是单参数）；`n` / `r` 不是裸变量时
+--   那条不产生覆盖（返回空列表是该侧的正常结果，不是错误）。
+export memberDomainOverridesOf : Expr -> List (String, Expr)
+memberDomainOverridesOf (e@(EApp (EVar g _) args _)) =
+  if isMemberConstraintExpr e then
+    case args of
+      [nExpr, _] => overrideParts nExpr Nothing
+      [nExpr, _, rExpr] => overrideParts nExpr (Just rExpr)
+      _ => []
+  else
+    []
+memberDomainOverridesOf _ = []
+
+overrideParts : Expr -> Maybe Expr -> List (String, Expr)
+overrideParts nExpr rExpr =
+  let
+    nPart =
+      case nExpr of
+        EVar n nsp => [(n, EVar (strTypeName) nsp)]
+        _ => []
+    rPart =
+      case rExpr of
+        Just (EVar r rsp) => [(r, EVar (effRowFamilyName) rsp)]
+        Just _ => []
+        Nothing => []
+  in append nPart rPart
+
+-- | 已解析名字的字符串 → 身份。顺序即优先级：洞 / 宏 / 编译器内部名 / 内建 / 全局 / 局部。
+export classifyName : String -> RName
+classifyName name =
+  case classify name of
+    Just (RsMacro macroName) => RMacro macroName
+    _ =>
+      if isHoleName name then
+        RHole name
+      else if isInternalSyntaxName name then
+        RIntrinsic name
+      else if hasIntrinsic name || isBuiltinName name then
+        RIntrinsic name
+      else
+        case splitGlobalKey name of
+          Just parts => RGlobal (firstOf parts) (secondOf parts)
+          Nothing => RLocal name
+
+-- | 名字是否是内建声明（含内部可见的 `bi_*`）。
+hasIntrinsic : String -> Bool
+hasIntrinsic name =
+  case findIntrinsic name of
+    Just _ => True
+    Nothing => False
+
+-- | 全局编码 `Module.name` → `(Module, name)`：按**最后一个**点切分（模块名本身含点）。
+export splitGlobalKey : String -> Maybe (String, String)
+splitGlobalKey name =
+  let
+    n = strLength name
+    at = lastDotAtStr name 0 n (0 - 1)
+  in if at < 0 then
+    Nothing
+  else
+    Just (strSubstring 0 at name, strSubstring (at + 1) (n - (at + 1)) name)
+
+-- | 最后一个点的下标（没有则 -1）。按索引扫，不把整串摊成 `List Int`。
+lastDotAtStr : String -> Int -> Int -> Int -> Int
+lastDotAtStr name i n found =
+  if i >= n then found else lastDotAtStr name (i + 1) n (if strAt name i == 46 then i else found)
+
+-- | 类型层的形式头名（唯一清单）：宇宙 `Type` 与函数箭头 `->`。它们在类型位置原样放行，
+-- 不当作普通名字查命名空间。`Loader.Resolve.isTypeFormName` 与 `dtBuiltinNames` 都从这里取。
+export typeFormNameTypes : List String
+typeFormNameTypes = ["Type", "->"]
+
+-- | DT prelude 的裸名：类型层形式头（`Type` / `->`）、洞 `_` 与内建名字面。
+-- Loader 的放行名单与 `Elab.Sig` 的顶层量化禁用名单共用这一份定义。
+export dtBuiltinNames : List String
+dtBuiltinNames = append (append typeFormNameTypes ["_"]) builtinIntrinsicNames
+
+-- | DT prelude 的裸名（`Type` / `->` / 内建类型与用户可见内建值）：属于内建，不是局部变量。
+isBuiltinName : String -> Bool
+isBuiltinName name = memName name dtBuiltinNames
+
+-- | 小写名（首字符 `a`–`z`）：可能的隐式类型变量候选。
+export isLowerName : String -> Bool
+isLowerName name =
+  if strLength name == 0 then
+    False
+  else
+    let
+      c = strAt name 0
+    in c >= 97 && c <= 122
+
+-- | 小写**变量**名：不含点号。带点的名字是类型位置的点号投影（`r.size`）或限定名，
+-- 由 Loader 拆成投影 / canonical 名；漏到这里的含点名不能当类型变量绑成隐式参数
+-- （否则拼错的 `r.nosuch` 会被静默接受）。
+export isLowerVarName : String -> Bool
+isLowerVarName name = isLowerName name && not (containsDot name)

@@ -1,0 +1,37 @@
+import Base
+import Base.Container.Region as Region
+import Base.Data.String
+
+fill : {s : Type} -> Int -> (1 r : Region.Region s) -> Region.Region s
+fill n r = if n <= 0 then r else fill (n - 1) (Region.appendByte r 120)
+
+build : Int
+build =
+  Region.withRegion (
+      \r =>
+        let
+          s = Region.finish (fill 10000 r)
+        in strLength s
+    )
+
+reuse : String
+reuse =
+  Region.withRegion (
+      \r =>
+        case Region.snapshot (Region.appendString r "ab") of
+          Region.MkSnapshot r2 first =>
+            let
+              second = Region.finish (Region.appendString (Region.clear r2) "cd")
+            in first ++ second
+    )
+
+released : String
+released =
+  Region.withRegion (
+      \r =>
+        case Region.release (Region.appendString r "drop") of
+          MkUnit => "released"
+    )
+
+main : String
+main = strFromInt build ++ ":" ++ reuse ++ ":" ++ released

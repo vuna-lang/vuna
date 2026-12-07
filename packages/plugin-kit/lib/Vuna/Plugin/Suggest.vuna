@@ -4,6 +4,7 @@
 -- 都是短标识符，这两类覆盖实际拼写错误，且失败时只是不给建议，不影响退出码。
 module Vuna.Plugin.Suggest where
 
+import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Data.Bool as Bool

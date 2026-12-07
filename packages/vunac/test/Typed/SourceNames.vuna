@@ -1,0 +1,28 @@
+-- 名字/路径工具的边界：`prefixOfName` / `lastSeg` 的右到左扫描与
+-- `splitPath` / `joinSlashes` 的现有语义（`splitPath` 按**第一个** `/` 切）。
+module Typed.SourceNames where
+
+import Base
+import Vunac.Base.Check
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "source-names" results
+
+results : List (String, Bool)
+results =
+  [
+    ("prefix-dotted", prefixOfName "A.B.C" == "A.B"),
+    ("prefix-single", prefixOfName "C" == ""),
+    ("prefix-leading-dot", prefixOfName ".C" == ""),
+    ("last-dotted", lastSeg "A.B.C" == "C"),
+    ("last-single", lastSeg "C" == "C"),
+    ("split-path-dir", firstOf (splitPath "a/b/c") == "a" && secondOf (splitPath "a/b/c") == "b/c"),
+    ("split-path-none", firstOf (splitPath "abc") == "" && secondOf (splitPath "abc") == "abc"),
+    ("split-path-root", firstOf (splitPath "/a") == "" && secondOf (splitPath "/a") == "a"),
+    ("join-slashes", joinSlashes ["a", "b", "c"] == "a/b/c"),
+    ("join-slashes-empty", joinSlashes [] == ""),
+    ("join-slashes-one", joinSlashes ["a"] == "a"),
+    ("contains-dot", containsDot "A.B" && not (containsDot "AB"))
+  ]

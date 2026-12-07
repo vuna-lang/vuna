@@ -1,0 +1,373 @@
+# vunac：编译器包（seed 的来源）。
+# 只包含“把源码变成 OCaml / 生成 seed”所需的模块 + 编译器自己的 CLI 入口；
+# 工具链（fmt/lint/repl/doc/test）在产品 CLI 包 vuna，不进入 seed 闭包。
+#
+# 目录即层：Frontend（词法/语法/TOML/manifest/包图）→ Loader（模块图/名字解析/flatten）
+# → Core（TT/NbE）→ Elab（双向精化）→ Lowering（Core→IR）/ Native / Wasm → Driver。
+# 底层、IR 与 OCaml 后端在独立包里：`vunac-base`、`vuna-ir`、`vuna-target-ocaml`。
+# 依赖方向由下面的 [layers] 声明并由 loader 强制；同包内模块经 import 闭包可见即可，
+# 这里列出全部模块，作为包对外的完整模块面（依赖包可见性由 [export] 控制）。
+[package]
+name = "vunac"
+
+[export]
+modules = [
+  "Vunac.Builtin",
+  "Vunac.Core.Canonical",
+  "Vunac.Core.Conv",
+  "Vunac.Core.Eval",
+  "Vunac.Core.NatView",
+  "Vunac.Core.Term",
+  "Vunac.Driver.Cache",
+  "Vunac.Driver.Compile",
+  "Vunac.Driver.Compile.Semantics",
+  "Vunac.Driver.Compile.Scan",
+  "Vunac.Driver.Compile.BuildMeta",
+  "Vunac.Driver.Compile.IfaceStore",
+  "Vunac.Driver.Compile.ToolSession",
+  "Vunac.Driver.CompilerCli",
+  "Vunac.Driver.Dt.SessionCache",
+  "Vunac.Driver.Dt.AutoSig",
+  "Vunac.Driver.Dt.Util",
+  "Vunac.Driver.Dt.Eval",
+  "Vunac.Driver.Dt.Emit",
+  "Vunac.Driver.Dt.Check",
+  "Vunac.Driver.Dt.Repl",
+  "Vunac.Driver.Dt.Load",
+  "Vunac.Driver.Dt.Materialize",
+  "Vunac.Driver.Dt.Seal",
+  "Vunac.Driver.Dt.Visibility",
+  "Vunac.Driver.Dt.Warn",
+  "Vunac.Driver.Dt.Interp",
+  "Vunac.Driver.Dt.ElabStart",
+  "Vunac.Driver.Graph",
+  "Vunac.Driver.Iface",
+  "Vunac.Driver.Target",
+  "Vunac.Driver.NativeBuild",
+  "Vunac.Driver.Owner",
+  "Vunac.Driver.Split",
+  "Vunac.Driver.SplitGen",
+  "Vunac.Elab.Canonical",
+  "Vunac.Elab.Case",
+  "Vunac.Elab.Coverage",
+  "Vunac.Elab.Data",
+  "Vunac.Elab.Derive",
+  "Vunac.Elab.Dict",
+  "Vunac.Elab.Driver",
+  "Vunac.Elab.InstCoherence",
+  "Vunac.Elab.InstName",
+  "Vunac.Elab.Match",
+  "Vunac.Elab.Meta",
+  "Vunac.Elab.MetaSpans",
+  "Vunac.Elab.BuiltinEnv",
+  "Vunac.Elab.Records",
+  "Vunac.Elab.Representation",
+  "Vunac.Elab.Sig",
+  "Vunac.Elab.Term",
+  "Vunac.Elab.Term.Impl",
+  "Vunac.Elab.Term.Support",
+  "Vunac.Elab.Termination",
+  "Vunac.Elab.Termination.Input",
+  "Vunac.Elab.Termination.Measure",
+  "Vunac.Elab.Termination.Sct",
+  "Vunac.Elab.Termination.Visit",
+  "Vunac.Elab.Class",
+  "Vunac.Elab.Types",
+  "Vunac.Elab.Usage",
+  "Vunac.Frontend.Ast",
+  "Vunac.Frontend.AstView",
+  "Vunac.Frontend.MacroMap",
+  "Vunac.Frontend.Canonical.Ast",
+  "Vunac.Frontend.Canonical.Pkg",
+  "Vunac.Frontend.Cst",
+  "Vunac.Frontend.Lexer",
+  "Vunac.Frontend.Manifest",
+  "Vunac.Frontend.Packages.Pkg",
+  "Vunac.Frontend.Packages.Content",
+  "Vunac.Frontend.Packages.StateDir",
+  "Vunac.Frontend.Parser",
+  "Vunac.Frontend.Parser.State",
+  "Vunac.Frontend.AstWeight",
+  "Vunac.Frontend.Budget",
+  "Vunac.Frontend.AstWalk",
+  "Vunac.Frontend.Name",
+  "Vunac.Frontend.Reserved",
+  "Vunac.Frontend.Toml",
+  "Vunac.Loader.ContentAddress",
+  "Vunac.Loader.ClosureGraph",
+  "Vunac.Loader.Expand",
+  "Vunac.Loader.CompilerId",
+  "Vunac.Loader.Fixity",
+  "Vunac.Loader.Load",
+  "Vunac.Loader.Layers",
+  "Vunac.Loader.Macro",
+  "Vunac.Loader.Modules",
+  "Vunac.Loader.Resolve",
+  "Vunac.Loader.Selectors",
+  "Vunac.Lowering.Checks",
+  "Vunac.Lowering.Entry",
+  "Vunac.Lowering.Context",
+  "Vunac.Lowering.ErasedView",
+  "Vunac.Lowering.Program",
+  "Vunac.Lowering.TypeRender",
+]
+
+[dependencies]
+vuna-base = "../base"
+core = "../core"
+vuna-target-ocaml = "../target-ocaml"
+vuna-ir = "../ir"
+vunac-base = "../compiler-base"
+
+# 层依赖约束：只写需要严格方向的层（层 = 模块前缀，未写的层不约束）。
+# `uses` 是允许**直接**依赖的层；传递闭包由 loader 计算（不在表里抄传递依赖）。
+[layers]
+"Vunac.Lowering" = ["Vunac.Core", "Vunac.Elab"]
+
+
+[test-dependencies]
+vuna-test = "../test"
+
+# 测试语义：family 配置随包走（`dir` 相对包根）。
+[test.family.dt]
+areas = ["compiler-frontend", "compiler-core", "ir", "codegen-ocaml"]
+dir = "test/corpus/dt"
+matrix = "pure"
+check = true
+tags = ["dt"]
+
+[test.family.dt_err]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/dt_err"
+matrix = "pure"
+interp = false
+check = true
+tags = ["dt", "error"]
+
+[test.family.dt_base]
+areas = ["compiler-frontend", "compiler-core", "ir", "codegen-ocaml", "base"]
+dir = "test/corpus/dt_base"
+matrix = "pure"
+check = true
+tags = ["dt", "base"]
+
+# --- 后端能力矩阵：按副作用分层（见 docs/reference/testing.md）---
+# 纯语义三端差分：ocaml 是语义 oracle，wasm / native 必须逐字一致。
+[test.family.pure_cross]
+areas = ["compiler-core", "ir", "codegen-ocaml", "codegen-wasm", "codegen-native"]
+dir = "test/corpus/pure_cross"
+interp = false
+check = true
+compare_interp = false
+matrix = "pure-cross"
+tags = ["parity"]
+
+# 三端共有的宿主副作用：Console / MutRef / getenv / getArgs / exit / 经标签的 FS。
+[test.family.effect_common]
+areas = ["compiler-core", "ir", "runtime", "codegen-ocaml", "codegen-wasm", "codegen-native"]
+dir = "test/corpus/effect/common"
+interp = false
+check = true
+compare_interp = false
+matrix = "effect-common"
+tags = ["effect"]
+
+# 深度/嵌套类效应的独立预算族：回归形态是「跑很久」而不是功能错误，
+# 用显式 timeout 把暴露时间收紧，别的 case 也就不必替它守着默认预算。
+# 算法层面的增长率由 `checks.vuna-effect-machine-growth` 单独卡。
+[test.family.effect_perf]
+areas = ["compiler-core", "runtime", "codegen-ocaml", "codegen-wasm", "codegen-native"]
+dir = "test/corpus/effect/perf"
+interp = false
+check = true
+compare_interp = false
+matrix = "effect-common"
+timeout = 60
+tags = ["effect", "perf"]
+
+# 系统级副作用：process / sleep / mtime / 真实 cwd（ocaml + native）。
+[test.family.effect_native]
+areas = ["compiler-core", "ir", "runtime", "codegen-ocaml", "codegen-native"]
+dir = "test/corpus/effect/native"
+interp = false
+check = true
+compare_interp = false
+matrix = "effect-native"
+tags = ["effect"]
+
+# 只有 ocaml 宿主实现的系统副作用：stdin / raw net。
+[test.family.effect_ocaml]
+areas = ["compiler-core", "ir", "runtime", "codegen-ocaml"]
+dir = "test/corpus/effect/ocaml"
+interp = false
+check = true
+compare_interp = false
+matrix = "effect-ocaml"
+tags = ["effect"]
+
+# WASI / 浏览器能力面：preopen 根、cwd=/、execPath=""、mtime=Nothing。
+[test.family.effect_wasm]
+areas = ["compiler-core", "ir", "runtime", "codegen-ocaml", "codegen-wasm"]
+dir = "test/corpus/effect/wasm"
+interp = false
+check = true
+compare_interp = false
+matrix = "effect-wasm"
+tags = ["effect"]
+
+# 编译器包 API 的函数级夹具（mock handler + runPure 断言；只跑 run）。
+[test.family.elab_perf]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core"]
+dir = "test/corpus/elab_perf"
+matrix = "pure"
+kind = "check-ok"
+timeout = 15
+tags = ["dt", "perf"]
+
+# 声明式步进用例（run/expect 指令，见 docs/reference/testing.md）
+[test.family.run]
+areas = ["compiler-frontend", "compiler-core", "ir", "codegen-ocaml"]
+dir = "test/corpus/run"
+matrix = "pure"
+check = false
+tags = ["run"]
+
+[test.family.modules]
+areas = ["compiler-frontend", "compiler-frontend-load", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
+dir = "test/corpus/modules"
+matrix = "pure"
+entry = "app/Main.vuna"
+check = false
+tags = ["modules"]
+
+[test.family.records_files]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
+dir = "test/corpus/records"
+matrix = "pure"
+check = false
+tags = ["records"]
+
+[test.family.records_dirs]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
+dir = "test/corpus/records"
+matrix = "pure"
+entry = "app/Main.vuna"
+check = false
+tags = ["records"]
+
+[test.family.classes_files]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
+dir = "test/corpus/classes"
+matrix = "pure"
+check = false
+tags = ["classes"]
+
+[test.family.classes_dirs]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core", "codegen-ocaml"]
+dir = "test/corpus/classes"
+matrix = "pure"
+entry = "app/Main.vuna"
+check = false
+tags = ["classes"]
+
+[test.family.monad]
+areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
+dir = "test/corpus/monad"
+matrix = "pure"
+check = true
+tags = ["monad"]
+
+[test.family.float]
+areas = ["compiler-frontend", "compiler-core", "codegen-ocaml"]
+dir = "test/corpus/float"
+matrix = "pure"
+check = true
+tags = ["float"]
+
+# --- check 为主（interp 不支持 / 无 golden）---
+[test.family.type_ok]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/type_ok"
+interp = false
+check = true
+compare_interp = false
+tags = ["types"]
+
+[test.family.type_err]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/type_err"
+interp = false
+check = true
+run = false
+compare_interp = false
+tags = ["types", "error"]
+
+[test.family.typed_ok]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/typed_ok"
+interp = false
+check = true
+compare_interp = false
+tags = ["types"]
+
+[test.family.type_modules]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/type_modules"
+entry = "app/Main.vuna"
+interp = false
+check = true
+compare_interp = false
+tags = ["types", "modules"]
+
+# 只跑 check 的夹具（终止性）。
+[test.family.term]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/term"
+kind = "check-ok"
+tags = ["term"]
+
+[test.family.term_err]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/term_err"
+kind = "check-error"
+tags = ["term", "error"]
+
+# --- error（解析 / 求值负例）---
+[test.family.err]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-core"]
+dir = "test/corpus/err"
+compile = false
+tags = ["parse", "error"]
+
+[test.family.warn_err]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/warn_err"
+interp = false
+compile = false
+check = true
+tags = ["warning", "error"]
+
+# 单文件会话（进程内 `checkFileSessioned`）的告警面：入口语义的会话尾部也要报未使用
+# 定义；`check-session` 要求会话命中，会话不可用判失败（不让全量回退掩盖回归）。
+[test.family.session_warn]
+areas = ["compiler-frontend", "compiler-core"]
+dir = "test/corpus/session_warn"
+kind = "check-session"
+interp = false
+compile = false
+check = true
+tags = ["warning", "session"]
+
+[test.family.run_err]
+areas = ["compiler-frontend", "compiler-core", "ir", "codegen-ocaml"]
+dir = "test/corpus/run_err"
+check = false
+tags = ["run", "error"]
+
+# --- 工具链（lint / fix）---
+
+[test.family.steps_native]
+areas = ["tests"]
+dir = "test/steps"
+kind = "steps"
+tags = ["declarative"]

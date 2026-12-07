@@ -1,0 +1,17 @@
+import Base
+data Color = Red | Green | Blue
+
+newtype UserId = MkUserId Int
+
+colorToInt : Color -> Int
+colorToInt c =
+  case c of
+    Red => 1
+    Green => 2
+    Blue => 3
+
+unbox : UserId -> Int
+unbox (MkUserId n) = n
+
+main : Int
+main = colorToInt Blue + unbox (MkUserId 4)

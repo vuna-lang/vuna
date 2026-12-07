@@ -1,3 +1,4 @@
+import Base
 -- stdlib 反例：`Base.Effect.Core` 的构造子 `MkEff` 不导出（直接引用 = unbound variable）。
 import Base.Effect.Core as Eff
 

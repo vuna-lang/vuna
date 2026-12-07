@@ -1,0 +1,31 @@
+import Base
+-- 非尾 resume + 跨帧 perform：非尾 clause 在飞时，内层 handler 的 comp 又 perform
+-- 外层帧管理的效果；resume 必须切回执行 perform 的 fiber，收尾回到非尾等待点。
+import Base.Effect.Core as Eff
+
+data AOp : Type -> Type where
+  A : Int -> AOp Int
+
+data BOp : Type -> Type where
+  B : Int -> BOp Int
+
+inner : Eff [BOp, AOp] Int
+inner =
+  do
+    a <- perform (A 2)
+    b <- perform (B 3)
+    pure (a + b)
+
+innerHandled : Eff [AOp] Int
+innerHandled =
+  handle inner {
+    B v k -> k (v * 10)
+  }
+
+main : Int
+main =
+  runPure (
+      handle innerHandled {
+        A v k -> (k v) + 100
+      }
+    )

@@ -7,6 +7,7 @@
 -- 结果里聚合。
 module Test.Engine where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

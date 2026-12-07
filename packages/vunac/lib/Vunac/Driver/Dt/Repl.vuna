@@ -1,0 +1,290 @@
+module Vunac.Driver.Dt.Repl where
+
+import Base
+-- Vunac.Driver.Dt.Repl：REPL / LSP 会话的加载与精化入口。
+--
+-- 全部函数只依赖 `Dt.Core` 与已抽出的纯层子模块（`AutoSig` / `Seal` / `Visibility` /
+-- `Materialize` / `ElabStart` / `Aux`），不 import `Vunac.Driver.Dt`。
+-- `Dt` 的表达式求值入口（`dtEvalExpr*`）从这里取 `replProgram*`，REPL 与 LSP 直接
+-- 调用本模块的 `dtInferDefTypes` / `dtBindingTypes` / `dtGoals*` / `dtElabSourceTolerant`。
+import Vunac.Base.Check
+import Vunac.Base.CompilerObs
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Core.Term
+import Vunac.Loader.Modules
+import Vunac.Loader.Load
+import Vunac.Elab.Driver
+import Vunac.Elab.Meta
+import Vunac.Elab.BuiltinEnv
+import Vunac.Elab.Types
+import Vunac.Driver.Cache
+import Vunac.Driver.Iface
+import Vunac.Driver.Dt.Util
+import Vunac.Driver.Dt.AutoSig
+import Vunac.Driver.Dt.SessionCache
+import Vunac.Driver.Dt.Seal
+import Vunac.Driver.Dt.Visibility
+import Vunac.Driver.Dt.Materialize
+import Vunac.Driver.Dt.ElabStart
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.CoreApi as EffTypes
+
+-- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
+-- program 里的定义必须有签名（REPL 用户逐行输入签名）；表达式在程序的环境
+-- （globals / 实例 / 字典解表）里精化，再求值并 show。program 的 import 按上下文
+-- 的 roots 从磁盘解析（`loadProjectSource`），所以 REPL 可以把 import 行一起缓冲进来。
+--
+-- 表达式的名字解析**必须**经过 Loader（`import Base.Data.List` 后写 `length xs` 得到的是
+-- `Base.Data.List.length`）：因此把表达式拼成一条合成定义 `vuna_repl_expr = <expr>` 一起
+-- 加载，取回解析/限定后的体，再把这条合成定义从声明表里摘掉、交给 DT 精化。
+-- 全量加载 REPL program + 合成表达式定义，并取出 (DtProgram, Expr)。
+-- 接口路径不可用/闭包不完整时的回退目标（与 dtEvalExpr* 共用，避免两套加载语义）。
+export replProgramFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (DtProgram, Expr))
+replProgramFull ctx program exprSource =
+  do
+    projectR <- loadProjectSource ctx "<repl>" "${program}\n${replExprName} = ${exprSource}\n"
+    pure (
+        case projectR of
+          ErrC e => ErrC e
+          OkC project =>
+            case resolveProjectWith (contextRelease ctx) project of
+              ErrC e => ErrC e
+              OkC resolved =>
+                case splitReplExpr (sealOpaqueDecls (resolvedModules resolved) (resolvedDecls resolved)) of
+                  ErrC e => ErrC e
+                  OkC p =>
+                    case elabProgramFull ((firstOf p)) of
+                      ErrC e => ErrC e
+                      OkC prog => OkC (prog, secondOf p)
+      )
+
+-- `ifaces` 既是加载期的预置模块表，也是缓存 key 与 record / 终止性上下文的来源。
+replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ModuleState -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
+replCheckPartsAux start pkgName deps parts ifaces cache =
+  let
+    modules = moduleTopoOrder (secondOf parts)
+    oursOnly = filter (\m => modulePackageOf m == pkgName) modules
+    termRecords = concatMap msRecordsOf ifaces
+    ownDecls = concatMap moduleDeclsOf oursOnly
+    -- 依赖模块由 iface start 注入（records / prepared 只服务 record 与终止性上下文）；
+    -- 同包模块按 dtProjectDecls 的顺序（依赖在前）与入口声明一起精化。
+    sourceDecls = append ownDecls (firstOf parts)
+    key = dtAuxKey pkgName ifaces []
+    cacheable = length ifaces > 0
+    cachedDecls = if cacheable then dtAuxOfCache key cache else Nothing
+    prepared =
+      case cachedDecls of
+        Just c => OkC c.auxCacheDecls
+        Nothing => OkC (concatMap msPreparedOf ifaces)
+  in Vunac.Base.Check.bind prepared (
+      \preparedAux =>
+        Vunac.Base.Check.bind (splitReplExpr sourceDecls) (
+            \p =>
+              Vunac.Base.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (firstOf p)) (
+                  \prog =>
+                    let
+                      depDatas = concatMap cachedDatas deps
+                      depDefs = concatMap cachedDefs deps
+                      depGlobals = concatMap cachedGlobals deps
+                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals (append depGlobals (dtProgGlobals prog))) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog)
+                    in OkC ((assembled, secondOf p), if cacheable then Just (AuxCache key preparedAux (ecEmpty, []) [] []) else Nothing)
+                )
+          )
+    )
+
+export replProgramWithIfaces : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Eff r (Check (DtProgram, Expr))
+replProgramWithIfaces ctx program exprSource ifaces =
+  do
+    r <- replProgramWithIfacesAux ctx program exprSource ifaces Nothing
+    pure (
+        case r of
+          ErrC e => ErrC e
+          OkC p => OkC (firstOf p)
+      )
+
+-- 会话入口带 termAux 预处理缓存（同一条加载/精化路径，缓存只是省的固定开销）。
+export replProgramWithIfacesAux : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> List ModuleState -> Maybe AuxCache -> Eff r (Check ((DtProgram, Expr), Maybe AuxCache))
+replProgramWithIfacesAux ctx program exprSource ifaces cache =
+  let
+    _ = log! "debug" "iface-source=repl modules=${length ifaces}"
+    src = "${program}\n${replExprName} = ${exprSource}\n"
+  in do
+    loaded <- loadProjectSourceWithPreloaded ctx "<repl>" src (modulesOfIfaces ifaces)
+    case loaded of
+      ErrC e => pure (ErrC e)
+      OkC project =>
+        case filterProjectToImports (contextPackageName ctx) project of
+          (filtered, mods) =>
+            let
+              missing = missingDepModules (contextPackageName ctx) mods (map msNameOf ifaces)
+              _ = if length missing > 0 then log! "debug" "iface-fallback=repl missing=${join "," missing}" else 0
+            in if length missing == 0 then
+              pure (
+                  case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered of
+                    ErrC e => ErrC e
+                    OkC resolved =>
+                      let
+                        deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+                      in replCheckPartsAux (depStartOf deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
+                )
+            else
+              do
+                pR <- replProgramFull ctx program exprSource
+                pure (
+                    case pR of
+                      ErrC e => ErrC e
+                      OkC p => OkC (p, cache)
+                  )
+
+-- ---------------------------------------------------------------
+-- REPL v2：自动签名与缓冲绑定类型
+--
+-- `dtInferDefTypes` 为缺签名的顶层 DFun 推断可回读的类型签名：
+--   1. 解析 defSource 得到每个 target 的参数元数（多 clause 取首子句）；
+--   2. 用 `newMeta` 为每个 target 造「域元变量 + 结果元变量」的匿名 Pi telescope，
+--      作为 `elabProgramFullWith` 的起始 globals；
+--   3. 复用整程序精化路径检查定义体（模式 / class / 终止性规则与普通定义一致）；
+--   4. 类型里残余的未解元变量是定义边界上的自由类型变量，泛化成隐式 `{tN : Type}`
+--      （按最大应用元数给 `Type -> … -> Type`），再用 `showTypeSig` 渲染。
+-- 推断结果由 REPL 写回源码后**再检查一遍**；失败回滚，不污染会话。
+-- 走全量加载路径（不复用依赖接口缓存）：自动签名只在定义时发生一次，正确性优先。
+export dtInferDefTypes : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> List String -> String -> Eff r (Check (List (String, String)))
+dtInferDefTypes ctx program targets defSource =
+  if length targets == 0 then
+    pure (OkC [])
+  else
+    case parseSource "<repl>" defSource of
+      ErrC e => pure (ErrC e)
+      OkC (SourceFile hdr _ _ _ defDecls _ _ _) =>
+        case hdr of
+          Just _ => pure (err "自动签名不支持模块文件")
+          Nothing =>
+            case aritiesOf targets defDecls of
+              ErrC e => pure (ErrC e)
+              OkC arities =>
+                let
+                  (entries, ecStart) = allocTelescopes emptyCtx ecEmpty arities
+                  startGlobals = append entries builtinGlobals
+                in do
+                  allDeclsR <- loadReplDecls ctx (program ++ "\n" ++ defSource ++ "\n")
+                  pure (
+                      case allDeclsR of
+                        ErrC e => ErrC e
+                        OkC allDecls =>
+                          case elabProgramFullWith ecStart startGlobals (allDecls) of
+                            ErrC e => ErrC e
+                            OkC prog =>
+                              let
+                                taken = topNames allDecls
+                                (ecOut, _) = ecOfProgram prog
+                              in inferEachType targets prog ecOut taken
+                    )
+
+-- 每个 target 一条 `?d1 -> ... -> ?dn -> ?r`（域匿名 binder，结果元变量）。
+allocTelescopes : Ctx -> Ec -> List (String, Int) -> (List (String, Term), Ec)
+allocTelescopes ctx ec [] = ([], ec)
+allocTelescopes ctx ec ((name, arity) :: rest) =
+  let
+    (doms, ec1) = allocMetas ctx ec (range 0 arity)
+    (results, ec2) = allocMetas ctx ec1 (range 0 1)
+  in case results of
+    [r] =>
+      let
+        (more, ec3) = allocTelescopes ctx ec2 rest
+      in ((name, buildPi doms r) :: more, ec3)
+    _ => ([], ec2)
+
+allocMetas : Ctx -> Ec -> List Int -> (List Term, Ec)
+allocMetas ctx ec [] = ([], ec)
+allocMetas ctx ec (_ :: rest) =
+  let
+    (meta, ec1) = newMeta ctx ec
+    (metas, ec2) = allocMetas ctx ec1 rest
+  in (meta :: metas, ec2)
+
+inferEachType : List String -> DtProgram -> Ec -> List String -> Check (List (String, String))
+inferEachType [] prog ec taken = OkC []
+inferEachType (t :: rest) prog ec taken =
+  case findDtDef t (dtProgDefs prog) of
+    Nothing => err ("自动签名：精化结果里找不到定义 " ++ t)
+    Just def =>
+      Vunac.Base.Check.bind
+        (generalizeSignature (zonkTerm ec 0 (dtDefType def)) taken)
+        (\sigText => Vunac.Base.Check.bind (inferEachType rest prog ec taken) (\more => OkC ((::) (t, sigText) more)))
+
+findDtDef : String -> List DtDef -> Maybe DtDef
+findDtDef name [] = Nothing
+findDtDef name (d :: rest) = if dtDefName d == name then Just d else findDtDef name rest
+
+-- 全量读取内存 program 的声明（Loader flatten → 入口+模块声明）。
+loadReplDecls : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Decl))
+loadReplDecls ctx source =
+  do
+    projectR <- loadProjectSource ctx "<repl>" source
+    pure (
+        case projectR of
+          ErrC e => ErrC e
+          OkC project =>
+            case resolveProjectWith (contextRelease ctx) project of
+              ErrC e => ErrC e
+              OkC resolved => OkC (dtProjectDecls (resolvedParts resolved))
+      )
+
+-- `:defs` / `:info`：program 里每个定义的 zonk 后类型文本。
+export dtBindingTypes : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List (String, String)))
+dtBindingTypes ctx program =
+  do
+    declsR <- loadReplDecls ctx program
+    pure (
+        case declsR of
+          ErrC e => ErrC e
+          OkC decls =>
+            case elabProgramFull (decls) of
+              ErrC e => ErrC e
+              OkC prog =>
+                let
+                  (ec, _) = ecOfProgram prog
+                in OkC (map (\d => (dtDefName d, showTypeSig (zonkTerm ec 0 (dtDefType d)))) (dtProgDefs prog))
+      )
+
+-- LSP hover：内存源码的洞目标（容错查询）。
+export dtGoalsSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
+dtGoalsSource ctx label source =
+  do
+    projectR <- loadModuleSource ctx label source
+    pure (
+        case projectR of
+          ErrC e => ErrC e
+          OkC project =>
+            case resolveProjectWith (contextRelease ctx) project of
+              ErrC e => ErrC e
+              OkC resolved => goalsOfProgram ((dtProjectDecls (resolvedParts resolved)))
+      )
+
+-- | LSP hover：内存源码的洞目标 + 局部 binder 类型（容错查询）。
+export dtElabSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check DtElabInfo)
+dtElabSourceTolerant ctx label source =
+  do
+    projectR <- loadModuleSource ctx label source
+    pure (
+        case projectR of
+          ErrC e => ErrC e
+          OkC project =>
+            case resolveProjectWith (contextRelease ctx) project of
+              ErrC e => ErrC e
+              OkC resolved => elabOfProgramTolerant ((dtProjectDecls (resolvedParts resolved)))
+      )
+
+export dtGoalsSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
+dtGoalsSourceTolerant ctx label source =
+  do
+    infoR <- dtElabSourceTolerant ctx label source
+    pure (
+        case infoR of
+          ErrC e => ErrC e
+          OkC info => OkC info.dtElabGoals
+      )

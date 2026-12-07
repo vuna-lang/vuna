@@ -1,7 +1,0 @@
--- 负例：用户写了具体 `instance Interp Float`，`${1.5}` 必须走该实例，
--- 不能被编译器对 Float 的快捷降级（`strFromFloat`）静默覆盖。
-instance Interp Float where
-  interp f = "CUSTOM"
-
-main : String
-main = "f=${1.5}"

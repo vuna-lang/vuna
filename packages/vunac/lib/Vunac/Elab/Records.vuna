@@ -1,0 +1,405 @@
+module Vunac.Elab.Records where
+
+import Base
+-- Vunac.Elab.Records：`record` 的**语法**与结构化元数据。
+--
+-- 字段名不是构造子 binder 名里编码的字符串，而是下面
+-- `RecordFieldMeta` 的（名字 / 类型 / 声明序号）三元组；`RecordMeta` 是跨包的
+-- 结构化字段表，进模块状态（`msRecords`）。
+--
+-- **DRecord 不降级成 DData**。本模块只收集 `RecordMeta`，并把
+-- record 表达式/模式降级成对**合成位置构造子**的引用（构造子名 = record 名）；合成构造子
+-- 由 `Elab.Data.elabDataBodies` 在精化期直接建立（服务 TMk/eval/codegen）。
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.Elab
+import Vunac.Base.ErrorCatalog.CatalogSupport
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+import Vunac.Base.Intrinsics
+import Vunac.Frontend.AstWeight
+
+-- | 一条 record 字段的结构化元数据。`recordFieldIndex` 是声明序号（也是降级后
+-- 构造子里的位置参数序号）；`recordFieldType` 仍带源码 span，供 `HasField` 实例生成。
+export record RecordFieldMeta(..) where
+  recordFieldName : String
+  recordFieldType : Expr
+  recordFieldIndex : Int
+
+-- | 一条 record 声明的结构化元数据（名字 / 参数 / 字段表 / 派生 / 构造子 / 线性标记）。
+-- 进 iface 后工具与下游包按字段表查表，不再依赖前缀约定或重跑源码解析。
+export record RecordMeta(..) where
+  recordMetaName : String
+  recordMetaParams : List String
+  recordMetaFields : List RecordFieldMeta
+  recordMetaDerivings : List String
+  recordMetaDerivingVia : Bool
+  recordMetaCtor : String
+  recordMetaLinear : Bool
+
+-- | 字段表 → （名字，类型）对（供仍需要这种形状的调用方使用）。
+export recordFieldPairs : List RecordFieldMeta -> List (String, Expr)
+recordFieldPairs [] = []
+recordFieldPairs (f :: rest) = (f.recordFieldName, f.recordFieldType) :: recordFieldPairs rest
+
+-- | 字段表 → 字段名列表。
+recordFieldNames : List RecordFieldMeta -> List String
+recordFieldNames [] = []
+recordFieldNames (f :: rest) = f.recordFieldName :: recordFieldNames rest
+
+-- | 按名字查 record 元数据。
+export lookupRecord : String -> List RecordMeta -> Maybe RecordMeta
+lookupRecord name [] = Nothing
+lookupRecord name (r :: rest) = if r.recordMetaName == name then Just r else lookupRecord name rest
+
+export fieldNamesOf : List (a, b) -> List a
+fieldNamesOf [] = []
+fieldNamesOf ((n, t) :: rest) = n :: fieldNamesOf rest
+
+export lookupProvided : String -> List (String, a) -> Maybe a
+lookupProvided fname [] = Nothing
+lookupProvided fname ((n, e) :: rest) = if n == fname then Just e else lookupProvided fname rest
+
+export hasDuplicateFieldNames : List (String, a) -> Bool
+hasDuplicateFieldNames [] = False
+hasDuplicateFieldNames ((n, e) :: rest) =
+  case lookupProvided n rest of
+    Just _ => True
+    Nothing => hasDuplicateFieldNames rest
+
+export missingFieldMsg : Span -> String -> Diagnostic
+missingFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordMissingField fname) [fname])
+
+export unknownFieldMsg : Span -> String -> Diagnostic
+unknownFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordUnknownField fname) [fname])
+
+export duplicateFieldMsg : Span -> Diagnostic
+duplicateFieldMsg sp = withDiagSpan sp (tcMsg RecordDuplicateField [])
+
+hasUnknownFields : List String -> List (String, a) -> Bool
+hasUnknownFields fieldNames [] = False
+hasUnknownFields fieldNames ((n, v) :: rest) =
+  if memName n fieldNames then hasUnknownFields fieldNames rest else True
+
+export firstUnknownFieldMsg : Span -> List String -> List (String, a) -> Diagnostic
+firstUnknownFieldMsg sp fieldNames [] = unknownFieldMsg sp ""
+firstUnknownFieldMsg sp fieldNames ((n, v) :: rest) =
+  if memName n fieldNames then firstUnknownFieldMsg sp fieldNames rest else unknownFieldMsg sp n
+
+-- 收集 record 声明的结构化元数据（**不降级**；DRecord 原样留在 decls 里）。
+export recordsOfDecls : List Decl -> List RecordMeta
+recordsOfDecls [] = []
+recordsOfDecls (d :: rest) =
+  case d of
+    DRecord dname params fields derivings viaField lin _sp =>
+      RecordMeta dname params (recordFieldsOf fields 0) derivings viaField (ctorName dname) lin
+        :: recordsOfDecls rest
+    _ => recordsOfDecls rest
+
+-- | 给字段表标注声明序号（字段名/类型的唯一真源）。
+recordFieldsOf : List Field -> Int -> List RecordFieldMeta
+recordFieldsOf [] i = []
+recordFieldsOf (f :: rest) i =
+  RecordFieldMeta (fieldName f) (fieldType f) i :: recordFieldsOf rest (i + 1)
+
+-- 族参数变量表达式：每个族参数引用一次（构造子返回类型用）。
+recordParamVarExprs : List String -> Span -> List Expr
+recordParamVarExprs params sp = map (\p => EVar (p) (detachedNodeRef sp)) params
+
+export recordRetType : String -> List String -> Span -> Expr
+recordRetType dname params sp =
+  EApp (EVar (dname) (detachedNodeRef sp)) (recordParamVarExprs params sp) (detachedNodeRef sp)
+
+-- 构造子类型用一等的 `EPi` 表示（不是 `EVar "->"` 的语法编码）：这是记录降级的
+-- **输出**，交给下游检查器，不应当依赖某个检查器对箭头语法的特殊处理。
+-- binder 名只带**位置**信息（`@vuna@record@arg<i>`），不编码字段名——字段身份
+-- 由 `RecordMeta` / `DtData.dtDataFields` 的结构化字段表承载。
+export recordArrowType : List Field -> Expr -> Span -> Expr
+recordArrowType fields ret sp = recordArrowTypeGo 0 fields ret sp
+
+recordArrowTypeGo : Int -> List Field -> Expr -> Span -> Expr
+recordArrowTypeGo i [] ret sp = ret
+recordArrowTypeGo i (f :: fs) ret sp =
+  EPi
+    (recordArgBinderName i)
+    False
+    Nothing
+    (fieldType f)
+    (recordArrowTypeGo (i + 1) fs ret sp)
+    (detachedNodeRef sp)
+
+-- 记录构造子类型显式带族参数（`elabCtor` 用首 binder 名判断，字段 binder 已不是 `_`）。
+-- | 把记录族参数包成显式 Pi（implicit=True），供精化期合成构造子/派生使用。
+export recordParamPis : List String -> Expr -> Span -> Expr
+recordParamPis [] ret sp = ret
+recordParamPis (p :: rest) ret sp =
+  EPi
+    p
+    True
+    Nothing
+    (EVar ("Type") (detachedNodeRef sp))
+    (recordParamPis rest ret sp)
+    (detachedNodeRef sp)
+
+-- | 组装记录合成构造子的完整类型：族参数 Pi + 字段箭头 + 返回记录类型。
+export recordCtorType : List String -> List Field -> Expr -> Span -> Expr
+recordCtorType params fields ret sp = recordParamPis params (recordArrowType fields ret sp) sp
+
+-- 记录语法降级：构造 → 构造器应用；记录模式 → 构造器模式（按声明顺序补 PWild）。
+export desugarRecords : List RecordMeta -> List Decl -> Check (List Decl)
+desugarRecords records decls = Vunac.Base.Check.traverse (desugarRecordDecl records) decls
+
+desugarRecordDecl : List RecordMeta -> Decl -> Check Decl
+desugarRecordDecl records d =
+  case d of
+    DFun name pats body sp =>
+      Vunac.Base.Check.bind
+        (Vunac.Base.Check.traverse (desugarPattern records) pats)
+        (\pats2 => Vunac.Base.Check.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
+    DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp => OkC d
+    DRecord _name _params _fields _derivings _viaField _lin _sp => OkC d
+    DClass _name _params _supers _methods _sp => OkC d
+    DInstance ctxE head methods sp =>
+      Vunac.Base.Check.bind
+        (Vunac.Base.Check.traverse (desugarRecordDecl records) methods)
+        (\ms => OkC (DInstance ctxE head ms sp))
+    DSig _name _ctx _ty _sp => OkC d
+    -- axiom 的类型表达式里可能有 record 语法吗？类型位置不走 record 降级
+    -- （record 是值层记法），原样返回。
+    DAxiom _name _ty _sp => OkC d
+    DExtern _name _cName _ty _sp => OkC d
+
+desugarPattern : List RecordMeta -> Pat -> Check Pat
+desugarPattern records pat = desugarPatternFuel (patBudget 64 pat) records pat
+
+desugarPatternFuel : Int -> List RecordMeta -> Pat -> Check Pat
+desugarPatternFuel fuel records pat =
+  if fuel <= 0 then
+    icFuel "record pattern desugar"
+  else
+    case pat of
+      PWild sp => OkC (PWild sp)
+      PVar n sp => OkC (PVar n sp)
+      PAs n inner sp => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records inner) (\p => OkC (PAs n p sp))
+      PInt n sp => OkC (PInt n sp)
+      PStr s sp => OkC (PStr s sp)
+      PCon name pats sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\x => desugarPatternFuel (fuel - 1) records x) pats) (\ps => OkC (PCon name ps sp))
+      PRecord name fields sp =>
+        case lookupRecord (name) records of
+          Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
+          Just r => if hasDuplicateFieldNames fields then ErrC (duplicateFieldMsg (nodeRefSpan sp)) else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\ps => OkC (PCon (r.recordMetaCtor) ps sp))
+
+desugarRecordPatternFieldsFuel : Int -> List RecordMeta -> List RecordFieldMeta -> List (String, Pat) -> Span -> Check (List Pat)
+desugarRecordPatternFieldsFuel fuel records fdefs provided sp =
+  if fuel <= 0 then
+    icFuel "record pattern desugar"
+  else
+    case fdefs of
+      [] => OkC []
+      f :: rest =>
+        case lookupProvided f.recordFieldName provided of
+          Nothing => Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (PWild (detachedNodeRef sp) :: ps))
+          Just p => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (p2 :: ps)))
+
+desugarExprFuel : Int -> List RecordMeta -> Expr -> Check Expr
+desugarExprFuel fuel records e =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    case e of
+      EVar _n _sp => OkC e
+      EInt _n _sp => OkC e
+      EStr _s _sp => OkC e
+      EFloat _raw _sp => OkC e
+      ELam ps b sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records b) (\b2 => OkC (ELam ps b2 sp))
+      EApp f args sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records f) (\f2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarExprFuel (fuel - 1) records) args) (\a2 => OkC (EApp f2 a2 sp)))
+      ELet binds body rec_ sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarBindFuel (fuel - 1) records) binds) (\b2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records body) (\body2 => OkC (ELet b2 body2 rec_ sp)))
+      ECase scrut alts sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records scrut) (\s2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarAltFuel (fuel - 1) records) alts) (\a2 => OkC (ECase s2 (map (expandCaseAs s2) a2) sp)))
+      EIf c t el sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records c) (\c2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records t) (\t2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records el) (\e2 => OkC (EIf c2 t2 e2 sp))))
+      -- 字段访问/更新的消歧需要 base 的类型，留给精化期按结构化字段表查表。
+      EField base fname sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => OkC (EField b fname sp))
+      ERecord name fields sp =>
+        case lookupRecord (name) records of
+          Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
+          Just r => if hasDuplicateFieldNames fields then ErrC (duplicateFieldMsg (nodeRefSpan sp)) else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordValuesFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar (r.recordMetaCtor) sp) vs sp))
+      ERecUpdate base fields sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarFieldValueFuel (fuel - 1) records) fields) (\fs => OkC (ERecUpdate b fs sp)))
+      EDo stmts sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarDoStmtFuel (fuel - 1) records) stmts) (\s2 => OkC (EDo s2 sp))
+      -- EPi 的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。
+      EPi name implicit qty dom cod sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records dom) (\d2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EPi name implicit qty d2 c2 sp)))
+      EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
+
+desugarDoStmtFuel : Int -> List RecordMeta -> DoStmt -> Check DoStmt
+desugarDoStmtFuel fuel records stmt =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    case stmt of
+      DBind p e sp => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DBind p2 e2 sp)))
+      DExpr e sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DExpr e2 sp))
+      DLet binds sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarBindFuel (fuel - 1) records) binds) (\b2 => OkC (DLet b2 sp))
+
+desugarRecordValuesFuel : Int -> List RecordMeta -> List RecordFieldMeta -> List (String, Expr) -> Span -> Check (List Expr)
+desugarRecordValuesFuel fuel records [] provided sp =
+  if fuel <= 0 then icFuel "record desugar" else OkC []
+desugarRecordValuesFuel fuel records (f :: rest) provided sp =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    case lookupProvided f.recordFieldName provided of
+      Nothing => ErrC (missingFieldMsg sp f.recordFieldName)
+      Just v => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => Vunac.Base.Check.bind (desugarRecordValuesFuel (fuel - 1) records rest provided sp) (\vs => OkC (v2 :: vs)))
+
+desugarFieldValueFuel : Int -> List RecordMeta -> (String, Expr) -> Check (String, Expr)
+desugarFieldValueFuel fuel records (fname, v) =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => OkC (fname, v2))
+
+desugarBindFuel : Int -> List RecordMeta -> Binding -> Check Binding
+desugarBindFuel fuel records b =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Vunac.Base.Check.bind
+      (desugarPatternFuel (fuel - 1) records b.bindPat)
+      (\p2 => Vunac.Base.Check.bind (desugarBindingValueFuel (fuel - 1) records b.bindValue) (\v2 => Vunac.Base.Check.bind (desugarBindingSigFuel (fuel - 1) records b.bindSig) (\s2 => OkC ({ b | bindPat = p2, bindValue = v2, bindSig = s2 }))))
+
+desugarBindingValueFuel : Int -> List RecordMeta -> BindingValue -> Check BindingValue
+desugarBindingValueFuel fuel records (BVal e) =
+  Vunac.Base.Check.bind (desugarExprFuel fuel records e) (\e2 => OkC (BVal e2))
+desugarBindingValueFuel fuel records (BClauses cs) =
+  Vunac.Base.Check.bind
+    (Vunac.Base.Check.traverse (desugarLocalClauseFuel fuel records) cs)
+    (\c2 => OkC (BClauses c2))
+
+desugarBindingSigFuel : Int -> List RecordMeta -> Maybe BindingSig -> Check (Maybe BindingSig)
+desugarBindingSigFuel fuel records Nothing = OkC Nothing
+desugarBindingSigFuel fuel records (Just s) =
+  Vunac.Base.Check.bind
+    (Vunac.Base.Check.traverse (\cx => desugarExprFuel fuel records cx) s.sigCtx)
+    (\ctx2 => Vunac.Base.Check.bind (desugarExprFuel fuel records s.sigType) (\t2 => OkC (Just ({ s | sigCtx = ctx2, sigType = t2 }))))
+
+-- 局部函数 clause（参数模式列表 + body）。
+desugarLocalClauseFuel : Int -> List RecordMeta -> LocalClause -> Check LocalClause
+desugarLocalClauseFuel fuel records clause =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Vunac.Base.Check.bind
+      (Vunac.Base.Check.traverse (desugarPatternFuel (fuel - 1) records) clause.lcPats)
+      (\p2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records clause.lcBody) (\b2 => OkC ({ clause | lcPats = p2, lcBody = b2 })))
+
+desugarAltFuel : Int -> List RecordMeta -> Alt -> Check Alt
+desugarAltFuel fuel records alt =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Vunac.Base.Check.bind
+      (desugarPatternFuel (fuel - 1) records alt.altPat)
+      (\p2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records alt.altBody) (\b2 => OkC ({ alt | altPat = p2, altBody = b2 })))
+
+-- HasField 实例：为当前模块的 record 字段生成 `instance HasField (FieldLabel "f") R T`。
+-- | 为一批记录的每个字段生成 `HasField` 实例声明。
+export recordHasFieldInstances : List RecordMeta -> List Decl
+recordHasFieldInstances [] = []
+recordHasFieldInstances (r :: rest) =
+  append (recordHasFieldInstancesOf r) (recordHasFieldInstances rest)
+
+-- | 为单个记录的所有字段生成 `HasField` 实例声明。线性记录跳过：字段投影必须按
+-- multiplicity 1 消费，无限制的 `HasField` 实例不成立。
+recordHasFieldInstancesOf : RecordMeta -> List Decl
+recordHasFieldInstancesOf r =
+  if r.recordMetaLinear then
+    []
+  else
+    recordHasFieldInstancesGo
+      r.recordMetaName
+      r.recordMetaParams
+      r.recordMetaCtor
+      (length r.recordMetaFields)
+      (recordFieldPairs r.recordMetaFields)
+      0
+
+-- | 逐字段生成 `HasField` 实例的递归辅助（带字段下标）。
+recordHasFieldInstancesGo : String -> List String -> String -> Int -> List (String, Expr) -> Int -> List Decl
+recordHasFieldInstancesGo rname params ctor n [] i = []
+recordHasFieldInstancesGo rname params ctor n ((fname, fty) :: rest) i =
+  hasFieldInstanceDecl rname params ctor n i fname fty
+    :: recordHasFieldInstancesGo rname params ctor n rest (i + 1)
+
+-- | 生成 n 个字段绑定模式（变量名由 recordHiddenFieldBinderName 给出）。
+recordInstancePats : Int -> Span -> List Pat
+recordInstancePats n sp = recordInstancePatsFrom 0 n sp
+
+-- | recordInstancePats 的递归实现：从下标 i 开始生成剩余 remaining 个模式。
+recordInstancePatsFrom : Int -> Int -> Span -> List Pat
+recordInstancePatsFrom i remaining sp =
+  if remaining <= 0 then
+    []
+  else
+    PVar (recordHiddenFieldBinderName i) (detachedNodeRef sp)
+      :: recordInstancePatsFrom (i + 1) (remaining - 1) sp
+
+-- | 构造单条 `instance HasField (FieldLabel "f") R T` 声明：模式绑定第 fi 个字段并返回它。
+hasFieldInstanceDecl : String -> List String -> String -> Int -> Int -> String -> Expr -> Decl
+hasFieldInstanceDecl rname params ctor n fi fname fty =
+  let
+    fsp = exprSpan fty
+    fref = detachedNodeRef fsp
+    recType =
+      case params of
+        [] => EVar (rname) fref
+        _ => EApp (EVar (rname) fref) (map (\p => EVar (p) fref) params) fref
+    label = EApp (EVar (hasFieldLabelName) fref) [EStr fname fref] fref
+    head = EApp (EVar (hasFieldClassName) fref) [label, recType, fty] fref
+    pats = recordInstancePats n fsp
+    body =
+      ECase
+        (EVar ("p") fref)
+        [Alt (PCon (ctor) pats fref) (EVar ((recordHiddenFieldBinderName fi)) fref) fref]
+        fref
+    meth = DFun hasFieldMethodName [PVar "p" fref] body fref
+  in DInstance [] head [meth] fref
+
+-- DT 的一步式入口：收集 record 元数据并完成 record 表达式/模式的语法降级。
+-- 同时返回本包/依赖包的 `RecordMeta` 表，供 `elabDatas` 把字段表写进 `DtData`。
+-- 返回的 decls **保留 DRecord**（不再降级成 DData）；依赖包的 record 头只贡献
+-- 元数据，供本包字段访问/更新/模式与 `HasField` 实例生成使用。
+export prepareDecls : List Decl -> Check (List RecordMeta, List Decl)
+prepareDecls decls0 = prepareDeclsWith [] decls0
+
+-- 接口摘要路径：本包的 record 语法降级需要**依赖包 record 头**参与字段访问/
+-- record 更新/模式降级的消解（依赖包只提供语法头，不精化）；auxDecls 是依赖模块的原始 decls。
+export prepareDeclsWith : List Decl -> List Decl -> Check (List RecordMeta, List Decl)
+prepareDeclsWith auxDecls decls0 = prepareDeclsWithRecords (recordsOfDecls auxDecls) decls0
+
+-- | 只带记录元数据的版本：状态复用路径已经有 `msRecords`，不需要原始 decls。
+export prepareDeclsWithRecords : List RecordMeta -> List Decl -> Check (List RecordMeta, List Decl)
+prepareDeclsWithRecords auxRecords decls0 =
+  let
+    records = append auxRecords (recordsOfDecls decls0)
+  in Vunac.Base.Check.bind (desugarRecords records decls0) (\ds => OkC (records, ds))
+
+-- 记录的构造子名：记录名本身。Elab 在值位置先查构造子表、类型位置走 globals
+-- （`checkType` / `checkAppUnderType`），所以「类型名与构造子同名」不冲突
+-- （`data Pair where Pair : ...` 本身也被支持）；派生 `Show` 因此输出 `(Point 1 2)`
+-- 而不是泄漏内部名 `(MkPoint 1 2)`。
+ctorName : String -> String
+ctorName dname = dname
+
+desugarExpr : List RecordMeta -> Expr -> Check Expr
+desugarExpr a1 a2 = desugarExprFuel (exprBudget 512 a2) a1 a2
+
+-- case 分支左端的 as-pattern（`y@pat => body`）：等价于 `pat => let y = <scrutinee> in body`。
+-- 纯语言里 scrutinee 可重复求值；常见形态（scrutinee 是变量）无额外开销。
+expandCaseAs : Expr -> Alt -> Alt
+expandCaseAs scrut alt = expandCaseAsGo scrut alt.altPat alt.altBody alt.altRef
+
+expandCaseAsGo : Expr -> Pat -> Expr -> NodeRef -> Alt
+expandCaseAsGo scrut (PAs n inner psp) body ref =
+  expandCaseAsGo
+    scrut
+    inner
+    (ELet [Binding (PVar n psp) (BVal scrut) Nothing psp] body False psp)
+    ref
+expandCaseAsGo scrut pat body ref = Alt pat body ref

@@ -5,6 +5,7 @@
 -- 用法文本），本模块不绑定任何具体实现。
 module Vuna.Plugin.Help where
 
+import Base
 import Vuna.Plugin.Command
 import Base.Data.List as List
 import Base.Data.String as String

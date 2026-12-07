@@ -1,0 +1,10 @@
+import Base
+-- newtype 参数只出现在擦除位置时，别名不声明参数，构造/模式仍按恒等。
+newtype Tag a : Type where
+  Tag : Int -> Tag a
+
+un : Tag Bool -> Int
+un (Tag n) = n
+
+main : Int
+main = un (Tag 42)

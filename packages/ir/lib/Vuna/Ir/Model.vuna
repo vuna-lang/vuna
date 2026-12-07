@@ -1,5 +1,6 @@
 module Vuna.Ir.Model where
 
+import Base
 -- Vuna.Ir.Model：擦除后中间表示（IR）的数据定义（唯一真源）。
 --
 -- 定位（Track A 第一步）：`Core --Lower--> IR --OCaml 后端--> 文本`。
@@ -18,9 +19,9 @@ module Vuna.Ir.Model where
 --     符号**（`Ir.Runtime` 的契约条目），不含 `v_` / `t_` / `C_` 之类目标前缀，
 --     也不含 OCaml 表达式。
 --
--- 边界：本模块只 import Base 的纯数据结构与 `Vuna.Compiler.Base.Loc` 的 `Span`，
+-- 边界：本模块只 import Base 的纯数据结构与 `Vunac.Base.Loc` 的 `Span`，
 -- 不下钻 Core / Elab / Intrinsics / Codegen。
-import Vuna.Compiler.Base.Loc
+import Vunac.Base.Loc
 import Vuna.Ir.Sym
 
 -- ---------------------------------------------------------------
@@ -290,10 +291,10 @@ irLamTyFuel fuel bodyTy bs =
 
 -- | `Eff` 的运行时类型名与构造子名：宿主效应直连时后端构造纯动作（`MkEff (\\u => r)`）用。
 export irEffTypeName : String
-irEffTypeName = "Vuna.Core.Eff"
+irEffTypeName = "Core.Eff"
 
 export irEffMkCtor : String
-irEffMkCtor = "Vuna.Core.Eff.MkEff"
+irEffMkCtor = "Core.Eff.MkEff"
 
 -- | 行提升 `raise : Eff [] a -> Eff r a` 的名字；行是擦除索引，运行时恒等。
 export irEffRaiseName : String

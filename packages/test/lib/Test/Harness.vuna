@@ -5,6 +5,7 @@
 -- 解耦，缓存二进制可以跨 run、跨 `--filter` / `--case` 复用。
 module Test.Harness where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

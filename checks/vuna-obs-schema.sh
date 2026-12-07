@@ -3,7 +3,7 @@
 #
 # 断言（任一失败即失败）：
 #   1. 关闭口径不产 trace：`VUNA_OBS=0` 的 check 不写任何 trace 文件；
-#   2. 打开后 `VUNA_OBS=2` 的 `check packages/compiler` / `check packages/base` 各产出合法 trace：
+#   2. 打开后 `VUNA_OBS=2` 的 `check packages/vunac` / `check packages/base` 各产出合法 trace：
 #      `vuna-dev obs validate` 退出码 0、事件数 > 0、元数据 schema 正确；
 #   3. `vuna-dev obs summarize --json` 输出单行 JSON 且含 `spans` / `wallUs`；
 #   4. 编译器自观测至少产出 `vuna.elab` + `vuna.codegen.check` 两个阶段跨度
@@ -54,7 +54,7 @@ run_with_obs() { # level pkg store-suffix trace-suffix [full-elab]
 }
 
 # ---------------------------------------------------------------- 1) 关闭口径
-off_dir=$(run_with_obs 0 packages/compiler off off)
+off_dir=$(run_with_obs 0 packages/vunac off off)
 if [ -n "$(find "$off_dir" -name '*.jsonl' -type f 2>/dev/null)" ]; then
   find "$off_dir" -name '*.jsonl' -type f >&2
   fail "observation is off (VUNA_OBS=0) but a trace file was written"

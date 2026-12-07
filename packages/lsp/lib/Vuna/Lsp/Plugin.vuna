@@ -1,6 +1,7 @@
 -- | `vuna-lsp` 插件入口：describe / help / 分发。
 module Vuna.Lsp.Plugin where
 
+import Base
 import Vuna.Lsp.Spec
 import Vuna.Lsp
 import Vuna.Plugin.Command

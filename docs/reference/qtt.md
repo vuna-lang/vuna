@@ -142,7 +142,7 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
 ## 9. 边界
 
 - 无依赖 multiplicity、multiplicity 变量/多态：`Rig` 只有 `0 / 1 / ω` 三值，签名里
-  写不出 multiplicity 变量（`(p : Qty) -> …` 不可写）。探针：`packages/compiler/test/corpus/dt/80_qtt_usage`
+  写不出 multiplicity 变量（`(p : Qty) -> …` 不可写）。探针：`packages/vunac/test/corpus/dt/80_qtt_usage`
   只覆盖三值；多态 multiplicity 需要 `Rig` 变成项层/类型层数据 + 依赖 Pi
   （gh#97）。
 - 无 multiplicity 多态与借用（`&`）、region 推断。一次性闭包由内建类型

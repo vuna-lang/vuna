@@ -16,7 +16,7 @@
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 module Base.Effect.Core where
 
-export import Vuna.Core (runPure, runEff)
+export import Core (Eff(..), Row(..), Named(..), Member(..), rowRem, rowAppend, effPrim, weaken, runPure, runEff)
 import Base.Class.Monad
 import Base.Container.HashMap as HashMap
 import Base.Data.Bool

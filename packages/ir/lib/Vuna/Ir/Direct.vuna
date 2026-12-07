@@ -1,5 +1,6 @@
 module Vuna.Ir.Direct where
 
+import Base
 -- Vuna.Ir.Direct：OCaml 目标的 Eff 直接风格化（OCaml-only 的 IR→IR pass）。
 --
 -- `Eff` 在目标层是 thunk（`unit -> a`）。Lowering 的字典展开把 `>>=` 变成

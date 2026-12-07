@@ -1,5 +1,6 @@
 module Vuna.Ir.Analysis where
 
+import Base
 -- Vuna.Ir.Analysis：IR 依赖分析（SCC 分组）与合法性护栏。
 --
 -- 只依赖 `Ir.Model`（不碰 Core/Elab），因此同一套分组既能服务 Lowering（用 Core 侧算出的
@@ -8,10 +9,10 @@ module Vuna.Ir.Analysis where
 -- 分组算法从迁移前的 `Checks` 原样搬来（Kosaraju：完成序 → 反向图收集 → 依赖
 -- 就绪排序）。分组顺序决定 `let` / `let rec ... and ...` 的落盘顺序，必须与迁移前
 -- **逐项一致**才能做到产物逐字节相同。
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.ErrorCatalog
+import Vunac.Base.ErrorCatalog
 import Vuna.Ir.Model
 
 -- ---------------------------------------------------------------
@@ -260,7 +261,7 @@ groupNames adj names =
       let
         comps = collectComps revT order (HashMap.fromList []) []
         groups = groupsFromComps comps names
-      in Vuna.Compiler.Base.Check.bind
+      in Vunac.Base.Check.bind
         (orderGroups adjT groups)
         (\ordered => checkGroupsCover ordered names)
 
@@ -324,9 +325,9 @@ assembleGroups adjT defs (g :: rest) =
           Nothing => OkC (IrGroup True members)
       else
         OkC (IrGroup False members)
-  in Vuna.Compiler.Base.Check.bind
+  in Vunac.Base.Check.bind
     checked
-    (\grp => Vuna.Compiler.Base.Check.bind (assembleGroups adjT defs rest) (\tail => OkC ((::) grp tail)))
+    (\grp => Vunac.Base.Check.bind (assembleGroups adjT defs rest) (\tail => OkC ((::) grp tail)))
 
 -- ---------------------------------------------------------------
 -- 可达性（后端共用的纯分析）
@@ -584,9 +585,9 @@ assembleGo adjT (g :: rest) recOk spanOf =
           Nothing => OkC (True, g)
       else
         OkC (False, g)
-  in Vuna.Compiler.Base.Check.bind
+  in Vunac.Base.Check.bind
     checked
-    (\grp => Vuna.Compiler.Base.Check.bind (assembleGo adjT rest recOk spanOf) (\tail => OkC ((::) grp tail)))
+    (\grp => Vunac.Base.Check.bind (assembleGo adjT rest recOk spanOf) (\tail => OkC ((::) grp tail)))
 
 firstBadRecName : List String -> (String -> Bool) -> Maybe String
 firstBadRecName [] recOk = Nothing

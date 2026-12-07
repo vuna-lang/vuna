@@ -1,0 +1,60 @@
+import Base
+-- detach 的 ocaml / native 对拍（ocaml no-op / native 自行回收）：丢句柄后线程继续跑完，
+-- 退出时把栈与 scratch 交回运行时缓存，后续 spawn 复用；重复 detach 是 no-op。
+-- 输出只依赖计数达到目标后的值（用原子计数 + yield 等待，不依赖调度顺序）。
+import Base.Data.Nat
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Thread as Thread
+
+awaitAll : Nat -> Atomic -> Int -> Eff [ConsoleOp] Int
+awaitAll fuel cell n =
+  case fuel of
+    0 => pure 0
+    Succ k =>
+      do
+        v <- Thread.atomicLoad cell
+        if v >= n then
+          pure v
+        else
+          do
+            _ <- Thread.yieldNow
+            awaitAll k cell n
+
+main : Eff [ConsoleOp] Int
+main =
+  do
+    -- 1) 单个 detach：等到线程真的跑完。
+    first <- Thread.newAtomic 0
+    d1 <- Thread.spawn (Thread.atomicFetchAdd first 1)
+    _ <- Thread.detach d1
+    _ <- Thread.detach d1
+    a1 <- awaitAll 100000 first 1
+    -- 2) detach 后的栈被 join 线程复用。
+    second <- Thread.newAtomic 0
+    t2 <- Thread.spawn (Thread.atomicFetchAdd second 1)
+    _ <- Thread.join t2
+    a2 <- Thread.atomicLoad second
+    -- 3) 一串 detach 线程（验证复用与回收不互相踩）。
+    fan <- Thread.newAtomic 0
+    f1 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f1
+    f2 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f2
+    f3 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f3
+    f4 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f4
+    f5 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f5
+    f6 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f6
+    f7 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f7
+    f8 <- Thread.spawn (Thread.atomicFetchAdd fan 1)
+    _ <- Thread.detach f8
+    a3 <- awaitAll 100000 fan 8
+    _ <-
+      consolePrint
+        ("detach " ++ strFromInt a1 ++ " " ++ strFromInt a2 ++ " " ++ strFromInt a3 ++ "\n")
+    pure 0

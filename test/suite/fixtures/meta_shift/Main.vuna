@@ -1,10 +1,10 @@
 import Base
 import Base.Data.List as List
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Core.Term
-import Vuna.Compiler.Elab.Types
-import Vuna.Compiler.Elab.Meta
-import Vuna.Compiler.Driver.Cache
+import Vunac.Base.Check
+import Vunac.Core.Term
+import Vunac.Elab.Types
+import Vunac.Elab.Meta
+import Vunac.Driver.Cache
 
 -- 探针覆盖 TCon / TMk / TRecord / TProj / TRecUpd / TCase / TIf：冻结必须遍历全部构造子，
 -- 漏一个就让该位置的残 meta 留在非负区间、与读方 fresh 编号撞号。`at` 是编号偏移：

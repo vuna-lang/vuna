@@ -2,24 +2,24 @@ import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Compiler.Loader.ContentAddress
-import Vuna.Compiler.Frontend.Canonical.Ast
-import Vuna.Compiler.Frontend.Canonical.Pkg
-import Vuna.Compiler.Core.Canonical
-import Vuna.Compiler.Elab.Canonical
-import Vuna.Compiler.Base.Encoding
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Core.Term
-import Vuna.Compiler.Elab.Types
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Cst
-import Vuna.Compiler.Frontend.Parser
-import Vuna.Compiler.Frontend.Name
-import Vuna.Compiler.Frontend.Toml
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Base.Hash
-import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Frontend.Packages.Content
+import Vunac.Loader.ContentAddress
+import Vunac.Frontend.Canonical.Ast
+import Vunac.Frontend.Canonical.Pkg
+import Vunac.Core.Canonical
+import Vunac.Elab.Canonical
+import Vunac.Base.Encoding
+import Vunac.Base.Check
+import Vunac.Core.Term
+import Vunac.Elab.Types
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Cst
+import Vunac.Frontend.Parser
+import Vunac.Frontend.Name
+import Vunac.Frontend.Toml
+import Vunac.Driver.Compile
+import Vunac.Base.Hash
+import Vunac.Loader.Modules
+import Vunac.Frontend.Packages.Content
 import Base.Effect.Core
 import Base.Effect.Console
 import Base.Effect.Env
@@ -251,7 +251,7 @@ repeatA : Int -> String
 repeatA n = join "" (map (\_ => "a") (range 0 n))
 
 -- ---------------------------------------------------------------
--- 规范编码（`Vuna.Compiler.Base.Encoding`）自检：roundtrip / span 不敏感 / 字段覆盖
+-- 规范编码（`Vunac.Base.Encoding`）自检：roundtrip / span 不敏感 / 字段覆盖
 -- ---------------------------------------------------------------
 sp0 : Span
 sp0 = Span "" 0 0 0 0 0 0

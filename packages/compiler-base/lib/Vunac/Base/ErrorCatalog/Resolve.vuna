@@ -1,0 +1,343 @@
+-- | RN_ 域：名字解析（import/export/限定名/构造子/类型名）与内置宏展开诊断。
+module Vunac.Base.ErrorCatalog.Resolve where
+
+import Base
+-- Vunac.Base.ErrorCatalog.Resolve：名字解析阶段（phase = Resolve，category = Names）。
+--
+-- 这些错误发生在 import/export/限定名/构造子解析与内置宏展开，语义是「名字不可用/
+-- 不唯一」或「宏调用形状不对」，与模块图加载（LD_）和类型检查（TC_）分开。消息体与旧
+-- 实现逐字一致（旧 label 前缀由 span/上下文承载，不再拼进消息）。
+-- 宏展开错误也归入本域：展开发生在名字解析之前、同样只依赖名字与 span，足够同构。
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.CatalogSupport
+import Base.Data.Nat as Nat
+import Base.Data.Vec as Vec
+import Base.Class.Enumerate
+import Base.Class.Show
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.RnError（目录/模板见 diagnostics.md）。
+export data RnError(..) : Nat -> Type where
+  -- arity 0
+  DuplicateImport : RnError 0
+  -- arity 1
+  AmbiguousConstructorExport : String -> RnError 1
+  -- | `deriving (Selectors)` 写在非 record 声明上（名字）。
+  SelectorNotRecord : String -> RnError 1
+  AmbiguousModule : String -> String -> RnError 2
+  -- | 同一运算符在程序里声明了不止一次 fixity（符号的 fixity 全程序唯一）。
+  DuplicateFixity : String -> RnError 1
+  -- | 内建运算符（`->` / `&&` / `||`）的 fixity 由编译器固定，不能声明。
+  BuiltinFixity : String -> RnError 1
+  CannotExportUnknownName : String -> RnError 1
+  DuplicateExport : String -> RnError 1
+  DuplicateModuleAlias : String -> RnError 1
+  InvalidModuleAlias : String -> RnError 1
+  InvalidTopLevelName : String -> RnError 1
+  InvalidTypeExpression : String -> RnError 1
+  InvalidVariableName : String -> RnError 1
+  ModuleAliasConflict : String -> RnError 1
+  ModuleNameMismatch : String -> RnError 1
+  ModuleNotImported : String -> RnError 1
+  TypeHasNoConstructor : String -> String -> RnError 2
+  UnknownConstructor : String -> RnError 1
+  UnknownClass : String -> RnError 1
+  UnknownType : String -> RnError 1
+  UnknownFixity : String -> RnError 1
+  UnknownVariable : String -> RnError 1
+  -- | 内置宏调用用了未注册的宏名。
+  UnknownMacro : String -> RnError 1
+  -- | 宏参数表里有重名。
+  DuplicateMacroParam : String -> String -> RnError 2
+  -- | 宏模板里的 binder 与参数同名（会遮蔽参数洞）。
+  MacroParamShadow : String -> String -> RnError 2
+  -- | 宏展开递归回到自身。
+  MacroCycle : String -> RnError 1
+  -- | 同一模块里同名宏声明了不止一次。
+  DuplicateMacro : String -> RnError 1
+  -- | 用户宏使用了保留的内置宏名（`log` / `mark`）。
+  MacroReservedName : String -> RnError 1
+  -- | `log!` 的级别不在 `error` / `warn` / `info` / `debug` / `trace` 里。
+  LogLevelUnknown : String -> RnError 1
+  -- | `log!` 的级别必须是字符串字面量。
+  LogLevelNotLiteral : RnError 0
+  AmbiguousImplicit : String -> RnError 1
+  -- arity 2
+  AmbiguousConstructor : String -> String -> RnError 2
+  AmbiguousConstructorInExport : String -> String -> RnError 2
+  TypeNotExported : String -> String -> RnError 2
+  ValueNotExported : String -> String -> RnError 2
+  -- | 同名字段的选择器被多个 record 的 `deriving (Selectors)` 认领（字段名 + 认领者）。
+  SelectorConflict : String -> String -> RnError 2
+  -- | 同名字段被多个 record 共享且无人认领（字段名 + 拥有者）。
+  SelectorShared : String -> String -> RnError 2
+  -- | 生成的选择器与已有顶层声明同名（选择器名 + record 名）。
+  SelectorNameTaken : String -> String -> RnError 2
+  -- arity 3
+  -- | 内置宏的实参个数与注册 arity 不符。
+  MacroArity : String -> String -> String -> RnError 3
+  -- | 两个 import 提供了同名但 target 不同的条目（种类 / 名字 / 来源模块）。
+  AmbiguousName : String -> String -> String -> RnError 3
+  -- | 两个 import 提供了同名但定义不同的宏（宏名 / 来源模块 / 来源模块）。
+  AmbiguousMacro : String -> String -> String -> RnError 3
+
+-- ---------------------------------------------------------------
+-- 码集：与 `RnError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- `deriving (Enumerate)` 生成 `allValues`，目录不再手写清单。
+-- ---------------------------------------------------------------
+data RnCode : Type where
+  RN_DuplicateImport : RnCode
+  RN_AmbiguousConstructorExport : RnCode
+  RN_SelectorNotRecord : RnCode
+  RN_AmbiguousModule : RnCode
+  RN_DuplicateFixity : RnCode
+  RN_BuiltinFixity : RnCode
+  RN_CannotExportUnknownName : RnCode
+  RN_DuplicateExport : RnCode
+  RN_DuplicateModuleAlias : RnCode
+  RN_InvalidModuleAlias : RnCode
+  RN_InvalidTopLevelName : RnCode
+  RN_InvalidTypeExpression : RnCode
+  RN_InvalidVariableName : RnCode
+  RN_ModuleAliasConflict : RnCode
+  RN_ModuleNameMismatch : RnCode
+  RN_ModuleNotImported : RnCode
+  RN_TypeHasNoConstructor : RnCode
+  RN_UnknownConstructor : RnCode
+  RN_UnknownClass : RnCode
+  RN_UnknownType : RnCode
+  RN_UnknownFixity : RnCode
+  RN_UnknownVariable : RnCode
+  RN_UnknownMacro : RnCode
+  RN_DuplicateMacroParam : RnCode
+  RN_MacroParamShadow : RnCode
+  RN_MacroCycle : RnCode
+  RN_DuplicateMacro : RnCode
+  RN_MacroReservedName : RnCode
+  RN_LogLevelUnknown : RnCode
+  RN_LogLevelNotLiteral : RnCode
+  RN_AmbiguousImplicit : RnCode
+  RN_AmbiguousConstructor : RnCode
+  RN_AmbiguousConstructorInExport : RnCode
+  RN_TypeNotExported : RnCode
+  RN_ValueNotExported : RnCode
+  RN_SelectorConflict : RnCode
+  RN_SelectorShared : RnCode
+  RN_SelectorNameTaken : RnCode
+  RN_MacroArity : RnCode
+  RN_AmbiguousName : RnCode
+  RN_AmbiguousMacro : RnCode
+deriving (Show, Enumerate)
+
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+rnCodeText : RnCode -> String
+rnCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+rnCodeOf : {n : Nat} -> RnError n -> RnCode
+rnCodeOf DuplicateImport = RN_DuplicateImport
+rnCodeOf (AmbiguousConstructorExport _) = RN_AmbiguousConstructorExport
+rnCodeOf (SelectorNotRecord _) = RN_SelectorNotRecord
+rnCodeOf (AmbiguousModule _ _) = RN_AmbiguousModule
+rnCodeOf (DuplicateFixity _) = RN_DuplicateFixity
+rnCodeOf (BuiltinFixity _) = RN_BuiltinFixity
+rnCodeOf (CannotExportUnknownName _) = RN_CannotExportUnknownName
+rnCodeOf (DuplicateExport _) = RN_DuplicateExport
+rnCodeOf (DuplicateModuleAlias _) = RN_DuplicateModuleAlias
+rnCodeOf (InvalidModuleAlias _) = RN_InvalidModuleAlias
+rnCodeOf (InvalidTopLevelName _) = RN_InvalidTopLevelName
+rnCodeOf (InvalidTypeExpression _) = RN_InvalidTypeExpression
+rnCodeOf (InvalidVariableName _) = RN_InvalidVariableName
+rnCodeOf (ModuleAliasConflict _) = RN_ModuleAliasConflict
+rnCodeOf (ModuleNameMismatch _) = RN_ModuleNameMismatch
+rnCodeOf (ModuleNotImported _) = RN_ModuleNotImported
+rnCodeOf (TypeHasNoConstructor _ _) = RN_TypeHasNoConstructor
+rnCodeOf (UnknownConstructor _) = RN_UnknownConstructor
+rnCodeOf (UnknownClass _) = RN_UnknownClass
+rnCodeOf (UnknownType _) = RN_UnknownType
+rnCodeOf (UnknownFixity _) = RN_UnknownFixity
+rnCodeOf (UnknownVariable _) = RN_UnknownVariable
+rnCodeOf (UnknownMacro _) = RN_UnknownMacro
+rnCodeOf (DuplicateMacroParam _ _) = RN_DuplicateMacroParam
+rnCodeOf (MacroParamShadow _ _) = RN_MacroParamShadow
+rnCodeOf (MacroCycle _) = RN_MacroCycle
+rnCodeOf (DuplicateMacro _) = RN_DuplicateMacro
+rnCodeOf (MacroReservedName _) = RN_MacroReservedName
+rnCodeOf (LogLevelUnknown _) = RN_LogLevelUnknown
+rnCodeOf LogLevelNotLiteral = RN_LogLevelNotLiteral
+rnCodeOf (AmbiguousImplicit _) = RN_AmbiguousImplicit
+rnCodeOf (AmbiguousConstructor _ _) = RN_AmbiguousConstructor
+rnCodeOf (AmbiguousConstructorInExport _ _) = RN_AmbiguousConstructorInExport
+rnCodeOf (TypeNotExported _ _) = RN_TypeNotExported
+rnCodeOf (ValueNotExported _ _) = RN_ValueNotExported
+rnCodeOf (SelectorConflict _ _) = RN_SelectorConflict
+rnCodeOf (SelectorShared _ _) = RN_SelectorShared
+rnCodeOf (SelectorNameTaken _ _) = RN_SelectorNameTaken
+rnCodeOf (MacroArity _ _ _) = RN_MacroArity
+rnCodeOf (AmbiguousName _ _ _) = RN_AmbiguousName
+rnCodeOf (AmbiguousMacro _ _ _) = RN_AmbiguousMacro
+
+-- | 诊断码派生：rnCode。
+export rnCode : {n : Nat} -> RnError n -> String
+rnCode e = rnCodeText (rnCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`/`<1>`）
+-- ---------------------------------------------------------------
+rnTemplate : RnCode -> String
+rnTemplate RN_DuplicateImport = "duplicate import"
+rnTemplate RN_AmbiguousConstructorExport =
+  "ambiguous constructor export <0> (write T(..) or qualify it)"
+rnTemplate RN_AmbiguousModule = "ambiguous module <0> (found in: <1>)"
+rnTemplate RN_CannotExportUnknownName = "cannot export unknown name <0>"
+rnTemplate RN_DuplicateExport = "duplicate export <0>"
+rnTemplate RN_DuplicateModuleAlias = "duplicate module alias <0>"
+rnTemplate RN_InvalidModuleAlias = "invalid module alias <0>"
+rnTemplate RN_InvalidTopLevelName = "invalid top-level name <0>"
+rnTemplate RN_InvalidTypeExpression = "invalid type expression (<0>)"
+rnTemplate RN_InvalidVariableName = "invalid variable name <0>"
+rnTemplate RN_ModuleAliasConflict = "module alias <0> conflicts with an imported module"
+rnTemplate RN_ModuleNameMismatch = "module name mismatch: source declares <0>"
+rnTemplate RN_ModuleNotImported = "module <0> is not imported"
+rnTemplate RN_TypeHasNoConstructor = "type <0> has no constructor <1>"
+rnTemplate RN_UnknownConstructor = "unknown constructor <0>"
+rnTemplate RN_UnknownClass = "unknown class <0>"
+rnTemplate RN_UnknownType = "unknown type <0>"
+rnTemplate RN_UnknownFixity =
+  "unknown fixity for operator <0> (declare it with infixl/infixr/infix)"
+rnTemplate RN_DuplicateFixity =
+  "operator <0> has more than one fixity declaration (a symbol must have exactly one precedence/associativity in a program)"
+rnTemplate RN_BuiltinFixity =
+  "the fixity of built-in operator <0> is fixed by the compiler (remove the declaration)"
+rnTemplate RN_UnknownVariable = "unbound variable <0>"
+rnTemplate RN_UnknownMacro = "unknown macro <0>"
+rnTemplate RN_DuplicateMacroParam = "macro <0> has duplicate parameter <1>"
+rnTemplate RN_MacroParamShadow =
+  "macro <1> template binds parameter <0>; rename the binder or the parameter"
+rnTemplate RN_MacroCycle = "macro <0> expands to itself"
+rnTemplate RN_DuplicateMacro = "macro <0> is declared more than once in this module"
+rnTemplate RN_MacroReservedName = "macro name <0> is reserved for the built-in macro"
+rnTemplate RN_LogLevelUnknown =
+  "unknown log level <0> (expected error, warn, info, debug, or trace)"
+rnTemplate RN_LogLevelNotLiteral = "log! level must be a string literal"
+rnTemplate RN_AmbiguousImplicit = "ambiguous automatic import (found in: <0>)"
+rnTemplate RN_AmbiguousConstructor = "ambiguous constructor <0> (qualify it as <1>)"
+rnTemplate RN_AmbiguousConstructorInExport =
+  "ambiguous constructor <0> in <1> (export T(..) instead)"
+rnTemplate RN_TypeNotExported = "type <0> is not exported by <1>"
+rnTemplate RN_ValueNotExported = "<0> is not exported by <1>"
+rnTemplate RN_SelectorConflict = "field <0> has a selector claimed by more than one record (<1>)"
+rnTemplate RN_SelectorShared =
+  "field <0> is shared by <1>; add deriving (Selectors) to the record that owns the selector"
+rnTemplate RN_SelectorNameTaken =
+  "selector <0> for record <1> collides with an existing top-level definition"
+rnTemplate RN_SelectorNotRecord = "deriving (Selectors) only applies to record declarations"
+rnTemplate RN_MacroArity = "macro <0> expects <1> argument(s), got <2>"
+rnTemplate RN_AmbiguousName = "ambiguous <0> <1> (imported from <2>; qualify it at the use site)"
+rnTemplate RN_AmbiguousMacro =
+  "ambiguous macro <0> imported from <1> and <2> (define it in this module or use one import)"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+rnDesc : RnCode -> String
+rnDesc RN_DuplicateImport = "重复导入"
+rnDesc RN_AmbiguousConstructorExport = "导出的构造子名有歧义"
+rnDesc RN_SelectorNotRecord = "deriving (Selectors) 用在非 record 上"
+rnDesc RN_AmbiguousModule = "模块名歧义"
+rnDesc RN_DuplicateFixity = "运算符 fixity 重复声明"
+rnDesc RN_BuiltinFixity = "内建运算符 fixity 由编译器固定"
+rnDesc RN_CannotExportUnknownName = "导出未知名字"
+rnDesc RN_DuplicateExport = "重复导出"
+rnDesc RN_DuplicateModuleAlias = "重复模块别名"
+rnDesc RN_InvalidModuleAlias = "非法模块别名"
+rnDesc RN_InvalidTopLevelName = "非法顶层名"
+rnDesc RN_InvalidTypeExpression = "非法类型表达式"
+rnDesc RN_InvalidVariableName = "非法变量名"
+rnDesc RN_ModuleAliasConflict = "模块别名与导入冲突"
+rnDesc RN_ModuleNameMismatch = "模块名不匹配"
+rnDesc RN_ModuleNotImported = "模块未被导入"
+rnDesc RN_TypeHasNoConstructor = "类型没有该构造子"
+rnDesc RN_UnknownConstructor = "未知构造子"
+rnDesc RN_UnknownClass = "未知类型类"
+rnDesc RN_UnknownType = "未知类型"
+rnDesc RN_UnknownFixity = "未知运算符 fixity"
+rnDesc RN_UnknownVariable = "未绑定变量"
+rnDesc RN_UnknownMacro = "未知宏"
+rnDesc RN_DuplicateMacroParam = "宏参数重名"
+rnDesc RN_MacroParamShadow = "宏模板 binder 遮蔽参数"
+rnDesc RN_MacroCycle = "宏展开循环"
+rnDesc RN_DuplicateMacro = "同一模块内宏重名"
+rnDesc RN_MacroReservedName = "宏名是保留的内置宏名"
+rnDesc RN_LogLevelUnknown = "未知日志级别"
+rnDesc RN_LogLevelNotLiteral = "日志级别必须是字符串字面量"
+rnDesc RN_AmbiguousImplicit = "自动导入歧义"
+rnDesc RN_AmbiguousConstructor = "构造子歧义"
+rnDesc RN_AmbiguousConstructorInExport = "导出中构造子歧义"
+rnDesc RN_TypeNotExported = "类型未被导出"
+rnDesc RN_ValueNotExported = "值未被导出"
+rnDesc RN_SelectorConflict = "字段选择器被多个 record 认领"
+rnDesc RN_SelectorShared = "同名字段无人认领选择器"
+rnDesc RN_SelectorNameTaken = "选择器与已有顶层声明同名"
+rnDesc RN_MacroArity = "宏实参个数不匹配"
+rnDesc RN_AmbiguousName = "导入的条目名歧义"
+rnDesc RN_AmbiguousMacro = "导入的宏名歧义"
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnMsg（目录/模板见 diagnostics.md）。
+export rnMsg : {n : Nat} -> RnError n -> Vec n String -> Diagnostic
+rnMsg e args =
+  let
+    c = rnCodeOf e
+  in diagNoLoc SevError PhResolve CatNames (rnCodeText c) (diagBody (rnTemplate c) args)
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnErr（目录/模板见 diagnostics.md）。
+export rnErr : Span -> {n : Nat} -> RnError n -> Vec n String -> Check a
+rnErr sp e args = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (rnMsg e args))
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnNoLoc（目录/模板见 diagnostics.md）。
+rnNoLoc : {n : Nat} -> RnError n -> Vec n String -> Check a
+rnNoLoc e args = ErrC (rnMsg e args)
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnAt0（目录/模板见 diagnostics.md）。
+export rnAt0 : Span -> RnError 0 -> Check a
+rnAt0 sp e = rnErr sp e []
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnAt1（目录/模板见 diagnostics.md）。
+export rnAt1 : Span -> RnError 1 -> String -> Check a
+rnAt1 sp e a0 = rnErr sp e [a0]
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnAt2（目录/模板见 diagnostics.md）。
+export rnAt2 : Span -> RnError 2 -> String -> String -> Check a
+rnAt2 sp e a0 a1 = rnErr sp e [a0, a1]
+
+-- | 带三个插值实参、带 span 的报错（宏 arity 错误用）。
+export rnAt3 : Span -> RnError 3 -> String -> String -> String -> Check a
+rnAt3 sp e a0 a1 a2 = rnErr sp e [a0, a1, a2]
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnNoLoc0（目录/模板见 diagnostics.md）。
+export rnNoLoc0 : RnError 0 -> Check a
+rnNoLoc0 e = rnNoLoc e []
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnNoLoc1（目录/模板见 diagnostics.md）。
+export rnNoLoc1 : RnError 1 -> String -> Check a
+rnNoLoc1 e a0 = rnNoLoc e [a0]
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnNoLoc2（目录/模板见 diagnostics.md）。
+export rnNoLoc2 : RnError 2 -> String -> String -> Check a
+rnNoLoc2 e a0 a1 = rnNoLoc e [a0, a1]
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnNoLoc3（目录/模板见 diagnostics.md）。
+export rnNoLoc3 : RnError 3 -> String -> String -> String -> Check a
+rnNoLoc3 e a0 a1 a2 = rnNoLoc e [a0, a1, a2]
+
+-- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.RnEntry（目录/模板见 diagnostics.md）。
+export record RnEntry(..) where
+  rnEntryCode : String
+  rnEntryTemplate : String
+  rnEntryDesc : String
+
+allRnCodes : List RnCode
+allRnCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
+export rnAll : List RnEntry
+rnAll = map (\c => RnEntry (rnCodeText c) (rnTemplate c) (rnDesc c)) allRnCodes

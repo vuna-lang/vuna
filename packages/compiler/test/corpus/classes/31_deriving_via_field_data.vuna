@@ -1,7 +1,0 @@
--- 普通 data 不透明 ⇒ `deriving via field` 只允许 newtype。
-data Wrap : Type where
-  MkWrap : Int -> Wrap
-deriving via field (Show, Eq)
-
-main : String
-main = show (MkWrap 5)

@@ -1,0 +1,37 @@
+-- typed case：用 CompilerKit 在当前包里求值表达式。
+module Typed.Elab where
+
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+import Base.Effect.Core
+import Vunac.Base.Diagnostic
+import Support.CompilerKit as CompilerKit
+
+export cases : List Case
+cases =
+  [
+    caseOf "typed/elab/arith" (evalCase "1 + 1" "2"),
+    caseOf "typed/elab/precedence" (evalCase "2 * 3 + 1" "7"),
+    caseOf "typed/elab/error" errorCase
+  ]
+
+-- | 内部：求值成功路径的 case 体。
+evalCase : String -> String -> Eff [TestActionOp, TestEnv] Unit
+evalCase expr expected =
+  do
+    res <- CompilerKit.evalExpr expr
+    case res of
+      OkC text => check (expectEq "elab" expected text)
+      ErrC e => check (expectTrue "elab" False (diagText e))
+
+-- | 内部：语法错误必须回 `ErrC`。
+errorCase : Eff [TestActionOp, TestEnv] Unit
+errorCase =
+  do
+    res <- CompilerKit.evalExpr "1 +"
+    case res of
+      OkC text => check (expectTrue "elab-err" False ("expected error, got ${text}"))
+      ErrC _ => check (expectTrue "elab-err" True "")

@@ -7,7 +7,7 @@ name = "vuna-target-ocaml"
 
 [dependencies]
 vuna-base = "../base"
-vuna-compiler-base = "../compiler-base"
+vunac-base = "../compiler-base"
 vuna-ir = "../ir"
 
 [export]

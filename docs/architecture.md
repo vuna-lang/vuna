@@ -13,9 +13,9 @@ roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍�
 ## 仓库分层
 
 ```text
-packages/core/lib/Vuna/Core.vuna   （包 vuna-core：语言内建层；源码在构建期生成到编译器内嵌的
-                                   Vuna.Compiler.CoreSource，Loader 以 Builtin.builtinModuleSources 注入）
-packages/compiler-base/lib/Vuna/Compiler/Base/   （独立包 vuna-compiler-base：IR 与编译器共用的最低层）
+packages/core/lib/Core.vuna   （包 core：语言内建层；源码在构建期生成到编译器内嵌的
+                                   Vunac.CoreSource，Loader 以 Builtin.builtinModuleSources 注入）
+packages/compiler-base/lib/Vunac/Base/   （独立包 vunac-base：IR 与编译器共用的最低层）
 ├─ Loc Check Diagnostic{,.Codec,.Render,.Dedupe} Encoding Hash Version Store CompilerObs Intrinsics RuntimeSym
 │               ErrorCatalog.vuna ErrorCatalog/{CatalogSupport,Internal,Codegen,Package,Resolve,Usage,Elab,Load,LexParse}
 │                             位置/诊断模型、编码原语、摘要与身份、落盘层、内建真源
@@ -30,7 +30,7 @@ packages/target-native/lib/Vuna/Target/Native/  （独立包 vuna-target-native 
 │                            （不 import Core / Elab）
 packages/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm 插件：wasm 后端，不在种子内）
 ├─ Instr Model Module Render Runtime Types Plugin    IR→WAT 文本
-packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀；依赖方向由 packages/compiler/vuna.toml
+packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方向由 packages/vunac/vuna.toml
                                 的 [layers] 执行，见 reference/packages.md「层约束」）
 ├─ Frontend/    Ast AstView AstWalk AstWeight MacroMap Lexer Cst Parser Parser/State Toml Manifest
 │               Reserved Canonical/{Ast,Pkg} Packages/{Pkg,Content,StateDir} Name
@@ -40,7 +40,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 ├─ Core/        Term Eval Conv Canonical      Core TT / NbE / 定义性相等 / 规范编码
 ├─ Elab/        Sig Types Meta MetaSpans Case Dict Term{,.Impl,.Support} Data Class
 │               InstName InstCoherence Driver Termination{,.Input,.Measure,.Visit,.Sct}
-│               Prelude Match Records Derive Coverage Representation Usage Canonical   双向精化
+│               BuiltinEnv Match Records Derive Coverage Representation Usage Canonical   双向精化
 ├─ Lowering/    Program Context TypeRender Entry ErasedView Checks    Core→IR 唯一入口（程序级表/类型表面/入口形态）+ 擦除视图 + Core 侧检查
 └─ Driver/      Dt/* Compile Cache Iface Owner CompilerCli
                 Split SplitGen Graph Target NativeBuild  输出模型 / facade / 后端驱动 / CLI
@@ -55,7 +55,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 维护命令（测试 inventory / audit / ledger、obs（+子模块 Types/Read/Validate/Summarize/Run；
 可观测性工具链，见 [reference/observability.md](reference/observability.md)）、错误码文档、IR dump）
 在 `packages/dev`（二进制 `vuna-dev`）。
-依赖图：vuna → vuna-compiler → {vuna-ir, vuna-compiler-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
+依赖图：vuna → vunac → {vuna-ir, vunac-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
   vuna-target-native / vuna-target-wasm 只依赖 base + compiler-base + ir，由编译器按 `--target` 起进程。
 中立库 vuna-http（模块根 packages/http/lib/）：Http.{Header,Request,Response,Parse,Render}，
   HTTP/1.1 消息编解码、严格解析规则与传输无关连接层；依赖 vuna-base，不进 seed
@@ -72,7 +72,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
   产品入口经 `vuna-web` 插件（`packages/plugin-web`）暴露同一实现：`vuna web build|check|version`。
 ```
 
-**目录即层，方向由 manifest 声明**：层 = 模块前缀（目录），`packages/compiler/vuna.toml` 的
+**目录即层，方向由 manifest 声明**：层 = 模块前缀（目录），`packages/vunac/vuna.toml` 的
 `[layers]` 声明哪些层只允许直接依赖哪些层，由 loader 在 import 时强制（见
 [packages.md](reference/packages.md) 的「层约束」）；`checks.ir-boundary` 只留
 「必须 import 某模块」的正向断言与 IR 形状断言。未声明层的包不受约束。
@@ -83,7 +83,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
 （`Core.Term`、`Elab.Types` 等）。目标每模块 ≤~800 行；实际超标的集中在
 `Frontend/Parser.vuna`（2.6k）、`Driver/Compile.vuna`（2.7k）、
 `Elab/Class.vuna`（1.7k）、`Elab/Term/Impl.vuna`（3.8k）。
-`packages/compiler/` 的入口闭包是 seed 唯一来源（`packages/compiler/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vuna-compiler-base` / `vuna-target-ocaml`；数量以 `seed-ocaml/` 与
+`packages/vunac/` 的入口闭包是 seed 唯一来源（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，跨 `vuna-ir` / `vunac-base` / `vuna-target-ocaml`；数量以 `seed-ocaml/` 与
 `nix/seed/files.txt` 与 `nix/seed/rotation.txt` 为准）；`packages/cli/` 工具链与 `vuna-target-native` / `vuna-target-wasm` 在 TCB 之外；`packages/base/` 模块名即 API。
 
 ## 1. 编译链：Frontend → Loader → Elab → Codegen
@@ -95,7 +95,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
  → Frontend.Lexer.lexSource      （token + Pos/Span；lexSourceWithComments 一次给 token + 注释）
  → Frontend.Parser.parseSource   （offside layout → AST + imports；工具用 parseSourceWithComments）
  → Frontend.Packages.Pkg.contextForFile   （最近 vuna.toml + 依赖闭包 → PackageContext；无则 base-only）
- → Loader.Load.loadProject    （import 图 → flatten → 宏定义期处理 `Loader.Macro` → fixity 重排 → `Loader.Expand` 展开内置 / 用户宏 → 名字解析；自动导入：`Vuna.Core` 恒可见，依赖 `vuna-base` 时再注入 `Base` 门面；ad-hoc 单文件恒注入 `Base`，包内模块受 `[package]` 的 `implicit-prelude` 控制）
+ → Loader.Load.loadProject    （import 图 → flatten → 宏定义期处理 `Loader.Macro` → fixity 重排 → `Loader.Expand` 展开内置 / 用户宏 → 名字解析；自动导入：`Core` 恒可见且不能关闭，`Base` 必须显式 `import Base`）
  → Elab.Driver.elabProgramFull   （只读 Ast；Records/Derive 展开 → 精化）
  → Lowering.ErasedView                （运行时 TVar 下标归一化 + 校验；类型面保留）
  → Lowering.Program               （Core → Ir：表示/形态/入口分类，程序级检查）
@@ -159,12 +159,12 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 构造子 η 展开在 `Elab.Meta`；`DtDef` 带来源 span。class / 实例语义见
 [records-classes.md](reference/records-classes.md)。
 
-**内建语义单一真源**：`Vuna.Compiler.Base.Intrinsics` 是运行时符号 / 签名 / arity / 归约 /
+**内建语义单一真源**：`Vunac.Base.Intrinsics` 是运行时符号 / 签名 / arity / 归约 /
 可见性的唯一真源；每个内建直接用闭合的 `intrinsicSym : IrRtContractSym`
 （契约符号集在 `Base.RuntimeSym`），名字写错是编译错误。`Loader.Resolve`（arity、放行）、
-`Elab.Prelude`（签名）、`Core.Eval`（归约）、`Lowering.Program`（目标 → IR 节点）都消费它；OCaml 运行时文本在
+`Elab.BuiltinEnv`（签名）、`Core.Eval`（归约）、`Lowering.Program`（目标 → IR 节点）都消费它；OCaml 运行时文本在
 `Target.Ocaml.RuntimeSym`（契约 `Ir.RuntimeContract` 的唯一 OCaml 实现）。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是
-`Vuna.Core` 的普通 data（`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 重导出），
+`Core` 的普通 data（`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 重导出），
 不按短名。
 
 擦除检查由 `Lowering.Program.checkProgramOf` 负责（判据 `Core.rigIsErased`）；不透明字段的
@@ -176,7 +176,7 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 **入口符号**：`Driver.Dt.Check.dtCheck` / `dtCheckTargetParts` / `dtCheckTargetWithIfacesParts` / `Driver.Dt.Emit.dtSplitProjectParts` / `Driver.Dt.Eval.dtEvalFile` /
 `dtEvalExpr`；`Loader.Load.loadProject*` / `resolveProject`；`Elab.Driver.elabProgramFull`
 （洞目标 `goalsOfProgram`）、`Elab.Termination.checkTerminationDecls`、`Elab.Match.multiToExpr`、
-`Core.Eval` / `Core.Conv`；`Base.Intrinsics.findIntrinsic`；
+`Core.Eval` / `Core.Conv`；`Vunac.Base.Intrinsics.findIntrinsic`；
 `Lowering.Program.*`（Core→IR）、`Target.Ocaml.UnitGen.*`、`Target.Ocaml.Term.*`；
 `Driver.SplitGen.generateDtSplitProgram`；
 `Driver.Split.SplitFile` / `buildScript`；CLI 经 `Driver.Compile.*` 接 `Driver.CompilerCli`。
@@ -190,7 +190,7 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 
 **native 后端**：`IR --Native.Module.build--> NativeProgram --Native.Render--> runtime.s + <Module/Path>.s`
 再由 `vuna-target-native` 插件落盘、CLI 的 `build` 分支调 `cc` 链接成静态 ELF；
-编译器侧驱动是 `Vuna.Compiler.Driver.Target.compileBackend`（编码 IR → 起
+编译器侧驱动是 `Vunac.Driver.Target.compileBackend`（编码 IR → 起
 `vuna-target-<t>` 子进程）。覆盖 Int/Nat/Bool 纯值 + String
 （字面量 / `++` / `strFromInt` / `strLength` / `strAt` / `strSubstring` / `strHash` /
 `strShow` / 字符串相等 / String 入口）与堆段 + 尺寸类复用 + 两代标记-清扫 GC；支持面、
@@ -201,7 +201,7 @@ ABI 与值表示见 [native.md](reference/native.md)，运行时符号、GC、�
 **wasm 后端**：`IR --Wasm.Module.build--> WasmModule --Wasm.Render.renderModule-->
 main.wat`，再由 CLI 的 `build` 分支跑 `build.sh`：`wasm-tools parse` 汇编成 `main.wasm`，
 再经 `wasm-opt`（binaryen）优化（`--wasm-opt N`，0..3，默认 3）；编译器侧驱动同样是
-`Vuna.Compiler.Driver.Target.compileBackend`，落盘在 `vuna-target-wasm` 插件里。支持 Int/Nat/String/Bool 纯值、`let`/`if`、
+`Vunac.Driver.Target.compileBackend`，落盘在 `vuna-target-wasm` 插件里。支持 Int/Nat/String/Bool 纯值、`let`/`if`、
 顶层饱和调用、Nat 结构递归与 `++` 链；WasmGC 表示、WAT 稳定布局与运行时符号覆盖见
 [wasm.md](reference/wasm.md)。
 
@@ -225,9 +225,8 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 
 **约束**：Toml/Manifest 不碰 I/O，Pkg 只做 lexical 规范化；**每个源文件唯一包上下文**，
 目录入口 `check/build <dir>` 直接 `loadPackage` 只认该目录 manifest（不向上找）；跨包只认
-依赖包 `[export]`，隐藏模块报错；依赖图 DAG、包名唯一；`[package]` 只接受 `name` 与可选
-`implicit-prelude`（默认 `true`；控制本包模块是否自动注入 `Vuna.Core` / `Base`；本仓库没有
-`[capabilities]` / `[trust]` / `[privileged]` 段）。
+依赖包 `[export]`，隐藏模块报错；依赖图 DAG、包名唯一；`[package]` 只接受 `name`（本仓库没有
+`[capabilities]` / `[trust]` / `[privileged]` 段，也没有自动导入开关）。
 **依赖定位**：`path` 依赖 = 工作树目录（可变输入）；`git`/`url` 依赖 = 项目内物化视图
 `<项目根>/.vuna/packages/pkgs/<内容摘要>`（`vuna deps fetch` 写入，check/build 只读）。
 摘要规则与布局见 [package-store.md](reference/package-store.md)，决策见 D12–D15。
@@ -278,7 +277,7 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
   main 跑成纤程 0，观测 runtime 从当前任务槽取 tid；它不再暴露用户可写的
   `prim_sched*`（`Base.EffSched` 已删除）。核心求值路径不执行运行时效应（见
   [effects.md](reference/effects.md) §8）。
-- **TCB**：工具链永不进 seed（`packages/compiler/app/Main.vuna` 闭包不含 `Vuna.*` 工具模块；
+- **TCB**：工具链永不进 seed（`packages/vunac/app/Main.vuna` 闭包不含 `Vuna.*` 工具模块；
   `nix/seed/forbidden.txt` 黑名单）；效应边界**不由 manifest 门控**：没有
   `[capabilities]` / `[trust]` / `[privileged]`，`prim_*`（纯原语）对任何包可见
   （用户包/ad-hoc 也可直调）。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
@@ -300,24 +299,24 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 - `Vuna.Toolkit.Index`：parse 级索引 v3（`vuna-dev map` / `vuna-dev api`，`symDoc` / `symType`）；每次调用在
   进程内重建（不落对象库）；`Vuna.Toolchain.Search` 消费它做名称/doc/类型检索。
 
-## 5. 自举链：seed → vuna-seed → vuna-ocaml-compiler → 组装产物
+## 5. 自举链：seed → vunac-seed → vunac-ocaml → 组装产物
 
-**何时该看这里**：改 `packages/compiler/` 后怀疑种子失效、要 rotate seed、改 Nix 构建图。
+**何时该看这里**：改 `packages/vunac/` 后怀疑种子失效、要 rotate seed、改 Nix 构建图。
 
 ```text
-seed-ocaml/ →（seed-ocaml/build.sh + ocamlopt）→ vuna-seed →（pack --no-compile --out s1 compiler；
+seed-ocaml/ →（seed-ocaml/build.sh + ocamlopt）→ vunac-seed →（pack --no-compile --out s1 compiler；
 sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff -r s1 s2
- → vuna-compiler pack . → .output/bin/vuna（同为逐模块输出）
+ → vunac pack . → .output/bin/vuna（同为逐模块输出）
 ```
 
 产品侧不是一次整包构建：每个库包（含 `compiler` / `web-cli`）一个派生，接上直接依赖的
 包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，
 再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` /
-`vuna-plugin-web` / `vuna-dev`）。编译器按宿主拆成 `vuna-ocaml-compiler` /
-`vuna-native-compiler`，`vuna-compiler-<host>-with-<backend>` 只把选定的后端插件拷进同一个
+`vuna-plugin-web` / `vuna-dev`）。编译器按宿主拆成 `vunac-ocaml` /
+`vunac-native`，`vunac-<host>-with-<backend>` 只把选定的后端插件拷进同一个
 `bin/`（`ocaml` 后端在进程内，所以 `-with-ocaml` 没有额外插件）；native 宿主由
-`vuna-ocaml-compiler-with-native` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
-二进制（`vuna-ocaml-seed-compiler`），stage 1 只用于 `seed-selfhost` 等自举门禁。`vuna` 是面向
+`vunac-ocaml-with-native` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
+二进制（`vunac-seed`），stage 1 只用于 `seed-selfhost` 等自举门禁。`vuna` 是面向
 最终用户的完整捆绑包，Nix 生态与自动化不依赖它。入口用可执行文件自身位置做插件发现，所以安装是
 拷贝而不是链接。改一个插件只重建它的派生；编译器身份 `cache-tag` 随每个产物安装
 （见 [cache.md](reference/cache.md)「编译器身份」）。
@@ -336,12 +335,12 @@ sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff
 | `packages/web/` | `vuna test packages/web` + 第 109 段 steps + `vuna check .`（[web.md](reference/web.md)） |
 | `packages/web-cli/` | `vuna-web-cli build examples/web-static` + 第 109 段 steps + `vuna check .`（[web.md](reference/web.md) §7） |
 | `packages/base/` 的效应 monad / 调试构造（`log!`/`dbgShow`/`assert`） | 第 27 段 + `dt` / `dt_base` / `dt_err` 夹具 + `vuna check .`（见 [effects.md](reference/effects.md)、[debugging.md](reference/debugging.md)） |
-| `packages/compiler/`（语法 / 类型 / 精化 / 擦除） | 全量测试 + `flake check`（至少 seed-selfhost） |
+| `packages/vunac/`（语法 / 类型 / 精化 / 擦除） | 全量测试 + `flake check`（至少 seed-selfhost） |
 | codegen 运行时 / main 钩子 / 位置表 | 第 6、13、38 段 + 第 45–46 段 + seed rotation（[debugging.md](reference/debugging.md)） |
-| 观测（`Target.Ocaml.Term.dtObsRuntime` / `#line` 注入 / `Vuna.Compiler.Base.CompilerObs` / `vuna-obs` / `vuna-dev obs`） | 第 107 段 + `checks.vuna-obs-schema` / `vuna-obs-dwarf` / `vuna-obs-overhead` + `vuna check .`（[observability.md](reference/observability.md)） |
+| 观测（`Target.Ocaml.Term.dtObsRuntime` / `#line` 注入 / `Vunac.Base.CompilerObs` / `vuna-obs` / `vuna-dev obs`） | 第 107 段 + `checks.vuna-obs-schema` / `vuna-obs-dwarf` / `vuna-obs-overhead` + `vuna check .`（[observability.md](reference/observability.md)） |
 | 多线程原语（`Base.Thread` / OCaml `Domain` / native `clone`+futex） | `--only compiler/effect_native`（`90_eff_threads`）+ `steps_native/105d_native_gc`（9ab）+ `vuna test packages/base` + `vuna check .` |
 | 文本日志（`Base.Log` / `log!` / `Target.Ocaml.Term.dtLogRuntime` / `VUNA_LOG*`） | 第 107 段的 `log!`/`mark!` 断言 + `vuna check .`（[logging.md](reference/logging.md)） |
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | 第 40、42、47–49 段 + `corpus/lsp/smoke.sh` + `vuna check .` |
 | 工具链 / 插件自身（fmt/lint/dev/后端） | `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（只重建改动的包；[tooling.md](reference/tooling.md) §0） |
 | split 输出 / `vuna.toml` | 第 28–29、33–34、38–39 段 |
-| Nix | `checks` 门禁 + `nix build .#vuna-ocaml-compiler`（捆绑包 `.#vuna` 只在用户安装时构建） |
+| Nix | `checks` 门禁 + `nix build .#vunac-ocaml`（捆绑包 `.#vuna` 只在用户安装时构建） |
