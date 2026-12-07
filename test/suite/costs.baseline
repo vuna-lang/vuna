@@ -101,7 +101,6 @@ cli/pkg_err/53_unknown_type	1
 cli/pkg_err/64_transitive_unexported	5
 cli/pkg_err/65_ambiguous_reexport	1
 cli/steps_native/107_observability	20166
-cli/steps_native/108_obs_cdp	4299
 cli/steps_native/110_plugin_requires	179
 cli/steps_native/113_effect_target	2004
 cli/steps_native/114_plugin_timeout	506
@@ -145,7 +144,6 @@ cli/steps_native/54_repl_core	18648
 cli/steps_native/54_repl_load	2096
 cli/steps_native/54_repl_pty	6998
 cli/steps_native/54b_repl_v2_gaps	45025
-cli/steps_native/56_repl_server	2437
 cli/steps_native/59_clean	302
 cli/steps_native/64_infra	27116
 cli/steps_native/64_lsp_pull	1224

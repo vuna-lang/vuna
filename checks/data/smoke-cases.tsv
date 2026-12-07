@@ -75,10 +75,8 @@ base	compiler/steps_native/118_derived_bool_literal
 
 runtime	cli/steps_native/76_store_shared
 runtime	cli/steps_native/77_store_concurrent
-runtime	cli/steps_native/108_obs_cdp
 runtime	cli/steps_native/113_effect_target
 runtime	cli/steps_native/54_repl_load
-runtime	cli/steps_native/56_repl_server
 runtime	cli/steps_native/69_pkg_registry
 runtime	compiler/steps_native/105c3b_native_host
 runtime	compiler/steps_native/105f3a_native_artifacts
