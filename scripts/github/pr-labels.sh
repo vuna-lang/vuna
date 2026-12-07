@@ -47,6 +47,10 @@ while IFS= read -r file; do
     test/*|bench/*|examples/*)
       add area:tests
       ;;
+    packages/vunac/test/*)
+      add pkg:compiler
+      add area:tests
+      ;;
     packages/*/test/*)
       pkg=${file#packages/}
       pkg=${pkg%%/*}
