@@ -653,16 +653,18 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
   epoch、delayed answer 还没做。
 - lowering 成功的程序同时跑 `Ir.Direct` 融合（`__direct` 双发射）：do 链的 bind thunk
   在 run 位置被折成 token 传递，`eff_tick` 这类长跑尾递归不再把续延压在 comp fiber
-  栈上（P3c-2 的 20000 次 perform 会撞 512 KiB 栈；`effect_perf/52_eff_tick` 守这条）。
+  栈上（P3c-2 的 20000 次 perform 曾在固定栈上越界；`effect_perf/52_eff_tick` 守这条）。
 - `fiber_free` 不再 `munmap`：槽保留已经建立的栈映射（含护栏页），下一次 `fiber_new`
-  复用槽时只重写栈顶初始帧。`eff_install` 的 10000 次安装从每次 mmap/munmap 512 KiB
+  复用槽时只重写栈顶初始帧。`eff_install` 的 10000 次安装从每次 mmap/munmap 整块栈
   降到 ~2.6 ms；代价是完成过的 fiber 槽各自常驻一份虚拟映射（按最大并发槽数计）。
 - `@ir@d@*` 的能力矩阵只支持 native（`irRtTargets`），ocaml / wasm 显式拒绝；
   `irInlineArity` 分别是 perform 3 / handle 5 / resume 2。
 
 **边界**
 
-- 栈段固定容量（512 KiB）+ 低页护栏；分段增长（栈低水位检查）还没接。
+- 栈段固定容量（16 MiB）+ 低页护栏；分段增长（栈低水位检查）还没接。16 MiB 覆盖
+  handler 计算里的深度递归（`105b_native_effects` 9m 的 20000 层约 5 MiB），更深的
+  递归仍会撞护栏。
 - fiber 表是 4096 槽的全局单表；栈映射按槽缓存复用，cleanup 链按 fiber 槽保存；
   每线程池、跨线程 resume 还没做。
 - `DirectEffect` 的展开在 `Vuna.Target.Native.DirectEffect`；`Ir.Cps` 仍是证明不了
