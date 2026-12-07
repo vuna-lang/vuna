@@ -518,9 +518,6 @@ compiler/effect_native/93_eff_thread_values	1395
 compiler/effect_native/94_eff_par_map	1882
 compiler/effect_native/95_eff_thread_bracket	1300
 compiler/effect_native/96_eff_worker_process_result	2647
-compiler/effect_ocaml/87_net_error	2263
-compiler/effect_ocaml/94_host_net	1381
-compiler/effect_ocaml/95_eff_worker_net_result	2053
 compiler/effect_perf/51_eff_nested	1812
 compiler/effect_wasm/01_cwd_kind	2207
 compiler/effect_wasm/02_mtime_presence	1582
@@ -848,7 +845,6 @@ compiler/steps_native/105f3b_native_artifacts	29616
 compiler/steps_native/106_wasm_backend	15587
 compiler/steps_native/111_host_error	8418
 compiler/steps_native/112_stdin_eof	1816
-compiler/steps_native/113_net_timeout	2475
 compiler/steps_native/114_wasm_engine_probe	1907
 compiler/steps_native/115_wasm_js_host	2263
 compiler/steps_native/116_fixity_global	180
@@ -865,7 +861,6 @@ compiler/steps_native/44k_tool_closure	2748
 compiler/steps_native/45_runtime_report	3038
 compiler/steps_native/46_debug_constructs	3348
 compiler/steps_native/51_mtime_window	2491
-compiler/steps_native/55_net	3380
 compiler/steps_native/60_unbox_shape	393
 compiler/steps_native/62_effect_labels	5385
 compiler/steps_native/63_debug_release	2106

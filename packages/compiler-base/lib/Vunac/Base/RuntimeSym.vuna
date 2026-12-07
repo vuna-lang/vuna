@@ -155,16 +155,6 @@ export data IrRtContractSym(..) : Type where
   RtHostReadLine : IrRtContractSym
   RtHostReadBytes : IrRtContractSym
   RtPrimEffWait : IrRtContractSym
-  RtHostTryNetListen : IrRtContractSym
-  RtHostTryNetPort : IrRtContractSym
-  RtHostTryNetAccept : IrRtContractSym
-  RtHostTryNetRecv : IrRtContractSym
-  RtHostTryNetSend : IrRtContractSym
-  RtHostTryNetClose : IrRtContractSym
-  RtHostTryNetConnect : IrRtContractSym
-  RtHostTryNetAcceptWithin : IrRtContractSym
-  RtHostTryNetRecvWithin : IrRtContractSym
-  RtHostTryNetSendWithin : IrRtContractSym
   RtPrimEffGetenv : IrRtContractSym
   RtPrimEffGetcwd : IrRtContractSym
   RtPrimEffExecPath : IrRtContractSym
@@ -370,16 +360,6 @@ irRtContractSymText RtHostExitOp = "@vuna@host@exitOp"
 irRtContractSymText RtHostReadLine = "@vuna@host@readLine"
 irRtContractSymText RtHostReadBytes = "@vuna@host@readBytes"
 irRtContractSymText RtPrimEffWait = "@vuna@prim_eff_wait"
-irRtContractSymText RtHostTryNetListen = "@vuna@host@tryNetListen"
-irRtContractSymText RtHostTryNetPort = "@vuna@host@tryNetPort"
-irRtContractSymText RtHostTryNetAccept = "@vuna@host@tryNetAccept"
-irRtContractSymText RtHostTryNetRecv = "@vuna@host@tryNetRecv"
-irRtContractSymText RtHostTryNetSend = "@vuna@host@tryNetSend"
-irRtContractSymText RtHostTryNetClose = "@vuna@host@tryNetClose"
-irRtContractSymText RtHostTryNetConnect = "@vuna@host@tryNetConnect"
-irRtContractSymText RtHostTryNetAcceptWithin = "@vuna@host@tryNetAcceptWithin"
-irRtContractSymText RtHostTryNetRecvWithin = "@vuna@host@tryNetRecvWithin"
-irRtContractSymText RtHostTryNetSendWithin = "@vuna@host@tryNetSendWithin"
 irRtContractSymText RtPrimEffGetenv = "@vuna@prim_eff_getenv"
 irRtContractSymText RtPrimEffGetcwd = "@vuna@prim_eff_getcwd"
 irRtContractSymText RtPrimEffExecPath = "@vuna@prim_eff_execPath"
@@ -591,16 +571,6 @@ rtTargetSupportOf RtHostExitOp = RtSupportAll
 rtTargetSupportOf RtHostReadLine = RtSupportOcamlWasm
 rtTargetSupportOf RtHostReadBytes = RtSupportOcamlWasm
 rtTargetSupportOf RtPrimEffWait = RtSupportAll
-rtTargetSupportOf RtHostTryNetListen = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetPort = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetAccept = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetRecv = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetSend = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetClose = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetConnect = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetAcceptWithin = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetRecvWithin = RtSupportOcamlOnly
-rtTargetSupportOf RtHostTryNetSendWithin = RtSupportOcamlOnly
 rtTargetSupportOf RtPrimEffGetenv = RtSupportAll
 rtTargetSupportOf RtPrimEffGetcwd = RtSupportAll
 rtTargetSupportOf RtPrimEffExecPath = RtSupportAll

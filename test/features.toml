@@ -51,7 +51,6 @@ cases = [
 cases = [
   "compiler/effect_common/",
   "compiler/effect_native/",
-  "compiler/effect_ocaml/",
   "compiler/effect_perf/",
   "compiler/effect_wasm/",
 ]
