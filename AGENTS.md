@@ -55,7 +55,7 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
    `seed-ocaml/` 与 `seed-native/` 两个种子（[bootstrap.md](docs/reference/bootstrap.md)）；`seed-ocaml/` 是提交入库的信任锚点；
 2. **seed rotation 后 stage1 == stage2**（文件集逐字节一致，fixed point）；
 3. **`seed-ocaml/` 只含编译器入口闭包**（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`，
-   含它依赖的 `vuna-ir` / `vunac-base` / `vuna-target-ocaml` 模块；native/wasm 后端插件不在 seed）；
+   含它依赖的 `vuna-ir` / `vunac-base` / `vuna-target-ocaml` 与内建的 native 后端；`vuna-target-wasm` 插件不在 seed）；
 4. **native seed 同样受 TCB 约束**：`seed-native/` 只含 compiler 入口闭包，`checks.seed-native-selfhost` 守 stage1 == stage2；工具链不进 TCB。
 5. **工具链不进 TCB**：整个 `packages/cli/` 永不进入 seed 闭包（fmt/lint/repl/doc/test/Index/LSP/
    obs/package manager 等都在 `packages/cli/lib/`）；黑名单与断言见 `nix/seed/forbidden.txt`；
