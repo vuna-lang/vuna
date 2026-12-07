@@ -494,10 +494,6 @@ dedent，开引号后的首个换行由 lexer 丢弃、渲染时按需补回）�
 | `vuna-dev obs validate TRACE` | 结构校验（首行元数据、`ts` 必需、同 pid/tid 时序（嵌套 span 放行）、`dur`/`value`/`stack`/`text` 字段、`vuna.*` 词汇表、末行截断降级为 warning）；退出码 0/1/2 |
 | `vuna-dev obs summarize [--json] [--baseline FILE] [--threshold PCT] TRACE...` | span 树折叠（自用/总用时、计数、采样热点）；`--json` 单行稳定；`--baseline` 超阈值退 1 |
 | `vuna-dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE` | 换到外部生态格式（确定性输出） |
-| `vuna-dev obs render [--out FILE] TRACE` | 单文件 HTML（无外链、无时间戳、两次渲染逐字节一致） |
-| `vuna-dev obs merge [--out FILE] TRACE...` | 多进程 trace 合并成一份 JSONL |
-| `vuna-dev obs symbols [--out FILE] [OUTDIR]` | 从 split 产物的 `#line` 指令抽 `vuna-symbols.json`（OCaml 符号 → `.vuna` 位置） |
-| `vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]` | CDP Profiler 子集（自带 HTTP 发现端点 + WebSocket 传输，经中立库 `vuna-http`；串行 accept，连接间空闲即退出；**离线**：`Profiler.stop` 由 TRACE 的 cpu 采样换算，非 live 采样；退出码 0/1/2） |
 
 ## 9. 仓库协作脚本（`scripts/github/`）
 

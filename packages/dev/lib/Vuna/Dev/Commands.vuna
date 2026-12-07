@@ -34,13 +34,7 @@ devCommands =
       [valueFlag "after" "raw|cps|machine|anf|anf2|ocaml|ir.<pass>" "在 lowering 的哪一步之后打印（缺省 raw；ir.* 为机器链中间步骤）", multiFlag "only" "ir.<pass>" "整条机器链照常跑，只打印点名 pass 之后的文本（可重复；与 --after 互斥）", valueFlag "out" "FILE" "写入文件（缺省 stdout）"]
       [],
     subCmd ["ir", "decode"] GDev "解码后端 IR 载荷并打印" "vuna-dev ir decode FILE" [] [],
-    topCmd
-      ["obs"]
-      GDev
-      "观测工具链"
-      "vuna-dev obs run|summarize|validate|convert|render|merge|symbols|serve ..."
-      []
-      [],
+    topCmd ["obs"] GDev "观测工具链" "vuna-dev obs run|summarize|validate|convert ..." [] [],
     subCmd
       ["obs", "run"]
       GDev
@@ -68,34 +62,6 @@ devCommands =
       "采样栈换算为其它 profile 格式"
       "vuna-dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE"
       [valueFlag "to" "cpuprofile|speedscope|folded|jsonl" "目标格式", valueFlag "out" "PATH" "输出路径"]
-      [],
-    subCmd
-      ["obs", "render"]
-      GDev
-      "渲染单文件 HTML（瀑布 + 火焰图）"
-      "vuna-dev obs render --out FILE TRACE"
-      [valueFlag "out" "FILE" "输出 HTML"]
-      [],
-    subCmd
-      ["obs", "merge"]
-      GDev
-      "按 t0 合并多份 trace"
-      "vuna-dev obs merge [--out FILE] TRACE..."
-      [valueFlag "out" "FILE" "输出文件"]
-      [],
-    subCmd
-      ["obs", "symbols"]
-      GDev
-      "从 split 产物抽符号表"
-      "vuna-dev obs symbols [--out FILE] [OUTDIR]"
-      [valueFlag "out" "FILE" "输出文件"]
-      [],
-    subCmd
-      ["obs", "serve"]
-      GDev
-      "CDP Profiler 子集 server（离线，数据来自 trace）"
-      "vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]"
-      [valueFlag "cdp" "ADDR" "监听地址", boolFlag "allow-slow" "接受较慢的 trace"]
       [],
     subCmd
       ["errors", "gen"]

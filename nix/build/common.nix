@@ -37,7 +37,7 @@ let
       pkgs.procps
       pkgs.git
       pkgs.jq
-      # wasm 产物的执行宿主（`wasm-host/run.mjs`）与 `108_obs_cdp` 的 CDP 冒烟都用 Node。
+      # wasm 产物的执行宿主（`wasm-host/run.mjs`）用 Node。
       pkgs.nodejs
     ];
 

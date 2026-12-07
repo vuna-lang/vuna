@@ -244,11 +244,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
   `dt_at_reraise` 载荷里）；只覆盖上面列出的可能失败内建，用户函数**调用点**没有标注
   （调用帧仍是定义级 / 调用的 slot 行）。`ocamlopt` 内联仍可能把帧归到调用者（gh#82）。
   非 OCaml 后端在入口用 `Ir.Synthetic.stripRtLocsProgram` 剥掉标注，产物与语义不变。
-- `OUTDIR/vuna-symbols.json`：由 **`vuna-dev obs symbols [--out FILE] [OUTDIR]`** 从 split 产物
-  的 `.ml` **纯文本抽取**生成（不需要 DWARF、不需要编译）：
-  `{schema:"vuna-symbols 1","defs":[{"ocaml","unit","file","line"}]}`，给无 DWARF 场景做
-  符号映射（`perf script` 后处理 / 外部采样器）。`compile` / `pack` 本身**不写**这个文件
-  （产物目录里的 `.ml` 是唯一输入；抽取规则见 §7 `symbols`）。
+
 
 ## 6. 成本纪律
 
@@ -303,11 +299,7 @@ nix run .#vuna-dev -- obs convert --to cpuprofile --out "$d/tool.cpuprofile" "$d
 vuna-dev obs run [--level N] [--sample cpu|mem|both] [--interval US] [--out FILE] [--] <cmd...>
 vuna-dev obs summarize [--json] [--baseline FILE] [--threshold PCT] [TRACE...]
 vuna-dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE
-vuna-dev obs render --out FILE TRACE
-vuna-dev obs merge [--out FILE] TRACE...
 vuna-dev obs validate TRACE
-vuna-dev obs symbols [--out FILE] [OUTDIR]
-vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 ```
 
 - `run`：经 `childRunIn`（`Base.Effect.Process.RunIn`，handler 内部是 `@vuna@prim_eff_runIn`）
@@ -363,121 +355,17 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
     speedscope 对 evented profile 末尾自动收尾）；
   - `folded`（火焰图）：`frameA;frameB;leaf<TAB>count`，栈**根在前**（与采样事件的叶在前相反），
     同名栈合并计数、按栈名字典序排序；只含 CPU 采样；
-  - `jsonl`：按文件顺序用 `Types.renderEventLine` 重写全部事件（键序固定），给 merge / 裁剪用。
-- `render`：单文件 HTML。**`--out` 强制**（HTML 体积大，省略时退出码 2 + 用法），写完打印
-  `wrote <path>`。约定（沿 `Vuna.Toolchain.Doc.Html`）：
-  - 数据只内嵌一次：`<script type="application/json" id="vuna-obs-data">`，内容是
-    `renderJson` 的单行 JSON，`<` 经 `scriptSafe` 转成 `\u003c`（不会提前闭合 script）；
-    页面其余文本先 HTML 转义；
-  - **无外链**（产物里不出现任何 URL；`grep -c 'https\?://'` = 0）、**无时间戳/随机数** ⇒
-    同一输入两次渲染逐字节一致；
-  - 三个视图（纯内联 CSS/JS、无依赖）：① 瀑布（`spans` 按 `pid`/`tid` 分组、组内 `ts` 升序，
-    `depth` 是嵌套深度，按 `ts/dur` 画横条）；② 火焰图（`flame` 是 folded 等价的根在前
-    折叠栈，宽度 = 命中次数）；③ 计数器与采样热点表（`counters` 的 count/sum/last，
-    `samples.cpu` / `samples.mem` 按叶子帧计数）；
-  - 内嵌数据**不放** `exec`（主机绝对路径）与 `t0`（epoch 值）：页面是视图，保留绝对路径
-    会把可复现产物变成绑定某台机器的产物；`argv` / `level` 保留。
-- `merge`：多 trace（workspace 成员 / 每进程一份）合并成一份**能通过 `validate` 的 JSONL**。
-  实现：`Vuna.Dev.Obs.Merge`。规则（本批定死）：
-  - 输入按每份 trace 的 **`t0`** 稳定升序（元数据 `args.t0`；缺失取首个带 `ts` 的事件；
-    再缺 = 0；`t0` 相同保持命令行顺序）；
-  - 输出首行 = t0 最小的那份的元数据（**逐字保留**，schema 不变）；紧随其后是每份 trace 一条
-    **成员行**：`ph:"i"`、`ts:0`、`name:"vuna.mark.merge-member"`、
-    `args:{member, t0, pid, level, argv}`。成员行**不能是 `M`**（`validate` 只允许元数据出现在
-    首行），`vuna.mark.*` 前缀是词汇表显式放行的；`ts:0` 让它们不干扰时序检查；
-  - 事件按 **trace 分组**输出（组内保持文件顺序），组间按 t0 升序：跨机器/跨进程的 `ts`
-    基准不可比，逐事件混排会造出假时间轴，分组保留「哪段属于哪个进程」；
-  - `pid` **保留原值**（不重编号）；`member` = 元数据 `exec` 的 basename（缺 `exec` 用 pid），
-    非首份 trace 的每个事件加 `args.member`（同一值），pid 撞车（不同机器同 pid）也能区分；
-  - `--out` 省略 → stdout；输出无时间戳、键序固定 ⇒ 同一组输入两次 merge 逐字节一致。
-- `symbols`：从 `OUTDIR`（缺省 `.output`，即 `vuna pack` 默认产物目录；或 `--out DIR` 给的
-  目录）的 split 产物 `.ml` **纯文本抽取**符号表，不依赖 DWARF、不需要编译。实现：
-  `Vuna.Dev.Obs.Symbols`。抽取规则：
-  - 只认**行首**的 `# <line> "<file>"` 指令，且只认**紧接其后**的第一条绑定行（中间隔了
-    别的行就作废）；`type t_*` 数据声明组没有指令，不进符号表；
-  - 绑定行取首个标识符：`let v_x =` / `let rec v_x =` / `and v_x =` / `external v_x :`；
-  - `unit` 取自产物 `build.sh` 的单元表（源路径 → 单元名；例如 `Base/Data/List.ml` →
-    `B_dData_dList`），缺失时回退到文件名去扩展名（`Main.ml` → `Main`）；`ocaml` 是产物里的
-    原始（mangling）绑定名（正是 `perf`/`gdb` 看到的名字），`file`/`line` 直接来自指令
-    （包相对路径 + 1-based）；
-  - 输出 `{"schema":"vuna-symbols 1","defs":[...]}`，按 `ocaml` 升序（同名再按
-    `unit`/`file`/`line`）⇒ 两次运行逐字节一致；`--out` 省略 → stdout。
-- `serve --cdp`：**CDP Profiler 子集的离线 server**。实现：`Vuna.Dev.Obs.Serve`。
-  - **传输就是 CDP 客户端要的那一套**：HTTP/1.1 上先应答发现端点 `/json/version` /
-    `/json/list`，再用 **WebSocket**（`Http.WebSocket` 的握手与帧）承载 JSON-RPC；
-    编解码与连接循环来自中立库 `vuna-http`（[http.md](http.md)）。`ADDR` 只接受
-    `tcp:127.0.0.1:PORT`（loopback，`PORT=0` 用临时端口 + 就绪行回填实际端口）或
-    `unix:PATH`（关闭监听句柄时按 inode 删掉自己绑的 socket 文件）；规则与 `vuna repl serve --listen` 同一套
-    （能连上端点 = 能驱动这个进程）。串行 accept（最多 8 个连接，连接间空闲 250ms 即退出）；
-    发现端点应答后关闭连接，客户端为新请求重连。
-  - **离线性（必须诚实）**：数据源是命令行给的 `TRACE...`（`vuna-obs 1` JSONL，启动时一次
-    读入），**不是**附加到运行中的进程做 live sampling（那需要 ptrace / 共享内存，本仓库没有）。
-    `Profiler.start` 只记一个 `startTimestamp`（进程内记账，不进响应体）；`Profiler.stop`
-    把整份 trace 的 `vuna.sample.cpu` 换算成 CDP Profile 回给客户端——与
-    `vuna-dev obs convert --to cpuprofile` 是**同一个构造点**（`Vuna.Dev.Obs.Convert.cpuProfileOf`），
-    因此两者产物逐字节等价（确定性见下）。多份 trace 的采样按命令行顺序拼接；跨机器的
-    `ts` 基准不可比（先 `merge` 再 serve，或分别起 serve）。
-  - **方法表**（其余一律 JSON-RPC `-32601`；`Runtime.evaluate` / `Debugger` 等不在本期范围）：
-
-    | 方法 | 响应 |
-    | --- | --- |
-    | `Profiler.enable` / `Profiler.disable` | `{}`（无状态；`disable` 顺带清 start 标记） |
-    | `Profiler.start` | `{}`（记 `startTimestamp`；只记账） |
-    | `Profiler.stop` | `{"profile": <cpuprofile 对象>}`（`nodes` / `startTime` / `endTime` / `samples` / `timeDeltas`，schema 同 §7 `convert`） |
-    | `Profiler.setSamplingInterval` | `{}`（接受 `params.interval` 并**忽略**：离线换算用 trace 里已有的采样间隔，服务端不重采样） |
-    | `Runtime.getIsolateId` | `{"id":"vuna-<pid>"}`，`<pid>` = trace 元数据的 `pid`（被剖析的进程；无 trace = 0） |
-
-  - **错误分层**：未知方法 = `-32601`；坏帧 = `-32700`（stderr 一行诊断，客户端不会空等）；
-    内容性失败（没 start 就 stop、trace 里没有 CPU 采样）= **`-32000`**（JSON-RPC 保留的
-    server-error 区间）+ stderr 诊断。
-  - **单连接、串行**（同 REPL server）：listen → stdout 一行 `listening <ADDR>` → accept **一个**
-    连接 → 逐帧分发到客户端断开 / 传输层致命错误 → 关连接、关监听、清 unix socket → 退出。
-    **不做并发连接**（要并发就起多个进程；桥按「每个 WS 连接一个 serve」组织）。
-  - **退出码规则**（与 §7 其它子命令同一套分层，`serve` 的具体化）：
-
-    | 退出码 | 含义 | 例子 |
-    | --- | --- | --- |
-    | 0 | 正常结束 | 客户端断开，且会话内没有内容性失败 |
-    | 1 | **内容性失败**（与 `convert` 的「无 cpu 采样 = 1」同一口径） | 会话里 `Profiler.stop` 回过 `-32000`（trace 没有 CPU 采样 / 没 start 就 stop） |
-    | 2 | 用法、参数、输入前提 | 未知/重复/缺值 flag；`--cdp` 缺失或 ADDR 格式错；TRACE 不存在 / 是目录 / 读不了 / 结构坏 / 空 trace；传输层致命错误（超大帧、fuel 耗尽） |
-
-  - `--allow-slow` **接受但无效果**（当前没有墙钟阈值；离线换算一份 trace 的耗时由输入大小
-    决定）。保留它只为固定命令行形状，文档明说它目前什么都不做。
-  - **确定性**：同一 trace 两次 `Profiler.stop` 的 `profile` JSON **逐字节一致**（与
-    `convert --to cpuprofile` 同一构造点；`startTime`/`endTime` 来自 trace 采样，不含墙钟）。
-    与 `--out` 无关（serve 不写文件，profile 只出现在 JSON-RPC 响应里）。
-  - **怎么从 Chrome 用**（可复现步骤，需要 Node 只用于 `ws-client.mjs` 这一层的验证；
-    真浏览器不需要 Node）。下面的 `./result/bin/vuna` 需先
-    `nix build .#vuna --out-link result`（`result` 是共享 out-link，可能指向旧二进制或别的产物）：
-
-    ```sh
-    # 1) 先产一份带 CPU 采样的 trace（level 3 + cpu 采样）；`obs run` 会打印 trace 路径
-    nix run .#vuna-dev -- obs run --level 3 --sample cpu -- out/bin/myprog
-    #    （或者自己跑程序：VUNA_OBS=3 VUNA_OBS_DIR=/tmp/vt out/bin/myprog → /tmp/vt/vuna-<pid>.jsonl）
-    # 2) 起 serve（自身就是 CDP HTTP + WS 端点；trace 是数据源，可给多份）
-    nix run .#vuna-dev -- obs serve --cdp tcp:127.0.0.1:9229 /tmp/vt/vuna-<pid>.jsonl
-    # 3) 查询端点 / 接 DevTools
-    curl -s http://127.0.0.1:9229/json/version
-    curl -s http://127.0.0.1:9229/json/list
-    #    把 webSocketDebuggerUrl 喂给 devtools frontend，或在 chrome://inspect 里
-    #    Configure → 127.0.0.1:9229；Profiler 面板的 Start/Stop 即 start/stop。
-    ```
-
-    e2e 客户端 `packages/cli/test/corpus/obs-cdp/ws-client.mjs` 独立算 `Sec-WebSocket-Accept` 并校验。
-    该脚本**不进** `checks` 门禁（需要 Node + 端口，沙箱不保证）。
+  - `jsonl`：按文件顺序用 `Types.renderEventLine` 重写全部事件（键序固定），给合并与裁剪输入用。
 
 ## 8. 外部生态
 
 | 生态 | 接入 | 状态 |
 | --- | --- | --- |
 | Chrome / Perfetto | `vuna-dev obs run` 产出的 JSONL 直接拖入 | 规范格式 |
-| Chrome DevTools | 直接连 `vuna-dev obs serve --cdp tcp:127.0.0.1:<PORT>`：serve 自己答 `/json/version`、`/json/list` 与 `/devtools/page/<id>` 的 WS 握手/帧（`vuna-http` 的 HTTP 编解码 + `Http.WebSocket`，SHA-1/base64 在 `Base.Data.*`） | 已实现（CDP Profiler 子集：`enable/start/stop/setSamplingInterval` + `Runtime.getIsolateId`；**离线**，profile 来自已有 trace） |
 | `.cpuprofile` | `vuna-dev obs convert --to cpuprofile` → 拖进 Chrome DevTools / Perfetto 的 CPU Profile 视图 | 已实现（`nodes` 父链 + `samples`/`timeDeltas`，只吃 `vuna.sample.cpu`） |
 | speedscope | `vuna-dev obs convert --to speedscope` → <https://www.speedscope.app> 打开 | 已实现（evented profile，`unit:microseconds`） |
 | 火焰图 | `--to folded` + `flamegraph.pl`（nixpkgs `FlameGraph`） | 已实现（根在前、同名栈合并、按栈名排序） |
-| 单文件 HTML 报告 | `vuna-dev obs render --out report.html` | 已实现（内嵌 JSON + 内联 CSS/JS，无外链、可复现） |
-| 多进程 / workspace 合并 | `vuna-dev obs merge [--out FILE] TRACE...` | 已实现（按 `t0` 分组 + `vuna.mark.merge-member` 成员行） |
-| Linux perf | `#line` → `.debug_line` 直接指向 `.vuna`；`vuna-symbols.json`（由 `vuna-dev obs symbols` 生成）兜底 | 手动，见 `nix/tools/obs.sh` |
+| Linux perf | `#line` → `.debug_line` 直接指向 `.vuna` | 手动，见 `nix/tools/obs.sh` |
 | gdb | `#line` + `-g`：`list` / `bt` 给出 `.vuna` 行 | 手动 |
 | OCaml `Runtime_events` | **不接**：GC/调度器事件与 vuna span 时间基准不同，先只做 `Gc` 计数器 | 非目标 |
 
@@ -485,24 +373,12 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 
 - **只换算 CPU 采样**：`vuna.sample.mem` 是 `Gc.Memprof` 的分配栈，语义上不是时间轴，
   混进 `.cpuprofile` / speedscope / folded 会把「分配量」与「CPU 时间」加在一起；要看内存
-  分配用 `summarize` 的 `samples.mem` 热点表（`render` 的采样表也列它）。
+  分配用 `summarize` 的 `samples.mem` 热点表。
 - **`Name@file:line` 的拆法**：`Printexc.Slot.name` 与 `.location` 由运行时拼成
   `<name>@<file>:<line>`；CDP 的 `url` 是文件、`lineNumber` 是 **0-based**（vuna 侧 1-based，
   减 1）。拆不出来（无 `@` / 无 `:` / 行号非数字）⇒ `url:""`、`lineNumber:-1`。
 - **`folded` 的行序**是栈名字典序（不是计数序），这是确定性要求；火焰图渲染器自己会按宽度
   排布，不依赖输入行序。
-- **`merge` 不做逐事件混排**（上面 §7 已说明）：不同机器的 `ts` 基准不可比；合并产物是
-  「合法 trace + 分组边界」，跨机器比较请分别 `summarize --json` 再比。
-- **`symbols` 不读 DWARF、不跑 `pack --no-compile` 的编译步骤**：直接扫产物目录里的 `.ml`
-  （跳过构建 scratch `.vuna-build/`），因此对任何能产出 split `.ml` 的目录都适用（含未知的旧产物）。
-- **`serve --cdp` 的 profile 与 `convert --to cpuprofile` 逐字节等价**：两者都走
-  `Vuna.Dev.Obs.Convert.cpuProfileOf`（一个构造点，不写第二套）。`startTime`/`endTime` 来自
-  trace 采样的 `ts`（不含墙钟），因此同一 trace 两次 stop 的响应体逐字节一致。
-- **`serve` 不做 live sampling**：CDP 客户端发 `Profiler.start` 后若期望「接下来这段时间
-  的 CPU 采样」，本实现给的是**整份 trace 的**采样——时间轴是 trace 录制时的，不是客户端
-  操作时的。要看新的时间段就重新录一份 trace 再起 serve（§10 也记了这条）。
-- **`serve` 的多 trace 拼接不做 `merge` 的成员分组**：命令行的多份 trace 按顺序拼采样，
-  `pid` 保留各事件原值；跨机器合并请先 `vuna-dev obs merge` 再 serve（否则时间轴不可比）。
 
 `perf` / `gdb` / `valgrind` **不在**默认 devShell（避免构建图变重）；`nix/tools/obs.sh` 在缺工具时
 给出可操作提示，`perf record` 需要 `perf_event_open` 权限，Nix 沙箱常拒 ⇒ **perf 路径不进
@@ -516,14 +392,11 @@ vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 | `checks/vuna-obs-dwarf.sh` | split 产物每个绑定前有 `# <行> "<包相对>.vuna"` 指令（不含绝对/`../` 路径）；`pack` 出的可执行文件在 `readelf --debug-dump=decodedline` 里有 `.vuna` 文件且行号 > 0。**不依赖** gdb/perf（CI 里不保证有） |
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `dtp_obs_counter/mark/span` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
 | `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
-| 手动（`obs serve --cdp` 原生 WS） | 起 `vuna-dev obs serve --cdp tcp:127.0.0.1:0 TRACE`，用 WS 客户端连：`Runtime.getIsolateId` / `Profiler.enable` / `Profiler.start` / `Profiler.stop` 都有合法响应、`profile.samples` 数 == trace 的 `vuna.sample.cpu` 数、未知方法回 `-32601`、同一 trace 两次 stop 的 profile JSON 逐字节一致、无 cpu 采样的 trace 在 stop 上回 `-32000` 且进程退出码 1、参数错误退出码 2；`node packages/cli/test/corpus/obs-cdp/ws-client.mjs` 独立算 `Sec-WebSocket-Accept` 并断言 `/json/version`、`/json/list`、握手、`Profiler.*`、ping/pong。**不进 `checks` 门禁**（需要 Node + 端口，沙箱不保证） |
-| 手动（本批，`obs convert/render/merge/symbols`） | 同一 trace 两次 `convert --to cpuprofile\|speedscope\|folded\|jsonl` 的 md5 相同；`--to jsonl` 产物过 `validate`；两次 `render --out` 的 HTML md5 相同且 `grep -c 'https?://'` = 0；`merge` 两份 trace 的产物过 `validate`；`symbols` 对 `pack --no-compile --out` 的 compiler 产物抽出的 def 数 > 1000、两次运行 md5 相同。**不进 `checks` 门禁**（需要 split 产物，成本高）；suite 覆盖见下一行 |
 | `checks.vuna-metrics` + `checks/data/codegen.baseline` | `#line` 后按实测重标定（`bytes`/`lines`/`maxline`/`letrec` 精确基线） |
-| suite `107_observability.steps` | 关闭零输出、`log!` 文本行（`VUNA_LOG=debug`，带 scope）与 `mark!` 结构化事件各自独立、`validate` 拒绝倒挂、`#line` 包相对 + 产物可跑、DWARF 指向 `.vuna`、回栈落到 `.vuna` 行、`VUNA_OBS=3` 的 cpu/mem 采样、每个采样事件带 `args.domain` 且多 domain 运行能看到 ≥2 个 domain、RSS / 峰值 RSS 正例（>0 且峰值 ≥ 当前）与 `VUNA_OBS_PROC` 指向不可读路径时的 `vuna.mark.mem.rss.unavailable` 降级、`summarize --json` 单行、非 OCaml 后端的桩与 thunk 透传、`convert`/`render` 的确定性 |
-| suite `108_obs_cdp.steps` | `vuna-dev obs serve --cdp`：就绪行、六条 CDP 请求（WS 文本帧）、`getIsolateId`=trace pid、`profile.samples`==cpu 采样数、未知方法 `-32601`、跨进程 profile 逐字节一致、与 `convert --to cpuprofile` 逐字节等价、`-32000`+退出码 1、参数错误退出码 2、unix socket 清理；有 Node 时再验原生 WS 端点（独立算 `Sec-WebSocket-Accept`）+ `/json/version` `/json/list` + `Profiler.*` + ping/pong（无 Node 打印 SKIP） |
+| suite `107_observability.steps` | 关闭零输出、`log!` 文本行（`VUNA_LOG=debug`，带 scope）与 `mark!` 结构化事件各自独立、`validate` 拒绝倒挂、`#line` 包相对 + 产物可跑、DWARF 指向 `.vuna`、回栈落到 `.vuna` 行、`VUNA_OBS=3` 的 cpu/mem 采样、每个采样事件带 `args.domain` 且多 domain 运行能看到 ≥2 个 domain、RSS / 峰值 RSS 正例（>0 且峰值 ≥ 当前）与 `VUNA_OBS_PROC` 指向不可读路径时的 `vuna.mark.mem.rss.unavailable` 降级、`summarize --json` 单行、非 OCaml 后端的桩与 thunk 透传、`convert` 的确定性 |
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
-`sh checks/lib/ir-boundary.sh`、`vuna test packages/cli --only cli/steps_native/107_observability --only cli/steps_native/108_obs_cdp`、
+`sh checks/lib/ir-boundary.sh`、`vuna test packages/cli --only cli/steps_native/107_observability`、
 `checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vuna-ocaml-compiler
 --out-link result-compiler`，再 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler`——轮换要
 固定的二进制，而 out-link 可能指向旧产物）。

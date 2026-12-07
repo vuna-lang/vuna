@@ -3,9 +3,7 @@
 -- 分层：`Types`（事件模型 + 纯解析/渲染原语）、`Read`（JSONL 读取与截断容错）、
 -- `Validate`（字段/时序/词汇表校验）、`Summarize`（span 树折叠、`--json` 与基线差值）、
 -- `Run`（env 注入 + 子进程 + trace 路径）、`Flame`（CPU 采样 → 折叠栈）、
--- `Convert`（cpuprofile / speedscope / folded / jsonl）、`Render`（单文件 HTML）、
--- `Merge`（多 trace → 一份合法 JSONL）、`Symbols`（split 产物 `.ml` → 符号表）、
--- `Serve`（CDP Profiler 子集，数据源是已有 trace 文件而非 live sampling）。
+-- `Convert`（cpuprofile / speedscope / folded / jsonl）。
 --
 -- 退出码：0 成功 / 1 被观测内容语义失败 / 2 用法或前提不满足；未知子命令打印可操作
 -- 错误与用法并返回 2，不静默当作成功。
@@ -21,13 +19,9 @@ import Vuna.Dev.Commands as DevSpec
 import Vuna.Compiler.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Convert
-import Vuna.Dev.Obs.Merge
 import Vuna.Dev.Obs.Read
-import Vuna.Dev.Obs.Render
 import Vuna.Dev.Obs.Run
-import Vuna.Dev.Obs.Serve
 import Vuna.Dev.Obs.Summarize
-import Vuna.Dev.Obs.Symbols
 import Vuna.Dev.Obs.Validate
 import Base.Effect.Console as EffConsole
 import Base.Effect.CoreApi as EffTypes
@@ -47,10 +41,6 @@ runObs (obs :: rest) =
     "summarize" => obsSummarizeArgs rest
     "validate" => obsValidateArgs rest
     "convert" => Vuna.Dev.Obs.Convert.runObsConvert rest
-    "render" => Vuna.Dev.Obs.Render.runObsRender rest
-    "merge" => Vuna.Dev.Obs.Merge.runObsMerge rest
-    "symbols" => Vuna.Dev.Obs.Symbols.runObsSymbols rest
-    "serve" => Vuna.Dev.Obs.Serve.runObsServe rest
     _ =>
       do
         _ <- consolePrint "error: unknown `vuna-dev obs` subcommand `${obs}`\n${obsUsageText}"
@@ -63,10 +53,6 @@ obsUsageText = """usage:
   vuna-dev obs summarize [--json] [--baseline FILE] [--threshold PCT] [TRACE...]
   vuna-dev obs validate TRACE
   vuna-dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE
-  vuna-dev obs render --out FILE TRACE
-  vuna-dev obs merge [--out FILE] TRACE...
-  vuna-dev obs symbols [--out FILE] [OUTDIR]
-  vuna-dev obs serve --cdp ADDR [--allow-slow] [TRACE...]
 """
 
 -- | 内部：打印用法文本并返回退出码 2（没有子命令）。

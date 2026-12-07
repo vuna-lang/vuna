@@ -7,7 +7,6 @@ vuna-obs = "../obs"
 vuna-base = "../base"
 vuna-compiler = "../compiler"
 vuna-compiler-base = "../compiler-base"
-vuna-http = "../http"
 vuna-ir = "../ir"
 vuna-target-ocaml = "../target-ocaml"
 vuna-target-native = "../target-native"
@@ -37,11 +36,8 @@ modules = [
   "Vuna.Dev.Obs.Merge",
   "Vuna.Dev.Obs.Path",
   "Vuna.Dev.Obs.Read",
-  "Vuna.Dev.Obs.Render",
   "Vuna.Dev.Obs.Run",
-  "Vuna.Dev.Obs.Serve",
   "Vuna.Dev.Obs.Summarize",
-  "Vuna.Dev.Obs.Symbols",
   "Vuna.Dev.Obs.Types",
   "Vuna.Dev.Obs.Validate",
 ]
