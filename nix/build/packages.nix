@@ -72,7 +72,6 @@ let
     "repl"
     "test"
     "dev"
-    "target-native"
     "target-wasm"
   ];
   libDirs = builtins.filter (d: !(builtins.elem d pluginDirs)) graph.topo;
@@ -209,6 +208,24 @@ let
       mkdir -p "$VUNA_PKG_STATE"
       ${vunac-ocaml-seed}/bin/vunac-seed pack --entry packages/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/vunac
       cp "$TMPDIR/gen/bin/vunac" "$out/bin/vunac"
+    '';
+  };
+
+  # native 后端的 IR 调试入口（`packages/vunac/app/Debug/NativeIr.vuna`）：只服务
+  # 工具 / 排障（`vuna-dev ir dump --after native.*` 转发到这里），不发布、不进 bundle。
+  vuna-native-ir = mkStage {
+    name = "vuna-native-ir-${version}";
+    description = "native backend IR dump (debug entry)";
+    mainProgram = "vuna-native-ir";
+    build = ''
+      mkdir -p "$out/bin"
+      cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
+      chmod -R u+w .
+      export VUNA_ELAB_FULL=1
+      export VUNA_PKG_STATE="$TMPDIR/state"
+      mkdir -p "$VUNA_PKG_STATE"
+      ${vunac-ocaml-seed}/bin/vunac-seed pack --entry packages/vunac/app/Debug/NativeIr.vuna --target native --out "$TMPDIR/ir" packages/vunac
+      cp "$TMPDIR/ir/bin/vunac" "$out/bin/vuna-native-ir"
     '';
   };
 
@@ -398,15 +415,6 @@ let
     propagateStore = true;
   };
 
-  vuna-target-native = mkPlugin {
-    name = "vuna-target-native-${version}";
-    pkg = "vuna-target-native";
-    dir = "target-native";
-    deps = pkgDeps.target-native;
-    description = "vuna native backend plugin";
-    propagateStore = true;
-  };
-
   vuna-target-wasm = mkPlugin {
     name = "vuna-target-wasm-${version}";
     pkg = "vuna-target-wasm";
@@ -427,7 +435,6 @@ let
       vuna-fmt
       vuna-lint
       vuna-test
-      vuna-target-native
       vuna-target-wasm
     ];
   };
@@ -456,7 +463,6 @@ let
         cp ${vuna-lsp}/bin/vuna-lsp "$out/bin/vuna-lsp"
         cp ${vuna-repl}/bin/vuna-repl "$out/bin/vuna-repl"
         cp ${vuna-test}/bin/vuna-test "$out/bin/vuna-test"
-        cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vunac-seed}/bin/vunac "$out/bin/vunac"
         cp ${vunac-seed}/cache-tag "$out/cache-tag"
@@ -481,7 +487,6 @@ let
     vuna-repl
     vuna-test
     vunac-seed
-    vuna-target-native
     vuna-target-wasm
   ];
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
@@ -538,6 +543,7 @@ let
       ;
     vuna-cli = vuna-cli;
     vuna-dev = vuna-dev;
+    vuna-native-ir = vuna-native-ir;
     vunaExecPath = automationExecPath;
     # 与 checks 的 e2e 同一份 PATH：wasm-tools/cc/node 都在。
     tools = e2eTools;
@@ -565,8 +571,6 @@ let
       # 这里只算 compiler 自己的模块。
       cp -a --reflink=auto --no-preserve=mode ${libPkgs.vunac}/store/. "$VUNA_PKG_STATE/"
       chmod -R u+w "$VUNA_PKG_STATE"
-      # 编译这一步经插件边界交给 native 后端；插件由 ocaml 宿主编译器构建。
-      export VUNA_EXEC_PATH="${vuna-target-native}/bin"
       ${vunac-native-seed}/bin/vunac-seed pack packages/vunac --target native --out "$TMPDIR/native"
       cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
       if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
@@ -578,13 +582,12 @@ let
   vunac-native-with-ocaml = vunac-native;
 
   # 编译器 + 选定后端插件：产物目录里装哪些 `vuna-target-*` 就是它能直接编哪些目标。
-  # 都不是"内置"，插件仍是独立进程；组装只拷贝，不重编。
+  # native 已内建在 `vunac` 里；wasm 仍是独立进程插件，组装只拷贝、不重编。
   compilerHosts = {
     ocaml = vunac-ocaml;
     native = vunac-native;
   };
   pluginBins = {
-    native = vuna-target-native;
     wasm = vuna-target-wasm;
   };
   mkCompilerWith =
@@ -611,11 +614,8 @@ let
         if [ -f ${compilerHosts.${host}}/build-id ]; then cp ${compilerHosts.${host}}/build-id "$out/build-id"; fi
       '';
 
-  vunac-ocaml-with-native = mkCompilerWith {
-    name = "vunac-ocaml-with-native-${version}";
-    host = "ocaml";
-    backends = [ "native" ];
-  };
+  # native 内建后 `--target native` 不再需要插件：这两个名字保留为宿主别名。
+  vunac-ocaml-with-native = vunac-ocaml;
 
   vunac-ocaml-with-wasm = mkCompilerWith {
     name = "vunac-ocaml-with-wasm-${version}";
@@ -623,11 +623,7 @@ let
     backends = [ "wasm" ];
   };
 
-  vunac-native-with-native = mkCompilerWith {
-    name = "vunac-native-with-native-${version}";
-    host = "native";
-    backends = [ "native" ];
-  };
+  vunac-native-with-native = vunac-native;
 
   # 已安装的 seed 编译器（`vunac` 名字 + seed 身份文件）。产品 bundle 与自动化 /
   # 测试 exec path 都用它，保证「编译器 / 插件 / 库包 store」三处的 `build-id`、`cache-tag`
@@ -871,7 +867,7 @@ in
     vuna-test
     vuna-dev
     vuna-builtin-artifact
-    vuna-target-native
+    vuna-native-ir
     vuna-target-wasm
     vunac-ocaml-seed
     vunac-seed

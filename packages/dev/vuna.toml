@@ -9,7 +9,6 @@ vunac = "../vunac"
 vunac-base = "../compiler-base"
 vuna-ir = "../ir"
 vuna-target-ocaml = "../target-ocaml"
-vuna-target-native = "../target-native"
 vuna-target-wasm = "../target-wasm"
 vuna-plugin-kit = "../plugin-kit"
 vuna-toolchain = "../toolchain"
@@ -24,7 +23,6 @@ modules = [
   "Vuna.Dev.Cli",
   "Vuna.Dev.Checks.Cli",
   "Vuna.Dev.Ir.Dump",
-  "Vuna.Dev.Ir.Render",
   "Vuna.Dev.Macro",
   "Vuna.Dev.Wiring",
   "Vuna.Dev.Commands",

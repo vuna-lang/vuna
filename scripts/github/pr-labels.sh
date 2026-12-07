@@ -73,6 +73,10 @@ while IFS= read -r file; do
       add pkg:compiler
       add area:compiler-core
       ;;
+    packages/vunac/app/Vuna/Target/Native/*)
+      add pkg:compiler
+      add area:codegen-native
+      ;;
     packages/vunac/*)
       add pkg:compiler
       add area:compiler-core
@@ -90,10 +94,6 @@ while IFS= read -r file; do
     packages/target-ocaml/*)
       add pkg:target-ocaml
       add area:codegen-ocaml
-      ;;
-    packages/target-native/*)
-      add pkg:target-native
-      add area:codegen-native
       ;;
     packages/target-wasm/*)
       add pkg:target-wasm

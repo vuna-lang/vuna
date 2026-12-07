@@ -16,7 +16,6 @@
 #   alt-native  → VUNA_ALT_NATIVE
 #   base        → VUNA_BASE
 #   obs-pkg     → VUNA_OBS_PKG
-#   target-native → VUNA_TARGET_NATIVE
 #
 # `env` 是脚本读取的固定参数（`vuna-dev checks run` 以 `env K=V` 注入）。
 # `VUNA_SUITE_AREAS` 由 runner 从 `[meta].areas` 统一注入，不逐条重复。
@@ -256,7 +255,6 @@ compiler = ["compiler-frontend", "compiler-core"]
 compiler-base = ["compiler-core"]
 ir = ["ir"]
 target-ocaml = ["codegen-ocaml"]
-target-native = ["codegen-native"]
 target-wasm = ["codegen-wasm"]
 dev = ["toolchain"]
 base = ["base"]
@@ -283,7 +281,7 @@ needs = ["seed"]
 [checks.seed-native-selfhost]
 script = "seed-native-selfhost.sh"
 groups = ["deep"]
-needs = ["seed", "target-native"]
+needs = ["seed"]
 
 [checks.vuna-fmt]
 script = "vuna-fmt.sh"

@@ -1,8 +1,8 @@
-module Vuna.Dev.Ir.Render where
+module Vuna.Ir.Render where
 
 import Base
--- IR 的确定性调试文本（`vuna-dev ir dump` 用）。
--- 只用于 diff / 观测，不是后端输入，也不承诺稳定 ABI；随 IrDump 一起留在 cli 包。
+-- IR 的确定性调试文本（native 后端 dump 与 `vuna-dev ir dump` 共用）。
+-- 只用于 diff / 观测，不是后端输入，也不承诺稳定 ABI。
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
@@ -11,12 +11,14 @@ import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 
+-- | binder 名字的文本形式（用户 / case 分支 / Nat 分支 / 通配）。
 bNameText : IrBName -> String
 bNameText (IrBUser s) = s
 bNameText (IrBArm i) = "a" ++ strFromInt i
 bNameText (IrBNat i) = "n" ++ strFromInt i
 bNameText IrBWild = "_"
 
+-- | 单个 binder：擦除的写 `_`，其余带可选类型标注。
 binderText : IrBinder -> String
 binderText b =
   if b.irBinderErased then
@@ -26,13 +28,16 @@ binderText b =
       Nothing => bNameText b.irBinderName
       Just ty => bNameText b.irBinderName ++ ":" ++ tyTextMaybe (Just ty)
 
+-- | binder 列表按空格拼接。
 binderList : List IrBinder -> String
 binderList bs = String.join " " (map binderText bs)
 
+-- | 构造子引用：`家族.构造子`，无构造子（默认/字面量）写 `*`。
 ctorText : Maybe (String, String) -> String
 ctorText Nothing = "*"
 ctorText (Just p) = firstOf p ++ "." ++ secondOf p
 
+-- | 类型表达式文本（binder 与 case 标注共用）。
 tyText : IrTy -> String
 tyText (IrTyVar i) = "'" ++ strFromInt i
 tyText IrTyInt = "Int"
@@ -45,18 +50,22 @@ tyText (IrTyRef x) = "Ref " ++ tyText x
 tyText (IrTyData n args) = n ++ " " ++ String.join " " (map tyText args)
 tyText (IrTyFun a b) = "(" ++ tyText a ++ " -> " ++ tyText b ++ ")"
 
+-- | 可选类型：缺省写 `?`。
 tyTextMaybe : Maybe IrTy -> String
 tyTextMaybe Nothing = "?"
 tyTextMaybe (Just ty) = tyText ty
 
+-- | 类型实参列表：缺省写 `?`。
 tyListText : Maybe (List IrTy) -> String
 tyListText Nothing = "?"
 tyListText (Just tys) = "[" ++ String.join "," (map tyText tys) ++ "]"
 
+-- | 应用类型 `fn -> arg`：缺省写 `?`。
 appTyText : Maybe (IrTy, IrTy) -> String
 appTyText Nothing = "?"
 appTyText (Just p) = tyText (firstOf p) ++ "->" ++ tyText (secondOf p)
 
+-- | case 分支：`构造子[binder...] body`，fuel 归零时截断。
 renderAlt : Int -> IrAlt -> String
 renderAlt fuel a =
   if fuel <= 0 then
@@ -66,6 +75,7 @@ renderAlt fuel a =
       ++ ctorText a.irAltCtor
       ++ "[" ++ binderList a.irAltBinders ++ "] " ++ renderIr (fuel - 1) a.irAltBody ++ ")"
 
+-- | 可选分支：缺省写 `-`。
 renderAltM : Int -> Maybe IrAlt -> String
 renderAltM fuel m =
   if fuel <= 0 then
@@ -75,6 +85,7 @@ renderAltM fuel m =
       Nothing => "-"
       Just a => renderAlt (fuel - 1) a
 
+-- | IR 参数列表按空格拼接（fuel 防深树）。
 renderList : Int -> List Ir -> String
 renderList fuel xs =
   if fuel <= 0 then
@@ -85,6 +96,7 @@ renderList fuel xs =
       [x] => renderIr (fuel - 1) x
       x :: rest => renderIr (fuel - 1) x ++ " " ++ renderList (fuel - 1) rest
 
+-- | record 字段 `名称=值` 按空格拼接。
 renderFields : Int -> List (String, Ir) -> String
 renderFields fuel fs =
   if fuel <= 0 then
@@ -94,6 +106,7 @@ renderFields fuel fs =
       [] => ""
       p :: rest => firstOf p ++ "=" ++ renderIr (fuel - 1) (secondOf p) ++ " " ++ renderFields (fuel - 1) rest
 
+-- | 拆出应用链的头部与被调方文本（`IrApp` 嵌套压平）。
 renderApp : Int -> Ir -> (String, String)
 renderApp fuel e =
   if fuel <= 0 then
@@ -106,6 +119,7 @@ renderApp fuel e =
         in (firstOf p, secondOf p ++ " " ++ renderIr (fuel - 1) a)
       _ => (renderIr (fuel - 1) e, "")
 
+-- | 单个 IR 表达式的 `s-表达式` 文本；fuel 用尽时输出 `...`。
 renderIr : Int -> Ir -> String
 renderIr fuel e =
   if fuel <= 0 then
@@ -137,14 +151,17 @@ renderIr fuel e =
       IrConcatMany xs => "(cat " ++ renderList (fuel - 1) xs ++ ")"
       IrEffThunk fam ctor _ arity prim => "(effthunk " ++ fam ++ "." ++ ctor ++ "/" ++ strFromInt arity ++ " " ++ renderIr (fuel - 1) prim ++ ")"
 
+-- | 单个定义：`def 名字/元数 : 签名 = body`。
 export renderDef : IrDef -> String
 renderDef (IrDef n ar _ ty body _ _ _) =
   "def " ++ n ++ "/" ++ strFromInt ar ++ defSigText ty ++ " = " ++ renderIr 2000 body
 
+-- | 定义签名的可选类型部分（无类型时为空串）。
 defSigText : Maybe IrTy -> String
 defSigText Nothing = ""
 defSigText (Just t) = " : " ++ tyText t
 
+-- | 单个类型声明（variant / record / unboxed）的文本。
 renderTyDecl : IrTyDecl -> String
 renderTyDecl (IrVariantDecl n p ctors) =
   "variant "
@@ -159,9 +176,11 @@ renderTyDecl (IrRecordDecl n p _ tys) =
   "record " ++ n ++ "/" ++ strFromInt p ++ " " ++ String.join "," (map tyText tys)
 renderTyDecl (IrUnboxedDecl n p ty) = "unboxed " ++ n ++ "/" ++ strFromInt p ++ " " ++ tyText ty
 
+-- | 定义列表逐行渲染。
 export renderDefs : List IrDef -> String
 renderDefs defs = String.join "\n" (map renderDef defs)
 
+-- | 整程序：类型声明、入口概要、全部定义。
 export renderProgram : IrProgram -> String
 renderProgram p =
   let
