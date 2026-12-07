@@ -195,16 +195,6 @@ compare_interp = false
 matrix = "effect-native"
 tags = ["effect"]
 
-# 只有 ocaml 宿主实现的系统副作用：stdin / raw net。
-[test.family.effect_ocaml]
-areas = ["compiler-core", "ir", "runtime", "codegen-ocaml"]
-dir = "test/corpus/effect/ocaml"
-interp = false
-check = true
-compare_interp = false
-matrix = "effect-ocaml"
-tags = ["effect"]
-
 # WASI / 浏览器能力面：preopen 根、cwd=/、execPath=""、mtime=Nothing。
 [test.family.effect_wasm]
 areas = ["compiler-core", "ir", "runtime", "codegen-ocaml", "codegen-wasm"]

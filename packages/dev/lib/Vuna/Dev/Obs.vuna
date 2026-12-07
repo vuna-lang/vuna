@@ -29,12 +29,11 @@ import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.Net as EffNet
 import Base.Effect.Process as EffProcess
 
 -- | `vuna-dev obs <sub>` 的入口（`args` 是去掉 `obs` 之后的参数）；无子命令或未知子命令
 -- 打印用法并返回退出码 2。
-export runObs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nNet NetOp r => List String -> Eff r Int
+export runObs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 runObs [] = obsUsage
 runObs (obs :: rest) =
   case obs of

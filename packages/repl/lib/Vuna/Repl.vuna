@@ -1427,7 +1427,6 @@ ioEffectModules =
     "Base.Effect.Clock",
     "Base.Effect.Stdin",
     "Base.Effect.Process",
-    "Base.Effect.Net",
     "Base.Data.Nat"
   ]
 

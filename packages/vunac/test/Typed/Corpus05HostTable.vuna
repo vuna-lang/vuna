@@ -88,14 +88,11 @@ score =
     + bit (directKeyIs "Base.Effect.Stdin.runStdinHost" "stdin")
     + bit (handledOnly "Base.Effect.Process.runProcessHost")
     + bit (handledOnly "Base.Effect.Process.runProcessErrorHost")
-    + bit (handledOnly "Base.Effect.Net.runNetHost")
     + bit (sendKeyMissing "process")
-    + bit (sendKeyMissing "net")
     + bit (not (resolved "Base.Effect.Core.sendCore"))
     + bit (preinstallResolves "Base.Effect.Console.ConsoleOp")
     + bit (preinstallResolves "Base.Effect.Fs.FsOp")
     + bit (preinstallResolves "Base.Effect.Process.ProcessOp")
-    + bit (preinstallResolves "Base.Effect.Net.NetOp")
     + bit
       (I.builtinEffectImplOf "Base.Effect.Console.ConsoleOp" == "Base.Effect.Console.runConsoleHost")
     + bit (I.builtinEffectErrorRunHostOf "Base.Effect.Fs.FsOp" == "Base.Effect.Fs.runFsErrorHost")
@@ -110,4 +107,4 @@ score =
     + bit (hostEffOnly "@vuna@prim_eff_getenv") + bit (not (hostEffOnly "@vuna@prim_mrefRead"))
 
 export cases : List Case
-cases = [caseOf "05_host_table" (check (expectEq "score" "31" (strFromInt score)))]
+cases = [caseOf "05_host_table" (check (expectEq "score" "28" (strFromInt score)))]
