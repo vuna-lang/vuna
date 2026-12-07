@@ -1103,7 +1103,7 @@ mainActionOf (ty@(TApp (TApp fn row _ _sp) arg _ _sp2)) =
 mainActionOf ty = ("other", ty)
 
 -- 内建宿主效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
--- 用隐藏的 `Base.Effect.Core.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
+-- 用隐藏的 `Core.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
 isBuiltinHostLabel : Value -> Bool
 isBuiltinHostLabel (VNeutral (NGlobal g _)) = isBuiltinEffectTag g
 isBuiltinHostLabel _ = False

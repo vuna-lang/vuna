@@ -16,7 +16,7 @@
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 module Base.Effect.Core where
 
-export import Core (Eff(..), Row(..), Named(..), Member(..), rowRem, rowAppend, effPrim, weaken, runPure, runEff)
+export import Core (Eff(..), Row(..), Named(..), Member(..), rowRem, rowAppend, effPrim, effUnit, weaken, runThunk, runPure, runEff, joinEff, joinEffNilOuter, joinEffNilInner, dropEffHead, weakenRow, raise, raiseTo)
 import Base.Class.Monad
 import Base.Container.HashMap as HashMap
 import Base.Data.Bool
@@ -46,7 +46,7 @@ export data Scoped a : Type where
 
 -- | 把 `Eff (e :: r) a` 包成一等子计算：行检查发生在这里（`e`/`r` 由 comp 的行解出）。
 export scope : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Scoped a
-scope comp = MkScoped (\_ => effRun comp)
+scope comp = MkScoped (\_ => runThunk comp effUnit)
 
 -- | 在当前 handler 下运行子计算（scoped handler 的 clause 用）：运行时用 opH 执行期间
 -- 记下的 (key, name, ret, opH) 重新装同一层 handler，返回该 handler 的 answer。
@@ -63,46 +63,6 @@ handleSelf comp = handleScoped (scope comp)
 -- `ret` 是恒等，走这条路径可避免在 handler clause 内再嵌套一层 `Effect.Deep`。
 export handleScopedDirect : {a : Type} -> Scoped a -> a
 handleScopedDirect (MkScoped th) = th 0
-
--- codegen 的 main 钩子引用这个名字；不导出，用户源码拿不到。
--- | 入口执行：执行任意行（内建族 handler 折叠后行里带 `HostOp`；`Eff []` 的 main 走 `runPure`），
--- 运行时直接走 thunk。
--- 展平 handler 的 answer：宿主 handler 的 `runX = joinEff (handleXHost …)`。
--- | 展平 `Eff r (Eff t a)`：把内层动作的行并到外层（`rowAppend r t`），运行时恒等。
--- answer 行是 Nil 的 handler 经右单位归约（`rowAppend r Nil = r`）保持原签名。
-export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Eff r (Eff t a) -> Eff (rowAppend r t) a
-joinEff m = effPrim (\_ => effRun (effRun m))
-
--- | 展平「外层行 Nil」的嵌套动作：`Eff [] (Eff r a) -> Eff r a`（运行时恒等）。
--- `joinEff` 在 `rowAppend [] r` 上需要归约，而检查器在隐式参数未解时不归约；
--- 宿主 handler 的 `runX = joinEffNilOuter (handleXHost …)` 用这个显式形式避开该限制。
-export joinEffNilOuter : {r : Row} -> {a : Type} -> Eff [] (Eff r a) -> Eff r a
-joinEffNilOuter m = effPrim (\_ => effRun (effRun m))
-
--- | 展平「内层行 Nil」的嵌套动作：`Eff r (Eff [] a) -> Eff r a`（运行时恒等）。
--- 与 `joinEffNilOuter` 对称：`joinEff` 在 `rowAppend r []` 上需要归约，而检查器在
--- 隐式参数未解时不归约；库级 handler（answer 是 `Eff []`）用这个显式形式避开该限制。
-export joinEffNilInner : {r : Row} -> {a : Type} -> Eff r (Eff [] a) -> Eff r a
-joinEffNilInner m = effPrim (\_ => effRun (effRun m))
-
--- | 内部：丢掉行首条目（运行时恒等）。供 `Host.hostSync` 与可变作用域的标记关闭使用
--- （`MutOp` 没有操作，关掉它是标记消除，不是 handler 解释）。
-export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Eff r a
-dropEffHead comp = effPrim (effThunk comp)
-
--- | 行扩展：`Eff r a` 在行尾接上 `t`（`rowAppend r t`，运行时恒等）。
--- 用于把单效应动作（`Eff [FsOp]`）提升到更宽的行。
-export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Eff r a -> Eff (rowAppend r t) a
-weakenRow _ e = effPrim (effThunk e)
-
--- | 把行已处理干净的动作放进任意行：`Eff [] a -> Eff r a`（运行时恒等；行只是擦除索引）。
-export raise : {r : Row} -> {a : Type} -> Eff [] a -> Eff r a
-raise e = effPrim (effThunk e)
-
--- | 显式行提升：`raise` 的 r 由上下文推断；这里由显式行值给出，避免 do 绑定里
--- r 未解。运行时恒等。
-export raiseTo : (r : Row) -> {a : Type} -> Eff [] a -> Eff r a
-raiseTo _ e = effPrim (effThunk e)
 
 -- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key/name 是运行时 handler 实例标识，op 是操作值；运行时按 (keyId, nameId) 找到 handler。这里按名字现算 id（源码层入口）；`sendCoreId` 是 lowering 之后的零哈希形式。
 export sendCore : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (name : String) -> (o : op) -> Eff r x
@@ -439,7 +399,7 @@ findFrame fuel key name chain =
 
 -- | handler clause 里的 `handleScoped`：在**当前帧**上跑嵌套机器，返回该计算的答案值。
 -- 嵌套循环沿用当前 used/next，但 ctx 从空开始（与 wat 的 `$rt_mRun` 一致）。
--- `Scoped` 的载荷是「延迟 thunk」：`scope comp = MkScoped (\_ => effRun comp)`，
+-- `Scoped` 的载荷是「延迟 thunk」：`scope comp = MkScoped (\_ => runThunk comp effUnit)`，
 -- 运行时已带 CPS 续延参数，所以这里按 `Int -> (k -> Control)` 实例化。
 machineScoped : Int -> MSt ObjTy -> Frame ObjTy -> Scoped ((ObjTy -> Control ObjTy) -> Control ObjTy) -> ObjTy
 machineScoped fuel st f (MkScoped th) =

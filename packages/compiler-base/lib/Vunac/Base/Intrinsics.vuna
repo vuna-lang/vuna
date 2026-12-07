@@ -325,11 +325,11 @@ builtinKindOfTagRest tag (kind :: rest) =
   if builtinEffectTag kind == tag then Just kind else builtinKindOfTagRest tag rest
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
--- `init` / 入口 `main : Eff r a` 的展开走 `Base.Effect.Core.runMain`；handler 实现名
+-- `init` / 入口 `main : Eff r a` 的展开走 `Core.runMain`；handler 实现名
 -- 来自 `builtinEffects` 表。`UN_UnusedDefinition` 用这份名单豁免（删掉它们会让
 -- 可执行包在运行期找不到入口）。
 export runtimeContractNames : List String
-runtimeContractNames = "Base.Effect.Core.runMain" :: concatMap effectRuntimeNames builtinEffects
+runtimeContractNames = "Core.runMain" :: concatMap effectRuntimeNames builtinEffects
 
 effectRuntimeNames : BuiltinEffect -> List String
 effectRuntimeNames e =
@@ -523,7 +523,7 @@ mainShowDefName = "@vuna@main_show"
 export effRunName : String
 effRunName = langItemText LiEffRunName
 
--- | main 入口的隐藏执行名（`Base.Effect.Core.runMain`，未导出）：codegen 的 main 钩子引用它，
+-- | main 入口的隐藏执行名（`Core.runMain`，未导出）：codegen 的 main 钩子引用它，
 -- 用于执行带内建宿主效应行的 `main`（`runPure` 只收 Nil）。
 export effMainRunName : String
 effMainRunName = langItemText LiEffMainRunName

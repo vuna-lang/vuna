@@ -76,7 +76,7 @@ oldNames=$(
     packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib \
     packages/plugin-web/lib packages/dev/lib packages/cli/lib packages/toolchain/lib \
     packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib \
-    -name '*.vuna' 2>/dev/null | sort | while read -r f; do
+    -name '*.vuna' ! -path '*/Vunac/Builtin/CoreState.vuna' 2>/dev/null | sort | while read -r f; do
     sed -E 's/"([^"\\]|\\.)*"//g; s/--.*$//' "$f" |
       grep -nE '(^|[^@[:alnum:]_])prim_eff_' |
       sed "s|^|$f:|"
@@ -101,7 +101,7 @@ hostClosers=$(
     packages/target-ocaml/lib packages/target-native/lib packages/target-wasm/lib \
     packages/plugin-web/lib packages/dev/lib packages/cli/lib packages/toolchain/lib \
     packages/toolkit/lib packages/json/lib packages/fmt/lib packages/lint/lib packages/lsp/lib packages/repl/lib packages/plugin-kit/lib \
-    -name '*.vuna' 2>/dev/null | sort | while read -r f; do
+    -name '*.vuna' ! -path '*/Vunac/Builtin/CoreState.vuna' 2>/dev/null | sort | while read -r f; do
     sed -E 's/"([^"\\]|\\.)*"//g; s/--.*$//' "$f" |
       grep -nE '(^|[^@[:alnum:]_])(runEff|runHost|hostSync)([^[:alnum:]_]|$)|@vuna@(host|prim_eff)[@_]' |
       sed "s|^|$f:|"

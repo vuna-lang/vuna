@@ -163,13 +163,19 @@ export axiom rowAppend : Row -> Row -> Row
 data EffUnit : Type where
   MkEffUnit : EffUnit
 
+-- | dummy 实参值（表示层组合子用；不是世界令牌）。
+export effUnit : EffUnit
+effUnit = MkEffUnit
+
 -- | 抽象效应动作。
 export data Eff : Row -> Type -> Type where
   MkEff : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
 
--- | 构造：把一个按需 thunk 包成动作（`Int` 只是 dummy 实参，不是世界令牌）。
+-- | 构造：把一个按需 thunk 包成动作（`EffUnit` 只是 dummy 实参，不是世界令牌）。
+-- 必须在这里显式构造 `MkEff` 的 λ：CPS 只给 `MkEff`/`MkScoped` 的直接 λ 补续延参数，
+-- 调用点的 λ 经函数值传进来时不会被改写。
 export effPrim : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
-effPrim f = MkEff f
+effPrim f = MkEff (\_ => f effUnit)
 
 -- | 取出动作的按需 thunk；调用方决定何时应用 dummy 实参。
 export runThunk : {r : Row} -> {a : Type} -> Eff r a -> EffUnit -> a
@@ -197,9 +203,86 @@ runPure e = runThunk e MkEffUnit
 export runMain : {r : Row} -> {a : Type} -> Eff r a -> a
 runMain e = runThunk e MkEffUnit
 
+-- | 展平 handler 的 answer：宿主 handler 的 `runX = joinEff (handleXHost …)`。
+-- | 展平 `Eff r (Eff t a)`：把内层动作的行并到外层（`rowAppend r t`），运行时恒等。
+-- answer 行是 Nil 的 handler 经右单位归约（`rowAppend r Nil = r`）保持原签名。
+export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Eff r (Eff t a) -> Eff (rowAppend r t) a
+joinEff m =
+  MkEff (
+      \u =>
+        case m of
+          MkEff f =>
+            case f u of
+              MkEff g => g u
+    )
+
+-- | 展平「外层行 Nil」的嵌套动作：`Eff [] (Eff r a) -> Eff r a`（运行时恒等）。
+-- `joinEff` 在 `rowAppend [] r` 上需要归约，而检查器在隐式参数未解时不归约；
+-- 宿主 handler 的 `runX = joinEffNilOuter (handleXHost …)` 用这个显式形式避开该限制。
+export joinEffNilOuter : {r : Row} -> {a : Type} -> Eff [] (Eff r a) -> Eff r a
+joinEffNilOuter m =
+  MkEff (
+      \u =>
+        case m of
+          MkEff f =>
+            case f u of
+              MkEff g => g u
+    )
+
+-- | 展平「内层行 Nil」的嵌套动作：`Eff r (Eff [] a) -> Eff r a`（运行时恒等）。
+-- 与 `joinEffNilOuter` 对称：`joinEff` 在 `rowAppend r []` 上需要归约，而检查器在
+-- 隐式参数未解时不归约；库级 handler（answer 是 `Eff []`）用这个显式形式避开该限制。
+export joinEffNilInner : {r : Row} -> {a : Type} -> Eff r (Eff [] a) -> Eff r a
+joinEffNilInner m =
+  MkEff (
+      \u =>
+        case m of
+          MkEff f =>
+            case f u of
+              MkEff g => g u
+    )
+
+-- | 内部：丢掉行首条目（运行时恒等）。供 `Host.hostSync` 与可变作用域的标记关闭使用
+-- （`MutOp` 没有操作，关掉它是标记消除，不是 handler 解释）。
+export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Eff r a
+dropEffHead comp =
+  case comp of
+    MkEff f => MkEff f
+
+-- | 行扩展：`Eff r a` 在行尾接上 `t`（`rowAppend r t`，运行时恒等）。
+-- 用于把单效应动作（`Eff [FsOp]`）提升到更宽的行。
+export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Eff r a -> Eff (rowAppend r t) a
+weakenRow _ e =
+  MkEff (
+      \u =>
+        case e of
+          MkEff f => f u
+    )
+
+-- | 把行已处理干净的动作放进任意行：`Eff [] a -> Eff r a`（运行时恒等；行只是擦除索引）。
+export raise : {r : Row} -> {a : Type} -> Eff [] a -> Eff r a
+raise e =
+  MkEff (
+      \u =>
+        case e of
+          MkEff f => f u
+    )
+
+-- | 显式行提升：`raise` 的 r 由上下文推断；这里由显式行值给出，避免 do 绑定里
+-- r 未解。运行时恒等。
+export raiseTo : (r : Row) -> {a : Type} -> Eff [] a -> Eff r a
+raiseTo _ e =
+  MkEff (
+      \u =>
+        case e of
+          MkEff f => f u
+    )
+
 -- | 把动作弱化到更长的行。
 export weaken : {label : Type} -> {r : Row} -> {a : Type} -> Eff r a -> Eff (label :: r) a
-weaken comp = effPrim (effThunk comp)
+weaken comp =
+  case comp of
+    MkEff f => MkEff f
 
 -- | 宿主行标记：出现在行里表示可能观察或改变外部世界。
 export data HostOp : Type -> Type where
