@@ -156,7 +156,7 @@ nix run .#vuna -- test packages/cli --only cli --filter 39_lint_cli
 nix run .#vuna -- lint --fix --select <rule> packages/base packages/compiler-base packages/ir \
   packages/target-ocaml packages/vunac
 nix run .#vuna -- lint --fix --select <rule> packages/toolchain packages/dev packages/target-native \
-  packages/target-wasm packages/http packages/web packages/plugin-kit packages/cli packages/web-cli packages/plugin-web
+  packages/target-wasm packages/plugin-kit packages/cli
 nix run .#vuna -- lint --no-config --fix --select <rule> examples
 ```
 

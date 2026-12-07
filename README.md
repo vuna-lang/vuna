@@ -126,10 +126,7 @@ manifest，不向上找。命令语义与包格式
 │   ├── compiler/  # 编译器包 vunac（seed 唯一来源）：app/Main.vuna + lib/Vunac/
 │   ├── core/      # 语言内建层 core：lib/Core.vuna（构建期生成内嵌精化产物 CoreState）
 │   ├── base/      # 标准库包 vuna-base：lib/Base.* + Base 门面
-│   ├── cli/       # 产品 CLI 包 vuna：lib/Vuna.*（工具链）+ app/Main.vuna（入口）
-│   ├── http/      # 中立 HTTP/1.1 库 vuna-http：消息编解码 + 传输无关连接层
-│   ├── web/       # 生态层 vuna-web：HTML 视图 + 路由 + 串行服务驱动
-│   └── web-cli/   # vuna-web-cli：全栈应用的服务端产物编排（依赖编译器，不进 seed）
+│   └── cli/       # 产品 CLI 包 vuna：lib/Vuna.*（工具链）+ app/Main.vuna（入口）
 ├── seed-ocaml/      # compiler 闭包的多文件自举信任锚点（生成物，禁止手改）
 ├── wasm-host/ # wasm 产物的 WASI preview1 宿主（Node / 浏览器共用）+ Node loader
 ├── test/      # suite driver 清单 + runner 夹具/全局名单（各包 test/ 有自己的 suite）
@@ -139,7 +136,7 @@ manifest，不向上找。命令语义与包格式
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）
 ├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ seed 工具 + 开发工具
 ├── docs/      # 分层文档（见 AGENTS.md 导航）
-├── vuna.toml  # workspace 根（只有 [workspace] + [lint]）；members: packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,core,base,cli,http,web,web-cli,obs,test}
+├── vuna.toml  # workspace 根（只有 [workspace] + [lint]）；members: packages/{vunac,compiler-base,ir,target-ocaml,target-native,target-wasm,dev,core,base,cli,obs,test}
 └── flake.nix  # 输入与 outputs 委托（构建图在 nix/）
 ```
 
@@ -150,9 +147,7 @@ manifest，不向上找。命令语义与包格式
 `vuna-obs`（模块根 `packages/obs/lib/`，应用面观测库）、
 `vuna-test`（模块根 `packages/test/lib/`，测试引擎的通用层：Case / Expect / Fixture / Host /
 Schedule / Engine / Report / Bundle / Project / Property，只依赖 base）与
-`vuna-plugin-kit`（模块根 `packages/plugin-kit/lib/`）、`vuna-toolchain`（模块根 `packages/toolchain/lib/`，二进制 `vuna-toolchain`）、`vuna-http`（模块根 `packages/http/lib/`，中立 HTTP/1.1 库）、`vuna-web`（模块根
-`packages/web/lib/`，生态层：视图 + 路由 + 服务驱动）与 `vuna-web-cli`（模块根
-`packages/web-cli/lib/`，编排工具：生成适配包并复用编译器构建）。九者都是
+`vuna-plugin-kit`（模块根 `packages/plugin-kit/lib/`）、`vuna-toolchain`（模块根 `packages/toolchain/lib/`，二进制 `vuna-toolchain`）。这些都是
 vuna 模块根，不是 OCaml 库目录；`packages/cli/app/`、`packages/vunac/app/` 是入口目录
 （`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何
 dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
@@ -198,8 +193,6 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/primitives.md](docs/reference/primitives.md) | 内建/原语唯一声明面、Int/String 语义、宿主层原语与推荐的 `Base.Effect.Core.*` handler 用法 |
 | [docs/reference/cli.md](docs/reference/cli.md) | CLI 命令树、flag 词汇、帮助与建议、退出码、产品面与 `vuna-dev` 的边界 |
 | [docs/reference/packages.md](docs/reference/packages.md) | `vuna.toml` 包格式（含依赖声明）、workspace / 依赖 DAG、工具链命令一览 |
-| [docs/reference/http.md](docs/reference/http.md) | 中立库 `vuna-http`：HTTP/1.1 消息模型、严格解析规则（走私防御/上限）、渲染与 duplex 传输接缝 |
-| [docs/reference/web.md](docs/reference/web.md) | 生态层 `vuna-web`：HTML 视图（默认转义/void/属性过滤）、路由（静态段 + `:param`、405 的 `Allow`、HEAD）、串行服务驱动与并发限制 |
 | [docs/reference/package-store.md](docs/reference/package-store.md) | 项目内包 store、`vuna deps fetch` / `deps clean` / `deps prune`、内容摘要与语义身份 |
 | [docs/reference/core.md](docs/reference/core.md) | Core TT / NbE / 合一 / 精化器 / 擦除 / codegen 护栏的实现参考 |
 | [docs/reference/api-docs.md](docs/reference/api-docs.md) | API 文档：docstring、单文件 HTML、`vuna-dev map search` / 类型检索 |

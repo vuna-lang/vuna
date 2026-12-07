@@ -206,7 +206,7 @@ binder 全量拷进 `$env` 数组（与 native 同策略），闭包应用经 `$
 | 宿主（WASI preview1 import） | `fd_write`（经 `$rt_writeChunked`，每次 ≤64 KiB）、`fd_read`、`fd_close`、`path_open`、`path_filestat_get`、`path_create_directory`、`path_remove_directory`、`path_unlink_file`、`path_rename`、`fd_readdir`、`environ_get` / `environ_sizes_get`、`args_get` / `args_sizes_get`、`clock_time_get`、`proc_exit` |
 | 宿主叶子（`@vuna@host@*`） | `tryReadFile` / `tryWriteFile` / `tryWriteFileAtomic` / `tryReadDir` / `tryIsDirectory` / `tryMakeDir` / `tryMakeDirExclusive` / `tryRemoveFile` / `tryRemoveTree` / `tryRename`、`fileExists` / `fileSize`、`getenv` / `getcwd` / `execPath` / `realPath`（恒等）/ `getArgs`、`print` / `exitOp`、`newRef` / `readRef` / `writeRef`、`isTty`（恒 `False`） |
 | 运行期降级（trap） | `trySymlink`、`tryReadFileRange`（宿主把整文件读进内存，区间读没有收益）、`sleep`、`readLine` / `readBytes`、`runIn` / `spawn` / `wait`；`fileMtime` 状态置不可用（`FsOp.FileMtime` 得 `Nothing`） |
-| 硬拒绝（IR 校验） | Mutex / Condvar / Atomic / Sched 家族 / Net：`CG_RuntimeSymbolUnsupported`，不生成产物 |
+| 硬拒绝（IR 校验） | Mutex / Condvar / Atomic / Sched 家族：`CG_RuntimeSymbolUnsupported`，不生成产物 |
 | 其它 | `arrayEmpty`（空数组值）；`@vuna@log@on`（恒 `False`）/ `@vuna@log@emit`（恒 `0`）；obs 叶子桩（见下） |
 
 契约 ↔ 表的一致性（`irInlineArity` 的 arity、未实现符号清单）由
@@ -260,7 +260,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
 
 **明确拒绝**（`RtUnsupported` → 引用点 `WasmUnsupported`，带符号名）：未列入符号表的
 契约符号，例如线程同步原语（`mutex*` / `condvar*` / `atomic*`，
-文案点明是 target 能力而非待补缺口）与网络宿主原语（`@vuna@host@tryNet*`）。
+文案点明是 target 能力而非待补缺口）。
 线程调度子集（`spawn` / `join` / `detach` / `yield` / `id` / `parallelism`）在 wasm 上按单线程顺序退化：
 `spawn` 立即执行任务体并把结果装进 cell，`join` 读回，`detach` 丢弃句柄，`parallelism` 恒 1。
 
@@ -360,9 +360,9 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 | filesystem | adapter + 显式 preopen；默认 ephemeral | `FsOp` / `@vuna@host@try*` | 核心支持；见 §8.2 |
 | 持久 filesystem | 宿主注入 OPFS / IndexedDB 等 | 无 | 未实现（宿主侧能力） |
 | io streams / poll | 浏览器资源；非阻塞 | 无 | 未实现（无异步/流效应） |
-| outbound HTTP | `fetch`；请求体缓冲，无 streaming/trailers | 无（`NetOp` 不映射） | 未实现 |
+| outbound HTTP | `fetch`；请求体缓冲，无 streaming/trailers | 无（没有网络效应） | 未实现 |
 | incoming HTTP | adapter / service worker | 无 | 非目标 |
-| TCP / UDP | 无 raw socket；仅 in-memory adapter | `NetOp` | 不支持（IR 校验拒绝） |
+| TCP / UDP | 无 raw socket；仅 in-memory adapter | 无 | 非目标 |
 | DNS | 需宿主 adapter | 无 | 非目标 |
 | terminal | adapter-backed；默认无资源 | `isTty` | 恒 `False` |
 | process spawn / exec | 无 | `ProcessOp.ChildSpawn` / `ChildWait` / `ChildRunIn` | 不支持（trap） |
@@ -404,8 +404,8 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 - `wasi:random`（secure / insecure bytes 与 seed）：浏览器有
   `crypto.getRandomValues`，Vuna 还没有随机效应。
 - wall clock：当前只暴露 monotonic `clockNow`。
-- outbound HTTP（`wasi:http/outgoing-handler`，fetch-backed）：浏览器允许，但 `NetOp`
-  是 raw socket 语义，不能直接映射；需要单独的 HTTP 效应。
+- outbound HTTP（`wasi:http/outgoing-handler`，fetch-backed）：浏览器允许，但 vuna 还没有
+  HTTP 效应。
 - 持久文件系统：由宿主注入 OPFS / IndexedDB 等存储后端；guest 侧没有额外能力。
 - 可注入 stdin / terminal：宿主可以注入；当前后端仍按不可用处理。
 - 浏览器宿主层在 `wasm-host/`（§8.6）；Chromium 实跑由 `.#vuna-wasm-browser-smoke`
@@ -423,10 +423,7 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 | `ClockOp.SleepMicros` | 不支持 | 运行期 trap（浏览器不能阻塞事件循环） |
 | `ProcessOp` | 部分 | `SelfArgs` / `SelfExit` 可用；`ChildSpawn` / `ChildWait` / `ChildRunIn` trap；家族告警 |
 | `StdinOp` | 不支持 | 构建期告警；执行到叶子 trap（exit 2） |
-| `NetOp` | 不支持 | 构建期告警；raw socket 在 IR 校验阶段拒绝 |
 | `FsOp.Symlink` / `FsOp.FileMtime` / `FsOp.ReadFileRange` | 降级 | symlink 与 readFileRange trap；mtime 得 `Nothing` |
-| 网络宿主原语 | 不支持 | IR 校验阶段拒绝 |
-
 入口行的能力检查在构建期给出：`vuna pack --target wasm -W` 显示
 `UN_TargetEffectUnavailable`，`--deny-warnings` 提升为失败（不留产物）。产物本身仍然
 生成——**声明了不可用效应但从不执行**的程序可以正常跑；执行到对应叶子时以
@@ -447,8 +444,7 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
   `vuna: runtime error: wasm host operation is not implemented` 退出（exit 2）；
   文本格式的多包 workspace `check` 若走这个路径同样失败。可行替代：
   `--error-format json`（机器格式走进程内顺序检查）或按包单独 `check <pkg-dir>`。
-- stdin（`readLine` / `readBytes`）在运行期 trap；网络（`@vuna@host@tryNet*`）在 IR 校验
-  阶段拒绝。
+- stdin（`readLine` / `readBytes`）在运行期 trap。
 - `@vuna@host@tryReadFileRange` / `trySymlink` 这类未实现的宿主叶子是运行期 trap；base 的
   `FsOp` handler 走 `@vuna@host@try*`，其余叶子是可用路径（见 §5）。
 - wasm 的 `tryRemoveTree` 在 guest 侧递归：先 `path_unlink_file`（宿主用 `lstat`，符号链接

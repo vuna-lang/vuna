@@ -551,16 +551,16 @@ effect bind），每类给计数与最多三个例子，避免「一次只报一
 | `IrRt` | 支持白名单值形态 | `@ir@natSucc`（调用 head）与入口 show 由 Module 特化；作为值同样生成 wrapper 闭包 |
 | Float | 支持 | 堆对象 `[f64]`；字面量是 `.rodata` 的 `.double` 常量（`lea`）；比较按 OCaml 语义；展示走 `Base.Data.Float.floatRender` |
 | Effect handler | 支持 | `perform` / `handle` 的一次性续延；§3.4 |
-| 其余宿主原语（`readLine` / `readBytes` / `strFromFloat` / raw net） | 拒绝 | IR 校验阶段 `CG_RuntimeSymbolUnsupported` |
+| 其余宿主原语（`readLine` / `readBytes` / `strFromFloat`） | 拒绝 | IR 校验阶段 `CG_RuntimeSymbolUnsupported` |
 | 多线程原语 | 支持 | `thread_spawn` / `thread_join` / `thread_detach` / `mutex*` / `condvar*` / `atomic*`（`clone` + futex；并行区 STW 回收，宿主态按线程隔离，线程表 4096 槽 + 高水位扫描，死线程栈 / scratch 缓存复用，见 [primitives.md](primitives.md) §6.2） |
 
 - 目标能力在 IR 校验阶段先判一次（`Ir.Validate.validateTarget`，按 `irRtSupports "native"`）：
   可达定义引用了 native 不可用的契约符号就直接拒绝，不再进后端；不可达定义不检查。
 - 入口行的家族能力另有一层告警（与 wasm 共用 `Compiler.Base.Capabilities` 的
   `capabilityOf` + `rowCapabilityWarnings`，插件侧只负责从 `IrEntry.irEntryRowTags` 取标签）：
-  `main` 的效应行里出现 native 不可用的家族（`StdinOp` / `NetOp`）时，插件的成功路径写回
+  `main` 的效应行里出现 native 不可用的家族（`StdinOp`）时，插件的成功路径写回
   `UN_TargetEffectUnavailable`（`vuna pack --target native -W` 显示，`--deny-warnings`
-  提升为失败）。这条只是行级后备：当前入口预装的 `runStdinHost` / `runNetHost` 会让符号级
+  提升为失败）。这条只是行级后备：当前入口预装的 `runStdinHost` 会让符号级
   校验先拒绝，所以 CLI 面上先看到 `CG_RuntimeSymbolUnsupported`；符号级校验放宽后告警仍能
   点到具体家族。能力表与符号级支持类（`RuntimeSym.rtTargetSupportOf`）的一致性由
   `compiler/test/MainHostTags`（`cap-table-matches-host-support`）与

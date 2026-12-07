@@ -57,19 +57,11 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 在 `packages/dev`（二进制 `vuna-dev`）。
 依赖图：vuna → vunac → {vuna-ir, vunac-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
   vuna-target-native / vuna-target-wasm 只依赖 base + compiler-base + ir，由编译器按 `--target` 起进程。
-中立库 vuna-http（模块根 packages/http/lib/）：Http.{Header,Request,Response,Parse,Render}，
-  HTTP/1.1 消息编解码、严格解析规则与传输无关连接层；依赖 vuna-base，不进 seed
-  （见 [reference/http.md](reference/http.md)）；依赖图 vuna-http → vuna-base。
-生态层 vuna-web（模块根 packages/web/lib/）：Web.{View,Route,Server,App,Main}，HTML 视图 +
-  路由匹配 + 应用值 + 服务端根；依赖 vuna-base / vuna-http，不进 seed（见 [reference/web.md](reference/web.md)）。
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,RealHost,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
   宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
   `Test.Driver` 一处实现，包内 typed 与 family/steps 共用；vuna 自己的 typed / corpus /
   steps / 矩阵适配在 packages/test/app（见 [reference/testing.md](reference/testing.md)）。
-编排工具 vuna-web-cli（模块根 packages/web-cli/lib/，二进制 vuna-web-cli）：读应用包上下文、
-  生成适配包、复用 Driver.CompilerCli 构出服务端二进制；依赖编译器包，不进 seed，不属于产品 CLI。
-  产品入口经 `vuna-web` 插件（`packages/plugin-web`）暴露同一实现：`vuna web build|check|version`。
 ```
 
 **目录即层，方向由 manifest 声明**：层 = 模块前缀（目录），`packages/vunac/vuna.toml` 的
@@ -257,15 +249,8 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 - 进程执行只在 `Driver.CompilerCli.runIn`（`@vuna@prim_eff_runIn`）。
 - **stdio / socket server 公共层**（工具链，不进 seed）：`Vuna.Json.Frame`（字节级
   `Content-Length` 帧 + 16 MiB 上界）、`Vuna.Json.Rpc`（JSON-RPC 信封与错误码）、
-  `Vuna.Json.Server.serveConnection`（读帧 → 分发 → 发帧的连接循环）；LSP 与 REPL server
-  共用这一层，传输与退出策略由各自传入。
-- 网络：用户面是 `Base.Effect.Net` 的 `NetOp` 效应（命名实例、可 mock、entry 自动预装真实
-  handler）；宿主失败抛 `NetErrorOp`（typed，`vuna: net: <op> …` + exit 1），`netRecv` 的
-  对端关闭是 `Nothing`；`netAcceptWithin` / `netRecvWithin` / `netSendWithin` 用 `select`
-  提供单次超时（`NetStep`：ok / closed / timeout）。底层 `net` 原语（`prim_netListen/Accept/Recv/Send/Close/Port/Connect`，
-  句柄是 Int、运行时映射 `Unix.file_descr`）见 [primitives.md](reference/primitives.md) §7。
-  当前已落地 loopback TCP 与 Unix domain socket（异步/取消/TLS/HTTP 为非目标，见
-  [tooling.md](reference/tooling.md) §5）。
+  `Vuna.Json.Server.serveConnection`（读帧 → 分发 → 发帧的连接循环）；LSP 共用这一层，
+  传输与退出策略由调用方传入。
 - **运行时效应（Layer 1–3）**：`prim_effectPerformId` / `prim_effectHandleId`
   把 OCaml 5 一次性续延接入 `Base.Effect.Core`（开放行 + 命名实例 + 一阶效应）；
   `Vuna_runtime` 声明通用 `Perform (keyId, nameId, key, name, payload)`（路由用整数 id，
@@ -309,10 +294,10 @@ sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff
  → vunac pack . → .output/bin/vuna（同为逐模块输出）
 ```
 
-产品侧不是一次整包构建：每个库包（含 `compiler` / `web-cli`）一个派生，接上直接依赖的
+产品侧不是一次整包构建：每个库包（含 `compiler`）一个派生，接上直接依赖的
 包状态后只 `check` 自己（写模块接口）。每个插件派生按 manifest 的直接依赖拷对应的库 store，
-再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` /
-`vuna-plugin-web` / `vuna-dev`）。编译器按宿主拆成 `vunac-ocaml` /
+再只构建自己的包（`vuna-cli` / `vuna-toolchain` / `vuna-target-*` / `vuna-dev`）。
+编译器按宿主拆成 `vunac-ocaml` /
 `vunac-native`，`vunac-<host>-with-<backend>` 只把选定的后端插件拷进同一个
 `bin/`（`ocaml` 后端在进程内，所以 `-with-ocaml` 没有额外插件）；native 宿主由
 `vunac-ocaml-with-native` 编出。开发 / 测试 exec path 与产品 bundle 的编译器都用 seed
@@ -331,9 +316,6 @@ sh s1/build.sh）→ stage1 →（pack --no-compile --out s2 compiler）→ diff
 | 你改了什么 | 最小验证 |
 | --- | --- |
 | `packages/cli/` / `packages/base/` | 第 14–16、26–27、30–32 段 + `vuna check .` |
-| `packages/http/` | `vuna test packages/http` + `vuna check .`（[http.md](reference/http.md)） |
-| `packages/web/` | `vuna test packages/web` + 第 109 段 steps + `vuna check .`（[web.md](reference/web.md)） |
-| `packages/web-cli/` | `vuna-web-cli build examples/web-static` + 第 109 段 steps + `vuna check .`（[web.md](reference/web.md) §7） |
 | `packages/base/` 的效应 monad / 调试构造（`log!`/`dbgShow`/`assert`） | 第 27 段 + `dt` / `dt_base` / `dt_err` 夹具 + `vuna check .`（见 [effects.md](reference/effects.md)、[debugging.md](reference/debugging.md)） |
 | `packages/vunac/`（语法 / 类型 / 精化 / 擦除） | 全量测试 + `flake check`（至少 seed-selfhost） |
 | codegen 运行时 / main 钩子 / 位置表 | 第 6、13、38 段 + 第 45–46 段 + seed rotation（[debugging.md](reference/debugging.md)） |

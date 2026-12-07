@@ -253,8 +253,6 @@ workspace members，**逐个包**执行（共享 `VUNA_PKG_STATE`，预热由调
 | `compiler` | `packages/vunac/vuna.toml` `[test]` | 语言 / 精化 / DT / IR / 后端 + 后端机制 steps |
 | `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Core` 公开面语义 |
 | `cli` | `packages/cli/vuna.toml` `[test]` | fmt / lint / fix / doc / 包管理 / store / LSP / REPL + 工具链 steps |
-| `web-cli` | `packages/web-cli/vuna.toml` `[test]` | `vuna-web-cli` 静态服务 e2e |
-| `http` / `web` | `packages/*/test/Typed/*.vuna` | `vuna test <pkg>` 的包 API 包内测试（不经过 suite） |
 | `target-native` / `target-wasm` | `packages/*/test/Typed/RuntimeTable.vuna` | 运行时符号表 ↔ `Ir.RuntimeContract` 契约：arity 一致 + 未实现符号的冻结清单 |
 
 case id = `<owner>/<family>/<相对路径>`；`--only dt` / `--only compiler/` 都是子串匹配。
@@ -274,9 +272,8 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | --- | --- | --- |
 | `base` | 53 | 53 |
 | `cli` | 165 | 92 |
-| `compiler` | 1024 | 962 |
-| `web-cli` | 1 | 0 |
-| **合计** | **1243** | **1107** |
+| `compiler` | 1019 | 959 |
+| **合计** | **1237** | **1104** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
@@ -318,7 +315,7 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | `effect-common` | L2 副作用 | ocaml + wasm + native | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
 | `effect-native` | L2 副作用 | ocaml + native | process / sleep / mtime / 真实 cwd |
 | `effect-wasm` | L2 副作用 | ocaml + wasm | preopen 根、cwd=`/`、execPath=`""`、mtime=`Nothing` |
-| `effect-ocaml` | L2 副作用 | ocaml | stdin / raw net（另两端没有宿主实现） |
+| `effect-ocaml` | L2 副作用 | ocaml | stdin（另两端没有宿主实现） |
 
 - 取值在 `[test.family.<name>]` 的 `matrix` 键；steps 用任意位置的 `# matrix: <分类>` 覆盖 family
   默认。未知取值是配置错误（`matrix must be tool/pure/...`）。
@@ -721,7 +718,7 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 ## corpus 分类
 
 下面路径都相对**所属包的 `test/corpus/`**（stdlib → `packages/base`；fmt/lint/fix/doc/cli/
-pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其余 → `packages/vunac`）。
+pkg_err/packages/test-m30 → `packages/cli`；其余 → `packages/vunac`）。
 包内 typed 测试在 `test/Typed/*.vuna`。
 
 语言夹具只走 DT：`interp`（DT 精化 + 核心求值）、`check`、`compile` + ocamlopt。

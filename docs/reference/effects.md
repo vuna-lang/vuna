@@ -62,8 +62,8 @@
 - **动作入口**：`IEffRow`/`IRowCons`/`IGlobal` 行 BuiltinTy、`IEffHost`（宿主原语类型 =
   `Eff [HostOp] a`）、隐藏
   `Core.runMain`、`rowAppend` 行拼接与 `joinEff` 泛化、`builtinEffects` 表、entry
-  按 main 行自动嵌套 `runXHost`；Console/Fs/Clock/Env/Process/Stdin/Net 有带行
-  handler（Net 另带 `net-error` 收口），Ref 只允许行、不需要 handler（`beImpl=""`）。
+  按 main 行自动嵌套 `runXHost`；Console/Fs/Clock/Env/Process/Stdin 有带行
+  handler，Ref 只允许行、不需要 handler（`beImpl=""`）。
   表项同时带直连分类（`HostClass`：`HostHandled` / `HostDirect` / `HostAbort`），
   entry 预装与 wasm 的静态直连改读同一张表；夹具 90–94。`runPure` 只收 Nil
   （纯性负例：`runPure (consolePrint ...)` → `TC_UnhandledEffects`）。
@@ -330,8 +330,8 @@
   真实 handler（`runFsError "fs-error" (runFsHost comp)`，夹具 `effect/common/104`）。
   每个宿主效应模块都提供默认实例的闭合 runner：无 typed error 族是 `runConsoleEff` /
   `runClockEff` / `runEnvEff` / `runArgsEff` / `runStdinEff` / `runTtyEff` / `runExitEff`，
-  把 `Eff [XOp] a` 收成 `Eff [] a`；Fs / Process / Net 是 `runFsResult` / `runProcessResult` /
-  `runNetResult`，收成 `Eff [] (Result a)`。结构化并行入口是 `Base.Thread.Par`：
+  把 `Eff [XOp] a` 收成 `Eff [] a`；Fs / Process 是 `runFsResult` / `runProcessResult`，
+  收成 `Eff [] (Result a)`。结构化并行入口是 `Base.Thread.Par`：
   纯 body 用 `parMap` / `parFoldMap`；effectful body 用 `parMapEff` / `parMapEffWith`，
   由上述 runner 在 worker 内收成 `Eff []`，见 [primitives.md](primitives.md) §6.2
   （夹具 `effect/common/106`、`107`，native / ocaml 的 `96` / `95`）。
@@ -408,7 +408,7 @@ console/clock/env/process/fs 标签（库层）。单线程 fiber 调度器库�
    `fsReadFile p : Eff r String` 不需要解包，只有想恢复的地方才在签名里加
    `Member n FsErrorOp r` 并 `runFsError n` / `catch`。
 3. **entry 收口**：`Lowering` 在内建 family handler 之后追加
-   `runFsErrorHost` / `runProcessErrorHost` / `runNetErrorHost`（左折 → 最外层），打印
+   `runFsErrorHost` / `runProcessErrorHost`（左折 → 最外层），打印
    `vuna: <family>: <op> <上下文>: <原因>`（例如 `vuna: fs: writeFile /x: permission denied`）
    并以**退出码 1** 结束（可恢复失败）；exit 2 留给不变式破坏与未处理效应。
    错误载荷带操作名与路径 / 句柄，所以文本能定位「哪个操作、哪个对象」。
@@ -429,18 +429,6 @@ console 的写失败（典型 EPIPE：`vuna … | head`）不是宿主错误：�
 夹具：`dt_base/85_fs_error`（mock 抛 → `runFsError` 收成 `Result`）、
 `steps/111_host_error`（真实 handler：fs 缺失 / process cwd 缺失 → exit 1 + 诊断；
 `false` 的非零退出码仍是值）。
-
-net 走同一套：`Base.Effect.Net` 的 `NetOp` 是普通命名实例效应（可 mock、entry 预装
-`runNetHost`），失败抛 `NetErrorOp`（`NetRefused/Timeout/Closed/AddrInUse/BadAddr/Io`），
-`runNetError n` 可局部收成 `Result`，`runNetResult` 把默认 net 行收成 `Eff [] (Result a)`
-（worker / 子计算用）；`netRecv` 的对端关闭是 `Nothing`（无值）。
-
-net 的阻塞操作有对应的超时变体：`netAcceptWithin` / `netRecvWithin` / `netSendWithin`
-返回 `NetStep a`（`StepOk` / `StepClosed` / `StepTimeout`），宿主侧用 `select` 实现。
-句柄失效（重复 close / 伪造句柄）也是 typed `NetBadHandle`（exit 1），不再是崩溃。
-
-剩余边界：没有异步/多连接/TLS（非目标）；超时只覆盖单次 accept/read/write，
-没有全局 deadline——见 gh#143。
 
 ### 8.8 可变数据：值句柄 + `MutOp` 标记
 

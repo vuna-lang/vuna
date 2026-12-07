@@ -60,7 +60,7 @@ Loader → Elab → Core ──Lowering──> IR ──Vuna.Target.Ocaml.{Decl,
 
 | 边界 | 规则 | 守护 |
 | --- | --- | --- |
-| 依赖方向 | `Vuna.Ir.*` 是独立包 `vuna-ir`，只依赖 `vuna-base` 与 `vunac-base`（位置 / 诊断 / 内建符号表）；跨包可见性由 `[export]` 管，包内没有 web 式层表。`packages/target-ocaml` 只吃 IR；上游的唯一消费者是 `Lowering.Program`（Core → IR）与 `Lowering.Checks`（Core 侧检查）。声明归属切分与分文件装配在 `Driver.SplitGen`（Driver 层，允许 import `Elab` 的声明表，但必须路由到 `Lowering.Program`、不得自己消费 `Core` / `Intrinsics`） | `checks.ir-boundary`（正向断言与 IR 形状） + `packages/ir/vuna.toml` 的 `[dependencies]` |
+| 依赖方向 | `Vuna.Ir.*` 是独立包 `vuna-ir`，只依赖 `vuna-base` 与 `vunac-base`（位置 / 诊断 / 内建符号表）；跨包可见性由 `[export]` 管，包内没有 `[layers]` 层表。`packages/target-ocaml` 只吃 IR；上游的唯一消费者是 `Lowering.Program`（Core → IR）与 `Lowering.Checks`（Core 侧检查）。声明归属切分与分文件装配在 `Driver.SplitGen`（Driver 层，允许 import `Elab` 的声明表，但必须路由到 `Lowering.Program`、不得自己消费 `Core` / `Intrinsics`） | `checks.ir-boundary`（正向断言与 IR 形状） + `packages/ir/vuna.toml` 的 `[dependencies]` |
 | 名字 | IR 节点里只有**源码名**与**闭合的运行时符号**（`IrRt` / `IrRtApp`；符号是 `Ir.Sym.IrRtSym`，节点里没有目标文本）；`v_` / `t_` / `C_` / `f_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 | 同上 + review |
 | 数据 | IR 只有确定性纯数据（`String` / `Int` / `Bool` / `List` / `Pair` / `Maybe` / `Span` 与闭合符号枚举 `IrRtSym`）：不含闭包、`HashMap`、`Value`、`Term` | `Vuna.Ir.Model` 的 import 面 |
 | 编码 | 跨进程边界只用 `Vuna.Ir.Codec`（`Vunac.Base.Encoding` 的规范字节文法）；`encode`/`decode` 必须往返（`packages/ir/test/Codec.vuna`） | `vuna test packages/ir` |
