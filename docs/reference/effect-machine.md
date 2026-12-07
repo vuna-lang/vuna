@@ -642,7 +642,10 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
   的 answer）。分支互斥，所以 `Get k -> k s` / `Put v k -> k ()` 这种多 clause 各自
   resume 一次也能走 direct；同一路径 resume 两次（多射）、续延从 lambda / thunk 逃逸、
   函数答案（answer 参数）仍回退。opH 是全局函数时，lowering 会克隆一份 clause 本体并在
-  调用点使用克隆，原函数保持原样。`bracket` / `finally` 的 cleanup 也走 direct：
+  调用点使用克隆，原函数保持原样。`handleConsole` / `handleReader` 这类只做转发的包装
+  层会先原地内联：安装点的 `opH` 从包装层参数（局部变量）恢复成调用点的全局函数或
+  内联 lambda，因此库 handler 也能走 direct；包装层本身不再可达，可达性重算会丢掉它。
+  `bracket` / `finally` 的 cleanup 也走 direct：
   `prim_cleanupPush/Pop` 维护当前 fiber 的 LIFO，`d_handle` 在弹帧后调用
   `cleanups_unwind` 执行 abort / 正常收尾留下的 release。展开调用点后仍残留 handler
   入口 / `prim_effectHandleId` / `prim_effectSelf` / Scoped，或 clause 不满足形状时
