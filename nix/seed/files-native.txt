@@ -55,6 +55,7 @@ Vuna/Compiler/Core/Conv.s
 Vuna/Compiler/Core/Eval.s
 Vuna/Compiler/Core/NatView.s
 Vuna/Compiler/Core/Term.s
+Vuna/Compiler/CoreSource.s
 Vuna/Compiler/Driver/Cache.s
 Vuna/Compiler/Driver/Compile.s
 Vuna/Compiler/Driver/Compile/BuildMeta.s
