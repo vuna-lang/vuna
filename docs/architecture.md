@@ -13,8 +13,8 @@ roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍�
 ## 仓库分层
 
 ```text
-packages/core/lib/Core.vuna   （包 core：语言内建层；源码在构建期生成到编译器内嵌的
-                                   Vunac.CoreSource，Loader 以 Builtin.builtinModuleSources 注入）
+packages/core/lib/Core.vuna   （包 core：语言内建层；精化产物内嵌在
+                                   Vunac.Builtin.CoreState，Loader 以已精化模块预置）
 packages/compiler-base/lib/Vunac/Base/   （独立包 vunac-base：IR 与编译器共用的最低层）
 ├─ Loc Check Diagnostic{,.Codec,.Render,.Dedupe} Encoding Hash Version Store CompilerObs Intrinsics RuntimeSym
 │               ErrorCatalog.vuna ErrorCatalog/{CatalogSupport,Internal,Codegen,Package,Resolve,Usage,Elab,Load,LexParse}

@@ -7,10 +7,11 @@
 包名 `vuna-base` 与模块命名空间 `Base.*` 是两回事（包名 ≠ 模块名）。
 
 语言内建层是独立的 `Core`（包 `core`，源码 `packages/core/lib/Core.vuna`）。
-构建期由 `nix/tools/gen-core-source.sh` 从该文件生成编译器内嵌的
-`packages/vunac/lib/Vunac/CoreSource.vuna`（生成物，入库并由 `checks.vuna-core-source` 校验与 `Core.vuna` 同步），Loader 通过
-`Builtin.builtinModuleSources` 注入 `("Core", coreSource)`——即使包依赖里带
-`core`，`Core` 仍以编译器内嵌源码为准。`vuna-base` 声明 `core` 依赖，
+编译器不再内嵌源码：构建期由 `vuna-dev builtin-artifact` 把该文件的**精化产物**
+（`ModuleState` 的规范编码 + docstring）生成为
+`packages/vunac/lib/Vunac/Builtin/CoreState.vuna`（入库，`checks.vuna-builtin-artifact`
+校验与 `Core.vuna` 同步），Loader 以已精化依赖模块的身份预置 `Core`（没有
+parse / resolve / elab），`Core` 的类型 / 类 / 实例直接来自产物。`vuna-base` 声明 `core` 依赖，
 `Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 等模块从 `Core` 重导出类型与
 核心 class。
 

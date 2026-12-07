@@ -1,4 +1,5 @@
 import Base
+
 -- 互递归尾调用：even / odd 交替，每层都是尾位置调用。
 -- 手写 OCaml 对照见 tco_mutual.ml（同算法）。
 even : Int -> Bool

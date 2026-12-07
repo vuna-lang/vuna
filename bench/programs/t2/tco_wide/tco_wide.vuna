@@ -1,4 +1,5 @@
 import Base
+
 -- 宽尾递归：9 个参数（3 个走栈）的尾位置自调用。
 -- 手写 OCaml 对照见 tco_wide.ml（同算法）。
 step : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int

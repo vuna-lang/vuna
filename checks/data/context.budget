@@ -10,9 +10,15 @@
 # 这样常规的文档/模块增长不触发复标定；压缩文档后仍按实测**下调**预算
 # （ratchet 只在下调方向约束）。
 
-coldstart_bytes 96698
-agents_lines 230
-arch_lines 354
-readme_lines 263
-max_ref_lines 1293
+# 文档类预算按当前实测 × 1.5 复标定（2026-12）：AGENTS 232 / architecture 346 /
+# README 236 行、冷启动 72401 字节。入口文档在当前体量仍属合理，给足常规增长余量。
+coldstart_bytes 108601
+agents_lines 348
+arch_lines 519
+readme_lines 354
+# 参考页上限不再上浮：单篇再涨到 ~1900 行已超出「一篇可通读」的合理区间，
+# 当前最大篇 testing.md 917 行；超过 1376 行应拆分而不是继续放宽。
+max_ref_lines 1376
+# 单模块上限保持：当前最大 target-native Module.vuna 4975 行已接近单点阅读上限，
+# 再涨到 ~9900 行不可接受；继续增长应拆分模块而不是扩预算。
 max_module_lines 6594

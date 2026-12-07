@@ -1,4 +1,5 @@
 import Base
+
 -- 启动地板：进程 + 运行时初始化（sidecar repeat 把单次启动放大到可测）。
 main : Int
 main = 42
