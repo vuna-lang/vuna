@@ -54,7 +54,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--targe
   --all                  等价于 --lib --app --tests；多个 scope flag 可叠加
   --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] (<file.vuna> | <package-dir>)
-  ${prog} pack [--release] [--no-compile] [--out DIR] [--package NAME] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
+  ${prog} pack [--release] [--no-compile] [--out DIR] [--package NAME] [--entry FILE] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
   --no-print             编译生成的程序不打印 main 结果（默认打印）
   --release              发布构建：拒绝 assert / todo 等调试专用构造
   --wasm-opt N           wasm 产物的 binaryen 优化级别（0–3，默认 3；0 = 不优化）
@@ -1586,15 +1586,15 @@ handleEntryCheckError ctx path o e =
 -- ---------------------------------------------------------------
 -- | CLI 辅助：buildArgs（参数/退出码约定见 tooling.md）。
 buildArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> CliOpts -> Eff r (Int, CliOpts)
-buildArgs prog args o = buildParse prog False Nothing Nothing Nothing args o
+buildArgs prog args o = buildParse prog False Nothing Nothing Nothing Nothing args o
 
-buildParse : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff r (Int, CliOpts)
-buildParse prog noCompile out dir pkg args o =
+buildParse : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff r (Int, CliOpts)
+buildParse prog noCompile out dir pkg entry args o =
   case args of
-    [] => buildRun noCompile (defaultDir dir) out pkg o
-    "--no-compile" :: rest => buildParse prog True out dir pkg rest o
-    "--explain" :: rest => buildParse prog noCompile out dir pkg rest (markExplain o)
-    "--release" :: rest => buildParse prog noCompile out dir pkg rest (markRelease o)
+    [] => buildRun noCompile (defaultDir dir) out pkg entry o
+    "--no-compile" :: rest => buildParse prog True out dir pkg entry rest o
+    "--explain" :: rest => buildParse prog noCompile out dir pkg entry rest (markExplain o)
+    "--release" :: rest => buildParse prog noCompile out dir pkg entry rest (markRelease o)
     "--wasm-opt" :: rest =>
       case rest of
         level :: more =>
@@ -1602,12 +1602,12 @@ buildParse prog noCompile out dir pkg args o =
             withOpts o (removedFlag prog level)
           else
             case parseWasmOptLevel level of
-              Just n => buildParse prog noCompile out dir pkg more (markWasmOpt n o)
+              Just n => buildParse prog noCompile out dir pkg entry more (markWasmOpt n o)
               Nothing => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     "--target" :: t :: rest =>
       if isKnownTarget t then
-        buildParse prog noCompile out dir pkg rest (markTarget t o)
+        buildParse prog noCompile out dir pkg entry rest (markTarget t o)
       else
         withOpts o (usageErr prog)
     "--out" :: rest =>
@@ -1617,7 +1617,17 @@ buildParse prog noCompile out dir pkg args o =
             withOpts o (removedFlag prog outDir)
           else
             case out of
-              Nothing => buildParse prog noCompile (Just outDir) dir pkg more o
+              Nothing => buildParse prog noCompile (Just outDir) dir pkg entry more o
+              Just _ => withOpts o (usageErr prog)
+        [] => withOpts o (usageErr prog)
+    "--entry" :: rest =>
+      case rest of
+        file :: more =>
+          if startsWith "-" file then
+            withOpts o (removedFlag prog file)
+          else
+            case entry of
+              Nothing => buildParse prog noCompile out dir pkg (Just file) more o
               Just _ => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     "--package" :: rest =>
@@ -1627,7 +1637,7 @@ buildParse prog noCompile out dir pkg args o =
             withOpts o (removedFlag prog name)
           else
             case pkg of
-              Nothing => buildParse prog noCompile out dir (Just name) more o
+              Nothing => buildParse prog noCompile out dir (Just name) entry more o
               Just _ => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     arg :: rest =>
@@ -1635,24 +1645,33 @@ buildParse prog noCompile out dir pkg args o =
         withOpts o (removedFlag prog arg)
       else
         case dir of
-          Nothing => buildParse prog noCompile out (Just arg) pkg rest o
+          Nothing => buildParse prog noCompile out (Just arg) pkg entry rest o
           Just _ => withOpts o (usageErr prog)
 
-buildRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> String -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
-buildRun noCompile dir outM pkgM o =
+-- | `--entry FILE`：默认入口是 `app/Main.vuna`；显式入口用于包内的备用入口。
+buildEntry : Maybe String -> Package -> String
+buildEntry (Just file) _ = file
+buildEntry Nothing pkg = packageEntry pkg
+
+buildRun : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> String -> Maybe String -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
+buildRun noCompile dir outM pkgM entryM o =
   do
     workspaceR <- loadWorkspace dir
     case workspaceR of
       ErrC e => printDiag o e
       OkC workspace =>
         do
-          libOnly <- isSingleLibraryPackage (workspaceAllPackages workspace)
+          -- 显式入口可以指向任何文件，不要求包有 `app/Main.vuna`。
+          libOnly <-
+            case entryM of
+              Just _ => pure False
+              Nothing => isSingleLibraryPackage (workspaceAllPackages workspace)
           if libOnly then
             withOpts o (printErr (libraryOnlyMessage (workspaceAllPackages workspace)))
           else
             case selectBuildTargets pkgM (workspaceAllPackages workspace) of
               ErrC e => printDiag o e
-              OkC targets => buildTargets noCompile (workspaceMultiOut workspace) outM targets 0 o
+              OkC targets => buildTargets noCompile (workspaceMultiOut workspace) outM entryM targets 0 o
 
 -- | 内部：`--out DIR` 的目录布局——workspace（含虚拟根）按 `DIR/<包名>` 分目录。
 workspaceMultiOut : Workspace -> Bool
@@ -1688,14 +1707,14 @@ findPackageByName name (pkg :: rest) =
   if packageName pkg == name then Just pkg else findPackageByName name rest
 
 -- | CLI 辅助：buildTargets（参数/退出码约定见 tooling.md）。
-buildTargets : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
-buildTargets noCompile multiOut outM [] code o = pure (code, o)
-buildTargets noCompile multiOut outM (pkg :: rest) code o =
+buildTargets : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Maybe String -> List Package -> Int -> CliOpts -> Eff r (Int, CliOpts)
+buildTargets noCompile multiOut outM entryM [] code o = pure (code, o)
+buildTargets noCompile multiOut outM entryM (pkg :: rest) code o =
   do
-    r <- buildOne noCompile multiOut outM pkg o
+    r <- buildOne noCompile multiOut outM entryM pkg o
     let
       next = if firstOf r > code then firstOf r else code
-    in buildTargets noCompile multiOut outM rest next (secondOf r)
+    in buildTargets noCompile multiOut outM entryM rest next (secondOf r)
 
 -- 单包：可执行包 build；库包只 check（workspace 构建单元覆盖所有成员）。
 -- | wasm 产物的 `build.sh`：`wasm-tools parse` 汇编；`optLevel > 0` 时再跑
@@ -1723,8 +1742,8 @@ buildOutDir _ Nothing pkg = "${packageDir pkg}/.output"
 
 -- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
 -- 时跑 build.sh 链接 / 汇编，再统一消费告警。
-buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildBackendOne ctx target noCompile multiOut outM pkg o =
+buildBackendOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildBackendOne ctx target entry noCompile multiOut outM pkg o =
   let
     name = packageName pkg
     isNative = target == "native"
@@ -1733,7 +1752,7 @@ buildBackendOne ctx target noCompile multiOut outM pkg o =
     writtenPath = if isNative then scriptPath else "${outDir}/main.wat"
     artifactPath = if isNative then "${outDir}/bin/${name}" else "${outDir}/main.wasm"
   in do
-    r <- compileBackend ctx target (packageEntry pkg) True outDir
+    r <- compileBackend ctx target entry True outDir
     case r of
       ErrC e => printDiag o e
       OkC p =>
@@ -1764,11 +1783,10 @@ buildBackendOne ctx target noCompile multiOut outM pkg o =
           if code == 0 then finishWarningsDir (secondOf p) o outDir 0 else pure (1, o)
 
 -- | OCaml 目标的 build：`--no-compile` 只 codegen；否则按 meta 判新后 codegen + 链接。
-buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildOcamlOne ctx noCompile multiOut outM pkg o =
+buildOcamlOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOcamlOne ctx entry noCompile multiOut outM pkg o =
   let
     name = packageName pkg
-    entry = packageEntry pkg
   in do
     exists <- fsFileExists entry
     if exists then
@@ -1810,26 +1828,37 @@ buildOcamlOne ctx noCompile multiOut outM pkg o =
               pure (0, o)
 
 -- | 单包 build 入口：`--explain` 先打印包结构，再按 `--target` 分发。
-buildOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildOne noCompile multiOut outM pkg o =
+buildOne : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOne noCompile multiOut outM entryM pkg o =
   if o.optExplain then
     do
       _ <- if isMachineFormat o.optDiagFormat then pure 0 else printExplainEff pkg
-      buildOneGo noCompile multiOut outM pkg o
+      buildOneGo noCompile multiOut outM entryM pkg o
   else
-    buildOneGo noCompile multiOut outM pkg o
+    buildOneGo noCompile multiOut outM entryM pkg o
 
-buildOneGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
-buildOneGo noCompile multiOut outM pkg o =
-  do
-    ctxR <- appContextEff o.optRelease pkg
-    case ctxR of
-      ErrC e => printDiag o e
-      OkC ctx =>
-        case o.optTarget of
-          "wasm" => buildBackendOne ctx "wasm" noCompile multiOut outM pkg o
-          "native" => buildBackendOne ctx "native" noCompile multiOut outM pkg o
-          _ => buildOcamlOne ctx noCompile multiOut outM pkg o
+buildOneGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff r (Int, CliOpts)
+buildOneGo noCompile multiOut outM entryM pkg o =
+  let
+    entry = buildEntry entryM pkg
+  in do
+    -- 显式入口写错必须报错，不能像库包那样静默 skip。
+    explicitOk <-
+      case entryM of
+        Nothing => pure True
+        Just _ => fsFileExists entry
+    if explicitOk then
+      do
+        ctxR <- appContextEff o.optRelease pkg
+        case ctxR of
+          ErrC e => printDiag o e
+          OkC ctx =>
+            case o.optTarget of
+              "wasm" => buildBackendOne ctx "wasm" entry noCompile multiOut outM pkg o
+              "native" => buildBackendOne ctx "native" entry noCompile multiOut outM pkg o
+              _ => buildOcamlOne ctx entry noCompile multiOut outM pkg o
+    else
+      withOpts o (printErr "no such entry file: ${entry}")
 
 -- | 入口构建/检查的 app 上下文（含 `[app-dependencies]` 与 release 旗标）。
 appContextEff : Member nFs FsOp r, Member nEnv EnvOp r => Bool -> Package -> Eff r (Check PackageContext)
