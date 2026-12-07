@@ -400,7 +400,7 @@ end:
 | 指令 | 语义 |
 | --- | --- |
 | `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根（当前 `test/`），注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_PKG_STATE` / `XDG_STATE_HOME` / `XDG_CACHE_HOME` |
-| `cli:` | 进程内执行产品命令：`check` / `compile` / `build` / `pack` / `fmt` / `lint` / `doc` / `search`；捕获 Console 与退出码，不 spawn `vuna`。行首可写 `KEY=VALUE` 覆盖环境（`TMPDIR` / `VUNA_BASE` / `VUNA_PKG_STATE` 已按 case 注入）；词法只支持空白分隔与成对引号，不支持管道 / 重定向 / glob / 命令替换 |
+| `cli:` | 进程内执行产品命令：`check` / `compile` / `build` / `pack` / `fmt` / `lint` / `doc` / `map search`；捕获 Console 与退出码，不 spawn `vuna`。行首可写 `KEY=VALUE` 覆盖环境（`TMPDIR` / `VUNA_BASE` / `VUNA_PKG_STATE` 已按 case 注入）；词法只支持空白分隔与成对引号，不支持管道 / 重定向 / glob / 命令替换 |
 | `read:` | 读文件内容作为该步输出（不执行命令）；文件缺失即失败 |
 | `exit:` | `0` / `nonzero` / 具体值；缺省断言 0 |
 | `out-contains:` | 合并输出必须包含该片段（可多条） |

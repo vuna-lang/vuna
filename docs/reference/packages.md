@@ -301,7 +301,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 | `vuna fmt [--check] [PATH]...` | 格式化 |
 | `vuna repl [FILE\|DIR\|MODULE]` | 交互式 REPL（自动签名、行编辑/Ctrl-R、颜色；`Eff r a` 表达式经 compile+运行） |
 | `vuna doc [--check] [--package NAME] [DIR [OUT]]` | 单文件交互 HTML API 文档（docstring；尊重 `[export]`） |
-| `vuna search [--type|--name|--doc] ... <query...>` | 名称 / docstring / 类型检索（Hoogle 式打分；`--json`） |
+| `vuna-dev map search [--type|--name|--doc] ... <query...>` | 名称 / docstring / 类型检索（Hoogle 式打分；`--json`） |
 | `vuna-dev map` / `vuna-dev map find` / `vuna-dev map impact` | 源码符号索引（parse 级、每次重建；定义、引用位置、建议测试） |
 | `vuna-dev api <Module.name>` | 某模块的签名面（含 docstring 与行号） |
 | `vuna deps fetch [--locked] [DIR]` | 取不可变源依赖到项目内 `.vuna/packages`；`--locked` 只校验不联网 |

@@ -1,6 +1,6 @@
 # API 文档与检索（docstring / HTML / search）
 
-本文覆盖 `vuna doc`（docstring → 单文件交互 HTML）与 `vuna search`（名称 / docstring /
+本文覆盖 `vuna doc`（docstring → 单文件交互 HTML）与 `vuna-dev map search`（名称 / docstring /
 类型检索），以及它们共用的索引与边界。LSP hover、错误码体系见
 [tooling.md](tooling.md)；对象库形态见 [cache.md](cache.md)。
 
@@ -87,12 +87,12 @@ vuna doc [--check] [--package NAME] [DIR [OUT]]
 
 搜索框是**客户端**检索：名称 / 全名 / 签名 / docstring 子串，附带包与 kind 过滤；
 `/` 聚焦、`Esc` 清空、结果点击跳锚点。它**不做类型匹配**：输入含 `->` / `=>` 时页面会
-提示改用 `vuna search --type`（类型检索的唯一实现仍在 CLI，避免在 JS 里重写合一器）。
+提示改用 `vuna-dev map search --type`（类型检索的唯一实现仍走索引，避免在 JS 里重写合一器）。
 
-## 3. `vuna search`
+## 3. `vuna-dev map search`
 
 ```console
-vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
+vuna-dev map search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 ```
 
 - 默认：查询含 `->` / `=>` 走类型检索，否则名称 + docstring 检索；三个模式 flag 互斥。
@@ -100,7 +100,7 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 - `--json` 输出 schema `vuna-search/1`：`query` / `mode` / `hits[]`（module、name、kind、
   signature、doc、line、score、match）。
 - 退出码：0 命中、1 无命中、2 用法 / 查询解析 / 非 workspace 错误。
-- 查询是位置参数拼接（类型查询可含空格），例如 `vuna search --type "a -> a"`。
+- 查询是位置参数拼接（类型查询可含空格），例如 `vuna-dev map search --type "a -> a"`。
 
 ### 3.1 名称 / docstring 打分
 
@@ -147,7 +147,7 @@ vuna search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
 
 ## 4. 索引 v3
 
-`vuna doc` 直接按源码构建 DocBook；`vuna search` / `vuna-dev api` / LSP 用索引。索引在进程内
+`vuna doc` 直接按源码构建 DocBook；`vuna-dev map search` / `vuna-dev api` / LSP 用索引。索引在进程内
 构建：`vuna-dev map` / `vuna-dev api` 每次调用重建（不落对象库），LSP 在会话内复用。扫描范围是
 workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git / url 依赖须先 `vuna deps fetch`
 物化，缺 `.complete` 时建索引报 `PKG_NotMaterialized`，不静默跳过。
@@ -186,7 +186,7 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 | `Vuna.Toolchain.Doc.Run` | 参数、包发现、`[export]`、`--check`、写出 |
 | `Vuna.Toolkit.TypeRender` | 类型打印单一真源（api / doc / search 共用） |
 | `Vuna.Toolchain.Search.Query` | 名称/doc/类型匹配纯函数 |
-| `Vuna.Toolchain.Search.Run` | `vuna search` 参数与输出 |
+| `Vuna.Toolchain.Search.Run` | `vuna-dev map search` 参数与输出 |
 | `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
 测试：`packages/cli/test/corpus/doc/check.sh`、`packages/cli/test/corpus/search/check.sh`、`packages/cli/test/corpus/index/check.sh`；

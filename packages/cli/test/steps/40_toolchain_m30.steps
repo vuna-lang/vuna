@@ -4,7 +4,7 @@ run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/cli/check.sh "$VUNA"
 exit: 0
 run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/index/check.sh "$VUNA_DEV"
 exit: 0
-run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/search/check.sh "$VUNA" "$VUNA_DEV"
+run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/search/check.sh "$VUNA_DEV"
 exit: 0
 run: mkdir -p "$TMPDIR/doc-m30"
 run: "$VUNA" doc $VUNA_SUITE_ROOT/packages/cli/test/corpus/doc/01_export "$TMPDIR/doc-m30/api.html"

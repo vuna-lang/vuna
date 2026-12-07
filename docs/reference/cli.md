@@ -73,7 +73,6 @@ vuna fmt [--check] [PATH]...
 vuna lint [--fix] [--format FORMAT] [PATH]...
 
 vuna doc [--check] [--package NAME] [DIR [OUT]]
-vuna search [--name|--type|--doc] <query>...
 
 vuna deps add <name>[@<version>] [DIR]
 vuna deps fetch [--locked] [DIR]
@@ -117,7 +116,7 @@ family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | --- | --- |
 | `--check` | 只报告不改盘（`fmt` / `doc`） |
 | `--fix` + `--dry-run` | 应用 / 预览自动修复（`lint`）；`check --fix` 只应用 warning 的 machine-applicable suggestion（当前：未使用 import） |
-| `--json` | 单行 JSON 输出（`lint --format json`、`search`、`errors`、`dev suite`、`dev obs summarize`） |
+| `--json` | 单行 JSON 输出（`lint --format json`、`map search`、`errors`、`dev suite`、`dev obs summarize`） |
 | `--format text\|json\|github\|sarif` | 诊断渲染格式（`lint`） |
 | `--jobs auto\|N` | 并行度（`test`；未给出时用 `[test].jobs`，`auto` 强制探测） |
 | `--timeout SECS` | 单个 case 预算的上限（`dev suite`；更紧的 family `timeout` 仍生效） |
@@ -152,7 +151,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 | 退出码 | 含义 | 典型来源 |
 | --- | --- | --- |
 | 0 | 成功 | 命令完成；`--check` 无差异；lint 无 finding；测试全过 |
-| 1 | 源码 / 诊断错误或查询未命中 | `check` / `build` / `pack` / `compile` 失败；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`search` 无命中；`map find` 无命中或多候选（多候选为 2） |
+| 1 | 源码 / 诊断错误或查询未命中 | `check` / `build` / `pack` / `compile` 失败；`fmt --check` 有需重排文件；`doc --check` 缺 docstring；`test` 有失败；`map search` 无命中；`map find` 无命中或多候选（多候选为 2） |
 | 2 | 用法 / 工具错误 | 未知命令或 flag、缺值、参数个数不对；输入路径不存在、不是 workspace、配置非法、未知子命令；`map find` 多候选 |
 | 70 | 内部编译器错误（ICE） | 不变量破坏 / fuel 耗尽，见 [diagnostics.md](diagnostics.md) |
 
@@ -162,7 +161,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 
 - stdout = 结果数据；stderr = 诊断与进度。诊断文本统一 `文件:行:列: [CODE] 消息`
   （Codegen 无位置时省略 `行:列:`），由 `Base.Diagnostic.Render` 渲染。
-- `--json` 是逐命令的稳定形状（`search` 的结果数组、`errors` 的条目对象、lint 的
+- `--json` 是逐命令的稳定形状（`map search` 的结果数组、`errors` 的条目对象、lint 的
   findings、`dev suite` 的汇总、`dev obs summarize` 的 summary）。不是「所有命令都有
   JSON」——`check` / `build` / `pack` / `run` 的机器接口是退出码与结构化诊断通道（见
   [diagnostics.md](diagnostics.md)）。

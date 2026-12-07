@@ -1,4 +1,4 @@
--- | `vuna search` 的门面：只重导出 [Vuna.Toolchain.Search.Run] 的 `runSearch`。
+-- | `vuna-dev map search` 的门面：只重导出 [Vuna.Toolchain.Search.Run] 的 `runSearch`。
 --
 -- 检索分两层：[Vuna.Toolchain.Search.Query] 是名称 / docstring / 类型的纯匹配函数，
 -- [Vuna.Toolchain.Search.Run] 负责参数解析、索引加载与文本 / JSON 输出。类型检索是 parse 级
