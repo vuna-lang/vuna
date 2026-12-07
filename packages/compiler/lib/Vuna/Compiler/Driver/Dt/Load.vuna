@@ -82,9 +82,14 @@ dtLoadParts ctx target =
     case projectR of
       ErrC e => pure (ErrC e)
       OkC project =>
-        do
+        let
+          -- 与接口预置路径同一口径：只保留入口 import 闭包里的模块。装载时注入的内建
+          -- 模块（及其 import 闭包）不一定被入口引用；不过滤会让全量路径把未引用的
+          -- 模块也精化进 codegen（冷/热产物因此不同）。
+          filtered = firstOf (filterProjectToImports (contextPackageName ctx) project)
+        in do
           _ <- obsMarkEff "vuna.resolve"
-          pure (resolveProjectWith (contextRelease ctx) project)
+          pure (resolveProjectWith (contextRelease ctx) filtered)
 
 -- 包内逐模块增量的加载/精化
 --
