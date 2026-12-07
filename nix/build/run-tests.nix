@@ -12,7 +12,6 @@
   vuna-cli,
   vunaExecPath,
   vunac-ocaml-seed,
-  vuna-web-cli,
   vuna-dev,
 }:
 let
@@ -34,7 +33,6 @@ pkgs.writeShellScriptBin "vuna-run-tests" ''
   export VUNA="${vuna-cli}/bin/vuna"
   export VUNA_DEV="${vuna-dev}/bin/vuna-dev"
   export VUNA_SEED="${vunac-ocaml-seed}/bin/vunac-seed"
-  export VUNA_WEB_CLI="${vuna-web-cli}/bin/vuna-web-cli"
   export VUNA_WASM_RUNNER="''${VUNA_WASM_RUNNER:-$repo/wasm-host/run.mjs}"
   export VUNA_EXEC_PATH="${vunaExecPath}"
   # suite 用**独立**包状态：`52_cache_framing` 会故意破坏接口对象，与开发缓存共用

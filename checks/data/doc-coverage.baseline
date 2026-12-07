@@ -21,7 +21,6 @@ fmt	32
 ir	668
 lint	69
 plugin-kit	1
-plugin-web	7
 repl	5
 target-native	1066
 target-ocaml	118
