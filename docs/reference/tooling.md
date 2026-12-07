@@ -9,7 +9,8 @@ flag 词汇、帮助与建议、退出码总表、`vuna-dev` 边界）见 [cli.m
 
 ## 0. 树内开发循环（改工具链 / 插件时）
 
-改 `packages/{cli,toolchain,dev,target-native,target-wasm}` 有两条循环：Nix 侧每个插件一个
+改 `packages/{cli,toolchain,dev,target-wasm}` 与编译器包 `packages/vunac`（含内建的 native 后端）
+有两条循环：Nix 侧每个插件一个
 派生，库包各自一个派生并接成 store 链；插件按 manifest 的直接依赖取库 store
 （`nix build .#vuna` 只重建改动的插件与安装拷贝）；树内
 `nix/tools/dev-loop.sh` 则不经 Nix，直接用宿主对象库。后者用当前工作树源码构建出的 stage 1
@@ -25,7 +26,7 @@ $ nix/tools/dev-loop.sh --all -- version
 $ eval "$(nix/tools/dev-loop.sh --print-env)"       # 进子 shell 手工反复跑
 ```
 
-- `-p/--pkg` 可重复；短名 `cli` / `toolchain` / `dev` / `native` / `wasm` / `compiler`。
+- `-p/--pkg` 可重复；短名 `cli` / `toolchain` / `dev` / `wasm` / `compiler`。
 - 包状态与包对象都在包/项目内（`<pkg>/.vuna`、`<项目根>/.vuna/packages`；`VUNA_PKG_STATE` 覆盖包状态）。依赖包按接口复用；`--no-build` 只组装环境。
 - 构建和执行固定用同一个 stage 1 编译器（路径缓存在 `.local/dev-loop/compiler`）；要试刚
   编出的工作树编译器，用 `--compiler packages/vunac/.output/bin/vunac`。
@@ -390,13 +391,19 @@ dedent，开引号后的首个换行由 lexer 丢弃、渲染时按需补回）�
 
 | 命令 | 行为 |
 |---|---|
-| `vuna-dev ir dump [--after raw|cps|machine|anf|anf2|ocaml|repr|repr-cps] [--only ir.<pass>]... [--out FILE] DIR` | 对包做检查 + lowering，输出确定性文本（默认 stdout）。`raw` = lowering 后；`cps` = 选择性 CPS；`machine` = handler/符号/trampoline 的机器化 lowering；`anf` / `anf2` = 对定义做 1 / 2 次 ANF（用于观察 ANF 的非幂等）；`ocaml` = OCaml 后端模型渲染后的类型声明与定义；`repr` / `repr-cps` = binder 槽与值位置的运行时 kind 分布（ptr / static / scalar / unknown，未知按来源细分；缺类型的 binder 按绑定点推断），`repr-cps` 走 native 实际输入的 CPS 之后形态。`--after native.<pass>` / `--after wasm.<pass>` 同样输出后端 pass 之后（native 16 步 / wasm 5 步）。
+| `vuna-dev ir dump [--after raw|cps|machine|anf|anf2|ocaml|repr|repr-cps] [--only ir.<pass>]... [--out FILE] DIR` | 对包做检查 + lowering，输出确定性文本（默认 stdout）。`raw` = lowering 后；`cps` = 选择性 CPS；`machine` = handler/符号/trampoline 的机器化 lowering；`anf` / `anf2` = 对定义做 1 / 2 次 ANF（用于观察 ANF 的非幂等）；`ocaml` = OCaml 后端模型渲染后的类型声明与定义；`repr` / `repr-cps` = binder 槽与值位置的运行时 kind 分布（ptr / static / scalar / unknown，未知按来源细分；缺类型的 binder 按绑定点推断），`repr-cps` 走 native 实际输入的 CPS 之后形态。`--after native.<pass>` / `--after wasm.<pass>` 同样输出后端 pass 之后（native 18 步 / wasm 5 步）；`native.*` / `repr` / `repr-cps` 由 `$VUNA_NATIVE_IR`（缺省按 PATH 找 `vuna-native-ir`）执行，其余模式仍在 `vuna-dev` 进程内。
 `--only <layer>.<pass>` 可重复：**不跳过任何 pass**，整条链照常跑，只打印点名步骤之后的文本；
 它是 dump 选择器、不是执行器（每步输入形状由前一步输出产生，「单跑某步」不在支持面，
 幂等边界见 [ir.md](ir.md)「pass 表与观测」）；与 `--after` 互斥。 |
 
 
 只用于 diff / 观测，不是稳定 ABI，也不写构建产物。
+
+`--after native.<pass>` / `repr` / `repr-cps` 由 `vuna-dev` 转发到调试入口
+`vuna-native-ir`（`packages/vunac/app/Debug/NativeIr.vuna` 用
+`vunac pack --entry … --target native` 构建）——native 后端已内建进编译器，这些视图不再
+跨包可见。`vuna-dev` 先读 `$VUNA_NATIVE_IR`，为空时按 `PATH` 找 `vuna-native-ir`；输出是
+入口的 stdout（不含 `main` 返回值的 `0` 行）。`--after` 的其它模式仍在 `vuna-dev` 进程内。
 
 ## 7. `vuna-dev macro`（宏调用表 / source map）
 

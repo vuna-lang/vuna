@@ -250,10 +250,10 @@ workspace members，**逐个包**执行（共享 `VUNA_PKG_STATE`，预热由调
 
 | owner | family 配置 | 内容 |
 | --- | --- | --- |
-| `compiler` | `packages/vunac/vuna.toml` `[test]` | 语言 / 精化 / DT / IR / 后端 + 后端机制 steps |
+| `compiler` | `packages/vunac/vuna.toml` `[test]` | 语言 / 精化 / DT / IR / 后端 + 后端机制 steps；native 运行时符号表 `test/Typed/RuntimeTable.vuna` |
 | `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Core` 公开面语义 |
 | `cli` | `packages/cli/vuna.toml` `[test]` | fmt / lint / fix / doc / 包管理 / store / LSP / REPL + 工具链 steps |
-| `target-native` / `target-wasm` | `packages/*/test/Typed/RuntimeTable.vuna` | 运行时符号表 ↔ `Ir.RuntimeContract` 契约：arity 一致 + 未实现符号的冻结清单 |
+| `target-wasm` | `packages/target-wasm/test/Typed/RuntimeTable.vuna` | wasm 运行时符号表 ↔ `Ir.RuntimeContract` 契约：arity 一致 + 未实现符号的冻结清单 |
 
 case id = `<owner>/<family>/<相对路径>`；`--only dt` / `--only compiler/` 都是子串匹配。
 fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。

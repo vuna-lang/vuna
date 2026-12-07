@@ -88,8 +88,9 @@ required check 的名字保持不变。`deep` / `suite` / `browser` 标签仍可
 PR 计划的增删只改 `checks/registry.toml` 的 `[plan]`；`vuna-dev checks validate` 校验 area 词表、
 引用与 fallback 的一致性。
 
-**改 native / IR 就走 native 门禁**：`area:codegen-native`（`packages/target-native`）与
-`area:ir` 的计划里带 `vuna-native-conformance-pr` 与 `vuna-tests-native`，PR 上就会跑
+**改 native / IR 就走 native 门禁**：`area:codegen-native`
+（`packages/vunac/app/Vuna/Target/Native/`）与 `area:ir` 的计划里带
+`vuna-native-conformance-pr` 与 `vuna-tests-native`，PR 上就会跑
 「逐成员 native 编译器 `check` + `pure_cross` 三端对拍」与 native 后端矩阵；`codegen-native`
 另带 `vuna-native-surface` / `-artifact` / `-codegen-growth` / `-codegen-budget`。
 native 窄档由 `checks plan --matrix` 放进 PR 的 matrix 并行，不和 growth / 静态检查串在汇总 job。
@@ -331,11 +332,11 @@ CI 里由 `ci.yml` 的 `native` job（定时 / 手动）构建 `vuna-native-conf
 
 | 包 | 产物 | 说明 |
 | --- | --- | --- |
-| `vunac-native` | `bin/vunac`（宿主 native） | 用 `vunac-ocaml-with-native` 编出；`build-id` = 编译器源码闭包身份，`cache-tag` = 二进制摘要 |
-| `vunac-native-with-native` | 上一行 + `bin/vuna-target-native` | 组装产物：`<exeDir>` 带 native 插件，可直接产 native；parity 的 wasm 侧由 runner 的 `VUNA_EXEC_PATH` 补 |
+| `vunac-native` | `bin/vunac`（宿主 native） | 用 `vunac-native-seed` 编出；`build-id` = 编译器源码闭包身份，`cache-tag` = 二进制摘要 |
+| `vunac-native-with-native` | 与 `vunac-native` 相同 | 宿主别名（native 后端已内建）；parity 的 wasm 侧由 runner 的 `VUNA_EXEC_PATH` 补 |
 
-编译器产物都不带 `base` / 其它后端：`nix 生态与自动化`按需依赖具体派生，`vuna` 只作为
-面向最终用户的完整捆绑包。
+编译器产物都不带 `base`；wasm 后端仍由 `vunac-ocaml-with-wasm` 组装，native 已内建。
+`vuna` 只作为面向最终用户的完整捆绑包。
 
 runner 是 `nix run .#backend-check -- --compiler native`，四个 scope：
 
@@ -410,15 +411,15 @@ nix run .#vuna-dev -- checks plan type:perf area:base      # 预览 PR 增量检
 nix develop                # 全量开发环境（工具链 + VUNA_BASE）；.#ocaml 只有 OCaml 工具链
 nix build .#vuna --out-link result-vuna      # 产品 CLI（完整捆绑包）
 nix build .#vunac-ocaml --out-link result-compiler       # 编译器（宿主 ocaml）
-nix build .#vunac-native-with-native --out-link result-native  # 编译器（宿主 native + native 插件）
+nix build .#vunac-native-with-native --out-link result-native  # 编译器（宿主 native；后端在进程内）
 nix build .#vunac-ocaml-seed --out-link result-seed # stage 0 种子编译器
 nix run .#vuna-run-tests -- --jobs auto      # suite（CLI + VUNA_EXEC_PATH 组合，不需要 vuna 捆绑包）
 ```
 
 自动化 / Nix 派生只依赖具体产物：库包、插件与开发 / 测试的 `VUNA_EXEC_PATH` 都用
 `vunac-ocaml-seed`（产品 bundle 也是），三处的 `build-id` / `cache-tag` 因此同源；
-`vunac-ocaml` / `-with-native` 只用于 `seed-selfhost`、seed rotation 与 native
-宿主编译器构建，native 自举用 `vunac-native-with-native`；`vuna` 只在用户安装时构建。
+`vunac-ocaml` / `vunac-native` 只用于 `seed-selfhost`、seed rotation 与 native
+宿主编译器构建（`-with-native` 是别名），native 自举用 `vunac-native-with-native`；`vuna` 只在用户安装时构建。
 开发/测试脚本用 CLI + `VUNA_EXEC_PATH`（见 `nix/build/packages.nix` 的 `automationPlugins`）。
 
 **`result*` 可能过期**：out-link 只是手工指到某次构建，源码 / seed 变了不会自动更新。需要
