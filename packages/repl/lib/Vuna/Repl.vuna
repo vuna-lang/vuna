@@ -1413,13 +1413,13 @@ evalIOWith st text sigText tyText =
 hasUnsolvedMeta : String -> Bool
 hasUnsolvedMeta tyText = contains "?" tyText
 
--- 动作类型文本里会出现跨模块 canonical 名（`Base.Effect.Core.Eff`、行标签
--- `Base.Effect.Console.ConsoleOp`、结果族 `Base.Data.Nat.Nat`），生成的入口文件必须补对应
+-- 动作类型文本里会出现跨模块 canonical 名（`Core.Eff`、行标签
+-- `Base.Effect.Console.ConsoleOp`、结果族 `Core.Nat`），生成的入口文件必须补对应
 -- `import` 才能解析限定名。
 ioEffectModules : List String
 ioEffectModules =
   [
-    "Base.Effect.Core",
+    "Core",
     "Base.Effect.CoreApi",
     "Base.Effect.Console",
     "Base.Effect.Fs",
@@ -1469,28 +1469,44 @@ findSigLine name (line :: rest) =
   else
     findSigLine name rest
 
--- `showTypeSig` 把 `Eff [] a` 渲染成 `((Base.Effect.Core.Eff Base.Effect.Core.Row.Nil) Int)`；
+-- `showTypeSig` 把 `Eff [] a` 渲染成 `((Core.Eff Core.Row.Nil) Int)`；
 -- 带行的动作同理，只是行参数是 `Named …` / 行拼接。
 -- | 顶层类型文本是否是 canonical 动作类型（`Eff <row> a`，行不必是 Nil）。
 isIOTypeText : String -> Bool
 isIOTypeText tyText =
   let
     t = trim tyText
-  in startsWith "((Base.Effect.Core.Eff " t || startsWith "(Base.Effect.Core.Eff " t
+  in startsWith "((Core.Eff " t || startsWith "(Core.Eff " t
 
 -- | 顶层类型文本是否是 **Nil 行** 的 canonical 动作类型（可直接回读成源码签名）。
 isNilRowIOTypeText : String -> Bool
 isNilRowIOTypeText tyText =
   let
     t = trim tyText
-  in startsWith "((Base.Effect.Core.Eff Base.Effect.Core.Row.Nil) " t
-    || startsWith "(Base.Effect.Core.Eff Base.Effect.Core.Row.Nil) " t
+  in startsWith "((Core.Eff Core.Row.Nil) " t || startsWith "(Core.Eff Core.Row.Nil) " t
 
 -- | 内部：动作结果类型是否可直接打印（`Int` / `String` / `Bool` / `Nat`）。
 -- 只看类型文本的结果位置后缀：行里出现的标签名不会以这些后缀结尾。
 printableSuffixes : List String
 printableSuffixes =
-  [") Int)", ") Int", ") String)", ") String", ") Bool)", ") Bool", ") Nat)", ") Nat"]
+  [
+    ") Int)",
+    ") Int",
+    ") String)",
+    ") String",
+    ") Bool)",
+    ") Bool",
+    ") Nat)",
+    ") Nat",
+    ") Core.Int)",
+    ") Core.Int",
+    ") Core.String)",
+    ") Core.String",
+    ") Core.Bool)",
+    ") Core.Bool",
+    ") Core.Nat)",
+    ") Core.Nat"
+  ]
 
 anySuffix : String -> List String -> Bool
 anySuffix _ [] = False

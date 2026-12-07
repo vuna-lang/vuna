@@ -30,7 +30,6 @@ TC_DebugConstructInRelease
 TC_DefParamsMustBeVars
 TC_DoUnsupported
 TC_EqRequiresEvidence
-TC_FfiTypeUnsupported
 TC_FunctionNoClauses
 TC_HoleNoExpectedType
 TC_IndexFuel
