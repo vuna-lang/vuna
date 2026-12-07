@@ -49,6 +49,7 @@ knownNeeds =
   [
     "vuna",
     "vuna-dev",
+    "builtin-artifact",
     "exec-path",
     "wasm-runner",
     "seed",
@@ -62,6 +63,7 @@ knownNeeds =
 export needEnvName : String -> String
 needEnvName "vuna" = "VUNA"
 needEnvName "vuna-dev" = "VUNA_DEV"
+needEnvName "builtin-artifact" = "VUNA_BUILTIN_ARTIFACT"
 needEnvName "exec-path" = "VUNA_EXEC_PATH"
 needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"
 needEnvName "seed" = "VUNA_SEED"

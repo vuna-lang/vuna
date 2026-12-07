@@ -307,7 +307,7 @@ needs = ["vuna", "exec-path"]
 script = "builtin-artifact.sh"
 tier = "fast"
 groups = ["pr", "deep"]
-needs = []
+needs = ["builtin-artifact"]
 
 [checks.vuna-single-pass]
 script = "vuna-single-pass.sh"

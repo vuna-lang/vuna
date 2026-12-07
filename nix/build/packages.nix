@@ -191,6 +191,27 @@ let
   # ocaml 宿主相等于「编译器 + ocaml 后端」：ocaml 后端在进程内，没有额外二进制。
   vunac-ocaml-with-ocaml = vunac-ocaml;
 
+  # Core 内建产物生成器：用**种子**编译器把 `packages/vunac/app/Debug/BuiltinArtifact.vuna`
+  # 编成独立二进制。二进制只装在 `$out/bin/vunac`，**不在 Nix 构建目录里运行**：
+  # 产物里的 iface 摘要与包根路径相关，必须在仓库根（`--pkg packages/core`）运行时才与
+  # 入库的 `CoreState.vuna` 一致。`checks.vuna-builtin-artifact` 在仓库根调用它。
+  vuna-builtin-artifact = mkStage {
+    name = "vuna-builtin-artifact-${version}";
+    description = "generate Vunac.Builtin.CoreState from packages/core";
+    mainProgram = "vunac";
+    build = ''
+      mkdir -p "$out/bin"
+      cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
+      chmod -R u+w .
+      export VUNA_ELAB_FULL=1
+      # 全新包状态：产物必须只由当前源码 + 当前编译器决定，不能吃上一次构建的接口缓存。
+      export VUNA_PKG_STATE="$TMPDIR/state"
+      mkdir -p "$VUNA_PKG_STATE"
+      ${vunac-ocaml-seed}/bin/vunac-seed pack --entry packages/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/vunac
+      cp "$TMPDIR/gen/bin/vunac" "$out/bin/vunac"
+    '';
+  };
+
   # 单个库包派生：用 seed 编译器先接上直接依赖的包状态，再对该包做一次 build
   # （Core 库：接口 + Core 对象），把完整包状态（接口 / 模块顺序 / 包身份）留在
   # `$out/store`。包状态按地址寻址，下游派生把它拷进自己的 `$TMPDIR` 就能直接复用；
@@ -849,6 +870,7 @@ in
     vuna-repl
     vuna-test
     vuna-dev
+    vuna-builtin-artifact
     vuna-target-native
     vuna-target-wasm
     vunac-ocaml-seed

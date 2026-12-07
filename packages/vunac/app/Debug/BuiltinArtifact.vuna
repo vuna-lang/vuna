@@ -1,10 +1,11 @@
--- | `vuna-dev builtin-artifact`：把 `packages/core` 的精化产物生成为 Vuna 模块。
+-- | `vunac` 的备用入口：把 `packages/core` 的精化产物生成为 Vuna 模块。
 --
 -- 产物是 `ModuleState` 的规范编码（`encModuleState`）：它随编译器二进制分发，冷启动时
 -- 直接解码成已精化的内建模块，不再 parse / resolve / elab `Core.vuna`。生成物与
 -- `packages/core/lib/Core.vuna` 的同步由 `checks.vuna-builtin-artifact` 校验。
-module Vuna.Dev.BuiltinArtifact where
-
+--
+-- 入口与 `Main` 分开：`vunac pack --entry app/Debug/BuiltinArtifact.vuna` 走同一条
+-- build.sh + 链接路径，但产出的二进制只服务这个生成器，不进 compiler 入口闭包/种子。
 import Base
 import Vunac.Base.Check
 import Vunac.Base.Encoding
@@ -17,13 +18,8 @@ import Vunac.Driver.Cache
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
-import Vuna.Toolkit.Cli.Args
 import Vunac.Frontend.DocComments
 import Vunac.Frontend.DocTypes
-import Vuna.Plugin.Args
-import Vuna.Dev.Commands as DevSpec
-import Vuna.Toolchain.Commands
-import Vuna.Toolchain.Err
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Console as EffConsole
@@ -31,21 +27,44 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.Clock as EffClock
+import Base.Effect.Tty as EffTty
 import Base.Effect.CoreApi as EffTypes
 
 -- | 内建模块在产物里的逻辑路径（不含磁盘路径）。
 coreLogicalPath : String
 coreLogicalPath = "@builtin/Core.vuna"
 
--- | `vuna-dev builtin-artifact [--pkg DIR] [--out FILE]`。
-export builtinArtifactArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => List String -> Eff r Int
-builtinArtifactArgs rest =
-  case parseCmdArgsIn DevSpec.commands ["builtin-artifact"] rest of
-    ErrC e => toolError (diagText e)
-    OkC parsed =>
-      case (flagValue parsed "pkg", flagValue parsed "out", parsed.positionals) of
-        (Just pkgDir, Just outFile, []) => runBuiltinArtifact pkgDir outFile
-        _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["builtin-artifact"]
+-- | `vunac builtin-artifact --pkg DIR --out FILE`：参数错误打印用法并返回 2。
+main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp] Int
+main =
+  do
+    args <- selfArgs
+    case parseArgs args of
+      Nothing =>
+        do
+          _ <- consolePrint "usage: vunac builtin-artifact --pkg DIR --out FILE\n"
+          pure 2
+      Just (pkgDir, outFile) => runBuiltinArtifact pkgDir outFile
+
+-- | 只认 `--pkg` / `--out`（各一次），不接受位置参数。
+parseArgs : List String -> Maybe (String, String)
+parseArgs args = parseArgsGo args Nothing Nothing
+
+parseArgsGo : List String -> Maybe String -> Maybe String -> Maybe (String, String)
+parseArgsGo [] pkg out =
+  case (pkg, out) of
+    (Just p, Just o) => Just (p, o)
+    _ => Nothing
+parseArgsGo ("--pkg" :: v :: rest) _ out = parseArgsGo rest (Just v) out
+parseArgsGo ("--out" :: v :: rest) pkg _ = parseArgsGo rest pkg (Just v)
+parseArgsGo (_ :: rest) pkg out = parseArgsGo rest pkg out
+
+-- | 工具错误：打印 `error: ...` 并返回 1。
+toolError : Member nConsole ConsoleOp r => String -> Eff r Int
+toolError msg =
+  do
+    _ <- consolePrint "error: ${msg}\n"
+    pure 1
 
 -- | 生成产物：精化 `pkgDir`，取 `Core` 模块状态，换成逻辑源信息 + docstring 后写模块。
 runBuiltinArtifact : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => String -> String -> Eff r Int
@@ -183,7 +202,7 @@ renderModule digest payload =
   "module Vunac.Builtin.CoreState where\n"
     ++ "\n"
     ++ "-- | 语言内建层 `Core` 的精化产物（构建期生成，不要手改）。\n"
-    ++ "-- 生成：`vuna-dev builtin-artifact --pkg packages/core --out packages/vunac/lib/Vunac/Builtin/CoreState.vuna`。\n"
+    ++ "-- 生成：`vunac builtin-artifact --pkg packages/core --out packages/vunac/lib/Vunac/Builtin/CoreState.vuna`。\n"
     ++ "export coreStateCodec : String\n"
     ++ "coreStateCodec = \"module-state 2\"\n"
     ++ "\n"

@@ -149,6 +149,7 @@ let
                 packages.vunac-ocaml-seed
                 packages.vuna-target-native
                 packages.vuna-target-wasm
+                packages.vuna-builtin-artifact
               ]
               ++ extraPackages;
             shellHook = ''
@@ -156,6 +157,7 @@ let
               export VUNA_REPO_ROOT="$root"
               export VUNA="${automation.cli}/bin/vuna"
               export VUNA_DEV="${automation.dev}/bin/vuna-dev"
+              export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
               export VUNA_EXEC_PATH="${automation.execPath}"
               export VUNA_SEED="${packages.vunac-ocaml-seed}/bin/vunac-seed"
               export VUNA_TARGET_NATIVE="${packages.vuna-target-native}/bin"
