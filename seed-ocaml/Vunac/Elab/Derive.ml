@@ -24,24 +24,24 @@ let rec v_anyClassHasMethod = (fun (mc0 : Frontend_dAst.t_Decl Core.t_List) (mc1
 # 67 "Vunac/Elab/Derive.vuna"
 let v_classMethodOf = (fun (decls : Frontend_dAst.t_Decl Core.t_List) (classShort : string) (symbolName : string) (identName : string) -> (if (((v_anyClassHasMethod decls) classShort) symbolName) then symbolName else (if (((v_anyClassHasMethod decls) classShort) identName) then identName else symbolName)))
 
-# 115 "Vunac/Elab/Derive.vuna"
+# 114 "Vunac/Elab/Derive.vuna"
 let v_recordCtorOf = (fun (dname : string) (params : string Core.t_List) (fields : Frontend_dAst.t_Field Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> (let s = (Frontend_dAst.v_nodeRefSpan sp) in { Frontend_dAst.f_Ctor_ctorName = dname; Frontend_dAst.f_Ctor_ctorType = (((Elab_dRecords.v_recordArrowType fields) (((Elab_dRecords.v_recordRetType dname) params) s)) s); Frontend_dAst.f_Ctor_ctorArity = (B_dData_dList.v_length fields); Frontend_dAst.f_Ctor_ctorRef = sp }))
 
-# 157 "Vunac/Elab/Derive.vuna"
+# 156 "Vunac/Elab/Derive.vuna"
 let rec v_exprMentionsName = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Expr) -> (match mc1 with
   | Frontend_dAst.C_Expr_EPi (dtb__7, dtb__8, dtb__9, dtb__10, dtb__11, dtb__12) -> (if ((v_exprMentionsName mc0) dtb__10) then true else ((v_exprMentionsName mc0) dtb__11))
   | Frontend_dAst.C_Expr_EApp (dtb__13, dtb__14, dtb__15) -> (if ((v_exprMentionsName mc0) dtb__13) then true else ((v_anyExprMentions mc0) dtb__14))
   | Frontend_dAst.C_Expr_EVar (dtb__16, dtb__17) -> (dtb__16 = mc0)
   | _ -> false
 ))
-# 163 "Vunac/Elab/Derive.vuna"
+# 162 "Vunac/Elab/Derive.vuna"
 and v_anyExprMentions = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Expr Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__18, dtb__19) -> (if ((v_exprMentionsName mc0) dtb__18) then true else ((v_anyExprMentions mc0) dtb__19))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 153 "Vunac/Elab/Derive.vuna"
+# 152 "Vunac/Elab/Derive.vuna"
 let rec v_anyCtorMentions = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__20, dtb__21) -> (match dtb__20 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__22; Frontend_dAst.f_Ctor_ctorType = dtb__23; Frontend_dAst.f_Ctor_ctorArity = dtb__24; Frontend_dAst.f_Ctor_ctorRef = dtb__25 } -> (if ((v_exprMentionsName mc0) dtb__23) then true else ((v_anyCtorMentions mc0) dtb__21))
@@ -51,17 +51,17 @@ let rec v_anyCtorMentions = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 145 "Vunac/Elab/Derive.vuna"
+# 144 "Vunac/Elab/Derive.vuna"
 let[@tail_mod_cons] rec v_deriveCtxParams = (fun (mc0 : string Core.t_List) (mc1 : Frontend_dAst.t_Ctor Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__26, dtb__27) -> (if ((v_anyCtorMentions dtb__26) mc1) then (Core.C_List__x58__x58_ (dtb__26, ((v_deriveCtxParams dtb__27) mc1))) else ((v_deriveCtxParams dtb__27) mc1))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 264 "Vunac/Elab/Derive.vuna"
+# 263 "Vunac/Elab/Derive.vuna"
 let v_enumErr = (fun (tn : string) (sp : Frontend_dAst.t_NodeRef) -> (((Base_dErrorCatalog_dElab.v_tcErr1 (Frontend_dAst.v_nodeRefSpan sp)) (Base_dErrorCatalog_dElab.C_TcError_DeriveNotEnumerable ((v_classShortName tn)))) (v_classShortName tn)))
 
-# 268 "Vunac/Elab/Derive.vuna"
+# 267 "Vunac/Elab/Derive.vuna"
 let rec v_anyCtorNonNullary = (fun (mc0 : Frontend_dAst.t_Ctor Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__28, dtb__29) -> (match dtb__28 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__30; Frontend_dAst.f_Ctor_ctorType = dtb__31; Frontend_dAst.f_Ctor_ctorArity = dtb__32; Frontend_dAst.f_Ctor_ctorRef = dtb__33 } -> (if (dtb__32 > 0) then true else (v_anyCtorNonNullary dtb__29))
@@ -71,7 +71,7 @@ let rec v_anyCtorNonNullary = (fun (mc0 : Frontend_dAst.t_Ctor Core.t_List) -> (
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 274 "Vunac/Elab/Derive.vuna"
+# 273 "Vunac/Elab/Derive.vuna"
 let rec v_ctorEnumList = (fun (mc0 : Frontend_dAst.t_Ctor Core.t_List) (mc1 : Frontend_dAst.t_NodeRef) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__34, dtb__35) -> (match dtb__34 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__36; Frontend_dAst.f_Ctor_ctorType = dtb__37; Frontend_dAst.f_Ctor_ctorArity = dtb__38; Frontend_dAst.f_Ctor_ctorRef = dtb__39 } -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ((Frontend_dReserved.v_reservedText Frontend_dReserved.C_Reserved_RsListCons), mc1)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar (dtb__36, mc1)), (Core.C_List__x58__x58_ (((v_ctorEnumList dtb__35) mc1), Core.C_List_Nil)))), mc1))
@@ -81,14 +81,14 @@ let rec v_ctorEnumList = (fun (mc0 : Frontend_dAst.t_Ctor Core.t_List) (mc1 : Fr
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 256 "Vunac/Elab/Derive.vuna"
+# 255 "Vunac/Elab/Derive.vuna"
 let v_deriveEnumerate = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 : Frontend_dAst.t_Ctor Core.t_List) (mc3 : Frontend_dAst.t_Expr) (mc4 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__40, dtb__41) -> ((v_enumErr mc0) mc4)
   | Core.C_List_Nil -> (if (v_anyCtorNonNullary mc2) then ((v_enumErr mc0) mc4) else (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (Core.C_List_Nil, mc3, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun ("allValues", Core.C_List_Nil, ((v_ctorEnumList mc2) mc4), mc4)), Core.C_List_Nil)), mc4)))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 280 "Vunac/Elab/Derive.vuna"
+# 279 "Vunac/Elab/Derive.vuna"
 let[@tail_mod_cons] rec v_deriveFieldTypes = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EPi (dtb__42, dtb__43, dtb__44, dtb__45, dtb__46, dtb__47) -> (Core.C_List__x58__x58_ (dtb__45, (v_deriveFieldTypes dtb__46)))
   | Frontend_dAst.C_Expr_EApp (dtb__48, dtb__49, dtb__50) -> (match dtb__48 with
@@ -107,7 +107,7 @@ let[@tail_mod_cons] rec v_deriveFieldTypes = (fun (mc0 : Frontend_dAst.t_Expr) -
   | _ -> Core.C_List_Nil
 ))
 
-# 286 "Vunac/Elab/Derive.vuna"
+# 285 "Vunac/Elab/Derive.vuna"
 let v_deriveFieldTypeName = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__57, dtb__58, dtb__59) -> (match dtb__57 with
   | Frontend_dAst.C_Expr_EVar (dtb__60, dtb__61) -> dtb__60
@@ -117,7 +117,7 @@ let v_deriveFieldTypeName = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> "?"
 ))
 
-# 239 "Vunac/Elab/Derive.vuna"
+# 238 "Vunac/Elab/Derive.vuna"
 let v_deriveWrapperCtor = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 : Frontend_dAst.t_Ctor) (mc4 : Frontend_dAst.t_Expr) (mc5 : Frontend_dAst.t_NodeRef) -> (match mc3 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__64; Frontend_dAst.f_Ctor_ctorType = dtb__65; Frontend_dAst.f_Ctor_ctorArity = dtb__66; Frontend_dAst.f_Ctor_ctorRef = dtb__67 } -> (if (dtb__66 = 1) then (match (v_deriveFieldTypes dtb__65) with
   | Core.C_List__x58__x58_ (dtb__68, dtb__69) -> (match dtb__69 with
@@ -130,7 +130,7 @@ let v_deriveWrapperCtor = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 229 "Vunac/Elab/Derive.vuna"
+# 228 "Vunac/Elab/Derive.vuna"
 let v_deriveWrapper = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 : Frontend_dAst.t_Ctor Core.t_List) (mc4 : Frontend_dAst.t_Expr) (mc5 : Frontend_dAst.t_NodeRef) -> (match mc3 with
   | Core.C_List__x58__x58_ (dtb__70, dtb__71) -> (match dtb__71 with
   | Core.C_List_Nil -> ((((((v_deriveWrapperCtor mc0) mc1) mc2) dtb__70) mc4) mc5)
@@ -140,19 +140,19 @@ let v_deriveWrapper = (fun (mc0 : string) (mc1 : string) (mc2 : string) (mc3 : F
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 296 "Vunac/Elab/Derive.vuna"
+# 295 "Vunac/Elab/Derive.vuna"
 let v_applyTypeParams = (fun (mc0 : Frontend_dAst.t_Expr) (mc1 : string Core.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List_Nil -> mc0
   | _ -> (Frontend_dAst.C_Expr_EApp (mc0, ((B_dData_dList.v_map (fun (p : string) -> (Frontend_dAst.C_Expr_EVar (p, mc2)))) mc1), mc2))
 ))
 
-# 292 "Vunac/Elab/Derive.vuna"
+# 291 "Vunac/Elab/Derive.vuna"
 let v_instHead = (fun (tn : string) (dname : string) (params : string Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (tn, sp)), (Core.C_List__x58__x58_ ((((v_applyTypeParams (Frontend_dAst.C_Expr_EVar (dname, sp))) params) sp), Core.C_List_Nil)), sp)))
 
-# 332 "Vunac/Elab/Derive.vuna"
+# 331 "Vunac/Elab/Derive.vuna"
 let v_showOne = (fun (proj : string) (v : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (proj, sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar (v, sp)), Core.C_List_Nil)), sp)))
 
-# 321 "Vunac/Elab/Derive.vuna"
+# 320 "Vunac/Elab/Derive.vuna"
 let rec v_showFields = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__72, dtb__73) -> (match dtb__73 with
   | Core.C_List_Nil -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ("++", mc2)), (Core.C_List__x58__x58_ ((((v_showOne mc0) dtb__72) mc2), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr (")", mc2)), Core.C_List_Nil)))), mc2))
@@ -162,13 +162,13 @@ let rec v_showFields = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 : Fro
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 316 "Vunac/Elab/Derive.vuna"
+# 315 "Vunac/Elab/Derive.vuna"
 let v_showCtor = (fun (mc0 : string) (mc1 : string) (mc2 : string Core.t_List) (mc3 : Frontend_dAst.t_NodeRef) -> (match mc2 with
   | Core.C_List_Nil -> (Frontend_dAst.C_Expr_EStr ((Frontend_dAst.v_ctorShortName mc1), mc3))
   | _ -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ("++", mc3)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr ((String.concat "" ["("; (Frontend_dAst.v_ctorShortName mc1); " "]), mc3)), (Core.C_List__x58__x58_ ((((v_showFields mc0) mc2) mc3), Core.C_List_Nil)))), mc3))
 ))
 
-# 352 "Vunac/Elab/Derive.vuna"
+# 351 "Vunac/Elab/Derive.vuna"
 let rec v_tupleShowElems = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__74, dtb__75) -> (match dtb__75 with
   | Core.C_List_Nil -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ("++", mc2)), (Core.C_List__x58__x58_ ((((v_showOne mc0) dtb__74) mc2), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr (")", mc2)), Core.C_List_Nil)))), mc2))
@@ -178,29 +178,29 @@ let rec v_tupleShowElems = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 :
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 348 "Vunac/Elab/Derive.vuna"
+# 347 "Vunac/Elab/Derive.vuna"
 let v_tupleShowFields = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List_Nil -> (Frontend_dAst.C_Expr_EStr ("()", mc2))
   | _ -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ("++", mc2)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EStr ("(", mc2)), (Core.C_List__x58__x58_ ((((v_tupleShowElems mc0) mc1) mc2), Core.C_List_Nil)))), mc2))
 ))
 
-# 382 "Vunac/Elab/Derive.vuna"
+# 381 "Vunac/Elab/Derive.vuna"
 let rec v_hashFields = (fun (mc0 : string) (mc1 : string) (mc2 : string Core.t_List) (mc3 : Frontend_dAst.t_Expr) (mc4 : Frontend_dAst.t_NodeRef) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__76, dtb__77) -> (((((v_hashFields mc0) mc1) dtb__77) (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (mc1, mc4)), (Core.C_List__x58__x58_ (mc3, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (mc0, mc4)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar (dtb__76, mc4)), Core.C_List_Nil)), mc4)), Core.C_List_Nil)))), mc4))) mc4)
   | Core.C_List_Nil -> mc3
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 496 "Vunac/Elab/Derive.vuna"
+# 495 "Vunac/Elab/Derive.vuna"
 let[@tail_mod_cons] rec v_varNamesAtGo = (fun (remaining : int) (prefix : string) (n : int) -> (if (remaining <= 0) then Core.C_List_Nil else (Core.C_List__x58__x58_ ((prefix ^ (string_of_int (n - remaining))), (((v_varNamesAtGo (remaining - 1)) prefix) n)))))
 
-# 493 "Vunac/Elab/Derive.vuna"
+# 492 "Vunac/Elab/Derive.vuna"
 let v_varNamesAt = (fun (prefix : string) (i : int) (n : int) -> (((v_varNamesAtGo (n - i)) prefix) n))
 
-# 490 "Vunac/Elab/Derive.vuna"
+# 489 "Vunac/Elab/Derive.vuna"
 let v_varNames = (fun (prefix : string) (n : int) -> (((v_varNamesAt prefix) 0) n))
 
-# 306 "Vunac/Elab/Derive.vuna"
+# 305 "Vunac/Elab/Derive.vuna"
 let rec v_showAlts = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__78, dtb__79) -> (match dtb__78 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__80; Frontend_dAst.f_Ctor_ctorType = dtb__81; Frontend_dAst.f_Ctor_ctorArity = dtb__82; Frontend_dAst.f_Ctor_ctorRef = dtb__83 } -> (let vs = ((v_varNames "fa") dtb__82) in (let pat = (Frontend_dAst.C_Pat_PCon (dtb__80, ((B_dData_dList.v_map (fun (v : string) -> (Frontend_dAst.C_Pat_PVar (v, mc2)))) vs), mc2)) in (Core.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = pat; Frontend_dAst.f_Alt_altBody = ((((v_showCtor mc0) dtb__80) vs) mc2); Frontend_dAst.f_Alt_altRef = mc2 }, (((v_showAlts mc0) dtb__79) mc2)))))
@@ -210,10 +210,10 @@ let rec v_showAlts = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core.t_List
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 303 "Vunac/Elab/Derive.vuna"
+# 302 "Vunac/Elab/Derive.vuna"
 let v_showBody = (fun (proj : string) (ctors : Frontend_dAst.t_Ctor Core.t_List) (scrut : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar (scrut, sp)), (((v_showAlts proj) ctors) sp), sp)))
 
-# 340 "Vunac/Elab/Derive.vuna"
+# 339 "Vunac/Elab/Derive.vuna"
 let v_tupleShowAlts = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__84, dtb__85) -> (match dtb__84 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__86; Frontend_dAst.f_Ctor_ctorType = dtb__87; Frontend_dAst.f_Ctor_ctorArity = dtb__88; Frontend_dAst.f_Ctor_ctorRef = dtb__89 } -> (let vs = ((v_varNames "fa") dtb__88) in (let pat = (Frontend_dAst.C_Pat_PCon (dtb__86, ((B_dData_dList.v_map (fun (v : string) -> (Frontend_dAst.C_Pat_PVar (v, mc2)))) vs), mc2)) in (Core.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = pat; Frontend_dAst.f_Alt_altBody = (((v_tupleShowFields mc0) vs) mc2); Frontend_dAst.f_Alt_altRef = mc2 }, Core.C_List_Nil))))
@@ -223,10 +223,10 @@ let v_tupleShowAlts = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core.t_Lis
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 337 "Vunac/Elab/Derive.vuna"
+# 336 "Vunac/Elab/Derive.vuna"
 let v_tupleShowBody = (fun (proj : string) (ctors : Frontend_dAst.t_Ctor Core.t_List) (scrut : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar (scrut, sp)), (((v_tupleShowAlts proj) ctors) sp), sp)))
 
-# 372 "Vunac/Elab/Derive.vuna"
+# 371 "Vunac/Elab/Derive.vuna"
 let rec v_hashAlts = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dAst.t_Ctor Core.t_List) (mc3 : int) (mc4 : Frontend_dAst.t_NodeRef) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__90, dtb__91) -> (match dtb__90 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__92; Frontend_dAst.f_Ctor_ctorType = dtb__93; Frontend_dAst.f_Ctor_ctorArity = dtb__94; Frontend_dAst.f_Ctor_ctorRef = dtb__95 } -> (let vs = ((v_varNames "fa") dtb__94) in (let pat = (Frontend_dAst.C_Pat_PCon (dtb__92, ((B_dData_dList.v_map (fun (v : string) -> (Frontend_dAst.C_Pat_PVar (v, mc4)))) vs), mc4)) in (let body = (((((v_hashFields mc0) mc1) vs) (Frontend_dAst.C_Expr_EInt (mc3, mc4))) mc4) in (Core.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = pat; Frontend_dAst.f_Alt_altBody = body; Frontend_dAst.f_Alt_altRef = mc4 }, (((((v_hashAlts mc0) mc1) dtb__91) (mc3 + 1)) mc4))))))
@@ -236,22 +236,22 @@ let rec v_hashAlts = (fun (mc0 : string) (mc1 : string) (mc2 : Frontend_dAst.t_C
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 367 "Vunac/Elab/Derive.vuna"
+# 366 "Vunac/Elab/Derive.vuna"
 let v_hashBody = (fun (proj : string) (combineProj : string) (ctors : Frontend_dAst.t_Ctor Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("sx", sp)), (((((v_hashAlts proj) combineProj) ctors) 0) sp), sp)))
 
-# 504 "Vunac/Elab/Derive.vuna"
+# 503 "Vunac/Elab/Derive.vuna"
 let v_gtBody = (fun (ltProj : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (ltProj, sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sy", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sx", sp)), Core.C_List_Nil)))), sp)))
 
-# 507 "Vunac/Elab/Derive.vuna"
+# 506 "Vunac/Elab/Derive.vuna"
 let v_geBody = (fun (leProj : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (leProj, sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sy", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sx", sp)), Core.C_List_Nil)))), sp)))
 
-# 516 "Vunac/Elab/Derive.vuna"
+# 515 "Vunac/Elab/Derive.vuna"
 let v_boolTrue = (fun (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_boolTrueCtor, sp)))
 
-# 519 "Vunac/Elab/Derive.vuna"
+# 518 "Vunac/Elab/Derive.vuna"
 let v_boolFalse = (fun (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_boolFalseCtor, sp)))
 
-# 418 "Vunac/Elab/Derive.vuna"
+# 417 "Vunac/Elab/Derive.vuna"
 let rec v_conjFields = (fun (mc0 : string Core.t_List) (mc1 : string Core.t_List) (mc2 : Frontend_dAst.t_NodeRef) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__96, dtb__97) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__98, dtb__99) -> (match dtb__97 with
@@ -264,22 +264,22 @@ let rec v_conjFields = (fun (mc0 : string Core.t_List) (mc1 : string Core.t_List
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 407 "Vunac/Elab/Derive.vuna"
+# 406 "Vunac/Elab/Derive.vuna"
 let v_eqInner = (fun (cn : string) (ar : int) (sp : Frontend_dAst.t_NodeRef) -> (Core.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (Frontend_dAst.C_Pat_PCon (cn, ((B_dData_dList.v_map (fun (v : string) -> (Frontend_dAst.C_Pat_PVar (v, sp)))) ((v_varNames "fb") ar)), sp)); Frontend_dAst.f_Alt_altBody = (((v_conjFields ((v_varNames "fa") ar)) ((v_varNames "fb") ar)) sp); Frontend_dAst.f_Alt_altRef = sp }, (Core.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = (Frontend_dAst.C_Pat_PWild (sp)); Frontend_dAst.f_Alt_altBody = (v_boolFalse sp); Frontend_dAst.f_Alt_altRef = sp }, Core.C_List_Nil)))))
 
-# 399 "Vunac/Elab/Derive.vuna"
+# 398 "Vunac/Elab/Derive.vuna"
 let v_eqAlt = (fun (mc0 : Frontend_dAst.t_Ctor) (mc1 : Frontend_dAst.t_NodeRef) -> (match mc0 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__100; Frontend_dAst.f_Ctor_ctorType = dtb__101; Frontend_dAst.f_Ctor_ctorArity = dtb__102; Frontend_dAst.f_Ctor_ctorRef = dtb__103 } -> (let vs = ((v_varNames "fa") dtb__102) in (let pat = (Frontend_dAst.C_Pat_PCon (dtb__100, ((B_dData_dList.v_map (fun (v : string) -> (Frontend_dAst.C_Pat_PVar (v, mc1)))) vs), mc1)) in (let body = (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("sy", mc1)), (((v_eqInner dtb__100) dtb__102) mc1), mc1)) in { Frontend_dAst.f_Alt_altPat = pat; Frontend_dAst.f_Alt_altBody = body; Frontend_dAst.f_Alt_altRef = mc1 })))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 396 "Vunac/Elab/Derive.vuna"
+# 395 "Vunac/Elab/Derive.vuna"
 let v_eqBody = (fun (ctors : Frontend_dAst.t_Ctor Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("sx", sp)), ((B_dData_dList.v_map (fun (c : Frontend_dAst.t_Ctor) -> ((v_eqAlt c) sp))) ctors), sp)))
 
-# 431 "Vunac/Elab/Derive.vuna"
+# 430 "Vunac/Elab/Derive.vuna"
 let v_neqBody = (fun (eqProj : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EIf ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (eqProj, sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sy", sp)), Core.C_List_Nil)))), sp)), (v_boolFalse sp), (v_boolTrue sp), sp)))
 
-# 468 "Vunac/Elab/Derive.vuna"
+# 467 "Vunac/Elab/Derive.vuna"
 let rec v_ltFields = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 : string Core.t_List) (mc3 : Frontend_dAst.t_NodeRef) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__104, dtb__105) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__106, dtb__107) -> (match dtb__105 with
@@ -292,7 +292,7 @@ let rec v_ltFields = (fun (mc0 : string) (mc1 : string Core.t_List) (mc2 : strin
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 454 "Vunac/Elab/Derive.vuna"
+# 453 "Vunac/Elab/Derive.vuna"
 let rec v_ordInnerGo = (fun (mc0 : string) (mc1 : int) (mc2 : int) (mc3 : Frontend_dAst.t_Ctor Core.t_List) (mc4 : int) (mc5 : Frontend_dAst.t_NodeRef) -> (match mc3 with
   | Core.C_List__x58__x58_ (dtb__108, dtb__109) -> (match dtb__108 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__110; Frontend_dAst.f_Ctor_ctorType = dtb__111; Frontend_dAst.f_Ctor_ctorArity = dtb__112; Frontend_dAst.f_Ctor_ctorRef = dtb__113 } -> (let gs = ((v_varNames "fb") dtb__112) in (let pat = (Frontend_dAst.C_Pat_PCon (dtb__110, ((B_dData_dList.v_map (fun (v : string) -> (Frontend_dAst.C_Pat_PVar (v, mc5)))) gs), mc5)) in (let body = (if (mc4 = mc1) then ((((v_ltFields mc0) ((v_varNames "fa") mc2)) gs) mc5) else (if (mc4 < mc1) then (v_boolFalse mc5) else (v_boolTrue mc5))) in (Core.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = pat; Frontend_dAst.f_Alt_altBody = body; Frontend_dAst.f_Alt_altRef = mc5 }, ((((((v_ordInnerGo mc0) mc1) mc2) dtb__109) (mc4 + 1)) mc5))))))
@@ -302,10 +302,10 @@ let rec v_ordInnerGo = (fun (mc0 : string) (mc1 : int) (mc2 : int) (mc3 : Fronte
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 451 "Vunac/Elab/Derive.vuna"
+# 450 "Vunac/Elab/Derive.vuna"
 let v_ordInner = (fun (leProj : string) (i : int) (ar : int) (all : Frontend_dAst.t_Ctor Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> ((((((v_ordInnerGo leProj) i) ar) all) 0) sp))
 
-# 441 "Vunac/Elab/Derive.vuna"
+# 440 "Vunac/Elab/Derive.vuna"
 let rec v_ordAlts = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core.t_List) (mc2 : Frontend_dAst.t_Ctor Core.t_List) (mc3 : int) (mc4 : Frontend_dAst.t_NodeRef) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__114, dtb__115) -> (match dtb__114 with
   | { Frontend_dAst.f_Ctor_ctorName = dtb__116; Frontend_dAst.f_Ctor_ctorType = dtb__117; Frontend_dAst.f_Ctor_ctorArity = dtb__118; Frontend_dAst.f_Ctor_ctorRef = dtb__119 } -> (let vs = ((v_varNames "fa") dtb__118) in (let pat = (Frontend_dAst.C_Pat_PCon (dtb__116, ((B_dData_dList.v_map (fun (v : string) -> (Frontend_dAst.C_Pat_PVar (v, mc4)))) vs), mc4)) in (let body = (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("sy", mc4)), (((((v_ordInner mc0) mc3) dtb__118) mc1) mc4), mc4)) in (Core.C_List__x58__x58_ ({ Frontend_dAst.f_Alt_altPat = pat; Frontend_dAst.f_Alt_altBody = body; Frontend_dAst.f_Alt_altRef = mc4 }, (((((v_ordAlts mc0) mc1) dtb__115) (mc3 + 1)) mc4))))))
@@ -315,30 +315,30 @@ let rec v_ordAlts = (fun (mc0 : string) (mc1 : Frontend_dAst.t_Ctor Core.t_List)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 438 "Vunac/Elab/Derive.vuna"
+# 437 "Vunac/Elab/Derive.vuna"
 let v_ordBody = (fun (leProj : string) (ctors : Frontend_dAst.t_Ctor Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_ECase ((Frontend_dAst.C_Expr_EVar ("sx", sp)), (((((v_ordAlts leProj) ctors) ctors) 0) sp), sp)))
 
-# 483 "Vunac/Elab/Derive.vuna"
+# 482 "Vunac/Elab/Derive.vuna"
 let v_leBody = (fun (ltProj : string) (sp : Frontend_dAst.t_NodeRef) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar ("||", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (ltProj, sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sy", sp)), Core.C_List_Nil)))), sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EIf ((Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (ltProj, sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sy", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar ("sx", sp)), Core.C_List_Nil)))), sp)), (v_boolFalse sp), (v_boolTrue sp), sp)), Core.C_List_Nil)))), sp)))
 
-# 170 "Vunac/Elab/Derive.vuna"
+# 169 "Vunac/Elab/Derive.vuna"
 let v_deriveInstance = (fun (all : Frontend_dAst.t_Decl Core.t_List) (dname : string) (params : string Core.t_List) (ctors : Frontend_dAst.t_Ctor Core.t_List) (tn : string) (sp : Frontend_dAst.t_NodeRef) -> (let hd = ((((v_instHead tn) dname) params) sp) in (let used = ((v_deriveCtxParams params) ctors) in (let ctxExprs = ((B_dData_dList.v_map (fun (p : string) -> (Frontend_dAst.C_Expr_EApp ((Frontend_dAst.C_Expr_EVar (tn, sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Expr_EVar (p, sp)), Core.C_List_Nil)), sp)))) used) in (if (tn = "Core.Show") then (let proj = ((v_classMethodGlobal tn) "show") in (let body = (match (Base_dTupleArity.v_tupleArityOfFamily dname) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__120) -> ((((v_tupleShowBody proj) ctors) "sx") sp)
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_showBody proj) ctors) "sx") sp)
   | _ -> failwith "DT: impossible branch"
 ) in (let ms = (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun ("show", (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), Core.C_List_Nil)), body, sp)), Core.C_List_Nil)) in (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctxExprs, hd, ms, sp))))))) else (if (tn = "Core.Eq") then (let eqName = ((((v_classMethodOf all) v_showEqClassName) "==") "eq") in (let neqName = ((((v_classMethodOf all) v_showEqClassName) "/=") "neq") in (let ms = (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun (eqName, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sy", sp)), Core.C_List_Nil)))), ((v_eqBody ctors) sp), sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun (neqName, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sy", sp)), Core.C_List_Nil)))), ((v_neqBody "==") sp), sp)), Core.C_List_Nil)))) in (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctxExprs, hd, ms, sp))))))) else (if (tn = "Core.Ord") then (let ltName = ((((v_classMethodOf all) v_showOrdClassName) "<") "lt") in (let leName = ((((v_classMethodOf all) v_showOrdClassName) "<=") "le") in (let gtName = ((((v_classMethodOf all) v_showOrdClassName) ">") "gt") in (let geName = ((((v_classMethodOf all) v_showOrdClassName) ">=") "ge") in (let ms = (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun (ltName, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sy", sp)), Core.C_List_Nil)))), (((v_ordBody "<=") ctors) sp), sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun (leName, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sy", sp)), Core.C_List_Nil)))), ((v_leBody "<") sp), sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun (gtName, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sy", sp)), Core.C_List_Nil)))), ((v_gtBody "<") sp), sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun (geName, (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sy", sp)), Core.C_List_Nil)))), ((v_geBody "<=") sp), sp)), Core.C_List_Nil)))))))) in (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctxExprs, hd, ms, sp))))))))) else (if (tn = "Base.Class.Hashable.Hashable") then (let hashProj = ((v_classMethodGlobal tn) "hash") in (let combineProj = ((v_classMethodGlobal tn) "hashCombine") in (let ms = (Core.C_List__x58__x58_ ((Frontend_dAst.C_Decl_DFun ("hash", (Core.C_List__x58__x58_ ((Frontend_dAst.C_Pat_PVar ("sx", sp)), Core.C_List_Nil)), ((((v_hashBody hashProj) combineProj) ctors) sp), sp)), Core.C_List_Nil)) in (Base_dDiagnostic.C_Check_OkC ((Frontend_dAst.C_Decl_DInstance (ctxExprs, hd, ms, sp))))))) else (if (tn = "Core.FromString") then ((((((v_deriveWrapper tn) "fromString") Base_dIntrinsics.v_strTypeName) ctors) hd) sp) else (if (tn = "Core.FromInt") then ((((((v_deriveWrapper tn) "fromInt") Base_dIntrinsics.v_intTypeName) ctors) hd) sp) else (if (tn = "Core.FromFloat") then ((((((v_deriveWrapper tn) "fromFloat") Base_dIntrinsics.v_floatTypeName) ctors) hd) sp) else (if (tn = "Base.Class.Enumerate.Enumerate") then (((((v_deriveEnumerate tn) params) ctors) hd) sp) else (let kind = tn in (((Base_dErrorCatalog_dElab.v_tcErr1 (Frontend_dAst.v_nodeRefSpan sp)) (Base_dErrorCatalog_dElab.C_TcError_DeriveUnsupportedKind (kind))) kind))))))))))))))
 
-# 130 "Vunac/Elab/Derive.vuna"
+# 129 "Vunac/Elab/Derive.vuna"
 let rec v_derivingsForGo = (fun (mc0 : Frontend_dAst.t_Decl Core.t_List) (mc1 : string) (mc2 : string Core.t_List) (mc3 : Frontend_dAst.t_Ctor Core.t_List) (mc4 : string Core.t_List) (mc5 : Frontend_dAst.t_NodeRef) (mc6 : Frontend_dAst.t_Decl Core.t_List) -> (match mc4 with
   | Core.C_List__x58__x58_ (dtb__121, dtb__122) -> (if (dtb__121 = Loader_dSelectors.v_selectorDerivingName) then (((((((v_derivingsForGo mc0) mc1) mc2) mc3) dtb__122) mc5) mc6) else ((Base_dCheck.v_bind ((((((v_deriveInstance mc0) mc1) mc2) mc3) dtb__121) mc5)) (fun (decl : Frontend_dAst.t_Decl) -> (((((((v_derivingsForGo mc0) mc1) mc2) mc3) dtb__122) mc5) (Core.C_List__x58__x58_ (decl, mc6))))))
   | Core.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse mc6)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 126 "Vunac/Elab/Derive.vuna"
+# 125 "Vunac/Elab/Derive.vuna"
 let v_derivingsFor = (fun (all : Frontend_dAst.t_Decl Core.t_List) (dname : string) (params : string Core.t_List) (ctors : Frontend_dAst.t_Ctor Core.t_List) (derivings : string Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> (((((((v_derivingsForGo all) dname) params) ctors) derivings) sp) Core.C_List_Nil))
 
-# 122 "Vunac/Elab/Derive.vuna"
+# 121 "Vunac/Elab/Derive.vuna"
 let v_recordDerivingsFor = (fun (all : Frontend_dAst.t_Decl Core.t_List) (dname : string) (params : string Core.t_List) (fields : Frontend_dAst.t_Field Core.t_List) (derivings : string Core.t_List) (sp : Frontend_dAst.t_NodeRef) -> ((((((v_derivingsFor all) dname) params) (Core.C_List__x58__x58_ (((((v_recordCtorOf dname) params) fields) sp), Core.C_List_Nil))) derivings) sp))
 
 # 84 "Vunac/Elab/Derive.vuna"
@@ -347,11 +347,10 @@ let rec v_collectDerivings = (fun (mc0 : Frontend_dAst.t_Decl Core.t_List) (mc1 
   | Frontend_dAst.C_Decl_DData (dtb__125, dtb__126, dtb__127, dtb__128, dtb__129, dtb__130, dtb__131, dtb__132, dtb__133, dtb__134) -> (if dtb__130 then ((v_collectDerivings mc0) dtb__124) else (if ((B_dData_dList.v_length dtb__129) = 0) then ((v_collectDerivings mc0) dtb__124) else ((Base_dCheck.v_bind ((((((v_derivingsFor mc0) dtb__125) dtb__126) dtb__128) dtb__129) dtb__134)) (fun (insts : Frontend_dAst.t_Decl Core.t_List) -> ((Base_dCheck.v_bind ((v_collectDerivings mc0) dtb__124)) (fun (more : Frontend_dAst.t_Decl Core.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append insts) more)))))))))
   | Frontend_dAst.C_Decl_DRecord (dtb__135, dtb__136, dtb__137, dtb__138, dtb__139, dtb__140, dtb__141) -> (if dtb__139 then ((v_collectDerivings mc0) dtb__124) else (if ((B_dData_dList.v_length dtb__138) = 0) then ((v_collectDerivings mc0) dtb__124) else ((Base_dCheck.v_bind ((((((v_recordDerivingsFor mc0) dtb__135) dtb__136) dtb__137) dtb__138) dtb__141)) (fun (insts : Frontend_dAst.t_Decl Core.t_List) -> ((Base_dCheck.v_bind ((v_collectDerivings mc0) dtb__124)) (fun (more : Frontend_dAst.t_Decl Core.t_List) -> (Base_dDiagnostic.C_Check_OkC (((B_dData_dList.v_append insts) more)))))))))
   | Frontend_dAst.C_Decl_DAxiom (dtb__142, dtb__143, dtb__144) -> ((v_collectDerivings mc0) dtb__124)
-  | Frontend_dAst.C_Decl_DExtern (dtb__145, dtb__146, dtb__147, dtb__148) -> ((v_collectDerivings mc0) dtb__124)
-  | Frontend_dAst.C_Decl_DSig (dtb__149, dtb__150, dtb__151, dtb__152) -> ((v_collectDerivings mc0) dtb__124)
-  | Frontend_dAst.C_Decl_DFun (dtb__153, dtb__154, dtb__155, dtb__156) -> ((v_collectDerivings mc0) dtb__124)
-  | Frontend_dAst.C_Decl_DClass (dtb__157, dtb__158, dtb__159, dtb__160, dtb__161) -> ((v_collectDerivings mc0) dtb__124)
-  | Frontend_dAst.C_Decl_DInstance (dtb__162, dtb__163, dtb__164, dtb__165) -> ((v_collectDerivings mc0) dtb__124)
+  | Frontend_dAst.C_Decl_DSig (dtb__145, dtb__146, dtb__147, dtb__148) -> ((v_collectDerivings mc0) dtb__124)
+  | Frontend_dAst.C_Decl_DFun (dtb__149, dtb__150, dtb__151, dtb__152) -> ((v_collectDerivings mc0) dtb__124)
+  | Frontend_dAst.C_Decl_DClass (dtb__153, dtb__154, dtb__155, dtb__156, dtb__157) -> ((v_collectDerivings mc0) dtb__124)
+  | Frontend_dAst.C_Decl_DInstance (dtb__158, dtb__159, dtb__160, dtb__161) -> ((v_collectDerivings mc0) dtb__124)
   | _ -> failwith "DT: impossible branch"
 )
   | Core.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (Core.C_List_Nil))

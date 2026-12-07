@@ -2448,7 +2448,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_declTopName:
   mov rdx, rax
   mov rax, [rdx]
   mov rbx, rax
-  cmp rbx, 6
+  cmp rbx, 5
   jne .L99
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -2474,7 +2474,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_declTopName:
   mov rax, rdx
   jmp .L100
   .L99:
-  cmp rbx, 5
+  cmp rbx, 4
   jne .L101
   .L99x:
   mov rdx, [rbp-24]
@@ -5282,7 +5282,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_firstUnknownInstanceMethodGo:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 4
+  cmp qword ptr [rbp-72], 3
   jne .L328
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -5425,7 +5425,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_firstDuplicateInstanceMethodGo:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 4
+  cmp qword ptr [rbp-80], 3
   jne .L339
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
@@ -5668,7 +5668,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_hasMethodClauses:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 4
+  cmp qword ptr [rbp-72], 3
   jne .L356
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -5855,7 +5855,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_findClassDecl:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-96], rax
-  cmp qword ptr [rbp-96], 6
+  cmp qword ptr [rbp-96], 5
   jne .L373
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
@@ -6023,7 +6023,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_classMethodSpanOf:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-96], rax
-  cmp qword ptr [rbp-96], 6
+  cmp qword ptr [rbp-96], 5
   jne .L389
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
@@ -6335,7 +6335,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabConstraintDomains:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-152], rax
   mov rdx, rax
-  mov qword ptr [rdx], 64
+  mov qword ptr [rdx], 63
   mov rax, [rbp-144]
   mov qword ptr [rbp-144], 0
   mov rdx, [rbp-152]
@@ -7489,7 +7489,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabClass:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
-  cmp qword ptr [rbp-72], 6
+  cmp qword ptr [rbp-72], 5
   jne .L422
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
@@ -8167,7 +8167,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabInstanceSig:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-168], rax
   mov rdx, rax
-  mov qword ptr [rdx], 64
+  mov qword ptr [rdx], 63
   mov rax, [rbp-160]
   mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
@@ -10942,7 +10942,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_methodClausesGo:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 4
+  cmp qword ptr [rbp-80], 3
   jne .L542
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
@@ -21504,7 +21504,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabFunDefMulti_lam968:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-96], rax
   mov rdx, rax
-  mov qword ptr [rdx], 62
+  mov qword ptr [rdx], 61
   mov rax, [rbp-88]
   mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
@@ -23631,7 +23631,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabInstanceWithClassGo:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-120], rax
   mov rdx, rax
-  mov qword ptr [rdx], 56
+  mov qword ptr [rdx], 55
   mov rax, [rbp-112]
   mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
@@ -23918,7 +23918,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabInstanceWithClass:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-216], rax
   mov rdx, rax
-  mov qword ptr [rdx], 57
+  mov qword ptr [rdx], 56
   mov rax, [rbp-208]
   mov rdx, [rbp-216]
   mov qword ptr [rdx+8], rax
@@ -24093,7 +24093,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabInstance:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-96], rax
-  cmp qword ptr [rbp-96], 7
+  cmp qword ptr [rbp-96], 6
   jne .L1039
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
@@ -24666,7 +24666,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_checkInstanceHeadsGo:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-144], rax
-  cmp qword ptr [rbp-144], 7
+  cmp qword ptr [rbp-144], 6
   jne .L1053
   mov rdx, [rbp-136]
   mov rax, [rdx+8]

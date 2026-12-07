@@ -119,35 +119,35 @@ and v_dispatchAlts = (fun (fuel : int) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_Li
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 199 "Vuna/Ir/EffectDispatch.vuna"
+# 198 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchFuelBase = 64
 
-# 202 "Vuna/Ir/EffectDispatch.vuna"
+# 201 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchFuelOfBody = (fun (body : Vuna_dIr_dModel.t_Ir) -> (v_dispatchFuelBase + (2 * (Vuna_dIr_dModel.v_irSize body))))
 
 # 167 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchDef = (fun (mc0 : Vuna_dIr_dModel.t_IrDef) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__79, dtb__80, dtb__81, dtb__82, dtb__83, dtb__84, dtb__85, dtb__86) -> (Vuna_dIr_dModel.C_IrDef_IrDef (dtb__79, dtb__80, dtb__81, dtb__82, ((v_dispatch (v_dispatchFuelOfBody dtb__83)) dtb__83), dtb__84, dtb__85, dtb__86))
-  | _ -> mc0
+  | _ -> failwith "DT: impossible branch"
 ))
 
-# 172 "Vuna/Ir/EffectDispatch.vuna"
+# 171 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchGroup = (fun (mc0 : Vuna_dIr_dModel.t_IrGroup) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = dtb__87; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = dtb__88 } -> { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = dtb__87; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = ((B_dData_dList.v_map v_dispatchDef) dtb__88) }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 175 "Vuna/Ir/EffectDispatch.vuna"
+# 174 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchEntry = (fun (e : Vuna_dIr_dModel.t_IrEntry) -> { Vuna_dIr_dModel.f_IrEntry_irEntryShow = ((v_dispatch (v_dispatchFuelOfBody (e).Vuna_dIr_dModel.f_IrEntry_irEntryShow)) (e).Vuna_dIr_dModel.f_IrEntry_irEntryShow); Vuna_dIr_dModel.f_IrEntry_irEntryMain = (e).Vuna_dIr_dModel.f_IrEntry_irEntryMain; Vuna_dIr_dModel.f_IrEntry_irEntryIsAction = (e).Vuna_dIr_dModel.f_IrEntry_irEntryIsAction; Vuna_dIr_dModel.f_IrEntry_irEntryRunMain = (e).Vuna_dIr_dModel.f_IrEntry_irEntryRunMain; Vuna_dIr_dModel.f_IrEntry_irEntryHandlers = (e).Vuna_dIr_dModel.f_IrEntry_irEntryHandlers; Vuna_dIr_dModel.f_IrEntry_irEntryRowTags = (e).Vuna_dIr_dModel.f_IrEntry_irEntryRowTags })
 
-# 185 "Vuna/Ir/EffectDispatch.vuna"
+# 184 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchEntryM = (fun (mc0 : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (B_dData_dMaybe.C_Maybe_Just ((v_dispatchEntry dtb__89)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 190 "Vuna/Ir/EffectDispatch.vuna"
+# 189 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchIdsUnit = (fun (u : Vuna_dIr_dModel.t_IrUnit) -> { Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls = (u).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls; Vuna_dIr_dModel.f_IrUnit_irUnitGroups = ((B_dData_dList.v_map v_dispatchGroup) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups); Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily = (u).Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily; Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs = (u).Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs; Vuna_dIr_dModel.f_IrUnit_irUnitEntry = (v_dispatchEntryM (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry) })
 
 # 39 "Vuna/Ir/EffectDispatch.vuna"

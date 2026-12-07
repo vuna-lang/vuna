@@ -10327,7 +10327,7 @@ vuna_Vunac_x46_Core_x46_Conv_x46_convCaseAltsFuel:
   call rt_alloc32
   mov qword ptr [rbp-424], rax
   mov rdx, rax
-  mov qword ptr [rdx], 99
+  mov qword ptr [rdx], 98
   mov rax, [rbp-400]
   mov qword ptr [rbp-400], 0
   mov rdx, [rbp-424]

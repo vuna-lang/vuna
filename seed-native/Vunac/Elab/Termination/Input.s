@@ -322,7 +322,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Input_x46_groupToDecl:
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-112], rax
   mov rdx, rax
-  mov qword ptr [rdx], 4
+  mov qword ptr [rdx], 3
   mov rax, [rbp-32]
   mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax

@@ -428,20 +428,6 @@ let dtp_shell_quote s =
   let bslash = String.make 1 (Char.chr 92) in
   let esc = q ^ bslash ^ q ^ q in
   q ^ String.concat esc (String.split_on_char (Char.chr 39) s) ^ q
-let dtp_net_next = ref 1
-let dtp_net_parse (addr : string) =
-  let n = String.length addr in
-  if n > 5 && String.sub addr 0 5 = "unix:" then `Unix (String.sub addr 5 (n - 5))
-  else if n > 4 && String.sub addr 0 4 = "tcp:" then
-    let rest = String.sub addr 4 (n - 4) in
-    (match (try Some (String.rindex rest ':') with Not_found -> None) with
-     | None -> failwith ("net: invalid address (want tcp:HOST:PORT or unix:PATH): " ^ addr)
-     | Some i ->
-       let host = String.sub rest 0 i in
-       let portstr = String.sub rest (i + 1) (String.length rest - i - 1) in
-       let port = try int_of_string portstr with _ -> failwith ("net: invalid port: " ^ portstr) in
-       `Tcp (host, port))
-  else failwith ("net: invalid address (want tcp:HOST:PORT or unix:PATH): " ^ addr)
 let bi_add_float (a : float) (b : float) = a +. b
 let bi_sub_float (a : float) (b : float) = a -. b
 let bi_mul_float (a : float) (b : float) = a *. b
@@ -1071,8 +1057,6 @@ let dtp_sched_scope_error (id : int) : string =
 
 let dtp_sched_scope_count (id : int) : int =
   (dtp_sched_scope id).sched_completed
-(* net 句柄的属主路径表（只有宿主网络原语用到）。 *)
-let dtp_net_owned : (int, string * int) Hashtbl.t = Hashtbl.create 4
 let dtp_hostCode (e : exn) : int =
   match e with
   | Unix.Unix_error (Unix.ENOENT, _, _) -> 1
@@ -1357,170 +1341,6 @@ let dtp_wait (pid : int) : int =
   let code = go () in
   dtp_child_drop pid;
   code
-let dtp_net_tbl : (int, Unix.file_descr) Hashtbl.t = Hashtbl.create 16
-(* 监听句柄绑定的 unix socket 路径与当时的 inode：关闭句柄时只删仍然指向自己的那份文件。
-   没有这条记录（tcp 句柄 / 已被替换的路径）就不删，免得删掉同一路径上后继进程的 socket。 *)
-let dtp_net_put (fd : Unix.file_descr) : int =
-  let k = !dtp_net_next in
-  dtp_net_next := k + 1;
-  Hashtbl.replace dtp_net_tbl k fd;
-  k
-let dtp_net_put_owned (fd : Unix.file_descr) (path : string) : int =
-  let h = dtp_net_put fd in
-  (try Hashtbl.replace dtp_net_owned h (path, (Unix.stat path).Unix.st_ino) with _ -> ());
-  h
-let dtp_net_get (h : int) : Unix.file_descr =
-  match Hashtbl.find_opt dtp_net_tbl h with
-  | Some fd -> fd
-  | None -> dtp_hostSetStatus 8; failwith "net: invalid handle"
-let dtp_net_unlink_owned (h : int) =
-  match Hashtbl.find_opt dtp_net_owned h with
-  | Some (path, ino) ->
-    (try if (Unix.stat path).Unix.st_ino = ino then Sys.remove path with _ -> ())
-  | None -> ()
-let dtp_net_drop (h : int) =
-  (try Hashtbl.remove dtp_net_tbl h with _ -> ());
-  (try Hashtbl.remove dtp_net_owned h with _ -> ())
-let dtp_netCodeOf (ue : Unix.error) : int =
-  match ue with
-  | Unix.ECONNREFUSED | Unix.ENOENT -> 2
-  | Unix.ETIMEDOUT -> 3
-  | Unix.EPIPE | Unix.ECONNRESET -> 4
-  | Unix.EADDRINUSE -> 5
-  | _ -> 9
-let dtp_net_error (what : string) (e : exn) : 'a =
-  (match e with
-   | Unix.Unix_error (ue, _, _) -> dtp_hostSetStatus (dtp_netCodeOf ue)
-   | _ -> dtp_hostSetStatus 9);
-  match e with
-  | Unix.Unix_error (ue, fn, arg) ->
-    failwith ("net: " ^ what ^ ": " ^ Unix.error_message ue ^ (if arg = "" then "" else " (" ^ arg ^ ")"))
-  | _ -> failwith ("net: " ^ what ^ ": " ^ Printexc.to_string e)
-let dtp_net_listen (addr : string) : int =
-  match dtp_net_parse addr with
-  | `Unix path ->
-    (try if Sys.file_exists path then Sys.remove path with _ -> ());
-    let s = Unix.socket Unix.PF_UNIX Unix.SOCK_STREAM 0 in
-    (try Unix.bind s (Unix.ADDR_UNIX path); Unix.listen s 8; dtp_net_put_owned s path
-     with e -> (try Unix.close s with _ -> ()); dtp_net_error "listen" e)
-  | `Tcp (host, port) ->
-    let s = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in
-    (try
-       Unix.setsockopt s Unix.SO_REUSEADDR true;
-       Unix.bind s (Unix.ADDR_INET (Unix.inet_addr_of_string host, port));
-       Unix.listen s 8;
-       dtp_net_put s
-     with e -> (try Unix.close s with _ -> ()); dtp_net_error "listen" e)
-let dtp_net_port (h : int) : int =
-  match Unix.getsockname (dtp_net_get h) with
-  | Unix.ADDR_INET (_, p) -> p
-  | Unix.ADDR_UNIX _ -> 0
-let dtp_net_accept (h : int) : int =
-  (try let (fd, _) = Unix.accept (dtp_net_get h) in dtp_net_put fd
-   with e -> dtp_net_error "accept" e)
-let dtp_net_recv (h : int) (n : int) : string =
-  if n <= 0 then ""
-  else
-    let b = Bytes.create n in
-    (try
-       let k = Unix.read (dtp_net_get h) b 0 n in
-       if k <= 0 then "" else Bytes.sub_string b 0 k
-     with e -> dtp_net_error "recv" e)
-let dtp_net_send (h : int) (s : string) : int =
-  let fd = dtp_net_get h in
-  let n = String.length s in
-  let rec go off =
-    if off >= n then ()
-    else
-      let k = (try Unix.write_substring fd s off (n - off) with e -> dtp_net_error "send" e) in
-      if k <= 0 then failwith "net: send: connection closed" else go (off + k)
-  in
-  go 0; n
-let dtp_net_close (h : int) : int =
-  (try Unix.close (dtp_net_get h) with _ -> ());
-  dtp_net_unlink_owned h;
-  dtp_net_drop h; 0
-let dtp_netStatus (e : exn) : int =
-  match e with
-  | Unix.Unix_error (ue, _, _) -> dtp_netCodeOf ue
-  | _ -> 6
-let dtp_netMarkStatus (e : exn) =
-  let c = dtp_hostStatus () in
-  dtp_hostMark (if c = 0 then dtp_netStatus e else c) e
-let dtp_try_net_listen addr =
-  (try dtp_hostReset (); dtp_net_listen addr
-   with e -> dtp_netMarkStatus e; -1)
-let dtp_try_net_port h =
-  (try dtp_hostReset (); dtp_net_port h
-   with e -> dtp_netMarkStatus e; -1)
-let dtp_try_net_accept h =
-  (try dtp_hostReset (); dtp_net_accept h
-   with e -> dtp_netMarkStatus e; -1)
-let dtp_try_net_send h s =
-  (try dtp_hostReset (); dtp_net_send h s
-   with e -> dtp_netMarkStatus e; 0)
-let dtp_try_net_recv h n =
-  if n <= 0 then (dtp_hostSetStatus 1; "")
-  else
-    let b = Bytes.create n in
-    (try
-       let k = Unix.read (dtp_net_get h) b 0 n in
-       if k <= 0 then (dtp_hostSetStatus 1; "")
-       else (dtp_hostReset (); Bytes.sub_string b 0 k)
-     with e -> dtp_netMarkStatus e; "")
-let dtp_try_net_close h =
-  (try dtp_hostReset (); dtp_net_close h
-   with e -> dtp_netMarkStatus e; 0)
-let dtp_net_connect (addr : string) : int =
-  match dtp_net_parse addr with
-  | `Unix path ->
-    let s = Unix.socket Unix.PF_UNIX Unix.SOCK_STREAM 0 in
-    (try Unix.connect s (Unix.ADDR_UNIX path); dtp_net_put s
-     with e -> (try Unix.close s with _ -> ()); dtp_net_error "connect" e)
-  | `Tcp (host, port) ->
-    let s = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in
-    (try Unix.connect s (Unix.ADDR_INET (Unix.inet_addr_of_string host, port)); dtp_net_put s
-     with e -> (try Unix.close s with _ -> ()); dtp_net_error "connect" e)
-let dtp_try_net_connect addr =
-  (try dtp_hostReset (); dtp_net_connect addr
-   with e -> dtp_netMarkStatus e; -1)
-let dtp_try_net_accept_within h micros =
-  (try
-     dtp_hostReset ();
-     let lfd = dtp_net_get h in
-     let (r, _, _) = Unix.select [lfd] [] [] (float_of_int micros /. 1000000.0) in
-     if r = [] then (dtp_hostSetStatus 7; -1)
-     else let (fd, _) = Unix.accept lfd in dtp_net_put fd
-   with e -> dtp_netMarkStatus e; -1)
-let dtp_try_net_recv_within h n micros =
-  if n <= 0 then (dtp_hostReset (); dtp_hostSetStatus 1; "")
-  else
-    (try
-       dtp_hostReset ();
-       let fd = dtp_net_get h in
-       let b = Bytes.create n in
-       let (r, _, _) = Unix.select [fd] [] [] (float_of_int micros /. 1000000.0) in
-       if r = [] then (dtp_hostSetStatus 7; "")
-       else
-         let k = Unix.read fd b 0 n in
-         if k <= 0 then (dtp_hostSetStatus 1; "") else Bytes.sub_string b 0 k
-     with e -> dtp_netMarkStatus e; "")
-let dtp_try_net_send_within h s micros =
-  (try
-     dtp_hostReset ();
-     let fd = dtp_net_get h in
-     let n = String.length s in
-     let secs = float_of_int micros /. 1000000.0 in
-     let rec go off =
-       if off >= n then true
-       else
-         let (_, w, _) = Unix.select [] [fd] [] secs in
-         if w = [] then false
-         else
-           let k = Unix.write_substring fd s off (n - off) in
-           if k <= 0 then false else go (off + k) in
-     if go 0 then n else (dtp_hostSetStatus 7; 0)
-   with e -> dtp_netMarkStatus e; 0)
 (* ------------------------------------------------------------------ *)
 (* Threads and synchronization primitives (OCaml 5 domains).           *)
 (* ------------------------------------------------------------------ *)

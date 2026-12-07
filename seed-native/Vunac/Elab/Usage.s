@@ -1352,7 +1352,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_capCheckFuel:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-456], rax
   mov rdx, rax
-  mov qword ptr [rdx], 76
+  mov qword ptr [rdx], 75
   mov rax, [rbp-448]
   mov qword ptr [rbp-448], 0
   mov rdx, [rbp-456]
@@ -2887,7 +2887,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-136], rax
   mov rdx, rax
-  mov qword ptr [rdx], 68
+  mov qword ptr [rdx], 67
   mov rax, [rbp-128]
   mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
@@ -2952,7 +2952,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-216], rax
   mov rdx, rax
-  mov qword ptr [rdx], 69
+  mov qword ptr [rdx], 68
   mov rax, [rbp-208]
   mov rdx, [rbp-216]
   mov qword ptr [rdx+8], rax
@@ -3024,7 +3024,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkBinderRig:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-296], rax
   mov rdx, rax
-  mov qword ptr [rdx], 70
+  mov qword ptr [rdx], 69
   mov rax, [rbp-288]
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
@@ -6379,7 +6379,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-128], rax
   mov rdx, rax
-  mov qword ptr [rdx], 77
+  mov qword ptr [rdx], 76
   mov rax, [rbp-120]
   mov qword ptr [rbp-120], 0
   mov rdx, [rbp-128]
@@ -6444,7 +6444,7 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkProgramUsageGo:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-208], rax
   mov rdx, rax
-  mov qword ptr [rdx], 75
+  mov qword ptr [rdx], 74
   mov rax, [rbp-200]
   mov qword ptr [rbp-200], 0
   mov rdx, [rbp-208]

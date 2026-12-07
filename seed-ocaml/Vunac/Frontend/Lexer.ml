@@ -76,43 +76,43 @@ let rec v_allOpChars = (fun (fuel : int) (s : string) (i : int) (n : int) -> (if
 let v_isSymbolName = (fun (name : string) -> (let n = (String.length name) in (if (n > 0) then ((((v_allOpChars (n + 1)) name) 0) n) else false)))
 
 # 185 "Vunac/Frontend/Lexer.vuna"
-let v_isKeyword = (fun (s : string) -> (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (s = "data") then true else (s = "newtype")) then true else (s = "axiom")) then true else (s = "extern")) then true else (s = "case")) then true else (s = "of")) then true else (s = "let")) then true else (s = "in")) then true else (s = "if")) then true else (s = "then")) then true else (s = "else")) then true else (s = "where")) then true else (s = "linear")) then true else (s = "transparent")) then true else (s = "opaque")) then true else (s = "Type")) then true else (s = "import")) then true else (s = "module")) then true else (s = "qualified")) then true else (s = "as")) then true else (s = "record")) then true else (s = "class")) then true else (s = "instance")) then true else (s = "deriving")) then true else (s = "macro")) then true else (s = "do")) then true else (s = "perform")) then true else (s = "handle")) then true else (s = "infixl")) then true else (s = "infixr")) then true else (s = "infix")))
+let v_isKeyword = (fun (s : string) -> (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (if (s = "data") then true else (s = "newtype")) then true else (s = "axiom")) then true else (s = "case")) then true else (s = "of")) then true else (s = "let")) then true else (s = "in")) then true else (s = "if")) then true else (s = "then")) then true else (s = "else")) then true else (s = "where")) then true else (s = "linear")) then true else (s = "transparent")) then true else (s = "opaque")) then true else (s = "Type")) then true else (s = "import")) then true else (s = "module")) then true else (s = "qualified")) then true else (s = "as")) then true else (s = "record")) then true else (s = "class")) then true else (s = "instance")) then true else (s = "deriving")) then true else (s = "macro")) then true else (s = "do")) then true else (s = "perform")) then true else (s = "handle")) then true else (s = "infixl")) then true else (s = "infixr")) then true else (s = "infix")))
 
-# 240 "Vunac/Frontend/Lexer.vuna"
+# 238 "Vunac/Frontend/Lexer.vuna"
 let v_classifyIdent = (fun (s : string) -> (if (v_isKeyword s) then (C_Tok_TKw (s)) else (C_Tok_TIdent (s))))
 
-# 270 "Vunac/Frontend/Lexer.vuna"
+# 268 "Vunac/Frontend/Lexer.vuna"
 let v_isTrailingSpaceByte = (fun (c : int) -> (if (if (c = 32) then true else (c = 9)) then true else (c = 13)))
 
-# 262 "Vunac/Frontend/Lexer.vuna"
+# 260 "Vunac/Frontend/Lexer.vuna"
 let rec v_trailingBodyLen = (fun (fuel : int) (n : int) (s : string) -> (if (fuel <= 0) then n else (if (n <= 0) then 0 else (if (v_isTrailingSpaceByte (let b = s in let k = (n - 1) in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k))) then (((v_trailingBodyLen (fuel - 1)) (n - 1)) s) else n))))
 
-# 256 "Vunac/Frontend/Lexer.vuna"
+# 254 "Vunac/Frontend/Lexer.vuna"
 let v_trimTrailingSpace = (fun (s : string) -> (let n = (String.length s) in (((dtp_substring 0) (((v_trailingBodyLen (n + 1)) n) s)) s)))
 
-# 276 "Vunac/Frontend/Lexer.vuna"
+# 274 "Vunac/Frontend/Lexer.vuna"
 let v_charsSliceAt = (fun (start : int) (end_ : int) (source : string) -> (((dtp_substring start) (end_ - start)) source))
 
-# 280 "Vunac/Frontend/Lexer.vuna"
+# 278 "Vunac/Frontend/Lexer.vuna"
 let v_charsNoNewlineTo = (fun (end_ : int) (cs : t_Chars) -> { f_Chars_charsSource = (cs).f_Chars_charsSource; f_Chars_charsOffset = end_; f_Chars_charsLineCol = ((cs).f_Chars_charsLineCol + (end_ - (cs).f_Chars_charsOffset)) })
 
-# 325 "Vunac/Frontend/Lexer.vuna"
+# 323 "Vunac/Frontend/Lexer.vuna"
 let rec v_lineCommentEnd = (fun (fuel : int) (source : string) (off : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC (off)) else (if ((let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 10) then (Base_dDiagnostic.C_Check_OkC (off)) else (((v_lineCommentEnd (fuel - 1)) source) (off + 1))))))
 
-# 318 "Vunac/Frontend/Lexer.vuna"
+# 316 "Vunac/Frontend/Lexer.vuna"
 let v_skipLineComment = (fun (fuel : int) (cs : t_Chars) -> (match (((v_lineCommentEnd fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__8) -> (Base_dDiagnostic.C_Check_ErrC (dtb__8))
   | Base_dDiagnostic.C_Check_OkC (dtb__9) -> (Base_dDiagnostic.C_Check_OkC (((v_charsNoNewlineTo dtb__9) cs)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 334 "Vunac/Frontend/Lexer.vuna"
+# 332 "Vunac/Frontend/Lexer.vuna"
 let rec v_skipBlockComment = (fun (fuel : int) (depth : int) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt (v_charsPos cs))) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedBlockComment) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (if (c2 < 0) then (((v_skipBlockComment (fuel - 1)) depth) ((v_charsStep c) cs)) else (if (if (c = 123) then (c2 = 45) else false) then (((v_skipBlockComment (fuel - 1)) (depth + 1)) (v_charsNext2 cs)) else (if (if (c = 45) then (c2 = 125) else false) then (if (depth = 1) then (Base_dDiagnostic.C_Check_OkC ((v_charsNext2 cs))) else (((v_skipBlockComment (fuel - 1)) (depth - 1)) (v_charsNext2 cs))) else (((v_skipBlockComment (fuel - 1)) depth) ((v_charsStep c) cs))))))))))
 
-# 346 "Vunac/Frontend/Lexer.vuna"
+# 344 "Vunac/Frontend/Lexer.vuna"
 let v_commentSpanOf = (fun (startP : Base_dLoc.t_Pos) (endP : Base_dLoc.t_Pos) -> { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine startP); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol startP); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine endP); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol endP); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset startP); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset endP) })
 
-# 372 "Vunac/Frontend/Lexer.vuna"
+# 370 "Vunac/Frontend/Lexer.vuna"
 let rec v_skipTrivia = (fun (fuel : int) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then (Base_dDiagnostic.C_Check_OkC (cs)) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (if (v_isSpace c) then ((v_skipTrivia (fuel - 1)) ((v_charsStep c) cs)) else (if (c2 < 0) then (Base_dDiagnostic.C_Check_OkC (cs)) else (if (if (c = 45) then (c2 = 45) else false) then (match ((v_skipLineComment (fuel - 1)) ((v_charsStep c) cs)) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__10) -> (Base_dDiagnostic.C_Check_ErrC (dtb__10))
   | Base_dDiagnostic.C_Check_OkC (dtb__11) -> ((v_skipTrivia (fuel - 1)) dtb__11)
@@ -123,36 +123,36 @@ let rec v_skipTrivia = (fun (fuel : int) (cs : t_Chars) -> (if (fuel <= 0) then 
   | _ -> failwith "DT: impossible branch"
 ) else (Base_dDiagnostic.C_Check_OkC (cs)))))))))))
 
-# 436 "Vunac/Frontend/Lexer.vuna"
+# 434 "Vunac/Frontend/Lexer.vuna"
 let v_startsWithVunaAt = (fun (cs : t_Chars) -> (if (if (if (if (((v_charsPeekAt 0) cs) = 118) then (((v_charsPeekAt 1) cs) = 117) else false) then (((v_charsPeekAt 2) cs) = 110) else false) then (((v_charsPeekAt 3) cs) = 97) else false) then (((v_charsPeekAt 4) cs) = 64) else false))
 
-# 451 "Vunac/Frontend/Lexer.vuna"
+# 449 "Vunac/Frontend/Lexer.vuna"
 let rec v_internalIdentEnd = (fun (fuel : int) (source : string) (off : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC (off)) else (let c = (let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (if (v_isIdentChar c) then true else (c = 64)) then (((v_internalIdentEnd (fuel - 1)) source) (off + 1)) else (Base_dDiagnostic.C_Check_OkC (off)))))))
 
-# 444 "Vunac/Frontend/Lexer.vuna"
+# 442 "Vunac/Frontend/Lexer.vuna"
 let v_collectInternalIdent = (fun (fuel : int) (start : int) (cs : t_Chars) -> (match (((v_internalIdentEnd fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__14) -> (Base_dDiagnostic.C_Check_ErrC (dtb__14))
   | Base_dDiagnostic.C_Check_OkC (dtb__15) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((v_charsSliceAt start) dtb__15) (cs).f_Chars_charsSource); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_charsNoNewlineTo dtb__15) cs) }))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 472 "Vunac/Frontend/Lexer.vuna"
+# 470 "Vunac/Frontend/Lexer.vuna"
 let rec v_identEnd = (fun (fuel : int) (source : string) (off : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC (off)) else (if (v_isIdentChar (let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k))) then (((v_identEnd (fuel - 1)) source) (off + 1)) else (Base_dDiagnostic.C_Check_OkC (off))))))
 
-# 465 "Vunac/Frontend/Lexer.vuna"
+# 463 "Vunac/Frontend/Lexer.vuna"
 let v_collectIdent = (fun (fuel : int) (start : int) (cs : t_Chars) -> (match (((v_identEnd fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__16) -> (Base_dDiagnostic.C_Check_ErrC (dtb__16))
   | Base_dDiagnostic.C_Check_OkC (dtb__17) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((v_charsSliceAt start) dtb__17) (cs).f_Chars_charsSource); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_charsNoNewlineTo dtb__17) cs) }))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 482 "Vunac/Frontend/Lexer.vuna"
+# 480 "Vunac/Frontend/Lexer.vuna"
 let v_maxIntLiteral = 4611686018427387903
 
-# 494 "Vunac/Frontend/Lexer.vuna"
+# 492 "Vunac/Frontend/Lexer.vuna"
 let rec v_intLiteralEnd = (fun (fuel : int) (source : string) (off : int) (lineCol : int) (baseOff : int) (acc : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = acc; B_dData_dTuple.f_Tuple2_t2_u1 = off })) else (let c = (let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (v_isDigit c) then (let d = (c - 48) in (if (acc > (if 10 = 0 then failwith "division by zero" else (v_maxIntLiteral - d) / 10)) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt (v_charsPos { f_Chars_charsSource = source; f_Chars_charsOffset = off; f_Chars_charsLineCol = (lineCol + (off - baseOff)) }))) Base_dErrorCatalog_dLexParse.C_LexError_IntLiteralOutOfRange) else ((((((v_intLiteralEnd (fuel - 1)) source) (off + 1)) lineCol) baseOff) ((acc * 10) + d)))) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = acc; B_dData_dTuple.f_Tuple2_t2_u1 = off })))))))
 
-# 487 "Vunac/Frontend/Lexer.vuna"
+# 485 "Vunac/Frontend/Lexer.vuna"
 let v_collectInt = (fun (fuel : int) (cs : t_Chars) (acc : int) -> (let nd_uscrut3 = ((((((v_intLiteralEnd fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset) (cs).f_Chars_charsLineCol) (cs).f_Chars_charsOffset) acc) in (match nd_uscrut3 with
   | Base_dDiagnostic.C_Check_OkC (dtb__18) -> (match dtb__18 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__19; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__20 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__19; B_dData_dTuple.f_Tuple2_t2_u1 = ((v_charsNoNewlineTo dtb__20) cs) }))
@@ -162,70 +162,70 @@ let v_collectInt = (fun (fuel : int) (cs : t_Chars) (acc : int) -> (let nd_uscru
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 520 "Vunac/Frontend/Lexer.vuna"
+# 518 "Vunac/Frontend/Lexer.vuna"
 let rec v_digitRunIsFloatAt = (fun (fuel : int) (source : string) (off : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC (false)) else (let c = (let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (v_isDigit c) then (((v_digitRunIsFloatAt (fuel - 1)) source) (off + 1)) else (if (c = 46) then (Base_dDiagnostic.C_Check_OkC ((v_isDigit (let b = source in let k = (off + 1) in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k))))) else (Base_dDiagnostic.C_Check_OkC (false))))))))
 
-# 516 "Vunac/Frontend/Lexer.vuna"
+# 514 "Vunac/Frontend/Lexer.vuna"
 let v_digitRunIsFloat = (fun (fuel : int) (cs : t_Chars) -> (((v_digitRunIsFloatAt fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset))
 
-# 559 "Vunac/Frontend/Lexer.vuna"
+# 557 "Vunac/Frontend/Lexer.vuna"
 let rec v_fracEnd = (fun (fuel : int) (source : string) (off : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC (off)) else (if (v_isDigit (let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k))) then (((v_fracEnd (fuel - 1)) source) (off + 1)) else (Base_dDiagnostic.C_Check_OkC (off))))))
 
-# 540 "Vunac/Frontend/Lexer.vuna"
+# 538 "Vunac/Frontend/Lexer.vuna"
 let rec v_floatBodyEnd = (fun (fuel : int) (source : string) (off : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC (off)) else (let c = (let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (v_isDigit c) then (((v_floatBodyEnd (fuel - 1)) source) (off + 1)) else (if (c = 46) then (((v_fracEnd (fuel - 1)) source) (off + 1)) else (Base_dDiagnostic.C_Check_OkC (off))))))))
 
-# 533 "Vunac/Frontend/Lexer.vuna"
+# 531 "Vunac/Frontend/Lexer.vuna"
 let v_collectFloat = (fun (fuel : int) (start : int) (cs : t_Chars) -> (match (((v_floatBodyEnd fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__22) -> (Base_dDiagnostic.C_Check_ErrC (dtb__22))
   | Base_dDiagnostic.C_Check_OkC (dtb__23) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((v_charsSliceAt start) dtb__23) (cs).f_Chars_charsSource); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_charsNoNewlineTo dtb__23) cs) }))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 552 "Vunac/Frontend/Lexer.vuna"
+# 550 "Vunac/Frontend/Lexer.vuna"
 let v_collectFrac = (fun (fuel : int) (start : int) (cs : t_Chars) -> (match (((v_fracEnd fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__24) -> (Base_dDiagnostic.C_Check_ErrC (dtb__24))
   | Base_dDiagnostic.C_Check_OkC (dtb__25) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((v_charsSliceAt start) dtb__25) (cs).f_Chars_charsSource); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_charsNoNewlineTo dtb__25) cs) }))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 574 "Vunac/Frontend/Lexer.vuna"
+# 572 "Vunac/Frontend/Lexer.vuna"
 let rec v_opEnd = (fun (fuel : int) (source : string) (off : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (off >= (String.length source)) then (Base_dDiagnostic.C_Check_OkC (off)) else (if (v_isOpChar (let b = source in let k = off in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k))) then (((v_opEnd (fuel - 1)) source) (off + 1)) else (Base_dDiagnostic.C_Check_OkC (off))))))
 
-# 567 "Vunac/Frontend/Lexer.vuna"
+# 565 "Vunac/Frontend/Lexer.vuna"
 let v_collectOp = (fun (fuel : int) (start : int) (cs : t_Chars) -> (match (((v_opEnd fuel) (cs).f_Chars_charsSource) (cs).f_Chars_charsOffset) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__26) -> (Base_dDiagnostic.C_Check_ErrC (dtb__26))
   | Base_dDiagnostic.C_Check_OkC (dtb__27) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((v_charsSliceAt start) dtb__27) (cs).f_Chars_charsSource); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_charsNoNewlineTo dtb__27) cs) }))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 594 "Vunac/Frontend/Lexer.vuna"
+# 592 "Vunac/Frontend/Lexer.vuna"
 let v_decodeEscape = (fun (mc0 : int) -> (if (mc0 = 110) then (B_dData_dMaybe.C_Maybe_Just (10)) else (if (mc0 = 116) then (B_dData_dMaybe.C_Maybe_Just (9)) else (if (mc0 = 114) then (B_dData_dMaybe.C_Maybe_Just (13)) else (if (mc0 = 34) then (B_dData_dMaybe.C_Maybe_Just (34)) else (if (mc0 = 92) then (B_dData_dMaybe.C_Maybe_Just (92)) else (if (mc0 = 39) then (B_dData_dMaybe.C_Maybe_Just (39)) else (if (mc0 = 36) then (B_dData_dMaybe.C_Maybe_Just (36)) else B_dData_dMaybe.C_Maybe_Nothing))))))))
 
-# 604 "Vunac/Frontend/Lexer.vuna"
+# 602 "Vunac/Frontend/Lexer.vuna"
 let v_dropOpeningNewline = (fun (cs : t_Chars) -> (if (v_charsEmpty cs) then cs else (let c = (v_charsPeek cs) in (if (c = 10) then ((v_charsStep c) cs) else cs))))
 
-# 702 "Vunac/Frontend/Lexer.vuna"
+# 700 "Vunac/Frontend/Lexer.vuna"
 let v_joinSegments = (fun (acc : string Core.t_List) (last : string) -> ((B_dData_dString.v_join "") (B_dData_dList.v_reverse (Core.C_List__x58__x58_ (last, acc)))))
 
-# 726 "Vunac/Frontend/Lexer.vuna"
+# 724 "Vunac/Frontend/Lexer.vuna"
 let v_depthAfter = (fun (mc0 : int) (mc1 : t_Tok) -> (match mc1 with
   | C_Tok_TSym (dtb__28) -> (if (dtb__28 = "{") then (mc0 + 1) else (if (dtb__28 = "}") then (if (mc0 > 0) then (mc0 - 1) else 0) else mc0))
   | _ -> mc0
 ))
 
-# 910 "Vunac/Frontend/Lexer.vuna"
+# 908 "Vunac/Frontend/Lexer.vuna"
 let v_lexerFuelPerChar = 2
 
-# 914 "Vunac/Frontend/Lexer.vuna"
+# 912 "Vunac/Frontend/Lexer.vuna"
 let v_lexerFuelSlack = 4
 
-# 918 "Vunac/Frontend/Lexer.vuna"
+# 916 "Vunac/Frontend/Lexer.vuna"
 let v_sourceFuel = (fun (source : string) -> (((Frontend_dBudget.v_linearFuel v_lexerFuelPerChar) (String.length source)) v_lexerFuelSlack))
 
-# 923 "Vunac/Frontend/Lexer.vuna"
+# 921 "Vunac/Frontend/Lexer.vuna"
 let v_lexerFuelCovers = (fun (fuel : int) (len : int) -> (fuel >= ((v_lexerFuelPerChar * len) + v_lexerFuelSlack)))
 
-# 926 "Vunac/Frontend/Lexer.vuna"
+# 924 "Vunac/Frontend/Lexer.vuna"
 let v_sourceFuelCovers = (fun (source : string) -> ((v_lexerFuelCovers (v_sourceFuel source)) (String.length source)))
 
 # 46 "Vunac/Frontend/Lexer.vuna"
@@ -258,19 +258,19 @@ let v_setTokEnd = (fun (mc0 : t_Chars) (mc1 : t_PTok) -> (match mc1 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 283 "Vunac/Frontend/Lexer.vuna"
+# 281 "Vunac/Frontend/Lexer.vuna"
 let v_charsSlice = (fun (start : int) (cs : t_Chars) -> (((v_charsSliceAt start) (v_charsOffset cs)) (cs).f_Chars_charsSource))
 
-# 292 "Vunac/Frontend/Lexer.vuna"
+# 290 "Vunac/Frontend/Lexer.vuna"
 let rec v_collectLineBodyGo = (fun (fuel : int) (start : int) (startP : Base_dLoc.t_Pos) (prev : t_Chars) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = cs; B_dData_dTuple.f_Tuple3_t3_u2 = (if ((v_charsOffset cs) = start) then startP else (v_charsPos prev)) })) else (let c = (v_charsPeek cs) in (if (c = 10) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = cs; B_dData_dTuple.f_Tuple3_t3_u2 = (if ((v_charsOffset cs) = start) then startP else (v_charsPos prev)) })) else (((((v_collectLineBodyGo (fuel - 1)) start) startP) cs) ((v_charsStep c) cs)))))))
 
-# 289 "Vunac/Frontend/Lexer.vuna"
+# 287 "Vunac/Frontend/Lexer.vuna"
 let v_collectLineBody = (fun (fuel : int) (start : int) (startP : Base_dLoc.t_Pos) (cs : t_Chars) -> (((((v_collectLineBodyGo fuel) start) startP) cs) cs))
 
-# 305 "Vunac/Frontend/Lexer.vuna"
+# 303 "Vunac/Frontend/Lexer.vuna"
 let rec v_collectBlockBody = (fun (fuel : int) (start : int) (cs : t_Chars) (depth : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt (v_charsPos cs))) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedBlockComment) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (if (c2 < 0) then ((((v_collectBlockBody (fuel - 1)) start) ((v_charsStep c) cs)) depth) else (if (if (c = 123) then (c2 = 45) else false) then ((((v_collectBlockBody (fuel - 1)) start) (v_charsNext2 cs)) (depth + 1)) else (if (if (c = 45) then (c2 = 125) else false) then (if (depth = 1) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple3_t3_u0 = ((v_charsSlice start) cs); B_dData_dTuple.f_Tuple3_t3_u1 = (v_charsNext2 cs); B_dData_dTuple.f_Tuple3_t3_u2 = (v_charsPos2 cs) })) else ((((v_collectBlockBody (fuel - 1)) start) (v_charsNext2 cs)) (depth - 1))) else ((((v_collectBlockBody (fuel - 1)) start) ((v_charsStep c) cs)) depth)))))))))
 
-# 401 "Vunac/Frontend/Lexer.vuna"
+# 399 "Vunac/Frontend/Lexer.vuna"
 let rec v_skipTriviaCommentsGo = (fun (fuel : int) (acc : t_Comment Core.t_List) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.v_reverse acc) })) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (let p = (v_charsPos cs) in (if (v_isSpace c) then (((v_skipTriviaCommentsGo (fuel - 1)) acc) ((v_charsStep c) cs)) else (if (c2 < 0) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.v_reverse acc) })) else (if (if (c = 45) then (c2 = 45) else false) then (let body = (v_charsNext2 cs) in (let nd_uscrut7 = ((((v_collectLineBody (fuel - 1)) (v_charsOffset body)) (v_charsPos2 cs)) body) in (match nd_uscrut7 with
   | Base_dDiagnostic.C_Check_OkC (dtb__41) -> (match dtb__41 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__42; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__43; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__44 } -> (((v_skipTriviaCommentsGo (fuel - 1)) (Core.C_List__x58__x58_ ({ f_Comment_commentKind = C_CKind_CLine; f_Comment_commentText = (v_trimTrailingSpace dtb__42); f_Comment_commentSpan = ((v_commentSpanOf p) dtb__44) }, acc))) dtb__43)
@@ -287,27 +287,27 @@ let rec v_skipTriviaCommentsGo = (fun (fuel : int) (acc : t_Comment Core.t_List)
   | _ -> failwith "DT: impossible branch"
 ))) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.v_reverse acc) }))))))))))))
 
-# 398 "Vunac/Frontend/Lexer.vuna"
+# 396 "Vunac/Frontend/Lexer.vuna"
 let v_skipTriviaComments = (fun (fuel : int) (cs : t_Chars) -> (((v_skipTriviaCommentsGo fuel) Core.C_List_Nil) cs))
 
-# 678 "Vunac/Frontend/Lexer.vuna"
+# 676 "Vunac/Frontend/Lexer.vuna"
 let rec v_scanTextEscapedGo = (fun (fuel : int) (multi : bool) (cs : t_Chars) (segStart : int) (acc : string Core.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt (v_charsPos cs))) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedString) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (let c3 = ((v_charsPeekAt 2) cs) in (let p = (v_charsPos cs) in (if (if (c = 36) then (c2 = 123) else false) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_joinSegments acc) ((v_charsSlice segStart) cs)); B_dData_dTuple.f_Tuple2_t2_u1 = cs })) else (if (c = 92) then (if (c2 < 0) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt p)) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedString) else (match (v_decodeEscape c2) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt p)) Base_dErrorCatalog_dLexParse.C_LexError_UnknownEscape)
   | B_dData_dMaybe.C_Maybe_Just (dtb__51) -> (((((v_scanTextEscapedGo (fuel - 1)) multi) (v_charsNext2 cs)) ((v_charsOffset cs) + 2)) (Core.C_List__x58__x58_ ((Core.dtp_pack (Core.C_List__x58__x58_ (dtb__51, Core.C_List_Nil))), (Core.C_List__x58__x58_ (((v_charsSlice segStart) cs), acc)))))
   | _ -> failwith "DT: impossible branch"
 )) else (if (c = 34) then (if multi then (if (if (c2 = 34) then (c3 = 34) else false) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_joinSegments acc) ((v_charsSlice segStart) cs)); B_dData_dTuple.f_Tuple2_t2_u1 = cs })) else (((((v_scanTextEscapedGo (fuel - 1)) multi) ((v_charsStep c) cs)) segStart) acc)) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_joinSegments acc) ((v_charsSlice segStart) cs)); B_dData_dTuple.f_Tuple2_t2_u1 = cs }))) else (if (if (Core.v_not multi) then (c = 10) else false) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt p)) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedString) else (((((v_scanTextEscapedGo (fuel - 1)) multi) ((v_charsStep c) cs)) segStart) acc))))))))))))
 
-# 675 "Vunac/Frontend/Lexer.vuna"
+# 673 "Vunac/Frontend/Lexer.vuna"
 let v_scanTextEscaped = (fun (fuel : int) (multi : bool) (cs : t_Chars) (segStart : int) (prefix : string) -> (((((v_scanTextEscapedGo fuel) multi) cs) segStart) (Core.C_List__x58__x58_ (prefix, Core.C_List_Nil))))
 
-# 649 "Vunac/Frontend/Lexer.vuna"
+# 647 "Vunac/Frontend/Lexer.vuna"
 let rec v_scanTextRun = (fun (fuel : int) (multi : bool) (cs : t_Chars) (runStart : int) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt (v_charsPos cs))) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedString) else (let c = (v_charsPeek cs) in (let c2 = ((v_charsPeekAt 1) cs) in (let c3 = ((v_charsPeekAt 2) cs) in (let p = (v_charsPos cs) in (if (if (c = 36) then (c2 = 123) else false) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_charsSlice runStart) cs); B_dData_dTuple.f_Tuple2_t2_u1 = cs })) else (if (c = 92) then (if (c2 < 0) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt p)) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedString) else (match (v_decodeEscape c2) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt p)) Base_dErrorCatalog_dLexParse.C_LexError_UnknownEscape)
   | B_dData_dMaybe.C_Maybe_Just (dtb__52) -> (((((v_scanTextEscaped (fuel - 1)) multi) cs) (v_charsOffset cs)) ((v_charsSlice runStart) cs))
   | _ -> failwith "DT: impossible branch"
 )) else (if (c = 34) then (if multi then (if (if (c2 = 34) then (c3 = 34) else false) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_charsSlice runStart) cs); B_dData_dTuple.f_Tuple2_t2_u1 = cs })) else ((((v_scanTextRun (fuel - 1)) multi) ((v_charsStep c) cs)) runStart)) else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_charsSlice runStart) cs); B_dData_dTuple.f_Tuple2_t2_u1 = cs }))) else (if (if (Core.v_not multi) then (c = 10) else false) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt p)) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedString) else ((((v_scanTextRun (fuel - 1)) multi) ((v_charsStep c) cs)) runStart))))))))))))
 
-# 617 "Vunac/Frontend/Lexer.vuna"
+# 615 "Vunac/Frontend/Lexer.vuna"
 let rec v_scanTemplateText = (fun (fuel : int) (multi : bool) (cs : t_Chars) (runStart : int) (parts : t_TmplPart Core.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (let nd_uscrut5 = ((((v_scanTextRun (fuel - 1)) multi) cs) runStart) in (match nd_uscrut5 with
   | Base_dDiagnostic.C_Check_OkC (dtb__53) -> (match dtb__53 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__54; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__55 } -> (let parts1 = (if (dtb__54 = "") then parts else (Core.C_List__x58__x58_ ((C_TmplPart_TPText (dtb__54)), parts))) in (if (v_charsEmpty dtb__55) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt (v_charsPos dtb__55))) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedString) else (if ((v_charsPeek dtb__55) = 36) then (let nd_uscrut13 = ((((v_lexHoleTokens (fuel - 1)) 0) (v_charsNext2 dtb__55)) Core.C_List_Nil) in (match nd_uscrut13 with
@@ -323,7 +323,7 @@ let rec v_scanTemplateText = (fun (fuel : int) (multi : bool) (cs : t_Chars) (ru
   | Base_dDiagnostic.C_Check_ErrC (dtb__60) -> (Base_dDiagnostic.C_Check_ErrC (dtb__60))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 707 "Vunac/Frontend/Lexer.vuna"
+# 705 "Vunac/Frontend/Lexer.vuna"
 and v_lexHoleTokens = (fun (fuel : int) (depth : int) (cs : t_Chars) (acc : t_PTok Core.t_List) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (match ((v_skipTrivia (fuel - 1)) cs) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__61) -> (Base_dDiagnostic.C_Check_ErrC (dtb__61))
   | Base_dDiagnostic.C_Check_OkC (dtb__62) -> (if (v_charsEmpty dtb__62) then ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt (v_charsPos dtb__62))) Base_dErrorCatalog_dLexParse.C_LexError_UnterminatedInterpolation) else (if (if ((v_charsPeek dtb__62) = 125) then (depth = 0) else false) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 })) else (let nd_uscrut6 = ((v_lexOneToken (fuel - 1)) dtb__62) in (match nd_uscrut6 with
@@ -336,7 +336,7 @@ and v_lexHoleTokens = (fun (fuel : int) (depth : int) (cs : t_Chars) (acc : t_PT
 ))))
   | _ -> failwith "DT: impossible branch"
 )))
-# 732 "Vunac/Frontend/Lexer.vuna"
+# 730 "Vunac/Frontend/Lexer.vuna"
 and v_lexOneToken = (fun (fuel : int) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (v_charsEmpty cs) then (Base_dDiagnostic.v_icInternal "lexOneToken on empty input") else (let c = (v_charsPeek cs) in (let p = (v_charsPos cs) in (let next = ((v_charsStep c) cs) in (if (if (c = 64) then (v_startsWithVunaAt next) else false) then (let nd_uscrut5 = (((v_collectInternalIdent (fuel - 1)) (v_charsOffset cs)) next) in (match nd_uscrut5 with
   | Base_dDiagnostic.C_Check_OkC (dtb__67) -> (match dtb__67 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__68; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__69 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = { f_PTok_ptokTok = (v_classifyIdent dtb__68); f_PTok_ptokPos = p }; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__69 }))
@@ -377,7 +377,7 @@ and v_lexOneToken = (fun (fuel : int) (cs : t_Chars) -> (if (fuel <= 0) then (Ba
   | Base_dDiagnostic.C_Check_ErrC (dtb__88) -> (Base_dDiagnostic.C_Check_ErrC (dtb__88))
   | _ -> failwith "DT: impossible branch"
 )) else ((Base_dErrorCatalog_dLexParse.v_lexErr0At (v_lexSpanAt p)) Base_dErrorCatalog_dLexParse.C_LexError_UnexpectedCharacter))))))))))))))
-# 779 "Vunac/Frontend/Lexer.vuna"
+# 777 "Vunac/Frontend/Lexer.vuna"
 and v_lexStringToken = (fun (fuel : int) (cs : t_Chars) (p : Base_dLoc.t_Pos) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (if (if ((v_charsPeek cs) = 34) then (((v_charsPeekAt 1) cs) = 34) else false) then (let body = (v_dropOpeningNewline (v_charsNext2 cs)) in (let nd_uscrut4 = (((((v_scanTemplateText (fuel - 1)) true) body) (v_charsOffset body)) Core.C_List_Nil) in (match nd_uscrut4 with
   | Base_dDiagnostic.C_Check_OkC (dtb__89) -> (match dtb__89 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__90; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__91; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__92 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = { f_PTok_ptokTok = (C_Tok_TTmpl (true, dtb__90, dtb__92)); f_PTok_ptokPos = p }; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__91 }))
@@ -386,7 +386,7 @@ and v_lexStringToken = (fun (fuel : int) (cs : t_Chars) (p : Base_dLoc.t_Pos) ->
   | Base_dDiagnostic.C_Check_ErrC (dtb__93) -> (Base_dDiagnostic.C_Check_ErrC (dtb__93))
   | _ -> failwith "DT: impossible branch"
 ))) else (((v_lexSingleStringToken (fuel - 1)) cs) p))))
-# 792 "Vunac/Frontend/Lexer.vuna"
+# 790 "Vunac/Frontend/Lexer.vuna"
 and v_lexSingleStringToken = (fun (fuel : int) (body : t_Chars) (p : Base_dLoc.t_Pos) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (let nd_uscrut3 = (((((v_scanTemplateText (fuel - 1)) false) body) (v_charsOffset body)) Core.C_List_Nil) in (match nd_uscrut3 with
   | Base_dDiagnostic.C_Check_OkC (dtb__94) -> (match dtb__94 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__95; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__96; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__97 } -> (let nd_uscrut12 = dtb__95 in (match nd_uscrut12 with
@@ -405,7 +405,7 @@ and v_lexSingleStringToken = (fun (fuel : int) (body : t_Chars) (p : Base_dLoc.t
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 818 "Vunac/Frontend/Lexer.vuna"
+# 816 "Vunac/Frontend/Lexer.vuna"
 let rec v_lexCharsWithRev = (fun (fuel : int) (acc : t_Comment Core.t_List) (toks : t_PTok Core.t_List) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (let nd_uscrut4 = ((v_skipTriviaComments fuel) cs) in (match nd_uscrut4 with
   | Base_dDiagnostic.C_Check_OkC (dtb__102) -> (match dtb__102 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__103; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__104 } -> (if (v_charsEmpty dtb__103) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Core.C_List__x58__x58_ ({ f_PTok_ptokTok = C_Tok_TEof; f_PTok_ptokPos = ((v_posWithEnd (v_charsPos dtb__103)) (v_charsOffset dtb__103)) }, toks)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.v_reverse ((B_dData_dList.v_append (B_dData_dList.v_reverse dtb__104)) acc)) })) else (let nd_uscrut11 = ((v_lexOneToken fuel) dtb__103) in (match nd_uscrut11 with
@@ -422,7 +422,7 @@ let rec v_lexCharsWithRev = (fun (fuel : int) (acc : t_Comment Core.t_List) (tok
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 812 "Vunac/Frontend/Lexer.vuna"
+# 810 "Vunac/Frontend/Lexer.vuna"
 let v_lexCharsWith = (fun (fuel : int) (acc0 : t_Comment Core.t_List) (cs : t_Chars) -> (let nd_uscrut3 = ((((v_lexCharsWithRev fuel) acc0) Core.C_List_Nil) cs) in (match nd_uscrut3 with
   | Base_dDiagnostic.C_Check_OkC (dtb__110) -> (match dtb__110 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__111; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__112 } -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse dtb__111); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__112 }))
@@ -432,7 +432,7 @@ let v_lexCharsWith = (fun (fuel : int) (acc0 : t_Comment Core.t_List) (cs : t_Ch
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 841 "Vunac/Frontend/Lexer.vuna"
+# 839 "Vunac/Frontend/Lexer.vuna"
 let rec v_lexCharsRev = (fun (fuel : int) (acc : t_PTok Core.t_List) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (match ((v_skipTrivia fuel) cs) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__114) -> (Base_dDiagnostic.C_Check_ErrC (dtb__114))
   | Base_dDiagnostic.C_Check_OkC (dtb__115) -> (if (v_charsEmpty dtb__115) then (Base_dDiagnostic.C_Check_OkC ((Core.C_List__x58__x58_ ({ f_PTok_ptokTok = C_Tok_TEof; f_PTok_ptokPos = ((v_posWithEnd (v_charsPos dtb__115)) (v_charsOffset dtb__115)) }, acc)))) else (let nd_uscrut5 = ((v_lexOneToken fuel) dtb__115) in (match nd_uscrut5 with
@@ -446,14 +446,14 @@ let rec v_lexCharsRev = (fun (fuel : int) (acc : t_PTok Core.t_List) (cs : t_Cha
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 835 "Vunac/Frontend/Lexer.vuna"
+# 833 "Vunac/Frontend/Lexer.vuna"
 let v_lexChars = (fun (fuel : int) (cs : t_Chars) -> (match (((v_lexCharsRev fuel) Core.C_List_Nil) cs) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__120) -> (Base_dDiagnostic.C_Check_ErrC (dtb__120))
   | Base_dDiagnostic.C_Check_OkC (dtb__121) -> (Base_dDiagnostic.C_Check_OkC ((B_dData_dList.v_reverse dtb__121)))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 862 "Vunac/Frontend/Lexer.vuna"
+# 860 "Vunac/Frontend/Lexer.vuna"
 let rec v_lexCharsUpToRev = (fun (limit : int) (fuel : int) (acc : t_PTok Core.t_List) (cs : t_Chars) -> (if (fuel <= 0) then (Base_dDiagnostic.v_icFuel "lexer") else (match ((v_skipTrivia fuel) cs) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__122) -> (Base_dDiagnostic.C_Check_ErrC (dtb__122))
   | Base_dDiagnostic.C_Check_OkC (dtb__123) -> (if (v_charsEmpty dtb__123) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = false })) else (if ((v_charsOffset dtb__123) >= limit) then (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = true })) else (let nd_uscrut6 = ((v_lexOneToken fuel) dtb__123) in (match nd_uscrut6 with
@@ -467,16 +467,16 @@ let rec v_lexCharsUpToRev = (fun (limit : int) (fuel : int) (acc : t_PTok Core.t
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 859 "Vunac/Frontend/Lexer.vuna"
+# 857 "Vunac/Frontend/Lexer.vuna"
 let v_lexCharsUpTo = (fun (limit : int) (fuel : int) (cs : t_Chars) -> ((((v_lexCharsUpToRev limit) fuel) Core.C_List_Nil) cs))
 
-# 881 "Vunac/Frontend/Lexer.vuna"
+# 879 "Vunac/Frontend/Lexer.vuna"
 let v_lexSourceWithComments = (fun (source : string) -> (((v_lexCharsWith (v_sourceFuel source)) Core.C_List_Nil) (v_charsStart source)))
 
-# 884 "Vunac/Frontend/Lexer.vuna"
+# 882 "Vunac/Frontend/Lexer.vuna"
 let v_lexSource = (fun (source : string) -> ((v_lexChars (v_sourceFuel source)) (v_charsStart source)))
 
-# 887 "Vunac/Frontend/Lexer.vuna"
+# 885 "Vunac/Frontend/Lexer.vuna"
 let v_lexComments = (fun (source : string) -> (let nd_uscrut1 = (v_lexSourceWithComments source) in (match nd_uscrut1 with
   | Base_dDiagnostic.C_Check_OkC (dtb__128) -> (match dtb__128 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__129; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__130 } -> (Base_dDiagnostic.C_Check_OkC (dtb__130))
@@ -492,19 +492,19 @@ let v_charsLineCol = (fun (p : t_Chars) -> (match p with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 250 "Vunac/Frontend/Lexer.vuna"
+# 248 "Vunac/Frontend/Lexer.vuna"
 let v_commentKind = (fun (p : t_Comment) -> (match p with
   | { f_Comment_commentKind = dtb__135; f_Comment_commentText = dtb__136; f_Comment_commentSpan = dtb__137 } -> dtb__135
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 251 "Vunac/Frontend/Lexer.vuna"
+# 249 "Vunac/Frontend/Lexer.vuna"
 let v_commentText = (fun (p : t_Comment) -> (match p with
   | { f_Comment_commentKind = dtb__138; f_Comment_commentText = dtb__139; f_Comment_commentSpan = dtb__140 } -> dtb__139
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 252 "Vunac/Frontend/Lexer.vuna"
+# 250 "Vunac/Frontend/Lexer.vuna"
 let v_commentSpan = (fun (p : t_Comment) -> (match p with
   | { f_Comment_commentKind = dtb__141; f_Comment_commentText = dtb__142; f_Comment_commentSpan = dtb__143 } -> dtb__143
   | _ -> failwith "DT: impossible branch"

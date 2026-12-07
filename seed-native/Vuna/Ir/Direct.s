@@ -10377,7 +10377,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_directOriginal:
   mov rax, rdx
   jmp .L648
   .L647:
-  mov rax, [rbp-24]
+  call rt_trap_impossible
   .L648:
   mov rsp, rbp
   pop rbp
@@ -10747,7 +10747,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_directTwin:
   .L657:
   jmp .L653
   .L652:
-  lea rax, [rip + rt_zero_ctor]
+  call rt_trap_impossible
   .L653:
   mov rsp, rbp
   pop rbp

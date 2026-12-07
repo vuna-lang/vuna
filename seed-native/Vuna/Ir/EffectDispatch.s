@@ -2612,7 +2612,7 @@ vuna_Vuna_x46_Ir_x46_EffectDispatch_x46_dispatchDef:
   mov rax, rdx
   jmp .L152
   .L151:
-  mov rax, [rbp-16]
+  call rt_trap_impossible
   .L152:
   mov rsp, rbp
   pop rbp

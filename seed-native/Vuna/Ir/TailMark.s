@@ -2341,7 +2341,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_tmcAltM:
 vuna_Vuna_x46_Ir_x46_TailMark_x46_tmcCandidate:
   push rbp
   mov rbp, rsp
-  sub rsp, 240
+  sub rsp, 208
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L104:
@@ -2419,22 +2419,7 @@ vuna_Vuna_x46_Ir_x46_TailMark_x46_tmcCandidate:
   .L108:
   jmp .L106
   .L105:
-  cmp qword ptr [rbp-32], 1
-  jne .L109
-  .L105x:
-  mov rdx, [rbp-24]
-  mov rax, [rdx+8]
-  mov rdx, [rbp-24]
-  mov rax, [rdx+16]
-  mov rdx, [rbp-24]
-  mov rax, [rdx+24]
-  mov rdx, [rbp-24]
-  mov rax, [rdx+32]
-  mov rax, 0
-  jmp .L110
-  .L109:
   call rt_trap_impossible
-  .L110:
   .L106:
   mov rsp, rbp
   pop rbp
