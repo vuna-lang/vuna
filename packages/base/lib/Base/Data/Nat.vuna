@@ -10,15 +10,19 @@ import Base.Class.Num
 import Base.Class.Ord
 import Base.Class.Eq
 
+-- | `Int` 转 `Nat`，负数夹到 0。
 export fromIntClamp : Int -> Nat
 fromIntClamp = natFromInt
 
+-- | `Int` 转 `Nat`，负数给 `Nothing`。
 export fromIntMaybe : Int -> Maybe Nat
 fromIntMaybe n = if n < 0 then Nothing else Just (fromIntClamp n)
 
+-- | 前驱（`0` 保持 `0`）。
 export pred : Nat -> Nat
 pred n = minus n 1
 
+-- | 是否为零。
 export isZero : Nat -> Bool
 isZero n = toInt n == 0
 

@@ -431,7 +431,7 @@ pending 队列规模分桶（`elab.dict.pending.b*`，走 `VUNA_LOG=debug` 的 `
 `Elab.Meta.dtCtorLookup`；`Core.Eval.quote` 与 `List` 的 `unpack` 次之。
 
 据此落地的改动：
-- 局部 binder 的引用不再走运算符特化链（`+` / `==` / `Base.Class.Num.*` 只可能是全局名）：
+- 局部 binder 的引用不再走运算符特化链（`+` / `==` / `Vuna.Core.Num.*` 只可能是全局名）：
   `EVar` 自用时间 4.6 s → 3.6 s；
 - check 路径只跑程序级检查 + 名字级分组护栏 / List 桥接判据
   （`Lowering.Program.checkProgramCodegenOf`），不 lowering、不装配 unit / entry（gh#80）；
@@ -614,8 +614,8 @@ span 总和 native **61.5 s** / OCaml **18.4 s** ⇒ **3.35×**（wall 36.2 s / 
 把幂等但没有严格边的图也并进闭包，`Ignore.matchSegments` 这种程序会被误判为不终止。
 
 **已处置（闭包扫描复用）**：`checkPackage` 现在只做一次「整根原始扫描」，把结果
-（未补 Prelude 边、未分配地址的 `ClosureMod` 列表）传给依赖包的递归检查；每个上下文按自己的
-roots 过滤再做纯投影（Prelude 边 + 接口地址）。依赖闭包的 roots 是根包 roots 的子集，
+（未补自动导入边、未分配地址的 `ClosureMod` 列表）传给依赖包的递归检查；每个上下文按自己的
+roots 过滤再做纯投影（自动导入边 + 接口地址）。依赖闭包的 roots 是根包 roots 的子集，
 per-root 的 `pkgKey` / `pkgEnv` 与上下文无关，所以过滤结果与逐上下文重扫等价。
 
 读数（同一输入空 store）：

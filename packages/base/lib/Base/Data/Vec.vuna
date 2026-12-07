@@ -11,18 +11,23 @@ import Base.Class.Foldable
 import Base.Class.Eq
 import Base.Container.Array as Array
 
+-- | 取首元素（长度非零由类型保证）。
 export vhead : {n : Nat} -> Vec (Succ n) a -> a
 vhead xs = arrayGet (@vuna@prim_vecToArray xs) 0
 
+-- | 去掉首元素。
 export vtail : {n : Nat} -> Vec (Succ n) a -> Vec n a
 vtail xs = @vuna@prim_vecFromArray (arrayRemoveAt (@vuna@prim_vecToArray xs) 0)
 
+-- | 向量长度。
 export vlen : {n : Nat} -> Vec n a -> Nat
 vlen xs = natFromInt (arrayLength (@vuna@prim_vecToArray xs))
 
+-- | 按下标取元素。
 export get : {n : Nat} -> Vec n a -> Fin n -> a
 get xs i = arrayGet (@vuna@prim_vecToArray xs) (natToInt (finToNat i))
 
+-- | 按 `Nat` 取元素，越界给 `Nothing`。
 export getMaybe : {n : Nat} -> Vec n a -> Nat -> Maybe a
 getMaybe xs n =
   if natToInt n < arrayLength (@vuna@prim_vecToArray xs) then
@@ -30,15 +35,18 @@ getMaybe xs n =
   else
     Nothing
 
+-- | 按函数生成定长向量。
 export tabulate : (n : Nat) -> (Fin n -> a) -> Vec n a
 tabulate 0 _ = []
 tabulate (Succ k) f = @vuna@prim_vecFromArray (Array.init (Succ k) (\i => f (finOfNatSucc k i)))
 
+-- | `Nat` 转 `Fin (Succ k)`（越界夹到最后）。
 finOfNatSucc : (k : Nat) -> Nat -> Fin (Succ k)
 finOfNatSucc _ 0 = FZero
 finOfNatSucc 0 (Succ _) = FZero
 finOfNatSucc (Succ j) (Succ i) = FSucc (finOfNatSucc j i)
 
+-- | 用向量中的参数替换模板占位符。
 export substTemplate : {n : Nat} -> String -> Vec n String -> String
 substTemplate template args = strSubstTemplate template (vecToList args)
 

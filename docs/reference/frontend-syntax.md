@@ -249,7 +249,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `$` 低优先级应用 | ✓ | ✓ | ✓ | `Base.Data.Function.($)`，`infixr 0` | 已支持（库层） |
 | 管道 `\|>` / `&` | `&` | — | `#` | `Base.Data.Function.(\|>)`，`infixl 1`（`&` / `#` 不做） | 已支持（库层） |
-| 组合子 `id` / `const` / `flip` / `compose` | ✓ | ✓ | ✓ | `Base.Data.Function`，随 `Prelude` 可见 | 已支持 |
+| 组合子 `id` / `const` / `flip` / `compose` | ✓ | ✓ | ✓ | `Base.Data.Function`，随 `Base` 门面可见 | 已支持 |
 | `do` 内 `let` | ✓ | ✓ | ✓ | `let` + 绑定块（签名行 / 局部函数 / `let pat = e` 都可用） | 已支持（纯绑定） |
 | `do` 模式绑定 | ✓ | ✓ | ✓ | 降级成 `bind e (\v -> case v of pat => 后续语句)` | 已支持（不可反驳模式；可反驳模式报 `TC_NotExhaustive`，无 `MonadFail`） |
 | guards（函数 / case / let） | ✓ | ✓ | ✓ | 无 | 不做（穷尽性 + 模式矩阵成本高） |

@@ -884,6 +884,7 @@ intrinsicTypeTarget "String" = Just strTypeName
 intrinsicTypeTarget "Float" = Just floatTypeName
 intrinsicTypeTarget name = lookupShortType name typeIntrinsicArities
 
+-- | 在类型构造子表里按短名查 canonical 文本。
 lookupShortType : String -> List TypeIntrinsic -> Maybe String
 lookupShortType _ [] = Nothing
 lookupShortType name (t :: rest) =
@@ -892,20 +893,24 @@ lookupShortType name (t :: rest) =
   else
     lookupShortType name rest
 
+-- | 取点号名的最后一段（尾递归）。
 lastSegmentGo : String -> List String -> String
 lastSegmentGo x [] = x
 lastSegmentGo _ (y :: rest) = lastSegmentGo y rest
 
+-- | 取点号名的最后一段。
 lastSegment : String -> String
 lastSegment s =
   case Str.split "." s of
     [] => s
     x :: rest => lastSegmentGo x rest
 
+-- | 类型位置放行的内建类型短名列表。
 export intrinsicSourceTypeNames : List String
 intrinsicSourceTypeNames =
   append (map lastSegment typeIntrinsicNames) (map lastSegment typeIntrinsicCtorNames)
 
+-- | 该短名是否是类型位置放行的内建类型名。
 export isIntrinsicTypeName : String -> Bool
 isIntrinsicTypeName name = memName name preludeTypeNames
 
@@ -969,6 +974,7 @@ canonicalFamilies =
 export findCanonicalFamily : String -> Maybe CanonicalFamily
 findCanonicalFamily name = findCanonicalFamilyGo name canonicalFamilies
 
+-- | 在类型构造子表里查找短名对应的 canonical 家族（递归）。
 findCanonicalFamilyGo : String -> List CanonicalFamily -> Maybe CanonicalFamily
 findCanonicalFamilyGo name [] = Nothing
 findCanonicalFamilyGo name (f :: rest) =
@@ -1530,30 +1536,39 @@ preludeIntrinsicNames = append preludeTypeNames preludeValueNames
 export orderingTypeName : String
 orderingTypeName = langItemText LiOrderingTypeName
 
+-- | `Eq` 的 canonical class 名。
 export eqClassName : String
 eqClassName = langItemText LiEqClassName
 
+-- | `Ord` 的 canonical class 名。
 export ordClassName : String
 ordClassName = langItemText LiOrdClassName
 
+-- | `Num` 的 canonical class 名。
 export numClassName : String
 numClassName = langItemText LiNumClassName
 
+-- | `Show` 的 canonical class 名。
 export showClassName : String
 showClassName = langItemText LiShowClassName
 
+-- | `Num` 加法方法的 canonical 名。
 export numAddName : String
 numAddName = langItemText LiNumAddName
 
+-- | `Num` 减法方法的 canonical 名。
 export numSubName : String
 numSubName = langItemText LiNumSubName
 
+-- | `Nat` 加法的 canonical 名。
 export numPlusName : String
 numPlusName = langItemText LiNumPlusName
 
+-- | `Nat` 减法的 canonical 名。
 export numMinusName : String
 numMinusName = langItemText LiNumMinusName
 
+-- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String
 dispatchIdIntrinsicName = langItemText LiDispatchIdIntrinsicName
 
@@ -1563,6 +1578,7 @@ dispatchIdIntrinsicName = langItemText LiDispatchIdIntrinsicName
 export dispatchIdOf : String -> Int
 dispatchIdOf s = dispatchIdChars (strUnpack s) 2166136261
 
+-- | 派发 id 后缀使用的字符集判断。
 dispatchIdChars : List Int -> Int -> Int
 dispatchIdChars [] h = bitAnd h 1073741823
 dispatchIdChars (c :: rest) h = dispatchIdChars rest (bitAnd ((bitXor h c) * 16777619) 4294967295)

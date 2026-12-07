@@ -70,7 +70,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   提取，提取不到才报 `TC_CannotSolveHigherOrder`。完整高阶合一未实现（gh#95）。
 - 族的类型级应用（`Vec n a`）保持中性（`TGlobal` / `NGlobal` spine），只在 unification
   时按定义性相等比较，不做类型级求值。
-- 没有内置的归纳相等族 `Eq`（DT 用来做证明的 `data Eq`）；`Base.Class.Eq` 是 class。`Nat` / `Vec` /
+- 没有内置的归纳相等族 `Eq`（DT 用来做证明的 `data Eq`）；`Vuna.Core` 的 `Eq` 是 class。`Nat` / `Vec` /
   `Fin` 也是普通族（`Base.Data.Nat` / `Base.Data.Vec` / `Base.Data.Fin`，用户也可以自己声明）。
   `Bool` / `List` 的 canonical 身份见 [primitives.md](primitives.md)。
 - 索引 binder 的擦除：隐式索引恒擦除（无运行时字段）；显式索引未标注时是 `RigOmega`，
@@ -128,20 +128,21 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
   （`TC_NoInstanceFound` / `TC_EqRequiresEvidence`）。**没有泛型结构比较兜底**，
   核心求值与编译产物也没有第二套相等算法。
 - **运算符是方法名**：`==` / `/=` / `<` / `<=` / `>` / `>=` 不是独立的语义
-  入口，而是 `Base.Class.Eq` / `Base.Class.Ord` 的方法名本身。`a == b` 与 `(==) a b` 是同一个调用；
+  入口，而是 `Vuna.Core` 的 `Eq` / `Ord` class 的方法名本身。`a == b` 与 `(==) a b` 是同一个调用；
   Elab 的特化按「`Eq` / `Ord` 方法投影的饱和应用」判定（`Elab.Dict.isEqMethod` /
   `isCmpMethod`），不按运算符名。运算符不产生新的运行时名字。实例落点规则见
   [operators.md](operators.md)。
 - **`<` / `<=` / `>` / `>=`**：`Int` 内建特化；`String` / `Bool` 保留泛型运行时；
   其它类型必须有 `Ord` 证据，无实例 / 无类在 `check` 期报错。
 - 相等发生在**刚性类型变量**上时，搜不到实例会提升成隐式字典参数（延迟到调用点），
-  实例（含 `deriving` 生成的）仍优先。`Eq` / `Ord` / `Show` 的**声明**在
-  `Base.Class.Eq` / `Base.Class.Ord` / `Base.Class.Show`；实例按**落点规则**分布：`Int` → `Base.Data.Int`、
-  `String` 的 Eq/Ord → `Base.Data.String`、`Show String` → `Base.Class.Show`（String 经 Interp 依赖
-  Show，成环）；`Show Bool` → `Base.Data.Bool`，`Eq/Ord Bool` 随 class 留在 `Base.Class.Eq` /
-  `Base.Class.Ord`（Bool 是方法返回类型）；容器 `Show` 实例在各自类型模块。包上下文内所有源文件
-  （含 ad-hoc 单文件）随自动注入的 `Prelude` 可用（`Prelude` 显式 `import Base.Data.Int` 以加载
-  Int 实例）；class 与实例语义见 [records-classes.md](records-classes.md)。
+  实例（含 `deriving` 生成的）仍优先。`Eq` / `Ord` / `Show` 的**声明**在 `Vuna.Core`
+  （经 `Base.Class` / `Base` 门面可见）；实例按**落点规则**分布：
+  内置类型的核心实例在 `Vuna.Core`；`Int` 的其余实例 → `Base.Data.Int`、
+  `String` 的 Eq/Ord → `Base.Data.String`、`Show String` / `Show Bool` → `Vuna.Core`、
+  `Eq/Ord Bool` 随 class 留在 `Base.Class.Eq` / `Base.Class.Ord`（Bool 是方法返回类型）；容器 `Show` 实例在各自类型模块。包上下文内所有源文件
+  （含 ad-hoc 单文件）自动获得 `Vuna.Core`，核心实例因此可用；`Base` 门面再加载其余库实例
+  （`Base.vuna` 显式 `import Base.Data.Int`）；class 与实例语义见
+  [records-classes.md](records-classes.md)。
 - **延迟字典目标的诊断**：类参数已解出但实例搜索失败的延迟目标在收尾时报
   `TC_NoInstanceFound`（带字典目标）；同类目标的实例搜索若因递归深度预算（`instDepthBound`）
   耗尽而失败，则报 `TC_InstanceSearchExhausted`——「预算用完」不被降级成「缺实例」，
@@ -279,7 +280,7 @@ quantity / 线性规则见 [qtt.md](qtt.md)（quantity 与擦除口径以该页�
 - **零参顶层定义求值一次**：生成 `let v_x = body`；递归组里的零参非构造子 RHS 报
   `CG_RecursiveValueDefinition`。
 - **`main`**：`check` 不要求 `main`，`compile` / `pack` 要求；`main` 可为
-  `Int` / `Nat` / `String` / `Bool` 或 `Eff [] a`（`Eff` 是 `Base.Effect.Core` 的动作类型）。
+  `Int` / `Nat` / `String` / `Bool` 或 `Eff [] a`（`Eff` 是 `Vuna.Core` 的动作类型）。
   核心求值路径（`vuna test` 纯测试 / REPL）是纯核心求值，只展示 `Int` / `Nat` /
   `String` / `Bool`，任何 `main : Eff [] a` 一律明确报错。
 - 洞 `_` / 命名洞 `?name` 未解时报 `TC_UnsolvedHole`（带位置与目标类型，命名洞带洞名）；

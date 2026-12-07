@@ -183,6 +183,7 @@ packageExports package = package.packageManifest.manifestExports
 export packageLayers : Package -> List Layer
 packageLayers package = package.packageManifest.manifestLayers
 
+-- | 包是否自动注入 `Vuna.Core` + `Base`。
 export packageImplicitImports : Package -> Bool
 packageImplicitImports package = package.packageManifest.manifestImplicitImports
 

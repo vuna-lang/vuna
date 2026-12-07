@@ -13,6 +13,8 @@ roots 与 GC / 编译器身份；排障用 `VUNA_IFACE_AUDIT=1` 双路径对拍�
 ## 仓库分层
 
 ```text
+packages/core/lib/Vuna/Core.vuna   （包 vuna-core：语言内建层；源码在构建期生成到编译器内嵌的
+                                   Vuna.Compiler.CoreSource，Loader 以 Builtin.builtinModuleSources 注入）
 packages/compiler-base/lib/Vuna/Compiler/Base/   （独立包 vuna-compiler-base：IR 与编译器共用的最低层）
 ├─ Loc Check Diagnostic{,.Codec,.Render,.Dedupe} Encoding Hash Version Store CompilerObs Intrinsics RuntimeSym
 │               ErrorCatalog.vuna ErrorCatalog/{CatalogSupport,Internal,Codegen,Package,Resolve,Usage,Elab,Load,LexParse}
@@ -93,7 +95,7 @@ packages/compiler/lib/Vuna/Compiler/   （目录即层：层名 = 模块前缀�
  → Frontend.Lexer.lexSource      （token + Pos/Span；lexSourceWithComments 一次给 token + 注释）
  → Frontend.Parser.parseSource   （offside layout → AST + imports；工具用 parseSourceWithComments）
  → Frontend.Packages.Pkg.contextForFile   （最近 vuna.toml + 依赖闭包 → PackageContext；无则 base-only）
- → Loader.Load.loadProject    （import 图 → flatten → 宏定义期处理 `Loader.Macro` → fixity 重排 → `Loader.Expand` 展开内置 / 用户宏 → 名字解析；Prelude 自动注入：ad-hoc 恒注入、包内模块受 `[package]` 的 `implicit-prelude` 控制）
+ → Loader.Load.loadProject    （import 图 → flatten → 宏定义期处理 `Loader.Macro` → fixity 重排 → `Loader.Expand` 展开内置 / 用户宏 → 名字解析；自动导入：`Vuna.Core` 恒可见，依赖 `vuna-base` 时再注入 `Base` 门面；ad-hoc 单文件恒注入 `Base`，包内模块受 `[package]` 的 `implicit-prelude` 控制）
  → Elab.Driver.elabProgramFull   （只读 Ast；Records/Derive 展开 → 精化）
  → Lowering.ErasedView                （运行时 TVar 下标归一化 + 校验；类型面保留）
  → Lowering.Program               （Core → Ir：表示/形态/入口分类，程序级检查）
@@ -161,8 +163,9 @@ fmt/lint/index/doc 只 parse，仍按 `EInterp` 处理。详见
 可见性的唯一真源；每个内建直接用闭合的 `intrinsicSym : IrRtContractSym`
 （契约符号集在 `Base.RuntimeSym`），名字写错是编译错误。`Loader.Resolve`（arity、放行）、
 `Elab.Prelude`（签名）、`Core.Eval`（归约）、`Lowering.Program`（目标 → IR 节点）都消费它；OCaml 运行时文本在
-`Target.Ocaml.RuntimeSym`（契约 `Ir.RuntimeContract` 的唯一 OCaml 实现）。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是 base 普通
-data（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`），不按短名。
+`Target.Ocaml.RuntimeSym`（契约 `Ir.RuntimeContract` 的唯一 OCaml 实现）。内置身份按声明 symbol 判定：`Bool` / `List` / `Nat` 是
+`Vuna.Core` 的普通 data（`Base.Data.Bool` / `Base.Data.List` / `Base.Data.Nat` 重导出），
+不按短名。
 
 擦除检查由 `Lowering.Program.checkProgramOf` 负责（判据 `Core.rigIsErased`）；不透明字段的
 判定也在 Lowering（`ctorOpaqueFlagsOf`），后端只把 `IrTyOpaque` / `IrCast` 渲染成
@@ -223,7 +226,8 @@ vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
 **约束**：Toml/Manifest 不碰 I/O，Pkg 只做 lexical 规范化；**每个源文件唯一包上下文**，
 目录入口 `check/build <dir>` 直接 `loadPackage` 只认该目录 manifest（不向上找）；跨包只认
 依赖包 `[export]`，隐藏模块报错；依赖图 DAG、包名唯一；`[package]` 只接受 `name` 与可选
-`implicit-prelude`（默认 `true`；本仓库没有 `[capabilities]` / `[trust]` / `[privileged]` 段）。
+`implicit-prelude`（默认 `true`；控制本包模块是否自动注入 `Vuna.Core` / `Base`；本仓库没有
+`[capabilities]` / `[trust]` / `[privileged]` 段）。
 **依赖定位**：`path` 依赖 = 工作树目录（可变输入）；`git`/`url` 依赖 = 项目内物化视图
 `<项目根>/.vuna/packages/pkgs/<内容摘要>`（`vuna deps fetch` 写入，check/build 只读）。
 摘要规则与布局见 [package-store.md](reference/package-store.md)，决策见 D12–D15。

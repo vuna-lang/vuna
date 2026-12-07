@@ -1,10 +1,11 @@
 # 效应：Eff 统一动作、handler 与宿主层
 
-**现状**：用户面唯一动作类型是 `Eff r a`（`Base.Effect.Core`，构造子不导出；`MkEff` 是内部表示），
+**现状**：用户面唯一动作类型是 `Eff r a`（`Vuna.Core`，构造子不导出；`MkEff` 是内部表示），
 入口是 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler），执行入口分两个：
-`Base.Effect.Core.runPure : Eff [] a -> a`（纯动作）与不导出的 `runMain`（entry 折叠完 handler
+`Vuna.Core.runPure : Eff [] a -> a`（纯动作）与不导出的 `runMain`（entry 折叠完 handler
 之后的动作，行里带 `HostOp`）。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
-（只有第一方包可引用），类型固定为 `Eff [HostOp] a`（`Base.Effect.Host`）；用户面只有
+（只有第一方包可引用），类型固定为 `Eff [HostOp] a`（`HostOp` 在 `Vuna.Core`，由
+`Base.Effect.Host` 的 `runHost` / `hostSync` 关闭）；用户面只有
 `Base.Effect.*` 标签 + handler 这一条路径；Int/Nat 归一化只留在 handler 的结果索引
 （`Print`、`WriteFile`/`FileSize` 返回 `Nat`）。宿主 handler 的 op 解释在自己的
 `Eff [HostOp]` 行里跑原语（错误收口族用 `hostSync` 放回带 typed-error 的行），入口组合是
@@ -13,7 +14,7 @@
 **`Eff []` 就是纯**：求值不观察也不改变外部世界（发散与不变式破坏不计）。确定性的内部可变
 状态经 `Base.Effect.MutOp.MutOp` 标记行表达（空 data、无操作 / 无 handler，`with*` 在作用域
 结束时关闭它），所以 `Eff []` 里读不到任何可变句柄。信任入口只有两个：
-`Base.Effect.Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内 handler / `bracket`
+`Vuna.Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内 handler / `bracket`
 实现）与 `Base.Effect.Host.runHost : Eff [HostOp] a -> a`（实现就是 `runEff`，只接受宿主行）。
 拿到 `Eff [HostOp]` 值的入口是隐藏宿主原语；`hostSync` 把宿主原语放回任意行。`rowRem` 不对
 `HostOp` 归约，所以源码层没有第二条移除路径。`checks.eff-boundary` 禁止这些名字出现在 base
@@ -39,7 +40,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 用户面动作类型 | `Eff : Row -> Type -> Type`（`Base.Effect.Core` 的 data；行是 Type-1 擦除索引） |
+| 用户面动作类型 | `Eff : Row -> Type -> Type`（`Vuna.Core` 的 data；行是 Type-1 擦除索引） |
 | 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（OCaml 侧直接是 `Obj.t`，native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出，用户经 `pure`/`do`/`>>=`/handler 构造与消解 |
 | main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；钩子 `dtp_sched_main (fun () -> <runMain> (handlers… v_main))` |
 | 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；不导出的 `runMain` 执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
@@ -53,14 +54,14 @@
   `unhandled effect`。命名实例必须在进 main 之前被 handler 消掉（夹具
   `dt_err/112_entry_instance_not_default`、`dt_base/93_eff_named_row_handled`）。
 - `Eff []` 表示**纯**：求值不观察也不改变外部世界（发散与不变式破坏不计）。宿主交互只能出现在
-  `HostOp` 行里（`Base.Effect.Host`），宿主原语的类型固定为 `Eff [HostOp] a`，`rowRem` 不对
+  `HostOp` 行里（`HostOp` 在 `Vuna.Core`，关闭器在 `Base.Effect.Host`），宿主原语的类型固定为 `Eff [HostOp] a`，`rowRem` 不对
   `HostOp` 归约；确定性的内部可变状态经 `MutOp` 标记行表达（`with*` 关闭），所以 `Eff []`
   里读不到任何可变句柄。宿主副作用没有 manifest 能力/特权门控；用户面应经
   `Base.Effect.Core.*` 标签 + handler 使用效果（纪律/文档约定，见 §8.6）。
   `@vuna@` 内部名本身按包归属放行，普通包写出的隐藏名在解析期报 `RN_UnknownVariable`。
 - **动作入口**：`IEffRow`/`IRowCons`/`IGlobal` 行 BuiltinTy、`IEffHost`（宿主原语类型 =
   `Eff [HostOp] a`）、隐藏
-  `Base.Effect.Core.runMain`、`rowAppend` 行拼接与 `joinEff` 泛化、`builtinEffects` 表、entry
+  `Vuna.Core.runMain`、`rowAppend` 行拼接与 `joinEff` 泛化、`builtinEffects` 表、entry
   按 main 行自动嵌套 `runXHost`；Console/Fs/Clock/Env/Process/Stdin/Net 有带行
   handler（Net 另带 `net-error` 收口），Ref 只允许行、不需要 handler（`beImpl=""`）。
   表项同时带直连分类（`HostClass`：`HostHandled` / `HostDirect` / `HostAbort`），
@@ -208,10 +209,10 @@
   （`Named "audit" ConsoleOp`）。
 - **列表字面量通用展开**：parser 把 `[]` / `[e1, e2]` 解析成保留名
   `@vuna@list@nil` / `@vuna@list@cons`（不是构造子名字解析）；精化器按**期望族**的短名
-  `Nil` / `(::)` 展开（`List`、`Vec`、`Base.Effect.Core.Row` 与用户自定义同形族都走这一条），
-  期望族未知时默认 `Base.Data.List.List`。因此在**期望 kind 为 `Row`** 的位置 `[Fetch]` 展开为
+  `Nil` / `(::)` 展开（`List`、`Vec`、`Vuna.Core.Row` 与用户自定义同形族都走这一条），
+  期望族未知时默认 `Vuna.Core.List`。因此在**期望 kind 为 `Row`** 的位置 `[Fetch]` 展开为
   `Named "default" Fetch :: Nil`（裸标签补默认名），`[]` 展开为
-  `Base.Effect.Core.Row.Nil`；`Vec n a` / 用户自定义的 `Nil`/`(::)` 族同样适用。模式
+  `Vuna.Core.Row.Nil`；`Vec n a` / 用户自定义的 `Nil`/`(::)` 族同样适用。模式
   `[]` / `[a, b]` 按 scrutinee 族逐层展开（`Elab/Term/Impl` 的
   `listLitElems`/`expandListLit` 与模式解析器），parser/AST 不需要区分类型/项位置。
   夹具 `dt_base/45_eff_row_sugar`、`dt_base/54_list_literal_families`。
@@ -264,8 +265,9 @@
 
 | 模块 | 内容 |
 | --- | --- |
-| `Base.Effect.Core` | `Row(..)`、`Named`、`Eff`、`Member(..)`/`rowRem`、内建 `Functor`/`Applicative`/`Monad (Eff r)`（`do`/`>>=`/`>>`，不提供 `bindEff`/`pureEff`）、`sendCore`/`handleCore`/`handleCoreLin`（线性续延 `LinFun`，abort 用 `discardLinFun`）、`handleWith`/`handleWithAt` + `EffSig`/`sigFn`/`sigOf`/`resIdx`（`handle` 语法的两个降级目标：handler 类型显式、效应签名作擦除量；行首条目版用于 comp 行未具体化）、`bracket`/`finally`、`weaken`、`joinEff`/`raise`、`runPure` |
-| `Base.Effect.Host` | 宿主行标记 `HostOp : Type -> Type`（空 data，无操作/无 handler）与两个关闭器：`runHost : Eff [HostOp] a -> a`（直连 opH 的裸值答案）、`hostSync : Eff [HostOp] a -> Eff r a`（错误收口族把原语放回带 typed-error 的行；**必须留在动作里求值**，零参封装才不会被顶层 `let` 缓存） |
+| `Vuna.Core` | `Row(..)`、`Named`、`Eff`、`Member(..)`/`rowRem`、内建 `Functor`/`Applicative`/`Monad (Eff r)`（`do`/`>>=`/`>>`，不提供 `bindEff`/`pureEff`）、`runPure`/`runEff`/`runMain`、`weaken` |
+| `Base.Effect.Core` | 库级组合子：`sendCore`/`handleCore`/`handleCoreLin`（线性续延 `LinFun`，abort 用 `discardLinFun`）、`handleWith`/`handleWithAt` + `EffSig`/`sigFn`/`sigOf`/`resIdx`（`handle` 语法的两个降级目标：handler 类型显式、效应签名作擦除量；行首条目版用于 comp 行未具体化）、`bracket`/`finally`、`joinEff`/`raise`/`weakenRow`；重导出 `runPure`/`runEff` |
+| `Base.Effect.Host` | 宿主行标记 `HostOp : Type -> Type` 在 `Vuna.Core`（空 data，无操作/无 handler）；本模块提供两个关闭器：`runHost : Eff [HostOp] a -> a`（直连 opH 的裸值答案）、`hostSync : Eff [HostOp] a -> Eff r a`（错误收口族把原语放回带 typed-error 的行；**必须留在动作里求值**，零参封装才不会被顶层 `let` 缓存） |
 | `Base.Effect.Reader` | `ReaderOp s` + `Ask`；`ask`/`handleReader`；实例名并进标签（`Named "counter" (ReaderOp Int)`） |
 | `Base.Effect.State` | `StateOp s` + `Get`/`Put`；`get`/`put`/`handleState`（answer `s -> (a, s)` 线程状态） |
 | `Base.Effect.MutOp` | 内部可变状态标记 `MutOp : Type`（空 data，无操作 / 无实例名 / 无 handler，与 `HostOp` 同构）；`with*` 在作用域结束时用 `dropEffHead` 关闭它 |
@@ -290,7 +292,7 @@
 
 ### 8.4 已知边界
 
-- **行成员约束**：`Base.Effect.Core.Member` 是 Type-1 归纳族（`Member e r`，索引 `e` 是行条目，
+- **行成员约束**：`Vuna.Core.Member` 是 Type-1 归纳族（`Member e r`，索引 `e` 是行条目，
   可为 `Named n e0`）；effect wrapper 可用 `Member n e r =>` 签名糖（内部即
   `Member (Named n e) r`；定义里也可写显式 `{w : Member (Named n e) r}`）；精化器在应用处按行结构构造 `Here`/`There`，无法当场判定的目标
   延迟到**定义体结束**、用定义级 ctx 收尾（可命中 wrapper 的局部证明 binder），缺效应
@@ -300,16 +302,16 @@
   `handleCore` 本身不带证明，属于信任边界内的核心原语。
 - **自动行 lift**：`checkByInferFuel` 在 conv 失配时调用独立 `tryEffLift`：
   期望形如 `Eff (label :: tail) a`、实际结果行与 `tail` 相等时，直接合成
-  `Base.Effect.Core.weaken {label}{r}{a}` 应用（不 re-check，避免与 `checkByInferFuel` 形成 SCT
+  `Vuna.Core.weaken {label}{r}{a}` 应用（不 re-check，避免与 `checkByInferFuel` 形成 SCT
   互递归）；`weaken` 不在作用域或期望是 `Eff []` 时不触发（后者仍报 `TC_UnhandledEffects`）。
   夹具 `dt_base/72_eff_auto_lift`。只在 check 方向；不会自动重排/合并行。
 - **行删除**：`rowRem` 是公理 + 编译器按标签类型值结构相等归约；
   不能写成类型族（重复绑定名的模式会被 parser 以 `PS_RepeatedPatternBinder` 拒绝，
   见 language.md）。归约前对条目（含 `Named` 的名字与 label 一层 spine 实参）先 `force`，
   让已解 meta 参与比较；未解 meta 仍卡住（`Core/Eval.rowRemReduce`）。
-- **`Monad (Eff r)`**：`Base.Effect.Core` 声明 `instance Monad (Eff r)`，实例方法直接构造
-  私有 `MkEff`（实例 tele `r : Row` 由 `Eff` 构造子 kind 推断）；import `Base.Effect.Core` 后可直接用
-  `do` / `>>=` / `>>`，不提供 `bindEff` / `pureEff` 专用组合子。`do` 在行 `r` 上单子化，
+- **`Monad (Eff r)`**：`Vuna.Core` 声明 `instance Monad (Eff r)`，实例方法直接构造
+  私有 `MkEff`（实例 tele `r : Row` 由 `Eff` 构造子 kind 推断）；`Vuna.Core` 对每个模块自动可见，
+  `do` / `>>=` / `>>` 直接可用，不提供 `bindEff` / `pureEff` 专用组合子。`do` 在行 `r` 上单子化，
   handler 仍显式解释；纯行用 `runPure` 收尾（夹具 `dt_base/19_eff_monad` 覆盖
   `do`/`>>=`/`>>`/`bind`）。行多态实现（`bracket`/`withScope`）同样用 `do`：延迟字典目标
   在 `resolveRowGoalsCtx`（带 ctx 的收尾点）里、行成员解出后重新搜索实例，因此静态字典
@@ -354,7 +356,7 @@ console/clock/env/process/fs 标签（库层）。单线程 fiber 调度器库�
 行只描述、不授权：没有类型级能力行；宿主层原语只对第一方包可见，用户面经 handler（约定）。
 续延是一次性（one-shot）。
 
-- **协议集中**：`Base.Effect.Core.{Row,Nil,(::),Named,Member,Here,There,rowRem}` 的名字集中在
+- **协议集中**：`Vuna.Core.{Row,Nil,(::),Named,Member,Here,There,rowRem}` 的名字集中在
   `Vuna.Compiler.Base.Intrinsics` 的效果协议常量（`effRowFamilyName` / `effNamedName` /
   `effMemberFamilyName` 等）；`Core/Eval`、
   `Elab/Dict` 的行删除归约与 `Member` 证明构造只引用常量，不再各自硬编码名字。

@@ -511,15 +511,18 @@ contextImplicitImports ctx =
     Nothing => True
     Just package => packageImplicitImports package
 
+-- | 包名 → 是否自动注入默认导入。
 pkgImplicitPair : ClosurePkg -> (String, Bool)
 pkgImplicitPair entry = (entry.peName, entry.peImplicitImports)
 
 -- 尾接隐式导入（作为**普通图边**）：`Vuna.Core` 永远可见；依赖 base 的上下文再补
 -- `Base` 门面。写进 header 后它们就是正常边，地址计算不依赖遍历顺序。
 -- 每个模块只按**自己包的** `[package] implicit-prelude` 决定是否补边，与 loader 口径一致。
+-- | 模块的 import 列表里是否还没有该名字。
 needsImport : List String -> String -> Bool
 needsImport imports name = not (memName name imports)
 
+-- | 给闭包模块补 `Vuna.Core` / `Base` 隐式导入边。
 appendImplicit : HashMap String Bool -> Bool -> ClosureMod -> ClosureMod
 appendImplicit implicitByPkg hasBase m =
   let

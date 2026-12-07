@@ -409,7 +409,7 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   实测会把 `Cons` 错配到 `n : Nat`）；`literal-if-chain` / `dispatch-lift` 都跳过这类声明。
   `list-literal` / `pair-sugar` / `nat-literal` 不改变 clause 结构，因此这类函数的体仍会扫描。
 - **Bool 名字解析**：Bool if 提升按源码名字生成 `True` / `False` 模式；vuna 包内它们就是
-  canonical `Base.Data.Bool` 构造子。用户自定义同名构造子的极端情况不由 lint 判定，`vuna check`
+  canonical `Vuna.Core.Bool` 构造子。用户自定义同名构造子的极端情况不由 lint 判定，`vuna check`
   是最终裁决（与现有 case 拆分边界一致）。
 - **只做提升，不做 Bool 化简**：`if c then True else False` 在定义级会被提升成
   `f True = True` / `f False = False`，而不会化到 `f c = c`（后者需要作用域/名字解析，

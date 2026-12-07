@@ -49,7 +49,7 @@ Content-Length: <字节数>\r\n
 | `textDocument/prepareRename` | 光标 token 的 range + placeholder；关键字 / 内建原语 / base 标准库（`Int` 等）/ 当前文件不可见的符号 / 洞 / 非法新名 → `result: null`，不崩溃 |
 | `textDocument/rename` | 局部绑定（参数 / λ / `let` / `where` / `case` / `do` / `as` / 记录字段 binder，当前文档）+ 顶层符号（函数/类型/构造子/记录字段/class 方法/axiom/extern，含导出列表；只认当前文件可见的符号，见「符号解析与可见性」）；跨文件按 Index refs 跟进直接 import 目标模块的候选模块；返回 `WorkspaceEdit {changes}`，去重、cap 1000。边界：运算符/deriving/fixity/模块名不改，类型名在其它模块**签名**里的跨文件使用不跟进 |
 | `textDocument/completion` | 关键字 + 当前缓冲顶层符号 + Index 符号；`.` 后按模块过滤；Index 项带 `detail`（签名）与 `documentation`（Markdown docstring，文本来源与 hover 一致：打开中的缓冲 > 磁盘），`label` 去重时 Index 优先 |
-| `textDocument/codeAction` | 两类动作（cap 20，case split 在前、fix all 占最后一格）：<br>(1) lint finding 的 **quick fix**：只对可自动修复（`findingEdit`）且行范围与请求 range 相交的 finding 生成 `{title:"fix: <rule>", kind:"quickfix", diagnostics:[<diagnostic>], edit:{changes}}`；内嵌诊断复用 `Vuna.Lsp.Diagnostics` 的 finding→diagnostic 转换（与 `publishDiagnostics` 同一条 JSON：`range` / `severity` / `source` / `code` / `message`），客户端可按 `code` 关联到已有诊断；另给 `fix all lint findings`（**`Command` 形式**：`{kind:"quickfix", command:{command:"vuna.fixAllLint", arguments:[uri]}}`，不内嵌 edit）。<br>(2) **case split**（核心）：光标在洞（`_` / `?name`）上时，对洞上下文里**类型头可解析到非索引 data / record** 的每个 binder 生成 `{title:"case split on <name>", kind:"refactor.rewrite", edit}`：非索引 data 的 newText 为 `case <name> of` + 每构造子一行 `<Ctor> _... => _`（构造子参数用 `_` 占位；隐式构造子参数不进模式）；record 是单构造器（构造器名 = 类型名），只生成**一条** record 模式分支 `<Type> { <field> = _, ... } => _`（字段写全）。分支缩进 = 洞所在行行首缩进 + 2。构造子来源是 parse 级：当前缓冲 AST + 按包上下文模块根读依赖模块（`import qualified` 时写限定名 `Mod.Ctor` / `Mod.Type`，open import / 经 Prelude 重导出的 base 类型写短名）；类型头的应用文本按精化器 show 的左结合全括号递归剥括号（多参数 data 的 `((Base.Data.Pair.Pair Int) Bool)` 也能解析）。构造子 / record 字段来自**精化器**（`DtGoalInfo.dtGoalInfoSplits`）：非索引 data 枚举全部构造子，索引族按当前目标上下文的索引约束过滤可达构造子（`Vec a (Succ n)` 只给 `VCons`）；record 字段取自声明字段表。依赖模块的导出面仍按源码解析：只有通过 `export data T(..)` / `export type T(A, B)` 导出的构造子才可见；裸导出（`export data T`）只导出类型名，不给 case split；类型所在模块未直接 import 且不在 Prelude 重导出面时同样不给动作。洞在**类型位置**（签名 / 注解 / Pi / 字段类型）时不生成 `case` 表达式。<br>`context.only`：quickfix 只在未限制或含 `quickfix` 时给；case split 只在未限制或含 `refactor` / `refactor.rewrite` 时给；不含对应 kind → 空数组。 |
+| `textDocument/codeAction` | 两类动作（cap 20，case split 在前、fix all 占最后一格）：<br>(1) lint finding 的 **quick fix**：只对可自动修复（`findingEdit`）且行范围与请求 range 相交的 finding 生成 `{title:"fix: <rule>", kind:"quickfix", diagnostics:[<diagnostic>], edit:{changes}}`；内嵌诊断复用 `Vuna.Lsp.Diagnostics` 的 finding→diagnostic 转换（与 `publishDiagnostics` 同一条 JSON：`range` / `severity` / `source` / `code` / `message`），客户端可按 `code` 关联到已有诊断；另给 `fix all lint findings`（**`Command` 形式**：`{kind:"quickfix", command:{command:"vuna.fixAllLint", arguments:[uri]}}`，不内嵌 edit）。<br>(2) **case split**（核心）：光标在洞（`_` / `?name`）上时，对洞上下文里**类型头可解析到非索引 data / record** 的每个 binder 生成 `{title:"case split on <name>", kind:"refactor.rewrite", edit}`：非索引 data 的 newText 为 `case <name> of` + 每构造子一行 `<Ctor> _... => _`（构造子参数用 `_` 占位；隐式构造子参数不进模式）；record 是单构造器（构造器名 = 类型名），只生成**一条** record 模式分支 `<Type> { <field> = _, ... } => _`（字段写全）。分支缩进 = 洞所在行行首缩进 + 2。构造子来源是 parse 级：当前缓冲 AST + 按包上下文模块根读依赖模块（`import qualified` 时写限定名 `Mod.Ctor` / `Mod.Type`，open import / 经 `Vuna.Core` 或 `Base` 自动导入的 base 类型写短名）；类型头的应用文本按精化器 show 的左结合全括号递归剥括号（多参数 data 的 `((Base.Data.Pair.Pair Int) Bool)` 也能解析）。构造子 / record 字段来自**精化器**（`DtGoalInfo.dtGoalInfoSplits`）：非索引 data 枚举全部构造子，索引族按当前目标上下文的索引约束过滤可达构造子（`Vec a (Succ n)` 只给 `VCons`）；record 字段取自声明字段表。依赖模块的导出面仍按源码解析：只有通过 `export data T(..)` / `export type T(A, B)` 导出的构造子才可见；裸导出（`export data T`）只导出类型名，不给 case split；类型所在模块未直接 import 且不在 `Vuna.Core` / `Base` 自动导入面时同样不给动作。洞在**类型位置**（签名 / 注解 / Pi / 字段类型）时不生成 `case` 表达式。<br>`context.only`：quickfix 只在未限制或含 `quickfix` 时给；case split 只在未限制或含 `refactor` / `refactor.rewrite` 时给；不含对应 kind → 空数组。 |
 | `workspace/executeCommand` | `vuna.fixAllLint`（arguments = `[uri]`）：按当前缓冲重算 lint + `Lint.Fix.fixLoop`，回 `result: null` 并发一条**服务器 → 客户端**的 `workspace/applyEdit` 请求（整文档替换 `WorkspaceEdit`；客户端应用，服务器不写文件、不等响应）。无改动时只回 null；未知 command → `-32602`。 |
 | `workspace/symbol` | Index 符号过滤（有上限） |
 | `shutdown` / `exit` | 正常退出语义：收到 shutdown 后 exit 退 0，否则退 1 |
@@ -135,7 +135,7 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 可解析模块前缀（import alias → 模块表）定位。
 
 作用域按当前文件的 import 闭包构造：模块图缓存在 `LspState.stateFixityEnv`（按包目录复用），
-有效 import = 显式 import + `export module` 合成项 + 隐式 `Prelude`
+有效 import = 显式 import + `export module` 合成项 + 自动导入的 `Vuna.Core` / `Base`
 （`Vuna.Toolkit.FixityCache.effectiveImportsOf`）。包上下文加载失败时退化为「当前模块 + 原语」，跨模块
 解析暂时为空——不会回落到无关的同名符号。`completion` 与 `workspace/symbol` 仍是全索引
 （那是候选面，不是解析）。
@@ -263,7 +263,7 @@ fmt/lint/check 行为在 `packages/cli/test/steps/35_goal_lsp.steps` 的 35b 段
 
 再覆盖：**case split**（洞 + 上下文 data / record binder →
 `refactor.rewrite`；构造子顺序 / `Box _` 参数通配 / 隐式构造子参数不进模式 / 分支缩进 =
-洞行缩进 + 2 / base 类型经 Prelude 解析 `Bool → False/True` / 多参数 data 的左结合应用
+洞行缩进 + 2 / base 类型经自动导入解析 `Bool → False/True` / 多参数 data 的左结合应用
 类型文本 `Either Int Bool` / 函数类型 binder 与无洞行不给动作 / `context.only` 过滤 /
 record 单分支：本模块 `Pt { ptX = _, ptY = _ }` 与参数化 `Pairing { left = _, right = _ }`）、
 **command 形式**（codeAction 带 `command`、executeCommandProvider 声明、

@@ -251,7 +251,7 @@ workspace members，**逐个包**执行（共享 `VUNA_PKG_STATE`，预热由调
 | owner | family 配置 | 内容 |
 | --- | --- | --- |
 | `compiler` | `packages/compiler/vuna.toml` `[test]` | 语言 / 精化 / DT / IR / 后端 + 后端机制 steps |
-| `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Prelude` 公开面语义 |
+| `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Vuna.Core` 公开面语义 |
 | `cli` | `packages/cli/vuna.toml` `[test]` | fmt / lint / fix / doc / 包管理 / store / LSP / REPL + 工具链 steps |
 | `web-cli` | `packages/web-cli/vuna.toml` `[test]` | `vuna-web-cli` 静态服务 e2e |
 | `http` / `web` | `packages/*/test/Typed/*.vuna` | `vuna test <pkg>` 的包 API 包内测试（不经过 suite） |
@@ -708,8 +708,9 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
   `type_modules/`、`corpus/packages/*`）各自补 `vuna.toml`（默认只依赖 `vuna-base`）；
 - `VUNA_BASE` 由脚本导出给无 manifest 的临时夹具；corpus 内的夹具通过 `vuna-base` 依赖
   获得 base；
-- 两类上下文都**自动注入 `Prelude`**（corpus 包的 `implicit-prelude` 取默认值 `true`），因此
-  夹具需要 `show` / `==` / 比较 / `deriving` 时直接可用；显式 `import Prelude` 仍合法；
+- 两类上下文都自动获得 `Vuna.Core`，并（corpus 包依赖 `vuna-base` 时）自动注入 `Base`
+  （corpus 包的 `implicit-prelude` 取默认值 `true`），因此夹具需要 `show` / `==` / 比较 /
+  `deriving` 时直接可用；显式 `import Vuna.Core` / `import Base` 仍合法；
   若某个 corpus manifest 写 `implicit-prelude = false`，该包夹具改为只认显式 import；
 - 夹具 manifest 只有 `[package]`（`name` + 可选 `implicit-prelude`）/ `[export]` /
   `[dependencies]`（没有能力 / 信任 / 特权 section）：corpus 代码用效果也只经标签 +
@@ -740,7 +741,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   覆盖显式导出列表、重导出、抽象类型、空导出集、包门面、无头模块重导出、same-target
   去重、选择性重导出、两级门面、qualified import 重导出、多行模块头、私有类型封装、`_`
   私有构造器在定义模块内匹配；`31_type_as_term` 覆盖导入模块的类型名在值位置作为显式
-  类型实参（含隐式 Prelude 的 `Maybe`）；
+  类型实参（含 `Base` 门面带来的 `Maybe`）；
 - `corpus/modules/` 70–99 反例：`_` 隐私、隐藏构造器跨模块构造 / 匹配、重导出抽象性与同名
   冲突、空导出集、入口头名字不匹配、非法 / 重复 / 未知名导出、缺失模块、跨根歧义、循环
   导入、非法模块名、别名冲突、import 不传递；`114_app_modules` 覆盖 `app/` 模块根（入口与
@@ -855,7 +856,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   分区与幂等。
 - **第 39 段：包上下文回归**。覆盖语义边界：无 manifest 的文件只可见 base
   （`VUNA_BASE` 生效、找不到 base 明确报错）；目录入口只认该目录自己的 manifest、不向上
-  找；ad-hoc 单文件自动注入 Prelude；依赖方向（`95_cross_dep`：依赖包不能 import 消费包
+  找；ad-hoc 单文件自动获得 `Vuna.Core` 并注入 `Base`；依赖方向（`95_cross_dep`：依赖包不能 import 消费包
   模块）在所有入口上下文都被拒（`pack` / `check` / `compile` 三入口）；removed-hint 非 0
   退出 + 可操作提示，且 `vuna help` 不宣传不存在的路径；无 manifest 的 ad-hoc 文件直接调用
   effectful 原语也通过（`effect.vuna`；没有 `requires capability` 断言）。
