@@ -25,6 +25,8 @@ nativeOnly (RtM RtIrDPerform) = True
 nativeOnly (RtM RtIrDHandle) = True
 nativeOnly (RtM RtIrDResume) = True
 nativeOnly (RtM RtIrDResumeNt) = True
+nativeOnly (RtM RtIrDHandleA) = True
+nativeOnly (RtM RtIrDSelf) = True
 nativeOnly _ = False
 
 nativeOnlyProblems : IrRtSym -> List String

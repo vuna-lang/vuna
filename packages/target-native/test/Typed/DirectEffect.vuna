@@ -2,7 +2,8 @@
 --   * tail-resumptive clause 展开成 `@ir@d@handle` / `@ir@d@resume`，perform 改成
 --     `@ir@d@perform`；
 --   * 多条 clause 各自 resume 一次、非尾 resume（`@ir@d@resumeNt`）都可 lower；
---   * 同一路径上 resume 两次 / Scoped / 函数答案整程序回退（`Nothing`），不产出半套协议。
+--   * answer row（opH 返回 Eff）先用 `@ir@d@handleA`，`prim_effectSelf` 用 `@ir@d@self`；
+--   * 同一路径上 resume 两次 / 函数答案整程序回退（`Nothing`），不产出半套协议。
 module Typed.DirectEffect where
 
 import Base
@@ -20,7 +21,7 @@ problems : List String
 problems =
   append
     (append lowerableProblems abortProblems)
-    (append wrapperProblems (append namedProblems (append shapeProblems rejectProblems)))
+    (append answerProblems (append selfProblems (append wrapperProblems (append namedProblems (append shapeProblems rejectProblems)))))
 
 -- ---------------------------------------------------------------
 -- 可 lower 的最小程序
@@ -106,7 +107,7 @@ abortProblems =
         (problem "abort-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
         (problem "abort-no-resume" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)))
 
--- abort 的 opH 返回 Eff（answer row）仍不能走 direct。
+-- answer row：opH 返回 Eff，整程序仍走 direct，改用 `d_handle_a`。
 abortEffClause : Ir
 abortEffClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) (IrInt 42)
 
@@ -118,6 +119,135 @@ abortEffCall =
 
 abortEffDef : IrDef
 abortEffDef = IrDef "main" 0 [] (Just IrTyInt) abortEffCall False False Nothing
+
+abortEffLowered : Maybe (List IrDef)
+abortEffLowered = lowerFromSeeds ["main"] [abortEffDef, compDef]
+
+abortEffProblems : List String
+abortEffProblems =
+  case abortEffLowered of
+    Nothing => ["answer-abort: expected Just"]
+    Just ds =>
+      append
+        (problem "answer-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds))
+        (problem "answer-no-plain-handle" (not (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds)))
+
+-- answer row 且体内 resume：`MkEff (\u -> case (k op) of MkEff g => g u)`，
+-- resume 全在 thunk 里，走 `d_handle_a` + `d_resumeNt`。
+ansU : IrBinder
+ansU = IrBinder 50 (IrBUser "u") False (Just IrTyOpaque)
+
+ansG : IrBinder
+ansG = IrBinder 51 (IrBUser "g") False (Just IrTyOpaque)
+
+ansInner : Ir
+ansInner =
+  IrCase
+    (Just (IrTyData irEffTypeName []))
+    Nothing
+    (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar kBinder) (IrVar opBinder))
+    [IrAlt (Just (irEffTypeName, irEffMkCtor)) [ansG] (IrApp (Just (IrTyOpaque, IrTyInt)) (IrVar ansG) (IrVar ansU))]
+
+ansBody : Ir
+ansBody = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [ansU] Nothing ansInner]
+
+ansClause : Ir
+ansClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) ansBody
+
+ansDef : IrDef
+ansDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansLowered : Maybe (List IrDef)
+ansLowered = lowerFromSeeds ["main"] [ansDef, compDef]
+
+-- 真实 do 块形状：clause 体是 `>>=` 实例的立即应用（β-redex），resume 藏在
+-- `(\_ -> k op)` 这个续延参数里。lowering 必须先 β 归约才能看到 `k op`。
+beE : IrBinder
+beE = IrBinder 60 (IrBUser "be") False (Just IrTyOpaque)
+
+beKK : IrBinder
+beKK = IrBinder 61 (IrBUser "bkk") False (Just IrTyOpaque)
+
+beU : IrBinder
+beU = IrBinder 62 (IrBUser "bu") False (Just IrTyOpaque)
+
+beF : IrBinder
+beF = IrBinder 63 (IrBUser "bf") False (Just IrTyOpaque)
+
+beG : IrBinder
+beG = IrBinder 64 (IrBUser "bg") False (Just IrTyOpaque)
+
+beIgnore : IrBinder
+beIgnore = IrBinder 65 (IrBUser "b_") False (Just IrTyOpaque)
+
+effAlt : IrBinder -> Ir -> IrAlt
+effAlt b body = IrAlt (Just (irEffTypeName, irEffMkCtor)) [b] body
+
+effCase : Ir -> List IrAlt -> Ir
+effCase sc alts = IrCase (Just (IrTyData irEffTypeName [])) Nothing sc alts
+
+bindInstanceBody : Ir
+bindInstanceBody =
+  IrCtor
+    irEffTypeName
+    irEffMkCtor
+    Nothing
+    [IrLam [beU] Nothing (effCase (IrVar beE) [effAlt beF (effCase (Synthetic.applyAllIr (IrVar beKK) [Synthetic.applyAllIr (IrVar beF) [IrVar beU]]) [effAlt beG (Synthetic.applyAllIr (IrVar beG) [IrVar beU])])])]
+
+bindInstance : Ir
+bindInstance = IrLam [beE, beKK] (Just IrTyOpaque) bindInstanceBody
+
+ansCont : Ir
+ansCont = IrLam [beIgnore] (Just IrTyOpaque) (Synthetic.applyAllIr (IrVar kBinder) [IrVar opBinder])
+
+ansBetaClause : Ir
+ansBetaClause =
+  IrLam
+    [opBinder, kBinder]
+    (Just (IrTyData irEffTypeName []))
+    (Synthetic.applyAllIr bindInstance [IrInt 7, ansCont])
+
+ansBetaDef : IrDef
+ansBetaDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Base.Effect.Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansBetaClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansBetaLowered : Maybe (List IrDef)
+ansBetaLowered = lowerFromSeeds ["main"] [ansBetaDef, compDef]
+
+ansBetaProblems : List String
+ansBetaProblems =
+  case ansBetaLowered of
+    Nothing => ["answer-beta: expected Just"]
+    Just ds =>
+      append
+        (problem "answer-beta-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds))
+        (problem "answer-beta-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds))
+
+answerProblems : List String
+answerProblems =
+  case ansLowered of
+    Nothing => ["answer-resume: expected Just"]
+    Just ds =>
+      append
+        (append abortEffProblems (append ansBetaProblems (problem "answer-resume-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds))))
+        (append (problem "answer-resume-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds)) (problem "answer-resume-no-tail" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))))
 
 -- ---------------------------------------------------------------
 -- 非尾 resume：clause 的续延是「调用」，返回 handler 的 answer
@@ -311,6 +441,19 @@ selfDef : IrDef
 selfDef =
   IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtEffectSelf) [IrInt 0]) False False Nothing
 
+-- `prim_effectSelf` 改写成 `@ir@d@self`，不再整程序回退。
+selfLowered : Maybe (List IrDef)
+selfLowered = lowerFromSeeds ["main"] [selfDef]
+
+selfProblems : List String
+selfProblems =
+  case selfLowered of
+    Nothing => ["self: expected Just"]
+    Just ds =>
+      append
+        (problem "self-d" (anyDef (mentions 1000 (MRt (RtM RtIrDSelf))) ds))
+        (problem "self-no-contract" (not (anyDef (mentions 1000 (MContract RtEffectSelf)) ds)))
+
 cleanupDef : IrDef
 cleanupDef =
   IrDef "main" 0 [] (Just IrTyInt) (IrRtApp (RtC RtCleanupPush) [IrInt 0]) False False Nothing
@@ -319,7 +462,7 @@ rejectProblems : List String
 rejectProblems =
   append
     (problem "multi-shot" (isNothing (lowerFromSeeds ["main"] [multiShotDef, compDef])))
-    (append (problem "scoped" (isNothing (lowerFromSeeds ["main"] [selfDef]))) (append (problem "cleanup" (not (isNothing (lowerFromSeeds ["main"] [cleanupDef])))) (problem "abort-eff" (isNothing (lowerFromSeeds ["main"] [abortEffDef, compDef])))))
+    (problem "cleanup" (not (isNothing (lowerFromSeeds ["main"] [cleanupDef]))))
 
 -- ---------------------------------------------------------------
 -- 小工具

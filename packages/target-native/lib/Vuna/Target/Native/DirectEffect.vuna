@@ -11,8 +11,11 @@ module Vuna.Target.Native.DirectEffect where
 -- 此时是包装层的参数（局部变量），内联后恢复成调用点的全局函数或内联 lambda。
 --
 -- 只接受可以证明「每个 handler 的 clause 每条执行路径最多 resume 一次」的程序：
--- answer 行（`opH` 返回 `Eff`）/ `Scoped` / 续延逃逸整体回退到 CPS（返回 `Nothing`），
--- 不在这里做部分 lowering。命名 clause 会克隆改写，cleanup 由运行时按 fiber 收尾。
+-- answer 行（`opH` 返回 `Eff`）先把 do 块的 `>>=` β 归约，再用 `@ir@d@handleA` 在弹帧
+-- 前把答案 `Eff` 求值成普通值；`prim_effectSelf` 改写成 `@ir@d@self`（复用 `d_handle`
+-- 在当前帧上跑 `Scoped` 子计算）。续延逃逸 / 多射 / 函数答案仍整体回退到 CPS（返回
+-- `Nothing`），不在这里做部分 lowering。命名 clause 会克隆改写，cleanup 由运行时按
+-- fiber 收尾。
 --
 -- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
 import Base.Data.List as List
@@ -162,8 +165,26 @@ clauseGlobalsOfDef d =
     Nothing => []
     Just b => clauseGlobalsOf (64 + 8 * irSize b) b
 
+-- | 一个命名 clause 的克隆：来源定义、克隆后的定义、是否是 answer row。
+record ClauseClone where
+  ccFrom : String
+  ccDef : IrDef
+  ccAnswer : Bool
+
+-- | 克隆的来源定义名。
+cloneFromOf : ClauseClone -> String
+cloneFromOf c = c.ccFrom
+
+-- | 克隆后的定义。
+cloneDefOf : ClauseClone -> IrDef
+cloneDefOf c = c.ccDef
+
+-- | 克隆是否是 answer row。
+cloneAnswerOf : ClauseClone -> Bool
+cloneAnswerOf c = c.ccAnswer
+
 -- | 为所有命名 opH 生成改写后的 clause 克隆。
-collectClauseClones : List IrDef -> List (String, IrDef)
+collectClauseClones : List IrDef -> List ClauseClone
 -- | 为所有命名 opH 生成改写后的 clause 克隆。
 collectClauseClones defs =
   let
@@ -172,7 +193,7 @@ collectClauseClones defs =
   in collectClauseClonesGo globals used defs []
 
 -- | 按名字列表逐个生成克隆。
-collectClauseClonesGo : List String -> List String -> List IrDef -> List (String, IrDef) -> List (String, IrDef)
+collectClauseClonesGo : List String -> List String -> List IrDef -> List ClauseClone -> List ClauseClone
 collectClauseClonesGo [] used defs acc = acc
 collectClauseClonesGo (g :: rest) used defs acc =
   case findDefByName g defs of
@@ -183,7 +204,7 @@ collectClauseClonesGo (g :: rest) used defs acc =
         Just body =>
           case transformClause body of
             Nothing => collectClauseClonesGo rest used defs acc
-            Just body1 =>
+            Just info =>
               let
                 name = cloneNameOf g used
                 clone =
@@ -192,29 +213,33 @@ collectClauseClonesGo (g :: rest) used defs acc =
                     (irDefArity d)
                     (irDefDeps d)
                     (irDefTy d)
-                    body1
+                    info.ciBody
                     (irDefRecValueOk d)
                     (irDefInitGuard d)
                     (irDefSpan d)
-              in collectClauseClonesGo rest (name :: used) defs ((g, clone) :: acc)
+              in collectClauseClonesGo
+                rest
+                (name :: used)
+                defs
+                (ClauseClone g clone info.ciAnswer :: acc)
 
 -- | 按出现顺序去重字符串。
 dedupeNames : List String -> List String
 dedupeNames [] = []
 dedupeNames (x :: rest) = if memName x rest then dedupeNames rest else x :: dedupeNames rest
 
--- | 查命名 clause 的克隆名。
-lookupClone : List (String, String) -> String -> Maybe String
+-- | 查命名 clause 的克隆。
+lookupClone : List ClauseClone -> String -> Maybe ClauseClone
 lookupClone [] g = Nothing
-lookupClone (p :: rest) g = if firstOf p == g then Just (secondOf p) else lookupClone rest g
+lookupClone (c :: rest) g = if cloneFromOf c == g then Just c else lookupClone rest g
 
 -- | 命名 clause 直接用克隆；内联 lambda 现场改写。
-expandOpH : List (String, String) -> Ir -> Maybe Ir
+expandOpH : List ClauseClone -> Ir -> Maybe ClauseInfo
 expandOpH clones opH0 =
   case stripClauseWrap opH0 of
     IrGlobal g =>
       case lookupClone clones g of
-        Just clone => Just (IrGlobal clone)
+        Just c => Just (ClauseInfo (IrGlobal (irDefName (cloneDefOf c))) (cloneAnswerOf c))
         Nothing => Nothing
     _ => transformClause opH0
 
@@ -573,9 +598,8 @@ lowerFromSeeds seeds defs =
   let
     inlined = inlineWrappers 16 defs
     clonePairs = collectClauseClones inlined
-    cloneMap = map (\p => (firstOf p, irDefName (secondOf p))) clonePairs
-    rewritten = rewriteDefs cloneMap inlined
-    withClones = append rewritten (map secondOf clonePairs)
+    rewritten = rewriteDefs clonePairs inlined
+    withClones = append rewritten (map cloneDefOf clonePairs)
     reach1 = reachableDefsByRefs (\_ => False) 0 seeds withClones
   in if anyDefResidual reach1 then Nothing else Just reach1
 
@@ -617,7 +641,7 @@ isExpandableCombinator n =
 
 -- | `handleWith*` 的实参顺序是 `(n, key, nId, keyId, comp, ret, opH)`；
 --   `handleCore*` 是 `(key, name, keyId, nameId, ret, opH, comp)`。
-expandHandlerCall : List (String, String) -> String -> List Ir -> Int -> Maybe (Ir, Int)
+expandHandlerCall : List ClauseClone -> String -> List Ir -> Int -> Maybe (Ir, Int)
 expandHandlerCall clones name args next =
   if not (isExpandableCombinator name) then
     Nothing
@@ -629,10 +653,10 @@ expandHandlerCall clones name args next =
       Just opH0 =>
         case expandOpH clones opH0 of
           Nothing => Nothing
-          Just opH1 =>
+          Just info =>
             case argIdsOf name args of
               Nothing => Nothing
-              Just ids => Just (buildHandle ids.haKeyId ids.haNameId ids.haRet opH1 ids.haComp next)
+              Just ids => Just (buildHandleFor info.ciAnswer ids.haKeyId ids.haNameId ids.haRet info.ciBody ids.haComp next)
 
 -- | `handleWith*` 的 opH 是第 7 个实参；`handleCore*` 是第 6 个。
 opHIndex : String -> Int
@@ -671,6 +695,12 @@ nthIr i xs =
       [] => Nothing
       x :: rest => if i == 0 then Just x else nthIr (i - 1) rest
 
+-- | 按 answer 模式选择 `d_handle` 还是 `d_handle_a`。
+buildHandleFor : Bool -> Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleFor True keyId nameId ret opH comp next =
+  buildHandleAnswer keyId nameId ret opH comp next
+buildHandleFor False keyId nameId ret opH comp next = buildHandle keyId nameId ret opH comp next
+
 -- | `MkEff (\u -> case comp of MkEff f -> @ir@d@handle keyId nameId ret opH f)`。
 buildHandle : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
 buildHandle keyId nameId ret opH comp next =
@@ -686,13 +716,45 @@ buildHandle keyId nameId ret opH comp next =
     body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
 
+-- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层 `MkEff` 让 handler 的运行时
+--   值仍是 `Eff t a`（`joinEff` 照常跑它）。`MkEff` 透明，内层 lambda 就是那个 thunk。
+buildHandleAnswer : Ir -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleAnswer keyId nameId ret opH comp next =
+  let
+    uN = next
+    u = freshBinderAt uN ("__dAnsU" ++ strFromInt uN)
+    fN = next + 1
+    f = freshBinderAt fN ("__dAnsF" ++ strFromInt fN)
+    u2N = next + 2
+    u2 = freshBinderAt u2N ("__dAnsU2" ++ strFromInt u2N)
+    alt =
+      IrAlt
+        (Just (irEffTypeName, irEffMkCtor))
+        [f]
+        (IrRtApp (RtM RtIrDHandleA) [keyId, nameId, ret, opH, IrVar f])
+    innerBody = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
+    inner = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u2] Nothing innerBody]
+  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing inner], next + 3)
+
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`
 -- ---------------------------------------------------------------
+-- | 改写后的 clause 及它是否是 answer row（`opH` 返回 `Eff`）。
+record ClauseInfo where
+  ciBody : Ir
+  ciAnswer : Bool
+
+-- | 结果类型是 `Eff`：answer row。
+isAnswerTy : Maybe IrTy -> Bool
+isAnswerTy (Just (IrTyData fam _)) = fam == irEffTypeName
+isAnswerTy _ = False
+
 -- | 只接受 `\op k -> body` 且 `k : _ -> _`：clause 的每条执行路径上最多 resume 一次。
 --   resume 在尾位置时改成 `@ir@d@resume`（不返回）；非尾位置改成 `@ir@d@resumeNt`
 --   （续延是「调用」，运行时把 comp 的答案交回来）。abort 路径（不 resume）原样保留。
-transformClause : Ir -> Maybe Ir
+--   answer row 的 resume 全在 `MkEff` thunk 里，统一走 `resumeNt`；运行时 `d_handle_a`
+--   在弹帧前把返回的 `Eff` 求值成普通值。
+transformClause : Ir -> Maybe ClauseInfo
 transformClause opH0 =
   case stripClauseWrap opH0 of
     IrLam bs rt body =>
@@ -700,16 +762,123 @@ transformClause opH0 =
         [op, k] =>
           if not (isFunBinder k) then
             Nothing
+          else if isAnswerTy rt then
+            transformAnswerClause bs rt k body
           else
             case clauseGo (64 + 8 * irSize body) True k body of
               Nothing => Nothing
               -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
-              -- 只接纯结果；opH 自己跑 Eff（answer row / 在 handler 上再 perform）还不行。
-              -- 非尾 resume 的返回值就是 handler 的 answer，所以结果类型必须是可
-              -- 直接返回的数据值（Eff / 函数答案仍回退 CPS）。
-              Just rw => if rw.crUses == 0 then if isAbortResult rt then Just (IrLam bs rt rw.crBody) else Nothing else if rw.crNonTail then if isAbortResult rt then Just (IrLam bs rt rw.crBody) else Nothing else Just (IrLam bs rt rw.crBody)
+              -- 只接纯结果；非尾 resume 的返回值就是 handler 的 answer，结果类型必须是
+              -- 可直接返回的数据值（Eff / 函数答案仍回退 CPS）。
+              Just rw => if rw.crUses == 0 then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False) else Nothing else if rw.crNonTail then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False) else Nothing else Just (ClauseInfo (IrLam bs rt rw.crBody) False)
         _ => Nothing
     _ => Nothing
+
+-- | answer row：clause 体是 `MkEff (\u -> inner)`（do 块）或直接的 `Eff` 表达式。
+--   先把 `>>=` / `pure` 的立即 lambda 应用 β 归约，resume 才回到可识别的位置。
+transformAnswerClause : List IrBinder -> Maybe IrTy -> IrBinder -> Ir -> Maybe ClauseInfo
+transformAnswerClause bs rt k body =
+  let
+    body1 = betaReduceAll (64 + 8 * irSize body) body
+  in case stripClauseWrap body1 of
+    IrCtor fam ctor ty [IrLam lamBs lamRt inner] =>
+      case runtimeBindersOf lamBs of
+        [u] =>
+          if fam == irEffTypeName && ctor == irEffMkCtor then
+            case clauseGo (64 + 8 * irSize inner) False k inner of
+              Nothing => Nothing
+              Just rw => Just (ClauseInfo (IrLam bs rt (IrCtor fam ctor ty [IrLam lamBs lamRt rw.crBody])) True)
+          else
+            transformAnswerBare bs rt k body1
+        _ => transformAnswerBare bs rt k body1
+    _ => transformAnswerBare bs rt k body1
+
+-- | answer row 但 clause 体不是 `MkEff` 包装（例如直接返回 `k v`）。
+transformAnswerBare : List IrBinder -> Maybe IrTy -> IrBinder -> Ir -> Maybe ClauseInfo
+transformAnswerBare bs rt k body =
+  case clauseGo (64 + 8 * irSize body) False k body of
+    Nothing => Nothing
+    Just rw => Just (ClauseInfo (IrLam bs rt rw.crBody) True)
+
+-- | 归约 clause 里「立即 lambda 应用」的 β-redex（do 块展开后的 `>>=` / `pure`
+--   实例体），让 `k v` 回到 case / 应用脊上。只代换不复制大实参的 redex。
+betaReduceAll : Int -> Ir -> Ir
+betaReduceAll fuel e =
+  if fuel <= 0 then
+    e
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp e
+          h = betaReduceAll (fuel - 1) (firstOf p)
+          args = betaReduceList (fuel - 1) (secondOf p)
+        in case h of
+          IrLam bs _ inner =>
+            case zipBinderArgs (runtimeBindersOf bs) args of
+              Just env => if allForwardable (runtimeBindersOf bs) inner then betaReduceAll (fuel - 1) (substArgs (64 + 8 * (irSize inner + irSizeOfList args)) env inner) else applyAllIr h args
+              Nothing => applyAllIr h args
+          _ => applyAllIr h args
+      IrCtor f c ty xs => IrCtor f c ty (betaReduceList (fuel - 1) xs)
+      IrProj base f x ty => IrProj (betaReduceAll (fuel - 1) base) f x ty
+      IrRecUpd base f fs ty => IrRecUpd (betaReduceAll (fuel - 1) base) f (betaReduceFields (fuel - 1) fs) ty
+      IrRtApp sym xs => IrRtApp sym (betaReduceList (fuel - 1) xs)
+      IrCast cFrom cTo inner => IrCast cFrom cTo (betaReduceAll (fuel - 1) inner)
+      IrLet bs rhs body => IrLet bs (betaReduceAll (fuel - 1) rhs) (betaReduceAll (fuel - 1) body)
+      IrLam bs rt body => IrLam bs rt (betaReduceAll (fuel - 1) body)
+      IrTail inner => IrTail (betaReduceAll (fuel - 1) inner)
+      IrIf c t el => IrIf (betaReduceAll (fuel - 1) c) (betaReduceAll (fuel - 1) t) (betaReduceAll (fuel - 1) el)
+      IrCase ct rt sc alts => IrCase ct rt (betaReduceAll (fuel - 1) sc) (betaReduceAlts (fuel - 1) alts)
+      IrNatCase sc fr z su ca => IrNatCase (betaReduceAll (fuel - 1) sc) fr (betaReduceAltM (fuel - 1) z) (betaReduceAltM (fuel - 1) su) (betaReduceAltM (fuel - 1) ca)
+      IrConcatMany xs => IrConcatMany (betaReduceList (fuel - 1) xs)
+      IrEffThunk f c u ar prim => IrEffThunk f c u ar (betaReduceAll (fuel - 1) prim)
+      IrVar _ => e
+      IrGlobal _ => e
+      IrRt _ => e
+      IrInt _ => e
+      IrStr _ => e
+      IrBool _ => e
+      IrFloatLit _ => e
+
+-- | 列表逐项 β 归约。
+betaReduceList : Int -> List Ir -> List Ir
+betaReduceList fuel xs =
+  if fuel <= 0 then
+    xs
+  else
+    case xs of
+      [] => []
+      x :: rest => betaReduceAll (fuel - 1) x :: betaReduceList (fuel - 1) rest
+
+-- | record 字段逐项 β 归约。
+betaReduceFields : Int -> List (String, Ir) -> List (String, Ir)
+betaReduceFields fuel fs =
+  if fuel <= 0 then
+    fs
+  else
+    case fs of
+      [] => []
+      (name, x) :: rest => (name, betaReduceAll (fuel - 1) x) :: betaReduceFields (fuel - 1) rest
+
+-- | case 分支逐项 β 归约。
+betaReduceAlts : Int -> List IrAlt -> List IrAlt
+betaReduceAlts fuel alts =
+  if fuel <= 0 then
+    alts
+  else
+    case alts of
+      [] => []
+      a :: rest => IrAlt a.irAltCtor a.irAltBinders (betaReduceAll (fuel - 1) a.irAltBody) :: betaReduceAlts (fuel - 1) rest
+
+-- | 可选 case 分支 β 归约。
+betaReduceAltM : Int -> Maybe IrAlt -> Maybe IrAlt
+betaReduceAltM fuel m =
+  if fuel <= 0 then
+    m
+  else
+    case m of
+      Nothing => Nothing
+      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (betaReduceAll (fuel - 1) a.irAltBody))
 
 -- | abort clause 的结果必须是可命名的非 `Eff` / 非函数类型；`Opaque` 无法证明，
 --   保守拒绝。
@@ -1019,11 +1188,11 @@ clauseAltM fuel isTail k m =
 -- 结构化改写：展开 handler 调用 + 改 perform
 -- ---------------------------------------------------------------
 -- | 对定义表跑一次 lowering（handler 展开 + perform 改写）。
-rewriteDefs : List (String, String) -> List IrDef -> List IrDef
+rewriteDefs : List ClauseClone -> List IrDef -> List IrDef
 rewriteDefs clones ds = firstOf (rewriteDefsGo clones 0 ds)
 
 -- | 带 fresh id 计数地遍历定义表。
-rewriteDefsGo : List (String, String) -> Int -> List IrDef -> (List IrDef, Int)
+rewriteDefsGo : List ClauseClone -> Int -> List IrDef -> (List IrDef, Int)
 rewriteDefsGo clones next [] = ([], next)
 rewriteDefsGo clones next (d :: rest) =
   let
@@ -1032,7 +1201,7 @@ rewriteDefsGo clones next (d :: rest) =
   in (firstOf p :: firstOf q, secondOf q)
 
 -- | 改写单个定义体；外部定义原样返回。
-rewriteDef : List (String, String) -> Int -> IrDef -> (IrDef, Int)
+rewriteDef : List ClauseClone -> Int -> IrDef -> (IrDef, Int)
 rewriteDef clones next (d@(IrDef name ar deps ty body r g sp)) =
   let
     p = rewriteExpr clones (64 + 8 * irSize body) next body
@@ -1040,7 +1209,7 @@ rewriteDef clones next (d@(IrDef name ar deps ty body r g sp)) =
 rewriteDef clones next (d@(IrExternDef _ _ _ _)) = (d, next)
 
 -- | 结构化改写：展开 handler 调用、把 perform 换掉，并递归子项。
-rewriteExpr : List (String, String) -> Int -> Int -> Ir -> (Ir, Int)
+rewriteExpr : List ClauseClone -> Int -> Int -> Ir -> (Ir, Int)
 rewriteExpr clones fuel next e =
   if fuel <= 0 then
     (e, next)
@@ -1064,6 +1233,12 @@ rewriteExpr clones fuel next e =
                 case firstOf q of
                   [key, name, keyId, nameId, op] => (IrRtApp (RtM RtIrDPerform) [keyId, nameId, op], secondOf q)
                   _ => (applyAllIr (IrRt (RtC RtEffectPerformId)) (firstOf q), secondOf q)
+          IrRt (RtC RtEffectSelf) =>
+            case rewriteList clones (fuel - 1) next args0 of
+              q =>
+                case firstOf q of
+                  [th] => (IrRtApp (RtM RtIrDSelf) [th], secondOf q)
+                  _ => (applyAllIr (IrRt (RtC RtEffectSelf)) (firstOf q), secondOf q)
           IrRt _ =>
             case rewriteList clones (fuel - 1) next args0 of
               q => (applyAllIr head (firstOf q), secondOf q)
@@ -1126,6 +1301,12 @@ rewriteExpr clones fuel next e =
       IrEffThunk f c u ar prim =>
         case rewriteExpr clones (fuel - 1) next prim of
           q => (IrEffThunk f c u ar (firstOf q), secondOf q)
+      IrRtApp (RtC RtEffectSelf) args =>
+        case rewriteList clones (fuel - 1) next args of
+          q =>
+            case firstOf q of
+              [th] => (IrRtApp (RtM RtIrDSelf) [th], secondOf q)
+              _ => (IrRtApp (RtC RtEffectSelf) (firstOf q), secondOf q)
       IrRtApp sym args =>
         case rewriteList clones (fuel - 1) next args of
           q => (IrRtApp sym (firstOf q), secondOf q)
@@ -1138,7 +1319,7 @@ rewriteExpr clones fuel next e =
       IrFloatLit _ => (e, next)
 
 -- | 逐项改写表达式列表。
-rewriteList : List (String, String) -> Int -> Int -> List Ir -> (List Ir, Int)
+rewriteList : List ClauseClone -> Int -> Int -> List Ir -> (List Ir, Int)
 rewriteList clones fuel next xs =
   if fuel <= 0 then
     (xs, next)
@@ -1152,7 +1333,7 @@ rewriteList clones fuel next xs =
               q => (firstOf p :: firstOf q, secondOf q)
 
 -- | 逐字段改写 record 更新。
-rewriteFields : List (String, String) -> Int -> Int -> List (String, Ir) -> (List (String, Ir), Int)
+rewriteFields : List ClauseClone -> Int -> Int -> List (String, Ir) -> (List (String, Ir), Int)
 rewriteFields clones fuel next fs =
   if fuel <= 0 then
     (fs, next)
@@ -1166,7 +1347,7 @@ rewriteFields clones fuel next fs =
               q => ((name, firstOf p) :: firstOf q, secondOf q)
 
 -- | 逐分支改写 case。
-rewriteAlts : List (String, String) -> Int -> Int -> List IrAlt -> (List IrAlt, Int)
+rewriteAlts : List ClauseClone -> Int -> Int -> List IrAlt -> (List IrAlt, Int)
 rewriteAlts clones fuel next alts =
   if fuel <= 0 then
     (alts, next)
@@ -1180,7 +1361,7 @@ rewriteAlts clones fuel next alts =
               q => (IrAlt a.irAltCtor a.irAltBinders (firstOf p) :: firstOf q, secondOf q)
 
 -- | 改写可选 case 分支。
-rewriteAltM : List (String, String) -> Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
+rewriteAltM : List ClauseClone -> Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
 rewriteAltM clones fuel next m =
   if fuel <= 0 then
     (m, next)

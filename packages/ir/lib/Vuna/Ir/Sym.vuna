@@ -30,6 +30,8 @@ export data IrRtMachineSym(..) : Type where
   RtIrDHandle : IrRtMachineSym
   RtIrDResume : IrRtMachineSym
   RtIrDResumeNt : IrRtMachineSym
+  RtIrDHandleA : IrRtMachineSym
+  RtIrDSelf : IrRtMachineSym
 deriving (Enumerate)
 
 -- | IR 节点携带的运行时符号：契约符号或机器符号。
@@ -70,6 +72,8 @@ irRtMachineSymText RtIrDPerform = "@ir@d@perform"
 irRtMachineSymText RtIrDHandle = "@ir@d@handle"
 irRtMachineSymText RtIrDResume = "@ir@d@resume"
 irRtMachineSymText RtIrDResumeNt = "@ir@d@resumeNt"
+irRtMachineSymText RtIrDHandleA = "@ir@d@handleA"
+irRtMachineSymText RtIrDSelf = "@ir@d@self"
 
 -- | 文本 → 符号：由 `irRtAllSyms` 建一次表（新增构造子自动进入解码）。
 symTbl : HashMap String IrRtSym

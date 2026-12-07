@@ -270,6 +270,8 @@ scalarPlanOf (RtM RtIrDPerform) = Nothing
 scalarPlanOf (RtM RtIrDHandle) = Nothing
 scalarPlanOf (RtM RtIrDResume) = Nothing
 scalarPlanOf (RtM RtIrDResumeNt) = Nothing
+scalarPlanOf (RtM RtIrDHandleA) = Nothing
+scalarPlanOf (RtM RtIrDSelf) = Nothing
 
 -- | 原始展开序列：`a` / `b` 是实参寄存器（一元 / 零元的 `b` 只作 scratch），返回结果
 --   寄存器与指令。算术带 63-bit wrap，位运算只发逐位指令（操作数可以带未归一化高位）。
