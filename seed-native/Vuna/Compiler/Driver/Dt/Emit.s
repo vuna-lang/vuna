@@ -16,6 +16,7 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Dt_x46_Emit_x46_findModuleIface:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-96], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L0:

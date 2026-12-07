@@ -56,7 +56,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Term_x46_Support_x46_fieldSelectorOf:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 17
+  cmp qword ptr [rbp-64], 18
   jne .L3
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
