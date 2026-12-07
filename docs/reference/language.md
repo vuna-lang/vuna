@@ -8,8 +8,8 @@
 
 ## core-v0 语义要点
 
-- 类型：`Int` / `String` 是语言 primitive 类型；`Bool` / `List` / `Nat` 等是 base 的普通
-  `data` 声明；`data` / `record` 声明的类型与函数构成其余类型。类型签名参与精化，运行时
+- 类型：`Int` / `String` 是语言 primitive 类型；`Bool` / `List` / `Nat` 等是 `Vuna.Core` 的
+  普通 `data` 声明（`Base.Data.*` 重导出）；`data` / `record` 声明的类型与函数构成其余类型。类型签名参与精化，运行时
   是否保留由擦除判据（`Rig`）决定。
 - **类型表达式里的字面量**：签名、族 kind、构造子索引里只放行 `Int` / `String` 字面量
   （`Vec 3 a`、用户 data 的 String 索引如 `Box "books"`）；其它字面量（包括浮点）报
@@ -25,7 +25,7 @@
   字段类型的 OCaml 类型别名（没有构造子、没有变体）；这是声明级表示选择，不改变类型检查
   与 `deriving` 语义。判据与边界见 [records-classes.md](records-classes.md) §零成本表示；
 - `main` 必须是零参数定义；展示由编译器钩子完成（`Int` / `Nat` → 十进制、`String` →
-  `strShow`、`Bool` → `True` / `False`）。`show` 是 `Base.Class.Show` 的 class 方法，不是 `main`
+  `strShow`、`Bool` → `True` / `False`）。`show` 是 `Vuna.Core` 的 `Show` class 方法，不是 `main`
   的展示钩子。核心求值路径只展示 `Int` / `Nat` / `String` / `Bool` 的 `main` 值
   （精化后的纯核心求值，归约边界见 [primitives.md](primitives.md)）；
 - 内建值（`Vuna.Compiler.Base.Intrinsics.allIntrinsics` 里用户可见的项）：`+ - * /`、
@@ -33,7 +33,7 @@
   `strLength` / `strConcatMany` / `strSubstTemplate` / `strHash` / `strAt` / `strShow`、
   `timeUs`。宽度、编码、转义与核心求值边界见 [primitives.md](primitives.md)；
 - **运算符 = 方法名**：`==` / `/=` / `<` / `<=` / `>` / `>=` 不是内建值，
-  而是 `Base.Class.Eq` / `Base.Class.Ord` 的方法（方法名就是 `(==)` / `(/=)` / `(<)` 等）。
+  而是 `Vuna.Core` 的 `Eq` / `Ord` class 的方法（方法名就是 `(==)` / `(/=)` / `(<)` 等）。
   `a == b` 与 `(==) a b` 同义，Int / String 上由内建实例特化，其它类型走 `Eq` / `Ord`
   字典。class 声明与实例的落点规则见 [operators.md](operators.md)；
 - 效果入口**只有 `Base.Effect.*` 的标签 + handler**（`consolePrint` / `fsReadFile` /
@@ -45,9 +45,10 @@
   一致）；`if` 同样只求选中分支，条件卡在变量上时保持 stuck、不擅自选支；
 - `where` 子句：函数体后的绑定块与 `let` 共用同一套模型（顺序作用域 + 可选签名），其中
   `where` 块要求每个绑定写显式签名；见下节；
-- 类型身份：`Int` / `String` 是语言 primitive 类型；`Bool` / `List` / `Nat` 是 base 的
-  普通 `data` 声明（canonical 身份 `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`，
-  经自动注入的 `Prelude` 可见）。用户写同名 `data` 是普通声明，不与 canonical 冲突。
+- 类型身份：`Int` / `String` 是语言 primitive 类型；`Bool` / `List` / `Nat` 是 `Vuna.Core`
+  里的普通 `data` 声明（canonical 身份按声明处判定，`Base.Data.Bool` / `Base.Data.List` /
+  `Base.Data.Nat` 重导出），`Vuna.Core` 对每个模块自动可见。用户写同名 `data` 是普通声明，
+  不与 canonical 冲突。
   `True` / `False` / `(::)` / `Nil` 与其他构造子一样**按声明身份**解析，没有「内建全局
   构造子放行」；身份规则见 [primitives.md](primitives.md)。
 
@@ -207,7 +208,7 @@ consolePrint s = sendCore (Named n ConsoleOp) "console" n (Print s)
 - 调用点不写实例名：裸标签行取默认 `"default"`，命名行按行解；多实例行用 `f@name`
   显式选（裸标识符是名字字面量）。实例名是静态的（行解或字面量），`@` 是可选的隐式实参
   覆盖，不参与位置实参。
-- `Member` 仍是 `Base.Effect.Core` 的 Type-1 data family（`Member e r`，`e` 是行条目，可为
+- `Member` 仍是 `Vuna.Core` 的 Type-1 data family（`Member e r`，`e` 是行条目，可为
   `Named n e0`）；`Member` 约束只在顶层签名支持，`where` / `let` 绑定签名里报
   `[TC_ConstraintNotDict]`。
 
@@ -359,8 +360,8 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   ⇔ 模块 `Vuna.Compiler.Frontend.Parser`；
 - **无 manifest 的文件只有 base 上下文**：base 由 `VUNA_BASE` 覆盖，否则按可执行文件
   相对布局探测 `<exeDir>/base`、`<exeDir>/../base`、`<exeDir>/../../base`、
-  `<exeDir>/../../../base`，都找不到时明确报错；这类 ad-hoc 单文件**恒自动导入 `Prelude`**
-  （显式 `import` 仍可用）；
+  `<exeDir>/../../../base`，都找不到时明确报错；这类 ad-hoc 单文件自动获得 `Vuna.Core`
+  并注入 `Base`（显式 `import` 仍可用）；
 - 模块按可用根查找；同名模块出现在多个根时是硬错误（不静默覆盖）；
 - 路径段必须匹配 `[A-Z][A-Za-z0-9_]*`，路径 / 文件名与模块名**精确一致**，没有大小写映射；
 - 入口文件按路径得到模块名：包入口固定是 `app/Main.vuna` ⇒ 模块 `Main`
@@ -375,9 +376,10 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   模块可以 import 它；依赖方与 `lib/` 模块看不见它（`lib/` → `app/` 的 import 报
   `LD_ModuleNotFound`，消息只列库根）。app 文件按路径得到模块名，`module` 头可选
   （写了必须匹配）。
-  包内每个模块（含入口 `Main`）**自动导入 `Prelude`**（依赖包 `base` 的顶层模块；包 manifest
-  设 `implicit-prelude = false` 时关闭本包全部模块的注入，入口文件同样关闭），
-  显式 `import Prelude` 时不重复注入，Prelude 自身不注入；
+  包内每个模块（含入口 `Main`）自动获得 `Vuna.Core`；依赖闭包里含 `vuna-base` 时再自动
+  注入 `Base` 门面。包 manifest 设 `implicit-prelude = false` 时关闭本包全部模块的两项注入，
+  入口文件同样关闭；显式 `import Vuna.Core` / `import Base` 时不重复注入，`Vuna.Core` 与
+  `Base` 自身不注入；
 - `import` 只能在文件顶部，是**直接依赖**；循环导入是硬错误。重复 import 合并；重复 alias
   或 alias 与模块名同名不再在 import 期报错，而是形成限定名候选集，只在**使用点**无法
   唯一确定时报歧义；
@@ -457,9 +459,9 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
   双命名空间构造子仍保持本地词法遮蔽。
 - **列表字面量按族通用展开**：parser 把 `[]` / `[a, b]` 解析成保留名
   `@vuna@list@nil` / `@vuna@list@cons`，精化器按期望族的短名 `Nil` / `(::)` 展开
-  （`List` / `Vec` / `Base.Effect.Core.Row` / 用户自定义同形族都可用）；期望未知时默认
-  `Base.Data.List.List`。模式 `[]` / `[a, b]` 同样按 scrutinee 族展开。
-- **`::` 的家族定向解析**：`::` 是普通构造子名，`List`、`Vec` 与 `Base.Effect.Core.Row` 都声明了它；
+  （`List` / `Vec` / `Vuna.Core.Row` / 用户自定义同形族都可用）；期望未知时默认
+  `Vuna.Core.List`。模式 `[]` / `[a, b]` 同样按 scrutinee 族展开。
+- **`::` 的家族定向解析**：`::` 是普通构造子名，`List`、`Vec` 与 `Vuna.Core.Row` 都声明了它；
   写 `x :: xs` 时按期望族 / scrutinee 族选 canonical 构造子（`Row` 位置选 `Row.(::)`，
   `List` 位置选 `List.(::)`，`Vec` 位置选 `Vec.(::)`），期望族未知时报
   `[TC_AmbiguousCtor]`。这也是 `Eff [..]` 行字面量与普通列表字面量能共用同一套糖的原因。

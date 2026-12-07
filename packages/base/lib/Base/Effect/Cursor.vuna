@@ -35,6 +35,7 @@ next (MkCursor s step) = step s >>= \p => pure (firstOf p, MkCursor (secondOf p)
 export mapC : (a -> b) -> Cursor r s a -> Cursor r s b
 mapC f (MkCursor s step) = MkCursor s (mapStep f step)
 
+-- | 逐步映射游标的一步函数。
 mapStep : {r : Row} -> (a -> b) -> (s -> Eff r (Maybe a, s)) -> s -> Eff r (Maybe b, s)
 mapStep f step s =
   step s >>= \p =>
@@ -45,6 +46,7 @@ mapStep f step s =
 export ofList : List a -> Cursor r (List a) a
 ofList xs = MkCursor xs ofListStep
 
+-- | 把 `List` 当作源的推进函数。
 ofListStep : {r : Row} -> List a -> Eff r (Maybe a, List a)
 ofListStep [] = pure (Nothing, [])
 ofListStep (x :: rest) = pure (Just x, rest)

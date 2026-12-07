@@ -6,19 +6,23 @@ import Base.Data.Maybe
 import Base.Class.Convert
 import Base.Class.Functor
 
+-- | 把 `Fin n` 弱化到 `Fin (Succ n)`。
 export finWeaken : {n : Nat} -> Fin n -> Fin (Succ n)
 finWeaken FZero = FZero
 finWeaken (FSucc j) = FSucc (finWeaken j)
 
+-- | `Fin (Succ n)` 的最后一个下标。
 export finLast : (n : Nat) -> Fin (Succ n)
 finLast 0 = FZero
 finLast (Succ k) = FSucc (finLast k)
 
+-- | `Nat` 转 `Fin n`（越界给 `Nothing`）。
 export finFromNat : (n : Nat) -> Nat -> Maybe (Fin n)
 finFromNat 0 _ = Nothing
 finFromNat (Succ k) 0 = Just FZero
 finFromNat (Succ k) (Succ j) = fmap (\x => FSucc x) (finFromNat k j)
 
+-- | `Int` 转 `Fin n`（负数/越界给 `Nothing`）。
 export finFromInt : (n : Nat) -> Int -> Maybe (Fin n)
 finFromInt n i = if i < 0 then Nothing else finFromNat n (natFromInt i)
 

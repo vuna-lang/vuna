@@ -217,15 +217,15 @@ main = show (MkUserId 3) ++ "/" ++ show (MkBox 5) ++ "/" ++ pretty (MkTagged 7)
 ```vuna
 import Base.Class.Record as Record
 
-getId : HasField (Field "id") a String => a -> String
+getId : HasField (FieldLabel "id") a String => a -> String
 getId p = p.id
 
-getCreated : HasField (Field "created") a Timestamp => a -> Timestamp
+getCreated : HasField (FieldLabel "created") a Timestamp => a -> Timestamp
 getCreated p = p.created
 ```
 
-- `Field` 是**类型级**标签（`Field "id"`，见 `Base.Class.Field`）；`HasField (l : Type) (a : Type) (t : Type)` 是
-  class，方法 `getField : a -> t`。标签做成类型 `Field "id"` 而不是 `String` 值索引：
+- `FieldLabel` 是**类型级**标签（`FieldLabel "id"`，声明在 `Vuna.Core`）；`HasField (l : Type) (a : Type) (t : Type)` 是
+  class，方法 `getField : a -> t`。标签做成类型 `FieldLabel "id"` 而不是 `String` 值索引：
   隐式参数不能是 `String` 值，类型级标签可以正常参与字典匹配。
 - 编译器为导入了 `Base.Class.Record` 的模块中的 record 字段自动生成实例；显式 `instance HasField ...` 也可用，两者混用时自动生成会跳过。
 - 具体 record 的 `p.f` 仍是内联投影（零字典）；只有 base 类型是刚性类型变量时，`p.f`
@@ -289,7 +289,7 @@ main = pretty Red ++ "/" ++ show Red
   `[TC_ClassNoParam]`。非 Type 类参数（如 `Row`）的实例搜索已支持；但**头可合一的重叠实例
   仍被 coherence 拒绝**（`Member e (e :: r)` 与 `Member e r => Member e (x :: r)`），
   因此 class 版 `Member e r` 不可用。**这不是待修债务**：行成员约束用 Type-1 归纳族
-  `Base.Effect.Core.Member` 实现（精化器按行结构构造 `Here`/`There`），不需要 class 重叠实例。
+  `Vuna.Core.Member` 实现（精化器按行结构构造 `Here`/`There`），不需要 class 重叠实例。
   实例头的 tele 变量 kind 按实参推断：裸变量取对应类参数的 kind，嵌套变量从
   构造子的参数 kind 反推（`instance Pretty (T n)` 配 `T : N -> Type` ⇒ `n : N`，
   `instance Monad (Eff r)` 配 `Eff : Row -> Type -> Type` ⇒ `r : Row`）；
@@ -333,8 +333,8 @@ main = pretty Red ++ "/" ++ show Red
   具体实例之间仍禁止重叠；两个 blanket 仍报 `TC_DuplicateInstance`（见 [templates.md](templates.md)）。
 - **实例落点**：实例跟类型模块走；class 签名直接依赖该类型、放类型模块会成 import 环时
   例外（`Eq` / `Ord` 的 `eq : a -> a -> Bool` 返回 Bool，Bool 实例随 class 留在 `Base.Class.Eq` /
-  `Base.Class.Ord`；`Show String` 留在 `Base.Class.Show`，因为 String 经 Interp 依赖 Show。`Show Bool`
-  的签名不依赖 Bool，按规则放 `Base.Data.Bool`）。精化器**强制孤儿检查**：实例必须声明在
+  `Base.Class.Ord`；`Show Bool` / `Show String` 等内置类型实例在 `Vuna.Core`）。
+  精化器**强制孤儿检查**：实例必须声明在
   定义 class 的文件，或定义 head 类型（任一类型参数）的文件；`Int` / `String` 是
   全局可见的内建类型，允许在任意模块声明实例（如 `Show Int`）。违反报 `TC_OrphanInstance`。
   规则与理由见 [operators.md](operators.md)。
@@ -361,22 +361,23 @@ main = pretty Red ++ "/" ++ show Red
 - **`deriving (Enumerate)`**：只接受**无类型参数、全部构造子无字段**的 data，否则报
   `[TC_DeriveNotEnumerable]`；生成 `instance Enumerate T where allValues = [C1, ..]`，
   顺序 = 构造子声明顺序。`Enumerate` 声明在 `Base.Class.Enumerate`（方法
-  `allValues : List a`，经 `Prelude` 可见）。闭合符号集（运行时契约、诊断码目录这类
+  `allValues : List a`，随 `Base` 门面可见；`List` 由 `Vuna.Core` 自动可见）。闭合符号集（运行时契约、诊断码目录这类
   「全构造子」清单）用它替代手写列表。
 - **顶层函数签名也可以写约束**：`f : Eq a, Show a => a -> String`。约束是定义体的
   字典假设（隐式字典参数，`Rig` 是 `RigOmega`，运行时保留），body 的方法调用优先命中
   它；调用点仍按实例搜索补字典。
   不写约束的形态仍按推断提升（`{a} -> {d : Dict_Eq a} -> ...`）；三包源码
   统一写显式约束。语法与边界见 [language.md](language.md) §签名的 class 约束。
-- **`Show` / `Eq` / `Ord` 是库里的普通 class（声明与实例分离）**：声明在
-  `Base.Class.Show` / `Base.Class.Eq` / `Base.Class.Ord`；实例按**落点规则**分布：`Int` → `Base.Data.Int`、
-  `String` 的 Eq/Ord → `Base.Data.String`、`Show String` → `Base.Class.Show`、`Show Bool` →
-  `Base.Data.Bool`、`Eq/Ord Bool` → `Base.Class.Eq` / `Base.Class.Ord`；容器 `Show` 实例在各自类型模块。
+- **`Show` / `Eq` / `Ord` 是普通 class（声明与实例分离）**：`Show` / `Eq` / `Ord` / `Num` /
+  `Neg` 的声明在 `Vuna.Core`（经 `Base.Class` / `Base` 门面可见）；
+  实例按**落点规则**分布：内置类型的核心实例在 `Vuna.Core`，`Int` 的其余实例 → `Base.Data.Int`、
+  `String` 的 Eq/Ord → `Base.Data.String`、`Show String` / `Show Bool` → `Vuna.Core`、
+  `Eq/Ord Bool` → `Base.Class.Eq` / `Base.Class.Ord`；容器 `Show` 实例在各自类型模块。
   运算符 `==` / `/=` / `<` 等就是这些方法名本身（见 [type-system.md](type-system.md)）。
-  包上下文内所有源文件
-  （含 ad-hoc 单文件）随自动注入的 `Prelude` 可用（`Prelude` 显式 `import Base.Data.Int`
-  以加载 Int 实例）；`show` / `(==)` / `(<)` 等短名不由编译器放行，必须经 import 解析。
-  `deriving` 的展开使用 Loader 解析后的完整类名（如 `Base.Class.Show.Show`）。详见
+  包上下文内所有源文件（含 ad-hoc 单文件）自动获得 `Vuna.Core`，核心实例因此可用；
+  `Base` 门面再加载其余库实例（`Base.vuna` 显式 `import Base.Data.Int`）。
+  `show` / `(==)` / `(<)` 等短名不由编译器放行，必须经 import 解析。
+  `deriving` 的展开使用 Loader 解析后的完整类名（如 `Vuna.Core.Show`）。详见
   [operators.md](operators.md)。
 - **没有结构性自动回退**：`List a` / `Box a` 这类要能比较 / 展示，必须有约束实例或
   具体实例；Base 带 `Int` / `String` / `Bool` 与 `List` / `Maybe` / 元组（`Tuple2`..`Tuple8`） / `Result` 的
@@ -445,8 +446,8 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
 checking 位置的 `"..."` / `42` / `1.5` 在期望类型不是对应内建类型（`String` / `Int` /
 `Float`；`Nat` 字面量仍展开成 `Zero`/`Succ` 链）时，会搜索 `FromString` / `FromInt` /
 `FromFloat` 实例，命中就把字面量降级成 `fromString "..."` / `fromInt 42` /
-`fromFloat 1.5`（找不到则回退，报通常的类型错误）。三者都是单方法 class，且都随
-`Prelude` 自动可见（`FromFloat` 由 `Base.Data.Float` 导出）。
+`fromFloat 1.5`（找不到则回退，报通常的类型错误）。三者都是单方法 class，声明在
+`Vuna.Core`，随每个模块自动可见。
 
 ```vuna
 newtype Email : Type where
@@ -487,9 +488,9 @@ main = case (MkEmail "x@y") of MkEmail s => s
     pure (x + y)
   ```
 
-- `Functor`（`fmap`）在 `packages/base/lib/Base/Functor.vuna`；`pure` / `liftA2` / `ap` 在
-  `Base.Class.Applicative`；`Monad`（`bind`）在 `Base.Class.Monad`（重导出 `Base.Class.Applicative` /
-  `Base.Class.Functor`）。`Maybe` / `List` / `Result` / `State` / `Reader` / `Error` 各有
+- `Functor`（`fmap`）、`Applicative`（`pure` / `liftA2` / `ap`）与 `Monad`（`>>=`）声明在
+  `Vuna.Core`；`Base.Class.Functor` / `Base.Class.Applicative` / `Base.Class.Monad` 提供路径，
+  `Base.Class` / `Base` 门面一并可见。`Maybe` / `List` / `Result` / `State` / `Reader` / `Error` 各有
   `Functor` / `Applicative` / `Monad` 三个实例（`Eff r` 也有，见 [effects.md](effects.md) §8）。
   `Monad m` 的 `m` 是 kind `* -> *`：class 声明的类型参数可以当类型构造器应用（`m a`），
   实例 head 是类型构造器本身（`instance Monad Maybe`），kind 不符（如 `instance Monad Int`）在
@@ -497,7 +498,7 @@ main = case (MkEmail "x@y") of MkEmail s => s
   每个实例仍要写全三个（实例声明检查父类实例存在）。泛型代码只写 `Monad m =>` 时，
   body 对 `pure` / `fmap` 的刚性字典需求由既有提升机制变成额外隐式字典参数，
   调用点按实例搜索填充；不需要手写三段约束。
-- **`Eff`** 是 `packages/base/lib/Base/Eff.vuna` 的抽象动作类型（构造子 `MkEff` 不导出）；组合统一用
+- **`Eff`** 是 `Vuna.Core` 的抽象动作类型（构造子 `MkEff` 不导出）；组合统一用
   `Functor` / `Applicative` / `Monad` class 的 `fmap` / `bind` / `pure` / `liftA2`、`>>=` 与 `do`。动作只在 `main`
   由运行时经 `runPure` 执行。
   参数化效应 monad（`Base.Effect.Pure.State` / `Base.Effect.Pure.Reader` / `Base.Effect.Pure.Error`）见
@@ -516,11 +517,11 @@ main = case (MkEmail "x@y") of MkEmail s => s
   派生写法 `liftA2Derived f x y = ap (ap (pure f) x) y` 作为顶层函数可用：字典方法字段
   是不透明值（`Obj.t`），访问器在方法签名上 cast 一次，`pure` / `ap` 各自按调用点实例化。
   回归夹具 `packages/compiler/test/corpus/dt/95_lifta2_derive.vuna`。
-  `Base.Class.Monad` 重导出 `Base.Class.Applicative`，`import Base.Class.Monad` 仍能看到 `pure` / `ap` / `liftA2`。
+  `Applicative` / `Functor` 与 `Monad` 同在 `Vuna.Core`，随每个模块自动可见，`pure` / `ap` / `liftA2` 不需要额外 import。
 - `Semigroup`（`mappend`）/ `Monoid`（`mempty`）：无父类，泛型代码同时写
   `Monoid m, Semigroup m =>`；方法名避开 `List.append` / `TreeMap.empty`。
 - `Foldable`（方法 `fold`）+ 顶层 `foldMap : Foldable t, Monoid m, Semigroup m => ...`；
-  方法名不用 `foldr`，以免与自动注入的 `Base.Data.List.foldr` 短名歧义。
+  方法名不用 `foldr`，以免与 `Base` 门面注入的 `Base.Data.List.foldr` 短名歧义。
 - `Traversable t f`（双参数：容器 + Applicative）方法 `mapM : (a -> f b) -> t a -> f (t b)`；
   实例形如 `instance Applicative f => Traversable List f`。方法名不用 `traverse`，
   保留 `Base.Data.Result.traverse`（List + Result 的具体组合子）。

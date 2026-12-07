@@ -513,6 +513,7 @@ importKey imp =
 dedupeImports : List Import -> List Import
 dedupeImports imports = dedupeImportsGo [] imports
 
+-- | import 去重（保持首次出现顺序）。
 dedupeImportsGo : List String -> List Import -> List Import
 dedupeImportsGo seen [] = []
 dedupeImportsGo seen (imp :: rest) =
@@ -527,6 +528,7 @@ dedupeImportsGo seen (imp :: rest) =
 dedupeReexportItems : String -> List ExportItem -> List ExportItem
 dedupeReexportItems prefix items = dedupeReexportItemsGo prefix [] items
 
+-- | 重导出项按渲染文本去重。
 dedupeReexportItemsGo : String -> List String -> List ExportItem -> List ExportItem
 dedupeReexportItemsGo _ _ [] = []
 dedupeReexportItemsGo prefix seen (item :: rest) =
