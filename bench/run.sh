@@ -363,6 +363,9 @@ NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
 LOADAVG=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || printf 'unknown')
 OCAMLOPT_VERSION=$("$OCAMLOPT_BIN" -version 2>/dev/null || printf 'unknown')
 VUNA_VERSION=$("$VUNA_BIN" --version 2>/dev/null || printf 'unknown')
+VUNA_PATH=$(command -v "$VUNA_BIN" 2>/dev/null || printf '%s' "$VUNA_BIN")
+VUNA_SHA256=$(sha256sum "$VUNA_PATH" 2>/dev/null | cut -d' ' -f1 || printf 'unknown')
+[ -n "$VUNA_SHA256" ] || VUNA_SHA256=unknown
 WASM_OPT_VERSION=$("$WASM_OPT_BIN" --version 2>/dev/null | head -n 1 || printf 'unknown')
 GIT_HEAD=unknown
 GIT_DIRTY=false
@@ -1060,6 +1063,7 @@ emit_json() {
   printf '    "git_head": "%s",\n' "$(json_escape "$GIT_HEAD")"
   printf '    "git_dirty": %s,\n' "$GIT_DIRTY"
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
+  printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
   printf '    "ocamlopt": "%s",\n' "$(json_escape "$OCAMLOPT_VERSION")"
   printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
   printf '    "nproc": %s,\n' "$(case $NPROC in *[!0-9]*|'') printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
