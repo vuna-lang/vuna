@@ -1,5 +1,6 @@
 module Vuna.Target.Wasm.Types where
 
+import Base
 -- Vuna.Target.Wasm.Types：IR 类型声明 -> WAT 类型/族表。
 --
 -- 表示决策（WasmGC，见 docs/reference/wasm.md）：

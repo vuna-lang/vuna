@@ -8,8 +8,9 @@
 -- 输出 LSP `DocumentHighlight`（kind = 1，Text），range 按 LSP 要求走 UTF-16。
 module Vuna.Lsp.Highlight where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Cst
+import Base
+import Vunac.Base.Check
+import Vunac.Frontend.Cst
 import Vuna.Json
 import Vuna.Lsp.Bindings
 import Vuna.Lsp.Diagnostics

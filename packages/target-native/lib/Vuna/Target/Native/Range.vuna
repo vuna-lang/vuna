@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Range where
 
+import Base
 -- native 后端的整数范围信息。
 --
 -- 目的只有一个：在**不改变语义**的前提下，省掉可证明多余的 63-bit wrap 与符号修正

@@ -1,5 +1,6 @@
 module Vuna.Ir.FloatLiteral where
 
+import Base
 -- Vuna.Ir.FloatLiteral：浮点字面量的**汇编文本**（WAT `f64.const` 与 GNU as `.double` 共用）。
 --
 -- 擦除后 IR 只带源码字面量原文（数字 + 一个小数点 + 可选前导 `-`）。十进制 → double

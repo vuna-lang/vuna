@@ -1,3 +1,4 @@
+import Base
 -- 带 payload 的递归 variant：平衡表达式树 + 逐 tag 求值（深度 17，wasm 栈安全）。
 -- 手写 OCaml 对照见 variants_payload.ml（同构造 / 同求值）。
 data Expr : Type where

@@ -22,7 +22,7 @@
 4. **描述/权威分离**：类型层 `Row` 说「程序经过哪些效应」，「被允许做什么」只剩运行时
    `(key, name)` 路由 + 约定（没有包级特权与能力声明，见 [effects.md](effects.md) §8.6）。
 
-**seed 约束**：`Base.Effect.Core` 在 seed 闭包里（`Vuna.Compiler.Base.Check` import 它；
+**seed 约束**：`Base.Effect.Core` 在 seed 闭包里（`Vunac.Base.Check` import 它；
 `nix/seed/files.txt` 含 `Base/Effect/Core.ml`），base 的其余效应模块不在 seed。改标签形状而不
 引入新语法时，旧 seed 仍能编译新源码；但改动 seed 闭包的 PR 仍要在同一 PR 内轮换两个种子
 （规则见 [bootstrap.md](bootstrap.md)）。
@@ -176,7 +176,7 @@ handle comp {
 | `Core/Eval.vuna` `rowRemReduce` | `VCon consName (h :: t :: _)` 匹配条目与尾行；比较前对条目（含 `Named` 的名字与 label 一层 spine 实参）做 `force`——已解 meta 在值里仍是 `VMeta` 节点，不 force 就永远比较不出相等（`handle` 的结果行依赖这一点） |
 | `Elab/Term/Impl.vuna` `rowEffectLabels` | 行条目展示默认名省略（`ConsoleOp`）、显式名写 `<短标签>@<名字>`（`ConsoleOp@audit`、`StateOp Nat@counter`）；歧义候选显示实例名 |
 | `Base/ErrorCatalog/{Elab,LexParse}.vuna` | `TC_AmbiguousInstance`、`TC_EffResFamilyMissing`、`TC_HandleClauseFamilyMismatch`、`TC_HandleFamilyUnsupported`（族形状）；PS 侧 `PS_Handle{NeedsOpClause,ClauseNotIndented,ClauseNeedsCtor,ContinuationNameMismatch,ReturnMisplaced}` |
-| `Vuna.Core` + `Base.Effect.Core`（在 seed 闭包里） | `Vuna.Core` 提供 `Named`、`Row.Nil`/`Row.(::)`、`Member` 2 参、`Eff` 与 `runPure`/`runEff`；`Base.Effect.Core` 提供 `defaultInstance = "default"`、`EffSig`/`sigFn`/`sigOf`/`resIdx`、`performCore`/`handleWith`/`handleWithAt`（`sig` 擦除量、`{w : Member (Named n (sigOf sig)) r}` 移到 comp 之后先解名字；行首条目版把条目放在 comp 的行首、结果行即剩余行）；12 个效应模块用「结果类型索引」的 op 族 |
+| `Core` + `Base.Effect.Core`（在 seed 闭包里） | `Core` 提供 `Named`、`Row.Nil`/`Row.(::)`、`Member` 2 参、`Eff` 与 `runPure`/`runEff`；`Base.Effect.Core` 提供 `defaultInstance = "default"`、`EffSig`/`sigFn`/`sigOf`/`resIdx`、`performCore`/`handleWith`/`handleWithAt`（`sig` 擦除量、`{w : Member (Named n (sigOf sig)) r}` 移到 comp 之后先解名字；行首条目版把条目放在 comp 的行首、结果行即剩余行）；12 个效应模块用「结果类型索引」的 op 族 |
 
 不改：`Eff` 本体、`runPure`/`joinEff`、`prim_effectPerformId`/`prim_effectHandleId` 语义、
 `Target.Ocaml.Term.dtPrimRuntime` 的运行时块、`Eff` 的私有 `MkEff` 表示。
@@ -196,7 +196,7 @@ stage1 == stage2（97 文件）；seed 闭包不变（`nix/seed/tcb-check.sh`）
   handler，但**不能**在无 handler 情况下构造宿主动作。权威只有「宿主 op 构造器不导出」
   ——manifest 权威（`unsafe`/`privileged`）不存在。
 - 宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`：只有第一方包（`vuna-base` /
-  `vuna-compiler-base` / `vuna-compiler` / `vuna-obs`）可引用，判据是包归属而不是模块名前缀；
+  `vunac-base` / `vunac` / `vuna-obs`）可引用，判据是包归属而不是模块名前缀；
   普通包写 `prim_eff_print` 与 `@vuna@prim_eff_print` 都报 `RN_UnknownVariable`；`prim_strLength` 这类纯原语仍是可见内建。
 - 内建动作类型不存在；`@vuna@prim_eff_*` 与可变单元的隐藏原语（`@vuna@prim_mref*` 等）就是
   宿主层，后者的实现全是 `Eff []`。
@@ -352,7 +352,7 @@ consolePrint@audit "hi"    -- 行 [ConsoleOp@audit] ⇒ 显式选 audit
 - **实例名是静态的**：名字要么由行解出（`Named n e` 的 `n`），要么是 `@` 后的名字字面量；
   没有运行时计算的实例名。参数化名字把 `n` 放进行类型（`Named n ConsoleOp`），调用点由
   行解，不需要另传一次。
-- **签名糖**：顶层签名的 `Member n e r` 约束（canonical `Vuna.Core.Member`）不是 class；
+- **签名糖**：顶层签名的 `Member n e r` 约束（canonical `Core.Member`）不是 class；
   不参与实例搜索，生成隐式 **Rig0** 证明 binder `{_memberK : Member (Named n e) r}`，插在前导隐式
   binder 之后。`n`/`r` 的域由参数位置量化为 `String`/`Row`；标签 `e` 的其它自由名仍按
   现有 kind 规则量化。只在顶层签名生效：`where` / `let` 绑定签名里写 `Member` 报
@@ -394,5 +394,5 @@ answer 参数收进内层 lambda，答案函数被应用时由 `runDetached` + `
 （`handleState` 的 `s -> Pair a s`）覆盖。
 
 wasm 后端与 native 一样用 base 的显式效应机器实现 handler（见 [effect-machine.md](effect-machine.md)）；
-效应语义的三端对拍在 suite `pure-cross` 分类（`packages/compiler/test/corpus/pure_cross/`，`35_eff_*`–`50_eff_*`），native 的
+效应语义的三端对拍在 suite `pure-cross` 分类（`packages/vunac/test/corpus/pure_cross/`，`35_eff_*`–`50_eff_*`），native 的
 机制用例在 `105*_native_*.steps`（效应机器面是 `105b_native_effects`）。

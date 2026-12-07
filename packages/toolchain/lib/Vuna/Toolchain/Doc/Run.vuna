@@ -5,12 +5,13 @@
 -- docstring 的顶层条目（构造子 / 字段 / 方法不计；退出 1）。
 module Vuna.Toolchain.Doc.Run where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Base.Check
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Toolchain.Doc.Html
 import Vuna.Toolchain.Doc.Model
 import Vuna.Toolkit.SourceScan

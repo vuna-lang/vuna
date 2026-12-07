@@ -1,0 +1,9 @@
+import Base
+import Base.Data.String as String
+
+-- 比较按 UTF-8 字节序；strHash 是满 63-bit 多项式哈希，只断言相等性与非零/宽值。
+main : String
+main =
+  String.join
+    ","
+    ["emptyEq=" ++ show (compare "" ""), "emptyLt=" ++ show (compare "" "a"), "emptyGt=" ++ show (compare "a" ""), "prefixLt=" ++ show (compare "abc" "abcd"), "prefixGt=" ++ show (compare "abcd" "abc"), "caseLt=" ++ show (compare "ABC" "abc"), "byteLt=" ++ show (compare "abc" "abd"), "eq=" ++ show ("abc" == "abc"), "neq=" ++ show ("abc" /= "abd"), "neqLen=" ++ show ("abc" /= "ab"), "ltOp=" ++ show ("abc" < "abd"), "leOp=" ++ show ("abc" <= "abc"), "gtOp=" ++ show ("abd" > "abc"), "hashEq=" ++ show (strHash "abc" == strHash "abc"), "hashNeq=" ++ show (strHash "abc" /= strHash "abd"), "hashWide=" ++ show (strHash "日本語" > 1023 || strHash "日本語" < 0), "hashStrEq=" ++ show (hashStr "λ" == hashStr "λ"), "emptyHash=" ++ show (strHash "")]

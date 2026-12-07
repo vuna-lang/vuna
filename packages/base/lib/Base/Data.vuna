@@ -2,7 +2,7 @@
 -- 也提供命名空间路径（`import Base.Data.List as List`，按模块名区分同名操作）。
 module Base.Data where
 
-export module Vuna.Core
+export module Core
 export module Base.Data.Tuple
 export module Base.Data.Tuple as Tuple
 export module Base.Data.Tuple.Ops

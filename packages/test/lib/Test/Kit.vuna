@@ -1,6 +1,7 @@
 -- | typed case 的组合子：把 id / 元数据 / case 体组合成 `Test.Case`。
 module Test.Kit where
 
+import Base
 import Base.Data.List
 import Base.Data.Tuple.Ops
 import Test.Case

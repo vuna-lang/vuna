@@ -9,15 +9,15 @@
 seed-ocaml/（提交入库的多文件 OCaml 信任锚点：**compiler 包**入口的闭包，不含工具链）
   │  seed-ocaml/build.sh + ocamlopt（ocamlopt -c 逐模块 + 链接）
   ▼
-vuna-seed（stage 0 编译器，来自 seed-ocaml/）
-  │  vuna-seed pack --no-compile --out s1 compiler   （DT 逐模块 codegen：.ml + build.sh）
+vunac-seed（stage 0 编译器，来自 seed-ocaml/）
+  │  vunac-seed pack --no-compile --out s1 compiler   （DT 逐模块 codegen：.ml + build.sh）
   │  sh s1/build.sh ./vuna-stage1                     （ocamlopt 链接 stage 1）
   ▼
 stage 1 编译器
   │  ./vuna-stage1 pack --no-compile --out s2 compiler   （再生成一级文件集）
   ▼
 s1 == s2（文件集合逐字节）即 fixed point
-  └ 另外：vuna-compiler pack .   （同一种逐模块 codegen → .output/，
+  └ 另外：vunac pack .   （同一种逐模块 codegen → .output/，
                                   ──build.sh/ocamlopt──▶ .output/bin/vuna，产品 CLI）
 ```
 
@@ -30,8 +30,8 @@ seed 与 `compile` / `pack` 的目录产物都由**同一个** DT split codegen 
 runtime 模块、`Main.ml`、`build.sh` 与 `build-id`（编译器身份）；**不生成 `.mli`**。
 没有第二套输出模型或 `--split` 开关。
 
-Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compiler` 分别构建 stage 0 / stage 1
-（宿主 native 的编译器是 `packages.vuna-native-compiler`）；
+Nix 侧的对应关系：`packages.vunac-ocaml-seed`、`packages.vunac-ocaml` 分别构建 stage 0 / stage 1
+（宿主 native 的编译器是 `packages.vunac-native`）；
 **产品包默认由 stage 0 seed 构建**：每个库包一个派生（`base` → `{obs, compiler-base, plugin-kit, http}` → `ir` →
 `target-ocaml` → `compiler` → `web` → `web-cli`），每个派生接上直接依赖的包状态并只 check
 自己；每个插件派生按 manifest 的直接依赖拷对应的库 store，只构建自己的包
@@ -45,7 +45,7 @@ Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compi
 种子（`seed-ocaml/`）**提交入库**，是构建输入而不是构建产物。种子是**多文件文件集**：每个 vuna
 模块对应一个 OCaml 模块（`.ml`），外加共享 runtime 模块、`build.sh` 与 `build-id`（编译器身份，
 见 [cache.md](cache.md)「编译器身份」）。种子**只覆盖 compiler 包**
-（`packages/compiler/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`）：工具链
+（`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`）：工具链
 （fmt/lint/repl/doc/test/lsp）由编译器编译出来，不在信任锚点里。当前闭包规模以
 `seed-ocaml/` 实际内容与 `nix/seed/files.txt` 为准。
 
@@ -58,7 +58,7 @@ Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compi
 
 种子**必须**与当前源码保持一致：**任何改动 seed 闭包的 PR 都要在同一 PR 内轮换两个种子**
 （`seed-ocaml/` 与 `seed-native/`），不把 rotation 推到后续 PR。seed 闭包指
-`packages/compiler/`、`packages/base/`、`packages/compiler-base/`、`packages/ir/`、
+`packages/vunac/`、`packages/base/`、`packages/compiler-base/`、`packages/ir/`、
 `packages/target-ocaml/` 的源码；`seed-native/` 还包含 `packages/target-native/` 的运行时。
 改动只有 target-native 时仍需跑两个 rotation，但 `seed-ocaml/` 的结果应与当前提交一致
 （无 diff，作为确认）。只改工具链（`packages/cli/`、`packages/toolkit/`、
@@ -74,7 +74,7 @@ Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compi
   native rotation 用带 native 插件的 OCaml 宿主，见下面的「native 种子轮换流程」；
 - 如果新特性需要旧 seed 无法编译的新语法，先把特性实现成旧语法可编译的形式并轮换两个种子，
   再在同一 PR 内改用新语法（需要时再轮换一次）；不允许用「旧 seed 编译不了」作为跳过轮换的理由；
-- **旧 seed 编不动当前源码**时先修好这一点：`nix build .#vuna-ocaml-compiler` / `.#vuna-native-compiler`
+- **旧 seed 编不动当前源码**时先修好这一点：`nix build .#vunac-ocaml` / `.#vunac-native`
   必须能从旧种子构建出当前源码；
 - 两个种子都在同一个 PR 内提交，各自（或合并成一条）独立成 `chore(seed): ...` 提交，不与特性
   提交混合；含 seed 的 PR 加 `seed` 标签并优先合并。
@@ -87,7 +87,7 @@ rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提�
   `nix/seed/rotation.txt`（`nix/seed/rotate.sh`，失败不破坏工作树）；
 - 模块状态缓存放在包状态目录（`<pkg>/.vuna/modules` 或 `VUNA_PKG_STATE`），两遍编译共用
   对象库，位置表路径由包上下文归一，fixed point 比较的是生成文件集；
-- CI 用 `checks.seed-selfhost` 守不变量 1/2：`seed-ocaml/` 由 `packages.vuna-ocaml-seed` 构建；种子对
+- CI 用 `checks.seed-selfhost` 守不变量 1/2：`seed-ocaml/` 由 `packages.vunac-ocaml-seed` 构建；种子对
   **compiler 包**做 DT split 得到 stage1 文件集并构建；stage1 再生成 stage2 文件集，
   `diff -r` 逐字节一致；同时报告 seed 与当前源码生成结果的滞后规模（不失败），按
   `nix/seed/tcb-check.sh` / `nix/seed/forbidden.txt` 断言 seed-ocaml/stage1/stage2 都不含工具模块，按
@@ -112,8 +112,8 @@ rebase。`seed-ocaml/` 冲突不手选两侧：abort 后先 rebase 非 seed 提�
 
 ```console
 # 前提：当前 OCaml 链能编译当前源码（checks.seed-selfhost）
-nix build .#vuna-ocaml-compiler-with-native --out-link result-compiler
-sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler
+nix build .#vunac-ocaml-with-native --out-link result-compiler
+sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac
 # 脚本会跑 TCB + 更新 nix/seed/files-native.txt / rotation-native.txt
 nix develop .#check-native -c vuna-dev checks run seed-native-selfhost
 git diff seed-native/   # 逐文件确认 native 产物变化
@@ -126,14 +126,14 @@ rotation 本身只负责生成与 TCB，不运行 seed 二进制。
 
 ```console
 # 前提：当前 seed 能编译当前源码（否则先按「旧种子能编译新源码」规则把源码落到旧语法）
-nix build .#vuna-ocaml-compiler --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
-sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler   # 生成 → TCB + fixed point 校验 → 替换 seed-ocaml/ 并写元数据
+nix build .#vunac-ocaml --out-link result-compiler  # 固定二进制：out-link 可能指向旧产物
+sh nix/seed/rotate.sh ./result-compiler/bin/vunac   # 生成 → TCB + fixed point 校验 → 替换 seed-ocaml/ 并写元数据
 nix develop .#check -c vuna-dev checks run seed-selfhost  # fixed point 通过
 git diff seed-ocaml/                            # 确认变化可解释（文件集 + 路径/代码变化）
 
 # 同一 PR 继续轮换 native 种子（见上一节）
-nix build .#vuna-ocaml-compiler-with-native --out-link result-compiler
-sh nix/seed/rotate-native.sh ./result-compiler/bin/vuna-compiler
+nix build .#vunac-ocaml-with-native --out-link result-compiler
+sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac
 nix develop .#check-native -c vuna-dev checks run seed-native-selfhost
 
 git add seed-ocaml/ nix/seed/files.txt nix/seed/rotation.txt seed-native/ nix/seed/files-native.txt nix/seed/rotation-native.txt
@@ -209,7 +209,7 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 - **seed 闭包不变**：seed 只含 compiler 包入口闭包；编译器与 base 的 Eff handler 直调
   隐藏宿主原语 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []` 叶子）。动作类型是唯一的
   `Eff r a`，入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，自定义效应必须
-  先 handle 成 `Nil`），执行入口 `Vuna.Core.runPure`。
+  先 handle 成 `Nil`），执行入口 `Core.runPure`。
 - **任何包都可见纯原语面**：用户包、`test/corpus` 夹具、ad-hoc 文件都可以直接调用
   `prim_*`（纯原语）；效果原语是隐藏名（`@vuna@prim_eff_*` / `@vuna@host@*`），只有第一方包可引用，
   只由 base 的 handler 与编译器/工具链内部使用。没有每包原语白名单、`unsafe` 定义级审计，
@@ -233,11 +233,12 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 Vuna_runtime.ml                                   （运行时）
 Vuna_deflocs.ml                                   （程序定义位置表；初始化时写进 runtime）
 Base/Data/Pair.ml ... Base/Data/String.ml         （vuna-base 模块，依赖序）
-Vuna/Compiler/CoreSource.ml                       （Vuna.Core 内嵌源码）
-Vuna/Compiler/Base/Intrinsics.ml                  （编译器内置层）
-Vuna/Compiler/Elab/Prelude.ml
-  ... Vuna/Compiler/Elab/Term.ml ...
-  ... Vuna/Compiler/Driver/CompilerCli.ml         （编译器模块，依赖序）
+Core.ml                                           （语言内建层 Core）
+Vunac/CoreSource.ml                               （Core 内嵌源码）
+Vunac/Base/Intrinsics.ml                          （编译器内置层）
+Vunac/Elab/BuiltinEnv.ml
+  ... Vunac/Elab/Term.ml ...
+  ... Vunac/Driver/CompilerCli.ml                 （编译器模块，依赖序）
 Main.ml
 ```
 
@@ -246,11 +247,11 @@ Main.ml
   位置表，初始化时调用 `Vuna_runtime.dt_set_locs`）。两者分开，程序的表变化不会改变
   runtime 的 `.cmx`。
 - 每个源码模块一个 `.ml` 文件，路径是**完整模块名**（`Base.Data.List` → `Base/Data/List.ml`，
-  `Vuna.Compiler.Base.Intrinsics` → `Vuna/Compiler/Base/Intrinsics.ml`）；OCaml 编译单元名仍是
+  `Vunac.Base.Intrinsics` → `Vunac/Base/Intrinsics.ml`）；OCaml 编译单元名仍是
   去掉包前缀后点转 `_d` 的扁平名（`B_dData_dList` / `Base_dIntrinsics`），跨单元引用写
   `Unit.name`。文件头**只** `open Vuna_runtime`（没有 open 链）。
   `List` 桥接（`dtp_unpack/pack`）放在声明 `List` 族的模块文件里；
-  `Vuna/Compiler/Base/Intrinsics.ml` 是内建声明的唯一真源。
+  `Vunac/Base/Intrinsics.ml` 是内建声明的唯一真源。
 - `Main.ml`：entry decls 的 datas + defs 与 `main` 钩子（入口文件里声明的 `data` 也必须发进
   `Main.ml`）。**不生成 `.mli`**。
 - 没有只为形状稳定而保留的空编译单元。

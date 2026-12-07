@@ -1,0 +1,5 @@
+import Base
+import Vuna.Pretty
+
+main : String
+main = pretty Red ++ "/" ++ pretty Blue

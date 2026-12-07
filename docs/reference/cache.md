@@ -46,7 +46,7 @@
   tmp/                              # 取包中转（可删）
 ```
 
-取包对象地址 = `addrOf [kind, ...输入摘要]`（`Vuna.Compiler.Loader.ContentAddress`，SHA-256）。
+取包对象地址 = `addrOf [kind, ...输入摘要]`（`Vunac.Loader.ContentAddress`，SHA-256）。
 
 包目录里还有两类按包存放的状态：
 
@@ -89,8 +89,8 @@
 
 缓存 key 里的「编译器」段不是二进制指纹，而是**内容身份**：
 
-- 编译器包（本包模块含 `Vuna.Compiler.Loader.CompilerId`）的身份 = 本包源闭包（模块名 → 内容哈希，
-  按名排序）+ 依赖身份摘要（源码闭包 + manifest）+ `vuna-compiler-id 2`（`Fingerprint.compilerIdOf`）；
+- 编译器包（本包模块含 `Vunac.Loader.CompilerId`）的身份 = 本包源闭包（模块名 → 内容哈希，
+  按名排序）+ 依赖身份摘要（源码闭包 + manifest）+ `vunac-id 2`（`Fingerprint.compilerIdOf`）；
 - 其他包的身份 = 构建它的编译器的身份（继承）。
 
 源闭包摘要不是多项式滚动：`(模块名, 内容键)` 经 `Bytes` 自定界编码后取 `Hash.contentKey`
@@ -100,7 +100,7 @@
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
 所以同版本不同二进制不会命中旧产物。
 `nix/build/packages.nix` 装到 `$out/build-id`；`seed-ocaml/build-id` 由 rotation 一起生成、随信任锚点
-入库。运行时读取顺序：`VUNA_COMPILER_TAG`（排障/测试）→ `$out/build-id`（回退
+入库。运行时读取顺序：`VUNAC_TAG`（排障/测试）→ `$out/build-id`（回退
 `$out/bin/build-id`；构建布局读 `DIR/build-id`）→ 路径 + 大小 + mtime 兜底（未安装的临时产物）。
 
 为什么不用二进制内容哈希：OCaml 后端的 DWARF 写构建目录（`DW_AT_comp_dir`），同源两次构建的
@@ -113,7 +113,7 @@
 就可能把旧二进制写的结果当成本二进制的。
 
 因此缓存键另有一层**二进制身份** `cache-tag`：`nix/build/packages.nix` 在构建
-`vuna-seed` / `vuna-ocaml-compiler` / `vuna-native-compiler` 后写入 `$out/cache-tag`（= 产物二进制的 sha256），
+`vunac-seed` / `vunac-ocaml` / `vunac-native` 后写入 `$out/cache-tag`（= 产物二进制的 sha256），
 产品安装时复制同一个文件。每个插件派生装到自己 `$out/` 的 `cache-tag` / `build-id` 都来自
 **构建它的 seed**：产品与自动化工具面的编译器插件也是 seed 二进制，库包 store 同样由 seed
 构建，三处的编译器身份必须同源，否则编译器插件进程与 LSP / REPL 进程各算一套 `pkgEnv`，
@@ -261,7 +261,7 @@
 - **没有工具会话持久化**：`vuna-dev map` / `api` 每次重建索引（约 3 s）；LSP/REPL 只在进程内
   复用 `ToolContext`。
 - `VUNA_ELAB_FULL=1` 强制全量精化（排障 / A-B 对拍）；`VUNA_IFACE_AUDIT=1` 在同一进程跑
-  摘要与全量两条路径并逐字节比较诊断与产物；`VUNA_COMPILER_TAG=<tag>` 覆盖编译器身份。
+  摘要与全量两条路径并逐字节比较诊断与产物；`VUNAC_TAG=<tag>` 覆盖编译器身份。
 - `VUNA_IFACE_WRITE=0` 跳过接口影子写（计算 + 落盘），同时跳过包状态目录的创建：只在
   「这个 store 写完就丢」的一次性构建里用（自举 / CI 的每级全新对象库，脚本已默认设置）；
   常驻 store 上关掉会让下一次构建失去接口复用，只能回退全量。

@@ -1,0 +1,387 @@
+module Vunac.Driver.Compile.ToolSession where
+
+import Base
+-- Vunac.Driver.Compile.ToolSession：会话化工具（LSP / REPL / test runner）的
+-- 依赖接口与会话上下文。
+--
+-- 与整包 check / build 的区别：这里只按 buffer 的 import 闭包读**按需子集**的依赖接口，
+-- 不写整包接口、不产码。一次工具请求需要的「依赖包接口 + 依赖接口哈希表 + 本次 buffer 的
+-- import 闭包 + 校验面」全部由 manifest（小文件）算出来，会话层把它按
+-- 「编译器指纹 + 包名 + manifest 内容 + 闭包源文件 stat」缓存，失效时重建。
+--
+-- 包扫描 / 身份表 / 整包接口读写仍由 `Vunac.Driver.Compile` 提供，本模块只消费。
+import Base.Container.HashMap as HashMap
+import Base.Data.Maybe as Maybe
+import Base.Data.List as List
+import Vunac.Base.Check
+import Vunac.Loader.ClosureGraph
+import Vunac.Base.Store
+import Vunac.Base.Walk
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Driver.Compile
+import Vunac.Driver.Dt.Check
+import Vunac.Driver.Cache
+import Vunac.Driver.Compile.Scan
+import Vunac.Driver.Compile.IfaceStore
+import Vunac.Driver.Iface
+import Vunac.Frontend.Ast
+import Vunac.Loader.Load
+import Vunac.Base.CompilerObs
+import Base.Effect.CoreApi as EffTypes
+import Base.Effect.Clock as EffClock
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+
+-- 把「本包依赖闭包的模块接口」暴露给工具链（不暴露内部实现）。
+-- 无包上下文/依赖接口不全时返回 Nothing，调用方退回全量。
+-- 工具链消费默认走接口（`VUNA_IFACE_TOOL=0` 关闭做 A/B/排障）。
+-- 一次性读全依赖闭包接口只用于调试入口；LSP/REPL 走下面的惰性闭包。
+-- 工具链**按需**读依赖接口。
+importNameStr : Import -> String
+importNameStr (Import n alias q sp) = n
+
+toolImportsOfSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (List String)
+toolImportsOfSource ctx label source =
+  do
+    parsed <- parseHeaderWithPath label source
+    case parsed of
+      ErrC _ => pure []
+      OkC hdr =>
+        let
+          imports = hdr.shImports
+        in case hdr.shModDecl of
+          Just (ModDecl dname _ _ _ _ _ _) => toolImportNamesOf ctx dname imports
+          Nothing => toolImportNamesOf ctx "" imports
+
+toolImportNamesOf : Member nFs FsOp r => PackageContext -> String -> List Import -> Eff r (List String)
+toolImportNamesOf ctx current imports =
+  do
+    implicitR <- implicitImports (contextRoots ctx) (contextPackageName ctx) current imports
+    pure (
+        case implicitR of
+          ErrC _ => map importNameStr imports
+          OkC implicit => map importNameStr (append imports implicit)
+      )
+
+-- 工具链消费：默认按源码 import 闭包按需读依赖接口；`VUNA_IFACE_TOOL=0` 关闭（排障/A-B）。
+-- 闭包必须含**同包模块的 import**——entry 直接 import 的模块可能再由同包模块
+-- import 别的依赖包模块；只沿 entry imports 展开会漏掉这些依赖模块（Loader 从源码加载
+-- 它们却没有 artifact 注入 ⇒ 假 `TC_UnknownName`）。同包模块名/import 从本包 manifest 取
+-- （`check`/`build` 会写）；没有本包 manifest 或闭包仍不完整时，`Dt` 侧安全阀回退全量。
+toolEnabled : Member nEnv EnvOp r => Eff r Bool
+toolEnabled =
+  do
+    v <- envGetEnv "VUNA_IFACE_TOOL"
+    pure (v /= "0")
+
+-- 从起点名单沿 header 的 import 边做传递闭包（不读模块文件；header 已在内存）。
+-- 算法与 LSP 的接口闭包共用 `Loader.ClosureGraph.reachableFrom`。
+importClosureOf : List ClosureMod -> List String -> List String
+importClosureOf mods starts = reachableFrom closureModName closureModImports starts mods
+
+closureModName : ClosureMod -> String
+closureModName m = m.cmName
+
+closureModImports : ClosureMod -> List String
+closureModImports m = m.cmImports
+
+isNeededMod : List String -> ClosureMod -> Bool
+isNeededMod needed m = memName m.cmName needed
+
+-- 闭包里的**依赖包**模块（同包模块由工具链从源码加载，不需要接口）。
+toolDepModsOf : PackageContext -> List ClosureMod -> List String -> List ClosureMod
+toolDepModsOf ctx mods needed = filter (isNeededMod needed) (depModsOf ctx mods)
+
+export depIfacesForToolSource : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe (List ModuleState))
+depIfacesForToolSource ctx label source =
+  do
+    enabled <- toolEnabled
+    if enabled then
+      do
+        mods <- ifaceModsEff ctx
+        starts <- toolImportsOfSource ctx label source
+        let
+          needed = importClosureOf mods starts
+          depMods = toolDepModsOf ctx mods needed
+          _ = log! "debug" "tool-closure modules=${length depMods}"
+        in do
+          readStateListInEff ctx depMods
+    else
+      pure Nothing
+
+-- REPL：program 是「imports + 定义」的源码，闭包同样从它的 import 算。
+export depIfacesForToolProgram : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Maybe (List ModuleState))
+depIfacesForToolProgram ctx program = depIfacesForToolSource ctx "<repl>" program
+
+-- ---------------------------------------------------------------
+-- 工具链（LSP / REPL）会话上下文
+--
+-- 一次工具请求需要的「依赖包接口 + 依赖接口哈希表 + 本次 buffer 的 import 闭包 + 校验面」。
+-- 全部由 manifest（小文件）算出来，模块接口按闭包惰性读；会话层把它按
+-- 「编译器指纹 + 包名 + manifest 内容 + 闭包源文件 stat」缓存，失效时重建。
+-- ---------------------------------------------------------------
+-- `tcDepIfaces`：import 闭包里需要的依赖包模块接口（惰性读取的子集）；
+-- `tcDepHashes`：依赖闭包**全部**模块的接口哈希（来自 manifest，不读模块文件；写本包接口
+-- 时填 `msDepHashes` 用）；
+-- `tcNeeded`：本次 buffer 的 import 闭包（含本包模块名）——buffer 引入新依赖时据此失效；
+-- `tcStats`：校验面（依赖模块源文件的 (路径, 内容哈希, mtime, size)）。
+export record ToolContext(..) where
+  tcDepIfaces : List ModuleState
+  tcDepHashes : List (String, String)
+  tcNeeded : List String
+  -- 本包模块名集合。LSP 用它把闭包分成「本包模块」（可预置干净接口）与依赖模块；
+  -- 由会话建立时直接算好。
+  tcOwnNames : List String
+  tcStats : List SourceInfo
+
+-- 内容哈希（与缓存 key / 接口源信息同一函数）：工具链侧比较 buffer 与磁盘内容用。
+export sourceInfoForPath : Member nFs FsOp r => String -> Eff r SourceInfo
+sourceInfoForPath path =
+  do
+    raw <- fsReadFile path
+    mtime <- fmap (fromMaybe 0) (fsFileMtime path)
+    size <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize path)
+    pure (SourceInfo path (payloadDigest raw) mtime size)
+
+export toolNowSec : Member nClock ClockOp r => Eff r Int
+toolNowSec =
+  do
+    us <- clockNow
+    pure (us / 1000000)
+
+-- mtime 秒精度的安全窗：`fsFileMtime` 只有秒级分辨率，同秒内改内容且大小不变的编辑
+-- 用 mtime+size 不可分辨。mtime 距会话建立不足该窗口的文件一律回落内容哈希。
+mtimeSafetyWindowSec : Int
+mtimeSafetyWindowSec = 5
+
+-- 校验：文件还在，且（mtime+size 快路径）或（内容哈希）与记录一致。
+-- 安全窗如上：记录的 mtime 距会话建立不足窗口时，同秒内同大小编辑不可分辨 ⇒ 回读哈希。
+export sourceFresh : Member nFs FsOp r => Int -> SourceInfo -> Eff r Bool
+sourceFresh builtSec si =
+  do
+    let
+      path = siPathOf si
+    in do
+      exists <- fsFileExists path
+      if exists == False then
+        pure False
+      else
+        do
+          m <- fmap (fromMaybe 0) (fsFileMtime path)
+          sz <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize path)
+          if m == siMtimeOf si && sz == siSizeOf si && siMtimeOf si + mtimeSafetyWindowSec <= builtSec then
+            pure True
+          else
+            do
+              content <- fsReadFile path
+              pure (payloadDigest content == siHashOf si)
+
+export toolSessionFresh : Member nFs FsOp r => Int -> List SourceInfo -> Eff r Bool
+toolSessionFresh builtSec [] = pure True
+toolSessionFresh builtSec (si :: rest) =
+  do
+    fresh <- sourceFresh builtSec si
+    if fresh then toolSessionFresh builtSec rest else pure False
+
+-- 惰性工具接口 + 会话上下文：与 `depIfacesForToolSource` 同一套校验，
+-- 额外返回依赖哈希表 / 本包 manifest / 闭包 / 校验面。
+export depIfacesForToolSourceDetailed : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Maybe ToolContext)
+depIfacesForToolSourceDetailed ctx label source =
+  do
+    enabled <- toolEnabled
+    if enabled then
+      do
+        _ <- obsMarkEff "vuna.tool.ifaces.lookup"
+        mods <- ifaceModsEff ctx
+        starts <- toolImportsOfSource ctx label source
+        let
+          needed = importClosureOf mods starts
+          depMods = toolDepModsOf ctx mods needed
+          depHashes = map modHashPair depMods
+          ownNames = map modNameOf (selfModsOf ctx mods)
+          _ = log! "debug" "tool-closure modules=${length depMods}"
+        in do
+          ifaces <- readStateListInEff ctx depMods
+          case ifaces of
+            Nothing =>
+              do
+                _ <- obsMarkEff "vuna.tool.ifaces.missing"
+                pure Nothing
+            Just ifs =>
+              do
+                _ <- obsMarkEff "vuna.tool.ifaces.ready"
+                stats <- mapEff statOfClosureMod depMods
+                pure (Just (ToolContext ifs depHashes needed ownNames stats))
+    else
+      do
+        _ <- obsMarkEff "vuna.tool.ifaces.disabled"
+        pure Nothing
+
+statOfClosureMod : Member nFs FsOp r => ClosureMod -> Eff r SourceInfo
+statOfClosureMod m =
+  do
+    mtime <- fmap (fromMaybe 0) (fsFileMtime m.cmPath)
+    size <- fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize m.cmPath)
+    pure (SourceInfo m.cmPath m.cmSrc mtime size)
+
+-- 本包干净模块：按**对象地址**读本包模块接口，再做源内容 / 依赖链校验。
+-- 只读 `needed` 里的模块（闭包子集）；`exclude` 是当前正在编辑的模块名（buffer 可能与
+-- 磁盘不同，不能复用它的 iface）。
+export toolCleanOwnModules : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ToolContext -> Int -> Maybe String -> List String -> Eff r (List ModuleState)
+toolCleanOwnModules ctx tool builtSec exclude needed =
+  do
+    mods <- ifaceModsEff ctx
+    let
+      cands = filter (ownCleanWanted needed exclude) (selfModsOf ctx mods)
+    in do
+      let
+        _ = obsCounter "vuna.tool.clean.cands" (length cands)
+      in do
+        clean <- readStateListPartialEff ctx cands
+        let
+          _ = obsCounter "vuna.tool.clean.read" (length clean)
+        in toolCleanGo builtSec tool.tcDepHashes clean []
+
+ownCleanWanted : List String -> Maybe String -> ClosureMod -> Bool
+ownCleanWanted needed exclude m =
+  memName m.cmName needed && (
+      case exclude of
+        Just x => m.cmName /= x
+        Nothing => True
+    )
+
+-- 干净模块判定分两步：
+--   1. 逐模块的**自身**判据（接口载荷自证 / 源新鲜 / 缓存程序可用 / 无缺失依赖哨兵）——一次 Eff pass；
+--   2. 依赖链判据（本包模块的 `msDepHashes` 必须命中「依赖表 或 已收干净模块」）——纯定点。
+-- 第 2 步必须定点而不是单遍：候选顺序是闭包枚举顺序（不保证拓扑序），单遍会把「依赖还没
+-- 被接受」的模块误判成脏，连锁把大半包判脏（实测根包 27 个候选里 16 个这样被拒）。
+toolCleanGo : Member nFs FsOp r, Member nEnv EnvOp r => Int -> List (String, String) -> List ModuleState -> List ModuleState -> Eff r (List ModuleState)
+toolCleanGo builtSec depTbl cands cleanRev =
+  do
+    ok <- cleanSelfOk builtSec cands []
+    pure (cleanFixpoint (length ok + 1) depTbl ok cleanRev)
+
+cleanSelfOk : Member nFs FsOp r, Member nEnv EnvOp r => Int -> List ModuleState -> List ModuleState -> Eff r (List ModuleState)
+cleanSelfOk builtSec [] acc = pure (reverse acc)
+cleanSelfOk builtSec (m :: rest) acc =
+  do
+    selfOk <- payloadSelfOk m
+    let
+      _ = if selfOk then 0 else log! "debug" "iface-reject=self-hash ${msNameOf m}"
+    in do
+      fresh <- sourceFresh builtSec (msSourceOf m)
+      let
+        valid = cachedProgramValid (msCachedOf m)
+        missingDep = hasMissingDep (msDepHashesOf m)
+        ok = fresh && valid && selfOk && not missingDep
+        -- 归因：整包重精化时看是哪一条把干净模块判掉（各计数器只在 reject 时 +1）。
+        _ = if selfOk then 0 else obsCounter "vuna.tool.clean.reject.self" 1
+        _ = if fresh then 0 else obsCounter "vuna.tool.clean.reject.fresh" 1
+        _ = if valid then 0 else obsCounter "vuna.tool.clean.reject.cached" 1
+        _ = if missingDep then obsCounter "vuna.tool.clean.reject.missingdep" 1 else 0
+      in cleanSelfOk builtSec rest (if ok then m :: acc else acc)
+
+-- 依赖链定点：每遍按枚举顺序收「依赖已满足」的模块，链式依赖在同一遍里推进；
+-- 一遍没有任何进展 ⇒ 其余模块的依赖不在闭包内，整批拒绝（fuel 只防脏数据）。
+export cleanFixpoint : Int -> List (String, String) -> List ModuleState -> List ModuleState -> List ModuleState
+cleanFixpoint fuel depTbl pending cleanRev =
+  if fuel <= 0 then
+    append (reverse pending) cleanRev
+  else
+    case cleanPass depTbl pending cleanRev [] of
+      ([], kept) => append (reverse kept) cleanRev
+      (rest, kept) =>
+        if length kept == 0 then
+          cleanRev
+        else
+          let
+            _ = obsCounter "vuna.tool.clean.kept" (length kept)
+          in cleanFixpoint (fuel - 1) depTbl rest (append (reverse kept) cleanRev)
+
+cleanPass : List (String, String) -> List ModuleState -> List ModuleState -> List ModuleState -> (List ModuleState, List ModuleState)
+cleanPass depTbl [] cleanRev acc = ([], reverse acc)
+cleanPass depTbl (m :: rest) cleanRev acc =
+  if moduleDepsOk depTbl cleanRev (msDepHashesOf m) then
+    cleanPass depTbl rest (m :: cleanRev) (m :: acc)
+  else
+    let
+      p = cleanPass depTbl rest cleanRev acc
+    in (m :: firstOf p, secondOf p)
+
+-- 单模块状态写回：LSP 每次成功请求后只写「当前模块」的状态对象。语义与整包 stateOfPackage
+-- 一致（见 `Iface.stateOfModule`）；有缺口/其他脏模块时返回 Err，调用方静默跳过（不影响诊断）。
+export toolWriteModuleState : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ToolContext -> List ModuleState -> CheckedPackage -> String -> SourceInfo -> Eff r (Check ModuleState)
+toolWriteModuleState ctx tool clean checked name si =
+  do
+    let
+      norm = ifaceLocNorm ctx
+      stResult = stateOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean checked.checkedModules checked.checkedProgram norm name
+    in do
+      case stResult of
+        ErrC e => pure (ErrC e)
+        OkC st =>
+          do
+            _ <- writeModuleStateGuarded ctx st
+            pure (OkC st)
+
+-- | 单模块写回的只读写降级：失败静默跳过（诊断/会话缓存不受影响）。
+writeModuleStateGuarded : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ModuleState -> Eff r Int
+writeModuleStateGuarded ctx st =
+  if contextPackageName ctx == "" then
+    pure 0
+  else
+    do
+      mods <- ifaceModsEff ctx
+      case findClosureMod (msNameOf st) mods of
+        Nothing => pure 0
+        Just m => writeStateOfModEff ctx m st
+
+-- 冷启动（没有工具会话）：依赖哈希从磁盘接口汇总，干净模块按现有判定重算；
+-- 写回尽力而为（LSP-only 会话逐步变热），失败不影响诊断。
+export toolWriteModuleStateCold : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckedPackage -> String -> SourceInfo -> Eff r (Check ModuleState)
+toolWriteModuleStateCold ctx checked name si =
+  do
+    clean <- cleanIfacesOrEmpty ctx
+    depTbl <- depStateKeyTable ctx
+    let
+      norm = ifaceLocNorm ctx
+      stResult = stateOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean checked.checkedModules checked.checkedProgram norm name
+    in do
+      case stResult of
+        ErrC e => pure (ErrC e)
+        OkC st =>
+          do
+            _ <- writeModuleStateGuarded ctx st
+            pure (OkC st)
+
+-- 工具路径（LSP 冷启动写单模块接口）复用的干净模块：记录原样写回，避免用增量路径缺失的
+-- 整包 sols 重算导致签名面的 zonk 结果漂移。命令行 check/build 走
+-- writeIfaceShadow 的同一次 `ownCleanInfo` 读取，不经过这里。
+cleanIfacesOrEmpty : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> Eff r (List ModuleState)
+cleanIfacesOrEmpty ctx =
+  do
+    clean <- ownCleanInfo ctx
+    pure (
+        case clean of
+          Just clean2 => clean2
+          Nothing => []
+      )
+
+moduleDepsOk : List (String, String) -> List ModuleState -> List (String, String) -> Bool
+moduleDepsOk depTbl cleanRev [] = True
+moduleDepsOk depTbl cleanRev ((name, h) :: rest) =
+  if h == depMissingHash then
+    moduleDepsOk depTbl cleanRev rest
+  else
+    case lookupPair name depTbl of
+      Just h2 => h2 == h && moduleDepsOk depTbl cleanRev rest
+      Nothing =>
+        case cleanHashOf cleanRev name of
+          Just h2 => h2 == h && moduleDepsOk depTbl cleanRev rest
+          Nothing => False
+
+cleanHashOf : List ModuleState -> String -> Maybe String
+cleanHashOf [] _ = Nothing
+cleanHashOf (m :: rest) name =
+  if msNameOf m == name then Just (msIfaceHashOf m) else cleanHashOf rest name

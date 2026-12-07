@@ -11,13 +11,14 @@
 -- 并 warning。截断永不升级成 error（`validate` 只把截断报 warning）。
 module Vuna.Dev.Obs.Read where
 
+import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Types
 import Base.Effect.CoreApi as EffTypes

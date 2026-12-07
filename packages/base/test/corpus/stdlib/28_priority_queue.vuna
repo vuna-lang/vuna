@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Base.Container.PriorityQueue（左偏堆：peek / pop / toAscList / 重复元素）。
 import Base.Container.PriorityQueue as PQ
 import Base.Data.Bool

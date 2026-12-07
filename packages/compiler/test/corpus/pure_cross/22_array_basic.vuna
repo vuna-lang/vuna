@@ -1,8 +1,0 @@
-import Base.Container.Array as Array
-import Base.Data.Nat as Nat
-
-xs : Array Int
-xs = fromList [10, 20, 30]
-
-main : Int
-main = natToInt (Array.length xs) * 100 + arrayGet xs 1

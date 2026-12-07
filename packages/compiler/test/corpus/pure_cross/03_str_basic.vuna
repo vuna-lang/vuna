@@ -1,2 +1,0 @@
-main : Int
-main = strLength "hello" * 100 + strAt "abc" 1 + strHash ""

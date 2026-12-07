@@ -26,7 +26,7 @@ usage() {
 usage: vuna-bench [options]
 
 手动测量 vuna 的构建/编译性能与生成产物尺寸。默认测量 vuna（stage 1）；
-加 `--compiler seed` 测量 vuna-seed（stage 0 多文件种子）。请在仓库根目录运行。
+加 `--compiler seed` 测量 vunac-seed（stage 0 多文件种子）。请在仓库根目录运行。
 
 options:
   --compiler vuna|seed   被测编译器（默认 vuna）
@@ -147,7 +147,7 @@ case $THRESHOLD in
 esac
 case $COMPILER in
   vuna|stage1) COMPILER=vuna ;;
-  seed|vuna-seed|stage0) COMPILER=seed ;;
+  seed|vunac-seed|stage0) COMPILER=seed ;;
   *) die "--compiler must be vuna or seed" ;;
 esac
 # --strict 是 --check 的失败模式；单独出现时隐含 --check。
@@ -156,7 +156,7 @@ esac
 REPO=$PWD
 [ -f "$REPO/seed-ocaml/build.sh" ] || die "run from the repo root (seed-ocaml/build.sh not found)"
 [ -f "$REPO/packages/cli/app/Main.vuna" ] || die "run from the repo root (cli/app/Main.vuna not found)"
-[ -d "$REPO/packages/compiler/lib/Vuna/Compiler" ] || die "run from the repo root (compiler/lib/Vuna/Compiler not found)"
+[ -d "$REPO/packages/vunac/lib/Vunac" ] || die "run from the repo root (compiler/lib/Vunac not found)"
 [ -d "$REPO/packages/cli/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
 command -v ocamlopt >/dev/null 2>&1 || die "ocamlopt not found (use: nix run .#vuna-bench)"
 
@@ -209,7 +209,7 @@ OCAMLOPT_VERSION=$(ocamlopt -version 2>/dev/null || printf 'unknown')
 FLAMBDA=$(ocamlopt -config 2>/dev/null | awk -F': *' '$1 == "flambda" { print $2 }' || true)
 [ -n "$FLAMBDA" ] || FLAMBDA=unknown
 SEED_SHA=$(find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -print | LC_ALL=C sort | xargs sha256sum | sha256sum | awk '{ print $1 }')
-SRC_FILES=$(find packages/compiler/lib/Vuna/Compiler packages/cli/lib/Vuna packages/cli/app -type f -name '*.vuna' | sort)
+SRC_FILES=$(find packages/vunac/lib/Vunac packages/cli/lib/Vuna packages/cli/app -type f -name '*.vuna' | sort)
 SRC_LINES=$(cat $SRC_FILES | wc -l | tr -d ' ')
 SRC_BYTES=$(cat $SRC_FILES | wc -c | tr -d ' ')
 
@@ -300,10 +300,10 @@ measure() {
 }
 
 # ---- 构建 ----------------------------------------------------------------
-SEED_BIN=$WORK/vuna-seed
+SEED_BIN=$WORK/vunac-seed
 STAGE1_SRC=$WORK/stage1src
 STAGE1_BUILD=$WORK/stage1build
-VUNA_COMPILER_BIN=$WORK/vuna-compiler
+VUNAC_BIN=$WORK/vunac
 PRODUCT_SRC=$WORK/productsrc
 PRODUCT_BUILD=$WORK/productbuild
 VUNA_BIN=$WORK/vuna
@@ -314,10 +314,10 @@ measure seed_build sh "$WORK/src/seed-ocaml/build.sh" "$SEED_BIN"
 # 与 rotate.sh 同一条路径：pack --no-compile + 同一组环境，否则 codegen 文本
 # （类型标注 / #line 指令）与 seed-ocaml/ 不可比。
 measure seed_compile env VUNA_ELAB_FULL=1 VUNA_IFACE_WRITE=0 \
-  VUNA_PKG_STATE="$WORK/store-stage1" "$SEED_BIN" pack --no-compile --out "$STAGE1_SRC" packages/compiler
+  VUNA_PKG_STATE="$WORK/store-stage1" "$SEED_BIN" pack --no-compile --out "$STAGE1_SRC" packages/vunac
 cp -r "$STAGE1_SRC" "$STAGE1_BUILD"
-measure stage1_build sh "$STAGE1_BUILD/build.sh" "$VUNA_COMPILER_BIN"
-measure product_compile "$VUNA_COMPILER_BIN" compile packages/cli "$PRODUCT_SRC"
+measure stage1_build sh "$STAGE1_BUILD/build.sh" "$VUNAC_BIN"
+measure product_compile "$VUNAC_BIN" compile packages/cli "$PRODUCT_SRC"
 cp -r "$PRODUCT_SRC" "$PRODUCT_BUILD"
 measure product_build sh "$PRODUCT_BUILD/build.sh" "$VUNA_BIN"
 
@@ -329,7 +329,7 @@ fi
 
 measure compiler_self_compile "$SELF_BIN" compile packages/cli "$SELF_OUT_SRC"
 measure compiler_closure_compile env VUNA_ELAB_FULL=1 VUNA_IFACE_WRITE=0 \
-  VUNA_PKG_STATE="$WORK/store-selfclosure" "$SELF_BIN" pack --no-compile --out "$SELF_COMPILER_SRC" packages/compiler
+  VUNA_PKG_STATE="$WORK/store-selfclosure" "$SELF_BIN" pack --no-compile --out "$SELF_COMPILER_SRC" packages/vunac
 find "$SELF_OUT_SRC" -path "$SELF_OUT_SRC/.vuna-build" -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/self_concat.ml"
 find "$STAGE1_SRC" -path "$STAGE1_SRC/.vuna-build" -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/stage1_concat.ml"
 find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/seed_concat.ml"
@@ -337,7 +337,7 @@ find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -name '*.ml' -exe
 printf 'main : Int\nmain = 40 + 2\n' >tiny.vuna
 measure tiny_compile "$SELF_BIN" compile --no-print tiny.vuna "$WORK/tinyout"
 # DT 精化 + 擦除 codegen 基准（单文件，Pi + 类型擦除；唯一 codegen 路径）
-measure dt_elab "$SELF_BIN" compile --no-print packages/compiler/test/corpus/dt/03_compose.vuna "$WORK/dtelab"
+measure dt_elab "$SELF_BIN" compile --no-print packages/vunac/test/corpus/dt/03_compose.vuna "$WORK/dtelab"
 
 # ---- corpus 批量编译（单次计时，内部循环） --------------------------------
 cat >"$WORK/corpus.sh" <<'EOS'
@@ -346,7 +346,7 @@ set -u
 rm -rf "$CORPUS_OUT"
 mkdir -p "$CORPUS_OUT"
 : >"$CORPUS_FAIL"
-for f in packages/compiler/test/corpus/dt/*.vuna; do
+for f in packages/vunac/test/corpus/dt/*.vuna; do
   out="$CORPUS_OUT/$(basename "$f" .vuna)"
   if ! "$CORPUS_BIN" compile --no-print "$f" "$out" >>"$CORPUS_LOG" 2>&1; then
     printf '%s\n' "$f" >>"$CORPUS_FAIL"
@@ -363,7 +363,7 @@ export CORPUS_FAIL=$WORK/corpus.fail
 : >"$WORK/corpus.fail"
 measure corpus_compile bash "$WORK/corpus.sh"
 
-CORPUS_TOTAL=$(printf '%s\n' packages/compiler/test/corpus/dt/*.vuna | wc -l | tr -d ' ')
+CORPUS_TOTAL=$(printf '%s\n' packages/vunac/test/corpus/dt/*.vuna | wc -l | tr -d ' ')
 CORPUS_FAILS=$(wc -l <"$WORK/corpus.fail" | tr -d ' ')
 CORPUS_OK=$((CORPUS_TOTAL - CORPUS_FAILS))
 
@@ -410,7 +410,7 @@ if [ "$COMPILER" = vuna ]; then
   fi
 fi
 SEED_MATCHES=false
-if diff -r -x "*.cmi" -x "*.cmx" -x "*.o" -x ".vuna-build" -x "vuna-seed" -x "build.log" -x "build.sh" -x "build-id" "$REPO/seed-ocaml" "$STAGE1_SRC" >/dev/null 2>&1; then SEED_MATCHES=true; fi
+if diff -r -x "*.cmi" -x "*.cmx" -x "*.o" -x ".vuna-build" -x "vunac-seed" -x "build.log" -x "build.sh" -x "build-id" "$REPO/seed-ocaml" "$STAGE1_SRC" >/dev/null 2>&1; then SEED_MATCHES=true; fi
 
 TESTS=skipped
 TESTS_SUMMARY=""

@@ -8,7 +8,7 @@ native 自举 conformance、本地开发、手动性能基准，以及 effect �
 
 `checks/registry.toml` 是唯一登记：名字、脚本（`checks/<script>`）、门禁分组、需要的环境能力。
 CI 与本地都用 `devShells.check` / `check-native` 里的 `vuna-dev checks run` 执行脚本；Nix 只
-提供工具链、`vuna-lib-compiler` 包状态与产品产物，不再为 check 建派生。每个 check 的唯一
+提供工具链、`vunac-lib` 包状态与产品产物，不再为 check 建派生。每个 check 的唯一
 覆盖理由记录在 `checks/data/check-ledger.tsv`，`nix/build/outputs.nix` 在求值期校验
 「非 shard check ↔ 账本」一一对应。
 
@@ -62,7 +62,7 @@ case；gate / e2e 每片带 `VUNA_TEST_MIN_CASES` 下限（150 / 6）挡住分�
 gate / e2e 分片、area 切片与 smoke 都走同一个 suite 执行器（`Test.Engine` 进程内 LPT
 分桶）；`vuna-tests-wasm` / `vuna-tests-native` 只是加 `--backend` 过滤，不再有引擎切换。
 
-e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState` 把 `vuna-lib-compiler`
+e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState` 把 `vunac-lib`
 的包状态（base / compiler-base / ir / target-ocaml 的接口闭包）拷进本片的私有
 `VUNA_PKG_STATE`，与 stage-1 共用同一个 `cache-tag` 命名空间，只付一次拷贝。
 
@@ -253,16 +253,16 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
 - `vuna-nix-fmt`：`flake.nix` 与 `nix/` 下的 Nix 文件必须与 `nixfmt` 输出一致；
 - `vuna-checks-inventory`：顶层 `checks/*.sh` 与 `checks/registry.toml` 的 `script =` 登记一一对应
   （`checks/lib/` 是共享实现，不入登记面），防止 orphan 脚本；
-- `vuna-compiler-growth`：合成 500/1000/2000/4000 同形定义，相邻档墙钟比 ≤2.3（增长率
+- `vunac-growth`：合成 500/1000/2000/4000 同形定义，相邻档墙钟比 ≤2.3（增长率
   门槛，跨机器有效）；
-- `vuna-compiler-growth-incremental`：合成可执行包（N 个同形 def + `app/Main.vuna`），
+- `vunac-growth-incremental`：合成可执行包（N 个同形 def + `app/Main.vuna`），
   先落依赖接口、再以独立进程计时**第二次 check**（包路径增量收尾），1000/2000/4000/8000
   相邻档 ≤2.6；单文件探针走全量精化，覆盖不到 `dedup*`/`anyOwn`/写接口这类收尾热点
   （见 [performance.md](performance.md) §5.2）；
 - `vuna-frontend-growth`：合成 2000/4000/8000 个同形定义，`fmt --check` 的 CPU 时间相邻档
   ≤2.5×；trace 的 `vuna.parse.lex` / `vuna.parse.syntax` 的 `totalUs`（按同一进程窗口的
   CPU / 墙钟比折算）聚合了整个 base 闭包的解析、且会跨过 minor heap 回收台阶，因此只断言
-  2000→8000 的 4x 窗口 ≤8×，相邻档仅作诊断。与 `vuna-compiler-growth` 互补（整条 check 里
+  2000→8000 的 4x 窗口 ≤8×，相邻档仅作诊断。与 `vunac-growth` 互补（整条 check 里
   前端只占几个百分点，n² 会被精化成本掩盖）。读数见 [performance.md](performance.md) §6.1；
 - `vuna-resolve-chain-growth`：合成 `g = 1 + 1 + …`（2000/4000/8000 项）的单文件中缀链，
   从 trace 取 `vuna.resolve.warn` 的 `totalUs`，相邻档 ≤2.5×；重排后的左结合链是左嵌套，
@@ -317,7 +317,7 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
 
 ## 后端自举 conformance（native 编译器）
 
-`vuna-native-compiler` 把「编译器编译自己」固化成可执行入口（宿主 native），CI 用它跑与
+`vunac-native` 把「编译器编译自己」固化成可执行入口（宿主 native），CI 用它跑与
 OCaml 版同规格的检查。wasm 不自举（浏览器/边缘受限后端的契约见 [wasm.md](wasm.md)），
 因此没有 wasm 宿主的自举产物与 runner。conformance 派生 **不进 `checks` 门禁**：
 整轮成本远高于日常门禁。
@@ -330,8 +330,8 @@ CI 里由 `ci.yml` 的 `native` job（定时 / 手动）构建 `vuna-native-conf
 
 | 包 | 产物 | 说明 |
 | --- | --- | --- |
-| `vuna-native-compiler` | `bin/vuna-compiler`（宿主 native） | 用 `vuna-ocaml-compiler-with-native` 编出；`build-id` = 编译器源码闭包身份，`cache-tag` = 二进制摘要 |
-| `vuna-native-compiler-with-native` | 上一行 + `bin/vuna-target-native` | 组装产物：`<exeDir>` 带 native 插件，可直接产 native；parity 的 wasm 侧由 runner 的 `VUNA_EXEC_PATH` 补 |
+| `vunac-native` | `bin/vunac`（宿主 native） | 用 `vunac-ocaml-with-native` 编出；`build-id` = 编译器源码闭包身份，`cache-tag` = 二进制摘要 |
+| `vunac-native-with-native` | 上一行 + `bin/vuna-target-native` | 组装产物：`<exeDir>` 带 native 插件，可直接产 native；parity 的 wasm 侧由 runner 的 `VUNA_EXEC_PATH` 补 |
 
 编译器产物都不带 `base` / 其它后端：`nix 生态与自动化`按需依赖具体派生，`vuna` 只作为
 面向最终用户的完整捆绑包。
@@ -370,7 +370,7 @@ CI 里 native 组的 job 就是 `vuna-native-conformance` 派生的构建结果�
 本页只保留门禁语义与运行方式。
 
 **口径约束**：编译器必须与被测源码同一棵树构建——Nix 派生天然满足；手工跑时先
-`nix build .#vuna-native-compiler-with-native`，不要拿旧二进制去跑新源码（诊断会指向编译器的
+`nix build .#vunac-native-with-native`，不要拿旧二进制去跑新源码（诊断会指向编译器的
 能力差异，而不是夹具问题）。
 
 ## 登记表与本地 runner
@@ -408,16 +408,16 @@ nix develop .#check-native -c vuna-dev checks run --group deep  # 含 native 自
 nix run .#vuna-dev -- checks plan type:perf area:base      # 预览 PR 增量检查
 nix develop                # 全量开发环境（工具链 + VUNA_BASE）；.#ocaml 只有 OCaml 工具链
 nix build .#vuna --out-link result-vuna      # 产品 CLI（完整捆绑包）
-nix build .#vuna-ocaml-compiler --out-link result-compiler       # 编译器（宿主 ocaml）
-nix build .#vuna-native-compiler-with-native --out-link result-native  # 编译器（宿主 native + native 插件）
-nix build .#vuna-ocaml-seed --out-link result-seed # stage 0 种子编译器
+nix build .#vunac-ocaml --out-link result-compiler       # 编译器（宿主 ocaml）
+nix build .#vunac-native-with-native --out-link result-native  # 编译器（宿主 native + native 插件）
+nix build .#vunac-ocaml-seed --out-link result-seed # stage 0 种子编译器
 nix run .#vuna-run-tests -- --jobs auto      # suite（CLI + VUNA_EXEC_PATH 组合，不需要 vuna 捆绑包）
 ```
 
 自动化 / Nix 派生只依赖具体产物：库包、插件与开发 / 测试的 `VUNA_EXEC_PATH` 都用
-`vuna-ocaml-seed`（产品 bundle 也是），三处的 `build-id` / `cache-tag` 因此同源；
-`vuna-ocaml-compiler` / `-with-native` 只用于 `seed-selfhost`、seed rotation 与 native
-宿主编译器构建，native 自举用 `vuna-native-compiler-with-native`；`vuna` 只在用户安装时构建。
+`vunac-ocaml-seed`（产品 bundle 也是），三处的 `build-id` / `cache-tag` 因此同源；
+`vunac-ocaml` / `-with-native` 只用于 `seed-selfhost`、seed rotation 与 native
+宿主编译器构建，native 自举用 `vunac-native-with-native`；`vuna` 只在用户安装时构建。
 开发/测试脚本用 CLI + `VUNA_EXEC_PATH`（见 `nix/build/packages.nix` 的 `automationPlugins`）。
 
 **`result*` 可能过期**：out-link 只是手工指到某次构建，源码 / seed 变了不会自动更新。需要
@@ -425,20 +425,20 @@ nix run .#vuna-run-tests -- --jobs auto      # suite（CLI + VUNA_EXEC_PATH 组�
 `nix build ... --out-link`。
 
 `devShells.default` = 工具链 + `VUNA_BASE`（指向当前仓库的 `packages/base`）；不带
-`vuna-seed`，需要时 `nix shell .#vuna-ocaml-seed`。`devShells.ocaml` 只有工具链，种子重建或损坏时用它。
+`vunac-seed`，需要时 `nix shell .#vunac-ocaml-seed`。`devShells.ocaml` 只有工具链，种子重建或损坏时用它。
 `VUNA_SEED` 只需要一个能 `pack --no-compile --out`（或 `compile`）的编译器。
 
 ## 性能基准（手动）
 
 `nix run .#vuna-bench` 是**手动**基准（不是 CI check，结果依赖机器）：默认测 `vuna`，
-`--compiler seed` 改测 `vuna-seed`；`--quick` 快速冒烟，`--runs N --save F` 存档，
+`--compiler seed` 改测 `vunac-seed`；`--quick` 快速冒烟，`--runs N --save F` 存档，
 `--baseline F` 与历史对比（JSON 用 `jq` 解析），`--with-tests` 额外跑全部 checks，`--json`
 输出机器可读报告。入库基线 `bench/baselines/bootstrap.json`、`--check`（默认读基线，超
 `--threshold N`（默认 20%）只打印 `WARN`、退出 0）、`--strict`（同机 + 同 compiler 的
 WARN 变失败）。基准不进 CI（结果依赖机器）；需要时本地手动跑。
 跨机器 / 不同口径只做软告警。
 
-报告包含三级构建（seed → vuna-compiler → vuna 的 ocamlopt 时间）、编译性能（自编译
+报告包含三级构建（seed → vunac → vuna 的 ocamlopt 时间）、编译性能（自编译
 compiler 闭包、corpus 批量、tiny 程序、DT 精化 + 擦除 codegen）、吞吐、产物
 bytes/lines/最长行/行尾空白、codegen 健康度计数（`let rec`、`String.concat ""`、
 `bi_eq_int/_str/_bool`、零参定义）以及 fixed point / seed 一致性与可选 tests 状态。中间

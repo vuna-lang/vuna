@@ -1,2 +1,0 @@
-main : String
-main = strSubstring 1 3 "abcdef" ++ "|" ++ strShow "q"

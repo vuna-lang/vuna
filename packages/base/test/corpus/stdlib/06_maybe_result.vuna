@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Maybe 消除函数 + Result 组合子。
 import Base.Data.Maybe as Maybe
 import Base.Data.Result as Result

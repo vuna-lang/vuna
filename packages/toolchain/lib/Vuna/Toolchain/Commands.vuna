@@ -8,9 +8,10 @@
 -- 用法；它们的详细帮助由 [Vuna.Toolchain.Help] 转发编译器用法文本（零重复）。
 module Vuna.Toolchain.Commands where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Plugin.Command
 import Base.Data.List as List
 import Base.Data.String as String

@@ -1,3 +1,4 @@
+import Base
 -- stdlib 反例：本地 head type 上重复声明同一实例（非孤儿）。
 import Base.Class.Monad as Monad
 

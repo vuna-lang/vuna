@@ -1,0 +1,10 @@
+import Base
+-- Ord 委托；单字段 newtype 比较与底层字段一致。
+newtype Score : Type where
+  MkScore : Int -> Score
+deriving via field (Eq, Ord)
+
+main : String
+main =
+  (if MkScore 1 < MkScore 2 then "lt" else "ge")
+    ++ (if MkScore 2 <= MkScore 2 then "/le" else "/gt")

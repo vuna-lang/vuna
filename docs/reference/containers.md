@@ -8,7 +8,7 @@
 [primitives.md](primitives.md) §6.1 / §9；`Mut*` 的行标记与生命周期见
 [effects.md](effects.md) §8.8。
 
-除 `List` 外，容器都不在 `Base` 门面里：`List` 由 `Vuna.Core` 自动可见、操作 helper 随 `Base`，其余按需
+除 `List` 外，容器都不在 `Base` 门面里：`List` 由 `Core` 自动可见、操作 helper 随 `Base`，其余按需
 `import Base.Container.HashMap as HashMap`（`Base.Container` 门面只提供路径，不做扁平重导出）。
 `insert` / `fromList` / `toList` / `size` 在多个容器同名，同文件用多个容器时写限定名。
 
@@ -387,7 +387,7 @@ withMutDynArrayPure  : (MutDynArray a -> Eff (MutOp :: Nil) b) -> b
 
 ## 相关阅读
 
-- 模块清单、门面规则、`Vuna.Core` / `Base` 自动导入：[stdlib.md](stdlib.md)
+- 模块清单、门面规则、`Core` / `Base` 自动导入：[stdlib.md](stdlib.md)
 - 容器原语（`array*` / `prim_m*`）与 List 桥接：[primitives.md](primitives.md) §6.1 / §9
 - 值句柄、`MutOp` 标记与作用域：[effects.md](effects.md) §8.8
 - 编译器自身的耗时与观测口径：[performance.md](performance.md)

@@ -6,7 +6,7 @@
 
 ## 1. 现状读数（决定优化空间的实测）
 
-`check packages/compiler`（12 核，全冷，`VUNA_NATIVE_GC_LOG=1`）：
+`check packages/vunac`（12 核，全冷，`VUNA_NATIVE_GC_LOG=1`）：
 
 | 量 | 表示层修之前 | 修之后（L0c 当时的读数） | 现在（`f07fcc4`，同一台机器复测） |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@
 （跳变来自中间几个 PR 的分配形状变化），墙钟与 GC 比例同量级。§1 下面的成本归因用的是
 **第三列**这批读数。
 
-同一个 binary 的 `check packages/compiler` 从 78 s 掉到 32 s，全部来自下面 §2.1 的
+同一个 binary 的 `check packages/vunac` 从 78 s 掉到 32 s，全部来自下面 §2.1 的
 表示层修正（GC 代码本身没动算法）。生成程序基准 `bench/programs`（`--check`）保持无劣化：
 `summary: ok=409 warn=14 fail=0`（warn 全是 artifact 尺寸，见 §6 L0c 的说明）。
 
@@ -35,7 +35,7 @@ cost ≈ 0.80 ms/MB(live) + 0.23 ms/MB(mapped)
 ```
 
 **L0c 之后重新量了一次，这个比例反了过来**（`gc_collect` 里标记前后 / 清扫前后各取一次
-`clock_gettime`，累计到诊断行；`check packages/compiler`，全冷）：
+`clock_gettime`，累计到诊断行；`check packages/vunac`，全冷）：
 
 | 代际 | 次数 | 合计 | 标记 | 清扫 | 平均 live | 平均 mapped |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ cost ≈ 0.80 ms/MB(live) + 0.23 ms/MB(mapped)
 2. **尺寸类尾部槽位复用时不清零**：尺寸类按 2 的幂取整，对象自己的槽位之后到块尾还留着
    1 / 3 / 7 个槽（16 / 32 / 64 B 类）。复用空闲块时这些槽带着**上一任租户**的字段值，
    保守扫描把它们当指针，于是早已死掉的上一任对象被钉住。这条把 live 放大到 13–19×
-   （`check packages/compiler` 不清时 3.2 GB / 4.9 GB RSS，清了 226 MB / 1.14 GB）。
+   （`check packages/vunac` 不清时 3.2 GB / 4.9 GB RSS，清了 226 MB / 1.14 GB）。
 
 两条合起来（外加阈值见 §6 L0c）：末次 live 2.34 GB → **168 MB**，mapped 4.6 GB →
 **1.09 GB**，RSS 4.9 GB → **890 MB**，墙钟 78 s → 32 s（这批是 L0c 当时的读数；
@@ -183,7 +183,7 @@ L0a + L0c 之后，小输入在 `GC_STRESS` 下是通过的：一个 `main = 42`
 所以回收时机跟着「第几次分配」走，而不是跟着堆增长走。固定种子让同一输入可复现；
 `GC_LOG` 的 `gc n=` 行数就是采样到的回收次数。
 
-验收读数（gh#312）：独立 `VUNA_PKG_STATE`、全冷，`VUNA_NATIVE_GC_STRESS=1024 result-native/bin/vuna-compiler
+验收读数（gh#312）：独立 `VUNA_PKG_STATE`、全冷，`VUNA_NATIVE_GC_STRESS=1024 result-native/bin/vunac
 check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次分配也仍是逐条旧语义，
 105d 的 9z / 9aa1 / 9aa15 / 9aa2 / 9ab 各步不变。
 
@@ -191,7 +191,7 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 所以探针的判据必须带负对照（见下）。
 
 **负对照（gh#312）。** 探针要能证明自己抓得到漏标记。两个负对照都是在同一份源码上删一处、重建
-`nix build .#vuna-native-compiler-with-native --out-link result-neg`、跑完立即还原：
+`nix build .#vunac-native-with-native --out-link result-neg`、跑完立即还原：
 
 | 删除点 | 探针 | 读数 |
 | --- | --- | --- |
@@ -225,7 +225,7 @@ check packages/base` **84–86 s、exit 0**（上界 5 min）。N = 1 的每次�
 `codegen-native` 的 PR 计划。用法：
 
 ```console
-VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh checks/native-ir-stability.sh /tmp/ir
+VUNA_ALT_NATIVE=./result-native/bin/vunac sh checks/native-ir-stability.sh /tmp/ir
 ```
 
 当前读数（`00596ca`）：`runs=30 distinct=1 failed=0`；同一 binary 的
@@ -258,7 +258,7 @@ VUNA_ALT_NATIVE=./result-native/bin/vuna-compiler sh checks/native-ir-stability.
   只置一次）。入口起 11 个线程会让「1.4 ms 级」的程序多付 0.5–1 ms（`bench/programs` 的
   `micro_*` 实测 +40%），懒启动后这些项回到 `ok`。
 
-**读数**（`check packages/compiler`，全冷、独立 `VUNA_PKG_STATE`、
+**读数**（`check packages/vunac`，全冷、独立 `VUNA_PKG_STATE`、
 同窗口交替；宿主另有两个 `vuna-toolchain test` 在跑，墙钟 ±10%）：
 
 | 量 | w=1（串行） | w=核数（缺省） |
@@ -289,7 +289,7 @@ GC 时间降了约三分之一，但**墙钟没有同幅下降**：GC 只占墙�
 只有 full 回收走并行标记：minor 的根集是栈 + 脏卡片，量小（`cards=` 常年是 0），
 并行派发的固定成本占不上便宜。`VUNA_NATIVE_GC_PAR=0` 关掉并行标记（逐条回到串行）。
 
-**读数**（`check packages/compiler`，同一份二进制交替三轮，`par` 只切标记）：
+**读数**（`check packages/vunac`，同一份二进制交替三轮，`par` 只切标记）：
 
 | 量 | 串行标记 | 并行标记 |
 | --- | --- | --- |
@@ -315,7 +315,7 @@ CPU 略升是并行本来就有的代价（多烧几个核把停顿换短），�
 **回收节奏已落地**（`VUNA_NATIVE_GC_PACE`，缺省 1）。minor 的清扫是 O(mapped)（逐块头走全堆，
 见 §1），而阈值只跟 `live` 走：`live` 在低谷掉到 30 MB 时，每分配 30 MB 就要把 300–900 MB 的
 块头走一遍，扫/分配比到 10× 以上。阈值改成 `max(live, mapped >> pace)`（`mapped >> pace`
-封顶 `nativeMemSlackBytes`）之后，扫/分配比落在 2–4×。读数（`check packages/compiler`，
+封顶 `nativeMemSlackBytes`）之后，扫/分配比落在 2–4×。读数（`check packages/vunac`，
 两个二进制同窗口交替三轮，宿主 loadavg 约 10，墙钟绝对值整体偏高）：
 
 | 量 | 只跟 `live`（改动前） | `max(live, mapped / 2)` |
@@ -327,16 +327,16 @@ CPU 略升是并行本来就有的代价（多烧几个核把停顿换短），�
 | maxrss | 880 MB | 891 MB（+1.2%） |
 
 为什么封顶在 256 MiB：再放大只是把垃圾留在堆里。同一条件下不封顶的 `mapped / 2`
-（`check packages/compiler`：mapped 900 MB 时阈值 450 MB）RSS 涨到 1.36 GB，GC 只再省 1 s。
+（`check packages/vunac`：mapped 900 MB 时阈值 450 MB）RSS 涨到 1.36 GB，GC 只再省 1 s。
 低于封顶时 `mapped / 2` 会跟着堆一起缩（20 MB 的堆 → 10 MB 间隔），所以小程序的 RSS 不变。
 
-**块合并已实测否决**（这一行留作负结果）：把相邻空块合成 2 的幂大块后，`check packages/compiler`
+**块合并已实测否决**（这一行留作负结果）：把相邻空块合成 2 的幂大块后，`check packages/vunac`
 从 34 s / 948 MB / live 358 MB 变成 **87 s / 13.4 GB / live 558 MB**（mapped 14 GB）。
 原因有两层：(1) 合并让一个「曾是块起点」的位置变成大块中段，保守扫描指到它的旧指针会被
 当成块头解引用，必须保留内部块头 —— 于是 sweep 的线性项一点没省；(2) 大块复用后跨块置脏
 的旧表示层问题回来，mapped 涨 12 倍。⇒ 清扫的线性项只能靠**段回收**来压，不能靠块合并。
 
-**段回收的第一版（保守版）读数**（`check packages/compiler`，与 `ed86904` 交替三轮）：
+**段回收的第一版（保守版）读数**（`check packages/vunac`，与 `ed86904` 交替三轮）：
 
 | 量 | 基线 | 保守版 |
 | --- | --- | --- |

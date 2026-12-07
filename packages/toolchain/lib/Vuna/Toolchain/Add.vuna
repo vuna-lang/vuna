@@ -8,14 +8,15 @@
 -- 索引不可信：写回的永远是摘要，后续 fetch / check 只认摘要。
 module Vuna.Toolchain.Add where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.ErrorCatalog.Package
-import Vuna.Compiler.Frontend.Manifest
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.Package
+import Vunac.Frontend.Manifest
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Toolchain.Fetch
 import Vuna.Toolchain.PackageIndex
 import Base.Data.List as List

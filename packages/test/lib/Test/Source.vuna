@@ -4,6 +4,7 @@
 -- 具体形态；`Test.Driver` 负责把多个 source 组合成项目、应用选择与报告。
 module Test.Source where
 
+import Base
 import Base.Data.List
 import Test.Case
 import Test.Project

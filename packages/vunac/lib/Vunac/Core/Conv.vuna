@@ -1,0 +1,968 @@
+module Vunac.Core.Conv where
+
+import Base
+-- 定义性相等（beta + delta + eta）与元变量求解。
+--
+-- 返回更新后的元变量解表。空 spine 就地检查作用域；非空 spine 走 Miller pattern
+-- unification（局部中性变量 spine → λ 抽象）；非 pattern 形状明确报错。
+-- 依赖 Core.Term（表示层）与 Core.Eval（force/quote/show）。
+import Base.Data.List as List
+import Vunac.Base.Check
+import Base.Container.HashMap as HashMap
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.NatView
+import Vunac.Base.ErrorCatalog
+import Vunac.Base.Intrinsics
+import Vunac.Base.CompilerObs
+
+-- ---------------------------------------------------------------
+-- 定义性相等（beta + delta + eta）与一阶元变量求解
+-- 返回更新后的元变量解表。
+-- ---------------------------------------------------------------
+-- 快速相等判定：只认「已经决定相等」的原子形态，**不做 delta 展开**。
+-- conv 每个节点都要 force 两侧（默认 fuel=512，深展开），而大量比较是同一类型常量
+-- （`String` vs `String`、`Type`、零参构造子、同层局部变量）。命中时直接成功，
+-- 省掉两次 force 与后续递归（实测 forceVal 单次 check 被调用 527 万次，占 check 大头）。
+fastSame : Value -> Value -> Bool
+fastSame a b =
+  case a of
+    VType i =>
+      case b of
+        -- Level 是 `Level` 数据；用 `levelEq`（内部只比 Int 字段）避免在相等
+        -- 路径上依赖泛型结构比较兜底。
+        VType j => levelEq i j
+        _ => False
+    VInt i =>
+      case b of
+        VInt j => i == j
+        _ => False
+    VNat i =>
+      case b of
+        VNat j => i == j
+        _ => sameNatValue a b
+    VStr i =>
+      case b of
+        VStr j => i == j
+        _ => False
+    VFloat i =>
+      case b of
+        VFloat j => i == j
+        _ => False
+    VBool i =>
+      case b of
+        VBool j => if i then j else not j
+        _ => False
+    VNeutral n1 =>
+      case b of
+        VNeutral n2 =>
+          if isNatLikeValue a && isNatLikeValue b then sameNatValue a b else sameNeutralAtom n1 n2
+        _ => False
+    VCon c1 args1 =>
+      case b of
+        VCon c2 args2 =>
+          if c1 == c2 && isNilList args1 && isNilList args2 then
+            True
+          else if isNatCtorName c1 && isNatCtorName c2 then sameNatValue a b else False
+        _ => False
+    VApp _f1 _x1 =>
+      case b of
+        VApp _f2 _x2 => if isNatLikeValue a && isNatLikeValue b then sameNatValue a b else False
+        _ => False
+    VPi _ _ _ _ _ => False
+    VLam _ _ _ => False
+    VMeta _ _ => False
+    VCase _ _ => False
+    VProj _ _ _ _ _ => False
+    VIf _ _ _ => False
+
+-- ---------------------------------------------------------------
+-- Nat 字面量的判等与开放链
+-- ---------------------------------------------------------------
+-- 闭合字面量是 `VNat n`，与 `Zero` / `Succ` 视图直接按整数分解（`Core.Nat`）。
+-- 开放链仍可能以 `VCon` / `NGlobal` 脊 / `VApp` 形态出现；这些形态由
+-- `Core.Eval.natValueToInt` 折回，折不动的尾巴回落到逐层比较。fuel 是固定预算，
+-- 不再按 Nat 前缀深度派生。
+isNatCtorName : String -> Bool
+isNatCtorName c = c == natZeroCtor || c == natSuccCtor
+
+-- Nat 值的整数折回：闭合 `VNat` 直接读；开放链（构造子应用 / 中性脊 / 部分应用）
+-- 由 `Core.Eval.natValueToInt` 统一折回，这里只做相等比较。
+sameNatValue : Value -> Value -> Bool
+sameNatValue a b =
+  case asNat a of
+    Just n =>
+      case asNat b of
+        Just m => n == m
+        Nothing => False
+    Nothing => False
+
+-- Nat 值的根形态判定（只查头部，O(1)）：用于在热路径上决定是否走整数折回。
+isNatLikeValue : Value -> Bool
+isNatLikeValue (VNat _) = True
+isNatLikeValue (VCon c _) = isNatCtorName c
+isNatLikeValue (VNeutral n) =
+  case n of
+    NGlobal c _ => isNatCtorName c
+    _ => False
+isNatLikeValue (VApp f _a) = isNatLikeHead f
+isNatLikeValue _ = False
+
+isNatLikeHead : Value -> Bool
+isNatLikeHead (VCon c _) = c == natSuccCtor
+isNatLikeHead (VNeutral n) =
+  case n of
+    NGlobal c _ => c == natSuccCtor
+    _ => False
+isNatLikeHead _ = False
+
+-- ---------------------------------------------------------------
+-- conv fuel
+-- ---------------------------------------------------------------
+-- 每层结构比较要走 convFuel → convBoth → convNeutral/convSpines 几步，预算覆盖嵌套
+-- 深度；Nat 字面量是叶子，不再按值大小派生燃料。深项仍由这条固定预算兜底。
+convFuelBase : Int
+convFuelBase = 4096
+
+-- Nat 构造子应对：两边都能折成整数时按整数判等 / 不等；折不动的开放尾巴才回落到
+-- 逐层比较。
+convNatChains : HashMap String Term -> Sols -> Int -> Value -> Value -> List Value -> List Value -> Int -> Check Sols
+convNatChains defs sols depth a b args args2 fuel =
+  case asNat a of
+    Just n =>
+      case asNat b of
+        Just m => if n == m then OkC sols else mismatchAt depth a b
+        Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
+    Nothing => convValueListsFuel (fuel - 1) defs sols depth args args2
+
+-- 字面量与构造子视图的判等：`VNat 0` 对 `Zero`，`VNat (n+1)` 对 `Succ v`；
+-- 开放尾巴交给 `convFuel`，由视图继续下降。
+convNatLiteral : Int -> HashMap String Term -> Sols -> Int -> Int -> Value -> Check Sols
+convNatLiteral fuel defs sols depth n other =
+  case natView other of
+    NatZero => if n == 0 then OkC sols else mismatchAt depth (VNat n) other
+    NatSucc v =>
+      if n <= 0 then
+        mismatchAt depth (VNat n) other
+      else
+        convFuel (fuel - 1) defs sols depth (VNat (n - 1)) v
+    NatStuck => mismatchAt depth (VNat n) other
+
+-- 中性脊形态的 Nat 判等（与 `convNatChains` 同一规则，回落到 `convNeutralFuel`）。
+convNatNeutral : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
+convNatNeutral fuel defs sols depth n1 n2 a b =
+  case asNat a of
+    Just x =>
+      case asNat b of
+        Just y => if x == y then OkC sols else mismatchAt depth a b
+        Nothing => convNeutralFuel (fuel - 1) defs sols depth n1 n2 a b
+    Nothing => convNeutralFuel (fuel - 1) defs sols depth n1 n2 a b
+
+-- `VApp` 形态的 Nat 判等：折不动的开放尾巴回落到逐分量比较。
+convNatApplied : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Value -> Value -> Value -> Value -> Check Sols
+convNatApplied fuel defs sols depth f x f2 x2 a b =
+  case asNat a of
+    Just n =>
+      case asNat b of
+        Just m => if n == m then OkC sols else mismatchAt depth a b
+        Nothing =>
+          Vunac.Base.Check.bind
+            (convFuel (fuel - 1) defs sols depth f f2)
+            (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
+    Nothing =>
+      Vunac.Base.Check.bind
+        (convFuel (fuel - 1) defs sols depth f f2)
+        (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
+
+isNilList : List a -> Bool
+isNilList [] = True
+isNilList _ = False
+
+sameNeutralAtom : Neutral -> Neutral -> Bool
+sameNeutralAtom (NGlobal g1 sp1) n2 =
+  case n2 of
+    NGlobal g2 sp2 => g1 == g2 && isNilList sp1 && isNilList sp2
+    _ => False
+sameNeutralAtom (NVar name1 lvl1 sp1) n2 =
+  case n2 of
+    NVar name2 lvl2 sp2 => name1 == name2 && lvl1 == lvl2 && isNilList sp1 && isNilList sp2
+    _ => False
+
+-- | 已解元变量的一步展开（只解顶层；解里还有 meta 时留给 conv 继续走）。
+zonkMetaValue : Sols -> Value -> Value
+zonkMetaValue sols (v@(VMeta m sp)) =
+  case solsLookup m sols of
+    Just t => applySpine t sp
+    Nothing => v
+zonkMetaValue sols v = v
+
+-- | 中性脊的**充分**相等：先把每个实参的顶层已解 meta 展开，再 `fastSame`。
+-- 命中时不 force，避免把同一个递归函数的卡住应用反复 delta 展开：
+-- `plus k ?m`（`?m` 已解成 `n`）与 `plus k n` 必须在这里判等，否则两侧都会展开成
+-- `case k of …`，分支体里又出现 `plus k' …`，逐层引入新 binder 不终止。
+sameSpineFast : Sols -> List Value -> List Value -> Bool
+sameSpineFast sols [] [] = True
+sameSpineFast sols (a :: rest1) (b :: rest2) =
+  fastSame (zonkMetaValue sols a) (zonkMetaValue sols b) && sameSpineFast sols rest1 rest2
+sameSpineFast sols _ _ = False
+
+-- | `fastSame` 的元变量感知版：只覆盖「同一中性头 / 同一卡住应用」的形态。
+fastSameSols : Sols -> Value -> Value -> Bool
+fastSameSols sols (VNeutral n1) b =
+  case b of
+    VNeutral n2 =>
+      case n1 of
+        NGlobal g1 sp1 =>
+          case n2 of
+            NGlobal g2 sp2 => g1 == g2 && sameSpineFast sols sp1 sp2
+            _ => False
+        NVar name1 lvl1 sp1 =>
+          case n2 of
+            NVar name2 lvl2 sp2 => name1 == name2 && lvl1 == lvl2 && sameSpineFast sols sp1 sp2
+            _ => False
+    _ => False
+fastSameSols sols (VApp f1 x1) b =
+  case b of
+    VApp f2 x2 =>
+      fastSame (zonkMetaValue sols f1) (zonkMetaValue sols f2)
+        && fastSame (zonkMetaValue sols x1) (zonkMetaValue sols x2)
+    _ => False
+fastSameSols sols _ b = False
+
+convFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convFuel fuel defs sols depth a b =
+  if fuel <= 0 then
+    icFuel "conv"
+  else if fastSame a b then
+    OkC sols
+  else if fastSameSols sols a b then
+    OkC sols
+  else
+    let
+      a2 = force defs sols defaultFuel a
+      y2 = force defs sols defaultFuel b
+    in case a2 of
+      VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp y2
+      _ =>
+        case y2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 y2
+
+convBothFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convBothFuel fuel defs sols depth a b =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    case a of
+      VType i =>
+        case b of
+          VType j => if levelEq i j then OkC sols else mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VPi name implicit _rig dom cod =>
+        case b of
+          VPi _name2 implicit2 _rig2 dom2 cod2 =>
+            if implicit == implicit2 then
+              Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
+                  \sols2 =>
+                    let
+                      v = freshVar name depth
+                    in convFuel (fuel - 1) defs sols2 (depth + 1) (applyClosure cod v) (applyClosure cod2 v)
+                )
+            else
+              mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VLam name _rig clo =>
+        case b of
+          VLam _name2 _rig2 clo2 =>
+            let
+              v = freshVar name depth
+            in convFuel (fuel - 1) defs sols (depth + 1) (applyClosure clo v) (applyClosure clo2 v)
+          _ => etaRightFuel (fuel - 1) defs sols depth name clo b
+      VNeutral n =>
+        case b of
+          VNeutral n2 => if isNatLikeValue a && isNatLikeValue b then convNatNeutral fuel defs sols depth n n2 a b else convNeutralFuel (fuel - 1) defs sols depth n n2 a b
+          VNat m => convNatLiteral fuel defs sols depth m a
+          VLam name2 _rig2 clo2 => etaLeftFuel (fuel - 1) defs sols depth a name2 clo2
+          VType _ => mismatchAt depth a b
+          VPi _ _ _ _ _ => mismatchAt depth a b
+          VMeta _ _ => mismatchAt depth a b
+          VApp _ _ => mismatchAt depth a b
+          VCon _ _ => mismatchAt depth a b
+          VCase _ _ => mismatchAt depth a b
+          VProj _ _ _ _ _ => mismatchAt depth a b
+          VInt _ => mismatchAt depth a b
+          VStr _ => mismatchAt depth a b
+          VBool _ => mismatchAt depth a b
+          VIf _ _ _ => mismatchAt depth a b
+          VFloat _ => mismatchAt depth a b
+      VInt n =>
+        case b of
+          VInt m => if n == m then OkC sols else mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VNat n => convNatLiteral fuel defs sols depth n b
+      VStr s =>
+        case b of
+          VStr s2 => if s == s2 then OkC sols else mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VFloat s =>
+        case b of
+          VFloat s2 => if s == s2 then OkC sols else mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VBool x =>
+        case b of
+          VBool y => if x == y then OkC sols else mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VCon c args =>
+        case b of
+          VCon c2 args2 => if c == c2 then if isNatCtorName c then convNatChains defs sols depth a b args args2 fuel else convValueListsFuel (fuel - 1) defs sols depth args args2 else mismatchAt depth a b
+          VNat n => convNatLiteral fuel defs sols depth n a
+          -- R3：卡住的投影与构造子不判等（与卡住的 case 同等保守）。
+          VType _ => mismatchAt depth a b
+          VPi _ _ _ _ _ => mismatchAt depth a b
+          VLam _ _ _ => mismatchAt depth a b
+          VNeutral _ => mismatchAt depth a b
+          VMeta _ _ => mismatchAt depth a b
+          VApp _ _ => mismatchAt depth a b
+          VCase _ _ => mismatchAt depth a b
+          VProj _ _ _ _ _ => mismatchAt depth a b
+          VInt _ => mismatchAt depth a b
+          VStr _ => mismatchAt depth a b
+          VBool _ => mismatchAt depth a b
+          VIf _ _ _ => mismatchAt depth a b
+          VFloat _ => mismatchAt depth a b
+      VProj base c _tele i _fi =>
+        case b of
+          VProj base2 c2 _tele2 i2 _fi2 => if c == c2 && i == i2 then convFuel (fuel - 1) defs sols depth base base2 else mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VApp f x =>
+        case b of
+          VApp f2 x2 =>
+            if isNatLikeValue a && isNatLikeValue b then
+              convNatApplied fuel defs sols depth f x f2 x2 a b
+            else
+              let
+                _ = log! "debug" "vapp: ${showValue a} <> ${showValue b} | x=${showValue x} x2=${showValue x2}"
+              in Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth f f2) (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
+          _ => mismatchAt depth a b
+      VCase scrut alts =>
+        case b of
+          VCase scrut2 alts2 => convCasePairFuel fuel [] defs sols depth scrut alts scrut2 alts2
+          _ => mismatchAt depth a b
+      VIf c th el =>
+        case b of
+          VIf c2 th2 el2 => Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth c c2) (\sols2 => Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols2 depth (evalClosure th) (evalClosure th2)) (\sols3 => convFuel (fuel - 1) defs sols3 depth (evalClosure el) (evalClosure el2)))
+          _ => mismatchAt depth a b
+      VMeta _ _ => mismatchAt depth a b
+
+etaLeftFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> Closure -> Check Sols
+etaLeftFuel fuel defs sols depth a name clo =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    let
+      v = freshVar name depth
+    in convFuel (fuel - 1) defs sols (depth + 1) (applyValue a v) (applyClosure clo v)
+
+etaRightFuel : Int -> HashMap String Term -> Sols -> Int -> String -> Closure -> Value -> Check Sols
+etaRightFuel fuel defs sols depth name clo b =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    let
+      v = freshVar name depth
+    in convFuel (fuel - 1) defs sols (depth + 1) (applyClosure clo v) (applyValue b v)
+
+convNeutralFuel : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
+convNeutralFuel fuel defs sols depth n1 n2 v1 v2 =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    case n1 of
+      NVar _name level sp =>
+        case n2 of
+          NVar _name2 level2 sp2 => if level == level2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
+          _ => mismatchAt depth v1 v2
+      NGlobal g sp =>
+        case n2 of
+          NGlobal g2 sp2 => if g == g2 then convSpinesFuel (fuel - 1) defs sols depth sp sp2 v1 v2 else mismatchAt depth v1 v2
+          _ => mismatchAt depth v1 v2
+
+convSpinesFuel : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value -> Value -> Value -> Check Sols
+convSpinesFuel fuel defs sols depth [] [] v1 v2 = if fuel <= 0 then icFuel "conv" else OkC sols
+convSpinesFuel fuel defs sols depth (a :: xs) (b :: ys) v1 v2 =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    Vunac.Base.Check.bind
+      (convFuel (fuel - 1) defs sols depth a b)
+      (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth xs ys v1 v2)
+convSpinesFuel fuel defs sols depth _ _ v1 v2 =
+  if fuel <= 0 then icFuel "conv" else mismatchAt depth v1 v2
+
+convValueListsFuel : Int -> HashMap String Term -> Sols -> Int -> List Value -> List Value -> Check Sols
+convValueListsFuel fuel defs sols depth [] [] = if fuel <= 0 then icFuel "conv" else OkC sols
+convValueListsFuel fuel defs sols depth (a :: xs) (b :: ys) =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    Vunac.Base.Check.bind
+      (convFuel (fuel - 1) defs sols depth a b)
+      (\sols2 => convValueListsFuel (fuel - 1) defs sols2 depth xs ys)
+convValueListsFuel fuel defs sols depth _ _ =
+  if fuel <= 0 then icFuel "conv" else tcErr0NoLoc TypeMismatchCtorArity
+
+-- 卡住的 case 相等：scrutinee 相等 + 每个构造子名的分支绑定数相同且分支体相等。
+-- `pairs` 是祖先路径上正在比较的卡住值对（只有分支体比较往里加，见 `convBranchFuel`）。
+convCaseAltsFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> List VCaseAlt -> List VCaseAlt -> Check Sols
+convCaseAltsFuel fuel pairs defs sols depth [] [] = if fuel <= 0 then icFuel "conv" else OkC sols
+convCaseAltsFuel fuel pairs defs sols depth (a :: rest) (b :: rest2) =
+  if fuel <= 0 then
+    icFuel "conv"
+  else if a.vCaseAltName == b.vCaseAltName then
+    if length a.vCaseAltBinders == length b.vCaseAltBinders then
+      case convOneAltFuel (fuel - 1) pairs defs sols depth a b of
+        ErrC e => ErrC e
+        OkC sols2 => convCaseAltsFuel (fuel - 1) pairs defs sols2 depth rest rest2
+    else
+      tcErr1NoLoc (TypeMismatchCaseVars a.vCaseAltName) a.vCaseAltName
+  else
+    tcErr2NoLoc (TypeMismatchCaseBranch a.vCaseAltName b.vCaseAltName) a.vCaseAltName b.vCaseAltName
+convCaseAltsFuel fuel pairs defs sols depth _ _ =
+  if fuel <= 0 then icFuel "conv" else tcErr0NoLoc TypeMismatchCaseCount
+
+convCasePairFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> Value -> List VCaseAlt -> Value -> List VCaseAlt -> Check Sols
+convCasePairFuel fuel pairs defs sols depth scrut alts scrut2 alts2 =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    Vunac.Base.Check.bind
+      (convFuel (fuel - 1) defs sols depth scrut scrut2)
+      (\sols2 => convCaseAltsFuel (fuel - 1) pairs defs sols2 depth alts alts2)
+
+convOneAltFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> VCaseAlt -> VCaseAlt -> Check Sols
+convOneAltFuel fuel pairs defs sols depth a b =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    let
+      bs = a.vCaseAltBinders
+      n = length bs
+      args = argValsAt bs depth 0
+    in convBranchFuel (fuel - 1) pairs defs sols (depth + n) (applyClosureBinder a.vCaseAltClosure args) (applyClosureBinder b.vCaseAltClosure args)
+
+-- ---------------------------------------------------------------
+-- 卡住 case 的分支体比较：同一比较对按余归纳判等
+-- ---------------------------------------------------------------
+-- 两个不同的递归族在同一中性 scrutinee 上比较（`f t` / `g t`）时，分支体会推进出新的
+-- 卡住应用（`f k` / `g k`）：逐层展开只是把同一对比较重复一遍，fuel 烧光后报
+-- `IC_FuelExhausted`，而差别可能落在同级另一支（`Int` vs `String`）上、本来就能判不等。
+-- 这里把路径上正在比较的卡住值对记下来；同一对再次出现时按余归纳判等（再展开不带来新的
+-- 结构），同级其余分支照常比较，真正的差别仍然判不等。
+--
+-- 「同一对」只看能精确比较的卡住形态：头部标识 + 实参。`NVar` 按 `level - depth` 归一，
+-- 每层新 binder 因此不影响身份；binder 名不参与（两侧定义的 binder 名可以不同）。
+-- 解表规模一并记录：中途新增解会改写展开结果，那时不认命中，仍走原来的展开路径
+-- （保守失败，不静默判等）。
+record StuckPair where
+  pairDepth : Int
+  pairSols : Nat
+  pairLeft : Value
+  pairRight : Value
+
+sameStuckAt : Int -> Value -> Int -> Value -> Bool
+sameStuckAt depth (VNeutral (NGlobal g1 sp1)) depth2 b =
+  case b of
+    VNeutral (NGlobal g2 sp2) => g1 == g2 && sameStuckSpineAt depth sp1 depth2 sp2
+    _ => False
+sameStuckAt depth (VNeutral (NVar _ lvl1 sp1)) depth2 b =
+  case b of
+    VNeutral (NVar _ lvl2 sp2) =>
+      lvl1 - depth == lvl2 - depth2 && sameStuckSpineAt depth sp1 depth2 sp2
+    _ => False
+sameStuckAt depth (VApp f1 x1) depth2 b =
+  case b of
+    VApp f2 x2 => sameStuckAt depth f1 depth2 f2 && sameStuckAt depth x1 depth2 x2
+    _ => False
+sameStuckAt depth (VCon c1 args1) depth2 b =
+  case b of
+    VCon c2 args2 => c1 == c2 && sameStuckSpineAt depth args1 depth2 args2
+    _ => False
+sameStuckAt depth _ depth2 _ = False
+
+sameStuckSpineAt : Int -> List Value -> Int -> List Value -> Bool
+sameStuckSpineAt depth [] depth2 [] = True
+sameStuckSpineAt depth (a :: rest) depth2 (b :: rest2) =
+  sameStuckAt depth a depth2 b && sameStuckSpineAt depth rest depth2 rest2
+sameStuckSpineAt depth _ depth2 _ = False
+
+stuckPairFind : List StuckPair -> Int -> Value -> Value -> Maybe StuckPair
+stuckPairFind [] depth a b = Nothing
+stuckPairFind (p :: rest) depth a b =
+  if sameStuckAt p.pairDepth p.pairLeft depth a && sameStuckAt p.pairDepth p.pairRight depth b then
+    Just p
+  else
+    stuckPairFind rest depth a b
+
+stuckPairSeen : List StuckPair -> Sols -> Int -> Value -> Value -> Bool
+stuckPairSeen pairs sols depth a b =
+  case stuckPairFind pairs depth a b of
+    Just p => p.pairSols == HashMap.size sols.solsTbl
+    Nothing => False
+
+stuckPairCons : Int -> Sols -> Value -> Value -> List StuckPair -> List StuckPair
+stuckPairCons depth sols a b pairs = StuckPair depth (HashMap.size sols.solsTbl) a b :: pairs
+
+-- | 分支体比较入口：入口顺序与 `convFuel` 相同（快速判等 → force → 元变量求解 →
+-- `convBothFuel`），只多一条「同一比较对」的余归纳命中；两侧都折成卡住 case 时带上当前对
+-- 继续下钻，其余形态交给 `convBothFuel`。
+convBranchFuel : Int -> List StuckPair -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convBranchFuel fuel pairs defs sols depth a b =
+  if fuel <= 0 then
+    icFuel "conv"
+  else if fastSame a b then
+    OkC sols
+  else if fastSameSols sols a b then
+    OkC sols
+  else if stuckPairSeen pairs sols depth a b then
+    OkC sols
+  else
+    let
+      a2 = force defs sols defaultFuel a
+      b2 = force defs sols defaultFuel b
+    in case a2 of
+      VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp b2
+      VCase scrut alts =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          VCase scrut2 alts2 => convCasePairFuel (fuel - 1) (stuckPairCons depth sols a b pairs) defs sols depth scrut alts scrut2 alts2
+          VType _ => mismatchAt depth a2 b2
+          VPi _ _ _ _ _ => mismatchAt depth a2 b2
+          VLam _ _ _ => mismatchAt depth a2 b2
+          VNeutral _ => mismatchAt depth a2 b2
+          VApp _ _ => mismatchAt depth a2 b2
+          VCon _ _ => mismatchAt depth a2 b2
+          VProj _ _ _ _ _ => mismatchAt depth a2 b2
+          VInt _ => mismatchAt depth a2 b2
+          VNat _ => mismatchAt depth a2 b2
+          VStr _ => mismatchAt depth a2 b2
+          VBool _ => mismatchAt depth a2 b2
+          VIf _ _ _ => mismatchAt depth a2 b2
+          VFloat _ => mismatchAt depth a2 b2
+      VType _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VPi _ _ _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VLam _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VNeutral _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VApp _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VCon _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VProj _ _ _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VInt _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VStr _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VBool _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VIf _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VFloat _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VNat _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+
+export mismatchAt : Int -> Value -> Value -> Check a
+mismatchAt depth a b =
+  let
+    _ = obsCountAt 3 "vuna.counter.conv.mismatch" 1
+    sa = showValueAt depth a
+    sb = showValueAt depth b
+  in tcTypeMismatchNoLoc sa sb
+
+-- ---------------------------------------------------------------
+-- 元变量求解（Miller pattern unification）
+-- ---------------------------------------------------------------
+-- 规则：
+--   * spine 为空：解 = rhs；就地检查 rhs 的自由变量都早于元变量创建深度（作用域）。
+--   * spine 全是互不相同的局部中性变量 `x1..xn`（Miller pattern）：解 = `λx1..xn. body`，
+--     rhs 里的 spine 变量被抽象成对应 λ 绑定，其它自由变量必须早于创建深度。
+--   * 其余形状（真正的高阶、非 pattern）不再用「头一致」的临时提取特判，直接报
+--     CannotSolveHigherOrder，诊断明确。
+-- 解的表示：λ 链直接构造成 `VLam`（闭包环境按 level 复原创建点的上下文变量），于是
+-- `force` 里既有的 `applySpine` 就能用；quote/conv/codegen 都不需要认识新形态。
+--
+-- 元变量创建深度随 `Sols` 携带（`solsDepth`），作用域在求解点就地检查；不再事后扫解表。
+-- 每个 `TMeta` 都由 `Elab.Types.newMeta` 连同创建深度登记；求解点查不到就是有构造路径
+-- 绕过了登记。此时不能拿当前深度顶替——那会静默放宽或收紧作用域判据——直接报内部
+-- 不变量错误。
+metaCreatedDepth : Int -> Sols -> Int -> Check Int
+metaCreatedDepth m sols depth =
+  case solsDepthAt m sols of
+    Just d => OkC d
+    Nothing =>
+      icInternal
+        ("conv: meta ?" ++ strFromInt m ++ " has no registered creation depth (solve at depth " ++ strFromInt depth ++ ")")
+
+-- 项在「创建深度 created、quote 深度 depth、已进入 extra 个内部 binder」下是否只引用
+-- 本地 binder / 创建深度之前的自由变量 / pattern spine 里的变量。
+termScopedTo : Int -> Int -> Int -> List (String, Int) -> Term -> Bool
+termScopedTo created depth extra levels (TVar name i _) =
+  if i < 0 then
+    False
+  else if i < extra then
+    True
+  else
+    let
+      level = depth + extra - 1 - i
+    in level >= 0 && (level < created || memLevel level levels)
+termScopedTo created depth extra levels (TMeta m) = True
+termScopedTo created depth extra levels (TGlobal g) = True
+termScopedTo created depth extra levels (TType l) = True
+termScopedTo created depth extra levels (TPi name implicit rig dom cod) =
+  termScopedTo created depth extra levels dom && termScopedTo created depth (extra + 1) levels cod
+termScopedTo created depth extra levels (TLam name rig slot _ body) =
+  let
+    slotOk =
+      case slot of
+        Nothing => True
+        Just (_, bt, _) =>
+          case bt of
+            Nothing => True
+            Just ty => termScopedTo created depth extra levels ty
+  in slotOk && termScopedTo created depth (extra + 1) levels body
+termScopedTo created depth extra levels (TApp f a rig _sp) =
+  termScopedTo created depth extra levels f && termScopedTo created depth extra levels a
+termScopedTo created depth extra levels (TCon c args) = argsScopedTo created depth extra levels args
+termScopedTo created depth extra levels (TMk c args) = argsScopedTo created depth extra levels args
+termScopedTo created depth extra levels (TRecord c args) =
+  argsScopedTo created depth extra levels args
+termScopedTo created depth extra levels (TProj base c tele i fi) =
+  termScopedTo created depth extra levels base
+termScopedTo created depth extra levels (TRecUpd base c tele idxs body) =
+  termScopedTo created depth extra levels base
+    && termScopedTo created depth (extra + length tele) levels body
+termScopedTo created depth extra levels (TCase scrut alts) =
+  termScopedTo created depth extra levels scrut && altsScopedTo created depth extra levels alts
+termScopedTo created depth extra levels (TInt n) = True
+termScopedTo created depth extra levels (TNat n) = True
+termScopedTo created depth extra levels (TStr s) = True
+termScopedTo created depth extra levels (TFloat raw) = True
+termScopedTo created depth extra levels (TBool b) = True
+termScopedTo created depth extra levels (TIf c th el) =
+  termScopedTo created depth extra levels c
+    && termScopedTo created depth extra levels th && termScopedTo created depth extra levels el
+
+argsScopedTo : Int -> Int -> Int -> List (String, Int) -> List (Term, Rig) -> Bool
+argsScopedTo created depth extra levels [] = True
+argsScopedTo created depth extra levels ((a, rig) :: rest) =
+  termScopedTo created depth extra levels a && argsScopedTo created depth extra levels rest
+
+altsScopedTo : Int -> Int -> Int -> List (String, Int) -> List CaseAlt -> Bool
+altsScopedTo created depth extra levels [] = True
+altsScopedTo created depth extra levels (alt :: rest) =
+  termScopedTo created depth (extra + length (caseAltBinders alt)) levels (caseAltBody alt)
+    && altsScopedTo created depth extra levels rest
+
+-- Miller pattern 判据：spine 全是不重复、无实参的局部中性变量。
+patternSpineOf : List Value -> Maybe (List (String, Int))
+patternSpineOf [] = Just []
+patternSpineOf (v :: rest) =
+  case v of
+    VNeutral n =>
+      case n of
+        NVar name level sp =>
+          if isNilSpine sp then
+            case patternSpineOf rest of
+              Just more => if memLevel level more then Nothing else Just ((::) (name, level) more)
+              Nothing => Nothing
+          else
+            Nothing
+        _ => Nothing
+    _ => Nothing
+
+isNilSpine : List Value -> Bool
+isNilSpine [] = True
+isNilSpine _ = False
+
+memLevel : Int -> List (String, Int) -> Bool
+memLevel level [] = False
+memLevel level ((n, l) :: rest) = l == level || memLevel level rest
+
+levelPos : Int -> List Int -> Maybe Int
+levelPos level levels = levelPosGo level levels 0
+
+levelPosGo : Int -> List Int -> Int -> Maybe Int
+levelPosGo level [] i = Nothing
+levelPosGo level (l :: rest) i = if l == level then Just i else levelPosGo level rest (i + 1)
+
+spineLevels : List (String, Int) -> List Int
+spineLevels [] = []
+spineLevels (p :: rest) = secondOf p :: spineLevels rest
+
+-- pattern 抽象：把 quote 出来的 rhs 变成「n 个 λ 之下」的项。索引规则：
+--   * spine 第 i 个变量 → `extra + (n - 1 - i)`（λ 链外层是 spine 头部）；
+--   * 创建深度之前的自由变量 → `i + n`（n 个新 binder 在外侧）；
+--   * 内部 binder 变量（i < extra）保持原索引。
+absPatternBody : Int -> Int -> Int -> Int -> List Int -> Term -> Term
+absPatternBody n created depth extra levels (t@(TVar name i sp)) =
+  if i < extra then
+    t
+  else
+    let
+      level = depth + extra - 1 - i
+    in case levelPos level levels of
+      Just pos => TVar name (extra + n - 1 - pos) sp
+      Nothing => TVar name (i + n) sp
+absPatternBody n created depth extra levels (TPi name implicit rig dom cod) =
+  TPi
+    name
+    implicit
+    rig
+    (absPatternBody n created depth extra levels dom)
+    (absPatternBody n created depth (extra + 1) levels cod)
+absPatternBody n created depth extra levels (TLam name rig slot sp body) =
+  let
+    slot2 =
+      case slot of
+        Nothing => Nothing
+        Just (mark, bt, rt) =>
+          let
+            bt2 =
+              case bt of
+                Nothing => Nothing
+                Just t => Just (absPatternBody n created depth extra levels t)
+            rt2 =
+              case rt of
+                Nothing => Nothing
+                Just t => Just (absPatternBody n created depth (extra + 1) levels t)
+          in Just (mark, bt2, rt2)
+  in TLam name rig slot2 sp (absPatternBody n created depth (extra + 1) levels body)
+absPatternBody n created depth extra levels (TApp f a rig sp) =
+  TApp
+    (absPatternBody n created depth extra levels f)
+    (absPatternBody n created depth extra levels a)
+    rig
+    sp
+absPatternBody n created depth extra levels (TCon c args) =
+  TCon c (map (\p => (absPatternBody n created depth extra levels (firstOf p), secondOf p)) args)
+absPatternBody n created depth extra levels (TCase scrut alts) =
+  TCase
+    (absPatternBody n created depth extra levels scrut)
+    (map (\alt => CaseAlt (caseAltName alt) (caseAltBinders alt) (absPatternBody n created depth (extra + length (caseAltBinders alt)) levels (caseAltBody alt))) alts)
+absPatternBody n created depth extra levels (TIf c th el) =
+  TIf
+    (absPatternBody n created depth extra levels c)
+    (absPatternBody n created depth extra levels th)
+    (absPatternBody n created depth extra levels el)
+absPatternBody n created depth extra levels t = t
+
+-- 解里的 λ 链：spine 头部为最外层绑定。
+wrapPatternLams : List (String, Int) -> Term -> Term
+wrapPatternLams [] body = body
+wrapPatternLams ((name, lvl) :: rest) body =
+  TLam name RigOmega Nothing spanEmpty (wrapPatternLams rest body)
+
+-- 闭包环境：按 level 复原创建点的上下文变量。第一个条目对应 level `depth-1`；创建深度
+-- 之后的 level 在作用域检查后不可能被引用（占位 0，避免 levelEscapes 误判）。
+-- 结构递归在 `depth` 上递减（守卫可从 `depth <= 0` 的 else 推出 depth > 0）。
+patternEnv : Int -> Int -> List Value
+patternEnv created depth =
+  if depth <= 0 then
+    []
+  else
+    let
+      level = depth - 1
+      lvl = if level < created then level else 0
+    in (::) (VNeutral (NVar "_" lvl [])) (patternEnv created (depth - 1))
+
+patternSolution : List (String, Int) -> Int -> Int -> Term -> Value
+-- 空 spine 由 `solveMetaEmpty` 处理，调用点已排除（`patternSpineOf` 的非空分支）；
+-- 这里取 n=0 的自然延拓：不包 λ，直接在 `patternEnv` 下求值，不伪造排序值。
+patternSolution [] created depth body = eval (patternEnv created depth) body
+patternSolution ((name, lvl) :: rest) created depth body =
+  VLam name RigOmega (Closure (patternEnv created depth) (wrapPatternLams rest body))
+
+-- 空 spine：直接存解，但先就地检查作用域（自由变量必须早于创建深度）。
+-- `?m = ?m`（同一个未解元变量）是恒真约束，不能走 occurs 检查。
+solveMetaEmpty : Sols -> Int -> Int -> Value -> Check Sols
+solveMetaEmpty sols depth m (rhs@(VMeta n [])) =
+  if n == m then OkC sols else solveMetaEmptyStore sols depth m rhs
+solveMetaEmpty sols depth m rhs = solveMetaEmptyStore sols depth m rhs
+
+solveMetaEmptyStore : Sols -> Int -> Int -> Value -> Check Sols
+solveMetaEmptyStore sols depth m rhs =
+  case metaCreatedDepth m sols depth of
+    ErrC e => ErrC e
+    OkC created =>
+      let
+        t = quote depth rhs
+      in if hasMeta m 0 t then
+        tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m)
+      else if termScopedTo created depth 0 [] t then
+        OkC (solsCons m rhs sols)
+      else
+        tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+
+-- 非空 spine：Miller pattern 才求解，其它形状明确拒绝。
+-- 非 pattern 形状的兜底：「头一致」提取，仅用于 spine 不是 Miller
+-- pattern 的场景（如 `?m (e1 e2) = head args`）。这不是合一理论的一部分，只是保守
+-- 近似：能提取就提取，其余仍报 CannotSolveHigherOrder；pattern 路径优先，命中时不会走到这里。
+splitAtVals : Int -> List Value -> (List Value, List Value)
+splitAtVals 0 xs = ([], xs)
+splitAtVals n [] = ([], [])
+splitAtVals n (x :: xs) =
+  case splitAtVals (n - 1) xs of
+    (a, b) => ((::) x a, b)
+
+solveMetaHoLegacyFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Check Sols
+solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    case rhs of
+      VMeta n sp2 =>
+        case solsLookup n sols of
+          Just t => convFuel (fuel - 1) defs sols depth (applySpine (VMeta m sp) []) (applySpine t sp2)
+          Nothing => if m == n then convSpinesFuel (fuel - 1) defs sols depth sp sp2 (VMeta m sp) rhs else Vunac.Base.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (VMeta n [])) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp sp2 (VMeta m sp) rhs)
+      VNeutral n =>
+        case n of
+          NGlobal g args => solveMetaHeadLegacyFuel (fuel - 1) defs sols depth m sp (VNeutral n) (VNeutral (NGlobal g [])) args
+          NVar name level args => solveMetaHeadLegacyFuel (fuel - 1) defs sols depth m sp (VNeutral n) (VNeutral (NVar name level [])) args
+          _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VType _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VPi _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VLam _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VApp _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VCon _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VCase _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VProj _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VInt _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VNat _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VStr _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VBool _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VIf _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VFloat _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+
+solveMetaHeadLegacyFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Value -> List Value -> Check Sols
+solveMetaHeadLegacyFuel fuel defs sols depth m sp whole headVal args =
+  if fuel <= 0 then
+    icFuel "conv"
+  else if length args >= length sp then
+    let
+      extra = length args - length sp
+    in case splitAtVals extra args of
+      (headArgs, tailArgs) => Vunac.Base.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (applySpine headVal headArgs)) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp tailArgs (VMeta m sp) whole)
+  else
+    tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+
+solveMetaPattern : Int -> HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Check Sols
+solveMetaPattern fuel defs sols depth m sp rhs =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    case patternSpineOf sp of
+      Nothing => solveMetaHoLegacyFuel (fuel - 1) defs sols depth m sp rhs
+      Just pats =>
+        case metaCreatedDepth m sols depth of
+          ErrC e => ErrC e
+          OkC created =>
+            let
+              t = quote depth rhs
+              n = length pats
+              levels = spineLevels pats
+            in if hasMeta m 0 t then tcErr1NoLoc (CannotSolveOccurs (strFromInt m)) (strFromInt m) else if termScopedTo created depth 0 pats t then OkC (solsCons m (patternSolution pats created depth (absPatternBody n created depth 0 levels t)) sols) else tcErr1NoLoc (CannotSolveMetavar (strFromInt m)) (strFromInt m)
+
+solveMetaFuel : Int -> HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Check Sols
+solveMetaFuel fuel defs sols depth m sp rhs =
+  if fuel <= 0 then
+    icFuel "conv"
+  else
+    case solsLookup m sols of
+      Just t => convFuel (fuel - 1) defs sols depth (applySpine t sp) rhs
+      Nothing =>
+        case sp of
+          [] => solveMetaEmpty sols depth m rhs
+          _ =>
+            case rhs of
+              -- 同一个元变量：只统一 spine（恒真约束，不能走 occurs 检查）。
+              VMeta n sp2 =>
+                if n == m then
+                  convSpinesFuel (fuel - 1) defs sols depth sp sp2 (VMeta m sp) rhs
+                else
+                  case solsLookup n sols of
+                    Just t => solveMetaFuel (fuel - 1) defs sols depth m sp (applySpine t sp2)
+                    Nothing => Vunac.Base.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (VMeta n [])) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp sp2 (VMeta m sp) rhs)
+              _ => solveMetaPattern (fuel - 1) defs sols depth m sp rhs
+
+export solveMetaNew : HashMap String Term -> Sols -> Int -> Int -> Value -> Check Sols
+solveMetaNew _defs sols depth m rhs = solveMetaEmpty sols depth m rhs
+
+export conv : HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+conv a1 a2 a3 a4 a5 =
+  let
+    _ = obsCountAt 3 "vuna.counter.core.conv" 1
+    _ =
+      log!
+        "debug"
+        "conv-in: ${showTerm (quote a3 a4)} <> ${showTerm (quote a3 a5)} |v: ${showValueAt a3 a4} <> ${showValueAt a3 a5} @${a3}"
+  in convFuel convFuelBase a1 a2 a3 a4 a5
+
+export convBoth : HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
+convBoth a1 a2 a3 a4 a5 = convBothFuel convFuelBase a1 a2 a3 a4 a5
+
+export convCaseAlts : HashMap String Term -> Sols -> Int -> List VCaseAlt -> List VCaseAlt -> Check Sols
+convCaseAlts a1 a2 a3 a4 a5 = convCaseAltsFuel convFuelBase [] a1 a2 a3 a4 a5
+
+export convOneAlt : HashMap String Term -> Sols -> Int -> VCaseAlt -> VCaseAlt -> Check Sols
+convOneAlt a1 a2 a3 a4 a5 = convOneAltFuel convFuelBase [] a1 a2 a3 a4 a5
+
+export convValueLists : HashMap String Term -> Sols -> Int -> List Value -> List Value -> Check Sols
+convValueLists a1 a2 a3 a4 a5 = convValueListsFuel convFuelBase a1 a2 a3 a4 a5
+
+export convNeutral : HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
+convNeutral a1 a2 a3 a4 a5 a6 a7 = convNeutralFuel convFuelBase a1 a2 a3 a4 a5 a6 a7
+
+export convSpines : HashMap String Term -> Sols -> Int -> List Value -> List Value -> Value -> Value -> Check Sols
+convSpines a1 a2 a3 a4 a5 a6 a7 = convSpinesFuel convFuelBase a1 a2 a3 a4 a5 a6 a7
+
+export etaLeft : HashMap String Term -> Sols -> Int -> Value -> String -> Closure -> Check Sols
+etaLeft a1 a2 a3 a4 a5 a6 = etaLeftFuel convFuelBase a1 a2 a3 a4 a5 a6
+
+export etaRight : HashMap String Term -> Sols -> Int -> String -> Closure -> Value -> Check Sols
+etaRight a1 a2 a3 a4 a5 a6 = etaRightFuel convFuelBase a1 a2 a3 a4 a5 a6
+
+export solveMeta : HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Check Sols
+solveMeta a1 a2 a3 a4 a5 a6 =
+  let
+    _ = obsCountAt 2 "vuna.counter.meta.solve" 1
+  in solveMetaFuel convFuelBase a1 a2 a3 a4 a5 a6

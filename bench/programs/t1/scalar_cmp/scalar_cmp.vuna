@@ -1,3 +1,4 @@
+import Base
 -- T1 micro：六种比较关系物化成 0/1（`setcc` + `movzx`），结果累加。
 -- 比较结果作为尾调用实参传给下一轮，避免 `IrIf` 把它直接融合成分支；
 -- 循环变量保持原子槽，不引入 `let`（wasm 尾调用也能发 `return_call`）。

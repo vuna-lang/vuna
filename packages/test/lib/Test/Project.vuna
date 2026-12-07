@@ -1,6 +1,7 @@
 -- | 测试项目：一组 case 加上运行默认值；过滤与选择是纯函数。
 module Test.Project where
 
+import Base
 import Base.Data.List
 import Base.Data.String
 import Test.Case

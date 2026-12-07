@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Base.Data.Sort（混合归并：稳定性、已有序输入、降序比较、重复元素、大表有序性）。
 import Base.Data.List as List
 import Base.Data.Sort as Sort

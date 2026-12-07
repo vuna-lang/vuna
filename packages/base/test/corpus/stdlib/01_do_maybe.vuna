@@ -1,3 +1,4 @@
+import Base
 -- stdlib：do 语法 + Maybe 的 Monad 实例（bind/pure）。
 import Base.Class.Monad as Monad
 import Base.Data.Maybe as Maybe

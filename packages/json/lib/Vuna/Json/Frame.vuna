@@ -10,7 +10,8 @@
 -- `\r\n\r\n` 与部分客户端用的裸 `\n\n`。
 module Vuna.Json.Frame where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 import Vuna.Json
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.CoreApi as EffTypes

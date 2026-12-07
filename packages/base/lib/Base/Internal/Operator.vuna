@@ -1,6 +1,6 @@
 module Base.Internal.Operator where
 
-import Vuna.Core
+import Core
 
 infixr 0 $
 infixl 1 |>

@@ -5,15 +5,16 @@
 -- 以及把包 / workspace 展开成 `Test.Source`。
 module Test.Runner where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Base.Store
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Compile.Semantics
-import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Loader.ClosureGraph
-import Vuna.Compiler.Loader.CompilerId
+import Base
+import Vunac.Base.Check
+import Vunac.Driver.Dt.Eval
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Base.Store
+import Vunac.Driver.Compile
+import Vunac.Driver.Compile.Semantics
+import Vunac.Driver.Iface
+import Vunac.Loader.ClosureGraph
+import Vunac.Loader.CompilerId
 import Vuna.Toolkit.EffectExec
 import Vuna.Toolkit.Cli.Args as CliArgs
 import Vuna.Toolkit.SourceScan
@@ -309,7 +310,7 @@ matchesFilter [] _ _ = True
 matchesFilter (pat :: rest) owner rel =
   contains pat "${owner}/${rel}" || contains pat rel || matchesFilter rest owner rel
 
--- | 包在 case id 里的 owner：`vuna-compiler` → `compiler`，其它保持包名。
+-- | 包在 case id 里的 owner：`vunac` → `compiler`，其它保持包名。
 export ownerOf : Package -> String
 ownerOf pkg =
   let
@@ -318,6 +319,8 @@ ownerOf pkg =
     baseNameOf (packageDir pkg)
   else if name == "vuna" then
     baseNameOf (packageDir pkg)
+  else if name == "vunac" then
+    "compiler"
   else if startsWith "vuna-" name then
     substring (natFromInt 5) (byteLength name - natFromInt 5) name
   else
@@ -372,7 +375,7 @@ cacheRoot opts pkg =
 --
 -- 不用编译器内部的 `pkgEnv`：测试上下文把 `<pkg>/test` 也当成一个 root，`pkgEnv` 会
 -- 把整个测试目录的源哈希折进去，改一个无关测试文件就会让整包缓存失效。这里直接哈希
--- `vuna.toml` 原文：exports / implicit-prelude / dependencies / test-dependencies /
+-- `vuna.toml` 原文：exports / dependencies / test-dependencies /
 -- layers 任一变化都换键；模块源变化由闭包里每个模块的 `cmKey` 负责。
 manifestKey : Member nFs FsOp r => PackageContext -> Eff r String
 manifestKey ctx =

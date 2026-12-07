@@ -3,6 +3,7 @@
 -- bundle 是断言与报告的**唯一数据源**：报告不重新执行 case，只读 bundle。
 module Test.Bundle where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

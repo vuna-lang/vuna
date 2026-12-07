@@ -11,31 +11,31 @@
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 | 真实示例 |
 | --- | --- | --- | --- | --- |
-| **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` | `packages/obs/test/Typed/Smoke.vuna`、`packages/compiler/test/Typed/Elab.vuna` |
-| **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） | `packages/compiler/test/corpus/run/01_arithmetic.vuna`、`corpus/dt_err/13_unknown_ctor.vuna` |
+| **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` | `packages/obs/test/Typed/Smoke.vuna`、`packages/vunac/test/Typed/Elab.vuna` |
+| **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） | `packages/vunac/test/corpus/run/01_arithmetic.vuna`、`corpus/dt_err/13_unknown_ctor.vuna` |
 | **scenario** | `<pkg>/test/steps/*.steps` | `vuna test` | 行式 DSL（`run:` / `exit:` / `out-*` / `file-*`） | `packages/cli/test/steps/90_steps_dsl.steps`、`92_build_group.steps` |
-| **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在三端逐字一致 | `packages/compiler/test/corpus/pure_cross/02_dobind_reuse.vuna`、`corpus/effect/common/26_eff_console.vuna` |
+| **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在三端逐字一致 | `packages/vunac/test/corpus/pure_cross/02_dobind_reuse.vuna`、`corpus/effect/common/26_eff_console.vuna` |
 
 最短路径：
 
 ```console
 # 包内 typed
 nix run .#vuna -- test packages/obs
-nix run .#vuna -- test packages/compiler --filter Typed/Elab
+nix run .#vuna -- test packages/vunac --filter Typed/Elab
 
 # component / scenario（推荐用 driver，和 CI 同口径）
 nix run .#vuna-run-tests -- --only compiler/run/01_arithmetic
 nix run .#vuna-run-tests -- --only cli/steps_native/90_steps_dsl
 
 # 单个 suite 文件
-nix run .#vuna -- test packages/compiler --only run/01
+nix run .#vuna -- test packages/vunac --only run/01
 
 # 写完格式化
 nix run .#vuna -- fmt <改动的文件或目录>
 ```
 
 `typed` 需要编译器内部路径时用
-`packages/compiler/test/Support/CompilerKit.vuna`（`withPkg` / `evalExpr` / `checkSource` /
+`packages/vunac/test/Support/CompilerKit.vuna`（`withPkg` / `evalExpr` / `checkSource` /
 `compileSource`），它在 `test/Support/`，不会被 `vuna test` 当作用例发现。
 
 ## family 配置
@@ -137,7 +137,7 @@ wrapper 打印一次 pretty 报告并 `exit 1`，外层把这份输出并入失�
 
 需要跑编译器进程内路径（parser / elab / check / interp）时用
 `runScoped (scope …)` 包住 `Eff [FsOp, EnvOp, ProcessOp]` 的调用，示例见
-`packages/compiler/test/Typed/Elab.vuna`。模块要 import `Test.*` 时在包 manifest 里
+`packages/vunac/test/Typed/Elab.vuna`。模块要 import `Test.*` 时在包 manifest 里
 声明 test-only 依赖：
 
 ```toml
@@ -147,10 +147,10 @@ vuna-test = "../test"
 
 `[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
 `packages/obs/test/Typed/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
-构建该包（`nix build .#vuna-ocaml-seed`），需要时先按 [bootstrap.md](bootstrap.md) 轮换。
+构建该包（`nix build .#vunac-ocaml-seed`），需要时先按 [bootstrap.md](bootstrap.md) 轮换。
 
 需要调编译器进程内路径时，用 compiler 包内的 `test/Support/CompilerKit.vuna`
-（`import Support.CompilerKit`）：它依赖 `Vuna.Compiler.*` 与 `PackageContext`，因此不能
+（`import Support.CompilerKit`）：它依赖 `Vunac.*` 与 `PackageContext`，因此不能
 放进只依赖 base 的 `vuna-test`，也不会被 `vuna test` 当作用例发现。组合子：
 
 - `withPkg` / `withPkgCheck`：在当前包上下文里跑 `Eff [FsOp, EnvOp, ProcessOp]` 动作；
@@ -158,7 +158,7 @@ vuna-test = "../test"
 - `checkSource name source`：把片段写到 `<pkg>/.typed-tmp` 后 `dtCheck`，返回诊断列表；
 - `compileSource name source`：片段当入口编译到 `.typed-tmp/compile-<name>`，返回单元数。
 
-示例见 `packages/compiler/test/Typed/{Elab,Check,Compile}.vuna`。
+示例见 `packages/vunac/test/Typed/{Elab,Check,Compile}.vuna`。
 
 ### 包内测试构建缓存（`--cache-dir`）
 
@@ -202,7 +202,7 @@ clean 接口）。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）�
 
 现有属性用例：
 
-- `packages/compiler/test/Typed/Property.vuna`：CST `roundtripOk`、checker determinism
+- `packages/vunac/test/Typed/Property.vuna`：CST `roundtripOk`、checker determinism
   （同一 `module` 源码两次 `checkSource` 的规范诊断编码一致）；
 - `packages/toolchain/test/Typed/Property.vuna`：`format(format(x)) == format(x)`；
 - `packages/ir/test/Typed/Codec.vuna`：60 个确定性种子的 IR codec encode/decode 往返；
@@ -214,7 +214,7 @@ property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 
 ```console
 vuna test --all                      # workspace 全部包（family + 包内 typed）
 vuna test --all --list               # 列出所有 case（id 带 owner 前缀）
-vuna test packages/compiler --only dt   # 只跑一个包的 owner/family/id 子串
+vuna test packages/vunac --only dt   # 只跑一个包的 owner/family/id 子串
 vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
 vuna test --all --tier fast          # 只跑 fast 层（golden/error/lint/fix）
 vuna test --all --tier e2e           # 只跑 e2e 层（steps）
@@ -250,8 +250,8 @@ workspace members，**逐个包**执行（共享 `VUNA_PKG_STATE`，预热由调
 
 | owner | family 配置 | 内容 |
 | --- | --- | --- |
-| `compiler` | `packages/compiler/vuna.toml` `[test]` | 语言 / 精化 / DT / IR / 后端 + 后端机制 steps |
-| `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Vuna.Core` 公开面语义 |
+| `compiler` | `packages/vunac/vuna.toml` `[test]` | 语言 / 精化 / DT / IR / 后端 + 后端机制 steps |
+| `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Core` 公开面语义 |
 | `cli` | `packages/cli/vuna.toml` `[test]` | fmt / lint / fix / doc / 包管理 / store / LSP / REPL + 工具链 steps |
 | `web-cli` | `packages/web-cli/vuna.toml` `[test]` | `vuna-web-cli` 静态服务 e2e |
 | `http` / `web` | `packages/*/test/Typed/*.vuna` | `vuna test <pkg>` 的包 API 包内测试（不经过 suite） |
@@ -273,10 +273,10 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
 | `base` | 53 | 53 |
-| `cli` | 166 | 93 |
-| `compiler` | 1025 | 964 |
+| `cli` | 165 | 92 |
+| `compiler` | 1023 | 962 |
 | `web-cli` | 1 | 0 |
-| **合计** | **1245** | **1110** |
+| **合计** | **1242** | **1107** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
@@ -708,11 +708,9 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
   `type_modules/`、`corpus/packages/*`）各自补 `vuna.toml`（默认只依赖 `vuna-base`）；
 - `VUNA_BASE` 由脚本导出给无 manifest 的临时夹具；corpus 内的夹具通过 `vuna-base` 依赖
   获得 base；
-- 两类上下文都自动获得 `Vuna.Core`，并（corpus 包依赖 `vuna-base` 时）自动注入 `Base`
-  （corpus 包的 `implicit-prelude` 取默认值 `true`），因此夹具需要 `show` / `==` / 比较 /
-  `deriving` 时直接可用；显式 `import Vuna.Core` / `import Base` 仍合法；
-  若某个 corpus manifest 写 `implicit-prelude = false`，该包夹具改为只认显式 import；
-- 夹具 manifest 只有 `[package]`（`name` + 可选 `implicit-prelude`）/ `[export]` /
+- 两类上下文都自动获得 `Core`；`Base` 不自动注入，夹具需要 `show` / `++` / `Maybe` /
+  `List` helper 时必须显式 `import Base`（`==` / 比较 / 字面量由 `Core` 提供，不需要 import）；
+- 夹具 manifest 只有 `[package]`（`name`）/ `[export]` /
   `[dependencies]`（没有能力 / 信任 / 特权 section）：corpus 代码用效果也只经标签 +
   handler（`consolePrint` / `fsReadFile` …），
   纯原语 `prim_*` 可直接调用；标签正例是 `corpus/packages/07_prim_direct`（`fsFileExists`，
@@ -723,7 +721,7 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 ## corpus 分类
 
 下面路径都相对**所属包的 `test/corpus/`**（stdlib → `packages/base`；fmt/lint/fix/doc/cli/
-pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其余 → `packages/compiler`）。
+pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其余 → `packages/vunac`）。
 包内 typed 测试在 `test/Typed/*.vuna`。
 
 语言夹具只走 DT：`interp`（DT 精化 + 核心求值）、`check`、`compile` + ocamlopt。
@@ -856,7 +854,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
   分区与幂等。
 - **第 39 段：包上下文回归**。覆盖语义边界：无 manifest 的文件只可见 base
   （`VUNA_BASE` 生效、找不到 base 明确报错）；目录入口只认该目录自己的 manifest、不向上
-  找；ad-hoc 单文件自动获得 `Vuna.Core` 并注入 `Base`；依赖方向（`95_cross_dep`：依赖包不能 import 消费包
+  找；ad-hoc 单文件自动获得 `Core` 并注入 `Base`；依赖方向（`95_cross_dep`：依赖包不能 import 消费包
   模块）在所有入口上下文都被拒（`pack` / `check` / `compile` 三入口）；removed-hint 非 0
   退出 + 可操作提示，且 `vuna help` 不宣传不存在的路径；无 manifest 的 ad-hoc 文件直接调用
   effectful 原语也通过（`effect.vuna`；没有 `requires capability` 断言）。
@@ -872,7 +870,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 | 多个相似夹具手写 N 个 shell case | `steps` 的 `for-each:` 或 `parallel:` | 词表/glob 展开；分支共享 `TMPDIR`，写文件用不同路径 |
 | 同一构建在多个 case 重复做 | `build-group: <name>` + `use-build: <name>` | 组在 run 级目录只构建一次；同名不同 spec 会失败 |
 | 需要断言缓存布局/GC/冷命中 | steps 里写 `store-isolated` | 文件**任意位置**出现即用 `${caseTmp}/state` 私有对象库 |
-| 直接调编译器 API / 解析返回值 | `test/Typed/<Name>.vuna` + `Test.Kit` + `Test.Expect` | 需要 `Vuna.Compiler.*` 时用 `test/Support/CompilerKit.vuna` |
+| 直接调编译器 API / 解析返回值 | `test/Typed/<Name>.vuna` + `Test.Kit` + `Test.Expect` | 需要 `Vunac.*` 时用 `test/Support/CompilerKit.vuna` |
 | `main` 里手写 `(String, Bool)` 结果表 | `caseTable "prefix" results` | 一条结果一条 typed case；失败标签直接成为 case id |
 | `main` 里手写 `problems : List String` | `caseFailures "prefix" problems` | 每个问题一条失败 case |
 | 跨后端差分 | corpus family `matrix = "pure-cross"` / `effect-*`，共享 `.out` | `--backend wasm|native` 才对拍；未选目标是排除，不是 skip |
@@ -901,7 +899,7 @@ check / compile / build / pack / fmt / lint / doc / map / api / goal / search / 
 **编译器 API → typed 迁移**
 
 用 `module Typed.<Name> where` + `export cases : List Case`；`caseOf` / `caseTagged` /
-`caseWith` 组合 id、tag 与 body；断言用 `Test.Expect`。需要 `Vuna.Compiler.*` 的进程内
+`caseWith` 组合 id、tag 与 body；断言用 `Test.Expect`。需要 `Vunac.*` 的进程内
 路径时 import `Support.CompilerKit`，用 `withPkg` / `evalExpr` / `checkSource` /
 `compileSource`；包 manifest 写 `[test-dependencies] vuna-test = "../test"`（在 seed 内的包
 要先 rotate seed）。

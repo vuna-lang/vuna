@@ -1,5 +1,6 @@
 module Vuna.Target.Wasm.Runtime where
 
+import Base
 import Vuna.Ir.Sym
 -- Vuna.Target.Wasm.Runtime：运行时函数的 WAT 指令实现 + IR 符号表。
 --

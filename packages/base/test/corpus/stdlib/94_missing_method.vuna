@@ -1,3 +1,4 @@
+import Base
 -- stdlib 反例：instance 少实现 class 方法 bind。
 import Base.Class.Monad as Monad
 

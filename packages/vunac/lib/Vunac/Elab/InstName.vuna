@@ -1,0 +1,112 @@
+-- | 实例名派生（class 投影/实例字典的符号名）。
+module Vunac.Elab.InstName where
+
+import Base
+-- Vunac.Elab.InstName：实例名派生（class 投影/实例字典的符号名）。
+-- 与 `Elab.Class` 分工：实例名的派生规则单独成模块，避免 Class 继续膨胀。
+-- 纯函数、无状态；Class 与 Driver 共用 `instanceName`（显示）/ `instanceSymbol`（符号）/ `derivedInstName`。
+import Vunac.Base.Encoding
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vunac.Base.Hash
+import Vunac.Elab.Meta
+import Vunac.Frontend.Canonical.Ast
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+
+-- | 实例定义名：**单类前缀 + 完整 head 名**（`Eq_Int`、`Eq_Base.Bool.Bool`、`Show_Box_a`）。
+-- 没有命名实例（`as name`），不存在覆盖名；按「类名 + 头实参」派生是唯一规则
+-- （同一模块的 `instance Functor Maybe` / `instance Monad Maybe` 名字不同）。
+--
+-- **类部分只取短名一次**；head 部分保留**完整限定名**：库模块里的
+-- data 解析后是 `<模块>.<名字>`（`Base.Data.Bool.Bool`），入口文件里是裸名（`Bool`）。
+-- 这样不同模块的同名 data（base 的 `Base.Data.Bool.Bool` 与用户自己的 `Bool`）不会生成
+-- 同一个 dict 名——否则 `findInstanceClash` 的名字判重会把两个合法 head 误报成
+-- duplicate。同一类内的 head 唯一性仍由 coherence 保证
+-- （`anyInstanceExact` / `anyInstanceOverlap` 按 head 判定）。
+-- | 诊断 / 候选列表用的显示名：类**短名** + head 名。
+export instanceName : String -> Expr -> String
+instanceName cname headExpr = sanitizeInstName "${baseNameOf cname}_${derivedInstName headExpr}"
+
+-- | codegen 的字典符号：类短名 + **完整类名的 16 位十六进制摘要（64 bit）** + head 名。
+--
+-- 摘要让不同模块的同名类也得到不同符号，同时把符号长度控制在 wat / 汇编可读的
+-- 范围内（完整类名直接进符号会让生成行的长度失控）。显示名仍走 `instanceName`。
+export instanceSymbol : String -> Expr -> String
+instanceSymbol cname headExpr =
+  sanitizeInstName "${baseNameOf cname}_${classDigest cname}_${derivedInstName headExpr}"
+
+classDigest : String -> String
+classDigest cname = String.substring 0 16 (digestHex (digestOfString cname))
+
+-- | 实例符号名里的转义：非 `[A-Za-z0-9_]` 字符写成 `$<code>$`。
+--
+-- `$` 不是源码标识符字符，所以编码无歧义：`A.B` → `A$46$B`，源码里的 `A_B` 仍是
+-- `A_B`。实例名不带 `.`（codegen 不会把它误判成模块前缀）；`$` 由各后端按自己的
+-- 标识符规则再渲染（OCaml `_x36_`、wasm `_x36_`、native 汇编允许 `$`）。
+export sanitizeInstName : String -> String
+sanitizeInstName s = strPack (concatMap instNameChar (strUnpack s))
+
+instNameChar : Int -> List Int
+instNameChar c =
+  if isAsciiAlphaNum c || c == 95 then
+    [c]
+  else
+    append (strUnpack "$") (append (strUnpack (strFromInt c)) (strUnpack "$"))
+
+isAsciiAlphaNum : Int -> Bool
+isAsciiAlphaNum c = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)
+
+-- | 实例头的名字后缀（类名本身不计入，类短名已由 `instanceName` 加过一次）：
+-- `Eq Int` → `Int`、`Eq Base.Data.Bool.Bool` → `Base.Data.Bool.Bool`、`Eq (Box a)` → `Box_a`。
+export derivedInstName : Expr -> String
+derivedInstName (EApp fn args sp) = argSuffixTail args
+derivedInstName other = exprNameFor other
+
+-- | 头实参的完整名序列（首项无前导下划线；嵌套应用递归拼）。
+export argSuffixTail : List Expr -> String
+argSuffixTail [] = ""
+argSuffixTail (a :: rest) = exprNameFor a ++ argSuffix rest
+
+-- | 头实参的名字序列（首项带前导下划线 `_`，用于拼接 `Eq_a_b` 形态）。
+export argSuffix : List Expr -> String
+argSuffix [] = ""
+argSuffix (a :: rest) = "_${exprNameFor a}${argSuffix rest}"
+
+-- | 函数类型（命名 Pi 与匿名箭头）的名字：两者定义性相等，必须同名——否则 α-等价的
+-- head（`Int -> String` 与 `(n : Int) -> String`）会拿到两个名字，跨包时无人做
+-- coherence 检查，同一 head 会留下两份实例。
+piName : Expr -> Expr -> String
+piName dom cod = "Pi_${exprNameFor dom}_${exprNameFor cod}"
+
+-- | 类型表达式的完整名：`EVar` 直接用解析后的全名（库模块 = `<模块>.<名字>`，入口 = 裸名；
+-- 不能再取最后一段，否则不同模块的同名 data 会撞名）。
+--
+-- 其余形状给按规范编码定址的 `?<hex>`：`?` 不会出现在标识符里，因此不会与任何合法
+-- head 名相撞；规范编码不含 span，跨进程稳定（名字进 iface 摘要与 codegen 符号）。
+export exprNameFor : Expr -> String
+exprNameFor e =
+  case e of
+    EVar n sp => n
+    EInt n sp => strFromInt n
+    EStr s sp => s
+    EPi _ _ _ dom cod _ => piName dom cod
+    EApp (EVar n nsp) args sp =>
+      if n == "->" then
+        case args of
+          a :: b :: _ => piName a b
+          _ => "?" ++ digestHex (digestOfString (encTop encExpr (e)))
+      else
+        exprNameFor (EVar n nsp) ++ argSuffix args
+    -- 参数化实例名要能区分 `Box a` / `Pair a b`（一律取同一个占位名会让 `Eq_X` 撞名）。
+    EApp fn args sp => exprNameFor fn ++ argSuffix args
+    other@(ELam _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(ELet _ _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(ECase _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(EIf _ _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(EField _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(ERecord _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(ERecUpdate _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(EDo _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(EInterp _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(EFloat _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))

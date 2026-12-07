@@ -1,5 +1,6 @@
 module Vuna.Target.Ocaml.Term where
 
+import Base
 -- IR → OCaml 文本 + DT 运行时前缀。
 --
 -- 本模块**只消费 IR**（`Vuna.Ir`）：擦除判定、表示决策、
@@ -13,9 +14,9 @@ module Vuna.Target.Ocaml.Term where
 -- `IC_FuelExhausted (codegen)`）。
 import Base.Data.Sort as Sort
 import Base.Data.List as List
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.ErrorCatalog
+import Vunac.Base.ErrorCatalog
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
@@ -1806,7 +1807,7 @@ let dtp_log_glob (pat : string) (s : string) =
 let dtp_log_scope_match (pat : string) (scope : string) =
   if String.contains pat '*' || String.contains pat '?' then dtp_log_glob pat scope
   else if String.contains pat '.' then
-    (* 带点的模式按点边界前缀匹配：`Vuna.Compiler` 命中 `Vuna.Compiler.*`，不命中 `Vuna.CompilerBase`。 *)
+    (* 带点的模式按点边界前缀匹配：`Vunac` 命中 `Vunac.*`，不命中 `VunacBase`。 *)
     scope = pat
     || (String.length scope > String.length pat
         && String.sub scope 0 (String.length pat) = pat
@@ -2881,7 +2882,7 @@ genBridgeRef st text =
 -- | 表达式级位置：内层表达式外包 `#line` + `try … with dt_at_reraise`（列由字符串载荷携带，不进 `#line`）。
 genRtLocTerm : GenSt -> Ir -> String -> Int -> Int -> Check (OTerm, GenSt)
 genRtLocTerm st inner file line col =
-  Vuna.Compiler.Base.Check.bind (genIr st inner) (
+  Vunac.Base.Check.bind (genIr st inner) (
       \p =>
         case p of
           (term, st1) =>
@@ -2901,11 +2902,11 @@ genIr st node = genIrNode st node
 -- | 普通应用：把函数与实参分别生成后拼成 `(f a)`。
 genAppNode : GenSt -> Ir -> Ir -> Check (OTerm, GenSt)
 genAppNode st f a =
-  Vuna.Compiler.Base.Check.bind (genIr st f) (
+  Vunac.Base.Check.bind (genIr st f) (
       \p =>
         case p of
           (fTerm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genIr st1 a) (
+            Vunac.Base.Check.bind (genIr st1 a) (
                 \q =>
                   case q of
                     (aTerm, st2) => OkC (OApp fTerm aTerm, st2)
@@ -2918,11 +2919,11 @@ ocamlLitText s = if strAt s 0 == 45 then "(" ++ s ++ ")" else s
 
 genCaseDefault : GenSt -> Ir -> List IrAlt -> Check (OTerm, GenSt)
 genCaseDefault st scrut alts =
-  Vuna.Compiler.Base.Check.bind (genIr st scrut) (
+  Vunac.Base.Check.bind (genIr st scrut) (
       \p =>
         case p of
           (scrutTerm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genArms st1 alts) (
+            Vunac.Base.Check.bind (genArms st1 alts) (
                 \q =>
                   case q of
                     (arms, st2) => OkC (OMatch scrutTerm arms (hasCatchAll alts), st2)
@@ -2945,7 +2946,7 @@ genIrNode st (IrCtor family ctor _ args) =
   if family == irEffTypeName && ctor == irEffMkCtor then
     case args of
       [x] =>
-        Vuna.Compiler.Base.Check.bind (genIr st x) (
+        Vunac.Base.Check.bind (genIr st x) (
             \p =>
               case p of
                 (xTerm, st1) => OkC (ORaw ("(Obj.repr (" ++ renderTerm xTerm ++ "))"), st1)
@@ -2954,7 +2955,7 @@ genIrNode st (IrCtor family ctor _ args) =
   else
     case irSharedRecordFieldsOf family st.gsShared.irSharedRecordFields of
       [] =>
-        Vuna.Compiler.Base.Check.bind (genIrArgs st args) (
+        Vunac.Base.Check.bind (genIrArgs st args) (
             \p =>
               case p of
                 (terms, st1) =>
@@ -2963,7 +2964,7 @@ genIrNode st (IrCtor family ctor _ args) =
                   in OkC (OCtorApp (firstOf r) terms, secondOf r)
           )
       fields =>
-        Vuna.Compiler.Base.Check.bind (genIrArgs st args) (
+        Vunac.Base.Check.bind (genIrArgs st args) (
             \p =>
               case p of
                 (terms, st1) =>
@@ -2972,7 +2973,7 @@ genIrNode st (IrCtor family ctor _ args) =
                     Just q => OkC (ORecordCon (firstOf q), gsDepOfFamily (secondOf q) family)
           )
 genIrNode st (IrProj base family field _) =
-  Vuna.Compiler.Base.Check.bind (genIr st base) (
+  Vunac.Base.Check.bind (genIr st base) (
       \p =>
         case p of
           (baseTerm, st1) =>
@@ -2982,11 +2983,11 @@ genIrNode st (IrProj base family field _) =
             in OkC (OProj baseTerm (recordLabelOf st2 family label), st2)
     )
 genIrNode st (IrRecUpd base family fields _) =
-  Vuna.Compiler.Base.Check.bind (genIr st base) (
+  Vunac.Base.Check.bind (genIr st base) (
       \p =>
         case p of
           (baseTerm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genAssignedFields st1 family fields) (
+            Vunac.Base.Check.bind (genAssignedFields st1 family fields) (
                 \q =>
                   case q of
                     (fields, st2) => OkC (ORecordUpd baseTerm fields, gsDepOfFamily st2 family)
@@ -3004,7 +3005,7 @@ genIrNode st (IrRt (RtC s)) =
 genIrNode st (IrRt (RtM s)) =
   icInternal "OCaml backend received machine symbol `${irRtSymText (RtM s)}`"
 genIrNode st (IrCast cFrom cTo inner) =
-  Vuna.Compiler.Base.Check.bind (genIr st inner) (
+  Vunac.Base.Check.bind (genIr st inner) (
       \p =>
         case p of
           (term, st1) =>
@@ -3019,11 +3020,11 @@ genIrNode st (IrStr s) = OkC (OName (ocamlString s), st)
 genIrNode st (IrBool b) = OkC (OName (boolText b), st)
 genIrNode st (IrFloatLit raw) = OkC (OName (ocamlLitText raw), st)
 genIrNode st (IrLet bs scrut body) =
-  Vuna.Compiler.Base.Check.bind (genIr st scrut) (
+  Vunac.Base.Check.bind (genIr st scrut) (
       \p =>
         case p of
           (scrutTerm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genIr st1 body) (
+            Vunac.Base.Check.bind (genIr st1 body) (
                 \q =>
                   case q of
                     (bodyTerm, st2) =>
@@ -3036,11 +3037,11 @@ genIrNode st (IrLet bs scrut body) =
               )
     )
 genIrNode st (IrLam bs _ body) =
-  Vuna.Compiler.Base.Check.bind (genLamParams st bs) (
+  Vunac.Base.Check.bind (genLamParams st bs) (
       \p =>
         case p of
           (params, st1) =>
-            Vuna.Compiler.Base.Check.bind (genIr st1 body) (
+            Vunac.Base.Check.bind (genIr st1 body) (
                 \q =>
                   case q of
                     (bodyTerm, st2) => OkC (OLam params bodyTerm, st2)
@@ -3055,11 +3056,11 @@ genIrNode st (IrApp _ f a) =
       if nonErasedBinderText b == "" then
         genAppNode st f a
       else
-        Vuna.Compiler.Base.Check.bind (genIr st a) (
+        Vunac.Base.Check.bind (genIr st a) (
             \p =>
               case p of
                 (aTerm, st1) =>
-                  Vuna.Compiler.Base.Check.bind (genIr st1 body) (
+                  Vunac.Base.Check.bind (genIr st1 body) (
                       \q =>
                         case q of
                           (bodyTerm, st2) => OkC (OLet (OPVar (nonErasedBinderText b)) aTerm bodyTerm, st2)
@@ -3067,15 +3068,15 @@ genIrNode st (IrApp _ f a) =
           )
     _ => genAppNode st f a
 genIrNode st (IrIf c th el) =
-  Vuna.Compiler.Base.Check.bind (genIr st c) (
+  Vunac.Base.Check.bind (genIr st c) (
       \p =>
         case p of
           (cTerm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genIr st1 th) (
+            Vunac.Base.Check.bind (genIr st1 th) (
                 \q =>
                   case q of
                     (tTerm, st2) =>
-                      Vuna.Compiler.Base.Check.bind (genIr st2 el) (
+                      Vunac.Base.Check.bind (genIr st2 el) (
                           \r =>
                             case r of
                               (eTerm, st3) => OkC (OIf cTerm tTerm eTerm, st3)
@@ -3088,14 +3089,14 @@ genIrNode st (IrCase _ _ scrut alts) =
       if isEffThunkAlt alt then
         case irAltBindersOf alt of
           [b] =>
-            Vuna.Compiler.Base.Check.bind (genIr st scrut) (
+            Vunac.Base.Check.bind (genIr st scrut) (
                 \p =>
                   case p of
                     (scrutTerm, st1) =>
                       case nonErasedBinderText b of
                         "" => icInternal "Eff case binder must be kept"
                         bName =>
-                          Vuna.Compiler.Base.Check.bind (genIr st1 (irAltBodyOf alt)) (
+                          Vunac.Base.Check.bind (genIr st1 (irAltBodyOf alt)) (
                               \q =>
                                 case q of
                                   (bodyTerm, st2) => OkC (OLet (OPVar bName) (ORaw ("Obj.obj (" ++ renderTerm scrutTerm ++ ")")) bodyTerm, st2)
@@ -3106,11 +3107,11 @@ genIrNode st (IrCase _ _ scrut alts) =
         genCaseDefault st scrut alts
     [] => genCaseDefault st scrut alts
 genIrNode st (IrNatCase scrut fresh zero succ catch) =
-  Vuna.Compiler.Base.Check.bind (genIr st scrut) (
+  Vunac.Base.Check.bind (genIr st scrut) (
       \p =>
         case p of
           (scrutTerm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genNatBranches st1 fresh zero succ catch) (
+            Vunac.Base.Check.bind (genNatBranches st1 fresh zero succ catch) (
                 \q =>
                   case q of
                     (branches, st2) => OkC (OLet (OPVar "dtnat__${strFromInt fresh}") scrutTerm branches, st2)
@@ -3125,7 +3126,7 @@ genIrNode st (IrRtApp name args) =
         [IrStr file, IrInt line, IrInt col, inner] => genRtLocTerm st inner file line col
         _ => icInternal "malformed @ir@at node"
     _ =>
-      Vuna.Compiler.Base.Check.bind (genIrArgs st args) (
+      Vunac.Base.Check.bind (genIrArgs st args) (
           \p =>
             case p of
               (terms, st1) =>
@@ -3134,13 +3135,13 @@ genIrNode st (IrRtApp name args) =
                   Nothing => icInternal "no inline text for builtin `${irRtSymText name}`"
         )
 genIrNode st (IrConcatMany parts) =
-  Vuna.Compiler.Base.Check.bind (genIrArgs st parts) (
+  Vunac.Base.Check.bind (genIrArgs st parts) (
       \p =>
         case p of
           (terms, st1) => OkC (OConcatStr terms, st1)
     )
 genIrNode st (IrEffThunk family ctor unitTy arity prim) =
-  Vuna.Compiler.Base.Check.bind (genIr st prim) (
+  Vunac.Base.Check.bind (genIr st prim) (
       \p =>
         case p of
           (primTerm, st1) =>
@@ -3178,11 +3179,11 @@ takeNames n names =
 genIrArgs : GenSt -> List Ir -> Check (List OTerm, GenSt)
 genIrArgs st [] = OkC ([], st)
 genIrArgs st (ir :: rest) =
-  Vuna.Compiler.Base.Check.bind (genIr st ir) (
+  Vunac.Base.Check.bind (genIr st ir) (
       \p =>
         case p of
           (term, st1) =>
-            Vuna.Compiler.Base.Check.bind (genIrArgs st1 rest) (
+            Vunac.Base.Check.bind (genIrArgs st1 rest) (
                 \q =>
                   case q of
                     (terms, st2) => OkC ((::) term terms, st2)
@@ -3193,11 +3194,11 @@ genIrArgs st (ir :: rest) =
 genAssignedFields : GenSt -> String -> List (String, Ir) -> Check (List (String, OTerm), GenSt)
 genAssignedFields st family [] = OkC ([], st)
 genAssignedFields st family (f :: rest) =
-  Vuna.Compiler.Base.Check.bind (genIr st (secondOf f)) (
+  Vunac.Base.Check.bind (genIr st (secondOf f)) (
       \p =>
         case p of
           (term, st1) =>
-            Vuna.Compiler.Base.Check.bind (genAssignedFields st1 family rest) (
+            Vunac.Base.Check.bind (genAssignedFields st1 family rest) (
                 \q =>
                   case q of
                     (fields, st2) =>
@@ -3241,7 +3242,7 @@ genLamParams st (b :: rest) =
           let
             st1 = gsWithTyDeps st ty
             annotation = Just (irTyText st.gsQual ty)
-          in Vuna.Compiler.Base.Check.bind (genLamParams st1 rest) (
+          in Vunac.Base.Check.bind (genLamParams st1 rest) (
               \p =>
                 case p of
                   (params, st2) => OkC ((irBinderText b, annotation) :: params, st2)
@@ -3252,7 +3253,7 @@ genLamParams st (b :: rest) =
 
 genLamParamsUnannotated : GenSt -> IrBinder -> List IrBinder -> Check (List (String, Maybe String), GenSt)
 genLamParamsUnannotated st b rest =
-  Vuna.Compiler.Base.Check.bind (genLamParams st rest) (
+  Vunac.Base.Check.bind (genLamParams st rest) (
       \p =>
         case p of
           (params, st1) => OkC ((irBinderText b, Nothing) :: params, st1)
@@ -3272,11 +3273,11 @@ hasCatchAll (alt :: rest) =
 genArms : GenSt -> List IrAlt -> Check (List (OPat, OTerm), GenSt)
 genArms st [] = OkC ([], st)
 genArms st (alt :: rest) =
-  Vuna.Compiler.Base.Check.bind (genArm st alt) (
+  Vunac.Base.Check.bind (genArm st alt) (
       \p =>
         case p of
           (arm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genArms st1 rest) (
+            Vunac.Base.Check.bind (genArms st1 rest) (
                 \q =>
                   case q of
                     (arms, st2) => OkC ((::) arm arms, st2)
@@ -3287,7 +3288,7 @@ genArm : GenSt -> IrAlt -> Check ((OPat, OTerm), GenSt)
 genArm st alt =
   let
     envPats = filter (\n => n /= "") (map nonErasedBinderText (irAltBindersOf alt))
-  in Vuna.Compiler.Base.Check.bind (genIr st (irAltBodyOf alt)) (
+  in Vunac.Base.Check.bind (genIr st (irAltBodyOf alt)) (
       \p =>
         case p of
           (bodyTerm, st1) =>
@@ -3327,15 +3328,15 @@ genNatBranches st fresh zero succ catch =
     sc = "dtnat__${strFromInt fresh}"
     predExpr = "(${sc} - 1)"
     impossible = ORaw "(failwith \"DT: impossible branch\")"
-  in Vuna.Compiler.Base.Check.bind (genNatAlt st zero Nothing) (
+  in Vunac.Base.Check.bind (genNatAlt st zero Nothing) (
       \pz =>
         case pz of
           (zeroTerm, st1) =>
-            Vuna.Compiler.Base.Check.bind (genNatAlt st1 succ (Just predExpr)) (
+            Vunac.Base.Check.bind (genNatAlt st1 succ (Just predExpr)) (
                 \ps =>
                   case ps of
                     (succTerm, st2) =>
-                      Vuna.Compiler.Base.Check.bind (genNatAlt st2 catch (Just sc)) (
+                      Vunac.Base.Check.bind (genNatAlt st2 catch (Just sc)) (
                           \pc =>
                             case pc of
                               (catchTerm, st3) =>
@@ -3366,7 +3367,7 @@ termOrImpossible Nothing fallback = fallback
 genNatAlt : GenSt -> Maybe IrAlt -> Maybe String -> Check (Maybe OTerm, GenSt)
 genNatAlt st Nothing bindExpr = OkC (Nothing, st)
 genNatAlt st (Just alt) bindExpr =
-  Vuna.Compiler.Base.Check.bind (genIr st (irAltBodyOf alt)) (
+  Vunac.Base.Check.bind (genIr st (irAltBodyOf alt)) (
       \p =>
         case p of
           (bodyTerm, st1) =>
@@ -3388,11 +3389,11 @@ genNatAlt st (Just alt) bindExpr =
 export genGroups : GenSt -> List IrGroup -> Check (List String, GenSt)
 genGroups st [] = OkC ([], st)
 genGroups st (g :: rest) =
-  Vuna.Compiler.Base.Check.bind (genGroup st g) (
+  Vunac.Base.Check.bind (genGroup st g) (
       \p =>
         case p of
           (text, st1) =>
-            Vuna.Compiler.Base.Check.bind (genGroups st1 rest) (
+            Vunac.Base.Check.bind (genGroups st1 rest) (
                 \q =>
                   case q of
                     (texts, st2) => OkC ((::) text texts, st2)
@@ -3401,7 +3402,7 @@ genGroups st (g :: rest) =
 
 genGroup : GenSt -> IrGroup -> Check (String, GenSt)
 genGroup st group =
-  Vuna.Compiler.Base.Check.bind (genGroupDefs st (irGroupDefs group)) (
+  Vunac.Base.Check.bind (genGroupDefs st (irGroupDefs group)) (
       \p =>
         case p of
           -- 单定义 + extern：`external` 前不能有 `let` 头；指令由 `renderDefOf` 自己写在前面。
@@ -3475,11 +3476,11 @@ lineDirectiveOf st d =
 genGroupDefs : GenSt -> List IrDef -> Check (List (IrDef, ODef), GenSt)
 genGroupDefs st [] = OkC ([], st)
 genGroupDefs st (d :: rest) =
-  Vuna.Compiler.Base.Check.bind (genDef st d) (
+  Vunac.Base.Check.bind (genDef st d) (
       \p =>
         case p of
           (def, st1) =>
-            Vuna.Compiler.Base.Check.bind (genGroupDefs st1 rest) (
+            Vunac.Base.Check.bind (genGroupDefs st1 rest) (
                 \q =>
                   case q of
                     (defs, st2) => OkC ((::) (d, def) defs, st2)
@@ -3496,7 +3497,7 @@ genDef st d =
           ErrC
             (withContext (irDefSpan d) (irDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))
         Just body =>
-          Vuna.Compiler.Base.Check.bind (genIr st body) (
+          Vunac.Base.Check.bind (genIr st body) (
               \p =>
                 case p of
                   (bodyTerm, st1) =>
@@ -3520,7 +3521,7 @@ renderDefOf (ODExternal name ty cName) = "external ${name} : ${ty} = ${ocamlStri
 -- Fatal error 形态）。try 只包 main 这一处，不碰 lambda，尾调不受影响。
 export genEntryHook : GenSt -> IrEntry -> Bool -> Check (String, List String)
 genEntryHook st entry printResult =
-  Vuna.Compiler.Base.Check.bind (genIr st (irEntryShowOf entry)) (
+  Vunac.Base.Check.bind (genIr st (irEntryShowOf entry)) (
       \sp =>
         case sp of
           (showTerm, st1) =>

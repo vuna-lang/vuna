@@ -13,7 +13,7 @@
 -- 未关闭时走 [Vuna.Repl.Edit]（原始模式行编辑、方向键、Ctrl-R、括号粘贴、resize 重绘），
 -- 历史单元的单行 / 多行编码在 [Vuna.Repl.History]。
 --
--- 名字作用域与普通源文件同一套 Loader 语义：Prelude 隐式自动导入（`:imports` 会标为隐式）；
+-- 名字作用域与普通源文件同一套 Loader 语义：`Core` 恒自动导入（`:imports` 会标为隐式）；
 -- `:type` 直接走表达式精化，因此导入模块的类型名（`Maybe` 等）与本地 `data` 名一样可以
 -- 作为项使用，打印出来是它的 kind。`:type` 只给类型并按 token 着色（universe / 全局名 /
 -- 类型变量 / 符号）；`:typeinfo`（别名 `:ti`）把隐式 binder 单独列出，工作区内再附 docstring。
@@ -30,21 +30,22 @@
 -- 失效才重建；源码索引（`stateBrowseIndex`）在会话内复用，跨进程不持久化。
 module Vuna.Repl where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Driver.Dt.SessionCache
-import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Compile.ToolSession
-import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Parser
-import Vuna.Compiler.Loader.Load
-import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Base.Version
+import Vunac.Base.Check
+import Vunac.Driver.Dt.SessionCache
+import Vunac.Driver.Dt.Eval
+import Vunac.Driver.Compile
+import Vunac.Driver.Compile.ToolSession
+import Vunac.Driver.Iface
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vunac.Loader.Load
+import Vunac.Loader.Modules
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Base.Version
 import Vuna.Toolkit.Index
 import Vuna.Toolkit.EffectExec
 import Vuna.Toolkit.Interp
@@ -1978,7 +1979,7 @@ replHelp = """命令：
   :reload           重新读取上次 :load 的文件或重新校验模块
   :browse [MODULE]  显示模块接口；不带参数时列出模块
   :defs             列出当前缓冲的定义与类型
-  :imports          列出当前 import（含隐式自动导入的 Prelude）
+  :imports          列出当前 import（含隐式自动导入的 Core）
   :delete NAME      删除 REPL 内定义（:load 文件来源的定义请改文件后 :reload）
   :set …            +t 打印类型 / +s 打印耗时 / editing / color / prompt
   :history          列出输入历史；:again N 重新执行第 N 条
@@ -1988,7 +1989,7 @@ replHelp = """命令：
   :quit             退出（同 Ctrl-D）
 输入：直接写 vuna 源码；`x = 1 + 1` / `f y = x + y` 会自动推断签名。
       `:{` 开始多行块、`:}` 结束；续行提示 `... `，块内提示 `| `。
-作用域：Prelude 隐式自动导入；导入模块的类型名可作类型层实参（`:type Maybe` 给 kind）。
+作用域：`Core` 恒自动导入；导入模块的类型名可作类型层实参（`:type Maybe` 给 kind）。
 快捷键：←/→ 移动、↑/↓ 历史、Ctrl-R 反向搜索历史、Ctrl-A/E 行首行尾、
         Ctrl-U/K/W 删到行首/行尾/前一单词、Ctrl-L 清屏、Ctrl-C 取消输入、Ctrl-D 退出。
 效果表达式（顶层类型是 Eff [] a）会临时编译并运行；效果的输出直接到终端。
@@ -2412,7 +2413,7 @@ printNames st types b (name :: rest) =
 importNameOf : Import -> String
 importNameOf (Import n _ _ _) = n
 
--- | 内部：Prelude 隐式自动导入的模块名（判定与 Loader 对 REPL 入口的处理一致，只用于展示）；
+-- | 内部：自动导入的模块名（判定与 Loader 对 REPL 入口的处理一致，只用于展示）；
 -- 解析失败时为空。
 implicitImportNames : Member nFs FsOp r => ReplState -> Eff r (List String)
 implicitImportNames st =
@@ -2428,7 +2429,7 @@ implicitImportNames st =
               OkC implicit => map importNameOf implicit
           )
 
--- | `:imports`：列出显式 import 与隐式自动导入的 Prelude；都没有时给提示。
+-- | `:imports`：列出显式 import 与隐式自动导入的 `Core`；都没有时给提示。
 importsStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r => ReplState -> Eff r ReplOutcome
 importsStep st =
   do

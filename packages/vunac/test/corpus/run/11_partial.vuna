@@ -1,0 +1,9 @@
+import Base
+addFn : Int -> Int -> Int
+addFn x y = x + y
+
+inc : Int -> Int
+inc = \x => addFn 1 x
+
+main : Int
+main = inc 41

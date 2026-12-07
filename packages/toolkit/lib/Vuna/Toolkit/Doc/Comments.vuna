@@ -11,9 +11,10 @@
 -- 顶层签名 `DSig` 与同名 `DFun`：doc 写在签名前或首子句前都归到该名字（先出现者优先）。
 module Vuna.Toolkit.Doc.Comments where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Lexer
+import Base
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Lexer
 import Vuna.Toolkit.Doc.Types
 
 -- ---------------------------------------------------------------

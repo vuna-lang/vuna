@@ -5,7 +5,7 @@
 name = "vuna-plugin-web"
 
 [dependencies]
-vuna-compiler-base = "../compiler-base"
+vunac-base = "../compiler-base"
 vuna-base = "../base"
 vuna-plugin-kit = "../plugin-kit"
 vuna-web-cli = "../web-cli"

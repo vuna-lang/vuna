@@ -1,5 +1,6 @@
 module Vuna.Ir.TailMark where
 
+import Base
 -- 尾位置标记 pass。
 --
 -- `IrTail` 只是注解：求值与原节点相同，表示该节点处在函数结果位置。尾位置规则

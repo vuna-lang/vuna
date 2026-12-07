@@ -20,7 +20,8 @@
 -- （提交 / EOF / 取消 / 不可用）都恢复终端状态（含关闭括号粘贴）。
 module Vuna.Repl.Edit where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 import Vuna.Repl.Complete
 import Vuna.Repl.Paste
 import Vuna.Repl.Term

@@ -1,4 +1,4 @@
-import Prelude
+import Base
 
 -- class 方法签名的约束前缀与顶层签名同一渲染。
 class Box f where

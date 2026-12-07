@@ -1,6 +1,0 @@
-import Base.Container.Array as Array
-import Base.Data.List as List
-import Base.Data.Nat as Nat
-
-main : Int
-main = List.foldl (\acc => \x => acc + x) 0 (toList (make (natFromInt 4) 7))

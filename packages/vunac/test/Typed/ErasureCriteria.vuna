@@ -1,0 +1,110 @@
+-- #74：不透明表示 / 擦除 cast 的边界，以及上下文环境的视图选择。
+--
+-- 判据定义都在 `Elab.Meta`，这里锁三件事：
+--   * 类型头判据只有一份（`isTypeHeadOpaqueFor`）：数据族视图由调用方给，Bool / Nat
+--     这类 canonical 无装箱族的过滤在判据内部，Elab 与 Lowering 不再各写一遍；
+--   * `prim_erase`（Elab）与 `IrCast`（Lowering）的插入条件是同一个
+--     `needsRuntimeCastFlag`：擦除位置恒 False，运行时位置按不透明表示判定；
+--   * 上下文的求值环境只有一个入口 `ctxEnv view`：声明侧 / 取用侧显式选择。
+module Typed.ErasureCriteria where
+
+import Base
+import Vunac.Base.Intrinsics
+import Vunac.Core.Term
+import Vunac.Elab.Types
+import Vunac.Elab.Meta
+import Vunac.Lowering.Context
+import Base.Effect.Core
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "erasure-criteria" results
+
+results : List (String, Bool)
+-- 未解元变量是唯一的分叉：表达式侧保守（插 cast），声明侧跟 codegen（可表示）。
+results =
+  [
+    ("head-unknown", isTypeHeadOpaqueFor (\_ => False) "App.Unknown"),
+    ("head-known-family", not (isTypeHeadOpaqueFor (\n => n == "App.Fam") "App.Fam")),
+    ("head-bool-filtered", not (isTypeHeadOpaqueFor (\_ => False) boolTypeName)),
+    ("head-nat-filtered", not (isTypeHeadOpaqueFor (\_ => False) natTypeName)),
+    ("head-primitive", not (isTypeHeadOpaqueFor (\_ => False) intTypeName)),
+    ("cast-erased-opaque", not (needsRuntimeCastFlag Rig0 True)),
+    ("cast-runtime-opaque", needsRuntimeCastFlag RigOmega True),
+    ("cast-runtime-plain", not (needsRuntimeCastFlag Rig1 False)),
+    ("cast-linear-opaque", needsRuntimeCastFlag Rig1 True),
+    ("decl-field-implicit-pi", opaqueDeclFieldOf (\_ => False) implicitPiVal),
+    ("decl-field-plain", not (opaqueDeclFieldOf (\_ => False) (VType levelZero))),
+    ("ctor-unknown-field", ctorFlagsAre [True] (TGlobal "App.Unknown") RigOmega []),
+    ("ctor-bool-field", ctorFlagsAre [False] (TGlobal boolTypeName) RigOmega []),
+    ("ctor-nat-field", ctorFlagsAre [False] (TGlobal natTypeName) RigOmega []),
+    ("ctor-local-family", ctorFlagsAre [False] (TGlobal "Box") RigOmega [boxData]),
+    ("ctor-erased-field", ctorFlagsAre [False] (TGlobal "App.Unknown") Rig0 []),
+    ("scope-representable", not (scopeExpr typeVal) && not (scopeDecl typeVal)),
+    ("scope-opaque-head", scopeExpr unknownVal && scopeDecl unknownVal),
+    ("scope-meta-diverges", scopeExpr (VMeta 0 []) && not (scopeDecl (VMeta 0 []))),
+    ("ctx-env-declared", declaredEnvOk),
+    ("ctx-env-refined", refinedEnvOk)
+  ]
+
+-- ---------------------------------------------------------------
+-- 值构造
+-- ---------------------------------------------------------------
+typeVal : Value
+typeVal = VType levelZero
+
+unknownVal : Value
+unknownVal = VNeutral (NGlobal "App.Unknown" [])
+
+implicitPiVal : Value
+implicitPiVal = VPi "x" True RigOmega typeVal (Closure [] (TType levelZero))
+
+-- ---------------------------------------------------------------
+-- 构造子字段的不透明 flags（Lowering 的 datas 视图）
+-- ---------------------------------------------------------------
+fieldCtor : Term -> Rig -> DtCtor
+fieldCtor fieldTy rig =
+  DtCtor "MkBox" "Box" [("x", rig)] (TPi "x" False rig fieldTy (TGlobal "Box")) Nothing
+
+boxData : DtData
+boxData =
+  DtData "Box" [] [fieldCtor (TGlobal "Box") RigOmega] (TType levelZero) [] False False [] False
+
+ctorFlagsAre : List Bool -> Term -> Rig -> List DtData -> Bool
+ctorFlagsAre expected fieldTy rig datas =
+  case ctorOpaqueFlagsOf datas (fieldCtor fieldTy rig) of
+    flags => flags == expected
+
+-- ---------------------------------------------------------------
+-- valueOpaqueScoped 的表达式 / 声明两个视角（head 判据相同）
+-- ---------------------------------------------------------------
+headOpaque : String -> Bool
+headOpaque name = name == "App.Unknown"
+
+scopeExpr : Value -> Bool
+scopeExpr v = valueOpaqueScoped (\x => x) True (\_ => False) headOpaque 0 [] v
+
+scopeDecl : Value -> Bool
+scopeDecl v = valueOpaqueScoped (\x => x) False (\_ => False) headOpaque 0 [] v
+
+-- ---------------------------------------------------------------
+-- ctxEnv 的视图选择
+-- ---------------------------------------------------------------
+baseCtx : Vunac.Elab.Types.Ctx
+baseCtx = ctxBind "a" (TType levelZero) emptyCtx
+
+refCtx : Vunac.Elab.Types.Ctx
+refCtx = ctxRefine baseCtx [(0, VType (levelOfInt 1))]
+
+declaredEnvOk : Bool
+declaredEnvOk =
+  case ctxEnv CtxEnvDeclared refCtx of
+    [VNeutral (NVar "a" 0 _)] => True
+    _ => False
+
+refinedEnvOk : Bool
+refinedEnvOk =
+  case ctxEnv CtxEnvRefined refCtx of
+    [VType l] => levelEq l (levelOfInt 1)
+    _ => False

@@ -1,0 +1,9 @@
+import Base
+addFn : Int -> Int -> Int
+addFn x y = x + y
+
+double : Int -> Int
+double x = addFn x x
+
+main : Int
+main = double 21

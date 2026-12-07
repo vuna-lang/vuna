@@ -5,14 +5,15 @@
 -- 索引每次调用从源重建，不落盘；没有「刷新索引」命令（详见 `Vuna.Toolkit.Index`）。
 module Vuna.Toolchain.Inspect.Map where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolkit.Index.Render as IndexRender
 import Vuna.Toolchain.Err
 import Vuna.Toolchain.Inspect.Spec as InspectSpec
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Base.Check
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Toolkit.Index
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

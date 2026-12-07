@@ -1,8 +1,0 @@
-module Vuna.Point where
-
-export record Point(..) where
-  x : Int
-  y : Int
-
-export mk : Int -> Int -> Point
-mk a b = Point { x = a, y = b }

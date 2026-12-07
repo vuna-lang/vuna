@@ -28,24 +28,25 @@
 -- 精化；返回值里的「依赖是否完整」标记决定服务器能否把缓存复用给 case split。
 module Vuna.Lsp.Diagnostics where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Driver.Dt.SessionCache
-import Vuna.Compiler.Base.Diagnostic.Dedupe
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Compile.ToolSession
-import Vuna.Compiler.Driver.Dt.Check
-import Vuna.Compiler.Driver.Dt.Repl
-import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Loader.CompilerId
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Parser
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Loader.Modules
+import Base
+import Vunac.Base.Check
+import Vunac.Driver.Dt.SessionCache
+import Vunac.Base.Diagnostic.Dedupe
+import Vunac.Driver.Compile
+import Vunac.Driver.Compile.ToolSession
+import Vunac.Driver.Dt.Check
+import Vunac.Driver.Dt.Repl
+import Vunac.Driver.Iface
+import Vunac.Loader.CompilerId
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.Modules
 import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.FixityCache
-import Vuna.Compiler.Loader.Fixity
-import Vuna.Compiler.Loader.ClosureGraph
-import Vuna.Compiler.Loader.Load as Flatten
+import Vunac.Loader.Fixity
+import Vunac.Loader.ClosureGraph
+import Vunac.Loader.Load as Flatten
 import Vuna.Json
 import Vuna.Lint.Config
 import Vuna.Lint.Diagnostics
@@ -57,8 +58,8 @@ import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 import Obs as Obs
-import Vuna.Compiler.Elab.Driver
-import Vuna.Compiler.Elab.Term
+import Vunac.Elab.Driver
+import Vunac.Elab.Term
 
 -- 诊断
 -- ---------------------------------------------------------------

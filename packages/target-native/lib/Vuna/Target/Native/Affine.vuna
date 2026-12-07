@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Affine where
 
+import Base
 -- 循环仿射累加折叠。
 --
 -- 自递归函数 `f xᵢ = if c then E else f (uᵢ)` 如果 `E` 与每个 `uᵢ` 都是形参上的

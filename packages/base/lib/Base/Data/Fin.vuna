@@ -1,6 +1,6 @@
 module Base.Data.Fin where
 
-export import Vuna.Core (Fin, FZero, FSucc, finToNat)
+export import Core (Fin(..), finToNat)
 import Base.Data.Int
 import Base.Data.Maybe
 import Base.Class.Convert

@@ -1,8 +1,8 @@
 -- | 目录遍历工具（fmt / doc / test / Index 共用）。
 --
--- 遍历骨架在 [Vuna.Compiler.Base.Walk]：`.gitignore` 生效（`result-*` / `.direnv` 等
+-- 遍历骨架在 [Vunac.Base.Walk]：`.gitignore` 生效（`result-*` / `.direnv` 等
 -- 生成物由仓库规则排除），本模块只提供 `skipGenerated` 名单与后缀谓词。
--- 路径拆分（`splitPath` / `baseName`）在 `Vuna.Compiler.Base.Check`，供编译器驱动与工具共用。
+-- 路径拆分（`splitPath` / `baseName`）在 `Vunac.Base.Check`，供编译器驱动与工具共用。
 --
 -- 内建 `fsIsDirectory` 对**不存在的路径**会抛异常（直接终止进程），所以任何来自用户输入的
 -- 路径都必须先用 [Vuna.Toolkit.SourceScan.pathExistsDir] 判存在，不要直接调用 `fsIsDirectory`。
@@ -11,18 +11,19 @@
 -- （`skipGenerated` 等）保持纯函数。
 module Vuna.Toolkit.SourceScan where
 
+import Base
 import Base.Data.String as String
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.SkipDir
-import Vuna.Compiler.Base.Walk
-import Vuna.Compiler.Builtin
+import Vunac.Base.Check
+import Vunac.Base.SkipDir
+import Vunac.Base.Walk
+import Vunac.Builtin
 
 -- | 遍历时按条目名跳过的目录：生成物、本地缓存、工具产物与夹具目录。它们可能包含符号链接或
 -- 超大文件，既不该被格式化，也不该被 doc / test 扫描；`corpus` 下的 `.vuna` 大量是故意
 -- 不合法的源码（解析 / 缩进 / 类型错误用例），格式化器与文档生成器不应扫到。
--- 名单真源在 `Vuna.Compiler.Base.SkipDir`（工具遍历角色）。
+-- 名单真源在 `Vunac.Base.SkipDir`（工具遍历角色）。
 skipGenerated : String -> Bool
 skipGenerated name = skipDirIn SRGenerated name
 
@@ -129,7 +130,7 @@ pathExistsFile path = fsFileExists path
 corpusDirs : List String
 corpusDirs =
   [
-    "packages/compiler/test/corpus",
+    "packages/vunac/test/corpus",
     "packages/base/test/corpus",
     "packages/cli/test/corpus",
     "packages/web-cli/test/corpus"

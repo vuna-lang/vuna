@@ -1,3 +1,4 @@
+import Base
 -- Array 的 Show / Eq 实例（落点 Base.Container.Array；实例体经 toList 复用 List）。
 import Base.Container.Array as Array
 

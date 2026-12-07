@@ -1,0 +1,1389 @@
+module Vunac.Core.Eval where
+
+import Base
+-- NbE 求值与 quote。
+--
+-- 包含：beta 求值（eval/apply*）、delta 展开（force）、prelude 原语归约
+-- （primReduce）、深度正规化（normalize，interp 展示 main 用）、quote（值 → 项）
+-- 以及「已解元变量代入项」（substSolvedMetas*）。
+--
+-- 定义性相等（beta + delta + eta）在 Vunac.Core.Conv；本模块是它的下游依赖。
+-- 依赖 Core.Term 的表示层与纯数据操作。
+import Vunac.Base.Check
+import Base.Container.HashMap as HashMap
+import Vunac.Core.Term
+import Vunac.Core.NatView
+import Vunac.Base.Intrinsics
+import Vunac.Base.CompilerObs
+
+-- ---------------------------------------------------------------
+-- 环境与求值（beta）
+-- ---------------------------------------------------------------
+export lookupEnv : Int -> List Value -> Maybe Value
+lookupEnv i [] = Nothing
+lookupEnv i (v :: rest) = if i <= 0 then Just v else lookupEnv (i - 1) rest
+
+export eval : List Value -> Term -> Value
+eval env t =
+  let
+    _ = obsCountAt 3 "vuna.counter.core.reduce" 1
+  in evalFuel evalFuelMax env t
+
+-- | 求值燃料上限。`eval` 不展开定义（delta 在 `force` 里，另有燃料），是纯结构递归，
+-- 每节点最多消耗几步，所以这个上限只是一道防失控的兜底：按项规模逐次派生一次
+-- `termSize` 得不到更多信息（任何真实项都远小于上限对应的节点数），只在热路径上多一遍遍历。
+evalFuelMax : Int
+evalFuelMax = 1000000
+
+evalFuel : Int -> List Value -> Term -> Value
+evalFuel fuel env t =
+  if fuel <= 0 then
+    VType levelZero
+  else
+    case t of
+      TVar name i _ =>
+        case lookupEnv i env of
+          Just v => v
+          Nothing => VNeutral (NVar name i [])
+      TMeta m => VMeta m []
+      TGlobal g => VNeutral (NGlobal g [])
+      TType l => VType l
+      TPi name implicit rig dom cod => VPi name implicit rig (evalFuel (fuel - 1) env dom) (Closure env cod)
+      TLam name rig _ _ body => VLam name rig (Closure env body)
+      TApp f a _rig _sp => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
+      TCon c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
+      TMk c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
+      -- R4：record 类型应用按 `TGlobal name` 的应用脊求值（与 TApp 链归一）。
+      TRecord name args => VNeutral (NGlobal name (evalArgTermsFuel (fuel - 1) env args))
+      TCase scrut alts => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env scrut) (evalAlts env alts)
+      TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele i fi
+      -- R3：记录更新原语的语义 = 单分支 case。
+      TRecUpd base c tele _idxs body => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env base) [evalAlt env (CaseAlt c (bindersOfPairs tele) body)]
+      TInt n => VInt n
+      TNat n => VNat (natClamp n)
+      TStr s => VStr s
+      -- 字面量文本只在这里解析一次；此后算术 / 比较都在 double 上做。
+      TFloat raw => VFloat (floatOfRaw raw)
+      TBool b => VBool b
+      TIf c th el => evalIfFuel (fuel - 1) (evalFuel (fuel - 1) env c) (Closure env th) (Closure env el)
+
+export evalAlt : List Value -> CaseAlt -> VCaseAlt
+evalAlt env (CaseAlt name binders body) = VCaseAlt name (binderPairs binders) (Closure env body)
+
+export evalAlts : List Value -> List CaseAlt -> List VCaseAlt
+evalAlts env [] = []
+evalAlts env (alt :: rest) = evalAlt env alt :: evalAlts env rest
+
+-- 求值分支体时重新播种自己的预算：`fuel` 只数扫描了多少个分支，
+-- 不能再兼作分支体的求值深度。
+export evalArgTerms : List Value -> List (Term, Rig) -> List Value
+evalArgTerms env args = evalArgTermsFuel (length args + 1) env args
+
+evalArgTermsFuel : Int -> List Value -> List (Term, Rig) -> List Value
+evalArgTermsFuel fuel env args =
+  if fuel <= 0 then
+    []
+  else
+    case args of
+      [] => []
+      (a, rig) :: rest => evalFuel evalFuelMax env a :: evalArgTermsFuel (fuel - 1) env rest
+
+-- 构造子应用的规范值：canonical Nat 的 `Zero` / `Succ` 折成 `VNat`；其它构造子仍是 `VCon`。
+evalConValue : String -> List Value -> Value
+evalConValue c args =
+  if c == natZeroCtor then
+    case args of
+      [] => VNat 0
+      _ => VCon c args
+  else if c == natSuccCtor then
+    case args of
+      [a] =>
+        case a of
+          VNat n => VNat (natSatAdd n 1)
+          _ => VCon c args
+      _ => VCon c args
+  else
+    VCon c args
+
+-- case 求值：命中构造子则把该构造子的实参绑进分支闭包，否则卡住。
+-- 构造子实参按「最近绑定在前」入环境（与 ctxBind 的 de Bruijn 约定一致）。
+export evalCase : Value -> List VCaseAlt -> Value
+evalCase scrut alts = evalCaseFuel (length alts + 1) scrut alts
+
+evalCaseFuel : Int -> Value -> List VCaseAlt -> Value
+evalCaseFuel fuel scrut alts =
+  if fuel <= 0 then
+    VType levelZero
+  else
+    case scrut of
+      VCon c args => applyCaseAltFuel (fuel - 1) c args alts
+      _ =>
+        case natCtorOf (natView scrut) of
+          Just (c, args) => applyCaseAltScrutFuel (fuel - 1) scrut c args alts
+          Nothing => VCase scrut alts
+
+export applyCaseAlt : String -> List Value -> List VCaseAlt -> Value
+applyCaseAlt c args alts = applyCaseAltFuel (length alts + 1) c args alts
+
+applyCaseAltFuel : Int -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltFuel fuel c args alts = applyCaseAltScrutFuel fuel (VCon c args) c args alts
+
+applyCaseAltScrut : Value -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltScrut scrut c args alts = applyCaseAltScrutFuel (length alts + 1) scrut c args alts
+
+-- 保留 scrutinee 原值：Nat canonical 值的兜底 binder 必须绑定 `VNat n`，不能重建成
+-- 非规范的 `VCon Succ [VNat (n-1)]`。
+applyCaseAltScrutFuel : Int -> Value -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltScrutFuel fuel scrut c args alts =
+  if fuel <= 0 then
+    VType levelZero
+  else
+    case alts of
+      [] => VCase scrut []
+      alt :: rest =>
+        if alt.vCaseAltName == c then
+          case alt.vCaseAltClosure of
+            Closure env body => evalFuel evalFuelMax (append (reverse args) env) body
+        else if alt.vCaseAltName == "" then
+          case alt.vCaseAltClosure of
+            -- 兜底分支（源码里写的是变量/通配，精化后名字为空串）。变量兜底带一个 binder，
+            -- 要把 scrutinee 压进环境；通配兜底无 binder。
+            Closure env body => evalFuel evalFuelMax (catchAllEnv alt scrut env) body
+        else
+          applyCaseAltScrutFuel (fuel - 1) scrut c args rest
+
+export catchAllEnv : VCaseAlt -> Value -> List Value -> List Value
+catchAllEnv alt scrut env =
+  case alt.vCaseAltBinders of
+    [] => env
+    _ => scrut :: env
+
+-- | `if` 求值：条件已是 `Bool` 时只求选中分支的 thunk；条件卡住时两支都保持未求值。
+export evalIfFuel : Int -> Value -> Closure -> Closure -> Value
+evalIfFuel fuel (VBool b) th el = evalClosureFuel fuel (if b then th else el)
+evalIfFuel fuel c th el = VIf c th el
+
+-- | 无 binder 的闭包求值（`if` 分支 thunk 的比较 / 展示共用）。
+export evalClosure : Closure -> Value
+evalClosure (Closure env body) = eval env body
+
+-- | 同 `evalClosure`，用调用方给的求值预算。
+evalClosureFuel : Int -> Closure -> Value
+evalClosureFuel fuel (Closure env body) = evalFuel fuel env body
+
+export spineAppend : Neutral -> Value -> Neutral
+spineAppend (NVar name level sp) a = NVar name level (append sp [a])
+spineAppend (NGlobal g sp) a = NGlobal g (append sp [a])
+
+export applyValue : Value -> Value -> Value
+applyValue f a = applyValueFuel 128 f a
+
+applyValueFuel : Int -> Value -> Value -> Value
+applyValueFuel fuel f a =
+  if fuel <= 0 then
+    VType levelZero
+  else
+    case f of
+      VLam name rig (Closure env body) => evalFuel (fuel - 1) (a :: env) body
+      -- 表现层 cast 在求值期是恒等：直接消去，不能留成中性应用——否则
+      -- `(prim_erase h) k` 会累积成两个实参的中性项，OpIdentity 再也归约不到。
+      VNeutral (NGlobal g []) =>
+        if g == primEraseName then
+          a
+        else if g == natSuccCtor then
+          case a of
+            VNat n => VNat (natSatAdd n 1)
+            _ => VNeutral (spineAppend (NGlobal g []) a)
+        else
+          VNeutral (spineAppend (NGlobal g []) a)
+      VNeutral (NGlobal g [x]) => if g == primEraseName then applyValueFuel (fuel - 1) x a else VNeutral (spineAppend (NGlobal g [x]) a)
+      VNeutral n => VNeutral (spineAppend n a)
+      VMeta m sp => VMeta m (append sp [a])
+      VType _ => VApp f a
+      VPi _ _ _ _ _ => VApp f a
+      VApp _ _ => VApp f a
+      VCon c [] =>
+        if c == natSuccCtor then
+          case a of
+            VNat n => VNat (natSatAdd n 1)
+            _ => VApp f a
+        else
+          VApp f a
+      VCon _ _ => VApp f a
+      VCase _ _ => VApp f a
+      VProj _ _ _ _ _ => VApp f a
+      VInt _ => VApp f a
+      VNat _ => VApp f a
+      VStr _ => VApp f a
+      VBool _ => VApp f a
+      VIf _ _ _ => VApp f a
+      VFloat _ => VApp f a
+
+export applyClosure : Closure -> Value -> Value
+applyClosure (Closure env body) v = eval (v :: env) body
+
+export applySpine : Value -> List Value -> Value
+applySpine v [] = v
+applySpine v (a :: rest) = applySpine (applyValue v a) rest
+
+-- ---------------------------------------------------------------
+-- delta 展开：已解元变量 + 有定义的全局（带步数上限，避免递归定义挂死）
+-- ---------------------------------------------------------------
+-- 值共享：delta 展开每次都 `eval [] body`，没有求值缓存——A/B 显示按定义记忆化
+-- 的前置安全检查比命中收益更贵（见 docs/reference/performance.md）。
+export force : HashMap String Term -> Sols -> Int -> Value -> Value
+force defs sols fuel v =
+  if fuel <= 0 then
+    v
+  else
+    case v of
+      VMeta m sp =>
+        case solsLookup m sols of
+          Just t => force defs sols (fuel - 1) (applySpine t sp)
+          Nothing => v
+      VProj base c tele i fi =>
+        let
+          b2 = force defs sols (fuel - 1) base
+        in case b2 of
+          VCon _ args =>
+            case argAt i args of
+              Just a => force defs sols (fuel - 1) a
+              Nothing => VProj b2 c tele i fi
+          _ => VProj b2 c tele i fi
+      VCase scrut alts =>
+        let
+          s2 = force defs sols (fuel - 1) scrut
+        in case s2 of
+          VCon c args =>
+            case alts of
+              [] => VCase s2 []
+              _ => force defs sols (fuel - 1) (applyCaseAlt c args alts)
+          _ =>
+            case natCtorOf (natView s2) of
+              Just (c, args) =>
+                case alts of
+                  [] => VCase s2 []
+                  _ => force defs sols (fuel - 1) (applyCaseAltScrut s2 c args alts)
+              Nothing => VCase s2 alts
+      VApp f a =>
+        let
+          f2 = force defs sols (fuel - 1) f
+        in case f2 of
+          VLam _name _rig clo => force defs sols (fuel - 1) (applyClosure clo a)
+          VMeta m sp => force defs sols (fuel - 1) (VMeta m (append sp [a]))
+          VNeutral n => force defs sols (fuel - 1) (VNeutral (spineAppend n a))
+          VType _ => VApp f2 a
+          VPi _ _ _ _ _ => VApp f2 a
+          VApp _ _ => VApp f2 a
+          VCon c [] =>
+            if c == natSuccCtor then
+              case a of
+                VNat n => force defs sols (fuel - 1) (VNat (natSatAdd n 1))
+                _ => VApp f2 a
+            else
+              VApp f2 a
+          VCon _ _ => VApp f2 a
+          VCase _ _ => VApp f2 a
+          VProj _ _ _ _ _ => VApp f2 a
+          VInt _ => VApp f2 a
+          VNat _ => VApp f2 a
+          VStr _ => VApp f2 a
+          VBool _ => VApp f2 a
+          VIf _ _ _ => VApp f2 a
+          VFloat _ => VApp f2 a
+      VNeutral n =>
+        case n of
+          NGlobal g sp =>
+            case defLookup g defs of
+              Just body =>
+                let
+                  _ = obsCountAt 3 "vuna.counter.core.delta" 1
+                in force defs sols (fuel - 1) (applySpine (eval [] body) sp)
+              Nothing =>
+                case primReduce defs sols (fuel - 1) g sp of
+                  Just v2 => force defs sols (fuel - 1) v2
+                  Nothing => v
+          _ => v
+      VType _ => v
+      VPi _ _ _ _ _ => v
+      VLam _ _ _ => v
+      VCon _ _ => v
+      VInt _ => v
+      VNat _ => v
+      VStr _ => v
+      VBool _ => v
+      VIf _ _ _ => v
+      VFloat _ => v
+
+-- ---------------------------------------------------------------
+export asInt : Value -> Maybe Int
+asInt (VInt n) = Just n
+asInt _ = Nothing
+
+-- 闭合 Nat 值是 `VNat`（`Zero` / `Succ` 是构造子视图）；Nat 原语在整数上计算并回到
+-- `VNat`，因此与 codegen 的 OCaml int 语义一致。
+natMax : Int
+natMax = 4611686018427387903
+
+natClamp : Int -> Int
+natClamp n = if n <= 0 then 0 else if n >= natMax then natMax else n
+
+natSatAdd : Int -> Int -> Int
+natSatAdd a b = if a > natMax - b then natMax else a + b
+
+natSatMul : Int -> Int -> Int
+natSatMul a b = if a <= 0 || b <= 0 then 0 else if a > natMax / b then natMax else a * b
+
+natTruncSub : Int -> Int -> Int
+natTruncSub a b = if a <= b then 0 else a - b
+
+export natValue : Int -> Value
+natValue n = VNat (natClamp n)
+
+export natValueMaybe : Int -> Maybe Value
+natValueMaybe n = Just (VNat (natClamp n))
+
+export natValueToInt : Value -> Maybe Int
+natValueToInt (VInt n) = Just n
+natValueToInt (VNat n) = Just n
+natValueToInt (VCon c args) = natCtorInt c args
+natValueToInt (VNeutral n) =
+  case n of
+    NGlobal c sp => natCtorInt c sp
+    NVar _ _ _ => Nothing
+natValueToInt (VApp f a) = natApplyInt f a
+natValueToInt _ = Nothing
+
+natApplyInt : Value -> Value -> Maybe Int
+natApplyInt (VCon c []) a = if c == natSuccCtor then natSuccInt a else Nothing
+natApplyInt (VNeutral (NGlobal c [])) a = if c == natSuccCtor then natSuccInt a else Nothing
+natApplyInt _ _ = Nothing
+
+natSuccInt : Value -> Maybe Int
+natSuccInt a =
+  case natValueToInt a of
+    Just n => Just (natSatAdd n 1)
+    Nothing => Nothing
+
+natCtorInt : String -> List Value -> Maybe Int
+natCtorInt c args =
+  if c == natZeroCtor then
+    case args of
+      [] => Just 0
+      _ => Nothing
+  else if c == natSuccCtor then
+    case args of
+      [arg] =>
+        case natValueToInt arg of
+          Just n => Just (natSatAdd n 1)
+          Nothing => Nothing
+      _ => Nothing
+  else
+    Nothing
+
+export asNat : Value -> Maybe Int
+asNat v = natValueToInt v
+
+-- ---------------------------------------------------------------
+-- `VFloat` 的载荷就是宿主 `Float`（IEEE-754 double）：算术与比较直接作用在 double 上，
+-- 与编译产物逐位一致。展示 / quote 才落成文本（`showFloatOf`：宿主 `string_of_float`
+-- 的 12 位规范文本，与产物的 `floatRender` 同格式），所以文本只影响输出，不回灌进值。
+--
+-- 唯一的文本 → double 入口是源码字面量（含 `quote` 出来的文本）：接受
+-- `[-]digits[.digits][e±NN]`、`nan`、`inf` / `infinity`。
+-- 尾数在 `Int` 上精确累加（最多 18 位有效数字），10 的幂按 ≤18 位一段乘除
+-- （`10^18` 在 double 里精确），所以这类文本的解析结果与宿主 `float_of_string` 同量级。
+-- | 浮点字面量文本 → 宿主 `Float`。
+floatOfRaw : String -> Float
+floatOfRaw raw =
+  case strUnpack raw of
+    45 :: rest => (0.0 - 1.0) * floatMagOfChars rest
+    43 :: rest => floatMagOfChars rest
+    cs => floatMagOfChars cs
+
+-- | 已剥掉正负号后的十进制量值（`nan` / `infinity` / `inf` 原样映射）。
+floatMagOfChars : List Int -> Float
+floatMagOfChars cs =
+  if charsAre cs [110, 97, 110] then
+    0.0 / 0.0
+  else if charsAre cs [105, 110, 102, 105, 110, 105, 116, 121] then
+    1.0 / 0.0
+  else if charsAre cs [105, 110, 102] then
+    1.0 / 0.0
+  else
+    let
+      p = floatSplitExp cs
+      q = floatMantissaOf (firstOf p)
+      k = secondOf p - secondOf q
+    in scaleFloatPow10 k (floatFromInt (firstOf q))
+
+-- | `e` / `E` 之前是尾数，之后是十进制指数（可带符号）。
+floatSplitExp : List Int -> (List Int, Int)
+floatSplitExp cs = floatSplitExpGo cs []
+
+floatSplitExpGo : List Int -> List Int -> (List Int, Int)
+floatSplitExpGo [] acc = (reverse acc, 0)
+floatSplitExpGo (c :: rest) acc =
+  if c == 101 || c == 69 then (reverse acc, expOfChars rest) else floatSplitExpGo rest (c :: acc)
+
+expOfChars : List Int -> Int
+expOfChars (45 :: rest) = 0 - digitsOfChars rest 0
+expOfChars (43 :: rest) = digitsOfChars rest 0
+expOfChars cs = digitsOfChars cs 0
+
+-- | 尾数 →（数字值，小数位数）：`1.25` 给 `(125, 2)`；非数字字符忽略。
+-- 只累计前 18 位有效数字（`10^18` 仍在 Int 内，不会溢出）；被丢弃的尾部数字
+-- 按位补偿到小数位数上（丢 1 位等价于多乘 10），所以量级不变、精度落在 double 内。
+floatMantissaOf : List Int -> (Int, Int)
+floatMantissaOf cs = floatMantissaGo cs True 0 0 0 False 0
+
+floatMantissaGo : List Int -> Bool -> Int -> Int -> Int -> Bool -> Int -> (Int, Int)
+floatMantissaGo [] _ m f _ _ dropped = (m, f - dropped)
+floatMantissaGo (c :: rest) beforeDot m f sig seen dropped =
+  if c == 46 then
+    floatMantissaGo rest False m f sig seen dropped
+  else if c >= 48 && c <= 57 then
+    if not seen && c == 48 then
+      if beforeDot then
+        floatMantissaGo rest True m f sig False dropped
+      else
+        floatMantissaGo rest False m (f + 1) sig False dropped
+    else if sig < 18 then
+      if beforeDot then
+        floatMantissaGo rest True (m * 10 + (c - 48)) f (sig + 1) True dropped
+      else
+        floatMantissaGo rest False (m * 10 + (c - 48)) (f + 1) (sig + 1) True dropped
+    else if beforeDot then
+      floatMantissaGo rest True m f sig True (dropped + 1)
+    else
+      floatMantissaGo rest False m (f + 1) sig True (dropped + 1)
+  else
+    floatMantissaGo rest beforeDot m f sig seen dropped
+
+-- | 10^n（`n` 为负时由调用方改成除法）。按 18 位一段乘，乘数始终在 double 精度内；
+-- 部分积 ≤ 10^n，所以 `n <= 308` 不会假性溢出（更大的 `n` 本来就该得到 `inf`）。
+pow10Float : Int -> Float
+pow10Float n =
+  if n <= 0 then
+    1.0
+  else if n <= 18 then floatFromInt (pow10Of n) else floatFromInt (pow10Of 18) * pow10Float (n - 18)
+
+scaleFloatPow10 : Int -> Float -> Float
+scaleFloatPow10 k x =
+  if k == 0 then x else if k > 0 then x * pow10Float k else x / pow10Float (0 - k)
+
+charsAre : List Int -> List Int -> Bool
+charsAre [] [] = True
+charsAre (a :: arest) (b :: brest) = if a == b then charsAre arest brest else False
+charsAre _ _ = False
+
+digitsOfChars : List Int -> Int -> Int
+digitsOfChars [] acc = acc
+digitsOfChars (c :: rest) acc =
+  if c >= 48 && c <= 57 then digitsOfChars rest (acc * 10 + (c - 48)) else digitsOfChars rest acc
+
+-- | 10^n（n 超过 18 位时按饱和处理：这种字面量远超 double 有效精度，交给规范化把
+-- 值拍成 infinity/大数，语义仍与编译产物一致）。
+pow10Of : Int -> Int
+pow10Of n = if n <= 0 then 1 else if n > 18 then 1000000000000000000 else pow10Of (n - 1) * 10
+
+-- | 展示文本：宿主 `string_of_float`（`%.12g`），与编译产物的 `Base.Data.Float.floatRender`
+-- 同一格式。只用于展示 / quote，不参与值的表示。
+export showFloatOf : Float -> String
+showFloatOf x = strFromFloat x
+
+export asFloat : Value -> Maybe Float
+asFloat (VFloat x) = Just x
+asFloat _ = Nothing
+
+floatPrim1 : List Value -> (Float -> Float) -> Maybe Value
+floatPrim1 [a] f =
+  case asFloat a of
+    Just x => Just (VFloat (f x))
+    Nothing => Nothing
+floatPrim1 _ = Nothing
+
+floatPrim2 : List Value -> (Float -> Float -> Float) -> Maybe Value
+floatPrim2 [a, b] f =
+  case asFloat a of
+    Just x =>
+      case asFloat b of
+        Just y => Just (VFloat (f x y))
+        Nothing => Nothing
+    Nothing => Nothing
+floatPrim2 _ = Nothing
+
+floatBool2 : List Value -> (Float -> Float -> Bool) -> Maybe Value
+floatBool2 [a, b] f =
+  case asFloat a of
+    Just x =>
+      case asFloat b of
+        Just y => Just (VBool (f x y))
+        Nothing => Nothing
+    Nothing => Nothing
+floatBool2 _ = Nothing
+
+export asStr : Value -> Maybe String
+asStr (VStr s) = Just s
+asStr _ = Nothing
+
+export asBool : Value -> Maybe Bool
+asBool (VBool b) = Just b
+asBool _ = Nothing
+
+export intPrim2 : List Value -> (Int -> Int -> Value) -> Maybe Value
+intPrim2 [a, b] f =
+  case asInt a of
+    Just x =>
+      case asInt b of
+        Just y => Just (f x y)
+        Nothing => Nothing
+    Nothing => Nothing
+intPrim2 sp f = Nothing
+
+-- 除法在除数为 0 时**不归约**。核心求值器表达不了运行时异常（编译产物由 OCaml
+-- 抛 `Division_by_zero`），静默返回 0 会与产物/三路对照不一致；不归约让 `main` 报
+-- "does not reduce to a value"，把差异限制在「核心求值器不能表达异常」这条已知边界里。
+export intPrim2Div : List Value -> Maybe Value
+intPrim2Div [a, b] =
+  case asInt a of
+    Just x =>
+      case asInt b of
+        Just y => if y == 0 then Nothing else Just (VInt (x / y))
+        Nothing => Nothing
+    Nothing => Nothing
+intPrim2Div sp = Nothing
+
+export boolPrim2 : List Value -> (Bool -> Bool -> Value) -> Maybe Value
+boolPrim2 [a, b] f =
+  case asBool a of
+    Just x =>
+      case asBool b of
+        Just y => Just (f x y)
+        Nothing => Nothing
+    Nothing => Nothing
+boolPrim2 sp f = Nothing
+
+-- 零参 prelude 常量：True/False 在 globals 里是 TGlobal，需要在求值时归约成 VBool。
+export primConst : List Value -> Value -> Maybe Value
+primConst [] v = Just v
+primConst sp v = Nothing
+
+export strPrim2 : List Value -> (String -> String -> Value) -> Maybe Value
+strPrim2 [a, b] f =
+  case asStr a of
+    Just x =>
+      case asStr b of
+        Just y => Just (f x y)
+        Nothing => Nothing
+    Nothing => Nothing
+strPrim2 sp f = Nothing
+
+export intPrim1 : List Value -> (Int -> Value) -> Maybe Value
+intPrim1 [a] f =
+  case asInt a of
+    Just x => Just (f x)
+    Nothing => Nothing
+intPrim1 sp f = Nothing
+
+natPrim1 : List Value -> (Int -> Maybe Value) -> Maybe Value
+natPrim1 [a] f =
+  case asNat a of
+    Just x => f x
+    Nothing => Nothing
+natPrim1 sp f = Nothing
+
+natPrim2 : List Value -> (Int -> Int -> Maybe Value) -> Maybe Value
+natPrim2 [a, b] f =
+  case asNat a of
+    Just x =>
+      case asNat b of
+        Just y => f x y
+        Nothing => Nothing
+    Nothing => Nothing
+natPrim2 sp f = Nothing
+
+natPrim2Div : List Value -> Maybe Value
+natPrim2Div [a, b] =
+  case asNat a of
+    Just x =>
+      case asNat b of
+        Just y => if y <= 0 then Nothing else natValueMaybe (x / y)
+        Nothing => Nothing
+    Nothing => Nothing
+natPrim2Div sp = Nothing
+
+export strPrim1 : List Value -> (String -> Value) -> Maybe Value
+strPrim1 [a] f =
+  case asStr a of
+    Just x => Just (f x)
+    Nothing => Nothing
+strPrim1 sp f = Nothing
+
+-- 字符串相等（`==` 的跨类型特化用）。
+export strEq : String -> String -> Bool
+strEq a b = a == b
+
+export genericCmp : Value -> Value -> Maybe Int
+genericCmp (VInt x) b =
+  case b of
+    VInt y => Just (cmpInt x y)
+    _ => Nothing
+genericCmp (VStr x) b =
+  case b of
+    VStr y => Just (if x == y then 0 else if x < y then 0 - 1 else 1)
+    _ => Nothing
+genericCmp (VBool x) b =
+  case b of
+    VBool y => Just (if x == y then 0 else if x then 1 else 0 - 1)
+    _ => Nothing
+genericCmp (VNat x) b =
+  case b of
+    VNat y => Just (cmpInt x y)
+    _ => Nothing
+genericCmp _ b = Nothing
+
+export cmpInt : Int -> Int -> Int
+cmpInt a b = if a == b then 0 else if a < b then 0 - 1 else 1
+
+export genericPrim2 : List Value -> (Int -> Bool) -> Maybe Value
+genericPrim2 [a, b] pred =
+  case genericCmp a b of
+    Just o => Just (VBool (pred o))
+    Nothing => Nothing
+genericPrim2 sp pred = Nothing
+
+export strPrim3 : List Value -> (String -> String -> String -> Value) -> Maybe Value
+strPrim3 [a, b, c] f =
+  case asStr a of
+    Just x =>
+      case asStr b of
+        Just y =>
+          case asStr c of
+            Just z => Just (f x y z)
+            Nothing => Nothing
+        Nothing => Nothing
+    Nothing => Nothing
+strPrim3 sp f = Nothing
+
+-- 内建归约：唯一真源是 `Vunac.Base.Intrinsics` 的名字表 + 归约标签。
+-- 表查找是 O(1) 哈希（不再需要首字符预筛）。
+-- 行删除：`Base.Effect.Core.rowRem` 是公理；这里按标签的类型值做结构相等
+-- 判断后再移除。类型族里重复变量（`rowRem e (Cons e r)`）不会强制相等，不能用于此。
+export valueEqFuel : Int -> Value -> Value -> Maybe Bool
+valueEqFuel fuel a b =
+  if fuel <= 0 then
+    Nothing
+  else
+    case a of
+      VType la =>
+        case b of
+          VType lb => Just (levelEq la lb)
+          _ => Just False
+      VInt x =>
+        case b of
+          VInt y => Just (x == y)
+          _ => Just False
+      VNat x =>
+        case b of
+          VNat y => Just (x == y)
+          _ => Just False
+      VStr x =>
+        case b of
+          VStr y => Just (strEq x y)
+          _ => Just False
+      VFloat x =>
+        case b of
+          VFloat y => Just (x == y)
+          _ => Just False
+      VBool x =>
+        case b of
+          VBool y => Just (x == y)
+          _ => Just False
+      VCon ca aa =>
+        case b of
+          VCon cb bb => if ca == cb then valueListEqFuel (fuel - 1) aa bb else Just False
+          _ => Just False
+      VNeutral na =>
+        case b of
+          VNeutral nb => neutralEqFuel (fuel - 1) na nb
+          _ => Just False
+      VPi _ _ _ _ _ => Nothing
+      VLam _ _ _ => Nothing
+      VMeta _ _ => Nothing
+      VApp _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VIf _ _ _ => Nothing
+
+neutralEqFuel : Int -> Neutral -> Neutral -> Maybe Bool
+neutralEqFuel fuel (NGlobal ga spa) nb =
+  case nb of
+    NGlobal gb spb => if ga == gb then valueListEqFuel (fuel - 1) spa spb else Just False
+    _ => Just False
+neutralEqFuel fuel (NVar na0 la spa) nb =
+  case nb of
+    NVar nb0 lb spb =>
+      if na0 == nb0 && la == lb then valueListEqFuel (fuel - 1) spa spb else Just False
+    _ => Just False
+
+valueListEqFuel : Int -> List Value -> List Value -> Maybe Bool
+valueListEqFuel fuel [] [] = Just True
+valueListEqFuel fuel (a :: arest) (b :: brest) =
+  case valueEqFuel fuel a b of
+    Just True => valueListEqFuel fuel arest brest
+    Just False => Just False
+    Nothing => Nothing
+valueListEqFuel fuel _ _ = Just False
+
+-- 已解 meta 在值里仍以 `VMeta` 节点出现（解表不改写已经构造好的值），而 `valueEqFuel`
+-- 不做 force，于是 `rowRem` 的 name/label 参数里只要留过 meta 就永远比较不出相等
+-- （`handle` 语法：名字/标签由 Member 在调用点解出，但结果行里的 value 仍是同一节点）。
+-- 比较前把名字 force 一次、把标签（中性 spine 的一层实参）各 force 一次：已解 meta 变
+-- 具体值，未解 meta 原样保留（随后照常卡住）。
+-- | 把标签值中性 spine 的一层实参 force 一次（已解 meta 变具体值，未解原样）。
+export forceLabelArgs : HashMap String Term -> Sols -> Int -> Value -> Value
+forceLabelArgs defs sols fuel v =
+  case force defs sols fuel v of
+    VNeutral (NGlobal g sp) => VNeutral (NGlobal g (map (\a => force defs sols fuel a) sp))
+    VNeutral (NVar name lvl sp) => VNeutral (NVar name lvl (map (\a => force defs sols fuel a) sp))
+    other => other
+
+-- | 标签值是不是宿主标记（`HostOp`，含 `Named n HostOp`）。按值形状判断，不做 delta
+-- 展开：行条目来自源码里的类型表达式（`Named n Op` / `HostOp` / 行变量），没有别名层。
+isHostLabel : Value -> Bool
+isHostLabel (VNeutral (NGlobal g [])) = g == effHostOpName
+isHostLabel (VNeutral (NGlobal g (n :: inner :: _))) = g == effNamedName && isHostLabel inner
+isHostLabel _ = False
+
+-- 行删除：`rowRem label r` 按标签值结构相等删除条目。
+-- 宿主标记 `HostOp` 例外：不归约，源码层没有移除路径（只有 entry 的 `runMain` 关闭它）。
+rowRemReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
+rowRemReduce defs sols fuel e r =
+  if fuel <= 0 then
+    Nothing
+  else if isHostLabel e then
+    Nothing
+  else
+    case force defs sols (fuel - 1) r of
+      VCon consName (h :: t :: _) =>
+        if consName == effRowConsCtor then
+          case valueEqFuel (fuel - 1) e h of
+            Just True => Just t
+            Just False =>
+              case rowRemReduce defs sols (fuel - 1) e t of
+                Just t2 => Just (VCon consName [h, t2])
+                Nothing => Nothing
+            Nothing => Nothing
+        else
+          Nothing
+      VCon nilName _ => if nilName == effRowNilCtor then Just (VCon effRowNilCtor []) else Nothing
+      _ => Nothing
+
+-- 行拼接：`rowAppend r t` 是公理，编译器归约：
+--   rowAppend Nil t = t；rowAppend r Nil = r；rowAppend (label :: tail) t = label :: rowAppend tail t。
+-- 右单位让 `joinEff (handleXHost …)`（answer 行为 Nil 的 handler）保持原签名。
+appendReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
+appendReduce defs sols fuel a b =
+  if fuel <= 0 then
+    Nothing
+  else
+    case force defs sols (fuel - 1) a of
+      VCon aca aa =>
+        if aca == effRowNilCtor then
+          Just (force defs sols (fuel - 1) b)
+        else if aca == effRowConsCtor then
+          case aa of
+            label :: t :: _ =>
+              case force defs sols (fuel - 1) b of
+                VCon bcb _ =>
+                  if bcb == effRowNilCtor then
+                    Just (VCon aca [label, t])
+                  else
+                    case appendReduce defs sols (fuel - 1) t b of
+                      Just t2 => Just (VCon aca [label, t2])
+                      Nothing => Nothing
+                _ => Nothing
+            _ => Nothing
+        else
+          Nothing
+      _ => Nothing
+
+export primReduce : HashMap String Term -> Sols -> Int -> String -> List Value -> Maybe Value
+primReduce defs sols fuel g sp =
+  if fuel <= 0 then
+    Nothing
+  else if g == effRowRemName then
+    case sp of
+      e :: r :: _ => rowRemReduce defs sols (fuel - 1) e r
+      _ => Nothing
+  else if g == effRowAppendName then
+    case sp of
+      a :: b :: _ => appendReduce defs sols (fuel - 1) a b
+      _ => Nothing
+  else if g == discardLinFunName then
+    let
+      -- 隐藏 helper：`{a} {b} -> (1 k : LinFun a b) -> Unit`。两个类型实参擦除后
+      -- 运行时脊长 3（带隐式）或 1（编译器直接构造）；只在完整应用时归约。
+      n = length sp
+    in if n == 1 || n == 3 then Just (VCon unitCtorName []) else Nothing
+  else
+    case findIntrinsic g of
+      Just i =>
+        case i.intrinsicOp of
+          OpAdd => intPrim2 sp (\a, b => VInt (a + b))
+          OpSub => intPrim2 sp (\a, b => VInt (a - b))
+          OpMul => intPrim2 sp (\a, b => VInt (a * b))
+          OpDiv => intPrim2Div sp
+          OpEqInt => intPrim2 sp (\a, b => VBool (a == b))
+          OpNeqInt => intPrim2 sp (\a, b => VBool (not (a == b)))
+          OpLtInt => intPrim2 sp (\a, b => VBool (a < b))
+          OpLeInt => intPrim2 sp (\a, b => VBool (a <= b))
+          OpGtInt => intPrim2 sp (\a, b => VBool (a > b))
+          OpGeInt => intPrim2 sp (\a, b => VBool (a >= b))
+          OpEqStr => strPrim2 sp (\a, b => VBool (strEq a b))
+          OpNeqStr => strPrim2 sp (\a, b => VBool (not (strEq a b)))
+          OpLtValue => genericPrim2 sp (\o => o < 0)
+          OpLeValue => genericPrim2 sp (\o => o <= 0)
+          OpGtValue => genericPrim2 sp (\o => o > 0)
+          OpGeValue => genericPrim2 sp (\o => o >= 0)
+          OpConcat => strPrim2 sp (\a, b => VStr (a ++ b))
+          OpAnd => boolPrim2 sp (\a, b => VBool (a && b))
+          OpOr => boolPrim2 sp (\a, b => VBool (a || b))
+          OpStrFromInt => intPrim1 sp (\n => VStr (strFromInt n))
+          OpStrLength => strPrim1 sp (\s => VInt (strLength s))
+          OpStrHash => strPrim1 sp (\s => VInt (strHashOf s))
+          OpStrDispatchId => strPrim1 sp (\s => VInt (dispatchIdOf s))
+          OpStrAt => atPrim sp
+          OpStrSubstring => substringPrim sp
+          OpStrShow => strPrim1 sp (\s => VStr (showCoreString s))
+          -- Nat 原语：与 runtime bi_nat* 同一套饱和/截断/除零语义。
+          OpNatAdd => natPrim2 sp (\a, b => natValueMaybe (natSatAdd a b))
+          OpNatSub => natPrim2 sp (\a, b => natValueMaybe (natTruncSub a b))
+          OpNatMul => natPrim2 sp (\a, b => natValueMaybe (natSatMul a b))
+          OpNatDiv => natPrim2Div sp
+          OpNatToInt => natPrim1 sp (\n => Just (VInt n))
+          OpNatFromInt =>
+            case sp of
+              [VInt n] => natValueMaybe n
+              _ => Nothing
+          -- 浮点原语（IEEE-754 double，与编译产物的 OCaml 运算符/比较同语义）。
+          OpAddF => floatPrim2 sp (\a, b => a + b)
+          OpSubF => floatPrim2 sp (\a, b => a - b)
+          OpMulF => floatPrim2 sp (\a, b => a * b)
+          OpDivF => floatPrim2 sp (\a, b => a / b)
+          OpEqF => floatBool2 sp (\a, b => a == b)
+          OpNeqF => floatBool2 sp (\a, b => a /= b)
+          OpLtF => floatBool2 sp (\a, b => a < b)
+          OpLeF => floatBool2 sp (\a, b => a <= b)
+          OpGtF => floatBool2 sp (\a, b => a > b)
+          OpGeF => floatBool2 sp (\a, b => a >= b)
+          OpFloatAbs => floatPrim1 sp floatAbs
+          OpFloatSqrt => floatPrim1 sp floatSqrt
+          OpStrFromFloat =>
+            case sp of
+              [VFloat x] => Just (VStr (showFloatOf x))
+              _ => Nothing
+          OpFloatFromInt => intPrim1 sp (\n => VFloat (floatFromInt n))
+          OpIntFromFloat =>
+            case sp of
+              [VFloat x] => Just (VInt (intFromFloat x))
+              _ => Nothing
+          -- interp 边界（显式分类，见 docs/reference/primitives.md）：List 桥接依赖 base 的
+          -- `Base.Data.List.List` 构造子表示，核心求值器无法安全构造；除零/运行期失败同理。
+          OpStrUnpack => Nothing
+          OpStrPack => Nothing
+          OpStrConcatMany => Nothing
+          OpStrSubstTemplate => Nothing
+          -- 表现层 cast：`prim_erase x` 的定义性相等就是 `x`（单实参 identity）。
+          OpIdentity =>
+            case sp of
+              [v] => Just v
+              _ => Nothing
+          -- 位运算：与 codegen runtime 的 `bi_bit*` 同语义（63-bit 补码；移位越界 = 0）。
+          -- 归约委托给同名原语：编译器自身运行时执行 `bi_bitShl` 等，语义只有一份。
+          OpBitAnd => intPrim2 sp (\a, b => VInt (bitAnd a b))
+          OpBitOr => intPrim2 sp (\a, b => VInt (bitOr a b))
+          OpBitXor => intPrim2 sp (\a, b => VInt (bitXor a b))
+          OpBitNot => intPrim1 sp (\a => VInt (bitNot a))
+          OpBitShl => intPrim2 sp (\a, n => VInt (bitShl a n))
+          OpBitShr => intPrim2 sp (\a, n => VInt (bitShr a n))
+          -- 文本日志隐藏原语：interp 不执行输出，按“关闭/空发射”归约，保持纯与静默。
+          OpNone =>
+            case obsReduce g sp of
+              Just v => Just v
+              Nothing => if g == logOnIntrinsicName then Just (VBool False) else if g == logEmitIntrinsicName then Just (VInt 0) else Nothing
+      Nothing => Nothing
+
+-- 可观测性原语在核心求值里的归约（永远静默：不写文件、不读时钟、不采样）。
+--
+-- `span` / `spanLab` 是高阶原语：把 thunk 应用到 0（关闭语义），保持「纯 + 不求值副作用」形态。
+obsReduce : String -> List Value -> Maybe Value
+obsReduce g sp =
+  if g == obsLevelIntrinsicName then
+    Just (VInt 0)
+  else if g == obsCounterIntrinsicName then
+    Just (VInt 0)
+  else if g == obsMarkIntrinsicName then
+    Just (VInt 0)
+  else if g == obsSpanBeginIntrinsicName then
+    Just (VInt 0)
+  else if g == obsSpanEndIntrinsicName then
+    Just (VInt 0)
+  else if g == obsSampleStartIntrinsicName then
+    Just (VInt 0)
+  else if g == obsSampleStopIntrinsicName then
+    Just (VInt 0)
+  else if g == obsSpanIntrinsicName then
+    case sp of
+      _ :: _ :: k :: _ => Just (applyValue k (VInt 0))
+      _ => Just (VInt 0)
+  else if g == obsSpanLabIntrinsicName then
+    case sp of
+      _ :: _ :: _ :: k :: _ => Just (applyValue k (VInt 0))
+      _ => Just (VInt 0)
+  else
+    Nothing
+
+-- `strHash`：满 63-bit 多项式（与 runtime `dtp_strHash` 同一公式，溢出按 Int 回绕）。
+strHashOf : String -> Int
+strHashOf s = strHashChars (strUnpack s) 0
+
+strHashChars : List Int -> Int -> Int
+strHashChars [] h = h
+strHashChars (c :: rest) h = strHashChars rest (h * 131 + c)
+
+-- `strAt`：按字节取；越界返回 -1（与 runtime `dtp_strAt` 一致）。
+atPrim : List Value -> Maybe Value
+atPrim [a, b] =
+  case asStr a of
+    Just s =>
+      case asInt b of
+        Just i => Just (VInt (strAtBytes s i))
+        Nothing => Nothing
+    Nothing => Nothing
+atPrim _ = Nothing
+
+strAtBytes : String -> Int -> Int
+strAtBytes s i = if i < 0 || i >= strLength s then 0 - 1 else nthByte (strUnpack s) i
+
+nthByte : List Int -> Int -> Int
+nthByte [] i = 0 - 1
+nthByte (c :: rest) i = if i <= 0 then c else nthByte rest (i - 1)
+
+-- `strSubstring start len s`：与 runtime `dtp_substring` / `Base.Data.String.substring` 同语义
+-- （start/len 按字节 clamp：负 start 视为 0、负 len 视为 0、越界截断到末尾）。
+substringPrim : List Value -> Maybe Value
+substringPrim [startV, lenV, strV] =
+  case asInt startV of
+    Just start =>
+      case asInt lenV of
+        Just len =>
+          case asStr strV of
+            Just s => Just (VStr (substringBytes start len s))
+            Nothing => Nothing
+        Nothing => Nothing
+    Nothing => Nothing
+substringPrim _ = Nothing
+
+substringBytes : Int -> Int -> String -> String
+substringBytes start len s =
+  let
+    n = strLength s
+    st = if start < 0 then 0 else if start > n then n else start
+    ln = if len < 0 then 0 else if st + len > n then n - st else len
+  in strPack (takeBytes ln (dropBytes st (strUnpack s)))
+
+takeBytes : Int -> List Int -> List Int
+takeBytes n xs =
+  if n <= 0 then
+    []
+  else
+    case xs of
+      [] => []
+      y :: rest => y :: takeBytes (n - 1) rest
+
+dropBytes : Int -> List Int -> List Int
+dropBytes n xs =
+  if n <= 0 then
+    xs
+  else
+    case xs of
+      [] => []
+      _ :: rest => dropBytes (n - 1) rest
+
+-- ---------------------------------------------------------------
+-- 深度正规化（interp / REPL 展示用）：先 force，再递归 spine、构造子字段与卡住应用。
+-- 与 force 不同，它会继续深入中立项的实参与构造子字段，因此 `inc (dbl 20)` 能算成 41，
+-- Nat 结构递归（如 `finToNat`）也能展开成完整构造子链。
+--
+-- 两个 fuel：`fuel` 是深度正规化自己的递归深度预算（也是终止性判据的守卫 Int 见证），
+-- `evalFuel` 原样传给 force / primReduce（由它们的 fuel 控制定义展开深度）。
+-- ---------------------------------------------------------------
+-- | R3：取列表第 i 个元素（投影 iota 用；`Elab.Types.refineValue` 也按它取字段）。
+export argAt : Int -> List Value -> Maybe Value
+argAt i [] = Nothing
+argAt i (x :: rest) = if i <= 0 then Just x else argAt (i - 1) rest
+
+-- | R3：`TProj` 的求值：base 规约到 `VCon` 时取第 i 个实参（iota），否则保持卡住。
+evalProjFuel : Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
+evalProjFuel fuel v c tele i fi =
+  if fuel <= 0 then
+    VProj v c tele i fi
+  else
+    case v of
+      VCon _ args =>
+        case argAt i args of
+          Just a => a
+          Nothing => VProj v c tele i fi
+      _ => VProj v c tele i fi
+
+normalizeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value
+normalizeFuel fuel defs sols evalFuel v =
+  if fuel <= 0 then
+    v
+  else if evalFuel <= 0 then
+    v
+  else
+    case force defs sols evalFuel v of
+      VNeutral n => normalizeNeutralFuel (fuel - 1) defs sols evalFuel n
+      -- 构造子字段继续正规化；canonical Nat 的 `Succ` 在字段折成 `VNat` 后回到字面量。
+      VCon c args => evalConValue c (map (normalizeFuel (fuel - 1) defs sols evalFuel) args)
+      VApp f a => VApp (normalizeFuel (fuel - 1) defs sols evalFuel f) (normalizeFuel (fuel - 1) defs sols evalFuel a)
+      VIf c th el => normalizeIfFuel (fuel - 1) defs sols evalFuel c th el
+      VCase scrut alts => normalizeCaseFuel (fuel - 1) defs sols evalFuel scrut alts
+      VProj base c tele i fi => normalizeProjFuel (fuel - 1) defs sols evalFuel base c tele i fi
+      other@(VType _) => other
+      other@(VPi _ _ _ _ _) => other
+      other@(VLam _ _ _) => other
+      other@(VMeta _ _) => other
+      other@(VInt _) => other
+      other@(VNat _) => other
+      other@(VStr _) => other
+      other@(VBool _) => other
+      other@(VFloat _) => other
+
+-- case 正规化：scrutinee 归约到构造子就走该分支并继续正规化（分支体里可能还有
+-- case——嵌套模式展开出来的内层匹配就是这种形态）；否则只正规化 scrutinee、保持卡住。
+normalizeCaseFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> List VCaseAlt -> Value
+normalizeCaseFuel fuel defs sols evalFuel scrut alts =
+  if fuel <= 0 then
+    VCase scrut alts
+  else if evalFuel <= 0 then
+    VCase scrut alts
+  else
+    case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) scrut of
+      VCon c args => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAlt c args alts)
+      s2 =>
+        case natCtorOf (natView s2) of
+          Just (c, args) => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAltScrut s2 c args alts)
+          Nothing => VCase s2 alts
+
+-- | R3：投影正规化：base 规约到构造子后取字段并继续正规化；否则保持卡住。
+normalizeProjFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
+normalizeProjFuel fuel defs sols evalFuel v c tele i fi =
+  if fuel <= 0 then
+    VProj v c tele i fi
+  else if evalFuel <= 0 then
+    VProj v c tele i fi
+  else
+    case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v of
+      VCon _ args =>
+        case argAt i args of
+          Just a => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) a
+          Nothing => VProj v c tele i fi
+      v2 => VProj v2 c tele i fi
+
+normalizeNeutralFuel : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Value
+normalizeNeutralFuel fuel defs sols evalFuel n =
+  if fuel <= 0 then
+    VNeutral n
+  else if evalFuel <= 0 then
+    VNeutral n
+  else
+    case n of
+      NVar name level sp => VNeutral (NVar name level (map (normalizeFuel (fuel - 1) defs sols evalFuel) sp))
+      NGlobal g sp =>
+        let
+          sp2 = map (normalizeFuel (fuel - 1) defs sols evalFuel) sp
+        in case defLookup g defs of
+          Just body => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applySpine (eval [] body) sp2)
+          Nothing =>
+            case primReduce defs sols (evalFuel - 1) g sp2 of
+              Just v2 => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v2
+              Nothing => VNeutral (NGlobal g sp2)
+
+normalizeIfFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Closure -> Closure -> Value
+normalizeIfFuel fuel defs sols evalFuel c th el =
+  if fuel <= 0 then
+    VIf c th el
+  else if evalFuel <= 0 then
+    VIf c th el
+  else
+    case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) c of
+      VBool b => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (evalClosure (if b then th else el))
+      -- 条件卡住时只正规化条件，两支保持 thunk：未选中分支不被求值 / 正规化，
+      -- 也不会为每个分支重新播种预算而放大工作量。
+      other => VIf other th el
+
+-- ---------------------------------------------------------------
+-- quote：值 → 项（level 转 de Bruijn index）
+-- ---------------------------------------------------------------
+-- quote 的预算：按「值深度远大于 64」的现实取值，单次给足。耗尽仍返回 `TType 0`，
+-- 但这需要单条路径超过 262144 层，正常精化产物达不到。
+quoteFuelBound : Int
+quoteFuelBound = 262144
+
+-- | 值 → 项。实参 rig 没有来源：应用脊与构造子实参一律 `RigOmega`，
+--   只用于 rig 不参与语义的展示 / 相等路径。需要保真 multiplicity 时用 `quoteWith`。
+export quote : Int -> Value -> Term
+quote = quoteWith noArgRigs
+
+-- | 带实参 rig 来源的 quote：应用脊 / 构造子实参的 multiplicity 由 `rigs` 给出。
+--   同一符号的实参序号就是签名 Pi 前缀的位置，所以「值 → 项」在 rig 上可逆。
+export quoteWith : ArgRigs -> Int -> Value -> Term
+quoteWith rigs depth v = quoteFuelWith rigs quoteFuelBound depth v
+
+quoteFuelWith : ArgRigs -> Int -> Int -> Value -> Term
+quoteFuelWith rigs fuel depth v =
+  if fuel <= 0 then
+    TType levelZero
+  else
+    case v of
+      VType l => TType l
+      VPi name implicit rig dom cod => TPi name implicit rig (quoteFuelWith rigs (fuel - 1) depth dom) (quoteFuelWith rigs (fuel - 1) (depth + 1) (applyClosure cod (freshVar name depth)))
+      VLam name rig clo => TLam name rig Nothing spanEmpty (quoteFuelWith rigs (fuel - 1) (depth + 1) (applyClosure clo (freshVar name depth)))
+      VNeutral n => quoteNeutralFuelWith rigs (fuel - 1) depth n
+      VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
+      VCon c args => TCon c (quoteArgValuesWith rigs (argRigsFor rigs c) (fuel - 1) depth args)
+      VApp f a => TApp (quoteFuelWith rigs (fuel - 1) depth f) (quoteFuelWith rigs (fuel - 1) depth a) RigOmega spanEmpty
+      VCase scrut alts => TCase (quoteFuelWith rigs (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuelWith rigs (fuel - 1) depth alt) alts)
+      VProj base c tele i fi => TProj (quoteFuelWith rigs (fuel - 1) depth base) c tele i fi
+      VInt n => TInt n
+      VNat n => TNat n
+      VStr s => TStr s
+      VFloat x => TFloat (showFloatOf x)
+      VBool b => TBool b
+      VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth (evalClosure th)) (quoteFuelWith rigs (fuel - 1) depth (evalClosure el))
+
+-- 分支绑定子的 level 约定：第一个实参 level 最低（quote 后 index 最大）。
+export quoteCaseAlt : Int -> VCaseAlt -> CaseAlt
+quoteCaseAlt = quoteCaseAltWith noArgRigs
+
+export quoteCaseAltWith : ArgRigs -> Int -> VCaseAlt -> CaseAlt
+quoteCaseAltWith rigs depth alt = quoteCaseAltFuelWith rigs quoteFuelBound depth alt
+
+quoteCaseAltFuelWith : ArgRigs -> Int -> Int -> VCaseAlt -> CaseAlt
+quoteCaseAltFuelWith rigs fuel depth alt0 =
+  if fuel <= 0 then
+    CaseAlt "" [] (TType levelZero)
+  else
+    case alt0 of
+      VCaseAlt name binders clo =>
+        let
+          n = length binders
+          argVals = argValsAt binders depth 0
+          body = quoteFuelWith rigs (fuel - 1) (depth + n) (applyClosureBinder clo argVals)
+        in CaseAlt name (bindersOfPairs binders) body
+
+export quoteArgValues : Int -> List Value -> List (Term, Rig)
+quoteArgValues depth vs = quoteArgValuesWith noArgRigs [] quoteFuelBound depth vs
+
+-- | 构造子 / 全局应用脊的实参：第 i 个位置读签名 Pi 前缀的第 i 个 rig（缺省 `RigOmega`）。
+quoteArgValuesWith : ArgRigs -> List Rig -> Int -> Int -> List Value -> List (Term, Rig)
+quoteArgValuesWith rigs argRigs fuel depth vs =
+  if fuel <= 0 then
+    []
+  else
+    case vs of
+      [] => []
+      a :: rest => (quoteFuelWith rigs (fuel - 1) depth a, rigHead argRigs) :: quoteArgValuesWith rigs (rigTail argRigs) (fuel - 1) depth rest
+
+export argValsAt : List (String, Rig) -> Int -> Int -> List Value
+argValsAt [] depth i = []
+argValsAt ((name, rig) :: rest) depth i = freshVar name (depth + i) :: argValsAt rest depth (i + 1)
+
+-- 逐个把实参喂给闭包：闭包 env 是分支外环境，实参按 arg0 先喂的顺序。
+-- 喂完后必须求值 body（`quote` / `conv` 都靠它拿到分支体）。
+export applyClosureBinder : Closure -> List Value -> Value
+applyClosureBinder (Closure env body) args = eval (append (reverse args) env) body
+
+export freshVar : String -> Int -> Value
+freshVar name level = VNeutral (NVar name level [])
+
+export quoteNeutral : Int -> Neutral -> Term
+quoteNeutral = quoteNeutralWith noArgRigs
+
+export quoteNeutralWith : ArgRigs -> Int -> Neutral -> Term
+quoteNeutralWith rigs depth n = quoteNeutralFuelWith rigs quoteFuelBound depth n
+
+quoteNeutralFuelWith : ArgRigs -> Int -> Int -> Neutral -> Term
+quoteNeutralFuelWith rigs fuel depth n =
+  if fuel <= 0 then
+    TType levelZero
+  else
+    case n of
+      NVar name level sp =>
+        let
+          idx =
+            case varIndexM depth level of
+              Just i => i
+              -- 作用域外的 level：`quote` 是纯函数，仍要落成一个项。保留 `-1` 作为
+              -- 「越界」哨兵（`hasNegativeVar` 会拒绝它），但作用域判据不再依赖它。
+              Nothing => 0 - 1
+        in applyTermSpineWith [] (TVar name idx (Span "" 0 0 0 0 0 0)) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
+      -- 全局应用脊：实参 rig 读调用方给的签名来源（构造子 / 实例 / 全局）。
+      NGlobal g sp => applyTermSpineWith (argRigsFor rigs g) (TGlobal g) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
+
+-- | `level` 在 quote 深度内时的 de Bruijn index；越界返回 `Nothing`（不在表示里
+--   伪装成本地 binder）。
+export varIndexM : Int -> Int -> Maybe Int
+varIndexM depth level = if level < depth then Just (depth - level - 1) else Nothing
+
+export applyTermSpine : Term -> List Term -> Term
+applyTermSpine = applyTermSpineWith []
+
+-- | 应用脊重构：第 i 个实参读 `argRigs` 的第 i 项（与签名 Pi 前缀逐位对应）。
+export applyTermSpineWith : List Rig -> Term -> List Term -> Term
+applyTermSpineWith argRigs head [] = head
+applyTermSpineWith argRigs head (a :: rest) =
+  applyTermSpineWith (rigTail argRigs) (TApp head a (rigHead argRigs) spanEmpty) rest
+
+rigHead : List Rig -> Rig
+rigHead [] = RigOmega
+rigHead (r :: _rest) = r
+
+rigTail : List Rig -> List Rig
+rigTail [] = []
+rigTail (_r :: rest) = rest
+
+-- ---------------------------------------------------------------
+-- 已解元变量代入
+-- ---------------------------------------------------------------
+-- 三个入口策略不同（闭解 / 给定深度 / 哈希表），遍历统一走 `Core.Term.substMetas*`：
+-- 覆盖集合与 `TRecUpd` 的深度口径只有一份，新增 Term 构造子不会漏。
+--
+-- 解在**求解点**已保证作用域；按出现点深度 quote 后若出现负索引，说明它引用了当前项
+-- 作用域外的 binder（跨定义上下文），此时**不内联**、保留 `TMeta`，由调用方的安全阀拒绝
+-- 这份摘要（宁可回退全量，不静默错位）。
+quoteSolvedWith : ArgRigs -> Int -> Value -> Maybe Term
+quoteSolvedWith rigs depth v =
+  let
+    q = quoteWith rigs depth v
+  in if hasNegativeVar q then Nothing else Just q
+
+-- | 「已解且闭」的解内联（`quote 0` 后无自由变量、无负索引）：调用方只持有 list 解表时使用。
+export substSolvedMetas : List (Int, Value) -> Term -> Term
+substSolvedMetas = substSolvedMetasWith noArgRigs
+
+export substSolvedMetasWith : ArgRigs -> List (Int, Value) -> Term -> Term
+substSolvedMetasWith rigs sols t = substMetas (closedSolvedWith rigs sols) 0 t
+
+closedSolvedWith : ArgRigs -> List (Int, Value) -> Int -> Int -> Maybe Term
+closedSolvedWith rigs sols _ m =
+  case metaLookupList m sols of
+    Nothing => Nothing
+    Just v =>
+      let
+        q = quoteWith rigs 0 v
+      in if hasNegativeVar q || hasFreeTermVar 0 q then Nothing else Just q
+
+-- | 按**给定深度** quote 解：在定义体的 binder 上下文里内联时用（与表版同一策略）。
+export substSolvedMetasAt : Int -> List (Int, Value) -> Term -> Term
+substSolvedMetasAt = substSolvedMetasAtWith noArgRigs
+
+export substSolvedMetasAtWith : ArgRigs -> Int -> List (Int, Value) -> Term -> Term
+substSolvedMetasAtWith rigs d [] t = t
+substSolvedMetasAtWith rigs d sols t = substMetas (atSolvedWith rigs sols) d t
+
+export substSolvedMetasAtGo : Int -> List (Int, Value) -> Term -> Term
+substSolvedMetasAtGo = substSolvedMetasAtGoWith noArgRigs
+
+export substSolvedMetasAtGoWith : ArgRigs -> Int -> List (Int, Value) -> Term -> Term
+substSolvedMetasAtGoWith rigs depth sols t = substMetas (atSolvedWith rigs sols) depth t
+
+atSolvedWith : ArgRigs -> List (Int, Value) -> Int -> Int -> Maybe Term
+atSolvedWith rigs sols depth m =
+  case metaLookupList m sols of
+    Nothing => Nothing
+    Just v => quoteSolvedWith rigs depth v
+
+isNilList : List a -> Bool
+isNilList [] = True
+isNilList _ = False
+
+export showValueAt : Int -> Value -> String
+-- 快速路径：原子值直接给名字，免掉 quote+showTerm 的递归（试探路径上的失配诊断
+-- 大多会被上层丢弃，原子值不该为此付整树 quote 的成本）。
+showValueAt depth v =
+  case v of
+    -- 宇宙层级参与诊断（严格分层下 `Type 0` 与 `Type 1` 不相等，只说 "Type"
+    -- 会让反例无法定位）；0 层仍显示 "Type" 以保持既有文案稳定。
+    VType l => if levelToInt l == 0 then "Type" else "Type ${levelToInt l}"
+    VNeutral n1 =>
+      case n1 of
+        NGlobal g sp => if isNilList sp then g else showTerm (quote depth v)
+        NVar name _lvl sp => if isNilList sp then name else showTerm (quote depth v)
+    VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote depth v)
+    -- canonical Nat 链显示成十进制（诊断/REPL 与产物 `main : Nat` 一致）。
+    VCon c args =>
+      case natCtorInt c args of
+        Just n => strFromInt n
+        Nothing => showTerm (quote depth v)
+    VNat n => strFromInt n
+    VPi _ _ _ _ _ => showTerm (quote depth v)
+    VLam _ _ _ => showTerm (quote depth v)
+    VApp _ _ => showTerm (quote depth v)
+    VCase _ _ => showTerm (quote depth v)
+    VProj _ _ _ _ _ => showTerm (quote depth v)
+    VInt _ => showTerm (quote depth v)
+    VStr _ => showTerm (quote depth v)
+    VBool _ => showTerm (quote depth v)
+    VIf _ _ _ => showTerm (quote depth v)
+    VFloat _ => showTerm (quote depth v)
+
+export showValue : Value -> String
+showValue v = showValueAt 0 v
+
+-- | 展示 / interp 的深度正规化预算。值的递归深度由数据规模决定（100 层结构递归
+-- ≈ 600 步），不能复用精化用的 `defaultFuel`(512)；这里取「正常展示达不到」的上界。
+-- 耗尽只让 interp 报 `CG_MainNotValue`（`normalizeIf` 在条件卡住时不再展开两个分支）。
+export normalizeFuelBound : Int
+normalizeFuelBound = 262144
+
+export normalize : HashMap String Term -> Sols -> Int -> Value -> Value
+normalize a1 a2 a3 a4 = normalizeFuel a3 a1 a2 a3 a4
+
+export normalizeCase : HashMap String Term -> Sols -> Int -> Value -> List VCaseAlt -> Value
+normalizeCase a1 a2 a3 a4 a5 = normalizeCaseFuel a3 a1 a2 a3 a4 a5
+
+export normalizeNeutral : HashMap String Term -> Sols -> Int -> Neutral -> Value
+normalizeNeutral a1 a2 a3 a4 = normalizeNeutralFuel a3 a1 a2 a3 a4
+
+export normalizeIf : HashMap String Term -> Sols -> Int -> Value -> Closure -> Closure -> Value
+normalizeIf a1 a2 a3 a4 a5 a6 = normalizeIfFuel a3 a1 a2 a3 a4 a5 a6
+
+-- 已解元变量的**深度感知**内联（接口摘要 zonk 与字典提升共用的唯一入口）。
+-- `depth` 是 `?m` 出现点的 binder 深度：解是 level 形态的 Value，必须按出现点深度 quote，
+-- 否则 binder 下的解会得到错位的 de Bruijn 索引（按深度 0 quote 整项会产生
+-- `TVar "b" (-1)` 这类越界索引；`lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder）。
+-- 策略（`quoteSolvedWith`）与遍历（`Core.Term.substMetas*`）都不在这里重复实现。
+export substSolvedMetasAtTbl : HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTbl = substSolvedMetasAtTblWith noArgRigs
+
+export substSolvedMetasAtTblWith : ArgRigs -> HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTblWith rigs sols depth t = substMetas (tblSolvedWith rigs sols) depth t
+
+-- | 固定 fuel 的入口：不想为每次调用派生 `termSize` 的热路径（`Elab.Meta.zonkTerm`）用它。
+export substSolvedMetasAtTblFuel : Int -> HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTblFuel = substSolvedMetasAtTblFuelWith noArgRigs
+
+export substSolvedMetasAtTblFuelWith : ArgRigs -> Int -> HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTblFuelWith rigs fuel sols depth t =
+  substMetasFuel fuel (tblSolvedWith rigs sols) depth t
+
+tblSolvedWith : ArgRigs -> HashMap Int Value -> Int -> Int -> Maybe Term
+tblSolvedWith rigs sols depth m =
+  case HashMap.lookup m sols of
+    Nothing => Nothing
+    Just v => quoteSolvedWith rigs depth v

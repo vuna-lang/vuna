@@ -1,0 +1,9 @@
+import Base
+-- `Core` 恒注入 → 用 `Core.List`（构造子 `Nil` / `::` 来自 `Core`）。
+-- 本地同名 `data List` 的解析优先级见 dt/56_user_list_data。
+sum : List Int -> Int
+sum Nil = 0
+sum (x :: rest) = x + sum rest
+
+main : Int
+main = sum (1 :: 2 :: Nil)

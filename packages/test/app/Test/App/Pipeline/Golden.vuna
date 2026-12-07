@@ -1,6 +1,7 @@
 -- | golden 夹具的 `Test.Case` body：单目标与跨后端。
 module Test.App.Pipeline.Golden where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
@@ -10,8 +11,8 @@ import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.Diagnostic
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
 import Test.App.Pipeline.Action as Action
 import Test.Matrix as Matrix
 import Test.App.Pipeline.Build as Build

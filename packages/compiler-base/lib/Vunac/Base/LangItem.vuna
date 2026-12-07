@@ -1,0 +1,174 @@
+module Vunac.Base.LangItem where
+
+import Base
+-- | 编译器已知的 source-level 身份（类型 / 构造子 / class / 方法 / 效应入口）。
+--
+-- 这是这些名字的**唯一文本来源**：消费方用 `langItemText` / `findLangItem`，
+-- 不再各自手写 canonical 字符串。名字文本只在这里出现一次。
+import Base.Container.HashMap
+import Base.Class.Enumerate
+
+-- | 编译器已知的 source-level 身份。
+export data LangItem(..) : Type where
+  LiArrayTypeName : LangItem
+  LiLinFunTypeName : LangItem
+  LiUnitTypeName : LangItem
+  LiUnitCtorName : LangItem
+  LiVecTypeName : LangItem
+  LiVecGetName : LangItem
+  LiVecFlatMarkerName : LangItem
+  LiThreadTypeName : LangItem
+  LiMutexTypeName : LangItem
+  LiCondvarTypeName : LangItem
+  LiAtomicTypeName : LangItem
+  LiEffSendCoreName : LangItem
+  LiEffSendCoreIdName : LangItem
+  LiEffPerformCoreName : LangItem
+  LiEffSigFnName : LangItem
+  LiEffHandleWithName : LangItem
+  LiEffHandleWithAtName : LangItem
+  LiEffWeakenName : LangItem
+  LiEffRaiseName : LangItem
+  LiEffRunName : LangItem
+  LiEffMainRunName : LangItem
+  LiAssertIntrinsicName : LangItem
+  LiTodoIntrinsicName : LangItem
+  LiEffRowFamilyName : LangItem
+  LiEffRowNilCtor : LangItem
+  LiEffRowConsCtor : LangItem
+  LiEffNamedName : LangItem
+  LiEffRowRemName : LangItem
+  LiEffRowAppendName : LangItem
+  LiEffMemberFamilyName : LangItem
+  LiEffMemberHereCtor : LangItem
+  LiEffMemberThereCtor : LangItem
+  LiEffTypeName : LangItem
+  LiEffHostOpName : LangItem
+  LiEffUnitTypeName : LangItem
+  LiEffMkCtor : LangItem
+  LiIntTypeName : LangItem
+  LiStrTypeName : LangItem
+  LiFloatTypeName : LangItem
+  LiBoolTypeName : LangItem
+  LiBoolTrueCtor : LangItem
+  LiBoolFalseCtor : LangItem
+  LiNatTypeName : LangItem
+  LiNatZeroCtor : LangItem
+  LiNatSuccCtor : LangItem
+  LiFinTypeName : LangItem
+  LiFinZeroCtor : LangItem
+  LiFinSuccCtor : LangItem
+  LiFinToNatName : LangItem
+  LiFinOfNatSuccName : LangItem
+  LiListFamilyName : LangItem
+  LiListNilCtor : LangItem
+  LiListConsCtor : LangItem
+  LiHasFieldLabelName : LangItem
+  LiHasFieldClassName : LangItem
+  LiHasFieldGetFieldName : LangItem
+  LiHasFieldMethodName : LangItem
+  LiInterpTypeName : LangItem
+  LiInterpMethodName : LangItem
+  LiFromStringTypeName : LangItem
+  LiFromStringMethodName : LangItem
+  LiFromIntTypeName : LangItem
+  LiFromIntMethodName : LangItem
+  LiFromFloatTypeName : LangItem
+  LiFromFloatMethodName : LangItem
+  LiOrderingTypeName : LangItem
+  LiEqClassName : LangItem
+  LiOrdClassName : LangItem
+  LiNumClassName : LangItem
+  LiShowClassName : LangItem
+  LiNumAddName : LangItem
+  LiNumSubName : LangItem
+  LiNumPlusName : LangItem
+  LiNumMinusName : LangItem
+  LiDispatchIdIntrinsicName : LangItem
+deriving (Enumerate)
+
+-- | 身份的 canonical 文本（唯一来源）。
+export langItemText : LangItem -> String
+langItemText LiArrayTypeName = "Core.Array"
+langItemText LiLinFunTypeName = "Core.LinFun"
+langItemText LiUnitTypeName = "Core.Unit"
+langItemText LiUnitCtorName = "Core.Unit.MkUnit"
+langItemText LiVecTypeName = "Core.Vec"
+langItemText LiVecGetName = "Base.Data.Vec.get"
+langItemText LiVecFlatMarkerName = "Core._VecFlatMarker"
+langItemText LiThreadTypeName = "Thread"
+langItemText LiMutexTypeName = "Mutex"
+langItemText LiCondvarTypeName = "Condvar"
+langItemText LiAtomicTypeName = "Atomic"
+langItemText LiEffSendCoreName = "Base.Effect.Core.sendCore"
+langItemText LiEffSendCoreIdName = "Core.sendCoreId"
+langItemText LiEffPerformCoreName = "Base.Effect.Core.performCore"
+langItemText LiEffSigFnName = "Base.Effect.Core.sigFn"
+langItemText LiEffHandleWithName = "Base.Effect.Core.handleWith"
+langItemText LiEffHandleWithAtName = "Base.Effect.Core.handleWithAt"
+langItemText LiEffWeakenName = "Core.weaken"
+langItemText LiEffRaiseName = "Base.Effect.Core.raise"
+langItemText LiEffRunName = "Core.runPure"
+langItemText LiEffMainRunName = "Core.runMain"
+langItemText LiAssertIntrinsicName = "assert"
+langItemText LiTodoIntrinsicName = "todo"
+langItemText LiEffRowFamilyName = "Core.Row"
+langItemText LiEffRowNilCtor = "Core.Row.Nil"
+langItemText LiEffRowConsCtor = "Core.Row.::"
+langItemText LiEffNamedName = "Core.Named"
+langItemText LiEffRowRemName = "Core.rowRem"
+langItemText LiEffRowAppendName = "Core.rowAppend"
+langItemText LiEffMemberFamilyName = "Core.Member"
+langItemText LiEffMemberHereCtor = "Core.Member.Here"
+langItemText LiEffMemberThereCtor = "Core.Member.There"
+langItemText LiEffTypeName = "Core.Eff"
+langItemText LiEffHostOpName = "Core.HostOp"
+langItemText LiEffUnitTypeName = "Core.EffUnit"
+langItemText LiEffMkCtor = "Core.Eff.MkEff"
+langItemText LiIntTypeName = "Core.Int"
+langItemText LiStrTypeName = "Core.String"
+langItemText LiFloatTypeName = "Core.Float"
+langItemText LiBoolTypeName = "Core.Bool"
+langItemText LiBoolTrueCtor = "Core.Bool.True"
+langItemText LiBoolFalseCtor = "Core.Bool.False"
+langItemText LiNatTypeName = "Core.Nat"
+langItemText LiNatZeroCtor = "Core.Nat.Zero"
+langItemText LiNatSuccCtor = "Core.Nat.Succ"
+langItemText LiFinTypeName = "Core.Fin"
+langItemText LiFinZeroCtor = "Core.Fin.FZero"
+langItemText LiFinSuccCtor = "Core.Fin.FSucc"
+langItemText LiFinToNatName = "Core.finToNat"
+langItemText LiFinOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
+langItemText LiListFamilyName = "Core.List"
+langItemText LiListNilCtor = "Core.List.Nil"
+langItemText LiListConsCtor = "Core.List.::"
+langItemText LiHasFieldLabelName = "Core.FieldLabel"
+langItemText LiHasFieldClassName = "Core.HasField"
+langItemText LiHasFieldGetFieldName = "Core.getField"
+langItemText LiHasFieldMethodName = "getField"
+langItemText LiInterpTypeName = "Core.Interp"
+langItemText LiInterpMethodName = "Core.interp"
+langItemText LiFromStringTypeName = "Core.FromString"
+langItemText LiFromStringMethodName = "Core.fromString"
+langItemText LiFromIntTypeName = "Core.FromInt"
+langItemText LiFromIntMethodName = "Core.fromInt"
+langItemText LiFromFloatTypeName = "Core.FromFloat"
+langItemText LiFromFloatMethodName = "Core.fromFloat"
+langItemText LiOrderingTypeName = "Core.Ordering"
+langItemText LiEqClassName = "Core.Eq"
+langItemText LiOrdClassName = "Core.Ord"
+langItemText LiNumClassName = "Core.Num"
+langItemText LiShowClassName = "Core.Show"
+langItemText LiNumAddName = "Core.add"
+langItemText LiNumSubName = "Core.sub"
+langItemText LiNumPlusName = "Core.+"
+langItemText LiNumMinusName = "Core.-"
+langItemText LiDispatchIdIntrinsicName = "effectId"
+
+-- | 文本 → 身份；由 `allValues` 建一次表。
+langItemTbl : HashMap String LangItem
+langItemTbl = HashMap.insertAll (map (\i => (langItemText i, i)) allValues) (HashMap.fromList [])
+
+-- | 按 canonical 文本查身份；不是编译器已知名字时返回 `Nothing`。
+export findLangItem : String -> Maybe LangItem
+findLangItem s = HashMap.lookup s langItemTbl

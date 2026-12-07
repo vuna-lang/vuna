@@ -1,3 +1,4 @@
+import Base
 -- stdlib：HAMT 的路径复制 / 多分支 / 删除 / 负数与 min_int 键 / 复合键。
 -- 2000 个 Int 键覆盖 3 层以上分支；规模超出核心求值燃料，只 check + compile + run。
 import Base.Container.HashMap as HashMap

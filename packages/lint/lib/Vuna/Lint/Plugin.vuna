@@ -1,6 +1,7 @@
 -- | `vuna-lint` 插件入口：describe / help / 分发。
 module Vuna.Lint.Plugin where
 
+import Base
 import Vuna.Lint
 import Vuna.Lint.Spec
 import Vuna.Plugin.Command

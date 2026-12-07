@@ -3,8 +3,8 @@
 -- `pop`），`size` 由计数字段 O(1) 读取，`toList` 按出队顺序展开。构造器不导出。
 module Base.Container.Queue where
 
-import Vuna.Core
--- base 模块不自动注入 Prelude，运算符 fixity 与实例需要显式 import。
+import Core
+-- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

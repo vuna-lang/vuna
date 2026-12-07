@@ -1,0 +1,9 @@
+import Base
+-- deriving via field 只允许 newtype；多字段 record 拒绝。
+record Point where
+  x : Int
+  y : Int
+deriving via field (Show)
+
+main : Int
+main = 0

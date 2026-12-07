@@ -1,0 +1,9 @@
+import Vuna.Nat as VN
+
+pick : VN.Nat -> Int
+pick n = case n of
+  VN.Z => 0
+  VN.S k => 1
+
+main : Int
+main = pick (VN.S VN.Z)

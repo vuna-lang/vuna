@@ -8,10 +8,11 @@
 -- 具体含义由调用方按当前读模式解释。
 module Vuna.Repl.Term where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

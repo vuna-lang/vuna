@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Audit where
 
+import Base
 -- native 目标能力审计：把可达定义里**当前不支持**的构造按种类计数。
 --
 -- `Native.Module.build` 在生成失败时把它附在诊断后面（一次列出全部缺口），避免

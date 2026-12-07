@@ -4,7 +4,7 @@
 -- 的纯表示，`Base.Effect.State` 是走 `Eff` handler 的版本。
 module Base.Effect.Pure where
 
-import Vuna.Core
+import Core
 export module Base.Effect.Pure.State as State
 export module Base.Effect.Pure.Reader as Reader
 export module Base.Effect.Pure.Error as Error

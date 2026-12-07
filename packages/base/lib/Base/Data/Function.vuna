@@ -2,7 +2,7 @@
 -- 与 `|>`（正向管道）。运算符只是普通名字：fixity 声明在 [Base.Internal.Operator]。
 module Base.Data.Function where
 
-import Vuna.Core
+import Core
 import Base.Internal.Operator
 
 -- | 恒等函数。

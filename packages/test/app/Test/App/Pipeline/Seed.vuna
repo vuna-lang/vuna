@@ -1,6 +1,7 @@
 -- | seed 编译器冒烟夹具的 `Test.Case` body。
 module Test.App.Pipeline.Seed where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

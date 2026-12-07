@@ -1,0 +1,158 @@
+module Vunac.Elab.InstCoherence where
+
+import Base
+-- Vunac.Elab.InstCoherence：实例的一致性（coherence）判定。
+--
+-- 实例头判重（duplicate / overlap）与重叠判定所需的 α-等价 / 头合一工具。
+-- coherence 规则独立成模块：`Elab.Class` 不承担这部分，也便于与 `Elab.Dict` 的实例
+-- 搜索对照阅读。
+--
+-- **blanket 实例**：头实参是裸类参数的实例，例如
+--
+--   instance Show a => Interp a where interp x = show x
+--
+-- 它是 **fallback**：允许与更具体的实例（`instance Interp String`）共存，后者优先；
+-- 但具体实例之间仍按原规则禁止重叠（`TC_OverlappingInstances`），同一类出现两个
+-- blanket（头 α-等价）仍按 `TC_DuplicateInstance` 拒绝。搜索侧的“具体优先”在
+-- `Elab/Dict.vuna` 的 `searchInstFuel` 里实现。
+import Vunac.Base.Check
+import Vunac.Base.Encoding
+import Vunac.Base.Hash
+import Base.Data.String
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Conv
+import Vunac.Core.Canonical
+import Vunac.Elab.Dict
+import Vunac.Elab.Meta
+import Vunac.Frontend.Reserved
+import Vunac.Elab.Types
+
+-- 实例冲突：精确重复（同 head，modulo tele 改名）优先，其次“可合一但不同”= 重叠。
+-- 名字 = 单类前缀 + **完整 head 名**，所以不同 head（含不同模块的同名 data）
+-- 必然得到不同名字；名字判重只可能命中「同类同 head」或「不同类恰好同短名 + 同 head」
+-- （后者本就无法生成两个不同的 dict 符号，显式报 duplicate 比静默丢一个更好）。
+-- coherence 的语义真源仍是下面的 head 判定（`anyInstanceExact`/`anyInstanceOverlap`）。
+export data InstClash(..) : Type where
+  ClashDuplicate : InstClash
+  ClashOverlap : InstClash
+
+export findInstanceClash : Ec -> String -> String -> String -> List (String, Term) -> Term -> List DtInst -> (Maybe InstClash, Ec)
+-- 符号是 codegen 的 dict 名：两个实例撞同一个符号仍然必须拒绝。
+-- `dtInstKey` 形如 `class#digest`；不同类的 head 不可能重叠，先按类前缀过滤，
+-- 避免每加一个实例都扫全量实例并对跨类头做 `conv`（`headsOverlap` 会建 meta）。
+findInstanceClash ec _name sym key tele head seen =
+  let
+    classMark = classMarkOfKey key
+    same = filter (instKeyHasClass classMark) seen
+  in if hasInstKey key seen then
+    (Just ClashDuplicate, ec)
+  else if hasInstSym sym seen then
+    (Just ClashDuplicate, ec)
+  else if anyInstanceExact ec (length tele) head same then
+    (Just ClashDuplicate, ec)
+  else
+    anyInstanceOverlap ec (isBlanketInstHead (length tele) head) tele head same
+
+-- | `class#digest` 的类前缀（含 `#`）；没有 `#` 时返回空串，过滤退化为不过滤。
+classMarkOfKey : String -> String
+classMarkOfKey key = classMarkOfKeyGo key 0 (strLength key)
+
+classMarkOfKeyGo : String -> Int -> Int -> String
+classMarkOfKeyGo key i n =
+  if i >= n then
+    ""
+  else if strAt key i == 35 then strSubstring 0 (i + 1) key else classMarkOfKeyGo key (i + 1) n
+
+instKeyHasClass : String -> DtInst -> Bool
+instKeyHasClass classMark i = startsWith classMark i.dtInstKey
+
+export anyInstanceExact : Ec -> Int -> Term -> List DtInst -> Bool
+anyInstanceExact ec n head [] = False
+anyInstanceExact ec n head (i :: rest) =
+  if length i.dtInstTele == n then
+    if headsAlphaEqual ec n head i.dtInstHead then True else anyInstanceExact ec n head rest
+  else
+    anyInstanceExact ec n head rest
+
+-- 重叠扫描：blanket 与具体实例共存是**允许**的（blanket 是 fallback），所以任一侧是
+-- blanket 就跳过这一对；两侧都是具体头时才判重叠。
+anyInstanceOverlap : Ec -> Bool -> List (String, Term) -> Term -> List DtInst -> (Maybe InstClash, Ec)
+anyInstanceOverlap ec newBlanket [] head [] = (Nothing, ec)
+anyInstanceOverlap ec newBlanket (t :: ts) head [] = (Nothing, ec)
+anyInstanceOverlap ec newBlanket tele head (i :: rest) =
+  if instanceExactQuiet ec (length tele) head i then
+    anyInstanceOverlap ec newBlanket tele head rest
+  else if newBlanket || isBlanketInstHead (length i.dtInstTele) i.dtInstHead then
+    anyInstanceOverlap ec newBlanket tele head rest
+  else
+    case headsOverlap ec tele head i.dtInstTele i.dtInstHead of
+      (True, ec1) => (Just ClashOverlap, ec1)
+      (False, ec1) => anyInstanceOverlap ec newBlanket tele head rest
+
+export instanceExactQuiet : Ec -> Int -> Term -> DtInst -> Bool
+instanceExactQuiet ec n head inst =
+  length inst.dtInstTele == n && headsAlphaEqual ec n head inst.dtInstHead
+
+-- 同一 tele 长度下按 index 对齐的 α-等价（两个 head 的 tele 变量都映射到同一组占位 level）。
+export headsAlphaEqual : Ec -> Int -> Term -> Term -> Bool
+headsAlphaEqual ec n a b =
+  case conv (ecDefTbl ec) (ecSolsP ec) 0 (eval (teleAlphaEnv n) a) (eval (teleAlphaEnv n) b) of
+    OkC _ => True
+    ErrC _e => False
+
+-- | 实例的稳定身份：完整类名 + 规范化的头。
+--
+-- 头先按已解元变量 zonk，再把 telescope 变量实例化成 `#tele` 刚性占位（与 coherence
+-- 的 α-等价判定同一套环境），quote 后走 span-free 的 Core 规范编码取摘要。
+-- 因此与源码 binder 名、声明顺序、span、哪个包先加载都无关。
+export instanceKey : Ec -> String -> List (String, Term) -> Term -> String
+instanceKey ec cname tele head =
+  let
+    zonked = zonkTerm ec 0 head
+    n = length tele
+    canon = quote n (eval (teleAlphaEnv n) zonked)
+  in cname ++ "#" ++ digestHex (digestOfString (encTop encTerm canon))
+
+export teleAlphaEnv : Int -> List Value
+teleAlphaEnv n = teleAlphaEnvGo n 0
+
+teleAlphaEnvGo : Int -> Int -> List Value
+teleAlphaEnvGo remaining i =
+  if remaining <= 0 then
+    []
+  else
+    VNeutral (NVar teleProbeBinderName i []) :: teleAlphaEnvGo (remaining - 1) (i + 1)
+
+-- 重叠判定：把一侧 tele 变量实例化成 meta、另一侧实例化成互不相同的刚性占位（global），
+-- conv 成功即「可合一」。两侧都有 tele 时只需一个方向（另一方向由对称性覆盖）。
+export headsOverlap : Ec -> List (String, Term) -> Term -> List (String, Term) -> Term -> (Bool, Ec)
+headsOverlap ec tele1 h1 tele2 h2 =
+  case tele1 of
+    [] =>
+      case tele2 of
+        [] => (headsAlphaEqual ec 0 h1 h2, ec)
+        -- 一侧无 tele：把**有 tele 的一侧**实例化成 meta（否则无法与具体头合一）。
+        _ => headsOverlapOne ec tele2 h2 tele1 h1
+    _ => headsOverlapOne ec tele1 h1 tele2 h2
+
+headsOverlapOne : Ec -> List (String, Term) -> Term -> List (String, Term) -> Term -> (Bool, Ec)
+headsOverlapOne ec teleA hA teleB hB =
+  case allocTeleMetas Nothing emptyCtx ec teleA of
+    (ids, ec1) =>
+      let
+        envA = map (\m => VMeta m []) ids
+        envB = teleGlobalEnv (length teleB)
+      in case conv (ecDefTbl ec1) (ecSolsP ec1) 0 (eval envA hA) (eval envB hB) of
+        OkC sols2 => (True, ecPutSols ec1 (solsList sols2))
+        ErrC _e => (False, ec1)
+
+teleGlobalEnv : Int -> List Value
+teleGlobalEnv n = teleGlobalEnvGo n 0
+
+teleGlobalEnvGo : Int -> Int -> List Value
+teleGlobalEnvGo remaining i =
+  if remaining <= 0 then
+    []
+  else
+    VNeutral (NGlobal (ovProbeName i) []) :: teleGlobalEnvGo (remaining - 1) (i + 1)

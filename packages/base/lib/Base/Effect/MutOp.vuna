@@ -6,7 +6,7 @@
 -- `Eff []` 里读不到任何句柄。纯度判据见 [Base.Effect.Host]。
 module Base.Effect.MutOp where
 
-import Vuna.Core
+import Core
 
 -- | 本地可变状态标记（空 data；唯一用法是行里的 `Member MutOp r`）。
 export data MutOp : Type where

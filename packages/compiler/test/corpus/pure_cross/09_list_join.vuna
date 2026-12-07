@@ -1,4 +1,0 @@
-import Base.Data.String as String
-
-main : String
-main = join "-" ["a", "bb", "ccc"]

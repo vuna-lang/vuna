@@ -1,7 +1,7 @@
 -- | 成功/失败结果类型与组合子。构造子 `Ok` / `Err` 导出；`Err` 携带 `String` 错误消息。组合统一用 `fmap` / `bind` / `pure` / `do`，不提供 `andThen` / `mapResult` 这类重复入口。本模块刻意不提供 `Ord` 实例：成功与失败之间没有有意义的顺序（与 [Base.Data.Maybe] 不同）。[Base.Data.Result.step] 额外依赖 元组（它同时解构元组，不是 `bind` 的别名）；容器的 `Show` 实例依赖 [Base.Class.Show]，`Err` 的相等依赖 `Eq String`。
 module Base.Data.Result where
 
-import Vuna.Core
+import Core
 import Base.Data.Bool
 import Base.Class.Eq
 import Base.Class.Hashable

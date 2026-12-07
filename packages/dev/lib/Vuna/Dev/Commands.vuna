@@ -1,6 +1,7 @@
 -- | `vuna-dev` 的命令表（插件 `vuna-dev` 的 describe 面）。
 module Vuna.Dev.Commands where
 
+import Base
 import Vuna.Plugin.Command
 import Vuna.Toolchain.Inspect.Spec as InspectSpec
 

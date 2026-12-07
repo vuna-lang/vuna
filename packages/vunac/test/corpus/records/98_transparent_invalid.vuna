@@ -1,0 +1,7 @@
+import Base
+-- newtype 要求擦除后恰好一个运行时字段。
+newtype Bad : Type where
+  Bad : Int -> Int -> Bad
+
+main : Int
+main = 0

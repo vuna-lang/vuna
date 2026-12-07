@@ -10,7 +10,8 @@
 -- 一部分。终止序列固定 6 字节 `\e [ 2 0 1 ~`，回退用「最长真后缀是终止序列前缀」。
 module Vuna.Repl.Paste.Decode where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 
 -- | 终止序列 `\e[201~` 的字节。
 export pasteTerminator : List Int

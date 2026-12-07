@@ -19,6 +19,7 @@
 -- `docs/reference/observability.md` §2（开关）与 §7 `run`。
 module Vuna.Dev.Obs.Run where
 
+import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Toolkit.Cli.Args
@@ -26,7 +27,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
 import Vuna.Dev.Commands as DevSpec
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Toolkit.SourceScan
 import Vuna.Dev.Obs.Merge
 import Base.Data.Nat as Nat

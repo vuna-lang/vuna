@@ -5,6 +5,7 @@
 -- `LockOps` 注入。超时后降级为不持锁运行，避免崩溃残留的锁永久阻塞整轮。
 module Test.App.Lock where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.Unit

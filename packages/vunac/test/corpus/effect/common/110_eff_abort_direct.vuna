@@ -1,0 +1,24 @@
+import Base
+-- native direct 效应的 abort 子集：尾 resume 与不 resume（abort）共用同一个 handler。
+-- abort 的 opH 返回裸值，直接作为 handle 的 answer，丢弃 comp 的续延。
+import Base.Effect.Core as Eff
+
+data POp : Type -> Type where
+  P : Int -> POp Int
+  Stop : POp Int
+
+prog : Eff [POp] Int
+prog =
+  do
+    x <- perform (P 1)
+    _ <- perform Stop
+    pure (x + 1)
+
+main : Int
+main =
+  runPure (
+      handle prog {
+        P v k -> k (v + 1)
+        Stop k -> 42
+      }
+    )

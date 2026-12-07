@@ -1,0 +1,39 @@
+import Base
+-- native direct 效应的 bracket：正常路径 push/pop + release。
+-- 计数器断言 release 恰好每轮一次（handler 收尾不能重复执行已 pop 的 cleanup）。
+import Base.Effect.Core as Eff
+import Base.Effect.MutOp
+import Base.Container.MutRef as MutRef
+import Base.Data.Nat as Nat
+import Base.Class.Monad
+import Base.Class.Num
+
+data TickOp : Type -> Type where
+  Tick : Int -> TickOp Int
+
+bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r Int
+bump counter =
+  do
+    v <- MutRef.read counter
+    MutRef.write counter (v + 1)
+    pure 0
+
+loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Int -> Eff (Eff.Named "default" TickOp :: r) Int
+loop counter 0 acc = pure acc
+loop counter (Succ m) acc =
+  do
+    x <- bracket (pure 0) (\_ => bump counter) (\_ => perform (Tick 1))
+    loop counter m (acc + x)
+
+main : Int
+main =
+  MutRef.withMutRefPure 0 (
+      \counter =>
+        do
+          x <-
+            handle (loop counter (natFromInt 1000) 0) {
+              Tick n k -> k n
+            }
+          n <- MutRef.read counter
+          pure (x * 10000 + n)
+    )

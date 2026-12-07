@@ -1,0 +1,83 @@
+-- | SHA-256 / 内容地址的包内测试：FIPS 180-4 标准向量，以及字符串直读版
+-- （`digestOfString`）与字节列表版（`digestOfBytes`）在同一份输入上必须得到同一摘要。
+-- 另外锁内容键 / 源闭包键的稳定性与区分度：`Int` 位置（排序键、缓存键、依赖身份）
+-- 也必须由 SHA 派生，同一输入恒得同一键、不同输入恒得不同键。
+-- `main` 正常返回即通过，失败时打印原因并以 1 退出。
+module Typed.Hash where
+
+import Base
+import Vunac.Base.Hash as H
+import Vunac.Driver.Compile.BuildMeta as BuildMeta
+import Vunac.Loader.ContentAddress as Addr
+import Test.Case
+import Test.Kit
+
+export cases : List Case
+cases = caseTable "hash" results
+
+results : List (String, Bool)
+-- 内容键：63-bit 派生键由 SHA 派生（金标锁跨后端口径）。
+-- 内容地址：同一预折叠的 64 位十六进制形态。
+-- 输入摘要：同一输入稳定、不同输入区分。
+-- 源闭包键：规范编码 + SHA 派生键（不是多项式滚动）。
+results =
+  [
+    ("empty", hexIs "" "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+    ("abc", hexIs "abc" "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+    ("two-block-56",
+      (
+        hexIs
+          "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+          "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+      )),
+    ("two-block-64",
+      (
+        hexIs
+          "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmno"
+          "2ff100b36c386c65a1afc462ad53e25479bec9498ed00aa5a04de584bc25301b"
+      )),
+    ("utf8", (hexIs "中文é" "fa3341c80ce9fe2732790a3e3fdedf36e29e114ef5036273bf7a4657cc3514b9")),
+    ("bytes-agree", bytesAgree),
+    ("content-key-stable", H.contentKey "abc" == H.contentKey "abc"),
+    ("content-key-distinct", H.contentKey "abc" /= H.contentKey "abd"),
+    ("content-key-golden", H.contentKey "abc" == 1361496436847882544),
+    ("content-key-empty", H.contentKey "" == 1828001421659592632),
+    ("content-key-range", inKeyRange (H.contentKey "vuna")),
+    ("content-address-golden",
+      (H.contentAddress "abc" == "a8f204e847fd378adfcf12b0b2ecb9f65214f7bd8b72442d0cadb14a8401d836")),
+    ("content-address-distinct", H.contentAddress "abc" /= H.contentAddress "abd"),
+    ("addr-stable", Addr.addrOf ["probe", "x"] == Addr.addrOf ["probe", "x"]),
+    ("addr-distinct", Addr.addrOf ["probe", "x"] /= Addr.addrOf ["probe", "y"]),
+    ("closure-key-stable", BuildMeta.closureKeyOf [("A", 1)] == BuildMeta.closureKeyOf [("A", 1)]),
+    ("closure-key-distinct", BuildMeta.closureKeyOf [("A", 1)] /= BuildMeta.closureKeyOf [("A", 2)]),
+    ("closure-key-order",
+      BuildMeta.closureKeyOf [("A", 1), ("A", 2)] /= BuildMeta.closureKeyOf [("A", 2), ("A", 1)]),
+    ("closure-key-golden", BuildMeta.closureKeyOf [("A", 1)] == 3308716593890011908),
+    ("closure-key-empty", inKeyRange (BuildMeta.closureKeyOf []))
+  ]
+
+-- | 63-bit 派生键的取值区间：`Hash.digestInt` 掩到 `2^62 - 1`。
+inKeyRange : Int -> Bool
+inKeyRange k = k >= 0 && k <= 4611686018427387903
+
+-- | 单串摘要的小写十六进制是否等于期望值。
+hexIs : String -> String -> Bool
+hexIs s expected = H.digestHex (H.digestOfString s) == expected
+
+-- | 字符串直读与 `digestOfBytes (strUnpack s)` 对所有样本一致（同一组字节）。
+bytesAgree : Bool
+bytesAgree =
+  foldl
+    (\ok, s => ok && (H.digestLanes (H.digestOfString s) == H.digestLanes (H.digestOfBytes (strUnpack s))))
+    True
+    samples
+
+samples : List String
+samples =
+  [
+    "",
+    "abc",
+    "中文é",
+    "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+    "vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789vuna-content-address-0123456789"
+  ]

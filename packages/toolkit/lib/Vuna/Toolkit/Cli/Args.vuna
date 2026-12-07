@@ -10,10 +10,11 @@
 -- 目录创建显式在 `Eff r` 里（错误仍用 `Check` 携带）；纯 flag 解析 API 保持纯函数。
 module Vuna.Toolkit.Cli.Args where
 
+import Base
 import Vuna.Plugin.Args
 import Vuna.Plugin.Command
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Driver.CompilerCli
+import Vunac.Base.Check
+import Vunac.Driver.CompilerCli
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Process as EffProcess

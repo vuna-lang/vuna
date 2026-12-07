@@ -1,0 +1,6 @@
+import Base
+id : (a : Type) -> a -> a
+id a x = x
+
+main : Int
+main = id _ 7

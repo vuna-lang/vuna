@@ -1,3 +1,4 @@
+import Base
 -- stdlib：HashMap 的小表快路径：≤16 条走扁平桶，超过展开成 HAMT，删到 ≤8 条再降级（滞回）。
 -- 用到 HAMT 的 Array 表示，核心求值不构造它，只 check + compile + run。
 import Base.Container.HashMap as HashMap

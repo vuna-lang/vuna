@@ -1,5 +1,5 @@
 #!/bin/sh
-# vuna-compiler-growth-incremental：**包路径增量 check** 的增长率门槛。
+# vunac-growth-incremental：**包路径增量 check** 的增长率门槛。
 #
 # 背景：`compiler-growth.sh` 只测单文件 `vuna check <file>`，走的是全量精化路径，
 # 覆盖不到「包级 check 的增量收尾」（`dtFinishPackageScoped` 的 globals 去重、写接口、

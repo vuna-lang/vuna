@@ -89,12 +89,12 @@ line1 ${interp n}
   约束 `Show` 实例，`${xs}` / `${Just 1}` 经第二层 `Show` 实例搜索得到字典；参数化实例的
   tele 实参按擦除 rig 落地，不进入运行时产物。
 
-全仓审计：`packages/compiler/`、`packages/base/`、`packages/cli/` 下不应再有「字面量相邻的 `++`」（`packages/base/lib/Base/String.vuna`
+全仓审计：`packages/vunac/`、`packages/base/`、`packages/cli/` 下不应再有「字面量相邻的 `++`」（`packages/base/lib/Base/String.vuna`
 的 fixity 声明、注释与 `strConcatMany` 算法除外）。
 
 ## 已知边界
 
 - `${...}` 里的注释由词法跳过、不进 AST，`fmt` 会丢失它们；
-- 插值要求 base 在包依赖里（`Base.Class.Template` 随 `Base` 门面自动注入；`Interp` class 本身在 `Vuna.Core`）；
+- 插值要求 base 在包依赖里（`Base.Class.Template` 随 `import Base` 可见；`Interp` class 本身在 `Core`）；
 - 模板节点只活到 `Loader.Resolve`：Lint / Index / Doc / LSP 在 parse 后看到 `EInterp`，
   `vuna lint` 会照常遍历洞内表达式；`vuna doc` 的类型签名里不会出现模板。

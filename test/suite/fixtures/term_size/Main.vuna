@@ -1,7 +1,7 @@
 import Base
 import Base.Data.List as List
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Core.Term
+import Vunac.Base.Check
+import Vunac.Core.Term
 
 -- 指数级规模：600 层、每层三份子树（按出现次数计数是 3^600 节点）。
 -- 规模计算必须在节点预算内饱和返回上限，而不是逐节点展开。

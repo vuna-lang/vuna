@@ -11,6 +11,7 @@
 -- Driver 不再做第二遍物化。
 module Test.Driver where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

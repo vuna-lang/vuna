@@ -1,0 +1,4 @@
+import Base
+-- `if` 只求选中分支：then 分支的除零不参与归约。
+main : Int
+main = if True then 1 else 1 / 0

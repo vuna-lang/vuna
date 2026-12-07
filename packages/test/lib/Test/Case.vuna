@@ -4,6 +4,7 @@
 -- `Test.Engine` / `Test.Report`。
 module Test.Case where
 
+import Base
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.String

@@ -1,3 +1,4 @@
+import Base
 -- 文本扫描：strAt / strLength 逐字节读取并累积（不经过 List 桥接）；fuel 保证终止。
 -- 手写 OCaml 对照见 text_scan.ml（同算法）。
 scan : Int -> String -> Int -> Int -> Int -> Int

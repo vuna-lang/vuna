@@ -8,16 +8,17 @@
 -- `[workspace]` 决定。
 module Vuna.Toolchain.Clean where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.SkipDir
-import Vuna.Compiler.Base.Walk
-import Vuna.Compiler.Frontend.Manifest
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.Content
+import Vunac.Base.Check
+import Vunac.Base.SkipDir
+import Vunac.Base.Walk
+import Vunac.Frontend.Manifest
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Packages.Content
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Console as EffConsole
@@ -216,7 +217,7 @@ cleanError e =
     pure 2
 
 -- | 内部：遍历时跳过的目录名：构建与仓库元数据（`.git` / `.direnv` / `node_modules` /
--- `result*` / `seed` 等）。名单真源在 `Vuna.Compiler.Base.SkipDir`（清理角色），
+-- `result*` / `seed` 等）。名单真源在 `Vunac.Base.SkipDir`（清理角色），
 -- `result-*` 兄弟目录按前缀再剪一次。
 skipCleanDir : String -> Bool
 skipCleanDir name = skipDirIn SRClean name || isResultSibling name

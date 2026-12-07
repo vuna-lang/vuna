@@ -1,0 +1,113 @@
+-- | canonical `Nat` 字面量与 `Zero` / `Succ` 构造子视图。
+--
+-- 闭合 Nat 值在 Core 里只有一个规范表示：`VNat n`（项层 `TNat n`）。`Zero` /
+-- `Succ` 是它的视图；本模块是**唯一**把两种形态互相识别的入口，求值、conv、
+-- 索引合一、覆盖率与降级都走 `natView`，项层折回走 `natTermValue`，不再各自匹配
+-- 构造子名或维护链长/燃料启发式。
+module Vunac.Core.NatView where
+
+import Base
+import Vunac.Core.Term
+import Vunac.Base.Intrinsics
+
+-- | Nat 值的构造子视图：`NatZero` / `NatSucc v` 等价于 `Zero` / `Succ v`；
+-- 其它形态（中性变量、未解 meta、非 Nat 构造子）是 `NatStuck`。
+export data NatView(..) : Type where
+  NatZero : NatView
+  NatSucc : Value -> NatView
+  NatStuck : NatView
+
+-- | 把一个值识别成 Nat 构造子视图。`VNat 0` 是 `Zero`，`VNat (n+1)` 是
+-- `Succ (VNat n)`；开放链（构造子名脊、部分应用）按同一形状识别。
+export natView : Value -> NatView
+natView (VNat n) = if n <= 0 then NatZero else NatSucc (VNat (n - 1))
+natView (VCon c args) = natCtorView c args
+natView (VNeutral n) =
+  case n of
+    NGlobal c sp => natCtorView c sp
+    NVar _ _ _ => NatStuck
+natView (VApp f a) = if isNatSuccHead f then NatSucc a else NatStuck
+natView _ = NatStuck
+
+natCtorView : String -> List Value -> NatView
+natCtorView c args =
+  if c == natZeroCtor then
+    case args of
+      [] => NatZero
+      _ => NatStuck
+  else if c == natSuccCtor then
+    case args of
+      [a] => NatSucc a
+      _ => NatStuck
+  else
+    NatStuck
+
+-- `Succ` 的部分应用形态：`VCon Succ []` 或中性全局 `NGlobal Succ []`。
+isNatSuccHead : Value -> Bool
+isNatSuccHead (VCon c []) = c == natSuccCtor
+isNatSuccHead (VNeutral (NGlobal c [])) = c == natSuccCtor
+isNatSuccHead _ = False
+
+-- | 把视图还原成构造子名与实参（case 消去用）；`NatStuck` 返回 `Nothing`。
+export natCtorOf : NatView -> Maybe (String, List Value)
+natCtorOf NatZero = Just (natZeroCtor, [])
+natCtorOf (NatSucc v) = Just (natSuccCtor, [v])
+natCtorOf NatStuck = Nothing
+
+-- ---------------------------------------------------------------
+-- 项层的字面量 / 开放链折回
+-- ---------------------------------------------------------------
+-- `TNat` 直接返回；源码能写出的开放链（`Succ` 构造子应用 / 应用脊）沿链折回。
+-- 这是 `Core.Nat` 唯一的该项实现，Lowering / 擦除检查 / 终止性输入共用。
+natLiteralMax : Int
+natLiteralMax = 4611686018427387903
+
+natLiteralNext : Int -> Int
+natLiteralNext n = if n >= natLiteralMax then natLiteralMax else n + 1
+
+export natTermValue : Term -> Maybe Int
+natTermValue t = natTermGo 1000000 t
+
+natTermGo : Int -> Term -> Maybe Int
+natTermGo fuel t =
+  if fuel <= 0 then
+    Nothing
+  else
+    case flattenTermApp t of
+      (head, args) =>
+        case head of
+          TNat n => Just n
+          TCon c cargs => natTermArgs (fuel - 1) c (append cargs args)
+          TGlobal c => natTermArgs (fuel - 1) c args
+          TVar _ _ _ => Nothing
+          TMeta _ => Nothing
+          TType _ => Nothing
+          TPi _ _ _ _ _ => Nothing
+          TLam _ _ _ _ _ => Nothing
+          TApp _ _ _ _sp => Nothing
+          TMk _ _ => Nothing
+          TCase _ _ => Nothing
+          TProj _ _ _ _ _ => Nothing
+          TRecUpd _ _ _ _ _ => Nothing
+          TInt _ => Nothing
+          TStr _ => Nothing
+          TBool _ => Nothing
+          TIf _ _ _ => Nothing
+          TFloat _ => Nothing
+          TRecord _ _ => Nothing
+
+natTermArgs : Int -> String -> List (Term, Rig) -> Maybe Int
+natTermArgs fuel c args =
+  if c == natZeroCtor then
+    case args of
+      [] => Just 0
+      _ => Nothing
+  else if c == natSuccCtor then
+    case args of
+      [(a, _)] =>
+        case natTermGo fuel a of
+          Just n => Just (natLiteralNext n)
+          Nothing => Nothing
+      _ => Nothing
+  else
+    Nothing

@@ -1,3 +1,4 @@
+import Base
 -- 记录与变体：record 构造 / 更新 / 投影 + data 按 tag 分派。
 -- 手写 OCaml 对照见 records.ml（同算法：record + variant + 记录更新）。
 data Op : Type where

@@ -1,0 +1,6 @@
+import Base
+main : Int
+main =
+  let
+    _ = log! "debug" "x"
+  in 43

@@ -21,12 +21,13 @@
 -- 这里保持 best-effort）。规范见 `docs/reference/observability.md` §7 `summarize`。
 module Vuna.Dev.Obs.Summarize where
 
+import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Class.Ord as Ord
 import Base.Data.Sort as Sort
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Read
 import Vuna.Dev.Obs.Types
@@ -615,8 +616,8 @@ repeatSpaces n = if n <= 0 then "" else " " ++ repeatSpaces (n - 1)
 --   vuna.def.elab 120；app.render 80。wallUs = 3800−2000 = 1800。
 --   计数表：vuna.counter.core.reduce sum=900 last=900 count=1；cache.hit 7；cache.miss 2；
 --   app.frames 60。
---   采样：cpu 3 条（`Vuna.Compiler.Elab.elabBodies@compiler/lib/Vuna/Compiler/Elab.vuna:120`
---   2 次、`Vuna.Compiler.Core.Eval.force@compiler/lib/Vuna/Compiler/Core/Eval.vuna:88` 1 次）；
---   mem 1 条（`Vuna.Compiler.Core.Term.quote@compiler/lib/Vuna/Compiler/Core/Term.vuna:210`）。
+--   采样：cpu 3 条（`Vunac.Elab.elabBodies@compiler/lib/Vunac/Elab.vuna:120`
+--   2 次、`Vunac.Core.Eval.force@compiler/lib/Vunac/Core/Eval.vuna:88` 1 次）；
+--   mem 1 条（`Vunac.Core.Term.quote@compiler/lib/Vunac/Core/Term.vuna:210`）。
 --   `--json` 单行、键顺序同 `summaryJson`。对同一文件做 baseline ⇒ 全 delta=0、pct=0、退出 0。
 -- ---------------------------------------------------------------

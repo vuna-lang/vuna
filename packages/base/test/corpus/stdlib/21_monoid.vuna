@@ -1,3 +1,4 @@
+import Base
 -- Semigroup / Monoid / foldMap。
 import Base.Class.Eq as Eq
 import Base.Class.Foldable as Foldable

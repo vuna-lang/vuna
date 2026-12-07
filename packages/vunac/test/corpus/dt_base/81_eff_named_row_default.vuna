@@ -1,0 +1,18 @@
+import Base
+-- D2/D3/D6：裸标签行 = 默认实例名 "default"；perform / handle 都不写实例名。
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Class.Monad as Monad
+import Base.Data.Nat as Nat
+
+prog : Eff [ConsoleOp] Nat
+prog = do
+  n <- perform (Print "hi")
+  pure (n + 1)
+
+main : Nat
+main = runPure (handle prog {
+  Print s k -> k 1
+  EPrint s k -> k 0
+}
+)

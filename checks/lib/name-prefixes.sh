@@ -6,11 +6,11 @@
 # 里再写 `startsWith "Base."` 之类会把名字编码泄漏到语义层。
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-if [ ! -d "$root/packages/compiler/lib" ]; then root=$(pwd); fi
+if [ ! -d "$root/packages/vunac/lib" ]; then root=$(pwd); fi
 
 bad=$(grep -rnE 'startsWith "(Base|Vuna)(\.|_d)' --include='*.vuna' \
-  "$root/packages/compiler/lib/Vuna/Compiler/Elab" \
-  "$root/packages/compiler/lib/Vuna/Compiler/Loader" 2>/dev/null || true)
+  "$root/packages/vunac/lib/Vunac/Elab" \
+  "$root/packages/vunac/lib/Vunac/Loader" 2>/dev/null || true)
 if [ -n "$bad" ]; then
   echo "name-prefixes: 名字身份必须经 Frontend.Rast，不得在 Elab/Loader 里按包名前缀判别：" >&2
   printf '%s\n' "$bad" >&2

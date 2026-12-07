@@ -98,24 +98,24 @@ fi
 
 if selected native; then
   echo "== native =="
-  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vuna-compiler}" ]; then
+  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}" ]; then
     bash bench/native.sh --full --growth --runs 3 --json bench/baselines/native.json
   else
-    echo "skip native: 先 nix build .#vuna-native-compiler-with-native --out-link result-native"
+    echo "skip native: 先 nix build .#vunac-native-with-native --out-link result-native"
   fi
 fi
 
 if selected native-selfhost; then
   echo "== native-selfhost =="
-  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vuna-compiler}" ] && \
-     [ -x "${VUNA_OCAML:-$ROOT/result-compiler/bin/vuna-compiler}" ]; then
+  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}" ] && \
+     [ -x "${VUNA_OCAML:-$ROOT/result-compiler/bin/vunac}" ]; then
     if [ "$QUICK" = 1 ]; then
       bash bench/native-selfhost.sh --runs 1 --json bench/baselines/native-selfhost.json --selfhost
     else
       bash bench/native-selfhost.sh --runs 3 --json bench/baselines/native-selfhost.json --selfhost
     fi
   else
-    echo "skip native-selfhost: 先 nix build .#vuna-native-compiler-with-native --out-link result-native 与 .#vuna-ocaml-compiler --out-link result-compiler"
+    echo "skip native-selfhost: 先 nix build .#vunac-native-with-native --out-link result-native 与 .#vunac-ocaml --out-link result-compiler"
   fi
 fi
 

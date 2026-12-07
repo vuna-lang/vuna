@@ -1,0 +1,256 @@
+module Vunac.Loader.Expand where
+
+import Base
+-- Vunac.Loader.Expand：内置宏与用户宏的 AST→AST 展开 pass。
+--
+-- 时机：parser 已产出 `name!` 的保留名标记（`@vuna@macro@name`，见 `Frontend/Ast`），
+-- `Loader.Flatten` 在 fixity 重排之后、名字解析之前调用本模块。展开后 AST 里不再有
+-- 标记，Elab / Codegen / 接口缓存都只看到普通表达式。
+--
+-- 规则：先递归展开实参，再套用宏；插入节点的 span 一律取调用点 span、id 取
+-- `Ast.synthNodeRef`（由调用点区间起点决定，见 `Ast.synthNodeIdBase`），实参保留自身
+-- span / id。于是任何生成节点都能按 id 反查到它是从哪个宏调用展开的（source map）。
+--
+-- 内置宏（文本日志规范见 `docs/reference/logging.md`，事件规范见
+-- `docs/reference/observability.md` §4.3）：
+--   * `log! "level" msg` → `if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0`
+--     （`scope` 是本模块名，展开期烘入；关闭或被 `VUNA_LOG_SCOPE` 过滤时 `msg` 不求值）；
+--   * `mark! name` → `@vuna@obs@mark name`：瞬时标记事件（`VUNA_OBS` 分级开关；
+--     实参在关闭级别下仍会求值，需要时用 `Obs.obsOn 0` 自行判）。
+--
+-- 用户宏：定义在 `macro name p1 p2 = body`（`Loader.Macro` 已在定义期把模板自由名
+-- 落到定义模块、把模板 binder 换成 `#macro…`）。展开做成参数替换；模板里的嵌套宏
+-- 按**定义模块**的可见表递归展开，循环报 `RN_MacroCycle`。
+import Base.Data.List as List
+import Base.Data.Nat as Nat
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.Resolve
+import Vunac.Frontend.Ast
+import Vunac.Frontend.AstWalk
+import Vunac.Frontend.Reserved
+import Vunac.Base.Intrinsics
+import Vunac.Loader.Macro
+
+-- 展开递归的 fuel：AST 合法输入必然收敛，这里只防实现 bug 造成的死循环。
+expandFuelBound : Int
+expandFuelBound = 1073741824
+
+-- | 展开上下文：当前展开点的可见表与模块（`log!` 的 scope / 嵌套宏的定义点）。
+record ExpandCtx where
+  ecEnv : MacroEnv
+  ecSite : String
+  ecTable : MacroTable
+  ecStack : List String
+
+-- | 展开一组声明里的全部宏调用；无宏时逐节点重建 AST、语义与 span 不变。
+export expandDecls : MacroEnv -> String -> MacroTable -> List Decl -> Check (List Decl)
+expandDecls env site table decls =
+  mapDeclsWith (expandDecl (expandFuelBound) (ExpandCtx env site table [])) decls
+
+expandDecl : Int -> ExpandCtx -> Decl -> Check Decl
+expandDecl fuel ctx d =
+  if fuel <= 0 then
+    icFuel "macro expansion"
+  else
+    mapDeclWith
+      (expandExpr (fuel - 1) ctx)
+      (\p => OkC p)
+      (expandDecl (fuel - 1) ctx)
+      (\param => OkC param)
+      d
+
+-- 只有宏调用点需要特殊处理（`EVar` 裸名、`EApp` 直接应用）；其余构造子一律走
+-- `AstWalk.mapExpr` 递归子节点——新增 `Expr` 构造子只需在 `AstWalk` 里登记。
+expandExpr : Int -> ExpandCtx -> Expr -> Check Expr
+expandExpr fuel ctx e =
+  if fuel <= 0 then
+    icFuel "macro expansion"
+  else
+    case e of
+      EVar name sp =>
+        case macroNameOf name of
+          Just macroName => expandCall (fuel - 1) ctx macroName [] sp
+          Nothing => OkC e
+      EApp fn args sp =>
+        case fn of
+          EVar name _ =>
+            case macroNameOf name of
+              Just macroName => Vunac.Base.Check.bind (mapExprList (expandExpr (fuel - 1) ctx) args) (\args2 => expandCall (fuel - 1) ctx macroName args2 sp)
+              Nothing => mapExpr (expandExpr (fuel - 1) ctx) e
+          _ => mapExpr (expandExpr (fuel - 1) ctx) e
+      -- 兜底刻意指向 `AstWalk.mapExpr`（形状表在那里）；叶子以外的新构造子登记后自动覆盖。
+      -- vuna-lint: disable-next-line closed-adt-catch-all
+      _ => mapExpr (expandExpr (fuel - 1) ctx) e
+
+-- | 展开一个 `name!` 调用：内置宏优先，其次查当前可见表里的用户宏。
+expandCall : Int -> ExpandCtx -> String -> List Expr -> NodeRef -> Check Expr
+expandCall fuel ctx name args sp =
+  if fuel <= 0 then
+    icFuel "macro expansion"
+  else if name == "log" then
+    expandLog ctx.ecSite args sp
+  else if name == "mark" then
+    expandMark args sp
+  else
+    case lookupMacro ctx.ecTable name of
+      Nothing => rnAt1 (nodeRefSpan sp) (UnknownMacro name) name
+      Just def => expandUserMacro (fuel - 1) ctx def args sp
+
+expandLog : String -> List Expr -> NodeRef -> Check Expr
+expandLog scope [levelExpr, msg] sp =
+  case levelExpr of
+    EStr level _ =>
+      case logLevelOf level of
+        Just n => OkC (logExpand scope n msg sp)
+        Nothing => rnAt1 (nodeRefSpan sp) (LogLevelUnknown level) level
+    _ => rnAt0 (nodeRefSpan sp) LogLevelNotLiteral
+expandLog _ args sp = macroArityMismatch "log" 2 args sp
+
+expandMark : List Expr -> NodeRef -> Check Expr
+expandMark [msg] sp =
+  let
+    sref = synthNodeRef sp
+  in OkC (EApp (internalRef obsMarkIntrinsicName sref) [msg] sref)
+expandMark args sp = macroArityMismatch "mark" 1 args sp
+
+expandUserMacro : Int -> ExpandCtx -> MacroDef -> List Expr -> NodeRef -> Check Expr
+expandUserMacro fuel ctx def args sp =
+  let
+    key = "${def.macroDefModule}|${def.macroDefName}"
+  in if memName key ctx.ecStack then
+    rnAt1 (nodeRefSpan sp) (MacroCycle def.macroDefName) def.macroDefName
+  else if length args /= length def.macroDefParams then
+    macroArityMismatch def.macroDefName (length def.macroDefParams) args sp
+  else
+    Vunac.Base.Check.bind (substAndStamp def.macroDefParams args def.macroDefBody (synthNodeRef sp)) (
+        \body =>
+          let
+            table =
+              case tableForSite ctx.ecEnv def.macroDefModule of
+                Just t => t
+                Nothing => emptyMacroTable
+            ctx2 = ExpandCtx ctx.ecEnv def.macroDefModule table (key :: ctx.ecStack)
+          in expandExpr fuel ctx2 body
+      )
+
+-- 模板节点先统一贴到调用点（id/span），再把参数洞替换成实参（实参保留自己的身份）。
+substAndStamp : List String -> List Expr -> Expr -> NodeRef -> Check Expr
+substAndStamp params args body sp =
+  Vunac.Base.Check.bind
+    (stampExpr expandFuelBound sp body)
+    (\body2 => OkC (substParams expandFuelBound params args body2))
+
+stampExpr : Int -> NodeRef -> Expr -> Check Expr
+stampExpr fuel r e =
+  if fuel <= 0 then
+    icFuel "macro expansion"
+  else
+    Vunac.Base.Check.bind
+      (mapExprPat (stampExpr (fuel - 1) r) (stampPat (fuel - 1) r) e)
+      (\e2 => OkC (withExprRef r e2))
+
+stampPat : Int -> NodeRef -> Pat -> Check Pat
+stampPat fuel r p =
+  if fuel <= 0 then
+    icFuel "macro expansion"
+  else
+    Vunac.Base.Check.bind (mapPat (stampPat (fuel - 1) r) p) (\p2 => OkC (withPatRef r p2))
+
+substParams : Int -> List String -> List Expr -> Expr -> Expr
+substParams fuel params args e =
+  if fuel <= 0 then
+    e
+  else
+    case e of
+      EVar name ref =>
+        case paramIndex params name of
+          Just i => argAt args i e
+          Nothing =>
+            case splitOnDot name of
+              head :: _ :: _ =>
+                case paramIndex params head of
+                  Just i => foldFields (argAt args i e) (dropNamePrefix (head ++ ".") name) ref
+                  Nothing => e
+              _ => e
+      _ =>
+        case mapExpr (\child => OkC (substParams (fuel - 1) params args child)) e of
+          OkC e2 => e2
+          ErrC _ => e
+
+-- | 参数作为字段访问的基座（`p.x`）：把参数替换成实参后拼字段链。
+foldFields : Expr -> String -> NodeRef -> Expr
+foldFields base dots ref =
+  case splitOnDot dots of
+    [] => base
+    seg :: rest => foldFieldSegs (EField base seg ref) rest ref
+
+-- | 逐段拼字段链。
+foldFieldSegs : Expr -> List String -> NodeRef -> Expr
+foldFieldSegs base [] _ = base
+foldFieldSegs base (seg :: rest) ref = foldFieldSegs (EField base seg ref) rest ref
+
+paramIndex : List String -> String -> Maybe Int
+paramIndex params name = paramIndexGo 0 params name
+
+paramIndexGo : Int -> List String -> String -> Maybe Int
+paramIndexGo _ [] _ = Nothing
+paramIndexGo i (p :: rest) name = if p == name then Just i else paramIndexGo (i + 1) rest name
+
+argAt : List Expr -> Int -> Expr -> Expr
+argAt [] _ fallback = fallback
+argAt (a :: rest) i fallback = if i <= 0 then a else argAt rest (i - 1) fallback
+
+-- | 展开一个已解析的 `name!` 调用（单点展开，LSP hover 用；不带模块可见表）。
+export expandCallExpr : String -> String -> List Expr -> NodeRef -> Check Expr
+expandCallExpr scope name args sp =
+  Vunac.Base.Check.bind
+    (mapExprList (expandExpr expandFuelBound (ExpandCtx emptyMacroEnv scope emptyMacroTable [])) args)
+    (\args2 => expandCall expandFuelBound (ExpandCtx emptyMacroEnv scope emptyMacroTable []) name args2 sp)
+
+-- | 同上，但带调用点的宏可见表（LSP 对同文件用户宏的单点展开用）。
+export expandCallExprWith : MacroEnv -> String -> MacroTable -> String -> List Expr -> NodeRef -> Check Expr
+expandCallExprWith env scope table name args sp =
+  let
+    ctx = ExpandCtx env scope table []
+  in Vunac.Base.Check.bind
+    (mapExprList (expandExpr expandFuelBound ctx) args)
+    (\args2 => expandCall expandFuelBound ctx name args2 sp)
+
+-- ---------------------------------------------------------------
+-- 内置宏展开
+-- ---------------------------------------------------------------
+-- 隐藏原语引用：宏展开产生的名字带 `!` 前缀（`!` 不是标识符字符，用户源码词法
+-- 写不出这个形态）；`Loader.Resolve` 只对带 `!` 前缀的名字直通（剥前缀后交给
+-- 隐藏 intrinsic 的签名），源码手写的 `@vuna@…` 一律 RN_UnknownName。
+internalRef : String -> NodeRef -> Expr
+internalRef name sp = EVar ("!" ++ name) (synthNodeRef sp)
+
+-- | `log!` 的级别字面量 → 整数（与运行时 `dtp_log_*` 的排序一致）。
+logLevelOf : String -> Maybe Int
+logLevelOf s = lookupPair s [("error", 0), ("warn", 1), ("info", 2), ("debug", 3), ("trace", 4)]
+
+-- `log!` 的开关查询：级别 + 模块 scope。
+logOnRef : Int -> String -> NodeRef -> Expr
+logOnRef level scope sp =
+  let
+    sref = synthNodeRef sp
+  in EApp (internalRef logOnIntrinsicName sref) [EInt level sref, EStr scope sref] sref
+
+-- | `log!` 的展开：`if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0`。
+-- 关闭或 scope 被过滤时只付一次门控查询，`msg` 不求值。
+logExpand : String -> Int -> Expr -> NodeRef -> Expr
+logExpand scope level msg sp =
+  let
+    sref = synthNodeRef sp
+  in EIf
+    (logOnRef level scope sref)
+    (EApp (internalRef logEmitIntrinsicName sref) [EInt level sref, EStr scope sref, msg] sref)
+    (EInt 0 sref)
+    sref
+
+macroArityMismatch : String -> Int -> List Expr -> NodeRef -> Check Expr
+macroArityMismatch name expected args sp =
+  let
+    expectedText = strFromInt expected
+    actualText = strFromInt (natToInt (length args))
+  in rnAt3 (nodeRefSpan sp) (MacroArity name expectedText actualText) name expectedText actualText

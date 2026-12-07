@@ -6,6 +6,7 @@
 -- 适配层把它作为 `Test.Engine.runProjectWith` 的解释器；纯测试用 `Test.Host.runHostMock`。
 module Test.RealHost where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

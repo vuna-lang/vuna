@@ -1,5 +1,6 @@
 module Vuna.Ir.Kinds where
 
+import Base
 -- Vuna.Ir.Kinds：IR 值的**运行时 kind**（表示层分类的唯一真源）。
 --
 -- 为什么在这里：擦除后 IR 只保证「运行时类型槽可能缺失」，而「这个 binder / 这个值位置

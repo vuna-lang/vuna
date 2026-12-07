@@ -1,6 +1,6 @@
 module Base.Data.Nat where
 
-export import Vuna.Core (Nat, Zero, Succ, plus, minus, mult, toInt)
+export import Core (Nat(..), plus, minus, mult, toInt)
 import Base.Data.Int
 import Base.Data.Maybe
 import Base.Class.Convert

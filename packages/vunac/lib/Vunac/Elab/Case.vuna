@@ -1,0 +1,766 @@
+module Vunac.Elab.Case where
+
+import Base
+-- Vunac.Elab.Case：case 精化的**基础设施**：索引合一（unifyIdx）、构造子结果值（scrutinee 反射）、
+-- 模式 telescope 绑定（bindCtorTele）、分支可达性（BranchVerdict + allCtorsUnsatisfiable）、
+-- 覆盖率、以及 case 分支的源级校验（兜底位置 / 重复构造子 / 重复字面量）。
+-- case 的检查规则本身与 `checkE` 互递归，留在 `Elab.Term`。
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
+--
+-- 分支可达性只有**一个**判据 —— `BranchVerdict`。省略一个分支（覆盖率）
+-- 与写出一个分支（elabConAlt）都跑同一套「索引合一 + 上下文空族」判定；上下文空族又
+-- 统一落到 `allCtorsUnsatisfiable`（`isEmptyFamilyValue` 的唯一实现）。精化路径只有两条：
+-- 先降级成模式矩阵，或直接走规范形。
+--
+-- 覆盖结论统一落到 `Elab.Coverage.CoverVerdict`：`checkCoverage` 用 `branchVerdict`
+-- 逐构造子判可达后给出 `CoverProved` / 报缺；clause 有用性用的根列可达集合
+-- （`firstColumnCover`）也由同一个 `branchReachable` 算出，矩阵不再按「构造子名字集合」
+-- 放行索引族。
+import Base.Data.List as List
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Conv
+import Vunac.Core.NatView
+import Vunac.Base.ErrorCatalog
+import Vunac.Base.ErrorCatalog.Usage
+import Vunac.Elab.Meta
+import Vunac.Elab.Usage
+import Vunac.Elab.Coverage
+import Vunac.Elab.Types
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+import Vunac.Base.Intrinsics
+
+-- ---------------------------------------------------------------
+-- 索引合一（unifyIdx）
+-- ---------------------------------------------------------------
+-- 只做索引层面的一阶合一：把 case 分支构造子的结果索引与 scrutinee 的索引对齐。
+-- 可合一 ⇒ 产出精化表（level ↦ Value），分支体内所有类型求值都带上它；
+-- 不可合一 ⇒ 该分支不可达：省略即合法（覆盖率跳过），写出即报错。
+-- 方向约定：优先精化 **level 更大**（更内层）的变量，于是 ctor 一侧的新鲜变量精化成
+-- scrutinee 的真实变量（`m ↦ n`），不会把真实变量解到分支作用域外（level 形态，无需 de Bruijn）。
+-- | 索引合一失败的统一错误（`TC_ImpossibleBranchIndex`）。
+export unifyErr : Check a
+unifyErr = ErrC (tcMsg ImpossibleBranchIndex [])
+
+export unifyIdxList : Ec -> List (Int, Value) -> Int -> Int -> List Value -> List Value -> Check (List (Int, Value))
+-- 耗尽不是「分支不可达」：那条结论会让覆盖率放过一个可达分支。报独立的燃料错误。
+unifyIdxList ec acc depth fuel xs ys =
+  if fuel <= 0 then ErrC (tcMsg IndexFuel []) else unifyIdxListGo ec acc depth fuel xs ys
+
+unifyIdxListGo : Ec -> List (Int, Value) -> Int -> Int -> List Value -> List Value -> Check (List (Int, Value))
+unifyIdxListGo ec acc depth fuel [] [] = OkC acc
+unifyIdxListGo ec acc depth fuel (x :: xs) (y :: ys) =
+  Vunac.Base.Check.bind
+    (unifyIdx ec acc depth (fuel - 1) x y)
+    (\acc2 => unifyIdxList ec acc2 depth (fuel - 1) xs ys)
+unifyIdxListGo ec acc depth fuel _ _ = unifyErr
+
+-- ---------------------------------------------------------------
+-- 索引合一的固定预算
+-- ---------------------------------------------------------------
+-- `VNat` 字面量是叶子；开放 `Succ` 链由源码大小决定，固定预算覆盖常规深度，耗尽仍
+-- 报 `IndexFuel`（保守判可达），不再按值里的 Nat 前缀深度派生。
+idxFuelBase : Int
+idxFuelBase = 4096
+
+export unifyIdxListDefault : Ec -> List (Int, Value) -> Int -> List Value -> List Value -> Check (List (Int, Value))
+unifyIdxListDefault ec acc depth xs ys = unifyIdxList ec acc depth idxFuelBase xs ys
+
+-- | 把 case 分支构造子的结果索引与 scrutinee 的索引一阶合一，返回精化表（level ↦ Value）。
+export unifyIdx : Ec -> List (Int, Value) -> Int -> Int -> Value -> Value -> Check (List (Int, Value))
+unifyIdx ec acc depth fuel a b =
+  if fuel <= 0 then
+    ErrC (tcMsg IndexFuel [])
+  else
+    let
+      a2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue acc defaultFuel a)
+      b2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue acc defaultFuel b)
+    in case a2 of
+      VNeutral (NVar an al []) =>
+        case b2 of
+          VNeutral (NVar bn bl []) => if al == bl then OkC acc else if al < bl then if occursLevel occursFuel depth bl a2 then unifyErr else OkC ((::) (bl, a2) acc) else if occursLevel occursFuel depth al b2 then unifyErr else OkC ((::) (al, b2) acc)
+          _ => if occursLevel occursFuel depth al b2 then unifyErr else OkC ((::) (al, b2) acc)
+      _ =>
+        case b2 of
+          VNeutral (NVar bn bl []) => if occursLevel occursFuel depth bl a2 then unifyErr else OkC ((::) (bl, a2) acc)
+          _ => unifyIdxRigid ec acc depth (fuel - 1) a2 b2
+
+-- occurs check：精化成自己会导致无限链。
+-- `depth` 是当前上下文深度：Pi/Lam 的闭包必须用**新鲜变量**实例化后扫描，不能扫
+-- `Closure.env`——env 里恰好包含被合一分支的局部 ctx（例如 `Wrap (Int -> Int)` 的构造子
+-- tele 变量被精化成捕获局部变量的 Pi），按 env 扫会把「引用了分支作用域内的变量」误判成
+-- 「引用了 lvl」，于是索引合一失败、合法分支被报 `TC_ImpossibleBranchIndex`。
+-- 实例化变量用 `_occurs` 这个名字 + 不与 `lvl` 相同的 level（见 occursFreshLevel）。
+-- 扫描带 fuel：实例化闭包后递归不再沿值结构下降（SCT 无法证明终止），用递减 fuel 兜底。
+-- 耗尽按**保守方向**回答 `True`（当成「可能 occurs」）：漏报 occurs 会把量词变量解到
+-- 含它自己的值里，得到无穷链；误报只会让这一次索引合一失败（可诊断），不会造出坏类型。
+export occursLevel : Int -> Int -> Int -> Value -> Bool
+occursLevel fuel depth lvl v =
+  if fuel <= 0 then
+    True
+  else
+    case v of
+      VNeutral n =>
+        case n of
+          NVar _name l sp => l == lvl || occursLevelList (fuel - 1) depth lvl sp
+          NGlobal _g sp => occursLevelList (fuel - 1) depth lvl sp
+      VPi _name _implicit _rig dom clo => occursLevel (fuel - 1) depth lvl dom || occursLevel (fuel - 1) depth lvl (applyClosure clo (VNeutral (NVar "_occurs" (occursFreshLevel depth lvl) [])))
+      VLam _name _rig clo => occursLevel (fuel - 1) depth lvl (applyClosure clo (VNeutral (NVar "_occurs" (occursFreshLevel depth lvl) [])))
+      VMeta _m sp => occursLevelList (fuel - 1) depth lvl sp
+      VCon _c args => occursLevelList (fuel - 1) depth lvl args
+      VApp f a => occursLevel (fuel - 1) depth lvl f || occursLevel (fuel - 1) depth lvl a
+      VCase scrut _alts => occursLevel (fuel - 1) depth lvl scrut
+      VProj base _c _tele _i _fi => occursLevel (fuel - 1) depth lvl base
+      VIf c th el => occursLevel (fuel - 1) depth lvl c || occursLevel (fuel - 1) depth lvl (evalClosure th) || occursLevel (fuel - 1) depth lvl (evalClosure el)
+      VType _l => False
+      VInt _n => False
+      VNat _n => False
+      VStr _s => False
+      VFloat _raw => False
+      VBool _b => False
+
+-- 实例化 Pi/Lam 用的新鲜变量 level：正常情况下就是 ctx depth（与更内层的 ctx 变量区分）；
+-- 但 unify 的「新鲜 tele 变量」也从 depth 起编号，`lvl` 可能恰好等于 depth——那时用 depth
+-- 会把新鲜变量自己当成 occurs（误判），退一格用 lvl + 1。
+occursFreshLevel : Int -> Int -> Int
+occursFreshLevel depth lvl = if depth == lvl then lvl + 1 else depth
+
+export occursLevelList : Int -> Int -> Int -> List Value -> Bool
+occursLevelList fuel depth lvl [] = False
+occursLevelList fuel depth lvl (v :: rest) =
+  occursLevel (fuel - 1) depth lvl v || occursLevelList (fuel - 1) depth lvl rest
+
+-- occurs 扫描的 fuel 余量：值可能很大（Nat 字面量索引展开成链），给足上限；真正的递归
+-- 深度由值的大小决定，不会到满额。
+occursFuel : Int
+occursFuel = 1000000
+
+-- Nat 字面量与构造子视图的分解：`VNat 0` 对 `Zero`，`VNat (n+1)` 对 `Succ v`。
+-- 递归回 `unifyIdx`，让 `Succ n` 里的分支变量真正绑到 `VNat (n-1)`，而不是只做相等判定。
+unifyNatLiteral : Ec -> List (Int, Value) -> Int -> Int -> Int -> Value -> Check (List (Int, Value))
+unifyNatLiteral ec acc depth fuel n other =
+  case other of
+    VNat m => if n == m then OkC acc else unifyErr
+    VCon _ _ => unifyNatView ec acc depth fuel n other
+    VNeutral _ => unifyNatView ec acc depth fuel n other
+    VApp _ _ => unifyNatView ec acc depth fuel n other
+    -- 其它类型形态不是 Nat 构造子；回落到 conv 只为让已解 meta / 卡住项给出常规失配。
+    VType _ => unifyIdxConv ec acc depth (VNat n) other
+    VPi _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VLam _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VMeta _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VCase _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VProj _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VInt _ => unifyIdxConv ec acc depth (VNat n) other
+    VStr _ => unifyIdxConv ec acc depth (VNat n) other
+    VBool _ => unifyIdxConv ec acc depth (VNat n) other
+    VIf _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VFloat _ => unifyIdxConv ec acc depth (VNat n) other
+
+unifyNatView : Ec -> List (Int, Value) -> Int -> Int -> Int -> Value -> Check (List (Int, Value))
+unifyNatView ec acc depth fuel n other =
+  case natView other of
+    NatZero => if n == 0 then OkC acc else unifyErr
+    NatSucc v => if n <= 0 then unifyErr else unifyIdx ec acc depth (fuel - 1) (VNat (n - 1)) v
+    NatStuck => unifyIdxConv ec acc depth (VNat n) other
+
+-- 刚性位置：构造子/中性头按结构递归，其余回落到 conv 的相等性判定。
+export unifyIdxRigid : Ec -> List (Int, Value) -> Int -> Int -> Value -> Value -> Check (List (Int, Value))
+unifyIdxRigid ec acc depth fuel a b =
+  if fuel <= 0 then
+    unifyErr
+  else
+    case a of
+      VCon c xs =>
+        case b of
+          VCon c2 ys => if c == c2 then unifyIdxList ec acc depth (fuel - 1) xs ys else unifyErr
+          VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
+          VType _ => unifyErr
+          VPi _ _ _ _ _ => unifyErr
+          VLam _ _ _ => unifyErr
+          VNeutral _ => unifyErr
+          VMeta _ _ => unifyErr
+          VApp _ _ => unifyErr
+          VCase _ _ => unifyErr
+          VProj _ _ _ _ _ => unifyErr
+          VInt _ => unifyErr
+          VStr _ => unifyErr
+          VBool _ => unifyErr
+          VIf _ _ _ => unifyErr
+          VFloat _ => unifyErr
+      VNeutral (NGlobal g sp) =>
+        case b of
+          VNeutral (NGlobal g2 sp2) => if g == g2 then unifyIdxList ec acc depth (fuel - 1) sp sp2 else unifyIdxConv ec acc depth a b
+          VNeutral (NVar _ _ _) => unifyIdxConv ec acc depth a b
+          VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
+          VCon _ _ => unifyIdxConv ec acc depth a b
+          VType _ => unifyIdxConv ec acc depth a b
+          VPi _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VLam _ _ _ => unifyIdxConv ec acc depth a b
+          VMeta _ _ => unifyIdxConv ec acc depth a b
+          VApp _ _ => unifyIdxConv ec acc depth a b
+          VCase _ _ => unifyIdxConv ec acc depth a b
+          VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VInt _ => unifyIdxConv ec acc depth a b
+          VStr _ => unifyIdxConv ec acc depth a b
+          VBool _ => unifyIdxConv ec acc depth a b
+          VIf _ _ _ => unifyIdxConv ec acc depth a b
+          VFloat _ => unifyIdxConv ec acc depth a b
+      VType i =>
+        case b of
+          VType j => if levelEq i j then OkC acc else unifyErr
+          _ => unifyErr
+      VInt n =>
+        case b of
+          VInt m => if n == m then OkC acc else unifyErr
+          _ => unifyErr
+      VNat n => unifyNatLiteral ec acc depth (fuel - 1) n b
+      VStr s =>
+        case b of
+          VStr s2 => if s == s2 then OkC acc else unifyErr
+          _ => unifyErr
+      VFloat s =>
+        case b of
+          VFloat s2 => if s == s2 then OkC acc else unifyErr
+          _ => unifyErr
+      VBool x =>
+        case b of
+          VBool y => if x == y then OkC acc else unifyErr
+          _ => unifyErr
+      VPi _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VLam _ _ _ => unifyIdxConv ec acc depth a b
+      VNeutral _ => unifyIdxConv ec acc depth a b
+      VMeta _ _ => unifyIdxConv ec acc depth a b
+      VApp _ _ => unifyIdxConv ec acc depth a b
+      VCase _ _ => unifyIdxConv ec acc depth a b
+      VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VIf _ _ _ => unifyIdxConv ec acc depth a b
+
+-- conv 回落：只判定相等（索引里的 meta 求解读由 conv 的解表负责）。
+export unifyIdxConv : Ec -> List (Int, Value) -> Int -> Value -> Value -> Check (List (Int, Value))
+unifyIdxConv ec acc depth a b =
+  case conv (ecDefTbl ec) (ecSolsP ec) depth a b of
+    OkC _sols2 => OkC acc
+    ErrC _e => unifyErr
+
+-- ---------------------------------------------------------------
+-- 分支可达性 —— 唯一判据（省略/写出共用）
+-- ---------------------------------------------------------------
+-- 一个分支不可达只有两种来源，且都产自同一套计算：
+--   ① 构造子结果索引与 scrutinee 索引一阶合一失败（`BranchImpossibleIndex`）；
+--   ② 分支上下文里某个 binder 的类型是空归纳族（`BranchImpossibleEmptyCtx`）——
+--      空族判定唯一实现是 `isEmptyFamilyValue` → `allCtorsUnsatisfiable`。
+-- 覆盖率（省略分支）与 elabConAlt（写出分支）都问 `BranchVerdict`，因此不会再出现
+-- 「写也错、省也错」：一个分支要么可达（两边都接受），要么不可达（写出报错、省略合法）。
+export data BranchVerdict(..) : Type where
+  BranchOk : BranchVerdict
+  BranchImpossibleIndex : BranchVerdict
+  BranchImpossibleEmptyCtx : BranchVerdict
+
+export branchIsReachable : BranchVerdict -> Bool
+branchIsReachable BranchOk = True
+branchIsReachable _ = False
+
+-- 索引合一成功之后的判定：上下文空族（与覆盖率完全同一实现）。
+export branchAfterUnify : Ec -> Ctx -> List (Int, Value) -> BranchVerdict
+branchAfterUnify ec branchCtx refs =
+  if ctxHasEmptyBinder ec (ctxRefine branchCtx refs) then BranchImpossibleEmptyCtx else BranchOk
+
+-- 覆盖率用它模拟一个**未写出**的构造子分支：绑哑通配（只借绑定与求值），不合成分支体。
+-- 绑定失败 / 残参是内部口径不一致（`wildArgs` 与 `ctorExplicitArity` 同源），报 ICE；
+-- 索引合一燃料耗尽时保守判「可达」（要求写出分支），不能当成不可达而放过。
+export branchVerdict : Ctx -> Ec -> List Value -> DtCtor -> Check BranchVerdict
+branchVerdict ctx ec idxs ctor =
+  Vunac.Base.Check.bind
+    (bindCtorTele (dtCtorName ctor) (ctorExplicitNames (dtCtorType ctor)) ctx (dtCtorType ctor) (wildArgs (ctorExplicitArity (dtCtorType ctor))))
+    (
+      \p =>
+        case p of
+          (branchCtx, _, leftover) =>
+            if nonEmpty leftover then
+              icInternal "case coverage: constructor telescope arity mismatch"
+            else
+              case unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) (map (\v => refineValue [] defaultFuel v) idxs) of
+                ErrC e => if e.diagCode == tcCode IndexFuel then OkC BranchOk else OkC BranchImpossibleIndex
+                OkC refs => OkC (branchAfterUnify ec branchCtx refs)
+    )
+
+export branchReachable : Ctx -> Ec -> List Value -> DtCtor -> Check Bool
+branchReachable ctx ec idxs ctor =
+  Vunac.Base.Check.bind (branchVerdict ctx ec idxs ctor) (\v => OkC (branchIsReachable v))
+
+-- ---------------------------------------------------------------
+-- clause 有用性用的「根列可达集合」
+-- ---------------------------------------------------------------
+-- 模式矩阵（`Elab.Coverage.clauseCover`）在多 clause 函数的**根列**（第一个显式参数）
+-- 上判「前面的子句是否已覆盖一切」。参数族可以按构造子名字判，但索引族的名字集合不等于
+-- 可达集合（`Vec 2 a` 没有 `VNil`）——这正是不再静默放行的关键：把这里算出的可达集合
+-- 交给矩阵，矩阵只在根列用它筛掉不可构造的构造子。
+--
+-- 第一列的类型与 `resolveClausePatsFuel` 同口径：隐式 binder 实例化成新鲜中性变量
+-- （索引里因此保留中性项 → `branchReachable` 保守判「可达」）。
+firstColumnEnv : Nat -> Ec -> Ctx -> Value -> Maybe (Ctx, Value)
+firstColumnEnv 0 ec ctx ty = Nothing
+firstColumnEnv (Succ fuel2) ec ctx ty =
+  case forceVal ec ty of
+    VPi name implicit _rig dom clo =>
+      if implicit then
+        let
+          ctx2 = ctxBindValue name dom ctx
+          v = VNeutral (NVar name (ctxDepth ctx) [])
+        in firstColumnEnv fuel2 ec ctx2 (applyClosure clo v)
+      else
+        Just (ctx, dom)
+    _ => Nothing
+
+-- 第一列类型的全部构造子（显式参数个数）与其中**可达**的构造子名。
+-- 可达性唯一判据是 `branchReachable`（省略分支 / 写出分支同一实现）。
+-- 第一列（第一个显式参数）的类型是否是 canonical Nat；供函数 clause 的字面量
+-- 不穷尽诊断使用（所有字面量 clause 没有兜底时不可能覆盖 Nat）。
+export firstColumnIsNat : Ec -> Ctx -> Value -> Bool
+firstColumnIsNat ec ctx ty =
+  case firstColumnEnv (natFromInt 512) ec ctx ty of
+    Nothing => False
+    Just (_, colTy) =>
+      case forceVal ec colTy of
+        VNeutral (NGlobal g []) => g == natTypeName
+        _ => False
+
+export firstColumnCover : Ec -> Ctx -> Value -> Check (Maybe (List (String, Int), List String))
+firstColumnCover ec ctx ty =
+  case firstColumnEnv (natFromInt 512) ec ctx ty of
+    Nothing => OkC Nothing
+    Just (colCtx, colTy) =>
+      case forceVal ec colTy of
+        VNeutral (NGlobal fam idxs) =>
+          case dtDataLookupEc ec fam of
+            Nothing => OkC Nothing
+            Just dd => firstColumnCoverGo colCtx ec idxs (dtDataCtors dd) [] []
+        _ => OkC Nothing
+
+firstColumnCoverGo : Ctx -> Ec -> List Value -> List DtCtor -> List (String, Int) -> List String -> Check (Maybe (List (String, Int), List String))
+firstColumnCoverGo colCtx ec idxs [] ctors reachable = OkC (Just (reverse ctors, reverse reachable))
+firstColumnCoverGo colCtx ec idxs (ctor :: rest) ctors reachable =
+  Vunac.Base.Check.bind
+    (branchReachable colCtx ec idxs ctor)
+    (\ok => firstColumnCoverGo colCtx ec idxs rest ((dtCtorName ctor, ctorExplicitArity (dtCtorType ctor)) :: ctors) (if ok then dtCtorName ctor :: reachable else reachable))
+
+-- | 一个类型值当前可达的构造子（canonical 名 + 显式模式参数个数）与 record 字段名。
+-- 头不是数据族（函数类型 / 类型变量 / 未解元变量）或没有可达构造子时返回 `Nothing`；
+-- 索引族按当前类型实参做本地合一，过滤掉不可达构造子（`Vec a (Succ n)` 没有 `VNil`）。
+export reachableSplitOf : Ec -> Int -> Value -> Maybe DtSplit
+reachableSplitOf ec depth ty =
+  case forceVal ec ty of
+    VNeutral (NGlobal fam sp) =>
+      case dtDataLookupEc ec fam of
+        Nothing => Nothing
+        Just dd =>
+          if dtDataIsRecord dd then
+            Just (DtSplitRecord (map dtFieldName (dtDataFields dd)))
+          else
+            let
+              reachable = filter (\c => ctorReachable ec c sp depth) (dtDataCtors dd)
+            in case reachable of
+              [] => Nothing
+              _ => Just (DtSplitData (map (\c => (dtCtorName c, ctorExplicitArity (dtCtorType c))) reachable))
+    _ => Nothing
+
+-- | 单个构造子的结果索引是否与给定索引合一（本地试算，不提交）。
+ctorReachable : Ec -> DtCtor -> List Value -> Int -> Bool
+ctorReachable ec ctor idxs depth =
+  case unifyIdxListDefault ec [] depth (ctorResultVals ctor depth) idxs of
+    OkC _ => True
+    ErrC _ => False
+
+export wildArgs : Int -> List Pat
+wildArgs n = if n <= 0 then [] else (::) (PWild noNodeRef) (wildArgs (n - 1))
+
+-- 构造子类型的显式 binder 个数 = case 分支要写的模式个数（隐式 binder 由 bindCtorTele 自理）。
+export ctorExplicitArity : Term -> Int
+ctorExplicitArity (TPi n implicit rig dom cod) =
+  if implicit then ctorExplicitArity cod else 1 + ctorExplicitArity cod
+ctorExplicitArity _ = 0
+
+-- 分支上下文里是否有 binder 的类型求值后是空归纳族。
+export ctxHasEmptyBinder : Ec -> Ctx -> Bool
+ctxHasEmptyBinder ec ctx = ctxHasEmptyBinderAt ec ctx 0 ctx.ctxItems
+
+export ctxHasEmptyBinderAt : Ec -> Ctx -> Int -> List (String, Term) -> Bool
+ctxHasEmptyBinderAt ec ctx idx [] = False
+ctxHasEmptyBinderAt ec ctx idx ((name, ty) :: rest) =
+  isEmptyFamilyValue ec (ctxDepth ctx) (varTypeValue ctx idx ty)
+    || ctxHasEmptyBinderAt ec ctx (idx + 1) rest
+
+-- 值是不是「空归纳族」：族已知，且**每个**构造子的结果索引都与这些索引合一失败
+-- （`Fin Zero`、零构造子的族都算）。合一是本地试算、不提交，所以只会误判成「非空」（保守）。
+export isEmptyFamilyValue : Ec -> Int -> Value -> Bool
+isEmptyFamilyValue ec depth v =
+  case forceVal ec v of
+    VNeutral n =>
+      case n of
+        -- 只有**索引全刚性**时才敢判空：索引里出现中性项（`Fin (f Zero)`）时，「合一一律失败」
+        -- 并不代表类型空（`f Zero` 也许能算到 `Succ k`，只是现在卡住）。这类情况保守判非空，
+        -- 于是覆盖率仍要求写分支（宁可多要一个分支，不可放过真的非穷尽）。
+        NGlobal g sp =>
+          if not (rigidIdxVals sp) then
+            False
+          else
+            case dtDataLookupEc ec g of
+              Just dd => allCtorsUnsatisfiable ec dd sp depth
+              Nothing => False
+        _ => False
+    _ => False
+
+export rigidIdxVals : List Value -> Bool
+rigidIdxVals [] = True
+rigidIdxVals (x :: rest) = isRigidVal x && rigidIdxVals rest
+
+export isRigidVal : Value -> Bool
+isRigidVal (VCon c args) = rigidIdxVals args
+isRigidVal (VType l) = True
+isRigidVal (VInt n) = True
+isRigidVal (VNat n) = True
+isRigidVal (VStr s) = True
+isRigidVal (VFloat raw) = True
+isRigidVal (VBool b) = True
+isRigidVal _ = False
+
+export allCtorsUnsatisfiable : Ec -> DtData -> List Value -> Int -> Bool
+allCtorsUnsatisfiable ec dd idxs depth = allCtorsUnsatisfiableGo ec (dtDataCtors dd) idxs depth
+
+export allCtorsUnsatisfiableGo : Ec -> List DtCtor -> List Value -> Int -> Bool
+allCtorsUnsatisfiableGo ec [] idxs depth = True
+allCtorsUnsatisfiableGo ec (ctor :: rest) idxs depth =
+  case unifyIdxListDefault ec [] depth (ctorResultVals ctor depth) idxs of
+    OkC _refs => False
+    ErrC _e => allCtorsUnsatisfiableGo ec rest idxs depth
+
+-- ---------------------------------------------------------------
+-- 构造子 telescope 绑定 + 构造子结果值
+-- ---------------------------------------------------------------
+-- 这条路径只服务**规范形** case（每个构造子一个分支、子模式全是变量/通配）。
+-- 嵌套模式在 `checkCase` 里先降级成模式矩阵（`Elab.Match.multiToCaseExpr`），因此这里
+-- 遇到非变量子模式只可能是内部错误，报 `NestedPatterns`。
+export bindCtorTele : String -> List String -> Ctx -> Term -> List Pat -> Check (Ctx, List Binder, List Pat)
+bindCtorTele cname fields ctx ty subpats = bindCtorGo cname fields ctx ty subpats []
+
+bindCtorGo : String -> List String -> Ctx -> Term -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
+bindCtorGo cname fields ctx ty subpats acc =
+  case ty of
+    TPi name implicit rig dom cod =>
+      let
+        domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
+      in if implicit then
+        let
+          -- 隐式族参数只服务类型层，用带前缀的新名字绑定，避免和用户模式变量同名造成遮蔽。
+          famName = "${name}#fam"
+          ctx2 = ctxBindValue famName domVal ctx
+        in bindCtorGo cname fields ctx2 cod subpats (binderOfPair (famName, Rig0) :: acc)
+      else
+        case subpats of
+          [] => ErrC (tcMsg (CaseBranchTooFewArgs "" "") [cname, String.join ", " fields])
+          p :: rest =>
+            case p of
+              PVar pname psp => bindCtorField cname (drop 1 fields) ctx rig domVal cod pname (spanAtName pname (nodeRefSpan psp)) rest acc
+              PWild psp => bindCtorField cname (drop 1 fields) ctx rig domVal cod "_" (nodeRefSpan psp) rest acc
+              PAs _ _ _ => tcErr0 (patSpan p) NestedPatterns
+              PCon _ _ _ => tcErr0 (patSpan p) NestedPatterns
+              PInt _ _ => tcErr0 (patSpan p) NestedPatterns
+              PStr _ _ => tcErr0 (patSpan p) NestedPatterns
+              PRecord _ _ _ => tcErr0 (patSpan p) NestedPatterns
+    _ => OkC (ctx, reverse acc, subpats)
+
+-- | 构造子 telescope 的显式字段名（隐式 binder 不算模式实参）。
+export ctorExplicitNames : Term -> List String
+ctorExplicitNames (TPi name implicit _ _ cod) =
+  if implicit then ctorExplicitNames cod else (::) name (ctorExplicitNames cod)
+ctorExplicitNames _ = []
+
+bindCtorField : String -> List String -> Ctx -> Rig -> Value -> Term -> String -> Span -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
+bindCtorField cname fields ctx rig domVal cod binderName binderSp rest acc =
+  let
+    ctx2 = ctxBindValue binderName domVal ctx
+  in bindCtorGo cname fields ctx2 cod rest (Binder binderName rig binderSp :: acc)
+
+-- 构造子结果索引的新鲜实例（可达性分析 / 分支合一用）。
+freshTeleVals : List (String, Rig) -> Int -> Int -> List Value
+freshTeleVals [] base i = []
+freshTeleVals ((name, erased) :: rest) base i =
+  VNeutral (NVar name (base + i) []) :: freshTeleVals rest base (i + 1)
+
+export ctorResultVals : DtCtor -> Int -> List Value
+ctorResultVals c base =
+  let
+    tele = dtCtorTelescope c
+    env = reverse (freshTeleVals tele base 0)
+  in map (\t => eval env t) (ctorResultTerms c)
+
+-- 分支里的结果索引：用分支上下文（含已绑定的构造子字段）求值。
+-- 于是 `Cons b m y ys` 的结果索引 `Vec (Succ m) b` 里出现的就是这些真实 binder，
+-- 合一 `b ↦ a`、`Succ m ↦ n` 后分支体的类型自动被精化。
+export ctorResultValsIn : Ctx -> DtCtor -> List Value
+ctorResultValsIn ctx c = map (\t => evalCtx ctx t) (ctorResultTerms c)
+
+export ctorResultTerms : DtCtor -> List Term
+ctorResultTerms c =
+  case resultSpine (dtCtorType c) of
+    (_head, args) => args
+
+-- 分支里构造子的**值** `VCon c [telescope 各 binder 的值]`。
+-- bindCtorTele 刚把 telescope 绑到分支上下文末尾，binder i（telescope 顺序）的 level 是
+-- `depth - n + i`，按该顺序排列即 VCon 实参顺序（与求值器 / TCon 实参对齐约定一致）。
+export ctorValueIn : Ctx -> DtCtor -> Value
+ctorValueIn ctx c =
+  VCon
+    (dtCtorName c)
+    (teleValsFrom (ctxDepth ctx - length (dtCtorTelescope c)) (length (dtCtorTelescope c)))
+
+export teleValsFrom : Int -> Int -> List Value
+teleValsFrom low k =
+  if k <= 0 then [] else (::) (VNeutral (NVar "_tele" low [])) (teleValsFrom (low + 1) (k - 1))
+
+-- **scrutinee 反射**。只把构造子的结果**索引**与 scrutinee 的索引合一是不够的：
+-- `case n of ...`（n 是裸 Nat 形参、族没有索引）或「包装族」上完全拿不到等式，
+-- goal 里的 n 不会被精化成 `Zero` / `Succ k`。所以在索引合一之后，再把 scrutinee 的
+-- **值**（`evalCtx ctx scrutTerm`）与构造子结果值（`ctorValueIn`）合一，得到的 refs 同时
+-- 用于 `refineValue expected` 与 `ctxRefine`。
+-- 只对**中性变量**（`NVar` 且 spine 为空）反射：非变量 scrutinee（`f x`、字面量、别的
+-- 分支绑定子……）拿不到等式，不做反射；Bool/Int/String 的 case 走各自的专用路径，
+-- 不会到这里。
+export reflectScrutinee : Ec -> Int -> List (Int, Value) -> Value -> Value -> Check (List (Int, Value))
+reflectScrutinee ec depth refs ctorVal scrutVal =
+  case force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue refs defaultFuel scrutVal) of
+    VNeutral n =>
+      case n of
+        NVar name lvl [] => unifyIdx ec refs depth defaultFuel (VNeutral n) ctorVal
+        _ => OkC refs
+    _ => OkC refs
+
+-- ---------------------------------------------------------------
+-- case 分支的源级校验（唯一入口 `checkCase` 先跑它）
+-- ---------------------------------------------------------------
+-- 校验是**家族无关**的：兜底位置 + 重复构造子分支 + 重复字面量分支。
+-- 家族相关限制（Bool 只认 True/False、Int/String 只认字面量、归纳族只认构造子）
+-- 由各家族的降低函数自己报（保留既有诊断）。
+--
+-- 「重复」= 不可达：同一构造子分支之前已经有一条**不可反驳**的同构造子分支
+-- （子模式全是变量/通配），或同一字面量已经出现过。真正需要模式矩阵的重复
+-- （`Just (TStr s)` 之后的 `Just v`）不算重复：矩阵降级会让两条分支都可达。
+export patIrrefutable : Pat -> Bool
+patIrrefutable p = patIsBinder p
+
+export patsAllIrrefutable : List Pat -> Bool
+patsAllIrrefutable [] = True
+patsAllIrrefutable (p :: rest) = patIrrefutable p && patsAllIrrefutable rest
+
+ctorHeadCovered : String -> List (Pat, Expr) -> Bool
+ctorHeadCovered cname [] = False
+ctorHeadCovered cname ((pat, body) :: rest) =
+  case pat of
+    PCon cn subps _psp => cn == cname && patsAllIrrefutable subps || ctorHeadCovered cname rest
+    _ => ctorHeadCovered cname rest
+
+litHeadCovered : Pat -> List (Pat, Expr) -> Bool
+litHeadCovered lit [] = False
+litHeadCovered lit ((pat, body) :: rest) = litPatEq lit pat || litHeadCovered lit rest
+
+litPatEq : Pat -> Pat -> Bool
+litPatEq (PInt n sp) p =
+  case p of
+    PInt m _sp2 => n == m
+    _ => False
+litPatEq (PStr s sp) p =
+  case p of
+    PStr t _sp2 => s == t
+    _ => False
+litPatEq _ p = False
+
+litLabel : Pat -> String
+litLabel (PInt n sp) = strFromInt n
+litLabel (PStr s sp) = "\"${s}\""
+litLabel _ = ""
+
+-- 源级校验：唯一入口。返回 `Ok 0`（成功）或第一条稳定诊断。
+-- 校验前剥掉 head 位置的 as-pattern：`x` 的覆盖性与 `pat` 相同；
+-- 这样 `checkCaseAltsGo` 的每个递归调用都在 `rest` 上严格下降（不再构造更大的列表）。
+-- | 剥掉 head 位置 as-pattern。
+stripAsPat : Pat -> Pat
+stripAsPat (PAs name inner sp) = stripAsPat inner
+stripAsPat pat = pat
+
+-- | 剥掉每条分支 head 位置的 as-pattern（覆盖性按内层模式判定）。
+stripAsPats : List (Pat, Expr) -> List (Pat, Expr)
+stripAsPats [] = []
+stripAsPats ((pat, body) :: rest) = (stripAsPat pat, body) :: stripAsPats rest
+
+-- | case 分支的源级校验入口：兜底位置、重复构造子与重复字面量分支。
+export checkCaseAltsFlat : Ec -> List (Pat, Expr) -> Check (Int, Ec)
+checkCaseAltsFlat ec alts = checkCaseAltsGo ec [] (stripAsPats alts)
+
+checkCaseAltsGo : Ec -> List (Pat, Expr) -> List (Pat, Expr) -> Check (Int, Ec)
+checkCaseAltsGo ec prevs alts =
+  case alts of
+    [] => OkC (0, ec)
+    (pat, body) :: rest =>
+      case pat of
+        PCon cname _args psp =>
+          if ctorHeadCovered (cname) prevs then
+            let
+              ec1 = warnAt1Mod ec (removeBranchSuggest "remove redundant constructor branch" (nodeRefSpan psp) body) (nodeRefSpan psp) (WarnRedundantCtorBranch (cname)) (cname)
+            in checkCaseAltsGo ec1 ((pat, body) :: prevs) rest
+          else
+            checkCaseAltsGo ec ((pat, body) :: prevs) rest
+        -- as-pattern：覆盖性按内层模式判定（`x@pat` 与 `pat` 的头部相同）。
+        PInt _n psp =>
+          if litHeadCovered pat prevs then
+            let
+              ec1 = warnAt1Mod ec (removeBranchSuggest "remove redundant literal branch" (nodeRefSpan psp) body) (nodeRefSpan psp) (WarnRedundantLiteralBranch (litLabel pat)) (litLabel pat)
+            in checkCaseAltsGo ec1 ((pat, body) :: prevs) rest
+          else
+            checkCaseAltsGo ec ((pat, body) :: prevs) rest
+        PStr _s psp =>
+          if litHeadCovered pat prevs then
+            let
+              ec1 = warnAt1Mod ec (removeBranchSuggest "remove redundant literal branch" (nodeRefSpan psp) body) (nodeRefSpan psp) (WarnRedundantLiteralBranch (litLabel pat)) (litLabel pat)
+            in checkCaseAltsGo ec1 ((pat, body) :: prevs) rest
+          else
+            checkCaseAltsGo ec ((pat, body) :: prevs) rest
+        PAs _name _inner _psp => checkCaseAltsGo ec ((pat, body) :: prevs) rest
+        PVar _pname psp => checkCatchAll ec prevs (pat, body) rest (nodeRefSpan psp)
+        PWild psp => checkCatchAll ec prevs (pat, body) rest (nodeRefSpan psp)
+        PRecord _rn _fields _psp => checkCaseAltsGo ec ((pat, body) :: prevs) rest
+
+-- 兜底分支只能最后；后面的字面量分支报 `BranchAfterCatchAll`，
+-- 其它分支报 `CatchAllNotLast`。
+checkCatchAll : Ec -> List (Pat, Expr) -> (Pat, Expr) -> List (Pat, Expr) -> Span -> Check (Int, Ec)
+checkCatchAll ec prevs alt [] sp = OkC (0, ec)
+checkCatchAll ec prevs alt rest sp =
+  if hasLitHead rest then
+    let
+      ec1 = warnAt0Mod ec (removeBranchSuggest "remove unreachable branch" sp (secondOf alt)) sp WarnBranchAfterCatchAll
+    in OkC (0, ec1)
+  else
+    tcErr0 sp CatchAllNotLast
+
+hasLitHead : List (Pat, Expr) -> Bool
+hasLitHead [] = False
+hasLitHead ((pat, body) :: rest) =
+  case pat of
+    PInt _n _psp => True
+    PStr _s _psp => True
+    PVar _ _ => hasLitHead rest
+    PAs _ _ _ => hasLitHead rest
+    PWild _ => hasLitHead rest
+    PCon _ _ _ => hasLitHead rest
+    PRecord _ _ _ => hasLitHead rest
+
+-- ---------------------------------------------------------------
+-- 模式辅助（覆盖面 / 矩阵降级判定）
+-- ---------------------------------------------------------------
+export altNames : List (Pat, Expr) -> List String
+altNames [] = []
+altNames ((pat, body) :: rest) =
+  case pat of
+    PCon cname _args _psp => cname :: altNames rest
+    _ => altNames rest
+
+export hasCatchAll : List (Pat, Expr) -> Bool
+hasCatchAll [] = False
+hasCatchAll ((pat, body) :: rest) =
+  case pat of
+    PVar _name _psp => True
+    PWild _psp => True
+    PAs _ _ _ => hasCatchAll rest
+    PCon _ _ _ => hasCatchAll rest
+    PInt _ _ => hasCatchAll rest
+    PStr _ _ => hasCatchAll rest
+    PRecord _ _ _ => hasCatchAll rest
+
+-- 重复名判定统一用 `Base.Data.List.hasDupNames`（本模块曾有一份逐字相同的私有实现）。
+-- 带**嵌套模式**的 case（`[y]` = `Cons y Nil`）走 `Elab.Match` 的模式矩阵降级：
+-- 直接在精化器里把嵌套模式折成内层 case 时，兜底分支的体会被内联到更深的 binder
+-- 作用域，体里引用外层绑定会错位。矩阵降级生成的是**表达式**，名字在重新精化时
+-- 按作用域解析，不会错位。
+export anyNestedPat : List (Pat, Expr) -> Bool
+anyNestedPat [] = False
+anyNestedPat ((pat, body) :: rest) = nestedInPat pat || anyNestedPat rest
+
+export nestedInPat : Pat -> Bool
+nestedInPat (PCon c args sp) = anyNestedArg args
+nestedInPat _ = False
+
+export anyNestedArg : List Pat -> Bool
+anyNestedArg [] = False
+anyNestedArg (a :: rest) =
+  case a of
+    PVar _n _psp => anyNestedArg rest
+    PWild _psp => anyNestedArg rest
+    PAs _ _ _ => True
+    PCon _ _ _ => True
+    PInt _ _ => True
+    PStr _ _ => True
+    PRecord _ _ _ => True
+
+-- ---------------------------------------------------------------
+-- 覆盖率
+-- ---------------------------------------------------------------
+-- 覆盖率：可达的构造子必须都出现；不可达的可以省略（写了会被 elabConAlt 拒）。
+-- 结论是 `Coverage.CoverVerdict`（与 clause 有用性、矩阵见证、特化路径同一类型）：
+-- 穷尽 ⇔ `CoverProved`；缺可达构造子 ⇔ `CoverMissing`（直接报 `TC_NotExhaustive`）。
+-- 这里没有「未知族按已覆盖放行」：scrutinee 的族必须先 `dtDataLookup` 成功
+-- （否则 `checkCaseOfFuel` 报 `TC_NotInductiveFamily`），每个构造子的可达性都走
+-- `branchVerdict`（索引合一 + 上下文空族），所以索引族不会漏报可达分支。
+-- 性能：**已写出的分支直接跳过**（不跑可达性），只有「没写的构造子」才需要判可达性——
+-- 否则每个 case 的每个构造子都要模拟一次分支（绑定 telescope + 上下文空类型检查），
+-- 编译器自检会慢 4 倍以上。
+export checkCoverage : Ctx -> Ec -> DtData -> List Value -> List (Pat, Expr) -> Span -> Check CoverVerdict
+checkCoverage ctx ec dd idxs alts sp =
+  checkCovered ctx ec dd idxs (altNames alts) alts sp (dtDataCtors dd)
+
+export checkCovered : Ctx -> Ec -> DtData -> List Value -> List String -> List (Pat, Expr) -> Span -> List DtCtor -> Check CoverVerdict
+checkCovered ctx ec _dd idxs written _alts sp ctors =
+  Vunac.Base.Check.bind
+    (missingCtors ctx ec idxs written ctors)
+    (\missing => if length missing == 0 then OkC CoverProved else tcCoverageMissing sp missing)
+
+missingCtors : Ctx -> Ec -> List Value -> List String -> List DtCtor -> Check (List (String, Maybe Span))
+missingCtors ctx ec idxs written [] = OkC []
+missingCtors ctx ec idxs written (ctor :: rest) =
+  if memName (dtCtorName ctor) written then
+    missingCtors ctx ec idxs written rest
+  else
+    Vunac.Base.Check.bind
+      (branchReachable ctx ec idxs ctor)
+      (\reachable => if reachable then Vunac.Base.Check.bind (missingCtors ctx ec idxs written rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtors ctx ec idxs written rest)
+
+export checkCaseDone : Ec -> Ctx -> DtData -> List Value -> List (Pat, Expr) -> Value -> Span -> Term -> List CaseAlt -> Check (Term, Ec)
+checkCaseDone ec ctx dd idxs alts _expected sp scrutTerm altTerms =
+  if hasCatchAll alts then
+    OkC (TCase scrutTerm altTerms, ec)
+  else
+    Vunac.Base.Check.bind
+      (checkCoverage ctx ec dd idxs alts sp)
+      (\_ => OkC (TCase scrutTerm altTerms, ec))
+
+-- 冗余分支的整块删除 span：从分支起始行行首到分支体结束行的下一行行首。
+-- | 分支整块删除的行范围（行首到下一行行首）。
+branchRemovalSpan : Span -> Expr -> Span
+branchRemovalSpan patSpan body =
+  Span
+    (spanFile patSpan)
+    (spanStartLine patSpan)
+    1
+    (spanEndLine (exprSpan body) + 1)
+    1
+    (spanStartOffset patSpan - (spanStartCol patSpan - 1))
+    (spanEndOffset (exprSpan body))
+
+-- | 给冗余分支告警附加删除建议。
+removeBranchSuggest : String -> Span -> Expr -> Diagnostic -> Diagnostic
+removeBranchSuggest title patSpan body d =
+  withSuggestion
+    (Suggestion title MachineApplicable [DiagEdit (branchRemovalSpan patSpan body) ""])
+    d

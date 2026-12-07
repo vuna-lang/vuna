@@ -4,7 +4,7 @@
 -- `Pair a s`，opH 用续延把状态往下传。
 module Base.Effect.State where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 
 -- | state 操作：`Get` 与 `Put x`，按状态类型 `s` 参数化；第二个索引是结果类型。

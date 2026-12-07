@@ -9,16 +9,17 @@
 -- 纯数据渲染，不读文件、不跑类型检查；生成物不纳入 git。
 module Vuna.Dev.GenErrors where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.ErrorCatalog
-import Vuna.Compiler.Base.ErrorCatalog.Resolve
-import Vuna.Compiler.Base.ErrorCatalog.Package
-import Vuna.Compiler.Base.ErrorCatalog.Usage
-import Vuna.Compiler.Base.ErrorCatalog.LexParse
-import Vuna.Compiler.Base.ErrorCatalog.Load
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog
+import Vunac.Base.ErrorCatalog.Resolve
+import Vunac.Base.ErrorCatalog.Package
+import Vunac.Base.ErrorCatalog.Usage
+import Vunac.Base.ErrorCatalog.LexParse
+import Vunac.Base.ErrorCatalog.Load
 import Vuna.Toolkit.SourceScan
 import Vuna.Lint.Diagnostics
 import Base.Data.List as List
@@ -140,8 +141,8 @@ renderDoc examples entries =
     fxs = renderLintTable (fixEntries entries)
   in """# vuna 错误码
 
-由 `vuna-dev errors gen` 从枚举真源（`Vuna.Compiler.Base.ErrorCatalog` 的 `tcAll`/`cgAll`、
-`Vuna.Compiler.Base.ErrorCatalog.LexParse` 的 `lexAll`/`psAll`、`Vuna.Compiler.Base.ErrorCatalog.Load` 的 `ldAll`、
+由 `vuna-dev errors gen` 从枚举真源（`Vunac.Base.ErrorCatalog` 的 `tcAll`/`cgAll`、
+`Vunac.Base.ErrorCatalog.LexParse` 的 `lexAll`/`psAll`、`Vunac.Base.ErrorCatalog.Load` 的 `ldAll`、
 `Vuna.Lint.Diagnostics` 的 `lintAll`）生成；**勿手改**（生成物，不纳入 git）。
 
 约定：运行诊断输出 `[CODE] 消息`；符号语义稳定、只增不删；

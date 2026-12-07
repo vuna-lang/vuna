@@ -1,0 +1,849 @@
+module Vunac.Loader.Modules where
+
+import Base
+-- Vunac.Loader.Modules：加载器的**数据与模块图**（叶子层，无跨 Loader 子模块依赖）。
+--
+-- 只放：Module / Project / ExportEntry / ExportRef 的类型与访问器、import 表的纯函数
+-- 校验、模块根查找（`findModuleFile`）、模块表与导出表的查询。名字解析在 Resolve，
+-- 导出表计算、加载流程与 flatten 在 Flatten；门面 `Vunac.Loader` 重导出这些入口。
+import Vunac.Frontend.Cst
+import Vunac.Base.ErrorCatalog.Load
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.Resolve
+import Vunac.Base.Hash
+import Vunac.Loader.ClosureGraph
+import Base.Container.HashMap as HashMap
+import Base.Data.List as List
+import Base.Data.Sort as Sort
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Lexer
+import Base.Class.Eq as Eq
+import Vunac.Frontend.Packages.Pkg
+import Base.Effect.Fs as EffFs
+import Base.Effect.CoreApi as EffTypes
+
+-- 显式 import 与自动注入的 Core（隐式 import）分开保存：
+-- 名字解析与 codegen 拓扑序用 all；模块重导出/include 只认显式 import。
+-- 每个字段都是**本模块自己的**数据：`moduleFixitiesOf` 只存本模块的 `infix*` 声明，
+-- 可见表由调用方按 import 闭包拼（`Loader.Flatten.fixitiesVisibleFrom` / `moduleFixitiesVisible`；
+-- 中缀重排见 `Loader.Fixity`）。
+export record Module(..) where
+  moduleNameOf : String
+  modulePackageOf : String
+  moduleImportsOf : List Import
+  moduleImplicitImportsOf : List Import
+  moduleDeclsOf : List Decl
+  moduleExportsOf : List ExportEntry
+  moduleFixitiesOf : List FixityDecl
+  -- | 本模块自己的宏声明（定义期处理后：模板自由名已限定、binder 已换卫生名）。
+  moduleMacrosOf : List MacroDecl
+  -- | 模块头导出列表里 `module X` 重导出的 import 名（`import X` / `import X as Y`
+  -- 统一成 `X`）。resolve 期把它们并入 used-import 集合，`UN_UnusedImport` 才不会把
+  -- 「只用于重导出」的 import 报成未使用（used-set 在加载期标记、resolve 期被重置）。
+  moduleReexportsOf : List String
+  -- D11：本模块声明为 opaque 的定义全名（已 mangle）；下游 depStart 不把它们的体放进 deftbl。
+  moduleOpaqueOf : List String
+  -- | 公开名 → 该名字的全部导出条目（保持 `moduleExportsOf` 里的顺序）。解析期按名字
+  -- 查导出走这张表；裸导出表线性扫在每次名字解析里都会重扫一遍。
+  moduleExportIndexOf : HashMap String (List ExportEntry)
+  -- | 该模块的 fixity 事实（从树派生）：中缀重排用它判定括号边界。接口加载的模块
+  -- 没有源码，是 `emptyFixityFacts`（这些模块的声明已重排过，不再走重排）。
+  moduleFixFactsOf : FixityFacts
+  -- | 模块是否声明了实例。接口加载的模块没有源码 decls，unused-import 判定读这个布尔。
+  moduleHasInstances : Bool
+
+-- 已加载项目：依赖模块列表 + 匿名入口声明（保持 flatten 前的形态）。包入口
+-- `app/Main.vuna` 是普通模块 `Main`，在 `projectModules` 里；入口字段只服务
+-- ad-hoc / REPL 的匿名入口。entryPkg 用于按包限制 effectful 内建；entryFixities
+-- 是匿名入口自己的 fixity 声明。
+export record Project(..) where
+  projectEntryDecls : List Decl
+  projectEntryImports : List Import
+  projectImplicitImports : List Import
+  projectModules : List Module
+  projectEntryPkg : String
+  projectEntryFixities : List FixityDecl
+  -- | 入口文件自己的宏声明。
+  projectEntryMacros : List MacroDecl
+  -- | 入口文件名（文件入口取 basename 去掉 `.vuna`；纯库包没有入口文件，取包名）。
+  -- 内置宏展开用它当 `log!` 的模块 scope。
+  projectEntryName : String
+  -- | 入口模块名：包入口 `app/Main.vuna` 按路径得到 `Main`，并作为普通模块进图；
+  -- ad-hoc / REPL 入口没有模块名（空串）。只有匿名入口的声明按它 mangle。
+  projectEntryModule : String
+  -- | 入口文件的 fixity 事实（从树派生）：入口声明重排用它判定括号边界。
+  projectEntryFacts : FixityFacts
+
+export moduleAllImportsOf : Module -> List Import
+moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst) = append is imps
+
+export projectEntryAllImports : Project -> List Import
+projectEntryAllImports (Project ds is imps ms pkg fx _macros entryName entryModule surface) =
+  append is imps
+
+-- 解析期的三个命名空间，与导出表 kind 一一对应，**不拍平**。
+--   values = 值命名空间（DFun / 签名 / 实例名；导出 kind "val"）
+--   ctors  = 构造子命名空间（data 构造子 / record 名 / class 方法；导出 kind "ctor"）
+--   types  = 类型命名空间（data / record / class 的类型名；导出 kind "type"）
+-- 解析位置决定查哪个表：类型位置只查 types；值位置按 values → ctors → types（类型当项）。
+export record Namespaces(..) where
+  nsValues : List String
+  nsCtors : List String
+  nsTypes : List String
+  -- 解析期查找的 O(1) 版本（每个 EVar 都会查这三个集合；list 线性查找在几十万
+  -- 节点上是主要 resolve 成本）。list 字段保留给错误提示的 suggest。
+  nsValueSet : HashMap String Bool
+  nsCtorSet : HashMap String Bool
+  nsTypeSet : HashMap String Bool
+  -- data/record 构造子的候选表（短名 → 未加模块 prefix 的 "Data.Ctor"）。
+  -- 同名构造子按族区分；class 方法不在此表（不是族的构造子）。
+  nsCtorCands : List (String, String)
+  -- | 模块名 → 模块（解析期按 import 名查导出，见 `Modules.moduleTblOf`）。
+  nsModuleTbl : HashMap String Module
+  -- | open import 的模块名（去重后）。`modulesExporting*In` 每个引用都查它，
+  -- 逐次 `openModuleNames` 会把 O(imports²) 去重摊到每个节点上。
+  nsOpenNames : List String
+  -- | `nsOpenNames` 的导出索引（模块名 + `Maybe` 索引）。命名空间创建时算一次，
+  -- 逐引用查导出不再为每个 open 模块解析模块名、再查一次模块表。
+  nsOpenIdx : List (String, Maybe (HashMap String (List ExportEntry)))
+  -- release 构建模式：Resolve 的 assert/todo 拒绝检查用（显式传入，不读进程环境）。
+  nsRelease : Bool
+  -- | 当前编译单元所属包（`Frontend.Name.allowsInternalNames` 的判据）。ad-hoc 文件为空串。
+  nsPackage : String
+  -- | 当前编译单元是包入口时，入口模块名（`main` 保持裸名的唯一判据）；否则空串。
+  nsEntryModule : String
+
+-- 字段访问按全局唯一字段名解析（Elab 降级成模式绑定）；构造用命名字段。
+-- 模块导出表。每条是「本模块公开名 → 定义处带模块前缀的名字」。
+-- kind 用字符串区分两套命名空间：val（函数/值）、ctor（构造器）、type（类型名）。
+-- ctor 条目额外记录所属数据类型的定义名，供 `T(..)` 重导出保持源模块的抽象性。
+-- 模块导出表条目：公开名、定义处名字、所属类型（仅 ctor）。
+export record ExportEntry(..) where
+  kind : String
+  public : String
+  target : String
+  parent : String
+deriving (Eq)
+
+export record ExportRef(..) where
+  refKind : String
+  refTarget : String
+  refParent : String
+
+allIdentChars : List Int -> Bool
+allIdentChars [] = True
+allIdentChars (c :: rest) = (isIdentStart c || isDigit c) && allIdentChars rest
+
+validSegment : String -> Bool
+validSegment seg =
+  case strUnpack seg of
+    [] => False
+    c :: rest => isUpperChar c && allIdentChars rest
+
+allSegmentsValid : List String -> Bool
+allSegmentsValid [] = False
+allSegmentsValid (seg :: rest) =
+  if validSegment seg then
+    case rest of
+      [] => True
+      _ => allSegmentsValid rest
+  else
+    False
+
+export validModuleName : String -> Bool
+validModuleName name =
+  case splitOnDot name of
+    [] => False
+    segs => allSegmentsValid segs
+
+-- | 程序入口的模块名。包入口固定是 `app/Main.vuna`，模块名因此恒为 `Main`；
+-- ad-hoc / REPL 入口没有模块名（空串）。
+export entryModuleName : String
+entryModuleName = "Main"
+
+-- | 程序入口绑定的源码名。它只存在于入口模块，且永不出现在模块导出面。
+export entryMainName : String
+entryMainName = "main"
+
+-- | 是否是包入口路径（`<dir>/app/Main.vuna`）。命名与入口判定都只看这条路径约定，
+-- 与 header 是否书写无关。
+export isEntryModulePath : String -> Bool
+isEntryModulePath path = path == "app/Main.vuna" || endsWith "/app/Main.vuna" path
+
+-- | 入口路径对应的模块名（非入口路径给空串 = 匿名入口）。
+export entryModuleOfPath : String -> String
+entryModuleOfPath path = if isEntryModulePath path then entryModuleName else ""
+
+-- | 该模块根是否本包的 `app/` 根（入口目录）。
+export isAppRoot : Root -> Bool
+isAppRoot root =
+  case rootKind root of
+    RootApp => True
+    RootLib => False
+
+-- | 源码路径是否在包的 `app/` 目录下（入口或 app 模块）。`app/` 根只对这些文件的
+-- import 可见：库模块看不到 app 模块（方向是 app → lib）。
+export isAppSourcePath : String -> Bool
+isAppSourcePath path = memName "app" (splitOnChar 47 path)
+
+export mangle : String -> String -> String
+mangle prefix name = if prefix == "" then name else "${prefix}.${name}"
+
+-- | `mangle prefix name == target` 的零分配判定：名字解析按名字查询时不再为每个声明拼一次。
+export isMangled : String -> String -> String -> Bool
+isMangled prefix name target =
+  if prefix == "" then
+    name == target
+  else
+    let
+      lp = strLength prefix
+      ln = strLength name
+    in strLength target == lp + 1 + ln && strAt target lp == 46 && sliceEq 0 prefix 0 target lp && sliceEq 0 name (lp + 1) target ln
+
+-- | `src[srcOff..)` 与 `dst[dstOff..)` 的前 `n` 字节是否相同（fuel 只用于终止性检查）。
+sliceEq : Int -> String -> Int -> String -> Int -> Bool
+sliceEq srcOff src dstOff dst n = sliceEqGo 0 srcOff src dstOff dst n n
+
+sliceEqGo : Int -> Int -> String -> Int -> String -> Int -> Int -> Bool
+sliceEqGo i srcOff src dstOff dst n fuel =
+  if fuel <= 0 then
+    True
+  else if i >= n then
+    True
+  else if strAt src (srcOff + i) == strAt dst (dstOff + i) then
+    sliceEqGo (i + 1) srcOff src dstOff dst n (fuel - 1)
+  else
+    False
+
+-- | 构造子 canonical 名 = `Module.Data.Ctor`（entry 文件 `Data.Ctor`）。
+-- 不同数据类型的同名构造子因此天然不冲突；裸名按期望类型在候选里选（见 Resolve/Elab）。
+export ctorCanonical : String -> String -> String -> String
+ctorCanonical prefix dname cname = mangle prefix "${dname}.${cname}"
+
+export importModuleNames : List Import -> List String
+importModuleNames imports = map importName imports
+
+-- 导入点 span：隐式我们自己的合成 Import 没有真实位置（file = ""）时不加。
+withImportSite : Span -> Diagnostic -> Diagnostic
+withImportSite sp d = if spanFile sp == "" then d else withFallbackSpan sp d
+
+-- | 限定名候选：显式 alias / 完整模块名是强候选；最后一段是弱候选。
+-- 强候选非空时只用强候选（强限定优先），否则回落到弱候选。结果按出现顺序去重。
+export qualifierCandidates : List Import -> String -> List String
+qualifierCandidates imports q =
+  let
+    strong =
+      nubNames
+        (append (map importName (filter (\imp => importName imp == q) imports)) (map importName (filter (\imp => aliasIs q imp) imports)))
+  in if notEmptyList strong then
+    strong
+  else
+    nubNames (map importName (filter (\imp => lastSegment (importName imp) == q) imports))
+
+aliasIs : String -> Import -> Bool
+aliasIs q imp =
+  case imp.importAlias of
+    Just alias => alias == q
+    Nothing => False
+
+lastSegment : String -> String
+lastSegment name = lastSeg name
+
+notEmptyList : List a -> Bool
+notEmptyList [] = False
+notEmptyList (_ :: _) = True
+
+-- | 校验 alias 语法（单个合法大写段）；重复 alias / 与模块名冲突不再在 import 期报错，
+-- 由使用点的限定名候选集判定。
+export validateImports : String -> List Import -> Check (List a)
+validateImports _label imports = checkImportAliasSyntax imports
+
+checkImportAliasSyntax : List Import -> Check (List a)
+checkImportAliasSyntax [] = OkC []
+checkImportAliasSyntax (imp :: rest) =
+  case imp.importAlias of
+    Nothing => checkImportAliasSyntax rest
+    Just alias =>
+      if validSegment alias then
+        checkImportAliasSyntax rest
+      else
+        onErrDiag (withImportSite (importSpan imp)) (rnNoLoc1 (InvalidModuleAlias alias) alias)
+
+export openModuleNames : List Import -> List String
+openModuleNames imports = nubNames (openModuleNamesAll imports)
+
+-- 先按原顺序收集，末尾**一次**去重（逐层 `nubNames` 是 O(n²)）。
+openModuleNamesAll : List Import -> List String
+openModuleNamesAll [] = []
+openModuleNamesAll (imp :: rest) =
+  if imp.importIsQualified then
+    openModuleNamesAll rest
+  else
+    importName imp :: openModuleNamesAll rest
+
+-- 纯查找（不标记 used）：`import X` 或 `import X as Y` 里 `name` 对应的 import 模块名。
+export findImportModule : List Import -> String -> Maybe String
+findImportModule [] _ = Nothing
+findImportModule (imp :: rest) name =
+  if importName imp == name then
+    Just (importName imp)
+  else
+    case imp.importAlias of
+      Just alias => if alias == name then Just (importName imp) else findImportModule rest name
+      Nothing => findImportModule rest name
+
+-- 模块头导出列表里 `module X` 对应的 import 名（去重、保持出现顺序）。加载期算好放进
+-- `Module.moduleReexportsOf`，resolve 期并入 used-import 集合。
+export reexportedImportNames : List Import -> List ExportItem -> List String
+reexportedImportNames imports items = reexportedImportNamesGo imports items []
+
+reexportedImportNamesGo : List Import -> List ExportItem -> List String -> List String
+reexportedImportNamesGo imports [] acc = List.reverse acc
+reexportedImportNamesGo imports ((XModule name _) :: rest) acc =
+  case findImportModule imports name of
+    Nothing => reexportedImportNamesGo imports rest acc
+    Just m =>
+      if memName m acc then
+        reexportedImportNamesGo imports rest acc
+      else
+        reexportedImportNamesGo imports rest ((::) m acc)
+reexportedImportNamesGo imports ((XNamespace name _ _) :: rest) acc =
+  case findImportModule imports name of
+    Nothing => reexportedImportNamesGo imports rest acc
+    Just m =>
+      if memName m acc then
+        reexportedImportNamesGo imports rest acc
+      else
+        reexportedImportNamesGo imports rest ((::) m acc)
+-- `export import B (x, T(..))` 的条目带 `B.`（或 alias）前缀：条目由 flatten 解析，本身就
+-- 构成对该 import 的使用（与 `export module B` 同义）。
+reexportedImportNamesGo imports (item :: rest) acc =
+  case qualifiedItemImport imports item of
+    Nothing => reexportedImportNamesGo imports rest acc
+    Just m =>
+      if memName m acc then
+        reexportedImportNamesGo imports rest acc
+      else
+        reexportedImportNamesGo imports rest ((::) m acc)
+
+-- 条目名前缀命中的 import 模块名（`XBare "B.x"` → 名为 `B` 的 import）。
+qualifiedItemImport : List Import -> ExportItem -> Maybe String
+qualifiedItemImport imports (XBare name _) = importByPrefix imports name
+qualifiedItemImport imports (XTypeAll name _) = importByPrefix imports name
+qualifiedItemImport imports (XTypeSome name _ _) = importByPrefix imports name
+qualifiedItemImport imports _ = Nothing
+
+importByPrefix : List Import -> String -> Maybe String
+importByPrefix [] name = Nothing
+importByPrefix (imp :: rest) name =
+  let
+    prefix =
+      case imp.importAlias of
+        Just alias => alias
+        Nothing => imp.importName
+  in if startsWith "${prefix}." name then Just (importName imp) else importByPrefix rest name
+
+-- | 有显式导出列表时才算重导出；无 module 头 / 隐式导出 = []。
+export reexportedImportNamesOfHeader : List Import -> Maybe ModDecl -> List String
+reexportedImportNamesOfHeader imports (Just (ModDecl _ True items _ _ _ _)) =
+  reexportedImportNames imports items
+reexportedImportNamesOfHeader imports _ = []
+
+_joinNames : List String -> String
+_joinNames [] = ""
+_joinNames [x] = x
+_joinNames (x :: rest) = "${x}, ${_joinNames rest}"
+
+-- 查一个**必须已加载**的模块。把「模块未加载」当成「空表」（`moduleDecls` /
+-- `exportsOf` 的 `Nothing => []`）会让调用方只看到「没有这个导出」，于是一个加载器
+-- 状态不一致被伪装成普通的「名字不存在」，错误被静默吞掉。缺模块直接返回清晰的 Err
+-- （这是内部不变量，不是用户源码错误）。
+missingModule : String -> Check a
+missingModule name =
+  icInternal "module ${name} is not loaded (import list and module table disagree)"
+
+-- | 表版本的 `moduleDecls`：解析期热路径。
+export moduleDeclsIn : HashMap String Module -> String -> Check (List Decl)
+moduleDeclsIn tbl name =
+  case findModuleIn tbl name of
+    Just m => OkC (moduleDeclsOf m)
+    Nothing => missingModule name
+
+-- | 把 import/限定名里的路径解析成真实模块名：先查直接模块；不是真实模块时按
+-- 「最长已加载模块前缀 + 命名空间路径」解析。列表口径的固定成本是 O(模块数)，
+-- 解析期一律走 `resolveModuleNameIn`（同一真源，查表）。
+export resolveModuleName : List Module -> String -> Maybe String
+resolveModuleName modules name =
+  case findModule modules name of
+    Just _ => Just name
+    Nothing =>
+      let
+        segs = splitOnDot name
+      in resolvePathModule modules segs (List.length segs - 1)
+
+-- | 模块名 → 模块的查找表。解析期每个 EVar 都会按 import 名查模块，线性扫模块表是
+-- 名字解析里最大的一项固定成本；入口建一次表，后续都是 O(1)。
+export moduleTblOf : List Module -> HashMap String Module
+moduleTblOf modules =
+  HashMap.insertAll (map (\m => (moduleNameOf m, m)) modules) (HashMap.fromList [])
+
+-- | `resolveModuleName` 的表版本。名字不是真实模块时按命名空间路径解析
+-- （走 `walkNamespaceIndexIn`，不再把表展回列表）。
+export resolveModuleNameIn : HashMap String Module -> String -> Maybe String
+resolveModuleNameIn tbl name =
+  case HashMap.lookup name tbl of
+    Just _ => Just name
+    Nothing =>
+      let
+        segs = splitOnDot name
+      in resolvePathModuleIn tbl segs (List.length segs - 1)
+
+-- | 表版本的 `findModule`：先按真实模块名查表；不是真实模块时按「最长已加载
+-- 模块前缀 + 命名空间路径」解析（与 `resolveModuleName` 同口径，不线扫模块表）。
+export findModuleIn : HashMap String Module -> String -> Maybe Module
+findModuleIn tbl name =
+  case HashMap.lookup name tbl of
+    Just m => Just m
+    Nothing =>
+      let
+        segs = splitOnDot name
+      in case resolvePathModuleIn tbl segs (List.length segs - 1) of
+        Just real => HashMap.lookup real tbl
+        Nothing => Nothing
+
+resolvePathModuleIn : HashMap String Module -> List String -> Int -> Maybe String
+resolvePathModuleIn tbl segs n =
+  if n < 1 then
+    Nothing
+  else
+    let
+      joined = joinDots (takeSegsLocal n segs)
+    in case HashMap.lookup joined tbl of
+      Just _ => walkNamespaceIndexIn tbl joined (dropFirst n segs)
+      Nothing => resolvePathModuleIn tbl segs (n - 1)
+
+resolvePathModule : List Module -> List String -> Int -> Maybe String
+resolvePathModule modules segs n =
+  if n < 1 then
+    Nothing
+  else
+    let
+      joined = joinDots (takeSegsLocal n segs)
+    in case findModule modules joined of
+      Just _ => walkNamespaceIndex modules joined (dropFirst n segs)
+      Nothing => resolvePathModule modules segs (n - 1)
+
+-- | 表版本的 `exportsOf`：真实模块名直接查表，命名空间路径按同一套路径解析。
+export exportsOfIn : HashMap String Module -> String -> Check (List ExportEntry)
+exportsOfIn tbl name =
+  case findModuleIn tbl name of
+    Just m => OkC (moduleExportsOf m)
+    Nothing => missingModule name
+
+-- | 把 import 里写的路径名（`Base.Effect.CoreApi`）归一成真实模块名
+-- （`Base.Effect.CoreApi`）。加载后的模块表按真实模块名索引，后续按 import 名查模块表的地方
+-- （未使用 import 告警、层检查、构造子族查找）必须看到同一套名字。
+export normalizeImports : List Module -> List Import -> List Import
+normalizeImports modules [] = []
+normalizeImports modules ((Import nm q al sp) :: rest) =
+  case resolveModuleName modules nm of
+    Nothing => Import nm q al sp :: normalizeImports modules rest
+    Just real =>
+      if real == nm then
+        Import nm q al sp :: normalizeImports modules rest
+      else
+        Import real q al sp :: normalizeImports modules rest
+
+-- | 导出表的公开名索引（保持原顺序；同名的 val/ctor/type 条目并存）。
+export exportIndexOf : List ExportEntry -> HashMap String (List ExportEntry)
+exportIndexOf entries = exportIndexOfGo entries (HashMap.fromList [])
+
+exportIndexOfGo : List ExportEntry -> HashMap String (List ExportEntry) -> HashMap String (List ExportEntry)
+exportIndexOfGo [] idx = idx
+exportIndexOfGo (e :: rest) idx =
+  let
+    tail = exportIndexOfGo rest idx
+  in HashMap.insert e.public ((::) e (entriesByName e.public tail)) tail
+
+-- | 索引里某个公开名的全部条目（无则空）。
+entriesByName : String -> HashMap String (List ExportEntry) -> List ExportEntry
+entriesByName name idx =
+  case HashMap.lookup name idx of
+    Just es => es
+    Nothing => []
+
+-- | 表版本的 `exportIndexOfModule`（解析期热路径：每次按名字查导出都走这里）。
+-- 真实模块名是常见路径，只查一次表；只有命名空间路径才走回退解析。
+export exportIndexOfModuleIn : HashMap String Module -> String -> Check (HashMap String (List ExportEntry))
+exportIndexOfModuleIn tbl name =
+  case HashMap.lookup name tbl of
+    Just m => OkC m.moduleExportIndexOf
+    Nothing =>
+      let
+        segs = splitOnDot name
+      in case resolvePathModuleIn tbl segs (List.length segs - 1) of
+        Just real =>
+          case HashMap.lookup real tbl of
+            Just m => OkC m.moduleExportIndexOf
+            Nothing => missingModule name
+        Nothing => missingModule name
+
+-- | 模块名 → 导出索引（未加载的模块返回 `Nothing`，调用方按原来的 `missingModule` 报错）。
+moduleExportIdxOpt : HashMap String Module -> String -> Maybe (HashMap String (List ExportEntry))
+moduleExportIdxOpt tbl name =
+  case HashMap.lookup name tbl of
+    Just m => Just m.moduleExportIndexOf
+    Nothing => Nothing
+
+-- | 命名空间创建时一次性解析 open import 的导出索引。
+export openIndicesOf : HashMap String Module -> List String -> List (String, Maybe (HashMap String (List ExportEntry)))
+openIndicesOf tbl names = map (\n => (n, moduleExportIdxOpt tbl n)) names
+
+-- 按命名空间查公开名：kinds 是允许的 kind 列表（val / ctor / type）。
+lookupExport : List String -> String -> List ExportEntry -> Maybe ExportEntry
+lookupExport kinds name [] = Nothing
+lookupExport kinds name (e :: rest) =
+  if memName e.kind kinds && e.public == name then Just e else lookupExport kinds name rest
+
+export findExportValue : List ExportEntry -> String -> Maybe ExportEntry
+findExportValue entries name = lookupExport ["val", "ctor"] name entries
+
+-- | 同名值/构造子条目的全部候选（重导出后可能来自不同 target）。
+export findExportValues : List ExportEntry -> String -> List ExportEntry
+findExportValues entries name = filterKinds ["val", "ctor"] name entries
+
+export findExportTypes : List ExportEntry -> String -> List ExportEntry
+findExportTypes entries name = filterKinds ["type"] name entries
+
+export findExportModules : List ExportEntry -> String -> List ExportEntry
+findExportModules entries name = filterKinds ["module"] name entries
+
+filterKinds : List String -> String -> List ExportEntry -> List ExportEntry
+filterKinds kinds name [] = []
+filterKinds kinds name (e :: rest) =
+  if memName e.kind kinds && e.public == name then
+    (::) e (filterKinds kinds name rest)
+  else
+    filterKinds kinds name rest
+
+export findExportCtor : List ExportEntry -> String -> Maybe ExportEntry
+findExportCtor entries name = lookupExport ["ctor"] name entries
+
+-- | 同名构造子可以有多条导出（不同族、不同 target）。裸名解析要拿全集。
+export findExportCtors : List ExportEntry -> String -> List ExportEntry
+findExportCtors entries name = filterCtors name entries
+
+-- | 导出表里 kind 为 ctor 且公开名匹配的全部条目。
+filterCtors : String -> List ExportEntry -> List ExportEntry
+filterCtors name [] = []
+filterCtors name (e :: rest) =
+  if e.kind == "ctor" && e.public == name then
+    (::) e (filterCtors name rest)
+  else
+    filterCtors name rest
+
+export findExportType : List ExportEntry -> String -> Maybe ExportEntry
+findExportType entries name = lookupExport ["type"] name entries
+
+-- | `export module` 命名空间路径条目（kind = "module"，public 是路径文本）。
+export findExportModule : List ExportEntry -> String -> Maybe ExportEntry
+findExportModule entries name = lookupExport ["module"] name entries
+
+export findExportModuleIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
+findExportModuleIn idx name = lookupExport ["module"] name (entriesByName name idx)
+
+export findExportValueIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
+findExportValueIn idx name = lookupExport ["val", "ctor"] name (entriesByName name idx)
+
+export findExportValuesIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
+findExportValuesIn idx name = filterKinds ["val", "ctor"] name (entriesByName name idx)
+
+export findExportTypesIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
+findExportTypesIn idx name = filterKinds ["type"] name (entriesByName name idx)
+
+export findExportCtorIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
+findExportCtorIn idx name = lookupExport ["ctor"] name (entriesByName name idx)
+
+export findExportCtorsIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
+findExportCtorsIn idx name = filterCtors name (entriesByName name idx)
+
+export findExportTypeIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
+findExportTypeIn idx name = lookupExport ["type"] name (entriesByName name idx)
+
+-- | 通用实现：按顺序扫描每个 open 模块的导出索引，收集 `(模块名, 条目)`；
+-- 模块未加载时按原来的 `missingModule` 报错。
+modulesExportingFromIdx : (HashMap String (List ExportEntry) -> String -> List ExportEntry) -> List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingFromIdx pick [] name = OkC []
+modulesExportingFromIdx pick ((m, midx) :: rest) name =
+  case midx of
+    Nothing => missingModule m
+    Just idx =>
+      case pick idx name of
+        [] => modulesExportingFromIdx pick rest name
+        entries =>
+          Vunac.Base.Check.bind
+            (modulesExportingFromIdx pick rest name)
+            (\more => OkC (append (map (\e => (m, e)) entries) more))
+
+-- | 解析期热路径：直接扫命名空间里预算好的 open 导出索引（不再逐模块查模块表）。
+export modulesExportingValueFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingValueFromIdx idxs name = modulesExportingFromIdx findExportValuesIn idxs name
+
+export modulesExportingCtorFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingCtorFromIdx idxs name = modulesExportingFromIdx findExportCtorsIn idxs name
+
+export modulesExportingTypeFromIdx : List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List (String, ExportEntry))
+modulesExportingTypeFromIdx idxs name = modulesExportingFromIdx findExportTypesIn idxs name
+
+-- | 解析期热路径：直接扫命名空间里预算好的 open 导出索引（唯一实现，列表口径也走这里）。
+export modulesExportingValueIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
+modulesExportingValueIn tbl names name = modulesExportingValueFromIdx (openIndicesOf tbl names) name
+
+export modulesExportingCtorIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
+modulesExportingCtorIn tbl names name = modulesExportingCtorFromIdx (openIndicesOf tbl names) name
+
+export modulesExportingTypeIn : HashMap String Module -> List String -> String -> Check (List (String, ExportEntry))
+modulesExportingTypeIn tbl names name = modulesExportingTypeFromIdx (openIndicesOf tbl names) name
+
+-- 重导出时同名可能来自多个模块；只要 target 相同就不是歧义（门面伞模块常见）。
+sameTargetRest : ExportEntry -> List (a, ExportEntry) -> Bool
+sameTargetRest e [] = True
+sameTargetRest e ((m, e2) :: rest) = e.target == e2.target && sameTargetRest e rest
+
+export unifyEntryPairs : String -> String -> String -> List (String, ExportEntry) -> Check (String, ExportEntry)
+unifyEntryPairs label kindLabel name [] = icInternal "unifyEntryPairs: empty candidates"
+unifyEntryPairs label kindLabel name (p :: rest) =
+  if sameTargetRest (secondOf p) rest then
+    OkC p
+  else
+    let
+      -- 用户可见的歧义（同一名字由多个模块提供、target 不同）：报名字解析诊断，
+      -- 不伪装成内部错误。`label` 是导入前缀，具体来源在 modules 列表里。
+      mods = _joinNames (map firstOf (p :: rest))
+    in rnNoLoc3 (AmbiguousName kindLabel name mods) kindLabel name mods
+
+export modulePath : Root -> String -> String
+modulePath root name = "${rootDir root}/${joinSlashes (splitOnDot name)}.vuna"
+
+-- 当前导入方所在包能否看到该 root 中的模块：同包永远可见；跨包只认 [export] 列表。
+rootAllows : String -> Root -> String -> Bool
+rootAllows importerPkg root name =
+  case root.rootExports of
+    Nothing => True
+    Just mods => rootName root == importerPkg || memName name mods
+
+-- | 按包名查 root（`Nothing` = 没有该包的 root）。`Compile` 与 `Dt` 都从这里取。
+export rootOfName : String -> List Root -> Maybe Root
+rootOfName _ [] = Nothing
+rootOfName n (root :: rest) = if rootName root == n then Just root else rootOfName n rest
+
+-- | 已加载模块 `m` 对 `importerPkg` 是否可见：按 `modulePackageOf m` 找回它的 root，
+--   再用同一套 `rootAllows` 判定（同包永远可见；跨包只认 `[export]`）。
+--   找不到该包的 root（ad-hoc / 预置模块来自闭包外）时放行：没有 root 就没有可判定的边界。
+export moduleVisibleTo : List Root -> String -> Module -> Bool
+moduleVisibleTo roots importerPkg m =
+  case rootOfName (modulePackageOf m) roots of
+    Nothing => True
+    Just root => rootAllows importerPkg root (moduleNameOf m)
+
+-- 模块根候选的**存在性探测**是宿主动作，显式在 `Eff []` 里；
+-- 可见性判定与候选分类保持纯。
+export collectModuleFiles : Member nFs FsOp r => List Root -> String -> String -> List (String, Root) -> List String -> Eff r (List (String, Root), List String)
+collectModuleFiles [] name importerPkg allowed hidden = pure (reverse allowed, reverse hidden)
+collectModuleFiles (root :: rest) name importerPkg allowed hidden =
+  let
+    path = modulePath root name
+  in do
+    exists <- fsFileExists path
+    if exists then
+      if rootAllows importerPkg root name then
+        collectModuleFiles rest name importerPkg ((path, root) :: allowed) hidden
+      else
+        collectModuleFiles rest name importerPkg allowed (rootName root :: hidden)
+    else
+      collectModuleFiles rest name importerPkg allowed hidden
+
+export joinRootDirs : List Root -> String
+joinRootDirs roots = _joinNames (map rootDir roots)
+
+candidateDir : (String, Root) -> String
+candidateDir candidate = rootDir (secondOf candidate)
+
+-- 导入点位置兜底：自动注入的 Core 的合成 Import 没有真实 span（file = ""）时不加位置。
+withImporterSpan : Span -> Diagnostic -> Diagnostic
+withImporterSpan sp d = if spanFile sp == "" then d else withFallbackSpan sp d
+
+export findModuleFile : Member nFs FsOp r => List Root -> String -> String -> Span -> Eff r (Check (String, Root))
+findModuleFile roots name importerPkg importerSpan =
+  do
+    collected <- collectModuleFiles roots name importerPkg [] []
+    let
+      allowed = firstOf collected
+      hidden = secondOf collected
+    in pure (
+        case allowed of
+          [] =>
+            case hidden of
+              [] => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotFound name (joinRootDirs roots)) name (joinRootDirs roots))
+              _pkgs => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotExported name (_joinNames hidden)) name (_joinNames hidden))
+          [only] => OkC only
+          candidates => onErrDiag (withImporterSpan importerSpan) (rnNoLoc2 (AmbiguousModule name (_joinNames (map candidateDir allowed))) name (_joinNames (map candidateDir allowed)))
+      )
+
+-- | 在模块 `m` 的命名空间导出里按最长点号前缀走路径，返回最终目标模块名。
+-- 目标模块必须已加载（它是 m 的依赖）。列表口径按需建一次表后走同一实现。
+export walkNamespaceIndex : List Module -> String -> List String -> Maybe String
+walkNamespaceIndex modules m segs = walkNamespaceIndexIn (moduleTblOf modules) m segs
+
+-- | 表版本的 `walkNamespaceIndex`：命名空间路径逐跳查表，不把模块表展回列表。
+export walkNamespaceIndexIn : HashMap String Module -> String -> List String -> Maybe String
+walkNamespaceIndexIn tbl m segs = walkNamespaceIndexInFuel (1 + List.length segs) tbl m segs
+
+export moduleExportIndexOfOf : Module -> HashMap String (List ExportEntry)
+moduleExportIndexOfOf (Module _ _ _ _ _ _ _ _ _ _ idx _ _) = idx
+
+walkNamespaceIndexInFuel : Int -> HashMap String Module -> String -> List String -> Maybe String
+walkNamespaceIndexInFuel fuel tbl m segs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case HashMap.lookup m tbl of
+      Nothing => Nothing
+      Just md =>
+        if List.length segs <= 0 then
+          Just (moduleNameOf md)
+        else
+          case longestIndexPrefix (moduleExportIndexOfOf md) segs (List.length segs) of
+            Nothing => Nothing
+            Just (target, k) => walkNamespaceIndexInFuel (fuel - 1) tbl target (dropFirst k segs)
+
+longestIndexPrefix : HashMap String (List ExportEntry) -> List String -> Int -> Maybe (String, Int)
+longestIndexPrefix idx segs k =
+  if k <= 0 then
+    Nothing
+  else
+    case findExportModuleIn idx (joinDots (takeSegsLocal k segs)) of
+      Just e => Just (e.target, k)
+      Nothing => longestIndexPrefix idx segs (k - 1)
+
+takeSegsLocal : Int -> List String -> List String
+takeSegsLocal n [] = []
+takeSegsLocal n (x :: rest) = if n <= 0 then [] else (::) x (takeSegsLocal (n - 1) rest)
+
+dropFirst : Int -> List String -> List String
+dropFirst n [] = []
+dropFirst n (x :: rest) = if n <= 0 then (::) x rest else dropFirst (n - 1) rest
+
+export findModule : List Module -> String -> Maybe Module
+findModule [] name = Nothing
+findModule ((Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst) :: rest) name =
+  if mname == name then
+    Just
+      (Module mname mpkg imports imps decls exports fx macros reexports opacity idx surface hasInst)
+  else
+    findModule rest name
+
+-- target 是否是某个 data/record 的构造子（用于把 class method 从“构造子重载候选”
+-- 里排除；class method 不是族的构造子，仍按原名字解析）。
+-- | 任一已加载模块里是否存在以 target 为 canonical 名的 data/record 构造子。
+export isDataOrRecordCtorTarget : List Module -> String -> Bool
+isDataOrRecordCtorTarget modules target =
+  let
+    cname = lastSeg target
+    dprefix = prefixOfName target
+  in if dprefix == "" then False else anyModuleCtorTarget modules target dprefix cname
+
+anyModuleCtorTarget : List Module -> String -> String -> String -> Bool
+anyModuleCtorTarget [] _ _ _ = False
+anyModuleCtorTarget (m :: rest) target dprefix cname =
+  let
+    mname = moduleNameOf m
+  in if not (startsWith mname target) then
+    anyModuleCtorTarget rest target dprefix cname
+  else
+    isCtorTargetInEntries target (moduleExportsOf m)
+      || anyModuleCtorTarget rest target dprefix cname
+
+-- | 导出表里是否存在 canonical 名为 target 的构造子条目。接口加载的模块没有源码
+-- decls，只能读导出表（`kind = "ctor"`，target 是 canonical 名）。
+isCtorTargetInEntries : String -> List ExportEntry -> Bool
+isCtorTargetInEntries _ [] = False
+isCtorTargetInEntries target (e :: rest) =
+  (e.kind == "ctor" && e.target == target) || isCtorTargetInEntries target rest
+
+-- | 单模块声明里是否存在 canonical 名为 target 的 data/record 构造子。
+-- 先按 canonical 的「数据前缀」筛一次族，再比构造子短名；不再为每个构造子拼一次
+-- `${mname}.${dname}.${cname}`（解析期这一步按名字调用，拼接量随构造子数放大）。
+isCtorTargetInDecls : String -> String -> String -> String -> List Decl -> Bool
+isCtorTargetInDecls mname target dprefix cname [] = False
+isCtorTargetInDecls mname target dprefix cname (d :: rest) =
+  case d of
+    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
+      isMangled mname dname dprefix
+        && anyCtorNamed cname ctors || isCtorTargetInDecls mname target dprefix cname rest
+    DRecord dname _params _fields _derivings _viaField _lin _sp =>
+      isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
+    DAxiom _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DExtern _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DClass _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DInstance _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+
+anyCtorNamed : String -> List Ctor -> Bool
+anyCtorNamed cname [] = False
+anyCtorNamed cname (c :: rest) = ctorName c == cname || anyCtorNamed cname rest
+
+-- | `data dname` 的构造子里是否有 canonical 名为 target 的。
+anyCtorTarget : String -> String -> String -> List Ctor -> Bool
+anyCtorTarget mname dname target [] = False
+anyCtorTarget mname dname target (c :: rest) =
+  isCtorCanonical mname dname (ctorName c) target || anyCtorTarget mname dname target rest
+
+-- | `ctorCanonical mname dname cname == target` 的零分配判定（`M.D.C` 三段逐字节比较）。
+isCtorCanonical : String -> String -> String -> String -> Bool
+isCtorCanonical mname dname cname target =
+  let
+    lm = strLength mname
+    ld = strLength dname
+    lc = strLength cname
+    second = lm + 1 + ld
+  in strLength target
+    == second
+    + 1
+    + lc
+    && strAt target lm
+    == 46
+    && strAt target second
+    == 46
+    && sliceEq 0 mname 0 target lm
+    && sliceEq 0 dname (lm + 1) target ld && sliceEq 0 cname (second + 1) target lc
+
+-- ---------------------------------------------------------------
+-- 模块顺序（精化与 codegen 的唯一来源）
+-- ---------------------------------------------------------------
+-- 模块表在 Loader 里是「依赖者在前」的反序（`loadAll` 每加载完一个模块就前插）；
+-- 增量路径还会把预置模块（依赖包 / 干净的包内模块）留在尾部。两种形态合起来**不保证**
+-- 是拓扑序：干净模块可能排在它依赖的外部模块之前。所以模块顺序不能靠 reverse 列表，
+-- 只能按 import 图重算。
+--
+-- 同层（互不依赖、或同在环上）的先后必须与加载路径、缓存状态无关：先按 (内容键, 名字)
+-- 排成全序，再过一遍 DFS 后序。同一模块集合因此在任何缓存状态下得到同一份顺序，进而
+-- 同一份单元 key / split 串接顺序 / build.sh 分层。
+export moduleTopoDeps : Module -> List String
+moduleTopoDeps m = importModuleNames (moduleAllImportsOf m)
+
+export moduleOrderLess : Module -> Module -> Bool
+moduleOrderLess a b =
+  let
+    ka = contentKey (moduleNameOf a)
+    kb = contentKey (moduleNameOf b)
+  in if ka /= kb then ka < kb else moduleNameOf a <= moduleNameOf b
+
+-- | 依赖在前（外部依赖也在前，跨包/同包一视同仁）。
+export moduleTopoOrder : List Module -> List Module
+moduleTopoOrder mods = topoOrderBy moduleNameOf moduleTopoDeps (Sort.sortBy moduleOrderLess mods)
+
+-- | 模块顺序下逐模块拼接声明：依赖模块在前，入口声明放最后。DT 精化要求定义先于使用。
+export moduleTopoDecls : List Decl -> List Module -> List Decl
+moduleTopoDecls entryDecls mods = append (concatMap moduleDeclsOf (moduleTopoOrder mods)) entryDecls

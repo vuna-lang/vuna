@@ -1,0 +1,10 @@
+-- | 游标式递归的线性 fuel 预算：`每项步数 × 剩余量 + 固定松弛`。
+module Vunac.Frontend.Budget where
+
+import Base
+
+-- parser 的 `stateFuel` / `toksFuel` 是同一族预算：显式 fuel 的递归实参是**游标状态**
+-- （结构上不下降），所以按「剩余结构量 × 每项步数上界 + 固定松弛」给它定值。算式只在
+-- 这里写一次，每项步数与松弛由调用点声明（步数上界只能在自己的链路里论证）。
+export linearFuel : Int -> Int -> Int -> Int
+linearFuel perItem items slack = perItem * items + slack

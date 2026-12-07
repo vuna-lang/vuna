@@ -3,14 +3,15 @@
 -- 启动目标可以是文件、目录或模块名。
 module Vuna.Repl.Cli where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Help
 import Vuna.Plugin.Args
 import Vuna.Plugin.Err
 import Vuna.Repl.Spec
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Base.Check
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Repl
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

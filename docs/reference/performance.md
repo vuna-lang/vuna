@@ -19,7 +19,7 @@
 | 命令 | 当前（热 store） |
 | --- | --- |
 | `check packages/base` | ~19 ms |
-| `check packages/compiler` | ~36 ms |
+| `check packages/vunac` | ~36 ms |
 | `check .` | ~58 ms（workspace 检查所有成员） |
 | `pack --no-compile`（workspace） | ~5.2 s |
 | `pack .`（含链接） | ~7 s（其中 ocamlopt/链接 ~28 s CPU，16 路并行） |
@@ -65,7 +65,7 @@ E7（gh#637）起，`vuna-perf` 在每个 case 的 vuna 三端写统一 `gc` 对
 `nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json` 用固定输入测三端产物，
 基线在 [`bench/baselines/artifacts.json`](../../bench/baselines/artifacts.json)。用例按规模分档：
 `hello`（最小 hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,100}`
-（包内模块数）、`self`（`packages/compiler`；wasm 后端不支持编译器目标，基线里记 `skip_reason`）。
+（包内模块数）、`self`（`packages/vunac`；wasm 后端不支持编译器目标，基线里记 `skip_reason`）。
 
 口径：
 
@@ -168,7 +168,7 @@ vuna 的运行时报错与回栈标签来自 `dt_def_locs` 数据表和 `-g` 编
 `Vuna.Target.Native.Repr` 把 binder 槽与值位置归到 ptr / static / scalar / unknown，
 未知按来源（类型变量 / opaque / 缺类型 / 未归类符号）与绑定位置（lam / let / alt）拆开；
 缺类型的 binder 按绑定点推断（`let` 的 scrutinee、`case` 构造子字段、Nat 分支）。
-`packages/compiler`（`self` 负载）的读数：
+`packages/vunac`（`self` 负载）的读数：
 
 | 形态 | binder 槽 | ptr | scalar | unknown（opaque / missing / var） | 需要清零 |
 | --- | --- | --- | --- | --- | --- |
@@ -201,20 +201,20 @@ CPS 后缺 kind 的 binder 按位置是 `lam=4,824 / let=0 / alt=33`：几乎全
 | 命令 | 冷（空 store，修前） | 冷（空 store，修后） | 热（同 store 第二遍） |
 | --- | --- | --- | --- |
 | `check packages/base` | ~0.40 s | ~0.40 s | ~19 ms |
-| `check packages/compiler` | **21.6–23.6 s** | **11.4–13.4 s** | ~51 ms |
+| `check packages/vunac` | **21.6–23.6 s** | **11.4–13.4 s** | ~51 ms |
 | `check .` | 冷 21.8 s → 0.23 s（两段收敛） | 同左 | 58 ms |
 | `pack --no-compile compiler` | ~12–28 s（见下） | ~13 s | ~150 ms |
 
 空 store 复核（导出面判据 + 去两处死扫描 + 阶段探针）：同机空 store 冷
-`check packages/compiler` 13.0–14.2 s、热 47 ms；`collectSigs-done` = 1、`iface-write=107/107`、
+`check packages/vunac` 13.0–14.2 s、热 47 ms；`collectSigs-done` = 1、`iface-write=107/107`、
 `check-lib-skip covered=88`。绝对读数只作同机同窗口参考。
 
 `check .` 的成员按依赖分层跑（见 [performance-hotspots.md](performance-hotspots.md) §2 第 10 条），因此冷跑之后**第二遍就全命中**
-（实测 21.8 s → 0.23 s，只两段）。冷 `check packages/compiler` 早先 ~22 s 里约**一半是重复精化**：
+（实测 21.8 s → 0.23 s，只两段）。冷 `check packages/vunac` 早先 ~22 s 里约**一半是重复精化**：
 导出面没被入口闭包覆盖 ⇒ `iface-skip partial`（`missing=` 列出未覆盖模块），于是每轮补一遍
 lib check（`collectSigs-done` 两次，两遍各 ~11–12 s）。现在入口加载把本包 `[export].modules`
 并成额外根（见 [bootstrap.md](bootstrap.md) 硬不变量 3），导出面必在入口闭包里，
-`collectSigs-done` = 1；冷 `check packages/compiler` ~12 s，`IrDump` / `Ir.Render` 搬进 cli 包后
+`collectSigs-done` = 1；冷 `check packages/vunac` ~12 s，`IrDump` / `Ir.Render` 搬进 cli 包后
 当前 ~10.8 s，门禁 `checks.vuna-single-pass`。
 
 冷 `pack --no-compile compiler` 的墙钟**极不稳定**（同机同源码实测 12.5–38.1 s：按直接依赖
@@ -222,7 +222,7 @@ lib check（`collectSigs-done` 两次，两遍各 ~11–12 s）。现在入口�
 
 ### 重复工作与按名线性扫表（已消除）
 
-冷 `check packages/compiler` 21.6→11.4 s、合成探针 2321→397 ms、未使用告警探针
+冷 `check packages/vunac` 21.6→11.4 s、合成探针 2321→397 ms、未使用告警探针
 7693→744 ms、脏模块增量探针 4233→3116 ms，产物逐字节不变。这类开销只有两个形状：
 同一份工作做两遍（精化、包接口、告警扫描），和按名线性扫表——后者统一成「入口一次建
 哈希索引 + 逐项 `member`」：
@@ -248,10 +248,10 @@ lib check（`collectSigs-done` 两次，两遍各 ~11–12 s）。现在入口�
 [observability.md](observability.md)；本页只讲「用它来量编译器」：
 
 ```console
-VUNA_OBS=2 VUNA_OBS_DIR=$PWD/trace vuna check packages/compiler      # 阶段跨度 + 逐定义
+VUNA_OBS=2 VUNA_OBS_DIR=$PWD/trace vuna check packages/vunac      # 阶段跨度 + 逐定义
 VUNA_OBS=3 vuna pack --no-compile --out OUT compiler       # + CPU/内存采样
 vuna-dev obs summarize trace/vuna-*.jsonl                       # 阶段自用/总用时表
-vuna-dev obs run --level 2 -- vuna check packages/compiler                # 一步到位
+vuna-dev obs run --level 2 -- vuna check packages/vunac                # 一步到位
 vuna-dev obs convert --to folded --out f.folded trace/*.jsonl   # 火焰图
 ```
 
@@ -316,7 +316,7 @@ O(n²) 已去掉（§1）。门槛脚本的上限已提到 N=8000，因此这一
 
 剩下的 ~2.1×/翻倍来自与 N 无关的固定成本 + 接口哈希的规范化载荷（`shaText`/编码）随规模
 线性增长；此前 2.5–2.8× 的来源是**接口哈希按语义键文本的插入排序**——`Base.Data.Sort.sortBy`
-改成混合归并后消失（N=8000 档 3116 → 1067 ms，`check packages/compiler` 的冷读数同窗口
+改成混合归并后消失（N=8000 档 3116 → 1067 ms，`check packages/vunac` 的冷读数同窗口
 不变）。门槛仍按每翻倍 ≤3.3×（比单文件 2.5× 宽：增量路径有与 N 无关的固定成本，小 N 噪声更大）。
 
 ### 5.3 嵌套类型构造子（运行时类型渲染）
@@ -439,7 +439,7 @@ defs / globals / sols 三张索引表。要继续压，先看 bodies（逐定义
 | 目标 | `vuna.parse.lex` | `vuna.parse.syntax` | `vuna.parse.header` |
 | --- | --- | --- | --- |
 | `check packages/base` | 84 次 / ~25 ms | 84 次 / ~28 ms | 84 次 / ~8 ms |
-| `check packages/compiler` | 301 次 / ~0.54 s | 301 次 / ~0.86 s | 217 次 / ~25 ms |
+| `check packages/vunac` | 301 次 / ~0.54 s | 301 次 / ~0.86 s | 217 次 / ~25 ms |
 
 三条结论：
 
@@ -488,8 +488,8 @@ token 一次 `Pair`）的初版实测让 `vuna.parse.lex` 慢 ~20%，已放弃�
 
 **建树事件的价格**：`parseSourceDetailed` 现在同时带回建树事件（`PState.tokIndex` +
 `pendEvents`，每个解析点两处 cons）。同一口径对照（新 / 旧二进制，9 轮取最小）：
-`fmt --check .` 0.696 → 0.728 s、`fmt --check packages/compiler` 0.345 → 0.355 s、
-单文件 fmt 0.113 → 0.115 s，`check packages/compiler` 不变（0.10 s，严格路径不读事件）。
+`fmt --check .` 0.696 → 0.728 s、`fmt --check packages/vunac` 0.345 → 0.355 s、
+单文件 fmt 0.113 → 0.115 s，`check packages/vunac` 不变（0.10 s，严格路径不读事件）。
 约 1–4%，代价只在 `PmTool` 的解析里；`parseSourceDetailed` 的调用方（fmt / lint / doc /
 index / LSP）都按需建树，纯 AST 消费者不受影响。
 
@@ -568,7 +568,7 @@ golden）逐字节不变。
 
 条目节点种类（构造器 / 字段 / class 方法 / case 分支 / 绑定 / 导出项）补进树本身在噪声内：
 同机交替 11–15 轮取中位数，`fmt --check .` 0.775 / 0.777、`check .` 0.502 / 0.498、
-`check packages/compiler` 0.121 / 0.121、`check packages/base` 0.048 / 0.047（前 / 后）。
+`check packages/vunac` 0.121 / 0.121、`check packages/base` 0.048 / 0.047（前 / 后）。
 树的结构不贵，贵的是**同一份信息存在两份**。
 
 因此树的收益只能来自**替换**而不是叠加：把 parser 的表层形式（括号 / 反引号 / 中缀链 /
@@ -585,7 +585,7 @@ section / 模板的 `"""` 标记）交给树，让 AST 变成纯投影（`archit
 | 口径 | 改前 | 改后 | 配对差 |
 | --- | --- | --- | --- |
 | `fmt --check` 单文件（`Elab/Term/Impl.vuna`，3791 行，两遍 parse） | 0.102 s | 0.103 s | 噪声 |
-| `fmt --check packages/compiler`（~90 文件，冷） | 0.340 s | 0.378 s | **+33 ms（+11%）** |
+| `fmt --check packages/vunac`（~90 文件，冷） | 0.340 s | 0.378 s | **+33 ms（+11%）** |
 | `fmt --check .`（全仓，冷） | 0.686 s | 0.745 s | **+60 ms（+9%）** |
 | `fmt --check packages/base` | 0.099 s | 0.099 s | 噪声 |
 
@@ -597,7 +597,7 @@ section / 模板的 `"""` 标记）交给树，让 AST 变成纯投影（`archit
 | 条目用 `HashMap Int Int` | 0.107 s（+5 ms） |
 
 Fmt 每渲染一个表达式节点都要问一次括号层数，`sourceInfixParts` 的链边界也要问，所以线性表
-在真实代码上退化成 O(节点 × 括号条目)（`fmt --check packages/compiler` 会慢到分钟级）。
+在真实代码上退化成 O(节点 × 括号条目)（`fmt --check packages/vunac` 会慢到分钟级）。
 空表统一用 `fromList []`（HAMT 空根是 `HamtNil`，non-expansive）；需要固定键/值类型时
 写显式签名。
 
@@ -615,7 +615,7 @@ Fmt 每渲染一个表达式节点都要问一次括号层数，`sourceInfixPart
 | 口径 | 改前 | 改后 |
 | --- | --- | --- |
 | 单文件（`Elab/Term/Impl.vuna`，3791 行） | 0.127 s | 0.127 s（配对 +1 ms） |
-| `packages/compiler` | 0.429 s | 0.434 s（配对 −17 ms） |
+| `packages/vunac` | 0.429 s | 0.434 s（配对 −17 ms） |
 | `.`（全仓） | 0.820 s | 0.806 s（配对 −5 ms） |
 
 第一版实现给**每一个**表达式节点都做了一次「把链步登记从内层 id 挪到外层 id」的列表扫描

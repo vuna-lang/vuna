@@ -1,3 +1,4 @@
+import Base
 -- stdlib：拉式流（无 memo、有限构造）；filter 的 SSkip 由消费方推进，take 只计产出。
 import Base.Data.Stream as Stream
 import Base.Data.List as List

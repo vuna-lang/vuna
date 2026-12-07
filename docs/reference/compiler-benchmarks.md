@@ -33,7 +33,7 @@ arch / nproc / 编译器版本不一致时只报告 delta，不计 WARN。
 
 **编译器自身编到 native**（`sh bench/native.sh --full --growth`，基线 `bench/baselines/native.json`，
 只做同机对比）：2026-12-07 / 16 核，native 编译器二进制 **5,082,672 B**；`check packages/base`
-冷 **894 ms** / 热 **280 ms**，`check packages/compiler` 冷 **14,196 ms** / 热 **2,456 ms**
+冷 **894 ms** / 热 **280 ms**，`check packages/vunac` 冷 **14,196 ms** / 热 **2,456 ms**
 （`--runs 3` 中位数，每个成员独立空 `VUNA_PKG_STATE`）。`check` 增长率（单文件
 500/1000/2000/4000 个定义，独立空 store）**220 / 269 / 425 / 717 ms**，相邻档
 1.22× / 1.58× / 1.69×；4000 档 live **68 MB**、full 4 / minor 32 次回收。与 OCaml 产物
@@ -51,17 +51,17 @@ build-compiler / build-all 要为每个模块把缓存载荷**显式规范编码
 `fmt-check`（1286）是整仓格式检查；`map-cold` / `map-hot`（4332 / 4252）几乎相同：
 索引不落盘，每次 `vuna-dev map` 都重算。
 
-**CI 门槛**：`bench/compiler.sh --check` 硬失败阈值；`vuna-compiler-growth`
+**CI 门槛**：`bench/compiler.sh --check` 硬失败阈值；`vunac-growth`
 （合成 500/1000/2000/4000 单文件，每翻倍 ≤2.5×；**脚本上限只到 4000，8000 档实测 3.03×
-未被覆盖**）；`vuna-compiler-growth-incremental`（合成可执行包 1000/2000/4000/8000，
-**增量路径**，每翻倍 ≤3.3×）；`vuna-compiler-perf` 含包内增量语义断言（clean≥10、parse≤20）
+未被覆盖**）；`vunac-growth-incremental`（合成可执行包 1000/2000/4000/8000，
+**增量路径**，每翻倍 ≤3.3×）；`vunac-perf` 含包内增量语义断言（clean≥10、parse≤20）
 与 REPL 默认走接口路径的断言。
 
 **容器复杂度契约**：`checks.vuna-container-growth`（HashMap / Queue / TreeMap /
 PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行墙钟，相邻档 ≤3.0×）与
 `bench/programs` 的 `sort_lib` / `treemap` / `queue` / `priority_queue` / `hashmap_remove`
 三端 ratio 基线共同锁住（契约表见 [stdlib.md](stdlib.md)）。Elab 的约束 worklist 已换成
-`Base.Container.Queue`（FIFO）：`check packages/compiler` 冷读数与产物逐字节不变，
+`Base.Container.Queue`（FIFO）：`check packages/vunac` 冷读数与产物逐字节不变，
 收益是去掉最坏情况 O(长度) 的尾部追加（实测中性，pending 峰值很小）。
 
 **已量化否决的候选**（数据见 git 与 `_scratch` 探针，不要重复开题）：
@@ -73,13 +73,13 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
   30 ns、同构构造子分派 2 ns；HashMap 的绝对成本随实现变化，统一用
   `vuna-perf --only hashmap*` 量（[performance-hotspots.md](performance-hotspots.md) §1）。
   调用量：`vuna-dev ir dump
-  packages/compiler` 的 IR 有 36,250 个应用 / 8,912 个 `rtapp`；`flattenIntrinsicAppIn` /
+  packages/vunac` 的 IR 有 36,250 个应用 / 8,912 个 `rtapp`；`flattenIntrinsicAppIn` /
   `inlineArityMatchesIn` 对每个全局头应用各查 1–2 次，加 `Validate` 每个 `rtapp` 一次，
   整包构建约 6–9×10⁴ 次 × 39 ns ≈ **2–3.5 ms**，对 `build-all` 113 s（wall）是 ≤0.003%；
   `check` 路径不做 lowering，调用为 0。更有决定性的是调用点手里是 `Term` 的全局名
   `String`：要「类型化」必须先 `irRtSymOfText`（30 ns）再分派（2 ns），合计 32 ns，与现状
   39 ns 基本同级——微基准里的 2 ns 构造子分派在真实调用点拿不到。HashMap 侧，冷
-  `check packages/compiler`（空 store，`VUNA_OBS=3`）计数为 reduce 3.71e6 / conv 3.69e5 /
+  `check packages/vunac`（空 store，`VUNA_OBS=3`）计数为 reduce 3.71e6 / conv 3.69e5 /
   delta 3.17e4 / meta.solve 6.2e3 / zonk 1.68e4；命中表的主要是 delta 与元变量表，
   上限 ~10⁵–10⁶ 次，按容器基准的百 ns 量级对冷 check 的 ≈12 s CPU（user+sys）仍是
   个位数百分比以下。结论：两项都不做；
@@ -96,13 +96,13 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
 - **提高 OCaml 优化级别 / 内联阈值**（`build.sh` 的 `FLAGS`）：本机 `ocamlopt` 的
   `-config` 是 `flambda: false`，`-O3` 因此是**空操作**——同一源码 `-O3` 与默认产物
   **逐字节相同**（25,458,312 B，编译 CPU 12.66 s vs 12.63 s）。`-inline 10` 让编译
-  CPU +20%（12.63 → 15.12 s）、产物 +18%（29.99 MB），而冷 `check packages/compiler`
+  CPU +20%（12.63 → 15.12 s）、产物 +18%（29.99 MB），而冷 `check packages/vunac`
   三对交替 10.52/11.26/11.19 vs 11.41/10.60/10.41（user），在噪声内。`-g` 只影响体积
   （25.3 → 21.2 MB，-16%），编译 CPU 不变（12.83 → 12.92 s），保留（`#line` → DWARF 需要）。
 - **flambda 工具链**（`pkgs.ocaml.override { flambdaSupport = true; }` →
   `ocaml+flambda-5.5.1`，configure 确认 5.5.1 仍支持 `--enable-flambda`）：用**同一份**
   生成的 `.ml`（compiler 包 183 个模块 / 61k 行）编译默认 / `-O2` / `-O3` 三颗二进制。
-  冷 `check packages/compiler`（空 store，各 3 轮交替，user 秒）：
+  冷 `check packages/vunac`（空 store，各 3 轮交替，user 秒）：
   10.08 / 9.92 / 10.01 → `-O2` 9.59 / 9.74 / 9.60（**-4.1%**）→ `-O3` 9.21 / 9.25 / 9.20
   （**-8.0%**）；`check packages/cli` 14.34 → 13.50（-5.9%），`check .` 19.0 → 17.6（-7.4%）。
   代价：编译 CPU 18.3 s → 30.9 s（`-O2`，+69%）/ 44.3 s（`-O3`，+142%），产物
@@ -116,10 +116,10 @@ PriorityQueue / Sort，三档合成探针，只测 OCaml 后端产物的运行�
   （摘要用 SHA-256、载荷用 `Base.Encoding` 显式编码，「排序 + 整表编码」的结构不变，
   结论照此条记录。）
   合成单模块 16k 项档 iface-compute 3.77 s → ~1.0 s，但真实包是「多模块、每模块几十项」：
-  逐项哈希的分配放大让 `check packages/compiler` 的 iface-compute 119 → 318 ms（逐项强哈希）
+  逐项哈希的分配放大让 `check packages/vunac` 的 iface-compute 119 → 318 ms（逐项强哈希）
   或冷 build 的 iface 段 90 → 518 ms（逐项单 lane），冷 build 反而 +4%。故保留插入排序
   口径，把「单模块数千项」记为已知边界（[performance-hotspots.md](performance-hotspots.md) §2），由
-  `vuna-compiler-growth-incremental` 兜住增量收尾的回归。
+  `vunac-growth-incremental` 兜住增量收尾的回归。
 - codegen 并发生成：可并行的逐单元生成本身只占冷 build ~7–8%，fork+序列化 DtProgram 的
   净收益 ~6–7%，不做；`build.sh` 的层内并行已覆盖链接侧。
 - hash-consing：Term 加 hash 字段要改 4 个 cache schema，Value 是 closure 不可 intern，

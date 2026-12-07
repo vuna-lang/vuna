@@ -5,6 +5,7 @@
 -- 由调用方决定文案、退出码与「已删除 flag」的提示来源。
 module Vuna.Plugin.Args where
 
+import Base
 import Vuna.Plugin.Command
 import Vuna.Plugin.Suggest
 import Base.Data.List as List

@@ -1,3 +1,4 @@
+import Base
 -- 闭包 ABI 的栈实参：捕获闭包有 8 个 binder，饱和应用时第 6~8 个实参走栈。
 -- 闭包由 mk8 返回后经 loop 的形参传入，head 解析不出，走 rt_apply。
 -- 一次 op 是一次 8 参闭包应用；手写 OCaml 对照见 micro_closure8.ml（同算法）。

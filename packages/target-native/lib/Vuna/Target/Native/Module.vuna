@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Module where
 
+import Base
 -- Vuna.Target.Native.Module：IrProgram -> NativeProgram（x86-64 汇编）。
 --
 -- 覆盖 Int/Nat/Bool 纯值与 `String`（字面量、`++`、`strFromInt`、`strLength`、
@@ -25,7 +26,7 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Kinds as Kinds

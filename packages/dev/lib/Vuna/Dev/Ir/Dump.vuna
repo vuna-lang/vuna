@@ -1,23 +1,24 @@
 module Vuna.Dev.Ir.Dump where
 
+import Base
 -- `vuna-dev ir dump`：检查 + lowering 后输出确定性 IR 调试文本。
 -- 只服务工具链/调试，不写产物；属于 cli 包（`Vuna.Cli.*`），不进 seed。
 import Base.Effect.CoreApi as EffTypes
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Target.Ocaml.Decl
 import Vuna.Target.Ocaml.Render
 import Vuna.Target.Ocaml.Term
 import Vuna.Target.Native.Module as NativeModule
 import Vuna.Target.Native.Repr
 import Vuna.Target.Wasm.Module as WasmModule
-import Vuna.Compiler.Driver.Dt.Check
-import Vuna.Compiler.Driver.Dt.Load
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Driver.Dt.Check
+import Vunac.Driver.Dt.Load
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Ir.Anf
 import Vuna.Ir.Cps
 import Vuna.Ir.Model
 import Vuna.Dev.Ir.Render
-import Vuna.Compiler.Lowering.Program
+import Vunac.Lowering.Program
 import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess

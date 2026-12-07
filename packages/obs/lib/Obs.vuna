@@ -12,6 +12,7 @@
 -- 开关、成本纪律与事件词汇表见 `docs/reference/observability.md`。
 module Obs where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Effect.Core

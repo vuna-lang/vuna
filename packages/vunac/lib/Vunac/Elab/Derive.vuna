@@ -1,0 +1,519 @@
+module Vunac.Elab.Derive where
+
+import Base
+-- Vunac.Elab.Derive：`deriving` 的**实例生成**。
+--
+-- `deriving (Show, Eq)` 不需要新的精化规则：它等价于一条手写 `instance`，方法体按 data
+-- 的构造子骨架机械生成。因此这里把它展开成 `DInstance`，交给既有的实例精化（字典编码
+-- + 实例搜索）处理。
+--
+-- class 声明、方法投影与内建类型实例的权威定义都在 `Base.Class.Show` / `Base.Class.Eq` /
+-- `Base.Class.Ord`（编译器不注入内建 class/实例）。本模块拿到的 derivings 名字已经由
+-- Loader 解析成完整类名（`Base.Class.Show.Show`）。因此：
+--   - 实例头与派生规则都按**解析后的完整类名**匹配（用户模块里同短名的 class 不会被
+--     当成内建类；不在支持列表的类报 `DeriveUnsupportedKind`）；
+--   - 方法体里对同类方法的递归调用（`show` / `eq` / `lt` / `le`）必须用解析后的
+--     **投影全局名**（`Base.Class.Show.show` …）：Loader 不复写裸方法名，裸名解析不到投影。
+--
+-- 生成规则（`test/corpus/classes/0{3,4,5}_*` 覆盖）：
+--   Show：`show (C x1 ..) = "(" ++ "C" ++ " " ++ show x1 ++ .. ++ ")"`；零参 ⇒ `"C"`。
+--   Eq  ：`eq (C x1 ..) (C y1 ..) = x1 == y1 && ..`；不同构造子 ⇒ `False`。
+--   Ord ：先按**声明顺序**比构造子索引，同构造子再逐字段比。
+import Base.Data.List as List
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+import Vunac.Base.ErrorCatalog
+import Vunac.Base.Intrinsics
+import Vunac.Base.TupleArity
+import Vunac.Elab.Records
+import Vunac.Loader.Selectors
+
+-- 类名最后一段：`Base.Class.Show.Show` → `Show`（只用于诊断展示）。
+classShortName : String -> String
+classShortName tname = lastSeg tname
+
+-- 支持派生的类用**完整类名**匹配：用户模块里同短名的 class 不会被当成内建类。
+showEqClassName : String
+showEqClassName = eqClassName
+
+showOrdClassName : String
+showOrdClassName = ordClassName
+
+-- 类方法的投影全局名：Loader 把 class 方法 mangle 成 `<模块前缀>.<方法短名>`
+-- （`resolveClassMethod`）；单文件内联 class 没有模块前缀时就是短名。
+classMethodGlobal : String -> String -> String
+classMethodGlobal tname methodName =
+  case prefixOfName tname of
+    "" => methodName
+    p => "${p}.${methodName}"
+
+-- ---------------------------------------------------------------
+-- 展开 `deriving (T1, T2)` ⇒ 等价 instance 声明
+-- ---------------------------------------------------------------
+--
+-- 两段式：先收集所有派生实例，再整体**追加到声明列表末尾**。不能就地插到 data 之后
+-- ——那条 data 的族信息要等 `elabDatas` 才进 `globals`，插在中间会让实例方法体里
+-- 的 `case` 拿不到 scrutinee 的类型。
+export expandDerivings : List Decl -> Check (List Decl)
+expandDerivings decls =
+  Vunac.Base.Check.bind (collectDerivings decls decls) (\insts => OkC (append decls insts))
+
+-- 类方法的实际名字：优先符号名，没有时回落标识符名（旧库里方法仍叫 `eq` / `lt`）。
+-- 从声明列表里的 class 声明取方法表——`deriving` 展开发生在类表建立之前。
+-- 同名 class 可能同时出现（本模块声明 + 自动注入的 Core 的库 class），逐个看：
+-- 只要任意一处声明了符号方法就用符号名，否则回落标识符名。
+classMethodOf : List Decl -> String -> String -> String -> String
+classMethodOf decls classShort symbolName identName =
+  if anyClassHasMethod decls classShort symbolName then
+    symbolName
+  else if anyClassHasMethod decls classShort identName then identName else symbolName
+
+anyClassHasMethod : List Decl -> String -> String -> Bool
+anyClassHasMethod [] cls m = False
+anyClassHasMethod (d :: rest) cls m =
+  case d of
+    DClass tname _params _supers methods _sp =>
+      if tname == cls && memName m (map classMethodName methods) then
+        True
+      else
+        anyClassHasMethod rest cls m
+    _ => anyClassHasMethod rest cls m
+
+collectDerivings : List Decl -> List Decl -> Check (List Decl)
+collectDerivings all [] = OkC []
+collectDerivings all (d :: rest) =
+  case d of
+    DData name params _kind ctors derivings viaField _dataKind _style _lin sp =>
+      if viaField then
+        collectDerivings all rest
+      else if length derivings == 0 then
+        collectDerivings all rest
+      else
+        Vunac.Base.Check.bind
+          (derivingsFor all name params ctors derivings sp)
+          (\insts => Vunac.Base.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
+    -- record 不再降级成 DData，派生直接从字段表合成单构造子骨架。
+    DRecord name params fields derivings viaField _lin sp =>
+      if viaField then
+        collectDerivings all rest
+      else if length derivings == 0 then
+        collectDerivings all rest
+      else
+        Vunac.Base.Check.bind
+          (recordDerivingsFor all name params fields derivings sp)
+          (\insts => Vunac.Base.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
+    DAxiom _ _ _ => collectDerivings all rest
+    DExtern _ _ _ _ => collectDerivings all rest
+    DSig _ _ _ _ => collectDerivings all rest
+    DFun _ _ _ _ => collectDerivings all rest
+    DClass _ _ _ _ _ => collectDerivings all rest
+    DInstance _ _ _ _ => collectDerivings all rest
+
+-- | record 的派生骨架——字段箭头（不含族参数 Pi）+ 返回记录类型；构造子名 = record 名。
+recordCtorOf : String -> List String -> List Field -> NodeRef -> Ctor
+recordCtorOf dname params fields sp =
+  let
+    s = nodeRefSpan sp
+  in Ctor dname (recordArrowType fields (recordRetType dname params s) s) (length fields) sp
+
+-- | record 的 `deriving (...)` 展开成与 data 相同的实例规则（合成单构造子）。
+recordDerivingsFor : List Decl -> String -> List String -> List Field -> List String -> NodeRef -> Check (List Decl)
+recordDerivingsFor all dname params fields derivings sp =
+  derivingsFor all dname params [recordCtorOf dname params fields sp] derivings sp
+
+derivingsFor : List Decl -> String -> List String -> List Ctor -> List String -> NodeRef -> Check (List Decl)
+derivingsFor all dname params ctors derivings sp =
+  derivingsForGo all dname params ctors derivings sp []
+
+derivingsForGo : List Decl -> String -> List String -> List Ctor -> List String -> NodeRef -> List Decl -> Check (List Decl)
+derivingsForGo all dname params ctors [] sp acc = OkC (reverse acc)
+-- 参数化 data 的派生生成**带 context 的实例**（`Eq a => Eq (Box a)`）。
+-- ctx 只包含「在某个构造子字段类型里出现过」的类型参数（顺序 = 声明顺序），
+-- 与实例 tele 一一对应；`deriving (Ord)` 的字段比较只用 lt/le，因此只要求 Ord ctx。
+-- `Selectors` 不是类：选择器由 `Loader.Selectors` 直接生成声明，不展开成实例。
+derivingsForGo all dname params ctors (t :: rest) sp acc =
+  if t == selectorDerivingName then
+    derivingsForGo all dname params ctors rest sp acc
+  else
+    Vunac.Base.Check.bind
+      (deriveInstance all dname params ctors t sp)
+      (\decl => derivingsForGo all dname params ctors rest sp (decl :: acc))
+
+-- ctx 参数：data 参数里在构造子字段类型中出现过的（保持声明顺序）。
+deriveCtxParams : List String -> List Ctor -> List String
+deriveCtxParams [] ctors = []
+deriveCtxParams (p :: rest) ctors =
+  if anyCtorMentions p ctors then
+    (::) p (deriveCtxParams rest ctors)
+  else
+    deriveCtxParams rest ctors
+
+anyCtorMentions : String -> List Ctor -> Bool
+anyCtorMentions p [] = False
+anyCtorMentions p ((Ctor cn ty ar cnsp) :: rest) = exprMentionsName p ty || anyCtorMentions p rest
+
+exprMentionsName : String -> Expr -> Bool
+exprMentionsName p (EVar n sp) = n == p
+exprMentionsName p (EApp fn args sp) = exprMentionsName p fn || anyExprMentions p args
+exprMentionsName p (EPi n i _ dom cod sp) = exprMentionsName p dom || exprMentionsName p cod
+exprMentionsName p _ = False
+
+anyExprMentions : String -> List Expr -> Bool
+anyExprMentions p [] = False
+anyExprMentions p (e :: rest) = exprMentionsName p e || anyExprMentions p rest
+
+-- 单个类的实例声明。`tn` 是 Loader 解析后的完整类名；方法名（`show` / `eq` / ...）由
+-- `elabInstance` 按类方法的最后一段匹配，因此实例里仍写短名。
+-- 参数化 data 生成带 ctx 的 DInstance（ctx 顺序 = 声明顺序，见 deriveCtxParams）。
+deriveInstance : List Decl -> String -> List String -> List Ctor -> String -> NodeRef -> Check Decl
+deriveInstance all dname params ctors tn sp =
+  let
+    hd = instHead tn dname params sp
+    used = deriveCtxParams params ctors
+    ctxExprs = map (\p => EApp (EVar (tn) sp) [EVar (p) sp] sp) used
+  in case tn of
+    "Core.Show" =>
+      let
+        proj = classMethodGlobal tn "show"
+        body =
+          case tupleArityOfFamily dname of
+            Just _ => tupleShowBody proj ctors "sx" sp
+            Nothing => showBody proj ctors "sx" sp
+        ms = [DFun "show" [PVar "sx" sp] body sp]
+      in OkC (DInstance ctxExprs hd ms sp)
+    "Core.Eq" =>
+      let
+        eqName = classMethodOf all showEqClassName "==" "eq"
+        neqName = classMethodOf all showEqClassName "/=" "neq"
+        ms =
+          [
+            DFun eqName [PVar "sx" sp, PVar "sy" sp] (eqBody ctors sp) sp,
+            DFun neqName [PVar "sx" sp, PVar "sy" sp] (neqBody "==" sp) sp
+          ]
+      in OkC (DInstance ctxExprs hd ms sp)
+    "Core.Ord" =>
+      let
+        ltName = classMethodOf all showOrdClassName "<" "lt"
+        leName = classMethodOf all showOrdClassName "<=" "le"
+        gtName = classMethodOf all showOrdClassName ">" "gt"
+        geName = classMethodOf all showOrdClassName ">=" "ge"
+        ms =
+          [
+            DFun ltName [PVar "sx" sp, PVar "sy" sp] (ordBody "<=" ctors sp) sp,
+            DFun leName [PVar "sx" sp, PVar "sy" sp] (leBody "<" sp) sp,
+            DFun gtName [PVar "sx" sp, PVar "sy" sp] (gtBody "<" sp) sp,
+            DFun geName [PVar "sx" sp, PVar "sy" sp] (geBody "<=" sp) sp
+          ]
+      in OkC (DInstance ctxExprs hd ms sp)
+    "Base.Class.Hashable.Hashable" =>
+      let
+        hashProj = classMethodGlobal tn "hash"
+        combineProj = classMethodGlobal tn "hashCombine"
+        ms = [DFun "hash" [PVar "sx" sp] (hashBody hashProj combineProj ctors sp) sp]
+      in OkC (DInstance ctxExprs hd ms sp)
+    "Core.FromString" => deriveWrapper tn "fromString" strTypeName ctors hd sp
+    "Core.FromInt" => deriveWrapper tn "fromInt" intTypeName ctors hd sp
+    "Core.FromFloat" => deriveWrapper tn "fromFloat" floatTypeName ctors hd sp
+    "Base.Class.Enumerate.Enumerate" => deriveEnumerate tn params ctors hd sp
+    kind => tcErr1 (nodeRefSpan sp) (DeriveUnsupportedKind kind) kind
+
+-- 字面量转换派生（FromString / FromInt / FromFloat）：只接受「一个构造子、一个字段、
+-- 字段声明类型就是对应内建类型」的包装类型。记录在 prepareDecls 已降级成单构造子
+-- DData，因此这里同时接受手写 data 的箭头链（`EApp (EVar "->")`）与记录降级的 `EPi` 链。
+-- 生成 `instance C T where fromX sx = C sx`：不递归调用 class，因此没有自引用/终止性风险；
+-- 跨类型转换（如字段是 Email 而不是 String）需要手写 instance。
+-- | 字面量转换派生（`FromString`/`FromInt`/`FromFloat`）：要求「单构造子、单字段、
+-- 字段类型就是目标内建类型」，生成 `instance C T where fromX sx = C sx`。
+deriveWrapper : String -> String -> String -> List Ctor -> Expr -> NodeRef -> Check Decl
+deriveWrapper tn methodName wantTy [] hd sp =
+  tcErr1 (nodeRefSpan sp) (DeriveSingleCtor (classShortName tn)) (classShortName tn)
+deriveWrapper tn methodName wantTy (c :: rest) hd sp =
+  case rest of
+    [] => deriveWrapperCtor tn methodName wantTy c hd sp
+    _ => tcErr1 (nodeRefSpan sp) (DeriveSingleCtor (classShortName tn)) (classShortName tn)
+
+-- | `deriveWrapper` 的单构造子分支：校验构造子 arity 为 1、字段类型等于目标类型名，
+-- 然后生成转发到构造子的实例方法。
+deriveWrapperCtor : String -> String -> String -> Ctor -> Expr -> NodeRef -> Check Decl
+deriveWrapperCtor tn methodName wantTy (Ctor cn ty ar cnsp) hd sp =
+  if ar == 1 then
+    case deriveFieldTypes ty of
+      dom :: rest =>
+        case rest of
+          [] => if deriveFieldTypeName dom == wantTy then OkC (DInstance [] hd [DFun methodName [PVar "sx" sp] (EApp (EVar (cn) sp) [EVar ("sx") sp] sp) sp] sp) else tcErr3 (nodeRefSpan sp) (DeriveFieldType (classShortName tn) wantTy (deriveFieldTypeName dom)) (classShortName tn) wantTy (deriveFieldTypeName dom)
+          _ => tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (classShortName tn)) (classShortName tn)
+      [] => tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (classShortName tn)) (classShortName tn)
+  else
+    tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (classShortName tn)) (classShortName tn)
+
+-- ---------------------------------------------------------------
+-- Enumerate
+-- ---------------------------------------------------------------
+-- | `deriving (Enumerate)`：列表顺序 = 声明顺序。只接受无类型参数、全部构造子无字段的
+-- data——这两种形状之外没有有限枚举（带字段要提供字段值，带参数是类型族的每个实例）。
+deriveEnumerate : String -> List String -> List Ctor -> Expr -> NodeRef -> Check Decl
+deriveEnumerate tn [] ctors hd sp =
+  if anyCtorNonNullary ctors then
+    enumErr tn sp
+  else
+    OkC (DInstance [] hd [DFun "allValues" [] (ctorEnumList ctors sp) sp] sp)
+deriveEnumerate tn (_ :: _) ctors hd sp = enumErr tn sp
+
+enumErr : String -> NodeRef -> Check a
+enumErr tn sp =
+  tcErr1 (nodeRefSpan sp) (DeriveNotEnumerable (classShortName tn)) (classShortName tn)
+
+anyCtorNonNullary : List Ctor -> Bool
+anyCtorNonNullary [] = False
+anyCtorNonNullary ((Ctor _ _ ar _) :: rest) = ar > 0 || anyCtorNonNullary rest
+
+-- 列表字面量沿用 parser 的保留名编码（`@vuna@list@nil` / `@vuna@list@cons`），由 Elab
+-- 按期望族展开成对应族的 `Nil` / cons；不硬编码 `Base.Data.List` 的构造子。
+ctorEnumList : List Ctor -> NodeRef -> Expr
+ctorEnumList [] sp = EVar (reservedText RsListNil) sp
+ctorEnumList ((Ctor cn _ _ _) :: rest) sp =
+  EApp (EVar (reservedText RsListCons) sp) [EVar cn sp, ctorEnumList rest sp] sp
+
+-- | 把箭头链（`EApp (EVar "->")` 或 `EPi`）拆成字段类型列表：依次取出域类型。
+deriveFieldTypes : Expr -> List Expr
+deriveFieldTypes (EApp (EVar "->" _) [dom, cod] _) = (::) dom (deriveFieldTypes cod)
+deriveFieldTypes (EPi _ _ _ dom cod _) = dom :: deriveFieldTypes cod
+deriveFieldTypes _ = []
+
+-- | 取表达式形态的类型名（`EVar` 或 `EApp` 的头部名），其它形态返回 `"?"`。
+deriveFieldTypeName : Expr -> String
+deriveFieldTypeName (EVar n sp) = n
+deriveFieldTypeName (EApp (EVar n sp) args sp2) = n
+deriveFieldTypeName _ = "?"
+
+-- `T <Data> a1 .. an` 形态的实例头（`T` 是解析后的完整类名）。
+export instHead : String -> String -> List String -> NodeRef -> Expr
+instHead tn dname params sp = EApp (EVar (tn) sp) [applyTypeParams (EVar (dname) sp) params sp] sp
+
+-- `Box` 应用到 data 参数上：`Box a b`（单参数 class 的实例头实参是一个**类型**）。
+applyTypeParams : Expr -> List String -> NodeRef -> Expr
+applyTypeParams head [] sp = head
+applyTypeParams head ps sp = EApp head (map (\p => EVar (p) sp) ps) sp
+
+-- ---------------------------------------------------------------
+-- Show
+-- ---------------------------------------------------------------
+showBody : String -> List Ctor -> String -> NodeRef -> Expr
+showBody proj ctors scrut sp = ECase (EVar (scrut) sp) (showAlts proj ctors sp) sp
+
+showAlts : String -> List Ctor -> NodeRef -> List Alt
+showAlts proj [] sp = []
+showAlts proj ((Ctor cn ty ar cnsp) :: rest) sp =
+  let
+    vs = varNames "fa" ar
+    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+  in Alt pat (showCtor proj cn vs sp) sp :: showAlts proj rest sp
+
+-- 零参 ⇒ `"C"`；否则 `"(C " ++ show f0 ++ " " ++ .. ++ ")"`。
+-- | 派生 `Show` 的单个构造子分支：零参输出 `"C"`，否则输出 `"(C f0 ..)"`。
+showCtor : String -> String -> List String -> NodeRef -> Expr
+showCtor proj cn [] sp = EStr (ctorShortName cn) sp
+showCtor proj cn vs sp =
+  EApp (EVar ("++") sp) [EStr "(${ctorShortName cn} " sp, showFields proj vs sp] sp
+
+showFields : String -> List String -> NodeRef -> Expr
+showFields proj [] sp = EStr ")" sp
+showFields proj (v :: rest) sp =
+  case rest of
+    [] => EApp (EVar ("++") sp) [showOne proj v sp, EStr ")" sp] sp
+    _ =>
+      EApp
+        (EVar ("++") sp)
+        [showOne proj v sp, EApp (EVar ("++") sp) [EStr " " sp, showFields proj rest sp] sp]
+        sp
+
+showOne : String -> String -> NodeRef -> Expr
+showOne proj v sp = EApp (EVar (proj) sp) [EVar (v) sp] sp
+
+-- 元组是产品：没有构造子名，渲染成 `(a, b, c)`。Eq / Ord / Hashable 复用 data 规则
+-- （逐字段 / 字典序 / 折叠），只有 Show 需要产品形态。
+tupleShowBody : String -> List Ctor -> String -> NodeRef -> Expr
+tupleShowBody proj ctors scrut sp = ECase (EVar (scrut) sp) (tupleShowAlts proj ctors sp) sp
+
+tupleShowAlts : String -> List Ctor -> NodeRef -> List Alt
+tupleShowAlts proj [] sp = []
+tupleShowAlts proj ((Ctor cn ty ar cnsp) :: rest) sp =
+  let
+    vs = varNames "fa" ar
+    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+  in [Alt pat (tupleShowFields proj vs sp) sp]
+
+tupleShowFields : String -> List String -> NodeRef -> Expr
+tupleShowFields proj [] sp = EStr "()" sp
+tupleShowFields proj vs sp = EApp (EVar ("++") sp) [EStr "(" sp, tupleShowElems proj vs sp] sp
+
+tupleShowElems : String -> List String -> NodeRef -> Expr
+tupleShowElems proj [] sp = EStr ")" sp
+tupleShowElems proj [v] sp = EApp (EVar ("++") sp) [showOne proj v sp, EStr ")" sp] sp
+tupleShowElems proj (v :: rest) sp =
+  EApp
+    (EVar ("++") sp)
+    [showOne proj v sp, EApp (EVar ("++") sp) [EStr ", " sp, tupleShowElems proj rest sp] sp]
+    sp
+
+-- ---------------------------------------------------------------
+-- Hashable
+-- ---------------------------------------------------------------
+-- 每个构造子一个分支：`hash (C f0 .. fn) = hashCombine ctorIndex (hashCombine (hash f0) ..)`；
+-- 零字段 = 构造子下标。`hashCombine` 由 `Base.Class.Hashable` 导出（完全限定）。
+-- | `deriving (Hashable)` 的方法体：对 `sx` 按构造子分派。
+hashBody : String -> String -> List Ctor -> NodeRef -> Expr
+hashBody proj combineProj ctors sp =
+  ECase (EVar ("sx") sp) (hashAlts proj combineProj ctors 0 sp) sp
+
+-- | 每个构造子一个 `hash` 分支（构造子下标 + 字段 hash 的 `hashCombine` 链）。
+hashAlts : String -> String -> List Ctor -> Int -> NodeRef -> List Alt
+hashAlts proj combineProj [] i sp = []
+hashAlts proj combineProj ((Ctor cn ty ar cnsp) :: rest) i sp =
+  let
+    vs = varNames "fa" ar
+    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+    body = hashFields proj combineProj vs (EInt i sp) sp
+  in Alt pat body sp :: hashAlts proj combineProj rest (i + 1) sp
+
+-- | 逐字段把 `hash field` 折进累加器（用完全限定的 `Base.Class.Hashable.hashCombine`）。
+hashFields : String -> String -> List String -> Expr -> NodeRef -> Expr
+hashFields proj combineProj [] acc sp = acc
+hashFields proj combineProj (v :: rest) acc sp =
+  hashFields
+    proj
+    combineProj
+    rest
+    (EApp (EVar (combineProj) sp) [acc, EApp (EVar (proj) sp) [EVar (v) sp] sp] sp)
+    sp
+
+-- ---------------------------------------------------------------
+-- Eq
+-- ---------------------------------------------------------------
+-- `case sx of C f.. => case sy of C g.. => f0 == g0 && .. | _ => False`
+eqBody : List Ctor -> NodeRef -> Expr
+eqBody ctors sp = ECase (EVar ("sx") sp) (map (\c => eqAlt c sp) ctors) sp
+
+eqAlt : Ctor -> NodeRef -> Alt
+eqAlt (Ctor cn ty ar cnsp) sp =
+  let
+    vs = varNames "fa" ar
+    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+    body = ECase (EVar ("sy") sp) (eqInner cn ar sp) sp
+  in Alt pat body sp
+
+eqInner : String -> Int -> NodeRef -> List Alt
+eqInner cn ar sp =
+  [
+    Alt
+      (PCon (cn) (map (\v => PVar v sp) (varNames "fb" ar)) sp)
+      (conjFields (varNames "fa" ar) (varNames "fb" ar) sp)
+      sp,
+    Alt (PWild sp) (boolFalse sp) sp
+  ]
+
+-- `f0 == g0 && f1 == g1 && ..`；无字段 ⇒ `True`。
+conjFields : List String -> List String -> NodeRef -> Expr
+conjFields [] gs sp = boolTrue sp
+conjFields (f :: fs) (g :: gs) sp =
+  case fs of
+    [] => EApp (EVar ("==") sp) [EVar (f) sp, EVar (g) sp] sp
+    _ =>
+      EApp
+        (EVar ("&&") sp)
+        [EApp (EVar ("==") sp) [EVar (f) sp, EVar (g) sp] sp, conjFields fs gs sp]
+        sp
+conjFields fs gs sp = boolFalse sp
+
+-- `neq sx sy = if eq sx sy then False else True`（`eq` 用解析后的投影名）。
+neqBody : String -> NodeRef -> Expr
+neqBody eqProj sp =
+  EIf (EApp (EVar (eqProj) sp) [EVar ("sx") sp, EVar ("sy") sp] sp) (boolFalse sp) (boolTrue sp) sp
+
+-- ---------------------------------------------------------------
+-- Ord（构造子按声明顺序为序，同构造子逐字段比）
+-- ---------------------------------------------------------------
+ordBody : String -> List Ctor -> NodeRef -> Expr
+ordBody leProj ctors sp = ECase (EVar ("sx") sp) (ordAlts leProj ctors ctors 0 sp) sp
+
+ordAlts : String -> List Ctor -> List Ctor -> Int -> NodeRef -> List Alt
+ordAlts leProj all [] i sp = []
+ordAlts leProj all ((Ctor cn ty ar cnsp) :: rest) i sp =
+  let
+    vs = varNames "fa" ar
+    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+    body = ECase (EVar ("sy") sp) (ordInner leProj i ar all sp) sp
+  in Alt pat body sp :: ordAlts leProj all rest (i + 1) sp
+
+-- 对 `sy` 再分派：索引更小的构造子 ⇒ False，同构造子 ⇒ 逐字段 lt，更大 ⇒ True。
+ordInner : String -> Int -> Int -> List Ctor -> NodeRef -> List Alt
+ordInner leProj i ar all sp = ordInnerGo leProj i ar all 0 sp
+
+ordInnerGo : String -> Int -> Int -> List Ctor -> Int -> NodeRef -> List Alt
+ordInnerGo leProj i ar [] j sp = []
+ordInnerGo leProj i ar ((Ctor cn ty car cnsp) :: rest) j sp =
+  let
+    gs = varNames "fb" car
+    pat = PCon (cn) (map (\v => PVar v sp) gs) sp
+    body =
+      if j == i then
+        ltFields leProj (varNames "fa" ar) gs sp
+      else if j < i then boolFalse sp else boolTrue sp
+  in Alt pat body sp :: ordInnerGo leProj i ar rest (j + 1) sp
+
+-- 逐字段 `<`：`f0 < g0 || (le f0 g0 && le g0 f0 && (f1 < g1 || ..))`；无字段 ⇒ False。
+-- 只用 Ord 的 lt/le（不用 `==`），因此 `deriving (Ord)` 只需 Ord ctx。
+ltFields : String -> List String -> List String -> NodeRef -> Expr
+ltFields leProj [] gs sp = boolFalse sp
+ltFields leProj (f :: fs) (g :: gs) sp =
+  case fs of
+    [] => EApp (EVar ("<") sp) [EVar (f) sp, EVar (g) sp] sp
+    _ =>
+      EApp
+        (EVar ("||") sp)
+        [EApp (EVar ("<") sp) [EVar (f) sp, EVar (g) sp] sp, EApp (EVar ("&&") sp) [EApp (EVar (leProj) sp) [EVar (f) sp, EVar (g) sp] sp, EApp (EVar ("&&") sp) [EApp (EVar (leProj) sp) [EVar (g) sp, EVar (f) sp] sp, ltFields leProj fs gs sp] sp] sp]
+        sp
+-- 字段数不匹配的组合走不到（derive 生成的字段表按构造子对齐），但 DT 要求模式矩阵穷尽。
+ltFields leProj _ _ sp = boolFalse sp
+
+-- `le sx sy = lt sx sy || !(lt sy sx)`——只用 `lt` 派生，不依赖 `Eq` 实例
+-- （`deriving (Ord)` 不要求同时 derive `Eq`）。`lt` 用解析后的投影名。
+leBody : String -> NodeRef -> Expr
+leBody ltProj sp =
+  EApp
+    (EVar ("||") sp)
+    [EApp (EVar (ltProj) sp) [EVar ("sx") sp, EVar ("sy") sp] sp, EIf (EApp (EVar (ltProj) sp) [EVar ("sy") sp, EVar ("sx") sp] sp) (boolFalse sp) (boolTrue sp) sp]
+    sp
+
+varNames : String -> Int -> List String
+varNames prefix n = varNamesAt prefix 0 n
+
+varNamesAt : String -> Int -> Int -> List String
+varNamesAt prefix i n = varNamesAtGo (n - i) prefix n
+
+varNamesAtGo : Int -> String -> Int -> List String
+varNamesAtGo remaining prefix n =
+  if remaining <= 0 then
+    []
+  else
+    (::) (prefix ++ strFromInt (n - remaining)) (varNamesAtGo (remaining - 1) prefix n)
+
+-- `gt sx sy = lt sy sx`；`ge sx sy = le sy sx`（都用已生成的 `lt` / `le`）。
+gtBody : String -> NodeRef -> Expr
+gtBody ltProj sp = EApp (EVar (ltProj) sp) [EVar ("sy") sp, EVar ("sx") sp] sp
+
+geBody : String -> NodeRef -> Expr
+geBody leProj sp = EApp (EVar (leProj) sp) [EVar ("sy") sp, EVar ("sx") sp] sp
+
+-- ---------------------------------------------------------------
+-- 派生体里产生 Bool 的辅助
+-- ---------------------------------------------------------------
+-- 派生展开发生在 Loader 名字解析之后：合成的裸 `True` / `False` 不会再经过 import 解析，
+-- 且可能被同名的用户构造子遮蔽。这里直接引用 canonical 构造子的完整符号
+-- （`Base.Data.Bool.Bool.True` / `.False`）——精化后就是 `TBool` 字面量。
+boolTrue : NodeRef -> Expr
+boolTrue sp = EVar (boolTrueCtor) sp
+
+boolFalse : NodeRef -> Expr
+boolFalse sp = EVar (boolFalseCtor) sp

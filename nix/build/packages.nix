@@ -1,10 +1,10 @@
 # 自举链的构建产物与按需 / 开发用包装：
-#   seed-ocaml/ → vuna-seed（stage 0）→ vuna-ocaml-compiler（stage 1，宿主 ocaml）
+#   seed-ocaml/ → vunac-seed（stage 0）→ vunac-ocaml（stage 1，宿主 ocaml）
 #   → 每库包一个派生（接口预热）→ 每插件一个派生
-#   → vuna-compiler-<host>-with-<backend>（编译器 + 选定后端插件）
+#   → vunac-<host>-with-<backend>（编译器 + 选定后端插件）
 #   → vuna（面向最终用户的完整捆绑包；nix 生态与自动化不依赖它）
 #   编译器按宿主拆成 ocaml / native 两个派生；native 宿主由 ocaml 宿主 + native 插件编出。
-#   派生只依赖自己用到的后端插件：需要 native 的构建用 vuna-ocaml-compiler-with-native。
+#   派生只依赖自己用到的后端插件：需要 native 的构建用 vunac-ocaml-with-native。
 #   vuna-web-cli / vuna-wasm-browser-smoke 按需构建；vuna-run-tests / vuna-bench /
 #   vuna-perf / vuna-artifacts / backend-check / vuna-native-conformance 是开发用包装
 #   （nix run .#vuna-run-tests / .#vuna-bench / .#vuna-perf / .#vuna-artifacts）。
@@ -41,7 +41,7 @@ let
   '';
 
   # 所有 stage 产物共享的派生形状；build 脚本内容决定 drvPath，改动会改变
-  # vuna-seed / vuna-compiler-* 的派生哈希。
+  # vunac-seed / vunac-* 的派生哈希。
   mkStage =
     {
       name,
@@ -131,32 +131,32 @@ let
   obsSrc = dirSrc "vuna-obs-src" "packages/obs";
   httpSrc = dirSrc "vuna-http-src" "packages/http";
   webSrc = dirSrc "vuna-web-src" "packages/web";
-  seedSrc = dirSrc "vuna-ocaml-seed-src" "seed-ocaml";
-  coreSrc = dirSrc "vuna-core-src" "packages/core";
+  seedSrc = dirSrc "vunac-ocaml-seed-src" "seed-ocaml";
+  coreSrc = dirSrc "core-src" "packages/core";
 
-  # 编译器内嵌 `Vuna.Core` 源码：从 `packages/core` 生成到拷贝后的编译器源码树。
+  # 编译器内嵌 `Core` 源码：从 `packages/core` 生成到拷贝后的编译器源码树。
   # `srcFor` 不再把 core 当包依赖；这里显式把源码传给生成脚本。
   genCoreSource = ''
-    if [ -d packages/compiler ]; then
-      sh ${../../nix/tools/gen-core-source.sh} ${coreSrc}/lib/Vuna/Core.vuna "$PWD/packages/compiler/lib/Vuna/Compiler/CoreSource.vuna"
+    if [ -d packages/vunac ]; then
+      sh ${../../nix/tools/gen-core-source.sh} ${coreSrc}/lib/Core.vuna "$PWD/packages/vunac/lib/Vunac/CoreSource.vuna"
     fi
   '';
-  nativeSeedSrc = dirSrc "vuna-native-seed-src" "seed-native";
+  nativeSeedSrc = dirSrc "vunac-native-seed-src" "seed-native";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
   # stage 0：提交入库的多文件信任锚点种子，用 seed-ocaml/build.sh 构建。
   # 产物只依赖 `seed-ocaml/`；内部使用者（checks / suite / rotation）自己设 `VUNA_BASE`。
-  vuna-ocaml-seed = mkStage {
-    name = "vuna-ocaml-seed-${version}";
+  vunac-ocaml-seed = mkStage {
+    name = "vunac-ocaml-seed-${version}";
     description = "vuna seed compiler (stage 0, multi-file seed)";
-    mainProgram = "vuna-seed";
+    mainProgram = "vunac-seed";
     build = ''
       mkdir -p "$out/bin"
       cp -r ${seedSrc} seed
       chmod -R u+w seed
       cd seed
-      sh build.sh "$out/bin/vuna-seed"
-      sha256sum "$out/bin/vuna-seed" | cut -d' ' -f1 > "$out/cache-tag"
+      sh build.sh "$out/bin/vunac-seed"
+      sha256sum "$out/bin/vunac-seed" | cut -d' ' -f1 > "$out/cache-tag"
       # 编译器身份随产物安装（`Fingerprint` 读 `$out/build-id`）。
       if [ -f build-id ]; then cp build-id "$out/build-id"; fi
     '';
@@ -164,45 +164,45 @@ let
 
   # stage 0（native）：提交入库的 .s 文件集，用 seed-native/build.sh（cc）构建。
   # 产物只依赖 `seed-native/`；它不经过 ocaml 宿主编译器。
-  vuna-native-seed = mkStage {
-    name = "vuna-native-seed-${version}";
+  vunac-native-seed = mkStage {
+    name = "vunac-native-seed-${version}";
     description = "vuna native seed compiler (stage 0, .s file set)";
-    mainProgram = "vuna-seed";
+    mainProgram = "vunac-seed";
     build = ''
       mkdir -p "$out/bin"
       cp -r ${nativeSeedSrc} seed
       chmod -R u+w seed
       cd seed
       sh build.sh
-      cp bin/vuna-compiler "$out/bin/vuna-seed"
-      sha256sum "$out/bin/vuna-seed" | cut -d' ' -f1 > "$out/cache-tag"
+      cp bin/vunac "$out/bin/vunac-seed"
+      sha256sum "$out/bin/vunac-seed" | cut -d' ' -f1 > "$out/cache-tag"
       if [ -f build-id ]; then cp build-id "$out/build-id"; fi
     '';
   };
 
   # stage 1 编译器：种子对 compiler 包做逐模块 codegen，用生成的 build.sh 构建。
   # 宿主 ocaml（主后端）；不带 base / 插件，做构建工具用。
-  vuna-ocaml-compiler = mkStage {
-    name = "vuna-ocaml-compiler-${version}";
+  vunac-ocaml = mkStage {
+    name = "vunac-ocaml-${version}";
     description = "vuna compiler (stage 1, host ocaml, split-compiled from compiler/)";
-    mainProgram = "vuna-compiler";
+    mainProgram = "vunac";
     build = ''
       mkdir -p "$out/bin"
-      cp -r ${srcFor "compiler" pkgDeps.compiler}/packages packages
+      cp -r ${srcFor "vunac" pkgDeps.vunac}/packages packages
       chmod -R u+w .
       ${genCoreSource}
       # 接口影子写完后这个 store 不会再被读，接口计算与落盘是纯开销。
       export VUNA_IFACE_WRITE=0
       export VUNA_ELAB_FULL=1
-      ${vuna-ocaml-seed}/bin/vuna-seed pack --no-compile --out stage1 packages/compiler
-      sh stage1/build.sh "$out/bin/vuna-compiler"
-      sha256sum "$out/bin/vuna-compiler" | cut -d' ' -f1 > "$out/cache-tag"
+      ${vunac-ocaml-seed}/bin/vunac-seed pack --no-compile --out stage1 packages/vunac
+      sh stage1/build.sh "$out/bin/vunac"
+      sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
       if [ -f stage1/build-id ]; then cp stage1/build-id "$out/build-id"; fi
     '';
   };
 
   # ocaml 宿主相等于「编译器 + ocaml 后端」：ocaml 后端在进程内，没有额外二进制。
-  vuna-ocaml-compiler-with-ocaml = vuna-ocaml-compiler;
+  vunac-ocaml-with-ocaml = vunac-ocaml;
 
   # 单个库包派生：用 seed 编译器先接上直接依赖的包状态，再对该包做一次 build
   # （Core 库：接口 + Core 对象），把完整包状态（接口 / 模块顺序 / 包身份）留在
@@ -231,7 +231,7 @@ let
         chmod -R u+w packages
         ${genCoreSource}
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
-        # 内建 `Vuna.Core` 的身份切换后，旧接口缓存可能把 core 的类型按旧包身份复用；
+        # 内建 `Core` 的身份切换后，旧接口缓存可能把 core 的类型按旧包身份复用；
         # 构建期强制全量精化，避免读到不兼容的接口。
         export VUNA_ELAB_FULL=1
         mkdir -p "$VUNA_PKG_STATE"
@@ -239,18 +239,31 @@ let
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        ${vuna-ocaml-seed}/bin/vuna-seed build "packages/${dir}"
+        ${vunac-ocaml-seed}/bin/vunac-seed build "packages/${dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
-        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
+        cp ${vunac-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-ocaml-seed}/build-id ]; then cp ${vunac-ocaml-seed}/build-id "$out/build-id"; fi
       '';
+
+  # 库包派生的对外属性名：改名后的 core / compiler / compiler-base 用新名字，
+  # 其余库包保持 `vuna-lib-<dir>`。
+  libAttrOf =
+    d:
+    if d == "core" then
+      "core-lib"
+    else if d == "vunac" then
+      "vunac-lib"
+    else if d == "compiler-base" then
+      "vunac-base-lib"
+    else
+      "vuna-lib-${d}";
 
   # 库包派生图：store 输入取 manifest 的直接依赖（每个依赖派生已含自己的闭包）。
   libPkgs = builtins.listToAttrs (
     map (d: {
       name = d;
       value = mkLib {
-        name = "vuna-lib-${d}-${version}";
+        name = "${libAttrOf d}-${version}";
         pkg = graph.nameOf.${d};
         dir = d;
         deps = pkgDeps.${d};
@@ -261,7 +274,7 @@ let
   );
   libOutputs = builtins.listToAttrs (
     map (d: {
-      name = "vuna-lib-${d}";
+      name = libAttrOf d;
       value = libPkgs.${d};
     }) libPkgDirs
   );
@@ -298,13 +311,13 @@ let
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_ELAB_FULL=1
-        ${vuna-ocaml-seed}/bin/vuna-seed pack "packages/${dir}" --out "$TMPDIR/vuna-out"
+        ${vunac-ocaml-seed}/bin/vunac-seed pack "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
-        # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vuna-ocaml-seed-compiler`），
+        # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vunac-seed`），
         # 库包 store 也由 seed 构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
         # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的模块状态互相读不到。
-        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
+        cp ${vunac-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-ocaml-seed}/build-id ]; then cp ${vunac-ocaml-seed}/build-id "$out/build-id"; fi
         ${lib.optionalString propagateStore ''
           cp -a --reflink=auto "$TMPDIR/vuna-state" "$out/store"
         ''}
@@ -449,18 +462,18 @@ let
         cp ${vuna-target-native}/bin/vuna-target-native "$out/bin/vuna-target-native"
         cp ${vuna-target-wasm}/bin/vuna-target-wasm "$out/bin/vuna-target-wasm"
         cp ${vuna-plugin-web}/bin/vuna-web "$out/bin/vuna-web"
-        cp ${vuna-ocaml-seed-compiler}/bin/vuna-compiler "$out/bin/vuna-compiler"
-        cp ${vuna-ocaml-seed-compiler}/cache-tag "$out/cache-tag"
+        cp ${vunac-seed}/bin/vunac "$out/bin/vunac"
+        cp ${vunac-seed}/cache-tag "$out/cache-tag"
         cp -r ${baseSrc} "$out/base"
         # 应用面观测库是生态包：随产品安装源码，用户显式写路径依赖后使用。
         cp -r ${obsSrc} "$out/obs"
         # `vuna run --target wasm` 的执行宿主（Node/V8，`Vuna.Toolchain.Run.wasmRunner` 按此布局查找）。
         cp -r ${wasmHostSrc} "$out/share/vuna/wasm-host"
-        if [ -f ${vuna-ocaml-seed-compiler}/build-id ]; then cp ${vuna-ocaml-seed-compiler}/build-id "$out/build-id"; fi
+        if [ -f ${vunac-seed}/build-id ]; then cp ${vunac-seed}/build-id "$out/build-id"; fi
       '';
 
   # 自动化 / 工具面的默认组合：CLI + 插件目录，用 `VUNA_EXEC_PATH` 串联，不复制成产品包。
-  # 编译器插件与产品一致用**已安装的 seed 二进制**（`vuna-ocaml-seed-compiler`），不用
+  # 编译器插件与产品一致用**已安装的 seed 二进制**（`vunac-seed`），不用
   # stage 1：库包 store 由 seed 构建，插件派生的 `cache-tag` / `build-id` 也是 seed 身份；
   # exec path 上的编译器必须同身份，否则工具进程与编译器各算一套 `pkgEnv`，跨进程的模块
   # 接口 / 依赖哈希必然失配（44p / 44l1 的 `iface-miss` 就是这条）。
@@ -471,7 +484,7 @@ let
     vuna-lsp
     vuna-repl
     vuna-test
-    vuna-ocaml-seed-compiler
+    vunac-seed
     vuna-target-native
     vuna-target-wasm
   ];
@@ -525,7 +538,7 @@ let
   vuna-run-tests = import ./run-tests.nix {
     inherit
       pkgs
-      vuna-ocaml-seed
+      vunac-ocaml-seed
       vuna-web-cli
       ;
     vuna-cli = vuna-cli;
@@ -553,56 +566,56 @@ let
       # 这里只算 web-cli 自己的模块。
       cp -a --reflink=auto --no-preserve=mode ${libPkgs.web-cli}/store/. "$VUNA_PKG_STATE/"
       chmod -R u+w "$VUNA_PKG_STATE"
-      ${vuna-ocaml-seed}/bin/vuna-seed pack packages/web-cli --out "$TMPDIR/webcli"
+      ${vunac-ocaml-seed}/bin/vunac-seed pack packages/web-cli --out "$TMPDIR/webcli"
       cp "$TMPDIR/webcli/bin/vuna-web-cli" "$out/bin/vuna-web-cli"
       cp -r ${baseSrc} "$out/base"
       cp -r ${httpSrc} "$out/http"
       cp -r ${webSrc} "$out/web"
       # 内嵌编译器的工具链产物与插件同一口径：身份跟随构建它的 seed（产品编译器）。
-      cp ${vuna-ocaml-seed}/build-id "$out/build-id"
+      cp ${vunac-ocaml-seed}/build-id "$out/build-id"
     '';
   };
 
   # native 宿主编译器：由 `seed-native`（stage 0）把当前编译器源码编到 native。
   # 它是开发 / CI 产物（不进 seed、不进 TCB），口径见 docs/reference/native-selfhost.md。
   #
-  # 只装二进制和身份文件：native 插件在 `vuna-native-compiler-with-native` 里，
+  # 只装二进制和身份文件：native 插件在 `vunac-native-with-native` 里，
   # 需要它直接产 native 的消费者依赖那个组装产物；多个后端用 `VUNA_EXEC_PATH` 组合。
   # `build-id` 由 `pack` 写进产物目录（编译器源码闭包身份），`cache-tag` 是二进制摘要
   # （Loader.Fingerprint 分别读它们）。
-  vuna-native-compiler = mkStage {
-    name = "vuna-native-compiler-${version}";
+  vunac-native = mkStage {
+    name = "vunac-native-${version}";
     description = "vuna compiler built for x86-64 native (self-host checks)";
-    mainProgram = "vuna-compiler";
+    mainProgram = "vunac";
     build = ''
       mkdir -p "$out/bin"
-      cp -r ${srcFor "native" pkgDeps.compiler}/packages packages
+      cp -r ${srcFor "native" pkgDeps.vunac}/packages packages
       chmod -R u+w packages
       ${genCoreSource}
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
       export VUNA_ELAB_FULL=1
       mkdir -p "$VUNA_PKG_STATE"
-      # 复用 vuna-lib-compiler 的包状态：接口与目标无关（`--target native` 只影响 codegen），
+      # 复用 vunac-lib 的包状态：接口与目标无关（`--target native` 只影响 codegen），
       # 这里只算 compiler 自己的模块。
-      cp -a --reflink=auto --no-preserve=mode ${libPkgs.compiler}/store/. "$VUNA_PKG_STATE/"
+      cp -a --reflink=auto --no-preserve=mode ${libPkgs.vunac}/store/. "$VUNA_PKG_STATE/"
       chmod -R u+w "$VUNA_PKG_STATE"
       # 编译这一步经插件边界交给 native 后端；插件由 ocaml 宿主编译器构建。
       export VUNA_EXEC_PATH="${vuna-target-native}/bin"
-      ${vuna-native-seed}/bin/vuna-seed pack packages/compiler --target native --out "$TMPDIR/native"
-      cp "$TMPDIR/native/bin/vuna-compiler" "$out/bin/vuna-compiler"
+      ${vunac-native-seed}/bin/vunac-seed pack packages/vunac --target native --out "$TMPDIR/native"
+      cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
       if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
-      sha256sum "$out/bin/vuna-compiler" | cut -d' ' -f1 > "$out/cache-tag"
+      sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
     '';
   };
 
   # native 宿主相等于「编译器 + ocaml 后端」（ocaml 后端在进程内）。
-  vuna-native-compiler-with-ocaml = vuna-native-compiler;
+  vunac-native-with-ocaml = vunac-native;
 
   # 编译器 + 选定后端插件：产物目录里装哪些 `vuna-target-*` 就是它能直接编哪些目标。
   # 都不是"内置"，插件仍是独立进程；组装只拷贝，不重编。
   compilerHosts = {
-    ocaml = vuna-ocaml-compiler;
-    native = vuna-native-compiler;
+    ocaml = vunac-ocaml;
+    native = vunac-native;
   };
   pluginBins = {
     native = vuna-target-native;
@@ -618,13 +631,13 @@ let
       {
         meta = {
           description = "vuna compiler (${host} host) with ${lib.concatStringsSep ", " backends} backend plugin(s)";
-          mainProgram = "vuna-compiler";
+          mainProgram = "vunac";
           license = lib.licenses.mit;
         };
       }
       ''
         mkdir -p "$out/bin"
-        cp ${compilerHosts.${host}}/bin/vuna-compiler "$out/bin/vuna-compiler"
+        cp ${compilerHosts.${host}}/bin/vunac "$out/bin/vunac"
         ${lib.concatMapStrings (b: ''
           cp ${pluginBins.${b}}/bin/vuna-target-${b} "$out/bin/"
         '') backends}
@@ -632,41 +645,41 @@ let
         if [ -f ${compilerHosts.${host}}/build-id ]; then cp ${compilerHosts.${host}}/build-id "$out/build-id"; fi
       '';
 
-  vuna-ocaml-compiler-with-native = mkCompilerWith {
-    name = "vuna-ocaml-compiler-with-native-${version}";
+  vunac-ocaml-with-native = mkCompilerWith {
+    name = "vunac-ocaml-with-native-${version}";
     host = "ocaml";
     backends = [ "native" ];
   };
 
-  vuna-ocaml-compiler-with-wasm = mkCompilerWith {
-    name = "vuna-ocaml-compiler-with-wasm-${version}";
+  vunac-ocaml-with-wasm = mkCompilerWith {
+    name = "vunac-ocaml-with-wasm-${version}";
     host = "ocaml";
     backends = [ "wasm" ];
   };
 
-  vuna-native-compiler-with-native = mkCompilerWith {
-    name = "vuna-native-compiler-with-native-${version}";
+  vunac-native-with-native = mkCompilerWith {
+    name = "vunac-native-with-native-${version}";
     host = "native";
     backends = [ "native" ];
   };
 
-  # 已安装的 seed 编译器（`vuna-compiler` 名字 + seed 身份文件）。产品 bundle 与自动化 /
+  # 已安装的 seed 编译器（`vunac` 名字 + seed 身份文件）。产品 bundle 与自动化 /
   # 测试 exec path 都用它，保证「编译器 / 插件 / 库包 store」三处的 `build-id`、`cache-tag`
   # 同源；stage 1 只留给 `seed-selfhost` 这类构建期门禁。
-  vuna-ocaml-seed-compiler =
-    pkgs.runCommand "vuna-ocaml-seed-compiler-${version}"
+  vunac-seed =
+    pkgs.runCommand "vunac-seed-${version}"
       {
         meta = {
-          description = "vuna seed compiler installed as vuna-compiler (seed identity)";
-          mainProgram = "vuna-compiler";
+          description = "vuna seed compiler installed as vunac (seed identity)";
+          mainProgram = "vunac";
           license = lib.licenses.mit;
         };
       }
       ''
         mkdir -p "$out/bin"
-        cp ${vuna-ocaml-seed}/bin/vuna-seed "$out/bin/vuna-compiler"
-        cp ${vuna-ocaml-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vuna-ocaml-seed}/build-id ]; then cp ${vuna-ocaml-seed}/build-id "$out/build-id"; fi
+        cp ${vunac-ocaml-seed}/bin/vunac-seed "$out/bin/vunac"
+        cp ${vunac-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-ocaml-seed}/build-id ]; then cp ${vunac-ocaml-seed}/build-id "$out/build-id"; fi
       '';
 
   # 浏览器可跑面冒烟（e2e / 按需；**不进 `checks` 门禁**）：Playwright 驱动
@@ -811,7 +824,7 @@ let
           ]
         )
       }:$PATH"
-      export VUNA_ALT_NATIVE="${vuna-native-compiler-with-native}/bin/vuna-compiler"
+      export VUNA_ALT_NATIVE="${vunac-native-with-native}/bin/vunac"
       # parity 默认三个输出目标：native 插件在编译器 `<exeDir>` 里，wasm 插件从这里补。
       export VUNA_EXEC_PATH="${vuna-target-wasm}/bin"
       exec ${pkgs.bash}/bin/bash ${../../nix/tools/backend-check.sh} "$@"
@@ -833,7 +846,7 @@ let
             pkgs.bash
             pkgs.coreutils
           ];
-        VUNA_ALT_NATIVE = "${vuna-native-compiler-with-native}/bin/vuna-compiler";
+        VUNA_ALT_NATIVE = "${vunac-native-with-native}/bin/vunac";
         VUNA_EXEC_PATH = "${vuna-target-wasm}/bin";
         # 编译器整体坏掉时跑完几百条夹具没有额外信息，20 条失败足以给出清单。
         VUNA_BACKEND_MAX_FAILS = "20";
@@ -858,9 +871,9 @@ let
   prewarm = pkgs.runCommand "vuna-prewarm-${version}" { } ''
     mkdir -p "$out"
     ${lib.concatMapStringsSep "\n" (p: ''ln -s ${p} "$out"/${p.name}'') [
-      vuna-ocaml-seed
-      vuna-native-seed
-      vuna-ocaml-compiler
+      vunac-ocaml-seed
+      vunac-native-seed
+      vunac-ocaml
       vuna-cli
       vuna-toolchain
       vuna-fmt
@@ -871,11 +884,11 @@ let
       vuna-dev
       vuna-web-cli
       vuna-plugin-web
-      vuna-ocaml-seed-compiler
-      vuna-ocaml-compiler-with-native
+      vunac-seed
+      vunac-ocaml-with-native
       vuna-target-wasm
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
-      libPkgs.compiler
+      libPkgs.vunac
       vuna
     ]}
   '';
@@ -896,16 +909,16 @@ in
     vuna-target-native
     vuna-target-wasm
     vuna-plugin-web
-    vuna-ocaml-seed
-    vuna-ocaml-seed-compiler
-    vuna-native-seed
-    vuna-ocaml-compiler
-    vuna-native-compiler
-    vuna-ocaml-compiler-with-ocaml
-    vuna-ocaml-compiler-with-native
-    vuna-ocaml-compiler-with-wasm
-    vuna-native-compiler-with-ocaml
-    vuna-native-compiler-with-native
+    vunac-ocaml-seed
+    vunac-seed
+    vunac-native-seed
+    vunac-ocaml
+    vunac-native
+    vunac-ocaml-with-ocaml
+    vunac-ocaml-with-native
+    vunac-ocaml-with-wasm
+    vunac-native-with-ocaml
+    vunac-native-with-native
     vuna-bench
     vuna-artifacts
     vuna-perf

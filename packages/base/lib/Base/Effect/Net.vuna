@@ -9,7 +9,7 @@
 -- `tcp:HOST:PORT` 或 `unix:PATH`（解析见 `dtp_net_parse`）。
 module Base.Effect.Net where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Class.Eq

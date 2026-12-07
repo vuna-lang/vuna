@@ -5,11 +5,12 @@
 -- 1 无命中、2 用法 / 查询解析 / 非 workspace 错误。
 module Vuna.Toolchain.Search.Run where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Inspect.Spec as InspectSpec
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Toolkit.Index
 import Vuna.Json
 import Vuna.Toolchain.Search.Query

@@ -2,10 +2,9 @@
 [package]
 name = "vuna-base"
 # base 自己的模块不注入默认导入：core 由每个模块显式 import，Base 门面供依赖方自动注入。
-implicit-prelude = false
 
 [dependencies]
-vuna-core = "../core"
+core = "../core"
 
 
 

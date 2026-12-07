@@ -1,0 +1,254 @@
+module Vunac.Elab.BuiltinEnv where
+
+import Base
+-- Vunac.Elab.BuiltinEnv：把 `Vunac.Base.Intrinsics` 的**唯一内建声明表**翻译成
+-- DT 的 内建 globals（签名项）。这里是内建名字/签名表的唯一消费点：
+--
+--   - `Int` / `String` 是语言 primitive 类型；`Bool` 是 base 的普通 data 声明
+--     （canonical `Base.Data.Bool.Bool`，`True`/`False` 精化成 `TBool`）；
+--   - `List` 的签名参数固定绑定 base 的普通 data 声明 `Base.Data.List.List`（完整符号，
+--     固定为 canonical，不按短名挑选）；
+--   - 效果原语只有 `prim_*` 名，签名与能力位都在 Intrinsics 表里。
+--
+-- 名字解析（arity/放行/能力）在 `Loader.Resolve`，runtime 映射在 `Target.Ocaml.Term`，
+-- interp 归约在 `Core.Eval`——三处都消费同一张表。
+import Vunac.Base.Check
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Conv
+import Vunac.Base.ErrorCatalog
+import Vunac.Base.Intrinsics
+
+export intTy : Term
+intTy = TGlobal intTypeName
+
+export strTy : Term
+strTy = TGlobal strTypeName
+
+-- | 内建 `Float` 类型名对应的核心项（`TGlobal floatTypeName`）。
+export floatTy : Term
+floatTy = TGlobal floatTypeName
+
+-- | canonical `Bool` 类型对应的核心项。
+export boolTy : Term
+boolTy = TGlobal boolTypeName
+
+-- | canonical `Bool` 类型的中性值（比较结果 / `if` 条件 / 短路的期望类型）。
+export boolTyValue : Value
+boolTyValue = VNeutral (NGlobal boolTypeName [])
+
+-- `a -> b -> c` 的签名拼接（b/c 按外层 binder 深度移位）。
+export fun2 : Term -> Term -> Term -> Term
+fun2 a b c = TPi "_" False RigOmega a (TPi "_" False RigOmega (shift 0 1 b) (shift 0 2 c))
+
+-- ---------------------------------------------------------------
+-- `eq` / `neq` 的跨类型特化
+-- ---------------------------------------------------------------
+-- `==` / `/=` 已变成 `eq` / `neq` 的解析期别名（Loader），所以特化按**方法短名**
+-- （`eq` / `neq`）选 runtime 函数名。特化在精化期完成，codegen 只按名字映射。
+-- 内建类型名（`VNeutral (NGlobal g [])` 形态）。
+export builtinTyName : Value -> Maybe String
+builtinTyName v =
+  case v of
+    VNeutral n =>
+      case n of
+        -- 用 `length`（Int 的 `==` 是特化路径），不依赖 List 的泛型结构比较兜底。
+        NGlobal g sp => if length sp == 0 then Just g else Nothing
+        _ => Nothing
+    _ => Nothing
+
+isEqShort : String -> Bool
+isEqShort m = m == "==" || m == "eq"
+
+-- 按实参类型 + 方法短名选 runtime 函数名（只有 Int / String 可特化；其它类型走 Eq 字典）。
+-- | 按实参类型与 `eq`/`neq` 方法短名选 runtime 函数名（Int / String / Float 可特化，其余报错）。
+export eqRuntimeName : String -> String -> Check String
+eqRuntimeName method "Core.Int" = if isEqShort method then OkC "bi_eq_int" else OkC "bi_neq_int"
+eqRuntimeName method "Core.String" = if isEqShort method then OkC "bi_eq_str" else OkC "bi_neq_str"
+eqRuntimeName method "Core.Float" =
+  if isEqShort method then OkC "bi_eq_float" else OkC "bi_neq_float"
+eqRuntimeName method tyName = ErrC (tcMsg (OpOnlyIntString method tyName) [method, tyName])
+
+-- ---------------------------------------------------------------
+-- BuiltinTy → Core Term
+-- ---------------------------------------------------------------
+-- 签名里的类型变量用名字 + binder 环境换成 de Bruijn（Array / @vuna@Cell 等
+-- 内建类型构造子的签名带隐式 `{a : Type}`）。所有 BuiltinTy 都是闭项或无自由变量。
+indexOfNameGo : String -> List String -> Int -> Maybe Int
+indexOfNameGo name [] i = Nothing
+indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo name rest (i + 1)
+
+indexOfName : String -> List String -> Maybe Int
+indexOfName name env = indexOfNameGo name env 0
+
+ityToTerm : BuiltinTy -> Term
+ityToTerm ty = ityToTermEnv [] ty
+
+ityToTermEnv : List String -> BuiltinTy -> Term
+ityToTermEnv env ITy = TType levelZero
+ityToTermEnv env IInt = intTy
+ityToTermEnv env IStr = strTy
+ityToTermEnv env IFloat = floatTy
+ityToTermEnv env IBool = boolTy
+ityToTermEnv env INat = TGlobal natTypeName
+ityToTermEnv env (IList elem) = TApp (TGlobal listFamilyName) (ityToTermEnv env elem) Rig0 spanEmpty
+-- 统一动作类型入口：`Eff [] a`（行必须是 Nil；宿主交互走 `HostOp`）。
+ityToTermEnv env (IEff elem) =
+  TApp
+    (TApp (TGlobal effTypeName) (TCon effRowNilCtor []) Rig0 spanEmpty)
+    (ityToTermEnv env elem)
+    Rig0
+    spanEmpty
+-- 宿主原语的类型：`Eff [Named "default" HostOp] a`（裸标签补默认实例名，与源码写法一致）。
+ityToTermEnv env (IEffHost elem) =
+  TApp
+    (TApp (TGlobal effTypeName) (TCon effRowConsCtor [(TApp (TApp (TGlobal effNamedName) (TStr effDefaultInstance) Rig0 spanEmpty) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0 spanEmpty)
+    (ityToTermEnv env elem)
+    Rig0
+    spanEmpty
+ityToTermEnv env (IGlobal n) = TGlobal n
+-- cod 在 binder 下：env 加匿名占位，保证外层 IVar 的 de Bruijn 索引随 Pi 深度 shift。
+ityToTermEnv env (IFun a b) =
+  TPi "_" False RigOmega (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
+ityToTermEnv env (IFun1 a b) = TPi "_" False Rig1 (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
+ityToTermEnv env (ILinFun a b) =
+  TApp
+    (TApp (TGlobal linFunTypeName) (ityToTermEnv env a) Rig0 spanEmpty)
+    (ityToTermEnv env b)
+    Rig0
+    spanEmpty
+ityToTermEnv env (IVar name) =
+  case indexOfName name env of
+    Just i => TVar name i (Span "" 0 0 0 0 0 0)
+    Nothing => TGlobal name
+ityToTermEnv env (IArray elem) = TApp (TGlobal arrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env (IVec n a) =
+  TApp
+    (TApp (TGlobal vecTypeName) (ityToTermEnv env n) Rig0 spanEmpty)
+    (ityToTermEnv env a)
+    Rig0
+    spanEmpty
+ityToTermEnv env (ICell elem) = TApp (TGlobal cellTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env (IMArray elem) =
+  TApp (TGlobal marrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env (IMDynArray elem) =
+  TApp (TGlobal mdynArrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env IMBuffer = TGlobal mbufferTypeName
+ityToTermEnv env (IThread elem) =
+  TApp (TGlobal threadTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv env IMutex = TGlobal mutexTypeName
+ityToTermEnv env ICondvar = TGlobal condvarTypeName
+ityToTermEnv env IAtomic = TGlobal atomicTypeName
+ityToTermEnv env (IPi name body) =
+  TPi name True Rig0 (TType levelZero) (ityToTermEnv (name :: env) body)
+ityToTermEnv env (IPiNat name body) =
+  TPi name True Rig0 (TGlobal natTypeName) (ityToTermEnv (name :: env) body)
+
+-- ---------------------------------------------------------------
+-- 内建 globals / 名字名单
+-- ---------------------------------------------------------------
+-- 类型层：primitive 类型名（`Int : Type` 等）+ 内建类型构造子（`Array : Type -> Type`）。
+typeCtorKindTerm : Int -> Term
+typeCtorKindTerm arity =
+  if arity <= 0 then
+    TType levelZero
+  else
+    TPi "_" False Rig0 (TType levelZero) (typeCtorKindTerm (arity - 1))
+
+-- | 内建环境类型层全局：primitive 类型名 + 内建类型构造子的 kind。
+--
+-- `Int` / `String` / `Float` / `Array` / `LinFun` 同时由 `Core` 用 `axiom` 声明。
+-- 这里先登记它们的类型头，是因为 data / class 的 kind 在 `elabSigs` 之前就要解析
+-- （`Named : String -> ...`、`show : a -> String` 等）；两份条目同名同 kind，
+-- `dedupGlobals` 按名字合并成同一个 canonical global，不会产生第二份类型身份。
+builtinTypeGlobals : List (String, Term)
+builtinTypeGlobals =
+  append
+    (map (\n => (n, TType levelZero)) typeIntrinsicNames)
+    (map (\t => (typeIntrinsicCtorName t, typeCtorKindTerm (typeIntrinsicCtorArity t))) typeIntrinsicArities)
+
+export builtinValueGlobals : List (String, Term)
+builtinValueGlobals = map (\i => (intrinsicName i, ityToTerm (intrinsicSignature i))) userIntrinsics
+
+-- 文本日志 / 观测的隐藏原语签名：只进 内建 globals（供 `log!` 展开后的
+-- `@vuna@…` 类型检查），不进 `builtinValueNames`/用户可见名单。
+internalValueGlobals : List (String, Term)
+internalValueGlobals =
+  map (\i => (intrinsicName i, ityToTerm (intrinsicSignature i))) internalIntrinsics
+
+-- | 编译器内建、只在 base 里使用的隐藏 helper。它们没有运行时契约符号：
+-- `discardLinFun` 在 lowering 里直接降成 `MkUnit`，`Core.Eval` 也按名字归约。
+export compilerHelperGlobals : List (String, Term)
+compilerHelperGlobals =
+  [
+    (discardLinFunName,
+      ityToTerm (IPi "a" (IPi "b" (IFun1 (ILinFun (IVar "a") (IVar "b")) (IGlobal unitTypeName)))))
+  ]
+
+export builtinGlobals : List (String, Term)
+builtinGlobals =
+  append
+    builtinTypeGlobals
+    (append builtinValueGlobals (append compilerHelperGlobals internalValueGlobals))
+
+-- 「禁止重定义」名单：primitive 类型名 + 内建类型构造子 + 全部用户可见内建值名。
+-- 只在**匿名入口**（ad-hoc / REPL 源码）里可能命中——模块与包入口的声明会被
+-- mangle 成 `<Module>.name`，不会与 prelude 裸名相撞。
+-- | 匿名入口禁止重定义的名单。`Core` 用 axiom 声明的那五个类型把**完整名**让给 Core
+-- 的声明面（短名仍在名单里，普通源码依然不能重定义它们）。
+export builtinNames : List String
+builtinNames = filter (\n => not (memName n coreDeclaredTypeNames)) builtinIntrinsicNames
+
+-- | 全部 intrinsic 名字（含 `visible = False` 的 `bi_*` / `prim_erase`）。
+--
+-- lowering 按**精确名字**把全局引用映射成运行时契约符号（`Lowering.lowerGlobalRef`），
+-- 所以匿名入口里声明一个与隐藏 intrinsic 同名的顶层定义，会在类型检查后被静默降级成
+-- 内建（函数体被丢弃）。重定义检查必须覆盖整张表，不能只看用户可见名。
+intrinsicNamesOfAll : List String
+intrinsicNamesOfAll = map intrinsicName allIntrinsics
+
+-- | 匿名入口禁止重定义的顶层名（类型名 + 内建值名 + 全部 intrinsic）。
+export redeclareBannedName : String -> Bool
+redeclareBannedName name = memName name builtinNames || memName name intrinsicNamesOfAll
+
+-- 只认内建可特化类型（`Int` / `String`）；其它类型在 DT 里走 `Eq` 实例。
+export builtinEqTyName : Value -> Maybe String
+builtinEqTyName v =
+  case builtinTyName v of
+    Just g =>
+      if g == intTypeName then
+        Just intTypeName
+      else if g == strTypeName then
+        Just strTypeName
+      else if g == floatTypeName then Just floatTypeName else Nothing
+    Nothing => Nothing
+
+-- 比较运算符的运行时特化只认 Int / String / canonical Bool；其它类型（用户 data /
+-- 刚性变量）必须走 Ord 字典。
+export cmpBuiltinTyName : Value -> Maybe String
+cmpBuiltinTyName v =
+  case builtinTyName v of
+    Just g => if memName g cmpSpecializedTyNames then Just g else Nothing
+    Nothing => Nothing
+
+-- 族名后的参数作为**隐式** binder 前置到 kind（`data List a : Type` 的 `a` + `Type`
+-- ⇒ `{a : Type} -> Type`）。
+export prependParams : List String -> Term -> Term
+prependParams [] kindTerm = kindTerm
+prependParams (p :: rest) kindTerm =
+  TPi p False Rig0 (TType levelZero) (prependParams rest kindTerm)
+
+-- ---------------------------------------------------------------
+-- 类/方法查找辅助（放在本模块以控制 Elab 模块的行数预算）
+-- ---------------------------------------------------------------
+baseNameOf : String -> String
+baseNameOf name = lastSeg name
+
+-- 类方法（按短名）的投影全局名：Loader 把 class 方法 mangle 成 `<模块前缀>.<方法短名>`。
+export classMethodProjection : List (String, Term) -> String -> String
+classMethodProjection methods short = classMethodProjectionGo short methods short
+
+classMethodProjectionGo : String -> List (String, Term) -> String -> String
+classMethodProjectionGo short [] fallback = fallback
+classMethodProjectionGo short (m :: rest) fallback =
+  if baseNameOf (firstOf m) == short then firstOf m else classMethodProjectionGo short rest fallback

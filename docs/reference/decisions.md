@@ -10,7 +10,7 @@
 | DEC-rig | 定义性相等不比 `rig`（擦除格子不参与类型相等） | [core.md](core.md) §3 |
 | DEC-nat | Nat 算术饱和到 `max_int`（因此 `Succ max = max`）；字面量按整数精确相等，不再有链长上限 | [core.md](core.md) §2、[primitives.md](primitives.md) §3.1 |
 | 前端不支持清单 | guard / `\case` / 类型层 lambda / 模式宏与声明宏等已决边界；表达式模板宏已落地 | [frontend-syntax.md](frontend-syntax.md) §11 |
-| 无 manifest 能力门控 | `prim_*`（纯原语）任意包可直调；宿主效应原语是隐藏名；`@vuna@` 内部名只对第一方包（`vuna-base` / `vuna-compiler-base` / `vuna-compiler` / `vuna-obs`）放行，判据是包归属而非模块名前缀 | [effects.md](effects.md) §8.6 |
+| 无 manifest 能力门控 | `prim_*`（纯原语）任意包可直调；宿主效应原语是隐藏名；`@vuna@` 内部名只对第一方包（`vuna-base` / `vunac-base` / `vunac` / `vuna-obs`）放行，判据是包归属而非模块名前缀 | [effects.md](effects.md) §8.6 |
 | CPS 机器节点类型 | 机器级类型（`Control` / 续延 / `Step`）不进 `IrTy`，机器 pass 的节点类型槽统一 `IrTyOpaque`；空槽由 `Ir.Validate` 拒绝 | [ir.md](ir.md)「已知边界」 |
 | native 线程表固定 4096 槽 | 表容量与并发解耦（GC 按 `rt_thread_hi` 扫、槽在 join 时 CAS 复用）；上限显式 trap `too many threads`，不做动态扩容——真正的上限是内核 task 数 / 地址空间 | [primitives.md](primitives.md) §6.2 |
 | native 子进程 pid 表进程级 64 槽 | 语义正确的一侧（SIGALRM 要看到全进程的子进程）；写者一把 futex 锁、读者（信号处理器）不拿锁；槽满时收掉新子进程并报 `ProcessTooManyChildren` | [native-runtime.md](native-runtime.md) §4 |

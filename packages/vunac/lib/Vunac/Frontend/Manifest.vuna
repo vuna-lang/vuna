@@ -1,0 +1,777 @@
+module Vunac.Frontend.Manifest where
+
+import Base
+-- Vunac.Frontend.Manifest：vuna.toml 的语义模型（包管理基础件）。
+--
+-- 简单字段（section / key / 值类型）的真源是本文件的 `manifestSchema`；白名单判定、
+-- 取值与依赖来源表的写入都查这一张表，改字段只需要改表里的一行。`[dependencies]`
+-- 简写、`[layers]` 与 `[lint]` 各有自己的函数处理，不在表里。
+--
+-- `[dependencies]` 两种等价写法（可混用，但同一别名只能一种）：
+--     greet = "../greet"                                  -- 字符串 = path 简写
+--     greet = { path = "../greet", hash = "sha256:..." }  -- 内联表
+--     [dependencies.greet]                                -- 子表
+--     path = "../greet"
+--     hash = "sha256:..."
+--
+-- 摘要规则（D12）：`path` 依赖是**可变输入**，不写摘要（工作树共变；新鲜度由
+-- 模块状态的 msDepHashes 链判定）；`git`（必须带 `rev`）与 `url` 是不可变源，必须带
+-- `hash = "sha256:<64 hex>"`（裸 64 位十六进制也接受）。
+-- parseManifest 只解析，不检查文件是否存在；validateManifest 做结构校验。
+-- 本模块不做文件 I/O：调用方用自己的 fsReadFile 读入内容后传入。
+import Vunac.Base.Check
+import Vunac.Frontend.Toml
+import Vunac.Base.ErrorCatalog.Package
+import Base.Container.Queue as Queue
+import Base.Effect.Fs as EffFs
+
+-- | 依赖来源：相对路径（可变输入）/ git（url + rev）/ 单个 url。
+-- `DepPath` 的路径是 lexical 规范形（`Base.Source.normalizePath`）：`./x`、`x/`、
+-- `a/../b` 与 `x` / `b` 在模型里就是同一个字符串，缓存键与身份按字符串比较也不会分叉。
+export data DependencySource(..) : Type where
+  DepPath : String -> DependencySource
+  DepGit : String -> String -> DependencySource
+  DepUrl : String -> DependencySource
+
+-- | 一条依赖声明：本地别名 + 来源 + 内容摘要 + 可选语义身份。
+-- `depIdentity` 是分发/pin 身份（`identityHash`），不是完整性校验；有值时取源后校验。
+export record Dependency(..) where
+  depAlias : String
+  depSource : DependencySource
+  depHash : Maybe String
+  depIdentity : Maybe String
+
+export depAliasOf : Dependency -> String
+depAliasOf (Dependency alias source hash identity) = alias
+
+export depSourceOf : Dependency -> DependencySource
+depSourceOf (Dependency alias source hash identity) = source
+
+export depHashOf : Dependency -> Maybe String
+depHashOf (Dependency alias source hash identity) = hash
+
+export depIdentityOf : Dependency -> Maybe String
+depIdentityOf (Dependency alias source hash identity) = identity
+
+-- | 依赖来源的**出处文本**（`path:<rel>` / `git:<url>@<rev>` / `url:<u>`）。
+-- 它同时是两个位置用的同一份文本：manifest 的语义投影（缓存指纹，见
+-- `Driver.Compile.depSourceText` 的调用点）与 store 物化视图的出处记录（`.origin` 的
+-- 每一行）。出处校验因此不需要第二套身份。
+export depSourceText : DependencySource -> String
+depSourceText (DepPath p) = "path:${p}"
+depSourceText (DepGit url rev) = "git:${url}@${rev}"
+depSourceText (DepUrl u) = "url:${u}"
+
+export record Layer(..) where
+  layerName : String
+  layerUses : List String
+  layerLine : Int
+
+export record Manifest(..) where
+  manifestName : Maybe String
+  manifestMembers : List String
+  -- | 声明了 `[workspace]`：该目录是 workspace 根（可同时是包）。
+  manifestIsWorkspace : Bool
+  manifestExports : Maybe (List String)
+  manifestDependencies : List Dependency
+  -- | `[app-dependencies]`：只在 `app/`（入口）上下文加载；不参与 lib build，也不传递给依赖方。
+  manifestAppDependencies : List Dependency
+  -- | `[test-dependencies]`：只在 `vuna test` 的测试上下文加载，不参与正常 build / seed。
+  manifestTestDependencies : List Dependency
+  manifestPath : String
+  -- | `[diagnostics]`：渲染格式 / warnings 开关 / max-errors（可选；命令行 flag 优先）。
+  manifestDiagFormat : Maybe String
+  manifestDiagWarnings : Maybe Bool
+  manifestDiagMaxErrors : Maybe Int
+  manifestDiagLang : Maybe String
+  manifestDiagDenyWarnings : Maybe Bool
+  -- | `[registry].index`：静态索引位置（目录 / `file://` / `http(s)://`；可选）。
+  manifestRegistryIndex : Maybe String
+  -- | `[layers]`：层依赖约束（层 = 模块前缀；值 = 该层允许直接依赖的层）。
+  manifestLayers : List Layer
+
+-- ---------------------------------------------------------------- schema
+-- vuna.toml 字段的真源：
+--   * 简单字段（section / key / 值类型）只在 `manifestSchema` 里声明一次：白名单判定
+--     （`checkOneEntry`）与取值（`readField` → `stringField` 等）都查这张表；
+--   * 依赖表的来源键只在 `manifestSchema` 里声明一次：白名单（`checkOneEntry`）与
+--     `DepAcc` 写入（`applyDepEntry`）都查同一行；
+--   * `[dependencies]` / `[layers]` / `[lint]` 等段的行为各自集中在对应函数里。
+data FieldKind : Type where
+  FkString : FieldKind
+  FkStringList : FieldKind
+  FkInt : FieldKind
+  FkBool : FieldKind
+
+data FieldValue : Type where
+  FvString : String -> FieldValue
+  FvStringList : List String -> FieldValue
+  FvInt : Int -> FieldValue
+  FvBool : Bool -> FieldValue
+
+record Field where
+  fieldSection : List String
+  fieldKey : String
+  fieldKind : FieldKind
+
+-- | 依赖表的来源键 + 写进 `DepAcc` 的动作（值统一按字符串读，见 `applyDepEntry`）。
+record DepSourceField where
+  depSourceFieldKey : String
+  depSourceFieldSet : String -> DepAcc -> DepAcc
+
+record ManifestSchema where
+  schemaFields : List Field
+  schemaDepKeys : List DepSourceField
+
+manifestSchema : ManifestSchema
+manifestSchema =
+  ManifestSchema
+    [Field ["package"] "name" FkString, Field ["workspace"] "members" FkStringList, Field ["export"] "modules" FkStringList, Field ["diagnostics"] "format" FkString, Field ["diagnostics"] "warnings" FkBool, Field ["diagnostics"] "max-errors" FkInt, Field ["diagnostics"] "lang" FkString, Field ["diagnostics"] "deny-warnings" FkBool, Field ["registry"] "index" FkString]
+    [DepSourceField "path" setAccPath, DepSourceField "git" setAccGit, DepSourceField "rev" setAccRev, DepSourceField "url" setAccUrl, DepSourceField "hash" setAccHash, DepSourceField "identity" setAccIdentity]
+
+-- | 按 section + key 查简单字段（section 必须整段相等）。
+lookupFieldIn : List String -> String -> List Field -> Maybe Field
+lookupFieldIn section key [] = Nothing
+lookupFieldIn section key (f :: rest) =
+  if sameSection f.fieldSection section && f.fieldKey == key then
+    Just f
+  else
+    lookupFieldIn section key rest
+
+-- | 按 key 查依赖来源字段。
+lookupDepSourceField : String -> List DepSourceField -> Maybe DepSourceField
+lookupDepSourceField key [] = Nothing
+lookupDepSourceField key (f :: rest) =
+  if f.depSourceFieldKey == key then Just f else lookupDepSourceField key rest
+
+-- 依赖表的累积状态（字符串简写单独收集，见 collectDependencies）。
+record DepAcc where
+  depAccAlias : String
+  depAccPath : Maybe String
+  depAccGit : Maybe String
+  depAccRev : Maybe String
+  depAccUrl : Maybe String
+  depAccHash : Maybe String
+  depAccIdentity : Maybe String
+  depAccTableLine : Int
+
+emptyDepAcc : String -> Int -> DepAcc
+emptyDepAcc alias line = DepAcc alias Nothing Nothing Nothing Nothing Nothing Nothing line
+
+-- 字符分类（与 Toml 内部约定一致；vuna 无字符字面量，统一用 char code）。
+isDigitChar : Int -> Bool
+isDigitChar c = c >= 48 && c <= 57
+
+isUpperAlphaChar : Int -> Bool
+isUpperAlphaChar c = c >= 65 && c <= 90
+
+isLowerAlphaChar : Int -> Bool
+isLowerAlphaChar c = c >= 97 && c <= 122
+
+sameSection : Eq a => List a -> List a -> Bool
+sameSection [] [] = True
+sameSection (x :: xs) (y :: ys) = x == y && sameSection xs ys
+sameSection _ _ = False
+
+fieldLine : String -> List String -> String -> List TomlEntry -> Int
+fieldLine _path section key entries =
+  case lookupEntryLine section key entries of
+    Just line => line
+    Nothing => 1
+
+rawStringField : String -> List String -> String -> List TomlEntry -> Check (Maybe String)
+rawStringField path section key entries =
+  case lookupEntry section key entries of
+    Nothing => OkC Nothing
+    Just (TStr s) => OkC (Just s)
+    Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedString key) key
+
+rawStringListField : String -> List String -> String -> List TomlEntry -> Check (Maybe (List String))
+rawStringListField path section key entries =
+  case lookupEntry section key entries of
+    Nothing => OkC Nothing
+    Just (TArray xs) =>
+      case arrayStrings xs of
+        Nothing => pkgAt1 path (fieldLine path section key entries) (ExpectedStringArray key) key
+        Just ys => OkC (Just ys)
+    Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedStringArray key) key
+
+rawIntField : String -> List String -> String -> List TomlEntry -> Check (Maybe Int)
+rawIntField path section key entries =
+  case lookupEntry section key entries of
+    Nothing => OkC Nothing
+    Just (TInt n) => OkC (Just n)
+    Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedInt key) key
+
+rawBoolField : String -> List String -> String -> List TomlEntry -> Check (Maybe Bool)
+rawBoolField path section key entries =
+  case lookupEntry section key entries of
+    Nothing => OkC Nothing
+    Just (TBool b) => OkC (Just b)
+    Just value => pkgAt1 path (fieldLine path section key entries) (ExpectedBool key) key
+
+-- | 按 `manifestSchema` 里声明的值类型读 `[section] key`：缺省 / 类型不符都原样透传
+-- 对应 kind 的错误码（`ExpectedString` 等），调用方只拿得到 `FieldValue`。
+readField : String -> List String -> String -> List TomlEntry -> Check (Maybe FieldValue)
+readField path section key entries =
+  case lookupFieldIn section key manifestSchema.schemaFields of
+    Just f =>
+      case f.fieldKind of
+        FkString => bind (rawStringField path section key entries) (\v => OkC (fmap FvString v))
+        FkStringList =>
+          bind (rawStringListField path section key entries) (\v => OkC (fmap FvStringList v))
+        FkInt => bind (rawIntField path section key entries) (\v => OkC (fmap FvInt v))
+        FkBool => bind (rawBoolField path section key entries) (\v => OkC (fmap FvBool v))
+    Nothing =>
+      icInternal "manifest field ${joinDots (append section [key])} is not in the schema table"
+
+fvString : FieldValue -> Maybe String
+fvString (FvString s) = Just s
+fvString _ = Nothing
+
+fvStringList : FieldValue -> Maybe (List String)
+fvStringList (FvStringList xs) = Just xs
+fvStringList _ = Nothing
+
+fvInt : FieldValue -> Maybe Int
+fvInt (FvInt n) = Just n
+fvInt _ = Nothing
+
+fvBool : FieldValue -> Maybe Bool
+fvBool (FvBool b) = Just b
+fvBool _ = Nothing
+
+stringField : String -> List String -> String -> List TomlEntry -> Check (Maybe String)
+stringField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvString v))
+
+stringListField : String -> List String -> String -> List TomlEntry -> Check (Maybe (List String))
+stringListField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvStringList v))
+
+-- | 读 `[section] key` 的整数：缺省返回 `Nothing`，类型不符报带位置的行号错误。
+intField : String -> List String -> String -> List TomlEntry -> Check (Maybe Int)
+intField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvInt v))
+
+boolField : String -> List String -> String -> List TomlEntry -> Check (Maybe Bool)
+boolField path section key entries =
+  bind (readField path section key entries) (\v => OkC (maybe Nothing fvBool v))
+
+orEmptyList : Maybe (List a) -> List a
+orEmptyList Nothing = []
+orEmptyList (Just xs) = xs
+
+-- ---------------------------------------------------------------- 层约束
+-- `[layers]` 的键是层名（模块前缀），值是字符串数组（该层允许直接依赖的层）。
+-- 未写的层不约束；层图必须无环（闭包由消费方计算）。
+isLayersSection : List String -> Bool
+isLayersSection ("layers" :: _ :: _) = True
+isLayersSection _ = False
+
+layerSeen : String -> List String -> Bool
+layerSeen name [] = False
+layerSeen name (x :: rest) = name == x || layerSeen name rest
+
+collectLayers : String -> List TomlEntry -> List String -> Check (List Layer)
+collectLayers path [] seen = OkC []
+collectLayers path ((TomlEntry section key value line) :: rest) seen =
+  if sameSection section ["layers"] then
+    if layerSeen key seen then
+      collectLayers path rest seen
+    else
+      case value of
+        TArray xs =>
+          case arrayStrings xs of
+            Nothing => pkgAt1 path line (ExpectedStringArray key) key
+            Just uses => Vunac.Base.Check.bind (collectLayers path rest (key :: seen)) (\ls => OkC (Layer key uses line :: ls))
+        _ => pkgAt1 path line (ExpectedStringArray key) key
+  else
+    collectLayers path rest seen
+
+layerUsesOf : List Layer -> String -> List String
+layerUsesOf [] name = []
+layerUsesOf (l :: rest) name = if l.layerName == name then l.layerUses else layerUsesOf rest name
+
+reachesFrom : Int -> List Layer -> Queue String -> List String -> String -> Bool
+reachesFrom fuel layers todo seen target =
+  if fuel <= 0 then
+    False
+  else
+    case Queue.pop todo of
+      Nothing => False
+      Just (n, rest) => if n == target then True else if layerSeen n seen then reachesFrom (fuel - 1) layers rest seen target else reachesFrom (fuel - 1) layers (Queue.pushAll (layerUsesOf layers n) rest) (n :: seen) target
+
+-- 队列里每个节点最多被弹出一次；重复边会让同一节点重复入队，因此上界是
+-- 「节点数 + 边数 + 1」（只按层数给界时，宽图会在环路前耗尽）。
+layerVisitBound : List Layer -> Int
+layerVisitBound layers = layerUsesTotal layers + length layers + 1
+
+layerUsesTotal : List Layer -> Int
+layerUsesTotal [] = 0
+layerUsesTotal (l :: rest) = length l.layerUses + layerUsesTotal rest
+
+layerHasCycle : List Layer -> Layer -> Bool
+layerHasCycle layers l =
+  reachesFrom
+    (layerVisitBound layers)
+    layers
+    (Queue.fromList (layerUsesOf layers l.layerName))
+    []
+    l.layerName
+
+validateLayers : String -> List Layer -> List Layer -> Check Int
+validateLayers path all [] = OkC 0
+validateLayers path all (l :: rest) =
+  if validModuleName l.layerName then
+    case validateLayerTargets path l.layerUses of
+      ErrC e => ErrC e
+      OkC _ => if layerHasCycle all l then pkgAt1 path l.layerLine (LayerCycle l.layerName) l.layerName else validateLayers path all rest
+  else
+    pkgAt1 path l.layerLine (LayerInvalidName l.layerName) l.layerName
+
+validateLayerTargets : String -> List String -> Check Int
+validateLayerTargets path [] = OkC 0
+validateLayerTargets path (t :: rest) =
+  if validModuleName t then
+    validateLayerTargets path rest
+  else
+    pkgPath1 path (LayerInvalidTarget t) t
+
+-- 依赖表 section：`[<name>.<alias>]`（长度恰为 2，首段固定）。
+isDepTableSectionFor : String -> List String -> Bool
+isDepTableSectionFor name [first, second] = first == name
+isDepTableSectionFor name _ = False
+
+isDepTableSection : List String -> Bool
+isDepTableSection = isDepTableSectionFor "dependencies"
+
+-- `[lint]` / `[test]` 是工具侧配置：编译器只做 TOML 结构解析并放行，不认键的语义；
+-- 具体 schema 由消费方（`Vuna.Lint.Config` / 测试 runner）校验。
+isLintSection : List String -> Bool
+isLintSection ("lint" :: _) = True
+isLintSection _ = False
+
+isTestSection : List String -> Bool
+isTestSection ("test" :: _) = True
+isTestSection _ = False
+
+depAliasOfSection : List String -> String
+depAliasOfSection [first, second] = second
+depAliasOfSection _ = ""
+
+-- | 某个 section 是否在 `manifestSchema` 里声明过简单字段。
+schemaSectionKnown : List String -> Bool
+schemaSectionKnown section = sectionHasField section manifestSchema.schemaFields
+
+sectionHasField : List String -> List Field -> Bool
+sectionHasField section [] = False
+sectionHasField section (f :: rest) =
+  sameSection f.fieldSection section || sectionHasField section rest
+
+-- 只接受约定表；未知表 / 未知 key 报带行号的错误（防止字段拼写错误被静默忽略）。
+checkOneEntry : String -> TomlEntry -> Check Int
+checkOneEntry path (TomlEntry section key value line) =
+  if sameSection section [] then
+    pkgAt1 path line (UnexpectedTopLevelKey key) key
+  else if sameSection section ["layers"] then
+    case value of
+      TArray _ => OkC 0
+      _ => pkgAt1 path line (ExpectedStringArray key) key
+  else if isLayersSection section then
+    pkgAt1 path line (LayerKeyMustBeQuoted (joinDots (append section [key]))) (joinDots (append section [key]))
+  else if isDepTableSectionFor "app-dependencies" section then
+    case lookupDepSourceField key manifestSchema.schemaDepKeys of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
+  else if isDepTableSectionFor "test-dependencies" section then
+    case lookupDepSourceField key manifestSchema.schemaDepKeys of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
+  else if isDepTableSection section then
+    case lookupDepSourceField key manifestSchema.schemaDepKeys of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
+  else if sameSection section ["dependencies"] then
+    OkC 0
+  else if sameSection section ["app-dependencies"] then
+    OkC 0
+  else if sameSection section ["test-dependencies"] then
+    OkC 0
+  else if isLintSection section then
+    OkC 0
+  else if isTestSection section then
+    OkC 0
+  else if schemaSectionKnown section then
+    case lookupFieldIn section key manifestSchema.schemaFields of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownKey key (joinDots section)) key (joinDots section)
+  else
+    pkgAt1 path line (UnknownSection (joinDots section)) (joinDots section)
+
+checkEntries : String -> List TomlEntry -> Check Int
+checkEntries path [] = OkC 0
+checkEntries path (entry :: rest) =
+  case checkOneEntry path entry of
+    ErrC e => ErrC e
+    OkC _ok => checkEntries path rest
+
+-- ---------------------------------------------------------------- 依赖收集
+-- 分组辅助：按别名累积（保持首次出现顺序）。
+hasAcc : String -> List DepAcc -> Bool
+hasAcc alias [] = False
+hasAcc alias (acc :: rest) = acc.depAccAlias == alias || hasAcc alias rest
+
+ensureAcc : String -> Int -> List DepAcc -> List DepAcc
+ensureAcc alias line acc = if hasAcc alias acc then acc else append acc [emptyDepAcc alias line]
+
+mapAcc : String -> (DepAcc -> DepAcc) -> List DepAcc -> List DepAcc
+mapAcc alias f [] = []
+mapAcc alias f (acc :: rest) =
+  if acc.depAccAlias == alias then f acc :: rest else acc :: mapAcc alias f rest
+
+setAccPath : String -> DepAcc -> DepAcc
+setAccPath s acc = { acc | depAccPath = Just s }
+
+setAccGit : String -> DepAcc -> DepAcc
+setAccGit s acc = { acc | depAccGit = Just s }
+
+setAccRev : String -> DepAcc -> DepAcc
+setAccRev s acc = { acc | depAccRev = Just s }
+
+setAccUrl : String -> DepAcc -> DepAcc
+setAccUrl s acc = { acc | depAccUrl = Just s }
+
+setAccHash : String -> DepAcc -> DepAcc
+setAccHash s acc = { acc | depAccHash = Just s }
+
+setAccIdentity : String -> DepAcc -> DepAcc
+setAccIdentity s acc = { acc | depAccIdentity = Just s }
+
+stringValueOf : String -> String -> TomlValue -> Int -> Check String
+stringValueOf path key (TStr s) line = OkC s
+stringValueOf path key _ line = pkgAt1 path line (ExpectedString key) key
+
+-- | 把一条依赖表字段写进累积状态；来源键来自 `manifestSchema.schemaDepKeys`
+-- （未知 key 已由 checkOneEntry 拒绝）。
+applyDepEntry : String -> String -> String -> TomlValue -> Int -> List DepAcc -> Check (List DepAcc)
+applyDepEntry path alias key value line acc =
+  let
+    ensured = ensureAcc alias line acc
+  in case lookupDepSourceField key manifestSchema.schemaDepKeys of
+    Just f =>
+      bind
+        (stringValueOf path key value line)
+        (\s => OkC (mapAcc alias (f.depSourceFieldSet s) ensured))
+    Nothing => icInternal "dependency source key ${key} is not in the schema table"
+
+collectTables : String -> String -> List TomlEntry -> List DepAcc -> Check (List DepAcc)
+collectTables path name [] acc = OkC acc
+collectTables path name ((TomlEntry section key value line) :: rest) acc =
+  if isDepTableSectionFor name section then
+    case applyDepEntry path (depAliasOfSection section) key value line acc of
+      ErrC e => ErrC e
+      OkC acc2 => collectTables path name rest acc2
+  else
+    collectTables path name rest acc
+
+-- 字符串简写：`[dependencies] name = "相对路径"`。
+collectStrings : String -> String -> List TomlEntry -> List (String, String, Int) -> Check (List (String, String, Int))
+collectStrings path name [] acc = OkC (reverse acc)
+collectStrings path name ((TomlEntry section key value line) :: rest) acc =
+  if sameSection section [name] then
+    case value of
+      TStr rel => collectStrings path name rest ((key, rel, line) :: acc)
+      _ => pkgAt1 path line (DependencyPathNotString key) key
+  else
+    collectStrings path name rest acc
+
+-- 由累积状态构造依赖：源互斥 + git 需要 rev。
+pathSource : String -> DependencySource
+pathSource p = DepPath (if p == "" then "" else normalizePath p)
+
+buildDependency : String -> DepAcc -> Check Dependency
+buildDependency path acc =
+  case acc.depAccPath of
+    Just p =>
+      case acc.depAccGit of
+        Just _ => pkgAt1 path acc.depAccTableLine (SourceConflict acc.depAccAlias) acc.depAccAlias
+        Nothing =>
+          case acc.depAccUrl of
+            Just _ =>
+              pkgAt1 path acc.depAccTableLine (SourceConflict acc.depAccAlias) acc.depAccAlias
+            Nothing =>
+              OkC (Dependency acc.depAccAlias (pathSource p) acc.depAccHash acc.depAccIdentity)
+    Nothing =>
+      case acc.depAccGit of
+        Just url =>
+          case acc.depAccRev of
+            Nothing =>
+              pkgAt1 path acc.depAccTableLine (GitRevRequired acc.depAccAlias) acc.depAccAlias
+            Just rev =>
+              case acc.depAccUrl of
+                Just _ =>
+                  pkgAt1 path acc.depAccTableLine (SourceConflict acc.depAccAlias) acc.depAccAlias
+                Nothing =>
+                  OkC
+                    (Dependency acc.depAccAlias (DepGit url rev) acc.depAccHash acc.depAccIdentity)
+        Nothing =>
+          case acc.depAccUrl of
+            Just u => OkC (Dependency acc.depAccAlias (DepUrl u) acc.depAccHash acc.depAccIdentity)
+            Nothing =>
+              pkgAt1
+                path
+                acc.depAccTableLine
+                (DependencySourceMissing acc.depAccAlias)
+                acc.depAccAlias
+
+buildTables : String -> List DepAcc -> List Dependency -> Check (List Dependency)
+buildTables path [] acc = OkC (reverse acc)
+buildTables path (tableAcc :: rest) acc =
+  case buildDependency path tableAcc of
+    ErrC e => ErrC e
+    OkC dep => buildTables path rest (dep :: acc)
+
+collectDependencies : String -> List TomlEntry -> Check (List Dependency)
+collectDependencies path entries = collectDependenciesNamed path "dependencies" entries
+
+collectAppDependencies : String -> List TomlEntry -> Check (List Dependency)
+collectAppDependencies path entries = collectDependenciesNamed path "app-dependencies" entries
+
+collectTestDependencies : String -> List TomlEntry -> Check (List Dependency)
+collectTestDependencies path entries = collectDependenciesNamed path "test-dependencies" entries
+
+collectDependenciesNamed : String -> String -> List TomlEntry -> Check (List Dependency)
+collectDependenciesNamed path name entries =
+  case collectStrings path name entries [] of
+    ErrC e => ErrC e
+    OkC strings =>
+      case collectTables path name entries [] of
+        ErrC e => ErrC e
+        OkC tables =>
+          case buildTables path tables [] of
+            ErrC e => ErrC e
+            OkC tableDeps => OkC (append (map depOfString strings) tableDeps)
+
+-- | `(名字, 相对路径, 行号)` → 表依赖（无 hash / identity）。
+depOfString : (String, String, Int) -> Dependency
+depOfString (depName, rel, _line) = Dependency depName (pathSource rel) Nothing Nothing
+
+-- ---------------------------------------------------------------- 依赖校验
+isHexChar : Int -> Bool
+isHexChar c = isDigitChar c || c >= 65 && c <= 70 || c >= 97 && c <= 102
+
+allHex : List Int -> Bool
+allHex [] = True
+allHex (c :: rest) = isHexChar c && allHex rest
+
+-- | 摘要文本：`sha256:<64 hex>` 或裸 64 位十六进制。
+export validHashText : String -> Bool
+validHashText s =
+  if startsWith "sha256:" s then
+    strLength s == 71 && allHex (strUnpack (substring 7 64 s))
+  else
+    strLength s == 64 && allHex (strUnpack s)
+
+checkHashForm : String -> String -> Maybe String -> Check Int
+checkHashForm path alias Nothing = OkC 0
+checkHashForm path alias (Just h) =
+  if validHashText h then OkC 0 else pkgPath1 path (HashMalformed h) h
+
+checkIdentityForm : String -> Maybe String -> Check Int
+checkIdentityForm path Nothing = OkC 0
+checkIdentityForm path (Just i) =
+  if validHashText i then OkC 0 else pkgPath1 path (IdentityMalformed i) i
+
+validateDependency : String -> Dependency -> Check Int
+validateDependency path (Dependency alias source hashArg identityArg) =
+  if alias == "" then
+    pkgPath0 path EmptyDependencyName
+  else
+    case checkIdentityForm path identityArg of
+      ErrC e => ErrC e
+      OkC _ =>
+        case source of
+          DepPath rel => if rel == "" then pkgPath1 path (EmptyDependencyPath alias) alias else checkHashForm path alias hashArg
+          DepGit url rev =>
+            case hashArg of
+              Nothing => pkgPath1 path (MissingHash alias) alias
+              Just _h => if url == "" then pkgPath1 path (DependencySourceMissing alias) alias else if rev == "" then pkgPath1 path (GitRevRequired alias) alias else checkHashForm path alias hashArg
+          DepUrl u =>
+            case hashArg of
+              Nothing => pkgPath1 path (MissingHash alias) alias
+              Just _h => if u == "" then pkgPath1 path (DependencySourceMissing alias) alias else checkHashForm path alias hashArg
+
+validateDepsSeen : String -> List String -> List Dependency -> Check Int
+validateDepsSeen path seen [] = OkC 0
+validateDepsSeen path seen (dep :: rest) =
+  if memName (depAliasOf dep) seen then
+    pkgPath1 path (DuplicateDependency (depAliasOf dep)) (depAliasOf dep)
+  else
+    case validateDependency path dep of
+      ErrC e => ErrC e
+      OkC _ok => validateDepsSeen path (depAliasOf dep :: seen) rest
+
+validateDependencies : String -> List Dependency -> Check Int
+validateDependencies path deps = validateDepsSeen path [] deps
+
+-- ---------------------------------------------------------------- 构造
+validateDiagFormat : String -> Maybe String -> Check Int
+validateDiagFormat path Nothing = OkC 0
+validateDiagFormat path (Just f) =
+  if f == "short" || f == "human" || f == "json" || f == "sarif" then
+    OkC 0
+  else
+    pkgPath1 path (InvalidDiagFormat f) f
+
+validateDiagMax : String -> Maybe Int -> Check Int
+validateDiagMax path Nothing = OkC 0
+validateDiagMax path (Just n) =
+  if n >= 1 then OkC 0 else pkgPath1 path (InvalidDiagMaxErrors "${n}") "${n}"
+
+-- 某个 section 是否出现在 entries 里（`[dependencies.x]` 归到首段 `dependencies`）。
+sectionPresent : List TomlEntry -> String -> Bool
+sectionPresent [] name = False
+sectionPresent ((TomlEntry section key value line) :: rest) name =
+  if startsWithSection section name then True else sectionPresent rest name
+
+startsWithSection : List String -> String -> Bool
+startsWithSection [] name = False
+startsWithSection (first :: rest) name = first == name
+
+-- workspace 根的形态校验：没有 `[package]` 时只允许 `[workspace]` + 工具配置段。
+validateRootShape : String -> List TomlEntry -> Maybe String -> List String -> Check Int
+validateRootShape path entries (Just _) members = OkC 0
+validateRootShape path entries Nothing members =
+  if not (sectionPresent entries "workspace") then
+    pkgPath0 path MissingPackageName
+  else if members == [] then
+    pkgPath0 path EmptyWorkspace
+  else
+    checkRootSections
+      path
+      entries
+      ["package", "export", "layers", "dependencies", "app-dependencies", "test-dependencies"]
+
+checkRootSections : String -> List TomlEntry -> List String -> Check Int
+checkRootSections path entries [] = OkC 0
+checkRootSections path entries (name :: rest) =
+  if sectionPresent entries name then
+    pkgPath1 path (PackageSectionInWorkspaceRoot name) name
+  else
+    checkRootSections path entries rest
+
+buildManifest : String -> List TomlEntry -> Check Manifest
+buildManifest path entries =
+  do
+    _ <- checkEntries path entries
+    layers <- collectLayers path entries []
+    name <- stringField path ["package"] "name" entries
+    members <- stringListField path ["workspace"] "members" entries
+    _ <- validateRootShape path entries name (orEmptyList members)
+    exports <- stringListField path ["export"] "modules" entries
+    deps <- collectDependencies path entries
+    appDeps <- collectAppDependencies path entries
+    testDeps <- collectTestDependencies path entries
+    diagFmt <- stringField path ["diagnostics"] "format" entries
+    diagWarns <- boolField path ["diagnostics"] "warnings" entries
+    diagMax <- intField path ["diagnostics"] "max-errors" entries
+    diagLang <- stringField path ["diagnostics"] "lang" entries
+    diagDeny <- boolField path ["diagnostics"] "deny-warnings" entries
+    regIndex <- stringField path ["registry"] "index" entries
+    _ <- validateDiagFormat path diagFmt
+    _ <- validateDiagMax path diagMax
+    _ <- validateDiagLang path diagLang
+    pure
+      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
+
+export parseManifest : String -> String -> Check Manifest
+parseManifest path contents =
+  Vunac.Base.Check.bind (parseTomlAt path contents) (\entries => buildManifest path entries)
+
+-- 结构校验（不检查文件存在性）。
+validPackageName : String -> Bool
+validPackageName name = validPackageChars (strUnpack name)
+
+validPackageChars : List Int -> Bool
+validPackageChars [] = True
+validPackageChars (c :: rest) =
+  (isLowerAlphaChar c || isDigitChar c || c == 45) && validPackageChars rest
+
+validModuleName : String -> Bool
+validModuleName name = validModuleSegments (splitOnDot name)
+
+validModuleSegments : List String -> Bool
+validModuleSegments [] = True
+validModuleSegments (seg :: rest) = validModuleSegment seg && validModuleSegments rest
+
+validModuleSegment : String -> Bool
+validModuleSegment seg = validModuleSegmentChars (strUnpack seg)
+
+validModuleSegmentChars : List Int -> Bool
+validModuleSegmentChars [] = False
+validModuleSegmentChars (c :: rest) = isUpperAlphaChar c && validModuleTail rest
+
+validModuleTail : List Int -> Bool
+validModuleTail [] = True
+validModuleTail (c :: rest) =
+  if isUpperAlphaChar c || isLowerAlphaChar c || isDigitChar c || c == 95 then
+    validModuleTail rest
+  else
+    False
+
+-- 包名：包目录必填；虚拟 workspace 根没有名字，校验放行（`validateRootShape` 已保证
+-- 它只有 `[workspace]` + 工具配置段）。
+validateName : Bool -> List String -> String -> Maybe String -> Check Int
+validateName isWorkspace members path Nothing =
+  if isWorkspace && length members > 0 then OkC 0 else pkgPath0 path MissingPackageName
+validateName isWorkspace members path (Just n) =
+  if n == "" then
+    pkgPath0 path EmptyPackageName
+  else if validPackageName n then OkC 0 else pkgPath1 path (InvalidPackageName n) n
+
+validateMembers : String -> List String -> Check Int
+validateMembers path [] = OkC 0
+validateMembers path (m :: rest) =
+  if m == "" then pkgPath0 path EmptyMember else validateMembers path rest
+
+validateModules : String -> List String -> Check Int
+validateModules path [] = OkC 0
+validateModules path (m :: rest) =
+  if validModuleName m then validateModules path rest else pkgPath1 path (InvalidExportModule m) m
+
+validateExports : String -> Maybe (List String) -> Check Int
+validateExports path Nothing = OkC 0
+validateExports path (Just modules) = validateModules path modules
+
+export validateManifest : Manifest -> Check Manifest
+validateManifest (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers) =
+  do
+    _ <- validateName isWorkspace members path name
+    _ <- validateMembers path members
+    _ <- validateExports path exports
+    _ <- validateDependencies path (append deps appDeps)
+    _ <- validateLayers path layers layers
+    pure
+      (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
+
+-- manifest 所在目录：`a/b/vuna.toml` -> `a/b`；没有目录成分 -> "."。
+export manifestDir : String -> String
+manifestDir path = dirFromRev (reverse (strUnpack path))
+
+dirFromRev : List Int -> String
+dirFromRev [] = "."
+dirFromRev (c :: rest) = if c == 47 then dirResult (strPack (reverse rest)) else dirFromRev rest
+
+dirResult : String -> String
+dirResult dir = if dir == "" then "/" else dir
+
+-- 依赖路径的相对解析基础：manifest 目录 + 相对路径（与 `Pkg.joinPath` 同一归一化口径）。
+export resolveManifestPath : Manifest -> String -> String
+resolveManifestPath manifest rel = joinPath (manifestDir manifest.manifestPath) rel
+
+-- | `[diagnostics].lang`：只接受 en/zh。
+validateDiagLang : String -> Maybe String -> Check Int
+validateDiagLang path Nothing = OkC 0
+validateDiagLang path (Just l) =
+  if l == "en" || l == "zh" then OkC 0 else pkgPath1 path (InvalidDiagLang l) l

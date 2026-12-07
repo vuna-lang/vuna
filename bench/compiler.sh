@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vuna-compiler-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
+# vunac-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
 #
 # 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（vuna 产物 vs 手写 OCaml）；
 # 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile / map / fmt）。
@@ -11,10 +11,10 @@
 # 的增长率门槛。
 #
 # **范围（不可直接互比）**：
-#   check-all            workspace 全部包（`packages/cli/lib/Vuna/*` + packages/compiler、packages/base 闭包）+ 成员子进程并行
+#   check-all            workspace 全部包（`packages/cli/lib/Vuna/*` + packages/vunac、packages/base 闭包）+ 成员子进程并行
 #   check-compiler       仅 compiler 包（base 只是依赖）
 #   check-warm           同 check-all，但缓存已预热
-#   build-all            workspace 全部包（packages/cli + packages/compiler + packages/base，串行；= check 全部 + codegen）
+#   build-all            workspace 全部包（packages/cli + packages/vunac + packages/base，串行；= check 全部 + codegen）
 #   build-compiler       仅 compiler 包（= check-compiler + codegen）
 #   build-warm           同 build-compiler，但 split 缓存已预热
 #   map-cold / map-hot   `vuna-dev map` 索引冷（清 query store）/ 热
@@ -52,7 +52,7 @@ export TMPDIR=$WORK
 
 usage() {
   cat <<'EOF'
-usage: vuna-compiler-perf [options]
+usage: vunac-perf [options]
 
 在仓库根目录运行（需要 PATH 里的 vuna 或 --compiler）。
 
@@ -75,7 +75,7 @@ benchmark 名: check-all check-compiler check-warm build-all build-compiler buil
 EOF
 }
 
-die() { printf 'vuna-compiler-perf: %s\n' "$*" >&2; exit 2; }
+die() { printf 'vunac-perf: %s\n' "$*" >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -134,7 +134,7 @@ run_once() {
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     check-compiler)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check packages/compiler >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check packages/vunac >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     check-warm)
       (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1)
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
@@ -143,10 +143,10 @@ run_once() {
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/ball" . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     build-compiler)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/compiler >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/vunac >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     build-warm)
-      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler >/dev/null 2>&1)
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vunac >/dev/null 2>&1)
+      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vunac >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     map-cold)
       clear_store_cache
       t0=$(date +%s%3N); (cd "$ROOT" && "$DEV_BIN" map >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
@@ -156,7 +156,7 @@ run_once() {
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" fmt --check >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     *) die "unknown benchmark: $name" ;;
   esac
-  [ "$rc" -eq 0 ] || { printf 'vuna-compiler-perf: %s failed (exit %s)\n' "$name" "$rc" >&2; return 1; }
+  [ "$rc" -eq 0 ] || { printf 'vunac-perf: %s failed (exit %s)\n' "$name" "$rc" >&2; return 1; }
   echo $((t1 - t0))
 }
 

@@ -5,6 +5,7 @@
 -- 外层（workspace 根）先应用，内层（包/manifest）覆盖，最后才是命令行 flag。
 module Vuna.Lint.Config where
 
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -14,9 +15,9 @@ import Base.Effect.Fs as EffFs
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Toml
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Base.Check
+import Vunac.Frontend.Toml
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Lint.Diagnostics
 
 -- | 已合并的 lint 配置。`lintCfgRules` 覆盖全部规则（off 也显式列出，避免默认值漂移）。
@@ -201,7 +202,7 @@ applyIgnored selected cfg =
 -- | 解析一份 `vuna.toml` 的 `[lint]`；没有 `[lint]` 返回 `Nothing`。
 export parseLintConfig : String -> String -> Check (Maybe LintConfig)
 parseLintConfig path text =
-  Vuna.Compiler.Base.Check.bind (parseTomlAt path text) (\entries => parseLintEntries path entries)
+  Vunac.Base.Check.bind (parseTomlAt path text) (\entries => parseLintEntries path entries)
 
 -- | 内部：只取 `[lint]` 下的条目。
 lintEntriesOf : List TomlEntry -> List TomlEntry
@@ -217,9 +218,7 @@ parseLintEntries path entries =
   case lintEntriesOf entries of
     [] => OkC Nothing
     lints =>
-      Vuna.Compiler.Base.Check.bind
-        (lintAcc path lints initAcc)
-        (\acc => OkC (Just (finishAcc path acc)))
+      Vunac.Base.Check.bind (lintAcc path lints initAcc) (\acc => OkC (Just (finishAcc path acc)))
 
 -- | 内部：累积器。
 record LintAcc where

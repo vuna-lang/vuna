@@ -4,9 +4,10 @@
 -- `parseSource` 复验，改完不合法就整体当作失败，不写回部分结果。
 module Vuna.Lint.Fix where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Parser
+import Base
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
 import Vuna.Lint.Config
 import Vuna.Lint.Rules
 

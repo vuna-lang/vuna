@@ -1,0 +1,5 @@
+import Base
+import Base.Data.List as List
+
+main : Int
+main = foldl (\a => \x => a + x) 0 (map (\x => x * 2) [1, 2, 3])

@@ -1,0 +1,28 @@
+import Base
+-- 宿主-backed Fs 效应：命名实例 "real" 的 handler 把操作转给入口预装的标签 handler。
+-- 路径是相对的，三端都以 case 私有目录为 cwd。
+import Base.Effect.Core as Eff
+import Base.Effect.Fs as EffFs
+import Base.Data.Nat as Nat
+
+prog : Eff [FsOp@real] Int
+prog = do
+  _ <- fsWriteFile@real "eff_fs_io.txt" "hello"
+  s <- fsReadFile@real "eff_fs_io.txt"
+  pure (toInt (byteLength s))
+
+ret : Int -> Eff [FsOp] Int
+ret a = pure a
+
+opH : (i : Type) -> (o : FsOp i) -> (Eff.resIdx i o -> Eff [FsOp] Int) -> Eff [FsOp] Int
+opH i op k = case op of
+  ReadFile p => do
+    s <- fsReadFile p
+    k s
+  WriteFile p s => do
+    n <- fsWriteFile p s
+    k n
+  _ => prim_fail "unexpected fs op in 18_eff_fs_io"
+
+main : Eff [FsOp] Int
+main = joinEff (handleFs "real" ret opH prog)

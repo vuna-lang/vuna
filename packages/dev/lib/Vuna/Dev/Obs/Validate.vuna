@@ -13,9 +13,10 @@
 -- `docs/reference/observability.md` §3（事件模型）与 §7 `validate`。
 module Vuna.Dev.Obs.Validate where
 
+import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Read
 import Vuna.Dev.Obs.Types

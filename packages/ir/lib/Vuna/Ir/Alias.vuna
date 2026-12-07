@@ -1,5 +1,6 @@
 module Vuna.Ir.Alias where
 
+import Base
 -- Vuna.Ir.Alias：零参定义作为「别名」的判据与解析。
 --
 -- 为什么在这里：擦除后 Core 会把 `plus = natAdd`、`foo = bar` 这类 η-收缩定义压成

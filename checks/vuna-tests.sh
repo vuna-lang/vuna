@@ -55,7 +55,7 @@ else
   case " $VUNA_TEST_TIERS " in
     *" e2e "*)
       "$VUNA" check "$VUNA_BASE"
-      "$VUNA" check packages/compiler
+      "$VUNA" check packages/vunac
       ;;
   esac
 fi

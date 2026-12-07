@@ -1,3 +1,4 @@
+import Base
 import Base.Container.HashMap as HashMap
 
 data NoHash : Type where

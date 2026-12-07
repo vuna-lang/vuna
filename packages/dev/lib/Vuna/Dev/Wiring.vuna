@@ -4,6 +4,7 @@
 -- 把它合并进帮助与路由。产品工具链不 import 这里的任何模块。
 module Vuna.Dev.Wiring where
 
+import Base
 import Vuna.Dev.Cli
 import Vuna.Dev.Commands
 import Vuna.Plugin.Command

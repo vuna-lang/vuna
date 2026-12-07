@@ -11,6 +11,7 @@
 -- 最后，因此正文里的空格与 `|` 都不需要转义。
 module Vuna.Plugin.Describe where
 
+import Base
 import Vuna.Plugin.Command
 import Base.Data.List as List
 import Base.Data.String as String

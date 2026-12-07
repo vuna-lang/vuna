@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Repr where
 
+import Base
 -- 槽与值的运行时 kind 统计（只读分析，不生成代码）。
 --
 -- kind 判据（类型 → kind、运行时符号 → 结果 kind、值位置 → kind）在 `Ir.Kinds`：

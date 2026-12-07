@@ -114,17 +114,17 @@ default = [
   "check:vuna-iface-selftest",
   "check:vuna-single-pass",
   "check:vuna-diag",
-  "check:vuna-compiler-growth",
-  "check:vuna-compiler-growth-ctor",
-  "check:vuna-compiler-growth-incremental",
+  "check:vunac-growth",
+  "check:vunac-growth-ctor",
+  "check:vunac-growth-incremental",
   "check:vuna-tests-core-0",
   "check:vuna-tests-core-1",
   "check:vuna-tests-smoke-core",
 ]
 perf = [
-  "check:vuna-compiler-growth",
-  "check:vuna-compiler-growth-ctor",
-  "check:vuna-compiler-growth-incremental",
+  "check:vunac-growth",
+  "check:vunac-growth-ctor",
+  "check:vunac-growth-incremental",
 ]
 
 [plan.areas.ir]
@@ -313,6 +313,12 @@ tier = "fast"
 groups = ["pr", "deep"]
 needs = ["vuna", "exec-path"]
 
+[checks.vuna-core-source]
+script = "core-source.sh"
+tier = "fast"
+groups = ["pr", "deep"]
+needs = []
+
 [checks.vuna-single-pass]
 script = "vuna-single-pass.sh"
 tier = "fast"
@@ -468,7 +474,7 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "791" }
+env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "789" }
 
 # 前端按 source 子系统拆开的窄切片：Parser / Lexer / Ast / Cst 等走 syntax；
 # Packages（含 manifest / TOML / macro）走 load。
@@ -479,14 +485,14 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "375" }
+env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "373" }
 
 [checks.vuna-tests-frontend-load]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "89" }
+env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "87" }
 
 # compiler-core 是全仓最大的单片（956 case，runner 上约 250 s）。按耗时均分成两片
 # 并行：`--shard` 是划分不是采样，覆盖不变，单片墙钟减半。下限由
@@ -496,14 +502,14 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/2", VUNA_TEST_MIN_CASES = "430" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/2", VUNA_TEST_MIN_CASES = "428" }
 
 [checks.vuna-tests-core-1]
 script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/2", VUNA_TEST_MIN_CASES = "430" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/2", VUNA_TEST_MIN_CASES = "428" }
 
 [checks.vuna-tests-ir]
 script = "vuna-tests.sh"
@@ -517,7 +523,7 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "691" }
+env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "689" }
 
 [checks.vuna-tests-runtime]
 script = "vuna-tests.sh"
@@ -538,7 +544,7 @@ script = "vuna-tests.sh"
 tier = "area"
 groups = ["slices"]
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "93" }
+env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "92" }
 
 # ---------------------------------------------------------------- suite（PR smoke）
 
@@ -676,17 +682,17 @@ env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "7/8", VUNA_TEST_MIN_CASES = 
 
 # ---------------------------------------------------------------- 增长率 / 基线
 
-[checks.vuna-compiler-growth]
+[checks.vunac-growth]
 script = "compiler-growth.sh"
 groups = ["deep"]
 needs = ["vuna", "exec-path"]
 
-[checks.vuna-compiler-growth-ctor]
+[checks.vunac-growth-ctor]
 script = "compiler-growth-ctor.sh"
 groups = ["deep"]
 needs = ["vuna", "exec-path"]
 
-[checks.vuna-compiler-growth-incremental]
+[checks.vunac-growth-incremental]
 script = "compiler-growth-pkg.sh"
 groups = ["deep"]
 needs = ["vuna", "exec-path"]
@@ -769,13 +775,13 @@ needs = ["vuna", "exec-path"]
 [slices.frontend]
 areas = ["compiler-frontend"]
 tiers = ["fast", "integration"]
-unitTests = ["packages/compiler"]
+unitTests = ["packages/vunac"]
 smokeArea = "compiler-frontend"
 
 [slices.core]
 areas = ["compiler-core"]
 tiers = ["fast", "integration"]
-unitTests = ["packages/compiler"]
+unitTests = ["packages/vunac"]
 smokeArea = "compiler-core"
 
 [slices.ir]

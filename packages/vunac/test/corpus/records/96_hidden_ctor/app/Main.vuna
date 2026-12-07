@@ -1,0 +1,9 @@
+import Base
+import Vuna.Point
+
+sum : Point -> Int
+sum p = case p of
+  Vuna.Point.Point { x = a, y = b } => a + b
+
+main : Int
+main = sum (Vuna.Point.mk 1 2)

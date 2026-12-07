@@ -9,12 +9,12 @@
 name = "vuna-test"
 
 [dependencies]
-vuna-core = "../core"
+core = "../core"
 vuna-base = "../base"
 
 [app-dependencies]
-vuna-compiler = "../compiler"
-vuna-compiler-base = "../compiler-base"
+vunac = "../vunac"
+vunac-base = "../compiler-base"
 vuna-toolkit = "../toolkit"
 vuna-plugin-kit = "../plugin-kit"
 vuna-obs = "../obs"

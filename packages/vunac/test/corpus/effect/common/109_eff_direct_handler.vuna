@@ -1,0 +1,56 @@
+import Base
+-- native direct 效应的最小 handler 用例：
+--   * 内层 handler 的 comp 里 perform 外层 handler 管理的效果（跨帧 resume）；
+--   * 同一个帧顺序处理多次 perform（one-shot 位必须复位）；
+--   * 循环里重复安装 / 拆除 handler。
+import Base.Effect.Core as Eff
+import Base.Data.Nat as Nat
+
+data AOp : Type -> Type where
+  A : Int -> AOp Int
+
+data BOp : Type -> Type where
+  B : Int -> BOp Int
+
+inner : Eff [BOp, AOp] Int
+inner =
+  do
+    _ <- perform (B 1)
+    a <- perform (A 2)
+    b <- perform (B 3)
+    pure (a + b)
+
+composed : Eff [AOp] Int
+composed =
+  handle inner {
+    B v k -> k (v * 10)
+  }
+
+once : Eff [] Int
+once =
+  handle (perform (A 7)) {
+    A v k -> k (v + 1)
+  }
+
+loop : Nat -> Eff [] Int
+loop n =
+  case n of
+    Zero => pure 0
+    Succ m =>
+      do
+        x <- once
+        y <- loop m
+        pure (x + y)
+
+main : Int
+main =
+  runPure (
+      handle (
+        do
+          x <- composed
+          rest <- loop (natFromInt 100)
+          pure (x + rest)
+      ) {
+        A v k -> k (v + 100)
+      }
+    )

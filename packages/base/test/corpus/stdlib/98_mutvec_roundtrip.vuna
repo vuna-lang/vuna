@@ -1,3 +1,4 @@
+import Base
 -- stdlib：MutVec / MutArray 直接以元素数组为存储；new 单次拷贝，toVec / toArray 冻结成快照。
 import Base.Container.Array as Array
 import Base.Container.MutArray as MutArray

@@ -4,7 +4,7 @@
 -- `Named "config" (ReaderOp Int) :: r`。
 module Base.Effect.Reader where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Class.Monad
 

@@ -1,0 +1,2 @@
+-- `Core` 恒注入，但 `Base` 不再自动注入：`length` 不可见。
+main = length [1]

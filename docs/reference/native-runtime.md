@@ -175,7 +175,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   复用空闲块时会带着上一任租户的机器字；保守扫描会把这些字当指针，沿着已经死掉的旧
   对象继续标记。所以**分配点**（`genAlloc`）在拿到对象后立刻把这些槽清 0；bump 出来的
   内存是 `mmap` 零页，本来就不必清，复用空闲块时必须清。
-  `check packages/compiler` 实测：不清时末次 full 后 live 3.2 GB / RSS 4.9 GB，
+  `check packages/vunac` 实测：不清时末次 full 后 live 3.2 GB / RSS 4.9 GB，
   清零后 live 226 MB / RSS 1.14 GB。
   专用叶子的前提检查（段界 / GC 阈值 / 多线程 / stress / 预算）任一失败就跳
   `alloc_fast`，语义与慢路径一致；代码只发射一次，分配点只留一条 `call`，所以 `.s`
@@ -242,7 +242,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   - 阈值：回收后统一取 `max(GC_MIN, live, 栈跨度)`（`live` 含老代；栈跨度 =
     `rt_stack_top - rsp`，是孤岛扫栈成本的上界，深递归按它摊还）。清扫成本是
     O(已映射段) 而不是 O(live)，所以阈值不能小于 live：那会让每次回收只前进很少的分配量。
-    取 `live/8` 时代 `check packages/compiler` 有 2366 次回收、24.9 s；取 `live` 后 1330 次、
+    取 `live/8` 时代 `check packages/vunac` 有 2366 次回收、24.9 s；取 `live` 后 1330 次、
     8.0 s。非移动、不压缩。
 - **写屏障与卡片**：年轻代回收不扫老代，所以「老代对象字段指向年轻代对象」的引用必须
   单独记录。`rt_write_barrier`（`rdi` = 被写对象）在老代对象被写时，找到它所在的段、
@@ -300,13 +300,13 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 可以重号，改动一个模块不会让其它模块的标签重编号。跨文件引用的函数/数据标签一律
 `.globl`。
 
-依赖方向：IR 是独立包 `vuna-ir`（`Native.*` 跨包 import 它），`packages/compiler/vuna.toml` 的 `[layers]` 不再约束 Native：`Target.Native.*` 不得 import
+依赖方向：IR 是独立包 `vuna-ir`（`Native.*` 跨包 import 它），`packages/vunac/vuna.toml` 的 `[layers]` 不再约束 Native：`Target.Native.*` 不得 import
 `Core` / `Elab` / `Intrinsics` / `Target.Wasm` / `Target.Ocaml`。`checks.ir-boundary` 保留形状与正向断言
 （`Native.Module` 必须 import `Ir`）。
 
 ## 3. 验证
 
-- `packages/compiler/test/steps/105*_native_*.steps`（`steps_native`，e2e）：按主题拆成六个 case——
+- `packages/vunac/test/steps/105*_native_*.steps`（`steps_native`，e2e）：按主题拆成六个 case——
   `105a_native_shape`（产物形状 / label / 确定性 / trap 文本 / arena / 栈传参）、
   `105b_native_effects`（动作入口 / 宿主 handler / 续延 / abort / `--no-compile`）、
   `105c1a`–`105c3b_native_host`（宿主效应 / 进程边界 / 资源限制）、`105d_native_gc`（GC / 大块 / 卡片表）、
@@ -331,7 +331,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   死存储被删；GC 一侧由 9y / 9z（`GC_STRESS`）与 `gc_low_live` / `gc_array_churn`
   的 RSS 读数兜住。
 - 共享语义（算术 / 字符串 / data / record / List 桥接 / 闭包 / 高阶 API）由
-  suite 的 `pure-cross` 分类（`packages/compiler/test/corpus/pure_cross/`）对拍三端，OCaml 是语义 oracle。
+  suite 的 `pure-cross` 分类（`packages/vunac/test/corpus/pure_cross/`）对拍三端，OCaml 是语义 oracle。
 - 指令选择与窥孔：`packages/target-native/test/Typed/Select.vuna` 锁序列形状与边界
   （63-bit wrap、Nat 饱和、`cmov`、立即数折叠的保留条件、常数除法的展开判据与
   `IrIf` 的反向条件）；`RuntimeTable` 锁内联计划与
@@ -365,7 +365,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   futex 唤醒），Thread 对象的 state 只用于认领清理权；detach 的线程退出时把栈与 scratch
   压进固定缓存自行回收，join 也在清理时压回缓存。缓存与线程表同容量，`cache + live ≤
   4096`，正常路径不溢出。detach 后 join 与并发 join 显式 trap（栈可能已被复用）。
-- **自举运行**：`vuna pack packages/compiler --target native` 产出可链接的 `bin/vuna-compiler`
+- **自举运行**：`vuna pack packages/vunac --target native` 产出可链接的 `bin/vunac`
   （`version` / 帮助可用）；成员包 `childSpawn` 按 argv 边界逐项传参（105 的 9u5），GC 逐帧
   保守扫根，入口自带栈（105 的 9u7）：深递归不再依赖 `ulimit -s`，40 万层非尾递归由 9u7 锁定。
   整仓 `check .` 的成本与 selfhost / parity / corpus 读数见 [native-selfhost.md](native-selfhost.md)：
@@ -455,5 +455,5 @@ native 后端在独立包 `packages/target-native`（二进制 `vuna-target-nati
 vuna-target-native --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 ```
 
-`--diag` 回传 `NativeErr` 诊断（`Vuna.Compiler.Base.Diagnostic.Codec`），`--files` 回传产物清单
+`--diag` 回传 `NativeErr` 诊断（`Vunac.Base.Diagnostic.Codec`），`--files` 回传产物清单
 （编译器据此生成链接脚本）；链接仍由 CLI 调 `cc` 完成。协议细节见 [cli.md](cli.md)「后端插件协议」。

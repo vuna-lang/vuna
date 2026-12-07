@@ -1,3 +1,4 @@
+import Base
 -- stdlib：长度索引 Fin —— Vec.get 用 Fin 做全安全索引，Fin 提供 finToNat / finWeaken / finLast / finFromNat。
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe

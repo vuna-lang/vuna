@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Runtime where
 
+import Base
 -- native 运行时函数（汇编模板）+ IR 符号映射。
 --
 -- 运行时按 `Ir.Runtime` 契约的符号名实现；白名单之外的符号由 `Native.Module` 拒绝

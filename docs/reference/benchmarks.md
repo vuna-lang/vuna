@@ -104,7 +104,7 @@ native 列已包含 #788 的 GC 修复）：
 算法 / 浮点 / 逐字节文本 / Nat 与位运算 / 尾调用与分支链 / GC / 线程与同步。新增场景按机制归入 `bench/programs/t<N>/`，
 清单见 [`bench/programs/TIERS.md`](../../bench/programs/TIERS.md)。
 
-关键设计决策与改动（`packages/target-ocaml/lib/Vuna/Target/Ocaml/Term.vuna`、`Base.Intrinsics` / `Elab.Prelude` / `Target.Ocaml.Decl` 与
+关键设计决策与改动（`packages/target-ocaml/lib/Vuna/Target/Ocaml/Term.vuna`、`Vunac.Base.Intrinsics` / `Elab.BuiltinEnv` / `Target.Ocaml.Decl` 与
 `packages/base/`）：
 
 1. **codegen / 运行时改进**：

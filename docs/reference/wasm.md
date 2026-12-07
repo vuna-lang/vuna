@@ -8,7 +8,7 @@
 > WASI preview1 宿主层（fs / env / args / clock），能力上限是浏览器 WASI 可提供的子集。
 > 后端没有实现的运行时符号在 IR 校验阶段拒绝（`CG_RuntimeSymbolUnsupported`）；其余
 > 未实现的宿主操作在运行期显式失败（不伪造结果）；符号表外的原语（extern 等）在引用点拒绝。实现入口：`Vuna.Target.Wasm.{Model,Instr,Types,Runtime,Module,Render}`，
-> 插件入口 `Vuna.Target.Wasm.Plugin.runPlugin`；编译器侧驱动是 `Vuna.Compiler.Driver.Target`。
+> 插件入口 `Vuna.Target.Wasm.Plugin.runPlugin`；编译器侧驱动是 `Vunac.Driver.Target`。
 
 ## 1. 产物与工具链
 
@@ -181,7 +181,7 @@ binder 全量拷进 `$env` 数组（与 native 同策略），闭包应用经 `$
 | extern / FFI | 拒绝 | `IrExternDef` 在生成期报 `WasmUnsupported` |
 
 - 入口：`main` 必须是零参值；`main : Eff r a` 支持——入口按 `irEntryHandlersOf`
-  预装 base 内建效应的 `run*Host`（清单见 `Vuna.Compiler.Base.Intrinsics.builtinEffects`），
+  预装 base 内建效应的 `run*Host`（清单见 `Vunac.Base.Intrinsics.builtinEffects`），
   再用 `runMain` 执行后展示。入口 show 接受 `@ir@showInt` / `@ir@showNat` /
   `@ir@showBool` / `@ir@showStr` / `@ir@showFloat`（Float 走
   `Base.Data.Float.floatRender`）；其它自定义 Show 在生成期拒绝。`--no-print` 不打印，仍求值。
@@ -274,7 +274,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
 ## 6. 实现约束
 
 - `Wasm` 子模块只 import `Base.*`、`Vuna.Ir.*`、`Wasm.*`（IR 是独立包 `vuna-ir`；
-  `packages/compiler/vuna.toml` 的 `[layers]` 不再约束 Wasm）；驱动只经
+  `packages/vunac/vuna.toml` 的 `[layers]` 不再约束 Wasm）；驱动只经
   `Driver.Dt.Check.dtCheckTargetParts` + `Lowering.Program.lowerProgramOf`，不 import
   Core/Elab/Intrinsics（`checks.ir-boundary` 只留形状与正向断言）。
 - `Module.build` 是纯函数；写文件与命令行解析在 `Target.Wasm.Plugin`（插件进程内），
@@ -287,7 +287,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
   （`resumeArm` 只把作用域回到条件后的基线）。`gsNextLam` 与函数表单调累加，
   `mergeArmState` 按名字取并集。若两臂都从条件后的状态起步，两臂各自的 lambda 会拿到
   同一个 `$lamN`，后一臂的闭包函数在按名去重时被丢掉，else 臂的 `ref.func` 便指向 then
-  臂的函数体。回归夹具：`packages/compiler/test/corpus/pure_cross/49_if_branch_closures.vuna`
+  臂的函数体。回归夹具：`packages/vunac/test/corpus/pure_cross/49_if_branch_closures.vuna`
   （期望 `11110`），由 suite 的 `pure-cross` 分类对拍三端。
 - 闭包函数先插到 `gsFuncs` 头部、装配时 reverse；elem 名字同样 reverse 后追加固定的
   `$rt_effThunk` / `$rt_effResumeClo`。`$lam<n>` 只由生成顺序决定且不复用，所以生成顺序
@@ -295,7 +295,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
 
 ## 7. 验证
 
-- `packages/compiler/test/steps/106_wasm_backend.steps`（`steps_native`，e2e）：
+- `packages/vunac/test/steps/106_wasm_backend.steps`（`steps_native`，e2e）：
   wasm 机制——WAT 产物形状、顶层函数 `$f_<name>`、闭包函数进 `(elem declare func ...)`、
   WAT 确定性 + 每行 ≤100 列、除零 / 数组越界 / `assert` / `prim_fail` / `todo` 的错误
   文本、`--no-compile`、拒绝面、`--target` 取值校验；另有 2000 次 perform（引擎默认栈）
@@ -305,7 +305,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
   symlink/sleep 运行期 trap、mtime 得 `Nothing`、cwd 恒 `/`、stdin 能力告警。
 - 共享语义（含 handler / 续延 / abort / 嵌套 / 宿主 console / 高阶 API）由
   suite 的 `pure-cross` 分类对拍三端（OCaml 是语义 oracle）；
-  新增共享能力先加 `packages/compiler/test/corpus/pure_cross/` 夹具，再实现两个后端。生成器的两臂顺序约束由
+  新增共享能力先加 `packages/vunac/test/corpus/pure_cross/` 夹具，再实现两个后端。生成器的两臂顺序约束由
   `49_if_branch_closures.vuna` 锁住（见 §6）。
 - 引擎支持矩阵由 `114_wasm_engine_probe.steps` 锁住：纯程序、内建宿主效应、用户 handler
   与作用域 handler 的产物都在默认配置下可编译运行（§8.5）；开启 V8 实验特性后的读数
@@ -319,7 +319,7 @@ stdout/stderr 大输出不受线性内存大小限制）；读按 `filestat` 的
   [testing-checks.md](testing-checks.md)「Nix checks 清单」）。
 - wasm **不自举**：没有 wasm 版编译器产物、没有 wasm seed，也不跑 `backend-check`。
   `--target wasm` 只作为产品产物与三端语义对拍的目标；自举 conformance 只覆盖
-  `vuna-native-compiler`（见 [testing-checks.md](testing-checks.md)「后端自举 conformance」）。
+  `vunac-native`（见 [testing-checks.md](testing-checks.md)「后端自举 conformance」）。
 
 ## 8. 后端契约与边界
 
@@ -433,7 +433,7 @@ WASI preview1，宿主侧逐函数实现。下表的「允许」指浏览器平�
 `UN_TargetEffectUnavailable`，`--deny-warnings` 提升为失败（不留产物）。产物本身仍然
 生成——**声明了不可用效应但从不执行**的程序可以正常跑；执行到对应叶子时以
 `vuna: runtime error: wasm host operation is not implemented` 退出（exit 2），不返回
-伪造结果。能力表在 `Vuna.Compiler.Base.Capabilities`，粒度是效应家族；逐操作缺口以
+伪造结果。能力表在 `Vunac.Base.Capabilities`，粒度是效应家族；逐操作缺口以
 §8.1–§8.3 为准。
 
 宿主 scratch 的边界：路径复制按目标区容量（`wasiPath1` 4096 字节 / `wasiPath2` 至

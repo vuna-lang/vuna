@@ -10,8 +10,9 @@
 --   * 耗时基线里的 id 仍在 discovery 里（stale cost id 会失败）。
 module Test.App.Features where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Toml
+import Base
+import Vunac.Base.Check
+import Vunac.Frontend.Toml
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
@@ -137,7 +138,7 @@ ledgerProblems ledger ids =
     auxStale = staleAux ids ledger.ledgerAux
   in append unclaimed (append stale auxStale)
 
--- | 内部：`List (List a)` 拍平（不依赖 Prelude 的 concatMap 导出面）。
+-- | 内部：`List (List a)` 拍平（不依赖 `Base` 的 concatMap 导出面）。
 concatMapList : (a -> List b) -> List a -> List b
 concatMapList _ [] = []
 concatMapList f (x :: rest) = append (f x) (concatMapList f rest)

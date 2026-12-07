@@ -5,7 +5,7 @@
 -- [Base.Container.Array] 里实现。
 module Base.Container.ArrayCore where
 
-import Vuna.Core
+import Core
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Class.Eq

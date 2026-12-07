@@ -21,7 +21,7 @@ out=${1:?usage: native-codegen-budget.sh OUT}
 
 RATIO_MILLI=${VUNA_CODEGEN_BUDGET_RATIO:-3000}
 LIMIT=${VUNA_CODEGEN_BUDGET_TIMEOUT:-300}
-PKG=${VUNA_CODEGEN_BUDGET_PKG:-packages/compiler}
+PKG=${VUNA_CODEGEN_BUDGET_PKG:-packages/vunac}
 
 mkdir -p "$out"
 work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-native-budget.XXXXXX")

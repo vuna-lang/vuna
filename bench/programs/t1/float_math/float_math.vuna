@@ -1,3 +1,4 @@
+import Base
 -- 浮点：sqrt / abs / 除法 / 比较 / 转换与 Float 算术的紧循环（堆上装箱 Float）。
 -- 手写 OCaml 对照见 float_math.ml（同算法）。
 loop : Float -> Int -> Float

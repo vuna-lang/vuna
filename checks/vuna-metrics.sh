@@ -1,8 +1,8 @@
 #!/bin/sh
-# checks.vuna-metrics：固定夹具 packages/compiler/test/corpus/codegen 的 codegen 产物对
+# checks.vuna-metrics：固定夹具 packages/vunac/test/corpus/codegen 的 codegen 产物对
 # checks/data/codegen.baseline 的精确基线。
 #
-# 输入固定，所以任何指标漂移都是 codegen 输出变化；剔除 base/Prelude/runtime，
+# 输入固定，所以任何指标漂移都是 codegen 输出变化；剔除 base/Core/runtime，
 # 避免库/运行时增长重新引入「移动靶」（种子尺寸不设门槛，只由 bench 报告）。
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNA 由 Nix 注入。
@@ -11,7 +11,7 @@ set -eu
 OUT=${1:?usage: vuna-metrics.sh OUT}
 : "${VUNA:?VUNA 未设置}"
 
-FIXTURE=packages/compiler/test/corpus/codegen
+FIXTURE=packages/vunac/test/corpus/codegen
 
 "$VUNA" pack --no-compile --out "$OUT/fixture" "$FIXTURE"
 
@@ -22,7 +22,7 @@ find "$OUT/fixture" -path "$OUT/fixture/.vuna-build" -prune -o -type f -name '*.
 while IFS= read -r f; do
   rel=${f#"$OUT/fixture/"}
   case "$rel" in
-    Base/*|Prelude.ml|Vuna_runtime.ml|Vuna_deflocs.ml) continue ;;
+    Base/*|Core.ml|Vuna_runtime.ml|Vuna_deflocs.ml) continue ;;
   esac
   mkdir -p "$OUT/measure/$(dirname "$rel")"
   cp "$f" "$OUT/measure/$rel"

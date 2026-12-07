@@ -1,0 +1,24 @@
+import Base
+-- native direct 效应的长跑回归：尾递归里 20000 次顺序 perform + resume。
+-- 没有 bind 融合时，loop 的续延会一层层压在 comp fiber 栈上（512 KiB 不够）；
+-- P3c-3 的 direct fusion 把续延消掉后是常数栈。
+import Base.Effect.Core as Eff
+import Base.Data.Nat as Nat
+
+data TickOp : Type -> Type where
+  Tick : Int -> TickOp Int
+
+loop : Nat -> Int -> Eff [TickOp] Int
+loop 0 acc = pure acc
+loop (Succ m) acc =
+  do
+    x <- perform (Tick 1)
+    loop m (acc + x)
+
+main : Int
+main =
+  runPure (
+      handle (loop (natFromInt 20000) 0) {
+        Tick n k -> k n
+      }
+    )

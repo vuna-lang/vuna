@@ -1,0 +1,29 @@
+import Base
+-- 全局定义与标准库实例头的 tele 变量同名：`instance Applicative f =>
+-- Traversable Maybe f` 里的 `f` 是实例的局部 binder，不能被本模块的类型层
+-- 全局 `f` / `g` 抢解析，诊断也不能落到 Maybe.vuna 这个库文件上。
+-- 覆盖点：类型层全局（签名是 Pi 链 → 宇宙）与实例 tele 变量同名。
+data Tree : Type where
+  Leaf : Tree
+  Node : Tree -> Tree -> Tree
+
+f : Tree -> Type
+f Leaf = Int
+f (Node l r) = Tree
+
+g : Type -> Type
+g a = Maybe a
+
+size : Tree -> Int
+size Leaf = 1
+size (Node l r) = 1 + size l + size r
+
+leafKind : f Leaf -> Int
+leafKind n = n
+
+wrapped : g Tree -> Int
+wrapped Nothing = 0
+wrapped (Just t) = size t
+
+main : Int
+main = leafKind 1 + wrapped (Just (Node Leaf Leaf))

@@ -50,7 +50,7 @@
 | 块注释 | `{- ... -}`，可嵌套 | `Frontend.Lexer` |
 | 标识符 | `[A-Za-z_][A-Za-z0-9_']*`，允许尾随 `'` | `Frontend.Lexer` |
 | 点号名 | 词法只产出独立的 `.` token；parser 把 `TIdent (. TIdent)*` 合并成一个点号名（`p.x`、`A.B.c`，段间允许空白 / 换行）。Loader 是唯一把点号名解释成模块限定名 / 字段访问的地方；`.` 后不是标识符时仍是独立符号（限定运算符 `A.+` 不可达） | `Frontend.Lexer`、`Frontend.Parser.expectDottedIdent`、`Loader.Resolve` |
-| 内部名 | `@vuna@...`：parser / Loader 合成的标记（`Frontend.Reserved.classify` 的分类域）；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `vuna-compiler-base` / `vuna-compiler` / `vuna-obs`），这些包的源码可显式引用，其它包只放行 `isParserSurface` 认出的 parser 产物，其余被 `Loader.Resolve` 拒绝（伪造 `lib/Base/X.vuna` 不算）。`#...` 是编译器合成名，源码写不出（`#` 不是标识符字符） | `Frontend.Reserved`、`Frontend.Name`、`Frontend.Lexer`、`Loader.Resolve` |
+| 内部名 | `@vuna@...`：parser / Loader 合成的标记（`Frontend.Reserved.classify` 的分类域）；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `vunac-base` / `vunac` / `vuna-obs`），这些包的源码可显式引用，其它包只放行 `isParserSurface` 认出的 parser 产物，其余被 `Loader.Resolve` 拒绝（伪造 `lib/Base/X.vuna` 不算）。`#...` 是编译器合成名，源码写不出（`#` 不是标识符字符） | `Frontend.Reserved`、`Frontend.Name`、`Frontend.Lexer`、`Loader.Resolve` |
 | 整数 | 纯十进制，上限 63-bit | `Frontend.Lexer` |
 | 浮点 | 只有 `digits.digits`；无指数、无 `1.`、无前导 `.` | `Frontend.Lexer`、[floats.md](floats.md) |
 | 负号 | 不是字面量的一部分：`-1` 由 parser 折成负字面量，`-e` 展开成 `negate e` | `Frontend.Parser` |
@@ -236,7 +236,7 @@
 
 另外两条硬约束：
 
-- `packages/compiler` 的前端**在 seed 闭包里**：改 Parser/Ast 会让 seed 落后于源码
+- `packages/vunac` 的前端**在 seed 闭包里**：改 Parser/Ast 会让 seed 落后于源码
   （rotation 时机见 [bootstrap.md](bootstrap.md)），且新 seed 必须满足 stage1 == stage2；
   「只是语法」不等于「不进 TCB」。
 - `packages/cli` 的 Fmt / Index / Lint / Lsp / Sig 不进 seed，但必须同轮更新，否则工具与编译器漂移。

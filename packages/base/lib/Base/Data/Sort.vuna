@@ -4,7 +4,7 @@
 -- 稳定性：归并相等时取左侧（`le x y` 成立），插入排序只在 `le y x` 成立时前插。
 module Base.Data.Sort where
 
-import Vuna.Core
+import Core
 import Base.Data.List
 import Base.Data.Bool
 import Base.Data.Int

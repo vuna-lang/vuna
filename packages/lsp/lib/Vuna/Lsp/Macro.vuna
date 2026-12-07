@@ -1,24 +1,25 @@
 -- | 宏调用的 LSP 视图：hover 展开结果与 definition 的「内建宏无源码定义」判定。
 --
 -- 宏调用在树上是 `CstMacroKind` 节点（载荷 `SemMacro name arity`），AST 里是保留名标记；
--- `Vuna.Compiler.Frontend.MacroMap.macroCallsOf` 给出调用表，`Loader.Expand.expandCallExpr`
+-- `Vunac.Frontend.MacroMap.macroCallsOf` 给出调用表，`Loader.Expand.expandCallExpr`
 -- 按调用点 span 展开单个调用。这里只做 parse 级查询，不跑精化；展开结果直接取编译器已经
 -- 使用的展开函数，不另写一份宏模板。
 module Vuna.Lsp.Macro where
 
+import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.AstWalk as AstWalk
-import Vuna.Compiler.Frontend.Cst
-import Vuna.Compiler.Frontend.MacroMap
-import Vuna.Compiler.Frontend.Parser
-import Vuna.Compiler.Loader.Expand
-import Vuna.Compiler.Loader.Fixity
-import Vuna.Compiler.Loader.Macro
-import Vuna.Compiler.Loader.Modules
-import Vuna.Compiler.Loader.Resolve
+import Vunac.Base.Check
+import Vunac.Frontend.Ast
+import Vunac.Frontend.AstWalk as AstWalk
+import Vunac.Frontend.Cst
+import Vunac.Frontend.MacroMap
+import Vunac.Frontend.Parser
+import Vunac.Loader.Expand
+import Vunac.Loader.Fixity
+import Vunac.Loader.Macro
+import Vunac.Loader.Modules
+import Vunac.Loader.Resolve
 import Vuna.Fmt.Comment as FmtComment
 import Vuna.Fmt.Doc as FmtDoc
 import Vuna.Fmt.Expr as FmtExpr

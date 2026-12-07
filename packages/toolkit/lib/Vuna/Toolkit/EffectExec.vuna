@@ -4,13 +4,14 @@
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
 module Vuna.Toolkit.EffectExec where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.Walk
-import Vuna.Compiler.Base.Store
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.NativeBuild
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Loader.CompilerId
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Walk
+import Vunac.Base.Store
+import Vunac.Driver.Compile
+import Vunac.Driver.NativeBuild
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.CompilerId
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

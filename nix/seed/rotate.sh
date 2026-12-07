@@ -4,10 +4,10 @@
 # 前提：当前 seed 能编译当前源码（checks 门禁通过）。
 # 用法: sh nix/seed/rotate.sh [COMPILER]
 #   COMPILER  当前 stage 1 编译器（`pack --no-compile` 兼容），
-#             默认 ./result-compiler/bin/vuna-compiler
-#             （`nix build .#vuna-ocaml-compiler --out-link result-compiler` 的产物）
+#             默认 ./result-compiler/bin/vunac
+#             （`nix build .#vunac-ocaml --out-link result-compiler` 的产物）
 #
-# seed 只覆盖编译器入口闭包（packages/compiler/app/Main.vuna 的 import 闭包，
+# seed 只覆盖编译器入口闭包（packages/vunac/app/Main.vuna 的 import 闭包，
 # 含它依赖的 packages/ir 与 packages/compiler-base 模块），
 # 工具链（fmt/lint/repl/doc/test）不在种子里。
 #
@@ -20,7 +20,7 @@ cd "$(dirname "$0")/../.."
 
 # 用法里写的是位置参数；漏赋值会让 `VUNA` 在 set -u 下报 unbound。
 # 优先级：位置参数 > 环境变量 > 默认产品 CLI。
-VUNA=${1:-${VUNA:-./result-compiler/bin/vuna-compiler}}
+VUNA=${1:-${VUNA:-./result-compiler/bin/vunac}}
 # seed rotation 必须让两遍生成走**完全相同的路径**：用各自全新的包状态目录（VUNA_PKG_STATE 指向
 # 本次 rotation 的临时根），第一遍由产品 CLI 生成，第二遍由新 seed 生成。共享缓存会让
 # runtime 位置表路径归一不同，触发 fixed point 假失败。
@@ -28,7 +28,7 @@ export VUNA_ELAB_FULL=1
 # 同一原因：接口影子写完后这个 store 不会再被读，接口计算与落盘是纯开销。
 export VUNA_IFACE_WRITE=0
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/vuna-seed-rotate.XXXXXX") || exit 1
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/vunac-seed-rotate.XXXXXX") || exit 1
 # 分级替换用的临时名：复制到 seed-ocaml.new.$$ 后再 rename，失败时用 seed-ocaml.old.$$ 回滚。
 # trap 兜底：若在「旧 seed 已移走、新 seed 尚未就位」的窗口里被信号打断，先把 old
 # 移回 seed-ocaml/，再清理临时路径，避免信任锚点缺失。
@@ -42,11 +42,11 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# 从仓库根以包目录 "packages/compiler" 生成，保证嵌入的文件路径与提交后的 seed-ocaml/ 一致。
+# 从仓库根以包目录 "packages/vunac" 生成，保证嵌入的文件路径与提交后的 seed-ocaml/ 一致。
 # 包级输出只有 split 一种模型；`--out` 只 codegen、不链接。
 # 两遍各自全新的包状态目录：即使 devShell 默认了共享 VUNA_PKG_STATE，rotation 也不受影响。
 export VUNA_PKG_STATE="$tmp/store-a"
-"$VUNA" pack --no-compile --out "$tmp/seed" packages/compiler
+"$VUNA" pack --no-compile --out "$tmp/seed" packages/vunac
 
 # 种子必须只含 compiler 闭包：工具模块与旧 dynamic codegen 一旦出现都算错误。
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
@@ -54,9 +54,9 @@ sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
 # 用生成的种子构建（在副本里构建，避免 .cmi/.cmx 污染待比较的文件集），
 # 并验证它能逐字节重生成同一文件集（fixed point）。
 cp -r "$tmp/seed" "$tmp/build-seed"
-sh "$tmp/build-seed/build.sh" "$tmp/vuna-seed"
+sh "$tmp/build-seed/build.sh" "$tmp/vunac-seed"
 export VUNA_PKG_STATE="$tmp/store-b"
-"$tmp/vuna-seed" pack --no-compile --out "$tmp/regen" packages/compiler
+"$tmp/vunac-seed" pack --no-compile --out "$tmp/regen" packages/vunac
 if ! diff -r "$tmp/seed" "$tmp/regen" >/dev/null 2>&1; then
   echo "seed-rotate: 错误：种子重生成的文件集与生成结果不一致" >&2
   diff -r "$tmp/seed" "$tmp/regen" | head -20 >&2
@@ -66,9 +66,9 @@ fi
 # 计算 rotation 元数据（审计用；CI 不因 seed 落后于源码而失败）。
 # 在替换 seed-ocaml/ 之前完成：任何计算失败都不会动信任锚点。
 # 源码指纹 = 种子闭包源码（compiler/ + ir/ + compiler-base/ + target-ocaml/ + base/）按路径排序后的内容哈希链。
-source_files=$(find packages/compiler packages/ir packages/compiler-base packages/target-ocaml packages/base -type f -name '*.vuna' | wc -l | tr -d ' ')
+source_files=$(find packages/vunac packages/ir packages/compiler-base packages/target-ocaml packages/base -type f -name '*.vuna' | wc -l | tr -d ' ')
 source_digest=$(
-  find packages/compiler packages/ir packages/compiler-base packages/target-ocaml packages/base -type f -name '*.vuna' -print |
+  find packages/vunac packages/ir packages/compiler-base packages/target-ocaml packages/base -type f -name '*.vuna' -print |
     LC_ALL=C sort |
     while IFS= read -r f; do sha256sum "$f"; done |
     sha256sum | cut -d' ' -f1

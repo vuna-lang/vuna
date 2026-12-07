@@ -1,0 +1,44 @@
+import Base
+-- native direct 效应的 abort cleanup：bracket 的 use 先 perform 再 abort，
+-- release 里的计数器必须恰好加一次（handler 丢弃 comp 续延时执行 cleanup）。
+import Base.Effect.Core as Eff
+import Base.Effect.MutOp
+import Base.Container.MutRef as MutRef
+import Base.Data.Nat as Nat
+import Base.Class.Monad
+import Base.Class.Num
+
+data POp : Type -> Type where
+  P : POp Int
+  Stop : POp Int
+
+bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Eff r Int
+bump counter =
+  do
+    v <- MutRef.read counter
+    MutRef.write counter (v + 1)
+    pure 0
+
+main : Int
+main =
+  MutRef.withMutRefPure 0 (
+      \counter =>
+        do
+          ans <-
+            handle (
+              do
+                _ <-
+                  bracket (pure 0) (\_ => bump counter) (
+                      \_ =>
+                        do
+                          _ <- perform P
+                          perform Stop
+                    )
+                pure 0
+            ) {
+              P k -> k 1
+              Stop k -> 42
+            }
+          n <- MutRef.read counter
+          pure (ans * 100 + n)
+    )

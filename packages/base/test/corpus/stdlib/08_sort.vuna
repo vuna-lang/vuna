@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Base.Data.Sort 的稳定排序与降序排序。
 import Base.Data.Sort as Sort
 import Base.Data.List as List

@@ -1,3 +1,4 @@
+import Base
 -- stdlib：HashMap 去重式 insert 与 remove（计数、成员、toList 长度）；HashSet 同步获得 O(1) size 与 remove。
 import Base.Container.HashMap as HashMap
 import Base.Container.HashSet as HashSet

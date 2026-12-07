@@ -1,6 +1,6 @@
 module Base.Class.Show where
 
-import Vuna.Core
+import Core
 
 export class DebugShow a(..) where
   debugShow : a -> String

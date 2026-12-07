@@ -4,13 +4,14 @@
 -- devShell 提供；本模块只做参数校验、环境能力检查与并行调度，不复制脚本逻辑。
 module Vuna.Dev.Checks.Cli where
 
+import Base
 import Vuna.Toolchain.Commands
 import Vuna.Dev.Commands as DevSpec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
 import Vuna.Dev.Checks.Catalog
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Base.Thread.Par as Par
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

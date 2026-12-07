@@ -4,6 +4,7 @@
 -- 同一套类型：帮助渲染、flag 校验、describe 协议都从它派生，命令元数据因此只有一种表示。
 module Vuna.Plugin.Command where
 
+import Base
 import Base.Data.List as List
 import Base.Data.String as String
 

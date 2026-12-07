@@ -1,8 +1,0 @@
-# 关闭隐式 Prelude：do 的 bind 名只能来自本包给出的声明（锁 `Resolve.doBindNameCandidates`
-# 的 `>>=` → `bind` 回落，`bind` 拼写在这里必须命中）。
-[package]
-name = "fix-118-do-bind-fallback-bind"
-implicit-prelude = false
-
-[dependencies]
-vuna-base = "../../../../../../packages/base"

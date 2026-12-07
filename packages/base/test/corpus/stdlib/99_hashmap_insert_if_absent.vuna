@@ -1,3 +1,4 @@
+import Base
 -- stdlib：insertIfAbsent。键已存在时保留原值、size 不变（小表 / HAMT / AVL 三条路径）；
 -- 缺失才插入。HashSet / TreeSet 的重复插入因此是恒等（不复制路径）。
 -- 用到 HAMT / AVL 的表示，核心求值不构造它，只 check + compile + run。

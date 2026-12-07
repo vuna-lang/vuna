@@ -4,13 +4,14 @@
 -- 服务端目标只有 `ocaml` / `native`，都由编译器本身完成。
 module Vuna.WebPlugin.Plugin where
 
+import Base
 import Vuna.WebCli.Cli
 import Vuna.WebPlugin.Spec
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Help
 import Vuna.Plugin.Suggest
-import Vuna.Compiler.Base.Version as Version
+import Vunac.Base.Version as Version
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Clock as EffClock

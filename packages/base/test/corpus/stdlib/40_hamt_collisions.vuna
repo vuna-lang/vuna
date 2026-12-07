@@ -1,3 +1,4 @@
+import Base
 -- stdlib：HAMT 同哈希碰撞桶（常量哈希键走桶内 Eq 扫描，insert / lookup / remove 仍正确）。
 import Base.Container.HashMap as HashMap
 import Base.Class.Eq

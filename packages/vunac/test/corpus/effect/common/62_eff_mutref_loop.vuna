@@ -1,0 +1,25 @@
+import Base
+-- MutRef：循环里原地累加，每次 write 改的是同一块存储。
+import Base.Effect.Core as Eff
+import Base.Effect.MutOp
+import Base.Container.MutRef as MutRef
+import Base.Data.Nat as Nat
+import Base.Class.Monad
+
+loop : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int
+loop counter n =
+  case n of
+    Zero => pure 0
+    Succ m =>
+      do
+        s <- MutRef.read counter
+        MutRef.write counter (s + 1)
+        loop counter m
+
+main : Int
+main =
+  MutRef.withMutRefPure 0 (\counter =>
+      do
+        _ <- loop counter (natFromInt 1000)
+        MutRef.read counter
+  )

@@ -4,7 +4,8 @@
 -- 只发至少两行的块。这是语言无关的兜底层，客户端可以把它与 `-- region` 标记合并使用。
 module Vuna.Lsp.Folding where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 import Vuna.Json
 
 -- | 源码文本 → LSP `FoldingRange` 列表（`startLine` / `endLine` 0-based，`kind = "region"`）。

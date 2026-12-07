@@ -13,19 +13,20 @@
 -- 岛」）：`build.sh`（ocamlopt 链接）、产物执行、`repl` / `lsp` / `seed` / 包管理器。
 module Test.App.InProc where
 
+import Base
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Base.Diagnostic
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Dt.Check
-import Vuna.Compiler.Base.Diagnostic.Dedupe
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Parser
+import Vunac.Base.Check
+import Vunac.Driver.Dt.Eval
+import Vunac.Base.Diagnostic
+import Vunac.Driver.Compile
+import Vunac.Driver.Dt.Check
+import Vunac.Base.Diagnostic.Dedupe
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Parser
 import Vuna.Toolkit.FixityCache
 import Vuna.Lint.Config
 import Vuna.Lint.Fix

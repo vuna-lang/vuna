@@ -1,7 +1,7 @@
 -- | 字符串工具。长度以 UTF-8 字节计（`Nat`）；底层只使用字符串原语（`strAt` / `strLength` / `strSubstring` / `strConcatMany` / `++`，以及 `Hashable` 用的 `strHash`）与 [Base.Data.List]。`split` / `trim` / `contains` / `parseInt` / `parseNat` 都按**字节索引**扫描，不建 `List Int` 中间链（`strUnpack` / `strPack` 只留给真正需要字节列表的调用方）；`split` 用显式 fuel 计步（上界 `2*len(text)+len(sep)+2`）满足终止性检查，空分隔符退化为逐字节切分。`Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块。
 module Base.Data.String where
 
-import Vuna.Core
+import Core
 import Base.Data.List
 import Base.Data.Bool
 import Base.Data.Maybe

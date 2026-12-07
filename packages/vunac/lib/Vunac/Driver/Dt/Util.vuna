@@ -1,0 +1,101 @@
+module Vunac.Driver.Dt.Util where
+
+import Base
+-- Vunac.Driver.Dt.Util：`Dt` 的纯工具层。
+--
+-- 这里只放**无状态**、对 `Dt` 其余定义零出边的函数：解析结果（`ResolvedProject`）的
+-- 只读视图、声明/缓存的拼接与命名、REPL 合成定义的摘除、增量精化的 elab 桥，以及
+-- codegen 检查的薄封装。`Dt` 与按阶段切出的 `Dt.Check*` / `Dt.Eval*` / `Dt.Repl*`
+-- 都从这里取工具，不再把同一份解包/拼接逻辑留在共享核心。
+import Vunac.Base.Check
+import Vunac.Base.CompilerObs
+import Vunac.Frontend.Ast
+import Vunac.Core.Term
+import Vunac.Loader.Modules
+import Vunac.Loader.Load
+import Vunac.Elab.Types
+import Vunac.Elab.Driver
+import Vunac.Elab.Derive
+import Vunac.Elab.Records
+import Vunac.Driver.Cache
+import Vunac.Driver.Owner
+import Vunac.Lowering.Program
+
+-- | 本次精化产出的实例字典符号（生成项；不能被「名字引用」判定覆盖）。
+export instSymsOf : DtProgram -> List String
+instSymsOf program = map dtInstSym (dtProgInsts program)
+
+-- | 项目声明的拼接顺序：模块按 `Loader.Modules.moduleTopoOrder`（import 图拓扑序）排，
+-- 入口声明放最后。DT 精化要求定义先于使用；模块顺序不随加载路径/缓存状态变化。
+export dtProjectDecls : (List Decl, List Module) -> List Decl
+dtProjectDecls parts = moduleTopoDecls (firstOf parts) (secondOf parts)
+
+-- | 依赖摘要携带的全部 artifact 名字：摘要路径下这些名字由依赖包提供，不属于本包接口，
+-- 写本包 iface 时不能要求「归属可推导 / 出现在本包模块里」。
+export cachedNamesOf : List CachedProgram -> List String
+cachedNamesOf progs = concatMap cachedNamesOne progs
+
+-- | 单个依赖摘要产出的 artifact 名字（data / ctor / def / global / inst / class）。
+export cachedNamesOne : CachedProgram -> List String
+cachedNamesOne cp =
+  append
+    (map dtDataName (cachedDatas cp))
+    (append (concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)) (append (map dtDefName (cachedDefs cp)) (append (map firstOf (cachedGlobals cp)) (append (map dtInstSym (cachedInsts cp)) (map dtClassName (cachedClasses cp))))))
+
+-- | 解析结果里的声明与模块表（`Loader.ResolvedProject` 的 parts 视图）。
+export resolvedParts : ResolvedProject -> (List Decl, List Module)
+resolvedParts r = (r.rpDecls, r.rpModules)
+
+-- | 解析结果的加载期诊断。
+export resolvedWarns : ResolvedProject -> List Diagnostic
+resolvedWarns r = r.rpWarnings
+
+-- | 解析结果里的本模块声明。
+export resolvedDecls : ResolvedProject -> List Decl
+resolvedDecls r = r.rpDecls
+
+-- | 解析结果里的模块表。
+export resolvedModules : ResolvedProject -> List Module
+resolvedModules r = r.rpModules
+
+-- | 合成定义的唯一名字：只在 REPL 表达式求值内部出现，摘除时按名字识别。
+export replExprName : String
+replExprName = "vuna_repl_expr"
+
+-- | 取出合成定义并还原成表达式；它一定是加载后的最后一条声明（追加在源码末尾）。
+export splitReplExpr : List Decl -> Check (List Decl, Expr)
+splitReplExpr decls =
+  case reverse decls of
+    (DFun n pats body sp) :: rest =>
+      if n == replExprName then
+        OkC (reverse rest, body)
+      else
+        icInternal "REPL expression definition is not last"
+    _ => icInternal "REPL expression was not parsed as a definition"
+
+-- | 增量精化（与 REPL 的 iface 路径）共用的 elab 入口。
+-- 与全量路径（`Elab.Driver.elabProgramFullWithAux`）对齐：记录字段的 `HasField`
+-- 自动实例也必须在增量路径上生成，否则 `getField` 在 LSP / 测试会话里会假报
+-- `TC_NoInstanceFound`（夹具 18/records_files/10_has_field 就是这条用例）。
+export dtElabFullWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> List Decl -> Check DtProgram
+dtElabFullWithPrepared startEc startGlobals termRecords preparedAux decls =
+  Vunac.Base.Check.bind
+    (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals (decls)))
+    (
+      \p =>
+        case p of
+          (records, ds) => Vunac.Base.Check.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records (terminationContext preparedAux) ds2)
+    )
+
+-- | `vuna check` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配
+-- `IrUnit` / `IrEntry`（check 不消费 IR）。main 的存在与返回类型只在生成入口要求
+-- （库模块也能 check）。
+export checkDtProgramOf : List DtData -> List DtDef -> List (String, Term) -> Check Int
+checkDtProgramOf datas defs globals = checkProgramCodegenOf datas defs globals
+
+-- | 增量路径的收窄 codegen 检查：`allDatas` 是渲染/构造子表的完整视图（依赖 + 干净 +
+-- 本次），检查链只跑 `defs`。每个 def 的检查只看自身项与全部数据族，因此对本文件的
+-- 诊断语义与整包检查一致。
+export dtCheckScoped : List DtData -> List DtDef -> List (String, Term) -> Check Int
+dtCheckScoped allDatas defs globals =
+  obsCheck "vuna.codegen.check" (\_ => checkProgramCodegenOf allDatas defs globals)

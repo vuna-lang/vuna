@@ -1,6 +1,7 @@
 -- | `vuna-fmt` 的命令表（插件 `vuna-fmt` 的 describe 面）。
 module Vuna.Fmt.Spec where
 
+import Base
 import Vuna.Plugin.Command
 
 -- | 本插件的命令与 flag。

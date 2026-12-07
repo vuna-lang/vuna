@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "Vuna",
   "scopeName": "source.vuna",
-  "comment": "TextMate grammar for the Vuna language (offside layout, Idris2-style data/record/class/instance, export tiers, effect handlers). The hard-keyword table mirrors compiler/lib/Vuna/Compiler/Frontend/Lexer.vuna; vscode/scripts/check-grammar.mjs guards drift.",
+  "comment": "TextMate grammar for the Vuna language (offside layout, Idris2-style data/record/class/instance, export tiers, effect handlers). The hard-keyword table mirrors compiler/lib/Vunac/Frontend/Lexer.vuna; vscode/scripts/check-grammar.mjs guards drift.",
   "patterns": [
     { "include": "#comments" },
     { "include": "#strings" },

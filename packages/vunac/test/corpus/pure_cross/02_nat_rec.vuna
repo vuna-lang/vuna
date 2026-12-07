@@ -1,0 +1,11 @@
+import Base
+import Base.Data.Nat as Nat
+
+fact : Nat -> Nat
+fact n =
+  case n of
+    Zero => 1
+    Succ k => natMul n (fact k)
+
+main : Nat
+main = fact (natFromInt 5)

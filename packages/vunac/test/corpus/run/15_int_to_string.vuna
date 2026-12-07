@@ -1,0 +1,3 @@
+import Base
+main : String
+main = strFromInt (1 - 3)

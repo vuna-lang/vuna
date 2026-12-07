@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Array.insertAt / removeAt 的 copy-on-write 语义与边界。
 -- Array 原语不进入核心求值，只 check + compile + run。
 import Base.Container.Array as Array

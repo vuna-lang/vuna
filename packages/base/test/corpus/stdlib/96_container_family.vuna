@@ -1,3 +1,4 @@
+import Base
 -- stdlib：List.nth / Array.foldl / Stream.fromArray 与容器 Functor/Foldable 实例。
 import Base.Class.Foldable
 import Base.Class.Functor

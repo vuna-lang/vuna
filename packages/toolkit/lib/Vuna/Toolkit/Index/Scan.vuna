@@ -5,17 +5,18 @@
 -- 序列化解析）保持纯函数。
 module Vuna.Toolkit.Index.Scan where
 
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.SkipDir
-import Vuna.Compiler.Base.Walk
+import Base
+import Vunac.Base.Check
+import Vunac.Base.SkipDir
+import Vunac.Base.Walk
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
 import Base.Container.HashMap as HashMap
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Loader.Fixity
-import Vuna.Compiler.Frontend.Lexer
-import Vuna.Compiler.Frontend.Parser
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Frontend.Ast
+import Vunac.Loader.Fixity
+import Vunac.Frontend.Lexer
+import Vunac.Frontend.Parser
+import Vunac.Frontend.Packages.Pkg
 import Vuna.Toolkit.Doc.Comments
 import Vuna.Toolkit.Doc.Types
 import Vuna.Toolkit.SourceScan
@@ -60,7 +61,7 @@ dropPrefix prefix s =
 -- 目录遍历
 -- ---------------------------------------------------------------
 -- | 内部：目录名黑名单——版本库、构建产物、编辑器/插件缓存等不参与扫描的目录。
--- 名单真源在 `Vuna.Compiler.Base.SkipDir`（索引扫描角色）。
+-- 名单真源在 `Vunac.Base.SkipDir`（索引扫描角色）。
 skipDir : String -> Bool
 skipDir name = skipDirIn SRIndex name
 

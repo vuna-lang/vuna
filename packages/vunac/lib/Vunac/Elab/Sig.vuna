@@ -1,0 +1,440 @@
+module Vunac.Elab.Sig where
+
+import Base
+-- Vunac.Elab.Sig：签名工具：class 类参数的 kind 推断与顶层签名的自由名量化。
+-- 两者都只做 AST 变换，量化依赖 kind 推断，因此放在同一模块。
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog
+import Base.Container.HashMap as HashMap
+import Vunac.Frontend.Ast
+import Vunac.Frontend.AstWalk
+import Vunac.Frontend.Name
+import Vunac.Core.Term
+import Vunac.Base.Intrinsics
+
+-- ---------------------------------------------------------------------------
+-- 类参数 kind 推断（原 Elab/Kind.vuna）
+-- ---------------------------------------------------------------------------
+-- 类参数的 kind 推断（多参数 class 逐参数调用）：参数名被应用了 k 个实参就当
+-- `Type -> ... -> Type`（k 个箭头），从未被应用就是 `Type`。
+export classParamKindOf : String -> List (String, Expr) -> Term
+classParamKindOf pname methods = arityFun (methodMaxAppArity pname methods) (TType levelZero)
+
+-- class 方法（含约束前缀）里的应用次数：约束里的类参数应用也算（`m : D f => f a -> ...`
+-- 让 `f` 是 `Type -> Type`）。
+export classMethodParamKind : String -> List ClassMethod -> Term
+classMethodParamKind pname methods =
+  arityFun
+    (maxIntList (map (\m => exprMaxAppArityIn pname (methodSigExprs m)) methods))
+    (TType levelZero)
+
+-- 方法签名的表达式组（约束前缀 + 类型）：kind 扫描与量化共用同一口径。
+export methodSigExprs : ClassMethod -> List Expr
+methodSigExprs m = append m.classMethodCtx [m.classMethodType]
+
+export arityFun : Int -> Term -> Term
+arityFun n res = if n <= 0 then res else TPi "_" False Rig0 (TType levelZero) (arityFun (n - 1) res)
+
+methodMaxAppArity : String -> List (String, Expr) -> Int
+methodMaxAppArity pname methods =
+  maxIntList (map (\m => exprMaxAppArity pname (secondOf m)) methods)
+
+maxIntList : List Int -> Int
+maxIntList [] = 0
+maxIntList (x :: rest) = if x >= maxIntList rest then x else maxIntList rest
+
+-- | 名字在一组表达式里的最大应用次数。
+export exprMaxAppArityIn : String -> List Expr -> Int
+exprMaxAppArityIn pname exprs = maxIntList (map (exprMaxAppArity pname) exprs)
+
+export exprMaxAppArity : String -> Expr -> Int
+exprMaxAppArity pname e = foldExpr (addMaxAppArity pname) 0 e
+
+addMaxAppArity : String -> Int -> Expr -> Int
+addMaxAppArity pname acc (EApp (EVar f _) args _) =
+  if f == pname then maxInt2 acc (natToInt (length args)) else acc
+addMaxAppArity pname acc (EVar _ _) = acc
+addMaxAppArity pname acc (EInt _ _) = acc
+addMaxAppArity pname acc (EStr _ _) = acc
+addMaxAppArity pname acc (EFloat _ _) = acc
+addMaxAppArity pname acc (ELam _ _ _) = acc
+addMaxAppArity pname acc (EApp _ _ _) = acc
+addMaxAppArity pname acc (EPi _ _ _ _ _ _) = acc
+addMaxAppArity pname acc (ELet _ _ _ _) = acc
+addMaxAppArity pname acc (ECase _ _ _) = acc
+addMaxAppArity pname acc (EIf _ _ _ _) = acc
+addMaxAppArity pname acc (EField _ _ _) = acc
+addMaxAppArity pname acc (ERecord _ _ _) = acc
+addMaxAppArity pname acc (ERecUpdate _ _ _) = acc
+addMaxAppArity pname acc (EDo _ _) = acc
+addMaxAppArity pname acc (EInterp _ _) = acc
+
+maxInt2 : Int -> Int -> Int
+maxInt2 a b = if a >= b then a else b
+
+-- 方法的显式参数各自的 multiplicity：逐 binder 按域判断，判据由调用方传入
+-- （`Elab` 的 `piBinderRig`——`Elab.Sig` 不重复定义擦除规则，保持单一入口）。
+export methodArgRigsOf : Term -> List Rig
+methodArgRigsOf (TPi name implicit rigB dom cod) = rigB :: methodArgRigsOf cod
+methodArgRigsOf _ = []
+
+-- ---------------------------------------------------------------------------
+-- 顶层签名量化（原 Elab/Quant.vuna）
+-- ---------------------------------------------------------------------------
+keepOut : (String -> Bool) -> List String -> List String
+keepOut inScope [] = []
+keepOut inScope (n :: rest) = if inScope n then keepOut inScope rest else n :: keepOut inScope rest
+
+-- 带域覆盖的量化：`Member n e r => ...` 里的 n 是 String、r 是 Row（不是按应用次数
+-- 推出的 Type）。其余名字仍按「签名表达式组里的最大应用次数」定 kind（名字在签名里被
+-- 应用了 k 个实参 ⇒ `Type -> ... -> Type`，如 `bindPair : m a -> m b -> m (Pair a b)` 的
+-- `m`；一律绑 `Type` 会让 `m a` 报 "too many arguments (not a function)"），次数来自调用方
+-- 那次单遍扫描（`scanSigExprs`），这里不重扫。
+-- 扫描目标是**一组表达式**（签名 ctx ++ 返回类型）：扫描函数直接收列表，不构造伪应用
+-- 把列表塞进单个 `Expr`。
+quantifyTopKindsWith : (String -> Maybe Expr) -> List String -> SigScanTbl -> Expr -> Span -> Expr
+quantifyTopKindsWith domOf [] scan e sp = e
+quantifyTopKindsWith domOf (n :: rest) scan e sp =
+  let
+    dom =
+      case domOf n of
+        Just d => d
+        Nothing => kindArrowExpr (sigArityOf scan n) sp
+  in EPi n True Nothing dom (quantifyTopKindsWith domOf rest scan e sp) (detachedNodeRef sp)
+
+-- 签名表达式组的**单遍扫描**。原来 `ctx ++ [ty]` 被扫了三遍（自由名、族实参 kind、
+-- 应用次数），每次各认一种节点形态；三个累积器现在是同一次 fold 的三个字段，
+-- 各对应一件事（不是一个策略开关）。
+record SigScan where
+  ssLower : List String
+  ssArityList : List (String, Int)
+  ssArgKindList : List (String, Expr)
+
+-- | 扫描结果上按名字查的入口。
+record SigScanTbl where
+  stLower : List String
+  stArity : HashMap String Int
+  stArgKind : HashMap String Expr
+
+scanSigExprs : List (String, List Expr) -> List Expr -> SigScanTbl
+scanSigExprs paramKinds exprs =
+  sigScanTblOf (foldExprList (scanSigOne paramKinds) emptySigScan exprs)
+
+foldExprList : (SigScan -> Expr -> SigScan) -> SigScan -> List Expr -> SigScan
+foldExprList f acc [] = acc
+foldExprList f acc (e :: rest) = foldExprList f (foldExpr f acc e) rest
+
+emptySigScan : SigScan
+emptySigScan = SigScan [] [] []
+
+scanSigOne : List (String, List Expr) -> SigScan -> Expr -> SigScan
+scanSigOne paramKinds acc (EVar n _) =
+  if isLowerVarName n then { acc | ssLower = n :: acc.ssLower } else acc
+scanSigOne paramKinds acc (EApp (EVar t _) args _) =
+  let
+    kinds = zipArgKinds (lookupParamKinds paramKinds t) args
+  in { acc
+    | ssArityList = (t, natToInt (length args)) :: acc.ssArityList,
+    ssArgKindList = append kinds acc.ssArgKindList
+  }
+scanSigOne paramKinds acc (EInt _ _) = acc
+scanSigOne paramKinds acc (EStr _ _) = acc
+scanSigOne paramKinds acc (EFloat _ _) = acc
+scanSigOne paramKinds acc (ELam _ _ _) = acc
+scanSigOne paramKinds acc (EPi _ _ _ _ _ _) = acc
+scanSigOne paramKinds acc (ELet _ _ _ _) = acc
+scanSigOne paramKinds acc (ECase _ _ _) = acc
+scanSigOne paramKinds acc (EIf _ _ _ _) = acc
+scanSigOne paramKinds acc (EField _ _ _) = acc
+scanSigOne paramKinds acc (ERecord _ _ _) = acc
+scanSigOne paramKinds acc (ERecUpdate _ _ _) = acc
+scanSigOne paramKinds acc (EDo _ _) = acc
+scanSigOne paramKinds acc (EInterp _ _) = acc
+scanSigOne paramKinds acc (EApp _ _ _) = acc
+
+-- 列表 → 表：应用次数取同键最大值；族实参 kind 取同键**首次出现**（与原
+-- `paramKindOf`「列表里第一个命中」一致；累积是逆序的，所以先 reverse 再建表）。
+sigScanTblOf : SigScan -> SigScanTbl
+sigScanTblOf scan =
+  SigScanTbl
+    (reverse scan.ssLower)
+    (maxArityTblOf scan.ssArityList)
+    (firstKindTblOf (reverse scan.ssArgKindList))
+
+maxArityTblOf : List (String, Int) -> HashMap String Int
+maxArityTblOf [] = HashMap.fromList []
+maxArityTblOf ((k, v) :: rest) =
+  let
+    tailTbl = maxArityTblOf rest
+  in case HashMap.lookup k tailTbl of
+    Just old => HashMap.insert k (if v >= old then v else old) tailTbl
+    Nothing => HashMap.insert k v tailTbl
+
+firstKindTblOf : List (String, Expr) -> HashMap String Expr
+firstKindTblOf [] = HashMap.fromList []
+firstKindTblOf ((k, v) :: rest) =
+  let
+    tailTbl = firstKindTblOf rest
+  in if HashMap.member k tailTbl then tailTbl else HashMap.insert k v tailTbl
+
+sigArityOf : SigScanTbl -> String -> Int
+sigArityOf tbl n =
+  case HashMap.lookup n tbl.stArity of
+    Just v => v
+    Nothing => 0
+
+sigArgKindOf : SigScanTbl -> String -> Maybe Expr
+sigArgKindOf tbl n = HashMap.lookup n tbl.stArgKind
+
+-- 签名约束里的 `Member n e r`：收集 n/r 的域覆盖（String/Row），供量化使用。
+-- 只有顶层签名 ctx 走这里；`Member` 本身仍是 Base.Effect.Core 的 data family，不是 class。
+memberDomainOverrides : List Expr -> List (String, Expr)
+memberDomainOverrides [] = []
+memberDomainOverrides (e :: rest) = append (memberDomainOverridesOne e) (memberDomainOverrides rest)
+
+memberDomainOverridesOne : Expr -> List (String, Expr)
+memberDomainOverridesOne (EApp (EVar g _) [nExpr, _, rExpr] sp) =
+  if g == effMemberFamilyName then
+    let
+      nPart =
+        case nExpr of
+          EVar n nsp => [(n, EVar (strTypeName) nsp)]
+          _ => []
+      rPart =
+        case rExpr of
+          EVar r rsp => [(r, EVar (effRowFamilyName) rsp)]
+          _ => []
+    in append nPart rPart
+  else
+    []
+memberDomainOverridesOne _ = []
+
+memberDomainOf : List (String, Expr) -> String -> Maybe Expr
+memberDomainOf [] n = Nothing
+memberDomainOf ((k, v) :: rest) n = if k == n then Just v else memberDomainOf rest n
+
+kindArrowExpr : Int -> Span -> Expr
+kindArrowExpr k sp =
+  let
+    r = detachedNodeRef sp
+  in if k <= 0 then
+    EVar ("Type") r
+  else
+    EPi "_" False Nothing (EVar ("Type") r) (kindArrowExpr (k - 1) sp) r
+
+piBoundNames : Expr -> List String
+piBoundNames (EPi n implicit _ dom cod sp) = n :: piBoundNames cod
+piBoundNames _ = []
+
+-- 签名里的小写变量名（含点的限定名 / 投影不算候选）。
+export exprLowerVars : Expr -> List String
+exprLowerVars e = foldExpr addLowerName [] e
+
+-- 隐式量化的候选：小写名字里**不含点**的那些。含点的名字是类型位置的点号投影
+-- （`r.size`）或限定名，由 Loader 拆成投影 / canonical 名；漏到这里的含点名不能
+-- 当类型变量绑成隐式参数（否则拼错的 `r.nosuch` 会被静默接受）。
+addLowerName : List String -> Expr -> List String
+addLowerName acc (EVar n _) = if isLowerVarName n then n :: acc else acc
+addLowerName acc (EInt _ _) = acc
+addLowerName acc (EStr _ _) = acc
+addLowerName acc (EFloat _ _) = acc
+addLowerName acc (ELam _ _ _) = acc
+addLowerName acc (EApp _ _ _) = acc
+addLowerName acc (EPi _ _ _ _ _ _) = acc
+addLowerName acc (ELet _ _ _ _) = acc
+addLowerName acc (ECase _ _ _) = acc
+addLowerName acc (EIf _ _ _ _) = acc
+addLowerName acc (EField _ _ _) = acc
+addLowerName acc (ERecord _ _ _) = acc
+addLowerName acc (ERecUpdate _ _ _) = acc
+addLowerName acc (EDo _ _) = acc
+addLowerName acc (EInterp _ _) = acc
+
+dropPiBound : List String -> List String -> List String
+dropPiBound names [] = names
+dropPiBound names (b :: rest) = dropPiBound (dropName b names) rest
+
+dropName : String -> List String -> List String
+dropName b [] = []
+dropName b (n :: rest) = if n == b then dropName b rest else n :: dropName b rest
+
+-- data 声明里每个族的**参数 kind**（kind 的箭头域，源语法形态）。
+-- 自由名作为类型构造子实参时用它定 kind：`Box f` 里的 `f` 需要 `Type -> Type`，
+-- 只看「被应用了几次」会把 `f` 判成 `Type`（`Box f` 于是报 kind 不匹配）。
+export dataParamKindTbl : List Decl -> List (String, List Expr)
+dataParamKindTbl [] = []
+dataParamKindTbl (d :: rest) =
+  case d of
+    DData name _params kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
+      (name, kindDomains kind) :: dataParamKindTbl rest
+    _ => dataParamKindTbl rest
+
+-- 两种箭头编码都要认：binder 形态是 `EPi`，匿名 `A -> B` 是 `EApp (EVar "->") [A, B]`
+-- （见 `Frontend/Ast` 的编码约定）。
+kindDomains : Expr -> List Expr
+kindDomains (EPi n implicit _ dom cod sp) = dom :: kindDomains cod
+kindDomains (EApp fn args sp) =
+  case fn of
+    EVar "->" _ =>
+      case args of
+        dom :: cod :: rest => dom :: kindDomains cod
+        _ => []
+    _ => []
+kindDomains _ = []
+
+-- 签名里「自由名作为某个族的第 i 个实参」出现的位置 ⇒ 该位置的参数 kind。
+-- 只收集直接写出的 `T x1 … xk`（`EVar T` 应用）里的裸变量实参；实参本身是应用时
+-- 交给「按应用次数」的规则。
+lookupParamKinds : List (String, List Expr) -> String -> Maybe (List Expr)
+lookupParamKinds [] name = Nothing
+lookupParamKinds ((n, ks) :: rest) name = if n == name then Just ks else lookupParamKinds rest name
+
+zipArgKinds : Maybe (List Expr) -> List Expr -> List (String, Expr)
+zipArgKinds Nothing args = []
+zipArgKinds (Just doms) args = zipArgKindsGo doms args
+
+zipArgKindsGo : List Expr -> List Expr -> List (String, Expr)
+zipArgKindsGo [] args = []
+zipArgKindsGo doms [] = []
+zipArgKindsGo (dom :: drest) (a :: arest) =
+  case a of
+    EVar n _nsp => (n, dom) :: zipArgKindsGo drest arest
+    _ => zipArgKindsGo drest arest
+
+-- 顶层量化要排除的名字集合（本程序定义名 + `Frontend.Name.dtBuiltinNames`），
+-- 哈希集合 O(1) 判定。
+export topQuantBanned : List String -> HashMap String Bool
+topQuantBanned defined = HashMap.ofNames (append defined dtBuiltinNames)
+
+-- banned 集按**模块作用域**计算——只排除「与签名同一模块里另有定义」的
+-- 名字。程序级 flatten 后模块边界落在名字的模块前缀（最后一段之前）上；入口文件的
+-- 顶层名没有前缀（空串）。跨模块同名小写名不再让签名里的类型变量被误当全局名。
+export bannedForModule : String -> List String -> HashMap String Bool
+bannedForModule sigName defined = topQuantBanned (filterNamesInModule sigName defined)
+
+filterNamesInModule : String -> List String -> List String
+filterNamesInModule sigName [] = []
+filterNamesInModule sigName (n :: rest) =
+  if modulePrefixOf n == modulePrefixOf sigName then
+    n :: filterNamesInModule sigName rest
+  else
+    filterNamesInModule sigName rest
+
+-- 名字的模块前缀（`Base.Data.Nat.succ` → `Base.Data.Nat`；入口顶层的 `main` → ""）。
+export modulePrefixOf : String -> String
+modulePrefixOf name = prefixOfName name
+
+-- ---------------------------------------------------------------
+-- 签名量化的**共享 banned 表**
+-- ---------------------------------------------------------------
+-- 逐签名扫一遍全程序 defined 名（filterNamesInModule 里逐名算 modulePrefixOf）并重建
+-- 哈希表是 O(#签名 × #定义名) 次 splitOnDot/splitLastDot，每次分配。这里把「模块前缀 +
+-- 名字」做成**一次性**的全局键，签名检查只做 O(1) 查表；语义与逐模块过滤逐项等价：
+--   banned = prelude ∪ { n ∈ defined | modulePrefixOf n == modulePrefixOf sigName }
+--   keepOutQualified σ 用 prelude 表 + 键 `modulePrefixOf sigName ++ "\t" ++ n`
+-- 分隔符取 `\t`（标识符只允许字母/数字/下划线/撇号，mangle 前缀只含点，绝不会撞）。
+export qualifiedBannedTbl : List String -> HashMap String Bool
+qualifiedBannedTbl defined =
+  HashMap.insertAll
+    (map (\n => (qualifiedKey (modulePrefixOf n) n, True)) defined)
+    (HashMap.fromList [])
+
+qualifiedKey : String -> String -> String
+qualifiedKey prefix name = "${prefix}\t${name}"
+
+-- | 签名的共享量化核心（顶层 / 局部 / 类方法共用）。
+-- 签名量化的共享核心：`bannedLocal` 判定「这个名字已在作用域里（不是待量化的类型变量）」。
+-- 扫描目标是**一组表达式**（ctx ++ 返回类型），kind 优先级：
+-- `Member` 域覆盖 > `paramKinds` 给出的参数位置 kind > 按应用次数。
+quantifySigGroup : (String -> Bool) -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
+quantifySigGroup bannedLocal paramKinds ctx ty sp =
+  let
+    scan = scanSigExprs paramKinds (append ctx [ty])
+    lower = nubNames scan.stLower
+    names = keepOut bannedLocal (dropPiBound lower (piBoundNames ty))
+    memberOverrides = memberDomainOverrides ctx
+  in quantifyTopKindsWith (kindOverrideOf memberOverrides scan) names scan ty sp
+
+-- 带 class 约束的顶层签名量化，用 data 声明的参数 kind 给「作为类型构造子
+-- 实参的自由名」定 kind（优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数）。
+export quantifyTopSigCtxCachedKinds : String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
+quantifyTopSigCtxCachedKinds prefix banned builtinBanned paramKinds ctx ty sp =
+  quantifySigGroup
+    (\n => HashMap.member n builtinBanned || HashMap.member (qualifiedKey prefix n) banned)
+    paramKinds
+    ctx
+    ty
+    sp
+
+-- | 局部签名（where / let）的自由名量化。
+-- 局部签名（where / let / do-let）的量化：外层作用域里的名字不量化（它们是真实变量），
+-- prelude 内建名不量化（`inScope` 由调用方补上「已定义全局名」——类型层的 lowercase
+-- 定义如 `resOp : Op -> Type` 不能被当成类型变量）；其余自由小写名按签名组里的应用次数
+-- 定 kind。局部签名拿不到 `data` 参数 kind 表，非 `Type` 的索引变量要显式写 binder
+-- （`{n : Nat} ->`）。
+export quantifyLocalSig : (String -> Bool) -> List Expr -> Expr -> Span -> Expr
+quantifyLocalSig inScope ctx ty sp =
+  quantifySigGroup (\n => inScope n || memName n dtBuiltinNames) [] ctx ty sp
+
+-- | 约束列表拆分：`C a1..an` → 类名 + 实参。
+-- 约束列表 `[C a, D b]` → `[(C, [a]), (D, [b])]`；形状不是约束时在该项上报
+-- `ConstraintNotDict`。顶层签名、实例 ctx、局部签名与 class 方法签名共用同一份拆分。
+export constraintPartsOf : Span -> List Expr -> Check (List (String, List Expr))
+constraintPartsOf sp [] = OkC []
+constraintPartsOf sp (e :: rest) =
+  case instanceConstraintParts e of
+    Nothing => tcErr0 sp ConstraintNotDict
+    Just p => Check.bind (constraintPartsOf sp rest) (\ps => OkC ((::) p ps))
+
+-- | 单条约束的形状识别（类名 + 头实参）。
+-- 约束 `C a1..an`：类名 + 全部头实参（N>=1 参数 class 的签名约束与实例 ctx 共用）。
+export instanceConstraintParts : Expr -> Maybe (String, List Expr)
+instanceConstraintParts (EApp fn args sp) =
+  case fn of
+    EVar n _fsp => Just (n, args)
+    _ => Nothing
+instanceConstraintParts (EVar n sp) = Just (n, [])
+instanceConstraintParts _ = Nothing
+
+-- kind 来源优先级：`Member` 域覆盖 > 参数位置 kind > 按应用次数（后者由调用点兜底）。
+kindOverrideOf : List (String, Expr) -> SigScanTbl -> String -> Maybe Expr
+kindOverrideOf memberOverrides scan n =
+  case memberDomainOf memberOverrides n of
+    Just d => Just d
+    Nothing => sigArgKindOf scan n
+
+-- 本程序里另有定义（DFun / DAxiom）的顶层名字：签名里的这些名字不是类型变量。
+export definedNames : List Decl -> List String
+definedNames [] = []
+definedNames (d :: rest) =
+  case d of
+    DFun n _pats _body _sp => n :: definedNames rest
+    DAxiom n _ty _sp => n :: definedNames rest
+    DExtern n _c _ty _sp => n :: definedNames rest
+    DData _ _ _ _ _ _ _ _ _ _ => definedNames rest
+    DSig _ _ _ _ => definedNames rest
+    DRecord _ _ _ _ _ _ _ => definedNames rest
+    DClass _ _ _ _ _ => definedNames rest
+    DInstance _ _ _ _ => definedNames rest
+
+-- 与某文件同源的顶层定义名（`Span` 的文件相同）。入口文件的顶层名没有模块前缀，
+-- 实例 head 里的同名裸小写名因此按全局解析、不当作 tele 变量；模块文件的顶层名
+-- 已被 resolve 限定，不会与裸名 tele 候选同名。
+export definedNamesInFile : List (Decl, Span) -> String -> List String
+definedNamesInFile [] file = []
+definedNamesInFile ((d, sp) :: rest) file =
+  if sp.spanFile == file then
+    case declDefinedName d of
+      Just n => n :: definedNamesInFile rest file
+      Nothing => definedNamesInFile rest file
+  else
+    definedNamesInFile rest file
+
+declDefinedName : Decl -> Maybe String
+declDefinedName (DFun n _ _ _) = Just n
+declDefinedName (DAxiom n _ _) = Just n
+declDefinedName (DExtern n _ _ _) = Just n
+declDefinedName (DData n _ _ _ _ _ _ _ _ _) = Just n
+declDefinedName (DRecord n _ _ _ _ _ _) = Just n
+declDefinedName (DClass n _ _ _ _) = Just n
+declDefinedName _ = Nothing

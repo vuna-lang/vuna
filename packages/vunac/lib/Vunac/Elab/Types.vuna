@@ -1,0 +1,950 @@
+module Vunac.Elab.Types where
+
+import Base
+-- Vunac.Elab.Types：Elab 的数据定义与共享状态：DtDef/DtCtor/DtData/DtGoal/DtClass/DtInst/Constraint/DtProgram
+-- 等精化结果、Ec 环境与 Ctx 局部上下文、以及「上下文环境求值 / 索引精化代入」的基础设施。
+-- 数据定义只在这里（叶子模块），其余模块只做模式匹配与访问器调用。
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
+import Vunac.Base.Check
+import Base.Container.HashMap as HashMap
+import Base.Container.Queue as Queue
+import Base.Data.List as List
+import Base.Data.String
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Conv
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+
+-- 一个 DT 定义：名字、类型项、体项（均为闭项；体带擦除标志）。
+-- `DtAxiom` 是**无体/不透明**的顶层（`axiom name : Ty`）：它只有类型，没有
+-- 运行时定义体。类型层引用合法；运行时位置的使用由擦除检查报
+-- `CG_AxiomAtRuntime`。`dtDefBody` 因此返回 `Maybe Term`。
+-- 末位带**来源 span**——顶层 DFun/DAxiom 用子句 span；instance 生成的
+-- 字典定义用 instance 声明 span；class 方法投影用 class 声明 span；其它生成项（无来源）
+-- 给 `Nothing`。codegen/擦除诊断据此把 `file:line:col:` 前缀补上。
+export data DtDef(..) : Type where
+  DtDef : String -> Term -> Term -> Maybe Span -> DtDef
+  DtAxiom : String -> Term -> Maybe Span -> DtDef
+  -- 受限 FFI：签名 + C 符号名，运行时由生成代码的 OCaml `external` 提供。
+  DtExtern : String -> Term -> String -> Maybe Span -> DtDef
+
+export dtDefName : DtDef -> String
+dtDefName (DtDef name ty body span) = name
+dtDefName (DtAxiom name ty span) = name
+dtDefName (DtExtern name ty cName span) = name
+
+export dtDefType : DtDef -> Term
+dtDefType (DtDef name ty body span) = ty
+dtDefType (DtAxiom name ty span) = ty
+dtDefType (DtExtern name ty cName span) = ty
+
+export dtDefBody : DtDef -> Maybe Term
+dtDefBody (DtDef name ty body span) = Just body
+dtDefBody (DtAxiom name ty span) = Nothing
+dtDefBody (DtExtern name ty cName span) = Nothing
+
+-- 有运行时定义体的定义（axiom 不算）：构造 def 表 / 求值环境时用它滤掉无体顶层。
+export dtDefHasBody : DtDef -> Bool
+dtDefHasBody (DtDef name ty body span) = True
+dtDefHasBody (DtAxiom name ty span) = False
+dtDefHasBody (DtExtern name ty cName span) = True
+
+-- extern 的 C 符号名（Nothing = 不是 extern 定义）。
+export dtDefExtern : DtDef -> Maybe String
+dtDefExtern (DtExtern name ty cName span) = Just cName
+dtDefExtern _ = Nothing
+
+-- 来源 span（唯一读入口）：诊断在 def 粒度补 `file:line:col:` 前缀；`Nothing` 时保持无位置。
+export dtDefSpan : DtDef -> Maybe Span
+dtDefSpan (DtDef name ty body span) = span
+dtDefSpan (DtAxiom name ty span) = span
+dtDefSpan (DtExtern name ty cName span) = span
+
+-- 一个构造子。telescope 是「族参数 + 字段」的完整 binder 表（名字 / 擦除标志），
+-- 类型项是闭合的（`{n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a` 形态）。
+export record DtCtor(..) where
+  dtCtorName : String
+  dtCtorFamily : String
+  dtCtorTelescope : List (String, Rig)
+  dtCtorType : Term
+  dtCtorSpan : Maybe Span
+
+-- | 一条 record 字段的 Core 元数据（名字 / 声明序号 / 字段类型）。
+-- `dtFieldType` 处在**外层上下文**（只剩族参数）里：构造子 telescope 的字段域已按
+-- 序号 shift 掉前序字段 binder（record 字段类型不能引用前序字段），因此投影时
+-- `eval (reverse idxs) dtFieldType` 即可，无需 `@vuna@record@dep` 占位值。
+export record DtFieldMeta(..) where
+  dtFieldName : String
+  dtFieldIndex : Int
+  dtFieldType : Term
+
+-- 一个归纳族（索引族）。params 来自 kind 的 Pi binder（域是宇宙的擦除）。
+export record DtData(..) where
+  dtDataName : String
+  dtDataParams : List (String, Rig)
+  dtDataCtors : List DtCtor
+  dtDataKind : Term
+  -- `deriving via field` 列出的类（canonical 名）；空 = 普通 data。
+  dtDataViaClasses : List String
+  -- `lin data` / `lin record` 声明；线性族的值必须由 quantity 1 的 binder 绑定。
+  dtDataLinear : Bool
+  -- `newtype` 声明：显式透明包装（表示是唯一运行时字段的类型别名）。
+  dtDataNewtype : Bool
+  -- record 字段表（名字 → 序号 → 外层字段类型）；普通 data 为空表。
+  dtDataFields : List DtFieldMeta
+  -- 该族是否由 `record` 声明。record 在 Core 仍带合成位置构造子
+  -- （服务 TMk/eval/codegen），但表示推断 / via-field / HasField / OCaml record 判定
+  -- 都按这个标记区分，不再靠 `dtDataFields` 非空猜（零字段 record 也有独立身份）。
+  dtDataIsRecord : Bool
+
+-- 一个洞的目标。编号、位置、目标类型（level 形态）、绑定时上下文快照。
+-- `dtGoalName` 是洞的显示名（`_` = 匿名 → `""`；`?name` → `"?name"`）。
+export record DtGoal(..) where
+  dtGoalMeta : Int
+  dtGoalSpan : Span
+  dtGoalType : Value
+  dtGoalCtx : List (String, Term)
+  dtGoalName : String
+
+-- | 一个源码 binder 在绑定点的推断类型。LSP 的「位置 → 局部绑定类型」查询用它：
+-- `dtLocalBindSpan` 是 binder 名的源码位置（`as` 模式用整个模式 span），
+-- `dtLocalBindCtx` 是绑定点的上下文快照（最新在前，含该 binder 自己），
+-- `dtLocalBindType` 在这个上下文的深度下引用其余 binder。
+export record DtLocalBind(..) where
+  dtLocalBindName : String
+  dtLocalBindSpan : Span
+  dtLocalBindType : Term
+  dtLocalBindCtx : List (String, Term)
+
+-- | 一个可 case split 的类型：构造子（canonical 名 + 显式模式参数个数）或 record 字段。
+-- 索引族只列可达构造子（精化器按目标上下文的索引约束判定）。
+export data DtSplit(..) : Type where
+  DtSplitData : List (String, Int) -> DtSplit
+  DtSplitRecord : List String -> DtSplit
+
+-- 接口（class）声明。参数名表、父类字典域、方法（名字 + 完整投影类型项）。
+export record DtClass(..) where
+  dtClassName : String
+  dtClassParams : List String
+  -- 直接父类字典域（在类参数 telescope 下）；字典构造子的前几个字段，顺序即字段序。
+  dtClassSupers : List Term
+  dtClassMethods : List (String, Term)
+  dtClassFieldTys : List Term
+  -- 方法名 → 声明 span（跨 iface 保留，供“实例缺方法”诊断指向 class 方法行）。
+  dtClassMethodSpans : List (String, Span)
+
+-- 已注册实例：定义名 + 实例头类型项（`Show Int` 这类闭合项）+ 是否命名实例。
+-- `as name` 的命名实例**不参与**自动实例搜索（只能 `@name` 选中，与 HM 一致），
+-- 否则 `instance Pretty Color` 与 `instance Pretty Color as fancy` 会撞成歧义。
+export record DtInst(..) where
+  -- | 显示名（诊断 / 候选列表；类短名 + head 名，见 `Elab.InstName.instanceName`）。
+  dtInstName : String
+  -- | codegen 的字典符号（完整类名 + head 名，见 `instanceSymbol`）。
+  dtInstSym : String
+  -- | 稳定身份：完整类名 + 头（telescope 变量归一、span 无关）的规范摘要。
+  --   与源码名 / 排序 / span 解耦；`ecAddInst`、coherence、iface 排序与缓存去重都用它。
+  dtInstKey : String
+  dtInstTele : List (String, Term)
+  dtInstCtx : List Term
+  dtInstHead : Term
+  dtInstSpan : Maybe Span
+
+-- 把一个项拆成「全局头 + 带 multiplicity 的实参表」（`Dict_C a` ⇒ `(Dict_C, [a])`）。
+-- 非全局头（元变量/局部变量/lambda/…）返回 Nothing。实例头识别、族名提取共用它。
+-- | 把项拆成「全局头 + 带 multiplicity 的实参表」（如 `Dict_C a` 拆成 `(Dict_C, [a])`）；头不是全局名时返回 Nothing。
+export flattenTaggedApp : Term -> Maybe (String, List (Term, Rig))
+flattenTaggedApp (TApp f a rig _sp) =
+  case flattenTaggedApp f of
+    Just (g, args) => Just (g, append args [(a, rig)])
+    Nothing => Nothing
+flattenTaggedApp (TGlobal g) = Just (g, [])
+flattenTaggedApp _ = Nothing
+
+-- 实例登记表（`Ec.ecInsts` 的字段类型）。
+--   - `instsList` 是**权威**表：登记序，实例搜索按此序做 specific→blanket 两阶段；
+--   - `instsByFamily` 是**派生索引**：键 = 实例头族名（`Dict_<类>`），桶内保登记序；
+--     只用来把「搜索某个字典族的实例」的候选从全表缩到同族。
+-- 索引不一致只影响速度（候选少了会少找到实例——所以 `ecInstsAudit` 在 debug 下自检），
+-- 语义真相始终是 `instsList`。字段与构造器不导出：外部只能经 `instStoreEmpty` /
+-- `instStoreOf` / `instStorePush` 维护，经 `ecInsts`（全表）/ `ecInstsFamily`（族桶）读。
+-- | 实例登记表：按登记序排列的权威实例列表，加上按实例头族名（`Dict_<类>`）分桶的派生索引。
+export record InstStore where
+  instsList : List DtInst
+  instsByFamily : HashMap String (List DtInst)
+
+-- 实例头的族名（`Dict_<类>` 全局名）；头不是全局应用时返回空串（理论上实例头都合法）。
+-- | 实例头的字典族名（`Dict_<类>` 全局名）；头不是全局应用时返回空串。
+export instFamilyOf : DtInst -> String
+instFamilyOf i =
+  case flattenTaggedApp i.dtInstHead of
+    Just (g, args) => g
+    Nothing => ""
+
+-- | 空实例登记表：权威列表与族索引都为空。
+export instStoreEmpty : InstStore
+instStoreEmpty = InstStore [] (HashMap.fromList [])
+
+-- 按登记序建表（`ecAddInstRaw` 每次 push；总量 ≪ 100，逐步 push 的 O(n²) 可忽略）。
+-- | 按登记序由实例列表构建登记表（逐个 push，实例总量很小）。
+export instStoreOf : List DtInst -> InstStore
+instStoreOf [] = instStoreEmpty
+instStoreOf (i :: rest) = instStorePush (instStoreOf rest) i
+
+-- | 把一个实例追加到权威列表末尾，同时追加进它所属头族的桶。
+export instStorePush : InstStore -> DtInst -> InstStore
+instStorePush store i =
+  let
+    fam = instFamilyOf i
+    bucket =
+      case HashMap.lookup fam store.instsByFamily of
+        Just b => b
+        Nothing => []
+  in InstStore
+    (append store.instsList [i])
+    (HashMap.insert fam (append bucket [i]) store.instsByFamily)
+
+-- 精确族桶（不回落全表；未知族 = 空表）。
+-- | 精确取某个头族的实例桶；未知族返回空表（不回落全表）。
+instStoreFamily : InstStore -> String -> List DtInst
+instStoreFamily store fam =
+  case HashMap.lookup fam store.instsByFamily of
+    Just b => b
+    Nothing => []
+
+-- 精化状态：下一个元变量编号、已解元变量（level 形态的 Value）、已精化的定义体、
+-- 已声明的归纳族（case 精化需要知道族的构造子 telescope）。
+-- `dgoals` 是延迟的字典约束——类参数未解时延迟成裸元变量，解后由 `resolveDictGoals` 回填。
+-- 统一约束存储。`Constraint` 同时承载字典目标与行成员目标（kind 区分），带稳定 id、
+-- 延迟点 span 与创建深度（诊断/作用域检查用；由延迟点填）。
+-- | 延迟约束的类别：`CkDict` 是字典目标，`CkRow` 是行成员（效应）目标。
+export data ConstraintKind(..) : Type where
+  CkDict : ConstraintKind
+  CkRow : ConstraintKind
+
+-- | 一条延迟约束：稳定 id、类别、待解元变量、目标域值、延迟点 span 与创建深度。
+export record Constraint(..) where
+  conId : Int
+  conKind : ConstraintKind
+  conMeta : Int
+  conDom : Value
+  conSpan : Maybe Span
+  conDepth : Int
+
+-- | 待处理约束的 FIFO 队列：从表头取、未解目标追加到表尾；入队顺序即求解顺序。
+export record PendQueue where
+  pqItems : Queue Constraint
+
+-- | 约束 id 分配器：`iaNext` 是下一条约束的 id，只在入队时推进，分配过的 id 不复用。
+export record IdAlloc where
+  iaNext : Int
+
+-- | 重试表：conId ↦ 上次尝试时的解表长度（epoch）。只有解表增长才值得重试；
+-- 没有进展的目标在 program-level 每轮被跳过（仍留在 pending 里，供定义收尾 lift 用）。
+-- 按 id 索引（Hash），否则记录随尝试次数增长后每次查表都要线性扫。
+export record RetryTbl where
+  rtTried : HashMap Int Int
+
+-- | 上一轮收敛结束时的快照：下一 id 与解表数。两者都没变时整轮必然空转，直接跳过。
+export record PassMarker where
+  pmNext : Int
+  pmSols : Int
+
+-- | 统一约束存储：待处理队列 / id 分配 / 重试表 / 空转快照各有一个子记录。
+-- 子记录的构造与更新只经本模块的入口（`pending*`、`ecAddConstraint`、`ecRecordTried`、
+-- `ecPutPassMarker`）；调用点不做跨状态的 record-update。
+export record ConstraintStore where
+  csPending : PendQueue
+  csIds : IdAlloc
+  csRetry : RetryTbl
+  csPass : PassMarker
+
+pendingEmpty : PendQueue
+pendingEmpty = PendQueue Queue.empty
+
+pendingPush : Constraint -> PendQueue -> PendQueue
+pendingPush c q = PendQueue (Queue.push c q.pqItems)
+
+pendingPop : PendQueue -> Maybe (Constraint, PendQueue)
+pendingPop q =
+  case Queue.pop q.pqItems of
+    Nothing => Nothing
+    Just (c, rest) => Just (c, PendQueue rest)
+
+pendingReplace : List Constraint -> PendQueue
+pendingReplace items = PendQueue (Queue.fromList items)
+
+pendingListOf : PendQueue -> List Constraint
+pendingListOf q = Queue.toList q.pqItems
+
+pendingCountOf : PendQueue -> Int
+pendingCountOf q = natToInt (Queue.size q.pqItems)
+
+idAllocNext : IdAlloc -> Int
+idAllocNext (IdAlloc n) = n
+
+-- 分配一个 id：返回 (id, 推进后的分配器)。
+idAllocTake : IdAlloc -> (Int, IdAlloc)
+idAllocTake (IdAlloc n) = (n, IdAlloc (n + 1))
+
+retryLast : Int -> RetryTbl -> Maybe Int
+retryLast cid (RetryTbl t) = HashMap.lookup cid t
+
+retryRecord : Int -> Int -> RetryTbl -> RetryTbl
+retryRecord cid epoch (RetryTbl t) = RetryTbl (HashMap.insert cid epoch t)
+
+-- 初始快照的 id / 解表数取 -1：空存储上的第一轮不可能被判为空转。
+passMarkerInitial : PassMarker
+passMarkerInitial = PassMarker (0 - 1) (0 - 1)
+
+passIdle : PassMarker -> Int -> Int -> Bool
+passIdle (PassMarker next sols) nextNow solsNow = next == nextNow && sols == solsNow
+
+queueOf : ConstraintStore -> PendQueue
+queueOf (ConstraintStore q _ _ _) = q
+
+idsOf : ConstraintStore -> IdAlloc
+idsOf (ConstraintStore _ i _ _) = i
+
+retryOf : ConstraintStore -> RetryTbl
+retryOf (ConstraintStore _ _ r _) = r
+
+passOf : ConstraintStore -> PassMarker
+passOf (ConstraintStore _ _ _ p) = p
+
+setQueue : ConstraintStore -> PendQueue -> ConstraintStore
+setQueue (ConstraintStore _ i r p) q = ConstraintStore q i r p
+
+setRetry : ConstraintStore -> RetryTbl -> ConstraintStore
+setRetry (ConstraintStore q i _ p) r = ConstraintStore q i r p
+
+setPass : ConstraintStore -> PassMarker -> ConstraintStore
+setPass (ConstraintStore q i r _) p = ConstraintStore q i r p
+
+-- 入队并分配 id：唯一同时推进队列与 id 的状态入口。
+storeAddConstraint : ConstraintStore -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> ConstraintStore
+storeAddConstraint (ConstraintStore q ids r p) kind meta dom span depth =
+  let
+    (cid, ids2) = idAllocTake ids
+  in ConstraintStore (pendingPush (Constraint cid kind meta dom span depth) q) ids2 r p
+
+-- | 空约束存储：无待处理约束、id 从 0 开始、无已尝试记录、无上一轮快照。
+export csEmpty : ConstraintStore
+csEmpty =
+  ConstraintStore pendingEmpty (IdAlloc 0) (RetryTbl (HashMap.fromList [])) passMarkerInitial
+
+-- 末尾两个字段是**可重建缓存**（真相始终是列表 / defTbl）：
+--   - `ecCtorTbl : HashMap String DtCtor`：构造子名 → DtCtor。`ecDatas` 只经 `ecAddData`
+--     增长，而 `ecAddData` 同步插入该族的构造子，所以索引始终覆盖全部已加载 data；
+--     `ecPutCtorTbl` 只做整表替换，不维护「是否完整」这类派生状态。
+-- 解表同样是「列表 + 索引」：`ecSols` 保留权威顺序，`ecSolTbl` 是它的 O(1) 索引。
+-- 两者只在 `ecPutSols` 一处原子更新；条目数直接取索引的 HashMap 计数，不另存一份。
+export record Ec(..) where
+  ecNext : Int
+  ecSols : List (Int, Value)
+  ecDefsRev : List (String, Term)
+  ecDatas : List DtData
+  -- | 族名 → DtData（与 `ecDatas` 同步维护的 O(1) 索引；真相仍是 `ecDatas`）。
+  ecDataTbl : HashMap String DtData
+  -- | 元变量创建深度段表：`(起始元变量编号, 深度)` 按编号降序。
+  -- 元变量编号单调递增，连续创建的同一深度共享一段；`newMeta` 只在深度变化时追加。
+  ecDepthRuns : List (Int, Int)
+  ecGoals : List DtGoal
+  -- | 源码 binder 的推断类型（前插；LSP 按 span 查，查询入口在 `Elab.Driver`）。
+  ecLocals : List DtLocalBind
+  -- | 是否收集 `ecLocals`（只有工具查询开启；编译器主路径不付记录成本）。
+  ecCollectLocals : Bool
+  -- 实例表是 `InstStore`（权威列表 + 按头族索引）。
+  ecInsts : InstStore
+  ecClasses : List DtClass
+  -- 统一约束存储：字典目标与行成员目标共用一张待处理表。
+  ecConstraints : ConstraintStore
+  ecDefTbl : HashMap String Term
+  ecGlobalsTbl : HashMap String Term
+  ecSolTbl : HashMap Int Value
+  ecGlobalsComplete : Bool
+  ecClausesTbl : HashMap String (List (List Pat, Expr))
+  -- | 构造子名 → DtCtor 的索引（与 `ecDatas` 同步维护；真相仍是 `ecDatas`）。
+  ecCtorTbl : HashMap String DtCtor
+  -- | 族名 / 是否索引族 / (构造子, 显式 Pi binder 数)——`ctorFamilyTable` 的缓存；
+  -- 真相仍是 `ecDatas`，`ecAddData` 增量追加。
+  ecCtorFamily : List (String, Bool, List (String, Int))
+  -- 是否含线性数据族（O(1) 早退，避免每个 Pi 都线性扫 ecdatas）。
+  ecHasLinear : Bool
+  -- 元变量创建点 / QTT 使用点登记表（显式状态线程，不依赖可变单元）。
+  ecMetaSpans : List (Int, Span)
+  ecUseSpans : List (String, Span)
+  -- 本次精化发射的 warning（按发射顺序；由 Elab 显式线程，精化出口挂到 DtProgram）。
+  ecWarnings : List Diagnostic
+  -- 诊断计数器事件（前插的只读日志；仅在 `VUNA_LOG=debug` 的规模行里归并读取）。
+  -- 用「事件列表」而不是 HashMap：每次 bump 只付一次 cons，热路径上不付哈希/桶复制。
+  ecCounters : List String
+  -- 逐定义恢复时收集的诊断（前插；出口 reverse）。严格路径不用它（首个错误直接短路）。
+  ecErrors : List Diagnostic
+
+export ecPutNext : Ec -> Int -> Ec
+ecPutNext ec n = { ec | ecNext = n }
+
+export ecPutClausesTbl : Ec -> HashMap String (List (List Pat, Expr)) -> Ec
+ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
+
+export ecDefs : Ec -> List (String, Term)
+-- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
+ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+  reverse defs
+
+-- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
+
+-- 全局签名（含构造子/族名）的哈希索引：正文类型检查的热路径用它替代线性扫 globals。
+-- 在 `elabBodies` 之前用当时的 globals 建一次；正文期间每精化一个定义就插入它的类型。
+export ecPutGlobalsTbl : Ec -> HashMap String Term -> Ec
+ecPutGlobalsTbl ec gtbl2 = { ec | ecGlobalsTbl = gtbl2 }
+
+-- 全局表是否已完整建立（bodies 阶段开始前由 elabProgramGo 置 True）。完整时
+-- globalsLookup 未命中即可返回 Nothing：省掉「线性扫全 globals」的回落
+-- （实测 16k 次/单次 check、每次扫 ~2500 项；未命中的都是数据族名）。
+export ecSetGlobalsComplete : Ec -> Bool -> Ec
+ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
+
+-- 实例表的**族桶**读入口（精确匹配，`fam` 未知 = 空表）。
+-- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
+-- | 全实例表（`InstStore` 的 list 权威视图）。
+export ecInstList : Ec -> List DtInst
+ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+  insts.instsList
+
+export ecInstsFamily : Ec -> String -> List DtInst
+ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) fam =
+  instStoreFamily insts fam
+
+-- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
+-- `perfEnabled`，因为这里会扫全表）。两个判据：
+--   1) 所有桶的条目总数 == 权威表长度（没漏、没重）；
+--   2) 每个桶逐项等于「按该族过滤权威表」的结果（桶内容与族键一致，且桶内保序）。
+-- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
+-- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
+export ecInstsAudit : Ec -> Bool
+ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors) =
+  let
+    pairs = HashMap.toList insts.instsByFamily
+    list = insts.instsList
+  in bucketCount pairs == length list && allBucketsMatch list pairs
+
+-- | 统计所有族桶里实例条目的总数。
+bucketCount : List (String, List DtInst) -> Int
+bucketCount [] = 0
+bucketCount (p :: rest) = length (secondOf p) + bucketCount rest
+
+-- | 校验每个族桶的实例名序列等于权威表按该族过滤后的序列（桶内保序、不漏不重）。
+allBucketsMatch : List DtInst -> List (String, List DtInst) -> Bool
+allBucketsMatch list [] = True
+allBucketsMatch list ((fam, bucket) :: rest) =
+  instNamesEq (map dtInstSym bucket) (map dtInstSym (filter (\i => instFamilyOf i == fam) list))
+    && allBucketsMatch list rest
+
+-- | 逐项比较两个实例名列表是否相等。
+instNamesEq : List String -> List String -> Bool
+instNamesEq [] [] = True
+instNamesEq [] (b :: brest) = False
+instNamesEq (a :: arest) [] = False
+instNamesEq (a :: arest) (b :: brest) = a == b && instNamesEq arest brest
+
+export ecAddGoal : Ec -> DtGoal -> Ec
+ecAddGoal ec g = { ec | ecGoals = append (ecGoals ec) [g] }
+
+export ecAddInst : Ec -> DtInst -> Ec
+ecAddInst ec i = if hasInstKey i.dtInstKey (ecInstList ec) then ec else ecAddInstRaw ec i
+
+export hasInstKey : String -> List DtInst -> Bool
+hasInstKey key [] = False
+hasInstKey key (i :: rest) = i.dtInstKey == key || hasInstKey key rest
+
+-- | 字典符号是否已登记（符号撞名在 codegen 层是硬错误）。
+export hasInstSym : String -> List DtInst -> Bool
+hasInstSym sym [] = False
+hasInstSym sym (i :: rest) = i.dtInstSym == sym || hasInstSym sym rest
+
+export ecAddInstRaw : Ec -> DtInst -> Ec
+ecAddInstRaw ec i = { ec | ecInsts = instStorePush (ecInsts ec) i }
+
+export ecAddClass : Ec -> DtClass -> Ec
+ecAddClass ec c = { ec | ecClasses = append (ecClasses ec) [c] }
+
+-- 约束存储读写（所有入口直接使用）。
+
+-- | 写回统一约束存储。
+export ecPutConstraints : Ec -> ConstraintStore -> Ec
+ecPutConstraints ec cons2 = { ec | ecConstraints = cons2 }
+
+-- | 取待处理约束列表（按入队顺序；O(n)，只给需要整表扫描的调用点）。
+export ecPendingList : Ec -> List Constraint
+ecPendingList ec = pendingListOf (queueOf (ecConstraints ec))
+
+-- | 待处理约束个数（O(1)，求解器的 fuel 与空转判据使用）。
+export ecPendingCount : Ec -> Int
+ecPendingCount ec = pendingCountOf (queueOf (ecConstraints ec))
+
+-- | 下一条约束的 id（单调递增；用于「只看本定义新产生的约束」）。
+export ecNextConstraintId : Ec -> Int
+ecNextConstraintId ec = idAllocNext (idsOf (ecConstraints ec))
+
+-- | 从队首取一条待处理约束（摊还 O(1)）。
+export ecPopPending : Ec -> Maybe (Constraint, Ec)
+ecPopPending ec =
+  case pendingPop (queueOf (ecConstraints ec)) of
+    Nothing => Nothing
+    Just (c, q2) => Just (c, ecPutConstraints ec (setQueue (ecConstraints ec) q2))
+
+-- | 追加一条约束到队尾（O(1)）；不分配 id。
+export ecPushPending : Ec -> Constraint -> Ec
+ecPushPending ec c =
+  let
+    cs = ecConstraints ec
+  in ecPutConstraints ec (setQueue cs (pendingPush c (queueOf cs)))
+
+-- | 用列表替换待处理队列（保持列表顺序；O(n)）。
+export ecPutPending : Ec -> List Constraint -> Ec
+ecPutPending ec pending2 =
+  ecPutConstraints ec (setQueue (ecConstraints ec) (pendingReplace pending2))
+
+-- | 分配新 id 并把一条约束追加到待处理队列末尾。
+export ecAddConstraint : Ec -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> Ec
+ecAddConstraint ec kind meta dom span depth =
+  ecPutConstraints ec (storeAddConstraint (ecConstraints ec) kind meta dom span depth)
+
+-- 已尝试记录（epoch = 解表长度）。
+-- | 查某个约束上次尝试时的 epoch（解表长度）；没试过返回 Nothing。
+export ecTriedAt : Ec -> Int -> Maybe Int
+ecTriedAt ec cid = retryLast cid (retryOf (ecConstraints ec))
+
+-- | 记录某个约束在给定 epoch 的尝试（epoch 通常是当时的解表长度）。
+export ecRecordTried : Ec -> Int -> Int -> Ec
+ecRecordTried ec cid epoch =
+  let
+    cs = ecConstraints ec
+  in ecPutConstraints ec (setRetry cs (retryRecord cid epoch (retryOf cs)))
+
+export ecEmpty : Ec
+ecEmpty =
+  Ec
+    0
+    []
+    []
+    []
+    (HashMap.fromList [])
+    []
+    []
+    []
+    False
+    instStoreEmpty
+    []
+    csEmpty
+    (HashMap.fromList [])
+    (HashMap.fromList [])
+    (HashMap.fromList [])
+    False
+    (HashMap.fromList [])
+    (HashMap.fromList [])
+    []
+    False
+    []
+    []
+    []
+    []
+    []
+
+-- | 开启 / 关闭局部 binder 类型收集（工具查询路径开启）。
+export ecSetCollectLocals : Ec -> Bool -> Ec
+ecSetCollectLocals ec on = { ec | ecCollectLocals = on }
+
+-- | 追加一条局部 binder 的推断类型（前插；出口 reverse 成源序）。
+export ecAddLocal : Ec -> DtLocalBind -> Ec
+ecAddLocal ec b = { ec | ecLocals = (::) b (ecLocals ec) }
+
+-- | 记录一个已在上下文里的 binder 的推断类型（`ctx` 的最新项必须是该 binder）。
+-- 空名字 / 占位 span 不记（合成 binder 不参与 LSP 查询）。
+export ctxRecordBinder : String -> Span -> Ctx -> Ec -> Ec
+ctxRecordBinder name sp ctx ec =
+  if not ec.ecCollectLocals then
+    ec
+  else if name == "" || name == "_" || isSpanEmpty sp then
+    ec
+  else
+    case ctx.ctxItems of
+      [] => ec
+      (_, ty) :: _ => ecAddLocal ec (DtLocalBind name sp ty ctx.ctxItems)
+
+-- 解表的哈希索引（键 = 元变量编号的十进制串）：`substDictTerm`/`rezonkDefs` 会对每个
+-- 定义体的每个元变量查解，关联表是 O(#解) 一次；索引把它降到 O(1)。
+
+-- force/conv 的解表包装：list（权威）+ 哈希索引（O(1) 查）+ 元变量创建深度段表
+-- （求解点就地检查解的作用域）。
+export ecSolsP : Ec -> Sols
+ecSolsP ec = solsOf (ecSolTbl ec) (ecSols ec) (ecDepthRuns ec)
+
+export ecPutSols : Ec -> List (Int, Value) -> Ec
+ecPutSols ec sols2 =
+  let
+    delta = solsDelta (ecSols ec) sols2
+    soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
+  in { ec | ecSols = sols2, ecSolTbl = soltbl2 }
+
+-- 元变量创建深度段表：从 `DtProgram.dtProgDepths` 重建精化状态时连同解表一起恢复，
+-- 否则后续求解读不到导入程序里的元变量深度（`newMeta` 之外的唯一登记入口）。
+-- 只在起始状态（`ecOfProgram`）调用；导入程序的元变量编号都小于之后新建的编号。
+export ecPutDepths : Ec -> List (Int, Int) -> Ec
+ecPutDepths ec ds = { ec | ecDepthRuns = ds }
+
+-- | O(1) 读解表条目数（求解器的 epoch 判据）。
+-- 解表索引（`ecSolTbl`）的计数由 HashMap 自身 O(1) 维护；不再单独存一份计数。
+export ecSolsCountOf : Ec -> Int
+ecSolsCountOf ec = natToInt (HashMap.size (ecSolTbl ec))
+
+-- | 记录一轮求解结束时的 (下一 id, 解表数)，供下一轮的空转判据。
+export ecPutPassMarker : Ec -> Ec
+ecPutPassMarker ec =
+  let
+    cs = ecConstraints ec
+    marker = PassMarker (idAllocNext (idsOf cs)) (ecSolsCountOf ec)
+  in ecPutConstraints ec (setPass cs marker)
+
+-- | 自上次求解轮以来没有新约束、解表也没增长 ⇒ 这一轮必然全部跳过，可整体省掉。
+export ecDictPassIdle : Ec -> Bool
+ecDictPassIdle ec =
+  let
+    cs = ecConstraints ec
+  in passIdle (passOf cs) (idAllocNext (idsOf cs)) (ecSolsCountOf ec)
+
+-- 新解是前插的：旧表头编号之前的条目就是本次新增的解。
+solsDelta : List (Int, Value) -> List (Int, Value) -> List (Int, Value)
+solsDelta [] cur = cur
+solsDelta ((oid, ov) :: rest) cur = prefixUntilId oid cur
+
+prefixUntilId : Int -> List (Int, Value) -> List (Int, Value)
+prefixUntilId pid [] = []
+prefixUntilId pid ((cid, cv) :: rest) =
+  if cid == pid then [] else (cid, cv) :: prefixUntilId pid rest
+
+-- 数据族名在 `ecDatas` 里（`data T` 与值 `T` 同名时，类型位置必须保持族身份）。
+memDataNameIn : String -> List DtData -> Bool
+memDataNameIn name [] = False
+memDataNameIn name (d :: rest) = if dtDataName d == name then True else memDataNameIn name rest
+
+-- 值定义进 delta 表；但与数据族同名的定义**不进**——否则 `force` 会把签名里的
+-- `TGlobal T`（类型位置，本应是族）delta 展开成值定义体，`T` 就退化成了值类型。
+-- 定义体仍进 `ecDefs`（codegen 照常产出 `v_T`），只是不做定义性展开。
+export ecAddDef : Ec -> (String, Term) -> Ec
+ecAddDef ec d =
+  let
+    delta =
+      if memDataNameIn (firstOf d) (ecDatas ec) then
+        ecDefTbl ec
+      else
+        HashMap.insert (firstOf d) (secondOf d) (ecDefTbl ec)
+  in { ec | ecDefsRev = d :: ecDefsRev ec, ecDefTbl = delta }
+
+export ecRemoveDefTbl : String -> Ec -> Ec
+ecRemoveDefTbl name ec =
+  let
+    t = HashMap.remove name (ecDefTbl ec)
+  in { ec | ecDefTbl = t }
+
+-- | 构造子的显式 Pi binder 数（模式子模式 / 穷尽性见证用）。
+export explicitPiArity : Term -> Int
+explicitPiArity (TPi n implicit rig dom cod) =
+  if implicit then explicitPiArity cod else 1 + explicitPiArity cod
+explicitPiArity _ = 0
+
+-- 索引族不能只按构造子名字判覆盖性：索引精化会让某些构造子在该类型下不可构造
+-- （`Vec 2 a` 没有 `VNil`）。判据看构造子的结果索引：只要有一个构造子的结果族参数
+-- 不是裸变量，就是索引族。
+familyIndexed : DtData -> Bool
+familyIndexed d = anyCtorIndexed (dtDataCtors d)
+
+anyCtorIndexed : List DtCtor -> Bool
+anyCtorIndexed [] = False
+anyCtorIndexed (c :: rest) = ctorResultIndexed c || anyCtorIndexed rest
+
+ctorResultIndexed : DtCtor -> Bool
+ctorResultIndexed c =
+  case resultSpine (dtCtorType c) of
+    (_, args) => anyNonVarArg args
+
+anyNonVarArg : List Term -> Bool
+anyNonVarArg [] = False
+anyNonVarArg (a :: rest) =
+  case a of
+    TVar _ _ _ => anyNonVarArg rest
+    _ => True
+
+-- | 一个 data 声明的族缓存条目：族名 / 是否索引族 / (构造子, 显式参数个数)。
+export ctorFamilyEntryOf : DtData -> (String, Bool, List (String, Int))
+ctorFamilyEntryOf d =
+  (dtDataName d,
+    if familyIndexed d then False else True,
+    map (\c => (dtCtorName c, explicitPiArity (dtCtorType c))) (dtDataCtors d))
+
+-- | 整张族缓存（与 `ecDatas` 顺序一致）。
+export ctorFamilyOfDatas : List DtData -> List (String, Bool, List (String, Int))
+ctorFamilyOfDatas datas = map ctorFamilyEntryOf datas
+
+dataPairOf : DtData -> (String, DtData)
+dataPairOf d = (dtDataName d, d)
+
+-- | 从 `DtData` 列表建立族名索引（与 `ecDatas` 同序，后出现的同名覆盖前面的）。
+export dataTblOfDatas : List DtData -> HashMap String DtData
+dataTblOfDatas datas = HashMap.insertAll (map dataPairOf datas) (HashMap.fromList [])
+
+export ecAddData : Ec -> DtData -> Ec
+ecAddData ec d =
+  let
+    ctortbl2 = HashMap.insertAll (dataCtorPairs d) (ecCtorTbl ec)
+    datatbl2 = HashMap.insertAll [(dtDataName d, d)] (ecDataTbl ec)
+  in { ec
+    | ecDatas = append (ecDatas ec) [d],
+    ecDataTbl = datatbl2,
+    ecCtorTbl = ctortbl2,
+    ecCtorFamily = append (ecCtorFamily ec) [ctorFamilyEntryOf d],
+    ecHasLinear = if dtDataLinear d then True else ecHasLinear ec
+  }
+
+-- 构造子索引：名字 → DtCtor（唯一真相仍是 `ecDatas`；表只是可重建缓存）。
+export ctorTblOfDatas : List DtData -> HashMap String DtCtor
+ctorTblOfDatas datas = HashMap.insertAll (concatMap dataCtorPairs datas) (HashMap.fromList [])
+
+dataCtorPairs : DtData -> List (String, DtCtor)
+dataCtorPairs d = map (\c => (dtCtorName c, c)) (dtDataCtors d)
+
+-- 整体替换构造子索引表；只动 `ecCtorTbl`，不碰约束存储。
+export ecPutCtorTbl : Ec -> HashMap String DtCtor -> Ec
+ecPutCtorTbl ec ctortbl2 = { ec | ecCtorTbl = ctortbl2 }
+
+-- 定义体求值结果没有缓存：按定义记忆化的前置安全检查比命中收益更贵（A/B −2~3%，
+-- 见 docs/reference/performance.md），因此 `force` 每次 delta 展开都重新求值。
+
+-- 元变量创建点登记表的读写（纯状态；调用方通过 Ec 线程）。
+
+-- | 写回元变量创建点登记表。
+export ecPutMetaSpans : Ec -> List (Int, Span) -> Ec
+ecPutMetaSpans ec mspans2 = { ec | ecMetaSpans = mspans2 }
+
+-- | 写回 QTT 使用点登记表。
+export ecPutUseSpans : Ec -> List (String, Span) -> Ec
+ecPutUseSpans ec uspans2 = { ec | ecUseSpans = uspans2 }
+
+-- warning 列表的读写（精化期就地追加；精化出口把最终列表挂到 DtProgram）。
+
+-- | 写回 warning 列表。
+export ecPutWarnings : Ec -> List Diagnostic -> Ec
+ecPutWarnings ec warnings2 = { ec | ecWarnings = warnings2 }
+
+-- | 追加一条 warning（保持发射顺序；warning 数量小，尾部 append 足够）。
+export ecAddWarning : Ec -> Diagnostic -> Ec
+ecAddWarning ec d = ecPutWarnings ec (append (ecWarnings ec) [d])
+
+-- 诊断计数器：只在 `VUNA_LOG=debug` 的 elab dump 里读取，不参与语义。
+export ecBump : Ec -> String -> Ec
+ecBump ec k = { ec | ecCounters = (::) k (ecCounters ec) }
+
+-- 逐定义恢复时收集的诊断（前插顺序；出口 reverse 成源序）。
+export ecAddError : Ec -> Diagnostic -> Ec
+ecAddError ec d = { ec | ecErrors = (::) d (ecErrors ec) }
+
+export datasHaveLinear : List DtData -> Bool
+datasHaveLinear [] = False
+datasHaveLinear (d :: rest) = dtDataLinear d || datasHaveLinear rest
+
+-- 局部上下文：最近绑定的在前。
+--
+-- 两种并行表示，按用途分工（对外只经 `ctxEnv` 的 `CtxEnvView` 选择）：
+--   - `ctxItems`：名字 + 类型**项**（de Bruijn index 形态），用于展示与洞目标；
+--   - `ctxEnvF`：未代入精化的求值环境（`CtxEnvDeclared`），按「新 binder 取 depth-1」
+--     前插维护（O(1)）；已有的 level 在 (idx+1, depth+1) 下不变，所以不需要重建。
+--
+-- refinements 是索引精化：level ↦ Value（level 形态，可提到更新的 binder，无需 de Bruijn
+-- 搬运）。代入后的求值环境在精化/绑定点算一次（`ctxEnvRF`，`CtxEnvRefined`），取用侧
+-- O(1) —— 分支里每次类型求值都重建一遍整个环境的话，代价是 O(深度 × 类型尺寸)，实测是热路径。
+export record Ctx(..) where
+  ctxItems : List (String, Term)
+  ctxEnvF : List Value
+  ctxRefVals : List (Int, Value)
+  -- 深度在绑定点维护：`length ctxItems` 是 O(depth)，而它在每个变量引用/分支/隐式实参
+  -- 上都会被读，实测是热路径。
+  ctxDepthF : Int
+  -- 已代入精化的求值环境（`ctxRefVals` 为空时与 `ctxEnvF` 同一个列表）。
+  ctxEnvRF : List Value
+
+export ctxDepth : Ctx -> Int
+ctxDepth ctx = ctx.ctxDepthF
+
+export ctxBind : String -> Term -> Ctx -> Ctx
+ctxBind name ty (Ctx items env refs d rEnv) =
+  let
+    v = VNeutral (NVar name d [])
+  in Ctx ((name, ty) :: items) (v :: env) refs (d + 1) (v :: rEnv)
+
+-- 把一个 Value 形态的类型重新 quote 成项再入上下文（Pi 值里的域只有 Value）。
+export ctxBindValue : String -> Value -> Ctx -> Ctx
+ctxBindValue name dom (Ctx items env refs d rEnv) =
+  let
+    v = VNeutral (NVar name d [])
+  in Ctx ((name, quote d dom) :: items) (v :: env) refs (d + 1) (v :: rEnv)
+
+-- 记录一批精化：新 binder 不受影响（精化只指更老的 level），环境其余部分重算一次。
+export ctxRefine : Ctx -> List (Int, Value) -> Ctx
+ctxRefine (Ctx items env refs d rEnvOld) more =
+  let
+    refs2 = append refs more
+  in Ctx items env refs2 d (refinedEnv refs2 env)
+
+export ctxLookupAt : String -> List (String, Term) -> Int -> Maybe (Int, Term)
+ctxLookupAt name [] idx = Nothing
+ctxLookupAt name ((n, ty) :: rest) idx =
+  if n == name then Just (idx, ty) else ctxLookupAt name rest (idx + 1)
+
+export ctxLookup : String -> Ctx -> Maybe (Int, Term)
+ctxLookup name ctx = ctxLookupAt name ctx.ctxItems 0
+
+-- 求值环境代入索引精化：没有精化时直接复用环境（O(1)），有精化才逐项重写。
+export refinedEnv : List (Int, Value) -> List Value -> List Value
+refinedEnv [] env = env
+refinedEnv refs env = map (refineValue refs defaultFuel) env
+
+-- 上下文的求值环境：binder 的 level 从底部开始，与 quote 约定一致。
+export ctxEnvAt : List (String, Term) -> Int -> Int -> List Value
+ctxEnvAt [] idx depth = []
+ctxEnvAt ((name, ty) :: rest) idx depth =
+  VNeutral (NVar name (depth - idx - 1) []) :: ctxEnvAt rest (idx + 1) depth
+
+-- 未代入精化 / 已代入精化是同一环境的两种**视图**，由 `CtxEnvView` 在调用点声明；
+-- 不允许再有第二个入口按名字二选一：
+--   * `CtxEnvDeclared`：声明侧视角（不代入索引精化）。表示 / 擦除判据要求「声明成什么
+--     就按什么算」，不能被 case 的索引精化改写；
+--   * `CtxEnvRefined`：取用侧视角（代入分支内的索引等式）。分支里的类型求值与
+--     `varTypeValue` 走它，否则归约后留下未精化的中性变量。
+export data CtxEnvView(..) : Type where
+  CtxEnvDeclared : CtxEnvView
+  CtxEnvRefined : CtxEnvView
+
+-- 上下文的求值环境（唯一入口；从底部开始，与 quote 约定一致）。
+export ctxEnv : CtxEnvView -> Ctx -> List Value
+ctxEnv CtxEnvDeclared (Ctx items env refs d rEnv) = env
+ctxEnv CtxEnvRefined ctx = ctx.ctxEnvRF
+
+-- 把精化代入一个值。精化是「level ↦ Value」，而求值环境里的 binder 都是中性变量，
+-- 求值后做一次重写即可（索引位置上出现的基本是中性变量或构造子值）。resolveLevel 处理链式精化。
+-- 卡住的 case / 投影也要下钻：它们的求值环境与投影 base 里同样可能出现被精化的变量。
+export refineValue : List (Int, Value) -> Int -> Value -> Value
+refineValue [] fuel v = v
+refineValue refs fuel v =
+  if fuel <= 0 then
+    v
+  else
+    case v of
+      VNeutral n =>
+        case n of
+          NVar name lvl sp =>
+            let
+              sp2 = map (refineValue refs (fuel - 1)) sp
+            in case refineLookup lvl refs of
+              Just r => applySpine (refineValue refs (fuel - 1) r) sp2
+              Nothing => VNeutral (NVar name lvl sp2)
+          NGlobal g sp => VNeutral (NGlobal g (map (refineValue refs (fuel - 1)) sp))
+      VCon c args => VCon c (map (refineValue refs (fuel - 1)) args)
+      VApp f a => VApp (refineValue refs (fuel - 1) f) (refineValue refs (fuel - 1) a)
+      VCase scrut alts => VCase (refineValue refs (fuel - 1) scrut) (map (refineAlt refs (fuel - 1)) alts)
+      VProj base c tele i fi => refineProj refs (fuel - 1) (refineValue refs (fuel - 1) base) c tele i fi
+      VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineClo refs (fuel - 1) th) (refineClo refs (fuel - 1) el)
+      VMeta m sp => VMeta m (map (refineValue refs (fuel - 1)) sp)
+      VType _ => v
+      VPi _ _ _ _ _ => v
+      VLam _ _ _ => v
+      VInt _ => v
+      VNat _ => v
+      VStr _ => v
+      VBool _ => v
+      VFloat _ => v
+
+-- case 分支体的求值环境同样代入精化：分支体求值时直接读闭包环境（`applyCaseAlt` 把构造子
+-- 实参前插进去），不代入就会在归约后留下未精化的中性变量。
+refineAlt : List (Int, Value) -> Int -> VCaseAlt -> VCaseAlt
+refineAlt refs fuel (VCaseAlt name binders (Closure env body)) =
+  VCaseAlt name binders (Closure (map (refineValue refs fuel) env) body)
+
+-- | `if` 分支 thunk 的闭包环境同样代入精化（分支体读环境，不在体内直接引用 level）。
+refineClo : List (Int, Value) -> Int -> Closure -> Closure
+refineClo refs fuel (Closure env body) = Closure (map (refineValue refs fuel) env) body
+
+-- 记录投影：base 代入精化后若是构造子值就直接取字段（iota）并继续代入——字段本身也可能是
+-- 待精化的 binder，漏掉它投影会停在构造子字段上；base 仍是中性时保留卡住的投影
+-- （它的字段可能晚些才可归约）。
+refineProj : List (Int, Value) -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
+refineProj refs fuel (VCon cname args) c tele i fi =
+  case argAt i args of
+    Just a => refineValue refs fuel a
+    Nothing => VProj (VCon cname args) c tele i fi
+refineProj refs fuel base c tele i fi = VProj base c tele i fi
+
+export refineLookup : Int -> List (Int, Value) -> Maybe Value
+refineLookup lvl [] = Nothing
+refineLookup lvl ((l, v) :: rest) = if l == lvl then Just v else refineLookup lvl rest
+
+-- 在取用点把精化代入求值环境再 eval（闭包捕获环境，域/余域递归精化）。见 docs/reference/core.md。
+export evalCtx : Ctx -> Term -> Value
+evalCtx ctx ty = eval (ctxEnv CtxEnvRefined ctx) ty
+
+-- 局部变量 i 的类型。快路径直接读绑定点缓存的类型值（level 形态，无需 weaken）；
+-- 越界时回落到「项 + 当前环境」的老路径，行为与缓存未命中一致。
+export varTypeValue : Ctx -> Int -> Term -> Value
+varTypeValue ctx idx ty = eval (ctxEnv CtxEnvRefined ctx) (shift 0 (idx + 1) ty)
+
+export emptyCtx : Ctx
+emptyCtx = Ctx [] [] [] 0 []
+
+-- ---------------------------------------------------------------
+-- 错误 / 状态 helper
+-- ---------------------------------------------------------------
+export errAt : Span -> String -> Check a
+errAt sp msg = rawAt sp msg
+
+-- 新建元变量并记录创建深度（求解时的作用域检查用）。
+-- 同深度连续创建只共享一个段；深度变化时以当前编号开启新段。
+export newMeta : Ctx -> Ec -> (Term, Ec)
+newMeta ctx ec =
+  let
+    n = ecNext ec
+    d = ctxDepth ctx
+    runs = ecDepthRuns ec
+    runs2 =
+      case runs of
+        (_, d0) :: _ => if d0 == d then runs else (n, d) :: runs
+        [] => [(n, d)]
+  in (TMeta n, { ec | ecNext = n + 1, ecDepthRuns = runs2 })
+
+export forceVal : Ec -> Value -> Value
+forceVal ec v = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
+
+-- 完整精化，额外返回洞目标与最终状态（供 LSP 的洞显示）。
+-- 还带上收尾时的 globals / 实例表 / 类表 / 元变量游标——REPL 的表达式求值要在
+-- 与程序相同的环境里精化一条表达式（`dtEvalExprIn`），这些状态不属于「定义」但对
+-- 精化是必需的。
+export record DtProgram(..) where
+  dtProgDatas : List DtData
+  dtProgDefs : List DtDef
+  dtProgGoals : List DtGoal
+  dtProgSols : List (Int, Value)
+  dtProgGlobals : List (String, Term)
+  dtProgInsts : List DtInst
+  dtProgClasses : List DtClass
+  dtProgNext : Int
+  -- | 元变量创建深度段表（`(起始编号, 深度)` 降序），不是逐元变量一条。
+  dtProgDepths : List (Int, Int)
+  -- 本次精化发射的 warning（诊断出口；驱动层按检查单元过滤）。
+  dtProgWarnings : List Diagnostic
+
+-- 解表 → 索引（键 = 元变量编号的十进制串）。解表里每个元变量最多一条解，顺序无关。
+export solsToTbl : List (Int, Value) -> HashMap Int Value
+solsToTbl sols = HashMap.insertAll sols (HashMap.fromList [])
+
+export ecPutDefTbl : Ec -> HashMap String Term -> Ec
+ecPutDefTbl ec deftbl2 = { ec | ecDefTbl = deftbl2 }

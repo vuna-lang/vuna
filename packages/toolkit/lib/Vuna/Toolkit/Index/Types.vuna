@@ -4,7 +4,8 @@
 -- 文本渲染在 [Vuna.Toolkit.Index.Render]。
 module Vuna.Toolkit.Index.Types where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 
 -- ---------------------------------------------------------------
 -- 数据模型

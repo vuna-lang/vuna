@@ -1,10 +1,10 @@
 -- | 键泛型的持久集合，内部是键都映射到 `True` 的 `HashMap a Bool`；构造器不导出。键要求 `Eq` + `Hashable`（同 [Base.Container.HashMap]）；`toList` 按 fragment 序展开，**不保证插入序**，`size` 由底层计数字段 O(1) 读取。
 module Base.Container.HashSet where
 
-import Vuna.Core
+import Core
 import Base.Data.Bool
 import Base.Class.Eq
--- base 模块不自动注入 Prelude，容器的限定名（`Base.Container.HashMap.*`）需要显式 import。
+-- base 模块不自动注入 Core，容器的限定名（`Base.Container.HashMap.*`）需要显式 import。
 import Base.Container.HashMap
 import Base.Class.Hashable
 import Base.Data.List

@@ -5,7 +5,7 @@
 -- 用 `dropEffHead` 擦掉。
 module Base.Effect.TestRow where
 
-import Vuna.Core
+import Core
 import Base.Effect.Clock
 import Base.Effect.Console
 import Base.Effect.Core

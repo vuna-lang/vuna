@@ -4,8 +4,8 @@ name = "vuna"
 
 [dependencies]
 vuna-obs = "../obs"
-vuna-compiler-base = "../compiler-base"
-vuna-compiler = "../compiler"
+vunac-base = "../compiler-base"
+vunac = "../vunac"
 vuna-base = "../base"
 vuna-http = "../http"
 vuna-plugin-kit = "../plugin-kit"

@@ -1,0 +1,14 @@
+import Base
+-- `deriving via field` 把 Show/Eq 委托给 newtype 唯一字段的实例（Show 输出底层值）。
+newtype UserId : Type where
+  MkUserId : Int -> UserId
+deriving via field (Show, Eq)
+
+u : UserId
+u = MkUserId 3
+
+v : UserId
+v = MkUserId 3
+
+main : String
+main = show u ++ (if u == v then "/eq" else "/ne")

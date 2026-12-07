@@ -1,0 +1,13 @@
+import Base
+-- 负例：命名实例语法非法（`as name` 不是合法语法）。
+class Pretty a where
+  pretty : a -> String
+
+data Color : Type where
+  Red : Color
+
+instance Pretty Color as fancy where
+  pretty c = "fancy"
+
+main : String
+main = pretty Red

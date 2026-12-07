@@ -1,14 +1,15 @@
 -- | 优化链的 pass 表：名字、层、kind 与观测 span 的唯一真源。
 module Vuna.Ir.PassTable where
 
+import Base
 -- pass 表是**纯数据**：顺序声明与实现分开，表可以被单测、`--only` 与观测词汇表共用。
 -- 各后端的驱动仍按自己的数据依赖串接步骤（例如 native 的段间查询），表只回答
 -- 「有哪些步骤、叫什么、属于哪一层、是否要在前后校验 / dump」。
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.CompilerObs
+import Vunac.Base.Check
+import Vunac.Base.CompilerObs
 import Vuna.Ir.Model
 import Vuna.Ir.Validate
 

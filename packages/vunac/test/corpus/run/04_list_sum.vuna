@@ -1,0 +1,10 @@
+import Base
+-- `Core` 恒注入 → 直接可用 `Core.List`（`Nil` / `::`）；本夹具还 `import Base` 用 helper。
+-- 本夹具覆盖「List 字面量 + 递归求和」。
+-- canonical `Base.Data.List.List` 与本地 `data List` 并存时按期望类型解析。
+sum : List Int -> Int
+sum Nil = 0
+sum (x :: xs) = x + sum xs
+
+main : Int
+main = sum [1, 2, 3]

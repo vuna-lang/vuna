@@ -1,0 +1,13 @@
+import Base
+-- linear record 的最小正例：句柄恰好消费一次。
+linear record Box a where
+  unbox : a
+
+mkBox : a -> Box a
+mkBox x = Box x
+
+readBox : (1 b : Box Int) -> Int
+readBox (Box x) = x
+
+main : Int
+main = readBox (mkBox 41)

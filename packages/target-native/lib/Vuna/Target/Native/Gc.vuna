@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Gc where
 
+import Base
 -- native 后端的两代标记-清扫 GC（非移动）。
 --
 -- 根集（单线程）：沿 `rbp` 链逐帧保守扫（帧内每个机器字都当候选指针）、`.bss` 的

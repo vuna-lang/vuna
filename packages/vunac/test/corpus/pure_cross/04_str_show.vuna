@@ -1,0 +1,3 @@
+import Base
+main : String
+main = "ab" ++ "cd" ++ strFromInt 12

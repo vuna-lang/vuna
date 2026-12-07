@@ -1,12 +1,12 @@
 # 包管理与工具链命令
 
 本文覆盖 `vuna.toml` 包格式、workspace / 依赖 DAG，以及产品 CLI 的工具链子命令。
-语言语法见 [language.md](language.md)，编译器侧 CLI（`vuna-compiler`）与 seed 的关系见
+语言语法见 [language.md](language.md)，编译器侧 CLI（`vunac`）与 seed 的关系见
 [bootstrap.md](bootstrap.md)。
 
 ## 包管理与工具链
 
-- 包元信息用 `vuna.toml`（TOML 子集）：`[package]`（`name`，可选 `implicit-prelude`）、`[workspace]`（members）、
+- 包元信息用 `vuna.toml`（TOML 子集）：`[package]`（`name`）、`[workspace]`（members）、
   `[export]`（modules）、`[diagnostics]`（format / warnings / max-errors，见 [diagnostics.md](diagnostics.md) §5.1）、
   `[dependencies]`（依赖声明，见下节）、`[app-dependencies]` / `[test-dependencies]`（只作用于 app / test
   作用域，见「依赖作用域」）、`[layers]`（包内模块的依赖方向，见「层约束」）、
@@ -14,16 +14,12 @@
   见 [lint.md](lint.md) §1.1）。
   TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、
   点键、内联表、表数组、多行字符串与 `\uXXXX` 转义；**不支持**浮点与日期时间（显式报错，
-  不静默近似）。未知 section / key、以及 `[package]` 里出现 `name` / `implicit-prelude`
+  不静默近似）。未知 section / key、以及 `[package]` 里出现 `name`
   之外的 key 都是错误，不静默忽略
   （`[capabilities]` / `[trust]` / `[privileged]` 均不存在，出现即未知 section/key）。
-- **`[package]` 的 `implicit-prelude`**（布尔，默认 `true`；key 名沿用）：本包模块（含入口文件
-  `app/Main.vuna`）是否自动注入 `Vuna.Core` 与 `Base` 两项。`false` 关闭本包全部模块的自动
-  注入，显式 `import Vuna.Core` / `import Base` 仍然可用；它不影响本包的 `Base` 门面被依赖方
-  注入——依赖本包的包照常自动导入它。无 manifest 的 ad-hoc 单文件按 base-only 上下文处理：
-  自动获得 `Vuna.Core` 并注入 `Base`。`packages/core/vuna.toml` 与 `packages/base/vuna.toml`
-  都设为 `false`（core 模块自身不注入；base 模块显式 `import Vuna.Core`，`Base` 门面供依赖方
-  自动注入）。注入规则见 [stdlib.md](stdlib.md)「自动导入」。
+- **自动导入没有开关**：`Core` 对每个模块（含入口文件 `app/Main.vuna` 与 ad-hoc 单文件）
+  恒注入且不能关闭；`Base` 不自动注入，需要标准库时必须显式 `import Base`（或具体
+  `Base.*` 模块）。规则见 [stdlib.md](stdlib.md)「自动导入」。
 - **workspace 根有两种形态**：根包（Cargo 风格，根 `vuna.toml` 同时含 `[workspace]` 与
   `[package]`）与虚拟根（只有 `[workspace]`，没有 `[package]`）。成员是子目录，各自有自己的
   `vuna.toml`。虚拟根只允许 `[workspace]` 与工具配置段（`[lint]` / `[diagnostics]` /
@@ -32,10 +28,9 @@
   `compile <虚拟根>` 报 `PKG_NotPackage`。REPL / LSP / 单文件检查在虚拟根上使用
   **workspace 上下文**：模块根 = 各成员包的 `lib`（每根按该成员自己的 `[export]` 限制），
   没有单一包身份（`contextPackageName` 为空串）；成员目录内的文件仍用最近的包上下文。
-  workspace 上下文同样自动获得 `Vuna.Core`，依赖闭包里含 `vuna-base` 时再注入 `Base`；成员
-  文件的自动注入仍由该成员自己的 `[package] implicit-prelude` 决定。
+  workspace 上下文同样自动获得 `Core`；`Base` 由各文件显式 import。
 - **成员路径可以嵌套**：`members` 是相对 workspace 根的相对路径（如
-  `packages/compiler`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/`
+  `packages/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/`
   下（`packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,core,base,obs,cli,toolkit,json,fmt,lint,lsp,repl,test,http,web,web-cli}`）；新增包 = 在 `packages/` 下建目录并在
   `[workspace].members` 加一行。
 - 每包固定三目录：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
@@ -51,17 +46,16 @@
   + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `app/` 模块另外加上本包 `app/`），
   跨包只认依赖包 `[export]` 列表，隐藏模块报
   `is not exported by package ...`。无 manifest 的文件只有 base 上下文（`VUNA_BASE` 覆盖，
-  否则按可执行文件相对布局探测），这类 ad-hoc 单文件自动获得 `Vuna.Core` 并注入 `Base`；
-  包内模块的两项自动注入可由该包 `[package]` 的 `implicit-prelude = false` 关闭（见
-  [stdlib.md](stdlib.md)）。
+  否则按可执行文件相对布局探测），这类 ad-hoc 单文件自动获得 `Core`，`Base` 需显式
+  import（见 [stdlib.md](stdlib.md)）。
   **目录入口**（`check/build <dir>`）只认该目录自己的 manifest，不向上找。
 - **依赖图内包名唯一**：包名参与「同包永远可见」判定，因此同名不同目录是配置错误。同名同
   目录的 diamond 依赖合法；同名不同目录在加载期报 `duplicate package name ...`。
-- 编译器 CLI（`packages/compiler/lib/Vuna/Compiler/Driver/CompilerCli.vuna`）：`vuna-compiler` 提供
-  `compile/check/build`，入口 `packages/compiler/app/Main.vuna`；**seed 只由这个入口的闭包
+- 编译器 CLI（`packages/vunac/lib/Vunac/Driver/CompilerCli.vuna`）：`vunac` 提供
+  `compile/check/build`，入口 `packages/vunac/app/Main.vuna`；**seed 只由这个入口的闭包
   （入口 import 闭包 ∪ 本包 `[export].modules`）生成**。
   产品 CLI 分三层：入口 `vuna`（`packages/cli/lib/Vuna/Cli.vuna`）只做发现与路由；工具命令在
-  `vuna-toolchain` 插件（`packages/toolchain/`）；编译器命令在 `vuna-compiler` 插件——它就是
+  `vuna-toolchain` 插件（`packages/toolchain/`）；编译器命令在 `vunac` 插件——它就是
   compiler 包自己的入口（与自举 stage-1 同一产物），在进程内调库实现 `check/build/compile`：
 
   - `vuna compile [--no-print] (<entry.vuna> | <package-dir>) OUTDIR`：DT 精化 → 擦除型
@@ -116,7 +110,7 @@
     引用者与建议测试标签；索引每次调用在进程内重建（不落对象库），refs 带行 / 列位置，
     没有刷新命令；
   - `vuna version` / `vuna --version`：打印 `vuna <版本>`；版本唯一真源是
-    `packages/compiler/lib/Vuna/Compiler/Base/Version.vuna`。
+    `packages/vunac/lib/Vunac/Base/Version.vuna`。
 - 示例：`examples/multi/` 是多包 workspace（根包 + 成员包 `greet` + `base` 路径依赖），
   本地用 `vuna pack examples/multi` / `vuna test examples/multi` 验证包管理路径；
   CI 侧由 `cli/steps_native/41_workspace_build` 覆盖它的 build / run / test / fmt / doc。
@@ -130,7 +124,7 @@
 ## 效应边界（无 manifest 门控）
 
 - 没有 manifest 级能力 / 特权 / 信任机制：`vuna.toml` 没有 `[capabilities]`、`[trust]`、
-  `[privileged]`；`[package]` 只接受 `name` 与可选 `implicit-prelude`。
+  `[privileged]`；`[package]` 只接受 `name`。
 - 任何包（用户包、ad-hoc 文件）都可以直接调用 `prim_*`（纯原语）。效果原语是隐藏名
   （`@vuna@prim_eff_*` / `@vuna@host@*`，只有第一方包可引用），只由 base 的 Eff handler 与
   编译器/工具链内部使用。编译器没有包级原语白名单、宿主模块 import 门控、`unsafe` 的
@@ -138,7 +132,7 @@
 - **用户面唯一入口**：标准库与用户代码经 `Base.Effect.Core.*` 标签 + handler 表达效果
   （`consolePrint` / `fsReadFile` / `selfExit` …；入口执行点 `runPure : Eff [] a -> a`）。
   宿主原语是 `@vuna@` 内部名，只有第一方包可引用——这条边界由名字可见性保证，不是能力位检查：
-  `@vuna@` 名字只对第一方包（`vuna-base` / `vuna-compiler-base` / `vuna-compiler` /
+  `@vuna@` 名字只对第一方包（`vuna-base` / `vunac-base` / `vunac` /
   `vuna-obs`）放行，判据是包归属，伪造 `lib/Base/X.vuna` 不受信。
 - **显式接受的损失**（无 manifest 门控）：宿主层 import 门控、
   每包原语白名单、`unsafe` 定义级审计、网络仅根包可用。仍然有效的边界决策：唯一动作类型
@@ -203,31 +197,28 @@ path = "../greet"
 name = "vuna"
 
 [workspace]
-members = ["compiler", "base"]
+members = ["packages/vunac", "packages/base"]
 
 [dependencies]
-vuna-compiler = "compiler"
-vuna-base = "base"
+vunac = "packages/vunac"
+vuna-base = "packages/base"
 ```
 
 ```toml
 # 成员包（库包）：用 [export] 列出跨包可见的模块
 [package]
 name = "my-lib"
-implicit-prelude = false   # 可选，默认 true；false = 本包模块不自动注入 Vuna.Core / Base
 
 [export]
 modules = ["My.Lib", "My.Lib.Internal"]
 ```
 
 （`vuna-base` 的名单同样列出全部 `Base.*` 模块——标准库叶子模块也是公开面；见
-[stdlib.md](stdlib.md)「模块」一节。`packages/core/vuna.toml` 与 `packages/base/vuna.toml`
-都设 `implicit-prelude = false`：core 模块自身不注入，base 模块显式 `import Vuna.Core`，
-`Base` 门面供依赖方自动注入。）
+[stdlib.md](stdlib.md)「模块」一节。`Core` 恒注入；`Base` 门面需要显式 import。）
 
 （`vuna-base` 不在 `[dependencies]` 里依赖别的包；上例的 `[dependencies]` 段从略。
-成员包 manifest 以 `[package]` + `[export]` 为核心（`[package]` 里 `name` 之外只允许
-可选 `implicit-prelude`；其余可选段见上文清单）：
+成员包 manifest 以 `[package]` + `[export]` 为核心（`[package]` 里只允许 `name`；
+其余可选段见上文清单）：
 没有能力 / 特权 / 信任 section。宿主层原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`
 （只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用）；`Base.Effect` 只是效应模块的
 命名空间门面，不包原语。）
@@ -235,7 +226,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 `[export]` 的每个名字都是模块全名；`[dependencies]` 的值是相对该包目录的路径（lexical
 规范化，不做 realpath）。路径在解析时就归一到唯一字符串（`./x`、`x/`、`a/../b` 与 `x` /
 `b` 同形），因此缓存键 / 身份按字符串比较也不会因拼写分叉。manifest 只被解析与校验
-（`Vuna.Compiler.Frontend.Manifest`），文件 I/O 由调用方负责。
+（`Vunac.Frontend.Manifest`），文件 I/O 由调用方负责。
 
 可执行包的入口加载（`app/Main.vuna`）自动把**本包** `[export].modules` 并成入口闭包的额外根
 （按 lib 语义加载，依赖包的 `[export]` 不参与），所以新增导出模块不需要改 `app/Main.vuna`；
@@ -249,16 +240,16 @@ modules = ["My.Lib", "My.Lib.Internal"]
 
 ```toml
 [layers]
-"Vuna.Target.Ocaml" = ["Vuna.Compiler.Frontend"]
-"Vuna.Compiler.Lowering" = ["Vuna.Compiler.Core", "Vuna.Compiler.Elab", "Vuna.Target.Ocaml"]
+"Vuna.Target.Ocaml" = ["Vunac.Frontend"]
+"Vunac.Lowering" = ["Vunac.Core", "Vunac.Elab", "Vuna.Target.Ocaml"]
 ```
 
-语义（实现 `Vuna.Compiler.Loader.Layers`，由 `Loader.Load` 在加载完成后跑一次）：
+语义（实现 `Vunac.Loader.Layers`，由 `Loader.Load` 在加载完成后跑一次）：
 
-- **键必须加引号**：写 `"Vuna.Compiler.X" = [...]`。裸 dotted key（`Vuna.Compiler.X = [...]`）
+- **键必须加引号**：写 `"Vunac.X" = [...]`。裸 dotted key（`Vunac.X = [...]`）
   会被 TOML 解成嵌套表，报 `PKG_LayerKeyMustBeQuoted`。
-- **模块属于所有匹配它的层前缀**：`Vuna.Compiler.Base.Loc` 同时属于 `Vuna.Compiler`
-  与 `Vuna.Compiler.Base`。
+- **模块属于所有匹配它的层前缀**：`Vunac.Base.Loc` 同时属于 `Vunac`
+  与 `Vunac.Base`。
 - **import 合法判据**：模块 `m` 可以 import `t`，当且仅当对每个匹配 `m` 的已声明层 `L`，
   `t` 落在 `L` 自己的子树，或落在 `closure(L.uses)` 中某个层的子树。
 - **未写的层不约束**；不存在恒允许的特殊层。
@@ -329,7 +320,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
 ## 相关阅读
 
 - 模块系统与 import 解析：[language.md](language.md)
-- `Vuna.Core`、`Base` 门面与标准库包：[stdlib.md](stdlib.md)
+- `Core`、`Base` 门面与标准库包：[stdlib.md](stdlib.md)
 - 内建 / 原语的声明面与效应语义：[primitives.md](primitives.md)
 - 持久包 store 与 fetch：[package-store.md](package-store.md)
 - 测试命令的环境变量与 nix 入口：[testing.md](testing.md) / [testing-checks.md](testing-checks.md)

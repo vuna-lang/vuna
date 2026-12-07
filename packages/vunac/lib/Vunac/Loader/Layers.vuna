@@ -1,0 +1,135 @@
+module Vunac.Loader.Layers where
+
+import Base
+-- 层依赖约束（`[layers]`）。
+--
+-- 层 = 模块前缀；`[layers]` 只写需要严格方向的层，值是「该层允许直接依赖的层」，
+-- 未写的层不约束。判定只看 **直接 import 边**：
+--
+--   模块 m 属于所有匹配它的层前缀（`Vunac.Base.Loc` 同时属于
+--   `Vunac` 与 `Vunac.Base`）；m 可以 import t，当且仅当对每个
+--   匹配层 L：t 落在 L 自己的子树、或落在 closure(L.uses) 的某个层子树里。
+--
+-- 依赖包的模块恒放行：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
+-- 包入口 `app/Main.vuna` 是普通模块 `Main`，和 app 模块一样参与检查；未声明匹配层时
+-- 仍不约束（opt-in）。匿名入口（ad-hoc / REPL）没有模块名，不参与检查。
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Base.ErrorCatalog.Load
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Manifest
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.Modules
+import Base.Container.Queue as Queue
+import Base.Data.List as List
+import Base.Data.Maybe
+import Base.Data.Tuple
+import Base.Data.String as String
+import Base.Data.Unit
+
+isLayerPrefix : String -> String -> Bool
+isLayerPrefix prefix name = name == prefix || startsWith "${prefix}." name
+
+usesOfLayer : List Layer -> String -> List String
+usesOfLayer [] name = []
+usesOfLayer (l :: rest) name = if l.layerName == name then l.layerUses else usesOfLayer rest name
+
+closureGo : Int -> List Layer -> Queue String -> List String -> Check (List String)
+closureGo fuel layers todo acc =
+  if fuel <= 0 then
+    icInternal "layer closure fuel exhausted"
+  else
+    case Queue.pop todo of
+      Nothing => OkC acc
+      Just (n, rest) => if memName n acc then closureGo (fuel - 1) layers rest acc else closureGo (fuel - 1) layers (Queue.pushAll (usesOfLayer layers n) rest) (n :: acc)
+
+-- 队列里每个层名最多被弹出一次；重复边会让同一名字重复入队，因此上界是
+-- 「层数 + uses 总数 + 2」（只按层数给界时，宽图会提前截断闭包）。
+closureBound : List Layer -> Int
+closureBound layers = usesTotal layers + length layers + 2
+
+usesTotal : List Layer -> Int
+usesTotal [] = 0
+usesTotal (l :: rest) = length l.layerUses + usesTotal rest
+
+-- | 一行的许可集：自身层 + uses 的传递闭包。
+allowedByRow : List Layer -> Layer -> Check (List String)
+allowedByRow layers l =
+  closureGo (closureBound layers) layers (Queue.fromList l.layerUses) [l.layerName]
+
+covered : List String -> String -> Bool
+covered [] name = False
+covered (p :: rest) name = isLayerPrefix p name || covered rest name
+
+-- | 匹配的所有层取交集：每个匹配行都必须允许 `target` 落在它的许可子树里。
+importAllowed : List Layer -> List Layer -> String -> Check Bool
+importAllowed layers [] target = OkC True
+importAllowed layers (r :: rest) target =
+  Vunac.Base.Check.bind
+    (allowedByRow layers r)
+    (\allowed => if covered allowed target then importAllowed layers rest target else OkC False)
+
+layerMatches : String -> Layer -> Bool
+layerMatches name l = isLayerPrefix l.layerName name
+
+matchingLayers : List Layer -> String -> List Layer
+matchingLayers rules name = filter (layerMatches name) rules
+
+-- | 诊断里用的层标签：最具体的已声明层；没有声明则退回到模块名的父前缀。
+export labelOf : List Layer -> String -> String
+labelOf rules name =
+  case matchingLayers rules name of
+    [] => prefixOfName name
+    l :: rest => labelBest l rest
+
+labelBest : Layer -> List Layer -> String
+labelBest best [] = best.layerName
+labelBest best (l :: rest) =
+  if strLength l.layerName > strLength best.layerName then labelBest l rest else labelBest best rest
+
+layersOfRoot : List Root -> String -> List Layer
+layersOfRoot [] pkg = []
+layersOfRoot (r :: rest) pkg = if rootName r == pkg then rootLayers r else layersOfRoot rest pkg
+
+withImportSpan : Import -> Diagnostic -> Diagnostic
+withImportSpan imp e =
+  if spanFile (importSpan imp) == "" then e else withFallbackSpan (importSpan imp) e
+
+checkImports : List Layer -> List Layer -> String -> String -> String -> List Module -> List Import -> Check Unit
+checkImports allRules matched srcName srcPkg checkedPkg modules [] = OkC MkUnit
+checkImports allRules matched srcName srcPkg checkedPkg modules (imp :: rest) =
+  case findModule modules (importName imp) of
+    -- 目标不在表里（preloaded 装配下依赖模块未被装入）：只有目标名落在本包声明的层里
+    -- 才可能判定（跨包/无层目标无法从名字推归属），此时仍按名字判定，不能跳过。
+    Nothing =>
+      if srcPkg == checkedPkg && length (matchingLayers allRules (importName imp)) > 0 then
+        Vunac.Base.Check.bind
+          (importAllowed allRules matched (importName imp))
+          (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (importName imp) (labelOf allRules srcName) (labelOf allRules (importName imp))))
+      else
+        checkImports allRules matched srcName srcPkg checkedPkg modules rest
+    Just t =>
+      if modulePackageOf t /= srcPkg then
+        checkImports allRules matched srcName srcPkg checkedPkg modules rest
+      else
+        Vunac.Base.Check.bind
+          (importAllowed allRules matched (moduleNameOf t))
+          (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (moduleNameOf t) (labelOf allRules srcName) (labelOf allRules (moduleNameOf t))))
+
+checkModules : List Root -> String -> List Module -> List Module -> Check Unit
+checkModules roots checkedPkg all [] = OkC MkUnit
+checkModules roots checkedPkg all (m :: rest) =
+  let
+    rules = layersOfRoot roots (modulePackageOf m)
+    matched = matchingLayers rules (moduleNameOf m)
+  in if length matched == 0 then
+    checkModules roots checkedPkg all rest
+  else
+    case checkImports rules matched (moduleNameOf m) (modulePackageOf m) checkedPkg all (moduleAllImportsOf m) of
+      ErrC e => ErrC e
+      OkC _ => checkModules roots checkedPkg all rest
+
+-- | 项目级层检查：逐个模块检查直接 import 边是否越过层边界。
+export checkProjectLayers : List Root -> Project -> Check Unit
+checkProjectLayers roots project =
+  checkModules roots project.projectEntryPkg project.projectModules project.projectModules

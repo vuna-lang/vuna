@@ -13,18 +13,19 @@
 -- 传输外置给宿主 `git` / `curl`；语言内只有裸 TCP 原语，不实现 TLS。
 module Vuna.Toolchain.Fetch where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Commands
-import Vuna.Compiler.Loader.ContentAddress
-import Vuna.Compiler.Frontend.Canonical.Pkg
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.ErrorCatalog.Package
-import Vuna.Compiler.Frontend.Manifest
-import Vuna.Compiler.Frontend.Packages.Pkg
-import Vuna.Compiler.Frontend.Packages.Content
-import Vuna.Compiler.Base.Store
+import Vunac.Loader.ContentAddress
+import Vunac.Frontend.Canonical.Pkg
+import Vunac.Base.Check
+import Vunac.Base.ErrorCatalog.Package
+import Vunac.Frontend.Manifest
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Packages.Content
+import Vunac.Base.Store
 import Vuna.Toolchain.PackageStore
 import Base.Data.Nat as Nat
 import Base.Data.List as List

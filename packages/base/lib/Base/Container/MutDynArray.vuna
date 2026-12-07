@@ -4,7 +4,7 @@
 -- 分配与读写要求 `Member MutOp r`，`withMutDynArray` 在结束时关闭标记。
 module Base.Container.MutDynArray where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Effect.MutOp
 import Base.Class.Monad

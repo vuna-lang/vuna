@@ -1,3 +1,4 @@
+import Base
 -- 投影字段派发：闭包存在 record 字段里，经投影 head 饱和应用；head 解析不出，
 -- 走 rt_apply（每轮一次投影 + 一次动态应用，无分配）。
 -- 一次 op 是一次字段投影派发；手写 OCaml 对照见 micro_record_dispatch.ml（同算法）。

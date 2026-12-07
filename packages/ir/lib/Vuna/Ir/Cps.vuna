@@ -1,5 +1,6 @@
 module Vuna.Ir.Cps where
 
+import Base
 -- Vuna.Ir.Cps：把 `Eff` / `Scoped` 的 thunk 降到显式 CPS。
 --
 -- 只改写**效应 thunk**，纯代码保持直接风格：
@@ -24,7 +25,7 @@ import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.PassTable
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Ir.TailMark
 import Vuna.Ir.Analysis
 
@@ -74,16 +75,16 @@ irScopedMkCtor = "Base.Effect.Core.Scoped.MkScoped"
 
 -- | trampoline 边界的定义名。
 runThunkName : String
-runThunkName = "Vuna.Core.runThunk"
+runThunkName = "Core.runThunk"
 
 runPureName : String
-runPureName = "Vuna.Core.runPure"
+runPureName = "Core.runPure"
 
 runEffName : String
-runEffName = "Vuna.Core.runEff"
+runEffName = "Core.runEff"
 
 runMainName : String
-runMainName = "Vuna.Core.runMain"
+runMainName = "Core.runMain"
 
 -- | 延迟 answer 的恢复入口（`MkSeed` 快照重新驱动续延）。
 runDetachedName : String
@@ -1183,9 +1184,9 @@ isCoreHandleCombinator n =
     || n
     == "Base.Effect.Core.handleWithAt"
     || n
-    == "Vuna.Core.handleCoreId"
+    == "Core.handleCoreId"
     || n
-    == "Vuna.Core.handleCoreAtId"
+    == "Core.handleCoreAtId"
     || n
     == "Base.Effect.Core.handleCoreLinId"
     || n == "Base.Effect.Core.handleWithId" || n == "Base.Effect.Core.handleWithAtId"

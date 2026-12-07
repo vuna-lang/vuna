@@ -2,7 +2,7 @@
 -- 也提供命名空间路径（`import Base.Class.Monad as Monad`）。
 module Base.Class where
 
-export module Vuna.Core
+export module Core
 export module Base.Class.Eq
 export module Base.Class.Eq as Eq
 export module Base.Class.Ord

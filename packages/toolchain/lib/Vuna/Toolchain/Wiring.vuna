@@ -5,6 +5,7 @@
 -- 分组命令，漏接线会红。
 module Vuna.Toolchain.Wiring where
 
+import Base
 import Vuna.Toolchain.Help
 import Vuna.Toolchain.Err
 import Vuna.Toolchain.Commands
