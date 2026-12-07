@@ -83,9 +83,6 @@ out-contains: vuna test --all
 run: "$VUNA_DEV" map --find Vuna.Cli 2>&1
 exit: 2
 out-contains: vuna-dev map find
-run: "$VUNA" repl --listen tcp:127.0.0.1:7878 2>&1
-exit: 2
-out-contains: vuna repl serve --listen
 # 分组命令缺子命令时给用法行。
 run: "$VUNA" deps 2>&1
 exit: 2

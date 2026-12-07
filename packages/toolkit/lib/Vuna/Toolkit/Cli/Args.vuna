@@ -52,10 +52,6 @@ toolRemovedFlagHint flag =
     Just "doc renders doc comments by default; drop the flag"
   else if flag == dashFlag "suite" then
     Just "run `vuna test [DIR]` or `vuna test --all` instead"
-  else if flag == dashFlag "listen" then
-    Just "run `vuna repl serve --listen ADDR` instead"
-  else if flag == dashFlag "client" then
-    Just "run `vuna repl client --addr ADDR` instead"
   else if flag == dashFlag "find" then
     Just "run `vuna-dev map find <Module.name>` instead"
   else if flag == dashFlag "impact" then

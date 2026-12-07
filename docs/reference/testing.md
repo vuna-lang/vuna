@@ -464,11 +464,7 @@ end:
   steps case 有独立的 `TMPDIR` / `XDG_STATE_HOME`；对象库默认与 suite 共用，
   文件里出现 `store-isolated` 子串的 case 用 `${caseTmp}/state`（断言缓存布局/GC/
   冷命中的用例；需要独占仓库路径的用例在步骤里把夹具复制到 `$TMPDIR`）。
-  **Unix domain socket 用例注意 `sun_path` 上限（108 字节含 NUL）**：case 的 `TMPDIR` 是
-  `$TMPDIR/vuna-suite-<stamp>-suite/c-<hash>`（自身已 55+ 字符），再拼
-  `vuna-repl-server.XXXXXX/repl.sock` 会越界 ⇒ `bind` 失败、server 不打就绪行、等待方空转到
-  10s 超时（症状是「随机失败且耗时恒为 ~11s」）。`corpus/repl-server/smoke.sh` 因此把工作
-  目录放在尽量短的路径上（`vrs.XXXXXX`，过长时退到 `/tmp`）。新写 socket 用例照此办理。
+  
 - `--fail-fast`：桶内失败后不启动新 case。
 - `--shard i/N`：在 `--jobs` 分桶之前先按耗时把选中的 case 均分成 N 桶（每份 suite 独立
   分桶，`--all` 逐份调用），只跑第 i 桶。每桶内的 case 仍按 `--jobs` 并行；union 覆盖

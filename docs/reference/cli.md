@@ -82,8 +82,6 @@ vuna deps clean [--dry-run] [DIR]
 vuna deps prune [--dry-run] [DIR]
 
 vuna repl [--history PATH] [FILE|DIR|MODULE]
-vuna repl serve --listen ADDR [FILE|DIR|MODULE]
-vuna repl client --addr ADDR
 vuna lsp [--stdio]
 
 vuna version | -V | --version

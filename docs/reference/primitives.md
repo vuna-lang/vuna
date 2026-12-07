@@ -555,6 +555,5 @@ extern c_add "vuna_add" : Int -> Int -> Int
 - 原语的失败（宿主错误、`strPack` 越界、`/0`、`exit`）都是**宿主异常 / 进程退出**，
   由生成的运行时报告器统一报告（见 [debugging.md](debugging.md)），不是语言的可捕获错误。
 - `net` 只有 TCP（数字 IPv4）与 Unix domain socket：无 DNS、TLS、异步/超时、并发；
-  `accept`/`recv` 是阻塞语义。原语本身不限制绑定地址，`vuna repl serve --listen` 在 CLI 层只接受
-  loopback 与 Unix socket（见 [tooling.md](tooling.md)）。
+  `accept`/`recv` 是阻塞语义。原语本身不限制绑定地址。
 - 以上是原语与 runtime 侧的现状边界；开放债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
