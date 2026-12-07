@@ -171,7 +171,7 @@ export record ReplState(..) where
   stateAuxCache : Maybe AuxCache
   -- | 工具接口会话缓存。
   stateToolSession : Maybe ReplToolSession
-  -- | 输出汇模式（`True` = 写进请求作用域里的单元，供 server 组响应帧）。
+  -- | 输出汇模式（`True` = 写进 `stateOut` / `stateErr` 单元）。
   stateCapture : Bool
   -- | 本次请求的普通输出汇（`Nothing` = 直接写 stdout）。
   stateOut : Maybe MutBuffer
@@ -220,7 +220,7 @@ initialState ctx settings history histFile capture =
     Nothing
     Nothing
 
--- | 只替换本次请求的输出汇（server 模式每个请求一份）。
+-- | 只替换输出汇。
 export withSinks : ReplState -> Maybe MutBuffer -> Maybe MutBuffer -> ReplState
 withSinks st out err =
   ReplState
@@ -561,7 +561,7 @@ defaultSettings tty =
 -- ---------------------------------------------------------------
 -- 打印 helper
 -- ---------------------------------------------------------------
--- | 唯一输出出口：交互式写 stdout；server 模式追加到请求作用域里的 `replOut` 单元。
+-- | 唯一输出出口：默认写 stdout；输出汇模式追加到 `stateOut` 单元。
 -- 返回写入长度（stdout 汇取 `consolePrint` 的返回值，capture 汇取字符串长度），
 -- 供 `printImplicitParts` 这类累加用法。
 replEmit : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> String -> Eff r Int
@@ -576,7 +576,7 @@ replEmit st s =
   else
     fmap natToInt (consolePrint s)
 
--- | 错误通道：交互式与 `replEmit` 一样直接写出；server 模式收集到 `replErr` 单元。
+-- | 错误通道：默认与 `replEmit` 一样直接写出；输出汇模式收集到 `stateErr` 单元。
 replEmitErr : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> String -> Eff r Int
 replEmitErr st s =
   if st.stateCapture then
@@ -588,10 +588,6 @@ replEmitErr st s =
       Nothing => pure 0
   else
     fmap natToInt (consolePrint s)
-
--- | 是否处于 capture 模式（server）：子进程类效果（`:!` / 效果表达式）在该模式下拒绝执行。
-captureMode : ReplState -> Bool
-captureMode st = st.stateCapture
 
 -- | 把一条诊断渲染到错误通道。
 printDiag : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r => ReplState -> Diagnostic -> Eff r Int
@@ -611,56 +607,6 @@ printOk st msg =
   do
     _ <- replEmit st "${msg}\n"
     pure (ReplContinue st)
-
--- ---------------------------------------------------------------
--- server 模式会话 API（Vuna.Repl.Server / Vuna.Repl.Client 使用）
--- ---------------------------------------------------------------
--- | 起一个 session：非 tty 设置（无颜色 / 无行编辑）、历史文件为空（不读不写盘，内存历史与
--- `:history` / `:again` 仍可用）、不打印 banner；`applyStart` 的提示消息随 `OkC` 返回，由
--- 调用方决定是否放进协议响应。
-export startReplSession : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> ReplStart -> Bool -> Eff r (Check (ReplState, String))
-startReplSession ctx start capture =
-  do
-    settings <- defaultSettings False
-    let
-      st0 = initialState ctx settings [] "" capture
-    in applyStart st0 start
-
--- | 读出本次请求的两个输出汇（普通输出, 错误输出）；没有汇时恒为空串。
-export replSinkDrain : {r : Row} -> {w : Member MutOp r} -> ReplState -> Eff r (String, String)
-replSinkDrain st =
-  case st.stateOut of
-    Nothing => pure ("", "")
-    Just out =>
-      case st.stateErr of
-        Nothing => pure ("", "")
-        Just err =>
-          do
-            o <- MutBuffer.toString out
-            e <- MutBuffer.toString err
-            pure (o, e)
-
--- | 是否还有未完成的输入（待续 pending 或 `:{` 块未闭合）。
-export replPendingOpen : ReplState -> Bool
-replPendingOpen st =
-  case st.stateBlock of
-    Just _ => True
-    Nothing => st.statePending /= ""
-
--- | 「输入结束」收尾：pending 完整则提交（等价交互式空行 / Ctrl-D 的补交），
--- `:{` 块未闭合或仍 `needsMore` 则保持 pending。
-export finishInput : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> Eff r ReplOutcome
-finishInput st =
-  if st.statePending == "" then
-    pure (ReplContinue st)
-  else if needsMore st.statePending then
-    pure (ReplContinue st)
-  else
-    let
-      unit = trim st.statePending
-    in do
-      st1 <- remember (withPending st "") unit
-      submitText st1 unit
 
 -- ---------------------------------------------------------------
 -- 名称 / 列表 / 块 helper
@@ -1115,6 +1061,21 @@ blankStep st next =
             ReplExit code => pure (ReplExit code)
             ReplContinue st2 => inputStep st2 next
 
+-- | 内部：「输入结束」收尾：pending 完整则提交（等价交互式空行 / Ctrl-D 的补交），
+-- `:{` 块未闭合或仍 `needsMore` 则保持 pending。
+finishInput : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> Eff r ReplOutcome
+finishInput st =
+  if st.statePending == "" then
+    pure (ReplContinue st)
+  else if needsMore st.statePending then
+    pure (ReplContinue st)
+  else
+    let
+      unit = trim st.statePending
+    in do
+      st1 <- remember (withPending st "") unit
+      submitText st1 unit
+
 -- | 内部：EOF 收尾——调用 `finishInput`；仍有未完成输入时报错丢弃并返回 0。
 finishAtEof : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> Eff r Int
 finishAtEof st =
@@ -1403,16 +1364,12 @@ printTiming st start =
   else
     pure 0
 
--- | 执行动作表达式：server 模式或已有 `main` 时拒绝；签名优先取缓冲里的源码签名
+-- | 执行动作表达式：已有 `main` 时拒绝；签名优先取缓冲里的源码签名
 -- （带行动作的 canonical 类型文本不可回读），Nil 行动作可直接用 canonical 文本；
 -- 合成 `main : <签名>` + `main = <表达式>` 临时编译运行，非零退出码会提示并作为返回值。
 evalIO : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> String -> Eff r Int
 evalIO st text tyText =
-  if captureMode st then
-    do
-      _ <- printError st "server 模式暂不执行效果表达式（子进程会写真实 stdout，污染协议通道）；请用 `vuna run` 或 `vuna build` 后直接运行"
-      pure 0
-  else if hasMainDef (bufferProgram st) then
+  if hasMainDef (bufferProgram st) then
     do
       _ <- printError st "程序已经定义了 main，无法把表达式当作效果入口（先 :reset 或改名）"
       pure 0
@@ -2704,16 +2661,11 @@ parseDigits [] acc = Just acc
 parseDigits (c :: rest) acc =
   if c >= 48 && c <= 57 then parseDigits rest (acc * 10 + (c - 48)) else Nothing
 
--- | `:! CMD`：通过 `sh -c` 执行 shell 命令；server 模式拒绝（子进程会污染协议 stdout），
--- 非零退出码只提示不退出。
+-- | `:! CMD`：通过 `sh -c` 执行 shell 命令；非零退出码只提示不退出。
 shellStep : Member nConsole ConsoleOp r, Member MutOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r ReplOutcome
 shellStep st cmd =
   if cmd == "" then
     commandUsage st ":!"
-  else if captureMode st then
-    do
-      _ <- printError st "server 模式不支持 `:!`（子进程会写真实 stdout，污染协议通道）；请用外部 shell"
-      pure (ReplContinue st)
   else
     do
       code <- childRunIn "." ["sh", "-c", cmd]

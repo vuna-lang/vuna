@@ -217,8 +217,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
   `vuna: runtime error: timeout exceeded` + exit 2。
 
 REPL（`vuna repl [FILE|DIR|MODULE]`，实现入口 `Vuna.Repl.runRepl`；行编辑在
-`Vuna.Repl.Edit` / 终端层在 `Vuna.Repl.Term`；server / 客户端在 `Vuna.Repl.Server` /
-`Vuna.Repl.Client`。工具链模块都不进 seed 闭包）：
+`Vuna.Repl.Edit` / 终端层在 `Vuna.Repl.Term`。工具链模块都不进 seed 闭包）：
 
 启动上下文按「最近的 vuna.toml」决定：包目录 → 包上下文；虚拟 workspace 根（只有
 `[workspace]`）→ workspace 上下文（模块根 = 各成员的 `lib`，按各自 `[export]` 限制，
@@ -315,67 +314,6 @@ Ctrl-D 空行退出。超宽行按水平窗口只显示尾部，宽度来自 `st
 
 未知 `:命令` 给 `未知命令 ...（输入 :help 查看可用命令）` + 最近命令建议，不落到 parse
 error。调试与运行时错误的整体工作流见 [debugging.md](debugging.md)。
-
-### REPL server 与客户端（`repl serve --listen` / `repl client --addr`）
-
-**为什么不是 stdio**：agent / 脚本的每次 bash 调用都是新 shell，进程结束时子进程会被清理，
-所以「常驻 REPL」必须挂在 **OS 级端点**上。`vuna repl serve --listen ADDR` 起常驻 server
-（会话状态跨连接保留），`vuna repl client --addr ADDR` 是每次调用的一发一收客户端。
-
-**端点**（只允许本机，能连上 = 能在你的进程里执行任意 vuna 代码）：
-
-| 形式 | 说明 |
-| --- | --- |
-| `unix:PATH` | Unix domain socket；关闭监听句柄时清理该路径（按 inode 判定，只删自己绑的那份；bind 前也会删除残留路径） |
-| `tcp:127.0.0.1:PORT` | loopback TCP；`PORT=0` 用临时端口，就绪行给出实际地址 |
-
-它**不是 stdio server**：协议帧走 socket，stdout 只输出一行就绪信息
-`listening <ADDR>`（agent 用它/后台作业日志判断可用），诊断走 stderr（`[vuna-repl-server]`）。
-
-**协议**：JSON-RPC 2.0 信封 + 与 LSP 相同的字节级帧
-（`Content-Length: <body UTF-8 字节数>\r\n\r\n<body>`，body 后无换行；单帧/缓冲 16 MiB）。
-
-请求：`{"jsonrpc":"2.0","id":N,"method":"eval","params":{"code":"…","close":true}}`
-（`code` 必填，可多行；`close` 默认 true —— 末尾按「输入结束」收尾，等价交互式空行/Ctrl-D）。
-响应载荷固定四个字段：
-
-```json
-{"jsonrpc":"2.0","id":1,"result":{"status":"ok","ok":true,"output":"42\n","error":""}}
-```
-
-| 字段 | 含义 |
-| --- | --- |
-| `status` | `ok` / `incomplete`（输入未闭合，可继续发 `eval`）/ `exit`（`:quit`，响应后进程退出） |
-| `ok` | 本次输入是否成功（等价于 `error` 为空） |
-| `output` / `error` | 普通输出 / 错误输出两个独立通道（REPL 内唯一输出汇分出） |
-
-方法：`eval`（源码 / `:命令` / 多行单元）、`ping`（版本 + 包名，探活）、`shutdown`（回帧后 exit 0）。
-协议错误用标准码：坏 JSON `-32700`（`id:null`，**连接与会话继续**）、缺 `code` `-32602`、
-未知方法 `-32601`。求值失败**不是**传输错误：仍在 `result.ok=false` 里，会话继续。
-
-**agent 驱动（跨进程、跨工具调用）**：
-
-```console
-# 1) 启动（DSH：bash 工具的 run_in_background；其它环境用 setsid/nohup/systemd/tmux）。
-#    不要用普通 `&`：调用结束会被清理；/tmp 也可能每次调用隔离，socket 路径请放持久目录。
-vuna repl serve --listen tcp:127.0.0.1:7878      # 就绪行：listening tcp:127.0.0.1:7878
-
-# 2) 每次独立 bash 调用（客户端补 Content-Length，只输出响应 body）
-printf '%s' '{"jsonrpc":"2.0","id":1,"method":"eval","params":{"code":"1 + 1"}}' \
-  | vuna repl client --addr tcp:127.0.0.1:7878
-
-# 3) 收尾
-printf '%s' '{"jsonrpc":"2.0","id":2,"method":"shutdown"}' | vuna repl client --addr tcp:127.0.0.1:7878
-```
-
-零依赖备选：bash 内建 `exec 3<>/dev/tcp/127.0.0.1/7878` 直接收发帧（HTTP 式 `nc -U` 亦可
-连 Unix socket）。会话是**单客户端串行**的：一个连接处理完（或对端关闭）才 accept 下一个；
-`vuna repl client` 一发一收后立即断开，因此多次调用天然串行。阻塞的 `accept`/`recv` **无超时**，
-客户端崩溃会随连接关闭自动恢复，但**不要**在同一会话上并发发请求。
-
-**server 的限制**：server 模式下 `:!` 与效果表达式（`Eff r a` 临时编译运行；带行时用带签名的值）**拒绝执行**
-（子进程会写真实 stdout，污染协议通道）；需要跑程序时用 `vuna run` / `vuna pack` 后直接
-执行产物。`vuna test` 的效果测试路径不受影响。
 
 ## 5. `vuna fmt`
 
@@ -533,10 +471,5 @@ scripts/github/merge-queue.sh sweep [--dry-run]      # 扫已 arm 且 CLEAN 的 
   不覆盖索引族（parse 级拿不到索引约束）与不透明 `axiom`；构造子是 parse 级解析（依赖模块
   读盘）；`fix all` 的 command 形式依赖客户端支持 `workspace/applyEdit`；rename 由
   `textDocument/rename` 提供（解析级，见 lsp.md）（见 gh#77）。
-- **REPL server（非目标，不是待修债务）**：无请求取消/超时、无并发连接、无断线重连；server
-  模式不执行 `:!` 与效果表达式；没有 HTTP/TLS（端点只有 loopback TCP / Unix socket）。单会话
-  状态机本质串行，超时/取消需要可中断求值原语；安全模型只允许 loopback，故不做并发连接与
-  外部网络协议。
-
 开放债务见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)；测试入口见
 [testing.md](testing.md)。
