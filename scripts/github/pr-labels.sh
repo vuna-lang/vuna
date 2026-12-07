@@ -42,7 +42,7 @@ while IFS= read -r file; do
       add area:editor
       ;;
     wasm-host/*)
-      add area:web
+      add area:codegen-wasm
       ;;
     test/*|bench/*|examples/*)
       add area:tests
@@ -113,22 +113,6 @@ while IFS= read -r file; do
     packages/test/*)
       add pkg:test
       add area:tests
-      ;;
-    packages/http/*)
-      add pkg:http
-      add area:runtime
-      ;;
-    packages/plugin-web/*)
-      add pkg:plugin-web
-      add area:web
-      ;;
-    packages/web/*)
-      add pkg:web
-      add area:web
-      ;;
-    packages/web-cli/*)
-      add pkg:web-cli
-      add area:web
       ;;
     packages/*)
       pkg=${file#packages/}
