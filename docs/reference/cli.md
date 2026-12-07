@@ -66,7 +66,7 @@ describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 
 ```text
 vuna check [--fix] [--lib|--app|--tests|--all] ...  检查（默认 --lib；--fix 应用可安全自动修复的 warning suggestion）
 vuna build|compile ...              构建 Core 库 / 编译到目录（flag 由编译器包解析）
-vuna pack ...                       构建可执行产物（codegen + build.sh + 链接）
+vuna pack ...                       构建可执行产物（codegen + build.sh + 链接；--entry 指定入口，默认 app/Main.vuna）
 vuna run [DIR] [-- ARG]...          构建并运行包入口
 vuna test [DIR]                     family + 包内 typed（--case 选 typed 内部 case）
 vuna fmt [--check] [PATH]...

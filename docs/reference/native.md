@@ -24,7 +24,8 @@
   只在程序里出现 handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），
   纯程序不带机器。
 - `vuna compile <ENTRY|PKG> <OUT> --target native` → 写出上述 `.s` 文件集（不产 `build.sh`）。
-- `vuna pack <PKG> --target native [--out OUT] [--no-compile]`：
+- `vuna pack <PKG> --target native [--out OUT] [--no-compile] [--entry FILE]`：
+  - 入口默认 `app/Main.vuna`；`--entry` 指向包内其它入口文件（相对 cwd），用于备用入口；
   - 默认 `OUT = <pkg>/.output`；显式 `--out` 且在 workspace（多包）时按 `<OUT>/<pkg>`；
   - 写 `.s` 文件集 + `<OUT>/build.sh`，并调用 `build.sh`（系统 `cc`）产出 `<OUT>/bin/<pkg>`；
   - `--no-compile` 只写 `.s` 文件集 + `build.sh`，不链接。
