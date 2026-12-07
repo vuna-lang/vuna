@@ -32,7 +32,6 @@ TC_DebugConstructInRelease	精化/Core 内部不变量防御（Conv/Meta/Index/P
 TC_DefParamsMustBeVars	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
 TC_DoUnsupported	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
 TC_EqRequiresEvidence	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
-TC_FfiTypeUnsupported	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
 TC_FunctionNoClauses	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
 TC_HoleNoExpectedType	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
 TC_IndexFuel	精化/Core 内部不变量防御（Conv/Meta/Index/Pattern fuel 等）；合法源码不可构造
