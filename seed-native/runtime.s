@@ -4387,9 +4387,9 @@ vuna_static_vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt_1:
 vuna_static_vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs_lam39_1:
   .quad vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs_lam39
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam36_1
-vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam36_1:
-  .quad vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam36
+.globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40_1
+vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40_1:
+  .quad vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1_1
 vuna_static_vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1_1:
@@ -13949,12 +13949,13 @@ rt_d_child_entry:
   mov rax, [rip + rt_fiber_cur]
   mov qword ptr [rax+24], 1
   call rt_restore_handler_loop
-.globl rt_d_handle
-rt_d_handle:
+.globl rt_d_handle_impl
+rt_d_handle_impl:
   push rbp
   mov rbp, rsp
   sub rsp, 136
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-88], r9
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
@@ -14072,8 +14073,32 @@ rt_d_handle:
   call rt_apply
   add rsp, 64
   mov qword ptr [rbp-80], rax
+  mov rax, [rbp-88]
+  test rax, rax
+  jz .Ldh_done_a
+  sub rsp, 64
+  mov qword ptr [rsp], 0
+  mov rdi, [rbp-80]
+  mov rsi, 1
+  mov rdx, rsp
+  call rt_apply
+  add rsp, 64
+  mov qword ptr [rbp-80], rax
+  .Ldh_done_a:
   jmp .Ldh_free
   .Ldh_unwind:
+  mov rax, [rbp-88]
+  test rax, rax
+  jz .Ldh_unwind_pop
+  sub rsp, 64
+  mov qword ptr [rsp], 0
+  mov rdi, [rbp-80]
+  mov rsi, 1
+  mov rdx, rsp
+  call rt_apply
+  add rsp, 64
+  mov qword ptr [rbp-80], rax
+  .Ldh_unwind_pop:
   mov rax, [rbp-56]
   mov rcx, [rip + rt_fiber_cur]
   mov rdx, [rax+32]
@@ -14085,10 +14110,14 @@ rt_d_handle:
   mov rdi, [rax+40]
   call rt_fiber_free
   mov rax, [rbp-80]
-  rt_d_handle_end:
+  rt_d_handle_impl_end:
   mov rsp, rbp
   pop rbp
   ret
+.globl rt_d_handle
+rt_d_handle:
+  mov r9, 0
+  jmp rt_d_handle_impl
 .globl rt_d_perform
 rt_d_perform:
   push rbp
