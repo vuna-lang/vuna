@@ -95,6 +95,21 @@ data EffUnit : Type where
 export data Eff : Row -> Type -> Type where
   MkEff : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
 
+-- | 纯动作执行：`Eff [] a` 的 thunk 直接应用 dummy 参数。
+-- | 构造：把一个按需 thunk 包成动作（`Int` 只是 dummy 实参，不是世界令牌）。
+export effPrim : {r : Row} -> {a : Type} -> (Int -> a) -> Eff r a
+effPrim f = MkEff (\_ => f 0)
+
+-- | 取出动作的按需 thunk；调用方决定何时应用 dummy 实参。
+export effThunk : {r : Row} -> {a : Type} -> Eff r a -> Int -> a
+effThunk e _ =
+  case e of
+    MkEff f => f MkEffUnit
+
+-- | 纯动作执行：`Eff [] a` 的 thunk 直接应用 dummy 参数。
+export runPure : {a : Type} -> Eff [] a -> a
+runPure e = effThunk e 0
+
 -- | 宿主行标记：出现在行里表示可能观察或改变外部世界。
 export data HostOp : Type -> Type where
 

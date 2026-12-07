@@ -69,7 +69,7 @@ isFirstPartyPackage pkg = memName pkg firstPartyPackages
 -- `@vuna@obs@*` 的薄包装；compiler 自身属于 TCB。其余包（工具链 / 后端插件 /
 -- 用户包 / ad-hoc 文件）一律不放行。
 firstPartyPackages : List String
-firstPartyPackages = ["vuna-base", "vuna-compiler-base", "vuna-compiler", "vuna-obs"]
+firstPartyPackages = ["vuna-base", "vuna-core", "vuna-compiler-base", "vuna-compiler", "vuna-obs"]
 
 -- | 当前编译单元（包名）是否可以引用 `@vuna@…` 内部名。ad-hoc 文件没有包（空串），
 -- 因此同样不放行。
