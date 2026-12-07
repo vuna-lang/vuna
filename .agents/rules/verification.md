@@ -76,7 +76,7 @@ nix run .#vuna-dev -- checks plan type:bug pkg:compiler | sed 's/^check://' | xa
 nix develop .#check-native -c vuna-dev checks run --group deep                 # 完整便宜门禁（静态 / 诊断 / 增长 / seed-selfhost）
 nix develop .#check -c vuna-dev checks run --group suite                # ocaml suite（fast + integration + e2e）
 nix run .#vuna-run-tests             # 全量 suite（本地 runner）
-nix run .#vuna-dev -- checks list    # 查看登记与分组
+nix run .#vuna-dev -- checks plan --list    # 查看登记与分组
 ```
 
 - GitHub 上 PR 的**必需检查是 `pr / run` 与 `gates / run`**；`gates` 按 `type` + `pkg` /
