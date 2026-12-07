@@ -215,20 +215,15 @@ SRC_BYTES=$(cat $SRC_FILES | wc -c | tr -d ' ')
 
 GIT_HEAD=unknown
 GIT_DIRTY=unknown
-if [ -r .git/HEAD ]; then
-  HEAD_REF=$(cat .git/HEAD)
-  case $HEAD_REF in
-    ref:\ *)
-      REF=${HEAD_REF#ref: }
-      [ -r ".git/$REF" ] && GIT_HEAD=$(cat ".git/$REF")
-      ;;
-    *)
-      GIT_HEAD=$HEAD_REF
-      ;;
-  esac
-fi
-if command -v git >/dev/null 2>&1; then
-  if [ -n "$(git status --porcelain 2>/dev/null || true)" ]; then
+if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
+  GIT_HEAD=$(git rev-parse HEAD 2>/dev/null || printf 'unknown')
+  GIT_STATUS=$(git status --porcelain 2>/dev/null || true)
+  # 基线文件本身是本次输出，不计入 dirty（否则重标每次都记 git_dirty=true）。
+  if [ -n "$JSON_OUT" ] && [ "$JSON_OUT" != "-" ]; then
+    REL=$(realpath -m --relative-to="$REPO" "$JSON_OUT" 2>/dev/null || printf '%s' "$JSON_OUT")
+    GIT_STATUS=$(printf '%s\n' "$GIT_STATUS" | grep -v -F -- "$REL" || true)
+  fi
+  if [ -n "$GIT_STATUS" ]; then
     GIT_DIRTY=true
   else
     GIT_DIRTY=false
@@ -316,7 +311,10 @@ SELF_OUT_SRC=$WORK/selfsrc
 SELF_COMPILER_SRC=$WORK/selfcompilersrc
 
 measure seed_build sh "$WORK/src/seed-ocaml/build.sh" "$SEED_BIN"
-measure seed_compile "$SEED_BIN" compile packages/compiler "$STAGE1_SRC"
+# 与 rotate.sh 同一条路径：pack --no-compile + 同一组环境，否则 codegen 文本
+# （类型标注 / #line 指令）与 seed-ocaml/ 不可比。
+measure seed_compile env VUNA_ELAB_FULL=1 VUNA_IFACE_WRITE=0 \
+  VUNA_PKG_STATE="$WORK/store-stage1" "$SEED_BIN" pack --no-compile --out "$STAGE1_SRC" packages/compiler
 cp -r "$STAGE1_SRC" "$STAGE1_BUILD"
 measure stage1_build sh "$STAGE1_BUILD/build.sh" "$VUNA_COMPILER_BIN"
 measure product_compile "$VUNA_COMPILER_BIN" compile packages/cli "$PRODUCT_SRC"
@@ -330,7 +328,8 @@ else
 fi
 
 measure compiler_self_compile "$SELF_BIN" compile packages/cli "$SELF_OUT_SRC"
-measure compiler_closure_compile "$SELF_BIN" compile packages/compiler "$SELF_COMPILER_SRC"
+measure compiler_closure_compile env VUNA_ELAB_FULL=1 VUNA_IFACE_WRITE=0 \
+  VUNA_PKG_STATE="$WORK/store-selfclosure" "$SELF_BIN" pack --no-compile --out "$SELF_COMPILER_SRC" packages/compiler
 find "$SELF_OUT_SRC" -path "$SELF_OUT_SRC/.vuna-build" -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/self_concat.ml"
 find "$STAGE1_SRC" -path "$STAGE1_SRC/.vuna-build" -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/stage1_concat.ml"
 find seed-ocaml -path seed-ocaml/.vuna-build -prune -o -type f -name '*.ml' -exec cat {} + >"$WORK/seed_concat.ml"
@@ -411,7 +410,7 @@ if [ "$COMPILER" = vuna ]; then
   fi
 fi
 SEED_MATCHES=false
-if diff -r -x "*.cmi" -x "*.cmx" -x "*.o" -x ".vuna-build" -x "vuna-seed" -x "build.log" -x "build.sh" "$REPO/seed-ocaml" "$STAGE1_SRC" >/dev/null 2>&1; then SEED_MATCHES=true; fi
+if diff -r -x "*.cmi" -x "*.cmx" -x "*.o" -x ".vuna-build" -x "vuna-seed" -x "build.log" -x "build.sh" -x "build-id" "$REPO/seed-ocaml" "$STAGE1_SRC" >/dev/null 2>&1; then SEED_MATCHES=true; fi
 
 TESTS=skipped
 TESTS_SUMMARY=""

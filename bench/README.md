@@ -8,7 +8,8 @@
 | `bench/run.sh` | **生成程序运行时**（vuna 产物 vs 手写 OCaml）；target = ocaml / native / wasm / both / all；另记每个后端的产物文件数/二进制大小/构建耗时 | `nix run .#vuna-perf` |
 | `bench/artifact.sh` | **三端产物基线**：`.ml` / `.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix run .#vuna-artifacts` |
 | `bench/compiler.sh` | **工具链命令**墙钟（check/build/map/fmt，冷/热） | `sh bench/compiler.sh` |
-| `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler） | `sh bench/native.sh`（需 `result-native`） |
+| `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`） | `sh bench/native.sh`（需 `result-native`） |
+| `bench/native-selfhost.sh` | native 与 OCaml 编译器**逐成员**冷/热 check、比值与 native GC 形状；`--selfhost` 另记整仓 selfhost 总墙钟 | `sh bench/native-selfhost.sh`（需 `result-native` + `result-compiler`） |
 
 ## 口径
 
@@ -129,12 +130,15 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 ## 基线维护
 
 - 基线统一在 `bench/baselines/`：`programs.json`（全部生成程序 × 三端 × 三指标）、`bootstrap.json`、
-  `compiler.txt`、`artifacts.json`、`native.json`。每个 family 只有一份，不再按 target 拆文件。
+  `compiler.json`（工具链命令）、`artifacts.json`（产物尺寸与构建耗时）、`native.json`（native
+  编译器端到端）、`native-selfhost.json`（逐成员 native / OCaml 对照与 GC 形状）。每个 family
+  只有一份，不再按 target 拆文件。
 - `programs.json` 用 `--target all --runs 5 --warmup 2` 生成；`--check` 只比本次实际跑的
   target / benchmark（`--only eff_*` 就是效应子集）。wasm 一律比 `net_*`（减
   `meta.node_startup_{ms,cpu_ms}` 与 `meta.node_rss_kb`）。
 - 统一重标：`nix build .#vuna --out-link result && sh bench/update-baselines.sh`
-  （`--only programs|bootstrap|compiler|artifacts|native` 可单跑）。
+  （`--only programs|bootstrap|compiler|artifacts|native|native-selfhost` 可单跑；
+  native 两项另需 `result-native`，native-selfhost 还需 `result-compiler`）。
 - 基线是**软门槛**：默认 WARN；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）
   直接失败。不为跨机器/环境差异改阈值，只有确认是生成程序质量的真实变化才重标。
   三个指标都可 FAIL；宿主繁忙时墙钟会整体抬升，先看 `cpu` 行确认是否是真实回退。
@@ -175,46 +179,45 @@ nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json   # 重标
 
 ## 当前基线
 
-`--target all --runs 5 --warmup 2`（生成时 `meta.loadavg ≈ 2.8`；t3 行取 2026-11-26 native 优化后的
-同窗口，多 worktree 并行、绝对 ms 偏高），x86_64 / 16 核 / ocamlopt 5.5.1
-（非 flambda）。每格是 **wall/cpu/rss 三口径的 ratio（对手写 OCaml）**，wasm 列已是减地板的
-net；对手写 C 的对照与 `bench/baselines/programs.json` 里的全部用例见该文件，解读见
+`--target all --runs 5 --warmup 2`（生成时 `meta.loadavg = 0.70`，2026-12-07 / `9885a93`），
+x86_64 / 16 核 / ocamlopt 5.5.2（非 flambda）。每格是 **wall/cpu/rss 三口径的 ratio
+（对手写 OCaml）**，wasm 列已是减地板的 net；对手写 C 的对照与 `bench/baselines/programs.json` 里的全部用例见该文件，解读见
 [benchmarks.md](../docs/reference/benchmarks.md)：
 
 | benchmark | 场景 | OCaml 后端 (w/c/r) | native (w/c/r) | wasm net (w/c/r) |
 | --- | --- | --- | --- | --- |
-| arith | Int 算术 + 尾递归 | 1.25/1.23/1.82 | 0.63/0.63/0.35 | 3.57/4.82/3.49 |
-| string_ops | 字符串拼接 / repeat / substring | 1.97/2.05/1.64 | 0.89/0.92/0.29 | 7.59/9.76/2.51 |
-| hashmap | 持久哈希表 + 字典派发 | 2.63/2.69/2.68 | 3.13/3.21/0.97 | 7.95/11.65/4.83 |
-| list_recursion | List 非尾递归 / fold / append | 0.79/0.79/1.26 | 2.15/2.16/1.75 | skipped |
-| gc_pressure | 分配压力（字符串 churn） | 1.24/1.25/3.06 | 1.56/1.56/2.90 | skipped |
-| array | 不可变 Array | 0.98/0.97/1.62 | 0.90/0.90/0.93 | 3.78/4.23/3.73 |
-| records | record 更新 + variant 分派 | 2.32/2.31/4.49 | 3.23/3.29/0.22 | 7.95/9.15/3.16 |
-| closures | 高阶函数 / 每次迭代新建闭包 | 1.30/1.29/1.56 | 2.58/2.58/2.80 | skipped |
-| micro_apply_dyn | 运行期选闭包后动态应用 | 0.89/0.88/1.80 | 0.49/0.48/0.32 | 6.88/7.42/5.54 |
-| micro_partial | 每轮部分应用 shim | 1.61/1.65/4.51 | 0.43/0.44/0.19 | 1.45/1.71/2.58 |
-| micro_overapply | 一次给足两层实参 | 0.95/0.95/4.50 | 0.25/0.25/0.19 | 3.30/3.51/3.16 |
-| micro_capture | maker 返回捕获闭包 | 1.26/1.24/4.48 | 0.32/0.31/0.21 | 1.09/1.24/2.55 |
-| micro_closure8 | 8 参闭包（3 个栈实参） | 1.46/1.47/1.78 | 0.32/0.31/0.32 | 28.82/31.77/5.36 |
-| micro_args8 | 非尾 8 参直调（2 个栈实参） | 1.06/1.06/1.88 | 0.26/0.25/0.33 | 2.35/2.61/4.49 |
-| micro_record_dispatch | record 字段闭包派发 | 1.25/1.25/1.80 | 2.27/2.28/0.32 | 4.73/4.97/5.36 |
-| closure_pipeline | 闭包表逐轮 fold 派发 | 1.31/1.30/1.79 | 3.06/3.09/0.32 | 7.29/9.04/5.37 |
-| sorting | 归并排序（List + Pair 拆半） | 0.89/0.89/2.50 | 2.24/2.25/1.69 | skipped |
-| float_math | Float 算术 / sqrt / abs | 2.38/2.39/4.30 | 0.72/0.72/0.20 | 3.52/4.30/2.45 |
-| text_scan | 逐字节 `strAt` 扫描 | 1.73/1.75/1.91 | 1.47/1.47/0.94 | skipped |
-| nat_bits | Nat 饱和算术 + 位运算 | 2.07/2.07/1.78 | 0.72/0.69/0.35 | 7.57/10.29/4.26 |
-| tco_mutual | 互递归尾调用 | 1.09/1.08/1.82 | 0.73/0.72/0.35 | 4.26/4.67/4.29 |
-| tco_wide | 9 参数尾递归 | 1.25/1.25/1.83 | 0.90/0.89/0.35 | 4.50/5.28/3.53 |
-| micro_tco | 最小自递归尾调用 | 1.10/1.11/1.79 | 0.58/0.57/0.35 | 3.58/4.02/3.44 |
-| tco_args | 交叉依赖实参的尾递归 | 1.13/1.13/1.83 | 1.03/1.04/0.36 | 1.58/1.80/3.52 |
-| tco_unrotated | 不旋转的尾调用 | 0.87/0.87/1.78 | 0.96/0.96/0.35 | 5.08/5.61/4.23 |
-| tco_arity6 | 6 参尾递归 | 1.09/1.09/1.80 | 0.65/0.66/0.35 | 2.61/3.11/3.42 |
-| tco_narrow_wide | 窄调宽内联 | 1.26/1.30/1.79 | 0.22/0.21/0.35 | 6.80/8.19/4.21 |
-| tco_nat | Nat 结构递归尾调用 | 1.53/1.54/1.79 | 0.94/0.96/0.35 | 3.51/4.17/3.28 |
-| state_machine | Int 分支链状态机 | 1.72/1.73/1.79 | 0.84/0.84/0.35 | 4.01/4.77/4.16 |
-| gc_low_live | 低存活集、大累计分配 | 0.95/0.95/1.06 | 0.58/0.58/0.01 | skipped |
-| gc_array_churn | 大对象 churn（Array COW） | 1.26/1.26/1.28 | 1.23/1.24/0.04 | skipped |
-| gc_retain | 高存活集（live ~19 MB）+ 等量 churn | 2.09/2.11/5.64 | 4.49/4.55/2.84 | 8.76/9.83/5.73 |
+| arith | Int 算术 + 尾递归 | 1.04/1.04/1.01 | 0.68/0.67/0.32 | 3.39/4.48/3.52 |
+| string_ops | 字符串拼接 / repeat / substring | 1.03/1.04/1.10 | 0.73/0.72/0.27 | 5.60/7.84/2.28 |
+| hashmap | 持久哈希表 + 字典派发 | 2.25/2.33/2.01 | 2.41/2.51/0.83 | 10.60/16.22/5.20 |
+| list_recursion | List 非尾递归 / fold / append | 0.72/0.73/1.13 | 1.66/1.67/1.60 | skipped |
+| gc_pressure | 分配压力（字符串 churn） | 1.04/1.03/1.63 | 1.41/1.41/2.94 | skipped |
+| array | 不可变 Array | 1.06/1.06/1.47 | 0.88/0.89/0.85 | 3.82/4.70/3.56 |
+| records | record 更新 + variant 分派 | 1.66/1.66/2.26 | 3.01/2.98/0.21 | 10.84/11.27/2.66 |
+| closures | 高阶函数 / 每次迭代新建闭包 | 0.65/0.65/0.91 | 1.86/1.88/2.47 | skipped |
+| micro_apply_dyn | 运行期选闭包后动态应用 | 1.01/1.01/1.01 | 0.49/0.49/0.33 | 6.42/6.98/4.75 |
+| micro_partial | 每轮部分应用 shim | 1.23/1.24/2.32 | 0.46/0.46/0.19 | 1.41/1.67/2.10 |
+| micro_overapply | 一次给足两层实参 | 0.74/0.73/2.30 | 0.23/0.23/0.19 | 3.13/3.31/2.61 |
+| micro_capture | maker 返回捕获闭包 | 0.88/0.88/2.26 | 0.36/0.36/0.19 | 0.99/1.20/2.09 |
+| micro_closure8 | 8 参闭包（3 个栈实参） | 1.25/1.27/1.01 | 0.38/0.36/0.32 | 25.83/29.86/4.59 |
+| micro_args8 | 非尾 8 参直调（2 个栈实参） | 1.04/1.04/1.02 | 0.26/0.25/0.33 | 2.10/2.45/3.63 |
+| micro_record_dispatch | record 字段闭包派发 | 1.08/1.08/1.01 | 2.35/2.36/0.32 | 4.81/5.52/4.43 |
+| closure_pipeline | 闭包表逐轮 fold 派发 | 1.18/1.18/1.17 | 1.18/1.20/0.32 | 5.88/7.67/4.53 |
+| sorting | 归并排序（List + Pair 拆半） | 0.71/0.71/1.69 | 1.70/1.70/1.91 | skipped |
+| float_math | Float 算术 / sqrt / abs | 1.54/1.56/2.39 | 0.74/0.75/0.19 | 3.34/3.58/2.53 |
+| text_scan | 逐字节 `strAt` 扫描 | 1.25/1.13/1.05 | 0.89/0.88/0.28 | 5.52/7.57/4.28 |
+| nat_bits | Nat 饱和算术 + 位运算 | 1.74/1.79/1.15 | 0.70/0.71/0.32 | 5.74/7.90/4.34 |
+| tco_mutual | 互递归尾调用 | 0.99/0.99/1.01 | 0.30/0.29/0.32 | 4.64/4.99/4.38 |
+| tco_wide | 9 参数尾递归 | 1.10/1.08/0.99 | 0.43/0.42/0.32 | 4.93/5.60/3.53 |
+| micro_tco | 最小自递归尾调用 | 1.01/1.00/1.01 | 0.53/0.52/0.32 | 2.83/3.17/3.52 |
+| tco_args | 交叉依赖实参的尾递归 | 1.14/1.13/1.02 | 1.09/1.08/0.34 | 1.67/1.89/3.75 |
+| tco_unrotated | 不旋转的尾调用 | 0.77/0.76/1.02 | 0.59/0.58/0.32 | 4.51/4.98/4.41 |
+| tco_arity6 | 6 参尾递归 | 1.04/1.06/1.01 | 0.36/0.36/0.38 | 2.16/2.55/3.65 |
+| tco_narrow_wide | 窄调宽内联 | 1.21/1.23/1.03 | 0.39/0.38/0.33 | 5.52/6.85/4.43 |
+| tco_nat | Nat 结构递归尾调用 | 1.39/1.40/1.23 | 0.48/0.48/0.34 | 2.55/3.05/3.50 |
+| state_machine | Int 分支链状态机 | 1.49/1.49/1.00 | 0.29/0.29/0.32 | 3.89/4.35/4.43 |
+| gc_low_live | 低存活集、大累计分配 | 0.86/0.86/1.00 | 0.46/0.46/0.01 | skipped |
+| gc_array_churn | 大对象 churn（Array COW） | 1.25/1.24/1.16 | 0.97/0.97/0.04 | skipped |
+| gc_retain | 高存活集（live ~19 MB）+ 等量 churn | 0.91/0.90/1.31 | 2.60/2.61/1.94 | 7.60/8.79/5.82 |
 
 
 wasm 列的 `skipped` 是 V8 的 wasm 栈上限（非尾深递归），浏览器路径同样如此；wasm 的
@@ -244,13 +247,20 @@ malloc/free，RSS 比到 C 更能看出 GC 元数据与高水位的代价；`gc_
 
 ## 编译器基准
 
-`bench/compiler.sh` 测编译器 / 工具链自身墙钟：`check .`、`check compiler`、`build --no-compile`
+`bench/compiler.sh` 测编译器 / 工具链自身墙钟：`check .`、`check compiler`、`pack --no-compile`
 （workspace 全部 / 仅 compiler 包）、`vuna-dev map` 冷 / 热、`fmt --check`，并内置冷 / 热两种
-口径（清缓存后测 vs 预热后测）。**范围不同不可直接互比**：`check-all` 是 workspace 根包 +
+口径（清缓存后测 vs 预热后测）。`map-*` 用 PATH 里的 `vuna-dev`，或用
+`--dev ./result-dev/bin/vuna-dev` 固定二进制。**范围不同不可直接互比**：`check-all` 是 workspace 根包 +
 成员并行，`build-all` 是 workspace 全部串行（≈ check 全部 + codegen），`*-compiler` 只覆盖
-compiler 包。基线 `bench/baselines/compiler.txt`（机器相关，仅同机回归对比）；`--check` 超
+compiler 包。基线 `bench/baselines/compiler.json`（机器相关，仅同机回归对比）；`--check` 超
 `--threshold`%（默认 20）打 WARN、超 `--fail-threshold`%（默认 50）exit 1（硬门槛），
 `--save-baseline` 重写基线，`--alloc` 额外打印冷 `check .` 的 GC 分配统计（`VN_PERF_STATS=1`）。
 跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`（合成 500/1000/2000/4000 同形
 定义，相邻档墙钟比 ≤2.3；进 `checks` 门禁）。用法与读数见
 [compiler-benchmarks.md](../docs/reference/compiler-benchmarks.md)。
+
+`bench/native-selfhost.sh` 用同一份源码分别跑 native 与 OCaml 编译器的逐成员
+`check --lib --app`：每个成员独立空 `VUNA_PKG_STATE`，冷 = 第一次、热 = 同 store 第二次，
+native 侧同时采集 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` / 回收次数 / `gcus`。输出
+`bench/baselines/native-selfhost.json`；`--selfhost` 额外跑一次 `backend-check selfhost` 并记录
+总墙钟。逐包读数与解释见 [native-selfhost.md](../docs/reference/native-selfhost.md) §4。

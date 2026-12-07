@@ -6,15 +6,19 @@
 | --- | --- | --- | --- |
 | `programs.json` | `vuna-perf`：全部生成程序 × ocaml/native/wasm | `sh bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json` | `vuna-perf --check`（只比本次跑的 target / benchmark；`--only eff_*` 就是效应子集） |
 | `bootstrap.json` | 构建链 / 自举 / 编译墙钟与产物尺寸 | `nix run .#vuna-bench -- --quick --json bench/baselines/bootstrap.json` | `vuna-bench --check` |
-| `compiler.txt` | 工具链命令（check/build/map/fmt）墙钟 | `sh bench/compiler.sh --save-baseline` | `compiler.sh --check` |
-| `artifacts.json` | 三端产物：文本文件树/字节/行数、最终二进制大小、分段构建时间（minimal / hello / defs-N / mods-N / self） | `nix run .#vuna-artifacts -- --json bench/baselines/artifacts.json` | `vuna-artifacts --check` |
-| `native.json` | 编译器编到 native 后的端到端（`check packages/base` 冷/热；`--full` 加 compiler 包）。compiler 档现在跑得完（缺省内存预算随 live 抬高 + 段索引之后），但同机重复读数散布大（~40–100 s），所以基线仍是 `"full": false` | `sh bench/native.sh --runs 3 --json bench/baselines/native.json`（compiler 档读数稳定后再加 `--full`） | `native.sh --check` |
+| `compiler.json` | 工具链命令（check/pack/map/fmt）墙钟 | `sh bench/compiler.sh --save-baseline`（map 需 `--dev <vuna-dev>`） | `compiler.sh --check` |
+| `artifacts.json` | 三端产物：文本文件树/字节/行数、最终二进制大小、分段构建时间（minimal / hello / defs-N / mods-N / self） | `nix run .#vuna-artifacts -- --runs 3 --json bench/baselines/artifacts.json` | `vuna-artifacts --check` |
+| `native.json` | 编译器编到 native 后的端到端（`check packages/base` / `compiler` 冷/热；`--growth` 加增长率与 GC）。 | `sh bench/native.sh --full --growth --runs 3 --json bench/baselines/native.json` | `native.sh --check` |
+| `native-selfhost.json` | native 与 OCaml 编译器逐成员冷/热 `check --lib --app`，含 native GC 形状与比值；`--selfhost` 另记一次 `backend-check selfhost` 总墙钟。 | `sh bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json` | 同命令重跑后比 `packages.*.ratio` |
 
 统一重标：
 
 ```console
 nix build .#vuna --out-link result
-sh bench/update-baselines.sh            # programs + bootstrap + compiler（有 result-native 时加 native）
+nix build .#vuna-native-compiler-with-native --out-link result-native
+nix build .#vuna-ocaml-compiler --out-link result-compiler
+nix build .#vuna-dev --out-link result-dev
+sh bench/update-baselines.sh            # programs + bootstrap + compiler + artifacts + native + native-selfhost
 sh bench/update-baselines.sh --only programs
 ```
 
@@ -28,8 +32,10 @@ sh bench/update-baselines.sh --only programs
 - `artifacts.json` 是**尺寸基线**：生成物不含绝对路径/时间戳、工具链由 flake 固定，
   所以文本/二进制大小跨机器可比（默认 5% WARN / 20% FAIL，FAIL 退出 1）；构建耗时只与
   同机同 arch 的基线比，且是软判定（默认看 `*_cpu_ms`，20% / 50%，只报告）。
-- `native.json` / `compiler.txt` 只比绝对值，要求同机器、同编译器；`native.json` 的
-  `meta.compiler_sha256` 指向被测二进制，换编译器后先重标。
+- `programs.json` / `artifacts.json` / `native.json` / `compiler.json` / `native-selfhost.json`
+  都带 `meta.compiler_sha256`（native-selfhost 另记 `native_sha256` / `ocaml_sha256`），指向被测
+  二进制；只比绝对值或需换二进制重标时先核对这些摘要。五个文件都带 `meta.arch` / `nproc` /
+  编译器版本；口径不一致时只报告 delta。
 - `--check` 默认软告警；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）直接失败。
 - 基线是回归参照，不是跨机器排行榜：换机器或换编译器后应重新生成，而不是改阈值。
 - 重标一律走 nix 包装（`nix run .#vuna-artifacts` / `.#vuna-bench`）：它们把仓库构建的
@@ -43,4 +49,4 @@ sh bench/update-baselines.sh --only programs
   `.wasm` 字节由这两个工具版本共同决定，两者任一变化都要整批重标。
   wasm 的构建耗时现在分 `toolchain`（`wasm-tools parse`）与 `postprocess`（`wasm-opt`）两段，
   二进制大小与运行时间都按优化后的产物口径。
-- `bootstrap.json` 由构建链自己测量（stage0/stage1/product），与 `compiler.txt` 的 CLI 命令不是同一负载，不要混用成一个信号。
+- `bootstrap.json` 由构建链自己测量（stage0/stage1/product），与 `compiler.json` 的 CLI 命令不是同一负载，不要混用成一个信号。
