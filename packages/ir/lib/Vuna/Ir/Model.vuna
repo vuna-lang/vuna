@@ -290,10 +290,10 @@ irLamTyFuel fuel bodyTy bs =
 
 -- | `Eff` 的运行时类型名与构造子名：宿主效应直连时后端构造纯动作（`MkEff (\\u => r)`）用。
 export irEffTypeName : String
-irEffTypeName = "Base.Effect.Core.Eff"
+irEffTypeName = "Vuna.Core.Eff"
 
 export irEffMkCtor : String
-irEffMkCtor = "Base.Effect.Core.Eff.MkEff"
+irEffMkCtor = "Vuna.Core.Eff.MkEff"
 
 -- | 行提升 `raise : Eff [] a -> Eff r a` 的名字；行是擦除索引，运行时恒等。
 export irEffRaiseName : String

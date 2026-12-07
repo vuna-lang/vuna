@@ -19,7 +19,7 @@ module Vuna.Compiler.Base.Intrinsics where
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
 import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.RuntimeSym
-import Base.Data.String as String
+import Base.Data.String as Str
 import Base.Container.HashMap as HashMap
 import Base.Class.Enumerate
 import Vuna.Compiler.Base.LangItem
@@ -205,7 +205,17 @@ isTypeConstructorName name =
 -- 这些类型没有定义模块，实例可以落在任意模块（孤儿规则豁免），与 primitive /
 -- 内建类型构造子同口径。
 export builtinFamilyTypeNames : List String
-builtinFamilyTypeNames = [boolTypeName]
+builtinFamilyTypeNames =
+  [
+    boolTypeName,
+    natTypeName,
+    unitTypeName,
+    finTypeName,
+    vecTypeName,
+    listFamilyName,
+    orderingTypeName,
+    arrayTypeName
+  ]
 
 -- | 没有定义模块的全局类型头：primitive 类型 + 内建类型构造子 + 编译器提供的内建族。
 export isBuiltinTypeHead : String -> Bool
@@ -676,7 +686,8 @@ effDefaultInstance = "default"
 
 -- | prelude 类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export preludeTypeNames : List String
-preludeTypeNames = append typeIntrinsicNames typeIntrinsicCtorNames
+preludeTypeNames =
+  append (append typeIntrinsicNames intrinsicSourceTypeNames) typeIntrinsicCtorNames
 
 -- ---------------------------------------------------------------
 -- interp 归约标签（Core.Eval 按它归约；OpNone = 不在 interp 归约）
@@ -866,6 +877,35 @@ export finOfNatSuccName : String
 finOfNatSuccName = langItemText LiFinOfNatSuccName
 
 -- | 类型位置的放行面：primitive 类型名 + 内建类型构造子。
+-- | 源码短名 → 类型身份的 canonical 文本（primitive 与内建类型构造子）。
+export intrinsicTypeTarget : String -> Maybe String
+intrinsicTypeTarget "Int" = Just intTypeName
+intrinsicTypeTarget "String" = Just strTypeName
+intrinsicTypeTarget "Float" = Just floatTypeName
+intrinsicTypeTarget name = lookupShortType name typeIntrinsicArities
+
+lookupShortType : String -> List TypeIntrinsic -> Maybe String
+lookupShortType _ [] = Nothing
+lookupShortType name (t :: rest) =
+  if lastSegment (typeIntrinsicCtorName t) == name then
+    Just (typeIntrinsicCtorName t)
+  else
+    lookupShortType name rest
+
+lastSegmentGo : String -> List String -> String
+lastSegmentGo x [] = x
+lastSegmentGo _ (y :: rest) = lastSegmentGo y rest
+
+lastSegment : String -> String
+lastSegment s =
+  case Str.split "." s of
+    [] => s
+    x :: rest => lastSegmentGo x rest
+
+export intrinsicSourceTypeNames : List String
+intrinsicSourceTypeNames =
+  append (map lastSegment typeIntrinsicNames) (map lastSegment typeIntrinsicCtorNames)
+
 export isIntrinsicTypeName : String -> Bool
 isIntrinsicTypeName name = memName name preludeTypeNames
 
@@ -1487,6 +1527,33 @@ export preludeIntrinsicNames : List String
 preludeIntrinsicNames = append preludeTypeNames preludeValueNames
 
 -- | 效应派发的运行时 id 内建名（源码可见；基库与 IR pass 共用）。
+export orderingTypeName : String
+orderingTypeName = langItemText LiOrderingTypeName
+
+export eqClassName : String
+eqClassName = langItemText LiEqClassName
+
+export ordClassName : String
+ordClassName = langItemText LiOrdClassName
+
+export numClassName : String
+numClassName = langItemText LiNumClassName
+
+export showClassName : String
+showClassName = langItemText LiShowClassName
+
+export numAddName : String
+numAddName = langItemText LiNumAddName
+
+export numSubName : String
+numSubName = langItemText LiNumSubName
+
+export numPlusName : String
+numPlusName = langItemText LiNumPlusName
+
+export numMinusName : String
+numMinusName = langItemText LiNumMinusName
+
 export dispatchIdIntrinsicName : String
 dispatchIdIntrinsicName = langItemText LiDispatchIdIntrinsicName
 

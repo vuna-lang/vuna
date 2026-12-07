@@ -5,6 +5,7 @@
 -- `Pure` 子树是纯表示（无运行时 handler），见 [Base.Effect.Pure]。
 module Base.Effect where
 
+export module Vuna.Core
 export module Base.Effect.Core as Core
 export module Base.Effect.Host as Host
 export module Base.Effect.CoreApi as CoreApi

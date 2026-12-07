@@ -1,8 +1,8 @@
 -- | 列表类型与常用操作。`List(..)` 导出构造子（`Nil` / `(::)`），可直接模式匹配与结构递归；所有操作都是持久、不可变的，返回新列表而不修改入参。`Semigroup` / `Monoid` 以 `append` 为拼接、`[]` 为单位元；`Eq` / `Ord`（字典序）/ `Show` / `Hashable` / `Foldable` / `Traversable` / `Monad` 实例落在本模块。
 module Base.Data.List where
 
+export import Vuna.Core (List)
 import Base.Data.Tuple
-import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
 import Base.Data.Maybe
 import Base.Data.Nat
@@ -21,13 +21,6 @@ import Base.Class.Ord
 import Base.Data.Int
 import Base.Class.Show
 import Base.Class.Num
-
--- | 单链表：`Nil` 为空，`(::)` 持有头 `a` 与尾 `List a`。构造子导出，`(::)` 是构造子名（表达式与 pattern 通用）；长度与元素个数不受类型层约束。
-export data List a(..) : Type where
-  -- | 空列表。
-  Nil : List a
-  -- | 非空列表：头 `a` 与尾 `List a`。
-  (::) : a -> List a -> List a
 
 -- | 拼接两个列表：复制 `xs` 的全部 cons 单元、共享 `ys`（代价 O(xs 的长度)）。
 export append : List a -> List a -> List a
@@ -192,21 +185,8 @@ instance Applicative List where
   ap mf mx = concatMap (\g => map g mx) mf
   liftA2 f xs ys = concatMap (\a => map (\b => f a b) ys) xs
 
--- | 内部：把已 `show` 的元素拼接成 `[a, b, c]` 的正文（不含方括号），供 `Show` 实例使用。
-showElems : List String -> String
-showElems [] = ""
-showElems (x :: rest) = x `++` showElemsTail rest
-
--- | 内部：`showElems` 的尾部拼接，每个元素前加 `, `。
-showElemsTail : List String -> String
-showElemsTail [] = ""
-showElemsTail (x :: rest) = ", " `++` x `++` showElemsTail rest
-
 -- 容器 `Show` 实例：元素逐个 `show`，拼接只用 `++` intrinsic（`strConcatMany` 会触发
 -- split 自依赖）；`List` 不能 import `Base.Data.String`，故用反引号形式。
-instance Show a => Show (List a) where
-  show xs = "[" `++` showElems (map (\x => show x) xs) `++` "]"
-
 -- 逐元素相等；`[]` 只等于 `[]`。
 instance Eq a => Eq (List a) where
   (==) [] [] = True

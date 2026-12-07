@@ -1103,13 +1103,13 @@ anyValueHasRigidNVar ec fuel (v :: rest) =
 
 -- 内建特化类用**完整类名**定位（类身份是完整名；短名回落已删除）。
 eqClassName : String
-eqClassName = "Base.Class.Eq.Eq"
+eqClassName = Vuna.Compiler.Base.Intrinsics.eqClassName
 
 ordClassName : String
-ordClassName = "Base.Class.Ord.Ord"
+ordClassName = Vuna.Compiler.Base.Intrinsics.ordClassName
 
 numClassName : String
-numClassName = "Base.Class.Num.Num"
+numClassName = Vuna.Compiler.Base.Intrinsics.numClassName
 
 -- `==` / `/=` / `<` 等已由 Loader 解析成 Eq / Ord 的**方法名**，Elab 看到的
 -- 是方法投影的完整名（如 `Base.Class.Eq.eq`）。特化入口按「名字是否为该类的方法投影」
@@ -1286,9 +1286,9 @@ deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
 -- 内建比较的 runtime 类型标签（`bi_<op>_<tag>`）：String 用 `str`（历史名字），
 -- Bool 按 canonical 族判定。
 cmpTypeTag : String -> Maybe String
-cmpTypeTag "Int" = Just "int"
-cmpTypeTag "String" = Just "str"
-cmpTypeTag "Float" = Just "float"
+cmpTypeTag "Vuna.Core.Int" = Just "int"
+cmpTypeTag "Vuna.Core.String" = Just "str"
+cmpTypeTag "Vuna.Core.Float" = Just "float"
 cmpTypeTag tyName = if isBoolCanonical tyName then Just "bool" else Nothing
 
 -- `method` 是方法投影短名（`Base.Class.Ord.<` → `<`），runtime 名从 Ord 方法表取中缀。

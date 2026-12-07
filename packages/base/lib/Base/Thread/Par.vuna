@@ -16,6 +16,7 @@
 -- 的句柄，因此同一份代码在三端结果一致。
 module Base.Thread.Par where
 
+import Vuna.Core
 import Base.Effect.CoreApi
 import Base.Class.Monad
 import Base.Class.Monoid

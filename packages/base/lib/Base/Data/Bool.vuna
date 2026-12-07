@@ -1,0 +1,7 @@
+module Base.Data.Bool where
+
+export import Vuna.Core (Bool, False, True, not, and, or, xor, bool)
+import Base.Class.Hashable
+
+instance Hashable Bool where
+  hash b = if b then 1 else 0

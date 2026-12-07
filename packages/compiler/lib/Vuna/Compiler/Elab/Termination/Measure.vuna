@@ -8,6 +8,7 @@ import Base.Container.HashMap as HashMap
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Name
 import Vuna.Compiler.Frontend.AstWeight
+import Vuna.Compiler.Base.Intrinsics
 
 export maxInt : Int -> Int -> Int
 maxInt a b = if a >= b then a else b
@@ -1180,12 +1181,11 @@ arithRel p _ sizes caller facts region = Nothing
 -- 终止性检查里「fuel 递减」只看减法语义，因此两种写法都认。
 -- | `-` 的两种写法：内建运算符名与 `Base.Class.Num.sub` 方法投影（别名替换后）。
 export isSubOpName : String -> Bool
-isSubOpName op =
-  op == "-" || op == "Base.Class.Num.sub" || op == "Base.Class.Num.-" || opBaseName op == "natSub"
+isSubOpName op = op == "-" || op == numSubName || op == numMinusName || opBaseName op == "natSub"
 
 -- | `+` 的两种写法：升序计数器由有界计数器判据处理，这里只用于失败诊断定位。
 export isAddOpName : String -> Bool
-isAddOpName op = op == "+" || op == "Base.Class.Num.add" || op == "Base.Class.Num.+"
+isAddOpName op = op == "+" || op == numAddName || op == numPlusName
 
 export arithMinus : Int -> List Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
 arithMinus p args sizes caller facts region =

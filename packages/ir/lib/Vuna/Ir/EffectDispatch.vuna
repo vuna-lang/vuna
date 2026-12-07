@@ -26,8 +26,8 @@ dispatchIdNameOf name arity =
   else
     case name of
       "Base.Effect.Core.performCore" => if arity == 3 then Just "Base.Effect.Core.performCoreId" else Nothing
-      "Base.Effect.Core.handleCore" => if arity == 5 then Just "Base.Effect.Core.handleCoreId" else Nothing
-      "Base.Effect.Core.handleCoreAt" => if arity == 5 then Just "Base.Effect.Core.handleCoreAtId" else Nothing
+      "Base.Effect.Core.handleCore" => if arity == 5 then Just "Vuna.Core.handleCoreId" else Nothing
+      "Base.Effect.Core.handleCoreAt" => if arity == 5 then Just "Vuna.Core.handleCoreAtId" else Nothing
       "Base.Effect.Core.handleCoreLin" => if arity == 5 then Just "Base.Effect.Core.handleCoreLinId" else Nothing
       "Base.Effect.Core.handleWith" => if arity == 5 then Just "Base.Effect.Core.handleWithId" else Nothing
       "Base.Effect.Core.handleWithAt" => if arity == 5 then Just "Base.Effect.Core.handleWithAtId" else Nothing

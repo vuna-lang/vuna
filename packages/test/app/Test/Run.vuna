@@ -69,6 +69,7 @@ import Base.Effect.TestRow
 import qualified Base.Thread as Thread
 import Base.Thread.Par as Par
 import Base.Data.Sort
+import Vuna.Core
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
 record CmdResult where
@@ -2537,7 +2538,7 @@ runRepeated env c fuel i acc =
       runRepeated env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
 -- | 内部：steps 的实际动作行。
-stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: EffCore.Nil) StepsOutcome
+stepsRun : Env -> Case -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ClockOp :: Named "default" ProcessOp :: Vuna.Core.Row.Nil) StepsOutcome
 stepsRun env c path = stepsCase env c path
 
 -- | 内部：steps 的 body；执行交给 `stepsCase`，结果映射成 `Test.Expect`。

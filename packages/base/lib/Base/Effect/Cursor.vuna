@@ -7,11 +7,11 @@
 -- 源由调用方给：`stdinReadLine` / `stdinReadBytes`、`List`、按块读文件的 `fsFileCursor`。
 module Base.Effect.Cursor where
 
+import Vuna.Core
 import Base.Effect.Core
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Tuple
-import Base.Data.Tuple.Ops
 import Base.Data.Tuple.Ops
 import Base.Data.Unit
 import Base.Class.Monad
@@ -35,7 +35,7 @@ next (MkCursor s step) = step s >>= \p => pure (firstOf p, MkCursor (secondOf p)
 export mapC : (a -> b) -> Cursor r s a -> Cursor r s b
 mapC f (MkCursor s step) = MkCursor s (mapStep f step)
 
-mapStep : (a -> b) -> (s -> Eff r (Maybe a, s)) -> s -> Eff r (Maybe b, s)
+mapStep : {r : Row} -> (a -> b) -> (s -> Eff r (Maybe a, s)) -> s -> Eff r (Maybe b, s)
 mapStep f step s =
   step s >>= \p =>
       case p of
@@ -45,7 +45,7 @@ mapStep f step s =
 export ofList : List a -> Cursor r (List a) a
 ofList xs = MkCursor xs ofListStep
 
-ofListStep : List a -> Eff r (Maybe a, List a)
+ofListStep : {r : Row} -> List a -> Eff r (Maybe a, List a)
 ofListStep [] = pure (Nothing, [])
 ofListStep (x :: rest) = pure (Just x, rest)
 

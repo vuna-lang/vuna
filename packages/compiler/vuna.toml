@@ -114,6 +114,7 @@ modules = [
 
 [dependencies]
 vuna-base = "../base"
+vuna-core = "../core"
 vuna-target-ocaml = "../target-ocaml"
 vuna-ir = "../ir"
 vuna-compiler-base = "../compiler-base"

@@ -8,6 +8,7 @@
 -- 显式 kind `Nat -> Type -> Type` 把它固定在类型层，newtype 让表示就是字段本身。
 module Base.Container.MutVec where
 
+import Vuna.Core
 import Base.Effect.Core
 import Base.Effect.MutOp
 import Base.Class.Monad
