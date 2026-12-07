@@ -14000,7 +14000,7 @@ rt_d_handle:
   mov rcx, [rip + rt_fiber_cur]
   mov rdx, [rbp-56]
   mov qword ptr [rcx+48], rdx
-  mov rdi, 524288
+  mov rdi, 16777216
   lea rsi, [rip + rt_d_child_entry]
   mov rdx, [rbp-56]
   call rt_fiber_new
@@ -14268,13 +14268,13 @@ rt_fiber_selftest:
   jz .Lfs_off
   xor rax, rax
   mov [rip + rt_fiber_n], rax
-  mov rdi, 524288
+  mov rdi, 16777216
   lea rsi, [rip + rt_fiber_entry]
   xor rdx, rdx
   call rt_fiber_new
   test rax, rax
   jz .Lfs_fail
-  mov rdi, 524288
+  mov rdi, 16777216
   lea rsi, [rip + rt_fiber_entry]
   mov rdx, 1
   call rt_fiber_new
@@ -14342,7 +14342,7 @@ rt_fiber_selftest:
   lea rdi, [rip + rt_fiber_tab]
   add rdi, 64
   call rt_fiber_free
-  mov rdi, 524288
+  mov rdi, 16777216
   lea rsi, [rip + rt_fiber_entry]
   mov rdx, 1
   call rt_fiber_new
