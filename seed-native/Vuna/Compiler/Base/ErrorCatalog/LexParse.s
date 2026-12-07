@@ -46,8 +46,8 @@
   .quad 89
   .ascii "handle operation clause must be a constructor pattern followed by the continuation binder"
 .Llit_15:
-  .quad 87
-  .ascii "class constraints are not supported here (only on top-level signatures and class heads)"
+  .quad 116
+  .ascii "class constraints are not supported here (only on top-level / where / let signatures, class methods and class heads)"
 .Llit_16:
   .quad 36
   .ascii "fixity level must be between 0 and 9"
@@ -190,8 +190,8 @@
   .quad 61
   .ascii "handle \346\223\215\344\275\234\345\255\220\345\217\245\345\277\205\351\241\273\346\230\257\346\236\204\351\200\240\345\255\220\346\250\241\345\274\217\345\220\216\346\216\245\347\273\255\345\273\266\347\273\221\345\256\232"
 .Llit_63:
-  .quad 52
-  .ascii "class \347\272\246\346\235\237\345\217\252\346\224\257\346\214\201\345\234\250\351\241\266\345\261\202\347\255\276\345\220\215\344\270\216 class \345\244\264\344\270\212"
+  .quad 82
+  .ascii "class \347\272\246\346\235\237\345\217\252\346\224\257\346\214\201\345\234\250\351\241\266\345\261\202 / where / let \347\255\276\345\220\215\343\200\201class \346\226\271\346\263\225\344\270\216 class \345\244\264\344\270\212"
 .Llit_64:
   .quad 40
   .ascii "fixity \344\274\230\345\205\210\347\272\247\345\277\205\351\241\273\345\234\250 0 \345\210\260 9 \344\271\213\351\227\264"

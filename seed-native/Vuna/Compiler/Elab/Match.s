@@ -5226,9 +5226,9 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_renameBindF:
   mov qword ptr [rbp-376], 0
   mov qword ptr [rbp-368], 0
   mov qword ptr [rbp-360], 0
-  mov qword ptr [rbp-352], 0
+  mov qword ptr [rbp-312], 0
   mov qword ptr [rbp-304], 0
-  mov qword ptr [rbp-296], 0
+  mov qword ptr [rbp-256], 0
   mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
@@ -5374,59 +5374,64 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_renameBindF:
   mov qword ptr [rbp-232], rax
   mov qword ptr [rbp-240], rax
   call rt_alloc32
-  mov qword ptr [rax+16], 0
   mov qword ptr [rbp-248], rax
-  mov rax, rbx
-  sub rax, 1
-  shl rax, 1
-  sar rax, 1
-  mov qword ptr [rbp-256], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-264], rax
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-272], rax
-  mov rax, [rbp-232]
-  mov qword ptr [rbp-232], 0
-  mov qword ptr [rbp-280], rax
-  mov rdx, rax
-  mov qword ptr [rbp-280], 0
+  mov rdx, [rbp-240]
   mov rax, [rdx]
-  mov qword ptr [rbp-288], rax
-  mov rdi, [rbp-256]
-  mov rsi, [rbp-264]
-  mov qword ptr [rbp-264], 0
-  mov rdx, [rbp-272]
-  mov qword ptr [rbp-272], 0
-  mov rcx, rax
-  mov qword ptr [rbp-288], 0
-  call vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_renameExprF
   mov rdx, [rbp-248]
   mov qword ptr [rdx], rax
   mov rdi, rdx
   call rt_write_barrier
-  mov rdx, [rbp-240]
-  mov qword ptr [rbp-240], 0
+  mov rax, rbx
+  sub rax, 1
+  shl rax, 1
+  sar rax, 1
+  mov qword ptr [rbp-264], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-272], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-280], rax
+  mov rax, [rbp-232]
+  mov qword ptr [rbp-232], 0
+  mov qword ptr [rbp-288], rax
+  mov rdx, rax
+  mov qword ptr [rbp-288], 0
   mov rax, [rdx+8]
+  mov qword ptr [rbp-296], rax
+  mov rdi, [rbp-264]
+  mov rsi, [rbp-272]
+  mov qword ptr [rbp-272], 0
+  mov rdx, [rbp-280]
+  mov qword ptr [rbp-280], 0
+  mov rcx, rax
+  mov qword ptr [rbp-296], 0
+  call vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_renameExprF
   mov rdx, [rbp-248]
   mov qword ptr [rdx+8], rax
   mov rdi, rdx
   call rt_write_barrier
+  mov rdx, [rbp-240]
+  mov qword ptr [rbp-240], 0
+  mov rax, [rdx+16]
+  mov rdx, [rbp-248]
+  mov qword ptr [rdx+16], rax
+  mov rdi, rdx
+  call rt_write_barrier
   mov rax, [rbp-248]
   mov qword ptr [rbp-248], 0
-  mov qword ptr [rbp-312], rax
+  mov qword ptr [rbp-320], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-320], rax
+  mov qword ptr [rbp-328], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-312]
-  mov qword ptr [rbp-312], 0
-  mov rdx, [rbp-320]
+  mov rax, [rbp-320]
+  mov qword ptr [rbp-320], 0
+  mov rdx, [rbp-328]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-320], 0
+  mov qword ptr [rbp-328], 0
   jmp .L431
   .L430:
   cmp qword ptr [rbp-224], 0
@@ -5438,42 +5443,42 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Match_x46_renameBindF:
   call rt_trap_impossible
   .L433:
   .L431:
-  mov qword ptr [rbp-328], rax
+  mov qword ptr [rbp-336], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov qword ptr [rbp-336], rax
+  mov qword ptr [rbp-344], rax
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
-  mov qword ptr [rbp-344], rax
-  mov rdx, [rbp-336]
-  mov rax, [rdx]
+  mov qword ptr [rbp-352], rax
   mov rdx, [rbp-344]
+  mov rax, [rdx]
+  mov rdx, [rbp-352]
   mov qword ptr [rdx], rax
   mov rdi, rdx
   call rt_write_barrier
   mov rax, [rbp-200]
   mov qword ptr [rbp-200], 0
-  mov rdx, [rbp-344]
+  mov rdx, [rbp-352]
   mov qword ptr [rdx+8], rax
   mov rdi, rdx
   call rt_write_barrier
-  mov rax, [rbp-328]
-  mov qword ptr [rbp-328], 0
-  mov rdx, [rbp-344]
+  mov rax, [rbp-336]
+  mov qword ptr [rbp-336], 0
+  mov rdx, [rbp-352]
   mov qword ptr [rdx+16], rax
   mov rdi, rdx
   call rt_write_barrier
-  mov rdx, [rbp-336]
-  mov qword ptr [rbp-336], 0
-  mov rax, [rdx+24]
   mov rdx, [rbp-344]
+  mov qword ptr [rbp-344], 0
+  mov rax, [rdx+24]
+  mov rdx, [rbp-352]
   mov qword ptr [rdx+24], rax
   mov rdi, rdx
   call rt_write_barrier
-  mov rax, [rbp-344]
+  mov rax, [rbp-352]
   mov rsp, rbp
   pop rbp
   add rsp, 8
