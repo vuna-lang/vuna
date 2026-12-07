@@ -66,12 +66,13 @@ Vunac/Base/TupleArity.s
 Vunac/Base/Version.s
 Vunac/Base/Walk.s
 Vunac/Builtin.s
+Vunac/Builtin/CoreState.s
 Vunac/Core/Canonical.s
 Vunac/Core/Conv.s
 Vunac/Core/Eval.s
 Vunac/Core/NatView.s
 Vunac/Core/Term.s
-Vunac/CoreSource.s
+Vunac/Driver/BuiltinState.s
 Vunac/Driver/Cache.s
 Vunac/Driver/Compile.s
 Vunac/Driver/Compile/BuildMeta.s
@@ -79,6 +80,7 @@ Vunac/Driver/Compile/IfaceStore.s
 Vunac/Driver/Compile/Scan.s
 Vunac/Driver/Compile/Semantics.s
 Vunac/Driver/CompilerCli.s
+Vunac/Driver/Dt/BuiltinElab.s
 Vunac/Driver/Dt/Check.s
 Vunac/Driver/Dt/ElabStart.s
 Vunac/Driver/Dt/Emit.s
