@@ -24,7 +24,7 @@
 -- 精化，诊断语义不变。
 --
 -- 洞目标（`goalsForDoc`）走同一套包上下文与会话：优先「依赖包接口 + 本包干净模块预置」的增量
--- 装配，其次只精化当前 buffer（与 `vuna-dev goal` 同源），`allowFull` 时才整包从源码加载 + 容错
+-- 装配，其次只精化当前 buffer（容错查询），`allowFull` 时才整包从源码加载 + 容错
 -- 精化；返回值里的「依赖是否完整」标记决定服务器能否把缓存复用给 case split。
 module Vuna.Lsp.Diagnostics where
 
@@ -643,7 +643,7 @@ diagnosticsForCached cache uri text =
 
 -- | 洞目标（hover / case split）：URI + buffer 文本 → （新缓存,（是否依赖完整, 目标列表））。
 -- 三级来源：1) 增量装配（依赖包接口 + 本包干净模块预置，import 闭包不再逐个从磁盘 parse +
--- 精化）；2) 只精化当前 buffer（与 `vuna-dev goal` 同源——import 名字按源文本呈现，导入类型的签名
+-- 精化）；2) 只精化当前 buffer（容错查询——import 名字按源文本呈现，导入类型的签名
 -- 解不开时得不到目标），毫秒级，编辑器循环里不会因冷 store 卡住；3) `allowFull = True` 时才整包
 -- 从源码加载 + 容错精化（语义最完整，但大文件上是秒级），只给需要洞上下文的 case split 用。
 -- 「依赖是否完整」= 走了 1 或 3；服务器按这个标记决定缓存能否复用给 case split。
@@ -729,7 +729,7 @@ goalsForDoc allowFull allowBuild cache uri text =
     case r of
       (cache2, complete, info) => pure (cache2, complete, info.dtElabGoals)
 
--- | 内部：回退路径（会话不可用 / 增量装配不适用）——只精化当前 buffer（与 `vuna-dev goal` 同一条
+-- | 内部：回退路径（会话不可用 / 增量装配不适用）——只精化当前 buffer（与容错查询同一条
 -- 路径：本文件可见 fixity → reorder → 容错精化）；import 闭包不展开，跨模块名字按源文本解析，
 -- 比整包从源码重读重精化快一个量级。`allowFull` 时（case split 需要完整洞上下文）再退回整包
 -- 从源码加载。返回的「依赖是否完整」标记：`allowFull` 时恒为 `True`（已尝试整包加载，失败则

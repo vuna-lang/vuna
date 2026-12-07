@@ -634,7 +634,7 @@ steps 里，用于「摘要路径 vs 全量路径逐字节一致」的对拍。
 （`effTimeUs`），超 `caseTimeout` 即失败。
 
 **进程绑定岛**：`cli:` 覆盖 check / compile / build / pack / fmt / lint / doc / search，
-以及 `map` / `api` / `goal` / `errors list|explain`（与 `vuna-dev` 共用 `Vuna.Inspect.*`）；
+以及 `map` / `api` / `errors list|explain`（与 `vuna-dev` 共用 `Vuna.Inspect.*`）；
 Console 输出、退出码与 `--json` / SARIF 文档形状都在进程内捕获。steps 里仍 spawn `$VUNA`
 的只限于**构造上不可进程内**的场景，按能力分为：
 
@@ -895,7 +895,7 @@ pkg_err/packages/test-m30 → `packages/cli`；web → `packages/web-cli`；其�
 
 把「准备目录 → 跑命令 → 断言退出码 / 输出 / 文件」逐句翻译成步骤指令：命令本身只在
 check / compile / build / pack / fmt / lint / doc / map / api / goal / search / errors 时用
-`cli:`（进程内；`map` / `api` / `goal` / `errors` 与 `vuna-dev` 共用 `Vuna.Inspect.*` 实现），需要真实 shell / 管道 / 重定向 / 产物执行时才用 `run:`；断言用 `exit:` /
+`cli:`（进程内；`map` / `api` / `errors` 与 `vuna-dev` 共用 `Vuna.Inspect.*` 实现），需要真实 shell / 管道 / 重定向 / 产物执行时才用 `run:`；断言用 `exit:` /
 `out-*` / `file-*`。相似夹具用 `for-each:`，互不依赖的命令用 `parallel:`，重复构建用
 `build-group:` / `use-build:`。只有 PTY / stdio / 产物执行 / 另一个二进制 / 多进程 store /
 `VUNA_LOG` 调试流 / workspace 成员 argv 透传 / TTY 敏感渲染等构造上不可进程内的场景才保留

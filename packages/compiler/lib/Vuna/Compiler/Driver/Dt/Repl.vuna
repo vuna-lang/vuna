@@ -250,7 +250,7 @@ dtBindingTypes ctx program =
                 in OkC (map (\d => (dtDefName d, showTypeSig (zonkTerm ec 0 (dtDefType d)))) (dtProgDefs prog))
       )
 
--- LSP hover：内存源码的洞目标（与 `vuna-dev goal` 同源）。
+-- LSP hover：内存源码的洞目标（容错查询）。
 export dtGoalsSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
 dtGoalsSource ctx label source =
   do
@@ -264,7 +264,7 @@ dtGoalsSource ctx label source =
               OkC resolved => goalsOfProgram ((dtProjectDecls (resolvedParts resolved)))
       )
 
--- | LSP hover：内存源码的洞目标 + 局部 binder 类型（与 `vuna-dev goal` 同源）。
+-- | LSP hover：内存源码的洞目标 + 局部 binder 类型（容错查询）。
 export dtElabSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check DtElabInfo)
 dtElabSourceTolerant ctx label source =
   do

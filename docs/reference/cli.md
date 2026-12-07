@@ -48,7 +48,7 @@
 | `vuna-repl` | `repl` | repl |
 | `vuna-test` | `test` | test |
 | `vuna-compiler` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
-| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`goal`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
+| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-native` | `target-native` | `--target native` 的后端：读 IR 编码、写 x86-64 汇编文件集 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 | `vuna-web` | `web` | `vuna web build / check / version`（服务端目标 ocaml/native，不依赖后端插件） |
@@ -102,7 +102,7 @@ vuna test [DIR] [--all]         测试入口（包内 typed / family / steps；-
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
                                               （实现 `Vuna.Toolchain.Inspect.Map`，steps 的 `cli:` 也用它）
 vuna-dev api <Module.name>          模块签名面
-vuna-dev goal <file.vuna>           洞的目标与上下文
+
 vuna-dev errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]   错误码查询 / 文档生成
 vuna-dev macro FILE [--json]        内置宏调用表 / 展开合成 id
 vuna-dev obs run|summarize|validate|convert
