@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Model where
 
+import Base
 -- native 后端的汇编数据模型。
 --
 -- 产物是按模块切分的 Intel 语法汇编文件集（`runtime.s` + 每模块一个 `.s`）；本模块

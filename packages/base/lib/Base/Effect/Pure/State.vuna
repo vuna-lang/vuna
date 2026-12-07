@@ -3,7 +3,7 @@
 -- 运行入口是 `runState`（唯一 handler），`evalState` / `execState` 只取结果或最终状态。
 module Base.Effect.Pure.State where
 
-import Vuna.Core
+import Core
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Data.Int

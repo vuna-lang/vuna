@@ -1,6 +1,7 @@
 -- | `vuna web` 的命令表（插件 `vuna-web` 的 describe 面）。
 module Vuna.WebPlugin.Spec where
 
+import Base
 import Vuna.Plugin.Command
 
 -- | web 分节的命令与子命令。

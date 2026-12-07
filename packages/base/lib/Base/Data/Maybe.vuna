@@ -1,7 +1,7 @@
 -- | 可选值类型与消除/映射函数。构造子 `Nothing` / `Just` 导出，可直接模式匹配；取值至多一个，`Ord` 里 `Nothing < Just x`。`Functor` / `Monad` / `Applicative` / `Foldable` / `Traversable` / `Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块，容器 `Show` 实例使 `Interp` 经 blanket 实例自动获得。本模块不依赖 [Base.Data.List]。
 module Base.Data.Maybe where
 
-import Vuna.Core
+import Core
 import Base.Data.Bool
 import Base.Class.Eq
 import Base.Class.Hashable

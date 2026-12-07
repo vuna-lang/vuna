@@ -4,11 +4,11 @@
 # 这是唯一以「真实大效应程序」为负载的基准：编译器自己跑在库机器上。
 # 与 vuna-perf / compiler.sh 的分工：
 #   * vuna-perf 测生成程序；compiler.sh 测 OCaml 后端的 CLI；
-#   * 本脚本测 native 后端的编译器（`nix build .#vuna-native-compiler-with-native --out-link result-native`）。
+#   * 本脚本测 native 后端的编译器（`nix build .#vunac-native-with-native --out-link result-native`）。
 #
 # 用法（仓库根目录）：
 #   sh bench/native.sh                                  # check packages/base 冷/热
-#   sh bench/native.sh --full                           # 再加 check packages/compiler
+#   sh bench/native.sh --full                           # 再加 check packages/vunac
 #   sh bench/native.sh --growth                         # check 增长率 + GC live/次数
 #   sh bench/native.sh --json bench/baselines/native.json
 #   sh bench/native.sh --check                          # 与基线比绝对值
@@ -25,16 +25,16 @@ BASELINE=""
 CHECK=0
 THRESHOLD=20
 FAIL_THRESHOLD=50
-VUNA_NATIVE=${VUNA_NATIVE:-$ROOT/result-native/bin/vuna-compiler}
+VUNA_NATIVE=${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}
 
 usage() {
   cat <<'EOF'
 usage: native [options]
 
 options:
-  --compiler PATH   native 编译器（默认 $VUNA_NATIVE 或 ./result-native/bin/vuna-compiler）
+  --compiler PATH   native 编译器（默认 $VUNA_NATIVE 或 ./result-native/bin/vunac）
   --runs N          每档冷/热重复次数（默认 1）
-  --full            额外测 check packages/compiler
+  --full            额外测 check packages/vunac
   --growth          测 check 增长率（500/1000/2000/4000 个定义）与 GC 计数
   --json FILE|-     写出 JSON 报告
   --baseline FILE   基线 JSON（默认 bench/baselines/native.json）
@@ -43,7 +43,7 @@ options:
   --fail-threshold N FAIL 阈值，百分比（默认 50）
   -h, --help        显示帮助
 
-前置：nix build .#vuna-native-compiler-with-native --out-link result-native
+前置：nix build .#vunac-native-with-native --out-link result-native
 EOF
 }
 
@@ -79,7 +79,7 @@ case $THRESHOLD in ''|*[!0-9]*|0) die "--threshold must be a positive integer (p
 case $FAIL_THRESHOLD in ''|*[!0-9]*|0) die "--fail-threshold must be a positive integer (percent)" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
 
-[ -x "$VUNA_NATIVE" ] || die "native compiler not found: $VUNA_NATIVE（先 nix build .#vuna-native-compiler-with-native --out-link result-native）"
+[ -x "$VUNA_NATIVE" ] || die "native compiler not found: $VUNA_NATIVE（先 nix build .#vunac-native-with-native --out-link result-native）"
 command -v jq >/dev/null 2>&1 || die "jq not found"
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then BASELINE=$ROOT/bench/baselines/native.json; fi
 if [ -n "$BASELINE" ] && [ "$CHECK" = 1 ]; then
@@ -201,7 +201,7 @@ measure_growth() {
 note "== native compiler =="
 note "  compiler $VUNA_NATIVE ($SIZE_BYTES bytes)"
 measure_pkg check-base packages/base
-if [ "$FULL" = 1 ]; then measure_pkg check-compiler packages/compiler; fi
+if [ "$FULL" = 1 ]; then measure_pkg check-compiler packages/vunac; fi
 if [ "$GROWTH" = 1 ]; then measure_growth; fi
 
 emit_json() {

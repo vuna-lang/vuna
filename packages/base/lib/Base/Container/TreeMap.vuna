@@ -3,8 +3,8 @@
 -- 构造器不导出；节点高度是平衡因子的来源，`height` 只用于观测与不变量测试。
 module Base.Container.TreeMap where
 
-import Vuna.Core
--- base 模块不自动注入 Prelude，运算符 fixity 与实例需要显式 import。
+import Core
+-- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

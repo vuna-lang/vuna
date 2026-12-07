@@ -1439,11 +1439,12 @@ vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_binderText:
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   push rbp
   mov rbp, rsp
-  sub rsp, 624
+  sub rsp, 592
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-624], 0
-  mov qword ptr [rbp-616], 0
-  mov qword ptr [rbp-536], 0
+  mov qword ptr [rbp-592], 0
+  mov qword ptr [rbp-584], 0
+  mov qword ptr [rbp-576], 0
+  mov qword ptr [rbp-496], 0
   mov qword ptr [rbp-272], 0
   mov qword ptr [rbp-264], 0
   mov qword ptr [rbp-16], rdi
@@ -1788,50 +1789,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov qword ptr [rbp-224], 0
   jmp .L112
   .L111:
-  lea rax, [rip + .Llit_3]
-  mov qword ptr [rbp-336], rax
-  mov rax, [rbp-224]
-  mov qword ptr [rbp-224], 0
-  mov rsi, rax
-  mov rdi, [rbp-336]
-  mov qword ptr [rbp-336], 0
-  call rt_str_concat
-  mov qword ptr [rbp-336], rax
-  lea rax, [rip + .Llit_29]
-  mov rsi, rax
-  mov rdi, [rbp-336]
-  mov qword ptr [rbp-336], 0
-  call rt_str_concat
-  mov qword ptr [rbp-336], rax
-  lea rax, [rip + .Llit_4]
-  mov qword ptr [rbp-344], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm_1]
-  mov qword ptr [rbp-352], rax
-  mov rax, [rbp-232]
-  mov qword ptr [rbp-232], 0
-  mov qword ptr [rbp-360], rax
-  mov rdi, [rbp-352]
-  mov qword ptr [rbp-352], 0
-  mov rsi, rax
-  mov qword ptr [rbp-360], 0
-  call vuna_Base_x46_Data_x46_List_x46_map
-  mov qword ptr [rbp-368], rax
-  mov rdi, [rbp-344]
-  mov qword ptr [rbp-344], 0
-  mov rsi, rax
-  mov qword ptr [rbp-368], 0
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_joinWith
-  mov rsi, rax
-  mov rdi, [rbp-336]
-  mov qword ptr [rbp-336], 0
-  call rt_str_concat
-  mov qword ptr [rbp-336], rax
-  lea rax, [rip + .Llit_36]
-  mov rsi, rax
-  mov rdi, [rbp-336]
-  mov qword ptr [rbp-336], 0
-  call rt_str_concat
-  mov qword ptr [rbp-336], rax
+  call rt_trap_impossible
   .L112:
   .L108:
   jmp .L106
@@ -1841,34 +1799,34 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   .L105x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-376], rax
+  mov qword ptr [rbp-336], rax
   mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov qword ptr [rbp-384], rax
+  mov qword ptr [rbp-344], rax
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
-  mov qword ptr [rbp-392], rax
+  mov qword ptr [rbp-352], rax
   lea rax, [rip + .Llit_1]
-  mov qword ptr [rbp-400], rax
+  mov qword ptr [rbp-360], rax
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderArm_1]
-  mov qword ptr [rbp-408], rax
-  mov rax, [rbp-384]
-  mov qword ptr [rbp-384], 0
-  mov qword ptr [rbp-416], rax
-  mov rdi, [rbp-408]
-  mov qword ptr [rbp-408], 0
+  mov qword ptr [rbp-368], rax
+  mov rax, [rbp-344]
+  mov qword ptr [rbp-344], 0
+  mov qword ptr [rbp-376], rax
+  mov rdi, [rbp-368]
+  mov qword ptr [rbp-368], 0
   mov rsi, rax
-  mov qword ptr [rbp-416], 0
+  mov qword ptr [rbp-376], 0
   call vuna_Base_x46_Data_x46_List_x46_map
-  mov qword ptr [rbp-424], rax
-  mov rdi, [rbp-400]
-  mov qword ptr [rbp-400], 0
+  mov qword ptr [rbp-384], rax
+  mov rdi, [rbp-360]
+  mov qword ptr [rbp-360], 0
   mov rsi, rax
-  mov qword ptr [rbp-424], 0
+  mov qword ptr [rbp-384], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_joinWith
-  mov qword ptr [rbp-432], rax
-  mov rax, [rbp-392]
+  mov qword ptr [rbp-392], rax
+  mov rax, [rbp-352]
   test rax, rax
   je .L115
   lea rax, [rip + .Llit_1]
@@ -1876,43 +1834,43 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   .L115:
   lea rax, [rip + .Llit_39]
   .L116:
-  mov qword ptr [rbp-440], rax
+  mov qword ptr [rbp-400], rax
   lea rax, [rip + .Llit_37]
-  mov qword ptr [rbp-448], rax
-  mov rdi, [rbp-376]
-  mov qword ptr [rbp-376], 0
+  mov qword ptr [rbp-408], rax
+  mov rdi, [rbp-336]
+  mov qword ptr [rbp-336], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-448]
-  mov qword ptr [rbp-448], 0
+  mov rdi, [rbp-408]
+  mov qword ptr [rbp-408], 0
   call rt_str_concat
-  mov qword ptr [rbp-448], rax
+  mov qword ptr [rbp-408], rax
   lea rax, [rip + .Llit_38]
   mov rsi, rax
-  mov rdi, [rbp-448]
-  mov qword ptr [rbp-448], 0
+  mov rdi, [rbp-408]
+  mov qword ptr [rbp-408], 0
   call rt_str_concat
-  mov qword ptr [rbp-448], rax
-  mov rax, [rbp-432]
-  mov qword ptr [rbp-432], 0
+  mov qword ptr [rbp-408], rax
+  mov rax, [rbp-392]
+  mov qword ptr [rbp-392], 0
   mov rsi, rax
-  mov rdi, [rbp-448]
-  mov qword ptr [rbp-448], 0
+  mov rdi, [rbp-408]
+  mov qword ptr [rbp-408], 0
   call rt_str_concat
-  mov qword ptr [rbp-448], rax
-  mov rax, [rbp-440]
-  mov qword ptr [rbp-440], 0
+  mov qword ptr [rbp-408], rax
+  mov rax, [rbp-400]
+  mov qword ptr [rbp-400], 0
   mov rsi, rax
-  mov rdi, [rbp-448]
-  mov qword ptr [rbp-448], 0
+  mov rdi, [rbp-408]
+  mov qword ptr [rbp-408], 0
   call rt_str_concat
-  mov qword ptr [rbp-448], rax
+  mov qword ptr [rbp-408], rax
   lea rax, [rip + .Llit_15]
   mov rsi, rax
-  mov rdi, [rbp-448]
-  mov qword ptr [rbp-448], 0
+  mov rdi, [rbp-408]
+  mov qword ptr [rbp-408], 0
   call rt_str_concat
-  mov qword ptr [rbp-448], rax
+  mov qword ptr [rbp-408], rax
   jmp .L114
   .L113:
   cmp qword ptr [rbp-32], 5
@@ -1920,58 +1878,58 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   .L113x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-456], rax
+  mov qword ptr [rbp-416], rax
   mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov qword ptr [rbp-464], rax
+  mov qword ptr [rbp-424], rax
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
-  mov qword ptr [rbp-472], rax
+  mov qword ptr [rbp-432], rax
   lea rax, [rip + .Llit_40]
-  mov qword ptr [rbp-480], rax
-  mov rdi, [rbp-456]
-  mov qword ptr [rbp-456], 0
+  mov qword ptr [rbp-440], rax
+  mov rdi, [rbp-416]
+  mov qword ptr [rbp-416], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-480]
-  mov qword ptr [rbp-480], 0
+  mov rdi, [rbp-440]
+  mov qword ptr [rbp-440], 0
   call rt_str_concat
-  mov qword ptr [rbp-480], rax
+  mov qword ptr [rbp-440], rax
   lea rax, [rip + .Llit_41]
   mov rsi, rax
-  mov rdi, [rbp-480]
-  mov qword ptr [rbp-480], 0
+  mov rdi, [rbp-440]
+  mov qword ptr [rbp-440], 0
   call rt_str_concat
-  mov qword ptr [rbp-480], rax
-  mov rdi, [rbp-464]
-  mov qword ptr [rbp-464], 0
+  mov qword ptr [rbp-440], rax
+  mov rdi, [rbp-424]
+  mov qword ptr [rbp-424], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-480]
-  mov qword ptr [rbp-480], 0
+  mov rdi, [rbp-440]
+  mov qword ptr [rbp-440], 0
   call rt_str_concat
-  mov qword ptr [rbp-480], rax
+  mov qword ptr [rbp-440], rax
   lea rax, [rip + .Llit_42]
   mov rsi, rax
-  mov rdi, [rbp-480]
-  mov qword ptr [rbp-480], 0
+  mov rdi, [rbp-440]
+  mov qword ptr [rbp-440], 0
   call rt_str_concat
-  mov qword ptr [rbp-480], rax
-  mov rdi, [rbp-472]
-  mov qword ptr [rbp-472], 0
+  mov qword ptr [rbp-440], rax
+  mov rdi, [rbp-432]
+  mov qword ptr [rbp-432], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-480]
-  mov qword ptr [rbp-480], 0
+  mov rdi, [rbp-440]
+  mov qword ptr [rbp-440], 0
   call rt_str_concat
-  mov qword ptr [rbp-480], rax
+  mov qword ptr [rbp-440], rax
   lea rax, [rip + .Llit_15]
   mov rsi, rax
-  mov rdi, [rbp-480]
-  mov qword ptr [rbp-480], 0
+  mov rdi, [rbp-440]
+  mov qword ptr [rbp-440], 0
   call rt_str_concat
-  mov qword ptr [rbp-480], rax
+  mov qword ptr [rbp-440], rax
   jmp .L118
   .L117:
   cmp qword ptr [rbp-32], 4
@@ -1979,58 +1937,58 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   .L117x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-488], rax
+  mov qword ptr [rbp-448], rax
   mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov qword ptr [rbp-496], rax
+  mov qword ptr [rbp-456], rax
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
-  mov qword ptr [rbp-504], rax
+  mov qword ptr [rbp-464], rax
   lea rax, [rip + .Llit_43]
-  mov qword ptr [rbp-512], rax
-  mov rdi, [rbp-488]
-  mov qword ptr [rbp-488], 0
+  mov qword ptr [rbp-472], rax
+  mov rdi, [rbp-448]
+  mov qword ptr [rbp-448], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderPat
   mov rsi, rax
-  mov rdi, [rbp-512]
-  mov qword ptr [rbp-512], 0
+  mov rdi, [rbp-472]
+  mov qword ptr [rbp-472], 0
   call rt_str_concat
-  mov qword ptr [rbp-512], rax
+  mov qword ptr [rbp-472], rax
   lea rax, [rip + .Llit_19]
   mov rsi, rax
-  mov rdi, [rbp-512]
-  mov qword ptr [rbp-512], 0
+  mov rdi, [rbp-472]
+  mov qword ptr [rbp-472], 0
   call rt_str_concat
-  mov qword ptr [rbp-512], rax
-  mov rdi, [rbp-496]
-  mov qword ptr [rbp-496], 0
+  mov qword ptr [rbp-472], rax
+  mov rdi, [rbp-456]
+  mov qword ptr [rbp-456], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-512]
-  mov qword ptr [rbp-512], 0
+  mov rdi, [rbp-472]
+  mov qword ptr [rbp-472], 0
   call rt_str_concat
-  mov qword ptr [rbp-512], rax
+  mov qword ptr [rbp-472], rax
   lea rax, [rip + .Llit_44]
   mov rsi, rax
-  mov rdi, [rbp-512]
-  mov qword ptr [rbp-512], 0
+  mov rdi, [rbp-472]
+  mov qword ptr [rbp-472], 0
   call rt_str_concat
-  mov qword ptr [rbp-512], rax
-  mov rdi, [rbp-504]
-  mov qword ptr [rbp-504], 0
+  mov qword ptr [rbp-472], rax
+  mov rdi, [rbp-464]
+  mov qword ptr [rbp-464], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-512]
-  mov qword ptr [rbp-512], 0
+  mov rdi, [rbp-472]
+  mov qword ptr [rbp-472], 0
   call rt_str_concat
-  mov qword ptr [rbp-512], rax
+  mov qword ptr [rbp-472], rax
   lea rax, [rip + .Llit_15]
   mov rsi, rax
-  mov rdi, [rbp-512]
-  mov qword ptr [rbp-512], 0
+  mov rdi, [rbp-472]
+  mov qword ptr [rbp-472], 0
   call rt_str_concat
-  mov qword ptr [rbp-512], rax
+  mov qword ptr [rbp-472], rax
   jmp .L120
   .L119:
   cmp qword ptr [rbp-32], 3
@@ -2038,66 +1996,66 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   .L119x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-520], rax
+  mov qword ptr [rbp-480], rax
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
-  mov qword ptr [rbp-528], rax
-  mov rdx, [rbp-520]
+  mov qword ptr [rbp-488], rax
+  mov rdx, [rbp-480]
   mov rax, [rdx]
-  mov qword ptr [rbp-544], rax
-  cmp qword ptr [rbp-544], 0
+  mov qword ptr [rbp-504], rax
+  cmp qword ptr [rbp-504], 0
   jne .L123
-  mov rax, [rbp-528]
-  mov qword ptr [rbp-528], 0
+  mov rax, [rbp-488]
+  mov qword ptr [rbp-488], 0
   mov qword ptr [rbp-16], rax
   jmp .L92
   .L123:
   lea rax, [rip + .Llit_45]
-  mov qword ptr [rbp-552], rax
+  mov qword ptr [rbp-512], rax
   lea rax, [rip + .Llit_2]
-  mov qword ptr [rbp-560], rax
+  mov qword ptr [rbp-520], rax
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_binderText_1]
-  mov qword ptr [rbp-568], rax
-  mov rax, [rbp-520]
-  mov qword ptr [rbp-520], 0
-  mov qword ptr [rbp-576], rax
-  mov rdi, [rbp-568]
-  mov qword ptr [rbp-568], 0
-  mov rsi, rax
-  mov qword ptr [rbp-576], 0
-  call vuna_Base_x46_Data_x46_List_x46_map
-  mov qword ptr [rbp-584], rax
-  mov rdi, [rbp-560]
-  mov qword ptr [rbp-560], 0
-  mov rsi, rax
-  mov qword ptr [rbp-584], 0
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_joinWith
-  mov rsi, rax
-  mov rdi, [rbp-552]
-  mov qword ptr [rbp-552], 0
-  call rt_str_concat
-  mov qword ptr [rbp-552], rax
-  lea rax, [rip + .Llit_46]
-  mov rsi, rax
-  mov rdi, [rbp-552]
-  mov qword ptr [rbp-552], 0
-  call rt_str_concat
-  mov qword ptr [rbp-552], rax
+  mov qword ptr [rbp-528], rax
+  mov rax, [rbp-480]
+  mov qword ptr [rbp-480], 0
+  mov qword ptr [rbp-536], rax
   mov rdi, [rbp-528]
   mov qword ptr [rbp-528], 0
+  mov rsi, rax
+  mov qword ptr [rbp-536], 0
+  call vuna_Base_x46_Data_x46_List_x46_map
+  mov qword ptr [rbp-544], rax
+  mov rdi, [rbp-520]
+  mov qword ptr [rbp-520], 0
+  mov rsi, rax
+  mov qword ptr [rbp-544], 0
+  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_joinWith
+  mov rsi, rax
+  mov rdi, [rbp-512]
+  mov qword ptr [rbp-512], 0
+  call rt_str_concat
+  mov qword ptr [rbp-512], rax
+  lea rax, [rip + .Llit_46]
+  mov rsi, rax
+  mov rdi, [rbp-512]
+  mov qword ptr [rbp-512], 0
+  call rt_str_concat
+  mov qword ptr [rbp-512], rax
+  mov rdi, [rbp-488]
+  mov qword ptr [rbp-488], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-552]
-  mov qword ptr [rbp-552], 0
+  mov rdi, [rbp-512]
+  mov qword ptr [rbp-512], 0
   call rt_str_concat
-  mov qword ptr [rbp-552], rax
+  mov qword ptr [rbp-512], rax
   lea rax, [rip + .Llit_15]
   mov rsi, rax
-  mov rdi, [rbp-552]
-  mov qword ptr [rbp-552], 0
+  mov rdi, [rbp-512]
+  mov qword ptr [rbp-512], 0
   call rt_str_concat
-  mov qword ptr [rbp-552], rax
+  mov qword ptr [rbp-512], rax
   .L124:
   jmp .L122
   .L121:
@@ -2106,41 +2064,41 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   .L121x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-592], rax
+  mov qword ptr [rbp-552], rax
   mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
-  mov qword ptr [rbp-600], rax
+  mov qword ptr [rbp-560], rax
   lea rax, [rip + .Llit_3]
-  mov qword ptr [rbp-608], rax
-  mov rdi, [rbp-592]
-  mov qword ptr [rbp-592], 0
+  mov qword ptr [rbp-568], rax
+  mov rdi, [rbp-552]
+  mov qword ptr [rbp-552], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-608]
-  mov qword ptr [rbp-608], 0
+  mov rdi, [rbp-568]
+  mov qword ptr [rbp-568], 0
   call rt_str_concat
-  mov qword ptr [rbp-608], rax
+  mov qword ptr [rbp-568], rax
   lea rax, [rip + .Llit_2]
   mov rsi, rax
-  mov rdi, [rbp-608]
-  mov qword ptr [rbp-608], 0
+  mov rdi, [rbp-568]
+  mov qword ptr [rbp-568], 0
   call rt_str_concat
-  mov qword ptr [rbp-608], rax
-  mov rdi, [rbp-600]
-  mov qword ptr [rbp-600], 0
+  mov qword ptr [rbp-568], rax
+  mov rdi, [rbp-560]
+  mov qword ptr [rbp-560], 0
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
   mov rsi, rax
-  mov rdi, [rbp-608]
-  mov qword ptr [rbp-608], 0
+  mov rdi, [rbp-568]
+  mov qword ptr [rbp-568], 0
   call rt_str_concat
-  mov qword ptr [rbp-608], rax
+  mov qword ptr [rbp-568], rax
   lea rax, [rip + .Llit_15]
   mov rsi, rax
-  mov rdi, [rbp-608]
-  mov qword ptr [rbp-608], 0
+  mov rdi, [rbp-568]
+  mov qword ptr [rbp-568], 0
   call rt_str_concat
-  mov qword ptr [rbp-608], rax
+  mov qword ptr [rbp-568], rax
   jmp .L126
   .L125:
   cmp qword ptr [rbp-32], 1

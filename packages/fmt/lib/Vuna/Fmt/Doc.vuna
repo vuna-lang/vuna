@@ -10,8 +10,9 @@
 -- 当前位置（用于 `[` 之后对齐）。嵌套 `group` 各自决策；已展平区域内的组不再断行。
 module Vuna.Fmt.Doc where
 
+import Base
 import Base.Data.List as List
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Fmt.Util
 
 -- ---------------------------------------------------------------

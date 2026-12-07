@@ -1,6 +1,7 @@
 -- | 结构化诊断的期望与投影，供 `Test.Case` body 直接构造断言。
 module Test.App.Pipeline.Diag where
 
+import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
@@ -9,9 +10,9 @@ import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core
 import qualified Vuna.Toolkit.Cli.Args
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.Diagnostic
-import qualified Vuna.Compiler.Base.Diagnostic.Render
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import qualified Vunac.Base.Diagnostic.Render
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.App.Pipeline.Action as Action
@@ -74,7 +75,7 @@ diagsOfCheck (ErrC e) = flattenErr e
 export blessDiagText : VEnv.Env -> String -> List Diagnostic -> String
 blessDiagText env diagPath ds =
   let
-    raw = Vuna.Compiler.Base.Diagnostic.Render.renderJsonList "en" ds
+    raw = Vunac.Base.Diagnostic.Render.renderJsonList "en" ds
     dir = Vuna.Toolkit.Cli.Args.parentOf diagPath
     t1 = if endsWith "expected.diag.json" diagPath then replaceAllText "${dir}/" "./" raw else raw
     t2 = replaceAllText "${env.envTestRoot}/" "" t1

@@ -6,7 +6,8 @@
 -- 输出不含时间戳 / 随机数，同一 `DocBook` 逐字节可复现。
 module Vuna.Toolchain.Doc.Html where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 import Vuna.Toolchain.Doc.Model
 import Vuna.Toolchain.Doc.Prose
 import Vuna.Json

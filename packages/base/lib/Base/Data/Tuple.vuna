@@ -1,11 +1,11 @@
 -- | 元组类型与投影函数。arity 是语言固定的闭合集合（2..8），`(a, b, c)` 是扁平 n 元
 -- 产品：一条 record 声明，字段按声明序、无判别字。`firstOf` / `secondOf` 只覆盖二元组。
 --
--- 本模块是元组族的库声明落点；编译器通过 `Vuna.Compiler.Base.TupleArity` 的族名把元组语法
+-- 本模块是元组族的库声明落点；编译器通过 `Vunac.Base.TupleArity` 的族名把元组语法
 -- 解析到这里。实例由 `deriving` 生成（`Show` 走产品格式 `(a, b, c)`，其余逐字段）。
 module Base.Data.Tuple where
 
-import Vuna.Core
+import Core
 import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Class.Ord

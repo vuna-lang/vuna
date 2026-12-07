@@ -4,7 +4,7 @@
     "timestamp": "2026-12-07T05:26:06Z",
     "git_head": "7a8476f6a49f8ae97d65d97b88ba7ca78f7ed65f",
     "git_dirty": false,
-    "compiler": "vuna-compiler 0.1.0",
+    "compiler": "vunac 0.1.0",
     "compiler_sha256": "ecb1d1aadfc12b8e1c1351b9bb74c9731a2cb2c7032736e855a32d4ee5251e99",
     "arch": "x86_64",
     "nproc": 16,

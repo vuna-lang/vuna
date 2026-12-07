@@ -4,12 +4,12 @@ module Typed.ClosedAdtCatchAll where
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Lint.Config
 import Vuna.Lint.Diagnostics
 import Vuna.Lint.Rules
-import Vuna.Compiler.Frontend.Ast
-import Vuna.Compiler.Frontend.Parser
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
 import Test.Case
 import Test.Kit
 

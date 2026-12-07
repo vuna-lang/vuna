@@ -1,0 +1,14 @@
+import Base
+-- 委托派生可以嵌套：外层字段类型本身也委托到下一层，Show 一直落到 Int。
+newtype Inner : Type where
+  MkInner : Int -> Inner
+deriving via field (Show, Eq)
+
+newtype Outer : Type where
+  MkOuter : Inner -> Outer
+deriving via field (Show, Eq)
+
+main : String
+main =
+  show (MkOuter (MkInner 5))
+    ++ (if MkOuter (MkInner 5) == MkOuter (MkInner 5) then "/eq" else "/ne")

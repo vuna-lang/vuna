@@ -1,6 +1,6 @@
 module Base.Data.Unit where
 
-export import Vuna.Core (Unit, MkUnit)
+export import Core (Unit(..))
 import Base.Class.Hashable
 import Base.Class.Monoid
 

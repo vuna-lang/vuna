@@ -7,7 +7,7 @@
 -- 源由调用方给：`stdinReadLine` / `stdinReadBytes`、`List`、按块读文件的 `fsFileCursor`。
 module Base.Effect.Cursor where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Data.List
 import Base.Data.Maybe

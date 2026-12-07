@@ -2,21 +2,21 @@ open Vuna_runtime
 type 'a0 t_Result = C_Result_Ok of ('a0) | C_Result_Err of (string)
 
 # 26 "Base/Data/Result.vuna"
-let v_Functor_u455773e5ead4bacc_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result = (Vuna_dCore.C_Functor_Functor (((Obj.magic (fun mc0 mc1 -> (match mc1 with
+let v_Functor_u1585bd5821564ec3_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result = (Core.C_Functor_Functor (((Obj.magic (fun mc0 mc1 -> (match mc1 with
   | C_Result_Err (dtb__0) -> (C_Result_Err (dtb__0))
   | C_Result_Ok (dtb__1) -> (C_Result_Ok ((mc0 dtb__1)))
   | _ -> failwith "DT: impossible branch"
 ))) : Obj.t)))
 
 # 30 "Base/Data/Result.vuna"
-let v_Monad_u18bce8eb51c93fdf_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result = (Vuna_dCore.C_Monad_Monad (((Obj.magic (fun mc0 mc1 -> (match mc0 with
+let v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result = (Core.C_Monad_Monad (((Obj.magic (fun mc0 mc1 -> (match mc0 with
   | C_Result_Err (dtb__2) -> (C_Result_Err (dtb__2))
   | C_Result_Ok (dtb__3) -> (mc1 dtb__3)
   | _ -> failwith "DT: impossible branch"
 ))) : Obj.t)))
 
 # 34 "Base/Data/Result.vuna"
-let v_Applicative_u2b2b444bd70c3f37_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result = (Vuna_dCore.C_Applicative_Applicative (((Obj.magic (fun _heta0 -> (C_Result_Ok (_heta0)))) : Obj.t), ((Obj.magic (fun mf mx -> (match mf with
+let v_Applicative_ue2e0552ca939fe75_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result = (Core.C_Applicative_Applicative (((Obj.magic (fun _heta0 -> (C_Result_Ok (_heta0)))) : Obj.t), ((Obj.magic (fun mf mx -> (match mf with
   | C_Result_Ok (dtb__4) -> (match mx with
   | C_Result_Ok (dtb__5) -> (C_Result_Ok ((dtb__4 dtb__5)))
   | C_Result_Err (dtb__6) -> (C_Result_Err (dtb__6))
@@ -35,24 +35,24 @@ let v_Applicative_u2b2b444bd70c3f37_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_
 ))) : Obj.t)))
 
 # 76 "Base/Data/Result.vuna"
-let v_Show_u80a6a2355a295350_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_ua = (fun _uctx0 -> (Vuna_dCore.C_Show_Show ((fun r -> (match r with
-  | C_Result_Ok (dtb__12) -> ("Ok " ^ ((Vuna_dCore.v_show _uctx0) dtb__12))
-  | C_Result_Err (dtb__13) -> ("Err " ^ ((Vuna_dCore.v_show Vuna_dCore.v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Core_x36_46_x36_String) dtb__13))
+let v_Show_u3e145ddacaf73fcb_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_ua = (fun _uctx0 -> (Core.C_Show_Show ((fun r -> (match r with
+  | C_Result_Ok (dtb__12) -> ("Ok " ^ ((Core.v_show _uctx0) dtb__12))
+  | C_Result_Err (dtb__13) -> ("Err " ^ ((Core.v_show Core.v_Show_u3e145ddacaf73fcb_uCore_x36_46_x36_String) dtb__13))
   | _ -> failwith "DT: impossible branch"
 )))))
 
 # 83 "Base/Data/Result.vuna"
-let rec v_Eq_u3c6ddbeb1f03c880_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_ua = (fun _uctx0 -> (Vuna_dCore.C_Eq_Eq ((fun mc0 mc1 -> (match mc0 with
+let rec v_Eq_ue3b81211eb806eeb_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_ua = (fun _uctx0 -> (Core.C_Eq_Eq ((fun mc0 mc1 -> (match mc0 with
   | C_Result_Err (dtb__14) -> (match mc1 with
   | C_Result_Err (dtb__15) -> (dtb__14 = dtb__15)
   | _ -> false
 )
   | C_Result_Ok (dtb__16) -> (match mc1 with
-  | C_Result_Ok (dtb__17) -> (((Vuna_dCore.v__x61__x61_ _uctx0) dtb__16) dtb__17)
+  | C_Result_Ok (dtb__17) -> (((Core.v__x61__x61_ _uctx0) dtb__16) dtb__17)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
-)), (fun r s -> (if (((Vuna_dCore.v__x61__x61_ (v_Eq_u3c6ddbeb1f03c880_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_ua _uctx0)) r) s) then false else true)))))
+)), (fun r s -> (if (((Core.v__x61__x61_ (v_Eq_ue3b81211eb806eeb_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_ua _uctx0)) r) s) then false else true)))))
 
 # 89 "Base/Data/Result.vuna"
 let v_Hashable_u6a959e8f52297980_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_ua = (fun _uctx0 -> (B_dClass_dHashable.C_Hashable_Hashable ((fun r -> (match r with
@@ -70,23 +70,23 @@ let v_Foldable_u70ed3c8bd287bf69_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_
 
 # 101 "Base/Data/Result.vuna"
 let v_Traversable_u8d5b00b732ee433e_uBase_x36_46_x36_Data_x36_46_x36_Result_x36_46_x36_Result_uf = (fun _uctx0 -> (B_dClass_dTraversable.C_Traversable_Traversable (((Obj.magic (fun fun_ r -> (match r with
-  | C_Result_Ok (dtb__22) -> ((((Vuna_dCore.v_liftA2 _uctx0) (fun y _u -> (C_Result_Ok (y)))) (fun_ dtb__22)) ((Vuna_dCore.v_pure _uctx0) dtb__22))
-  | C_Result_Err (dtb__23) -> ((Vuna_dCore.v_pure _uctx0) (C_Result_Err (dtb__23)))
+  | C_Result_Ok (dtb__22) -> ((((Core.v_liftA2 _uctx0) (fun y _u -> (C_Result_Ok (y)))) (fun_ dtb__22)) ((Core.v_pure _uctx0) dtb__22))
+  | C_Result_Err (dtb__23) -> ((Core.v_pure _uctx0) (C_Result_Err (dtb__23)))
   | _ -> failwith "DT: impossible branch"
 ))) : Obj.t))))
 
 # 49 "Base/Data/Result.vuna"
 let rec v_traverse = (fun mc0 mc1 -> (match mc1 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__24, dtb__25) -> (match (mc0 dtb__24) with
+  | Core.C_List__x58__x58_ (dtb__24, dtb__25) -> (match (mc0 dtb__24) with
   | C_Result_Err (dtb__26) -> (C_Result_Err (dtb__26))
   | C_Result_Ok (dtb__27) -> (match ((v_traverse mc0) dtb__25) with
   | C_Result_Err (dtb__28) -> (C_Result_Err (dtb__28))
-  | C_Result_Ok (dtb__29) -> (C_Result_Ok ((Vuna_dCore.C_List__x58__x58_ (dtb__27, dtb__29))))
+  | C_Result_Ok (dtb__29) -> (C_Result_Ok ((Core.C_List__x58__x58_ (dtb__27, dtb__29))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | Vuna_dCore.C_List_Nil -> (C_Result_Ok (Vuna_dCore.C_List_Nil))
+  | Core.C_List_Nil -> (C_Result_Ok (Core.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))
 

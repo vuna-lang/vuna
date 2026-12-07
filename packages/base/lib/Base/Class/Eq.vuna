@@ -1,6 +1,6 @@
 module Base.Class.Eq where
 
-import Vuna.Core
+import Core
 
 instance Eq Bool where
   (==) True True = True

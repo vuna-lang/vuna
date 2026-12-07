@@ -7,7 +7,7 @@
 -- payload 才是形参的子项，终止性判据认这个形状（在 `Stream` 形参上直接 `case uncons s` 不认）。
 module Base.Data.Stream where
 
-import Vuna.Core
+import Core
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

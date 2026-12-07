@@ -14,7 +14,8 @@
 -- 编解码逐字节处理、不做 UTF-8 解码，因此对任意字节串互为逆。
 module Vuna.Repl.History where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 
 -- | 历史文件首行标识；同时是 v2 与 v1 的判别依据。
 export historyHeader : String

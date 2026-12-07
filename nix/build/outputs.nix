@@ -31,7 +31,7 @@ let
         packages.vuna-lsp
         packages.vuna-repl
         packages.vuna-test
-        packages.vuna-ocaml-seed-compiler
+        packages.vunac-seed
         packages.vuna-target-native
         packages.vuna-target-wasm
       ];
@@ -146,7 +146,7 @@ let
                 pkgs.nixfmt
                 automation.cli
                 automation.dev
-                packages.vuna-ocaml-seed
+                packages.vunac-ocaml-seed
                 packages.vuna-target-native
                 packages.vuna-target-wasm
                 packages.vuna-web-cli
@@ -155,21 +155,21 @@ let
             shellHook = ''
               root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               export VUNA_REPO_ROOT="$root"
-              # 编译器内嵌 Vuna.Core 源码：devShell 生成到树内（.gitignore）；Nix 派生在构建期生成。
-              if [ -f "$root/packages/core/lib/Vuna/Core.vuna" ]; then
+              # 编译器内嵌 Core 源码：devShell 生成到树内（.gitignore）；Nix 派生在构建期生成。
+              if [ -f "$root/packages/core/lib/Core.vuna" ]; then
                 sh "$root/nix/tools/gen-core-source.sh"
               fi
               export VUNA="${automation.cli}/bin/vuna"
               export VUNA_DEV="${automation.dev}/bin/vuna-dev"
               export VUNA_EXEC_PATH="${automation.execPath}"
-              export VUNA_SEED="${packages.vuna-ocaml-seed}/bin/vuna-seed"
+              export VUNA_SEED="${packages.vunac-ocaml-seed}/bin/vunac-seed"
               export VUNA_TARGET_NATIVE="${packages.vuna-target-native}/bin"
               export VUNA_WEB_CLI="${packages.vuna-web-cli}/bin/vuna-web-cli"
               export VUNA_BASE="$root/packages/base"
               export VUNA_OBS_PKG="$root/packages/obs"
               export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
               # suite check 的预热包状态：与 Nix 派生的 `pkgState` 同源。
-              export VUNA_PKG_STATE_SEED="${packages.vuna-lib-compiler}/store"
+              export VUNA_PKG_STATE_SEED="${packages.vunac-lib}/store"
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
                 echo "vuna check shell — vuna-dev checks plan --list|validate|run"
               fi
@@ -181,8 +181,8 @@ let
         inherit packages;
 
         # default 是全量开发环境；ocaml 只含工具链，不依赖仓库源码。
-        # 默认环境不带 vuna-seed：内部编译器一律通过 `VUNA_BASE` 找 base；
-        # 需要种子时显式 `nix shell .#vuna-ocaml-seed`。
+        # 默认环境不带 vunac-seed：内部编译器一律通过 `VUNA_BASE` 找 base；
+        # 需要种子时显式 `nix shell .#vunac-ocaml-seed`。
         devShells = {
           default = pkgs.mkShell {
             packages = e2eTools;
@@ -196,7 +196,7 @@ let
               # 无 manifest 的单文件编译只认 base：指向当前仓库，而不是安装布局。
               if root=$(git rev-parse --show-toplevel 2>/dev/null); then
                 export VUNA_BASE="$root/packages/base"
-                if [ -f "$root/packages/core/lib/Vuna/Core.vuna" ]; then
+                if [ -f "$root/packages/core/lib/Core.vuna" ]; then
                   sh "$root/nix/tools/gen-core-source.sh"
                 fi
               fi
@@ -211,7 +211,7 @@ let
             packages = ocamlTools ++ wasmTools;
             shellHook = ''
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vuna-seed；需要时用 nix shell .#vuna-ocaml-seed）"
+                echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vunac-seed；需要时用 nix shell .#vunac-ocaml-seed）"
               fi
             '';
           };
@@ -221,8 +221,8 @@ let
           # native 自举类检查需要 stage1 native 编译器，放在 `check-native`，避免 `pr`
           # 档被迫构建它。
           check = checkShell [ ] "";
-          check-native = checkShell [ packages.vuna-native-compiler-with-native ] ''
-            export VUNA_ALT_NATIVE="${packages.vuna-native-compiler-with-native}/bin/vuna-compiler"
+          check-native = checkShell [ packages.vunac-native-with-native ] ''
+            export VUNA_ALT_NATIVE="${packages.vunac-native-with-native}/bin/vunac"
           '';
         };
       };

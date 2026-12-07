@@ -46,7 +46,7 @@
 # E. codeAction 高 ROI（case split + command 形式）
 #  30. 洞 + 上下文 data / record binder → `refactor.rewrite` 的 `case split on <name>`：
 #      构造子顺序/参数通配（Box _）/隐式构造子参数不进模式（MkH => _）/分支缩进 =
-#      洞行缩进 + 2；base 类型经 Prelude 解析（Bool → False/True）；函数类型 binder、
+#      洞行缩进 + 2；base 类型经 `Core` / `Base` 解析（Bool → False/True）；函数类型 binder、
 #      无洞行、context.only 不含 refactor 时不给动作；record 单分支（record 模式、字段全
 #      `_`，本模块 / 参数化 record）；多参数 data 的应用类型文本（`Either Int Bool`，
 #      show 成左结合全括号）也能解析。
@@ -925,7 +925,7 @@ check_contains "rename base 标准库（Int）→ result null" "$rename_out" '"i
 # ---- 30) case split：光标在洞上 + 上下文 data / record binder → refactor.rewrite 动作 ----
 # 夹具覆盖：本模块 data（Color 三分支 / Box 带参数 / H 隐式构造子参数）、record（Pt 单
 # 分支、Pairing 参数化单分支）、多参数 data（Either：应用类型文本在 show 里是左结合全括号
-# `((Either Int) Bool)`）、base 类型（Bool → False/True，经隐式 Prelude 重导出）、洞在缩进
+# `((Either Int) Bool)`）、base 类型（Bool → False/True，经 Core / Base 重导出）、洞在缩进
 # 行（分支缩进 = 行缩进 + 2）、函数类型 binder 不给动作、无洞行不给动作、context.only 过滤。
 # 位置均为 LSP 0-based：pick 洞 line 14 char 11、unbox line 17 char 11、wrap line 21
 # char 2、apply line 24 char 10、hval line 27 char 9、still line 30 char 11；

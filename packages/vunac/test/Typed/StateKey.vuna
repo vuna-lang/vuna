@@ -1,0 +1,39 @@
+-- 模块状态命中键：编译器身份在帧 tag 的命名空间里，输入摘要（codec）仍只由源码级输入决定。
+--
+-- 锁两条不变量：
+--   1. 同一身份的 tag 稳定、不同身份的 tag 必不相同（换编译器 ⇒ 帧头不匹配 ⇒ miss）；
+--   2. `stateFrameMatches` 同时要求身份与输入摘要匹配（任一变化都 miss）。
+module Typed.StateKey where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Driver.Compile.IfaceStore
+import Vunac.Loader.ClosureGraph
+import Test.Case
+import Test.Kit
+
+probeMod : ClosureMod
+probeMod = ClosureMod "pkg" "pk" "env" "M" "M.vuna" "src" 0 [] "same-input-addr"
+
+export cases : List Case
+cases = caseTable "state-key" results
+
+results : List (String, Bool)
+results =
+  [
+    ("tag-stable", stateTagOf "compiler-a" == stateTagOf "compiler-a"),
+    ("tag-distinct", stateTagOf "compiler-a" /= stateTagOf "compiler-b"),
+    ("tag-domain", startsWith "vuna-object 1/module-state/" (stateTagOf "compiler-a")),
+    ("hit-same",
+      stateFrameMatches
+        "compiler-a"
+        (stateTagOf "compiler-a")
+        (stateCodecOf probeMod.cmAddr)
+        probeMod),
+    ("miss-other-identity",
+      not
+        (stateFrameMatches "compiler-b" (stateTagOf "compiler-a") (stateCodecOf probeMod.cmAddr) probeMod)),
+    ("miss-other-input",
+      not
+        (stateFrameMatches "compiler-a" (stateTagOf "compiler-a") (stateCodecOf "other-input") probeMod))
+  ]

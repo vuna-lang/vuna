@@ -1,5 +1,5 @@
 open Vuna_runtime
-# 27 "Vuna/Target/Ocaml/RuntimeSym.vuna"
+# 28 "Vuna/Target/Ocaml/RuntimeSym.vuna"
 let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc0 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrShowBool -> "dt_show_bool"
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrShowFloat -> "string_of_float"
@@ -211,5 +211,5 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 242 "Vuna/Target/Ocaml/RuntimeSym.vuna"
-let v_ocamlRtHelperNames = (Vuna_dCore.C_List__x58__x58_ ("dtp_unpack", (Vuna_dCore.C_List__x58__x58_ ("dtp_pack", (Vuna_dCore.C_List__x58__x58_ ("dtp_listOf", (Vuna_dCore.C_List__x58__x58_ ("dtp_ocamlOf", (Vuna_dCore.C_List__x58__x58_ ("dtp_concatMany", (Vuna_dCore.C_List__x58__x58_ ("dtp_substTemplate", Vuna_dCore.C_List_Nil))))))))))))
+# 243 "Vuna/Target/Ocaml/RuntimeSym.vuna"
+let v_ocamlRtHelperNames = (Core.C_List__x58__x58_ ("dtp_unpack", (Core.C_List__x58__x58_ ("dtp_pack", (Core.C_List__x58__x58_ ("dtp_listOf", (Core.C_List__x58__x58_ ("dtp_ocamlOf", (Core.C_List__x58__x58_ ("dtp_concatMany", (Core.C_List__x58__x58_ ("dtp_substTemplate", Core.C_List_Nil))))))))))))

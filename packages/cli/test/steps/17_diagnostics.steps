@@ -49,7 +49,7 @@ run: sh -c 'set -e; roots="$TMPDIR/rp"; rm -rf "$roots"; mkdir -p "$roots"; for 
 exit: 0
 
 # 15i) --error-format=github：一行一条 workflow annotation，位置来自结构化 span。
-run: sh -c 'set -e; out=$("$VUNA" check --error-format github "$VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_err/01_universe.vuna" 2>&1 || true); printf "%s" "$out" | grep -q "^::error file=.*01_universe.vuna,line=2,col=7,endLine=2,endColumn=11::\[TC_TypeLevelArg\]"'
+run: sh -c 'set -e; out=$("$VUNA" check --error-format github "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna" 2>&1 || true); printf "%s" "$out" | grep -q "^::error file=.*01_universe.vuna,line=2,col=7,endLine=2,endColumn=11::\[TC_TypeLevelArg\]"'
 exit: 0
 
 # 15j) 诊断默认上限 20；--max-errors=0 不限、=N 截断（JSON 计数）。
@@ -57,12 +57,12 @@ run: sh -c 'set -e; d="$TMPDIR/many"; rm -rf "$d"; mkdir -p "$d"; { printf "main
 exit: 0
 
 # 15k) --with-sources：JSON 附 label 文件的内容摘要（默认输出不变）。
-run: sh -c 'out=$("$VUNA" check --json --with-sources "$VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_err/01_universe.vuna" 2>/dev/null || true); printf "%s" "$out"'
+run: sh -c 'out=$("$VUNA" check --json --with-sources "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna" 2>/dev/null || true); printf "%s" "$out"'
 exit: 0
 out-contains: "sources":[{"file":
 out-contains: "digest":"
 # 15l) 不加 --with-sources 时 JSON 没有 sources 字段（夹具契约不变）。
-run: sh -c 'out=$("$VUNA" check --json "$VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_err/01_universe.vuna" 2>/dev/null || true); printf "%s" "$out"'
+run: sh -c 'out=$("$VUNA" check --json "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna" 2>/dev/null || true); printf "%s" "$out"'
 exit: 0
 out-not-contains: "sources"
 
@@ -74,6 +74,6 @@ out-contains: "module":"Main"
 out-contains: "relPath":"app/Main.vuna"
 out-contains: "digest":"
 # 15l) 不加 --with-sources 时 JSON 没有 sources 字段（夹具契约不变）。
-run: sh -c 'out=$("$VUNA" check --json "$VUNA_SUITE_ROOT/packages/compiler/test/corpus/dt_err/01_universe.vuna" 2>/dev/null || true); printf "%s" "$out"'
+run: sh -c 'out=$("$VUNA" check --json "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/01_universe.vuna" 2>/dev/null || true); printf "%s" "$out"'
 exit: 0
 out-not-contains: "sources"

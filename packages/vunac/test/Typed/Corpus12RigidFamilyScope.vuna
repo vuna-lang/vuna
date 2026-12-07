@@ -1,0 +1,94 @@
+module Typed.Corpus12RigidFamilyScope where
+
+import Base.Data.Int
+import Test.Case
+import Test.Kit
+import Test.Env
+import Test.Expect
+-- 刚性快路径的判据必须只看**目标自己的字典族**（`Elab.Dict.rigidSearchFast`），
+-- 而不是全实例表。构造与 base 同构的状态：`C` 族只有单态实例，`D` 族带 blanket
+-- 实例（`C a => D a`）。断言：
+--   1) 刚性目标 `C (Box a)`（`C` 族全单态）判成「可提前放弃」；
+--   2) 同样刚性的目标换成 `D` 族时**不**提前放弃（`D` 有 blanket，必须继续搜）；
+-- 3) 只要另一个族存在 blanket，判据仍按**目标族**给结论，两族互不影响。
+--
+-- 全表判据会在 (1) 上返回 False（`D` 的 blanket 让 `allInstancesMono` 为假），
+-- 于是刚性 `C` 目标退化成全表搜索——正是要消除的那份重复实现。
+import Base
+import Vunac.Base.Check
+import Vunac.Base.Intrinsics
+import Vunac.Core.Eval
+import Vunac.Core.Term
+import Vunac.Elab.Dict
+import Vunac.Elab.Driver
+import Vunac.Elab.Meta
+import Vunac.Elab.Types
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
+
+-- 样例：`C` 全单态（两个具体头），`D` 一个具体头 + 一个 blanket。
+sample : String
+sample =
+  "data Box a : Type where\n"
+    ++ "  MkBox : a -> Box a\n"
+    ++ "class C a where\n"
+    ++ "  cOf : a -> Core.String\n"
+    ++ "instance C Core.Int where\n"
+    ++ "  cOf x = \"ci\"\n"
+    ++ "instance C Core.String where\n"
+    ++ "  cOf x = \"cs\"\n"
+    ++ "class D a where\n"
+    ++ "  dOf : a -> Core.String\n"
+    ++ "instance D Core.Int where\n"
+    ++ "  dOf x = \"di\"\n" ++ "instance C a => D a where\n" ++ "  dOf x = \"blanket\"\n"
+
+sampleState : Maybe (Ec, List (String, Term))
+sampleState =
+  case parseSource "<rigid-family>" sample of
+    ErrC _ => Nothing
+    OkC sf =>
+      case elabProgramFull sf.sourceFileDecls of
+        ErrC _ => Nothing
+        OkC prog => Just (ecOfProgram prog)
+
+boxOf : Value -> Value
+boxOf arg = VNeutral (NGlobal "Box" [arg])
+
+-- 刚性 tele 变量（裸 `NVar`）——`Box a` 的 `a`。
+rigidArg : Value
+rigidArg = VNeutral (NVar "a" 0 [])
+
+dictGoalOf : String -> Value -> Value
+dictGoalOf className arg = VNeutral (NGlobal (dictTypeName className) [arg])
+
+-- 1) `C (Box a)`：C 族全单态 ⇒ 可提前放弃。
+cMonoIsFast : (Ec, List (String, Term)) -> Bool
+cMonoIsFast st =
+  let
+    ec = firstOf st
+  in rigidSearchFast ec (dictGoalOf "C" (boxOf rigidArg))
+
+-- 2) `D (Box a)`：D 有 blanket ⇒ 不提前放弃。
+dBlanketIsNotFast : (Ec, List (String, Term)) -> Bool
+dBlanketIsNotFast st =
+  let
+    ec = firstOf st
+  in not (rigidSearchFast ec (dictGoalOf "D" (boxOf rigidArg)))
+
+-- 3) 非刚性目标（具体头 `C Int`）永远不走快路径。
+concreteIsNotFast : (Ec, List (String, Term)) -> Bool
+concreteIsNotFast st =
+  let
+    ec = firstOf st
+  in not (rigidSearchFast ec (dictGoalOf "C" (VNeutral (NGlobal intTypeName []))))
+
+score : Int
+score =
+  case sampleState of
+    Nothing => 0
+    Just st =>
+      (if cMonoIsFast st then 1 else 0)
+        + (if dBlanketIsNotFast st then 1 else 0) + (if concreteIsNotFast st then 1 else 0)
+
+export cases : List Case
+cases = [caseOf "12_rigid_family_scope" (check (expectEq "score" "3" (strFromInt score)))]

@@ -1,5 +1,6 @@
 module Vuna.Ir.Anf where
 
+import Base
 -- Vuna.Ir.Anf：把 IR 规范成 ANF（A-normal form）。
 --
 -- 给效应 thunk 的 CPS/Step 变换与直接风格 codegen 提供一阶输入：每条非简单表达式先绑定到 `IrLet`，

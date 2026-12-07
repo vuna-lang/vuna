@@ -1635,7 +1635,7 @@ let dtp_log_glob (pat : string) (s : string) =
 let dtp_log_scope_match (pat : string) (scope : string) =
   if String.contains pat '*' || String.contains pat '?' then dtp_log_glob pat scope
   else if String.contains pat '.' then
-    (* 带点的模式按点边界前缀匹配：`Vuna.Compiler` 命中 `Vuna.Compiler.*`，不命中 `Vuna.CompilerBase`。 *)
+    (* 带点的模式按点边界前缀匹配：`Vunac` 命中 `Vunac.*`，不命中 `VunacBase`。 *)
     scope = pat
     || (String.length scope > String.length pat
         && String.sub scope 0 (String.length pat) = pat

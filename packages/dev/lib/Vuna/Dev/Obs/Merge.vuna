@@ -22,11 +22,12 @@
 --
 module Vuna.Dev.Obs.Merge where
 
+import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Sort as Sort
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
+import Vunac.Base.Check
 import Vuna.Json
 import Vuna.Dev.Obs.Read
 import Vuna.Dev.Obs.Types

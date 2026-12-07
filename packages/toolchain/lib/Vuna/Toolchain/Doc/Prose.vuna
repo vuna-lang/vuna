@@ -5,7 +5,8 @@
 -- 避免 `javascript:` 进入生成物。
 module Vuna.Toolchain.Doc.Prose where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 
 -- ---------------------------------------------------------------
 -- 转义

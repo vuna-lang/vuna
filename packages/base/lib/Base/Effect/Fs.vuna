@@ -6,7 +6,7 @@
 -- mock 实例做对照；行条目按实例名区分，所有操作与 handler 都显式带实例名。
 module Base.Effect.Fs where
 
-import Vuna.Core
+import Core
 import Base.Effect.Core
 import Base.Effect.Host
 import Base.Effect.Cursor

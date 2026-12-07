@@ -18,16 +18,17 @@
 -- 存进记录，读写要求行里有 `MutOp` 标记。
 module Test.App.Pipeline.Session where
 
+import Base
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Driver.Dt.SessionCache
-import Vuna.Compiler.Driver.Dt.Eval
-import Vuna.Compiler.Base.Diagnostic
-import Vuna.Compiler.Driver.Compile
-import Vuna.Compiler.Driver.Iface
-import Vuna.Compiler.Driver.Dt.Check
-import Vuna.Compiler.Frontend.Packages.Pkg
+import Vunac.Base.Check
+import Vunac.Driver.Dt.SessionCache
+import Vunac.Driver.Dt.Eval
+import Vunac.Base.Diagnostic
+import Vunac.Driver.Compile
+import Vunac.Driver.Iface
+import Vunac.Driver.Dt.Check
+import Vunac.Frontend.Packages.Pkg
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv

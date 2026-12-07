@@ -1,0 +1,1548 @@
+module Vunac.Elab.Dict where
+
+import Base
+-- Vunac.Elab.Dict：字典编码的**表示与实例搜索**：字典类型/实例头的识别、实例搜索（conv 头匹配）、
+-- 延迟字典元变量的回填（resolveDictGoals）、运算符特化（==、<、&& 等降到内建/方法投影）。
+-- 这一层必须在 `Elab.Term` 之前：`inferArgs` 的隐式字典插入要调用它。
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
+import Base.Data.List as List
+import Vunac.Base.Check
+import Base.Container.HashMap as HashMap
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Conv
+import Vunac.Base.ErrorCatalog
+import Vunac.Elab.Meta
+import Vunac.Elab.MetaSpans
+import Vunac.Elab.Representation
+import Vunac.Elab.BuiltinEnv
+import Vunac.Elab.Sig
+import Vunac.Elab.Types
+import Vunac.Base.Intrinsics
+import Vunac.Frontend.Ast
+import Vunac.Frontend.Name
+
+export isDictDomain : Ec -> Value -> Bool
+isDictDomain ec dom = isDictValue ec (forceVal ec dom)
+
+isDictValue : Ec -> Value -> Bool
+isDictValue ec (VNeutral n) =
+  case n of
+    NGlobal g _sp => isDictFamily ec g
+    _ => False
+isDictValue ec _ = False
+
+isDictFamily : Ec -> String -> Bool
+isDictFamily ec g = memName g (map (\c => dictTypeName (dtClassName c)) (ecClasses ec))
+
+-- 实例搜索：
+--   1. 先查**局部上下文**里的字典 binder（实例方法体的 tele ctx 字典）；
+--   2. 刚性类参数（含结构化：`Box a`）在「全部实例都无 tele/ctx」时可直接判缺失，省掉
+--      每个隐式插入点的全实例 conv 扫描（自检热路径）；
+--   3. 全局候选按「分配 tele meta → conv 结果头 → 递归解 ctx」匹配；命名实例不参与
+--      自动搜索（只能用 `@name` 显式选中）。
+export searchInstanceIn : List (String, Term) -> Ctx -> Ec -> Value -> Span -> Check (Term, Ec)
+searchInstanceIn globals ctx ec dom sp = searchInstFuel globals ctx instDepthBound ec dom sp
+
+-- 实例搜索的递归深度上限（ctx 链 / via 委托）。耗尽报 `TC_InstanceSearchExhausted`，
+-- 不再伪装成「缺实例」。候选匹配与 via 实参扫描不消耗深度：前者是有限列表扫描，
+-- 后者按实参个数逐个尝试，本身有结构测度。
+-- 候选内部的 ctx 求解同样区分「解不出」与「预算耗尽」：耗尽会随候选一起报上来，
+-- 只要没有任何候选命中，最后报的仍是 `TC_InstanceSearchExhausted`。
+instDepthBound : Int
+instDepthBound = 16
+
+-- 兼容入口：无局部上下文（顶层回填路径）。
+searchInstance : Ec -> Value -> Span -> Check (Term, Ec)
+searchInstance ec dom sp = searchInstanceIn [] emptyCtx ec dom sp
+
+record InstMatch where
+  instMatchInst : DtInst
+  instMatchTerm : Term
+
+-- 递归深度上限（实例 ctx 链）；`fuel` 在每个递归层减 1。
+--
+-- blanket 实例（头实参是裸类参数，见 `Elab.Meta.isBlanketInst`）是 fallback：
+-- 搜索分两阶段——先只试**具体**实例；一个都没命中时才试 blanket。这样具体实例
+-- 优先（`Interp String` 覆盖 blanket `Show a => Interp a`），且 blanket 的 ctx 求解
+-- 不会污染具体候选的元变量解。
+--
+-- 「没有候选命中」与「有候选因预算耗尽被跳过」是两种结论：只有在确实一个都没命中、
+-- 也没有候选耗尽时才报缺实例；否则报 `TC_InstanceSearchExhausted`。
+searchInstFuel : List (String, Term) -> Ctx -> Int -> Ec -> Value -> Span -> Check (Term, Ec)
+searchInstFuel globals ctx fuel ec0 dom sp =
+  let
+    ec = ecBump ec0 "elab.inst.search"
+  in if fuel <= 0 then
+    exhaustedInstance ec dom sp
+  else
+    let
+      _ = log! "debug" "search: dom=${showValue dom} rigid=${if rigidSearchFast ec dom then "T" else "F"} insts=${length (ecInstList ec)}"
+    in case localDictLookup ctx 0 dom ec of
+      Just pair => OkC pair
+      Nothing =>
+        if rigidSearchFast ec dom && not (viaCandidateExists ec dom) then
+          missingInstance ec dom sp
+        else
+          case matchInstances globals ctx fuel ec dom sp (specificInstances (searchCandidates ec dom)) [] of
+            specific =>
+              case specific.scanMatches of
+                [] =>
+                  case tryViaDict globals ctx (fuel - 1) specific.scanEc dom sp of
+                    OkC (Just pair) => OkC pair
+                    OkC Nothing =>
+                      let
+                        blanket = matchInstances globals ctx fuel specific.scanEc dom sp (blanketInstances (searchCandidates ec dom)) []
+                      in case blanket.scanMatches of
+                        [] => if specific.scanExhausted || blanket.scanExhausted then exhaustedInstance specific.scanEc dom sp else missingInstance specific.scanEc dom sp
+                        matches => finishInstanceSearch dom sp matches blanket.scanEc
+                    ErrC e => ErrC e
+                matches => finishInstanceSearch dom sp matches specific.scanEc
+
+-- ---------------------------------------------------------------
+-- `deriving via field` 的字典委托（通用 GND：class 集合由底层实例决定）
+-- ---------------------------------------------------------------
+-- | 按类名在类表里查 DtClass；找不到返回 Nothing。
+--
+-- 类名查找的**唯一实现**（`Elab.Class` 等层直接用这份，不再各自复制一份）。
+export findClass : String -> List DtClass -> Maybe DtClass
+findClass cn [] = Nothing
+findClass cn (c :: rest) = if dtClassName c == cn then Just c else findClass cn rest
+
+-- | 由类名求出它的字典类型族名（`Dict_<类>`）；类未声明时返回 Nothing。
+famOfClass : Ec -> String -> Maybe String
+famOfClass ec cn =
+  case findClass cn (ecClasses ec) of
+    Just c => Just (dictTypeName (dtClassName c))
+    Nothing => Nothing
+
+-- | 判断类名列表里是否有某个类的字典族名等于给定族名。
+anyViaClassFam : Ec -> String -> List String -> Bool
+anyViaClassFam ec fam [] = False
+anyViaClassFam ec fam (cn :: rest) =
+  case famOfClass ec cn of
+    Just f => if f == fam then True else anyViaClassFam ec fam rest
+    Nothing => anyViaClassFam ec fam rest
+
+-- | 判断数据族的 `deriving via field` 类集合是否允许给定字典族委托。
+viaAllowsFam : Ec -> DtData -> String -> Bool
+viaAllowsFam ec d fam = anyViaClassFam ec fam d.dtDataViaClasses
+
+-- | 把数据族的前 n 个参数 Pi 依次应用到实参上；参数不足或形状不符返回 Nothing。
+applyDataPis : Ec -> Int -> Value -> List Value -> Maybe Value
+applyDataPis ec n v args =
+  if n <= 0 then
+    Just v
+  else
+    case args of
+      [] => Nothing
+      a :: rest =>
+        case forceVal ec v of
+          VPi _ _ _ _ clo => applyDataPis ec (n - 1) (applyClosure clo a) rest
+          _ => Nothing
+
+-- | 求 via 字段的类型：用族参数实例化构造子类型后，取紧接着的那个 Pi 域。
+viaFieldType : Ec -> DtData -> DtCtor -> List Value -> Maybe Value
+viaFieldType ec d c args =
+  if length args /= length d.dtDataParams then
+    Nothing
+  else
+    case applyDataPis ec (length d.dtDataParams) (eval [] (dtCtorType c)) args of
+      Just v =>
+        case forceVal ec v of
+          VPi _ _ _ dom _ => Just dom
+          _ => Nothing
+      Nothing => Nothing
+
+-- | 若值是指向某个全局包装族的应用，尝试解析它能提供的 via 字段类型。
+viaWrapperOf : Ec -> String -> Value -> Maybe Value
+viaWrapperOf ec fam arg =
+  case forceVal ec arg of
+    VNeutral (NGlobal w wargs) => viaWrapperData ec fam w wargs
+    _ => Nothing
+
+-- | 在数据表里查包装族，并在它允许给定字典族时继续按形状取 via 字段类型。
+viaWrapperData : Ec -> String -> String -> List Value -> Maybe Value
+viaWrapperData ec fam w wargs =
+  case findDtData w (ecDatas ec) of
+    Nothing => Nothing
+    Just d => if viaAllowsFam ec d fam then viaWrapperShape ec d wargs else Nothing
+
+-- | 对可去装箱的单构造子包装族，取唯一保留字段的域作为 via 字段类型。
+viaWrapperShape : Ec -> DtData -> List Value -> Maybe Value
+viaWrapperShape ec d wargs =
+  if memName (dtDataName d) (unboxedFamilySet (ecDatas ec)) then
+    case dtDataCtors d of
+      [] => Nothing
+      c :: _ => viaFieldType ec d c wargs
+  else
+    Nothing
+
+-- | 判断实参列表里是否有某个实参能为给定字典族提供 via 字段。
+anyViaWrapper : Ec -> String -> List Value -> Bool
+anyViaWrapper ec fam [] = False
+anyViaWrapper ec fam (a :: rest) =
+  case viaWrapperOf ec fam a of
+    Just _ => True
+    Nothing => anyViaWrapper ec fam rest
+
+-- | 目标字典值是否有可用的 via 包装候选（用于实例搜索早退）。
+viaCandidateExists : Ec -> Value -> Bool
+viaCandidateExists ec dom =
+  case forceVal ec dom of
+    VNeutral (NGlobal fam args) => anyViaWrapper ec fam args
+    _ => False
+
+-- | 把值列表第 i 个元素替换成新值（越界时原样返回已走过的前缀）。
+replaceAt : Int -> Value -> List Value -> List Value
+replaceAt i x [] = []
+replaceAt i x (a :: rest) = if i <= 0 then (::) x rest else (::) a (replaceAt (i - 1) x rest)
+
+-- | 尝试用 `deriving via field` 委托求字典目标：找到包装候选后逐实参定位字段。
+tryViaDict : List (String, Term) -> Ctx -> Int -> Ec -> Value -> Span -> Check (Maybe (Term, Ec))
+tryViaDict globals ctx depth ec dom sp =
+  case forceVal ec dom of
+    VNeutral (NGlobal fam args) =>
+      if viaCandidateExists ec dom then
+        tryViaArgs globals ctx depth ec sp fam args 0
+      else
+        OkC Nothing
+    _ => OkC Nothing
+
+-- | 在目标实参里找可用的 via 包装；用替换后的字段类型重新搜索字典实例。
+tryViaArgs : List (String, Term) -> Ctx -> Int -> Ec -> Span -> String -> List Value -> Int -> Check (Maybe (Term, Ec))
+tryViaArgs globals ctx depth ec sp fam [] idx = OkC Nothing
+tryViaArgs globals ctx depth ec sp fam (arg :: rest) idx =
+  case viaWrapperOf ec fam arg of
+    Nothing => tryViaArgs globals ctx depth ec sp fam rest (idx + 1)
+    Just fieldTy =>
+      Vunac.Base.Check.bind
+        (searchInstFuel globals ctx (depth - 1) ec (VNeutral (NGlobal fam (replaceAt idx fieldTy (arg :: rest)))) sp)
+        (\p => OkC (Just p))
+
+-- 实例搜索的候选集合——按 `dom` 的字典族**精确取桶**，不扫全实例表。
+-- 族名取 force 后的头部（`Dict_<类>`）；族名不确定时（未解元变量、非字典头）回落全表：
+-- 注册时未知的族不能替 conv 把 dom 解成实例头，所以这类目标只能走全表。
+-- 建桶用注册时的实例头族名（`instFamilyOf`），与这里取的值来自同一符号，故同族必同键。
+-- | 按目标字典族精确取实例桶；族名不确定（未解元变量或非字典头）时回落全表。
+searchCandidates : Ec -> Value -> List DtInst
+searchCandidates ec dom =
+  let
+    fam = valueDictFamily (forceVal ec dom)
+  in if fam == "" then ecInstList ec else ecInstsFamily ec fam
+
+specificInstances : List DtInst -> List DtInst
+specificInstances [] = []
+specificInstances (i :: rest) =
+  if isBlanketInst i then specificInstances rest else (::) i (specificInstances rest)
+
+blanketInstances : List DtInst -> List DtInst
+blanketInstances [] = []
+blanketInstances (i :: rest) =
+  if isBlanketInst i then (::) i (blanketInstances rest) else blanketInstances rest
+
+finishInstanceSearch : Value -> Span -> List InstMatch -> Ec -> Check (Term, Ec)
+finishInstanceSearch dom sp [] ec = missingInstance ec dom sp
+finishInstanceSearch dom sp [m] ec = OkC (m.instMatchTerm, ec)
+finishInstanceSearch dom sp matches ec =
+  let
+    _ =
+      log!
+        "debug"
+        "search-ambig: dom=${showValue dom} cands=${join "," (map (\x => dtInstName (instMatchInst x)) matches)}"
+    sd = showValue dom
+    names = joinInstNames (map instMatchInst matches)
+  in tcErr2 sp (AmbiguousInstance sd names) sd names
+
+missingInstance : Ec -> Value -> Span -> Check a
+missingInstance ec dom sp =
+  let
+    forced = forceVal ec dom
+    sd = showValue forced
+  in if valueDictFamily forced == dictTypeName interpTypeName then
+    let
+      td =
+        case dictClassArg ec forced of
+          Just argTy => showResolvedValue ec argTy
+          Nothing => sd
+    in tcErr1 sp (InterpNoInstance td) td
+  else
+    tcErr1 sp (NoInstanceFound sd) sd
+
+-- 深度预算耗尽：与「没有候选 / 候选都不匹配」区分开，不落到 `TC_NoInstanceFound`。
+exhaustedInstance : Ec -> Value -> Span -> Check a
+exhaustedInstance ec dom sp =
+  let
+    sd = showResolvedValue ec dom
+  in tcErr1 sp (InstanceSearchExhausted sd) sd
+
+-- 诊断用：把值按当前解渲染成类型文本。`showValue` 不解元变量，会把已解出的类型显示成
+-- `?N`（插值缺实例时最需要的是真实类型名，例如 `Foo`）。
+showResolvedValue : Ec -> Value -> String
+showResolvedValue ec v = showTerm (zonkTerm ec 0 (quote 0 (forceVal ec v)))
+
+-- 未解字典目标里第一个插值目标（诊断用）——`Elab.Driver` 在报“未解元变量”之前
+-- 先命中它，给出可操作的 `TC_InterpNoInstance`（类型参数已确定的那些）。
+export firstUnsolvedInterpGoal : Ec -> Maybe String
+firstUnsolvedInterpGoal ec = firstUnsolvedInterpGoalGo ec (ecPendingList ec)
+
+firstUnsolvedInterpGoalGo : Ec -> List Constraint -> Maybe String
+firstUnsolvedInterpGoalGo ec [] = Nothing
+firstUnsolvedInterpGoalGo ec ((Constraint cid kind m dom span depth) :: rest) =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => firstUnsolvedInterpGoalGo ec rest
+    Nothing =>
+      let
+        forced = forceVal ec dom
+      in if valueDictFamily forced == dictTypeName interpTypeName then
+        Just (
+            case dictClassArg ec forced of
+              Just argTy => showResolvedValue ec argTy
+              Nothing => showResolvedValue ec forced
+          )
+      else
+        firstUnsolvedInterpGoalGo ec rest
+
+-- 局部上下文查找：ctxItems 最近的 binder 在前，其 de Bruijn index 就是下标 i。
+localDictLookup : Ctx -> Int -> Value -> Ec -> Maybe (Term, Ec)
+localDictLookup ctx i dom ec = localDictLookupExact ctx i dom ec
+
+localDictLookupExact : Ctx -> Int -> Value -> Ec -> Maybe (Term, Ec)
+localDictLookupExact ctx i dom ec =
+  case ctx.ctxItems of
+    [] => Nothing
+    _ => localDictLookupGo ctx i dom ec ctx.ctxItems
+
+localDictLookupGo : Ctx -> Int -> Value -> Ec -> List (String, Term) -> Maybe (Term, Ec)
+localDictLookupGo ctx i dom ec [] = Nothing
+localDictLookupGo ctx i dom ec ((name, ty) :: rest) =
+  let
+    v = forceVal ec (varTypeValue ctx i ty)
+  in if isDictValue ec v then
+    case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
+      OkC sols2 => Just (TVar name i (Span "" 0 0 0 0 0 0), ecPutSols ec (solsList sols2))
+      ErrC _e => localDictLookupGo ctx (i + 1) dom ec rest
+  else
+    localDictLookupGo ctx (i + 1) dom ec rest
+
+-- | 把局部签名体里的延迟字典目标解到局部 binder。
+-- ---------------------------------------------------------------
+-- 局部签名的延迟字典目标
+-- ---------------------------------------------------------------
+-- `where` / `let` 的签名约束 `C a =>` 生成的是**局部**字典 binder：它不在外层定义的类型里，
+-- 因此定义出口的 `solveDeclaredDictGoals` / `liftFreeDictGoals` 看不到它。这里在离开局部
+-- 作用域前，把体里延迟的目标按 ctx（含刚插入的字典 binder）解到局部 binder 上：
+-- 解成 `NVar name level`，定义出口的 meta 代入再按深度 quote 成正确的 de Bruijn index。
+-- 目标创建点的 ctx 比签名根深，但 binder 的 level 是绝对的，conv 判定不受影响。
+export solveLocalDictGoals : Ctx -> Ec -> Ec
+solveLocalDictGoals ctx ec =
+  if ecPendingCount ec <= 0 then ec else solveLocalDictGoalsGo ctx ec (ecPendingList ec) []
+
+-- | solveLocalDictGoals 的递归主体。
+solveLocalDictGoalsGo : Ctx -> Ec -> List Constraint -> List Constraint -> Ec
+solveLocalDictGoalsGo ctx ec [] kept = ecPutPending ec (reverse kept)
+solveLocalDictGoalsGo ctx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: rest) kept =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+    Nothing =>
+      if isMemberDomain ec dom then
+        solveLocalDictGoalsGo ctx ec rest (g :: kept)
+      else
+        case findLocalDictBinder ctx (forceVal ec dom) ec of
+          Nothing => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+          Just (name, lvl, ec1) =>
+            if lvl >= cdepth then
+              solveLocalDictGoalsGo ctx ec rest (g :: kept)
+            else
+              case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (lvl + 1) m [] (VNeutral (NVar name lvl [])) of
+                OkC sols2 => solveLocalDictGoalsGo ctx (ecPutSols ec1 (solsList sols2)) rest kept
+                ErrC _e => solveLocalDictGoalsGo ctx ec rest (g :: kept)
+
+-- | 在 ctx 里找与目标域 conv 相等的字典 binder。
+-- 在 ctx 里找类型与 `dom` conv 相等的字典 binder，返回（名字 / level / 更新后的 Ec）。
+findLocalDictBinder : Ctx -> Value -> Ec -> Maybe (String, Int, Ec)
+findLocalDictBinder ctx dom ec = findLocalDictBinderGo ctx 0 dom ec ctx.ctxItems
+
+-- | findLocalDictBinder 的递归主体。
+findLocalDictBinderGo : Ctx -> Int -> Value -> Ec -> List (String, Term) -> Maybe (String, Int, Ec)
+findLocalDictBinderGo ctx i dom ec [] = Nothing
+findLocalDictBinderGo ctx i dom ec ((name, ty) :: rest) =
+  let
+    v = forceVal ec (varTypeValue ctx i ty)
+  in if isDictDomain ec v then
+    case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
+      OkC sols2 => Just (name, ctxDepth ctx - 1 - i, ecPutSols ec (solsList sols2))
+      ErrC _e => findLocalDictBinderGo ctx (i + 1) dom ec rest
+  else
+    findLocalDictBinderGo ctx (i + 1) dom ec rest
+
+-- 刚性类参数快路径：目标字典族的**全部候选实例**都是单态（tele/ctx 均空）时，
+-- 具体实例头必然匹配不上刚性目标，可以确定放弃（不必再搜）。判据只有这一份：
+-- 候选取 `searchCandidates ec dom`（该族的精确桶），不是全实例表——别的类有 blanket
+-- 实例（如 base 的 `Show a => Interp a`）不影响本族的判定。
+-- `isRigidDictArg` 成立 ⇒ dom 的头是全局名 ⇒ 族名非空，桶即该族精确集合。
+export rigidSearchFast : Ec -> Value -> Bool
+rigidSearchFast ec dom = isRigidDictArg ec dom && allInstancesMono (searchCandidates ec dom)
+
+-- 字典/实例头的族名（`Dict_<类>`）；非字典形态返回空串。
+export valueDictFamily : Value -> String
+valueDictFamily (VNeutral n) =
+  case n of
+    NGlobal g _sp => g
+    _ => ""
+valueDictFamily _ = ""
+
+-- primitive `interp` 快捷路径的语义护栏——若程序里存在**具体** `Interp <ty>`
+-- 实例（如用户自定义 `instance Interp Int`），洞与显式 `interp` 都必须走字典路径，
+-- 不能被编译器的 String/Int/Nat 快捷降级静默覆盖。
+-- 候选直接取 `Dict_Interp` 的族桶（桶键即实例头族名），不扫全表。
+export hasSpecificInterpInstance : Ec -> String -> Bool
+hasSpecificInterpInstance ec tyName =
+  hasSpecificInterpInstanceGo tyName (ecInstsFamily ec (dictTypeName interpTypeName))
+
+hasSpecificInterpInstanceGo : String -> List DtInst -> Bool
+hasSpecificInterpInstanceGo tyName [] = False
+hasSpecificInterpInstanceGo tyName (i :: rest) =
+  if not (isBlanketInst i) && instHeadArgTypeName i == tyName then
+    True
+  else
+    hasSpecificInterpInstanceGo tyName rest
+
+instHeadArgTypeName : DtInst -> String
+instHeadArgTypeName i =
+  case flattenTaggedApp i.dtInstHead of
+    Just (g, arg :: rest) => termTypeNameOf (firstOf arg)
+    _ => ""
+
+termTypeNameOf : Term -> String
+termTypeNameOf (TGlobal g) = g
+termTypeNameOf _ = ""
+
+isMonoInst : DtInst -> Bool
+isMonoInst i =
+  case i.dtInstTele of
+    [] =>
+      case i.dtInstCtx of
+        [] => True
+        _ => False
+    _ => False
+
+-- 全部实例都是单态（tele/ctx 均空）：刚性类参数保证匹配不上，可提前返回。
+allInstancesMono : List DtInst -> Bool
+allInstancesMono [] = True
+allInstancesMono (i :: rest) = if isMonoInst i then allInstancesMono rest else False
+
+-- 候选扫描：每个候选都从**同一份入口 `Ec`** 出发（候选快照），命中者只推进自己的解表；
+-- 因此前一个候选（不论命中与否）都不会改变后一个候选看到的解表 / 元变量分配。
+--
+-- `scanEc` 只保留第一个命中候选推进后的 `Ec`：命中 ≥2 个时最终报歧义，候选结果不外泄；
+-- 一个都不命中时它就是入口 `Ec`，后续 via / blanket 阶段从同一状态继续。
+-- `scanExhausted` 记录是否有候选因深度预算耗尽被跳过——它不能和「候选都不匹配」混同。
+record InstScan where
+  scanMatches : List InstMatch
+  scanEc : Ec
+  scanExhausted : Bool
+
+matchInstances : List (String, Term) -> Ctx -> Int -> Ec -> Value -> Span -> List DtInst -> List InstMatch -> InstScan
+matchInstances globals ctx fuel ec dom sp insts acc =
+  scanInstances globals ctx fuel ec dom sp insts acc Nothing False
+
+scanInstances : List (String, Term) -> Ctx -> Int -> Ec -> Value -> Span -> List DtInst -> List InstMatch -> Maybe Ec -> Bool -> InstScan
+scanInstances globals ctx fuel ec dom sp [] acc hitEc exhausted =
+  InstScan (reverse acc) (
+      case hitEc of
+        Just e => e
+        Nothing => ec
+    ) exhausted
+scanInstances globals ctx fuel ec dom sp (i :: rest) acc hitEc exhausted =
+  case tryMatchInst globals ctx fuel ec i dom sp of
+    InstMatched term ec1 =>
+      scanInstances globals ctx fuel ec dom sp rest (InstMatch i term :: acc) (
+          case hitEc of
+            Just e => Just e
+            Nothing => Just ec1
+        ) exhausted
+    InstMissed => scanInstances globals ctx fuel ec dom sp rest acc hitEc exhausted
+    InstOutOfFuel => scanInstances globals ctx fuel ec dom sp rest acc hitEc True
+
+-- 单个候选的匹配结果：结构性不匹配（跳过本候选）/ 命中 / 深度预算耗尽。
+data InstTry : Type where
+  InstMatched : Term -> Ec -> InstTry
+  InstMissed : InstTry
+  InstOutOfFuel : InstTry
+
+-- 单个候选：alloc tele metas → conv 结果头 → 读 tele 解 → 递归解 ctx → 组装
+-- `TGlobal inst <typeArgs(Rig0)> <dictArgs(Rig1)>`。
+-- 只有「头不统一 / tele 解不出 / ctx 确实没有实例」才是跳过；深度耗尽必须上传，
+-- 否则合法但很深的 ctx 链会被静默降级成缺实例。
+tryMatchInst : List (String, Term) -> Ctx -> Int -> Ec -> DtInst -> Value -> Span -> InstTry
+tryMatchInst globals ctx fuel ec inst dom sp =
+  if fuel <= 0 then
+    InstOutOfFuel
+  else
+    case allocTeleMetas inst.dtInstSpan ctx ec inst.dtInstTele of
+      (metas, ec1) =>
+        let
+          _ = log! "debug" "inst-try: ${dtInstName inst} head=${showTerm inst.dtInstHead} tele=${length inst.dtInstTele}"
+          hd = eval (map (\m => VMeta m []) metas) inst.dtInstHead
+        in case conv (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) dom hd of
+          ErrC _e =>
+            let
+              _ = log! "debug" "inst-conv-err: ${dtInstName inst} dom=${showValue dom} hd=${showValue hd}"
+            in InstMissed
+          OkC sols2 =>
+            let
+              ec2 = ecPutSols ec1 (solsList sols2)
+            in case solveTeleMetas ec2 metas of
+              Nothing => InstMissed
+              Just solved =>
+                let
+                  teleArgs = map (\v => (quoteWith (argRigsOfEc ec2) (ctxDepth ctx) (forceVal ec2 v), Rig0)) (reverse solved)
+                  env2 = map (\v => forceVal ec2 v) solved
+                  ctxVals = map (\t => forceVal ec2 (eval env2 t)) inst.dtInstCtx
+                in case solveDictCtxs globals ctx (fuel - 1) ec2 sp ctxVals [] of
+                  CtxSolved dictArgs ec3 => InstMatched (foldAppTerms (TGlobal (dtInstSym inst)) (append teleArgs dictArgs)) ec3
+                  CtxUnsolvable => InstMissed
+                  CtxOutOfFuel => InstOutOfFuel
+
+export allocTeleMetas : Maybe Span -> Ctx -> Ec -> List (String, Term) -> (List Int, Ec)
+allocTeleMetas msp ctx ec [] = ([], ec)
+allocTeleMetas msp ctx ec (t :: rest) =
+  case allocMetaAt msp ctx ec of
+    (tm, ec1) =>
+      case allocTeleMetas msp ctx ec1 rest of
+        (ids, ec2) => (termMetaId tm :: ids, ec2)
+
+allocMetaAt : Maybe Span -> Ctx -> Ec -> (Term, Ec)
+allocMetaAt Nothing ctx ec = newMeta ctx ec
+allocMetaAt (Just sp) ctx ec = newMetaAt sp ctx ec
+
+termMetaId : Term -> Int
+termMetaId (TMeta m) = m
+termMetaId _ = 0
+
+solveTeleMetas : Ec -> List Int -> Maybe (List Value)
+solveTeleMetas ec [] = Just []
+solveTeleMetas ec (m :: rest) =
+  case metaLookup m (ecSolTbl ec) of
+    Nothing => Nothing
+    Just v =>
+      case solveTeleMetas ec rest of
+        Nothing => Nothing
+        Just vs => Just (v :: vs)
+
+-- ctx 子目标逐个求解：全部解出 / 某个子目标确实没有实例（本候选跳过）/ 深度预算耗尽。
+-- 最后一种不能当成跳过：它是「还没算完」，不是「没有实例」（`TC_InstanceSearchExhausted`）。
+data CtxSolve : Type where
+  CtxSolved : List (Term, Rig) -> Ec -> CtxSolve
+  CtxUnsolvable : CtxSolve
+  CtxOutOfFuel : CtxSolve
+
+solveDictCtxs : List (String, Term) -> Ctx -> Int -> Ec -> Span -> List Value -> List (Term, Rig) -> CtxSolve
+solveDictCtxs globals ctx fuel ec sp [] acc = CtxSolved (reverse acc) ec
+solveDictCtxs globals ctx fuel ec sp (cv :: rest) acc =
+  case searchInstFuel globals ctx fuel ec cv sp of
+    ErrC d => if instOutOfFuelDiag d then CtxOutOfFuel else CtxUnsolvable
+    OkC (t, ec1) => solveDictCtxs globals ctx fuel ec1 sp rest ((t, RigOmega) :: acc)
+
+-- 实例搜索用诊断码表达「深度预算耗尽」（code 的唯一真源是 `TcError` 的 `tcCode`）。
+-- 候选 ctx 求解靠它把耗尽与「这条 ctx 没有实例」区分开，不另造一套耗尽标记。
+instOutOfFuelDiag : Diagnostic -> Bool
+instOutOfFuelDiag d = d.diagCode == tcCode (InstanceSearchExhausted "")
+
+-- 行成员约束：把 `rowMem e r` 的隐式证明当作一个特殊的延迟目标。
+-- 这些名字来自受信任的 Base.Effect.Core（见 effects.md §8）；编译器只认这三个头名。
+data RowProofKind : Type where
+  RowProofYes : RowProofKind
+  RowProofNo : RowProofKind
+  RowProofUnknown : RowProofKind
+
+-- 行成员证明：`Member e r` 是 Type-1 归纳族；精化器按行结构
+-- 构造 `Here`/`There` 证明。只认 Base.Effect.Core 的族/构造子名
+-- （名字集中在 `Vunac.Base.Intrinsics` 的效果协议常量）。
+memberDomName : String
+memberDomName = effMemberFamilyName
+
+-- | 行成员证明构造子 `Here` 的全名（协议常量在 `Intrinsics`）。
+hereCtorName : String
+hereCtorName = effMemberHereCtor
+
+-- | 行成员证明构造子 `There` 的全名（协议常量在 `Intrinsics`）。
+thereCtorName : String
+thereCtorName = effMemberThereCtor
+
+export data MemberLookup(..) : Type where
+  MemberFound : Value -> Ec -> MemberLookup
+  MemberAbsent : MemberLookup
+  MemberStuck : MemberLookup
+  -- 命名行：标签候选 ≥2，推迟到最终化报 TC_AmbiguousInstance；携带候选文本。
+  MemberAmbiguous : List String -> MemberLookup
+
+-- 字典域判定只看头部（`Member` 族的 2 参应用），不引化整个值：dom 的脊椎形态是
+-- `VNeutral (NGlobal 族 …)`，`quote` 一遍再匹配头部在热路径（每个隐式实参、每轮 pending
+-- 目标）上是纯浪费。
+export isMemberDomain : Ec -> Value -> Bool
+isMemberDomain _ec (VNeutral (NGlobal g sp)) =
+  if g == memberDomName then
+    case sp of
+      [_, _] => True
+      _ => False
+  else
+    False
+isMemberDomain _ec _ = False
+
+memberSpine : Value -> Maybe (Value, Value)
+memberSpine (VNeutral (NGlobal g sp)) =
+  if g == memberDomName then
+    case sp of
+      e :: r :: _ => Just (e, r)
+      _ => Nothing
+  else
+    Nothing
+memberSpine _ = Nothing
+
+ctorValue : Ec -> String -> List Value -> Value
+ctorValue ec name vals =
+  case dtCtorLookupEc ec name of
+    Just ctor => VCon (dtCtorName ctor) vals
+    Nothing => VCon name vals
+
+export memberLookup : Int -> Int -> Ec -> Value -> MemberLookup
+memberLookup fuel depth ec dom =
+  if fuel <= 0 then
+    MemberStuck
+  else
+    case memberSpine dom of
+      Nothing => MemberStuck
+      Just (eVal, rVal) => memberLookupRowLabel fuel depth ec eVal rVal
+
+-- | 探测：convEc 在给定 Ec 上跑，只取成功与否（解表不回传）。
+memberProbe : Ec -> Int -> Value -> Value -> Bool
+memberProbe ec depth a b =
+  case convEc ec depth a b of
+    OkC _ => True
+    ErrC _ => False
+
+-- | 行条目的实例名文本：String 字面量去引号，其余用值展示。
+memberNameText : Ec -> Value -> String
+memberNameText ec v =
+  case forceVal ec v of
+    VStr s => s
+    _ => showValueAt 6 v
+
+-- | 行条目标签的紧凑文本（head 去模块前缀 + 逐实参展示）。
+-- 与 `Elab.Term.Impl` 的 `rowLabelText` 同口径；`Dict` 在 `Elab.Term` 之前，
+-- 不能反向 import，故这里保留一份最小实现（只用 `lastSeg` + `showValueAt`）。
+rowLabelCandText : Ec -> Value -> String
+rowLabelCandText ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) => labelCandHeadArgs (lastSeg g) sp
+    _ => showValueAt 6 v
+
+labelCandHeadArgs : String -> List Value -> String
+labelCandHeadArgs head [] = head
+labelCandHeadArgs head (a :: rest) = labelCandHeadArgs (head ++ " " ++ showValueAt 6 a) rest
+
+-- 二元行（`Member label r`）：先按标签候选计数，拒绝贪婪匹配；唯一候选才提交合一。
+-- `MkLabelCand` 同时存**实例名文本**（原有展示，如 `a`）与**完整条目文本**
+-- （`ConsoleOp@a`）。诊断里默认用实例名，只有多个候选实例名相同时才换成完整条目
+-- 文本 —— 这样同名的不同行条目（`StateOp Nat@x` / `StateOp Bool@x`）可区分，
+-- 又不必给本来就可区分的候选（`a` / `b`）加冗余标签。
+data LabelCand : Type where
+  MkLabelCand : String -> String -> Int -> LabelCand
+
+labelCandName : LabelCand -> String
+labelCandName (MkLabelCand n _ _) = n
+
+labelCandFull : LabelCand -> String
+labelCandFull (MkLabelCand _ fullText _) = fullText
+
+labelCandIdx : LabelCand -> Int
+labelCandIdx (MkLabelCand _ _ i) = i
+
+-- 候选展示：`Named n f` 显示实例名文本（`audit`），其它显示标签文本。
+labelCandText : Ec -> Value -> String
+labelCandText ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      if g == effNamedName then
+        case sp of
+          n :: _ => memberNameText ec n
+          _ => showValueAt 6 v
+      else
+        showValueAt 6 v
+    _ => showValueAt 6 v
+
+-- 候选的完整条目文本：`Named n f` 显示「标签@实例名」（`ConsoleOp@audit`），
+-- 其它与 `labelCandText` 相同。
+labelCandFullText : Ec -> Value -> String
+labelCandFullText ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      if g == effNamedName then
+        case sp of
+          n :: h :: _ => rowLabelCandText ec h ++ "@" ++ memberNameText ec n
+          n :: _ => memberNameText ec n
+          _ => showValueAt 6 v
+      else
+        showValueAt 6 v
+    _ => showValueAt 6 v
+
+-- 歧义候选的展示列表：实例名互不相同 ⇒ 用实例名；有重名 ⇒ 全部换成完整条目文本
+-- （同名的不同条目才分得开）。
+labelCandTexts : List LabelCand -> List String
+labelCandTexts cands =
+  if namesAllDistinct (map labelCandName cands) then
+    map labelCandName cands
+  else
+    map labelCandFull cands
+
+namesAllDistinct : List String -> Bool
+namesAllDistinct [] = True
+namesAllDistinct (n :: rest) = not (memName n rest) && namesAllDistinct rest
+
+labelScan : Int -> Int -> Sols -> Ec -> Value -> Value -> Int -> List LabelCand -> Maybe (List LabelCand, Bool)
+labelScan fuel depth sols ec eF rF idx acc =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec rF of
+      VCon cname cargs =>
+        if cname == effRowNilCtor then
+          Just (reverse acc, True)
+        else if cname == effRowConsCtor then
+          case cargs of
+            h :: t :: _ =>
+              if hasUnsolvedMetaValue sols h then
+                Nothing
+              else
+                let
+                  matched = memberProbe ec depth eF h
+                  acc2 = if matched then (::) (MkLabelCand (labelCandText ec h) (labelCandFullText ec h) idx) acc else acc
+                in labelScan (fuel - 1) depth sols ec eF t (idx + 1) acc2
+            _ => Nothing
+        else
+          Nothing
+      VNeutral _ => Just (reverse acc, False)
+      VType _ => Nothing
+      VPi _ _ _ _ _ => Nothing
+      VLam _ _ _ => Nothing
+      VMeta _ _ => Nothing
+      VApp _ _ => Nothing
+      VCase _ _ => Nothing
+      VProj _ _ _ _ _ => Nothing
+      VInt _ => Nothing
+      VNat _ => Nothing
+      VStr _ => Nothing
+      VBool _ => Nothing
+      VIf _ _ _ => Nothing
+      VFloat _ => Nothing
+
+memberProofAtLabel : Int -> Int -> Ec -> Value -> Value -> Int -> Check (Value, Ec)
+memberProofAtLabel fuel depth ec eF rF target =
+  if fuel <= 0 then
+    icFuel "member proof"
+  else
+    case forceVal ec rF of
+      VCon cname cargs =>
+        if cname == effRowConsCtor then
+          case cargs of
+            h :: t :: _ => if target <= 0 then Vunac.Base.Check.bind (convEc ec depth eF h) (\ec1 => OkC (ctorValue ec1 hereCtorName [eF, t], ec1)) else Vunac.Base.Check.bind (memberProofAtLabel (fuel - 1) depth ec eF t (target - 1)) (\p => OkC (ctorValue (secondOf p) thereCtorName [eF, h, t, firstOf p], secondOf p))
+            _ => icInternal "malformed row in member proof"
+        else
+          icInternal "member proof target out of range"
+      _ => icInternal "member proof target out of range"
+
+memberLookupRowLabel : Int -> Int -> Ec -> Value -> Value -> MemberLookup
+memberLookupRowLabel fuel depth ec eVal rVal =
+  if fuel <= 0 then
+    MemberStuck
+  else
+    let
+      eF = forceVal ec eVal
+      sols = ecSolsP ec
+    in case labelScan 64 depth sols ec eF rVal 0 [] of
+      Nothing => MemberStuck
+      Just (cands, closed) =>
+        case cands of
+          [] => if closed then MemberAbsent else MemberStuck
+          c :: rest =>
+            case rest of
+              [] =>
+                case memberProofAtLabel (fuel - 1) depth ec eF rVal (labelCandIdx c) of
+                  OkC (proof, ec1) => MemberFound proof ec1
+                  ErrC _ => MemberStuck
+              _ =>
+                if hasUnsolvedMetaValue sols eF then
+                  MemberAmbiguous (labelCandTexts cands)
+                else
+                  case memberProofAtLabel (fuel - 1) depth ec eF rVal (labelCandIdx c) of
+                    -- 具体条目的重复候选是同一行条目（例如无名的标记行）：任何一处都是合法证明，
+                    -- 取最近的头部。只有目标里带未解元（裸标签要解出实例名）时，选候选才会
+                    -- 武断地定下那个元，保留歧义。
+                    OkC (proof, ec1) => MemberFound proof ec1
+                    ErrC _ => MemberStuck
+
+ctxMemberProofUnify : Ctx -> Ec -> Value -> Maybe (Term, Ec)
+ctxMemberProofUnify ctx ec dom = ctxMemberProofUnifyGo ctx ctx.ctxItems 0 ec dom
+
+ctxMemberProofUnifyGo : Ctx -> List (String, Term) -> Int -> Ec -> Value -> Maybe (Term, Ec)
+ctxMemberProofUnifyGo ctx [] idx ec dom = Nothing
+ctxMemberProofUnifyGo ctx ((name, ty) :: rest) idx ec dom =
+  let
+    -- `ty` 是在**绑定点**（比它更老的上下文）里合法的项；直接 `evalCtx ctx` 会把
+    -- 其中的自由变量错指到更新的 binder（wrapper 的显式参数）。用 rest（更老的项）
+    -- 建环境求值；level 编号与完整上下文一致。
+    olderDepth = length rest
+    tyVal = eval (map (refineValue ctx.ctxRefVals defaultFuel) (ctxEnvAt rest 0 olderDepth)) ty
+  in case convEc ec (ctxDepth ctx) tyVal dom of
+    OkC ec2 => Just (TVar name idx (Span "" 0 0 0 0 0 0), ec2)
+    ErrC _ => ctxMemberProofUnifyGo ctx rest (idx + 1) ec dom
+
+solveRowMeta : Ec -> Int -> Int -> Value -> Check Ec
+solveRowMeta ec depth m v =
+  case solveMeta (ecDefTbl ec) (ecSolsP ec) depth m [] v of
+    OkC sols2 => OkC (ecPutSols ec (solsList sols2))
+    ErrC e => ErrC e
+
+export resolveRowGoalsCtx : List (String, Term) -> Ctx -> Ec -> Span -> Check Ec
+resolveRowGoalsCtx globals ctx ec sp = resolveRowGoalsCtxGo globals ctx sp (ecPendingList ec) ec []
+
+resolveRowGoalsCtxGo : List (String, Term) -> Ctx -> Span -> List Constraint -> Ec -> List Constraint -> Check Ec
+resolveRowGoalsCtxGo globals ctx sp [] ec kept = OkC (ecPutPending ec (reverse kept))
+resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)) :: rest) ec kept =
+  case isMemberDomain ec dom of
+    True =>
+      case memberLookup 64 (ctxDepth ctx) ec dom of
+        MemberFound proof ec2 =>
+          case solveRowMeta ec2 (ctxDepth ctx) m proof of
+            OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
+            ErrC e => ErrC e
+        MemberAbsent => tcErr1 sp (NoInstanceFound "row membership") "row membership"
+        -- 命名行：同标签多实例且名字未定 → 显式歧义诊断，不间接退化为缺实例。
+        MemberAmbiguous cands =>
+          tcErr2
+            sp
+            (AmbiguousInstance "effect instance" (join ", " cands))
+            "effect instance"
+            (join ", " cands)
+        MemberStuck =>
+          case ctxMemberProofUnify ctx ec dom of
+            Just (proofTerm, ec2) =>
+              case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv CtxEnvDeclared ctx) proofTerm) of
+                OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
+                ErrC e => ErrC e
+            Nothing =>
+              case ctxMemberWeaken ctx ec dom of
+                -- 行弱化：目标行是某条假设的行前面套了若干条目（handler / 作用域引入的条目），
+                -- 从假设补 `There` 证明。
+                Just (proofTerm, ec2) =>
+                  case solveRowMeta ec2 (ctxDepth ctx) m (eval (ctxEnv CtxEnvDeclared ctx) proofTerm) of
+                    OkC ec3 => resolveRowGoalsCtxGo globals ctx sp rest ec3 kept
+                    ErrC e => ErrC e
+                Nothing => tcErr1 sp (NoInstanceFound "row membership") "row membership"
+    False =>
+      case dictClassArgs ec dom of
+        [] => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
+        args =>
+          if anyUnsolvedMetaArg ec args then
+            resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
+          else
+            case searchInstanceIn globals ctx ec (forceVal ec dom) sp of
+              -- 走同一份实例搜索：它自己先做局部字典查找，再按 `rigidSearchFast`
+              -- 判据短路径成缺实例。这里把失败都当作「本轮解不动、原地保留」——
+              -- 刚性目标可能随后被提升成隐式字典参数。
+              OkC (instTerm, ec1) =>
+                case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) instTerm) of
+                  OkC sols2 => resolveRowGoalsCtxGo globals ctx sp rest (ecPutSols ec1 (solsList sols2)) kept
+                  ErrC _e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
+              ErrC e => resolveRowGoalsCtxGo globals ctx sp rest ec (c :: kept)
+
+export resolveDictGoals : List (String, Term) -> Ec -> Ec
+resolveDictGoals globals ec =
+  let
+    n = ecPendingCount ec
+  in if ecDictPassIdle ec then
+    ec
+  else
+    ecPutPassMarker
+      (resolveDictGoalsFuel (n + 1) globals (ecBump ec "elab.dict.pending.b${pendingBucket n}"))
+
+-- | pending 队列规模分桶：`VUNA_LOG=debug` 的 counters 行按桶聚合成直方图，
+-- 最大桶即本次 check 的 pending 峰值量级。
+pendingBucket : Int -> String
+pendingBucket n =
+  if n <= 0 then
+    "0"
+  else if n <= 4 then "1-4" else if n <= 16 then "5-16" else if n <= 64 then "17-64" else "65+"
+
+-- 单趟 worklist：逐个从队首取目标，成功即提交；未解目标按原顺序追加到队尾（FIFO）。
+-- 把“处理尾部”算两遍（keep + 成功分支再递归）在目标同时可解时是 2^k；这里每个目标每趟
+-- 只处理一次，指数消除。队列让「追加到队尾」从 O(长度) 降到 O(1)。
+resolveDictGoalsFuel : Int -> List (String, Term) -> Ec -> Ec
+resolveDictGoalsFuel fuel globals ec0 =
+  if fuel <= 0 then
+    ec0
+  else
+    case ecPopPending ec0 of
+      Nothing => ec0
+      Just (c@(Constraint cid kind m dom cspan cdepth), ec) =>
+        let
+          ec1 = ecBump ec "elab.dict.round"
+        in case metaLookup m (ecSolTbl ec1) of
+          -- 已解/已提升的约束直接摘除（settled），不再占用后续轮次的扫描。
+          Just _ => resolveDictGoalsFuel (fuel - 1) globals ec1
+          Nothing =>
+            let
+              solsNow = ecSolsCountOf ec1
+            in case ecTriedAt ec1 cid of
+              -- 上次尝试后解表没增长 ⇒ 结果不会变，跳过搜索，原地保留。
+              Just tried =>
+                if tried == solsNow then
+                  let
+                    ec2 = resolveDictGoalsFuel (fuel - 1) globals ec1
+                  in ecPushPending ec2 c
+                else
+                  let
+                    forced = forceVal ec1 dom
+                    kept = Constraint cid kind m (if isMemberDomain ec1 dom then dom else forced) cspan cdepth
+                    solsTried = ecSolsCountOf ec1
+                  in case tryResolveDictGoal globals ec1 c forced of
+                    Just ec2 => resolveDictGoalsFuel (fuel - 1) globals ec2
+                    Nothing =>
+                      let
+                        ec2 = resolveDictGoalsFuel (fuel - 1) globals ec1
+                        ec3 = ecRecordTried ec2 cid solsTried
+                      in ecPushPending ec3 kept
+              Nothing =>
+                let
+                  forced = forceVal ec1 dom
+                  kept = Constraint cid kind m (if isMemberDomain ec1 dom then dom else forced) cspan cdepth
+                  solsTried = ecSolsCountOf ec1
+                in case tryResolveDictGoal globals ec1 c forced of
+                  Just ec2 => resolveDictGoalsFuel (fuel - 1) globals ec2
+                  Nothing =>
+                    let
+                      ec2 = resolveDictGoalsFuel (fuel - 1) globals ec1
+                      ec3 = ecRecordTried ec2 cid solsTried
+                    in ecPushPending ec3 kept
+
+-- | 尝试求解一条延迟约束：行成员走 memberLookup，字典目标走实例搜索并回填元变量。
+tryResolveDictGoal : List (String, Term) -> Ec -> Constraint -> Value -> Maybe Ec
+tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
+  if cdepth > 0 then
+    Nothing
+  else if isMemberDomain ec dom then
+    case memberLookup 64 0 ec dom of
+      -- 目标创建时 ctx 非空：这里的求解没有那个 ctx（`eval []`），只适用于闭目标。
+      -- 带 ctx 的目标由 `resolveRowGoalsCtx` 按创建它的 ctx 处理。
+      MemberFound proof ec2 =>
+        case solveRowMeta ec2 cdepth m proof of
+          OkC ec3 => Just ec3
+          ErrC _e => Nothing
+      MemberAbsent => Nothing
+      MemberAmbiguous _ => Nothing
+      MemberStuck => Nothing
+  else
+    case dictClassArgs ec forced of
+      [] => Nothing
+      args =>
+        if anyUnsolvedMetaArg ec args then
+          Nothing
+        else
+          case searchInstance ec forced (Span "" 0 0 0 0 0 0) of
+            -- 与实例搜索同一份判据：刚性 + 同族全单态由 `rigidSearchFast` 在内部
+            -- 短路径成缺实例，这里视作「本轮解不动」（保留目标待后续提升）。
+            OkC (instTerm, ec2) =>
+              case solveMeta (ecDefTbl ec2) (ecSolsP ec2) cdepth m [] (eval [] instTerm) of
+                OkC sols2 => Just (ecPutSols ec2 (solsList sols2))
+                ErrC _e => Nothing
+            ErrC e => Nothing
+
+-- 字典解 / 已解元变量的 term 化：**同一份** quote 策略与遍历。
+-- 参数化实例的字典项形如 `TApp (TApp (TGlobal inst) <typeArg>) <dictArg>`，Value spine
+-- 不含 rig；这里按签名（构造子 telescope / 实例 / 全局）把 multiplicity 还回去——
+-- 直接用裸 `quote` 会把 erased 类型实参渲染成运行期实参（OCaml 里出现 `v_Int`）。
+-- 解按**出现点深度** quote：越界/负索引说明它引用了出现点之外的 binder，保留元变量。
+export substDictTerm : Ec -> Term -> Term
+substDictTerm ec t = substMetas (dictSolvedAt ec) 0 t
+
+dictSolvedAt : Ec -> Int -> Int -> Maybe Term
+dictSolvedAt ec depth m =
+  case metaLookup m (ecSolTbl ec) of
+    Nothing => Nothing
+    Just v =>
+      let
+        q = quoteWith (argRigsOfEc ec) depth v
+      in if hasFreeTermVar depth q || hasNegativeVar q then Nothing else Just q
+
+joinInstNames : List DtInst -> String
+joinInstNames [] = ""
+joinInstNames (i :: rest) = dtInstName i ++ joinRestInstNames rest
+
+joinRestInstNames : List DtInst -> String
+joinRestInstNames [] = ""
+joinRestInstNames (i :: rest) = ", ${dtInstName i}${joinRestInstNames rest}"
+
+-- 字典族的类参数 kind：字典 data `Dict_C` 的构造子类型的前导隐式 Pi 域
+-- （`MkDict_C : {p1 : K1} -> {p2 : K2} -> <字段>` 里的 `K1, K2, ...`）。
+export dictArgKinds : Ec -> Value -> Maybe (List Value)
+dictArgKinds ec dom =
+  case dictFamilyNameOf ec dom of
+    Nothing => Nothing
+    Just fam =>
+      case dtDataLookupEc ec fam of
+        Nothing => Nothing
+        Just dd =>
+          case dtDataCtors dd of
+            [] => Nothing
+            c :: _ => Just (ctorParamKinds ec (forceVal ec (eval [] (dtCtorType c))) 0 [])
+
+-- 构造子类型的前导隐式 binder 就是类参数（字段 binder 都显式，`foldPiFieldTys` 保证）。
+ctorParamKinds : Ec -> Value -> Int -> List Value -> List Value
+ctorParamKinds ec v lvl acc = ctorParamKindsFuel 64 ec v lvl acc
+
+ctorParamKindsFuel : Int -> Ec -> Value -> Int -> List Value -> List Value
+ctorParamKindsFuel fuel ec v lvl acc =
+  if fuel <= 0 then
+    reverse acc
+  else
+    case v of
+      VPi name implicit _rig dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec (applyClosure clo (VNeutral (NVar name lvl [])))) (lvl + 1) (dom :: acc) else reverse acc
+      _ => reverse acc
+
+-- 第一个类参数的 kind（单参数路径与诊断共用）。
+export dictArgKind : Ec -> Value -> Maybe Value
+dictArgKind ec dom =
+  case dictArgKinds ec dom of
+    Just (k :: rest) => Just k
+    _ => Nothing
+
+dictFamilyNameOf : Ec -> Value -> Maybe String
+dictFamilyNameOf ec dom =
+  case forceVal ec dom of
+    VNeutral (NGlobal g sp) => Just g
+    _ => Nothing
+
+-- 实参头部 `g` 的 kind 与类参数 kind 一致（`Color` 对 `Show`，`Maybe` 对 `Monad`）才约束。
+-- 头部是元变量（`?m' Int`）或 Pi 都不是具体构造子 ⇒ 不约束。
+export argHeadMatchesKind : List (String, Term) -> Ec -> Ctx -> Value -> Value -> Bool
+argHeadMatchesKind globals ec ctx forced argKind =
+  case neutralHeadOrSelf forced of
+    VNeutral (NGlobal g []) =>
+      case typeHeadLookup globals ec g of
+        Just dictSig =>
+          case convEc ec (ctxDepth ctx) argKind (forceVal ec (eval [] dictSig)) of
+            OkC _ec2 => True
+            ErrC _e => False
+        Nothing => True
+    _ => False
+
+-- 中性应用的头部（`Box Int` ⇒ `Box`）；非应用原样返回。
+export neutralHeadOrSelf : Value -> Value
+neutralHeadOrSelf (VNeutral (NGlobal g (_ :: _))) = VNeutral (NGlobal g [])
+neutralHeadOrSelf v = v
+
+-- 字典域的全部类参数（`Dict_C p1 .. pn` 的 spine）。单参数 class 只有一个元素；
+-- 单参数入口 `dictClassArg` 仍返回第一个参数（Interp 等单参数特化路径依赖它）。
+export dictClassArgs : Ec -> Value -> List Value
+dictClassArgs ec dom =
+  case forceVal ec dom of
+    VNeutral (NGlobal g sp) => sp
+    _ => []
+
+export dictClassArg : Ec -> Value -> Maybe Value
+dictClassArg ec dom =
+  case dictClassArgs ec dom of
+    arg :: _rest => Just arg
+    [] => Nothing
+
+-- 字典域类参数是否依赖**刚性局部变量**（绑定于当前定义/实例 tele 的类型变量）。
+-- 判定是**结构化**的——`a`、`Box a`、`List (Box a)` 都算刚性（只看裸 NVar
+-- 导致 `mem (Box a)` 这类泛型调用点既搜不到实例、也不提升成隐式字典参数）。
+-- 多参数：任一参数含刚性变量，具体实例头就必然匹配不上（全单态实例时）。
+export isRigidDictArg : Ec -> Value -> Bool
+isRigidDictArg ec dom = anyRigidClassArg ec (dictClassArgs ec dom)
+
+anyRigidClassArg : Ec -> List Value -> Bool
+anyRigidClassArg ec [] = False
+anyRigidClassArg ec (arg :: rest) = isRigidClassArg ec arg || anyRigidClassArg ec rest
+
+-- 已取出的类参数是否含刚性局部变量（resolveDictGoals 里先算 dictClassArg 再判，避免重复 force）。
+isRigidClassArg : Ec -> Value -> Bool
+isRigidClassArg ec arg = valueHasRigidNVar ec 64 arg
+
+valueHasRigidNVar : Ec -> Int -> Value -> Bool
+valueHasRigidNVar ec fuel v =
+  if fuel <= 0 then
+    False
+  else
+    case forceVal ec v of
+      VNeutral n =>
+        case n of
+          NVar _name _lvl _sp => True
+          NGlobal _g sp => anyValueHasRigidNVar ec (fuel - 1) sp
+      VCon _c args => anyValueHasRigidNVar ec (fuel - 1) args
+      VApp f a => valueHasRigidNVar ec (fuel - 1) f || valueHasRigidNVar ec (fuel - 1) a
+      VCase s _alts => valueHasRigidNVar ec (fuel - 1) s
+      VIf c t e => valueHasRigidNVar ec (fuel - 1) c || valueHasRigidNVar ec (fuel - 1) (evalClosure t) || valueHasRigidNVar ec (fuel - 1) (evalClosure e)
+      VType _ => False
+      VPi _ _ _ _ _ => False
+      VLam _ _ _ => False
+      VMeta _ _ => False
+      VProj _ _ _ _ _ => False
+      VInt _ => False
+      VNat _ => False
+      VStr _ => False
+      VBool _ => False
+      VFloat _ => False
+
+anyValueHasRigidNVar : Ec -> Int -> List Value -> Bool
+anyValueHasRigidNVar ec fuel [] = False
+anyValueHasRigidNVar ec fuel (v :: rest) =
+  valueHasRigidNVar ec fuel v || anyValueHasRigidNVar ec fuel rest
+
+-- 内建特化类用**完整类名**定位（类身份是完整名；短名回落已删除）。
+eqClassName : String
+eqClassName = Vunac.Base.Intrinsics.eqClassName
+
+ordClassName : String
+ordClassName = Vunac.Base.Intrinsics.ordClassName
+
+numClassName : String
+numClassName = Vunac.Base.Intrinsics.numClassName
+
+-- `==` / `/=` / `<` 等已由 Loader 解析成 Eq / Ord 的**方法名**，Elab 看到的
+-- 是方法投影的完整名（如 `Base.Class.Eq.eq`）。特化入口按「名字是否为该类的方法投影」
+-- 判定（从类表取投影名，不硬编码模块前缀），没有运算符名判断。
+classHasProjection : String -> String -> String -> Ec -> Bool
+classHasProjection fullClassName short name ec =
+  case findClass fullClassName (ecClasses ec) of
+    Nothing => False
+    Just cls => classMethodProjection cls.dtClassMethods short == name
+
+-- 类身份：优先按方法投影全名命中 owning class；短名（`==` 这类由 Derive/Match
+-- 直接构造的名字）退回内建类的规范名。
+findEqClass : String -> Ec -> Maybe DtClass
+findEqClass name ec =
+  case findClassByMethod name (ecClasses ec) of
+    Just c => Just c
+    Nothing => findClass eqClassName (ecClasses ec)
+
+findOrdClass : String -> Ec -> Maybe DtClass
+findOrdClass name ec =
+  case findClassByMethod name (ecClasses ec) of
+    Just c => Just c
+    Nothing => findClass ordClassName (ecClasses ec)
+
+-- 方法投影的**短名**（`Base.Class.Eq.==` → `==`）：内建族判定与 runtime 名选择都只按它。
+methodShortOf : String -> String
+methodShortOf name = lastSeg name
+
+-- ---------------------------------------------------------------
+-- 内建方法族：Eq / Ord / Num 的唯一方法表
+-- ---------------------------------------------------------------
+-- 三个内建族在精化期特化成 runtime 原语。每族一张表：源码写法（短名）→ 规范运算符名
+-- → runtime 名中缀。`isEqMethod` / `isCmpMethod` / `numMethodOpName` / `cmpRuntimeName`
+-- 都查这里，不再各写一份短名分支。
+record BuiltinOp where
+  boShort : String
+  boOp : String
+  boRuntime : String
+
+builtinOpShort : BuiltinOp -> String
+builtinOpShort (BuiltinOp short op runtime) = short
+
+builtinOpName : BuiltinOp -> String
+builtinOpName (BuiltinOp short op runtime) = op
+
+builtinOpRuntime : BuiltinOp -> String
+builtinOpRuntime (BuiltinOp short op runtime) = runtime
+
+eqMethodOps : List BuiltinOp
+eqMethodOps = [BuiltinOp "==" "==" "eq", BuiltinOp "/=" "/=" "neq"]
+
+ordMethodOps : List BuiltinOp
+ordMethodOps =
+  [
+    BuiltinOp "<" "<" "lt",
+    BuiltinOp "<=" "<=" "le",
+    BuiltinOp ">" ">" "gt",
+    BuiltinOp ">=" ">=" "ge"
+  ]
+
+numMethodOps : List BuiltinOp
+numMethodOps =
+  [
+    BuiltinOp "+" "+" "add",
+    BuiltinOp "-" "-" "sub",
+    BuiltinOp "*" "*" "mul",
+    BuiltinOp "/" "/" "div"
+  ]
+
+-- 名字命中族方法：短名一致（`Base.Class.Eq.==` / `Foo.==` / Derive 直接构造的裸 `==`
+-- 都算），或全名正好是该族类里那个方法的投影（类方法用非运算符写法声明时，
+-- 投影名由类表决定）。
+builtinOpOf : Ec -> String -> String -> List BuiltinOp -> Maybe BuiltinOp
+builtinOpOf ec className name ops =
+  case lookupBuiltinOpShort (methodShortOf name) ops of
+    Just op => Just op
+    Nothing => lookupBuiltinOpProjection ec className name ops
+
+lookupBuiltinOpShort : String -> List BuiltinOp -> Maybe BuiltinOp
+lookupBuiltinOpShort short [] = Nothing
+lookupBuiltinOpShort short (op :: rest) =
+  if builtinOpShort op == short then Just op else lookupBuiltinOpShort short rest
+
+lookupBuiltinOpProjection : Ec -> String -> String -> List BuiltinOp -> Maybe BuiltinOp
+lookupBuiltinOpProjection ec className name [] = Nothing
+lookupBuiltinOpProjection ec className name (op :: rest) =
+  if classHasProjection className (builtinOpShort op) name ec then
+    Just op
+  else
+    lookupBuiltinOpProjection ec className name rest
+
+-- `Elab.Derive`（deriving 展开）与 `Elab.Match`（字面量模式）直接构造 `EVar "=="` /
+-- `EVar "/="`；用户源码写的 `==` 解析后也是同名方法投影。
+export isEqMethod : Ec -> String -> Bool
+isEqMethod ec name =
+  case builtinOpOf ec eqClassName name eqMethodOps of
+    Just _ => True
+    Nothing => False
+
+export isCmpMethod : Ec -> String -> Bool
+isCmpMethod ec name =
+  case builtinOpOf ec ordClassName name ordMethodOps of
+    Just _ => True
+    Nothing => False
+
+-- | 把 `Base.Class.Num` 的方法投影映射回规范运算符名（`+` / `-` / `*` / `/`）；不是 Num 方法时返回 `Nothing`。
+export numMethodOpName : Ec -> String -> Maybe String
+numMethodOpName ec name =
+  case builtinOpOf ec numClassName name numMethodOps of
+    Just op => Just (builtinOpName op)
+    Nothing => Nothing
+
+-- 类方法投影名：按同名找；找不到时回落短名（类里没有该方法）。
+projectionFor : DtClass -> String -> String
+projectionFor cls short = classMethodProjection cls.dtClassMethods short
+
+-- `==` / `/=` 的饱和应用：`Int` / `String`
+-- 特化成具体运行时函数；其它类型解析成 `Eq` 字典的方法投影（手写实例、`deriving (Eq)`、
+-- 约束实例都算证据）。
+-- 方法投影名与字典名从库里短名 `Eq` 的类表项取（`Base.Class.Eq.Eq`），不用硬编码 `Dict_Eq`。
+-- `name` 已是被解析成方法投影的完整名（`Base.Class.Eq.==` / `Base.Class.Eq./=`），因此字典分支
+-- 直接用它。
+--
+-- **没有泛型结构比较兜底**——程序里没有 `Eq` 类、或具体类型搜不到实例时
+-- 在 check 期报错（`TC_EqRequiresEvidence` / `TC_NoInstanceFound`），不退回
+-- `bi_eq_generic`（OCaml 多态相等）或 interp 的另一套 `valueEqDeep`。
+export specializeEqTy : List (String, Term) -> Ctx -> String -> Term -> Term -> Span -> Value -> Ec -> Check (Maybe (Term, Value, Ec))
+specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
+  case builtinEqTyName (forceVal ec aTy) of
+    Just tyName =>
+      Vunac.Base.Check.bind
+        (eqRuntimeName (methodShortOf name) tyName)
+        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
+    Nothing =>
+      case findEqClass name ec of
+        Nothing =>
+          let
+            st = showValue (forceVal ec aTy)
+          in tcErr1 sp (EqRequiresEvidence st) st
+        Just cls =>
+          let
+            mname =
+              if name == "==" || name == "/=" then projectionFor cls (methodShortOf name) else name
+            -- 类型项必须按**当前上下文深度** quote：`quote 0` 会把刚性变量拍成 level 0，
+            -- 字典的类参数就会指向错误的 binder（两个以上类型参数时提到别的参数上）。
+            tyTerm = quoteWith (argRigsOfEc ec) (ctxDepth ctx) aTy
+            dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
+          in if dictArgUnsolvedMeta ec dictTy then
+            deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
+          else
+            case searchInstanceIn globals ctx ec dictTy sp of
+              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec1))
+              ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
+
+-- 刚性类参数（如 `mem` 的 `a`）没有可搜实例：延迟成裸元变量 + 记录自由字典目标，
+-- 等定义体精化完由 `liftFreeDictGoals` 提升成 `{d : Dict_Eq a}` 隐式参数。
+deferEqDict : List (String, Term) -> Ctx -> String -> Term -> Term -> Term -> Span -> Value -> Ec -> Check (Maybe (Term, Value, Ec))
+deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
+  let
+    m = ecNext ec
+  in case newMetaAt sp ctx ec of
+    (metaTerm, ec1) =>
+      OkC
+        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) metaTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ecAddConstraint ec1 CkDict m dictTy (Just sp) (ctxDepth ctx)))
+
+-- ---------------------------------------------------------------
+-- `<` / `<=` / `>` / `>=` 的饱和应用按实参类型特化
+-- ---------------------------------------------------------------
+-- 与 `==` / `/=` 同构：`Int` / `String` / `Bool` / `Float` 走具体运行时函数；其它类型
+-- 解析成 `Ord` 字典的方法投影（`deriving (Ord)` 生效），刚性类参数延迟提升成
+-- `{d : Dict_Ord a}`。
+-- 每个类型一个符号族：`String` 是指针、`Bool` 是 0/1 裸字，共享一个「泛型比较」符号时
+-- 后端在运行时无法区分（native 的值没有类型标签）。
+-- 内建比较的 runtime 类型标签（`bi_<op>_<tag>`）：String 用 `str`（历史名字），
+-- Bool 按 canonical 族判定。
+cmpTypeTag : String -> Maybe String
+cmpTypeTag "Core.Int" = Just "int"
+cmpTypeTag "Core.String" = Just "str"
+cmpTypeTag "Core.Float" = Just "float"
+cmpTypeTag tyName = if isBoolCanonical tyName then Just "bool" else Nothing
+
+-- `method` 是方法投影短名（`Base.Class.Ord.<` → `<`），runtime 名从 Ord 方法表取中缀。
+cmpRuntimeName : Span -> String -> String -> Check String
+cmpRuntimeName sp method tyName =
+  case lookupBuiltinOpShort (methodShortOf method) ordMethodOps of
+    Just op =>
+      case cmpTypeTag tyName of
+        Just tag => OkC ("bi_" ++ builtinOpRuntime op ++ "_" ++ tag)
+        Nothing => tcErr2 sp (OpNotDefinedFor method tyName) method tyName
+    Nothing => tcErr2 sp (OpNotDefinedFor method tyName) method tyName
+
+-- 字典的类参数还有未解元变量时**不做实例搜索**：否则会像 `srt (\x,y => x <= y) xs`
+-- 那样被第一个内建实例（Ord Int）提前定死，随后与 `List a` 统一时报 occurs check。
+-- 延迟成字典目标，等类参数被实参/结果类型解出来后再回填。
+-- 多参数：任一参数未解就延迟（实例头能同时约束所有参数，提前搜索会定死更多元变量）。
+export dictArgUnsolvedMeta : Ec -> Value -> Bool
+dictArgUnsolvedMeta ec dom = anyUnsolvedMetaArg ec (dictClassArgs ec dom)
+
+-- 结构判定：类参数里**嵌套**的未解 meta 也算未解（`Eff ?r` 的行 meta 是典型）。
+-- 只看裸 `VMeta` 会让 `Monad (Eff ?r)` 在行 meta 解出前就搜索实例，拿到带 meta
+-- 的字典项/提升成隐式参数（codegen 阶段单态化失败）。
+anyUnsolvedMetaArg : Ec -> List Value -> Bool
+anyUnsolvedMetaArg ec [] = False
+anyUnsolvedMetaArg ec (arg :: rest) =
+  hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec arg) || anyUnsolvedMetaArg ec rest
+
+export specializeCmpTy : List (String, Term) -> Ctx -> String -> Term -> Term -> Span -> Value -> Ec -> Check (Maybe (Term, Value, Ec))
+-- `Ord` 类/实例在库（`Base.Class.Ord`），按短名查类并用真实字典名/方法投影名。
+-- `name` 是方法投影完整名（`Base.Class.Ord.lt` 等），字典分支直接使用。
+-- **没有「无 Ord 类 → 任意类型泛型比较」兜底**——没有 `Ord` 证据时在 check 期报错
+-- （`Ord instance required`），不生成 `bi_lt_str` / `bi_lt_bool` 等对用户 data 的 `compare`。
+specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
+  case cmpBuiltinTyName (forceVal ec aTy) of
+    Just tyName =>
+      Vunac.Base.Check.bind
+        (cmpRuntimeName sp (methodShortOf name) tyName)
+        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
+    Nothing =>
+      case findOrdClass name ec of
+        Nothing =>
+          let
+            st = showValue (forceVal ec aTy)
+          in tcErr2 sp (OpNotDefinedFor (methodShortOf name) st) (methodShortOf name) st
+        Just cls =>
+          let
+            mname =
+              if name == "<" || name == "<=" || name == ">" || name == ">=" then
+                projectionFor cls (methodShortOf name)
+              else
+                name
+            tyTerm = quoteWith (argRigsOfEc ec) (ctxDepth ctx) aTy
+            dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
+          in if dictArgUnsolvedMeta ec dictTy then
+            deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
+          else
+            case searchInstanceIn globals ctx ec dictTy sp of
+              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec1))
+              ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
+
+export boolShortCircuit : String -> Term -> Term -> Term
+boolShortCircuit name a b = if name == "&&" then TIf a b (TBool False) else TIf a (TBool True) b
+
+-- 收尾检查——仍未解的行成员证明（缺效应，或推断不足）。
+export firstUnsolvedMemberGoal : Ec -> Maybe String
+firstUnsolvedMemberGoal ec = firstUnsolvedMemberGoalGo ec (ecPendingList ec)
+
+firstUnsolvedMemberGoalGo : Ec -> List Constraint -> Maybe String
+firstUnsolvedMemberGoalGo ec [] = Nothing
+firstUnsolvedMemberGoalGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+  if isMemberDomain ec dom then
+    case metaLookup m (ecSolTbl ec) of
+      Nothing => Just (showValue (forceVal ec dom))
+      Just _ => firstUnsolvedMemberGoalGo ec rest
+  else
+    firstUnsolvedMemberGoalGo ec rest
+
+-- 收尾检查——类参数**已解出**但实例搜索确实失败的延迟字典目标。这类目标在收尾时
+-- 只剩一个未解 meta，混在 `unsolved metavariable` 里分不出来；这里把它识别成「缺实例」。
+-- 跳过三类：Interp/Member 有专门诊断；类参数仍含未解 meta 时保持原 unsolved 文案；
+-- 刚性类参数可能是待泛化的延迟目标，不能误报成缺实例。
+export firstUnsolvedDictGoal : Ec -> Maybe String
+firstUnsolvedDictGoal ec = firstUnsolvedDictGoalGo ec (ecPendingList ec)
+
+-- | 收尾「缺实例」的候选目标判据（类参数已解、非 Interp / 行成员、非刚性）：
+-- 收尾扫描与耗尽判定共用这一份，避免多处各写一条过滤链。
+isLeftoverDictGoal : Ec -> Value -> Bool
+isLeftoverDictGoal ec forced =
+  if valueDictFamily forced == dictTypeName interpTypeName then
+    False
+  else if isMemberDomain ec forced then
+    False
+  else if anyUnsolvedMetaArg ec (dictClassArgs ec forced) then
+    False
+  else if isRigidDictArg ec forced then False else True
+
+firstUnsolvedDictGoalGo : Ec -> List Constraint -> Maybe String
+firstUnsolvedDictGoalGo ec [] = Nothing
+firstUnsolvedDictGoalGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => firstUnsolvedDictGoalGo ec rest
+    Nothing =>
+      let
+        forced = forceVal ec dom
+      in if isLeftoverDictGoal ec forced then
+        Just (showResolvedValue ec forced)
+      else
+        firstUnsolvedDictGoalGo ec rest
+
+-- 收尾诊断：`firstUnsolvedDictGoal` 选中的那条延迟目标如果其实是**预算耗尽**而不是没实例，
+-- 给出那条 `TC_InstanceSearchExhausted`。判据是对该目标重跑一次实例搜索——这条路径只在
+-- 失败收尾时走一次，深度预算固定，结论确定；返回 Nothing 时调用方按缺实例报。
+export firstUnsolvedDictGoalExhausted : List (String, Term) -> Ec -> Maybe Diagnostic
+firstUnsolvedDictGoalExhausted globals ec =
+  firstUnsolvedDictGoalExhaustedGo globals ec (ecPendingList ec)
+
+firstUnsolvedDictGoalExhaustedGo : List (String, Term) -> Ec -> List Constraint -> Maybe Diagnostic
+firstUnsolvedDictGoalExhaustedGo globals ec [] = Nothing
+firstUnsolvedDictGoalExhaustedGo globals ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => firstUnsolvedDictGoalExhaustedGo globals ec rest
+    Nothing =>
+      let
+        forced = forceVal ec dom
+      in if isLeftoverDictGoal ec forced then
+        let
+          gsp =
+            case cspan of
+              Just cs => cs
+              Nothing => Span "" 0 0 0 0 0 0
+        in case searchInstanceIn globals emptyCtx ec forced gsp of
+          ErrC d => if instOutOfFuelDiag d then Just d else Nothing
+          OkC _ => Nothing
+      else
+        firstUnsolvedDictGoalExhaustedGo globals ec rest
+
+-- 第一条未解约束的延迟点 span（只用于给诊断加位置；与 `firstUnsolved*` 选中
+-- 的第一条未解约束一致：都按 pending 顺序扫描、跳过已解 meta）。
+-- 按目标类别精确取第一条未解约束的 span（与 `firstUnsolved*` 选中同一条）。
+-- | 第一条未解 Interp 目标的延迟点 span（按 pending 顺序扫描，跳过已解 meta）。
+export firstUnsolvedInterpGoalSpan : Ec -> Maybe Span
+firstUnsolvedInterpGoalSpan ec = firstUnsolvedInterpSpanGo ec (ecPendingList ec)
+
+-- | firstUnsolvedInterpGoalSpan 的递归实现：只保留 Interp 类目标的 span。
+firstUnsolvedInterpSpanGo : Ec -> List Constraint -> Maybe Span
+firstUnsolvedInterpSpanGo ec [] = Nothing
+firstUnsolvedInterpSpanGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => firstUnsolvedInterpSpanGo ec rest
+    Nothing =>
+      let
+        forced = forceVal ec dom
+      in if valueDictFamily forced == dictTypeName interpTypeName then
+        cspan
+      else
+        firstUnsolvedInterpSpanGo ec rest
+
+-- | 第一条未解行成员目标的延迟点 span（按 pending 顺序扫描，跳过已解 meta）。
+export firstUnsolvedMemberGoalSpan : Ec -> Maybe Span
+firstUnsolvedMemberGoalSpan ec = firstUnsolvedMemberSpanGo ec (ecPendingList ec)
+
+-- | firstUnsolvedMemberGoalSpan 的递归实现：只保留行成员目标的 span。
+firstUnsolvedMemberSpanGo : Ec -> List Constraint -> Maybe Span
+firstUnsolvedMemberSpanGo ec [] = Nothing
+firstUnsolvedMemberSpanGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+  if isMemberDomain ec dom then
+    case metaLookup m (ecSolTbl ec) of
+      Nothing => cspan
+      Just _ => firstUnsolvedMemberSpanGo ec rest
+  else
+    firstUnsolvedMemberSpanGo ec rest
+
+-- | 第一条未解普通字典目标的延迟点 span（跳过 Interp、行成员、含未解 meta 与刚性参数的目标）。
+export firstUnsolvedDictGoalSpan : Ec -> Maybe Span
+firstUnsolvedDictGoalSpan ec = firstUnsolvedDictSpanGo ec (ecPendingList ec)
+
+-- | firstUnsolvedDictGoalSpan 的递归实现，按与 firstUnsolvedDictGoal 相同的类别过滤。
+firstUnsolvedDictSpanGo : Ec -> List Constraint -> Maybe Span
+firstUnsolvedDictSpanGo ec [] = Nothing
+firstUnsolvedDictSpanGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => firstUnsolvedDictSpanGo ec rest
+    Nothing =>
+      let
+        forced = forceVal ec dom
+      in if isLeftoverDictGoal ec forced then cspan else firstUnsolvedDictSpanGo ec rest
+
+-- | 第一条未解字典目标对应的元变量 id（供创建点溯源；与 `firstUnsolvedDictGoal` 同一条）。
+export firstUnsolvedDictGoalMeta : Ec -> Maybe Int
+firstUnsolvedDictGoalMeta ec = firstUnsolvedDictGoalMetaGo ec (ecPendingList ec)
+
+-- | 扫描实现：跳过已解/非字典目标。
+firstUnsolvedDictGoalMetaGo : Ec -> List Constraint -> Maybe Int
+firstUnsolvedDictGoalMetaGo ec [] = Nothing
+firstUnsolvedDictGoalMetaGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
+  case metaLookup m (ecSolTbl ec) of
+    Just _ => firstUnsolvedDictGoalMetaGo ec rest
+    Nothing =>
+      let
+        forced = forceVal ec dom
+      in if isLeftoverDictGoal ec forced then Just m else firstUnsolvedDictGoalMetaGo ec rest
+
+-- ---------------------------------------------------------------
+-- 行弱化（Member 的 There 补证）
+-- ---------------------------------------------------------------
+-- | 目标 `Member e rGoal` 的行是某条上下文假设的行 `r0` 前面套了若干条目时，
+-- 从假设 `Member e r0` 出发补 `There`，得到更强的行上的证明。
+--
+-- 这是 `Member` 的结构性质：`There : Member e r -> Member e (x :: r)`。没有它，
+-- 任何「给行加条目的作用域」（handler、`with*` 的 `MutOp` 标记、`weaken`）内部都会失去外层
+-- 效应的证明。
+export ctxMemberWeaken : Ctx -> Ec -> Value -> Maybe (Term, Ec)
+ctxMemberWeaken ctx ec dom = ctxMemberWeakenGo ctx ctx.ctxItems 0 ec dom
+
+ctxMemberWeakenGo : Ctx -> List (String, Term) -> Int -> Ec -> Value -> Maybe (Term, Ec)
+ctxMemberWeakenGo ctx [] _ _ _ = Nothing
+ctxMemberWeakenGo ctx ((name, ty) :: rest) idx ec dom =
+  let
+    -- 同 `ctxMemberProofUnifyGo`：`ty` 在更老的上下文里合法，用 rest 建环境求值。
+    olderDepth = length rest
+    tyVal = eval (map (refineValue ctx.ctxRefVals defaultFuel) (ctxEnvAt rest 0 olderDepth)) ty
+  in case memberSpine dom of
+    Nothing => Nothing
+    Just (eGoal, rGoal) =>
+      case memberSpine tyVal of
+        Nothing => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
+        Just (eAssump, rAssump) =>
+          case convEc ec (ctxDepth ctx) eGoal eAssump of
+            ErrC _ => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
+            OkC ec1 =>
+              case memberWeakenProof 64 ec1 (ctxDepth ctx) eGoal rGoal rAssump (VNeutral (NVar name idx [])) of
+                Nothing => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
+                Just (proofVal, ec2) =>
+                  Just (quoteWith (argRigsOfEc ec2) (ctxDepth ctx) proofVal, ec2)
+
+-- | 从 `acc : Member e rAssump` 构造 `Member e rGoal`（`rGoal` = 若干条目 :: `rAssump`）。
+memberWeakenProof : Int -> Ec -> Int -> Value -> Value -> Value -> Value -> Maybe (Value, Ec)
+memberWeakenProof fuel ec depth eGoal rGoal rAssump acc =
+  if fuel <= 0 then
+    Nothing
+  else
+    case convEc ec depth rGoal rAssump of
+      OkC ec1 => Just (acc, ec1)
+      ErrC _ =>
+        case forceVal ec rGoal of
+          VCon c args =>
+            if c == effRowConsCtor then
+              case args of
+                x :: tail :: _ =>
+                  case memberWeakenProof (fuel - 1) ec depth eGoal tail rAssump acc of
+                    Just (p, ec1) => Just (ctorValue ec1 thereCtorName [eGoal, x, tail, p], ec1)
+                    Nothing => Nothing
+                _ => Nothing
+            else
+              Nothing
+          _ => Nothing

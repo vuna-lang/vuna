@@ -1,0 +1,47 @@
+-- typed case：Region 的封印——body 不能把令牌带出 `withRegion`。
+--
+-- `Region s` 的 `s` 是类型级参数，`withRegion` 的 body 对它隐式全称量化；elaborator
+-- 把隐式 lambda binder 当刚性类型变量，所以返回类型 `a` 不能提到 `s`。这两条用例锁住
+-- 「逃逸被拒 / 正常消费通过」。
+module Typed.RegionSeal where
+
+import Base
+import Base.Effect.Core
+import Base.Data.List
+import Base.Data.String
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Support.CompilerKit as CompilerKit
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+
+export cases : List Case
+cases = [caseOf "region/seal/escape" escapeRejected, caseOf "region/seal/ok" normalUse]
+
+escapeSrc : String
+escapeSrc =
+  "import Base.Container.Region as Region\n\nescape : Int -> Region.Region Int\nescape _ = Region.withRegion (\\r => r)\n\nmain : Int\nmain = 0\n"
+
+normalSrc : String
+normalSrc =
+  "import Base.Container.Region as Region\n\nbuild : String\nbuild = Region.withRegion (\\r => Region.finish (Region.appendString r \"ok\"))\n\nmain : Int\nmain = strLength build\n"
+
+-- | 逃逸：令牌出现在 body 的返回类型里，必须被拒。
+escapeRejected : Eff [TestActionOp, TestEnv] Unit
+escapeRejected =
+  do
+    res <- CompilerKit.checkSource "RegionEscape" escapeSrc
+    case res of
+      ErrC _ => check (expectTrue "region/seal/escape" True "")
+      OkC ds => check (expectTrue "region/seal/escape" (length (filter (\d => Vunac.Base.Diagnostic.diagCode d == "TC_TypeMismatch") ds) > 0) "expected TC_TypeMismatch")
+
+-- | 正常消费令牌：零诊断。
+normalUse : Eff [TestActionOp, TestEnv] Unit
+normalUse =
+  do
+    res <- CompilerKit.checkSource "RegionOk" normalSrc
+    case res of
+      ErrC e => check (expectTrue "region/seal/ok" False (diagText e))
+      OkC ds => check (expectTrue "region/seal/ok" (length ds == 0) (join "; " (map diagText ds)))

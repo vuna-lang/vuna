@@ -1,41 +1,41 @@
 open Vuna_runtime
 type t_SpineArg = { f_SpineArg_saTy : (Vuna_dIr_dModel.t_IrTy, Vuna_dIr_dModel.t_IrTy) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe; f_SpineArg_saValue : Vuna_dIr_dModel.t_Ir }
 
-# 23 "Vuna/Ir/EffectDispatch.vuna"
-let v_dispatchIdNameOf = (fun (name : string) (arity : int) -> (if (name = Base_dIntrinsics.v_effSendCoreName) then (if (arity = 3) then (B_dData_dMaybe.C_Maybe_Just (Base_dIntrinsics.v_effSendCoreIdName)) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.performCore") then (if (arity = 3) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.performCoreId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleCore") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Vuna.Core.handleCoreId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleCoreAt") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Vuna.Core.handleCoreAtId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleCoreLin") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.handleCoreLinId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleWith") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.handleWithId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleWithAt") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.handleWithAtId")) else B_dData_dMaybe.C_Maybe_Nothing) else B_dData_dMaybe.C_Maybe_Nothing))))))))
+# 24 "Vuna/Ir/EffectDispatch.vuna"
+let v_dispatchIdNameOf = (fun (name : string) (arity : int) -> (if (name = Base_dIntrinsics.v_effSendCoreName) then (if (arity = 3) then (B_dData_dMaybe.C_Maybe_Just (Base_dIntrinsics.v_effSendCoreIdName)) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.performCore") then (if (arity = 3) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.performCoreId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleCore") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Core.handleCoreId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleCoreAt") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Core.handleCoreAtId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleCoreLin") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.handleCoreLinId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleWith") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.handleWithId")) else B_dData_dMaybe.C_Maybe_Nothing) else (if (name = "Base.Effect.Core.handleWithAt") then (if (arity = 5) then (B_dData_dMaybe.C_Maybe_Just ("Base.Effect.Core.handleWithAtId")) else B_dData_dMaybe.C_Maybe_Nothing) else B_dData_dMaybe.C_Maybe_Nothing))))))))
 
-# 42 "Vuna/Ir/EffectDispatch.vuna"
+# 43 "Vuna/Ir/EffectDispatch.vuna"
 let rec v_flattenSpine = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
-  | Vuna_dIr_dModel.C_Ir_IrApp (dtb__0, dtb__1, dtb__2) -> (let p = (v_flattenSpine dtb__1) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf p); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf p)) (Vuna_dCore.C_List__x58__x58_ ({ f_SpineArg_saTy = dtb__0; f_SpineArg_saValue = dtb__2 }, Vuna_dCore.C_List_Nil))) })
-  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dCore.C_List_Nil }
+  | Vuna_dIr_dModel.C_Ir_IrApp (dtb__0, dtb__1, dtb__2) -> (let p = (v_flattenSpine dtb__1) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf p); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf p)) (Core.C_List__x58__x58_ ({ f_SpineArg_saTy = dtb__0; f_SpineArg_saValue = dtb__2 }, Core.C_List_Nil))) })
+  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = Core.C_List_Nil }
 ))
 
-# 49 "Vuna/Ir/EffectDispatch.vuna"
-let rec v_buildSpine = (fun (mc0 : Vuna_dIr_dModel.t_Ir) (mc1 : t_SpineArg Vuna_dCore.t_List) -> (match mc1 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__3, dtb__4) -> ((v_buildSpine (Vuna_dIr_dModel.C_Ir_IrApp ((dtb__3).f_SpineArg_saTy, mc0, (dtb__3).f_SpineArg_saValue))) dtb__4)
-  | Vuna_dCore.C_List_Nil -> mc0
+# 50 "Vuna/Ir/EffectDispatch.vuna"
+let rec v_buildSpine = (fun (mc0 : Vuna_dIr_dModel.t_Ir) (mc1 : t_SpineArg Core.t_List) -> (match mc1 with
+  | Core.C_List__x58__x58_ (dtb__3, dtb__4) -> ((v_buildSpine (Vuna_dIr_dModel.C_Ir_IrApp ((dtb__3).f_SpineArg_saTy, mc0, (dtb__3).f_SpineArg_saValue))) dtb__4)
+  | Core.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 53 "Vuna/Ir/EffectDispatch.vuna"
-let rec v_argCount = (fun (mc0 : t_SpineArg Vuna_dCore.t_List) -> (match mc0 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__5, dtb__6) -> (1 + (v_argCount dtb__6))
-  | Vuna_dCore.C_List_Nil -> 0
+# 54 "Vuna/Ir/EffectDispatch.vuna"
+let rec v_argCount = (fun (mc0 : t_SpineArg Core.t_List) -> (match mc0 with
+  | Core.C_List__x58__x58_ (dtb__5, dtb__6) -> (1 + (v_argCount dtb__6))
+  | Core.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 58 "Vuna/Ir/EffectDispatch.vuna"
+# 59 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchIdArg = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrStr (dtb__7) -> (Vuna_dIr_dModel.C_Ir_IrInt ((Base_dIntrinsics.v_dispatchIdOf dtb__7)))
-  | _ -> (Vuna_dIr_dModel.C_Ir_IrRtApp ((Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtEffectId)), (Vuna_dCore.C_List__x58__x58_ (mc0, Vuna_dCore.C_List_Nil))))
+  | _ -> (Vuna_dIr_dModel.C_Ir_IrRtApp ((Vuna_dIr_dSym.C_IrRtSym_RtC (Base_dRuntimeSym.C_IrRtContractSym_RtEffectId)), (Core.C_List__x58__x58_ (mc0, Core.C_List_Nil))))
 ))
 
-# 64 "Vuna/Ir/EffectDispatch.vuna"
-let v_dispatchSpine = (fun (mc0 : Vuna_dIr_dModel.t_Ir) (mc1 : t_SpineArg Vuna_dCore.t_List) -> (match mc0 with
+# 65 "Vuna/Ir/EffectDispatch.vuna"
+let v_dispatchSpine = (fun (mc0 : Vuna_dIr_dModel.t_Ir) (mc1 : t_SpineArg Core.t_List) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__8) -> (match ((v_dispatchIdNameOf dtb__8) (v_argCount mc1)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__9) -> (let nd_uscrut5 = mc1 in (match nd_uscrut5 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__10, dtb__11) -> (match dtb__11 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__12, dtb__13) -> ((v_buildSpine (Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__9))) (Vuna_dCore.C_List__x58__x58_ (dtb__10, (Vuna_dCore.C_List__x58__x58_ (dtb__12, (Vuna_dCore.C_List__x58__x58_ ({ f_SpineArg_saTy = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque })); f_SpineArg_saValue = (v_dispatchIdArg (dtb__10).f_SpineArg_saValue) }, (Vuna_dCore.C_List__x58__x58_ ({ f_SpineArg_saTy = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque })); f_SpineArg_saValue = (v_dispatchIdArg (dtb__12).f_SpineArg_saValue) }, dtb__13)))))))))
+  | Core.C_List__x58__x58_ (dtb__10, dtb__11) -> (match dtb__11 with
+  | Core.C_List__x58__x58_ (dtb__12, dtb__13) -> ((v_buildSpine (Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__9))) (Core.C_List__x58__x58_ (dtb__10, (Core.C_List__x58__x58_ (dtb__12, (Core.C_List__x58__x58_ ({ f_SpineArg_saTy = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque })); f_SpineArg_saValue = (v_dispatchIdArg (dtb__10).f_SpineArg_saValue) }, (Core.C_List__x58__x58_ ({ f_SpineArg_saTy = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dIr_dModel.C_IrTy_IrTyOpaque })); f_SpineArg_saValue = (v_dispatchIdArg (dtb__12).f_SpineArg_saValue) }, dtb__13)))))))))
   | _ -> ((v_buildSpine mc0) mc1)
 )
   | _ -> ((v_buildSpine mc0) mc1)
@@ -46,13 +46,13 @@ let v_dispatchSpine = (fun (mc0 : Vuna_dIr_dModel.t_Ir) (mc1 : t_SpineArg Vuna_d
   | _ -> ((v_buildSpine mc0) mc1)
 ))
 
-# 77 "Vuna/Ir/EffectDispatch.vuna"
-let[@tail_mod_cons] rec v_dispatchSpineArgs = (fun (fuel : int) (args : t_SpineArg Vuna_dCore.t_List) -> (if (fuel <= 0) then args else (match args with
-  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
-  | Vuna_dCore.C_List__x58__x58_ (dtb__14, dtb__15) -> (Vuna_dCore.C_List__x58__x58_ ({ f_SpineArg_saTy = (dtb__14).f_SpineArg_saTy; f_SpineArg_saValue = ((v_dispatch (fuel - 1)) (dtb__14).f_SpineArg_saValue) }, ((v_dispatchSpineArgs (fuel - 1)) dtb__15)))
+# 78 "Vuna/Ir/EffectDispatch.vuna"
+let[@tail_mod_cons] rec v_dispatchSpineArgs = (fun (fuel : int) (args : t_SpineArg Core.t_List) -> (if (fuel <= 0) then args else (match args with
+  | Core.C_List_Nil -> Core.C_List_Nil
+  | Core.C_List__x58__x58_ (dtb__14, dtb__15) -> (Core.C_List__x58__x58_ ({ f_SpineArg_saTy = (dtb__14).f_SpineArg_saTy; f_SpineArg_saValue = ((v_dispatch (fuel - 1)) (dtb__14).f_SpineArg_saValue) }, ((v_dispatchSpineArgs (fuel - 1)) dtb__15)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 87 "Vuna/Ir/EffectDispatch.vuna"
+# 88 "Vuna/Ir/EffectDispatch.vuna"
 and v_dispatch = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then e else (match e with
   | Vuna_dIr_dModel.C_Ir_IrVar (dtb__16) -> e
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__17) -> e
@@ -77,9 +77,9 @@ and v_dispatch = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0)
   | Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__66, dtb__67) -> (let args1 = ((v_dispatchList (fuel - 1)) dtb__67) in (let nd_uscrut5 = dtb__66 in (match nd_uscrut5 with
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__68) -> (match dtb__68 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectId -> (let nd_uscrut7 = args1 in (match nd_uscrut7 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__69, dtb__70) -> (match dtb__69 with
+  | Core.C_List__x58__x58_ (dtb__69, dtb__70) -> (match dtb__69 with
   | Vuna_dIr_dModel.C_Ir_IrStr (dtb__71) -> (match dtb__70 with
-  | Vuna_dCore.C_List_Nil -> (Vuna_dIr_dModel.C_Ir_IrInt ((Base_dIntrinsics.v_dispatchIdOf dtb__71)))
+  | Core.C_List_Nil -> (Vuna_dIr_dModel.C_Ir_IrInt ((Base_dIntrinsics.v_dispatchIdOf dtb__71)))
   | _ -> (Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__66, args1))
 )
   | _ -> (Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__66, args1))
@@ -92,71 +92,71 @@ and v_dispatch = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0)
 )))
   | _ -> failwith "DT: impossible branch"
 )))
-# 126 "Vuna/Ir/EffectDispatch.vuna"
-and v_dispatchList = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Vuna_dCore.t_List) -> (if (fuel <= 0) then xs else (match xs with
-  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
-  | Vuna_dCore.C_List__x58__x58_ (dtb__72, dtb__73) -> (Vuna_dCore.C_List__x58__x58_ (((v_dispatch (fuel - 1)) dtb__72), ((v_dispatchList (fuel - 1)) dtb__73)))
+# 127 "Vuna/Ir/EffectDispatch.vuna"
+and v_dispatchList = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then xs else (match xs with
+  | Core.C_List_Nil -> Core.C_List_Nil
+  | Core.C_List__x58__x58_ (dtb__72, dtb__73) -> (Core.C_List__x58__x58_ (((v_dispatch (fuel - 1)) dtb__72), ((v_dispatchList (fuel - 1)) dtb__73)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 135 "Vuna/Ir/EffectDispatch.vuna"
-and v_dispatchFields = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (if (fuel <= 0) then fs else (match fs with
-  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
-  | Vuna_dCore.C_List__x58__x58_ (dtb__74, dtb__75) -> (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__74); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_dispatch (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__74)) }, ((v_dispatchFields (fuel - 1)) dtb__75)))
+# 136 "Vuna/Ir/EffectDispatch.vuna"
+and v_dispatchFields = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then fs else (match fs with
+  | Core.C_List_Nil -> Core.C_List_Nil
+  | Core.C_List__x58__x58_ (dtb__74, dtb__75) -> (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf dtb__74); B_dData_dTuple.f_Tuple2_t2_u1 = ((v_dispatch (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__74)) }, ((v_dispatchFields (fuel - 1)) dtb__75)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 144 "Vuna/Ir/EffectDispatch.vuna"
+# 145 "Vuna/Ir/EffectDispatch.vuna"
 and v_dispatchAlt = (fun (fuel : int) (a : Vuna_dIr_dModel.t_IrAlt) -> (if (fuel <= 0) then a else { Vuna_dIr_dModel.f_IrAlt_irAltCtor = (a).Vuna_dIr_dModel.f_IrAlt_irAltCtor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = (a).Vuna_dIr_dModel.f_IrAlt_irAltBinders; Vuna_dIr_dModel.f_IrAlt_irAltBody = ((v_dispatch (fuel - 1)) (a).Vuna_dIr_dModel.f_IrAlt_irAltBody) }))
-# 148 "Vuna/Ir/EffectDispatch.vuna"
+# 149 "Vuna/Ir/EffectDispatch.vuna"
 and v_dispatchAltM = (fun (fuel : int) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then m else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__76) -> (B_dData_dMaybe.C_Maybe_Just (((v_dispatchAlt (fuel - 1)) dtb__76)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 157 "Vuna/Ir/EffectDispatch.vuna"
-and v_dispatchAlts = (fun (fuel : int) (alts : Vuna_dIr_dModel.t_IrAlt Vuna_dCore.t_List) -> (if (fuel <= 0) then alts else (match alts with
-  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
-  | Vuna_dCore.C_List__x58__x58_ (dtb__77, dtb__78) -> (Vuna_dCore.C_List__x58__x58_ (((v_dispatchAlt (fuel - 1)) dtb__77), ((v_dispatchAlts (fuel - 1)) dtb__78)))
+# 158 "Vuna/Ir/EffectDispatch.vuna"
+and v_dispatchAlts = (fun (fuel : int) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then alts else (match alts with
+  | Core.C_List_Nil -> Core.C_List_Nil
+  | Core.C_List__x58__x58_ (dtb__77, dtb__78) -> (Core.C_List__x58__x58_ (((v_dispatchAlt (fuel - 1)) dtb__77), ((v_dispatchAlts (fuel - 1)) dtb__78)))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 198 "Vuna/Ir/EffectDispatch.vuna"
+# 199 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchFuelBase = 64
 
-# 201 "Vuna/Ir/EffectDispatch.vuna"
+# 202 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchFuelOfBody = (fun (body : Vuna_dIr_dModel.t_Ir) -> (v_dispatchFuelBase + (2 * (Vuna_dIr_dModel.v_irSize body))))
 
-# 166 "Vuna/Ir/EffectDispatch.vuna"
+# 167 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchDef = (fun (mc0 : Vuna_dIr_dModel.t_IrDef) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__79, dtb__80, dtb__81, dtb__82, dtb__83, dtb__84, dtb__85, dtb__86) -> (Vuna_dIr_dModel.C_IrDef_IrDef (dtb__79, dtb__80, dtb__81, dtb__82, ((v_dispatch (v_dispatchFuelOfBody dtb__83)) dtb__83), dtb__84, dtb__85, dtb__86))
   | _ -> mc0
 ))
 
-# 171 "Vuna/Ir/EffectDispatch.vuna"
+# 172 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchGroup = (fun (mc0 : Vuna_dIr_dModel.t_IrGroup) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = dtb__87; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = dtb__88 } -> { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = dtb__87; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = ((B_dData_dList.v_map v_dispatchDef) dtb__88) }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 174 "Vuna/Ir/EffectDispatch.vuna"
+# 175 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchEntry = (fun (e : Vuna_dIr_dModel.t_IrEntry) -> { Vuna_dIr_dModel.f_IrEntry_irEntryShow = ((v_dispatch (v_dispatchFuelOfBody (e).Vuna_dIr_dModel.f_IrEntry_irEntryShow)) (e).Vuna_dIr_dModel.f_IrEntry_irEntryShow); Vuna_dIr_dModel.f_IrEntry_irEntryMain = (e).Vuna_dIr_dModel.f_IrEntry_irEntryMain; Vuna_dIr_dModel.f_IrEntry_irEntryIsAction = (e).Vuna_dIr_dModel.f_IrEntry_irEntryIsAction; Vuna_dIr_dModel.f_IrEntry_irEntryRunMain = (e).Vuna_dIr_dModel.f_IrEntry_irEntryRunMain; Vuna_dIr_dModel.f_IrEntry_irEntryHandlers = (e).Vuna_dIr_dModel.f_IrEntry_irEntryHandlers; Vuna_dIr_dModel.f_IrEntry_irEntryRowTags = (e).Vuna_dIr_dModel.f_IrEntry_irEntryRowTags })
 
-# 184 "Vuna/Ir/EffectDispatch.vuna"
+# 185 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchEntryM = (fun (mc0 : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (B_dData_dMaybe.C_Maybe_Just ((v_dispatchEntry dtb__89)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 189 "Vuna/Ir/EffectDispatch.vuna"
+# 190 "Vuna/Ir/EffectDispatch.vuna"
 let v_dispatchIdsUnit = (fun (u : Vuna_dIr_dModel.t_IrUnit) -> { Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls = (u).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls; Vuna_dIr_dModel.f_IrUnit_irUnitGroups = ((B_dData_dList.v_map v_dispatchGroup) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups); Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily = (u).Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily; Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs = (u).Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs; Vuna_dIr_dModel.f_IrUnit_irUnitEntry = (v_dispatchEntryM (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry) })
 
-# 38 "Vuna/Ir/EffectDispatch.vuna"
+# 39 "Vuna/Ir/EffectDispatch.vuna"
 let v_saTy = (fun (p : t_SpineArg) -> (match p with
   | { f_SpineArg_saTy = dtb__90; f_SpineArg_saValue = dtb__91 } -> dtb__90
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 39 "Vuna/Ir/EffectDispatch.vuna"
+# 40 "Vuna/Ir/EffectDispatch.vuna"
 let v_saValue = (fun (p : t_SpineArg) -> (match p with
   | { f_SpineArg_saTy = dtb__92; f_SpineArg_saValue = dtb__93 } -> dtb__93
   | _ -> failwith "DT: impossible branch"

@@ -154,7 +154,7 @@ nix run .#vuna -- test packages/cli --only cli --filter 39_lint_cli
 # 1) 迁移：显式路径 + --select（单文件显式点名不受 exclude 影响；目录扫描 examples/ 或
 #    test/ 这类被排除的目标时加 --no-config）
 nix run .#vuna -- lint --fix --select <rule> packages/base packages/compiler-base packages/ir \
-  packages/target-ocaml packages/compiler
+  packages/target-ocaml packages/vunac
 nix run .#vuna -- lint --fix --select <rule> packages/toolchain packages/dev packages/target-native \
   packages/target-wasm packages/http packages/web packages/plugin-kit packages/cli packages/web-cli packages/plugin-web
 nix run .#vuna -- lint --no-config --fix --select <rule> examples
@@ -177,7 +177,7 @@ nix run .#vuna -- lint --no-config --fix --select <rule> examples
 ```console
 nix build .#vuna --out-link result
 sh nix/seed/rotate.sh ./result/bin/vuna      # 内部校验 fixed point
-nix build .#vuna-ocaml-seed                        # 旧种子能编译新源码（bootstrap 不变量）
+nix build .#vunac-ocaml-seed                        # 旧种子能编译新源码（bootstrap 不变量）
 VUNA_SKIP_HOOKS=1 git commit -m 'chore(seed): 轮换 seed'   # 独立提交
 ```
 

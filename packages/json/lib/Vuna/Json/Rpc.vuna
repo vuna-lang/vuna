@@ -8,7 +8,8 @@
 -- 错误帧——那是各 server 分发层（[Vuna.Lsp]）决定的。
 module Vuna.Json.Rpc where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 import Vuna.Json
 
 -- | 解析错误（Parse error）：收到的不是合法 JSON。

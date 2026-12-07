@@ -1,6 +1,6 @@
 # native 自举（native selfhost）
 
-本页是 native 自举的**可执行口径与读数**：`vuna-native-compiler`（把编译器自身编到 native 的产物）怎么产生、
+本页是 native 自举的**可执行口径与读数**：`vunac-native`（把编译器自身编到 native 的产物）怎么产生、
 它现在通过哪些检查、成本落在哪里。门禁清单与 scope 语义在
 [testing-checks.md](testing-checks.md)「后端自举 conformance」；信任锚点与 rotation 在
 [bootstrap.md](bootstrap.md)；后端实现与运行时见 [native.md](native.md) / [native-runtime.md](native-runtime.md)。
@@ -9,7 +9,7 @@
 
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
-| 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vuna-native-compiler` |
+| 产物自举 | 编译器源码由同一套 DT 检查器与 codegen 编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vunac-native` |
 | conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与 OCaml 编译器给出相同结果 | `nix run .#backend-check -- --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的工作」。
@@ -17,15 +17,15 @@
 （文本格式，成员逐进程）也 0 error。
 
 信任锚点仍是 OCaml `seed-ocaml/`；native 链已经有独立的 `seed-native/`（`.s` 文件集）、
-`vuna-native-seed` 与 `vuna-native-compiler`，`checks.seed-native-selfhost` 守
+`vunac-native-seed` 与 `vunac-native`，`checks.seed-native-selfhost` 守
 `stage1 == stage2`。锚点切换的前提与顺序见 [bootstrap.md](bootstrap.md)「锚点演进」。
 
 ## 2. 产物与平台前提
 
-- `vuna-native-compiler` 派生（`nix/build/packages.nix`）：用 `vuna-native-seed`（stage 0，
-  来自 `seed-native/`）+ `vuna-target-native` 插件把 `packages/compiler` 编到 native，产出
-  `bin/vuna-compiler`；不再经过 ocaml 宿主编译器。它只装二进制与身份文件；需要同目录带 native 插件时用组装产物
-  `vuna-native-compiler-with-native`，多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的
+- `vunac-native` 派生（`nix/build/packages.nix`）：用 `vunac-native-seed`（stage 0，
+  来自 `seed-native/`）+ `vuna-target-native` 插件把 `packages/vunac` 编到 native，产出
+  `bin/vunac`；不再经过 ocaml 宿主编译器。它只装二进制与身份文件；需要同目录带 native 插件时用组装产物
+  `vunac-native-with-native`，多个后端用 `VUNA_EXEC_PATH` 组合（例如 parity 的
   wasm 侧）。`build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要。
 - 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
   面向最终用户的 `vuna` 才按可执行文件相对布局安装 `base/`。
@@ -44,14 +44,14 @@
 
   codegen 的判据是**同机比值**而不是绝对秒数：`checks.vuna-native-codegen-budget` 在同一个
   driver 二进制下各跑一次 `--target native` / `--target ocaml`，比值 ≤3 才算通过。
-  逐段构成用 `VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler`
+  逐段构成用 `VUNA_OBS=1 vuna pack --no-compile --target native packages/vunac`
   ＋ `vuna-dev obs summarize` 查看；插件的 pass 链也可以脱离整条编译命令单独重跑
   （`VUNA_KEEP_PLUGIN_IR=1` 保留载荷后直接调 `vuna-target-native`）。
 
 ## 3. 复现
 
 ```console
-nix build .#vuna-native-compiler-with-native --out-link result-native
+nix build .#vunac-native-with-native --out-link result-native
 nix run .#backend-check -- --compiler native --scope selfhost
 nix run .#backend-check -- --compiler native --scope selfhost-stress
 nix run .#backend-check -- --compiler native --scope parity --target ocaml,native --jobs 8
@@ -66,15 +66,15 @@ nix run .#backend-check -- --compiler native --scope corpus --jobs 8
 `check --lib --app`；每个成员独立空 `VUNA_PKG_STATE`，native 侧同时采集 GC 形状）：
 
 ```console
-nix build .#vuna-native-compiler-with-native --out-link result-native
-nix build .#vuna-ocaml-compiler --out-link result-compiler
+nix build .#vunac-native-with-native --out-link result-native
+nix build .#vunac-ocaml --out-link result-compiler
 sh bench/native-selfhost.sh --runs 3 --selfhost --json bench/baselines/native-selfhost.json
 ```
 
 已有二进制时可以直接跑 runner，不必经 `nix run`：
 
 ```console
-VUNA_ALT_NATIVE=<out>/bin/vuna-compiler \
+VUNA_ALT_NATIVE=<out>/bin/vunac \
   VUNA_EXEC_PATH=<wasm 插件目录> \
   bash nix/tools/backend-check.sh --compiler native --scope selfhost
 ```
@@ -83,7 +83,7 @@ codegen（后端插件）的读数不必每次重建整条链：`VUNA_KEEP_PLUGI
 `<out>/.vuna-ir-<target>` 载荷，之后直接跑插件就能复现插件侧的全部耗时与产物：
 
 ```console
-VUNA_KEEP_PLUGIN_IR=1 vuna pack --no-compile --target native packages/compiler --out OUT
+VUNA_KEEP_PLUGIN_IR=1 vuna pack --no-compile --target native packages/vunac --out OUT
 VUNA_OBS=1 vuna-target-native --ir OUT/.vuna-ir-native --out OUT2 --print
 vuna-dev obs summarize <VUNA_OBS_DIR>/vuna-*.jsonl
 ```
@@ -105,9 +105,9 @@ CI 的 PR 增量档（`checks.vuna-native-conformance-pr`）设 `all`：在编�
 ## 4. 当前读数
 
 口径：16 核 / 27 GiB Linux，**全冷**（每项独立 `VUNA_PKG_STATE`，
-`VUNA_OBS=0`、`VUNA_LOG` 未设）；native 列取自 `.#vuna-native-compiler`
-（`vuna-compiler check --lib --app <pkg>`），OCaml 列取自同源码的 `.#vuna-ocaml-compiler`
-（`vuna-compiler check --lib --app <pkg>`）。两列**同一窗口交替**测量，
+`VUNA_OBS=0`、`VUNA_LOG` 未设）；native 列取自 `.#vunac-native`
+（`vunac check --lib --app <pkg>`），OCaml 列取自同源码的 `.#vunac-ocaml`
+（`vunac check --lib --app <pkg>`）。两列**同一窗口交替**测量，
 单独进程、无并行。绝对值随机器与源码规模变化，**跨机器只比 native / OCaml 比值**。
 基线 `bench/baselines/native-selfhost.json`（2026-12-07，`--runs 3`；native /
 OCaml 二进制摘要见 `meta.native_sha256` / `meta.ocaml_sha256`）。
@@ -175,7 +175,7 @@ OCaml 二进制摘要见 `meta.native_sha256` / `meta.ocaml_sha256`）。
 | 运行 | 墙钟 | 回收（full / minor） | live | mapped | live 对象 | 累计回收 | 占墙钟 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `check packages/base --lib --app` | 0.88 s | 7 / 53 | 33 MB | 110 MB | 0.81 M | 0.21 s | 24% |
-| `check packages/compiler --lib --app` | 14.54 s | 14 / 110 | 518 MB | 1.12 GB | 12.83 M | 3.55 s | 24% |
+| `check packages/vunac --lib --app` | 14.54 s | 14 / 110 | 518 MB | 1.12 GB | 12.83 M | 3.55 s | 24% |
 | `check packages/toolchain --lib --app` | 22.68 s | 22 / 177 | 616 MB | 1.60 GB | 15.10 M | 6.12 s | 27% |
 
 平均对象约 41 B，mapped/live 2.2–3.3×。回收成本由三项组成，都是**同一份字级常数**乘上去的：

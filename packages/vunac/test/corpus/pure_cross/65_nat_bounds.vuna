@@ -1,0 +1,18 @@
+import Base
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+
+-- Nat 算术边界：除法向下取整、减法/前驱截断到 0、加法与乘法饱和到 max_int。
+maxNat : Nat
+maxNat = Nat.fromIntClamp 4611686018427387903
+
+main : String
+main =
+  let
+    q = Nat.fromIntClamp 7 / Nat.fromIntClamp 2
+    half = Nat.fromIntClamp 1 / Nat.fromIntClamp 2
+    under = Nat.minus (Nat.fromIntClamp 2) (Nat.fromIntClamp 5)
+    predZero = Nat.pred Zero
+    satAdd = Nat.plus maxNat (Nat.fromIntClamp 1)
+    satMul = Nat.mult maxNat (Nat.fromIntClamp 2)
+  in String.join "," [show q, show half, show under, show predZero, show satAdd, show satMul]

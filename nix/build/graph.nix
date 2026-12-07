@@ -1,7 +1,7 @@
 # 从 vuna.toml 派生包图：成员、直接依赖、传递闭包、拓扑序、是否有入口。
 #
 # 语言侧的 manifest 解析在
-# `packages/compiler/lib/Vuna/Compiler/Frontend/Manifest.vuna`；这里只读同一份 TOML，
+# `packages/vunac/lib/Vunac/Frontend/Manifest.vuna`；这里只读同一份 TOML，
 # 供 `srcFor` 的源码过滤与派生图使用。依赖值支持三种写法：
 #
 #   vuna-base = "../base"

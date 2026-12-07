@@ -1,3 +1,0 @@
--- strHash 是满 63-bit 的 byte 多项式哈希（interp 与 runtime 同公式）。
-main : Int
-main = strHash "abc"

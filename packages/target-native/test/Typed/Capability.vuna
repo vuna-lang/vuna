@@ -1,6 +1,6 @@
 -- native 入口行能力告警（`Capabilities.rowCapabilityWarnings` 的 native 侧调用）。
 --
--- 能力表与告警构造在 `Vuna.Compiler.Base.Capabilities`，与 wasm 共用一份；这里只锁
+-- 能力表与告警构造在 `Vunac.Base.Capabilities`，与 wasm 共用一份；这里只锁
 -- native 的接入：入口行含 stdin / net 时给出 `UN_TargetEffectUnavailable`，干净入口不报。
 -- 完整 `pack --target native` 下这两类入口行更早被 `Ir.Validate.validateTarget` 拒绝
 -- （契约里 `@vuna@host@readLine` / `@vuna@host@tryNet*` 不支持 native），所以本用例直接

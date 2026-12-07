@@ -32,7 +32,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O11 | CDP 只做 **Profiler 子集**，但传输就是 CDP 客户端要的那一套：HTTP/1.1 发现端点 + WebSocket（`vuna-http` + `Http.WebSocket`），vuna 侧自持 SHA-1/base64 | 为浏览器协议补的是通用库（中立包 + base 的纯算法），不是框架特判 |
 | O12 | wasm / native 后端只提供**叶子原语**的 no-op 桩；`obsSpan` 应用 thunk 并返回结果，但不写计时事件 | 两个后端都不支持 trace 写入；thunk 语义与 OCaml 关闭路径一致，不能吞掉用户计算 |
 | O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
-| O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vuna.Compiler.Base.CompilerObs` 自带包装，不依赖生态包 |
+| O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
 
 ## 2. 开关与级别
 
@@ -264,7 +264,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 - **关闭路径的实测口径**是 `checks/vuna-obs-overhead.sh`：`VUNA_OBS=0` 与不设观测的产物
   逐字节一致 + 关闭时不写 trace + 生成运行时的入口都以关闭快速路径开头。**不设墙钟阈值**
   （绝对性能不可跨机器比）。
-- level 2 的真实成本：`check packages/compiler` 10933 条 `vuna.def.elab`、trace 约 2.1 MB
+- level 2 的真实成本：`check packages/vunac` 10933 条 `vuna.def.elab`、trace 约 2.1 MB
   （`docs/reference/performance.md` §2 的读数纪律：绝对读数用两者都关的口径）。
 - **绝对读数只用 `VUNA_OBS=0`**（文本日志用 `VUNA_LOG=off`）；obs 只用于归因与相对比较
   （同 [performance.md](performance.md) §2 纪律）。
@@ -275,7 +275,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 `toolchain`、`dev`、`compiler`、`target-native`、`target-wasm` 的 `app/Main.vuna`）在
 `VUNA_OBS_SAMPLE` 非空时调用 `obsSampleStart` / `obsSampleStop`（普通 `VUNA_OBS=1`
 不启动定时器）。所以可以直接 profile 工具链，包括 `vuna check/build` 拆出去的
-`vuna-compiler` 与后端插件子进程。`dev obs run --out` 会把整棵进程树的
+`vunac` 与后端插件子进程。`dev obs run --out` 会把整棵进程树的
 `vuna-<pid>.jsonl` 合并成一份，不会只剩最后一个 flush 的进程。
 
 下面的命令固定用 `./result/bin/vuna`（同一个二进制反复采样，避免 `nix run` 的每次求值
@@ -284,7 +284,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 
 ```console
 d=$(mktemp -d); VUNA_PKG_STATE="$d/store" nix run .#vuna-dev -- obs run --level 1 --sample cpu \
-  --interval 500 --out "$d/tool.jsonl" -- ./result/bin/vuna check packages/compiler
+  --interval 500 --out "$d/tool.jsonl" -- ./result/bin/vuna check packages/vunac
 nix run .#vuna-dev -- obs convert --to cpuprofile --out "$d/tool.cpuprofile" "$d/tool.jsonl"
 ```
 
@@ -388,7 +388,7 @@ vuna-dev obs validate TRACE
 
 | 位置 | 断言 |
 | --- | --- |
-| `checks/vuna-obs-schema.sh` | `VUNA_OBS=0` 不产任何 trace；`VUNA_OBS=2` 的 `check packages/compiler` 与 `check packages/base` 各产出一份 trace：`vuna-dev obs validate` 通过、首行是 `ph:"M"` + `schema:"vuna-obs 1"`、`summarize --json` 单行且含 `spans`/`wallUs`；编译器 trace 必须含 `vuna.elab` / `vuna.codegen.check` 两个阶段跨度（插桩被搬掉会失败） |
+| `checks/vuna-obs-schema.sh` | `VUNA_OBS=0` 不产任何 trace；`VUNA_OBS=2` 的 `check packages/vunac` 与 `check packages/base` 各产出一份 trace：`vuna-dev obs validate` 通过、首行是 `ph:"M"` + `schema:"vuna-obs 1"`、`summarize --json` 单行且含 `spans`/`wallUs`；编译器 trace 必须含 `vuna.elab` / `vuna.codegen.check` 两个阶段跨度（插桩被搬掉会失败） |
 | `checks/vuna-obs-dwarf.sh` | split 产物每个绑定前有 `# <行> "<包相对>.vuna"` 指令（不含绝对/`../` 路径）；`pack` 出的可执行文件在 `readelf --debug-dump=decodedline` 里有 `.vuna` 文件且行号 > 0。**不依赖** gdb/perf（CI 里不保证有） |
 | `checks/vuna-obs-overhead.sh` | `VUNA_OBS=0` 与不设观测的产物**逐字节一致**（关闭路径不得改变任何输出）；关闭时不写 trace 文件；打开时必须产出（反证）；生成运行时的 `dtp_obs_counter/mark/span` 都以关闭快速路径开头（不在关闭路径读时钟/分配）。**不设墙钟门槛**——绝对性能不可跨机器比，那属于 benchmark |
 | `checks.eff-boundary` | 新增探针全部走隐藏原语（`runPure` 基线仍为空） |
@@ -397,8 +397,8 @@ vuna-dev obs validate TRACE
 
 回归面（每次改动后）：`vuna fmt <改动>`、`vuna check .`、`sh checks/lib/eff-boundary.sh`、
 `sh checks/lib/ir-boundary.sh`、`vuna test packages/cli --only cli/steps_native/107_observability`、
-`checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vuna-ocaml-compiler
---out-link result-compiler`，再 `sh nix/seed/rotate.sh ./result-compiler/bin/vuna-compiler`——轮换要
+`checks.vuna-metrics`；`#line` 定稿后**一次** seed rotation（先 `nix build .#vunac-ocaml
+--out-link result-compiler`，再 `sh nix/seed/rotate.sh ./result-compiler/bin/vunac`——轮换要
 固定的二进制，而 out-link 可能指向旧产物）。
 
 ## 10. 已知边界（开放项）

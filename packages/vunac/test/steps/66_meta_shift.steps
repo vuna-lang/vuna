@@ -1,0 +1,52 @@
+# 66) 接口摘要「擦除位残 meta」的冻结 / 模块间隔离。
+#
+# 方案 B：摘要写侧把擦除位残留的未解 meta 冻结成负编号（`Driver/Cache.freezeCachedProgram`），
+# fresh 编号从 0 起 ⇒ 读侧不再需要任何跨包段重编号。
+#
+# A① `freezeCachedProgram` 覆盖全部 Term 构造子、编号只由结构决定：
+#     只遍历部分构造子会让 TMk/TRecord/TProj/TRecUpd 里的残 meta 留在非负区间、与读方
+#     fresh 编号撞号；同一结构、不同原始编号必须冻结成同一组 id；不同模块的段不重叠；
+#     重复冻结幂等。600 层线性嵌套的合法深项必须整体冻结，而不是被误报成燃料耗尽。
+#
+# A② dep 模块产物的字节与 iface 列表顺序无关：
+#     夹具 dep 有两个**互不 import** 的模块（A/B），翻转 `[export].modules` 顺序会改变
+#     dep manifest 的模块序（已验证）⇒ 冻结 id 只由模块名决定，产物不得随模块序变化。
+#     这里对同一 app 做两次 `pack --no-compile`（dep 模块序 A,B vs B,A，均先 check dep
+#     写接口），codegen 产物目录必须逐字节一致。
+#
+# 夹具包按真实依赖布局构造（compiler / base 作为依赖包），只用 $VUNA / $VUNA_BASE / $TMPDIR。
+run: sh -c 'rm -rf "$TMPDIR/meta-shift" "$TMPDIR/meta-shift-cache"; mkdir -p "$TMPDIR/meta-shift/app" "$TMPDIR/meta-shift-cache"'
+run: sh -c 'cp "$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/Main.vuna" "$TMPDIR/meta-shift/app/Main.vuna"'
+run: sh -c 'printf "%s\n" "[package]" "name = \"metashift\"" "" "[dependencies]" "vunac = \"$VUNA_BASE/../compiler\"" > "$TMPDIR/meta-shift/vuna.toml"'
+run: sh -c 'TMPDIR="$TMPDIR/meta-shift-cache" "$VUNA" run "$TMPDIR/meta-shift" 2>&1'
+exit: 0
+out-contains: FREEZE_OK
+out-contains: PATH_OK
+out-contains: SALT_OK
+out-contains: IDEM_OK
+out-contains: DEEP_OK
+out-not-contains: FREEZE_BAD
+out-not-contains: PATH_BAD
+out-not-contains: SALT_BAD
+out-not-contains: IDEM_BAD
+out-not-contains: DEEP_BAD
+# --- A②：dep 模块序翻转后 app 的 codegen 产物逐字节稳定 ---
+run: sh -c 'rm -rf "$TMPDIR/ms-order"; mkdir -p "$TMPDIR/ms-order/dep/lib/Dep" "$TMPDIR/ms-order/app/app"'
+run: sh -c 'cp "$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/order/dep_A.vuna" "$TMPDIR/ms-order/dep/lib/Dep/A.vuna"'
+run: sh -c 'cp "$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/order/dep_B.vuna" "$TMPDIR/ms-order/dep/lib/Dep/B.vuna"'
+run: sh -c 'cp "$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/order/app_Main.vuna" "$TMPDIR/ms-order/app/app/Main.vuna"'
+run: sh -c 'printf "%s\n" "[package]" "name = \"msdep\"" "" "[export]" "modules = [\"Dep.A\", \"Dep.B\"]" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/ms-order/dep/vuna.toml"'
+run: sh -c 'printf "%s\n" "[package]" "name = \"msapp\"" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" "msdep = \"../dep\"" > "$TMPDIR/ms-order/app/vuna.toml"'
+run: sh -c 'TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" check "$TMPDIR/ms-order/dep" >/dev/null 2>&1 && TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" pack --no-compile --out "$TMPDIR/ms-order/out1" "$TMPDIR/ms-order/app" >/dev/null 2>&1'
+exit: 0
+run: sh -c 'test -f "$TMPDIR/ms-order/out1/Main.ml" && test -f "$TMPDIR/ms-order/out1/Dep/A.ml"'
+exit: 0
+# 翻转 dep 的 [export].modules 顺序，清掉两包接口与查询缓存后重跑。
+run: sh -c 'printf "%s\n" "[package]" "name = \"msdep\"" "" "[export]" "modules = [\"Dep.B\", \"Dep.A\"]" "" "[dependencies]" "vuna-base = \"$VUNA_BASE\"" > "$TMPDIR/ms-order/dep/vuna.toml"'
+run: sh -c 'rm -rf "$TMPDIR/ms-order/dep/.output" "$TMPDIR/ms-order/app/.output" "$TMPDIR/ms-order-cache"'
+run: sh -c 'TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" check "$TMPDIR/ms-order/dep" >/dev/null 2>&1 && TMPDIR="$TMPDIR/ms-order-cache" "$VUNA" pack --no-compile --out "$TMPDIR/ms-order/out2" "$TMPDIR/ms-order/app" >/dev/null 2>&1'
+exit: 0
+run: sh -c 'test -f "$TMPDIR/ms-order/out2/Main.ml" && test -f "$TMPDIR/ms-order/out2/Dep/A.ml"'
+exit: 0
+run: sh -c 'diff -rq "$TMPDIR/ms-order/out1" "$TMPDIR/ms-order/out2"'
+exit: 0

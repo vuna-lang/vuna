@@ -6,7 +6,7 @@
 module Typed.SkipDirTest where
 
 import Base
-import Vuna.Compiler.Base.SkipDir
+import Vunac.Base.SkipDir
 import Test.Case
 import Test.Kit
 

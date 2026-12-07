@@ -1,5 +1,6 @@
 module Vuna.Target.Native.Select where
 
+import Base
 -- native 后端的标量指令选择。
 --
 -- 把白名单里**不分配、不触发 GC、只碰 rax/r11** 的运行时叶子在调用点展开成机器

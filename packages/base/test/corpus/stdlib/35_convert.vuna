@@ -1,3 +1,4 @@
+import Base
 -- 显式转换：Convert 覆盖无损边，ConvertMaybe 覆盖可失败边；进 Fin 要运行时界（见 36_convert_fin）。
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat

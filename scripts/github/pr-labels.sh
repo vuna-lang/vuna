@@ -3,7 +3,7 @@
 #
 # 用法:
 #   git diff --name-only origin/main...HEAD | scripts/github/pr-labels.sh
-#   scripts/github/pr-labels.sh packages/compiler/lib/Vuna/Compiler/Frontend/Parser.vuna
+#   scripts/github/pr-labels.sh packages/vunac/lib/Vunac/Frontend/Parser.vuna
 #
 # 输出一行一个标签，已排序去重。gate 计划器只读 pkg/area；type 由 PR 标题或
 # 关联 issue 决定，seed 是 seed 轮换的优先级标签。
@@ -53,23 +53,23 @@ while IFS= read -r file; do
       add "pkg:$pkg"
       add area:tests
       ;;
-    packages/compiler/lib/Vuna/Compiler/Frontend/Packages/*|packages/compiler/lib/Vuna/Compiler/Frontend/Manifest.vuna|packages/compiler/lib/Vuna/Compiler/Frontend/Toml.vuna|packages/compiler/lib/Vuna/Compiler/Frontend/MacroMap.vuna)
+    packages/vunac/lib/Vunac/Frontend/Packages/*|packages/vunac/lib/Vunac/Frontend/Manifest.vuna|packages/vunac/lib/Vunac/Frontend/Toml.vuna|packages/vunac/lib/Vunac/Frontend/MacroMap.vuna)
       add pkg:compiler
       add area:compiler-frontend-load
       ;;
-    packages/compiler/lib/Vuna/Compiler/Frontend/Canonical/*)
+    packages/vunac/lib/Vunac/Frontend/Canonical/*)
       add pkg:compiler
       add area:compiler-frontend
       ;;
-    packages/compiler/lib/Vuna/Compiler/Frontend/*)
+    packages/vunac/lib/Vunac/Frontend/*)
       add pkg:compiler
       add area:compiler-frontend-syntax
       ;;
-    packages/compiler/lib/Vuna/Compiler/Elab/*|packages/compiler/lib/Vuna/Compiler/Core/*|packages/compiler/lib/Vuna/Compiler/Loader/*|packages/compiler/lib/Vuna/Compiler/Lowering/*)
+    packages/vunac/lib/Vunac/Elab/*|packages/vunac/lib/Vunac/Core/*|packages/vunac/lib/Vunac/Loader/*|packages/vunac/lib/Vunac/Lowering/*)
       add pkg:compiler
       add area:compiler-core
       ;;
-    packages/compiler/*)
+    packages/vunac/*)
       add pkg:compiler
       add area:compiler-core
       ;;

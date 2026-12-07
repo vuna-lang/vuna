@@ -1,0 +1,8 @@
+import Base
+import Base.Effect.Core as Eff
+
+main : Eff [] Int
+main =
+  do
+    x <- pure 40
+    pure (x + 2)

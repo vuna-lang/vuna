@@ -1,0 +1,16 @@
+import Base
+-- native direct 效应的命名 clause：opH 是顶层函数，lowering 会克隆一份 clause
+-- 本体并在调用点使用克隆；原函数保持原样。
+import Base.Effect.Core as Eff
+
+data POp : Type -> Type where
+  P : Int -> POp Int
+
+opH : POp Int -> (Int -> Int) -> Int
+opH (P v) k = k (v + 1)
+
+handleP : Eff [POp] Int -> Eff [] Int
+handleP comp = Eff.handleCore (Eff.Named "default" POp) "Main.POp" "default" (\x => x) opH comp
+
+main : Int
+main = runPure (handleP (perform (P 1)))

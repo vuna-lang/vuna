@@ -1,0 +1,53 @@
+import Base
+-- 类型索引 ≥20 的 Nat 字面量。
+--
+-- `Vec 32 Int` 的索引是 canonical `TNat 32`；`w = v` 的 conv 按整数比较，不再展开
+-- 32 层 Succ 链，也没有固定步数预算。
+import Base.Data.Nat as Nat
+import Base.Data.Vec as Vec
+
+v : Vec 32 Int
+v =
+  [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32
+  ]
+
+w : Vec 32 Int
+w = v
+
+idx : Nat
+idx = 32
+
+main : Int
+main = toInt (vlen w) + toInt idx

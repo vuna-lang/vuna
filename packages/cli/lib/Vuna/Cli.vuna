@@ -5,13 +5,14 @@
 -- 自带的命令只有 `help` 与 `version`。
 module Vuna.Cli where
 
+import Base
 import Vuna.Cli.Discover
 import Vuna.Plugin.Command
 import Vuna.Plugin.Describe
 import Vuna.Plugin.Err
 import Vuna.Plugin.Help
 import Vuna.Plugin.Suggest
-import Vuna.Compiler.Base.Version
+import Vunac.Base.Version
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Data.Bool as Bool
@@ -153,7 +154,7 @@ printText text =
     _ <- consolePrint text
     pure 0
 
--- | 内部：打印版本号并返回 0。版本唯一真源在编译器包（`Vuna.Compiler.Base.Version`）。
+-- | 内部：打印版本号并返回 0。版本唯一真源在编译器包（`Vunac.Base.Version`）。
 printVersion : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, NetOp, TtyOp] Int
 printVersion = printText "vuna ${vunaVersion}\n"
 
@@ -199,7 +200,7 @@ compilerFallback plugins args =
       do
         _ <-
           consolePrint
-            "error: no compiler plugin installed (vuna-compiler is required for compiler commands)\n"
+            "error: no compiler plugin installed (vunac is required for compiler commands)\n"
         pure 2
 
 -- | 内部：按域找插件（裸 flag 转交用）。

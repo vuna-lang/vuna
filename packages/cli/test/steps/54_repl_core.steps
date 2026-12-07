@@ -25,13 +25,13 @@ out-contains: m : {a : Type} -> a -> a
 out-not-contains: {a : Type} -> {a : Type}
 out-contains: List Int
 out-contains: id 1 : Int
-# 隐式 Prelude 可见；导入模块的类型名可作为项（`:type` 给 kind）。
+# Core 恒可见；导入模块的类型名可作为项（`:type` 给 kind）。
 run: printf ':type Maybe\n:type Maybe Int\n:type Bool\n:type List\n:imports\n:q\n' | "$VUNA" repl 2>&1
 out-contains: Maybe : (a : Type) -> Type
 out-contains: Maybe Int : Type
 out-contains: Bool : Type
 out-contains: List : (a : Type) -> Type
-out-contains: import Prelude
+out-contains: import Core
 out-contains: 隐式自动导入
 run: printf ':load Base.Data\n:type Base.Data.Maybe.Maybe\n:q\n' | "$VUNA" repl 2>&1
 out-contains: Base.Data.Maybe.Maybe : (a : Type) -> Type

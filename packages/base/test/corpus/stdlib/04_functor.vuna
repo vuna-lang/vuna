@@ -1,3 +1,4 @@
+import Base
 -- stdlib：Functor 实例（Maybe / List）与 fmap。
 import Base.Class.Monad as Monad
 import Base.Data.Maybe as Maybe

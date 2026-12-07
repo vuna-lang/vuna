@@ -1,0 +1,33 @@
+module Vunac.Builtin where
+
+import Base
+import Vunac.CoreSource
+
+-- Vunac.Builtin：编译器提供的内建模块源码。
+--
+-- 唯一内建模块是语言层 `Core`：Loader 在装载前把它作为预置模块注入，模块名与
+-- 符号身份（包 `core`）保持不变。源码由构建期从 `packages/core/lib/Core.vuna`
+-- 生成到 [Vunac.CoreSource]，仍走正常 parse + 声明检查。
+-- | 编译器提供的内建模块源码（模块名 → 源码）。
+-- `Core` 的源码由构建期从 `packages/core/lib/Core.vuna` 生成到
+-- [Vunac.CoreSource]；base 的类型模块是普通源文件，不再内嵌。
+export builtinModuleSources : List (String, String)
+builtinModuleSources = [("Core", coreSource)]
+
+-- | 全部由编译器提供的内建模块名。
+export builtinModuleNames : List String
+builtinModuleNames = map (\p => firstOf p) builtinModuleSources
+
+-- | 该模块名是否由编译器提供（没有磁盘源文件）。
+export isBuiltinModule : String -> Bool
+isBuiltinModule name = memName name builtinModuleNames
+
+-- | 模块名 → 源码；工具链把内建模块当作虚拟源文件读取时使用。
+export builtinModuleSourceOf : String -> Maybe String
+builtinModuleSourceOf name = lookupBuiltinSource name builtinModuleSources
+
+-- | 内部：按模块名在注册表里查源码。
+lookupBuiltinSource : String -> List (String, String) -> Maybe String
+lookupBuiltinSource _ [] = Nothing
+lookupBuiltinSource name ((n, src) :: rest) =
+  if n == name then Just src else lookupBuiltinSource name rest

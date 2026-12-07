@@ -4,8 +4,8 @@ name = "vuna-lint"
 
 [dependencies]
 vuna-base = "../base"
-vuna-compiler-base = "../compiler-base"
-vuna-compiler = "../compiler"
+vunac-base = "../compiler-base"
+vunac = "../vunac"
 vuna-plugin-kit = "../plugin-kit"
 vuna-toolkit = "../toolkit"
 vuna-json = "../json"

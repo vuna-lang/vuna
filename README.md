@@ -13,11 +13,11 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 > **任何设计、接口、命令、实现、哲学都允许被推翻**。终态是**单一依赖类型路径**（唯一
 > 检查器与 codegen）。
 
-编译器完全用 vuna 自己写：成员包 `packages/compiler/`（`vuna-compiler`，模块 `Vuna.Compiler.*`）
+编译器完全用 vuna 自己写：成员包 `packages/vunac/`（`vunac`，模块 `Vunac.*`）
 + 成员包 `packages/cli/`（产品 CLI 与工具链 fmt/lint/repl/doc/test/lsp，包名 `vuna`）
 + 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
-`packages/core/`（`vuna-core`，源码 `Vuna.Core`）+ 成员包 `packages/base/`（`vuna-base`）。
+`packages/core/`（`core`，源码 `Core`）+ 成员包 `packages/base/`（`vuna-base`）。
 `seed-ocaml/` 只由 compiler 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
 仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
 
@@ -31,7 +31,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 nix develop                                    # OCaml 工具链 + VUNA_BASE
 nix run .#vuna -- help                         # 产品 CLI（stage 1，按当前源码构建）
 
-# ad-hoc 单文件：无 manifest 时只有 base 上下文，自动获得 Vuna.Core 并注入 Base
+# ad-hoc 单文件：无 manifest 时只有 base 上下文，自动获得 Core 并注入 Base
 cat > hello.vuna <<'EOF'
 main : Int
 main = 1 + 2 * 3
@@ -51,7 +51,7 @@ nix run .#vuna-run-tests                            # 原生 suite（vuna test -
 nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
 nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 testing-checks.md）
 nix run .#vuna -- fmt --check examples/multi   # 格式化检查（也可逐个给文件/目录）
-nix run .#vuna -- lint packages/compiler/lib/Vuna/Compiler/Elab/Term.vuna   # 风格检查（文件或目录）
+nix run .#vuna -- lint packages/vunac/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
 nix run .#vuna -- doc                          # 生成 docs/api.html（gitignored）
 ```
 
@@ -78,15 +78,15 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 
 | 工具 | 作用 |
 | --- | --- |
-| `vuna-seed` | stage 0：从多文件种子 `seed-ocaml/`（`seed-ocaml/build.sh` + ocamlopt）构建的种子编译器 |
-| `vuna-ocaml-compiler` | stage 1 编译器（宿主 ocaml；从 `packages/compiler/` 做 DT 逐模块 codegen + ocamlopt）：`compile/check/build/pack` |
-| `vuna-native-compiler` | 宿主 native 的编译器（自举 conformance 用） |
-| `vuna-compiler-<host>-with-<backend>` | 编译器 + 选定后端插件（`ocaml` 后端进程内，所以 `-with-ocaml` 只有编译器） |
+| `vunac-seed` | stage 0：从多文件种子 `seed-ocaml/`（`seed-ocaml/build.sh` + ocamlopt）构建的种子编译器 |
+| `vunac-ocaml` | stage 1 编译器（宿主 ocaml；从 `packages/vunac/` 做 DT 逐模块 codegen + ocamlopt）：`compile/check/build/pack` |
+| `vunac-native` | 宿主 native 的编译器（自举 conformance 用） |
+| `vunac-<host>-with-<backend>` | 编译器 + 选定后端插件（`ocaml` 后端进程内，所以 `-with-ocaml` 只有编译器） |
 | `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + 两个后端插件 + base / wasm-host |
 
-自举链：`seed-ocaml/` →（`seed-ocaml/build.sh` + ocamlopt）→ `vuna-seed` →（`pack --no-compile --out s1 compiler`）
+自举链：`seed-ocaml/` →（`seed-ocaml/build.sh` + ocamlopt）→ `vunac-seed` →（`pack --no-compile --out s1 compiler`）
 → stage1 →（`pack --no-compile --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
-stage1 的 `vuna-compiler pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/bootstrap.md)。
+stage1 的 `vunac pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/bootstrap.md)。
 
 命令一览（每个命令都必须显式书写，不再支持“无子命令 = compile”的旧式回退）：
 
@@ -106,14 +106,14 @@ vuna-dev map [...] | vuna-dev map search <query>... | vuna-dev api <Module.name>
 vuna help, -h
 ```
 
-`vuna-compiler` 是同一套编译器命令的独立 CLI（seed 的来源），参数与 `vuna` 的同名命令一致。
-`vuna` 的编译命令直接调用 `Vuna.Compiler.Driver.CompilerCli` 的库实现（in-process 调库，不
-fork `vuna-compiler`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`（经受限进程执行内建
+`vunac` 是同一套编译器命令的独立 CLI（seed 的来源），参数与 `vuna` 的同名命令一致。
+`vuna` 的编译命令直接调用 `Vunac.Driver.CompilerCli` 的库实现（in-process 调库，不
+fork `vunac`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`（经受限进程执行内建
 `Process.runIn` → 内部 `@vuna@prim_eff_runIn` 调 `ocamlopt`）产出 `DIR/bin/<包名>`，无额外运行时依赖。
 
 **包上下文是唯一的加载语义**：每个源文件向上找最近的 `vuna.toml`（该包 + 依赖闭包解析
 import）；无 manifest 时只有 base 上下文（`VUNA_BASE` 覆盖，否则按可执行文件相对布局
-探测），ad-hoc 单文件自动获得 `Vuna.Core` 并注入 `Base`。目录入口（`check/build <dir>`）只认该目录自己的
+探测），ad-hoc 单文件自动获得 `Core` 并注入 `Base`。目录入口（`check/build <dir>`）只认该目录自己的
 manifest，不向上找。命令语义与包格式
 见 [packages.md](docs/reference/packages.md)，语言语义见
 [language.md](docs/reference/language.md)。
@@ -123,8 +123,8 @@ manifest，不向上找。命令语义与包格式
 ```text
 .
 ├── packages/  # workspace 成员包
-│   ├── compiler/  # 编译器包 vuna-compiler（seed 唯一来源）：app/Main.vuna + lib/Vuna/Compiler/
-│   ├── core/      # 语言内建层 vuna-core：lib/Vuna/Core.vuna（构建期生成编译器内嵌 CoreSource）
+│   ├── compiler/  # 编译器包 vunac（seed 唯一来源）：app/Main.vuna + lib/Vunac/
+│   ├── core/      # 语言内建层 core：lib/Core.vuna（构建期生成编译器内嵌 CoreSource）
 │   ├── base/      # 标准库包 vuna-base：lib/Base.* + Base 门面
 │   ├── cli/       # 产品 CLI 包 vuna：lib/Vuna.*（工具链）+ app/Main.vuna（入口）
 │   ├── http/      # 中立 HTTP/1.1 库 vuna-http：消息编解码 + 传输无关连接层
@@ -145,7 +145,7 @@ manifest，不向上找。命令语义与包格式
 
 逐模块职责见 [docs/architecture.md](docs/architecture.md)。仓库本身是一个 workspace
 （虚拟根：根目录只有 `[workspace]`，不是包）：成员包 `vuna`（模块根 `packages/cli/lib/`）、
-`vuna-compiler`（模块根 `packages/compiler/lib/`）、`vuna-core`（语言内建层，
+`vunac`（模块根 `packages/vunac/lib/`）、`core`（语言内建层，
 `packages/core/lib/`）、`vuna-base`（模块根 `packages/base/lib/`）、
 `vuna-obs`（模块根 `packages/obs/lib/`，应用面观测库）、
 `vuna-test`（模块根 `packages/test/lib/`，测试引擎的通用层：Case / Expect / Fixture / Host /
@@ -153,7 +153,7 @@ Schedule / Engine / Report / Bundle / Project / Property，只依赖 base）与
 `vuna-plugin-kit`（模块根 `packages/plugin-kit/lib/`）、`vuna-toolchain`（模块根 `packages/toolchain/lib/`，二进制 `vuna-toolchain`）、`vuna-http`（模块根 `packages/http/lib/`，中立 HTTP/1.1 库）、`vuna-web`（模块根
 `packages/web/lib/`，生态层：视图 + 路由 + 服务驱动）与 `vuna-web-cli`（模块根
 `packages/web-cli/lib/`，编排工具：生成适配包并复用编译器构建）。九者都是
-vuna 模块根，不是 OCaml 库目录；`packages/cli/app/`、`packages/compiler/app/` 是入口目录
+vuna 模块根，不是 OCaml 库目录；`packages/cli/app/`、`packages/vunac/app/` 是入口目录
 （`app/` 是本包模块根，入口恒为 `app/Main.vuna`）。仓库里没有任何
 dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 
@@ -190,7 +190,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/effects.md](docs/reference/effects.md) | 效应：Eff 统一动作与行/命名/一次性续延、ST/region、宿主 handler |
 | [docs/reference/regions.md](docs/reference/regions.md) | Region：作用域字节缓冲、线性令牌、逃逸边界与三端表示 |
 | [docs/reference/ownership.md](docs/reference/ownership.md) | P2 所有权与确定性释放：drop 协议、非 GC 堆、与 Eff/闭包/类型类的边界 |
-| [docs/reference/stdlib.md](docs/reference/stdlib.md) | 语言内建层 `Vuna.Core`、标准库 `vuna-base` 模块清单与自动导入 |
+| [docs/reference/stdlib.md](docs/reference/stdlib.md) | 语言内建层 `Core`、标准库 `vuna-base` 模块清单与自动导入 |
 | [docs/reference/containers.md](docs/reference/containers.md) | 容器族：值/句柄、选择规则、每类型契约与类型类矩阵 |
 | [docs/reference/operators.md](docs/reference/operators.md) | 运算符=方法别名、`Eq`/`Ord` 真源、实例落点规则 |
 | [docs/reference/floats.md](docs/reference/floats.md) | `Float` 原语、字面量转换 class（FromString/FromInt/FromFloat）、`deriving`、Base/产物影响与核心求值限制 |
@@ -213,7 +213,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/wasm.md](docs/reference/wasm.md) | wasm 后端（WAT）：WasmGC 表示、WAT 布局、IR 支持面、运行时符号覆盖、`--target wasm` 边界 |
 | [docs/reference/native.md](docs/reference/native.md) | native 后端（x86-64 汇编）：产物与工具链、值表示（含字符串对象与 bump 堆）、ABI 与栈帧、IR 支持面 |
 | [docs/reference/native-runtime.md](docs/reference/native-runtime.md) | native 运行时：符号表与宿主原语、资源限制（栈/内存/核数/超时）、两代 GC、模块布局与确定性、验证、已知边界、插件形态 |
-| [docs/reference/native-selfhost.md](docs/reference/native-selfhost.md) | native 自举：`vuna-native-compiler` 的产物与平台前提、三个 conformance scope 的当前读数与逐包耗时、单进程整仓检查的成本形状、门禁地位与已知边界 |
+| [docs/reference/native-selfhost.md](docs/reference/native-selfhost.md) | native 自举：`vunac-native` 的产物与平台前提、三个 conformance scope 的当前读数与逐包耗时、单进程整仓检查的成本形状、门禁地位与已知边界 |
 | [docs/reference/cache.md](docs/reference/cache.md) | 输入寻址对象库：包对象族与模块接口、命名（contentHash/ifaceHash/identityHash）、命中判据、裁剪、观测标签、已知边界 |
 | [docs/reference/bootstrap.md](docs/reference/bootstrap.md) | 种子策略、rotation 流程、fixed point、TCB 边界 |
 | [docs/reference/performance.md](docs/reference/performance.md) | 性能工程：怎么量（`log!` / `VUNA_OBS` 探针设施与纪律）、当前读数（冷 / 热 / 产物规模）、增长率与阶段构成 |

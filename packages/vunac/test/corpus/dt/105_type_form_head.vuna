@@ -1,0 +1,12 @@
+import Base
+-- 类型层形式头（`Type` / `->`）走单一清单 `Frontend.Name.typeFormNameTypes`。`Type` 头的实参是层级
+-- 字面量、不参与名字解析（`isUniverseName`）；`->` 与普通类型头仍逐项解析（共用
+-- `resolveTypeApp`）。
+ids : (a : Type) -> a -> a
+ids a x = x
+
+arrow : Type -> Type
+arrow a = a -> a
+
+main : Int
+main = ids Int 7

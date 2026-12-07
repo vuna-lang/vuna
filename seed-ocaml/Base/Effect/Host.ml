@@ -1,6 +1,6 @@
 open Vuna_runtime
 # 22 "Base/Effect/Host.vuna"
-let v_runHost = (fun e -> (Vuna_dCore.v_runEff e))
+let v_runHost = (fun e -> (Core.v_runEff e))
 
 # 29 "Base/Effect/Host.vuna"
 let v_hostSync = (fun e -> (B_dEffect_dCore.v_raise (B_dEffect_dCore.v_dropEffHead e)))

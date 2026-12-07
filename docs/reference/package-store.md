@@ -14,7 +14,7 @@
 | **内容摘要** `contentHash` | `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `test/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址 | 任何文件字节变化（含注释、测试） |
 | **语义身份** `identityHash` | 包名 + `[export]` + 各依赖的 `(别名, 摘要)` + 每个文件的 `(路径, 内容摘要)` | 分发/pin 身份：manifest `identity`、registry 条目、`vuna deps pin` 写回、fetch/check 校验；**不参与缓存失效**（D5 身份模型） | 声明面或任何源码语义变化 |
 
-规范编码在 `Vuna.Compiler.Frontend.Canonical.Pkg`（codec `pkg-source 1`，原子文法同
+规范编码在 `Vunac.Frontend.Canonical.Pkg`（codec `pkg-source 1`，原子文法同
 `Base.Encoding`：`#tag;` / `i<n>;` / `s<len>:<bytes>` / `b0|b1` / `[<n>:…]`）。
 roundtrip 自检：`examples/infra` 的 `pkg-canon-rt` / `pkg-identity-rt`。
 
@@ -42,7 +42,7 @@ roundtrip 自检：`examples/infra` 的 `pkg-canon-rt` / `pkg-identity-rt`。
   `url:<u>`），由 fetch / pin 在写 `.complete` **之前**追加。`.complete` 是提交点，
   因此「视图完整 ⇒ 出处已记录」。
 - **物化视图可丢弃**：读前校验 `.complete`，缺失/不符就重建；并发重复物化幂等。
-- framing 复用 `Vuna.Compiler.Base.Store`，但 tag **不含编译器指纹**（`pkg-source/1`）：
+- framing 复用 `Vunac.Base.Store`，但 tag **不含编译器指纹**（`pkg-source/1`）：
   包对象只是源码字节，跨编译器版本复用。
 - `.vuna/packages` 与编译器包状态 `.vuna/modules` 同级但互不影响：`deps clean` 只清
   `packages/`，从不碰模块状态。
@@ -74,7 +74,7 @@ vuna deps fetch [--locked] [DIR]
 
 ## 4. 解析与失败模式
 
-`Vuna.Compiler.Frontend.Packages.Pkg` 的依赖定位：
+`Vunac.Frontend.Packages.Pkg` 的依赖定位：
 
 ```text
 DepPath rel      → <包目录>/<rel>
@@ -154,7 +154,7 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 - **静态索引单根（D14 便利层）**：只有 `[registry].index` 一个入口；多源/优先级/镜像/
   撤销列表不做，需要时单独立项。
 - **git/curl 由宿主提供**：缺失时是宿主错误（与 `vuna pack` 依赖 `ocamlopt` 同级）。
-- **导出面**：新模块 `Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在 `packages/compiler/vuna.toml` 的
+- **导出面**：新模块 `Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在 `packages/vunac/vuna.toml` 的
   `[export]` 列表里，跨包（如 `examples/infra`）可直接 import。
 
 ## 9. 测试标签

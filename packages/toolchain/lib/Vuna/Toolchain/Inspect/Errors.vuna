@@ -8,20 +8,21 @@
 -- 错误码文档。
 module Vuna.Toolchain.Inspect.Errors where
 
+import Base
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Inspect.Spec as InspectSpec
 import Base.Data.List as List
 import Base.Data.String as String
-import Vuna.Compiler.Base.Check
-import Vuna.Compiler.Base.Walk
-import Vuna.Compiler.Base.ErrorCatalog
-import Vuna.Compiler.Base.ErrorCatalog.LexParse
-import Vuna.Compiler.Base.ErrorCatalog.Load
-import Vuna.Compiler.Base.ErrorCatalog.Resolve
-import Vuna.Compiler.Base.ErrorCatalog.Package
-import Vuna.Compiler.Base.ErrorCatalog.Usage
+import Vunac.Base.Check
+import Vunac.Base.Walk
+import Vunac.Base.ErrorCatalog
+import Vunac.Base.ErrorCatalog.LexParse
+import Vunac.Base.ErrorCatalog.Load
+import Vunac.Base.ErrorCatalog.Resolve
+import Vunac.Base.ErrorCatalog.Package
+import Vunac.Base.ErrorCatalog.Usage
 import Vuna.Lint.Diagnostics
 import Vuna.Toolkit.SourceScan
 import Base.Effect.Console as EffConsole

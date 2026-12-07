@@ -2,7 +2,7 @@
 # checks.seed-selfhost：提交入库的 seed → stage0 → stage1 → stage2 的完整自举验证。
 #
 # 由 vuna-dev checks 调用：cwd 是已按 fileset 暂存的工作树，
-# $1 是输出目录，$VUNA_SEED 是 packages.vuna-ocaml-seed 的二进制（由 Nix 注入）。
+# $1 是输出目录，$VUNA_SEED 是 packages.vunac-ocaml-seed 的二进制（由 Nix 注入）。
 #
 # 覆盖：seed TCB 断言、stage1 == stage2（文件集逐字节）、增量构建、两个行为抽查。
 #
@@ -39,7 +39,7 @@ fi
 # 两遍各自全新的包状态目录：harness 的共享 store 可能带着别的编译器写的接口，
 # 让 seed / stage1 走不同的摘要路径（rotation 也出于同一原因隔离）。
 export VUNA_PKG_STATE="$PWD/.seed-selfhost-state-a"
-"$VUNA_SEED" pack --no-compile --out "$OUT/s1" packages/compiler
+"$VUNA_SEED" pack --no-compile --out "$OUT/s1" packages/vunac
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s1"
 
 # rotation 按需：seed 与当前源码的生成结果可以不同（信任锚点允许滞后）。
@@ -70,19 +70,19 @@ cp -r "$OUT/s1" "$OUT/b1"
 
 # stage1 再生成 → stage2 源码集；两者逐字节一致。
 export VUNA_PKG_STATE="$PWD/.seed-selfhost-state-b"
-"$OUT/vuna-stage1" pack --no-compile --out "$OUT/s2" packages/compiler
+"$OUT/vuna-stage1" pack --no-compile --out "$OUT/s2" packages/vunac
 diff -r "$OUT/s1" "$OUT/s2"
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s2"
 
 # 行为抽查：stage1 编译器（DT split codegen）编译并运行一个程序。
 # compile 产目录（Main.ml + build.sh），用 build.sh 链接出可执行文件。
-cp packages/compiler/test/corpus/run/12_fact.vuna "$OUT/fact.vuna"
+cp packages/vunac/test/corpus/run/12_fact.vuna "$OUT/fact.vuna"
 "$OUT/vuna-stage1" compile "$OUT/fact.vuna" "$OUT/fact"
 sh "$OUT/fact/build.sh" fact
 test "$("$OUT/fact/fact")" = "120"
 
 # DT 行为抽查：Pi 类型与擦除 codegen（唯一 codegen 路径）在 seed 构建的 stage1 上可用。
-cp packages/compiler/test/corpus/dt/01_id.vuna "$OUT/dt_id.vuna"
+cp packages/vunac/test/corpus/dt/01_id.vuna "$OUT/dt_id.vuna"
 "$OUT/vuna-stage1" compile "$OUT/dt_id.vuna" "$OUT/dt_id"
 sh "$OUT/dt_id/build.sh" dt_id
 test "$("$OUT/dt_id/dt_id")" = "42"

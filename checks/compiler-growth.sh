@@ -1,5 +1,5 @@
 #!/bin/sh
-# vuna-compiler-growth：编译器**增长率**门槛。
+# vunac-growth：编译器**增长率**门槛。
 #
 # 合成「N 个同形定义」的探针，分别用独立进程、**独立空 `VUNA_PKG_STATE`** 跑 `vuna check`；
 # 断言相邻档（N→2N）的墙钟比不超过阈值。绝对时间跨机器不可比，但**增长率**可比：

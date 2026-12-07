@@ -4,7 +4,7 @@
 name = "infra"
 
 [dependencies]
-vuna-compiler = "../../packages/compiler"
+vunac = "../../packages/vunac"
 vuna-base = "../../packages/base"
 
 # 自检程序：console 打印断言、fs/env 读自身源码做 CST roundtrip。

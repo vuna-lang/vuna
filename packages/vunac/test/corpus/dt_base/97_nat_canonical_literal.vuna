@@ -1,0 +1,22 @@
+import Base
+-- canonical Nat 字面量：项位置、类型索引与 `Zero` / `Succ` 视图共用同一表示。
+import Base.Data.Nat as Nat
+import Base.Data.Vec as Vec
+
+n : Nat
+n = 100000
+
+m : Nat
+m = Nat.Succ (Nat.Succ 3)
+
+v : Vec 3 Int
+v = [4, 5, 6]
+
+first : Vec 3 Int -> Int
+first (x :: _) = x
+
+add : Nat -> Nat -> Nat
+add a b = a + b
+
+main : Int
+main = toInt (add n m) + first v

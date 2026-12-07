@@ -10,7 +10,8 @@
 -- `spanRange` 直接把 `Span` 转成 LSP `Range`。
 module Vuna.Lsp.Protocol where
 
-import Vuna.Compiler.Base.Check
+import Base
+import Vunac.Base.Check
 import Vuna.Json
 import Base.Effect.Console as EffConsole
 import Base.Effect.CoreApi as EffTypes
@@ -139,7 +140,7 @@ export decodeUri : String -> String
 decodeUri uri =
   if startsWith fileScheme uri then percentDecode (substring 7 (byteLength uri - 7) uri) else ""
 
--- 路径工具按**最后一个** `/` 切：`Vuna.Compiler.Base.Check.splitPath` 按第一个 `/` 切，
+-- 路径工具按**最后一个** `/` 切：`Vunac.Base.Check.splitPath` 按第一个 `/` 切，
 -- 取不了目录 / basename。
 -- | 扫描字节找最后一个 `/` 的下标（找不到 -1）。
 export lastSlashGo : List Int -> Int -> Int -> Int

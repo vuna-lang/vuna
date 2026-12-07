@@ -223,7 +223,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ctorShortName:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_lastSeg
+  jmp vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_isAsciiAlphaNum
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_isAsciiAlphaNum:
   push rbp
@@ -830,10 +830,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_localName:
   .p2align 4
   .L45:
   mov rdi, [rbp-16]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitOnDot
+  call vuna_Vunac_x46_Base_x46_Loc_x46_splitOnDot
   mov qword ptr [rbp-24], rax
   mov rdi, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_splitLastDot
+  call vuna_Vunac_x46_Base_x46_Loc_x46_splitLastDot
   mov qword ptr [rbp-32], rax
   mov rdi, rax
   mov rsp, rbp
@@ -981,15 +981,15 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitTblOf:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L53:
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
   mov qword ptr [rbp-48], rax
-  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-56], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-64], rax
@@ -1014,8 +1014,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_unitOfTbl:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L54:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
+  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rdx, [rbp-24]
   mov rcx, [rbp-16]
   call vuna_Base_x46_Container_x46_HashMap_x46_lookup
@@ -2682,7 +2682,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   test rax, rax
   je .L123
   mov rdi, [rbp-168]
-  mov rsi, [rip + rt_caf_Vuna_x46_Compiler_x46_Base_x46_Intrinsics_x46_vecTypeName]
+  mov rsi, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_vecTypeName]
   call rt_str_eq
   jmp .L124
   .L123:

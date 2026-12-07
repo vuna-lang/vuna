@@ -8,6 +8,7 @@
 -- 这样 mock 与 real 可以用同一份输入对拍。
 module Test.Host where
 
+import Base
 import Base.Container.MutRef as MutRef
 import Base.Data.Bool
 import Base.Data.Int

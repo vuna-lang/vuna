@@ -6,14 +6,14 @@ and 'a0 t_Rest = C_Rest_MkRestTail | C_Rest_MkRestCont of (('a0) -> 'a0 t_Contro
 and 'a0 t_Control = C_Control_MkDone of ('a0) | C_Control_MkApply of (('a0) -> 'a0 t_Control) * ('a0) | C_Control_MkPerform of (int) * (int) * ('a0) * (('a0) -> 'a0 t_Control) | C_Control_MkHandle of (int) * (int) * (('a0) -> 'a0) * (('a0) -> (('a0) -> ('a0 t_Rest) -> 'a0 t_Control) -> (('a0) -> 'a0 t_Control) -> ((Obj.t t_Scoped) -> 'a0) -> 'a0 t_Control) * (('a0) -> (('a0) -> 'a0 t_Control) -> 'a0 t_Control) * (('a0) -> 'a0 t_Control) | C_Control_MkSelf of (('a0) -> (('a0) -> 'a0 t_Control) -> 'a0 t_Control) * (('a0) -> 'a0 t_Control) | C_Control_MkPushCleanup of (t_Cleanup) * (('a0) -> 'a0 t_Control) | C_Control_MkPopCleanup of (('a0) -> 'a0 t_Control) | C_Control_MkSeed of ('a0 t_MSt) * ('a0 t_Control) | C_Control_MkReturn of ('a0 t_Frame) * ('a0) | C_Control_MkKDone of ('a0 t_Frame) * ('a0) | C_Control_MkResume of ('a0 t_Frame) * (('a0) -> 'a0 t_Control) * (int) * (int) * ('a0) * ('a0 t_Rest)
 and 'a0 t_Frame = C_Frame_MkFrame of (int) * (int) * (('a0) -> 'a0) * (('a0) -> (('a0) -> ('a0 t_Rest) -> 'a0 t_Control) -> (('a0) -> 'a0 t_Control) -> ((Obj.t t_Scoped) -> 'a0) -> 'a0 t_Control) * (('a0) -> (('a0) -> 'a0 t_Control) -> 'a0 t_Control) * (('a0) -> 'a0 t_Control) * ('a0 t_Frame B_dData_dMaybe.t_Maybe) * (int) * (int)
 and 'a0 t_Ctx = C_Ctx_MkCtx of ('a0 t_Frame) * (('a0) -> 'a0 t_Control) * ('a0 t_Ctx B_dData_dMaybe.t_Maybe) * (int)
-and t_Used = C_Used_MkUsedSmall of ((int, int) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) | C_Used_MkUsedBig of ((int, int) B_dContainer_dHashMap.t_HashMap)
-and 'a0 t_MSt = { f_MSt_msFrames : 'a0 t_Frame B_dData_dMaybe.t_Maybe; f_MSt_msCtx : 'a0 t_Ctx B_dData_dMaybe.t_Maybe; f_MSt_msUsed : t_Used; f_MSt_msNext : int; f_MSt_msFree : int Vuna_dCore.t_List; f_MSt_msEpoch : int; f_MSt_msCleanups : t_Cleanup Vuna_dCore.t_List; f_MSt_msCleanDepth : int }
+and t_Used = C_Used_MkUsedSmall of ((int, int) B_dData_dTuple.t_Tuple2 Core.t_List) | C_Used_MkUsedBig of ((int, int) B_dContainer_dHashMap.t_HashMap)
+and 'a0 t_MSt = { f_MSt_msFrames : 'a0 t_Frame B_dData_dMaybe.t_Maybe; f_MSt_msCtx : 'a0 t_Ctx B_dData_dMaybe.t_Maybe; f_MSt_msUsed : t_Used; f_MSt_msNext : int; f_MSt_msFree : int Core.t_List; f_MSt_msEpoch : int; f_MSt_msCleanups : t_Cleanup Core.t_List; f_MSt_msCleanDepth : int }
 
 # 38 "Base/Effect/Core.vuna"
 let v_defaultInstance = "default"
 
 # 49 "Base/Effect/Core.vuna"
-let v_scope = (fun comp -> (C_Scoped_MkScoped ((fun (_u : int) -> (Vuna_dCore.v_effRun comp)))))
+let v_scope = (fun comp -> (C_Scoped_MkScoped ((fun (_u : int) -> (Core.v_effRun comp)))))
 
 # 55 "Base/Effect/Core.vuna"
 let v_handleScoped = (fun mc0 -> (match mc0 with
@@ -31,61 +31,61 @@ let v_handleScopedDirect = (fun mc0 -> (match mc0 with
 ))
 
 # 74 "Base/Effect/Core.vuna"
-let v_joinEff = (fun m -> (Vuna_dCore.v_effPrim (fun (_u : Vuna_dCore.t_EffUnit) -> (Vuna_dCore.v_effRun (Vuna_dCore.v_effRun m)))))
+let v_joinEff = (fun m -> (Core.v_effPrim (fun (_u : Core.t_EffUnit) -> (Core.v_effRun (Core.v_effRun m)))))
 
 # 74 "Base/Effect/Core.vuna"
-let v_joinEff_u_udirect = (fun m _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (fun (dtb_u_u22 : Vuna_dCore.t_EffUnit) -> (Vuna_dCore.v_effRun (Vuna_dCore.v_effRun m)))) _u_ueffTok))
+let v_joinEff_u_udirect = (fun m _u_ueffTok -> ((Core.v_effPrim_u_udirect (fun (dtb_u_u22 : Core.t_EffUnit) -> (Core.v_effRun (Core.v_effRun m)))) _u_ueffTok))
 
 # 80 "Base/Effect/Core.vuna"
-let v_joinEffNilOuter = (fun m -> (Vuna_dCore.v_effPrim (fun (_u : Vuna_dCore.t_EffUnit) -> (Vuna_dCore.v_effRun (Vuna_dCore.v_effRun m)))))
+let v_joinEffNilOuter = (fun m -> (Core.v_effPrim (fun (_u : Core.t_EffUnit) -> (Core.v_effRun (Core.v_effRun m)))))
 
 # 80 "Base/Effect/Core.vuna"
-let v_joinEffNilOuter_u_udirect = (fun m _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (fun (dtb_u_u26 : Vuna_dCore.t_EffUnit) -> (Vuna_dCore.v_effRun (Vuna_dCore.v_effRun m)))) _u_ueffTok))
+let v_joinEffNilOuter_u_udirect = (fun m _u_ueffTok -> ((Core.v_effPrim_u_udirect (fun (dtb_u_u26 : Core.t_EffUnit) -> (Core.v_effRun (Core.v_effRun m)))) _u_ueffTok))
 
 # 86 "Base/Effect/Core.vuna"
-let v_joinEffNilInner = (fun m -> (Vuna_dCore.v_effPrim (fun (_u : Vuna_dCore.t_EffUnit) -> (Vuna_dCore.v_effRun (Vuna_dCore.v_effRun m)))))
+let v_joinEffNilInner = (fun m -> (Core.v_effPrim (fun (_u : Core.t_EffUnit) -> (Core.v_effRun (Core.v_effRun m)))))
 
 # 86 "Base/Effect/Core.vuna"
-let v_joinEffNilInner_u_udirect = (fun m _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (fun (dtb_u_u30 : Vuna_dCore.t_EffUnit) -> (Vuna_dCore.v_effRun (Vuna_dCore.v_effRun m)))) _u_ueffTok))
+let v_joinEffNilInner_u_udirect = (fun m _u_ueffTok -> ((Core.v_effPrim_u_udirect (fun (dtb_u_u30 : Core.t_EffUnit) -> (Core.v_effRun (Core.v_effRun m)))) _u_ueffTok))
 
 # 91 "Base/Effect/Core.vuna"
-let v_dropEffHead = (fun comp -> (Vuna_dCore.v_effPrim (Vuna_dCore.v_effThunk comp)))
+let v_dropEffHead = (fun comp -> (Core.v_effPrim (Core.v_effThunk comp)))
 
 # 91 "Base/Effect/Core.vuna"
-let v_dropEffHead_u_udirect = (fun comp _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (Vuna_dCore.v_effThunk comp)) _u_ueffTok))
+let v_dropEffHead_u_udirect = (fun comp _u_ueffTok -> ((Core.v_effPrim_u_udirect (Core.v_effThunk comp)) _u_ueffTok))
 
 # 96 "Base/Effect/Core.vuna"
-let v_weakenRow = (fun (_u : Vuna_dCore.t_Row) e -> (Vuna_dCore.v_effPrim (Vuna_dCore.v_effThunk e)))
+let v_weakenRow = (fun (_u : Core.t_Row) e -> (Core.v_effPrim (Core.v_effThunk e)))
 
 # 96 "Base/Effect/Core.vuna"
-let v_weakenRow_u_udirect = (fun (_u : Vuna_dCore.t_Row) e _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (Vuna_dCore.v_effThunk e)) _u_ueffTok))
+let v_weakenRow_u_udirect = (fun (_u : Core.t_Row) e _u_ueffTok -> ((Core.v_effPrim_u_udirect (Core.v_effThunk e)) _u_ueffTok))
 
 # 100 "Base/Effect/Core.vuna"
-let v_raise = (fun e -> (Vuna_dCore.v_effPrim (Vuna_dCore.v_effThunk e)))
+let v_raise = (fun e -> (Core.v_effPrim (Core.v_effThunk e)))
 
 # 100 "Base/Effect/Core.vuna"
-let v_raise_u_udirect = (fun e _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (Vuna_dCore.v_effThunk e)) _u_ueffTok))
+let v_raise_u_udirect = (fun e _u_ueffTok -> ((Core.v_effPrim_u_udirect (Core.v_effThunk e)) _u_ueffTok))
 
 # 105 "Base/Effect/Core.vuna"
-let v_raiseTo = (fun (_u : Vuna_dCore.t_Row) e -> (Vuna_dCore.v_effPrim (Vuna_dCore.v_effThunk e)))
+let v_raiseTo = (fun (_u : Core.t_Row) e -> (Core.v_effPrim (Core.v_effThunk e)))
 
 # 105 "Base/Effect/Core.vuna"
-let v_raiseTo_u_udirect = (fun (_u : Vuna_dCore.t_Row) e _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (Vuna_dCore.v_effThunk e)) _u_ueffTok))
+let v_raiseTo_u_udirect = (fun (_u : Core.t_Row) e _u_ueffTok -> ((Core.v_effPrim_u_udirect (Core.v_effThunk e)) _u_ueffTok))
 
 # 109 "Base/Effect/Core.vuna"
-let v_sendCore = (fun (key : string) (name : string) o -> (((((Vuna_dCore.v_sendCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) o))
+let v_sendCore = (fun (key : string) (name : string) o -> (((((Core.v_sendCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) o))
 
 # 109 "Base/Effect/Core.vuna"
-let v_sendCore_u_udirect = (fun (key : string) (name : string) o _u_ueffTok -> ((((((Vuna_dCore.v_sendCoreId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) o) _u_ueffTok))
+let v_sendCore_u_udirect = (fun (key : string) (name : string) o _u_ueffTok -> ((((((Core.v_sendCoreId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) o) _u_ueffTok))
 
 # 120 "Base/Effect/Core.vuna"
 let v_sigFn = C_EffSig_MkEffSig
 
 # 138 "Base/Effect/Core.vuna"
-let v_performCoreId = (fun (n : string) (key : string) (nId : int) (keyId : int) o -> (((((Vuna_dCore.v_sendCoreId key) n) keyId) nId) (Obj.magic o)))
+let v_performCoreId = (fun (n : string) (key : string) (nId : int) (keyId : int) o -> (((((Core.v_sendCoreId key) n) keyId) nId) (Obj.magic o)))
 
 # 138 "Base/Effect/Core.vuna"
-let v_performCoreId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) o _u_ueffTok -> ((((((Vuna_dCore.v_sendCoreId_u_udirect key) n) keyId) nId) (Obj.magic o)) _u_ueffTok))
+let v_performCoreId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) o _u_ueffTok -> ((((((Core.v_sendCoreId_u_udirect key) n) keyId) nId) (Obj.magic o)) _u_ueffTok))
 
 # 134 "Base/Effect/Core.vuna"
 let v_performCore = (fun (n : string) (key : string) o -> (((((v_performCoreId n) key) (dtp_effectId n)) (dtp_effectId key)) (Obj.magic o)))
@@ -94,16 +94,16 @@ let v_performCore = (fun (n : string) (key : string) o -> (((((v_performCoreId n
 let v_performCore_u_udirect = (fun (n : string) (key : string) o _u_ueffTok -> ((((((v_performCoreId_u_udirect n) key) (dtp_effectId n)) (dtp_effectId key)) (Obj.magic o)) _u_ueffTok))
 
 # 142 "Base/Effect/Core.vuna"
-let v_handleCore = (fun (key : string) (name : string) ret opH comp -> (((((((Vuna_dCore.v_handleCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
+let v_handleCore = (fun (key : string) (name : string) ret opH comp -> (((((((Core.v_handleCoreId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
 
 # 142 "Base/Effect/Core.vuna"
-let v_handleCore_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((Vuna_dCore.v_handleCoreId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
+let v_handleCore_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((Core.v_handleCoreId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
 
 # 148 "Base/Effect/Core.vuna"
-let v_handleCoreAt = (fun (key : string) (name : string) ret opH comp -> (((((((Vuna_dCore.v_handleCoreAtId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
+let v_handleCoreAt = (fun (key : string) (name : string) ret opH comp -> (((((((Core.v_handleCoreAtId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
 
 # 148 "Base/Effect/Core.vuna"
-let v_handleCoreAt_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((Vuna_dCore.v_handleCoreAtId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
+let v_handleCoreAt_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
 
 # 164 "Base/Effect/Core.vuna"
 let v_toObj = (fun x -> (Obj.repr x))
@@ -112,13 +112,13 @@ let v_toObj = (fun x -> (Obj.repr x))
 let v_fromObj = (fun o -> (Obj.obj (Obj.magic o)))
 
 # 176 "Base/Effect/Core.vuna"
-let v_discardLinFun = (fun k -> Vuna_dCore.C_Unit_MkUnit)
+let v_discardLinFun = (fun k -> Core.C_Unit_MkUnit)
 
 # 187 "Base/Effect/Core.vuna"
-let v_handleCoreLinId = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp -> (((((((Vuna_dCore.v_handleCoreId key) name) keyId) nameId) ret) opH) comp))
+let v_handleCoreLinId = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp -> (((((((Core.v_handleCoreId key) name) keyId) nameId) ret) opH) comp))
 
 # 187 "Base/Effect/Core.vuna"
-let v_handleCoreLinId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> ((((((((Vuna_dCore.v_handleCoreId_u_udirect key) name) keyId) nameId) ret) opH) comp) _u_ueffTok))
+let v_handleCoreLinId_u_udirect = (fun (key : string) (name : string) (keyId : int) (nameId : int) ret opH comp _u_ueffTok -> ((((((((Core.v_handleCoreId_u_udirect key) name) keyId) nameId) ret) opH) comp) _u_ueffTok))
 
 # 182 "Base/Effect/Core.vuna"
 let v_handleCoreLin = (fun (key : string) (name : string) ret opH comp -> (((((((v_handleCoreLinId key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp))
@@ -127,10 +127,10 @@ let v_handleCoreLin = (fun (key : string) (name : string) ret opH comp -> ((((((
 let v_handleCoreLin_u_udirect = (fun (key : string) (name : string) ret opH comp _u_ueffTok -> ((((((((v_handleCoreLinId_u_udirect key) name) (dtp_effectId key)) (dtp_effectId name)) ret) opH) comp) _u_ueffTok))
 
 # 201 "Base/Effect/Core.vuna"
-let v_handleWithId = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH -> (((((((Vuna_dCore.v_handleCoreId key) n) keyId) nId) ret) (Obj.magic opH)) comp))
+let v_handleWithId = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH -> (((((((Core.v_handleCoreId key) n) keyId) nId) ret) (Obj.magic opH)) comp))
 
 # 201 "Base/Effect/Core.vuna"
-let v_handleWithId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((((((((Vuna_dCore.v_handleCoreId_u_udirect key) n) keyId) nId) ret) (Obj.magic opH)) comp) _u_ueffTok))
+let v_handleWithId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((((((((Core.v_handleCoreId_u_udirect key) n) keyId) nId) ret) (Obj.magic opH)) comp) _u_ueffTok))
 
 # 197 "Base/Effect/Core.vuna"
 let v_handleWith = (fun (n : string) (key : string) comp ret opH -> (((((((v_handleWithId n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)))
@@ -139,10 +139,10 @@ let v_handleWith = (fun (n : string) (key : string) comp ret opH -> (((((((v_han
 let v_handleWith_u_udirect = (fun (n : string) (key : string) comp ret opH _u_ueffTok -> ((((((((v_handleWithId_u_udirect n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)) _u_ueffTok))
 
 # 212 "Base/Effect/Core.vuna"
-let v_handleWithAtId = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH -> (((((((Vuna_dCore.v_handleCoreAtId key) n) keyId) nId) ret) (Obj.magic opH)) comp))
+let v_handleWithAtId = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH -> (((((((Core.v_handleCoreAtId key) n) keyId) nId) ret) (Obj.magic opH)) comp))
 
 # 212 "Base/Effect/Core.vuna"
-let v_handleWithAtId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((((((((Vuna_dCore.v_handleCoreAtId_u_udirect key) n) keyId) nId) ret) (Obj.magic opH)) comp) _u_ueffTok))
+let v_handleWithAtId_u_udirect = (fun (n : string) (key : string) (nId : int) (keyId : int) comp ret opH _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect key) n) keyId) nId) ret) (Obj.magic opH)) comp) _u_ueffTok))
 
 # 207 "Base/Effect/Core.vuna"
 let v_handleWithAt = (fun (n : string) (key : string) comp ret opH -> (((((((v_handleWithAtId n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)))
@@ -151,31 +151,31 @@ let v_handleWithAt = (fun (n : string) (key : string) comp ret opH -> (((((((v_h
 let v_handleWithAt_u_udirect = (fun (n : string) (key : string) comp ret opH _u_ueffTok -> ((((((((v_handleWithAtId_u_udirect n) key) (dtp_effectId n)) (dtp_effectId key)) comp) ret) (Obj.magic opH)) _u_ueffTok))
 
 # 222 "Base/Effect/Core.vuna"
-let v_pushCleanup = (fun (th : (int) -> int) -> (Vuna_dCore.v_effPrim (fun (_u : Vuna_dCore.t_EffUnit) -> (dtp_cleanup_push th))))
+let v_pushCleanup = (fun (th : (int) -> int) -> (Core.v_effPrim (fun (_u : Core.t_EffUnit) -> (dtp_cleanup_push th))))
 
 # 222 "Base/Effect/Core.vuna"
-let v_pushCleanup_u_udirect = (fun (th : (int) -> int) _u_ueffTok -> ((Vuna_dCore.v_effPrim_u_udirect (fun (dtb_u_u174 : Vuna_dCore.t_EffUnit) -> (dtp_cleanup_push th))) _u_ueffTok))
+let v_pushCleanup_u_udirect = (fun (th : (int) -> int) _u_ueffTok -> ((Core.v_effPrim_u_udirect (fun (dtb_u_u174 : Core.t_EffUnit) -> (dtp_cleanup_push th))) _u_ueffTok))
 
 # 225 "Base/Effect/Core.vuna"
-let v_popCleanup = (Vuna_dCore.v_effPrim (fun (_u : Vuna_dCore.t_EffUnit) -> (dtp_cleanup_pop 0)))
+let v_popCleanup = (Core.v_effPrim (fun (_u : Core.t_EffUnit) -> (dtp_cleanup_pop 0)))
 
 # 229 "Base/Effect/Core.vuna"
-let v_bracket = (fun dtb_u_u180 dtb_u_u181 dtb_u_u182 -> (Obj.repr ((fun (dtb_u_u187 : Vuna_dCore.t_EffUnit) -> (let dtb_u_u188 = Obj.obj (dtb_u_u180) in (let dtb_u_u190 = (dtb_u_u188 dtb_u_u187) in (let dtb_u_u199 = ((v_pushCleanup_u_udirect (fun (dtb_u_u198 : int) -> (Vuna_dCore.v_runEff (dtb_u_u181 dtb_u_u190)))) dtb_u_u187) in (let dtb_u_u205 = Obj.obj ((dtb_u_u182 dtb_u_u190)) in (let dtb_u_u207 = (dtb_u_u205 dtb_u_u187) in (let dtb_u_u213 = Obj.obj (v_popCleanup) in (let dtb_u_u215 = (dtb_u_u213 dtb_u_u187) in (let dtb_u_u221 = Obj.obj ((dtb_u_u181 dtb_u_u190)) in (let dtb_u_u223 = (dtb_u_u221 dtb_u_u187) in (let dtb_u_u225 = dtb_u_u207 in dtb_u_u225))))))))))))))
+let v_bracket = (fun dtb_u_u180 dtb_u_u181 dtb_u_u182 -> (Obj.repr ((fun (dtb_u_u187 : Core.t_EffUnit) -> (let dtb_u_u188 = Obj.obj (dtb_u_u180) in (let dtb_u_u190 = (dtb_u_u188 dtb_u_u187) in (let dtb_u_u199 = ((v_pushCleanup_u_udirect (fun (dtb_u_u198 : int) -> (Core.v_runEff (dtb_u_u181 dtb_u_u190)))) dtb_u_u187) in (let dtb_u_u205 = Obj.obj ((dtb_u_u182 dtb_u_u190)) in (let dtb_u_u207 = (dtb_u_u205 dtb_u_u187) in (let dtb_u_u213 = Obj.obj (v_popCleanup) in (let dtb_u_u215 = (dtb_u_u213 dtb_u_u187) in (let dtb_u_u221 = Obj.obj ((dtb_u_u181 dtb_u_u190)) in (let dtb_u_u223 = (dtb_u_u221 dtb_u_u187) in (let dtb_u_u225 = dtb_u_u207 in dtb_u_u225))))))))))))))
 
 # 229 "Base/Effect/Core.vuna"
-let v_bracket_u_udirect = (fun acquire release use _u_ueffTok -> (let dtb_u_u188 = Obj.obj (acquire) in (let dtb_u_u190 = (dtb_u_u188 _u_ueffTok) in (let dtb_u_u199 = ((v_pushCleanup_u_udirect (fun (dtb_u_u198 : int) -> (Vuna_dCore.v_runEff (release dtb_u_u190)))) _u_ueffTok) in (let dtb_u_u205 = Obj.obj ((use dtb_u_u190)) in (let dtb_u_u207 = (dtb_u_u205 _u_ueffTok) in (let dtb_u_u213 = Obj.obj (v_popCleanup) in (let dtb_u_u215 = (dtb_u_u213 _u_ueffTok) in (let dtb_u_u221 = Obj.obj ((release dtb_u_u190)) in (let dtb_u_u223 = (dtb_u_u221 _u_ueffTok) in (let dtb_u_u225 = dtb_u_u207 in dtb_u_u225)))))))))))
+let v_bracket_u_udirect = (fun acquire release use _u_ueffTok -> (let dtb_u_u188 = Obj.obj (acquire) in (let dtb_u_u190 = (dtb_u_u188 _u_ueffTok) in (let dtb_u_u199 = ((v_pushCleanup_u_udirect (fun (dtb_u_u198 : int) -> (Core.v_runEff (release dtb_u_u190)))) _u_ueffTok) in (let dtb_u_u205 = Obj.obj ((use dtb_u_u190)) in (let dtb_u_u207 = (dtb_u_u205 _u_ueffTok) in (let dtb_u_u213 = Obj.obj (v_popCleanup) in (let dtb_u_u215 = (dtb_u_u213 _u_ueffTok) in (let dtb_u_u221 = Obj.obj ((release dtb_u_u190)) in (let dtb_u_u223 = (dtb_u_u221 _u_ueffTok) in (let dtb_u_u225 = dtb_u_u207 in dtb_u_u225)))))))))))
 
 # 240 "Base/Effect/Core.vuna"
-let v_finally = (fun dtb_u_u229 (dtb_u_u230 : int Vuna_dCore.t_Eff) -> (((v_bracket (let dtb_u_u232 = 0 in (Obj.repr ((fun (dtb_u_u233 : Vuna_dCore.t_EffUnit) -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> dtb_u_u230)) (fun (dtb_u_u235 : int) -> dtb_u_u229)))
+let v_finally = (fun dtb_u_u229 (dtb_u_u230 : int Core.t_Eff) -> (((v_bracket (let dtb_u_u232 = 0 in (Obj.repr ((fun (dtb_u_u233 : Core.t_EffUnit) -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> dtb_u_u230)) (fun (dtb_u_u235 : int) -> dtb_u_u229)))
 
 # 240 "Base/Effect/Core.vuna"
-let v_finally_u_udirect = (fun comp (cleanup : int Vuna_dCore.t_Eff) _u_ueffTok -> ((((v_bracket_u_udirect (let dtb_u_u232 = 0 in (Obj.repr ((fun (dtb_u_u233 : Vuna_dCore.t_EffUnit) -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> cleanup)) (fun (dtb_u_u235 : int) -> comp)) _u_ueffTok))
+let v_finally_u_udirect = (fun comp (cleanup : int Core.t_Eff) _u_ueffTok -> ((((v_bracket_u_udirect (let dtb_u_u232 = 0 in (Obj.repr ((fun (dtb_u_u233 : Core.t_EffUnit) -> dtb_u_u232))))) (fun (dtb_u_u234 : int) -> cleanup)) (fun (dtb_u_u235 : int) -> comp)) _u_ueffTok))
 
 # 286 "Base/Effect/Core.vuna"
 let v_usedSmallLimit = 8
 
 # 302 "Base/Effect/Core.vuna"
-let v_emptySt = { f_MSt_msFrames = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msCtx = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msUsed = (C_Used_MkUsedSmall (Vuna_dCore.C_List_Nil)); f_MSt_msNext = 0; f_MSt_msFree = Vuna_dCore.C_List_Nil; f_MSt_msEpoch = 0; f_MSt_msCleanups = Vuna_dCore.C_List_Nil; f_MSt_msCleanDepth = 0 }
+let v_emptySt = { f_MSt_msFrames = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msCtx = B_dData_dMaybe.C_Maybe_Nothing; f_MSt_msUsed = (C_Used_MkUsedSmall (Core.C_List_Nil)); f_MSt_msNext = 0; f_MSt_msFree = Core.C_List_Nil; f_MSt_msEpoch = 0; f_MSt_msCleanups = Core.C_List_Nil; f_MSt_msCleanDepth = 0 }
 
 # 305 "Base/Effect/Core.vuna"
 let v_frameKey = (fun mc0 -> (match mc0 with
@@ -250,19 +250,19 @@ let v_ctxSlot = (fun mc0 -> (match mc0 with
 ))
 
 # 355 "Base/Effect/Core.vuna"
-let rec v_usedEpochSmall = (fun (fuel : int) (slot : int) (epoch : int) (xs : (int, int) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (if (fuel <= 0) then false else (let nd_uscrut4 = xs in (match nd_uscrut4 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__100, dtb__101) -> (match dtb__100 with
+let rec v_usedEpochSmall = (fun (fuel : int) (slot : int) (epoch : int) (xs : (int, int) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then false else (let nd_uscrut4 = xs in (match nd_uscrut4 with
+  | Core.C_List__x58__x58_ (dtb__100, dtb__101) -> (match dtb__100 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__102; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__103 } -> (if (dtb__102 = slot) then (epoch <= dtb__103) else ((((v_usedEpochSmall (fuel - 1)) slot) epoch) dtb__101))
   | _ -> failwith "DT: impossible branch"
 )
-  | Vuna_dCore.C_List_Nil -> false
+  | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 343 "Base/Effect/Core.vuna"
 let v_usedEpoch = (fun (fuel : int) (slot : int) (epoch : int) (used : t_Used) -> (if (fuel <= 0) then false else (match used with
   | C_Used_MkUsedSmall (dtb__104) -> ((((v_usedEpochSmall (fuel - 1)) slot) epoch) dtb__104)
-  | C_Used_MkUsedBig (dtb__105) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) slot) dtb__105) with
+  | C_Used_MkUsedBig (dtb__105) -> (match ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_Int) Core.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Int) slot) dtb__105) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__106) -> (epoch <= dtb__106)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
@@ -274,31 +274,31 @@ let v_usedEpoch = (fun (fuel : int) (slot : int) (epoch : int) (used : t_Used) -
 let v_tailSlot = (-1)
 
 # 381 "Base/Effect/Core.vuna"
-let rec v_markUsedSmall = (fun (fuel : int) (slot : int) (epoch : int) (xs : (int, int) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (if (fuel <= 0) then (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, Vuna_dCore.C_List_Nil)) else (let nd_uscrut4 = xs in (match nd_uscrut4 with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__107, dtb__108) -> (match dtb__107 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__109; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__110 } -> (if (dtb__109 = slot) then (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, dtb__108)) else (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__109; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__110 }, ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__108))))
+let rec v_markUsedSmall = (fun (fuel : int) (slot : int) (epoch : int) (xs : (int, int) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, Core.C_List_Nil)) else (let nd_uscrut4 = xs in (match nd_uscrut4 with
+  | Core.C_List__x58__x58_ (dtb__107, dtb__108) -> (match dtb__107 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__109; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__110 } -> (if (dtb__109 = slot) then (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, dtb__108)) else (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__109; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__110 }, ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__108))))
   | _ -> failwith "DT: impossible branch"
 )
-  | Vuna_dCore.C_List_Nil -> (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, Vuna_dCore.C_List_Nil))
+  | Core.C_List_Nil -> (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, Core.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 390 "Base/Effect/Core.vuna"
-let rec v_usedLen = (fun (fuel : int) (xs : (int, int) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (if (fuel <= 0) then 0 else (match xs with
-  | Vuna_dCore.C_List_Nil -> 0
-  | Vuna_dCore.C_List__x58__x58_ (dtb__111, dtb__112) -> (1 + ((v_usedLen (fuel - 1)) dtb__112))
+let rec v_usedLen = (fun (fuel : int) (xs : (int, int) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then 0 else (match xs with
+  | Core.C_List_Nil -> 0
+  | Core.C_List__x58__x58_ (dtb__111, dtb__112) -> (1 + ((v_usedLen (fuel - 1)) dtb__112))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 369 "Base/Effect/Core.vuna"
-let v_markUsed = (fun (fuel : int) (slot : int) (epoch : int) (used : t_Used) -> (if (fuel <= 0) then (C_Used_MkUsedSmall ((Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, Vuna_dCore.C_List_Nil)))) else (match used with
-  | C_Used_MkUsedSmall (dtb__113) -> (let xs1 = ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__113) in (if (((v_usedLen (fuel - 1)) xs1) > v_usedSmallLimit) then (C_Used_MkUsedBig ((((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) xs1))) else (C_Used_MkUsedSmall (xs1))))
-  | C_Used_MkUsedBig (dtb__114) -> (C_Used_MkUsedBig ((((((B_dContainer_dHashMap.v_insert B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) slot) epoch) dtb__114)))
+let v_markUsed = (fun (fuel : int) (slot : int) (epoch : int) (used : t_Used) -> (if (fuel <= 0) then (C_Used_MkUsedSmall ((Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = slot; B_dData_dTuple.f_Tuple2_t2_u1 = epoch }, Core.C_List_Nil)))) else (match used with
+  | C_Used_MkUsedSmall (dtb__113) -> (let xs1 = ((((v_markUsedSmall (fuel - 1)) slot) epoch) dtb__113) in (if (((v_usedLen (fuel - 1)) xs1) > v_usedSmallLimit) then (C_Used_MkUsedBig ((((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_Int) Core.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Int) xs1))) else (C_Used_MkUsedSmall (xs1))))
+  | C_Used_MkUsedBig (dtb__114) -> (C_Used_MkUsedBig ((((((B_dContainer_dHashMap.v_insert B_dData_dInt.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_Int) Core.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Int) slot) epoch) dtb__114)))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 400 "Base/Effect/Core.vuna"
-let v_prependFree = (fun (slot : int) (free : int Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ (slot, free)))
+let v_prependFree = (fun (slot : int) (free : int Core.t_List) -> (Core.C_List__x58__x58_ (slot, free)))
 
 # 403 "Base/Effect/Core.vuna"
 let v_samePrompt = (fun a b -> ((v_frameIdOf a) = (v_frameIdOf b)))
@@ -350,9 +350,9 @@ let v_cleanupRun = (fun (mc0 : t_Cleanup) -> (match mc0 with
 ))
 
 # 677 "Base/Effect/Core.vuna"
-let rec v_dropCleanups = (fun (fuel : int) (depth : int) (cs : t_Cleanup Vuna_dCore.t_List) (d : int) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = d } else (if (d <= depth) then { B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = d } else (match cs with
-  | Vuna_dCore.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = d }
-  | Vuna_dCore.C_List__x58__x58_ (dtb__138, dtb__139) -> (let _u = (v_cleanupRun dtb__138) in ((((v_dropCleanups (fuel - 1)) depth) dtb__139) (d - 1)))
+let rec v_dropCleanups = (fun (fuel : int) (depth : int) (cs : t_Cleanup Core.t_List) (d : int) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = d } else (if (d <= depth) then { B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = d } else (match cs with
+  | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = cs; B_dData_dTuple.f_Tuple2_t2_u1 = d }
+  | Core.C_List__x58__x58_ (dtb__138, dtb__139) -> (let _u = (v_cleanupRun dtb__138) in ((((v_dropCleanups (fuel - 1)) depth) dtb__139) (d - 1)))
   | _ -> failwith "DT: impossible branch"
 ))))
 
@@ -433,16 +433,16 @@ try ((fun msg -> failwith msg) "handleScoped outside handler") with dt_at_exn ->
 # 557 "Base/Effect/Core.vuna"
 try ((fun msg -> failwith msg) "unhandled effect") with dt_at_exn -> dt_at_reraise "Base/Effect/Core.vuna:557:16" dt_at_exn))
   | B_dData_dMaybe.C_Maybe_Just (dtb__205) -> (Obj.magic (let slot = (match ((Obj.magic mc1)).f_MSt_msFree with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__210, dtb__211) -> dtb__210
-  | Vuna_dCore.C_List_Nil -> ((Obj.magic mc1)).f_MSt_msNext
+  | Core.C_List__x58__x58_ (dtb__210, dtb__211) -> dtb__210
+  | Core.C_List_Nil -> ((Obj.magic mc1)).f_MSt_msNext
   | _ -> failwith "DT: impossible branch"
 ) in (let free = (match ((Obj.magic mc1)).f_MSt_msFree with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__208, dtb__209) -> dtb__209
-  | Vuna_dCore.C_List_Nil -> ((Obj.magic mc1)).f_MSt_msFree
+  | Core.C_List__x58__x58_ (dtb__208, dtb__209) -> dtb__209
+  | Core.C_List_Nil -> ((Obj.magic mc1)).f_MSt_msFree
   | _ -> failwith "DT: impossible branch"
 ) in (let next = (match ((Obj.magic mc1)).f_MSt_msFree with
-  | Vuna_dCore.C_List__x58__x58_ (dtb__206, dtb__207) -> ((Obj.magic mc1)).f_MSt_msNext
-  | Vuna_dCore.C_List_Nil -> (((Obj.magic mc1)).f_MSt_msNext + 1)
+  | Core.C_List__x58__x58_ (dtb__206, dtb__207) -> ((Obj.magic mc1)).f_MSt_msNext
+  | Core.C_List_Nil -> (((Obj.magic mc1)).f_MSt_msNext + 1)
   | _ -> failwith "DT: impossible branch"
 ) in (let epoch = (((Obj.magic mc1)).f_MSt_msEpoch + 1) in (let st1 = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = next; f_MSt_msFree = free; f_MSt_msEpoch = epoch; f_MSt_msCleanups = ((Obj.magic mc1)).f_MSt_msCleanups; f_MSt_msCleanDepth = ((Obj.magic mc1)).f_MSt_msCleanDepth } in { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic st1); B_dData_dTuple.f_Tuple2_t2_u1 = (((((v_frameOpH dtb__205) dtb__203) (fun v rest -> (C_Control_MkSeed ((Obj.magic st1), (C_Control_MkResume (dtb__205, dtb__204, slot, epoch, (Obj.magic v), (Obj.magic rest))))))) (fun r -> (C_Control_MkKDone (dtb__205, (Obj.magic r))))) (fun th -> ((((v_machineScoped (mc0 - 1)) (Obj.magic mc1)) dtb__205) (Obj.magic th)))) }))))))
   | _ -> failwith "DT: impossible branch"
@@ -459,11 +459,11 @@ try ((fun msg -> failwith msg) "continuation already resumed") with dt_at_exn ->
   | C_Control_MkReturn (dtb__219, dtb__220) -> (Obj.magic ((((v_unwind mc0) (Obj.magic mc1)) dtb__219) ((v_frameRet dtb__219) dtb__220)))
   | C_Control_MkKDone (dtb__221, dtb__222) -> (Obj.magic ((((v_unwind mc0) (Obj.magic mc1)) dtb__221) dtb__222))
   | C_Control_MkPopCleanup (dtb__223) -> (Obj.magic (match ((Obj.magic mc1)).f_MSt_msCleanups with
-  | Vuna_dCore.C_List_Nil -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic mc1); B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__223 (v_toObj 0)) })
-  | Vuna_dCore.C_List__x58__x58_ (dtb__224, dtb__225) -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = dtb__225; f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth - 1) }; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__223 (v_toObj 0)) })
+  | Core.C_List_Nil -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic mc1); B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__223 (v_toObj 0)) })
+  | Core.C_List__x58__x58_ (dtb__224, dtb__225) -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = dtb__225; f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth - 1) }; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__223 (v_toObj 0)) })
   | _ -> failwith "DT: impossible branch"
 ))
-  | C_Control_MkPushCleanup (dtb__226, dtb__227) -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = (Vuna_dCore.C_List__x58__x58_ (dtb__226, ((Obj.magic mc1)).f_MSt_msCleanups)); f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth + 1) }; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__227 (v_toObj 0)) })
+  | C_Control_MkPushCleanup (dtb__226, dtb__227) -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = { f_MSt_msFrames = ((Obj.magic mc1)).f_MSt_msFrames; f_MSt_msCtx = ((Obj.magic mc1)).f_MSt_msCtx; f_MSt_msUsed = ((Obj.magic mc1)).f_MSt_msUsed; f_MSt_msNext = ((Obj.magic mc1)).f_MSt_msNext; f_MSt_msFree = ((Obj.magic mc1)).f_MSt_msFree; f_MSt_msEpoch = ((Obj.magic mc1)).f_MSt_msEpoch; f_MSt_msCleanups = (Core.C_List__x58__x58_ (dtb__226, ((Obj.magic mc1)).f_MSt_msCleanups)); f_MSt_msCleanDepth = (((Obj.magic mc1)).f_MSt_msCleanDepth + 1) }; B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__227 (v_toObj 0)) })
   | C_Control_MkApply (dtb__228, dtb__229) -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic mc1); B_dData_dTuple.f_Tuple2_t2_u1 = (dtb__228 dtb__229) })
   | C_Control_MkSeed (dtb__230, dtb__231) -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic mc1); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__231 })
   | C_Control_MkDone (dtb__232) -> (Obj.magic { B_dData_dTuple.f_Tuple2_t2_u0 = (Obj.magic mc1); B_dData_dTuple.f_Tuple2_t2_u1 = (C_Control_MkDone (dtb__232)) })

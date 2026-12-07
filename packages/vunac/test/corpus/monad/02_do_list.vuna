@@ -1,0 +1,40 @@
+import Base
+-- do 在自定义 LList monad 上生效（bind = concatMap，顺序化用 >> 语义）。
+-- 本地列表类型 LList（构造子 LNil / (::)），不依赖 base 的 List；
+-- 本地同名 data 的解析优先级见 docs/reference/type-system.md。
+class Monad m where
+  (>>=) : m a -> (a -> m b) -> m b
+  pure : a -> m a
+
+data LList a : Type where
+  LNil : LList a
+  (::) : a -> LList a -> LList a
+
+append : LList a -> LList a -> LList a
+append LNil ys = ys
+append (x :: xs) ys = x :: append xs ys
+
+concatMap : (a -> LList b) -> LList a -> LList b
+concatMap f LNil = LNil
+concatMap f (x :: xs) = append (f x) (concatMap f xs)
+
+instance Monad LList where
+  (>>=) xs f = concatMap f xs
+  pure x = x :: LNil
+
+pairs : LList (Int, Int)
+pairs =
+  do
+    x <- 1 :: 2 :: LNil
+    y <- 10 :: 20 :: LNil
+    pure (x, y)
+
+showPair : (Int, Int) -> String
+showPair (a, b) = strFromInt a ++ ":" ++ strFromInt b
+
+showPairs : LList (Int, Int) -> String
+showPairs LNil = "[]"
+showPairs (p :: ps) = showPair p ++ " " ++ showPairs ps
+
+main : String
+main = showPairs pairs

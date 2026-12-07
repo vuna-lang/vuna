@@ -133,8 +133,8 @@
   .quad 492
   .ascii "let bi_add_float (a : float) (b : float) = a +. b\012let bi_sub_float (a : float) (b : float) = a -. b\012let bi_mul_float (a : float) (b : float) = a *. b\012let bi_div_float (a : float) (b : float) = a /. b\012let bi_eq_float (a : float) (b : float) = a = b\012let bi_neq_float (a : float) (b : float) = a <> b\012let bi_lt_float (a : float) (b : float) = a < b\012let bi_le_float (a : float) (b : float) = a <= b\012let bi_gt_float (a : float) (b : float) = a > b\012let bi_ge_float (a : float) (b : float) = a >= b\012"
 .Llit_44:
-  .quad 6239
-  .ascii "(* vuna text log runtime (generated; see docs/reference/logging.md). *)\012let dtp_log_qc = Char.chr 34\012let dtp_log_bs = Char.chr 92\012let dtp_log_nl = Char.chr 10\012let dtp_log_lb = Char.chr 123\012let dtp_log_rb = Char.chr 125\012let dtp_log_ls = Char.chr 91\012let dtp_log_rs = Char.chr 93\012let dtp_log_colon = Char.chr 58\012let dtp_log_comma = Char.chr 44\012\012let dtp_log_level_value = (\012  let env = String.lowercase_ascii (try Sys.getenv \"VUNA_LOG\" with Not_found -> \"\") in\012  if env = \"\" then 1\012  else match env with\012    | \"off\" | \"none\" -> -1\012    | \"error\" -> 0\012    | \"warn\" -> 1\012    | \"info\" -> 2\012    | \"debug\" -> 3\012    | \"trace\" -> 4\012    | s -> (match int_of_string_opt s with Some n -> n | None -> 1))\012\012let dtp_log_threshold () = dtp_log_level_value\012\012let dtp_log_name (lvl : int) =\012  if lvl <= 0 then \"ERROR\"\012  else if lvl = 1 then \"WARN\"\012  else if lvl = 2 then \"INFO\"\012  else if lvl = 3 then \"DEBUG\"\012  else \"TRACE\"\012\012let dtp_log_scopes_value = (\012  let raw = try Sys.getenv \"VUNA_LOG_SCOPE\" with Not_found -> \"\" in\012  if raw = \"\" then []\012  else List.filter (fun s -> s <> \"\") (List.map String.trim (String.split_on_char ',' raw)))\012\012let dtp_log_scope_cache : (string, bool) Hashtbl.t = Hashtbl.create 16\012\012let dtp_log_glob (pat : string) (s : string) =\012  let np = String.length pat and ns = String.length s in\012  let rec go i j =\012    if i = np then j = ns\012    else match pat.[i] with\012      | '*' -> go (i + 1) j || (j < ns && go i (j + 1))\012      | '?' -> j < ns && go (i + 1) (j + 1)\012      | c -> j < ns && c = s.[j] && go (i + 1) (j + 1)\012  in go 0 0\012\012let dtp_log_scope_match (pat : string) (scope : string) =\012  if String.contains pat '*' || String.contains pat '?' then dtp_log_glob pat scope\012  else if String.contains pat '.' then\012    (* \345\270\246\347\202\271\347\232\204\346\250\241\345\274\217\346\214\211\347\202\271\350\276\271\347\225\214\345\211\215\347\274\200\345\214\271\351\205\215\357\274\232`Vuna.Compiler` \345\221\275\344\270\255 `Vuna.Compiler.*`\357\274\214\344\270\215\345\221\275\344\270\255 `Vuna.CompilerBase`\343\200\202 *)\012    scope = pat\012    || (String.length scope > String.length pat\012        && String.sub scope 0 (String.length pat) = pat\012        && scope.[String.length pat] = '.')\012  else\012    String.length scope >= String.length pat\012    && String.sub scope 0 (String.length pat) = pat\012\012let dtp_log_scope_eval (scope : string) (pats : string list) =\012  let inc = List.filter (fun p -> p <> \"\" && p.[0] <> '!') pats in\012  let exc = List.filter (fun p -> p <> \"\" && p.[0] = '!') pats in\012  let strip p = if p <> \"\" && p.[0] = '!' then String.sub p 1 (String.length p - 1) else p in\012  let base = if inc = [] then true else List.exists (fun p -> dtp_log_scope_match p scope) inc in\012  base && not (List.exists (fun p -> dtp_log_scope_match (strip p) scope) exc)\012\012let dtp_log_scope_on (scope : string) =\012  match dtp_log_scopes_value with\012  | [] -> true\012  | pats ->\012    (match Hashtbl.find_opt dtp_log_scope_cache scope with\012     | Some b -> b\012     | None ->\012       let b = dtp_log_scope_eval scope pats in\012       Hashtbl.replace dtp_log_scope_cache scope b;\012       b)\012\012let dtp_log_on (lvl : int) (scope : string) : bool =\012  lvl <= dtp_log_threshold () && dtp_log_scope_on scope\012\012let dtp_log_pid_value = Unix.getpid ()\012let dtp_log_pid () = dtp_log_pid_value\012\012let dtp_log_format_value = (\012  String.lowercase_ascii (try Sys.getenv \"VUNA_LOG_FORMAT\" with Not_found -> \"\"))\012let dtp_log_json_mode () = dtp_log_format_value = \"jsonl\"\012\012let dtp_log_out = ref None\012let dtp_log_opened = ref false\012\012let dtp_log_channel () =\012  if not !dtp_log_opened then begin\012    dtp_log_opened := true;\012    dtp_log_out := (try Some (open_out (Sys.getenv \"VUNA_LOG_FILE\")) with _ -> None)\012  end;\012  !dtp_log_out\012\012let () = at_exit (fun () -> match !dtp_log_out with Some oc -> close_out_noerr oc | None -> ())\012\012let dtp_log_write (s : string) =\012  match dtp_log_channel () with\012  | Some oc -> output_string oc s; flush oc\012  | None -> output_string stderr s; flush stderr\012\012let dtp_log_json_str b (s : string) =\012  Buffer.add_char b dtp_log_qc;\012  String.iter\012    (fun c ->\012      if Char.code c = 34 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b dtp_log_qc end\012      else if Char.code c = 92 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b dtp_log_bs end\012      else if Char.code c = 10 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b (Char.chr 110) end\012      else if Char.code c = 13 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b (Char.chr 114) end\012      else if Char.code c = 9 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b (Char.chr 116) end\012      else if Char.code c < 32 then begin\012        Buffer.add_char b dtp_log_bs;\012        Buffer.add_char b (Char.chr 117);\012        Buffer.add_string b (Printf.sprintf \"%04x\" (Char.code c))\012      end\012      else Buffer.add_char b c)\012    s;\012  Buffer.add_char b dtp_log_qc\012\012let dtp_log_json_line (ts : int) (lvl : int) (scope : string) (text : string) =\012  let b = Buffer.create 128 in\012  Buffer.add_char b dtp_log_lb;\012  dtp_log_json_str b \"ts\"; Buffer.add_char b dtp_log_colon;\012  Buffer.add_string b (string_of_int ts);\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"pid\"; Buffer.add_char b dtp_log_colon;\012  Buffer.add_string b (string_of_int (dtp_log_pid ()));\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"level\"; Buffer.add_char b dtp_log_colon;\012  dtp_log_json_str b (String.lowercase_ascii (dtp_log_name lvl));\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"scope\"; Buffer.add_char b dtp_log_colon;\012  dtp_log_json_str b scope;\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"text\"; Buffer.add_char b dtp_log_colon;\012  dtp_log_json_str b text;\012  Buffer.add_char b dtp_log_rb;\012  Buffer.add_char b dtp_log_nl;\012  dtp_log_write (Buffer.contents b)\012\012let dtp_log_text_line (ts : int) (lvl : int) (scope : string) (text : string) =\012  let b = Buffer.create 96 in\012  Buffer.add_string b (string_of_int ts);\012  Buffer.add_char b ' ';\012  Buffer.add_string b (dtp_log_name lvl);\012  Buffer.add_char b ' ';\012  Buffer.add_string b scope;\012  Buffer.add_char b ' ';\012  Buffer.add_string b text;\012  Buffer.add_char b dtp_log_nl;\012  dtp_log_write (Buffer.contents b)\012\012let dtp_log_emit (lvl : int) (scope : string) (text : string) : int =\012  if not (dtp_log_on lvl scope) then 0\012  else begin\012    let ts = dtp_timeUs () in\012    if dtp_log_json_mode () then dtp_log_json_line ts lvl scope text\012    else dtp_log_text_line ts lvl scope text;\012    0\012  end\012"
+  .quad 6215
+  .ascii "(* vuna text log runtime (generated; see docs/reference/logging.md). *)\012let dtp_log_qc = Char.chr 34\012let dtp_log_bs = Char.chr 92\012let dtp_log_nl = Char.chr 10\012let dtp_log_lb = Char.chr 123\012let dtp_log_rb = Char.chr 125\012let dtp_log_ls = Char.chr 91\012let dtp_log_rs = Char.chr 93\012let dtp_log_colon = Char.chr 58\012let dtp_log_comma = Char.chr 44\012\012let dtp_log_level_value = (\012  let env = String.lowercase_ascii (try Sys.getenv \"VUNA_LOG\" with Not_found -> \"\") in\012  if env = \"\" then 1\012  else match env with\012    | \"off\" | \"none\" -> -1\012    | \"error\" -> 0\012    | \"warn\" -> 1\012    | \"info\" -> 2\012    | \"debug\" -> 3\012    | \"trace\" -> 4\012    | s -> (match int_of_string_opt s with Some n -> n | None -> 1))\012\012let dtp_log_threshold () = dtp_log_level_value\012\012let dtp_log_name (lvl : int) =\012  if lvl <= 0 then \"ERROR\"\012  else if lvl = 1 then \"WARN\"\012  else if lvl = 2 then \"INFO\"\012  else if lvl = 3 then \"DEBUG\"\012  else \"TRACE\"\012\012let dtp_log_scopes_value = (\012  let raw = try Sys.getenv \"VUNA_LOG_SCOPE\" with Not_found -> \"\" in\012  if raw = \"\" then []\012  else List.filter (fun s -> s <> \"\") (List.map String.trim (String.split_on_char ',' raw)))\012\012let dtp_log_scope_cache : (string, bool) Hashtbl.t = Hashtbl.create 16\012\012let dtp_log_glob (pat : string) (s : string) =\012  let np = String.length pat and ns = String.length s in\012  let rec go i j =\012    if i = np then j = ns\012    else match pat.[i] with\012      | '*' -> go (i + 1) j || (j < ns && go i (j + 1))\012      | '?' -> j < ns && go (i + 1) (j + 1)\012      | c -> j < ns && c = s.[j] && go (i + 1) (j + 1)\012  in go 0 0\012\012let dtp_log_scope_match (pat : string) (scope : string) =\012  if String.contains pat '*' || String.contains pat '?' then dtp_log_glob pat scope\012  else if String.contains pat '.' then\012    (* \345\270\246\347\202\271\347\232\204\346\250\241\345\274\217\346\214\211\347\202\271\350\276\271\347\225\214\345\211\215\347\274\200\345\214\271\351\205\215\357\274\232`Vunac` \345\221\275\344\270\255 `Vunac.*`\357\274\214\344\270\215\345\221\275\344\270\255 `VunacBase`\343\200\202 *)\012    scope = pat\012    || (String.length scope > String.length pat\012        && String.sub scope 0 (String.length pat) = pat\012        && scope.[String.length pat] = '.')\012  else\012    String.length scope >= String.length pat\012    && String.sub scope 0 (String.length pat) = pat\012\012let dtp_log_scope_eval (scope : string) (pats : string list) =\012  let inc = List.filter (fun p -> p <> \"\" && p.[0] <> '!') pats in\012  let exc = List.filter (fun p -> p <> \"\" && p.[0] = '!') pats in\012  let strip p = if p <> \"\" && p.[0] = '!' then String.sub p 1 (String.length p - 1) else p in\012  let base = if inc = [] then true else List.exists (fun p -> dtp_log_scope_match p scope) inc in\012  base && not (List.exists (fun p -> dtp_log_scope_match (strip p) scope) exc)\012\012let dtp_log_scope_on (scope : string) =\012  match dtp_log_scopes_value with\012  | [] -> true\012  | pats ->\012    (match Hashtbl.find_opt dtp_log_scope_cache scope with\012     | Some b -> b\012     | None ->\012       let b = dtp_log_scope_eval scope pats in\012       Hashtbl.replace dtp_log_scope_cache scope b;\012       b)\012\012let dtp_log_on (lvl : int) (scope : string) : bool =\012  lvl <= dtp_log_threshold () && dtp_log_scope_on scope\012\012let dtp_log_pid_value = Unix.getpid ()\012let dtp_log_pid () = dtp_log_pid_value\012\012let dtp_log_format_value = (\012  String.lowercase_ascii (try Sys.getenv \"VUNA_LOG_FORMAT\" with Not_found -> \"\"))\012let dtp_log_json_mode () = dtp_log_format_value = \"jsonl\"\012\012let dtp_log_out = ref None\012let dtp_log_opened = ref false\012\012let dtp_log_channel () =\012  if not !dtp_log_opened then begin\012    dtp_log_opened := true;\012    dtp_log_out := (try Some (open_out (Sys.getenv \"VUNA_LOG_FILE\")) with _ -> None)\012  end;\012  !dtp_log_out\012\012let () = at_exit (fun () -> match !dtp_log_out with Some oc -> close_out_noerr oc | None -> ())\012\012let dtp_log_write (s : string) =\012  match dtp_log_channel () with\012  | Some oc -> output_string oc s; flush oc\012  | None -> output_string stderr s; flush stderr\012\012let dtp_log_json_str b (s : string) =\012  Buffer.add_char b dtp_log_qc;\012  String.iter\012    (fun c ->\012      if Char.code c = 34 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b dtp_log_qc end\012      else if Char.code c = 92 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b dtp_log_bs end\012      else if Char.code c = 10 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b (Char.chr 110) end\012      else if Char.code c = 13 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b (Char.chr 114) end\012      else if Char.code c = 9 then begin Buffer.add_char b dtp_log_bs; Buffer.add_char b (Char.chr 116) end\012      else if Char.code c < 32 then begin\012        Buffer.add_char b dtp_log_bs;\012        Buffer.add_char b (Char.chr 117);\012        Buffer.add_string b (Printf.sprintf \"%04x\" (Char.code c))\012      end\012      else Buffer.add_char b c)\012    s;\012  Buffer.add_char b dtp_log_qc\012\012let dtp_log_json_line (ts : int) (lvl : int) (scope : string) (text : string) =\012  let b = Buffer.create 128 in\012  Buffer.add_char b dtp_log_lb;\012  dtp_log_json_str b \"ts\"; Buffer.add_char b dtp_log_colon;\012  Buffer.add_string b (string_of_int ts);\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"pid\"; Buffer.add_char b dtp_log_colon;\012  Buffer.add_string b (string_of_int (dtp_log_pid ()));\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"level\"; Buffer.add_char b dtp_log_colon;\012  dtp_log_json_str b (String.lowercase_ascii (dtp_log_name lvl));\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"scope\"; Buffer.add_char b dtp_log_colon;\012  dtp_log_json_str b scope;\012  Buffer.add_char b dtp_log_comma;\012  dtp_log_json_str b \"text\"; Buffer.add_char b dtp_log_colon;\012  dtp_log_json_str b text;\012  Buffer.add_char b dtp_log_rb;\012  Buffer.add_char b dtp_log_nl;\012  dtp_log_write (Buffer.contents b)\012\012let dtp_log_text_line (ts : int) (lvl : int) (scope : string) (text : string) =\012  let b = Buffer.create 96 in\012  Buffer.add_string b (string_of_int ts);\012  Buffer.add_char b ' ';\012  Buffer.add_string b (dtp_log_name lvl);\012  Buffer.add_char b ' ';\012  Buffer.add_string b scope;\012  Buffer.add_char b ' ';\012  Buffer.add_string b text;\012  Buffer.add_char b dtp_log_nl;\012  dtp_log_write (Buffer.contents b)\012\012let dtp_log_emit (lvl : int) (scope : string) (text : string) : int =\012  if not (dtp_log_on lvl scope) then 0\012  else begin\012    let ts = dtp_timeUs () in\012    if dtp_log_json_mode () then dtp_log_json_line ts lvl scope text\012    else dtp_log_text_line ts lvl scope text;\012    0\012  end\012"
 .Llit_45:
   .quad 21213
   .ascii "(* ------------------------------------------------------------------ *)\012(* vuna observability runtime (generated; see docs/reference/          *)\012(* observability.md). Off by default: probe reads one int at init.    *)\012(* Events are Chrome Trace Event JSONL, one object per line.           *)\012(*                                                                     *)\012(* This text is embedded verbatim in Codegen.Term.dtObsRuntime. It      *)\012(* therefore contains NO backslash characters and NO line comments:    *)\012(* every quote is built from Char.chr 34 so the surrounding vuna string *)\012(* literal stays straightforward to escape.                            *)\012(* ------------------------------------------------------------------ *)\012let dtp_obs_qc = Char.chr 34\012let dtp_obs_bs = Char.chr 92\012let dtp_obs_nl = Char.chr 10\012let dtp_obs_colon = Char.chr 58\012let dtp_obs_comma = Char.chr 44\012let dtp_obs_lb = Char.chr 123\012let dtp_obs_rb = Char.chr 125\012let dtp_obs_ls = Char.chr 91\012let dtp_obs_rs = Char.chr 93\012\012let dtp_obs_level_value = (\012  let env =\012    match int_of_string_opt (try Sys.getenv \"VUNA_OBS\" with Not_found -> \"\") with\012    | Some n -> n\012    | None -> 0\012  in\012  let rec scan i acc =\012    let n = Array.length Sys.argv in\012    if i >= n then acc\012    else if Sys.argv.(i) = \"--obs\" then scan (i + 1) (if acc > 2 then acc else 2)\012    else if Sys.argv.(i) = \"--obs-level\" && i + 1 < n then\012      (match int_of_string_opt Sys.argv.(i + 1) with\012       | Some v -> scan (i + 2) v\012       | None -> scan (i + 2) acc)\012    else if String.length Sys.argv.(i) > 11 && String.sub Sys.argv.(i) 0 11 = \"--obs-level\" then\012      (match int_of_string_opt (String.sub Sys.argv.(i) 12 (String.length Sys.argv.(i) - 12)) with\012       | Some v -> scan (i + 1) v\012       | None -> scan (i + 1) acc)\012    else scan (i + 1) acc\012  in\012  let l = scan 1 env in\012  if l < 0 then 0 else if l > 3 then 3 else l)\012\012let dtp_obs_level (_ : int) = dtp_obs_level_value\012let dtp_obs_on () = dtp_obs_level_value > 0\012let dtp_obs_tid () = let t = !dtp_sched_current in if t < 0 then 0 else t\012\012let dtp_obs_esc b (s : string) =\012  String.iter\012    (fun c ->\012      if Char.code c = 34 then begin Buffer.add_char b dtp_obs_bs; Buffer.add_char b dtp_obs_qc end\012      else if Char.code c = 92 then begin Buffer.add_char b dtp_obs_bs; Buffer.add_char b dtp_obs_bs end\012      else if Char.code c = 10 then begin Buffer.add_char b dtp_obs_bs; Buffer.add_char b (Char.chr 110) end\012      else if Char.code c = 13 then begin Buffer.add_char b dtp_obs_bs; Buffer.add_char b (Char.chr 114) end\012      else if Char.code c = 9 then begin Buffer.add_char b dtp_obs_bs; Buffer.add_char b (Char.chr 116) end\012      else if Char.code c < 32 then begin\012        Buffer.add_char b dtp_obs_bs;\012        Buffer.add_char b (Char.chr 117);\012        Buffer.add_string b (Printf.sprintf \"%04x\" (Char.code c))\012      end\012      else Buffer.add_char b c)\012    s\012\012let dtp_obs_key b (k : string) =\012  Buffer.add_char b dtp_obs_qc;\012  dtp_obs_esc b k;\012  Buffer.add_char b dtp_obs_qc;\012  Buffer.add_char b dtp_obs_colon\012\012let dtp_obs_str b (s : string) =\012  Buffer.add_char b dtp_obs_qc;\012  dtp_obs_esc b s;\012  Buffer.add_char b dtp_obs_qc\012\012let dtp_obs_int b (n : int) = Buffer.add_string b (string_of_int n)\012\012let dtp_obs_proc_root () =\012  match Sys.getenv_opt \"VUNA_OBS_PROC\" with\012  | Some p when p <> \"\" -> p\012  | _ -> \"/proc\"\012\012let dtp_obs_starts_with (line : string) (prefix : string) =\012  let n = String.length prefix in\012  String.length line >= n && String.sub line 0 n = prefix\012\012let dtp_obs_first_int (line : string) : int option =\012  let n = String.length line in\012  let rec digits i acc =\012    if i >= n then acc\012    else\012      let c = Char.code (String.unsafe_get line i) in\012      if c >= 48 && c <= 57 then digits (i + 1) (acc * 10 + (c - 48))\012      else acc\012  in\012  let rec skip i =\012    if i >= n then None\012    else\012      let c = Char.code (String.unsafe_get line i) in\012      if c >= 48 && c <= 57 then Some (digits i 0)\012      else skip (i + 1)\012  in\012  skip 0\012\012let dtp_obs_rss_peak_seen = ref 0\012\012let dtp_obs_read_status () : (int * int) option =\012  let path = Filename.concat (dtp_obs_proc_root ()) \"self/status\" in\012  try\012    let ic = open_in_bin path in\012    let rss = ref None in\012    let peak = ref None in\012    let rec scan () =\012      match input_line ic with\012      | line ->\012        if !rss = None && dtp_obs_starts_with line \"VmRSS:\" then rss := dtp_obs_first_int line;\012        if !peak = None && dtp_obs_starts_with line \"VmHWM:\" then peak := dtp_obs_first_int line;\012        scan ()\012      | exception End_of_file -> ()\012    in\012    scan ();\012    close_in_noerr ic;\012    (match !rss, !peak with\012     | Some r, Some p ->\012       let r = r * 1024 in\012       let p = p * 1024 in\012       let p = if p < r then r else p in\012       if p > !dtp_obs_rss_peak_seen then dtp_obs_rss_peak_seen := p;\012       Some (r, !dtp_obs_rss_peak_seen)\012     | Some r, None ->\012       let r = r * 1024 in\012       if r > !dtp_obs_rss_peak_seen then dtp_obs_rss_peak_seen := r;\012       Some (r, !dtp_obs_rss_peak_seen)\012     | None, _ -> None)\012  with _ -> None\012\012\012let dtp_obs_sink_path () =\012  match Sys.getenv_opt \"VUNA_OBS_FILE\" with\012  | Some p when p <> \"\" -> p\012  | _ ->\012    let d =\012      match Sys.getenv_opt \"VUNA_OBS_DIR\" with\012      | Some d when d <> \"\" -> d\012      | _ -> Filename.concat (Filename.get_temp_dir_name ()) \"vuna-obs\"\012    in\012    Filename.concat d (\"vuna-\" ^ string_of_int (Unix.getpid ()) ^ \".jsonl\")\012\012let dtp_obs_chan : out_channel option ref = ref None\012let dtp_obs_started = ref false\012let dtp_obs_warned = ref false\012let dtp_obs_count = ref 0\012let dtp_obs_metrics_done = ref false\012let dtp_obs_buf = Buffer.create 8192\012\012let dtp_obs_open () =\012  match !dtp_obs_chan with\012  | Some c -> Some c\012  | None ->\012    let path = dtp_obs_sink_path () in\012    let dir = Filename.dirname path in\012    (try if not (Sys.file_exists dir) then Unix.mkdir dir 0o755 with _ -> ());\012    (match (try Some (open_out_bin path) with _ -> None) with\012     | None ->\012       if not !dtp_obs_warned then begin\012         dtp_obs_warned := true;\012         Printf.eprintf \"vuna: obs: cannot write %s, events dropped\" path;\012         output_char stderr dtp_obs_nl;\012         flush stderr\012       end;\012       None\012     | Some c ->\012       dtp_obs_chan := Some c;\012       Some c)\012\012let dtp_obs_flush () =\012  (match !dtp_obs_chan with\012   | None -> ()\012   | Some c ->\012     if Buffer.length dtp_obs_buf > 0 then Buffer.output_buffer c dtp_obs_buf;\012     Buffer.clear dtp_obs_buf;\012     (try flush c with _ -> ()));\012  dtp_obs_count := 0;\012  0\012\012let dtp_obs_hdr b (ph : string) (name : string) (ts : int) =\012  Buffer.add_char b dtp_obs_lb;\012  dtp_obs_key b \"ph\";\012  dtp_obs_str b ph;\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"ts\";\012  dtp_obs_int b ts;\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"pid\";\012  dtp_obs_int b (Unix.getpid ());\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"tid\";\012  dtp_obs_int b (dtp_obs_tid ());\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"name\";\012  dtp_obs_str b name\012\012let dtp_obs_meta () =\012  let b = Buffer.create 256 in\012  Buffer.add_char b dtp_obs_lb;\012  dtp_obs_key b \"ph\";\012  dtp_obs_str b \"M\";\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"name\";\012  dtp_obs_str b \"vuna.obs.schema\";\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"pid\";\012  dtp_obs_int b (Unix.getpid ());\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"tid\";\012  dtp_obs_int b 0;\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"args\";\012  Buffer.add_char b dtp_obs_lb;\012  dtp_obs_key b \"schema\";\012  dtp_obs_str b \"vuna-obs 1\";\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"level\";\012  dtp_obs_int b (dtp_obs_level 0);\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"exec\";\012  dtp_obs_str b (try Sys.executable_name with _ -> \"\");\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"argv\";\012  Buffer.add_char b dtp_obs_ls;\012  Array.iteri\012    (fun i a ->\012      if i > 0 then Buffer.add_char b dtp_obs_comma;\012      dtp_obs_str b a)\012    Sys.argv;\012  Buffer.add_char b dtp_obs_rs;\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"t0\";\012  dtp_obs_int b (dtp_timeUs ());\012  Buffer.add_char b dtp_obs_rb;\012  Buffer.add_char b dtp_obs_rb;\012  Buffer.add_char b dtp_obs_nl;\012  Buffer.contents b\012\012let dtp_obs_emit (ev : string) =\012  match dtp_obs_open () with\012  | None -> 0\012  | Some _ ->\012    if not !dtp_obs_started then begin\012      dtp_obs_started := true;\012      Buffer.add_string dtp_obs_buf (dtp_obs_meta ())\012    end;\012    Buffer.add_string dtp_obs_buf ev;\012    incr dtp_obs_count;\012    if !dtp_obs_count >= 256 then dtp_obs_flush () else 0\012\012let dtp_obs_shutdown () =\012  ignore (dtp_obs_flush ());\012  (match !dtp_obs_chan with\012   | Some c -> dtp_obs_chan := None; (try close_out c with _ -> ())\012   | None -> ())\012\012let () = at_exit dtp_obs_shutdown\012\012let dtp_obs_span_emit (name : string) (cat : string) (label_opt : string option)\012    (t0 : int) (s0 : Gc.stat) (a0 : float) (ok : bool) =\012  let t1 = dtp_timeUs () in\012  let s1 = Gc.quick_stat () in\012  let b = Buffer.create 192 in\012  dtp_obs_hdr b \"X\" name t0;\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"cat\";\012  dtp_obs_str b cat;\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"dur\";\012  dtp_obs_int b (if t1 - t0 < 0 then 0 else t1 - t0);\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"args\";\012  Buffer.add_char b dtp_obs_lb;\012  (match label_opt with\012   | None -> ()\012   | Some label ->\012     dtp_obs_key b \"def\";\012     dtp_obs_str b label;\012     Buffer.add_char b dtp_obs_comma);\012  dtp_obs_key b \"allocWords\";\012  dtp_obs_int b\012    (int_of_float\012       ((Gc.allocated_bytes () -. a0) /. (float_of_int Sys.word_size /. 8.)));\012  if not ok then begin\012    Buffer.add_char b dtp_obs_comma;\012    dtp_obs_key b \"error\";\012    Buffer.add_string b \"true\"\012  end;\012  Buffer.add_char b dtp_obs_rb;\012  Buffer.add_char b dtp_obs_rb;\012  Buffer.add_char b dtp_obs_nl;\012  ignore (dtp_obs_emit (Buffer.contents b))\012\012let dtp_obs_span (name : string) (cat : string) (f : int -> 'a) : 'a =\012  if not (dtp_obs_on ()) then f 0\012  else begin\012    let t0 = dtp_timeUs () in\012    let s0 = Gc.quick_stat () in\012    let a0 = Gc.allocated_bytes () in\012    let v = try f 0 with e -> dtp_obs_span_emit name cat None t0 s0 a0 false; raise e in\012    dtp_obs_span_emit name cat None t0 s0 a0 true;\012    v\012  end\012\012let dtp_obs_span_lab (name : string) (cat : string) (label : string) (f : int -> 'a) : 'a =\012  if not (dtp_obs_on ()) then f 0\012  else begin\012    let t0 = dtp_timeUs () in\012    let s0 = Gc.quick_stat () in\012    let a0 = Gc.allocated_bytes () in\012    let v = try f 0 with e -> dtp_obs_span_emit name cat (Some label) t0 s0 a0 false; raise e in\012    dtp_obs_span_emit name cat (Some label) t0 s0 a0 true;\012    v\012  end\012\012let dtp_obs_open_spans : (int, string * string * int * Gc.stat * float) Hashtbl.t =\012  Hashtbl.create 64\012\012let dtp_obs_span_seq = ref 0\012\012let dtp_obs_span_begin (name : string) (cat : string) : int =\012  if not (dtp_obs_on ()) then 0\012  else begin\012    incr dtp_obs_span_seq;\012    let id = !dtp_obs_span_seq in\012    Hashtbl.replace dtp_obs_open_spans id\012      (name, cat, dtp_timeUs (), Gc.quick_stat (), Gc.allocated_bytes ());\012    id\012  end\012\012let dtp_obs_span_end (id : int) : int =\012  if id = 0 then 0\012  else match Hashtbl.find_opt dtp_obs_open_spans id with\012    | None -> 0\012    | Some (name, cat, t0, s0, a0) ->\012      Hashtbl.remove dtp_obs_open_spans id;\012      dtp_obs_span_emit name cat None t0 s0 a0 true;\012      0\012\012let dtp_obs_mark_like (ph : string) (name : string) (cat : string) (kv : (Buffer.t -> unit) option) =\012  let b = Buffer.create 160 in\012  dtp_obs_hdr b ph name (dtp_timeUs ());\012  Buffer.add_char b dtp_obs_comma;\012  dtp_obs_key b \"cat\";\012  dtp_obs_str b cat;\012  (match kv with\012   | None -> ()\012   | Some put ->\012     Buffer.add_char b dtp_obs_comma;\012     dtp_obs_key b \"args\";\012     Buffer.add_char b dtp_obs_lb;\012     put b;\012     Buffer.add_char b dtp_obs_rb);\012  Buffer.add_char b dtp_obs_rb;\012  Buffer.add_char b dtp_obs_nl;\012  ignore (dtp_obs_emit (Buffer.contents b));\012  0\012\012let dtp_obs_counter (name : string) (v : int) : int =\012  if not (dtp_obs_on ()) then 0\012  else dtp_obs_mark_like \"C\" name \"vuna.counter\"\012    (Some (fun b -> dtp_obs_key b \"value\"; dtp_obs_int b v))\012\012let dtp_obs_mark (name : string) : int =\012  if not (dtp_obs_on ()) then 0\012  else dtp_obs_mark_like \"i\" name \"vuna.mark\" None\012\012let dtp_obs_emit_mem_metrics () =\012  if not (dtp_obs_on ()) then 0\012  else begin\012    dtp_obs_metrics_done := true;\012    match dtp_obs_read_status () with\012    | Some (rss, peak) ->\012      ignore (dtp_obs_counter \"vuna.counter.mem.rss_bytes\" rss);\012      ignore (dtp_obs_counter \"vuna.counter.mem.peak_rss_bytes\" peak);\012      0\012    | None -> dtp_obs_mark \"vuna.mark.mem.rss.unavailable\"\012  end\012\012let dtp_obs_cap = 8192\012\012(* Reservoir (Algorithm R): keep a uniform sample of the whole run instead of\012   its first 8192 samples. Integer-only and allocation-free, so it is safe in\012   memprof callbacks and signal handlers. Each domain owns its ring and its\012   random state, so concurrent handlers never share mutable state. *)\012\012type dtp_obs_ring = {\012  dtp_ring_slots : Printexc.raw_backtrace option array;\012  mutable dtp_ring_n : int;\012  mutable dtp_ring_seen : int;\012  mutable dtp_ring_rand : int;\012  dtp_ring_domain : int;\012}\012\012let dtp_obs_ring_make (seed : int) (domain : int) =\012  { dtp_ring_slots = Array.make dtp_obs_cap None;\012    dtp_ring_n = 0;\012    dtp_ring_seen = 0;\012    dtp_ring_rand = seed;\012    dtp_ring_domain = domain }\012\012let dtp_obs_rand (r : dtp_obs_ring) =\012  let x = r.dtp_ring_rand in\012  let x = (x lxor (x lsl 13)) land max_int in\012  let x = (x lxor (x lsr 7)) land max_int in\012  let x = (x lxor (x lsl 17)) land max_int in\012  r.dtp_ring_rand <- x;\012  x\012\012let dtp_obs_ring_add (r : dtp_obs_ring) (bt : Printexc.raw_backtrace) =\012  r.dtp_ring_seen <- r.dtp_ring_seen + 1;\012  if r.dtp_ring_n < dtp_obs_cap then begin\012    r.dtp_ring_slots.(r.dtp_ring_n) <- Some bt;\012    r.dtp_ring_n <- r.dtp_ring_n + 1\012  end else begin\012    let j = dtp_obs_rand r mod r.dtp_ring_seen in\012    if j < dtp_obs_cap then r.dtp_ring_slots.(j) <- Some bt\012  end\012\012let dtp_obs_ring_reset (r : dtp_obs_ring) =\012  for i = 0 to r.dtp_ring_n - 1 do r.dtp_ring_slots.(i) <- None done;\012  r.dtp_ring_n <- 0;\012  r.dtp_ring_seen <- 0\012\012type dtp_obs_dom = {\012  dtp_dom_cpu : dtp_obs_ring;\012  dtp_dom_mem : dtp_obs_ring;\012}\012\012type dtp_obs_dom_cell = {\012  dtp_cell_dom : dtp_obs_dom;\012  dtp_cell_next : dtp_obs_dom_cell option;\012}\012\012let dtp_obs_doms : dtp_obs_dom_cell option Atomic.t = Atomic.make None\012\012let dtp_obs_register_dom (d : dtp_obs_dom) =\012  let rec go () =\012    let old = Atomic.get dtp_obs_doms in\012    let cell = { dtp_cell_dom = d; dtp_cell_next = old } in\012    if Atomic.compare_and_set dtp_obs_doms old (Some cell) then () else go ()\012  in\012  go ()\012\012let dtp_obs_self_index () =\012  try Domain.self_index () with _ -> 0\012\012let dtp_obs_new_dom () =\012  let idx = dtp_obs_self_index () in\012  let seed = 0x2545F4914F6CDD1D lxor (idx * 2654435761) in\012  let d =\012    { dtp_dom_cpu = dtp_obs_ring_make seed idx;\012      dtp_dom_mem = dtp_obs_ring_make (seed lxor 0x5DEECE66D) idx }\012  in\012  dtp_obs_register_dom d;\012  d\012\012(* Signal handlers must not touch Domain.DLS: on a freshly spawned domain the\012   lazy DLS initializer can grow the domain-local table from signal context\012   (camlStdlib__Domain.maybe_grow), which is not reentrant and segfaults. Look\012   the ring up by domain index in the registered list instead; a missing ring\012   is created once, then lookups are allocation-free. *)\012let rec dtp_obs_find_dom (idx : int) (cell : dtp_obs_dom_cell option) =\012  match cell with\012  | None -> None\012  | Some c ->\012    if c.dtp_cell_dom.dtp_dom_cpu.dtp_ring_domain = idx then Some c.dtp_cell_dom\012    else dtp_obs_find_dom idx c.dtp_cell_next\012\012let dtp_obs_dom_of_self () =\012  let idx = dtp_obs_self_index () in\012  match dtp_obs_find_dom idx (Atomic.get dtp_obs_doms) with\012  | Some d -> d\012  | None -> dtp_obs_new_dom ()\012\012let dtp_obs_reset_doms () =\012  let rec go cell =\012    match cell with\012    | None -> ()\012    | Some c ->\012      dtp_obs_ring_reset c.dtp_cell_dom.dtp_dom_cpu;\012      dtp_obs_ring_reset c.dtp_cell_dom.dtp_dom_mem;\012      go c.dtp_cell_next\012  in\012  go (Atomic.get dtp_obs_doms)\012\012let dtp_obs_seen (pick : dtp_obs_dom -> dtp_obs_ring) =\012  let rec go cell acc =\012    match cell with\012    | None -> acc\012    | Some c -> go c.dtp_cell_next (acc + (pick c.dtp_cell_dom).dtp_ring_seen)\012  in\012  go (Atomic.get dtp_obs_doms) 0\012\012let dtp_obs_cpu_on : bool Atomic.t = Atomic.make false\012\012let dtp_obs_cpu_tick (_ : int) =\012  if Atomic.get dtp_obs_cpu_on then begin\012    let d = dtp_obs_dom_of_self () in\012    dtp_obs_ring_add d.dtp_dom_cpu (Printexc.get_callstack 32)\012  end\012\012let dtp_obs_frames b (bt : Printexc.raw_backtrace) =\012  let slots = match Printexc.backtrace_slots bt with None -> [||] | Some s -> s in\012  Buffer.add_char b dtp_obs_ls;\012  let first = ref true in\012  Array.iter\012    (fun slot ->\012      let nm = match Printexc.Slot.name slot with Some n -> n | None -> \"\" in\012      let loc =\012        match Printexc.Slot.location slot with\012        | Some l -> Printf.sprintf \"%s:%d\" l.filename l.line_number\012        | None -> \"\"\012      in\012      if !first then first := false else Buffer.add_char b dtp_obs_comma;\012      dtp_obs_str b (if loc = \"\" then nm else nm ^ \"@\" ^ loc))\012    slots;\012  Buffer.add_char b dtp_obs_rs\012\012let dtp_obs_mem_run : Gc.Memprof.t option ref = ref None\012\012let dtp_obs_mem_add (bt : Printexc.raw_backtrace) =\012  let d = dtp_obs_dom_of_self () in\012  dtp_obs_ring_add d.dtp_dom_mem bt\012\012let dtp_obs_tracker : (unit, unit) Gc.Memprof.tracker =\012  { alloc_minor =\012      (fun (i : Gc.Memprof.allocation) -> dtp_obs_mem_add i.callstack; (None : unit option));\012    alloc_major =\012      (fun (i : Gc.Memprof.allocation) -> dtp_obs_mem_add i.callstack; (None : unit option));\012    promote = (fun () -> None);\012    dealloc_minor = (fun () -> ());\012    dealloc_major = (fun () -> ()) }\012\012let dtp_obs_emit_ring (name : string) (ring : dtp_obs_ring) =\012  for i = 0 to ring.dtp_ring_n - 1 do\012    match ring.dtp_ring_slots.(i) with\012    | None -> ()\012    | Some bt ->\012      let b = Buffer.create 256 in\012      dtp_obs_hdr b \"i\" name (dtp_timeUs ());\012      Buffer.add_char b dtp_obs_comma;\012      dtp_obs_key b \"cat\";\012      dtp_obs_str b \"vuna.sample\";\012      Buffer.add_char b dtp_obs_comma;\012      dtp_obs_key b \"args\";\012      Buffer.add_char b dtp_obs_lb;\012      dtp_obs_key b \"stack\";\012      dtp_obs_frames b bt;\012      Buffer.add_char b dtp_obs_comma;\012      dtp_obs_key b \"domain\";\012      dtp_obs_int b ring.dtp_ring_domain;\012      Buffer.add_char b dtp_obs_rb;\012      Buffer.add_char b dtp_obs_rb;\012      Buffer.add_char b dtp_obs_nl;\012      ignore (dtp_obs_emit (Buffer.contents b))\012  done\012\012let dtp_obs_emit_samples (name : string) (pick : dtp_obs_dom -> dtp_obs_ring) =\012  let rec go cell =\012    match cell with\012    | None -> ()\012    | Some c -> dtp_obs_emit_ring name (pick c.dtp_cell_dom); go c.dtp_cell_next\012  in\012  go (Atomic.get dtp_obs_doms)\012\012let dtp_obs_sample_start (mode : string) (interval_us : int) : int =\012  if not (dtp_obs_on ()) then 0\012  else begin\012    ignore (dtp_obs_dom_of_self ());\012    dtp_obs_reset_doms ();\012    dtp_obs_metrics_done := false;\012    (* `mode` \344\270\272\347\251\272\344\270\262\346\227\266\346\214\211 `VUNA_OBS_SAMPLE`\357\274\210env\357\274\211\345\217\226\347\274\272\347\234\201\357\274\210`cpu`\357\274\211\357\274\233\350\277\231\346\240\267 `vuna dev obs run\012       --sample both` \347\232\204 env \346\263\250\345\205\245\350\203\275\347\224\237\346\225\210\357\274\214\350\200\214\345\272\223\345\261\202\350\260\203\347\224\250\346\200\273\346\230\257\346\230\276\345\274\217\347\273\231 mode\343\200\202 *)\012    let mode2 =\012      if mode <> \"\" then mode\012      else match Sys.getenv_opt \"VUNA_OBS_SAMPLE\" with\012        | Some m when m <> \"\" -> m\012        | _ -> \"cpu\"\012    in\012    let iv2 =\012      if interval_us > 0 then interval_us\012      else\012        match int_of_string_opt (match Sys.getenv_opt \"VUNA_OBS_INTERVAL\" with Some v -> v | None -> \"\") with\012        | Some v when v > 0 -> v\012        | _ -> 1000\012    in\012    let want_cpu = mode2 = \"cpu\" || mode2 = \"both\" in\012    let want_mem = mode2 = \"mem\" || mode2 = \"both\" in\012    (if want_cpu then\012       try\012         Sys.set_signal Sys.sigprof (Sys.Signal_handle dtp_obs_cpu_tick);\012         ignore\012           (Unix.setitimer Unix.ITIMER_PROF\012              { Unix.it_interval = float_of_int iv2 /. 1000000.0;\012                it_value = float_of_int iv2 /. 1000000.0 });\012         Atomic.set dtp_obs_cpu_on true\012       with _ -> Atomic.set dtp_obs_cpu_on false);\012    (if want_mem then\012       try\012         dtp_obs_mem_run :=\012           Some (Gc.Memprof.start ~sampling_rate:1e-4 ~callstack_size:16 dtp_obs_tracker)\012       with _ -> ());\012    0\012  end\012\012let dtp_obs_sample_stop (_ : int) : int =\012  if not (dtp_obs_on ()) then 0\012  else begin\012    Atomic.set dtp_obs_cpu_on false;\012    (try\012       ignore (Unix.setitimer Unix.ITIMER_PROF { Unix.it_interval = 0.0; it_value = 0.0 })\012     with _ -> ());\012    (try (match !dtp_obs_mem_run with Some _ -> Gc.Memprof.stop () | None -> ()) with _ -> ());\012    dtp_obs_mem_run := None;\012    let cpu_seen = dtp_obs_seen (fun d -> d.dtp_dom_cpu) in\012    let mem_seen = dtp_obs_seen (fun d -> d.dtp_dom_mem) in\012    dtp_obs_emit_samples \"vuna.sample.cpu\" (fun d -> d.dtp_dom_cpu);\012    dtp_obs_emit_samples \"vuna.sample.mem\" (fun d -> d.dtp_dom_mem);\012    ignore (dtp_obs_counter \"vuna.counter.sample.cpu\" cpu_seen);\012    ignore (dtp_obs_counter \"vuna.counter.sample.mem\" mem_seen);\012    ignore (dtp_obs_emit_mem_metrics ());\012    dtp_obs_flush ()\012  end\012\012let dtp_obs_final_metrics () =\012  if dtp_obs_on () && !dtp_obs_started && not !dtp_obs_metrics_done then\012    ignore (dtp_obs_emit_mem_metrics ())\012\012let () = at_exit dtp_obs_final_metrics\012"
@@ -5437,7 +5437,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows_lam426:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rsi
   mov qword ptr [rbp-24], rdx
-  mov rax, [rip + rt_caf_Ord_e1b91898e9633cdf_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rax, [rip + rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_String]
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-40], rax
@@ -5448,7 +5448,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows_lam426:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Core_x46__x60__x61_
+  jmp vuna_Core_x46__x60__x61_
   mov rsp, rbp
   pop rbp
   ret
@@ -7095,7 +7095,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParams:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L519:
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -7287,7 +7287,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genLamParamsUnannotated:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hasCatchAll
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hasCatchAll:
   push rbp
@@ -7830,7 +7830,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genRtLocTerm:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIr
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIr:
   push rbp
@@ -7959,7 +7959,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAppNode_lam561:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -7999,7 +7999,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAppNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault_lam565
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault_lam565:
   push rbp
@@ -8132,7 +8132,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault_lam564:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8172,7 +8172,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genCaseDefault:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam569
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam569:
   push rbp
@@ -8463,7 +8463,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam595:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L598:
   call rt_trap_impossible
   .L599:
@@ -8582,7 +8582,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam600:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L603:
   call rt_trap_impossible
   .L604:
@@ -8751,7 +8751,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam607:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -8910,7 +8910,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam619:
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov qword ptr [rbp-80], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  call vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   jmp .L621
   .L620:
   mov rdi, [rbp-24]
@@ -8956,7 +8956,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam619:
   mov qword ptr [rbp-112], 0
   mov rsi, rax
   mov qword ptr [rbp-128], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  call vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L621:
   mov rsp, rbp
   pop rbp
@@ -9094,7 +9094,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam628:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9150,7 +9150,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam627:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9300,7 +9300,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam640:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9415,7 +9415,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam646:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9641,7 +9641,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam651:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L658:
   jmp .L656
   .L655:
@@ -9703,7 +9703,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam650:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -9992,7 +9992,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam684:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -10288,7 +10288,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode_lam703:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L704:
   cmp qword ptr [rbp-72], 1
   jne .L706
@@ -10450,7 +10450,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L567:
   cmp qword ptr [rbp-40], 19
   jne .L570
@@ -10472,7 +10472,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L570:
   cmp qword ptr [rbp-40], 6
   jne .L573
@@ -10614,14 +10614,14 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L591:
   lea rax, [rip + .Llit_175]
   mov qword ptr [rbp-416], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L592:
   jmp .L590
   .L589:
@@ -10630,7 +10630,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L590:
   jmp .L588
   .L587:
@@ -10639,7 +10639,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L588:
   jmp .L586
   .L585:
@@ -10648,7 +10648,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L586:
   jmp .L584
   .L583:
@@ -10657,7 +10657,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L584:
   jmp .L582
   .L581:
@@ -10666,7 +10666,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L582:
   jmp .L580
   .L579:
@@ -10675,7 +10675,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L580:
   jmp .L578
   .L577:
@@ -10704,7 +10704,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L578:
   jmp .L576
   .L575:
@@ -10733,7 +10733,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L576:
   jmp .L574
   .L573:
@@ -10794,7 +10794,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L605:
   cmp qword ptr [rbp-40], 17
   jne .L609
@@ -10877,21 +10877,21 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L617:
   lea rax, [rip + .Llit_181]
   mov qword ptr [rbp-728], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L615:
   lea rax, [rip + .Llit_181]
   mov qword ptr [rbp-736], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L616:
   jmp .L614
   .L613:
@@ -10969,7 +10969,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L625:
   cmp qword ptr [rbp-40], 14
   jne .L630
@@ -11071,7 +11071,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L636:
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
@@ -11156,7 +11156,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L644:
   cmp qword ptr [rbp-40], 12
   jne .L648
@@ -11204,7 +11204,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L648:
   cmp qword ptr [rbp-40], 11
   jne .L659
@@ -11457,7 +11457,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L667:
   cmp qword ptr [rbp-40], 5
   jne .L674
@@ -11510,7 +11510,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L676:
   cmp qword ptr [rbp-1376], 0
   jne .L678
@@ -11692,7 +11692,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L682:
   cmp qword ptr [rbp-40], 3
   jne .L686
@@ -11742,7 +11742,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L686:
   cmp qword ptr [rbp-40], 2
   jne .L689
@@ -11805,21 +11805,21 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L697:
   lea rax, [rip + .Llit_185]
   mov qword ptr [rbp-1800], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L695:
   lea rax, [rip + .Llit_185]
   mov qword ptr [rbp-1808], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L696:
   jmp .L694
   .L693:
@@ -11879,7 +11879,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L700:
   mov rax, [rbp-1848]
   mov qword ptr [rbp-1848], 0
@@ -11917,7 +11917,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrNode:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L694:
   jmp .L690
   .L689:
@@ -12169,7 +12169,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrArgs_lam715:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -12223,7 +12223,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genIrArgs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L713:
   cmp qword ptr [rbp-40], 0
   jne .L717
@@ -12441,7 +12441,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields_lam722:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -12512,7 +12512,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genAssignedFields:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L720:
   cmp qword ptr [rbp-48], 0
   jne .L724
@@ -12666,7 +12666,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArms_lam729:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -12720,7 +12720,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArms:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L727:
   cmp qword ptr [rbp-40], 0
   jne .L731
@@ -13195,7 +13195,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genArm:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam750
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam750:
   push rbp
@@ -13519,7 +13519,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam749:
   mov qword ptr [rbp-136], 0
   mov rsi, rax
   mov qword ptr [rbp-152], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  call vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -13623,7 +13623,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches_lam748:
   mov qword ptr [rbp-136], 0
   mov rsi, rax
   mov qword ptr [rbp-152], 0
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  call vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -13740,7 +13740,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatBranches:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam771
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam771:
   push rbp
@@ -13984,7 +13984,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam770:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L780:
   call rt_trap_impossible
   .L781:
@@ -13996,7 +13996,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt_lam770:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L777:
   jmp .L775
   .L774:
@@ -14068,7 +14068,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genNatAlt:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L768:
   cmp qword ptr [rbp-48], 0
   jne .L782
@@ -14334,7 +14334,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_lineDirectiveOf:
   lea rax, [rip + .Llit_196]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-48]
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Loc_x46_spanStartLine
+  call vuna_Vunac_x46_Base_x46_Loc_x46_spanStartLine
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   call rt_str_from_int
@@ -14513,12 +14513,12 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef:
   mov rdx, [rbp-120]
   mov rcx, [rbp-128]
   mov r8, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_diagNoLoc
+  call vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-72]
   mov rsi, [rbp-80]
   mov rdx, rax
-  call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_withContext
+  call vuna_Vunac_x46_Base_x46_Diagnostic_x46_withContext
   mov qword ptr [rbp-152], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -14557,7 +14557,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genDef:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L817:
   call rt_trap_impossible
   .L818:
@@ -14781,7 +14781,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs_lam827:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -14842,7 +14842,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroupDefs:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L825:
   cmp qword ptr [rbp-40], 0
   jne .L829
@@ -15367,7 +15367,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroup:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam860:
   push rbp
@@ -15479,7 +15479,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups_lam859:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   mov rsp, rbp
   pop rbp
   ret
@@ -15533,7 +15533,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genGroups:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
   .L857:
   cmp qword ptr [rbp-40], 0
   jne .L861
@@ -15771,7 +15771,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam872:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
   .L875:
   cmp qword ptr [rbp-72], 1
   jne .L877
@@ -15975,5 +15975,5 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vuna_x46_Compiler_x46_Base_x46_Check_x46_bind
+  jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .section .note.GNU-stack,"",@progbits

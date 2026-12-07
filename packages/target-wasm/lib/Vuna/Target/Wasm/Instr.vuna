@@ -1,5 +1,6 @@
 module Vuna.Target.Wasm.Instr where
 
+import Base
 -- Vuna.Target.Wasm.Instr：WAT 指令 ADT。
 --
 -- 只服务 WAT 文本渲染（`Wasm.Render`）：每个构造子对应一条 WAT 指令，操作数是

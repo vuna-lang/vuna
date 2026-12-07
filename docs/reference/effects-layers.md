@@ -19,13 +19,13 @@
 - `Base.Effect.ScopedError`：`ExnOp.Try` 携带一个 `Eff` 子计算；`handleExn` 的 op handler 用
   `runEff (runExn sub)` 在**嵌套 handler** 下运行子计算，外层运行时 handler 继续处理
   子计算里的其它效应；`catchExn` 在 `tryWith` 上组合。
-- **两个信任入口**：`Vuna.Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内
+- **两个信任入口**：`Core.runEff : {r : Row} -> Eff r a -> a`（任意行，供库内
   handler / `bracket` 等实现使用）与 `Base.Effect.Host.runHost : Eff [HostOp] a -> a`（实现就是
   `runEff`，只接受宿主行）。除此之外，消解效应行的唯一路径是普通标签 + handler；普通用户用
   `runPure`——只接受纯动作（`Eff []`，入口处未处理效应是类型错误）。`Eff []` 的纯度前提是
   求值不观察也不改变外部世界（发散与不变式破坏不计）。`checks.eff-boundary` 禁止 `runEff` /
   `runHost` / `hostSync` 与宿主原语出现在 base 之外的 lib 代码位置。
-- 宿主交互只能出现在 `HostOp` 行里（`HostOp` 标记在 `Vuna.Core`，关闭器在 `Base.Effect.Host`）：宿主原语类型固定为
+- 宿主交互只能出现在 `HostOp` 行里（`HostOp` 标记在 `Core`，关闭器在 `Base.Effect.Host`）：宿主原语类型固定为
   `Eff [HostOp] a`，关闭器是 `runHost`（裸值，给直连 opH）与 `hostSync`（放回任意行，
   给带 typed-error 的收口族）。`rowRem` 不对 `HostOp` 归约，源码层没有第二条删除路径。
 - 夹具 `dt_base/23_eff_scoped`（107：子计算里的 Reader 由外层 handler 处理）；

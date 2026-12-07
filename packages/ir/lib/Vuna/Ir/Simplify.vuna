@@ -1,5 +1,6 @@
 module Vuna.Ir.Simplify where
 
+import Base
 -- Vuna.Ir.Simplify：擦除后 IR 的局部化简（目标中立、每单元一遍）。
 --
 -- 只做「构造完立刻拆开」看得见的项重写，不改变任何类型的运行时表示：
