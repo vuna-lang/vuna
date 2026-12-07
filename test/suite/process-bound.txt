@@ -23,8 +23,7 @@
 105f3a_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	native
 105f3b_native_artifacts.steps	build,compile,run	artifact-exec;build-link;cli-text	native
 106_wasm_backend.steps	build,compile,run	artifact-exec;build-link;cli-text	wasm-runtime
-107_observability.steps	build,compile,obs	artifact-exec;build-link;cli-render;cli-text;obs-transport
-108_obs_cdp.steps	(indirect)	cli-text
+107_observability.steps	build,compile,obs	artifact-exec;build-link;cli-text;obs-transport
 111_host_error.steps	run	artifact-exec;build-link;cli-text
 112_stdin_eof.steps	run	artifact-exec;stdin-eof
 113_effect_target.steps	repl	repl-session;cli-text;artifact-exec	repl
@@ -41,7 +40,7 @@
 34b_ffi.steps	build	artifact-exec;build-link;cli-text
 34c_dt_pkg.steps	check,compile,help	artifact-exec;cli-text;tooling-output
 34d_build_split.steps	build,compile,fmt	artifact-exec;build-link;cli-text;fmt-text
-35_goal_lsp.steps	check,fmt,goal,lint	cli-text;fmt-text;goal-session	lsp
+35_goal_lsp.steps	check,fmt,lint	cli-text;fmt-text	lsp
 36_gen_errors.steps	gen-errors	tooling-output
 39_lint_cli.steps	lint	cli-text;tooling-output
 39_context.steps	build,check,compile,help	build-link;cli-text;tooling-output
@@ -79,7 +78,6 @@
 54b_repl_v2_gaps.steps	(indirect)	repl-session	repl
 54c_repl_browse_deps.steps	(indirect)	repl-session	repl
 55_net.steps	build	build-link;cli-text	net
-56_repl_server.steps	(indirect)	cli-contract	repl
 59_clean.steps	check,clean	pkg-store;cli-text	pkg-manager
 62_effect_labels.steps	build	build-link;cli-text
 63_debug_release.steps	check	cli-text
