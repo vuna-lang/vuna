@@ -316,6 +316,10 @@ imports、`msSource`、`msIfaceHash`、`msDepHashes`、`msDefLocs`。
    会报 `unknown field`（如 `c.commentKind`）。
 6. **接口哈希链必须闭合**：`msIfaceHash` 覆盖导出面 + 导出定义体（不含 span / 源路径）；
    `msDepHashes` 记录直接 import 的接口哈希，读侧逐项比对（包内模块也参与）。
+7. **全量与摘要路径精化同一模块集**：两条路径都只保留入口 import 闭包（`filterProjectToImports`）。
+   装载器为名字解析注入的内建模块（及其 import 闭包）不一定被入口引用，不裁剪就会让全量
+   冷路径把未引用模块也精化进 codegen，与摘要路径的产物不一致（`VUNA_IFACE_AUDIT=1` 的
+   `subject=compile` 对拍即此口径）。
 
 ### 已知边界
 
