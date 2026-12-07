@@ -2421,7 +2421,7 @@ implicitImportNames st =
     OkC (SourceFile _ imports _ _ _ _ _ _) =>
       do
         verdict <-
-          implicitPrelude (contextRoots st.stateCtx) (contextPackageName st.stateCtx) "" imports
+          implicitImports (contextRoots st.stateCtx) (contextPackageName st.stateCtx) "" imports
         pure (
             case verdict of
               ErrC _ => []

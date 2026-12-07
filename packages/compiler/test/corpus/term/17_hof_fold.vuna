@@ -1,6 +1,6 @@
 -- foldr / foldl 的两参 lambda：只有元素参数是容器的真子项，累加器不带尺寸；
 -- 兼容 `\a, b =>` 与 `\a => \b =>` 两种写法。
-import Prelude
+import Base
 
 data Tree : Type where
   Leaf : Tree

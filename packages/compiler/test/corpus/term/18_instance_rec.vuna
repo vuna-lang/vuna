@@ -1,5 +1,5 @@
 -- 实例方法体参与终止性分析：结构递归的方法与同一类型的派生实例都必须通过。
-import Prelude
+import Base
 
 data Nat : Type where
   Zero : Nat

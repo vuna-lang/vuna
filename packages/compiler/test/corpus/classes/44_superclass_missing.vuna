@@ -1,5 +1,5 @@
 -- 负例：`instance B T` 没有可用的父类实例 `A T` ⇒ TC_SuperclassNotSatisfied。
-import Prelude
+import Base
 
 class A a where
   a : a -> Int

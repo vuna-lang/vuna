@@ -17,7 +17,7 @@ export record ClosurePkg(..) where
   peDir : String
   peKey : String
   peEnv : String
-  peImplicitPrelude : Bool
+  peImplicitImports : Bool
 
 -- | 一个模块在闭包里的全部输入：包身份 / 模块名 / 源码路径 / 内容地址与 63-bit 键 /
 -- header import 边 / 接口地址。

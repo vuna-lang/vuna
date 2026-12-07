@@ -3,7 +3,7 @@
 -- `f a` / `f (a -> b)` 的类型关系，见 Base.Class.Applicative 头注释）。本夹具验证两者
 -- 在自定义实例上语义一致：`ap (pure (\x => x + 1)) (Opt 2)` 与
 -- `liftA2 (\a, b => a + b) (Opt 1) (Opt 2)` 都是 `Opt 3`。
-import Prelude
+import Base
 
 data Opt a : Type where
   Opt : a -> Opt a

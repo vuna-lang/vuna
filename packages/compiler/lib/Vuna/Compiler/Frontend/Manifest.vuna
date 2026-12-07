@@ -73,7 +73,7 @@ export record Manifest(..) where
   manifestIsWorkspace : Bool
   manifestExports : Maybe (List String)
   -- | 本包模块是否自动注入依赖包的 `Prelude`（缺省为 `True`）；显式 import 不受影响。
-  manifestImplicitPrelude : Bool
+  manifestImplicitImports : Bool
   manifestDependencies : List Dependency
   -- | `[app-dependencies]`：只在 `app/`（入口）上下文加载；不参与 lib build，也不传递给依赖方。
   manifestAppDependencies : List Dependency
@@ -264,9 +264,9 @@ orEmptyList Nothing = []
 orEmptyList (Just xs) = xs
 
 -- | `[package] implicit-prelude` 缺省为 `True`。
-preludeEnabled : Maybe Bool -> Bool
-preludeEnabled Nothing = True
-preludeEnabled (Just b) = b
+implicitEnabled : Maybe Bool -> Bool
+implicitEnabled Nothing = True
+implicitEnabled (Just b) = b
 
 -- ---------------------------------------------------------------- 层约束
 -- `[layers]` 的键是层名（模块前缀），值是字符串数组（该层允许直接依赖的层）。
@@ -673,7 +673,7 @@ buildManifest path entries =
     _ <- checkEntries path entries
     layers <- collectLayers path entries []
     name <- stringField path ["package"] "name" entries
-    preludeField <- boolField path ["package"] "implicit-prelude" entries
+    implicitField <- boolField path ["package"] "implicit-prelude" entries
     members <- stringListField path ["workspace"] "members" entries
     _ <- validateRootShape path entries name (orEmptyList members)
     exports <- stringListField path ["export"] "modules" entries
@@ -690,7 +690,7 @@ buildManifest path entries =
     _ <- validateDiagMax path diagMax
     _ <- validateDiagLang path diagLang
     pure
-      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports (preludeEnabled preludeField) deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
+      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports (implicitEnabled implicitField) deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =

@@ -1,6 +1,6 @@
 -- N>=1 参数 class：Convert a b 的字典是 `Dict_Convert a b`，两个类参数各自从方法签名
 -- 推断 kind；Lift f a 覆盖「一个高阶参数 + 一个 Type 参数」的混合 kind。
-import Prelude
+import Base
 
 class Convert a b where
   convert : a -> b

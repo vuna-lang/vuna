@@ -1,5 +1,5 @@
 -- 只支持派生 Show / Eq / Ord / Hashable / FromString / FromInt / FromFloat；其它名字报可解释错误。
-import Prelude
+import Base
 
 data Color : Type where
   Red : Color

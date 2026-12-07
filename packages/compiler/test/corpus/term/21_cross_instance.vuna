@@ -1,6 +1,6 @@
 -- 实例方法调用**另一个类**的同名方法不是自递归（D124 的另一半）：
 -- 分析按字典值把实例方法分组，`RunA` 的实例体调用 `RunB` 的字典，两者不同组。
-import Prelude
+import Base
 
 class RunA a where
   runA : a -> Int

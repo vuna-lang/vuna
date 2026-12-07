@@ -12,7 +12,7 @@ import Test.Expect
 --   1. 树里的宏调用表按源码顺序给出名字 / 实参个数，空格分隔的 `!` 不是宏；
 --   2. 每个调用的合成 id 与展开节点实际使用的 id 一致；
 --   3. `log!` 的展开根与内层 `mark!` 的展开根都是合成身份、span 等于各自调用点。
-import Prelude
+import Base
 import Base.Data.List as List
 import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Ast

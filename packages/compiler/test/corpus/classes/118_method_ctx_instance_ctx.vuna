@@ -1,6 +1,6 @@
 -- 方法级字典与实例 ctx 字典共存：两者是不同的运行时字典（Show Int / Show Bool），
 -- 方法体里各自解析到正确的 binder。
-import Prelude
+import Base
 
 class Render f where
   renderAll : Show a => f a -> String

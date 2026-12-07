@@ -9,7 +9,7 @@ import Test.Expect
 --
 -- 这是 D18「parser 发射无损树」的第一条等价证据：树的区间来自 parser 的递归点
 -- （`NodeEvent`），而不是从缩进或括号反推；AST 与 canonical 编码在这一步不变。
-import Prelude
+import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Compiler.Base.Check

@@ -1,6 +1,6 @@
 -- 嵌套局部签名的字典 binder 不能重名：内层 `Show b` 与外层 `Show a` 在同一个
 -- OCaml 函数里各是一个参数，重名会让外层引用被内层遮蔽（codegen 按 binder 名打印）。
-import Prelude
+import Base
 
 nested : String
 nested = go 1

@@ -5,7 +5,7 @@
 --
 -- 依赖两项：同 class 多实例能正确解析（`Show Int` 与 `Show Color` 共存）、
 -- `==` 对非内建类型走 `Eq` 实例。
-import Prelude
+import Base
 
 data Color : Type where
   Red : Color

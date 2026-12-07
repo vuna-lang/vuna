@@ -3,7 +3,7 @@
 --   * `Peek a`（a 是刚性 tele 变量、Peek 族全具体）解不动时必须由 ctx 里的字典
 --     命中，不能因「别的族有 blanket」或「本族全具体」就被提前判成缺实例；
 --   * `Show`（有 blanket）上的刚性目标仍能解出 blanket 字典（跨族 ctx 求解）。
-import Prelude
+import Base
 
 class Peek a where
   peek : a -> String

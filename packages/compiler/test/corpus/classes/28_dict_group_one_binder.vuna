@@ -3,7 +3,7 @@
 -- 不同类的两个字典（如 `Eq a` + `Show a`）各插一只 binder，见 `32_multi_dict_binders`；
 -- 本夹具只钉同类去重的形态：定义收尾只提升一次，
 -- 调用点按具体类型一次性补字典。
-import Prelude
+import Base
 
 eqTwice : a -> a -> Bool
 eqTwice x y = (x == y) && (x == y)

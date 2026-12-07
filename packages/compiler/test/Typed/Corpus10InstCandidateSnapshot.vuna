@@ -15,7 +15,7 @@ import Test.Expect
 --      决定谁胜出（共享解表时第一个候选就把目标元变量解掉，后面的候选全部失配）。
 --
 -- 只做纯断言（精化样例源码 → 直接调 `searchInstanceIn`），不编译不运行样例。
-import Prelude
+import Base
 import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Base.ErrorCatalog
 import Vuna.Compiler.Core.Eval
