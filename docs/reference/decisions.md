@@ -27,4 +27,5 @@
 | DEC-entry-module | 包入口 `app/Main.vuna` 是普通模块 `Main`：写接口、参与 `[layers]`、可被同包 app/test import；`main` 是私有程序入口绑定，永不出现在导出面，只有入口钩子执行它。匿名入口（ad-hoc / REPL）仍没有模块名、不写接口 | [packages.md](packages.md)、[language.md](language.md) |
 | DEC-test-form | 包内测试的唯一形态是 typed：`<pkg>/test/Typed/<Name>.vuna` 导出 `cases : List Test.Case.Case`；顶层 `test/*.vuna` 的 `main` 入口已删除，不做兼容 | [testing.md](testing.md) §1 |
 | DEC-test-target | 包内测试固定跑 OCaml，不给 `vuna test` 加 `--target`；跨后端覆盖由 suite 的 `matrix` 承担 | [testing.md](testing.md) §3 |
+| DEC-builtin-artifact | 内建 `Core` 以**精化产物**（`ModuleState` 规范编码 + 源摘要 + docstring）随编译器分发，不再内嵌源码；产物不是缓存（没有运行时 fallback，坏了就是编译器坏了），身份 = codec 版本 + 源摘要，同步由 `checks.vuna-builtin-artifact` 与 `stage1 == stage2` 守 | [cache.md](cache.md)、[compiler.md](compiler.md) |
 | DEC-closed-linear | 线性值是**封闭子集**：线性性按类型结构传播；非线性类型构造子不允许线性实参（`List Token` / `Eff r Token` 是类型错误），非线性族不允许 rig-1 字段；不做 multiplicity 多态（触发条件见 gh#97） | [qtt.md](qtt.md) §5 / §9 |

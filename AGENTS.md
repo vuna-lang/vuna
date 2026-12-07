@@ -186,7 +186,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 （二进制 `vuna-web`，复用 `vuna-web-cli` 的实现，提供 `vuna web …`）；`packages/dev/` = 开发/维护插件
 （二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/core/` =
 语言内建层 `core`（源码 `lib/Core.vuna`，构建期生成编译器内嵌的
-`Vunac.CoreSource`；**进 seed**）；`packages/base/` =
+`Vunac.Builtin.CoreState`（精化产物）；**进 seed**）；`packages/base/` =
 标准库 `vuna-base`（`Base.*`，**进 seed**；跨包可见全部 `Base.*` 模块，
 门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)`
 是推荐入口，需要时显式 `import Base`）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，

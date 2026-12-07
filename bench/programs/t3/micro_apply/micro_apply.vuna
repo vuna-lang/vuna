@@ -1,4 +1,5 @@
 import Base
+
 -- 饱和闭包调用：函数作为值传入循环，每次迭代一次直接应用。
 -- 手写 OCaml 对照见 micro_apply.ml（同算法）。
 f : Int -> Int

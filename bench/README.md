@@ -7,7 +7,7 @@
 | `bench/bootstrap.sh` | 编译器**构建/编译**墙钟、OCaml 文本尺寸、codegen 计数 | `nix run .#vuna-bench` |
 | `bench/run.sh` | **生成程序运行时**（vuna 产物 vs 手写 OCaml）；target = ocaml / native / wasm / both / all；另记每个后端的产物文件数/二进制大小/构建耗时 | `nix run .#vuna-perf` |
 | `bench/artifact.sh` | **三端产物基线**：`.ml` / `.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix run .#vuna-artifacts` |
-| `bench/compiler.sh` | **工具链命令**墙钟（check/build/map/fmt，冷/热） | `sh bench/compiler.sh` |
+| `bench/compiler.sh` | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热） | `sh bench/compiler.sh` |
 | `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`） | `sh bench/native.sh`（需 `result-native`） |
 | `bench/native-selfhost.sh` | native 与 OCaml 编译器**逐成员**冷/热 check、比值与 native GC 形状；`--selfhost` 另记整仓 selfhost 总墙钟 | `sh bench/native-selfhost.sh`（需 `result-native` + `result-compiler`） |
 

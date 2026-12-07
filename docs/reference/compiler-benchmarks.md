@@ -22,6 +22,7 @@ arch / nproc / 编译器版本不一致时只报告 delta，不计 WARN。
 | benchmark | 当前 ms |
 | --- | --- |
 | check-all | 17073 |
+| check-file | 24 |
 | check-compiler | 4585 |
 | check-warm | 7480 |
 | build-all | 112632 |

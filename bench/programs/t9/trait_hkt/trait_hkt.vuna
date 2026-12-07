@@ -1,4 +1,5 @@
 import Base
+
 -- 高阶 kind 管线：同一份 `Monad m =>` 泛型函数（fmap / liftA2 / bind / pure，父类
 -- Applicative / Functor）在 Maybe 与 List 上各跑 N 轮，最后把两条管线的累加值相加。
 maybeVal : Maybe Int -> Int
