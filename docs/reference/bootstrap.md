@@ -59,7 +59,9 @@ Nix 侧的对应关系：`packages.vuna-ocaml-seed`、`packages.vuna-ocaml-compi
 种子**必须**与当前源码保持一致：**任何改动 seed 闭包的 PR 都要在同一 PR 内轮换两个种子**
 （`seed-ocaml/` 与 `seed-native/`），不把 rotation 推到后续 PR。seed 闭包指
 `packages/compiler/`、`packages/base/`、`packages/compiler-base/`、`packages/ir/`、
-`packages/target-ocaml/` 的源码。只改工具链（`packages/cli/`、`packages/toolkit/`、
+`packages/target-ocaml/` 的源码；`seed-native/` 还包含 `packages/target-native/` 的运行时。
+改动只有 target-native 时仍需跑两个 rotation，但 `seed-ocaml/` 的结果应与当前提交一致
+（无 diff，作为确认）。只改工具链（`packages/cli/`、`packages/toolkit/`、
 `packages/{fmt,lint,lsp,repl,dev,test}/` 等）、文档或测试夹具时不轮换。
 
 `seed-selfhost` 的滞后报告仍只报告不失败（它守的是 `stage1 == stage2` 与「旧 seed 能编译当前
