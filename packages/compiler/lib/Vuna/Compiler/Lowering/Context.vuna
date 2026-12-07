@@ -21,7 +21,6 @@ import Vuna.Compiler.Lowering.ErasedView
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
-import Vuna.Compiler.Lowering.Checks
 import Base.Effect.CoreApi as EffTypes
 
 -- ---------------------------------------------------------------
