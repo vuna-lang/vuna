@@ -313,8 +313,8 @@ tier = "fast"
 groups = ["pr", "deep"]
 needs = ["vuna", "exec-path"]
 
-[checks.vuna-core-source]
-script = "core-source.sh"
+[checks.vuna-builtin-artifact]
+script = "builtin-artifact.sh"
 tier = "fast"
 groups = ["pr", "deep"]
 needs = []

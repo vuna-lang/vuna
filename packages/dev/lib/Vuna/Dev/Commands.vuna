@@ -63,6 +63,13 @@ devCommands =
       "vuna-dev obs convert --to cpuprofile|speedscope|folded|jsonl [--out PATH] TRACE"
       [valueFlag "to" "cpuprofile|speedscope|folded|jsonl" "目标格式", valueFlag "out" "PATH" "输出路径"]
       [],
+    topCmd
+      ["builtin-artifact"]
+      GDev
+      "生成 Core 的内嵌精化产物（Vuna 模块）"
+      "vuna-dev builtin-artifact --pkg DIR --out FILE"
+      [valueFlag "pkg" "DIR" "包含 Core 的包目录", valueFlag "out" "FILE" "输出模块路径"]
+      [],
     subCmd
       ["errors", "gen"]
       GDev
