@@ -1,6 +1,6 @@
 -- 回调实参不是纯形参（`k (tail c)`）：按调用点实参替换后 `tail c` 仍是形参的真子项，
 -- 下降关系必须照样成立。（`Chain` 没有结尾构造子，夹具只做 check，`main` 不需要真值。）
-import Prelude
+import Base
 
 data Nat : Type where
   Zero : Nat

@@ -1,4 +1,4 @@
-import Prelude
+import Base
 
 data Wrap a : Type where
   MkWrap : Wrap a

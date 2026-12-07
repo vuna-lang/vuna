@@ -7,7 +7,7 @@ import Test.Env
 import Test.Expect
 -- CO-05：未解 meta / level 逃逸的安全谓词必须下钻闭包体与 `VCase` 分支闭包。
 -- 这些形状只在值层出现（源码类型不写 `VCase` / `VProj`），所以用函数级夹具直接探针。
-import Prelude
+import Base
 import Vuna.Compiler.Core.Term
 
 -- 闭包体里的未解 meta：env 干净，只有 body 是 `?1`。

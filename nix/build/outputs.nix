@@ -155,6 +155,10 @@ let
             shellHook = ''
               root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
               export VUNA_REPO_ROOT="$root"
+              # 编译器内嵌 Vuna.Core 源码：devShell 生成到树内（.gitignore）；Nix 派生在构建期生成。
+              if [ -f "$root/packages/core/lib/Vuna/Core.vuna" ]; then
+                sh "$root/nix/tools/gen-core-source.sh"
+              fi
               export VUNA="${automation.cli}/bin/vuna"
               export VUNA_DEV="${automation.dev}/bin/vuna-dev"
               export VUNA_EXEC_PATH="${automation.execPath}"
@@ -192,6 +196,9 @@ let
               # 无 manifest 的单文件编译只认 base：指向当前仓库，而不是安装布局。
               if root=$(git rev-parse --show-toplevel 2>/dev/null); then
                 export VUNA_BASE="$root/packages/base"
+                if [ -f "$root/packages/core/lib/Vuna/Core.vuna" ]; then
+                  sh "$root/nix/tools/gen-core-source.sh"
+                fi
               fi
               # 横幅只在交互式终端出现：`nix develop --command` 之类调用（含 NIX_DEVSHELL_QUIET=1）保持静默。
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then

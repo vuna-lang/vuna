@@ -1,6 +1,6 @@
 -- deriving (Ord) 之后**运算符** `<`/`<=`/`>`/`>=` 同样走 Ord 字典。
 -- 零参 data 族名按用户声明解析，不被当成内建类型（只有 `compare` 方法可用是不够的）。
-import Prelude
+import Base
 
 data C3 : Type where
   Low : C3

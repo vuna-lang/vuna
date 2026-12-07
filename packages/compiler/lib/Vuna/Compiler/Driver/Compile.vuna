@@ -493,52 +493,61 @@ pkgTableEff ctx =
   do
     ownEnv <- packageEnvHash ctx
     let
-      own = ClosurePkg (contextPackageName ctx) (contextDir ctx) (pkgKeyOf (contextPackageName ctx)) (strFromInt ownEnv) (contextImplicitPrelude ctx)
+      own = ClosurePkg (contextPackageName ctx) (contextDir ctx) (pkgKeyOf (contextPackageName ctx)) (strFromInt ownEnv) (contextImplicitImports ctx)
     in do
       deps <-
         mapEff (
             \p =>
               do
                 e <- packageEnvHash (packageContext p)
-                pure (ClosurePkg (packageName p) (packageDir p) (pkgKeyOf (packageName p)) (strFromInt e) (packageImplicitPrelude p))
+                pure (ClosurePkg (packageName p) (packageDir p) (pkgKeyOf (packageName p)) (strFromInt e) (packageImplicitImports p))
           ) (depPackageList ctx)
       pure (own :: deps)
 
 -- | 无包上下文（ad-hoc）没有 manifest 可关，保持自动注入。
-contextImplicitPrelude : PackageContext -> Bool
-contextImplicitPrelude ctx =
+contextImplicitImports : PackageContext -> Bool
+contextImplicitImports ctx =
   case ctx.contextPackage of
     Nothing => True
-    Just package => packageImplicitPrelude package
+    Just package => packageImplicitImports package
 
-pkgPreludePair : ClosurePkg -> (String, Bool)
-pkgPreludePair entry = (entry.peName, entry.peImplicitPrelude)
+pkgImplicitPair : ClosurePkg -> (String, Bool)
+pkgImplicitPair entry = (entry.peName, entry.peImplicitImports)
 
--- 尾接隐式 Prelude（作为**普通图边**）：不这样做的话，Prelude 会作为「每个模块的额外依赖」
--- 后置在地址里，而它在拓扑序里没有前驱 ⇒ 早于 Prelude 的模块算地址时它还没分配，
--- 退化成 `ext:Prelude` 哨兵。哨兵/真实地址混用会让地址依赖遍历顺序（跨上下文不稳定，
--- 实测 `check compiler` 与 `check .` 算出两套地址）。写进 header 后它就是正常边。
+-- 尾接隐式导入（作为**普通图边**）：`Vuna.Core` 永远可见；依赖 base 的上下文再补
+-- `Base` 门面。写进 header 后它们就是正常边，地址计算不依赖遍历顺序。
 -- 每个模块只按**自己包的** `[package] implicit-prelude` 决定是否补边，与 loader 口径一致。
-appendPrelude : HashMap String Bool -> Bool -> ClosureMod -> ClosureMod
-appendPrelude preludeByPkg hasPrelude m =
+needsImport : List String -> String -> Bool
+needsImport imports name = not (memName name imports)
+
+appendImplicit : HashMap String Bool -> Bool -> ClosureMod -> ClosureMod
+appendImplicit implicitByPkg hasBase m =
   let
     enabled =
-      case HashMap.lookup m.cmPkg preludeByPkg of
+      case HashMap.lookup m.cmPkg implicitByPkg of
         Just b => b
         Nothing => True
-  in if hasPrelude && enabled && m.cmName /= "Prelude" && not (memName "Prelude" m.cmImports) then
-    ClosureMod
-      m.cmPkg
-      m.cmPkgKey
-      m.cmPkgEnv
-      m.cmName
-      m.cmPath
-      m.cmSrc
-      m.cmKey
-      (append m.cmImports ["Prelude"])
-      ""
-  else
-    m
+    needs = needsImport m.cmImports
+    coreImport = if m.cmName == "Vuna.Core" || not (needs "Vuna.Core") then [] else ["Vuna.Core"]
+    baseImport =
+      if hasBase && enabled && m.cmPkg /= "vuna-core" && m.cmName /= "Base" && needs "Base" then
+        ["Base"]
+      else
+        []
+    extra = append coreImport baseImport
+  in case extra of
+    [] => m
+    _ =>
+      ClosureMod
+        m.cmPkg
+        m.cmPkgKey
+        m.cmPkgEnv
+        m.cmName
+        m.cmPath
+        m.cmSrc
+        m.cmKey
+        (append m.cmImports extra)
+        ""
 
 isDepModOf : PackageContext -> ClosureMod -> Bool
 isDepModOf ctx m = m.cmPkg /= contextPackageName ctx
@@ -594,14 +603,14 @@ ifaceModsEff ctx =
     pkgs <- pkgTableEff ctx
     ifaceModsWithEff ctx pkgs
 
--- | 纯投影：给闭包模块补 Prelude 边并算输入摘要。与扫描分离，调用方可以复用
--- 一次原始扫描，按各上下文的 roots / 包表投影（Prelude 边只看**该上下文**的闭包）。
+-- | 纯投影：给闭包模块补隐式导入边并算输入摘要。与扫描分离，调用方可以复用
+-- 一次原始扫描，按各上下文的 roots / 包表投影（隐式边只看**该上下文**的闭包）。
 ifaceModsWithRaw : List ClosurePkg -> List ClosureMod -> List ClosureMod
 ifaceModsWithRaw pkgs mods0 =
   let
-    hasPrelude = memName "Prelude" (map modNameOf mods0)
-    preludeByPkg = HashMap.fromList (map pkgPreludePair pkgs)
-    mods = map (appendPrelude preludeByPkg hasPrelude) mods0
+    hasBase = memName "Base" (map modNameOf mods0)
+    implicitByPkg = HashMap.fromList (map pkgImplicitPair pkgs)
+    mods = map (appendImplicit implicitByPkg hasBase) mods0
     srcTbl = srcTblOf mods
   in map (withAddr srcTbl) mods
 

@@ -59,7 +59,7 @@ export data RnError(..) : Nat -> Type where
   LogLevelUnknown : String -> RnError 1
   -- | `log!` 的级别必须是字符串字面量。
   LogLevelNotLiteral : RnError 0
-  AmbiguousPrelude : String -> RnError 1
+  AmbiguousImplicit : String -> RnError 1
   -- arity 2
   AmbiguousConstructor : String -> String -> RnError 2
   AmbiguousConstructorInExport : String -> String -> RnError 2
@@ -114,7 +114,7 @@ data RnCode : Type where
   RN_MacroReservedName : RnCode
   RN_LogLevelUnknown : RnCode
   RN_LogLevelNotLiteral : RnCode
-  RN_AmbiguousPrelude : RnCode
+  RN_AmbiguousImplicit : RnCode
   RN_AmbiguousConstructor : RnCode
   RN_AmbiguousConstructorInExport : RnCode
   RN_TypeNotExported : RnCode
@@ -165,7 +165,7 @@ rnCodeOf (DuplicateMacro _) = RN_DuplicateMacro
 rnCodeOf (MacroReservedName _) = RN_MacroReservedName
 rnCodeOf (LogLevelUnknown _) = RN_LogLevelUnknown
 rnCodeOf LogLevelNotLiteral = RN_LogLevelNotLiteral
-rnCodeOf (AmbiguousPrelude _) = RN_AmbiguousPrelude
+rnCodeOf (AmbiguousImplicit _) = RN_AmbiguousImplicit
 rnCodeOf (AmbiguousConstructor _ _) = RN_AmbiguousConstructor
 rnCodeOf (AmbiguousConstructorInExport _ _) = RN_AmbiguousConstructorInExport
 rnCodeOf (TypeNotExported _ _) = RN_TypeNotExported
@@ -220,7 +220,7 @@ rnTemplate RN_MacroReservedName = "macro name <0> is reserved for the built-in m
 rnTemplate RN_LogLevelUnknown =
   "unknown log level <0> (expected error, warn, info, debug, or trace)"
 rnTemplate RN_LogLevelNotLiteral = "log! level must be a string literal"
-rnTemplate RN_AmbiguousPrelude = "ambiguous implicit Prelude (found in: <0>)"
+rnTemplate RN_AmbiguousImplicit = "ambiguous implicit Prelude (found in: <0>)"
 rnTemplate RN_AmbiguousConstructor = "ambiguous constructor <0> (qualify it as <1>)"
 rnTemplate RN_AmbiguousConstructorInExport =
   "ambiguous constructor <0> in <1> (export T(..) instead)"
@@ -269,7 +269,7 @@ rnDesc RN_DuplicateMacro = "同一模块内宏重名"
 rnDesc RN_MacroReservedName = "宏名是保留的内置宏名"
 rnDesc RN_LogLevelUnknown = "未知日志级别"
 rnDesc RN_LogLevelNotLiteral = "日志级别必须是字符串字面量"
-rnDesc RN_AmbiguousPrelude = "隐式 Prelude 歧义"
+rnDesc RN_AmbiguousImplicit = "隐式 Prelude 歧义"
 rnDesc RN_AmbiguousConstructor = "构造子歧义"
 rnDesc RN_AmbiguousConstructorInExport = "导出中构造子歧义"
 rnDesc RN_TypeNotExported = "类型未被导出"

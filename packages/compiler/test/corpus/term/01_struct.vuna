@@ -1,5 +1,5 @@
 -- 结构递归（列表 / Nat）应被接受。
-import Prelude
+import Base
 
 data Nat : Type where
   Zero : Nat

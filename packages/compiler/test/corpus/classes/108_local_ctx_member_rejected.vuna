@@ -1,5 +1,5 @@
 -- 负例：`Member` 约束只支持顶层签名；局部签名里报 TC_ConstraintNotDict。
-import Prelude
+import Base
 import Base.Effect.Core
 
 f : Int

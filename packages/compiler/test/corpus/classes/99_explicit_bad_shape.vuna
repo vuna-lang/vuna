@@ -1,5 +1,5 @@
 -- 负例：约束项必须是单参数 class 应用（`Eq` 缺实参）。
-import Prelude
+import Base
 
 f : Eq => Int -> Bool
 f x = True

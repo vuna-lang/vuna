@@ -1,6 +1,6 @@
 module Dep.A where
 
-import Prelude
+import Base
 
 export mkA : Int
 mkA = f []

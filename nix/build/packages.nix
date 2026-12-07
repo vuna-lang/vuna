@@ -132,6 +132,15 @@ let
   httpSrc = dirSrc "vuna-http-src" "packages/http";
   webSrc = dirSrc "vuna-web-src" "packages/web";
   seedSrc = dirSrc "vuna-ocaml-seed-src" "seed-ocaml";
+  coreSrc = dirSrc "vuna-core-src" "packages/core";
+
+  # 编译器内嵌 `Vuna.Core` 源码：从 `packages/core` 生成到拷贝后的编译器源码树。
+  # `srcFor` 不再把 core 当包依赖；这里显式把源码传给生成脚本。
+  genCoreSource = ''
+    if [ -d packages/compiler ]; then
+      sh ${../../nix/tools/gen-core-source.sh} ${coreSrc}/lib/Vuna/Core.vuna "$PWD/packages/compiler/lib/Vuna/Compiler/CoreSource.vuna"
+    fi
+  '';
   nativeSeedSrc = dirSrc "vuna-native-seed-src" "seed-native";
   wasmHostSrc = dirSrc "vuna-wasm-host-src" "wasm-host";
 
@@ -181,8 +190,10 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "compiler" pkgDeps.compiler}/packages packages
       chmod -R u+w .
+      ${genCoreSource}
       # 接口影子写完后这个 store 不会再被读，接口计算与落盘是纯开销。
       export VUNA_IFACE_WRITE=0
+      export VUNA_ELAB_FULL=1
       ${vuna-ocaml-seed}/bin/vuna-seed pack --no-compile --out stage1 packages/compiler
       sh stage1/build.sh "$out/bin/vuna-compiler"
       sha256sum "$out/bin/vuna-compiler" | cut -d' ' -f1 > "$out/cache-tag"
@@ -218,7 +229,11 @@ let
         mkdir -p "$out"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
+        ${genCoreSource}
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+        # 内建 `Vuna.Core` 的身份切换后，旧接口缓存可能把 core 的类型按旧包身份复用；
+        # 构建期强制全量精化，避免读到不兼容的接口。
+        export VUNA_ELAB_FULL=1
         mkdir -p "$VUNA_PKG_STATE"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
@@ -275,12 +290,14 @@ let
         mkdir -p "$out/bin"
         cp -r ${srcFor pkg deps}/packages packages
         chmod -R u+w packages
+        ${genCoreSource}
         mkdir -p "$TMPDIR/vuna-state"
         ${lib.concatMapStringsSep "\n" (
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$TMPDIR/vuna-state/"''
         ) (libStoresFor dir ++ extraStores)}
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+        export VUNA_ELAB_FULL=1
         ${vuna-ocaml-seed}/bin/vuna-seed pack "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vuna-ocaml-seed-compiler`），
@@ -528,7 +545,9 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "web-cli" pkgDeps.web-cli}/packages packages
       chmod -R u+w packages
+      ${genCoreSource}
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+      export VUNA_ELAB_FULL=1
       mkdir -p "$VUNA_PKG_STATE"
       # 复用 vuna-lib-web-cli 的包状态：base / http / web / compiler 的接口按地址命中，
       # 这里只算 web-cli 自己的模块。
@@ -559,7 +578,9 @@ let
       mkdir -p "$out/bin"
       cp -r ${srcFor "native" pkgDeps.compiler}/packages packages
       chmod -R u+w packages
+      ${genCoreSource}
       export VUNA_PKG_STATE="$TMPDIR/vuna-state"
+      export VUNA_ELAB_FULL=1
       mkdir -p "$VUNA_PKG_STATE"
       # 复用 vuna-lib-compiler 的包状态：接口与目标无关（`--target native` 只影响 codegen），
       # 这里只算 compiler 自己的模块。

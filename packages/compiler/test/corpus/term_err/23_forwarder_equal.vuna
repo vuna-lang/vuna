@@ -1,5 +1,5 @@
 -- 转发器归约后仍是相等调用（`apply bad x` 就是 `bad x`），必须拒绝。
-import Prelude
+import Base
 
 apply : (Int -> Int) -> Int -> Int
 apply k x = k x

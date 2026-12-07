@@ -1,5 +1,5 @@
 -- 局部签名的自由小写名量化为隐式类型参数（与顶层签名一致）：`g : a -> a` 在两处复用。
-import Prelude
+import Base
 
 pick : String
 pick =

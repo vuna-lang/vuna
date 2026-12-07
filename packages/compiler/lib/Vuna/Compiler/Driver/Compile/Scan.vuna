@@ -20,6 +20,7 @@ import Vuna.Compiler.Loader.ContentAddress
 import Vuna.Compiler.Loader.ClosureGraph
 import Vuna.Compiler.Loader.Load
 import Vuna.Compiler.Builtin
+import Vuna.Compiler.CoreSource
 import Vuna.Compiler.Frontend.Ast
 import Vuna.Compiler.Frontend.Packages.Pkg
 import Vuna.Compiler.Frontend.Packages.Content
@@ -85,51 +86,25 @@ scanRootsEff mode roots pkgs =
         ) roots
     appendBuiltinClosureMods mode roots pkgs (concatMap (\xs => xs) per)
 
--- | 内建模块按**包**注入一次，而不是按模块根：本包 `lib/` 与 `app/` 同名，
--- 逐根注入会让同一内建模块以 lib/app 两个虚拟路径各进一份。磁盘上仍有同名
--- 模块时以文件为准（迁移期）。
+-- | 内建模块（`Vuna.Core`）无条件进闭包：它不属于任何磁盘包，包身份固定为
+-- `vuna-core`；虚拟路径挂在当前根下，实际源码由 Loader 从编译器内嵌源码注入。
 appendBuiltinClosureMods : Member nFs FsOp r => ScanMode -> List Root -> List ClosurePkg -> List ClosureMod -> Eff r (List ClosureMod)
-appendBuiltinClosureMods mode roots pkgs mods =
-  case baseRootOf roots of
-    Nothing => pure mods
-    Just root =>
-      case basePkgOf mode root pkgs of
-        Nothing => pure mods
-        Just pe =>
-          do
-            let baseNames = map closureModName (filter (\m => closureModPkg m == "vuna-base") mods)
-            extras <- builtinClosureMods mode pe root baseNames builtinModuleSources
-            let
-              final = append mods extras
-              dups = builtinDupNames final
-              _ =
-                if length dups > 0 then
-                  log! "warn" "closure-builtin-dup=${String.join "," dups}"
-                else
-                  0
-            pure final
+appendBuiltinClosureMods _ [] _ mods = pure mods
+appendBuiltinClosureMods mode (root :: _) _ mods =
+  if memName "Vuna.Core" (map closureModName mods) then
+    pure mods
+  else
+    do
+      m <- builtinClosureMod mode corePkg root "Vuna.Core" coreSource
+      pure (m :: mods)
 
--- | 内建模块在闭包里出现多次时返回名字（回归：lib/ 与 app/ 根各注入一次）。
-builtinDupNames : List ClosureMod -> List String
-builtinDupNames mods =
-  let
-    names = map closureModName mods
-  in filter (\n => countModName n names > 1) builtinModuleNames
+-- | 闭包模块名。
+closureModName : ClosureMod -> String
+closureModName m = m.cmName
 
--- | 内部：名字在列表里出现的次数。
-countModName : String -> List String -> Int
-countModName _ [] = 0
-countModName name (x :: rest) = (if x == name then 1 else 0) + countModName name rest
-
--- | 闭包里的本包 `lib/` 根：内建模块的虚拟路径挂在这里，与旧的磁盘源文件路径一致。
-baseRootOf : List Root -> Maybe Root
-baseRootOf [] = Nothing
-baseRootOf (r :: rest) = if rootName r == "vuna-base" then Just r else baseRootOf rest
-
--- | 内建模块归属的包：`ScanImports` 只在该包进入扫描表时注入；`ScanDigest` 用根占位。
-basePkgOf : ScanMode -> Root -> List ClosurePkg -> Maybe ClosurePkg
-basePkgOf ScanDigest root _ = Just (digestPkgFor root)
-basePkgOf ScanImports _ pkgs = findClosurePkg "vuna-base" pkgs
+-- | `Vuna.Core` 的闭包包身份：固定包名 `vuna-core`，没有 manifest / 环境。
+corePkg : ClosurePkg
+corePkg = ClosurePkg "vuna-core" (addrOf ["pkg", "vuna-core"]) "" "" True
 
 digestPkgFor : Root -> ClosurePkg
 digestPkgFor r = ClosurePkg (rootName r) (rootDir r) "" "" True
@@ -139,27 +114,6 @@ scanRootEff mode pe root _acc =
   do
     paths <- collectVunaMeta (rootDir root)
     mapEff (\p => scanModEff mode pe root p) paths
-
--- | 闭包模块名（供内建模块去重）。
-closureModName : ClosureMod -> String
-closureModName m = m.cmName
-
--- | 闭包模块所属包（内建模块按包去重）。
-closureModPkg : ClosureMod -> String
-closureModPkg m = m.cmPkg
-
--- | 编译器提供的内建模块也是 `vuna-base` 的模块：路径挂在该包 lib 下，源摘要取
--- 编译器里的源码。磁盘上仍有同名文件时文件优先（迁移期）。
-builtinClosureMods : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> List String -> List (String, String) -> Eff r (List ClosureMod)
-builtinClosureMods mode pe root seen [] = pure []
-builtinClosureMods mode pe root seen ((name, source) :: rest) =
-  if memName name seen then
-    builtinClosureMods mode pe root seen rest
-  else
-    do
-      m <- builtinClosureMod mode pe root name source
-      ms <- builtinClosureMods mode pe root seen rest
-      pure (m :: ms)
 
 -- | 内建模块的闭包条目：虚拟路径 + 编译器源码摘要。
 builtinClosureMod : Member nFs FsOp r => ScanMode -> ClosurePkg -> Root -> String -> String -> Eff r ClosureMod

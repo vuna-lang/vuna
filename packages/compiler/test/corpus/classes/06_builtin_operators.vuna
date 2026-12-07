@@ -1,4 +1,4 @@
-import Prelude
+import Base
 
 data Dummy : Type where
   D : Dummy

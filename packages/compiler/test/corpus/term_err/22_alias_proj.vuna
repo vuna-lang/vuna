@@ -1,5 +1,5 @@
 -- newtype 构造是恒等，不能当严格下降。
-import Prelude
+import Base
 
 newtype Wrap : Type where
   MkWrap : Int -> Wrap

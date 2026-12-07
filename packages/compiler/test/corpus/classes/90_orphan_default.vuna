@@ -1,4 +1,4 @@
-import Prelude
+import Base
 
 instance Show Int where
   show n = "n"

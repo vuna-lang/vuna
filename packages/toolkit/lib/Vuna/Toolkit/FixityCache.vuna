@@ -164,7 +164,7 @@ effectiveImportsOf env path sf =
     Just ctx =>
       do
         implicitR <-
-          implicitPrelude
+          implicitImports
             (contextRoots ctx)
             (contextPackageName ctx)
             (sourceModuleNameOf sf)

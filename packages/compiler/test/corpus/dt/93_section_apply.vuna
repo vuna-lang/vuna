@@ -1,5 +1,5 @@
 -- `(+ e)` / `(e +)` 直接应用到实参时按定义展开，不生成 lambda（推断位置不需要签名）。
-import Prelude
+import Base
 
 direct : Int
 direct = (+ 1) 2

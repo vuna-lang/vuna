@@ -1,5 +1,5 @@
 -- 负例：HOF 递归（自调用藏在传给 `map` 的 lambda 里，没有下降证据）。
-import Prelude
+import Base
 
 walk : List Int -> Int
 walk xs = length (map (\x => walk xs) xs)

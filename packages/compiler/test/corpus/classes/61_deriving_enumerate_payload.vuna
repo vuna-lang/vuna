@@ -1,4 +1,4 @@
-import Prelude
+import Base
 
 data Box : Type where
   MkBox : Int -> Box

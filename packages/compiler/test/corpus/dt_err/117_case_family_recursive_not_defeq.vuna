@@ -2,7 +2,7 @@
 -- `walk t` / `stroll t` 是结构递归函数在同一中性 scrutinee 上的卡住 case：第一个分支体
 -- 推进后生成新的卡住应用（`walk k` / `stroll k`），差别在第二个分支（`Int` vs `String`）。
 -- 比较不能因为第一支反复展开耗尽 conv fuel（`IC_FuelExhausted`），而要判 `TC_TypeMismatch`。
-import Prelude
+import Base
 
 data Tree : Type where
   Node : Tree -> Tree

@@ -1,4 +1,4 @@
-import Prelude
+import Base
 import Base.Data.List as List
 import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Core.Term

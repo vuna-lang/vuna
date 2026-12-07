@@ -56,7 +56,7 @@ toolImportsOfSource ctx label source =
 toolImportNamesOf : Member nFs FsOp r => PackageContext -> String -> List Import -> Eff r (List String)
 toolImportNamesOf ctx current imports =
   do
-    implicitR <- implicitPrelude (contextRoots ctx) (contextPackageName ctx) current imports
+    implicitR <- implicitImports (contextRoots ctx) (contextPackageName ctx) current imports
     pure (
         case implicitR of
           ErrC _ => map importNameStr imports

@@ -8,7 +8,7 @@ import Test.Expect
 -- 依赖路径归一化只有一个口径：`[dependencies]` 的 path 在解析时就是 lexical 规范形，
 -- `resolveManifestPath` 与 `Pkg.joinPath` 拼接同一套规则。`./`、`a/../b`、尾 `/` 等不同
 -- 拼写必须落到同一个字符串——缓存键 / 身份 / 循环检测都按字符串比较。
-import Prelude
+import Base
 import Vuna.Compiler.Base.Check
 import Vuna.Compiler.Frontend.Manifest
 

@@ -1,6 +1,6 @@
 -- 转发器被部分应用后再调用（`via k = apply k`）：两层实参拼起来后仍是 `count n`，
 -- 下降关系必须照样成立。
-import Prelude
+import Base
 
 data Nat : Type where
   Zero : Nat

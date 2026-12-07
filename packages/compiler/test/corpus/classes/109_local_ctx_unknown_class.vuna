@@ -1,5 +1,5 @@
 -- 负例：局部签名的约束头不是已知 class。
-import Prelude
+import Base
 
 f : Int
 f =

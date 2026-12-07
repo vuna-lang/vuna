@@ -1,5 +1,5 @@
 -- 一元负号：前缀位置的数字字面量直接是负字面量；`f - 1` 仍是减法。
-import Prelude
+import Base
 
 negLit : Int
 negLit = -7

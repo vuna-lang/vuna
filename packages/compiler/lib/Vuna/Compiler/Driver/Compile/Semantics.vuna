@@ -30,10 +30,10 @@ manifestSemanticText (Just pkg) =
       case man.manifestExports of
         Nothing => ""
         Just xs => join "," xs
-    preludeText = if man.manifestImplicitPrelude then "true" else "false"
+    implicitText = if man.manifestImplicitImports then "true" else "false"
   in join
     "\n"
-    ((::) "name:${maybeSemanticText man.manifestName}" ((::) "exports:${exportsText}" ((::) "implicit-prelude:${preludeText}" (map depSemanticText man.manifestDependencies))))
+    ((::) "name:${maybeSemanticText man.manifestName}" ((::) "exports:${exportsText}" ((::) "implicit-prelude:${implicitText}" (map depSemanticText man.manifestDependencies))))
 
 -- | 依赖优先的 DFS 后序 + 按包名去重（与 `Packages.Pkg.dependencyRoots` 同规则）。
 --

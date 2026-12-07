@@ -1,5 +1,5 @@
 -- 方法约束引用类参数：实例实现拿到该隐式字典，调用点按具体类型搜索。
-import Prelude
+import Base
 
 class C a where
   same : Eq a => a -> Bool

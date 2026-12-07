@@ -1,6 +1,6 @@
 -- class 方法级约束：方法实现多一个隐式字典参数，调用点按实例搜索补；同一实例在
 -- 两个类型上调用。
-import Prelude
+import Base
 
 class Box f where
   showAll : Show a => f a -> String

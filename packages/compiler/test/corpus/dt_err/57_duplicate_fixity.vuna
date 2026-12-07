@@ -1,5 +1,5 @@
 -- 同一运算符在程序里只能声明一次 fixity：第二处必须报错。
-import Prelude
+import Base
 
 infixl 6 +
 

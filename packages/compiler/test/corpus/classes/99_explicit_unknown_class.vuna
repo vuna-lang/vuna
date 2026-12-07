@@ -1,5 +1,5 @@
 -- 负例：签名约束里的接口必须已声明（`Bogus` 不存在）。
-import Prelude
+import Base
 
 f : Bogus a => a -> Bool
 f x = True

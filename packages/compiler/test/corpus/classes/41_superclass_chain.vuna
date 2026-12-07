@@ -1,5 +1,5 @@
 -- 三级父类链：Monad => Applicative => Functor；`Monad m =>` 可直接用 bind / pure / fmap。
-import Prelude
+import Base
 
 class Functor f where
   fmap : (a -> b) -> f a -> f b

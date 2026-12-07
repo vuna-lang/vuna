@@ -1,5 +1,5 @@
 -- 多个父类 + 父类实参不是类参数的简单重复（`C Int a`）。
-import Prelude
+import Base
 
 class C a b where
   c : a -> b -> Int

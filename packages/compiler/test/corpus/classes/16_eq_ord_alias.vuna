@@ -1,7 +1,7 @@
 -- `==` / `/=` / `<` 等就是 `Eq` / `Ord` 的方法名本身；
 -- Int / String 走内建特化，Bool 走 Base.Class.Eq / Base.Class.Ord 的模式匹配实例，用户 data 走
 -- deriving 生成的实例（中缀与 `(==)` 前缀写法必须得到同一结果）。
-import Prelude
+import Base
 
 data Color : Type where
   Red : Color
