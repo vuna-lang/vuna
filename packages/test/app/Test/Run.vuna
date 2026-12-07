@@ -49,7 +49,6 @@ import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
 import Vuna.Json
 import Vuna.Lint
-import Vunac.Driver.CompilerCli
 import Vuna.Fmt.Cli
 import Vuna.Toolchain.Inspect.Map as InspectIndex
 import Vuna.Toolchain.Inspect.Errors as InspectErrors
@@ -1431,14 +1430,6 @@ captureCli cwd overlay comp =
 -- | 内部：进程内分派一条命令；`map` / `api` / `errors` 走与 `vuna-dev` 同一份
 -- 实现（`Vuna.Inspect.*`），未实现的命令给退出码 2 并说明原因。
 dispatchCli : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => List (String, String) -> String -> List String -> Eff r CmdResult
-dispatchCli overlay cwd ("check" :: rest) =
-  captureCli cwd overlay (runCompilerCliFor "vuna" ("check" :: rest))
-dispatchCli overlay cwd ("compile" :: rest) =
-  captureCli cwd overlay (runCompilerCliFor "vuna" ("compile" :: rest))
-dispatchCli overlay cwd ("build" :: rest) =
-  captureCli cwd overlay (runCompilerCliFor "vuna" ("build" :: rest))
-dispatchCli overlay cwd ("pack" :: rest) =
-  captureCli cwd overlay (runCompilerCliFor "vuna" ("pack" :: rest))
 dispatchCli overlay cwd ("fmt" :: rest) = captureCli cwd overlay (fmtArgs rest)
 dispatchCli overlay cwd ("lint" :: rest) = captureCli cwd overlay (runLint rest)
 dispatchCli overlay cwd ("doc" :: rest) = captureCli cwd overlay (runDoc rest)
@@ -1456,8 +1447,13 @@ errorsInProc ("explain" :: more) = InspectErrors.runExplainCode "vuna" more
 errorsInProc _ = pure 2
 
 -- | 内部：执行一条 `cli:` 步并构造一个与 `run:` 同形的 `CmdResult`。
-runCliStep : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Bool -> List String -> String -> Eff r CmdResult
-runCliStep env caseTmp isolated extraEnv raw =
+--
+-- 编译器命令（`check` / `compile` / `build` / `pack`）走**子进程**：`VUNA` 指向的产品 CLI
+-- 会和用户手敲命令一样路由到编译器插件，因此测试不需要把 `CompilerCli` 链进自己的二进制，
+-- 也测到真实的插件边界。其余命令仍走进程内分派（`fmt` / `lint` / `doc` / `map` / `api` /
+-- `errors` 与 `vuna-dev` 共用实现，没有独立二进制可起）。
+runCliStep : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> Int -> String -> Bool -> List String -> String -> Eff r CmdResult
+runCliStep env tag timeout caseTmp isolated extraEnv raw =
   let
     toks = cliTokens env caseTmp raw
   in case toks of
@@ -1473,7 +1469,22 @@ runCliStep env caseTmp isolated extraEnv raw =
           append
             overrides
             (append state (append [("TMPDIR", caseTmp), ("VUNA_BASE", env.envBase), ("VUNA_TEST_SEED", strOfInt env.envTestSeed)] (append extraPairs env.envInherited)))
-      in dispatchCli overlay env.envCwd argv
+        envPrefix = append ["env"] (map (\p => "${firstOf p}=${secondOf p}") overlay)
+      in case argv of
+        "check" :: rest =>
+          runCmd env tag env.envCwd timeout (append envPrefix (append [env.envVuna, "check"] rest))
+        "compile" :: rest =>
+          runCmd
+            env
+            tag
+            env.envCwd
+            timeout
+            (append envPrefix (append [env.envVuna, "compile"] rest))
+        "build" :: rest =>
+          runCmd env tag env.envCwd timeout (append envPrefix (append [env.envVuna, "build"] rest))
+        "pack" :: rest =>
+          runCmd env tag env.envCwd timeout (append envPrefix (append [env.envVuna, "pack"] rest))
+        _ => dispatchCli overlay env.envCwd argv
 
 -- | 内部：跑一步并产出断言。`run:` 步在 steps 环境里跑 `sh -c`（超时即失败、再按
 -- `exit:` 与输出断言）；`cli:` 步在进程内分派命令并捕获 Console；`read:` 步读文件当
@@ -1495,7 +1506,7 @@ stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
       in pure (append headA (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA))
   else if byteLength st.stCli > 0 then
     do
-      r <- runCliStep env caseTmp isolated extraEnv st.stCli
+      r <- runCliStep env tag timeout caseTmp isolated extraEnv st.stCli
       outA <- outAsserts env caseTmp (combinedOut r) st
       let
         ctx = stepContext st.stCli (combinedOut r)
