@@ -55,6 +55,7 @@ Vuna/Compiler/Base/Store.s
 Vuna/Compiler/Base/TupleArity.s
 Vuna/Compiler/Base/Version.s
 Vuna/Compiler/Base/Walk.s
+Vuna/Compiler/Builtin.s
 Vuna/Compiler/Core/Canonical.s
 Vuna/Compiler/Core/Conv.s
 Vuna/Compiler/Core/Eval.s
