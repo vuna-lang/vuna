@@ -410,7 +410,6 @@ definedNames (d :: rest) =
   case d of
     DFun n _pats _body _sp => n :: definedNames rest
     DAxiom n _ty _sp => n :: definedNames rest
-    DExtern n _c _ty _sp => n :: definedNames rest
     DData _ _ _ _ _ _ _ _ _ _ => definedNames rest
     DSig _ _ _ _ => definedNames rest
     DRecord _ _ _ _ _ _ _ => definedNames rest
@@ -433,7 +432,6 @@ definedNamesInFile ((d, sp) :: rest) file =
 declDefinedName : Decl -> Maybe String
 declDefinedName (DFun n _ _ _) = Just n
 declDefinedName (DAxiom n _ _) = Just n
-declDefinedName (DExtern n _ _ _) = Just n
 declDefinedName (DData n _ _ _ _ _ _ _ _ _) = Just n
 declDefinedName (DRecord n _ _ _ _ _ _) = Just n
 declDefinedName (DClass n _ _ _ _) = Just n

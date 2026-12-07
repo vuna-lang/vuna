@@ -34,7 +34,7 @@ import Base.Thread.Par as Par
 export record DocItem(..) where
   -- | 条目名（成员条目是成员名）。
   itemName : String
-  -- | 条目种类：`fun` / `data` / `record` / `class` / `axiom` / `extern` / `ctor` / `field` / `method`。
+  -- | 条目种类：`fun` / `data` / `record` / `class` / `axiom` / `ctor` / `field` / `method`。
   itemKind : String
   -- | 渲染好的签名文本；成员条目形如 `name : Type`。
   itemSignature : String
@@ -467,19 +467,6 @@ itemsOfDecl table decls (DAxiom name ty sp) =
         name
         "axiom"
         "axiom ${name} : ${renderType ty}"
-        (docForDecl table name)
-        (spanStartLine (nodeRefSpan sp))
-        []
-    ]
-itemsOfDecl table decls (DExtern name cName ty sp) =
-  if isPrivate name then
-    []
-  else
-    [
-      DocItem
-        name
-        "extern"
-        "extern ${name} : ${renderType ty}"
         (docForDecl table name)
         (spanStartLine (nodeRefSpan sp))
         []

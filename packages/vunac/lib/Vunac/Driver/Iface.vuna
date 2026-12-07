@@ -246,7 +246,6 @@ restoreDefLocsSpansDef locs d =
           in case d of
             DtDef n ty body _ => DtDef n ty body sp
             DtAxiom n ty _ => DtAxiom n ty sp
-            DtExtern n ty c _ => DtExtern n ty c sp
 
 lookupDefLoc : String -> List (String, String, Int) -> Maybe (String, Int)
 lookupDefLoc _ [] = Nothing

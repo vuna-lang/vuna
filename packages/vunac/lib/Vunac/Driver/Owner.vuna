@@ -42,7 +42,6 @@ splitDeclNames [] = []
 splitDeclNames (d :: rest) =
   case d of
     DSig name _ctx _ty _sp => name :: splitDeclNames rest
-    DExtern name _cName _ty _sp => name :: splitDeclNames rest
     DFun name _pats _body _sp => name :: splitDeclNames rest
     DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _sp =>
       name :: splitDeclNames rest
@@ -61,7 +60,6 @@ splitDataNames (d :: rest) =
     DRecord name _params _fields _derivings _viaField _lin _sp => name :: splitDataNames rest
     -- 其余声明都不是 data 族。
     DAxiom _ _ _ => splitDataNames rest
-    DExtern _ _ _ _ => splitDataNames rest
     DSig _ _ _ _ => splitDataNames rest
     DFun _ _ _ _ => splitDataNames rest
     DClass _ _ _ _ _ => splitDataNames rest

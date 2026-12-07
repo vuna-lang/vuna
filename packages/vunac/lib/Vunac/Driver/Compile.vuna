@@ -226,7 +226,6 @@ ensureDirPathFuel fuel path =
 -- 提供（`Check` 已重导出），这里不再保留第二份实现。
 -- 逐模块 split 输出到 outDir：各模块 .ml + Main.ml + build.sh；Ok 写出的文件数。
 -- outDir 在 codegen 成功后才创建（精化失败不留产物）。
--- 包根 `ffi/*.c` 复制到 `OUTDIR/ffi/` 并写进 build.sh（受限 FFI 的 C 实现）。
 export compileToDir : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> String -> Eff r (Check (Int, List Diagnostic))
 compileToDir ctx entry printResult outDir =
   do
@@ -438,40 +437,11 @@ writeCompiledNormalized ctx outDir files =
               _ = log! "info" "write-split-files-done"
               _ = log! "info" "split-graph-done"
             in do
-              cFiles <- copyFfiFiles (contextDir ctx) outDir
-              _ <- fsWriteFile "${outDir}/build.sh" (buildScript files cFiles)
+              _ <- fsWriteFile "${outDir}/build.sh" (buildScript files)
               let
                 _ = log! "info" "build-script-done"
               in do
                 pure (OkC n)
-
--- 包根 `ffi/*.c` → OUTDIR/ffi/<name>.c；返回写进 build.sh 的相对路径列表。
--- 没有 ffi/ 目录时返回 []。
-copyFfiFiles : Member nFs FsOp r, Member nProcess ProcessOp r => String -> String -> Eff r (List String)
-copyFfiFiles ctxDir outDir =
-  do
-    let
-      ffiDir = "${ctxDir}/ffi"
-    in do
-      exists <- fsFileExists ffiDir
-      isDir <- if exists then fsIsDirectory ffiDir else pure False
-      if exists && isDir then
-        do
-          names <- fsReadDir ffiDir
-          let
-            cs = filter (\n => endsWith ".c" n) names
-          in do
-            _ <- ensureDirPath "${outDir}/ffi"
-            _ <-
-              mapEff (
-                  \n =>
-                    do
-                      content <- fsReadFile "${ffiDir}/${n}"
-                      fsWriteFile "${outDir}/ffi/${n}" content
-                ) cs
-            pure (map (\n => "ffi/${n}") cs)
-      else
-        pure []
 
 -- 在 dir 里跑生成的 build.sh：`sh build.sh <out>`（out 相对 dir，例如 "bin/<pkg>"）。
 -- 链接失败给出带包名/目录/退出码的清晰错误（ocamlopt 的 stderr 已在终端）。

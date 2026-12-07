@@ -156,7 +156,7 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 `module` / `name` / `kind` / `line` / `col` / `sig` / `doc` / `type`。
 
 - `doc` 保留转义后的换行（多行 docstring 完整）；
-- `type` 是 `symType`（函数/构造子/字段/方法/axiom/extern 的显示类型；data/record/class 为空）；
+- `type` 是 `symType`（函数/构造子/字段/方法/axiom 的显示类型；data/record/class 为空）；
 - 版本标记是 `vuna-index 3`；不是这个 schema 的索引数据一律全量重建。
 
 `vuna-dev api` / LSP hover 只显示 `symDoc`（docstring），普通注释不出现；多行 doc 逐行缩进。

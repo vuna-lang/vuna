@@ -264,7 +264,6 @@ declKindOfName name (DClass n params supers methods sp) =
 declKindOfName name (DSig n ctx ty sp) = if n == name then Just "fun" else Nothing
 declKindOfName name (DFun n pats body sp) = if n == name then Just "fun" else Nothing
 declKindOfName name (DAxiom n ty sp) = if n == name then Just "axiom" else Nothing
-declKindOfName name (DExtern n cName ty sp) = if n == name then Just "extern" else Nothing
 declKindOfName name (DInstance ctxE head methods sp) = Nothing
 
 -- | 内部：构造子列表里是否有该名字。
@@ -390,8 +389,6 @@ declPositions lines kind name (DFun n pats body sp) =
   if kindMatches kind "fun" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else []
 declPositions lines kind name (DAxiom n ty sp) =
   if kindMatches kind "axiom" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else []
-declPositions lines kind name (DExtern n cName ty sp) =
-  if kindMatches kind "extern" && n == name then firstInSpanOf lines (nodeRefSpan sp) name else []
 declPositions lines kind name (DInstance ctxE head methods sp) = []
 
 -- | 内部：该种类能否出现在导出列表里（构造子 / 字段 / 方法不单独导出）。
@@ -469,7 +466,6 @@ usesInDecl fuel ctx d =
       DClass _n _params supers methods _sp => append (concatMap (\e => usesInExpr (fuel - 1) ctx e) supers) (concatMap (methodUses (fuel - 1) ctx) methods)
       DInstance _ctxE head methods _sp => append (usesInExpr (fuel - 1) ctx head) (usesInDecls (fuel - 1) ctx methods)
       DAxiom _n ty _sp => usesInExpr (fuel - 1) ctx ty
-      DExtern _n _cName ty _sp => usesInExpr (fuel - 1) ctx ty
 
 -- | 内部：构造子类型里的使用位置。
 ctorUses : Int -> UseCtx -> Ctor -> List (Int, Int)

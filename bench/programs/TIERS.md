@@ -28,7 +28,7 @@ bench/programs/
 | t9 | 类型类与多态 | 手写 OCaml / 单态对照 | `traits` `trait_derive` `trait_via_field` `trait_hkt` `trait_num` `trait_hasfield` |
 | t10 | 可变状态与原地容器 | 手写 OCaml / C | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` |
 | t11 | 并发（线程 / 同步原语 / 并行组合子） | 手写 OCaml `Domain` / C `pthread` | `thread_spawn_join` `thread_mutex_counter` `thread_atomic_counter` `thread_parallel_sum` `thread_par_map` `thread_condvar` `thread_cas` `thread_trylock` `thread_par_fold` `thread_par_map_eff` `thread_nested` |
-| t12 | 宿主边界（IO / FFI） | 手写 OCaml / C syscall / C FFI | `host_clock` `host_env` `fs_roundtrip` `fs_cursor` `ffi_arith` |
+| t12 | 宿主边界（IO） | 手写 OCaml / C syscall | `host_clock` `host_env` `fs_roundtrip` `fs_cursor` |
 
 ## 机制覆盖矩阵
 
@@ -87,7 +87,6 @@ bench/programs/
 | t12 | Env 宿主效应 | `host_env` |
 | t12 | Fs 读写 / 删除 | `fs_roundtrip` |
 | t12 | Fs 分块游标（`Cursor`） | `fs_cursor` |
-| t12 | 受限 FFI（`extern`） | `ffi_arith` |
 
 ## 目标矩阵
 
@@ -105,7 +104,7 @@ bench/programs/
 | t9 | 全部 | — |
 | t10 | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` | — |
 | t11 | `thread_par_map` `thread_par_fold` `thread_par_map_eff` | 其余线程用例 → `ocaml,native` |
-| t12 | `host_clock` `host_env` | `fs_roundtrip` `fs_cursor` → `ocaml,native`；`ffi_arith` → `ocaml` |
+| t12 | `host_clock` `host_env` | `fs_roundtrip` `fs_cursor` → `ocaml,native` |
 
 规则：
 
@@ -162,7 +161,7 @@ bench/programs/
 | `timeout_x=N` | 超时 = N × 参照耗时（取两个参照里较慢的） | 否 |
 | `timeout_ms=N` | 绝对超时（优先于 `timeout_x`） | 否 |
 | `cc_flags=...` | 额外 cc 参数（如 `-fwrapv`、T0 的 `-nostdlib`） | 否 |
-| `c=path` | 额外参与 OCaml 对照链接的 C 源（相对用例目录）；vuna 侧 FFI 走用例私有 `vuna.toml` + 包根 `ffi/*.c` | 否 |
+| `c=path` | 额外参与 OCaml 对照链接的 C 源（相对用例目录） | 否 |
 
 约束：
 
@@ -176,8 +175,8 @@ bench/programs/
    交错；Condvar / 队列用例必须有超时或失败出口，避免基线采集死锁。
 7. **派生 / 哈希类用例不要输出原始 hash 值**，只输出 `HashSet.size`、比较次数、
    `show` 长度这类稳定量，避免后端实现细节污染 golden。
-8. **宿主 / FFI 用例**：Fs 路径放 `${TMPDIR:-/tmp}`，不写仓库；FFI 的 C 实现放用例目录
-   并用 `c=` 只给本用例链接；宿主 IO 只比 CPU 行，墙钟受 OS 调度影响。
+8. **宿主用例**：Fs 路径放 `${TMPDIR:-/tmp}`，不写仓库；宿主 IO 只比 CPU 行，
+   墙钟受 OS 调度影响。
 9. **每个新增用例都要有 `<name>.c`**（效应用例的 C 对照做等价循环 / 内联 handler，
    线程用例用 pthread）；`sh bench/lib/verify-c-refs.sh` 必须通过。
 

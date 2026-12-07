@@ -74,7 +74,6 @@ wideNames = map nameOfDef wideOut
 
 nameOfDef : IrDef -> String
 nameOfDef (IrDef nm _ _ _ _ _ _ _) = nm
-nameOfDef (IrExternDef nm _ _ _) = nm
 
 wideProblems : List String
 wideProblems =

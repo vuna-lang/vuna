@@ -104,7 +104,6 @@ collectDerivings all (d :: rest) =
           (recordDerivingsFor all name params fields derivings sp)
           (\insts => Vunac.Base.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
     DAxiom _ _ _ => collectDerivings all rest
-    DExtern _ _ _ _ => collectDerivings all rest
     DSig _ _ _ _ => collectDerivings all rest
     DFun _ _ _ _ => collectDerivings all rest
     DClass _ _ _ _ _ => collectDerivings all rest

@@ -102,8 +102,8 @@ auditAltMaybeKeys defs (Just alt) = auditAltKeys defs alt
 auditDefKeys : List IrDef -> IrDef -> List String
 auditDefKeys defs d =
   case irDefBody d of
-    Nothing => ["extern " ++ irDefName d]
     Just body => auditKeys defs body
+    Nothing => []
 
 -- ---------------------------------------------------------------
 -- 计数与格式化
@@ -133,7 +133,7 @@ auditRestOf key =
 
 -- 输出顺序：先缺失符号，再形状缺口。
 auditCategories : List String
-auditCategories = ["symbol", "rt-app-arity", "multi-binder-let", "effect-bind", "extern"]
+auditCategories = ["symbol", "rt-app-arity", "multi-binder-let", "effect-bind"]
 
 auditInCategory : String -> String -> Bool
 auditInCategory cat key = auditPrefixOf key == cat

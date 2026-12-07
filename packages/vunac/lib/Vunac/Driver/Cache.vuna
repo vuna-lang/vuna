@@ -51,7 +51,6 @@ fixTerm rigs tbl depth t = substSolvedMetasAtTblWith rigs tbl depth t
 fixDef : ArgRigs -> HashMap Int Value -> DtDef -> DtDef
 fixDef rigs tbl (DtDef n ty body sp) = DtDef n (fixTerm rigs tbl 0 ty) (fixTerm rigs tbl 0 body) sp
 fixDef rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm rigs tbl 0 ty) sp
-fixDef rigs tbl (DtExtern n ty c sp) = DtExtern n (fixTerm rigs tbl 0 ty) c sp
 
 fixCtor : ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
 fixCtor rigs tbl (DtCtor n fam tele ty sp) = DtCtor n fam tele (fixTerm rigs tbl 0 ty) sp
@@ -416,7 +415,6 @@ freezeTerm tbl t = substMetasFuel (4 * termSize t + 64) (\_ => \m => frozenMetaO
 freezeDef : HashMap Int Int -> DtDef -> DtDef
 freezeDef tbl (DtDef n ty body sp) = DtDef n (freezeTerm tbl ty) (freezeTerm tbl body) sp
 freezeDef tbl (DtAxiom n ty sp) = DtAxiom n (freezeTerm tbl ty) sp
-freezeDef tbl (DtExtern n ty c sp) = DtExtern n (freezeTerm tbl ty) c sp
 
 defTermMetas : DtDef -> List Int
 defTermMetas d = append (termMetasAll (dtDefType d)) (defBodyMetas d)
@@ -424,7 +422,6 @@ defTermMetas d = append (termMetasAll (dtDefType d)) (defBodyMetas d)
 defBodyMetas : DtDef -> List Int
 defBodyMetas (DtDef _ _ body _) = termMetasAll body
 defBodyMetas (DtAxiom _ _ _) = []
-defBodyMetas (DtExtern _ _ _ _) = []
 
 -- | 写摘要前的冻结：模块内首次出现的擦除位残 meta → 负编号。无残留 meta 时原样返回。
 export freezeCachedProgram : String -> CachedProgram -> CachedProgram

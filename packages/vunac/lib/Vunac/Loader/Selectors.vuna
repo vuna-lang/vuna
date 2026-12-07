@@ -86,7 +86,6 @@ declTopNames : Decl -> List String
 declTopNames (DSig name ctx ty ref) = [name]
 declTopNames (DFun name pats body ref) = [name]
 declTopNames (DAxiom name ty ref) = [name]
-declTopNames (DExtern name cName ty ref) = [name]
 declTopNames (DClass name params supers methods ref) = name :: classMethodNames methods
 declTopNames (DRecord name params fields derivings viaField lin ref) = [name]
 declTopNames (DData name params kind ctors derivings viaField dataKind style lin ref) =

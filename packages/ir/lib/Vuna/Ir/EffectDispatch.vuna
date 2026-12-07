@@ -166,7 +166,6 @@ dispatchAlts fuel alts =
 dispatchDef : IrDef -> IrDef
 dispatchDef (IrDef n ar deps sigTy body recOk initGuard sp) =
   IrDef n ar deps sigTy (dispatch (dispatchFuelOfBody body) body) recOk initGuard sp
-dispatchDef d = d
 
 dispatchGroup : IrGroup -> IrGroup
 dispatchGroup (IrGroup isRec defs) = IrGroup isRec (map dispatchDef defs)

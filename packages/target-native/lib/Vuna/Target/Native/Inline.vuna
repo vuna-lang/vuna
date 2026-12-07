@@ -80,15 +80,11 @@ inlineDefs recNames defs =
   in (reverse st.inlOut, st.inlCount > 0)
 
 runtimeArityOfDef : IrDef -> Int
-runtimeArityOfDef (IrExternDef _ _ _ _) = 0 - 1
-runtimeArityOfDef (IrDef _ _ _ _ body _ _ _) =
-  case body of
-    IrLam bs _ _ => length (runtimeBindersOf bs)
-    _ => 0 - 1
+runtimeArityOfDef (IrDef _ _ _ _ (IrLam bs _ _) _ _ _) = length (runtimeBindersOf bs)
+runtimeArityOfDef (IrDef _ _ _ _ _ _ _ _) = 0 - 1
 
 -- | 体的内联资格：有初始化守卫、体太大、体里带 lambda 都不收。
 inlinableBodyOfDef : IrDef -> Bool
-inlinableBodyOfDef (IrExternDef _ _ _ _) = False
 inlinableBodyOfDef (IrDef _ _ _ _ body _ guard _) =
   if guard then
     False
@@ -98,8 +94,6 @@ inlinableBodyOfDef (IrDef _ _ _ _ body _ guard _) =
       _ => False
 
 inlineOne : List IrDef -> Inl -> IrDef -> Inl
-inlineOne _ st (IrExternDef name ty sym span) =
-  { st | inlOut = IrExternDef name ty sym span :: st.inlOut }
 inlineOne defs st (IrDef nm ar deps ty body recOk guard span) =
   let
     started = { st | inlFuel = rwFuelOf body }
@@ -716,8 +710,6 @@ inlineTailDefs recNames defs =
   in (reverse st.tiOut, st.tiChanged)
 
 tailInlineOne : List String -> List (String, Int) -> HashMap String Int -> List IrDef -> TInl -> IrDef -> TInl
-tailInlineOne _ _ _ _ st (IrExternDef name ty sym span) =
-  { st | tiOut = IrExternDef name ty sym span :: st.tiOut }
 tailInlineOne recNames order arities defs st (IrDef nm ar deps ty body recOk guard span) =
   if not (memStr nm recNames) then
     { st | tiOut = IrDef nm ar deps ty body recOk guard span :: st.tiOut }
@@ -817,31 +809,28 @@ tryTailInline arities defs _current name args st =
   else
     case findDef name defs of
       Nothing => Nothing
-      Just d =>
-        case d of
-          IrExternDef _ _ _ _ => Nothing
-          IrDef _ _ _ _ body _ guard _ =>
-            if guard then
-              Nothing
-            else
-              case body of
-                IrLam bs _ inner =>
-                  let
-                    rbs = runtimeBindersOf bs
-                  in if length rbs /= length args then
-                    Nothing
-                  else if not (allInlinableArg arities args) then
-                    Nothing
-                  else if irSize inner > tailInlineSize then
-                    Nothing
-                  else if hasLam inner then
-                    Nothing
-                  else
-                    let
-                      body2 = inlineBody (pairBinders rbs args) inner
-                      st2 = { st | tiUsed = st.tiUsed + 1, tiChanged = True }
-                    in Just (body2, st2)
-                _ => Nothing
+      Just (IrDef _ _ _ _ body _ guard _) =>
+        if guard then
+          Nothing
+        else
+          case body of
+            IrLam bs _ inner =>
+              let
+                rbs = runtimeBindersOf bs
+              in if length rbs /= length args then
+                Nothing
+              else if not (allInlinableArg arities args) then
+                Nothing
+              else if irSize inner > tailInlineSize then
+                Nothing
+              else if hasLam inner then
+                Nothing
+              else
+                let
+                  body2 = inlineBody (pairBinders rbs args) inner
+                  st2 = { st | tiUsed = st.tiUsed + 1, tiChanged = True }
+                in Just (body2, st2)
+            _ => Nothing
 
 nameOrder : List IrDef -> Int -> List (String, Int) -> List (String, Int)
 nameOrder [] _ acc = acc
@@ -884,34 +873,31 @@ firstLsrPlan (d :: rest) =
     Nothing => firstLsrPlan rest
 
 lsrPlanOf : IrDef -> Maybe LsrPlan
-lsrPlanOf (IrExternDef _ _ _ _) = Nothing
-lsrPlanOf (IrDef name arity _ _ body _ _ _) =
-  case body of
-    IrLam bs _ inner =>
-      case inner of
-        IrIf (IrRtApp (RtC RtLeInt) [IrVar n, IrInt 0]) _ rest =>
-          case lsrSelfArgs name rest of
-            Just args =>
-              let
-                rbs = runtimeBindersOf bs
-              in if length args /= arity then
-                Nothing
-              else
-                case lsrCounterIdx rbs args 0 of
-                  Just idx =>
-                    case lsrNthBinder idx rbs of
-                      Just nb =>
-                        if nb.irBinderId == n.irBinderId && lsrCountVar nb.irBinderId inner == 3 && lsrCountGlobal name inner == 1 then
-                          case lsrSubKs nb.irBinderId inner of
-                            [k] => if k > 1 then Just (LsrPlan name arity idx nb.irBinderId k) else Nothing
-                            _ => Nothing
-                        else
-                          Nothing
-                      Nothing => Nothing
+lsrPlanOf (IrDef name arity _ _ (IrLam bs _ inner) _ _ _) =
+  case inner of
+    IrIf (IrRtApp (RtC RtLeInt) [IrVar n, IrInt 0]) _ rest =>
+      case lsrSelfArgs name rest of
+        Just args =>
+          let
+            rbs = runtimeBindersOf bs
+          in if length args /= arity then
+            Nothing
+          else
+            case lsrCounterIdx rbs args 0 of
+              Just idx =>
+                case lsrNthBinder idx rbs of
+                  Just nb =>
+                    if nb.irBinderId == n.irBinderId && lsrCountVar nb.irBinderId inner == 3 && lsrCountGlobal name inner == 1 then
+                      case lsrSubKs nb.irBinderId inner of
+                        [k] => if k > 1 then Just (LsrPlan name arity idx nb.irBinderId k) else Nothing
+                        _ => Nothing
+                    else
+                      Nothing
                   Nothing => Nothing
-            Nothing => Nothing
-        _ => Nothing
+              Nothing => Nothing
+        Nothing => Nothing
     _ => Nothing
+lsrPlanOf (IrDef name arity _ _ _ _ _ _) = Nothing
 
 lsrSelfArgs : String -> Ir -> Maybe (List Ir)
 lsrSelfArgs name (IrTail inner) = lsrSelfArgs name inner
@@ -1061,24 +1047,21 @@ lsrCallersOf plan defs = lsrCallersGo plan defs
 
 lsrCallersGo : LsrPlan -> List IrDef -> Maybe Unit
 lsrCallersGo _ [] = Just MkUnit
-lsrCallersGo plan (d :: rest) =
-  case d of
-    IrExternDef _ _ _ _ => lsrCallersGo plan rest
-    IrDef name _ _ _ body _ _ _ =>
-      if name == plan.lsrName then
-        lsrCallersGo plan rest
-      else if lsrCountGlobal plan.lsrName body == 0 then
-        lsrCallersGo plan rest
-      else
-        case lsrCallerArgs plan body of
-          Just args =>
-            if length args == plan.lsrArity then
-              case lsrArgAt plan.lsrIdx args of
-                Just (IrInt n0) => if n0 >= 0 then lsrCallersGo plan rest else Nothing
-                _ => Nothing
-            else
-              Nothing
-          Nothing => Nothing
+lsrCallersGo plan ((IrDef name _ _ _ body _ _ _) :: rest) =
+  if name == plan.lsrName then
+    lsrCallersGo plan rest
+  else if lsrCountGlobal plan.lsrName body == 0 then
+    lsrCallersGo plan rest
+  else
+    case lsrCallerArgs plan body of
+      Just args =>
+        if length args == plan.lsrArity then
+          case lsrArgAt plan.lsrIdx args of
+            Just (IrInt n0) => if n0 >= 0 then lsrCallersGo plan rest else Nothing
+            _ => Nothing
+        else
+          Nothing
+      Nothing => Nothing
 
 -- | 调用方里目标定义的实参（要求整个函数体只引用它一次）。
 lsrCallerArgs : LsrPlan -> Ir -> Maybe (List Ir)
@@ -1165,7 +1148,6 @@ lsrFindInAlts name (a :: rest) =
     Nothing => lsrFindInAlts name rest
 
 lsrApply : LsrPlan -> IrDef -> IrDef
-lsrApply _ (d@(IrExternDef _ _ _ _)) = d
 lsrApply plan (IrDef name ar deps ty body recOk guard span) =
   if name == plan.lsrName then
     IrDef name ar deps ty (lsrRewriteBody plan body) recOk guard span
@@ -1294,7 +1276,6 @@ export simplifyDefs : List IrDef -> List IrDef
 simplifyDefs = map simplifyDef
 
 simplifyDef : IrDef -> IrDef
-simplifyDef (IrExternDef name ty sym span) = IrExternDef name ty sym span
 simplifyDef (IrDef nm ar deps ty body recOk guard span) =
   IrDef nm ar deps ty (simplifyIr body) recOk guard span
 
@@ -1400,7 +1381,6 @@ export inlineFloatLetsDefs : List IrDef -> List IrDef
 inlineFloatLetsDefs = map inlineFloatLetsDef
 
 inlineFloatLetsDef : IrDef -> IrDef
-inlineFloatLetsDef (IrExternDef name ty sym span) = IrExternDef name ty sym span
 inlineFloatLetsDef (IrDef nm ar deps ty body recOk guard span) =
   IrDef nm ar deps ty (floatLetsIr body) recOk guard span
 
@@ -1598,7 +1578,6 @@ mergeDefsGo (d :: rest) n =
   in (firstOf p :: firstOf q, secondOf q)
 
 mergeTailDef : IrDef -> Int -> (IrDef, Int)
-mergeTailDef (IrExternDef n t s sp) k = (IrExternDef n t s sp, k)
 mergeTailDef (IrDef n a deps ty body recOk guard span) k =
   let
     p = mergeTailIr body k
@@ -1700,7 +1679,6 @@ export floatDefs : List IrDef -> List IrDef
 floatDefs defs = map floatDef defs
 
 floatDef : IrDef -> IrDef
-floatDef (IrExternDef name ty sym span) = IrExternDef name ty sym span
 floatDef (IrDef nm ar deps ty body recOk guard span) =
   IrDef nm ar deps ty (floatIr body) recOk guard span
 
@@ -1812,7 +1790,6 @@ export cseDefs : List IrDef -> List IrDef
 cseDefs defs = map cseDef defs
 
 cseDef : IrDef -> IrDef
-cseDef (IrExternDef name ty sym span) = IrExternDef name ty sym span
 cseDef (IrDef nm ar deps ty body recOk guard span) =
   let
     body1 =

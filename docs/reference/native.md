@@ -11,7 +11,7 @@
 > 老代靠写屏障标记的卡片）；对象布局见 §2，回收契约见 [native-runtime.md](native-runtime.md) §1.2。
 > `main : Eff r a`（含带行的宿主效应，
 > 入口自动预装 `runXHost`）与值句柄可变容器（`Base.Container.Mut*`）可用；`perform` / `handle` 走**库机器**
-> （`Control` 循环 + trampoline）实现一次性续延（§3.4）。FFI / extern 仍被明确拒绝（`NativeUnsupported`）。
+> （`Control` 循环 + trampoline）实现一次性续延（§3.4）。未实现的宿主操作仍被明确拒绝（`NativeUnsupported`）。
 > 实现入口：`Vuna.Target.Native.{Model,Abi,Pal,Gc,Runtime,Module,Render}`，
 > 插件入口 `Vuna.Target.Native.Plugin`。运行时符号、GC 与边界见 [native-runtime.md](native-runtime.md)。
 
@@ -531,7 +531,7 @@ base 定义即使含不支持构造也不拒绝（与 wasm 的 `collectNeeded` �
 
 生成失败时，诊断后面附一次静态审计（`Native.Audit`）：把可达定义里**全部**不支持的
 构造按种类计数（缺失符号、运行时符号当值、runtime app arity、多 binder `let`、
-effect bind、extern），每类给计数与最多三个例子，避免「一次只报一个 unsupported」的
+effect bind），每类给计数与最多三个例子，避免「一次只报一个 unsupported」的
 串行试错。
 
 | IR 节点 | 当前 | 说明 |
@@ -551,7 +551,6 @@ effect bind、extern），每类给计数与最多三个例子，避免「一次
 | `IrRt` | 支持白名单值形态 | `@ir@natSucc`（调用 head）与入口 show 由 Module 特化；作为值同样生成 wrapper 闭包 |
 | Float | 支持 | 堆对象 `[f64]`；字面量是 `.rodata` 的 `.double` 常量（`lea`）；比较按 OCaml 语义；展示走 `Base.Data.Float.floatRender` |
 | Effect handler | 支持 | `perform` / `handle` 的一次性续延；§3.4 |
-| extern | 拒绝 | `native target: ... not supported yet` |
 | 其余宿主原语（`readLine` / `readBytes` / `strFromFloat` / raw net） | 拒绝 | IR 校验阶段 `CG_RuntimeSymbolUnsupported` |
 | 多线程原语 | 支持 | `thread_spawn` / `thread_join` / `thread_detach` / `mutex*` / `condvar*` / `atomic*`（`clone` + futex；并行区 STW 回收，宿主态按线程隔离，线程表 4096 槽 + 高水位扫描，死线程栈 / scratch 缓存复用，见 [primitives.md](primitives.md) §6.2） |
 

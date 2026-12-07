@@ -192,7 +192,6 @@ doStmtPatsOnto (s :: rest) tail =
 export declExprs : Decl -> List Expr
 declExprs (DData _ _ kind ctors _ _ _ _ _ _) = kind :: ctorTypes ctors
 declExprs (DAxiom _ ty _) = [ty]
-declExprs (DExtern _ _ ty _) = [ty]
 declExprs (DSig _ ctx ty _) = append ctx [ty]
 declExprs (DFun _ _ body _) = [body]
 declExprs (DRecord _ _ fields _ _ _ _) = fieldTypes fields
@@ -206,7 +205,6 @@ declPats (DFun _ pats _ _) = pats
 declPats (DInstance _ _ methods _) = concatMap declPats methods
 declPats (DData _ _ _ _ _ _ _ _ _ _) = []
 declPats (DAxiom _ _ _) = []
-declPats (DExtern _ _ _ _) = []
 declPats (DSig _ _ _ _) = []
 declPats (DRecord _ _ _ _ _ _ _) = []
 declPats (DClass _ _ _ _ _) = []
@@ -503,8 +501,6 @@ mapDeclWith ef pf df tf (DData name params kind ctors derivings viaField dataKin
     (\kind2 => Vunac.Base.Check.bind (mapCtors ef ctors) (\ctors2 => OkC (DData name params kind2 ctors2 derivings viaField dataKind style lin sp)))
 mapDeclWith ef pf df tf (DAxiom name ty sp) =
   Vunac.Base.Check.bind (ef ty) (\ty2 => OkC (DAxiom name ty2 sp))
-mapDeclWith ef pf df tf (DExtern name cName ty sp) =
-  Vunac.Base.Check.bind (ef ty) (\ty2 => OkC (DExtern name cName ty2 sp))
 mapDeclWith ef pf df tf (DSig name ctx ty sp) =
   Vunac.Base.Check.bind
     (mapExprList ef ctx)

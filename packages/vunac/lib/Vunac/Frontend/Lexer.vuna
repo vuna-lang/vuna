@@ -190,8 +190,6 @@ isKeyword s =
     || s
     == "axiom"
     || s
-    == "extern"
-    || s
     == "case"
     || s
     == "of"

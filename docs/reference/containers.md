@@ -74,7 +74,7 @@
 
 ```text
 默认 List
-├─ 要 O(1) 随机读 / 定长同构块 / 交给 FFI ──────────→ Array
+├─ 要 O(1) 随机读 / 定长同构块 ────────────────────→ Array
 │   └─ 长度与下标要进类型 ────────────────────────→ Vec（O(1) 读，见 §3.2）
 ├─ 惰性、纯、逐元素流水线 ────────────────────────→ Stream
 ├─ 数据源本身是效应（IO / 分块读）───────────────→ Cursor
@@ -89,7 +89,7 @@
 配套判断：
 
 - **默认 `List`**：`map` / `filter` / `foldl` / 模式匹配都在这里；头插 O(1)，结构共享最便宜。
-- **要随机读或 FFI** → `Array`。FFI 只接受 `Array Int` / `Array String` / `Array Bool`。
+- **要随机读** → `Array`（定长、O(1) 下标）。
 - **要随机读 + 长度进类型** → `Vec`。表示是元素数组：`get` O(1)，`Fin n` 让越界在类型层不可能；构建/结构匹配仍会复制整块。
 - **惰性纯顺序** → `Stream`；**效应源 / 可续读** → `Cursor`。
 - **FIFO / 优先** → `Queue` / `PriorityQueue`，不要拿 `List` 手写（`pop` 的摊还 O(1) 已经做过）。
@@ -141,7 +141,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 类型 | `Array a`；内建类型构造子，没有 `data` 构造子；模板是 `fromList` / `make` / `init` / `[||]` / `arrayEmpty` |
-| 角色 | 定长、O(1) 随机读、FFI 边界；`map` / `init` 不经过 List |
+| 角色 | 定长、O(1) 随机读；`map` / `init` 不经过 List |
 | 表示 | OCaml `'a array`；语言层不可变（不暴露原地写）；核心下标/折叠在 `ArrayCore`（`HashMap` 只依赖它） |
 | 复杂度 | `get` / `length` O(1)；`set` / `insertAt` / `removeAt` **复制整块 O(n)**；`make` O(n)；`map` / `init` O(n)（构建期 `MutDynArray` + `dynToArray`，含一次额外拷贝） |
 | 禁止用法 | 循环里 `set` 累加（copy-on-write ⇒ 总代价 O(n²)，构建期用 `MutArray` / `MutDynArray`）；把 `set` 当原地写并假定共享者能看到；假定越界会返回 `Maybe`（下标是运行时界，越界是宿主异常；需要可恢复就先比 `length` 或用 `Vec.getMaybe`）；指望 `map` / `init` 零额外拷贝（它们先写 `MutDynArray` 再冻结） |

@@ -656,7 +656,6 @@ directOriginal eff (IrDef n ar deps sigTy body r g sp) =
       else
         body1
   in IrDef n ar deps sigTy body2 r g sp
-directOriginal eff d = d
 
 -- | `__direct` 双发射（Eff 返回、ar > 0）；没有就返回空表。
 directTwin : (String -> Maybe Int) -> IrDef -> List IrDef
@@ -681,7 +680,6 @@ directTwin eff (IrDef n ar deps sigTy body r g sp) =
       else
         []
     Nothing => []
-directTwin eff _ = []
 
 -- | 递归组：原定义与 twin 必须在同一个 `let rec` 里（原定义可能直接调用 twin）；
 --   非递归组：twin 单独成组放在原定义之后（twin 可能引用原定义，OCaml 的非递归

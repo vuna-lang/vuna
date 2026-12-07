@@ -173,7 +173,6 @@ declFunsOf : Decl -> List String
 declFunsOf (DSig n _ _ _) = [n]
 declFunsOf (DFun n _ _ _) = [n]
 declFunsOf (DAxiom n _ _) = [n]
-declFunsOf (DExtern n _ _ _) = [n]
 declFunsOf _ = []
 
 -- | 内部：class 声明的方法名（其他声明给 []）。

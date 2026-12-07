@@ -36,7 +36,6 @@ simplifyDefs recs [] = []
 simplifyDefs recs (d :: rest) = simplifyDef recs d :: simplifyDefs recs rest
 
 simplifyDef : List (String, List (Int, String)) -> IrDef -> IrDef
-simplifyDef recs (IrExternDef name ty cName span) = IrExternDef name ty cName span
 simplifyDef recs (IrDef name ar deps ty body recOk guard span) =
   IrDef name ar deps ty (simplify recs True (fuelOf body) body) recOk guard span
 

@@ -308,7 +308,6 @@ countAltM fuel m =
       Just a => countBs a.irAltBinders + countAnfBinders (fuel - 1) a.irAltBody
 
 anfDef : Int -> IrDef -> IrDef
-anfDef fuel (d@(IrExternDef _ _ _ _)) = d
 anfDef fuel (IrDef name arity deps ty body recOk initGuard span) =
   let
     b = anf (fuel - 1) (fuel + countAnfBinders (fuel - 1) body) body

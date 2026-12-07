@@ -198,7 +198,7 @@ OCaml 二进制摘要见 `meta.native_sha256` / `meta.ocaml_sha256`）。
   路径等固定缓冲在每线程 scratch），阻塞的宿主 syscall 也发布停车标记；线程体仍是
   `Eff []`，宿主效应族要在 worker 体内显式装 handler（`runFsHost`，见
   [primitives.md](primitives.md) §6.2）。
-- **能力面**：FFI / extern、stdin 的 `readLine` / `readBytes`、net 不在支持面；native 目标
+- **能力面**：stdin 的 `readLine` / `readBytes`、net 不在支持面；native 目标
   没有 entry 能力检查（gh#132）。
 - **优化边界**：带捕获的高阶参数、部分应用 shim、逐点 `alloc` 调用仍按慢路径走（gh#92）；
   死槽清零给 `self` 产物带来约 1.5 MB 的文本体积成本，是已接受的取舍（DEC-deadslot）。

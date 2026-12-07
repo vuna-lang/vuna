@@ -572,7 +572,6 @@ inlineDefsOnceGo ws acc (d :: rest) =
 
 -- | 单个定义跑一次包装内联；外部定义原样返回。
 inlineDefOnce : List (String, Wrapper) -> IrDef -> (IrDef, Bool)
-inlineDefOnce ws (IrExternDef n t s sp) = (IrExternDef n t s sp, False)
 inlineDefOnce ws (IrDef name ar deps ty body r g sp) =
   let
     q = inlineWrappersIn ws (64 + 8 * irSize body) body
@@ -1207,7 +1206,6 @@ rewriteDef clones next (d@(IrDef name ar deps ty body r g sp)) =
   let
     p = rewriteExpr clones (64 + 8 * irSize body) next body
   in (IrDef name ar deps ty (firstOf p) r g sp, secondOf p)
-rewriteDef clones next (d@(IrExternDef _ _ _ _)) = (d, next)
 
 -- | 结构化改写：展开 handler 调用、把 perform 换掉，并递归子项。
 rewriteExpr : List ClauseClone -> Int -> Int -> Ir -> (Ir, Int)

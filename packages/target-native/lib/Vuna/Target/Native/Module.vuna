@@ -598,7 +598,7 @@ cafBssOf defs =
 cafCellOf : IrDef -> List NativeBss
 cafCellOf d = if isCafDef d then [NativeBss (nativeCafCellLabel (irDefName d)) 8 8] else []
 
--- | 有体的零参定义（extern 的 `irDefArity` 也是 0，但没有可求值的体）。
+-- | 有体的零参定义。
 isCafDef : IrDef -> Bool
 isCafDef d =
   case irDefBody d of
@@ -3626,11 +3626,10 @@ bindArgsGo (b :: rest) i st =
 export resolveAliasDefs : List IrDef -> List IrDef
 resolveAliasDefs defs = map (resolveDefAliases defs) defs
 
--- | 单个定义：前缀里的 defs 表决定别名解析结果。extern 定义原样返回。
+-- | 单个定义：前缀里的 defs 表决定别名解析结果。
 resolveDefAliases : List IrDef -> IrDef -> IrDef
 resolveDefAliases defs (IrDef nm ar deps ty body recOk guard span) =
   IrDef nm ar deps ty (resolveAliasIn (64 + 4 * irSize body) defs body) recOk guard span
-resolveDefAliases _ d = d
 
 resolveAliasIn : Int -> List IrDef -> Ir -> Ir
 resolveAliasIn fuel defs ir = if fuel <= 0 then ir else resolveAliasStep (fuel - 1) defs ir
@@ -3794,8 +3793,6 @@ defsUseThread defs = foldl (\a, d => a || defUsesThread d) False defs
 -- | 生成一个定义；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是文件局部
 --   符号，计数按模块保存；重编号不会跨模块扩散）。
 genDefFunc : List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> List String -> List String -> List IrTyDecl -> Int -> Bool -> List (Int, Int, Int) -> IrDef -> NRes (List NativeFunc, Int, List NativeClosure)
-genDefFunc _defs _pools _floats _recNames _allocs _fams _nextLabel _threaded _pfacts (IrExternDef name _ _ _) =
-  unsupported "native target: extern definition `${name}` is not supported yet"
 genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrDef name arity _ _ body _ _ _) =
   let
     -- 本函数来参区：零参定义没有调用者压的栈实参，其余按标准 ABI 推算。
@@ -4802,7 +4799,6 @@ anyEffectOpAltM fuel m =
 -- | 单个定义是否含真实效应 op。
 defHasEffectOp : IrDef -> Bool
 defHasEffectOp (IrDef _ _ _ _ body _ _ _) = hasEffectOpThunk (64 + 8 * irSize body) body
-defHasEffectOp _ = False
 
 -- | 可达定义里是否含真实效应 op（整程序门控）。
 anyDefHasEffectOp : List IrDef -> Bool

@@ -74,11 +74,9 @@ defsFuel (d :: rest) =
   in if n > 1000000 then 1000000 else n + defsFuel rest
 
 fuelOfDef : IrDef -> Int
-fuelOfDef (IrExternDef _ _ _ _) = 1
 fuelOfDef (IrDef _ _ _ _ body _ _ _) = irSize body + 1
 
 bodyOfDef : IrDef -> Maybe Ir
-bodyOfDef (IrExternDef _ _ _ _) = Nothing
 bodyOfDef (IrDef _ _ _ _ body _ _ _) = Just body
 
 -- ---------------------------------------------------------------
@@ -164,11 +162,8 @@ runtimeParams : List IrBinder -> List IrBinder
 runtimeParams bs = filter isRuntime bs
 
 declOf : IrDef -> (String, List IrBinder)
-declOf (IrExternDef name _ _ _) = (name, [])
-declOf (IrDef name _ _ _ body _ _ _) =
-  case body of
-    IrLam bs _ _ => (name, runtimeParams bs)
-    _ => (name, [])
+declOf (IrDef name _ _ _ (IrLam bs _ _) _ _ _) = (name, runtimeParams bs)
+declOf (IrDef name _ _ _ _ _ _ _) = (name, [])
 
 minI : Int -> Int -> Int
 minI a b = if a <= b then a else b

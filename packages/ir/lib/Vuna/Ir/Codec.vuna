@@ -723,7 +723,6 @@ encDef fuel decl acc =
   else
     case decl of
       IrDef name arity deps ty body recOk initGuard span => B.encTag 0 (B.encStr name (B.encInt arity (encStrs deps (encIrTyM (fuel - 1) ty (encIr (fuel - 1) body (B.encBool recOk (B.encBool initGuard (encSpanM span acc))))))))
-      IrExternDef name ty cName span => B.encTag 1 (B.encStr name (encIrTy (fuel - 1) ty (B.encStr cName (encSpanM span acc))))
 
 decDef : Int -> B.Cur -> Maybe (IrDef, B.Cur)
 decDef fuel c =
@@ -734,7 +733,6 @@ decDef fuel c =
 
 decDefTag : Int -> Int -> B.Cur -> Maybe (IrDef, B.Cur)
 decDefTag 0 fuel c = decDefRec fuel c
-decDefTag 1 fuel c = decDefExtern fuel c
 decDefTag _ fuel c = Nothing
 
 decDefRec : Int -> B.Cur -> Maybe (IrDef, B.Cur)
@@ -770,20 +768,6 @@ decDefRec7 fuel c name arity deps ty body recOk initGuard =
   B.thenPair
     (decSpanM fuel c)
     (\span, c1 => Just (IrDef name arity deps ty body recOk initGuard span, c1))
-
-decDefExtern : Int -> B.Cur -> Maybe (IrDef, B.Cur)
-decDefExtern fuel c = B.thenPair (B.decStr fuel c) (\name, c1 => decDefExtern1 fuel c1 name)
-
-decDefExtern1 : Int -> B.Cur -> String -> Maybe (IrDef, B.Cur)
-decDefExtern1 fuel c name = B.thenPair (decIrTy fuel c) (\ty, c1 => decDefExtern2 fuel c1 name ty)
-
-decDefExtern2 : Int -> B.Cur -> String -> IrTy -> Maybe (IrDef, B.Cur)
-decDefExtern2 fuel c name ty =
-  B.thenPair (B.decStr fuel c) (\cName, c1 => decDefExtern3 fuel c1 name ty cName)
-
-decDefExtern3 : Int -> B.Cur -> String -> IrTy -> String -> Maybe (IrDef, B.Cur)
-decDefExtern3 fuel c name ty cName =
-  B.thenPair (decSpanM fuel c) (\span, c1 => Just (IrExternDef name ty cName span, c1))
 
 encGroup : Int -> IrGroup -> List String -> List String
 encGroup fuel (IrGroup isRec defs) acc = B.encBool isRec (B.encList (encDef (fuel - 1)) defs acc)

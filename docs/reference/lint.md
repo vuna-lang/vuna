@@ -128,7 +128,7 @@ token 的起点，模板字面量（`TTmpl`）的 span end 是字面量结束后
 `tryFuelThread` 判据能接受的形态。
 
 `list-literal` 在 `walkExprGo` 的应用/变量位置与 dispatch 同趟检查（模板插值洞用
-`allow=False` 跳过）；类型位置（签名、axiom/extern、data kind/构造子、record 字段、
+`allow=False` 跳过）；类型位置（签名、axiom、data kind/构造子、record 字段、
 class 方法、instance 上下文/head/方法）仍由 `declFindings` 的 `walkTypeSyntax` 扫描。模板插值洞
 （`EInterp` 的 `IPHole`）跳过：lint 的顶层 token 列表不含洞内 token，`exprText` 无法
 可靠切片（已知边界，见 §6）。

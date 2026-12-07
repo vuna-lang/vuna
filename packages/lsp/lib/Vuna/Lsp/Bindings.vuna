@@ -430,7 +430,6 @@ declTopName (DClass name params supers methods sp) = name
 declTopName (DSig name ctx ty sp) = name
 declTopName (DFun name pats body sp) = name
 declTopName (DAxiom name ty sp) = name
-declTopName (DExtern name cName ty sp) = name
 declTopName (DInstance ctxE head methods sp) = ""
 
 -- | 内部：成员的 doc，键是 `parent\tmember`，按名字后缀查（同一模块里构造子名唯一；
@@ -853,7 +852,6 @@ declCtorDomains (d :: rest) name =
     DRecord rname _ fields _ _ _ _ =>
       if rname == name then Just (map fieldType fields) else declCtorDomains rest name
     DAxiom _ _ _ => declCtorDomains rest name
-    DExtern _ _ _ _ => declCtorDomains rest name
     DSig _ _ _ _ => declCtorDomains rest name
     DFun _ _ _ _ => declCtorDomains rest name
     DClass _ _ _ _ _ => declCtorDomains rest name
@@ -912,7 +910,6 @@ fieldTypeOf (d :: rest) recName wanted =
       if rname == recName then fieldTypeIn wanted fields else fieldTypeOf rest recName wanted
     DData _ _ _ _ _ _ _ _ _ _ => fieldTypeOf rest recName wanted
     DAxiom _ _ _ => fieldTypeOf rest recName wanted
-    DExtern _ _ _ _ => fieldTypeOf rest recName wanted
     DSig _ _ _ _ => fieldTypeOf rest recName wanted
     DFun _ _ _ _ => fieldTypeOf rest recName wanted
     DClass _ _ _ _ _ => fieldTypeOf rest recName wanted

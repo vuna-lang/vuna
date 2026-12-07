@@ -493,7 +493,6 @@ specializeCall st name args =
     Nothing => Nothing
     Just d =>
       case d of
-        IrExternDef _ _ _ _ => Nothing
         IrDef _ _arity _ _ body _ _ _ =>
           case body of
             IrLam bs lamTy inner =>
@@ -683,7 +682,6 @@ drain fuel st (d :: rest) =
     st
   else
     case d of
-      IrExternDef _ _ _ _ => drain (fuel - 1) st rest
       IrDef _ _ _ _ body _ _ _ =>
         let
           before = length st.spDefs

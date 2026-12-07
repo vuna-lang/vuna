@@ -138,7 +138,6 @@ renderIr fuel e =
       IrEffThunk fam ctor _ arity prim => "(effthunk " ++ fam ++ "." ++ ctor ++ "/" ++ strFromInt arity ++ " " ++ renderIr (fuel - 1) prim ++ ")"
 
 export renderDef : IrDef -> String
-renderDef (IrExternDef n ty c _) = "extern " ++ n ++ " : " ++ tyText ty ++ " = " ++ c
 renderDef (IrDef n ar _ ty body _ _ _) =
   "def " ++ n ++ "/" ++ strFromInt ar ++ defSigText ty ++ " = " ++ renderIr 2000 body
 

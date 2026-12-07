@@ -141,16 +141,12 @@ checkAllErasure typeNames (d :: rest) =
 -- 有 span 时前缀 `file:line:col:`（保留 `in `name`: ` 形状）。
 checkOneErasure : HashMap String Bool -> DtDef -> Check Int
 checkOneErasure typeNames d =
-  case dtDefExtern d of
-    -- extern 没有 vuna 体，运行时实现由 OCaml `external` 提供；不参与擦除检查。
-    Just _ => OkC 0
-    Nothing =>
-      case dtDefBody d of
-        Nothing => icInternal "axiom reached the runtime erasure check (partition must erase it)"
-        Just body =>
-          case checkErasure typeNames [] body of
-            ErrC e => ErrC (defLocDiag d e)
-            OkC n => OkC n
+  case dtDefBody d of
+    Nothing => icInternal "axiom reached the runtime erasure check (partition must erase it)"
+    Just body =>
+      case checkErasure typeNames [] body of
+        ErrC e => ErrC (defLocDiag d e)
+        OkC n => OkC n
 
 -- binders：最近绑定在前（名字 + 是否擦除）。
 export showMetaHint : Int -> String

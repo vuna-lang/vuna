@@ -351,7 +351,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 - 续延是**一次性**（one-shot）：resume 两次被 epoch 表拒绝；multi-shot 不做。顺序 effect
   的栈深是常量（trampoline），不随 perform 次数增长；延迟 answer 的 handler（answer 是函数）
   走 `runDetached` + `MkSeed` 快照恢复（[effect-machine.md](effect-machine.md) §9.7）。
-- FFI / extern；stdin 的 `readLine` / `readBytes` 与 net。
+- stdin 的 `readLine` / `readBytes` 与 net。
 - **多线程原语**：`clone` + futex 已实现（`thread_*` / `mutex*` / `condvar*` / `atomic*`），
   并行区用 **STW + safepoint** 回收（TCB 在 `%fs`、线程表、`saved_rsp` / park 协议、
   循环头 `rt_safepoint`、futex 等待与阻塞宿主 syscall 的 `block_begin`/`block_end` 标记）。

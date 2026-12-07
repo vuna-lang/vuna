@@ -17,13 +17,12 @@ import Base.Data.Maybe as Maybe
 import Base.Data.Result as Result
 import Vuna.Ir.Model
 
--- | 定义名 -> 运行时 arity。extern 不参与（没有 IR 调用点）。
+-- | 定义名 -> 运行时 arity。
 arityTableOf : List IrDef -> HashMap String Int
 arityTableOf defs = foldl addDef (HashMap.fromList []) defs
 
 addDef : HashMap String Int -> IrDef -> HashMap String Int
 addDef tbl (IrDef name arity _ _ _ _ _ _) = HashMap.insert name arity tbl
-addDef tbl (IrExternDef _ _ _ _) = tbl
 
 arityOfTable : HashMap String Int -> String -> Maybe Int
 arityOfTable tbl name = HashMap.lookup name tbl
@@ -37,7 +36,6 @@ annotateDefsWith arityOf defs = map (annotateDef arityOf) defs
 annotateDef : (String -> Maybe Int) -> IrDef -> IrDef
 annotateDef arityOf (IrDef name arity deps ty body recOk initGuard span) =
   IrDef name arity deps ty (annotateAt (tailFuelOf body) arityOf True body) recOk initGuard span
-annotateDef arityOf (d@(IrExternDef _ _ _ _)) = d
 
 -- | 对一段函数体做标记（顶层就是结果位置）。codegen 合成效应 thunk 时用。
 export annotateBody : (String -> Maybe Int) -> Ir -> Ir
@@ -159,7 +157,6 @@ annotateAltMaybe fuel arityOf tail (Just alt) = Just (annotateAlt fuel arityOf t
 -- 不满足的形状（自引用当值用、在 lambda 里、在非末字段、在实参里）一律返回 False。
 -- | 单递归定义是否是 TMC 候选（供 OCaml 后端决定是否加 `[@tail_mod_cons]`）。
 export tmcCandidate : IrDef -> Bool
-tmcCandidate (IrExternDef _ _ _ _) = False
 tmcCandidate (IrDef name _ _ _ body _ _ _) =
   let
     -- 定义体是「λ 包住函数体」：剥掉外层 λ，函数体才是结果位置。

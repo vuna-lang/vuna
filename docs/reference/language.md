@@ -184,7 +184,7 @@ M = Int
 
 约束前缀（`f : Eq a, Show a => a -> String`）允许在：顶层签名、`where` / `let`（含 do-let）
 绑定签名、class 方法签名，以及 class 头的父类前缀（`class Functor f => Applicative f where`）。
-语义、绑定顺序、诊断与边界见 [records-classes.md](records-classes.md)。`axiom` / `extern` /
+语义、绑定顺序、诊断与边界见 [records-classes.md](records-classes.md)。`axiom` /
 构造子 / 记录字段 / instance 方法签名写 `=>` 仍报 `[PS_ConstraintUnsupportedHere]`。
 
 显式隐式 binder 可以写在约束之前（`{a b : Type} -> Convert a b => a -> b`）：同一
