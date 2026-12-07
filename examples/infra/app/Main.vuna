@@ -366,7 +366,7 @@ declFixtures =
       "Show"
       [ClassParam "a" Nothing]
       []
-      [ClassMethod "show" (EVar "a" (detachedNodeRef spA)) (detachedNodeRef spA)]
+      [ClassMethod "show" [] (EVar "a" (detachedNodeRef spA)) (detachedNodeRef spA)]
       (detachedNodeRef spB),
     DInstance
       []
