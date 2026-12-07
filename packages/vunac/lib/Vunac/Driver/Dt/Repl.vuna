@@ -28,6 +28,8 @@ import Vunac.Driver.Dt.Seal
 import Vunac.Driver.Dt.Visibility
 import Vunac.Driver.Dt.Materialize
 import Vunac.Driver.Dt.ElabStart
+import Vunac.Driver.Dt.BuiltinElab
+import Vunac.Driver.BuiltinState
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
@@ -46,7 +48,12 @@ import Base.Effect.CoreApi as EffTypes
 export replProgramFull : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (DtProgram, Expr))
 replProgramFull ctx program exprSource =
   do
-    projectR <- loadProjectSource ctx "<repl>" "${program}\n${replExprName} = ${exprSource}\n"
+    projectR <-
+      loadProjectSourceWithPreloaded
+        ctx
+        "<repl>"
+        "${program}\n${replExprName} = ${exprSource}\n"
+        (builtinModulesFor ctx)
     pure (
         case projectR of
           ErrC e => ErrC e
@@ -57,7 +64,7 @@ replProgramFull ctx program exprSource =
                 case splitReplExpr (sealOpaqueDecls (resolvedModules resolved) (resolvedDecls resolved)) of
                   ErrC e => ErrC e
                   OkC p =>
-                    case elabProgramFull ((firstOf p)) of
+                    case elabProgramWithBuiltin ctx (firstOf p) of
                       ErrC e => ErrC e
                       OkC prog => OkC (prog, secondOf p)
       )
@@ -113,7 +120,12 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
     _ = log! "debug" "iface-source=repl modules=${length ifaces}"
     src = "${program}\n${replExprName} = ${exprSource}\n"
   in do
-    loaded <- loadProjectSourceWithPreloaded ctx "<repl>" src (modulesOfIfaces ifaces)
+    loaded <-
+      loadProjectSourceWithPreloaded
+        ctx
+        "<repl>"
+        src
+        (withBuiltinModules ctx (modulesOfIfaces ifaces))
     case loaded of
       ErrC e => pure (ErrC e)
       OkC project =>
@@ -167,15 +179,16 @@ dtInferDefTypes ctx program targets defSource =
               ErrC e => pure (ErrC e)
               OkC arities =>
                 let
-                  (entries, ecStart) = allocTelescopes emptyCtx ecEmpty arities
-                  startGlobals = append entries builtinGlobals
+                  (bEc, bGlobals) = builtinStart ctx
+                  (entries, ecStart) = allocTelescopes emptyCtx bEc arities
+                  startGlobals = append (append entries builtinGlobals) bGlobals
                 in do
                   allDeclsR <- loadReplDecls ctx (program ++ "\n" ++ defSource ++ "\n")
                   pure (
                       case allDeclsR of
                         ErrC e => ErrC e
                         OkC allDecls =>
-                          case elabProgramFullWith ecStart startGlobals (allDecls) of
+                          case elabProgramWithBuiltinFrom ctx ecStart startGlobals allDecls of
                             ErrC e => ErrC e
                             OkC prog =>
                               let
@@ -224,7 +237,7 @@ findDtDef name (d :: rest) = if dtDefName d == name then Just d else findDtDef n
 loadReplDecls : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Eff r (Check (List Decl))
 loadReplDecls ctx source =
   do
-    projectR <- loadProjectSource ctx "<repl>" source
+    projectR <- loadProjectSourceWithPreloaded ctx "<repl>" source (builtinModulesFor ctx)
     pure (
         case projectR of
           ErrC e => ErrC e
@@ -243,7 +256,7 @@ dtBindingTypes ctx program =
         case declsR of
           ErrC e => ErrC e
           OkC decls =>
-            case elabProgramFull (decls) of
+            case elabProgramWithBuiltin ctx decls of
               ErrC e => ErrC e
               OkC prog =>
                 let
@@ -255,7 +268,7 @@ dtBindingTypes ctx program =
 export dtGoalsSource : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))
 dtGoalsSource ctx label source =
   do
-    projectR <- loadModuleSource ctx label source
+    projectR <- loadModuleSourceWithPreloaded ctx label source (builtinModulesFor ctx)
     pure (
         case projectR of
           ErrC e => ErrC e
@@ -269,7 +282,7 @@ dtGoalsSource ctx label source =
 export dtElabSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check DtElabInfo)
 dtElabSourceTolerant ctx label source =
   do
-    projectR <- loadModuleSource ctx label source
+    projectR <- loadModuleSourceWithPreloaded ctx label source (builtinModulesFor ctx)
     pure (
         case projectR of
           ErrC e => ErrC e

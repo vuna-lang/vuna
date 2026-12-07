@@ -13,7 +13,7 @@ vuna-container-growth	容器 O(1) / O(log n) 的增长率
 vuna-diag	诊断码覆盖 / 位置 / 文案策略
 vuna-doc-coverage	整仓 docstring 覆盖基线（只降不增）
 vuna-effect-machine-growth	效应机器帧深度 / answer-row 增长率
-vuna-core-source	编译器内嵌 Core 源码与 packages/core/lib/Core.vuna 同步
+vuna-builtin-artifact	内嵌 Core 精化产物与 packages/core/lib/Core.vuna 同步、无构建路径
 vuna-fmt	全仓格式化一致
 vuna-frontend-growth	前端解析 / 检查增长率
 vuna-iface-selftest	接口载荷哈希自证
