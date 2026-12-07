@@ -17,8 +17,8 @@ import Vunac.Loader.Fixity
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Packages.Pkg
-import Vuna.Toolkit.Doc.Comments
-import Vuna.Toolkit.Doc.Types
+import Vunac.Frontend.DocComments
+import Vunac.Frontend.DocTypes
 import Vuna.Toolkit.SourceScan
 import Vuna.Toolkit.FixityCache
 import Vuna.Toolkit.Index.Types

@@ -178,8 +178,8 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 
 | 模块 | 职责 |
 | --- | --- |
-| `Vuna.Toolkit.Doc.Comments` | 识别 `-- |` / `{- | -}` / 同行尾随 `-- ^`、关联声明、普通注释排除 |
-| `Vuna.Toolkit.Doc.Types` | DocBlock / DocTable 数据模型 |
+| `Vunac.Frontend.DocComments` | 识别 `-- |` / `{- | -}` / 同行尾随 `-- ^`、关联声明、普通注释排除 |
+| `Vunac.Frontend.DocTypes` | DocBlock / DocTable 数据模型 |
 | `Vuna.Toolchain.Doc.Model` | AST + DocTable → DocBook（模块/条目/成员） |
 | `Vuna.Toolchain.Doc.Prose` | docstring 受限 Markdown → HTML |
 | `Vuna.Toolchain.Doc.Html` | 单文件 HTML（内联 CSS/JS + 搜索 JSON） |

@@ -80,6 +80,8 @@ modules = [
   "Vunac.Frontend.Canonical.Ast",
   "Vunac.Frontend.Canonical.Pkg",
   "Vunac.Frontend.Cst",
+  "Vunac.Frontend.DocComments",
+  "Vunac.Frontend.DocTypes",
   "Vunac.Frontend.Lexer",
   "Vunac.Frontend.Manifest",
   "Vunac.Frontend.Packages.Pkg",

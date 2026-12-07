@@ -1,6 +1,6 @@
 -- | `vuna doc` 的门面：只重导出 [Vuna.Toolchain.Doc.Run.runDoc]。
 --
--- 分层：[Vuna.Toolkit.Doc.Comments] 从 `lexComments` 的注释里识别 docstring 并关联声明；
+-- 分层：[Vunac.Frontend.DocComments] 从 `lexComments` 的注释里识别 docstring 并关联声明；
 -- [Vuna.Toolchain.Doc.Model] 把 AST 与 `DocTable` 构建成 `DocBook`；[Vuna.Toolchain.Doc.Prose] 把受限 Markdown
 -- 渲染成 HTML；[Vuna.Toolchain.Doc.Html] 输出单文件 HTML（内联 CSS/JS + 搜索索引）；
 -- [Vuna.Toolchain.Doc.Run] 处理参数、包发现、`[export]`、`--check` 与写出。
