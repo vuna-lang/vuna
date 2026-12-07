@@ -29,7 +29,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O8 | 文本日志走 `log!` + `VUNA_LOG`（`dbg!` 已删除），不再产出结构化日志事件 | 单一文本通道：级别阈值 + scope 过滤 + text/jsonl 两种输出；规范见 [logging.md](logging.md) |
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按 `Domain.self_index` 注册到全局表，信号处理器不碰 `Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = `Gc` 计数器差（便宜、确定）+ 可选的 `Gc.Memprof` 分配栈（level 3）+ 进程 RSS / 峰值 RSS（Linux `/proc/self/status` 的 `VmRSS` / `VmHWM`） | OCaml 5.5 的 `Unix` 没有 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
-| O11 | CDP 只做 **Profiler 子集**，但传输就是 CDP 客户端要的那一套：HTTP/1.1 发现端点 + WebSocket（`vuna-http` + `Http.WebSocket`），vuna 侧自持 SHA-1/base64 | 为浏览器协议补的是通用库（中立包 + base 的纯算法），不是框架特判 |
+| O11 | **不提供 live 调试服务**：`vuna-dev obs serve`（CDP over HTTP/WebSocket）已删除（gh#799）；trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只做离线 trace 工具，不维护第二套调试协议；需要 live 采样时在后续阶段重新设计 |
 | O12 | wasm / native 后端只提供**叶子原语**的 no-op 桩；`obsSpan` 应用 thunk 并返回结果，但不写计时事件 | 两个后端都不支持 trace 写入；thunk 语义与 OCaml 关闭路径一致，不能吞掉用户计算 |
 | O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
 | O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
@@ -420,8 +420,5 @@ vuna-dev obs validate TRACE
   但短窗口内不保证每个 domain 都被采样到。需要「每个 domain 必有一条」时不能用采样，改用
   每 domain 自己的 span / 计数。
 - wasm/native 的 span 只透传 thunk，不产生事件；采样同样不生效（O12）。
-- `serve --cdp` 是**离线**的：数据源是已有的 trace 文件，不是附加到运行中进程做 live 采样
-  （实现 `Vuna.Dev.Obs.Serve`；HTTP 发现端点 + WebSocket 都由 serve 自己做，经中立库 `vuna-http`）。
-  因此它不是 DAP/调试器，也没有 `Runtime.evaluate` / `Debugger.*`；CDP 只覆盖 Profiler 子集。
 - trace 与缓存：trace 永不进对象库（O5），因此「同一输入两次构建的 trace 不可比较字节」是设计
   而不是缺陷——比较用 `summarize --baseline`。
