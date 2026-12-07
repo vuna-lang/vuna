@@ -29,15 +29,11 @@
 | `packages/repl` | `vuna-repl` | `Vuna.Repl.*` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
 | `packages/test` | `vuna-test` | `Test.*` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*` / `Test.Runner`） |
 | `packages/json` | `vuna-json` | `Vuna.Json.*` | `Vuna.Json.*` |
-| `packages/http` | `vuna-http` | `Http.*` | `Http.*` |
-| `packages/web` | `vuna-web` | `Web.*` | `Web.*` |
-| `packages/web-cli` | `vuna-web-cli` | `Vuna.WebCli.*` | `Vuna.WebCli.*` |
-| `packages/plugin-web` | `vuna-plugin-web` | `Vuna.WebPlugin.*` | `Vuna.WebPlugin.*` |
 | `packages/obs` | `vuna-obs` | `Obs` | `Obs` |
 
 ## 2. 命令插件三段式
 
-每个命令插件 `<Root>`（Fmt/Lint/Lsp/Repl/Dev/Test/Web）用同一组模块名：
+每个命令插件 `<Root>`（Fmt/Lint/Lsp/Repl/Dev/Test）用同一组模块名：
 
 | 模块 | 职责 |
 |---|---|

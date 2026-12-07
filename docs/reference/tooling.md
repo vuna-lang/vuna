@@ -25,7 +25,7 @@ $ nix/tools/dev-loop.sh --all -- version
 $ eval "$(nix/tools/dev-loop.sh --print-env)"       # 进子 shell 手工反复跑
 ```
 
-- `-p/--pkg` 可重复；短名 `cli` / `toolchain` / `dev` / `web` / `native` / `wasm` / `compiler`。
+- `-p/--pkg` 可重复；短名 `cli` / `toolchain` / `dev` / `native` / `wasm` / `compiler`。
 - 包状态与包对象都在包/项目内（`<pkg>/.vuna`、`<项目根>/.vuna/packages`；`VUNA_PKG_STATE` 覆盖包状态）。依赖包按接口复用；`--no-build` 只组装环境。
 - 构建和执行固定用同一个 stage 1 编译器（路径缓存在 `.local/dev-loop/compiler`）；要试刚
   编出的工作树编译器，用 `--compiler packages/vunac/.output/bin/vunac`。
@@ -57,7 +57,7 @@ Nix 侧（同一台机，`nix build .#vuna`，含安装拷贝；改的同样是�
 | 改 compiler（stage 1 + 预热 + 全部插件） | ~80 s |
 
 旧的整包派生是 ~105 s，且任何改动都整包重建；现在改一个插件只重建它的派生。冷全量变快
-来自两点：库包的接口由各自的派生算一次（含 `compiler` / `web-cli`），插件派生彼此独立、
+来自两点：库包的接口由各自的派生算一次（含 `compiler`），插件派生彼此独立、
 可以并行构建。
 
 ## 1. 洞目标与上下文（LSP hover）
