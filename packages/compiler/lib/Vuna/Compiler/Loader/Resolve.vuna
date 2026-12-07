@@ -1296,14 +1296,14 @@ resolveTypeName modules label prefix ns imports name =
   else
     resolveNonLowerTypeName modules label prefix ns imports name
 
--- 本地构造子（索引）候选：0 = 继续按导入面找；1 = 命中；>1 = 同名不同族，必须限定。
--- | 本地构造子（索引）候选：`Nothing` = 继续按导入面找；`Just` = 命中；多个直接报歧义。
+-- 本地构造子（索引）候选：0 = 继续按导入面找；1 = 命中；>1 = 重载候选，交给使用点按期望类型选。
+-- | 本地构造子（索引）候选：`Nothing` = 继续按导入面找；`Just` = 命中或重载候选。
 localCtorResult : String -> String -> Namespaces -> String -> Check (Maybe String)
 localCtorResult _label prefix ns name =
   case localCtorTargets prefix ns name of
-    [t] => OkC (Just t)
     [] => OkC Nothing
-    _ => rnNoLoc2 (AmbiguousConstructor name "Data.${name}") name "Data.${name}"
+    [t] => OkC (Just t)
+    targets => OkC (Just (pickCtorOrOver name (nubNames targets)))
 
 -- | 小写名的类型位置解析（隐式量化的类型变量 / 值定义 / 构造子 / 导入类型）。
 resolveLowerTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
