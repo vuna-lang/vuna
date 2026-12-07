@@ -1,4 +1,5 @@
 import Base
+
 -- T2：窄调宽形状的尾位置内联。`narrow`（2 参）尾调 `wide`（10 参，4 个栈实参），
 -- 尾位置内联把 `wide` 代进 `narrow` 后回边变成自递归 loop；本用例锁住这个形状与 golden。
 -- native 的窄调宽回退只在未被内联消除的 SCC 上触发（见 native.md §3）。

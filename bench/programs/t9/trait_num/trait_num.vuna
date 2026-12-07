@@ -1,4 +1,5 @@
 import Base
+
 -- 自定义 Num / FromInt：newtype Mod（运行时裸 Int）上的 + - * / 与整数字面量都走实例方法。
 -- 表示与手写对照一致，测的是字典派发而不是 record 装箱。
 newtype Mod = MkMod Int

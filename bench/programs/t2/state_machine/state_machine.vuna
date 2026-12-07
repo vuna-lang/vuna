@@ -1,4 +1,5 @@
 import Base
+
 -- T2 real：9 状态的状态机，每步按当前状态线性分派（Int `case` 降级为 if 链），
 -- 尾递归推进；压分支链布局、`condBranch` 方向与 `_` 兜底臂。
 -- 一次 op 是一次状态转移；手写 OCaml 对照见 state_machine.ml（同算法）。

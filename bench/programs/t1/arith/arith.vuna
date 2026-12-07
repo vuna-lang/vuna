@@ -1,4 +1,5 @@
 import Base
+
 -- 算术基准：尾递归 + 整数算术。
 -- 手写 OCaml 对照见 arith.ml（同算法）。
 loop : Int -> Int -> Int

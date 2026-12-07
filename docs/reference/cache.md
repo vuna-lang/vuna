@@ -53,7 +53,7 @@
 - `<pkg>/.output/`：构建产物（见 [packages.md](packages.md)）；
 - `<pkg>/.vuna/`：包状态。模块状态只有一个域：
   - `modules/<pkgKey>/<模块名路径>.state`：一个模块一个文件（覆盖写），帧头是
-    tag `vuna-object 1/module-state/<编译器身份摘要>` + codec `module-state 1@<输入摘要>`。
+    tag `vuna-object 1/module-state/<编译器身份摘要>` + codec `module-state 2@<输入摘要>`。
     输入摘要 = `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 / 包环境 / 直接依赖源摘要），
     与旧的对象地址同一套口径；编译器身份（`cache-tag`）只进 tag，不进输入摘要 / 载荷，
     因此同一份源码换二进制时输入摘要不变、tag 变 ⇒ miss。
@@ -129,7 +129,7 @@
 `vuna-object 1/module-state/<身份摘要>`，读侧同时比对 tag（编译器身份）与 codec
 （输入摘要）。身份摘要 = `SHA-256(cache-tag)`，只含十六进制，且不写进载荷。
 
-这说明 `stateObjectCodec`（`module-state 1`）与 `Iface.ifaceHashVersion` 这两个手写版本串
+这说明 `stateObjectCodec`（`module-state 2`）与 `Iface.ifaceHashVersion` 这两个手写版本串
 **不再是唯一防线**：它们只表达「载荷布局 / 摘要算法」的换代，靠人肉 bump；编译器行为变化
 （同源码换二进制）由运行时身份自动兜住，不需要记得改版本串。改 codec 结构时仍要 bump
 `stateObjectCodec`（读侧按它拒绝旧布局），但「换编译器」不再依赖它。

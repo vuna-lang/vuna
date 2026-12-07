@@ -234,13 +234,17 @@ Vuna_runtime.ml                                   （运行时）
 Vuna_deflocs.ml                                   （程序定义位置表；初始化时写进 runtime）
 Base/Data/Pair.ml ... Base/Data/String.ml         （vuna-base 模块，依赖序）
 Core.ml                                           （语言内建层 Core）
-Vunac/CoreSource.ml                               （Core 内嵌源码）
+Vunac/Builtin/CoreState.ml                        （Core 内嵌精化产物，不透明数据）
 Vunac/Base/Intrinsics.ml                          （编译器内置层）
 Vunac/Elab/BuiltinEnv.ml
   ... Vunac/Elab/Term.ml ...
   ... Vunac/Driver/CompilerCli.ml                 （编译器模块，依赖序）
 Main.ml
 ```
+
+- `Vunac/Builtin/CoreState.ml` 是 `Core` 的**精化产物**（`ModuleState` 规范编码 + 源摘要 +
+  docstring），由 `vuna-dev builtin-artifact` 生成并入库（`checks.vuna-builtin-artifact` 守同步）；
+  它在 seed 里是不透明数据，编译器启动时解码一次，不再 parse / resolve / elab `Core.vuna`。
 
 - `Vuna_runtime`：`Target.Ocaml.Term.dtRuntime`（`bi_*` / `dtp_*` 等运行时），只留位置表的
   空引用与 `dt_set_locs`；`Vuna_deflocs`：`Target.Ocaml.Term.dtDefLocsUnit`（程序自己的

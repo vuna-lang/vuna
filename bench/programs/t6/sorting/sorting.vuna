@@ -1,4 +1,5 @@
 import Base
+
 -- 归并排序：Pair 拆半 + 合并；fuel 让终止性检查看到结构递归。
 -- 手写 OCaml 对照见 sorting.ml（同算法）。
 split : List Int -> List Int -> List Int -> (List Int, List Int)

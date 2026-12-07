@@ -124,7 +124,7 @@ manifest，不向上找。命令语义与包格式
 .
 ├── packages/  # workspace 成员包
 │   ├── compiler/  # 编译器包 vunac（seed 唯一来源）：app/Main.vuna + lib/Vunac/
-│   ├── core/      # 语言内建层 core：lib/Core.vuna（构建期生成编译器内嵌 CoreSource）
+│   ├── core/      # 语言内建层 core：lib/Core.vuna（构建期生成内嵌精化产物 CoreState）
 │   ├── base/      # 标准库包 vuna-base：lib/Base.* + Base 门面
 │   ├── cli/       # 产品 CLI 包 vuna：lib/Vuna.*（工具链）+ app/Main.vuna（入口）
 │   ├── http/      # 中立 HTTP/1.1 库 vuna-http：消息编解码 + 传输无关连接层

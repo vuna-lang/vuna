@@ -1,4 +1,5 @@
 import Base
+
 -- 部分应用：每轮由两参函数生成一个部分应用闭包（shim）再饱和应用。
 -- 部分应用值经 apply1 的形参传入，head 解析不出，走 rt_apply；shim 每轮分配。
 -- 一次 op 是一次部分应用构造 + 饱和应用；手写 OCaml 对照见 micro_partial.ml（同算法）。
