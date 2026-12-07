@@ -224,6 +224,7 @@ pushCleanup th = effPrim (\_ => prim_cleanupPush th)
 popCleanup : {r : Row} -> Eff r Int
 popCleanup = effPrim (\_ => prim_cleanupPop 0)
 
+-- | 资源获取/释放：`bracket acquire release use` 在 `use` 结束后执行 `release`。
 export bracket : {res : Type} -> {a : Type} -> {r : Row} -> Eff r res -> (res -> Eff r Int) -> (res -> Eff r a) -> Eff r a
 bracket acquire release use =
   do

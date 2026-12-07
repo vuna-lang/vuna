@@ -1643,6 +1643,7 @@ inferOverCtorAppFuel fuel globals ctx ec _fn args sp hint short targets =
                 (_, argTy, ec1) => Vuna.Compiler.Base.Check.bind (resolveOverCtor ec1 sp (Just argTy) short targets) (\t => inferAppFuel fuel globals ctx ec1 (EVar t (detachedNodeRef sp)) args sp hint)
           )
 
+-- | 实参列表的最后一个显式实参。
 lastArgOf : List Expr -> Maybe Expr
 lastArgOf [] = Nothing
 lastArgOf [x] = Just x

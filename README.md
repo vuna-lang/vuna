@@ -16,9 +16,10 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 编译器完全用 vuna 自己写：成员包 `packages/compiler/`（`vuna-compiler`，模块 `Vuna.Compiler.*`）
 + 成员包 `packages/cli/`（产品 CLI 与工具链 fmt/lint/repl/doc/test/lsp，包名 `vuna`）
 + 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
-+ 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 成员包
-`packages/base/`（`vuna-base`）。`seed-ocaml/` 只由 compiler 包的入口闭包生成——**可固化成种子的部分与
-产品工具链明确分开**；仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
++ 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
+`packages/core/`（`vuna-core`，源码 `Vuna.Core`）+ 成员包 `packages/base/`（`vuna-base`）。
+`seed-ocaml/` 只由 compiler 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
+仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
 
 > **AI agent 请先读 [AGENTS.md](AGENTS.md)**；架构与改动定位见
 > [docs/architecture.md](docs/architecture.md)。本 README 只保留定位、上手、目录、
@@ -30,7 +31,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 nix develop                                    # OCaml 工具链 + VUNA_BASE
 nix run .#vuna -- help                         # 产品 CLI（stage 1，按当前源码构建）
 
-# ad-hoc 单文件：无 manifest 时只有 base 上下文，自动注入 Prelude
+# ad-hoc 单文件：无 manifest 时只有 base 上下文，自动获得 Vuna.Core 并注入 Base
 cat > hello.vuna <<'EOF'
 main : Int
 main = 1 + 2 * 3
@@ -112,7 +113,7 @@ fork `vuna-compiler`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`�
 
 **包上下文是唯一的加载语义**：每个源文件向上找最近的 `vuna.toml`（该包 + 依赖闭包解析
 import）；无 manifest 时只有 base 上下文（`VUNA_BASE` 覆盖，否则按可执行文件相对布局
-探测），ad-hoc 单文件自动注入 `Prelude`。目录入口（`check/build <dir>`）只认该目录自己的
+探测），ad-hoc 单文件自动获得 `Vuna.Core` 并注入 `Base`。目录入口（`check/build <dir>`）只认该目录自己的
 manifest，不向上找。命令语义与包格式
 见 [packages.md](docs/reference/packages.md)，语言语义见
 [language.md](docs/reference/language.md)。
@@ -123,7 +124,8 @@ manifest，不向上找。命令语义与包格式
 .
 ├── packages/  # workspace 成员包
 │   ├── compiler/  # 编译器包 vuna-compiler（seed 唯一来源）：app/Main.vuna + lib/Vuna/Compiler/
-│   ├── base/      # 标准库包 vuna-base：lib/Base.*、Prelude.vuna
+│   ├── core/      # 语言内建层 vuna-core：lib/Vuna/Core.vuna（构建期生成编译器内嵌 CoreSource）
+│   ├── base/      # 标准库包 vuna-base：lib/Base.* + Base 门面
 │   ├── cli/       # 产品 CLI 包 vuna：lib/Vuna.*（工具链）+ app/Main.vuna（入口）
 │   ├── http/      # 中立 HTTP/1.1 库 vuna-http：消息编解码 + 传输无关连接层
 │   ├── web/       # 生态层 vuna-web：HTML 视图 + 路由 + 串行服务驱动
@@ -137,13 +139,14 @@ manifest，不向上找。命令语义与包格式
 ├── vscode/    # VSCode 扩展（语法高亮 + LSP 客户端 + lint/fmt/check/build；提交 dist/）
 ├── nix/       # 构建图（build/）+ CI 门禁（checks/）+ seed 工具 + 开发工具
 ├── docs/      # 分层文档（见 AGENTS.md 导航）
-├── vuna.toml  # workspace 根（只有 [workspace] + [lint]）；members: packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,base,cli,http,web,web-cli,obs,test}
+├── vuna.toml  # workspace 根（只有 [workspace] + [lint]）；members: packages/{compiler,compiler-base,ir,target-ocaml,target-native,target-wasm,plugin-web,dev,core,base,cli,http,web,web-cli,obs,test}
 └── flake.nix  # 输入与 outputs 委托（构建图在 nix/）
 ```
 
 逐模块职责见 [docs/architecture.md](docs/architecture.md)。仓库本身是一个 workspace
 （虚拟根：根目录只有 `[workspace]`，不是包）：成员包 `vuna`（模块根 `packages/cli/lib/`）、
-`vuna-compiler`（模块根 `packages/compiler/lib/`）、`vuna-base`（模块根 `packages/base/lib/`）、
+`vuna-compiler`（模块根 `packages/compiler/lib/`）、`vuna-core`（语言内建层，
+`packages/core/lib/`）、`vuna-base`（模块根 `packages/base/lib/`）、
 `vuna-obs`（模块根 `packages/obs/lib/`，应用面观测库）、
 `vuna-test`（模块根 `packages/test/lib/`，测试引擎的通用层：Case / Expect / Fixture / Host /
 Schedule / Engine / Report / Bundle / Project / Property，只依赖 base）与
@@ -187,10 +190,10 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 | [docs/reference/effects.md](docs/reference/effects.md) | 效应：Eff 统一动作与行/命名/一次性续延、ST/region、宿主 handler |
 | [docs/reference/regions.md](docs/reference/regions.md) | Region：作用域字节缓冲、线性令牌、逃逸边界与三端表示 |
 | [docs/reference/ownership.md](docs/reference/ownership.md) | P2 所有权与确定性释放：drop 协议、非 GC 堆、与 Eff/闭包/类型类的边界 |
-| [docs/reference/stdlib.md](docs/reference/stdlib.md) | 标准库 `vuna-base` 模块清单与 `Prelude` 自动导入 |
+| [docs/reference/stdlib.md](docs/reference/stdlib.md) | 语言内建层 `Vuna.Core`、标准库 `vuna-base` 模块清单与自动导入 |
 | [docs/reference/containers.md](docs/reference/containers.md) | 容器族：值/句柄、选择规则、每类型契约与类型类矩阵 |
 | [docs/reference/operators.md](docs/reference/operators.md) | 运算符=方法别名、`Eq`/`Ord` 真源、实例落点规则 |
-| [docs/reference/floats.md](docs/reference/floats.md) | `Float` 原语、字面量转换 class（FromString/FromInt/FromFloat）、`deriving`、Prelude/产物影响与核心求值限制 |
+| [docs/reference/floats.md](docs/reference/floats.md) | `Float` 原语、字面量转换 class（FromString/FromInt/FromFloat）、`deriving`、Base/产物影响与核心求值限制 |
 | [docs/reference/conversions.md](docs/reference/conversions.md) | 显式转换 class（Convert / ConvertMaybe）、base 的 Nat/Fin 实例、进入 Fin 的边界 |
 | [docs/reference/primitives.md](docs/reference/primitives.md) | 内建/原语唯一声明面、Int/String 语义、宿主层原语与推荐的 `Base.Effect.Core.*` handler 用法 |
 | [docs/reference/cli.md](docs/reference/cli.md) | CLI 命令树、flag 词汇、帮助与建议、退出码、产品面与 `vuna-dev` 的边界 |

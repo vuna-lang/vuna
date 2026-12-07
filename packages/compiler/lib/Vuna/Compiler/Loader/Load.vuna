@@ -713,11 +713,13 @@ implicitImports roots importerPkg currentName imports =
           ErrC e => pure (ErrC e)
           OkC baseImports => pure (OkC (append coreImports baseImports))
 
+-- | 按导入方包读取 `implicit-prelude` 开关。
 implicitImportsEnabled : List Root -> String -> Bool
 implicitImportsEnabled [] _ = True
 implicitImportsEnabled (r :: rest) pkg =
   if rootName r == pkg then r.rootImplicitImports else implicitImportsEnabled rest pkg
 
+-- | 把可见的 `Base` 候选包转成自动 import 列表。
 implicitBaseDeps : String -> List (String, Root) -> Check (List Import)
 implicitBaseDeps importerPkg [] = OkC []
 implicitBaseDeps importerPkg [_] = OkC [Import "Base" False Nothing noNodeRef]

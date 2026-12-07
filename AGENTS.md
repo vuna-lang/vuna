@@ -184,10 +184,12 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 （`Vuna.Target.{Native,Wasm}.*`，**不进 seed**：编译器按 `--target` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/cli.md)「后端插件协议」）；`packages/plugin-web/` = web 应用插件
 （二进制 `vuna-web`，复用 `vuna-web-cli` 的实现，提供 `vuna web …`）；`packages/dev/` = 开发/维护插件
-（二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/base/` =
-标准库 `vuna-base`（`Base.*` + `Prelude`，**进 seed**；跨包可见全部 `Base.*` 模块，
-门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)` /
-`Prelude` 是推荐入口）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
+（二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/core/` =
+语言内建层 `vuna-core`（源码 `lib/Vuna/Core.vuna`，构建期生成编译器内嵌的
+`Vuna.Compiler.CoreSource`；**进 seed**）；`packages/base/` =
+标准库 `vuna-base`（`Base.*`，**进 seed**；跨包可见全部 `Base.*` 模块，
+门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)`
+是推荐入口，依赖 `vuna-base` 的包自动注入 `Base` 门面）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
 **不进 seed**，显式依赖后使用）；`packages/test/` = 测试引擎通用层 `vuna-test`（模块 `Test.*`：Case / Expect /
 Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 base；`test` 命令在 `app/`（用 `[app-dependencies]`）；**不进 seed**）；`packages/cli/` = 入口包 `vuna`（`Vuna.Cli` / `Vuna.Cli.Discover`，只做发现与路由；**不进 seed**）；
 `packages/toolkit/` = 共享库 `vuna-toolkit`（SourceScan/FixityCache/Index/Interp/EffectExec/TypeRender/Doc/Cli 参数）；

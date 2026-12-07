@@ -54,9 +54,9 @@ floatToNat / floatToNatMaybe : Float -> Nat / Maybe Nat
 `floorToInt` 等先取整再判可表示性，所以仍返回 `Maybe`。`floatToNatMaybe` 先拒绝负数
 （`-0.5` 不会经截断变成 `0`），`floatToNat` 则把负数与 NaN 都夹成 0。
 
-`Base.Data.Float` 随 `Prelude` 自动导出：`abs`、`sqrt`、上述转换/取整 helper、
-`FromFloat` 字面量转换与 `Eq` / `Ord` / `Show` 实例都不需要
-import（显式 `import Base.Data.Float as Float` 仍允许）。`show` 的文本规则与 OCaml `string_of_float`
+`Base.Data.Float` 随 `Base` 门面自动可见：`abs`、`sqrt`、上述转换/取整 helper、
+`FromFloat` 字面量转换与 `Show` 实例都不需要 import（`Eq` / `Ord` / `Num` / `Neg` 实例在
+`Vuna.Core`；显式 `import Base.Data.Float as Float` 仍允许）。`show` 的文本规则与 OCaml `string_of_float`
 一致（`%.12g`：12 位有效数字、去掉尾随零、定点范围 `[-4, 12)`、整数值保留结尾 `.`）：
 
 | 值 | 文本 |
@@ -71,7 +71,7 @@ import（显式 `import Base.Data.Float as Float` 仍允许）。`show` 的文�
 在 x86 上是负 NaN，OCaml 的 `string_of_float` 会打印 `-nan`，这里统一打印 `nan`。
 
 `main : Float` 的展示同样走 `floatRender`；模板插值 `${1.5}` 与 `show` 同文本。
-代价见「Prelude 与产物影响」。
+代价见「Base 与产物影响」。
 
 ### 核心求值 / REPL
 
@@ -110,17 +110,17 @@ REPL 的 `:type` 仍只做类型检查，不等价于求值。**类型表达式�
 class 定义：
 
 ```vuna
--- Base.Class.FromString（Prelude 导出）
+-- Vuna.Core（Base.Class.FromString 重导出）
 class FromString a where
   fromString : String -> a
 instance FromString String where fromString s = s
 
--- Base.Class.FromInt（Prelude 导出）
+-- Vuna.Core（Base.Class.FromInt 重导出）
 class FromInt a where
   fromInt : Int -> a
 instance FromInt Int where fromInt n = n
 
--- Base.Data.Float（Prelude 导出）
+-- Vuna.Core（Base.Data.Float / Base.Class 重导出）
 class FromFloat a where
   fromFloat : Float -> a
 instance FromFloat Float where fromFloat x = x
@@ -162,18 +162,20 @@ main =
 问题）。多构造子、多字段、字段类型不匹配都会给出可解释错误；跨类型语义（如字段是
 `Email` 而不是 `String`）需要手写实例。
 
-## Prelude 与产物影响
+## Base 与产物影响
 
-`Base.Data.Float` 进入 `Prelude`（`module Base.Data.Float` + `import Base.Data.Float`）。Float 语法/类型/运算符/`main` 支持一直在编译器里，不需要库导入；进
-Prelude 的是 class、实例与 helper。取舍：
+`Base.Data.Float` 由 `Base` 门面重导出（`module Base.Data.Float` + `export module Base.Data.Float`）。
+Float 语法/类型/运算符/`main` 支持一直在编译器里，不需要库导入；`Vuna.Core` 提供
+`FromFloat` class 与 `Eq` / `Ord` / `Num` / `Neg` 实例，`Base.Data.Float` 提供 helper 与
+`Show Float`。取舍：
 
 * `FromFloat`、`abs` / `sqrt` / `intToFloat` / `floatToIntTrunc` / `floatToIntSat` /
-  `floatToIntMaybe` / 取整 helper 与 `Show/Eq/Ord Float`
-  随 Prelude 自动可见；`deriving (Show, Eq, Ord)` 的包装类型字段是 Float 时也不需要
-  额外 import。
-* 代价：Prelude 闭包包含 `Base.Data.Float`，`Driver.SplitGen` 按**全部定义**扫描浮点用法，
-  因此所有程序的 `Vuna_runtime.ml` 都会追加浮点 helper；没有「no-float 程序不追加」的
-  逐字节约定（seed 固定点 / 模块缓存仍由 rotation 保证）。
+  `floatToIntMaybe` / 取整 helper 与 `Show/Eq/Ord Float` 随自动导入可见
+  （`Vuna.Core` 恒可见，`Base.Data.Float` 随 `Base` 门面）；`deriving (Show, Eq, Ord)` 的
+  包装类型字段是 Float 时也不需要额外 import。
+* 代价：`Base` 门面的导入闭包包含 `Base.Data.Float`，`Driver.SplitGen` 按**全部定义**扫描
+  浮点用法，因此所有依赖 `vuna-base` 的程序的 `Vuna_runtime.ml` 都会追加浮点 helper；
+  没有「no-float 程序不追加」的逐字节约定（seed 固定点 / 模块缓存仍由 rotation 保证）。
 * `Driver/Dt.programUsesFloat` / `Elab/Driver.exprHasFloat` 这两个「核心求值见浮点就拒绝」
   的 guard 不存在；核心求值 / REPL 直接按 `Core/Eval` 的浮点归约求值。
 * `Base.Intrinsics` 里浮点内建单独成表（`floatIntrinsics`），不改变 Int/String 原语面。
@@ -181,7 +183,7 @@ Prelude 的是 class、实例与 helper。取舍：
 ## 测试
 
 `packages/compiler/test/corpus/float`（`[test.family.float]`，章节 60）覆盖字面量/算术、比较/相等、转换、
-模板插值、`Show/Eq/Ord` 实例、`FromFloat` + `deriving`、`main : Float`、Prelude 默认
-可见性（`10_prelude_float`）、核心求值的 double 精度（`12_precision_roundtrip`：文本往返
+模板插值、`Show/Eq/Ord` 实例、`FromFloat` + `deriving`、`main : Float`、默认可见性
+（`10_prelude_float`）、核心求值的 double 精度（`12_precision_roundtrip`：文本往返
 不再参与算术/比较）与两条负例（隐式混用、类型表达式里的浮点字面量）。浮点夹具
 同时走核心求值与 run，二者都与同一份 golden 逐字节比较。

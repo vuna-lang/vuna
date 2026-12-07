@@ -209,7 +209,7 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 - **seed 闭包不变**：seed 只含 compiler 包入口闭包；编译器与 base 的 Eff handler 直调
   隐藏宿主原语 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []` 叶子）。动作类型是唯一的
   `Eff r a`，入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，自定义效应必须
-  先 handle 成 `Nil`），执行入口 `Base.Effect.Core.runPure`。
+  先 handle 成 `Nil`），执行入口 `Vuna.Core.runPure`。
 - **任何包都可见纯原语面**：用户包、`test/corpus` 夹具、ad-hoc 文件都可以直接调用
   `prim_*`（纯原语）；效果原语是隐藏名（`@vuna@prim_eff_*` / `@vuna@host@*`），只有第一方包可引用，
   只由 base 的 handler 与编译器/工具链内部使用。没有每包原语白名单、`unsafe` 定义级审计，
@@ -233,6 +233,7 @@ OCaml 种子是**当前唯一**锚点。方向是让 native 自举成熟后，�
 Vuna_runtime.ml                                   （运行时）
 Vuna_deflocs.ml                                   （程序定义位置表；初始化时写进 runtime）
 Base/Data/Pair.ml ... Base/Data/String.ml         （vuna-base 模块，依赖序）
+Vuna/Compiler/CoreSource.ml                       （Vuna.Core 内嵌源码）
 Vuna/Compiler/Base/Intrinsics.ml                  （编译器内置层）
 Vuna/Compiler/Elab/Prelude.ml
   ... Vuna/Compiler/Elab/Term.ml ...

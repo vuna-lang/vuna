@@ -53,8 +53,9 @@
 2. 数据叶子可以用 `Model` / `Types`，但只放数据定义；状态、上下文、求值搬到独立模块。
 3. 禁止无信息模块名：`Common` / `Aux` / `Support` / `Util` / `Misc`。门面命名为主类型
    （如 `Check`）或包根门面。
-4. `Prelude` 只指 `packages/base/lib/Prelude.vuna`（`implicit-prelude` 自动注入的 stdlib
-   门面）与 `Elab.Prelude`（内建签名翻译）。不要再用它命名其它门面。
+4. `Elab.Prelude` 专指编译器的内建签名翻译模块；不要把 `Prelude` 用作其它门面名。
+   `implicit-prelude` 这个 manifest key 保留旧名，语义是「是否自动注入 `Vuna.Core` 与
+   `Base`」。
 5. 模块名必须覆盖其主要导出，不能只覆盖其中一步或一部分：加载主体不叫 `Flatten`，
    插值模块不叫 `Interp`，构建元数据不叫 `Meta`，包内容不叫 `Source`。
 

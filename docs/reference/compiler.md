@@ -42,7 +42,7 @@ OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,
 | `Base.Version` | 版本号唯一真源；产品 CLI / `vuna-compiler` / build meta / VSCode 探测共用 | `vunaVersion` |
 | `Base.Store` | **唯一**缓存载荷落盘层：`vuna-cache-frame 2\|<tag>\|<codec>\|<len>\|<内容地址>\n<payload>` 的编解码（纯）、读侧三层校验（framing → 头内内容地址 → 调用方语义自证）、原子写、去抖写、缓存根探测、对象族读写（`objects/<kind>/`）与 roots 登记 | `storeEncode`、`storeDecode`、`storeReadEff`、`storeReadAsEff`、`storeWriteEff`、`storeWriteIfChangedEff`、`storeObjectWriteEff`、`storeRootAppendEff`、`storeCacheBaseEff` |
 | `Vuna.Compiler.Base.CompilerObs` | 编译器观测插桩层（`obsCheck` / `obsDefCheck` / `obsMarkEff`；直接包隐藏原语，规范见 [observability.md](observability.md)） | `obsCheck`、`obsDefCheck`、`obsMarkEff` |
-| `Base.Intrinsics` | **内建语义唯一真源**：运行时符号（`intrinsicSym : IrRtContractSym`，闭合类型）/签名形状（`BuiltinTy`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.RuntimeContract` 契约 + `Target.Ocaml.RuntimeSym` 实现）；内置身份按声明 symbol（`Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`） | `findIntrinsic`、`intrinsicSym`、`intrinsicName`、`intrinsicArity` |
+| `Base.Intrinsics` | **内建语义唯一真源**：运行时符号（`intrinsicSym : IrRtContractSym`，闭合类型）/签名形状（`BuiltinTy`）/arity/归约标签（`IntrinsicOp`）/用户可见性（没有 `Capability` 能力位）；运行时文本不在本模块（`Ir.RuntimeContract` 契约 + `Target.Ocaml.RuntimeSym` 实现）；内置身份按声明 symbol（`Vuna.Core.Bool` / `Vuna.Core.List` / `Vuna.Core.Nat`） | `findIntrinsic`、`intrinsicSym`、`intrinsicName`、`intrinsicArity` |
 
 ### Frontend（词法、语法、manifest、包图、规范编码）
 
@@ -78,7 +78,8 @@ SCT 看不到结构下降（洞子树还挂在 `CstSurface` 字段上）。注�
 | --- | --- | --- |
 | `Loader.Modules` | 加载器的数据与模块图（叶子）：模块根、import 边、导出表结构；模块名查找与按名查导出各有一张表（`moduleTblOf` / `moduleExportIndexOf`），解析期不再线性扫模块表或导出表 | `collectModuleFiles`、`moduleAllImportsOf`、`moduleTblOf`、`exportIndexOfModuleIn` |
 | `Loader.Resolve` | 名字解析：把 parse 后声明/表达式解析成带模块前缀的名字；内建 arity / prelude 放行消费 `Base.Intrinsics`。解析特判的**唯一真源**是几处具名清单：`typeFormNames`（`Type` / `->` 形式头）、`isUniverseName`（`Type` 头不解析实参）、`listCtorShortNames`（`Nil` / `Cons` / `::` 本地 ∪ import union）、`doBindNameCandidates`（do 的 `>>=` → `bind` 双名回落）、`implicitBinderDomainNames`（可引用隐式 binder 的域 `String` / `Type` / `Row`），调用点只查表/谓词。表达式侧的结构下降走 `AstWalk.mapScopedExpr` / `mapScopedExprPat`（`let` / do 的顺序绑定仍是本 pass 的钩子），模式解析仍返回 binder 表 | `resolveProgram` |
-| `Loader.Load` | 模块导出表计算、加载流程与 flatten（`Prelude` 自动导入——含 ad-hoc 单文件，按包 manifest 的 `implicit-prelude` 开关、`[export]` 可见性）；内存源码的**库模块**入口（LSP）；`parseFileWithPath` 每次从源文本 lex + 语法分析（不做 token/AST 缓存），`parseHeaderWithPath` 只解析模块头 + import 区给闭包扫描用（词法按预算早停）；加载完成后调 `Loader.Layers` 跑一次层约束检查 | `loadProject`、`loadProjectModules`、`loadProjectSource`、`loadModuleSource`、`parseHeaderWithPath`、`fixitiesVisibleFrom` / `moduleFixitiesVisible` / `dedupeFixitiesOf`、`fixitiesForSource` / `fixitiesForSourceIn`（lint/index/doc 的文件可见 fixity） |
+| `Loader.Load` | 模块导出表计算、加载流程与 flatten（自动导入——`Vuna.Core` 恒可见、依赖 base 时再注入 `Base`，含 ad-hoc 单文件，按包 manifest 的 `implicit-prelude` 开关、`[export]` 可见性）；内存源码的**库模块**入口（LSP）；`parseFileWithPath` 每次从源文本 lex + 语法分析（不做 token/AST 缓存），`parseHeaderWithPath` 只解析模块头 + import 区给闭包扫描用（词法按预算早停）；加载完成后调 `Loader.Layers` 跑一次层约束检查 | `loadProject`、`loadProjectModules`、`loadProjectSource`、`loadModuleSource`、`parseHeaderWithPath`、`fixitiesVisibleFrom` / `moduleFixitiesVisible` / `dedupeFixitiesOf`、`fixitiesForSource` / `fixitiesForSourceIn`（lint/index/doc 的文件可见 fixity） |
+| `Vuna.Compiler.Builtin` | 编译器内建模块源码表：唯一项是 `Vuna.Core`。源码由构建期 `nix/tools/gen-core-source.sh` 从 `packages/core/lib/Vuna/Core.vuna` 生成到 `Vuna.Compiler.CoreSource`（生成物不入库），Loader 以 `builtinModuleSources` 注入；`Vuna.Core` 仍走正常 parse + 声明检查 | `builtinModuleSources`、`builtinModuleNames`、`isBuiltinModule`、`builtinModuleSourceOf` |
 | `Loader.Expand` | 内置宏展开 pass：parser 把 `name!` 编码成保留名 `@vuna@macro@name`，这里在 fixity 重排后、名字解析前做 AST→AST 展开（内置宏 `log!` / `mark!`，展开到隐藏 runtime 原语；插入节点 span = 调用点、id 取 `Ast.synthNodeRef`，生成节点因此可反查调用点）。结构下降走 `AstWalk.mapDeclWith` / `mapExpr`，宏头拦截留在本 pass | `expandDecls` |
 | `Loader.Fixity` | 按每模块可见表重排中缀 / 换别名 / 展开 section（`->` 恒可见；未知符号运算符报错） | `reorderProgram` |
 | `Loader.Selectors` | record 字段选择器的生成与冲突判据（`Loader.Load` 在解析后、导出表计算前调用）：模块内唯一的字段名生成 `f : {params} -> R params -> T`，同名字段要在一处 `deriving (Selectors)` 认领，与顶层声明撞名报错；`export R` / `R(..)` 都带上生成的选择器，导出表按源码声明计算（生成的声明不在 `topNames` 里） | `selectorDecls`、`selectedFieldNames`、`selectorDerivingName` |
@@ -132,7 +133,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Elab.Prelude` | 把 `Base.Intrinsics` 表翻译成 DT prelude globals（签名）；没有第二份名字/签名表 | `preludeGlobals`、`builtinTyName`、`cmpBuiltinTyName` |
 | `Elab.Match` | 多 clause 模式矩阵降级：构造子列 → `case`、字面量列 → `if` 链（纯 Ast→Ast）；降级前先做子句可达性检查（`TC_ClauseUnreachable`） | `multiToExpr`、`checkReachable`、`buildColumnExpr` |
 | `Elab.Records` | `record` 的语法与结构化元数据：收集 `RecordMeta`、把 record 表达式/模式降级成**合成位置构造子**的引用（不降级成 `DData`）；`prepareDecls*` 返回的 decls 保留 `DRecord` | `desugarRecords`、`recordsOfDecls`、`prepareDecls` |
-| `Elab.Derive` | `deriving (Show, Eq, Ord, Hashable, Enumerate)` 的实例生成（展开成等价 `instance`，交给既有实例精化；派生规则按**完整类名**匹配，用户模块里同短名的 class 不会被当成内建类；`Hashable` 的字段哈希用 `Base.Class.Hashable.hashCombine`；Eq/Ord 的 Bool 结果引用 canonical `Base.Data.Bool.Bool.True/False`；`Enumerate` 只接受无类型参数、全空构造子的 data，生成按声明顺序的 `allValues`） | `expandDerivings` |
+| `Elab.Derive` | `deriving (Show, Eq, Ord, Hashable, Enumerate)` 的实例生成（展开成等价 `instance`，交给既有实例精化；派生规则按**完整类名**匹配，用户模块里同短名的 class 不会被当成内建类；`Hashable` 的字段哈希用 `Base.Class.Hashable.hashCombine`；Eq/Ord 的 Bool 结果引用 canonical `Vuna.Core.Bool.True/False`；`Enumerate` 只接受无类型参数、全空构造子的 data，生成按声明顺序的 `allValues`） | `expandDerivings` |
 | `Elab.Coverage` | 覆盖性见证构造（缺失模式 / 冗余分支）、子句可达性（usefulness）与诊断渲染 | `improveExhaustive`、`coverageWitness`、`clauseCover`、`renderWitness` |
 | `Elab.Usage` | 整程序用量检查（QTT 0/1/ω，见 [qtt.md](qtt.md)） | `checkProgramUsage`、`checkDefUsage` |
 | `Elab.Canonical` | 接口载荷与哈希输入域：`DtDef` / `DtData` / `DtInst` / `DtClass` / `RecordMeta` / `ExportEntry` / `FixityDecl` / `Import`（span 丢弃、字段全覆盖；`DtCtor` 随 `DtData` 编码） | `encDtDef`、`encDtData`、`encDtInst`、`encDtClass`、`encExportEntry`、`encRecordMeta`、`encFixity`、`encImport` |
@@ -226,7 +227,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
   闭包；无 manifest 为 base-only）；
 - `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource` 解析 import 图并
   flatten（内部名字带模块前缀；包入口按路径得到普通模块 `Main`、`main` 保持裸名且不进
-  导出面，匿名 ad-hoc 单文件没有前缀；自动注入 `Prelude`，包内模块按该包 manifest 的
+  导出面，匿名 ad-hoc 单文件没有前缀；自动导入 `Vuna.Core` / `Base`，包内模块按该包 manifest 的
   `implicit-prelude` 决定），随后
   `Loader.Expand`
   在名字解析前展开内置宏；
@@ -339,9 +340,9 @@ imports、`msSource`、`msIfaceHash`、`msDepHashes`、`msDefLocs`。
 
 擦除型 codegen 用 `Core` 的 `Term` 视图生成原生 OCaml：用户 `data` 编译成 OCaml 变体
 （每个族一个 `type 'a t_F = ...`）；`Int`/`String` 是语言 primitive（OCaml `int`/`string`），
-`Bool`/`List` 是 base 的普通 data：canonical `Base.Data.Bool.Bool` 精化成 OCaml `bool`
+`Bool`/`List` 是 `Vuna.Core` 的普通 data：canonical `Vuna.Core.Bool` 精化成 OCaml `bool`
 （`TBool`），`List` 按完整符号生成普通变体；`case` 编译成 OCaml `match`、构造器直接
-构造变体。`Base.Data.Nat.Nat` 同样不进运行时变体：零/后继、字面量与 `case` 降成 OCaml `int`
+构造变体。`Vuna.Core.Nat` 同样不进运行时变体：零/后继、字面量与 `case` 降成 OCaml `int`
 与 `if`/`let`（表示类别来自 `Base.Intrinsics.canonicalFamilies` 的 `FamilyRepr`；
 `Lowering.Program` 过滤族、把 `TNat` / 开放 Succ 链降成整数字面量、降级 Nat case，后端只渲染），
 算术走 `bi_nat*`。运行时表示由 `Core.rigIsErased` 判定（0 擦除，1/ω 保留）；
@@ -448,7 +449,7 @@ runtime 单元依赖为空，其余依赖只记实际引用到的单元，不是
 codegen 健康由**固定夹具**度量：`packages/compiler/test/corpus/codegen/` 是冻结的包（data/多构造子、case、
 record、class/instance/deriving、as-pattern、where/let 多 clause、List 结构递归、Int 相等、
 零参定义、动作/do、`prim_*` 的 `Eff` 包装、跨模块 split）。`checks.vuna-metrics` 用
-`vuna pack --no-compile` 生成它，剔除 `Base/` 下模块 / `Prelude.ml` / `Vuna_runtime.ml` 后，
+`vuna pack --no-compile` 生成它，剔除标准库 / 内建模块与 runtime 产物后，
 用 `nix/tools/metrics.sh` 与 `checks/data/codegen.baseline` 做**精确基线**比较
 （`<metric> =<expected>`，不等即失败）。
 

@@ -10,9 +10,10 @@
 **运算符 = 有 fixity 的普通名字**：`a op b` 与 `op a b` 同义；`` a `f` b `` 与 `f a b` 同义。
 运算符不拥有独立语义，也不存在「只有编译器能定义运算符」的第二套命名空间。
 
-比较 / 相等 `==` `/=` `<` `<=` `>` `>=` **就是** `Base.Class.Eq` / `Base.Class.Ord` 的方法名；
-算术 `+` / `-` / `*` / `/` **就是** `Base.Class.Num` 的方法名（内建四则对用户不可见，
-codegen / 核心求值仍按 runtime 映射；用户实现 `Num` 配 `FromInt` 即可重载）。
+比较 / 相等 `==` `/=` `<` `<=` `>` `>=` **就是** `Vuna.Core` 的 `Eq` / `Ord` class 的方法名
+（经 `Base.Class` / `Base` 门面可见）；算术 `+` / `-` / `*` / `/` **就是** `Vuna.Core`
+的 `Num` class 方法名（经 `Base.Class` / `Base` 门面可见；内建四则对用户不可见，codegen / 核心求值仍
+按 runtime 映射；用户实现 `Num` 配 `FromInt` 即可重载）。
 class 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 **声明位带括号，使用位裸写**：`(==) : a -> a -> Bool`、`(<+>) x y = ...`、
@@ -37,7 +38,9 @@ class 方法、instance 方法与 data 构造子都可以用符号名声明。
 3. **重排后 AST 里没有未展开的 section**：Elab / codegen 看到的是普通应用 / λ；中缀链本身
    就是应用，不需要再消除。
 4. **fixity 唯一来源 = 源码里的 `infixl` / `infixr` / `infix` 声明**（库或用户）；
-   base 侧的全部声明集中在 `Base.Internal.Operator`（定义模块 import 它），用户模块仍就地声明。
+   核心运算符（`==` `/=` `<` `<=` `>` `>=` `+` `-` `*` `/` `::` `>>=` `>>`）的声明在
+   `Vuna.Core`，随每个模块自动可见；`++` / `$` / `|>` 的声明在 `Base.Internal.Operator`，
+   随 `Base` 门面可见。用户模块仍就地声明。
    编译器只为内建符号（`->`、`&&`、`||`）提供固定声明
    （`Loader.Fixity.builtinFixityDecls`），用户对它们声明 fixity 会报 `RN_BuiltinFixity`。
 5. **未知运算符 = 报错**：符号运算符用于中缀、但可见表里没有声明 ⇒
@@ -50,9 +53,9 @@ class 方法、instance 方法与 data 构造子都可以用符号名声明。
    「本模块优先」只体现在本处声明排在闭包之前。同一个文件单独处理与和无关文件一起处理
    看到同一张表——工具链的模块图缓存只复用已加载模块，不扩大任何文件的可见表。
    **全程序唯一**：一个运算符在同一加载闭包里只能有一处声明；重复声明报
-   `RN_DuplicateFixity`（指向后一处）。base 把声明集中在 `Base.Internal.Operator`，
-   因此 import 任一引用它的 base 模块都会让它进入闭包；代价是用户自定义同名运算符的
-   冲突面变宽（这是有意的取舍）。
+   `RN_DuplicateFixity`（指向后一处）。核心声明集中在 `Vuna.Core`（每个模块都可见），
+   `++` / `$` / `|>` 集中在 `Base.Internal.Operator`；代价是用户自定义同名运算符的冲突面
+   变宽（这是有意的取舍）。
 7. **unused-import 与重排同一条判据**：某个 import 的可见闭包提供了源码里用到的运算符
    fixity 就算使用（不只是直接模块自己的声明），删掉它会让运算符变成 unknown fixity。
 8. **fmt 用同一张表**：`Loader.Load.fixitiesForSource` 给出本文件可见的声明表；重复/内建
@@ -60,11 +63,11 @@ class 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 ## `Eq` / `Ord` 的唯一真源
 
-- 方法名是唯一真源：`Base.Class.Eq` 的 `(==)` / `(/=)`，`Base.Class.Ord` 的 `(<)` / `(<=)` /
-  `(>)` / `(>=)`。
+- 方法名是唯一真源：`Vuna.Core` 的 `Eq` class 的 `(==)` / `(/=)`、`Ord` class 的
+  `(<)` / `(<=)` / `(>)` / `(>=)`（经 `Base.Class` / `Base` 门面可见）。
 - `Elab` 的运算符特化按「名字是否为 Eq/Ord 类的方法投影」判定
   （`Elab.Dict.isEqMethod` / `isCmpMethod`，从类表取投影名，不硬编码模块前缀）；
-  投影名最后一段就是运算符名（`Base.Class.Eq.==` → `==`），实例与派生体用哪种写法都能命中。
+  投影名最后一段就是运算符名（`Vuna.Core.Eq.==` → `==`），实例与派生体用哪种写法都能命中。
 - Int / String / Float 上的特化（`bi_eq_int` / `bi_eq_str` / `bi_eq_float` / `bi_*_int` /
   `bi_*_float` / `bi_*_str` / `bi_*_bool`）是 **内建实例实现**，不是运算符的独立语义：它可以发生在
   方法投影的饱和应用上，因此手写实例、`deriving` 生成的比较都命中同一条规则；
@@ -73,7 +76,8 @@ class 方法、instance 方法与 data 构造子都可以用符号名声明。
 
 ## `Num` 的唯一真源
 
-- 方法名是唯一真源：`Base.Class.Num` 的 `(+)` / `(-)` / `(*)` / `(/)`（fixity 也在该模块）。
+- 方法名是唯一真源：`Vuna.Core` 的 `Num` class 的 `(+)` / `(-)` / `(*)` / `(/)`
+  （经 `Base.Class` / `Base` 门面可见；fixity 也在 `Vuna.Core`）。
 - `Elab` 的算术特化按「名字是否为 `Num` 类的方法投影」判定（`Elab.Dict.numMethodOpName`，
   从类表取投影名、不硬编码模块前缀），把投影映射回运算符名后复用
   `Elab/Term/Impl.specializeArithCheck/AppFuel`；实例体里写 `x + y` 不会自递归。
@@ -84,41 +88,42 @@ class 方法、instance 方法与 data 构造子都可以用符号名声明。
   `1 + 2 : MyNum` 可用；期望结果类型经 hint 先解出类参数，实参字面量再按该类型 check
   （夹具 `packages/compiler/test/corpus/classes/53_user_num`）。推断位置（没有期望类型）仍按 Int 字面量，
   与既有「字面量默认 Int」一致。
-- 终止性检查的 fuel 递减规则认 `-` 与 `Base.Class.Num.-` 投影
+- 终止性检查的 fuel 递减规则认 `-` 与 `Vuna.Core.Num.-` 投影
   （`Elab/Termination/Measure.isSubOpName`）。
-- 算术运算符来自 `Base.Class.Num`（fixity 声明在该模块）：**不依赖 vuna-base 的包
-  没有这套运算符**，与 `Eq` / `Ord` 等方法一样必须在作用域里（无 base 上下文不能写
-  `+ - * /`；base 包内模块则按需 `import Base.Class.Num`）。
+- 算术运算符来自 `Vuna.Core` 的 `Num` class（fixity 也在 `Vuna.Core`）；`Vuna.Core` 对每个
+  模块自动可见，所以 `+ - * /` 与 `Eq` / `Ord` 方法在任何包上下文都可用。base 包内模块自己
+  关闭了自动注入，因此显式 `import Vuna.Core` 取用。
 
 ## 库声明表
 
 用 `infixl N op` / `infixr N op` / `infix N op`；声明位置是模块头与
-import 之后、第一个声明之前（fmt 的规范位置），每条一行。base 包的全部源码级 fixity 声明
-集中在 `Base.Internal.Operator`（引用这些运算符的模块 import 它）；`->` / `&&` / `||` 的 fixity 由
-编译器固定（`Loader.Fixity.builtinFixityDecls`），不在 `Base.Internal.Operator` 里。
+import 之后、第一个声明之前（fmt 的规范位置），每条一行。核心运算符的声明在 `Vuna.Core`
+（每个模块自动可见）；base 侧剩余的 `++` / `$` / `|>` 集中在 `Base.Internal.Operator`
+（引用这些运算符的模块 import 它）；`->` / `&&` / `||` 的 fixity 由编译器固定
+（`Loader.Fixity.builtinFixityDecls`），不在源码声明里。
 
 | 符号 | 优先级 / 结合 | 定义所在模块 | 说明 |
 | --- | --- | --- | --- |
-| `==` | 4 左 | `Base.Class.Eq` | `Eq` 方法（`(==)`） |
-| `/=` | 4 左 | `Base.Class.Eq` | `Eq` 方法（`(/=)`） |
-| `<` `<=` `>` `>=` | 4 左 | `Base.Class.Ord` | `Ord` 方法（`(<)` 等） |
-| `&&` `\|\|` | 3 / 2 左 | `Base.Data.Bool` | 短路内建（不是 class 方法）；fixity 由编译器固定 |
-| `+` `-` | 6 左 | `Base.Class.Num` | `Num` 方法（`(+)` / `(-)`；实例由精化器特化回内建原语） |
-| `*` `/` | 7 左 | `Base.Class.Num` | `Num` 方法（`(*)` / `(/)`） |
-| `++` | 5 右 | `Base.Data.String` | String 内建值 |
-| `::` | 5 右 | `Base.Data.List` / `Base.Effect.Core.Row` | 两个族各自的 cons 构造子（同名，按期望族定向解析） |
-| `>>=` | 1 右 | `Base.Class.Monad` | `Monad` 方法（`(>>=)`） |
-| `>>` | 1 左 | `Base.Class.Monad` | `a >> b` 展开为 `(>>=) a (\_ => b)`（Loader 的 do 派生，用调用点可见的 `>>=`） |
-| `$` | 0 右 | `Base.Data.Function` | 低优先级应用：`f $ x` ≡ `f x` |
-| `\|>` | 1 左 | `Base.Data.Function` | 正向管道：`x \|> f` ≡ `f x` |
+| `==` | 4 左 | `Vuna.Core` | `Eq` 方法（`(==)`；经门面可见） |
+| `/=` | 4 左 | `Vuna.Core` | `Eq` 方法（`(/=)`；经门面可见） |
+| `<` `<=` `>` `>=` | 4 左 | `Vuna.Core` | `Ord` 方法（`(<)` 等；经门面可见） |
+| `&&` `\|\|` | 3 / 2 左 | 编译器内建 | 短路内建（不是 class 方法）；fixity 由编译器固定 |
+| `+` `-` | 6 左 | `Vuna.Core` | `Num` 方法（`(+)` / `(-)`；实例由精化器特化回内建原语） |
+| `*` `/` | 7 左 | `Vuna.Core` | `Num` 方法（`(*)` / `(/)`） |
+| `++` | 5 右 | `Base.Data.String` | String 内建值；fixity 在 `Base.Internal.Operator` |
+| `::` | 5 右 | `Vuna.Core` | `List` 与 `Row` 两个族各自的 cons 构造子（同名，按期望族定向解析） |
+| `>>=` | 1 右 | `Vuna.Core` | `Monad` 方法（`(>>=)`；经门面可见） |
+| `>>` | 1 左 | `Vuna.Core` | `a >> b` 展开为 `(>>=) a (\_ => b)`（Loader 的 do 派生，用调用点可见的 `>>=`） |
+| `$` | 0 右 | `Base.Data.Function` | 低优先级应用：`f $ x` ≡ `f x`；fixity 在 `Base.Internal.Operator` |
+| `\|>` | 1 左 | `Base.Data.Function` | 正向管道：`x \|> f` ≡ `f x`；fixity 在 `Base.Internal.Operator` |
 
 `>>` 留在 Loader 的 do 派生里：它需要「丢弃第一个结果」的适配，且必须用**调用点可见**
-的 `>>=`（模块内自定义 Monad class 时也要绑对）；`Base.Class.Monad` 提供它的 fixity 声明
-以及 `(>>) : Monad m => m a -> m b -> m b` 的等价定义。base 包模块**不**自动注入 Prelude
-（`packages/base/vuna.toml` 设 `implicit-prelude = false`），因此每个模块用到的运算符
-必须由本模块声明或 import 闭包可见。
+的 `>>=`（模块内自定义 Monad class 时也要绑对）；`Vuna.Core` 提供它的 fixity 声明，
+`Vuna.Core` 提供 `(>>) : Monad m => m a -> m b -> m b` 的等价定义。base 包模块
+**不**自动注入 `Vuna.Core` / `Base`（`packages/base/vuna.toml` 设 `implicit-prelude = false`），
+因此每个模块用到的运算符必须由本模块声明或 `import Vuna.Core` / import 闭包可见。
 
-`pure` 在 `Base.Class.Applicative`（`Base.Class.Monad` 重导出）；`Applicative` 的三个方法 `pure` / `ap` /
+`pure` 在 `Vuna.Core` 的 `Applicative` class（`Base.Class` / `Base` 门面可见）；`Applicative` 的三个方法 `pure` / `ap` /
 `liftA2` 都由实例显式实现（class 没有默认实现）。把 `liftA2` 写成从 `ap` 派生的顶层函数
 也可以：字典方法字段是不透明值，访问器在方法签名上 cast 一次，`pure` / `ap` 各自按调用点
 实例化（见 [records-classes.md](records-classes.md)）。
@@ -153,8 +158,8 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 
 ## 算术运算符的特化
 
-`+ - * /` 是 `Base.Class.Num` 的方法；`Base.Data.Int` / `Base.Data.Nat` / `Base.Data.Float` 的实例
-方法体写内建运算符，精化器按期望类型/实参类型把它们特化回内建原语：
+`+ - * /` 是 `Vuna.Core` 的 `Num` class 方法；`Int` / `Float` 实例在 `Vuna.Core`，`Nat` 实例在
+`Base.Data.Nat`。实例方法体写内建运算符，精化器按期望类型/实参类型把它们特化回内建原语：
 
 - 期望类型或两侧都是 Nat（含 Nat + 整数字面量）→ `natAdd/natSub/natMul/natDiv`，结果 Nat；
 - 任一操作数是真正的 `Int` → 保持 Int intrinsic，Nat 一侧插入 `natToInt`（隐式提升）；
@@ -178,9 +183,9 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 - **parser 没有固定运算符表**：`Frontend/Parser/State.vuna` 没有 `infixInfo`；`::` / `>>=` /
   `>>` 都由声明表提供 fixity（`>>` 另走 do 派生）。`[]` / `[a, b]` 列表字面量与 pattern 仍以
   `(::)`/`Nil` 折叠（语法糖，不是运算符）。
-- **`&&` / `||`** 是短路内建（不是 class 方法），fixity 来自 `Base.Data.Bool` 声明。
-- **`++`** 是 String 内建值，fixity 来自 `Base.Data.String` 声明；**`+` / `-` / `*` / `/`** 是
-  `Base.Class.Num` 方法（fixity 来自 `Base.Class.Num` 声明），内建名只保留给 codegen / 核心求值
+- **`&&` / `||`** 是短路内建（不是 class 方法），fixity 由编译器固定（`Loader.Fixity.builtinFixityDecls`）。
+- **`++`** 是 String 内建值，fixity 来自 `Base.Internal.Operator`；**`+` / `-` / `*` / `/`** 是
+  `Vuna.Core` 的 `Num` 方法（fixity 也在 `Vuna.Core`），内建名只保留给 codegen / 核心求值
   的 runtime 映射（`intrinsicVisible=False`）。
 
 ## 实例落点规则
@@ -190,19 +195,20 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 
 | 类型 | 实例落点 | 原因 |
 | --- | --- | --- |
-| `Bool` | `Show` → `Base.Data.Bool`；`Eq` / `Ord` → `Base.Class.Eq` / `Base.Class.Ord` | `Show` 方法签名不依赖 Bool，可放类型模块；`eq : a -> a -> Bool` 的返回类型是 Bool，放 `Base.Data.Bool` 会形成 `Base.Data.Bool ↔ Base.Class.Eq` 的 import 环（Loader 报 `ImportCycle`） |
-| `Int` | `Base.Data.Int` | primitive 类型模块；实例体走 Int 内建特化 |
-| `Float` | `Base.Data.Float` | primitive 类型模块；实例体走 Float 内建特化；随 `Prelude` 自动加载 |
-| `String` | `Eq` / `Ord` → `Base.Data.String`；`Show` → `Base.Class.Show` | String 经 `Base.Class.Template` 依赖 `Base.Class.Show`，把 `Show String` 放回 String 会成环 |
-| `List` / `Maybe` / 元组 / `Result` | 各自模块 | 约束 `Show`；另有 `Eq`（List/Maybe/元组/Result）、`Ord`（List/Maybe/元组）、`Hashable`、`Applicative` / `Foldable` / `Traversable` 实例 |
-| `Ordering` / `Unit` | `Base.Class.Ord` / `Base.Data.Unit` | `Ordering` 定义在 class 模块 `Base.Class.Ord`（`compare` 依赖它）；`Unit` 是普通 data，实例跟类型模块 |
+| `Bool` | `Show` → `Vuna.Core`；`Eq` / `Ord` → `Base.Class.Eq` / `Base.Class.Ord` | `Show` 与类型同模块（`Vuna.Core`）；`eq : a -> a -> Bool` 的返回类型是 Bool，放 `Vuna.Core` 会形成 `Vuna.Core ↔ Base.Class.Eq` 的 import 环（Loader 报 `ImportCycle`） |
+| `Int` | `Vuna.Core`（`Eq` / `Ord` / `Show` / `Num` / `Neg`）；`Hashable` → `Base.Data.Int` | primitive 类型；实例体走 Int 内建特化 |
+| `Float` | `Base.Data.Float` | primitive 类型模块；`Show` 实例在这里，`Eq` / `Ord` / `Num` / `Neg` 在 `Vuna.Core`；实例体走 Float 内建特化 |
+| `String` | `Eq` / `Ord` → `Base.Data.String`；`Show` → `Vuna.Core` | String 是 primitive；`Show String` 与 `Interp` 同在内建层，不引入库环 |
+| `List` / `Maybe` / 元组 / `Result` | `List` / `Vec` 的核心 `Show` → `Vuna.Core`；其余实例在各自模块 | 约束 `Show`；另有 `Eq`（List/Maybe/元组/Result）、`Ord`（List/Maybe/元组）、`Hashable`、`Applicative` / `Foldable` / `Traversable` 实例 |
+| `Ordering` / `Unit` | `Ordering` 的 Eq/Ord → `Base.Class.Ord`；`Unit` 的 `Show` → `Vuna.Core`，其余 → `Base.Data.Unit` | 两个类型都声明在 `Vuna.Core`；`compare` 依赖 `Ordering`，`Unit` 的其余实例跟类型模块 |
 | `Array` | 内建类型，实例可放任意模块（约定 `Base.Container.Array` 等） | 没有定义模块；孤儿规则对它们放行（`isGlobalHeadType` 对内建类型放行）。`Show` / `Eq (Array a)` 已落在 `Base.Container.Array`（实例体经 `toList` 复用 List） |
 | `HashMap` / `HashSet` | 各自模块 | 抽象类型，构造器不导出；`Show` 实例经 `toList`（不需要键约束） |
 
 实例实现：data 类型用模式匹配（`Bool` 按 `True`/`False` 穷尽；`deriving (Eq)` 生成
 同形实例）；primitive 没有构造子，`Int`/`String` 的实例体写 `==` / `<`，命中内建特化，
-不自递归。实例必须被加载才参与搜索：`Base.vuna` / `Prelude.vuna` 显式
-`import Base.Data.Int`；`Show Bool` 随 `Base.Data.Bool`、`Eq/Ord Bool` 随 `Base.Class.Eq` / `Base.Class.Ord` 加载。
+不自递归。实例必须被加载才参与搜索：内置类型的核心实例随 `Vuna.Core` 自动可见；
+`Base.vuna` 显式 `import Base.Data.Int` 加载其余库实例；`Show Bool` 随 `Vuna.Core` 自动可见，
+`Eq/Ord Bool` 随 `Base.Class.Eq` / `Base.Class.Ord` 加载。
 
 ## 实现落点
 
@@ -214,8 +220,10 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 | 文件可见 fixity（lint / index / doc / 符号排序） | `Loader.Load.fixitiesForSource` + `Loader.Fixity.reorderProgram` |
 | 方法投影判定 / 特化 | `Elab.Dict.isEqMethod` / `isCmpMethod` / `specializeEqTy` / `specializeCmpTy` |
 | 内建 runtime 名 | `Vuna.Compiler.Base.Intrinsics.allIntrinsics`（`bi_*` 仅内部可见） |
-| class 声明 / 库声明表 | `packages/base/lib/Base/{Eq,Ord,Bool,Int,String,List,Monad,Applicative,Monoid,Foldable,Traversable,Hashable}.vuna` |
-| `>>` 的展开 | `Loader.Fixity.infixTerm`（`bind a (\_ -> b)`）；fixity 声明在 `packages/base/lib/Base/Monad.vuna` |
+| 核心 class 声明 | `packages/core/lib/Vuna/Core.vuna`（`Eq` / `Ord` / `Num` / `Neg` / `Show` / `Monad` / `Applicative` / `From*` 等） |
+| 库声明表 / 实例 | `packages/base/lib/Base/{Eq,Ord,Bool,Int,String,List,Monad,Applicative,Monoid,Foldable,Traversable,Hashable}.vuna` |
+| 核心 fixity | `packages/core/lib/Vuna/Core.vuna`；`++` / `$` / `|>` 在 `packages/base/lib/Base/Internal/Operator.vuna` |
+| `>>` 的展开 | `Loader.Fixity.infixTerm`（`bind a (\_ -> b)`）；fixity 声明在 `Vuna.Core` |
 | 终止性守卫识别 | `Elab.Termination.Measure.guardPosVar`（按 `Ord` 方法短名 `<`/`<=`/`>`/`>=`；实现也接受 `lt`/`le`/`ge` 形状） |
 
 ## 测试

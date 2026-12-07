@@ -74,7 +74,7 @@ m : Maybe Nat
 m = Convert.convertMaybe (-1)
 ```
 
-`convert` / `convertMaybe` 不随 `Prelude` 自动可见：写 `import Base.Class.Convert as Convert`
+`convert` / `convertMaybe` 不随 `Base` 门面自动可见：写 `import Base.Class.Convert as Convert`
 （或 `import Base.Class.Convert` 拿扁平名字）。
 
 ### 推断位置要注解
