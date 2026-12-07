@@ -52,10 +52,11 @@ devArgs (bad :: _) =
   unknownSubcommandAs "vuna-dev" [] bad ["checks", "obs", "errors", "ir", "macro", "map", "api"]
 
 -- | `vuna-dev ir dump [--out FILE] DIR`：检查 + lowering 后打印确定性 IR。
-irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
+irDumpArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
 irDumpArgs rest = dumpGo Nothing Nothing [] [] rest
 
-dumpGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> Maybe String -> List String -> List String -> List String -> Eff r Int
+-- | 解析 `ir dump` 的 flag / 位置参数；只接受一个包目录。
+dumpGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> Maybe String -> List String -> List String -> List String -> Eff r Int
 dumpGo out after onlys dirs rest =
   case rest of
     "--out" :: path :: more => dumpGo (Just path) after onlys dirs more
@@ -67,37 +68,121 @@ dumpGo out after onlys dirs rest =
         [dir] =>
           case (after, onlys) of
             (Just _, _ :: _) => usageErrorForInAs "vuna-dev" DevSpec.commands ["ir", "dump"]
-            (Just a, []) => runDump out a [] dir
-            (Nothing, names) => runDump out "raw" (reverse names) dir
+            (Just a, []) =>
+              if isNativeDumpMode a then runNativeDump out a dir else runDump out a [] dir
+            (Nothing, names) =>
+              if anyNative (reverse names) then
+                runDumpMixed out (reverse names) dir
+              else
+                runDump out "raw" (reverse names) dir
         _ => usageErrorForInAs "vuna-dev" DevSpec.commands ["ir", "dump"]
 
+-- | `--only` 列表里是否含 native pass / repr。
+anyNative : List String -> Bool
+anyNative [] = False
+anyNative (n :: rest) = isNativeDumpMode n || anyNative rest
+
+-- | native 后端的 pass / 表示视图已随 `Vuna.Target.Native.*` 进入编译器（app），
+-- 不再跨包可见：转发到由 `packages/vunac/app/Debug/NativeIr.vuna` 构建的调试入口。
+isNativeDumpMode : String -> Bool
+isNativeDumpMode a = a == "repr" || a == "repr-cps" || startsWith "native." a
+
+-- | 纯 native 模式：把 `--after` 原样交给调试入口。
+runNativeDump : Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> String -> String -> Eff r Int
+runNativeDump out after dir =
+  do
+    configured <- envGetEnv "VUNA_NATIVE_IR"
+    let prog = nativeIrProg configured
+    childRunIn "." (append [prog, "--after", after] (append (outArgs out) [dir]))
+
+-- | 调试入口路径：`$VUNA_NATIVE_IR` 优先，否则按 PATH 找 `vuna-native-ir`。
+nativeIrProg : String -> String
+nativeIrProg configured = if configured == "" then "vuna-native-ir" else configured
+
+-- | `--out` 的转发参数（未给时为空）。
+outArgs : Maybe String -> List String
+outArgs Nothing = []
+outArgs (Just path) = ["--out", path]
+
+-- | `--only` 列表里同时点了 native 与本地（ir.* / wasm.*）的 pass：native 名字交给
+-- 调试入口，其余仍在进程内，两段文本拼接后按同一个 `--out` / stdout 输出。
+-- | 混合 `--only`：native 名字走调试入口，其余在进程内，两段文本拼接输出。
+runDumpMixed : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> List String -> String -> Eff r Int
+runDumpMixed out names dir =
+  do
+    let
+      natives = filter isNativeDumpMode names
+      locals = filter (\n => not (isNativeDumpMode n)) names
+    localR <- if length locals == 0 then pure (OkC "") else dumpText locals "raw" dir
+    case localR of
+      ErrC e => toolError (diagText e)
+      OkC localText =>
+        do
+          native <- dumpNativeOnly natives dir
+          if firstOf native /= 0 then pure (firstOf native) else emitOut out (join "\n\n" (filter (\t => t /= "") [localText, secondOf native]))
+
+-- | 内部：native pass / repr 由调试入口批量输出（`--only` 可重复）。用 `--out` 落临时文件，
+-- 工具侧再拼接到本地文本里；退出码非 0 时保留子进程已打印的错误。
+dumpNativeOnly : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> String -> Eff r (Int, String)
+dumpNativeOnly names dir =
+  if length names == 0 then
+    pure (0, "")
+  else
+    do
+      configured <- envGetEnv "VUNA_NATIVE_IR"
+      tmpRoot <- envGetEnv "TMPDIR"
+      now <- clockNow
+      let
+        tmp = "${if tmpRoot == "" then "/tmp" else tmpRoot}/vuna-native-ir-${strFromInt now}.ir"
+        argv = append [nativeIrProg configured] (append (concatMap (\n => ["--only", n]) names) ["--quiet", "--out", tmp, dir])
+      code <- childRunIn "." argv
+      if code /= 0 then
+        pure (code, "")
+      else
+        do
+          exists <- fsFileExists tmp
+          if not exists then
+            pure (0, "")
+          else
+            do
+              text <- fsReadFile tmp
+              _ <- fsRemoveFile tmp
+              pure (0, text)
+
+-- | 纯本地模式：`vuna-dev` 进程内 dump。
 runDump : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe String -> String -> List String -> String -> Eff r Int
 runDump out after onlys dir =
   do
+    r <- dumpText onlys after dir
+    case r of
+      ErrC e => toolError (diagText e)
+      OkC text => emitOut out text
+
+-- | 加载包上下文并产出 dump 文本（返回 `Check` 而不是直接输出）。
+dumpText : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> String -> String -> Eff r (Check String)
+dumpText onlys after dir =
+  do
     pkgR <- loadPackage dir
     case pkgR of
-      ErrC e => toolError (diagText e)
+      ErrC e => pure (ErrC e)
       OkC pkg =>
         do
           ctxR <- packageAppContext pkg
           case ctxR of
-            ErrC e => toolError (diagText e)
-            OkC ctx =>
-              do
-                r <- dumpIr onlys after ctx (packageEntry pkg)
-                case r of
-                  ErrC e => toolError (diagText e)
-                  OkC text =>
-                    case out of
-                      Just path =>
-                        do
-                          _ <- fsWriteFile path text
-                          _ <- consolePrint "wrote ${path}\n"
-                          pure 0
-                      Nothing =>
-                        do
-                          _ <- consolePrint (text ++ "\n")
-                          pure 0
+            ErrC e => pure (ErrC e)
+            OkC ctx => dumpIr onlys after ctx (packageEntry pkg)
+
+-- | 按 `--out` / stdout 输出一段文本。
+emitOut : Member nFs FsOp r, Member nConsole ConsoleOp r => Maybe String -> String -> Eff r Int
+emitOut (Just path) text =
+  do
+    _ <- fsWriteFile path text
+    _ <- consolePrint "wrote ${path}\n"
+    pure 0
+emitOut Nothing text =
+  do
+    _ <- consolePrint (text ++ "\n")
+    pure 0
 
 -- | 内部：`vuna-dev errors gen [ROOT]`——ROOT 默认 `.`。
 genErrorsArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nProcess ProcessOp r => List String -> Eff r Int

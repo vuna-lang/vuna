@@ -1,0 +1,164 @@
+-- | `vunac` 的备用入口：native 后端的确定性 IR 调试视图。
+--
+-- 原 `vuna-dev ir dump` 的 native 面（`--after native.<pass>` / `repr` / `repr-cps`）。
+-- `Vuna.Target.Native.*` 内建进编译器后不再跨包可见，工具侧通过这个入口重放：
+--
+--   vunac pack --entry app/Debug/NativeIr.vuna --target native --out OUT packages/vunac
+--   OUT/bin/vunac --after repr packages/vunac
+--
+-- 只读：检查 + lowering + 指定 pass 之后打印文本，不写产物。不在 `Main` 的 import
+-- 闭包里，因此不进种子。
+import Base
+import Base.Data.String as String
+import Base.Effect.CoreApi as EffTypes
+import Vunac.Base.Check
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Driver.Dt.Check
+import Vunac.Driver.Dt.Load
+import Vunac.Lowering.Program
+import Vuna.Ir.Cps
+import Vuna.Ir.Model
+import Vuna.Ir.Render
+import Vuna.Target.Native.Module as NativeModule
+import Vuna.Target.Native.Repr
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.Tty as EffTty
+
+-- | `vunac-native-ir (--after <native.<pass>|repr|repr-cps> | --only <native.<pass>>...)
+-- [--out FILE] [--quiet] DIR`。
+-- 用 `selfExit` 返回：入口在进程退出后才打印 main 结果，这里不能再往 stdout 掺一行
+-- `0`（dump 文本要能直接 diff）。
+main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp] Int
+main =
+  do
+    args <- selfArgs
+    case parseArgs args of
+      Nothing =>
+        do
+          _ <- consolePrint "usage: vunac-native-ir (--after MODE | --only MODE...) [--out FILE] [--quiet] DIR\n"
+          selfExit 2
+      Just parsed =>
+        if length parsed.argOnlys > 0 && parsed.argAfter /= "" then
+          do
+            _ <- consolePrint "error: --after 与 --only 互斥\n"
+            selfExit 2
+        else
+          do
+            code <- runDump parsed.argAfter (reverse parsed.argOnlys) parsed.argOut parsed.argQuiet parsed.argDir
+            selfExit code
+
+-- | 解析后的命令行。
+record Args where
+  argAfter : String
+  argOnlys : List String
+  argOut : Maybe String
+  argQuiet : Bool
+  argDir : String
+
+-- | 只认 `--after`（一次）/ `--only`（可重复）/ `--out`（一次）/ `--quiet` 与一个位置参数。
+parseArgs : List String -> Maybe Args
+parseArgs args = parseArgsGo args (Args "" [] Nothing False "")
+
+parseArgsGo : List String -> Args -> Maybe Args
+parseArgsGo [] a = if a.argDir == "" then Nothing else Just a
+parseArgsGo ("--after" :: v :: rest) a = parseArgsGo rest { a | argAfter = v }
+parseArgsGo ("--only" :: v :: rest) a = parseArgsGo rest { a | argOnlys = v :: a.argOnlys }
+parseArgsGo ("--out" :: v :: rest) a = parseArgsGo rest { a | argOut = Just v }
+parseArgsGo ("--quiet" :: rest) a = parseArgsGo rest { a | argQuiet = True }
+parseArgsGo (v :: rest) a =
+  if a.argDir == "" then parseArgsGo rest { a | argDir = v } else parseArgsGo rest a
+
+-- | 工具错误：打印 `error: ...` 并返回 1。
+toolError : Member nConsole ConsoleOp r => String -> Eff r Int
+toolError msg =
+  do
+    _ <- consolePrint "error: ${msg}\n"
+    pure 1
+
+runDump : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> Maybe String -> Bool -> String -> Eff r Int
+runDump mode onlys out quiet dir =
+  do
+    pkgR <- loadPackage dir
+    case pkgR of
+      ErrC e => toolError (diagText e)
+      OkC pkg =>
+        do
+          ctxR <- packageAppContext pkg
+          case ctxR of
+            ErrC e => toolError (diagText e)
+            OkC ctx =>
+              do
+                r <- dumpNative mode onlys ctx (packageEntry pkg)
+                case r of
+                  ErrC e => toolError (diagText e)
+                  OkC text =>
+                    case out of
+                      Just path =>
+                        do
+                          _ <- fsWriteFile path text
+                          _ <-
+                            if quiet then
+                              pure 0
+                            else
+                              do
+                                _ <- consolePrint "wrote ${path}\n"
+                                pure 0
+                          pure 0
+                      Nothing =>
+                        do
+                          _ <- consolePrint (text ++ "\n")
+                          pure 0
+
+dumpNative : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> List String -> PackageContext -> String -> Eff r (Check String)
+dumpNative mode onlys ctx entry =
+  do
+    checked <- dtCheckTargetParts ctx (TargetEntry entry)
+    pure (
+        case checked of
+          ErrC e => ErrC e
+          OkC pair =>
+            let
+              pkg = secondOf pair
+            in case lowerProgramOf pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals of
+              ErrC e => ErrC e
+              OkC program => if length onlys > 0 then OkC (String.join "\n\n" (map (\name => "== ${name} ==\n" ++ dumpOne name program) onlys)) else dumpAfter mode program
+      )
+
+-- | `--only` 的单个 pass：未知名字仍输出一行 `unknown pass:`，与 dev 的本地 dump 同形。
+dumpOne : String -> IrProgram -> String
+dumpOne name program =
+  case dumpAfter name program of
+    OkC text => text
+    ErrC e => "ERROR: " ++ diagText e
+
+dumpAfter : String -> IrProgram -> Check String
+dumpAfter "repr" program = dumpRepr "raw" program
+dumpAfter "repr-cps" program = dumpReprCps program
+dumpAfter mode program =
+  if startsWith "native." mode then
+    case NativeModule.buildDump program mode of
+      Just ds => OkC (renderDefs ds)
+      Nothing => OkC ("unknown pass: ${mode}")
+  else
+    OkC ("unknown mode: ${mode}")
+
+-- | 槽/值 kind 分布：lowering 之后（`raw`）与 native 实际输入的 CPS 之后（`cps`）。
+dumpRepr : String -> IrProgram -> Check String
+dumpRepr mode program =
+  let
+    unit = program.irProgUnit
+    defs = concatMap irGroupDefs unit.irUnitGroups
+  in OkC (nReprReport mode unit.irUnitTyDecls defs)
+
+dumpReprCps : IrProgram -> Check String
+dumpReprCps program =
+  let
+    unit = program.irProgUnit
+    defs = concatMap irGroupDefs unit.irUnitGroups
+  in case cpsDefsMachine defs of
+    Err msg => OkC ("repr-cps: " ++ msg)
+    Ok switched => OkC (nReprReport "cps" unit.irUnitTyDecls switched)

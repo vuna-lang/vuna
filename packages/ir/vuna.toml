@@ -8,8 +8,8 @@ vuna-base = "../base"
 vunac-base = "../compiler-base"
 
 # 形状（Model）与各 pass 都是公开面：Lowering 只产出，后端只消费。
-# `Codec` 是跨进程边界的规范编码；`Render`（调试文本）不在这里——它只服务工具链，
-# 见 `packages/dev` 的 `Vuna.Dev.Ir.Render`。
+# `Codec` 是跨进程边界的规范编码；`Render` 是确定性调试文本，供后端 dump 与
+# `vuna-dev ir dump` 共用。
 [export]
 modules = [
   "Vuna.Ir.Alias",
@@ -24,6 +24,7 @@ modules = [
   "Vuna.Ir.FamilyShape",
   "Vuna.Ir.Model",
   "Vuna.Ir.PassTable",
+  "Vuna.Ir.Render",
   "Vuna.Ir.RuntimeContract",
   "Vuna.Ir.Simplify",
   "Vuna.Ir.Sym",

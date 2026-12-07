@@ -67,10 +67,11 @@ for f in $(for d in \
   packages/toolchain/lib/Vuna \
   packages/plugin-kit/lib/Vuna \
   packages/vunac/lib/Vunac \
+  packages/vunac/app/Vuna \
   packages/compiler-base/lib/Vunac \
   packages/ir/lib/Vuna \
   packages/target-ocaml/lib/Vuna \
-  packages/target-native/lib/Vuna \
+  packages/vunac/app/Vuna \
   packages/target-wasm/lib/Vuna \
   packages/dev/lib/Vuna \
   packages/core/lib \

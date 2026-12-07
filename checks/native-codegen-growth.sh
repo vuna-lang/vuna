@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.vuna-native-codegen-growth：native codegen 对两类形状的**增长率**门槛。
 #
-# 探针在 `packages/target-native` 的 codegen 上有两个已知的退化形状：
+# 探针在 native codegen（`vunac/app/Vuna/Target/Native`）上有两个已知的退化形状：
 #   - 右深标量链（`1 + (2 + (3 + … x))`）：`genScalarBinOrdered` 的匹配回溯按深度乘 3；
 #   - 多顶层闭包（`g0 … gN`）：调用点内联后 `main` 是一条长加法链，同样撞上标量回溯。
 # 两者都表现为「N 刚过几百就 >120 s 不返回」，所以门槛同时卡**绝对上限**（每档必须在
