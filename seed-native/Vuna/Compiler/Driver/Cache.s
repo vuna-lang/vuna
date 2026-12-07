@@ -1337,9 +1337,9 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_argRigsOfProgram:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L41:
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_String]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Eq_3a1097edcb32d251_String]
+  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Types_x46_dtProgGlobals
@@ -1475,8 +1475,8 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_frozenTableGo:
   mov rax, 1
   jmp .L49x
   .L48:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Int]
-  mov rsi, [rip + rt_caf_Eq_3a1097edcb32d251_Int]
+  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_Int]
+  mov rsi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_Int]
   mov rdx, [rbp-64]
   mov rcx, [rbp-32]
   call vuna_Base_x46_Container_x46_HashMap_x46_member
@@ -1495,9 +1495,9 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_frozenTableGo:
   mov rax, rbx
   add rax, 1
   mov qword ptr [rbp-88], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Int]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_Int]
   mov qword ptr [rbp-96], rax
-  mov rax, [rip + rt_caf_Eq_3a1097edcb32d251_Int]
+  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_Int]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-112], rax
@@ -1557,9 +1557,9 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_frozenTable:
   mov qword ptr [rbp-32], rax
   mov rax, 0
   mov qword ptr [rbp-40], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Int]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_Int]
   mov qword ptr [rbp-48], rax
-  mov rax, [rip + rt_caf_Eq_3a1097edcb32d251_Int]
+  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_Int]
   mov qword ptr [rbp-56], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-64], rax
@@ -1586,8 +1586,8 @@ vuna_Vuna_x46_Compiler_x46_Driver_x46_Cache_x46_frozenMetaOf:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L55:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Int]
-  mov rsi, [rip + rt_caf_Eq_3a1097edcb32d251_Int]
+  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_Int]
+  mov rsi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_Int]
   mov rdx, [rbp-24]
   mov rcx, [rbp-16]
   call vuna_Base_x46_Container_x46_HashMap_x46_lookup

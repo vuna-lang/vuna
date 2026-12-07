@@ -26,7 +26,7 @@ let v_irMachineSteps = { f_PassSpec_psName = "ir.machine.steps"; f_PassSpec_psLa
 let v_irTailAnnotate = { f_PassSpec_psName = "ir.tail.annotate"; f_PassSpec_psLayer = "ir"; f_PassSpec_psKind = "mark"; f_PassSpec_psCheckBefore = false; f_PassSpec_psCheckAfter = true; f_PassSpec_psDump = true }
 
 # 56 "Vuna/Ir/PassTable.vuna"
-let v_irPasses = (B_dData_dList.C_List__x58__x58_ (v_irCps, (B_dData_dList.C_List__x58__x58_ (v_irMachineHandlers, (B_dData_dList.C_List__x58__x58_ (v_irMachineMark, (B_dData_dList.C_List__x58__x58_ (v_irMachineApply, (B_dData_dList.C_List__x58__x58_ (v_irMachineSteps, (B_dData_dList.C_List__x58__x58_ (v_irTailAnnotate, B_dData_dList.C_List_Nil))))))))))))
+let v_irPasses = (Vuna_dCore.C_List__x58__x58_ (v_irCps, (Vuna_dCore.C_List__x58__x58_ (v_irMachineHandlers, (Vuna_dCore.C_List__x58__x58_ (v_irMachineMark, (Vuna_dCore.C_List__x58__x58_ (v_irMachineApply, (Vuna_dCore.C_List__x58__x58_ (v_irMachineSteps, (Vuna_dCore.C_List__x58__x58_ (v_irTailAnnotate, Vuna_dCore.C_List_Nil))))))))))))
 
 # 62 "Vuna/Ir/PassTable.vuna"
 let v_nativeCps = { f_PassSpec_psName = "native.cps"; f_PassSpec_psLayer = "native"; f_PassSpec_psKind = "lower"; f_PassSpec_psCheckBefore = true; f_PassSpec_psCheckAfter = true; f_PassSpec_psDump = true }
@@ -98,7 +98,7 @@ let v_nativeEmit = { f_PassSpec_psName = "native.emit"; f_PassSpec_psLayer = "na
 let v_nativeInit = { f_PassSpec_psName = "native.init"; f_PassSpec_psLayer = "native"; f_PassSpec_psKind = "prune"; f_PassSpec_psCheckBefore = false; f_PassSpec_psCheckAfter = false; f_PassSpec_psDump = true }
 
 # 141 "Vuna/Ir/PassTable.vuna"
-let v_nativePasses = (B_dData_dList.C_List__x58__x58_ (v_nativeCps, (B_dData_dList.C_List__x58__x58_ (v_nativeIrSimplify, (B_dData_dList.C_List__x58__x58_ (v_nativeSpecialize, (B_dData_dList.C_List__x58__x58_ (v_nativeLsr, (B_dData_dList.C_List__x58__x58_ (v_nativeInline, (B_dData_dList.C_List__x58__x58_ (v_nativeInlineAgain, (B_dData_dList.C_List__x58__x58_ (v_nativeLetFloat, (B_dData_dList.C_List__x58__x58_ (v_nativeCse, (B_dData_dList.C_List__x58__x58_ (v_nativeInlineTail, (B_dData_dList.C_List__x58__x58_ (v_nativeSimplify, (B_dData_dList.C_List__x58__x58_ (v_nativeIrSimplifyAgain, (B_dData_dList.C_List__x58__x58_ (v_nativeMergeTailIf, (B_dData_dList.C_List__x58__x58_ (v_nativeAlias, (B_dData_dList.C_List__x58__x58_ (v_nativeFoldNatSums, (B_dData_dList.C_List__x58__x58_ (v_nativeFoldAffine, (B_dData_dList.C_List__x58__x58_ (v_nativePrune, (B_dData_dList.C_List__x58__x58_ (v_nativeAliasAgain, (B_dData_dList.C_List__x58__x58_ (v_nativeFloatLets, (B_dData_dList.C_List__x58__x58_ (v_nativeReach, (B_dData_dList.C_List__x58__x58_ (v_nativeParams, (B_dData_dList.C_List__x58__x58_ (v_nativeValidate, (B_dData_dList.C_List__x58__x58_ (v_nativeEmit, (B_dData_dList.C_List__x58__x58_ (v_nativeInit, B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))
+let v_nativePasses = (Vuna_dCore.C_List__x58__x58_ (v_nativeCps, (Vuna_dCore.C_List__x58__x58_ (v_nativeIrSimplify, (Vuna_dCore.C_List__x58__x58_ (v_nativeSpecialize, (Vuna_dCore.C_List__x58__x58_ (v_nativeLsr, (Vuna_dCore.C_List__x58__x58_ (v_nativeInline, (Vuna_dCore.C_List__x58__x58_ (v_nativeInlineAgain, (Vuna_dCore.C_List__x58__x58_ (v_nativeLetFloat, (Vuna_dCore.C_List__x58__x58_ (v_nativeCse, (Vuna_dCore.C_List__x58__x58_ (v_nativeInlineTail, (Vuna_dCore.C_List__x58__x58_ (v_nativeSimplify, (Vuna_dCore.C_List__x58__x58_ (v_nativeIrSimplifyAgain, (Vuna_dCore.C_List__x58__x58_ (v_nativeMergeTailIf, (Vuna_dCore.C_List__x58__x58_ (v_nativeAlias, (Vuna_dCore.C_List__x58__x58_ (v_nativeFoldNatSums, (Vuna_dCore.C_List__x58__x58_ (v_nativeFoldAffine, (Vuna_dCore.C_List__x58__x58_ (v_nativePrune, (Vuna_dCore.C_List__x58__x58_ (v_nativeAliasAgain, (Vuna_dCore.C_List__x58__x58_ (v_nativeFloatLets, (Vuna_dCore.C_List__x58__x58_ (v_nativeReach, (Vuna_dCore.C_List__x58__x58_ (v_nativeParams, (Vuna_dCore.C_List__x58__x58_ (v_nativeValidate, (Vuna_dCore.C_List__x58__x58_ (v_nativeEmit, (Vuna_dCore.C_List__x58__x58_ (v_nativeInit, Vuna_dCore.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))
 
 # 172 "Vuna/Ir/PassTable.vuna"
 let v_wasmCps = { f_PassSpec_psName = "wasm.cps"; f_PassSpec_psLayer = "wasm"; f_PassSpec_psKind = "lower"; f_PassSpec_psCheckBefore = false; f_PassSpec_psCheckAfter = true; f_PassSpec_psDump = true }
@@ -116,7 +116,7 @@ let v_wasmAnf = { f_PassSpec_psName = "wasm.anf"; f_PassSpec_psLayer = "wasm"; f
 let v_wasmTailAnnotate = { f_PassSpec_psName = "wasm.tail.annotate"; f_PassSpec_psLayer = "wasm"; f_PassSpec_psKind = "mark"; f_PassSpec_psCheckBefore = false; f_PassSpec_psCheckAfter = true; f_PassSpec_psDump = true }
 
 # 187 "Vuna/Ir/PassTable.vuna"
-let v_wasmPasses = (B_dData_dList.C_List__x58__x58_ (v_wasmHostRewrite, (B_dData_dList.C_List__x58__x58_ (v_wasmPrune, (B_dData_dList.C_List__x58__x58_ (v_wasmCps, (B_dData_dList.C_List__x58__x58_ (v_wasmAnf, (B_dData_dList.C_List__x58__x58_ (v_wasmTailAnnotate, B_dData_dList.C_List_Nil))))))))))
+let v_wasmPasses = (Vuna_dCore.C_List__x58__x58_ (v_wasmHostRewrite, (Vuna_dCore.C_List__x58__x58_ (v_wasmPrune, (Vuna_dCore.C_List__x58__x58_ (v_wasmCps, (Vuna_dCore.C_List__x58__x58_ (v_wasmAnf, (Vuna_dCore.C_List__x58__x58_ (v_wasmTailAnnotate, Vuna_dCore.C_List_Nil))))))))))
 
 # 194 "Vuna/Ir/PassTable.vuna"
 let v_psNameOf = (fun (spec : t_PassSpec) -> (spec).f_PassSpec_psName)
@@ -125,39 +125,39 @@ let v_psNameOf = (fun (spec : t_PassSpec) -> (spec).f_PassSpec_psName)
 let v_allPassNames = ((B_dData_dList.v_map v_psNameOf) ((B_dData_dList.v_append v_irPasses) ((B_dData_dList.v_append v_nativePasses) v_wasmPasses)))
 
 # 198 "Vuna/Ir/PassTable.vuna"
-let rec v_findPass = (fun (mc0 : string) (mc1 : t_PassSpec B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((dtb__0).f_PassSpec_psName = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__0)) else ((v_findPass mc0) dtb__1))
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+let rec v_findPass = (fun (mc0 : string) (mc1 : t_PassSpec Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((dtb__0).f_PassSpec_psName = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__0)) else ((v_findPass mc0) dtb__1))
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 205 "Vuna/Ir/PassTable.vuna"
-let v_checkPassAfter = (fun (spec : t_PassSpec) (ds : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (if (spec).f_PassSpec_psCheckAfter then (match (Vuna_dIr_dValidate.v_validateScopedDefs ds) with
+let v_checkPassAfter = (fun (spec : t_PassSpec) (ds : Vuna_dIr_dModel.t_IrDef Vuna_dCore.t_List) -> (if (spec).f_PassSpec_psCheckAfter then (match (Vuna_dIr_dValidate.v_validateScopedDefs ds) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__2) -> (B_dData_dResult.C_Result_Err ((String.concat "" ["pass "; (spec).f_PassSpec_psName; ": "; (Base_dDiagnostic.v_diagText dtb__2)])))
   | Base_dDiagnostic.C_Check_OkC (dtb__3) -> (B_dData_dResult.C_Result_Ok (dtb__3))
   | _ -> failwith "DT: impossible branch"
 ) else (B_dData_dResult.C_Result_Ok (0))))
 
 # 216 "Vuna/Ir/PassTable.vuna"
-let v_checkPassBefore = (fun (spec : t_PassSpec) (ds : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (if (spec).f_PassSpec_psCheckBefore then (match (Vuna_dIr_dValidate.v_validateScopedDefs ds) with
+let v_checkPassBefore = (fun (spec : t_PassSpec) (ds : Vuna_dIr_dModel.t_IrDef Vuna_dCore.t_List) -> (if (spec).f_PassSpec_psCheckBefore then (match (Vuna_dIr_dValidate.v_validateScopedDefs ds) with
   | Base_dDiagnostic.C_Check_ErrC (dtb__4) -> (B_dData_dResult.C_Result_Err ((String.concat "" ["pass "; (spec).f_PassSpec_psName; " (before): "; (Base_dDiagnostic.v_diagText dtb__4)])))
   | Base_dDiagnostic.C_Check_OkC (dtb__5) -> (B_dData_dResult.C_Result_Ok (dtb__5))
   | _ -> failwith "DT: impossible branch"
 ) else (B_dData_dResult.C_Result_Ok (0))))
 
 # 228 "Vuna/Ir/PassTable.vuna"
-let v_checkHeadBefore = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__6, dtb__7) -> (match dtb__6 with
+let v_checkHeadBefore = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__6, dtb__7) -> (match dtb__6 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__8; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__9 } -> ((v_checkPassBefore dtb__8) mc1)
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (B_dData_dResult.C_Result_Ok (0))
+  | Vuna_dCore.C_List_Nil -> (B_dData_dResult.C_Result_Ok (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 234 "Vuna/Ir/PassTable.vuna"
-let rec v_checkAfterAll = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__10, dtb__11) -> (match dtb__10 with
+let rec v_checkAfterAll = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__10, dtb__11) -> (match dtb__10 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__12; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__13 } -> (match ((v_checkPassAfter dtb__12) dtb__13) with
   | B_dData_dResult.C_Result_Err (dtb__14) -> (B_dData_dResult.C_Result_Err (dtb__14))
   | B_dData_dResult.C_Result_Ok (dtb__15) -> (v_checkAfterAll dtb__11)
@@ -165,7 +165,7 @@ let rec v_checkAfterAll = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dDa
 )
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> (B_dData_dResult.C_Result_Ok (0))
+  | Vuna_dCore.C_List_Nil -> (B_dData_dResult.C_Result_Ok (0))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -173,9 +173,9 @@ let rec v_checkAfterAll = (fun (mc0 : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dDa
 let v_takeLast = (fun (n : int) xs -> ((B_dData_dList.v_take n) (B_dData_dList.v_reverse xs)))
 
 # 242 "Vuna/Ir/PassTable.vuna"
-let v_selectStages = (fun (full : bool) (stages : (t_PassSpec, Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if full then stages else (match stages with
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
-  | B_dData_dList.C_List__x58__x58_ (dtb__16, dtb__17) -> (B_dData_dList.C_List__x58__x58_ (dtb__16, ((v_takeLast 1) dtb__17)))
+let v_selectStages = (fun (full : bool) (stages : (t_PassSpec, Vuna_dIr_dModel.t_IrDef Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (if full then stages else (match stages with
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
+  | Vuna_dCore.C_List__x58__x58_ (dtb__16, dtb__17) -> (Vuna_dCore.C_List__x58__x58_ (dtb__16, ((v_takeLast 1) dtb__17)))
   | _ -> failwith "DT: impossible branch"
 )))
 

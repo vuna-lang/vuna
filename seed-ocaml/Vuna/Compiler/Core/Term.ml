@@ -1,15 +1,15 @@
 open Vuna_runtime
 type t_Rig = C_Rig_Rig0 | C_Rig_Rig1 | C_Rig_RigOmega
-and t_ArgRigs = { f_ArgRigs_argRigsFor : (string) -> t_Rig B_dData_dList.t_List }
+and t_ArgRigs = { f_ArgRigs_argRigsFor : (string) -> t_Rig Vuna_dCore.t_List }
 and t_Level = int
-and t_Term = C_Term_TVar of (string) * (int) * (Base_dLoc.t_Span) | C_Term_TMeta of (int) | C_Term_TGlobal of (string) | C_Term_TType of (t_Level) | C_Term_TPi of (string) * (bool) * (t_Rig) * (t_Term) * (t_Term) | C_Term_TLam of (string) * (t_Rig) * ((t_LamMark, t_Term B_dData_dMaybe.t_Maybe, t_Term B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple3 B_dData_dMaybe.t_Maybe) * (Base_dLoc.t_Span) * (t_Term) | C_Term_TApp of (t_Term) * (t_Term) * (t_Rig) * (Base_dLoc.t_Span) | C_Term_TCon of (string) * ((t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) | C_Term_TMk of (string) * ((t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) | C_Term_TCase of (t_Term) * (t_CaseAlt B_dData_dList.t_List) | C_Term_TProj of (t_Term) * (string) * ((string, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) * (int) * (int) | C_Term_TRecUpd of (t_Term) * (string) * ((string, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) * (int B_dData_dList.t_List) * (t_Term) | C_Term_TInt of (int) | C_Term_TStr of (string) | C_Term_TBool of (bool) | C_Term_TIf of (t_Term) * (t_Term) * (t_Term) | C_Term_TFloat of (string) | C_Term_TRecord of (string) * ((t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) | C_Term_TNat of (int)
+and t_Term = C_Term_TVar of (string) * (int) * (Base_dLoc.t_Span) | C_Term_TMeta of (int) | C_Term_TGlobal of (string) | C_Term_TType of (t_Level) | C_Term_TPi of (string) * (bool) * (t_Rig) * (t_Term) * (t_Term) | C_Term_TLam of (string) * (t_Rig) * ((t_LamMark, t_Term B_dData_dMaybe.t_Maybe, t_Term B_dData_dMaybe.t_Maybe) B_dData_dTuple.t_Tuple3 B_dData_dMaybe.t_Maybe) * (Base_dLoc.t_Span) * (t_Term) | C_Term_TApp of (t_Term) * (t_Term) * (t_Rig) * (Base_dLoc.t_Span) | C_Term_TCon of (string) * ((t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) | C_Term_TMk of (string) * ((t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) | C_Term_TCase of (t_Term) * (t_CaseAlt Vuna_dCore.t_List) | C_Term_TProj of (t_Term) * (string) * ((string, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) * (int) * (int) | C_Term_TRecUpd of (t_Term) * (string) * ((string, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) * (int Vuna_dCore.t_List) * (t_Term) | C_Term_TInt of (int) | C_Term_TStr of (string) | C_Term_TBool of (bool) | C_Term_TIf of (t_Term) * (t_Term) * (t_Term) | C_Term_TFloat of (string) | C_Term_TRecord of (string) * ((t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) | C_Term_TNat of (int)
 and t_Binder = { f_Binder_binderName : string; f_Binder_binderRig : t_Rig; f_Binder_binderSpan : Base_dLoc.t_Span }
-and t_CaseAlt = { f_CaseAlt_caseAltName : string; f_CaseAlt_caseAltBinders : t_Binder B_dData_dList.t_List; f_CaseAlt_caseAltBody : t_Term }
-and t_Closure = { f_Closure_closureEnv : t_Value B_dData_dList.t_List; f_Closure_closureBody : t_Term }
-and t_Neutral = C_Neutral_NVar of (string) * (int) * (t_Value B_dData_dList.t_List) | C_Neutral_NGlobal of (string) * (t_Value B_dData_dList.t_List)
-and t_Value = C_Value_VType of (t_Level) | C_Value_VPi of (string) * (bool) * (t_Rig) * (t_Value) * (t_Closure) | C_Value_VLam of (string) * (t_Rig) * (t_Closure) | C_Value_VNeutral of (t_Neutral) | C_Value_VMeta of (int) * (t_Value B_dData_dList.t_List) | C_Value_VApp of (t_Value) * (t_Value) | C_Value_VCon of (string) * (t_Value B_dData_dList.t_List) | C_Value_VCase of (t_Value) * (t_VCaseAlt B_dData_dList.t_List) | C_Value_VProj of (t_Value) * (string) * ((string, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) * (int) * (int) | C_Value_VInt of (int) | C_Value_VStr of (string) | C_Value_VBool of (bool) | C_Value_VIf of (t_Value) * (t_Closure) * (t_Closure) | C_Value_VFloat of (float) | C_Value_VNat of (int)
-and t_VCaseAlt = { f_VCaseAlt_vCaseAltName : string; f_VCaseAlt_vCaseAltBinders : (string, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_VCaseAlt_vCaseAltClosure : t_Closure }
-and t_Sols = { f_Sols_solsTbl : (int, t_Value) B_dContainer_dHashMap.t_HashMap; f_Sols_solsList : (int, t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_Sols_solsDepth : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List }
+and t_CaseAlt = { f_CaseAlt_caseAltName : string; f_CaseAlt_caseAltBinders : t_Binder Vuna_dCore.t_List; f_CaseAlt_caseAltBody : t_Term }
+and t_Closure = { f_Closure_closureEnv : t_Value Vuna_dCore.t_List; f_Closure_closureBody : t_Term }
+and t_Neutral = C_Neutral_NVar of (string) * (int) * (t_Value Vuna_dCore.t_List) | C_Neutral_NGlobal of (string) * (t_Value Vuna_dCore.t_List)
+and t_Value = C_Value_VType of (t_Level) | C_Value_VPi of (string) * (bool) * (t_Rig) * (t_Value) * (t_Closure) | C_Value_VLam of (string) * (t_Rig) * (t_Closure) | C_Value_VNeutral of (t_Neutral) | C_Value_VMeta of (int) * (t_Value Vuna_dCore.t_List) | C_Value_VApp of (t_Value) * (t_Value) | C_Value_VCon of (string) * (t_Value Vuna_dCore.t_List) | C_Value_VCase of (t_Value) * (t_VCaseAlt Vuna_dCore.t_List) | C_Value_VProj of (t_Value) * (string) * ((string, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) * (int) * (int) | C_Value_VInt of (int) | C_Value_VStr of (string) | C_Value_VBool of (bool) | C_Value_VIf of (t_Value) * (t_Closure) * (t_Closure) | C_Value_VFloat of (float) | C_Value_VNat of (int)
+and t_VCaseAlt = { f_VCaseAlt_vCaseAltName : string; f_VCaseAlt_vCaseAltBinders : (string, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_VCaseAlt_vCaseAltClosure : t_Closure }
+and t_Sols = { f_Sols_solsTbl : (int, t_Value) B_dContainer_dHashMap.t_HashMap; f_Sols_solsList : (int, t_Value) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_Sols_solsDepth : (int, int) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List }
 and t_LamMark = C_LamMark_LamPlain | C_LamMark_LamLinearClosure
 and t_TermMapMode = C_TermMapMode_MapShift of (int) | C_TermMapMode_MapSubstVar of (int) * (t_Term)
 
@@ -106,7 +106,7 @@ let v_showRig = (fun (mc0 : t_Rig) -> (match mc0 with
 ))
 
 # 100 "Vuna/Compiler/Core/Term.vuna"
-let v_noArgRigs = { f_ArgRigs_argRigsFor = (fun (_ug : string) -> B_dData_dList.C_List_Nil) }
+let v_noArgRigs = { f_ArgRigs_argRigsFor = (fun (_ug : string) -> Vuna_dCore.C_List_Nil) }
 
 # 110 "Vuna/Compiler/Core/Term.vuna"
 let v_levelToInt = (fun (mc0 : t_Level) -> (let dtb__0 = mc0 in dtb__0))
@@ -151,7 +151,7 @@ let v_binderSpanOf = (fun (mc0 : t_Binder) -> (match mc0 with
 let v_binderPair = (fun (b : t_Binder) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_binderNameOf b); B_dData_dTuple.f_Tuple2_t2_u1 = (v_binderRigOf b) })
 
 # 194 "Vuna/Compiler/Core/Term.vuna"
-let v_binderPairs = (fun (bs : t_Binder B_dData_dList.t_List) -> ((B_dData_dList.v_map v_binderPair) bs))
+let v_binderPairs = (fun (bs : t_Binder Vuna_dCore.t_List) -> ((B_dData_dList.v_map v_binderPair) bs))
 
 # 198 "Vuna/Compiler/Core/Term.vuna"
 let v_binderOfPair = (fun (mc0 : (string, t_Rig) B_dData_dTuple.t_Tuple2) -> (match mc0 with
@@ -160,30 +160,30 @@ let v_binderOfPair = (fun (mc0 : (string, t_Rig) B_dData_dTuple.t_Tuple2) -> (ma
 ))
 
 # 201 "Vuna/Compiler/Core/Term.vuna"
-let v_bindersOfPairs = (fun (ps : (string, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((B_dData_dList.v_map v_binderOfPair) ps))
+let v_bindersOfPairs = (fun (ps : (string, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> ((B_dData_dList.v_map v_binderOfPair) ps))
 
 # 249 "Vuna/Compiler/Core/Term.vuna"
 let v_defaultFuel = 512
 
 # 256 "Vuna/Compiler/Core/Term.vuna"
-let rec v_flattenTermAppGo = (fun (mc0 : t_Term) (mc1 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
+let rec v_flattenTermAppGo = (fun (mc0 : t_Term) (mc1 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc0 with
   | C_Term_TRecord (dtb__19, dtb__20) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (C_Term_TGlobal (dtb__19)); B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__20) mc1) }
-  | C_Term_TApp (dtb__21, dtb__22, dtb__23, dtb__24) -> ((v_flattenTermAppGo dtb__21) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__22; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__23 }, mc1)))
+  | C_Term_TApp (dtb__21, dtb__22, dtb__23, dtb__24) -> ((v_flattenTermAppGo dtb__21) (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__22; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__23 }, mc1)))
   | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }
 ))
 
 # 253 "Vuna/Compiler/Core/Term.vuna"
-let v_flattenTermApp = (fun (t : t_Term) -> ((v_flattenTermAppGo t) B_dData_dList.C_List_Nil))
+let v_flattenTermApp = (fun (t : t_Term) -> ((v_flattenTermAppGo t) Vuna_dCore.C_List_Nil))
 
 # 262 "Vuna/Compiler/Core/Term.vuna"
 let rec v_spineOfType = (fun (mc0 : t_Term) -> (match mc0 with
-  | C_Term_TGlobal (dtb__25) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__25; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }
+  | C_Term_TGlobal (dtb__25) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__25; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dCore.C_List_Nil }
   | C_Term_TRecord (dtb__26, dtb__27) -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__26; B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) dtb__27) }
   | C_Term_TApp (dtb__28, dtb__29, dtb__30, dtb__31) -> (match (v_spineOfType dtb__28) with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__32; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__33 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__32; B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__33) (B_dData_dList.C_List__x58__x58_ (dtb__29, B_dData_dList.C_List_Nil))) }
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__32; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__33 } -> { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__32; B_dData_dTuple.f_Tuple2_t2_u1 = ((B_dData_dList.v_append dtb__33) (Vuna_dCore.C_List__x58__x58_ (dtb__29, Vuna_dCore.C_List_Nil))) }
   | _ -> failwith "DT: impossible branch"
 )
-  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = ""; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }
+  | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = ""; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dCore.C_List_Nil }
 ))
 
 # 271 "Vuna/Compiler/Core/Term.vuna"
@@ -196,19 +196,19 @@ let rec v_resultSpine = (fun (mc0 : t_Term) -> (match mc0 with
 let v_termSizeCap = 1000000
 
 # 318 "Vuna/Compiler/Core/Term.vuna"
-let[@tail_mod_cons] rec v_termSizeArgTerms = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__39, dtb__40) -> (match dtb__39 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__41; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__42 } -> (B_dData_dList.C_List__x58__x58_ (dtb__41, (v_termSizeArgTerms dtb__40)))
+let[@tail_mod_cons] rec v_termSizeArgTerms = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__39, dtb__40) -> (match dtb__39 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__41; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__42 } -> (Vuna_dCore.C_List__x58__x58_ (dtb__41, (v_termSizeArgTerms dtb__40)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 330 "Vuna/Compiler/Core/Term.vuna"
 let v_termSizeMaybeTerms = (fun (mc0 : t_Term B_dData_dMaybe.t_Maybe) -> (match mc0 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__43) -> (B_dData_dList.C_List__x58__x58_ (dtb__43, B_dData_dList.C_List_Nil))
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
+  | B_dData_dMaybe.C_Maybe_Just (dtb__43) -> (Vuna_dCore.C_List__x58__x58_ (dtb__43, Vuna_dCore.C_List_Nil))
+  | B_dData_dMaybe.C_Maybe_Nothing -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -218,45 +218,45 @@ let v_termSizeSlotTerms = (fun (mc0 : (t_LamMark, t_Term B_dData_dMaybe.t_Maybe,
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__45; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__46; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__47 } -> ((B_dData_dList.v_append (v_termSizeMaybeTerms dtb__46)) (v_termSizeMaybeTerms dtb__47))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dList.C_List_Nil
+  | B_dData_dMaybe.C_Maybe_Nothing -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 382 "Vuna/Compiler/Core/Term.vuna"
-let v_collectChildren = (fun (mc0 : (bool, t_Term B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) (mc1 : t_Term) -> (match mc0 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__48; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__49 } -> (if dtb__48 then { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__49 } else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dList.C_List__x58__x58_ (mc1, dtb__49)) })
+let v_collectChildren = (fun (mc0 : (bool, t_Term Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2) (mc1 : t_Term) -> (match mc0 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__48; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__49 } -> (if dtb__48 then { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__49 } else { B_dData_dTuple.f_Tuple2_t2_u0 = false; B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dCore.C_List__x58__x58_ (mc1, dtb__49)) })
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 393 "Vuna/Compiler/Core/Term.vuna"
-let v_metaLookup = (fun (i : int) (t : (int, t_Value) B_dContainer_dHashMap.t_HashMap) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) i) t))
+let v_metaLookup = (fun (i : int) (t : (int, t_Value) B_dContainer_dHashMap.t_HashMap) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) i) t))
 
 # 397 "Vuna/Compiler/Core/Term.vuna"
-let rec v_metaLookupList = (fun (mc0 : int) (mc1 : (int, t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__50, dtb__51) -> (match dtb__50 with
+let rec v_metaLookupList = (fun (mc0 : int) (mc1 : (int, t_Value) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__50, dtb__51) -> (match dtb__50 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__52; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__53 } -> (if (mc0 = dtb__52) then (B_dData_dMaybe.C_Maybe_Just (dtb__53)) else ((v_metaLookupList mc0) dtb__51))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 425 "Vuna/Compiler/Core/Term.vuna"
-let v_solsEmpty = { f_Sols_solsTbl = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) B_dData_dList.C_List_Nil); f_Sols_solsList = B_dData_dList.C_List_Nil; f_Sols_solsDepth = B_dData_dList.C_List_Nil }
+let v_solsEmpty = { f_Sols_solsTbl = (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.C_List_Nil); f_Sols_solsList = Vuna_dCore.C_List_Nil; f_Sols_solsDepth = Vuna_dCore.C_List_Nil }
 
 # 429 "Vuna/Compiler/Core/Term.vuna"
-let v_solsFromList = (fun (xs : (int, t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> { f_Sols_solsTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) xs) (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) B_dData_dList.C_List_Nil)); f_Sols_solsList = xs; f_Sols_solsDepth = B_dData_dList.C_List_Nil })
+let v_solsFromList = (fun (xs : (int, t_Value) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> { f_Sols_solsTbl = ((((B_dContainer_dHashMap.v_insertAll B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) xs) (((B_dContainer_dHashMap.v_fromList B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.C_List_Nil)); f_Sols_solsList = xs; f_Sols_solsDepth = Vuna_dCore.C_List_Nil })
 
 # 433 "Vuna/Compiler/Core/Term.vuna"
-let v_solsOf = (fun (t : (int, t_Value) B_dContainer_dHashMap.t_HashMap) (xs : (int, t_Value) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (d : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> { f_Sols_solsTbl = t; f_Sols_solsList = xs; f_Sols_solsDepth = d })
+let v_solsOf = (fun (t : (int, t_Value) B_dContainer_dHashMap.t_HashMap) (xs : (int, t_Value) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (d : (int, int) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> { f_Sols_solsTbl = t; f_Sols_solsList = xs; f_Sols_solsDepth = d })
 
 # 442 "Vuna/Compiler/Core/Term.vuna"
-let rec v_depthInRuns = (fun (mc0 : int) (mc1 : (int, int) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__54, dtb__55) -> (match dtb__54 with
+let rec v_depthInRuns = (fun (mc0 : int) (mc1 : (int, int) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__54, dtb__55) -> (match dtb__54 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__56; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__57 } -> (if (dtb__56 <= mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__57)) else ((v_depthInRuns mc0) dtb__55))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -268,13 +268,13 @@ let v_solsDepthAt = (fun (mc0 : int) (mc1 : t_Sols) -> (match mc1 with
 
 # 448 "Vuna/Compiler/Core/Term.vuna"
 let v_solsLookup = (fun (mc0 : int) (mc1 : t_Sols) -> (match mc1 with
-  | { f_Sols_solsTbl = dtb__61; f_Sols_solsList = dtb__62; f_Sols_solsDepth = dtb__63 } -> ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) mc0) dtb__61)
+  | { f_Sols_solsTbl = dtb__61; f_Sols_solsList = dtb__62; f_Sols_solsDepth = dtb__63 } -> ((((B_dContainer_dHashMap.v_lookup B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) mc0) dtb__61)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 451 "Vuna/Compiler/Core/Term.vuna"
 let v_solsCons = (fun (mc0 : int) (mc1 : t_Value) (mc2 : t_Sols) -> (match mc2 with
-  | { f_Sols_solsTbl = dtb__64; f_Sols_solsList = dtb__65; f_Sols_solsDepth = dtb__66 } -> { f_Sols_solsTbl = (((((B_dContainer_dHashMap.v_insert B_dData_dInt.v_Hashable_u6a959e8f52297980_uInt) B_dData_dInt.v_Eq_u3a1097edcb32d251_uInt) mc0) mc1) dtb__64); f_Sols_solsList = (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, dtb__65)); f_Sols_solsDepth = dtb__66 }
+  | { f_Sols_solsTbl = dtb__64; f_Sols_solsList = dtb__65; f_Sols_solsDepth = dtb__66 } -> { f_Sols_solsTbl = (((((B_dContainer_dHashMap.v_insert B_dData_dInt.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Int) Vuna_dCore.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Int) mc0) mc1) dtb__64); f_Sols_solsList = (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }, dtb__65)); f_Sols_solsDepth = dtb__66 }
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -282,7 +282,7 @@ let v_solsCons = (fun (mc0 : int) (mc1 : t_Value) (mc2 : t_Sols) -> (match mc2 w
 let v_metaScanBound = 262144
 
 # 528 "Vuna/Compiler/Core/Term.vuna"
-let v_usesFloatAt = (fun (mc0 : string B_dData_dList.t_List) (mc1 : t_Term) -> (match mc1 with
+let v_usesFloatAt = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : t_Term) -> (match mc1 with
   | C_Term_TIf (dtb__67, dtb__68, dtb__69) -> false
   | C_Term_TBool (dtb__70) -> false
   | C_Term_TStr (dtb__71) -> false
@@ -306,14 +306,14 @@ let v_usesFloatAt = (fun (mc0 : string B_dData_dList.t_List) (mc1 : t_Term) -> (
 ))
 
 # 553 "Vuna/Compiler/Core/Term.vuna"
-let v_termGlobalNameAt = (fun (mc0 : string B_dData_dList.t_List) (mc1 : t_Term) -> (match mc1 with
-  | C_Term_TRecord (dtb__113, dtb__114) -> (B_dData_dList.C_List__x58__x58_ (dtb__113, mc0))
-  | C_Term_TGlobal (dtb__115) -> (B_dData_dList.C_List__x58__x58_ (dtb__115, mc0))
+let v_termGlobalNameAt = (fun (mc0 : string Vuna_dCore.t_List) (mc1 : t_Term) -> (match mc1 with
+  | C_Term_TRecord (dtb__113, dtb__114) -> (Vuna_dCore.C_List__x58__x58_ (dtb__113, mc0))
+  | C_Term_TGlobal (dtb__115) -> (Vuna_dCore.C_List__x58__x58_ (dtb__115, mc0))
   | _ -> mc0
 ))
 
 # 558 "Vuna/Compiler/Core/Term.vuna"
-let v_defLookup = (fun (name : string) (tbl : (string, t_Term) B_dContainer_dHashMap.t_HashMap) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uString) B_dData_dString.v_Eq_u3a1097edcb32d251_uString) name) tbl))
+let v_defLookup = (fun (name : string) (tbl : (string, t_Term) B_dContainer_dHashMap.t_HashMap) -> ((((B_dContainer_dHashMap.v_lookup B_dData_dString.v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_String) B_dData_dString.v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_String) name) tbl))
 
 # 621 "Vuna/Compiler/Core/Term.vuna"
 let v_metaAt = (fun (mc0 : int) (mc1 : int) (mc2 : t_Term) -> (match mc2 with
@@ -412,12 +412,12 @@ let rec v_substMetasFuel = (fun (fuel : int) (resolve : (int) -> (int) -> t_Term
   | _ -> failwith "DT: impossible branch"
 )))
 # 809 "Vuna/Compiler/Core/Term.vuna"
-and v_substMetasArgs = (fun (mc0 : int) (mc1 : (int) -> (int) -> t_Term B_dData_dMaybe.t_Maybe) (mc2 : int) (mc3 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__176, dtb__177) -> (match dtb__176 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__178; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__179 } -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((((v_substMetasFuel mc0) mc1) mc2) dtb__178); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__179 }, ((((v_substMetasArgs mc0) mc1) mc2) dtb__177)))
+and v_substMetasArgs = (fun (mc0 : int) (mc1 : (int) -> (int) -> t_Term B_dData_dMaybe.t_Maybe) (mc2 : int) (mc3 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc3 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__176, dtb__177) -> (match dtb__176 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__178; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__179 } -> (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((((v_substMetasFuel mc0) mc1) mc2) dtb__178); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__179 }, ((((v_substMetasArgs mc0) mc1) mc2) dtb__177)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 # 814 "Vuna/Compiler/Core/Term.vuna"
@@ -478,24 +478,24 @@ let v_typeLevelOf = (fun (mc0 : t_Value) -> (match mc0 with
 ))
 
 # 1124 "Vuna/Compiler/Core/Term.vuna"
-let rec v_showBinders = (fun (mc0 : (string, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__205, dtb__206) -> (match dtb__205 with
+let rec v_showBinders = (fun (mc0 : (string, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__205, dtb__206) -> (match dtb__205 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__207; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__208 } -> (String.concat "" [" "; dtb__207; (v_showBinders dtb__206)])
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> ""
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 1131 "Vuna/Compiler/Core/Term.vuna"
-let rec v_showCoreChars = (fun (mc0 : int B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__209, dtb__210) -> (if (dtb__209 = 34) then ("\\\"" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 92) then ("\\\\" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 10) then ("\\n" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 9) then ("\\t" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 13) then ("\\r" ^ (v_showCoreChars dtb__210)) else ((B_dData_dList.dtp_pack (B_dData_dList.C_List__x58__x58_ (dtb__209, B_dData_dList.C_List_Nil))) ^ (v_showCoreChars dtb__210)))))))
-  | B_dData_dList.C_List_Nil -> ""
+let rec v_showCoreChars = (fun (mc0 : int Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__209, dtb__210) -> (if (dtb__209 = 34) then ("\\\"" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 92) then ("\\\\" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 10) then ("\\n" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 9) then ("\\t" ^ (v_showCoreChars dtb__210)) else (if (dtb__209 = 13) then ("\\r" ^ (v_showCoreChars dtb__210)) else ((Vuna_dCore.dtp_pack (Vuna_dCore.C_List__x58__x58_ (dtb__209, Vuna_dCore.C_List_Nil))) ^ (v_showCoreChars dtb__210)))))))
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 1128 "Vuna/Compiler/Core/Term.vuna"
-let v_showCoreString = (fun (s : string) -> (String.concat "" ["\""; (v_showCoreChars (B_dData_dList.dtp_unpack s)); "\""]))
+let v_showCoreString = (fun (s : string) -> (String.concat "" ["\""; (v_showCoreChars (Vuna_dCore.dtp_unpack s)); "\""]))
 
 # 97 "Vuna/Compiler/Core/Term.vuna"
 let v_argRigsFor = (fun p -> (match p with
@@ -540,45 +540,45 @@ let v_caseAltBody = (fun (p : t_CaseAlt) -> (match p with
 ))
 
 # 322 "Vuna/Compiler/Core/Term.vuna"
-let[@tail_mod_cons] rec v_termSizeAltTerms = (fun (mc0 : t_CaseAlt B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__230, dtb__231) -> (B_dData_dList.C_List__x58__x58_ ((v_caseAltBody dtb__230), (v_termSizeAltTerms dtb__231)))
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+let[@tail_mod_cons] rec v_termSizeAltTerms = (fun (mc0 : t_CaseAlt Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__230, dtb__231) -> (Vuna_dCore.C_List__x58__x58_ ((v_caseAltBody dtb__230), (v_termSizeAltTerms dtb__231)))
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 297 "Vuna/Compiler/Core/Term.vuna"
 let v_termAllChildren = (fun (mc0 : t_Term) -> (match mc0 with
-  | C_Term_TIf (dtb__232, dtb__233, dtb__234) -> (B_dData_dList.C_List__x58__x58_ (dtb__232, (B_dData_dList.C_List__x58__x58_ (dtb__233, (B_dData_dList.C_List__x58__x58_ (dtb__234, B_dData_dList.C_List_Nil))))))
-  | C_Term_TRecUpd (dtb__235, dtb__236, dtb__237, dtb__238, dtb__239) -> (B_dData_dList.C_List__x58__x58_ (dtb__235, (B_dData_dList.C_List__x58__x58_ (dtb__239, B_dData_dList.C_List_Nil))))
-  | C_Term_TProj (dtb__240, dtb__241, dtb__242, dtb__243, dtb__244) -> (B_dData_dList.C_List__x58__x58_ (dtb__240, B_dData_dList.C_List_Nil))
-  | C_Term_TCase (dtb__245, dtb__246) -> (B_dData_dList.C_List__x58__x58_ (dtb__245, (v_termSizeAltTerms dtb__246)))
+  | C_Term_TIf (dtb__232, dtb__233, dtb__234) -> (Vuna_dCore.C_List__x58__x58_ (dtb__232, (Vuna_dCore.C_List__x58__x58_ (dtb__233, (Vuna_dCore.C_List__x58__x58_ (dtb__234, Vuna_dCore.C_List_Nil))))))
+  | C_Term_TRecUpd (dtb__235, dtb__236, dtb__237, dtb__238, dtb__239) -> (Vuna_dCore.C_List__x58__x58_ (dtb__235, (Vuna_dCore.C_List__x58__x58_ (dtb__239, Vuna_dCore.C_List_Nil))))
+  | C_Term_TProj (dtb__240, dtb__241, dtb__242, dtb__243, dtb__244) -> (Vuna_dCore.C_List__x58__x58_ (dtb__240, Vuna_dCore.C_List_Nil))
+  | C_Term_TCase (dtb__245, dtb__246) -> (Vuna_dCore.C_List__x58__x58_ (dtb__245, (v_termSizeAltTerms dtb__246)))
   | C_Term_TRecord (dtb__247, dtb__248) -> (v_termSizeArgTerms dtb__248)
   | C_Term_TMk (dtb__249, dtb__250) -> (v_termSizeArgTerms dtb__250)
-  | C_Term_TNat (dtb__251) -> B_dData_dList.C_List_Nil
+  | C_Term_TNat (dtb__251) -> Vuna_dCore.C_List_Nil
   | C_Term_TCon (dtb__252, dtb__253) -> (v_termSizeArgTerms dtb__253)
-  | C_Term_TApp (dtb__254, dtb__255, dtb__256, dtb__257) -> (B_dData_dList.C_List__x58__x58_ (dtb__254, (B_dData_dList.C_List__x58__x58_ (dtb__255, B_dData_dList.C_List_Nil))))
-  | C_Term_TLam (dtb__258, dtb__259, dtb__260, dtb__261, dtb__262) -> ((B_dData_dList.v_append (v_termSizeSlotTerms dtb__260)) (B_dData_dList.C_List__x58__x58_ (dtb__262, B_dData_dList.C_List_Nil)))
-  | C_Term_TPi (dtb__263, dtb__264, dtb__265, dtb__266, dtb__267) -> (B_dData_dList.C_List__x58__x58_ (dtb__266, (B_dData_dList.C_List__x58__x58_ (dtb__267, B_dData_dList.C_List_Nil))))
-  | C_Term_TBool (dtb__268) -> B_dData_dList.C_List_Nil
-  | C_Term_TFloat (dtb__269) -> B_dData_dList.C_List_Nil
-  | C_Term_TStr (dtb__270) -> B_dData_dList.C_List_Nil
-  | C_Term_TInt (dtb__271) -> B_dData_dList.C_List_Nil
-  | C_Term_TType (dtb__272) -> B_dData_dList.C_List_Nil
-  | C_Term_TGlobal (dtb__273) -> B_dData_dList.C_List_Nil
-  | C_Term_TMeta (dtb__274) -> B_dData_dList.C_List_Nil
-  | C_Term_TVar (dtb__275, dtb__276, dtb__277) -> B_dData_dList.C_List_Nil
+  | C_Term_TApp (dtb__254, dtb__255, dtb__256, dtb__257) -> (Vuna_dCore.C_List__x58__x58_ (dtb__254, (Vuna_dCore.C_List__x58__x58_ (dtb__255, Vuna_dCore.C_List_Nil))))
+  | C_Term_TLam (dtb__258, dtb__259, dtb__260, dtb__261, dtb__262) -> ((B_dData_dList.v_append (v_termSizeSlotTerms dtb__260)) (Vuna_dCore.C_List__x58__x58_ (dtb__262, Vuna_dCore.C_List_Nil)))
+  | C_Term_TPi (dtb__263, dtb__264, dtb__265, dtb__266, dtb__267) -> (Vuna_dCore.C_List__x58__x58_ (dtb__266, (Vuna_dCore.C_List__x58__x58_ (dtb__267, Vuna_dCore.C_List_Nil))))
+  | C_Term_TBool (dtb__268) -> Vuna_dCore.C_List_Nil
+  | C_Term_TFloat (dtb__269) -> Vuna_dCore.C_List_Nil
+  | C_Term_TStr (dtb__270) -> Vuna_dCore.C_List_Nil
+  | C_Term_TInt (dtb__271) -> Vuna_dCore.C_List_Nil
+  | C_Term_TType (dtb__272) -> Vuna_dCore.C_List_Nil
+  | C_Term_TGlobal (dtb__273) -> Vuna_dCore.C_List_Nil
+  | C_Term_TMeta (dtb__274) -> Vuna_dCore.C_List_Nil
+  | C_Term_TVar (dtb__275, dtb__276, dtb__277) -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 291 "Vuna/Compiler/Core/Term.vuna"
-let rec v_termSizeGo = (fun (mc0 : int) (mc1 : t_Term B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__278, dtb__279) -> (if (mc0 <= 0) then 0 else (1 + ((v_termSizeGo (mc0 - 1)) ((B_dData_dList.v_append (v_termAllChildren dtb__278)) dtb__279))))
-  | B_dData_dList.C_List_Nil -> 0
+let rec v_termSizeGo = (fun (mc0 : int) (mc1 : t_Term Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__278, dtb__279) -> (if (mc0 <= 0) then 0 else (1 + ((v_termSizeGo (mc0 - 1)) ((B_dData_dList.v_append (v_termAllChildren dtb__278)) dtb__279))))
+  | Vuna_dCore.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 282 "Vuna/Compiler/Core/Term.vuna"
-let v_termSize = (fun (t : t_Term) -> ((v_termSizeGo v_termSizeCap) (B_dData_dList.C_List__x58__x58_ (t, B_dData_dList.C_List_Nil))))
+let v_termSize = (fun (t : t_Term) -> ((v_termSizeGo v_termSizeCap) (Vuna_dCore.C_List__x58__x58_ (t, Vuna_dCore.C_List_Nil))))
 
 # 342 "Vuna/Compiler/Core/Term.vuna"
 let rec v_foldTermPlain = (fun f acc (t : t_Term) -> (let acc1 = ((f acc) t) in (match t with
@@ -604,23 +604,23 @@ let rec v_foldTermPlain = (fun f acc (t : t_Term) -> (let acc1 = ((f acc) t) in 
   | _ -> failwith "DT: impossible branch"
 )))
 # 368 "Vuna/Compiler/Core/Term.vuna"
-and v_foldTermArgs = (fun mc0 mc1 (mc2 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__326, dtb__327) -> (match dtb__326 with
+and v_foldTermArgs = (fun mc0 mc1 (mc2 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__326, dtb__327) -> (match dtb__326 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__328; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__329 } -> (((v_foldTermArgs mc0) (((v_foldTermPlain mc0) mc1) dtb__328)) dtb__327)
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> mc1
+  | Vuna_dCore.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 # 373 "Vuna/Compiler/Core/Term.vuna"
-and v_foldTermAlts = (fun mc0 mc1 (mc2 : t_CaseAlt B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__330, dtb__331) -> (((v_foldTermAlts mc0) (((v_foldTermPlain mc0) mc1) (v_caseAltBody dtb__330))) dtb__331)
-  | B_dData_dList.C_List_Nil -> mc1
+and v_foldTermAlts = (fun mc0 mc1 (mc2 : t_CaseAlt Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__330, dtb__331) -> (((v_foldTermAlts mc0) (((v_foldTermPlain mc0) mc1) (v_caseAltBody dtb__330))) dtb__331)
+  | Vuna_dCore.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 378 "Vuna/Compiler/Core/Term.vuna"
-let v_termValueChildren = (fun (t : t_Term) -> (B_dData_dList.v_reverse (B_dData_dTuple_dOps.v_secondOf (((v_foldTermPlain v_collectChildren) { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = B_dData_dList.C_List_Nil }) t))))
+let v_termValueChildren = (fun (t : t_Term) -> (B_dData_dList.v_reverse (B_dData_dTuple_dOps.v_secondOf (((v_foldTermPlain v_collectChildren) { B_dData_dTuple.f_Tuple2_t2_u0 = true; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dCore.C_List_Nil }) t))))
 
 # 386 "Vuna/Compiler/Core/Term.vuna"
 let v_termAnyPlain = (fun (pred : (t_Term) -> bool) (t : t_Term) -> (((v_foldTermPlain (fun (acc : bool) (c : t_Term) -> (if acc then true else (pred c)))) false) t))
@@ -666,18 +666,18 @@ and v_termHasUnsolvedMetaMaybeFuel = (fun (mc0 : int) (mc1 : t_Sols) (mc2 : t_Te
   | _ -> failwith "DT: impossible branch"
 ))
 # 505 "Vuna/Compiler/Core/Term.vuna"
-and v_termHasUnsolvedMetaArgsFuel = (fun (fuel : int) (sols : t_Sols) (args : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (fuel <= 0) then true else (let nd_uscrut3 = args in (match nd_uscrut3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__384, dtb__385) -> (match dtb__384 with
+and v_termHasUnsolvedMetaArgsFuel = (fun (fuel : int) (sols : t_Sols) (args : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (if (fuel <= 0) then true else (let nd_uscrut3 = args in (match nd_uscrut3 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__384, dtb__385) -> (match dtb__384 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__386; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__387 } -> (if (((v_termHasUnsolvedMetaFuel (fuel - 1)) sols) dtb__386) then true else (((v_termHasUnsolvedMetaArgsFuel (fuel - 1)) sols) dtb__385))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> false
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))))
 # 514 "Vuna/Compiler/Core/Term.vuna"
-and v_termHasUnsolvedMetaAltsFuel = (fun (fuel : int) (sols : t_Sols) (alts : t_CaseAlt B_dData_dList.t_List) -> (if (fuel <= 0) then true else (match alts with
-  | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__388, dtb__389) -> (if (((v_termHasUnsolvedMetaFuel (fuel - 1)) sols) (v_caseAltBody dtb__388)) then true else (((v_termHasUnsolvedMetaAltsFuel (fuel - 1)) sols) dtb__389))
+and v_termHasUnsolvedMetaAltsFuel = (fun (fuel : int) (sols : t_Sols) (alts : t_CaseAlt Vuna_dCore.t_List) -> (if (fuel <= 0) then true else (match alts with
+  | Vuna_dCore.C_List_Nil -> false
+  | Vuna_dCore.C_List__x58__x58_ (dtb__388, dtb__389) -> (if (((v_termHasUnsolvedMetaFuel (fuel - 1)) sols) (v_caseAltBody dtb__388)) then true else (((v_termHasUnsolvedMetaAltsFuel (fuel - 1)) sols) dtb__389))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -685,10 +685,10 @@ and v_termHasUnsolvedMetaAltsFuel = (fun (fuel : int) (sols : t_Sols) (alts : t_
 let v_termHasUnsolvedMeta = (fun (sols : t_Sols) (t : t_Term) -> (((v_termHasUnsolvedMetaFuel v_metaScanBound) sols) t))
 
 # 525 "Vuna/Compiler/Core/Term.vuna"
-let v_termUsesFloat = (fun (names : string B_dData_dList.t_List) (t : t_Term) -> ((v_termAnyPlain (v_usesFloatAt names)) t))
+let v_termUsesFloat = (fun (names : string Vuna_dCore.t_List) (t : t_Term) -> ((v_termAnyPlain (v_usesFloatAt names)) t))
 
 # 549 "Vuna/Compiler/Core/Term.vuna"
-let v_termGlobalNames = (fun (t : t_Term) -> (B_dData_dList.v_reverse (((v_foldTermPlain v_termGlobalNameAt) B_dData_dList.C_List_Nil) t)))
+let v_termGlobalNames = (fun (t : t_Term) -> (B_dData_dList.v_reverse (((v_foldTermPlain v_termGlobalNameAt) Vuna_dCore.C_List_Nil) t)))
 
 # 568 "Vuna/Compiler/Core/Term.vuna"
 let rec v_termAnyScoped = (fun (pred : (int) -> (t_Term) -> bool) (depth : int) (t : t_Term) -> (if ((pred depth) t) then true else (((v_termAnyScopedKids pred) depth) t)))
@@ -731,18 +731,18 @@ and v_termAnyScopedMaybe = (fun (mc0 : (int) -> (t_Term) -> bool) (mc1 : int) (m
   | _ -> failwith "DT: impossible branch"
 ))
 # 607 "Vuna/Compiler/Core/Term.vuna"
-and v_termAnyScopedArgs = (fun (mc0 : (int) -> (t_Term) -> bool) (mc1 : int) (mc2 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__441, dtb__442) -> (match dtb__441 with
+and v_termAnyScopedArgs = (fun (mc0 : (int) -> (t_Term) -> bool) (mc1 : int) (mc2 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__441, dtb__442) -> (match dtb__441 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__443; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__444 } -> (if (((v_termAnyScoped mc0) mc1) dtb__443) then true else (((v_termAnyScopedArgs mc0) mc1) dtb__442))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> false
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 # 612 "Vuna/Compiler/Core/Term.vuna"
-and v_termAnyScopedAlts = (fun (mc0 : (int) -> (t_Term) -> bool) (mc1 : int) (mc2 : t_CaseAlt B_dData_dList.t_List) -> (match mc2 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__445, dtb__446) -> (if (((v_termAnyScoped mc0) (mc1 + (B_dData_dList.v_length (v_caseAltBinders dtb__445)))) (v_caseAltBody dtb__445)) then true else (((v_termAnyScopedAlts mc0) mc1) dtb__446))
-  | B_dData_dList.C_List_Nil -> false
+and v_termAnyScopedAlts = (fun (mc0 : (int) -> (t_Term) -> bool) (mc1 : int) (mc2 : t_CaseAlt Vuna_dCore.t_List) -> (match mc2 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__445, dtb__446) -> (if (((v_termAnyScoped mc0) (mc1 + (B_dData_dList.v_length (v_caseAltBinders dtb__445)))) (v_caseAltBody dtb__445)) then true else (((v_termAnyScopedAlts mc0) mc1) dtb__446))
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -883,19 +883,19 @@ let v_hasFreeVar = v_hasFreeTermVar
 let v_hasNegativeVar = (fun (t : t_Term) -> (((v_termAnyScoped v_negativeVarAt) 0) t))
 
 # 917 "Vuna/Compiler/Core/Term.vuna"
-let rec v_anyNegativeVarArgs = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__569, dtb__570) -> (match dtb__569 with
+let rec v_anyNegativeVarArgs = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__569, dtb__570) -> (match dtb__569 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__571; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__572 } -> (if (v_hasNegativeVar dtb__571) then true else (v_anyNegativeVarArgs dtb__570))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> false
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 921 "Vuna/Compiler/Core/Term.vuna"
-let rec v_anyNegativeVarAlts = (fun (mc0 : t_CaseAlt B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__573, dtb__574) -> (if (v_hasNegativeVar (v_caseAltBody dtb__573)) then true else (v_anyNegativeVarAlts dtb__574))
-  | B_dData_dList.C_List_Nil -> false
+let rec v_anyNegativeVarAlts = (fun (mc0 : t_CaseAlt Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__573, dtb__574) -> (if (v_hasNegativeVar (v_caseAltBody dtb__573)) then true else (v_anyNegativeVarAlts dtb__574))
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -923,27 +923,27 @@ let rec v_showTerm = (fun (mc0 : t_Term) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 # 1104 "Vuna/Compiler/Core/Term.vuna"
-and v_showArgTerms = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__621, dtb__622) -> (match dtb__621 with
+and v_showArgTerms = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__621, dtb__622) -> (match dtb__621 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__623; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__624 } -> (String.concat "" [" "; (v_showTerm dtb__623); (v_showArgTerms dtb__622)])
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> ""
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 # 1109 "Vuna/Compiler/Core/Term.vuna"
-and v_recordAppShow = (fun (mc0 : string) (mc1 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__625, dtb__626) -> (match dtb__625 with
+and v_recordAppShow = (fun (mc0 : string) (mc1 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__625, dtb__626) -> (match dtb__625 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__627; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__628 } -> ((v_recordAppShow (String.concat "" ["("; mc0; " "; (v_showTerm dtb__627); ")"])) dtb__626)
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> mc0
+  | Vuna_dCore.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 # 1119 "Vuna/Compiler/Core/Term.vuna"
-and v_showCoreAlts = (fun (mc0 : t_CaseAlt B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__629, dtb__630) -> (String.concat "" [(v_caseAltName dtb__629); (v_showBinders (v_binderPairs (v_caseAltBinders dtb__629))); " => "; (v_showTerm (v_caseAltBody dtb__629)); " | "; (v_showCoreAlts dtb__630)])
-  | B_dData_dList.C_List_Nil -> ""
+and v_showCoreAlts = (fun (mc0 : t_CaseAlt Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__629, dtb__630) -> (String.concat "" [(v_caseAltName dtb__629); (v_showBinders (v_binderPairs (v_caseAltBinders dtb__629))); " => "; (v_showTerm (v_caseAltBody dtb__629)); " | "; (v_showCoreAlts dtb__630)])
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -953,7 +953,7 @@ let rec v_showPiSig = (fun (name : string) (implicit : bool) (dom : t_Term) (cod
 and v_showTypeSig = (fun (mc0 : t_Term) -> (match mc0 with
   | C_Term_TRecord (dtb__631, dtb__632) -> ((v_showSigAppText dtb__631) dtb__632)
   | C_Term_TCon (dtb__633, dtb__634) -> (match dtb__634 with
-  | B_dData_dList.C_List_Nil -> dtb__633
+  | Vuna_dCore.C_List_Nil -> dtb__633
   | _ -> (String.concat "" ["("; dtb__633; (v_showSigArgs dtb__634); ")"])
 )
   | C_Term_TApp (dtb__635, dtb__636, dtb__637, dtb__638) -> (String.concat "" ["("; (v_showSigParenIfPi dtb__635); " "; (v_showSigParenIfPi dtb__636); ")"])
@@ -966,21 +966,21 @@ and v_showSigParenIfPi = (fun (mc0 : t_Term) -> (match mc0 with
   | _ -> (v_showTypeSig mc0)
 ))
 # 1100 "Vuna/Compiler/Core/Term.vuna"
-and v_showSigArgs = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__649, dtb__650) -> (match dtb__649 with
+and v_showSigArgs = (fun (mc0 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__649, dtb__650) -> (match dtb__649 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__651; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__652 } -> (String.concat "" [" "; (v_showSigParenIfPi dtb__651); (v_showSigArgs dtb__650)])
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> ""
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 # 1114 "Vuna/Compiler/Core/Term.vuna"
-and v_showSigAppText = (fun (mc0 : string) (mc1 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__653, dtb__654) -> (match dtb__653 with
+and v_showSigAppText = (fun (mc0 : string) (mc1 : (t_Term, t_Rig) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__653, dtb__654) -> (match dtb__653 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__655; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__656 } -> ((v_showSigAppText (String.concat "" ["("; mc0; " "; (v_showSigParenIfPi dtb__655); ")"])) dtb__654)
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> mc0
+  | Vuna_dCore.C_List_Nil -> mc0
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -1042,15 +1042,15 @@ let rec v_hasUnsolvedMetaValueFuel = (fun (fuel : int) (sols : t_Sols) (v : t_Va
   | _ -> failwith "DT: impossible branch"
 )))
 # 963 "Vuna/Compiler/Core/Term.vuna"
-and v_hasUnsolvedMetaListFuel = (fun (fuel : int) (sols : t_Sols) (vs : t_Value B_dData_dList.t_List) -> (if (fuel <= 0) then true else (match vs with
-  | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__707, dtb__708) -> (if (((v_hasUnsolvedMetaValueFuel (fuel - 1)) sols) dtb__707) then true else (((v_hasUnsolvedMetaListFuel (fuel - 1)) sols) dtb__708))
+and v_hasUnsolvedMetaListFuel = (fun (fuel : int) (sols : t_Sols) (vs : t_Value Vuna_dCore.t_List) -> (if (fuel <= 0) then true else (match vs with
+  | Vuna_dCore.C_List_Nil -> false
+  | Vuna_dCore.C_List__x58__x58_ (dtb__707, dtb__708) -> (if (((v_hasUnsolvedMetaValueFuel (fuel - 1)) sols) dtb__707) then true else (((v_hasUnsolvedMetaListFuel (fuel - 1)) sols) dtb__708))
   | _ -> failwith "DT: impossible branch"
 )))
 # 972 "Vuna/Compiler/Core/Term.vuna"
-and v_hasUnsolvedMetaCaseAltsFuel = (fun (fuel : int) (sols : t_Sols) (alts : t_VCaseAlt B_dData_dList.t_List) -> (if (fuel <= 0) then true else (match alts with
-  | B_dData_dList.C_List_Nil -> false
-  | B_dData_dList.C_List__x58__x58_ (dtb__709, dtb__710) -> (if (((v_hasUnsolvedMetaCloFuel (fuel - 1)) sols) (v_vCaseAltClosure dtb__709)) then true else (((v_hasUnsolvedMetaCaseAltsFuel (fuel - 1)) sols) dtb__710))
+and v_hasUnsolvedMetaCaseAltsFuel = (fun (fuel : int) (sols : t_Sols) (alts : t_VCaseAlt Vuna_dCore.t_List) -> (if (fuel <= 0) then true else (match alts with
+  | Vuna_dCore.C_List_Nil -> false
+  | Vuna_dCore.C_List__x58__x58_ (dtb__709, dtb__710) -> (if (((v_hasUnsolvedMetaCloFuel (fuel - 1)) sols) (v_vCaseAltClosure dtb__709)) then true else (((v_hasUnsolvedMetaCaseAltsFuel (fuel - 1)) sols) dtb__710))
   | _ -> failwith "DT: impossible branch"
 )))
 # 984 "Vuna/Compiler/Core/Term.vuna"
@@ -1063,7 +1063,7 @@ and v_hasUnsolvedMetaCloFuel = (fun (fuel : int) (sols : t_Sols) (clo : t_Closur
 let v_hasUnsolvedMetaValue = (fun (sols : t_Sols) (v : t_Value) -> (((v_hasUnsolvedMetaValueFuel v_metaScanBound) sols) v))
 
 # 960 "Vuna/Compiler/Core/Term.vuna"
-let v_hasUnsolvedMetaList = (fun (sols : t_Sols) (vs : t_Value B_dData_dList.t_List) -> (((v_hasUnsolvedMetaListFuel v_metaScanBound) sols) vs))
+let v_hasUnsolvedMetaList = (fun (sols : t_Sols) (vs : t_Value Vuna_dCore.t_List) -> (((v_hasUnsolvedMetaListFuel v_metaScanBound) sols) vs))
 
 # 981 "Vuna/Compiler/Core/Term.vuna"
 let v_hasUnsolvedMetaClo = (fun (sols : t_Sols) (clo : t_Closure) -> (((v_hasUnsolvedMetaCloFuel v_metaScanBound) sols) clo))
@@ -1092,9 +1092,9 @@ let rec v_levelEscapes = (fun (mc0 : int) (mc1 : int) (mc2 : t_Value) -> (match 
   | _ -> failwith "DT: impossible branch"
 ))
 # 1032 "Vuna/Compiler/Core/Term.vuna"
-and v_levelEscapesList = (fun (mc0 : int) (mc1 : t_Value B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__749, dtb__750) -> (if (((v_levelEscapes mc0) 0) dtb__749) then true else ((v_levelEscapesList mc0) dtb__750))
-  | B_dData_dList.C_List_Nil -> false
+and v_levelEscapesList = (fun (mc0 : int) (mc1 : t_Value Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__749, dtb__750) -> (if (((v_levelEscapes mc0) 0) dtb__749) then true else ((v_levelEscapesList mc0) dtb__750))
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 # 1036 "Vuna/Compiler/Core/Term.vuna"
@@ -1103,9 +1103,9 @@ and v_levelEscapesClo = (fun (mc0 : int) (mc1 : t_Closure) -> (match mc1 with
   | _ -> failwith "DT: impossible branch"
 ))
 # 1041 "Vuna/Compiler/Core/Term.vuna"
-and v_levelEscapesAlts = (fun (mc0 : int) (mc1 : t_VCaseAlt B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__753, dtb__754) -> (if ((v_levelEscapesClo mc0) (v_vCaseAltClosure dtb__753)) then true else ((v_levelEscapesAlts mc0) dtb__754))
-  | B_dData_dList.C_List_Nil -> false
+and v_levelEscapesAlts = (fun (mc0 : int) (mc1 : t_VCaseAlt Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__753, dtb__754) -> (if ((v_levelEscapesClo mc0) (v_vCaseAltClosure dtb__753)) then true else ((v_levelEscapesAlts mc0) dtb__754))
+  | Vuna_dCore.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 

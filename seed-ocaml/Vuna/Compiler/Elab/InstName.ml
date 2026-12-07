@@ -6,15 +6,15 @@ let v_classDigest = (fun (cname : string) -> (((B_dData_dString.v_substring 0) 1
 let v_isAsciiAlphaNum = (fun (c : int) -> (if (if (if (c >= 65) then (c <= 90) else false) then true else (if (c >= 97) then (c <= 122) else false)) then true else (if (c >= 48) then (c <= 57) else false)))
 
 # 50 "Vuna/Compiler/Elab/InstName.vuna"
-let v_instNameChar = (fun (c : int) -> (if (if (v_isAsciiAlphaNum c) then true else (c = 95)) then (B_dData_dList.C_List__x58__x58_ (c, B_dData_dList.C_List_Nil)) else ((B_dData_dList.v_append (B_dData_dList.dtp_unpack "$")) ((B_dData_dList.v_append (B_dData_dList.dtp_unpack (string_of_int c))) (B_dData_dList.dtp_unpack "$")))))
+let v_instNameChar = (fun (c : int) -> (if (if (v_isAsciiAlphaNum c) then true else (c = 95)) then (Vuna_dCore.C_List__x58__x58_ (c, Vuna_dCore.C_List_Nil)) else ((B_dData_dList.v_append (Vuna_dCore.dtp_unpack "$")) ((B_dData_dList.v_append (Vuna_dCore.dtp_unpack (string_of_int c))) (Vuna_dCore.dtp_unpack "$")))))
 
 # 47 "Vuna/Compiler/Elab/InstName.vuna"
-let v_sanitizeInstName = (fun (s : string) -> (B_dData_dList.dtp_pack ((B_dData_dList.v_concatMap v_instNameChar) (B_dData_dList.dtp_unpack s))))
+let v_sanitizeInstName = (fun (s : string) -> (Vuna_dCore.dtp_pack ((B_dData_dList.v_concatMap v_instNameChar) (Vuna_dCore.dtp_unpack s))))
 
 # 72 "Vuna/Compiler/Elab/InstName.vuna"
-let rec v_argSuffix = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (String.concat "" ["_"; (v_exprNameFor dtb__0); (v_argSuffix dtb__1)])
-  | B_dData_dList.C_List_Nil -> ""
+let rec v_argSuffix = (fun (mc0 : Frontend_dAst.t_Expr Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (String.concat "" ["_"; (v_exprNameFor dtb__0); (v_argSuffix dtb__1)])
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 # 79 "Vuna/Compiler/Elab/InstName.vuna"
@@ -33,8 +33,8 @@ and v_exprNameFor = (fun (e : Frontend_dAst.t_Expr) -> (let nd_uscrut1 = e in (m
   | Frontend_dAst.C_Expr_ELam (dtb__28, dtb__29, dtb__30) -> (let other = e in ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dEncoding.v_encTop Frontend_dCanonical_dAst.v_encExpr) other)))))
   | Frontend_dAst.C_Expr_EApp (dtb__31, dtb__32, dtb__33) -> (match dtb__31 with
   | Frontend_dAst.C_Expr_EVar (dtb__34, dtb__35) -> (if (dtb__34 = "->") then (let nd_uscrut7 = dtb__32 in (match nd_uscrut7 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__36, dtb__37) -> (match dtb__37 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__38, dtb__39) -> ((v_piName dtb__36) dtb__38)
+  | Vuna_dCore.C_List__x58__x58_ (dtb__36, dtb__37) -> (match dtb__37 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__38, dtb__39) -> ((v_piName dtb__36) dtb__38)
   | _ -> ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dEncoding.v_encTop Frontend_dCanonical_dAst.v_encExpr) e))))
 )
   | _ -> ("?" ^ (Base_dHash.v_digestHex (Base_dHash.v_digestOfString ((Base_dEncoding.v_encTop Frontend_dCanonical_dAst.v_encExpr) e))))
@@ -49,9 +49,9 @@ and v_exprNameFor = (fun (e : Frontend_dAst.t_Expr) -> (let nd_uscrut1 = e in (m
 )))
 
 # 67 "Vuna/Compiler/Elab/InstName.vuna"
-let v_argSuffixTail = (fun (mc0 : Frontend_dAst.t_Expr B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__52, dtb__53) -> ((v_exprNameFor dtb__52) ^ (v_argSuffix dtb__53))
-  | B_dData_dList.C_List_Nil -> ""
+let v_argSuffixTail = (fun (mc0 : Frontend_dAst.t_Expr Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__52, dtb__53) -> ((v_exprNameFor dtb__52) ^ (v_argSuffix dtb__53))
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 

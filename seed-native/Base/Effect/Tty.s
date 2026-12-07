@@ -33,7 +33,7 @@ vuna_Base_x46_Effect_x46_Tty_x46_ttyIsTty:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost_lam6
 vuna_Base_x46_Effect_x46_Tty_x46_ttyOpHIOHost_lam6:
   push rbp
@@ -484,7 +484,7 @@ vuna_Base_x46_Effect_x46_Tty_x46_handleTtyHostHost:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-72]
-  call vuna_Base_x46_Effect_x46_Core_x46_handleCoreAtId
+  call vuna_Vuna_x46_Core_x46_handleCoreAtId
   add rsp, 16
   mov rsp, rbp
   pop rbp

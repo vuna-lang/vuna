@@ -4,17 +4,17 @@ and t_IcCode = C_IcCode_IC_uFuelExhausted | C_IcCode_IC_uInvariantViolated
 and t_IcEntry = { f_IcEntry_icEntryCode : string; f_IcEntry_icEntryTemplate : string; f_IcEntry_icEntryDesc : string }
 
 # 21 "Vuna/Compiler/Base/ErrorCatalog/Internal.vuna"
-let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode = (Vuna_dCore.C_Show_Show ((fun sx -> (match sx with
   | C_IcCode_IC_uFuelExhausted -> "IC_FuelExhausted"
   | C_IcCode_IC_uInvariantViolated -> "IC_InvariantViolated"
   | _ -> failwith "DT: impossible branch"
 ))))
 
 # 21 "Vuna/Compiler/Base/ErrorCatalog/Internal.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_IcCode_IC_uFuelExhausted, (B_dData_dList.C_List__x58__x58_ (C_IcCode_IC_uInvariantViolated, B_dData_dList.C_List_Nil))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((Vuna_dCore.C_List__x58__x58_ (C_IcCode_IC_uFuelExhausted, (Vuna_dCore.C_List__x58__x58_ (C_IcCode_IC_uInvariantViolated, Vuna_dCore.C_List_Nil))))))
 
 # 30 "Vuna/Compiler/Base/ErrorCatalog/Internal.vuna"
-let v_icCodeText = (fun (c : t_IcCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode) c))
+let v_icCodeText = (fun (c : t_IcCode) -> ((Vuna_dCore.v_show v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode) c))
 
 # 34 "Vuna/Compiler/Base/ErrorCatalog/Internal.vuna"
 let v_icCodeOf = (fun (mc0 : t_IcError) -> (match mc0 with

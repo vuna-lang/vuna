@@ -69,7 +69,7 @@ vuna_Base_x46_Effect_x46_Process_x46_selfArgs:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Process_x46_selfExit
 vuna_Base_x46_Effect_x46_Process_x46_selfExit:
   push rbp
@@ -107,7 +107,7 @@ vuna_Base_x46_Effect_x46_Process_x46_selfExit:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Process_x46_childRunIn
 vuna_Base_x46_Effect_x46_Process_x46_childRunIn:
   push rbp
@@ -150,7 +150,7 @@ vuna_Base_x46_Effect_x46_Process_x46_childRunIn:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Process_x46_childSpawn
 vuna_Base_x46_Effect_x46_Process_x46_childSpawn:
   push rbp
@@ -188,7 +188,7 @@ vuna_Base_x46_Effect_x46_Process_x46_childSpawn:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Process_x46_childWait
 vuna_Base_x46_Effect_x46_Process_x46_childWait:
   push rbp
@@ -226,7 +226,7 @@ vuna_Base_x46_Effect_x46_Process_x46_childWait:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Process_x46_processFail
 vuna_Base_x46_Effect_x46_Process_x46_processFail:
   push rbp
@@ -264,7 +264,7 @@ vuna_Base_x46_Effect_x46_Process_x46_processFail:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Process_x46_processErrorOfCode
 vuna_Base_x46_Effect_x46_Process_x46_processErrorOfCode:
   push rbx
@@ -3151,7 +3151,7 @@ vuna_Base_x46_Effect_x46_Process_x46_handleProcessHostWithHost:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-72]
-  call vuna_Base_x46_Effect_x46_Core_x46_handleCoreAtId
+  call vuna_Vuna_x46_Core_x46_handleCoreAtId
   add rsp, 16
   mov rsp, rbp
   pop rbp
@@ -3297,7 +3297,7 @@ vuna_Base_x46_Effect_x46_Process_x46_runProcessError:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-72]
-  call vuna_Base_x46_Effect_x46_Core_x46_handleCoreAtId
+  call vuna_Vuna_x46_Core_x46_handleCoreAtId
   add rsp, 16
   mov rsp, rbp
   pop rbp

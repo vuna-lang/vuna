@@ -4,7 +4,7 @@ and t_WarnCode = C_WarnCode_UN_uBranchAfterCatchAll | C_WarnCode_UN_uRedundantCt
 and t_WarnEntry = { f_WarnEntry_warnEntryCode : string; f_WarnEntry_warnEntryTemplate : string; f_WarnEntry_warnEntryDesc : string }
 
 # 36 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
-let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Usage_x36_46_x36_WarnCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Usage_x36_46_x36_WarnCode = (Vuna_dCore.C_Show_Show ((fun sx -> (match sx with
   | C_WarnCode_UN_uBranchAfterCatchAll -> "UN_BranchAfterCatchAll"
   | C_WarnCode_UN_uRedundantCtorBranch -> "UN_RedundantCtorBranch"
   | C_WarnCode_UN_uRedundantLiteralBranch -> "UN_RedundantLiteralBranch"
@@ -17,10 +17,10 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
 ))))
 
 # 36 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Usage_x36_46_x36_WarnCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uBranchAfterCatchAll, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uRedundantCtorBranch, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uRedundantLiteralBranch, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedBinder, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedDefinition, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uUnusedImport, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uShadowedBinder, (B_dData_dList.C_List__x58__x58_ (C_WarnCode_UN_uTargetEffectUnavailable, B_dData_dList.C_List_Nil))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Usage_x36_46_x36_WarnCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uBranchAfterCatchAll, (Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uRedundantCtorBranch, (Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uRedundantLiteralBranch, (Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uUnusedBinder, (Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uUnusedDefinition, (Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uUnusedImport, (Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uShadowedBinder, (Vuna_dCore.C_List__x58__x58_ (C_WarnCode_UN_uTargetEffectUnavailable, Vuna_dCore.C_List_Nil))))))))))))))))))
 
 # 51 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
-let v_warnCodeText = (fun (c : t_WarnCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Usage_x36_46_x36_WarnCode) c))
+let v_warnCodeText = (fun (c : t_WarnCode) -> ((Vuna_dCore.v_show v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Usage_x36_46_x36_WarnCode) c))
 
 # 55 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
 let v_warnCodeOf = (fun (mc0 : t_WarnError) -> (match mc0 with
@@ -65,16 +65,16 @@ let v_warnDesc = (fun (mc0 : t_WarnCode) -> (match mc0 with
 ))
 
 # 97 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
-let v_warnMsg = (fun (e : t_WarnError) (args : string B_dData_dVec.t_Vec) -> (let c = (v_warnCodeOf e) in (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevWarning) Base_dDiagnostic.C_Phase_PhUsage) Base_dDiagnostic.C_Category_CatQuantity) (v_warnCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_warnTemplate c)) args))))
+let v_warnMsg = (fun (e : t_WarnError) (args : string Vuna_dCore.t_Vec) -> (let c = (v_warnCodeOf e) in (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevWarning) Base_dDiagnostic.C_Phase_PhUsage) Base_dDiagnostic.C_Category_CatQuantity) (v_warnCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_warnTemplate c)) args))))
 
 # 104 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
-let v_warnDiagAt = (fun (sp : Base_dLoc.t_Span) (e : t_WarnError) (args : string B_dData_dVec.t_Vec) -> ((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_warnMsg e) args)))
+let v_warnDiagAt = (fun (sp : Base_dLoc.t_Span) (e : t_WarnError) (args : string Vuna_dCore.t_Vec) -> ((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_warnMsg e) args)))
 
 # 108 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
-let v_warnDiagAtMod = (fun (f : (Base_dDiagnostic.t_Diagnostic) -> Base_dDiagnostic.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : t_WarnError) (args : string B_dData_dVec.t_Vec) -> (f (((v_warnDiagAt sp) e) args)))
+let v_warnDiagAtMod = (fun (f : (Base_dDiagnostic.t_Diagnostic) -> Base_dDiagnostic.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : t_WarnError) (args : string Vuna_dCore.t_Vec) -> (f (((v_warnDiagAt sp) e) args)))
 
 # 113 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
-let v_targetEffectWarn = (fun (target : string) (tag : string) -> (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevWarning) Base_dDiagnostic.C_Phase_PhCodegen) Base_dDiagnostic.C_Category_CatCodegen) (v_warnCode (C_WarnError_TargetEffectUnavailable (target, tag)))) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_warnTemplate (v_warnCodeOf (C_WarnError_TargetEffectUnavailable (target, tag))))) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) tag)) 0) target))))
+let v_targetEffectWarn = (fun (target : string) (tag : string) -> (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevWarning) Base_dDiagnostic.C_Phase_PhCodegen) Base_dDiagnostic.C_Category_CatCodegen) (v_warnCode (C_WarnError_TargetEffectUnavailable (target, tag)))) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_warnTemplate (v_warnCodeOf (C_WarnError_TargetEffectUnavailable (target, tag))))) (Vuna_dCore.C_Vec__x58__x58_ (target, (Vuna_dCore.C_Vec__x58__x58_ (tag, Vuna_dCore.C_Vec_Nil)))))))
 
 # 128 "Vuna/Compiler/Base/ErrorCatalog/Usage.vuna"
 let v_allWarnCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Usage_x36_46_x36_WarnCode)

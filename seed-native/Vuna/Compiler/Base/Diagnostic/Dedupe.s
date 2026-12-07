@@ -353,8 +353,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov rdi, [rbp-56]
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_diagKey
   mov qword ptr [rbp-72], rax
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_String]
-  mov rsi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
+  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  mov rsi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov rdx, rax
   mov rcx, [rbp-24]
   call vuna_Base_x46_Container_x46_HashMap_x46_lookup
@@ -382,9 +382,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeGo:
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_String]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-104], rax
-  mov rax, [rip + rt_caf_Eq_3a1097edcb32d251_String]
+  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-120], rax
@@ -447,9 +447,9 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_Dedupe_x46_dedupeWarnings:
   .L30:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_String]
+  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-32], rax
-  mov rax, [rip + rt_caf_Eq_3a1097edcb32d251_String]
+  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-40], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-48], rax

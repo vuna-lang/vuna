@@ -947,7 +947,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_SkipDir_x46_skipDirInGo:
   call rt_str_eq
   test rax, rax
   je .L57
-  mov rax, [rip + rt_caf_Eq_3a1097edcb32d251_Vuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_SkipDir_x36_46_x36_SkipRole]
+  mov rax, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_SkipDir_x36_46_x36_SkipRole]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-96], rax

@@ -3453,7 +3453,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icFuel:
   mov rdx, rax
   mov qword ptr [rdx], 13
   mov qword ptr [rbp-72], rdx
-  mov rax, [rip + rt_caf_Show_5d50346ebccee41e_Vuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode]
+  mov rax, [rip + rt_caf_Show_80a6a2355a295350_Vuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode]
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3545,7 +3545,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Diagnostic_x46_icInternal:
   mov rdx, rax
   mov qword ptr [rdx], 13
   mov qword ptr [rbp-72], rdx
-  mov rax, [rip + rt_caf_Show_5d50346ebccee41e_Vuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode]
+  mov rax, [rip + rt_caf_Show_80a6a2355a295350_Vuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode]
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov rax, [rdx]

@@ -1,14 +1,14 @@
 open Vuna_runtime
 # 20 "Vuna/Compiler/Elab/MetaSpans.vuna"
-let v_recordMetaSpan = (fun (ec : Elab_dTypes.t_Ec) (m : int) (sp : Base_dLoc.t_Span) -> ((Elab_dTypes.v_ecPutMetaSpans ec) (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = sp }, (Elab_dTypes.v_ecMetaSpans ec)))))
+let v_recordMetaSpan = (fun (ec : Elab_dTypes.t_Ec) (m : int) (sp : Base_dLoc.t_Span) -> ((Elab_dTypes.v_ecPutMetaSpans ec) (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = sp }, (Elab_dTypes.v_ecMetaSpans ec)))))
 
 # 28 "Vuna/Compiler/Elab/MetaSpans.vuna"
-let rec v_lookupMeta = (fun (mc0 : int) (mc1 : (int, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (match mc1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__0 with
+let rec v_lookupMeta = (fun (mc0 : int) (mc1 : (int, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (match mc1 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__0, dtb__1) -> (match dtb__0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__2; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__3 } -> (if (dtb__2 = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__3)) else ((v_lookupMeta mc0) dtb__1))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 

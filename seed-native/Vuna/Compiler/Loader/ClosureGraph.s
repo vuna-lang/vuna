@@ -35,7 +35,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ClosureGraph_x46_depsReadyGo:
   call vuna_Base_x46_Data_x46_List_x46_memName
   mov qword ptr [rbp-72], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L3
   mov rax, 1
@@ -178,7 +178,7 @@ vuna_Vuna_x46_Compiler_x46_Loader_x46_ClosureGraph_x46_topoLayersGo_lam22:
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   mov qword ptr [rbp-56], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   mov rsp, rbp
   pop rbp
   ret

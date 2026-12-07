@@ -1038,7 +1038,7 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeSort_lam83:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Class_x46_Ord_x46__x60__x61_
+  jmp vuna_Vuna_x46_Core_x46__x60__x61_
   mov rsp, rbp
   pop rbp
   ret

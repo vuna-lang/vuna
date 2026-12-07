@@ -1,7 +1,7 @@
 open Vuna_runtime
 type t_PackageFile = { f_PackageFile_pfPath : string; f_PackageFile_pfContent : string }
-and t_PackageSource = { f_PackageSource_psName : string; f_PackageSource_psExports : string B_dData_dList.t_List; f_PackageSource_psDeps : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PackageSource_psFiles : t_PackageFile B_dData_dList.t_List }
-and t_PackageIdentity = { f_PackageIdentity_piName : string; f_PackageIdentity_piExports : string B_dData_dList.t_List; f_PackageIdentity_piDeps : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List; f_PackageIdentity_piFiles : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List }
+and t_PackageSource = { f_PackageSource_psName : string; f_PackageSource_psExports : string Vuna_dCore.t_List; f_PackageSource_psDeps : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_PackageSource_psFiles : t_PackageFile Vuna_dCore.t_List }
+and t_PackageIdentity = { f_PackageIdentity_piName : string; f_PackageIdentity_piExports : string Vuna_dCore.t_List; f_PackageIdentity_piDeps : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List; f_PackageIdentity_piFiles : (string, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List }
 
 # 43 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
 let v_contentTag = 1
@@ -10,13 +10,13 @@ let v_contentTag = 1
 let v_identityTag = 2
 
 # 50 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
-let v_encFile = (fun (f : t_PackageFile) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (f).f_PackageFile_pfPath) ((Base_dEncoding.v_encStr (f).f_PackageFile_pfContent) acc)))
+let v_encFile = (fun (f : t_PackageFile) (acc : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_encStr (f).f_PackageFile_pfPath) ((Base_dEncoding.v_encStr (f).f_PackageFile_pfContent) acc)))
 
 # 53 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
-let v_encFiles = (fun (files : t_PackageFile B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encTag v_contentTag) (((Base_dEncoding.v_encList v_encFile) files) acc)))
+let v_encFiles = (fun (files : t_PackageFile Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_encTag v_contentTag) (((Base_dEncoding.v_encList v_encFile) files) acc)))
 
 # 57 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
-let v_encPackageContent = (fun (files : t_PackageFile B_dData_dList.t_List) -> ((Base_dEncoding.v_encTop v_encFiles) files))
+let v_encPackageContent = (fun (files : t_PackageFile Vuna_dCore.t_List) -> ((Base_dEncoding.v_encTop v_encFiles) files))
 
 # 64 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
 let v_hashFile = (fun (f : t_PackageFile) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (f).f_PackageFile_pfPath; B_dData_dTuple.f_Tuple2_t2_u1 = (Base_dHash.v_contentAddress (f).f_PackageFile_pfContent) })
@@ -25,10 +25,10 @@ let v_hashFile = (fun (f : t_PackageFile) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (
 let v_identityOfSource = (fun (ps : t_PackageSource) -> { f_PackageIdentity_piName = (ps).f_PackageSource_psName; f_PackageIdentity_piExports = (ps).f_PackageSource_psExports; f_PackageIdentity_piDeps = (ps).f_PackageSource_psDeps; f_PackageIdentity_piFiles = ((B_dData_dList.v_map v_hashFile) (ps).f_PackageSource_psFiles) })
 
 # 67 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
-let v_encStrPair = (fun (p : (string, string) B_dData_dTuple.t_Tuple2) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (B_dData_dTuple_dOps.v_firstOf p)) ((Base_dEncoding.v_encStr (B_dData_dTuple_dOps.v_secondOf p)) acc)))
+let v_encStrPair = (fun (p : (string, string) B_dData_dTuple.t_Tuple2) (acc : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_encStr (B_dData_dTuple_dOps.v_firstOf p)) ((Base_dEncoding.v_encStr (B_dData_dTuple_dOps.v_secondOf p)) acc)))
 
 # 70 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
-let v_encIdentity = (fun (pi : t_PackageIdentity) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encTag v_identityTag) ((Base_dEncoding.v_encStr (pi).f_PackageIdentity_piName) (((Base_dEncoding.v_encList Base_dEncoding.v_encStr) (pi).f_PackageIdentity_piExports) (((Base_dEncoding.v_encList v_encStrPair) (pi).f_PackageIdentity_piDeps) (((Base_dEncoding.v_encList v_encStrPair) (pi).f_PackageIdentity_piFiles) acc))))))
+let v_encIdentity = (fun (pi : t_PackageIdentity) (acc : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_encTag v_identityTag) ((Base_dEncoding.v_encStr (pi).f_PackageIdentity_piName) (((Base_dEncoding.v_encList Base_dEncoding.v_encStr) (pi).f_PackageIdentity_piExports) (((Base_dEncoding.v_encList v_encStrPair) (pi).f_PackageIdentity_piDeps) (((Base_dEncoding.v_encList v_encStrPair) (pi).f_PackageIdentity_piFiles) acc))))))
 
 # 77 "Vuna/Compiler/Frontend/Canonical/Pkg.vuna"
 let v_encPackageIdentity = (fun (pi : t_PackageIdentity) -> ((Base_dEncoding.v_encTop v_encIdentity) pi))

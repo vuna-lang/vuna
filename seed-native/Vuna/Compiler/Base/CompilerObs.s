@@ -561,7 +561,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsMarkEff:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_effPrim
+  jmp vuna_Vuna_x46_Core_x46_effPrim
 .globl vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCountEff_lam30
 vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCountEff_lam30:
   push rbp
@@ -613,5 +613,5 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_CompilerObs_x46_obsCountEff:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_effPrim
+  jmp vuna_Vuna_x46_Core_x46_effPrim
 .section .note.GNU-stack,"",@progbits

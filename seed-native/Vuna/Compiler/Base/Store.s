@@ -1194,8 +1194,8 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDecode:
   call vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_headerOk
   test rax, rax
   je .L87
-  mov rdi, [rip + rt_caf_Eq_3a1097edcb32d251_String]
-  call vuna_Eq_3a1097edcb32d251_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a
+  mov rdi, [rip + rt_caf_Eq_3c6ddbeb1f03c880_Vuna_x36_46_x36_Core_x36_46_x36_String]
+  call vuna_Eq_3c6ddbeb1f03c880_Base_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe_a
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-56]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
@@ -1219,7 +1219,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeDecode:
   mov rdi, [rbp-104]
   mov rsi, [rbp-120]
   mov rdx, rax
-  call vuna_Base_x46_Class_x46_Eq_x46__x61__x61_
+  call vuna_Vuna_x46_Core_x46__x61__x61_
   jmp .L88
   .L87:
   mov rax, 0
@@ -1802,7 +1802,7 @@ vuna_Vuna_x46_Compiler_x46_Base_x46_Store_x46_storeParentOf:
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   mov qword ptr [rbp-168], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L126
   .L125:
   mov rax, 0

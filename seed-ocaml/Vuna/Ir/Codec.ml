@@ -1,9 +1,9 @@
 open Vuna_runtime
 # 32 "Vuna/Ir/Codec.vuna"
-let v_encStrs = (fun (xs : string B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (((Base_dEncoding.v_encList Base_dEncoding.v_encStr) xs) acc))
+let v_encStrs = (fun (xs : string Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (((Base_dEncoding.v_encList Base_dEncoding.v_encStr) xs) acc))
 
 # 36 "Vuna/Ir/Codec.vuna"
-let v_encBools = (fun (xs : bool B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (((Base_dEncoding.v_encList Base_dEncoding.v_encBool) xs) acc))
+let v_encBools = (fun (xs : bool Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (((Base_dEncoding.v_encList Base_dEncoding.v_encBool) xs) acc))
 
 # 40 "Vuna/Ir/Codec.vuna"
 let v_decStrs = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decList Base_dEncoding.v_decStr) fuel) c))
@@ -12,10 +12,10 @@ let v_decStrs = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncodin
 let v_decBools = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decList Base_dEncoding.v_decBool) fuel) c))
 
 # 50 "Vuna/Ir/Codec.vuna"
-let v_encSpan = (fun (sp : Base_dLoc.t_Span) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encStr (Base_dLoc.v_spanFile sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanStartLine sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanStartCol sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanEndLine sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanEndCol sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanStartOffset sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanEndOffset sp)) acc))))))))
+let v_encSpan = (fun (sp : Base_dLoc.t_Span) (acc : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_encStr (Base_dLoc.v_spanFile sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanStartLine sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanStartCol sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanEndLine sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanEndCol sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanStartOffset sp)) ((Base_dEncoding.v_encInt (Base_dLoc.v_spanEndOffset sp)) acc))))))))
 
 # 56 "Vuna/Ir/Codec.vuna"
-let v_encSpanM = (fun (sp : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (acc : string B_dData_dList.t_List) -> (((Base_dEncoding.v_encMaybe v_encSpan) sp) acc))
+let v_encSpanM = (fun (sp : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (acc : string Vuna_dCore.t_List) -> (((Base_dEncoding.v_encMaybe v_encSpan) sp) acc))
 
 # 79 "Vuna/Ir/Codec.vuna"
 let v_decSpan6 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (f : string) (sl : int) (sc : int) (el : int) (ec : int) (so : int) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt fuel) c)) (fun (eo : int) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Base_dLoc.f_Span_spanFile = f; Base_dLoc.f_Span_spanStartLine = sl; Base_dLoc.f_Span_spanStartCol = sc; Base_dLoc.f_Span_spanEndLine = el; Base_dLoc.f_Span_spanEndCol = ec; Base_dLoc.f_Span_spanStartOffset = so; Base_dLoc.f_Span_spanEndOffset = eo }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
@@ -42,7 +42,7 @@ let v_decSpan = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding
 let v_decSpanM = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decMaybe v_decSpan) fuel) c))
 
 # 89 "Vuna/Ir/Codec.vuna"
-let rec v_encIrTy = (fun (fuel : int) (ty : Vuna_dIr_dModel.t_IrTy) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match ty with
+let rec v_encIrTy = (fun (fuel : int) (ty : Vuna_dIr_dModel.t_IrTy) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match ty with
   | Vuna_dIr_dModel.C_IrTy_IrTyVar (dtb__0) -> ((Base_dEncoding.v_encTag 0) ((Base_dEncoding.v_encInt dtb__0) acc))
   | Vuna_dIr_dModel.C_IrTy_IrTyInt -> ((Base_dEncoding.v_encTag 1) acc)
   | Vuna_dIr_dModel.C_IrTy_IrTyStr -> ((Base_dEncoding.v_encTag 2) acc)
@@ -56,25 +56,25 @@ let rec v_encIrTy = (fun (fuel : int) (ty : Vuna_dIr_dModel.t_IrTy) (acc : strin
   | _ -> failwith "DT: impossible branch"
 )))
 # 106 "Vuna/Ir/Codec.vuna"
-and v_encIrTys = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", (((v_encIrTysGo fuel) xs) acc))))))))
+and v_encIrTys = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", (((v_encIrTysGo fuel) xs) acc))))))))
 # 109 "Vuna/Ir/Codec.vuna"
-and v_encIrTysGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match xs with
-  | B_dData_dList.C_List_Nil -> acc
-  | B_dData_dList.C_List__x58__x58_ (dtb__7, dtb__8) -> (((v_encIrTy (fuel - 1)) dtb__7) (((v_encIrTysGo (fuel - 1)) dtb__8) acc))
+and v_encIrTysGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match xs with
+  | Vuna_dCore.C_List_Nil -> acc
+  | Vuna_dCore.C_List__x58__x58_ (dtb__7, dtb__8) -> (((v_encIrTy (fuel - 1)) dtb__7) (((v_encIrTysGo (fuel - 1)) dtb__8) acc))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 118 "Vuna/Ir/Codec.vuna"
-let v_encIrTyM = (fun (fuel : int) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match ty with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dList.C_List__x58__x58_ ("0", acc))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__9) -> (B_dData_dList.C_List__x58__x58_ ("1", (((v_encIrTy (fuel - 1)) dtb__9) acc)))
+let v_encIrTyM = (fun (fuel : int) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match ty with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dCore.C_List__x58__x58_ ("0", acc))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__9) -> (Vuna_dCore.C_List__x58__x58_ ("1", (((v_encIrTy (fuel - 1)) dtb__9) acc)))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 127 "Vuna/Ir/Codec.vuna"
-let rec v_decIrTys = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrTysGo n) (fuel - 1)) c1) B_dData_dList.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
+let rec v_decIrTys = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrTysGo n) (fuel - 1)) c1) Vuna_dCore.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
 # 136 "Vuna/Ir/Codec.vuna"
-and v_decIrTysGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decIrTy fuel) c)) (fun (x : Vuna_dIr_dModel.t_IrTy) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrTysGo (n - 1)) (fuel - 1)) c1) (B_dData_dList.C_List__x58__x58_ (x, acc))))))))
+and v_decIrTysGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decIrTy fuel) c)) (fun (x : Vuna_dIr_dModel.t_IrTy) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrTysGo (n - 1)) (fuel - 1)) c1) (Vuna_dCore.C_List__x58__x58_ (x, acc))))))))
 # 145 "Vuna/Ir/Codec.vuna"
 and v_decIrTy = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrTyTag tag) (fuel - 1)) c1)))))
 # 152 "Vuna/Ir/Codec.vuna"
@@ -84,7 +84,7 @@ and v_decIrTyWrap = (fun (wrap : (Vuna_dIr_dModel.t_IrTy) -> Vuna_dIr_dModel.t_I
 # 168 "Vuna/Ir/Codec.vuna"
 and v_decIrTyData = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (f : string) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrTyData1 fuel) c1) f))))
 # 171 "Vuna/Ir/Codec.vuna"
-and v_decIrTyData1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (f : string) -> ((Base_dEncoding.v_thenPair ((v_decIrTys fuel) c)) (fun (xs : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyData (f, xs)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+and v_decIrTyData1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (f : string) -> ((Base_dEncoding.v_thenPair ((v_decIrTys fuel) c)) (fun (xs : Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTy_IrTyData (f, xs)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 174 "Vuna/Ir/Codec.vuna"
 and v_decIrTyFun = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decIrTy fuel) c)) (fun (d : Vuna_dIr_dModel.t_IrTy) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrTyFun1 fuel) c1) d))))
 # 177 "Vuna/Ir/Codec.vuna"
@@ -94,7 +94,7 @@ and v_decIrTyFun1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (d : Vuna_dIr_d
 let v_decIrTyM = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decMaybe v_decIrTy) fuel) c))
 
 # 186 "Vuna/Ir/Codec.vuna"
-let v_encBName = (fun (mc0 : Vuna_dIr_dModel.t_IrBName) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+let v_encBName = (fun (mc0 : Vuna_dIr_dModel.t_IrBName) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrBName_IrBWild -> ((Base_dEncoding.v_encTag 3) mc1)
   | Vuna_dIr_dModel.C_IrBName_IrBNat (dtb__10) -> ((Base_dEncoding.v_encTag 2) ((Base_dEncoding.v_encInt dtb__10) mc1))
   | Vuna_dIr_dModel.C_IrBName_IrBArm (dtb__11) -> ((Base_dEncoding.v_encTag 1) ((Base_dEncoding.v_encInt dtb__11) mc1))
@@ -109,7 +109,7 @@ let v_decBNameTag = (fun (mc0 : int) (mc1 : int) (mc2 : Base_dEncoding.t_Cur) ->
 let v_decBName = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (c1 : Base_dEncoding.t_Cur) -> (((v_decBNameTag tag) (fuel - 1)) c1)))))
 
 # 206 "Vuna/Ir/Codec.vuna"
-let v_encBinder = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (acc : string B_dData_dList.t_List) -> ((Base_dEncoding.v_encInt (b).Vuna_dIr_dModel.f_IrBinder_irBinderId) ((v_encBName (b).Vuna_dIr_dModel.f_IrBinder_irBinderName) ((Base_dEncoding.v_encBool (b).Vuna_dIr_dModel.f_IrBinder_irBinderErased) (((v_encIrTyM (fuel - 1)) (b).Vuna_dIr_dModel.f_IrBinder_irBinderTy) acc)))))
+let v_encBinder = (fun (fuel : int) (b : Vuna_dIr_dModel.t_IrBinder) (acc : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_encInt (b).Vuna_dIr_dModel.f_IrBinder_irBinderId) ((v_encBName (b).Vuna_dIr_dModel.f_IrBinder_irBinderName) ((Base_dEncoding.v_encBool (b).Vuna_dIr_dModel.f_IrBinder_irBinderErased) (((v_encIrTyM (fuel - 1)) (b).Vuna_dIr_dModel.f_IrBinder_irBinderTy) acc)))))
 
 # 222 "Vuna/Ir/Codec.vuna"
 let v_decBinder2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (id : int) (name : Vuna_dIr_dModel.t_IrBName) (erased : bool) -> ((Base_dEncoding.v_thenPair ((v_decIrTyM fuel) c)) (fun (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrBinder_irBinderId = id; Vuna_dIr_dModel.f_IrBinder_irBinderName = name; Vuna_dIr_dModel.f_IrBinder_irBinderErased = erased; Vuna_dIr_dModel.f_IrBinder_irBinderTy = ty }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
@@ -124,55 +124,55 @@ let v_decBinder0 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (id : int) -> ((
 let v_decBinder = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt fuel) c)) (fun (id : int) (c1 : Base_dEncoding.t_Cur) -> (((v_decBinder0 fuel) c1) id))))
 
 # 229 "Vuna/Ir/Codec.vuna"
-let rec v_encBindersGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match xs with
-  | B_dData_dList.C_List_Nil -> acc
-  | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> (((v_encBinder (fuel - 1)) dtb__13) (((v_encBindersGo (fuel - 1)) dtb__14) acc))
+let rec v_encBindersGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match xs with
+  | Vuna_dCore.C_List_Nil -> acc
+  | Vuna_dCore.C_List__x58__x58_ (dtb__13, dtb__14) -> (((v_encBinder (fuel - 1)) dtb__13) (((v_encBindersGo (fuel - 1)) dtb__14) acc))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 226 "Vuna/Ir/Codec.vuna"
-let v_encBinders = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", (((v_encBindersGo fuel) xs) acc))))))))
+let v_encBinders = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", (((v_encBindersGo fuel) xs) acc))))))))
 
 # 238 "Vuna/Ir/Codec.vuna"
 let v_decBinders = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decList v_decBinder) fuel) c))
 
 # 407 "Vuna/Ir/Codec.vuna"
-let v_encAppTy = (fun (fuel : int) (ty : (Vuna_dIr_dModel.t_IrTy, Vuna_dIr_dModel.t_IrTy) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (((Base_dEncoding.v_encMaybe ((Base_dEncoding.v_encPair (v_encIrTy (fuel - 1))) (v_encIrTy (fuel - 1)))) ty) acc)))
+let v_encAppTy = (fun (fuel : int) (ty : (Vuna_dIr_dModel.t_IrTy, Vuna_dIr_dModel.t_IrTy) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (((Base_dEncoding.v_encMaybe ((Base_dEncoding.v_encPair (v_encIrTy (fuel - 1))) (v_encIrTy (fuel - 1)))) ty) acc)))
 
 # 244 "Vuna/Ir/Codec.vuna"
-let rec v_encAlt = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_IrAlt) (mc2 : string B_dData_dList.t_List) -> (match mc1 with
+let rec v_encAlt = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_IrAlt) (mc2 : string Vuna_dCore.t_List) -> (match mc1 with
   | { Vuna_dIr_dModel.f_IrAlt_irAltCtor = dtb__15; Vuna_dIr_dModel.f_IrAlt_irAltBinders = dtb__16; Vuna_dIr_dModel.f_IrAlt_irAltBody = dtb__17 } -> (((Base_dEncoding.v_encMaybe ((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) Base_dEncoding.v_encStr)) dtb__15) (((v_encBinders (mc0 - 1)) dtb__16) (((v_encIr (mc0 - 1)) dtb__17) mc2)))
   | _ -> failwith "DT: impossible branch"
 ))
 # 261 "Vuna/Ir/Codec.vuna"
-and v_encAlts = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", (((v_encAltsGo fuel) xs) acc))))))))
+and v_encAlts = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrAlt Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", (((v_encAltsGo fuel) xs) acc))))))))
 # 264 "Vuna/Ir/Codec.vuna"
-and v_encAltsGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match xs with
-  | B_dData_dList.C_List_Nil -> acc
-  | B_dData_dList.C_List__x58__x58_ (dtb__18, dtb__19) -> (((v_encAlt (fuel - 1)) dtb__18) (((v_encAltsGo (fuel - 1)) dtb__19) acc))
+and v_encAltsGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_IrAlt Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match xs with
+  | Vuna_dCore.C_List_Nil -> acc
+  | Vuna_dCore.C_List__x58__x58_ (dtb__18, dtb__19) -> (((v_encAlt (fuel - 1)) dtb__18) (((v_encAltsGo (fuel - 1)) dtb__19) acc))
   | _ -> failwith "DT: impossible branch"
 )))
 # 291 "Vuna/Ir/Codec.vuna"
-and v_encAltM = (fun (fuel : int) (a : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match a with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dList.C_List__x58__x58_ ("0", acc))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__20) -> (B_dData_dList.C_List__x58__x58_ ("1", (((v_encAlt (fuel - 1)) dtb__20) acc)))
+and v_encAltM = (fun (fuel : int) (a : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match a with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Vuna_dCore.C_List__x58__x58_ ("0", acc))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__20) -> (Vuna_dCore.C_List__x58__x58_ ("1", (((v_encAlt (fuel - 1)) dtb__20) acc)))
   | _ -> failwith "DT: impossible branch"
 )))
 # 313 "Vuna/Ir/Codec.vuna"
-and v_encFields = (fun (fuel : int) (xs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", (((v_encFieldsGo fuel) xs) acc))))))))
+and v_encFields = (fun (fuel : int) (xs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", (((v_encFieldsGo fuel) xs) acc))))))))
 # 316 "Vuna/Ir/Codec.vuna"
-and v_encFieldsGo = (fun (fuel : int) (xs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (let nd_uscrut3 = xs in (match nd_uscrut3 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__21, dtb__22) -> (match dtb__21 with
+and v_encFieldsGo = (fun (fuel : int) (xs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (let nd_uscrut3 = xs in (match nd_uscrut3 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__21, dtb__22) -> (match dtb__21 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__23; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__24 } -> ((Base_dEncoding.v_encStr dtb__23) (((v_encIr (fuel - 1)) dtb__24) (((v_encFieldsGo (fuel - 1)) dtb__22) acc)))
   | _ -> failwith "DT: impossible branch"
 )
-  | B_dData_dList.C_List_Nil -> acc
+  | Vuna_dCore.C_List_Nil -> acc
   | _ -> failwith "DT: impossible branch"
 ))))
 # 347 "Vuna/Ir/Codec.vuna"
-and v_encIr = (fun (fuel : int) (ir : Vuna_dIr_dModel.t_Ir) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (((v_encIrCases fuel) ir) acc)))
+and v_encIr = (fun (fuel : int) (ir : Vuna_dIr_dModel.t_Ir) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (((v_encIrCases fuel) ir) acc)))
 # 350 "Vuna/Ir/Codec.vuna"
-and v_encIrCases = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_Ir) (mc2 : string B_dData_dList.t_List) -> (match mc1 with
+and v_encIrCases = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_Ir) (mc2 : string Vuna_dCore.t_List) -> (match mc1 with
   | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__25, dtb__26, dtb__27, dtb__28, dtb__29) -> ((Base_dEncoding.v_encTag 21) ((Base_dEncoding.v_encStr dtb__25) ((Base_dEncoding.v_encStr dtb__26) (((v_encIrTy (mc0 - 1)) dtb__27) ((Base_dEncoding.v_encInt dtb__28) (((v_encIr (mc0 - 1)) dtb__29) mc2))))))
   | Vuna_dIr_dModel.C_Ir_IrConcatMany (dtb__30) -> ((Base_dEncoding.v_encTag 20) (((v_encIrs (mc0 - 1)) dtb__30) mc2))
   | Vuna_dIr_dModel.C_Ir_IrNatCase (dtb__31, dtb__32, dtb__33, dtb__34, dtb__35) -> ((Base_dEncoding.v_encTag 19) (((v_encIr (mc0 - 1)) dtb__31) ((Base_dEncoding.v_encInt dtb__32) (((v_encAltM (mc0 - 1)) dtb__33) (((v_encAltM (mc0 - 1)) dtb__34) (((v_encAltM (mc0 - 1)) dtb__35) mc2))))))
@@ -197,11 +197,11 @@ and v_encIrCases = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_Ir) (mc2 : string B
   | _ -> failwith "DT: impossible branch"
 ))
 # 395 "Vuna/Ir/Codec.vuna"
-and v_encIrs = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (B_dData_dList.C_List__x58__x58_ ("[", (B_dData_dList.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (B_dData_dList.C_List__x58__x58_ (":", (((v_encIrsGo fuel) xs) acc))))))))
+and v_encIrs = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (Vuna_dCore.C_List__x58__x58_ ("[", (Vuna_dCore.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Vuna_dCore.C_List__x58__x58_ (":", (((v_encIrsGo fuel) xs) acc))))))))
 # 398 "Vuna/Ir/Codec.vuna"
-and v_encIrsGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match xs with
-  | B_dData_dList.C_List_Nil -> acc
-  | B_dData_dList.C_List__x58__x58_ (dtb__77, dtb__78) -> (((v_encIr (fuel - 1)) dtb__77) (((v_encIrsGo (fuel - 1)) dtb__78) acc))
+and v_encIrsGo = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Vuna_dCore.t_List) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match xs with
+  | Vuna_dCore.C_List_Nil -> acc
+  | Vuna_dCore.C_List__x58__x58_ (dtb__77, dtb__78) -> (((v_encIr (fuel - 1)) dtb__77) (((v_encIrsGo (fuel - 1)) dtb__78) acc))
   | _ -> failwith "DT: impossible branch"
 )))
 
@@ -221,7 +221,7 @@ let v_decIrProj2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (base : Vuna_dIr
 let v_decIrProj1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (base : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (fam : string) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrProj2 fuel) c1) base) fam))))
 
 # 489 "Vuna/Ir/Codec.vuna"
-let v_decIrRecUpd3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (base : Vuna_dIr_dModel.t_Ir) (fam : string) (fields : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTyM fuel) c)) (fun (resTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrRecUpd (base, fam, fields, resTy)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decIrRecUpd3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (base : Vuna_dIr_dModel.t_Ir) (fam : string) (fields : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTyM fuel) c)) (fun (resTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrRecUpd (base, fam, fields, resTy)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 497 "Vuna/Ir/Codec.vuna"
 let v_decIrRt1 = (fun (c : Base_dEncoding.t_Cur) (text : string) -> (match (Vuna_dIr_dSym.v_irRtSymOfText text) with
@@ -248,19 +248,19 @@ let v_decIrFloat = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncod
 # 251 "Vuna/Ir/Codec.vuna"
 let rec v_decAlt = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) Base_dEncoding.v_decStr)) fuel) c)) (fun (ctor : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (((v_decAlt1 fuel) c1) ctor))))
 # 255 "Vuna/Ir/Codec.vuna"
-and v_decAlt1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (ctor : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decBinders fuel) c)) (fun (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((v_decAlt2 fuel) c1) ctor) bs))))
+and v_decAlt1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (ctor : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decBinders fuel) c)) (fun (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((v_decAlt2 fuel) c1) ctor) bs))))
 # 258 "Vuna/Ir/Codec.vuna"
-and v_decAlt2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (ctor : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrAlt_irAltCtor = ctor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = bs; Vuna_dIr_dModel.f_IrAlt_irAltBody = body }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+and v_decAlt2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (ctor : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrAlt_irAltCtor = ctor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = bs; Vuna_dIr_dModel.f_IrAlt_irAltBody = body }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 273 "Vuna/Ir/Codec.vuna"
-and v_decAlts = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decAltsGo n) (fuel - 1)) c1) B_dData_dList.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
+and v_decAlts = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decAltsGo n) (fuel - 1)) c1) Vuna_dCore.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
 # 282 "Vuna/Ir/Codec.vuna"
-and v_decAltsGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decAlt fuel) c)) (fun (x : Vuna_dIr_dModel.t_IrAlt) (c1 : Base_dEncoding.t_Cur) -> ((((v_decAltsGo (n - 1)) (fuel - 1)) c1) (B_dData_dList.C_List__x58__x58_ (x, acc))))))))
+and v_decAltsGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : Vuna_dIr_dModel.t_IrAlt Vuna_dCore.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decAlt fuel) c)) (fun (x : Vuna_dIr_dModel.t_IrAlt) (c1 : Base_dEncoding.t_Cur) -> ((((v_decAltsGo (n - 1)) (fuel - 1)) c1) (Vuna_dCore.C_List__x58__x58_ (x, acc))))))))
 # 300 "Vuna/Ir/Codec.vuna"
 and v_decAltM = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 48) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = (Base_dEncoding.v_curSkip c) })) else (if ((Base_dEncoding.v_curChar c) = 49) then ((Base_dEncoding.v_thenPair ((v_decAlt (fuel - 1)) (Base_dEncoding.v_curSkip c))) (fun (a : Vuna_dIr_dModel.t_IrAlt) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dMaybe.C_Maybe_Just (a)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))) else B_dData_dMaybe.C_Maybe_Nothing))))
 # 325 "Vuna/Ir/Codec.vuna"
-and v_decFields = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decFieldsGo n) (fuel - 1)) c1) B_dData_dList.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
+and v_decFields = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decFieldsGo n) (fuel - 1)) c1) Vuna_dCore.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
 # 334 "Vuna/Ir/Codec.vuna"
-and v_decFieldsGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decField fuel) c)) (fun (x : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2) (c1 : Base_dEncoding.t_Cur) -> ((((v_decFieldsGo (n - 1)) (fuel - 1)) c1) (B_dData_dList.C_List__x58__x58_ (x, acc))))))))
+and v_decFieldsGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decField fuel) c)) (fun (x : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2) (c1 : Base_dEncoding.t_Cur) -> ((((v_decFieldsGo (n - 1)) (fuel - 1)) c1) (Vuna_dCore.C_List__x58__x58_ (x, acc))))))))
 # 343 "Vuna/Ir/Codec.vuna"
 and v_decField = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (k : string) (c1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c1)) (fun (v : Vuna_dIr_dModel.t_Ir) (c2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = k; B_dData_dTuple.f_Tuple2_t2_u1 = v }; B_dData_dTuple.f_Tuple2_t2_u1 = c2 })))))))
 # 414 "Vuna/Ir/Codec.vuna"
@@ -272,9 +272,9 @@ and v_decIrCtor = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncodi
 # 454 "Vuna/Ir/Codec.vuna"
 and v_decIrCtor1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (ctor : string) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrCtor2 fuel) c1) fam) ctor))))
 # 457 "Vuna/Ir/Codec.vuna"
-and v_decIrCtor2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (ctor : string) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe v_decIrTys) fuel) c)) (fun (tys : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (((((v_decIrCtor3 fuel) c1) fam) ctor) tys))))
+and v_decIrCtor2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (ctor : string) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe v_decIrTys) fuel) c)) (fun (tys : Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (((((v_decIrCtor3 fuel) c1) fam) ctor) tys))))
 # 461 "Vuna/Ir/Codec.vuna"
-and v_decIrCtor3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (ctor : string) (tys : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIrs fuel) c)) (fun (args : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCtor (fam, ctor, tys, args)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+and v_decIrCtor3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (ctor : string) (tys : Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIrs fuel) c)) (fun (args : Vuna_dIr_dModel.t_Ir Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCtor (fam, ctor, tys, args)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 465 "Vuna/Ir/Codec.vuna"
 and v_decIrProj = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (base : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrProj1 fuel) c1) base))))
 # 479 "Vuna/Ir/Codec.vuna"
@@ -282,12 +282,12 @@ and v_decIrRecUpd = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEnco
 # 482 "Vuna/Ir/Codec.vuna"
 and v_decIrRecUpd1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (base : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (fam : string) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrRecUpd2 fuel) c1) base) fam))))
 # 485 "Vuna/Ir/Codec.vuna"
-and v_decIrRecUpd2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (base : Vuna_dIr_dModel.t_Ir) (fam : string) -> ((Base_dEncoding.v_thenPair ((v_decFields fuel) c)) (fun (fields : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((v_decIrRecUpd3 fuel) c1) base) fam) fields))))
+and v_decIrRecUpd2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (base : Vuna_dIr_dModel.t_Ir) (fam : string) -> ((Base_dEncoding.v_thenPair ((v_decFields fuel) c)) (fun (fields : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((v_decIrRecUpd3 fuel) c1) base) fam) fields))))
 # 503 "Vuna/Ir/Codec.vuna"
 and v_decIrRtApp = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (text : string) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrRtApp1 fuel) c1) text))))
 # 506 "Vuna/Ir/Codec.vuna"
 and v_decIrRtApp1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (text : string) -> (match (Vuna_dIr_dSym.v_irRtSymOfText text) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__80) -> ((Base_dEncoding.v_thenPair ((v_decIrs fuel) c)) (fun (args : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__80, args)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 }))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__80) -> ((Base_dEncoding.v_thenPair ((v_decIrs fuel) c)) (fun (args : Vuna_dIr_dModel.t_Ir Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__80, args)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 }))))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
@@ -298,17 +298,17 @@ and v_decIrCast1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (from : Vuna_dIr
 # 518 "Vuna/Ir/Codec.vuna"
 and v_decIrCast2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (from : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (to_ : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (inner : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCast (from, to_, inner)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 534 "Vuna/Ir/Codec.vuna"
-and v_decIrLet = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decBinders fuel) c)) (fun (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrLet1 fuel) c1) bs))))
+and v_decIrLet = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decBinders fuel) c)) (fun (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrLet1 fuel) c1) bs))))
 # 537 "Vuna/Ir/Codec.vuna"
-and v_decIrLet1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (scrut : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrLet2 fuel) c1) bs) scrut))))
+and v_decIrLet1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (scrut : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrLet2 fuel) c1) bs) scrut))))
 # 540 "Vuna/Ir/Codec.vuna"
-and v_decIrLet2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (scrut : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrLet (bs, scrut, body)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+and v_decIrLet2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) (scrut : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrLet (bs, scrut, body)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 543 "Vuna/Ir/Codec.vuna"
-and v_decIrLam = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decBinders fuel) c)) (fun (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrLam1 fuel) c1) bs))))
+and v_decIrLam = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decBinders fuel) c)) (fun (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrLam1 fuel) c1) bs))))
 # 546 "Vuna/Ir/Codec.vuna"
-and v_decIrLam1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTyM fuel) c)) (fun (bodyTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrLam2 fuel) c1) bs) bodyTy))))
+and v_decIrLam1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTyM fuel) c)) (fun (bodyTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrLam2 fuel) c1) bs) bodyTy))))
 # 549 "Vuna/Ir/Codec.vuna"
-and v_decIrLam2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder B_dData_dList.t_List) (bodyTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrLam (bs, bodyTy, body)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+and v_decIrLam2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (bs : Vuna_dIr_dModel.t_IrBinder Vuna_dCore.t_List) (bodyTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrLam (bs, bodyTy, body)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 553 "Vuna/Ir/Codec.vuna"
 and v_decIrApp = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe ((Base_dEncoding.v_decPair v_decIrTy) v_decIrTy)) fuel) c)) (fun (appTy : (Vuna_dIr_dModel.t_IrTy, Vuna_dIr_dModel.t_IrTy) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrApp1 fuel) c1) appTy))))
 # 557 "Vuna/Ir/Codec.vuna"
@@ -330,7 +330,7 @@ and v_decIrCase1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (scrutTy : Vuna_
 # 582 "Vuna/Ir/Codec.vuna"
 and v_decIrCase2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (scrutTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (resTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (scrut : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (((((v_decIrCase3 fuel) c1) scrutTy) resTy) scrut))))
 # 586 "Vuna/Ir/Codec.vuna"
-and v_decIrCase3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (scrutTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (resTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (scrut : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((v_decAlts fuel) c)) (fun (alts : Vuna_dIr_dModel.t_IrAlt B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCase (scrutTy, resTy, scrut, alts)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+and v_decIrCase3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (scrutTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (resTy : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (scrut : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((v_decAlts fuel) c)) (fun (alts : Vuna_dIr_dModel.t_IrAlt Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCase (scrutTy, resTy, scrut, alts)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 590 "Vuna/Ir/Codec.vuna"
 and v_decIrNatCase = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (scrut : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrNatCase1 fuel) c1) scrut))))
 # 593 "Vuna/Ir/Codec.vuna"
@@ -342,7 +342,7 @@ and v_decIrNatCase3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (scrut : Vuna
 # 605 "Vuna/Ir/Codec.vuna"
 and v_decIrNatCase4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (scrut : Vuna_dIr_dModel.t_Ir) (fresh : int) (zero : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (succ : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decAltM fuel) c)) (fun (catch : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrNatCase (scrut, fresh, zero, succ, catch)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 609 "Vuna/Ir/Codec.vuna"
-and v_decIrConcat = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decIrs fuel) c)) (fun (parts : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrConcatMany (parts)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+and v_decIrConcat = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decIrs fuel) c)) (fun (parts : Vuna_dIr_dModel.t_Ir Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrConcatMany (parts)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 612 "Vuna/Ir/Codec.vuna"
 and v_decIrEffThunk = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (fam : string) (c1 : Base_dEncoding.t_Cur) -> (((v_decIrEffThunk1 fuel) c1) fam))))
 # 615 "Vuna/Ir/Codec.vuna"
@@ -354,12 +354,12 @@ and v_decIrEffThunk3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : strin
 # 627 "Vuna/Ir/Codec.vuna"
 and v_decIrEffThunk4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (ctor : string) (unitTy : Vuna_dIr_dModel.t_IrTy) (arity : int) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (prim : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrEffThunk (fam, ctor, unitTy, arity, prim)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 # 631 "Vuna/Ir/Codec.vuna"
-and v_decIrs = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrsGo n) (fuel - 1)) c1) B_dData_dList.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
+and v_decIrs = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((Base_dEncoding.v_curChar c) = 91) then ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decListHead (fuel - 1)) c)) (fun (n : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrsGo n) (fuel - 1)) c1) Vuna_dCore.C_List_Nil))) else B_dData_dMaybe.C_Maybe_Nothing)))
 # 640 "Vuna/Ir/Codec.vuna"
-and v_decIrsGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : Vuna_dIr_dModel.t_Ir B_dData_dList.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (x : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrsGo (n - 1)) (fuel - 1)) c1) (B_dData_dList.C_List__x58__x58_ (x, acc))))))))
+and v_decIrsGo = (fun (n : int) (fuel : int) (c : Base_dEncoding.t_Cur) (acc : Vuna_dIr_dModel.t_Ir Vuna_dCore.t_List) -> (if (n <= 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse acc); B_dData_dTuple.f_Tuple2_t2_u1 = c })) else (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (x : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> ((((v_decIrsGo (n - 1)) (fuel - 1)) c1) (Vuna_dCore.C_List__x58__x58_ (x, acc))))))))
 
 # 652 "Vuna/Ir/Codec.vuna"
-let v_encTyDecl = (fun (fuel : int) (decl : Vuna_dIr_dModel.t_IrTyDecl) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match decl with
+let v_encTyDecl = (fun (fuel : int) (decl : Vuna_dIr_dModel.t_IrTyDecl) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match decl with
   | Vuna_dIr_dModel.C_IrTyDecl_IrVariantDecl (dtb__81, dtb__82, dtb__83) -> ((Base_dEncoding.v_encTag 0) ((Base_dEncoding.v_encStr dtb__81) ((Base_dEncoding.v_encInt dtb__82) (((Base_dEncoding.v_encList ((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) (v_encIrTys (fuel - 1)))) dtb__83) acc))))
   | Vuna_dIr_dModel.C_IrTyDecl_IrRecordDecl (dtb__84, dtb__85, dtb__86, dtb__87) -> ((Base_dEncoding.v_encTag 1) ((Base_dEncoding.v_encStr dtb__84) ((Base_dEncoding.v_encInt dtb__85) (((Base_dEncoding.v_encList ((Base_dEncoding.v_encPair Base_dEncoding.v_encInt) Base_dEncoding.v_encStr)) dtb__86) (((v_encIrTys (fuel - 1)) dtb__87) acc)))))
   | Vuna_dIr_dModel.C_IrTyDecl_IrUnboxedDecl (dtb__88, dtb__89, dtb__90) -> ((Base_dEncoding.v_encTag 2) ((Base_dEncoding.v_encStr dtb__88) ((Base_dEncoding.v_encInt dtb__89) (((v_encIrTy (fuel - 1)) dtb__90) acc))))
@@ -367,7 +367,7 @@ let v_encTyDecl = (fun (fuel : int) (decl : Vuna_dIr_dModel.t_IrTyDecl) (acc : s
 )))
 
 # 682 "Vuna/Ir/Codec.vuna"
-let v_decTyDeclVariant2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (arity : int) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) v_decIrTys)) fuel) c)) (fun (ctors : (string, Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTyDecl_IrVariantDecl (fam, arity, ctors)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decTyDeclVariant2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (arity : int) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) v_decIrTys)) fuel) c)) (fun (ctors : (string, Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTyDecl_IrVariantDecl (fam, arity, ctors)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 678 "Vuna/Ir/Codec.vuna"
 let v_decTyDeclVariant1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt fuel) c)) (fun (arity : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decTyDeclVariant2 fuel) c1) fam) arity))))
@@ -376,10 +376,10 @@ let v_decTyDeclVariant1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : st
 let v_decTyDeclVariant = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr fuel) c)) (fun (fam : string) (c1 : Base_dEncoding.t_Cur) -> (((v_decTyDeclVariant1 fuel) c1) fam))))
 
 # 701 "Vuna/Ir/Codec.vuna"
-let v_decTyDeclRecord3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (arity : int) (order : (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTys fuel) c)) (fun (tys : Vuna_dIr_dModel.t_IrTy B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTyDecl_IrRecordDecl (fam, arity, order, tys)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decTyDeclRecord3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (arity : int) (order : (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTys fuel) c)) (fun (tys : Vuna_dIr_dModel.t_IrTy Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrTyDecl_IrRecordDecl (fam, arity, order, tys)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 695 "Vuna/Ir/Codec.vuna"
-let v_decTyDeclRecord2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (arity : int) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decInt) Base_dEncoding.v_decStr)) fuel) c)) (fun (order : (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((v_decTyDeclRecord3 fuel) c1) fam) arity) order))))
+let v_decTyDeclRecord2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) (arity : int) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decInt) Base_dEncoding.v_decStr)) fuel) c)) (fun (order : (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((v_decTyDeclRecord3 fuel) c1) fam) arity) order))))
 
 # 691 "Vuna/Ir/Codec.vuna"
 let v_decTyDeclRecord1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (fam : string) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt fuel) c)) (fun (arity : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decTyDeclRecord2 fuel) c1) fam) arity))))
@@ -403,29 +403,29 @@ let v_decTyDeclTag = (fun (mc0 : int) (mc1 : int) (mc2 : Base_dEncoding.t_Cur) -
 let v_decTyDecl = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (c1 : Base_dEncoding.t_Cur) -> (((v_decTyDeclTag tag) (fuel - 1)) c1)))))
 
 # 719 "Vuna/Ir/Codec.vuna"
-let v_encDef = (fun (fuel : int) (decl : Vuna_dIr_dModel.t_IrDef) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (match decl with
+let v_encDef = (fun (fuel : int) (decl : Vuna_dIr_dModel.t_IrDef) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (match decl with
   | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__91, dtb__92, dtb__93, dtb__94, dtb__95, dtb__96, dtb__97, dtb__98) -> ((Base_dEncoding.v_encTag 0) ((Base_dEncoding.v_encStr dtb__91) ((Base_dEncoding.v_encInt dtb__92) ((v_encStrs dtb__93) (((v_encIrTyM (fuel - 1)) dtb__94) (((v_encIr (fuel - 1)) dtb__95) ((Base_dEncoding.v_encBool dtb__96) ((Base_dEncoding.v_encBool dtb__97) ((v_encSpanM dtb__98) acc)))))))))
   | Vuna_dIr_dModel.C_IrDef_IrExternDef (dtb__99, dtb__100, dtb__101, dtb__102) -> ((Base_dEncoding.v_encTag 1) ((Base_dEncoding.v_encStr dtb__99) (((v_encIrTy (fuel - 1)) dtb__100) ((Base_dEncoding.v_encStr dtb__101) ((v_encSpanM dtb__102) acc)))))
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 768 "Vuna/Ir/Codec.vuna"
-let v_decDefRec7 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string B_dData_dList.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (body : Vuna_dIr_dModel.t_Ir) (recOk : bool) (initGuard : bool) -> ((Base_dEncoding.v_thenPair ((v_decSpanM fuel) c)) (fun (span : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrDef_IrDef (name, arity, deps, ty, body, recOk, initGuard, span)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decDefRec7 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string Vuna_dCore.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (body : Vuna_dIr_dModel.t_Ir) (recOk : bool) (initGuard : bool) -> ((Base_dEncoding.v_thenPair ((v_decSpanM fuel) c)) (fun (span : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrDef_IrDef (name, arity, deps, ty, body, recOk, initGuard, span)); B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 762 "Vuna/Ir/Codec.vuna"
-let v_decDefRec6 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string B_dData_dList.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (body : Vuna_dIr_dModel.t_Ir) (recOk : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (initGuard : bool) (c1 : Base_dEncoding.t_Cur) -> (((((((((v_decDefRec7 fuel) c1) name) arity) deps) ty) body) recOk) initGuard))))
+let v_decDefRec6 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string Vuna_dCore.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (body : Vuna_dIr_dModel.t_Ir) (recOk : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (initGuard : bool) (c1 : Base_dEncoding.t_Cur) -> (((((((((v_decDefRec7 fuel) c1) name) arity) deps) ty) body) recOk) initGuard))))
 
 # 758 "Vuna/Ir/Codec.vuna"
-let v_decDefRec5 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string B_dData_dList.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (body : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (recOk : bool) (c1 : Base_dEncoding.t_Cur) -> ((((((((v_decDefRec6 fuel) c1) name) arity) deps) ty) body) recOk))))
+let v_decDefRec5 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string Vuna_dCore.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (body : Vuna_dIr_dModel.t_Ir) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (recOk : bool) (c1 : Base_dEncoding.t_Cur) -> ((((((((v_decDefRec6 fuel) c1) name) arity) deps) ty) body) recOk))))
 
 # 754 "Vuna/Ir/Codec.vuna"
-let v_decDefRec4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string B_dData_dList.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (((((((v_decDefRec5 fuel) c1) name) arity) deps) ty) body))))
+let v_decDefRec4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string Vuna_dCore.t_List) (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (body : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (((((((v_decDefRec5 fuel) c1) name) arity) deps) ty) body))))
 
 # 750 "Vuna/Ir/Codec.vuna"
-let v_decDefRec3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTyM fuel) c)) (fun (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> ((((((v_decDefRec4 fuel) c1) name) arity) deps) ty))))
+let v_decDefRec3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) (deps : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decIrTyM fuel) c)) (fun (ty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> ((((((v_decDefRec4 fuel) c1) name) arity) deps) ty))))
 
 # 746 "Vuna/Ir/Codec.vuna"
-let v_decDefRec2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (deps : string B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((v_decDefRec3 fuel) c1) name) arity) deps))))
+let v_decDefRec2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) (arity : int) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (deps : string Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((v_decDefRec3 fuel) c1) name) arity) deps))))
 
 # 743 "Vuna/Ir/Codec.vuna"
 let v_decDefRec1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (name : string) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt fuel) c)) (fun (arity : int) (c1 : Base_dEncoding.t_Cur) -> ((((v_decDefRec2 fuel) c1) name) arity))))
@@ -452,25 +452,25 @@ let v_decDefTag = (fun (mc0 : int) (mc1 : int) (mc2 : Base_dEncoding.t_Cur) -> (
 let v_decDef = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decTag fuel) c)) (fun (tag : int) (c1 : Base_dEncoding.t_Cur) -> (((v_decDefTag tag) (fuel - 1)) c1)))))
 
 # 788 "Vuna/Ir/Codec.vuna"
-let v_encGroup = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_IrGroup) (mc2 : string B_dData_dList.t_List) -> (match mc1 with
+let v_encGroup = (fun (mc0 : int) (mc1 : Vuna_dIr_dModel.t_IrGroup) (mc2 : string Vuna_dCore.t_List) -> (match mc1 with
   | { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = dtb__103; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = dtb__104 } -> ((Base_dEncoding.v_encBool dtb__103) (((Base_dEncoding.v_encList (v_encDef (mc0 - 1))) dtb__104) mc2))
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 794 "Vuna/Ir/Codec.vuna"
-let v_decGroup1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (isRec : bool) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decDef) fuel) c)) (fun (defs : Vuna_dIr_dModel.t_IrDef B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = isRec; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = defs }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decGroup1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (isRec : bool) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decDef) fuel) c)) (fun (defs : Vuna_dIr_dModel.t_IrDef Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrGroup_irGroupIsRec = isRec; Vuna_dIr_dModel.f_IrGroup_irGroupDefs = defs }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 791 "Vuna/Ir/Codec.vuna"
 let v_decGroup = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (isRec : bool) (c1 : Base_dEncoding.t_Cur) -> (((v_decGroup1 fuel) c1) isRec))))
 
 # 801 "Vuna/Ir/Codec.vuna"
-let v_encEntry = (fun (fuel : int) (e : Vuna_dIr_dModel.t_IrEntry) (acc : string B_dData_dList.t_List) -> (((v_encIr (fuel - 1)) (e).Vuna_dIr_dModel.f_IrEntry_irEntryShow) ((Base_dEncoding.v_encStr (e).Vuna_dIr_dModel.f_IrEntry_irEntryMain) ((Base_dEncoding.v_encBool (e).Vuna_dIr_dModel.f_IrEntry_irEntryIsAction) (((Base_dEncoding.v_encMaybe Base_dEncoding.v_encStr) (e).Vuna_dIr_dModel.f_IrEntry_irEntryRunMain) ((v_encStrs (e).Vuna_dIr_dModel.f_IrEntry_irEntryHandlers) ((v_encStrs (e).Vuna_dIr_dModel.f_IrEntry_irEntryRowTags) acc)))))))
+let v_encEntry = (fun (fuel : int) (e : Vuna_dIr_dModel.t_IrEntry) (acc : string Vuna_dCore.t_List) -> (((v_encIr (fuel - 1)) (e).Vuna_dIr_dModel.f_IrEntry_irEntryShow) ((Base_dEncoding.v_encStr (e).Vuna_dIr_dModel.f_IrEntry_irEntryMain) ((Base_dEncoding.v_encBool (e).Vuna_dIr_dModel.f_IrEntry_irEntryIsAction) (((Base_dEncoding.v_encMaybe Base_dEncoding.v_encStr) (e).Vuna_dIr_dModel.f_IrEntry_irEntryRunMain) ((v_encStrs (e).Vuna_dIr_dModel.f_IrEntry_irEntryHandlers) ((v_encStrs (e).Vuna_dIr_dModel.f_IrEntry_irEntryRowTags) acc)))))))
 
 # 830 "Vuna/Ir/Codec.vuna"
-let v_decEntry5 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (show : Vuna_dIr_dModel.t_Ir) (main : string) (isAction : bool) (runMain : string B_dData_dMaybe.t_Maybe) (handlers : string B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (rowTags : string B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrEntry_irEntryShow = show; Vuna_dIr_dModel.f_IrEntry_irEntryMain = main; Vuna_dIr_dModel.f_IrEntry_irEntryIsAction = isAction; Vuna_dIr_dModel.f_IrEntry_irEntryRunMain = runMain; Vuna_dIr_dModel.f_IrEntry_irEntryHandlers = handlers; Vuna_dIr_dModel.f_IrEntry_irEntryRowTags = rowTags }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decEntry5 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (show : Vuna_dIr_dModel.t_Ir) (main : string) (isAction : bool) (runMain : string B_dData_dMaybe.t_Maybe) (handlers : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (rowTags : string Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrEntry_irEntryShow = show; Vuna_dIr_dModel.f_IrEntry_irEntryMain = main; Vuna_dIr_dModel.f_IrEntry_irEntryIsAction = isAction; Vuna_dIr_dModel.f_IrEntry_irEntryRunMain = runMain; Vuna_dIr_dModel.f_IrEntry_irEntryHandlers = handlers; Vuna_dIr_dModel.f_IrEntry_irEntryRowTags = rowTags }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 824 "Vuna/Ir/Codec.vuna"
-let v_decEntry4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (show : Vuna_dIr_dModel.t_Ir) (main : string) (isAction : bool) (runMain : string B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (handlers : string B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((((v_decEntry5 fuel) c1) show) main) isAction) runMain) handlers))))
+let v_decEntry4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (show : Vuna_dIr_dModel.t_Ir) (main : string) (isAction : bool) (runMain : string B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (handlers : string Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((((v_decEntry5 fuel) c1) show) main) isAction) runMain) handlers))))
 
 # 818 "Vuna/Ir/Codec.vuna"
 let v_decEntry3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (show : Vuna_dIr_dModel.t_Ir) (main : string) (isAction : bool) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe Base_dEncoding.v_decStr) fuel) c)) (fun (runMain : string B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> ((((((v_decEntry4 fuel) c1) show) main) isAction) runMain))))
@@ -485,7 +485,7 @@ let v_decEntry1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (show : Vuna_dIr_
 let v_decEntry = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decIr fuel) c)) (fun (show : Vuna_dIr_dModel.t_Ir) (c1 : Base_dEncoding.t_Cur) -> (((v_decEntry1 fuel) c1) show))))
 
 # 839 "Vuna/Ir/Codec.vuna"
-let v_encListFam = (fun (mc0 : Vuna_dIr_dModel.t_IrListFam) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+let v_encListFam = (fun (mc0 : Vuna_dIr_dModel.t_IrListFam) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | { Vuna_dIr_dModel.f_IrListFam_irListFamily = dtb__105; Vuna_dIr_dModel.f_IrListFam_irListNil = dtb__106; Vuna_dIr_dModel.f_IrListFam_irListCons = dtb__107 } -> ((Base_dEncoding.v_encStr dtb__105) ((Base_dEncoding.v_encStr dtb__106) ((Base_dEncoding.v_encStr dtb__107) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
@@ -503,76 +503,76 @@ let v_decListFam = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncod
 let v_decNamedInt = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decList (fun (f : int) (c2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) Base_dEncoding.v_decInt)) f) c2)) (fun (p : (string, (string, int) B_dData_dTuple.t_Tuple2) B_dData_dTuple.t_Tuple2) (c3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple3_t3_u0 = (B_dData_dTuple_dOps.v_firstOf p); B_dData_dTuple.f_Tuple3_t3_u1 = (B_dData_dTuple_dOps.v_firstOf (B_dData_dTuple_dOps.v_secondOf p)); B_dData_dTuple.f_Tuple3_t3_u2 = (B_dData_dTuple_dOps.v_secondOf (B_dData_dTuple_dOps.v_secondOf p)) }; B_dData_dTuple.f_Tuple2_t2_u1 = c3 })))))) fuel) c))
 
 # 861 "Vuna/Ir/Codec.vuna"
-let v_decCtorShapes = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decList (fun (f : int) (c2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) v_decBools)) f) c2)) (fun (p : (string, (string, bool B_dData_dList.t_List) B_dData_dTuple.t_Tuple2) B_dData_dTuple.t_Tuple2) (c3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple3_t3_u0 = (B_dData_dTuple_dOps.v_firstOf p); B_dData_dTuple.f_Tuple3_t3_u1 = (B_dData_dTuple_dOps.v_firstOf (B_dData_dTuple_dOps.v_secondOf p)); B_dData_dTuple.f_Tuple3_t3_u2 = (B_dData_dTuple_dOps.v_secondOf (B_dData_dTuple_dOps.v_secondOf p)) }; B_dData_dTuple.f_Tuple2_t2_u1 = c3 })))))) fuel) c))
+let v_decCtorShapes = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Base_dEncoding.v_decList (fun (f : int) (c2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) v_decBools)) f) c2)) (fun (p : (string, (string, bool Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2) B_dData_dTuple.t_Tuple2) (c3 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple3_t3_u0 = (B_dData_dTuple_dOps.v_firstOf p); B_dData_dTuple.f_Tuple3_t3_u1 = (B_dData_dTuple_dOps.v_firstOf (B_dData_dTuple_dOps.v_secondOf p)); B_dData_dTuple.f_Tuple3_t3_u2 = (B_dData_dTuple_dOps.v_secondOf (B_dData_dTuple_dOps.v_secondOf p)) }; B_dData_dTuple.f_Tuple2_t2_u1 = c3 })))))) fuel) c))
 
 # 869 "Vuna/Ir/Codec.vuna"
-let v_encNamedInt = (fun (mc0 : (string, string, int) B_dData_dTuple.t_Tuple3) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+let v_encNamedInt = (fun (mc0 : (string, string, int) B_dData_dTuple.t_Tuple3) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__108; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__109; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__110 } -> ((((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) ((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) Base_dEncoding.v_encInt)) { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__108; B_dData_dTuple.f_Tuple2_t2_u1 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__109; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__110 } }) mc1)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 872 "Vuna/Ir/Codec.vuna"
-let v_encCtorShape = (fun (mc0 : (string, string, bool B_dData_dList.t_List) B_dData_dTuple.t_Tuple3) (mc1 : string B_dData_dList.t_List) -> (match mc0 with
+let v_encCtorShape = (fun (mc0 : (string, string, bool Vuna_dCore.t_List) B_dData_dTuple.t_Tuple3) (mc1 : string Vuna_dCore.t_List) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__111; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__112; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__113 } -> ((((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) ((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) v_encBools)) { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__111; B_dData_dTuple.f_Tuple2_t2_u1 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__112; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__113 } }) mc1)
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 876 "Vuna/Ir/Codec.vuna"
-let v_encShared = (fun (s : Vuna_dIr_dModel.t_IrShared) (acc : string B_dData_dList.t_List) -> (((Base_dEncoding.v_encList ((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) (Base_dEncoding.v_encList ((Base_dEncoding.v_encPair Base_dEncoding.v_encInt) Base_dEncoding.v_encStr)))) (s).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) (((Base_dEncoding.v_encMaybe v_encListFam) (s).Vuna_dIr_dModel.f_IrShared_irSharedListFam) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesFloat) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesTrace) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesObs) (((Base_dEncoding.v_encList v_encNamedInt) (s).Vuna_dIr_dModel.f_IrShared_irSharedDefLocs) (((Base_dEncoding.v_encList v_encCtorShape) (s).Vuna_dIr_dModel.f_IrShared_irSharedCtorShapes) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesHost) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesEff) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedVecFlat) acc)))))))))))
+let v_encShared = (fun (s : Vuna_dIr_dModel.t_IrShared) (acc : string Vuna_dCore.t_List) -> (((Base_dEncoding.v_encList ((Base_dEncoding.v_encPair Base_dEncoding.v_encStr) (Base_dEncoding.v_encList ((Base_dEncoding.v_encPair Base_dEncoding.v_encInt) Base_dEncoding.v_encStr)))) (s).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) (((Base_dEncoding.v_encMaybe v_encListFam) (s).Vuna_dIr_dModel.f_IrShared_irSharedListFam) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesFloat) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesTrace) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesObs) (((Base_dEncoding.v_encList v_encNamedInt) (s).Vuna_dIr_dModel.f_IrShared_irSharedDefLocs) (((Base_dEncoding.v_encList v_encCtorShape) (s).Vuna_dIr_dModel.f_IrShared_irSharedCtorShapes) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesHost) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedUsesEff) ((Base_dEncoding.v_encBool (s).Vuna_dIr_dModel.f_IrShared_irSharedVecFlat) acc)))))))))))
 
 # 934 "Vuna/Ir/Codec.vuna"
-let v_decShared9 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (ctorShapes : (string, string, bool B_dData_dList.t_List) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (usesHost : bool) (usesEff : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (vecFlat : bool) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrShared_irSharedRecordFields = recFields; Vuna_dIr_dModel.f_IrShared_irSharedListFam = listFam; Vuna_dIr_dModel.f_IrShared_irSharedUsesFloat = usesFloat; Vuna_dIr_dModel.f_IrShared_irSharedUsesTrace = usesTrace; Vuna_dIr_dModel.f_IrShared_irSharedUsesObs = usesObs; Vuna_dIr_dModel.f_IrShared_irSharedDefLocs = defLocs; Vuna_dIr_dModel.f_IrShared_irSharedCtorShapes = ctorShapes; Vuna_dIr_dModel.f_IrShared_irSharedUsesHost = usesHost; Vuna_dIr_dModel.f_IrShared_irSharedUsesEff = usesEff; Vuna_dIr_dModel.f_IrShared_irSharedVecFlat = vecFlat }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decShared9 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) (ctorShapes : (string, string, bool Vuna_dCore.t_List) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) (usesHost : bool) (usesEff : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (vecFlat : bool) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrShared_irSharedRecordFields = recFields; Vuna_dIr_dModel.f_IrShared_irSharedListFam = listFam; Vuna_dIr_dModel.f_IrShared_irSharedUsesFloat = usesFloat; Vuna_dIr_dModel.f_IrShared_irSharedUsesTrace = usesTrace; Vuna_dIr_dModel.f_IrShared_irSharedUsesObs = usesObs; Vuna_dIr_dModel.f_IrShared_irSharedDefLocs = defLocs; Vuna_dIr_dModel.f_IrShared_irSharedCtorShapes = ctorShapes; Vuna_dIr_dModel.f_IrShared_irSharedUsesHost = usesHost; Vuna_dIr_dModel.f_IrShared_irSharedUsesEff = usesEff; Vuna_dIr_dModel.f_IrShared_irSharedVecFlat = vecFlat }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 927 "Vuna/Ir/Codec.vuna"
-let v_decShared8 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (ctorShapes : (string, string, bool B_dData_dList.t_List) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (usesHost : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesEff : bool) (c1 : Base_dEncoding.t_Cur) -> (((((((((((v_decShared9 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs) ctorShapes) usesHost) usesEff))))
+let v_decShared8 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) (ctorShapes : (string, string, bool Vuna_dCore.t_List) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) (usesHost : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesEff : bool) (c1 : Base_dEncoding.t_Cur) -> (((((((((((v_decShared9 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs) ctorShapes) usesHost) usesEff))))
 
 # 921 "Vuna/Ir/Codec.vuna"
-let v_decShared7 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (ctorShapes : (string, string, bool B_dData_dList.t_List) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesHost : bool) (c1 : Base_dEncoding.t_Cur) -> ((((((((((v_decShared8 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs) ctorShapes) usesHost))))
+let v_decShared7 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) (ctorShapes : (string, string, bool Vuna_dCore.t_List) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesHost : bool) (c1 : Base_dEncoding.t_Cur) -> ((((((((((v_decShared8 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs) ctorShapes) usesHost))))
 
 # 915 "Vuna/Ir/Codec.vuna"
-let v_decShared6 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((v_decCtorShapes fuel) c)) (fun (ctorShapes : (string, string, bool B_dData_dList.t_List) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((((((v_decShared7 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs) ctorShapes))))
+let v_decShared6 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((v_decCtorShapes fuel) c)) (fun (ctorShapes : (string, string, bool Vuna_dCore.t_List) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((((((((v_decShared7 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs) ctorShapes))))
 
 # 909 "Vuna/Ir/Codec.vuna"
-let v_decShared5 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) -> ((Base_dEncoding.v_thenPair ((v_decNamedInt fuel) c)) (fun (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((((((v_decShared6 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs))))
+let v_decShared5 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) (usesObs : bool) -> ((Base_dEncoding.v_thenPair ((v_decNamedInt fuel) c)) (fun (defLocs : (string, string, int) B_dData_dTuple.t_Tuple3 Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((((((v_decShared6 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs) defLocs))))
 
 # 903 "Vuna/Ir/Codec.vuna"
-let v_decShared4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesObs : bool) (c1 : Base_dEncoding.t_Cur) -> (((((((v_decShared5 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs))))
+let v_decShared4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) (usesTrace : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesObs : bool) (c1 : Base_dEncoding.t_Cur) -> (((((((v_decShared5 fuel) c1) recFields) listFam) usesFloat) usesTrace) usesObs))))
 
 # 897 "Vuna/Ir/Codec.vuna"
-let v_decShared3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesTrace : bool) (c1 : Base_dEncoding.t_Cur) -> ((((((v_decShared4 fuel) c1) recFields) listFam) usesFloat) usesTrace))))
+let v_decShared3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (usesFloat : bool) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesTrace : bool) (c1 : Base_dEncoding.t_Cur) -> ((((((v_decShared4 fuel) c1) recFields) listFam) usesFloat) usesTrace))))
 
 # 893 "Vuna/Ir/Codec.vuna"
-let v_decShared2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesFloat : bool) (c1 : Base_dEncoding.t_Cur) -> (((((v_decShared3 fuel) c1) recFields) listFam) usesFloat))))
+let v_decShared2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (usesFloat : bool) (c1 : Base_dEncoding.t_Cur) -> (((((v_decShared3 fuel) c1) recFields) listFam) usesFloat))))
 
 # 889 "Vuna/Ir/Codec.vuna"
-let v_decShared1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe v_decListFam) fuel) c)) (fun (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> ((((v_decShared2 fuel) c1) recFields) listFam))))
+let v_decShared1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe v_decListFam) fuel) c)) (fun (listFam : Vuna_dIr_dModel.t_IrListFam B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> ((((v_decShared2 fuel) c1) recFields) listFam))))
 
 # 883 "Vuna/Ir/Codec.vuna"
-let v_decShared = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) (Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decInt) Base_dEncoding.v_decStr)))) fuel) c)) (fun (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) B_dData_dTuple.t_Tuple2 B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decShared1 fuel) c1) recFields))))
+let v_decShared = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decStr) (Base_dEncoding.v_decList ((Base_dEncoding.v_decPair Base_dEncoding.v_decInt) Base_dEncoding.v_decStr)))) fuel) c)) (fun (recFields : (string, (int, string) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) B_dData_dTuple.t_Tuple2 Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decShared1 fuel) c1) recFields))))
 
 # 943 "Vuna/Ir/Codec.vuna"
-let v_encUnit = (fun (fuel : int) (u : Vuna_dIr_dModel.t_IrUnit) (acc : string B_dData_dList.t_List) -> (if (fuel <= 0) then acc else (((Base_dEncoding.v_encList (v_encTyDecl (fuel - 1))) (u).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls) (((Base_dEncoding.v_encList (v_encGroup (fuel - 1))) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) ((Base_dEncoding.v_encBool (u).Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily) ((v_encStrs (u).Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs) (((Base_dEncoding.v_encMaybe (v_encEntry (fuel - 1))) (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry) acc)))))))
+let v_encUnit = (fun (fuel : int) (u : Vuna_dIr_dModel.t_IrUnit) (acc : string Vuna_dCore.t_List) -> (if (fuel <= 0) then acc else (((Base_dEncoding.v_encList (v_encTyDecl (fuel - 1))) (u).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls) (((Base_dEncoding.v_encList (v_encGroup (fuel - 1))) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) ((Base_dEncoding.v_encBool (u).Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily) ((v_encStrs (u).Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs) (((Base_dEncoding.v_encMaybe (v_encEntry (fuel - 1))) (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry) acc)))))))
 
 # 972 "Vuna/Ir/Codec.vuna"
-let v_decUnit4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (groups : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) (hasListFamily : bool) (typeRefs : string B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe v_decEntry) fuel) c)) (fun (entry : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls = tyDecls; Vuna_dIr_dModel.f_IrUnit_irUnitGroups = groups; Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily = hasListFamily; Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs = typeRefs; Vuna_dIr_dModel.f_IrUnit_irUnitEntry = entry }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
+let v_decUnit4 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl Vuna_dCore.t_List) (groups : Vuna_dIr_dModel.t_IrGroup Vuna_dCore.t_List) (hasListFamily : bool) (typeRefs : string Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decMaybe v_decEntry) fuel) c)) (fun (entry : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) (c1 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls = tyDecls; Vuna_dIr_dModel.f_IrUnit_irUnitGroups = groups; Vuna_dIr_dModel.f_IrUnit_irUnitHasListFamily = hasListFamily; Vuna_dIr_dModel.f_IrUnit_irUnitTypeRefs = typeRefs; Vuna_dIr_dModel.f_IrUnit_irUnitEntry = entry }; B_dData_dTuple.f_Tuple2_t2_u1 = c1 })))))
 
 # 966 "Vuna/Ir/Codec.vuna"
-let v_decUnit3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (groups : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) (hasListFamily : bool) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (typeRefs : string B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((((v_decUnit4 fuel) c1) tyDecls) groups) hasListFamily) typeRefs))))
+let v_decUnit3 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl Vuna_dCore.t_List) (groups : Vuna_dIr_dModel.t_IrGroup Vuna_dCore.t_List) (hasListFamily : bool) -> ((Base_dEncoding.v_thenPair ((v_decStrs fuel) c)) (fun (typeRefs : string Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((((v_decUnit4 fuel) c1) tyDecls) groups) hasListFamily) typeRefs))))
 
 # 960 "Vuna/Ir/Codec.vuna"
-let v_decUnit2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (groups : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (hasListFamily : bool) (c1 : Base_dEncoding.t_Cur) -> (((((v_decUnit3 fuel) c1) tyDecls) groups) hasListFamily))))
+let v_decUnit2 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl Vuna_dCore.t_List) (groups : Vuna_dIr_dModel.t_IrGroup Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decBool fuel) c)) (fun (hasListFamily : bool) (c1 : Base_dEncoding.t_Cur) -> (((((v_decUnit3 fuel) c1) tyDecls) groups) hasListFamily))))
 
 # 956 "Vuna/Ir/Codec.vuna"
-let v_decUnit1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decGroup) fuel) c)) (fun (groups : Vuna_dIr_dModel.t_IrGroup B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((v_decUnit2 fuel) c1) tyDecls) groups))))
+let v_decUnit1 = (fun (fuel : int) (c : Base_dEncoding.t_Cur) (tyDecls : Vuna_dIr_dModel.t_IrTyDecl Vuna_dCore.t_List) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decGroup) fuel) c)) (fun (groups : Vuna_dIr_dModel.t_IrGroup Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> ((((v_decUnit2 fuel) c1) tyDecls) groups))))
 
 # 953 "Vuna/Ir/Codec.vuna"
-let v_decUnit = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decTyDecl) fuel) c)) (fun (tyDecls : Vuna_dIr_dModel.t_IrTyDecl B_dData_dList.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decUnit1 fuel) c1) tyDecls))))
+let v_decUnit = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair (((Base_dEncoding.v_decList v_decTyDecl) fuel) c)) (fun (tyDecls : Vuna_dIr_dModel.t_IrTyDecl Vuna_dCore.t_List) (c1 : Base_dEncoding.t_Cur) -> (((v_decUnit1 fuel) c1) tyDecls))))
 
 # 979 "Vuna/Ir/Codec.vuna"
 let v_irEncoderFuel = 16777216
 
 # 983 "Vuna/Ir/Codec.vuna"
-let v_encodeProgram = (fun (p : Vuna_dIr_dModel.t_IrProgram) -> ((Base_dEncoding.v_encTop (fun (x : Vuna_dIr_dModel.t_IrProgram) (acc : string B_dData_dList.t_List) -> ((v_encShared (Vuna_dIr_dModel.v_irProgSharedOf x)) (((v_encUnit v_irEncoderFuel) (Vuna_dIr_dModel.v_irProgUnitOf x)) acc)))) p))
+let v_encodeProgram = (fun (p : Vuna_dIr_dModel.t_IrProgram) -> ((Base_dEncoding.v_encTop (fun (x : Vuna_dIr_dModel.t_IrProgram) (acc : string Vuna_dCore.t_List) -> ((v_encShared (Vuna_dIr_dModel.v_irProgSharedOf x)) (((v_encUnit v_irEncoderFuel) (Vuna_dIr_dModel.v_irProgUnitOf x)) acc)))) p))
 
 # 988 "Vuna/Ir/Codec.vuna"
 let v_decodeProgram = (fun (fuel : int) (bytes : string) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (if ((String.length bytes) <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_thenPair ((v_decShared fuel) (Base_dEncoding.v_curOf bytes))) (fun (shared : Vuna_dIr_dModel.t_IrShared) (c1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((v_decUnit fuel) c1)) (fun (unit : Vuna_dIr_dModel.t_IrUnit) (c2 : Base_dEncoding.t_Cur) -> (if (Base_dEncoding.v_curAtEnd c2) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { Vuna_dIr_dModel.f_IrProgram_irProgShared = shared; Vuna_dIr_dModel.f_IrProgram_irProgUnit = unit }; B_dData_dTuple.f_Tuple2_t2_u1 = c2 })) else B_dData_dMaybe.C_Maybe_Nothing))))) in (match nd_uscrut2 with

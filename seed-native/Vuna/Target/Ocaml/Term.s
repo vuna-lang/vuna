@@ -5437,7 +5437,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows_lam426:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rsi
   mov qword ptr [rbp-24], rdx
-  mov rax, [rip + rt_caf_Ord_771918f7a616b309_String]
+  mov rax, [rip + rt_caf_Ord_e1b91898e9633cdf_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-40], rax
@@ -5448,7 +5448,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows_lam426:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Class_x46_Ord_x46__x60__x61_
+  jmp vuna_Vuna_x46_Core_x46__x60__x61_
   mov rsp, rbp
   pop rbp
   ret

@@ -1,11 +1,11 @@
 .intel_syntax noprefix
 .section .rodata
 .Llit_0:
-  .quad 20
-  .ascii "Base.Effect.Core.Eff"
+  .quad 13
+  .ascii "Vuna.Core.Eff"
 .Llit_1:
-  .quad 26
-  .ascii "Base.Effect.Core.Eff.MkEff"
+  .quad 19
+  .ascii "Vuna.Core.Eff.MkEff"
 .Llit_2:
   .quad 22
   .ascii "Base.Effect.Core.raise"

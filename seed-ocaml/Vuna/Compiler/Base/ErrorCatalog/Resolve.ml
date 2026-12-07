@@ -4,7 +4,7 @@ and t_RnCode = C_RnCode_RN_uDuplicateImport | C_RnCode_RN_uAmbiguousConstructorE
 and t_RnEntry = { f_RnEntry_rnEntryCode : string; f_RnEntry_rnEntryTemplate : string; f_RnEntry_rnEntryDesc : string }
 
 # 86 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Resolve_x36_46_x36_RnCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Resolve_x36_46_x36_RnCode = (Vuna_dCore.C_Show_Show ((fun sx -> (match sx with
   | C_RnCode_RN_uDuplicateImport -> "RN_DuplicateImport"
   | C_RnCode_RN_uAmbiguousConstructorExport -> "RN_AmbiguousConstructorExport"
   | C_RnCode_RN_uSelectorNotRecord -> "RN_SelectorNotRecord"
@@ -50,10 +50,10 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
 ))))
 
 # 86 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Resolve_x36_46_x36_RnCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateImport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorNotRecord, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousModule, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uBuiltinFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uCannotExportUnknownName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateModuleAlias, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidModuleAlias, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidTopLevelName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidTypeExpression, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uInvalidVariableName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleAliasConflict, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleNameMismatch, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uModuleNotImported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uTypeHasNoConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownClass, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownType, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownFixity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownVariable, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uUnknownMacro, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateMacroParam, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroParamShadow, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroCycle, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uDuplicateMacro, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroReservedName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uLogLevelUnknown, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uLogLevelNotLiteral, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousPrelude, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructor, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorInExport, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uTypeNotExported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uValueNotExported, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorConflict, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorShared, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uSelectorNameTaken, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uMacroArity, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousName, (B_dData_dList.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousMacro, B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Resolve_x36_46_x36_RnCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uDuplicateImport, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorExport, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uSelectorNotRecord, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousModule, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uDuplicateFixity, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uBuiltinFixity, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uCannotExportUnknownName, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uDuplicateExport, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uDuplicateModuleAlias, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uInvalidModuleAlias, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uInvalidTopLevelName, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uInvalidTypeExpression, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uInvalidVariableName, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uModuleAliasConflict, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uModuleNameMismatch, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uModuleNotImported, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uTypeHasNoConstructor, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uUnknownConstructor, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uUnknownClass, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uUnknownType, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uUnknownFixity, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uUnknownVariable, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uUnknownMacro, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uDuplicateMacroParam, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uMacroParamShadow, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uMacroCycle, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uDuplicateMacro, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uMacroReservedName, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uLogLevelUnknown, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uLogLevelNotLiteral, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousPrelude, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructor, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousConstructorInExport, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uTypeNotExported, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uValueNotExported, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uSelectorConflict, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uSelectorShared, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uSelectorNameTaken, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uMacroArity, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousName, (Vuna_dCore.C_List__x58__x58_ (C_RnCode_RN_uAmbiguousMacro, Vuna_dCore.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 # 134 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnCodeText = (fun (c : t_RnCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Resolve_x36_46_x36_RnCode) c))
+let v_rnCodeText = (fun (c : t_RnCode) -> ((Vuna_dCore.v_show v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Resolve_x36_46_x36_RnCode) c))
 
 # 138 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
 let v_rnCodeOf = (fun (mc0 : t_RnError) -> (match mc0 with
@@ -197,37 +197,37 @@ let v_rnDesc = (fun (mc0 : t_RnCode) -> (match mc0 with
 ))
 
 # 286 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnMsg = (fun (e : t_RnError) (args : string B_dData_dVec.t_Vec) -> (let c = (v_rnCodeOf e) in (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhResolve) Base_dDiagnostic.C_Category_CatNames) (v_rnCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_rnTemplate c)) args))))
+let v_rnMsg = (fun (e : t_RnError) (args : string Vuna_dCore.t_Vec) -> (let c = (v_rnCodeOf e) in (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhResolve) Base_dDiagnostic.C_Category_CatNames) (v_rnCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_rnTemplate c)) args))))
 
 # 293 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnErr = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_rnMsg e) args)))))
+let v_rnErr = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (args : string Vuna_dCore.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withLabel { Base_dDiagnostic.f_Label_labelSpan = (B_dData_dMaybe.C_Maybe_Just (sp)); Base_dDiagnostic.f_Label_labelText = ""; Base_dDiagnostic.f_Label_labelStyle = Base_dDiagnostic.C_LabelStyle_LabelPrimary; Base_dDiagnostic.f_Label_labelProvenance = B_dData_dMaybe.C_Maybe_Nothing }) ((v_rnMsg e) args)))))
 
 # 297 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnNoLoc = (fun (e : t_RnError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_rnMsg e) args))))
+let v_rnNoLoc = (fun (e : t_RnError) (args : string Vuna_dCore.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_rnMsg e) args))))
 
 # 301 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnAt0 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) -> (((v_rnErr sp) e) [||]))
+let v_rnAt0 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) -> (((v_rnErr sp) e) Vuna_dCore.C_Vec_Nil))
 
 # 305 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnAt1 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (a0 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_rnAt1 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (a0 : string) -> (((v_rnErr sp) e) (Vuna_dCore.C_Vec__x58__x58_ (a0, Vuna_dCore.C_Vec_Nil))))
 
 # 309 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnAt2 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (a0 : string) (a1 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
+let v_rnAt2 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (a0 : string) (a1 : string) -> (((v_rnErr sp) e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, Vuna_dCore.C_Vec_Nil))))))
 
 # 313 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnAt3 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (a0 : string) (a1 : string) (a2 : string) -> (((v_rnErr sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a2)) 0) a1)) 0) a0)))
+let v_rnAt3 = (fun (sp : Base_dLoc.t_Span) (e : t_RnError) (a0 : string) (a1 : string) (a2 : string) -> (((v_rnErr sp) e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, (Vuna_dCore.C_Vec__x58__x58_ (a2, Vuna_dCore.C_Vec_Nil))))))))
 
 # 317 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnNoLoc0 = (fun (e : t_RnError) -> ((v_rnNoLoc e) [||]))
+let v_rnNoLoc0 = (fun (e : t_RnError) -> ((v_rnNoLoc e) Vuna_dCore.C_Vec_Nil))
 
 # 321 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnNoLoc1 = (fun (e : t_RnError) (a0 : string) -> ((v_rnNoLoc e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_rnNoLoc1 = (fun (e : t_RnError) (a0 : string) -> ((v_rnNoLoc e) (Vuna_dCore.C_Vec__x58__x58_ (a0, Vuna_dCore.C_Vec_Nil))))
 
 # 325 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnNoLoc2 = (fun (e : t_RnError) (a0 : string) (a1 : string) -> ((v_rnNoLoc e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
+let v_rnNoLoc2 = (fun (e : t_RnError) (a0 : string) (a1 : string) -> ((v_rnNoLoc e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, Vuna_dCore.C_Vec_Nil))))))
 
 # 329 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
-let v_rnNoLoc3 = (fun (e : t_RnError) (a0 : string) (a1 : string) (a2 : string) -> ((v_rnNoLoc e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a2)) 0) a1)) 0) a0)))
+let v_rnNoLoc3 = (fun (e : t_RnError) (a0 : string) (a1 : string) (a2 : string) -> ((v_rnNoLoc e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, (Vuna_dCore.C_Vec__x58__x58_ (a2, Vuna_dCore.C_Vec_Nil))))))))
 
 # 338 "Vuna/Compiler/Base/ErrorCatalog/Resolve.vuna"
 let v_allRnCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Resolve_x36_46_x36_RnCode)

@@ -12,7 +12,7 @@ vuna_Base_x46_Effect_x46_Host_x46_runHost:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_runEff
+  jmp vuna_Vuna_x46_Core_x46_runEff
 .globl vuna_Base_x46_Effect_x46_Host_x46_hostSync
 vuna_Base_x46_Effect_x46_Host_x46_hostSync:
   push rbp

@@ -1899,7 +1899,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Coverage_x46_orderedCtors_lam179:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
   mov rsp, rbp
   pop rbp
   ret
@@ -4567,16 +4567,21 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Coverage_x46_improveDiag:
   mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-128], rdx
-  call rt_array_empty
-  mov qword ptr [rbp-136], rax
-  mov rax, 0
-  mov qword ptr [rbp-144], rax
   mov rax, [rbp-96]
+  mov qword ptr [rbp-136], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-144], rax
+  call rt_alloc32
   mov qword ptr [rbp-152], rax
-  mov rdi, [rbp-136]
-  mov rsi, [rbp-144]
   mov rdx, rax
-  call rt_array_insert_at
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-136]
+  mov rdx, [rbp-152]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-144]
+  mov rdx, [rbp-152]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-128]
   mov rsi, rax

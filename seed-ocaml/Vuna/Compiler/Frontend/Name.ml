@@ -48,7 +48,7 @@ let v_rnameBase = (fun (mc0 : t_RName) -> (match mc0 with
 ))
 
 # 72 "Vuna/Compiler/Frontend/Name.vuna"
-let v_firstPartyPackages = (B_dData_dList.C_List__x58__x58_ ("vuna-base", (B_dData_dList.C_List__x58__x58_ ("vuna-compiler-base", (B_dData_dList.C_List__x58__x58_ ("vuna-compiler", (B_dData_dList.C_List__x58__x58_ ("vuna-obs", B_dData_dList.C_List_Nil))))))))
+let v_firstPartyPackages = (Vuna_dCore.C_List__x58__x58_ ("vuna-base", (Vuna_dCore.C_List__x58__x58_ ("vuna-core", (Vuna_dCore.C_List__x58__x58_ ("vuna-compiler-base", (Vuna_dCore.C_List__x58__x58_ ("vuna-compiler", (Vuna_dCore.C_List__x58__x58_ ("vuna-obs", Vuna_dCore.C_List_Nil))))))))))
 
 # 66 "Vuna/Compiler/Frontend/Name.vuna"
 let v_isFirstPartyPackage = (fun (pkg : string) -> ((B_dData_dList.v_memName pkg) v_firstPartyPackages))
@@ -67,13 +67,13 @@ let v_isMemberConstraintExpr = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 w
 
 # 104 "Vuna/Compiler/Frontend/Name.vuna"
 let v_overrideParts = (fun (nExpr : Frontend_dAst.t_Expr) (rExpr : Frontend_dAst.t_Expr B_dData_dMaybe.t_Maybe) -> (let nPart = (match nExpr with
-  | Frontend_dAst.C_Expr_EVar (dtb__23, dtb__24) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__23; B_dData_dTuple.f_Tuple2_t2_u1 = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_strTypeName, dtb__24)) }, B_dData_dList.C_List_Nil))
-  | _ -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Expr_EVar (dtb__23, dtb__24) -> (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__23; B_dData_dTuple.f_Tuple2_t2_u1 = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_strTypeName, dtb__24)) }, Vuna_dCore.C_List_Nil))
+  | _ -> Vuna_dCore.C_List_Nil
 ) in (let rPart = (let nd_uscrut3 = rExpr in (match nd_uscrut3 with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic B_dData_dList.C_List_Nil)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Obj.magic Vuna_dCore.C_List_Nil)
   | B_dData_dMaybe.C_Maybe_Just (dtb__20) -> (match dtb__20 with
-  | Frontend_dAst.C_Expr_EVar (dtb__21, dtb__22) -> (B_dData_dList.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__21; B_dData_dTuple.f_Tuple2_t2_u1 = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_effRowFamilyName, dtb__22)) }, B_dData_dList.C_List_Nil))
-  | _ -> B_dData_dList.C_List_Nil
+  | Frontend_dAst.C_Expr_EVar (dtb__21, dtb__22) -> (Vuna_dCore.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__21; B_dData_dTuple.f_Tuple2_t2_u1 = (Frontend_dAst.C_Expr_EVar (Base_dIntrinsics.v_effRowFamilyName, dtb__22)) }, Vuna_dCore.C_List_Nil))
+  | _ -> Vuna_dCore.C_List_Nil
 )
   | _ -> failwith "DT: impossible branch"
 )) in ((B_dData_dList.v_append nPart) rPart))))
@@ -82,22 +82,22 @@ let v_overrideParts = (fun (nExpr : Frontend_dAst.t_Expr) (rExpr : Frontend_dAst
 let v_memberDomainOverridesOf = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | Frontend_dAst.C_Expr_EApp (dtb__25, dtb__26, dtb__27) -> (match dtb__25 with
   | Frontend_dAst.C_Expr_EVar (dtb__28, dtb__29) -> (if (v_isMemberConstraintExpr mc0) then (let nd_uscrut6 = dtb__26 in (match nd_uscrut6 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__30, dtb__31) -> (match dtb__31 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__32, dtb__33) -> (match dtb__33 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__34, dtb__35) -> (match dtb__35 with
-  | B_dData_dList.C_List_Nil -> ((v_overrideParts dtb__30) (B_dData_dMaybe.C_Maybe_Just (dtb__34)))
-  | _ -> B_dData_dList.C_List_Nil
+  | Vuna_dCore.C_List__x58__x58_ (dtb__30, dtb__31) -> (match dtb__31 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__32, dtb__33) -> (match dtb__33 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__34, dtb__35) -> (match dtb__35 with
+  | Vuna_dCore.C_List_Nil -> ((v_overrideParts dtb__30) (B_dData_dMaybe.C_Maybe_Just (dtb__34)))
+  | _ -> Vuna_dCore.C_List_Nil
 )
-  | B_dData_dList.C_List_Nil -> ((v_overrideParts dtb__30) B_dData_dMaybe.C_Maybe_Nothing)
+  | Vuna_dCore.C_List_Nil -> ((v_overrideParts dtb__30) B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> failwith "DT: impossible branch"
 )
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 )
-  | _ -> B_dData_dList.C_List_Nil
-)) else B_dData_dList.C_List_Nil)
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
+)) else Vuna_dCore.C_List_Nil)
+  | _ -> Vuna_dCore.C_List_Nil
 )
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 ))
 
 # 136 "Vuna/Compiler/Frontend/Name.vuna"
@@ -114,10 +114,10 @@ let rec v_lastDotAtStr = (fun (name : string) (i : int) (n : int) (found : int) 
 let v_splitGlobalKey = (fun (name : string) -> (let n = (String.length name) in (let at = ((((v_lastDotAtStr name) 0) n) (0 - 1)) in (if (at < 0) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (((dtp_substring 0) at) name); B_dData_dTuple.f_Tuple2_t2_u1 = (((dtp_substring (at + 1)) (n - (at + 1))) name) }))))))
 
 # 160 "Vuna/Compiler/Frontend/Name.vuna"
-let v_typeFormNameTypes = (B_dData_dList.C_List__x58__x58_ ("Type", (B_dData_dList.C_List__x58__x58_ ("->", B_dData_dList.C_List_Nil))))
+let v_typeFormNameTypes = (Vuna_dCore.C_List__x58__x58_ ("Type", (Vuna_dCore.C_List__x58__x58_ ("->", Vuna_dCore.C_List_Nil))))
 
 # 165 "Vuna/Compiler/Frontend/Name.vuna"
-let v_dtPreludeNames = ((B_dData_dList.v_append ((B_dData_dList.v_append v_typeFormNameTypes) (B_dData_dList.C_List__x58__x58_ ("_", B_dData_dList.C_List_Nil)))) Base_dIntrinsics.v_preludeIntrinsicNames)
+let v_dtPreludeNames = ((B_dData_dList.v_append ((B_dData_dList.v_append v_typeFormNameTypes) (Vuna_dCore.C_List__x58__x58_ ("_", Vuna_dCore.C_List_Nil)))) Base_dIntrinsics.v_preludeIntrinsicNames)
 
 # 169 "Vuna/Compiler/Frontend/Name.vuna"
 let v_isPreludeName = (fun (name : string) -> ((B_dData_dList.v_memName name) v_dtPreludeNames))
@@ -143,4 +143,4 @@ let v_classifyName = (fun (name : string) -> (let nd_uscrut1 = (Frontend_dReserv
 let v_isLowerName = (fun (name : string) -> (if ((String.length name) = 0) then false else (let c = (let b = name in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) in (if (c >= 97) then (c <= 122) else false))))
 
 # 185 "Vuna/Compiler/Frontend/Name.vuna"
-let v_isLowerVarName = (fun (name : string) -> (if (v_isLowerName name) then (B_dData_dBool.v_not (Base_dLoc.v_containsDot name)) else false))
+let v_isLowerVarName = (fun (name : string) -> (if (v_isLowerName name) then (Vuna_dCore.v_not (Base_dLoc.v_containsDot name)) else false))

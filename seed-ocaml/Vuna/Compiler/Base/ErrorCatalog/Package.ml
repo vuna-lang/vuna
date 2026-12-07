@@ -4,7 +4,7 @@ and t_PkgCode = C_PkgCode_PKG_uEmptyDependencyName | C_PkgCode_PKG_uEmptyMember 
 and t_PkgEntry = { f_PkgEntry_pkgEntryCode : string; f_PkgEntry_pkgEntryTemplate : string; f_PkgEntry_pkgEntryDesc : string }
 
 # 72 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode = (B_dClass_dShow.C_Show_Show ((fun sx -> (match sx with
+let v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode = (Vuna_dCore.C_Show_Show ((fun sx -> (match sx with
   | C_PkgCode_PKG_uEmptyDependencyName -> "PKG_EmptyDependencyName"
   | C_PkgCode_PKG_uEmptyMember -> "PKG_EmptyMember"
   | C_PkgCode_PKG_uEmptyPackageName -> "PKG_EmptyPackageName"
@@ -55,10 +55,10 @@ let v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x3
 ))))
 
 # 72 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyDependencyName, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyMember, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyPackageName, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uMissingPackageName, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyWorkspace, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uNotPackage, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uDependencyPathNotString, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uDuplicateDependency, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyDependencyPath, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedBool, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedString, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedInt, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidDiagFormat, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidDiagMaxErrors, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidDiagLang, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedStringArray, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uInvalid, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidExportModule, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidPackageName, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uMissingManifest, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uMissingBase, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uLibraryWithoutEntry, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uNoManifestUpward, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uTomlSyntax, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uDependencySourceMissing, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uGitRevRequired, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uHashMalformed, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uIdentityMalformed, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uMissingHash, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uSourceConflict, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uNotMaterialized, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uFetchFailed, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uIndexMalformed, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uUnexpectedTopLevelKey, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uUnknownSection, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uLayerInvalidName, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uLayerInvalidTarget, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uLayerKeyMustBeQuoted, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uLayerCycle, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uPackageSectionInWorkspaceRoot, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uUnknownKey, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uUnknownSourceKey, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uHashMismatch, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uIdentityMismatch, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uProvenanceMismatch, (B_dData_dList.C_List__x58__x58_ (C_PkgCode_PKG_uDuplicatePackageName, B_dData_dList.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyDependencyName, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyMember, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyPackageName, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uMissingPackageName, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyWorkspace, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uNotPackage, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uDependencyPathNotString, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uDuplicateDependency, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uEmptyDependencyPath, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedBool, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedString, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedInt, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidDiagFormat, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidDiagMaxErrors, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidDiagLang, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uExpectedStringArray, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uInvalid, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidExportModule, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uInvalidPackageName, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uMissingManifest, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uMissingBase, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uLibraryWithoutEntry, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uNoManifestUpward, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uTomlSyntax, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uDependencySourceMissing, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uGitRevRequired, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uHashMalformed, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uIdentityMalformed, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uMissingHash, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uSourceConflict, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uNotMaterialized, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uFetchFailed, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uIndexMalformed, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uUnexpectedTopLevelKey, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uUnknownSection, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uLayerInvalidName, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uLayerInvalidTarget, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uLayerKeyMustBeQuoted, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uLayerCycle, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uPackageSectionInWorkspaceRoot, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uUnknownKey, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uUnknownSourceKey, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uHashMismatch, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uIdentityMismatch, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uProvenanceMismatch, (Vuna_dCore.C_List__x58__x58_ (C_PkgCode_PKG_uDuplicatePackageName, Vuna_dCore.C_List_Nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 # 125 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgCodeText = (fun (c : t_PkgCode) -> ((B_dClass_dShow.v_show v_Show_u5d50346ebccee41e_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode) c))
+let v_pkgCodeText = (fun (c : t_PkgCode) -> ((Vuna_dCore.v_show v_Show_u80a6a2355a295350_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode) c))
 
 # 129 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
 let v_pkgCodeOf = (fun (mc0 : t_PkgError) -> (match mc0 with
@@ -217,7 +217,7 @@ let v_pkgDesc = (fun (mc0 : t_PkgCode) -> (match mc0 with
 ))
 
 # 298 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgMsg = (fun (e : t_PkgError) (args : string B_dData_dVec.t_Vec) -> (let c = (v_pkgCodeOf e) in (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhLoad) Base_dDiagnostic.C_Category_CatPackage) (v_pkgCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_pkgTemplate c)) args))))
+let v_pkgMsg = (fun (e : t_PkgError) (args : string Vuna_dCore.t_Vec) -> (let c = (v_pkgCodeOf e) in (((((Base_dDiagnostic.v_diagNoLoc Base_dDiagnostic.C_Severity_SevError) Base_dDiagnostic.C_Phase_PhLoad) Base_dDiagnostic.C_Category_CatPackage) (v_pkgCodeText c)) ((Base_dErrorCatalog_dCatalogSupport.v_diagBody (v_pkgTemplate c)) args))))
 
 # 305 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
 let v_pkgSpan = (fun (path : string) (line : int) -> (if (path = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ Base_dLoc.f_Span_spanFile = path; Base_dLoc.f_Span_spanStartLine = line; Base_dLoc.f_Span_spanStartCol = 1; Base_dLoc.f_Span_spanEndLine = line; Base_dLoc.f_Span_spanEndCol = 1; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }))))
@@ -230,37 +230,37 @@ let v_atSpan = (fun (mc0 : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (mc1 : Base_
 ))
 
 # 314 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgAt = (fun (path : string) (line : int) (e : t_PkgError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_atSpan ((v_pkgSpan path) line)) ((v_pkgMsg e) args)))))
+let v_pkgAt = (fun (path : string) (line : int) (e : t_PkgError) (args : string Vuna_dCore.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((v_atSpan ((v_pkgSpan path) line)) ((v_pkgMsg e) args)))))
 
 # 318 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgPath = (fun (path : string) (e : t_PkgError) (args : string B_dData_dVec.t_Vec) -> ((((v_pkgAt path) 1) e) args))
+let v_pkgPath = (fun (path : string) (e : t_PkgError) (args : string Vuna_dCore.t_Vec) -> ((((v_pkgAt path) 1) e) args))
 
 # 322 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgNoLoc = (fun (e : t_PkgError) (args : string B_dData_dVec.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withAbsent Base_dDiagnostic.C_NoSourceReason_NsPackageGraph) ((v_pkgMsg e) args)))))
+let v_pkgNoLoc = (fun (e : t_PkgError) (args : string Vuna_dCore.t_Vec) -> (Base_dDiagnostic.C_Check_ErrC (((Base_dDiagnostic.v_withAbsent Base_dDiagnostic.C_NoSourceReason_NsPackageGraph) ((v_pkgMsg e) args)))))
 
 # 326 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgNoLoc1 = (fun (e : t_PkgError) (a0 : string) -> ((v_pkgNoLoc e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_pkgNoLoc1 = (fun (e : t_PkgError) (a0 : string) -> ((v_pkgNoLoc e) (Vuna_dCore.C_Vec__x58__x58_ (a0, Vuna_dCore.C_Vec_Nil))))
 
 # 330 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgAt0 = (fun (path : string) (line : int) (e : t_PkgError) -> ((((v_pkgAt path) line) e) [||]))
+let v_pkgAt0 = (fun (path : string) (line : int) (e : t_PkgError) -> ((((v_pkgAt path) line) e) Vuna_dCore.C_Vec_Nil))
 
 # 334 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgAt1 = (fun (path : string) (line : int) (e : t_PkgError) (a0 : string) -> ((((v_pkgAt path) line) e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_pkgAt1 = (fun (path : string) (line : int) (e : t_PkgError) (a0 : string) -> ((((v_pkgAt path) line) e) (Vuna_dCore.C_Vec__x58__x58_ (a0, Vuna_dCore.C_Vec_Nil))))
 
 # 338 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgAt2 = (fun (path : string) (line : int) (e : t_PkgError) (a0 : string) (a1 : string) -> ((((v_pkgAt path) line) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
+let v_pkgAt2 = (fun (path : string) (line : int) (e : t_PkgError) (a0 : string) (a1 : string) -> ((((v_pkgAt path) line) e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, Vuna_dCore.C_Vec_Nil))))))
 
 # 342 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgPath0 = (fun (path : string) (e : t_PkgError) -> (((v_pkgPath path) e) [||]))
+let v_pkgPath0 = (fun (path : string) (e : t_PkgError) -> (((v_pkgPath path) e) Vuna_dCore.C_Vec_Nil))
 
 # 346 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgPath1 = (fun (path : string) (e : t_PkgError) (a0 : string) -> (((v_pkgPath path) e) (((dtp_arrayInsertAt [||]) 0) a0)))
+let v_pkgPath1 = (fun (path : string) (e : t_PkgError) (a0 : string) -> (((v_pkgPath path) e) (Vuna_dCore.C_Vec__x58__x58_ (a0, Vuna_dCore.C_Vec_Nil))))
 
 # 350 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgPath2 = (fun (path : string) (e : t_PkgError) (a0 : string) (a1 : string) -> (((v_pkgPath path) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0)))
+let v_pkgPath2 = (fun (path : string) (e : t_PkgError) (a0 : string) (a1 : string) -> (((v_pkgPath path) e) (Vuna_dCore.C_Vec__x58__x58_ (a0, (Vuna_dCore.C_Vec__x58__x58_ (a1, Vuna_dCore.C_Vec_Nil))))))
 
 # 354 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
-let v_pkgInvalid = (fun (msg : string) -> ((v_pkgNoLoc (C_PkgError_Invalid (msg))) (((dtp_arrayInsertAt [||]) 0) msg)))
+let v_pkgInvalid = (fun (msg : string) -> ((v_pkgNoLoc (C_PkgError_Invalid (msg))) (Vuna_dCore.C_Vec__x58__x58_ (msg, Vuna_dCore.C_Vec_Nil))))
 
 # 363 "Vuna/Compiler/Base/ErrorCatalog/Package.vuna"
 let v_allPkgCodes = (B_dClass_dEnumerate.v_allValues v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Compiler_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Package_x36_46_x36_PkgCode)

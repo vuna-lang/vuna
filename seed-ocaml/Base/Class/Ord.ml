@@ -1,93 +1,58 @@
 open Vuna_runtime
-type t_Ordering = C_Ordering_LT | C_Ordering_EQ | C_Ordering_GT
-and 'a0 t_Ord = C_Ord_Ord of (('a0) -> ('a0) -> bool) * (('a0) -> ('a0) -> bool) * (('a0) -> ('a0) -> bool) * (('a0) -> ('a0) -> bool)
+# 6 "Base/Class/Ord.vuna"
+let v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Bool = (Vuna_dCore.C_Ord_Ord ((fun (mc0 : bool) (mc1 : bool) -> (if mc0 then false else (if mc1 then true else false))), (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then mc1 else true)), (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then (if mc1 then false else true) else false)), (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then true else mc1))))
 
-# 26 "Base/Class/Ord.vuna"
-let v_Ord_u771918f7a616b309_uBase_x36_46_x36_Data_x36_46_x36_Bool_x36_46_x36_Bool = (C_Ord_Ord ((fun (mc0 : bool) (mc1 : bool) -> (if mc0 then false else (if mc1 then true else false))), (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then mc1 else true)), (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then (if mc1 then false else true) else false)), (fun (mc0 : bool) (mc1 : bool) -> (if mc0 then true else mc1))))
-
-# 45 "Base/Class/Ord.vuna"
-let rec v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering = (B_dClass_dEq.C_Eq_Eq ((fun (mc0 : t_Ordering) (mc1 : t_Ordering) -> (match mc0 with
-  | C_Ordering_GT -> (match mc1 with
-  | C_Ordering_GT -> true
+# 16 "Base/Class/Ord.vuna"
+let rec v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Ordering = (Vuna_dCore.C_Eq_Eq ((fun (mc0 : Vuna_dCore.t_Ordering) (mc1 : Vuna_dCore.t_Ordering) -> (match mc0 with
+  | Vuna_dCore.C_Ordering_GT -> (match mc1 with
+  | Vuna_dCore.C_Ordering_GT -> true
   | _ -> false
 )
-  | C_Ordering_EQ -> (match mc1 with
-  | C_Ordering_EQ -> true
+  | Vuna_dCore.C_Ordering_EQ -> (match mc1 with
+  | Vuna_dCore.C_Ordering_EQ -> true
   | _ -> false
 )
-  | C_Ordering_LT -> (match mc1 with
-  | C_Ordering_LT -> true
+  | Vuna_dCore.C_Ordering_LT -> (match mc1 with
+  | Vuna_dCore.C_Ordering_LT -> true
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
-)), (fun a b -> (if (((B_dClass_dEq.v__x61__x61_ v_Eq_u3a1097edcb32d251_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering) a) b) then false else true))))
-
-# 70 "Base/Class/Ord.vuna"
-let v_Show_u5d50346ebccee41e_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering = (B_dClass_dShow.C_Show_Show ((fun o -> (match o with
-  | C_Ordering_LT -> "LT"
-  | C_Ordering_EQ -> "EQ"
-  | C_Ordering_GT -> "GT"
-  | _ -> failwith "DT: impossible branch"
-))))
-
-# 93 "Base/Class/Ord.vuna"
-let v_Hashable_u6a959e8f52297980_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering = (B_dClass_dHashable.C_Hashable_Hashable ((fun o -> (match o with
-  | C_Ordering_LT -> 0
-  | C_Ordering_EQ -> 1
-  | C_Ordering_GT -> 2
-  | _ -> failwith "DT: impossible branch"
-))))
-
-# 17 "Base/Class/Ord.vuna"
-let v__x60_ = (fun _ud x0 x1 -> (match _ud with
-  | C_Ord_Ord (dtb__0, dtb__1, dtb__2, dtb__3) -> ((dtb__0 x0) x1)
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 19 "Base/Class/Ord.vuna"
-let v__x60__x61_ = (fun _ud x0 x1 -> (match _ud with
-  | C_Ord_Ord (dtb__4, dtb__5, dtb__6, dtb__7) -> ((dtb__5 x0) x1)
-  | _ -> failwith "DT: impossible branch"
-))
-
-# 52 "Base/Class/Ord.vuna"
-let rec v_Ord_u771918f7a616b309_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering = (C_Ord_Ord ((fun a b -> (match a with
-  | C_Ordering_LT -> (match b with
-  | C_Ordering_LT -> false
-  | C_Ordering_EQ -> true
-  | C_Ordering_GT -> true
-  | _ -> failwith "DT: impossible branch"
-)
-  | C_Ordering_EQ -> (match b with
-  | C_Ordering_LT -> false
-  | C_Ordering_EQ -> false
-  | C_Ordering_GT -> true
-  | _ -> failwith "DT: impossible branch"
-)
-  | C_Ordering_GT -> false
-  | _ -> failwith "DT: impossible branch"
-)), (fun a b -> (if (((v__x60_ v_Ord_u771918f7a616b309_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering) a) b) then true else (B_dData_dBool.v_not (((v__x60_ v_Ord_u771918f7a616b309_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering) b) a)))), (fun a b -> (((v__x60_ v_Ord_u771918f7a616b309_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering) b) a)), (fun a b -> (((v__x60__x61_ v_Ord_u771918f7a616b309_uBase_x36_46_x36_Class_x36_46_x36_Ord_x36_46_x36_Ordering) b) a))))
-
-# 21 "Base/Class/Ord.vuna"
-let v__x62_ = (fun _ud x0 x1 -> (match _ud with
-  | C_Ord_Ord (dtb__8, dtb__9, dtb__10, dtb__11) -> ((dtb__10 x0) x1)
-  | _ -> failwith "DT: impossible branch"
-))
+)), (fun a b -> (if (((Vuna_dCore.v__x61__x61_ v_Eq_u3c6ddbeb1f03c880_uVuna_x36_46_x36_Core_x36_46_x36_Ordering) a) b) then false else true))))
 
 # 23 "Base/Class/Ord.vuna"
-let v__x62__x61_ = (fun _ud x0 x1 -> (match _ud with
-  | C_Ord_Ord (dtb__12, dtb__13, dtb__14, dtb__15) -> ((dtb__15 x0) x1)
+let rec v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Ordering = (Vuna_dCore.C_Ord_Ord ((fun a b -> (match a with
+  | Vuna_dCore.C_Ordering_LT -> (match b with
+  | Vuna_dCore.C_Ordering_LT -> false
+  | Vuna_dCore.C_Ordering_EQ -> true
+  | Vuna_dCore.C_Ordering_GT -> true
   | _ -> failwith "DT: impossible branch"
-))
+)
+  | Vuna_dCore.C_Ordering_EQ -> (match b with
+  | Vuna_dCore.C_Ordering_LT -> false
+  | Vuna_dCore.C_Ordering_EQ -> false
+  | Vuna_dCore.C_Ordering_GT -> true
+  | _ -> failwith "DT: impossible branch"
+)
+  | Vuna_dCore.C_Ordering_GT -> false
+  | _ -> failwith "DT: impossible branch"
+)), (fun a b -> (if (((Vuna_dCore.v__x60_ v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Ordering) a) b) then true else (Vuna_dCore.v_not (((Vuna_dCore.v__x60_ v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Ordering) b) a)))), (fun a b -> (((Vuna_dCore.v__x60_ v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Ordering) b) a)), (fun a b -> (((Vuna_dCore.v__x60__x61_ v_Ord_ue1b91898e9633cdf_uVuna_x36_46_x36_Core_x36_46_x36_Ordering) b) a))))
 
-# 79 "Base/Class/Ord.vuna"
-let v_compare = (fun _uctx0 x y -> (if (((v__x60_ _uctx0) x) y) then C_Ordering_LT else (if (((v__x60_ _uctx0) y) x) then C_Ordering_GT else C_Ordering_EQ)))
+# 53 "Base/Class/Ord.vuna"
+let v_Hashable_u6a959e8f52297980_uVuna_x36_46_x36_Core_x36_46_x36_Ordering = (B_dClass_dHashable.C_Hashable_Hashable ((fun o -> (match o with
+  | Vuna_dCore.C_Ordering_LT -> 0
+  | Vuna_dCore.C_Ordering_EQ -> 1
+  | Vuna_dCore.C_Ordering_GT -> 2
+  | _ -> failwith "DT: impossible branch"
+))))
 
-# 83 "Base/Class/Ord.vuna"
-let v_min = (fun _uctx0 x y -> (if (((v__x60__x61_ _uctx0) x) y) then x else y))
+# 42 "Base/Class/Ord.vuna"
+let v_compare = (fun _uctx0 x y -> (if (((Vuna_dCore.v__x60_ _uctx0) x) y) then Vuna_dCore.C_Ordering_LT else (if (((Vuna_dCore.v__x60_ _uctx0) y) x) then Vuna_dCore.C_Ordering_GT else Vuna_dCore.C_Ordering_EQ)))
 
-# 87 "Base/Class/Ord.vuna"
-let v_max = (fun _uctx0 x y -> (if (((v__x60__x61_ _uctx0) x) y) then y else x))
+# 45 "Base/Class/Ord.vuna"
+let v_min = (fun _uctx0 x y -> (if (((Vuna_dCore.v__x60__x61_ _uctx0) x) y) then x else y))
 
-# 91 "Base/Class/Ord.vuna"
+# 48 "Base/Class/Ord.vuna"
+let v_max = (fun _uctx0 x y -> (if (((Vuna_dCore.v__x60__x61_ _uctx0) x) y) then y else x))
+
+# 51 "Base/Class/Ord.vuna"
 let v_clamp = (fun _uctx0 lo hi x -> (((v_max _uctx0) lo) (((v_min _uctx0) hi) x)))

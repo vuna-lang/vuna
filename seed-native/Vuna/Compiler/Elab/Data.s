@@ -2949,7 +2949,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHead_lam164:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_kindWellFormed
   mov qword ptr [rbp-120], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L165
   mov rdi, [rbp-32]
@@ -3232,7 +3232,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataHead:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Meta_x46_kindWellFormed
   mov qword ptr [rbp-368], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L171
   mov rdi, [rbp-272]
@@ -4026,7 +4026,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_recordFieldIndependent:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
 .globl vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_dtFieldsOfRecordGo_lam226
 vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_dtFieldsOfRecordGo_lam226:
   push rbp
@@ -4178,7 +4178,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_dtFieldsOfRecordGo:
   mov qword ptr [rbp-144], rax
   mov rdi, rax
   mov qword ptr [rbp-144], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   test rax, rax
   je .L224
   lea rax, [rip + .Llit_11]
@@ -5570,7 +5570,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_elabDataBodies:
   mov qword ptr [rbp-360], rax
   mov rdi, rax
   mov qword ptr [rbp-360], 0
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L255
   .L254:
   mov rax, 0
@@ -6420,7 +6420,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkViaDataDeclsGo:
   call vuna_Base_x46_Data_x46_List_x46_memName
   mov qword ptr [rbp-200], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L320
   .L319:
   mov rax, 0
@@ -6453,7 +6453,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkViaDataDeclsGo:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_dataIsNewtype
   mov qword ptr [rbp-232], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L324
   .L323:
   mov rax, 0
@@ -6490,7 +6490,7 @@ vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_checkViaDataDeclsGo:
   call vuna_Vuna_x46_Compiler_x46_Elab_x46_Data_x46_viaFieldOk
   mov qword ptr [rbp-264], rax
   mov rdi, rax
-  call vuna_Base_x46_Data_x46_Bool_x46_not
+  call vuna_Vuna_x46_Core_x46_not
   jmp .L328
   .L327:
   mov rax, 0

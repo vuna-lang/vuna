@@ -1,5 +1,5 @@
 open Vuna_runtime
-type t_Reserved = C_Reserved_RsListNil | C_Reserved_RsListCons | C_Reserved_RsTuple of (Base_dTupleArity.t_TupleArity) | C_Reserved_RsTupleUnit | C_Reserved_RsAscribe | C_Reserved_RsLocalSig | C_Reserved_RsPerform | C_Reserved_RsHandle | C_Reserved_RsHandleNoRet | C_Reserved_RsRowAt | C_Reserved_RsAppAt | C_Reserved_RsInstArg | C_Reserved_RsOverCtor of (string) * (string B_dData_dList.t_List) | C_Reserved_RsOverValue of (string) * (string B_dData_dList.t_List) | C_Reserved_RsMacro of (string) | C_Reserved_RsMacroRef of (string) | C_Reserved_RsDoBind of (string) | C_Reserved_RsDoIgnore of (string) | C_Reserved_RsFieldSel of (string) * (string)
+type t_Reserved = C_Reserved_RsListNil | C_Reserved_RsListCons | C_Reserved_RsTuple of (Base_dTupleArity.t_TupleArity) | C_Reserved_RsTupleUnit | C_Reserved_RsAscribe | C_Reserved_RsLocalSig | C_Reserved_RsPerform | C_Reserved_RsHandle | C_Reserved_RsHandleNoRet | C_Reserved_RsRowAt | C_Reserved_RsAppAt | C_Reserved_RsInstArg | C_Reserved_RsOverCtor of (string) * (string Vuna_dCore.t_List) | C_Reserved_RsOverValue of (string) * (string Vuna_dCore.t_List) | C_Reserved_RsMacro of (string) | C_Reserved_RsMacroRef of (string) | C_Reserved_RsDoBind of (string) | C_Reserved_RsDoIgnore of (string) | C_Reserved_RsFieldSel of (string) * (string)
 
 # 22 "Vuna/Compiler/Frontend/Reserved.vuna"
 let v_holeNamed = (fun (name : string) -> (if ((String.length name) >= 2) then ((let b = name in let k = 0 in if k < 0 || k >= String.length b then -1 else Char.code (String.unsafe_get b k)) = 63) else false))
@@ -101,9 +101,9 @@ let v_isParserSurface = (fun (mc0 : t_Reserved) -> (match mc0 with
 ))
 
 # 268 "Vuna/Compiler/Frontend/Reserved.vuna"
-let[@tail_mod_cons] rec v_dropEmpty = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__11, dtb__12) -> (if (dtb__11 = "") then (v_dropEmpty dtb__12) else (B_dData_dList.C_List__x58__x58_ (dtb__11, (v_dropEmpty dtb__12))))
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
+let[@tail_mod_cons] rec v_dropEmpty = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__11, dtb__12) -> (if (dtb__11 = "") then (v_dropEmpty dtb__12) else (Vuna_dCore.C_List__x58__x58_ (dtb__11, (v_dropEmpty dtb__12))))
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -117,20 +117,20 @@ let v_isMacroRefName = (fun (name : string) -> ((B_dData_dString.v_startsWith v_
 let v_isFieldSelText = (fun (name : string) -> ((B_dData_dString.v_startsWith v_rsFieldSelPrefix) name))
 
 # 356 "Vuna/Compiler/Frontend/Reserved.vuna"
-let rec v_dropNChars = (fun (n : int) (xs : int B_dData_dList.t_List) -> (if (n <= 0) then xs else (match xs with
-  | B_dData_dList.C_List_Nil -> B_dData_dList.C_List_Nil
-  | B_dData_dList.C_List__x58__x58_ (dtb__13, dtb__14) -> ((v_dropNChars (n - 1)) dtb__14)
+let rec v_dropNChars = (fun (n : int) (xs : int Vuna_dCore.t_List) -> (if (n <= 0) then xs else (match xs with
+  | Vuna_dCore.C_List_Nil -> Vuna_dCore.C_List_Nil
+  | Vuna_dCore.C_List__x58__x58_ (dtb__13, dtb__14) -> ((v_dropNChars (n - 1)) dtb__14)
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 351 "Vuna/Compiler/Frontend/Reserved.vuna"
-let v_dropNamePrefix = (fun (p : string) (name : string) -> (if ((B_dData_dString.v_startsWith p) name) then (B_dData_dList.dtp_pack ((v_dropNChars (String.length p)) (B_dData_dList.dtp_unpack name))) else name))
+let v_dropNamePrefix = (fun (p : string) (name : string) -> (if ((B_dData_dString.v_startsWith p) name) then (Vuna_dCore.dtp_pack ((v_dropNChars (String.length p)) (Vuna_dCore.dtp_unpack name))) else name))
 
 # 228 "Vuna/Compiler/Frontend/Reserved.vuna"
 let v_fieldSelParts = (fun (name : string) -> (let nd_uscrut1 = ((Base_dLoc.v_splitOnChar 64) ((v_dropNamePrefix v_rsFieldSelPrefix) name)) in (match nd_uscrut1 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__15, dtb__16) -> (match dtb__16 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__17, dtb__18) -> (match dtb__18 with
-  | B_dData_dList.C_List_Nil -> (if (if (dtb__15 = "") then true else (dtb__17 = "")) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((C_Reserved_RsFieldSel (dtb__15, dtb__17)))))
+  | Vuna_dCore.C_List__x58__x58_ (dtb__15, dtb__16) -> (match dtb__16 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__17, dtb__18) -> (match dtb__18 with
+  | Vuna_dCore.C_List_Nil -> (if (if (dtb__15 = "") then true else (dtb__17 = "")) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ((C_Reserved_RsFieldSel (dtb__15, dtb__17)))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
@@ -140,8 +140,8 @@ let v_fieldSelParts = (fun (name : string) -> (let nd_uscrut1 = ((Base_dLoc.v_sp
 
 # 236 "Vuna/Compiler/Frontend/Reserved.vuna"
 let v_overParts = (fun (prefix : string) (name : string) -> (match ((Base_dLoc.v_splitOnChar 64) ((v_dropNamePrefix prefix) name)) with
-  | B_dData_dList.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dList.C_List__x58__x58_ (dtb__19, dtb__20) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__19; B_dData_dTuple.f_Tuple2_t2_u1 = (v_dropEmpty dtb__20) }))
+  | Vuna_dCore.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
+  | Vuna_dCore.C_List__x58__x58_ (dtb__19, dtb__20) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__19; B_dData_dTuple.f_Tuple2_t2_u1 = (v_dropEmpty dtb__20) }))
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -200,9 +200,9 @@ let v_overCtorShort = (fun (name : string) -> (let nd_uscrut1 = (v_classify name
 let v_overCtorTargets = (fun (name : string) -> (let nd_uscrut1 = (v_classify name) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__36) -> (match dtb__36 with
   | C_Reserved_RsOverCtor (dtb__37, dtb__38) -> dtb__38
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 )
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 )))
 
 # 322 "Vuna/Compiler/Frontend/Reserved.vuna"
@@ -227,9 +227,9 @@ let v_overValueShort = (fun (name : string) -> (let nd_uscrut1 = (v_classify nam
 let v_overValueTargets = (fun (name : string) -> (let nd_uscrut1 = (v_classify name) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__45) -> (match dtb__45 with
   | C_Reserved_RsOverValue (dtb__46, dtb__47) -> dtb__47
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 )
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 )))
 
 # 343 "Vuna/Compiler/Frontend/Reserved.vuna"
@@ -243,12 +243,12 @@ let v_doSyntaxCanonical = (fun (name : string) -> (let nd_uscrut1 = (v_classify 
 )))
 
 # 366 "Vuna/Compiler/Frontend/Reserved.vuna"
-let rec v_joinWithAt = (fun (mc0 : string B_dData_dList.t_List) -> (match mc0 with
-  | B_dData_dList.C_List__x58__x58_ (dtb__51, dtb__52) -> (match dtb__52 with
-  | B_dData_dList.C_List_Nil -> dtb__51
+let rec v_joinWithAt = (fun (mc0 : string Vuna_dCore.t_List) -> (match mc0 with
+  | Vuna_dCore.C_List__x58__x58_ (dtb__51, dtb__52) -> (match dtb__52 with
+  | Vuna_dCore.C_List_Nil -> dtb__51
   | _ -> (String.concat "" [dtb__51; "@"; (v_joinWithAt dtb__52)])
 )
-  | B_dData_dList.C_List_Nil -> ""
+  | Vuna_dCore.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 

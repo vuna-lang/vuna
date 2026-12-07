@@ -418,7 +418,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam32:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rsi
   mov qword ptr [rbp-24], rdx
-  mov rax, [rip + rt_caf_Ord_771918f7a616b309_String]
+  mov rax, [rip + rt_caf_Ord_e1b91898e9633cdf_Vuna_x36_46_x36_Core_x36_46_x36_String]
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-40], rax
@@ -429,7 +429,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam32:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Class_x46_Ord_x46__x60__x61_
+  jmp vuna_Vuna_x46_Core_x46__x60__x61_
   mov rsp, rbp
   pop rbp
   ret
@@ -447,7 +447,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_sortEntries_lam33:
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Bool_x46_not
+  jmp vuna_Vuna_x46_Core_x46_not
   mov rsp, rbp
   pop rbp
   ret
@@ -512,7 +512,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange:
   push rbp
@@ -565,7 +565,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadFileRange:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile:
   push rbp
@@ -608,7 +608,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFile:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic
 vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic:
   push rbp
@@ -651,7 +651,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir:
   push rbp
@@ -689,7 +689,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsReadDir:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory
 vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory:
   push rbp
@@ -727,7 +727,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir
 vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir:
   push rbp
@@ -765,7 +765,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile:
   push rbp
@@ -803,7 +803,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveFile:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists:
   push rbp
@@ -841,7 +841,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileExists:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime:
   push rbp
@@ -879,7 +879,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileMtime:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize
 vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize:
   push rbp
@@ -917,7 +917,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFileSize:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree
 vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree:
   push rbp
@@ -955,7 +955,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsRemoveTree:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam46
 vuna_Base_x46_Effect_x46_Fs_x46_fsHostStatus_lam46:
   push rbp
@@ -1029,7 +1029,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_fsFailAt:
   mov r8, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Effect_x46_Core_x46_sendCoreId
+  jmp vuna_Vuna_x46_Core_x46_sendCoreId
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam53
 vuna_Base_x46_Effect_x46_Fs_x46_fsOpHIOHost_lam53:
   push rbp
@@ -11800,7 +11800,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-72]
-  call vuna_Base_x46_Effect_x46_Core_x46_handleCoreAtId
+  call vuna_Vuna_x46_Core_x46_handleCoreAtId
   add rsp, 16
   mov rsp, rbp
   pop rbp
@@ -11946,7 +11946,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsError:
   mov rcx, [rbp-56]
   mov r8, [rbp-64]
   mov r9, [rbp-72]
-  call vuna_Base_x46_Effect_x46_Core_x46_handleCoreAtId
+  call vuna_Vuna_x46_Core_x46_handleCoreAtId
   add rsp, 16
   mov rsp, rbp
   pop rbp

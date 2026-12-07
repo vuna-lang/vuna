@@ -72,11 +72,11 @@ let v_opacityOf = (fun (n : Frontend_dCst.t_CstNode) -> (let nd_uscrut1 = (Front
 # 81 "Vuna/Compiler/Frontend/AstView.vuna"
 let v_reexportsOf = (fun (n : Frontend_dCst.t_CstNode) -> (let nd_uscrut1 = (Frontend_dCst.v_nodeSem n) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__24) -> (match dtb__24 with
-  | Frontend_dCst.C_CstSem_SemExportNamespace (dtb__25) -> (B_dData_dList.C_List__x58__x58_ (dtb__25, B_dData_dList.C_List_Nil))
+  | Frontend_dCst.C_CstSem_SemExportNamespace (dtb__25) -> (Vuna_dCore.C_List__x58__x58_ (dtb__25, Vuna_dCore.C_List_Nil))
   | Frontend_dCst.C_CstSem_SemReexportImport (dtb__26, dtb__27) -> dtb__27
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 )
-  | _ -> B_dData_dList.C_List_Nil
+  | _ -> Vuna_dCore.C_List_Nil
 )))
 
 # 24 "Vuna/Compiler/Frontend/AstView.vuna"
