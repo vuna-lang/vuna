@@ -182,11 +182,20 @@ CC_VERSION=$("$CC_BIN" --version 2>/dev/null | head -n 1 || printf 'unknown')
 WASM_TOOLS_VERSION=$(wasm-tools --version 2>/dev/null || printf 'unknown')
 WASM_OPT_VERSION=$("$WASM_OPT_BIN" --version 2>/dev/null | head -n 1 || printf 'unknown')
 VUNA_VERSION=$("$VUNA_BIN" --version 2>/dev/null || printf 'unknown')
+VUNA_PATH=$(command -v "$VUNA_BIN" 2>/dev/null || printf '%s' "$VUNA_BIN")
+VUNA_SHA256=$(sha256sum "$VUNA_PATH" 2>/dev/null | cut -d' ' -f1 || printf 'unknown')
+[ -n "$VUNA_SHA256" ] || VUNA_SHA256=unknown
 GIT_HEAD=unknown
 GIT_DIRTY=false
 if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
   GIT_HEAD=$(git rev-parse HEAD 2>/dev/null || printf 'unknown')
-  if [ -n "$(git status --porcelain 2>/dev/null || true)" ]; then GIT_DIRTY=true; fi
+  GIT_STATUS=$(git status --porcelain 2>/dev/null || true)
+  # 基线文件本身是本次输出，不计入 dirty（否则重标每次都记 git_dirty=true）。
+  if [ -n "$JSON_OUT" ] && [ "$JSON_OUT" != "-" ]; then
+    REL=$(realpath -m --relative-to="$PWD" "$JSON_OUT" 2>/dev/null || printf '%s' "$JSON_OUT")
+    GIT_STATUS=$(printf '%s\n' "$GIT_STATUS" | grep -v -F -- "$REL" || true)
+  fi
+  [ -n "$GIT_STATUS" ] && GIT_DIRTY=true
 fi
 
 json_escape() {
@@ -497,6 +506,7 @@ emit_json() {
   printf '    "git_head": "%s",\n' "$GIT_HEAD"
   printf '    "git_dirty": %s,\n' "$GIT_DIRTY"
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
+  printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
   printf '    "ocamlopt": "%s",\n' "$(json_escape "$OCAMLOPT_VERSION")"
   printf '    "cc": "%s",\n' "$(json_escape "$CC_VERSION")"
   printf '    "wasm_tools": "%s",\n' "$(json_escape "$WASM_TOOLS_VERSION")"

@@ -2,10 +2,10 @@
 # vuna-compiler-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
 #
 # 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（vuna 产物 vs 手写 OCaml）；
-# 本脚本测**编译器/工具链自己的墙钟**（check / build --no-compile / map / fmt）。
+# 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile / map / fmt）。
 #
 # 口径：每项先 warmup 再跑 --runs 次取中位数；只有绝对 ms（跨机器不可比，**同一台机器**
-# 上做回归对比）。`--check` 与 `bench/baselines/compiler.txt` 比，超过 --threshold% 打 WARN、
+# 上做回归对比）。`--check` 与 `bench/baselines/compiler.json` 比，超过 --threshold% 打 WARN、
 # 超过 --fail-threshold%（默认 50%）直接 exit 1；`--save-baseline` 重写
 # 基线（复核读数后手动执行）。跨机器/跨输入规模的可比口径是 `checks/compiler-growth.sh`
 # 的增长率门槛。
@@ -27,7 +27,7 @@
 # 用法（仓库根目录）：
 #   sh bench/compiler.sh                    # 测量全部并打印表格
 #   sh bench/compiler.sh --runs 5 --check   # 与基线对比
-#   sh bench/compiler.sh --save-baseline    # 重写 bench/baselines/compiler.txt
+#   sh bench/compiler.sh --save-baseline    # 重写 bench/baselines/compiler.json
 #   sh bench/compiler.sh --alloc            # 额外打印冷 check . 的 GC 分配统计
 set -euo pipefail
 
@@ -41,10 +41,14 @@ SAVE=0
 JSON_OUT=""
 ONLY=""
 VUNA_BIN=${VUNA:-vuna}
+DEV_BIN=${VUNA_DEV:-vuna-dev}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-BASELINE="$ROOT/bench/baselines/compiler.txt"
+BASELINE="$ROOT/bench/baselines/compiler.json"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/vuna-cperf.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM
+# 冷/热必须绑在同一个包状态根上：默认放到本次 WORK，避免复用包内 `.vuna` 的热状态。
+export VUNA_PKG_STATE=${VUNA_PKG_STATE:-$WORK/store}
+export TMPDIR=$WORK
 
 usage() {
   cat <<'EOF'
@@ -57,9 +61,10 @@ options:
   --warmup N             计时前预热次数（默认 1）
   --only NAME            只跑一项（可重复）
   --compiler PATH        被测 vuna（默认 PATH 里的 vuna / $VUNA）
+  --dev PATH             被测 vuna-dev（map 基准用；默认 PATH 里的 vuna-dev / $VUNA_DEV）
   --json FILE            写出 JSON 报告
   --check                与基线对比，超过 --threshold% 打 WARN
-  --baseline FILE        基线路径（默认 bench/baselines/compiler.txt）
+  --baseline FILE        基线路径（默认 bench/baselines/compiler.json）
   --alloc                结束后跑一次冷 check . 并打印分配的 GC 统计（VN_PERF_STATS=1）
   --save-baseline        把本次中位数写回基线（--baseline / 默认路径）
   --threshold N          回退阈值，百分比（默认 20，超过打 WARN）
@@ -82,6 +87,8 @@ while [ $# -gt 0 ]; do
     --only=*) ONLY="$ONLY ${1#*=}"; shift ;;
     --compiler) VUNA_BIN=$2; shift 2 ;;
     --compiler=*) VUNA_BIN=${1#*=}; shift ;;
+    --dev) DEV_BIN=$2; shift 2 ;;
+    --dev=*) DEV_BIN=${1#*=}; shift ;;
     --json) [ $# -ge 2 ] || die "--json needs a value"; JSON_OUT=$2; shift 2 ;;
     --json=*) JSON_OUT=${1#*=}; shift ;;
     --check) CHECK=1; shift ;;
@@ -133,18 +140,18 @@ run_once() {
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     build-all)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" build --no-compile --out "$WORK/ball" >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/ball" . >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     build-compiler)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" build --no-compile --out "$WORK/build" packages/compiler >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/compiler >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     build-warm)
-      (cd "$ROOT" && "$VUNA_BIN" build --no-compile --out "$WORK/bwarm" packages/compiler >/dev/null 2>&1)
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" build --no-compile --out "$WORK/bwarm" packages/compiler >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler >/dev/null 2>&1)
+      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     map-cold)
       clear_store_cache
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" map >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      t0=$(date +%s%3N); (cd "$ROOT" && "$DEV_BIN" map >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     map-hot)
-      t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" map >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
+      t0=$(date +%s%3N); (cd "$ROOT" && "$DEV_BIN" map >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     fmt-check)
       t0=$(date +%s%3N); (cd "$ROOT" && "$VUNA_BIN" fmt --check >/dev/null 2>&1); rc=$?; t1=$(date +%s%3N) ;;
     *) die "unknown benchmark: $name" ;;
@@ -200,42 +207,95 @@ if [ "$ALLOC" -eq 1 ]; then
   ' "$alloc_log")
 fi
 
-if [ -n "$JSON_OUT" ]; then
-  {
-    printf '{"generated":"%s","runs":%d,"results":{' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RUNS"
-    first=1
-    for name in $NAMES; do
-      [ $first -eq 1 ] && first=0 || printf ','
-      printf '"%s":%s' "$name" "${MED[$name]}"
+json_escape() {
+  local s=$1
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}
+  printf '%s' "$s"
+}
+
+results_json() {
+  local first=1 name
+  printf '{'
+  for name in $NAMES; do
+    [ $first -eq 1 ] && first=0 || printf ','
+    printf '"%s":%s' "$name" "${MED[$name]}"
+  done
+  printf '}'
+}
+
+meta_json() {
+  local timestamp arch nproc loadavg git_head git_dirty compiler version sha status rel p
+  timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  arch=$(uname -m)
+  nproc=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
+  loadavg=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || printf 'unknown')
+  git_head=unknown
+  git_dirty=false
+  if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
+    git_head=$(git rev-parse HEAD 2>/dev/null || printf 'unknown')
+    status=$(git status --porcelain 2>/dev/null || true)
+    for p in "$JSON_OUT" "$BASELINE"; do
+      [ -n "$p" ] || continue
+      rel=$(realpath -m --relative-to="$ROOT" "$p" 2>/dev/null || printf '%s' "$p")
+      status=$(printf '%s\n' "$status" | grep -v -F -- "$rel" || true)
     done
-    printf '}'
-    [ -n "$GC_JSON" ] && printf ',%s' "$GC_JSON"
-    printf '}\n'
-  } > "$JSON_OUT"
+    [ -n "$status" ] && git_dirty=true
+  fi
+  compiler=$("$VUNA_BIN" --version 2>/dev/null | head -1 || printf 'unknown')
+  [ -n "$compiler" ] || compiler=unknown
+  sha=$(sha256sum "$VUNA_BIN" 2>/dev/null | cut -d' ' -f1 || printf 'unknown')
+  printf '{"timestamp":"%s","git_head":"%s","git_dirty":%s,"arch":"%s","nproc":%s,"loadavg":"%s","compiler":"%s","compiler_sha256":"%s","runs":%s}' \
+    "$(json_escape "$timestamp")" "$(json_escape "$git_head")" "$git_dirty" \
+    "$(json_escape "$arch")" "$([ "$nproc" = unknown ] && printf null || printf '%s' "$nproc")" \
+    "$(json_escape "$loadavg")" "$(json_escape "$compiler")" "$(json_escape "$sha")" "$RUNS"
+}
+
+emit_json() {
+  printf '{"schema":1,"meta":%s,"results":%s' "$(meta_json)" "$(results_json)"
+  [ -n "$GC_JSON" ] && printf ',%s' "$GC_JSON"
+  printf '}\n'
+}
+
+if [ -n "$JSON_OUT" ]; then
+  emit_json > "$JSON_OUT"
   echo "json: $JSON_OUT"
 fi
 
 if [ "$SAVE" -eq 1 ]; then
-  : > "$BASELINE"
-  for name in $NAMES; do printf '%s %s\n' "$name" "${MED[$name]}" >> "$BASELINE"; done
+  emit_json > "$BASELINE"
   echo "baseline: $BASELINE"
 fi
 
 if [ "$CHECK" -eq 1 ]; then
   [ -f "$BASELINE" ] || die "baseline missing: $BASELINE (run --save-baseline first)"
+  command -v jq >/dev/null 2>&1 || die "jq not found"
+  jq -e '.results' "$BASELINE" >/dev/null 2>&1 || die "baseline is not a compiler.json: $BASELINE"
+  base_arch=$(jq -r '.meta.arch // "unknown"' "$BASELINE")
+  base_nproc=$(jq -r '.meta.nproc // "unknown"' "$BASELINE")
+  base_compiler=$(jq -r '.meta.compiler // "unknown"' "$BASELINE")
+  cross=0
+  if [ "$base_arch" != "$(uname -m)" ] || [ "$base_nproc" != "$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')" ] || [ "$base_compiler" != "$("$VUNA_BIN" --version 2>/dev/null | head -1)" ]; then
+    cross=1
+  fi
   echo ""
   echo "== 对比基线 =="
   echo "baseline: $BASELINE"
-  echo "threshold: ${THRESHOLD}% (fail > ${FAIL_THRESHOLD}%)"
+  if [ "$cross" -eq 1 ]; then
+    echo "跨口径基线（$base_arch/$base_nproc/$base_compiler）：只报告 delta，不计 WARN"
+  else
+    echo "threshold: ${THRESHOLD}% (fail > ${FAIL_THRESHOLD}%)"
+  fi
   printf '%-18s %10s %10s %8s  %s\n' benchmark cur_ms base_ms delta result
   bad=0
   fatal=0
-  while read -r bname bms; do
+  while IFS=$'\t' read -r bname bms; do
     [ -n "$bname" ] || continue
     cur=${MED[$bname]:-}
     [ -n "$cur" ] || continue
     if [ "$bms" -eq 0 ]; then delta=0; else delta=$(( (cur - bms) * 100 / bms )); fi
-    if [ "$delta" -gt "$FAIL_THRESHOLD" ]; then
+    if [ "$cross" -eq 1 ]; then
+      result=cross
+    elif [ "$delta" -gt "$FAIL_THRESHOLD" ]; then
       result=FAIL
       fatal=1
     elif [ "$delta" -gt "$THRESHOLD" ]; then
@@ -245,7 +305,7 @@ if [ "$CHECK" -eq 1 ]; then
       result=ok
     fi
     printf '%-18s %10s %10s %7s%%  %s\n' "$bname" "$cur" "$bms" "$delta" "$result"
-  done < "$BASELINE"
+  done < <(jq -r '.results | to_entries[] | [.key, .value] | @tsv' "$BASELINE")
   if [ "$fatal" -eq 1 ]; then
     echo "COMPILER-PERF-FAIL"
     exit 1
