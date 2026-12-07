@@ -845,7 +845,6 @@ let
       vuna-test
       vuna-dev
       vunac-seed
-      vunac-ocaml-with-native
       vuna-target-wasm
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
       libPkgs.vunac
