@@ -48,7 +48,7 @@ gen_deep_probe() { # depth file —— `x : Maybe (Maybe … Int)`，层数 = de
     ty="Maybe ($ty)"
     i=$((i + 1))
   done
-  printf 'x : %s\nx = Nothing\n' "$ty" >"$file"
+  printf 'import Base\n\nx : %s\nx = Nothing\n' "$ty" >"$file"
 }
 
 gen_nat_probe() { # n file —— `main : Nat` 字面量；Core 里是 canonical `TNat`

@@ -70,6 +70,8 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
+import Base.Data.Tuple
+import Base.Data.Tuple.Ops
 
 scramble : Int -> Int
 scramble i =
