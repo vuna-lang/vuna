@@ -38,7 +38,7 @@ import Vunac.Frontend.Packages.Pkg
 -- `build` 链接成功后写；`compile` / `build --no-compile` 不写（seed rotation 与快照
 -- 只认 .ml/build.sh）。
 metaSchema : Int
-metaSchema = 2
+metaSchema = 3
 
 metaFileName : String
 metaFileName = "build-meta.json"
@@ -184,8 +184,8 @@ joinJsonList (x :: rest) = "${x},${joinJsonList rest}"
 -- `compiler` 段是**二进制身份**（`cache-tag`）：同版本不同二进制必须换 meta，
 -- 否则长期保留的 `.output` 会被误判「新鲜」。`sources` / `dependencies` 已按名排序，
 -- 摘要与 JSON 都不依赖宿主目录枚举顺序。
-export buildMetaText : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> String -> Bool -> Eff r String
-buildMetaText ctx entry linked =
+export buildMetaText : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> String -> Bool -> Int -> Eff r String
+buildMetaText ctx entry linked opt =
   do
     sources <- contextSources ctx entry
     deps <- dependencyHashes ctx
@@ -195,21 +195,21 @@ buildMetaText ctx entry linked =
       entryName = baseName entry
       linkedText = if linked then "true" else "false"
     in do
-      pure "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"linked\":${linkedText},\"closure\":${closureKeyOf sources},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
+      pure "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"linked\":${linkedText},\"opt\":${strFromInt opt},\"closure\":${closureKeyOf sources},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
 
 metaPathOf : String -> String
 metaPathOf outDir = "${outDir}/${metaFileName}"
 
-export writeBuildMeta : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> String -> Bool -> Eff r Int
-writeBuildMeta outDir ctx entry linked =
+export writeBuildMeta : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> String -> Bool -> Int -> Eff r Int
+writeBuildMeta outDir ctx entry linked opt =
   do
-    text <- buildMetaText ctx entry linked
+    text <- buildMetaText ctx entry linked opt
     n <- fsWriteFile (metaPathOf outDir) text
     pure (natToInt n)
 
 -- 同哈希跳过：meta 内容与期望（linked=true）完全一致，且产物二进制存在。
-export metaUpToDate : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> String -> String -> Eff r Bool
-metaUpToDate outDir ctx entry binPath =
+export metaUpToDate : Member nFs FsOp r, Member nEnv EnvOp r => String -> PackageContext -> String -> String -> Int -> Eff r Bool
+metaUpToDate outDir ctx entry binPath opt =
   do
     let
       path = metaPathOf outDir
@@ -219,7 +219,7 @@ metaUpToDate outDir ctx entry binPath =
       if exists && binExists then
         do
           raw <- fsReadFile path
-          expected <- buildMetaText ctx entry True
+          expected <- buildMetaText ctx entry True opt
           pure (raw == expected)
       else
         pure False
