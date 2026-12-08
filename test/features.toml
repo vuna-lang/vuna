@@ -85,8 +85,8 @@ cases = [
 
 [feature.toolchain-fmt-lint-fix]
 cases = [
-  "cli/fix/",
-  "cli/lint/",
+  "lint/fix/",
+  "lint/lint/",
 ]
 
 [feature.toolchain-packages]

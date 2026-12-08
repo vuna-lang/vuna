@@ -8,7 +8,7 @@ run: sh -c '"$VUNA" doc $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_wo
 exit: 0
 run: cmp "$TMPDIR/api.html" "$TMPDIR/api2.html"
 exit: 0
-run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/doc/check.sh "$VUNA"
+run: sh $VUNA_SUITE_ROOT/packages/toolchain/test/corpus/doc/check.sh "$VUNA"
 exit: 0
 run: printf 'x : Int\nx = 1 + 1\nx + 40\n:q\n' | "$VUNA" repl 2>&1
 exit: 0

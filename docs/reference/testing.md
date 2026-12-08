@@ -318,7 +318,13 @@ workspace members，**逐个包**执行（共享 `VUNA_PKG_STATE`，预热由调
 | --- | --- | --- |
 | `compiler` | `packages/vunac/vuna.toml` `[test]` | 语言 / 精化 / DT / IR / 后端 + 后端机制 steps；native 运行时符号表 `test/Typed/RuntimeTable.vuna` |
 | `base` | `packages/base/vuna.toml` `[test]` | `Base.*` / `Core` 公开面语义 |
-| `cli` | `packages/cli/vuna.toml` `[test]` | fmt / lint / fix / doc / 包管理 / store / LSP / REPL + 工具链 steps |
+| `lint` | `packages/lint/vuna.toml` `[test]` | lint 报告 golden 与 `--fix` 产物 / 幂等 |
+| `fmt` | `packages/fmt/test/corpus/fmt`（cli steps 调用 `check.sh`） | 格式化 golden、roundtrip、语义不变与 IR 逐字节比对 |
+| `lsp` | `packages/lsp/test/corpus/lsp`（cli steps 调用） | LSP 冒烟与 quick fix |
+| `repl` | `packages/repl/test/corpus`（cli steps 调用） | REPL 历史 / 粘贴 / resize / 依赖闭包 |
+| `toolchain` | `packages/toolchain/test/corpus`（cli steps 调用） | `doc` / `map search` 自检 |
+| `toolkit` | `packages/toolkit/test/corpus/index`（cli steps 调用） | 源码索引构建与查询 |
+| `cli` | `packages/cli/vuna.toml` `[test]` | 包管理 / store / 参数模型 + 工具链 steps |
 | `target-wasm` | `packages/target-wasm/test/Typed/RuntimeTable.vuna` | wasm 运行时符号表 ↔ `Ir.RuntimeContract` 契约：arity 一致 + 未实现符号的冻结清单 |
 
 case id = `<owner>/<family>/<相对路径>`；`--only dt` / `--only compiler/` 都是子串匹配。
@@ -337,8 +343,9 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
 | `base` | 53 | 53 |
-| `cli` | 165 | 92 |
+| `cli` | 121 | 48 |
 | `compiler` | 1019 | 959 |
+| `lint` | 44 | 44 |
 | **合计** | **1237** | **1104** |
 <!-- test-inventory:end -->
 
@@ -784,8 +791,10 @@ golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key
 
 ## corpus 分类
 
-下面路径都相对**所属包的 `test/corpus/`**（stdlib → `packages/base`；fmt/lint/fix/doc/cli/
-pkg_err/packages/test-m30 → `packages/cli`；其余 → `packages/vunac`）。
+下面路径都相对**所属包的 `test/corpus/`**（stdlib → `packages/base`；fmt →
+`packages/fmt`；lint/fix → `packages/lint`；doc/search → `packages/toolchain`；index →
+`packages/toolkit`；lsp → `packages/lsp`；repl → `packages/repl`；cli/pkg_err/packages/
+test-m30 → `packages/cli`；其余 → `packages/vunac`）。
 包内 typed 测试在 `test/Typed/*.vuna`。
 
 语言夹具只走 DT：`interp`（DT 精化 + 核心求值）、`check`、`compile` + ocamlopt。

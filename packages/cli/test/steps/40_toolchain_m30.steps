@@ -2,12 +2,12 @@
 # 40) 工具链回归：CLI 错误矩阵 + Index v3 自检 + doc [export] + search
 run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/cli/check.sh "$VUNA"
 exit: 0
-run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/index/check.sh "$VUNA_DEV"
+run: sh $VUNA_SUITE_ROOT/packages/toolkit/test/corpus/index/check.sh "$VUNA_DEV"
 exit: 0
-run: sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/search/check.sh "$VUNA_DEV"
+run: sh $VUNA_SUITE_ROOT/packages/toolchain/test/corpus/search/check.sh "$VUNA_DEV"
 exit: 0
 run: mkdir -p "$TMPDIR/doc-m30"
-run: "$VUNA" doc $VUNA_SUITE_ROOT/packages/cli/test/corpus/doc/01_export "$TMPDIR/doc-m30/api.html"
+run: "$VUNA" doc $VUNA_SUITE_ROOT/packages/toolchain/test/corpus/doc/01_export "$TMPDIR/doc-m30/api.html"
 exit: 0
 run: grep -q "id='visible'" "$TMPDIR/doc-m30/api.html"
 exit: 0

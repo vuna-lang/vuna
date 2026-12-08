@@ -238,6 +238,6 @@ import 之后、第一个声明之前（fmt 的规范位置），每条一行。
 - `packages/vunac/test/corpus/dt_err/111_fixity_alias_target`：fixity 声明不写 `= target`（语法错误）。
 - `packages/base/test/corpus/stdlib/12_function`：`$`（`infixr 0`）/ `|>`（`infixl 1`）的优先级与
   `id` / `const` / `flip` / `compose`。
-- `packages/cli/test/corpus/fmt/23_fixity_decls` / `24_backtick_sections` / `25_custom_ops`：声明打印与
+- `packages/fmt/test/corpus/fmt/23_fixity_decls` / `24_backtick_sections` / `25_custom_ops`：声明打印与
   fmt 新语法往返。
 - `nix run .#vuna-run-tests` 全量；`sh nix/seed/rotate.sh <vuna>` 验证自举 fixed point。

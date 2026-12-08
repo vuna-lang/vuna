@@ -3,5 +3,6 @@
 
 [min_cases]
 base = 53
-cli = 165
+cli = 121
 compiler = 1019
+lint = 44

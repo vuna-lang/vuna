@@ -189,5 +189,5 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 | `Vuna.Toolchain.Search.Run` | `vuna-dev map search` 参数与输出 |
 | `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
-测试：`packages/cli/test/corpus/doc/check.sh`、`packages/cli/test/corpus/search/check.sh`、`packages/cli/test/corpus/index/check.sh`；
-LSP hover 见 `packages/cli/test/corpus/lsp/smoke.sh`。
+测试：`packages/toolchain/test/corpus/doc/check.sh`、`packages/toolchain/test/corpus/search/check.sh`、`packages/toolkit/test/corpus/index/check.sh`；
+LSP hover 见 `packages/lsp/test/corpus/lsp/smoke.sh`。
