@@ -156,12 +156,16 @@ main =
 EOF
       ;;
     hashmap)
+      # HashMap 内部 `ofNames` 要 `Hashable Core.String`；实例定义在
+      # `Base.Data.String`，只作实例来源的 import 不会单独进 codegen 模块表，
+      # 这里显式带入该模块。
       cat >"$file" <<EOF
 import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
+import Base.Data.String
 
 scramble : Int -> Int
 scramble i =
