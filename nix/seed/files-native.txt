@@ -12,6 +12,7 @@ Base/Data/Maybe.s
 Base/Data/Sort.s
 Base/Data/String.s
 Base/Data/Tuple/Ops.s
+Base/Data/Vec.s
 Base/Effect/Clock.s
 Base/Effect/Console.s
 Base/Effect/Core.s
@@ -49,6 +50,7 @@ Vuna/Target/Native/Inline.s
 Vuna/Target/Native/Live.s
 Vuna/Target/Native/Model.s
 Vuna/Target/Native/Module.s
+Vuna/Target/Native/ObsRuntime.s
 Vuna/Target/Native/Pal.s
 Vuna/Target/Native/Params.s
 Vuna/Target/Native/Plugin.s

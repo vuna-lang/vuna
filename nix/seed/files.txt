@@ -62,6 +62,7 @@ Vuna/Target/Native/Inline.ml
 Vuna/Target/Native/Live.ml
 Vuna/Target/Native/Model.ml
 Vuna/Target/Native/Module.ml
+Vuna/Target/Native/ObsRuntime.ml
 Vuna/Target/Native/Pal.ml
 Vuna/Target/Native/Params.ml
 Vuna/Target/Native/Plugin.ml
