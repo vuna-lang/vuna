@@ -258,7 +258,7 @@ thunk 后原样返回结果，不写事件。因此 native 产物上 `VUNA_OBS` 
   `pure-cross` 分类对拍三端，OCaml 是语义 oracle。
 - 指令选择与窥孔：`packages/vunac/test/Typed/Select.vuna` 锁序列形状与边界；
   `RuntimeTable` 锁内联计划与 `nativeRtTarget` 的标签一致。
-- 工具链：`cc` 缺失时 steps 首步明确失败；e2e 的 `nativeBuildInputs` 含 `ocamlTools`
+- 工具链：`cc` 缺失时 case 的第一条观测明确失败；e2e 的 `nativeBuildInputs` 含 `ocamlTools`
   （gcc / binutils）。
 
 ## 对象表示与 List 桥接

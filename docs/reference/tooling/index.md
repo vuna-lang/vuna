@@ -15,7 +15,7 @@
 | [fmt.md](fmt.md) | `vuna fmt` 的规范形：并行与扫描、行宽与折行、注释归属、块结构括号、模式与语法糖、模板字面量 |
 | [lint.md](lint.md) | `vuna lint` 的规则、可修复判据、配置与源码抑制、语料 |
 | [lsp.md](lsp.md) | `vuna lsp` 的帧格式、方法表、洞 hover、符号解析与可见性、诊断通道、缓存与边界 |
-| [testing.md](testing.md) | 测试形态怎么选、family 配置、期望文件后缀、后端矩阵、area、steps DSL、执行模型、构建缓存、断言口径 |
+| [testing.md](testing.md) | 测试形态怎么选、family 配置、期望文件后缀、后端矩阵、area、执行模型、构建缓存、断言口径 |
 | [testing-gates.md](testing-gates.md) | `checks/registry.toml` 与 runner、分组与 tier、CI 分片、area 切片、各 check 语义、native 自举 conformance、本地命令 |
 | [observability.md](observability.md) | `VUNA_OBS` 分级、事件模型与词汇表、隐藏原语与 `Obs` 库、`#line`→DWARF、`vuna-dev obs`、外部生态换算 |
 | [logging.md](logging.md) | `log!` 宏、`VUNA_LOG` 阈值与 scope 过滤、text / jsonl 输出、关闭路径成本、后端差异 |

@@ -1,6 +1,6 @@
 -- | 矩阵分类的共享映射：分类 → 分层 / 目标后端，以及 `--matrix layer:<层>` 的判定。
 --
--- 分类是包 manifest `[test.family.*].matrix` 与 steps 文件 `# matrix:` 的取值；这里是
+-- 分类是包 manifest `[test.family.*].matrix` 的取值；这里是
 -- 唯一的分层 / 目标映射，发现侧（分派 golden 阶段）与选择侧（`--matrix` / `--backend`）
 -- 都读它，避免各写一份。
 module Test.App.Matrix where

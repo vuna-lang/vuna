@@ -24,7 +24,7 @@ export record SidecarObserve where
   soTimeoutSecs : Int
   -- | 会话输入（非空时拼成 stdin）。
   soStdin : List String
-  -- | stdout 与 stderr 是否合并后再断言（steps `run:` 的语义）。
+  -- | stdout 与 stderr 是否合并后再断言。
   soMerge : Bool
 
 -- | 一个侧车 case。
