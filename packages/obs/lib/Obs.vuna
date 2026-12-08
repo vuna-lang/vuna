@@ -90,11 +90,7 @@ obsSampleStop n = @vuna@obs@sampleStop n
 export obsSample : String -> Int -> (Int -> a) -> a
 obsSample mode intervalUs f =
   let
-    started = @vuna@obs@sampleStart mode intervalUs
-    -- `started - started` 恒为 0，但让 start 的结果进入 `f` 的实参（纯函数里
-    -- `let _ = <纯原语>` 会被 native 的死代码消除擦掉，见 gh#844 的采样实现）。
-    r = f (started - started)
-    stopped = @vuna@obs@sampleStop 0
-  in case stopped of
-    0 => r
-    _ => r
+    _ = @vuna@obs@sampleStart mode intervalUs
+    r = f 0
+    _ = @vuna@obs@sampleStop 0
+  in r
