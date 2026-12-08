@@ -2016,7 +2016,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 224
+  sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L397:
@@ -2442,21 +2442,13 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 137
   jne .L516
   .L514x:
-  call rt_alloc16
-  mov qword ptr [rbp-168], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 2
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L517
   .L516:
   cmp rbx, 136
   jne .L518
   .L516x:
-  call rt_alloc16
-  mov qword ptr [rbp-176], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 2
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L519
   .L518:
   cmp rbx, 135
@@ -2612,21 +2604,13 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   cmp rbx, 110
   jne .L570
   .L568x:
-  call rt_alloc16
-  mov qword ptr [rbp-184], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 2
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L571
   .L570:
   cmp rbx, 109
   jne .L572
   .L570x:
-  call rt_alloc16
-  mov qword ptr [rbp-192], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 2
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L573
   .L572:
   cmp rbx, 108
@@ -2813,7 +2797,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L634
   .L632x:
   call rt_alloc16
-  mov qword ptr [rbp-200], rax
+  mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
@@ -2907,7 +2891,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L664
   .L662x:
   call rt_alloc16
-  mov qword ptr [rbp-208], rax
+  mov qword ptr [rbp-176], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -3067,7 +3051,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L716
   .L714x:
   call rt_alloc16
-  mov qword ptr [rbp-216], rax
+  mov qword ptr [rbp-184], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx
@@ -3077,7 +3061,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   jne .L718
   .L716x:
   call rt_alloc16
-  mov qword ptr [rbp-224], rax
+  mov qword ptr [rbp-192], rax
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, rdx

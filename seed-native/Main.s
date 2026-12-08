@@ -20901,6 +20901,10 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchTsOff
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchTsOff], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadLineFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadLineFn], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadBytesFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadBytesFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchTermiosOff

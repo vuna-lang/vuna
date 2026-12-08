@@ -271,8 +271,8 @@ let v_rtTargetSupportOf = (fun (mc0 : t_IrRtContractSym) -> (match mc0 with
   | C_IrRtContractSym_RtPrimEffGetcwd -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtPrimEffGetenv -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtPrimEffWait -> C_RtTargetSupport_RtSupportAll
-  | C_IrRtContractSym_RtHostReadBytes -> C_RtTargetSupport_RtSupportOcamlWasm
-  | C_IrRtContractSym_RtHostReadLine -> C_RtTargetSupport_RtSupportOcamlWasm
+  | C_IrRtContractSym_RtHostReadBytes -> C_RtTargetSupport_RtSupportAll
+  | C_IrRtContractSym_RtHostReadLine -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtHostExitOp -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtPrimEffExitProcessHost -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtHostRealPath -> C_RtTargetSupport_RtSupportAll
@@ -298,8 +298,8 @@ let v_rtTargetSupportOf = (fun (mc0 : t_IrRtContractSym) -> (match mc0 with
   | C_IrRtContractSym_RtHostFileSize -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtHostFileMtime -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtHostFileExists -> C_RtTargetSupport_RtSupportAll
-  | C_IrRtContractSym_RtPrimEffReadBytes -> C_RtTargetSupport_RtSupportOcamlWasm
-  | C_IrRtContractSym_RtPrimEffReadLine -> C_RtTargetSupport_RtSupportOcamlWasm
+  | C_IrRtContractSym_RtPrimEffReadBytes -> C_RtTargetSupport_RtSupportAll
+  | C_IrRtContractSym_RtPrimEffReadLine -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtPrimEffEprint -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtHostPrint -> C_RtTargetSupport_RtSupportAll
   | C_IrRtContractSym_RtPrimEffPrint -> C_RtTargetSupport_RtSupportAll

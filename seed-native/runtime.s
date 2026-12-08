@@ -10501,6 +10501,14 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPushFn:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPopFn:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadLineFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadLineFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadBytesFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadBytesFn:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs:
