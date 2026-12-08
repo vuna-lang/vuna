@@ -108,7 +108,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | --- | --- | --- |
 | `VUNA_NATIVE_STACK_MB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
 | `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live + 256 MiB)`，每次回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后仍超限才 `memory limit exceeded` + exit 2。显式设置时是硬上限，`0` = 不限 |
-| `VUNA_NATIVE_GC_MIN` | `1048576`（1 MiB） | 回收阈值的下限（也是新堆段的最小尺寸）：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)` |
+| `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
 | `VUNA_NATIVE_GC_PAR` | `1` | 并行标记：full 回收的整堆标记按 worker 分片；`0` = 串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
 | `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=…` |
