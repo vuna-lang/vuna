@@ -416,25 +416,49 @@ env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_VERIFY_COMPILE = "1" }
 script = "vuna-pkg-tests.sh"
 groups = ["gate", "suite", "pkg-shard-0"]
 needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "0/4" }
+env = { VUNA_TEST_SHARD = "0/4", VUNA_TEST_TIERS = "fast integration" }
 
 [checks.vuna-tests-pkg-shard-1]
 script = "vuna-pkg-tests.sh"
 groups = ["gate", "suite", "pkg-shard-1"]
 needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "1/4" }
+env = { VUNA_TEST_SHARD = "1/4", VUNA_TEST_TIERS = "fast integration" }
 
 [checks.vuna-tests-pkg-shard-2]
 script = "vuna-pkg-tests.sh"
 groups = ["gate", "suite", "pkg-shard-2"]
 needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "2/4" }
+env = { VUNA_TEST_SHARD = "2/4", VUNA_TEST_TIERS = "fast integration" }
 
 [checks.vuna-tests-pkg-shard-3]
 script = "vuna-pkg-tests.sh"
 groups = ["gate", "suite", "pkg-shard-3"]
 needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "3/4" }
+env = { VUNA_TEST_SHARD = "3/4", VUNA_TEST_TIERS = "fast integration" }
+
+[checks.vuna-tests-pkg-e2e-shard-0]
+script = "vuna-pkg-tests.sh"
+groups = ["suite", "pkg-e2e-shard-0"]
+needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "0/4", VUNA_TEST_TIERS = "e2e" }
+
+[checks.vuna-tests-pkg-e2e-shard-1]
+script = "vuna-pkg-tests.sh"
+groups = ["suite", "pkg-e2e-shard-1"]
+needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "1/4", VUNA_TEST_TIERS = "e2e" }
+
+[checks.vuna-tests-pkg-e2e-shard-2]
+script = "vuna-pkg-tests.sh"
+groups = ["suite", "pkg-e2e-shard-2"]
+needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "2/4", VUNA_TEST_TIERS = "e2e" }
+
+[checks.vuna-tests-pkg-e2e-shard-3]
+script = "vuna-pkg-tests.sh"
+groups = ["suite", "pkg-e2e-shard-3"]
+needs = ["vuna", "seed"]
+env = { VUNA_TEST_SHARD = "3/4", VUNA_TEST_TIERS = "e2e" }
 
 [checks.vuna-jitter]
 script = "vuna-jitter.sh"
