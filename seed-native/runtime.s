@@ -18817,7 +18817,7 @@ rt_init_gc:
   test rdx, rdx
   jnz .Lgc_init_min
   .Lgc_init_def:
-  mov rax, 1048576
+  mov rax, 4194304
   .Lgc_init_min:
   cmp rax, 16
   jae .Lgc_init_min_ok
@@ -21653,6 +21653,11 @@ rt_obs_sample_stop:
   jz .Lrt_obs_sst_zero
   xor rax, rax
   mov [rip + rt_obs_state_sample_on], rax
+  lea r10, [rip + rt_obs_state_sample_timer]
+  mov qword ptr [r10], rax
+  mov qword ptr [r10+8], rax
+  mov qword ptr [r10+16], rax
+  mov qword ptr [r10+24], rax
   mov rdi, 2
   lea rsi, [rip + rt_obs_state_sample_timer]
   xor rdx, rdx
