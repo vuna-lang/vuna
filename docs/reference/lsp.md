@@ -234,7 +234,7 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 
 ### 编辑器冒烟
 
-`packages/cli/test/corpus/lsp/smoke.sh` 是自包含脚本（只依赖 POSIX sh + 传入的 vuna），真的把帧从 stdin
+`packages/lsp/test/corpus/lsp/smoke.sh` 是自包含脚本（只依赖 POSIX sh + 传入的 vuna），真的把帧从 stdin
 喂给 `vuna lsp` 并断言 stdout 上的 JSON；覆盖两模块临时包、含 import 的类型错误、
 formatting、documentSymbol、definition、references、completion、lint 诊断、URI 解码与
 退出码。跑之前先构建固定的二进制（`result` 是共享 out-link，可能指向旧二进制或别的
@@ -242,7 +242,7 @@ formatting、documentSymbol、definition、references、completion、lint 诊断
 
 ```console
 nix build .#vuna --out-link result
-sh packages/cli/test/corpus/lsp/smoke.sh ./result/bin/vuna
+sh packages/lsp/test/corpus/lsp/smoke.sh ./result/bin/vuna
 ```
 
 它校验：stdout 只含协议帧、每帧 `Content-Length` 与正文长度一致、诊断范围 0-based、

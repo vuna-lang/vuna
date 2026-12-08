@@ -21,18 +21,6 @@ run = false
 compare_interp = false
 tags = ["pkg", "error"]
 
-[test.family.lint]
-areas = ["toolchain"]
-dir = "test/corpus/lint"
-kind = "lint"
-tags = ["lint"]
-
-[test.family.fix]
-areas = ["toolchain"]
-dir = "test/corpus/fix"
-kind = "fix"
-tags = ["lint", "fix"]
-
 [test.family.steps_native]
 areas = ["toolchain", "tests"]
 dir = "test/steps"
