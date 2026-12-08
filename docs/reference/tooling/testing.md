@@ -37,6 +37,11 @@ nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格�
 （`withPkg` / `evalExpr` / `checkSource` / `compileSource`），它在 `test/Support/`，不会被
 `vuna test` 当作用例发现。
 
+steps 里构造上必须起子进程的场景也可以直接迁成 typed case：`Test.Host.hostRun` +
+`ProcRequest`（typed wrapper 已注入 `VUNA` / `VUNA_SUITE_ROOT` / `VUNA_TEST_ROOT` /
+`VUNA_SEED` / `OCAMLOPT` / `VUNA_BUILD_JOBS`），文件准备用 `hostWriteFile` /
+`hostEnsureDir`，断言仍走 `Test.Observe` / `Test.Expect`。
+
 ## sidecar case（`test/cases/<name>/case.toml`）
 
 一个目录一个 case，`case.toml` 只写输入、动作与断言。框架只有两个动作——`exec`（起一个
