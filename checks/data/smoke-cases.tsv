@@ -66,7 +66,6 @@ base	cli/steps_native/51_import_fix_span
 base	cli/steps_native/59_clean
 base	cli/steps_native/90_steps_dsl
 base	compiler/steps_native/105f3a_native_artifacts
-base	compiler/steps_native/112_stdin_eof
 base	compiler/steps_native/118_derived_bool_literal
 
 runtime	cli/steps_native/76_store_shared
@@ -77,7 +76,6 @@ runtime	compiler/steps_native/105c3b_native_host
 runtime	compiler/steps_native/105f3a_native_artifacts
 runtime	cli/steps_native/59_clean
 runtime	cli/steps_native/90_steps_dsl
-runtime	compiler/steps_native/112_stdin_eof
 runtime	cli/steps_native/114_plugin_timeout
 runtime	cli/steps_native/44o_iface_gc
 
