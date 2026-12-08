@@ -96,6 +96,12 @@ rt_data_env_prefix:
 .globl rt_data_cg_cpu_max
 rt_data_cg_cpu_max:
   .ascii "/sys/fs/cgroup/cpu.max\000"
+.globl rt_data_vdso_clock
+rt_data_vdso_clock:
+  .ascii "clock_gettime\000"
+.globl rt_data_env_no_vdso
+rt_data_env_no_vdso:
+  .ascii "VUNA_NATIVE_NO_VDSO\000"
 .globl rt_data_env_gc_min
 rt_data_env_gc_min:
   .ascii "VUNA_NATIVE_GC_MIN\000"
@@ -639,33 +645,33 @@ vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_renderFunc_lam236_1:
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_asmString_lam225_1:
   .quad vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_asmString_lam225
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4153_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4153_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4153
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4155_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4155_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4155
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4156_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4156_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4156
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4158_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4158_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4158
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4209_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4209_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4209
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4211_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4211_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4211
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4236_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4236_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4236
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4238_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4238_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4238
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4237_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4237_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4237
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4239_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4239_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4239
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3919_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3919_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3919
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3921_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3921_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3921
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3920_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3920_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3920
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3922_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3922_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3922
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_initNeeds_lam3886_2
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_initNeeds_lam3886_2:
@@ -6174,6 +6180,10 @@ rt_argv:
 .align 8
 rt_envp:
   .zero 8
+.globl rt_vdso_clock
+.align 8
+rt_vdso_clock:
+  .zero 8
 .globl rt_child_pids
 .align 8
 rt_child_pids:
@@ -9933,6 +9943,10 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_argvLabel:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envpLabel:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockPtrLabel
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockPtrLabel:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPidsLabel
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPidsLabel:
@@ -10500,6 +10514,14 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_execPathFn:
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_realPathFn
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_realPathFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockHash
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockHash:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initVdsoFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initVdsoFn:
   .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nowUsFn
 .align 8
@@ -14337,11 +14359,21 @@ rt_now_us:
   mov rbp, rsp
   sub rsp, 8
   mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_vdso_clock]
+  test rax, rax
+  jz .Lrt_now_syscall
+  mov rsi, qword ptr fs:[40]
+  add rsi, 10926368
+  xor rdi, rdi
+  call rax
+  jmp .Lrt_now_read
+  .Lrt_now_syscall:
   xor rdi, rdi
   mov rsi, qword ptr fs:[40]
   add rsi, 10926368
   mov rax, 228
   syscall
+  .Lrt_now_read:
   mov rcx, qword ptr fs:[40]
   add rcx, 10926368
   mov rax, [rcx]
@@ -16352,6 +16384,161 @@ rt_init_timeout:
   mov rax, 1
   mov [rip + rt_timeout_armed], rax
   .Lrt_it_done:
+  ret
+.globl rt_init_vdso
+rt_init_vdso:
+  push rbx
+  push r12
+  push r13
+  push r14
+  push r15
+  sub rsp, 32
+  lea rdi, [rip + rt_data_env_no_vdso]
+  call rt_env_lookup
+  test rax, rax
+  jnz .Lrt_vdso_done
+  mov rdi, [rip + rt_envp]
+  .Lrt_vdso_env:
+  mov rax, [rdi]
+  test rax, rax
+  jz .Lrt_vdso_aux
+  add rdi, 8
+  jmp .Lrt_vdso_env
+  .Lrt_vdso_aux:
+  add rdi, 8
+  .Lrt_vdso_aux_loop:
+  mov rax, [rdi]
+  test rax, rax
+  jz .Lrt_vdso_done
+  cmp rax, 33
+  je .Lrt_vdso_found
+  add rdi, 16
+  jmp .Lrt_vdso_aux_loop
+  .Lrt_vdso_found:
+  mov rbx, [rdi+8]
+  mov rax, [rbx+32]
+  lea r12, [rbx]
+  add r12, rax
+  mov eax, dword ptr [rbx+56]
+  and rax, 65535
+  mov r13, rax
+  .Lrt_vdso_ph:
+  test r13, r13
+  jz .Lrt_vdso_done
+  mov eax, dword ptr [r12]
+  cmp rax, 2
+  je .Lrt_vdso_dyn
+  add r12, 56
+  sub r13, 1
+  jmp .Lrt_vdso_ph
+  .Lrt_vdso_dyn:
+  mov r15, [r12+16]
+  add r15, rbx
+  xor r12, r12
+  xor r13, r13
+  xor r14, r14
+  .Lrt_vdso_dyn_loop:
+  mov rax, [r15]
+  test rax, rax
+  jz .Lrt_vdso_dyn_done
+  mov rdx, [r15+8]
+  cmp rax, 5
+  je .Lrt_vdso_dt_str
+  cmp rax, 6
+  je .Lrt_vdso_dt_sym
+  cmp rax, 1879047925
+  je .Lrt_vdso_dt_gnu
+  jmp .Lrt_vdso_dyn_next
+  .Lrt_vdso_dt_str:
+  lea r12, [rbx]
+  add r12, rdx
+  jmp .Lrt_vdso_dyn_next
+  .Lrt_vdso_dt_sym:
+  lea r13, [rbx]
+  add r13, rdx
+  jmp .Lrt_vdso_dyn_next
+  .Lrt_vdso_dt_gnu:
+  lea r14, [rbx]
+  add r14, rdx
+  jmp .Lrt_vdso_dyn_next
+  .Lrt_vdso_dyn_next:
+  add r15, 16
+  jmp .Lrt_vdso_dyn_loop
+  .Lrt_vdso_dyn_done:
+  test r12, r12
+  jz .Lrt_vdso_done
+  test r13, r13
+  jz .Lrt_vdso_done
+  test r14, r14
+  jz .Lrt_vdso_done
+  mov r8d, dword ptr [r14]
+  test r8, r8
+  jz .Lrt_vdso_done
+  mov r9d, dword ptr [r14+4]
+  mov r10d, dword ptr [r14+8]
+  lea r11, [r14+16]
+  mov rax, r10
+  shl rax, 3
+  add r11, rax
+  mov r10, r8
+  shl r10, 2
+  add r10, r11
+  xor rdx, rdx
+  mov rax, 1910330751
+  div r8
+  mov eax, dword ptr [r11+rdx*4]
+  test rax, rax
+  jz .Lrt_vdso_done
+  cmp rax, r9
+  jb .Lrt_vdso_done
+  mov rcx, rax
+  sub rax, r9
+  shl rax, 2
+  add r10, rax
+  mov r9, 256
+  .Lrt_vdso_chain:
+  test r9, r9
+  jz .Lrt_vdso_done
+  sub r9, 1
+  mov eax, dword ptr [r10]
+  mov r8, rax
+  or r8, 1
+  cmp r8, 1910330751
+  jne .Lrt_vdso_chain_restore
+  mov r8, rcx
+  imul r8, 24
+  add r8, r13
+  mov qword ptr [rsp], rcx
+  mov qword ptr [rsp+8], r10
+  mov qword ptr [rsp+16], rax
+  mov eax, dword ptr [r8]
+  lea rsi, [r12]
+  add rsi, rax
+  lea rdi, [rip + rt_data_vdso_clock]
+  mov rcx, 14
+  repe cmpsb
+  jne .Lrt_vdso_chain_restore
+  mov rax, [r8+8]
+  add rax, rbx
+  mov [rip + rt_vdso_clock], rax
+  jmp .Lrt_vdso_done
+  .Lrt_vdso_chain_restore:
+  mov rcx, [rsp]
+  mov r10, [rsp+8]
+  mov rax, [rsp+16]
+  and rax, 1
+  test rax, rax
+  jnz .Lrt_vdso_done
+  add rcx, 1
+  add r10, 4
+  jmp .Lrt_vdso_chain
+  .Lrt_vdso_done:
+  add rsp, 32
+  pop r15
+  pop r14
+  pop r13
+  pop r12
+  pop rbx
   ret
 .globl rt_env_lookup
 rt_env_lookup:
