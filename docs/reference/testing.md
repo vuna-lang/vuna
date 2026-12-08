@@ -343,10 +343,10 @@ fixture 与 steps 的 `dir` 相对**包根**（通常写成 `test/...`）。
 | owner | 全部 case | fast + integration |
 | --- | --- | --- |
 | `base` | 53 | 53 |
-| `cli` | 121 | 48 |
+| `cli` | 118 | 48 |
 | `compiler` | 1019 | 959 |
 | `lint` | 44 | 44 |
-| **合计** | **1237** | **1104** |
+| **合计** | **1234** | **1104** |
 <!-- test-inventory:end -->
 
 ### 阶段矩阵：期望文件后缀
@@ -976,6 +976,11 @@ check / compile / build / pack / fmt / lint / doc / map / api / goal / search / 
 路径时 import `Support.CompilerKit`，用 `withPkg` / `evalExpr` / `checkSource` /
 `compileSource`；包 manifest 写 `[test-dependencies] vuna-test = "../test"`（在 seed 内的包
 要先 rotate seed）。
+
+steps 里构造上必须起子进程的场景也可以直接迁成 typed case：`Test.Host.hostRun` +
+`ProcRequest`（typed wrapper 已注入 `VUNA` / `VUNA_SUITE_ROOT` / `VUNA_TEST_ROOT` /
+`VUNA_SEED` / `OCAMLOPT` / `VUNA_BUILD_JOBS`），文件准备用 `hostWriteFile` /
+`hostEnsureDir`，断言仍走 `Test.Observe` / `Test.Expect`。
 
 **迁移检查清单**
 

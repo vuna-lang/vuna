@@ -117,6 +117,16 @@ record PkgTestCache where
   pcStrictSkips : Bool
   -- | `--explain`：wrapper 只列 inner case，不执行。
   pcExplain : Bool
+  -- | 被测 CLI 的 `vuna` 可执行文件（typed 用例 spawn 它时用）。
+  pcVuna : String
+  -- | seed 编译器路径（`VUNA_SEED`；空 = 未提供）。
+  pcSeed : String
+  -- | `OCAMLOPT`（空 = 未提供）。
+  pcOcamlopt : String
+  -- | `build.sh` 并行度（`VUNA_BUILD_JOBS`；空 = 未提供）。
+  pcBuildJobs : String
+  -- | 本包的 `test/` 根（steps 语义里的 cwd）。
+  pcTestRoot : String
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -553,9 +563,12 @@ materializePackage opts pkg specs sidecars =
               root <- cacheRoot opts pkg
               fp <- compilerFingerprintEff
               manifestKey <- manifestKey ctx
+              seed <- EffEnv.envGetEnv "VUNA_SEED"
+              ocamlopt <- EffEnv.envGetEnv "OCAMLOPT"
+              buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/test"
                 cases = append (typedCasesOf cache ctx inputs clean specs) sideCases
               in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
 
@@ -894,6 +907,12 @@ typedRunArgv env cache bin =
     "VUNA_TYPED_FAIL_FAST=${failFast}",
     "VUNA_TYPED_STRICT_SKIPS=${strict}",
     "VUNA_TYPED_EXPLAIN=${explain}",
+    "VUNA=${cache.pcVuna}",
+    "VUNA_SEED=${cache.pcSeed}",
+    "OCAMLOPT=${cache.pcOcamlopt}",
+    "VUNA_BUILD_JOBS=${cache.pcBuildJobs}",
+    "VUNA_SUITE_ROOT=${env.envRepo}",
+    "VUNA_TEST_ROOT=${cache.pcTestRoot}",
     bin
   ]
 

@@ -1,0 +1,93 @@
+-- | typed 用例跑产物 / CLI 的公共壳：私有 `TMPDIR`、测试根 cwd、合并输出。
+--
+-- 这些用例只测「命令的观测结果」；文件准备用宿主 API（`hostWriteFile` 等），
+-- 断言仍走 `Test.Observe` + `Test.Expect`。
+module Support.Cli where
+
+import Base
+import Base.Data.Bool
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Test.Host
+import Test.Observe as TObserve
+
+-- | 用例私有目录（`$TMPDIR/cli-<tag>`）。
+export caseDir : Member n TestEnv r => String -> Eff r String
+caseDir tag =
+  do
+    base <- TEnv.hostGetEnv "TMPDIR"
+    env <- TEnv.askEnv
+    pure "${fromMaybe env.envTmp base}/cli-${safeName tag}"
+
+-- | 被测 `vuna`；缺省用 `PATH` 上的 `vuna`。
+export vunaPath : Member n TestEnv r => Eff r String
+vunaPath =
+  do
+    p <- TEnv.hostGetEnv "VUNA"
+    pure (fromMaybe "vuna" p)
+
+-- | 跑 `vuna <args>`（stdout + stderr 合并）。
+export vuna : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+vuna tag extra stdin args =
+  do
+    exe <- vunaPath
+    runArgv tag extra stdin (exe :: args)
+
+-- | 跑 `sh -c <command>`（cwd = 用例 test 根）。
+export shell : Member n TestEnv r => String -> List (String, String) -> Maybe String -> String -> Eff r TObserve.Observation
+shell tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
+
+-- | 跑一条 argv：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
+export runArgv : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+runArgv tag extra stdin argv =
+  do
+    env <- TEnv.askEnv
+    root <- caseDir tag
+    let
+      procOut = "${root}/proc"
+      caseEnv =
+        [
+          ("TMPDIR", root),
+          ("XDG_CACHE_HOME", "${root}/cache"),
+          ("XDG_STATE_HOME", "${root}/state"),
+          ("VUNA_PKG_STATE", env.envStore)
+        ]
+      envPrefix = map envArg (append caseEnv extra)
+      fullArgv = append ["env"] (append envPrefix argv)
+      cwd = env.envRepo
+    _ <- TEnv.hostEnsureDir procOut
+    res <- TEnv.hostRun (ProcRequest fullArgv cwd 0 False procOut stdin)
+    pure (TObserve.observationOfMerged res)
+
+-- | 记录一组观测断言（保持顺序）。
+export checkObs : Member n TestEnv r => TObserve.Observation -> List TExpect.Expect -> Eff r Unit
+checkObs obs expects = recordAll (TObserve.stageExpectations (TObserve.stageOf obs expects))
+
+-- | 内部：逐条记录断言。
+recordAll : Member n TestEnv r => List TExpect.Expectation -> Eff r Unit
+recordAll [] = pure MkUnit
+recordAll (e :: rest) =
+  do
+    TEnv.check e
+    recordAll rest
+
+-- | 内部：`(键, 值)` → `键=值`。
+envArg : (String, String) -> String
+envArg pair = "${firstOf pair}=${secondOf pair}"
+
+-- | 内部：文件名安全化（与 suite 的 `safeName` 同口径）。
+safeName : String -> String
+safeName s = strPack (map safeChar (strUnpack s))
+
+-- | 内部：单个字节的安全化判定。
+safeChar : Int -> Int
+safeChar c =
+  if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 46 || c == 95 then
+    c
+  else
+    95
