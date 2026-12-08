@@ -16,7 +16,7 @@ import Test.Expect
 import Test.Host
 import Test.Kit as Kit
 import Test.Observe as TObserve
-import Support.Cli as Cli
+import Test.Command as Command
 
 export cases : List TCase.Case
 cases = [Kit.caseTagged "plugin-requires" ["tools", "area:toolchain", "area:tests"] body]
@@ -24,16 +24,16 @@ cases = [Kit.caseTagged "plugin-requires" ["tools", "area:toolchain", "area:test
 body : Eff [TestActionOp, TestEnv] Unit
 body =
   do
-    d <- Cli.caseDir "plugin-requires"
+    d <- Command.caseDir "plugin-requires"
     let plugins = "${d}/fake-plugins"
     _ <- hostEnsureDir plugins
     _ <- hostWriteFile "${plugins}/vuna-fake" fakePlugin
     _ <- hostWriteFile "${plugins}/vuna-ok" okPlugin
     _ <- chmod plugins "vuna-fake" "vuna-ok"
-    help <- Cli.vuna "plugin-requires" [("VUNA_EXEC_PATH", plugins)] Nothing ["help"]
-    Cli.checkObs help [EExit 0, EContains "ok hello", ENotContains "fake hello"]
-    bad <- Cli.vuna "plugin-requires" [("VUNA_EXEC_PATH", plugins)] Nothing ["fake", "hello"]
-    Cli.checkObs bad [EExit 2]
+    help <- Command.runVuna "plugin-requires" [("VUNA_EXEC_PATH", plugins)] Nothing ["help"]
+    Command.checkObs help [EExit 0, EContains "ok hello", ENotContains "fake hello"]
+    bad <- Command.runVuna "plugin-requires" [("VUNA_EXEC_PATH", plugins)] Nothing ["fake", "hello"]
+    Command.checkObs bad [EExit 2]
 
 -- | 内部：给假插件加可执行位。
 chmod : String -> String -> String -> Eff [TestActionOp, TestEnv] Unit

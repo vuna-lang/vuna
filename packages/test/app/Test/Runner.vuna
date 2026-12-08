@@ -127,6 +127,8 @@ record PkgTestCache where
   pcBuildJobs : String
   -- | 本包的 `test/` 根（steps 语义里的 cwd）。
   pcTestRoot : String
+  -- | 项目（workspace）根：typed 用例的 `$VUNA_SUITE_ROOT` 与默认 cwd。
+  pcRepo : String
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -561,6 +563,7 @@ materializePackage opts pkg specs sidecars =
               inputs <- splitInputsOf ctx
               clean <- ownCleanModulesWith ctx inputs.siClosure
               root <- cacheRoot opts pkg
+              repo <- projectRootEff (packageDir pkg)
               fp <- compilerFingerprintEff
               manifestKey <- manifestKey ctx
               seed <- EffEnv.envGetEnv "VUNA_SEED"
@@ -568,7 +571,7 @@ materializePackage opts pkg specs sidecars =
               buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/test"
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/test" repo
                 cases = append (typedCasesOf cache ctx inputs clean specs) sideCases
               in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
 
@@ -911,7 +914,7 @@ typedRunArgv env cache bin =
     "VUNA_SEED=${cache.pcSeed}",
     "OCAMLOPT=${cache.pcOcamlopt}",
     "VUNA_BUILD_JOBS=${cache.pcBuildJobs}",
-    "VUNA_SUITE_ROOT=${env.envRepo}",
+    "VUNA_SUITE_ROOT=${cache.pcRepo}",
     "VUNA_TEST_ROOT=${cache.pcTestRoot}",
     bin
   ]

@@ -1,0 +1,47 @@
+-- | 引擎支持矩阵：产物只在「用户自定义 handler」时才发射 stack-switching 运行时。
+--
+-- 纯程序与只有内建宿主效应的程序（send 直连）在默认配置的引擎上直接可编译；
+-- 用户 handler 的产物被默认配置拒绝。开启 V8 实验特性后走到哪一步只作报告打印。
+module Typed.WasmEngineProbe where
+
+import Base
+import Base.Data.List
+import Base.Data.String
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Command as Command
+import Test.Env
+import Test.Expect
+import Test.Kit as Kit
+import Support.Matrix as Matrix
+
+export cases : List TCase.Case
+cases = [Kit.caseWith "wasm-engine-probe" (metaOf "effect-wasm") body]
+
+body : Eff [TestActionOp, TestEnv] Unit
+body =
+  do
+    Command.requireCommands ["node", "wasm-tools", "wasm-opt"]
+    repo <- Command.repoRoot
+    vuna <- Command.vunaPath
+    probe <-
+      Command.runArgv
+        "wasm-engine-probe"
+        []
+        Nothing
+        ["sh", "${repo}/test/suite/fixtures/wasm_engine_probe/probe.sh", vuna]
+    Command.checkObs
+      probe
+      [EExit 0, EContains "passed, 0 failed", EContains "default(pure)", EContains "default(console)", EContains "default(user)"]
+
+-- | 内部：e2e 元数据。
+metaOf : String -> TCase.Meta
+metaOf matrix =
+  TCase.Meta
+    ["declarative", "area:tests"]
+    "e2e"
+    (Matrix.labelsOf matrix)
+    TCase.Process
+    TCase.Shared
+    0
+    0

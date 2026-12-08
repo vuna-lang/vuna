@@ -1,0 +1,18 @@
+-- | typed 用例的矩阵标签（与 `Test.App.Matrix.labelsOf` 同口径的本地映射）。
+module Support.Matrix where
+
+import Base
+import Base.Data.List
+
+-- | 分类 → `layer:` / `matrix:` / `backend:` 标签。
+export labelsOf : String -> List String
+labelsOf "pure" = ["layer:pure", "matrix:pure", "backend:ocaml"]
+labelsOf "pure-cross" =
+  ["layer:pure", "matrix:pure-cross", "backend:ocaml", "backend:wasm", "backend:native"]
+labelsOf "effect-common" =
+  ["layer:effect", "matrix:effect-common", "backend:ocaml", "backend:wasm", "backend:native"]
+labelsOf "effect-native" =
+  ["layer:effect", "matrix:effect-native", "backend:ocaml", "backend:native"]
+labelsOf "effect-wasm" = ["layer:effect", "matrix:effect-wasm", "backend:ocaml", "backend:wasm"]
+labelsOf "effect-ocaml" = ["layer:effect", "matrix:effect-ocaml", "backend:ocaml"]
+labelsOf _ = ["layer:tool", "matrix:tool", "backend:ocaml"]

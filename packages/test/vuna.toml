@@ -28,6 +28,7 @@ modules = [
   "Test.Action",
   "Test.Bundle",
   "Test.Case",
+  "Test.Command",
   "Test.Driver",
   "Test.Engine",
   "Test.Env",
