@@ -77,10 +77,12 @@ export record PkgTestOpts where
   pkgStrictSkips : Bool
   -- | `--cache-dir DIR`：构建缓存根（相对路径按项目根解析）；缺省 `<项目根>/.local/test-cache`。
   pkgCacheDir : Maybe String
+  -- | `--explain`：只输出 case 的输入、动作与断言来源，不按测试执行。
+  pkgExplain : Bool
 
 -- | 默认选项。
 export defaultPkgTestOpts : PkgTestOpts
-defaultPkgTestOpts = PkgTestOpts [] [] [] [] [] [] Nothing False False False 1 0 False Nothing
+defaultPkgTestOpts = PkgTestOpts [] [] [] [] [] [] Nothing False False False 1 0 False Nothing False
 
 -- | 一个待物化的包内 case。
 export record PkgTestSpec where
@@ -113,6 +115,8 @@ record PkgTestCache where
   pcFailFast : Bool
   -- | `--strict-skips`，转发给 typed wrapper。
   pcStrictSkips : Bool
+  -- | `--explain`：wrapper 只列 inner case，不执行。
+  pcExplain : Bool
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -161,6 +165,127 @@ missingTestDir (pkg :: rest) =
     hasTest <- pathExistsDir "${packageDir pkg}/test"
     if hasTest then pure Nothing else pure (Just "test directory not found: ${packageDir pkg}/test")
 
+-- | `--explain`：逐包输出 typed 模块 / sidecar 的输入与动作；typed wrapper 以
+-- `VUNA_TYPED_EXPLAIN=1` 运行，只打印 inner case id。
+explainPackages : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
+explainPackages opts pkgs root =
+  do
+    env <- makeEnv root pkgs
+    _ <- explainAllPkgs opts env pkgs
+    pure (OkC 0)
+
+-- | 内部：按顺序输出包（打印不能用 `mapM`，其 effect 顺序会反转）。
+explainAllPkgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> TEnv.Env -> List Package -> Eff r Unit
+explainAllPkgs opts env [] = pure MkUnit
+explainAllPkgs opts env (pkg :: rest) =
+  do
+    _ <- explainPkg opts env pkg
+    explainAllPkgs opts env rest
+
+-- | 内部：一个包的 explain 输出。
+explainPkg : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> TEnv.Env -> Package -> Eff r Unit
+explainPkg opts env pkg =
+  do
+    hasTest <- pathExistsDir "${packageDir pkg}/test"
+    if not hasTest then
+      pure MkUnit
+    else
+      do
+        specsR <- discoverPackageSpecs opts pkg
+        sidecars <- discoverSidecars opts pkg
+        case specsR of
+          ErrC e =>
+            do
+              _ <- consolePrint "case ${ownerOf pkg}/typed/__broken__\n  error: ${diagText e}\n"
+              pure MkUnit
+          OkC specs =>
+            do
+              _ <- printTypedSpecs specs
+              _ <-
+                if isEmptyList specs then
+                  pure MkUnit
+                else
+                  do
+                    srcR <- materializePackage opts pkg specs []
+                    case srcR of
+                      ErrC e =>
+                        do
+                          _ <- consolePrint "case ${ownerOf pkg}/typed/__broken__\n  error: ${diagText e}\n"
+                          pure MkUnit
+                      OkC src =>
+                        do
+                          _ <- raise (TDriver.runIO env (driverOf opts [src]))
+                          pure MkUnit
+              _ <- printSidecars sidecars
+              pure MkUnit
+
+-- | 内部：typed 模块的静态计划。
+printTypedSpec : Member nConsole ConsoleOp r => PkgTestSpec -> Eff r Unit
+printTypedSpec spec =
+  do
+    _ <-
+      consolePrint
+        "case ${spec.specId}\n  input: ${specPath spec}\n  action: run typed module ${typedModuleOf spec.specRel}\n"
+    pure MkUnit
+
+-- | 内部：按顺序输出 typed 模块。
+printTypedSpecs : Member nConsole ConsoleOp r => List PkgTestSpec -> Eff r Unit
+printTypedSpecs [] = pure MkUnit
+printTypedSpecs (spec :: rest) =
+  do
+    _ <- printTypedSpec spec
+    printTypedSpecs rest
+
+-- | 内部：按顺序输出 sidecar。
+printSidecars : Member nConsole ConsoleOp r => List CaseToml.Sidecar -> Eff r Unit
+printSidecars [] = pure MkUnit
+printSidecars (sidecar :: rest) =
+  do
+    _ <- printSidecar sidecar
+    printSidecars rest
+
+-- | 内部：按顺序输出 sidecar 观测。
+printSideObserves : Member nConsole ConsoleOp r => List CaseToml.SidecarObserve -> Eff r Unit
+printSideObserves [] = pure MkUnit
+printSideObserves (spec :: rest) =
+  do
+    _ <- printSideObserve spec
+    printSideObserves rest
+
+-- | 内部：sidecar 的动作 / 断言计划。
+printSidecar : Member nConsole ConsoleOp r => CaseToml.Sidecar -> Eff r Unit
+printSidecar sidecar =
+  do
+    _ <- consolePrint "case ${sidecar.scId}\n  input: ${sidecar.scPkgDir}\n"
+    _ <- printSideObserves sidecar.scObserves
+    _ <-
+      case sidecar.scError of
+        Nothing => pure MkUnit
+        Just msg =>
+          do
+            _ <- consolePrint "  error: ${msg}\n"
+            pure MkUnit
+    if isEmptyList sidecar.scExpect then
+      pure MkUnit
+    else
+      do
+        _ <- consolePrint "  cross: ${join ", " (map TExpect.expectLabelOf sidecar.scExpect)}\n"
+        pure MkUnit
+
+-- | 内部：一条 sidecar 观测。
+printSideObserve : Member nConsole ConsoleOp r => CaseToml.SidecarObserve -> Eff r Unit
+printSideObserve spec =
+  do
+    _ <-
+      consolePrint
+        "  observe: ${actionText (observeAction spec)}\n    expect: ${join ", " (map TExpect.expectLabelOf (observeExpects spec))}\n"
+    pure MkUnit
+
+-- | 内部：动作的展示文本。
+actionText : TAction.Action -> String
+actionText (TAction.AExec argv) = "exec ${join " " argv}"
+actionText (TAction.ARun args) = "run ${join " " args}"
+
 -- | 内部：发现后运行 / 列表。
 runPackagesGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
 runPackagesGo opts pkgs root =
@@ -169,7 +294,9 @@ runPackagesGo opts pkgs root =
     case sourcesR of
       ErrC e => pure (ErrC e)
       OkC sources =>
-        if opts.pkgListOnly then
+        if opts.pkgExplain then
+          explainPackages opts pkgs root
+        else if opts.pkgListOnly then
           do
             let driver = driverOf opts sources
             _ <- consolePrint "${TDriver.renderList driver}\n"
@@ -428,7 +555,7 @@ materializePackage opts pkg specs sidecars =
               manifestKey <- manifestKey ctx
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain
                 cases = append (typedCasesOf cache ctx inputs clean specs) sideCases
               in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
 
@@ -605,22 +732,21 @@ runSideObserve vuna env sidecar observe =
             ("${env.envTmp}/sidecar-${strFromInt now}")
             (substSideVars vuna env sidecar argv)
         TAction.ARun args =>
-          do
-            _ <-
-              runSideProc
-                sidecar
-                observe
-                stdinText
-                ("${env.envTmp}/sidecar-build-${strFromInt now}")
-                [vuna, "build", sidecar.scPkgDir]
-            runSideProc
-              sidecar
-              observe
-              stdinText
-              ("${env.envTmp}/sidecar-run-${strFromInt now}")
-              (append [vuna, "run", "--no-build", sidecar.scPkgDir, "--"] args)
+          runSideProc
+            sidecar
+            observe
+            stdinText
+            ("${env.envTmp}/sidecar-run-${strFromInt now}")
+            (append [vuna, "run", sidecar.scPkgDir, "--"] args)
     artifacts <- collectArtifacts sidecar.scCwd (allObserveExpects sidecar.scObserves)
-    pure (SideObserved ({ (TObserve.observationOfProc res) | obsArtifacts = artifacts }))
+    let
+      observed = TObserve.observationOfProc res
+      outText =
+        if TAction.isRun (observeAction observe) then
+          TObserve.stripBuildProgress observed.obsOut
+        else
+          observed.obsOut
+    pure (SideObserved ({ observed | obsOut = outText, obsArtifacts = artifacts }))
 
 -- | 内部：跑一个观测进程。
 runSideProc : CaseToml.Sidecar -> CaseToml.SidecarObserve -> Maybe String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] THost.ProcResult
@@ -706,7 +832,7 @@ evalEntry ctx inputs clean path = dtEvalTestEntry ctx path inputs.siDepIfaces cl
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 buildCacheSchema : String
-buildCacheSchema = "vuna-pkg-test-build 2"
+buildCacheSchema = "vuna-pkg-test-build 3"
 
 -- | 内部：typed wrapper 固定 import 的模块（与 `typedWrapperSource` 共用同一份清单）。
 typedWrapperImports : List String
@@ -756,6 +882,7 @@ typedRunArgv env cache bin =
     cases = join "\n" cache.pcCaseFilters
     failFast = if cache.pcFailFast then "1" else ""
     strict = if cache.pcStrictSkips then "1" else ""
+    explain = if cache.pcExplain then "1" else ""
   in [
     "env",
     "TMPDIR=${env.envTmp}",
@@ -766,6 +893,7 @@ typedRunArgv env cache bin =
     "VUNA_TYPED_CASES=${cases}",
     "VUNA_TYPED_FAIL_FAST=${failFast}",
     "VUNA_TYPED_STRICT_SKIPS=${strict}",
+    "VUNA_TYPED_EXPLAIN=${explain}",
     bin
   ]
 
