@@ -68,6 +68,8 @@ results =
     ("cross-diff",
       not
         (Expect.passed (Observe.checkCaseExpect [obs, { other | obsOut = "different" }] (Expect.ECross [0, 1])))),
+    ("strip-build",
+      Observe.stripBuildProgress "compile A\nbuilt B\nskipped (library): x\nhello" == "hello"),
     ("paths", Expect.expectPathsOf (Expect.EFile "x" "") == ["x"]),
     ("label", Expect.expectLabelOf (Expect.EExit 0) == "exit")
   ]

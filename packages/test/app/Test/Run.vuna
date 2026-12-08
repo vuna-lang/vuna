@@ -2514,6 +2514,44 @@ checkAllSteps (e :: rest) =
     TEnv.check e
     checkAllSteps rest
 
+-- | `--explain`：每个 case 的输入、动作序列与断言来源；不执行。
+explainSuite : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> List Case -> Eff r Int
+explainSuite env cases =
+  do
+    _ <- printCompiler env
+    _ <- explainCases cases
+    pure 0
+
+-- | 内部：输出一个 case 的静态计划。
+explainOne : Member nConsole ConsoleOp r => Case -> Eff r Unit
+explainOne c =
+  do
+    _ <- printLine "case ${c.caseId}"
+    _ <- printLine "  input: ${join " " c.caseInputs}"
+    _ <- explainLines (explainLinesOf c)
+    pure MkUnit
+
+-- | 内部：按顺序输出全部 case（`mapM` 的 effect 顺序会反转，打印必须显式递归）。
+explainCases : Member nConsole ConsoleOp r => List Case -> Eff r Unit
+explainCases [] = pure MkUnit
+explainCases (c :: rest) =
+  do
+    _ <- explainOne c
+    explainCases rest
+
+-- | 内部：按顺序输出计划行。
+explainLines : Member nConsole ConsoleOp r => List String -> Eff r Unit
+explainLines [] = pure MkUnit
+explainLines (line :: rest) =
+  do
+    _ <- printLine "  ${line}"
+    explainLines rest
+
+-- | 内部：计划为空时至少说明这是普通 Vuna body。
+explainLinesOf : Case -> List String
+explainLinesOf c =
+  if listLength c.caseExplain == 0 then ["action: package-defined Vuna body"] else c.caseExplain
+
 -- | 内部：`--list`：id 由 `Test.Case` 渲染。
 listSuiteNext : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r => Env -> SuiteOpts -> Suite -> List Case -> Eff r Int
 listSuiteNext env opts suite cases =
@@ -2861,13 +2899,13 @@ runSuiteOnce sess opts suite =
       cases0 = filterCases opts (append (append (append discovered (areaAuditCase knownAreas discovered)) (auditCases orphans)) minCase)
     in do
       -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。
-      _ <- if opts.suiteListOnly then pure 0 else if opts.suiteInventory then pure 0 else warmIfaces env
+      _ <- if opts.suiteListOnly || opts.suiteExplain then pure 0 else if opts.suiteInventory then pure 0 else warmIfaces env
       cases1 <-
         case opts.suiteChanged of
           Just rev => changedFilter env rev cases0
           Nothing => pure cases0
       cases <- if opts.suiteLastFailed then filterLastFailed env cases1 else pure cases1
-      result <- if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseIdOf discovered) cases
+      result <- if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite (map caseIdOf discovered) cases
       _ <- childRunIn "/" ["rm", "-rf", tmp]
       pure result
 

@@ -33,45 +33,56 @@ import Test.Report
 export runTypedModule : Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nFs FsOp r, Member nProcess ProcessOp r, Member nEnv EnvOp r => String -> String -> List Case -> Eff r String
 runTypedModule caseKey casePrefix cases =
   do
-    env <- readRunEnv caseKey
-    filters <- envLines "VUNA_TYPED_FILTERS"
-    caseFilters <- envLines "VUNA_TYPED_CASES"
-    failFast <- envFlag "VUNA_TYPED_FAIL_FAST"
-    strictSkips <- envFlag "VUNA_TYPED_STRICT_SKIPS"
-    let
-      caseMode = not (listEmpty caseFilters)
-      innerFilters = if caseMode then caseFilters else filters
-      opts =
-        { defaultOpts
-          | optsFilters = innerFilters,
-          optsFailFast = failFast,
-          optsStrictSkips = strictSkips
-        }
-      project = CaseSet casePrefix (namespaceCases casePrefix cases)
-      selected = (selectProject opts project).projectCases
-      effective =
-        if caseMode then
-          opts
-        else if listEmpty selected && not (listEmpty filters) then
-          { defaultOpts | optsFailFast = failFast, optsStrictSkips = strictSkips }
-        else
-          opts
-    if caseMode && listEmpty selected then
+    explain <- envFlag "VUNA_TYPED_EXPLAIN"
+    if explain then
       do
-        -- `--case` 会选中作用域里的全部 typed 模块；没有命中的模块只告警，不算失败。
-        _ <- consoleEprint ("no typed case matched: " ++ join ", " caseFilters ++ "\n")
+        _ <- printInnerCases casePrefix cases
         pure ""
     else
       do
-        results <- runProjectMixed (\i, op => runHostReal i op) effective env project
-        writeInnerResults results
-        if exitCode effective results == 0 then
-          pure ""
+        env <- readRunEnv caseKey
+        filters <- envLines "VUNA_TYPED_FILTERS"
+        caseFilters <- envLines "VUNA_TYPED_CASES"
+        failFast <- envFlag "VUNA_TYPED_FAIL_FAST"
+        strictSkips <- envFlag "VUNA_TYPED_STRICT_SKIPS"
+        let
+          caseMode = not (listEmpty caseFilters)
+          innerFilters = if caseMode then caseFilters else filters
+          opts = { defaultOpts | optsFilters = innerFilters, optsFailFast = failFast, optsStrictSkips = strictSkips }
+          project = CaseSet casePrefix (namespaceCases casePrefix cases)
+          selected = (selectProject opts project).projectCases
+          effective = if caseMode then opts else if listEmpty selected && not (listEmpty filters) then { defaultOpts | optsFailFast = failFast, optsStrictSkips = strictSkips } else opts
+        if caseMode && listEmpty selected then
+          do
+            -- `--case` 会选中作用域里的全部 typed 模块；没有命中的模块只告警，不算失败。
+            _ <- consoleEprint ("no typed case matched: " ++ join ", " caseFilters ++ "\n")
+            pure ""
         else
           do
-            _ <- consoleEprint (renderPretty results ++ "\n")
-            _ <- selfExit 1
-            pure ""
+            results <- runProjectMixed (\i, op => runHostReal i op) effective env project
+            writeInnerResults results
+            if exitCode effective results == 0 then
+              pure ""
+            else
+              do
+                _ <- consoleEprint (renderPretty results ++ "\n")
+                _ <- selfExit 1
+                pure ""
+
+-- | `--explain`：按顺序列 inner case。
+printInnerCases : Member nConsole ConsoleOp r => String -> List Case -> Eff r Unit
+printInnerCases prefix [] = pure MkUnit
+printInnerCases prefix (c :: rest) =
+  do
+    _ <- printInnerCase prefix c
+    printInnerCases prefix rest
+
+-- | `--explain`：列一个 inner case（不执行）。
+printInnerCase : Member nConsole ConsoleOp r => String -> Case -> Eff r Unit
+printInnerCase prefix c =
+  do
+    _ <- consolePrint "  inner: ${prefix}::${c.caseId}\n"
+    pure MkUnit
 
 -- | 把 inner case 结果写成 TSV（`id<TAB>status<TAB>ms`），供外层做结构化报告。
 writeInnerResults : Member nFs FsOp r, Member nEnv EnvOp r => List CaseResult -> Eff r Unit

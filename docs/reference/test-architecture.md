@@ -120,6 +120,8 @@ suite body 与 steps 执行器都直接产出 `Test.Expect` 数据断言；steps
   归一化为 `<ADDR>` / `<DUR>`。
 - 报告：统一走 `Test.Report`（pretty / JSONL / JUnit / list）；`Test.Run` 在结果上
   再做耗时表 / `--timings` / `jitter` / 汇总，`blessed` / `allow` 等状态仍由 pipeline 产生。
+- `--explain` 不走 Engine：suite 读 discovery 记下的 `caseExplain`（corpus / steps），
+  package 测试先列 typed / sidecar，再用 `VUNA_TYPED_EXPLAIN=1` 让 wrapper 只打印 inner case id。
 - 重复运行：`Run.repeatBody` 在 body 层跑 N 次并写 `jitter` 事件；`finishResults` 打印
   `jitter:` 行。逐轮状态翻转数暂记 0，`resRuns` / `resMinMs` / `resMaxMs` 仍可用。
 
