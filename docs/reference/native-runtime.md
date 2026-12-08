@@ -73,7 +73,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   `fork` + `execve("/bin/sh", ["-c", cmd])` + `wait4`；实参按 shell 单引号转义）、
   `@vuna@prim_eff_spawn`（`fork` + `execve("/proc/self/exe", argv)`，argv[0] 是本进程路径）、
   `@vuna@prim_eff_wait`（`wait4` 取退出码，被信号杀死按 1）、`@vuna@host@exitOp`。
-- 未实现的宿主面：stdin 的 `@vuna@host@readLine` / `readBytes`（编译器闭包不可达）与 net。
+- 未实现的宿主面：net。stdin 的 `@vuna@host@readLine` / `readBytes` 走 `read(0, ...)`。
 - 续延：`perform` / `handle` 由库机器（`Base.Effect.Core` 的 `Control` 循环）执行，见
   [native.md](native.md) §3.4；宿主原语（`@vuna@prim_eff_*` / `@vuna@host@*`）的实现面以 `Native.Runtime` 的符号映射为准，未列出的符号由
   `RuntimeTable` 测试登记为缺口。
@@ -351,7 +351,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 - 续延是**一次性**（one-shot）：resume 两次被 epoch 表拒绝；multi-shot 不做。顺序 effect
   的栈深是常量（trampoline），不随 perform 次数增长；延迟 answer 的 handler（answer 是函数）
   走 `runDetached` + `MkSeed` 快照恢复（[effect-machine.md](effect-machine.md) §9.7）。
-- stdin 的 `readLine` / `readBytes` 与 net。
+- net。
 - **多线程原语**：`clone` + futex 已实现（`thread_*` / `mutex*` / `condvar*` / `atomic*`），
   并行区用 **STW + safepoint** 回收（TCB 在 `%fs`、线程表、`saved_rsp` / park 协议、
   循环头 `rt_safepoint`、futex 等待与阻塞宿主 syscall 的 `block_begin`/`block_end` 标记）。
