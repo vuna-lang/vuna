@@ -9201,6 +9201,22 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchStatOff:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchDirBufOff:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersCap
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersCap:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersBytes
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersBytes:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesArenaBytes
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesArenaBytes:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesRegionBytes
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesRegionBytes:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchDirNamesOff
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchDirNamesOff:
@@ -11450,7 +11466,7 @@ rt_build_cmd:
   sub rsp, 32
   mov qword ptr [rbp-8], 0
   mov rax, qword ptr fs:[40]
-  add rax, 73472
+  add rax, 2400512
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rdi
   mov qword ptr [rbp-32], 1
@@ -11511,7 +11527,7 @@ rt_build_cmd:
   mov rcx, [rbp-16]
   mov byte ptr [rcx], 0
   mov rax, qword ptr fs:[40]
-  add rax, 73472
+  add rax, 2400512
   rt_build_cmd_end:
   mov rsp, rbp
   pop rbp
@@ -11533,7 +11549,7 @@ rt_tryRunIn:
   call rt_str_to_c
   mov rdi, rax
   mov rsi, qword ptr fs:[40]
-  add rsi, 73472
+  add rsi, 2400512
   call rt_cmd_run_sh
   rt_tryRunIn_end:
   mov rsp, rbp
@@ -11547,13 +11563,13 @@ rt_spawn_self:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-48], 0
   mov rax, qword ptr fs:[40]
-  add rax, 143104
+  add rax, 2470144
   lea rcx, [rip + rt_data_proc_self_exe]
   mov qword ptr [rax], rcx
   mov qword ptr [rbp-16], 1
   mov qword ptr [rbp-24], rdi
   mov rax, qword ptr fs:[40]
-  add rax, 145152
+  add rax, 2472192
   mov qword ptr [rbp-32], rax
   .Lrt_spw_loop:
   mov rax, [rbp-24]
@@ -11569,7 +11585,7 @@ rt_spawn_self:
   mov qword ptr [rbp-32], rax
   mov rcx, [rbp-16]
   mov rdx, qword ptr fs:[40]
-  add rdx, 143104
+  add rdx, 2470144
   shl rcx, 3
   add rdx, rcx
   mov rcx, [rbp-40]
@@ -11584,12 +11600,12 @@ rt_spawn_self:
   .Lrt_spw_done:
   mov rcx, [rbp-16]
   mov rdx, qword ptr fs:[40]
-  add rdx, 143104
+  add rdx, 2470144
   shl rcx, 3
   add rdx, rcx
   mov qword ptr [rdx], 0
   mov rdi, qword ptr fs:[40]
-  add rdi, 143104
+  add rdi, 2470144
   mov rsi, [rbp-16]
   call rt_spawn_exec
   rt_spawn_self_end:
@@ -14315,11 +14331,11 @@ rt_now_us:
   mov qword ptr [rbp-8], 0
   xor rdi, rdi
   mov rsi, qword ptr fs:[40]
-  add rsi, 8599328
+  add rsi, 10926368
   mov rax, 228
   syscall
   mov rcx, qword ptr fs:[40]
-  add rcx, 8599328
+  add rcx, 10926368
   mov rax, [rcx]
   imul rax, 1000000
   mov r8, rax
@@ -14344,7 +14360,7 @@ rt_sleep_us:
   mov rcx, 1000000
   div rcx
   mov r9, qword ptr fs:[40]
-  add r9, 8599328
+  add r9, 10926368
   mov qword ptr [r9], rax
   imul rdx, 1000
   mov qword ptr [r9+8], rdx
@@ -14370,7 +14386,7 @@ rt_is_tty:
   mov rdi, 1
   mov rsi, 21505
   mov rdx, qword ptr fs:[40]
-  add rdx, 8599344
+  add rdx, 10926384
   mov rax, 16
   syscall
   cmp rax, 0
@@ -14894,7 +14910,7 @@ rt_try_read_file_range:
   mov rcx, [rbp-48]
   mov rdi, [rbp-40]
   mov rsi, qword ptr fs:[40]
-  add rsi, 210720
+  add rsi, 2537760
   add rsi, rcx
   mov rdx, [rbp-32]
   sub rdx, rcx
@@ -14915,7 +14931,7 @@ rt_try_read_file_range:
   mov rax, 3
   syscall
   mov rdi, qword ptr fs:[40]
-  add rdi, 210720
+  add rdi, 2537760
   mov rsi, [rbp-48]
   call rt_str_from_bytes
   jmp rt_try_read_file_range_end
@@ -15480,10 +15496,11 @@ rt_dir_open:
 rt_dir_names:
   push rbp
   mov rbp, rsp
-  sub rsp, 56
+  sub rsp, 72
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-64], 0
   .Lrt_dn_outer:
   call rt_block_begin_if_parallel
   mov rdi, [rbp-16]
@@ -15525,21 +15542,42 @@ rt_dir_names:
   je .Lrt_dn_skip
   .Lrt_dn_take:
   mov rcx, [rbp-24]
-  cmp rcx, 4032
-  jl .Lrt_dn_store
-  mov rax, -5
-  jmp rt_dir_names_end
-  .Lrt_dn_store:
-  mov rcx, [rbp-24]
+  cmp rcx, 32768
+  jge .Lrt_dn_toomany
   mov rdx, qword ptr fs:[40]
   add rdx, 41216
+  add rdx, 262144
+  add rdx, [rbp-64]
+  mov qword ptr [rbp-72], rdx
+  xor r10, r10
+  .Lrt_dn_copy:
+  movzx rax, byte ptr [r9+r10]
+  cmp rax, 0
+  je .Lrt_dn_copy_done
+  mov r11, [rbp-64]
+  add r11, r10
+  add r11, 1
+  cmp r11, 2097152
+  jge .Lrt_dn_toomany
+  mov byte ptr [rdx+r10], al
+  add r10, 1
+  jmp .Lrt_dn_copy
+  .Lrt_dn_copy_done:
+  mov byte ptr [rdx+r10], 0
+  mov rcx, [rbp-24]
   shl rcx, 3
-  add rdx, rcx
-  mov rax, [rbp-56]
-  mov qword ptr [rdx], rax
+  mov r11, qword ptr fs:[40]
+  add r11, 41216
+  add r11, rcx
+  mov rdx, [rbp-72]
+  mov qword ptr [r11], rdx
   mov rcx, [rbp-24]
   add rcx, 1
   mov qword ptr [rbp-24], rcx
+  mov r11, [rbp-64]
+  add r11, r10
+  add r11, 1
+  mov qword ptr [rbp-64], r11
   .Lrt_dn_skip:
   mov rcx, [rbp-32]
   add rcx, [rbp-48]
@@ -15548,6 +15586,8 @@ rt_dir_names:
   .Lrt_dn_done:
   mov rax, [rbp-24]
   jmp rt_dir_names_end
+  .Lrt_dn_toomany:
+  mov rax, -5
   .Lrt_dn_ret:
   jmp rt_dir_names_end
   rt_dir_names_end:
@@ -15698,7 +15738,7 @@ rt_cmd_run_sh:
   xor rax, rax
   mov qword ptr fs:[32], rax
   mov rdi, qword ptr fs:[40]
-  add rdi, 139008
+  add rdi, 2466048
   mov rsi, 524288
   mov rax, 293
   syscall
@@ -15706,7 +15746,7 @@ rt_cmd_run_sh:
   jl .Lrt_sh_nopipe
   lea rcx, [rip + rt_data_sh_path]
   mov rdx, qword ptr fs:[40]
-  add rdx, 210688
+  add rdx, 2537728
   mov qword ptr [rdx], rcx
   lea rcx, [rip + rt_data_sh_dash_c]
   mov qword ptr [rdx+8], rcx
@@ -15725,7 +15765,7 @@ rt_cmd_run_sh:
   je .Lrt_sh_child
   mov qword ptr [rbp-40], rax
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx+4]
   mov rax, 3
   syscall
@@ -15758,16 +15798,16 @@ rt_cmd_run_sh:
   mov rdi, [rbp-40]
   call rt_child_drop
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx]
   mov rsi, qword ptr fs:[40]
-  add rsi, 210688
+  add rsi, 2537728
   mov rdx, 8
   mov rax, 0
   syscall
   push rax
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx]
   mov rax, 3
   syscall
@@ -15775,7 +15815,7 @@ rt_cmd_run_sh:
   cmp rax, 0
   jle .Lrt_sh_status
   mov rcx, qword ptr fs:[40]
-  add rcx, 210688
+  add rcx, 2537728
   mov rdi, [rcx]
   call rt_fs_fail
   mov rax, -1
@@ -15804,7 +15844,7 @@ rt_cmd_run_sh:
   mov rax, 61
   syscall
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx]
   mov rax, 3
   syscall
@@ -15814,7 +15854,7 @@ rt_cmd_run_sh:
   jmp rt_cmd_run_sh_end
   .Lrt_sh_child:
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx]
   mov rax, 3
   syscall
@@ -15824,13 +15864,13 @@ rt_cmd_run_sh:
   cmp rax, 0
   jge .Lrt_sh_cd_ok
   mov rcx, qword ptr fs:[40]
-  add rcx, 210688
+  add rcx, 2537728
   mov qword ptr [rcx], rax
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx+4]
   mov rsi, qword ptr fs:[40]
-  add rsi, 210688
+  add rsi, 2537728
   mov rdx, 8
   mov rax, 1
   syscall
@@ -15851,7 +15891,7 @@ rt_cmd_run_sh:
   mov rdx, rax
   lea rdi, [rip + rt_data_sh_path]
   mov rsi, qword ptr fs:[40]
-  add rsi, 210688
+  add rsi, 2537728
   mov rax, 59
   syscall
   mov rdi, 127
@@ -15866,12 +15906,12 @@ rt_cmd_run_sh:
   mov qword ptr [rbp-32], rax
   call rt_sig_unblock
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx]
   mov rax, 3
   syscall
   mov rcx, qword ptr fs:[40]
-  add rcx, 139008
+  add rcx, 2466048
   mov edi, dword ptr [rcx+4]
   mov rax, 3
   syscall
@@ -16441,7 +16481,7 @@ rt_env_filter:
   .Lrt_ef_filter:
   mov r8, [rip + rt_envp]
   mov r9, qword ptr fs:[40]
-  add r9, 8599536
+  add r9, 10926576
   lea r10, [rip + rt_data_env_prefix]
   xor r11, r11
   xor rax, rax
@@ -17007,7 +17047,7 @@ rt_init_tcb_scratch:
   mov qword ptr fs:[32], rdx
   mov qword ptr fs:[56], rdx
   xor rdi, rdi
-  mov rsi, 8607728
+  mov rsi, 10934768
   mov rdx, 3
   mov r10, 16418
   mov r8, -1
