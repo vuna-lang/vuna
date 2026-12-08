@@ -71,6 +71,16 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   `packages/vunac/test/Typed/RuntimeTable.vuna` 冻结；关闭缺口时同步删掉登记项，否则测试报
   「listed as a gap but implemented」。
 
+- 观测：`@vuna@obs@*` 实现 level 1–2 的叶子事件（mark / counter / span，含 `spanLab`
+  的 `args.def`），trace 是 `vuna-obs 1` JSONL，写进 `VUNA_OBS_FILE` 或
+  `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`（目录不存在就 `mkdirat`；`O_APPEND|O_CLOEXEC`，
+  打开时先写 `M` 头行）。level 首次读 `VUNA_OBS` 缓存，关闭路径是一次整数比较；每个事件
+  在进程级行缓冲里拼好后**一次** `write`，写入用 `block_begin_if_parallel` 包住。文本日志
+  （`log@on` / `log@emit`）与采样（`sampleStart/Stop`）仍是 no-op；native 只认 env，
+  不解析 `--obs*` argv。打开中的 span 用 256 个固定槽（token = 槽下标），并发线程竞争时
+  最多丢一条 span，不会写坏内存。实现见 `Vuna.Target.Native.ObsRuntime`，规范见
+  [observability.md](../tooling/observability.md) O12 / §4.1。
+
 ## 资源限制
 
 `_start` 在 `vuna_main` 之前按程序用到的子系统发初始化调用；配置全部来自 env，**不进

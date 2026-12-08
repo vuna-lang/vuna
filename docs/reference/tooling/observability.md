@@ -26,7 +26,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按 `Domain.self_index` 注册到全局表，信号处理器不碰 `Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = `Gc` 计数器差（便宜、确定）+ 可选的 `Gc.Memprof` 分配栈（level 3）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC}/self/status` 的 `VmRSS` / `VmHWM`） | 宿主 `Unix` 没有 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
 | O11 | **不提供 live 调试服务**：trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只维护一条离线 trace 通道，不引入第二套调试协议 |
-| O12 | wasm / native 后端只提供**叶子原语**的 no-op 桩；`obsSpan` 应用 thunk 并返回结果，但不写计时事件 | 两个后端都不支持 trace 写入；thunk 语义与 OCaml 关闭路径一致，不能吞掉用户计算 |
+| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）；**采样（`sampleStart/Stop`）在 native 仍是 no-op**；wasm 后端仍是全 no-op 桩 | native 的 trace 走与 OCaml 同一 schema；每事件一次 `write`、关闭路径一次整数比较；采样需要 SIGPROF + 栈捕获，单独一轮做（gh#844）。wasm 的 span 只透传 thunk，不写事件 |
 | O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
 | O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
 
@@ -190,9 +190,22 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 
 核心求值（`Core.Eval`）把 `level`/`counter`/`mark`/`sampleStart`/`sampleStop` 归约成
 `VInt 0`，`span` 归约成「把 thunk 应用到 0」，`log@on` 归约成 `VBool False`、`log@emit`
-归约成 `VInt 0`——核心求值永远静默（文本日志同样不输出）。wasm/native 后端：叶子原语为
-no-op（`log@on` 恒 `False`、`log@emit` 恒 `0`），`span` / `spanLab` 应用 thunk 后返回结果，
-不写事件（O12）。隐藏原语的源码级放行按包归属（第一方包清单），不看模块名前缀。
+归约成 `VInt 0`——核心求值永远静默（文本日志同样不输出）。
+
+后端差异（O12）：
+
+- **OCaml 后端**是参考实现：level 0–3 全量、采样可用。
+- **native 后端**（`Vuna.Target.Native.ObsRuntime`）实现 level 1–2：level 首次读 `VUNA_OBS`
+  并缓存；事件写进 `VUNA_OBS_FILE`，否则 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`
+  （`O_APPEND|O_CLOEXEC`，打开时先写 `M` 头行）。`mark` / `counter` / `span`（含
+  `spanLab` 的 `args.def`）与 name/cat/label 的 JSON 转义都在运行时内完成；每个事件**一次**
+  `write`，关闭时只做一次整数比较。native 只认 env（不解析 `--obs*` argv，O13 的跨进程口径），
+  打开中的 span 用固定 256 槽（并发线程竞争时最多丢一条 span，不破坏内存）。
+  `sampleStart/Stop` 仍返回 0（采样未实现）。
+- **wasm** 仍是全 no-op：`log@on` 恒 `False`、`log@emit` 恒 `0`，`span` / `spanLab` 应用
+  thunk 后返回结果，不写事件。
+
+隐藏原语的源码级放行按包归属（第一方包清单），不看模块名前缀。
 
 ### 库层 `Obs`（生态包 `vuna-obs`）
 
@@ -418,7 +431,8 @@ vuna-dev obs validate TRACE
   投递给正在消耗 CPU 的线程；每 domain 的样本环保证不共享可变状态、`args.domain` 可归属，
   但短窗口内不保证每个 domain 都被采样到。需要「每个 domain 必有一条」时不能用采样，改用
   每 domain 自己的 span / 计数。
-- wasm/native 的 span 只透传 thunk，不产生事件；采样同样不生效（O12）。
+- wasm 的 span 只透传 thunk，不产生事件；native 已有 level 1–2 的事件，但**采样在 native 仍
+  不生效**（`sampleStart/Stop` 返回 0，O12）。
 - trace 与缓存：trace 永不进对象库（O5），因此「同一输入两次构建的 trace 不可比较字节」是设计
   而不是缺陷——比较用 `summarize --baseline`。
 
