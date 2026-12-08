@@ -9371,42 +9371,39 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_checkDebugConstruct:
 vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L551:
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov qword ptr [rbp-32], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx+56]
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
-  mov rdx, [rbp-48]
-  mov rcx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
-  mov qword ptr [rbp-72], rax
+  mov rdx, rax
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
+  mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov qword ptr [rbp-80], rax
-  cmp qword ptr [rbp-80], 1
+  mov qword ptr [rbp-72], rax
+  cmp qword ptr [rbp-72], 1
   jne .L552
-  mov rdx, [rbp-72]
+  mov rdx, [rbp-64]
   mov rax, [rdx+8]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Loader_x46_Modules_x46_modulePackageOf
   .L552:
-  cmp qword ptr [rbp-80], 0
+  cmp qword ptr [rbp-72], 0
   jne .L554
   .L552x:
   lea rax, [rip + .Llit_24]

@@ -645,16 +645,15 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_scoreBump:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov rbx, rsi
   .L29:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_Int]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
-  mov rdx, rbx
-  mov rcx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
+  mov rsi, rbx
+  mov rdx, [rbp-16]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9168
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -664,42 +663,38 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_scoreBump:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_Int]
-  mov qword ptr [rbp-56], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-56], rax
   mov r11, rbx
   mov rax, [rbp-48]
   add rax, 1
   shl rax, 1
   sar rax, 1
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-80], rax
   mov rdi, [rbp-56]
-  mov rsi, [rbp-64]
-  mov rdx, r11
-  mov rcx, [rbp-80]
-  mov r8, rax
+  mov rsi, r11
+  mov rdx, [rbp-72]
+  mov rcx, rax
   mov rsp, rbp
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9170
   .L30:
   cmp qword ptr [rbp-40], 0
   jne .L32
   .L30x:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_Int]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
-  mov rdx, rbx
-  mov rcx, 1
-  mov r8, [rbp-16]
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
+  mov rsi, rbx
+  mov rdx, 1
+  mov rcx, [rbp-16]
   mov rsp, rbp
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insert_x36_s9170
   .L32:
   call rt_trap_impossible
   .L33:
@@ -740,27 +735,24 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_slotScoresOf:
   .L34:
   lea rax, [rip + vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_slotScoresOf_lam35_2]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_Int]
-  mov qword ptr [rbp-32], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
-  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-32], rax
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
-  mov rsi, [rbp-40]
-  mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList
-  mov qword ptr [rbp-56], rax
+  mov rsi, rax
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9169
+  mov qword ptr [rbp-48], rax
   lea rax, [rip + vuna_static_vuna_gv_Vuna_x46_Target_x46_Native_x46_Regs_x46_instrSlotOffs_1]
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-56], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-72], rax
-  mov rdi, [rbp-64]
+  mov qword ptr [rbp-64], rax
+  mov rdi, [rbp-56]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_concatMap
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   mov rdi, [rbp-24]
-  mov rsi, [rbp-56]
+  mov rsi, [rbp-48]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -774,11 +766,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_slotScoreOf:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L36:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_Int]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
-  mov rdx, [rbp-24]
-  mov rcx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
+  mov rsi, [rbp-24]
+  mov rdx, [rbp-16]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9168
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]

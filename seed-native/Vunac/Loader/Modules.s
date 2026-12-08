@@ -1759,11 +1759,10 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_entriesByName:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L160:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-16]
-  mov rcx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-16]
+  mov rdx, [rbp-24]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1891,23 +1890,21 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOfGo:
 vuna_Vunac_x46_Loader_x46_Modules_x46_exportIndexOf:
   push rbp
   mov rbp, rsp
-  sub rsp, 64
+  sub rsp, 48
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
+  .p2align 4
   .L170:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov qword ptr [rbp-32], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-32], rax
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-48], rax
+  mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
-  mov rsi, [rbp-40]
-  mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList
-  mov qword ptr [rbp-56], rax
+  mov rsi, rax
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
+  mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
   mov rsp, rbp
@@ -1922,11 +1919,10 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleExportIdxOpt:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L171:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-24]
-  mov rcx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-24]
+  mov rdx, [rbp-16]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5047,40 +5043,34 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf_lam349:
 vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf:
   push rbp
   mov rbp, rsp
-  sub rsp, 96
+  sub rsp, 80
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L348:
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov qword ptr [rbp-24], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov qword ptr [rbp-32], rax
+  mov qword ptr [rbp-24], rax
   lea rax, [rip + vuna_static_vuna_Vunac_x46_Loader_x46_Modules_x46_moduleTblOf_lam349_1]
-  mov qword ptr [rbp-40], rax
+  mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
-  mov rdi, [rbp-40]
+  mov qword ptr [rbp-40], rax
+  mov rdi, [rbp-32]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_map
-  mov qword ptr [rbp-56], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov qword ptr [rbp-64], rax
+  mov qword ptr [rbp-48], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov qword ptr [rbp-72], rax
+  mov qword ptr [rbp-56], rax
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-80], rax
-  mov rdi, [rbp-64]
-  mov rsi, [rbp-72]
-  mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList
-  mov qword ptr [rbp-88], rax
+  mov qword ptr [rbp-64], rax
+  mov rdi, [rbp-56]
+  mov rsi, rax
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
+  mov qword ptr [rbp-72], rax
   mov rdi, [rbp-24]
-  mov rsi, [rbp-32]
-  mov rdx, [rbp-56]
-  mov rcx, rax
+  mov rsi, [rbp-48]
+  mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9153
 .globl vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel
 vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel:
   push rbx
@@ -5103,12 +5093,11 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_walkNamespaceIndexInFuel:
   lea rax, [rip + rt_zero_ctor]
   jmp .L352
   .L351:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-32]
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rcx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdx, [rbp-24]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5282,11 +5271,10 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolvePathModuleIn:
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Loc_x46_joinDots
   mov qword ptr [rbp-48], rax
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, rax
-  mov rcx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, rax
+  mov rdx, [rbp-16]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5346,11 +5334,10 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_resolveModuleNameIn:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L371:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-24]
-  mov rcx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-24]
+  mov rdx, [rbp-16]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5416,11 +5403,10 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleIn:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L376:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-24]
-  mov rcx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-24]
+  mov rdx, [rbp-16]
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -5476,13 +5462,12 @@ vuna_Vunac_x46_Loader_x46_Modules_x46_findModuleIn:
   mov rdx, [rbp-128]
   mov rax, [rdx+8]
   mov qword ptr [rbp-144], rax
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, rax
-  mov rcx, [rbp-16]
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, rax
+  mov rdx, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9166
   .L381:
   cmp qword ptr [rbp-136], 0
   jne .L383

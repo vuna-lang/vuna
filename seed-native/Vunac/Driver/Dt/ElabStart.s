@@ -137,22 +137,19 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLast:
   mov rdi, [rbp-24]
   call vuna_Base_x46_Data_x46_List_x46_reverse
   mov qword ptr [rbp-40], rax
-  mov rax, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov qword ptr [rbp-48], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov qword ptr [rbp-48], rax
+  lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
-  mov rsi, [rbp-56]
-  mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList
-  mov qword ptr [rbp-72], rax
+  mov rsi, rax
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
+  mov qword ptr [rbp-64], rax
   lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-80], rax
+  mov qword ptr [rbp-72], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
-  mov rdx, [rbp-72]
+  mov rdx, [rbp-64]
   mov rcx, rax
   mov rsp, rbp
   pop rbp
@@ -646,19 +643,17 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf:
   mov rsi, 0
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecPutNext
   mov qword ptr [rbp-440], rax
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-216]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-216]
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
   mov qword ptr [rbp-448], rax
   mov rdi, [rbp-440]
   mov rsi, rax
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecPutGlobalsTbl
   mov qword ptr [rbp-464], rax
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-312]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-312]
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
   mov qword ptr [rbp-472], rax
   mov rdi, [rbp-464]
   mov rsi, rax

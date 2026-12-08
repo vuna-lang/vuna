@@ -43,6 +43,7 @@ Vuna/Ir/Validate.s
 Vuna/Target/Native/Abi.s
 Vuna/Target/Native/Affine.s
 Vuna/Target/Native/Audit.s
+Vuna/Target/Native/Devirt.s
 Vuna/Target/Native/DirectEffect.s
 Vuna/Target/Native/Dirty.s
 Vuna/Target/Native/Gc.s
