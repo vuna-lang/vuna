@@ -215,6 +215,12 @@ export data Expect(..) : Type where
   EFileExists : String -> Expect
   -- | 文件不存在（路径）。
   EFileAbsent : String -> Expect
+  -- | 文件包含片段（路径，片段）。
+  EFileContains : String -> String -> Expect
+  -- | 退出码非 0。
+  EExitNonZero : Expect
+  -- | 观测没有超时。
+  ENotTimedOut : Expect
 
 -- | 期望涉及的文件路径（执行侧据此收集产物）。
 export expectPathsOf : Expect -> List String
@@ -230,6 +236,9 @@ expectPathsOf (EContains _) = []
 expectPathsOf (ENotContains _) = []
 expectPathsOf (EFileExists path) = [path]
 expectPathsOf (EFileAbsent path) = [path]
+expectPathsOf (EFileContains path _) = [path]
+expectPathsOf EExitNonZero = []
+expectPathsOf ENotTimedOut = []
 
 -- | 期望的展示文本。
 export expectLabelOf : Expect -> String
@@ -245,6 +254,9 @@ expectLabelOf (EContains _) = "contains"
 expectLabelOf (ENotContains _) = "not-contains"
 expectLabelOf (EFileExists path) = "file-exists:${path}"
 expectLabelOf (EFileAbsent path) = "file-absent:${path}"
+expectLabelOf (EFileContains path _) = "file-contains:${path}"
+expectLabelOf EExitNonZero = "exit-nonzero"
+expectLabelOf ENotTimedOut = "not-timed-out"
 
 -- ---------------------------------------------------------------
 -- 归一化

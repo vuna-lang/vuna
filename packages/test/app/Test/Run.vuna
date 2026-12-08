@@ -39,6 +39,7 @@ import qualified Test.Driver as TDriver
 import qualified Test.Env as TEnv
 import qualified Test.Engine as TEngine
 import qualified Test.Expect as TExpect
+import qualified Test.Observe as TObserve
 import qualified Test.RealHost as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
@@ -462,24 +463,6 @@ combinedOut r = r.cmdOut ++ r.cmdErr
 -- ---------------------------------------------------------------
 -- 断言
 -- ---------------------------------------------------------------
--- | 断言退出码为 0。
-assertExit : String -> Int -> TExpect.Expectation
-assertExit name code = TExpect.expectTrue name (code == 0) "exit ${strOfInt code}"
-
--- | 断言退出码非 0。
-assertExitNonZero : String -> Int -> TExpect.Expectation
-assertExitNonZero name code = TExpect.expectTrue name (code /= 0) "expected non-zero exit, got 0"
-
--- | 断言 `hay` 含片段 `needle`。
-assertContains : String -> String -> String -> TExpect.Expectation
-assertContains name hay needle =
-  TExpect.expectTrue name (contains needle hay) "missing fragment: ${needle}\nactual:\n${hay}"
-
--- | 断言两个字符串逐字相等。
-assertEq : String -> String -> String -> TExpect.Expectation
-assertEq name expected actual =
-  TExpect.expectTrue name (expected == actual) "expected:\n${expected}\nactual:\n${actual}"
-
 -- | 内部：通过的断言数。
 countPass : List TExpect.Expectation -> Int
 countPass [] = 0
@@ -1132,21 +1115,16 @@ stepPath env caseTmp path =
     expanded = replaceAll "$TMPDIR" caseTmp t2
   in if startsWith "/" expanded then expanded else "${env.envCwd}/${expanded}"
 
--- | 内部：按 `exit:` 规格生成退出码断言（空或 `0` = 必须 0，`nonzero` = 必须非 0，
+-- | 内部：按 `exit:` 规格生成退出码期望（空或 `0` = 必须 0，`nonzero` = 必须非 0，
 -- 其余按数字比对）。
-exitAsserts : String -> Int -> List TExpect.Expectation
-exitAsserts spec code =
+exitExpects : String -> Int -> List TExpect.Expect
+exitExpects spec _ =
   if spec == "" || spec == "0" then
-    [assertExit "exit" code]
+    [TExpect.EExit 0]
   else if spec == "nonzero" then
-    [assertExitNonZero "exit" code]
+    [TExpect.EExitNonZero]
   else
-    [
-      TExpect.expectTrue
-        "exit"
-        (code == fromMaybe 0 (parseLeadingInt spec))
-        "expected ${spec}, got ${strOfInt code}"
-    ]
+    [TExpect.EExit (fromMaybe 0 (parseLeadingInt spec))]
 
 -- | 内部：失败上下文文本：命令行前 240 字节 + 输出尾部 1600 字节（无输出时只有命令行）。
 -- 没有它时 steps case 只报 `exit: exit 1`，看不出是哪条命令失败、也看不到脚本自己打印的
@@ -1174,45 +1152,69 @@ truncateTail n s =
   else
     "…${substring (natFromInt (byteLength s - n)) (natFromInt n) s}"
 
--- | 内部：断言文件含指定片段（文件不存在时按空文本比对，必然失败）。
-fileContainsAssert : Member nFs FsOp r => Env -> String -> (String, String) -> Eff r TExpect.Expectation
-fileContainsAssert env caseTmp (path, frag) =
-  do
-    text <- readMaybeFile (stepPath env caseTmp path)
-    pure
-      (TExpect.expectTrue "file" (contains frag text) "file ${path} missing fragment: ${frag}\nactual:\n${text}")
+-- | 内部：从文件读一段期望文本（缺失给空串，与旧口径一致）。
+readExpectedText : Member nFs FsOp r => Env -> String -> String -> Eff r String
+readExpectedText env caseTmp path = readMaybeFile (stepPath env caseTmp path)
 
--- 纯片段断言（out-contains / file-exists 等）现算；只有读文件的两类（out-equals-file /
--- file-contains）走效果遍历，顺序与 let 求值一致。
--- | 内部：一步的输出与文件断言：片段包含 / 不包含、整段相等、整段等于文件、文件存在 /
--- 不存在 / 含片段。
-outAsserts : Member nFs FsOp r => Env -> String -> String -> Step -> Eff r (List TExpect.Expectation)
-outAsserts env caseTmp out st =
+-- | 内部：`(路径, 片段)` → `EFileContains`。
+fileContainsExpect : (String, String) -> TExpect.Expect
+fileContainsExpect pathFrag = TExpect.EFileContains (firstOf pathFrag) (secondOf pathFrag)
+
+-- | 内部：一步的期望集合（文件断言由观测产物承载）。
+stepExpects : Member nFs FsOp r => Env -> String -> Step -> Eff r (List TExpect.Expect)
+stepExpects env caseTmp st =
   do
-    equalsFileA <-
-      mapEff (
-          \path =>
-            do
-              text <- readMaybeFile (stepPath env caseTmp path)
-              pure (assertEq "out" (trimNewlines text) (trimNewlines out))
-        ) st.stEqualsFile
-    fileContainsA <- mapEff (fileContainsAssert env caseTmp) st.stFileContains
-    fileExistsA <-
-      mapEff (
-          \f =>
-            do
-              exists <- pathExistsFile (stepPath env caseTmp f)
-              pure (TExpect.expectTrue "file" exists "missing ${f}")
-        ) st.stFiles
-    fileAbsentA <-
-      mapEff (
-          \f =>
-            do
-              exists <- pathExistsFile (stepPath env caseTmp f)
-              pure (TExpect.expectTrue "file" (not exists) "should not exist: ${f}")
-        ) st.stAbsent
+    equalsFileTexts <- mapEff (readExpectedText env caseTmp) st.stEqualsFile
     pure
-      (append (map (\frag => assertContains "out" out frag) st.stContains) (append (map (\frag => TExpect.expectTrue "out" (not (contains frag out)) "unexpected fragment: ${frag}\nactual:\n${out}") st.stNotContains) (append (map (\want => assertEq "out" want (trimNewlines out)) st.stEquals) (append equalsFileA (append fileExistsA (append fileAbsentA fileContainsA))))))
+      (append (map TExpect.EContains st.stContains) (append (map TExpect.ENotContains st.stNotContains) (append (map TExpect.EText st.stEquals) (append (map TExpect.EText equalsFileTexts) (append (map TExpect.EFileExists st.stFiles) (append (map TExpect.EFileAbsent st.stAbsent) (map fileContainsExpect st.stFileContains)))))))
+
+-- | 内部：该步需要读进观测产物的文件路径。
+stepArtifactPaths : Step -> List String
+stepArtifactPaths st =
+  let
+    assertionPaths = append st.stFiles (append st.stAbsent (map firstOf st.stFileContains))
+    actionPaths =
+      case st.stAction of
+        SaRead path => [path]
+        SaRun _ => []
+        SaCli _ => []
+  in nubNames (append actionPaths assertionPaths)
+
+-- | 内部：读一个步骤产物；缺失给 `Nothing`。
+readStepArtifact : Member nFs FsOp r => Env -> String -> String -> Eff r (Maybe TObserve.Artifact)
+readStepArtifact env caseTmp path =
+  do
+    let full = stepPath env caseTmp path
+    exists <- pathExistsFile full
+    if not exists then
+      pure Nothing
+    else
+      do
+        isDir <- EffFs.fsIsDirectory full
+        if isDir then
+          pure (Just (TObserve.Artifact path ""))
+        else
+          do
+            text <- readMaybeFile full
+            pure (Just (TObserve.Artifact path text))
+
+-- | 内部：逐一读步骤产物。
+readStepArtifacts : Member nFs FsOp r => Env -> String -> List String -> Eff r (List TObserve.Artifact)
+readStepArtifacts env caseTmp [] = pure []
+readStepArtifacts env caseTmp (path :: rest) =
+  do
+    mine <- readStepArtifact env caseTmp path
+    more <- readStepArtifacts env caseTmp rest
+    case mine of
+      Nothing => pure more
+      Just art => pure (art :: more)
+
+-- | 内部：一步的观测（输出 + 断言涉及的产物）。
+stepObservation : Member nFs FsOp r => Env -> String -> Int -> String -> Step -> Eff r TObserve.Observation
+stepObservation env caseTmp code out st =
+  do
+    artifacts <- readStepArtifacts env caseTmp (stepArtifactPaths st)
+    pure ({ TObserve.emptyObservation | obsExit = code, obsOut = out, obsArtifacts = artifacts })
 
 -- ---------------------------------------------------------------
 -- 进程内 CLI 步（`cli:`）
@@ -1419,27 +1421,33 @@ stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
             env.envCwd
             timeout
             (withStepsEnv env caseTmp isolated extraEnv ["sh", "-c", body])
-        outA <- outAsserts env caseTmp (combinedOut r) st
+        obs <- stepObservation env caseTmp r.cmdCode (combinedOut r) st
+        expects <- stepExpects env caseTmp st
         let
           ctx = stepContext body (combinedOut r)
-          headA = if r.cmdTimedOut then [TExpect.expectTrue "timeout" False "step timed out after ${strOfInt timeout}s${ctx}"] else []
-        in pure (append headA (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA))
+          obs' = { obs | obsTimedOut = r.cmdTimedOut }
+          expects' = append (if r.cmdTimedOut then [TExpect.ENotTimedOut] else []) (append (exitExpects st.stExit r.cmdCode) expects)
+        in pure (map (withStepContext ctx) (TObserve.checkAllObservation obs' expects'))
     SaCli cmd =>
       do
         r <- runCliStep env tag timeout caseTmp isolated extraEnv cmd
-        outA <- outAsserts env caseTmp (combinedOut r) st
+        obs <- stepObservation env caseTmp r.cmdCode (combinedOut r) st
+        expects <- stepExpects env caseTmp st
         let
           ctx = stepContext cmd (combinedOut r)
-        in pure (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA)
+          obs' = { obs | obsTimedOut = r.cmdTimedOut }
+        in pure (map (withStepContext ctx) (TObserve.checkAllObservation obs' (append (exitExpects st.stExit r.cmdCode) expects)))
     SaRead path =>
       let
         resolved = stepPath env caseTmp path
       in do
         exists <- pathExistsFile resolved
         text <- if exists then readMaybeFile resolved else pure ""
-        outA <- outAsserts env caseTmp text st
-        pure
-          (append (if exists then [] else [TExpect.expectTrue "read" False "no such file: ${path}"]) (append (if byteLength st.stExit == 0 then [] else exitAsserts st.stExit (if exists then 0 else 1)) outA))
+        obs <- stepObservation env caseTmp (if exists then 0 else 1) text st
+        expects <- stepExpects env caseTmp st
+        let
+          exitE = if byteLength st.stExit == 0 then [] else exitExpects st.stExit (if exists then 0 else 1)
+        in pure (TObserve.checkAllObservation obs (append (if exists then [] else [TExpect.EFileExists path]) (append exitE expects)))
 
 -- | 内部：给每条断言名加上 `name:` 前缀（`for-each` 里区分不同匹配项）。
 prefixAssertions : String -> List TExpect.Expectation -> List TExpect.Expectation

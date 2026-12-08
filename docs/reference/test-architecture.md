@@ -96,8 +96,8 @@ matrix / timeout / lane / inputs / cost hint / state）加一个 `caseBodyOf : E
 
 ## 5. 断言与报告
 
-suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`，在 `Run.stepsBody`
-边界映射成 `Test.Expect`：
+suite body 与 steps 执行器都直接产出 `Test.Expect` 数据断言；steps 把一步的退出码 / 输出 /
+文件投影成 `Observation`，再用 `checkObservation` 判期望，不再有独立的 `Assertion` 记录：
 
 | 结构 | 位置 | 用途 |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`�
 | `Test.Action` | `packages/test/lib` | 只有 `AExec` 与 `ARun` 两个声明式动作 |
 | `Test.App.Pipeline.Diag` | `packages/test/app/Test/App/Pipeline` | 诊断投影：`severity|code|file|line|col` 规范行，交给核心 `EMultisetText` 比较 |
 | `Test.App.Lock` | `packages/test/app/Vuna/Test/Lock` | 构建桶 `.lock` 协议（抢锁轮询 / 释放）；runner 与 `Pipeline.Build` 共用 |
-| `Test.Run.Assertion` | `packages/test/app/Vuna/Test/Run` | steps 执行器内部断言；只在本模块内使用 |
+| `Test.Run.StepAction` | `packages/test/app/Test/Run` | steps 的闭合动作：`SaRun` / `SaRead` / `SaCli` |
 
 - `Test.Env.check` 是 soft：追加断言并继续；`hardFail` / `skipCase` / `exitCase` 中止当前
   case。`Test.Engine` 在 case 跑完后统一判 `Passed/Failed/Skipped` 并应用超时预算。
