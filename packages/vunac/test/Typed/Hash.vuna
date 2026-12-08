@@ -46,6 +46,14 @@ results =
     ("content-address-golden",
       (H.contentAddress "abc" == "a8f204e847fd378adfcf12b0b2ecb9f65214f7bd8b72442d0cadb14a8401d836")),
     ("content-address-distinct", H.contentAddress "abc" /= H.contentAddress "abd"),
+    ("content-both-key", firstOf (H.contentKeyAndAddress "abc") == H.contentKey "abc"),
+    ("content-both-address", secondOf (H.contentKeyAndAddress "abc") == H.contentAddress "abc"),
+    ("content-both-utf8", (
+        let
+          -- 一次预折叠的合并入口必须与两个单入口逐位一致（源扫描用它省掉一半预折叠）。
+          p = H.contentKeyAndAddress "中文é"
+        in firstOf p == H.contentKey "中文é" && secondOf p == H.contentAddress "中文é"
+      )),
     ("addr-stable", Addr.addrOf ["probe", "x"] == Addr.addrOf ["probe", "x"]),
     ("addr-distinct", Addr.addrOf ["probe", "x"] /= Addr.addrOf ["probe", "y"]),
     ("closure-key-stable", BuildMeta.closureKeyOf [("A", 1)] == BuildMeta.closureKeyOf [("A", 1)]),

@@ -67,6 +67,17 @@ contentKey s = digestIntOf (prehashOfString s)
 export contentAddress : String -> String
 contentAddress s = digestHex (digestOfString (prehashOfString s))
 
+-- | 一次预折叠同时给出内容键与内容地址：`(contentKey s, contentAddress s)`。
+--
+-- 两者都是对**同一段**预折叠结果取 SHA-256（`contentKey` 再取 63-bit 派生键），
+-- 对大输入分别调用会把 O(n) 的预折叠做两遍（源扫描每模块正是这样）。语义与分别
+-- 调用完全相同：预折叠只做一次，SHA 只对折叠后的短串跑一次。
+export contentKeyAndAddress : String -> (Int, String)
+contentKeyAndAddress s =
+  let
+    d = digestOfString (prehashOfString s)
+  in (digestInt d, digestHex d)
+
 -- ---------------------------------------------------------------
 -- SHA-256（FIPS 180-4）
 -- ---------------------------------------------------------------
