@@ -1,10 +1,8 @@
 -- native 入口行能力告警（`Capabilities.rowCapabilityWarnings` 的 native 侧调用）。
 --
 -- 能力表与告警构造在 `Vunac.Base.Capabilities`，与 wasm 共用一份；这里只锁
--- native 的接入：入口行含 stdin 时给出 `UN_TargetEffectUnavailable`，干净入口不报。
--- 完整 `pack --target native` 下这类入口行更早被 `Ir.Validate.validateTarget` 拒绝
--- （契约里 `@vuna@host@readLine` 不支持 native），所以本用例直接
--- 构造带行标签的 `IrEntry` 调用插件侧入口，覆盖行级后备路径。
+-- native 的接入：满档后所有内建家族都不报 `UN_TargetEffectUnavailable`；这里直接
+-- 构造带行标签的 `IrEntry` 覆盖行级告警路径。
 module Typed.Capability where
 
 import Base
@@ -20,7 +18,7 @@ export cases : List Case
 cases = caseFailures "capability" problems
 
 problems : List String
-problems = append (warnProblem "stdin" stdinTag) (append cleanProblem nothingProblem)
+problems = append (cleanTagProblem "stdin" stdinTag) (append cleanProblem nothingProblem)
 
 stdinTag : String
 stdinTag = "Base.Effect.Stdin.StdinOp"
@@ -28,16 +26,13 @@ stdinTag = "Base.Effect.Stdin.StdinOp"
 consoleTag : String
 consoleTag = "Base.Effect.Console.ConsoleOp"
 
--- 不可用家族：正好一条告警，码与消息都点名目标与标签。
-warnProblem : String -> String -> List String
-warnProblem label tag =
-  case entryCapabilityWarnings "native" (programWith (Just [tag])) of
-    [d] =>
-      if d.diagCode == "UN_TargetEffectUnavailable" && String.contains "native" d.diagMessage && String.contains tag d.diagMessage then
-        []
-      else
-        [label ++ ": unexpected warning " ++ d.diagCode]
-    _ => [label ++ ": expected exactly one UN_TargetEffectUnavailable"]
+-- 可用家族：没有告警。
+cleanTagProblem : String -> String -> List String
+cleanTagProblem label tag =
+  if length (entryCapabilityWarnings "native" (programWith (Just [tag]))) == 0 then
+    []
+  else
+    [label ++ ": unexpected warning"]
 
 -- 可用家族：没有告警。
 cleanProblem : List String
