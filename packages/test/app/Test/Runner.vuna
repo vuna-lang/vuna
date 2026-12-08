@@ -601,7 +601,7 @@ materializePackage opts pkg specs sidecars =
     buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
     let
       sctx = SideCtx vuna repo "${packageDir pkg}/test" seed ocamlopt buildJobs
-      sideCases = sideCasesOf sctx sidecars
+      sideCases = sideCasesOf sctx opts.pkgTimeout sidecars
     if isEmptyList specs then
       pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) sideCases))
     else
@@ -701,8 +701,11 @@ record SideCtx where
   sctxBuildJobs : String
 
 -- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
-sidecarCase : SideCtx -> CaseToml.Sidecar -> TCase.Case
-sidecarCase sctx sidecar =
+--
+-- `cap` 是 `--timeout` / `VUNA_TEST_TIMEOUT` 给出的包内 case 预算上限（`<= 0` = 未给出）：
+-- 侧车的每条观测取 `min(cap, observe.timeout)`，让 `--timeout` 对 typed 与 sidecar 同口径。
+sidecarCase : SideCtx -> Int -> CaseToml.Sidecar -> TCase.Case
+sidecarCase sctx cap sidecar =
   let
     tags = append ["sidecar", "area:tests"] (map (\a => "area:${a}") sidecar.scAreas)
     meta =
@@ -721,11 +724,11 @@ sidecarCase sctx sidecar =
           case sidecar.scSkip of
             Just why => TCase.Skipped why
             Nothing => TCase.Ready
-  in TCase.Case sidecar.scId meta state (sidecarBody sctx sidecar)
+  in TCase.Case sidecar.scId meta state (sidecarBody sctx cap sidecar)
 
 -- | 内部：侧车 case 体：逐条观测 → 断言；`ECross` 在所有观测之后判。
-sidecarBody : SideCtx -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-sidecarBody sctx sidecar =
+sidecarBody : SideCtx -> Int -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sidecarBody sctx cap sidecar =
   case sidecar.scError of
     Just msg => TEnv.hardFail (TExpect.failureAt msg)
     Nothing =>
@@ -736,8 +739,8 @@ sidecarBody sctx sidecar =
             env <- TEnv.askEnv
             let caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scId}"
             _ <- TEnv.hostEnsureDir caseTmp
-            observations <- runSideObserves sctx env sidecar caseTmp sidecar.scObserves
-            checks <- obsChecks sctx env sidecar caseTmp observations sidecar.scObserves
+            observations <- runSideObserves sctx cap env sidecar caseTmp sidecar.scObserves
+            checks <- obsChecks sctx cap env sidecar caseTmp observations sidecar.scObserves
             let
               obsValues = map sideObservation observations
               crossChecks = crossChecksOf obsValues sidecar.scExpect
@@ -753,23 +756,40 @@ sideObservation : SideObserved -> TObserve.Observation
 sideObservation o = o.soValue
 
 -- | 内部：逐条执行侧车观测。
-runSideObserves : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List SideObserved)
-runSideObserves _ _ _ _ [] = pure []
-runSideObserves sctx env sidecar caseTmp (spec :: rest) =
+runSideObserves : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List SideObserved)
+runSideObserves _ _ _ _ _ [] = pure []
+runSideObserves sctx cap env sidecar caseTmp (spec :: rest) =
   do
-    mine <- runSideObserve sctx env sidecar caseTmp spec
-    more <- runSideObserves sctx env sidecar caseTmp rest
+    mine <- runSideObserve sctx cap env sidecar caseTmp spec
+    more <- runSideObserves sctx cap env sidecar caseTmp rest
     pure (mine :: more)
 
 -- | 内部：观测与侧车观测一一对应地产出断言。
-obsChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
-obsChecks _ _ _ _ [] _ = pure []
-obsChecks _ _ _ _ _ [] = pure []
-obsChecks sctx env sidecar caseTmp (observed :: rest) (spec :: specs) =
+--
+-- 观测超时时额外记一条 `timeout` 失败：超时是执行侧的硬失败，不该只表现为
+-- 「exit 124 ≠ 期望 0」这种间接信息。
+obsChecks : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+obsChecks _ _ _ _ _ [] _ = pure []
+obsChecks _ _ _ _ _ _ [] = pure []
+obsChecks sctx cap env sidecar caseTmp (observed :: rest) (spec :: specs) =
   do
     here <- resolvedChecks sctx env sidecar caseTmp observed.soValue (observeExpects spec)
-    more <- obsChecks sctx env sidecar caseTmp rest specs
-    pure (append here more)
+    more <- obsChecks sctx cap env sidecar caseTmp rest specs
+    let timedOut = timeoutCheckOf cap spec observed
+    pure (append timedOut (append here more))
+
+-- | 内部：观测因超时被杀时补一条 `timeout` 失败。
+timeoutCheckOf : Int -> CaseToml.SidecarObserve -> SideObserved -> List TExpect.Expectation
+timeoutCheckOf cap spec observed =
+  if observed.soValue.obsTimedOut then
+    [
+      TExpect.expectTrue
+        "timeout"
+        False
+        "timed out after ${strFromInt (effectiveTimeout cap spec.soTimeoutSecs)}s"
+    ]
+  else
+    []
 
 -- | 内部：解析 `EFileText` 后判一组期望。
 resolvedChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> TObserve.Observation -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
@@ -802,9 +822,9 @@ crossChecksOf obs [] = []
 crossChecksOf obs (e :: rest) = TObserve.checkCaseExpect obs e :: crossChecksOf obs rest
 
 -- | 内部：侧车 → case 列表。
-sideCasesOf : SideCtx -> List CaseToml.Sidecar -> List TCase.Case
-sideCasesOf sctx [] = []
-sideCasesOf sctx (sidecar :: rest) = sidecarCase sctx sidecar :: sideCasesOf sctx rest
+sideCasesOf : SideCtx -> Int -> List CaseToml.Sidecar -> List TCase.Case
+sideCasesOf _ _ [] = []
+sideCasesOf sctx cap (sidecar :: rest) = sidecarCase sctx cap sidecar :: sideCasesOf sctx cap rest
 
 -- | 内部：typed spec → case 列表。
 typedCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> List PkgTestSpec -> List TCase.Case
@@ -826,8 +846,8 @@ observeExpects : CaseToml.SidecarObserve -> List TExpect.Expect
 observeExpects spec = spec.soObserve.obsExpect
 
 -- | 内部：逐条执行观测并收集产物。
-runSideObserve : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] SideObserved
-runSideObserve sctx env sidecar caseTmp observe =
+runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] SideObserved
+runSideObserve sctx cap env sidecar caseTmp observe =
   do
     now <- TEnv.hostClockNow
     let
@@ -835,12 +855,13 @@ runSideObserve sctx env sidecar caseTmp observe =
       cwd = sideCwd sctx sidecar
       subst = substSideText sctx env sidecar caseTmp
       envPrefix = sideEnvPrefix sctx env sidecar caseTmp
+      timeout = effectiveTimeout cap observe.soTimeoutSecs
     res <-
       case observeAction observe of
         TAction.AExec argv =>
           runSideProc
             cwd
-            observe
+            timeout
             observe.soMerge
             stdinText
             ("${env.envTmp}/sidecar-${strFromInt now}")
@@ -848,7 +869,7 @@ runSideObserve sctx env sidecar caseTmp observe =
         TAction.ARun args =>
           runSideProc
             cwd
-            observe
+            timeout
             False
             stdinText
             ("${env.envTmp}/sidecar-run-${strFromInt now}")
@@ -898,11 +919,18 @@ optEnv _ "" = ""
 optEnv key value = "${key}=${value}"
 
 -- | 内部：跑一个观测进程。
-runSideProc : String -> CaseToml.SidecarObserve -> Bool -> Maybe String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] THost.ProcResult
-runSideProc cwd observe merge stdinText outDir argv =
+runSideProc : String -> Int -> Bool -> Maybe String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] THost.ProcResult
+runSideProc cwd timeout merge stdinText outDir argv =
   do
     _ <- TEnv.hostEnsureDir outDir
-    TEnv.hostRun (THost.ProcRequest argv cwd observe.soTimeoutSecs merge outDir stdinText)
+    TEnv.hostRun (THost.ProcRequest argv cwd timeout merge outDir stdinText)
+
+-- | 内部：`--timeout` 是包内 case 的全局上限；与声明的超时取小（`<= 0` = 未声明）。
+effectiveTimeout : Int -> Int -> Int
+effectiveTimeout cap declared =
+  if cap <= 0 then
+    declared
+  else if declared <= 0 then cap else if cap < declared then cap else declared
 
 -- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`）。
 substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> String

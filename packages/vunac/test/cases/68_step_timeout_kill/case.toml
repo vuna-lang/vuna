@@ -2,7 +2,7 @@
 id = "steps_native/68_step_timeout_kill"
 tier = "e2e"
 matrix = "tool"
-areas = ["tests"]
+areas = ["tests", "toolchain"]
 
 [input]
 root = "repo"
@@ -11,38 +11,17 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/tk\"; mkdir -p \"$TMPDIR/tk/pkg/test/case\"'"]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/tk\"\nmkdir -p \"$TMPDIR/tk/pkg/test/cases/a\"\nprintf '%s\\n' '[package]' 'name = \"timeout-kill\"' > \"$TMPDIR/tk/pkg/vuna.toml\"\ncat > \"$TMPDIR/tk/worker.sh\" <<'WORKER'\n#!/bin/sh\nsleep 60 &\necho $! > \"$1\"\nwait\nWORKER\ncat > \"$TMPDIR/tk/pkg/test/cases/a/case.toml\" <<'SIDECAR'\n[case]\nid = \"steps/a\"\ntier = \"e2e\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"$TMPDIR/tk/worker.sh\", \"$TMPDIR/tk/pid\"]\nmerge = true\ntimeout = 2\nSIDECAR\n"]
 merge = true
 timeout = 300
-exit = 0
-
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"timeout-kill\\\"\" \"\" \"[test.family.steps]\" \"dir = \\\"test/case\\\"\" \"kind = \\\"steps\\\"\" \"timeout = 2\" > \"$TMPDIR/tk/pkg/vuna.toml\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"#!/bin/sh\" \"sleep 60 &\" \"echo \\$! > \\\"\\$1\\\"\" \"wait\" > \"$TMPDIR/tk/worker.sh\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"run: sh $TMPDIR/tk/worker.sh $TMPDIR/tk/pid\" > \"$TMPDIR/tk/pkg/test/case/a.steps\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" test \"$TMPDIR/tk/pkg\" 2>&1'"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/tk/pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["timed out after 2s"]
-
 [[observe]]
-exec = ["sh", "-c", "sh -c 'p=$(cat \"$TMPDIR/tk/pid\"); for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 \"$p\" 2>/dev/null || exit 0; sleep 1; done; exit 1'"]
+exec = ["sh", "-c", "p=$(cat \"$TMPDIR/tk/pid\"); for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 \"$p\" 2>/dev/null || exit 0; sleep 1; done; exit 1"]
 merge = true
 timeout = 300
 exit = 0
