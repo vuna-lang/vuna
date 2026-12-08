@@ -1,0 +1,217 @@
+-- | `test/cases/<name>/case.toml` 侧车：把声明式 case 解析成核心 `Observe` / `Expect`。
+--
+-- 解析只读 TOML 与目录路径，不执行；执行由 `Test.Runner` 的 sidecar case body 完成。
+module Test.App.CaseToml where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Frontend.Toml
+import Test.Action
+import Test.Expect
+import Test.Observe
+
+-- | 一条侧车观测：核心观测 + 超时 + 会话输入。
+export record SidecarObserve where
+  -- | 动作与期望。
+  soObserve : Observe
+  -- | 超时预算（秒；`0` = 沿用外层）。
+  soTimeoutSecs : Int
+  -- | 会话输入（非空时拼成 stdin）。
+  soStdin : List String
+
+-- | 一个侧车 case。
+export record Sidecar where
+  -- | case id。
+  scId : String
+  -- | case 目录（绝对路径）。
+  scDir : String
+  -- | 被测包目录（`run` 的目标）。
+  scPkgDir : String
+  -- | 执行 cwd。
+  scCwd : String
+  -- | 超时预算（秒；`0` = 沿用外层）。
+  scTimeoutSecs : Int
+  -- | 重复次数。
+  scRepeats : Int
+  -- | 观测列表（有序）。
+  scObserves : List SidecarObserve
+  -- | case 级期望（跨观测）。
+  scExpect : List Expect
+  -- | 解析失败原因；非空时 case 直接失败。
+  scError : Maybe String
+
+-- | 空侧车（只带 id 与错误）。
+export brokenSidecar : String -> String -> String -> String -> Sidecar
+brokenSidecar id dir pkg msg = brokenAt id dir pkg dir msg
+
+-- | 内部：空观测表。
+noObserves : List SidecarObserve
+noObserves = []
+
+-- | 内部：空期望表。
+noExpect : List Expect
+noExpect = []
+
+-- | 内部：构造解析失败侧车（空观测 / 空期望用命名常量，避免空列表相邻）。
+brokenAt : String -> String -> String -> String -> String -> Sidecar
+brokenAt id dir pkg cwd msg = Sidecar id dir pkg cwd 0 1 noObserves noExpect (Just msg)
+
+-- | 解析一份 `case.toml`；失败时返回带 `scError` 的侧车，不抛异常。
+export parseSidecar : String -> String -> String -> Sidecar
+parseSidecar caseDir pkgDir text =
+  case parseTomlAt "${caseDir}/case.toml" text of
+    ErrC e =>
+      let
+        msg = diagText e
+      in Sidecar (baseName caseDir) caseDir pkgDir caseDir 0 1 noObserves noExpect (Just msg)
+    OkC entries => buildSidecar caseDir pkgDir entries
+
+-- | 内部：由扁平条目构造侧车。
+buildSidecar : String -> String -> List TomlEntry -> Sidecar
+buildSidecar caseDir pkgDir entries =
+  let
+    id = fromMaybe (baseName caseDir) (entryStr ["case"] "id" entries)
+    inputPkg = entryStr ["input"] "package" entries
+    target =
+      case inputPkg of
+        Just rel => resolvePath caseDir rel
+        Nothing => pkgDir
+    cwd =
+      case entryStr ["input"] "cwd" entries of
+        Just rel => resolvePath caseDir rel
+        Nothing => target
+    timeout = fromMaybe 0 (entryInt ["policy"] "timeout" entries)
+    repeats = fromMaybe 1 (entryInt ["policy"] "repeat" entries)
+    indices = sectionsUnder ["observe"] entries
+    parsed = map (parseObserve entries) indices
+    observes = collectObserves parsed
+    errs = collectErrors parsed
+    crosses = parseCross entries
+    err = firstError (append errs crosses.crossErrors)
+  in Sidecar id caseDir target cwd timeout repeats observes crosses.crossExpects err
+
+-- | 内部：解析一条 `[[observe]]`；错误收集到第二个分量。
+parseObserve : List TomlEntry -> String -> (List SidecarObserve, List String)
+parseObserve entries idx =
+  let
+    sec = ["observe", idx]
+    hasExec = isJust (lookupEntry sec "exec" entries)
+    hasRun = isJust (lookupEntry sec "run" entries)
+    execArgs = entryStrs sec "exec" entries
+    runArgs = entryStrs sec "run" entries
+    action =
+      if hasExec then Just (AExec execArgs) else if hasRun then Just (ARun runArgs) else Nothing
+    expects = parseExpects sec entries
+    timeout = fromMaybe 0 (entryInt sec "timeout" entries)
+    stdin = entryStrs sec "stdin" entries
+  in case action of
+    Nothing => ([], ["observe ${idx}: `exec` or `run` is required"])
+    Just act => ([SidecarObserve (Observe act expects) timeout stdin], [])
+
+-- | 内部：解析一个观测段的断言。
+parseExpects : List String -> List TomlEntry -> List Expect
+parseExpects sec entries =
+  append (
+      case entryStr sec "out-equals" entries of
+        Just s => [EText s]
+        Nothing => []
+    ) (
+      append (
+          case entryInt sec "exit" entries of
+            Just n => [EExit n]
+            Nothing => []
+        ) (append (map EContains (entryStrs sec "out-contains" entries)) (append (map ENotContains (entryStrs sec "out-not-contains" entries)) (append (map EFileExists (entryStrs sec "file-exists" entries)) (map EFileAbsent (entryStrs sec "file-absent" entries)))))
+    )
+
+-- | 内部：跨观测断言（`[cross]`）。
+record CrossSpec where
+  crossExpects : List Expect
+  crossErrors : List String
+
+-- | 内部：解析 `[cross]`。
+parseCross : List TomlEntry -> CrossSpec
+parseCross entries =
+  let
+    idxs = entryInts ["cross"] "of" entries
+  in if isEmptyList idxs then CrossSpec [] [] else CrossSpec [ECross idxs] []
+
+-- | 内部：累积成功解析的观测。
+collectObserves : List (List SidecarObserve, List String) -> List SidecarObserve
+collectObserves [] = []
+collectObserves ((obs, _) :: rest) = append obs (collectObserves rest)
+
+-- | 内部：累积错误。
+collectErrors : List (List a, List String) -> List String
+collectErrors [] = []
+collectErrors ((_, errs) :: rest) = append errs (collectErrors rest)
+
+-- | 内部：第一条错误。
+firstError : List String -> Maybe String
+firstError [] = Nothing
+firstError (e :: _) = Just e
+
+-- | 内部：整数值条目。
+entryInt : List String -> String -> List TomlEntry -> Maybe Int
+entryInt sec key entries =
+  case lookupEntry sec key entries of
+    Just (TInt n) => Just n
+    _ => Nothing
+
+-- | 内部：字符串条目。
+entryStr : List String -> String -> List TomlEntry -> Maybe String
+entryStr sec key entries =
+  case lookupEntry sec key entries of
+    Just (TStr s) => Just s
+    _ => Nothing
+
+-- | 内部：字符串数组条目（非字符串元素整体丢弃）。
+entryStrs : List String -> String -> List TomlEntry -> List String
+entryStrs sec key entries =
+  case lookupEntry sec key entries of
+    Just (TArray xs) => fromMaybe [] (arrayStrings xs)
+    _ => []
+
+-- | 内部：整数数组条目。
+entryInts : List String -> String -> List TomlEntry -> List Int
+entryInts sec key entries =
+  case lookupEntry sec key entries of
+    Just (TArray xs) => fromMaybe [] (arrayInts xs)
+    _ => []
+
+-- | 内部：数组 → 整数列表（非整数元素丢弃）。
+arrayInts : List TomlValue -> Maybe (List Int)
+arrayInts [] = Just []
+arrayInts ((TInt n) :: rest) =
+  case arrayInts rest of
+    Nothing => Nothing
+    Just ns => Just (n :: ns)
+arrayInts (_ :: rest) = Nothing
+
+-- | 内部：列表是否为空。
+isEmptyList : List a -> Bool
+isEmptyList [] = True
+isEmptyList _ = False
+
+-- | 内部：相对路径按 case 目录解析。
+resolvePath : String -> String -> String
+resolvePath base rel = if startsWith "/" rel then rel else "${base}/${rel}"
+
+-- | 内部：路径 basename。
+baseName : String -> String
+baseName path = lastSegment (filter nonEmptyPart (split "/" path))
+
+-- | 内部：非空段。
+nonEmptyPart : String -> Bool
+nonEmptyPart part = not (part == "")
+
+-- | 内部：最后一个非空段。
+lastSegment : List String -> String
+lastSegment [] = ""
+lastSegment [x] = x
+lastSegment (x :: rest) = lastSegment rest

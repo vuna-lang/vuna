@@ -31,7 +31,6 @@ import Test.Env
 import Test.Expect
 import Test.Host
 import Test.RealHost
-import Test.Matrix as Matrix
 import Test.Project
 import Test.Report
 import Test.Schedule
@@ -69,21 +68,15 @@ selectTiers tiers p =
   else
     { p | projectCases = filter (\c => memName (caseTierOf c) tiers) p.projectCases }
 
--- | 按矩阵分类选择。
+-- | 按矩阵分类选择（`--matrix layer:pure` 命中 `layer:` 标签，其余命中 `matrix:` 标签）。
 export selectMatrices : List String -> CaseSet -> CaseSet
 selectMatrices ms p =
-  if listEmpty ms then
-    p
-  else
-    { p | projectCases = filter (\c => Matrix.matchesAny ms (caseMatrixOf c)) p.projectCases }
+  if listEmpty ms then p else { p | projectCases = filter (matchesMatrixLabel ms) p.projectCases }
 
--- | 按后端选择（`all` 恒真；空 = 不过滤）。
+-- | 按后端选择（`all` 恒真；空 = 不过滤；其余命中 `backend:` 标签）。
 export selectBackends : List String -> CaseSet -> CaseSet
 selectBackends bs p =
-  if listEmpty bs then
-    p
-  else
-    { p | projectCases = filter (\c => Matrix.backendSelected bs (caseMatrixOf c)) p.projectCases }
+  if listEmpty bs then p else { p | projectCases = filter (matchesBackendLabel bs) p.projectCases }
 
 -- | 按子串过滤（id 或任一 tag 含子串）。
 export selectFilters : List String -> CaseSet -> CaseSet
@@ -296,7 +289,7 @@ pairResult all pair =
 
 -- | 内部：纯 `InProc` case 只依赖计算，不触发宿主操作。
 isPureInProc : Case -> Bool
-isPureInProc c = c.caseMeta.metaMatrix == "pure" && isInProcLane c.caseMeta.metaLane
+isPureInProc c = memName "matrix:pure" c.caseMeta.metaLabels && isInProcLane c.caseMeta.metaLane
 
 -- | 内部：执行通道是否为进程内。
 isInProcLane : Lane -> Bool
@@ -440,9 +433,9 @@ caseTagsOf c = c.caseMeta.metaTags
 caseTierOf : Case -> String
 caseTierOf c = c.caseMeta.metaTier
 
--- | 内部：case 矩阵分类（显式投影）。
-caseMatrixOf : Case -> String
-caseMatrixOf c = c.caseMeta.metaMatrix
+-- | 内部：case 执行 / 目标标签（显式投影）。
+caseLabelsOf : Case -> List String
+caseLabelsOf c = c.caseMeta.metaLabels
 
 -- | 内部：case 超时预算（显式投影）。
 timeoutOf : Case -> Int
@@ -465,6 +458,30 @@ listEmpty _ = False
 hasAnyTag : List String -> List String -> Bool
 hasAnyTag [] _ = False
 hasAnyTag (t :: rest) tags = if memName t tags then True else hasAnyTag rest tags
+
+-- | 内部：case 是否命中任一矩阵模式。
+matchesMatrixLabel : List String -> Case -> Bool
+matchesMatrixLabel patterns c = anyLabelPattern patterns (caseLabelsOf c)
+
+-- | 内部：case 是否命中任一后端模式。
+matchesBackendLabel : List String -> Case -> Bool
+matchesBackendLabel patterns c = anyBackendLabel patterns (caseLabelsOf c)
+
+-- | 内部：`--matrix` 模式命中标签表：`layer:<层>` 精确匹配层次标签，其余匹配 `matrix:<分类>`。
+anyLabelPattern : List String -> List String -> Bool
+anyLabelPattern [] _ = False
+anyLabelPattern (pat :: rest) labels =
+  if startsWith "layer:" pat then
+    if memName pat labels then True else anyLabelPattern rest labels
+  else if memName ("matrix:" ++ pat) labels then True else anyLabelPattern rest labels
+
+-- | 内部：`--backend` 模式命中标签表：`all` 恒真，其余匹配 `backend:<目标>`。
+anyBackendLabel : List String -> List String -> Bool
+anyBackendLabel [] _ = False
+anyBackendLabel (b :: rest) labels =
+  if b == "all" then
+    True
+  else if memName ("backend:" ++ b) labels then True else anyBackendLabel rest labels
 
 -- | 内部：id 或 tag 命中任一子串。
 matchesAny : String -> List String -> List String -> Bool

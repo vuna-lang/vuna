@@ -100,10 +100,25 @@ runCaptured req =
         req.procArgv
   in do
     _ <- fsWriteFile helper captureHelper
-    code <- childRunIn req.procCwd fullArgv
+    stdinPath <-
+      case req.procStdin of
+        Nothing => pure "-"
+        Just input =>
+          do
+            path <- pure "${req.procOutDir}/stdin"
+            _ <- fsWriteFile path input
+            pure path
+    code <- childRunIn req.procCwd (setStdin stdinPath fullArgv)
     out <- readMaybeFile outPath
     err <- if req.procMerge then pure "" else readMaybeFile errPath
     pure (ProcResult code out err (code == 124 || code == 137))
+
+-- | 内部：把 helper 的第 4 个参数（stdin 文件）换成实际路径。
+setStdin : String -> List String -> List String
+setStdin path [] = []
+setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
+  sh :: helper :: secs :: out :: err :: path :: argv
+setStdin path argv = argv
 
 -- | 内部：读文件；不存在给空串。
 readMaybeFile : Member nFs FsOp r => String -> Eff r String

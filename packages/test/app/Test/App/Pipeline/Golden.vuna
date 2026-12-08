@@ -14,7 +14,7 @@ import Test.Host
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Test.App.Pipeline.Action as Action
-import Test.Matrix as Matrix
+import Test.App.Matrix as Matrix
 import Test.App.Pipeline.Build as Build
 import Test.App.Pipeline.Env as VEnv
 

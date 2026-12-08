@@ -21,7 +21,8 @@ import Base.Effect.Clock
 import Base.Effect.Core
 import Base.Effect.MutOp
 
--- | 子进程请求：argv、工作目录、超时（秒；`0` = 不限）与是否把 stderr 并入 stdout。
+-- | 子进程请求：argv、工作目录、超时（秒；`0` = 不限）、是否把 stderr 并入 stdout、
+-- 捕获目录与可选 stdin。
 export record ProcRequest where
   -- | 命令与参数。
   procArgv : List String
@@ -33,6 +34,8 @@ export record ProcRequest where
   procMerge : Bool
   -- | 捕获目录：real 解释器把 stdout / stderr 写到这里再读回；mock 忽略。
   procOutDir : String
+  -- | 喂给子进程的 stdin（`Nothing` = 不重定向）。
+  procStdin : Maybe String
 
 -- | 子进程结果：退出码、捕获输出与超时标记。
 export record ProcResult where

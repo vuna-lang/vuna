@@ -8,7 +8,7 @@
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 通用测试库 | `packages/test/lib/Test/*`（模块 `Test.*`，只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` |
+| 通用测试库 | `packages/test/lib/Test/*`（模块 `Test.*`，只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Action` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` |
 | 仓库测试适配器 | `packages/test/app/Vuna/*`（插件 `vuna-test`） | 发现包内 typed / family / steps，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
 
 `vuna test <pkg>` 的包内 typed 走 `packages/test/app/Vuna/TestRunner.vuna`：产出
@@ -41,15 +41,15 @@
 | 字段 | 语义 |
 | --- | --- |
 | `caseId` | 全局唯一 id（`<owner>/<family>/<name>`） |
-| `caseMeta` | tag / tier / matrix / lane / isolation / 超时预算 |
+| `caseMeta` | tag / tier / 标签（`layer:` / `matrix:` / `backend:`）/ lane / isolation / 超时预算 |
 | `caseState` | `Ready` / `Skipped why` / `Broken why` |
 | `caseBody` | `Eff [TestActionOp, TestEnv] Unit`，断言写进 `Bundle` |
 
-`Meta` 默认 `Meta [] "fast" "pure" InProc Shared 0`：
+`Meta` 默认 `Meta [] "fast" [] InProc Shared 0 0`：
 
-- `lane : InProc | Process`：当前只有 `runProjectMixed` 的 `matrix == "pure" && lane == InProc`
-  会进入并行组；`Process` 没有独立的硬超时 / 崩溃隔离执行器。steps case 在 discovery 时标
-  `Process`，其余夹具的 body 自己决定是否起子进程。
+- `labels : List String` 是核心唯一认识的目标描述；`--matrix` 命中 `matrix:<分类>` 或
+  `layer:<层>`，`--backend` 命中 `backend:<目标>`。分类与后端的取值表在
+  `Test.App.Matrix`（app 层），核心不 import 编译器 / 后端词汇。
 - `isolation : Shared | Private`：**当前只是元数据**，没有执行器读取；真正的隔离由 case pipeline
   的 `store-isolated` steps 或显式私有目录完成。
 - `tier` / `matrix` 是自由字符串；`area` 只以 `area:<名>` tag 存在。
@@ -69,6 +69,7 @@ matrix / timeout / lane / inputs / cost hint / state）加一个 `caseBodyOf : E
 
 | 夹具 | body |
 | --- | --- |
+| sidecar（`test/cases/<name>/case.toml`） | `Test.Runner`：`Test.Action` 的 `AExec` / `ARun` → `Test.Observe.Observation` → `Test.Expect` 数据断言 |
 | golden（`.out` / `.interp.out` / `.run.out`） | `Test.App.Pipeline.Golden`：`.out` 默认只 interp，`--verify-compile` 才加 check / compile / build / run；跨后端按 matrix 分派 |
 | error（`.diag.json`） | `Test.App.Pipeline.Error` + `Test.App.Pipeline.Diag`：结构化诊断、`--bless-diag` |
 | `check-ok` / `check-error` | `Test.App.Pipeline.Check`：进程内 check |
@@ -101,6 +102,8 @@ suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`�
 | 结构 | 位置 | 用途 |
 | --- | --- | --- |
 | `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / suite；soft 断言 + 结构化事件 |
+| `Test.Expect.Expect` / `Test.Observe` | `packages/test/lib` | 声明式断言池与观测投影：`checkObservation` / `checkCaseExpect` |
+| `Test.Action` | `packages/test/lib` | 只有 `AExec` 与 `ARun` 两个声明式动作 |
 | `Test.App.Pipeline.Expect`（`ExpectDiff`） | `packages/test/app/Vuna/Test/Pipeline` | 诊断投影：`severity|code|file|line|col` 多重集 |
 | `Test.App.Lock` | `packages/test/app/Vuna/Test/Lock` | 构建桶 `.lock` 协议（抢锁轮询 / 释放）；runner 与 `Pipeline.Build` 共用 |
 | `Test.Run.Assertion` | `packages/test/app/Vuna/Test/Run` | steps 执行器内部断言；只在本模块内使用 |

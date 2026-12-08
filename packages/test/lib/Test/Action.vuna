@@ -1,0 +1,30 @@
+-- | 声明式动作：一条 case 只描述「起一个进程」或「构建并运行被测程序」。
+--
+-- 动作是值而不是执行器：产物统一是 `Test.Observe.Observation`，断言只写一遍。
+-- 进程内的定制测试就是普通 Vuna 代码（`Test.Kit` 的 case body），不是第三种动作。
+module Test.Action where
+
+import Base
+import Base.Data.List
+
+-- | 一个声明式动作。
+export data Action(..) : Type where
+  -- | 起一个子进程；argv 里的 `$VUNA` 等变量由执行侧展开。
+  AExec : List String -> Action
+  -- | 构建并运行被测程序，参数透传给程序入口。
+  ARun : List String -> Action
+
+-- | 动作的 argv（`AExec` 即命令，`ARun` 即程序参数）。
+export argvOf : Action -> List String
+argvOf (AExec argv) = argv
+argvOf (ARun args) = args
+
+-- | 是否是 `AExec`。
+export isExec : Action -> Bool
+isExec (AExec _) = True
+isExec (ARun _) = False
+
+-- | 是否是 `ARun`。
+export isRun : Action -> Bool
+isRun (AExec _) = False
+isRun (ARun _) = True

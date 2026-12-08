@@ -23,7 +23,7 @@ import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Core
 import Test.Case as TCase
 import Test.Env as TEnv
-import Test.Matrix as Matrix
+import Test.App.Matrix as Matrix
 import Test.App.Pipeline.Check as TCheck
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Pipeline.Error as TError
