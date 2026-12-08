@@ -47,8 +47,8 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
   截断已解析前缀。链接深度上限 40（等价 `ELOOP`），任何其它错误（不存在 / 无权限 /
   超长）原样返回入参。缓冲在栈帧里（两个 4 KiB + 一个 4 KiB 暂存），`readlink` 目标写
   `rt_path_buf2`，所以 `.bss` 布局与 `native-artifact` 基线不变。
-- 时钟与 tty：`effTimeUs`（`clock_gettime`，syscall 228）、`@vuna@prim_eff_sleep`（`nanosleep`，
-  syscall 35）、`@vuna@host@isTty`（`ioctl(1, TCGETS)`，stdout，与 OCaml 侧一致）、
+- 时钟与 tty：`effTimeUs`（`init_vdso` 找到的 vDSO `clock_gettime`；找不到退回 syscall 228）、
+  `@vuna@prim_eff_sleep`（`nanosleep`，syscall 35）、`@vuna@host@isTty`（`ioctl(1, TCGETS)`，stdout，与 OCaml 侧一致）、
   `@vuna@prim_eff_hostStatus`（读 线程 TCB 的宿主状态槽；fs / process 的 `try*` 后续写入）。
 - 文件系统：15 个 `@vuna@host@*` 叶子（`tryReadFile` / `tryReadFileRange` / `tryWriteFile` / `tryWriteFileAtomic` /
   `tryReadDir` / `tryIsDirectory` / `tryMakeDir` / `tryMakeDirExclusive` / `tryRemoveFile` /
@@ -103,6 +103,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 | 堆起点 + `init_mem` + `init_gc` | 可达代码引用 `alloc` / `alloc_leaf`，或读写堆指针 |
 | `init_cpus` | 可达代码引用子进程原语（`spawn` / `runIn` / `wait`）；子进程继承亲和性 |
 | `init_tcb` / `init_tcb_scratch` | `init_tcb` 总是发（`%fs` 基址 + TCB：宿主状态槽 / cleanup 链 / 线程 id）；可达代码出现 `%fs` 的 scratch 访问（fs / process / 时钟 / tty / `threadParallelism` 的固定缓冲）时改发 `init_tcb_scratch`，多一次 8.4 MiB `MAP_NORESERVE` mmap |
+| `init_vdso` | 可达代码引用 `rt_now_us`（Clock 族）：扫 auxv 的 `AT_SYSINFO_EHDR`，解析 vDSO 的 `PT_DYNAMIC` / `DT_GNU_HASH` 找 `clock_gettime`；找不到保留 syscall 路径 |
 | `init_timeout` | 总是发：`VUNA_NATIVE_TIMEOUT_MS` 对任何程序都成立 |
 
 未用到的运行时函数同样不进产物（从 `_start` 做标签可达性裁剪）：纯算术程序的
@@ -123,6 +124,7 @@ IR 支持面；这里讲生成物**跑起来**依赖的那一层——运行时�
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关（只看 `live`） |
 | `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=<次数> live=<字节> alloc=<自上次 GC 起的分配字节> cards=<本次扫过的脏卡片数> gen=<minor 或 full> span=<本次扫的栈字节> segs=<段数> mapped=<段区总字节> objs=<live 对象数> gcus=<累计回收微秒>`（`objs` 由清扫顺带计数；`segs` / `mapped` 在诊断时遍历段表；`gcus` 含这一次 write） |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收（小夹具），`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 在 `[N-N/8, N]` 内抖动（大包探针），`0` = 关闭。采样模式停用阈值触发（只有采样点与显式 `MEM_LIMIT` 压线会回收）；年轻代 / 整堆仍按计数轮换。抓漏根与漏屏障的调试开关，不是运行模式 |
+| `VUNA_NATIVE_NO_VDSO` | 关 | 存在即跳过 vDSO 查找，`now_us` 走 `clock_gettime` syscall（A/B 与 fallback 覆盖） |
 | `VUNA_NATIVE_GC_WORKERS` | `1` | 清扫 / 标记的 worker 数（`1` = 串行，与改动前逐条相同）。默认串行：并行清扫目前会漏扫（native 自举的 parity 可复现随机越界），修好前不默认开启。设 `>1`（上限 64）启用并行：worker 在入口 `init_tcb` 之后常驻，每个一条 1 MiB mmap 栈（最低页护栏）；主线程是 0 号分片，其余按 `segIdx % n == wid` 分片扫段。段数 < 2×worker 时自动走串行。`0`/非法值按 1 处理。
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
 | `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 程序带堆时，存在即在 TCB 初始化后跑栈切换自检：两个 fiber 来回切换 `100000` 次（校验次数、堆指针增量为 0）；两个子栈各分配一个只被挂起栈引用的对象、主栈强制 GC、恢复后校验哨兵；释放一个槽并确认 `fiber_new` 复用同一槽；再跑 `100000` 轮 perform/resume（子 fiber 切换到 handler 栈、handler 算完切回，累加器与堆增量校验）；最后用两个嵌套 handler 帧（不同 `opH` 代码指针）验证 `perform` 按 key 命中帧链、间接调用 `opH` 后 resume；失败按阶段 `exit 1/7/8`。用于 P1/P3 段表与切换的 gate，不参与用户程序语义 |

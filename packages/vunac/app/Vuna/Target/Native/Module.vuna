@@ -4077,6 +4077,7 @@ export record InitNeeds(..) where
   inCpus : Bool
   inThreads : Bool
   inScratch : Bool
+  inClock : Bool
 
 -- | 操作数里的标签引用（`[rip + label]`）。
 operandLabelRefs : Operand -> List String
@@ -4289,6 +4290,7 @@ initNeeds funcs live =
     (anyMem ["rt_spawn_exec", "rt_cmd_run_sh", "rt_wait_pid", "rt_child_push", "rt_child_drop", "rt_env_filter"] live)
     (anyMem ["rt_thread_spawn", "rt_thread_join", "rt_mutex_lock", "rt_condvar_wait"] live)
     (funcsScratchAccess liveFuncs)
+    (anyMem ["rt_now_us"] live)
 
 -- ---------------------------------------------------------------
 -- 入口
@@ -4360,10 +4362,11 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
       else
         [ICall (nativeRtLabel "init_mem"), ICall (nativeRtLabel "init_gc")]
     initCpusInstrs = if not needs.inCpus then [] else [ICall (nativeRtLabel "init_cpus")]
+    initVdsoInstrs = if needs.inClock then [ICall (nativeRtLabel "init_vdso")] else []
     initLimits =
       append
-        initStackInstrs
-        (append initMemGc (append initCpusInstrs [ICall (nativeRtLabel "init_timeout")]))
+        initVdsoInstrs
+        (append initStackInstrs (append initMemGc (append initCpusInstrs [ICall (nativeRtLabel "init_timeout")])))
     runPart =
       case runMainM of
         Just rm => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeFuncLabel rm)]

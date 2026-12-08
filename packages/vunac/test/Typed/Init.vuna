@@ -1,8 +1,8 @@
--- 入口初始化裁剪（`Native.Module.initNeeds`）的单测。
+-- 入口初始化（`Native.Module.initNeeds`）的单测。
 --
--- 锁四件事：尾调用（`jmp`）不算递归，真递归（`call` 环）与间接调用才要自带栈；
+-- 锁五件事：尾调用（`jmp`）不算递归，真递归（`call` 环）与间接调用才要自带栈；
 -- 分配器按可达引用传递（helper 调 alloc 也算）；子进程原语才要核数（亲和性）；
--- 宿主 scratch 只认 `%fs` 访问（子线程 TCB 字段写入不算）。
+-- 宿主 scratch 只认 `%fs` 访问（子线程 TCB 字段写入不算）；`now_us` 才要 vDSO 初始化。
 module Typed.Init where
 
 import Base
@@ -51,7 +51,7 @@ problems : List String
 problems =
   append
     (append (append (append tailProblems stackProblems) (append heapProblems cpuProblems)) scratchProblems)
-    threadProblems
+    (append threadProblems clockProblems)
 
 -- 尾递归是函数内回边：不涨栈，不需要自带栈。
 tailProblems : List String
@@ -106,3 +106,17 @@ threadProblems =
   append
     (expectThreads "alloc via heap lock" False (needsOf [fn "vuna_main" [ICall "rt_alloc"], fn "rt_alloc" [ICall "rt_heap_lock_acquire"], fn "rt_heap_lock_acquire" [ICall "rt_safepoint"]] ["vuna_main"]))
     (append (expectThreads "spawn" True (needsOf [fn "vuna_main" [ICall "rt_thread_spawn"]] ["vuna_main"])) (append (expectThreads "join" True (needsOf [fn "vuna_main" [ICall "rt_thread_join"]] ["vuna_main"])) (expectThreads "mutex" True (needsOf [fn "vuna_main" [ICall "rt_mutex_lock"]] ["vuna_main"]))))
+
+-- 只有可达的 `rt_now_us` 才需要 vDSO 初始化（否则入口不碰 auxv / ELF）。
+expectClock : String -> Bool -> InitNeeds -> List String
+expectClock label want n =
+  if n.inClock == want then
+    []
+  else
+    [label ++ ": expected clock=" ++ flag want ++ ", got " ++ flag n.inClock]
+
+clockProblems : List String
+clockProblems =
+  append
+    (expectClock "now_us" True (needsOf [fn "vuna_main" [ICall "rt_now_us"]] ["vuna_main"]))
+    (expectClock "no clock" False (needsOf [fn "vuna_main" [ICall "rt_print_int"]] ["vuna_main"]))
