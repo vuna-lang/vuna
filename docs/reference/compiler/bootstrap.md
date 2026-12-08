@@ -42,7 +42,7 @@ Nix 侧：`packages.vunac-ocaml-seed` / `packages.vunac-ocaml` 分别构建 stag
 
 种子（`seed-ocaml/`）**提交入库**，是构建输入而不是构建产物。种子是**多文件文件集**：每个
 vuna 模块对应一个 OCaml 模块（`.ml`），外加共享 runtime 模块、`build.sh` 与 `build-id`
-（编译器身份，见 [cache.md](cache.md)）。种子**只覆盖 compiler 包**
+（编译器身份，见 [cache.md](cache.md)）。种子**只覆盖 vunac 包**
 （`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`），跨
 `vuna-base` / `vunac-base` / `vuna-ir` / `vuna-target-ocaml`，并含内建的 native 后端
 （`packages/vunac/app/Vuna/Target/Native/`）；工具链（fmt / lint / repl / doc / test / lsp）
@@ -166,7 +166,7 @@ scratch），再在映射目录里编译 / 链接；调试信息与回溯里的�
 可见性由 `@vuna@` 内部名规则给出——放行按**包归属**（第一方包清单，
 `Frontend.Name.allowsInternalNames`），伪造 `lib/Base/X.vuna` 不受信。
 
-- **seed 闭包不变**：seed 只含 compiler 包入口闭包；编译器与 base 的 Eff handler 直调隐藏
+- **seed 闭包不变**：seed 只含 vunac 包入口闭包；编译器与 base 的 Eff handler 直调隐藏
   宿主原语 `@vuna@prim_eff_*` / `@vuna@host@*`（`Eff []` 叶子）。动作类型是唯一的
   `Eff r a`，入口 `main : Eff r a`（行里的内建宿主标签由 entry 预装 handler，自定义效应必须
   先 handle 成 `Nil`），执行入口 `Core.runPure`。
@@ -185,11 +185,11 @@ scratch），再在映射目录里编译 / 链接；调试信息与回溯里的�
 
 1. **当前 seed 必须能编译当前源码**——`checks.seed-selfhost` 守；
 2. **stage1 == stage2**（文件集逐字节），即 fixed point；每次 CI 与 rotation 后都检查；
-3. **`seed-ocaml/` 只含 compiler 包入口闭包**：工具链（fmt / lint / repl / doc / test / lsp /
+3. **`seed-ocaml/` 只含 vunac 包入口闭包**：工具链（fmt / lint / repl / doc / test / lsp /
    index）与 package manager 都不进 TCB。**入口闭包 = `app/Main.vuna` 的 import 闭包 ∪ 本包
    `[export].modules`**（loader 在入口就是包入口时把导出面当额外根、按 lib 语义加载），所以
    新增导出模块不需要改 `app/Main.vuna`；写侧完整性按导出面判，入口闭包一遍就写全，
-   `checks.vuna-single-pass` 守。只服务工具链的模块一律放 `packages/cli/`，不要为了工具链把
+   `checks.vuna-single-pass` 守。只服务工具链的模块一律放对应的工具链包（`packages/{cli,toolchain,toolkit,fmt,lint,lsp,repl,test,dev}`），不要为了工具链把
    它们加进 `[export]`；
 4. 编译器自检：当前编译器必须能类型检查自己的源码（`checks.vuna-typecheck`，`vuna check .`
    走 DT）；
