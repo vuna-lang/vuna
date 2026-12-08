@@ -12,10 +12,11 @@ import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host
-import Vunac.Base.Check
+import Test.Observe as TObserve
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Build as Build
 import Test.App.Pipeline.Env as VEnv
+import Test.App.Pipeline.Judge as Judge
 
 -- | 执行编译 + build.sh + 产物，并断言退出码 / 输出片段。
 export runtimeBody : VEnv.Env -> Int -> String -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -25,45 +26,34 @@ runtimeBody env timeout caseId source expectedErr expectedExit =
     fragment <- fmap (fromMaybe "") (Action.readMaybeText expectedErr)
     let staging = "${env.envTmp}/stage-${Action.safeName caseId}"
     comp <- Action.compile source staging
-    if checkPassed comp then
-      do
-        outdir <- Build.buildCacheDir env staging
-        built <-
-          Build.withBuildLock outdir (
-              do
-                _ <- Build.syncBuildDir env staging outdir
-                b <- Build.runBuild env "${caseId}-build" outdir timeout
-                pure b
-            )
-        if built.procExit == 0 then
-          do
-            run <- Action.runMerged env "${caseId}-run" env.envCwd timeout ["${outdir}/prog"]
-            let fragmentText = Action.trimNewlines fragment
-            if fragmentText == "" then pure MkUnit else TEnv.check (TExpect.expectContains "runtime fragment" fragmentText (Action.combinedOut run))
-            TEnv.check (exitExpectation expectedExit run.procExit)
-        else
-          TEnv.check (TExpect.expectExit "build exit" 0 built.procExit)
-    else
-      TEnv.check (TExpect.expectTrue "compile exit" False "compile failed:\n${diagBriefOf comp}")
+    stages <-
+      if Judge.checkPassed comp then
+        do
+          outdir <- Build.buildCacheDir env staging
+          built <-
+            Build.withBuildLock outdir (
+                do
+                  _ <- Build.syncBuildDir env staging outdir
+                  b <- Build.runBuild env "${caseId}-build" outdir timeout
+                  pure b
+              )
+          if built.procExit == 0 then
+            do
+              run <- Action.runMerged env "${caseId}-run" env.envCwd timeout ["${outdir}/prog"]
+              let
+                fragmentText = Action.trimNewlines fragment
+                expects = append (if fragmentText == "" then [] else [TExpect.EContains fragmentText]) [exitExpect expectedExit]
+              pure [TObserve.stageOf (TObserve.observationOfMerged run) expects]
+          else
+            pure [TObserve.namedStage "build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
+      else
+        pure [TObserve.namedStage "compile" (Judge.observationOfCheck comp) [TExpect.EExit 0]]
     end <- TEnv.hostClockNow
-    TEnv.check
-      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "runtime case exceeded the case timeout")
+    Judge.recordAll
+      (append (TObserve.stagesExpectations stages) [Judge.withinBudgetExpectation timeout start end "runtime case"])
 
 -- | 退出码语义：0 = 断言非 0（无显式退出码），256 = 断言恰好 0，其余精确匹配。
-export exitExpectation : Int -> Int -> TExpect.Expectation
-exitExpectation 0 actual =
-  TExpect.expectTrue "runtime exit" (actual /= 0) "expected a non-zero exit, got 0"
-exitExpectation 256 actual = TExpect.expectExit "runtime exit 0" 0 actual
-exitExpectation expected actual = TExpect.expectExit "runtime exit" expected actual
-
--- | 内部：compile 是否成功。
-checkPassed : Check a -> Bool
-checkPassed (OkC _) = True
-checkPassed (ErrC _) = False
-
--- | 内部：失败时的诊断文本。
-diagBriefOf : Check a -> String
-diagBriefOf (OkC _) = ""
-diagBriefOf (ErrC e) = diagText e
-
--- | 内部：耗时是否在预算内（毫秒）。
+export exitExpect : Int -> TExpect.Expect
+exitExpect 0 = TExpect.EExitNonZero
+exitExpect 256 = TExpect.EExit 0
+exitExpect expected = TExpect.EExit expected

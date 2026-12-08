@@ -79,6 +79,10 @@ matrix / timeout / lane / inputs / cost hint / state）加一个 `caseBodyOf : E
 | seed | `Test.App.Pipeline.Seed`：seed 编译器冒烟 |
 | steps（`*.steps`） | `Run` 的 steps 执行器；`caseSteps` 非空时由 `caseBody` 选择 |
 
+corpus body 的每一段执行（interp / check / compile / build / run / lint / fix）都投影成
+`Test.Observe.Stage`（观测 + `Expect` + 名字 / 提示），由 `Test.App.Pipeline.Judge` 统一记录；
+`case timeout` 也只有一处实现。控制流仍留在各 body（例如 compile 失败就不 build）。
+
 发现失败不再是一个 case kind：`Case.caseState = Broken msg`，`Test.Engine` 直接产出失败结果。
 
 发现规则：
@@ -103,7 +107,9 @@ suite body 与 steps 执行器都直接产出 `Test.Expect` 数据断言；steps
 | --- | --- | --- |
 | `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / suite；soft 断言 + 结构化事件 |
 | `Test.Expect.Expect` / `Test.Observe` | `packages/test/lib` | 声明式断言池与观测投影：`checkObservation` / `checkCaseExpect` |
+| `Test.Observe.Stage` | `packages/test/lib` | 一段已完成的观测 + `Expect`（+ 名字 / 提示）：`stageExpectations` / `stagesExpectations` |
 | `Test.Action` | `packages/test/lib` | 只有 `AExec` 与 `ARun` 两个声明式动作 |
+| `Test.App.Pipeline.Judge` | `packages/test/app/Test/App/Pipeline` | corpus 的统一判定：`Check` / 路径投影成观测、`case timeout`、`recordAll` |
 | `Test.App.Pipeline.Diag` | `packages/test/app/Test/App/Pipeline` | 诊断投影：`severity|code|file|line|col` 规范行，交给核心 `EMultisetText` 比较 |
 | `Test.App.Lock` | `packages/test/app/Vuna/Test/Lock` | 构建桶 `.lock` 协议（抢锁轮询 / 释放）；runner 与 `Pipeline.Build` 共用 |
 | `Test.Run.StepAction` | `packages/test/app/Test/Run` | steps 的闭合动作：`SaRun` / `SaRead` / `SaCli` |

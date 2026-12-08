@@ -10,12 +10,13 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Test.Observe as TObserve
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Diag as Diag
 import Test.App.Pipeline.Env as VEnv
-import Test.App.Expect as VExpect
+import Test.App.Pipeline.Judge as Judge
 
 -- | check-ok：check 成功且没有 error 级诊断；check-error：诊断键匹配且 check 报错。
 export checkBody : VEnv.Env -> String -> Bool -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -25,17 +26,27 @@ checkBody env source expectPass expectedErr =
     expectedR <- if expectPass then pure (OkC []) else Diag.expectKeysOf env expectedErr
     r <- Action.check source
     end <- TEnv.hostClockNow
-    TEnv.check
-      (TExpect.expectTrue "case timeout" (TEnv.withinBudget 15 start end) "in-process check exceeded the 15s budget")
-    if expectPass then
-      do
-        TEnv.check (TExpect.expectTrue "check ok" (checkPassed r) "check failed:\n${diagBriefOf r}")
-        TEnv.check (TExpect.expectTrue "check no errors" (noErrorDiags r) "check reported error-level diagnostics:\n${diagBriefOf r}")
-    else
-      do
-        TEnv.check (TExpect.expectTrue "check exit" (not (checkPassed r)) "expected an error, check succeeded")
-        checkAll (Diag.keyExpectations env expectedErr expectedR r)
+    let
+      stages =
+        if expectPass then
+          [
+            TObserve.namedStage "check" (Judge.observationOfCheck r) [TExpect.EExit 0],
+            TObserve.namedStage
+              "check errors"
+              (errorObservation env expectedErr r)
+              [TExpect.EMultisetText []]
+          ]
+        else
+          [TObserve.namedStage "check" (Judge.observationOfCheck r) [TExpect.EExitNonZero]]
+      keyed = if expectPass then [] else Diag.keyExpectations env expectedErr expectedR r
+    Judge.recordAll
+      (append [Judge.withinBudgetExpectation 15 start end "in-process check"] (append (TObserve.stagesExpectations stages) keyed))
     if env.envBlessDiag && not expectPass then blessIfAny env expectedErr r else pure MkUnit
+
+-- | 内部：只带 error 级诊断的观测（`EMultisetText []` 断言没有 error）。
+errorObservation : VEnv.Env -> String -> Check (List Diagnostic) -> TObserve.Observation
+errorObservation env diagPath r =
+  { TObserve.emptyObservation | obsOut = join "\n" (Diag.errorKeysOf env diagPath r) }
 
 -- | check-session：诊断必须由进程内会话产出，会话不可用直接失败。
 export sessionCheckBody : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -49,13 +60,20 @@ sessionCheckBody env source diagPath =
       hit = firstOf tracked
       r = secondOf tracked
       expectPass = not (Diag.expectHasErrorOf expectedR)
-    TEnv.check
-      (TExpect.expectTrue "case timeout" (TEnv.withinBudget 15 start end) "in-process session check exceeded the 15s budget")
-    TEnv.check
-      (TExpect.expectTrue "session hit" hit "incremental session unavailable: falling back to the full path would not cover the session diagnostic surface")
-    TEnv.check
-      (TExpect.expectTrue "check exit" (if expectPass then checkPassed r else not (checkPassed r)) (if expectPass then "expected the session check to succeed (warnings only)" else "expected an error from the session check"))
-    checkAll (Diag.keyExpectations env diagPath expectedR r)
+      stages =
+        [
+          TObserve.namedStage
+            "check"
+            (Judge.observationOfCheck r)
+            (if expectPass then [TExpect.EExit 0] else [TExpect.EExitNonZero])
+        ]
+      hitA =
+        TExpect.expectTrue
+          "session hit"
+          hit
+          "incremental session unavailable: falling back to the full path would not cover the session diagnostic surface"
+    Judge.recordAll
+      (append [Judge.withinBudgetExpectation 15 start end "in-process session check", hitA] (append (TObserve.stagesExpectations stages) (Diag.keyExpectations env diagPath expectedR r)))
     if env.envBlessDiag then blessIfAny env diagPath r else pure MkUnit
 
 -- | 有诊断时把 `.diag.json` 写成实际诊断。
@@ -67,32 +85,3 @@ blessIfAny env diagPath r =
       do
         Action.writeText diagPath "${Diag.blessDiagText env diagPath ds}\n"
         TEnv.emit "suite.status" "blessed"
-
--- | 内部：check 是否成功。
-checkPassed : Check a -> Bool
-checkPassed (OkC _) = True
-checkPassed (ErrC _) = False
-
--- | 内部：失败时的诊断文本。
-diagBriefOf : Check a -> String
-diagBriefOf (OkC _) = ""
-diagBriefOf (ErrC e) = diagText e
-
--- | 内部：`OkC` 的诊断里没有 error 级条目。
-noErrorDiags : Check (List Diagnostic) -> Bool
-noErrorDiags (ErrC _) = False
-noErrorDiags (OkC ds) = not (anyError ds)
-
--- | 内部：任一诊断的严重级是 error。
-anyError : List Diagnostic -> Bool
-anyError [] = False
-anyError (d :: rest) =
-  if VExpect.severityText d.diagSeverity == "error" then True else anyError rest
-
--- | 内部：批量记录断言，保持顺序。
-checkAll : List TExpect.Expectation -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-checkAll [] = pure MkUnit
-checkAll (e :: rest) =
-  do
-    TEnv.check e
-    checkAll rest
