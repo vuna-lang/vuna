@@ -5,7 +5,6 @@ import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
-import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core
@@ -14,9 +13,11 @@ import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Test.Observe as TObserve
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Diag as Diag
 import Test.App.Pipeline.Env as VEnv
+import Test.App.Pipeline.Judge as Judge
 
 -- | 从 `.diag.json` 取期望；目录型走包检查，`wantCheck` 走全量 check，只声明 compile
 -- 时取 compile 的诊断。
@@ -29,40 +30,30 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
       if endsWith "expected.diag.json" diagPath then
         Action.checkPackage (Vuna.Toolkit.Cli.Args.parentOf diagPath)
       else if wantCheck then Action.check source else compileFresh env source caseId
-    interpR <- if wantInterp then Action.interp source else pure (skipCheck "interp off")
+    interpR <- if wantInterp then Action.interp source else pure (Judge.skippedCheck "interp off")
     compileR <-
       if wantCompile && wantCheck then
         compileFresh env source caseId
       else
-        pure (skipCheck "compile off")
-    absent <-
+        pure (Judge.skippedCheck "compile off")
+    hasOutDir <-
       if wantCompile && wantCheck then
-        absentExpectation caseId env
+        Action.pathExists (Action.uniqueOutDir env caseId)
       else
-        pure (TExpect.okE "no-outdir")
+        pure False
     end <- TEnv.hostClockNow
-    let errExpected = Diag.expectHasErrorOf expectedR
-    TEnv.check
-      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "error case exceeded the case timeout")
-    checkAll (Diag.keyExpectations env diagPath expectedR actualR)
-    if errExpected then
-      do
-        TEnv.check (actualExit actualR)
-        if wantInterp then TEnv.check (TExpect.expectTrue "interp exit" (not (checkPassed interpR)) "interp should fail:\n${diagBriefOf interpR}") else pure MkUnit
-        if wantCompile then TEnv.check (TExpect.expectTrue "compile exit" (not (checkPassed compileR)) "compile should fail:\n${diagBriefOf compileR}") else pure MkUnit
-        if wantCompile then TEnv.check absent else pure MkUnit
-    else
-      pure MkUnit
+    let
+      errExpected = Diag.expectHasErrorOf expectedR
+      stages =
+        if errExpected then
+          append
+            [TObserve.namedStage "check" (Judge.observationOfCheck actualR) [TExpect.EExitNonZero]]
+            (append (if wantInterp then [TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EExitNonZero]] else []) (if wantCompile && wantCheck then [TObserve.namedStage "compile" (Judge.observationOfCheck compileR) [TExpect.EExitNonZero], TObserve.namedStage "output dir" (Judge.observationOfFile (Action.uniqueOutDir env caseId) hasOutDir) [TExpect.EFileAbsent (Action.uniqueOutDir env caseId)]] else []))
+        else
+          []
+    Judge.recordAll
+      (append [Judge.withinBudgetExpectation timeout start end "error case"] (append (TObserve.stagesExpectations stages) (Diag.keyExpectations env diagPath expectedR actualR)))
     if env.envBlessDiag then blessIfAny env diagPath actualR else pure MkUnit
-
--- | 内部：期望 error 时，实际诊断必须报错；没有诊断时通过。
-actualExit : Check (List Diagnostic) -> TExpect.Expectation
-actualExit (ErrC _) = TExpect.okE "check exit"
-actualExit (OkC ds) =
-  TExpect.expectTrue
-    "check exit"
-    False
-    "expected an error, check succeeded with ${strFromInt (natToInt (length ds))} diagnostic(s)"
 
 -- | 内部：清空输出目录后进程内 compile，并取出 compile 诊断。
 compileFresh : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
@@ -81,28 +72,6 @@ compileDiags (OkC (_, ds)) =
     [] => OkC []
     d :: _ => ErrC d
 
--- | 内部：compile 不得产出输出目录。
-absentExpectation : String -> VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] TExpect.Expectation
-absentExpectation caseId env =
-  do
-    exists <- Action.pathExists (Action.uniqueOutDir env caseId)
-    pure
-      (TExpect.expectTrue "compile no output dir" (not exists) "should not exist: ${Action.uniqueOutDir env caseId}")
-
--- | 内部：未请求阶段的占位诊断。
-skipCheck : String -> Check a
-skipCheck why = ErrC (diagNoLoc SevError PhDriver CatTool "case-skip" why)
-
--- | 内部：check 是否成功。
-checkPassed : Check a -> Bool
-checkPassed (OkC _) = True
-checkPassed (ErrC _) = False
-
--- | 内部：失败时的诊断文本。
-diagBriefOf : Check a -> String
-diagBriefOf (OkC _) = ""
-diagBriefOf (ErrC e) = diagText e
-
 -- | 内部：有诊断时写回 `.diag.json`。
 blessIfAny : VEnv.Env -> String -> Check (List Diagnostic) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 blessIfAny env diagPath r =
@@ -112,11 +81,3 @@ blessIfAny env diagPath r =
       do
         Action.writeText diagPath "${Diag.blessDiagText env diagPath ds}\n"
         TEnv.emit "suite.status" "blessed"
-
--- | 内部：批量记录断言。
-checkAll : List TExpect.Expectation -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-checkAll [] = pure MkUnit
-checkAll (e :: rest) =
-  do
-    TEnv.check e
-    checkAll rest

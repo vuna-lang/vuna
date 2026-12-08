@@ -10,9 +10,11 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Test.Observe as TObserve
 import Vunac.Base.Check
 import Test.App.Pipeline.Action
 import Test.App.Pipeline.Env as VEnv
+import Test.App.Pipeline.Judge as Judge
 import Vuna.Lint
 
 -- | lint 输出与期望文本逐字比对。
@@ -31,12 +33,15 @@ lintBody env timeout source expected =
           OkC findings => join "\n" (map (renderFinding relPath False) findings)
       expectedText = trimNewlines rawExpected
       actualText = trimNewlines rendered
-    TEnv.check
-      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "lint exceeded the case timeout")
-    TEnv.check (TExpect.expectEq "lint output" expectedText actualText)
-    TEnv.check
-      (TExpect.expectTrue "lint exit" (if expectedText == "" then actualText == "" else actualText /= "") "lint findings mismatch")
-    pure MkUnit
+      stages =
+        [
+          TObserve.namedStage
+            "lint"
+            ({ TObserve.emptyObservation | obsOut = actualText })
+            [TExpect.EText expectedText]
+        ]
+    Judge.recordAll
+      (append (TObserve.stagesExpectations stages) [Judge.withinBudgetExpectation timeout start end "lint"])
 
 -- | fix 后的源码与期望相等，且第二遍 fix 不再改源码。
 export fixBody : VEnv.Env -> Int -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -48,11 +53,22 @@ fixBody _env timeout source expected =
     once <- fixOnce source sourceText
     twice <- fixOnce source (firstOf once)
     end <- TEnv.hostClockNow
-    TEnv.check
-      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "fix exceeded the case timeout")
-    TEnv.check (TExpect.expectEq "fix" expectedText (trimNewlines (firstOf once)))
-    TEnv.check (TExpect.expectEq "fix idempotent" (firstOf once) (firstOf twice))
-    pure MkUnit
+    Judge.recordAll
+      (append (TObserve.stagesExpectations (fixStages expectedText (firstOf once) (firstOf twice))) [Judge.withinBudgetExpectation timeout start end "fix"])
+
+-- | 内部：fix 的两条断言。
+fixStages : String -> String -> String -> List TObserve.Stage
+fixStages expectedText once twice =
+  [
+    TObserve.namedStage
+      "fix"
+      ({ TObserve.emptyObservation | obsOut = once })
+      [TExpect.EText expectedText],
+    TObserve.namedStage
+      "fix idempotent"
+      ({ TObserve.emptyObservation | obsOut = twice })
+      [TExpect.EBytes once]
+  ]
 
 -- | 跑一次进程内 `lint --fix`，返回 `(新源码, 错误文本)`；无改动时新源码与输入相同。
 fixOnce : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (String, String)

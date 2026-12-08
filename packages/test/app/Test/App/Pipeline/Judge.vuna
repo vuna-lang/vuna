@@ -1,0 +1,60 @@
+-- | corpus 流水线的统一判定：进程内结果投影成 `Test.Observe.Stage`，断言只写 `Expect`。
+--
+-- 执行侧仍保留各阶段自己的控制流（例如 compile 失败就不 build），但每段结果都经这里
+-- 投影成 `(Observation, List Expect)`，再由同一批 `Stage` 记录断言；`case timeout` 与
+-- `recordAll` 也只有一份实现。
+module Test.App.Pipeline.Judge where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env as TEnv
+import Test.Expect as TExpect
+import Test.Observe as TObserve
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+
+-- | case 超时断言。
+export withinBudgetExpectation : Int -> Int -> Int -> String -> TExpect.Expectation
+withinBudgetExpectation seconds start end what =
+  TExpect.expectTrue
+    "case timeout"
+    (TEnv.withinBudget seconds start end)
+    "${what} exceeded the case timeout"
+
+-- | 记录一组断言（保持顺序）。
+export recordAll : Member n TestEnv r => List TExpect.Expectation -> Eff r Unit
+recordAll [] = pure MkUnit
+recordAll (e :: rest) =
+  do
+    TEnv.check e
+    recordAll rest
+
+-- | `Check a` → 观测：成功是退出 0，失败把诊断文本放进 stdout（`EExit 0` 失败时可见）。
+export observationOfCheck : Check a -> TObserve.Observation
+observationOfCheck (OkC _) = TObserve.emptyObservation
+observationOfCheck (ErrC e) = { TObserve.emptyObservation | obsExit = 1, obsOut = diagText e }
+
+-- | `Check String` → 观测：成功时的求值文本，失败时的诊断文本。
+export observationOfEval : Check String -> TObserve.Observation
+observationOfEval (OkC text) = { TObserve.emptyObservation | obsOut = text }
+observationOfEval (ErrC e) = { TObserve.emptyObservation | obsExit = 1, obsOut = diagText e }
+
+-- | 路径是否存在 → 观测产物（`EFileExists` / `EFileAbsent` 用）。
+export observationOfFile : String -> Bool -> TObserve.Observation
+observationOfFile path True =
+  { TObserve.emptyObservation | obsArtifacts = [TObserve.Artifact path ""] }
+observationOfFile _ False = TObserve.emptyObservation
+
+-- | check 是否成功（只用于控制流；断言走 `EExit`）。
+export checkPassed : Check a -> Bool
+checkPassed (OkC _) = True
+checkPassed (ErrC _) = False
+
+-- | 未请求阶段的占位诊断；不会被断言，只用来填充控制流。
+export skippedCheck : String -> Check a
+skippedCheck why = ErrC (diagNoLoc SevError PhDriver CatTool "case-skip" why)

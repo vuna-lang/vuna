@@ -10,9 +10,11 @@ import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Test.Observe as TObserve
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Build as Build
 import Test.App.Pipeline.Env as VEnv
+import Test.App.Pipeline.Judge as Judge
 
 -- | 用 seed 编译器编译、build、执行，并比较产物输出。
 export seedBody : VEnv.Env -> Int -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -32,14 +34,16 @@ seedBody env timeout caseId source expected =
         env.envCwd
         timeout
         (VEnv.withEnvIfaceAt env ifaceDir [env.envSeed, "compile", source, outdir])
-    if comp.procExit == 0 then
-      do
-        built <- Build.runBuild env "${caseId}-build" outdir timeout
-        if built.procExit == 0 then
-          do
-            run <- Action.runMerged env "${caseId}-run" env.envCwd timeout ["${outdir}/prog"]
-            TEnv.check (TExpect.expectText "seed run" expectedText (Action.trimNewlines (Action.combinedOut run)))
-        else
-          TEnv.check (TExpect.expectExit "seed build exit" 0 built.procExit)
-    else
-      TEnv.check (TExpect.expectExit "seed compile exit" 0 comp.procExit)
+    stages <-
+      if comp.procExit == 0 then
+        do
+          built <- Build.runBuild env "${caseId}-build" outdir timeout
+          if built.procExit == 0 then
+            do
+              run <- Action.runMerged env "${caseId}-run" env.envCwd timeout ["${outdir}/prog"]
+              pure [TObserve.namedStage "seed run" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
+          else
+            pure [TObserve.namedStage "seed build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
+      else
+        pure [TObserve.namedStage "seed compile" (TObserve.observationOfMerged comp) [TExpect.EExit 0]]
+    Judge.recordAll (TObserve.stagesExpectations stages)

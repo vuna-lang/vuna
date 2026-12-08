@@ -40,6 +40,11 @@ export actualKeysOf : VEnv.Env -> String -> Check (List Diagnostic) -> List Stri
 actualKeysOf env caseRel (ErrC e) = projectDiags env.envTestRoot env.envBase caseRel (flattenErr e)
 actualKeysOf env caseRel (OkC ds) = projectDiags env.envTestRoot env.envBase caseRel ds
 
+-- | 只保留 error 级投影行（`check-ok` 断言「没有 error」）。
+export errorKeysOf : VEnv.Env -> String -> Check (List Diagnostic) -> List String
+errorKeysOf env diagPath r =
+  filter (\k => startsWith "error|" k) (actualKeysOf env (caseRelOf env diagPath) r)
+
 -- | 期望键里是否有 error 级条目。
 export expectHasError : List String -> Bool
 expectHasError keys = anyKey keys

@@ -11,12 +11,14 @@ import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host
+import Test.Observe as TObserve
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Test.App.Pipeline.Action as Action
 import Test.App.Matrix as Matrix
 import Test.App.Pipeline.Build as Build
 import Test.App.Pipeline.Env as VEnv
+import Test.App.Pipeline.Judge as Judge
 
 -- | 按矩阵分类与 `--backend` 选择单目标或跨后端 golden。
 export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -61,12 +63,18 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
     start <- TEnv.hostClockNow
     expectedText <- fmap Action.trimNewlines (Action.readText expected)
     interpR <-
-      if wantInterpA then Action.interpSession env source else pure (skipCheck "interp off")
+      if wantInterpA then
+        Action.interpSession env source
+      else
+        pure (Judge.skippedCheck "interp off")
     checkR <- if wantCheckA then Action.checkSessionOnly env source else pure (OkC [])
     let staging = "${env.envTmp}/stage-${Action.safeName caseId}"
     compileR <-
-      if wantCompileA then Action.compile source staging else pure (skipCheck2 "compile off")
-    let compileOk = checkPassed compileR
+      if wantCompileA then
+        Action.compile source staging
+      else
+        pure (Judge.skippedCheck "compile off")
+    let compileOk = Judge.checkPassed compileR
     buildDir <- if wantCompileA && compileOk then Build.buildCacheDir env staging else pure staging
     built <-
       if wantCompileA && compileOk then
@@ -90,11 +98,8 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
     end <- TEnv.hostClockNow
     let
       runText = Action.trimNewlines (Action.combinedOut runR)
-      expectations =
-        goldenExpectations
-          timeout
-          start
-          end
+      stages =
+        goldenStages
           expectedText
           wantInterpA
           wantCheckA
@@ -106,15 +111,18 @@ goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile w
           interpR
           checkR
           compileR
+          runR
           runOk
           runText
+      timeoutA = Judge.withinBudgetExpectation timeout start end "golden case"
+      expectations = append [timeoutA] (TObserve.stagesExpectations stages)
     if env.envBless && anyFailed expectations then
       do
         Action.writeText expected "${if runOk then runText else interpTextOf interpR}\n"
         TEnv.emit "suite.status" "blessed"
-        TEnv.check (TExpect.okE "blessed")
+        Judge.recordAll [TExpect.okE "blessed"]
     else
-      checkAll expectations
+      Judge.recordAll expectations
 
 -- | 跨后端 golden：同一夹具在每个目标上 pack + 执行。
 export crossBody : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -122,14 +130,14 @@ crossBody env timeout caseId source expected targets =
   do
     start <- TEnv.hostClockNow
     dir <- prepareCrossPackage env caseId source
-    expectations <- runTargets env timeout caseId dir expected targets
+    stages <- runTargets env timeout caseId dir expected targets
     Action.removeTree dir
     end <- TEnv.hostClockNow
-    checkAll
-      (TExpect.expectTrue "case timeout" (TEnv.withinBudget timeout start end) "cross-target case exceeded the case timeout" :: expectations)
+    Judge.recordAll
+      (append [Judge.withinBudgetExpectation timeout start end "cross-target case"] (TObserve.stagesExpectations stages))
 
 -- | 内部：逐个目标 build + run。
-runTargets : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+runTargets : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Stage)
 runTargets _env _timeout _caseId _dir _expected [] = pure []
 runTargets env timeout caseId dir expected (backend :: rest) =
   do
@@ -138,7 +146,7 @@ runTargets env timeout caseId dir expected (backend :: rest) =
     pure (append here more)
 
 -- | 内部：跑一个目标。
-runTarget : VEnv.Env -> Int -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+runTarget : VEnv.Env -> Int -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Stage)
 runTarget env timeout caseId dir expected backend =
   let
     out = "${dir}/${backend}"
@@ -159,53 +167,67 @@ runTarget env timeout caseId dir expected backend =
         timeout
         (VEnv.withStepsEnv env dir False [] [env.envVuna, "pack", "--target", backend, "--out", out, dir])
     if build.procExit /= 0 then
-      pure [TExpect.expectTrue "build[${backend}]" False "exit ${strFromInt build.procExit}:\n${Action.combinedOut build}"]
+      pure [TObserve.namedStage "build[${backend}]" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else
       do
         run <- Action.runMerged env "${caseId}-run-${backend}" dir timeout (VEnv.withStepsEnv env dir False [] prog)
-        pure [TExpect.expectExit "run[${backend}]" 0 run.procExit, TExpect.expectEq "output[${backend}]" expectedText (Action.trimNewlines (Action.combinedOut run))]
+        pure [TObserve.namedStage "run[${backend}]" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output[${backend}]" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
 
--- | 内部：组装单目标断言。
-goldenExpectations : Int -> Int -> Int -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> ProcResult -> Check String -> Check (List Diagnostic) -> Check (Int, List Diagnostic) -> Bool -> String -> List TExpect.Expectation
-goldenExpectations timeout start end expectedText wantInterp wantCheck wantCompile wantCompare compileOk syncCode buildR interpR checkR compileR runOk runText =
+-- | 内部：组装单目标各段观测与期望。
+goldenStages : String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> ProcResult -> Check String -> Check (List Diagnostic) -> Check (Int, List Diagnostic) -> ProcResult -> Bool -> String -> List TObserve.Stage
+goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk syncCode buildR interpR checkR compileR runR runOk runText =
   let
-    timeoutA =
-      TExpect.expectTrue
-        "case timeout"
-        (TEnv.withinBudget timeout start end)
-        "golden case exceeded the case timeout"
-    interpA = if wantInterp then [interpExpectation expectedText interpR] else []
-    checkA =
+    interpStages =
+      if wantInterp then
+        [
+          TObserve.withStageHint
+            (if Judge.checkPassed interpR then "" else "if this case needs compile+run, add its id to test/suite/interp-compile.txt")
+            (TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EText expectedText])
+        ]
+      else
+        []
+    checkStages =
       if wantCheck then
-        [
-          TExpect.expectTrue
-            "check exit"
-            (checkPassed checkR)
-            "check failed:\n${diagBriefOf checkR}"
-        ]
+        [TObserve.namedStage "check" (Judge.observationOfCheck checkR) [TExpect.EExit 0]]
       else
         []
-    compileA =
+    compileStages =
       if wantCompile then
+        [TObserve.namedStage "compile" (Judge.observationOfCheck compileR) [TExpect.EExit 0]]
+      else
+        []
+    syncStages =
+      if compileOk then
         [
-          TExpect.expectTrue
-            "compile exit"
-            (checkPassed compileR)
-            "compile failed:\n${diagBriefOf compileR}"
+          TObserve.namedStage
+            "cache sync"
+            { TObserve.emptyObservation | obsExit = syncCode }
+            [TExpect.EExit 0]
         ]
       else
         []
-    syncA = if compileOk then [TExpect.expectExit "cache sync" 0 syncCode] else []
-    buildA = if compileOk then [TExpect.expectExit "build exit" 0 buildR.procExit] else []
-    runA = if runOk then [TExpect.expectEq "run" expectedText runText] else []
-    compareA =
+    buildStages =
+      if compileOk then
+        [TObserve.namedStage "build" (TObserve.observationOfMerged buildR) [TExpect.EExit 0]]
+      else
+        []
+    runStages =
+      if runOk then
+        [TObserve.namedStage "run" (TObserve.observationOfMerged runR) [TExpect.EText expectedText]]
+      else
+        []
+    compareStages =
       if wantCompare && wantInterp && runOk then
-        [TExpect.expectEq "interp == run" (interpTextOf interpR) runText]
+        [
+          TObserve.withStageHint
+            "interp and compile+run outputs differ"
+            (TObserve.namedStage "interp == run" ({ TObserve.emptyObservation | obsOut = runText }) [TExpect.EText (interpTextOf interpR)])
+        ]
       else
         []
   in append
-    [timeoutA]
-    (append interpA (append checkA (append compileA (append syncA (append buildA (append runA compareA))))))
+    interpStages
+    (append checkStages (append compileStages (append syncStages (append buildStages (append runStages compareStages)))))
 
 -- | 内部：跨后端 case 私有包目录。
 prepareCrossPackage : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
@@ -240,32 +262,6 @@ interpTextOf : Check String -> String
 interpTextOf (OkC s) = Action.trimNewlines s
 interpTextOf (ErrC e) = diagText e
 
--- | 内部：interp 断言；失败时提示如何登记只能编译执行的 case。
-interpExpectation : String -> Check String -> TExpect.Expectation
-interpExpectation expected (OkC s) = TExpect.expectEq "interp" expected (Action.trimNewlines s)
-interpExpectation expected (ErrC e) =
-  TExpect.failedWith
-    "interp"
-    (TExpect.failureOf "interp" expected (diagText e) "interp failed; if this case needs compile+run, add its id to test/suite/interp-compile.txt")
-
--- | 内部：check 是否成功。
-checkPassed : Check a -> Bool
-checkPassed (OkC _) = True
-checkPassed (ErrC _) = False
-
--- | 内部：失败时的诊断文本。
-diagBriefOf : Check a -> String
-diagBriefOf (OkC _) = ""
-diagBriefOf (ErrC e) = diagText e
-
--- | 内部：未请求阶段的占位诊断。
-skipCheck : String -> Check String
-skipCheck why = ErrC (diagNoLoc SevError PhDriver CatTool "case-skip" why)
-
--- | 内部：compile 阶段的占位诊断。
-skipCheck2 : String -> Check (Int, List Diagnostic)
-skipCheck2 why = ErrC (diagNoLoc SevError PhDriver CatTool "case-skip" why)
-
 -- | 内部：未运行的伪造进程结果。
 failedProc : ProcResult
 failedProc = ProcResult 1 "" "" False
@@ -274,11 +270,3 @@ failedProc = ProcResult 1 "" "" False
 anyFailed : List TExpect.Expectation -> Bool
 anyFailed [] = False
 anyFailed (e :: rest) = if TExpect.passed e then anyFailed rest else True
-
--- | 内部：批量记录断言。
-checkAll : List TExpect.Expectation -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-checkAll [] = pure MkUnit
-checkAll (e :: rest) =
-  do
-    TEnv.check e
-    checkAll rest
