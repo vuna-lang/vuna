@@ -129,7 +129,9 @@ Nix 派生与自动化**不依赖 `vuna` 捆绑包**（那是面向最终用户�
 - **跨后端原语/运行时变更必须三端同步**：新增或修改 `prim_*` / 运行时语义时，按
   **OCaml →（需要时）rotate seed → WASM → Native** 的顺序在同一轮内全部实现并验收；
   不允许只落一个后端再留 TODO（[verification.md](.agents/rules/verification.md)）。
-- **提交信息**用 `type(scope): 中文描述`（技能 `vuna-commits`）；一次提交只做一件事。
+- **提交信息**用 `type(scope): 中文描述`（技能 `vuna-commits`）；一次提交只做一件事，
+  PR 是完整交付单元（通常多个提交），别把一件事拆成串行小 PR
+  （[workflow.md §3](.agents/rules/workflow.md)）。
 - **提交前门禁**：`.githooks/pre-commit` 跑全仓库 `fmt --check`、`lint --max-warnings 0`、
   `check --lib --app .`；devShell / direnv 自动设置 `core.hooksPath`。不要用 `--no-verify` 掩盖失败；
   `chore(seed):` 轮换等刚重建过整链的提交用 `VUNA_SKIP_HOOKS=1` 明示跳过。

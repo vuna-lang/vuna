@@ -33,7 +33,9 @@ nix develop .#check -c vuna-dev checks run --group pr
 ```
 
 - 用 `squash` / `fixup` 合并 WIP，`reword` 写清意图，按逻辑重排。
-- 不允许残留 `fixup!` / `squash!` / `WIP`；一个提交只做一件事。
+- 不允许残留 `fixup!` / `squash!` / `WIP`；**提交聚焦、PR 完整**——一个提交只做一件事，
+  PR 则要能独立 review / 验证 / 回滚，通常含实现 + 测试 + 文档（+ `chore(seed)`），不要把
+  一件工作切成串行碎片 PR（[workflow.md §3](../../rules/workflow.md)）。
 - `chore(seed): ...` 保持独立提交，不压进特性提交。
 - 整理完分支必须是线性的：`git rev-list --merges origin/main..HEAD` 无输出。
 - 开 PR 后不要因为其他 PR 合入、自己变成 `BEHIND` 就反复 rebase；只有冲突才 rebase。
@@ -150,6 +152,8 @@ gh pr view <n> --json autoMergeRequest,labels,isDraft
 [github-workflow.md](../../../docs/reference/github-workflow.md)「合并队列」。
 
 - **一个 phase 一个 worktree、一个 PR，一律 `--base main`**；分支从 `origin/main` 切。
+- **拆 phase 的上限**：只针对单个 PR 装不下（review 不动、验证跑不完）的大改动；能在一个 PR 内
+  完整验收的工作不要按提交拆成串行小 PR（[workflow.md §3](../../rules/workflow.md)）。
 - **硬依赖串行**：phase N+1 改 phase N 引入的代码时，等 N 合并进 `main`，再从 `origin/main`
   切分支开 N+1。没有依赖的 phase 各自 `--base main` 并行，不要为了整齐造分支链。
 - **并发**：2 个 dev 槽；远端写（push / PR / label / `merge-queue.sh` / teardown）只由

@@ -71,6 +71,19 @@ nix develop .#check -c vuna-dev checks run --group pr
 - **禁止手改 `seed-ocaml/`**：它只能由 `sh nix/seed/rotate.sh ./result-compiler/bin/vunac` 轮换（先
   `nix build .#vunac-ocaml --out-link result-compiler` 固定二进制）。
 
+### 提交聚焦，PR 完整
+
+- **提交是历史的原子单位**：一个提交只做一件事（格式化、重命名、行为变更不混），便于单步
+  review、二分定位、单独 revert。这条是提交的**下限**，不约束 PR 的粒度。
+- **PR 是交付的完整单位**：一个 PR 应能独立 review、独立验证、独立回滚。实现、测试、文档与
+  `chore(seed)` 轮换通常要在同一 PR 里才自洽（两个种子必须在同一 PR 内轮换就是这个道理）。
+- **单提交 PR 不是目标形态**：改动本身就完整时，单提交 PR 正常；但不要为「一件事」把完整
+  改动按提交切成串行小 PR——那等于变相给 PR 建 stack（本仓库禁止）。
+- **PR 边界**：缺了这块，`main` 上会留下半成品、不会被验证、或不能单独回滚吗？会 → 属于同一个
+  PR；不会 → 才拆。拆 phase 只针对单个 PR 装不下的改动（技能 `vuna-phase`）。
+- 成本：每个 PR 一次 `pr / run` + `gates / run` + 队列往返 + Cachix 预热 + review 上下文重建；
+  碎片化把延迟乘以 PR 数。
+
 ## 4. 推送与 PR
 
 ```console
@@ -83,8 +96,8 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
   [tooling.md §9](../../docs/reference/tooling.md)；**不要**另写 `sleep` + `gh pr view` 循环。
 - PR 标题与主提交一致（Conventional Commits）；描述按
   [`.github/pull_request_template.md`](../../.github/pull_request_template.md) 写清
-  「跑过 / 没跑」、seed 与后端影响。有关联 issue 时描述含 `Closes #N` 或 `Refs #N`；
-  PR-only 改动加 `no-issue` 标签。
+  「跑过 / 没跑」、seed 与后端影响。标题取主提交，正文覆盖整个 PR 的交付内容，不是最新那条提交。
+  有关联 issue 时描述含 `Closes #N` 或 `Refs #N`；PR-only 改动加 `no-issue` 标签。
 - PR 的必需检查是 `pr / run`（fmt + lint + 自检）与 `gates / run`（PR 上是按 `type` +
   `pkg` / `area` 自动选择的切片；在 `merge_group` 上是完整 gate-shard + units + area）。
   `pr-triage` 自动维护 type / pkg / area 标签，不再手工加 `deep` / `suite`；需要强制整组时
@@ -164,3 +177,5 @@ git -C <MAIN_ROOT> pull --ff-only
 - 在 `main` 红灯时给无关 PR arm auto-merge，或无视已认领的 `main-red` issue 再开一个修复 PR。
 - 让 phase agent 做远端写操作（push / PR / label / `merge-queue.sh`）。
 - 给 PR 建 stack / 用 `gh stack`：base 链不会被本仓库的合并队列正确处理。
+- 把一件完整工作按提交拆成串行小 PR：PR 的粒度是「可独立验收的交付」，不是「一个提交」
+  （见 §3「提交聚焦，PR 完整」）。
