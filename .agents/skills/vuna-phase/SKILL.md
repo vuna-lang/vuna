@@ -10,7 +10,7 @@ PR 一律 `--base main`。有硬代码依赖的 phase 串行——等前一个�
 没有依赖的 phase 并行。
 
 机制细节（auto-merge 与合并队列的行为、门禁成本）在
-[github-workflow.md](../../../docs/reference/github-workflow.md)「合并队列」；
+[github.md](../../../docs/reference/process/github.md)「合并队列」；
 本文件只管**怎么排班与交接**。
 
 ## 1. 并发上限（硬约束）
