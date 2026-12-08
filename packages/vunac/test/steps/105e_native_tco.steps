@@ -218,3 +218,16 @@ exit: 0
 run: sh -c 'grep -q "vuna_static_vuna_Main_x46_plain_lam" "$TMPDIR/devirt-out/runtime.s"'
 exit: 0
 
+# 9ao) 纯 `Eff` 循环走 direct bind 融合：`bump` 只保留 `__direct` twin，循环体不再
+#      构造 MkEff / 续延闭包（不出现 `rt_alloc` / `rt_apply` / `call r11`）。
+#      GC stress 下除单元分配外不再产生非空分配回收行。
+run: sh -c 'd="$TMPDIR/directbind"; mkdir -p "$d/app"; printf "[package]\nname = \"directbind\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "import Base.Effect.Core" "import Base.Effect.MutOp" "import Base.Container.MutRef as MutRef" "import Base.Data.Nat as Nat" "import Base.Class.Monad" "" "bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int" "bump cell 0 = MutRef.read cell" "bump cell (Succ m) =" "  do" "    v <- MutRef.read cell" "    MutRef.write cell (v + 1)" "    bump cell m" "" "body : MutRef Int -> Eff (MutOp :: Nil) Int" "body cell =" "  do" "    _ <- bump cell (natFromInt 2000)" "    MutRef.read cell" "" "main : Int" "main = MutRef.withMutRefPure 0 body" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/directbind-out" "$d"'
+exit: 0
+run: "$TMPDIR/directbind-out/bin/directbind" 2>&1
+out-equals: 2000
+file-contains: $TMPDIR/directbind-out/Main.s vuna_Main_x46_bump__direct
+run: sh -c 'test -z "$(awk '"'"'/^vuna_Main_x46_bump__direct:/{f=1;next} f&&/^\.globl/{exit} f{print}'"'"' "$TMPDIR/directbind-out/Main.s" | grep -E "rt_alloc|rt_apply|call r11")"'
+exit: 0
+run: sh -c 'n=$(VUNA_NATIVE_GC_STRESS=1 VUNA_NATIVE_GC_LOG=1 "$TMPDIR/directbind-out/bin/directbind" 2>&1 >/dev/null | grep -c "alloc=[1-9]"); test "$n" -le 2'
+exit: 0
+
