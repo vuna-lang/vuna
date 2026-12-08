@@ -69,7 +69,9 @@ fi
 WORK=$tmp/work
 
 # 1) 纯程序：无续延运行时，V8 直接跑。
-build_pkg "$tmp/pure" "pure" 'main : String
+build_pkg "$tmp/pure" "pure" 'import Base
+
+main : String
 main = "js host " ++ "ok"
 ' || bad "build(pure)" "$(cat "$tmp/pure/build.log")"
 out=$(node "$RUNNER" "$tmp/pure/out/main.wasm" 2>&1)

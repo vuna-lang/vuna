@@ -1,0 +1,127 @@
+[case]
+id = "steps_native/65_warn_cache_reexport"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/warn-reexp/lib\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf '[package]\\nname = \"warn-reexp\"\\n[export]\\nmodules = [\"Direct\", \"Facade\", \"Other\"]\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" > \"$TMPDIR/warn-reexp/vuna.toml\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module App where\\n\\nexport thing : Int\\nthing = 41\\n' > \"$TMPDIR/warn-reexp/lib/App.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module Facade where\\n\\nexport module App as A\\n' > \"$TMPDIR/warn-reexp/lib/Facade.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module Direct where\\n\\nexport module App\\n' > \"$TMPDIR/warn-reexp/lib/Direct.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module Other where\\n\\nimport Base.Data.Bits as Bits\\nexport module App\\n\\nother : Int\\nother = 1\\n' > \"$TMPDIR/warn-reexp/lib/Other.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "$TMPDIR/warn-reexp"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["lib/Other.vuna:3:1", "[UN_UnusedImport]"]
+out-not-contains = ["lib/Facade.vuna", "lib/Direct.vuna"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/warn-cache/lib\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf '[package]\\nname = \"warn-cache\"\\n[export]\\nmodules = [\"A\", \"DoOk\", \"Sel\", \"ClassTwo\", \"UserWarn\"]\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" > \"$TMPDIR/warn-cache/vuna.toml\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module A where\\n\\na : Int -> Int\\na x = let\\n  x = 1\\n  in x\\n' > \"$TMPDIR/warn-cache/lib/A.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module DoOk where\\n\\nimport Base.Effect.Core as Eff\\nimport Base.Class.Monad as Monad\\n\\ngen : Eff [] Int\\ngen = do\\n  _ <- pure 1\\n  pure 2\\n' > \"$TMPDIR/warn-cache/lib/DoOk.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module ClassTwo where\\n\\nclass Two f where\\n  m1 : a -> f a\\n  m2 : a -> f a\\n' > \"$TMPDIR/warn-cache/lib/ClassTwo.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module Sel where\\n\\nexport record Two where\\n  left : Int\\n  right : Int\\n\\nexport updateTwo : Two -> Two\\nupdateTwo t = { t | left = 1 }\\n' > \"$TMPDIR/warn-cache/lib/Sel.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module UserWarn where\\n\\nu : Int -> Int\\nu x = 1\\n' > \"$TMPDIR/warn-cache/lib/UserWarn.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "$TMPDIR/warn-cache"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["[UN_ShadowedBinder]", "binder x is never used"]
+out-not-contains = ["vuna_do_ignore", "binder f0", "binder _f0", "Sel.vuna"]
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "$TMPDIR/warn-cache"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["[UN_ShadowedBinder]", "binder x is never used"]
+out-not-contains = ["vuna_do_ignore", "Sel.vuna"]
+
+[[observe]]
+exec = ["$VUNA", "check", "--deny-warnings", "$TMPDIR/warn-cache"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[UN_ShadowedBinder]"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/warn-cache"]
+merge = true
+timeout = 300
+exit = 0
+out-not-contains = ["UN_"]

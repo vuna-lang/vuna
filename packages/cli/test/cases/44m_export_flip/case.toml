@@ -1,0 +1,98 @@
+[case]
+id = "steps_native/44m_export_flip"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/iface-audit-pkg\" \"$TMPDIR/iface-audit-cache\"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_iface_audit \"$TMPDIR/iface-audit-pkg\"; mkdir -p \"$TMPDIR/iface-audit-cache\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for mf in \"$TMPDIR/iface-audit-pkg\"/*/vuna.toml; do sed \"s|vuna-base = \\\"[^\\\"]*\\\"|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\" > \"$mf.tmp\" && mv \"$mf.tmp\" \"$mf\"; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/iface-audit-cache\" \"$VUNA\" check \"$TMPDIR/iface-audit-pkg/dep\" && TMPDIR=\"$TMPDIR/iface-audit-cache\" \"$VUNA\" check \"$TMPDIR/iface-audit-pkg/mid\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"$TMPDIR/iface-audit-pkg/dep/lib/Dep.vuna\" \"$TMPDIR/audit-dep-orig.vuna\"; printf \"%s\\n\" \"module Dep where\" \"\" \"foo : Int\" \"foo = 1\" \"\" \"export bar : Int\" \"bar = 2\" > \"$TMPDIR/iface-audit-pkg/dep/lib/Dep.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'find \"$TMPDIR/iface-audit-cache\"/store -name query -type d -prune -exec rm -rf {} + 2>/dev/null || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/iface-audit-cache\" \"$VUNA\" check \"$TMPDIR/iface-audit-pkg/dep\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'find \"$TMPDIR/iface-audit-cache\"/store -name query -type d -prune -exec rm -rf {} + 2>/dev/null || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/iface-audit-cache\" \"$VUNA\" check \"$TMPDIR/iface-audit-pkg/mid\" > \"$TMPDIR/audit-summary.raw\" 2>&1; rc=$?; grep -vE \"^DEBUG \" \"$TMPDIR/audit-summary.raw\" > \"$TMPDIR/audit-summary.diag\" || true; [ \"$rc\" -eq 1 ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'find \"$TMPDIR/iface-audit-cache\"/store -name query -type d -prune -exec rm -rf {} + 2>/dev/null || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/iface-audit-cache\" VUNA_ELAB_FULL=1 \"$VUNA\" check \"$TMPDIR/iface-audit-pkg/mid\" > \"$TMPDIR/audit-full.raw\" 2>&1; rc=$?; grep -vE \"^DEBUG \" \"$TMPDIR/audit-full.raw\" > \"$TMPDIR/audit-full.diag\" || true; [ \"$rc\" -eq 1 ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/audit-summary.diag"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/audit-full.diag"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'find \"$TMPDIR/iface-audit-cache\"/store -name query -type d -prune -exec rm -rf {} + 2>/dev/null || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/iface-audit-cache\" VUNA_IFACE_AUDIT=1 \"$VUNA\" check \"$TMPDIR/iface-audit-pkg/mid\" 2>&1'"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-not-contains = ["iface-audit-mismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"$TMPDIR/audit-dep-orig.vuna\" \"$TMPDIR/iface-audit-pkg/dep/lib/Dep.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0

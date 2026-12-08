@@ -1,0 +1,30 @@
+[case]
+id = "steps_native/77_store_concurrent"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/con-pkg\" \"$TMPDIR/con-store\" \"$TMPDIR/con-state\"; mkdir -p \"$TMPDIR/con-pkg/lib\" \"$TMPDIR/con-pkg/app\"; printf \"[package]\\nname = \\\"con-pkg\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$TMPDIR/con-pkg/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$TMPDIR/con-pkg/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$TMPDIR/con-pkg/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/con-state\" \"$VUNA\" check \"$TMPDIR/con-pkg\" >/dev/null 2>&1 & p1=$!; VUNA_PKG_STATE=\"$TMPDIR/con-state\" \"$VUNA\" check \"$TMPDIR/con-pkg\" >/dev/null 2>&1 & p2=$!; wait $p1; r1=$?; wait $p2; r2=$?; [ \"$r1\" -eq 0 ] && [ \"$r2\" -eq 0 ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -n \"$(find \"$TMPDIR/con-state/modules\" -type f | head -1)\"; export VUNA_PKG_STATE=\"$TMPDIR/con-state\"; a=$(VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/con-pkg\" 2>&1 | grep -o \"iface-write=[0-9]*/[0-9]*\" | head -1); b=$(VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/con-pkg\" 2>&1 | grep -o \"iface-write=[0-9]*/[0-9]*\" | head -1); echo \"converge: after-concurrent=$a next=$b\"; case \"$b\" in iface-write=0/*) exit 0 ;; *) exit 1 ;; esac'"]
+merge = true
+timeout = 300
+exit = 0

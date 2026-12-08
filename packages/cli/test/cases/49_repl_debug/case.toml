@@ -1,0 +1,72 @@
+[case]
+id = "steps_native/49_repl_debug"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf 'answer : Int\\nanswer = 42\\n' >\"$TMPDIR/m38-scratch.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":type 1 + 1\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 + 1 : Int"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":type\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["用法: :type"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":load %s\\nanswer\\n:reload\\nanswer\\n:q\\n\" \"$TMPDIR/m38-scratch.vuna\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["已加载", "已重新加载", "42"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":load %s/../repl/lib/Vuna/Repl.vuna\\n:q\\n\" \"$VUNA_BASE\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["是模块文件"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":reload\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["还没有 :load"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":frobnicate\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["未知命令"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/m38-bws/lib\"; printf \"[package]\\nname = \\\"m38-browse\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/m38-bws/vuna.toml\"; printf \"module Foo where\\n\\ngreeting : String\\ngreeting = \\\"hi\\\"\\n\" >\"$TMPDIR/m38-bws/lib/Foo.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/m38-bws\" && printf \":browse Foo\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["## Foo", "greeting : String"]

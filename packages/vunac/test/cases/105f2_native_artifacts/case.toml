@@ -1,0 +1,144 @@
+[case]
+id = "steps_native/105f2_native_artifacts"
+tier = "e2e"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/flitn\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"flitn\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.Float as Float\\nimport Base.Data.String as String\\n\\nmain : String\\nmain = show (1.5 + (0.0 - 0.25)) ++ \\\" \\\" ++ show (0.0 - 0.0) ++ \\\" \\\" ++ show 1.2345678901234567890123456789\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/flitn-n\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/flitn-n/bin/flitn\"'"]
+merge = true
+timeout = 300
+out-equals = "\"1.25 0. 1.23456789012\""
+exit = 0
+file-contains = ["$TMPDIR/flitn-n/Main.s .double 1.5", "$TMPDIR/flitn-n/Main.s .double 1.2345678901234567890123456789"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/flitn\"; \"$VUNA\" pack --out \"$TMPDIR/flitn-o\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/flitn-o/bin/flitn\"'"]
+merge = true
+timeout = 300
+out-equals = "\"1.25 0. 1.23456789012\""
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/flitinf\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"flitinf\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.Float as Float\\nimport Base.Data.String as String\\n\\nmain : String\\nmain = show %s.0\\n\" \"$(printf \"9%.0s\" $(seq 1 400))\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/flitinf-n\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/flitinf-n/bin/flitinf\"'"]
+merge = true
+timeout = 300
+out-equals = "\"inf\""
+exit = 0
+file-contains = ["$TMPDIR/flitinf-n/Main.s .double inf"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/flitinf\"; \"$VUNA\" pack --out \"$TMPDIR/flitinf-o\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/flitinf-o/bin/flitinf\"'"]
+merge = true
+timeout = 300
+out-equals = "\"inf\""
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/ftree\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"ftree\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.Float as Float\\nimport Base.Data.String as String\\n\\nmain : String\\nmain = show (1.5 + sqrt (abs (0.0 - 4.0)) * 0.25 - 0.5)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/ftree-n\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/ftree-n/bin/ftree\"'"]
+merge = true
+timeout = 300
+out-equals = "\"1.5\""
+exit = 0
+file-contains = ["$TMPDIR/ftree-n/Main.s sqrtsd"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -c \"call rt_float_\" \"$TMPDIR/ftree-n/Main.s\" | tr -d \" \" | grep -q \"^0$\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/ftree\"; \"$VUNA\" pack --out \"$TMPDIR/ftree-o\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/ftree-o/bin/ftree\"'"]
+merge = true
+timeout = 300
+out-equals = "\"1.5\""
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/ftreecmp\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"ftreecmp\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\nimport Base.Data.Float as Float\\nimport Base.Data.String as String\\n\\nmain : String\\nmain =\\n  let\\n    x = 1.0 + 0.5\\n  in show (x + (if x < 2.0 then 3.0 else 4.0))\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/ftreecmp-n\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/ftreecmp-n/bin/ftreecmp\"'"]
+merge = true
+timeout = 300
+out-equals = "\"4.5\""
+exit = 0
+file-contains = ["$TMPDIR/ftreecmp-n/Main.s cmpltsd", "$TMPDIR/ftreecmp-n/Main.s andnpd"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '! grep -q \"call rt_float_\" \"$TMPDIR/ftreecmp-n/Main.s\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/floop\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"floop\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"loop : Float -> Int -> Float\\nloop acc n = if n <= 0 then acc else loop (acc + 0.5) (n - 1)\\n\\nmain : Int\\nmain = floatToIntTrunc (loop 0.0 10)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/floop-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/floop-out/bin/floop\"'"]
+merge = true
+timeout = 300
+out-equals = "5"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test \"$(grep -c \"call rt_alloc_leaf\" \"$TMPDIR/floop-out/Main.s\")\" -eq 1'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -q \"xmm8\" \"$TMPDIR/floop-out/Main.s\"'"]
+merge = true
+timeout = 300
+exit = 0

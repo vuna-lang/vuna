@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/14b_binary_fingerprint"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/fp/build/keep\" \"$TMPDIR/fp/pkg/app\"; printf \"[package]\\nname = \\\"fp-probe\\\"\\n\" >\"$TMPDIR/fp/pkg/vuna.toml\"; printf \"main : Int\\nmain = 7\\n\" >\"$TMPDIR/fp/pkg/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/fp\" && \"$VUNA\" pack pkg 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["built"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/fp/pkg/.output/bin/fp-probe\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "7"
+exit = 0

@@ -1,0 +1,24 @@
+[case]
+id = "steps_native/120_cannot_redefine_builtin"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/redef-builtin\"; printf 'data Int : Type where\\n  MkI : Int\\n\\nmain : Int\\nmain = 1\\n' > \"$TMPDIR/redef-builtin/Main.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/redef-builtin/Main.vuna", "$TMPDIR/redef-builtin/out"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["TC_CannotRedefineBuiltin"]

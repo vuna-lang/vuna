@@ -1,0 +1,100 @@
+[case]
+id = "steps_native/39_context"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'ctx=\"$TMPDIR/ctx\"; mkdir -p \"$ctx\"; printf \"%s\\n\" \"import Base.Data.Nat as Nat\" \"\" \"main : Int\" \"main = case Succ Zero of\" \"  Zero => 0\" \"  Succ _ => 42\" > \"$ctx/use_base.vuna\"; printf \"%s\\n\" \"import Vunac.Common\" \"\" \"main : Int\" \"main = 1\" > \"$ctx/use_compiler.vuna\"; printf \"%s\\n\" \"import Base.Effect.Core as Eff\" \"import Base.Effect.Console\" \"\" \"main : Eff [ConsoleOp] Int\" \"main = do\" \"  _ <- consolePrint \\\"x\\\"\" \"  pure 0\" > \"$ctx/effect.vuna\"; printf \"%s\\n\" \"main : Int\" \"main = 1\" > \"$ctx/simple.vuna\"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/95_cross_dep \"$TMPDIR/cross\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/ctx/use_base.vuna\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = ""
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/ctx/use_compiler.vuna\" 2>&1"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["LD_ModuleNotFound"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/ctx/effect.vuna\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = ""
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/ctx/simple.vuna\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = ""
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_BASE=/nonexistent \"$VUNA\" check \"$TMPDIR/ctx/simple.vuna\" 2>&1"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["/nonexistent"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_ad_hoc/Main.vuna 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/cross/b\" 2>&1"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["cannot find module A"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/cross/b\" 2>&1"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["cannot find module A"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/cross/b\" \"$TMPDIR/cross-out\" 2>&1"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["cannot find module A"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/cross/a\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/cross/a/.output/bin/consumer-a"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/cross/a/.output/bin/consumer-a\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/cross/a/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" help 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-not-contains = ["--root", "--split", "seed"]

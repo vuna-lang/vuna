@@ -1,0 +1,109 @@
+[case]
+id = "steps_native/44k_tool_closure"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/iface-k-dep/lib\" \"$TMPDIR/iface-k-root/lib\" \"$TMPDIR/iface-k-root/app\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf '[package]\\nname = \"iface-k-dep\"\\n\\n[export]\\nmodules = [\"KDep\"]\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" > \"$TMPDIR/iface-k-dep/vuna.toml\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module KDep where\\n\\nexport data KBox(..) : Type where\\n  MkKBox : Int -> KBox\\n\\nexport unKBox : KBox -> Int\\nunKBox (MkKBox n) = n\\n\\nexport kdepVal : Int\\nkdepVal = 42\\n' > \"$TMPDIR/iface-k-dep/lib/KDep.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf '[package]\\nname = \"iface-k-root\"\\n\\n[dependencies]\\niface-k-dep = \"%s\"\\nvuna-base = \"%s\"\\n' \"$TMPDIR/iface-k-dep\" \"$VUNA_BASE\" > \"$TMPDIR/iface-k-root/vuna.toml\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module KInner where\\n\\nimport KDep\\n\\nexport innerVal : Int\\ninnerVal = kdepVal\\n' > \"$TMPDIR/iface-k-root/lib/KInner.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module KOuter where\\n\\nimport KInner\\n\\nexport outerVal : Int\\nouterVal = innerVal + 1\\n' > \"$TMPDIR/iface-k-root/lib/KOuter.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'import KOuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/iface-k-root/app/Main.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$VUNA_BASE\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/iface-k-dep\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/iface-k-root\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KOuter\\nouterVal\\n:q\\n' | VUNA_LOG=debug \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["tool-closure modules=", "43"]
+out-not-contains = ["TC_UnknownName"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KOuter\\nouterVal\\n:q\\n' | VUNA_IFACE_TOOL=0 \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["43"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KDep\\nunKBox (MkKBox 7)\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["7"]
+out-not-contains = ["TC_UnknownName"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'module KNew where\\n\\nimport KDep\\n\\nexport newVal : Int\\nnewVal = kdepVal + 1\\n' > \"$TMPDIR/iface-k-root/lib/KNew.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/iface-k-root\" && printf 'import KNew\\nnewVal\\n:q\\n' | VUNA_LOG=debug \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["43"]
+out-not-contains = ["TC_UnknownName"]

@@ -124,7 +124,6 @@ vunac-base = "../compiler-base"
 [layers]
 "Vunac.Lowering" = ["Vunac.Core", "Vunac.Elab"]
 
-
 [test-dependencies]
 vuna-test = "../test"
 
@@ -355,9 +354,3 @@ check = false
 tags = ["run", "error"]
 
 # --- 工具链（lint / fix）---
-
-[test.family.steps_native]
-areas = ["tests"]
-dir = "test/steps"
-kind = "steps"
-tags = ["declarative"]

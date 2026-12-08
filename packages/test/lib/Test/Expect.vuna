@@ -221,6 +221,8 @@ export data Expect(..) : Type where
   EExitNonZero : Expect
   -- | 观测没有超时。
   ENotTimedOut : Expect
+  -- | stdout 与文件内容（去尾部换行）相等；文件在执行侧读入后替换成 `EText`。
+  EFileText : String -> Expect
 
 -- | 期望涉及的文件路径（执行侧据此收集产物）。
 export expectPathsOf : Expect -> List String
@@ -239,6 +241,7 @@ expectPathsOf (EFileAbsent path) = [path]
 expectPathsOf (EFileContains path _) = [path]
 expectPathsOf EExitNonZero = []
 expectPathsOf ENotTimedOut = []
+expectPathsOf (EFileText path) = [path]
 
 -- | 期望的展示文本。
 export expectLabelOf : Expect -> String
@@ -257,6 +260,7 @@ expectLabelOf (EFileAbsent path) = "file-absent:${path}"
 expectLabelOf (EFileContains path _) = "file-contains:${path}"
 expectLabelOf EExitNonZero = "exit-nonzero"
 expectLabelOf ENotTimedOut = "not-timed-out"
+expectLabelOf (EFileText path) = "text-file:${path}"
 
 -- ---------------------------------------------------------------
 -- 归一化

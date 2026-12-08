@@ -24,6 +24,8 @@ export record SidecarObserve where
   soTimeoutSecs : Int
   -- | 会话输入（非空时拼成 stdin）。
   soStdin : List String
+  -- | stdout 与 stderr 是否合并后再断言（steps `run:` 的语义）。
+  soMerge : Bool
 
 -- | 一个侧车 case。
 export record Sidecar where
@@ -45,6 +47,22 @@ export record Sidecar where
   scExpect : List Expect
   -- | 解析失败原因；非空时 case 直接失败。
   scError : Maybe String
+  -- | 运行期跳过原因（`requires` 探针结果）。
+  scSkip : Maybe String
+  -- | tier（缺省 `fast`）。
+  scTier : String
+  -- | 额外 tag（写成 `area:<名>` 进 meta）。
+  scAreas : List String
+  -- | 矩阵分类（缺省 `tool`）。
+  scMatrix : String
+  -- | `PATH` 上必须存在的命令。
+  scRequires : List String
+  -- | 必须非空的环境变量。
+  scRequiresEnv : List String
+  -- | 是否使用私有对象库（`${caseTmp}/state`）。
+  scIsolated : Bool
+  -- | cwd 模式：`""` = `scCwd`；`repo` / `test` = 项目根 / test 根。
+  scCwdMode : String
 
 -- | 空侧车（只带 id 与错误）。
 export brokenSidecar : String -> String -> String -> String -> Sidecar
@@ -60,7 +78,8 @@ noExpect = []
 
 -- | 内部：构造解析失败侧车（空观测 / 空期望用命名常量，避免空列表相邻）。
 brokenAt : String -> String -> String -> String -> String -> Sidecar
-brokenAt id dir pkg cwd msg = Sidecar id dir pkg cwd 0 1 noObserves noExpect (Just msg)
+brokenAt id dir pkg cwd msg =
+  Sidecar id dir pkg cwd 0 1 noObserves noExpect (Just msg) Nothing "fast" [] "tool" [] [] False ""
 
 -- | 解析一份 `case.toml`；失败时返回带 `scError` 的侧车，不抛异常。
 export parseSidecar : String -> String -> String -> Sidecar
@@ -69,7 +88,24 @@ parseSidecar caseDir pkgDir text =
     ErrC e =>
       let
         msg = diagText e
-      in Sidecar (baseName caseDir) caseDir pkgDir caseDir 0 1 noObserves noExpect (Just msg)
+      in Sidecar
+        (baseName caseDir)
+        caseDir
+        pkgDir
+        caseDir
+        0
+        1
+        noObserves
+        noExpect
+        (Just msg)
+        Nothing
+        "fast"
+        []
+        "tool"
+        []
+        []
+        False
+        ""
     OkC entries => buildSidecar caseDir pkgDir entries
 
 -- | 内部：由扁平条目构造侧车。
@@ -88,13 +124,37 @@ buildSidecar caseDir pkgDir entries =
         Nothing => target
     timeout = fromMaybe 0 (entryInt ["policy"] "timeout" entries)
     repeats = fromMaybe 1 (entryInt ["policy"] "repeat" entries)
+    tier = fromMaybe "fast" (entryStr ["case"] "tier" entries)
+    areas = entryStrs ["case"] "areas" entries
+    matrix = fromMaybe "tool" (entryStr ["case"] "matrix" entries)
+    requires = entryStrs ["case"] "requires" entries
+    requiresEnv = entryStrs ["case"] "requires-env" entries
+    isolation = fromMaybe "shared" (entryStr ["policy"] "isolation" entries)
+    cwdMode = fromMaybe "" (entryStr ["input"] "root" entries)
     indices = sectionsUnder ["observe"] entries
     parsed = map (parseObserve entries) indices
     observes = collectObserves parsed
     errs = collectErrors parsed
     crosses = parseCross entries
     err = firstError (append errs crosses.crossErrors)
-  in Sidecar id caseDir target cwd timeout repeats observes crosses.crossExpects err
+  in Sidecar
+    id
+    caseDir
+    target
+    cwd
+    timeout
+    repeats
+    observes
+    crosses.crossExpects
+    err
+    Nothing
+    tier
+    areas
+    matrix
+    requires
+    requiresEnv
+    (isolation == "private")
+    cwdMode
 
 -- | 内部：解析一条 `[[observe]]`；错误收集到第二个分量。
 parseObserve : List TomlEntry -> String -> (List SidecarObserve, List String)
@@ -110,9 +170,10 @@ parseObserve entries idx =
     expects = parseExpects sec entries
     timeout = fromMaybe 0 (entryInt sec "timeout" entries)
     stdin = entryStrs sec "stdin" entries
+    merge = fromMaybe False (entryBool sec "merge" entries)
   in case action of
     Nothing => ([], ["observe ${idx}: `exec` or `run` is required"])
-    Just act => ([SidecarObserve (Observe act expects) timeout stdin], [])
+    Just act => ([SidecarObserve (Observe act expects) timeout stdin merge], [])
 
 -- | 内部：解析一个观测段的断言。
 parseExpects : List String -> List TomlEntry -> List Expect
@@ -121,13 +182,44 @@ parseExpects sec entries =
       case entryStr sec "out-equals" entries of
         Just s => [EText s]
         Nothing => []
-    ) (
-      append (
-          case entryInt sec "exit" entries of
-            Just n => [EExit n]
-            Nothing => []
-        ) (append (map EContains (entryStrs sec "out-contains" entries)) (append (map ENotContains (entryStrs sec "out-not-contains" entries)) (append (map EFileExists (entryStrs sec "file-exists" entries)) (map EFileAbsent (entryStrs sec "file-absent" entries)))))
-    )
+    ) (append (exitExpectOf sec entries) (append (outFileExpectOf sec entries) (append (fileContainsOf sec entries) (append (map EContains (entryStrs sec "out-contains" entries)) (append (map ENotContains (entryStrs sec "out-not-contains" entries)) (append (map EFileExists (entryStrs sec "file-exists" entries)) (map EFileAbsent (entryStrs sec "file-absent" entries))))))))
+
+-- | 内部：`exit = 0` / `exit = "nonzero"`。
+exitExpectOf : List String -> List TomlEntry -> List Expect
+exitExpectOf sec entries =
+  case entryInt sec "exit" entries of
+    Just n => [EExit n]
+    Nothing =>
+      case entryStr sec "exit" entries of
+        Just "nonzero" => [EExitNonZero]
+        _ => []
+
+-- | 内部：`out-equals-file`（stdout 与文件内容比较）。
+outFileExpectOf : List String -> List TomlEntry -> List Expect
+outFileExpectOf sec entries =
+  case entryStr sec "out-equals-file" entries of
+    Just path => [EFileText path]
+    Nothing => []
+
+-- | 内部：`file-contains = ["<path> <fragment>"]`（首个空格切分）。
+fileContainsOf : List String -> List TomlEntry -> List Expect
+fileContainsOf sec entries = map fileContainsEntry (entryStrs sec "file-contains" entries)
+
+-- | 内部：一条 `file-contains` 规格。
+fileContainsEntry : String -> Expect
+fileContainsEntry spec =
+  case splitFirstSpace spec of
+    (path, frag) => EFileContains path frag
+
+-- | 内部：在首个空格处切分；没有空格时片段为空。
+splitFirstSpace : String -> (String, String)
+splitFirstSpace spec =
+  let
+    parts = split " " spec
+  in case parts of
+    [path, frag] => (path, frag)
+    path :: rest => (path, join " " rest)
+    [] => (spec, "")
 
 -- | 内部：跨观测断言（`[cross]`）。
 record CrossSpec where
@@ -155,6 +247,13 @@ collectErrors ((_, errs) :: rest) = append errs (collectErrors rest)
 firstError : List String -> Maybe String
 firstError [] = Nothing
 firstError (e :: _) = Just e
+
+-- | 内部：布尔值条目。
+entryBool : List String -> String -> List TomlEntry -> Maybe Bool
+entryBool sec key entries =
+  case lookupEntry sec key entries of
+    Just (TBool b) => Just b
+    _ => Nothing
 
 -- | 内部：整数值条目。
 entryInt : List String -> String -> List TomlEntry -> Maybe Int

@@ -95,7 +95,7 @@ path = "../greet"
 | 任意源 | — | 出处：声明的源文本（`git:<url>@<rev>` / `url:<u>`）必须出现在 store 物化视图的 `.origin` 里，否则 `PKG_ProvenanceMismatch` |
 
 - 摘要只固定**不可变源**：改 `path` 依赖的源码**不需要**改任何 manifest（新鲜度由 iface
-  接口哈希链负责；回归见 `90/steps_native/67_pkg_deps`）。
+  接口哈希链负责；回归见 `cli/steps_native/67_pkg_deps`）。
 - `vuna deps pin` 为 git 依赖同时写 `hash` 与 `identity`；`vuna deps add` 把 registry 条目的
   `identity` 一并写回。`identity` 只 pin 语义面，不是完整性摘要。
 - 一个依赖图内包名唯一：无版本号共存；需要多版本只能改名/分叉。
@@ -350,7 +350,7 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 - **导出面**：`Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在
   `packages/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如 `examples/infra`）可直接 import。
 
-回归由 `vuna test` 的包管理 steps（`90/steps_native/67`–`70`、`81`、`64`）覆盖，
+回归由 `vuna test` 的包管理 steps（`cli/steps_native/67`–`70`、`81`、`64`）覆盖，
 `vuna test --all --list` 可列出全部 case。
 
 ## 包格式速查

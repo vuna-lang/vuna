@@ -1,0 +1,78 @@
+[case]
+id = "steps_native/78_determinism"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; rm -rf \"$S\"; for d in a b; do mkdir -p \"$S/$d/lib\" \"$S/$d/app\"; printf \"[package]\\nname = \\\"det\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$S/$d/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$S/$d/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$S/$d/app/Main.vuna\"; VUNA_PKG_STATE=\"$S/state-$d\" \"$VUNA\" check \"$S/$d\" >/dev/null 2>&1 || exit 1; VUNA_PKG_STATE=\"$S/state-$d\" \"$VUNA\" pack --no-compile --out \"$S/out-$d\" \"$S/$d\" >/dev/null 2>&1 || exit 2; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-a/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-a/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-a\"; for f in $(find \"$S/state-b/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-b/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-b\"; test -s \"$S/addr-a\"; diff -u \"$S/addr-a\" \"$S/addr-b\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; diff -r \"$S/out-a\" \"$S/out-b\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; mkdir -p \"$S/home-a\" \"$S/home-b\" \"$S/tmp-a\" \"$S/tmp-b\"; TZ=UTC LANG=C LC_ALL=C HOME=\"$S/home-a\" TMPDIR=\"$S/tmp-a\" VUNA_PKG_STATE=\"$S/state-a2\" \"$VUNA\" check \"$S/a\" >/dev/null 2>&1 || exit 1; TZ=UTC LANG=C LC_ALL=C HOME=\"$S/home-a\" TMPDIR=\"$S/tmp-a\" VUNA_PKG_STATE=\"$S/state-a2\" \"$VUNA\" pack --no-compile --out \"$S/out-a2\" \"$S/a\" >/dev/null 2>&1 || exit 2; TZ=Asia/Shanghai LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 HOME=\"$S/home-b\" TMPDIR=\"$S/tmp-b\" VUNA_PKG_STATE=\"$S/state-b2\" \"$VUNA\" check \"$S/b\" >/dev/null 2>&1 || exit 3; TZ=Asia/Shanghai LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 HOME=\"$S/home-b\" TMPDIR=\"$S/tmp-b\" VUNA_PKG_STATE=\"$S/state-b2\" \"$VUNA\" pack --no-compile --out \"$S/out-b2\" \"$S/b\" >/dev/null 2>&1 || exit 4'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-a2/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-a2/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-a2\"; for f in $(find \"$S/state-b2/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-b2/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-b2\"; test -s \"$S/addr-a2\"; diff -u \"$S/addr-a2\" \"$S/addr-b2\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; diff -r \"$S/out-a2\" \"$S/out-b2\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'comp=; oldifs=$IFS; IFS=:; for d in $VUNA_EXEC_PATH; do if [ -x \"$d/vunac\" ]; then comp=$d/vunac; break; fi; done; IFS=$oldifs; H=$(dirname \"$(dirname \"$comp\")\"); test -f \"$H/build-id\" || { echo \"missing $H/build-id\"; exit 3; }; test -f \"$H/cache-tag\" || { echo \"missing $H/cache-tag\"; exit 3; }; test -f \"$H/bin/vunac\" || { echo \"missing $H/bin/vunac\"; exit 3; }; S=\"$TMPDIR/det\"; rm -rf \"$S/x\"; mkdir -p \"$S/x/bin\"; cp \"$VUNA\" \"$S/x/bin/vuna\"; cp \"$H/bin/vunac\" \"$S/x/bin/vunac\"; cp \"$H/build-id\" \"$S/x/build-id\"; cp \"$H/cache-tag\" \"$S/x/cache-tag\"; touch -d \"2020-01-01\" \"$S/x/bin/vuna\" \"$S/x/bin/vunac\"; VUNA_BASE=\"$VUNA_BASE\" VUNA_PKG_STATE=\"$S/state-x\" \"$S/x/bin/vuna\" check \"$S/a\" >/dev/null 2>&1 || exit 1; VUNA_BASE=\"$VUNA_BASE\" VUNA_PKG_STATE=\"$S/state-x\" \"$S/x/bin/vuna\" pack --no-compile --out \"$S/out-x\" \"$S/a\" >/dev/null 2>&1 || exit 2'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; for f in $(find \"$S/state-x/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-x/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/addr-x\"; diff -u \"$S/addr-a\" \"$S/addr-x\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/det\"; diff -r \"$S/out-a\" \"$S/out-x\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'set -eu; S=\"$TMPDIR/det\"; comp=; oldifs=$IFS; IFS=:; for d in $VUNA_EXEC_PATH; do if [ -x \"$d/vunac\" ]; then comp=$d/vunac; break; fi; done; IFS=$oldifs; H=$(dirname \"$(dirname \"$comp\")\"); own=$(cat \"$H/build-id\"); mkdir -p \"$S/idpkg/lib/Vunac/Loader\" \"$S/idpkg/app\"; printf \"[package]\\nname = \\\"idpkg\\\"\\n[export]\\nmodules = [\\\"Vunac.Loader.CompilerId\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$S/idpkg/vuna.toml\"; printf \"module Vunac.Loader.CompilerId where\\n\\nexport marker : Int\\nmarker = 1\\n\" > \"$S/idpkg/lib/Vunac/Loader/CompilerId.vuna\"; printf \"main : Int\\nmain = 1\\n\" > \"$S/idpkg/app/Main.vuna\"; \"$VUNA\" pack --no-compile --out \"$S/id1\" \"$S/idpkg\" >/dev/null 2>&1; \"$VUNA\" pack --no-compile --out \"$S/id2\" \"$S/idpkg\" >/dev/null 2>&1; a=$(cat \"$S/id1/build-id\"); b=$(cat \"$S/id2/build-id\"); test \"$a\" = \"$b\"; test \"$a\" != \"$own\"; \"$VUNA\" pack --no-compile --out \"$S/idp\" \"$S/a\" >/dev/null 2>&1; test \"$(cat \"$S/idp/build-id\")\" = \"$own\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'set -eu; S=\"$TMPDIR/det\"; VUNA_CACHE_TAG=k1 VUNA_PKG_STATE=\"$S/state-k1\" \"$VUNA\" check \"$S/a\" >/dev/null 2>&1; VUNA_CACHE_TAG=k2 VUNA_PKG_STATE=\"$S/state-k2\" \"$VUNA\" check \"$S/a\" >/dev/null 2>&1; for f in $(find \"$S/state-k1/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-k1/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/k1\"; for f in $(find \"$S/state-k2/modules\" -type f); do printf \"%s\\t%s\\n\" \"${f#$S/state-k2/modules/}\" \"$(head -1 \"$f\" | cut -d\"|\" -f3)\"; done | sort > \"$S/k2\"; test -s \"$S/k1\"; diff -u \"$S/k1\" \"$S/k2\"'"]
+merge = true
+timeout = 300
+exit = 0

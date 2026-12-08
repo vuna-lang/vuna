@@ -1,0 +1,50 @@
+[case]
+id = "steps_native/105f1b_native_artifacts"
+tier = "e2e"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'p=\"$TMPDIR/deep-tree\"; rm -rf \"$p\"; i=0; while [ $i -lt 400 ]; do p=\"$p/d\"; i=$((i+1)); done; mkdir -p \"$p\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/deeptree\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"deeptree\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Fs as EffFs\\nimport Base.Effect.Core as Eff\\n\\nmain : Eff [FsOp] Int\\nmain = fsRemoveTree \\\"$TMPDIR/deep-tree\\\"\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/deeptree-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/deeptree-out/bin/deeptree\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["directory tree too deep"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'dd if=/dev/zero of=\"$TMPDIR/big-read.dat\" bs=1024 count=12288 2>/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/bigread\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"bigread\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Fs as EffFs\\n\\nmain : Eff [FsOp] Int\\nmain = do\\n  s <- fsReadFile \\\"$TMPDIR/big-read.dat\\\"\\n  pure (strLength s)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/bigread-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/bigread-out/bin/bigread\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "12582912"
+exit = 0

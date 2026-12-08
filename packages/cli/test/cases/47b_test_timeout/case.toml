@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/47b_test_timeout"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_TEST_TIMEOUT=8 \"$VUNA\" test $VUNA_SUITE_ROOT/packages/cli/test/corpus/cli/timeout_hang 2>&1"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["pass timeout-hang/typed/Typed/TimeoutQuick.vuna", "fail timeout-hang/typed/Typed/TimeoutSleep.vuna", "timed out after 8s", "2 case(s), 1 failed, 0 skipped"]

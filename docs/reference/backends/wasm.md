@@ -214,7 +214,7 @@ thunk 应用到 unit 后返回，不产生计时数据。wasm 产物上 `VUNA_OB
 
 ## 验证
 
-- `packages/vunac/test/steps/106_wasm_backend.steps`（`steps_native`，e2e）：WAT 产物形状、
+- `packages/vunac/test/cases/106_wasm_backend/case.toml`（`steps_native`，e2e）：WAT 产物形状、
   顶层函数 `$f_<name>`、闭包函数进 `(elem declare func ...)`、WAT 确定性 + 每行 ≤100 列、
   除零 / 数组越界 / `assert` / `prim_fail` / `todo` 的错误文本、`--no-compile`、拒绝面、
   `--target` 取值校验；另有 2000 次 perform（引擎默认栈）与重复 resume 的 one-shot trap

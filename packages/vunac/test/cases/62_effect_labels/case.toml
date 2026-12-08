@@ -1,0 +1,55 @@
+[case]
+id = "steps_native/62_effect_labels"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "D=\"$TMPDIR/p2c-labels\"; rm -rf \"$D\"; mkdir -p \"$D/p2c-args/app\" \"$D/p2c-stdin/app\" \"$D/p2c-exit/app\"; printf '[package]\\nname = \"p2c-args\"\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" >\"$D/p2c-args/vuna.toml\"; printf 'import Base.Effect.Core as Eff\\nimport Base.Effect.Process\\nimport Base.Data.List as List\\n\\nprog : Eff ([ProcessOp]) Int\\nprog = do\\n  xs <- selfArgs\\n  pure (natToInt (length xs))\\n\\nmain : Eff ([ProcessOp]) Int\\nmain = prog\\n' >\"$D/p2c-args/app/Main.vuna\"; printf '[package]\\nname = \"p2c-stdin\"\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" >\"$D/p2c-stdin/vuna.toml\"; printf 'import Base.Effect.Core as Eff\\nimport Base.Effect.Stdin as EffStdin\\nimport Base.Data.Maybe as Maybe\\nimport Base.Data.String as String\\n\\nprog : Eff ([StdinOp]) (Maybe String)\\nprog = stdinReadLine\\n\\nmain : Eff ([StdinOp]) Int\\nmain = do\\n  s <- prog\\n  pure (case s of\\n    Nothing => 0\\n    Just line => strLength line)\\n' >\"$D/p2c-stdin/app/Main.vuna\"; printf '[package]\\nname = \"p2c-exit\"\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" >\"$D/p2c-exit/vuna.toml\"; printf 'import Base.Effect.Core as Eff\\nimport Base.Effect.Process\\n\\nprog : Eff ([ProcessOp]) Int\\nprog = selfExit 3\\n\\nmain : Eff ([ProcessOp]) Int\\nmain = prog\\n' >\"$D/p2c-exit/app/Main.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/p2c-labels/p2c-args\" >/dev/null 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/p2c-labels/p2c-args/.output/bin/p2c-args\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["0"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/p2c-labels/p2c-stdin\" >/dev/null 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf '' | \"$TMPDIR/p2c-labels/p2c-stdin/.output/bin/p2c-stdin\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["0"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/p2c-labels/p2c-exit\" >/dev/null 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/p2c-labels/p2c-exit/.output/bin/p2c-exit\" >/dev/null 2>&1"]
+merge = true
+timeout = 300
+exit = 3

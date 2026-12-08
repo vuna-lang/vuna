@@ -1,0 +1,24 @@
+[case]
+id = "steps_native/83_vscode_grammar"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires = ["node"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "set -e; if test -f \"$VUNA_SUITE_ROOT/vscode/syntaxes/vuna.tmLanguage.json\"; then sed -n '/^isKeyword s =/,/^$/p' \"$VUNA_SUITE_ROOT/packages/vunac/lib/Vunac/Frontend/Lexer.vuna\" | tr '\\n' ' ' | grep -oE '== *\"[^\"]*\"' | sed 's/.*\"\\([^\"]*\\)\"/\\1/' | sort -u > \"$TMPDIR/grammar-kw.txt\"; test \"$(wc -l < \"$TMPDIR/grammar-kw.txt\")\" -ge 25; node \"$VUNA_SUITE_ROOT/vscode/scripts/check-grammar.mjs\" \"$VUNA_SUITE_ROOT/vscode/syntaxes/vuna.tmLanguage.json\" --keywords \"$TMPDIR/grammar-kw.txt\"; else printf '%s\\n' 'skip: vscode sources not staged, grammar keyword check skipped'; fi"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "set -e; if test -f \"$VUNA_SUITE_ROOT/vscode/syntaxes/vuna.tmLanguage.json\"; then printf '%s\\n' export abstract via field return > \"$TMPDIR/grammar-soft.txt\"; for k in $(cat \"$TMPDIR/grammar-soft.txt\"); do grep -q \"\\\"$k\\\"\" \"$VUNA_SUITE_ROOT/packages/vunac/lib/Vunac/Frontend/Parser.vuna\" || { echo \"soft keyword $k no longer in Parser.vuna\"; exit 1; }; done; node \"$VUNA_SUITE_ROOT/vscode/scripts/check-grammar.mjs\" \"$VUNA_SUITE_ROOT/vscode/syntaxes/vuna.tmLanguage.json\" --soft-keywords \"$TMPDIR/grammar-soft.txt\"; else printf '%s\\n' 'skip: vscode sources not staged, grammar soft-keyword check skipped'; fi"]
+merge = true
+timeout = 300
+exit = 0

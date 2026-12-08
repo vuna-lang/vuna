@@ -68,10 +68,6 @@ cases = [
   "compiler/run_err/",
 ]
 
-[feature.native-toolchain]
-cases = [
-  "compiler/steps_native/",
-]
 
 [feature.seed-selfhost]
 cases = [
@@ -92,7 +88,6 @@ cases = [
 [feature.toolchain-packages]
 cases = [
   "cli/pkg_err/",
-  "cli/steps_native/",
 ]
 
 # 刻意不认领的辅助 case（当前为空；审计 / 冒烟壳 case 只能在这里出现）。

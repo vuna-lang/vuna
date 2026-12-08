@@ -1,5 +1,0 @@
-# 120) canonical 族由 Core 独占：匿名入口声明同名 primitive 类型必须报 TC_CannotRedefineBuiltin。
-run: mkdir -p "$TMPDIR/redef-builtin"; printf 'data Int : Type where\n  MkI : Int\n\nmain : Int\nmain = 1\n' > "$TMPDIR/redef-builtin/Main.vuna"
-cli: compile --no-print "$TMPDIR/redef-builtin/Main.vuna" "$TMPDIR/redef-builtin/out"
-exit: 1
-out-contains: TC_CannotRedefineBuiltin

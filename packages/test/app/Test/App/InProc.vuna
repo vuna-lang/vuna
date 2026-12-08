@@ -9,8 +9,8 @@
 -- 唯一的路径选择是进程内的两条实现路径：增量会话优先，会话不可用就在同一进程内
 -- 退回全量精化；两条都不可用才算用例失败，绝不回退子进程。
 --
--- 仍在子进程的部分（构造上不可进程内，见 `docs/reference/tooling/testing.md` 的「进程绑定
--- 岛」）：`build.sh`（ocamlopt 链接）、产物执行、`repl` / `lsp` / `seed` / 包管理器。
+-- 仍在子进程的部分（构造上不可进程内，见 `docs/reference/tooling/testing.md` 的「子进程
+-- 用例」）：`build.sh`（ocamlopt 链接）、产物执行、`repl` / `lsp` / `seed` / 包管理器。
 module Test.App.InProc where
 
 import Base

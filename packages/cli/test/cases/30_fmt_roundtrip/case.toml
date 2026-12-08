@@ -1,0 +1,354 @@
+[case]
+id = "steps_native/30_fmt_roundtrip"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/fmt-pkg\"; printf \"[package]\\nname = \\\"fmt-roundtrip\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/fmt-pkg/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/run/01_arithmetic.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/run/03_data_case.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/fmt/test/corpus/fmt/run/07_wrap.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/monad/01_do_maybe.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/classes/03_deriving_show_eq_enum.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt/91_symbol_method.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt/58b_case_absurd.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/53_ctor_overload_resolve.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/src.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"import Base.Effect.Core as Eff\" \"import Base.Effect.Fs as EffFs\" \"\" \"r : Row\" \"r = [FsErrorOp@\\\"fs-error\\\"]\" \"\" \"main : Int\" \"main = 0\" > \"$TMPDIR/fmt-pkg/label.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/label.vuna"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/fmt-pkg/label.vuna FsErrorOp@\"fs-error\""]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/label.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/label.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/76_eff_handle_syntax.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/77_eff_handle_answer.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/78_eff_handle_state.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/79_eff_handle_reader.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/80_eff_handle_unknown_row.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$TMPDIR/fmt-pkg/handle.vuna"]
+merge = true
+timeout = 300
+exit = 0

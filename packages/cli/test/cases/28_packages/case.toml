@@ -1,0 +1,256 @@
+[case]
+id = "steps_native/28_packages"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/01_workspace\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_workspace\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/01_workspace\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/pkgs/01_workspace/.output/Main.ml", "$TMPDIR/pkgs/01_workspace/.output/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/01_workspace\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/pkgs/01_workspace/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/pkgs/01_workspace\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/01_workspace\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 case(s), 0 failed, 0 skipped"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/02_abstract\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/02_abstract\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/02_abstract\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/pkgs/02_abstract/.output/Main.ml", "$TMPDIR/pkgs/02_abstract/.output/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/02_abstract\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/pkgs/02_abstract/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/pkgs/02_abstract\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/02_abstract\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 case(s), 0 failed, 0 skipped"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/03_reexport\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/03_reexport\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/03_reexport\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/pkgs/03_reexport/.output/Main.ml", "$TMPDIR/pkgs/03_reexport/.output/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/03_reexport\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/pkgs/03_reexport/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/pkgs/03_reexport\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/03_reexport\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 case(s), 0 failed, 0 skipped"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/04_prelude\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/04_prelude\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/04_prelude\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/pkgs/04_prelude/.output/Main.ml", "$TMPDIR/pkgs/04_prelude/.output/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/04_prelude\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/pkgs/04_prelude/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/pkgs/04_prelude\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/04_prelude\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 case(s), 0 failed, 0 skipped"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/05_entry_data\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/05_entry_data\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/05_entry_data\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/pkgs/05_entry_data/.output/Main.ml", "$TMPDIR/pkgs/05_entry_data/.output/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/05_entry_data\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/pkgs/05_entry_data/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/pkgs/05_entry_data\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/05_entry_data\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 case(s), 0 failed, 0 skipped"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/06_entry_class\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/06_entry_class\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/06_entry_class\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/pkgs/06_entry_class/.output/Main.ml", "$TMPDIR/pkgs/06_entry_class/.output/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/06_entry_class\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/pkgs/06_entry_class/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/pkgs/06_entry_class\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/06_entry_class\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 case(s), 0 failed, 0 skipped"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/pkgs\"; dst=\"$TMPDIR/pkgs/07_prim_direct\"; rm -rf \"$dst\"; cp -R \"$VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/07_prim_direct\" \"$dst\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|; s|^vuna-test = .*|vuna-test = \"'\"$VUNA_SUITE_ROOT/packages/test\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/07_prim_direct\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/pkgs/07_prim_direct/.output/Main.ml", "$TMPDIR/pkgs/07_prim_direct/.output/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "bin=; for b in \"$TMPDIR/pkgs/07_prim_direct\"/.output/bin/*; do if [ -x \"$b\" ]; then bin=$b; fi; done; [ -n \"$bin\" ] || exit 3; \"$bin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/pkgs/07_prim_direct/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/pkgs/07_prim_direct\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/pkgs/07_prim_direct\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["1 case(s), 0 failed, 0 skipped"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/pkgs/05_entry_data/.output/Main.ml\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/pkgs/05_entry_data/.output/Main.ml C_Color_Red"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/pkgs/06_entry_class/.output/Main.ml\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/pkgs/06_entry_class/.output/Main.ml C_Color_Red"]

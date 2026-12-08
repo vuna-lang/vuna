@@ -213,6 +213,10 @@ checkObservation obs (EFileContains path frag) =
         ("file-contains: ${path}")
         (failureOf path frag "<missing>" "artifact not collected")
     Just art => expectContains ("file-contains: ${path}") frag art.artText
+checkObservation obs (EFileText path) =
+  failedWith
+    ("text-file: ${path}")
+    (failureOf path "file content" "<unresolved>" "expected file must be read before checking")
 checkObservation obs EExitNonZero = nonzeroExitExpectation obs.obsExit obs.obsOut
 checkObservation obs ENotTimedOut =
   expectTrue "not-timed-out" (not obs.obsTimedOut) "step timed out"
@@ -265,6 +269,7 @@ checkCaseExpect observations (EFileContains path frag) =
   lastCheck observations (EFileContains path frag)
 checkCaseExpect observations EExitNonZero = lastCheck observations (EExitNonZero)
 checkCaseExpect observations ENotTimedOut = lastCheck observations (ENotTimedOut)
+checkCaseExpect observations (EFileText path) = lastCheck observations (EFileText path)
 
 -- | 内部：文件内容断言。
 fileExpectation : String -> String -> Maybe Artifact -> Expectation

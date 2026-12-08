@@ -1,0 +1,51 @@
+[case]
+id = "steps_native/45_runtime_report"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/m38-rt/app\"; printf \"[package]\\nname = \\\"m38-rt\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/m38-rt/vuna.toml\"; printf \"main : Int\\nmain = 10 / 0\\n\" >\"$TMPDIR/m38-rt/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/m38-rt\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/m38-rt/.output/bin/m38-rt\" 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["vuna: runtime error: division by zero", "at main (", "app/Main.vuna:"]
+out-not-contains = ["Fatal error"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Console\\nimport Base.Effect.Process\\n\\nmain : Eff [ConsoleOp, ProcessOp] Int\\nmain = do\\n  consolePrint \\\"m38-start\\\\\\\\n\\\"\\n  selfExit (10 / 0)\\n\" >\"$TMPDIR/m38-rt/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/m38-rt\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/m38-rt/.output/bin/m38-rt\" 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["m38-start", "vuna: runtime error: division by zero"]
+out-not-contains = ["Fatal error"]

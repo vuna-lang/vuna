@@ -1,0 +1,449 @@
+[case]
+id = "steps_native/107_observability"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires = ["readelf", "node", "wasm-tools", "wasm-opt", "cc"]
+requires-env = ["VUNA_OBS_PKG"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "command -v readelf"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/app\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"obsapp\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nvuna-obs = \\\"%s\\\"\\n\" \"$VUNA_BASE\" \"$VUNA_OBS_PKG\" > \"$d/vuna.toml\"; printf \"import Obs as ObsSpan\\n\\nmain : Int\\nmain = obsSpan \\\"app.work\\\" \\\"vuna.user\\\" (\\\\_ => 7)\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --out \"$TMPDIR/app-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/app-out/bin/obsapp"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/mac\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"mac\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain =\\n  let\\n    _ = log! \\\"debug\\\" \\\"legacy\\\"\\n    _ = log! \\\"info\\\" \\\"structured\\\"\\n    _ = mark! \\\"checkpoint\\\"\\n  in 0\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --out \"$TMPDIR/mac-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/grp\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"grp\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Nat as Nat\\n\\neven : Nat -> Bool\\neven n = case n of\\n  Zero => True\\n  Succ k => odd k\\n\\nodd : Nat -> Bool\\nodd n = case n of\\n  Zero => False\\n  Succ k => even k\\n\\nmain : Int\\nmain = if even (Succ (Succ (Succ (Succ Zero)))) then 1 else 0\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" compile \"$d\" \"$TMPDIR/grp-split\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'unset VUNA_OBS; VUNA_OBS_DIR=\"$TMPDIR/trace-unset\" \"$TMPDIR/app-out/bin/obsapp\"'"]
+merge = true
+timeout = 300
+out-equals = "7"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test ! -e \"$TMPDIR/trace-unset\" || test -z \"$(find \"$TMPDIR/trace-unset\" -type f 2>/dev/null)\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_OBS=0 VUNA_OBS_DIR=\"$TMPDIR/trace-zero\" \"$TMPDIR/app-out/bin/obsapp\"'"]
+merge = true
+timeout = 300
+out-equals = "7"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test ! -e \"$TMPDIR/trace-zero\" || test -z \"$(find \"$TMPDIR/trace-zero\" -type f 2>/dev/null)\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/trace-on\" \"$TMPDIR/app-out/bin/obsapp\"'"]
+merge = true
+timeout = 300
+out-equals = "7"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'find \"$TMPDIR/trace-on\" -name \"*.jsonl\" -type f | head -1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["vuna-"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_LOG=debug VUNA_OBS=0 \"$TMPDIR/mac-out/bin/mac\" 2>&1 >/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["DEBUG Main legacy", "INFO Main structured"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_OBS=2 VUNA_OBS_DIR=\"$TMPDIR/mac-trace\" \"$TMPDIR/mac-out/bin/mac\" 2>/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -l \"checkpoint\" \"$TMPDIR\"/mac-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs validate \"$TMPDIR\"/mac-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'head -1 \"$TMPDIR\"/mac-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["\"ph\":\"M\"", "\"schema\":\"vuna-obs 1\""]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"{\\\"ph\\\":\\\"M\\\",\\\"name\\\":\\\"vuna.obs.schema\\\",\\\"pid\\\":1,\\\"tid\\\":0,\\\"args\\\":{\\\"schema\\\":\\\"vuna-obs 1\\\"}}\" \"{\\\"ph\\\":\\\"i\\\",\\\"ts\\\":200,\\\"pid\\\":1,\\\"tid\\\":0,\\\"name\\\":\\\"vuna.mark.probe\\\"}\" \"{\\\"ph\\\":\\\"i\\\",\\\"ts\\\":100,\\\"pid\\\":1,\\\"tid\\\":0,\\\"name\\\":\\\"vuna.mark.probe\\\"}\" > \"$TMPDIR/bad-order.jsonl\"; \"$VUNA_DEV\" obs validate \"$TMPDIR/bad-order.jsonl\"'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["goes backwards"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -cE \"^# [0-9]+ \\\"[^\\\"]*[.]vuna\\\"\" \"$TMPDIR/grp-split/Main.ml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -cE \"^# [0-9]+ \\\"/\" \"$TMPDIR/grp-split/Main.ml\" || true'"]
+merge = true
+timeout = 300
+out-equals = "0"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -A1 -E \"^let rec \" \"$TMPDIR/grp-split/Main.ml\" | grep -cE \"^# [0-9]+\" || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -B1 -E \"^and \" \"$TMPDIR/grp-split/Main.ml\" | grep -cE \"^# [0-9]+\" || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/grp-split\" && sh build.sh prog >/dev/null 2>&1 && ./prog'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/warmdep\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"warmdep\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.List as List\\n\\nadd : Int -> Int -> Int\\nadd a b = a + b\\n\\nmain : Int\\nmain = List.foldl add 0 [1, 2, 3]\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" check \"$VUNA_BASE\" >/dev/null 2>&1; \"$VUNA\" compile \"$d\" \"$TMPDIR/warmdep-split\" >/dev/null 2>&1; find \"$TMPDIR/warmdep-split\" -path \"$TMPDIR/warmdep-split/.vuna-build\" -prune -o -type f -name \"*.ml\" -exec grep -lE \"^# [0-9]+ \\\"[^\\\"]*[.]vuna\\\"\" {} + | grep -v \"/Main[.]ml$\" | head -1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = [".ml"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'readelf --debug-dump=decodedline \"$TMPDIR/grp-split/prog\" 2>/dev/null | grep -c \"Main[.]vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'readelf --debug-dump=decodedline \"$TMPDIR/grp-split/prog\" 2>/dev/null | grep \"Main[.]vuna\" | head -1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Main.vuna"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/boom\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"boom\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"boom : List Int -> Int\\nboom Nil = 1 / 0\\nboom (x :: xs) = x + boom xs\\n\\nmain : Int\\nmain = boom [1, 2, 3]\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --out \"$TMPDIR/boom-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/boom-out/bin/boom\" 2>&1 >/dev/null'"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["vuna: runtime error", "app/Main.vuna"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/sam\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"sam\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nvuna-obs = \\\"%s\\\"\\n\" \"$VUNA_BASE\" \"$VUNA_OBS_PKG\" > \"$d/vuna.toml\"; printf \"import Base.Data.List as List\\nimport Obs as ObsSpan\\n\\nwork : List Int -> Int\\nwork Nil = 0\\nwork (x :: xs) = x * 3 + work xs\\n\\nmain : Int\\nmain = obsSample \\\"both\\\" 1000 (\\\\_ => work (range 0 400000))\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --out \"$TMPDIR/sam-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_OBS=3 VUNA_OBS_DIR=\"$TMPDIR/sam-trace\" \"$TMPDIR/sam-out/bin/sam\" >/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -c \"vuna[.]sample[.]cpu\" \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -c \"vuna[.]sample[.]mem\" \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs validate \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs summarize \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["samples:cpu"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 't=$(find \"$TMPDIR/sam-trace\" -name \"*.jsonl\" | head -1); r=$(grep -h \"vuna[.]counter[.]mem[.]rss_bytes\" \"$t\" | grep -o \"\\\"value\\\":[0-9]*\" | tail -1 | cut -d: -f2); p=$(grep -h \"vuna[.]counter[.]mem[.]peak_rss_bytes\" \"$t\" | grep -o \"\\\"value\\\":[0-9]*\" | tail -1 | cut -d: -f2); test -n \"$r\" && test \"$r\" -gt 0 && test -n \"$p\" && test \"$p\" -ge \"$r\" && echo \"rss $r peak $p\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["rss"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/dom\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"dom\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nvuna-obs = \\\"%s\\\"\\n\" \"$VUNA_BASE\" \"$VUNA_OBS_PKG\" > \"$d/vuna.toml\"; printf \"import Base.Data.List as List\\nimport Base.Effect.Core\\nimport Base.Thread as Thread\\nimport Obs as Obs\\n\\nwork : List Int -> Int\\nwork Nil = 0\\nwork (x :: xs) = x * 3 + work xs\\n\\nworker : Eff [] Int\\nworker = pure () >>= \\\\_ => pure (work (range 0 200000))\\n\\nmain : Eff [] Int\\nmain =\\n  do\\n    _ <- pure (Obs.obsSampleStart \\\"cpu\\\" 200)\\n    t0 <- Thread.spawn worker\\n    t1 <- Thread.spawn worker\\n    t2 <- Thread.spawn worker\\n    t3 <- Thread.spawn worker\\n    a <- Thread.join t0\\n    b <- Thread.join t1\\n    c <- Thread.join t2\\n    d <- Thread.join t3\\n    _ <- pure (Obs.obsSampleStop 0)\\n    pure (a + b + c + d)\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --out \"$TMPDIR/dom-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_OBS=3 VUNA_OBS_DIR=\"$TMPDIR/dom-trace\" \"$TMPDIR/dom-out/bin/dom\" >/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -h \"vuna[.]sample[.]cpu\" \"$TMPDIR\"/dom-trace/*.jsonl | grep -c \"\\\"domain\\\":\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=$(grep -h \"vuna[.]sample[.]cpu\" \"$TMPDIR\"/dom-trace/*.jsonl | grep -o \"\\\"domain\\\":[0-9]*\" | sort -u | wc -l); test \"$d\" -ge 2 && echo \"domains $d\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["domains"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs validate \"$TMPDIR\"/dom-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_OBS=3 VUNA_OBS_PROC=\"$TMPDIR/no-proc\" VUNA_OBS_DIR=\"$TMPDIR/dom-noproc\" \"$TMPDIR/dom-out/bin/dom\" >/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 't=$(find \"$TMPDIR/dom-noproc\" -name \"*.jsonl\" | head -1); grep -q \"vuna[.]mark[.]mem[.]rss[.]unavailable\" \"$t\" && ! grep -q \"vuna[.]counter[.]mem[.]rss_bytes\" \"$t\" && echo degraded'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["degraded"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/obs-gen\"; mkdir -p \"$TMPDIR/obs-gen/lib\" \"$TMPDIR/obs-gen/app\"; printf \"%s\\n\" \"[package]\" \"name = \\\"obs-gen\\\"\" \"\" \"[export]\" \"modules = [\\\"M\\\"]\" > \"$TMPDIR/obs-gen/vuna.toml\"; { printf \"%s\\n\" \"module M where\" \"\"; i=0; while [ $i -lt 8000 ]; do printf \"export f%s : Int\\nf%s = %s\\n\" \"$i\" \"$i\" \"$i\"; i=$((i+1)); done; } > \"$TMPDIR/obs-gen/lib/M.vuna\"; printf \"%s\\n\" \"import M\" \"\" \"main : Int\" \"main = f0\" > \"$TMPDIR/obs-gen/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/tool-state\" \"$VUNA_DEV\" obs run --level 1 --sample mem --out \"$TMPDIR/tool-trace.jsonl\" -- \"$VUNA\" check \"$TMPDIR/obs-gen\" >/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs validate \"$TMPDIR/tool-trace.jsonl\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["verified"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -q \"vuna[.]parse[.]lex\" \"$TMPDIR/tool-trace.jsonl\" && echo compiler-span'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["compiler-span"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'pids=$(grep -o \"\\\"pid\\\":[0-9]*\" \"$TMPDIR/tool-trace.jsonl\" | sort -u | wc -l); test \"$pids\" -ge 2 && echo \"pids $pids\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["pids"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'n=$(grep -c \"vuna[.]sample[.]mem\" \"$TMPDIR/tool-trace.jsonl\"); test \"$n\" -gt 100 && echo \"mem $n\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["mem"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'v=$(grep \"vuna[.]counter[.]sample[.]mem\" \"$TMPDIR/tool-trace.jsonl\" | grep -o \"\\\"value\\\":[0-9]*\" | cut -d: -f2 | sort -n | tail -1); test \"$v\" -gt 8192 && echo \"sampled $v\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["sampled"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs convert --to cpuprofile --out \"$TMPDIR/a.cpuprofile\" \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs convert --to cpuprofile --out \"$TMPDIR/b.cpuprofile\" \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 't=$(find \"$TMPDIR/mac-trace\" -name \"*.jsonl\" | head -1); \"$VUNA_DEV\" obs summarize \"$t\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/a.cpuprofile \"nodes\"", "$TMPDIR/a.cpuprofile \"timeDeltas\""]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs convert --to folded --out \"$TMPDIR/a.folded\" \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs convert --to folded --out \"$TMPDIR/b.folded\" \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cmp \"$TMPDIR/a.folded\" \"$TMPDIR/b.folded\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'awk -F\"\\t\" \"NF == 2\" \"$TMPDIR/a.folded\" | head -1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = [";"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs convert --to speedscope --out \"$TMPDIR/a.speedscope.json\" \"$TMPDIR\"/sam-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/a.speedscope.json speedscope.app"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs summarize --json \"$TMPDIR\"/mac-trace/*.jsonl | wc -l | tr -d \" \"'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" obs summarize --json \"$TMPDIR\"/mac-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["\"spans\""]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 't=$(find \"$TMPDIR/mac-trace\" -name \"*.jsonl\" | head -1); \"$VUNA_DEV\" obs summarize --baseline \"$t\" \"$t\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/wobs\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"wobs\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nvuna-obs = \\\"%s\\\"\\n\" \"$VUNA_BASE\" \"$VUNA_OBS_PKG\" > \"$d/vuna.toml\"; printf \"import Obs as Obs\\n\\nmain : Int\\nmain =\\n  let\\n    _ = obsLevel 0\\n    _ = log! \\\"info\\\" \\\"wasm\\\"\\n  in 9\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --target wasm --out \"$TMPDIR/wobs-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/wobs-out/main.wat"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/wspan\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"wspan\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nvuna-obs = \\\"%s\\\"\\n\" \"$VUNA_BASE\" \"$VUNA_OBS_PKG\" > \"$d/vuna.toml\"; printf \"import Obs as ObsSpan\\n\\nmain : Int\\nmain = obsSpan \\\"x\\\" \\\"vuna.user\\\" (\\\\_ => 1)\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --target wasm --out \"$TMPDIR/wspan-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/wspan-out\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/nspan\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"nspan\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nvuna-obs = \\\"%s\\\"\\n\" \"$VUNA_BASE\" \"$VUNA_OBS_PKG\" > \"$d/vuna.toml\"; printf \"import Obs as ObsSpan\\n\\nmain : Int\\nmain = obsSpan \\\"x\\\" \\\"vuna.user\\\" (\\\\_ => 1)\\n\" > \"$d/app/Main.vuna\"; VUNA_OBS=1 VUNA_OBS_SAMPLE=mem VUNA_OBS_DIR=\"$TMPDIR/nspan-trace\" \"$VUNA\" pack --target native --out \"$TMPDIR/nspan-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/nspan-out/bin/nspan\"'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for f in \"$TMPDIR\"/nspan-trace/*.jsonl; do grep -q \"vuna-target-native\" \"$f\" && grep -q \"vuna[.]sample[.]mem\" \"$f\" && echo native-sampled && break; done'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["native-sampled"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/cache-state\" VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/cache-trace\" \"$VUNA\" check \"$VUNA_BASE\" >/dev/null 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/cache-state\" VUNA_OBS=1 VUNA_OBS_DIR=\"$TMPDIR/cache-trace\" \"$VUNA\" check \"$TMPDIR/app\" >/dev/null 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -q \"\\\"name\\\":\\\"vuna.cache.lookup\\\"\" \"$TMPDIR\"/cache-trace/*.jsonl && grep -q \"\\\"name\\\":\\\"vuna.cache.write\\\"\" \"$TMPDIR\"/cache-trace/*.jsonl'"]
+merge = true
+timeout = 300
+exit = 0

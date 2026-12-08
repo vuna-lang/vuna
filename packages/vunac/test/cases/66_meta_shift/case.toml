@@ -1,0 +1,115 @@
+[case]
+id = "steps_native/66_meta_shift"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/meta-shift\" \"$TMPDIR/meta-shift-cache\"; mkdir -p \"$TMPDIR/meta-shift/app\" \"$TMPDIR/meta-shift-cache\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/Main.vuna\" \"$TMPDIR/meta-shift/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"metashift\\\"\" \"\" \"[dependencies]\" \"vunac = \\\"$VUNA_BASE/../compiler\\\"\" > \"$TMPDIR/meta-shift/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/meta-shift-cache\" \"$VUNA\" run \"$TMPDIR/meta-shift\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["FREEZE_OK", "PATH_OK", "SALT_OK", "IDEM_OK", "DEEP_OK"]
+out-not-contains = ["FREEZE_BAD", "PATH_BAD", "SALT_BAD", "IDEM_BAD", "DEEP_BAD"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ms-order\"; mkdir -p \"$TMPDIR/ms-order/dep/lib/Dep\" \"$TMPDIR/ms-order/app/app\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/order/dep_A.vuna\" \"$TMPDIR/ms-order/dep/lib/Dep/A.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/order/dep_B.vuna\" \"$TMPDIR/ms-order/dep/lib/Dep/B.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/test/suite/fixtures/meta_shift/order/app_Main.vuna\" \"$TMPDIR/ms-order/app/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"msdep\\\"\" \"\" \"[export]\" \"modules = [\\\"Dep.A\\\", \\\"Dep.B\\\"]\" \"\" \"[dependencies]\" \"vuna-base = \\\"$VUNA_BASE\\\"\" > \"$TMPDIR/ms-order/dep/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"msapp\\\"\" \"\" \"[dependencies]\" \"vuna-base = \\\"$VUNA_BASE\\\"\" \"msdep = \\\"../dep\\\"\" > \"$TMPDIR/ms-order/app/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNA\" check \"$TMPDIR/ms-order/dep\" >/dev/null 2>&1 && TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNA\" pack --no-compile --out \"$TMPDIR/ms-order/out1\" \"$TMPDIR/ms-order/app\" >/dev/null 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out1/Main.ml\" && test -f \"$TMPDIR/ms-order/out1/Dep/A.ml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"msdep\\\"\" \"\" \"[export]\" \"modules = [\\\"Dep.B\\\", \\\"Dep.A\\\"]\" \"\" \"[dependencies]\" \"vuna-base = \\\"$VUNA_BASE\\\"\" > \"$TMPDIR/ms-order/dep/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ms-order/dep/.output\" \"$TMPDIR/ms-order/app/.output\" \"$TMPDIR/ms-order-cache\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNA\" check \"$TMPDIR/ms-order/dep\" >/dev/null 2>&1 && TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNA\" pack --no-compile --out \"$TMPDIR/ms-order/out2\" \"$TMPDIR/ms-order/app\" >/dev/null 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out2/Main.ml\" && test -f \"$TMPDIR/ms-order/out2/Dep/A.ml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'diff -rq \"$TMPDIR/ms-order/out1\" \"$TMPDIR/ms-order/out2\"'"]
+merge = true
+timeout = 300
+exit = 0

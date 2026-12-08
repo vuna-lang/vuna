@@ -1,0 +1,109 @@
+[case]
+id = "steps_native/34d_build_split"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "dst=\"$TMPDIR/dt-build-pkg\"; rm -rf \"$dst\"; cp -R $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec \"$dst\"; rm -rf \"$dst/.output\"; find \"$dst\" -name vuna.toml -exec sed -i 's|^vuna-base = .*|vuna-base = \"'\"$VUNA_BASE\"'\"|' {} +"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/dt-build-pkg\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/dt-build-pkg/.output/bin/dtpkg-exec"]
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/dt-build-pkg/.output/bin/dtpkg-exec\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/dt-build-pkg/.output\"; \"$VUNA\" pack --no-compile \"$TMPDIR/dt-build-pkg\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/dt-build-pkg/.output/Main.ml", "$TMPDIR/dt-build-pkg/.output/build.sh"]
+file-absent = ["$TMPDIR/dt-build-pkg/.output/bin"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/dt-build-pkg/.output\" && { find . -path ./.vuna-build -prune -o -type f -name \"*.ml\" -print; printf \"%s\\n\" ./build.sh; } | LC_ALL=C sort | xargs sha256sum > \"$TMPDIR/split-a.sha\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack --no-compile --out \"$TMPDIR/dt-build-b\" \"$TMPDIR/dt-build-pkg\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/dt-build-b\" && { find . -path ./.vuna-build -prune -o -type f -name \"*.ml\" -print; printf \"%s\\n\" ./build.sh; } | LC_ALL=C sort | xargs sha256sum | diff -u \"$TMPDIR/split-a.sha\" -'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/dt-split\"; \"$VUNA\" compile \"$TMPDIR/dt-build-pkg\" \"$TMPDIR/dt-split\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/dt-split/Main.ml", "$TMPDIR/dt-split/build.sh"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/dt-split\" && sh build.sh prog 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/dt-split/prog\" 2>&1"]
+merge = true
+timeout = 300
+out-equals-file = "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec/expected.out"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/02_lib 2>&1"]
+merge = true
+timeout = 300
+exit = "nonzero"
+out-contains = ["library package"]
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/fmt-pkg\"; printf '[package]\\nname = \"fmt-roundtrip\"\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" >\"$TMPDIR/fmt-pkg/vuna.toml\"; cp $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/03_compose.vuna \"$TMPDIR/fmt-pkg/dt_fmt.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/dt_fmt.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" fmt \"$TMPDIR/fmt-pkg/dt_fmt.vuna\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/fmt-pkg/dt_fmt.vuna\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" fmt --check \"$TMPDIR/fmt-pkg/dt_fmt.vuna\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0

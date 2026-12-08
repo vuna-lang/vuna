@@ -1,0 +1,200 @@
+[case]
+id = "steps_native/67_pkg_deps"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67a\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67a\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67a"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67b\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67b\\\"\\n\\n[dependencies.vuna-base]\\npath = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67b"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67c\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67c\\\"\\n\\n[dependencies]\\nvuna-base = { path = \\\"%s\\\" }\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67c"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67d\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67d\\\"\\n\\n[dependencies.foo]\\ngit = \\\"https://example.invalid/x.git\\\"\\nrev = \\\"abc123\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67d"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_MissingHash]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67e\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67e\\\"\\n\\n[dependencies.foo]\\ngit = \\\"https://example.invalid/x.git\\\"\\nrev = \\\"abc123\\\"\\nhash = \\\"sha256:xyz\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67e"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_HashMalformed]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67f\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67f\\\"\\n\\n[dependencies.foo]\\npath = \\\"../x\\\"\\ngit = \\\"https://example.invalid/x.git\\\"\\nrev = \\\"abc123\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67f"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_SourceConflict]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67g\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67g\\\"\\n\\n[dependencies.foo]\\ngit = \\\"https://example.invalid/x.git\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67g"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_GitRevRequired]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67h\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67h\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[dependencies.vuna-base]\\nhash = \\\"sha256:0000000000000000000000000000000000000000000000000000000000000000\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67h"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_TomlSyntax]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67i\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67i\\\"\\n\\n[dependencies.foo]\\npath = \\\"../x\\\"\\nhsh = \\\"typo\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67i"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_UnknownSourceKey]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67j\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67j\\\"\\n\\n[dependencies.foo]\\ngit = \\\"https://example.invalid/x.git\\\"\\nrev = \\\"abc123\\\"\\nhash = \\\"sha256:0000000000000000000000000000000000000000000000000000000000000000\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67j"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_NotMaterialized]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/d67k\"; mkdir -p \"$TMPDIR/d67k/dep/lib\" \"$TMPDIR/d67k/app/app\"; printf \"[package]\\nname = \\\"dep\\\"\\n[export]\\nmodules = [\\\"D\\\"]\\n\" > \"$TMPDIR/d67k/dep/vuna.toml\"; printf \"module D where\\n\\nexport v : Int\\nv = 1\\n\" > \"$TMPDIR/d67k/dep/lib/D.vuna\"; printf \"[package]\\nname = \\\"d67k\\\"\\n\\n[dependencies]\\ndep = \\\"../dep\\\"\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$TMPDIR/d67k/app/vuna.toml\"; printf \"import D\\n\\nmain : Int\\nmain = v\\n\" > \"$TMPDIR/d67k/app/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67k/app"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp \"$TMPDIR/d67k/app/vuna.toml\" \"$TMPDIR/d67k/before.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"module D where\\n\\nexport v : Int\\nv = 2\\n\" > \"$TMPDIR/d67k/dep/lib/D.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67k/app"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cmp \"$TMPDIR/d67k/app/vuna.toml\" \"$TMPDIR/d67k/before.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67l\"; rm -rf \"$d\"; mkdir -p \"$d/dep/lib\" \"$d/app/app\"; printf \"[package]\\nname = \\\"dep\\\"\\n[export]\\nmodules = [\\\"D\\\"]\\n\" > \"$d/dep/vuna.toml\"; printf \"module D where\\n\\nexport v : Int\\nv = 1\\n\" > \"$d/dep/lib/D.vuna\"; printf \"[package]\\nname = \\\"d67l\\\"\\n\\n[dependencies.dep]\\npath = \\\"../dep\\\"\\nidentity = \\\"sha256:0000000000000000000000000000000000000000000000000000000000000000\\\"\\n\" > \"$d/app/vuna.toml\"; printf \"import D\\n\\nmain : Int\\nmain = v\\n\" > \"$d/app/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67l/app"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_IdentityMismatch]"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/d67m\"; rm -rf \"$d\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"d67m\\\"\\n\\n[dependencies.foo]\\npath = \\\"../x\\\"\\nidentity = \\\"nope\\\"\\n\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/d67m"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["[PKG_IdentityMalformed]"]

@@ -1,0 +1,36 @@
+[case]
+id = "steps_native/44g_tool_iface"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/repo-cache\"; ( cd \"$VUNA_SUITE_ROOT\" && TMPDIR=\"$TMPDIR/repo-cache\" \"$VUNA\" check . >/dev/null 2>&1 ) || true'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$VUNA_SUITE_ROOT\" && printf \"x : Int\\nx = 1 + 1\\nx + 40\\n:q\\n\" | TMPDIR=\"$TMPDIR/repo-cache\" VUNA_IFACE_TOOL=1 VUNA_LOG=debug \"$VUNA\" repl 2>&1 | tee \"$TMPDIR/repl-iface.log\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["iface-source=repl modules=", "42"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mods=$(grep -o \"tool-closure modules=[0-9]*\" \"$TMPDIR/repl-iface.log\" | head -1 | sed \"s/.*=//\"); [ -n \"$mods\" ] && [ \"$mods\" -lt 60 ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$VUNA_SUITE_ROOT\" && TMPDIR=\"$TMPDIR/repo-cache\" VUNA_IFACE_TOOL=1 sh $VUNA_SUITE_ROOT/packages/lsp/test/corpus/lsp/smoke.sh \"$VUNA\" >/dev/null 2>&1'"]
+merge = true
+timeout = 300
+exit = 0

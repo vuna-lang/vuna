@@ -1,0 +1,103 @@
+[case]
+id = "steps_native/82_layers"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/lay\"; rm -rf \"$S\"; mk(){ d=\"$S/$1\"; mkdir -p \"$d/lib\" \"$d/app\"; printf \"%b\" \"$2\" > \"$d/vuna.toml\"; }; mk lay1 \"[package]\\nname = \\\"lay1\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L.A\\\" = []\\n\\\"L.B\\\" = [\\\"L.A\\\"]\\n\"; mkdir -p \"$S/lay1/lib/L/A\" \"$S/lay1/lib/L/B\"; printf \"module L.A.One where\\n\\nimport L.B.Two\\n\\nexport one : Int\\none = two\\n\" > \"$S/lay1/lib/L/A/One.vuna\"; printf \"module L.B.Two where\\n\\nexport two : Int\\ntwo = 2\\n\" > \"$S/lay1/lib/L/B/Two.vuna\"; printf \"import L.A.One\\n\\nmain : Int\\nmain = one\\n\" > \"$S/lay1/app/Main.vuna\"; mk lay2 \"[package]\\nname = \\\"lay2\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L.A\\\" = []\\n\"; mkdir -p \"$S/lay2/lib/L/A\"; printf \"module L.A.One where\\n\\nimport Base.Data.List as List\\nimport L.A.Helper\\n\\nexport one : Int\\none = helper\\n\" > \"$S/lay2/lib/L/A/One.vuna\"; printf \"module L.A.Helper where\\n\\nexport helper : Int\\nhelper = 1\\n\" > \"$S/lay2/lib/L/A/Helper.vuna\"; printf \"import L.A.One\\n\\nmain : Int\\nmain = one\\n\" > \"$S/lay2/app/Main.vuna\"; mk lay3 \"[package]\\nname = \\\"lay3\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L.AB\\\" = []\\n\"; mkdir -p \"$S/lay3/lib/L/ABC\" \"$S/lay3/lib/L/Z\"; printf \"module L.ABC.Deep where\\n\\nimport L.Z.Zed\\n\\nexport deep : Int\\ndeep = zed\\n\" > \"$S/lay3/lib/L/ABC/Deep.vuna\"; printf \"module L.Z.Zed where\\n\\nexport zed : Int\\nzed = 3\\n\" > \"$S/lay3/lib/L/Z/Zed.vuna\"; printf \"import L.ABC.Deep\\n\\nmain : Int\\nmain = deep\\n\" > \"$S/lay3/app/Main.vuna\"; mk lay4 \"[package]\\nname = \\\"lay4\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\nL.A = []\\n\"; printf \"main : Int\\nmain = 1\\n\" > \"$S/lay4/app/Main.vuna\"; mk lay5 \"[package]\\nname = \\\"lay5\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L.A\\\" = [\\\"L.B\\\"]\\n\\\"L.B\\\" = [\\\"L.A\\\"]\\n\"; printf \"main : Int\\nmain = 1\\n\" > \"$S/lay5/app/Main.vuna\"; mk lay6 \"[package]\\nname = \\\"lay6\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L-A\\\" = []\\n\"; printf \"main : Int\\nmain = 1\\n\" > \"$S/lay6/app/Main.vuna\"; mk lay7 \"[package]\\nname = \\\"lay7\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L\\\" = []\\n\\\"L.A\\\" = []\\n\"; mkdir -p \"$S/lay7/lib/L/A\" \"$S/lay7/lib/L/B\"; printf \"module L.A.One where\\n\\nimport L.B.Two\\n\\nexport one : Int\\none = two\\n\" > \"$S/lay7/lib/L/A/One.vuna\"; printf \"module L.B.Two where\\n\\nexport two : Int\\ntwo = 2\\n\" > \"$S/lay7/lib/L/B/Two.vuna\"; printf \"import L.A.One\\n\\nmain : Int\\nmain = one\\n\" > \"$S/lay7/app/Main.vuna\"; mk lay8 \"[package]\\nname = \\\"lay8\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L.A\\\" = [\\\"L-A\\\"]\\n\"; printf \"main : Int\\nmain = 1\\n\" > \"$S/lay8/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay1"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["LD_LayerViolation", "L.A.One", "L.B.Two"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay2"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay3"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay7"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["LD_LayerViolation"]
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$TMPDIR/lay/lay1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay4"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_LayerKeyMustBeQuoted"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay6"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_LayerInvalidName"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay5"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_LayerCycle"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay8"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_LayerInvalidTarget"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/lay\"; d=\"$S/lay9\"; mkdir -p \"$d/lib/L/A\" \"$d/lib/L/D\" \"$d/app\"; printf \"%b\" \"[package]\\nname = \\\"lay9\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L.A\\\" = [\\\"L.B1\\\", \\\"L.B2\\\", \\\"L.B3\\\", \\\"L.B4\\\", \\\"L.B5\\\"]\\n\\\"L.B1\\\" = [\\\"L.C\\\"]\\n\\\"L.B2\\\" = [\\\"L.C\\\"]\\n\\\"L.B3\\\" = [\\\"L.C\\\"]\\n\\\"L.B4\\\" = [\\\"L.C\\\"]\\n\\\"L.B5\\\" = [\\\"L.C\\\"]\\n\\\"L.C\\\" = [\\\"L.D\\\"]\\n\\\"L.D\\\" = []\\n\" > \"$d/vuna.toml\"; printf \"module L.A.One where\\n\\nimport L.D.Two\\n\\nexport one : Int\\none = two\\n\" > \"$d/lib/L/A/One.vuna\"; printf \"module L.D.Two where\\n\\nexport two : Int\\ntwo = 2\\n\" > \"$d/lib/L/D/Two.vuna\"; printf \"import L.A.One\\n\\nmain : Int\\nmain = one\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay9"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/lay\"; d=\"$S/lay10\"; rm -rf \"$d\"; mkdir -p \"$d/lib/L/A\" \"$d/app\"; printf \"%b\" \"[package]\\nname = \\\"lay10\\\"\\n\\n[dependencies]\\nvuna-base = \\\"$VUNA_BASE\\\"\\n\\n[layers]\\n\\\"L.A\\\" = []\\n\" > \"$d/vuna.toml\"; printf \"module L.A.One where\\n\\nimport L.B.Gone\\n\\nexport one : Int\\none = 1\\n\" > \"$d/lib/L/A/One.vuna\"; printf \"import L.A.One\\n\\nmain : Int\\nmain = one\\n\" > \"$d/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/lay/lay10"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["LD_ModuleNotFound"]

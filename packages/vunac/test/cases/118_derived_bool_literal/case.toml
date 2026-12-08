@@ -1,0 +1,36 @@
+[case]
+id = "steps_native/118_derived_bool_literal"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/p\"; printf \"%s\\n\" \"data Color : Type where\" \"  Red : Color\" \"  Blue : Color\" \"deriving (Eq, Ord)\" \"\" \"main : Bool\" \"main = (Red == Red) && (Red /= Blue) && (Red < Blue)\" > \"$TMPDIR/p/dv.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "compile", "$TMPDIR/p/dv.vuna", "$TMPDIR/p/out-dv"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/p/out-dv/Main.ml true"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '! grep -q \"(1 = 1)\" \"$TMPDIR/p/out-dv/Main.ml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '! grep -q \"(0 = 1)\" \"$TMPDIR/p/out-dv/Main.ml\"'"]
+merge = true
+timeout = 300
+exit = 0

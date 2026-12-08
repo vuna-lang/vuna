@@ -1,0 +1,52 @@
+[case]
+id = "steps_native/60_unbox_shape"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/unbox-shape\"; printf 'newtype UserId : Type where\\n  MkUserId : Int -> UserId\\nderiving (Show)\\n\\ndata Wrap : Type where\\n  MkWrap : Int -> Wrap\\n\\ndata Tag a : Type where\\n  MkTag : Int -> Tag a\\n\\nrecord Pair2 a b where\\n  first : a\\n  second : b\\n\\ngetUser : UserId -> Int\\ngetUser u = case u of\\n  MkUserId n => n\\n\\ngetWrap : Wrap -> Int\\ngetWrap w = case w of\\n  MkWrap n => n\\n\\nmain : Int\\nmain = getUser (MkUserId 40) + getWrap (MkWrap 2)\\n' >\"$TMPDIR/unbox-shape/Main.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/unbox-shape/Main.vuna", "$TMPDIR/unbox-shape/out"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/unbox-shape/out/Main.ml"]
+file-contains = ["$TMPDIR/unbox-shape/out/Main.ml type t_UserId = int", "$TMPDIR/unbox-shape/out/Main.ml f_Pair2_first", "$TMPDIR/unbox-shape/out/Main.ml f_Pair2_second", "$TMPDIR/unbox-shape/out/Main.ml C_Wrap_MkWrap of (int)", "$TMPDIR/unbox-shape/out/Main.ml C_Tag_MkTag of (int)"]
+
+[[observe]]
+exec = ["cat", "$TMPDIR/unbox-shape/out/Main.ml"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["C_Wrap_MkWrap"]
+out-not-contains = ["C_UserId", "C_Pair2_Pair2"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'import Base\\n\\nnewtype UserId : Type where\\n  MkUserId : Int -> UserId\\nderiving via field (Show, Eq)\\n\\nu : UserId\\nu = MkUserId 3\\n\\nmain : String\\nmain = show u ++ (if u == u then \"/eq\" else \"/ne\")\\n' >\"$TMPDIR/unbox-shape/Deleg.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/unbox-shape/Deleg.vuna", "$TMPDIR/unbox-shape/deleg"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/unbox-shape/deleg/Main.ml"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Core.v_show Core.v_Show_u3e145ddacaf73fcb_uCore_x36_46_x36_Int", "Core.v__x61__x61_ Core.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Int"]

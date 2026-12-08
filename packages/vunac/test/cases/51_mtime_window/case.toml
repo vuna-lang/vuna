@@ -1,0 +1,25 @@
+[case]
+id = "steps_native/51_mtime_window"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "C=\"$TMPDIR/mtime-window-cache\"; D=\"$TMPDIR/mtime-window-dep\"; R=\"$TMPDIR/mtime-window-root\"; rm -rf \"$C\" \"$D\" \"$R\"; mkdir -p \"$D/lib\" \"$R/app\"; printf '[package]\\nname = \"mtime-window-dep\"\\n\\n[export]\\nmodules = [\"MDep\"]\\n\\n[dependencies]\\nvuna-base = \"%s\"\\n' \"$VUNA_BASE\" >\"$D/vuna.toml\"; printf 'module MDep where\\n\\nexport mVal : Int\\nmVal = 1\\n' >\"$D/lib/MDep.vuna\"; printf '[package]\\nname = \"mtime-window-root\"\\n\\n[dependencies]\\nmtime-window-dep = \"%s\"\\nvuna-base = \"%s\"\\n' \"$D\" \"$VUNA_BASE\" >\"$R/vuna.toml\"; printf 'import MDep\\n\\nmain : Int\\nmain = mVal\\n' >\"$R/app/Main.vuna\"; TMPDIR=\"$C\" \"$VUNA\" check \"$VUNA_BASE\" >/dev/null 2>&1 || { printf 'mtime window warmup: base check failed\\n'; exit 1; }; TMPDIR=\"$C\" \"$VUNA\" check \"$D\" >/dev/null 2>&1 || { printf 'mtime window warmup: dep check failed\\n'; exit 1; }; TMPDIR=\"$C\" \"$VUNA\" check \"$R\" >/dev/null 2>&1 || { printf 'mtime window warmup: root check failed\\n'; exit 1; }; f=\"$D/lib/MDep.vuna\"; touch \"$f\"; sec=$(stat -c %Y \"$f\"); size=$(stat -c %s \"$f\"); sed -i 's/mVal : Int/mVal : Bnt/' \"$f\"; touch -d \"@$sec\" \"$f\"; now=$(date +%s); [ \"$(stat -c %Y \"$f\")\" = \"$sec\" ] && [ \"$(stat -c %s \"$f\")\" = \"$size\" ] && [ $((now - sec)) -lt 5 ] || { printf 'mtime window fixture: not same mtime/size within 5s\\n'; exit 1; }; if TMPDIR=\"$C\" \"$VUNA\" check \"$R\" >\"$TMPDIR/mt.out\" 2>&1; then printf 'mtime window: check passed with stale iface\\n'; exit 1; fi"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/mt.out"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Bnt"]

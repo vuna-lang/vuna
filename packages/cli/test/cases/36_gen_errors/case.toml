@@ -1,0 +1,31 @@
+[case]
+id = "steps_native/36_gen_errors"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for n in 1 2; do root=\"$TMPDIR/errroot$n\"; mkdir -p \"$root/lib/Vuna/Lint\" \"$root/docs\"; ln -s \"$VUNA_SUITE_ROOT/packages/vunac\" \"$root/compiler\"; cp $VUNA_SUITE_ROOT/packages/lint/lib/Vuna/Lint/Rules.vuna \"$root/lib/Vuna/Lint/Rules.vuna\"; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA_DEV\" errors gen \"$TMPDIR/errroot1\" >/dev/null 2>&1 & p1=$!; \"$VUNA_DEV\" errors gen \"$TMPDIR/errroot2\" >/dev/null 2>&1 & p2=$!; wait \"$p1\"; a=$?; wait \"$p2\"; b=$?; [ \"$a\" -eq 0 ] && [ \"$b\" -eq 0 ]'"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/errroot1/docs/.generated/errors.md ## 类型检查 / 精化（TC_）", "$TMPDIR/errroot1/docs/.generated/errors.md ## 代码生成（CG_）", "$TMPDIR/errroot1/docs/.generated/errors.md ## Lint 规则（LN_）", "$TMPDIR/errroot1/docs/.generated/errors.md ## 修复规则（FX_）", "$TMPDIR/errroot1/docs/.generated/errors.md ## 内部错误（IC_）", "$TMPDIR/errroot1/docs/.generated/errors.md ## 名字解析（RN_）", "$TMPDIR/errroot1/docs/.generated/errors.md RN_UnknownType", "$TMPDIR/errroot1/docs/.generated/errors.md", "$TMPDIR/errroot1/docs/.generated/errors.md IC_FuelExhausted", "$TMPDIR/errroot1/docs/.generated/errors.md TC_NotExhaustive", "$TMPDIR/errroot1/docs/.generated/errors.md CG_NoMain", "$TMPDIR/errroot1/docs/.generated/errors.md LN_LiteralIfChain", "$TMPDIR/errroot1/docs/.generated/errors.md FX_literalifchain"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cmp -s \"$TMPDIR/errroot1/docs/.generated/errors.md\" \"$TMPDIR/errroot2/docs/.generated/errors.md\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/errroot1/docs/.generated/errors.json \"version\":1", "$TMPDIR/errroot1/docs/.generated/errors.json \"code\":\"TC_NotExhaustive\"", "$TMPDIR/errroot1/docs/.generated/errors.json \"phase\":\"elab\"", "$TMPDIR/errroot1/docs/.generated/errors.json \"desc\":\"类型不匹配\"", "$TMPDIR/errroot1/docs/.generated/errors.md | example |", "$TMPDIR/errroot1/docs/.generated/errors.json \"example\":\""]

@@ -1,9 +1,0 @@
-# areas: toolchain
-# 92b) 同名 / 同 spec 的 build group 跨 case 复用（先跑到的 case 构建，后跑的直接跳过）。
-build-group: app
-run: sh -c 'mkdir -p "$TMPDIR/bin"; printf "#!/bin/sh\necho built\n" > "$TMPDIR/bin/prog"; chmod +x "$TMPDIR/bin/prog"'
-file-exists: $TMPDIR/bin/prog
-end:
-use-build: app
-run: sh -c '"$VUNA_BUILD_APP/bin/prog"'
-out-contains: built

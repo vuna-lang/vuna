@@ -1,0 +1,52 @@
+[case]
+id = "steps_native/61_newtype_shape"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/newtype-shape\"; printf 'newtype UserId : Type where\\n  MkUserId : Int -> UserId\\n\\nnewtype Box a : Type where\\n  MkBox : a -> Box a\\n\\nnewtype Tag a : Type where\\n  MkTag : Int -> Tag a\\n\\ndata Wrap : Type where\\n  MkWrap : Int -> Wrap\\n\\ngetUser : UserId -> Int\\ngetUser u = case u of\\n  MkUserId n => n\\n\\ngetWrap : Wrap -> Int\\ngetWrap w = case w of\\n  MkWrap n => n\\n\\nmain : Int\\nmain = getUser (MkUserId 40) + getWrap (MkWrap 2)\\n' >\"$TMPDIR/newtype-shape/Main.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/newtype-shape/Main.vuna", "$TMPDIR/newtype-shape/out"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/newtype-shape/out/Main.ml"]
+file-contains = ["$TMPDIR/newtype-shape/out/Main.ml type t_UserId = int", "$TMPDIR/newtype-shape/out/Main.ml and 'a0 t_Box = 'a0", "$TMPDIR/newtype-shape/out/Main.ml and t_Tag = int", "$TMPDIR/newtype-shape/out/Main.ml C_Wrap_MkWrap of (int)"]
+
+[[observe]]
+exec = ["cat", "$TMPDIR/newtype-shape/out/Main.ml"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["C_Wrap_MkWrap"]
+out-not-contains = ["C_UserId", "C_Tag_MkTag"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'import Base\\n\\nnewtype UserId : Type where\\n  MkUserId : Int -> UserId\\nderiving via field (Show, Eq)\\n\\nu : UserId\\nu = MkUserId 3\\n\\nmain : String\\nmain = show u ++ (if u == u then \"/eq\" else \"/ne\")\\n' >\"$TMPDIR/newtype-shape/Deleg.vuna\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/newtype-shape/Deleg.vuna", "$TMPDIR/newtype-shape/deleg"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/newtype-shape/deleg/Main.ml"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Core.v_show Core.v_Show_u3e145ddacaf73fcb_uCore_x36_46_x36_Int", "Core.v__x61__x61_ Core.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Int"]
