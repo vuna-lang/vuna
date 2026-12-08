@@ -1,0 +1,21 @@
+# 118) native stdin：readLine 去掉行尾换行、EOF 给 Nothing；readBytes 最多读 n 字节，
+# EOF 也给 Nothing。两个程序都走 `pack --target native` + 管道输入。
+run: sh -c 'd="$TMPDIR/rl"; mkdir -p "$d/app"; printf "[package]\nname = \"nstdin\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "import Base" "import Base.Effect.Core as Eff" "import Base.Effect.Console" "import Base.Effect.Stdin" "" "main : Eff [StdinOp, ConsoleOp] Int" "main = do" "  l <- stdinReadLine" "  case l of" "    Nothing => do" "      _ <- consolePrint \"eof\\n\"" "      pure 1" "    Just s => do" "      _ <- consolePrint (\"line:\" ++ s ++ \"\\n\")" "      pure 0" > "$d/app/Main.vuna"'
+run: "$VUNA" pack --target native --out "$TMPDIR/rl-out" "$TMPDIR/rl"
+exit: 0
+run: sh -c 'printf "hi\n" | "$TMPDIR/rl-out/bin/nstdin"'
+exit: 0
+out-contains: line:hi
+run: sh -c 'printf "" | "$TMPDIR/rl-out/bin/nstdin"'
+exit: 0
+out-contains: eof
+
+run: sh -c 'd="$TMPDIR/rb"; mkdir -p "$d/app"; printf "[package]\nname = \"nbytes\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "%s\n" "import Base" "import Base.Effect.Core as Eff" "import Base.Effect.Console" "import Base.Effect.Stdin" "" "main : Eff [StdinOp, ConsoleOp] Int" "main = do" "  b <- stdinReadBytes 3" "  case b of" "    Nothing => do" "      _ <- consolePrint \"eof\\n\"" "      pure 1" "    Just s => do" "      _ <- consolePrint (\"bytes:\" ++ s ++ \"\\n\")" "      pure 0" > "$d/app/Main.vuna"'
+run: "$VUNA" pack --target native --out "$TMPDIR/rb-out" "$TMPDIR/rb"
+exit: 0
+run: sh -c 'printf "abcdef" | "$TMPDIR/rb-out/bin/nbytes"'
+exit: 0
+out-contains: bytes:abc
+run: sh -c 'printf "" | "$TMPDIR/rb-out/bin/nbytes"'
+exit: 0
+out-contains: eof
