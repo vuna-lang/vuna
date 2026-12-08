@@ -1,0 +1,62 @@
+-- | 观测 / 声明式期望的纯回归：两个动作、统一观测、断言池。
+module Typed.Observe where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Test.Action as Action
+import Test.Case as Case
+import Test.Expect as Expect
+import Test.Kit as Kit
+import Test.Observe as Observe
+
+obs : Observe.Observation
+obs =
+  Observe.Observation
+    0
+    "hello\nworld\n"
+    ""
+    False
+    (Just "v")
+    ["t0", "t1"]
+    [Observe.Artifact "a.txt" "content"]
+
+other : Observe.Observation
+other = { Observe.emptyObservation | obsOut = "hello\nworld\n" }
+
+export cases : List Case.Case
+cases = Kit.caseTable "observe" results
+
+results : List (String, Bool)
+results =
+  [
+    ("action-exec-argv", Action.argvOf (Action.AExec ["a", "b"]) == ["a", "b"]),
+    ("action-run-argv", Action.argvOf (Action.ARun ["--x"]) == ["--x"]),
+    ("action-classify", Action.isExec (Action.AExec []) && Action.isRun (Action.ARun [])),
+    ("text-trim", Expect.passed (Observe.checkObservation obs (Expect.EText "hello\nworld"))),
+    ("bytes-exact",
+      Expect.passed (Observe.checkObservation { obs | obsOut = "x " } (Expect.EBytes "x "))),
+    ("exit", Expect.passed (Observe.checkObservation obs (Expect.EExit 0))),
+    ("exit-fail", not (Expect.passed (Observe.checkObservation obs (Expect.EExit 1)))),
+    ("contains", Expect.passed (Observe.checkObservation obs (Expect.EContains "world"))),
+    ("not-contains", Expect.passed (Observe.checkObservation obs (Expect.ENotContains "absent"))),
+    ("value", Expect.passed (Observe.checkObservation obs (Expect.EValue "v"))),
+    ("turn", Expect.passed (Observe.checkObservation obs (Expect.ETurn 1 "t1"))),
+    ("turn-missing", not (Expect.passed (Observe.checkObservation obs (Expect.ETurn 9 "x")))),
+    ("multiset",
+      Expect.passed
+        (Observe.checkObservation { obs | obsOut = "b\na\n" } (Expect.EMultisetText ["a", "b"]))),
+    ("file", Expect.passed (Observe.checkObservation obs (Expect.EFile "a.txt" "content"))),
+    ("file-missing", not (Expect.passed (Observe.checkObservation obs (Expect.EFile "b.txt" "")))),
+    ("file-exists", Expect.passed (Observe.checkObservation obs (Expect.EFileExists "a.txt"))),
+    ("file-absent", Expect.passed (Observe.checkObservation obs (Expect.EFileAbsent "b.txt"))),
+    ("cross-same", Expect.passed (Observe.checkCaseExpect [obs, other] (Expect.ECross [0, 1]))),
+    ("cross-diff",
+      not
+        (Expect.passed (Observe.checkCaseExpect [obs, { other | obsOut = "different" }] (Expect.ECross [0, 1])))),
+    ("paths", Expect.expectPathsOf (Expect.EFile "x" "") == ["x"]),
+    ("label", Expect.expectLabelOf (Expect.EExit 0) == "exit")
+  ]

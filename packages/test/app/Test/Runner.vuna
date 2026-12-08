@@ -7,6 +7,7 @@ module Test.Runner where
 
 import Base
 import Vunac.Base.Check
+import Vunac.Base.Walk
 import Vunac.Driver.Dt.Eval
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Base.Store
@@ -19,6 +20,10 @@ import Vuna.Toolkit.EffectExec
 import Vuna.Toolkit.Cli.Args as CliArgs
 import Vuna.Toolkit.SourceScan
 import Test.App.Lock as Lock
+import Test.App.Matrix as Matrix
+import Test.App.CaseToml as CaseToml
+import Test.Action as TAction
+import Test.Observe as TObserve
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
@@ -131,7 +136,10 @@ discoverPackageSource opts pkg =
     specsR <- discoverPackageSpecs opts pkg
     case specsR of
       ErrC e => pure (ErrC e)
-      OkC specs => materializePackage opts pkg specs
+      OkC specs =>
+        do
+          sidecars <- discoverSidecars opts pkg
+          materializePackage opts pkg specs sidecars
 
 -- ---------------------------------------------------------------
 -- 运行
@@ -337,25 +345,101 @@ lastSegment (x :: rest) = lastSegment rest
 -- ---------------------------------------------------------------
 -- 物化
 -- ---------------------------------------------------------------
--- | 内部：把一组 spec 物化成来源（一个包只建一次上下文）。
-materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> Package -> List PkgTestSpec -> Eff r (Check TSource.Source)
-materializePackage opts pkg specs =
+-- | 内部：发现 `test/cases/<name>/case.toml` 侧车。
+discoverSidecars : Member nFs FsOp r => PkgTestOpts -> Package -> Eff r (List CaseToml.Sidecar)
+discoverSidecars opts pkg =
   do
-    ctxR <- packageTestContext pkg
-    case ctxR of
-      ErrC e => pure (ErrC e)
-      OkC ctx =>
+    let casesDir = "${packageDir pkg}/test/cases"
+    hasCases <- pathExistsDir casesDir
+    if not hasCases then
+      pure []
+    else
+      do
+        names <- fsReadDir casesDir
+        found <- discoverEachSidecar opts pkg casesDir names
+        pure found
+
+-- | 内部：逐个目录发现侧车（递归，避免多参数部分应用）。
+discoverEachSidecar : Member nFs FsOp r => PkgTestOpts -> Package -> String -> List String -> Eff r (List CaseToml.Sidecar)
+discoverEachSidecar opts pkg casesDir [] = pure []
+discoverEachSidecar opts pkg casesDir (name :: rest) =
+  do
+    mine <- discoverSidecar opts pkg casesDir name
+    more <- discoverEachSidecar opts pkg casesDir rest
+    case mine of
+      Nothing => pure more
+      Just sidecar => pure (sidecar :: more)
+
+-- | 内部：解析一个侧车目录（缺 `case.toml` 或过滤掉时给 `Nothing`）。
+discoverSidecar : Member nFs FsOp r => PkgTestOpts -> Package -> String -> String -> Eff r (Maybe CaseToml.Sidecar)
+discoverSidecar opts pkg casesDir name =
+  if startsWith "." name then
+    pure Nothing
+  else
+    do
+      let file = "${casesDir}/${name}/case.toml"
+      exists <- fsFileExists file
+      if not exists then
+        pure Nothing
+      else
         do
-          inputs <- splitInputsOf ctx
-          clean <- ownCleanModulesWith ctx inputs.siClosure
-          root <- cacheRoot opts pkg
-          fp <- compilerFingerprintEff
-          manifestKey <- manifestKey ctx
+          text <- fsReadFile file
           let
-            ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-            cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips
-            cases = map (\s => caseOf cache ctx inputs clean s) specs
-          in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
+            parsed = CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text
+            sidecar = scopeSidecar (ownerOf pkg) parsed
+          pure (if matchesSidecarFilter opts.pkgFilters sidecar.scId then Just sidecar else Nothing)
+
+-- | 内部：sidecar id 归到 owner 下（`[case].id` 已带 owner 前缀时原样保留）。
+scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar
+scopeSidecar owner sidecar =
+  if startsWith (owner ++ "/") sidecar.scId then
+    sidecar
+  else
+    { sidecar | scId = "${owner}/${sidecar.scId}" }
+
+-- | 内部：sidecar 过滤（空 = 全部；非空对完整 case id 做子串匹配）。
+matchesSidecarFilter : List String -> String -> Bool
+matchesSidecarFilter [] _ = True
+matchesSidecarFilter (pat :: rest) id =
+  if contains pat id then True else matchesSidecarFilter rest id
+
+-- | 内部：把一组 typed spec 与侧车物化成来源（一个包只建一次上下文）。
+materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar -> Eff r (Check TSource.Source)
+materializePackage opts pkg specs sidecars =
+  do
+    exe <- EffEnv.envExecPath
+    declared <- EffEnv.envGetEnv "VUNA"
+    let
+      vuna = if declared == "" then vunaOf exe else declared
+      sideCases = sideCasesOf vuna sidecars
+    if isEmptyList specs then
+      pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) sideCases))
+    else
+      do
+        ctxR <- packageTestContext pkg
+        case ctxR of
+          ErrC e => pure (ErrC e)
+          OkC ctx =>
+            do
+              inputs <- splitInputsOf ctx
+              clean <- ownCleanModulesWith ctx inputs.siClosure
+              root <- cacheRoot opts pkg
+              fp <- compilerFingerprintEff
+              manifestKey <- manifestKey ctx
+              let
+                ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips
+                cases = append (typedCasesOf cache ctx inputs clean specs) sideCases
+              in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
+
+-- | 内部：列表是否为空。
+isEmptyList : List a -> Bool
+isEmptyList [] = True
+isEmptyList _ = False
+
+-- | 内部：`envExecPath` → 同目录的 `vuna`；PATH 上的裸命令名原样保留。
+vunaOf : String -> String
+vunaOf exe = if contains "/" exe then "${CliArgs.parentOf exe}/vuna" else exe
 
 -- | 内部：包内测试构建缓存根；与 suite 默认同一份 `.local/test-cache`。
 cacheRoot : Member nFs FsOp r, Member nEnv EnvOp r => PkgTestOpts -> Package -> Eff r String
@@ -403,9 +487,211 @@ caseOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleStat
 caseOf cache ctx inputs clean spec =
   let
     tags = ["typed", "area:tests"]
-    meta = TCase.Meta tags "fast" "tool" TCase.Process TCase.Shared spec.specTimeout 0
+    meta =
+      TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared spec.specTimeout 0
     body = caseBody cache ctx inputs clean spec
   in TCase.Case spec.specId meta TCase.Ready body
+
+-- ---------------------------------------------------------------
+-- 侧车 case（`test/cases/<name>/case.toml`）
+-- ---------------------------------------------------------------
+-- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
+sidecarCase : String -> CaseToml.Sidecar -> TCase.Case
+sidecarCase vuna sidecar =
+  let
+    tags = ["sidecar", "area:tests"]
+    meta =
+      TCase.Meta
+        tags
+        "fast"
+        (Matrix.labelsOf "tool")
+        TCase.Process
+        TCase.Shared
+        sidecar.scTimeoutSecs
+        0
+    state =
+      case sidecar.scError of
+        Nothing => TCase.Ready
+        Just msg => TCase.Broken msg
+  in TCase.Case sidecar.scId meta state (sidecarBody vuna sidecar)
+
+-- | 内部：侧车 case 体：逐条观测 → 断言；`ECross` 在所有观测之后判。
+sidecarBody : String -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sidecarBody vuna sidecar =
+  case sidecar.scError of
+    Just msg => TEnv.hardFail (TExpect.failureAt msg)
+    Nothing =>
+      do
+        env <- TEnv.askEnv
+        observations <- runSideObserves vuna env sidecar sidecar.scObserves
+        let
+          obsValues = map sideObservation observations
+          checks = obsChecks observations sidecar.scObserves
+          crossChecks = crossChecksOf obsValues sidecar.scExpect
+        applyChecks (append checks crossChecks)
+
+-- | 内部：一条观测结果。
+record SideObserved where
+  -- | 观测。
+  soValue : TObserve.Observation
+
+-- | 内部：取观测。
+sideObservation : SideObserved -> TObserve.Observation
+sideObservation o = o.soValue
+
+-- | 内部：逐条执行侧车观测。
+runSideObserves : String -> TEnv.Env -> CaseToml.Sidecar -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List SideObserved)
+runSideObserves vuna env sidecar [] = pure []
+runSideObserves vuna env sidecar (spec :: rest) =
+  do
+    mine <- runSideObserve vuna env sidecar spec
+    more <- runSideObserves vuna env sidecar rest
+    pure (mine :: more)
+
+-- | 内部：观测与侧车观测一一对应地产出断言。
+obsChecks : List SideObserved -> List CaseToml.SidecarObserve -> List TExpect.Expectation
+obsChecks [] _ = []
+obsChecks _ [] = []
+obsChecks (observed :: rest) (spec :: specs) =
+  append (checksFor observed.soValue (observeExpects spec)) (obsChecks rest specs)
+
+-- | 内部：一条观测对一组期望。
+checksFor : TObserve.Observation -> List TExpect.Expect -> List TExpect.Expectation
+checksFor obs [] = []
+checksFor obs (e :: rest) = TObserve.checkObservation obs e :: checksFor obs rest
+
+-- | 内部：跨观测断言。
+crossChecksOf : List TObserve.Observation -> List TExpect.Expect -> List TExpect.Expectation
+crossChecksOf obs [] = []
+crossChecksOf obs (e :: rest) = TObserve.checkCaseExpect obs e :: crossChecksOf obs rest
+
+-- | 内部：侧车 → case 列表。
+sideCasesOf : String -> List CaseToml.Sidecar -> List TCase.Case
+sideCasesOf vuna [] = []
+sideCasesOf vuna (sidecar :: rest) = sidecarCase vuna sidecar :: sideCasesOf vuna rest
+
+-- | 内部：typed spec → case 列表。
+typedCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> List PkgTestSpec -> List TCase.Case
+typedCasesOf cache ctx inputs clean [] = []
+typedCasesOf cache ctx inputs clean (spec :: rest) =
+  caseOf cache ctx inputs clean spec :: typedCasesOf cache ctx inputs clean rest
+
+-- | 内部：全部观测的期望。
+allObserveExpects : List CaseToml.SidecarObserve -> List TExpect.Expect
+allObserveExpects [] = []
+allObserveExpects (spec :: rest) = append (observeExpects spec) (allObserveExpects rest)
+
+-- | 内部：侧车观测的动作。
+observeAction : CaseToml.SidecarObserve -> TAction.Action
+observeAction spec = spec.soObserve.obsAction
+
+-- | 内部：侧车观测的断言。
+observeExpects : CaseToml.SidecarObserve -> List TExpect.Expect
+observeExpects spec = spec.soObserve.obsExpect
+
+-- | 内部：逐条执行观测并收集产物。
+runSideObserve : String -> TEnv.Env -> CaseToml.Sidecar -> CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] SideObserved
+runSideObserve vuna env sidecar observe =
+  do
+    now <- TEnv.hostClockNow
+    let stdinText = if isEmptyList observe.soStdin then Nothing else Just (join "" observe.soStdin)
+    res <-
+      case observeAction observe of
+        TAction.AExec argv =>
+          runSideProc
+            sidecar
+            observe
+            stdinText
+            ("${env.envTmp}/sidecar-${strFromInt now}")
+            (substSideVars vuna env sidecar argv)
+        TAction.ARun args =>
+          do
+            _ <-
+              runSideProc
+                sidecar
+                observe
+                stdinText
+                ("${env.envTmp}/sidecar-build-${strFromInt now}")
+                [vuna, "build", sidecar.scPkgDir]
+            runSideProc
+              sidecar
+              observe
+              stdinText
+              ("${env.envTmp}/sidecar-run-${strFromInt now}")
+              (append [vuna, "run", "--no-build", sidecar.scPkgDir, "--"] args)
+    artifacts <- collectArtifacts sidecar.scCwd (allObserveExpects sidecar.scObserves)
+    pure (SideObserved ({ (TObserve.observationOfProc res) | obsArtifacts = artifacts }))
+
+-- | 内部：跑一个观测进程。
+runSideProc : CaseToml.Sidecar -> CaseToml.SidecarObserve -> Maybe String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] THost.ProcResult
+runSideProc sidecar observe stdinText outDir argv =
+  do
+    _ <- TEnv.hostEnsureDir outDir
+    TEnv.hostRun (THost.ProcRequest argv sidecar.scCwd observe.soTimeoutSecs False outDir stdinText)
+
+-- | 内部：逐项展开侧车变量。
+substSideVars : String -> TEnv.Env -> CaseToml.Sidecar -> List String -> List String
+substSideVars vuna env sidecar [] = []
+substSideVars vuna env sidecar (arg :: rest) =
+  substSideVar vuna env sidecar arg :: substSideVars vuna env sidecar rest
+
+-- | 内部：展开侧车变量。
+substSideVar : String -> TEnv.Env -> CaseToml.Sidecar -> String -> String
+substSideVar vuna env sidecar text =
+  replaceAll
+    "$PKG"
+    sidecar.scPkgDir
+    (replaceAll "$TMPDIR" env.envTmp (replaceAll "$VUNA" vuna text))
+
+-- | 内部：文本替换。
+replaceAll : String -> String -> String -> String
+replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text)
+
+-- | 内部：读取期望涉及的文件（存在才收进产物）。
+collectArtifacts : String -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
+collectArtifacts cwd expects =
+  do
+    let paths = nubNames (expectPathsAll expects)
+    readArtifacts cwd paths
+
+-- | 内部：全部期望涉及的文件路径。
+expectPathsAll : List TExpect.Expect -> List String
+expectPathsAll [] = []
+expectPathsAll (e :: rest) = append (TExpect.expectPathsOf e) (expectPathsAll rest)
+
+-- | 内部：逐个读产物。
+readArtifacts : String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
+readArtifacts cwd [] = pure []
+readArtifacts cwd (path :: rest) =
+  do
+    mine <- readArtifact cwd path
+    more <- readArtifacts cwd rest
+    case mine of
+      Nothing => pure more
+      Just art => pure (art :: more)
+
+-- | 内部：读一个产物。
+readArtifact : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe TObserve.Artifact)
+readArtifact cwd path =
+  do
+    let full = if startsWith "/" path then path else "${cwd}/${path}"
+    exists <- TEnv.hostFileExists full
+    if not exists then
+      pure Nothing
+    else
+      do
+        content <- TEnv.hostReadFile full
+        case content of
+          Nothing => pure Nothing
+          Just text => pure (Just (TObserve.Artifact path text))
+
+-- | 内部：逐条记录断言。
+applyChecks : List TExpect.Expectation -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+applyChecks [] = pure MkUnit
+applyChecks (e :: rest) =
+  do
+    _ <- TEnv.check e
+    applyChecks rest
 
 -- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
 caseBody : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -790,7 +1076,7 @@ caseDirOf env id = "${env.envTmp}/case-${safeName id}"
 
 -- | 内部：进程请求。
 procReq : List String -> String -> Int -> String -> THost.ProcRequest
-procReq argv cwd secs outDir = THost.ProcRequest argv cwd secs False outDir
+procReq argv cwd secs outDir = THost.ProcRequest argv cwd secs False outDir Nothing
 
 -- | 内部：路径安全化（`/` → `_`）。
 safeName : String -> String

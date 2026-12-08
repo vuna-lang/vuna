@@ -1,0 +1,248 @@
+-- | 观测：一次可被观察的过程，以及把 `Observation` 投影成断言的纯函数。
+--
+-- 进程内代码与子进程产出同一形状（退出码 / stdout / stderr / 超时 / 值 / 产物），
+-- 所以断言只写一遍；`Test.Action` 只有两个声明式动作，进程内定制测试是普通 Vuna 代码。
+module Test.Observe where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Action
+import Test.Env
+import Test.Expect
+import Test.Host
+
+-- | 一次观测产出的文件（路径 + 内容）。
+export record Artifact where
+  -- | 路径（相对执行 cwd 或绝对路径）。
+  artPath : String
+  -- | 内容。
+  artText : String
+
+-- | 一次观测的结果。
+export record Observation where
+  -- | 退出码。
+  obsExit : Int
+  -- | stdout。
+  obsOut : String
+  -- | stderr。
+  obsErr : String
+  -- | 是否超时。
+  obsTimedOut : Bool
+  -- | 进程内代码可直接填的值。
+  obsValue : Maybe String
+  -- | 会话逐轮输出（没有会话时为空）。
+  obsTurns : List String
+  -- | 观测涉及的产物。
+  obsArtifacts : List Artifact
+
+-- | 空观测。
+export emptyObservation : Observation
+emptyObservation = Observation 0 "" "" False Nothing [] []
+
+-- | 从子进程结果构造观测。
+export observationOfProc : ProcResult -> Observation
+observationOfProc res =
+  Observation res.procExit res.procStdout res.procStderr res.procTimedOut Nothing [] []
+
+-- | 只填进程内值的观测。
+export observationOfValue : String -> Observation
+observationOfValue value = { emptyObservation | obsValue = Just value }
+
+-- | 一条观测及其期望。
+export record Observe where
+  -- | 做什么。
+  obsAction : Action
+  -- | 看什么。
+  obsExpect : List Expect
+
+-- | 一次运行的执行策略（隔离 / 重复 / 超时 / 标签）。
+export record ExecPolicy where
+  -- | `shared` 或 `private`。
+  policyIsolation : String
+  -- | 重复次数（`0` / `1` = 一次）。
+  policyRepeat : Int
+  -- | 超时预算（秒；`0` = 沿用外层预算）。
+  policyTimeoutSecs : Int
+  -- | 额外标签。
+  policyLabels : List String
+
+-- | 默认策略：共享隔离、跑一次、沿用外层超时。
+export defaultPolicy : ExecPolicy
+defaultPolicy = ExecPolicy "shared" 1 0 []
+
+-- | 被测程序的输入来源。
+export data Program(..) : Type where
+  -- | 单文件入口。
+  PFile : String -> Program
+  -- | 包目录。
+  PPackage : String -> Program
+
+-- | 起一个子进程并观测它（cwd 是仓库根；`$VUNA` 由调用方展开）。
+export observeExec : Member n TestEnv r => List String -> Eff r Observation
+observeExec argv =
+  do
+    env <- askEnv
+    let outDir = "${env.envTmp}/observe"
+    _ <- hostEnsureDir outDir
+    res <- hostRun (ProcRequest argv env.envRepo 0 False outDir Nothing)
+    pure (observationOfProc res)
+
+-- | 构建并运行被测程序；`$VUNA` 缺省时用 `PATH` 上的 `vuna`。
+export observeRun : Member n TestEnv r => Program -> List String -> Eff r Observation
+observeRun program args =
+  do
+    vunaEnv <- hostGetEnv "VUNA"
+    let vuna = fromMaybe "vuna" vunaEnv
+    _ <- observeExec [vuna, "build", programTarget program]
+    observeExec (append [vuna, "run", "--no-build", programTarget program, "--"] args)
+
+-- | 程序输入的目标路径。
+export programTarget : Program -> String
+programTarget (PFile path) = path
+programTarget (PPackage dir) = dir
+
+-- ---------------------------------------------------------------
+-- 断言
+-- ---------------------------------------------------------------
+-- | 一条观测对一条期望。
+export checkObservation : Observation -> Expect -> Expectation
+checkObservation obs (EText expected) = expectStdout "text" expected obs.obsOut
+checkObservation obs (EBytes expected) = expectEq "bytes" expected obs.obsOut
+checkObservation obs (EExit expected) = expectExit "exit" expected obs.obsExit
+checkObservation obs (EFile path expected) =
+  fileExpectation expected path (findArtifact path obs.obsArtifacts)
+checkObservation obs (EMultisetText expected) =
+  expectEq
+    "multiset-text"
+    (join "\n" (sortText (nonEmptyLines expected)))
+    (join "\n" (sortText (nonEmptyLines (split "\n" obs.obsOut))))
+checkObservation obs (EValue expected) = valueExpectation expected obs.obsValue
+checkObservation obs (ECross _) = okE "cross"
+checkObservation obs (ETurn i expected) = turnExpectation i expected (listAt i obs.obsTurns)
+checkObservation obs (EContains needle) = expectContains "out-contains" needle obs.obsOut
+checkObservation obs (ENotContains needle) =
+  expectTrue
+    "out-not-contains"
+    (not (contains needle obs.obsOut))
+    "output unexpectedly contains fragment"
+checkObservation obs (EFileExists path) =
+  expectTrue ("file-exists: ${path}") (isJust (findArtifact path obs.obsArtifacts)) "file missing"
+checkObservation obs (EFileAbsent path) =
+  expectTrue
+    ("file-absent: ${path}")
+    (not (isJust (findArtifact path obs.obsArtifacts)))
+    "file exists"
+
+-- | 一条 case 级期望：`ECross` 看多个观测，其余看最后一个观测。
+export checkCaseExpect : List Observation -> Expect -> Expectation
+checkCaseExpect observations (ECross idxs) = crossExpectation observations idxs
+checkCaseExpect observations (EText expected) = lastCheck observations (EText expected)
+checkCaseExpect observations (EBytes expected) = lastCheck observations (EBytes expected)
+checkCaseExpect observations (EExit expected) = lastCheck observations (EExit expected)
+checkCaseExpect observations (EFile path expected) = lastCheck observations (EFile path expected)
+checkCaseExpect observations (EMultisetText expected) =
+  lastCheck observations (EMultisetText expected)
+checkCaseExpect observations (EValue expected) = lastCheck observations (EValue expected)
+checkCaseExpect observations (ETurn i expected) = lastCheck observations (ETurn i expected)
+checkCaseExpect observations (EContains needle) = lastCheck observations (EContains needle)
+checkCaseExpect observations (ENotContains needle) = lastCheck observations (ENotContains needle)
+checkCaseExpect observations (EFileExists path) = lastCheck observations (EFileExists path)
+checkCaseExpect observations (EFileAbsent path) = lastCheck observations (EFileAbsent path)
+
+-- | 内部：文件内容断言。
+fileExpectation : String -> String -> Maybe Artifact -> Expectation
+fileExpectation expected path Nothing =
+  failedWith ("file: ${path}") (failureOf path expected "<missing>" "artifact not collected")
+fileExpectation expected path (Just art) = expectFile path expected art.artText
+
+-- | 内部：进程内值断言。
+valueExpectation : String -> Maybe String -> Expectation
+valueExpectation expected Nothing =
+  failedWith "value" (failureOf "value" expected "<unset>" "observation has no value")
+valueExpectation expected (Just actual) = expectEq "value" expected actual
+
+-- | 内部：会话逐轮断言。
+turnExpectation : Int -> String -> Maybe String -> Expectation
+turnExpectation i expected Nothing =
+  failedWith ("turn:${strFromInt i}") (failureOf "turn" expected "<missing>" "turn not recorded")
+turnExpectation i expected (Just actual) = expectEq ("turn:${strFromInt i}") expected actual
+
+-- | 内部：跨观测文本一致。
+crossExpectation : List Observation -> List Int -> Expectation
+crossExpectation observations idxs =
+  let
+    pairs = collectIndexed idxs observations
+    named = map crossPair pairs
+  in expectSameAcross "cross" named
+
+-- | 内部：对最后一个观测判一条期望。
+lastCheck : List Observation -> Expect -> Expectation
+lastCheck observations e =
+  case lastObservation observations of
+    Nothing =>
+      failedWith
+        (expectLabelOf e)
+        (failureOf "observation" "one observation" "<none>" "case produced no observation")
+    Just obs => checkObservation obs e
+
+-- | 内部：按路径找产物。
+findArtifact : String -> List Artifact -> Maybe Artifact
+findArtifact path [] = Nothing
+findArtifact path (a :: rest) = if a.artPath == path then Just a else findArtifact path rest
+
+-- | 内部：取第 `i` 个元素。
+listAt : Int -> List a -> Maybe a
+listAt i [] = Nothing
+listAt i (x :: rest) = if i <= 0 then Just x else listAt (i - 1) rest
+
+-- | 内部：最后一个观测。
+lastObservation : List Observation -> Maybe Observation
+lastObservation [] = Nothing
+lastObservation (x :: rest) =
+  case lastObservation rest of
+    Nothing => Just x
+    Just last => Just last
+
+-- | 内部：`(下标, 观测)` → `(标签, 输出)`。
+crossPair : (Int, Observation) -> (String, String)
+crossPair p = (strFromInt (firstOf p), (secondOf p).obsOut)
+
+-- | 内部：按给定下标取值（越界丢弃）。
+collectIndexed : List Int -> List Observation -> List (Int, Observation)
+collectIndexed [] _ = []
+collectIndexed (i :: rest) obs =
+  case listAt i obs of
+    Nothing => collectIndexed rest obs
+    Just o => (i, o) :: collectIndexed rest obs
+
+-- | 内部：非空文本行。
+nonEmptyLines : List String -> List String
+nonEmptyLines xs = filter isNonEmptyLine xs
+
+-- | 内部：行是否非空。
+isNonEmptyLine : String -> Bool
+isNonEmptyLine line = not (line == "")
+
+-- | 内部：文本列表插入排序。
+sortText : List String -> List String
+sortText [] = []
+sortText (x :: rest) = insertText x (sortText rest)
+
+-- | 内部：插入排序单步。
+insertText : String -> List String -> List String
+insertText x [] = [x]
+insertText x (y :: rest) = if x <= y then x :: y :: rest else y :: insertText x rest
+
+-- | 内部：投影 `Pair` 的第一分量。
+firstOf : (a, b) -> a
+firstOf (a, _) = a
+
+-- | 内部：投影 `Pair` 的第二分量。
+secondOf : (a, b) -> b
+secondOf (_, b) = b

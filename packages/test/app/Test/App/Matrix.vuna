@@ -3,7 +3,7 @@
 -- 分类是包 manifest `[test.family.*].matrix` 与 steps 文件 `# matrix:` 的取值；这里是
 -- 唯一的分层 / 目标映射，发现侧（分派 golden 阶段）与选择侧（`--matrix` / `--backend`）
 -- 都读它，避免各写一份。
-module Test.Matrix where
+module Test.App.Matrix where
 
 import Base
 import Base.Data.List
@@ -35,6 +35,15 @@ targetsOf _ = ["ocaml"]
 -- | 派生 tag：`layer:<层次>` 与 `matrix:<分类>`，让 `--filter` 也能按分层筛选。
 export tagsOf : String -> List String
 tagsOf matrix = ["layer:${layerOf matrix}", "matrix:${matrix}"]
+
+-- | 派生执行标签：`layer:` / `matrix:` 两组 tag 加每个目标的 `backend:<目标>`。
+-- 核心 `Test.Engine` 只按字符串等值过滤这些标签，不认识分类与后端名字。
+export labelsOf : String -> List String
+labelsOf matrix = append (tagsOf matrix) (map backendLabel (targetsOf matrix))
+
+-- | 目标 → 后端标签。
+backendLabel : String -> String
+backendLabel target = "backend:${target}"
 
 -- | `--matrix` 模式是否命中该分类：`layer:<层>` 前缀按派生层匹配，其余按分类名精确匹配。
 export matchesPattern : String -> String -> Bool

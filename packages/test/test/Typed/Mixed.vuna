@@ -50,12 +50,16 @@ pureCase id = Case id defaultMeta Ready (check (expectEq "eq" "a" "a"))
 
 -- | 内部：宿主读 case：标记为非纯，由宿主解释器顺序执行。
 hostReadCase : Case
-hostReadCase = Case "host-read" { defaultMeta | metaMatrix = "effect" } Ready hostReadBody
+hostReadCase = Case "host-read" { defaultMeta | metaLabels = ["matrix:effect"] } Ready hostReadBody
 
 -- | 内部：宿主写 case：Process lane 也不进纯并行组。
 hostWriteCase : Case
 hostWriteCase =
-  Case "host-write" { defaultMeta | metaMatrix = "effect", metaLane = Process } Ready hostWriteBody
+  Case
+    "host-write"
+    { defaultMeta | metaLabels = ["matrix:effect"], metaLane = Process }
+    Ready
+    hostWriteBody
 
 -- | 内部：读 mock 文件。
 hostReadBody : Eff [TestActionOp, TestEnv] Unit

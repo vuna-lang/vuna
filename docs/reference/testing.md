@@ -12,6 +12,7 @@
 | 形态 | 放哪 | 入口 | 断言 / 期望 | 真实示例 |
 | --- | --- | --- | --- | --- |
 | **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` | `packages/obs/test/Typed/Smoke.vuna`、`packages/vunac/test/Typed/Elab.vuna` |
+| **sidecar** | `<pkg>/test/cases/<name>/case.toml` | `vuna test <pkg>` | 声明式 `run` / `exec` + `exit` / `out-equals` 等 `Test.Expect` | `examples/multi/test/cases/greet/case.toml` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） | `packages/vunac/test/corpus/run/01_arithmetic.vuna`、`corpus/dt_err/13_unknown_ctor.vuna` |
 | **scenario** | `<pkg>/test/steps/*.steps` | `vuna test` | 行式 DSL（`run:` / `exit:` / `out-*` / `file-*`） | `packages/cli/test/steps/90_steps_dsl.steps`、`92_build_group.steps` |
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在三端逐字一致 | `packages/vunac/test/corpus/pure_cross/02_dobind_reuse.vuna`、`corpus/effect/common/26_eff_console.vuna` |
@@ -37,6 +38,46 @@ nix run .#vuna -- fmt <改动的文件或目录>
 `typed` 需要编译器内部路径时用
 `packages/vunac/test/Support/CompilerKit.vuna`（`withPkg` / `evalExpr` / `checkSource` /
 `compileSource`），它在 `test/Support/`，不会被 `vuna test` 当作用例发现。
+
+## sidecar case（`test/cases/<name>/case.toml`）
+
+包内测试的声明式形态：一个目录一个 case，`case.toml` 只写输入、动作与断言。
+框架只有两个动作——`exec`（起一个子进程）与 `run`（构建并运行被测程序）；进程内的
+定制测试仍是 typed 形态的普通 Vuna 代码。两种形态在同一个 `vuna test <pkg>` 里执行。
+
+```toml
+[case]
+id = "cases/greet"
+
+[input]
+package = "."              # run 的目标；省略时用所在包根
+
+[[observe]]
+run = []                   # 构建并运行程序，参数透传
+exit = 0
+out-equals = "hello"
+
+[[observe]]
+exec = ["sh", "-c", "printf hi"]
+exit = 0
+out-equals = "hi"
+
+[cross]
+of = [0, 1]                # 多个观测的输出一致
+expect = "text"
+
+[policy]
+timeout = 60
+```
+
+- 观测产出统一形状：退出码 / stdout / stderr / 超时 / 进程内值 / 会话逐轮输出 / 产物；
+  断言池是 `EText` / `EBytes` / `EExit` / `EFile` / `EMultisetText` / `EValue` / `ECross` /
+  `ETurn` / `EContains` / `ENotContains` / `EFileExists` / `EFileAbsent`（`Test.Expect`）。
+- `run` 先 `vuna build <input>`、再 `vuna run --no-build <input> -- <args>`，所以断言看到的是
+  被测程序自己的 stdout，不含构建进度。
+- `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$PKG` 在执行时展开。
+- 解析失败是 discovery 失败（`Broken`），不静默跳过；`--filter` / `--only` 同时作用于 typed
+  与 sidecar（sidecar 的相对 id 是 `sidecar/<目录名>`）。
 
 ## family 配置
 
