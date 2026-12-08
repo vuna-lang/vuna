@@ -348,8 +348,14 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
 
 ## pass 表与观测
 
-- 名字、层、kind 与顺序声明在 `Vuna.Ir.PassTable`（`PassSpec`，纯数据）；`passSpan` 把一步
+- 名字、层、kind、**作用域**（`psScope`：`PsTerm` / `PsDef` / `PsGroup` / `PsUnit` /
+  `PsProgram`）与**缓存粒度**（`psCache`：`PcModule` / `PcProgram`）声明在
+  `Vuna.Ir.PassTable`（`PassSpec`，纯数据）；不变量是「整程序 pass 只能 `PcProgram`，
+  其余 `PcModule`」，由 `packages/ir/test/Typed/Passes.vuna` 锁住。`passSpan` 把一步
   求值放进 `ph:"X"` 跨度，事件名 `vuna.pass.<name>`。
+- **级别**是 `OptLevel`（`Opt0..Opt3`）+ `OptConfig`（内联尺寸 / 预算、克隆上限的唯一真源）；
+  级别只选管线集合与预算。native 的顺序声明是 `Target.Native.Module.nativePipeline`
+  （`NativePass` 枚举 + 穷尽 `nativePassSpec`），O2 与引入级别前的链逐字节一致。
 - 已接线：`Ir.Cps.cpsDefsMachine`、`Target.Native.Module.build` 与
   `Target.Wasm.Module.build`。顺序由各链自己的数据依赖串接；表负责命名、观测、前后校验
   与 dump 的公共词汇。

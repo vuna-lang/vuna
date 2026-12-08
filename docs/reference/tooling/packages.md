@@ -164,8 +164,9 @@ modules = ["My.Lib", "My.Lib.Internal"]
   `build-meta.json` 逐字节一致，产物不含绝对路径或时间戳（测试对两次 `pack --out` 做逐字节
   diff）。
 - **build meta**：`build` 链接成功后写 `<out>/build-meta.json`（`compile` 与
-  `pack --no-compile` 不写，避免污染 seed rotation 与快照）。字段：`schema`、`compiler`、
-  `package`、`entry`、`linked`、`closure`、`manifest`、`sources`（模块名 → 内容哈希）、
+  `pack --no-compile` 不写，避免污染 seed rotation 与快照）。字段：`schema`（当前 3）、
+  `compiler`、`package`、`entry`、`linked`、`opt`（`--opt` 级别）、`closure`、`manifest`、
+  `sources`（模块名 → 内容哈希）、
   `dependencies`（依赖包名 → 闭包哈希）。`compiler` 是**二进制身份**（`cache-tag`，见
   [cache.md](../compiler/cache.md)），同版本不同二进制不会判新鲜；`sources` / `dependencies`
   按模块名 / 包名排序，闭包摘要与 JSON 不依赖宿主目录枚举顺序。同哈希 + 二进制存在时
