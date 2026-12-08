@@ -11,8 +11,8 @@
 #      `vuna.parse.lex` / `vuna.parse.syntax`（证明 lex 与语法分析可分别归因）；
 #   5. check 的 trace 不含 `vuna.codegen.lower` / `.unit` / `.entry`（gh#80：check
 #      不 lowering、不装配 IR，这三段只属于 build / `dev ir`）；
-#   6. native CPU 采样：`--target native` 的小应用在 `VUNA_OBS=1` 下产出带 PC 的
-#      `vuna.sample.cpu` 与 `vuna.counter.sample.cpu`，关闭时不写 trace。
+#   6. native CPU / 内存采样：`--target native` 的小应用在 `VUNA_OBS=1` 下产出带
+#      多帧栈的 `vuna.sample.cpu` / `vuna.sample.mem` 与对应计数器，关闭时不写 trace。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNA 由 Nix 注入。
@@ -118,9 +118,9 @@ for span in vuna.codegen.lower vuna.codegen.unit vuna.codegen.entry; do
   fi
 done
 
-# ---------------------------------------------------------------- 7) native CPU 采样
+# ---------------------------------------------------------------- 7) native CPU / 内存采样
 # 小应用（不编译编译器）：`--target native` 的 `obsSample` 必须产出可校验的
-# `vuna.sample.cpu`（`args.stack` 是 PC 字符串）与 `vuna.counter.sample.cpu`。
+# `vuna.sample.cpu` / `vuna.sample.mem`（`args.stack` 是多帧 PC 数组）与对应计数器。
 spkg="$OUT/sample-app"
 mkdir -p "$spkg/app"
 printf '[package]\nname = "obs-sample"\n\n[dependencies]\nvuna-base = "%s"\nvuna-obs = "%s"\n' \
@@ -129,12 +129,30 @@ cat >"$spkg/app/Main.vuna" <<'VEOF'
 import Base
 import Obs
 
--- 尾递归（常量栈）：只是为了烧 CPU 时间，不能把栈烧掉。
-spin : Int -> Int -> Int
-spin n acc = if n <= 0 then acc else spin (n - 1) (acc + 1)
+-- 尾递归（常量栈）：每层 `deep` 里烧一段 CPU。
+burn : Int -> Int -> Int
+burn n acc = if n <= 0 then acc else burn (n - 1) (acc + 1)
+
+-- 非尾递归：每层先 `burn` 再递归，采样落在 `burn` 时栈上有多层 `deep`。
+deep : Int -> Int
+deep n =
+  if n <= 0 then 0
+  else
+    let
+      x = burn 300000 0
+    in deep (n - 1) + x + 1
+
+-- 持续分配小列表：给内存采样提供分配点。
+allocLoop : Int -> Int -> Int
+allocLoop n acc =
+  if n <= 0 then acc
+  else
+    let
+      xs = [acc, n, acc + n]
+    in allocLoop (n - 1) (acc + length xs)
 
 main : Int
-main = obsSample "cpu" 1000 (\_ => spin 30000000 0)
+main = obsSample "both" 1000 (\_ => deep 100 + allocLoop 200000 0)
 VEOF
 "$VUNA" pack --target native --out "$OUT/sample-out" "$spkg" >"$OUT/sample-build.out" 2>&1 || {
   cat "$OUT/sample-build.out" >&2
@@ -156,8 +174,15 @@ VUNA_OBS=1 VUNA_OBS_DIR="$OUT/trace-sample" "$sbin" >"$OUT/sample-run.out" 2>&1 
 strace=$(find "$OUT/trace-sample" -name '*.jsonl' -type f 2>/dev/null | head -1)
 [ -n "$strace" ] || fail "native sampling produced no trace with VUNA_OBS=1"
 grep -q '"name":"vuna.sample.cpu"' "$strace" || fail "native trace has no vuna.sample.cpu event"
+grep -q '"name":"vuna.sample.mem"' "$strace" || fail "native trace has no vuna.sample.mem event"
 grep -q '"stack":\["0x' "$strace" || fail "native sample event has no PC in args.stack"
-grep -q '"name":"vuna.counter.sample.cpu"' "$strace" || fail "native trace has no sample counter"
+# 栈展开：至少一条 CPU/内存样本有 ≥2 帧（叶子之后还有调用者）。
+grep -q '"name":"vuna.sample.cpu","args":{"stack":\["0x[0-9a-f]*","0x' "$strace" \
+  || fail "native CPU sample has no unwound stack (expected >=2 frames)"
+grep -q '"name":"vuna.sample.mem","args":{"stack":\["0x[0-9a-f]*","0x' "$strace" \
+  || fail "native memory sample has no unwound stack (expected >=2 frames)"
+grep -q '"name":"vuna.counter.sample.cpu"' "$strace" || fail "native trace has no CPU sample counter"
+grep -q '"name":"vuna.counter.sample.mem"' "$strace" || fail "native trace has no memory sample counter"
 "$VUNA_DEV" obs validate "$strace" >"$OUT/validate-sample.out" 2>&1 || {
   cat "$OUT/validate-sample.out" >&2
   fail "vuna-dev obs validate rejected the native sampling trace"
