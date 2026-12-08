@@ -4088,7 +4088,7 @@ let v_buildWithDump = (fun (fullChecks : bool) (program : Vuna_dIr_dModel.t_IrPr
   | _ -> failwith "DT: impossible branch"
 ) in (let directEffectOn = (B_dData_dMaybe.v_isJust directLowered) in (let machineOn = (if (if (Core.v_not directOn) then (Core.v_not directEffectOn) else false) then (Vuna_dIr_dCps.v_usesMachineLoop reachPre) else false) in (let seeds = (if machineOn then ((B_dData_dList.v_append Vuna_dIr_dCps.v_machineSeedRoots) seeds0) else seeds0) in (let ordered = (match directLowered with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1740) -> dtb__1740
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if machineOn then ((Vuna_dIr_dAnalysis.v_reachableDefs seeds) defs) else reachPre)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if machineOn then ((Vuna_dIr_dAnalysis.v_reachableDefs seeds) defs) else (if directOn then reachFused else reachPre))
   | _ -> failwith "DT: impossible branch"
 ) in (let cpsIn = (if directOn then (Vuna_dIr_dTailMark.v_annotateDefs ((B_dData_dList.v_map Vuna_dIr_dSynthetic.v_effCaseToLetDef) ordered)) else (match directLowered with
   | B_dData_dMaybe.C_Maybe_Just (dtb__1739) -> (Vuna_dIr_dTailMark.v_annotateDefs ((B_dData_dList.v_map Vuna_dIr_dSynthetic.v_effCaseToLetDef) ordered))
