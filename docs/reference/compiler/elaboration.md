@@ -1,9 +1,9 @@
-# Core TT、NbE 与精化器实现
+# 精化：Core 类型论、NbE 与双向检查
 
-本文是编译器内部实现参考：Core 类型论的表示、NbE / 定义性相等、双向精化器的规则、
-擦除与 case 可达性的实现，以及 codegen 侧的护栏。**用户可见的类型规则**见
-[type-system.md](type-system.md)（quantity/线性见 [qtt.md](qtt.md)）；模块职责与输出模型见
-[compiler.md](compiler.md)。
+本页覆盖 Core 的表示、按值求值（NbE）与定义性相等、元变量求解、双向精化规则、擦除判据、
+case 可达性，以及 codegen 侧的决策护栏。**用户可见的类型规则**见
+[../language/types.md](../language/types.md)（quantity / 线性同页）；编译链分层
+与输出模型见 [pipeline.md](pipeline.md)；擦除后的 IR 见 [ir.md](ir.md)。
 
 ## 1. Core 表示
 
@@ -29,21 +29,21 @@ data Term where
 - `TLam` 的类型槽是 `Pair binderTy resultTy`：binder 类型写在外层上下文里（不引用该
   binder 自己），结果类型写在 binder 作用域里；两项都可缺，`Nothing` 表示未记录。
   精化 λ 检查时填入，`shift` / `substVarAt` / `zonkTerm` 按各自的 cutoff 搬移；它只是
-  派生信息，`Canonical` 编码、iface 哈希、缓存载荷都不含它，求值与转换（`quote`）忽略它。
+  派生信息，规范编码、iface 哈希、缓存载荷都不含它，求值与转换（`quote`）忽略它。
 - 值：`VType` / `VPi` / `VLam`（闭包）/ `VNeutral` / `VMeta` / `VCon` / `VCase` /
   `VApp`（卡住的应用，禁止静默丢实参）/ 字面量 / `VIf`；neutral 头是
   `NVar name level spine` 或 `NGlobal name spine`。
 - `Rig` 是三值格子（`Rig0` / `Rig1` / `RigOmega`），三值都由精化器产生（显式未标注
   binder 默认 ω）；组合走 `Core.Term` 的 `rigAdd` / `rigScale` / `rigJoin`（唯一实现，
-  规则见 [qtt.md](qtt.md) §2）。**读取判据只有 `rigIsErased`**，默认构造入口是
+  规则见 [../language/types.md](../language/types.md)）。**读取判据只有 `rigIsErased`**，默认构造入口是
   `Core.Term.rigOfBinder`，带源码 quantity 的路径走 `Elab.Meta.rigOfQty`；另有
-  `Elab.Meta.{binderRig,rigForLinearDomain,rigOfLinearValue,implicitBinderRig}` 四个同族入口，`Core` 之外不得模式匹配
-  `Rig`。
+  `Elab.Meta.{binderRig,rigForLinearDomain,rigOfLinearValue,implicitBinderRig}` 四个同族入口，
+  `Core` 之外不得模式匹配 `Rig`。
 - `Level` 不透明：内部是 `Level Int`（字段 `levelToInt`），外部只能经 `levelZero` / `levelSucc` /
   `levelMax` / `levelToInt` / `levelEq` / `levelLt` 访问，不得自行做 Int 算术。
 - `Sols` 携带解表（list 权威 + 哈希索引）与元变量创建深度索引。`Ec.deftbl`
   的语义是「名字 → **定义体**」：签名项绝不能进 deftbl，否则 `force` 会把 primitive 类型
-  归约成 `Type`（接口摘要路径上的假歧义，见 [compiler.md](compiler.md) §接口摘要）。
+  归约成 `Type`（接口摘要路径上的假歧义，见 [cache.md](cache.md)）。
 
 ## 2. NbE
 
@@ -53,21 +53,21 @@ data Term where
   其余没有 call-by-name 意义上的惰性。
 - `TIf` 先求条件到 WHNF；两支以闭包 thunk 保存在 `VIf` 里，只有条件落到 `Bool`
   后才求选中支。条件卡住时保持 stuck `VIf`，不擅自选支；`normalize` / `quote` 只在
-  选中形态下钻选中支，`codegen` 编译两支、运行期只执行选中支。
+  选中形态下钻选中支，codegen 编译两支、运行期只执行选中支。
 - `force`：展开已解元变量，并按需 **delta 展开**有定义的全局；步数上限
   `defaultFuel = 512`，到限返回 stuck（不 panic）。`primReduce` 在 force 内做内建归约
   （`IntrinsicOp` 分派）。delta 每次重新求值定义体，没有求值缓存（按定义记忆化的前置
-  安全检查比命中收益更贵，见 [performance.md](performance.md)）。delta 只认 deftbl 里的
+  安全检查比命中收益更贵，见 [../tooling/performance.md](../tooling/performance.md)）。delta 只认 deftbl 里的
   定义体（签名表 `ecGlobalsTbl` 不参与展开）。
 - `quote` / `normalize`：值 → 项；深度正规化（构造子字段与卡住应用的实参也继续归约）
   用于显示与终止性检查。
 - 浮点值 `VFloat` 的载荷是宿主 `Float`（IEEE-754 double）：算术与比较直接作用在 double
   上，与编译产物逐位一致；`quote` / 展示才落成 `string_of_float` 的 12 位规范文本
   （`showFloatOf`，与产物的 `floatRender` 同格式），文本不回灌进值。字面量文本在 `eval`
-  入口解析一次（`[-]digits[.digits][e±NN]`、`nan`、`inf`）。精度边界见 gh#48。
+  入口解析一次（`[-]digits[.digits][e±NN]`、`nan`、`inf`）。
 - `Nat` 的闭合值是 `VNat n`（项层 `TNat n`），`Zero` / `Succ` 是它的构造子视图
-  （`Core.NatView.natView`）。字面量不物化构造子链，interp 也没有构造子规模上限；开放链
-  （`Succ n`、中性脊）仍按构造子/脊形态求值与判等。
+  （`Core.NatView.natView`）。字面量不物化构造子链；开放链（`Succ n`、中性脊）仍按
+  构造子 / 脊形态求值与判等。
 - 类型级 `Vec n a` 是 `VNeutral (NGlobal "Vec" ...)`，因此两个族应用相等当且仅当参数
   定义性相等或可被元变量统一——这就是索引 unification 的用武之地。
 
@@ -92,15 +92,15 @@ data Term where
 1. **空 spine**：解 = rhs；就地检查 rhs 的自由变量都早于元变量创建深度（不会逃逸作用域）。
 2. **Miller pattern**：spine 全是互不相同的局部中性变量 ⇒ 解 = `λx1..xn. body`，spine
    变量抽象成对应 λ 绑定，其余自由变量必须早于创建深度。
-3. **非 pattern 形状的兜底**：先走「头一致」提取（`solveMetaHoLegacyFuel`，
-   有 fuel 上限）——rhs 是 `VMeta`，或 `NVar` / `NGlobal` 中性头且实参数不少于 spine 时，
-   先解元变量 / 把多出的实参拆给头部求解，再比较剩余 spine；这是保守近似，不是合一理论的
-   一部分。提取不到才报 `TC_CannotSolveHigherOrder`。
+3. **非 pattern 形状的兜底**：先走「头一致」提取（`solveMetaHoLegacyFuel`，有 fuel 上限）
+   ——rhs 是 `VMeta`，或 `NVar` / `NGlobal` 中性头且实参数不少于 spine 时，先解元变量 /
+   把多出的实参拆给头部求解，再比较剩余 spine；这是保守近似，不是合一理论的一部分。
+   提取不到才报 `TC_CannotSolveHigherOrder`。
 
 元变量创建深度随 `Sols` 携带（`solsDepth`），求解点就地检查；已解元变量进项只有两个入口：
-精化期 `Elab.Meta.zonkTerm`（深度感知）与序列化/摘要 `Core.Eval.substSolvedMetasAtTbl`
-（按出现点深度 quote；`quote 0` 会把 binder 下的解拍成负/错位索引）。`occurs check` 失败报
-`TC_CannotSolveOccurs`。
+精化期 `Elab.Meta.zonkTerm`（深度感知）与序列化 / 摘要 `Core.Eval.substSolvedMetasAtTbl`
+（按出现点深度 quote；`quote 0` 会把 binder 下的解拍成负 / 错位索引）。
+`occurs check` 失败报 `TC_CannotSolveOccurs`。
 
 ## 4. 精化规则（双向检查）
 
@@ -124,9 +124,9 @@ data Term where
 
 ## 5. 擦除
 
-- **唯一判据链**：quantity → `Rig`（`rigOfQty`）→ `Core.rigIsErased`（读取）。隐式 / 类型层 binder 恒 `Rig0`；
-  显式 `(0 x : A)` 是 0、`(1 x : A)` 是 1、未标注显式 binder 是 ω；线性类型域强制 1。
-  擦除仍只看 `Rig0`（0 与 1 都产生运行时字段，1 额外受恰好一次检查）；
+- **唯一判据链**：quantity → `Rig`（`rigOfQty`）→ `Core.rigIsErased`（读取）。隐式 / 类型层
+  binder 恒 `Rig0`；显式 `(0 x : A)` 是 0、`(1 x : A)` 是 1、未标注显式 binder 是 ω；
+  线性类型域强制 1。擦除仍只看 `Rig0`（0 与 1 都产生运行时字段，1 额外受恰好一次检查）；
   `Elab.Usage` 在精化后做整程序用量检查，不改变擦除判据。
 - 精化器产出的项，其 lambda 链元数必须与该类型的 Pi 链逐 binder 对齐，`Rig0` 位置两侧
   都跳过；class 投影 / 方法调用共用同一份 rigs（`methodArgRigsOf` / `methodArgLams`）。
@@ -165,10 +165,9 @@ data Term where
 保守判「可能非空」。空族判定的唯一实现是 `isEmptyFamilyValue` → `allCtorsUnsatisfiable`；
 可达性只对**没写出来**的构造子计算（写出的分支直接跳过，避免性能爆炸）。
 
-## 7. codegen 侧不变量
+## 7. codegen 侧决策护栏
 
-Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**决策**在 `Lowering`
-（产出 `Ir`），**渲染**在 `Target.Ocaml.{Decl,Term}`（只消费 `Ir`）。
+决策在 `Lowering`（产出 `Ir`），渲染在 `Target.Ocaml.*`（只消费 `Ir`）：
 
 - **构造子字段形状单一真源**：`Elab.Representation.ctorKeepFlags` 从构造子 telescope 的 rig
   算出 keep flags；Lowering 用它把实参归一成运行时实参表、决定 case binder 形状，后端只
@@ -189,9 +188,9 @@ Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**�
   匿名入口声明必须不带点、非空、不重复；每个运行时 `DtDef` / `DtData` 必须有归属。
 - **依赖分组**：Kosaraju SCC（`Ir.Analysis.assembleGroupNames`）在 Lowering 期算出，结果带
   `irGroupIsRec`；自 / 互递归才用 `let rec ... and ...`；零参顶层定义生成 `let v_x = body`。
-- **边界护栏**：依赖方向由 `packages/vunac/vuna.toml` 的 `[layers]` 声明、loader 强制（`Ir` 只依赖
-  `Base`，见 [packages.md](packages.md)「层约束」）；`checks.ir-boundary`
-  （`checks/lib/ir-boundary.sh`）只留正向断言（必须 import 某模块）与 IR 形状断言。
+- **边界护栏**：依赖方向由 `packages/vunac/vuna.toml` 的 `[layers]` 声明、loader 强制（`Ir`
+  只依赖 `Base`，见 [../tooling/packages.md](../tooling/packages.md)「层约束」）；`checks.ir-boundary`
+  只留正向断言（必须 import 某模块）与 IR 形状断言。
 
 ## 8. 实现入口
 
@@ -202,5 +201,10 @@ Track A 第一步（Core → IR → OCaml）之后这些不变量分两层：**�
 | IR | `Lowering.Program.lowerTerm` / `lowerUnitOf` / `lowerProgramOf`；`Ir.Model`（数据）/ `Ir.Analysis`（SCC）/ `Ir.Validate`（校验） |
 | 后端 | `Lowering.Program.checkProgramOf`（程序级检查）/ `checkProgramCodegenOf`（check 路径）；`Target.Ocaml.UnitGen.genUnitParts`；`Target.Ocaml.Term.genIr` / `genEntryHook`；`Driver.SplitGen.generateDtSplitProgram`；`Lowering.Checks.*`；`Driver.Target.compileBackend`（native / wasm） |
 
-数据流与改动定位见 [architecture.md](../architecture.md)；测试标签见
-[testing.md](testing.md)。
+## 相关阅读
+
+- 编译链分层与各层入口：[pipeline.md](pipeline.md)
+- 擦除后的 IR 与运行时契约：[ir.md](ir.md)
+- 用户可见的类型 / 效应 / quantity 规则：[../language/types.md](../language/types.md) /
+  [../language/effects.md](../language/effects.md)
+- 测试标签与夹具组织：[../tooling/testing.md](../tooling/testing.md)

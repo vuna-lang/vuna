@@ -1,0 +1,309 @@
+# native 运行时、平台层与 GC
+
+本页覆盖 native 产物**跑起来**依赖的那一层：运行时符号与资源限制、两代 GC、模块布局与
+确定性、对象表示与 List 桥接、验证，以及平台层（syscall / 内核布局）的边界。产物形态、
+ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
+
+## 运行时符号
+
+`Native.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；语义参考实现是
+`Vuna.Target.Ocaml.Term` 的 `bi_*` / `dt_show_*` / `dtp_*` 模板，不重新定义语义：
+
+- `Int`：`add/sub/mul/div`（63-bit wrap；除零 trap）；`bit_and/bit_or/bit_xor/bit_not/
+  bit_shl/bit_shr`（63-bit 语义；移位计数 `n < 0 || n >= 63` → 0，`bit_shr` 保留 bit 62）；
+  比较返回 0/1。
+- `Nat`：饱和加法 / 乘法、下溢到 0 的减法、除零 trap、`natToInt` / `natFromInt` / `natSucc`。
+- `String`：`str_alloc`（bump 分配，含长度头）、`str_concat`、`str_eq` / `str_neq`（先比长度，
+  再走 `bytes_eq`：8 字节字比较 + 字节尾部）、`str_compare`（公共前缀按 `min(len)` 走
+  `bytes_cmp`，相同再比长度）、`str_length`、`str_at`（越界 -1）、`str_substring`（`start` /
+  `len` 夹取到 `[0, n]`）、`str_hash`（`h*131+c` 的满 63-bit 多项式）、`str_from_int`（含负
+  号）、`show_str`（引号 + `\"` `\\` `\n` `\t` `\r` 转义）。
+- 调试 / 失败：`debug_on`（恒 0）、`debug_line`（1 参返回 0）、`assert`（成功返回 value，失败
+  走 `trap_assert`）、`prim_fail` / `todo`、`trap_msg` / `trap_assert` / `trap_todo`。失败路径
+  **不分配**：前缀是 `.rodata` 裸文本，msg 是带长度头的字符串，逐段 `write` 到 stderr 后
+  exit 2。
+- 入口打印：`print_int` / `print_bool` / `print_str`（栈上 itoa / 原样字节 + 换行）。
+- 对象与分配：`alloc`（`rdi` = payload 字节数 → `rax` = 对象地址；尺寸类空闲链 → bump →
+  新段，越界 trap OOM）；`alloc_fast` 是同一语义的叶子快入口；16 / 32 字节尺寸类由 `alloc16`
+  / `alloc32` 两个**共享叶子**服务（检查 / 空闲链 / bump 只发射一次，分配点只留一条 `call`）；
+  `alloc_leaf`（字符串 / Float）在块头上打 `leaf` 标志。分配后 codegen 会把尺寸类末尾那几个
+  不属于本对象的槽位清 0（见下文 GC）。`trap_impossible` 是 case 无匹配臂时的兜底 trap。
+- 效应叶子：`@vuna@prim_mrefNew` / `_mrefRead` / `_mrefWrite`（`@vuna@Cell`，单槽对象）、
+  `@vuna@prim_eff_print` / `_eprint`（写 fd 后返回字节数）、`@vuna@prim_eff_exit`；预装宿主
+  handler 用到的 `@vuna@host@*` / `@vuna@prim_eff_*_host` 名字映射到同一批叶子。
+- 进程入参与环境：`_start` 从初始栈拷 `argc` / `argv` / `envp` 到 `.bss`；`getArgs` 走 List
+  桥接（不含 `argv[0]`）、`@vuna@host@getenv` 扫 `envp` 的 `KEY=`、`@vuna@host@getcwd`
+  （syscall 79）、`@vuna@host@execPath`（`readlink /proc/self/exe`，syscall 89）失败时返回空串
+  / `"."`。`@vuna@host@realPath` 逐段拼候选路径用 `readlink` 探测；链接深度上限 40，其它错误
+  原样返回入参。
+- 时钟与 tty：`effTimeUs`（vDSO `clock_gettime`；找不到退回 syscall 228）、
+  `@vuna@prim_eff_sleep`（`nanosleep`）、`@vuna@host@isTty`（`ioctl(1, TCGETS)`，stdout）、
+  `@vuna@prim_eff_hostStatus`（读线程 TCB 的宿主状态槽）。
+- 文件系统：15 个 `@vuna@host@*` 叶子（`tryReadFile` / `tryReadFileRange` / `tryWriteFile` /
+  `tryWriteFileAtomic` / `tryReadDir` / `tryIsDirectory` / `tryMakeDir` / `tryMakeDirExclusive` /
+  `tryRemoveFile` / `tryRemoveTree` / `tryRename` / `trySymlink` / `fileExists` / `fileMtime` /
+  `fileSize`）走 `openat` / `read` / `write` / `lseek` / `fstat` / `getdents64` / `mkdirat` /
+  `unlinkat` / `rmdir` / `rename` / `symlinkat`；失败写线程 TCB 的宿主状态槽（errno → 码表与
+  `dtp_hostCode` 一致：ENOENT=1、EACCES/EPERM=2、ENOSPC=3、ENOTDIR=4、EISDIR=5、EEXIST=6、
+  其它=9）。`tryReadDir` 返回**字典序** `List String`；`tryRemoveTree` 每层用 8 KiB
+  `getdents64` 缓冲，并在分配帧后检查栈下界——越界 trap `directory tree too deep` 而不是
+  SIGSEGV；路径拷贝按容量上界检查，超出 trap `path too long`；`tryWriteFileAtomic` 写
+  `<path>.<pid>.tmp` 再 `rename`。
+- **失败面只有 try 家族**：契约里没有 strict 非 try 叶子。`try_*` 叶子失败时把 errno 直接映射
+  成状态码写进线程 TCB 的宿主状态槽并返回默认值（原始 errno 不保留，失败文本由状态码决定）；
+  库层 `Base.Effect.Fs` 读 `@vuna@prim_eff_hostStatus`，把失败收成 typed `FsError`，
+  entry 打印 `vuna: fs: <op> …` 并以退出码 1 结束。
+- 进程：`@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn`（父进程**不动 cwd**：子进程在 `execve`
+  前自己 `chdir(dir)`，失败经 `pipe2(O_CLOEXEC)` 把负 errno 回传；`fork` +
+  `execve("/bin/sh", ["-c", cmd])` + `wait4`；实参按 shell 单引号转义）、
+  `@vuna@prim_eff_spawn`（`fork` + `execve("/proc/self/exe", argv)`）、`@vuna@prim_eff_wait`
+  （`wait4` 取退出码，被信号杀死按 1）、`@vuna@host@exitOp`。
+- 未实现的宿主面：net。stdin 的 `@vuna@host@readLine` / `readBytes` 走 `read(0, ...)`。
+- 浮点：`float_from_int` / `int_from_float`（截断）/ `float_abs` / `float_sqrt`、
+  `float_add/sub/mul/div`、`float_eq/neq/lt/le/gt/ge`；展示走 `Base.Data.Float.floatRender`
+  （Vuna 实现，三端共用）。
+- 数组：`array_length` / `array_get` / `array_set`（COW）/ `array_make`，以及
+  `array_from_list` / `array_to_list`。
+- 只读数据：`True` / `False` / 换行 / 除零信息 / OOM 信息 / 错误报告前缀，由
+  `Native.Runtime.nativeRodata` 提供。字符串 / 浮点字面量由 `Native.Module` 按模块收集成
+  `NativeStrLit` / `NativeFloatLit`。
+- 契约一致性：`irInlineArity` 声明的 arity 与未实现符号清理由
+  `packages/vunac/test/Typed/RuntimeTable.vuna` 冻结；关闭缺口时同步删掉登记项，否则测试报
+  「listed as a gap but implemented」。
+
+## 资源限制
+
+`_start` 在 `vuna_main` 之前按程序用到的子系统发初始化调用；配置全部来自 env，**不进
+codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指令：
+
+| 初始化 | 何时发 |
+| --- | --- |
+| `init_stack`（自带栈） | 可达函数图里有**真递归**（`call` 边上的环）或间接调用 / 跳转（闭包调用、续延恢复）。尾调用是 `jmp`，不涨栈，不触发 |
+| 堆起点 + `init_mem` + `init_gc` | 可达代码引用 `alloc` / `alloc_leaf`，或读写堆指针 |
+| `init_cpus` | 可达代码引用子进程原语（`spawn` / `runIn` / `wait`）；子进程继承亲和性 |
+| `init_tcb` / `init_tcb_scratch` | `init_tcb` 总是发（`%fs` 基址 + TCB：宿主状态槽 / cleanup 链 / 线程 id）；可达代码出现 `%fs` 的 scratch 访问时改发 `init_tcb_scratch`，多一次 8.4 MiB `MAP_NORESERVE` mmap |
+| `init_vdso` | 可达代码引用 `rt_now_us`（Clock 族）：扫 auxv 的 `AT_SYSINFO_EHDR`，解析 vDSO 找 `clock_gettime`；找不到保留 syscall 路径 |
+| `init_timeout` | 总是发：`VUNA_NATIVE_TIMEOUT_MS` 对任何程序都成立 |
+
+未用到的运行时函数同样不进产物（从 `_start` 做标签可达性裁剪）：纯算术程序的 `runtime.s`
+只剩入口用到的打印 / 退出叶子。因此 `VUNA_NATIVE_STACK_MB` 与 `VUNA_NATIVE_CPUS` 只在对应
+初始化发出时生效。宿主 scratch 是**整程序**属性：纯算术 / print-only 程序既不做主线程的
+一次 mmap，子线程也不做。
+
+| env | 缺省 | 语义 |
+| --- | --- | --- |
+| `VUNA_NATIVE_STACK_MB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
+| `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live + 256 MiB)`，每次回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后仍超限才 `memory limit exceeded` + exit 2。显式设置时是硬上限，`0` = 不限 |
+| `VUNA_NATIVE_GC_MIN` | `1048576`（1 MiB） | 回收阈值的下限（也是新堆段的最小尺寸）：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)` |
+| `VUNA_NATIVE_GC_PAR` | `1` | 并行标记：full 回收的整堆标记按 worker 分片；`0` = 串行 |
+| `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
+| `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=…` |
+| `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收；`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 抖动；`0` = 关。采样模式停用阈值触发。抓漏根 / 漏屏障的调试开关，不是运行模式 |
+| `VUNA_NATIVE_GC_NOFREE` | 关 | 清扫**不回收**任何块（只标记 / 晋升），区分「过早回收」与「漏标记」 |
+| `VUNA_NATIVE_GC_NOPROMOTE` | 关 | 年轻代回收不晋升，判定缺陷是否依赖「老代 + 卡片覆盖」 |
+| `VUNA_NATIVE_GC_CARDS_ALL` | 关 | 年轻代回收把每段所有卡片区间都当根扫（minor 变 O(mapped)），判定卡片覆盖是否漏区间 |
+| `VUNA_NATIVE_GC_WORKERS` | `1` | 清扫 / 标记的 worker 数（上限 64）。默认串行；`>1` 时 worker 常驻，主线程是 0 号分片，段数 < 2×worker 时自动走串行 |
+| `VUNA_NATIVE_NO_VDSO` | 关 | 跳过 vDSO 查找，`now_us` 走 `clock_gettime` syscall |
+| `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
+| `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 堆存在时在 TCB 初始化后跑栈切换自检（切换次数、堆增量、GC 扫挂起栈、槽复用、perform / resume、嵌套 handler 帧）；失败按阶段 exit 1/7/8。不参与用户程序语义 |
+| `VUNA_NATIVE_TIMEOUT_MS` | 不限 | wall-clock 总超时；`setitimer(ITIMER_REAL)` + SIGALRM；到点先收掉在跑的子进程组，再写 `vuna: runtime error: timeout exceeded` + exit 2；`0` = 不限 |
+
+- 预算检查在 `alloc` 里分配之前（`live + 已分配 + 本次 > limit` → 先强制整堆回收；GC 后仍超
+  才 trap）；`live` 由清扫阶段累计。
+- 亲和性是进程级：`fork` / `execve` 后子进程继承；`spawn` / `runIn` 的 env 默认**剔除**
+  `VUNA_NATIVE_*`（`VUNA_NATIVE_INHERIT=1` 时原样传），避免子进程继承父进程的预算。
+- 超时生效时，`runIn` / `spawn` 的子进程在 `execve` 前 `setpgid(0, 0)` 自成一组，父进程把它
+  的 pid 记进 pid 槽表（64 槽、一把 futex 锁）。到点 SIGALRM handler 只在
+  `getpgid(child)` 等于该 pid 时 `kill(-child, SIGKILL)` 收整组，否则只 `kill(child,
+  SIGKILL)`；handler 只用 async-signal-safe 的 `getpgid` / `kill` / `write` / `exit_group`，
+  不分配。fork 到子进程 `setpgid` 之间的窗口用 `rt_sigprocmask` 屏蔽 SIGALRM 关掉。
+- 未装定时器时子进程留在父进程组，Ctrl-C / 终端作业控制语义不变。
+- 口径边界：核数限制**不是 CPU 配额**（要限速用超时）；cgroup 只读 v2 挂载根的 `cpu.max`；
+  超时是启动快照。
+
+## GC（两代、逐帧保守扫根，非移动）
+
+实现在 `Native.Gc`，由 `Native.Runtime.alloc` 在预算或阈值处调用 `rt_gc_collect`。
+
+- **块头**：8 字节 `[size | flags]` 放在 payload 之前；`size` 16 对齐，低 4 位是 `mark` /
+  `free` / `leaf` / `old`。对象指针 = 块头 + 8。新分配（含复用空闲块）的块不带 `old`，晋升
+  或整堆回收存活时置位。
+- **段**：段头 48 字节 `[next][end][bump][kind][cards]`，块区从段头之后开始；`rt_segs` 串起
+  全部段，`rt_cur_seg` 是当前 bump 段。`cards` 是本段的卡片表（每 512 字节堆区一格，字节置 1
+  = 脏）：初始段用 `.bss` 里的静态表，新段在 `alloc` 里随段一起 `mmap`。清扫按段线性走块头。
+- **非 GC region 负载**：`Region` 的 `data` 是 `mmap` 的匿名页，不属于任何堆段，GC 的候选判据
+  天然忽略；句柄是 `alloc_leaf` 的 3 字块（不扫描、不写屏障）。增长时 mmap 新块 + 复制 +
+  munmap 旧块；`finish` 复制出字符串后 munmap，`release` 直接 munmap。
+- **尺寸类**：块大小向上取整到 2 的幂（16 B … 64 MiB），清扫把死块挂回对应类的链表，分配先
+  弹表再 bump。大于 64 MiB 的块单独占一个段，死块进 `rt_huge_free` 首次适配链。小对象的专用
+  叶子（`alloc16` / `alloc32`）同样先弹同尺寸类链表，表空才 bump。
+- **尺寸类尾部清零**：对象自己的槽位到块尾还留着几个槽（16 B 类 1 个、32 B 类 3 个、64 B 类
+  7 个）。复用空闲块时它们带着上一任租户的机器字，保守扫描会把这些字当指针。所以**分配点**
+  （`genAlloc`）在拿到对象后立刻把这些槽清 0；bump 出来的内存是 `mmap` 零页，不必清。
+- **根集**：
+  1. **栈帧**：沿 `rbp` 链逐帧扫 `[上一帧 rbp + 16, rbp + 16)`，帧内每个机器字都按候选指针
+     保守判断；入口 `rbp = 0` 终止。GC 自己的帧也按整帧扫，入口先把通用寄存器（含 `r15`）
+     溢进自己的帧。
+  2. `.bss`：cleanup 链头 `rt_cleanups` 与 CAF 求值区 `[rt_caf_begin, rt_caf_end)`。
+  3. **线程模式**（`rt_live_threads > 1`）：根集改为 STW——置 `rt_gc_requested`，等全部 live
+     线程在 safepoint / `block_begin` 停车，扫本线程 `[rsp, stack_top)`，再按线程表逐个扫
+     未结束线程的 `[saved_rsp, stack_top)`。停车 / 恢复的握手顺序固定为 **发布 `state` →
+     推进 `rt_thread_event` → 复查 `rt_gc_requested`**；`block_begin` 先写 `saved_rsp` 再写
+     `state = 1`。
+  4. **fiber 栈段与 handler 帧**：`rt_fiber_tab` 每槽 64 字节（4096 槽），只扫 `state = 1`
+     （挂起）的 `[sp, hi)`，并扫槽里的 `handlers` / `cleanups` 两个堆链头；每个槽（含主
+     fiber 的 `rt_fiber_main` 静态槽）都作为根扫。每个 handler 的子 fiber 栈固定 512 KiB +
+     低页护栏；`fiber_free` 只把槽标成 free，映射留在槽里复用。handler 帧是普通堆对象
+     （`ret` / `opH` / `comp` 是 Vuna 闭包，随帧字段扫）。`prim_cleanupPush/Pop` 维护当前
+     fiber 的 LIFO；`d_handle` 在弹帧后用 `cleanups_unwind` 执行 abort / 正常收尾留下的
+     release。单线程模式下当前栈跨度用 `rt_fiber_cur.hi - rsp`。
+  寄存器不是根：跨调用的活值都在调用方的栈槽里（`alloc` 也不保存调用方的 caller-saved 寄存器）。
+- **候选判据**：字必须指向某个已注册堆段内、块头 16 对齐且合法、非空闲的 payload 起点
+  （块头 + 8）。`Int` / 字节型偶然形似指针只会多留对象（非移动，不会失效）；`.rodata` 字面量
+  不进堆，天然忽略。帧内**已死**的槽本来也会被当成根；`Native.Live` 在槽的最后一次读之后写 0
+  （只对递归 / 带回边的函数）。扫描跨度是**从 `rsp` 到最外层 `rbp`**：已经返回的帧内存仍可能
+  在跨度内，所以「这个函数后面没有 call 了」不能作为省略清零的理由。从不写的槽（帧洞）同样
+  会被扫到。`rt_apply` 慢路径的实参是例外：那批实参的根就是调用方槽，含这类调用的基本块整块
+  不清。
+- **段索引**：段按块区起点排成有序数组 `rt_seg_idx`（每项 `{start, seg}` 16 字节），
+  `rt_seg_find` 二分查找 O(log n)。`alloc` 每次建段（bump 扩容 / 超大块）调用
+  `rt_seg_index_add` 插入；`_start` 建好初始段后调 `rt_seg_index_init` 重建。写屏障定位段走
+  同一个函数。
+- **不扫的块**：`leaf`（String / Float，payload 是字节或位型）。
+- **候选字的预筛**：`gc_scan_words` 先把机器的地址包络 `[rt_heap_lo, rt_heap_hi)` 读进 `r14` /
+  `r15`，每个机器字两次比较就落在外面的直接跳过 `gc_try`。
+- **两代**：年轻代回收（minor）只沿根集标记不带 `old` 的年轻代对象，`gc_sweep` 跳过老代块，
+  把带 mark 的年轻代块晋升（置 `old`、保留 `leaf`、清 mark）；整堆回收（full）标记全部、
+  清扫全部、存活的也晋升。默认每 `gcMinorRunsLimit`（8）次年轻代回收做一次整堆；分配预算
+  压线、或年轻代晋升量超过阈值一半时，下一次直接整堆。
+- **阈值**：回收后统一取 `max(GC_MIN, live, 栈跨度)`；年轻代另按 `mapped >> pace`（封顶
+  256 MiB）。清扫成本是 O(已映射段) 而不是 O(live)，所以阈值不能小于 live。非移动、不压缩。
+- **写屏障与卡片**：`rt_write_barrier`（`rdi` = 被写对象）在老代对象被写时，找到它所在的段、
+  把 `[对象 - 块区起点] >> 9` 那一格卡片置脏。年轻代回收在扫完普通根之后逐段遍历卡片表：
+  脏卡片清 0，并把该卡片覆盖的 512 字节当额外根保守扫一遍。卡片按段分配、容量随段走，所以
+  没有固定容量上限。可变点只有 `@vuna@prim_mrefWrite` 与 `insert_sorted` / `sort_list` 的原地
+  改接；**构造器 / record / rec upd 的字段写入也走屏障**（构造中途晋升时把块跨越的所有卡片
+  置脏），闭包字段在分配后立刻写入、之间没有分配点时不发屏障；数组是 COW、record 不可变，
+  都不需要屏障。
+- **动态实参**：`rt_apply` 慢路径把实参压成调用栈数组；同一批值在调用方的实参槽里各有一份，
+  整帧保守扫会把它们留住。
+- **标记栈**：首次 GC 时 `mmap` 1 MiB，溢出翻倍并拷贝；GC 内部只用 `mmap`，不走 `alloc`。
+
+**可观测性**（规范见 [../tooling/observability.md](../tooling/observability.md)）：
+`@vuna@obs@*` 叶子是 **no-op 桩**（返回 `Int 0`）；高阶的 `@vuna@obs@span` / `spanLab` 调
+thunk 后原样返回结果，不写事件。因此 native 产物上 `VUNA_OBS` 不生效。
+
+## 模块布局与确定性
+
+- `Native.Model`：寄存器 / 操作数 / 指令 / 函数 / 程序 + `NativeErr`。
+- `Native.Abi`：参数寄存器、栈槽偏移、frame 对齐、字符串头大小、堆大小与标签、prologue /
+  epilogue、稳定命名（函数 / 运行时 / 字面量 / 内部 label / 数据标签）。
+- `Native.Pal`：**平台面**——syscall 号、syscall 参数常量、内核结构布局、errno 码表。与
+  `Abi` 的分界：Abi 是架构（换架构要改），Pal 是内核接口（换内核 ABI 只改这里）。
+- `Native.Module`：`IrProgram` → `NativeProgram`（可达性、入口、栈槽、按模块切分的字面量池、
+  模块内 `.L` label 编号、fuel）。
+- `Native.Render`：`NativeProgram` → `.s` 文件集（`runtime.s` + 每模块一个文件；固定段顺序、
+  缩进、一条指令一行、八进制转义字节）。
+- `Native.Plugin`：入口能力告警（`entryCapabilityWarnings`）；`--target native` 的 codegen 由
+  `Native.Module` / `Native.Render` 在编译器进程内完成；不 import Core / Elab / Intrinsics。
+
+每个文件固定布局：`.intel_syntax noprefix` → `.rodata` → `.bss`（只在 runtime）→ `.text` →
+`.note.GNU-stack`。名字由 Vuna 全限定名派生（`vuna_<escaped>`、`rt_<name>`、
+`vuna_<owner>_lam<n>`），不按位置编号；`.L<n>` 与 `.Llit_<n>` 是**文件局部**符号，编号在模块
+内累加——模块文件之间可以重号，改动一个模块不会让其它模块的标签重编号。跨文件引用的函数 /
+数据标签一律 `.globl`。
+
+依赖方向：`Target.Native.*` 不得 import `Core` / `Elab` / `Intrinsics` / `Target.Wasm` /
+`Target.Ocaml`。`checks.ir-boundary` 保留形状与正向断言（`Native.Module` 必须 import `Ir`）。
+
+平台面的守卫：`checks.vuna-native-surface` 把 `Runtime` 的 syscall 站点、`.bss` 宿主缓冲尺寸
+与内核路径摊平成 `checks/data/native-surface.baseline`；`checks.vuna-native-artifact` 锁定
+`runtime.s` / `Main.s` 的逐字节基线。前者让平台知识的变化显形，后者证明纯重构零行为变化。
+
+## 验证
+
+- `packages/vunac/test/steps/105*_native_*.steps`（`steps_native`，e2e）：按主题拆成六个 case
+  ——`105a_native_shape`（产物形状 / label / 确定性 / trap 文本 / arena / 栈传参）、
+  `105b_native_effects`（动作入口 / 宿主 handler / 续延 / abort / `--no-compile`）、
+  `105c1a`–`105c3b_native_host`（宿主效应 / 进程边界 / 资源限制）、`105d_native_gc`（GC /
+  大块 / 卡片表）、`105e_native_tco`（尾调用 / 闭包 / 标量 / 浮点）、`105f1a`–`105f3b_native_artifacts`
+  （文件集 / 增量 / 失败面）。
+- GC：9y 高 churn 低存活集在 1 MiB live 预算下跑完、9z `GC_STRESS` 下续延 + List + 字符串输出
+  不变、9aa GC 的 env 开关不影响产物；9t 锁「live 超限才 trap」。
+- 尾调用：9ab 互递归 400 万层、9ac 9 参自递归 100 万层、9ad 三种尾位置各 30 万层，都在默认
+  8 MiB 栈上跑完；9ae 断言「来参区不够」时是 `call` 而不是 `jmp`；9ag 带尾调用的产物两次
+  编译逐字节一致。
+- 宿主层（fs 写读 / 原子写 / 目录排序 / stat / rename / symlink / 递归删除、argv / env / cwd /
+  execPath、clock / tty、bracket、runIn / spawn / wait）由 105 的 9o–9s 覆盖；超时收尾由
+  9u–9u4 覆盖；spawn 的多实参 argv 由 9u5 覆盖；部分应用的实参根由 9u6 覆盖。
+- 浮点字面量：9ao 断言产物里有 `.double` 常量且三端读数一致（长字面量 + `-0.0`）；9ao2 断言
+  超出 double 范围的整数部分改写成 `.double inf` 并打印 `inf`。
+- 死槽清零（`packages/vunac/test/Typed/Live.vuna`）：锁「最后一次读之后写 0」、回边上的读让槽
+  保持活跃、非递归无回边的函数不付成本、含 `rt_apply` 的块整块不清、死存储被删。
+- 共享语义（算术 / 字符串 / data / record / List 桥接 / 闭包 / 高阶 API）由 suite 的
+  `pure-cross` 分类对拍三端，OCaml 是语义 oracle。
+- 指令选择与窥孔：`packages/vunac/test/Typed/Select.vuna` 锁序列形状与边界；
+  `RuntimeTable` 锁内联计划与 `nativeRtTarget` 的标签一致。
+- 工具链：`cc` 缺失时 steps 首步明确失败；e2e 的 `nativeBuildInputs` 含 `ocamlTools`
+  （gcc / binutils）。
+
+## 对象表示与 List 桥接
+
+List / record / 用户 `data` 共用同一套对象布局（`[tag]` + 8 字节字段；变体按构造子自身 arity
+分配）；桥接的四个符号没有专用表示，它们只是这套对象上的生产 / 消费函数：
+
+- 四个符号在 IR 里是 `IrApp (IrRt sym) args`（`irInlineArity = 0`），arity 由
+  `Native.Runtime.nativeRtValueArity`（按 `IrRtSym` 穷尽）给出、标签由 `nativeRtTarget` 映射。
+- `strUnpack` 每个字符一个 cons cell，`split` / `lines` 反复调用会快速消耗堆；因此堆是
+  可增长 arena（越界 `mmap` 新段，旧段不回收）。
+- 门禁在 Lowering（`CG_ListBridgeRequired`）：没有 canonical `List` 族的程序根本走不到桥接
+  符号，后端不需要再判一次。
+
+**不要用索引扫描（`strAt` + fuel）自写 native 文本函数绕过桥接**：那会与
+`Base.Data.String` 语义分叉。
+
+## 平台层
+
+native 后端不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站点、内核结构与 errno 码表摊平
+在 `checks/data/native-surface.baseline` 里，可直接读。
+
+- **依赖的内核面**：进程与入口（`exit` `fork` `execve` `wait4` `kill` `setpgid` `getpgid`
+  `getpid`）、文件系统（`openat` `read` `write` `close` `newfstatat` `getdents64` `mkdirat`
+  `unlinkat` `rename` `rmdir` `symlinkat` `readlink`）、进程环境（`getcwd` `chdir`）、内存与
+  时钟（`mmap`、vDSO `clock_gettime`，fallback syscall 228、`nanosleep`）、终端与信号
+  （`ioctl`(`TCGETS`) `rt_sigaction` `rt_sigprocmask` `rt_sigreturn` `setitimer`
+  `sched_getaffinity` `sched_setaffinity`）。
+- **内核布局知识**：`struct stat`（144 B，`st_mode`@24 / `st_size`@48 / `st_mtim`@88）、
+  `dirent64`、`PATH_MAX`（4096）、`cpu_set_t`（128 B）、`timespec` / `termios` / `itimerval`，
+  以及 errno 码表。
+- **等价于哪一块 libc**：syscall 包装在 `Native.Runtime` 的宿主层（汇编模板）；没有
+  `malloc` / `free`（段链表 + 尺寸类 + 两代标记-清扫，属表示层）；没有 stdio 缓冲 / `printf`
+  格式引擎（裸 `write` + 自己 itoa）；`errno` + 返回值换成线程 TCB 的宿主状态槽 + `try*`
+  返回默认值；`memcpy` / `memcmp` 用 `rep movsb` / `repe cmpsb`；`abort()` 换成分类 trap。
+  所以它是一个 **nolibc 级垫片**，不是「重写 libc」；缺的 libc 面（`printf` 格式引擎、locale、
+  浮点格式化、完整 math、`dlopen`、pthread / TLS、`getaddrinfo`）不需要——值表示由 codegen
+  定义，格式化在 `Base.Data.*` 库里。
+- **买到的**：表示权归编译器（63-bit Int、长度头字符串、闭包布局、块头 + 段链表、保守 GC 的
+  死槽清零全部由 codegen 与运行时决定）；静态零依赖单文件 ELF
+  （`cc -static -nostdlib -no-pie`）；TCB 收窄（信任面 = 内核 + 生成的 `.s`）；产物可审查
+  （`.s` 文件集逐字节确定，是三端对拍与自举 fixed point 的前提）。
+- **付的代价**：平台矩阵自己承担（只消化了 x86-64 Linux 一个格子）；错误契约在包装层被重新
+  决定；安全边界手写（读缓冲上界、目录项上限、路径长度、递归深度、argv 拼装、shell 转义）；
+  入口协议由 codegen 生成（`_start` 自己从初始栈搬 `argc` / `argv` / `envp`）。
+- **体积与性能**：静态 glibc 会把最小程序从几十 KB 拉到约 780 KB（`freestanding` 更小）；性能
+  差距在噪声级，唯一测得出的差距在内存例程（`rep movsb` / `repe cmpsb`），而 `str_eq` /
+  `str_compare` 已改为 8 字节字比较（`bytes_eq` / `bytes_cmp`）。所以体积维度自维护占优，
+  性能维度不构成选 libc 的依据。读数的量法与位置见
+  [../tooling/performance.md](../tooling/performance.md)。
+- **不变量**：平台知识只允许出现在 `Native.Pal`；`Native.Runtime` 只按名字消费，不写字面量。
+  失败口径：`try*` 符号可以静默返回默认值 + 状态码；**其余宿主符号的失败必须显式可见**
+  （OCaml 抛错、wasm trap、native 报告并 exit 2，形态各异但都不可静默）。
+  `checks.vuna-native-surface` 与 `checks.vuna-native-artifact` 守这两条。
+
+## 相关阅读
+
+- 产物、ABI、栈帧、优化 pass 与 IR 支持面：[native.md](native.md)
+- `vunac-native` 构建与 conformance：[native-selfhost.md](native-selfhost.md)
+- IR 契约与效应机器：[../compiler/ir.md](../compiler/ir.md)
+- 原语语义：[../language/primitives.md](../language/primitives.md)
+- 观测规范：[../tooling/observability.md](../tooling/observability.md)
