@@ -136,9 +136,9 @@ timeout = 60
   `metaCostHint`，缺省 1）。
 - 断言与观测：corpus body 的每段执行（interp / check / compile / build / run / lint / fix）
   投影成 `Test.Observe.Stage`，由 `Test.App.Pipeline.Judge` 统一记录；`Pipeline.Diag` 把诊断
-  投影成 `severity|code|file|line|col` 规范行；sidecar 的一步投影成 `Observation` 后用
-  `checkObservation` 判期望（`Test.Run.StepAction` 的 `SaRun` / `SaRead` / `SaCli`）；
-  构建桶 `.lock` 协议在 `Test.App.Lock`。
+  投影成 `severity|code|file|line|col` 规范行；sidecar 的 `[[observe]]` 投影成
+  `Observation` 后用 `checkObservation` 判期望（`Test.Runner`）；构建桶 `.lock` 协议在
+  `Test.App.Lock`。
 - 宿主：`Test.Host` 定义一阶 `HostOp`；`runHostReal` 翻译成 `Base.Effect.*`（`HostRun` 经捕获
   helper 落 `procOutDir`，退出码 124/137 记超时），`runHostMock` 在 `MutRef HostMock` 上解释并
   记录调用，`runHostPure` 只允许固定时钟，`runHostClock` 只允许时钟。`TestActionOp` + `scope`
