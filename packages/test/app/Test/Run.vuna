@@ -1294,7 +1294,8 @@ segmentAt n (x :: rest) = if n <= 0 then x else segmentAt (n - 1) rest
 -- ---------------------------------------------------------------
 -- --audit / --watch
 -- ---------------------------------------------------------------
--- | 内部：case 认领的目录根：目录型夹具（`.../app/Main.vuna`）给带尾 `/` 的包根，其余原样。
+-- | 内部：case 认领的目录根：目录型夹具（`.../app/Main.vuna` / `.../lib/Main.vuna`）给带尾 `/`
+-- 的 case 根，其余原样。
 caseRootsAbs : Case -> List String
 caseRootsAbs c = map rootOfPath (casePathsAbs c)
 
@@ -1305,15 +1306,78 @@ casePathsAbs c = c.caseInputs
 -- | 内部：`.../app/Main.vuna` → 包根目录（带尾 `/`）；其余原样。
 rootOfPath : String -> String
 rootOfPath path =
-  if endsWith "/app/Main.vuna" path then
+  if endsWith "/app/Main.vuna" path || endsWith "/lib/Main.vuna" path then
     "${Vuna.Toolkit.Cli.Args.parentOf (Vuna.Toolkit.Cli.Args.parentOf path)}/"
   else
     path
 
 -- | 内部：该路径被某个 case 的目录根覆盖。
-auditClaimed : List Case -> String -> Bool
-auditClaimed cases path =
+dirClaimed : List Case -> String -> Bool
+dirClaimed cases path =
   any (\c => any (\root => root == path || startsWith root path) (caseRootsAbs c)) cases
+
+-- | 内部：sidecar 的 `case.toml` 文本（`--audit` 的文本认领）。
+sidecarTextPairs : Member nFs FsOp r => String -> Eff r (List (String, String))
+sidecarTextPairs testRoot =
+  let
+    casesDir = "${testRoot}/cases"
+  in do
+    exists <- pathExistsDir casesDir
+    if not exists then
+      pure []
+    else
+      do
+        names <- fsReadDir casesDir
+        collectSidecarTexts casesDir names
+
+collectSidecarTexts : Member nFs FsOp r => String -> List String -> Eff r (List (String, String))
+collectSidecarTexts _ [] = pure []
+collectSidecarTexts casesDir (name :: rest) =
+  do
+    let file = "${casesDir}/${name}/case.toml"
+    exists <- pathExistsFile file
+    here <-
+      if exists then
+        do
+          text <- fsReadFile file
+          pure [(file, text)]
+      else
+        pure []
+    more <- collectSidecarTexts casesDir rest
+    pure (append here more)
+
+-- | 内部：文本里是否提到该夹具的完整路径或所在 corpus 族目录。
+anyText : List (String, String) -> String -> Bool
+anyText texts rel =
+  let
+    family = dropTrailingSlash (corpusDirPrefix rel)
+  in any (\pair => contains rel (secondOf pair) || contains family (secondOf pair)) texts
+
+-- | 内部：去掉结尾 `/`。
+dropTrailingSlash : String -> String
+dropTrailingSlash s = if endsWith "/" s then substring 0 (byteLength s - 1) s else s
+
+-- | 内部：corpus 路径取 `corpus/<族>/` 前缀（`test/corpus/...` 与 `packages/*/test/corpus/...` 同口径）。
+corpusDirPrefix : String -> String
+corpusDirPrefix rel = if contains "corpus/" rel then corpusFamilyPrefix rel else rel
+
+-- | 内部：`<前缀>corpus/<族>/`；缺族目录时原样返回。
+corpusFamilyPrefix : String -> String
+corpusFamilyPrefix rel =
+  case split "corpus/" rel of
+    before :: rest =>
+      case rest of
+        after :: _ =>
+          case split "/" after of
+            seg :: _ => "${before}corpus/${seg}/"
+            [] => rel
+        [] => rel
+    [] => rel
+
+-- | 内部：目录根（绝对路径）或 sidecar 文本（test 根相对）认领了该夹具。
+auditClaimed : List Case -> List (String, String) -> String -> String -> Bool
+auditClaimed cases texts testRoot path =
+  dirClaimed cases path || anyText texts (relativeTo testRoot path)
 
 -- | 内部：逐行打印 `orphan <rel>`。
 printOrphans : Member nConsole ConsoleOp r => List String -> Eff r Int
@@ -1335,8 +1399,9 @@ auditOrphans suite =
   do
     allFixtures <- collectVunaFiles "${suite.suiteTestRoot}/corpus"
     cases <- discoverCases suite
+    texts <- sidecarTextPairs suite.suiteTestRoot
     pure
-      (filter (\path => not (auditClaimed cases path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
+      (filter (\path => not (auditClaimed cases texts suite.suiteTestRoot path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
 
 -- | 内部：取前 `n` 个元素。
 takeFirst : Int -> List a -> List a
@@ -1384,7 +1449,7 @@ familyFixtures root family =
 
 -- | 内部：该夹具在精确审计下是孤儿（只有目录认领算数）。
 familyOrphan : List Case -> String -> Bool
-familyOrphan cases path = not (auditClaimed cases path)
+familyOrphan cases path = not (dirClaimed cases path)
 
 -- | 精确护栏：family 声明目录里没被任何 case 认领的夹具（绝对路径）。
 familyOrphans : Member nFs FsOp r => Suite -> Eff r (List String)
