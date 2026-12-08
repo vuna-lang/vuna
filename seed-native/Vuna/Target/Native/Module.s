@@ -7807,9 +7807,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_lookupKnown:
   mov rbp, rsp
   sub rsp, 96
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-96], 0
-  mov qword ptr [rbp-72], 0
-  mov qword ptr [rbp-16], 0
   mov rbx, rdi
   mov qword ptr [rbp-24], rsi
   .L370:
