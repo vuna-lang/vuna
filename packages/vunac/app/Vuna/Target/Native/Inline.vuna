@@ -31,19 +31,20 @@ import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Kinds as Kinds
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
+import Vuna.Ir.PassTable as PassTable
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.TailMark as Tail
 import Vunac.Base.CompilerObs as Obs
 
 -- | 单次内联允许的体节点数（只收直线小函数）。
 inlineSize : Int
-inlineSize = 16
+inlineSize = PassTable.defaultOptConfig.ocInlineSize
 
 -- | 单遍内联次数上限（防止代码膨胀）。按定义顺序取前 `inlineBudget` 个调用点；管线跑两遍。
 --   实测 400–1000 之间是平台（`check packages/vunac` 的退休指令数差 <0.15%），
 --   600 最低且 `.text` 比 800 小，见 performance-hotspots.md §2.4。
 inlineBudget : Int
-inlineBudget = 600
+inlineBudget = PassTable.defaultOptConfig.ocInlineBudget
 
 record Inl where
   inlUsed : Int
@@ -520,7 +521,7 @@ divisorSafe _ = False
 -- | 普通内联的上限（`inlineSize`）；纯标量体（全由变量 / 字面量 / 白名单标量叶子组成）
 --   放宽到 `scalarInlineSize`：这类体没有分配、调用与分支，展开只是多几条算术。
 scalarInlineSize : Int
-scalarInlineSize = 64
+scalarInlineSize = PassTable.defaultOptConfig.ocScalarInlineSize
 
 bodySmallEnough : Ir -> Bool
 bodySmallEnough inner =
@@ -691,10 +692,10 @@ memStr s (x :: rest) = if s == x then True else memStr s rest
 -- 这样 `even -> odd` / `narrow -> wide` 会把对方的体代进来，体里回到自己的调用
 -- 变成自递归 tail call，随后走 native 已有的自循环帧复用。非尾位置与自调用不动。
 export tailInlineSize : Int
-tailInlineSize = 128
+tailInlineSize = PassTable.defaultOptConfig.ocTailInlineSize
 
 tailInlineBudget : Int
-tailInlineBudget = 32
+tailInlineBudget = PassTable.defaultOptConfig.ocTailInlineBudget
 
 record TInl where
   tiUsed : Int

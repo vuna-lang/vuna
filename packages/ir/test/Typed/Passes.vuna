@@ -24,6 +24,10 @@ results =
     ("events-prefixed", allOf (\n => startsWith "vuna.pass." (passEventName n)) allPassNames),
     ("events-unique", unique (map passEventName allPassNames)),
     ("layers-known", allOf knownLayer allPassSpecs),
+    ("cache-sane", allOf cacheSane allPassSpecs),
+    ("levels-roundtrip", allOf levelRoundtrip [0, 1, 2, 3]),
+    ("level-reject", levelReject 4),
+    ("default-config-o2", sameConfig (optConfigOf Opt2) defaultOptConfig),
     ("find-roundtrip", allOf findRoundtrip allPassSpecs),
     ("find-miss", findMiss),
     ("native-order", map psNameOf nativePasses == expectedNativeOrder),
@@ -93,7 +97,7 @@ badVarDef : IrDef
 badVarDef = IrDef "f" 0 [] Nothing (IrVar (mkIrBinder 99 "x")) False False Nothing
 
 offSpec : PassSpec
-offSpec = PassSpec "test.off" "ir" "lower" False False False
+offSpec = PassSpec "test.off" "ir" "lower" PsTerm PcModule False False False
 
 checkOk : Result Int -> Bool
 checkOk r =
@@ -127,6 +131,52 @@ psNameOf spec = spec.psName
 
 knownLayer : PassSpec -> Bool
 knownLayer spec = spec.psLayer == "ir" || spec.psLayer == "native" || spec.psLayer == "wasm"
+
+-- | 作用域与缓存粒度必须一致：整程序 pass 只能随整程序缓存，其余可按模块缓存。
+cacheSane : PassSpec -> Bool
+cacheSane spec =
+  case spec.psScope of
+    PsProgram => isProgramCache spec.psCache
+    _ => isModuleCache spec.psCache
+
+isProgramCache : PassCache -> Bool
+isProgramCache PcProgram = True
+isProgramCache _ = False
+
+isModuleCache : PassCache -> Bool
+isModuleCache PcModule = True
+isModuleCache _ = False
+
+-- | `0..3` 经 `optLevelOfInt` / `optLevelToInt` 往返不变。
+levelRoundtrip : Int -> Bool
+levelRoundtrip n =
+  case optLevelOfInt n of
+    Just l => optLevelToInt l == n
+    Nothing => False
+
+levelReject : Int -> Bool
+levelReject n =
+  case optLevelOfInt n of
+    Nothing => True
+    Just _ => False
+
+-- | 配置全等（`OptConfig` 没有 `Eq` 实例，按字段比较）。
+sameConfig : OptConfig -> OptConfig -> Bool
+sameConfig a b =
+  optLevelToInt a.ocLevel
+    == optLevelToInt b.ocLevel
+    && a.ocInlineSize
+    == b.ocInlineSize
+    && a.ocScalarInlineSize
+    == b.ocScalarInlineSize
+    && a.ocInlineBudget
+    == b.ocInlineBudget
+    && a.ocTailInlineSize
+    == b.ocTailInlineSize
+    && a.ocTailInlineBudget
+    == b.ocTailInlineBudget
+    && a.ocSpecClonesPerDef
+    == b.ocSpecClonesPerDef && a.ocSpecClonesPerProgram == b.ocSpecClonesPerProgram
 
 allOf : {a : Type} -> (a -> Bool) -> List a -> Bool
 allOf pred [] = True
