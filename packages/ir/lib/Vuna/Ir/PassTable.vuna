@@ -1,10 +1,15 @@
--- | 优化链的 pass 表：名字、层、kind 与观测 span 的唯一真源。
+-- | 优化链的 pass 表：名字、层、kind、作用域、缓存粒度与观测 span 的唯一真源。
 module Vuna.Ir.PassTable where
 
 import Base
 -- pass 表是**纯数据**：顺序声明与实现分开，表可以被单测、`--only` 与观测词汇表共用。
 -- 各后端的驱动仍按自己的数据依赖串接步骤（例如 native 的段间查询），表只回答
--- 「有哪些步骤、叫什么、属于哪一层、是否要在前后校验 / dump」。
+-- 「有哪些步骤、叫什么、属于哪一层、作用域多大、能否按模块缓存、是否要在前后校验 / dump」。
+--
+-- `psScope` / `psCache` 是**声明**，不是执行器：驱动按它决定 pass 的排序位置与能否把
+-- 结果写进模块级缓存；真正缓存还要看输入指纹（见 cache.md「中间表示不建域」的边界）。
+-- `OptLevel` / `OptConfig` 是级别的唯一真源：级别只选择 pass 集合与预算，不改变任何
+-- 单个 pass 的语义。
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
@@ -13,12 +18,76 @@ import Vunac.Base.CompilerObs
 import Vuna.Ir.Model
 import Vuna.Ir.Validate
 
+-- | 一个 pass 的作用域（决定它能被缓存到哪一层）。
+export data PassScope(..) : Type where
+  -- | 只重写定义体内部（函数体 / 项级）。
+  PsTerm : PassScope
+  -- | 以单个定义为单位（读同模块其它定义也算定义级）。
+  PsDef : PassScope
+  -- | 跨定义组 / SCC（互递归尾内联、分组）。
+  PsGroup : PassScope
+  -- | 以模块 / 编译单元为单位。
+  PsUnit : PassScope
+  -- | 需要整程序（跨模块调用点、整程序 DCE、入口装配）。
+  PsProgram : PassScope
+
+-- | 结果能被缓存到哪一层。`PcModule` = 只依赖本模块与依赖接口，可按模块缓存；
+-- `PcProgram` = 依赖整程序，只能随整程序产物缓存。
+export data PassCache(..) : Type where
+  PcNone : PassCache
+  PcModule : PassCache
+  PcProgram : PassCache
+
+-- | 优化级别。级别只选 pass 集合与预算（`OptConfig`），不改变 pass 语义。
+export data OptLevel(..) : Type where
+  Opt0 : OptLevel
+  Opt1 : OptLevel
+  Opt2 : OptLevel
+  Opt3 : OptLevel
+
+export optLevelToInt : OptLevel -> Int
+optLevelToInt Opt0 = 0
+optLevelToInt Opt1 = 1
+optLevelToInt Opt2 = 2
+optLevelToInt Opt3 = 3
+
+export optLevelOfInt : Int -> Maybe OptLevel
+optLevelOfInt 0 = Just Opt0
+optLevelOfInt 1 = Just Opt1
+optLevelOfInt 2 = Just Opt2
+optLevelOfInt 3 = Just Opt3
+optLevelOfInt _ = Nothing
+
+-- | 预算与阈值的唯一真源（原先散落在 `Native.Inline` / `Native.Specialize`）。
+--   `ocLevel` 只用于展示 / 测试；预算字段由级别选择。
+export record OptConfig(..) where
+  ocLevel : OptLevel
+  ocInlineSize : Int
+  ocScalarInlineSize : Int
+  ocInlineBudget : Int
+  ocTailInlineSize : Int
+  ocTailInlineBudget : Int
+  ocSpecClonesPerDef : Int
+  ocSpecClonesPerProgram : Int
+
+-- | 默认级别（O2）沿用既有阈值；O0 / O1 / O3 先只改变集合与预算。
+export defaultOptConfig : OptConfig
+defaultOptConfig = OptConfig Opt2 16 64 600 128 32 8 64
+
+export optConfigOf : OptLevel -> OptConfig
+optConfigOf Opt0 = OptConfig Opt0 0 0 0 0 0 0 0
+optConfigOf Opt1 = OptConfig Opt1 16 64 200 128 32 8 64
+optConfigOf Opt2 = defaultOptConfig
+optConfigOf Opt3 = OptConfig Opt3 24 96 1000 192 48 12 96
+
 -- | 一个优化步骤的元数据。`psCheckBefore` / `psCheckAfter` / `psDump` 是给驱动的声明，
 -- 不把函数放进记录（不同层的返回类型不同，记录保持可比较、可测试的纯数据）。
 export record PassSpec(..) where
   psName : String
   psLayer : String
   psKind : String
+  psScope : PassScope
+  psCache : PassCache
   psCheckBefore : Bool
   psCheckAfter : Bool
   psDump : Bool
@@ -36,22 +105,22 @@ passSpan spec f = obsPure (passEventName spec.psName) f
 -- IR 链（`Ir.Cps.cpsDefsMachine`）
 -- ---------------------------------------------------------------
 export irCps : PassSpec
-irCps = PassSpec "ir.cps" "ir" "lower" True True True
+irCps = PassSpec "ir.cps" "ir" "lower" PsProgram PcProgram True True True
 
 export irMachineHandlers : PassSpec
-irMachineHandlers = PassSpec "ir.machine.handlers" "ir" "lower" False True True
+irMachineHandlers = PassSpec "ir.machine.handlers" "ir" "lower" PsProgram PcProgram False True True
 
 export irMachineMark : PassSpec
-irMachineMark = PassSpec "ir.machine.mark" "ir" "mark" False True True
+irMachineMark = PassSpec "ir.machine.mark" "ir" "mark" PsProgram PcProgram False True True
 
 export irMachineApply : PassSpec
-irMachineApply = PassSpec "ir.machine.apply" "ir" "lower" False True True
+irMachineApply = PassSpec "ir.machine.apply" "ir" "lower" PsProgram PcProgram False True True
 
 export irMachineSteps : PassSpec
-irMachineSteps = PassSpec "ir.machine.steps" "ir" "mark" False True True
+irMachineSteps = PassSpec "ir.machine.steps" "ir" "mark" PsProgram PcProgram False True True
 
 export irTailAnnotate : PassSpec
-irTailAnnotate = PassSpec "ir.tail.annotate" "ir" "mark" False True True
+irTailAnnotate = PassSpec "ir.tail.annotate" "ir" "mark" PsProgram PcProgram False True True
 
 export irPasses : List PassSpec
 irPasses = [irCps, irMachineHandlers, irMachineMark, irMachineApply, irMachineSteps, irTailAnnotate]
@@ -60,83 +129,86 @@ irPasses = [irCps, irMachineHandlers, irMachineMark, irMachineApply, irMachineSt
 -- native 链（`Target.Native.Module.build`）
 -- ---------------------------------------------------------------
 export nativeCps : PassSpec
-nativeCps = PassSpec "native.cps" "native" "lower" True True True
+nativeCps = PassSpec "native.cps" "native" "lower" PsProgram PcProgram True True True
 
 -- | 共享 IR 化简（`Ir.Simplify`）：known-ctor / β / 投影折叠。实现放在 IR 层，
 --   native 链在 CPS 之后先跑它；wasm 接入时复用同一入口。
 export nativeIrSimplify : PassSpec
-nativeIrSimplify = PassSpec "native.ir-simplify" "native" "fold" False True True
+nativeIrSimplify = PassSpec "native.ir-simplify" "native" "fold" PsTerm PcModule False True True
 
 -- | 化简的第二遍：内联把 `firstOf (Pair a b)` 这类调用展开成已知构造子的 case，
 --   早先那一遍看不到；放在 `native.simplify` 之后把新暴露的形状收掉。
 export nativeIrSimplifyAgain : PassSpec
-nativeIrSimplifyAgain = PassSpec "native.ir-simplify.again" "native" "fold" False True True
+nativeIrSimplifyAgain =
+  PassSpec "native.ir-simplify.again" "native" "fold" PsTerm PcModule False True True
 
 export nativeSpecialize : PassSpec
-nativeSpecialize = PassSpec "native.specialize" "native" "inline" False True True
+nativeSpecialize =
+  PassSpec "native.specialize" "native" "inline" PsProgram PcProgram False True True
 
 export nativeLsr : PassSpec
-nativeLsr = PassSpec "native.lsr" "native" "fold" False True True
+nativeLsr = PassSpec "native.lsr" "native" "fold" PsTerm PcModule False True True
 
 export nativeInline : PassSpec
-nativeInline = PassSpec "native.inline" "native" "inline" False True True
+nativeInline = PassSpec "native.inline" "native" "inline" PsProgram PcProgram False True True
 
 export nativeInlineAgain : PassSpec
-nativeInlineAgain = PassSpec "native.inline.again" "native" "inline" False True True
+nativeInlineAgain =
+  PassSpec "native.inline.again" "native" "inline" PsProgram PcProgram False True True
 
 export nativeLetFloat : PassSpec
-nativeLetFloat = PassSpec "native.let-float" "native" "fold" False True True
+nativeLetFloat = PassSpec "native.let-float" "native" "fold" PsTerm PcModule False True True
 
 export nativeCse : PassSpec
-nativeCse = PassSpec "native.cse" "native" "fold" False True True
+nativeCse = PassSpec "native.cse" "native" "fold" PsTerm PcModule False True True
 
 export nativeInlineTail : PassSpec
-nativeInlineTail = PassSpec "native.inline.tail" "native" "inline" False True True
+nativeInlineTail = PassSpec "native.inline.tail" "native" "inline" PsGroup PcModule False True True
 
 export nativeSimplify : PassSpec
-nativeSimplify = PassSpec "native.simplify" "native" "fold" False True True
+nativeSimplify = PassSpec "native.simplify" "native" "fold" PsTerm PcModule False True True
 
 export nativeMergeTailIf : PassSpec
-nativeMergeTailIf = PassSpec "native.merge-tail-if" "native" "fold" False True True
+nativeMergeTailIf = PassSpec "native.merge-tail-if" "native" "fold" PsTerm PcModule False True True
 
 export nativeAlias : PassSpec
-nativeAlias = PassSpec "native.alias" "native" "fold" False True True
+nativeAlias = PassSpec "native.alias" "native" "fold" PsDef PcModule False True True
 
 export nativeFoldNatSums : PassSpec
-nativeFoldNatSums = PassSpec "native.fold-nat-sums" "native" "fold" False True True
+nativeFoldNatSums = PassSpec "native.fold-nat-sums" "native" "fold" PsDef PcModule False True True
 
 export nativeFoldAffine : PassSpec
-nativeFoldAffine = PassSpec "native.fold-affine" "native" "fold" False True True
+nativeFoldAffine = PassSpec "native.fold-affine" "native" "fold" PsDef PcModule False True True
 
 export nativePrune : PassSpec
-nativePrune = PassSpec "native.prune" "native" "prune" False True True
+nativePrune = PassSpec "native.prune" "native" "prune" PsProgram PcProgram False True True
 
 export nativeAliasAgain : PassSpec
-nativeAliasAgain = PassSpec "native.alias.again" "native" "fold" False True True
+nativeAliasAgain = PassSpec "native.alias.again" "native" "fold" PsDef PcModule False True True
 
 export nativeFloatLets : PassSpec
-nativeFloatLets = PassSpec "native.float-lets" "native" "fold" False True True
+nativeFloatLets = PassSpec "native.float-lets" "native" "fold" PsTerm PcModule False True True
 
 -- | 可达性收尾（`allocatingDefNames` / `defsUseThread`）：也是整程序遍历，但不在变换链里。
 export nativeReach : PassSpec
-nativeReach = PassSpec "native.reach" "native" "prune" False False True
+nativeReach = PassSpec "native.reach" "native" "prune" PsProgram PcProgram False False True
 
 -- | 形参区间不动点（整程序多轮），链尾但只能靠 span 归因。
 export nativeParams : PassSpec
-nativeParams = PassSpec "native.params" "native" "fold" False False True
+nativeParams = PassSpec "native.params" "native" "fold" PsProgram PcProgram False False True
 
 -- | pass 之间的作用域校验（`Passes.checkHeadBefore` + `checkAfterAll`）：默认只校验链首
 -- 输入与首末两步的输出；`VUNA_STAGE_CHECK=all` 打开全量。
 export nativeValidate : PassSpec
-nativeValidate = PassSpec "native.validate" "native" "mark" False False True
+nativeValidate = PassSpec "native.validate" "native" "mark" PsProgram PcProgram False False True
 
 -- | 代码发射（`genDefs` → `NativeFunc` 列表）。
 export nativeEmit : PassSpec
-nativeEmit = PassSpec "native.emit" "native" "lower" False False True
+nativeEmit = PassSpec "native.emit" "native" "lower" PsProgram PcProgram False False True
 
 -- | 入口装配（`initNeeds` / `cafOrderOf` / 运行时函数裁剪）。
 export nativeInit : PassSpec
-nativeInit = PassSpec "native.init" "native" "prune" False False True
+nativeInit = PassSpec "native.init" "native" "prune" PsProgram PcProgram False False True
 
 export nativePasses : List PassSpec
 nativePasses =
@@ -170,19 +242,19 @@ nativePasses =
 -- wasm 链（`Target.Wasm.Module.build`；顺序声明随后端接线一起用）
 -- ---------------------------------------------------------------
 export wasmCps : PassSpec
-wasmCps = PassSpec "wasm.cps" "wasm" "lower" False True True
+wasmCps = PassSpec "wasm.cps" "wasm" "lower" PsProgram PcProgram False True True
 
 export wasmHostRewrite : PassSpec
-wasmHostRewrite = PassSpec "wasm.host-rewrite" "wasm" "lower" True True True
+wasmHostRewrite = PassSpec "wasm.host-rewrite" "wasm" "lower" PsDef PcModule True True True
 
 export wasmPrune : PassSpec
-wasmPrune = PassSpec "wasm.prune" "wasm" "prune" False True True
+wasmPrune = PassSpec "wasm.prune" "wasm" "prune" PsProgram PcProgram False True True
 
 export wasmAnf : PassSpec
-wasmAnf = PassSpec "wasm.anf" "wasm" "lower" False True True
+wasmAnf = PassSpec "wasm.anf" "wasm" "lower" PsDef PcModule False True True
 
 export wasmTailAnnotate : PassSpec
-wasmTailAnnotate = PassSpec "wasm.tail.annotate" "wasm" "mark" False True True
+wasmTailAnnotate = PassSpec "wasm.tail.annotate" "wasm" "mark" PsProgram PcProgram False True True
 
 export wasmPasses : List PassSpec
 wasmPasses = [wasmHostRewrite, wasmPrune, wasmCps, wasmAnf, wasmTailAnnotate]
