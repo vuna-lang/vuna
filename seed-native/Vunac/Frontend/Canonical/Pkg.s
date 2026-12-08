@@ -234,45 +234,48 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
-  mov rax, [rbp-16]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Encoding_x46_encStr_2]
   mov qword ptr [rbp-56], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx+8]
-  mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair_2]
   mov qword ptr [rbp-72], rax
-  mov rax, [rbp-16]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair_2]
   mov qword ptr [rbp-80], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx+16]
-  mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair_2]
   mov qword ptr [rbp-96], rax
-  mov rax, [rbp-16]
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encStrPair_2]
   mov qword ptr [rbp-104], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov rax, [rdx+24]
-  mov qword ptr [rbp-112], rax
-  mov rax, [rbp-24]
   mov qword ptr [rbp-120], rax
-  mov rdi, [rbp-96]
-  mov rsi, [rbp-112]
-  mov rdx, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList
+  mov rax, [rbp-24]
   mov qword ptr [rbp-128], rax
-  mov rdi, [rbp-72]
-  mov rsi, [rbp-88]
+  mov rdi, [rbp-104]
+  mov rsi, [rbp-120]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_Encoding_x46_encList
   mov qword ptr [rbp-136], rax
-  mov rdi, [rbp-64]
-  mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
+  mov rdi, [rbp-80]
+  mov rsi, [rbp-96]
+  mov rdx, rax
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList
   mov qword ptr [rbp-144], rax
+  mov rdi, [rbp-56]
+  mov rsi, [rbp-72]
+  mov rdx, rax
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList
+  mov qword ptr [rbp-152], rax
   mov rdi, [rbp-48]
   mov rsi, rax
   call vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-160], rax
   mov rdi, [rbp-32]
   mov rsi, rax
   mov rsp, rbp

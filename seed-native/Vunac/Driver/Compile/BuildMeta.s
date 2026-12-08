@@ -143,24 +143,22 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootSources_lam3:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rsi
   mov qword ptr [rbp-24], rdx
-  mov rax, [rip + rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_String]
-  mov qword ptr [rbp-32], rax
   mov rax, rsi
+  mov qword ptr [rbp-32], rax
+  mov rdi, rax
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-40], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-  mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-32]
-  mov rsi, [rbp-48]
-  mov rdx, rax
-  call vuna_Core_x46__x60__x61_
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-40]
+  mov rsi, rax
+  call vuna_Core_x46__x60__x61__x36_s9183
   mov rsp, rbp
   pop rbp
   ret
@@ -1677,26 +1675,24 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_dependencyHashes_lam72:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rsi
   mov qword ptr [rbp-24], rdx
-  mov rax, [rip + rt_caf_Ord_a2c7c5ae522c2e5b_Core_x36_46_x36_String]
-  mov qword ptr [rbp-32], rax
   mov rax, rsi
+  mov qword ptr [rbp-32], rax
+  mov rdi, rax
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-40], rax
-  mov rdi, rax
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-  mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
-  mov qword ptr [rbp-56], rax
+  mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
-  mov qword ptr [rbp-64], rax
-  mov rdi, [rbp-32]
-  mov rsi, [rbp-48]
-  mov rdx, rax
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-40]
+  mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61_
+  jmp vuna_Core_x46__x60__x61__x36_s9183
   mov rsp, rbp
   pop rbp
   ret

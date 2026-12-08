@@ -28,12 +28,18 @@
   .quad 4
   .ascii "fuel"
 .Llit_9:
+  .quad 16
+  .ascii "IC_FuelExhausted"
+.Llit_10:
   .quad 67
   .ascii " ran out of fuel (compiler invariant: the phase must make progress)"
-.Llit_10:
+.Llit_11:
   .quad 9
   .ascii "invariant"
-.Llit_11:
+.Llit_12:
+  .quad 20
+  .ascii "IC_InvariantViolated"
+.Llit_13:
   .quad 29
   .ascii "internal invariant violated: "
 .section .text
@@ -3433,7 +3439,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_markInternal:
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel:
   push rbp
   mov rbp, rsp
-  sub rsp, 176
+  sub rsp, 128
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L71:
@@ -3453,69 +3459,35 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel:
   mov rdx, rax
   mov qword ptr [rdx], 13
   mov qword ptr [rbp-72], rdx
-  mov rax, [rip + rt_caf_Show_3e145ddacaf73fcb_Vunac_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode]
-  mov qword ptr [rbp-80], rax
-  mov rdx, rax
-  mov rax, [rdx]
-  mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 0
-  jne .L72
-  mov rdx, [rbp-80]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-104], rax
-  lea rax, [rip + rt_zero_ctor]
-  mov qword ptr [rbp-112], rax
-  mov rax, [rbp-104]
-  mov rax, [rax+8]
-  cmp rax, 1
-  jne .L74
-  mov rsi, [rbp-112]
-  mov rdi, [rbp-104]
-  mov r11, [rdi]
-  call r11
-  jmp .L75
-  .L74:
-  sub rsp, 8
-  mov rax, [rbp-112]
-  push rax
-  mov rdx, rsp
-  mov rsi, 1
-  mov rdi, [rbp-104]
-  call rt_apply
-  add rsp, 16
-  .L75:
-  jmp .L73
-  .L72:
-  call rt_trap_impossible
-  .L73:
-  mov qword ptr [rbp-120], rax
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-128], rax
   lea rax, [rip + .Llit_9]
-  mov qword ptr [rbp-136], rax
-  mov rdi, [rbp-128]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-88], rax
+  lea rax, [rip + .Llit_10]
+  mov qword ptr [rbp-96], rax
+  mov rdi, [rbp-88]
   mov rsi, rax
   call rt_str_concat
-  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-104], rax
   mov rdi, [rbp-40]
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
-  mov rcx, [rbp-120]
+  mov rcx, [rbp-80]
   mov r8, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-112], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_markInternal
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-160]
-  mov rdx, [rbp-168]
+  mov rax, [rbp-120]
+  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3525,11 +3497,11 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_icFuel:
 vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal:
   push rbp
   mov rbp, rsp
-  sub rsp, 176
+  sub rsp, 128
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L76:
-  lea rax, [rip + .Llit_10]
+  .L72:
+  lea rax, [rip + .Llit_11]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
@@ -3545,72 +3517,35 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal:
   mov rdx, rax
   mov qword ptr [rdx], 13
   mov qword ptr [rbp-72], rdx
-  mov rax, [rip + rt_caf_Show_3e145ddacaf73fcb_Vunac_x36_46_x36_Base_x36_46_x36_ErrorCatalog_x36_46_x36_Internal_x36_46_x36_IcCode]
+  lea rax, [rip + .Llit_12]
   mov qword ptr [rbp-80], rax
-  mov rdx, rax
-  mov rax, [rdx]
+  lea rax, [rip + .Llit_13]
   mov qword ptr [rbp-88], rax
-  cmp qword ptr [rbp-88], 0
-  jne .L77
-  mov rdx, [rbp-80]
-  mov rax, [rdx+8]
-  mov qword ptr [rbp-104], rax
-  call rt_alloc16
-  mov qword ptr [rbp-112], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov qword ptr [rbp-120], rdx
-  mov rax, [rbp-104]
-  mov rax, [rax+8]
-  cmp rax, 1
-  jne .L79
-  mov rsi, [rbp-120]
-  mov rdi, [rbp-104]
-  mov r11, [rdi]
-  call r11
-  jmp .L80
-  .L79:
-  sub rsp, 8
-  mov rax, [rbp-120]
-  push rax
-  mov rdx, rsp
-  mov rsi, 1
-  mov rdi, [rbp-104]
-  call rt_apply
-  add rsp, 16
-  .L80:
-  jmp .L78
-  .L77:
-  call rt_trap_impossible
-  .L78:
-  mov qword ptr [rbp-128], rax
-  lea rax, [rip + .Llit_11]
-  mov qword ptr [rbp-136], rax
   mov rax, [rbp-16]
-  mov qword ptr [rbp-144], rax
-  mov rdi, [rbp-136]
+  mov qword ptr [rbp-96], rax
+  mov rdi, [rbp-88]
   mov rsi, rax
   call rt_str_concat
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-104], rax
   mov rdi, [rbp-40]
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
-  mov rcx, [rbp-128]
+  mov rcx, [rbp-80]
   mov r8, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagNoLoc
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-112], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
   call vuna_Vunac_x46_Base_x46_Diagnostic_x46_markInternal
-  mov qword ptr [rbp-168], rax
+  mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-168]
-  mov rdx, [rbp-176]
+  mov rax, [rbp-120]
+  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3624,14 +3559,14 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L81:
+  .L73:
   mov rax, [rbp-24]
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
   cmp qword ptr [rbp-40], 0
-  jne .L82
+  jne .L74
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
@@ -3644,11 +3579,11 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag:
   mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L83
-  .L82:
+  jmp .L75
+  .L74:
   cmp qword ptr [rbp-40], 1
-  jne .L84
-  .L82x:
+  jne .L76
+  .L74x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
@@ -3659,13 +3594,13 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag:
   mov rax, [rbp-80]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L86
+  jne .L78
   mov rsi, [rbp-88]
   mov rdi, [rbp-80]
   mov r11, [rdi]
   call r11
-  jmp .L87
-  .L86:
+  jmp .L79
+  .L78:
   sub rsp, 8
   mov rax, [rbp-88]
   push rax
@@ -3674,7 +3609,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag:
   mov rdi, [rbp-80]
   call rt_apply
   add rsp, 16
-  .L87:
+  .L79:
   mov qword ptr [rbp-96], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -3685,11 +3620,11 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_onErrDiag:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L85
-  .L84:
+  jmp .L77
+  .L76:
   call rt_trap_impossible
-  .L85:
-  .L83:
+  .L77:
+  .L75:
   mov rsp, rbp
   pop rbp
   ret
@@ -3705,7 +3640,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_primaryLabelOf:
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-16], rdi
-  .L88:
+  .L80:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-24], rax
@@ -3713,7 +3648,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_primaryLabelOf:
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   cmp qword ptr [rbp-32], 1
-  jne .L89
+  jne .L81
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
@@ -3736,7 +3671,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_primaryLabelOf:
   mov rax, [rdx]
   mov qword ptr [rbp-104], rax
   cmp qword ptr [rbp-104], 0
-  jne .L91
+  jne .L83
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-112], rax
@@ -3751,24 +3686,24 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_primaryLabelOf:
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
-  jmp .L92
-  .L91:
+  jmp .L84
+  .L83:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rax
-  jmp .L88
-  .L92:
-  jmp .L90
-  .L89:
+  jmp .L80
+  .L84:
+  jmp .L82
+  .L81:
   cmp qword ptr [rbp-32], 0
-  jne .L93
-  .L89x:
+  jne .L85
+  .L81x:
   lea rax, [rip + rt_zero_ctor]
-  jmp .L94
-  .L93:
+  jmp .L86
+  .L85:
   call rt_trap_impossible
-  .L94:
-  .L90:
+  .L86:
+  .L82:
   mov rsp, rbp
   pop rbp
   ret
@@ -3779,7 +3714,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf:
   sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L95:
+  .L87:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
   mov rdx, rax
@@ -3792,7 +3727,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf:
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
   cmp qword ptr [rbp-56], 1
-  jne .L96
+  jne .L88
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
@@ -3811,7 +3746,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf:
   mov rax, [rdx]
   mov qword ptr [rbp-120], rax
   cmp qword ptr [rbp-120], 1
-  jne .L98
+  jne .L90
   mov rdx, [rbp-112]
   mov rax, [rdx+8]
   mov qword ptr [rbp-136], rax
@@ -3831,21 +3766,21 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_diagFileOf:
   mov rdx, [rbp-136]
   mov rax, [rdx+48]
   mov rax, [rbp-144]
-  jmp .L99
-  .L98:
+  jmp .L91
+  .L90:
   lea rax, [rip + .Llit_0]
-  .L99:
-  jmp .L97
-  .L96:
+  .L91:
+  jmp .L89
+  .L88:
   cmp qword ptr [rbp-56], 0
-  jne .L100
-  .L96x:
+  jne .L92
+  .L88x:
   lea rax, [rip + .Llit_0]
-  jmp .L101
-  .L100:
+  jmp .L93
+  .L92:
   call rt_trap_impossible
-  .L101:
-  .L97:
+  .L93:
+  .L89:
   mov rsp, rbp
   pop rbp
   ret

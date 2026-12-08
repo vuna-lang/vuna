@@ -887,10 +887,9 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefs:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .L77:
-  mov rdi, [rip + rt_caf_Hashable_6a959e8f52297980_Core_x36_46_x36_String]
-  mov rsi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
-  mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList
+  mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
+  mov rsi, [rbp-16]
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
