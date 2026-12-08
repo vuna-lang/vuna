@@ -21,6 +21,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Model
+import Vuna.Ir.PassTable as PassTable
 import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 
@@ -458,10 +459,10 @@ bumpPerDef n (p :: rest) =
   if firstOf p == n then (n, secondOf p + 1) :: rest else p :: bumpPerDef n rest
 
 cloneBudget : Int
-cloneBudget = 64
+cloneBudget = PassTable.defaultOptConfig.ocSpecClonesPerProgram
 
 perDefBudget : Int
-perDefBudget = 8
+perDefBudget = PassTable.defaultOptConfig.ocSpecClonesPerDef
 
 -- | 在实参里找第一个「函数类型形参 + 闭合函数实参 + 体里当 head 应用」的位置。
 firstSpecializable : List IrDef -> List IrBinder -> Ir -> List Ir -> Maybe (Int, Int, Ir)
