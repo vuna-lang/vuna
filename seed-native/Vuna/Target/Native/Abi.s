@@ -574,7 +574,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeHugeFreeLabel:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeGcMinDefaultBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeGcMinDefaultBytes:
-  mov rax, 1048576
+  mov rax, 4194304
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMemLimitLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMemLimitLabel:
