@@ -55,6 +55,7 @@ Vuna/Ir/Validate.ml
 Vuna/Target/Native/Abi.ml
 Vuna/Target/Native/Affine.ml
 Vuna/Target/Native/Audit.ml
+Vuna/Target/Native/Devirt.ml
 Vuna/Target/Native/DirectEffect.ml
 Vuna/Target/Native/Dirty.ml
 Vuna/Target/Native/Gc.ml
