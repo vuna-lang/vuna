@@ -15,6 +15,13 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 - [ ] 提交聚焦：一个提交只做一件事（PR 本身是完整交付单元，通常多于一个提交）
 - [ ] PR 边界完整：实现 + 测试 + 文档（+ seed 轮换）在本 PR 内自洽，不是要后续 PR 补齐的碎片
 
+## 文档
+
+- [ ] 受影响的 `docs/reference/**` 已按 [`docs/OWNERS.md`](../docs/OWNERS.md) 的触发表复核
+- [ ] 没有新增第二份真源：同一事实只有一处完整说明，其他位置只留链接
+- [ ] 新增 / 删除页面已登记到域 `index.md`、`docs/reference/README.md` 与 README/AGENTS 导航
+- [ ] 未把设计过程、迁移阶段或未来计划写进 `reference/`
+
 ## 验证（跑过 / 没跑）
 
 - [ ] `nix develop .#check -c vuna-dev checks run --group pr`（CI 自动；必需检查 `pr / run`）

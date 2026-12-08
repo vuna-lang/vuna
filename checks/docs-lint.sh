@@ -1,0 +1,174 @@
+#!/bin/sh
+# checks.docs-lint：文档结构守卫（链接 / 仓库路径 / 导航 / 数字章节引用）。
+#
+# 文档漂移的典型形态不是「写错一个字」，而是：链接指向已移动的页面、反引号里的
+# 仓库路径已不存在、新页没进导航、正文用「§8.5」「第 39 段」引用另一个页面却没有
+# 锚点。这四类都能在纯文本层判掉，所以放在 fast 门禁里。
+#
+# 允许的例外只写在 `checks/data/docs-lint.allow`（一行一条，`kind<TAB>value`）：
+#   link  <源文件> -> <目标>   已知的生成物 / 站外占位链接
+#   path  <路径>               生成物路径或示意路径
+#   nav   <文件>               暂不登记的页面
+# 例外项一旦不再命中会报「stale allowlist」，防止清理后忘记删。
+set -eu
+export LC_ALL=C
+
+OUT=${1:-}
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ ! -d "$root/docs" ]; then root=$(pwd); fi
+cd "$root"
+
+allow=checks/data/docs-lint.allow
+[ -f "$allow" ] || : >"$allow"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+: >"$tmp/fail"
+: >"$tmp/used"
+
+allow_has() {
+  kind=$1
+  value=$2
+  awk -F '\t' -v k="$kind" -v v="$value" '$1 == k && $2 == v { found = 1 } END { exit !found }' "$allow"
+}
+
+mark_used() {
+  printf '%s\t%s\n' "$1" "$2" >>"$tmp/used"
+}
+
+report() {
+  printf '%s\n' "$1" >&2
+  printf '%s\n' "$1" >>"$tmp/fail"
+}
+
+# ---- 1. 相对链接必须解析 ----
+find docs -name '*.md' -not -path 'docs/.generated/*' | sort >"$tmp/files"
+while IFS= read -r f; do
+  dir=$(dirname "$f")
+  # Markdown 行内链接；忽略图片与站外链接。
+  grep -oE '\]\([^)]+\)' "$f" 2>/dev/null | sed 's/^](//; s/)$//' | while IFS= read -r target; do
+    case "$target" in
+      http://* | https://* | mailto:* | '#'*) continue ;;
+    esac
+    path=${target%%#*}
+    [ -n "$path" ] || continue
+    path=${path#<}
+    path=${path%>}
+    resolved=$(cd "$dir" && realpath -m -- "$path" 2>/dev/null || true)
+    if [ -z "$resolved" ] || [ ! -e "$resolved" ]; then
+      key="$f -> $target"
+      if allow_has link "$key"; then mark_used link "$key"; else report "docs-lint: broken link: $f -> $target"; fi
+    fi
+  done
+done <"$tmp/files"
+
+# ---- 2. 反引号里的仓库路径必须存在 ----
+# 只查仓库内的一级目录；跳过通配、占位和生成物路径。
+grep -rhoE '`[^` ]*(packages|docs|checks|nix|scripts|test|bench|examples|wasm-host|vscode|seed-ocaml|seed-native)/[^` ]*`' \
+  docs README.md AGENTS.md CONTRIBUTING.md .agents 2>/dev/null |
+  sed 's/^`//; s/`$//' | sort -u >"$tmp/paths"
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  case "$p" in
+    *'<'* | *'>'* | *'*'* | *'{'* | *'}'* | *'...'* | *'–'*) continue ;;
+    docs/api.html | docs/.generated/* | */.output/* | */.vuna/*) continue ;;
+  esac
+  # 只查仓库根下的真实路径；包内相对路径（corpus/…、compiler/test/…）是示意，不是
+  # 从仓库根可解析的引用。
+  case "$p" in
+    packages/* | docs/* | checks/* | nix/* | scripts/* | test/* | bench/* | examples/* | wasm-host/* | vscode/* | seed-ocaml/* | seed-native/*) ;;
+    *) continue ;;
+  esac
+  case "$p" in
+    *.* | packages/* | docs/* | checks/* | nix/* | scripts/*) ;;
+    *) continue ;;
+  esac
+  p=${p%/}
+  p=${p%%#*}
+  p=${p%%:*}
+  found=0
+  for cand in "$p" "$p.vuna" "$p.toml" "$p.sh" "$p.md" "$p.json"; do
+    if [ -e "$cand" ]; then found=1; break; fi
+  done
+  if [ "$found" -eq 0 ]; then
+    if allow_has path "$p"; then mark_used path "$p"; else report "docs-lint: missing path: $p"; fi
+  fi
+done <"$tmp/paths"
+
+# ---- 3. 章节编号 ----
+# `第 N 段` 是旧的全仓测试编号，页面重排后必然失效；跨页引用改用锚点。
+# `§N` 只用于同页内小节，不在这里拦（正文里合法的引用太多）。
+nums=$(grep -rnE '第 [0-9]+ 段' docs/reference 2>/dev/null || true)
+if [ -n "$nums" ]; then
+  printf '%s\n' "$nums" | while IFS= read -r line; do
+    file=${line%%:*}
+    key=$file
+    if allow_has numeric "$key"; then mark_used numeric "$key"; else report "docs-lint: numeric section reference: $line"; fi
+  done
+fi
+
+# 顶层 `## N.` 必须连续；删节后忘记重排会在这里暴露。
+while IFS= read -r f; do
+  bad=$(awk '
+    /^## [0-9]+\./ {
+      n = $2
+      sub(/\..*/, "", n)
+      n += 0
+      if (seen && n != prev + 1) printf "%s: ## %s. after ## %s.\n", FILENAME, n, prev
+      prev = n
+      seen = 1
+    }
+  ' "$f")
+  if [ -n "$bad" ]; then
+    report "docs-lint: non-consecutive section numbers: $bad"
+  fi
+done <"$tmp/files"
+
+# ---- 4. 导航：域索引与页面必须可达 ----
+idx=docs/reference/README.md
+if [ ! -f "$idx" ]; then
+  report "docs-lint: missing $idx"
+else
+  grep -q 'docs/reference/README.md' README.md || report "docs-lint: README.md 未链接 $idx"
+  grep -q 'docs/reference/README.md' AGENTS.md || report "docs-lint: AGENTS.md 未链接 $idx"
+  while IFS= read -r d; do
+    name=$(basename "$d")
+    [ "$name" = "reference" ] && continue
+    di="$d/index.md"
+    if [ ! -f "$di" ]; then
+      report "docs-lint: missing domain index: $di"
+      continue
+    fi
+    grep -q "$name/index.md" "$idx" || report "docs-lint: $idx 未链接 $di"
+    while IFS= read -r f; do
+      [ "$f" = "$di" ] && continue
+      base=$(basename "$f")
+      if ! grep -q "$base" "$di"; then
+        key=$f
+        if allow_has nav "$key"; then mark_used nav "$key"; else report "docs-lint: $f 未登记到 $di"; fi
+      fi
+    done <<EOF
+$(find "$d" -maxdepth 1 -name '*.md' | sort)
+EOF
+  done <<EOF
+$(find docs/reference -mindepth 1 -maxdepth 1 -type d | sort)
+EOF
+fi
+
+# ---- 5. allowlist 不得有失效条目 ----
+if [ -s "$allow" ]; then
+  while IFS= read -r line; do
+    case "$line" in '' | '#'*) continue ;; esac
+    kind=$(printf '%s' "$line" | cut -f1)
+    value=$(printf '%s' "$line" | cut -f2-)
+    if ! grep -qxF "$kind	$value" "$tmp/used"; then
+      report "docs-lint: stale allowlist entry: $kind	$value"
+    fi
+  done <"$allow"
+fi
+
+if [ -s "$tmp/fail" ]; then
+  echo "docs-lint: $(wc -l <"$tmp/fail" | tr -d ' ') problem(s)" >&2
+  exit 1
+fi
+echo "docs-lint: ok"
