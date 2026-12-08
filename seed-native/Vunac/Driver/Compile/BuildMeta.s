@@ -158,7 +158,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_rootSources_lam3:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Core_x46__x60__x61__x36_s9199
+  call vuna_Core_x46__x60__x61__x36_s9225
   mov rsp, rbp
   pop rbp
   ret
@@ -1692,7 +1692,7 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_BuildMeta_x46_dependencyHashes_lam72:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9199
+  jmp vuna_Core_x46__x60__x61__x36_s9225
   mov rsp, rbp
   pop rbp
   ret
