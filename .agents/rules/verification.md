@@ -86,7 +86,7 @@ nix run .#vuna-dev -- checks plan --list    # 查看登记与分组
 - `deep` / `suite` / `browser` 标签仍可手动强制整组；`backends` / `native` 只在定时 /
   手动（以及本地 `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`）跑。
 - 清单、分组与选择规则见
-  [`docs/reference/testing-checks.md`](../../docs/reference/testing-checks.md) 与
-  [`docs/reference/github-workflow.md`](../../docs/reference/github-workflow.md)。
+  [`docs/reference/tooling/testing-gates.md`](../../docs/reference/tooling/testing-gates.md) 与
+  [`docs/reference/process/github.md`](../../docs/reference/process/github.md)。
 - push 到 `main` 跑 `pr`；完整门禁在 PR 与 nightly。
 - 性能问题不要用 CI 全量做定位——按技能 `perf-debug` 的增长率规程走。

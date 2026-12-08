@@ -1,9 +1,9 @@
-# Issue / PR / 门禁协作
+# GitHub 参考：issue、标签、门禁与合并队列
 
-本页是仓库的 GitHub 工作流说明：issue 状态机、标签含义、PR 与 issue 的联动、
-按 `type + area` 选择的 PR 门禁、合并队列与冲突归属，以及 main 红灯的认领流程。分支与提交整理见
-[CONTRIBUTING.md](../../CONTRIBUTING.md) 与技能 `vuna-pr`；门禁语义见
-[testing-checks.md](testing-checks.md)。
+本页是仓库的 GitHub **参考**：issue 状态机、标签含义、按 `type + area` 选择的 PR 门禁、
+合并队列机制、Actions 事件策略与故障排查。**怎么做**（分支、提交整理、开 PR、合并、seed
+轮换、phase、break-glass）只在 [workflow.md](workflow.md)；门禁语义见
+[`../tooling/testing-gates.md`](../tooling/testing-gates.md)。
 
 ## 状态机
 
@@ -158,34 +158,18 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 
 文档和注释引用 issue 统一写 `gh#N`；issue 正文的 `Legacy-Debt: Dxx` 只用于迁移追溯。
 
-标签定义在 [`.github/labels.yml`](../../.github/labels.yml)，由
+标签定义在 [`.github/labels.yml`](../../../.github/labels.yml)，由
 `scripts/github/github-labels.sh` 同步；旧标签用 `--migrate` 迁移。issue status、issue type 与
 Priority 字段不在标签表里。
 
-## PR 与 issue 联动
-
-issue 可选：PR-only 改动加 `no-issue` 标签即可；需要关联时在描述里写 `Closes #N` 或
-`Refs #N`（`gates / run` 检查）。文档里的 issue 引用写 `gh#N`，不写裸 `#N`。
-
-开 PR 用 `scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]`：它校验副
-worktree / 线性历史 / WIP，push 后建 PR 并 arm auto-merge，默认守候到合并或需要人工
-处理的状态；`--no-wait` 只开到 PR。单独守候已有 PR 用 `scripts/github/pr.sh wait [<pr|branch>]`。
-
-`pr-triage` 在 PR 打开/更新时自动：
-
-- 从标题的 Conventional Commits 前缀同步 `type:*`（标题缺失时用关联 issue 的 issue type）；
-- 从改动路径派生 `pkg:*` / `area:*`；关联 issue 的 `pkg` / `area` 不复制到 PR——
-  issue 的 area 是问题面，PR 的门禁只按本次改动面选，需要扩大范围时手动给 PR 加 `area:*`；
-- 从关联 issue 继承 milestone；
-- 按 PR 的 draft / ready 状态推进关联 issue 的原生 status（`Refs #N` 与 `Closes #N` 都覆盖）；
-  PR 关闭但未合并时回到 Todo。
-
-PR 标题与分支名仍按 `<type>/<slug>`、`<type>(scope): 中文描述` 的约定；
-`pr-triage` 只负责把约定同步成标签。
+`pr-triage` 在 PR 打开/更新时自动从标题前缀同步 `type:*`、从改动路径派生 `pkg:*` /
+`area:*`、从关联 issue 继承 milestone，并按 draft / ready 推进关联 issue 的原生 status。
+关联 issue 的 `pkg` / `area` 不复制到 PR：issue 的 area 是问题面，PR 的门禁只按本次改动面选。
+开 PR 与 issue 联动的步骤见 [workflow.md](workflow.md) §4。
 
 ## 门禁：type + area 计划器
 
-固定分组仍在 [checks/groups.nix](../../checks/groups.nix)：
+固定分组仍在 [checks/groups.nix](../../../checks/groups.nix)：
 
 | group | 内容 | 何时跑 |
 | --- | --- | --- |
@@ -293,7 +277,7 @@ job 失败都会让它失败，不会因为 job 跳过而卡在 Expected。计�
 （[community#209348](https://github.com/orgs/community/discussions/209348)，2026-09 起）后，
 已 arm 的 PR 在 required checks 变绿时不再自动进入规则集合并队列，会停在 `CLEAN`；
 `autoMergeRequest.mergeMethod` 恒为 `SQUASH`，显式设 `REBASE` 也会被改回，不是原因。
-[merge-queue-sweep.yml](../../.github/workflows/merge-queue-sweep.yml) 在 `ci` / `gates`
+[merge-queue-sweep.yml](../../../.github/workflows/merge-queue-sweep.yml) 在 `ci` / `gates`
 完成时**扫描全部 open PR**，把「已 arm、无 hold、`CLEAN`、不在队列」的 PR 补 enqueue；
 `automerge.yml` 只负责 arm / disarm。`schedule` 仍保留，但 GitHub 会大幅延后（实测
 5–22 小时一次），不能当作主路径依赖。
@@ -303,10 +287,10 @@ sweep 会重跑该 head 上最新的 cancelled `gates` / `ci` run；重跑完成
 再负责入队。失败重跑需要 `actions: write`。
 
 启用顺序：先合并 workflow 改动（`ci.yml` / `gates.yml` 的 `merge_group` 支持），再跑
-[scripts/github/github-branch-protection.sh](../../scripts/github/github-branch-protection.sh) 打开
+[scripts/github/github-branch-protection.sh](../../../scripts/github/github-branch-protection.sh) 打开
 队列；反过来的话 required checks 在 `merge_group` 上还没有报告者。
 
-队列配置在 [scripts/github/github-branch-protection.sh](../../scripts/github/github-branch-protection.sh)
+队列配置在 [scripts/github/github-branch-protection.sh](../../../scripts/github/github-branch-protection.sh)
 的 ruleset 里：
 
 - `merge_method: REBASE`，保持线性历史与独立提交；
@@ -358,9 +342,9 @@ secret）：
 缺 `workflow` 权限时，包含 `.github/workflows/*` 改动的 PR 会合并不了；OAuth（`gho_`）会话
 token 不适合当长期 secret。
 
-`main` 的 ruleset 由 [scripts/github/github-branch-protection.sh](../../scripts/github/github-branch-protection.sh)
+`main` 的 ruleset 由 [scripts/github/github-branch-protection.sh](../../../scripts/github/github-branch-protection.sh)
 管理，required checks 是 `pr / run` 与 `gates / run`。没有 bypass；break-glass 流程见
-CONTRIBUTING.md。
+[workflow.md](workflow.md) §10。
 
 ## Actions 事件策略
 
@@ -371,7 +355,7 @@ job 拿仓库写 token 与 secrets。GitHub 自 2026-12-02 起对公开仓库**�
 
 仓库用一条 repo 级 Actions policy `pull-request-target-ops` 放行，只匹配这三个 workflow 路径
 （它们不 checkout、不执行 PR 代码，只读 PR 元数据并走 `gh api`）。用
-[scripts/github/github-actions-policy.sh](../../scripts/github/github-actions-policy.sh) 幂等创建 / 更新：
+[scripts/github/github-actions-policy.sh](../../../scripts/github/github-actions-policy.sh) 幂等创建 / 更新：
 
 ```console
 scripts/github/github-actions-policy.sh --dry-run
@@ -382,24 +366,6 @@ gh api repos/vuna-lang/vuna/actions/policies
 新增使用 `pull_request_target` 的 workflow 时，把它加进脚本的 `workflow_paths` 再重跑，否则
 仍是 `startup_failure`。策略只影响之后触发的 run；`startup_failure` 的 run 不能 retry，需要
 新事件（push / reopen）或新 PR 才会重新验证。
-
-## main 红灯
-
-`main` push 的 `ci` 失败时，[main-red.yml](../../.github/workflows/main-red.yml) 维护唯一的
-`main-red` issue：失败创建/追加失败 job 与相关 PR，恢复绿自动关闭。
-
-`ci` 的 `schedule`（nightly）与手动 `workflow_dispatch` 全量失败时用独立的
-`nightly-red` issue：同样自动创建/关闭，但**不阻塞 PR**（`pr.sh open` 只检查
-`main-red`）。nightly 失败不要求暂停合并，只作为全量兜底的可见性。
-
-- 修复前先 `gh issue list --label main-red --state open`；
-- issue 已有 assignee 或状态 `In progress` 时让出，不要开第二个修复 PR；
-- 没有认领时评论 claim，再
-  `gh issue edit <n> --add-assignee @me` 与 `scripts/github/issue.sh status <n> in-progress`；
-- 修复 PR 写 `Closes #<n>` 并加 `main-red` 标签；
-- [main-red-guard.yml](../../.github/workflows/main-red-guard.yml) 会把第二个引用同一
-  issue 的 PR 加 `blocked` 并移出队列；换人时先在 issue 上 unassign；
-- `main` 未恢复绿时不要给无关 PR arm auto-merge。
 
 ## 常用查询
 
