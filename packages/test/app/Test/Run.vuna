@@ -574,7 +574,16 @@ withBuildLock = Lock.withBuildLock lockOps
 -- ---------------------------------------------------------------
 -- 声明式步进用例（`*.steps`）
 -- ---------------------------------------------------------------
--- | 一个步骤：`stRun` / `stRead` / `stCli` 三者恰有一个非空，其余字段是该步的附加断言。
+-- | 一个步骤的动作：`run:` / `read:` / `cli:` 是闭合集合，不再用「哪个字符串非空」编码。
+data StepAction : Type where
+  -- | `run:` 的 shell 命令（`sh -c`）。
+  SaRun : String -> StepAction
+  -- | `read:` 的文件路径（内容作为该步输出）。
+  SaRead : String -> StepAction
+  -- | `cli:` 的命令行；可在首部写 `KEY=VALUE` 覆盖环境。
+  SaCli : String -> StepAction
+
+-- | 一个步骤：一个动作 + 该步的附加断言。
 --
 -- 一个 `.steps` 文件 = 一个 case：步骤由 `run:` / `read:` / `cli:` 开启，其余指令挂到当前步。
 -- 可用指令：`exit: 0 | nonzero | <n>`（缺省 0，即 run/read/cli 默认必须成功）、
@@ -585,12 +594,8 @@ withBuildLock = Lock.withBuildLock lockOps
 -- errors / map / api / search，捕获 Console 与退出码，不 spawn 产品 CLI。
 -- 路径：`$TMPDIR` 展开为 case 临时根；相对路径按 cwd = `test/` 解析成绝对路径。
 record Step where
-  -- | `run:` 的 shell 命令（空 = 不是 run 步）。
-  stRun : String
-  -- | `read:` 的文件路径（空 = 不是 read 步）。
-  stRead : String
-  -- | `cli:` 的命令行（空 = 不是 cli 步）；可在首部写 `KEY=VALUE` 覆盖环境。
-  stCli : String
+  -- | 该步做什么。
+  stAction : StepAction
   -- | `exit:` 规格：空或 `0` = 必须 0，`nonzero` = 必须非 0，其余按数字比对。
   stExit : String
   -- | `out-contains:` 要求出现的片段。
@@ -610,15 +615,15 @@ record Step where
 
 -- | 内部：新建一个 `run:` 步。
 stepWithRun : String -> Step
-stepWithRun body = Step body "" "" "" [] [] [] [] [] [] []
+stepWithRun body = Step (SaRun body) "" [] [] [] [] [] [] []
 
 -- | 内部：新建一个 `read:` 步。
 stepWithRead : String -> Step
-stepWithRead path = Step "" path "" "" [] [] [] [] [] [] []
+stepWithRead path = Step (SaRead path) "" [] [] [] [] [] [] []
 
 -- | 内部：新建一个 `cli:` 步。
 stepWithCli : String -> Step
-stepWithCli cmd = Step "" "" cmd "" [] [] [] [] [] [] []
+stepWithCli cmd = Step (SaCli cmd) "" [] [] [] [] [] [] []
 
 -- | 一个步骤组：`sgGlob` 为空的组按原样顺序执行；非空则是 `for-each:` 块，组内步骤按
 -- 词表的每个匹配项各跑一次。占位符：`{item}` = 匹配项（去尾 `/`）、`{name}` = basename、
@@ -775,131 +780,35 @@ splitFirstSpace text =
 
 -- | 内部：给步骤设置 `exit:` 规格。
 stepWithExit : Step -> String -> Step
-stepWithExit st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    x
-    st.stContains
-    st.stNotContains
-    st.stEquals
-    st.stEqualsFile
-    st.stFiles
-    st.stAbsent
-    st.stFileContains
+stepWithExit st x = { st | stExit = x }
 
 -- | 内部：给步骤追加一条 `out-contains:`。
 stepWithContains : Step -> String -> Step
-stepWithContains st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    st.stExit
-    (append st.stContains [x])
-    st.stNotContains
-    st.stEquals
-    st.stEqualsFile
-    st.stFiles
-    st.stAbsent
-    st.stFileContains
+stepWithContains st x = { st | stContains = append st.stContains [x] }
 
 -- | 内部：给步骤追加一条 `out-not-contains:`。
 stepWithNotContains : Step -> String -> Step
-stepWithNotContains st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    st.stExit
-    st.stContains
-    (append st.stNotContains [x])
-    st.stEquals
-    st.stEqualsFile
-    st.stFiles
-    st.stAbsent
-    st.stFileContains
+stepWithNotContains st x = { st | stNotContains = append st.stNotContains [x] }
 
 -- | 内部：给步骤追加一条 `out-equals-file:`。
 stepWithEqualsFile : Step -> String -> Step
-stepWithEqualsFile st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    st.stExit
-    st.stContains
-    st.stNotContains
-    st.stEquals
-    (append st.stEqualsFile [x])
-    st.stFiles
-    st.stAbsent
-    st.stFileContains
+stepWithEqualsFile st x = { st | stEqualsFile = append st.stEqualsFile [x] }
 
 -- | 内部：给步骤追加一条 `out-equals:`。
 stepWithEquals : Step -> String -> Step
-stepWithEquals st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    st.stExit
-    st.stContains
-    st.stNotContains
-    (append st.stEquals [x])
-    st.stEqualsFile
-    st.stFiles
-    st.stAbsent
-    st.stFileContains
+stepWithEquals st x = { st | stEquals = append st.stEquals [x] }
 
 -- | 内部：给步骤追加一条 `file-exists:`。
 stepWithFile : Step -> String -> Step
-stepWithFile st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    st.stExit
-    st.stContains
-    st.stNotContains
-    st.stEquals
-    st.stEqualsFile
-    (append st.stFiles [x])
-    st.stAbsent
-    st.stFileContains
+stepWithFile st x = { st | stFiles = append st.stFiles [x] }
 
 -- | 内部：给步骤追加一条 `file-absent:`。
 stepWithAbsent : Step -> String -> Step
-stepWithAbsent st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    st.stExit
-    st.stContains
-    st.stNotContains
-    st.stEquals
-    st.stEqualsFile
-    st.stFiles
-    (append st.stAbsent [x])
-    st.stFileContains
+stepWithAbsent st x = { st | stAbsent = append st.stAbsent [x] }
 
 -- | 内部：给步骤追加一条 `file-contains:`（`(路径, 片段)`）。
 stepWithFileContains : Step -> (String, String) -> Step
-stepWithFileContains st x =
-  Step
-    st.stRun
-    st.stRead
-    st.stCli
-    st.stExit
-    st.stContains
-    st.stNotContains
-    st.stEquals
-    st.stEqualsFile
-    st.stFiles
-    st.stAbsent
-    (append st.stFileContains [x])
+stepWithFileContains st x = { st | stFileContains = append st.stFileContains [x] }
 
 -- | 内部：把一行指令应用到当前步；不认识的指令给 `SeErr`。
 applyDirective : Step -> String -> StepEdit
@@ -1191,23 +1100,27 @@ substText item name text =
 substFileContains : String -> String -> (String, String) -> (String, String)
 substFileContains item name (path, frag) = (substText item name path, substText item name frag)
 
+-- | 内部：动作里的占位替换。
+substAction : (String -> String) -> StepAction -> StepAction
+substAction s (SaRun body) = SaRun (s body)
+substAction s (SaRead path) = SaRead (s path)
+substAction s (SaCli cmd) = SaCli (s cmd)
+
 -- | 内部：步骤所有字段的占位替换。
 substStep : String -> String -> Step -> Step
 substStep item name st =
   let
     s = substText item name
-  in Step
-    (s st.stRun)
-    (s st.stRead)
-    (s st.stCli)
-    (s st.stExit)
-    (map s st.stContains)
-    (map s st.stNotContains)
-    (map s st.stEquals)
-    (map s st.stEqualsFile)
-    (map s st.stFiles)
-    (map s st.stAbsent)
-    (map (substFileContains item name) st.stFileContains)
+  in { st
+    | stAction = substAction s st.stAction,
+    stContains = map s st.stContains,
+    stNotContains = map s st.stNotContains,
+    stEquals = map s st.stEquals,
+    stEqualsFile = map s st.stEqualsFile,
+    stFiles = map s st.stFiles,
+    stAbsent = map s st.stAbsent,
+    stFileContains = map (substFileContains item name) st.stFileContains
+  }
 
 -- | 内部：步骤路径展开：`$TMPDIR` / `$VUNA_SUITE_ROOT` / `$VUNA_TEST_ROOT` 换成实际路径；
 -- 相对路径按 `env.envCwd` 解析成绝对路径。
@@ -1496,31 +1409,37 @@ stepAssertsV2 env caseTmp timeout isolated extraEnv st =
 -- | 内部：带输出 tag 的一步（`parallel:` 分支用不同 tag，避免捕获文件互相覆盖）。
 stepAssertsTagged : Member nFs FsOp r, Member nClock ClockOp r, Member nProcess ProcessOp r => Env -> String -> String -> Int -> Bool -> List String -> Step -> Eff r (List TExpect.Expectation)
 stepAssertsTagged env tag caseTmp timeout isolated extraEnv st =
-  if byteLength st.stRun > 0 then
-    do
-      r <- runCmdMerged env tag env.envCwd timeout (withStepsEnv env caseTmp isolated extraEnv ["sh", "-c", st.stRun])
-      outA <- outAsserts env caseTmp (combinedOut r) st
+  case st.stAction of
+    SaRun body =>
+      do
+        r <-
+          runCmdMerged
+            env
+            tag
+            env.envCwd
+            timeout
+            (withStepsEnv env caseTmp isolated extraEnv ["sh", "-c", body])
+        outA <- outAsserts env caseTmp (combinedOut r) st
+        let
+          ctx = stepContext body (combinedOut r)
+          headA = if r.cmdTimedOut then [TExpect.expectTrue "timeout" False "step timed out after ${strOfInt timeout}s${ctx}"] else []
+        in pure (append headA (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA))
+    SaCli cmd =>
+      do
+        r <- runCliStep env tag timeout caseTmp isolated extraEnv cmd
+        outA <- outAsserts env caseTmp (combinedOut r) st
+        let
+          ctx = stepContext cmd (combinedOut r)
+        in pure (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA)
+    SaRead path =>
       let
-        ctx = stepContext st.stRun (combinedOut r)
-        headA = if r.cmdTimedOut then [TExpect.expectTrue "timeout" False "step timed out after ${strOfInt timeout}s${ctx}"] else []
-      in pure (append headA (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA))
-  else if byteLength st.stCli > 0 then
-    do
-      r <- runCliStep env tag timeout caseTmp isolated extraEnv st.stCli
-      outA <- outAsserts env caseTmp (combinedOut r) st
-      let
-        ctx = stepContext st.stCli (combinedOut r)
-      in pure (append (map (withStepContext ctx) (exitAsserts st.stExit r.cmdCode)) outA)
-  else if byteLength st.stRead > 0 then
-    let
-      resolved = stepPath env caseTmp st.stRead
-    in do
-      exists <- pathExistsFile resolved
-      text <- if exists then readMaybeFile resolved else pure ""
-      outA <- outAsserts env caseTmp text st
-      pure (append (if exists then [] else [TExpect.expectTrue "read" False "no such file: ${st.stRead}"]) (append (if byteLength st.stExit == 0 then [] else exitAsserts st.stExit (if exists then 0 else 1)) outA))
-  else
-    pure []
+        resolved = stepPath env caseTmp path
+      in do
+        exists <- pathExistsFile resolved
+        text <- if exists then readMaybeFile resolved else pure ""
+        outA <- outAsserts env caseTmp text st
+        pure
+          (append (if exists then [] else [TExpect.expectTrue "read" False "no such file: ${path}"]) (append (if byteLength st.stExit == 0 then [] else exitAsserts st.stExit (if exists then 0 else 1)) outA))
 
 -- | 内部：给每条断言名加上 `name:` 前缀（`for-each` 里区分不同匹配项）。
 prefixAssertions : String -> List TExpect.Expectation -> List TExpect.Expectation
@@ -1628,7 +1547,13 @@ buildGroupDir env name = "${env.envBuildDir}/groups/${safeName name}"
 
 -- | 内部：一条构建命令的指纹（只关心 run/read/cli；断言变化不触发重建）。
 stepFingerprint : Step -> String
-stepFingerprint st = "${st.stRun}\t${st.stRead}\t${st.stCli}"
+stepFingerprint st = stepActionText st.stAction
+
+-- | 内部：动作的稳定文本（构建组指纹用）。
+stepActionText : StepAction -> String
+stepActionText (SaRun body) = "run:${body}"
+stepActionText (SaRead path) = "read:${path}"
+stepActionText (SaCli cmd) = "cli:${cmd}"
 
 -- | 内部：一组构建命令的内容指纹。
 buildGroupSpec : List Step -> String
