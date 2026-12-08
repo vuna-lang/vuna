@@ -179,7 +179,7 @@ runProcess env tag cwd secs merge argv =
     outDir = "${env.envTmp}/proc-${safeName tag}"
   in do
     TEnv.hostEnsureDir outDir
-    TEnv.hostRun (ProcRequest argv cwd secs merge outDir)
+    TEnv.hostRun (ProcRequest argv cwd secs merge outDir Nothing)
 
 -- | 合并 stdout / stderr 的子进程。
 export runMerged : VEnv.Env -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult

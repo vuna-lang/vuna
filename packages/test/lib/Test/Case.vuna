@@ -40,8 +40,9 @@ export record Meta where
   metaTags : List String
   -- | 分层（`fast` / `integration` / `e2e` / `tools`）。
   metaTier : String
-  -- | 后端矩阵分类（`pure` / `effect-wasm` / …）。
-  metaMatrix : String
+  -- | 执行 / 目标标签（`layer:<层>` / `matrix:<分类>` / `backend:<目标>` 等）。
+  -- 核心只按字符串等值过滤；具体取值由 suite 的 discovery 定义。
+  metaLabels : List String
   -- | 执行通道。
   metaLane : Lane
   -- | 隔离级别。
@@ -53,7 +54,7 @@ export record Meta where
 
 -- | 默认元数据：进程内、共享对象库、无 tag、沿用调用方超时。
 export defaultMeta : Meta
-defaultMeta = Meta [] "fast" "pure" InProc Shared 0 0
+defaultMeta = Meta [] "fast" [] InProc Shared 0 0
 
 -- | 带一组 tag 的元数据（沿用其它默认值）。
 export metaWithTags : List String -> Meta

@@ -44,7 +44,7 @@ import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
 import Test.App.Suite
-import Test.Matrix as Matrix
+import Test.App.Matrix as Matrix
 import qualified Test.Source as TSource
 import Vuna.Toolkit.SourceScan
 import Vuna.Json
@@ -2411,7 +2411,14 @@ bindCase env0 buckets c =
       else
         c.caseTimeout
     meta =
-      TCase.Meta c.caseTags c.caseTier c.caseMatrix c.caseLane TCase.Shared timeout c.caseCostHint
+      TCase.Meta
+        c.caseTags
+        c.caseTier
+        (Matrix.labelsOf c.caseMatrix)
+        c.caseLane
+        TCase.Shared
+        timeout
+        c.caseCostHint
     body =
       do
         tenv <- TEnv.askEnv

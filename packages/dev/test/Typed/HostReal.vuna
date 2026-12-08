@@ -60,7 +60,7 @@ runSeq host root procOut =
   let
     outPath = "${root}/out.txt"
     missingPath = "${root}/missing.txt"
-    req = ProcRequest toolArgv root 0 False procOut
+    req = ProcRequest toolArgv root 0 False procOut Nothing
     envName = "VUNA_TEST_HOSTREAL_UNSET"
   in do
     _ <- host Unit (HostPrint "")

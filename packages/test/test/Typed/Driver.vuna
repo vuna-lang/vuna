@@ -19,8 +19,29 @@ import Test.Kit as Kit
 caseOf : String -> String -> Int -> Case.Case
 caseOf id matrix cost =
   let
-    meta = { Case.defaultMeta | metaMatrix = matrix, metaCostHint = cost }
+    meta = { Case.defaultMeta | metaLabels = labelsOf matrix, metaCostHint = cost }
   in Case.Case id meta Case.Ready (pure MkUnit)
+
+-- | 内部：测试夹具的分类 → 核心选择的标签（分类语义由 suite 定义；这里是固定夹具）。
+labelsOf : String -> List String
+labelsOf matrix =
+  append ["layer:${layerOf matrix}", "matrix:${matrix}"] (map backendLabel (backendsOf matrix))
+
+backendLabel : String -> String
+backendLabel target = "backend:${target}"
+
+layerOf : String -> String
+layerOf matrix =
+  if matrix == "pure" || matrix == "pure-cross" then
+    "pure"
+  else if startsWith "effect" matrix then "effect" else "tool"
+
+backendsOf : String -> List String
+backendsOf "pure-cross" = ["ocaml", "wasm", "native"]
+backendsOf "effect-common" = ["ocaml", "wasm", "native"]
+backendsOf "effect-native" = ["ocaml", "native"]
+backendsOf "effect-wasm" = ["ocaml", "wasm"]
+backendsOf _ = ["ocaml"]
 
 -- | 内部：来源（三个分类不同的 case）。
 src : Source.Source

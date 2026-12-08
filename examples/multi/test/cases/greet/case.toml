@@ -1,0 +1,16 @@
+# 侧车 case：`vuna test examples/multi` 会发现并执行本文件。
+#
+# `run` 构建并运行本包（被测程序），`exec` 起一个普通进程；两者产出同一形状的
+# 观测，断言只写一遍。
+[case]
+id = "cases/greet"
+
+[[observe]]
+run = []
+exit = 0
+out-equals = "hi hi hi|n2 n1"
+
+[[observe]]
+exec = ["sh", "-c", "printf hello"]
+exit = 0
+out-equals = "hello"

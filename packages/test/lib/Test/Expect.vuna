@@ -184,6 +184,69 @@ forAll name prop pred =
       Just ce => failedWith name (failureOf ("property: " ++ name) (prop.propertyRender ce.ceShrunk) (prop.propertyRender ce.ceValue) (counterexampleText prop ce))
 
 -- ---------------------------------------------------------------
+-- 声明式期望
+-- ---------------------------------------------------------------
+-- | 一条 case 级 / 观测级期望：只描述「要看到什么」，怎么取到观测由执行侧决定。
+--
+-- `Test.Observe` 把一条 `Observation` 投影成 `Expectation`，所以 typed 进程内 case 与
+-- 子进程 case 共用同一份断言。
+export data Expect(..) : Type where
+  -- | stdout 去尾部换行后逐字相等。
+  EText : String -> Expect
+  -- | stdout 逐字节相等（保留尾部空白）。
+  EBytes : String -> Expect
+  -- | 退出码相等。
+  EExit : Int -> Expect
+  -- | 文件内容（路径，期望文本）。
+  EFile : String -> String -> Expect
+  -- | 文本多重集：按行排序后比较，行序无关。
+  EMultisetText : List String -> Expect
+  -- | 进程内代码填的 `obsValue` 相等。
+  EValue : String -> Expect
+  -- | 多个观测的输出一致（观测下标）。
+  ECross : List Int -> Expect
+  -- | 会话第 `i` 轮输出相等。
+  ETurn : Int -> String -> Expect
+  -- | stdout 包含片段。
+  EContains : String -> Expect
+  -- | stdout 不包含片段。
+  ENotContains : String -> Expect
+  -- | 文件存在（路径）。
+  EFileExists : String -> Expect
+  -- | 文件不存在（路径）。
+  EFileAbsent : String -> Expect
+
+-- | 期望涉及的文件路径（执行侧据此收集产物）。
+export expectPathsOf : Expect -> List String
+expectPathsOf (EText _) = []
+expectPathsOf (EBytes _) = []
+expectPathsOf (EExit _) = []
+expectPathsOf (EFile path _) = [path]
+expectPathsOf (EMultisetText _) = []
+expectPathsOf (EValue _) = []
+expectPathsOf (ECross _) = []
+expectPathsOf (ETurn _ _) = []
+expectPathsOf (EContains _) = []
+expectPathsOf (ENotContains _) = []
+expectPathsOf (EFileExists path) = [path]
+expectPathsOf (EFileAbsent path) = [path]
+
+-- | 期望的展示文本。
+export expectLabelOf : Expect -> String
+expectLabelOf (EText _) = "text"
+expectLabelOf (EBytes _) = "bytes"
+expectLabelOf (EExit _) = "exit"
+expectLabelOf (EFile path _) = "file:${path}"
+expectLabelOf (EMultisetText _) = "multiset-text"
+expectLabelOf (EValue _) = "value"
+expectLabelOf (ECross idxs) = "cross:${join "," (map strFromInt idxs)}"
+expectLabelOf (ETurn i _) = "turn:${strFromInt i}"
+expectLabelOf (EContains _) = "contains"
+expectLabelOf (ENotContains _) = "not-contains"
+expectLabelOf (EFileExists path) = "file-exists:${path}"
+expectLabelOf (EFileAbsent path) = "file-absent:${path}"
+
+-- ---------------------------------------------------------------
 -- 归一化
 -- ---------------------------------------------------------------
 -- | 把仓库根 / base / 临时根折成 `<ROOT>` / `<BASE>` / `<TMP>`。
