@@ -178,6 +178,9 @@ stateMissReasonEff ctx m =
 
 -- | 从整段字节解析模块状态：帧头 tag（编译器身份）与 codec（输入摘要）必须匹配，
 -- 载荷必须通过 `storeDecode`。
+--
+-- 载荷解码（`decModuleStateComplete`，规范编码 → `ModuleState`）单独成段：热 check 里
+-- 它按模块数 × 载荷大小付出，混在 `vuna.cache.lookup` 里看不见。
 decodeStateOfMod : String -> ClosureMod -> String -> Maybe ModuleState
 decodeStateOfMod tag m raw =
   case storeHeaderOfRaw raw of
@@ -186,7 +189,7 @@ decodeStateOfMod tag m raw =
       if hdr.hTag == tag && hdr.hCodec == stateCodecOf m.cmAddr then
         case storeDecode tag (stateCodecOf m.cmAddr) raw of
           Nothing => Nothing
-          Just payload => decModuleStateComplete payload
+          Just payload => obsSpan "vuna.cache.decode" "vuna.cache" (\_ => decModuleStateComplete payload)
       else
         Nothing
 
