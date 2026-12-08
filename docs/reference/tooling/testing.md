@@ -562,6 +562,11 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
 - `nix/tools/test-inventory.sh --write` 从 `vuna test --all --inventory` 重写
   `test/ledger.toml` 的 `min_cases`、`checks/data/area-counts.json`（area 切片下限）与文档里的
   inventory 块；`--check` 由 `vuna-test-ledger` 在 `pr` 组执行，生成物漂移会直接失败。
+- 账本口径是 **suite 表面**：`--inventory` / `min_cases` / `features.toml` / `costs.baseline`
+  只看 family / corpus case。包内 typed / sidecar 用 `vuna test <pkg> --list` 单独枚举、随
+  pkg-tests 分片执行，不进这几份账本——包内 case 由源码文件与 `test/cases/<name>/` 目录直接
+  决定，没有 `[test.family.*]` 可以被改掉而整族静默消失；suite 的孤儿 / 总数护栏正是为这种
+  漂移存在的。`vuna test --all --list` 是两边之和。
 - **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
   - `audit/orphans`：已声明 family 目录里的每个夹具必须与某个 case 的 source 精确对应，
     否则注入一个失败 case。`--audit` 另有全 corpus 的宽松报告，两者互不替代。

@@ -532,7 +532,7 @@ filterCases : SuiteOpts -> List Case -> List Case
 filterCases opts cases = filter (caseMatches opts) cases
 
 -- | 内部：`--timeout` 是全部 case 预算的**上限**（0 = 未给出，保持 discovery 的结果）。
--- 取 `min flag (family / steps / suite 的声明值)`：flag 只能把预算压低，不能放宽 fixture
+-- 取 `min flag (family / suite 的声明值)`：flag 只能把预算压低，不能放宽 fixture
 -- 自己声明的更紧的门槛（`effect_perf` / `elab_perf` 这类族的显式 timeout 在 CI 里照样生效）。
 applyTimeoutOverride : Int -> List Case -> List Case
 applyTimeoutOverride secs cases = if secs <= 0 then cases else map (capCaseTimeout secs) cases
@@ -985,23 +985,6 @@ isGlobalChange path =
   (startsWith "packages/" path && not (contains "/test/" path))
     || startsWith "examples/" path || path == "vuna.toml" || startsWith "test/suite" path
 
--- | 内部：corpus 路径取 `corpus/<族>/` 前缀（`test/corpus/...` 与 `packages/*/test/corpus/...` 同口径）。
-corpusDirPrefix : String -> String
-corpusDirPrefix rel = if contains "corpus/" rel then corpusFamilyPrefix rel else rel
-
--- | 内部：`<前缀>corpus/<族>/`；缺族目录时原样返回。
-corpusFamilyPrefix : String -> String
-corpusFamilyPrefix rel =
-  case split "corpus/" rel of
-    before :: rest =>
-      case rest of
-        after :: _ =>
-          case split "/" after of
-            seg :: _ => "${before}corpus/${seg}/"
-            [] => rel
-        [] => rel
-    [] => rel
-
 -- | 内部：两个路径是否互相沾到（相等、互为前缀）。
 pathTouches : String -> String -> Bool
 pathTouches changed rel = changed == rel || startsWith changed rel || startsWith rel changed
@@ -1327,38 +1310,10 @@ rootOfPath path =
   else
     path
 
--- | 内部：收集 steps 文件的文本（用于审计的文本认领）。
-claimTextPairs : Member nFs FsOp r => List Case -> Eff r (List (String, String))
-claimTextPairs [] = pure []
-claimTextPairs (c :: rest) =
-  do
-    here <- readStepTexts c.caseInputs
-    more <- claimTextPairs rest
-    pure (append here more)
-
--- | 内部：读取一组输入里的 `.steps` 文本。
-readStepTexts : Member nFs FsOp r => List String -> Eff r (List (String, String))
-readStepTexts [] = pure []
-readStepTexts (p :: rest) =
-  if endsWith ".steps" p then
-    do
-      text <- fsReadFile p
-      more <- readStepTexts rest
-      pure ((p, text) :: more)
-  else
-    readStepTexts rest
-
--- | 内部：是否有 steps 文本提到该路径（test 根相对全路径或其 corpus 目录）。
-anyText : List (String, String) -> String -> Bool
-anyText [] rel = False
-anyText ((_, text) :: rest) rel =
-  if contains rel text || contains (corpusDirPrefix rel) text then True else anyText rest rel
-
--- | 内部：该路径被某个 case 的目录根覆盖，或被 steps 文本提到。
-auditClaimed : String -> List Case -> List (String, String) -> String -> Bool
-auditClaimed testRoot cases texts path =
+-- | 内部：该路径被某个 case 的目录根覆盖。
+auditClaimed : List Case -> String -> Bool
+auditClaimed cases path =
   any (\c => any (\root => root == path || startsWith root path) (caseRootsAbs c)) cases
-    || anyText texts (relativeTo testRoot path)
 
 -- | 内部：逐行打印 `orphan <rel>`。
 printOrphans : Member nConsole ConsoleOp r => List String -> Eff r Int
@@ -1380,9 +1335,8 @@ auditOrphans suite =
   do
     allFixtures <- collectVunaFiles "${suite.suiteTestRoot}/corpus"
     cases <- discoverCases suite
-    texts <- claimTextPairs cases
     pure
-      (filter (\path => not (auditClaimed suite.suiteTestRoot cases texts path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
+      (filter (\path => not (auditClaimed cases path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
 
 -- | 内部：取前 `n` 个元素。
 takeFirst : Int -> List a -> List a
@@ -1428,24 +1382,17 @@ familyFixtures root family =
           Just entry => concatMapEff (fixtureEntryOf dir family.familyDir entry) names
           Nothing => pure (concatMap (fixtureTopOf family.familyDir) (filter isFixtureFile names))
 
--- | 内部：精确审计用的空 steps 文本表（不做文本认领）。
-noSectionTexts : List (String, String)
-noSectionTexts = []
-
 -- | 内部：该夹具在精确审计下是孤儿（只有目录认领算数）。
-familyOrphan : String -> List Case -> String -> Bool
-familyOrphan testRoot cases path = not (auditClaimed testRoot cases noSectionTexts path)
+familyOrphan : List Case -> String -> Bool
+familyOrphan cases path = not (auditClaimed cases path)
 
--- 精确护栏：不用 section 脚本文本做模糊认领——只看目录名会让整个 family 从 manifest
--- 消失时也报 0 orphan。
 -- | 精确护栏：family 声明目录里没被任何 case 认领的夹具（绝对路径）。
 familyOrphans : Member nFs FsOp r => Suite -> Eff r (List String)
 familyOrphans suite =
   do
     cases <- discoverCases suite
     fixtures <- concatMapEff (familyFixtures suite.suiteTestRoot) suite.suiteFamilies
-    pure
-      (filter (familyOrphan suite.suiteTestRoot cases) (map (\rel => "${suite.suiteTestRoot}/${rel}") fixtures))
+    pure (filter (familyOrphan cases) (map (\rel => "${suite.suiteTestRoot}/${rel}") fixtures))
 
 -- | 内部：逗号拼接。
 commaJoin : List String -> String

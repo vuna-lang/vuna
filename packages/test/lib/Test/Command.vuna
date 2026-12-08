@@ -77,7 +77,7 @@ runArgv tag extra stdin argv =
 export checkObs : Member n TestEnv r => TObserve.Observation -> List TExpect.Expect -> Eff r Unit
 checkObs obs expects = recordAll (TObserve.stageExpectations (TObserve.stageOf obs expects))
 
--- | `PATH` 上缺少任一命令时整条 case `skip`（steps `# requires:` 的语义）。
+-- | `PATH` 上缺少任一命令时整条 case `skip`（对应 sidecar `[case] requires`）。
 export requireCommands : Member n TestEnv r => List String -> Eff r Unit
 requireCommands [] = pure MkUnit
 requireCommands (name :: rest) =
@@ -85,7 +85,7 @@ requireCommands (name :: rest) =
     ok <- commandExists name
     if ok then requireCommands rest else TEnv.skipCase "missing tool: ${name}"
 
--- | 环境变量缺失或为空时整条 case `skip`（steps `# requires-env:` 的语义）。
+-- | 环境变量缺失或为空时整条 case `skip`（对应 sidecar `requires-env`）。
 export requireEnv : Member n TestEnv r => List String -> Eff r Unit
 requireEnv [] = pure MkUnit
 requireEnv (name :: rest) =

@@ -127,9 +127,9 @@ vuna help [<command>...]
 `vuna-dev`（仓库专用，默认帮助只列一行入口）：
 
 ```text
-vuna test [DIR] [--all]         测试入口（包内 typed / family / steps；--inventory / --audit-ledger 走账本）
+vuna test [DIR] [--all]         测试入口（包内 typed / sidecar 与 family；--inventory / --audit-ledger 走 suite 账本）
 vuna-dev map | map find <M> | map impact <M>   源码符号索引（定义 / 引用 / 影响面）
-                                               （实现 `Vuna.Toolchain.Inspect.Map`，steps 的 `cli:` 也用它）
+                                               （实现 `Vuna.Toolchain.Inspect.Map`，`vuna run` 与 sidecar `run` 也用它）
 vuna-dev api <Module.name>          模块签名面
 
 vuna-dev errors list [PREFIX] | errors explain <CODE> | errors gen [ROOT]   错误码查询 / 文档生成
@@ -259,7 +259,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 行里带标签时要先定义成带显式签名的值（`prog : Eff [ConsoleOp] Int`，再求值 `prog`），REPL
 用源码里的签名合成入口。包上下文取最近 `vuna.toml` 的本地依赖闭包（不在包内时 base-only）。
 
-内部的 `VUNA_EFFECT_TARGET=ocaml|native`（缺省 `ocaml`）只给 steps / 排障用，产品面没有
+内部的 `VUNA_EFFECT_TARGET=ocaml|native`（缺省 `ocaml`）只给夹具 / 排障用，产品面没有
 `--target`：`native` 走私有临时目录构建 + `cc` 链接（与 `ocaml` 各自独立、不共享产物），
 未知值明确报错、不静默回落。
 

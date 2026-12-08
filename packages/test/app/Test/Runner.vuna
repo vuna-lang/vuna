@@ -125,7 +125,7 @@ record PkgTestCache where
   pcOcamlopt : String
   -- | `build.sh` 并行度（`VUNA_BUILD_JOBS`；空 = 未提供）。
   pcBuildJobs : String
-  -- | 本包的 `test/` 根（steps 语义里的 cwd）。
+  -- | 本包的 `test/` 根（sidecar 的 `$VUNA_TEST_ROOT` 与相对路径基准）。
   pcTestRoot : String
   -- | 项目（workspace）根：typed 用例的 `$VUNA_SUITE_ROOT` 与默认 cwd。
   pcRepo : String

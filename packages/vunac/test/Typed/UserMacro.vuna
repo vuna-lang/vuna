@@ -1,7 +1,7 @@
 -- | 用户宏：声明解析、定义期处理（限定 / 卫生改名）、可见表与展开。
 --
 -- 这里只构造最小上下文（无 import 的命名空间），所以模板里的名字解析结果只有内建名；
--- 跨模块 / import 闭包 / 缓存的行为由 steps 用例覆盖。
+-- 跨模块 / import 闭包 / 缓存的行为由 sidecar 用例覆盖。
 module Typed.UserMacro where
 
 import Base

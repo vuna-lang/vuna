@@ -63,7 +63,7 @@ firstMissingPath (path :: rest) =
     exists <- fsFileExists path
     if exists then firstMissingPath rest else pure (Just path)
 
--- | 内部：默认扫描（无参）跳过 `test/suite/fixtures/`——那里的 `.vuna` 是 steps 拼进临时包的
+-- | 内部：默认扫描（无参）跳过 `test/suite/fixtures/`——那里的 `.vuna` 是 sidecar 拼进临时包的
 -- **片段**（例如只 import 一个同目录模块、没有自己的 manifest），用仓库根上下文解析必然
 -- 报 `LD_ModuleNotFound`，于是整条扫描在第一个片段处中止、后面的文件根本没检查。
 -- 显式传路径时不禁用（`vuna fmt test/suite/fixtures/...` 仍按上下文尽力格式化）。

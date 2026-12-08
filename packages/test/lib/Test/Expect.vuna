@@ -60,14 +60,14 @@ expectationOkOf e = e.expectationOk
 export expectationNameOf : Expectation -> String
 expectationNameOf e = e.expectationName
 
--- | 改名并保留失败细节（steps 的 `for-each` / build 前缀用）。
+-- | 改名并保留失败细节（分阶段失败的前缀用）。
 export renameExpectation : String -> Expectation -> Expectation
 renameExpectation name e =
   case e.expectationFailure of
     Nothing => okE name
     Just f => Expectation name False (Just ({ f | failurePath = name }))
 
--- | 在失败提示后追加后缀（steps 的步骤上下文用）；通过断言原样返回。
+-- | 在失败提示后追加后缀（阶段 / 观测上下文用）；通过断言原样返回。
 export appendHint : String -> Expectation -> Expectation
 appendHint suffix e =
   case e.expectationFailure of

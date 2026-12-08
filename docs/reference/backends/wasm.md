@@ -224,9 +224,9 @@ thunk 应用到 unit 后返回，不产生计时数据。wasm 产物上 `VUNA_OB
 - 共享语义（含 handler / 续延 / abort / 嵌套 / 宿主 console / 高阶 API）由 suite 的
   `pure-cross` 分类对拍三端（OCaml 是语义 oracle）；新增共享能力先加
   `packages/vunac/test/corpus/pure_cross/` 夹具，再实现两个后端。
-- 引擎支持矩阵由 `114_wasm_engine_probe.steps` 锁住：纯程序、内建宿主效应、用户 handler 与
+- 引擎支持矩阵由 `packages/vunac/test/cases/114_wasm_engine_probe` 锁住：纯程序、内建宿主效应、用户 handler 与
   作用域 handler 的产物都在默认配置下可编译运行。
-- 宿主（`wasm-host/`）由 `115_wasm_js_host.steps` 冒烟：同一份 `.wasm` 在 Node（V8）上的
+- 宿主（`wasm-host/`）由 `packages/cli/test/cases/115_wasm_js_host` 冒烟：同一份 `.wasm` 在 Node（V8）上的
   stdout / exit / 失败文本按宿主契约断言。
 - CI 门禁：`checks.vuna-tests-wasm`（整份 wasm matrix 在 V8 上跑，
   `test/suite/wasm-allow-fail.txt` 是允许失败清单，当前为空）与 `checks.vuna-wasm-browser`

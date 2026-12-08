@@ -165,12 +165,12 @@ runTarget env timeout caseId dir expected backend =
         buildTag
         dir
         timeout
-        (VEnv.withStepsEnv env dir False [] [env.envVuna, "pack", "--target", backend, "--out", out, dir])
+        (VEnv.withCaseEnv env dir False [] [env.envVuna, "pack", "--target", backend, "--out", out, dir])
     if build.procExit /= 0 then
       pure [TObserve.namedStage "build[${backend}]" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else
       do
-        run <- Action.runMerged env "${caseId}-run-${backend}" dir timeout (VEnv.withStepsEnv env dir False [] prog)
+        run <- Action.runMerged env "${caseId}-run-${backend}" dir timeout (VEnv.withCaseEnv env dir False [] prog)
         pure [TObserve.namedStage "run[${backend}]" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output[${backend}]" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
 
 -- | 内部：组装单目标各段观测与期望。

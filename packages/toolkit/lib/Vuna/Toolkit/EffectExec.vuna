@@ -27,7 +27,7 @@ effectPackageName = "vuna-effect"
 effectBinaryName : String
 effectBinaryName = "vuna-effect"
 
--- | 内部：`VUNA_EFFECT_TARGET` 选目标（缺省 `ocaml`）。只给 steps / 排障用，产品面没有 flag。
+-- | 内部：`VUNA_EFFECT_TARGET` 选目标（缺省 `ocaml`）。只给夹具 / 排障用，产品面没有 flag。
 effectTargetEff : Member nEnv EnvOp r => Int -> Eff r String
 effectTargetEff _ =
   do
