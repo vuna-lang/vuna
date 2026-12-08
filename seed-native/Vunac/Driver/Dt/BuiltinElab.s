@@ -1,5 +1,21 @@
 .intel_syntax noprefix
 .section .text
+.globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen
+vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .p2align 4
+  .L0:
+  mov rdi, [rbp-16]
+  call vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
+  mov qword ptr [rbp-24], rax
+  mov rdi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vunac_x46_Driver_x46_Iface_x46_restoreDefLocsSpans
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_assembleWithIfaces
 vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_assembleWithIfaces:
   push rbp
@@ -8,7 +24,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_assembleWithIfaces:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L0:
+  .L1:
   mov rax, [rip + rt_caf_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
@@ -157,8 +173,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_assembleWithIfaces:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces_lam2
-vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces_lam2:
+.globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces_lam3
+vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces_lam3:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -191,7 +207,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L1:
+  .L2:
   mov rax, [rip + rt_caf_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
@@ -237,7 +253,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces:
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces_lam2]
+  lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithIfaces_lam3]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-144]
@@ -261,9 +277,9 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_withBuiltinProgram:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .p2align 4
-  .L3:
+  .L4:
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
+  call vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -272,8 +288,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_withBuiltinProgram:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_assembleWithIfaces
-.globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin_lam5
-vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin_lam5:
+.globl vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin_lam6
+vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin_lam6:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -306,9 +322,9 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L4:
+  .L5:
   mov rdi, [rbp-16]
-  call vuna_Vunac_x46_Driver_x46_BuiltinState_x46_builtinIfacesFor
+  call vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_builtinIfacesForCodegen
   mov qword ptr [rbp-32], rax
   mov rax, [rip + rt_caf_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depProgramsOf]
   mov qword ptr [rbp-40], rax
@@ -355,7 +371,7 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin:
   mov qword ptr [rbp-144], rax
   call rt_alloc32
   mov qword ptr [rbp-152], rax
-  lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin_lam5]
+  lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_BuiltinElab_x46_elabProgramWithBuiltin_lam6]
   mov rdx, [rbp-152]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-152]
