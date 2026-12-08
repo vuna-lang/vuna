@@ -64,10 +64,10 @@ results =
         == ["pkg/b"]),
     ("backend-wasm",
       idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["wasm"] } base) == ["pkg/b"]),
-    ("backend-ocaml-all",
+    ("backend-native-two",
       natToInt
-        (length (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["ocaml"] } base)))
-        == 3),
+        (length (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["native"] } base)))
+        == 2),
     ("shard-union", (
         let
           -- `layer:effect` 只命中 effect-wasm。

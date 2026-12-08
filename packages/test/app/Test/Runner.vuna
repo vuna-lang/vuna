@@ -290,17 +290,17 @@ testFiles (name :: rest) = if endsWith ".vuna" name then name :: testFiles rest 
 specOf : PkgTestOpts -> Package -> String -> PkgTestSpec
 specOf opts pkg rel = PkgTestSpec pkg rel "${ownerOf pkg}/typed/${rel}" opts.pkgTimeout
 
--- | 内部：`--backend` 选择——包内测试的 matrix 是 tool，只属于 ocaml。
+-- | 内部：`--backend` 选择——包内测试的 matrix 是 tool，只属于 native。
 backendOk : PkgTestOpts -> String -> Bool
 backendOk opts _rel =
   case opts.pkgBackends of
     [] => True
     pats => anyBackend pats
 
--- | 内部：任一 backend 命中 ocaml / all。
+-- | 内部：任一 backend 命中 native / all。
 anyBackend : List String -> Bool
 anyBackend [] = False
-anyBackend (b :: rest) = if b == "all" || b == "ocaml" then True else anyBackend rest
+anyBackend (b :: rest) = if b == "all" || b == "native" then True else anyBackend rest
 
 -- | 内部：多值 OR 子串匹配（空 = 全部）。
 matchesFilter : List String -> String -> String -> Bool

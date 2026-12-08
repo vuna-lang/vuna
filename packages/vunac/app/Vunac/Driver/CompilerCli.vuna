@@ -46,7 +46,7 @@ import Base.Effect.Tty as EffTty
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
-compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--target ocaml|wasm|native] (<entry.vuna> | <package-dir>) <out-dir>
+compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--target native|wasm] (<entry.vuna> | <package-dir>) <out-dir>
   ${prog} check [--release] [--continue-on-error] [--fix] [--lib|--app|--tests|--all] (<file.vuna> | <package-dir>)
   <file.vuna>            带 module 头时按库模块检查（包上下文），否则按入口文件
   --lib                  检查库面（[export].modules；无 [export] 的入口包检查 lib/ 全部模块；默认；纯入口包无 lib 时默认回退 --app）
@@ -55,7 +55,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--targe
   --all                  等价于 --lib --app --tests；多个 scope flag 可叠加
   --fix                  应用可安全自动修复的 warning suggestion（当前：未使用 import）
   ${prog} build [--release] [--continue-on-error] (<file.vuna> | <package-dir>)
-  ${prog} pack [--release] [--no-compile] [--out DIR] [--package NAME] [--entry FILE] [--target ocaml|wasm|native] [--wasm-opt N] [DIR]
+  ${prog} pack [--release] [--no-compile] [--out DIR] [--package NAME] [--entry FILE] [--target native|wasm] [--wasm-opt N] [DIR]
   --no-print             编译生成的程序不打印 main 结果（默认打印）
   --release              发布构建：拒绝 assert / todo 等调试专用构造
   --wasm-opt N           wasm 产物的 binaryen 优化级别（0–3，默认 3；0 = 不优化）
@@ -549,7 +549,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 False False Nothing
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "native" 3 False False Nothing
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
@@ -817,7 +817,7 @@ compileParse prog printResult entry outDir args o =
 
 -- | `--target` 的合法取值（未知目标必须是参数错误，不得静默回落到 OCaml）。
 isKnownTarget : String -> Bool
-isKnownTarget t = t == "ocaml" || t == "wasm" || t == "native"
+isKnownTarget t = t == "native" || t == "wasm"
 
 compileFinish : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Bool -> Maybe String -> Maybe String -> CliOpts -> Eff r (Int, CliOpts)
 compileFinish prog printResult Nothing outDir o = withOpts o (usageErr prog)
@@ -840,16 +840,7 @@ compileRun printResult entry outDir o =
 -- | 按 `--target` 选择后端；wasm/native 分支不产 OCaml split 目录。
 compileToTarget : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> String -> String -> Eff r (Check (List String, List Diagnostic))
 compileToTarget ctx entry printResult outDir target =
-  if target == "ocaml" then
-    do
-      r <- compileToDir ctx entry printResult outDir
-      pure (
-          case r of
-            ErrC e => ErrC e
-            OkC p => OkC ([], secondOf p)
-        )
-  else
-    compileBackend ctx target entry printResult outDir
+  compileBackend ctx target entry printResult outDir
 
 compileFileEntry : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> String -> String -> CliOpts -> Eff r (Int, CliOpts)
 compileFileEntry printResult entry outDir o =

@@ -26,11 +26,11 @@ layerOf _ = "tool"
 
 -- | 分类 → 该用例要执行的目标（含 ocaml oracle；`tool` / `pure` 只在 ocaml 跑）。
 export targetsOf : String -> List String
-targetsOf "pure-cross" = ["ocaml", "wasm", "native"]
-targetsOf "effect-common" = ["ocaml", "wasm", "native"]
-targetsOf "effect-native" = ["ocaml", "native"]
-targetsOf "effect-wasm" = ["ocaml", "wasm"]
-targetsOf _ = ["ocaml"]
+targetsOf "pure-cross" = ["native", "wasm"]
+targetsOf "effect-common" = ["native", "wasm"]
+targetsOf "effect-native" = ["native"]
+targetsOf "effect-wasm" = ["wasm"]
+targetsOf _ = ["native"]
 
 -- | 派生 tag：`layer:<层次>` 与 `matrix:<分类>`，让 `--filter` 也能按分层筛选。
 export tagsOf : String -> List String
