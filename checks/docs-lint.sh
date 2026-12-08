@@ -45,8 +45,11 @@ report() {
 find docs -name '*.md' -not -path 'docs/.generated/*' | sort >"$tmp/files"
 while IFS= read -r f; do
   dir=$(dirname "$f")
+  # 去掉围栏代码块与行内代码，避免把示例里的 `[text](url)` 当成真链接。
+  awk 'BEGIN { fence = 0 } /^[[:space:]]*```/ { fence = !fence; next } !fence' "$f" |
+    sed 's/`[^`]*`//g' >"$tmp/body"
   # Markdown 行内链接；忽略图片与站外链接。
-  grep -oE '\]\([^)]+\)' "$f" 2>/dev/null | sed 's/^](//; s/)$//' | while IFS= read -r target; do
+  grep -oE '\]\([^)]+\)' "$tmp/body" 2>/dev/null | sed 's/^](//; s/)$//' | while IFS= read -r target; do
     case "$target" in
       http://* | https://* | mailto:* | '#'*) continue ;;
     esac
