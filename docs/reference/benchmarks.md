@@ -407,6 +407,20 @@ P3c-5 起 `bracket` / `finally` 也走 native direct（清理链挂在 fiber 槽
 语义），读数在噪声内。回归见 `effect_common/112_eff_bracket_direct` 与
 `113_eff_bracket_abort_direct`。
 
+入口宿主 handler（Env / Clock / Console / Tty）的 answer row 也走 direct：clause 的
+`case op of` 每个分支各有一个 `MkEff`，lowering 在结果位置继续按 answer row 遍历；
+answer 性从定义签名判断，安装点按派发后的 `Core.*Id` 名字识别。同机
+`--target native --runs 5 --c-ref off`：
+
+| benchmark | before native | after native | alloc before → after |
+| --- | --- | --- | --- |
+| `host_env`（200k 次读环境变量） | 114 ms | 22.8 ms | 390 MB → 25.2 MB |
+| `host_clock`（200k 次读时钟） | 97.0 ms | 14.0 ms | 370 MB → 6.3 MB |
+| `eff_host`（answer 是 Eff 的 Console） | 12.9 ms | 1.58 ms | 26 MB → 0（产物不链 GC） |
+| `eff_entry_host`（入口宿主叶子） | 5.6 ms | 3.0 ms | 10 MB → 0（产物不链 GC） |
+
+`eff_nested` / `eff_install` 的 handler 安装不在这一形状内，读数不变。
+
 **派发 id（P1c）**：机器与 OCaml 运行时的 handler 匹配从 `(key, name)` 字符串改成
 整数 id（`effectId`，字面量在 lowering 折叠）；三端 ratio 与改前同窗口一致
 （`eff_tick` native 4.7x、`eff_install` 15.4x、`eff_host` 31.9x），没有可测收益——

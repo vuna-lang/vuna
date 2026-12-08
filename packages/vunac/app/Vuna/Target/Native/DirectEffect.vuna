@@ -203,7 +203,7 @@ collectClauseClonesGo (g :: rest) used defs acc =
       case irDefBody d of
         Nothing => collectClauseClonesGo rest used defs acc
         Just body =>
-          case transformClause body of
+          case transformClause (defIsAnswer d) body of
             Nothing => collectClauseClonesGo rest used defs acc
             Just info =>
               let
@@ -242,7 +242,7 @@ expandOpH clones opH0 =
       case lookupClone clones g of
         Just c => Just (ClauseInfo (IrGlobal (irDefName (cloneDefOf c))) (cloneAnswerOf c))
         Nothing => Nothing
-    _ => transformClause opH0
+    _ => transformClause False opH0
 
 -- ---------------------------------------------------------------
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
@@ -606,38 +606,56 @@ lowerFromSeeds seeds defs =
 -- ---------------------------------------------------------------
 -- 调用点展开
 -- ---------------------------------------------------------------
+-- | handler 安装点的全局名有两组：派发后的实际入口是 `Core.*Id`（`Base.Effect.Core.*`
+--   只是库层同名入口）；两组都要认，漏网时回退 CPS 而不是生成半套协议。
+coreHandlerNames : List String
+coreHandlerNames =
+  [
+    "Core.handleCore",
+    "Core.handleCoreAt",
+    "Core.handleCoreLin",
+    "Core.handleWith",
+    "Core.handleWithAt",
+    "Base.Effect.Core.handleCore",
+    "Base.Effect.Core.handleCoreAt",
+    "Base.Effect.Core.handleCoreLin",
+    "Base.Effect.Core.handleWith",
+    "Base.Effect.Core.handleWithAt"
+  ]
+
+-- | Id 版入口（能直接展开成 `d_handle`）。
+coreHandlerIdNames : List String
+coreHandlerIdNames =
+  [
+    "Core.handleCoreId",
+    "Core.handleCoreAtId",
+    "Core.handleCoreLinId",
+    "Core.handleWithId",
+    "Core.handleWithAtId",
+    "Base.Effect.Core.handleCoreId",
+    "Base.Effect.Core.handleCoreAtId",
+    "Base.Effect.Core.handleCoreLinId",
+    "Base.Effect.Core.handleWithId",
+    "Base.Effect.Core.handleWithAtId"
+  ]
+
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是派发后的
 --   实际入口；非 Id 版留在这里是为了把「漏网」变回退而不是生成错误代码。
 isHandlerCombinator : String -> Bool
-isHandlerCombinator n =
-  n
-    == "Base.Effect.Core.handleCore"
-    || n
-    == "Base.Effect.Core.handleCoreAt"
-    || n
-    == "Base.Effect.Core.handleCoreLin"
-    || n
-    == "Base.Effect.Core.handleWith"
-    || n
-    == "Base.Effect.Core.handleWithAt"
-    || n
-    == "Core.handleCoreId"
-    || n
-    == "Base.Effect.Core.handleCoreAtId"
-    || n
-    == "Base.Effect.Core.handleCoreLinId"
-    || n == "Base.Effect.Core.handleWithId" || n == "Base.Effect.Core.handleWithAtId"
+isHandlerCombinator n = memName n coreHandlerNames || memName n coreHandlerIdNames
 
 -- | 能直接展开成 `d_handle` 的 Id 入口。
 isExpandableCombinator : String -> Bool
-isExpandableCombinator n =
+isExpandableCombinator n = memName n coreHandlerIdNames
+
+-- | `handleWith*`（opH 是第 7 个实参）。
+isWithHandler : String -> Bool
+isWithHandler n =
   n
-    == "Core.handleCoreId"
+    == "Core.handleWithId"
     || n
-    == "Base.Effect.Core.handleCoreAtId"
-    || n
-    == "Base.Effect.Core.handleCoreLinId"
-    || n == "Base.Effect.Core.handleWithId" || n == "Base.Effect.Core.handleWithAtId"
+    == "Base.Effect.Core.handleWithId"
+    || n == "Core.handleWithAtId" || n == "Base.Effect.Core.handleWithAtId"
 
 -- | `handleWith*` 的实参顺序是 `(n, key, nId, keyId, comp, ret, opH)`；
 --   `handleCore*` 是 `(key, name, keyId, nameId, ret, opH, comp)`。
@@ -660,11 +678,7 @@ expandHandlerCall clones name args next =
 
 -- | `handleWith*` 的 opH 是第 7 个实参；`handleCore*` 是第 6 个。
 opHIndex : String -> Int
-opHIndex name =
-  if name == "Base.Effect.Core.handleWithId" || name == "Base.Effect.Core.handleWithAtId" then
-    6
-  else
-    5
+opHIndex name = if isWithHandler name then 6 else 5
 
 -- | handler 展开所需的实参位置。
 record HandlerArgs where
@@ -676,7 +690,7 @@ record HandlerArgs where
 -- | 按组合子种类取出 `d_handle` 需要的 keyId / nameId / ret / comp。
 argIdsOf : String -> List Ir -> Maybe HandlerArgs
 argIdsOf name args =
-  if name == "Base.Effect.Core.handleWithId" || name == "Base.Effect.Core.handleWithAtId" then
+  if isWithHandler name then
     case (nthIr 2 args, nthIr 3 args, nthIr 4 args, nthIr 5 args) of
       (Just nId, Just keyId, Just comp, Just ret) => Just (HandlerArgs keyId nId ret comp)
       _ => Nothing
@@ -749,20 +763,35 @@ isAnswerTy : Maybe IrTy -> Bool
 isAnswerTy (Just (IrTyData fam _)) = fam == irEffTypeName
 isAnswerTy _ = False
 
+-- | 签名的最右结果类型（剥掉函数箭头）。
+resultTyOf : Maybe IrTy -> Maybe IrTy
+resultTyOf Nothing = Nothing
+resultTyOf (Just ty) = Just (peelFun ty)
+
+-- | 剥到非函数类型。
+peelFun : IrTy -> IrTy
+peelFun (IrTyFun _ c) = peelFun c
+peelFun t = t
+
+-- | 命名 clause 是否是 answer row。派发 / 擦除之后 clause lambda 自己的返回标注可能
+--   已经成了 `Opaque`（`envOpHIOHost` 就是这种），但定义签名仍带着 `Core.Eff` 结果。
+defIsAnswer : IrDef -> Bool
+defIsAnswer d = isAnswerTy (resultTyOf (irDefTy d))
+
 -- | 只接受 `\op k -> body` 且 `k : _ -> _`：clause 的每条执行路径上最多 resume 一次。
 --   resume 在尾位置时改成 `@ir@d@resume`（不返回）；非尾位置改成 `@ir@d@resumeNt`
 --   （续延是「调用」，运行时把 comp 的答案交回来）。abort 路径（不 resume）原样保留。
 --   answer row 的 resume 全在 `MkEff` thunk 里，统一走 `resumeNt`；运行时 `d_handle_a`
 --   在弹帧前把返回的 `Eff` 求值成普通值。
-transformClause : Ir -> Maybe ClauseInfo
-transformClause opH0 =
+transformClause : Bool -> Ir -> Maybe ClauseInfo
+transformClause isAns opH0 =
   case stripClauseWrap opH0 of
     IrLam bs rt body =>
       case runtimeBindersOf bs of
         [op, k] =>
           if not (isFunBinder k) then
             Nothing
-          else if isAnswerTy rt then
+          else if isAns || isAnswerTy rt then
             transformAnswerClause bs rt k body
           else
             case clauseGo (64 + 8 * irSize body) True k body of
@@ -780,25 +809,123 @@ transformAnswerClause : List IrBinder -> Maybe IrTy -> IrBinder -> Ir -> Maybe C
 transformAnswerClause bs rt k body =
   let
     body1 = betaReduceAll (64 + 8 * irSize body) body
-  in case stripClauseWrap body1 of
-    IrCtor fam ctor ty [IrLam lamBs lamRt inner] =>
-      case runtimeBindersOf lamBs of
-        [u] =>
-          if fam == irEffTypeName && ctor == irEffMkCtor then
-            case clauseGo (64 + 8 * irSize inner) False k inner of
-              Nothing => Nothing
-              Just rw => Just (ClauseInfo (IrLam bs rt (IrCtor fam ctor ty [IrLam lamBs lamRt rw.crBody])) True)
-          else
-            transformAnswerBare bs rt k body1
-        _ => transformAnswerBare bs rt k body1
-    _ => transformAnswerBare bs rt k body1
-
--- | answer row 但 clause 体不是 `MkEff` 包装（例如直接返回 `k v`）。
-transformAnswerBare : List IrBinder -> Maybe IrTy -> IrBinder -> Ir -> Maybe ClauseInfo
-transformAnswerBare bs rt k body =
-  case clauseGo (64 + 8 * irSize body) False k body of
+  in case answerGo (64 + 8 * irSize body1) k body1 of
     Nothing => Nothing
     Just rw => Just (ClauseInfo (IrLam bs rt rw.crBody) True)
+
+-- | answer row 的 clause 体：顶层按「产出 `Eff` 值」的位置遍历。
+--
+--   真实的宿主 handler 常写成 `case op of GetEnv n => do v <- prim; k v`：`case` 在
+--   `MkEff` 外面，每个分支各有一个 `MkEff` thunk。这里在 `case` / `if` / `let` /
+--   `NatCase` 的**结果位置**继续按 answer row 处理，碰到 `MkEff` 就把 thunk 体交给
+--   `clauseGo`（resume 一律非尾：`d_resume_nt`）。其它形状退回严格遍历，续延一旦进
+--   lambda / thunk 就整体拒绝。
+answerGo : Int -> IrBinder -> Ir -> Maybe ClauseRewrite
+answerGo fuel k e =
+  if fuel <= 0 then
+    Nothing
+  else
+    case e of
+      IrCtor fam ctor ty [IrLam lamBs lamRt inner] =>
+        if fam == irEffTypeName && ctor == irEffMkCtor then
+          case runtimeBindersOf lamBs of
+            [_] =>
+              case clauseGo (fuel - 1) False k inner of
+                Nothing => Nothing
+                Just rw => Just (ClauseRewrite (IrCtor fam ctor ty [IrLam lamBs lamRt rw.crBody]) rw.crUses rw.crNonTail)
+            _ => Nothing
+        else
+          clauseGo (fuel - 1) False k e
+      IrCase ct rt sc alts =>
+        case clauseGo (fuel - 1) False k sc of
+          Nothing => Nothing
+          Just rs =>
+            case answerAlts (fuel - 1) k alts of
+              Nothing => Nothing
+              Just ra =>
+                case addUses rs.crUses ra.asUses of
+                  Nothing => Nothing
+                  Just n => Just (ClauseRewrite (IrCase ct rt rs.crBody ra.asItems) n (rs.crNonTail || ra.asNonTail))
+      IrNatCase sc fr z su ca =>
+        case clauseGo (fuel - 1) False k sc of
+          Nothing => Nothing
+          Just rs =>
+            case answerAltM (fuel - 1) k z of
+              Nothing => Nothing
+              Just rz =>
+                case answerAltM (fuel - 1) k su of
+                  Nothing => Nothing
+                  Just rsu =>
+                    case answerAltM (fuel - 1) k ca of
+                      Nothing => Nothing
+                      Just rca =>
+                        case addUses rs.crUses (maxUses rz.atUses (maxUses rsu.atUses rca.atUses)) of
+                          Nothing => Nothing
+                          Just n => Just (ClauseRewrite (IrNatCase rs.crBody fr rz.atAlt rsu.atAlt rca.atAlt) n (rs.crNonTail || (rz.atNonTail || (rsu.atNonTail || rca.atNonTail))))
+      IrIf c t el =>
+        case clauseGo (fuel - 1) False k c of
+          Nothing => Nothing
+          Just rc =>
+            case answerGo (fuel - 1) k t of
+              Nothing => Nothing
+              Just rt1 =>
+                case answerGo (fuel - 1) k el of
+                  Nothing => Nothing
+                  Just re =>
+                    case addUses rc.crUses (maxUses rt1.crUses re.crUses) of
+                      Nothing => Nothing
+                      Just n => Just (ClauseRewrite (IrIf rc.crBody rt1.crBody re.crBody) n (rc.crNonTail || (rt1.crNonTail || re.crNonTail)))
+      IrLet bs rhs body =>
+        case clauseGo (fuel - 1) False k rhs of
+          Nothing => Nothing
+          Just r =>
+            case answerGo (fuel - 1) k body of
+              Nothing => Nothing
+              Just bd =>
+                case addUses r.crUses bd.crUses of
+                  Nothing => Nothing
+                  Just n => Just (ClauseRewrite (IrLet bs r.crBody bd.crBody) n (r.crNonTail || bd.crNonTail))
+      IrCast cFrom cTo inner =>
+        case answerGo (fuel - 1) k inner of
+          Nothing => Nothing
+          Just r => Just (ClauseRewrite (IrCast cFrom cTo r.crBody) r.crUses r.crNonTail)
+      IrTail inner =>
+        case answerGo (fuel - 1) k inner of
+          Nothing => Nothing
+          Just r => Just (ClauseRewrite (IrTail r.crBody) r.crUses r.crNonTail)
+      -- 其余形状（变量 / 应用 / 投影 / 字面量 …）不产出 `Eff` 的结构，按严格值处理；
+      -- 新增 `Ir` 构造子落到这条兜底也是安全方向（更保守，宁可回退）。
+      -- vuna-lint: disable-next-line closed-adt-catch-all
+      _ => clauseGo (fuel - 1) False k e
+
+-- | answer 位置的分支：每个分支都产出 `Eff`。
+answerAlts : Int -> IrBinder -> List IrAlt -> Maybe AltsRewrite
+answerAlts fuel k alts =
+  if fuel <= 0 then
+    Nothing
+  else
+    case alts of
+      [] => Just (AltsRewrite [] 0 False)
+      a :: rest =>
+        case answerGo (fuel - 1) k a.irAltBody of
+          Nothing => Nothing
+          Just r =>
+            case answerAlts (fuel - 1) k rest of
+              Nothing => Nothing
+              Just q => Just (AltsRewrite (IrAlt a.irAltCtor a.irAltBinders r.crBody :: q.asItems) (maxUses r.crUses q.asUses) (r.crNonTail || q.asNonTail))
+
+-- | answer 位置的可选分支。
+answerAltM : Int -> IrBinder -> Maybe IrAlt -> Maybe AltRewrite
+answerAltM fuel k m =
+  if fuel <= 0 then
+    Nothing
+  else
+    case m of
+      Nothing => Just (AltRewrite Nothing 0 False)
+      Just a =>
+        case answerGo (fuel - 1) k a.irAltBody of
+          Nothing => Nothing
+          Just r => Just (AltRewrite (Just (IrAlt a.irAltCtor a.irAltBinders r.crBody)) r.crUses r.crNonTail)
 
 -- | 归约 clause 里「立即 lambda 应用」的 β-redex（do 块展开后的 `>>=` / `pure`
 --   实例体），让 `k v` 回到 case / 应用脊上。只代换不复制大实参的 redex。

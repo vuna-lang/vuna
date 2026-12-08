@@ -368,18 +368,13 @@ gh#80 之后 check 不装配 unit，该段只在 build / `vuna-dev ir` 路径出
 2.0×，是因为内存增长本身就有约 1.1 的指数；3.0 才是能区分 n²（≈4×）的下界。
 
 **`answer-row`（native）**：内层 handler 的 clause 先 `perform` 一次外层效应再 resume
-（`bench/programs/t8/eff_host` 的形状），每轮多一次派发：
+（`bench/programs/t8/eff_host` 的形状），每轮多一次派发。这个形状现在走 direct
+lowering（`case op of` 的每个分支各有一个 `MkEff`，见 [benchmarks.md](benchmarks.md)
+的入口宿主 handler 读数），N=20000 是毫秒级，不再按 `MSt.msUsed` 的活续延数增长。
 
-| N | native 运行 | OCaml 同程序 |
-| --- | --- | --- |
-| 20 000 | 155 ms | ~15 ms |
-| 40 000 | 369 ms | — |
-| 80 000 | 1184 ms | — |
-
-同一程序在 OCaml 上快一个数量级以上，所以这条轴只在 native 上量。native 读数本身随规模
-略超线性（2 万 → 8 万 ≈ 7.6×），比值门槛在这里分不清退化，门槛用 N=40000 单档的
-**10 s 绝对上限**（本机读数的 ~27×）抓这一类：`MSt.msUsed` 退回按活续延线性扫描时，
-同一形状的 native 读数从 0.37 s 级掉到分钟级。
+门槛 `checks.vuna-effect-machine-growth` 仍保留 N=40000 单档的 **10 s 绝对上限**：它抓的是
+answer-row 形状退回 CPS 库机器后的量级跳变（旧读数是 0.37 s 级，按活续延线性扫描时掉到
+分钟级），不是 direct 路径的增长率。
 
 ### 5.5 Nat 字面量（canonical literal）
 
