@@ -87,7 +87,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_nativeCapabilityOf:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 48
+  sub rsp, 32
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L15:
@@ -101,11 +101,7 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_nativeCapabilityOf:
   cmp rbx, 5
   jne .L18
   .L16x:
-  call rt_alloc16
-  mov qword ptr [rbp-40], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L19
   .L18:
   cmp rbx, 4

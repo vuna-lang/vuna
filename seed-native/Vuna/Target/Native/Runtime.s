@@ -1144,1383 +1144,1404 @@
   .quad 14
   .ascii ".Lrt_cpop_done"
 .Llit_381:
-  .quad 9
-  .ascii ".Lrt_fs_e"
+  .quad 14
+  .ascii "host_read_line"
 .Llit_382:
   .quad 13
-  .ascii ".Lrt_fs_edone"
+  .ascii ".Lrt_hrl_loop"
 .Llit_383:
-  .quad 7
-  .ascii "fs_fail"
+  .quad 13
+  .ascii ".Lrt_hrl_done"
 .Llit_384:
-  .quad 8
-  .ascii "str_to_c"
-.Llit_385:
-  .quad 11
-  .ascii ".Lrt_stc_ok"
-.Llit_386:
-  .quad 9
-  .ascii "str_to_c2"
-.Llit_387:
-  .quad 12
-  .ascii ".Lrt_stc2_ok"
-.Llit_388:
-  .quad 13
-  .ascii "str_copy_into"
-.Llit_389:
-  .quad 8
-  .ascii "c_strcpy"
-.Llit_390:
-  .quad 9
-  .ascii ".Lrt_ccpy"
-.Llit_391:
-  .quad 14
-  .ascii ".Lrt_ccpy_done"
-.Llit_392:
-  .quad 10
-  .ascii "u64_to_dec"
-.Llit_393:
-  .quad 16
-  .ascii ".Lrt_u64_nonzero"
-.Llit_394:
-  .quad 14
-  .ascii ".Lrt_u64_count"
-.Llit_395:
-  .quad 14
-  .ascii ".Lrt_u64_write"
-.Llit_396:
-  .quad 9
-  .ascii "stat_path"
-.Llit_397:
-  .quad 10
-  .ascii "newfstatat"
-.Llit_398:
-  .quad 10
-  .ascii "lstat_path"
-.Llit_399:
-  .quad 11
-  .ascii "file_exists"
-.Llit_400:
-  .quad 10
-  .ascii "file_mtime"
-.Llit_401:
-  .quad 15
-  .ascii ".Lrt_mtime_fail"
-.Llit_402:
-  .quad 9
-  .ascii "file_size"
-.Llit_403:
-  .quad 15
-  .ascii ".Lrt_fsize_fail"
-.Llit_404:
-  .quad 10
-  .ascii "try_is_dir"
-.Llit_405:
-  .quad 15
-  .ascii ".Lrt_isdir_fail"
-.Llit_406:
-  .quad 4
-  .ascii "sete"
-.Llit_407:
-  .quad 13
-  .ascii "try_read_file"
-.Llit_408:
-  .quad 14
-  .ascii ".Lrt_rf_nostat"
-.Llit_409:
-  .quad 11
-  .ascii ".Lrt_rf_cap"
-.Llit_410:
-  .quad 14
-  .ascii ".Lrt_rf_cap_ok"
-.Llit_411:
-  .quad 6
-  .ascii "openat"
-.Llit_412:
-  .quad 12
-  .ascii ".Lrt_rf_fail"
-.Llit_413:
-  .quad 12
-  .ascii ".Lrt_rf_loop"
-.Llit_414:
   .quad 4
   .ascii "read"
+.Llit_385:
+  .quad 12
+  .ascii ".Lrt_hrl_eof"
+.Llit_386:
+  .quad 15
+  .ascii "host_read_bytes"
+.Llit_387:
+  .quad 12
+  .ascii ".Lrt_hrb_eof"
+.Llit_388:
+  .quad 15
+  .ascii ".Lrt_hrb_cap_ok"
+.Llit_389:
+  .quad 9
+  .ascii ".Lrt_fs_e"
+.Llit_390:
+  .quad 13
+  .ascii ".Lrt_fs_edone"
+.Llit_391:
+  .quad 7
+  .ascii "fs_fail"
+.Llit_392:
+  .quad 8
+  .ascii "str_to_c"
+.Llit_393:
+  .quad 11
+  .ascii ".Lrt_stc_ok"
+.Llit_394:
+  .quad 9
+  .ascii "str_to_c2"
+.Llit_395:
+  .quad 12
+  .ascii ".Lrt_stc2_ok"
+.Llit_396:
+  .quad 13
+  .ascii "str_copy_into"
+.Llit_397:
+  .quad 8
+  .ascii "c_strcpy"
+.Llit_398:
+  .quad 9
+  .ascii ".Lrt_ccpy"
+.Llit_399:
+  .quad 14
+  .ascii ".Lrt_ccpy_done"
+.Llit_400:
+  .quad 10
+  .ascii "u64_to_dec"
+.Llit_401:
+  .quad 16
+  .ascii ".Lrt_u64_nonzero"
+.Llit_402:
+  .quad 14
+  .ascii ".Lrt_u64_count"
+.Llit_403:
+  .quad 14
+  .ascii ".Lrt_u64_write"
+.Llit_404:
+  .quad 9
+  .ascii "stat_path"
+.Llit_405:
+  .quad 10
+  .ascii "newfstatat"
+.Llit_406:
+  .quad 10
+  .ascii "lstat_path"
+.Llit_407:
+  .quad 11
+  .ascii "file_exists"
+.Llit_408:
+  .quad 10
+  .ascii "file_mtime"
+.Llit_409:
+  .quad 15
+  .ascii ".Lrt_mtime_fail"
+.Llit_410:
+  .quad 9
+  .ascii "file_size"
+.Llit_411:
+  .quad 15
+  .ascii ".Lrt_fsize_fail"
+.Llit_412:
+  .quad 10
+  .ascii "try_is_dir"
+.Llit_413:
+  .quad 15
+  .ascii ".Lrt_isdir_fail"
+.Llit_414:
+  .quad 4
+  .ascii "sete"
 .Llit_415:
+  .quad 13
+  .ascii "try_read_file"
+.Llit_416:
+  .quad 14
+  .ascii ".Lrt_rf_nostat"
+.Llit_417:
+  .quad 11
+  .ascii ".Lrt_rf_cap"
+.Llit_418:
+  .quad 14
+  .ascii ".Lrt_rf_cap_ok"
+.Llit_419:
+  .quad 6
+  .ascii "openat"
+.Llit_420:
+  .quad 12
+  .ascii ".Lrt_rf_fail"
+.Llit_421:
+  .quad 12
+  .ascii ".Lrt_rf_loop"
+.Llit_422:
   .quad 17
   .ascii ".Lrt_rf_read_fail"
-.Llit_416:
+.Llit_423:
   .quad 12
   .ascii ".Lrt_rf_done"
-.Llit_417:
-  .quad 5
-  .ascii "close"
-.Llit_418:
-  .quad 19
-  .ascii "try_read_file_range"
-.Llit_419:
-  .quad 13
-  .ascii ".Lrt_rfr_fail"
-.Llit_420:
-  .quad 15
-  .ascii ".Lrt_rfr_off_ok"
-.Llit_421:
-  .quad 16
-  .ascii ".Lrt_rfr_len_pos"
-.Llit_422:
-  .quad 15
-  .ascii ".Lrt_rfr_len_ok"
-.Llit_423:
-  .quad 14
-  .ascii ".Lrt_rfr_empty"
 .Llit_424:
   .quad 5
-  .ascii "lseek"
+  .ascii "close"
 .Llit_425:
-  .quad 18
-  .ascii ".Lrt_rfr_read_fail"
+  .quad 19
+  .ascii "try_read_file_range"
 .Llit_426:
   .quad 13
-  .ascii ".Lrt_rfr_loop"
+  .ascii ".Lrt_rfr_fail"
 .Llit_427:
-  .quad 13
-  .ascii ".Lrt_rfr_done"
+  .quad 15
+  .ascii ".Lrt_rfr_off_ok"
 .Llit_428:
-  .quad 14
-  .ascii "try_write_file"
+  .quad 16
+  .ascii ".Lrt_rfr_len_pos"
 .Llit_429:
-  .quad 12
-  .ascii ".Lrt_wf_fail"
+  .quad 15
+  .ascii ".Lrt_rfr_len_ok"
 .Llit_430:
-  .quad 12
-  .ascii ".Lrt_wf_loop"
+  .quad 14
+  .ascii ".Lrt_rfr_empty"
 .Llit_431:
-  .quad 12
-  .ascii ".Lrt_wf_done"
+  .quad 5
+  .ascii "lseek"
 .Llit_432:
   .quad 18
-  .ascii ".Lrt_wf_write_fail"
+  .ascii ".Lrt_rfr_read_fail"
 .Llit_433:
+  .quad 13
+  .ascii ".Lrt_rfr_loop"
+.Llit_434:
+  .quad 13
+  .ascii ".Lrt_rfr_done"
+.Llit_435:
+  .quad 14
+  .ascii "try_write_file"
+.Llit_436:
+  .quad 12
+  .ascii ".Lrt_wf_fail"
+.Llit_437:
+  .quad 12
+  .ascii ".Lrt_wf_loop"
+.Llit_438:
+  .quad 12
+  .ascii ".Lrt_wf_done"
+.Llit_439:
+  .quad 18
+  .ascii ".Lrt_wf_write_fail"
+.Llit_440:
   .quad 21
   .ascii "try_write_file_atomic"
-.Llit_434:
+.Llit_441:
   .quad 6
   .ascii "getpid"
-.Llit_435:
+.Llit_442:
   .quad 10
   .ascii "tmp_suffix"
-.Llit_436:
+.Llit_443:
   .quad 18
   .ascii ".Lrt_wfa_open_fail"
-.Llit_437:
+.Llit_444:
   .quad 13
   .ascii ".Lrt_wfa_loop"
-.Llit_438:
+.Llit_445:
   .quad 16
   .ascii ".Lrt_wfa_written"
-.Llit_439:
+.Llit_446:
   .quad 19
   .ascii ".Lrt_wfa_write_fail"
-.Llit_440:
+.Llit_447:
   .quad 6
   .ascii "rename"
-.Llit_441:
+.Llit_448:
   .quad 20
   .ascii ".Lrt_wfa_rename_fail"
-.Llit_442:
+.Llit_449:
   .quad 11
   .ascii "remove_tree"
-.Llit_443:
+.Llit_450:
   .quad 12
   .ascii "try_make_dir"
-.Llit_444:
+.Llit_451:
   .quad 7
   .ascii "mkdirat"
-.Llit_445:
+.Llit_452:
   .quad 13
   .ascii ".Lrt_mkdir_ok"
-.Llit_446:
+.Llit_453:
   .quad 17
   .ascii "try_make_dir_excl"
-.Llit_447:
+.Llit_454:
   .quad 14
   .ascii ".Lrt_mkdirx_ok"
-.Llit_448:
+.Llit_455:
   .quad 15
   .ascii "try_remove_file"
-.Llit_449:
+.Llit_456:
   .quad 8
   .ascii "unlinkat"
-.Llit_450:
+.Llit_457:
   .quad 11
   .ascii ".Lrt_rmf_ok"
-.Llit_451:
+.Llit_458:
   .quad 10
   .ascii "try_rename"
-.Llit_452:
+.Llit_459:
   .quad 11
   .ascii ".Lrt_ren_ok"
-.Llit_453:
+.Llit_460:
   .quad 11
   .ascii "try_symlink"
-.Llit_454:
+.Llit_461:
   .quad 9
   .ascii "symlinkat"
-.Llit_455:
+.Llit_462:
   .quad 11
   .ascii ".Lrt_sym_ok"
-.Llit_456:
+.Llit_463:
   .quad 15
   .ascii ".Lrt_rt_stat_ok"
-.Llit_457:
+.Llit_464:
   .quad 10
   .ascii ".Lrt_rt_ok"
-.Llit_458:
+.Llit_465:
   .quad 12
   .ascii ".Lrt_rt_file"
-.Llit_459:
+.Llit_466:
   .quad 17
   .ascii ".Lrt_rt_open_fail"
-.Llit_460:
+.Llit_467:
   .quad 13
   .ascii ".Lrt_rt_outer"
-.Llit_461:
+.Llit_468:
   .quad 10
   .ascii "getdents64"
-.Llit_462:
+.Llit_469:
   .quad 17
   .ascii ".Lrt_rt_read_fail"
-.Llit_463:
+.Llit_470:
   .quad 16
   .ascii ".Lrt_rt_dir_done"
-.Llit_464:
+.Llit_471:
   .quad 13
   .ascii ".Lrt_rt_entry"
-.Llit_465:
+.Llit_472:
   .quad 13
   .ascii ".Lrt_rt_child"
-.Llit_466:
+.Llit_473:
   .quad 12
   .ascii ".Lrt_rt_skip"
-.Llit_467:
+.Llit_474:
   .quad 16
   .ascii ".Lrt_rt_sep_done"
-.Llit_468:
+.Llit_475:
   .quad 18
   .ascii ".Lrt_rt_child_fail"
-.Llit_469:
+.Llit_476:
   .quad 5
   .ascii "rmdir"
-.Llit_470:
+.Llit_477:
   .quad 15
   .ascii "try_remove_tree"
-.Llit_471:
+.Llit_478:
   .quad 8
   .ascii "dir_open"
-.Llit_472:
+.Llit_479:
   .quad 9
   .ascii "dir_names"
-.Llit_473:
+.Llit_480:
   .quad 13
   .ascii ".Lrt_dn_outer"
-.Llit_474:
+.Llit_481:
   .quad 11
   .ascii ".Lrt_dn_ret"
-.Llit_475:
+.Llit_482:
   .quad 12
   .ascii ".Lrt_dn_done"
-.Llit_476:
+.Llit_483:
   .quad 13
   .ascii ".Lrt_dn_entry"
-.Llit_477:
-  .quad 12
-  .ascii ".Lrt_dn_take"
-.Llit_478:
-  .quad 12
-  .ascii ".Lrt_dn_skip"
-.Llit_479:
-  .quad 13
-  .ascii ".Lrt_dn_store"
-.Llit_480:
-  .quad 9
-  .ascii "dir_close"
-.Llit_481:
-  .quad 10
-  .ascii "child_push"
-.Llit_482:
-  .quad 18
-  .ascii "child_lock_acquire"
-.Llit_483:
-  .quad 12
-  .ascii ".Lrt_cp_full"
 .Llit_484:
   .quad 12
-  .ascii "child_unlock"
+  .ascii ".Lrt_dn_take"
 .Llit_485:
+  .quad 12
+  .ascii ".Lrt_dn_skip"
+.Llit_486:
+  .quad 13
+  .ascii ".Lrt_dn_store"
+.Llit_487:
+  .quad 9
+  .ascii "dir_close"
+.Llit_488:
+  .quad 10
+  .ascii "child_push"
+.Llit_489:
+  .quad 18
+  .ascii "child_lock_acquire"
+.Llit_490:
+  .quad 12
+  .ascii ".Lrt_cp_full"
+.Llit_491:
+  .quad 12
+  .ascii "child_unlock"
+.Llit_492:
   .quad 10
   .ascii "child_drop"
-.Llit_486:
+.Llit_493:
   .quad 12
   .ascii ".Lrt_cd_done"
-.Llit_487:
+.Llit_494:
   .quad 12
   .ascii ".Lrt_cd_loop"
-.Llit_488:
+.Llit_495:
   .quad 11
   .ascii ".Lrt_cd_hit"
-.Llit_489:
+.Llit_496:
   .quad 15
   .ascii "kill_child_tree"
-.Llit_490:
+.Llit_497:
   .quad 13
   .ascii ".Lrt_kct_done"
-.Llit_491:
+.Llit_498:
   .quad 7
   .ascii "getpgid"
-.Llit_492:
+.Llit_499:
   .quad 12
   .ascii ".Lrt_kct_one"
-.Llit_493:
+.Llit_500:
   .quad 4
   .ascii "kill"
-.Llit_494:
-  .quad 9
-  .ascii "sig_block"
-.Llit_495:
-  .quad 14
-  .ascii "rt_sigprocmask"
-.Llit_496:
-  .quad 11
-  .ascii "sig_unblock"
-.Llit_497:
-  .quad 10
-  .ascii "cmd_run_sh"
-.Llit_498:
-  .quad 5
-  .ascii "pipe2"
-.Llit_499:
-  .quad 14
-  .ascii ".Lrt_sh_nopipe"
-.Llit_500:
-  .quad 7
-  .ascii "sh_path"
 .Llit_501:
   .quad 9
-  .ascii "sh_dash_c"
+  .ascii "sig_block"
 .Llit_502:
-  .quad 13
-  .ascii ".Lrt_sh_noblk"
+  .quad 14
+  .ascii "rt_sigprocmask"
 .Llit_503:
-  .quad 4
-  .ascii "fork"
+  .quad 11
+  .ascii "sig_unblock"
 .Llit_504:
-  .quad 17
-  .ascii ".Lrt_sh_fork_fail"
+  .quad 10
+  .ascii "cmd_run_sh"
 .Llit_505:
-  .quad 13
-  .ascii ".Lrt_sh_child"
+  .quad 5
+  .ascii "pipe2"
 .Llit_506:
-  .quad 12
-  .ascii ".Lrt_sh_wait"
+  .quad 14
+  .ascii ".Lrt_sh_nopipe"
 .Llit_507:
   .quad 7
-  .ascii "setpgid"
+  .ascii "sh_path"
 .Llit_508:
+  .quad 9
+  .ascii "sh_dash_c"
+.Llit_509:
+  .quad 13
+  .ascii ".Lrt_sh_noblk"
+.Llit_510:
+  .quad 4
+  .ascii "fork"
+.Llit_511:
+  .quad 17
+  .ascii ".Lrt_sh_fork_fail"
+.Llit_512:
+  .quad 13
+  .ascii ".Lrt_sh_child"
+.Llit_513:
+  .quad 12
+  .ascii ".Lrt_sh_wait"
+.Llit_514:
+  .quad 7
+  .ascii "setpgid"
+.Llit_515:
   .quad 17
   .ascii ".Lrt_sh_push_full"
-.Llit_509:
+.Llit_516:
   .quad 5
   .ascii "wait4"
-.Llit_510:
+.Llit_517:
   .quad 14
   .ascii ".Lrt_sh_status"
-.Llit_511:
+.Llit_518:
   .quad 16
   .ascii ".Lrt_sh_signaled"
-.Llit_512:
+.Llit_519:
   .quad 5
   .ascii "chdir"
-.Llit_513:
-  .quad 13
-  .ascii ".Lrt_sh_cd_ok"
-.Llit_514:
-  .quad 10
-  .ascii ".Lrt_sh_pg"
-.Llit_515:
-  .quad 10
-  .ascii "env_filter"
-.Llit_516:
-  .quad 6
-  .ascii "execve"
-.Llit_517:
-  .quad 10
-  .ascii "spawn_exec"
-.Llit_518:
-  .quad 13
-  .ascii ".Lrt_sp_noblk"
-.Llit_519:
-  .quad 12
-  .ascii ".Lrt_sp_fail"
 .Llit_520:
   .quad 13
-  .ascii ".Lrt_sp_child"
+  .ascii ".Lrt_sh_cd_ok"
 .Llit_521:
-  .quad 11
-  .ascii ".Lrt_sp_ret"
+  .quad 10
+  .ascii ".Lrt_sh_pg"
 .Llit_522:
   .quad 10
-  .ascii ".Lrt_sp_pg"
+  .ascii "env_filter"
 .Llit_523:
+  .quad 6
+  .ascii "execve"
+.Llit_524:
+  .quad 10
+  .ascii "spawn_exec"
+.Llit_525:
+  .quad 13
+  .ascii ".Lrt_sp_noblk"
+.Llit_526:
+  .quad 12
+  .ascii ".Lrt_sp_fail"
+.Llit_527:
+  .quad 13
+  .ascii ".Lrt_sp_child"
+.Llit_528:
+  .quad 11
+  .ascii ".Lrt_sp_ret"
+.Llit_529:
+  .quad 10
+  .ascii ".Lrt_sp_pg"
+.Llit_530:
   .quad 8
   .ascii "wait_pid"
-.Llit_524:
+.Llit_531:
   .quad 12
   .ascii ".Lrt_wp_fail"
-.Llit_525:
+.Llit_532:
   .quad 16
   .ascii ".Lrt_wp_signaled"
-.Llit_526:
-  .quad 9
-  .ascii "exit_with"
-.Llit_527:
-  .quad 10
-  .ascii "env_lookup"
-.Llit_528:
-  .quad 14
-  .ascii ".Lrt_env_outer"
-.Llit_529:
-  .quad 13
-  .ascii ".Lrt_env_none"
-.Llit_530:
-  .quad 12
-  .ascii ".Lrt_env_cmp"
-.Llit_531:
-  .quad 11
-  .ascii ".Lrt_env_eq"
-.Llit_532:
-  .quad 13
-  .ascii ".Lrt_env_next"
 .Llit_533:
   .quad 9
-  .ascii "parse_u64"
+  .ascii "exit_with"
 .Llit_534:
+  .quad 10
+  .ascii "env_lookup"
+.Llit_535:
+  .quad 14
+  .ascii ".Lrt_env_outer"
+.Llit_536:
+  .quad 13
+  .ascii ".Lrt_env_none"
+.Llit_537:
+  .quad 12
+  .ascii ".Lrt_env_cmp"
+.Llit_538:
+  .quad 11
+  .ascii ".Lrt_env_eq"
+.Llit_539:
+  .quad 13
+  .ascii ".Lrt_env_next"
+.Llit_540:
+  .quad 9
+  .ascii "parse_u64"
+.Llit_541:
   .quad 12
   .ascii ".Lrt_pu_loop"
-.Llit_535:
+.Llit_542:
   .quad 12
   .ascii ".Lrt_pu_done"
-.Llit_536:
+.Llit_543:
   .quad 10
   .ascii "init_stack"
-.Llit_537:
+.Llit_544:
   .quad 9
   .ascii "env_stack"
-.Llit_538:
+.Llit_545:
   .quad 15
   .ascii ".Lrt_is_default"
-.Llit_539:
+.Llit_546:
   .quad 12
   .ascii ".Lrt_is_none"
-.Llit_540:
+.Llit_547:
   .quad 13
   .ascii ".Lrt_is_alloc"
-.Llit_541:
+.Llit_548:
   .quad 8
   .ascii "mprotect"
-.Llit_542:
+.Llit_549:
   .quad 8
   .ascii "init_mem"
-.Llit_543:
+.Llit_550:
   .quad 13
   .ascii "env_mem_limit"
-.Llit_544:
+.Llit_551:
   .quad 15
   .ascii ".Lrt_im_default"
-.Llit_545:
+.Llit_552:
   .quad 11
   .ascii "cgroup_cpus"
-.Llit_546:
+.Llit_553:
   .quad 10
   .ascii "cg_cpu_max"
-.Llit_547:
+.Llit_554:
   .quad 12
   .ascii ".Lrt_cg_none"
-.Llit_548:
+.Llit_555:
   .quad 12
   .ascii ".Lrt_cg_scan"
-.Llit_549:
+.Llit_556:
   .quad 13
   .ascii ".Lrt_cg_space"
-.Llit_550:
+.Llit_557:
   .quad 9
   .ascii "init_cpus"
-.Llit_551:
+.Llit_558:
   .quad 17
   .ascii "sched_getaffinity"
-.Llit_552:
+.Llit_559:
   .quad 12
   .ascii ".Lrt_ic_done"
-.Llit_553:
+.Llit_560:
   .quad 16
   .ascii ".Lrt_ic_cnt_byte"
-.Llit_554:
+.Llit_561:
   .quad 15
   .ascii ".Lrt_ic_cnt_bit"
-.Llit_555:
+.Llit_562:
   .quad 3
   .ascii "jnc"
-.Llit_556:
-  .quad 16
-  .ascii ".Lrt_ic_cnt_next"
-.Llit_557:
-  .quad 8
-  .ascii "env_cpus"
-.Llit_558:
-  .quad 12
-  .ascii ".Lrt_ic_auto"
-.Llit_559:
-  .quad 13
-  .ascii ".Lrt_ic_parse"
-.Llit_560:
-  .quad 17
-  .ascii ".Lrt_ic_unlimited"
-.Llit_561:
-  .quad 13
-  .ascii ".Lrt_ic_apply"
-.Llit_562:
-  .quad 11
-  .ascii ".Lrt_ic_sel"
 .Llit_563:
   .quad 16
-  .ascii ".Lrt_ic_sel_done"
+  .ascii ".Lrt_ic_cnt_next"
 .Llit_564:
+  .quad 8
+  .ascii "env_cpus"
+.Llit_565:
+  .quad 12
+  .ascii ".Lrt_ic_auto"
+.Llit_566:
+  .quad 13
+  .ascii ".Lrt_ic_parse"
+.Llit_567:
+  .quad 17
+  .ascii ".Lrt_ic_unlimited"
+.Llit_568:
+  .quad 13
+  .ascii ".Lrt_ic_apply"
+.Llit_569:
+  .quad 11
+  .ascii ".Lrt_ic_sel"
+.Llit_570:
+  .quad 16
+  .ascii ".Lrt_ic_sel_done"
+.Llit_571:
   .quad 16
   .ascii ".Lrt_ic_sel_next"
-.Llit_565:
+.Llit_572:
   .quad 17
   .ascii "sched_setaffinity"
-.Llit_566:
-  .quad 12
-  .ascii "init_timeout"
-.Llit_567:
-  .quad 11
-  .ascii "env_timeout"
-.Llit_568:
-  .quad 12
-  .ascii ".Lrt_it_done"
-.Llit_569:
-  .quad 7
-  .ascii "sigalrm"
-.Llit_570:
-  .quad 14
-  .ascii "sigreturn_stub"
-.Llit_571:
-  .quad 12
-  .ascii "rt_sigaction"
-.Llit_572:
-  .quad 9
-  .ascii "setitimer"
 .Llit_573:
   .quad 12
-  .ascii "rt_sigreturn"
+  .ascii "init_timeout"
 .Llit_574:
-  .quad 12
-  .ascii ".Lrt_sa_loop"
+  .quad 11
+  .ascii "env_timeout"
 .Llit_575:
-  .quad 13
-  .ascii ".Lrt_sa_write"
+  .quad 12
+  .ascii ".Lrt_it_done"
 .Llit_576:
   .quad 7
-  .ascii "timeout"
+  .ascii "sigalrm"
 .Llit_577:
+  .quad 14
+  .ascii "sigreturn_stub"
+.Llit_578:
+  .quad 12
+  .ascii "rt_sigaction"
+.Llit_579:
+  .quad 9
+  .ascii "setitimer"
+.Llit_580:
+  .quad 12
+  .ascii "rt_sigreturn"
+.Llit_581:
+  .quad 12
+  .ascii ".Lrt_sa_loop"
+.Llit_582:
+  .quad 13
+  .ascii ".Lrt_sa_write"
+.Llit_583:
+  .quad 7
+  .ascii "timeout"
+.Llit_584:
   .quad 9
   .ascii "mem_limit"
-.Llit_578:
+.Llit_585:
   .quad 11
   .ascii "env_inherit"
-.Llit_579:
+.Llit_586:
   .quad 14
   .ascii ".Lrt_ef_filter"
-.Llit_580:
-  .quad 10
-  .ascii "env_prefix"
-.Llit_581:
-  .quad 13
-  .ascii ".Lrt_ef_outer"
-.Llit_582:
-  .quad 12
-  .ascii ".Lrt_ef_done"
-.Llit_583:
-  .quad 11
-  .ascii ".Lrt_ef_pfx"
-.Llit_584:
-  .quad 12
-  .ascii ".Lrt_ef_skip"
-.Llit_585:
-  .quad 12
-  .ascii ".Lrt_ef_keep"
-.Llit_586:
-  .quad 10
-  .ascii ".Lfut_done"
 .Llit_587:
   .quad 10
-  .ascii ".Lfut_wait"
+  .ascii "env_prefix"
 .Llit_588:
+  .quad 13
+  .ascii ".Lrt_ef_outer"
+.Llit_589:
+  .quad 12
+  .ascii ".Lrt_ef_done"
+.Llit_590:
+  .quad 11
+  .ascii ".Lrt_ef_pfx"
+.Llit_591:
+  .quad 12
+  .ascii ".Lrt_ef_skip"
+.Llit_592:
+  .quad 12
+  .ascii ".Lrt_ef_keep"
+.Llit_593:
+  .quad 10
+  .ascii ".Lfut_done"
+.Llit_594:
+  .quad 10
+  .ascii ".Lfut_wait"
+.Llit_595:
   .quad 11
   .ascii "block_begin"
-.Llit_589:
+.Llit_596:
   .quad 5
   .ascii "futex"
-.Llit_590:
+.Llit_597:
   .quad 9
   .ascii "block_end"
-.Llit_591:
+.Llit_598:
   .quad 9
   .ascii "safepoint"
-.Llit_592:
+.Llit_599:
   .quad 10
   .ascii ".Lfun_done"
-.Llit_593:
+.Llit_600:
   .quad 1
   .ascii "1"
-.Llit_594:
+.Llit_601:
   .quad 1
   .ascii "2"
-.Llit_595:
+.Llit_602:
   .quad 10
   .ascii "arch_prctl"
-.Llit_596:
+.Llit_603:
   .quad 8
   .ascii "init_tcb"
-.Llit_597:
+.Llit_604:
   .quad 16
   .ascii "init_tcb_scratch"
-.Llit_598:
+.Llit_605:
   .quad 12
   .ascii "init_threads"
-.Llit_599:
-  .quad 15
-  .ascii ".Lrt_it_stk_def"
-.Llit_600:
-  .quad 15
-  .ascii ".Lrt_it_stk_use"
-.Llit_601:
-  .quad 12
-  .ascii ".Lrt_gw_wait"
-.Llit_602:
-  .quad 12
-  .ascii ".Lrt_gw_done"
-.Llit_603:
-  .quad 15
-  .ascii ".Lrt_pub_repark"
-.Llit_604:
-  .quad 12
-  .ascii ".Lrt_sp_fast"
-.Llit_605:
-  .quad 3
-  .ascii "sp0"
 .Llit_606:
   .quad 15
-  .ascii ".Lrt_sp_publish"
+  .ascii ".Lrt_it_stk_def"
 .Llit_607:
+  .quad 15
+  .ascii ".Lrt_it_stk_use"
+.Llit_608:
+  .quad 12
+  .ascii ".Lrt_gw_wait"
+.Llit_609:
+  .quad 12
+  .ascii ".Lrt_gw_done"
+.Llit_610:
+  .quad 15
+  .ascii ".Lrt_pub_repark"
+.Llit_611:
+  .quad 12
+  .ascii ".Lrt_sp_fast"
+.Llit_612:
+  .quad 3
+  .ascii "sp0"
+.Llit_613:
+  .quad 15
+  .ascii ".Lrt_sp_publish"
+.Llit_614:
   .quad 3
   .ascii "_sp"
-.Llit_608:
+.Llit_615:
   .quad 18
   .ascii ".Lrt_pub_repark_sp"
-.Llit_609:
+.Llit_616:
   .quad 15
   .ascii ".Lrt_be_publish"
-.Llit_610:
+.Llit_617:
   .quad 3
   .ascii "be0"
-.Llit_611:
+.Llit_618:
   .quad 3
   .ascii "_be"
-.Llit_612:
+.Llit_619:
   .quad 18
   .ascii ".Lrt_pub_repark_be"
-.Llit_613:
+.Llit_620:
   .quad 12
   .ascii ".Lrt_bt_skip"
-.Llit_614:
+.Llit_621:
   .quad 13
   .ascii ".Lrt_bt2_skip"
-.Llit_615:
+.Llit_622:
   .quad 15
   .ascii "thread_register"
-.Llit_616:
+.Llit_623:
   .quad 12
   .ascii ".Lrt_tr_loop"
-.Llit_617:
+.Llit_624:
   .quad 12
   .ascii ".Lrt_tr_full"
-.Llit_618:
+.Llit_625:
   .quad 11
   .ascii ".Lrt_tr_got"
-.Llit_619:
+.Llit_626:
   .quad 10
   .ascii ".Lrt_tr_hi"
-.Llit_620:
+.Llit_627:
   .quad 15
   .ascii ".Lrt_tr_hi_done"
-.Llit_621:
-  .quad 15
-  .ascii "dead_stack_push"
-.Llit_622:
-  .quad 13
-  .ascii ".Lrt_dsp_lock"
-.Llit_623:
-  .quad 15
-  .ascii ".Lrt_dsp_locked"
-.Llit_624:
-  .quad 13
-  .ascii ".Lrt_dsp_full"
-.Llit_625:
-  .quad 14
-  .ascii "dead_stack_pop"
-.Llit_626:
-  .quad 14
-  .ascii ".Lrt_dpop_lock"
-.Llit_627:
-  .quad 16
-  .ascii ".Lrt_dpop_locked"
 .Llit_628:
   .quad 15
-  .ascii ".Lrt_dpop_empty"
+  .ascii "dead_stack_push"
 .Llit_629:
-  .quad 16
-  .ascii "thread_wait_dead"
-.Llit_630:
   .quad 13
-  .ascii ".Lrt_twd_loop"
+  .ascii ".Lrt_dsp_lock"
+.Llit_630:
+  .quad 15
+  .ascii ".Lrt_dsp_locked"
 .Llit_631:
   .quad 13
-  .ascii ".Lrt_twd_done"
+  .ascii ".Lrt_dsp_full"
 .Llit_632:
-  .quad 12
-  .ascii "thread_spawn"
+  .quad 14
+  .ascii "dead_stack_pop"
 .Llit_633:
-  .quad 12
-  .ascii ".Lrt_ts_mmap"
+  .quad 14
+  .ascii ".Lrt_dpop_lock"
 .Llit_634:
-  .quad 13
-  .ascii ".Lrt_ts_stack"
+  .quad 16
+  .ascii ".Lrt_dpop_locked"
 .Llit_635:
-  .quad 18
-  .ascii ".Lrt_ts_scratch_ok"
+  .quad 15
+  .ascii ".Lrt_dpop_empty"
 .Llit_636:
-  .quad 12
-  .ascii ".Lrt_ts_full"
+  .quad 16
+  .ascii "thread_wait_dead"
 .Llit_637:
-  .quad 5
-  .ascii "clone"
+  .quad 13
+  .ascii ".Lrt_twd_loop"
 .Llit_638:
   .quad 13
-  .ascii ".Lrt_ts_child"
+  .ascii ".Lrt_twd_done"
 .Llit_639:
   .quad 12
-  .ascii ".Lrt_ts_fail"
+  .ascii "thread_spawn"
 .Llit_640:
   .quad 12
-  .ascii ".Lrt_ts_wait"
+  .ascii ".Lrt_ts_mmap"
 .Llit_641:
-  .quad 15
-  .ascii ".Lrt_ts_publish"
+  .quad 13
+  .ascii ".Lrt_ts_stack"
 .Llit_642:
   .quad 18
-  .ascii ".Lrt_pub_repark_ts"
+  .ascii ".Lrt_ts_scratch_ok"
 .Llit_643:
   .quad 12
-  .ascii ".Lrt_ts_call"
+  .ascii ".Lrt_ts_full"
 .Llit_644:
+  .quad 5
+  .ascii "clone"
+.Llit_645:
+  .quad 13
+  .ascii ".Lrt_ts_child"
+.Llit_646:
+  .quad 12
+  .ascii ".Lrt_ts_fail"
+.Llit_647:
+  .quad 12
+  .ascii ".Lrt_ts_wait"
+.Llit_648:
+  .quad 15
+  .ascii ".Lrt_ts_publish"
+.Llit_649:
+  .quad 18
+  .ascii ".Lrt_pub_repark_ts"
+.Llit_650:
+  .quad 12
+  .ascii ".Lrt_ts_call"
+.Llit_651:
   .quad 15
   .ascii ".Lrt_gw_wait_ts"
-.Llit_645:
+.Llit_652:
   .quad 15
   .ascii ".Lrt_gw_done_ts"
-.Llit_646:
+.Llit_653:
   .quad 11
   .ascii ".Lrt_ts_sig"
-.Llit_647:
-  .quad 14
-  .ascii ".Lrt_ts_nondet"
-.Llit_648:
-  .quad 16
-  .ascii ".Lrt_ts_detached"
-.Llit_649:
-  .quad 15
-  .ascii ".Lrt_ts_joining"
-.Llit_650:
-  .quad 4
-  .ascii "exit"
-.Llit_651:
-  .quad 22
-  .ascii ".Lrt_ts_full_noscratch"
-.Llit_652:
-  .quad 11
-  .ascii "thread_join"
-.Llit_653:
-  .quad 13
-  .ascii ".Lrt_tj_claim"
 .Llit_654:
   .quad 14
-  .ascii ".Lrt_tj_result"
+  .ascii ".Lrt_ts_nondet"
 .Llit_655:
-  .quad 13
-  .ascii ".Lrt_tj_owned"
+  .quad 16
+  .ascii ".Lrt_ts_detached"
 .Llit_656:
-  .quad 12
-  .ascii ".Lrt_tj_free"
+  .quad 15
+  .ascii ".Lrt_ts_joining"
 .Llit_657:
-  .quad 13
-  .ascii "thread_detach"
+  .quad 4
+  .ascii "exit"
 .Llit_658:
-  .quad 12
-  .ascii ".Lrt_td_loop"
+  .quad 22
+  .ascii ".Lrt_ts_full_noscratch"
 .Llit_659:
-  .quad 12
-  .ascii ".Lrt_td_done"
+  .quad 11
+  .ascii "thread_join"
 .Llit_660:
   .quad 13
-  .ascii ".Lrt_td_claim"
+  .ascii ".Lrt_tj_claim"
 .Llit_661:
-  .quad 12
-  .ascii "thread_yield"
+  .quad 14
+  .ascii ".Lrt_tj_result"
 .Llit_662:
-  .quad 11
-  .ascii "sched_yield"
+  .quad 13
+  .ascii ".Lrt_tj_owned"
 .Llit_663:
-  .quad 9
-  .ascii "thread_id"
+  .quad 12
+  .ascii ".Lrt_tj_free"
 .Llit_664:
-  .quad 18
-  .ascii "thread_parallelism"
+  .quad 13
+  .ascii "thread_detach"
 .Llit_665:
-  .quad 11
-  .ascii ".Lrt_tp_def"
+  .quad 12
+  .ascii ".Lrt_td_loop"
 .Llit_666:
   .quad 12
-  .ascii ".Lrt_tp_byte"
+  .ascii ".Lrt_td_done"
 .Llit_667:
-  .quad 11
-  .ascii ".Lrt_tp_bit"
+  .quad 13
+  .ascii ".Lrt_td_claim"
 .Llit_668:
   .quad 12
-  .ascii ".Lrt_tp_next"
+  .ascii "thread_yield"
 .Llit_669:
-  .quad 9
-  .ascii "mutex_new"
+  .quad 11
+  .ascii "sched_yield"
 .Llit_670:
-  .quad 10
-  .ascii "mutex_lock"
+  .quad 9
+  .ascii "thread_id"
 .Llit_671:
-  .quad 12
-  .ascii ".Lrt_ml_done"
+  .quad 18
+  .ascii "thread_parallelism"
 .Llit_672:
-  .quad 12
-  .ascii ".Lrt_ml_wait"
+  .quad 11
+  .ascii ".Lrt_tp_def"
 .Llit_673:
-  .quad 14
-  .ascii "mutex_try_lock"
-.Llit_674:
   .quad 12
-  .ascii "mutex_unlock"
+  .ascii ".Lrt_tp_byte"
+.Llit_674:
+  .quad 11
+  .ascii ".Lrt_tp_bit"
 .Llit_675:
   .quad 12
-  .ascii ".Lrt_mu_done"
+  .ascii ".Lrt_tp_next"
 .Llit_676:
-  .quad 11
-  .ascii "condvar_new"
+  .quad 9
+  .ascii "mutex_new"
 .Llit_677:
-  .quad 12
-  .ascii "condvar_wait"
-.Llit_678:
-  .quad 14
-  .ascii "condvar_signal"
-.Llit_679:
-  .quad 17
-  .ascii "condvar_broadcast"
-.Llit_680:
   .quad 10
-  .ascii "atomic_new"
+  .ascii "mutex_lock"
+.Llit_678:
+  .quad 12
+  .ascii ".Lrt_ml_done"
+.Llit_679:
+  .quad 12
+  .ascii ".Lrt_ml_wait"
+.Llit_680:
+  .quad 14
+  .ascii "mutex_try_lock"
 .Llit_681:
-  .quad 11
-  .ascii "atomic_load"
+  .quad 12
+  .ascii "mutex_unlock"
 .Llit_682:
   .quad 12
-  .ascii "atomic_store"
+  .ascii ".Lrt_mu_done"
 .Llit_683:
-  .quad 16
-  .ascii "atomic_fetch_add"
+  .quad 11
+  .ascii "condvar_new"
 .Llit_684:
   .quad 12
-  .ascii ".Lrt_af_loop"
+  .ascii "condvar_wait"
 .Llit_685:
+  .quad 14
+  .ascii "condvar_signal"
+.Llit_686:
+  .quad 17
+  .ascii "condvar_broadcast"
+.Llit_687:
+  .quad 10
+  .ascii "atomic_new"
+.Llit_688:
+  .quad 11
+  .ascii "atomic_load"
+.Llit_689:
+  .quad 12
+  .ascii "atomic_store"
+.Llit_690:
+  .quad 16
+  .ascii "atomic_fetch_add"
+.Llit_691:
+  .quad 12
+  .ascii ".Lrt_af_loop"
+.Llit_692:
   .quad 15
   .ascii "atomic_exchange"
-.Llit_686:
+.Llit_693:
   .quad 10
   .ascii "atomic_cas"
-.Llit_687:
+.Llit_694:
   .quad 15
   .ascii "rt_fiber_stages"
-.Llit_688:
+.Llit_695:
   .quad 14
   .ascii "rt_fiber_iters"
-.Llit_689:
+.Llit_696:
   .quad 14
   .ascii "rt_fiber_count"
-.Llit_690:
+.Llit_697:
   .quad 15
   .ascii "rt_fiber_alloc0"
-.Llit_691:
+.Llit_698:
   .quad 14
   .ascii "rt_fiber_phase"
-.Llit_692:
+.Llit_699:
   .quad 11
   .ascii "rt_fiber_op"
-.Llit_693:
+.Llit_700:
   .quad 15
   .ascii "rt_fiber_result"
-.Llit_694:
+.Llit_701:
   .quad 12
   .ascii "rt_fiber_acc"
-.Llit_695:
+.Llit_702:
   .quad 13
   .ascii "rt_fiber_done"
-.Llit_696:
+.Llit_703:
   .quad 15
   .ascii "rt_fiber_alloc1"
-.Llit_697:
+.Llit_704:
   .quad 26
   .ascii "VUNA_NATIVE_FIBER_SELFTEST"
-.Llit_698:
+.Llit_705:
   .quad 1
   .ascii "\012"
-.Llit_699:
+.Llit_706:
   .quad 14
   .ascii "/proc/self/exe"
-.Llit_700:
+.Llit_707:
   .quad 4
   .ascii ".tmp"
-.Llit_701:
+.Llit_708:
   .quad 7
   .ascii "/bin/sh"
-.Llit_702:
+.Llit_709:
   .quad 2
   .ascii "-c"
-.Llit_703:
+.Llit_710:
   .quad 18
   .ascii "env_fiber_selftest"
-.Llit_704:
-  .quad 9
-  .ascii "fiber_new"
-.Llit_705:
-  .quad 9
-  .ascii ".Lfn_find"
-.Llit_706:
-  .quad 10
-  .ascii ".Lfn_fresh"
-.Llit_707:
-  .quad 10
-  .ascii ".Lfn_reuse"
-.Llit_708:
-  .quad 9
-  .ascii ".Lfn_fail"
-.Llit_709:
-  .quad 9
-  .ascii ".Lfn_slot"
-.Llit_710:
-  .quad 11
-  .ascii ".Lfn_cached"
 .Llit_711:
   .quad 9
-  .ascii ".Lfn_init"
+  .ascii "fiber_new"
 .Llit_712:
-  .quad 12
-  .ascii ".Lfn_no_grow"
-.Llit_713:
   .quad 9
-  .ascii ".Lfn_done"
+  .ascii ".Lfn_find"
+.Llit_713:
+  .quad 10
+  .ascii ".Lfn_fresh"
 .Llit_714:
   .quad 10
-  .ascii "fiber_free"
+  .ascii ".Lfn_reuse"
 .Llit_715:
-  .quad 12
-  .ascii "fiber_switch"
+  .quad 9
+  .ascii ".Lfn_fail"
 .Llit_716:
-  .quad 17
-  .ascii "rt_fiber_handlers"
+  .quad 9
+  .ascii ".Lfn_slot"
 .Llit_717:
   .quad 11
-  .ascii "rt_fiber_h1"
+  .ascii ".Lfn_cached"
 .Llit_718:
-  .quad 11
-  .ascii "rt_fiber_h2"
+  .quad 9
+  .ascii ".Lfn_init"
 .Llit_719:
-  .quad 16
-  .ascii "rt_fiber_hop_key"
+  .quad 12
+  .ascii ".Lfn_no_grow"
 .Llit_720:
-  .quad 16
-  .ascii "rt_fiber_hop_val"
+  .quad 9
+  .ascii ".Lfn_done"
 .Llit_721:
-  .quad 18
-  .ascii "rt_fiber_hop_frame"
+  .quad 10
+  .ascii "fiber_free"
 .Llit_722:
-  .quad 16
-  .ascii "rt_fiber_hresume"
+  .quad 12
+  .ascii "fiber_switch"
 .Llit_723:
-  .quad 13
-  .ascii "rt_fiber_hacc"
+  .quad 17
+  .ascii "rt_fiber_handlers"
 .Llit_724:
-  .quad 14
-  .ascii "rt_fiber_hdone"
+  .quad 11
+  .ascii "rt_fiber_h1"
 .Llit_725:
   .quad 11
-  .ascii "fiber_entry"
+  .ascii "rt_fiber_h2"
 .Llit_726:
+  .quad 16
+  .ascii "rt_fiber_hop_key"
+.Llit_727:
+  .quad 16
+  .ascii "rt_fiber_hop_val"
+.Llit_728:
+  .quad 18
+  .ascii "rt_fiber_hop_frame"
+.Llit_729:
+  .quad 16
+  .ascii "rt_fiber_hresume"
+.Llit_730:
+  .quad 13
+  .ascii "rt_fiber_hacc"
+.Llit_731:
+  .quad 14
+  .ascii "rt_fiber_hdone"
+.Llit_732:
+  .quad 11
+  .ascii "fiber_entry"
+.Llit_733:
   .quad 9
   .ascii ".Lfe_loop"
-.Llit_727:
+.Llit_734:
   .quad 11
   .ascii ".Lfe_phase1"
-.Llit_728:
+.Llit_735:
   .quad 11
   .ascii ".Lfe_phase2"
-.Llit_729:
+.Llit_736:
   .quad 11
   .ascii ".Lfe_phase3"
-.Llit_730:
+.Llit_737:
   .quad 11
   .ascii ".Lfe_phase4"
-.Llit_731:
+.Llit_738:
   .quad 11
   .ascii ".Lfe_switch"
-.Llit_732:
-  .quad 9
-  .ascii ".Lfe_fail"
-.Llit_733:
-  .quad 12
-  .ascii ".Lfe_p3_done"
-.Llit_734:
-  .quad 13
-  .ascii "fiber_perform"
-.Llit_735:
-  .quad 15
-  .ascii "rt_fiber_halloc"
-.Llit_736:
-  .quad 14
-  .ascii "fiber_selftest"
-.Llit_737:
-  .quad 8
-  .ascii ".Lfs_off"
-.Llit_738:
-  .quad 9
-  .ascii ".Lfs_fail"
 .Llit_739:
   .quad 9
-  .ascii ".Lfs_loop"
+  .ascii ".Lfe_fail"
 .Llit_740:
-  .quad 10
-  .ascii ".Lfs_check"
+  .quad 12
+  .ascii ".Lfe_p3_done"
 .Llit_741:
-  .quad 14
-  .ascii ".Lfs_perf_loop"
+  .quad 13
+  .ascii "fiber_perform"
 .Llit_742:
   .quad 15
-  .ascii ".Lfs_perf_check"
+  .ascii "rt_fiber_halloc"
 .Llit_743:
-  .quad 13
-  .ascii ".Lfs_fail_acc"
-.Llit_744:
   .quad 14
-  .ascii ".Lfs_fail_heap"
+  .ascii "fiber_selftest"
+.Llit_744:
+  .quad 8
+  .ascii ".Lfs_off"
 .Llit_745:
   .quad 9
-  .ascii "op_add100"
+  .ascii ".Lfs_fail"
 .Llit_746:
   .quad 9
-  .ascii "op_double"
+  .ascii ".Lfs_loop"
 .Llit_747:
+  .quad 10
+  .ascii ".Lfs_check"
+.Llit_748:
+  .quad 14
+  .ascii ".Lfs_perf_loop"
+.Llit_749:
+  .quad 15
+  .ascii ".Lfs_perf_check"
+.Llit_750:
+  .quad 13
+  .ascii ".Lfs_fail_acc"
+.Llit_751:
+  .quad 14
+  .ascii ".Lfs_fail_heap"
+.Llit_752:
+  .quad 9
+  .ascii "op_add100"
+.Llit_753:
+  .quad 9
+  .ascii "op_double"
+.Llit_754:
   .quad 11
   .ascii ".Lfs_h_loop"
-.Llit_748:
+.Llit_755:
   .quad 12
   .ascii ".Lfs_h_check"
-.Llit_749:
+.Llit_756:
   .quad 14
   .ascii "d_selftest_ret"
-.Llit_750:
+.Llit_757:
   .quad 14
   .ascii "d_selftest_oph"
-.Llit_751:
+.Llit_758:
   .quad 15
   .ascii "d_selftest_comp"
-.Llit_752:
+.Llit_759:
   .quad 8
   .ascii "d_handle"
-.Llit_753:
+.Llit_760:
   .quad 7
   .ascii ".Lfs_ok"
-.Llit_754:
-  .quad 10
-  .ascii "rt_d_alloc"
-.Llit_755:
-  .quad 9
-  .ascii ".Lfp_find"
-.Llit_756:
-  .quad 10
-  .ascii ".Lfp_found"
-.Llit_757:
-  .quad 17
-  .ascii "fiber_switch_tail"
-.Llit_758:
-  .quad 20
-  .ascii "restore_handler_loop"
-.Llit_759:
-  .quad 17
-  .ascii "switch_to_handler"
-.Llit_760:
-  .quad 13
-  .ascii "d_child_entry"
 .Llit_761:
   .quad 10
-  .ascii ".Ldc_plain"
+  .ascii "rt_d_alloc"
 .Llit_762:
+  .quad 9
+  .ascii ".Lfp_find"
+.Llit_763:
+  .quad 10
+  .ascii ".Lfp_found"
+.Llit_764:
+  .quad 17
+  .ascii "fiber_switch_tail"
+.Llit_765:
+  .quad 20
+  .ascii "restore_handler_loop"
+.Llit_766:
+  .quad 17
+  .ascii "switch_to_handler"
+.Llit_767:
+  .quad 13
+  .ascii "d_child_entry"
+.Llit_768:
+  .quad 10
+  .ascii ".Ldc_plain"
+.Llit_769:
   .quad 13
   .ascii ".Ldc_snapshot"
-.Llit_763:
+.Llit_770:
   .quad 15
   .ascii "cleanups_unwind"
-.Llit_764:
+.Llit_771:
   .quad 9
   .ascii ".Lcu_loop"
-.Llit_765:
-  .quad 9
-  .ascii ".Lcu_done"
-.Llit_766:
-  .quad 13
-  .ascii "d_handle_impl"
-.Llit_767:
-  .quad 9
-  .ascii ".Ldh_loop"
-.Llit_768:
-  .quad 9
-  .ascii ".Ldh_done"
-.Llit_769:
-  .quad 9
-  .ascii ".Ldh_perf"
-.Llit_770:
-  .quad 11
-  .ascii ".Ldh_unwind"
-.Llit_771:
-  .quad 11
-  .ascii ".Ldh_done_a"
 .Llit_772:
   .quad 9
-  .ascii ".Ldh_free"
+  .ascii ".Lcu_done"
 .Llit_773:
-  .quad 15
-  .ascii ".Ldh_unwind_pop"
+  .quad 13
+  .ascii "d_handle_impl"
 .Llit_774:
-  .quad 10
-  .ascii "d_handle_a"
+  .quad 9
+  .ascii ".Ldh_loop"
 .Llit_775:
-  .quad 6
-  .ascii "d_self"
+  .quad 9
+  .ascii ".Ldh_done"
 .Llit_776:
   .quad 9
-  .ascii "d_perform"
+  .ascii ".Ldh_perf"
 .Llit_777:
-  .quad 9
-  .ascii ".Ldp_loop"
+  .quad 11
+  .ascii ".Ldh_unwind"
 .Llit_778:
-  .quad 14
-  .ascii ".Ldp_unhandled"
+  .quad 11
+  .ascii ".Ldh_done_a"
 .Llit_779:
   .quad 9
-  .ascii ".Ldp_next"
+  .ascii ".Ldh_free"
 .Llit_780:
+  .quad 15
+  .ascii ".Ldh_unwind_pop"
+.Llit_781:
+  .quad 10
+  .ascii "d_handle_a"
+.Llit_782:
+  .quad 6
+  .ascii "d_self"
+.Llit_783:
+  .quad 9
+  .ascii "d_perform"
+.Llit_784:
+  .quad 9
+  .ascii ".Ldp_loop"
+.Llit_785:
+  .quad 14
+  .ascii ".Ldp_unhandled"
+.Llit_786:
+  .quad 9
+  .ascii ".Ldp_next"
+.Llit_787:
   .quad 10
   .ascii ".Ldp_plain"
-.Llit_781:
+.Llit_788:
   .quad 13
   .ascii ".Ldp_snapshot"
-.Llit_782:
+.Llit_789:
   .quad 10
   .ascii ".Ldp_after"
-.Llit_783:
+.Llit_790:
   .quad 8
   .ascii ".Ldp_ret"
-.Llit_784:
+.Llit_791:
   .quad 8
   .ascii "d_resume"
-.Llit_785:
+.Llit_792:
   .quad 11
   .ascii "d_resume_nt"
-.Llit_786:
+.Llit_793:
   .quad 10
   .ascii ".Ldrn_done"
-.Llit_787:
+.Llit_794:
   .quad 9
   .ascii ".Ldrn_out"
-.Llit_788:
+.Llit_795:
   .quad 10
   .ascii ".Ldsc_fail"
-.Llit_789:
+.Llit_796:
   .quad 9
   .ascii ".Ldsc_ret"
-.Llit_790:
+.Llit_797:
   .quad 3
   .ascii "mul"
-.Llit_791:
+.Llit_798:
   .quad 7
   .ascii "bit_and"
-.Llit_792:
-  .quad 6
-  .ascii "bit_or"
-.Llit_793:
-  .quad 7
-  .ascii "bit_xor"
-.Llit_794:
-  .quad 6
-  .ascii "eq_int"
-.Llit_795:
-  .quad 7
-  .ascii "neq_int"
-.Llit_796:
-  .quad 5
-  .ascii "setne"
-.Llit_797:
-  .quad 6
-  .ascii "lt_int"
-.Llit_798:
-  .quad 4
-  .ascii "setl"
 .Llit_799:
   .quad 6
-  .ascii "le_int"
+  .ascii "bit_or"
 .Llit_800:
-  .quad 5
-  .ascii "setle"
+  .quad 7
+  .ascii "bit_xor"
 .Llit_801:
   .quad 6
-  .ascii "gt_int"
+  .ascii "eq_int"
 .Llit_802:
+  .quad 7
+  .ascii "neq_int"
+.Llit_803:
+  .quad 5
+  .ascii "setne"
+.Llit_804:
+  .quad 6
+  .ascii "lt_int"
+.Llit_805:
+  .quad 4
+  .ascii "setl"
+.Llit_806:
+  .quad 6
+  .ascii "le_int"
+.Llit_807:
+  .quad 5
+  .ascii "setle"
+.Llit_808:
+  .quad 6
+  .ascii "gt_int"
+.Llit_809:
   .quad 4
   .ascii "setg"
-.Llit_803:
+.Llit_810:
   .quad 6
   .ascii "ge_int"
-.Llit_804:
+.Llit_811:
   .quad 9
   .ascii "obs_level"
-.Llit_805:
+.Llit_812:
   .quad 11
   .ascii "obs_counter"
-.Llit_806:
+.Llit_813:
   .quad 8
   .ascii "obs_mark"
-.Llit_807:
+.Llit_814:
   .quad 14
   .ascii "obs_span_begin"
-.Llit_808:
+.Llit_815:
   .quad 12
   .ascii "obs_span_end"
-.Llit_809:
+.Llit_816:
   .quad 16
   .ascii "obs_sample_start"
-.Llit_810:
+.Llit_817:
   .quad 15
   .ascii "obs_sample_stop"
-.Llit_811:
+.Llit_818:
   .quad 6
   .ascii "str_lt"
-.Llit_812:
+.Llit_819:
   .quad 6
   .ascii "str_le"
-.Llit_813:
+.Llit_820:
   .quad 6
   .ascii "str_gt"
-.Llit_814:
+.Llit_821:
   .quad 6
   .ascii "str_ge"
-.Llit_815:
+.Llit_822:
   .quad 14
   .ascii "prim_eff_print"
-.Llit_816:
+.Llit_823:
   .quad 15
   .ascii "prim_eff_eprint"
-.Llit_817:
+.Llit_824:
   .quad 9
   .ascii "float_add"
-.Llit_818:
+.Llit_825:
   .quad 9
   .ascii "float_sub"
-.Llit_819:
+.Llit_826:
   .quad 9
   .ascii "float_mul"
-.Llit_820:
+.Llit_827:
   .quad 9
   .ascii "float_div"
-.Llit_821:
+.Llit_828:
   .quad 8
   .ascii "float_eq"
-.Llit_822:
+.Llit_829:
   .quad 9
   .ascii "float_neq"
-.Llit_823:
+.Llit_830:
   .quad 8
   .ascii "float_lt"
-.Llit_824:
+.Llit_831:
   .quad 4
   .ascii "setb"
-.Llit_825:
+.Llit_832:
   .quad 8
   .ascii "float_le"
-.Llit_826:
+.Llit_833:
   .quad 5
   .ascii "setbe"
-.Llit_827:
+.Llit_834:
   .quad 8
   .ascii "float_gt"
-.Llit_828:
+.Llit_835:
   .quad 4
   .ascii "seta"
-.Llit_829:
+.Llit_836:
   .quad 8
   .ascii "float_ge"
-.Llit_830:
+.Llit_837:
   .quad 5
   .ascii "setae"
-.Llit_831:
+.Llit_838:
   .quad 10
   .ascii "spawn_self"
-.Llit_832:
-  .quad 7
-  .ascii "getArgs"
-.Llit_833:
-  .quad 8
-  .ascii "tryRunIn"
-.Llit_834:
-  .quad 10
-  .ascii "tryReadDir"
-.Llit_835:
-  .quad 11
-  .ascii "arrayToList"
-.Llit_836:
-  .quad 13
-  .ascii "arrayFromList"
-.Llit_837:
-  .quad 16
-  .ascii "strSubstTemplate"
-.Llit_838:
-  .quad 13
-  .ascii "strConcatMany"
 .Llit_839:
   .quad 7
-  .ascii "strPack"
+  .ascii "getArgs"
 .Llit_840:
+  .quad 8
+  .ascii "tryRunIn"
+.Llit_841:
+  .quad 10
+  .ascii "tryReadDir"
+.Llit_842:
+  .quad 11
+  .ascii "arrayToList"
+.Llit_843:
+  .quad 13
+  .ascii "arrayFromList"
+.Llit_844:
+  .quad 16
+  .ascii "strSubstTemplate"
+.Llit_845:
+  .quad 13
+  .ascii "strConcatMany"
+.Llit_846:
+  .quad 7
+  .ascii "strPack"
+.Llit_847:
   .quad 9
   .ascii "strUnpack"
 .section .text
@@ -101501,6 +101522,2609 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPopFn:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_rtFunc
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadLineFn
+vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadLineFn:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 2784
+  mov qword ptr [rbp-8], 0
+  lea rax, [rip + .Llit_381]
+  mov qword ptr [rbp-16], rax
+  mov rax, 16
+  mov qword ptr [rbp-24], rax
+  lea rax, [rip + .Llit_48]
+  mov qword ptr [rbp-32], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-40], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-48], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-56], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-48]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-64], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-72], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-32]
+  mov rdx, [rbp-72]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-40]
+  mov rdx, [rbp-72]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-64]
+  mov rdx, [rbp-72]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-80], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbHostStatusOff]
+  mov qword ptr [rbp-88], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-96], rax
+  call rt_alloc32
+  mov qword ptr [rbp-104], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 13
+  mov rax, [rbp-88]
+  mov rdx, [rbp-104]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-96]
+  mov rdx, [rbp-104]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-112], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-120], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-128], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-136], rax
+  call rt_alloc32
+  mov qword ptr [rbp-144], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-128]
+  mov rdx, [rbp-144]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-136]
+  mov rdx, [rbp-144]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-152], rdx
+  mov rax, 0
+  mov qword ptr [rbp-160], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-168], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-160]
+  mov rdx, [rbp-168]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-176], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-184], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-152]
+  mov rdx, [rbp-184]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-176]
+  mov rdx, [rbp-184]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-192], rdx
+  lea rax, [rip + .Llit_382]
+  mov qword ptr [rbp-200], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-208], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 34
+  mov rax, [rbp-200]
+  mov rdx, [rbp-208]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-216], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-224], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-232], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-240], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-232]
+  mov rdx, [rbp-240]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-248], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-256], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-264], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-272], rax
+  call rt_alloc32
+  mov qword ptr [rbp-280], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-264]
+  mov rdx, [rbp-280]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-272]
+  mov rdx, [rbp-280]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-288], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-296], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-248]
+  mov rdx, [rbp-296]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-288]
+  mov rdx, [rbp-296]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-304], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-312], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-320], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-328], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-320]
+  mov rdx, [rbp-328]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-336], rdx
+  mov rax, 8388608
+  mov qword ptr [rbp-344], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-352], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-344]
+  mov rdx, [rbp-352]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-360], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-368], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 23
+  mov rax, [rbp-336]
+  mov rdx, [rbp-368]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-360]
+  mov rdx, [rbp-368]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-376], rdx
+  lea rax, [rip + .Llit_52]
+  mov qword ptr [rbp-384], rax
+  lea rax, [rip + .Llit_383]
+  mov qword ptr [rbp-392], rax
+  call rt_alloc32
+  mov qword ptr [rbp-400], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 37
+  mov rax, [rbp-384]
+  mov rdx, [rbp-400]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-392]
+  mov rdx, [rbp-400]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-408], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-416], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 4
+  mov qword ptr [rbp-424], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-432], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-424]
+  mov rdx, [rbp-432]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-440], rdx
+  mov rax, 0
+  mov qword ptr [rbp-448], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-456], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-448]
+  mov rdx, [rbp-456]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-464], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-472], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-440]
+  mov rdx, [rbp-472]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-464]
+  mov rdx, [rbp-472]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-480], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-488], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov qword ptr [rbp-496], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbScratchOff]
+  mov qword ptr [rbp-504], rax
+  call rt_alloc32
+  mov qword ptr [rbp-512], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 12
+  mov rax, [rbp-496]
+  mov rdx, [rbp-512]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-504]
+  mov rdx, [rbp-512]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-520], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-528], rax
+  call rt_alloc16
+  mov qword ptr [rbp-536], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov qword ptr [rbp-544], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchReadOff]
+  mov qword ptr [rbp-552], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-560], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-552]
+  mov rdx, [rbp-560]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-568], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-576], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-528]
+  mov rdx, [rbp-576]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-544]
+  mov rdx, [rbp-576]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-568]
+  mov rdx, [rbp-576]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-584], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-592], rax
+  call rt_alloc16
+  mov qword ptr [rbp-600], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov qword ptr [rbp-608], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-616], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-624], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-632], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-624]
+  mov rdx, [rbp-632]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-640], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-648], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-592]
+  mov rdx, [rbp-648]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-608]
+  mov rdx, [rbp-648]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-640]
+  mov rdx, [rbp-648]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-656], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-664], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov qword ptr [rbp-672], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-680], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-672]
+  mov rdx, [rbp-680]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-688], rdx
+  mov rax, 1
+  mov qword ptr [rbp-696], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-704], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-696]
+  mov rdx, [rbp-704]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-712], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-720], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-688]
+  mov rdx, [rbp-720]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-712]
+  mov rdx, [rbp-720]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-728], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-736], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-744], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-736]
+  mov rdx, [rbp-744]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-752], rdx
+  lea rax, [rip + .Llit_384]
+  mov qword ptr [rbp-760], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
+  mov qword ptr [rbp-768], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-776], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-768]
+  mov rdx, [rbp-776]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-784], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-792], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-752]
+  mov rdx, [rbp-792]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-784]
+  mov rdx, [rbp-792]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-800], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-808], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 56
+  mov qword ptr [rbp-816], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-824], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-832], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-824]
+  mov rdx, [rbp-832]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-840], rdx
+  mov rax, 0
+  mov qword ptr [rbp-848], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-856], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-848]
+  mov rdx, [rbp-856]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-864], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-872], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 23
+  mov rax, [rbp-840]
+  mov rdx, [rbp-872]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-864]
+  mov rdx, [rbp-872]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-880], rdx
+  lea rax, [rip + .Llit_72]
+  mov qword ptr [rbp-888], rax
+  lea rax, [rip + .Llit_385]
+  mov qword ptr [rbp-896], rax
+  call rt_alloc32
+  mov qword ptr [rbp-904], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 37
+  mov rax, [rbp-888]
+  mov rdx, [rbp-904]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-896]
+  mov rdx, [rbp-904]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-912], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-920], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-928], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-936], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-928]
+  mov rdx, [rbp-936]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-944], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-952], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-960], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-968], rax
+  call rt_alloc32
+  mov qword ptr [rbp-976], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-960]
+  mov rdx, [rbp-976]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-968]
+  mov rdx, [rbp-976]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-984], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-992], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-944]
+  mov rdx, [rbp-992]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-984]
+  mov rdx, [rbp-992]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1000], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1008], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 7
+  mov qword ptr [rbp-1016], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbScratchOff]
+  mov qword ptr [rbp-1024], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1032], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 12
+  mov rax, [rbp-1016]
+  mov rdx, [rbp-1032]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1024]
+  mov rdx, [rbp-1032]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1040], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-1048], rax
+  call rt_alloc16
+  mov qword ptr [rbp-1056], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 7
+  mov qword ptr [rbp-1064], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchReadOff]
+  mov qword ptr [rbp-1072], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1080], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1072]
+  mov rdx, [rbp-1080]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1088], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-1096], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-1048]
+  mov rdx, [rbp-1096]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1064]
+  mov rdx, [rbp-1096]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-1088]
+  mov rdx, [rbp-1096]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-1104], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-1112], rax
+  call rt_alloc16
+  mov qword ptr [rbp-1120], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 7
+  mov qword ptr [rbp-1128], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1136], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-1144], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1152], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1144]
+  mov rdx, [rbp-1152]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1160], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-1168], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-1112]
+  mov rdx, [rbp-1168]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1128]
+  mov rdx, [rbp-1168]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-1160]
+  mov rdx, [rbp-1168]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-1176], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1184], rax
+  call rt_alloc16
+  mov qword ptr [rbp-1192], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 7
+  mov qword ptr [rbp-1200], rdx
+  mov rax, 0
+  mov qword ptr [rbp-1208], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1216], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-1200]
+  mov rdx, [rbp-1216]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1208]
+  mov rdx, [rbp-1216]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1224], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1232], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 16
+  mov rax, [rbp-1184]
+  mov rdx, [rbp-1232]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1224]
+  mov rdx, [rbp-1232]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1240], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1248], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1256], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1248]
+  mov rdx, [rbp-1256]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1264], rdx
+  mov rax, 10
+  mov qword ptr [rbp-1272], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1280], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1272]
+  mov rdx, [rbp-1280]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1288], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1296], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 23
+  mov rax, [rbp-1264]
+  mov rdx, [rbp-1296]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1288]
+  mov rdx, [rbp-1296]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1304], rdx
+  lea rax, [rip + .Llit_139]
+  mov qword ptr [rbp-1312], rax
+  lea rax, [rip + .Llit_383]
+  mov qword ptr [rbp-1320], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1328], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 37
+  mov rax, [rbp-1312]
+  mov rdx, [rbp-1328]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1320]
+  mov rdx, [rbp-1328]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1336], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-1344], rax
+  call rt_alloc16
+  mov qword ptr [rbp-1352], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-1360], rdx
+  mov rax, 1
+  mov qword ptr [rbp-1368], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1376], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1368]
+  mov rdx, [rbp-1376]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1384], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-1392], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-1344]
+  mov rdx, [rbp-1392]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1360]
+  mov rdx, [rbp-1392]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-1384]
+  mov rdx, [rbp-1392]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-1400], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1408], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-1416], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-1424], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1432], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-1416]
+  mov rdx, [rbp-1432]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1424]
+  mov rdx, [rbp-1432]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1440], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1448], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-1456], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1464], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1456]
+  mov rdx, [rbp-1464]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1472], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1480], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1440]
+  mov rdx, [rbp-1480]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1472]
+  mov rdx, [rbp-1480]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1488], rdx
+  lea rax, [rip + .Llit_382]
+  mov qword ptr [rbp-1496], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1504], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 35
+  mov rax, [rbp-1496]
+  mov rdx, [rbp-1504]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1512], rdx
+  lea rax, [rip + .Llit_385]
+  mov qword ptr [rbp-1520], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1528], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 34
+  mov rax, [rbp-1520]
+  mov rdx, [rbp-1528]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1536], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1544], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-1552], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1560], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1552]
+  mov rdx, [rbp-1560]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1568], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1576], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-1584], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-1592], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1600], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-1584]
+  mov rdx, [rbp-1600]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1592]
+  mov rdx, [rbp-1600]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1608], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1616], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1568]
+  mov rdx, [rbp-1616]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1608]
+  mov rdx, [rbp-1616]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1624], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1632], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-1640], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1648], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1640]
+  mov rdx, [rbp-1648]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1656], rdx
+  mov rax, 0
+  mov qword ptr [rbp-1664], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1672], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1664]
+  mov rdx, [rbp-1672]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1680], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1688], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 23
+  mov rax, [rbp-1656]
+  mov rdx, [rbp-1688]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1680]
+  mov rdx, [rbp-1688]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1696], rdx
+  lea rax, [rip + .Llit_62]
+  mov qword ptr [rbp-1704], rax
+  lea rax, [rip + .Llit_383]
+  mov qword ptr [rbp-1712], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1720], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 37
+  mov rax, [rbp-1704]
+  mov rdx, [rbp-1720]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1712]
+  mov rdx, [rbp-1720]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1728], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1736], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1744], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1736]
+  mov rdx, [rbp-1744]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1752], rdx
+  mov rax, 1
+  mov qword ptr [rbp-1760], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1768], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1760]
+  mov rdx, [rbp-1768]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1776], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1784], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1752]
+  mov rdx, [rbp-1784]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1776]
+  mov rdx, [rbp-1784]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1792], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbHostStatusOff]
+  mov qword ptr [rbp-1800], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1808], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1816], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 13
+  mov rax, [rbp-1800]
+  mov rdx, [rbp-1816]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1808]
+  mov rdx, [rbp-1816]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1824], rdx
+  lea rax, [rip + .Llit_326]
+  mov qword ptr [rbp-1832], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-1840], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1848], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 38
+  mov rax, [rbp-1840]
+  mov rdx, [rbp-1848]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1856], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1864], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 55
+  mov qword ptr [rbp-1872], rdx
+  lea rax, [rip + .Llit_383]
+  mov qword ptr [rbp-1880], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1888], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 34
+  mov rax, [rbp-1880]
+  mov rdx, [rbp-1888]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1896], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1904], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 4
+  mov qword ptr [rbp-1912], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbScratchOff]
+  mov qword ptr [rbp-1920], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1928], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 12
+  mov rax, [rbp-1912]
+  mov rdx, [rbp-1928]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1920]
+  mov rdx, [rbp-1928]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1936], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-1944], rax
+  call rt_alloc16
+  mov qword ptr [rbp-1952], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 4
+  mov qword ptr [rbp-1960], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchReadOff]
+  mov qword ptr [rbp-1968], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1976], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1968]
+  mov rdx, [rbp-1976]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1984], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-1992], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-1944]
+  mov rdx, [rbp-1992]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1960]
+  mov rdx, [rbp-1992]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-1984]
+  mov rdx, [rbp-1992]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-2000], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-2008], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov qword ptr [rbp-2016], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-2024], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-2016]
+  mov rdx, [rbp-2024]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-2032], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-2040], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-2048], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-2056], rax
+  call rt_alloc32
+  mov qword ptr [rbp-2064], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-2048]
+  mov rdx, [rbp-2064]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2056]
+  mov rdx, [rbp-2064]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2072], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2080], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-2032]
+  mov rdx, [rbp-2080]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2072]
+  mov rdx, [rbp-2080]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2088], rdx
+  lea rax, [rip + .Llit_321]
+  mov qword ptr [rbp-2096], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-2104], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-2112], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 38
+  mov rax, [rbp-2104]
+  mov rdx, [rbp-2112]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-2120], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-2128], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 55
+  mov qword ptr [rbp-2136], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-2144], rax
+  call rt_alloc32
+  mov qword ptr [rbp-2152], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-2136]
+  mov rdx, [rbp-2152]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2144]
+  mov rdx, [rbp-2152]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2160], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2168], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-2120]
+  mov rdx, [rbp-2168]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2160]
+  mov rdx, [rbp-2168]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2176], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2184], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-2088]
+  mov rdx, [rbp-2184]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2176]
+  mov rdx, [rbp-2184]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2192], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2200], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-2000]
+  mov rdx, [rbp-2200]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2192]
+  mov rdx, [rbp-2200]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2208], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2216], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1936]
+  mov rdx, [rbp-2216]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2208]
+  mov rdx, [rbp-2216]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2224], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2232], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1896]
+  mov rdx, [rbp-2232]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2224]
+  mov rdx, [rbp-2232]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2240], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2248], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1872]
+  mov rdx, [rbp-2248]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2240]
+  mov rdx, [rbp-2248]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2256], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2264], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1856]
+  mov rdx, [rbp-2264]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2256]
+  mov rdx, [rbp-2264]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2272], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2280], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1824]
+  mov rdx, [rbp-2280]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2272]
+  mov rdx, [rbp-2280]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2288], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2296], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1792]
+  mov rdx, [rbp-2296]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2288]
+  mov rdx, [rbp-2296]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2304], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2312], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1728]
+  mov rdx, [rbp-2312]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2304]
+  mov rdx, [rbp-2312]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2320], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2328], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1696]
+  mov rdx, [rbp-2328]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2320]
+  mov rdx, [rbp-2328]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2336], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2344], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1624]
+  mov rdx, [rbp-2344]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2336]
+  mov rdx, [rbp-2344]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2352], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2360], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1536]
+  mov rdx, [rbp-2360]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2352]
+  mov rdx, [rbp-2360]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2368], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2376], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1512]
+  mov rdx, [rbp-2376]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2368]
+  mov rdx, [rbp-2376]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2384], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2392], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1488]
+  mov rdx, [rbp-2392]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2384]
+  mov rdx, [rbp-2392]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2400], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2408], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1400]
+  mov rdx, [rbp-2408]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2400]
+  mov rdx, [rbp-2408]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2416], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2424], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1336]
+  mov rdx, [rbp-2424]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2416]
+  mov rdx, [rbp-2424]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2432], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2440], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1304]
+  mov rdx, [rbp-2440]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2432]
+  mov rdx, [rbp-2440]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2448], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2456], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1240]
+  mov rdx, [rbp-2456]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2448]
+  mov rdx, [rbp-2456]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2464], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2472], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1176]
+  mov rdx, [rbp-2472]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2464]
+  mov rdx, [rbp-2472]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2480], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2488], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1104]
+  mov rdx, [rbp-2488]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2480]
+  mov rdx, [rbp-2488]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2496], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2504], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1040]
+  mov rdx, [rbp-2504]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2496]
+  mov rdx, [rbp-2504]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2512], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2520], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1000]
+  mov rdx, [rbp-2520]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2512]
+  mov rdx, [rbp-2520]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2528], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2536], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-912]
+  mov rdx, [rbp-2536]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2528]
+  mov rdx, [rbp-2536]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2544], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2552], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-880]
+  mov rdx, [rbp-2552]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2544]
+  mov rdx, [rbp-2552]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2560], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2568], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-816]
+  mov rdx, [rbp-2568]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2560]
+  mov rdx, [rbp-2568]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2576], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2584], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-800]
+  mov rdx, [rbp-2584]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2576]
+  mov rdx, [rbp-2584]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2592], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2600], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-728]
+  mov rdx, [rbp-2600]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2592]
+  mov rdx, [rbp-2600]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2608], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2616], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-656]
+  mov rdx, [rbp-2616]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2608]
+  mov rdx, [rbp-2616]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2624], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2632], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-584]
+  mov rdx, [rbp-2632]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2624]
+  mov rdx, [rbp-2632]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2640], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2648], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-520]
+  mov rdx, [rbp-2648]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2640]
+  mov rdx, [rbp-2648]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2656], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2664], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-480]
+  mov rdx, [rbp-2664]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2656]
+  mov rdx, [rbp-2664]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2672], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2680], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-408]
+  mov rdx, [rbp-2680]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2672]
+  mov rdx, [rbp-2680]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2688], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2696], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-376]
+  mov rdx, [rbp-2696]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2688]
+  mov rdx, [rbp-2696]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2704], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2712], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-304]
+  mov rdx, [rbp-2712]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2704]
+  mov rdx, [rbp-2712]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2720], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2728], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-216]
+  mov rdx, [rbp-2728]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2720]
+  mov rdx, [rbp-2728]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2736], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2744], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-192]
+  mov rdx, [rbp-2744]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2736]
+  mov rdx, [rbp-2744]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2752], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2760], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-112]
+  mov rdx, [rbp-2760]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2752]
+  mov rdx, [rbp-2760]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-2768], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2776], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-80]
+  mov rdx, [rbp-2776]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-2768]
+  mov rdx, [rbp-2776]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov qword ptr [rbp-2784], rax
+  mov rdi, [rbp-16]
+  mov rsi, [rbp-24]
+  mov rdx, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_rtFunc
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadBytesFn
+vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadBytesFn:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 2016
+  mov qword ptr [rbp-8], 0
+  lea rax, [rip + .Llit_386]
+  mov qword ptr [rbp-16], rax
+  mov rax, 16
+  mov qword ptr [rbp-24], rax
+  call rt_alloc16
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-40], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-48], rax
+  call rt_alloc32
+  mov qword ptr [rbp-56], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-40]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-48]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-64], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-72], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 4
+  mov qword ptr [rbp-80], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-88], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-80]
+  mov rdx, [rbp-88]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-96], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-104], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-64]
+  mov rdx, [rbp-104]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-96]
+  mov rdx, [rbp-104]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-112], rdx
+  lea rax, [rip + .Llit_48]
+  mov qword ptr [rbp-120], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-128], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-136], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-144], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-136]
+  mov rdx, [rbp-144]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-152], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-160], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-120]
+  mov rdx, [rbp-160]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-128]
+  mov rdx, [rbp-160]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-152]
+  mov rdx, [rbp-160]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-168], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbHostStatusOff]
+  mov qword ptr [rbp-176], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-184], rax
+  call rt_alloc32
+  mov qword ptr [rbp-192], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 13
+  mov rax, [rbp-176]
+  mov rdx, [rbp-192]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-184]
+  mov rdx, [rbp-192]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-200], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-208], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-216], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-224], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-216]
+  mov rdx, [rbp-224]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-232], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-240], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-248], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-256], rax
+  call rt_alloc32
+  mov qword ptr [rbp-264], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-248]
+  mov rdx, [rbp-264]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-256]
+  mov rdx, [rbp-264]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-272], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-280], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-232]
+  mov rdx, [rbp-280]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-272]
+  mov rdx, [rbp-280]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-288], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-296], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-304], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-312], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-304]
+  mov rdx, [rbp-312]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-320], rdx
+  mov rax, 0
+  mov qword ptr [rbp-328], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-336], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-328]
+  mov rdx, [rbp-336]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-344], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-352], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 23
+  mov rax, [rbp-320]
+  mov rdx, [rbp-352]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-344]
+  mov rdx, [rbp-352]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-360], rdx
+  lea rax, [rip + .Llit_72]
+  mov qword ptr [rbp-368], rax
+  lea rax, [rip + .Llit_387]
+  mov qword ptr [rbp-376], rax
+  call rt_alloc32
+  mov qword ptr [rbp-384], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 37
+  mov rax, [rbp-368]
+  mov rdx, [rbp-384]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-376]
+  mov rdx, [rbp-384]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-392], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-400], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov qword ptr [rbp-408], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-416], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-408]
+  mov rdx, [rbp-416]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-424], rdx
+  mov rax, 8388608
+  mov qword ptr [rbp-432], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-440], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-432]
+  mov rdx, [rbp-440]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-448], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-456], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 23
+  mov rax, [rbp-424]
+  mov rdx, [rbp-456]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-448]
+  mov rdx, [rbp-456]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-464], rdx
+  lea rax, [rip + .Llit_72]
+  mov qword ptr [rbp-472], rax
+  lea rax, [rip + .Llit_388]
+  mov qword ptr [rbp-480], rax
+  call rt_alloc32
+  mov qword ptr [rbp-488], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 37
+  mov rax, [rbp-472]
+  mov rdx, [rbp-488]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-480]
+  mov rdx, [rbp-488]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-496], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-504], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-512], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-520], rax
+  call rt_alloc32
+  mov qword ptr [rbp-528], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-512]
+  mov rdx, [rbp-528]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-520]
+  mov rdx, [rbp-528]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-536], rdx
+  mov rax, 8388608
+  mov qword ptr [rbp-544], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-552], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-544]
+  mov rdx, [rbp-552]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-560], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-568], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-536]
+  mov rdx, [rbp-568]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-560]
+  mov rdx, [rbp-568]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-576], rdx
+  lea rax, [rip + .Llit_388]
+  mov qword ptr [rbp-584], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-592], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 34
+  mov rax, [rbp-584]
+  mov rdx, [rbp-592]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-600], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-608], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 4
+  mov qword ptr [rbp-616], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-624], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-616]
+  mov rdx, [rbp-624]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-632], rdx
+  mov rax, 0
+  mov qword ptr [rbp-640], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-648], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-640]
+  mov rdx, [rbp-648]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-656], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-664], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-632]
+  mov rdx, [rbp-664]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-656]
+  mov rdx, [rbp-664]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-672], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-680], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov qword ptr [rbp-688], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbScratchOff]
+  mov qword ptr [rbp-696], rax
+  call rt_alloc32
+  mov qword ptr [rbp-704], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 12
+  mov rax, [rbp-688]
+  mov rdx, [rbp-704]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-696]
+  mov rdx, [rbp-704]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-712], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-720], rax
+  call rt_alloc16
+  mov qword ptr [rbp-728], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov qword ptr [rbp-736], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchReadOff]
+  mov qword ptr [rbp-744], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-752], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-744]
+  mov rdx, [rbp-752]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-760], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-768], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-720]
+  mov rdx, [rbp-768]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-736]
+  mov rdx, [rbp-768]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-760]
+  mov rdx, [rbp-768]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-776], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-784], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov qword ptr [rbp-792], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-800], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-792]
+  mov rdx, [rbp-800]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-808], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-816], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-824], rdx
+  mov rdi, 0
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-832], rax
+  call rt_alloc32
+  mov qword ptr [rbp-840], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-824]
+  mov rdx, [rbp-840]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-832]
+  mov rdx, [rbp-840]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-848], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-856], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-808]
+  mov rdx, [rbp-856]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-848]
+  mov rdx, [rbp-856]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-864], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-872], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-880], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-872]
+  mov rdx, [rbp-880]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-888], rdx
+  lea rax, [rip + .Llit_384]
+  mov qword ptr [rbp-896], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
+  mov qword ptr [rbp-904], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-912], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-904]
+  mov rdx, [rbp-912]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-920], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-928], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-888]
+  mov rdx, [rbp-928]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-920]
+  mov rdx, [rbp-928]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-936], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-944], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 56
+  mov qword ptr [rbp-952], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-960], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-968], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-960]
+  mov rdx, [rbp-968]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-976], rdx
+  mov rax, 0
+  mov qword ptr [rbp-984], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-992], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-984]
+  mov rdx, [rbp-992]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1000], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1008], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 23
+  mov rax, [rbp-976]
+  mov rdx, [rbp-1008]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1000]
+  mov rdx, [rbp-1008]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1016], rdx
+  lea rax, [rip + .Llit_72]
+  mov qword ptr [rbp-1024], rax
+  lea rax, [rip + .Llit_387]
+  mov qword ptr [rbp-1032], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1040], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 37
+  mov rax, [rbp-1024]
+  mov rdx, [rbp-1040]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1032]
+  mov rdx, [rbp-1040]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1048], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1056], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-1064], rdx
+  mov rdi, 1
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-1072], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1080], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-1064]
+  mov rdx, [rbp-1080]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1072]
+  mov rdx, [rbp-1080]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1088], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1096], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1104], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1096]
+  mov rdx, [rbp-1104]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1112], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1120], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1088]
+  mov rdx, [rbp-1120]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1112]
+  mov rdx, [rbp-1120]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1128], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1136], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 4
+  mov qword ptr [rbp-1144], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbScratchOff]
+  mov qword ptr [rbp-1152], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1160], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 12
+  mov rax, [rbp-1144]
+  mov rdx, [rbp-1160]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1152]
+  mov rdx, [rbp-1160]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1168], rdx
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-1176], rax
+  call rt_alloc16
+  mov qword ptr [rbp-1184], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 4
+  mov qword ptr [rbp-1192], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchReadOff]
+  mov qword ptr [rbp-1200], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1208], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1200]
+  mov rdx, [rbp-1208]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1216], rdx
+  mov rdi, 32
+  call rt_alloc_fast
+  mov qword ptr [rax+32], 0
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-1224], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 22
+  mov rax, [rbp-1176]
+  mov rdx, [rbp-1224]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1192]
+  mov rdx, [rbp-1224]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-1216]
+  mov rdx, [rbp-1224]
+  mov qword ptr [rdx+24], rax
+  mov qword ptr [rbp-1232], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1240], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov qword ptr [rbp-1248], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1256], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1248]
+  mov rdx, [rbp-1256]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1264], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1272], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 5
+  mov qword ptr [rbp-1280], rdx
+  mov rdi, 1
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeSlotOff
+  mov qword ptr [rbp-1288], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1296], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov rax, [rbp-1280]
+  mov rdx, [rbp-1296]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1288]
+  mov rdx, [rbp-1296]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1304], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1312], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1264]
+  mov rdx, [rbp-1312]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1304]
+  mov rdx, [rbp-1312]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1320], rdx
+  lea rax, [rip + .Llit_321]
+  mov qword ptr [rbp-1328], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-1336], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1344], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 38
+  mov rax, [rbp-1336]
+  mov rdx, [rbp-1344]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1352], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1360], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 55
+  mov qword ptr [rbp-1368], rdx
+  lea rax, [rip + .Llit_387]
+  mov qword ptr [rbp-1376], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1384], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 34
+  mov rax, [rbp-1376]
+  mov rdx, [rbp-1384]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1392], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1400], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1408], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1400]
+  mov rdx, [rbp-1408]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1416], rdx
+  mov rax, 1
+  mov qword ptr [rbp-1424], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1432], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1424]
+  mov rdx, [rbp-1432]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1440], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1448], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-1416]
+  mov rdx, [rbp-1448]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1440]
+  mov rdx, [rbp-1448]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1456], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbHostStatusOff]
+  mov qword ptr [rbp-1464], rax
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1472], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1480], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 13
+  mov rax, [rbp-1464]
+  mov rdx, [rbp-1480]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1472]
+  mov rdx, [rbp-1480]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1488], rdx
+  lea rax, [rip + .Llit_326]
+  mov qword ptr [rbp-1496], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-1504], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-1512], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 38
+  mov rax, [rbp-1504]
+  mov rdx, [rbp-1512]
+  mov qword ptr [rdx+8], rax
+  mov qword ptr [rbp-1520], rdx
+  call rt_alloc16
+  mov qword ptr [rbp-1528], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 55
+  mov qword ptr [rbp-1536], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-1544], rax
+  call rt_alloc32
+  mov qword ptr [rbp-1552], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1536]
+  mov rdx, [rbp-1552]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1544]
+  mov rdx, [rbp-1552]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1560], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1568], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1520]
+  mov rdx, [rbp-1568]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1560]
+  mov rdx, [rbp-1568]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1576], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1584], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1488]
+  mov rdx, [rbp-1584]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1576]
+  mov rdx, [rbp-1584]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1592], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1600], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1456]
+  mov rdx, [rbp-1600]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1592]
+  mov rdx, [rbp-1600]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1608], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1616], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1392]
+  mov rdx, [rbp-1616]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1608]
+  mov rdx, [rbp-1616]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1624], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1632], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1368]
+  mov rdx, [rbp-1632]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1624]
+  mov rdx, [rbp-1632]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1640], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1648], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1352]
+  mov rdx, [rbp-1648]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1640]
+  mov rdx, [rbp-1648]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1656], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1664], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1320]
+  mov rdx, [rbp-1664]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1656]
+  mov rdx, [rbp-1664]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1672], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1680], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1232]
+  mov rdx, [rbp-1680]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1672]
+  mov rdx, [rbp-1680]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1688], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1696], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1168]
+  mov rdx, [rbp-1696]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1688]
+  mov rdx, [rbp-1696]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1704], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1712], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1128]
+  mov rdx, [rbp-1712]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1704]
+  mov rdx, [rbp-1712]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1720], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1728], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1048]
+  mov rdx, [rbp-1728]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1720]
+  mov rdx, [rbp-1728]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1736], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1744], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-1016]
+  mov rdx, [rbp-1744]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1736]
+  mov rdx, [rbp-1744]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1752], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1760], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-952]
+  mov rdx, [rbp-1760]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1752]
+  mov rdx, [rbp-1760]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1768], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1776], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-936]
+  mov rdx, [rbp-1776]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1768]
+  mov rdx, [rbp-1776]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1784], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1792], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-864]
+  mov rdx, [rbp-1792]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1784]
+  mov rdx, [rbp-1792]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1800], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1808], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-776]
+  mov rdx, [rbp-1808]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1800]
+  mov rdx, [rbp-1808]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1816], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1824], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-712]
+  mov rdx, [rbp-1824]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1816]
+  mov rdx, [rbp-1824]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1832], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1840], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-672]
+  mov rdx, [rbp-1840]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1832]
+  mov rdx, [rbp-1840]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1848], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1856], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-600]
+  mov rdx, [rbp-1856]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1848]
+  mov rdx, [rbp-1856]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1864], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1872], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-576]
+  mov rdx, [rbp-1872]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1864]
+  mov rdx, [rbp-1872]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1880], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1888], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-496]
+  mov rdx, [rbp-1888]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1880]
+  mov rdx, [rbp-1888]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1896], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1904], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-464]
+  mov rdx, [rbp-1904]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1896]
+  mov rdx, [rbp-1904]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1912], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1920], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-392]
+  mov rdx, [rbp-1920]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1912]
+  mov rdx, [rbp-1920]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1928], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1936], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-360]
+  mov rdx, [rbp-1936]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1928]
+  mov rdx, [rbp-1936]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1944], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1952], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-288]
+  mov rdx, [rbp-1952]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1944]
+  mov rdx, [rbp-1952]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1960], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1968], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-200]
+  mov rdx, [rbp-1968]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1960]
+  mov rdx, [rbp-1968]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1976], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-1984], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-168]
+  mov rdx, [rbp-1984]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1976]
+  mov rdx, [rbp-1984]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-1992], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-2000], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-112]
+  mov rdx, [rbp-2000]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-1992]
+  mov rdx, [rbp-2000]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov qword ptr [rbp-2008], rax
+  mov rdi, [rbp-16]
+  mov rsi, [rbp-24]
+  mov rdx, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_rtFunc
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodeLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodeLabel:
   push rbp
@@ -101510,7 +104134,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodeLabel:
   mov qword ptr [rbp-16], rdi
   .p2align 4
   .L13:
-  lea rax, [rip + .Llit_381]
+  lea rax, [rip + .Llit_389]
   mov qword ptr [rbp-24], rax
   mov rdi, [rbp-16]
   call rt_str_from_int
@@ -101633,7 +104257,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailCmpInstrs:
   jmp vuna_Base_x46_Data_x46_List_x46_concatMap
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsDoneLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsDoneLabel:
-  lea rax, [rip + .Llit_382]
+  lea rax, [rip + .Llit_390]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodeSeen
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsCodeSeen:
@@ -102037,7 +104661,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailFn:
   mov rbp, rsp
   sub rsp, 368
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -102223,7 +104847,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToCFn:
   mov rbp, rsp
   sub rsp, 800
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -102308,7 +104932,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToCFn:
   mov qword ptr [rbp-184], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-192], rax
-  lea rax, [rip + .Llit_385]
+  lea rax, [rip + .Llit_393]
   mov qword ptr [rbp-200], rax
   call rt_alloc32
   mov qword ptr [rbp-208], rax
@@ -102335,7 +104959,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToCFn:
   mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-248], rdx
-  lea rax, [rip + .Llit_385]
+  lea rax, [rip + .Llit_393]
   mov qword ptr [rbp-256], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -102661,7 +105285,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToC2Fn:
   mov rbp, rsp
   sub rsp, 800
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_386]
+  lea rax, [rip + .Llit_394]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -102746,7 +105370,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToC2Fn:
   mov qword ptr [rbp-184], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-192], rax
-  lea rax, [rip + .Llit_387]
+  lea rax, [rip + .Llit_395]
   mov qword ptr [rbp-200], rax
   call rt_alloc32
   mov qword ptr [rbp-208], rax
@@ -102773,7 +105397,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToC2Fn:
   mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-248], rdx
-  lea rax, [rip + .Llit_387]
+  lea rax, [rip + .Llit_395]
   mov qword ptr [rbp-256], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -103099,7 +105723,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strCopyIntoFn:
   mov rbp, rsp
   sub rsp, 624
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_388]
+  lea rax, [rip + .Llit_396]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -103428,7 +106052,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cStrCpyFn:
   mov rbp, rsp
   sub rsp, 1040
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_389]
+  lea rax, [rip + .Llit_397]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -103471,7 +106095,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cStrCpyFn:
   mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-96], rdx
-  lea rax, [rip + .Llit_390]
+  lea rax, [rip + .Llit_398]
   mov qword ptr [rbp-104], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -103636,7 +106260,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cStrCpyFn:
   mov qword ptr [rbp-432], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-440], rax
-  lea rax, [rip + .Llit_391]
+  lea rax, [rip + .Llit_399]
   mov qword ptr [rbp-448], rax
   call rt_alloc32
   mov qword ptr [rbp-456], rax
@@ -103757,7 +106381,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cStrCpyFn:
   mov rdx, [rbp-648]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-656], rdx
-  lea rax, [rip + .Llit_390]
+  lea rax, [rip + .Llit_398]
   mov qword ptr [rbp-664], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -103768,7 +106392,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cStrCpyFn:
   mov rdx, [rbp-672]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-680], rdx
-  lea rax, [rip + .Llit_391]
+  lea rax, [rip + .Llit_399]
   mov qword ptr [rbp-688], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -104000,7 +106624,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn:
   mov rbp, rsp
   sub rsp, 3024
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_392]
+  lea rax, [rip + .Llit_400]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -104130,7 +106754,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn:
   mov qword ptr [rbp-272], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-280], rax
-  lea rax, [rip + .Llit_393]
+  lea rax, [rip + .Llit_401]
   mov qword ptr [rbp-288], rax
   call rt_alloc32
   mov qword ptr [rbp-296], rax
@@ -104279,7 +106903,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-576], rdx
-  lea rax, [rip + .Llit_393]
+  lea rax, [rip + .Llit_401]
   mov qword ptr [rbp-584], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -104373,7 +106997,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn:
   mov rdx, [rbp-752]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-760], rdx
-  lea rax, [rip + .Llit_394]
+  lea rax, [rip + .Llit_402]
   mov qword ptr [rbp-768], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -104619,7 +107243,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn:
   mov qword ptr [rbp-1240], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1248], rax
-  lea rax, [rip + .Llit_394]
+  lea rax, [rip + .Llit_402]
   mov qword ptr [rbp-1256], rax
   call rt_alloc32
   mov qword ptr [rbp-1264], rax
@@ -104834,7 +107458,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn:
   mov rdx, [rbp-1664]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1672], rdx
-  lea rax, [rip + .Llit_395]
+  lea rax, [rip + .Llit_403]
   mov qword ptr [rbp-1680], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -105150,7 +107774,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn:
   mov qword ptr [rbp-2288], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2296], rax
-  lea rax, [rip + .Llit_395]
+  lea rax, [rip + .Llit_403]
   mov qword ptr [rbp-2304], rax
   call rt_alloc32
   mov qword ptr [rbp-2312], rax
@@ -105637,7 +108261,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_statPathFn:
   mov rbp, rsp
   sub rsp, 560
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_396]
+  lea rax, [rip + .Llit_404]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -105820,7 +108444,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_statPathFn:
   mov rdx, [rbp-368]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-376], rdx
-  lea rax, [rip + .Llit_397]
+  lea rax, [rip + .Llit_405]
   mov qword ptr [rbp-384], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -105942,7 +108566,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_lstatPathFn:
   mov rbp, rsp
   sub rsp, 560
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_398]
+  lea rax, [rip + .Llit_406]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -106122,7 +108746,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_lstatPathFn:
   mov rdx, [rbp-368]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-376], rdx
-  lea rax, [rip + .Llit_397]
+  lea rax, [rip + .Llit_405]
   mov qword ptr [rbp-384], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -106244,7 +108868,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileExistsFn:
   mov rbp, rsp
   sub rsp, 480
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_399]
+  lea rax, [rip + .Llit_407]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -106292,7 +108916,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileExistsFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -106342,7 +108966,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileExistsFn:
   mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-216], rdx
-  lea rax, [rip + .Llit_396]
+  lea rax, [rip + .Llit_404]
   mov qword ptr [rbp-224], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -106501,7 +109125,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn:
   mov rbp, rsp
   sub rsp, 1088
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_400]
+  lea rax, [rip + .Llit_408]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -106597,7 +109221,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -106647,7 +109271,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-304], rdx
-  lea rax, [rip + .Llit_396]
+  lea rax, [rip + .Llit_404]
   mov qword ptr [rbp-312], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -106696,7 +109320,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn:
   mov qword ptr [rbp-400], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_401]
+  lea rax, [rip + .Llit_409]
   mov qword ptr [rbp-416], rax
   call rt_alloc32
   mov qword ptr [rbp-424], rax
@@ -106808,7 +109432,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-632], rdx
-  lea rax, [rip + .Llit_401]
+  lea rax, [rip + .Llit_409]
   mov qword ptr [rbp-640], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -106855,7 +109479,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn:
   mov rdx, [rbp-720]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-728], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-736], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -107093,7 +109717,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn:
   mov rbp, rsp
   sub rsp, 1088
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_402]
+  lea rax, [rip + .Llit_410]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -107189,7 +109813,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -107239,7 +109863,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-304], rdx
-  lea rax, [rip + .Llit_396]
+  lea rax, [rip + .Llit_404]
   mov qword ptr [rbp-312], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -107288,7 +109912,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn:
   mov qword ptr [rbp-400], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_403]
+  lea rax, [rip + .Llit_411]
   mov qword ptr [rbp-416], rax
   call rt_alloc32
   mov qword ptr [rbp-424], rax
@@ -107400,7 +110024,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-632], rdx
-  lea rax, [rip + .Llit_403]
+  lea rax, [rip + .Llit_411]
   mov qword ptr [rbp-640], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -107447,7 +110071,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn:
   mov rdx, [rbp-720]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-728], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-736], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -107685,7 +110309,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn:
   mov rbp, rsp
   sub rsp, 1328
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_404]
+  lea rax, [rip + .Llit_412]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -107781,7 +110405,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -107831,7 +110455,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-304], rdx
-  lea rax, [rip + .Llit_396]
+  lea rax, [rip + .Llit_404]
   mov qword ptr [rbp-312], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -107880,7 +110504,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn:
   mov qword ptr [rbp-400], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_405]
+  lea rax, [rip + .Llit_413]
   mov qword ptr [rbp-416], rax
   call rt_alloc32
   mov qword ptr [rbp-424], rax
@@ -108053,7 +110677,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn:
   mov rdx, [rbp-728]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-736], rdx
-  lea rax, [rip + .Llit_406]
+  lea rax, [rip + .Llit_414]
   mov qword ptr [rbp-744], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-752], rax
@@ -108078,7 +110702,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-800], rdx
-  lea rax, [rip + .Llit_405]
+  lea rax, [rip + .Llit_413]
   mov qword ptr [rbp-808], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -108125,7 +110749,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn:
   mov rdx, [rbp-888]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-896], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-904], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -108407,7 +111031,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rbp, rsp
   sub rsp, 6976
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_407]
+  lea rax, [rip + .Llit_415]
   mov qword ptr [rbp-16], rax
   mov rax, 64
   mov qword ptr [rbp-24], rax
@@ -108503,7 +111127,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -108594,7 +111218,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-376]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-384], rdx
-  lea rax, [rip + .Llit_396]
+  lea rax, [rip + .Llit_404]
   mov qword ptr [rbp-392], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -108643,7 +111267,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov qword ptr [rbp-480], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-488], rax
-  lea rax, [rip + .Llit_408]
+  lea rax, [rip + .Llit_416]
   mov qword ptr [rbp-496], rax
   call rt_alloc32
   mov qword ptr [rbp-504], rax
@@ -108753,7 +111377,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-696]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-704], rdx
-  lea rax, [rip + .Llit_409]
+  lea rax, [rip + .Llit_417]
   mov qword ptr [rbp-712], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -108764,7 +111388,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-720]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-728], rdx
-  lea rax, [rip + .Llit_408]
+  lea rax, [rip + .Llit_416]
   mov qword ptr [rbp-736], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -108814,7 +111438,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-816]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-824], rdx
-  lea rax, [rip + .Llit_409]
+  lea rax, [rip + .Llit_417]
   mov qword ptr [rbp-832], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -108902,7 +111526,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov qword ptr [rbp-1000], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-1008], rax
-  lea rax, [rip + .Llit_410]
+  lea rax, [rip + .Llit_418]
   mov qword ptr [rbp-1016], rax
   call rt_alloc32
   mov qword ptr [rbp-1024], rax
@@ -108954,7 +111578,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-1104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1112], rdx
-  lea rax, [rip + .Llit_410]
+  lea rax, [rip + .Llit_418]
   mov qword ptr [rbp-1120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -109178,7 +111802,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-1544]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1552], rdx
-  lea rax, [rip + .Llit_411]
+  lea rax, [rip + .Llit_419]
   mov qword ptr [rbp-1560], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -109243,7 +111867,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov qword ptr [rbp-1680], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1688], rax
-  lea rax, [rip + .Llit_412]
+  lea rax, [rip + .Llit_420]
   mov qword ptr [rbp-1696], rax
   call rt_alloc32
   mov qword ptr [rbp-1704], rax
@@ -109437,7 +112061,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-2064]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2072], rdx
-  lea rax, [rip + .Llit_413]
+  lea rax, [rip + .Llit_421]
   mov qword ptr [rbp-2080], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -109729,7 +112353,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-2632]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2640], rdx
-  lea rax, [rip + .Llit_414]
+  lea rax, [rip + .Llit_384]
   mov qword ptr [rbp-2648], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -109830,7 +112454,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov qword ptr [rbp-2848], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-2856], rax
-  lea rax, [rip + .Llit_415]
+  lea rax, [rip + .Llit_422]
   mov qword ptr [rbp-2864], rax
   call rt_alloc32
   mov qword ptr [rbp-2872], rax
@@ -109845,7 +112469,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov qword ptr [rbp-2880], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-2888], rax
-  lea rax, [rip + .Llit_416]
+  lea rax, [rip + .Llit_423]
   mov qword ptr [rbp-2896], rax
   call rt_alloc32
   mov qword ptr [rbp-2904], rax
@@ -110028,7 +112652,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov qword ptr [rbp-3240], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-3248], rax
-  lea rax, [rip + .Llit_413]
+  lea rax, [rip + .Llit_421]
   mov qword ptr [rbp-3256], rax
   call rt_alloc32
   mov qword ptr [rbp-3264], rax
@@ -110536,7 +113160,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-4248]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4256], rdx
-  lea rax, [rip + .Llit_413]
+  lea rax, [rip + .Llit_421]
   mov qword ptr [rbp-4264], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -110547,7 +113171,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-4272]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4280], rdx
-  lea rax, [rip + .Llit_416]
+  lea rax, [rip + .Llit_423]
   mov qword ptr [rbp-4288], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -110613,7 +113237,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-4408]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4416], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-4424], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -110815,7 +113439,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-4832], rdx
-  lea rax, [rip + .Llit_415]
+  lea rax, [rip + .Llit_422]
   mov qword ptr [rbp-4840], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -110922,7 +113546,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-5040]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5048], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-5056], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -110996,7 +113620,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-5192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5200], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-5208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -111029,7 +113653,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-5280], rdx
-  lea rax, [rip + .Llit_412]
+  lea rax, [rip + .Llit_420]
   mov qword ptr [rbp-5288], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -111076,7 +113700,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn:
   mov rdx, [rbp-5368]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5376], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-5384], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -112158,7 +114782,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rbp, rsp
   sub rsp, 6336
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_418]
+  lea rax, [rip + .Llit_425]
   mov qword ptr [rbp-16], rax
   mov rax, 64
   mov qword ptr [rbp-24], rax
@@ -112342,7 +114966,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-368]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-376], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-384], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -112517,7 +115141,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-712]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-720], rdx
-  lea rax, [rip + .Llit_411]
+  lea rax, [rip + .Llit_419]
   mov qword ptr [rbp-728], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -112582,7 +115206,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-848], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-856], rax
-  lea rax, [rip + .Llit_419]
+  lea rax, [rip + .Llit_426]
   mov qword ptr [rbp-864], rax
   call rt_alloc32
   mov qword ptr [rbp-872], rax
@@ -112679,7 +115303,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-1040], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-1048], rax
-  lea rax, [rip + .Llit_420]
+  lea rax, [rip + .Llit_427]
   mov qword ptr [rbp-1056], rax
   call rt_alloc32
   mov qword ptr [rbp-1064], rax
@@ -112733,7 +115357,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-1144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1152], rdx
-  lea rax, [rip + .Llit_420]
+  lea rax, [rip + .Llit_427]
   mov qword ptr [rbp-1160], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -112787,7 +115411,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-1256], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-1264], rax
-  lea rax, [rip + .Llit_421]
+  lea rax, [rip + .Llit_428]
   mov qword ptr [rbp-1272], rax
   call rt_alloc32
   mov qword ptr [rbp-1280], rax
@@ -112841,7 +115465,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-1360]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1368], rdx
-  lea rax, [rip + .Llit_421]
+  lea rax, [rip + .Llit_428]
   mov qword ptr [rbp-1376], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -112895,7 +115519,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-1472], rdx
   lea rax, [rip + .Llit_72]
   mov qword ptr [rbp-1480], rax
-  lea rax, [rip + .Llit_422]
+  lea rax, [rip + .Llit_429]
   mov qword ptr [rbp-1488], rax
   call rt_alloc32
   mov qword ptr [rbp-1496], rax
@@ -112949,7 +115573,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-1576]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1584], rdx
-  lea rax, [rip + .Llit_422]
+  lea rax, [rip + .Llit_429]
   mov qword ptr [rbp-1592], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -113003,7 +115627,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-1688], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-1696], rax
-  lea rax, [rip + .Llit_423]
+  lea rax, [rip + .Llit_430]
   mov qword ptr [rbp-1704], rax
   call rt_alloc32
   mov qword ptr [rbp-1712], rax
@@ -113151,7 +115775,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-1984]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1992], rdx
-  lea rax, [rip + .Llit_424]
+  lea rax, [rip + .Llit_431]
   mov qword ptr [rbp-2000], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -113216,7 +115840,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-2120], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-2128], rax
-  lea rax, [rip + .Llit_425]
+  lea rax, [rip + .Llit_432]
   mov qword ptr [rbp-2136], rax
   call rt_alloc32
   mov qword ptr [rbp-2144], rax
@@ -113270,7 +115894,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-2224]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2232], rdx
-  lea rax, [rip + .Llit_426]
+  lea rax, [rip + .Llit_433]
   mov qword ptr [rbp-2240], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -113371,7 +115995,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-2432], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-2440], rax
-  lea rax, [rip + .Llit_427]
+  lea rax, [rip + .Llit_434]
   mov qword ptr [rbp-2448], rax
   call rt_alloc32
   mov qword ptr [rbp-2456], rax
@@ -113673,7 +116297,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-3024]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3032], rdx
-  lea rax, [rip + .Llit_414]
+  lea rax, [rip + .Llit_384]
   mov qword ptr [rbp-3040], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -113774,7 +116398,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-3240], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-3248], rax
-  lea rax, [rip + .Llit_425]
+  lea rax, [rip + .Llit_432]
   mov qword ptr [rbp-3256], rax
   call rt_alloc32
   mov qword ptr [rbp-3264], rax
@@ -113789,7 +116413,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov qword ptr [rbp-3272], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-3280], rax
-  lea rax, [rip + .Llit_427]
+  lea rax, [rip + .Llit_434]
   mov qword ptr [rbp-3288], rax
   call rt_alloc32
   mov qword ptr [rbp-3296], rax
@@ -113926,7 +116550,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-3536]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3544], rdx
-  lea rax, [rip + .Llit_426]
+  lea rax, [rip + .Llit_433]
   mov qword ptr [rbp-3552], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -113937,7 +116561,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-3560]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3568], rdx
-  lea rax, [rip + .Llit_427]
+  lea rax, [rip + .Llit_434]
   mov qword ptr [rbp-3576], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -114003,7 +116627,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-3696]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3704], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-3712], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -114150,7 +116774,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-4008], rdx
-  lea rax, [rip + .Llit_423]
+  lea rax, [rip + .Llit_430]
   mov qword ptr [rbp-4016], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -114216,7 +116840,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-4136]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4144], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-4152], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -114265,7 +116889,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-4256], rdx
-  lea rax, [rip + .Llit_425]
+  lea rax, [rip + .Llit_432]
   mov qword ptr [rbp-4264], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -114372,7 +116996,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-4464]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4472], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-4480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -114446,7 +117070,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-4616]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4624], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-4632], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -114479,7 +117103,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-4704], rdx
-  lea rax, [rip + .Llit_419]
+  lea rax, [rip + .Llit_426]
   mov qword ptr [rbp-4712], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -114526,7 +117150,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn:
   mov rdx, [rbp-4792]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4800], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-4808], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -115564,7 +118188,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rbp, rsp
   sub rsp, 4496
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_428]
+  lea rax, [rip + .Llit_435]
   mov qword ptr [rbp-16], rax
   mov rax, 48
   mov qword ptr [rbp-24], rax
@@ -115829,7 +118453,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-528]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-536], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-544], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -115998,7 +118622,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-872]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-880], rdx
-  lea rax, [rip + .Llit_411]
+  lea rax, [rip + .Llit_419]
   mov qword ptr [rbp-888], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -116063,7 +118687,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov qword ptr [rbp-1008], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1016], rax
-  lea rax, [rip + .Llit_429]
+  lea rax, [rip + .Llit_436]
   mov qword ptr [rbp-1024], rax
   call rt_alloc32
   mov qword ptr [rbp-1032], rax
@@ -116158,7 +118782,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-1192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1200], rdx
-  lea rax, [rip + .Llit_430]
+  lea rax, [rip + .Llit_437]
   mov qword ptr [rbp-1208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -116259,7 +118883,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov qword ptr [rbp-1400], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-1408], rax
-  lea rax, [rip + .Llit_431]
+  lea rax, [rip + .Llit_438]
   mov qword ptr [rbp-1416], rax
   call rt_alloc32
   mov qword ptr [rbp-1424], rax
@@ -116688,7 +119312,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov qword ptr [rbp-2256], rdx
   lea rax, [rip + .Llit_72]
   mov qword ptr [rbp-2264], rax
-  lea rax, [rip + .Llit_432]
+  lea rax, [rip + .Llit_439]
   mov qword ptr [rbp-2272], rax
   call rt_alloc32
   mov qword ptr [rbp-2280], rax
@@ -116825,7 +119449,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-2520]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2528], rdx
-  lea rax, [rip + .Llit_430]
+  lea rax, [rip + .Llit_437]
   mov qword ptr [rbp-2536], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -116836,7 +119460,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-2544]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2552], rdx
-  lea rax, [rip + .Llit_431]
+  lea rax, [rip + .Llit_438]
   mov qword ptr [rbp-2560], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -116902,7 +119526,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-2680]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2688], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-2696], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -116978,7 +119602,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-2848], rdx
-  lea rax, [rip + .Llit_432]
+  lea rax, [rip + .Llit_439]
   mov qword ptr [rbp-2856], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -117085,7 +119709,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-3056]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3064], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-3072], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -117159,7 +119783,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-3208]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3216], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-3224], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -117211,7 +119835,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-3328], rdx
-  lea rax, [rip + .Llit_429]
+  lea rax, [rip + .Llit_436]
   mov qword ptr [rbp-3336], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -117258,7 +119882,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn:
   mov rdx, [rbp-3416]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3424], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-3432], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -117980,7 +120604,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rbp, rsp
   sub rsp, 7776
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_433]
+  lea rax, [rip + .Llit_440]
   mov qword ptr [rbp-16], rax
   mov rax, 64
   mov qword ptr [rbp-24], rax
@@ -118245,7 +120869,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-528]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-536], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-544], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -118403,7 +121027,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-840]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-848], rdx
-  lea rax, [rip + .Llit_389]
+  lea rax, [rip + .Llit_397]
   mov qword ptr [rbp-856], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -118571,7 +121195,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-1168]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1176], rdx
-  lea rax, [rip + .Llit_434]
+  lea rax, [rip + .Llit_441]
   mov qword ptr [rbp-1184], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -118681,7 +121305,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-1392]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1400], rdx
-  lea rax, [rip + .Llit_392]
+  lea rax, [rip + .Llit_400]
   mov qword ptr [rbp-1408], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -118810,7 +121434,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-1648]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1656], rdx
-  lea rax, [rip + .Llit_392]
+  lea rax, [rip + .Llit_400]
   mov qword ptr [rbp-1664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -118994,7 +121618,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-2016], rdx
-  lea rax, [rip + .Llit_435]
+  lea rax, [rip + .Llit_442]
   mov qword ptr [rbp-2024], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -119010,7 +121634,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-2040]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2048], rdx
-  lea rax, [rip + .Llit_389]
+  lea rax, [rip + .Llit_397]
   mov qword ptr [rbp-2056], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -119197,7 +121821,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-2416]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2424], rdx
-  lea rax, [rip + .Llit_411]
+  lea rax, [rip + .Llit_419]
   mov qword ptr [rbp-2432], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -119262,7 +121886,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov qword ptr [rbp-2552], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-2560], rax
-  lea rax, [rip + .Llit_436]
+  lea rax, [rip + .Llit_443]
   mov qword ptr [rbp-2568], rax
   call rt_alloc32
   mov qword ptr [rbp-2576], rax
@@ -119357,7 +121981,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-2736]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2744], rdx
-  lea rax, [rip + .Llit_437]
+  lea rax, [rip + .Llit_444]
   mov qword ptr [rbp-2752], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -119458,7 +122082,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov qword ptr [rbp-2944], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-2952], rax
-  lea rax, [rip + .Llit_438]
+  lea rax, [rip + .Llit_445]
   mov qword ptr [rbp-2960], rax
   call rt_alloc32
   mov qword ptr [rbp-2968], rax
@@ -119887,7 +122511,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov qword ptr [rbp-3800], rdx
   lea rax, [rip + .Llit_72]
   mov qword ptr [rbp-3808], rax
-  lea rax, [rip + .Llit_439]
+  lea rax, [rip + .Llit_446]
   mov qword ptr [rbp-3816], rax
   call rt_alloc32
   mov qword ptr [rbp-3824], rax
@@ -120024,7 +122648,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-4064]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4072], rdx
-  lea rax, [rip + .Llit_437]
+  lea rax, [rip + .Llit_444]
   mov qword ptr [rbp-4080], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -120035,7 +122659,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-4088]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4096], rdx
-  lea rax, [rip + .Llit_438]
+  lea rax, [rip + .Llit_445]
   mov qword ptr [rbp-4104], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -120101,7 +122725,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-4224]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4232], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-4240], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -120250,7 +122874,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-4520]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4528], rdx
-  lea rax, [rip + .Llit_440]
+  lea rax, [rip + .Llit_447]
   mov qword ptr [rbp-4536], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -120315,7 +122939,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov qword ptr [rbp-4656], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-4664], rax
-  lea rax, [rip + .Llit_441]
+  lea rax, [rip + .Llit_448]
   mov qword ptr [rbp-4672], rax
   call rt_alloc32
   mov qword ptr [rbp-4680], rax
@@ -120374,7 +122998,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-4784], rdx
-  lea rax, [rip + .Llit_441]
+  lea rax, [rip + .Llit_448]
   mov qword ptr [rbp-4792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -120480,7 +123104,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-4984]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-4992], rdx
-  lea rax, [rip + .Llit_442]
+  lea rax, [rip + .Llit_449]
   mov qword ptr [rbp-5000], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -120538,7 +123162,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-5104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5112], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-5120], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -120590,7 +123214,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-5224], rdx
-  lea rax, [rip + .Llit_439]
+  lea rax, [rip + .Llit_446]
   mov qword ptr [rbp-5232], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -120697,7 +123321,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-5432]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5440], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-5448], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -120781,7 +123405,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-5600]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-5608], rdx
-  lea rax, [rip + .Llit_442]
+  lea rax, [rip + .Llit_449]
   mov qword ptr [rbp-5616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -120839,7 +123463,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-5720]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5728], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-5736], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -120891,7 +123515,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-5840], rdx
-  lea rax, [rip + .Llit_436]
+  lea rax, [rip + .Llit_443]
   mov qword ptr [rbp-5848], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -120938,7 +123562,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn:
   mov rdx, [rbp-5928]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5936], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-5944], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -122188,7 +124812,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn:
   mov rbp, rsp
   sub rsp, 1312
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_443]
+  lea rax, [rip + .Llit_450]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -122284,7 +124908,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -122417,7 +125041,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn:
   mov rdx, [rbp-464]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-472], rdx
-  lea rax, [rip + .Llit_444]
+  lea rax, [rip + .Llit_451]
   mov qword ptr [rbp-480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -122482,7 +125106,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn:
   mov qword ptr [rbp-600], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-608], rax
-  lea rax, [rip + .Llit_445]
+  lea rax, [rip + .Llit_452]
   mov qword ptr [rbp-616], rax
   call rt_alloc32
   mov qword ptr [rbp-624], rax
@@ -122532,7 +125156,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn:
   mov qword ptr [rbp-696], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-704], rax
-  lea rax, [rip + .Llit_445]
+  lea rax, [rip + .Llit_452]
   mov qword ptr [rbp-712], rax
   call rt_alloc32
   mov qword ptr [rbp-720], rax
@@ -122581,7 +125205,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn:
   mov rdx, [rbp-792]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-800], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-808], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -122633,7 +125257,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-912], rdx
-  lea rax, [rip + .Llit_445]
+  lea rax, [rip + .Llit_452]
   mov qword ptr [rbp-920], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -122901,7 +125525,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn:
   mov rbp, rsp
   sub rsp, 1184
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_446]
+  lea rax, [rip + .Llit_453]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -122997,7 +125621,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -123130,7 +125754,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn:
   mov rdx, [rbp-464]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-472], rdx
-  lea rax, [rip + .Llit_444]
+  lea rax, [rip + .Llit_451]
   mov qword ptr [rbp-480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -123195,7 +125819,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn:
   mov qword ptr [rbp-600], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-608], rax
-  lea rax, [rip + .Llit_447]
+  lea rax, [rip + .Llit_454]
   mov qword ptr [rbp-616], rax
   call rt_alloc32
   mov qword ptr [rbp-624], rax
@@ -123244,7 +125868,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn:
   mov rdx, [rbp-696]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-704], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-712], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -123296,7 +125920,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-816], rdx
-  lea rax, [rip + .Llit_447]
+  lea rax, [rip + .Llit_454]
   mov qword ptr [rbp-824], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -123542,7 +126166,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn:
   mov rbp, rsp
   sub rsp, 1312
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_448]
+  lea rax, [rip + .Llit_455]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -123638,7 +126262,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -123774,7 +126398,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn:
   mov rdx, [rbp-464]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-472], rdx
-  lea rax, [rip + .Llit_449]
+  lea rax, [rip + .Llit_456]
   mov qword ptr [rbp-480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -123839,7 +126463,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn:
   mov qword ptr [rbp-600], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-608], rax
-  lea rax, [rip + .Llit_450]
+  lea rax, [rip + .Llit_457]
   mov qword ptr [rbp-616], rax
   call rt_alloc32
   mov qword ptr [rbp-624], rax
@@ -123889,7 +126513,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn:
   mov qword ptr [rbp-696], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-704], rax
-  lea rax, [rip + .Llit_450]
+  lea rax, [rip + .Llit_457]
   mov qword ptr [rbp-712], rax
   call rt_alloc32
   mov qword ptr [rbp-720], rax
@@ -123938,7 +126562,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn:
   mov rdx, [rbp-792]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-800], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-808], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -123990,7 +126614,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-912], rdx
-  lea rax, [rip + .Llit_450]
+  lea rax, [rip + .Llit_457]
   mov qword ptr [rbp-920], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -124258,7 +126882,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn:
   mov rbp, rsp
   sub rsp, 1344
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_451]
+  lea rax, [rip + .Llit_458]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -124354,7 +126978,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -124412,7 +127036,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn:
   mov rdx, [rbp-312]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-320], rdx
-  lea rax, [rip + .Llit_386]
+  lea rax, [rip + .Llit_394]
   mov qword ptr [rbp-328], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -124545,7 +127169,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn:
   mov rdx, [rbp-576]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-584], rdx
-  lea rax, [rip + .Llit_440]
+  lea rax, [rip + .Llit_447]
   mov qword ptr [rbp-592], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -124610,7 +127234,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn:
   mov qword ptr [rbp-712], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-720], rax
-  lea rax, [rip + .Llit_452]
+  lea rax, [rip + .Llit_459]
   mov qword ptr [rbp-728], rax
   call rt_alloc32
   mov qword ptr [rbp-736], rax
@@ -124659,7 +127283,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn:
   mov rdx, [rbp-808]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-816], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-824], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -124711,7 +127335,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-928], rdx
-  lea rax, [rip + .Llit_452]
+  lea rax, [rip + .Llit_459]
   mov qword ptr [rbp-936], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -124990,7 +127614,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn:
   mov rbp, rsp
   sub rsp, 1440
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_453]
+  lea rax, [rip + .Llit_460]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -125086,7 +127710,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -125144,7 +127768,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn:
   mov rdx, [rbp-312]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-320], rdx
-  lea rax, [rip + .Llit_386]
+  lea rax, [rip + .Llit_394]
   mov qword ptr [rbp-328], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -125313,7 +127937,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn:
   mov rdx, [rbp-648]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-656], rdx
-  lea rax, [rip + .Llit_454]
+  lea rax, [rip + .Llit_461]
   mov qword ptr [rbp-664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -125378,7 +128002,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn:
   mov qword ptr [rbp-784], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-792], rax
-  lea rax, [rip + .Llit_455]
+  lea rax, [rip + .Llit_462]
   mov qword ptr [rbp-800], rax
   call rt_alloc32
   mov qword ptr [rbp-808], rax
@@ -125427,7 +128051,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn:
   mov rdx, [rbp-880]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-888], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-896], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -125479,7 +128103,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1000], rdx
-  lea rax, [rip + .Llit_455]
+  lea rax, [rip + .Llit_462]
   mov qword ptr [rbp-1008], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -125769,7 +128393,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rbp, rsp
   sub rsp, 11232
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_442]
+  lea rax, [rip + .Llit_449]
   mov qword ptr [rbp-16], rax
   mov rax, 96
   mov qword ptr [rbp-24], rax
@@ -126167,7 +128791,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-784]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-792], rdx
-  lea rax, [rip + .Llit_389]
+  lea rax, [rip + .Llit_397]
   mov qword ptr [rbp-800], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -126266,7 +128890,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-984]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-992], rdx
-  lea rax, [rip + .Llit_398]
+  lea rax, [rip + .Llit_406]
   mov qword ptr [rbp-1000], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -126315,7 +128939,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-1088], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-1096], rax
-  lea rax, [rip + .Llit_456]
+  lea rax, [rip + .Llit_463]
   mov qword ptr [rbp-1104], rax
   call rt_alloc32
   mov qword ptr [rbp-1112], rax
@@ -126365,7 +128989,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-1184], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-1192], rax
-  lea rax, [rip + .Llit_457]
+  lea rax, [rip + .Llit_464]
   mov qword ptr [rbp-1200], rax
   call rt_alloc32
   mov qword ptr [rbp-1208], rax
@@ -126414,7 +129038,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-1280]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1288], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-1296], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -126466,7 +129090,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1400], rdx
-  lea rax, [rip + .Llit_456]
+  lea rax, [rip + .Llit_463]
   mov qword ptr [rbp-1408], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -126639,7 +129263,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-1728], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1736], rax
-  lea rax, [rip + .Llit_458]
+  lea rax, [rip + .Llit_465]
   mov qword ptr [rbp-1744], rax
   call rt_alloc32
   mov qword ptr [rbp-1752], rax
@@ -126818,7 +129442,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-2080]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2088], rdx
-  lea rax, [rip + .Llit_411]
+  lea rax, [rip + .Llit_419]
   mov qword ptr [rbp-2096], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -126883,7 +129507,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-2216], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-2224], rax
-  lea rax, [rip + .Llit_459]
+  lea rax, [rip + .Llit_466]
   mov qword ptr [rbp-2232], rax
   call rt_alloc32
   mov qword ptr [rbp-2240], rax
@@ -126937,7 +129561,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-2320]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2328], rdx
-  lea rax, [rip + .Llit_460]
+  lea rax, [rip + .Llit_467]
   mov qword ptr [rbp-2336], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -127097,7 +129721,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-2648]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2656], rdx
-  lea rax, [rip + .Llit_461]
+  lea rax, [rip + .Llit_468]
   mov qword ptr [rbp-2664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -127198,7 +129822,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-2864], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-2872], rax
-  lea rax, [rip + .Llit_462]
+  lea rax, [rip + .Llit_469]
   mov qword ptr [rbp-2880], rax
   call rt_alloc32
   mov qword ptr [rbp-2888], rax
@@ -127213,7 +129837,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-2896], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-2904], rax
-  lea rax, [rip + .Llit_463]
+  lea rax, [rip + .Llit_470]
   mov qword ptr [rbp-2912], rax
   call rt_alloc32
   mov qword ptr [rbp-2920], rax
@@ -127308,7 +129932,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-3080]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3088], rdx
-  lea rax, [rip + .Llit_464]
+  lea rax, [rip + .Llit_471]
   mov qword ptr [rbp-3096], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -127409,7 +130033,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-3288], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-3296], rax
-  lea rax, [rip + .Llit_460]
+  lea rax, [rip + .Llit_467]
   mov qword ptr [rbp-3304], rax
   call rt_alloc32
   mov qword ptr [rbp-3312], rax
@@ -127759,7 +130383,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-3968], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-3976], rax
-  lea rax, [rip + .Llit_465]
+  lea rax, [rip + .Llit_472]
   mov qword ptr [rbp-3984], rax
   call rt_alloc32
   mov qword ptr [rbp-3992], rax
@@ -127838,7 +130462,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-4128], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-4136], rax
-  lea rax, [rip + .Llit_466]
+  lea rax, [rip + .Llit_473]
   mov qword ptr [rbp-4144], rax
   call rt_alloc32
   mov qword ptr [rbp-4152], rax
@@ -127886,7 +130510,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-4224], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-4232], rax
-  lea rax, [rip + .Llit_465]
+  lea rax, [rip + .Llit_472]
   mov qword ptr [rbp-4240], rax
   call rt_alloc32
   mov qword ptr [rbp-4248], rax
@@ -127965,7 +130589,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-4384], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-4392], rax
-  lea rax, [rip + .Llit_466]
+  lea rax, [rip + .Llit_473]
   mov qword ptr [rbp-4400], rax
   call rt_alloc32
   mov qword ptr [rbp-4408], rax
@@ -127978,7 +130602,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-4408]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4416], rdx
-  lea rax, [rip + .Llit_465]
+  lea rax, [rip + .Llit_472]
   mov qword ptr [rbp-4424], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -128123,7 +130747,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-4696]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4704], rdx
-  lea rax, [rip + .Llit_389]
+  lea rax, [rip + .Llit_397]
   mov qword ptr [rbp-4712], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -128314,7 +130938,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-5080], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-5088], rax
-  lea rax, [rip + .Llit_467]
+  lea rax, [rip + .Llit_474]
   mov qword ptr [rbp-5096], rax
   call rt_alloc32
   mov qword ptr [rbp-5104], rax
@@ -128394,7 +131018,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-5232]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-5240], rdx
-  lea rax, [rip + .Llit_467]
+  lea rax, [rip + .Llit_474]
   mov qword ptr [rbp-5248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -128578,7 +131202,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-5584]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5592], rdx
-  lea rax, [rip + .Llit_389]
+  lea rax, [rip + .Llit_397]
   mov qword ptr [rbp-5600], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -128646,7 +131270,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-5720]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-5728], rdx
-  lea rax, [rip + .Llit_442]
+  lea rax, [rip + .Llit_449]
   mov qword ptr [rbp-5736], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -128695,7 +131319,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-5824], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-5832], rax
-  lea rax, [rip + .Llit_468]
+  lea rax, [rip + .Llit_475]
   mov qword ptr [rbp-5840], rax
   call rt_alloc32
   mov qword ptr [rbp-5848], rax
@@ -128708,7 +131332,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-5848]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5856], rdx
-  lea rax, [rip + .Llit_466]
+  lea rax, [rip + .Llit_473]
   mov qword ptr [rbp-5864], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -128851,7 +131475,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-6128]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-6136], rdx
-  lea rax, [rip + .Llit_464]
+  lea rax, [rip + .Llit_471]
   mov qword ptr [rbp-6144], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -128862,7 +131486,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-6152]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6160], rdx
-  lea rax, [rip + .Llit_468]
+  lea rax, [rip + .Llit_475]
   mov qword ptr [rbp-6168], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -128928,7 +131552,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-6288]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6296], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-6304], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -128996,7 +131620,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-6440], rdx
-  lea rax, [rip + .Llit_463]
+  lea rax, [rip + .Llit_470]
   mov qword ptr [rbp-6448], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -129062,7 +131686,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-6568]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6576], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-6584], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -129147,7 +131771,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-6744]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6752], rdx
-  lea rax, [rip + .Llit_469]
+  lea rax, [rip + .Llit_476]
   mov qword ptr [rbp-6760], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -129212,7 +131836,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-6880], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-6888], rax
-  lea rax, [rip + .Llit_457]
+  lea rax, [rip + .Llit_464]
   mov qword ptr [rbp-6896], rax
   call rt_alloc32
   mov qword ptr [rbp-6904], rax
@@ -129262,7 +131886,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-6976], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-6984], rax
-  lea rax, [rip + .Llit_457]
+  lea rax, [rip + .Llit_464]
   mov qword ptr [rbp-6992], rax
   call rt_alloc32
   mov qword ptr [rbp-7000], rax
@@ -129311,7 +131935,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-7072]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-7080], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-7088], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -129363,7 +131987,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-7192], rdx
-  lea rax, [rip + .Llit_458]
+  lea rax, [rip + .Llit_465]
   mov qword ptr [rbp-7200], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -129504,7 +132128,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-7464]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-7472], rdx
-  lea rax, [rip + .Llit_449]
+  lea rax, [rip + .Llit_456]
   mov qword ptr [rbp-7480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -129569,7 +132193,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-7600], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-7608], rax
-  lea rax, [rip + .Llit_457]
+  lea rax, [rip + .Llit_464]
   mov qword ptr [rbp-7616], rax
   call rt_alloc32
   mov qword ptr [rbp-7624], rax
@@ -129619,7 +132243,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov qword ptr [rbp-7696], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-7704], rax
-  lea rax, [rip + .Llit_457]
+  lea rax, [rip + .Llit_464]
   mov qword ptr [rbp-7712], rax
   call rt_alloc32
   mov qword ptr [rbp-7720], rax
@@ -129668,7 +132292,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-7792]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-7800], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-7808], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -129720,7 +132344,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-7912], rdx
-  lea rax, [rip + .Llit_462]
+  lea rax, [rip + .Llit_469]
   mov qword ptr [rbp-7920], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -129827,7 +132451,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-8120]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-8128], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-8136], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -129901,7 +132525,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-8272]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8280], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-8288], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -129953,7 +132577,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-8392], rdx
-  lea rax, [rip + .Llit_459]
+  lea rax, [rip + .Llit_466]
   mov qword ptr [rbp-8400], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -130000,7 +132624,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, [rbp-8480]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8488], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-8496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -130052,7 +132676,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-8600], rdx
-  lea rax, [rip + .Llit_457]
+  lea rax, [rip + .Llit_464]
   mov qword ptr [rbp-8608], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -131849,7 +134473,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveTreeFn:
   mov rbp, rsp
   sub rsp, 336
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_470]
+  lea rax, [rip + .Llit_477]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -131901,7 +134525,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveTreeFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_384]
+  lea rax, [rip + .Llit_392]
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -131951,7 +134575,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveTreeFn:
   mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-216], rdx
-  lea rax, [rip + .Llit_442]
+  lea rax, [rip + .Llit_449]
   mov qword ptr [rbp-224], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -132035,7 +134659,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirOpenFn:
   mov rbp, rsp
   sub rsp, 512
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_471]
+  lea rax, [rip + .Llit_478]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -132200,7 +134824,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirOpenFn:
   mov rdx, [rbp-336]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-344], rdx
-  lea rax, [rip + .Llit_411]
+  lea rax, [rip + .Llit_419]
   mov qword ptr [rbp-352], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -132311,7 +134935,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rbp, rsp
   sub rsp, 4928
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_472]
+  lea rax, [rip + .Llit_479]
   mov qword ptr [rbp-16], rax
   mov rax, 48
   mov qword ptr [rbp-24], rax
@@ -132400,7 +135024,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, [rbp-184]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-192], rdx
-  lea rax, [rip + .Llit_473]
+  lea rax, [rip + .Llit_480]
   mov qword ptr [rbp-200], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -132570,7 +135194,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, [rbp-528]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-536], rdx
-  lea rax, [rip + .Llit_461]
+  lea rax, [rip + .Llit_468]
   mov qword ptr [rbp-544], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -132671,7 +135295,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-744], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-752], rax
-  lea rax, [rip + .Llit_474]
+  lea rax, [rip + .Llit_481]
   mov qword ptr [rbp-760], rax
   call rt_alloc32
   mov qword ptr [rbp-768], rax
@@ -132686,7 +135310,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-776], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-784], rax
-  lea rax, [rip + .Llit_475]
+  lea rax, [rip + .Llit_482]
   mov qword ptr [rbp-792], rax
   call rt_alloc32
   mov qword ptr [rbp-800], rax
@@ -132781,7 +135405,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, [rbp-960]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-968], rdx
-  lea rax, [rip + .Llit_476]
+  lea rax, [rip + .Llit_483]
   mov qword ptr [rbp-976], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -132882,7 +135506,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-1168], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-1176], rax
-  lea rax, [rip + .Llit_473]
+  lea rax, [rip + .Llit_480]
   mov qword ptr [rbp-1184], rax
   call rt_alloc32
   mov qword ptr [rbp-1192], rax
@@ -133242,7 +135866,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-1864], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1872], rax
-  lea rax, [rip + .Llit_477]
+  lea rax, [rip + .Llit_484]
   mov qword ptr [rbp-1880], rax
   call rt_alloc32
   mov qword ptr [rbp-1888], rax
@@ -133321,7 +135945,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-2024], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-2032], rax
-  lea rax, [rip + .Llit_478]
+  lea rax, [rip + .Llit_485]
   mov qword ptr [rbp-2040], rax
   call rt_alloc32
   mov qword ptr [rbp-2048], rax
@@ -133369,7 +135993,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-2120], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2128], rax
-  lea rax, [rip + .Llit_477]
+  lea rax, [rip + .Llit_484]
   mov qword ptr [rbp-2136], rax
   call rt_alloc32
   mov qword ptr [rbp-2144], rax
@@ -133448,7 +136072,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-2280], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-2288], rax
-  lea rax, [rip + .Llit_478]
+  lea rax, [rip + .Llit_485]
   mov qword ptr [rbp-2296], rax
   call rt_alloc32
   mov qword ptr [rbp-2304], rax
@@ -133461,7 +136085,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, [rbp-2304]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2312], rdx
-  lea rax, [rip + .Llit_477]
+  lea rax, [rip + .Llit_484]
   mov qword ptr [rbp-2320], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -133554,7 +136178,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov qword ptr [rbp-2496], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-2504], rax
-  lea rax, [rip + .Llit_479]
+  lea rax, [rip + .Llit_486]
   mov qword ptr [rbp-2512], rax
   call rt_alloc32
   mov qword ptr [rbp-2520], rax
@@ -133606,7 +136230,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-2608], rdx
-  lea rax, [rip + .Llit_479]
+  lea rax, [rip + .Llit_486]
   mov qword ptr [rbp-2616], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -133995,7 +136619,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, [rbp-3352]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3360], rdx
-  lea rax, [rip + .Llit_478]
+  lea rax, [rip + .Llit_485]
   mov qword ptr [rbp-3368], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -134138,7 +136762,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, [rbp-3632]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3640], rdx
-  lea rax, [rip + .Llit_476]
+  lea rax, [rip + .Llit_483]
   mov qword ptr [rbp-3648], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -134149,7 +136773,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, [rbp-3656]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3664], rdx
-  lea rax, [rip + .Llit_475]
+  lea rax, [rip + .Llit_482]
   mov qword ptr [rbp-3672], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -134206,7 +136830,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-3784], rdx
-  lea rax, [rip + .Llit_474]
+  lea rax, [rip + .Llit_481]
   mov qword ptr [rbp-3792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -134985,7 +137609,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirCloseFn:
   mov rbp, rsp
   sub rsp, 240
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_480]
+  lea rax, [rip + .Llit_487]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -135000,7 +137624,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirCloseFn:
   mov rdx, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-48], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-56], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -135111,7 +137735,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn:
   mov rbp, rsp
   sub rsp, 1232
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_481]
+  lea rax, [rip + .Llit_488]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -135129,7 +137753,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn:
   mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-56], rdx
-  lea rax, [rip + .Llit_482]
+  lea rax, [rip + .Llit_489]
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -135225,7 +137849,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn:
   mov qword ptr [rbp-248], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-256], rax
-  lea rax, [rip + .Llit_483]
+  lea rax, [rip + .Llit_490]
   mov qword ptr [rbp-264], rax
   call rt_alloc32
   mov qword ptr [rbp-272], rax
@@ -135449,7 +138073,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn:
   mov rdx, [rbp-672]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-680], rdx
-  lea rax, [rip + .Llit_484]
+  lea rax, [rip + .Llit_491]
   mov qword ptr [rbp-688], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -135501,7 +138125,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-784], rdx
-  lea rax, [rip + .Llit_483]
+  lea rax, [rip + .Llit_490]
   mov qword ptr [rbp-792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -135512,7 +138136,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn:
   mov rdx, [rbp-800]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-808], rdx
-  lea rax, [rip + .Llit_484]
+  lea rax, [rip + .Llit_491]
   mov qword ptr [rbp-816], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -135788,7 +138412,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov rbp, rsp
   sub rsp, 1984
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_485]
+  lea rax, [rip + .Llit_492]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -135806,7 +138430,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-56], rdx
-  lea rax, [rip + .Llit_482]
+  lea rax, [rip + .Llit_489]
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -135893,7 +138517,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov qword ptr [rbp-240], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-248], rax
-  lea rax, [rip + .Llit_486]
+  lea rax, [rip + .Llit_493]
   mov qword ptr [rbp-256], rax
   call rt_alloc32
   mov qword ptr [rbp-264], rax
@@ -135963,7 +138587,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov rdx, [rbp-376]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-384], rdx
-  lea rax, [rip + .Llit_487]
+  lea rax, [rip + .Llit_494]
   mov qword ptr [rbp-392], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -136015,7 +138639,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov qword ptr [rbp-488], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-496], rax
-  lea rax, [rip + .Llit_486]
+  lea rax, [rip + .Llit_493]
   mov qword ptr [rbp-504], rax
   call rt_alloc32
   mov qword ptr [rbp-512], rax
@@ -136190,7 +138814,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov qword ptr [rbp-824], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-832], rax
-  lea rax, [rip + .Llit_488]
+  lea rax, [rip + .Llit_495]
   mov qword ptr [rbp-840], rax
   call rt_alloc32
   mov qword ptr [rbp-848], rax
@@ -136239,7 +138863,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov rdx, [rbp-912]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-920], rdx
-  lea rax, [rip + .Llit_487]
+  lea rax, [rip + .Llit_494]
   mov qword ptr [rbp-928], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -136250,7 +138874,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov rdx, [rbp-936]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-944], rdx
-  lea rax, [rip + .Llit_488]
+  lea rax, [rip + .Llit_495]
   mov qword ptr [rbp-952], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -136515,7 +139139,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov rdx, [rbp-1440]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1448], rdx
-  lea rax, [rip + .Llit_486]
+  lea rax, [rip + .Llit_493]
   mov qword ptr [rbp-1456], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -136526,7 +139150,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn:
   mov rdx, [rbp-1464]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1472], rdx
-  lea rax, [rip + .Llit_484]
+  lea rax, [rip + .Llit_491]
   mov qword ptr [rbp-1480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -136868,7 +139492,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov rbp, rsp
   sub rsp, 1008
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_489]
+  lea rax, [rip + .Llit_496]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -136893,7 +139517,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov qword ptr [rbp-64], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + .Llit_490]
+  lea rax, [rip + .Llit_497]
   mov qword ptr [rbp-80], rax
   call rt_alloc32
   mov qword ptr [rbp-88], rax
@@ -136917,7 +139541,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-120], rdx
-  lea rax, [rip + .Llit_491]
+  lea rax, [rip + .Llit_498]
   mov qword ptr [rbp-128], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -136985,7 +139609,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov qword ptr [rbp-256], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-264], rax
-  lea rax, [rip + .Llit_492]
+  lea rax, [rip + .Llit_499]
   mov qword ptr [rbp-272], rax
   call rt_alloc32
   mov qword ptr [rbp-280], rax
@@ -137059,7 +139683,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov rdx, [rbp-408]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-416], rdx
-  lea rax, [rip + .Llit_493]
+  lea rax, [rip + .Llit_500]
   mov qword ptr [rbp-424], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -137089,7 +139713,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-480], rdx
-  lea rax, [rip + .Llit_490]
+  lea rax, [rip + .Llit_497]
   mov qword ptr [rbp-488], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -137100,7 +139724,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov rdx, [rbp-496]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-504], rdx
-  lea rax, [rip + .Llit_492]
+  lea rax, [rip + .Llit_499]
   mov qword ptr [rbp-512], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -137158,7 +139782,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov rdx, [rbp-616]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-624], rdx
-  lea rax, [rip + .Llit_493]
+  lea rax, [rip + .Llit_500]
   mov qword ptr [rbp-632], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -137188,7 +139812,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-688], rdx
-  lea rax, [rip + .Llit_490]
+  lea rax, [rip + .Llit_497]
   mov qword ptr [rbp-696], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -137405,7 +140029,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigBlockFn:
   mov rbp, rsp
   sub rsp, 512
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_494]
+  lea rax, [rip + .Llit_501]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -137552,7 +140176,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigBlockFn:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-304], rdx
-  lea rax, [rip + .Llit_495]
+  lea rax, [rip + .Llit_502]
   mov qword ptr [rbp-312], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -137679,7 +140303,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigUnblockFn:
   mov rbp, rsp
   sub rsp, 512
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_496]
+  lea rax, [rip + .Llit_503]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -137823,7 +140447,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigUnblockFn:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-304], rdx
-  lea rax, [rip + .Llit_495]
+  lea rax, [rip + .Llit_502]
   mov qword ptr [rbp-312], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -137950,7 +140574,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rbp, rsp
   sub rsp, 12624
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_497]
+  lea rax, [rip + .Llit_504]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -138191,7 +140815,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-480]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-488], rdx
-  lea rax, [rip + .Llit_498]
+  lea rax, [rip + .Llit_505]
   mov qword ptr [rbp-496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -138256,7 +140880,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-616], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-624], rax
-  lea rax, [rip + .Llit_499]
+  lea rax, [rip + .Llit_506]
   mov qword ptr [rbp-632], rax
   call rt_alloc32
   mov qword ptr [rbp-640], rax
@@ -138274,7 +140898,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-664], rdx
-  lea rax, [rip + .Llit_500]
+  lea rax, [rip + .Llit_507]
   mov qword ptr [rbp-672], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -138392,7 +141016,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-904], rdx
-  lea rax, [rip + .Llit_501]
+  lea rax, [rip + .Llit_508]
   mov qword ptr [rbp-912], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -138628,7 +141252,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-1376], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1384], rax
-  lea rax, [rip + .Llit_502]
+  lea rax, [rip + .Llit_509]
   mov qword ptr [rbp-1392], rax
   call rt_alloc32
   mov qword ptr [rbp-1400], rax
@@ -138641,7 +141265,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-1400]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1408], rdx
-  lea rax, [rip + .Llit_494]
+  lea rax, [rip + .Llit_501]
   mov qword ptr [rbp-1416], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -138655,7 +141279,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-1432]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1440], rdx
-  lea rax, [rip + .Llit_502]
+  lea rax, [rip + .Llit_509]
   mov qword ptr [rbp-1448], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -138677,7 +141301,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-1480]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1488], rdx
-  lea rax, [rip + .Llit_503]
+  lea rax, [rip + .Llit_510]
   mov qword ptr [rbp-1496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -138742,7 +141366,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-1616], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1624], rax
-  lea rax, [rip + .Llit_504]
+  lea rax, [rip + .Llit_511]
   mov qword ptr [rbp-1632], rax
   call rt_alloc32
   mov qword ptr [rbp-1640], rax
@@ -138757,7 +141381,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-1648], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-1656], rax
-  lea rax, [rip + .Llit_505]
+  lea rax, [rip + .Llit_512]
   mov qword ptr [rbp-1664], rax
   call rt_alloc32
   mov qword ptr [rbp-1672], rax
@@ -138910,7 +141534,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-1952]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1960], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-1968], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -138990,7 +141614,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-2120], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2128], rax
-  lea rax, [rip + .Llit_506]
+  lea rax, [rip + .Llit_513]
   mov qword ptr [rbp-2136], rax
   call rt_alloc32
   mov qword ptr [rbp-2144], rax
@@ -139097,7 +141721,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-2336]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2344], rdx
-  lea rax, [rip + .Llit_507]
+  lea rax, [rip + .Llit_514]
   mov qword ptr [rbp-2352], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -139171,7 +141795,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-2488]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2496], rdx
-  lea rax, [rip + .Llit_481]
+  lea rax, [rip + .Llit_488]
   mov qword ptr [rbp-2504], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -139226,7 +141850,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-2600]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2608], rdx
-  lea rax, [rip + .Llit_496]
+  lea rax, [rip + .Llit_503]
   mov qword ptr [rbp-2616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -139298,7 +141922,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-2752], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-2760], rax
-  lea rax, [rip + .Llit_508]
+  lea rax, [rip + .Llit_515]
   mov qword ptr [rbp-2768], rax
   call rt_alloc32
   mov qword ptr [rbp-2776], rax
@@ -139311,7 +141935,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-2776]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2784], rdx
-  lea rax, [rip + .Llit_506]
+  lea rax, [rip + .Llit_513]
   mov qword ptr [rbp-2792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -139523,7 +142147,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-3192]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3200], rdx
-  lea rax, [rip + .Llit_509]
+  lea rax, [rip + .Llit_516]
   mov qword ptr [rbp-3208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -139633,7 +142257,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-3424]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3432], rdx
-  lea rax, [rip + .Llit_485]
+  lea rax, [rip + .Llit_492]
   mov qword ptr [rbp-3440], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -139836,7 +142460,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-3832]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3840], rdx
-  lea rax, [rip + .Llit_414]
+  lea rax, [rip + .Llit_384]
   mov qword ptr [rbp-3848], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -139976,7 +142600,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-4120]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4128], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-4136], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -140052,7 +142676,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-4280], rdx
   lea rax, [rip + .Llit_72]
   mov qword ptr [rbp-4288], rax
-  lea rax, [rip + .Llit_510]
+  lea rax, [rip + .Llit_517]
   mov qword ptr [rbp-4296], rax
   call rt_alloc32
   mov qword ptr [rbp-4304], rax
@@ -140162,7 +142786,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-4496]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4504], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-4512], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -140215,7 +142839,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-4616], rdx
-  lea rax, [rip + .Llit_510]
+  lea rax, [rip + .Llit_517]
   mov qword ptr [rbp-4624], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -140430,7 +143054,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-5032], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-5040], rax
-  lea rax, [rip + .Llit_511]
+  lea rax, [rip + .Llit_518]
   mov qword ptr [rbp-5048], rax
   call rt_alloc32
   mov qword ptr [rbp-5056], rax
@@ -140514,7 +143138,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-5192], rdx
-  lea rax, [rip + .Llit_511]
+  lea rax, [rip + .Llit_518]
   mov qword ptr [rbp-5200], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -140563,7 +143187,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-5296], rdx
-  lea rax, [rip + .Llit_508]
+  lea rax, [rip + .Llit_515]
   mov qword ptr [rbp-5304], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -140618,7 +143242,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-5400]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5408], rdx
-  lea rax, [rip + .Llit_489]
+  lea rax, [rip + .Llit_496]
   mov qword ptr [rbp-5416], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -140804,7 +143428,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-5760]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5768], rdx
-  lea rax, [rip + .Llit_509]
+  lea rax, [rip + .Llit_516]
   mov qword ptr [rbp-5776], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -140933,7 +143557,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-6024]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6032], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-6040], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -141050,7 +143674,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-6272], rdx
-  lea rax, [rip + .Llit_505]
+  lea rax, [rip + .Llit_512]
   mov qword ptr [rbp-6280], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -141160,7 +143784,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-6488]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6496], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-6504], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -141245,7 +143869,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-6664]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6672], rdx
-  lea rax, [rip + .Llit_512]
+  lea rax, [rip + .Llit_519]
   mov qword ptr [rbp-6680], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -141310,7 +143934,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-6800], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-6808], rax
-  lea rax, [rip + .Llit_513]
+  lea rax, [rip + .Llit_520]
   mov qword ptr [rbp-6816], rax
   call rt_alloc32
   mov qword ptr [rbp-6824], rax
@@ -141713,7 +144337,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-7616], rdx
-  lea rax, [rip + .Llit_513]
+  lea rax, [rip + .Llit_520]
   mov qword ptr [rbp-7624], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -141774,7 +144398,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov qword ptr [rbp-7736], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-7744], rax
-  lea rax, [rip + .Llit_514]
+  lea rax, [rip + .Llit_521]
   mov qword ptr [rbp-7752], rax
   call rt_alloc32
   mov qword ptr [rbp-7760], rax
@@ -141876,7 +144500,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-7928]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-7936], rdx
-  lea rax, [rip + .Llit_507]
+  lea rax, [rip + .Llit_514]
   mov qword ptr [rbp-7944], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -141906,7 +144530,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-8000], rdx
-  lea rax, [rip + .Llit_496]
+  lea rax, [rip + .Llit_503]
   mov qword ptr [rbp-8008], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -141920,7 +144544,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-8024]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-8032], rdx
-  lea rax, [rip + .Llit_514]
+  lea rax, [rip + .Llit_521]
   mov qword ptr [rbp-8040], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -141931,7 +144555,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-8048]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-8056], rdx
-  lea rax, [rip + .Llit_515]
+  lea rax, [rip + .Llit_522]
   mov qword ptr [rbp-8064], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -141986,7 +144610,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-8176], rdx
-  lea rax, [rip + .Llit_500]
+  lea rax, [rip + .Llit_507]
   mov qword ptr [rbp-8184], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -142067,7 +144691,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-8328]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-8336], rdx
-  lea rax, [rip + .Llit_516]
+  lea rax, [rip + .Llit_523]
   mov qword ptr [rbp-8344], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -142174,7 +144798,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-8560], rdx
-  lea rax, [rip + .Llit_499]
+  lea rax, [rip + .Llit_506]
   mov qword ptr [rbp-8568], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -142221,7 +144845,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-8648]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8656], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-8664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -142274,7 +144898,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-8768], rdx
-  lea rax, [rip + .Llit_504]
+  lea rax, [rip + .Llit_511]
   mov qword ptr [rbp-8776], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -142326,7 +144950,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-8864]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8872], rdx
-  lea rax, [rip + .Llit_496]
+  lea rax, [rip + .Llit_503]
   mov qword ptr [rbp-8880], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -142439,7 +145063,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-9096]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-9104], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-9112], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -142568,7 +145192,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-9360]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-9368], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-9376], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -142642,7 +145266,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn:
   mov rdx, [rbp-9512]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-9520], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-9528], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -144756,7 +147380,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rbp, rsp
   sub rsp, 4704
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_517]
+  lea rax, [rip + .Llit_524]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -144946,7 +147570,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov qword ptr [rbp-384], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-392], rax
-  lea rax, [rip + .Llit_518]
+  lea rax, [rip + .Llit_525]
   mov qword ptr [rbp-400], rax
   call rt_alloc32
   mov qword ptr [rbp-408], rax
@@ -144959,7 +147583,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-408]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-416], rdx
-  lea rax, [rip + .Llit_494]
+  lea rax, [rip + .Llit_501]
   mov qword ptr [rbp-424], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -144973,7 +147597,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-440]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-448], rdx
-  lea rax, [rip + .Llit_518]
+  lea rax, [rip + .Llit_525]
   mov qword ptr [rbp-456], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -144995,7 +147619,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-488]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-496], rdx
-  lea rax, [rip + .Llit_503]
+  lea rax, [rip + .Llit_510]
   mov qword ptr [rbp-504], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -145060,7 +147684,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov qword ptr [rbp-624], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-632], rax
-  lea rax, [rip + .Llit_519]
+  lea rax, [rip + .Llit_526]
   mov qword ptr [rbp-640], rax
   call rt_alloc32
   mov qword ptr [rbp-648], rax
@@ -145075,7 +147699,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov qword ptr [rbp-656], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-664], rax
-  lea rax, [rip + .Llit_520]
+  lea rax, [rip + .Llit_527]
   mov qword ptr [rbp-672], rax
   call rt_alloc32
   mov qword ptr [rbp-680], rax
@@ -145179,7 +147803,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov qword ptr [rbp-864], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-872], rax
-  lea rax, [rip + .Llit_521]
+  lea rax, [rip + .Llit_528]
   mov qword ptr [rbp-880], rax
   call rt_alloc32
   mov qword ptr [rbp-888], rax
@@ -145286,7 +147910,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-1080]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1088], rdx
-  lea rax, [rip + .Llit_507]
+  lea rax, [rip + .Llit_514]
   mov qword ptr [rbp-1096], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -145360,7 +147984,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-1232]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1240], rdx
-  lea rax, [rip + .Llit_481]
+  lea rax, [rip + .Llit_488]
   mov qword ptr [rbp-1248], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -145415,7 +148039,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-1344]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1352], rdx
-  lea rax, [rip + .Llit_496]
+  lea rax, [rip + .Llit_503]
   mov qword ptr [rbp-1360], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -145487,7 +148111,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov qword ptr [rbp-1496], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1504], rax
-  lea rax, [rip + .Llit_521]
+  lea rax, [rip + .Llit_528]
   mov qword ptr [rbp-1512], rax
   call rt_alloc32
   mov qword ptr [rbp-1520], rax
@@ -145544,7 +148168,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-1608]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1616], rdx
-  lea rax, [rip + .Llit_489]
+  lea rax, [rip + .Llit_496]
   mov qword ptr [rbp-1624], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -145730,7 +148354,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-1968]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1976], rdx
-  lea rax, [rip + .Llit_509]
+  lea rax, [rip + .Llit_516]
   mov qword ptr [rbp-1984], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -145847,7 +148471,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-2216], rdx
-  lea rax, [rip + .Llit_521]
+  lea rax, [rip + .Llit_528]
   mov qword ptr [rbp-2224], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -145904,7 +148528,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-2336], rdx
-  lea rax, [rip + .Llit_520]
+  lea rax, [rip + .Llit_527]
   mov qword ptr [rbp-2344], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -145965,7 +148589,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov qword ptr [rbp-2456], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2464], rax
-  lea rax, [rip + .Llit_522]
+  lea rax, [rip + .Llit_529]
   mov qword ptr [rbp-2472], rax
   call rt_alloc32
   mov qword ptr [rbp-2480], rax
@@ -146067,7 +148691,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-2648]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2656], rdx
-  lea rax, [rip + .Llit_507]
+  lea rax, [rip + .Llit_514]
   mov qword ptr [rbp-2664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -146097,7 +148721,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-2720], rdx
-  lea rax, [rip + .Llit_496]
+  lea rax, [rip + .Llit_503]
   mov qword ptr [rbp-2728], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -146111,7 +148735,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-2744]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2752], rdx
-  lea rax, [rip + .Llit_522]
+  lea rax, [rip + .Llit_529]
   mov qword ptr [rbp-2760], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -146122,7 +148746,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-2768]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2776], rdx
-  lea rax, [rip + .Llit_515]
+  lea rax, [rip + .Llit_522]
   mov qword ptr [rbp-2784], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -146248,7 +148872,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-3032]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3040], rdx
-  lea rax, [rip + .Llit_516]
+  lea rax, [rip + .Llit_523]
   mov qword ptr [rbp-3048], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -146355,7 +148979,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-3264], rdx
-  lea rax, [rip + .Llit_519]
+  lea rax, [rip + .Llit_526]
   mov qword ptr [rbp-3272], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -146407,7 +149031,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-3360]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3368], rdx
-  lea rax, [rip + .Llit_496]
+  lea rax, [rip + .Llit_503]
   mov qword ptr [rbp-3376], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -146465,7 +149089,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn:
   mov rdx, [rbp-3480]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3488], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-3496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -147287,7 +149911,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov rbp, rsp
   sub rsp, 2560
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_523]
+  lea rax, [rip + .Llit_530]
   mov qword ptr [rbp-16], rax
   mov rax, 16
   mov qword ptr [rbp-24], rax
@@ -147584,7 +150208,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov rdx, [rbp-584]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-592], rdx
-  lea rax, [rip + .Llit_509]
+  lea rax, [rip + .Llit_516]
   mov qword ptr [rbp-600], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -147735,7 +150359,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov rdx, [rbp-896]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-904], rdx
-  lea rax, [rip + .Llit_485]
+  lea rax, [rip + .Llit_492]
   mov qword ptr [rbp-912], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -147825,7 +150449,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov qword ptr [rbp-1080], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1088], rax
-  lea rax, [rip + .Llit_524]
+  lea rax, [rip + .Llit_531]
   mov qword ptr [rbp-1096], rax
   call rt_alloc32
   mov qword ptr [rbp-1104], rax
@@ -148042,7 +150666,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov qword ptr [rbp-1504], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1512], rax
-  lea rax, [rip + .Llit_525]
+  lea rax, [rip + .Llit_532]
   mov qword ptr [rbp-1520], rax
   call rt_alloc32
   mov qword ptr [rbp-1528], rax
@@ -148126,7 +150750,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1664], rdx
-  lea rax, [rip + .Llit_525]
+  lea rax, [rip + .Llit_532]
   mov qword ptr [rbp-1672], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -148175,7 +150799,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1768], rdx
-  lea rax, [rip + .Llit_524]
+  lea rax, [rip + .Llit_531]
   mov qword ptr [rbp-1776], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -148222,7 +150846,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn:
   mov rdx, [rbp-1856]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1864], rdx
-  lea rax, [rip + .Llit_383]
+  lea rax, [rip + .Llit_391]
   mov qword ptr [rbp-1872], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -148691,7 +151315,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_exitWithFn:
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_526]
+  lea rax, [rip + .Llit_533]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -148773,7 +151397,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rbp, rsp
   sub rsp, 2288
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -148889,7 +151513,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rdx, [rbp-232]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-240], rdx
-  lea rax, [rip + .Llit_528]
+  lea rax, [rip + .Llit_535]
   mov qword ptr [rbp-248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -149053,7 +151677,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov qword ptr [rbp-560], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-568], rax
-  lea rax, [rip + .Llit_529]
+  lea rax, [rip + .Llit_536]
   mov qword ptr [rbp-576], rax
   call rt_alloc32
   mov qword ptr [rbp-584], rax
@@ -149105,7 +151729,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rdx, [rbp-656]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-664], rdx
-  lea rax, [rip + .Llit_530]
+  lea rax, [rip + .Llit_537]
   mov qword ptr [rbp-672], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -149176,7 +151800,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov qword ptr [rbp-800], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-808], rax
-  lea rax, [rip + .Llit_531]
+  lea rax, [rip + .Llit_538]
   mov qword ptr [rbp-816], rax
   call rt_alloc32
   mov qword ptr [rbp-824], rax
@@ -149273,7 +151897,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov qword ptr [rbp-992], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1000], rax
-  lea rax, [rip + .Llit_532]
+  lea rax, [rip + .Llit_539]
   mov qword ptr [rbp-1008], rax
   call rt_alloc32
   mov qword ptr [rbp-1016], rax
@@ -149322,7 +151946,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rdx, [rbp-1080]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1088], rdx
-  lea rax, [rip + .Llit_530]
+  lea rax, [rip + .Llit_537]
   mov qword ptr [rbp-1096], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -149333,7 +151957,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rdx, [rbp-1104]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1112], rdx
-  lea rax, [rip + .Llit_531]
+  lea rax, [rip + .Llit_538]
   mov qword ptr [rbp-1120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -149428,7 +152052,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov qword ptr [rbp-1296], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1304], rax
-  lea rax, [rip + .Llit_532]
+  lea rax, [rip + .Llit_539]
   mov qword ptr [rbp-1312], rax
   call rt_alloc32
   mov qword ptr [rbp-1320], rax
@@ -149551,7 +152175,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1536], rdx
-  lea rax, [rip + .Llit_532]
+  lea rax, [rip + .Llit_539]
   mov qword ptr [rbp-1544], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -149598,7 +152222,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rdx, [rbp-1616]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1624], rdx
-  lea rax, [rip + .Llit_528]
+  lea rax, [rip + .Llit_535]
   mov qword ptr [rbp-1632], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -149609,7 +152233,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn:
   mov rdx, [rbp-1640]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1648], rdx
-  lea rax, [rip + .Llit_529]
+  lea rax, [rip + .Llit_536]
   mov qword ptr [rbp-1656], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -150035,7 +152659,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn:
   mov rbp, rsp
   sub rsp, 1440
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-24], rax
@@ -150148,7 +152772,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn:
   mov rdx, [rbp-208]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-216], rdx
-  lea rax, [rip + .Llit_534]
+  lea rax, [rip + .Llit_541]
   mov qword ptr [rbp-224], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -150243,7 +152867,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn:
   mov qword ptr [rbp-400], rdx
   lea rax, [rip + .Llit_90]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_535]
+  lea rax, [rip + .Llit_542]
   mov qword ptr [rbp-416], rax
   call rt_alloc32
   mov qword ptr [rbp-424], rax
@@ -150294,7 +152918,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn:
   mov qword ptr [rbp-504], rdx
   lea rax, [rip + .Llit_103]
   mov qword ptr [rbp-512], rax
-  lea rax, [rip + .Llit_535]
+  lea rax, [rip + .Llit_542]
   mov qword ptr [rbp-520], rax
   call rt_alloc32
   mov qword ptr [rbp-528], rax
@@ -150345,7 +152969,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn:
   mov qword ptr [rbp-608], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-616], rax
-  lea rax, [rip + .Llit_535]
+  lea rax, [rip + .Llit_542]
   mov qword ptr [rbp-624], rax
   call rt_alloc32
   mov qword ptr [rbp-632], rax
@@ -150535,7 +153159,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn:
   mov rdx, [rbp-952]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-960], rdx
-  lea rax, [rip + .Llit_534]
+  lea rax, [rip + .Llit_541]
   mov qword ptr [rbp-968], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -150546,7 +153170,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn:
   mov rdx, [rbp-976]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-984], rdx
-  lea rax, [rip + .Llit_535]
+  lea rax, [rip + .Llit_542]
   mov qword ptr [rbp-992], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -150835,14 +153459,14 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rbp, rsp
   sub rsp, 2496
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_536]
+  lea rax, [rip + .Llit_543]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-32], rdx
-  lea rax, [rip + .Llit_537]
+  lea rax, [rip + .Llit_544]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -150858,7 +153482,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -150889,7 +153513,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov qword ptr [rbp-128], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_538]
+  lea rax, [rip + .Llit_545]
   mov qword ptr [rbp-144], rax
   call rt_alloc32
   mov qword ptr [rbp-152], rax
@@ -150938,7 +153562,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-232], rdx
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-240], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -150975,7 +153599,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov qword ptr [rbp-312], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_538]
+  lea rax, [rip + .Llit_545]
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rbp-336], rax
@@ -151005,7 +153629,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov qword ptr [rbp-376], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-384], rax
-  lea rax, [rip + .Llit_539]
+  lea rax, [rip + .Llit_546]
   mov qword ptr [rbp-392], rax
   call rt_alloc32
   mov qword ptr [rbp-400], rax
@@ -151051,7 +153675,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rdx, [rbp-456]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-464], rdx
-  lea rax, [rip + .Llit_540]
+  lea rax, [rip + .Llit_547]
   mov qword ptr [rbp-472], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -151062,7 +153686,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rdx, [rbp-480]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-488], rdx
-  lea rax, [rip + .Llit_538]
+  lea rax, [rip + .Llit_545]
   mov qword ptr [rbp-496], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -151108,7 +153732,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rdx, [rbp-568]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-576], rdx
-  lea rax, [rip + .Llit_540]
+  lea rax, [rip + .Llit_547]
   mov qword ptr [rbp-584], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -151400,7 +154024,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov qword ptr [rbp-1152], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1160], rax
-  lea rax, [rip + .Llit_539]
+  lea rax, [rip + .Llit_546]
   mov qword ptr [rbp-1168], rax
   call rt_alloc32
   mov qword ptr [rbp-1176], rax
@@ -151644,7 +154268,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rdx, [rbp-1624]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1632], rdx
-  lea rax, [rip + .Llit_541]
+  lea rax, [rip + .Llit_548]
   mov qword ptr [rbp-1640], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -151715,7 +154339,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1784], rdx
-  lea rax, [rip + .Llit_539]
+  lea rax, [rip + .Llit_546]
   mov qword ptr [rbp-1792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -152196,14 +154820,14 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn:
   mov rbp, rsp
   sub rsp, 1008
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_542]
+  lea rax, [rip + .Llit_549]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-32], rdx
-  lea rax, [rip + .Llit_543]
+  lea rax, [rip + .Llit_550]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -152219,7 +154843,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn:
   mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -152250,7 +154874,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn:
   mov qword ptr [rbp-128], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_544]
+  lea rax, [rip + .Llit_551]
   mov qword ptr [rbp-144], rax
   call rt_alloc32
   mov qword ptr [rbp-152], rax
@@ -152299,7 +154923,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn:
   mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-232], rdx
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-240], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -152336,7 +154960,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn:
   mov qword ptr [rbp-312], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_544]
+  lea rax, [rip + .Llit_551]
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rbp-336], rax
@@ -152387,7 +155011,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-424], rdx
-  lea rax, [rip + .Llit_544]
+  lea rax, [rip + .Llit_551]
   mov qword ptr [rbp-432], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -152731,7 +155355,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rbp, rsp
   sub rsp, 4064
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_545]
+  lea rax, [rip + .Llit_552]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -152774,7 +155398,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov qword ptr [rbp-104], rdx
-  lea rax, [rip + .Llit_546]
+  lea rax, [rip + .Llit_553]
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -152879,7 +155503,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-304], rdx
-  lea rax, [rip + .Llit_411]
+  lea rax, [rip + .Llit_419]
   mov qword ptr [rbp-312], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -152944,7 +155568,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-432], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-440], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-448], rax
   call rt_alloc32
   mov qword ptr [rbp-456], rax
@@ -153097,7 +155721,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-744]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-752], rdx
-  lea rax, [rip + .Llit_414]
+  lea rax, [rip + .Llit_384]
   mov qword ptr [rbp-760], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -153213,7 +155837,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-984]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-992], rdx
-  lea rax, [rip + .Llit_417]
+  lea rax, [rip + .Llit_424]
   mov qword ptr [rbp-1000], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -153281,7 +155905,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-1128], rdx
   lea rax, [rip + .Llit_72]
   mov qword ptr [rbp-1136], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-1144], rax
   call rt_alloc32
   mov qword ptr [rbp-1152], rax
@@ -153421,7 +156045,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-1408], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-1416], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-1424], rax
   call rt_alloc32
   mov qword ptr [rbp-1432], rax
@@ -153473,7 +156097,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-1512]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1520], rdx
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-1528], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -153510,7 +156134,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-1600], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1608], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-1616], rax
   call rt_alloc32
   mov qword ptr [rbp-1624], rax
@@ -153598,7 +156222,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-1768]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1776], rdx
-  lea rax, [rip + .Llit_548]
+  lea rax, [rip + .Llit_555]
   mov qword ptr [rbp-1784], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -153687,7 +156311,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-1944], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-1952], rax
-  lea rax, [rip + .Llit_549]
+  lea rax, [rip + .Llit_556]
   mov qword ptr [rbp-1960], rax
   call rt_alloc32
   mov qword ptr [rbp-1968], rax
@@ -153717,7 +156341,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-2008], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2016], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-2024], rax
   call rt_alloc32
   mov qword ptr [rbp-2032], rax
@@ -153766,7 +156390,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-2096]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-2104], rdx
-  lea rax, [rip + .Llit_548]
+  lea rax, [rip + .Llit_555]
   mov qword ptr [rbp-2112], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -153777,7 +156401,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-2120]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2128], rdx
-  lea rax, [rip + .Llit_549]
+  lea rax, [rip + .Llit_556]
   mov qword ptr [rbp-2136], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -153902,7 +156526,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, [rbp-2360]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-2368], rdx
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-2376], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -153939,7 +156563,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-2448], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2456], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-2464], rax
   call rt_alloc32
   mov qword ptr [rbp-2472], rax
@@ -153969,7 +156593,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-2512], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2520], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-2528], rax
   call rt_alloc32
   mov qword ptr [rbp-2536], rax
@@ -154193,7 +156817,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov qword ptr [rbp-2944], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2952], rax
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-2960], rax
   call rt_alloc32
   mov qword ptr [rbp-2968], rax
@@ -154211,7 +156835,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-2992], rdx
-  lea rax, [rip + .Llit_547]
+  lea rax, [rip + .Llit_554]
   mov qword ptr [rbp-3000], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -154934,7 +157558,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rbp, rsp
   sub rsp, 6560
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_550]
+  lea rax, [rip + .Llit_557]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-24], rax
@@ -155040,7 +157664,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-216]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-224], rdx
-  lea rax, [rip + .Llit_551]
+  lea rax, [rip + .Llit_558]
   mov qword ptr [rbp-232], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -155105,7 +157729,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-352], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_552]
+  lea rax, [rip + .Llit_559]
   mov qword ptr [rbp-368], rax
   call rt_alloc32
   mov qword ptr [rbp-376], rax
@@ -155214,7 +157838,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-560]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-568], rdx
-  lea rax, [rip + .Llit_553]
+  lea rax, [rip + .Llit_560]
   mov qword ptr [rbp-576], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -155310,7 +157934,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-744]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-752], rdx
-  lea rax, [rip + .Llit_554]
+  lea rax, [rip + .Llit_561]
   mov qword ptr [rbp-760], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -155357,9 +157981,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-832]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-840], rdx
-  lea rax, [rip + .Llit_555]
+  lea rax, [rip + .Llit_562]
   mov qword ptr [rbp-848], rax
-  lea rax, [rip + .Llit_556]
+  lea rax, [rip + .Llit_563]
   mov qword ptr [rbp-856], rax
   call rt_alloc32
   mov qword ptr [rbp-864], rax
@@ -155408,7 +158032,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-928]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-936], rdx
-  lea rax, [rip + .Llit_556]
+  lea rax, [rip + .Llit_563]
   mov qword ptr [rbp-944], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -155493,7 +158117,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-1096], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1104], rax
-  lea rax, [rip + .Llit_554]
+  lea rax, [rip + .Llit_561]
   mov qword ptr [rbp-1112], rax
   call rt_alloc32
   mov qword ptr [rbp-1120], rax
@@ -155580,7 +158204,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-1264], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1272], rax
-  lea rax, [rip + .Llit_553]
+  lea rax, [rip + .Llit_560]
   mov qword ptr [rbp-1280], rax
   call rt_alloc32
   mov qword ptr [rbp-1288], rax
@@ -155616,7 +158240,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-1344], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1352], rax
-  lea rax, [rip + .Llit_552]
+  lea rax, [rip + .Llit_559]
   mov qword ptr [rbp-1360], rax
   call rt_alloc32
   mov qword ptr [rbp-1368], rax
@@ -155670,7 +158294,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-1464], rdx
-  lea rax, [rip + .Llit_557]
+  lea rax, [rip + .Llit_564]
   mov qword ptr [rbp-1472], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -155686,7 +158310,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-1488]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1496], rdx
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-1504], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -155717,7 +158341,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-1560], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1568], rax
-  lea rax, [rip + .Llit_558]
+  lea rax, [rip + .Llit_565]
   mov qword ptr [rbp-1576], rax
   call rt_alloc32
   mov qword ptr [rbp-1584], rax
@@ -155799,7 +158423,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-1728], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1736], rax
-  lea rax, [rip + .Llit_559]
+  lea rax, [rip + .Llit_566]
   mov qword ptr [rbp-1744], rax
   call rt_alloc32
   mov qword ptr [rbp-1752], rax
@@ -155866,7 +158490,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-1872], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1880], rax
-  lea rax, [rip + .Llit_560]
+  lea rax, [rip + .Llit_567]
   mov qword ptr [rbp-1888], rax
   call rt_alloc32
   mov qword ptr [rbp-1896], rax
@@ -155879,7 +158503,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-1896]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1904], rdx
-  lea rax, [rip + .Llit_559]
+  lea rax, [rip + .Llit_566]
   mov qword ptr [rbp-1912], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -155926,7 +158550,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-1992]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2000], rdx
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-2008], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -155963,7 +158587,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-2080], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2088], rax
-  lea rax, [rip + .Llit_558]
+  lea rax, [rip + .Llit_565]
   mov qword ptr [rbp-2096], rax
   call rt_alloc32
   mov qword ptr [rbp-2104], rax
@@ -155993,7 +158617,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-2144], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2152], rax
-  lea rax, [rip + .Llit_560]
+  lea rax, [rip + .Llit_567]
   mov qword ptr [rbp-2160], rax
   call rt_alloc32
   mov qword ptr [rbp-2168], rax
@@ -156042,7 +158666,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-2240]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2248], rdx
-  lea rax, [rip + .Llit_561]
+  lea rax, [rip + .Llit_568]
   mov qword ptr [rbp-2256], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -156053,7 +158677,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-2264]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2272], rdx
-  lea rax, [rip + .Llit_558]
+  lea rax, [rip + .Llit_565]
   mov qword ptr [rbp-2280], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -156141,7 +158765,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-2448], rdx
   lea rax, [rip + .Llit_72]
   mov qword ptr [rbp-2456], rax
-  lea rax, [rip + .Llit_552]
+  lea rax, [rip + .Llit_559]
   mov qword ptr [rbp-2464], rax
   call rt_alloc32
   mov qword ptr [rbp-2472], rax
@@ -156154,7 +158778,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-2472]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2480], rdx
-  lea rax, [rip + .Llit_545]
+  lea rax, [rip + .Llit_552]
   mov qword ptr [rbp-2488], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -156185,7 +158809,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-2544], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-2552], rax
-  lea rax, [rip + .Llit_561]
+  lea rax, [rip + .Llit_568]
   mov qword ptr [rbp-2560], rax
   call rt_alloc32
   mov qword ptr [rbp-2568], rax
@@ -156236,7 +158860,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-2648], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-2656], rax
-  lea rax, [rip + .Llit_561]
+  lea rax, [rip + .Llit_568]
   mov qword ptr [rbp-2664], rax
   call rt_alloc32
   mov qword ptr [rbp-2672], rax
@@ -156285,7 +158909,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-2744]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2752], rdx
-  lea rax, [rip + .Llit_561]
+  lea rax, [rip + .Llit_568]
   mov qword ptr [rbp-2760], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -156373,7 +158997,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-2928], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-2936], rax
-  lea rax, [rip + .Llit_552]
+  lea rax, [rip + .Llit_559]
   mov qword ptr [rbp-2944], rax
   call rt_alloc32
   mov qword ptr [rbp-2952], rax
@@ -156494,7 +159118,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-3160]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3168], rdx
-  lea rax, [rip + .Llit_562]
+  lea rax, [rip + .Llit_569]
   mov qword ptr [rbp-3176], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -156546,7 +159170,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-3272], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-3280], rax
-  lea rax, [rip + .Llit_563]
+  lea rax, [rip + .Llit_570]
   mov qword ptr [rbp-3288], rax
   call rt_alloc32
   mov qword ptr [rbp-3296], rax
@@ -156594,7 +159218,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-3368], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-3376], rax
-  lea rax, [rip + .Llit_563]
+  lea rax, [rip + .Llit_570]
   mov qword ptr [rbp-3384], rax
   call rt_alloc32
   mov qword ptr [rbp-3392], rax
@@ -156895,7 +159519,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov qword ptr [rbp-3944], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-3952], rax
-  lea rax, [rip + .Llit_564]
+  lea rax, [rip + .Llit_571]
   mov qword ptr [rbp-3960], rax
   call rt_alloc32
   mov qword ptr [rbp-3968], rax
@@ -157150,7 +159774,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-4424]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-4432], rdx
-  lea rax, [rip + .Llit_564]
+  lea rax, [rip + .Llit_571]
   mov qword ptr [rbp-4440], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -157194,7 +159818,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-4504]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-4512], rdx
-  lea rax, [rip + .Llit_562]
+  lea rax, [rip + .Llit_569]
   mov qword ptr [rbp-4520], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -157205,7 +159829,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-4528]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4536], rdx
-  lea rax, [rip + .Llit_563]
+  lea rax, [rip + .Llit_570]
   mov qword ptr [rbp-4544], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -157320,7 +159944,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-4760]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4768], rdx
-  lea rax, [rip + .Llit_565]
+  lea rax, [rip + .Llit_572]
   mov qword ptr [rbp-4776], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -157355,7 +159979,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-4848], rdx
-  lea rax, [rip + .Llit_560]
+  lea rax, [rip + .Llit_567]
   mov qword ptr [rbp-4856], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -157402,7 +160026,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn:
   mov rdx, [rbp-4936]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4944], rdx
-  lea rax, [rip + .Llit_552]
+  lea rax, [rip + .Llit_559]
   mov qword ptr [rbp-4952], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -158510,14 +161134,14 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov rbp, rsp
   sub rsp, 3184
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_566]
+  lea rax, [rip + .Llit_573]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-32], rdx
-  lea rax, [rip + .Llit_567]
+  lea rax, [rip + .Llit_574]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -158533,7 +161157,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -158564,7 +161188,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov qword ptr [rbp-128], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_568]
+  lea rax, [rip + .Llit_575]
   mov qword ptr [rbp-144], rax
   call rt_alloc32
   mov qword ptr [rbp-152], rax
@@ -158613,7 +161237,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-232], rdx
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-240], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -158650,7 +161274,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov qword ptr [rbp-312], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_568]
+  lea rax, [rip + .Llit_575]
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rbp-336], rax
@@ -158680,7 +161304,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov qword ptr [rbp-376], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-384], rax
-  lea rax, [rip + .Llit_568]
+  lea rax, [rip + .Llit_575]
   mov qword ptr [rbp-392], rax
   call rt_alloc32
   mov qword ptr [rbp-400], rax
@@ -159019,7 +161643,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov qword ptr [rbp-1056], rdx
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-1064], rax
-  lea rax, [rip + .Llit_569]
+  lea rax, [rip + .Llit_576]
   mov qword ptr [rbp-1072], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -159150,7 +161774,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov qword ptr [rbp-1320], rdx
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-1328], rax
-  lea rax, [rip + .Llit_570]
+  lea rax, [rip + .Llit_577]
   mov qword ptr [rbp-1336], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -159407,7 +162031,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov rdx, [rbp-1832]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1840], rdx
-  lea rax, [rip + .Llit_571]
+  lea rax, [rip + .Llit_578]
   mov qword ptr [rbp-1848], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -159544,7 +162168,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov rdx, [rbp-2104]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2112], rdx
-  lea rax, [rip + .Llit_572]
+  lea rax, [rip + .Llit_579]
   mov qword ptr [rbp-2120], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -159706,7 +162330,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn:
   mov rdx, [rbp-2424]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2432], rdx
-  lea rax, [rip + .Llit_568]
+  lea rax, [rip + .Llit_575]
   mov qword ptr [rbp-2440], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -160220,7 +162844,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigreturnStubFn:
   mov rbp, rsp
   sub rsp, 144
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_570]
+  lea rax, [rip + .Llit_577]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -160233,7 +162857,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigreturnStubFn:
   mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-40], rdx
-  lea rax, [rip + .Llit_573]
+  lea rax, [rip + .Llit_580]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -160299,7 +162923,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn:
   mov rbp, rsp
   sub rsp, 1488
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_569]
+  lea rax, [rip + .Llit_576]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -160394,7 +163018,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn:
   mov rdx, [rbp-192]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-200], rdx
-  lea rax, [rip + .Llit_574]
+  lea rax, [rip + .Llit_581]
   mov qword ptr [rbp-208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -160446,7 +163070,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn:
   mov qword ptr [rbp-304], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-312], rax
-  lea rax, [rip + .Llit_575]
+  lea rax, [rip + .Llit_582]
   mov qword ptr [rbp-320], rax
   call rt_alloc32
   mov qword ptr [rbp-328], rax
@@ -160580,7 +163204,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn:
   mov rdx, [rbp-552]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-560], rdx
-  lea rax, [rip + .Llit_489]
+  lea rax, [rip + .Llit_496]
   mov qword ptr [rbp-568], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -160630,7 +163254,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn:
   mov rdx, [rbp-648]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-656], rdx
-  lea rax, [rip + .Llit_574]
+  lea rax, [rip + .Llit_581]
   mov qword ptr [rbp-664], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -160641,7 +163265,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn:
   mov rdx, [rbp-672]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-680], rdx
-  lea rax, [rip + .Llit_575]
+  lea rax, [rip + .Llit_582]
   mov qword ptr [rbp-688], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -160729,7 +163353,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov qword ptr [rbp-864], rdx
-  lea rax, [rip + .Llit_576]
+  lea rax, [rip + .Llit_583]
   mov qword ptr [rbp-872], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -161188,7 +163812,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapMemLimitFn:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov qword ptr [rbp-176], rdx
-  lea rax, [rip + .Llit_577]
+  lea rax, [rip + .Llit_584]
   mov qword ptr [rbp-184], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -161425,14 +164049,14 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rbp, rsp
   sub rsp, 3680
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_515]
+  lea rax, [rip + .Llit_522]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-32], rdx
-  lea rax, [rip + .Llit_578]
+  lea rax, [rip + .Llit_585]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -161448,7 +164072,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -161479,7 +164103,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov qword ptr [rbp-128], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_579]
+  lea rax, [rip + .Llit_586]
   mov qword ptr [rbp-144], rax
   call rt_alloc32
   mov qword ptr [rbp-152], rax
@@ -161561,7 +164185,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov qword ptr [rbp-296], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-304], rax
-  lea rax, [rip + .Llit_579]
+  lea rax, [rip + .Llit_586]
   mov qword ptr [rbp-312], rax
   call rt_alloc32
   mov qword ptr [rbp-320], rax
@@ -161628,7 +164252,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov qword ptr [rbp-440], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-448], rax
-  lea rax, [rip + .Llit_579]
+  lea rax, [rip + .Llit_586]
   mov qword ptr [rbp-456], rax
   call rt_alloc32
   mov qword ptr [rbp-464], rax
@@ -161679,7 +164303,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-552], rdx
-  lea rax, [rip + .Llit_579]
+  lea rax, [rip + .Llit_586]
   mov qword ptr [rbp-560], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -161785,7 +164409,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, rax
   mov qword ptr [rdx], 9
   mov qword ptr [rbp-768], rdx
-  lea rax, [rip + .Llit_580]
+  lea rax, [rip + .Llit_587]
   mov qword ptr [rbp-776], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -161873,7 +164497,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-920]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-928], rdx
-  lea rax, [rip + .Llit_581]
+  lea rax, [rip + .Llit_588]
   mov qword ptr [rbp-936], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -162037,7 +164661,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov qword ptr [rbp-1248], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1256], rax
-  lea rax, [rip + .Llit_582]
+  lea rax, [rip + .Llit_589]
   mov qword ptr [rbp-1264], rax
   call rt_alloc32
   mov qword ptr [rbp-1272], rax
@@ -162089,7 +164713,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-1344]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1352], rdx
-  lea rax, [rip + .Llit_583]
+  lea rax, [rip + .Llit_590]
   mov qword ptr [rbp-1360], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -162138,7 +164762,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov qword ptr [rbp-1448], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-1456], rax
-  lea rax, [rip + .Llit_584]
+  lea rax, [rip + .Llit_591]
   mov qword ptr [rbp-1464], rax
   call rt_alloc32
   mov qword ptr [rbp-1472], rax
@@ -162284,7 +164908,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov qword ptr [rbp-1736], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1744], rax
-  lea rax, [rip + .Llit_585]
+  lea rax, [rip + .Llit_592]
   mov qword ptr [rbp-1752], rax
   call rt_alloc32
   mov qword ptr [rbp-1760], rax
@@ -162333,7 +164957,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-1824]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1832], rdx
-  lea rax, [rip + .Llit_583]
+  lea rax, [rip + .Llit_590]
   mov qword ptr [rbp-1840], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -162344,7 +164968,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-1848]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1856], rdx
-  lea rax, [rip + .Llit_584]
+  lea rax, [rip + .Llit_591]
   mov qword ptr [rbp-1864], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -162391,7 +165015,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-1936]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1944], rdx
-  lea rax, [rip + .Llit_581]
+  lea rax, [rip + .Llit_588]
   mov qword ptr [rbp-1952], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -162402,7 +165026,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-1960]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1968], rdx
-  lea rax, [rip + .Llit_585]
+  lea rax, [rip + .Llit_592]
   mov qword ptr [rbp-1976], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -162448,7 +165072,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov qword ptr [rbp-2056], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-2064], rax
-  lea rax, [rip + .Llit_582]
+  lea rax, [rip + .Llit_589]
   mov qword ptr [rbp-2072], rax
   call rt_alloc32
   mov qword ptr [rbp-2080], rax
@@ -162657,7 +165281,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-2440]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-2448], rdx
-  lea rax, [rip + .Llit_581]
+  lea rax, [rip + .Llit_588]
   mov qword ptr [rbp-2456], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -162668,7 +165292,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn:
   mov rdx, [rbp-2464]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2472], rdx
-  lea rax, [rip + .Llit_582]
+  lea rax, [rip + .Llit_589]
   mov qword ptr [rbp-2480], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -163545,7 +166169,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov qword ptr [rbp-224], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-232], rax
-  lea rax, [rip + .Llit_586]
+  lea rax, [rip + .Llit_593]
   mov qword ptr [rbp-240], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-248], rax
@@ -163638,7 +166262,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov qword ptr [rbp-416], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-424], rax
-  lea rax, [rip + .Llit_586]
+  lea rax, [rip + .Llit_593]
   mov qword ptr [rbp-432], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-440], rax
@@ -163657,7 +166281,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov rdx, [rbp-456]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-464], rdx
-  lea rax, [rip + .Llit_587]
+  lea rax, [rip + .Llit_594]
   mov qword ptr [rbp-472], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-480], rax
@@ -163674,7 +166298,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov rdx, [rbp-496]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-504], rdx
-  lea rax, [rip + .Llit_588]
+  lea rax, [rip + .Llit_595]
   mov qword ptr [rbp-512], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -163828,7 +166452,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov rdx, [rbp-808]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-816], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-824], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -163858,7 +166482,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-880], rdx
-  lea rax, [rip + .Llit_590]
+  lea rax, [rip + .Llit_597]
   mov qword ptr [rbp-888], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -163872,7 +166496,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov rdx, [rbp-904]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-912], rdx
-  lea rax, [rip + .Llit_591]
+  lea rax, [rip + .Llit_598]
   mov qword ptr [rbp-920], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -163960,7 +166584,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov qword ptr [rbp-1088], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-1096], rax
-  lea rax, [rip + .Llit_587]
+  lea rax, [rip + .Llit_594]
   mov qword ptr [rbp-1104], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-1112], rax
@@ -163979,7 +166603,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexAcquireFn:
   mov rdx, [rbp-1128]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1136], rdx
-  lea rax, [rip + .Llit_586]
+  lea rax, [rip + .Llit_593]
   mov qword ptr [rbp-1144], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-1152], rax
@@ -164388,7 +167012,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexReleaseFn:
   mov qword ptr [rbp-232], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-240], rax
-  lea rax, [rip + .Llit_592]
+  lea rax, [rip + .Llit_599]
   mov qword ptr [rbp-248], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-256], rax
@@ -164508,7 +167132,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexReleaseFn:
   mov rdx, [rbp-480]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-488], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -164538,7 +167162,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_futexReleaseFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-552], rdx
-  lea rax, [rip + .Llit_592]
+  lea rax, [rip + .Llit_599]
   mov qword ptr [rbp-560], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-568], rax
@@ -164732,7 +167356,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapLockFn:
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapLockLabel]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_593]
+  lea rax, [rip + .Llit_600]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
@@ -164750,7 +167374,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapUnlockFn:
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapLockLabel]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_593]
+  lea rax, [rip + .Llit_600]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
@@ -164764,11 +167388,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childLockFn:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_482]
+  lea rax, [rip + .Llit_489]
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childLockLabel]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_594]
+  lea rax, [rip + .Llit_601]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
@@ -164782,11 +167406,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childUnlockFn:
   mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_484]
+  lea rax, [rip + .Llit_491]
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childLockLabel]
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_594]
+  lea rax, [rip + .Llit_601]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
@@ -164865,7 +167489,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbBase:
   mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-144], rdx
-  lea rax, [rip + .Llit_595]
+  lea rax, [rip + .Llit_602]
   mov qword ptr [rbp-152], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -165534,7 +168158,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbFn:
   mov rbp, rsp
   sub rsp, 80
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_596]
+  lea rax, [rip + .Llit_603]
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbBase]
   mov qword ptr [rbp-24], rax
@@ -165572,7 +168196,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbScratchFn:
   mov rbp, rsp
   sub rsp, 1072
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_597]
+  lea rax, [rip + .Llit_604]
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbBase]
   mov qword ptr [rbp-24], rax
@@ -166149,14 +168773,14 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov rbp, rsp
   sub rsp, 1792
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_598]
+  lea rax, [rip + .Llit_605]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-32], rdx
-  lea rax, [rip + .Llit_537]
+  lea rax, [rip + .Llit_544]
   mov qword ptr [rbp-40], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -166172,7 +168796,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-64], rdx
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-72], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -166203,7 +168827,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov qword ptr [rbp-128], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_599]
+  lea rax, [rip + .Llit_606]
   mov qword ptr [rbp-144], rax
   call rt_alloc32
   mov qword ptr [rbp-152], rax
@@ -166252,7 +168876,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-232], rdx
-  lea rax, [rip + .Llit_533]
+  lea rax, [rip + .Llit_540]
   mov qword ptr [rbp-240], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -166289,7 +168913,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov qword ptr [rbp-312], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_599]
+  lea rax, [rip + .Llit_606]
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rbp-336], rax
@@ -166337,7 +168961,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov qword ptr [rbp-408], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-416], rax
-  lea rax, [rip + .Llit_600]
+  lea rax, [rip + .Llit_607]
   mov qword ptr [rbp-424], rax
   call rt_alloc32
   mov qword ptr [rbp-432], rax
@@ -166350,7 +168974,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov rdx, [rbp-432]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-440], rdx
-  lea rax, [rip + .Llit_599]
+  lea rax, [rip + .Llit_606]
   mov qword ptr [rbp-448], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -166396,7 +169020,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn:
   mov rdx, [rbp-520]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-528], rdx
-  lea rax, [rip + .Llit_600]
+  lea rax, [rip + .Llit_607]
   mov qword ptr [rbp-536], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -167233,7 +169857,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_wakeThreadEvent:
   mov rdx, [rbp-248]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-256], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-264], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -167342,7 +169966,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_gcWaitLoop:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L35:
-  lea rax, [rip + .Llit_601]
+  lea rax, [rip + .Llit_608]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
@@ -167445,7 +170069,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_gcWaitLoop:
   mov qword ptr [rbp-224], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-232], rax
-  lea rax, [rip + .Llit_602]
+  lea rax, [rip + .Llit_609]
   mov qword ptr [rbp-240], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-248], rax
@@ -167568,7 +170192,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_gcWaitLoop:
   mov rdx, [rbp-472]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-480], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-488], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -167598,7 +170222,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_gcWaitLoop:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-544], rdx
-  lea rax, [rip + .Llit_601]
+  lea rax, [rip + .Llit_608]
   mov qword ptr [rbp-552], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-560], rax
@@ -167615,7 +170239,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_gcWaitLoop:
   mov rdx, [rbp-576]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-584], rdx
-  lea rax, [rip + .Llit_602]
+  lea rax, [rip + .Llit_609]
   mov qword ptr [rbp-592], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-600], rax
@@ -167901,7 +170525,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_publishRunning:
   mov qword ptr [rbp-248], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-256], rax
-  lea rax, [rip + .Llit_603]
+  lea rax, [rip + .Llit_610]
   mov qword ptr [rbp-264], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-272], rax
@@ -168096,7 +170720,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn:
   mov rbp, rsp
   sub rsp, 944
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_591]
+  lea rax, [rip + .Llit_598]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -168159,7 +170783,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn:
   mov qword ptr [rbp-136], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + .Llit_604]
+  lea rax, [rip + .Llit_611]
   mov qword ptr [rbp-152], rax
   call rt_alloc32
   mov qword ptr [rbp-160], rax
@@ -168350,12 +170974,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn:
   mov qword ptr [rbp-480], rdx
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_wakeThreadEvent]
   mov qword ptr [rbp-488], rax
-  lea rax, [rip + .Llit_605]
+  lea rax, [rip + .Llit_612]
   mov qword ptr [rbp-496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_gcWaitLoop
   mov qword ptr [rbp-504], rax
-  lea rax, [rip + .Llit_606]
+  lea rax, [rip + .Llit_613]
   mov qword ptr [rbp-512], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -168410,12 +171034,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn:
   mov rdx, [rbp-600]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-608], rdx
-  lea rax, [rip + .Llit_607]
+  lea rax, [rip + .Llit_614]
   mov qword ptr [rbp-616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_publishRunning
   mov qword ptr [rbp-624], rax
-  lea rax, [rip + .Llit_604]
+  lea rax, [rip + .Llit_611]
   mov qword ptr [rbp-632], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -168426,7 +171050,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn:
   mov rdx, [rbp-640]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-648], rdx
-  lea rax, [rip + .Llit_608]
+  lea rax, [rip + .Llit_615]
   mov qword ptr [rbp-656], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -168461,12 +171085,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn:
   mov rdx, [rbp-704]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-712], rdx
-  lea rax, [rip + .Llit_607]
+  lea rax, [rip + .Llit_614]
   mov qword ptr [rbp-720], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_reparkState
   mov qword ptr [rbp-728], rax
-  lea rax, [rip + .Llit_606]
+  lea rax, [rip + .Llit_613]
   mov qword ptr [rbp-736], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -168477,7 +171101,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn:
   mov rdx, [rbp-744]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-752], rdx
-  lea rax, [rip + .Llit_604]
+  lea rax, [rip + .Llit_611]
   mov qword ptr [rbp-760], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -168590,7 +171214,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginFn:
   mov rbp, rsp
   sub rsp, 336
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_588]
+  lea rax, [rip + .Llit_595]
   mov qword ptr [rbp-16], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbSavedRspOff]
   mov qword ptr [rbp-24], rax
@@ -168764,7 +171388,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn:
   mov rbp, rsp
   sub rsp, 736
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_590]
+  lea rax, [rip + .Llit_597]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -168816,7 +171440,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn:
   mov qword ptr [rbp-112], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_609]
+  lea rax, [rip + .Llit_616]
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
@@ -168965,12 +171589,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn:
   mov qword ptr [rbp-384], rdx
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_wakeThreadEvent]
   mov qword ptr [rbp-392], rax
-  lea rax, [rip + .Llit_610]
+  lea rax, [rip + .Llit_617]
   mov qword ptr [rbp-400], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_gcWaitLoop
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_609]
+  lea rax, [rip + .Llit_616]
   mov qword ptr [rbp-416], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169025,7 +171649,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn:
   mov rdx, [rbp-504]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-512], rdx
-  lea rax, [rip + .Llit_611]
+  lea rax, [rip + .Llit_618]
   mov qword ptr [rbp-520], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_publishRunning
@@ -169035,7 +171659,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-544], rdx
-  lea rax, [rip + .Llit_612]
+  lea rax, [rip + .Llit_619]
   mov qword ptr [rbp-552], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169070,12 +171694,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn:
   mov rdx, [rbp-600]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-608], rdx
-  lea rax, [rip + .Llit_611]
+  lea rax, [rip + .Llit_618]
   mov qword ptr [rbp-616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_reparkState
   mov qword ptr [rbp-624], rax
-  lea rax, [rip + .Llit_609]
+  lea rax, [rip + .Llit_616]
   mov qword ptr [rbp-632], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169191,7 +171815,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginIfThreadedFn:
   mov qword ptr [rbp-112], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-120], rax
-  lea rax, [rip + .Llit_613]
+  lea rax, [rip + .Llit_620]
   mov qword ptr [rbp-128], rax
   call rt_alloc32
   mov qword ptr [rbp-136], rax
@@ -169204,7 +171828,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginIfThreadedFn:
   mov rdx, [rbp-136]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-144], rdx
-  lea rax, [rip + .Llit_588]
+  lea rax, [rip + .Llit_595]
   mov qword ptr [rbp-152], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -169218,7 +171842,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginIfThreadedFn:
   mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-176], rdx
-  lea rax, [rip + .Llit_613]
+  lea rax, [rip + .Llit_620]
   mov qword ptr [rbp-184], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169348,7 +171972,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndIfThreadedFn:
   mov qword ptr [rbp-80], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_614]
+  lea rax, [rip + .Llit_621]
   mov qword ptr [rbp-96], rax
   call rt_alloc32
   mov qword ptr [rbp-104], rax
@@ -169361,7 +171985,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndIfThreadedFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_590]
+  lea rax, [rip + .Llit_597]
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -169375,7 +171999,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndIfThreadedFn:
   mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-144], rdx
-  lea rax, [rip + .Llit_614]
+  lea rax, [rip + .Llit_621]
   mov qword ptr [rbp-152], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169471,7 +172095,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov rbp, rsp
   sub rsp, 1600
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_615]
+  lea rax, [rip + .Llit_622]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -169530,7 +172154,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov rdx, [rbp-120]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-128], rdx
-  lea rax, [rip + .Llit_616]
+  lea rax, [rip + .Llit_623]
   mov qword ptr [rbp-136], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169579,7 +172203,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov qword ptr [rbp-224], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-232], rax
-  lea rax, [rip + .Llit_617]
+  lea rax, [rip + .Llit_624]
   mov qword ptr [rbp-240], rax
   call rt_alloc32
   mov qword ptr [rbp-248], rax
@@ -169673,7 +172297,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov qword ptr [rbp-400], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-408], rax
-  lea rax, [rip + .Llit_618]
+  lea rax, [rip + .Llit_625]
   mov qword ptr [rbp-416], rax
   call rt_alloc32
   mov qword ptr [rbp-424], rax
@@ -169722,7 +172346,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov rdx, [rbp-488]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-496], rdx
-  lea rax, [rip + .Llit_616]
+  lea rax, [rip + .Llit_623]
   mov qword ptr [rbp-504], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169733,7 +172357,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov rdx, [rbp-512]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-520], rdx
-  lea rax, [rip + .Llit_618]
+  lea rax, [rip + .Llit_625]
   mov qword ptr [rbp-528], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169819,7 +172443,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov rdx, [rbp-680]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-688], rdx
-  lea rax, [rip + .Llit_619]
+  lea rax, [rip + .Llit_626]
   mov qword ptr [rbp-696], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -169901,7 +172525,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov qword ptr [rbp-848], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-856], rax
-  lea rax, [rip + .Llit_620]
+  lea rax, [rip + .Llit_627]
   mov qword ptr [rbp-864], rax
   call rt_alloc32
   mov qword ptr [rbp-872], rax
@@ -169943,7 +172567,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov qword ptr [rbp-936], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-944], rax
-  lea rax, [rip + .Llit_619]
+  lea rax, [rip + .Llit_626]
   mov qword ptr [rbp-952], rax
   call rt_alloc32
   mov qword ptr [rbp-960], rax
@@ -169956,7 +172580,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov rdx, [rbp-960]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-968], rdx
-  lea rax, [rip + .Llit_620]
+  lea rax, [rip + .Llit_627]
   mov qword ptr [rbp-976], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -170008,7 +172632,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1080], rdx
-  lea rax, [rip + .Llit_617]
+  lea rax, [rip + .Llit_624]
   mov qword ptr [rbp-1088], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -170347,7 +172971,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn:
   mov rbp, rsp
   sub rsp, 2880
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_621]
+  lea rax, [rip + .Llit_628]
   mov qword ptr [rbp-16], rax
   mov rax, 24
   mov qword ptr [rbp-24], rax
@@ -170483,7 +173107,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn:
   mov rdx, [rbp-280]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-288], rdx
-  lea rax, [rip + .Llit_622]
+  lea rax, [rip + .Llit_629]
   mov qword ptr [rbp-296], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -170592,7 +173216,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn:
   mov qword ptr [rbp-496], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-504], rax
-  lea rax, [rip + .Llit_623]
+  lea rax, [rip + .Llit_630]
   mov qword ptr [rbp-512], rax
   call rt_alloc32
   mov qword ptr [rbp-520], rax
@@ -170605,7 +173229,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn:
   mov rdx, [rbp-520]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-528], rdx
-  lea rax, [rip + .Llit_622]
+  lea rax, [rip + .Llit_629]
   mov qword ptr [rbp-536], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -170616,7 +173240,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn:
   mov rdx, [rbp-544]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-552], rdx
-  lea rax, [rip + .Llit_623]
+  lea rax, [rip + .Llit_630]
   mov qword ptr [rbp-560], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -170695,7 +173319,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn:
   mov qword ptr [rbp-704], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-712], rax
-  lea rax, [rip + .Llit_624]
+  lea rax, [rip + .Llit_631]
   mov qword ptr [rbp-720], rax
   call rt_alloc32
   mov qword ptr [rbp-728], rax
@@ -171382,7 +174006,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-2056], rdx
-  lea rax, [rip + .Llit_624]
+  lea rax, [rip + .Llit_631]
   mov qword ptr [rbp-2064], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -171919,11 +174543,11 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn:
   mov rbp, rsp
   sub rsp, 2544
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_625]
+  lea rax, [rip + .Llit_632]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + .Llit_626]
+  lea rax, [rip + .Llit_633]
   mov qword ptr [rbp-32], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -172032,7 +174656,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn:
   mov qword ptr [rbp-232], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-240], rax
-  lea rax, [rip + .Llit_627]
+  lea rax, [rip + .Llit_634]
   mov qword ptr [rbp-248], rax
   call rt_alloc32
   mov qword ptr [rbp-256], rax
@@ -172045,7 +174669,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn:
   mov rdx, [rbp-256]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-264], rdx
-  lea rax, [rip + .Llit_626]
+  lea rax, [rip + .Llit_633]
   mov qword ptr [rbp-272], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -172056,7 +174680,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn:
   mov rdx, [rbp-280]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-288], rdx
-  lea rax, [rip + .Llit_627]
+  lea rax, [rip + .Llit_634]
   mov qword ptr [rbp-296], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -172126,7 +174750,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn:
   mov qword ptr [rbp-432], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-440], rax
-  lea rax, [rip + .Llit_628]
+  lea rax, [rip + .Llit_635]
   mov qword ptr [rbp-448], rax
   call rt_alloc32
   mov qword ptr [rbp-456], rax
@@ -172807,7 +175431,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1768], rdx
-  lea rax, [rip + .Llit_628]
+  lea rax, [rip + .Llit_635]
   mov qword ptr [rbp-1776], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -173311,7 +175935,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rbp, rsp
   sub rsp, 1424
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_629]
+  lea rax, [rip + .Llit_636]
   mov qword ptr [rbp-16], rax
   mov rax, 24
   mov qword ptr [rbp-24], rax
@@ -173359,7 +175983,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_630]
+  lea rax, [rip + .Llit_637]
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -173480,7 +176104,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov qword ptr [rbp-352], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_631]
+  lea rax, [rip + .Llit_638]
   mov qword ptr [rbp-368], rax
   call rt_alloc32
   mov qword ptr [rbp-376], rax
@@ -173534,7 +176158,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rdx, [rbp-456]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-464], rdx
-  lea rax, [rip + .Llit_588]
+  lea rax, [rip + .Llit_595]
   mov qword ptr [rbp-472], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -173758,7 +176382,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rdx, [rbp-896]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-904], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-912], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -173788,7 +176412,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-968], rdx
-  lea rax, [rip + .Llit_590]
+  lea rax, [rip + .Llit_597]
   mov qword ptr [rbp-976], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -173802,7 +176426,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rdx, [rbp-992]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1000], rdx
-  lea rax, [rip + .Llit_591]
+  lea rax, [rip + .Llit_598]
   mov qword ptr [rbp-1008], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -173816,7 +176440,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rdx, [rbp-1024]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1032], rdx
-  lea rax, [rip + .Llit_630]
+  lea rax, [rip + .Llit_637]
   mov qword ptr [rbp-1040], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -173827,7 +176451,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn:
   mov rdx, [rbp-1048]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1056], rdx
-  lea rax, [rip + .Llit_631]
+  lea rax, [rip + .Llit_638]
   mov qword ptr [rbp-1064], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -174078,7 +176702,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rbp, rsp
   sub rsp, 20640
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_632]
+  lea rax, [rip + .Llit_639]
   mov qword ptr [rbp-16], rax
   mov rax, 72
   mov qword ptr [rbp-24], rax
@@ -174126,7 +176750,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_625]
+  lea rax, [rip + .Llit_632]
   mov qword ptr [rbp-120], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -174157,7 +176781,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-176], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + .Llit_633]
+  lea rax, [rip + .Llit_640]
   mov qword ptr [rbp-192], rax
   call rt_alloc32
   mov qword ptr [rbp-200], rax
@@ -174299,7 +176923,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-456]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-464], rdx
-  lea rax, [rip + .Llit_634]
+  lea rax, [rip + .Llit_641]
   mov qword ptr [rbp-472], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -174310,7 +176934,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-480]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-488], rdx
-  lea rax, [rip + .Llit_633]
+  lea rax, [rip + .Llit_640]
   mov qword ptr [rbp-496], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -174876,7 +177500,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-1608]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1616], rdx
-  lea rax, [rip + .Llit_541]
+  lea rax, [rip + .Llit_548]
   mov qword ptr [rbp-1624], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -174947,7 +177571,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-1752]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1760], rdx
-  lea rax, [rip + .Llit_634]
+  lea rax, [rip + .Llit_641]
   mov qword ptr [rbp-1768], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -175008,7 +177632,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-1880], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1888], rax
-  lea rax, [rip + .Llit_635]
+  lea rax, [rip + .Llit_642]
   mov qword ptr [rbp-1896], rax
   call rt_alloc32
   mov qword ptr [rbp-1904], rax
@@ -175088,7 +177712,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-2048], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-2056], rax
-  lea rax, [rip + .Llit_635]
+  lea rax, [rip + .Llit_642]
   mov qword ptr [rbp-2064], rax
   call rt_alloc32
   mov qword ptr [rbp-2072], rax
@@ -175457,7 +178081,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-2776]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2784], rdx
-  lea rax, [rip + .Llit_635]
+  lea rax, [rip + .Llit_642]
   mov qword ptr [rbp-2792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -176388,7 +179012,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-4608]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4616], rdx
-  lea rax, [rip + .Llit_615]
+  lea rax, [rip + .Llit_622]
   mov qword ptr [rbp-4624], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -176437,7 +179061,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-4712], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-4720], rax
-  lea rax, [rip + .Llit_636]
+  lea rax, [rip + .Llit_643]
   mov qword ptr [rbp-4728], rax
   call rt_alloc32
   mov qword ptr [rbp-4736], rax
@@ -176756,7 +179380,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-5352]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5360], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-5368], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -177892,7 +180516,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-7624]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-7632], rdx
-  lea rax, [rip + .Llit_637]
+  lea rax, [rip + .Llit_644]
   mov qword ptr [rbp-7640], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -177939,7 +180563,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-7728], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-7736], rax
-  lea rax, [rip + .Llit_638]
+  lea rax, [rip + .Llit_645]
   mov qword ptr [rbp-7744], rax
   call rt_alloc32
   mov qword ptr [rbp-7752], rax
@@ -177954,7 +180578,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-7760], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-7768], rax
-  lea rax, [rip + .Llit_639]
+  lea rax, [rip + .Llit_646]
   mov qword ptr [rbp-7776], rax
   call rt_alloc32
   mov qword ptr [rbp-7784], rax
@@ -178036,7 +180660,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-7944], rdx
-  lea rax, [rip + .Llit_639]
+  lea rax, [rip + .Llit_646]
   mov qword ptr [rbp-7952], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -178154,7 +180778,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-8200], rdx
-  lea rax, [rip + .Llit_638]
+  lea rax, [rip + .Llit_645]
   mov qword ptr [rbp-8208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -178486,7 +181110,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-8848], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-8856], rax
-  lea rax, [rip + .Llit_640]
+  lea rax, [rip + .Llit_647]
   mov qword ptr [rbp-8864], rax
   call rt_alloc32
   mov qword ptr [rbp-8872], rax
@@ -178499,7 +181123,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-8872]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8880], rdx
-  lea rax, [rip + .Llit_641]
+  lea rax, [rip + .Llit_648]
   mov qword ptr [rbp-8888], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -178699,7 +181323,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-9272]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-9280], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-9288], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -178779,7 +181403,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-9440], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-9448], rax
-  lea rax, [rip + .Llit_642]
+  lea rax, [rip + .Llit_649]
   mov qword ptr [rbp-9456], rax
   call rt_alloc32
   mov qword ptr [rbp-9464], rax
@@ -178792,7 +181416,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-9464]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-9472], rdx
-  lea rax, [rip + .Llit_643]
+  lea rax, [rip + .Llit_650]
   mov qword ptr [rbp-9480], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -178803,7 +181427,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-9488]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-9496], rdx
-  lea rax, [rip + .Llit_642]
+  lea rax, [rip + .Llit_649]
   mov qword ptr [rbp-9504], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -179003,7 +181627,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-9896]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-9904], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-9912], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -179033,7 +181657,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-9968], rdx
-  lea rax, [rip + .Llit_644]
+  lea rax, [rip + .Llit_651]
   mov qword ptr [rbp-9976], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -179130,7 +181754,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-10160], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-10168], rax
-  lea rax, [rip + .Llit_645]
+  lea rax, [rip + .Llit_652]
   mov qword ptr [rbp-10176], rax
   call rt_alloc32
   mov qword ptr [rbp-10184], rax
@@ -179247,7 +181871,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-10392]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-10400], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-10408], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -179277,7 +181901,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-10464], rdx
-  lea rax, [rip + .Llit_644]
+  lea rax, [rip + .Llit_651]
   mov qword ptr [rbp-10472], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -179288,7 +181912,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-10480]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-10488], rdx
-  lea rax, [rip + .Llit_645]
+  lea rax, [rip + .Llit_652]
   mov qword ptr [rbp-10496], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -179299,7 +181923,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-10504]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-10512], rdx
-  lea rax, [rip + .Llit_641]
+  lea rax, [rip + .Llit_648]
   mov qword ptr [rbp-10520], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -179310,7 +181934,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-10528]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-10536], rdx
-  lea rax, [rip + .Llit_640]
+  lea rax, [rip + .Llit_647]
   mov qword ptr [rbp-10544], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -179407,7 +182031,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-10728], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-10736], rax
-  lea rax, [rip + .Llit_641]
+  lea rax, [rip + .Llit_648]
   mov qword ptr [rbp-10744], rax
   call rt_alloc32
   mov qword ptr [rbp-10752], rax
@@ -179524,7 +182148,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-10960]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-10968], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-10976], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -179554,7 +182178,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-11032], rdx
-  lea rax, [rip + .Llit_640]
+  lea rax, [rip + .Llit_647]
   mov qword ptr [rbp-11040], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -179565,7 +182189,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-11048]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-11056], rdx
-  lea rax, [rip + .Llit_643]
+  lea rax, [rip + .Llit_650]
   mov qword ptr [rbp-11064], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -180015,7 +182639,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-11960]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-11968], rdx
-  lea rax, [rip + .Llit_646]
+  lea rax, [rip + .Llit_653]
   mov qword ptr [rbp-11976], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -180175,7 +182799,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-12280], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-12288], rax
-  lea rax, [rip + .Llit_647]
+  lea rax, [rip + .Llit_654]
   mov qword ptr [rbp-12296], rax
   call rt_alloc32
   mov qword ptr [rbp-12304], rax
@@ -180223,7 +182847,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-12376], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-12384], rax
-  lea rax, [rip + .Llit_648]
+  lea rax, [rip + .Llit_655]
   mov qword ptr [rbp-12392], rax
   call rt_alloc32
   mov qword ptr [rbp-12400], rax
@@ -180271,7 +182895,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-12472], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-12480], rax
-  lea rax, [rip + .Llit_649]
+  lea rax, [rip + .Llit_656]
   mov qword ptr [rbp-12488], rax
   call rt_alloc32
   mov qword ptr [rbp-12496], rax
@@ -180284,7 +182908,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-12496]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-12504], rdx
-  lea rax, [rip + .Llit_646]
+  lea rax, [rip + .Llit_653]
   mov qword ptr [rbp-12512], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -180295,7 +182919,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-12520]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-12528], rdx
-  lea rax, [rip + .Llit_649]
+  lea rax, [rip + .Llit_656]
   mov qword ptr [rbp-12536], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -180420,7 +183044,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-12776]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-12784], rdx
-  lea rax, [rip + .Llit_647]
+  lea rax, [rip + .Llit_654]
   mov qword ptr [rbp-12792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -180431,7 +183055,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-12800]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-12808], rdx
-  lea rax, [rip + .Llit_647]
+  lea rax, [rip + .Llit_654]
   mov qword ptr [rbp-12816], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -180631,7 +183255,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-13208]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-13216], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-13224], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -181017,7 +183641,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-13968]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-13976], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-13984], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -181058,7 +183682,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-14056]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-14064], rdx
-  lea rax, [rip + .Llit_650]
+  lea rax, [rip + .Llit_657]
   mov qword ptr [rbp-14072], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -181127,7 +183751,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-14200], rdx
-  lea rax, [rip + .Llit_648]
+  lea rax, [rip + .Llit_655]
   mov qword ptr [rbp-14208], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -181327,7 +183951,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-14600]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-14608], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-14616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -181489,7 +184113,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-14920]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-14928], rdx
-  lea rax, [rip + .Llit_494]
+  lea rax, [rip + .Llit_501]
   mov qword ptr [rbp-14936], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -181620,7 +184244,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-15192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-15200], rdx
-  lea rax, [rip + .Llit_621]
+  lea rax, [rip + .Llit_628]
   mov qword ptr [rbp-15208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -181645,7 +184269,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, [rbp-15248]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-15256], rdx
-  lea rax, [rip + .Llit_650]
+  lea rax, [rip + .Llit_657]
   mov qword ptr [rbp-15264], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -181714,7 +184338,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-15392], rdx
-  lea rax, [rip + .Llit_636]
+  lea rax, [rip + .Llit_643]
   mov qword ptr [rbp-15400], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -181921,7 +184545,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov qword ptr [rbp-15816], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-15824], rax
-  lea rax, [rip + .Llit_651]
+  lea rax, [rip + .Llit_658]
   mov qword ptr [rbp-15832], rax
   call rt_alloc32
   mov qword ptr [rbp-15840], rax
@@ -182011,7 +184635,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-16008], rdx
-  lea rax, [rip + .Llit_651]
+  lea rax, [rip + .Llit_658]
   mov qword ptr [rbp-16016], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -185180,7 +187804,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rbp, rsp
   sub rsp, 2864
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_652]
+  lea rax, [rip + .Llit_659]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -185228,7 +187852,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_653]
+  lea rax, [rip + .Llit_660]
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -185349,7 +187973,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov qword ptr [rbp-352], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_654]
+  lea rax, [rip + .Llit_661]
   mov qword ptr [rbp-368], rax
   call rt_alloc32
   mov qword ptr [rbp-376], rax
@@ -185499,7 +188123,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov qword ptr [rbp-656], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-664], rax
-  lea rax, [rip + .Llit_655]
+  lea rax, [rip + .Llit_662]
   mov qword ptr [rbp-672], rax
   call rt_alloc32
   mov qword ptr [rbp-680], rax
@@ -185529,7 +188153,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov qword ptr [rbp-720], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-728], rax
-  lea rax, [rip + .Llit_653]
+  lea rax, [rip + .Llit_660]
   mov qword ptr [rbp-736], rax
   call rt_alloc32
   mov qword ptr [rbp-744], rax
@@ -185647,7 +188271,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov qword ptr [rbp-952], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-960], rax
-  lea rax, [rip + .Llit_655]
+  lea rax, [rip + .Llit_662]
   mov qword ptr [rbp-968], rax
   call rt_alloc32
   mov qword ptr [rbp-976], rax
@@ -185660,7 +188284,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rdx, [rbp-976]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-984], rdx
-  lea rax, [rip + .Llit_653]
+  lea rax, [rip + .Llit_660]
   mov qword ptr [rbp-992], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -185671,7 +188295,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rdx, [rbp-1000]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1008], rdx
-  lea rax, [rip + .Llit_655]
+  lea rax, [rip + .Llit_662]
   mov qword ptr [rbp-1016], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -185725,7 +188349,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rdx, [rbp-1112]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1120], rdx
-  lea rax, [rip + .Llit_629]
+  lea rax, [rip + .Llit_636]
   mov qword ptr [rbp-1128], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -185739,7 +188363,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rdx, [rbp-1144]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1152], rdx
-  lea rax, [rip + .Llit_656]
+  lea rax, [rip + .Llit_663]
   mov qword ptr [rbp-1160], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -185860,7 +188484,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov qword ptr [rbp-1392], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-1400], rax
-  lea rax, [rip + .Llit_654]
+  lea rax, [rip + .Llit_661]
   mov qword ptr [rbp-1408], rax
   call rt_alloc32
   mov qword ptr [rbp-1416], rax
@@ -185996,7 +188620,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov qword ptr [rbp-1672], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1680], rax
-  lea rax, [rip + .Llit_656]
+  lea rax, [rip + .Llit_663]
   mov qword ptr [rbp-1688], rax
   call rt_alloc32
   mov qword ptr [rbp-1696], rax
@@ -186138,7 +188762,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rdx, [rbp-1960]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1968], rdx
-  lea rax, [rip + .Llit_621]
+  lea rax, [rip + .Llit_628]
   mov qword ptr [rbp-1976], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -186196,7 +188820,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn:
   mov rdx, [rbp-2080]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2088], rdx
-  lea rax, [rip + .Llit_654]
+  lea rax, [rip + .Llit_661]
   mov qword ptr [rbp-2096], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -186707,7 +189331,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov rbp, rsp
   sub rsp, 2416
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_657]
+  lea rax, [rip + .Llit_664]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -186755,7 +189379,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_658]
+  lea rax, [rip + .Llit_665]
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -186876,7 +189500,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov qword ptr [rbp-352], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_659]
+  lea rax, [rip + .Llit_666]
   mov qword ptr [rbp-368], rax
   call rt_alloc32
   mov qword ptr [rbp-376], rax
@@ -186924,7 +189548,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov qword ptr [rbp-448], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-456], rax
-  lea rax, [rip + .Llit_659]
+  lea rax, [rip + .Llit_666]
   mov qword ptr [rbp-464], rax
   call rt_alloc32
   mov qword ptr [rbp-472], rax
@@ -187023,7 +189647,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov qword ptr [rbp-648], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-656], rax
-  lea rax, [rip + .Llit_660]
+  lea rax, [rip + .Llit_667]
   mov qword ptr [rbp-664], rax
   call rt_alloc32
   mov qword ptr [rbp-672], rax
@@ -187053,7 +189677,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov qword ptr [rbp-712], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-720], rax
-  lea rax, [rip + .Llit_658]
+  lea rax, [rip + .Llit_665]
   mov qword ptr [rbp-728], rax
   call rt_alloc32
   mov qword ptr [rbp-736], rax
@@ -187171,7 +189795,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov qword ptr [rbp-944], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-952], rax
-  lea rax, [rip + .Llit_659]
+  lea rax, [rip + .Llit_666]
   mov qword ptr [rbp-960], rax
   call rt_alloc32
   mov qword ptr [rbp-968], rax
@@ -187184,7 +189808,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov rdx, [rbp-968]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-976], rdx
-  lea rax, [rip + .Llit_658]
+  lea rax, [rip + .Llit_665]
   mov qword ptr [rbp-984], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -187195,7 +189819,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov rdx, [rbp-992]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1000], rdx
-  lea rax, [rip + .Llit_660]
+  lea rax, [rip + .Llit_667]
   mov qword ptr [rbp-1008], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -187311,7 +189935,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov qword ptr [rbp-1232], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1240], rax
-  lea rax, [rip + .Llit_658]
+  lea rax, [rip + .Llit_665]
   mov qword ptr [rbp-1248], rax
   call rt_alloc32
   mov qword ptr [rbp-1256], rax
@@ -187367,7 +189991,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov rdx, [rbp-1344]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1352], rdx
-  lea rax, [rip + .Llit_629]
+  lea rax, [rip + .Llit_636]
   mov qword ptr [rbp-1360], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -187554,7 +190178,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov rdx, [rbp-1728]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1736], rdx
-  lea rax, [rip + .Llit_621]
+  lea rax, [rip + .Llit_628]
   mov qword ptr [rbp-1744], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -187568,7 +190192,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn:
   mov rdx, [rbp-1760]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1768], rdx
-  lea rax, [rip + .Llit_659]
+  lea rax, [rip + .Llit_666]
   mov qword ptr [rbp-1776], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -188006,7 +190630,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadYieldFn:
   mov rbp, rsp
   sub rsp, 256
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_661]
+  lea rax, [rip + .Llit_668]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -188019,7 +190643,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadYieldFn:
   mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-40], rdx
-  lea rax, [rip + .Llit_662]
+  lea rax, [rip + .Llit_669]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -188145,7 +190769,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadIdFn:
   mov rbp, rsp
   sub rsp, 112
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_663]
+  lea rax, [rip + .Llit_670]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -188203,7 +190827,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov rbp, rsp
   sub rsp, 2240
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_664]
+  lea rax, [rip + .Llit_671]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-24], rax
@@ -188345,7 +190969,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov rdx, [rbp-280]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-288], rdx
-  lea rax, [rip + .Llit_551]
+  lea rax, [rip + .Llit_558]
   mov qword ptr [rbp-296], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -188410,7 +191034,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov qword ptr [rbp-416], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-424], rax
-  lea rax, [rip + .Llit_665]
+  lea rax, [rip + .Llit_672]
   mov qword ptr [rbp-432], rax
   call rt_alloc32
   mov qword ptr [rbp-440], rax
@@ -188555,7 +191179,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov rdx, [rbp-688]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-696], rdx
-  lea rax, [rip + .Llit_666]
+  lea rax, [rip + .Llit_673]
   mov qword ptr [rbp-704], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -188651,7 +191275,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov rdx, [rbp-872]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-880], rdx
-  lea rax, [rip + .Llit_667]
+  lea rax, [rip + .Llit_674]
   mov qword ptr [rbp-888], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -188698,9 +191322,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov rdx, [rbp-960]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-968], rdx
-  lea rax, [rip + .Llit_555]
+  lea rax, [rip + .Llit_562]
   mov qword ptr [rbp-976], rax
-  lea rax, [rip + .Llit_668]
+  lea rax, [rip + .Llit_675]
   mov qword ptr [rbp-984], rax
   call rt_alloc32
   mov qword ptr [rbp-992], rax
@@ -188749,7 +191373,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov rdx, [rbp-1056]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1064], rdx
-  lea rax, [rip + .Llit_668]
+  lea rax, [rip + .Llit_675]
   mov qword ptr [rbp-1072], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -188834,7 +191458,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov qword ptr [rbp-1224], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1232], rax
-  lea rax, [rip + .Llit_667]
+  lea rax, [rip + .Llit_674]
   mov qword ptr [rbp-1240], rax
   call rt_alloc32
   mov qword ptr [rbp-1248], rax
@@ -188921,7 +191545,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov qword ptr [rbp-1392], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-1400], rax
-  lea rax, [rip + .Llit_666]
+  lea rax, [rip + .Llit_673]
   mov qword ptr [rbp-1408], rax
   call rt_alloc32
   mov qword ptr [rbp-1416], rax
@@ -188957,7 +191581,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov qword ptr [rbp-1472], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1480], rax
-  lea rax, [rip + .Llit_665]
+  lea rax, [rip + .Llit_672]
   mov qword ptr [rbp-1488], rax
   call rt_alloc32
   mov qword ptr [rbp-1496], rax
@@ -189011,7 +191635,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn:
   mov rdx, rax
   mov qword ptr [rdx], 55
   mov qword ptr [rbp-1592], rdx
-  lea rax, [rip + .Llit_665]
+  lea rax, [rip + .Llit_672]
   mov qword ptr [rbp-1600], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -189437,7 +192061,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexNewFn:
   mov rbp, rsp
   sub rsp, 384
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_669]
+  lea rax, [rip + .Llit_676]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -189642,7 +192266,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov rbp, rsp
   sub rsp, 1872
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_670]
+  lea rax, [rip + .Llit_677]
   mov qword ptr [rbp-16], rax
   mov rax, 8
   mov qword ptr [rbp-24], rax
@@ -189795,7 +192419,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov qword ptr [rbp-312], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-320], rax
-  lea rax, [rip + .Llit_671]
+  lea rax, [rip + .Llit_678]
   mov qword ptr [rbp-328], rax
   call rt_alloc32
   mov qword ptr [rbp-336], rax
@@ -189889,7 +192513,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov qword ptr [rbp-504], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-512], rax
-  lea rax, [rip + .Llit_671]
+  lea rax, [rip + .Llit_678]
   mov qword ptr [rbp-520], rax
   call rt_alloc32
   mov qword ptr [rbp-528], rax
@@ -189902,7 +192526,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov rdx, [rbp-528]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-536], rdx
-  lea rax, [rip + .Llit_672]
+  lea rax, [rip + .Llit_679]
   mov qword ptr [rbp-544], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -189913,7 +192537,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov rdx, [rbp-552]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-560], rdx
-  lea rax, [rip + .Llit_588]
+  lea rax, [rip + .Llit_595]
   mov qword ptr [rbp-568], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -190093,7 +192717,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov rdx, [rbp-912]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-920], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-928], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -190123,7 +192747,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-984], rdx
-  lea rax, [rip + .Llit_590]
+  lea rax, [rip + .Llit_597]
   mov qword ptr [rbp-992], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -190137,7 +192761,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov rdx, [rbp-1008]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1016], rdx
-  lea rax, [rip + .Llit_591]
+  lea rax, [rip + .Llit_598]
   mov qword ptr [rbp-1024], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -190276,7 +192900,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov qword ptr [rbp-1296], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-1304], rax
-  lea rax, [rip + .Llit_672]
+  lea rax, [rip + .Llit_679]
   mov qword ptr [rbp-1312], rax
   call rt_alloc32
   mov qword ptr [rbp-1320], rax
@@ -190289,7 +192913,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn:
   mov rdx, [rbp-1320]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1328], rdx
-  lea rax, [rip + .Llit_671]
+  lea rax, [rip + .Llit_678]
   mov qword ptr [rbp-1336], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -190650,7 +193274,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexTryLockFn:
   mov rbp, rsp
   sub rsp, 384
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_673]
+  lea rax, [rip + .Llit_680]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-24], rax
@@ -190755,7 +193379,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexTryLockFn:
   mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-216], rdx
-  lea rax, [rip + .Llit_406]
+  lea rax, [rip + .Llit_414]
   mov qword ptr [rbp-224], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-232], rax
@@ -190860,7 +193484,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexUnlockFn:
   mov rbp, rsp
   sub rsp, 752
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_674]
+  lea rax, [rip + .Llit_681]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-24], rax
@@ -190961,7 +193585,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexUnlockFn:
   mov qword ptr [rbp-200], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-208], rax
-  lea rax, [rip + .Llit_675]
+  lea rax, [rip + .Llit_682]
   mov qword ptr [rbp-216], rax
   call rt_alloc32
   mov qword ptr [rbp-224], rax
@@ -191057,7 +193681,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexUnlockFn:
   mov rdx, [rbp-392]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-400], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-408], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -191087,7 +193711,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexUnlockFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-464], rdx
-  lea rax, [rip + .Llit_675]
+  lea rax, [rip + .Llit_682]
   mov qword ptr [rbp-472], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -191271,7 +193895,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarNewFn:
   mov rbp, rsp
   sub rsp, 384
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_676]
+  lea rax, [rip + .Llit_683]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -191476,7 +194100,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn:
   mov rbp, rsp
   sub rsp, 1472
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_677]
+  lea rax, [rip + .Llit_684]
   mov qword ptr [rbp-16], rax
   mov rax, 24
   mov qword ptr [rbp-24], rax
@@ -191684,7 +194308,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn:
   mov rdx, [rbp-424]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-432], rdx
-  lea rax, [rip + .Llit_674]
+  lea rax, [rip + .Llit_681]
   mov qword ptr [rbp-440], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -191698,7 +194322,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn:
   mov rdx, [rbp-456]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-464], rdx
-  lea rax, [rip + .Llit_588]
+  lea rax, [rip + .Llit_595]
   mov qword ptr [rbp-472], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -191886,7 +194510,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn:
   mov rdx, [rbp-832]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-840], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-848], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -191916,7 +194540,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-904], rdx
-  lea rax, [rip + .Llit_590]
+  lea rax, [rip + .Llit_597]
   mov qword ptr [rbp-912], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -191930,7 +194554,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn:
   mov rdx, [rbp-928]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-936], rdx
-  lea rax, [rip + .Llit_591]
+  lea rax, [rip + .Llit_598]
   mov qword ptr [rbp-944], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -191988,7 +194612,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn:
   mov rdx, [rbp-1048]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1056], rdx
-  lea rax, [rip + .Llit_670]
+  lea rax, [rip + .Llit_677]
   mov qword ptr [rbp-1064], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -192264,7 +194888,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarSignalFn:
   mov rbp, rsp
   sub rsp, 496
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_678]
+  lea rax, [rip + .Llit_685]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -192376,7 +195000,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarSignalFn:
   mov rdx, [rbp-232]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-240], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-248], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -192535,7 +195159,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarBroadcastFn:
   mov rbp, rsp
   sub rsp, 496
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_679]
+  lea rax, [rip + .Llit_686]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -192647,7 +195271,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarBroadcastFn:
   mov rdx, [rbp-232]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-240], rdx
-  lea rax, [rip + .Llit_589]
+  lea rax, [rip + .Llit_596]
   mov qword ptr [rbp-248], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -192806,7 +195430,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicNewFn:
   mov rbp, rsp
   sub rsp, 384
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_680]
+  lea rax, [rip + .Llit_687]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -193011,7 +195635,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicLoadFn:
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_681]
+  lea rax, [rip + .Llit_688]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -193094,7 +195718,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicStoreFn:
   mov rbp, rsp
   sub rsp, 304
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_682]
+  lea rax, [rip + .Llit_689]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -193259,9 +195883,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicFetchAddFn:
   mov rbp, rsp
   sub rsp, 672
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_683]
+  lea rax, [rip + .Llit_690]
   mov qword ptr [rbp-16], rax
-  lea rax, [rip + .Llit_684]
+  lea rax, [rip + .Llit_691]
   mov qword ptr [rbp-24], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -193495,7 +196119,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicFetchAddFn:
   mov qword ptr [rbp-464], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-472], rax
-  lea rax, [rip + .Llit_684]
+  lea rax, [rip + .Llit_691]
   mov qword ptr [rbp-480], rax
   call rt_alloc32
   mov qword ptr [rbp-488], rax
@@ -193626,7 +196250,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicExchangeFn:
   mov rbp, rsp
   sub rsp, 224
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_685]
+  lea rax, [rip + .Llit_692]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -193747,7 +196371,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicCasFn:
   mov rbp, rsp
   sub rsp, 240
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_686]
+  lea rax, [rip + .Llit_693]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -193867,43 +196491,43 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicCasFn:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_rtRawFunc
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberStagesLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberStagesLabel:
-  lea rax, [rip + .Llit_687]
+  lea rax, [rip + .Llit_694]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberItersLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberItersLabel:
-  lea rax, [rip + .Llit_688]
+  lea rax, [rip + .Llit_695]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberCountLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberCountLabel:
-  lea rax, [rip + .Llit_689]
+  lea rax, [rip + .Llit_696]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberAlloc0Label
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberAlloc0Label:
-  lea rax, [rip + .Llit_690]
+  lea rax, [rip + .Llit_697]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPhaseLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPhaseLabel:
-  lea rax, [rip + .Llit_691]
+  lea rax, [rip + .Llit_698]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberOpLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberOpLabel:
-  lea rax, [rip + .Llit_692]
+  lea rax, [rip + .Llit_699]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberResultLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberResultLabel:
-  lea rax, [rip + .Llit_693]
+  lea rax, [rip + .Llit_700]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberAccLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberAccLabel:
-  lea rax, [rip + .Llit_694]
+  lea rax, [rip + .Llit_701]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberDoneLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberDoneLabel:
-  lea rax, [rip + .Llit_695]
+  lea rax, [rip + .Llit_702]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberAlloc1Label
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberAlloc1Label:
-  lea rax, [rip + .Llit_696]
+  lea rax, [rip + .Llit_703]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerfIters
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerfIters:
@@ -193915,7 +196539,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEnvKey:
   mov rbp, rsp
   sub rsp, 64
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_697]
+  lea rax, [rip + .Llit_704]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -193986,7 +196610,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_698]
+  lea rax, [rip + .Llit_705]
   mov qword ptr [rbp-112], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -194032,7 +196656,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-200]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-208], rdx
-  lea rax, [rip + .Llit_577]
+  lea rax, [rip + .Llit_584]
   mov qword ptr [rbp-216], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194049,7 +196673,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-248], rdx
-  lea rax, [rip + .Llit_576]
+  lea rax, [rip + .Llit_583]
   mov qword ptr [rbp-256], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194292,7 +196916,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
   mov qword ptr [rbp-824], rax
-  lea rax, [rip + .Llit_699]
+  lea rax, [rip + .Llit_706]
   mov qword ptr [rbp-832], rax
   mov rax, 0
   mov qword ptr [rbp-840], rax
@@ -194327,12 +196951,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-888]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-896], rdx
-  lea rax, [rip + .Llit_435]
+  lea rax, [rip + .Llit_442]
   mov qword ptr [rbp-904], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
   mov qword ptr [rbp-912], rax
-  lea rax, [rip + .Llit_700]
+  lea rax, [rip + .Llit_707]
   mov qword ptr [rbp-920], rax
   mov rax, 0
   mov qword ptr [rbp-928], rax
@@ -194367,12 +196991,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-976]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-984], rdx
-  lea rax, [rip + .Llit_500]
+  lea rax, [rip + .Llit_507]
   mov qword ptr [rbp-992], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
   mov qword ptr [rbp-1000], rax
-  lea rax, [rip + .Llit_701]
+  lea rax, [rip + .Llit_708]
   mov qword ptr [rbp-1008], rax
   mov rax, 0
   mov qword ptr [rbp-1016], rax
@@ -194407,12 +197031,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1064]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1072], rdx
-  lea rax, [rip + .Llit_501]
+  lea rax, [rip + .Llit_508]
   mov qword ptr [rbp-1080], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
   mov qword ptr [rbp-1088], rax
-  lea rax, [rip + .Llit_702]
+  lea rax, [rip + .Llit_709]
   mov qword ptr [rbp-1096], rax
   mov rax, 0
   mov qword ptr [rbp-1104], rax
@@ -194447,7 +197071,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1152]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1160], rdx
-  lea rax, [rip + .Llit_543]
+  lea rax, [rip + .Llit_550]
   mov qword ptr [rbp-1168], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194464,7 +197088,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1192]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1200], rdx
-  lea rax, [rip + .Llit_537]
+  lea rax, [rip + .Llit_544]
   mov qword ptr [rbp-1208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194481,7 +197105,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1232]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1240], rdx
-  lea rax, [rip + .Llit_567]
+  lea rax, [rip + .Llit_574]
   mov qword ptr [rbp-1248], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194498,7 +197122,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1272]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1280], rdx
-  lea rax, [rip + .Llit_557]
+  lea rax, [rip + .Llit_564]
   mov qword ptr [rbp-1288], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194515,7 +197139,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1312]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1320], rdx
-  lea rax, [rip + .Llit_578]
+  lea rax, [rip + .Llit_585]
   mov qword ptr [rbp-1328], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194532,7 +197156,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1352]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1360], rdx
-  lea rax, [rip + .Llit_703]
+  lea rax, [rip + .Llit_710]
   mov qword ptr [rbp-1368], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194549,7 +197173,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1392]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1400], rdx
-  lea rax, [rip + .Llit_580]
+  lea rax, [rip + .Llit_587]
   mov qword ptr [rbp-1408], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194566,7 +197190,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRodata:
   mov rdx, [rbp-1432]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1440], rdx
-  lea rax, [rip + .Llit_546]
+  lea rax, [rip + .Llit_553]
   mov qword ptr [rbp-1448], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -194962,7 +197586,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rbp, rsp
   sub rsp, 8224
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_704]
+  lea rax, [rip + .Llit_711]
   mov qword ptr [rbp-16], rax
   mov rax, 64
   mov qword ptr [rbp-24], rax
@@ -195137,7 +197761,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-352]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-360], rdx
-  lea rax, [rip + .Llit_705]
+  lea rax, [rip + .Llit_712]
   mov qword ptr [rbp-368], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -195186,7 +197810,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov qword ptr [rbp-456], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-464], rax
-  lea rax, [rip + .Llit_706]
+  lea rax, [rip + .Llit_713]
   mov qword ptr [rbp-472], rax
   call rt_alloc32
   mov qword ptr [rbp-480], rax
@@ -195373,7 +197997,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov qword ptr [rbp-824], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-832], rax
-  lea rax, [rip + .Llit_707]
+  lea rax, [rip + .Llit_714]
   mov qword ptr [rbp-840], rax
   call rt_alloc32
   mov qword ptr [rbp-848], rax
@@ -195422,7 +198046,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-912]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-920], rdx
-  lea rax, [rip + .Llit_705]
+  lea rax, [rip + .Llit_712]
   mov qword ptr [rbp-928], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -195433,7 +198057,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-936]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-944], rdx
-  lea rax, [rip + .Llit_706]
+  lea rax, [rip + .Llit_713]
   mov qword ptr [rbp-952], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -195482,7 +198106,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov qword ptr [rbp-1040], rdx
   lea rax, [rip + .Llit_158]
   mov qword ptr [rbp-1048], rax
-  lea rax, [rip + .Llit_708]
+  lea rax, [rip + .Llit_715]
   mov qword ptr [rbp-1056], rax
   call rt_alloc32
   mov qword ptr [rbp-1064], rax
@@ -195707,7 +198331,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-1480]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1488], rdx
-  lea rax, [rip + .Llit_709]
+  lea rax, [rip + .Llit_716]
   mov qword ptr [rbp-1496], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -195718,7 +198342,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-1504]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1512], rdx
-  lea rax, [rip + .Llit_707]
+  lea rax, [rip + .Llit_714]
   mov qword ptr [rbp-1520], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -195812,7 +198436,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-1688]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1696], rdx
-  lea rax, [rip + .Llit_709]
+  lea rax, [rip + .Llit_716]
   mov qword ptr [rbp-1704], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -196035,7 +198659,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov qword ptr [rbp-2136], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2144], rax
-  lea rax, [rip + .Llit_710]
+  lea rax, [rip + .Llit_717]
   mov qword ptr [rbp-2152], rax
   call rt_alloc32
   mov qword ptr [rbp-2160], rax
@@ -196461,7 +199085,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov qword ptr [rbp-2976], rdx
   lea rax, [rip + .Llit_108]
   mov qword ptr [rbp-2984], rax
-  lea rax, [rip + .Llit_708]
+  lea rax, [rip + .Llit_715]
   mov qword ptr [rbp-2992], rax
   call rt_alloc32
   mov qword ptr [rbp-3000], rax
@@ -196634,7 +199258,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-3320]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3328], rdx
-  lea rax, [rip + .Llit_541]
+  lea rax, [rip + .Llit_548]
   mov qword ptr [rbp-3336], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr
@@ -197168,7 +199792,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-4376]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4384], rdx
-  lea rax, [rip + .Llit_711]
+  lea rax, [rip + .Llit_718]
   mov qword ptr [rbp-4392], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -197179,7 +199803,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-4400]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4408], rdx
-  lea rax, [rip + .Llit_710]
+  lea rax, [rip + .Llit_717]
   mov qword ptr [rbp-4416], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -197190,7 +199814,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-4424]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4432], rdx
-  lea rax, [rip + .Llit_711]
+  lea rax, [rip + .Llit_718]
   mov qword ptr [rbp-4440], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -198060,7 +200684,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov qword ptr [rbp-6152], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-6160], rax
-  lea rax, [rip + .Llit_712]
+  lea rax, [rip + .Llit_719]
   mov qword ptr [rbp-6168], rax
   call rt_alloc32
   mov qword ptr [rbp-6176], rax
@@ -198180,7 +200804,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-6376]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-6384], rdx
-  lea rax, [rip + .Llit_712]
+  lea rax, [rip + .Llit_719]
   mov qword ptr [rbp-6392], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -198232,7 +200856,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-6480]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-6488], rdx
-  lea rax, [rip + .Llit_713]
+  lea rax, [rip + .Llit_720]
   mov qword ptr [rbp-6496], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -198243,7 +200867,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-6504]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6512], rdx
-  lea rax, [rip + .Llit_708]
+  lea rax, [rip + .Llit_715]
   mov qword ptr [rbp-6520], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -198287,7 +200911,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn:
   mov rdx, [rbp-6584]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-6592], rdx
-  lea rax, [rip + .Llit_713]
+  lea rax, [rip + .Llit_720]
   mov qword ptr [rbp-6600], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -199413,7 +202037,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberFreeFn:
   mov rbp, rsp
   sub rsp, 656
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_714]
+  lea rax, [rip + .Llit_721]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -199775,7 +202399,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSwitchFn:
   mov rbp, rsp
   sub rsp, 1120
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -200360,39 +202984,39 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSwitchFn:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_rtRawFunc
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHandlersLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHandlersLabel:
-  lea rax, [rip + .Llit_716]
+  lea rax, [rip + .Llit_723]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberH1Label
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberH1Label:
-  lea rax, [rip + .Llit_717]
+  lea rax, [rip + .Llit_724]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberH2Label
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberH2Label:
-  lea rax, [rip + .Llit_718]
+  lea rax, [rip + .Llit_725]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHopKeyLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHopKeyLabel:
-  lea rax, [rip + .Llit_719]
+  lea rax, [rip + .Llit_726]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHopValLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHopValLabel:
-  lea rax, [rip + .Llit_720]
+  lea rax, [rip + .Llit_727]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHopFrameLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHopFrameLabel:
-  lea rax, [rip + .Llit_721]
+  lea rax, [rip + .Llit_728]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHresumeLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHresumeLabel:
-  lea rax, [rip + .Llit_722]
+  lea rax, [rip + .Llit_729]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHaccLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHaccLabel:
-  lea rax, [rip + .Llit_723]
+  lea rax, [rip + .Llit_730]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHdoneLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHdoneLabel:
-  lea rax, [rip + .Llit_724]
+  lea rax, [rip + .Llit_731]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
@@ -200400,9 +203024,9 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rbp, rsp
   sub rsp, 7136
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_725]
+  lea rax, [rip + .Llit_732]
   mov qword ptr [rbp-16], rax
-  lea rax, [rip + .Llit_726]
+  lea rax, [rip + .Llit_733]
   mov qword ptr [rbp-24], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -200580,7 +203204,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-352], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-360], rax
-  lea rax, [rip + .Llit_727]
+  lea rax, [rip + .Llit_734]
   mov qword ptr [rbp-368], rax
   call rt_alloc32
   mov qword ptr [rbp-376], rax
@@ -200628,7 +203252,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-448], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-456], rax
-  lea rax, [rip + .Llit_728]
+  lea rax, [rip + .Llit_735]
   mov qword ptr [rbp-464], rax
   call rt_alloc32
   mov qword ptr [rbp-472], rax
@@ -200676,7 +203300,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-544], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-552], rax
-  lea rax, [rip + .Llit_729]
+  lea rax, [rip + .Llit_736]
   mov qword ptr [rbp-560], rax
   call rt_alloc32
   mov qword ptr [rbp-568], rax
@@ -200724,7 +203348,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-640], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-648], rax
-  lea rax, [rip + .Llit_730]
+  lea rax, [rip + .Llit_737]
   mov qword ptr [rbp-656], rax
   call rt_alloc32
   mov qword ptr [rbp-664], rax
@@ -200737,7 +203361,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-664]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-672], rdx
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-680], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -200748,7 +203372,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-688]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-696], rdx
-  lea rax, [rip + .Llit_727]
+  lea rax, [rip + .Llit_734]
   mov qword ptr [rbp-704], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -200948,7 +203572,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-1088], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-1096], rax
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-1104], rax
   call rt_alloc32
   mov qword ptr [rbp-1112], rax
@@ -201334,7 +203958,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-1848]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1856], rdx
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-1864], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -201345,7 +203969,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-1872]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1880], rdx
-  lea rax, [rip + .Llit_728]
+  lea rax, [rip + .Llit_735]
   mov qword ptr [rbp-1888], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -201530,7 +204154,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-2240], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2248], rax
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-2256], rax
   call rt_alloc32
   mov qword ptr [rbp-2264], rax
@@ -201696,7 +204320,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-2568], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2576], rax
-  lea rax, [rip + .Llit_732]
+  lea rax, [rip + .Llit_739]
   mov qword ptr [rbp-2584], rax
   call rt_alloc32
   mov qword ptr [rbp-2592], rax
@@ -201749,7 +204373,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-2672]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2680], rdx
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-2688], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -201760,7 +204384,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-2696]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2704], rdx
-  lea rax, [rip + .Llit_729]
+  lea rax, [rip + .Llit_736]
   mov qword ptr [rbp-2712], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -201821,7 +204445,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-2824], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-2832], rax
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-2840], rax
   call rt_alloc32
   mov qword ptr [rbp-2848], rax
@@ -201984,7 +204608,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-3144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3152], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-3160], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -202233,7 +204857,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov qword ptr [rbp-3616], rdx
   lea rax, [rip + .Llit_52]
   mov qword ptr [rbp-3624], rax
-  lea rax, [rip + .Llit_733]
+  lea rax, [rip + .Llit_740]
   mov qword ptr [rbp-3632], rax
   call rt_alloc32
   mov qword ptr [rbp-3640], rax
@@ -202246,7 +204870,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-3640]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3648], rdx
-  lea rax, [rip + .Llit_729]
+  lea rax, [rip + .Llit_736]
   mov qword ptr [rbp-3656], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -202257,7 +204881,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-3664]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3672], rdx
-  lea rax, [rip + .Llit_733]
+  lea rax, [rip + .Llit_740]
   mov qword ptr [rbp-3680], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -202334,7 +204958,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-3816]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3824], rdx
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-3832], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -202345,7 +204969,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-3840]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-3848], rdx
-  lea rax, [rip + .Llit_730]
+  lea rax, [rip + .Llit_737]
   mov qword ptr [rbp-3856], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -202494,7 +205118,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-4144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4152], rdx
-  lea rax, [rip + .Llit_734]
+  lea rax, [rip + .Llit_741]
   mov qword ptr [rbp-4160], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -202679,7 +205303,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-4520]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4528], rdx
-  lea rax, [rip + .Llit_734]
+  lea rax, [rip + .Llit_741]
   mov qword ptr [rbp-4536], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -202867,7 +205491,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-4888]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4896], rdx
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-4904], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -202878,7 +205502,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-4912]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-4920], rdx
-  lea rax, [rip + .Llit_731]
+  lea rax, [rip + .Llit_738]
   mov qword ptr [rbp-4928], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -203039,7 +205663,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-5232]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5240], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-5248], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -203053,7 +205677,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-5264]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5272], rdx
-  lea rax, [rip + .Llit_726]
+  lea rax, [rip + .Llit_733]
   mov qword ptr [rbp-5280], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -203064,7 +205688,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   mov rdx, [rbp-5288]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5296], rdx
-  lea rax, [rip + .Llit_732]
+  lea rax, [rip + .Llit_739]
   mov qword ptr [rbp-5304], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -204292,7 +206916,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_rtRawFunc
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHallocLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberHallocLabel:
-  lea rax, [rip + .Llit_735]
+  lea rax, [rip + .Llit_742]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerKeyOff
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerKeyOff:
@@ -204324,7 +206948,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rbp, rsp
   sub rsp, 15728
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_736]
+  lea rax, [rip + .Llit_743]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -204333,7 +206957,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov qword ptr [rbp-40], rdx
-  lea rax, [rip + .Llit_703]
+  lea rax, [rip + .Llit_710]
   mov qword ptr [rbp-48], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeDataLabel
@@ -204349,7 +206973,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-72], rdx
-  lea rax, [rip + .Llit_527]
+  lea rax, [rip + .Llit_534]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -204380,7 +207004,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-136], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-144], rax
-  lea rax, [rip + .Llit_737]
+  lea rax, [rip + .Llit_744]
   mov qword ptr [rbp-152], rax
   call rt_alloc32
   mov qword ptr [rbp-160], rax
@@ -204500,7 +207124,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov qword ptr [rbp-376], rdx
-  lea rax, [rip + .Llit_725]
+  lea rax, [rip + .Llit_732]
   mov qword ptr [rbp-384], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -204555,7 +207179,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-472]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-480], rdx
-  lea rax, [rip + .Llit_704]
+  lea rax, [rip + .Llit_711]
   mov qword ptr [rbp-488], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -204586,7 +207210,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-544], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-552], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-560], rax
   call rt_alloc32
   mov qword ptr [rbp-568], rax
@@ -204640,7 +207264,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov qword ptr [rbp-664], rdx
-  lea rax, [rip + .Llit_725]
+  lea rax, [rip + .Llit_732]
   mov qword ptr [rbp-672], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -204692,7 +207316,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-760]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-768], rdx
-  lea rax, [rip + .Llit_704]
+  lea rax, [rip + .Llit_711]
   mov qword ptr [rbp-776], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -204723,7 +207347,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-832], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-840], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-848], rax
   call rt_alloc32
   mov qword ptr [rbp-856], rax
@@ -204934,7 +207558,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-1232]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1240], rdx
-  lea rax, [rip + .Llit_739]
+  lea rax, [rip + .Llit_746]
   mov qword ptr [rbp-1248], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -204995,7 +207619,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-1360], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-1368], rax
-  lea rax, [rip + .Llit_740]
+  lea rax, [rip + .Llit_747]
   mov qword ptr [rbp-1376], rax
   call rt_alloc32
   mov qword ptr [rbp-1384], rax
@@ -205110,7 +207734,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-1584]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1592], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-1600], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -205124,7 +207748,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-1616]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1624], rdx
-  lea rax, [rip + .Llit_739]
+  lea rax, [rip + .Llit_746]
   mov qword ptr [rbp-1632], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -205135,7 +207759,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-1640]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1648], rdx
-  lea rax, [rip + .Llit_740]
+  lea rax, [rip + .Llit_747]
   mov qword ptr [rbp-1656], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -205214,7 +207838,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-1800], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1808], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-1816], rax
   call rt_alloc32
   mov qword ptr [rbp-1824], rax
@@ -205310,7 +207934,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-1984], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-1992], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-2000], rax
   call rt_alloc32
   mov qword ptr [rbp-2008], rax
@@ -205556,7 +208180,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-2472]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2480], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-2488], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -205642,7 +208266,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-2648]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-2656], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-2664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -205716,7 +208340,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-2808], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2816], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-2824], rax
   call rt_alloc32
   mov qword ptr [rbp-2832], rax
@@ -205771,7 +208395,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-2920], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2928], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-2936], rax
   call rt_alloc32
   mov qword ptr [rbp-2944], rax
@@ -205980,7 +208604,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-3344]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3352], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-3360], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -206066,7 +208690,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-3520]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-3528], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-3536], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -206140,7 +208764,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-3680], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-3688], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-3696], rax
   call rt_alloc32
   mov qword ptr [rbp-3704], rax
@@ -206195,7 +208819,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-3792], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-3800], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-3808], rax
   call rt_alloc32
   mov qword ptr [rbp-3816], rax
@@ -206262,7 +208886,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-3920]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-3928], rdx
-  lea rax, [rip + .Llit_714]
+  lea rax, [rip + .Llit_721]
   mov qword ptr [rbp-3936], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -206317,7 +208941,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov qword ptr [rbp-4048], rdx
-  lea rax, [rip + .Llit_725]
+  lea rax, [rip + .Llit_732]
   mov qword ptr [rbp-4056], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -206369,7 +208993,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-4144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4152], rdx
-  lea rax, [rip + .Llit_704]
+  lea rax, [rip + .Llit_711]
   mov qword ptr [rbp-4160], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -206475,7 +209099,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-4360], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-4368], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-4376], rax
   call rt_alloc32
   mov qword ptr [rbp-4384], rax
@@ -206556,7 +209180,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-4520], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-4528], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-4536], rax
   call rt_alloc32
   mov qword ptr [rbp-4544], rax
@@ -206935,7 +209559,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-5256]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5264], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-5272], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -206949,7 +209573,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-5288]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5296], rdx
-  lea rax, [rip + .Llit_741]
+  lea rax, [rip + .Llit_748]
   mov qword ptr [rbp-5304], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -207010,7 +209634,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-5416], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-5424], rax
-  lea rax, [rip + .Llit_742]
+  lea rax, [rip + .Llit_749]
   mov qword ptr [rbp-5432], rax
   call rt_alloc32
   mov qword ptr [rbp-5440], rax
@@ -207158,7 +209782,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-5704]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5712], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-5720], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -207172,7 +209796,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-5736]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5744], rdx
-  lea rax, [rip + .Llit_741]
+  lea rax, [rip + .Llit_748]
   mov qword ptr [rbp-5752], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -207183,7 +209807,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-5760]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-5768], rdx
-  lea rax, [rip + .Llit_742]
+  lea rax, [rip + .Llit_749]
   mov qword ptr [rbp-5776], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -207415,7 +210039,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-6216], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-6224], rax
-  lea rax, [rip + .Llit_743]
+  lea rax, [rip + .Llit_750]
   mov qword ptr [rbp-6232], rax
   call rt_alloc32
   mov qword ptr [rbp-6240], rax
@@ -207511,7 +210135,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-6400], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-6408], rax
-  lea rax, [rip + .Llit_744]
+  lea rax, [rip + .Llit_751]
   mov qword ptr [rbp-6416], rax
   call rt_alloc32
   mov qword ptr [rbp-6424], rax
@@ -207820,7 +210444,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-7008], rdx
-  lea rax, [rip + .Llit_745]
+  lea rax, [rip + .Llit_752]
   mov qword ptr [rbp-7016], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -208102,7 +210726,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov qword ptr [rbp-7576], rdx
-  lea rax, [rip + .Llit_746]
+  lea rax, [rip + .Llit_753]
   mov qword ptr [rbp-7584], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -208376,7 +211000,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-8128]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8136], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-8144], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -208390,7 +211014,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-8160]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-8168], rdx
-  lea rax, [rip + .Llit_747]
+  lea rax, [rip + .Llit_754]
   mov qword ptr [rbp-8176], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -208451,7 +211075,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-8288], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-8296], rax
-  lea rax, [rip + .Llit_748]
+  lea rax, [rip + .Llit_755]
   mov qword ptr [rbp-8304], rax
   call rt_alloc32
   mov qword ptr [rbp-8312], rax
@@ -208650,7 +211274,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-8688]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8696], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-8704], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -208664,7 +211288,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-8720]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-8728], rdx
-  lea rax, [rip + .Llit_747]
+  lea rax, [rip + .Llit_754]
   mov qword ptr [rbp-8736], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -208675,7 +211299,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-8744]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-8752], rdx
-  lea rax, [rip + .Llit_748]
+  lea rax, [rip + .Llit_755]
   mov qword ptr [rbp-8760], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -208754,7 +211378,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-8904], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-8912], rax
-  lea rax, [rip + .Llit_743]
+  lea rax, [rip + .Llit_750]
   mov qword ptr [rbp-8920], rax
   call rt_alloc32
   mov qword ptr [rbp-8928], rax
@@ -208850,7 +211474,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-9088], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-9096], rax
-  lea rax, [rip + .Llit_744]
+  lea rax, [rip + .Llit_751]
   mov qword ptr [rbp-9104], rax
   call rt_alloc32
   mov qword ptr [rbp-9112], rax
@@ -208995,7 +211619,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov qword ptr [rbp-9392], rdx
-  lea rax, [rip + .Llit_749]
+  lea rax, [rip + .Llit_756]
   mov qword ptr [rbp-9400], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -209171,7 +211795,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov qword ptr [rbp-9744], rdx
-  lea rax, [rip + .Llit_750]
+  lea rax, [rip + .Llit_757]
   mov qword ptr [rbp-9752], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -209347,7 +211971,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov qword ptr [rbp-10096], rdx
-  lea rax, [rip + .Llit_751]
+  lea rax, [rip + .Llit_758]
   mov qword ptr [rbp-10104], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -209712,7 +212336,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-10808]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-10816], rdx
-  lea rax, [rip + .Llit_752]
+  lea rax, [rip + .Llit_759]
   mov qword ptr [rbp-10824], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -209761,7 +212385,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-10912], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-10920], rax
-  lea rax, [rip + .Llit_743]
+  lea rax, [rip + .Llit_750]
   mov qword ptr [rbp-10928], rax
   call rt_alloc32
   mov qword ptr [rbp-10936], rax
@@ -209834,7 +212458,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-11064], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-11072], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-11080], rax
   call rt_alloc32
   mov qword ptr [rbp-11088], rax
@@ -209936,7 +212560,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov qword ptr [rbp-11272], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-11280], rax
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-11288], rax
   call rt_alloc32
   mov qword ptr [rbp-11296], rax
@@ -209949,7 +212573,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, [rbp-11296]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-11304], rdx
-  lea rax, [rip + .Llit_753]
+  lea rax, [rip + .Llit_760]
   mov qword ptr [rbp-11312], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -210037,7 +212661,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-11480], rdx
-  lea rax, [rip + .Llit_738]
+  lea rax, [rip + .Llit_745]
   mov qword ptr [rbp-11488], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -210122,7 +212746,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-11656], rdx
-  lea rax, [rip + .Llit_743]
+  lea rax, [rip + .Llit_750]
   mov qword ptr [rbp-11664], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -210207,7 +212831,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-11832], rdx
-  lea rax, [rip + .Llit_744]
+  lea rax, [rip + .Llit_751]
   mov qword ptr [rbp-11840], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -210292,7 +212916,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-12008], rdx
-  lea rax, [rip + .Llit_737]
+  lea rax, [rip + .Llit_744]
   mov qword ptr [rbp-12016], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -212907,7 +215531,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_handlerStatusDone:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dAllocLabel
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dAllocLabel:
-  lea rax, [rip + .Llit_754]
+  lea rax, [rip + .Llit_761]
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeBss
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeBss:
@@ -214757,7 +217381,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn:
   mov rbp, rsp
   sub rsp, 1744
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_734]
+  lea rax, [rip + .Llit_741]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -214926,7 +217550,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn:
   mov rdx, [rbp-344]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-352], rdx
-  lea rax, [rip + .Llit_755]
+  lea rax, [rip + .Llit_762]
   mov qword ptr [rbp-360], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -215056,7 +217680,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn:
   mov qword ptr [rbp-616], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-624], rax
-  lea rax, [rip + .Llit_756]
+  lea rax, [rip + .Llit_763]
   mov qword ptr [rbp-632], rax
   call rt_alloc32
   mov qword ptr [rbp-640], rax
@@ -215106,7 +217730,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn:
   mov rdx, [rbp-712]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-720], rdx
-  lea rax, [rip + .Llit_755]
+  lea rax, [rip + .Llit_762]
   mov qword ptr [rbp-728], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -215117,7 +217741,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn:
   mov rdx, [rbp-736]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-744], rdx
-  lea rax, [rip + .Llit_756]
+  lea rax, [rip + .Llit_763]
   mov qword ptr [rbp-752], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -215383,7 +218007,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn:
   mov rdx, [rbp-1272]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1280], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-1288], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -215687,7 +218311,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_opDoubleFn:
   mov rbp, rsp
   sub rsp, 208
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_746]
+  lea rax, [rip + .Llit_753]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -215800,7 +218424,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_opAdd100Fn:
   mov rbp, rsp
   sub rsp, 192
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_745]
+  lea rax, [rip + .Llit_752]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -215910,7 +218534,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSwitchTailFn:
   mov rbp, rsp
   sub rsp, 736
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_757]
+  lea rax, [rip + .Llit_764]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -216295,7 +218919,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_restoreHandlerLoopFn:
   mov rbp, rsp
   sub rsp, 2368
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_758]
+  lea rax, [rip + .Llit_765]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -217538,7 +220162,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_switchToHandlerFn:
   mov rbp, rsp
   sub rsp, 624
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_759]
+  lea rax, [rip + .Llit_766]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-24], rax
@@ -217734,7 +220358,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_switchToHandlerFn:
   mov rdx, [rbp-416]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-424], rdx
-  lea rax, [rip + .Llit_758]
+  lea rax, [rip + .Llit_765]
   mov qword ptr [rbp-432], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -217872,7 +220496,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn:
   mov rbp, rsp
   sub rsp, 2384
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_760]
+  lea rax, [rip + .Llit_767]
   mov qword ptr [rbp-16], rax
   lea rax, [rip + .Llit_67]
   mov qword ptr [rbp-24], rax
@@ -218496,7 +221120,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn:
   mov qword ptr [rbp-1280], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-1288], rax
-  lea rax, [rip + .Llit_761]
+  lea rax, [rip + .Llit_768]
   mov qword ptr [rbp-1296], rax
   call rt_alloc32
   mov qword ptr [rbp-1304], rax
@@ -218551,7 +221175,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn:
   mov qword ptr [rbp-1392], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-1400], rax
-  lea rax, [rip + .Llit_762]
+  lea rax, [rip + .Llit_769]
   mov qword ptr [rbp-1408], rax
   call rt_alloc32
   mov qword ptr [rbp-1416], rax
@@ -218564,7 +221188,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn:
   mov rdx, [rbp-1416]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1424], rdx
-  lea rax, [rip + .Llit_761]
+  lea rax, [rip + .Llit_768]
   mov qword ptr [rbp-1432], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -218654,7 +221278,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn:
   mov rdx, [rbp-1600]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1608], rdx
-  lea rax, [rip + .Llit_757]
+  lea rax, [rip + .Llit_764]
   mov qword ptr [rbp-1616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -218668,7 +221292,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn:
   mov rdx, [rbp-1632]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1640], rdx
-  lea rax, [rip + .Llit_762]
+  lea rax, [rip + .Llit_769]
   mov qword ptr [rbp-1648], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -218788,7 +221412,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn:
   mov rdx, [rbp-1872]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1880], rdx
-  lea rax, [rip + .Llit_758]
+  lea rax, [rip + .Llit_765]
   mov qword ptr [rbp-1888], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -219135,7 +221759,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupsUnwindFn:
   mov rbp, rsp
   sub rsp, 2128
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_763]
+  lea rax, [rip + .Llit_770]
   mov qword ptr [rbp-16], rax
   mov rax, 64
   mov qword ptr [rbp-24], rax
@@ -219183,7 +221807,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupsUnwindFn:
   mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-112], rdx
-  lea rax, [rip + .Llit_764]
+  lea rax, [rip + .Llit_771]
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -219298,7 +221922,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupsUnwindFn:
   mov qword ptr [rbp-344], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-352], rax
-  lea rax, [rip + .Llit_765]
+  lea rax, [rip + .Llit_772]
   mov qword ptr [rbp-360], rax
   call rt_alloc32
   mov qword ptr [rbp-368], rax
@@ -219814,7 +222438,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupsUnwindFn:
   mov rdx, [rbp-1368]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-1376], rdx
-  lea rax, [rip + .Llit_764]
+  lea rax, [rip + .Llit_771]
   mov qword ptr [rbp-1384], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -219825,7 +222449,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupsUnwindFn:
   mov rdx, [rbp-1392]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-1400], rdx
-  lea rax, [rip + .Llit_765]
+  lea rax, [rip + .Llit_772]
   mov qword ptr [rbp-1408], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -220279,7 +222903,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rbp, rsp
   sub rsp, 13504
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_766]
+  lea rax, [rip + .Llit_773]
   mov qword ptr [rbp-16], rax
   mov rax, 128
   mov qword ptr [rbp-24], rax
@@ -222191,7 +224815,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov qword ptr [rbp-3832], rdx
-  lea rax, [rip + .Llit_760]
+  lea rax, [rip + .Llit_767]
   mov qword ptr [rbp-3840], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -222251,7 +224875,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-3944]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-3952], rdx
-  lea rax, [rip + .Llit_704]
+  lea rax, [rip + .Llit_711]
   mov qword ptr [rbp-3960], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -222504,7 +225128,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-4456]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4464], rdx
-  lea rax, [rip + .Llit_767]
+  lea rax, [rip + .Llit_774]
   mov qword ptr [rbp-4472], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -222595,7 +225219,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-4640]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-4648], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-4656], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -223476,7 +226100,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov qword ptr [rbp-6408], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-6416], rax
-  lea rax, [rip + .Llit_768]
+  lea rax, [rip + .Llit_775]
   mov qword ptr [rbp-6424], rax
   call rt_alloc32
   mov qword ptr [rbp-6432], rax
@@ -223527,7 +226151,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov qword ptr [rbp-6512], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-6520], rax
-  lea rax, [rip + .Llit_769]
+  lea rax, [rip + .Llit_776]
   mov qword ptr [rbp-6528], rax
   call rt_alloc32
   mov qword ptr [rbp-6536], rax
@@ -223554,7 +226178,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-6568]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-6576], rdx
-  lea rax, [rip + .Llit_769]
+  lea rax, [rip + .Llit_776]
   mov qword ptr [rbp-6584], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -223971,7 +226595,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-7392]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-7400], rdx
-  lea rax, [rip + .Llit_770]
+  lea rax, [rip + .Llit_777]
   mov qword ptr [rbp-7408], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -223982,7 +226606,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-7416]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-7424], rdx
-  lea rax, [rip + .Llit_768]
+  lea rax, [rip + .Llit_775]
   mov qword ptr [rbp-7432], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -224277,7 +226901,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-8008]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-8016], rdx
-  lea rax, [rip + .Llit_763]
+  lea rax, [rip + .Llit_770]
   mov qword ptr [rbp-8024], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -224719,7 +227343,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov qword ptr [rbp-8888], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-8896], rax
-  lea rax, [rip + .Llit_771]
+  lea rax, [rip + .Llit_778]
   mov qword ptr [rbp-8904], rax
   call rt_alloc32
   mov qword ptr [rbp-8912], rax
@@ -225018,7 +227642,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-9472]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-9480], rdx
-  lea rax, [rip + .Llit_771]
+  lea rax, [rip + .Llit_778]
   mov qword ptr [rbp-9488], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -225029,7 +227653,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-9496]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-9504], rdx
-  lea rax, [rip + .Llit_772]
+  lea rax, [rip + .Llit_779]
   mov qword ptr [rbp-9512], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -225040,7 +227664,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-9520]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-9528], rdx
-  lea rax, [rip + .Llit_770]
+  lea rax, [rip + .Llit_777]
   mov qword ptr [rbp-9536], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -225109,7 +227733,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov qword ptr [rbp-9664], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-9672], rax
-  lea rax, [rip + .Llit_773]
+  lea rax, [rip + .Llit_780]
   mov qword ptr [rbp-9680], rax
   call rt_alloc32
   mov qword ptr [rbp-9688], rax
@@ -225408,7 +228032,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-10248]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-10256], rdx
-  lea rax, [rip + .Llit_773]
+  lea rax, [rip + .Llit_780]
   mov qword ptr [rbp-10264], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -225619,7 +228243,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-10672]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-10680], rdx
-  lea rax, [rip + .Llit_763]
+  lea rax, [rip + .Llit_770]
   mov qword ptr [rbp-10688], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -225633,7 +228257,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-10704]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-10712], rdx
-  lea rax, [rip + .Llit_772]
+  lea rax, [rip + .Llit_779]
   mov qword ptr [rbp-10720], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -225725,7 +228349,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn:
   mov rdx, [rbp-10888]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-10896], rdx
-  lea rax, [rip + .Llit_714]
+  lea rax, [rip + .Llit_721]
   mov qword ptr [rbp-10904], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -227500,7 +230124,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleFn:
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_752]
+  lea rax, [rip + .Llit_759]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -227538,7 +230162,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleFn:
   mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-88], rdx
-  lea rax, [rip + .Llit_766]
+  lea rax, [rip + .Llit_773]
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -227588,7 +230212,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleAFn:
   mov rbp, rsp
   sub rsp, 160
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_774]
+  lea rax, [rip + .Llit_781]
   mov qword ptr [rbp-16], rax
   call rt_alloc16
   mov qword ptr [rbp-24], rax
@@ -227626,7 +230250,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleAFn:
   mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-88], rdx
-  lea rax, [rip + .Llit_766]
+  lea rax, [rip + .Llit_773]
   mov qword ptr [rbp-96], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -227676,7 +230300,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelfFn:
   mov rbp, rsp
   sub rsp, 1040
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_775]
+  lea rax, [rip + .Llit_782]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -228072,7 +230696,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelfFn:
   mov rdx, [rbp-800]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-808], rdx
-  lea rax, [rip + .Llit_752]
+  lea rax, [rip + .Llit_759]
   mov qword ptr [rbp-816], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -228233,7 +230857,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rbp, rsp
   sub rsp, 3632
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_776]
+  lea rax, [rip + .Llit_783]
   mov qword ptr [rbp-16], rax
   mov rax, 64
   mov qword ptr [rbp-24], rax
@@ -228445,7 +231069,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-432]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-440], rdx
-  lea rax, [rip + .Llit_777]
+  lea rax, [rip + .Llit_784]
   mov qword ptr [rbp-448], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -228473,7 +231097,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov qword ptr [rbp-496], rdx
   lea rax, [rip + .Llit_93]
   mov qword ptr [rbp-504], rax
-  lea rax, [rip + .Llit_778]
+  lea rax, [rip + .Llit_785]
   mov qword ptr [rbp-512], rax
   call rt_alloc32
   mov qword ptr [rbp-520], rax
@@ -228572,7 +231196,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov qword ptr [rbp-696], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-704], rax
-  lea rax, [rip + .Llit_779]
+  lea rax, [rip + .Llit_786]
   mov qword ptr [rbp-712], rax
   call rt_alloc32
   mov qword ptr [rbp-720], rax
@@ -228671,7 +231295,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov qword ptr [rbp-896], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-904], rax
-  lea rax, [rip + .Llit_779]
+  lea rax, [rip + .Llit_786]
   mov qword ptr [rbp-912], rax
   call rt_alloc32
   mov qword ptr [rbp-920], rax
@@ -229196,7 +231820,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov qword ptr [rbp-1944], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-1952], rax
-  lea rax, [rip + .Llit_780]
+  lea rax, [rip + .Llit_787]
   mov qword ptr [rbp-1960], rax
   call rt_alloc32
   mov qword ptr [rbp-1968], rax
@@ -229248,7 +231872,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov qword ptr [rbp-2048], rdx
   lea rax, [rip + .Llit_62]
   mov qword ptr [rbp-2056], rax
-  lea rax, [rip + .Llit_781]
+  lea rax, [rip + .Llit_788]
   mov qword ptr [rbp-2064], rax
   call rt_alloc32
   mov qword ptr [rbp-2072], rax
@@ -229261,7 +231885,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2072]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2080], rdx
-  lea rax, [rip + .Llit_780]
+  lea rax, [rip + .Llit_787]
   mov qword ptr [rbp-2088], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229348,7 +231972,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2248]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2256], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-2264], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -229362,7 +231986,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2280]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2288], rdx
-  lea rax, [rip + .Llit_782]
+  lea rax, [rip + .Llit_789]
   mov qword ptr [rbp-2296], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229373,7 +231997,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2304]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2312], rdx
-  lea rax, [rip + .Llit_781]
+  lea rax, [rip + .Llit_788]
   mov qword ptr [rbp-2320], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229420,7 +232044,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2400]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2408], rdx
-  lea rax, [rip + .Llit_759]
+  lea rax, [rip + .Llit_766]
   mov qword ptr [rbp-2416], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -229434,7 +232058,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2432]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2440], rdx
-  lea rax, [rip + .Llit_782]
+  lea rax, [rip + .Llit_789]
   mov qword ptr [rbp-2448], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229523,7 +232147,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2608]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2616], rdx
-  lea rax, [rip + .Llit_783]
+  lea rax, [rip + .Llit_790]
   mov qword ptr [rbp-2624], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229534,7 +232158,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2632]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2640], rdx
-  lea rax, [rip + .Llit_779]
+  lea rax, [rip + .Llit_786]
   mov qword ptr [rbp-2648], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229582,7 +232206,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2728]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-2736], rdx
-  lea rax, [rip + .Llit_777]
+  lea rax, [rip + .Llit_784]
   mov qword ptr [rbp-2744], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229593,7 +232217,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2752]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2760], rdx
-  lea rax, [rip + .Llit_778]
+  lea rax, [rip + .Llit_785]
   mov qword ptr [rbp-2768], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -229618,7 +232242,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn:
   mov rdx, [rbp-2808]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2816], rdx
-  lea rax, [rip + .Llit_783]
+  lea rax, [rip + .Llit_790]
   mov qword ptr [rbp-2824], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -230183,7 +232807,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeFn:
   mov rbp, rsp
   sub rsp, 1376
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_784]
+  lea rax, [rip + .Llit_791]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -230698,7 +233322,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeFn:
   mov rdx, [rbp-1040]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1048], rdx
-  lea rax, [rip + .Llit_757]
+  lea rax, [rip + .Llit_764]
   mov qword ptr [rbp-1056], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -230917,7 +233541,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn:
   mov rbp, rsp
   sub rsp, 4160
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_785]
+  lea rax, [rip + .Llit_792]
   mov qword ptr [rbp-16], rax
   mov rax, 64
   mov qword ptr [rbp-24], rax
@@ -231548,7 +234172,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn:
   mov rdx, [rbp-1264]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1272], rdx
-  lea rax, [rip + .Llit_715]
+  lea rax, [rip + .Llit_722]
   mov qword ptr [rbp-1280], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -231681,7 +234305,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn:
   mov qword ptr [rbp-1536], rdx
   lea rax, [rip + .Llit_139]
   mov qword ptr [rbp-1544], rax
-  lea rax, [rip + .Llit_786]
+  lea rax, [rip + .Llit_793]
   mov qword ptr [rbp-1552], rax
   call rt_alloc32
   mov qword ptr [rbp-1560], rax
@@ -232072,7 +234696,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn:
   mov rdx, [rbp-2312]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-2320], rdx
-  lea rax, [rip + .Llit_787]
+  lea rax, [rip + .Llit_794]
   mov qword ptr [rbp-2328], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -232083,7 +234707,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn:
   mov rdx, [rbp-2336]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-2344], rdx
-  lea rax, [rip + .Llit_786]
+  lea rax, [rip + .Llit_793]
   mov qword ptr [rbp-2352], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -232419,7 +235043,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn:
   mov rdx, [rbp-3000]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-3008], rdx
-  lea rax, [rip + .Llit_787]
+  lea rax, [rip + .Llit_794]
   mov qword ptr [rbp-3016], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -233150,7 +235774,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestRetFn:
   mov rbp, rsp
   sub rsp, 128
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_749]
+  lea rax, [rip + .Llit_756]
   mov qword ptr [rbp-16], rax
   mov rax, 0
   mov qword ptr [rbp-24], rax
@@ -233216,7 +235840,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestOphFn:
   mov rbp, rsp
   sub rsp, 848
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_750]
+  lea rax, [rip + .Llit_757]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -233517,7 +236141,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestOphFn:
   mov rdx, [rbp-600]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-608], rdx
-  lea rax, [rip + .Llit_784]
+  lea rax, [rip + .Llit_791]
   mov qword ptr [rbp-616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -233670,7 +236294,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn:
   mov rbp, rsp
   sub rsp, 1216
   mov qword ptr [rbp-8], 0
-  lea rax, [rip + .Llit_751]
+  lea rax, [rip + .Llit_758]
   mov qword ptr [rbp-16], rax
   mov rax, 32
   mov qword ptr [rbp-24], rax
@@ -233848,7 +236472,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn:
   mov rdx, [rbp-360]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-368], rdx
-  lea rax, [rip + .Llit_776]
+  lea rax, [rip + .Llit_783]
   mov qword ptr [rbp-376], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -233996,7 +236620,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn:
   mov qword ptr [rbp-664], rdx
   lea rax, [rip + .Llit_132]
   mov qword ptr [rbp-672], rax
-  lea rax, [rip + .Llit_788]
+  lea rax, [rip + .Llit_795]
   mov qword ptr [rbp-680], rax
   call rt_alloc32
   mov qword ptr [rbp-688], rax
@@ -234009,7 +236633,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn:
   mov rdx, [rbp-688]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-696], rdx
-  lea rax, [rip + .Llit_789]
+  lea rax, [rip + .Llit_796]
   mov qword ptr [rbp-704], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -234020,7 +236644,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn:
   mov rdx, [rbp-712]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-720], rdx
-  lea rax, [rip + .Llit_788]
+  lea rax, [rip + .Llit_795]
   mov qword ptr [rbp-728], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -234108,7 +236732,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn:
   mov rdx, rax
   mov qword ptr [rdx], 56
   mov qword ptr [rbp-904], rdx
-  lea rax, [rip + .Llit_789]
+  lea rax, [rip + .Llit_796]
   mov qword ptr [rbp-912], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
@@ -234319,7 +236943,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn:
 vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   push rbp
   mov rbp, rsp
-  sub rsp, 6752
+  sub rsp, 6800
   mov qword ptr [rbp-8], 0
   lea rax, [rip + .Llit_70]
   mov qword ptr [rbp-16], rax
@@ -234337,7 +236961,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intBinary
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_790]
+  lea rax, [rip + .Llit_797]
   mov qword ptr [rbp-64], rax
   lea rax, [rip + .Llit_77]
   mov qword ptr [rbp-72], rax
@@ -234347,7 +236971,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-80], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_divFn]
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + .Llit_791]
+  lea rax, [rip + .Llit_798]
   mov qword ptr [rbp-96], rax
   lea rax, [rip + .Llit_129]
   mov qword ptr [rbp-104], rax
@@ -234355,7 +236979,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intBitBinary
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + .Llit_792]
+  lea rax, [rip + .Llit_799]
   mov qword ptr [rbp-120], rax
   lea rax, [rip + .Llit_276]
   mov qword ptr [rbp-128], rax
@@ -234363,7 +236987,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intBitBinary
   mov qword ptr [rbp-136], rax
-  lea rax, [rip + .Llit_793]
+  lea rax, [rip + .Llit_800]
   mov qword ptr [rbp-144], rax
   lea rax, [rip + .Llit_48]
   mov qword ptr [rbp-152], rax
@@ -234377,47 +237001,47 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-176], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_bitShrFn]
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + .Llit_794]
+  lea rax, [rip + .Llit_801]
   mov qword ptr [rbp-192], rax
-  lea rax, [rip + .Llit_406]
+  lea rax, [rip + .Llit_414]
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-192]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intCompare
   mov qword ptr [rbp-208], rax
-  lea rax, [rip + .Llit_795]
+  lea rax, [rip + .Llit_802]
   mov qword ptr [rbp-216], rax
-  lea rax, [rip + .Llit_796]
+  lea rax, [rip + .Llit_803]
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-216]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intCompare
   mov qword ptr [rbp-232], rax
-  lea rax, [rip + .Llit_797]
+  lea rax, [rip + .Llit_804]
   mov qword ptr [rbp-240], rax
-  lea rax, [rip + .Llit_798]
+  lea rax, [rip + .Llit_805]
   mov qword ptr [rbp-248], rax
   mov rdi, [rbp-240]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intCompare
   mov qword ptr [rbp-256], rax
-  lea rax, [rip + .Llit_799]
+  lea rax, [rip + .Llit_806]
   mov qword ptr [rbp-264], rax
-  lea rax, [rip + .Llit_800]
+  lea rax, [rip + .Llit_807]
   mov qword ptr [rbp-272], rax
   mov rdi, [rbp-264]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intCompare
   mov qword ptr [rbp-280], rax
-  lea rax, [rip + .Llit_801]
+  lea rax, [rip + .Llit_808]
   mov qword ptr [rbp-288], rax
-  lea rax, [rip + .Llit_802]
+  lea rax, [rip + .Llit_809]
   mov qword ptr [rbp-296], rax
   mov rdi, [rbp-288]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intCompare
   mov qword ptr [rbp-304], rax
-  lea rax, [rip + .Llit_803]
+  lea rax, [rip + .Llit_810]
   mov qword ptr [rbp-312], rax
   lea rax, [rip + .Llit_376]
   mov qword ptr [rbp-320], rax
@@ -234439,37 +237063,37 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-376], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_natSuccFn]
   mov qword ptr [rbp-384], rax
-  lea rax, [rip + .Llit_804]
+  lea rax, [rip + .Llit_811]
   mov qword ptr [rbp-392], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_obsZeroFn
   mov qword ptr [rbp-400], rax
-  lea rax, [rip + .Llit_805]
+  lea rax, [rip + .Llit_812]
   mov qword ptr [rbp-408], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_obsZero2Fn
   mov qword ptr [rbp-416], rax
-  lea rax, [rip + .Llit_806]
+  lea rax, [rip + .Llit_813]
   mov qword ptr [rbp-424], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_obsZeroFn
   mov qword ptr [rbp-432], rax
-  lea rax, [rip + .Llit_807]
+  lea rax, [rip + .Llit_814]
   mov qword ptr [rbp-440], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_obsZero2Fn
   mov qword ptr [rbp-448], rax
-  lea rax, [rip + .Llit_808]
+  lea rax, [rip + .Llit_815]
   mov qword ptr [rbp-456], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_obsZeroFn
   mov qword ptr [rbp-464], rax
-  lea rax, [rip + .Llit_809]
+  lea rax, [rip + .Llit_816]
   mov qword ptr [rbp-472], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_obsZero2Fn
   mov qword ptr [rbp-480], rax
-  lea rax, [rip + .Llit_810]
+  lea rax, [rip + .Llit_817]
   mov qword ptr [rbp-488], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_obsZeroFn
@@ -234498,31 +237122,31 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-584], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strCompareFn]
   mov qword ptr [rbp-592], rax
-  lea rax, [rip + .Llit_811]
+  lea rax, [rip + .Llit_818]
   mov qword ptr [rbp-600], rax
-  lea rax, [rip + .Llit_798]
+  lea rax, [rip + .Llit_805]
   mov qword ptr [rbp-608], rax
   mov rdi, [rbp-600]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strCompareFnOf
   mov qword ptr [rbp-616], rax
-  lea rax, [rip + .Llit_812]
+  lea rax, [rip + .Llit_819]
   mov qword ptr [rbp-624], rax
-  lea rax, [rip + .Llit_800]
+  lea rax, [rip + .Llit_807]
   mov qword ptr [rbp-632], rax
   mov rdi, [rbp-624]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strCompareFnOf
   mov qword ptr [rbp-640], rax
-  lea rax, [rip + .Llit_813]
+  lea rax, [rip + .Llit_820]
   mov qword ptr [rbp-648], rax
-  lea rax, [rip + .Llit_802]
+  lea rax, [rip + .Llit_809]
   mov qword ptr [rbp-656], rax
   mov rdi, [rbp-648]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strCompareFnOf
   mov qword ptr [rbp-664], rax
-  lea rax, [rip + .Llit_814]
+  lea rax, [rip + .Llit_821]
   mov qword ptr [rbp-672], rax
   lea rax, [rip + .Llit_376]
   mov qword ptr [rbp-680], rax
@@ -234604,347 +237228,340 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-960], rax
   mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostStatusFn]
   mov qword ptr [rbp-968], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPushFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadLineFn]
   mov qword ptr [rbp-976], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPopFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostReadBytesFn]
   mov qword ptr [rbp-984], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupsUnwindFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPushFn]
   mov qword ptr [rbp-992], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPopFn]
   mov qword ptr [rbp-1000], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToCFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupsUnwindFn]
   mov qword ptr [rbp-1008], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToC2Fn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsFailFn]
   mov qword ptr [rbp-1016], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strCopyIntoFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToCFn]
   mov qword ptr [rbp-1024], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cStrCpyFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strToC2Fn]
   mov qword ptr [rbp-1032], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_strCopyIntoFn]
   mov qword ptr [rbp-1040], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_statPathFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cStrCpyFn]
   mov qword ptr [rbp-1048], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_lstatPathFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_u64ToDecFn]
   mov qword ptr [rbp-1056], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileExistsFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_statPathFn]
   mov qword ptr [rbp-1064], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_lstatPathFn]
   mov qword ptr [rbp-1072], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileExistsFn]
   mov qword ptr [rbp-1080], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileMtimeFn]
   mov qword ptr [rbp-1088], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fileSizeFn]
   mov qword ptr [rbp-1096], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryIsDirFn]
   mov qword ptr [rbp-1104], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileFn]
   mov qword ptr [rbp-1112], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryReadFileRangeFn]
   mov qword ptr [rbp-1120], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileFn]
   mov qword ptr [rbp-1128], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryWriteFileAtomicFn]
   mov qword ptr [rbp-1136], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirFn]
   mov qword ptr [rbp-1144], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryMakeDirExclusiveFn]
   mov qword ptr [rbp-1152], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveFileFn]
   mov qword ptr [rbp-1160], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRenameFn]
   mov qword ptr [rbp-1168], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveTreeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trySymlinkFn]
   mov qword ptr [rbp-1176], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirOpenFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_removeTreeFn]
   mov qword ptr [rbp-1184], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_tryRemoveTreeFn]
   mov qword ptr [rbp-1192], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirCloseFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirOpenFn]
   mov qword ptr [rbp-1200], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirNamesFn]
   mov qword ptr [rbp-1208], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dirCloseFn]
   mov qword ptr [rbp-1216], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPushFn]
   mov qword ptr [rbp-1224], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigBlockFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childDropFn]
   mov qword ptr [rbp-1232], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigUnblockFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_killChildTreeFn]
   mov qword ptr [rbp-1240], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigBlockFn]
   mov qword ptr [rbp-1248], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigUnblockFn]
   mov qword ptr [rbp-1256], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cmdRunShFn]
   mov qword ptr [rbp-1264], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_exitWithFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_spawnExecFn]
   mov qword ptr [rbp-1272], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapImpossibleFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_waitPidFn]
   mov qword ptr [rbp-1280], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapUnhandledFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_exitWithFn]
   mov qword ptr [rbp-1288], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapDivZeroFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapImpossibleFn]
   mov qword ptr [rbp-1296], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapArrayOobFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapUnhandledFn]
   mov qword ptr [rbp-1304], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapOomFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapDivZeroFn]
   mov qword ptr [rbp-1312], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapPathLongFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapArrayOobFn]
   mov qword ptr [rbp-1320], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadLimitFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapOomFn]
   mov qword ptr [rbp-1328], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadTableFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapPathLongFn]
   mov qword ptr [rbp-1336], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapJoinAfterDetachFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadLimitFn]
   mov qword ptr [rbp-1344], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapDetachAfterJoinFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadTableFn]
   mov qword ptr [rbp-1352], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadJoiningFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapJoinAfterDetachFn]
   mov qword ptr [rbp-1360], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapMemLimitFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapDetachAfterJoinFn]
   mov qword ptr [rbp-1368], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapThreadJoiningFn]
   mov qword ptr [rbp-1376], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapMemLimitFn]
   mov qword ptr [rbp-1384], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initStackFn]
   mov qword ptr [rbp-1392], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initMemFn]
   mov qword ptr [rbp-1400], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initCpusFn]
   mov qword ptr [rbp-1408], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTimeoutFn]
   mov qword ptr [rbp-1416], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envLookupFn]
   mov qword ptr [rbp-1424], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_parseU64Fn]
   mov qword ptr [rbp-1432], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigreturnStubFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cgroupCpusFn]
   mov qword ptr [rbp-1440], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envFilterFn]
   mov qword ptr [rbp-1448], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayEmptyFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigreturnStubFn]
   mov qword ptr [rbp-1456], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayLengthFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_sigalrmFn]
   mov qword ptr [rbp-1464], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayGetFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayEmptyFn]
   mov qword ptr [rbp-1472], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arraySetFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayLengthFn]
   mov qword ptr [rbp-1480], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayInsertAtFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayGetFn]
   mov qword ptr [rbp-1488], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayRemoveAtFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arraySetFn]
   mov qword ptr [rbp-1496], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayMakeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayInsertAtFn]
   mov qword ptr [rbp-1504], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayCopyFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayRemoveAtFn]
   mov qword ptr [rbp-1512], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_marrSetFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayMakeFn]
   mov qword ptr [rbp-1520], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_arrayCopyFn]
   mov qword ptr [rbp-1528], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufGrowFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_marrSetFn]
   mov qword ptr [rbp-1536], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufNewFn]
   mov qword ptr [rbp-1544], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendRefFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufGrowFn]
   mov qword ptr [rbp-1552], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendCharFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendFn]
   mov qword ptr [rbp-1560], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendCharRefFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendRefFn]
   mov qword ptr [rbp-1568], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufLenFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendCharFn]
   mov qword ptr [rbp-1576], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufClearFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufAppendCharRefFn]
   mov qword ptr [rbp-1584], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufClearRefFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufLenFn]
   mov qword ptr [rbp-1592], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufToStringFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufClearFn]
   mov qword ptr [rbp-1600], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufClearRefFn]
   mov qword ptr [rbp-1608], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionGrowFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mbufToStringFn]
   mov qword ptr [rbp-1616], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionAppendFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionNewFn]
   mov qword ptr [rbp-1624], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionAppendCharFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionGrowFn]
   mov qword ptr [rbp-1632], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionFinishFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionAppendFn]
   mov qword ptr [rbp-1640], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionReleaseFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionAppendCharFn]
   mov qword ptr [rbp-1648], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionClearFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionFinishFn]
   mov qword ptr [rbp-1656], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionReleaseFn]
   mov qword ptr [rbp-1664], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynGrowFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_regionClearFn]
   mov qword ptr [rbp-1672], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynPushFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynNewFn]
   mov qword ptr [rbp-1680], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynGetFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynGrowFn]
   mov qword ptr [rbp-1688], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynSetFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynPushFn]
   mov qword ptr [rbp-1696], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynLenFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynGetFn]
   mov qword ptr [rbp-1704], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynClearFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynSetFn]
   mov qword ptr [rbp-1712], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynToArrayFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynLenFn]
   mov qword ptr [rbp-1720], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapRmtreeDeepFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynClearFn]
   mov qword ptr [rbp-1728], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mRunEffFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dynToArrayFn]
   mov qword ptr [rbp-1736], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_pow2CeilFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_trapRmtreeDeepFn]
   mov qword ptr [rbp-1744], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_eraseFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mRunEffFn]
   mov qword ptr [rbp-1752], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mrefNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_pow2CeilFn]
   mov qword ptr [rbp-1760], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mrefReadFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_eraseFn]
   mov qword ptr [rbp-1768], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mrefWriteFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mrefNewFn]
   mov qword ptr [rbp-1776], rax
-  lea rax, [rip + .Llit_815]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mrefReadFn]
   mov qword ptr [rbp-1784], rax
-  mov rax, 1
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mrefWriteFn]
   mov qword ptr [rbp-1792], rax
-  mov rdi, [rbp-1784]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_effPrintFn
-  mov qword ptr [rbp-1800], rax
-  lea rax, [rip + .Llit_816]
-  mov qword ptr [rbp-1808], rax
-  mov rax, 2
-  mov qword ptr [rbp-1816], rax
-  mov rdi, [rbp-1808]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_effPrintFn
-  mov qword ptr [rbp-1824], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_effExitFn]
-  mov qword ptr [rbp-1832], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatFromIntFn]
-  mov qword ptr [rbp-1840], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intFromFloatFn]
-  mov qword ptr [rbp-1848], rax
-  lea rax, [rip + .Llit_817]
-  mov qword ptr [rbp-1856], rax
-  lea rax, [rip + .Llit_70]
-  mov qword ptr [rbp-1864], rax
-  mov rdi, [rbp-1856]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
-  mov qword ptr [rbp-1872], rax
-  lea rax, [rip + .Llit_818]
-  mov qword ptr [rbp-1880], rax
-  lea rax, [rip + .Llit_67]
-  mov qword ptr [rbp-1888], rax
-  mov rdi, [rbp-1880]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
-  mov qword ptr [rbp-1896], rax
-  lea rax, [rip + .Llit_819]
-  mov qword ptr [rbp-1904], rax
-  lea rax, [rip + .Llit_790]
-  mov qword ptr [rbp-1912], rax
-  mov rdi, [rbp-1904]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
-  mov qword ptr [rbp-1920], rax
-  lea rax, [rip + .Llit_820]
-  mov qword ptr [rbp-1928], rax
-  lea rax, [rip + .Llit_61]
-  mov qword ptr [rbp-1936], rax
-  mov rdi, [rbp-1928]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
-  mov qword ptr [rbp-1944], rax
-  lea rax, [rip + .Llit_821]
-  mov qword ptr [rbp-1952], rax
-  lea rax, [rip + .Llit_406]
-  mov qword ptr [rbp-1960], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
-  mov qword ptr [rbp-1968], rax
-  mov rdi, [rbp-1952]
-  mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
-  mov qword ptr [rbp-1976], rax
   lea rax, [rip + .Llit_822]
-  mov qword ptr [rbp-1984], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Select_x46_floatNeqCmp]
-  mov qword ptr [rbp-1992], rax
-  mov rdi, [rbp-1984]
+  mov qword ptr [rbp-1800], rax
+  mov rax, 1
+  mov qword ptr [rbp-1808], rax
+  mov rdi, [rbp-1800]
   mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
-  mov qword ptr [rbp-2000], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_effPrintFn
+  mov qword ptr [rbp-1816], rax
   lea rax, [rip + .Llit_823]
-  mov qword ptr [rbp-2008], rax
+  mov qword ptr [rbp-1824], rax
+  mov rax, 2
+  mov qword ptr [rbp-1832], rax
+  mov rdi, [rbp-1824]
+  mov rsi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_effPrintFn
+  mov qword ptr [rbp-1840], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_effExitFn]
+  mov qword ptr [rbp-1848], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatFromIntFn]
+  mov qword ptr [rbp-1856], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_intFromFloatFn]
+  mov qword ptr [rbp-1864], rax
   lea rax, [rip + .Llit_824]
-  mov qword ptr [rbp-2016], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
-  mov qword ptr [rbp-2024], rax
-  mov rdi, [rbp-2008]
+  mov qword ptr [rbp-1872], rax
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-1880], rax
+  mov rdi, [rbp-1872]
   mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
-  mov qword ptr [rbp-2032], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
+  mov qword ptr [rbp-1888], rax
   lea rax, [rip + .Llit_825]
-  mov qword ptr [rbp-2040], rax
+  mov qword ptr [rbp-1896], rax
+  lea rax, [rip + .Llit_67]
+  mov qword ptr [rbp-1904], rax
+  mov rdi, [rbp-1896]
+  mov rsi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
+  mov qword ptr [rbp-1912], rax
   lea rax, [rip + .Llit_826]
-  mov qword ptr [rbp-2048], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
-  mov qword ptr [rbp-2056], rax
-  mov rdi, [rbp-2040]
+  mov qword ptr [rbp-1920], rax
+  lea rax, [rip + .Llit_797]
+  mov qword ptr [rbp-1928], rax
+  mov rdi, [rbp-1920]
   mov rsi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
-  mov qword ptr [rbp-2064], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
+  mov qword ptr [rbp-1936], rax
   lea rax, [rip + .Llit_827]
-  mov qword ptr [rbp-2072], rax
+  mov qword ptr [rbp-1944], rax
+  lea rax, [rip + .Llit_61]
+  mov qword ptr [rbp-1952], rax
+  mov rdi, [rbp-1944]
+  mov rsi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatBinFn
+  mov qword ptr [rbp-1960], rax
   lea rax, [rip + .Llit_828]
-  mov qword ptr [rbp-2080], rax
+  mov qword ptr [rbp-1968], rax
+  lea rax, [rip + .Llit_414]
+  mov qword ptr [rbp-1976], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
-  mov qword ptr [rbp-2088], rax
-  mov rdi, [rbp-2072]
+  mov qword ptr [rbp-1984], rax
+  mov rdi, [rbp-1968]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
-  mov qword ptr [rbp-2096], rax
+  mov qword ptr [rbp-1992], rax
   lea rax, [rip + .Llit_829]
-  mov qword ptr [rbp-2104], rax
-  lea rax, [rip + .Llit_830]
-  mov qword ptr [rbp-2112], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
-  mov qword ptr [rbp-2120], rax
-  mov rdi, [rbp-2104]
+  mov qword ptr [rbp-2000], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Select_x46_floatNeqCmp]
+  mov qword ptr [rbp-2008], rax
+  mov rdi, [rbp-2000]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
+  mov qword ptr [rbp-2016], rax
+  lea rax, [rip + .Llit_830]
+  mov qword ptr [rbp-2024], rax
+  lea rax, [rip + .Llit_831]
+  mov qword ptr [rbp-2032], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
+  mov qword ptr [rbp-2040], rax
+  mov rdi, [rbp-2024]
+  mov rsi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
+  mov qword ptr [rbp-2048], rax
+  lea rax, [rip + .Llit_832]
+  mov qword ptr [rbp-2056], rax
+  lea rax, [rip + .Llit_833]
+  mov qword ptr [rbp-2064], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
+  mov qword ptr [rbp-2072], rax
+  mov rdi, [rbp-2056]
+  mov rsi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
+  mov qword ptr [rbp-2080], rax
+  lea rax, [rip + .Llit_834]
+  mov qword ptr [rbp-2088], rax
+  lea rax, [rip + .Llit_835]
+  mov qword ptr [rbp-2096], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
+  mov qword ptr [rbp-2104], rax
+  mov rdi, [rbp-2088]
+  mov rsi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
+  mov qword ptr [rbp-2112], rax
+  lea rax, [rip + .Llit_836]
+  mov qword ptr [rbp-2120], rax
+  lea rax, [rip + .Llit_837]
   mov qword ptr [rbp-2128], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatAbsFn]
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Select_x46_floatOrderedCmp
   mov qword ptr [rbp-2136], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatSqrtFn]
+  mov rdi, [rbp-2120]
+  mov rsi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatCmpFn
   mov qword ptr [rbp-2144], rax
-  lea rax, [rip + rt_zero_ctor]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatAbsFn]
   mov qword ptr [rbp-2152], rax
-  call rt_alloc32
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_floatSqrtFn]
   mov qword ptr [rbp-2160], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-2144]
-  mov rdx, [rbp-2160]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-2152]
-  mov rdx, [rbp-2160]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-2168], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-2168], rax
   call rt_alloc32
   mov qword ptr [rbp-2176], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-2136]
+  mov rax, [rbp-2160]
   mov rdx, [rbp-2176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2168]
@@ -234955,7 +237572,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2192], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-2128]
+  mov rax, [rbp-2152]
   mov rdx, [rbp-2192]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2184]
@@ -234966,7 +237583,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2208], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-2096]
+  mov rax, [rbp-2144]
   mov rdx, [rbp-2208]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2200]
@@ -234977,7 +237594,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2224], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-2064]
+  mov rax, [rbp-2112]
   mov rdx, [rbp-2224]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2216]
@@ -234988,7 +237605,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2240], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-2032]
+  mov rax, [rbp-2080]
   mov rdx, [rbp-2240]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2232]
@@ -234999,7 +237616,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2256], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-2000]
+  mov rax, [rbp-2048]
   mov rdx, [rbp-2256]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2248]
@@ -235010,7 +237627,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2272], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1976]
+  mov rax, [rbp-2016]
   mov rdx, [rbp-2272]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2264]
@@ -235021,7 +237638,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2288], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1944]
+  mov rax, [rbp-1992]
   mov rdx, [rbp-2288]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2280]
@@ -235032,7 +237649,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2304], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1920]
+  mov rax, [rbp-1960]
   mov rdx, [rbp-2304]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2296]
@@ -235043,7 +237660,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2320], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1896]
+  mov rax, [rbp-1936]
   mov rdx, [rbp-2320]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2312]
@@ -235054,7 +237671,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2336], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1872]
+  mov rax, [rbp-1912]
   mov rdx, [rbp-2336]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2328]
@@ -235065,7 +237682,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2352], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1848]
+  mov rax, [rbp-1888]
   mov rdx, [rbp-2352]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2344]
@@ -235076,7 +237693,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2368], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1840]
+  mov rax, [rbp-1864]
   mov rdx, [rbp-2368]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2360]
@@ -235087,7 +237704,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2384], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1832]
+  mov rax, [rbp-1856]
   mov rdx, [rbp-2384]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2376]
@@ -235098,7 +237715,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2400], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1824]
+  mov rax, [rbp-1848]
   mov rdx, [rbp-2400]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2392]
@@ -235109,7 +237726,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2416], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1800]
+  mov rax, [rbp-1840]
   mov rdx, [rbp-2416]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2408]
@@ -235120,7 +237737,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2432], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1776]
+  mov rax, [rbp-1816]
   mov rdx, [rbp-2432]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2424]
@@ -235131,7 +237748,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2448], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1768]
+  mov rax, [rbp-1792]
   mov rdx, [rbp-2448]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2440]
@@ -235142,7 +237759,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2464], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1760]
+  mov rax, [rbp-1784]
   mov rdx, [rbp-2464]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2456]
@@ -235153,7 +237770,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2480], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1752]
+  mov rax, [rbp-1776]
   mov rdx, [rbp-2480]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2472]
@@ -235164,7 +237781,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2496], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1744]
+  mov rax, [rbp-1768]
   mov rdx, [rbp-2496]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2488]
@@ -235175,7 +237792,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2512], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1736]
+  mov rax, [rbp-1760]
   mov rdx, [rbp-2512]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2504]
@@ -235186,7 +237803,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2528], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1728]
+  mov rax, [rbp-1752]
   mov rdx, [rbp-2528]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2520]
@@ -235197,7 +237814,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2544], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1720]
+  mov rax, [rbp-1744]
   mov rdx, [rbp-2544]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2536]
@@ -235208,7 +237825,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2560], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1712]
+  mov rax, [rbp-1736]
   mov rdx, [rbp-2560]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2552]
@@ -235219,7 +237836,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2576], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1704]
+  mov rax, [rbp-1728]
   mov rdx, [rbp-2576]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2568]
@@ -235230,7 +237847,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2592], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1696]
+  mov rax, [rbp-1720]
   mov rdx, [rbp-2592]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2584]
@@ -235241,7 +237858,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2608], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1688]
+  mov rax, [rbp-1712]
   mov rdx, [rbp-2608]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2600]
@@ -235252,7 +237869,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2624], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1680]
+  mov rax, [rbp-1704]
   mov rdx, [rbp-2624]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2616]
@@ -235263,7 +237880,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2640], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1672]
+  mov rax, [rbp-1696]
   mov rdx, [rbp-2640]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2632]
@@ -235274,7 +237891,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2656], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1664]
+  mov rax, [rbp-1688]
   mov rdx, [rbp-2656]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2648]
@@ -235285,7 +237902,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2672], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1656]
+  mov rax, [rbp-1680]
   mov rdx, [rbp-2672]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2664]
@@ -235296,7 +237913,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2688], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1648]
+  mov rax, [rbp-1672]
   mov rdx, [rbp-2688]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2680]
@@ -235307,7 +237924,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2704], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1640]
+  mov rax, [rbp-1664]
   mov rdx, [rbp-2704]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2696]
@@ -235318,7 +237935,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2720], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1632]
+  mov rax, [rbp-1656]
   mov rdx, [rbp-2720]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2712]
@@ -235329,7 +237946,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2736], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1624]
+  mov rax, [rbp-1648]
   mov rdx, [rbp-2736]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2728]
@@ -235340,7 +237957,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2752], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1616]
+  mov rax, [rbp-1640]
   mov rdx, [rbp-2752]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2744]
@@ -235351,7 +237968,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2768], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1608]
+  mov rax, [rbp-1632]
   mov rdx, [rbp-2768]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2760]
@@ -235362,7 +237979,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2784], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1600]
+  mov rax, [rbp-1624]
   mov rdx, [rbp-2784]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2776]
@@ -235373,7 +237990,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2800], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1592]
+  mov rax, [rbp-1616]
   mov rdx, [rbp-2800]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2792]
@@ -235384,7 +238001,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2816], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1584]
+  mov rax, [rbp-1608]
   mov rdx, [rbp-2816]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2808]
@@ -235395,7 +238012,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2832], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1576]
+  mov rax, [rbp-1600]
   mov rdx, [rbp-2832]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2824]
@@ -235406,7 +238023,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2848], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1568]
+  mov rax, [rbp-1592]
   mov rdx, [rbp-2848]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2840]
@@ -235417,7 +238034,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2864], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1560]
+  mov rax, [rbp-1584]
   mov rdx, [rbp-2864]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2856]
@@ -235428,7 +238045,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2880], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1552]
+  mov rax, [rbp-1576]
   mov rdx, [rbp-2880]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2872]
@@ -235439,7 +238056,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2896], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1544]
+  mov rax, [rbp-1568]
   mov rdx, [rbp-2896]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2888]
@@ -235450,7 +238067,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2912], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1536]
+  mov rax, [rbp-1560]
   mov rdx, [rbp-2912]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2904]
@@ -235461,7 +238078,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2928], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1528]
+  mov rax, [rbp-1552]
   mov rdx, [rbp-2928]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2920]
@@ -235472,7 +238089,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2944], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1520]
+  mov rax, [rbp-1544]
   mov rdx, [rbp-2944]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2936]
@@ -235483,7 +238100,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2960], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1512]
+  mov rax, [rbp-1536]
   mov rdx, [rbp-2960]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2952]
@@ -235494,7 +238111,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2976], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1504]
+  mov rax, [rbp-1528]
   mov rdx, [rbp-2976]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2968]
@@ -235505,7 +238122,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-2992], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1496]
+  mov rax, [rbp-1520]
   mov rdx, [rbp-2992]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2984]
@@ -235516,7 +238133,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3008], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1488]
+  mov rax, [rbp-1512]
   mov rdx, [rbp-3008]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3000]
@@ -235527,7 +238144,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3024], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1480]
+  mov rax, [rbp-1504]
   mov rdx, [rbp-3024]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3016]
@@ -235538,7 +238155,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3040], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1472]
+  mov rax, [rbp-1496]
   mov rdx, [rbp-3040]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3032]
@@ -235549,7 +238166,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3056], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1464]
+  mov rax, [rbp-1488]
   mov rdx, [rbp-3056]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3048]
@@ -235560,7 +238177,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3072], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1456]
+  mov rax, [rbp-1480]
   mov rdx, [rbp-3072]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3064]
@@ -235571,7 +238188,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3088], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1448]
+  mov rax, [rbp-1472]
   mov rdx, [rbp-3088]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3080]
@@ -235582,7 +238199,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3104], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1440]
+  mov rax, [rbp-1464]
   mov rdx, [rbp-3104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3096]
@@ -235593,7 +238210,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3120], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1432]
+  mov rax, [rbp-1456]
   mov rdx, [rbp-3120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3112]
@@ -235604,7 +238221,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3136], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1424]
+  mov rax, [rbp-1448]
   mov rdx, [rbp-3136]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3128]
@@ -235615,7 +238232,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3152], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1416]
+  mov rax, [rbp-1440]
   mov rdx, [rbp-3152]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3144]
@@ -235626,7 +238243,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3168], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1408]
+  mov rax, [rbp-1432]
   mov rdx, [rbp-3168]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3160]
@@ -235637,7 +238254,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3184], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1400]
+  mov rax, [rbp-1424]
   mov rdx, [rbp-3184]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3176]
@@ -235648,7 +238265,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3200], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1392]
+  mov rax, [rbp-1416]
   mov rdx, [rbp-3200]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3192]
@@ -235659,7 +238276,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3216], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1384]
+  mov rax, [rbp-1408]
   mov rdx, [rbp-3216]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3208]
@@ -235670,7 +238287,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3232], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1376]
+  mov rax, [rbp-1400]
   mov rdx, [rbp-3232]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3224]
@@ -235681,7 +238298,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3248], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1368]
+  mov rax, [rbp-1392]
   mov rdx, [rbp-3248]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3240]
@@ -235692,7 +238309,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3264], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1360]
+  mov rax, [rbp-1384]
   mov rdx, [rbp-3264]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3256]
@@ -235703,7 +238320,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3280], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1352]
+  mov rax, [rbp-1376]
   mov rdx, [rbp-3280]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3272]
@@ -235714,7 +238331,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3296], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1344]
+  mov rax, [rbp-1368]
   mov rdx, [rbp-3296]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3288]
@@ -235725,7 +238342,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3312], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1336]
+  mov rax, [rbp-1360]
   mov rdx, [rbp-3312]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3304]
@@ -235736,7 +238353,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3328], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1328]
+  mov rax, [rbp-1352]
   mov rdx, [rbp-3328]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3320]
@@ -235747,7 +238364,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3344], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1320]
+  mov rax, [rbp-1344]
   mov rdx, [rbp-3344]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3336]
@@ -235758,7 +238375,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3360], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1312]
+  mov rax, [rbp-1336]
   mov rdx, [rbp-3360]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3352]
@@ -235769,7 +238386,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3376], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1304]
+  mov rax, [rbp-1328]
   mov rdx, [rbp-3376]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3368]
@@ -235780,7 +238397,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3392], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1296]
+  mov rax, [rbp-1320]
   mov rdx, [rbp-3392]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3384]
@@ -235791,7 +238408,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3408], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1288]
+  mov rax, [rbp-1312]
   mov rdx, [rbp-3408]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3400]
@@ -235802,7 +238419,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3424], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1280]
+  mov rax, [rbp-1304]
   mov rdx, [rbp-3424]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3416]
@@ -235813,7 +238430,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3440], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1272]
+  mov rax, [rbp-1296]
   mov rdx, [rbp-3440]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3432]
@@ -235824,7 +238441,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3456], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1264]
+  mov rax, [rbp-1288]
   mov rdx, [rbp-3456]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3448]
@@ -235835,7 +238452,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3472], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1256]
+  mov rax, [rbp-1280]
   mov rdx, [rbp-3472]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3464]
@@ -235846,7 +238463,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3488], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1248]
+  mov rax, [rbp-1272]
   mov rdx, [rbp-3488]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3480]
@@ -235857,7 +238474,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3504], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1240]
+  mov rax, [rbp-1264]
   mov rdx, [rbp-3504]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3496]
@@ -235868,7 +238485,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3520], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1232]
+  mov rax, [rbp-1256]
   mov rdx, [rbp-3520]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3512]
@@ -235879,7 +238496,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3536], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1224]
+  mov rax, [rbp-1248]
   mov rdx, [rbp-3536]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3528]
@@ -235890,7 +238507,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3552], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1216]
+  mov rax, [rbp-1240]
   mov rdx, [rbp-3552]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3544]
@@ -235901,7 +238518,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3568], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1208]
+  mov rax, [rbp-1232]
   mov rdx, [rbp-3568]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3560]
@@ -235912,7 +238529,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3584], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1200]
+  mov rax, [rbp-1224]
   mov rdx, [rbp-3584]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3576]
@@ -235923,7 +238540,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3600], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1192]
+  mov rax, [rbp-1216]
   mov rdx, [rbp-3600]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3592]
@@ -235934,7 +238551,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3616], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1184]
+  mov rax, [rbp-1208]
   mov rdx, [rbp-3616]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3608]
@@ -235945,7 +238562,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3632], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1176]
+  mov rax, [rbp-1200]
   mov rdx, [rbp-3632]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3624]
@@ -235956,7 +238573,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3648], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1168]
+  mov rax, [rbp-1192]
   mov rdx, [rbp-3648]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3640]
@@ -235967,7 +238584,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3664], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1160]
+  mov rax, [rbp-1184]
   mov rdx, [rbp-3664]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3656]
@@ -235978,7 +238595,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3680], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1152]
+  mov rax, [rbp-1176]
   mov rdx, [rbp-3680]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3672]
@@ -235989,7 +238606,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3696], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1144]
+  mov rax, [rbp-1168]
   mov rdx, [rbp-3696]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3688]
@@ -236000,7 +238617,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3712], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1136]
+  mov rax, [rbp-1160]
   mov rdx, [rbp-3712]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3704]
@@ -236011,7 +238628,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3728], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1128]
+  mov rax, [rbp-1152]
   mov rdx, [rbp-3728]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3720]
@@ -236022,7 +238639,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3744], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1120]
+  mov rax, [rbp-1144]
   mov rdx, [rbp-3744]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3736]
@@ -236033,7 +238650,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3760], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1112]
+  mov rax, [rbp-1136]
   mov rdx, [rbp-3760]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3752]
@@ -236044,7 +238661,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3776], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1104]
+  mov rax, [rbp-1128]
   mov rdx, [rbp-3776]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3768]
@@ -236055,7 +238672,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3792], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1096]
+  mov rax, [rbp-1120]
   mov rdx, [rbp-3792]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3784]
@@ -236066,7 +238683,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3808], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1088]
+  mov rax, [rbp-1112]
   mov rdx, [rbp-3808]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3800]
@@ -236077,7 +238694,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3824], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1080]
+  mov rax, [rbp-1104]
   mov rdx, [rbp-3824]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3816]
@@ -236088,7 +238705,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3840], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1072]
+  mov rax, [rbp-1096]
   mov rdx, [rbp-3840]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3832]
@@ -236099,7 +238716,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3856], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1064]
+  mov rax, [rbp-1088]
   mov rdx, [rbp-3856]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3848]
@@ -236110,7 +238727,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3872], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1056]
+  mov rax, [rbp-1080]
   mov rdx, [rbp-3872]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3864]
@@ -236121,7 +238738,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3888], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1048]
+  mov rax, [rbp-1072]
   mov rdx, [rbp-3888]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3880]
@@ -236132,7 +238749,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3904], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1040]
+  mov rax, [rbp-1064]
   mov rdx, [rbp-3904]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3896]
@@ -236143,7 +238760,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3920], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1032]
+  mov rax, [rbp-1056]
   mov rdx, [rbp-3920]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3912]
@@ -236154,7 +238771,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3936], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1024]
+  mov rax, [rbp-1048]
   mov rdx, [rbp-3936]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3928]
@@ -236165,7 +238782,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3952], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1016]
+  mov rax, [rbp-1040]
   mov rdx, [rbp-3952]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3944]
@@ -236176,7 +238793,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3968], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1008]
+  mov rax, [rbp-1032]
   mov rdx, [rbp-3968]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3960]
@@ -236187,7 +238804,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-3984], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-1000]
+  mov rax, [rbp-1024]
   mov rdx, [rbp-3984]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3976]
@@ -236198,7 +238815,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4000], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-992]
+  mov rax, [rbp-1016]
   mov rdx, [rbp-4000]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3992]
@@ -236209,7 +238826,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4016], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-984]
+  mov rax, [rbp-1008]
   mov rdx, [rbp-4016]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4008]
@@ -236220,7 +238837,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4032], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-976]
+  mov rax, [rbp-1000]
   mov rdx, [rbp-4032]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4024]
@@ -236231,7 +238848,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4048], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-968]
+  mov rax, [rbp-992]
   mov rdx, [rbp-4048]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4040]
@@ -236242,7 +238859,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4064], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-960]
+  mov rax, [rbp-984]
   mov rdx, [rbp-4064]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4056]
@@ -236253,7 +238870,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4080], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-952]
+  mov rax, [rbp-976]
   mov rdx, [rbp-4080]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4072]
@@ -236264,7 +238881,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4096], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-944]
+  mov rax, [rbp-968]
   mov rdx, [rbp-4096]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4088]
@@ -236275,7 +238892,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4112], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-936]
+  mov rax, [rbp-960]
   mov rdx, [rbp-4112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4104]
@@ -236286,7 +238903,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4128], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-928]
+  mov rax, [rbp-952]
   mov rdx, [rbp-4128]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4120]
@@ -236297,7 +238914,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4144], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-920]
+  mov rax, [rbp-944]
   mov rdx, [rbp-4144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4136]
@@ -236308,7 +238925,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4160], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-912]
+  mov rax, [rbp-936]
   mov rdx, [rbp-4160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4152]
@@ -236319,7 +238936,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4176], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-904]
+  mov rax, [rbp-928]
   mov rdx, [rbp-4176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4168]
@@ -236330,7 +238947,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4192], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-896]
+  mov rax, [rbp-920]
   mov rdx, [rbp-4192]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4184]
@@ -236341,7 +238958,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4208], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-888]
+  mov rax, [rbp-912]
   mov rdx, [rbp-4208]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4200]
@@ -236352,7 +238969,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4224], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-880]
+  mov rax, [rbp-904]
   mov rdx, [rbp-4224]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4216]
@@ -236363,7 +238980,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4240], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-872]
+  mov rax, [rbp-896]
   mov rdx, [rbp-4240]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4232]
@@ -236374,7 +238991,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4256], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-864]
+  mov rax, [rbp-888]
   mov rdx, [rbp-4256]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4248]
@@ -236385,7 +239002,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4272], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-856]
+  mov rax, [rbp-880]
   mov rdx, [rbp-4272]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4264]
@@ -236396,7 +239013,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4288], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-848]
+  mov rax, [rbp-872]
   mov rdx, [rbp-4288]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4280]
@@ -236407,7 +239024,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4304], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-840]
+  mov rax, [rbp-864]
   mov rdx, [rbp-4304]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4296]
@@ -236418,7 +239035,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4320], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-832]
+  mov rax, [rbp-856]
   mov rdx, [rbp-4320]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4312]
@@ -236429,7 +239046,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4336], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-824]
+  mov rax, [rbp-848]
   mov rdx, [rbp-4336]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4328]
@@ -236440,7 +239057,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4352], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-816]
+  mov rax, [rbp-840]
   mov rdx, [rbp-4352]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4344]
@@ -236451,7 +239068,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4368], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-808]
+  mov rax, [rbp-832]
   mov rdx, [rbp-4368]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4360]
@@ -236462,7 +239079,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4384], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-800]
+  mov rax, [rbp-824]
   mov rdx, [rbp-4384]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4376]
@@ -236473,7 +239090,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4400], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-792]
+  mov rax, [rbp-816]
   mov rdx, [rbp-4400]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4392]
@@ -236484,7 +239101,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4416], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-784]
+  mov rax, [rbp-808]
   mov rdx, [rbp-4416]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4408]
@@ -236495,7 +239112,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4432], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-776]
+  mov rax, [rbp-800]
   mov rdx, [rbp-4432]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4424]
@@ -236506,7 +239123,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4448], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-768]
+  mov rax, [rbp-792]
   mov rdx, [rbp-4448]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4440]
@@ -236517,7 +239134,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4464], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-760]
+  mov rax, [rbp-784]
   mov rdx, [rbp-4464]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4456]
@@ -236528,7 +239145,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4480], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-752]
+  mov rax, [rbp-776]
   mov rdx, [rbp-4480]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4472]
@@ -236539,7 +239156,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4496], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-744]
+  mov rax, [rbp-768]
   mov rdx, [rbp-4496]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4488]
@@ -236550,7 +239167,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4512], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-736]
+  mov rax, [rbp-760]
   mov rdx, [rbp-4512]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4504]
@@ -236561,7 +239178,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4528], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-728]
+  mov rax, [rbp-752]
   mov rdx, [rbp-4528]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4520]
@@ -236572,7 +239189,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4544], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-720]
+  mov rax, [rbp-744]
   mov rdx, [rbp-4544]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4536]
@@ -236583,7 +239200,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4560], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-712]
+  mov rax, [rbp-736]
   mov rdx, [rbp-4560]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4552]
@@ -236594,7 +239211,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4576], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-704]
+  mov rax, [rbp-728]
   mov rdx, [rbp-4576]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4568]
@@ -236605,7 +239222,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4592], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-696]
+  mov rax, [rbp-720]
   mov rdx, [rbp-4592]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4584]
@@ -236616,7 +239233,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4608], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-688]
+  mov rax, [rbp-712]
   mov rdx, [rbp-4608]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4600]
@@ -236627,7 +239244,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4624], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-664]
+  mov rax, [rbp-704]
   mov rdx, [rbp-4624]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4616]
@@ -236638,7 +239255,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4640], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-640]
+  mov rax, [rbp-696]
   mov rdx, [rbp-4640]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4632]
@@ -236649,7 +239266,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4656], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-616]
+  mov rax, [rbp-688]
   mov rdx, [rbp-4656]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4648]
@@ -236660,7 +239277,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4672], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-592]
+  mov rax, [rbp-664]
   mov rdx, [rbp-4672]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4664]
@@ -236671,7 +239288,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4688], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-584]
+  mov rax, [rbp-640]
   mov rdx, [rbp-4688]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4680]
@@ -236682,7 +239299,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4704], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-576]
+  mov rax, [rbp-616]
   mov rdx, [rbp-4704]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4696]
@@ -236693,7 +239310,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4720], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-568]
+  mov rax, [rbp-592]
   mov rdx, [rbp-4720]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4712]
@@ -236704,7 +239321,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4736], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-560]
+  mov rax, [rbp-584]
   mov rdx, [rbp-4736]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4728]
@@ -236715,7 +239332,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4752], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-552]
+  mov rax, [rbp-576]
   mov rdx, [rbp-4752]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4744]
@@ -236726,7 +239343,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4768], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-544]
+  mov rax, [rbp-568]
   mov rdx, [rbp-4768]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4760]
@@ -236737,7 +239354,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4784], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-536]
+  mov rax, [rbp-560]
   mov rdx, [rbp-4784]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4776]
@@ -236748,7 +239365,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4800], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-528]
+  mov rax, [rbp-552]
   mov rdx, [rbp-4800]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4792]
@@ -236759,7 +239376,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4816], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-520]
+  mov rax, [rbp-544]
   mov rdx, [rbp-4816]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4808]
@@ -236770,7 +239387,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4832], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-512]
+  mov rax, [rbp-536]
   mov rdx, [rbp-4832]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4824]
@@ -236781,7 +239398,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4848], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-504]
+  mov rax, [rbp-528]
   mov rdx, [rbp-4848]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4840]
@@ -236792,7 +239409,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4864], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-496]
+  mov rax, [rbp-520]
   mov rdx, [rbp-4864]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4856]
@@ -236803,7 +239420,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4880], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-480]
+  mov rax, [rbp-512]
   mov rdx, [rbp-4880]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4872]
@@ -236814,7 +239431,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4896], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-464]
+  mov rax, [rbp-504]
   mov rdx, [rbp-4896]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4888]
@@ -236825,7 +239442,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4912], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-448]
+  mov rax, [rbp-496]
   mov rdx, [rbp-4912]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4904]
@@ -236836,7 +239453,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4928], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-432]
+  mov rax, [rbp-480]
   mov rdx, [rbp-4928]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4920]
@@ -236847,7 +239464,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4944], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-416]
+  mov rax, [rbp-464]
   mov rdx, [rbp-4944]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4936]
@@ -236858,7 +239475,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4960], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-400]
+  mov rax, [rbp-448]
   mov rdx, [rbp-4960]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4952]
@@ -236869,7 +239486,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4976], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-384]
+  mov rax, [rbp-432]
   mov rdx, [rbp-4976]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4968]
@@ -236880,7 +239497,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-4992], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-376]
+  mov rax, [rbp-416]
   mov rdx, [rbp-4992]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-4984]
@@ -236891,7 +239508,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5008], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-368]
+  mov rax, [rbp-400]
   mov rdx, [rbp-5008]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5000]
@@ -236902,7 +239519,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5024], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-360]
+  mov rax, [rbp-384]
   mov rdx, [rbp-5024]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5016]
@@ -236913,7 +239530,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5040], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-352]
+  mov rax, [rbp-376]
   mov rdx, [rbp-5040]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5032]
@@ -236924,7 +239541,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5056], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-344]
+  mov rax, [rbp-368]
   mov rdx, [rbp-5056]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5048]
@@ -236935,7 +239552,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5072], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-336]
+  mov rax, [rbp-360]
   mov rdx, [rbp-5072]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5064]
@@ -236946,7 +239563,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5088], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-328]
+  mov rax, [rbp-352]
   mov rdx, [rbp-5088]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5080]
@@ -236957,7 +239574,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5104], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-304]
+  mov rax, [rbp-344]
   mov rdx, [rbp-5104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5096]
@@ -236968,7 +239585,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5120], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-280]
+  mov rax, [rbp-336]
   mov rdx, [rbp-5120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5112]
@@ -236979,7 +239596,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5136], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-256]
+  mov rax, [rbp-328]
   mov rdx, [rbp-5136]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5128]
@@ -236990,7 +239607,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5152], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-232]
+  mov rax, [rbp-304]
   mov rdx, [rbp-5152]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5144]
@@ -237001,7 +239618,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5168], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-208]
+  mov rax, [rbp-280]
   mov rdx, [rbp-5168]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5160]
@@ -237012,7 +239629,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5184], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-184]
+  mov rax, [rbp-256]
   mov rdx, [rbp-5184]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5176]
@@ -237023,7 +239640,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5200], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-176]
+  mov rax, [rbp-232]
   mov rdx, [rbp-5200]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5192]
@@ -237034,7 +239651,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5216], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-168]
+  mov rax, [rbp-208]
   mov rdx, [rbp-5216]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5208]
@@ -237045,7 +239662,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5232], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-160]
+  mov rax, [rbp-184]
   mov rdx, [rbp-5232]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5224]
@@ -237056,7 +239673,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5248], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-136]
+  mov rax, [rbp-176]
   mov rdx, [rbp-5248]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5240]
@@ -237067,7 +239684,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5264], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-112]
+  mov rax, [rbp-168]
   mov rdx, [rbp-5264]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5256]
@@ -237078,7 +239695,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5280], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-88]
+  mov rax, [rbp-160]
   mov rdx, [rbp-5280]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5272]
@@ -237089,7 +239706,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5296], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-80]
+  mov rax, [rbp-136]
   mov rdx, [rbp-5296]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5288]
@@ -237100,7 +239717,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5312], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-56]
+  mov rax, [rbp-112]
   mov rdx, [rbp-5312]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5304]
@@ -237111,169 +239728,169 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5328], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-32]
+  mov rax, [rbp-88]
   mov rdx, [rbp-5328]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5320]
   mov rdx, [rbp-5328]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-5336], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapLockFn]
+  call rt_alloc32
   mov qword ptr [rbp-5344], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapUnlockFn]
-  mov qword ptr [rbp-5352], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childLockFn]
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-80]
+  mov rdx, [rbp-5344]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-5336]
+  mov rdx, [rbp-5344]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-5352], rdx
+  call rt_alloc32
   mov qword ptr [rbp-5360], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childUnlockFn]
-  mov qword ptr [rbp-5368], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbFn]
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-56]
+  mov rdx, [rbp-5360]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-5352]
+  mov rdx, [rbp-5360]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-5368], rdx
+  call rt_alloc32
   mov qword ptr [rbp-5376], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbScratchFn]
-  mov qword ptr [rbp-5384], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn]
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-32]
+  mov rdx, [rbp-5376]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-5368]
+  mov rdx, [rbp-5376]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-5384], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapLockFn]
   mov qword ptr [rbp-5392], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_heapUnlockFn]
   mov qword ptr [rbp-5400], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childLockFn]
   mov qword ptr [rbp-5408], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childUnlockFn]
   mov qword ptr [rbp-5416], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginIfThreadedFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbFn]
   mov qword ptr [rbp-5424], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndIfThreadedFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initTcbScratchFn]
   mov qword ptr [rbp-5432], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initThreadsFn]
   mov qword ptr [rbp-5440], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_safepointFn]
   mov qword ptr [rbp-5448], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginFn]
   mov qword ptr [rbp-5456], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndFn]
   mov qword ptr [rbp-5464], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockBeginIfThreadedFn]
   mov qword ptr [rbp-5472], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_blockEndIfThreadedFn]
   mov qword ptr [rbp-5480], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadRegisterFn]
   mov qword ptr [rbp-5488], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadYieldFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPushFn]
   mov qword ptr [rbp-5496], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadIdFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_deadStackPopFn]
   mov qword ptr [rbp-5504], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadWaitDeadFn]
   mov qword ptr [rbp-5512], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadSpawnFn]
   mov qword ptr [rbp-5520], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadJoinFn]
   mov qword ptr [rbp-5528], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexTryLockFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadDetachFn]
   mov qword ptr [rbp-5536], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexUnlockFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadYieldFn]
   mov qword ptr [rbp-5544], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadIdFn]
   mov qword ptr [rbp-5552], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_threadParallelismFn]
   mov qword ptr [rbp-5560], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarSignalFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexNewFn]
   mov qword ptr [rbp-5568], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarBroadcastFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexLockFn]
   mov qword ptr [rbp-5576], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexTryLockFn]
   mov qword ptr [rbp-5584], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicLoadFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_mutexUnlockFn]
   mov qword ptr [rbp-5592], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicStoreFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarNewFn]
   mov qword ptr [rbp-5600], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicFetchAddFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarWaitFn]
   mov qword ptr [rbp-5608], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicExchangeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarSignalFn]
   mov qword ptr [rbp-5616], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicCasFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_condvarBroadcastFn]
   mov qword ptr [rbp-5624], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicNewFn]
   mov qword ptr [rbp-5632], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberFreeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicLoadFn]
   mov qword ptr [rbp-5640], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSwitchFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicStoreFn]
   mov qword ptr [rbp-5648], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSwitchTailFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicFetchAddFn]
   mov qword ptr [rbp-5656], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_restoreHandlerLoopFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicExchangeFn]
   mov qword ptr [rbp-5664], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_switchToHandlerFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_atomicCasFn]
   mov qword ptr [rbp-5672], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberNewFn]
   mov qword ptr [rbp-5680], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberFreeFn]
   mov qword ptr [rbp-5688], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSwitchFn]
   mov qword ptr [rbp-5696], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSwitchTailFn]
   mov qword ptr [rbp-5704], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_restoreHandlerLoopFn]
   mov qword ptr [rbp-5712], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleAFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_switchToHandlerFn]
   mov qword ptr [rbp-5720], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelfFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberEntryFn]
   mov qword ptr [rbp-5728], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberPerformFn]
   mov qword ptr [rbp-5736], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dChildEntryFn]
   mov qword ptr [rbp-5744], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleImplFn]
   mov qword ptr [rbp-5752], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestRetFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleFn]
   mov qword ptr [rbp-5760], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestOphFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dHandleAFn]
   mov qword ptr [rbp-5768], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelfFn]
   mov qword ptr [rbp-5776], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_opDoubleFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dPerformFn]
   mov qword ptr [rbp-5784], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_opAdd100Fn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeFn]
   mov qword ptr [rbp-5792], rax
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dResumeNtFn]
   mov qword ptr [rbp-5800], rax
-  lea rax, [rip + rt_zero_ctor]
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestRetFn]
   mov qword ptr [rbp-5808], rax
-  call rt_alloc32
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestOphFn]
   mov qword ptr [rbp-5816], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-5800]
-  mov rdx, [rbp-5816]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-5808]
-  mov rdx, [rbp-5816]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-5824], rdx
-  call rt_alloc32
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn]
+  mov qword ptr [rbp-5824], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_opDoubleFn]
   mov qword ptr [rbp-5832], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-5792]
-  mov rdx, [rbp-5832]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-5824]
-  mov rdx, [rbp-5832]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-5840], rdx
-  call rt_alloc32
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_opAdd100Fn]
+  mov qword ptr [rbp-5840], rax
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberSelftestFn]
   mov qword ptr [rbp-5848], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-5784]
-  mov rdx, [rbp-5848]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-5840]
-  mov rdx, [rbp-5848]
-  mov qword ptr [rdx+16], rax
-  mov qword ptr [rbp-5856], rdx
+  lea rax, [rip + rt_zero_ctor]
+  mov qword ptr [rbp-5856], rax
   call rt_alloc32
   mov qword ptr [rbp-5864], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5776]
+  mov rax, [rbp-5848]
   mov rdx, [rbp-5864]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5856]
@@ -237284,7 +239901,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5880], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5768]
+  mov rax, [rbp-5840]
   mov rdx, [rbp-5880]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5872]
@@ -237295,7 +239912,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5896], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5760]
+  mov rax, [rbp-5832]
   mov rdx, [rbp-5896]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5888]
@@ -237306,7 +239923,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5912], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5752]
+  mov rax, [rbp-5824]
   mov rdx, [rbp-5912]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5904]
@@ -237317,7 +239934,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5928], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5744]
+  mov rax, [rbp-5816]
   mov rdx, [rbp-5928]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5920]
@@ -237328,7 +239945,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5944], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5736]
+  mov rax, [rbp-5808]
   mov rdx, [rbp-5944]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5936]
@@ -237339,7 +239956,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5960], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5728]
+  mov rax, [rbp-5800]
   mov rdx, [rbp-5960]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5952]
@@ -237350,7 +239967,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5976], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5720]
+  mov rax, [rbp-5792]
   mov rdx, [rbp-5976]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5968]
@@ -237361,7 +239978,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-5992], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5712]
+  mov rax, [rbp-5784]
   mov rdx, [rbp-5992]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-5984]
@@ -237372,7 +239989,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6008], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5704]
+  mov rax, [rbp-5776]
   mov rdx, [rbp-6008]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6000]
@@ -237383,7 +240000,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6024], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5696]
+  mov rax, [rbp-5768]
   mov rdx, [rbp-6024]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6016]
@@ -237394,7 +240011,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6040], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5688]
+  mov rax, [rbp-5760]
   mov rdx, [rbp-6040]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6032]
@@ -237405,7 +240022,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6056], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5680]
+  mov rax, [rbp-5752]
   mov rdx, [rbp-6056]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6048]
@@ -237416,7 +240033,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6072], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5672]
+  mov rax, [rbp-5744]
   mov rdx, [rbp-6072]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6064]
@@ -237427,7 +240044,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6088], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5664]
+  mov rax, [rbp-5736]
   mov rdx, [rbp-6088]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6080]
@@ -237438,7 +240055,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6104], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5656]
+  mov rax, [rbp-5728]
   mov rdx, [rbp-6104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6096]
@@ -237449,7 +240066,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6120], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5648]
+  mov rax, [rbp-5720]
   mov rdx, [rbp-6120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6112]
@@ -237460,7 +240077,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6136], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5640]
+  mov rax, [rbp-5712]
   mov rdx, [rbp-6136]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6128]
@@ -237471,7 +240088,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6152], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5632]
+  mov rax, [rbp-5704]
   mov rdx, [rbp-6152]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6144]
@@ -237482,7 +240099,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6168], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5624]
+  mov rax, [rbp-5696]
   mov rdx, [rbp-6168]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6160]
@@ -237493,7 +240110,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6184], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5616]
+  mov rax, [rbp-5688]
   mov rdx, [rbp-6184]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6176]
@@ -237504,7 +240121,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6200], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5608]
+  mov rax, [rbp-5680]
   mov rdx, [rbp-6200]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6192]
@@ -237515,7 +240132,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6216], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5600]
+  mov rax, [rbp-5672]
   mov rdx, [rbp-6216]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6208]
@@ -237526,7 +240143,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6232], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5592]
+  mov rax, [rbp-5664]
   mov rdx, [rbp-6232]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6224]
@@ -237537,7 +240154,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6248], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5584]
+  mov rax, [rbp-5656]
   mov rdx, [rbp-6248]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6240]
@@ -237548,7 +240165,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6264], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5576]
+  mov rax, [rbp-5648]
   mov rdx, [rbp-6264]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6256]
@@ -237559,7 +240176,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6280], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5568]
+  mov rax, [rbp-5640]
   mov rdx, [rbp-6280]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6272]
@@ -237570,7 +240187,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6296], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5560]
+  mov rax, [rbp-5632]
   mov rdx, [rbp-6296]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6288]
@@ -237581,7 +240198,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6312], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5552]
+  mov rax, [rbp-5624]
   mov rdx, [rbp-6312]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6304]
@@ -237592,7 +240209,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6328], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5544]
+  mov rax, [rbp-5616]
   mov rdx, [rbp-6328]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6320]
@@ -237603,7 +240220,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6344], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5536]
+  mov rax, [rbp-5608]
   mov rdx, [rbp-6344]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6336]
@@ -237614,7 +240231,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6360], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5528]
+  mov rax, [rbp-5600]
   mov rdx, [rbp-6360]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6352]
@@ -237625,7 +240242,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6376], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5520]
+  mov rax, [rbp-5592]
   mov rdx, [rbp-6376]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6368]
@@ -237636,7 +240253,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6392], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5512]
+  mov rax, [rbp-5584]
   mov rdx, [rbp-6392]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6384]
@@ -237647,7 +240264,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6408], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5504]
+  mov rax, [rbp-5576]
   mov rdx, [rbp-6408]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6400]
@@ -237658,7 +240275,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6424], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5496]
+  mov rax, [rbp-5568]
   mov rdx, [rbp-6424]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6416]
@@ -237669,7 +240286,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6440], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5488]
+  mov rax, [rbp-5560]
   mov rdx, [rbp-6440]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6432]
@@ -237680,7 +240297,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6456], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5480]
+  mov rax, [rbp-5552]
   mov rdx, [rbp-6456]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6448]
@@ -237691,7 +240308,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6472], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5472]
+  mov rax, [rbp-5544]
   mov rdx, [rbp-6472]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6464]
@@ -237702,7 +240319,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6488], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5464]
+  mov rax, [rbp-5536]
   mov rdx, [rbp-6488]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6480]
@@ -237713,7 +240330,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6504], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5456]
+  mov rax, [rbp-5528]
   mov rdx, [rbp-6504]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6496]
@@ -237724,7 +240341,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6520], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5448]
+  mov rax, [rbp-5520]
   mov rdx, [rbp-6520]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6512]
@@ -237735,7 +240352,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6536], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5440]
+  mov rax, [rbp-5512]
   mov rdx, [rbp-6536]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6528]
@@ -237746,7 +240363,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6552], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5432]
+  mov rax, [rbp-5504]
   mov rdx, [rbp-6552]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6544]
@@ -237757,7 +240374,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6568], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5424]
+  mov rax, [rbp-5496]
   mov rdx, [rbp-6568]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6560]
@@ -237768,7 +240385,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6584], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5416]
+  mov rax, [rbp-5488]
   mov rdx, [rbp-6584]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6576]
@@ -237779,7 +240396,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6600], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5408]
+  mov rax, [rbp-5480]
   mov rdx, [rbp-6600]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6592]
@@ -237790,7 +240407,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6616], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5400]
+  mov rax, [rbp-5472]
   mov rdx, [rbp-6616]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6608]
@@ -237801,7 +240418,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6632], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5392]
+  mov rax, [rbp-5464]
   mov rdx, [rbp-6632]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6624]
@@ -237812,7 +240429,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6648], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5384]
+  mov rax, [rbp-5456]
   mov rdx, [rbp-6648]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6640]
@@ -237823,7 +240440,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6664], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5376]
+  mov rax, [rbp-5448]
   mov rdx, [rbp-6664]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6656]
@@ -237834,7 +240451,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6680], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5368]
+  mov rax, [rbp-5440]
   mov rdx, [rbp-6680]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6672]
@@ -237845,7 +240462,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6696], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5360]
+  mov rax, [rbp-5432]
   mov rdx, [rbp-6696]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6688]
@@ -237856,7 +240473,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6712], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5352]
+  mov rax, [rbp-5424]
   mov rdx, [rbp-6712]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6704]
@@ -237867,20 +240484,53 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtFuncs:
   mov qword ptr [rbp-6728], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-5344]
+  mov rax, [rbp-5416]
   mov rdx, [rbp-6728]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-6720]
   mov rdx, [rbp-6728]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-6736], rdx
-  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_nativeGcFuncs]
+  call rt_alloc32
   mov qword ptr [rbp-6744], rax
-  mov rdi, [rbp-6736]
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-5408]
+  mov rdx, [rbp-6744]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-6736]
+  mov rdx, [rbp-6744]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-6752], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-6760], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-5400]
+  mov rdx, [rbp-6760]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-6752]
+  mov rdx, [rbp-6760]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-6768], rdx
+  call rt_alloc32
+  mov qword ptr [rbp-6776], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-5392]
+  mov rdx, [rbp-6776]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-6768]
+  mov rdx, [rbp-6776]
+  mov qword ptr [rdx+16], rax
+  mov qword ptr [rbp-6784], rdx
+  mov rax, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_nativeGcFuncs]
+  mov qword ptr [rbp-6792], rax
+  mov rdi, [rbp-6784]
   mov rsi, rax
   call vuna_Base_x46_Data_x46_List_x46_append
-  mov qword ptr [rbp-6752], rax
-  mov rdi, [rbp-5336]
+  mov qword ptr [rbp-6800], rax
+  mov rdi, [rbp-5384]
   mov rsi, rax
   mov rsp, rbp
   pop rbp
@@ -237891,7 +240541,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   push r12
   push rbp
   mov rbp, rsp
-  sub rsp, 4528
+  sub rsp, 4624
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L39:
@@ -237907,7 +240557,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov r12, [rdx]
   cmp r12, 15
   jne .L42
-  lea rax, [rip + .Llit_775]
+  lea rax, [rip + .Llit_782]
   mov qword ptr [rbp-64], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -237926,7 +240576,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp r12, 14
   jne .L44
   .L42x:
-  lea rax, [rip + .Llit_774]
+  lea rax, [rip + .Llit_781]
   mov qword ptr [rbp-88], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -237945,7 +240595,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp r12, 13
   jne .L46
   .L44x:
-  lea rax, [rip + .Llit_785]
+  lea rax, [rip + .Llit_792]
   mov qword ptr [rbp-112], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -237964,7 +240614,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp r12, 12
   jne .L48
   .L46x:
-  lea rax, [rip + .Llit_784]
+  lea rax, [rip + .Llit_791]
   mov qword ptr [rbp-136], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -237983,7 +240633,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp r12, 11
   jne .L50
   .L48x:
-  lea rax, [rip + .Llit_752]
+  lea rax, [rip + .Llit_759]
   mov qword ptr [rbp-160], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238002,7 +240652,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp r12, 10
   jne .L52
   .L50x:
-  lea rax, [rip + .Llit_776]
+  lea rax, [rip + .Llit_783]
   mov qword ptr [rbp-184], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238160,7 +240810,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 189
   jne .L90
   .L88x:
-  lea rax, [rip + .Llit_831]
+  lea rax, [rip + .Llit_838]
   mov qword ptr [rbp-256], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238179,7 +240829,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 188
   jne .L92
   .L90x:
-  lea rax, [rip + .Llit_832]
+  lea rax, [rip + .Llit_839]
   mov qword ptr [rbp-280], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238198,7 +240848,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 187
   jne .L94
   .L92x:
-  lea rax, [rip + .Llit_832]
+  lea rax, [rip + .Llit_839]
   mov qword ptr [rbp-304], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238217,7 +240867,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 186
   jne .L96
   .L94x:
-  lea rax, [rip + .Llit_833]
+  lea rax, [rip + .Llit_840]
   mov qword ptr [rbp-328], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238236,7 +240886,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 185
   jne .L98
   .L96x:
-  lea rax, [rip + .Llit_833]
+  lea rax, [rip + .Llit_840]
   mov qword ptr [rbp-352], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238255,7 +240905,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 184
   jne .L100
   .L98x:
-  lea rax, [rip + .Llit_834]
+  lea rax, [rip + .Llit_841]
   mov qword ptr [rbp-376], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238274,7 +240924,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 183
   jne .L102
   .L100x:
-  lea rax, [rip + .Llit_832]
+  lea rax, [rip + .Llit_839]
   mov qword ptr [rbp-400], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238293,7 +240943,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 182
   jne .L104
   .L102x:
-  lea rax, [rip + .Llit_835]
+  lea rax, [rip + .Llit_842]
   mov qword ptr [rbp-424], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238350,7 +241000,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 179
   jne .L110
   .L108x:
-  lea rax, [rip + .Llit_836]
+  lea rax, [rip + .Llit_843]
   mov qword ptr [rbp-496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238369,7 +241019,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 178
   jne .L112
   .L110x:
-  lea rax, [rip + .Llit_836]
+  lea rax, [rip + .Llit_843]
   mov qword ptr [rbp-520], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238388,7 +241038,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 177
   jne .L114
   .L112x:
-  lea rax, [rip + .Llit_837]
+  lea rax, [rip + .Llit_844]
   mov qword ptr [rbp-544], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238407,7 +241057,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 176
   jne .L116
   .L114x:
-  lea rax, [rip + .Llit_838]
+  lea rax, [rip + .Llit_845]
   mov qword ptr [rbp-568], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238426,7 +241076,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 175
   jne .L118
   .L116x:
-  lea rax, [rip + .Llit_839]
+  lea rax, [rip + .Llit_846]
   mov qword ptr [rbp-592], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238445,7 +241095,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 174
   jne .L120
   .L118x:
-  lea rax, [rip + .Llit_840]
+  lea rax, [rip + .Llit_847]
   mov qword ptr [rbp-616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238464,7 +241114,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 173
   jne .L122
   .L120x:
-  lea rax, [rip + .Llit_686]
+  lea rax, [rip + .Llit_693]
   mov qword ptr [rbp-640], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238483,7 +241133,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 172
   jne .L124
   .L122x:
-  lea rax, [rip + .Llit_685]
+  lea rax, [rip + .Llit_692]
   mov qword ptr [rbp-664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238502,7 +241152,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 171
   jne .L126
   .L124x:
-  lea rax, [rip + .Llit_683]
+  lea rax, [rip + .Llit_690]
   mov qword ptr [rbp-688], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238521,7 +241171,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 170
   jne .L128
   .L126x:
-  lea rax, [rip + .Llit_682]
+  lea rax, [rip + .Llit_689]
   mov qword ptr [rbp-712], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238540,7 +241190,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 169
   jne .L130
   .L128x:
-  lea rax, [rip + .Llit_681]
+  lea rax, [rip + .Llit_688]
   mov qword ptr [rbp-736], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238559,7 +241209,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 168
   jne .L132
   .L130x:
-  lea rax, [rip + .Llit_680]
+  lea rax, [rip + .Llit_687]
   mov qword ptr [rbp-760], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238578,7 +241228,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 167
   jne .L134
   .L132x:
-  lea rax, [rip + .Llit_679]
+  lea rax, [rip + .Llit_686]
   mov qword ptr [rbp-784], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238597,7 +241247,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 166
   jne .L136
   .L134x:
-  lea rax, [rip + .Llit_678]
+  lea rax, [rip + .Llit_685]
   mov qword ptr [rbp-808], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238616,7 +241266,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 165
   jne .L138
   .L136x:
-  lea rax, [rip + .Llit_677]
+  lea rax, [rip + .Llit_684]
   mov qword ptr [rbp-832], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238635,7 +241285,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 164
   jne .L140
   .L138x:
-  lea rax, [rip + .Llit_676]
+  lea rax, [rip + .Llit_683]
   mov qword ptr [rbp-856], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238654,7 +241304,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 163
   jne .L142
   .L140x:
-  lea rax, [rip + .Llit_674]
+  lea rax, [rip + .Llit_681]
   mov qword ptr [rbp-880], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238673,7 +241323,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 162
   jne .L144
   .L142x:
-  lea rax, [rip + .Llit_673]
+  lea rax, [rip + .Llit_680]
   mov qword ptr [rbp-904], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238692,7 +241342,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 161
   jne .L146
   .L144x:
-  lea rax, [rip + .Llit_670]
+  lea rax, [rip + .Llit_677]
   mov qword ptr [rbp-928], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238711,7 +241361,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 160
   jne .L148
   .L146x:
-  lea rax, [rip + .Llit_669]
+  lea rax, [rip + .Llit_676]
   mov qword ptr [rbp-952], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238730,7 +241380,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 159
   jne .L150
   .L148x:
-  lea rax, [rip + .Llit_664]
+  lea rax, [rip + .Llit_671]
   mov qword ptr [rbp-976], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238749,7 +241399,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 158
   jne .L152
   .L150x:
-  lea rax, [rip + .Llit_663]
+  lea rax, [rip + .Llit_670]
   mov qword ptr [rbp-1000], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238768,7 +241418,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 157
   jne .L154
   .L152x:
-  lea rax, [rip + .Llit_661]
+  lea rax, [rip + .Llit_668]
   mov qword ptr [rbp-1024], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238787,7 +241437,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 156
   jne .L156
   .L154x:
-  lea rax, [rip + .Llit_657]
+  lea rax, [rip + .Llit_664]
   mov qword ptr [rbp-1048], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238806,7 +241456,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 155
   jne .L158
   .L156x:
-  lea rax, [rip + .Llit_652]
+  lea rax, [rip + .Llit_659]
   mov qword ptr [rbp-1072], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238825,7 +241475,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 154
   jne .L160
   .L158x:
-  lea rax, [rip + .Llit_632]
+  lea rax, [rip + .Llit_639]
   mov qword ptr [rbp-1096], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238863,7 +241513,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 152
   jne .L164
   .L162x:
-  lea rax, [rip + .Llit_810]
+  lea rax, [rip + .Llit_817]
   mov qword ptr [rbp-1144], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238882,7 +241532,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 151
   jne .L166
   .L164x:
-  lea rax, [rip + .Llit_809]
+  lea rax, [rip + .Llit_816]
   mov qword ptr [rbp-1168], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238901,7 +241551,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 150
   jne .L168
   .L166x:
-  lea rax, [rip + .Llit_808]
+  lea rax, [rip + .Llit_815]
   mov qword ptr [rbp-1192], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238920,7 +241570,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 149
   jne .L170
   .L168x:
-  lea rax, [rip + .Llit_807]
+  lea rax, [rip + .Llit_814]
   mov qword ptr [rbp-1216], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238939,7 +241589,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 148
   jne .L172
   .L170x:
-  lea rax, [rip + .Llit_806]
+  lea rax, [rip + .Llit_813]
   mov qword ptr [rbp-1240], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238958,7 +241608,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 147
   jne .L174
   .L172x:
-  lea rax, [rip + .Llit_805]
+  lea rax, [rip + .Llit_812]
   mov qword ptr [rbp-1264], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -238996,7 +241646,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 145
   jne .L178
   .L176x:
-  lea rax, [rip + .Llit_804]
+  lea rax, [rip + .Llit_811]
   mov qword ptr [rbp-1312], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239129,7 +241779,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 138
   jne .L192
   .L190x:
-  lea rax, [rip + .Llit_523]
+  lea rax, [rip + .Llit_530]
   mov qword ptr [rbp-1480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239148,19 +241798,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   cmp rbx, 137
   jne .L194
   .L192x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L195
-  .L194:
-  cmp rbx, 136
-  jne .L196
-  .L194x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L197
-  .L196:
-  cmp rbx, 135
-  jne .L198
-  .L196x:
-  lea rax, [rip + .Llit_167]
+  lea rax, [rip + .Llit_386]
   mov qword ptr [rbp-1504], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239174,12 +241812,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1520]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L199
-  .L198:
-  cmp rbx, 134
-  jne .L200
-  .L198x:
-  lea rax, [rip + .Llit_526]
+  jmp .L195
+  .L194:
+  cmp rbx, 136
+  jne .L196
+  .L194x:
+  lea rax, [rip + .Llit_381]
   mov qword ptr [rbp-1528], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239193,12 +241831,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1544]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L201
-  .L200:
-  cmp rbx, 133
-  jne .L202
-  .L200x:
-  lea rax, [rip + .Llit_339]
+  jmp .L197
+  .L196:
+  cmp rbx, 135
+  jne .L198
+  .L196x:
+  lea rax, [rip + .Llit_167]
   mov qword ptr [rbp-1552], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239212,12 +241850,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1568]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L203
-  .L202:
-  cmp rbx, 132
-  jne .L204
-  .L202x:
-  lea rax, [rip + .Llit_335]
+  jmp .L199
+  .L198:
+  cmp rbx, 134
+  jne .L200
+  .L198x:
+  lea rax, [rip + .Llit_533]
   mov qword ptr [rbp-1576], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239231,12 +241869,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1592]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L205
-  .L204:
-  cmp rbx, 131
-  jne .L206
-  .L204x:
-  lea rax, [rip + .Llit_333]
+  jmp .L201
+  .L200:
+  cmp rbx, 133
+  jne .L202
+  .L200x:
+  lea rax, [rip + .Llit_339]
   mov qword ptr [rbp-1600], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239250,12 +241888,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1616]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L207
-  .L206:
-  cmp rbx, 130
-  jne .L208
-  .L206x:
-  lea rax, [rip + .Llit_327]
+  jmp .L203
+  .L202:
+  cmp rbx, 132
+  jne .L204
+  .L202x:
+  lea rax, [rip + .Llit_335]
   mov qword ptr [rbp-1624], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239269,12 +241907,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1640]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L209
-  .L208:
-  cmp rbx, 129
-  jne .L210
-  .L208x:
-  lea rax, [rip + .Llit_370]
+  jmp .L205
+  .L204:
+  cmp rbx, 131
+  jne .L206
+  .L204x:
+  lea rax, [rip + .Llit_333]
   mov qword ptr [rbp-1648], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239288,12 +241926,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1664]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L211
-  .L210:
-  cmp rbx, 128
-  jne .L212
-  .L210x:
-  lea rax, [rip + .Llit_368]
+  jmp .L207
+  .L206:
+  cmp rbx, 130
+  jne .L208
+  .L206x:
+  lea rax, [rip + .Llit_327]
   mov qword ptr [rbp-1672], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239307,12 +241945,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1688]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L213
-  .L212:
-  cmp rbx, 127
-  jne .L214
-  .L212x:
-  lea rax, [rip + .Llit_167]
+  jmp .L209
+  .L208:
+  cmp rbx, 129
+  jne .L210
+  .L208x:
+  lea rax, [rip + .Llit_370]
   mov qword ptr [rbp-1696], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239326,12 +241964,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1712]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L215
-  .L214:
-  cmp rbx, 126
-  jne .L216
-  .L214x:
-  lea rax, [rip + .Llit_374]
+  jmp .L211
+  .L210:
+  cmp rbx, 128
+  jne .L212
+  .L210x:
+  lea rax, [rip + .Llit_368]
   mov qword ptr [rbp-1720], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239345,12 +241983,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1736]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L217
-  .L216:
-  cmp rbx, 125
-  jne .L218
-  .L216x:
-  lea rax, [rip + .Llit_446]
+  jmp .L213
+  .L212:
+  cmp rbx, 127
+  jne .L214
+  .L212x:
+  lea rax, [rip + .Llit_167]
   mov qword ptr [rbp-1744], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239364,12 +242002,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1760]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L219
-  .L218:
-  cmp rbx, 124
-  jne .L220
-  .L218x:
-  lea rax, [rip + .Llit_453]
+  jmp .L215
+  .L214:
+  cmp rbx, 126
+  jne .L216
+  .L214x:
+  lea rax, [rip + .Llit_374]
   mov qword ptr [rbp-1768], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239383,12 +242021,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1784]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L221
-  .L220:
-  cmp rbx, 123
-  jne .L222
-  .L220x:
-  lea rax, [rip + .Llit_451]
+  jmp .L217
+  .L216:
+  cmp rbx, 125
+  jne .L218
+  .L216x:
+  lea rax, [rip + .Llit_453]
   mov qword ptr [rbp-1792], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239402,12 +242040,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1808]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L223
-  .L222:
-  cmp rbx, 122
-  jne .L224
-  .L222x:
-  lea rax, [rip + .Llit_470]
+  jmp .L219
+  .L218:
+  cmp rbx, 124
+  jne .L220
+  .L218x:
+  lea rax, [rip + .Llit_460]
   mov qword ptr [rbp-1816], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239421,12 +242059,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1832]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L225
-  .L224:
-  cmp rbx, 121
-  jne .L226
-  .L224x:
-  lea rax, [rip + .Llit_448]
+  jmp .L221
+  .L220:
+  cmp rbx, 123
+  jne .L222
+  .L220x:
+  lea rax, [rip + .Llit_458]
   mov qword ptr [rbp-1840], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239440,12 +242078,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1856]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L227
-  .L226:
-  cmp rbx, 120
-  jne .L228
-  .L226x:
-  lea rax, [rip + .Llit_443]
+  jmp .L223
+  .L222:
+  cmp rbx, 122
+  jne .L224
+  .L222x:
+  lea rax, [rip + .Llit_477]
   mov qword ptr [rbp-1864], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239459,12 +242097,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1880]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L229
-  .L228:
-  cmp rbx, 119
-  jne .L230
-  .L228x:
-  lea rax, [rip + .Llit_404]
+  jmp .L225
+  .L224:
+  cmp rbx, 121
+  jne .L226
+  .L224x:
+  lea rax, [rip + .Llit_455]
   mov qword ptr [rbp-1888], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239478,12 +242116,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1904]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L231
-  .L230:
-  cmp rbx, 118
-  jne .L232
-  .L230x:
-  lea rax, [rip + .Llit_433]
+  jmp .L227
+  .L226:
+  cmp rbx, 120
+  jne .L228
+  .L226x:
+  lea rax, [rip + .Llit_450]
   mov qword ptr [rbp-1912], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239497,12 +242135,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1928]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L233
-  .L232:
-  cmp rbx, 117
-  jne .L234
-  .L232x:
-  lea rax, [rip + .Llit_428]
+  jmp .L229
+  .L228:
+  cmp rbx, 119
+  jne .L230
+  .L228x:
+  lea rax, [rip + .Llit_412]
   mov qword ptr [rbp-1936], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239516,12 +242154,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1952]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L235
-  .L234:
-  cmp rbx, 116
-  jne .L236
-  .L234x:
-  lea rax, [rip + .Llit_418]
+  jmp .L231
+  .L230:
+  cmp rbx, 118
+  jne .L232
+  .L230x:
+  lea rax, [rip + .Llit_440]
   mov qword ptr [rbp-1960], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239535,12 +242173,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-1976]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L237
-  .L236:
-  cmp rbx, 115
-  jne .L238
-  .L236x:
-  lea rax, [rip + .Llit_407]
+  jmp .L233
+  .L232:
+  cmp rbx, 117
+  jne .L234
+  .L232x:
+  lea rax, [rip + .Llit_435]
   mov qword ptr [rbp-1984], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239554,12 +242192,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2000]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L239
-  .L238:
-  cmp rbx, 114
-  jne .L240
-  .L238x:
-  lea rax, [rip + .Llit_377]
+  jmp .L235
+  .L234:
+  cmp rbx, 116
+  jne .L236
+  .L234x:
+  lea rax, [rip + .Llit_425]
   mov qword ptr [rbp-2008], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239573,12 +242211,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2024]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L241
-  .L240:
-  cmp rbx, 113
-  jne .L242
-  .L240x:
-  lea rax, [rip + .Llit_402]
+  jmp .L237
+  .L236:
+  cmp rbx, 115
+  jne .L238
+  .L236x:
+  lea rax, [rip + .Llit_415]
   mov qword ptr [rbp-2032], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239592,12 +242230,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2048]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L243
-  .L242:
-  cmp rbx, 112
-  jne .L244
-  .L242x:
-  lea rax, [rip + .Llit_400]
+  jmp .L239
+  .L238:
+  cmp rbx, 114
+  jne .L240
+  .L238x:
+  lea rax, [rip + .Llit_377]
   mov qword ptr [rbp-2056], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239611,12 +242249,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2072]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L245
-  .L244:
-  cmp rbx, 111
-  jne .L246
-  .L244x:
-  lea rax, [rip + .Llit_399]
+  jmp .L241
+  .L240:
+  cmp rbx, 113
+  jne .L242
+  .L240x:
+  lea rax, [rip + .Llit_410]
   mov qword ptr [rbp-2080], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239630,24 +242268,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2096]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L247
-  .L246:
-  cmp rbx, 110
-  jne .L248
-  .L246x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L249
-  .L248:
-  cmp rbx, 109
-  jne .L250
-  .L248x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L251
-  .L250:
-  cmp rbx, 108
-  jne .L252
-  .L250x:
-  lea rax, [rip + .Llit_816]
+  jmp .L243
+  .L242:
+  cmp rbx, 112
+  jne .L244
+  .L242x:
+  lea rax, [rip + .Llit_408]
   mov qword ptr [rbp-2104], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239661,12 +242287,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L253
-  .L252:
-  cmp rbx, 107
-  jne .L254
-  .L252x:
-  lea rax, [rip + .Llit_815]
+  jmp .L245
+  .L244:
+  cmp rbx, 111
+  jne .L246
+  .L244x:
+  lea rax, [rip + .Llit_407]
   mov qword ptr [rbp-2128], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239680,12 +242306,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2144]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L255
-  .L254:
-  cmp rbx, 106
-  jne .L256
-  .L254x:
-  lea rax, [rip + .Llit_815]
+  jmp .L247
+  .L246:
+  cmp rbx, 110
+  jne .L248
+  .L246x:
+  lea rax, [rip + .Llit_386]
   mov qword ptr [rbp-2152], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239699,12 +242325,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2168]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L257
-  .L256:
-  cmp rbx, 105
-  jne .L258
-  .L256x:
-  lea rax, [rip + .Llit_206]
+  jmp .L249
+  .L248:
+  cmp rbx, 109
+  jne .L250
+  .L248x:
+  lea rax, [rip + .Llit_381]
   mov qword ptr [rbp-2176], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239718,12 +242344,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2192]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L259
-  .L258:
-  cmp rbx, 104
-  jne .L260
-  .L258x:
-  lea rax, [rip + .Llit_205]
+  jmp .L251
+  .L250:
+  cmp rbx, 108
+  jne .L252
+  .L250x:
+  lea rax, [rip + .Llit_823]
   mov qword ptr [rbp-2200], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239737,12 +242363,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2216]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L261
-  .L260:
-  cmp rbx, 103
-  jne .L262
-  .L260x:
-  lea rax, [rip + .Llit_194]
+  jmp .L253
+  .L252:
+  cmp rbx, 107
+  jne .L254
+  .L252x:
+  lea rax, [rip + .Llit_822]
   mov qword ptr [rbp-2224], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239756,12 +242382,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2240]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L263
-  .L262:
-  cmp rbx, 102
-  jne .L264
-  .L262x:
-  lea rax, [rip + .Llit_208]
+  jmp .L255
+  .L254:
+  cmp rbx, 106
+  jne .L256
+  .L254x:
+  lea rax, [rip + .Llit_822]
   mov qword ptr [rbp-2248], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239775,12 +242401,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2264]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L265
-  .L264:
-  cmp rbx, 101
-  jne .L266
-  .L264x:
-  lea rax, [rip + .Llit_204]
+  jmp .L257
+  .L256:
+  cmp rbx, 105
+  jne .L258
+  .L256x:
+  lea rax, [rip + .Llit_206]
   mov qword ptr [rbp-2272], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239794,12 +242420,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2288]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L267
-  .L266:
-  cmp rbx, 100
-  jne .L268
-  .L266x:
-  lea rax, [rip + .Llit_203]
+  jmp .L259
+  .L258:
+  cmp rbx, 104
+  jne .L260
+  .L258x:
+  lea rax, [rip + .Llit_205]
   mov qword ptr [rbp-2296], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239813,12 +242439,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2312]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L269
-  .L268:
-  cmp rbx, 99
-  jne .L270
-  .L268x:
-  lea rax, [rip + .Llit_193]
+  jmp .L261
+  .L260:
+  cmp rbx, 103
+  jne .L262
+  .L260x:
+  lea rax, [rip + .Llit_194]
   mov qword ptr [rbp-2320], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239832,12 +242458,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2336]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L271
-  .L270:
-  cmp rbx, 98
-  jne .L272
-  .L270x:
-  lea rax, [rip + .Llit_191]
+  jmp .L263
+  .L262:
+  cmp rbx, 102
+  jne .L264
+  .L262x:
+  lea rax, [rip + .Llit_208]
   mov qword ptr [rbp-2344], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239851,12 +242477,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2360]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L273
-  .L272:
-  cmp rbx, 97
-  jne .L274
-  .L272x:
-  lea rax, [rip + .Llit_190]
+  jmp .L265
+  .L264:
+  cmp rbx, 101
+  jne .L266
+  .L264x:
+  lea rax, [rip + .Llit_204]
   mov qword ptr [rbp-2368], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239870,12 +242496,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2384]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L275
-  .L274:
-  cmp rbx, 96
-  jne .L276
-  .L274x:
-  lea rax, [rip + .Llit_188]
+  jmp .L267
+  .L266:
+  cmp rbx, 100
+  jne .L268
+  .L266x:
+  lea rax, [rip + .Llit_203]
   mov qword ptr [rbp-2392], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239889,12 +242515,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2408]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L277
-  .L276:
-  cmp rbx, 95
-  jne .L278
-  .L276x:
-  lea rax, [rip + .Llit_186]
+  jmp .L269
+  .L268:
+  cmp rbx, 99
+  jne .L270
+  .L268x:
+  lea rax, [rip + .Llit_193]
   mov qword ptr [rbp-2416], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239908,12 +242534,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2432]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L279
-  .L278:
-  cmp rbx, 94
-  jne .L280
-  .L278x:
-  lea rax, [rip + .Llit_180]
+  jmp .L271
+  .L270:
+  cmp rbx, 98
+  jne .L272
+  .L270x:
+  lea rax, [rip + .Llit_191]
   mov qword ptr [rbp-2440], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239927,12 +242553,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2456]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L281
-  .L280:
-  cmp rbx, 93
-  jne .L282
-  .L280x:
-  lea rax, [rip + .Llit_220]
+  jmp .L273
+  .L272:
+  cmp rbx, 97
+  jne .L274
+  .L272x:
+  lea rax, [rip + .Llit_190]
   mov qword ptr [rbp-2464], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239946,12 +242572,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2480]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L283
-  .L282:
-  cmp rbx, 92
-  jne .L284
-  .L282x:
-  lea rax, [rip + .Llit_219]
+  jmp .L275
+  .L274:
+  cmp rbx, 96
+  jne .L276
+  .L274x:
+  lea rax, [rip + .Llit_188]
   mov qword ptr [rbp-2488], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239965,12 +242591,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2504]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L285
-  .L284:
-  cmp rbx, 91
-  jne .L286
-  .L284x:
-  lea rax, [rip + .Llit_218]
+  jmp .L277
+  .L276:
+  cmp rbx, 95
+  jne .L278
+  .L276x:
+  lea rax, [rip + .Llit_186]
   mov qword ptr [rbp-2512], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -239984,12 +242610,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2528]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L287
-  .L286:
-  cmp rbx, 90
-  jne .L288
-  .L286x:
-  lea rax, [rip + .Llit_215]
+  jmp .L279
+  .L278:
+  cmp rbx, 94
+  jne .L280
+  .L278x:
+  lea rax, [rip + .Llit_180]
   mov qword ptr [rbp-2536], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240003,12 +242629,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2552]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L289
-  .L288:
-  cmp rbx, 89
-  jne .L290
-  .L288x:
-  lea rax, [rip + .Llit_217]
+  jmp .L281
+  .L280:
+  cmp rbx, 93
+  jne .L282
+  .L280x:
+  lea rax, [rip + .Llit_220]
   mov qword ptr [rbp-2560], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240022,12 +242648,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2576]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L291
-  .L290:
-  cmp rbx, 88
-  jne .L292
-  .L290x:
-  lea rax, [rip + .Llit_216]
+  jmp .L283
+  .L282:
+  cmp rbx, 92
+  jne .L284
+  .L282x:
+  lea rax, [rip + .Llit_219]
   mov qword ptr [rbp-2584], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240041,12 +242667,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2600]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L293
-  .L292:
-  cmp rbx, 87
-  jne .L294
-  .L292x:
-  lea rax, [rip + .Llit_209]
+  jmp .L285
+  .L284:
+  cmp rbx, 91
+  jne .L286
+  .L284x:
+  lea rax, [rip + .Llit_218]
   mov qword ptr [rbp-2608], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240060,12 +242686,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2624]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L295
-  .L294:
-  cmp rbx, 86
-  jne .L296
-  .L294x:
-  lea rax, [rip + .Llit_169]
+  jmp .L287
+  .L286:
+  cmp rbx, 90
+  jne .L288
+  .L286x:
+  lea rax, [rip + .Llit_215]
   mov qword ptr [rbp-2632], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240079,12 +242705,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2648]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L297
-  .L296:
-  cmp rbx, 85
-  jne .L298
-  .L296x:
-  lea rax, [rip + .Llit_179]
+  jmp .L289
+  .L288:
+  cmp rbx, 89
+  jne .L290
+  .L288x:
+  lea rax, [rip + .Llit_217]
   mov qword ptr [rbp-2656], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240098,12 +242724,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2672]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L299
-  .L298:
-  cmp rbx, 84
-  jne .L300
-  .L298x:
-  lea rax, [rip + .Llit_170]
+  jmp .L291
+  .L290:
+  cmp rbx, 88
+  jne .L292
+  .L290x:
+  lea rax, [rip + .Llit_216]
   mov qword ptr [rbp-2680], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240117,12 +242743,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2696]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L301
-  .L300:
-  cmp rbx, 83
-  jne .L302
-  .L300x:
-  lea rax, [rip + .Llit_175]
+  jmp .L293
+  .L292:
+  cmp rbx, 87
+  jne .L294
+  .L292x:
+  lea rax, [rip + .Llit_209]
   mov qword ptr [rbp-2704], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240136,12 +242762,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2720]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L303
-  .L302:
-  cmp rbx, 82
-  jne .L304
-  .L302x:
-  lea rax, [rip + .Llit_162]
+  jmp .L295
+  .L294:
+  cmp rbx, 86
+  jne .L296
+  .L294x:
+  lea rax, [rip + .Llit_169]
   mov qword ptr [rbp-2728], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240155,12 +242781,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2744]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L305
-  .L304:
-  cmp rbx, 81
-  jne .L306
-  .L304x:
-  lea rax, [rip + .Llit_161]
+  jmp .L297
+  .L296:
+  cmp rbx, 85
+  jne .L298
+  .L296x:
+  lea rax, [rip + .Llit_179]
   mov qword ptr [rbp-2752], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240174,12 +242800,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2768]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L307
-  .L306:
-  cmp rbx, 80
-  jne .L308
-  .L306x:
-  lea rax, [rip + .Llit_160]
+  jmp .L299
+  .L298:
+  cmp rbx, 84
+  jne .L300
+  .L298x:
+  lea rax, [rip + .Llit_170]
   mov qword ptr [rbp-2776], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240193,12 +242819,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2792]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L309
-  .L308:
-  cmp rbx, 79
-  jne .L310
-  .L308x:
-  lea rax, [rip + .Llit_370]
+  jmp .L301
+  .L300:
+  cmp rbx, 83
+  jne .L302
+  .L300x:
+  lea rax, [rip + .Llit_175]
   mov qword ptr [rbp-2800], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240212,12 +242838,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2816]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L311
-  .L310:
-  cmp rbx, 78
-  jne .L312
-  .L310x:
-  lea rax, [rip + .Llit_368]
+  jmp .L303
+  .L302:
+  cmp rbx, 82
+  jne .L304
+  .L302x:
+  lea rax, [rip + .Llit_162]
   mov qword ptr [rbp-2824], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240231,12 +242857,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2840]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L313
-  .L312:
-  cmp rbx, 77
-  jne .L314
-  .L312x:
-  lea rax, [rip + .Llit_829]
+  jmp .L305
+  .L304:
+  cmp rbx, 81
+  jne .L306
+  .L304x:
+  lea rax, [rip + .Llit_161]
   mov qword ptr [rbp-2848], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240250,12 +242876,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2864]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L315
-  .L314:
-  cmp rbx, 76
-  jne .L316
-  .L314x:
-  lea rax, [rip + .Llit_827]
+  jmp .L307
+  .L306:
+  cmp rbx, 80
+  jne .L308
+  .L306x:
+  lea rax, [rip + .Llit_160]
   mov qword ptr [rbp-2872], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240269,12 +242895,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2888]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L317
-  .L316:
-  cmp rbx, 75
-  jne .L318
-  .L316x:
-  lea rax, [rip + .Llit_825]
+  jmp .L309
+  .L308:
+  cmp rbx, 79
+  jne .L310
+  .L308x:
+  lea rax, [rip + .Llit_370]
   mov qword ptr [rbp-2896], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240288,12 +242914,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2912]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L319
-  .L318:
-  cmp rbx, 74
-  jne .L320
-  .L318x:
-  lea rax, [rip + .Llit_823]
+  jmp .L311
+  .L310:
+  cmp rbx, 78
+  jne .L312
+  .L310x:
+  lea rax, [rip + .Llit_368]
   mov qword ptr [rbp-2920], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240307,12 +242933,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2936]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L321
-  .L320:
-  cmp rbx, 73
-  jne .L322
-  .L320x:
-  lea rax, [rip + .Llit_822]
+  jmp .L313
+  .L312:
+  cmp rbx, 77
+  jne .L314
+  .L312x:
+  lea rax, [rip + .Llit_836]
   mov qword ptr [rbp-2944], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240326,12 +242952,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2960]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L323
-  .L322:
-  cmp rbx, 72
-  jne .L324
-  .L322x:
-  lea rax, [rip + .Llit_821]
+  jmp .L315
+  .L314:
+  cmp rbx, 76
+  jne .L316
+  .L314x:
+  lea rax, [rip + .Llit_834]
   mov qword ptr [rbp-2968], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240345,12 +242971,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-2984]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L325
-  .L324:
-  cmp rbx, 71
-  jne .L326
-  .L324x:
-  lea rax, [rip + .Llit_820]
+  jmp .L317
+  .L316:
+  cmp rbx, 75
+  jne .L318
+  .L316x:
+  lea rax, [rip + .Llit_832]
   mov qword ptr [rbp-2992], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240364,12 +242990,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3008]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L327
-  .L326:
-  cmp rbx, 70
-  jne .L328
-  .L326x:
-  lea rax, [rip + .Llit_819]
+  jmp .L319
+  .L318:
+  cmp rbx, 74
+  jne .L320
+  .L318x:
+  lea rax, [rip + .Llit_830]
   mov qword ptr [rbp-3016], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240383,12 +243009,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3032]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L329
-  .L328:
-  cmp rbx, 69
-  jne .L330
-  .L328x:
-  lea rax, [rip + .Llit_818]
+  jmp .L321
+  .L320:
+  cmp rbx, 73
+  jne .L322
+  .L320x:
+  lea rax, [rip + .Llit_829]
   mov qword ptr [rbp-3040], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240402,12 +243028,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3056]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L331
-  .L330:
-  cmp rbx, 68
-  jne .L332
-  .L330x:
-  lea rax, [rip + .Llit_817]
+  jmp .L323
+  .L322:
+  cmp rbx, 72
+  jne .L324
+  .L322x:
+  lea rax, [rip + .Llit_828]
   mov qword ptr [rbp-3064], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240421,12 +243047,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3080]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L333
-  .L332:
-  cmp rbx, 67
-  jne .L334
-  .L332x:
-  lea rax, [rip + .Llit_149]
+  jmp .L325
+  .L324:
+  cmp rbx, 71
+  jne .L326
+  .L324x:
+  lea rax, [rip + .Llit_827]
   mov qword ptr [rbp-3088], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240440,12 +243066,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L335
-  .L334:
-  cmp rbx, 66
-  jne .L336
-  .L334x:
-  lea rax, [rip + .Llit_147]
+  jmp .L327
+  .L326:
+  cmp rbx, 70
+  jne .L328
+  .L326x:
+  lea rax, [rip + .Llit_826]
   mov qword ptr [rbp-3112], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240459,12 +243085,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L337
-  .L336:
-  cmp rbx, 65
-  jne .L338
-  .L336x:
-  lea rax, [rip + .Llit_146]
+  jmp .L329
+  .L328:
+  cmp rbx, 69
+  jne .L330
+  .L328x:
+  lea rax, [rip + .Llit_825]
   mov qword ptr [rbp-3136], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240478,12 +243104,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3152]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L339
-  .L338:
-  cmp rbx, 64
-  jne .L340
-  .L338x:
-  lea rax, [rip + .Llit_145]
+  jmp .L331
+  .L330:
+  cmp rbx, 68
+  jne .L332
+  .L330x:
+  lea rax, [rip + .Llit_824]
   mov qword ptr [rbp-3160], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240497,18 +243123,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3176]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L341
-  .L340:
-  cmp rbx, 63
-  jne .L342
-  .L340x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L343
-  .L342:
-  cmp rbx, 62
-  jne .L344
-  .L342x:
-  lea rax, [rip + .Llit_803]
+  jmp .L333
+  .L332:
+  cmp rbx, 67
+  jne .L334
+  .L332x:
+  lea rax, [rip + .Llit_149]
   mov qword ptr [rbp-3184], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240522,12 +243142,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3200]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L345
-  .L344:
-  cmp rbx, 61
-  jne .L346
-  .L344x:
-  lea rax, [rip + .Llit_801]
+  jmp .L335
+  .L334:
+  cmp rbx, 66
+  jne .L336
+  .L334x:
+  lea rax, [rip + .Llit_147]
   mov qword ptr [rbp-3208], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240541,12 +243161,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3224]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L347
-  .L346:
-  cmp rbx, 60
-  jne .L348
-  .L346x:
-  lea rax, [rip + .Llit_799]
+  jmp .L337
+  .L336:
+  cmp rbx, 65
+  jne .L338
+  .L336x:
+  lea rax, [rip + .Llit_146]
   mov qword ptr [rbp-3232], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240560,12 +243180,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3248]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L349
-  .L348:
-  cmp rbx, 59
-  jne .L350
-  .L348x:
-  lea rax, [rip + .Llit_797]
+  jmp .L339
+  .L338:
+  cmp rbx, 64
+  jne .L340
+  .L338x:
+  lea rax, [rip + .Llit_145]
   mov qword ptr [rbp-3256], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240579,12 +243199,18 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3272]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L351
-  .L350:
-  cmp rbx, 58
-  jne .L352
-  .L350x:
-  lea rax, [rip + .Llit_814]
+  jmp .L341
+  .L340:
+  cmp rbx, 63
+  jne .L342
+  .L340x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L343
+  .L342:
+  cmp rbx, 62
+  jne .L344
+  .L342x:
+  lea rax, [rip + .Llit_810]
   mov qword ptr [rbp-3280], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240598,12 +243224,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3296]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L353
-  .L352:
-  cmp rbx, 57
-  jne .L354
-  .L352x:
-  lea rax, [rip + .Llit_813]
+  jmp .L345
+  .L344:
+  cmp rbx, 61
+  jne .L346
+  .L344x:
+  lea rax, [rip + .Llit_808]
   mov qword ptr [rbp-3304], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240617,12 +243243,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3320]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L355
-  .L354:
-  cmp rbx, 56
-  jne .L356
-  .L354x:
-  lea rax, [rip + .Llit_812]
+  jmp .L347
+  .L346:
+  cmp rbx, 60
+  jne .L348
+  .L346x:
+  lea rax, [rip + .Llit_806]
   mov qword ptr [rbp-3328], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240636,12 +243262,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3344]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L357
-  .L356:
-  cmp rbx, 55
-  jne .L358
-  .L356x:
-  lea rax, [rip + .Llit_811]
+  jmp .L349
+  .L348:
+  cmp rbx, 59
+  jne .L350
+  .L348x:
+  lea rax, [rip + .Llit_804]
   mov qword ptr [rbp-3352], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240655,12 +243281,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3368]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L359
-  .L358:
-  cmp rbx, 54
-  jne .L360
-  .L358x:
-  lea rax, [rip + .Llit_803]
+  jmp .L351
+  .L350:
+  cmp rbx, 58
+  jne .L352
+  .L350x:
+  lea rax, [rip + .Llit_821]
   mov qword ptr [rbp-3376], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240674,12 +243300,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3392]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L361
-  .L360:
-  cmp rbx, 53
-  jne .L362
-  .L360x:
-  lea rax, [rip + .Llit_801]
+  jmp .L353
+  .L352:
+  cmp rbx, 57
+  jne .L354
+  .L352x:
+  lea rax, [rip + .Llit_820]
   mov qword ptr [rbp-3400], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240693,12 +243319,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3416]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L363
-  .L362:
-  cmp rbx, 52
-  jne .L364
-  .L362x:
-  lea rax, [rip + .Llit_799]
+  jmp .L355
+  .L354:
+  cmp rbx, 56
+  jne .L356
+  .L354x:
+  lea rax, [rip + .Llit_819]
   mov qword ptr [rbp-3424], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240712,12 +243338,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3440]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L365
-  .L364:
-  cmp rbx, 51
-  jne .L366
-  .L364x:
-  lea rax, [rip + .Llit_797]
+  jmp .L357
+  .L356:
+  cmp rbx, 55
+  jne .L358
+  .L356x:
+  lea rax, [rip + .Llit_818]
   mov qword ptr [rbp-3448], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240731,12 +243357,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3464]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L367
-  .L366:
-  cmp rbx, 50
-  jne .L368
-  .L366x:
-  lea rax, [rip + .Llit_97]
+  jmp .L359
+  .L358:
+  cmp rbx, 54
+  jne .L360
+  .L358x:
+  lea rax, [rip + .Llit_810]
   mov qword ptr [rbp-3472], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240750,12 +243376,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3488]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L369
-  .L368:
-  cmp rbx, 49
-  jne .L370
-  .L368x:
-  lea rax, [rip + .Llit_95]
+  jmp .L361
+  .L360:
+  cmp rbx, 53
+  jne .L362
+  .L360x:
+  lea rax, [rip + .Llit_808]
   mov qword ptr [rbp-3496], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240769,12 +243395,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3512]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L371
-  .L370:
-  cmp rbx, 48
-  jne .L372
-  .L370x:
-  lea rax, [rip + .Llit_795]
+  jmp .L363
+  .L362:
+  cmp rbx, 52
+  jne .L364
+  .L362x:
+  lea rax, [rip + .Llit_806]
   mov qword ptr [rbp-3520], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240788,12 +243414,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3536]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L373
-  .L372:
-  cmp rbx, 47
-  jne .L374
-  .L372x:
-  lea rax, [rip + .Llit_794]
+  jmp .L365
+  .L364:
+  cmp rbx, 51
+  jne .L366
+  .L364x:
+  lea rax, [rip + .Llit_804]
   mov qword ptr [rbp-3544], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240807,12 +243433,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3560]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L375
-  .L374:
-  cmp rbx, 46
-  jne .L376
-  .L374x:
-  lea rax, [rip + .Llit_305]
+  jmp .L367
+  .L366:
+  cmp rbx, 50
+  jne .L368
+  .L366x:
+  lea rax, [rip + .Llit_97]
   mov qword ptr [rbp-3568], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240826,12 +243452,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3584]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L377
-  .L376:
-  cmp rbx, 45
-  jne .L378
-  .L376x:
-  lea rax, [rip + .Llit_302]
+  jmp .L369
+  .L368:
+  cmp rbx, 49
+  jne .L370
+  .L368x:
+  lea rax, [rip + .Llit_95]
   mov qword ptr [rbp-3592], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240845,12 +243471,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3608]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L379
-  .L378:
-  cmp rbx, 44
-  jne .L380
-  .L378x:
-  lea rax, [rip + .Llit_304]
+  jmp .L371
+  .L370:
+  cmp rbx, 48
+  jne .L372
+  .L370x:
+  lea rax, [rip + .Llit_802]
   mov qword ptr [rbp-3616], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240864,12 +243490,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3632]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L381
-  .L380:
-  cmp rbx, 43
-  jne .L382
-  .L380x:
-  lea rax, [rip + .Llit_379]
+  jmp .L373
+  .L372:
+  cmp rbx, 47
+  jne .L374
+  .L372x:
+  lea rax, [rip + .Llit_801]
   mov qword ptr [rbp-3640], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240883,12 +243509,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3656]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L383
-  .L382:
-  cmp rbx, 42
-  jne .L384
-  .L382x:
-  lea rax, [rip + .Llit_378]
+  jmp .L375
+  .L374:
+  cmp rbx, 46
+  jne .L376
+  .L374x:
+  lea rax, [rip + .Llit_305]
   mov qword ptr [rbp-3664], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -240900,6 +243526,82 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov qword ptr [rdx], 1
   mov rax, [rbp-3672]
   mov rdx, [rbp-3680]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L377
+  .L376:
+  cmp rbx, 45
+  jne .L378
+  .L376x:
+  lea rax, [rip + .Llit_302]
+  mov qword ptr [rbp-3688], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-3696], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-3704], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-3696]
+  mov rdx, [rbp-3704]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L379
+  .L378:
+  cmp rbx, 44
+  jne .L380
+  .L378x:
+  lea rax, [rip + .Llit_304]
+  mov qword ptr [rbp-3712], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-3720], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-3728], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-3720]
+  mov rdx, [rbp-3728]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L381
+  .L380:
+  cmp rbx, 43
+  jne .L382
+  .L380x:
+  lea rax, [rip + .Llit_379]
+  mov qword ptr [rbp-3736], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-3744], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-3752], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-3744]
+  mov rdx, [rbp-3752]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L383
+  .L382:
+  cmp rbx, 42
+  jne .L384
+  .L382x:
+  lea rax, [rip + .Llit_378]
+  mov qword ptr [rbp-3760], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-3768], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-3776], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-3768]
+  mov rdx, [rbp-3776]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L385
@@ -240926,17 +243628,17 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   jne .L392
   .L390x:
   lea rax, [rip + .Llit_170]
-  mov qword ptr [rbp-3688], rax
+  mov qword ptr [rbp-3784], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-3696], rax
+  mov qword ptr [rbp-3792], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-3704], rax
+  mov qword ptr [rbp-3800], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-3696]
-  mov rdx, [rbp-3704]
+  mov rax, [rbp-3792]
+  mov rdx, [rbp-3800]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L393
@@ -240957,82 +243659,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   jne .L398
   .L396x:
   lea rax, [rip + .Llit_175]
-  mov qword ptr [rbp-3712], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-3720], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-3728], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-3720]
-  mov rdx, [rbp-3728]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L399
-  .L398:
-  cmp rbx, 34
-  jne .L400
-  .L398x:
-  lea rax, [rip + .Llit_174]
-  mov qword ptr [rbp-3736], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-3744], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-3752], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-3744]
-  mov rdx, [rbp-3752]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L401
-  .L400:
-  cmp rbx, 33
-  jne .L402
-  .L400x:
-  lea rax, [rip + .Llit_173]
-  mov qword ptr [rbp-3760], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-3768], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-3776], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-3768]
-  mov rdx, [rbp-3776]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L403
-  .L402:
-  cmp rbx, 32
-  jne .L404
-  .L402x:
-  lea rax, [rip + .Llit_172]
-  mov qword ptr [rbp-3784], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-3792], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-3800], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-3792]
-  mov rdx, [rbp-3800]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L405
-  .L404:
-  cmp rbx, 31
-  jne .L406
-  .L404x:
-  lea rax, [rip + .Llit_170]
   mov qword ptr [rbp-3808], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241046,12 +243672,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3824]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L407
-  .L406:
-  cmp rbx, 30
-  jne .L408
-  .L406x:
-  lea rax, [rip + .Llit_168]
+  jmp .L399
+  .L398:
+  cmp rbx, 34
+  jne .L400
+  .L398x:
+  lea rax, [rip + .Llit_174]
   mov qword ptr [rbp-3832], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241065,12 +243691,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3848]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L409
-  .L408:
-  cmp rbx, 29
-  jne .L410
-  .L408x:
-  lea rax, [rip + .Llit_169]
+  jmp .L401
+  .L400:
+  cmp rbx, 33
+  jne .L402
+  .L400x:
+  lea rax, [rip + .Llit_173]
   mov qword ptr [rbp-3856], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241084,12 +243710,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3872]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L411
-  .L410:
-  cmp rbx, 28
-  jne .L412
-  .L410x:
-  lea rax, [rip + .Llit_80]
+  jmp .L403
+  .L402:
+  cmp rbx, 32
+  jne .L404
+  .L402x:
+  lea rax, [rip + .Llit_172]
   mov qword ptr [rbp-3880], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241103,12 +243729,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3896]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L413
-  .L412:
-  cmp rbx, 27
-  jne .L414
-  .L412x:
-  lea rax, [rip + .Llit_56]
+  jmp .L405
+  .L404:
+  cmp rbx, 31
+  jne .L406
+  .L404x:
+  lea rax, [rip + .Llit_170]
   mov qword ptr [rbp-3904], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241122,12 +243748,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3920]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L415
-  .L414:
-  cmp rbx, 26
-  jne .L416
-  .L414x:
-  lea rax, [rip + .Llit_78]
+  jmp .L407
+  .L406:
+  cmp rbx, 30
+  jne .L408
+  .L406x:
+  lea rax, [rip + .Llit_168]
   mov qword ptr [rbp-3928], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241141,12 +243767,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3944]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L417
-  .L416:
-  cmp rbx, 25
-  jne .L418
-  .L416x:
-  lea rax, [rip + .Llit_74]
+  jmp .L409
+  .L408:
+  cmp rbx, 29
+  jne .L410
+  .L408x:
+  lea rax, [rip + .Llit_169]
   mov qword ptr [rbp-3952], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241160,12 +243786,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3968]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L419
-  .L418:
-  cmp rbx, 24
-  jne .L420
-  .L418x:
-  lea rax, [rip + .Llit_71]
+  jmp .L411
+  .L410:
+  cmp rbx, 28
+  jne .L412
+  .L410x:
+  lea rax, [rip + .Llit_80]
   mov qword ptr [rbp-3976], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241179,12 +243805,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-3992]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L421
-  .L420:
-  cmp rbx, 23
-  jne .L422
-  .L420x:
-  lea rax, [rip + .Llit_66]
+  jmp .L413
+  .L412:
+  cmp rbx, 27
+  jne .L414
+  .L412x:
+  lea rax, [rip + .Llit_56]
   mov qword ptr [rbp-4000], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241198,12 +243824,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4016]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L423
-  .L422:
-  cmp rbx, 22
-  jne .L424
-  .L422x:
-  lea rax, [rip + .Llit_166]
+  jmp .L415
+  .L414:
+  cmp rbx, 26
+  jne .L416
+  .L414x:
+  lea rax, [rip + .Llit_78]
   mov qword ptr [rbp-4024], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241217,12 +243843,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4040]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L425
-  .L424:
-  cmp rbx, 21
-  jne .L426
-  .L424x:
-  lea rax, [rip + .Llit_166]
+  jmp .L417
+  .L416:
+  cmp rbx, 25
+  jne .L418
+  .L416x:
+  lea rax, [rip + .Llit_74]
   mov qword ptr [rbp-4048], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241236,12 +243862,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4064]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L427
-  .L426:
-  cmp rbx, 20
-  jne .L428
-  .L426x:
-  lea rax, [rip + .Llit_166]
+  jmp .L419
+  .L418:
+  cmp rbx, 24
+  jne .L420
+  .L418x:
+  lea rax, [rip + .Llit_71]
   mov qword ptr [rbp-4072], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241255,12 +243881,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4088]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L429
-  .L428:
-  cmp rbx, 19
-  jne .L430
-  .L428x:
-  lea rax, [rip + .Llit_136]
+  jmp .L421
+  .L420:
+  cmp rbx, 23
+  jne .L422
+  .L420x:
+  lea rax, [rip + .Llit_66]
   mov qword ptr [rbp-4096], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241274,12 +243900,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L431
-  .L430:
-  cmp rbx, 18
-  jne .L432
-  .L430x:
-  lea rax, [rip + .Llit_121]
+  jmp .L423
+  .L422:
+  cmp rbx, 22
+  jne .L424
+  .L422x:
+  lea rax, [rip + .Llit_166]
   mov qword ptr [rbp-4120], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241293,12 +243919,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L433
-  .L432:
-  cmp rbx, 17
-  jne .L434
-  .L432x:
-  lea rax, [rip + .Llit_119]
+  jmp .L425
+  .L424:
+  cmp rbx, 21
+  jne .L426
+  .L424x:
+  lea rax, [rip + .Llit_166]
   mov qword ptr [rbp-4144], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241312,12 +243938,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4160]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L435
-  .L434:
-  cmp rbx, 16
-  jne .L436
-  .L434x:
-  lea rax, [rip + .Llit_133]
+  jmp .L427
+  .L426:
+  cmp rbx, 20
+  jne .L428
+  .L426x:
+  lea rax, [rip + .Llit_166]
   mov qword ptr [rbp-4168], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241331,12 +243957,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4184]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L437
-  .L436:
-  cmp rbx, 15
-  jne .L438
-  .L436x:
-  lea rax, [rip + .Llit_126]
+  jmp .L429
+  .L428:
+  cmp rbx, 19
+  jne .L430
+  .L428x:
+  lea rax, [rip + .Llit_136]
   mov qword ptr [rbp-4192], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241350,12 +243976,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4208]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L439
-  .L438:
-  cmp rbx, 14
-  jne .L440
-  .L438x:
-  lea rax, [rip + .Llit_86]
+  jmp .L431
+  .L430:
+  cmp rbx, 18
+  jne .L432
+  .L430x:
+  lea rax, [rip + .Llit_121]
   mov qword ptr [rbp-4216], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241369,12 +243995,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4232]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L441
-  .L440:
-  cmp rbx, 13
-  jne .L442
-  .L440x:
-  lea rax, [rip + .Llit_111]
+  jmp .L433
+  .L432:
+  cmp rbx, 17
+  jne .L434
+  .L432x:
+  lea rax, [rip + .Llit_119]
   mov qword ptr [rbp-4240], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241386,6 +244012,82 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov qword ptr [rdx], 1
   mov rax, [rbp-4248]
   mov rdx, [rbp-4256]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L435
+  .L434:
+  cmp rbx, 16
+  jne .L436
+  .L434x:
+  lea rax, [rip + .Llit_133]
+  mov qword ptr [rbp-4264], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4272], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4280], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4272]
+  mov rdx, [rbp-4280]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L437
+  .L436:
+  cmp rbx, 15
+  jne .L438
+  .L436x:
+  lea rax, [rip + .Llit_126]
+  mov qword ptr [rbp-4288], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4296], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4304], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4296]
+  mov rdx, [rbp-4304]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L439
+  .L438:
+  cmp rbx, 14
+  jne .L440
+  .L438x:
+  lea rax, [rip + .Llit_86]
+  mov qword ptr [rbp-4312], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4320], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4328], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4320]
+  mov rdx, [rbp-4328]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L441
+  .L440:
+  cmp rbx, 13
+  jne .L442
+  .L440x:
+  lea rax, [rip + .Llit_111]
+  mov qword ptr [rbp-4336], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4344], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4352], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4344]
+  mov rdx, [rbp-4352]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L443
@@ -241406,82 +244108,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   jne .L448
   .L446x:
   lea rax, [rip + .Llit_87]
-  mov qword ptr [rbp-4264], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-4272], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-4280], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-4272]
-  mov rdx, [rbp-4280]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L449
-  .L448:
-  cmp rbx, 9
-  jne .L450
-  .L448x:
-  lea rax, [rip + .Llit_53]
-  mov qword ptr [rbp-4288], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-4296], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-4304], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-4296]
-  mov rdx, [rbp-4304]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L451
-  .L450:
-  cmp rbx, 8
-  jne .L452
-  .L450x:
-  lea rax, [rip + .Llit_49]
-  mov qword ptr [rbp-4312], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-4320], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-4328], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-4320]
-  mov rdx, [rbp-4328]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L453
-  .L452:
-  cmp rbx, 7
-  jne .L454
-  .L452x:
-  lea rax, [rip + .Llit_47]
-  mov qword ptr [rbp-4336], rax
-  mov rdi, rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
-  mov qword ptr [rbp-4344], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-4352], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-4344]
-  mov rdx, [rbp-4352]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
-  jmp .L455
-  .L454:
-  cmp rbx, 6
-  jne .L456
-  .L454x:
-  lea rax, [rip + .Llit_793]
   mov qword ptr [rbp-4360], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241495,12 +244121,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4376]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L457
-  .L456:
-  cmp rbx, 5
-  jne .L458
-  .L456x:
-  lea rax, [rip + .Llit_792]
+  jmp .L449
+  .L448:
+  cmp rbx, 9
+  jne .L450
+  .L448x:
+  lea rax, [rip + .Llit_53]
   mov qword ptr [rbp-4384], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241514,12 +244140,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4400]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L459
-  .L458:
-  cmp rbx, 4
-  jne .L460
-  .L458x:
-  lea rax, [rip + .Llit_791]
+  jmp .L451
+  .L450:
+  cmp rbx, 8
+  jne .L452
+  .L450x:
+  lea rax, [rip + .Llit_49]
   mov qword ptr [rbp-4408], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241533,12 +244159,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4424]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L461
-  .L460:
-  cmp rbx, 3
-  jne .L462
-  .L460x:
-  lea rax, [rip + .Llit_61]
+  jmp .L453
+  .L452:
+  cmp rbx, 7
+  jne .L454
+  .L452x:
+  lea rax, [rip + .Llit_47]
   mov qword ptr [rbp-4432], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241552,12 +244178,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4448]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L463
-  .L462:
-  cmp rbx, 2
-  jne .L464
-  .L462x:
-  lea rax, [rip + .Llit_790]
+  jmp .L455
+  .L454:
+  cmp rbx, 6
+  jne .L456
+  .L454x:
+  lea rax, [rip + .Llit_800]
   mov qword ptr [rbp-4456], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241571,12 +244197,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4472]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L465
-  .L464:
-  cmp rbx, 1
-  jne .L466
-  .L464x:
-  lea rax, [rip + .Llit_67]
+  jmp .L457
+  .L456:
+  cmp rbx, 5
+  jne .L458
+  .L456x:
+  lea rax, [rip + .Llit_799]
   mov qword ptr [rbp-4480], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241590,12 +244216,12 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov rdx, [rbp-4496]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L467
-  .L466:
-  test rbx, rbx
-  jne .L468
-  .L466x:
-  lea rax, [rip + .Llit_70]
+  jmp .L459
+  .L458:
+  cmp rbx, 4
+  jne .L460
+  .L458x:
+  lea rax, [rip + .Llit_798]
   mov qword ptr [rbp-4504], rax
   mov rdi, rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
@@ -241607,6 +244233,82 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtTarget:
   mov qword ptr [rdx], 1
   mov rax, [rbp-4512]
   mov rdx, [rbp-4520]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L461
+  .L460:
+  cmp rbx, 3
+  jne .L462
+  .L460x:
+  lea rax, [rip + .Llit_61]
+  mov qword ptr [rbp-4528], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4536], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4544], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4536]
+  mov rdx, [rbp-4544]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L463
+  .L462:
+  cmp rbx, 2
+  jne .L464
+  .L462x:
+  lea rax, [rip + .Llit_797]
+  mov qword ptr [rbp-4552], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4560], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4568], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4560]
+  mov rdx, [rbp-4568]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L465
+  .L464:
+  cmp rbx, 1
+  jne .L466
+  .L464x:
+  lea rax, [rip + .Llit_67]
+  mov qword ptr [rbp-4576], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4584], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4592], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4584]
+  mov rdx, [rbp-4592]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L467
+  .L466:
+  test rbx, rbx
+  jne .L468
+  .L466x:
+  lea rax, [rip + .Llit_70]
+  mov qword ptr [rbp-4600], rax
+  mov rdi, rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeRtLabel
+  mov qword ptr [rbp-4608], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-4616], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-4608]
+  mov rdx, [rbp-4616]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L469
@@ -242315,7 +245017,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtValueArity:
   cmp rbx, 137
   jne .L625
   .L623x:
-  mov rax, 0
+  mov rax, 1
   jmp .L626
   .L625:
   cmp rbx, 136
@@ -242477,7 +245179,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_nativeRtValueArity:
   cmp rbx, 110
   jne .L679
   .L677x:
-  mov rax, 0
+  mov rax, 1
   jmp .L680
   .L679:
   cmp rbx, 109
