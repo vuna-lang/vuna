@@ -317,6 +317,7 @@ runPackagesGo opts pkgs root =
           do
             start <- clockNow
             env <- makeEnv root pkgs
+            _ <- warmBaseStore env
             let driver = driverOf opts sources
             results <- raise (TDriver.runIO env driver)
             _ <- printResult driver results
@@ -350,6 +351,24 @@ printResult driver results =
     let text = TDriver.render driver results
     _ <- consolePrint "${text}\n"
     pure 0
+
+-- | 内部：把 base 接口预热进包测试的对象库（与 suite 的 `warmIfaces` 同口径）。
+--
+-- 没有这一步，每个 sidecar 子进程都要自己从源码装载 base；REPL 的类型打印会退化成
+-- `Core.Int` 之类的限定名，缓存命中用例也会全部显示 stale。
+warmBaseStore : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => TEnv.Env -> Eff r Unit
+warmBaseStore env =
+  do
+    hasIface <- pathExistsDir "${env.envStore}/iface"
+    if hasIface then
+      pure MkUnit
+    else
+      do
+        exe <- EffEnv.envExecPath
+        declared <- EffEnv.envGetEnv "VUNA"
+        let vuna = if declared == "" then vunaOf exe else declared
+        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", "VUNA_BASE=${env.envBase}", vuna, "check", env.envBase]
+        pure MkUnit
 
 -- | 内部：构造驱动器选项。
 driverOf : PkgTestOpts -> List TSource.Source -> TDriver.Driver
@@ -888,10 +907,17 @@ runSideProc cwd observe merge stdinText outDir argv =
 -- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`）。
 substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> String
 substSideText sctx env sidecar caseTmp text =
-  replaceAll
-    "$VUNA"
-    sctx.sctxVuna
-    (replaceAll "$VUNA_BASE" env.envBase (replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo (replaceAll "$TMPDIR" caseTmp (replaceAll "$PKG" sidecar.scPkgDir text)))))
+  let
+    sentinel = strPack [1]
+    prepared =
+      replaceAll
+        "$VUNA_BASE"
+        env.envBase
+        (replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo text))
+    masked = replaceAll "$VUNA_" sentinel prepared
+    withVuna = replaceAll "$VUNA" sctx.sctxVuna masked
+    restored = replaceAll sentinel "$VUNA_" withVuna
+  in replaceAll "$TMPDIR" caseTmp (replaceAll "$PKG" sidecar.scPkgDir restored)
 
 -- | 内部：文本替换。
 replaceAll : String -> String -> String -> String

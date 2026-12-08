@@ -15,6 +15,19 @@ export VUNA_BASE VUNA_SEED
 VUNA_PKG_STATE=$(mktemp -d "${TMPDIR:-/tmp}/vuna-pkg-test-store.XXXXXX")
 export VUNA_PKG_STATE
 
+# 与 suite 同口径：把 Nix 预热的对象库（base / vunac 接口）拷进本次 run 的私有 store。
+# 冷 store 会让 REPL 类型打印退化成 `Core.Int`、缓存命中用例全部显示 stale。
+if [ -n "${VUNA_PKG_STATE_SEED:-}" ]; then
+  old_ifs=$IFS
+  IFS=':'
+  for seed in $VUNA_PKG_STATE_SEED; do
+    [ -d "$seed" ] || continue
+    cp -a --reflink=auto --no-preserve=mode "$seed/." "$VUNA_PKG_STATE/"
+  done
+  IFS=$old_ifs
+  chmod -R u+w "$VUNA_PKG_STATE"
+fi
+
 JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1
 
@@ -24,5 +37,12 @@ if [ -n "${VUNA_TEST_SHARD:-}" ]; then
   SHARD_ARGS="--shard $VUNA_TEST_SHARD"
 fi
 
+TIER_ARGS=""
+if [ -n "${VUNA_TEST_TIERS:-}" ]; then
+  for t in $VUNA_TEST_TIERS; do
+    TIER_ARGS="$TIER_ARGS --tier $t"
+  done
+fi
+
 # shellcheck disable=SC2086
-exec "$VUNA" test --all --pkg-tests-only --jobs "$JOBS" $SHARD_ARGS
+exec "$VUNA" test --all --pkg-tests-only --jobs "$JOBS" $SHARD_ARGS $TIER_ARGS
