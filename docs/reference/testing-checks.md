@@ -285,8 +285,9 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
 - `vuna-native-surface`：native 平台面（syscall 站点、`.bss` 宿主缓冲上限、内核路径）
   对 `checks/data/native-surface.baseline`；平台知识只能经这条基线变化
   （见 [native-platform.md](native-platform.md)）；
-- `vuna-toolchain-native-build`：`cli/toolchain/fmt/lint/lsp/repl/test/dev` 每个包用
-  native 编译器 `pack` 并启动一次产物，覆盖「工具链包 × native 构建」矩阵；
+- `vuna-toolchain-native-build`：`vunac/cli/toolchain/fmt/lint/lsp/repl/test/dev` 每个包用
+  native 编译器 `pack`，组装后只用 native 二进制跑功能冒烟（check / fmt / lint / dev checks /
+  test --list / repl），覆盖「工具链包 × native 构建 + 功能」矩阵；
 - `vuna-native-artifact`：最小程序的 `runtime.s` / `Main.s` 逐字节基线。`runtime.s` 与
   程序无关、覆盖全部运行时函数，因此纯重构必须保持它不变（见 [native-runtime.md](native-runtime.md) §2）；
 - `vuna-native-codegen-growth`：native codegen 的两类探针——右深标量链

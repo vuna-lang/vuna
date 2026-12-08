@@ -1,8 +1,10 @@
 #!/bin/sh
-# checks.vuna-toolchain-native-build：每个工具链包用 native 编译器构建，并跑一次入口。
+# checks.vuna-toolchain-native-build：每个工具链包用 native 编译器构建，并通过 native
+# CLI 跑一轮功能冒烟。
 #
-# 覆盖 P4 的「包 × native 构建」矩阵：fmt/lint/lsp/repl/test/dev/toolchain 这些包
-# 以前只由 ocaml 宿主编译器构建过，换后端后必须证明它们也能被 native 编译器编出来。
+# 覆盖 P4 的「包 × native 构建 + 功能」矩阵：fmt/lint/lsp/repl/test/dev/toolchain 这些包
+# 以前只由 ocaml 宿主编译器构建过，换后端后必须证明它们也能被 native 编译器编出来，
+# 而且组装到一起后命令真的能用（不只是 `--help` 不崩）。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，$VUNA 是产品 CLI
 # （devShell 注入）。每个包独立 `VUNA_PKG_STATE`，不污染开发缓存。
@@ -17,14 +19,17 @@ trap 'rm -rf "$work"' EXIT
 export VUNA_PKG_STATE="$work/state"
 mkdir -p "$VUNA_PKG_STATE"
 
-packages="cli toolchain fmt lint lsp repl test dev"
+packages="vunac cli toolchain fmt lint lsp repl test dev"
 rows="$work/rows.tsv"
+exec_dir="$work/exec"
 : >"$rows"
+mkdir -p "$exec_dir"
 
-# 包目录 → 产物二进制名（`pack` 按包名的最后一段命名）。
+# 包目录 → 产物二进制名（`pack` 按包名命名）。
 binary_of() {
   case "$1" in
     cli) printf 'vuna\n' ;;
+    vunac) printf 'vunac\n' ;;
     *) printf 'vuna-%s\n' "$1" ;;
   esac
 }
@@ -42,23 +47,42 @@ for pkg in $packages; do
     echo "toolchain-native: $pkg missing $out/bin/$bin" >&2
     exit 1
   fi
-  # 冒烟：产物能启动。cli 断言版本；插件只要求不崩（segfault = 139）。
-  smoke="$work/$pkg.smoke"
-  if [ "$pkg" = "cli" ]; then
-    if ! timeout 10 "$out/bin/$bin" --version >"$smoke" 2>&1; then
-      echo "toolchain-native: $pkg --version failed" >&2
-      cat "$smoke" >&2
-      exit 1
-    fi
-    grep -q '^vuna ' "$smoke" || { echo "toolchain-native: $pkg --version output unexpected" >&2; cat "$smoke" >&2; exit 1; }
-  else
-    timeout 10 "$out/bin/$bin" --help >"$smoke" 2>&1 || true
-  fi
-  printf '%s\tnative\t%s\n' "$pkg" "$(head -1 "$smoke")" >>"$rows"
+  cp "$out/bin/$bin" "$exec_dir/$bin"
+  printf '%s\tnative-built\t%s\n' "$pkg" "$bin" >>"$rows"
 done
 
+# ---- 功能冒烟：只用刚组装出的 native 二进制（含 native 编译器）----
+export VUNA_EXEC_PATH="$exec_dir"
+export VUNA="$exec_dir/vuna"
+export VUNA_PKG_STATE="$work/state-func"
+mkdir -p "$VUNA_PKG_STATE"
+
+fixture="$work/fixture.vuna"
+printf 'main : Int\nmain = 1 + 2\n' >"$fixture"
+
+smoke() {
+  name=$1
+  shift
+  log="$work/smoke-$name.log"
+  if ! "$@" >"$log" 2>&1; then
+    echo "toolchain-native: functional smoke '$name' failed" >&2
+    cat "$log" >&2
+    exit 1
+  fi
+  printf 'functional\t%s\tok\n' "$name" >>"$rows"
+}
+
+smoke version "$VUNA" --version
+smoke check "$VUNA" check "$fixture"
+smoke fmt-check "$VUNA" fmt --check packages/base/lib/Base/Data/Bool.vuna
+smoke lint "$VUNA" lint --max-warnings 0 packages/base/lib/Base/Data/Bool.vuna
+smoke dev-checks "$exec_dir/vuna-dev" checks plan --list
+smoke test-list "$VUNA" test --list
+smoke repl sh -c 'printf "1 + 2\n" | "$VUNA" repl | grep -q "vuna> 3"'
+
 {
-  echo "# package\tbuild\tfirst output line"
+  echo "# package/phase\tresult\tdetail"
   cat "$rows"
 } >"$OUT/toolchain-native.tsv"
-echo "toolchain-native: 8/8 packages built and started"
+count=$(printf '%s\n' $packages | wc -l | tr -d ' ')
+echo "toolchain-native: $count packages native-built; 7 functional smokes passed"
