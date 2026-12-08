@@ -134,6 +134,7 @@ sigalrmSetLabel 8
 stackTopLabel 8
 threadStackBytesLabel 8
 timeoutArmedLabel 8
+vdsoClockPtrLabel 8
 zeroCtorLabel 8
 # 内核路径 / env 键
 /bin/sh
@@ -144,5 +145,6 @@ VUNA_NATIVE_CPUS
 VUNA_NATIVE_FIBER_SELFTEST
 VUNA_NATIVE_INHERIT
 VUNA_NATIVE_MEM_LIMIT
+VUNA_NATIVE_NO_VDSO
 VUNA_NATIVE_STACK_MB
 VUNA_NATIVE_TIMEOUT_MS

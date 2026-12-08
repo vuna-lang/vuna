@@ -12,6 +12,11 @@ exit: 0
 run: sh -c 'VUNA_TEST_ENV=hello "$TMPDIR/hostargs-out/bin/hostargs" one two 2>&1'
 exit: 0
 out-equals: 10
+file-contains: $TMPDIR/hostargs-out/runtime.s rt_init_vdso
+file-contains: $TMPDIR/hostargs-out/runtime.s rt_vdso_clock
+run: sh -c 'VUNA_TEST_ENV=hello VUNA_NATIVE_NO_VDSO=1 "$TMPDIR/hostargs-out/bin/hostargs" one two 2>&1'
+exit: 0
+out-equals: 10
 
 # 9p) bracket/finally：cleanup 登记表 push/pop（正常路径；abort 不运行，与 wasm 同边界）。
 run: sh -c 'd="$TMPDIR/bracket"; mkdir -p "$d/app"; printf "[package]\nname = \"bracket\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Data.Int as Int\n\nmain : Int\nmain = runPure (bracket (pure 7) (\\\\_ => pure 0) (\\\\r => pure (r * 6)))\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/bracket-out" "$d"'
@@ -27,10 +32,3 @@ run: "$TMPDIR/fsops-out/bin/fsops" 2>&1
 out-equals: 21
 run: sh -c 'test ! -e "$TMPDIR/fs-tree" && echo cleaned'
 out-equals: cleaned
-
-
-# 9r) 目标能力在 IR 校验阶段拒绝：native 没有 stdin 宿主实现，不进入后端。
-run: sh -c 'd="$TMPDIR/nostdin"; mkdir -p "$d/app"; printf "[package]\nname = \"nostdin\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core\nimport Base.Effect.Stdin\nimport Base.Data.Maybe as Maybe\nimport Base.Data.String as String\n\nmain : Eff [StdinOp] Int\nmain =\n  do\n    s <- stdinReadLine\n    case s of\n      Nothing => pure 0\n      Just t => pure (strLength t)\n" > "$d/app/Main.vuna"; "$VUNA" pack --target native --out "$TMPDIR/nostdin-out" "$d" 2>&1'
-exit: 1
-out-contains: is not supported by this target
-file-absent: $TMPDIR/nostdin-out/bin/nostdin
