@@ -78,6 +78,10 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 描述按 [`.github/pull_request_template.md`](.github/pull_request_template.md) 填写，必须写清
 `Closes #N` / `Refs #N`、「跑过什么 / 没跑什么」、seed 与后端影响。
 
+PR 的粒度是**完整交付**而不是一个提交：提交聚焦（一次一件事），PR 则要能独立 review / 验证 /
+回滚，通常含实现 + 测试 + 文档（+ `chore(seed)`）。不要把一件工作按提交拆成串行小 PR，
+理由见 [workflow.md §3](.agents/rules/workflow.md)「提交聚焦，PR 完整」。
+
 ## 5. PR 门禁
 
 必需检查是 `pr / run`（fmt + lint + 自检）与 `gates / run`（PR 上按 `type` + `pkg` /

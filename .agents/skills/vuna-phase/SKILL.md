@@ -42,6 +42,8 @@ PR 一律 `--base main`。有硬代码依赖的 phase 串行——等前一个�
 - **并行**：两 phase 只共享 issue 或主题，代码上互不依赖——各自从 `origin/main` 切分支，
   两个 PR 同时推进。
 - 拆分粒度看一个 phase 能否独立通过门禁并合进 `main`；不能就继续拆，不要靠后续 phase 补齐。
+- 拆 phase 是「单个 PR 装不下」时的做法；能在一个 PR 内完整验收的工作不要按提交拆成串行小 PR
+  （[workflow.md](../rules/workflow.md)「提交聚焦，PR 完整」）。
 
 ## 4. orchestrator 协议
 
