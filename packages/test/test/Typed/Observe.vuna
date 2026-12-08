@@ -10,6 +10,7 @@ import Base.Data.String
 import Test.Action as Action
 import Test.Case as Case
 import Test.Expect as Expect
+import Test.Host
 import Test.Kit as Kit
 import Test.Observe as Observe
 
@@ -70,6 +71,40 @@ results =
         (Expect.passed (Observe.checkCaseExpect [obs, { other | obsOut = "different" }] (Expect.ECross [0, 1])))),
     ("strip-build",
       Observe.stripBuildProgress "compile A\nbuilt B\nskipped (library): x\nhello" == "hello"),
+    ("merged", let
+        m = Observe.observationOfMerged (ProcResult 2 "out" "err" False)
+      in m.obsOut == "outerr" && m.obsExit == 2),
+    ("stage-pass",
+      allPassed
+        (Observe.stageExpectations (Observe.namedStage "run" obs [Expect.EText "hello\nworld"]))),
+    ("stage-label",
+      firstFailureName (Observe.stageExpectations (Observe.namedStage "run" obs [Expect.EExit 1]))
+        == "run: exit"),
+    ("stage-hint",
+      contains
+        "add its id"
+        (firstFailureDetail (Observe.stageExpectations (Observe.withStageHint "add its id to interp-compile.txt" (Observe.namedStage "interp" obs [Expect.EExit 1]))))),
+    ("exit-detail",
+      contains
+        "world"
+        (Expect.expectationDetailOf (Observe.checkObservation { obs | obsExit = 3 } (Expect.EExit 0)))),
     ("paths", Expect.expectPathsOf (Expect.EFile "x" "") == ["x"]),
     ("label", Expect.expectLabelOf (Expect.EExit 0) == "exit")
   ]
+
+-- | 断言列表是否全部通过。
+allPassed : List Expect.Expectation -> Bool
+allPassed [] = True
+allPassed (e :: rest) = Expect.passed e && allPassed rest
+
+-- | 第一个失败断言的名字（没有失败给空串）。
+firstFailureName : List Expect.Expectation -> String
+firstFailureName [] = ""
+firstFailureName (e :: rest) =
+  if Expect.passed e then firstFailureName rest else Expect.expectationNameOf e
+
+-- | 第一个失败断言的详情（没有失败给空串）。
+firstFailureDetail : List Expect.Expectation -> String
+firstFailureDetail [] = ""
+firstFailureDetail (e :: rest) =
+  if Expect.passed e then firstFailureDetail rest else Expect.expectationDetailOf e
