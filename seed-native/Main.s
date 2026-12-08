@@ -12701,7 +12701,7 @@ vuna_Traversable_8d5b00b732ee433e_Core_x36_46_x36_List_f_lam1132:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_liftA2_x36_s9154
+  jmp vuna_Core_x46_liftA2_x36_s9156
   .L1139:
   call rt_trap_impossible
   .L1140:
@@ -15899,6 +15899,10 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWorkerStackBytes], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWorkerMax
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWorkerMax], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWorkerDefaultCap
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWorkerDefaultCap], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWorkerMinSegs
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWorkerMinSegs], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcStressLabel
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcStressLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcStressCountLabel
@@ -16319,22 +16323,22 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Driver_x46_CompilerCli_x46_checkFixPasses], rax
   call vuna_Main_x46_describeText
   mov [rip + rt_caf_Main_x46_describeText], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9165
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9165], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9170
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9170], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9171
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9171], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9203
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9203], rax
-  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9204
-  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9204], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9167
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9167], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9172
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9172], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9173
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9173], rax
   call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9205
   mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9205], rax
   call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9206
   mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9206], rax
   call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9207
   mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9207], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9208
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9208], rax
+  call vuna_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9209
+  mov [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9209], rax
   call vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes
   mov [rip + rt_caf_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes], rax
   call vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms

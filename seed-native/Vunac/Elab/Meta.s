@@ -2121,7 +2121,7 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_globalsLookup:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9180
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9182
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2186,14 +2186,14 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_globalsTableOf:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9169
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9171
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9167
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9169
 .globl vuna_Vunac_x46_Elab_x46_Meta_x46_collectSigsInto
 vuna_Vunac_x46_Elab_x46_Meta_x46_collectSigsInto:
   push rbp
@@ -2882,7 +2882,7 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_collectSigs:
   mov qword ptr [rbp-88], rax
   mov rdi, [rbp-80]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9169
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9171
   mov qword ptr [rbp-96], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-104], rax
@@ -3534,7 +3534,7 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_dtDataLookupEc:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9180
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9182
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3752,7 +3752,7 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_dtCtorLookupEc:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9180
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9182
 .globl vuna_Vunac_x46_Elab_x46_Meta_x46_isDataFamilyName
 vuna_Vunac_x46_Elab_x46_Meta_x46_isDataFamilyName:
   push rbp
@@ -8341,7 +8341,7 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_headArgRigsOf:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-40]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9180
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9182
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -9880,7 +9880,7 @@ vuna_Vunac_x46_Elab_x46_Meta_x46_zonkValueOnly:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9169
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9171
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-16]
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecSolsP
