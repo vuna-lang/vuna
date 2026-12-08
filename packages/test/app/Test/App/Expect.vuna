@@ -23,16 +23,6 @@ import Vunac.Base.Diagnostic
 import Vunac.Base.Loc
 import Vuna.Json
 
--- | 一条比较结果。runner 把它翻译成自己的 `Assertion`；本模块不定义断言记录，
--- 避免与 `Test.Run` 的 `Assertion` 字段名冲突。
-export record ExpectDiff where
-  -- | 比较项名字（`<名称> count` 或 `<名称>[<序号>]`）。
-  diffName : String
-  -- | 该项是否通过。
-  diffOk : Bool
-  -- | 失败时的对照说明（期望与实际并列）。
-  diffDetail : String
-
 -- | 诊断显示上限：与 `CliOpts` 默认 `optMaxErrors = 20` 一致（`takeDiags` 同语义）。
 export maxShownDiags : Int
 maxShownDiags = 20
@@ -209,79 +199,9 @@ expectKeys repoRoot testRoot base caseRel text =
         Just (JArr ds) => OkC (List.take maxShownDiags (map (jsonDiagKey testRoot base caseRel) ds))
         _ => ErrC (jsonErr "missing `diagnostics` array")
 
--- ---------------------------------------------------------------
--- 平铺顺序无关比较
--- ---------------------------------------------------------------
--- | 插入排序（升序，按 `<=` 比较字符串）。
-export sortKeys : List String -> List String
-sortKeys [] = []
-sortKeys (x :: rest) = insertKey x (sortKeys rest)
-
--- | 内部：插入排序的一步——把 `x` 插进已排序列表的正确位置。
-insertKey : String -> List String -> List String
-insertKey x [] = [x]
-insertKey x (y :: rest) = if x <= y then x :: y :: rest else y :: insertKey x rest
-
--- | 排序后比较。`--json` 输出顺序与 `ErrC` 的 children 顺序不同，因此断言口径是
--- 多重集：条数 + 排序后逐项定序比对，不锁定枚举顺序（顺序由渲染层门禁守）。
-export compareSortedKeys : String -> List String -> List String -> List ExpectDiff
-compareSortedKeys name expected actual = compareKeys name (sortKeys expected) (sortKeys actual)
-
 -- | 内部：把 JSON 读取错误包成无位置的驱动诊断。
 jsonErr : String -> Diagnostic
 jsonErr msg = diagNoLoc SevError PhDriver CatTool msg msg
-
--- ---------------------------------------------------------------
--- 比较
--- ---------------------------------------------------------------
--- | 按原顺序比较两列键：先报条数，再逐项对比公共前缀，最后分别报「期望多出来的」
--- 与「实测多出来的」。拆成单列表递归是为了满足 SCT 终止性检查。
-export compareKeys : String -> List String -> List String -> List ExpectDiff
-compareKeys name expected actual =
-  let
-    common = List.zip expected actual
-    n = listLength common
-    headA =
-      ExpectDiff
-        "${name} count"
-        (n == listLength expected && n == listLength actual)
-        "expected ${strOfInt (listLength expected)} diagnostic(s), got ${strOfInt (listLength actual)}\n  expected: ${join " ; " expected}\n  actual:   ${join " ; " actual}"
-    pairA = comparePairs name 0 common
-    missingA = compareMissing name n (List.drop n expected)
-    extraA = compareExtra name n (List.drop n actual)
-  in (::) headA (append pairA (append missingA extraA))
-
--- | 内部：公共前缀逐项比对（序号从 `idx` 起）。
-comparePairs : String -> Int -> List (String, String) -> List ExpectDiff
-comparePairs name _ [] = []
-comparePairs name idx (p :: rest) =
-  let
-    e = firstOf p
-    a = secondOf p
-  in (::)
-    (ExpectDiff "${name}[${strOfInt idx}]" (e == a) "expected: ${e}\n  actual:   ${a}")
-    (comparePairs name (idx + 1) rest)
-
--- | 内部：期望侧多出来的键逐条报失败（序号从 `idx` 起）。
-compareMissing : String -> Int -> List String -> List ExpectDiff
-compareMissing name _ [] = []
-compareMissing name idx (e :: rest) =
-  (::)
-    (ExpectDiff "${name}[${strOfInt idx}]" False "missing diagnostic: ${e}")
-    (compareMissing name (idx + 1) rest)
-
--- | 内部：实测侧多出来的键逐条报失败（序号从 `idx` 起）。
-compareExtra : String -> Int -> List String -> List ExpectDiff
-compareExtra name _ [] = []
-compareExtra name idx (a :: rest) =
-  (::)
-    (ExpectDiff "${name}[${strOfInt idx}]" False "unexpected diagnostic: ${a}")
-    (compareExtra name (idx + 1) rest)
-
--- | 内部：列表长度。
-listLength : List a -> Int
-listLength [] = 0
-listLength (_ :: rest) = 1 + listLength rest
 
 -- | 内部：`Int` → 十进制文本。
 strOfInt : Int -> String

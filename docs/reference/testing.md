@@ -141,7 +141,7 @@ repo 自测由 `vuna test <pkg>` 驱动（原生 Vuna 实现，不是 shell
   调度：`Test.Schedule.lpt` 按耗时 LPT 分桶，`runPar` 用 `parMapEffWith` 每桶一个 worker、
   结果按全局下标稳定合并（`k <= 1` 顺序执行，worker 内不再嵌套并行）。
   `Test.Expect` 统一失败结构（path / expected / actual / diff / hint），soft 断言全收集、
-  `hardFail` 中止；诊断只比 `(severity, code, file, line, col)` 多重集；归一化覆盖路径
+  `hardFail` 中止；诊断投影成 `severity|code|file|line|col` 规范行后用 `EMultisetText` 比较；归一化覆盖路径
   （`<ROOT>` / `<BASE>` / `<TMP>`）、`0x...` 地址与 `us`/`ms`/`s` 时长。
 
 ### typed frontend（`test/Typed/*.vuna`）

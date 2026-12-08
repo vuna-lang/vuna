@@ -15,6 +15,7 @@ import Vunac.Base.Diagnostic
 import qualified Vunac.Base.Diagnostic.Render
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Test.Observe as TObserve
 import Test.App.Pipeline.Action as Action
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Expect
@@ -53,18 +54,19 @@ export expectHasErrorOf : Check (List String) -> Bool
 expectHasErrorOf (OkC keys) = expectHasError keys
 expectHasErrorOf (ErrC _) = False
 
--- | `ExpectDiff` → `Expectation`。
-export diffToExpectation : ExpectDiff -> TExpect.Expectation
-diffToExpectation d = TExpect.expectTrue d.diffName d.diffOk d.diffDetail
-
 -- | 按键序列比较生成断言；期望文件读不到时给一条失败断言。
 export keyExpectations : VEnv.Env -> String -> Check (List String) -> Check (List Diagnostic) -> List TExpect.Expectation
 keyExpectations env diagPath (ErrC e) _ =
   [TExpect.expectTrue "expect file" False "cannot read ${diagPath}: ${diagText e}"]
 keyExpectations env diagPath (OkC expectedKeys) actualR =
-  map
-    diffToExpectation
-    (compareSortedKeys "diag" expectedKeys (actualKeysOf env (caseRelOf env diagPath) actualR))
+  [keyExpectation expectedKeys (actualKeysOf env (caseRelOf env diagPath) actualR)]
+
+-- | 诊断键的多重集断言：期望与实际各投影成规范行，用核心的 `EMultisetText` 比较。
+keyExpectation : List String -> List String -> TExpect.Expectation
+keyExpectation expected actual =
+  TObserve.checkObservation
+    { TObserve.emptyObservation | obsOut = join "\n" actual }
+    (TExpect.EMultisetText expected)
 
 -- | check 结果里的全部诊断（`ErrC` 展开 children）。
 export diagsOfCheck : Check (List Diagnostic) -> List Diagnostic
