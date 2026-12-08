@@ -84,7 +84,11 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   检查，开启时按分配字节数原子累加，每 64 KiB 记一条带栈样本。`sampleStop` 停表后写出
   `vuna.sample.cpu` / `vuna.sample.mem`（`args.stack` 是 PC 数组，用
   `addr2line -e <bin> <pc>` 归因）与 `vuna.counter.sample.{cpu,mem}`。`mode` 支持
-  `cpu` / `mem` / `both`。native 仍不写 `Gc` 计数器与 RSS 读数。实现见
+  `cpu` / `mem` / `both`。`sampleStop` 还写进程读数：`vuna.counter.heap.words`、
+  `vuna.counter.alloc.words`、`vuna.counter.mem.rss_bytes` / `.peak_rss_bytes`
+  （读 `${VUNA_OBS_PROC:-/proc}/self/status` 的 `VmRSS` / `VmHWM`；读不到写
+  `vuna.mark.mem.rss.unavailable`）。trace 有 `VUNA_OBS_MAX_BYTES`（缺省 64 MiB）硬上限：
+  超过后写一条 `vuna.mark.obs.trace.truncated` 并停止写。实现见
   `Vuna.Target.Native.ObsRuntime`，规范见 [observability.md](../tooling/observability.md) O12 / §4.1。
 
 ## 资源限制

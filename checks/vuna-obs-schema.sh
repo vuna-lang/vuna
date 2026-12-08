@@ -11,8 +11,10 @@
 #      `vuna.parse.lex` / `vuna.parse.syntax`（证明 lex 与语法分析可分别归因）；
 #   5. check 的 trace 不含 `vuna.codegen.lower` / `.unit` / `.entry`（gh#80：check
 #      不 lowering、不装配 IR，这三段只属于 build / `dev ir`）；
-#   6. native CPU / 内存采样：`--target native` 的小应用在 `VUNA_OBS=1` 下产出带
-#      多帧栈的 `vuna.sample.cpu` / `vuna.sample.mem` 与对应计数器，关闭时不写 trace。
+#   6. native CPU / 内存采样与进程读数：`--target native` 的小应用在 `VUNA_OBS=1` 下产出
+#      带多帧栈的 `vuna.sample.cpu` / `vuna.sample.mem`、对应计数器、`heap.words` /
+#      `alloc.words` / RSS / 峰值 RSS；`VUNA_OBS_MAX_BYTES` 会把 trace 截断；
+#      关闭时不写 trace。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNA 由 Nix 注入。
@@ -183,9 +185,28 @@ grep -q '"name":"vuna.sample.mem","args":{"stack":\["0x[0-9a-f]*","0x' "$strace"
   || fail "native memory sample has no unwound stack (expected >=2 frames)"
 grep -q '"name":"vuna.counter.sample.cpu"' "$strace" || fail "native trace has no CPU sample counter"
 grep -q '"name":"vuna.counter.sample.mem"' "$strace" || fail "native trace has no memory sample counter"
+for counter in vuna.counter.heap.words vuna.counter.alloc.words \
+  vuna.counter.mem.rss_bytes vuna.counter.mem.peak_rss_bytes; do
+  grep -q "\"name\":\"$counter\"" "$strace" || fail "native trace has no $counter"
+done
 "$VUNA_DEV" obs validate "$strace" >"$OUT/validate-sample.out" 2>&1 || {
   cat "$OUT/validate-sample.out" >&2
   fail "vuna-dev obs validate rejected the native sampling trace"
+}
+
+# trace 体积上限：小上限下必须截断并写标记，文件不能继续增长。
+rm -rf "$OUT/trace-cap"
+VUNA_OBS=1 VUNA_OBS_MAX_BYTES=4096 VUNA_OBS_DIR="$OUT/trace-cap" "$sbin" >"$OUT/sample-cap.out" 2>&1 ||
+  fail "native sampling app run (trace cap) failed"
+ctrace=$(find "$OUT/trace-cap" -name '*.jsonl' -type f 2>/dev/null | head -1)
+[ -n "$ctrace" ] || fail "native trace cap run produced no trace"
+grep -q '"name":"vuna.mark.obs.trace.truncated"' "$ctrace" \
+  || fail "capped native trace has no truncation mark"
+csize=$(wc -c <"$ctrace" | tr -d ' ')
+[ "$csize" -le 8192 ] || fail "capped native trace is too large ($csize bytes)"
+"$VUNA_DEV" obs validate "$ctrace" >"$OUT/validate-cap.out" 2>&1 || {
+  cat "$OUT/validate-cap.out" >&2
+  fail "vuna-dev obs validate rejected the capped native trace"
 }
 
 echo "vuna-obs-schema: ok (traces in $OUT/traces)"
