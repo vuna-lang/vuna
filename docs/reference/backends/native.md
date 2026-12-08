@@ -171,9 +171,15 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 
 - **高阶参数特化**（`Native.Specialize`）：调用点 `IrApp (IrGlobal g) args` 上，若 `g` 的某个
   形参是函数类型、对应实参是静态已知的闭合值，就克隆 `g` 并把该形参的引用替换成这个值。
+  类型类字典是顶层 CAF（`IrGlobal`），数据形参接**顶层全局实参**时也代入（共享引用，不复制
+  求值）；带多个字典形参的函数按轮特化（最多 4 轮），每轮消掉一个形参。
   克隆名 `<原定义>$s<n>`；按（被调名、形参序号、实参**结构指纹**）去重，每个定义最多 8 个
   克隆、整程序最多 64 个。指纹是整棵 IR 的结构编码（`Specialize.irKey`），保证「键相等 ⇒
   值相同」。开放的函数值（带自由变量的 lambda / 引用调用方 binder 的部分应用）不搬到克隆里。
+- **静态字典去虚化**（`Native.Devirt`，`native.devirt`，两遍内联后各跑一次）：`(IrGlobal caf).field` 与
+  `case (IrGlobal caf) of MkDict …` 直接取 CAF 定义体里构造子的对应实参；只认「零参定义 +
+  体（剥掉 cast / 空 λ）是构造子」的形状。`prim_erase f a…` 同步折成 `f a…`，让下一遍内联
+  把实例实现（`fmap` / `Eq` 方法等）变直调，字典投影与间接分派离开热路径。
 - **小函数内联**（`Native.Inline`）：被调是非递归顶层定义、体是 lambda、体节点数 ≤16（纯标量
   体放宽到 64），实参都可安全代入时，把体按 binder 身份代进调用点，并丢掉体的结果位置标记。
   整程序上限 600 次（`OptConfig.ocInlineBudget`），跑两遍。会复制多次的非平凡实参先绑成一条 `IrLet`；小标量 lambda 例外

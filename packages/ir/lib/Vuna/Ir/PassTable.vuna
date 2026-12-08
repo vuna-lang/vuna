@@ -159,6 +159,10 @@ export nativeInlineAgain : PassSpec
 nativeInlineAgain =
   PassSpec "native.inline.again" "native" "inline" PsProgram PcProgram False True True
 
+-- | 静态字典去虚化（`Target.Native.Devirt`）：已知实例 CAF 上的投影 / case 折成字段。
+export nativeDevirt : PassSpec
+nativeDevirt = PassSpec "native.devirt" "native" "fold" PsDef PcModule False True True
+
 export nativeLetFloat : PassSpec
 nativeLetFloat = PassSpec "native.let-float" "native" "fold" PsTerm PcModule False True True
 
@@ -222,6 +226,7 @@ nativePasses =
     nativeLsr,
     nativeInline,
     nativeInlineAgain,
+    nativeDevirt,
     nativeLetFloat,
     nativeCse,
     nativeInlineTail,
