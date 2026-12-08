@@ -257,7 +257,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strCfg:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9169
   mov qword ptr [rbp-136], rax
   mov rdi, 64
   call rt_alloc_fast
@@ -332,7 +332,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCfg:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9155
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9169
   mov qword ptr [rbp-136], rax
   mov rdi, 64
   call rt_alloc_fast
