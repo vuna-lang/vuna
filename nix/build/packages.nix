@@ -206,7 +206,7 @@ let
       # 全新包状态：产物必须只由当前源码 + 当前编译器决定，不能吃上一次构建的接口缓存。
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${vunac-native-seed}/bin/vunac-seed pack --entry packages/vunac/app/Debug/BuiltinArtifact.vuna --target native --out "$TMPDIR/gen" packages/vunac
+      ${vunac-ocaml-seed}/bin/vunac-seed pack --entry packages/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/vunac
       cp "$TMPDIR/gen/bin/vunac" "$out/bin/vunac"
     '';
   };
@@ -224,7 +224,7 @@ let
       export VUNA_ELAB_FULL=1
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${vunac-native-seed}/bin/vunac-seed pack --entry packages/vunac/app/Debug/NativeIr.vuna --target native --out "$TMPDIR/ir" packages/vunac
+      ${vunac-ocaml-seed}/bin/vunac-seed pack --entry packages/vunac/app/Debug/NativeIr.vuna --target native --out "$TMPDIR/ir" packages/vunac
       cp "$TMPDIR/ir/bin/vunac" "$out/bin/vuna-native-ir"
     '';
   };
@@ -263,10 +263,10 @@ let
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        ${vunac-native-seed}/bin/vunac-seed build "packages/${dir}"
+        ${vunac-ocaml-seed}/bin/vunac-seed build "packages/${dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
-        cp ${vunac-native-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vunac-native-seed}/build-id ]; then cp ${vunac-native-seed}/build-id "$out/build-id"; fi
+        cp ${vunac-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-ocaml-seed}/build-id ]; then cp ${vunac-ocaml-seed}/build-id "$out/build-id"; fi
       '';
 
   # 库包派生的对外属性名：改名后的 core / compiler / compiler-base 用新名字，
@@ -334,7 +334,7 @@ let
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_ELAB_FULL=1
-        ${vunac-native-seed}/bin/vunac-seed pack --target native "packages/${dir}" --out "$TMPDIR/vuna-out"
+        ${vunac-ocaml-seed}/bin/vunac-seed pack "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vunac-seed`），
         # 库包 store 也由 seed 构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
@@ -639,9 +639,9 @@ let
       }
       ''
         mkdir -p "$out/bin"
-        cp ${vunac-native-seed}/bin/vunac-seed "$out/bin/vunac"
-        cp ${vunac-native-seed}/cache-tag "$out/cache-tag"
-        if [ -f ${vunac-native-seed}/build-id ]; then cp ${vunac-native-seed}/build-id "$out/build-id"; fi
+        cp ${vunac-ocaml-seed}/bin/vunac-seed "$out/bin/vunac"
+        cp ${vunac-ocaml-seed}/cache-tag "$out/cache-tag"
+        if [ -f ${vunac-ocaml-seed}/build-id ]; then cp ${vunac-ocaml-seed}/build-id "$out/build-id"; fi
       '';
 
   # 浏览器可跑面冒烟（e2e / 按需；**不进 `checks` 门禁**）：Playwright 驱动
