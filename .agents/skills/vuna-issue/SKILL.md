@@ -7,7 +7,7 @@ description: 创建、精炼、领取或收尾 vuna 的 GitHub issue 时使用�
 
 issue 是任务、bug 与方向的载体；PR 通过 `Closes #N` / `Refs #N` 与它联动。
 进度、类型、优先级、关系都是 GitHub 原生字段；标签只用于 `pkg` / `area` 与流程控制。
-完整状态机与标签表见 [docs/reference/github-workflow.md](../../../docs/reference/github-workflow.md)。
+完整状态机与标签表见 [docs/reference/process/github.md](../../../docs/reference/process/github.md)。
 
 ## 1. 两类 backlog
 
