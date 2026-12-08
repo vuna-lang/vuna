@@ -22,8 +22,54 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCounter:
   mov rsp, rbp
   pop rbp
   jmp rt_obs_counter
-.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam2
-vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam2:
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpan
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpan:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  mov qword ptr [rbp-32], rdx
+  .p2align 4
+  .L1:
+  mov rdi, [rbp-16]
+  mov rsi, [rbp-24]
+  mov rdx, [rbp-32]
+  mov rsp, rbp
+  pop rbp
+  jmp rt_obs_span_run
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 64
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-24], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
+  mov rax, rsi
+  mov qword ptr [rbp-40], rdx
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-48], rax
+  call rt_alloc32
+  mov qword ptr [rbp-56], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-40]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-48]
+  mov rdx, [rbp-56]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -58,35 +104,6 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam4:
   sub rsp, 64
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-64], 0
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rbp-24], 0
-  mov rax, [rdi+16]
-  mov qword ptr [rbp-16], rax
-  mov rax, rsi
-  mov qword ptr [rbp-40], rdx
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-48], rax
-  call rt_alloc32
-  mov qword ptr [rbp-56], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-40]
-  mov rdx, [rbp-56]
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-48]
-  mov rdx, [rbp-56]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3
-vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 64
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-64], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
@@ -97,7 +114,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3:
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam4]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-48]
@@ -115,8 +132,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6
-vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6:
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam7
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam7:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -146,14 +163,14 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L7
+  jne .L8
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L8
-  .L7:
+  jmp .L9
+  .L8:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -163,12 +180,12 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L8:
+  .L9:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5
-vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5:
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -189,7 +206,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam7]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -208,14 +225,14 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L9
+  jne .L10
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L10
-  .L9:
+  jmp .L11
+  .L10:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -225,7 +242,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L10:
+  .L11:
   mov rsp, rbp
   pop rbp
   ret
@@ -238,14 +255,14 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L1:
+  .L2:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call rt_obs_span_begin
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam2]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-48]
@@ -256,7 +273,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
   mov qword ptr [rbp-56], rdx
   call rt_alloc32
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam3]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam4]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -271,7 +288,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-80]
@@ -295,7 +312,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStart:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .p2align 4
-  .L11:
+  .L12:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rsp, rbp
@@ -309,7 +326,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStop:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L12:
+  .L13:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
@@ -323,7 +340,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCheck:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .p2align 4
-  .L13:
+  .L14:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_0]
@@ -345,7 +362,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .p2align 4
-  .L14:
+  .L15:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   lea rax, [rip + .Llit_0]
@@ -367,7 +384,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountAt:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L15:
+  .L16:
   mov rdi, 0
   call rt_obs_level
   mov qword ptr [rbp-40], rax
@@ -377,20 +394,20 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountAt:
   mov rsi, rax
   call rt_ge_int
   test rax, rax
-  je .L16
+  je .L17
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rsp, rbp
   pop rbp
   jmp rt_obs_counter
-  .L16:
-  mov rax, 0
   .L17:
+  mov rax, 0
+  .L18:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam21
-vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam21:
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam22
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam22:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -406,14 +423,14 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam21:
   mov rax, [rbp-32]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L22
+  jne .L23
   mov rsi, [rbp-40]
   mov rdi, [rbp-32]
   mov r11, [rdi]
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L22:
+  .L23:
   sub rsp, 8
   mov rax, [rbp-40]
   push rax
@@ -422,7 +439,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam21:
   mov rdi, [rbp-32]
   call rt_apply
   add rsp, 16
-  .L23:
+  .L24:
   mov rsp, rbp
   pop rbp
   ret
@@ -436,7 +453,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L18:
+  .L19:
   mov rdi, 0
   call rt_obs_level
   mov qword ptr [rbp-48], rax
@@ -446,7 +463,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   mov rsi, rax
   call rt_ge_int
   test rax, rax
-  je .L19
+  je .L20
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
   lea rax, [rip + .Llit_1]
@@ -455,7 +472,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   mov qword ptr [rbp-80], rax
   call rt_alloc32
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam21]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam22]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-88]
@@ -472,7 +489,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   mov rsp, rbp
   pop rbp
   jmp rt_obs_span_lab_run
-  .L19:
+  .L20:
   mov rax, [rbp-40]
   mov qword ptr [rbp-104], rax
   mov rax, 0
@@ -480,14 +497,14 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   mov rax, [rbp-104]
   mov rax, [rax+8]
   cmp rax, 1
-  jne .L24
+  jne .L25
   mov rsi, [rbp-112]
   mov rdi, [rbp-104]
   mov r11, [rdi]
   mov rsp, rbp
   pop rbp
   jmp r11
-  .L24:
+  .L25:
   sub rsp, 8
   mov rax, [rbp-112]
   push rax
@@ -496,8 +513,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   mov rdi, [rbp-104]
   call rt_apply
   add rsp, 16
-  .L25:
-  .L20:
+  .L26:
+  .L21:
   mov rsp, rbp
   pop rbp
   ret
@@ -511,7 +528,7 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheck:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   .p2align 4
-  .L26:
+  .L27:
   mov rdi, 2
   mov rsi, [rbp-16]
   mov rdx, [rbp-24]
@@ -519,8 +536,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheck:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt
-.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam28
-vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam28:
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam29
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam29:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -545,10 +562,10 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .p2align 4
-  .L27:
+  .L28:
   call rt_alloc32
   mov qword ptr [rbp-24], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam28]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam29]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-24]
@@ -562,8 +579,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff:
   mov rsp, rbp
   pop rbp
   jmp vuna_Core_x46_effPrim
-.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam30
-vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam30:
+.globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam31
+vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam31:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -590,14 +607,14 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L29:
+  .L30:
   mov rdi, 32
   call rt_alloc_fast
   mov qword ptr [rax+32], 0
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam30]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam31]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-32]
