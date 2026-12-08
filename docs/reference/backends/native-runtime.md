@@ -232,7 +232,7 @@ thunk 后原样返回结果，不写事件。因此 native 产物上 `VUNA_OBS` 
 
 ## 验证
 
-- `packages/vunac/test/steps/105*_native_*.steps`（`steps_native`，e2e）：按主题拆成六个 case
+- `packages/vunac/test/cases/105*_native_*/case.toml`（`steps_native`，e2e）：按主题拆成六个 case
   ——`105a_native_shape`（产物形状 / label / 确定性 / trap 文本 / arena / 栈传参）、
   `105b_native_effects`（动作入口 / 宿主 handler / 续延 / abort / `--no-compile`）、
   `105c1a`–`105c3b_native_host`（宿主效应 / 进程边界 / 资源限制）、`105d_native_gc`（GC /

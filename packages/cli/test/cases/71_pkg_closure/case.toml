@@ -1,0 +1,59 @@
+[case]
+id = "steps_native/71_pkg_closure"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires = ["git"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/g71\"; mkdir -p \"$TMPDIR/g71/c/lib\" \"$TMPDIR/g71/b/lib\" \"$TMPDIR/g71/a/app\"; printf \"[package]\\nname = \\\"c\\\"\\n[export]\\nmodules = [\\\"C\\\"]\\n\" > \"$TMPDIR/g71/c/vuna.toml\"; printf \"module C where\\n\\nexport c : Int\\nc = 3\\n\" > \"$TMPDIR/g71/c/lib/C.vuna\"; ( cd \"$TMPDIR/g71/c\" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init ); crev=$( cd \"$TMPDIR/g71/c\" && git rev-parse HEAD ); printf \"[package]\\nname = \\\"b\\\"\\n[export]\\nmodules = [\\\"B\\\"]\\n\\n[dependencies.c]\\ngit = \\\"file://%s\\\"\\nrev = \\\"%s\\\"\\nhash = \\\"sha256:0000000000000000000000000000000000000000000000000000000000000000\\\"\\n\" \"$TMPDIR/g71/c\" \"$crev\" > \"$TMPDIR/g71/b/vuna.toml\"; printf \"module B where\\n\\nimport C\\n\\nexport b : Int\\nb = c\\n\" > \"$TMPDIR/g71/b/lib/B.vuna\"; \"$VUNA\" deps pin \"$TMPDIR/g71/b\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["pin: updated 1 dependency hash(es)"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '( cd \"$TMPDIR/g71/b\" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init ); printf \"[package]\\nname = \\\"a\\\"\\n\\n[dependencies]\\nb = \\\"../b\\\"\\n\" > \"$TMPDIR/g71/a/vuna.toml\"; printf \"import B\\n\\nmain : Int\\nmain = b\\n\" > \"$TMPDIR/g71/a/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/g71/a\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["fetch: b path unlocked", "fetch: c ok"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'n=$(ls \"$TMPDIR/g71/a/.vuna/packages/objects/pkg\" | wc -l | tr -d \" \"); [ \"$n\" = \"1\" ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/g71/a\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/g71/a\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["fetch: c cached", "fetch: b path unlocked"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/g71/loop1/app\" \"$TMPDIR/g71/loop2/app\"; printf \"[package]\\nname = \\\"loop1\\\"\\n\\n[dependencies]\\nloop2 = \\\"../loop2\\\"\\n\" > \"$TMPDIR/g71/loop1/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$TMPDIR/g71/loop1/app/Main.vuna\"; printf \"[package]\\nname = \\\"loop2\\\"\\n\\n[dependencies]\\nloop1 = \\\"../loop1\\\"\\n\" > \"$TMPDIR/g71/loop2/vuna.toml\"; printf \"main : Int\\nmain = 2\\n\" > \"$TMPDIR/g71/loop2/app/Main.vuna\"; \"$VUNA\" deps fetch \"$TMPDIR/g71/loop1\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["cycle skipped"]

@@ -1,0 +1,79 @@
+[case]
+id = "steps_native/59_clean"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/clean-project\"; mkdir -p \"$TMPDIR/clean-project/.vuna/packages/objects/pkg\" \"$TMPDIR/clean-project/.vuna/packages/pkgs/fake\" \"$TMPDIR/clean-project/.vuna/packages/tmp\" \"$TMPDIR/clean-project/.vuna/modules\"; printf \"[package]\\nname = \\\"clean\\\"\\n\" > \"$TMPDIR/clean-project/vuna.toml\"; printf x > \"$TMPDIR/clean-project/.vuna/packages/objects/pkg/obj\"; printf fake > \"$TMPDIR/clean-project/.vuna/packages/pkgs/fake/.complete\"; printf iface > \"$TMPDIR/clean-project/.vuna/modules/state\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps clean --dry-run \"$TMPDIR/clean-project\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["deps clean: would remove"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps clean \"$TMPDIR/clean-project\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["deps clean: removed"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test ! -d \"$TMPDIR/clean-project/.vuna/packages/objects/pkg\" && test ! -d \"$TMPDIR/clean-project/.vuna/packages/pkgs\" && test -f \"$TMPDIR/clean-project/.vuna/modules/state\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/clean-project/.vuna/packages/objects/pkg\"; printf x > \"$TMPDIR/clean-project/.vuna/packages/objects/pkg/deadbeef\"; \"$VUNA\" deps prune --dry-run \"$TMPDIR/clean-project\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["deps prune: would remove 1"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps prune \"$TMPDIR/clean-project\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["deps prune: removed 1"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test ! -f \"$TMPDIR/clean-project/.vuna/packages/objects/pkg/deadbeef\" && test -f \"$TMPDIR/clean-project/.vuna/modules/state\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps clean --store \"$TMPDIR/clean-project\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["unknown flag"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps clean --gc \"$TMPDIR/clean-project\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["unknown flag"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" store 2>&1'"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["has been removed", "vuna deps prune"]

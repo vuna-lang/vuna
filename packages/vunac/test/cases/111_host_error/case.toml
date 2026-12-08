@@ -1,0 +1,51 @@
+[case]
+id = "steps_native/111_host_error"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/h111\"; mkdir -p \"$TMPDIR/h111/app\"; printf \"[package]\\nname = \\\"h111\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$TMPDIR/h111/vuna.toml\"; printf \"%s\\n\" \"import Base\" \"import Base.Effect.Core as Eff\" \"import Base.Effect.Fs as EffFs\" \"\" \"main : Eff [FsOp] Int\" \"main = do\" \"  s <- fsReadFile \\\"/nonexistent/h111\\\"\" \"  pure (strLength s)\" > \"$TMPDIR/h111/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" run \"$TMPDIR/h111\" -- 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["vuna: fs: readFile /nonexistent/h111: no such file or directory"]
+out-not-contains = ["runtime error"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"import Base\" \"import Base.Effect.Core as Eff\" \"import Base.Effect.Process as EffProcess\" \"\" \"main : Eff [ProcessOp] Int\" \"main = childRunIn \\\"/nonexistent/h111-dir\\\" [\\\"true\\\"]\" > \"$TMPDIR/h111/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" run \"$TMPDIR/h111\" -- 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["vuna: process: runIn /nonexistent/h111-dir: no such directory"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"import Base\" \"import Base.Effect.Core as Eff\" \"import Base.Effect.Process as EffProcess\" \"import Base.Effect.Console as EffConsole\" \"\" \"main : Eff [ConsoleOp, ProcessOp] Int\" \"main = do\" \"  code <- childRunIn \\\"/tmp\\\" [\\\"false\\\"]\" \"  _ <- consolePrint \\\"code=\\${strFromInt code}\\\\n\\\"\" \"  pure 0\" > \"$TMPDIR/h111/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" run \"$TMPDIR/h111\" -- 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["code=1"]

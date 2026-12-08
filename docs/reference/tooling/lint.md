@@ -343,7 +343,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - `packages/lint/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
 - `closed-adt-catch-all` 的规则级回归在 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
   （部分覆盖 / 全覆盖 / 非构造子匹配 / 单分支成对匹配 / 缺构造子 / 跨文件族 / 同名族歧义）。
-- `packages/cli/test/steps/39_lint_cli.steps`：`vuna.toml [lint]`、源码抑制、`--format json`
+- `packages/cli/test/cases/39_lint_cli/case.toml`：`vuna.toml [lint]`、源码抑制、`--format json`
   （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」、`--select` /
   `--fix` / 幂等 / 修完 `check` 通过。
 - `checks/vuna-lint.sh`：workspace 默认目标 + `--max-warnings 0`（零 finding）。

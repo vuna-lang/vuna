@@ -1,0 +1,113 @@
+[case]
+id = "steps_native/46_debug_constructs"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/m38-dbg/app\"; printf \"[package]\\nname = \\\"m38-dbg\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/m38-dbg/vuna.toml\"; printf \"import Base.Log\\nmain : Int\\nmain = let _ = log! \\\"debug\\\" \\\"m38-trace\\\" in dbgShow 42\\n\" >\"$TMPDIR/m38-dbg/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/m38-dbg\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/m38-dbg/.output/bin/m38-dbg\" >\"$TMPDIR/m38-dbg.out\" 2>\"$TMPDIR/m38-dbg.err\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/m38-dbg.out"]
+merge = true
+timeout = 300
+out-equals = "42"
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/m38-dbg.err"]
+merge = true
+timeout = 300
+out-equals = ""
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_LOG=debug \"$TMPDIR/m38-dbg/.output/bin/m38-dbg\" >\"$TMPDIR/m38-dbg.on.out\" 2>\"$TMPDIR/m38-dbg.on.err\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/m38-dbg.on.out"]
+merge = true
+timeout = 300
+out-equals = "42"
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/m38-dbg.on.err"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["DEBUG", "m38-trace", "42"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"main : Int\\nmain = assert False \\\"m38 assert\\\" 7\\n\" >\"$TMPDIR/m38-dbg/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/m38-dbg\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/m38-dbg/.output/bin/m38-dbg\" >/dev/null 2>\"$TMPDIR/m38-assert.err\"'"]
+merge = true
+timeout = 300
+exit = 2
+
+[[observe]]
+exec = ["cat", "$TMPDIR/m38-assert.err"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["assertion failed: m38 assert", "at main ("]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"main : Int\\nmain = todo \\\"m38 todo\\\"\\n\" >\"$TMPDIR/m38-dbg/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/m38-dbg\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/m38-dbg/.output/bin/m38-dbg\" >/dev/null 2>\"$TMPDIR/m38-todo.err\"'"]
+merge = true
+timeout = 300
+exit = 2
+
+[[observe]]
+exec = ["cat", "$TMPDIR/m38-todo.err"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["TODO: m38 todo"]

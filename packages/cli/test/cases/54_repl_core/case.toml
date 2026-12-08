@@ -1,0 +1,160 @@
+[case]
+id = "steps_native/54_repl_core"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x = 1 + 1\\nx + 40\\nf y = x + y\\nf 40\\nid z = z\\nid 41\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["42", "41"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'id z = z\\n:type id\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["id : {t0 : Type} -> t0 -> t0"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'f 0 = 1\\n1 + 1\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["请先写类型签名", "2"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x = 1\\nx = 2\\nx\\n:delete x\\nx\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["已删除 x", "unbound variable x"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':{\\n  x = 1 + 1\\n  f y = x + y\\n:}\\nf 40\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["42"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x = 1\\nf y = x + y\\n:defs\\n:imports\\nimport Base.Effect.Core as Eff\\n:imports\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["x : Int", "f : Int -> Int", "import Base.Effect.Core as Eff"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'm : {a : Type} -> a -> a\\nm x = x\\n:type m\\n:type [1, 2, 3]\\nid z = z\\n:type id 1\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["m : {a : Type} -> a -> a", "List Int", "id 1 : Int"]
+out-not-contains = ["{a : Type} -> {a : Type}"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':type Maybe\\n:type Maybe Int\\n:type Bool\\n:type List\\n:imports\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Maybe : (a : Type) -> Type", "Maybe Int : Type", "Bool : Type", "List : (a : Type) -> Type", "import Core", "隐式自动导入"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base.Data\\n:type Base.Data.Maybe.Maybe\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Base.Data.Maybe.Maybe : (a : Type) -> Type"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base\\n:type Maybe\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["Maybe : (a : Type) -> Type"]
+
+[[observe]]
+exec = ["sh", "-c", "printf 'id z = z\\n:typeinfo id\\n:ti id\\n:type +\\n:type >>\\n:type (>>)\\n:typeinfo Maybe\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["隐式参数", "{t0 : Type}", "id : t0 -> t0", "id : t0 -> t0", "+ : {a : Type} -> (Dict_Base.Class.Num.Num a) -> a -> a -> a", "do 派生", "可选值"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':typeinfo\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["用法: :typeinfo"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":set color on\\n:type Just\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[1;35mType\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":set color on\\n:type Just\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[34m->\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":set color on\\n:type Just\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[36mBase.Data.Maybe.Maybe\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf ':load Base.Data\\nSucc Zero\\nimport Base.Data.List as List\\nimport Base.Data.Maybe as Maybe\\n[1, 2, 3]\\nJust 1\\n(1, 2)\\nfun x = x\\nfun\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["[1, 2, 3]", "Just 1", "(1, 2)", "<函数>", "1"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':set +t\\n1 + 1\\n:set +s\\n1 + 1\\n:set prompt X> \\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = [":: Int", "ms]", "prompt = X>"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -f \"$TMPDIR/repl-v2-again-hist\"; hits=$(printf \":set +t\\n:set -t\\n:again 1\\n:q\\n\" | \"$VUNA\" repl --history \"$TMPDIR/repl-v2-again-hist\" 2>&1 | grep -c \"+t on\"); [ \"$hits\" -eq 2 ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "printf 'x =\\n:abandon\\n1 + 1\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["已放弃当前输入", "2"]
+
+[[observe]]
+exec = ["sh", "-c", "printf ':typ\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = [":type"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '! printf \"1 + 1\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \":set color on\\n1 + 1\\n:q\\n\" | \"$VUNA\" repl 2>&1 | grep -qF \"$(printf \"\\033\")[\"'"]
+merge = true
+timeout = 300
+exit = 0

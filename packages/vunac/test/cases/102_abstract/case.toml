@@ -1,0 +1,49 @@
+[case]
+id = "steps_native/102_abstract"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/abs-pkg\"; mkdir -p \"$TMPDIR/abs-pkg/lib\"; printf \"%s\\n\" \"[package]\" \"name = \\\"abs-pkg\\\"\" \"\" \"[export]\" \"modules = [\\\"A\\\", \\\"D\\\"]\" > \"$TMPDIR/abs-pkg/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module D where\" \"\" \"export opaque N : Type\" \"N = Int\" \"\" \"own : N -> Int\" \"own x = x\" > \"$TMPDIR/abs-pkg/lib/D.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module A where\" \"\" \"abstract T : Type\" \"T = Int\" \"\" \"bad : T -> Int\" \"bad x = x\" > \"$TMPDIR/abs-pkg/lib/A.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/abs-pkg/lib/D.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/abs-pkg/lib/A.vuna"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["got A.T"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/abs-pkg"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["got A.T"]

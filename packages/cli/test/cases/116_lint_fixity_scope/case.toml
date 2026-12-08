@@ -1,0 +1,64 @@
+[case]
+id = "steps_native/116_lint_fixity_scope"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'p=\"$TMPDIR/fixity-scope\"; mkdir -p \"$p/lib\"; printf \"[package]\\nname = \\\"fixity-scope\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[lint]\\npreset = \\\"recommended\\\"\\n\" \"$VUNA_BASE\" > \"$p/vuna.toml\"; printf \"%s\\n\" \"module Ops where\" \"\" \"infixl 6 <+>\" \"\" \"export (<+>) : Int -> Int -> Int\" \"export (<+>) a _ = a\" > \"$p/lib/Ops.vuna\"; printf \"%s\\n\" \"module Noise where\" \"\" \"import Ops\" \"\" \"noise : Int\" \"noise = 2 <+> 3\" > \"$p/lib/Noise.vuna\"; printf \"%s\\n\" \"module Uses where\" \"\" \"probe : Int\" \"probe = 1 <+> 2\" > \"$p/lib/Uses.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "lint", "$TMPDIR/fixity-scope/lib/Uses.vuna"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["RN_UnknownFixity"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "$TMPDIR/fixity-scope/lib"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["Uses.vuna:4:11", "RN_UnknownFixity"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "$TMPDIR/fixity-scope/lib/Noise.vuna", "$TMPDIR/fixity-scope/lib/Uses.vuna"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["RN_UnknownFixity"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "$TMPDIR/fixity-scope/lib/Uses.vuna", "$TMPDIR/fixity-scope/lib/Noise.vuna"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["RN_UnknownFixity"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'w=\"$TMPDIR/fixity-warn\"; mkdir -p \"$w/lib\" \"$w/app\"; printf \"[package]\\nname = \\\"fixity-warn\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$w/vuna.toml\"; printf \"%s\\n\" \"module Fx where\" \"\" \"infixl 6 <+>\" > \"$w/lib/Fx.vuna\"; printf \"%s\\n\" \"module Def where\" \"\" \"export (<+>) : Int -> Int -> Int\" \"export (<+>) a _ = a\" > \"$w/lib/Def.vuna\"; printf \"%s\\n\" \"module Mid where\" \"\" \"import Fx\" \"import Def\" \"\" \"mid : Int\" \"mid = 1 <+> 2\" > \"$w/lib/Mid.vuna\"; printf \"%s\\n\" \"import Mid\" \"import Def\" \"\" \"main : Int\" \"main = 1 <+> 2\" > \"$w/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "$TMPDIR/fixity-warn/app/Main.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "-W", "$TMPDIR/fixity-warn/app/Main.vuna"]
+merge = true
+timeout = 300
+exit = 0
+out-not-contains = ["UN_UnusedImport"]

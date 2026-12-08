@@ -1,0 +1,221 @@
+[case]
+id = "steps_native/105b_native_effects"
+tier = "e2e"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effpure\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effpure\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Console as EffConsole\\n\\nmain : Eff [ConsoleOp] Int\\nmain = pure 1\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effpure-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effpure-out/bin/effpure\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effhost\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effhost\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Console as EffConsole\\nimport Base.Data.Nat as Nat\\n\\nmain : Eff [ConsoleOp] Nat\\nmain = do\\n  n <- consolePrint \\\"hi\\\"\\n  pure (n + 10)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effhost-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effhost-out/bin/effhost\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "hi12"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/efftwo\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"efftwo\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Console as EffConsole\\nimport Base.Data.Nat as Nat\\n\\nmain : Eff [ConsoleOp] Nat\\nmain = do\\n  a <- consolePrint \\\"a\\\"\\n  b <- consolePrint \\\"b\\\"\\n  pure (a * 10 + b)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/efftwo-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/efftwo-out/bin/efftwo\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "ab11"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effresume\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effresume\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\nmain : Int\\nmain = runPure (handle (perform (P 3)) { P n k -> k (n + 1) + 100 })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effresume-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effresume-out/bin/effresume\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "104"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effabort\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effabort\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\nmain : Int\\nmain = runPure (handle (do\\n  a <- perform (P 3)\\n  pure (a * 2)\\n) { P n k -> 42 })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effabort-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effabort-out/bin/effabort\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "42"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/efftwice\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"efftwice\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\nmain : Int\\nmain = runPure (handle (perform (P 3)) { P n k -> k (n + 1) + k 0 })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/efftwice-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/efftwice-out/bin/efftwice\" 2>&1"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["continuation already resumed"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effexit\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effexit\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Process\\n\\nmain : Eff [ProcessOp] Int\\nmain = do\\n  _ <- selfExit 3\\n  pure 0\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effexit-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effexit-out/bin/effexit\" 2>&1"]
+merge = true
+timeout = 300
+exit = 3
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effnest\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effnest\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"hi\" > \"$TMPDIR/effnest-in.txt\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Process\\nimport Base.Effect.Fs as EffFs\\nimport Base.Data.Int as Int\\nimport Base.Data.String as String\\n\\nmain : Eff [FsOp, ProcessOp] Int\\nmain = do\\n  s <- fsReadFile \\\"$TMPDIR/effnest-in.txt\\\"\\n  _ <- selfArgs\\n  t <- fsReadFile \\\"$TMPDIR/effnest-in.txt\\\"\\n  _ <- selfArgs\\n  pure (strLength s + strLength t)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effnest-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effnest-out/bin/effnest\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "4"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effmany\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effmany\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Data.Nat as Nat\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\nmany : Nat -> Eff [POp] Int\\nmany n = case n of\\n  Zero => pure 0\\n  Succ m => do\\n    x <- perform (P 1)\\n    y <- many m\\n    pure (x + y)\\n\\nmain : Int\\nmain = runPure (handle (many (natFromInt 500)) { P n k -> k n })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effmany-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effmany-out/bin/effmany\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "500"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effnest\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effnest\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\n\\ndata AOp : Type -> Type where\\n  A : Int -> AOp Int\\n\\ndata BOp : Type -> Type where\\n  B : Int -> BOp Int\\n\\nprog : Eff (Named \\\"a\\\" AOp :: (Named \\\"b\\\" BOp :: [])) Int\\nprog = do\\n  x <- perform (A 1)\\n  pure x\\n\\ninner : Eff (Named \\\"a\\\" AOp :: (Named \\\"b\\\" BOp :: [])) Int -> Eff (Named \\\"b\\\" BOp :: []) Int\\ninner comp = handle comp {\\n  A n k -> k (n + 10)\\n}\\n\\nmain : Int\\nmain = runPure (handle (inner prog) { B n k -> k (n * 100) })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effnest-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effnest-out/bin/effnest\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "11"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effret\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effret\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Console as EffConsole\\nimport Base.Data.Nat as Nat\\n\\nmain : Int\\nmain = runPure (handle (perform (Print \\\"x\\\")) {\\n  return n -> natToInt n\\n  Print s k -> k (natFromInt 5)\\n  EPrint s k -> k (natFromInt 7)\\n})\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effret-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effret-out/bin/effret\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "5"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effdeep\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effdeep\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Data.Nat as Nat\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\nsum : Nat -> Eff [POp] Int\\nsum n = case n of\\n  Zero => pure 0\\n  Succ m => do\\n    y <- sum m\\n    pure (y + 1)\\n\\nprog : Eff [POp] Int\\nprog = do\\n  x <- perform (P 1)\\n  y <- sum (natFromInt 500)\\n  pure (x + y)\\n\\nmain : Int\\nmain = runPure (handle prog { P n k -> k n })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effdeep-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effdeep-out/bin/effdeep\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "501"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effnested\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effnested\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\n\\ndata AOp : Type -> Type where\\n  A : Int -> AOp Int\\n\\ndata BOp : Type -> Type where\\n  B : Int -> BOp Int\\n\\nprog : Eff (Named \\\"a\\\" AOp :: (Named \\\"b\\\" BOp :: [])) Int\\nprog = do\\n  x <- perform (A 1)\\n  y <- perform (B 2)\\n  pure (x + y)\\n\\ninner : Eff (Named \\\"a\\\" AOp :: (Named \\\"b\\\" BOp :: [])) Int -> Eff (Named \\\"b\\\" BOp :: []) Int\\ninner comp = handle comp {\\n  A n k -> k (n + 10)\\n}\\n\\nmain : Int\\nmain = runPure (handle (inner prog) { B n k -> k (n * 100) })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effnested-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effnested-out/bin/effnested\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "211"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/effcap\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"effcap\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Data.Nat as Nat\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\nsum : Nat -> Eff [POp] Int\\nsum n = case n of\\n  Zero => perform (P 1)\\n  Succ m => do\\n    y <- sum m\\n    pure (y + 1)\\n\\nmain : Int\\nmain = runPure (handle (sum (natFromInt 20000)) { P n k -> k n })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/effcap-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/effcap-out/bin/effcap\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "20001"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/obsspan\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"obsspan\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nvuna-obs = \\\"%s\\\"\\n\" \"$VUNA_BASE\" \"$VUNA_OBS_PKG\" > \"$d/vuna.toml\"; printf \"import Obs as ObsSpan\\n\\nmain : Int\\nmain = obsSpan \\\"vuna.probe\\\" \\\"vuna.user\\\" (\\\\_ => 42)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/obsspan-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/obsspan-out/bin/obsspan\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "42"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/nc\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"nc\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : String\\nmain = \\\"n\\\" ++ strFromInt 7\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --no-compile --out \"$TMPDIR/nc-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/nc-out/Main.s", "$TMPDIR/nc-out/runtime.s", "$TMPDIR/nc-out/build.sh"]
+file-absent = ["$TMPDIR/nc-out/bin/nc"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/nc-out\" && sh build.sh >/dev/null && ./bin/nc'"]
+merge = true
+timeout = 300
+out-equals = "\"n7\""
+exit = 0

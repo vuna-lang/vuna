@@ -8,86 +8,9 @@
 #
 # 新 case 只在「该 area 的真实回归」场景加入；不要为了数量凑数。
 
-compiler-frontend	cli/steps_native/30_fmt_roundtrip
-compiler-frontend	cli/steps_native/36_gen_errors
-compiler-frontend	cli/steps_native/51_import_fix_span
-compiler-frontend	cli/steps_native/44d_negative
-compiler-frontend	compiler/steps_native/116_fixity_global
-compiler-frontend	compiler/steps_native/65_macros
-compiler-frontend	compiler/steps_native/118_derived_bool_literal
-compiler-frontend	compiler/steps_native/119_pkg_state
-compiler-frontend	compiler/steps_native/34c_dt_pkg
-compiler-frontend	compiler/steps_native/34d_build_split
-compiler-frontend	compiler/steps_native/79_dep_identity
-compiler-frontend	cli/steps_native/83_vscode_grammar
-compiler-frontend	cli/steps_native/90_steps_dsl
 
-compiler-core	cli/steps_native/117_build_core
-compiler-core	cli/steps_native/29_package_errors
-compiler-core	compiler/steps_native/34a_repr
-compiler-core	compiler/steps_native/60_unbox_shape
-compiler-core	compiler/steps_native/63_debug_release
-compiler-core	compiler/steps_native/70_run_sweep
-compiler-core	compiler/steps_native/100_export
-compiler-core	compiler/steps_native/101_opaque
-compiler-core	compiler/steps_native/44c2_codegen_parity
-compiler-core	compiler/steps_native/34c_dt_pkg
-compiler-core	compiler/steps_native/34d_build_split
-compiler-core	compiler/steps_native/79_dep_identity
 
-ir	compiler/steps_native/34a_repr
-ir	compiler/steps_native/34d_build_split
-ir	compiler/steps_native/60_unbox_shape
-ir	compiler/steps_native/63_debug_release
-ir	compiler/steps_native/70_run_sweep
-ir	compiler/steps_native/100_export
-ir	compiler/steps_native/101_opaque
-ir	compiler/steps_native/44c2_codegen_parity
-ir	compiler/steps_native/105c3b_native_host
-ir	compiler/steps_native/105f3a_native_artifacts
-ir	compiler/steps_native/34c_dt_pkg
-ir	compiler/steps_native/79_dep_identity
 
-codegen-ocaml	compiler/steps_native/14b_binary_fingerprint
-codegen-ocaml	compiler/steps_native/34a_repr
-codegen-ocaml	compiler/steps_native/34c_dt_pkg
-codegen-ocaml	compiler/steps_native/34d_build_split
-codegen-ocaml	compiler/steps_native/60_unbox_shape
-codegen-ocaml	compiler/steps_native/100_export
-codegen-ocaml	compiler/steps_native/101_opaque
-codegen-ocaml	compiler/steps_native/44c2_codegen_parity
-codegen-ocaml	compiler/steps_native/118_derived_bool_literal
-codegen-ocaml	compiler/steps_native/102_abstract
 
-base	cli/steps_native/31_doc_repl_smoke
-base	cli/steps_native/36_gen_errors
-base	cli/steps_native/49_repl_debug
-base	cli/steps_native/51_import_fix_span
-base	cli/steps_native/59_clean
-base	cli/steps_native/90_steps_dsl
-base	compiler/steps_native/105f3a_native_artifacts
-base	compiler/steps_native/118_derived_bool_literal
 
-runtime	cli/steps_native/76_store_shared
-runtime	cli/steps_native/77_store_concurrent
-runtime	cli/steps_native/54_repl_load
-runtime	cli/steps_native/69_pkg_registry
-runtime	compiler/steps_native/105c3b_native_host
-runtime	compiler/steps_native/105f3a_native_artifacts
-runtime	cli/steps_native/59_clean
-runtime	cli/steps_native/90_steps_dsl
-runtime	cli/steps_native/114_plugin_timeout
-runtime	cli/steps_native/44o_iface_gc
 
-toolchain	cli/steps_native/14_cli
-toolchain	cli/steps_native/17_diagnostics
-toolchain	cli/steps_native/29_package_errors
-toolchain	cli/steps_native/30_fmt_roundtrip
-toolchain	cli/steps_native/31_doc_repl_smoke
-toolchain	cli/steps_native/39_lint_cli
-toolchain	cli/steps_native/44d_negative
-toolchain	cli/steps_native/52_check_fix
-toolchain	cli/steps_native/90_steps_dsl
-toolchain	cli/steps_native/115_lint_parallel
-toolchain	cli/steps_native/116_lint_fixity_scope
-toolchain	cli/steps_native/118_lint_exclude

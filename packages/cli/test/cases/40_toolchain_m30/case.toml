@@ -1,0 +1,54 @@
+[case]
+id = "steps_native/40_toolchain_m30"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/cli/test/corpus/cli/check.sh \"$VUNA\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/toolkit/test/corpus/index/check.sh \"$VUNA_DEV\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/toolchain/test/corpus/search/check.sh \"$VUNA_DEV\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/doc-m30\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" doc $VUNA_SUITE_ROOT/packages/toolchain/test/corpus/doc/01_export \"$TMPDIR/doc-m30/api.html\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q \"id='visible'\" \"$TMPDIR/doc-m30/api.html\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '! grep -q \"## Hidden\" \"$TMPDIR/doc-m30/api.html\"'"]
+merge = true
+timeout = 300
+exit = 0

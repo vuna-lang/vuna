@@ -1,0 +1,74 @@
+[case]
+id = "steps_native/120_entry_module"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/entry-module\"; mkdir -p \"$TMPDIR/entry-module/app\" \"$TMPDIR/entry-module/lib\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"entry-module\\\"\" \"\" \"[dependencies]\" \"vuna-base = \\\"$VUNA_BASE\\\"\" > \"$TMPDIR/entry-module/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Main where\" \"\" \"export greeting : String\" \"greeting = \\\"hi\\\"\" \"\" \"export main : Int\" \"main = 0\" > \"$TMPDIR/entry-module/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Helper where\" \"\" \"import Main\" \"\" \"export msg : String\" \"msg = Main.greeting\" > \"$TMPDIR/entry-module/app/Helper.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Bad where\" \"\" \"import Main\" \"\" \"bad : Int\" \"bad = Main.main\" > \"$TMPDIR/entry-module/app/Bad.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Util where\" \"\" \"import Main\" \"\" \"export value : Int\" \"value = Main.main\" > \"$TMPDIR/entry-module/lib/Util.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/entry-module/app/Helper.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/entry-module/app/Bad.vuna"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["main is not exported by Main"]
+
+[[observe]]
+exec = ["$VUNA", "check", "--lib", "$TMPDIR/entry-module"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["LD_ModuleNotFound"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/entry-module", "$TMPDIR/entry-module-out"]
+merge = true
+timeout = 300
+exit = 0
+file-contains = ["$TMPDIR/entry-module-out/Main.ml let v_main", "$TMPDIR/entry-module-out/Main.ml try ignore (v_main)"]

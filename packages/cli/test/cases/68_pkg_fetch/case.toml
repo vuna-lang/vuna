@@ -1,0 +1,225 @@
+[case]
+id = "steps_native/68_pkg_fetch"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+requires = ["git"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/f68\"; mkdir -p \"$TMPDIR/f68/dep/lib\" \"$TMPDIR/f68/app/app\"; printf \"[package]\\nname = \\\"dep\\\"\\n[export]\\nmodules = [\\\"D\\\"]\\n\" > \"$TMPDIR/f68/dep/vuna.toml\"; printf \"module D where\\n\\nexport v : Int\\nv = 41\\n\" > \"$TMPDIR/f68/dep/lib/D.vuna\"; ( cd \"$TMPDIR/f68/dep\" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init ); rev=$( cd \"$TMPDIR/f68/dep\" && git rev-parse HEAD ); printf \"[package]\\nname = \\\"app\\\"\\n\\n[dependencies.dep]\\ngit = \\\"file://%s\\\"\\nrev = \\\"%s\\\"\\nhash = \\\"sha256:0000000000000000000000000000000000000000000000000000000000000000\\\"\\n\" \"$TMPDIR/f68/dep\" \"$rev\" > \"$TMPDIR/f68/app/vuna.toml\"; printf \"import D\\n\\nmain : Int\\nmain = v\\n\" > \"$TMPDIR/f68/app/app/Main.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_HashMismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'actual=$(\"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1 | sed -n \"s/.*actual \\([0-9a-f][0-9a-f]*\\).*/\\1/p\" | head -1); [ -n \"$actual\" ] || exit 1; sed -i \"s|hash = \\\"sha256:0000000000000000000000000000000000000000000000000000000000000000\\\"|hash = \\\"sha256:$actual\\\"|\" \"$TMPDIR/f68/app/vuna.toml\"; \"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["fetch: dep ok"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/app\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/f68/empty\"; cp -a \"$TMPDIR/f68/app\" \"$TMPDIR/f68/empty\"; rm -rf \"$TMPDIR/f68/empty/.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/empty\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_NotMaterialized"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch --locked \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["fetch: dep cached"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch --locked \"$TMPDIR/f68/empty\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_NotMaterialized"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps clean --dry-run \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["deps clean: would remove"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps clean \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["deps clean: removed"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_NotMaterialized"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"module D where\\n\\nexport v : Int\\nv = 42\\n\" > \"$TMPDIR/f68/dep/lib/D.vuna\"; ( cd \"$TMPDIR/f68/dep\" && git add -A && git -c user.email=t@t -c user.name=t commit -qm bump ); rev=$( cd \"$TMPDIR/f68/dep\" && git rev-parse HEAD ); sed -i \"s|^rev = .*|rev = \\\"$rev\\\"|\" \"$TMPDIR/f68/app/vuna.toml\"; \"$VUNA\" deps pin \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["pin: updated 1 dependency hash(es)"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["cached"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/app\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -q \"^identity = \\\"sha256:\" \"$TMPDIR/f68/app/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'sed -i \"s|^identity = .*|identity = \\\"sha256:0000000000000000000000000000000000000000000000000000000000000000\\\"|\" \"$TMPDIR/f68/app/vuna.toml\"; \"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_IdentityMismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps pin \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["pin:"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for d in \"$TMPDIR/f68/app\" \"$TMPDIR/f68/app/\" \"$TMPDIR/f68/dep/../app/.\"; do \"$VUNA\" deps fetch \"$d\" || exit 1; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'ln -sfn \"$TMPDIR/f68/app\" \"$TMPDIR/f68/app-link\" && for d in \"$TMPDIR/f68/app-link\" \"$TMPDIR/f68/app-link/\"; do \"$VUNA\" deps fetch \"$d\" || exit 1; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/f68/app/.vuna/packages/pkgs\" && [ ! -e \"$TMPDIR/f68/dep/.vuna/packages/pkgs\" ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/f68/dep-mirror\"; cp -a \"$TMPDIR/f68/dep\" \"$TMPDIR/f68/dep-mirror\"; rm -rf \"$TMPDIR/f68/dep-mirror/.git\"; ( cd \"$TMPDIR/f68/dep-mirror\" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm mirror ); rev=$( cd \"$TMPDIR/f68/dep-mirror\" && git rev-parse HEAD ); sed -i \"s|^git = .*|git = \\\"file://$TMPDIR/f68/dep-mirror\\\"|\" \"$TMPDIR/f68/app/vuna.toml\"; sed -i \"s|^rev = .*|rev = \\\"$rev\\\"|\" \"$TMPDIR/f68/app/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_ProvenanceMismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["fetch: dep ok"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/app\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -f \"$TMPDIR/f68/app/.vuna/packages/pkgs/\"*\"/.origin\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_ProvenanceMismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch --locked \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_ProvenanceMismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["fetch: dep ok"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["fetch: dep cached"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" check \"$TMPDIR/f68/app\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"module D where\\n\\nexport v : Int\\nv = 43\\n\" > \"$TMPDIR/f68/dep-mirror/lib/D.vuna\"; ( cd \"$TMPDIR/f68/dep-mirror\" && git add -A && git -c user.email=t@t -c user.name=t commit -qm bump43 ); rev=$( cd \"$TMPDIR/f68/dep-mirror\" && git rev-parse HEAD ); sed -i \"s|^rev = .*|rev = \\\"$rev\\\"|\" \"$TMPDIR/f68/app/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" deps fetch \"$TMPDIR/f68/app\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["PKG_HashMismatch"]
+out-not-contains = ["cached"]

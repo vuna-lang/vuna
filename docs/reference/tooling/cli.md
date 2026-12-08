@@ -25,7 +25,7 @@
 | `Vuna.Fmt` / `Vuna.Lint` / `Vuna.Toolchain.Doc` / … | `fmt` / `lint` / `toolchain` | 工具实现 |
 
 命令实现只调用 `Vuna.Toolchain.Commands.parseCmdArgs`：flag 表来自命令表，未知 flag 的校验与
-帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/cli/test/steps/14_cli.steps`
+帮助文本不会各写一份。新增命令 = 命令表一条 + Registry 一条；`packages/cli/test/cases/14_cli/case.toml`
 逐条跑 `vuna help <path>` 与分组命令，漏接线会红。
 
 ## 插件发现

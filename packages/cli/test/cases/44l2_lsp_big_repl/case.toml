@@ -1,0 +1,51 @@
+[case]
+id = "steps_native/44l2_lsp_big_repl"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$VUNA_BASE\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "d=$(cd \"$VUNA_SUITE_ROOT\" && pwd); uri=\"file://$d/lib/Vuna/Interp.vuna\"; log=\"$TMPDIR/lsp-big-iface.log\"; esc() { sed -e 's/$/\\\\n/' \"$1\" | tr -d '\\n'; }; fr() { printf 'Content-Length: %s\\r\\n\\r\\n%s' \"$(printf '%s' \"$1\" | wc -c)\" \"$1\"; }; init=$(printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"rootUri\":\"file://%s\",\"capabilities\":{}}}' \"$d\"); open=$(printf '{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"%s\",\"languageId\":\"vuna\",\"version\":1,\"text\":\"%s\"}}}' \"$uri\" \"$(esc \"$d/lib/Vuna/Interp.vuna\")\"); { fr \"$init\"; fr '{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}'; fr \"$open\"; sleep 0.3; fr '{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"shutdown\",\"params\":null}'; fr '{\"jsonrpc\":\"2.0\",\"method\":\"exit\",\"params\":null}'; } | ( cd \"$d\" && \"$VUNA\" lsp >\"$log\" 2>/dev/null ); grep -o '\"diagnostics\":\\[[^]]*\\]' \"$log\" | tail -1 | sed 's/^\"diagnostics\"://' > \"$TMPDIR/lsp-big-iface.diag\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "d=$(cd \"$VUNA_SUITE_ROOT\" && pwd); uri=\"file://$d/lib/Vuna/Interp.vuna\"; log=\"$TMPDIR/lsp-big-full.log\"; esc() { sed -e 's/$/\\\\n/' \"$1\" | tr -d '\\n'; }; fr() { printf 'Content-Length: %s\\r\\n\\r\\n%s' \"$(printf '%s' \"$1\" | wc -c)\" \"$1\"; }; init=$(printf '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"rootUri\":\"file://%s\",\"capabilities\":{}}}' \"$d\"); open=$(printf '{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"%s\",\"languageId\":\"vuna\",\"version\":1,\"text\":\"%s\"}}}' \"$uri\" \"$(esc \"$d/lib/Vuna/Interp.vuna\")\"); { fr \"$init\"; fr '{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}'; fr \"$open\"; sleep 0.3; fr '{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"shutdown\",\"params\":null}'; fr '{\"jsonrpc\":\"2.0\",\"method\":\"exit\",\"params\":null}'; } | ( cd \"$d\" && TMPDIR=\"$TMPDIR/lsp-big-full-cache\" VUNA_IFACE_TOOL=0 \"$VUNA\" lsp >\"$log\" 2>/dev/null ); grep -o '\"diagnostics\":\\[[^]]*\\]' \"$log\" | tail -1 | sed 's/^\"diagnostics\"://' > \"$TMPDIR/lsp-big-full.diag\""]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["cat", "$TMPDIR/lsp-big-iface.diag"]
+merge = true
+timeout = 300
+out-equals-file = "$TMPDIR/lsp-big-full.diag"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$VUNA_SUITE_ROOT\" && printf 'import Vunac.Driver.Dt.SessionCache\\n1 + 1\\n2 + 2\\n3 + 3\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["vuna> 2", "vuna> 4", "vuna> 6"]
+out-not-contains = ["TC_"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$VUNA_SUITE_ROOT\" && printf 'import Vunac.Driver.Dt.SessionCache\\n1 + 1\\n:reset\\n2 + 2\\n:q\\n' | \"$VUNA\" repl 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["vuna> 4"]

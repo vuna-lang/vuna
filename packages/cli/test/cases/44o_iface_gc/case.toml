@@ -1,0 +1,66 @@
+[case]
+id = "steps_native/44o_iface_gc"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/44o-pkg\" \"$TMPDIR/44o-cache\"; cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_iface_audit \"$TMPDIR/44o-pkg\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for mf in \"$TMPDIR/44o-pkg\"/*/vuna.toml; do sed \"s|vuna-base = \\\"[^\\\"]*\\\"|vuna-base = \\\"$VUNA_BASE\\\"|\" \"$mf\" > \"$mf.tmp\" && mv \"$mf.tmp\" \"$mf\"; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'env -u VUNA_PKG_STATE TMPDIR=\"$TMPDIR/44o-cache\" \"$VUNA\" check \"$TMPDIR/44o-pkg/dep\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'find \"$TMPDIR/44o-pkg\" -name \"*.iface\" -o -name \".vuna-iface\" | wc -l | tr -d \" \"'"]
+merge = true
+timeout = 300
+out-equals = "0"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test ! -d \"$TMPDIR/44o-pkg/dep/.output/modules\"; echo ok'"]
+merge = true
+timeout = 300
+out-equals = "ok"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test -d \"$TMPDIR/44o-pkg/dep/.vuna/modules\"; echo state-ok'"]
+merge = true
+timeout = 300
+out-equals = "state-ok"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test ! -d \"$TMPDIR/44o-pkg/dep/.vuna/packages/objects/module-iface\"; echo store-clean'"]
+merge = true
+timeout = 300
+out-equals = "store-clean"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'env -u VUNA_PKG_STATE TMPDIR=\"$TMPDIR/44o-cache\" VUNA_LOG=debug \"$VUNA\" check \"$TMPDIR/44o-pkg/dep\"'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["cache-path=summary", "cache-own-clean="]
+out-not-contains = ["cache-path=full", "iface-reject=dep-iface-missing"]

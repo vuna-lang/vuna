@@ -1,0 +1,36 @@
+[case]
+id = "steps_native/69_cli_timeout"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ct\"; mkdir -p \"$TMPDIR/ct/test/case\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"cli-timeout\\\"\" \"\" \"[test.family.steps]\" \"dir = \\\"test/case\\\"\" \"kind = \\\"steps\\\"\" \"timeout = 300\" > \"$TMPDIR/ct/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"run: sh -c \\\"sleep 60\\\"\" \"exit: 0\" > \"$TMPDIR/ct/test/case/a.steps\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$VUNA\" test \"$TMPDIR/ct\" --jobs 2 --timeout 2 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["timed out after 2s"]

@@ -1,0 +1,80 @@
+[case]
+id = "steps_native/105c1a_native_host"
+tier = "e2e"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/hostargs\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"hostargs\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Process\\nimport Base.Effect.Clock as EffClock\\nimport Base.Effect.Env as EffEnv\\nimport Base.Data.Int as Int\\nimport Base.Data.List as List\\nimport Base.Data.String as String\\n\\nmain : Eff [ProcessOp, ClockOp, EnvOp] Int\\nmain = do\\n  args <- selfArgs\\n  home <- envGetEnv \\\"VUNA_TEST_ENV\\\"\\n  cwd <- envGetCwd\\n  exe <- envExecPath\\n  t0 <- clockNow\\n  _ <- clockSleepMicros 1000\\n  t1 <- clockNow\\n  pure (length args + strLength home + (if strLength cwd > 0 then 1 else 0) + (if strLength exe > 0 then 1 else 0) + (if t1 >= t0 then 1 else 0))\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/hostargs-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_TEST_ENV=hello \"$TMPDIR/hostargs-out/bin/hostargs\" one two 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "10"
+exit = 0
+file-contains = ["$TMPDIR/hostargs-out/runtime.s rt_init_vdso", "$TMPDIR/hostargs-out/runtime.s rt_vdso_clock"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_TEST_ENV=hello VUNA_NATIVE_NO_VDSO=1 \"$TMPDIR/hostargs-out/bin/hostargs\" one two 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "10"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/envdirect\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"envdirect\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Env as EffEnv\\nimport Base.Data.Int as Int\\nimport Base.Data.String as String\\n\\nmain : Eff [EnvOp] Int\\nmain = do\\n  v <- envGetEnv \\\"VUNA_TEST_ENV\\\"\\n  pure (strLength v)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/envdirect-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_TEST_ENV=hello \"$TMPDIR/envdirect-out/bin/envdirect\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "5"
+exit = 0
+file-contains = ["$TMPDIR/envdirect-out/Base/Effect/Env.s rt_d_handle_a", "$TMPDIR/envdirect-out/Core.s rt_d_perform"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/bracket\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"bracket\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Data.Int as Int\\n\\nmain : Int\\nmain = runPure (bracket (pure 7) (\\\\\\\\_ => pure 0) (\\\\\\\\r => pure (r * 6)))\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/bracket-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/bracket-out/bin/bracket\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "42"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/fsops\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"fsops\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Bool as Bool\\nimport Base.Effect.Core as Eff\\nimport Base.Effect.Fs as EffFs\\nimport Base.Data.Int as Int\\nimport Base.Data.List as List\\nimport Base.Data.Maybe as Maybe\\nimport Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\ndir : String\\ndir = \\\"$TMPDIR/fs-tree\\\"\\n\\nmain : Eff [FsOp] Int\\nmain = do\\n  _ <- fsRemoveTree dir\\n  _ <- fsMakeDir dir\\n  _ <- fsWriteFile (dir ++ \\\"/a.txt\\\") \\\"hello\\\"\\n  _ <- fsWriteFileAtomic (dir ++ \\\"/b.txt\\\") \\\"atomic\\\"\\n  a <- fsReadFile (dir ++ \\\"/a.txt\\\")\\n  b <- fsReadFile (dir ++ \\\"/b.txt\\\")\\n  entries <- fsReadDir dir\\n  isd <- fsIsDirectory dir\\n  ex <- fsFileExists (dir ++ \\\"/a.txt\\\")\\n  sz <- fsFileSize (dir ++ \\\"/a.txt\\\")\\n  mt <- fsFileMtime (dir ++ \\\"/a.txt\\\")\\n  _ <- fsRename (dir ++ \\\"/b.txt\\\") (dir ++ \\\"/c.txt\\\")\\n  _ <- fsSymlink (dir ++ \\\"/a.txt\\\") (dir ++ \\\"/link\\\")\\n  _ <- fsRemoveFile (dir ++ \\\"/c.txt\\\")\\n  _ <- fsRemoveTree dir\\n  pure (strLength a + strLength b + length entries + (if isd then 1 else 0) + (if ex then 1 else 0) + maybe 0 (\\\\\\\\n => natToInt n) sz + maybe 0 (\\\\\\\\_ => 1) mt)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/fsops-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/fsops-out/bin/fsops\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "21"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'test ! -e \"$TMPDIR/fs-tree\" && echo cleaned'"]
+merge = true
+timeout = 300
+out-equals = "cleaned"
+exit = 0

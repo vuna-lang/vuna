@@ -1,0 +1,43 @@
+[case]
+id = "steps_native/83_app_dependencies"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'D=\"$TMPDIR/appdeps\"; rm -rf \"$D\"; mkdir -p \"$D/appdep/lib\" \"$D/testdep/lib\" \"$D/root/lib\" \"$D/root/app\" \"$D/root/test\" \"$D/user/lib\"; printf \"[package]\\nname = \\\"appdep\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[export]\\nmodules = [\\\"AppDep\\\"]\\n\" \"$VUNA_BASE\" >\"$D/appdep/vuna.toml\"; printf \"module AppDep where\\n\\nexport appVal : Int\\nappVal = 7\\n\" >\"$D/appdep/lib/AppDep.vuna\"; printf \"[package]\\nname = \\\"testdep\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[export]\\nmodules = [\\\"TestDep\\\"]\\n\" \"$VUNA_BASE\" >\"$D/testdep/vuna.toml\"; printf \"module TestDep where\\n\\nexport testVal : Int\\ntestVal = 5\\n\" >\"$D/testdep/lib/TestDep.vuna\"; printf \"[package]\\nname = \\\"root\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[app-dependencies]\\nappdep = \\\"../appdep\\\"\\n\\n[test-dependencies]\\ntestdep = \\\"../testdep\\\"\\n\" \"$VUNA_BASE\" >\"$D/root/vuna.toml\"; printf \"module RootLib where\\n\\nexport rootVal : Int\\nrootVal = 1\\n\" >\"$D/root/lib/RootLib.vuna\"; printf \"module BadLib where\\n\\nimport AppDep\\n\\nexport badVal : Int\\nbadVal = appVal\\n\" >\"$D/root/lib/BadLib.vuna\"; printf \"import AppDep\\n\\nmain : Int\\nmain = appVal\\n\" >\"$D/root/app/Main.vuna\"; printf \"import AppDep\\nimport TestDep\\n\\nmain : Int\\nmain = appVal + testVal\\n\" >\"$D/root/test/Smoke.vuna\"; printf \"[package]\\nname = \\\"appdep-user\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\nroot = \\\"../root\\\"\\n\" \"$VUNA_BASE\" >\"$D/user/vuna.toml\"; printf \"module U where\\n\\nimport AppDep\\n\\nexport uVal : Int\\nuVal = appVal\\n\" >\"$D/user/lib/U.vuna\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "--app", "$TMPDIR/appdeps/root"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/appdeps/root/test/Smoke.vuna"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/appdeps/root/lib/BadLib.vuna"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["LD_ModuleNotFound"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$TMPDIR/appdeps/user/lib/U.vuna"]
+merge = true
+timeout = 300
+exit = 1
+out-contains = ["LD_ModuleNotFound"]

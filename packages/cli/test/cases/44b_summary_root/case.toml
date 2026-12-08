@@ -1,0 +1,50 @@
+[case]
+id = "steps_native/44b_summary_root"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/44b-store\" \"$TMPDIR/44b-state\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/44b-state\" \"$VUNA\" check \"$VUNA_BASE\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_PKG_STATE=\"$TMPDIR/44b-state\" \"$VUNA\" check $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/dep'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/44b-state\" VUNA_LOG=debug \"$VUNA\" check $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["cache-path=summary"]
+out-not-contains = ["parse-module=Dep"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/44b-store2\" \"$TMPDIR/44b-state2\" \"$TMPDIR/44b-cache2\"; export VUNA_PKG_STATE=\"$TMPDIR/44b-state2\" TMPDIR=\"$TMPDIR/44b-cache2\"; \"$VUNA\" check \"$VUNA_BASE\" && \"$VUNA\" check $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/dep && \"$VUNA\" check $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/m34_summary/root'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'n=$(ls \"$TMPDIR/44b-state2/modules\" 2>/dev/null | wc -l); [ \"$n\" -gt 0 ]'"]
+merge = true
+timeout = 300
+exit = 0
