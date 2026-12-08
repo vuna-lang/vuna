@@ -104,7 +104,7 @@ suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`�
 | `Test.Expect` / `Test.Bundle` | `packages/test/lib` | typed / suite；soft 断言 + 结构化事件 |
 | `Test.Expect.Expect` / `Test.Observe` | `packages/test/lib` | 声明式断言池与观测投影：`checkObservation` / `checkCaseExpect` |
 | `Test.Action` | `packages/test/lib` | 只有 `AExec` 与 `ARun` 两个声明式动作 |
-| `Test.App.Pipeline.Expect`（`ExpectDiff`） | `packages/test/app/Vuna/Test/Pipeline` | 诊断投影：`severity|code|file|line|col` 多重集 |
+| `Test.App.Pipeline.Diag` | `packages/test/app/Test/App/Pipeline` | 诊断投影：`severity|code|file|line|col` 规范行，交给核心 `EMultisetText` 比较 |
 | `Test.App.Lock` | `packages/test/app/Vuna/Test/Lock` | 构建桶 `.lock` 协议（抢锁轮询 / 释放）；runner 与 `Pipeline.Build` 共用 |
 | `Test.Run.Assertion` | `packages/test/app/Vuna/Test/Run` | steps 执行器内部断言；只在本模块内使用 |
 
@@ -115,7 +115,7 @@ suite body 统一写 `Test.Expect`；steps 执行器内部仍产出 `Assertion`�
   `forAllEff` 是 effectful 版本（失败把 `property` 事件写进 bundle）。
 - `Bundle` 持有 events / stdout / stderr / expectations / artifacts / trace / skip；当前
   `Engine` 只写 events、expectations、skip（其余字段还没有写入者）。
-- 诊断比较只比键：severity / code / file / line / col，排序后按多重集比；消息文案由
+- 诊断比较只比键：severity / code / file / line / col，投影成规范行后用 `EMultisetText` 按多重集比；消息文案由
   `checks/lib/diag-*.sh` 守。路径归一化为 `<ROOT>` / `<BASE>` / `<TMP>`，地址与时长分别
   归一化为 `<ADDR>` / `<DUR>`。
 - 报告：统一走 `Test.Report`（pretty / JSONL / JUnit / list）；`Test.Run` 在结果上
