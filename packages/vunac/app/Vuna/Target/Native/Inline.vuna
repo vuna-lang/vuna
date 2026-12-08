@@ -138,7 +138,11 @@ rwGo fuel defs ir st =
               (subs, lets, next2) =>
                 let
                   st2 = { (secondOf pb) | inlNext = next2 }
-                in rw (fuel - 1) defs (wrapInlineLets lets (inlineBody subs inner1)) st2
+                in rw
+                  (fuel - 1)
+                  defs
+                  (Tail.stripTail (wrapInlineLets lets (inlineBody subs inner1)))
+                  st2
           else
             rwApp (fuel - 1) defs (IrLam bs rt inner1) args (secondOf pb)
         IrGlobal name =>
