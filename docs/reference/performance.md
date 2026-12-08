@@ -627,3 +627,31 @@ Fmt 每渲染一个表达式节点都要问一次括号层数，`sourceInfixPart
 必须在「没有事情可做」的路径上 O(1)**，否则它比它服务的那份表还贵。
 
 反引号表用线性列表而不是哈希表也是同一口径：条目数是个位数，构造与查找都比哈希表便宜。
+
+## 7. B 运行器 × A 编译器：子进程开销
+
+P2 以后，B 侧（toolchain / test 运行器）不再进程内 import `CompilerCli`：`vuna run`、
+`vuna test` 的 `cli:` 步都通过子进程调用 `vuna` / `vunac`。这条边界的成本要能回答
+「1160+ 个 `.vuna` 是否必须批量化」。
+
+口径：同一 worktree、warm 包状态，`time` 取单次墙钟（跑 2 次取低值）。
+
+| 命令 | 宿主 | 读数 |
+| --- | --- | --- |
+| `vunac check <单文件>` | ocaml | ~6 ms |
+| `vuna check <单文件/包>` | ocaml | ~130–200 ms |
+| `vuna check fixture.vuna`（native 工具链，插件也是 native） | native | ~18 ms |
+| `vuna check packages/vunac`（一次进程覆盖 1175 个 `.vuna`） | ocaml | ~0.76 s |
+| `vuna test --only compiler/typed`（79 个 typed 模块，warm） | ocaml | ~13.5 s |
+
+结论与选择：
+
+- 固定开销 = 进程启动 + 插件发现 + 包状态加载，ocaml 宿主约 **125–195 ms/次**，native
+  工具链约 **18 ms/次**（`packages/cli` 的 native 二进制）。
+- 若「每个 `.vuna` 一次子进程」：1175 × 18 ms ≈ **21 s**（native）/ 1175 × 0.15 s ≈
+  **3 min**（ocaml）。但编译器本来就支持**一次命令覆盖整包**（`vuna check <pkg>` /
+  `pack <pkg>`），一次进程即可处理整包；没有必要新增「批量编译协议」。
+- 因此运行器按**包 / shard 批量**调用编译器（一次子进程处理多个文件），保留子进程边界
+  （P7 要求运行器不能内嵌 A 编译器），不牺牲可替换性。
+- typed 测试目前由 `Test.Runner` 进程内调用 `Vunac.Driver.Compile`；P7 拆仓后改为按包
+  子进程调用时，按上表的上界（每 shard 一次）估算，而不是按文件数。
