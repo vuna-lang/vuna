@@ -33,7 +33,9 @@ import Base.Effect.CoreApi as EffTypes
 import Vunac.Elab.Driver
 
 -- 单元归属表：源码模块从已解析声明推导；接口预置的模块（没有源码 decls）从接口载荷的
--- 闭合产物重建。`ifaces` 只需覆盖 `modules` 里由接口来的那些模块。
+-- 闭合产物重建。内建 `Core` 由产物预置（`withBuiltinModules`），归属也按产物补齐
+-- （`withBuiltinIfaces`）：调用方的 `ifaces` 不必包含它，预置的 `Core` 模块（没有源码
+-- 声明）也不会整块失去实例 / class 归属。
 findModuleIface : String -> List ModuleState -> Maybe ModuleState
 findModuleIface _ [] = Nothing
 findModuleIface name (mi :: rest) =
@@ -45,8 +47,8 @@ ownersOfModule ifaces m =
     Just mi => unitOwnersOfCached (moduleNameOf m) (msCachedOf mi)
     Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
 
-unitOwnersOfModules : List Module -> List ModuleState -> List UnitOwners
-unitOwnersOfModules modules ifaces = map (ownersOfModule ifaces) modules
+unitOwnersOfModules : PackageContext -> List Module -> List ModuleState -> List UnitOwners
+unitOwnersOfModules ctx modules ifaces = map (ownersOfModule (withBuiltinIfaces ctx ifaces)) modules
 
 -- | 逐模块生成 split 文件。`reuse` 给定时，键命中且 `.ml` 存在的非入口模块直接复用
 -- 上次生成文本；未命中的模块仍完整生成。
@@ -62,7 +64,7 @@ dtGenerateIncremental : Member nFs FsOp r, Member nConsole ConsoleOp r, Member n
 dtGenerateIncremental ctx _entry parts ifaces checked printResult extraDefLocs reuse =
   let
     modules = moduleTopoOrder (secondOf parts)
-    moduleParts = unitOwnersOfModules modules ifaces
+    moduleParts = unitOwnersOfModules ctx modules ifaces
   in do
     filesR <-
       splitGenerate
@@ -149,7 +151,7 @@ dtSplitPartsOursWith ctx _entry parts deps ifaces printResult extraDefLocs =
             prog.dtProgNext
             prog.dtProgDepths
             (dtProgWarnings prog)
-        moduleParts = unitOwnersOfModules modules ifaces
+        moduleParts = unitOwnersOfModules ctx modules ifaces
         checked =
           CheckedPackage
             prog
@@ -187,7 +189,7 @@ dtSplitProjectParts ctx entry printResult =
           ErrC e => pure (ErrC e)
           OkC prog =>
             do
-              filesR <- splitGenerate ctx (unitOwnersOfModules modules (builtinIfacesFor ctx)) (firstOf parts) prog printResult [] Nothing
+              filesR <- splitGenerate ctx (unitOwnersOfModules ctx modules []) (firstOf parts) prog printResult [] Nothing
               pure (
                   case filesR of
                     ErrC e => ErrC e
