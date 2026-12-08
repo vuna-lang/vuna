@@ -9,6 +9,7 @@ import Test.Expect
 import Test.Env
 import Test.Kit as Kit
 import Test.Project
+import Test.Observe as Observe
 import Test.Property
 import Test.Report
 import Base.Effect.Clock
@@ -94,8 +95,8 @@ checks hard =
     ("event-fail", not (passed (expectEvent "event" "started" [("build", "done")]))),
     ("same-across", passed (expectSameAcross "same" [("ocaml", "42"), ("wasm", "42")])),
     ("same-diff", not (passed (expectSameAcross "same" [("ocaml", "42"), ("wasm", "41")]))),
-    ("diags-order", passed (expectDiags "diags" diags diagsReversed)),
-    ("diags-extra", not (passed (expectDiags "diags" diags diagsExtra))),
+    ("diags-order", passed (diagExpectation diags diagsReversed)),
+    ("diags-extra", not (passed (diagExpectation diags diagsExtra))),
     ("paths",
       (
         normalizePaths "/repo" "/repo/base" "/tmp/x" "/repo/base/lib/M.vuna: /tmp/x/a"
@@ -118,17 +119,24 @@ checks hard =
     ("hard-failed", bundleFailed (resultBundleOf (firstResult hard)))
   ]
 
--- | 内部：诊断样例。
-diags : List DiagKey
-diags = [DiagKey "error" "E1" "a.vuna" 3 5, DiagKey "warning" "W2" "b.vuna" 0 0]
+-- | 内部：诊断规范行样例。
+diags : List String
+diags = ["error|E1|a.vuna|3|5", "warning|W2|b.vuna|0|0"]
 
 -- | 内部：同一多重集的逆序。
-diagsReversed : List DiagKey
-diagsReversed = [DiagKey "warning" "W2" "b.vuna" 0 0, DiagKey "error" "E1" "a.vuna" 3 5]
+diagsReversed : List String
+diagsReversed = ["warning|W2|b.vuna|0|0", "error|E1|a.vuna|3|5"]
 
 -- | 内部：多一条。
-diagsExtra : List DiagKey
-diagsExtra = DiagKey "error" "E1" "a.vuna" 3 5 :: diags
+diagsExtra : List String
+diagsExtra = "error|E1|a.vuna|3|5" :: diags
+
+-- | 内部：诊断多重集断言（核心 `EMultisetText`）。
+diagExpectation : List String -> List String -> Expectation
+diagExpectation expected actual =
+  Observe.checkObservation
+    { Observe.emptyObservation | obsOut = join "\n" actual }
+    (EMultisetText expected)
 
 -- | 内部：第一个结果（空列表给占位）。
 firstResult : List CaseResult -> CaseResult
