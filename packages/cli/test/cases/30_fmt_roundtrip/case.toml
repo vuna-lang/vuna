@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/run/01_arithmetic.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/run/01_arithmetic.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -41,7 +41,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/run/03_data_case.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/run/03_data_case.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -65,7 +65,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/fmt/test/corpus/fmt/run/07_wrap.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/fmt/test/corpus/fmt/run/07_wrap.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -89,7 +89,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/monad/01_do_maybe.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/monad/01_do_maybe.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -113,7 +113,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/classes/03_deriving_show_eq_enum.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/classes/03_deriving_show_eq_enum.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -137,7 +137,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt/91_symbol_method.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/91_symbol_method.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -161,7 +161,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt/58b_case_absurd.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/58b_case_absurd.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -185,7 +185,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/53_ctor_overload_resolve.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/53_ctor_overload_resolve.vuna\" \"$TMPDIR/fmt-pkg/src.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/src.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -234,7 +234,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/76_eff_handle_syntax.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/76_eff_handle_syntax.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -258,7 +258,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/77_eff_handle_answer.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/77_eff_handle_answer.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -282,7 +282,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/78_eff_handle_state.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/78_eff_handle_state.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -306,7 +306,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/79_eff_handle_reader.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/79_eff_handle_reader.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -330,7 +330,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"/home/grass/.local/share/opencode/worktree/c1976f/822-steps-bulk/packages/vunac/test/corpus/dt_base/80_eff_handle_unknown_row.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/80_eff_handle_unknown_row.vuna\" \"$TMPDIR/fmt-pkg/handle.vuna\"; chmod u+w \"$TMPDIR/fmt-pkg/handle.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
