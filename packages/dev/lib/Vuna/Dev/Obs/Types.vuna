@@ -311,6 +311,8 @@ baseVunaEventVocabulary =
     "vuna.codegen.split",
     "vuna.codegen.unit",
     "vuna.cache.lookup",
+    "vuna.cache.digest",
+    "vuna.cache.decode",
     "vuna.cache.write",
     "vuna.check",
     "vuna.build",
