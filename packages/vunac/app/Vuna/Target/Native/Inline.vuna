@@ -601,16 +601,21 @@ trivialArg _ = False
 inlineReps : Int -> List IrBinder -> List Ir -> Ir -> (List (Int, Ir), List (IrBinder, Ir), Int)
 inlineReps next [] _ _ = ([], [], next)
 inlineReps next _ [] _ = ([], [], next)
+-- 未使用的形参：实参的**求值**不能省（CBV）。只有纯实参才能整条丢掉；带调用 /
+-- 分配 / obs 的实参必须留一个 `let` 让它照常求值（gh#857：`let _ = obsMark …`
+-- 曾被这条 β 归约整条删掉）。
 inlineReps next (b :: brest) (a :: arest) inner =
   let
     (subs, lets, next2) = inlineReps next brest arest inner
     uses = countBinderUses b.irBinderId inner
-  in if trivialArg a || uses <= 1 || duplicateLambda a uses then
+    fresh = mkIrBinder (Synthetic.backendBinderId next2) ("inline" ++ strFromInt next2)
+    bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
+  in if uses == 0 then
+    if pureCond a then ((b.irBinderId, a) :: subs, lets, next2) else bindFresh
+  else if trivialArg a || uses <= 1 || duplicateLambda a uses then
     ((b.irBinderId, a) :: subs, lets, next2)
   else
-    let
-      fresh = mkIrBinder (Synthetic.backendBinderId next2) ("inline" ++ strFromInt next2)
-    in ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
+    bindFresh
 
 -- | 重复代入后总代码量仍在标量体内联预算内的小 lambda。
 duplicateLambda : Ir -> Int -> Bool
