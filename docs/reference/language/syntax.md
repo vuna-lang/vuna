@@ -1,0 +1,309 @@
+# 语法：表面形式、降级与边界
+
+本页是 vuna **表面语法**的唯一清单：每种写法长什么样、解析后降级成什么、工具面怎么处理、
+哪些形式不支持。语义不在本页：语言语义见 [language.md](language.md)，类型规则见
+[types.md](types.md)，记录 / class / `do` 见 [records.md](records.md)，运算符见
+[operators.md](operators.md)，效应见 [effects.md](effects.md)。模板字符串的转换语义与
+书写约定在本页「模板字符串与多行字面量」一节。
+
+## 分层约定
+
+```text
+源码文本 → Lexer → Parser（无损树 + AST 投影）→ Loader（fixity/section/do/模板/宏）
+        → Elab（名字已解析、糖已消失）→ Core → IR → 后端
+```
+
+- **AST 是树的投影**：`parseSourceDetailed` 返回的 `parsedFile` 由 `Frontend.AstView.ofTree`
+  只按树节点的语义载荷与顺序重建；树是 parser 的唯一结构产物（区间 / 身份 / 表面形状 /
+  载荷），不重读 token，也没有第二套文法。编译器路径（`parseSource`）只取 AST、不建主树。
+- **表面语法只活到 `Frontend.Ast`**：括号 / 中缀 / section 在 parser 里就降级成普通
+  `EVar` / `EApp` / 单 binder λ；section 的书写形态记在 `Frontend.Cst.surfaceSections`，
+  `Loader.Fixity` 只按 fixity 重排并折叠立即应用，Elab 的输入里没有 section 构造子。
+- **纯书写形式不建 AST 节点**：括号（层数）与「哪些 token 是括号」由 parser 的建树事件
+  按节点 id 记录在 `Frontend.Cst` 里；反引号链步同理（名字是普通标识符，形状认不出）。
+  Fmt 打印与 fixity 重排的括号边界都读这份表面形状。
+- **部分糖用保留名编码**，不新增 AST 构造子：`@vuna@list@*` / `@vuna@handle` /
+  `@vuna@macro@*` / `@vuna@tuple@*` / `@vuna@ascribe` / `@vuna@do@*` / `?hole` 等覆盖
+  列表字面量、`perform` / `handle`、`f@name`、行条目、元组 / unit、类型标注、do 链与洞。
+  前缀常量与编解码集中在 `Frontend.Reserved`（`data Reserved` + `classify` /
+  `reservedText` 这一对线上字符串编解码）。
+- **工具面看 `Frontend.Ast` 原形**：`Fmt` 按源码顺序打印、`Index` / `Lsp` 扫 binder 与引用、
+  `Lint` 做归一化建议。任何表面形式都必须在这三处有明确处理，否则工具会漂移。
+
+表格里「入口」写 `模块.符号`；状态只有**支持** / **不支持（决定）**。
+
+## 词法
+
+| 形式 | 写法 / 规则 | 入口 |
+| --- | --- | --- |
+| 行注释 | `--` 到行尾 | `Frontend.Lexer` |
+| 块注释 | `{- ... -}`，可嵌套 | `Frontend.Lexer` |
+| 标识符 | `[A-Za-z_][A-Za-z0-9_']*`，允许尾随 `'` | `Frontend.Lexer` |
+| 点号名 | 词法只产出独立的 `.` token；parser 把 `TIdent (. TIdent)*` 合并成一个点号名（`p.x`、`A.B.c`，段间允许空白 / 换行）。Loader 是唯一把点号名解释成模块限定名 / 字段访问的地方 | `Frontend.Parser.expectDottedIdent`、`Loader.Resolve` |
+| 内部名 | `@vuna@...`：parser / Loader 合成的标记；放行按**包归属**判定（`Frontend.Name.allowsInternalNames`，第一方包 `vuna-base` / `vunac-base` / `vunac` / `vuna-obs`），其它包只放行 `isParserSurface` 认出的 parser 产物。`#...` 是编译器合成名，源码写不出 | `Frontend.Reserved`、`Frontend.Name` |
+| 整数 | 纯十进制，上限 63-bit | `Frontend.Lexer` |
+| 浮点 | 只有 `digits.digits`；无指数、无 `1.`、无前导 `.` | `Frontend.Lexer`、[data.md](data.md) |
+| 负号 | 不是字面量的一部分：`-1` 由 parser 折成负字面量，`-e` 展开成 `negate e` | `Frontend.Parser` |
+| 十六进制 / 下划线数字 | **不支持** | — |
+| 单行字符串 | `"..."` | `Frontend.Lexer` |
+| 多行字符串 | `"""..."""`，内容逐字，只丢开引号后的一个换行；不做 dedent | `Frontend.Lexer`、本页「模板字符串」 |
+| 转义 | 仅 `\n \t \r \" \\ \' \$`；未知转义报错；无 raw string / `\u` | `Frontend.Lexer` |
+| 插值 | `"hi ${expr}"`，洞内是完整表达式 token 流 | `Frontend.Lexer`、`Loader.Resolve` |
+| 运算符字符集 | `! $ % & * + - . / < = > ? @ \ ^ \| ~ :` 连续成一个符号 token | `Frontend.Lexer.isOpChar` |
+| 保留语法符号 | `->` `=` `\|` `,` `\` `=>` `:` `.` `` ` `` 与括号 / 方括号 / 花括号；不能当可定义名 | `Frontend.Parser.State.isSyntaxSym` |
+| layout | offside：顶层声明、`data` 构造子块、`case` 分支、`let`/`where` 绑定按块列对齐；跨行表达式必须缩进超过所在块列 | `Frontend.Parser`、`Frontend.Parser.State` |
+| 关键字 | 硬关键字表见 `Frontend.Lexer.isKeyword`；`export` / `abstract` 是软关键字（只在声明位置特定上下文生效） | `Frontend.Lexer` |
+| 私有构造子约定 | `_` 紧邻大写字母的标识符在模式里按构造子解析（`_C`）；单独 `_` 仍是通配，`_x` 是变量 | `Frontend.Parser.State` |
+
+- **布局帧栈**：解析状态保存显式的 `Layout` 栈。`LayoutBlock col` 要求跨行 token 的列大于
+  `col`；`LayoutOff` 关闭布局，用于没有块边界的整段表达式（单表达式入口、class 头、模板洞）。
+  进入 `data` 构造子 / `case` 分支 / `let`·`where` 绑定 / `record` 字段 / class 成员 /
+  instance 体 / `do` 语句 / `handle` 子句这些块时压入首项列，退出恢复外层帧。
+  括号 / 分隔符不打开新帧：括号内的续行仍按外层块列判定。
+- **`do` 裸表达式语句**：语句循环已经确认首 token 与语句列对齐，表达式入口跳过首 token 的
+  缩进判定；语句体后续行仍按 do 语句列判定。
+- **`case` 分支块的收尾**：分支之后比分支列更深的 token，只有「不属于表达式之后的收尾」
+  时才是缩进错误（`PS_UnexpectedIndentAfterCaseAlt`）。收尾 token 按语法角色判定：
+  闭括号（`tokBracketStep` 结构化判定，含 `}`）、`,` / `;`、以及 `then` / `else` / `in` /
+  `of` / `where`。入口：`Frontend.Parser.State.badCaseIndent`。
+
+## 表达式
+
+| 形式 | 例子 | 降级 / 语义落点 | 入口 |
+| --- | --- | --- | --- |
+| 应用 | `f a b` | `EApp` | `Frontend.Parser` |
+| 实例名覆盖（应用） | `f@audit x` | `f (@vuna@inst@arg audit) x`，在第一个隐式 String binder 处消费 | `Frontend.Parser`、`Elab.Term.Impl` |
+| 行条目实例名（后置） | `e @audit` | `@vuna@row@at` 编码，行展开期使用 | `Frontend.Parser`、`Elab.Term.Impl` |
+| 中缀 | `a + b` / `` a `f` b `` | parser 直接降级成 `EApp (EVar op) [l, r]`（源码顺序、右嵌套）；Loader 按可见 fixity 重排；未知符号运算符报错 | `Loader.Fixity`、[operators.md](operators.md) |
+| section | `(+)` / `(+ e)` / `(e +)` | `EVar op` / lambda；直接应用 `(+ e) a` 折叠成 `a + e` | `Loader.Fixity` |
+| `>>` | `a >> b` | `(>>=) a (\_ => b)`（用调用点可见的 `>>=`） | `Loader.Fixity.infixTerm` |
+| 一元负号 | `-1` / `-e` | 负字面量 / `negate e` | `Frontend.Parser` |
+| `if` | `if c then a else b` | `TIf`（三段必写） | `Elab.Term.Impl` |
+| `case` | `case e of pat => body` | `Elab.Match` 模式矩阵；字面量分支降成 `if` 链；单 scrutinee | `Elab.Match`、[language.md](language.md) |
+| `let` | `let` + 绑定块 + `in body` | 顺序 let：`TApp (TLam x body) value` | `Elab.Term.Impl`、[language.md](language.md) |
+| `where` | `f x = e where` + 绑定块 | 函数体后的绑定块（每个绑定必须写签名） | `Elab.Term.Support`、[language.md](language.md) |
+| lambda | `\x, y => e` | `ELam`；参数只能是名字（逗号分隔，无 `->` 形式、无参数模式） | `Frontend.Parser` |
+| `do` | `let pat = e` / `pat <- e` / 裸表达式 | do 链（`@vuna@do@bind@*` 标记）；**最后一条必须是裸表达式**；`let` 是纯绑定；`pat <- e` 接受任意不可反驳模式，可反驳模式按普通 `case` 报穷尽性错误 | `Frontend.Parser`、`Loader.Resolve`、[records.md](records.md) |
+| `perform` | `perform (Print s)` | `Base.Effect.Core.performCore` | `Elab.Term.Impl`、[effects.md](effects.md) |
+| `handle` | `handle c { return x -> e`，随后每个 `C p k -> e` 一行，`}` 收尾 | `handleWith` / `handleWithAt` | `Elab.Term.Impl`、[effects.md](effects.md) |
+| 记录构造 | `Point { y = 2, x = 1 }` | 合成位置构造子应用；字段必须写全、必须写 `=` | `Elab.Records`、[records.md](records.md) |
+| 记录更新 | `{ p \| x = 3 }`；可直接作实参 `f { p \| x = 3 }` | `TRecUpd`（语义 = 单分支 case）。实参位置的 `{ name \|` 按更新解析，`{ field = …` 仍是记录字面量 | `Elab.Term.Impl` |
+| 字段访问 | `p.x` / `s.start.x` | `TProj`；刚性类型变量走 `HasField` | `Elab.Term.Impl`、[records.md](records.md) |
+| 列表字面量 | `[]` / `[a, b]` | 保留名 `@vuna@list@nil` / `@vuna@list@cons`，按期望族展开成 `Nil` / `(::)` | `Elab.Term.Impl`、[language.md](language.md) |
+| 行字面量 | `[Fetch]` / `[ConsoleOp@audit]` | 与列表同一语法；行位置的元素展开成 `Named "default"/"audit" ...` | `Elab.Term.Impl`、[effects.md](effects.md) |
+| 模板字符串 | `"hi ${name}"` | `Base.Class.Template.interp e` + `++` 链 | `Loader.Resolve`、本页「模板字符串」 |
+| 洞 | `_` / `?name` | goal（check 位必须有期望类型） | `Elab.Term.Support`、[language.md](language.md) |
+| 内置宏 | `log! "level" msg` / `mark! name` | `Loader.Expand` 展开成隐藏 runtime 原语 | `Loader.Expand` |
+| 元组 | `(a, b, c)` | 扁平 n 元应用 `TupleN a b c`（N = 2..8 的闭合集合；超出报 `PS_TupleTooManyElements`） | `Frontend.Parser`、`Loader.Resolve` |
+| unit | `()` | 类型位置是 `Unit`，值 / 模式位置是 `MkUnit`（要求可见） | `Loader.Resolve` |
+| 类型标注 | `(e : T)` | parser 编码成 `@vuna@ascribe`，Elab 在应用处按 `T` 检查 `e` | `Elab.Term.Impl` |
+| 低优先级应用 / 管道 | `f $ x` / `x \|> f` | 普通运算符：定义在 `Base.Data.Function`，fixity 在 `Base.Internal.Operator` | [operators.md](operators.md) |
+
+不支持：guard、`\case`、range、comprehension（见文末「已决边界」）。
+
+## 模式
+
+| 形式 | 例子 | 说明 | 入口 |
+| --- | --- | --- | --- |
+| 构造子 | `C p q`、`x :: xs`、`Just y` | 同名构造子按期望族 / scrutinee 族定向解析 | `Elab.Match`、[language.md](language.md) |
+| 符号构造子 | `(<+>) p q`、`(::)` | 声明位带括号，使用位裸写 | `Frontend.Parser` |
+| 字面量 | `42` / `"s"` | Nat 按 `Zero` / `Succ` 构造子模式展开；`Int` / `String` 走字面量分支，必须带变量 / `_` 兜底 | `Elab.Match` |
+| 变量 / 通配 | `x` / `_` | 兜底只能放最后一个分支 | `Elab.Match` |
+| as-pattern | `x@pat` / `_@x` | 整个值绑定到 `x`；case 分支里降成 `let` | `Elab.Match` |
+| 记录模式 | `R { x = p, y }` | 可省略字段（= 通配）；`{ y }` 是 pun | `Elab.Records` |
+| 列表模式 | `[]` / `[a, b]` / `x :: xs` | 按 scrutinee 族展开 | `Elab.Term.Impl` |
+| 元组模式 | `(a, b)` / `(a, b, c)` | 扁平匹配 `TupleN`；`()` 是 `MkUnit` | `Elab.Match` |
+| 重复 binder | `f x x = ...` | 拒绝（`PS_RepeatedPatternBinder`）；不实现相等约束 | `Frontend.Parser` |
+| `let` / `where` 绑定左端 | `MkPoint x y = e` | 必须不可失败（穷尽）；绑定出的名字在后续绑定与 body 可见 | `Elab.Term.Impl` |
+
+不支持的模式形式：guard、view pattern、pattern synonym、浮点字面量模式。
+
+## 类型表达式
+
+| 形式 | 例子 | 说明 | 入口 |
+| --- | --- | --- | --- |
+| 宇宙 | `Type` | `Type : Type` 被拒绝；无累积性 | [types.md](types.md) |
+| Pi binder | `(x : T) -> U` / `{x : T} -> U` | 显式 / 隐式；同一组多名字展开成嵌套 Pi（`(x y : T) ->`） | `Frontend.Parser.parsePiBinder` |
+| QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` | 0 = 擦除，1 = 线性，缺省 = ω | [types.md](types.md) |
+| 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
+| 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
+| `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (Named n e) r` + 隐式 `Rig0` 证明 binder | [effects.md](effects.md) |
+| 类型层字面量 | `Vec 3 a`、`Box "books"` | 只放行 `Int` / `String`；其它（含浮点）报 invalid type expression | [types.md](types.md) |
+| 索引族应用 | `Vec (Succ n) a` | 索引构造子按名字解析 | [types.md](types.md) |
+| 元组类型 | `(Int, String)` | `Tuple2 Int String`（扁平，不嵌套） | `Loader.Resolve` |
+| unit 类型 | `()` | `Unit` | `Loader.Resolve` |
+
+不支持：类型层 lambda `\n => ...`、类型位置 `_` 洞、`f {e}` 隐式实参、`@T` 类型应用、
+`(n ** p)`。`Sigma (\n => ...)` 因类型 lambda 缺失写不出来。
+
+## 声明
+
+| 形式 | 例子 | 说明 | 入口 |
+| --- | --- | --- | --- |
+| `data` | `data Vec : Nat -> Type -> Type where (::) : ...` / `data Color = Red \| Green` | 参数是裸名字（不能写 kind 注解）；完整体逐行 `C : Ty`，紧凑体用 `= A \| B`；Type-1 族合法 | `Elab.Data`、[types.md](types.md) |
+| `newtype` | `newtype UserId = MkUserId Int` | 位置透明包装：单构造子、单运行时字段；类型别名 + 构造 / 模式恒等 | `Elab.Representation`、[records.md](records.md) |
+| `record` | `record Tagged a b where value : a` | 名义类型 + 合成位置构造子；字段访问 / 更新 / 模式都按字段表；恒装箱 | `Elab.Records`、[records.md](records.md) |
+| 派生 | `deriving (Show, Eq)` / `deriving (Enumerate)` / `deriving via field (Show)` | `Elab.Derive` 展开；`via field` 走字典委托 | `Elab.Derive` |
+| `class` / `instance` | `class Eq a where (==) : ...` | 无默认方法、无关联类型、无命名实例 | [records.md](records.md) |
+| `axiom` | `axiom t : Type` | 无体 / 类型层；运行时使用报 `CG_AxiomAtRuntime` | `Elab.Data`、[language.md](language.md) |
+| 抽象修饰 | `opaque` / `transparent` / `abstract` | 对下游隐藏 / 显式默认 / 本模块 seal | [language.md](language.md) |
+| 签名 | `f : C a => A -> B` | 可带约束前缀；η 收缩：子句参数少于签名时 body 须已是函数值 | `Elab.Class`、[language.md](language.md) |
+| 子句块 | `f 0 = ...` 紧接 `f n = ...` | 同名子句必须相邻成块（块内只有空行 / 注释）；零参定义只能一条；子句不得被前面的子句覆盖 | `Frontend.Parser`、`Elab.Match`、[language.md](language.md) |
+| fixity | `infixl 6 +` / `infixr 5 ::` / `infix 4 ==` | 声明位在 imports 之后、第一个声明之前；**不接受 `= target` 别名** | `Frontend.Parser.parseFixityDecl`、[operators.md](operators.md) |
+| 运算符定义 | `(<+>) : Int -> Int -> Int` + `(<+>) = add` | 符号名与标识符同等；声明位带括号 | [operators.md](operators.md) |
+
+不支持：`type` 关键字、`mutual`、`syntax` / `notation` 规则。
+
+## 模块、导入与导出
+
+| 形式 | 例子 | 说明 | 入口 |
+| --- | --- | --- | --- |
+| 模块头 | `module A.B where` / `module A.B (x, T(..), module C) where` | 括号列表给出该模块的导出集；没有列表 = 不导出（模块默认私有） | `Frontend.Parser.parseModDecl` |
+| import | `import M` / `import qualified M` / `import M as P` / `import qualified M as P` | 四种引用形态：裸名 / 弱限定短名 / 强 alias / 完整模块名 | `Loader.Modules`、[language.md](language.md) |
+| 命名空间 import | `import A.X as Y` | 必须写 `as`；等价于按 A 导出的命名空间路径 X 找目标模块 | `Loader.Modules` |
+| 逐定义导出 | `export f : T` / `export data T(..)` / `export T(A, B)` | 模块默认私有；`T` 只导出类型，`T(..)` 导出全部构造子 | `Loader.Modules` |
+| 重导出 | `export import M (x, T(..))` / `export module M` / `export module M as X` | 平铺 vs 只导出命名空间路径 | `Loader.Modules` |
+| 导出方式互斥 | 模块头导出列表与逐定义 `export` 不能同时出现 | 同时写报 `RN_DuplicateExport`（`module header`） | `Loader.Load.computeExports` |
+
+## 效应表面语法
+
+| 形式 | 例子 | 说明 | 入口 |
+| --- | --- | --- | --- |
+| 行类型 | `Eff [ConsoleOp@audit, StateOp Nat@counter] Nat` | 行就是列表字面量，元素可带实例名 | [effects.md](effects.md) |
+| 裸标签 | `Member n ConsoleOp r` | 实例名默认 `"default"` | [effects.md](effects.md) |
+| 显式实例名 | `f@audit` / `[ConsoleOp@audit]` | 只允许行解或字面量；不参与位置实参 | `Elab.Term.Impl` |
+| `perform` | `perform (Print s)` | 结果类型 = op 的索引 | `Elab.Term.Impl` |
+| `handle` | `handle comp { return x -> pure x`，随后每个 `Print msg k -> ...` 一行，`}` 收尾 | 省略 `return` 时是 `\x => x` | `Elab.Term.Impl` |
+
+不支持：`consolePrintAt` 形式的具名调用、`Defaulted` / `:=` 默认参数、`a ->{r} b` 箭头效应。
+
+## 洞与宏
+
+| 形式 | 规则 | 入口 |
+| --- | --- | --- |
+| 匿名洞 `_` | 只能在表达式 check 位；模式位报 `ExpectedPattern`，类型位按未绑定名报错 | `Elab.Term.Support` |
+| 命名洞 `?name` | `?` 与标识符紧邻；同名多次是互相独立的洞；未解报 `TC_UnsolvedHole` | `Elab.Term.Support` |
+| 宏调用 `name!` | `!` 与名字**紧邻**才算宏；`a ! b`（有空格）是普通中缀；`!=` / `!!` 不触发 | `Frontend.Parser.macroBangAt` |
+| 宏调用的语法节点 | 每次调用（含嵌套）是树里的 `macro` 节点（载荷 `SemMacro name arity`）；`Frontend.MacroMap.macroCallsOf` 列出调用表，`vuna-dev macro FILE` 打印它 | `Frontend.Cst`、`Frontend.MacroMap` |
+| 展开节点的身份 | 生成节点的 span = 调用点、id = `Ast.synthNodeRef`（`synthNodeIdBase + 调用点起点`）；`isSynthNodeRef` 可判定、`macroCallSynthId` 给出对应调用 | `Frontend.MacroMap`、`Loader.Expand` |
+| 参数贪婪 | `f log! "debug" x` 解析为 `f (log! "debug" x)`；块实参用括号 | `Frontend.Parser` |
+| 内置宏集合 | `log!` / `mark!`；都展开成隐藏 runtime 原语，不需要 import | `Loader.Expand` |
+| 用户宏声明 | `macro name p1 p2 = body`；模板是单个表达式，参数是语法洞 | `Frontend.Parser.parseMacroDecl` |
+| 用户宏可见表 | 本模块 → 直接 import → import 传递闭包（与 fixity 同一条闭包口径）；同层歧义报 `RN_AmbiguousMacro` | `Loader.Macro`、`Loader.Load.macroTiers` |
+| 用户宏卫生 | 模板 binder 换成 `#macro…`；模板自由名在定义模块解析并用 `@vuna@macro@ref@` 标记保护；嵌套宏按定义模块展开 | `Loader.Macro`、`Frontend.Reserved` |
+
+不支持：模式位置 / 声明位置调用、`Mod.name!` 限定调用、模式宏、宏生成宏、typed macro。
+
+## 模板字符串与多行字面量
+
+插值与多行都是**纯语法糖**：`Loader.Resolve` 在名字解析后把模板降级成普通表达式，
+Elab / codegen 看不到模板节点。
+
+`"text ${e} rest"` 中每个 `${e}` 求值后拼进结果：文本块保持原样；洞是
+`Base.Class.Template.interp e`；整体用 `++` 左结合链起（空文本块跳过；只有洞时直接返回
+该洞）。转换语义**完全由 base 的 `Interp` 实例决定**
+（`packages/base/lib/Base/Class/Template.vuna`）：
+
+```vuna
+class Interp a where
+  interp : a -> String
+
+instance Show a => Interp a where   -- blanket：有 Show 就免费可插值，默认 = show
+  interp x = show x
+
+instance Interp String where        -- 具体实例覆盖 blanket：String 原样输出
+  interp s = s
+```
+
+- `"${interp 42}"` → `"42"`；`"${interp "hi"}"` → `"hi"`（不加引号）；`"${interp True}"` → `"True"`；
+- 任意 `deriving (Show)` 的 ADT 直接可插值；自定义输出写 `instance Interp T`（具体实例优先于
+  blanket），具体实例之间仍禁止重叠（`TC_OverlappingInstances`）；
+- 泛型函数里的洞需要 `Interp`（或 `Show`）约束；推断类型可能因此多一个隐式 `Interp` 字典
+  参数，需要稳定接口时显式写约束；
+- 缺实例报 `TC_InterpNoInstance`；刻意**不提供** `deriving (Interp)`。
+
+洞内是任意表达式（支持嵌套字符串 / 模板、`let` / `case` / `do`）；`${}` 为空报
+`PS_TemplateHoleEmpty`，`${...` 未闭合报 `LX_UnterminatedInterpolation`。插值**不支持**
+模式（`PS_TemplateInPattern`）。
+
+`""" ... """`：内容**逐字保留**（原始换行 / tab / `"` / `""` 都可以），只丢掉**紧跟开引号的
+那一个换行**；遇 `"""` 结束；转义与插值同样生效。缩进是内容的一部分，**不做 dedent**。
+`fmt` 的规范形就是这个规则的正向写法：开引号后直接跟内容；内容以换行开头时先补一个换行；
+单行且无洞的字面量仍按 `"..."` 输出。洞内表达式需要多行布局时，换行只出现在 `${...}`
+内部（续行按当前缩进 + 2），字面量文本内容不变。
+
+单行与多行共用的转义：`\n` `\t` `\r` `\"` `\\` `\'`，以及 **`\$`**（写一个字面 `${`；
+不带 `\` 的 `${` 会被解析成插值洞）。文本块里的 `$` 后紧跟 `{` 时 `fmt` 自动写成 `\$`。
+
+**源码书写约定**：仓库源码用模板字面量表达「字面量 + 值」的拼接，`++` 只保留两类用途——
+纯值拼接（两侧都不是字面量），以及语义上就是逐段构造 / 递归拼接字符串的算法（优先
+`strConcatMany`）。
+
+- 单行消息写 `"prefix ${e} suffix"`；洞里的 `strFromInt e` 直接写成 `${e}`（`Show Int`
+  输出相同），`show e` 保持原样（`Show String` 会加引号，语义不同）。
+- 固定多行文本（usage / 生成的 OCaml/shell 头 / 错误码文档头）用 `"""..."""`；只在该链是
+  定义 / 绑定的整个 RHS 时使用，避免嵌套块布局把内容行顶到第 0 列。
+- 文本里的 `$` 紧跟 `{` 写成 `\$`（如 `"插值 \${...} 需要表达式"`）；生成 shell / OCaml
+  源码的块尤其注意。
+- 链内 / 洞内有注释时把注释移到链外，不丢注释。
+- base 模块用模板要显式 `import Base.Class.Template as Template`：`check` 能过，但 split
+  依赖序需要这条 import。
+
+洞内表达式类型必须有 `Interp`（或 `Show`）实例。编译器对 **String / Int / Nat / Float**
+洞有静态快捷路径（`Elab.Term.Impl.specializeInterpPrimApp`：恒等 / `strFromInt` /
+`strFromInt (toInt ...)` / `strFromFloat`），不建字典；String 由 base 的具体实例固定为
+恒等，Int / Nat / Float 在快捷降级前**检查是否存在具体的 `Interp Int` / `Interp Nat` /
+`Interp Float` 实例**，存在则回退字典路径。其它类型走 blanket 实例；容器（`List` /
+`Maybe` / `Pair` / `Result`）在各自类型模块带约束 `Show` 实例，参数化实例的 tele 实参按
+擦除 rig 落地。
+
+已知边界：`${...}` 里的注释由词法跳过、不进 AST，`fmt` 会丢失它们；插值要求 base 在包依赖
+里（`Base.Class.Template` 随 `import Base` 可见；`Interp` class 本身在 `Core`）；模板节点
+只活到 `Loader.Resolve`，Lint / Index / Doc / LSP 看到的是 `EInterp`，`vuna lint` 照常
+遍历洞内表达式。
+
+## 工具面约定
+
+- **Fmt**：`parse → 规范打印`，按源码顺序与源码括号输出，不按 fixity 重排；因此不需要
+  程序级 fixity 闭包。新增表面形式必须能原样打印回可重新 parse 的源码（幂等）；元组本来
+  就是扁平 n 元应用，打印与解析逐位往返。
+- **Lint**：`vuna lint --fix` 的 `list-literal` 规则把表达式 / 类型位置的闭合 `::` 链
+  归一成 `[..]`；裸 `Nil` / `Cons` 是普通构造子名，不当语法糖，模式里的 `::` 保持原样。
+  `pair-sugar` 把表达式 / 类型 / 模式位置的显式 `Tuple2 a b` 应用归一成 `(a, b)`。
+  `nat-literal` 把闭合 `Zero` / `Succ` 链归一成十进制字面量；开放链 `Succ n` 不动。
+- **Index / Lsp**：洞名与宏标记不算引用；`@` 实例名是静态名字；任何引入新 binder 的形式
+  （tuple 模式、类型层 binder 等）都要在绑定扫描与 rename 里有对应分支。
+- **Parser 工具模式**：`PmTool` 跳过部分严格检查（如重复 binder），供 fmt / lint / index /
+  doc / LSP 在源码有错时仍能工作；编译器路径（`PmStrict`）仍然拒绝。**例外是子句块规则**
+  （`PS_ClauseNotAdjacent` / `PS_DefinitionDuplicate` / `PS_ClauseShadowed`）：那是语法形状，
+  两种模式同判。
+
+## 已决边界（不做）
+
+| 形式 | 现状与理由 |
+| --- | --- |
+| guards（函数 / case / let） | 无；与穷尽性 + 模式矩阵组合成本高 |
+| lambda 参数模式 | 参数只能是名字（无签名 lambda 没有期望类型） |
+| `\case` | 无；写 `case` |
+| `case` 多 scrutinee | 无专用语法；写 `case (a, b)` |
+| 多 binder 重复（非线性模式） | 拒绝；需要相等约束 |
+| Sigma `(n ** p)` / 依赖对 | 无 `Sigma`；`**` 是未知运算符，阻塞于类型层 lambda |
+| 类型层 lambda / section | 报 invalid type expression |
+| `with` / `rewrite` / `sym` / `trans` 糖 | 无 |
+| list range / comprehension | 无（`List.range` 是库函数） |
+| `RecordWildCards` `{..}` | 无（模式 pun 已支持） |
+| `TypeApplications` `@T` | `@` 已被实例名占用 |
+| `MultiWayIf` / `ado` / unicode 语法 | 无 |
+| 十六进制 / 下划线数字 / 指数 | 无 |
+| `type` 关键字 | `newtype` 支持，`type` 不做 |
+| 命名实例 / 默认方法 / 关联类型 | 刻意不做 |
+| 用户宏的模式 / 声明位置、typed macro | 表达式模板宏支持，其余不做 |
+
+## 相关阅读
+
+- 语言语义与模块系统：[language.md](language.md)
+- 类型规则与擦除：[types.md](types.md)
+- 记录、class、`do`：[records.md](records.md)
+- 运算符与 fixity：[operators.md](operators.md)
+- 效应语法与语义：[effects.md](effects.md)
+- 前端实现（Lexer / Parser / Loader）：[../compiler/pipeline.md](../compiler/pipeline.md)
