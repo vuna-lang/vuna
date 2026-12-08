@@ -10,7 +10,9 @@
 #      （证明插桩没有被搬掉；名字是规范 §3.3 词汇表条目），以及前端的两段
 #      `vuna.parse.lex` / `vuna.parse.syntax`（证明 lex 与语法分析可分别归因）；
 #   5. check 的 trace 不含 `vuna.codegen.lower` / `.unit` / `.entry`（gh#80：check
-#      不 lowering、不装配 IR，这三段只属于 build / `dev ir`）。
+#      不 lowering、不装配 IR，这三段只属于 build / `dev ir`）；
+#   6. native CPU 采样：`--target native` 的小应用在 `VUNA_OBS=1` 下产出带 PC 的
+#      `vuna.sample.cpu` 与 `vuna.counter.sample.cpu`，关闭时不写 trace。
 #
 # 由 vuna-dev checks 调用：cwd 是已暂存的工作树，$1 是输出目录，
 # $VUNA 由 Nix 注入。
@@ -115,5 +117,50 @@ for span in vuna.codegen.lower vuna.codegen.unit vuna.codegen.entry; do
     fail "check trace contains build-only span $span (check must not lower or assemble IR)"
   fi
 done
+
+# ---------------------------------------------------------------- 7) native CPU 采样
+# 小应用（不编译编译器）：`--target native` 的 `obsSample` 必须产出可校验的
+# `vuna.sample.cpu`（`args.stack` 是 PC 字符串）与 `vuna.counter.sample.cpu`。
+spkg="$OUT/sample-app"
+mkdir -p "$spkg/app"
+printf '[package]\nname = "obs-sample"\n\n[dependencies]\nvuna-base = "%s"\nvuna-obs = "%s"\n' \
+  "$PWD/packages/base" "$PWD/packages/obs" >"$spkg/vuna.toml"
+cat >"$spkg/app/Main.vuna" <<'VEOF'
+import Base
+import Obs
+
+-- 尾递归（常量栈）：只是为了烧 CPU 时间，不能把栈烧掉。
+spin : Int -> Int -> Int
+spin n acc = if n <= 0 then acc else spin (n - 1) (acc + 1)
+
+main : Int
+main = obsSample "cpu" 1000 (\_ => spin 30000000 0)
+VEOF
+"$VUNA" pack --target native --out "$OUT/sample-out" "$spkg" >"$OUT/sample-build.out" 2>&1 || {
+  cat "$OUT/sample-build.out" >&2
+  fail "native sampling app build failed"
+}
+sbin="$OUT/sample-out/bin/obs-sample"
+[ -x "$sbin" ] || fail "expected native executable at $sbin"
+
+rm -rf "$OUT/trace-sample-off"
+VUNA_OBS=0 VUNA_OBS_DIR="$OUT/trace-sample-off" "$sbin" >/dev/null 2>&1 ||
+  fail "native sampling app run (obs off) failed"
+if [ -n "$(find "$OUT/trace-sample-off" -name '*.jsonl' -type f 2>/dev/null)" ]; then
+  fail "native sampling wrote a trace while observation was off"
+fi
+
+rm -rf "$OUT/trace-sample"
+VUNA_OBS=1 VUNA_OBS_DIR="$OUT/trace-sample" "$sbin" >"$OUT/sample-run.out" 2>&1 ||
+  fail "native sampling app run failed"
+strace=$(find "$OUT/trace-sample" -name '*.jsonl' -type f 2>/dev/null | head -1)
+[ -n "$strace" ] || fail "native sampling produced no trace with VUNA_OBS=1"
+grep -q '"name":"vuna.sample.cpu"' "$strace" || fail "native trace has no vuna.sample.cpu event"
+grep -q '"stack":\["0x' "$strace" || fail "native sample event has no PC in args.stack"
+grep -q '"name":"vuna.counter.sample.cpu"' "$strace" || fail "native trace has no sample counter"
+"$VUNA_DEV" obs validate "$strace" >"$OUT/validate-sample.out" 2>&1 || {
+  cat "$OUT/validate-sample.out" >&2
+  fail "vuna-dev obs validate rejected the native sampling trace"
+}
 
 echo "vuna-obs-schema: ok (traces in $OUT/traces)"
