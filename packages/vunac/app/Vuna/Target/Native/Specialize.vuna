@@ -476,8 +476,41 @@ firstSpecGo _ [] _ _ = Nothing
 firstSpecGo _ _ _ [] = Nothing
 firstSpecGo defs (b :: brest) inner (a :: arest) =
   case fnKeyOf defs a of
-    Just _ => if isFunTy b.irBinderTy then Just (b, a) else firstSpecGo defs brest inner arest
+    -- 函数形参：按闭合函数值特化，体里成为直调。
+    -- 数据形参只接**类型类字典 CAF**（零参定义的体是 `Dict_<class>` 构造子）：代入是
+    -- 共享引用，不复制求值；其它数据实参（数组 / 常量 …）不特化，避免克隆爆炸。判据
+    -- 看定义体而不是 binder 类型：擦除后字典形参的运行时类型常常是 `Opaque`。
+    Just _ =>
+      if isFunTy b.irBinderTy then
+        Just (b, a)
+      else if isDictGlobalArg defs a then Just (b, a) else firstSpecGo defs brest inner arest
     Nothing => firstSpecGo defs brest inner arest
+
+-- | 实参是否是类型类字典 CAF：顶层定义、体（剥掉 cast / 空 λ）是 `Dict_<class>` 构造子。
+isDictGlobalArg : List IrDef -> Ir -> Bool
+isDictGlobalArg defs (IrGlobal n) =
+  case findDef n defs of
+    Just d =>
+      case irDefBody d of
+        Just body =>
+          case stripDictBody body of
+            IrCtor fam _ _ _ => String.startsWith "Dict_" fam
+            _ => False
+        Nothing => False
+    Nothing => False
+isDictGlobalArg _ _ = False
+
+-- | 剥掉字典 CAF 体外面的 cast / 零运行时 binder 的 lambda。
+stripDictBody : Ir -> Ir
+stripDictBody (IrCast _ _ x) = stripDictBody x
+stripDictBody (IrTail x) = stripDictBody x
+stripDictBody (IrLam bs rt inner) =
+  if allErasedBinders bs then stripDictBody inner else IrLam bs rt inner
+stripDictBody x = x
+
+allErasedBinders : List IrBinder -> Bool
+allErasedBinders [] = True
+allErasedBinders (b :: rest) = b.irBinderErased && allErasedBinders rest
 
 indexOfBinder : IrBinder -> List IrBinder -> Int
 indexOfBinder b bs = indexOfId b bs 0
@@ -705,7 +738,20 @@ replaceDefBody n body ds =
 
 -- | 程序级特化：返回（可能变长的）定义表。
 export specializeDefs : List IrDef -> List IrDef
-specializeDefs defs = (drain (length defs + cloneBudget + 16) (Sp defs [] 0 0 []) defs).spDefs
+specializeDefs defs = specializeRounds 1 defs
+
+-- | 每个调用点一次只特化一个形参（克隆成本按「一个形参 + 实参指纹」计）。一个函数带
+--   多个字典形参时（`pipe` 同时吃 Monad / Functor / Applicative），下一轮会继续把
+--   剩下的字典代进去；轮数用完就停，语义不变，只丢优化。
+specializeRounds : Int -> List IrDef -> List IrDef
+specializeRounds n defs =
+  if n <= 0 then
+    defs
+  else
+    let
+      -- 每轮从「当前定义数」起编号：克隆名 `name$s<n>` 跨轮不会撞（上一轮最多 64 个，远小于定义数）。
+      ds = (drain (length defs + cloneBudget + 16) (Sp defs [] (length defs) 0 []) defs).spDefs
+    in if length ds == length defs then defs else specializeRounds (n - 1) ds
 
 -- | 克隆名 `<原定义>$s<n>`（嵌套克隆 `a$s1$s2` 的原定义是 `a`）。
 export originOf : String -> Maybe String

@@ -206,6 +206,7 @@ expectedNativeOrder =
     "native.lsr",
     "native.inline",
     "native.inline.again",
+    "native.devirt",
     "native.let-float",
     "native.cse",
     "native.inline.tail",

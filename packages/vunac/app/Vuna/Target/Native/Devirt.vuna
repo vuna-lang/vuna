@@ -1,0 +1,422 @@
+module Vuna.Target.Native.Devirt where
+
+import Base
+-- 静态字典去虚化（native）：类型类实例是零参定义（CAF），运行时值是已知的构造子记录
+-- （`Dict_Monad.MkDict_Monad …`）。调用点经 `Specialize` 把已知字典代进普通函数后，
+-- 类方法选择器会留下 `(IrGlobal caf).field` 或 `case (IrGlobal caf) of MkDict …`；
+-- 这里直接用 CAF 定义体里的构造子实参折掉，不再在运行时读 CAF / 投影 / 分派。
+--
+-- 判据只认「零参定义 + 体（剥掉 cast / 空 λ）直接是构造子」的 CAF：定义体是纯值，
+-- 折叠不改变求值次数（构造子值本来就在启动期建好）；被丢掉的其余字段也只是引用，
+-- 不会执行。其它形状原样保留。
+--
+-- 边界：只 import Base 与 `Ir.*`；不改 ABI、运行时与栈帧布局。
+import Base.Container.HashMap as HashMap
+import Base.Data.String as String
+import Vuna.Ir.Analysis as Analysis
+import Vuna.Ir.Model
+import Vuna.Ir.Sym
+import Vuna.Ir.FamilyShape as Layout
+import Vuna.Ir.Synthetic as Synthetic
+
+-- | 对定义表跑一遍去虚化；返回（新定义表、是否有改写）。
+export devirtualizeDefs : List (String, List (Int, String)) -> List IrDef -> (List IrDef, Bool)
+devirtualizeDefs recs defs =
+  let
+    tbl = HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
+  in devirtDefsGo tbl recs [] False defs
+
+devirtDefsGo : HashMap String IrDef -> List (String, List (Int, String)) -> List IrDef -> Bool -> List IrDef -> (List IrDef, Bool)
+devirtDefsGo _ _ acc changed [] = (reverse acc, changed)
+devirtDefsGo tbl recs acc changed (d :: rest) =
+  let
+    p = devirtDef tbl recs d
+  in devirtDefsGo tbl recs (firstOf p :: acc) (changed || secondOf p) rest
+
+devirtDef : HashMap String IrDef -> List (String, List (Int, String)) -> IrDef -> (IrDef, Bool)
+devirtDef tbl recs (IrDef nm ar deps ty body ok guard sp) =
+  let
+    p = devirtIr tbl recs (64 + 8 * irSize body) devirtDepth body
+  in (IrDef nm ar deps ty (firstOf p) ok guard sp, secondOf p)
+
+-- | 折叠深度：字典链（Monad → Applicative → Functor、实例字段 → 方法实现）最多几层。
+--   只限制**规则递归**；结构子项不消耗深度，所以大函数里深层位置的字典照样折。
+devirtDepth : Int
+devirtDepth = 8
+
+-- | 表达式遍历：先试本节点的字典规则（命中就继续折结果），否则递归子项。
+--   `fuel` 随每次调用递减（终止性判据），`depth` 只在规则命中时递减（限制折叠加深）。
+devirtIr : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
+devirtIr tbl recs fuel depth e =
+  if fuel <= 0 then
+    (e, False)
+  else if depth <= 0 then
+    devirtKids tbl recs (fuel - 1) 0 e
+  else
+    case e of
+      IrProj (IrGlobal g) fam field ty =>
+        case resolveProj tbl recs g fam field of
+          Just v => markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) v)
+          Nothing => (IrProj (IrGlobal g) fam field ty, False)
+      IrCase ct rt sc alts =>
+        case foldGlobalCase tbl sc alts of
+          Just body => markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) body)
+          Nothing => devirtCaseKids tbl recs (fuel - 1) depth ct rt sc alts
+      IrApp _ _ _ =>
+        let
+          -- `prim_erase f a…` 是恒等包装：折掉包装并（剥掉类型 cast 后）继续按应用处理，
+          -- 让字典字段的闭包回到可直接 β 归约的形状。
+          p = Analysis.flattenApp e
+          head = firstOf p
+          args = secondOf p
+        in case head of
+          IrRt (RtC RtErase) =>
+            case args of
+              x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) (Synthetic.applyAllIr (stripEraseCasts x) rest))
+              [] => devirtKids tbl recs (fuel - 1) depth e
+          _ => devirtKids tbl recs (fuel - 1) depth e
+      IrRtApp (RtC RtErase) args =>
+        case args of
+          x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) (Synthetic.applyAllIr (stripEraseCasts x) rest))
+          [] => devirtKids tbl recs (fuel - 1) depth e
+      -- 其余构造子没有字典规则，交给通用逐子项遍历；新增 `Ir` 构造子落到这条兜底也是
+      -- 安全方向（不折，语义不变）。
+      -- vuna-lint: disable-next-line closed-adt-catch-all
+      _ => devirtKids tbl recs (fuel - 1) depth e
+
+-- | 规则命中后继续折结果，但改写标志恒为真（否则会在递归到新值后丢掉「改过」）。
+markChanged : (Ir, Bool) -> (Ir, Bool)
+markChanged p = (firstOf p, True)
+
+-- | 非字典节点的逐子项遍历（按构造子拆成多条等式，避免在体内再 `case` 分派）。
+devirtKids : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
+devirtKids tbl recs fuel depth (IrCtor fam ctor ty args) =
+  let
+    p = devirtList tbl recs fuel depth args
+  in (IrCtor fam ctor ty (firstOf p), secondOf p)
+devirtKids tbl recs fuel depth (IrProj base fam field ty) =
+  let
+    p = devirtIr tbl recs fuel depth base
+  in (IrProj (firstOf p) fam field ty, secondOf p)
+devirtKids tbl recs fuel depth (IrRecUpd base fam fields ty) =
+  let
+    b = devirtIr tbl recs fuel depth base
+    f = devirtFields tbl recs fuel depth fields
+  in (IrRecUpd (firstOf b) fam (firstOf f) ty, secondOf b || secondOf f)
+devirtKids tbl recs fuel depth (IrRtApp sym args) =
+  let
+    p = devirtList tbl recs fuel depth args
+  in (IrRtApp sym (firstOf p), secondOf p)
+devirtKids tbl recs fuel depth (IrCast from to inner) =
+  let
+    p = devirtIr tbl recs fuel depth inner
+  in (IrCast from to (firstOf p), secondOf p)
+devirtKids tbl recs fuel depth (IrLet bs scrut body) =
+  let
+    s = devirtIr tbl recs fuel depth scrut
+    b = devirtIr tbl recs fuel depth body
+  in (IrLet bs (firstOf s) (firstOf b), secondOf s || secondOf b)
+devirtKids tbl recs fuel depth (IrLam bs rt body) =
+  let
+    p = devirtIr tbl recs fuel depth body
+  in (IrLam bs rt (firstOf p), secondOf p)
+devirtKids tbl recs fuel depth (IrApp ty f a) =
+  let
+    p = devirtIr tbl recs fuel depth f
+    q = devirtIr tbl recs fuel depth a
+  in (IrApp ty (firstOf p) (firstOf q), secondOf p || secondOf q)
+devirtKids tbl recs fuel depth (IrTail inner) =
+  let
+    p = devirtIr tbl recs fuel depth inner
+  in (IrTail (firstOf p), secondOf p)
+devirtKids tbl recs fuel depth (IrIf c t el) =
+  let
+    pc = devirtIr tbl recs fuel depth c
+    pt = devirtIr tbl recs fuel depth t
+    pe = devirtIr tbl recs fuel depth el
+  in (IrIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pc || (secondOf pt || secondOf pe))
+devirtKids tbl recs fuel depth (IrCase ct rt sc alts) =
+  devirtCaseKids tbl recs fuel depth ct rt sc alts
+devirtKids tbl recs fuel depth (IrNatCase sc fr z su ca) =
+  let
+    ps = devirtIr tbl recs fuel depth sc
+    pz = devirtAltM tbl recs fuel depth z
+    psu = devirtAltM tbl recs fuel depth su
+    pca = devirtAltM tbl recs fuel depth ca
+  in (IrNatCase (firstOf ps) fr (firstOf pz) (firstOf psu) (firstOf pca),
+    secondOf ps || (secondOf pz || (secondOf psu || secondOf pca)))
+devirtKids tbl recs fuel depth (IrConcatMany xs) =
+  let
+    p = devirtList tbl recs fuel depth xs
+  in (IrConcatMany (firstOf p), secondOf p)
+devirtKids tbl recs fuel depth (IrEffThunk fam ctor ty arity prim) =
+  let
+    p = devirtIr tbl recs fuel depth prim
+  in (IrEffThunk fam ctor ty arity (firstOf p), secondOf p)
+devirtKids _ _ _ _ (IrVar b) = (IrVar b, False)
+devirtKids _ _ _ _ (IrGlobal n) = (IrGlobal n, False)
+devirtKids _ _ _ _ (IrRt sym) = (IrRt sym, False)
+devirtKids _ _ _ _ (IrInt n) = (IrInt n, False)
+devirtKids _ _ _ _ (IrStr s) = (IrStr s, False)
+devirtKids _ _ _ _ (IrBool b) = (IrBool b, False)
+devirtKids _ _ _ _ (IrFloatLit s) = (IrFloatLit s, False)
+
+devirtCaseKids : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> (Ir, Bool)
+devirtCaseKids tbl recs fuel depth ct rt sc alts =
+  let
+    ps = devirtIr tbl recs fuel depth sc
+    pa = devirtAlts tbl recs fuel depth alts
+  in (IrCase ct rt (firstOf ps) (firstOf pa), secondOf ps || secondOf pa)
+
+devirtList : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List Ir -> (List Ir, Bool)
+devirtList _ _ _ _ [] = ([], False)
+devirtList tbl recs fuel depth (x :: rest) =
+  let
+    p = devirtIr tbl recs fuel depth x
+    q = devirtList tbl recs fuel depth rest
+  in (firstOf p :: firstOf q, secondOf p || secondOf q)
+
+devirtFields : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List (String, Ir) -> (List (String, Ir), Bool)
+devirtFields _ _ _ _ [] = ([], False)
+devirtFields tbl recs fuel depth (p :: rest) =
+  let
+    q = devirtIr tbl recs fuel depth (secondOf p)
+    r = devirtFields tbl recs fuel depth rest
+  in ((firstOf p, firstOf q) :: firstOf r, secondOf q || secondOf r)
+
+devirtAlts : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List IrAlt -> (List IrAlt, Bool)
+devirtAlts _ _ _ _ [] = ([], False)
+devirtAlts tbl recs fuel depth (a :: rest) =
+  let
+    p = devirtIr tbl recs fuel depth a.irAltBody
+    q = devirtAlts tbl recs fuel depth rest
+  in (IrAlt a.irAltCtor a.irAltBinders (firstOf p) :: firstOf q, secondOf p || secondOf q)
+
+devirtAltM : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Maybe IrAlt -> (Maybe IrAlt, Bool)
+devirtAltM _ _ _ _ Nothing = (Nothing, False)
+devirtAltM tbl recs fuel depth (Just a) =
+  let
+    p = devirtIr tbl recs fuel depth a.irAltBody
+  in (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf p)), secondOf p)
+
+-- ---------------------------------------------------------------
+-- 字典规则
+-- ---------------------------------------------------------------
+-- | `(IrGlobal caf).field` → CAF 定义体构造子的对应实参。
+resolveProj : HashMap String IrDef -> List (String, List (Int, String)) -> String -> String -> String -> Maybe Ir
+resolveProj tbl recs g fam field =
+  case cafCtorOf tbl g of
+    Just (cfam, _ctor, args) =>
+      if cfam /= fam || not (isDictFam cfam) then
+        Nothing
+      else
+        case Layout.irRecordPosOf (irSharedRecordFieldsOf fam recs) field of
+          Nothing => Nothing
+          Just idx =>
+            case pickArg args idx of
+              Just v => if isValueIr v then Just v else Nothing
+              Nothing => Nothing
+    Nothing => Nothing
+
+-- | `case (IrGlobal caf) of MkDict … → body` → 选中分支、代入构造子实参。
+foldGlobalCase : HashMap String IrDef -> Ir -> List IrAlt -> Maybe Ir
+foldGlobalCase tbl (IrGlobal g) alts =
+  case cafCtorOf tbl g of
+    Just (cfam, ctor, args) =>
+      if not (isDictFam cfam) then
+        Nothing
+      else
+        case findCtorAlt cfam ctor alts of
+          Nothing => Nothing
+          Just alt => substAltValue tbl alt args
+    Nothing => Nothing
+-- 只有 `IrGlobal` 会命中字典规则；其它形状（变量 / 投影 / 应用 …）原样放弃。
+-- vuna-lint: disable-next-line closed-adt-catch-all
+foldGlobalCase _ _ _ = Nothing
+
+-- | 只折类型类字典（`Dict_<class>` 家族）的记录：其它 CAF 构造子的投影 / case
+--   不是字典去虚化的目标，交给共享 IR 化简（已知构造子）处理。
+isDictFam : String -> Bool
+isDictFam fam = String.startsWith "Dict_" fam
+
+-- | 按构造子名找分支（构造子名带族前缀，`alt.irAltCtor` 就是完整 (族, 构造子)）。
+findCtorAlt : String -> String -> List IrAlt -> Maybe IrAlt
+findCtorAlt _ _ [] = Nothing
+findCtorAlt fam ctor (alt :: rest) =
+  case alt.irAltCtor of
+    Just p => if firstOf p == fam && secondOf p == ctor then Just alt else findCtorAlt fam ctor rest
+    Nothing => findCtorAlt fam ctor rest
+
+-- | 把分支 binder 与构造子实参按非擦除形状对齐后代入；非常量值最多用一次。
+substAltValue : HashMap String IrDef -> IrAlt -> List Ir -> Maybe Ir
+substAltValue _ alt args =
+  case zipKept alt.irAltBinders args of
+    Nothing => Nothing
+    Just pairs =>
+      if pairsValueOk alt.irAltBody pairs then Just (substPairs pairs alt.irAltBody) else Nothing
+
+zipKept : List IrBinder -> List Ir -> Maybe (List (IrBinder, Ir))
+zipKept [] [] = Just []
+zipKept [] (_ :: _) = Nothing
+zipKept (b :: bs) args =
+  if b.irBinderErased then
+    zipKept bs args
+  else
+    case args of
+      [] => Nothing
+      a :: rest =>
+        case zipKept bs rest of
+          Nothing => Nothing
+          Just pairs => Just ((b, a) :: pairs)
+
+pairsValueOk : Ir -> List (IrBinder, Ir) -> Bool
+pairsValueOk _ [] = True
+pairsValueOk body (p :: rest) =
+  let
+    b = firstOf p
+    a = secondOf p
+  in (isTrivialIr a || (isValueIr a && usesBinderValue b body <= 1)) && pairsValueOk body rest
+
+isTrivialIr : Ir -> Bool
+isTrivialIr (IrVar _) = True
+isTrivialIr (IrInt _) = True
+isTrivialIr (IrStr _) = True
+isTrivialIr (IrBool _) = True
+isTrivialIr (IrFloatLit _) = True
+isTrivialIr (IrRt _) = True
+isTrivialIr _ = False
+
+-- | 纯值（可以安全地只按引用复制 / 丢弃）：闭包、全局、字面量、纯构造。
+isValueIr : Ir -> Bool
+isValueIr ir =
+  if isTrivialIr ir then
+    True
+  else
+    case ir of
+      IrLam _ _ _ => True
+      IrGlobal _ => True
+      IrCast _ _ inner => isValueIr inner
+      IrCtor _ _ _ args => allValueIr args
+      IrProj base _ _ _ => isValueIr base
+      IrTail inner => isValueIr inner
+      -- 不是已知的纯值形状：保守判为非值。
+      -- vuna-lint: disable-next-line closed-adt-catch-all
+      _ => False
+
+allValueIr : List Ir -> Bool
+allValueIr [] = True
+allValueIr (x :: rest) = isValueIr x && allValueIr rest
+
+substPairs : List (IrBinder, Ir) -> Ir -> Ir
+substPairs pairs body = foldl (\b, p => substOne (firstOf p) (secondOf p) b) body pairs
+
+substOne : IrBinder -> Ir -> Ir -> Ir
+substOne b repl (IrVar v) = if v.irBinderId == b.irBinderId then repl else IrVar v
+substOne b repl (IrLam bs rt body) = IrLam bs rt (substOne b repl body)
+substOne b repl (IrLet bs scrut body) = IrLet bs (substOne b repl scrut) (substOne b repl body)
+substOne b repl (IrApp ty f a) = IrApp ty (substOne b repl f) (substOne b repl a)
+substOne b repl (IrIf c t e) = IrIf (substOne b repl c) (substOne b repl t) (substOne b repl e)
+substOne b repl (IrCase ty k scrut alts) =
+  IrCase ty k (substOne b repl scrut) (map (substAltOne b repl) alts)
+substOne b repl (IrNatCase scrut f z s c) =
+  IrNatCase (substOne b repl scrut) f (substAltM b repl z) (substAltM b repl s) (substAltM b repl c)
+substOne b repl (IrCtor fam ctor ty args) = IrCtor fam ctor ty (map (\x => substOne b repl x) args)
+substOne b repl (IrProj base fam field ty) = IrProj (substOne b repl base) fam field ty
+substOne b repl (IrRecUpd base fam fields ty) =
+  IrRecUpd
+    (substOne b repl base)
+    fam
+    (map (\p => (firstOf p, substOne b repl (secondOf p))) fields)
+    ty
+substOne b repl (IrRtApp sym args) = IrRtApp sym (map (\x => substOne b repl x) args)
+substOne b repl (IrCast from to inner) = IrCast from to (substOne b repl inner)
+substOne b repl (IrTail inner) = IrTail (substOne b repl inner)
+substOne b repl (IrConcatMany parts) = IrConcatMany (map (\x => substOne b repl x) parts)
+substOne b repl (IrEffThunk fam ctor ty arity prim) =
+  IrEffThunk fam ctor ty arity (substOne b repl prim)
+substOne _ _ other = other
+
+substAltOne : IrBinder -> Ir -> IrAlt -> IrAlt
+substAltOne b repl a = IrAlt a.irAltCtor a.irAltBinders (substOne b repl a.irAltBody)
+
+substAltM : IrBinder -> Ir -> Maybe IrAlt -> Maybe IrAlt
+substAltM _ _ Nothing = Nothing
+substAltM b repl (Just a) = Just (IrAlt a.irAltCtor a.irAltBinders (substOne b repl a.irAltBody))
+
+-- | binder 在表达式里出现次数（复制判据）。
+usesBinderValue : IrBinder -> Ir -> Int
+usesBinderValue b (IrVar v) = if v.irBinderId == b.irBinderId then 1 else 0
+usesBinderValue b (IrCtor _ _ _ xs) = usesListValue b xs
+usesBinderValue b (IrProj base _ _ _) = usesBinderValue b base
+usesBinderValue b (IrRecUpd base _ fs _) = usesBinderValue b base + sumFieldsValue b fs
+usesBinderValue b (IrRtApp _ xs) = usesListValue b xs
+usesBinderValue b (IrCast _ _ inner) = usesBinderValue b inner
+usesBinderValue b (IrLet _ rhs body) = usesBinderValue b rhs + usesBinderValue b body
+usesBinderValue b (IrLam _ _ body) = usesBinderValue b body
+usesBinderValue b (IrApp _ f a) = usesBinderValue b f + usesBinderValue b a
+usesBinderValue b (IrTail inner) = usesBinderValue b inner
+usesBinderValue b (IrIf c t el) = usesBinderValue b c + (usesBinderValue b t + usesBinderValue b el)
+usesBinderValue b (IrCase _ _ sc alts) = usesBinderValue b sc + sumAltsValue b alts
+usesBinderValue b (IrNatCase sc _ z su ca) =
+  usesBinderValue b sc + (usesAltMValue b z + (usesAltMValue b su + usesAltMValue b ca))
+usesBinderValue b (IrConcatMany xs) = usesListValue b xs
+usesBinderValue b (IrEffThunk _ _ _ _ prim) = usesBinderValue b prim
+usesBinderValue _ (IrGlobal _) = 0
+usesBinderValue _ (IrRt _) = 0
+usesBinderValue _ (IrInt _) = 0
+usesBinderValue _ (IrStr _) = 0
+usesBinderValue _ (IrBool _) = 0
+usesBinderValue _ (IrFloatLit _) = 0
+
+usesListValue : IrBinder -> List Ir -> Int
+usesListValue _ [] = 0
+usesListValue b (x :: rest) = usesBinderValue b x + usesListValue b rest
+
+sumFieldsValue : IrBinder -> List (String, Ir) -> Int
+sumFieldsValue _ [] = 0
+sumFieldsValue b (p :: rest) = usesBinderValue b (secondOf p) + sumFieldsValue b rest
+
+sumAltsValue : IrBinder -> List IrAlt -> Int
+sumAltsValue _ [] = 0
+sumAltsValue b (a :: rest) = usesBinderValue b a.irAltBody + sumAltsValue b rest
+
+usesAltMValue : IrBinder -> Maybe IrAlt -> Int
+usesAltMValue _ Nothing = 0
+usesAltMValue b (Just a) = usesBinderValue b a.irAltBody
+
+-- | CAF 定义体 → 构造子族与实参；只认零参定义、体剥掉 cast / 空 λ 后是构造子。
+cafCtorOf : HashMap String IrDef -> String -> Maybe (String, String, List Ir)
+cafCtorOf tbl g =
+  case HashMap.lookup g tbl of
+    Nothing => Nothing
+    Just d =>
+      case irDefBody d of
+        Nothing => Nothing
+        Just body =>
+          case stripCaf body of
+            IrCtor fam ctor _ args => Just (fam, ctor, args)
+            _ => Nothing
+
+stripCaf : Ir -> Ir
+stripCaf (IrCast _ _ x) = stripCaf x
+stripCaf (IrTail x) = stripCaf x
+stripCaf (IrLam bs rt inner) = if allErased bs then stripCaf inner else IrLam bs rt inner
+stripCaf x = x
+
+allErased : List IrBinder -> Bool
+allErased [] = True
+allErased (b :: rest) = b.irBinderErased && allErased rest
+
+-- | 剥掉包在被调值外面的擦除 cast / tail。
+stripEraseCasts : Ir -> Ir
+stripEraseCasts (IrCast _ _ x) = stripEraseCasts x
+stripEraseCasts (IrTail x) = stripEraseCasts x
+stripEraseCasts x = x
+
+isEmptyList : List a -> Bool
+isEmptyList [] = True
+isEmptyList _ = False
+
+pickArg : List Ir -> Int -> Maybe Ir
+pickArg [] _ = Nothing
+pickArg (x :: rest) i = if i <= 0 then Just x else pickArg rest (i - 1)
