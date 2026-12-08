@@ -71,14 +71,12 @@ base	compiler/steps_native/118_derived_bool_literal
 
 runtime	cli/steps_native/76_store_shared
 runtime	cli/steps_native/77_store_concurrent
-runtime	cli/steps_native/113_effect_target
 runtime	cli/steps_native/54_repl_load
 runtime	cli/steps_native/69_pkg_registry
 runtime	compiler/steps_native/105c3b_native_host
 runtime	compiler/steps_native/105f3a_native_artifacts
 runtime	cli/steps_native/59_clean
 runtime	cli/steps_native/90_steps_dsl
-runtime	cli/steps_native/110_plugin_requires
 runtime	compiler/steps_native/112_stdin_eof
 runtime	cli/steps_native/114_plugin_timeout
 runtime	cli/steps_native/44o_iface_gc

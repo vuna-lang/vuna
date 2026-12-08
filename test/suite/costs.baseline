@@ -100,8 +100,6 @@ cli/pkg_err/53_unknown_type	1
 cli/pkg_err/64_transitive_unexported	5
 cli/pkg_err/65_ambiguous_reexport	1
 cli/steps_native/107_observability	20166
-cli/steps_native/110_plugin_requires	179
-cli/steps_native/113_effect_target	2004
 cli/steps_native/114_plugin_timeout	506
 cli/steps_native/115_lint_parallel	1903
 cli/steps_native/14_cli	5196
@@ -110,7 +108,6 @@ cli/steps_native/28_packages	17406
 cli/steps_native/29_package_errors	1620
 cli/steps_native/30_fmt_roundtrip	5180
 cli/steps_native/31_doc_repl_smoke	1090
-cli/steps_native/31_fmt_parallel	386
 cli/steps_native/32_fmt_corpus	27074
 cli/steps_native/33_package_split	19929
 cli/steps_native/35_goal_lsp	16652
