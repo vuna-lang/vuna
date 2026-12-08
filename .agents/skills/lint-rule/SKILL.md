@@ -12,7 +12,7 @@ description: 在 vuna 仓库新增或修改 `vuna lint` 规则（含自动修复
 
 | 内容 | 位置 |
 | --- | --- |
-| 机制、可修复判据、既有规则边界 | [docs/reference/lint.md](../../../docs/reference/lint.md)（§2 实现模型、§3 规则） |
+| 机制、可修复判据、既有规则边界 | [docs/reference/tooling/lint.md](../../../docs/reference/tooling/lint.md)（§2 实现模型、§3 规则） |
 | 规则枚举 / code / 消息 / 修复描述 | `packages/lint/lib/Vuna/Lint/Diagnostics.vuna` |
 | 检测、源码切片、Edit 生成 | `packages/lint/lib/Vuna/Lint/Rules.vuna` |
 
@@ -31,7 +31,7 @@ lint 属于 `packages/toolchain`（**不进 seed**）；改它不影响自举链
 语法归一型规则只从 parser 保留名（`@vuna@…`）识别语法糖：裸名字是普通构造子名，可能是
 用户 `data` 的构造子或别的族，按名字猜糖会让 `--fix` 换族。`pair-sugar` / `nat-literal`
 例外只存在于「糖本身没有保留名拼写」的形态（`Pair` 应用、`Succ Zero` 链），其边界由
-`vuna check` 兜底，并在 `docs/reference/lint.md` §6 写明。
+`vuna check` 兜底，并在 `docs/reference/tooling/lint.md` §6 写明。
 
 ## 2. 元数据登记（`Diagnostics.vuna`，一次性改 12 处）
 
@@ -118,10 +118,10 @@ finding 的位置用子树真实起点（`mkFindingAt`）。
 
 ## 6. 文档落点
 
-- `docs/reference/lint.md`：§1.1 配置样例、§2 实现模型（遍历函数名）、§3 规则表加一行、
+- `docs/reference/tooling/lint.md`：§1.1 配置样例、§2 实现模型（遍历函数名）、§3 规则表加一行、
   新增 `### 3.x <rule>`（触发 / 不触发 / 为什么等价 / 可修复判据 / 不可修复形态）、§4 语料清单、§6 边界；
-- `docs/reference/frontend-syntax.md` §9（Lint 条目）；
-- `docs/reference/testing.md`（lint/fix family 的规则与语料说明）。
+- `docs/reference/language/syntax.md` §9（Lint 条目）；
+- `docs/reference/tooling/testing.md`（lint/fix family 的规则与语料说明）。
 
 机制细节只写在 `lint.md`，技能与规则说明不要复制第二份。
 

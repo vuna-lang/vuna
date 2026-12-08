@@ -10,19 +10,20 @@
 # 这样常规的文档/模块增长不触发复标定；压缩文档后仍按实测**下调**预算
 # （ratchet 只在下调方向约束）。
 
-# 文档类预算按当前实测 × 1.5 复标定（2026-12）：AGENTS 232 / architecture 346 /
-# README 236 行、冷启动 72401 字节。入口文档在当前体量仍属合理，给足常规增长余量。
-coldstart_bytes 108601
-agents_lines 348
-arch_lines 519
-readme_lines 354
-# 参考页上限不再上浮：单篇再涨到 ~1900 行已超出「一篇可通读」的合理区间，
-# 当前最大篇 testing.md 990 行；超过 1376 行应拆分而不是继续放宽。
-max_ref_lines 1376
+# 文档类预算按当前实测复标定（2026-12 文档重构后）：AGENTS 227 / architecture 388 /
+# README 203 行、冷启动 65559 字节。入口文档只在必要时增长；超过预算先合并/删页，
+# 不要直接放宽。
+coldstart_bytes 98000
+agents_lines 340
+arch_lines 580
+readme_lines 300
+# 参考页上限不再上浮：当前最大篇 tooling/testing.md 597 行；超过 900 行应拆分
+# 而不是继续放宽。
+max_ref_lines 900
 # 参考页总量只降不升：重建后的域目录用 find 统计，避免 `docs/reference/*.md`
-# glob 在子目录下静默失效。
-reference_bytes 1600000
-reference_pages 60
+# glob 在子目录下静默失效。当前 40 页 / 805910 字节；新增页先合并旧页。
+reference_bytes 1200000
+reference_pages 58
 # 单模块上限保持：当前最大 native `Module.vuna`（vunac/app）4975 行已接近单点阅读上限，
 # 再涨到 ~9900 行不可接受；继续增长应拆分模块而不是扩预算。
 max_module_lines 6594

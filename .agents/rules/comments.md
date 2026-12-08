@@ -43,8 +43,8 @@
 - **用户可见字符串**（诊断模板 `tcTemplate`/`cgTemplate`、CLI `help`/`--help`、
   `errors.md` 文案）：不得出现编号；诊断消息描述的是**规则本身**
   （「case on Bool accepts only True, False, or variable patterns」），不是「哪个里程碑还没做完」。
-- **`docs/reference/*.md` 主题页**：描述现状与不变量；**不写里程碑编号、不写「后续路线」**。
-  终态方向集中在 [`docs/architecture-target.md`](../../docs/architecture-target.md)，
+- **`docs/reference/**/*.md` 主题页**：描述现状与不变量；**不写里程碑编号、不写「后续路线」**。
+  不变量与非目标集中在 [`docs/architecture.md`](../../docs/architecture.md) 的「边界」一节，
   未关闭缺口集中在 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
 - **`.agents/`、`nix/`**：规则/脚本注释同样只写当下口径；门槛脚本的「标定历史」只保留
   方法与当前值，逐轮记录留在 git 历史。
@@ -54,21 +54,21 @@
 
 ```console
 # 1) 注释里的阶段 / 里程碑编号（应为空）
-grep -rnE --include='*.vuna' '^\s*--.*\b(M|W|A|B|C|S|N|P)[0-9]+(\.[0-9]+)?' compiler base lib app test
+grep -rnE --include='*.vuna' '^\s*--.*\b(M|W|A|B|C|S|N|P)[0-9]+(\.[0-9]+)?' packages
 
 # 2) 实现史与变更叙述（应为空）
 grep -rnE --include='*.vuna' '^\s*--.*(旧实现|旧版|旧路径|历史上|曾经|原本|后来|过渡|spike|已删除|已废弃|不再使用)' \
-  compiler base lib app test
+  packages
 
 # 3) 用户可见字符串里漏编号
-grep -rnE '"[^"]*\bM[0-9]' compiler base lib app
+grep -rnE '"[^"]*\bM[0-9]' packages
 
 # 4) 文档侧：主题页不应有里程碑编号或「后续路线」
-grep -rnE '\bM[0-9]+(\.[0-9]+)?|后续路线|下一步|待实现' docs/*.md docs/reference/*.md README.md
+grep -rnE '\bM[0-9]+(\.[0-9]+)?|后续路线|下一步|待实现' docs/*.md docs/reference/**/*.md README.md
 ```
 
 **允许保留的引用**：开放 `label:debt` issue 的 `gh#N`（如 `gh#82`），以及
-[`docs/architecture-target.md`](../../docs/architecture-target.md) 的终态决策 `D1`–`D16`
+[`docs/decisions.md`](../../docs/decisions.md) 的已决取舍
 （它们描述长期成立的设计，不是阶段）。其余编号（已关闭的债务、里程碑、里程碑内的子任务）
 一律清掉。
 

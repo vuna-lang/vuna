@@ -346,6 +346,14 @@ token 不适合当长期 secret。
 管理，required checks 是 `pr / run` 与 `gates / run`。没有 bypass；break-glass 流程见
 [workflow.md](workflow.md) §10。
 
+### 开 PR 脚本的失败码
+
+`scripts/github/pr.sh open` 的前置校验失败码：`10` 不在副 worktree / 在 `main` / detached、
+`11` 工作区脏、`12` 有 merge commit 或 `WIP` / `fixup!` / `squash!`、`13` 相对 `origin/main`
+无提交、`14` push 失败、`15` 创建失败、`16` `main` 红灯（`--allow-main-red` 绕过）、
+`17` 标题 / 正文不符合规范；进入守候阶段后沿用队列的 `0`–`8` / `124`。
+`open --dry-run` 只校验并打印计划，不触网；`pr.sh status [branch]` 看队列位置 / 状态 / ETA。
+
 ## Actions 事件策略
 
 `pr-triage` / `automerge` / `main-red-guard` 用 `pull_request_target`：workflow 从默认分支读取，
