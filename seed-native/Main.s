@@ -18585,6 +18585,7 @@ _start:
   mov [rip + rt_arena_end], rcx
   mov [rip + rt_heap_ptr], rdx
   call rt_seg_index_init
+  call rt_init_vdso
   and rsp, -16
   call rt_init_stack
   test rax, rax
@@ -19915,6 +19916,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_argvLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envpLabel
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_envpLabel], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockPtrLabel
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockPtrLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPidsLabel
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childPidsLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_childCountLabel
@@ -19979,6 +19982,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_writeErrMsg], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_errFinish
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_errFinish], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockHash
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_vdsoClockHash], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsDoneLabel
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fsDoneLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_fiberStagesLabel
@@ -20565,6 +20570,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_getcwdFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_execPathFn
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_execPathFn], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initVdsoFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_initVdsoFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostStatusFn
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_hostStatusFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Runtime_x46_cleanupPushFn
