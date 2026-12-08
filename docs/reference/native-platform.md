@@ -13,7 +13,7 @@
 | 进程与入口 | `exit` `fork` `execve` `wait4` `kill` `setpgid` `getpgid` `getpid` |
 | 文件系统 | `openat` `read` `write` `close` `newfstatat` `getdents64` `mkdirat` `unlinkat` `rename` `rmdir` `symlinkat` `readlink` |
 | 进程环境 | `getcwd` `chdir` |
-| 内存与时钟 | `mmap` `clock_gettime` `nanosleep` |
+| 内存与时钟 | `mmap`，vDSO `clock_gettime`（fallback syscall 228），`nanosleep` |
 | 终端与信号 | `ioctl`(`TCGETS`) `rt_sigaction` `rt_sigprocmask` `rt_sigreturn` `setitimer` `sched_getaffinity` `sched_setaffinity` |
 
 外加内核**布局**知识：`struct stat`（144 B，`st_mode`@24 / `st_size`@48 / `st_mtim`@88）、
