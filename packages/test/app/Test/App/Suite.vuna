@@ -1,7 +1,7 @@
 -- | 测试配置（包 manifest 的 `[test.family.*]`）的模型、校验与 case discovery。
 --
 -- `[test]` 放包默认（jobs / timeout）；`[test.family.<name>]` 按
--- 目录约定展开成一批 golden / error / lint / fix / steps case，避免为每个夹具手写一段
+-- 目录约定展开成一批 golden / error / lint / fix case，避免为每个夹具手写一段
 -- TOML。family 的 `dir` 相对包根；case id 是
 -- `<owner>/<family>/<相对路径>`。
 --
@@ -140,7 +140,7 @@ export record Family(..) where
   -- | 夹具目录（`dir` 键，相对 suite 的 test 根，必填）。
   familyDir : String
   -- | case 种类：`auto` / `golden` / `error` / `check-ok` / `check-error` /
-  -- `check-session` / `lint` / `fix` / `steps`。
+  -- `check-session` / `lint` / `fix`。
   familyKind : String
   -- | 目录型 family 的入口文件名；设置时每个子目录一个 case。
   familyEntry : Maybe String
@@ -210,9 +210,7 @@ export record Case(..) where
   caseInputs : List String
   -- | LPT 的默认权重。
   caseCostHint : Int
-  -- | `.steps` 路径；非空时执行交给 runner 的 steps 执行器。
-  caseSteps : Maybe String
-  -- | 普通 case 的 body；`Nothing` 只在 steps / broken case 出现。
+  -- | case 的 body。
   caseBodyOf : VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
   caseExplain : List String
@@ -220,45 +218,16 @@ export record Case(..) where
 -- | 普通 case 构造器。
 export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit) -> Case
 mkCase id tags timeout tier matrix lane inputs cost body =
-  Case id tags timeout tier matrix lane TCase.Ready inputs cost Nothing body []
+  Case id tags timeout tier matrix lane TCase.Ready inputs cost body []
 
 -- | 换 `--explain` 计划。
 export withExplain : List String -> Case -> Case
 withExplain lines c = { c | caseExplain = lines }
 
--- | steps case 构造器；body 由 runner 按路径执行。
-export mkStepsCase : String -> List String -> Int -> String -> String -> String -> Case
-mkStepsCase id tags timeout tier matrix path =
-  Case
-    id
-    tags
-    timeout
-    tier
-    matrix
-    TCase.Process
-    TCase.Ready
-    [path]
-    1500
-    (Just path)
-    (\_ => pure MkUnit)
-    []
-
 -- | 发现失败 case。
 export brokenCase : String -> List String -> Int -> String -> String -> String -> Case
 brokenCase id tags timeout tier matrix msg =
-  Case
-    id
-    tags
-    timeout
-    tier
-    matrix
-    TCase.InProc
-    (TCase.Broken msg)
-    []
-    100
-    Nothing
-    (\_ => pure MkUnit)
-    [msg]
+  Case id tags timeout tier matrix TCase.InProc (TCase.Broken msg) [] 100 (\_ => pure MkUnit) [msg]
 
 -- | 内部：读文本文件；文件不存在或是目录时返回 `ErrC`。
 readTextFile : Member nFs FsOp r => String -> Eff r (Check String)
@@ -402,10 +371,6 @@ matrixTags = Matrix.tagsOf
 export areaTags : List String -> List String
 areaTags areas = map (\a => "area:${a}") areas
 
--- | 去掉已有的 `area:` tag（steps 文件覆盖 family 的 areas 时用）。
-withoutAreaTags : List String -> List String
-withoutAreaTags tags = filter (\t => not (startsWith "area:" t)) tags
-
 -- | 内部：校验 family 段落的键都在 `familyKeys` 里（其它段落的条目忽略）。
 checkFamilyKeys : List String -> List TomlEntry -> Check Int
 checkFamilyKeys section entries = checkFamilyKeysGo section entries
@@ -538,7 +503,7 @@ buildFamily suite entries name =
                               append
                                 (append (listOr [] flags.familyFlagTags) (matrixTags matrix))
                                 (areaTags areas)
-                          in if kind == "auto" || kind == "golden" || kind == "error" || kind == "check-ok" || kind == "check-error" || kind == "check-session" || kind == "lint" || kind == "fix" || kind == "steps" then
+                          in if kind == "auto" || kind == "golden" || kind == "error" || kind == "check-ok" || kind == "check-error" || kind == "check-session" || kind == "lint" || kind == "fix" then
                             if memName matrix Matrix.classes then
                               OkC
                                 (Family name suite.suiteOwner dir kind opts.familyOptEntry (boolOr True flags.familyFlagInterp) (boolOr False flags.familyFlagCheck) (boolOr True flags.familyFlagCompile) (boolOr True flags.familyFlagRun) (boolOr True flags.familyFlagCompare) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas)
@@ -547,7 +512,7 @@ buildFamily suite entries name =
                                 (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm/effect-ocaml, got `${matrix}`")
                           else
                             err
-                              (sectionText section ++ ": kind must be auto/golden/error/check-ok/check-error/check-session/lint/fix/steps, got `${kind}`")
+                              (sectionText section ++ ": kind must be auto/golden/error/check-ok/check-error/check-session/lint/fix, got `${kind}`")
 
 -- | 内部：从 entries 收集 family 名（保持首次出现顺序）。
 familyNames : List TomlEntry -> List String
@@ -940,7 +905,7 @@ oneFile family dir overrides name =
 
 -- | 内部：按 `kind` 选 case 形态——lint 用 `<base>.out`，fix 用 `<base>.expected`，
 -- check-error / check-session 用 `<base>.diag.json`；check-ok 无期望文件；其余走
--- `parseWant` + `wantCase`（`steps` 由 `discoverStepsFamily` 处理，不走这里）。
+-- `parseWant` + `wantCase`。
 fileCase : Member nFs FsOp r => Family -> String -> String -> String -> Eff r (Check Case)
 fileCase family source base rel =
   let
@@ -957,8 +922,6 @@ fileCase family source base rel =
     in do
       exists <- pathExistsFile expected
       if exists then pure (OkC (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected)))) else pure (err "expected file not found: ${expected}")
-  else if family.familyKind == "steps" then
-    pure (OkC (mkStepsCase id family.familyTags family.familyTimeout "e2e" family.familyMatrix source))
   else if family.familyKind == "check-ok" then
     pure (OkC (withExplain ["check ${source}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source] 100 (\env => TCheck.checkBody env source True ""))))
   else if family.familyKind == "check-error" then
@@ -987,102 +950,12 @@ brokenFamilyCase family msg =
     family.familyMatrix
     msg
 
--- | 内部：steps family——目录里每个 `*.steps` 一个声明式 case。
-discoverStepsFamily : Member nFs FsOp r => Suite -> Family -> Eff r (List Case)
-discoverStepsFamily suite family =
-  let
-    dir = "${suite.suiteRoot}/${family.familyDir}"
-  in do
-    exists <- pathExistsDir dir
-    if not exists then
-      pure [brokenFamilyCase family "family dir not found: ${dir}"]
-    else
-      do
-        names <- fsReadDir dir
-        concatMapEff (stepCaseOf family dir) names
-
--- | 内部：一个 `*.steps` 文件对应的 case（tier 取文件头声明）。
-stepCaseOf : Member nFs FsOp r => Family -> String -> String -> Eff r (List Case)
-stepCaseOf family dir name =
-  if not (endsWith ".steps" name) then
-    pure []
-  else
-    do
-      text <- fsReadFile "${dir}/${name}"
-      let
-        rel = substring 0 (byteLength name - 6) name
-        id = "${family.familyOwner}/${family.familyName}/${rel}"
-      in pure [withExplain (stepsExplainLines text) (mkStepsCase id (append (withoutAreaTags family.familyTags) (areaTags (stepsAreasOf family.familyAreas text))) family.familyTimeout (stepsTierOf text) (stepsMatrixOf family.familyMatrix text) "${dir}/${name}")]
-
--- | steps 文件的静态计划：保留动作 / 断言指令行（去掉注释与空行）。
-stepsExplainLines : String -> List String
-stepsExplainLines text = filter isExplainDirective (map trim (lines text))
-
--- | 内部：是否是 `--explain` 要展示的 steps 指令。
-isExplainDirective : String -> Bool
-isExplainDirective t =
-  startsWith "run:" t
-    || startsWith "read:" t
-    || startsWith "cli:" t
-    || startsWith "exit:" t
-    || startsWith "out-" t
-    || startsWith "file-" t
-    || startsWith "for-each:" t
-    || startsWith "parallel:" t
-    || startsWith "build-group:" t || startsWith "use-build:" t || t == "end:"
-
--- | steps 文件的 `# areas: a, b` 覆盖 family 的 `areas`；没有声明时沿用 family 的。
-stepsAreasOf : List String -> String -> List String
-stepsAreasOf familyAreas text =
-  case firstAreaLine (lines text) of
-    Nothing => familyAreas
-    Just raw => filter (\a => a /= "") (map trim (split "," raw))
-
--- | 内部：找到第一个以 `# areas:` 开头的行，返回冒号后的文本。
-firstAreaLine : List String -> Maybe String
-firstAreaLine [] = Nothing
-firstAreaLine (line :: rest) =
-  let
-    text = trim line
-  in if startsWith "# areas:" text then
-    Just (trim (substring 8 (byteLength text - 8) text))
-  else
-    firstAreaLine rest
-
--- | steps 文件任意位置出现 `# tier: tools|integration|fast` 即覆盖默认 tier；没有声明则归 `e2e`。
-stepsTierOf : String -> String
-stepsTierOf text =
-  if contains "# tier: tools" text then
-    "tools"
-  else if contains "# tier: integration" text then
-    "integration"
-  else if contains "# tier: fast" text then "fast" else "e2e"
-
--- | steps 文件的 `# matrix: <分类>` 覆盖 family 的矩阵分类；没有声明就用 family 的。
-stepsMatrixOf : String -> String -> String
-stepsMatrixOf familyMatrix text =
-  if contains "# matrix: effect-common" text then
-    "effect-common"
-  else if contains "# matrix: effect-native" text then
-    "effect-native"
-  else if contains "# matrix: effect-wasm" text then
-    "effect-wasm"
-  else if contains "# matrix: pure-cross" text then
-    "pure-cross"
-  else if contains "# matrix: pure" text then
-    "pure"
-  else if contains "# matrix: effect-ocaml" text then "effect-ocaml" else familyMatrix
-
--- | 内部：按 kind 与 entry 选 discovery 方式（steps → 目录里找 `*.steps`；有 entry →
--- 目录型；否则文件型）。
+-- | 内部：按 entry 选 discovery 方式（有 entry → 目录型；否则文件型）。
 discoverFamily : Member nFs FsOp r => Suite -> Family -> Eff r (List Case)
 discoverFamily suite family =
-  if family.familyKind == "steps" then
-    discoverStepsFamily suite family
-  else
-    case family.familyEntry of
-      Just entry => discoverDirFamily suite family entry
-      Nothing => discoverFileFamily suite family
+  case family.familyEntry of
+    Just entry => discoverDirFamily suite family entry
+    Nothing => discoverFileFamily suite family
 
 -- ---------------------------------------------------------------
 -- 对外入口
