@@ -105,6 +105,7 @@ import Base.Container.Queue as Queue
 import Base.Data.Int as Int
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
+import Base.Data.Tuple
 
 pushAll : Int -> Queue Int -> Queue Int
 pushAll k q = if k <= 0 then q else pushAll (k - 1) (Queue.push (k * 3 - 7) q)
@@ -129,6 +130,7 @@ import Base.Container.PriorityQueue as PQ
 import Base.Data.Int as Int
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
+import Base.Data.Tuple
 
 scramble : Int -> Int
 scramble i =
