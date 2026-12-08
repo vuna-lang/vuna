@@ -18,7 +18,7 @@ vuna 是一个函数式编程语言，本仓库是它的编译器与工具链。
 + 成员包 `packages/plugin-kit/`（命令面协议与纯参数解析，包名 `vuna-plugin-kit`）
 + 成员包 `packages/toolchain/`（产品工具链实现与命令接线表，二进制 `vuna-toolchain`）+ 语言内建层
 `packages/core/`（`core`，源码 `Core`）+ 成员包 `packages/base/`（`vuna-base`）。
-`seed-ocaml/` 只由 compiler 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
+`seed-ocaml/` 只由 vunac 包的入口闭包生成——**可固化成种子的部分与产品工具链明确分开**；
 仓库通过提交入库的 OCaml 种子自举，不依赖外部编译器。
 
 > **AI agent 请先读 [AGENTS.md](AGENTS.md)**；架构与改动定位见
@@ -49,20 +49,20 @@ nix run .#vuna -- test examples/multi          # 纯 String/Int/Bool 走核心�
 # 测试 / 格式化 / 文档
 nix run .#vuna-run-tests                            # 原生 suite（vuna test --all）
 nix run .#vuna-run-tests -- --list                  # 列出章节/case（--only <章节>/--filter PAT）
-nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 testing-checks.md）
+nix run .#backend-check -- --compiler native --scope parity  # 自举编译器跑 parity（CI 同款；见 `docs/reference/tooling/testing-gates.md`）
 nix run .#vuna -- fmt --check examples/multi   # 格式化检查（也可逐个给文件/目录）
 nix run .#vuna -- lint packages/vunac/lib/Vunac/Elab/Term.vuna   # 风格检查（文件或目录）
 nix run .#vuna -- doc                          # 生成 docs/api.html（gitignored）
 ```
 
 自己新建包：`vuna.toml` + `app/Main.vuna`，入口 `main : Eff r a`，效果 API 是 `Base.Effect.*` 的标签 + handler（宿主原语是隐藏名，只有第一方包可引用）。
-格式见 [packages.md](docs/reference/packages.md)，示例见 `examples/multi/`。
+格式见 [packages.md](docs/reference/tooling/packages.md)，示例见 `examples/multi/`。
 
 编译器选取：默认 `nix run .#vuna -- <subcommand>`（按当前源码构建）；需要固定二进制时先
 `nix build .#vuna --out-link result`，再用 `./result/bin/vuna`（`result` 是共享 out-link，可能
 指向别的产物或旧二进制）；远端稳定版是 `nix run vuna -- <subcommand>`（注册表别名）。
 改工具链 / 插件自身：`nix build .#vuna` 只重建改动的插件派生；不想经 Nix、直接用宿主对象库
-时用 `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling.md)）。
+时用 `nix/tools/dev-loop.sh -p <pkg> -- <cmd>`（口径见 [tooling.md §0](docs/reference/tooling/index.md)）。
 
 提交门禁：`nix develop` / direnv 进入仓库时会把 `core.hooksPath` 指向 `.githooks`，
 `git commit` 前自动跑全仓库 `fmt --check`（含 `examples/`）、`lint --max-warnings 0`、
@@ -86,7 +86,7 @@ nix run .#vuna -- doc                          # 生成 docs/api.html（gitignor
 
 自举链：`seed-ocaml/` →（`seed-ocaml/build.sh` + ocamlopt）→ `vunac-seed` →（`pack --no-compile --out s1 compiler`）
 → stage1 →（`pack --no-compile --out s2 compiler`）→ 两级文件集逐字节相等即 fixed point；
-stage1 的 `vunac pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/bootstrap.md)。
+stage1 的 `vunac pack .` 产出 `.output/bin/vuna`。流程见 [bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
 命令一览（每个命令都必须显式书写，不再支持“无子命令 = compile”的旧式回退）：
 
@@ -115,7 +115,7 @@ fork `vunac`）；`vuna pack` 在 codegen 后执行生成的 `build.sh`（经受
 import）；无 manifest 时只有 base 上下文（`VUNA_BASE` 覆盖，否则按可执行文件相对布局
 探测），ad-hoc 单文件自动获得 `Core` 并注入 `Base`。目录入口（`check/build <dir>`）只认该目录自己的
 manifest，不向上找。命令语义与包格式
-见 [packages.md](docs/reference/packages.md)，语言语义见
+见 [packages.md](docs/reference/tooling/packages.md)，语言语义见
 [language.md](docs/reference/language.md)。
 
 ## 目录结构
@@ -165,7 +165,7 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 
 1. **当前 seed 必须能编译当前源码且与当前源码同步**：改动 seed 闭包的 PR 必须在同一 PR 内轮换
    `seed-ocaml/` 与 `seed-native/`；rotation 后 stage1 == stage2（fixed point）；
-2. **`seed-ocaml/` 只含 compiler 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
+2. **`seed-ocaml/` 只含 vunac 包入口闭包**：工具链不进 TCB（`nix/seed/forbidden.txt`）；
 3. **效果原语返回 `Eff []` 动作**：`prim_*`（纯原语）没有 manifest
    门控——任何包都可直接调用；宿主效应原语是隐藏名（只有第一方包可引用），用户面只有 `Base.Effect.*` +
    handler 这一条路径。动作只在 `main` 执行（唯一动作类型 `Eff r a`，
@@ -175,63 +175,28 @@ dune/OCaml 项目，只用 `ocamlopt` 编译生成的种子和程序。
 5. 编译器自检通过（`vuna check .`）；`seed-ocaml/` 是生成物，禁止手改。
 
 完整不变量、纪律与种子轮换流程见 [AGENTS.md](AGENTS.md) 与
-[docs/reference/bootstrap.md](docs/reference/bootstrap.md)。
+[docs/reference/compiler/bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
 ## 文档导航
 
 | 文档 | 内容 |
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | AI agent 唯一固定入口：阅读顺序、不变量、纪律红线、命令速查 |
-| [.agents/README.md](.agents/README.md) | AI 规则与场景技能索引（worktree、PR、提交、探索、性能调试） |
-| [docs/architecture.md](docs/architecture.md) | 子系统地图：五条链路、入口符号、连带改动、测试标签 |
-| [docs/architecture-target.md](docs/architecture-target.md) | 终态架构：大方向、不变量、已决决策与非目标 |
-| [docs/reference/naming.md](docs/reference/naming.md) | 模块/类型命名契约：包→模块根、命令插件三段式、跨包同名规则 |
-| [docs/reference/language.md](docs/reference/language.md) | core-v0 语义、模块系统、import 与导出规则 |
-| [docs/reference/frontend-syntax.md](docs/reference/frontend-syntax.md) | 前端语法：表面形式、降级目标、工具约定、未支持与已决边界 |
-| [docs/reference/type-system.md](docs/reference/type-system.md) | 类型系统：宇宙/kind、索引归纳族、依赖匹配、相等证据、擦除、终止性 |
-| [docs/reference/qtt.md](docs/reference/qtt.md) | QTT：quantity 0/1/ω、用量检查、线性数据/记录、线性 ST 子集 |
-| [docs/reference/records-classes.md](docs/reference/records-classes.md) | 记录、class / 实例 / `deriving`、`do` / Monad / 动作 |
-| [docs/reference/effects.md](docs/reference/effects.md) | 效应：Eff 统一动作与行/命名/一次性续延、ST/region、宿主 handler |
-| [docs/reference/regions.md](docs/reference/regions.md) | Region：作用域字节缓冲、线性令牌、逃逸边界与三端表示 |
-| [docs/reference/ownership.md](docs/reference/ownership.md) | P2 所有权与确定性释放：drop 协议、非 GC 堆、与 Eff/闭包/类型类的边界 |
-| [docs/reference/stdlib.md](docs/reference/stdlib.md) | 语言内建层 `Core`、标准库 `vuna-base` 模块清单与自动导入 |
-| [docs/reference/containers.md](docs/reference/containers.md) | 容器族：值/句柄、选择规则、每类型契约与类型类矩阵 |
-| [docs/reference/operators.md](docs/reference/operators.md) | 运算符=方法别名、`Eq`/`Ord` 真源、实例落点规则 |
-| [docs/reference/floats.md](docs/reference/floats.md) | `Float` 原语、字面量转换 class（FromString/FromInt/FromFloat）、`deriving`、Base/产物影响与核心求值限制 |
-| [docs/reference/conversions.md](docs/reference/conversions.md) | 显式转换 class（Convert / ConvertMaybe）、base 的 Nat/Fin 实例、进入 Fin 的边界 |
-| [docs/reference/primitives.md](docs/reference/primitives.md) | 内建/原语唯一声明面、Int/String 语义、宿主层原语与推荐的 `Base.Effect.Core.*` handler 用法 |
-| [docs/reference/cli.md](docs/reference/cli.md) | CLI 命令树、flag 词汇、帮助与建议、退出码、产品面与 `vuna-dev` 的边界 |
-| [docs/reference/packages.md](docs/reference/packages.md) | `vuna.toml` 包格式（含依赖声明）、workspace / 依赖 DAG、工具链命令一览 |
-| [docs/reference/package-store.md](docs/reference/package-store.md) | 项目内包 store、`vuna deps fetch` / `deps clean` / `deps prune`、内容摘要与语义身份 |
-| [docs/reference/core.md](docs/reference/core.md) | Core TT / NbE / 合一 / 精化器 / 擦除 / codegen 护栏的实现参考 |
-| [docs/reference/api-docs.md](docs/reference/api-docs.md) | API 文档：docstring、单文件 HTML、`vuna-dev map search` / 类型检索 |
-| [docs/reference/logging.md](docs/reference/logging.md) | 文本日志（语言层，任何 vuna 应用可用）：`log! "level" msg` 宏与编译期级别校验、scope = 模块名、`VUNA_LOG` 阈值 / `VUNA_LOG_SCOPE` 过滤 / `VUNA_LOG_FORMAT=text\|jsonl` / `VUNA_LOG_FILE`、关闭路径成本、`Base.Log` 库层、与结构化观测的分工 |
-| [docs/reference/observability.md](docs/reference/observability.md) | 可观测性（生态包 `vuna-obs`，运行时契约在语言层）：事件模型（Chrome Trace Event JSONL `vuna-obs 1`）、`VUNA_OBS=0..3` 分级与关闭快速路径、`Obs` 模块与 `mark!` 宏、生成运行时（span/计数/CPU 采样/分配栈）、`#line` → DWARF、`vuna-dev obs run/summarize/validate/convert/render/merge/symbols`、成本纪律与门禁 |
-| [docs/reference/tooling.md](docs/reference/tooling.md) | 工具链：LSP（含 codeAction quick fix）、`vuna doc`（单文件 HTML）、`vuna run` / REPL 调试命令、错误码体系与代表性错误索引 |
-| [docs/reference/debugging.md](docs/reference/debugging.md) | 调试：诊断源码片段、运行时错误报告（`vuna: runtime error` + 定义级帧 + exit 2）、语言级调试构造（`log!`/`dbgShow`/`assert`/`todo`）、`vuna run` / `test --verbose` / REPL `:type` |
-| [docs/reference/diagnostics.md](docs/reference/diagnostics.md) | 诊断系统：结构化 `Diagnostic`/`Check` 通道、错误码域、short/human/JSON 渲染、LSP 映射 |
-| [docs/reference/compiler.md](docs/reference/compiler.md) | 编译器模块职责、codegen 表示与输出模型、接口摘要（TTC 式模块化精化）、夹具指标 |
-| [docs/reference/ir.md](docs/reference/ir.md) | 擦除后的中间表示（Track A）：IR 节点与边界、Core → IR 的决策划分、`Ir.RuntimeContract` 运行时契约与 `checks.ir-boundary` |
-| [docs/reference/wasm.md](docs/reference/wasm.md) | wasm 后端（WAT）：WasmGC 表示、WAT 布局、IR 支持面、运行时符号覆盖、`--target wasm` 边界 |
-| [docs/reference/native.md](docs/reference/native.md) | native 后端（x86-64 汇编）：产物与工具链、值表示（含字符串对象与 bump 堆）、ABI 与栈帧、IR 支持面 |
-| [docs/reference/native-runtime.md](docs/reference/native-runtime.md) | native 运行时：符号表与宿主原语、资源限制（栈/内存/核数/超时）、两代 GC、模块布局与确定性、验证、已知边界、插件形态 |
-| [docs/reference/native-selfhost.md](docs/reference/native-selfhost.md) | native 自举：`vunac-native` 的产物与平台前提、三个 conformance scope 的当前读数与逐包耗时、单进程整仓检查的成本形状、门禁地位与已知边界 |
-| [docs/reference/cache.md](docs/reference/cache.md) | 输入寻址对象库：包对象族与模块接口、命名（contentHash/ifaceHash/identityHash）、命中判据、裁剪、观测标签、已知边界 |
-| [docs/reference/bootstrap.md](docs/reference/bootstrap.md) | 种子策略、rotation 流程、fixed point、TCB 边界 |
-| [docs/reference/performance.md](docs/reference/performance.md) | 性能工程：怎么量（`log!` / `VUNA_OBS` 探针设施与纪律）、当前读数（冷 / 热 / 产物规模）、增长率与阶段构成 |
-| [docs/reference/performance-hotspots.md](docs/reference/performance-hotspots.md) | 性能热点：查找表（`HashMap` 与 `Ec` 索引）、冷 `check` / `build` 各阶段仍存在的开销与已否决的优化 |
-| [docs/reference/testing.md](docs/reference/testing.md) | 测试怎么写：三种形态（typed / component / scenario）、family/steps、认领账本、迁移指南 |
-| [docs/reference/testing-checks.md](docs/reference/testing-checks.md) | 测试门禁与基准：`checks/registry.toml`、shard / smoke / 认领账本、后端自举 conformance、本地命令 |
-| [docs/reference/github-workflow.md](docs/reference/github-workflow.md) | issue / PR 协作：状态机、标签、backlog 精炼、type + area 门禁计划、合并队列与故障处理 |
-| [docs/reference/test-architecture.md](docs/reference/test-architecture.md) | 测试实现结构：suite / typed 两条执行路径、case/frontend、断言与 Bundle、宿主与 mock、调度与构建桶 |
-| [docs/reference/lint.md](docs/reference/lint.md) | lint 规则、`vuna.toml [lint]` 配置、源码抑制与门禁 |
-| [docs/reference/prior-art-elaboration.md](docs/reference/prior-art-elaboration.md) | 外部先例（Idris 2 / Yaffle）的流水线与精化器对照：可推迟的合一、case tree、擦除与分层契约、vuna 的差距与候选调整 |
-| [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt) | 唯一债务清单：未关闭的缺陷、能力缺口与编译器分层实现债（按 `gh#N` 引用，带证据） |
-| [docs/reference/decisions.md](docs/reference/decisions.md) | 已决取舍：不再作为待办的设计决策 |
+| [docs/architecture.md](docs/architecture.md) | 现状子系统地图、改一处 → 跑什么、边界（不变量与非目标） |
+| [docs/decisions.md](docs/decisions.md) | 已决取舍：不再作为待办的设计决策 |
+| [docs/OWNERS.md](docs/OWNERS.md) | 文档 / 代码所有权与复核触发 |
+| [docs/reference/README.md](docs/reference/README.md) | 参考页域索引 |
+| [docs/reference/language/](docs/reference/language/index.md) | 语法、模块、类型/QTT、效应、记录/类、运算符、原语、标准库、数据容器 |
+| [docs/reference/compiler/](docs/reference/compiler/index.md) | 编译流水线、精化、IR、诊断、缓存、自举 |
+| [docs/reference/backends/](docs/reference/backends/index.md) | OCaml / wasm / native 后端与运行时 |
+| [docs/reference/tooling/](docs/reference/tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能 |
+| [docs/reference/process/](docs/reference/process/index.md) | 贡献流程、GitHub 标签/门禁/合并队列 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 人类贡献入口：最短路径 + 口径链接 |
+| [.agents/README.md](.agents/README.md) | AI 规则与场景技能索引 |
+| [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt) | 唯一债务清单：未关闭的缺陷、能力缺口与实现债（按 `gh#N` 引用） |
 
-文档分层规则：README 只保留定位/上手/目录/硬约束/导航；细节在 `docs/reference/`；
-历史与里程碑在 git 历史；已知边界并入各主题参考页
-（见上表），未关闭的缺陷与缺口归 `label:debt` 的 issue。
+文档分层规则：README 只保留定位/上手/目录/硬约束/导航；细节在 `docs/reference/` 的域目录；
+历史与里程碑在 git 历史；已决取舍在 `docs/decisions.md`；未关闭的缺陷与缺口归 `label:debt`。
 
 ## 许可
 

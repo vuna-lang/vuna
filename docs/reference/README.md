@@ -1,0 +1,22 @@
+# 参考页索引
+
+参考页按域组织；每个域有自己的 `index.md`。页面只写**当前成立**的语义、契约与操作，
+不写设计过程、迁移阶段或未来计划。
+
+| 域 | 覆盖 | owner |
+| --- | --- | --- |
+| [language/](language/index.md) | 语法、模块、类型/QTT、效应、记录/类、运算符、原语、标准库、数据容器 | @running-grass |
+| [compiler/](compiler/index.md) | 编译流水线、精化、IR、诊断、缓存、自举 | @running-grass |
+| [backends/](backends/index.md) | OCaml / wasm / native 后端与运行时 | @running-grass |
+| [tooling/](tooling/index.md) | CLI、包管理、doc/fmt/lint/lsp、测试、观测、性能 | @running-grass |
+| [process/](process/index.md) | 贡献流程、GitHub 标签/门禁/队列 | @running-grass |
+
+## 维护约定
+
+- **单一真源**：同一事实只在一处完整说明，其他页只留一句 + 链接。
+- **不手写易漂移清单**：模块清单用 `vuna-dev map` / `vuna-dev api`，命令用 `vuna help`，
+  测试清单用 `vuna test --all --list`，基准读数在 `bench/baselines/`。
+- **不写计划**：已决取舍进 [`../decisions.md`](../decisions.md)；未完成项进 `label:debt` issue。
+- **改动代码时复核**：按 [`../OWNERS.md`](../OWNERS.md) 的触发表更新对应域。
+- 新增 / 删除页面必须同时改域 `index.md`、本页、[`README.md`](../../README.md) 与
+  [`AGENTS.md`](../../AGENTS.md) 的导航入口。

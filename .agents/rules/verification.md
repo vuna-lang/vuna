@@ -62,7 +62,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 ## 跨后端变更（原语 / 运行时）
 
 - **顺序**：OCaml 驱动 → 轮换两个种子（`nix/seed/rotate.sh` 与 `nix/seed/rotate-native.sh`，独立
-  `chore(seed)`；命令见 [bootstrap.md](../../docs/reference/bootstrap.md)）→ WASM → Native。
+  `chore(seed)`；命令见 [bootstrap.md](../../docs/reference/compiler/bootstrap.md)）→ WASM → Native。
   OCaml 落地后才能用新原语改 `packages/base/`（seed 闭包）。
 - **验收**：三个后端各自的 effect/run 章节 + 对应 native/wasm 对拍；只落一个后端不算完成。
 - 原语登记点：`Base/Intrinsics.vuna`、`Ir/RuntimeContract.vuna`、`Wasm/Runtime.vuna`

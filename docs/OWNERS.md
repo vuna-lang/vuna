@@ -8,11 +8,11 @@ owner 的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。�
 
 | 域 | 代码路径 | 参考页 | owner |
 | --- | --- | --- | --- |
-| 语言与类型 | `packages/core/`、`packages/base/` | `reference/language/` | @running-grass |
-| 编译器与 IR | `packages/vunac/`、`packages/compiler-base/`、`packages/ir/` | `reference/compiler/` | @running-grass |
-| 后端 | `packages/target-ocaml/`、`packages/target-wasm/`、`packages/vunac/app/Vuna/Target/Native/` | `reference/backends/` | @running-grass |
-| 工具链 | `packages/{cli,toolchain,toolkit,plugin-kit,fmt,lint,lsp,repl,test,dev,json,obs}/` | `reference/tooling/` | @running-grass |
-| 流程与门禁 | `checks/`、`nix/`、`scripts/`、`.github/`、`.agents/` | `reference/process/`、[CONTRIBUTING](../CONTRIBUTING.md) | @running-grass |
+| 语言与类型 | `packages/core/`、`packages/base/` | [`reference/language/`](reference/language/index.md) | @running-grass |
+| 编译器与 IR | `packages/vunac/`、`packages/compiler-base/`、`packages/ir/` | [`reference/compiler/`](reference/compiler/index.md) | @running-grass |
+| 后端 | `packages/target-ocaml/`、`packages/target-wasm/`、`packages/vunac/app/Vuna/Target/Native/` | [`reference/backends/`](reference/backends/index.md) | @running-grass |
+| 工具链 | `packages/{cli,toolchain,toolkit,plugin-kit,fmt,lint,lsp,repl,test,dev,json,obs}/` | [`reference/tooling/`](reference/tooling/index.md) | @running-grass |
+| 流程与门禁 | `checks/`、`nix/`、`scripts/`、`.github/`、`.agents/` | [`reference/process/`](reference/process/index.md)、[CONTRIBUTING](../CONTRIBUTING.md) | @running-grass |
 | 仓库地图 | 全部包的入口闭包 | [`architecture.md`](architecture.md) | @running-grass |
 
 ## 复核触发
@@ -20,7 +20,7 @@ owner 的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。�
 - 改包的 `[export]` / `[layers]` / 入口形态：更新 `architecture.md` 与对应域参考页。
 - 改命令表、flag、退出码：只改 `reference/tooling/cli.md`；其他页只留链接。
 - 改 seed 闭包、轮换流程：更新 `reference/compiler/bootstrap.md` 与 `CONTRIBUTING.md`。
-- 改诊断码或门禁登记：更新 `reference/compiler/diagnostics.md` 与 `reference/process/`。
+- 改诊断码或门禁登记：更新 `reference/compiler/diagnostics.md` 与 [`reference/process/`](reference/process/index.md)。
 - 新增/删除参考页：同时改域 `index.md`、[`reference/README.md`](reference/README.md)、
   [`README.md`](../README.md) 与 [`AGENTS.md`](../AGENTS.md) 的导航入口。
 

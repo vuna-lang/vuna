@@ -90,7 +90,7 @@ main =
 
 ## 模板字面量
 
-按 [templates.md](../language/syntax.md) 的规范形重写：`"""` 内容逐字（不 dedent，开引号后的首个
+按 [syntax.md](../language/syntax.md) 的规范形重写：`"""` 内容逐字（不 dedent，开引号后的首个
 换行由 lexer 丢弃、渲染时按需补回），文本里的 `$` 紧跟 `{` 写成 `\$`，`${...}` 内的注释
 丢弃（词法不进 AST）。
 
@@ -99,5 +99,5 @@ main =
 - lint 规则与自动修复：[lint.md](lint.md)
 - 命令面、退出码与 flag 词汇：[cli.md](cli.md)
 - 中缀运算符与 fixity：[operators.md](../language/operators.md)
-- 模板字面量：[templates.md](../language/syntax.md)
+- 模板字面量：[syntax.md](../language/syntax.md)
 - 格式化前后的语义不变性由 IR 逐字节比对锁定：[ir.md](../compiler/ir.md)
