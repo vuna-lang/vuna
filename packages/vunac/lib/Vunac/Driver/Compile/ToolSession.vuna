@@ -19,6 +19,7 @@ import Vunac.Base.Store
 import Vunac.Base.Walk
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Driver.Compile
+import Vunac.Driver.BuiltinState
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Cache
 import Vunac.Driver.Compile.Scan
@@ -316,7 +317,7 @@ toolWriteModuleState ctx tool clean checked name si =
   do
     let
       norm = ifaceLocNorm ctx
-      stResult = stateOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean checked.checkedModules checked.checkedProgram norm name
+      stResult = stateOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean (builtinIfacesFor ctx) checked.checkedModules checked.checkedProgram norm name
     in do
       case stResult of
         ErrC e => pure (ErrC e)
@@ -346,7 +347,7 @@ toolWriteModuleStateCold ctx checked name si =
     depTbl <- depStateKeyTable ctx
     let
       norm = ifaceLocNorm ctx
-      stResult = stateOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean checked.checkedModules checked.checkedProgram norm name
+      stResult = stateOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean (builtinIfacesFor ctx) checked.checkedModules checked.checkedProgram norm name
     in do
       case stResult of
         ErrC e => pure (ErrC e)

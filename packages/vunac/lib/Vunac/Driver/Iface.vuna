@@ -651,10 +651,12 @@ depHashesOf : List (String, String) -> Module -> List (String, String)
 depHashesOf tbl m = map (\n => (n, hashOfImportName tbl n)) (importNamesOfModule m)
 
 -- 归属表：干净模块没有源码 decls（由接口预置），归属从接口载荷的闭合产物重建；
--- 其余模块（源码加载的脏模块）从已解析声明推导。
-unitOwnersOfModuleWith : List ModuleState -> Module -> UnitOwners
-unitOwnersOfModuleWith ifaces m =
-  case cleanStateOf ifaces (moduleNameOf m) of
+-- 其余模块（源码加载的脏模块）从已解析声明推导。`prelude` 是内建模块的接口视图
+-- （`Core`）：它没有源码声明、也不在包内 `clean` 表里，必须显式参与归属，否则它的
+-- 实例 / 字典（如 `Dict_Core.Eq`）在 iface 切分时无主。
+unitOwnersOfModuleWith : List ModuleState -> List ModuleState -> Module -> UnitOwners
+unitOwnersOfModuleWith prelude ifaces m =
+  case cleanStateOf (append prelude ifaces) (moduleNameOf m) of
     Just mi => unitOwnersOfCached (moduleNameOf m) (msCachedOf mi)
     Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
 
@@ -820,11 +822,11 @@ coverageResult oi ourNames inherited ifaces prog =
     Just issue => icInternal "iface: ${issue}"
     Nothing => OkC ifaces
 
-export stateOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ModuleState -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ModuleState)
-stateOfPackage pkg sources knownDeps inherited clean modules entryDecls prog norm =
+export stateOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ModuleState -> List ModuleState -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ModuleState)
+stateOfPackage pkg sources knownDeps inherited clean prelude modules entryDecls prog norm =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
-    declModules = map (unitOwnersOfModuleWith clean) modules
+    declModules = map (unitOwnersOfModuleWith prelude clean) modules
     meta = splitMetaOf declModules entryDecls
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog
@@ -872,11 +874,11 @@ allOwnedPresent oi inherited name (a :: rest) present =
   else
     memName a present && allOwnedPresent oi inherited name rest present
 
-export stateOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ModuleState -> List Module -> DtProgram -> (String -> String) -> String -> Check ModuleState
-stateOfModule pkg si knownDeps inherited clean modules prog norm name =
+export stateOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ModuleState -> List ModuleState -> List Module -> DtProgram -> (String -> String) -> String -> Check ModuleState
+stateOfModule pkg si knownDeps inherited clean prelude modules prog norm name =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
-    declModules = map (unitOwnersOfModuleWith clean) modules
+    declModules = map (unitOwnersOfModuleWith prelude clean) modules
     -- 单模块写回只切本模块：入口模块 `Main` 也走普通模块覆盖性判据。
     meta = splitMetaOf declModules []
     oi = ownerIndexOf meta (dtProgDatas prog)
