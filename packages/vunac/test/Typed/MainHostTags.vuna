@@ -21,13 +21,13 @@ results : List (String, Bool)
 results =
   [
     ("all-tags-ocaml-full", allTagsOcamlFull),
-    ("native-missing-stdin", nativeMissingStdin),
+    ("native-full", nativeFull),
     ("wasm-missing-process", wasmMissingProcess),
     ("wasm-partial-clock-fs", wasmPartialClockFs),
     ("wasm-unsupported-filter", wasmUnsupportedFilter),
     ("row-tags-order", rowTagsOk),
     ("row-tags-wasm", rowTagsWasmOk),
-    ("cap-native-stdin-warn", capNativeStdinWarn),
+    ("cap-native-stdin-clean", capNativeStdinClean),
     ("cap-native-clean", capNativeClean),
     ("cap-wasm-process-warn", capWasmProcessWarn),
     ("cap-families-native", nativeFamilies),
@@ -75,10 +75,9 @@ allFull : String -> List String -> Bool
 allFull target [] = True
 allFull target (t :: rest) = hostSupportOf target t == "full" && allFull target rest
 
--- native 有 fs / clock / process，但没有 stdin。
-nativeMissingStdin : Bool
-nativeMissingStdin =
-  hostSupportOf "native" stdinTag == "none" && hostSupportOf "native" processTag == "full"
+-- native 满档：所有内建家族（含 stdin）都是 full。
+nativeFull : Bool
+nativeFull = allFull "native" allTags
 
 -- wasm 没有 process；console 满档。
 wasmMissingProcess : Bool
@@ -106,10 +105,10 @@ rowTagsWasmOk = unsupportedHostTags "wasm" (mainRowTags effClockConsole) == [clo
 -- 家族能力表与入口行告警（`Capabilities.capabilityOf` / `rowCapabilityWarnings`）：
 -- wasm 与 native 共用同一份实现，两个目标各锁一条正例 + 一条干净入口的负例。
 -- -----------------------------------------------------------
--- native 的 stdin 家族不可用，其余家族可用。
+-- native 所有内建家族可用（含 stdin）。
 nativeFamilies : Bool
 nativeFamilies =
-  familyIs "native" stdinTag CapUnavailable
+  familyIs "native" stdinTag CapAvailable
     && familyIs "native" processTag CapAvailable
     && familyIs "native" consoleTag CapAvailable
     && familyIs "native" fsTag CapAvailable && familyIs "native" ttyTag CapAvailable
@@ -161,9 +160,9 @@ sameCapability : Capability -> String -> Bool
 sameCapability CapUnavailable support = support == "none"
 sameCapability CapAvailable support = support /= "none"
 
--- 入口行含 native 不可用的 stdin：正好一条 `UN_TargetEffectUnavailable` 告警。
-capNativeStdinWarn : Bool
-capNativeStdinWarn = warnOnce "native" stdinTag
+-- 入口行含 stdin 在 native 上不再告警。
+capNativeStdinClean : Bool
+capNativeStdinClean = length (rowCapabilityWarnings "native" [stdinTag]) == 0
 
 -- 干净入口（native 可用的家族）不产生告警；wasm 同理。
 capNativeClean : Bool
@@ -173,7 +172,7 @@ capWasmProcessWarn : Bool
 capWasmProcessWarn = warnOnce "wasm" processTag
 
 nativeCleanTags : List String
-nativeCleanTags = [consoleTag, fsTag, clockTag, envTag, processTag, ttyTag]
+nativeCleanTags = [consoleTag, fsTag, clockTag, envTag, processTag, stdinTag, ttyTag]
 
 wasmCleanTags : List String
 wasmCleanTags = [consoleTag, fsTag, clockTag, envTag, ttyTag]

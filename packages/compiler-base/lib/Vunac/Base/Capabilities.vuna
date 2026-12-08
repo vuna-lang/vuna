@@ -49,10 +49,7 @@ wasmCapabilityOf BkProcess = CapUnavailable
 wasmCapabilityOf BkStdin = CapUnavailable
 wasmCapabilityOf BkTty = CapAvailable
 
--- native 的不可用面：stdin 的 `readLine` / `readBytes` 没有宿主实现
--- （`Ir.Runtime` 契约里这几个符号不支持 native，`Ir.Validate.validateTarget` 会在进后端前
--- 拒绝；入口行告警只是行级后备，见 `docs/reference/native.md`「目标能力」）。其余家族
--- 满档：fs / clock / process / env / console / tty 都有宿主叶子
+-- native 满档：fs / clock / process / env / console / tty / stdin 都有宿主叶子
 -- （`docs/reference/native-runtime.md` §1；缺口清单由 `RuntimeTable` 测试冻结）。
 nativeCapabilityOf : BuiltinEffectKind -> Capability
 nativeCapabilityOf BkConsole = CapAvailable
@@ -60,7 +57,7 @@ nativeCapabilityOf BkFs = CapAvailable
 nativeCapabilityOf BkClock = CapAvailable
 nativeCapabilityOf BkEnv = CapAvailable
 nativeCapabilityOf BkProcess = CapAvailable
-nativeCapabilityOf BkStdin = CapUnavailable
+nativeCapabilityOf BkStdin = CapAvailable
 nativeCapabilityOf BkTty = CapAvailable
 
 -- | 能力是否表示「在目标上不可用」。

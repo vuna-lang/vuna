@@ -421,7 +421,7 @@ hostTargetNames = ["ocaml", "native", "wasm"]
 --   * native：`Target.Native.Runtime.hostLeafGroups` 覆盖 fs / clock / process / env，
 --     没有 stdin；
 --   * wasm：只有 console / 相对 FS（preopen）/ env / clock.Now；`ProcessOp` 的 `SelfArgs` / `SelfExit`
---     有宿主实现但 `Child*` 没有（家族按 `none` 记），`StdinOp` 没有宿主实现，`FsOp` 缺 symlink、`mtime` 恒 `Nothing`，
+--     有宿主实现但 `Child*` 没有（家族按 `none` 记），`FsOp` 缺 symlink、`mtime` 恒 `Nothing`，
 --     `ClockOp` 缺 `SleepMicros`，`EnvOp` 的 execPath 恒空、realPath 恒等（常量，不算缺 op）。
 export hostSupportOf : String -> String -> String
 hostSupportOf target tag = pickHostSupport target (findHostSupport tag hostSupportTable)
@@ -448,7 +448,7 @@ hostSupportTable =
     HostSupport "Base.Effect.Clock.ClockOp" "full" "full" "partial",
     HostSupport "Base.Effect.Env.EnvOp" "full" "full" "full",
     HostSupport "Base.Effect.Process.ProcessOp" "full" "full" "none",
-    HostSupport "Base.Effect.Stdin.StdinOp" "full" "none" "none",
+    HostSupport "Base.Effect.Stdin.StdinOp" "full" "full" "none",
     HostSupport "Base.Effect.Tty.TtyOp" "full" "full" "full"
   ]
 

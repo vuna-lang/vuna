@@ -7,6 +7,7 @@
 # 数量由 checks/data/steps-inproc.max 做 ratchet（只允许下降，迁移走一个就删一行并下调上限）。
 
 103_ir_lowering.steps	check,compile,dump	artifact-exec;cli-text
+118_native_stdin.steps	pack	artifact-exec;build-link	105a_native_shape.steps
 104_ir_runtime_contract.steps	check,compile	artifact-exec;cli-text
 105a_native_shape.steps	build,compile,run	artifact-exec;build-link;cli-text	native
 105b_native_effects.steps	build,compile,run	artifact-exec;build-link;cli-text	native
