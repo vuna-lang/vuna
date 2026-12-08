@@ -34,7 +34,7 @@ vuna 写成；性能读数见 [performance.md](docs/reference/performance.md)，
 2. `./result/bin/vuna` 只在刚跑过 `nix build .#vuna --out-link result` 之后用；`result` 是共享
    out-link，可能指向别的产物或旧二进制，需要固定二进制时先显式重建；
 3. 远端稳定版（`nix registry list` 的别名）：`nix run vuna -- <subcommand>`；
-4. 测试：`nix run .#vuna-run-tests`（`nix/run-tests.nix`；`--list` / `--only <owner/family>` 过滤，
+4. 测试：`nix run .#vuna-run-tests`（`nix/build/run-tests.nix`；`--list` / `--only <owner/family>` 过滤，
    无参数等价 `vuna test --all`；`--jobs auto` 用全部可用核）；
 5. 改**工具链 / 插件**（`packages/{cli,toolchain,dev,target-*}`）时有两种循环：`nix build .#vuna`
    已按插件拆分派生（只重建改动的插件 + 安装拷贝）；要绕开 Nix、直接用宿主对象库时用

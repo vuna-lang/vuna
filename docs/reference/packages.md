@@ -31,7 +31,7 @@
   workspace 上下文同样自动获得 `Core`；`Base` 由各文件显式 import。
 - **成员路径可以嵌套**：`members` 是相对 workspace 根的相对路径（如
   `packages/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/`
-  下（`packages/{vunac,compiler-base,ir,target-ocaml,target-wasm,dev,core,base,obs,cli,toolkit,json,fmt,lint,lsp,repl,test}`）；新增包 = 在 `packages/` 下建目录并在
+  下（`packages/{vunac,compiler-base,ir,target-ocaml,target-wasm,dev,core,base,obs,cli,plugin-kit,toolchain,toolkit,json,fmt,lint,lsp,repl,test}`）；新增包 = 在 `packages/` 下建目录并在
   `[workspace].members` 加一行。
 - 每包固定三目录：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
   `test/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
@@ -41,7 +41,7 @@
   依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守 `.gitignore`，
   并跳过生成物目录（`.output`、`.vuna`、`node_modules` 等）：被忽略的源文件不进入包内容，
   生成物与包状态不会改变包摘要。
-- **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/base/lib/Base/List.vuna` ⇔ `Base.Data.List`）；
+- **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/base/lib/Base/Data/List.vuna` ⇔ `Base.Data.List`）；
   每个源文件按**包上下文**解析 import——向上找最近的 `vuna.toml`，可用模块根 = 本包 `lib/`
   + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `app/` 模块另外加上本包 `app/`），
   跨包只认依赖包 `[export]` 列表，隐藏模块报
@@ -51,7 +51,7 @@
   **目录入口**（`check/build <dir>`）只认该目录自己的 manifest，不向上找。
 - **依赖图内包名唯一**：包名参与「同包永远可见」判定，因此同名不同目录是配置错误。同名同
   目录的 diamond 依赖合法；同名不同目录在加载期报 `duplicate package name ...`。
-- 编译器 CLI（`packages/vunac/lib/Vunac/Driver/CompilerCli.vuna`）：`vunac` 提供
+- 编译器 CLI（`packages/vunac/app/Vunac/Driver/CompilerCli.vuna`）：`vunac` 提供
   `compile/check/build`，入口 `packages/vunac/app/Main.vuna`；**seed 只由这个入口的闭包
   （入口 import 闭包 ∪ 本包 `[export].modules`）生成**。
   产品 CLI 分三层：入口 `vuna`（`packages/cli/lib/Vuna/Cli.vuna`）只做发现与路由；工具命令在
@@ -110,7 +110,7 @@
     引用者与建议测试标签；索引每次调用在进程内重建（不落对象库），refs 带行 / 列位置，
     没有刷新命令；
   - `vuna version` / `vuna --version`：打印 `vuna <版本>`；版本唯一真源是
-    `packages/vunac/lib/Vunac/Base/Version.vuna`。
+    `packages/compiler-base/lib/Vunac/Base/Version.vuna`。
 - 示例：`examples/multi/` 是多包 workspace（根包 + 成员包 `greet` + `base` 路径依赖），
   本地用 `vuna pack examples/multi` / `vuna test examples/multi` 验证包管理路径；
   CI 侧由 `cli/steps_native/41_workspace_build` 覆盖它的 build / run / test / fmt / doc。
