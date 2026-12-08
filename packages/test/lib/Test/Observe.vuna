@@ -99,8 +99,25 @@ observeRun program args =
   do
     vunaEnv <- hostGetEnv "VUNA"
     let vuna = fromMaybe "vuna" vunaEnv
-    _ <- observeExec [vuna, "build", programTarget program]
-    observeExec (append [vuna, "run", "--no-build", programTarget program, "--"] args)
+    res <- observeExec (append [vuna, "run", programTarget program, "--"] args)
+    pure ({ res | obsOut = stripBuildProgress res.obsOut })
+
+-- | 去掉 `vuna run` 前导的构建进度行（生成的 `build.sh` 会打印 `compile` / `built` 等）。
+-- 只剥离开头连续匹配的行；程序自己的输出从第一条不匹配的行开始。
+export stripBuildProgress : String -> String
+stripBuildProgress out = join "\n" (dropBuildLines (split "\n" out))
+
+-- | 内部：丢弃开头连续的构建进度行。
+dropBuildLines : List String -> List String
+dropBuildLines [] = []
+dropBuildLines (line :: rest) = if isBuildLine line then dropBuildLines rest else line :: rest
+
+-- | 内部：是否是 `build.sh` 的进度行。
+isBuildLine : String -> Bool
+isBuildLine line =
+  startsWith "compile " line
+    || startsWith "built " line
+    || startsWith "up to date: " line || startsWith "skipped (library): " line
 
 -- | 程序输入的目标路径。
 export programTarget : Program -> String

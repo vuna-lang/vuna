@@ -73,8 +73,8 @@ timeout = 60
 - 观测产出统一形状：退出码 / stdout / stderr / 超时 / 进程内值 / 会话逐轮输出 / 产物；
   断言池是 `EText` / `EBytes` / `EExit` / `EFile` / `EMultisetText` / `EValue` / `ECross` /
   `ETurn` / `EContains` / `ENotContains` / `EFileExists` / `EFileAbsent`（`Test.Expect`）。
-- `run` 先 `vuna build <input>`、再 `vuna run --no-build <input> -- <args>`，所以断言看到的是
-  被测程序自己的 stdout，不含构建进度。
+- `run` 走 `vuna run <input> -- <args>`，执行侧剥掉 `build.sh` 开头连续的 `compile` / `built` /
+  `skipped (library)` 进度行，所以断言看到的是被测程序自己的 stdout。
 - `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$PKG` 在执行时展开。
 - 解析失败是 discovery 失败（`Broken`），不静默跳过；`--filter` / `--only` 同时作用于 typed
   与 sidecar（sidecar 的相对 id 是 `sidecar/<目录名>`）。
@@ -255,6 +255,7 @@ property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 
 ```console
 vuna test --all                      # workspace 全部包（family + 包内 typed）
 vuna test --all --list               # 列出所有 case（id 带 owner 前缀）
+vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
 vuna test packages/vunac --only dt   # 只跑一个包的 owner/family/id 子串
 vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
 vuna test --all --tier fast          # 只跑 fast 层（golden/error/lint/fix）
@@ -269,6 +270,30 @@ vuna test --all --timeout 240        # 每个 case 预算的上限（秒；更�
 vuna test --all --json               # 机器可读汇总（每个 suite 一行）
 vuna test --all --inventory          # discovery JSONL（id / owner / family / tier / matrix / areas）
 vuna test --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
+```
+
+### 解释 case（`--explain`）
+
+`--explain` 只做 discovery 与静态计划，不执行 case：
+
+- corpus / steps：输入路径 + 期望后缀推导出的动作（`interp` / `compile+run` / `check` /
+  `lint` / `fix`）与期望文件；steps 逐条列出 `run:` / `read:` / `cli:` 与断言指令。
+- sidecar：`run` / `exec` 动作与每条观测的 `Expect` 来源。
+- typed：先列模块与源文件，再以 `VUNA_TYPED_EXPLAIN=1` 运行 wrapper 列出 inner case id
+  （wrapper 不执行 inner case，因此不需要测试通过）。
+
+```console
+$ vuna test examples/multi --explain
+case multi/typed/Typed/Smoke.vuna
+  input: examples/multi/test/Typed/Smoke.vuna
+  action: run typed module Typed.Smoke
+  inner: multi/typed/Typed/Smoke.vuna::smoke/len
+case multi/cases/greet
+  input: examples/multi
+  observe: run
+    expect: text, exit
+  observe: exec sh -c printf hello
+    expect: text, exit
 ```
 
 ### 覆盖率账本（`test/coverage.toml`）
@@ -580,6 +605,7 @@ vuna test --all --shard 0/4      # 只跑按耗时均衡切出的第 0 片（CI 
 vuna test --all --strict-skips   # 任何 skip（fail-fast / 环境需求缺失）都算失败
 vuna test --all --cache-dir DIR   # 覆盖测试对象库与构建桶根
 vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动表
+vuna test --all --explain            # 列出输入 / 动作 / 断言来源，不执行
 ```
 
 - `--changed REV`：`git diff --name-only REV`；`packages/` 源码、`examples/` 或 suite 执行器配置变更跑全量，
