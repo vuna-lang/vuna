@@ -78,6 +78,9 @@ timeout = 60
 - `run` 走 `vuna run <input> -- <args>`，执行侧剥掉 `build.sh` 开头连续的 `compile` / `built` /
   `skipped (library)` 进度行，所以断言看到的是被测程序自己的 stdout。
 - `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$PKG` 在执行时展开。
+- `[[observe]] timeout`（秒）是单条观测的硬超时，按进程组收尾（`sh -c` 起的孙进程一并退出）；
+  包内 case 的实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT` 的较小非零值。超时记一条
+  `timeout: timed out after Ns` 失败，并附带该步命令与捕获输出尾部。
 - 解析失败是 discovery 失败（`Broken`），不静默跳过；`--filter` / `--only` 同时作用于 typed
   与 sidecar（sidecar 的相对 id 是 `sidecar/<目录名>`）。
 

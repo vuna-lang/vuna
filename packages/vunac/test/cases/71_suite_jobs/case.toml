@@ -2,7 +2,7 @@
 id = "steps_native/71_suite_jobs"
 tier = "e2e"
 matrix = "tool"
-areas = ["tests"]
+areas = ["tests", "toolchain"]
 
 [input]
 root = "repo"
@@ -11,89 +11,49 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/jobs\" \"$TMPDIR/jobs-base\"; mkdir -p \"$TMPDIR/jobs/pkg/test/case\" \"$TMPDIR/jobs/marks\" \"$TMPDIR/jobs-base\"'"]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/jobs\" \"$TMPDIR/jobs-base\"\nmkdir -p \"$TMPDIR/jobs/pkg/test/corpus\" \"$TMPDIR/jobs/pkg/marks\" \"$TMPDIR/jobs-base\"\nprintf '%s\\n' '[package]' 'name = \"jobs\"' '' '[dependencies]' 'vuna-base = \"$VUNA_BASE\"' '' '[test]' 'jobs = 1' 'timeout = 30' '' '[test.family.corpus]' 'dir = \"test/corpus\"' 'kind = \"auto\"' 'interp = false' 'timeout = 30' > \"$TMPDIR/jobs/pkg/vuna.toml\"\ncat > \"$TMPDIR/jobs/pkg/test/corpus/a.vuna\" <<'PROG'\nimport Base\nimport Base.Effect.Core as Eff\nimport Base.Effect.Fs as EffFs\nimport Base.Effect.Clock as EffClock\n\nwaitFor : String -> Int -> Eff [FsOp, ClockOp] Bool\nwaitFor path fuel =\n  if fuel <= 0 then\n    pure False\n  else\n    do\n      here <- fsFileExists path\n      if here then\n        pure True\n      else\n        do\n          _ <- clockSleepMicros 50000\n          waitFor path (fuel - 1)\n\nmain : Eff [FsOp, ClockOp] Int\nmain =\n  do\n    _ <- fsWriteFile \"marks/a\" \"1\"\n    ok <- waitFor \"marks/b\" 40\n    pure (if ok then 0 else 1)\nPROG\ncat > \"$TMPDIR/jobs/pkg/test/corpus/b.vuna\" <<'PROG'\nimport Base\nimport Base.Effect.Core as Eff\nimport Base.Effect.Fs as EffFs\nimport Base.Effect.Clock as EffClock\n\nwaitFor : String -> Int -> Eff [FsOp, ClockOp] Bool\nwaitFor path fuel =\n  if fuel <= 0 then\n    pure False\n  else\n    do\n      here <- fsFileExists path\n      if here then\n        pure True\n      else\n        do\n          _ <- clockSleepMicros 50000\n          waitFor path (fuel - 1)\n\nmain : Eff [FsOp, ClockOp] Int\nmain =\n  do\n    _ <- fsWriteFile \"marks/b\" \"1\"\n    ok <- waitFor \"marks/a\" 40\n    pure (if ok then 0 else 1)\nPROG\nprintf '0\\n' > \"$TMPDIR/jobs/pkg/test/corpus/a.out\"\nprintf '0\\n' > \"$TMPDIR/jobs/pkg/test/corpus/b.out\"\n"]
 merge = true
 timeout = 300
-exit = 0
-
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"jobs\\\"\" \"\" \"[test]\" \"jobs = 1\" \"timeout = 30\" \"\" \"[test.family.steps]\" \"dir = \\\"test/case\\\"\" \"kind = \\\"steps\\\"\" \"areas = [\\\"toolchain\\\"]\" > \"$TMPDIR/jobs/pkg/vuna.toml\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"run: sh -c \\\"touch $TMPDIR/jobs/marks/a; for i in 1 2 3 4 5 6 7 8 9 10; do [ -f $TMPDIR/jobs/marks/b ] && exit 0; sleep 0.1; done; exit 1\\\"\" > \"$TMPDIR/jobs/pkg/test/case/a.steps\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"run: sh -c \\\"touch $TMPDIR/jobs/marks/b; for i in 1 2 3 4 5 6 7 8 9 10; do [ -f $TMPDIR/jobs/marks/a ] && exit 0; sleep 0.1; done; exit 1\\\"\" > \"$TMPDIR/jobs/pkg/test/case/b.steps\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'rm -f \"$TMPDIR/jobs/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" 2>&1'"]
+exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 1
-
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -f \"$TMPDIR/jobs/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" --jobs auto 2>&1'"]
+exec = ["sh", "-c", "rm -f \"$TMPDIR/jobs/pkg/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" --jobs auto 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/shard\" \"$TMPDIR/shard-base\"; mkdir -p \"$TMPDIR/shard/pkg/test/case\"'"]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/shard\" \"$TMPDIR/shard-base\"\nmkdir -p \"$TMPDIR/shard/pkg/test/corpus\" \"$TMPDIR/shard-base\"\nprintf '%s\\n' '[package]' 'name = \"shard\"' '' '[dependencies]' 'vuna-base = \"$VUNA_BASE\"' '' '[test.family.corpus]' 'dir = \"test/corpus\"' 'kind = \"auto\"' 'interp = false' 'timeout = 30' > \"$TMPDIR/shard/pkg/vuna.toml\"\nfor n in a b c d; do\n  cat > \"$TMPDIR/shard/pkg/test/corpus/$n.vuna\" <<'PROG'\nimport Base.Effect.Core as Eff\n\nmain : Eff [] Int\nmain = pure 0\nPROG\n  printf '0\\n' > \"$TMPDIR/shard/pkg/test/corpus/$n.out\"\ndone\n"]
+merge = true
+timeout = 300
+[[observe]]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list | grep -c \"^shard/corpus/\""]
 merge = true
 timeout = 300
 exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"shard\\\"\" \"\" \"[test.family.steps]\" \"dir = \\\"test/case\\\"\" \"kind = \\\"steps\\\"\" \"timeout = 30\" > \"$TMPDIR/shard/pkg/vuna.toml\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'for n in a b c d; do printf \"%s\\n\" \"run: true\" > \"$TMPDIR/shard/pkg/test/case/$n.steps\"; done'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list | grep -c \"^shard/steps/\"'"]
-merge = true
-timeout = 300
 out-equals = "4"
-exit = 0
-
 [[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2 | grep -c \"^shard/steps/\"'"]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2 | grep -c \"^shard/corpus/\""]
 merge = true
 timeout = 300
+exit = 0
 out-equals = "2"
-exit = 0
-
 [[observe]]
-exec = ["sh", "-c", "sh -c '{ TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2; TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 1/2; } | grep \"^shard/steps/\" | sort -u | wc -l'"]
+exec = ["sh", "-c", "{ TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2; TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 1/2; } | grep \"^shard/corpus/\" | sort -u | wc -l"]
 merge = true
 timeout = 300
+exit = 0
 out-equals = "4"
-exit = 0
-
 [[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"^pass \"'"]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"^pass \""]
 merge = true
 timeout = 300
-out-equals = "2"
 exit = 0
-
+out-equals = "2"
 [[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --shard 2/2 2>&1'"]
+exec = ["sh", "-c", "TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --shard 2/2 2>&1"]
 merge = true
 timeout = 300
 exit = 2
