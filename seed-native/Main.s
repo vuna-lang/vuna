@@ -19496,6 +19496,8 @@ _start:
   mov [rip + rt_caf_Vunac_x46_Driver_x46_SplitGen_x46_mainInitPrologue], rax
   call vuna_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema
   mov [rip + rt_caf_Vunac_x46_Loader_x46_ContentAddress_x46_addrSchema], rax
+  call vuna_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig
+  mov [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig], rax
   call vuna_Vuna_x46_Ir_x46_PassTable_x46_irCps
   mov [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_irCps], rax
   call vuna_Vuna_x46_Ir_x46_PassTable_x46_irMachineHandlers
@@ -20130,22 +20132,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Regs_x46_flagCandidateRegs], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_scalarArgSyms
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Specialize_x46_scalarArgSyms], rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget
-  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget], rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget
-  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget], rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineSize
-  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineSize], rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineBudget
-  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineBudget], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarArgSyms
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarArgSyms], rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarInlineSize
-  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarInlineSize], rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineSize
-  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineSize], rax
-  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineBudget
-  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineBudget], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineFloatLetsDefs
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineFloatLetsDefs], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Affine_x46_affZero
@@ -20174,6 +20162,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Module_x46_loopAlignLimit], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_pureRtLabels
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Module_x46_pureRtLabels], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_nativePipelineFull
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Module_x46_nativePipelineFull], rax
   call vuna_Vunac_x46_Driver_x46_Target_x46_stripLocProgram
   mov [rip + rt_caf_Vunac_x46_Driver_x46_Target_x46_stripLocProgram], rax
   call vuna_Vunac_x46_Driver_x46_CompilerCli_x46_checkFixPasses
@@ -20842,6 +20832,20 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Runtime_x46_dSelftestCompFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_fullRange
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Range_x46_fullRange], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineSize
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineSize], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineBudget
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineBudget], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarInlineSize
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarInlineSize], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineSize
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineSize], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineBudget
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineBudget], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_simplifyDefs
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Inline_x46_simplifyDefs], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_strArgAtFn

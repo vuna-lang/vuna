@@ -10,6 +10,8 @@ and t_LoopRot = { f_LoopRot_lrCond : Vuna_dIr_dModel.t_Ir; f_LoopRot_lrBody : Vu
 and t_InitNeeds = { f_InitNeeds_inHeap : bool; f_InitNeeds_inStack : bool; f_InitNeeds_inCpus : bool; f_InitNeeds_inThreads : bool; f_InitNeeds_inScratch : bool; f_InitNeeds_inClock : bool }
 and t_NListDesc = { f_NListDesc_nlNilTag : int; f_NListDesc_nlConsTag : int; f_NListDesc_nlConsFields : int; f_NListDesc_nlMaxArity : int }
 and t_NativeBuildResult = C_NativeBuildResult_NativeBuildOutcome of (Vuna_dTarget_dNative_dModel.t_NativeOutcome) | C_NativeBuildResult_NativeBuildDump of (Vuna_dIr_dModel.t_IrDef Core.t_List)
+and t_NativePass = C_NativePass_NpIrSimplify | C_NativePass_NpSpecialize | C_NativePass_NpLsr | C_NativePass_NpInline | C_NativePass_NpInlineAgain | C_NativePass_NpLetFloat | C_NativePass_NpCse | C_NativePass_NpInlineTail | C_NativePass_NpSimplify | C_NativePass_NpIrSimplifyAgain | C_NativePass_NpMergeTailIf | C_NativePass_NpAlias | C_NativePass_NpFoldNatSums | C_NativePass_NpFoldAffine | C_NativePass_NpPrune | C_NativePass_NpAliasAgain | C_NativePass_NpFloatLets
+and t_NativeState = { f_NativeState_nsDefs : Vuna_dIr_dModel.t_IrDef Core.t_List; f_NativeState_nsRecNames : string Core.t_List; f_NativeState_nsChanged : bool; f_NativeState_nsAccNames : string Core.t_List; f_NativeState_nsPruned : Vuna_dIr_dModel.t_IrDef Core.t_List; f_NativeState_nsAliased : Vuna_dIr_dModel.t_IrDef Core.t_List }
 
 # 82 "app/Vuna/Target/Native/Module.vuna"
 let v_calleeArity = (fun (mc0 : t_KnownCallee) -> (match mc0 with
@@ -3980,7 +3982,7 @@ let v_withStageChecks = (fun (fullChecks : bool) (stages : (Vuna_dIr_dPassTable.
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4710 "app/Vuna/Target/Native/Module.vuna"
+# 4717 "app/Vuna/Target/Native/Module.vuna"
 let rec v_stageDefs = (fun (mc0 : string) (mc1 : (Vuna_dIr_dPassTable.t_PassSpec, Vuna_dIr_dModel.t_IrDef Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__1650, dtb__1651) -> (match dtb__1650 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__1652; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1653 } -> (if ((dtb__1652).Vuna_dIr_dPassTable.f_PassSpec_psName = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__1653)) else ((v_stageDefs mc0) dtb__1651))
@@ -3990,7 +3992,7 @@ let rec v_stageDefs = (fun (mc0 : string) (mc1 : (Vuna_dIr_dPassTable.t_PassSpec
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4723 "app/Vuna/Target/Native/Module.vuna"
+# 4730 "app/Vuna/Target/Native/Module.vuna"
 let v_isEffectOpSym = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__1654) -> (match dtb__1654 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectSelf -> true
@@ -4001,14 +4003,14 @@ let v_isEffectOpSym = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | _ -> false
 ))
 
-# 4730 "app/Vuna/Target/Native/Module.vuna"
+# 4737 "app/Vuna/Target/Native/Module.vuna"
 let v_isEffectOpApp = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrRtApp (dtb__1655, dtb__1656) -> (v_isEffectOpSym dtb__1655)
   | Vuna_dIr_dModel.C_Ir_IrRt (dtb__1657) -> (v_isEffectOpSym dtb__1657)
   | _ -> false
 ))
 
-# 4736 "app/Vuna/Target/Native/Module.vuna"
+# 4743 "app/Vuna/Target/Native/Module.vuna"
 let rec v_hasEffectOpThunk = (fun (fuel : int) (ir : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then false else (match ir with
   | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__1658, dtb__1659, dtb__1660, dtb__1661, dtb__1662) -> (if (v_isEffectOpApp dtb__1662) then true else ((v_hasEffectOpThunk (fuel - 1)) dtb__1662))
   | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__1663, dtb__1664, dtb__1665, dtb__1666) -> ((v_anyEffectOpThunk (fuel - 1)) dtb__1666)
@@ -4033,85 +4035,148 @@ let rec v_hasEffectOpThunk = (fun (fuel : int) (ir : Vuna_dIr_dModel.t_Ir) -> (i
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__1709) -> false
   | _ -> failwith "DT: impossible branch"
 )))
-# 4765 "app/Vuna/Target/Native/Module.vuna"
+# 4772 "app/Vuna/Target/Native/Module.vuna"
 and v_anyEffectOpThunk = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then false else (match xs with
   | Core.C_List_Nil -> false
   | Core.C_List__x58__x58_ (dtb__1710, dtb__1711) -> (if ((v_hasEffectOpThunk (fuel - 1)) dtb__1710) then true else ((v_anyEffectOpThunk (fuel - 1)) dtb__1711))
   | _ -> failwith "DT: impossible branch"
 )))
-# 4775 "app/Vuna/Target/Native/Module.vuna"
+# 4782 "app/Vuna/Target/Native/Module.vuna"
 and v_anyEffectOpField = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then false else (match fs with
   | Core.C_List_Nil -> false
   | Core.C_List__x58__x58_ (dtb__1712, dtb__1713) -> (if ((v_hasEffectOpThunk (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__1712)) then true else ((v_anyEffectOpField (fuel - 1)) dtb__1713))
   | _ -> failwith "DT: impossible branch"
 )))
-# 4785 "app/Vuna/Target/Native/Module.vuna"
+# 4792 "app/Vuna/Target/Native/Module.vuna"
 and v_anyEffectOpAlt = (fun (fuel : int) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then false else (match alts with
   | Core.C_List_Nil -> false
   | Core.C_List__x58__x58_ (dtb__1714, dtb__1715) -> (if ((v_hasEffectOpThunk (fuel - 1)) (dtb__1714).Vuna_dIr_dModel.f_IrAlt_irAltBody) then true else ((v_anyEffectOpAlt (fuel - 1)) dtb__1715))
   | _ -> failwith "DT: impossible branch"
 )))
-# 4795 "app/Vuna/Target/Native/Module.vuna"
+# 4802 "app/Vuna/Target/Native/Module.vuna"
 and v_anyEffectOpAltM = (fun (fuel : int) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then false else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | B_dData_dMaybe.C_Maybe_Just (dtb__1716) -> ((v_hasEffectOpThunk (fuel - 1)) (dtb__1716).Vuna_dIr_dModel.f_IrAlt_irAltBody)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 4805 "app/Vuna/Target/Native/Module.vuna"
+# 4812 "app/Vuna/Target/Native/Module.vuna"
 let v_defHasEffectOp = (fun (mc0 : Vuna_dIr_dModel.t_IrDef) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__1717, dtb__1718, dtb__1719, dtb__1720, dtb__1721, dtb__1722, dtb__1723, dtb__1724) -> ((v_hasEffectOpThunk (64 + (8 * (Vuna_dIr_dModel.v_irSize dtb__1721)))) dtb__1721)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4809 "app/Vuna/Target/Native/Module.vuna"
+# 4816 "app/Vuna/Target/Native/Module.vuna"
 let rec v_anyDefHasEffectOp = (fun (mc0 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__1725, dtb__1726) -> (if (v_defHasEffectOp dtb__1725) then true else (v_anyDefHasEffectOp dtb__1726))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 4813 "app/Vuna/Target/Native/Module.vuna"
-let v_buildWithDump = (fun (fullChecks : bool) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) (dump : string B_dData_dMaybe.t_Maybe) -> (let program0 = (Vuna_dIr_dSynthetic.v_stripRtLocsProgram program) in (let unit0 = (Vuna_dIr_dModel.v_irProgUnitOf program0) in (let defs0 = ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (unit0).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) in (match (unit0).Vuna_dIr_dModel.f_IrUnit_irUnitEntry with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: no main definition"))))))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1727) -> (let mainName = (Vuna_dIr_dModel.v_irEntryMainOf dtb__1727) in (let runMainM = (if (Vuna_dIr_dModel.v_irEntryIsActionOf dtb__1727) then (Vuna_dIr_dModel.v_irEntryRunMainOf dtb__1727) else B_dData_dMaybe.C_Maybe_Nothing) in (match ((v_findDef mainName) defs0) with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: main definition not found"))))))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1728) -> (if ((Vuna_dIr_dModel.v_irDefArity dtb__1728) <> 0) then (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: main must be a zero-argument value")))))) else (let kindM = (if printResult then (v_entryShowKind (Vuna_dIr_dModel.v_irEntryShowOf dtb__1727)) else (B_dData_dMaybe.C_Maybe_Just ("none"))) in (match kindM with
-  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: custom Show entry is not supported yet"))))))
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1729) -> (let baseSeeds = (match runMainM with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1742) -> ((B_dData_dList.v_append (Core.C_List__x58__x58_ (mainName, (Core.C_List__x58__x58_ (dtb__1742, Core.C_List_Nil))))) (Vuna_dIr_dModel.v_irEntryHandlersOf dtb__1727))
-  | B_dData_dMaybe.C_Maybe_Nothing -> ((B_dData_dList.v_append (Core.C_List__x58__x58_ (mainName, Core.C_List_Nil))) (Vuna_dIr_dModel.v_irEntryHandlersOf dtb__1727))
+# 4850 "app/Vuna/Target/Native/Module.vuna"
+let v_nativePassSpec = (fun (mc0 : t_NativePass) -> (match mc0 with
+  | C_NativePass_NpFloatLets -> Vuna_dIr_dPassTable.v_nativeFloatLets
+  | C_NativePass_NpAliasAgain -> Vuna_dIr_dPassTable.v_nativeAliasAgain
+  | C_NativePass_NpPrune -> Vuna_dIr_dPassTable.v_nativePrune
+  | C_NativePass_NpFoldAffine -> Vuna_dIr_dPassTable.v_nativeFoldAffine
+  | C_NativePass_NpFoldNatSums -> Vuna_dIr_dPassTable.v_nativeFoldNatSums
+  | C_NativePass_NpAlias -> Vuna_dIr_dPassTable.v_nativeAlias
+  | C_NativePass_NpMergeTailIf -> Vuna_dIr_dPassTable.v_nativeMergeTailIf
+  | C_NativePass_NpIrSimplifyAgain -> Vuna_dIr_dPassTable.v_nativeIrSimplifyAgain
+  | C_NativePass_NpSimplify -> Vuna_dIr_dPassTable.v_nativeSimplify
+  | C_NativePass_NpInlineTail -> Vuna_dIr_dPassTable.v_nativeInlineTail
+  | C_NativePass_NpCse -> Vuna_dIr_dPassTable.v_nativeCse
+  | C_NativePass_NpLetFloat -> Vuna_dIr_dPassTable.v_nativeLetFloat
+  | C_NativePass_NpInlineAgain -> Vuna_dIr_dPassTable.v_nativeInlineAgain
+  | C_NativePass_NpInline -> Vuna_dIr_dPassTable.v_nativeInline
+  | C_NativePass_NpLsr -> Vuna_dIr_dPassTable.v_nativeLsr
+  | C_NativePass_NpSpecialize -> Vuna_dIr_dPassTable.v_nativeSpecialize
+  | C_NativePass_NpIrSimplify -> Vuna_dIr_dPassTable.v_nativeIrSimplify
   | _ -> failwith "DT: impossible branch"
-) in (let seeds0 = (if (dtb__1729 = "float") then (Core.C_List__x58__x58_ (v_floatRenderName, baseSeeds)) else baseSeeds) in (let reachPre = ((Vuna_dIr_dAnalysis.v_reachableDefs seeds0) defs0) in (let directOn = (Core.v_not (v_anyDefHasEffectOp reachPre)) in (let probeLowered = (if directOn then B_dData_dMaybe.C_Maybe_Nothing else ((Vuna_dTarget_dNative_dDirectEffect.v_lowerFromSeeds seeds0) reachPre)) in (let fuseEffects = (B_dData_dMaybe.v_isJust probeLowered) in (let fuseDirect = (if directOn then true else fuseEffects) in (let unit = (if fuseDirect then ((Vuna_dIr_dDirect.v_directUnit (fun (_u : string) -> B_dData_dMaybe.C_Maybe_Nothing)) unit0) else unit0) in (let defs = ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (unit).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) in (let reachFused = (if fuseDirect then ((((Vuna_dIr_dAnalysis.v_reachableDefsByRefs (fun (_u : string) -> false)) 0) seeds0) defs) else reachPre) in (let reLowered = (if fuseEffects then ((Vuna_dTarget_dNative_dDirectEffect.v_lowerFromSeeds seeds0) reachFused) else B_dData_dMaybe.C_Maybe_Nothing) in (let directLowered = (match reLowered with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1741) -> (B_dData_dMaybe.C_Maybe_Just (dtb__1741))
+))
+
+# 4877 "app/Vuna/Target/Native/Module.vuna"
+let v_nativePipelineFull = (Core.C_List__x58__x58_ (C_NativePass_NpIrSimplify, (Core.C_List__x58__x58_ (C_NativePass_NpSpecialize, (Core.C_List__x58__x58_ (C_NativePass_NpLsr, (Core.C_List__x58__x58_ (C_NativePass_NpInline, (Core.C_List__x58__x58_ (C_NativePass_NpInlineAgain, (Core.C_List__x58__x58_ (C_NativePass_NpLetFloat, (Core.C_List__x58__x58_ (C_NativePass_NpCse, (Core.C_List__x58__x58_ (C_NativePass_NpInlineTail, (Core.C_List__x58__x58_ (C_NativePass_NpSimplify, (Core.C_List__x58__x58_ (C_NativePass_NpIrSimplifyAgain, (Core.C_List__x58__x58_ (C_NativePass_NpMergeTailIf, (Core.C_List__x58__x58_ (C_NativePass_NpAlias, (Core.C_List__x58__x58_ (C_NativePass_NpFoldNatSums, (Core.C_List__x58__x58_ (C_NativePass_NpFoldAffine, (Core.C_List__x58__x58_ (C_NativePass_NpPrune, (Core.C_List__x58__x58_ (C_NativePass_NpAliasAgain, (Core.C_List__x58__x58_ (C_NativePass_NpFloatLets, Core.C_List_Nil))))))))))))))))))))))))))))))))))
+
+# 4871 "app/Vuna/Target/Native/Module.vuna"
+let v_nativePipeline = (fun (mc0 : Vuna_dIr_dPassTable.t_OptLevel) -> (match mc0 with
+  | Vuna_dIr_dPassTable.C_OptLevel_Opt3 -> v_nativePipelineFull
+  | Vuna_dIr_dPassTable.C_OptLevel_Opt2 -> v_nativePipelineFull
+  | Vuna_dIr_dPassTable.C_OptLevel_Opt1 -> (Core.C_List__x58__x58_ (C_NativePass_NpIrSimplify, (Core.C_List__x58__x58_ (C_NativePass_NpSimplify, (Core.C_List__x58__x58_ (C_NativePass_NpFloatLets, Core.C_List_Nil))))))
+  | Vuna_dIr_dPassTable.C_OptLevel_Opt0 -> Core.C_List_Nil
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4907 "app/Vuna/Target/Native/Module.vuna"
+let v_runNativePass = (fun (mc0 : (string, (int, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : Vuna_dIr_dModel.t_IrUnit) (mc2 : string Core.t_List) (mc3 : t_NativePass) (mc4 : t_NativeState) -> (match mc3 with
+  | C_NativePass_NpFloatLets -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeFloatLets) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_inlineFloatLetsDefs (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpAliasAgain -> (let ds = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeAliasAgain) (fun (_u : int) -> (v_resolveAliasDefs (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = ds; f_NativeState_nsAliased = ds })
+  | C_NativePass_NpPrune -> (let ds = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativePrune) (fun (_u : int) -> (if (if (mc4).f_NativeState_nsChanged then true else ((B_dData_dList.v_length (mc4).f_NativeState_nsAccNames) > 0)) then ((((Vuna_dIr_dAnalysis.v_reachableDefsByRefs (fun (_u : string) -> false)) 0) ((B_dData_dList.v_append (mc4).f_NativeState_nsAccNames) mc2)) (mc4).f_NativeState_nsDefs) else (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = ds; f_NativeState_nsPruned = ds })
+  | C_NativePass_NpFoldAffine -> (let r = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeFoldAffine) (fun (_u : int) -> (Vuna_dTarget_dNative_dAffine.v_foldAffineDefs (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = (B_dData_dTuple_dOps.v_firstOf r); f_NativeState_nsAccNames = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf r)) (mc4).f_NativeState_nsAccNames) })
+  | C_NativePass_NpFoldNatSums -> (let r = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeFoldNatSums) (fun (_u : int) -> (Vuna_dTarget_dNative_dAffine.v_foldNatSums (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = (B_dData_dTuple_dOps.v_firstOf r); f_NativeState_nsAccNames = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf r)) (mc4).f_NativeState_nsAccNames) })
+  | C_NativePass_NpAlias -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeAlias) (fun (_u : int) -> (v_resolveAliasDefs (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpMergeTailIf -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeMergeTailIf) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_mergeTailIfs (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpIrSimplifyAgain -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeIrSimplifyAgain) (fun (_u : int) -> ((Vuna_dIr_dSimplify.v_simplifyDefs mc0) (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpSimplify -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeSimplify) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_simplifyDefs (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpInlineTail -> (let r = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInlineTail) (fun (_u : int) -> ((Vuna_dTarget_dNative_dInline.v_inlineTailDefs (mc4).f_NativeState_nsRecNames) (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = (B_dData_dTuple_dOps.v_firstOf r); f_NativeState_nsChanged = (if (mc4).f_NativeState_nsChanged then true else (B_dData_dTuple_dOps.v_secondOf r)) })
+  | C_NativePass_NpCse -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeCse) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_cseDefs (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpLetFloat -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeLetFloat) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_floatDefs (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpInlineAgain -> (let r = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInlineAgain) (fun (_u : int) -> ((Vuna_dTarget_dNative_dInline.v_inlineDefs (mc4).f_NativeState_nsRecNames) (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = (B_dData_dTuple_dOps.v_firstOf r); f_NativeState_nsChanged = (B_dData_dTuple_dOps.v_secondOf r) })
+  | C_NativePass_NpInline -> (let r = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInline) (fun (_u : int) -> ((Vuna_dTarget_dNative_dInline.v_inlineDefs (mc4).f_NativeState_nsRecNames) (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = (B_dData_dTuple_dOps.v_firstOf r) })
+  | C_NativePass_NpLsr -> (let ds = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeLsr) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_lsrDefs (mc4).f_NativeState_nsDefs))) in { mc4 with f_NativeState_nsDefs = ds; f_NativeState_nsRecNames = ((Vuna_dTarget_dNative_dSpecialize.v_recursiveNamesWithClones (v_recursiveDefNames mc1)) ds) })
+  | C_NativePass_NpSpecialize -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeSpecialize) (fun (_u : int) -> (Vuna_dTarget_dNative_dSpecialize.v_specializeDefs (mc4).f_NativeState_nsDefs))) }
+  | C_NativePass_NpIrSimplify -> { mc4 with f_NativeState_nsDefs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeIrSimplify) (fun (_u : int) -> ((Vuna_dIr_dSimplify.v_simplifyDefs mc0) (mc4).f_NativeState_nsDefs))) }
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4971 "app/Vuna/Target/Native/Module.vuna"
+let rec v_runNativePipeline = (fun (mc0 : (string, (int, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : Vuna_dIr_dModel.t_IrUnit) (mc2 : string Core.t_List) (mc3 : t_NativePass Core.t_List) (mc4 : t_NativeState) -> (match mc3 with
+  | Core.C_List__x58__x58_ (dtb__1727, dtb__1728) -> (let st1 = (((((v_runNativePass mc0) mc1) mc2) dtb__1727) mc4) in (let tailP = (((((v_runNativePipeline mc0) mc1) mc2) dtb__1728) st1) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf tailP); B_dData_dTuple.f_Tuple2_t2_u1 = (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (v_nativePassSpec dtb__1727); B_dData_dTuple.f_Tuple2_t2_u1 = (st1).f_NativeState_nsDefs }, (B_dData_dTuple_dOps.v_secondOf tailP))) }))
+  | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc4; B_dData_dTuple.f_Tuple2_t2_u1 = Core.C_List_Nil }
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4979 "app/Vuna/Target/Native/Module.vuna"
+let v_buildWithDump = (fun (level : Vuna_dIr_dPassTable.t_OptLevel) (fullChecks : bool) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) (dump : string B_dData_dMaybe.t_Maybe) -> (let program0 = (Vuna_dIr_dSynthetic.v_stripRtLocsProgram program) in (let unit0 = (Vuna_dIr_dModel.v_irProgUnitOf program0) in (let defs0 = ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (unit0).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) in (match (unit0).Vuna_dIr_dModel.f_IrUnit_irUnitEntry with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: no main definition"))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1729) -> (let mainName = (Vuna_dIr_dModel.v_irEntryMainOf dtb__1729) in (let runMainM = (if (Vuna_dIr_dModel.v_irEntryIsActionOf dtb__1729) then (Vuna_dIr_dModel.v_irEntryRunMainOf dtb__1729) else B_dData_dMaybe.C_Maybe_Nothing) in (match ((v_findDef mainName) defs0) with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: main definition not found"))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1730) -> (if ((Vuna_dIr_dModel.v_irDefArity dtb__1730) <> 0) then (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: main must be a zero-argument value")))))) else (let kindM = (if printResult then (v_entryShowKind (Vuna_dIr_dModel.v_irEntryShowOf dtb__1729)) else (B_dData_dMaybe.C_Maybe_Just ("none"))) in (match kindM with
+  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: custom Show entry is not supported yet"))))))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1731) -> (let baseSeeds = (match runMainM with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1744) -> ((B_dData_dList.v_append (Core.C_List__x58__x58_ (mainName, (Core.C_List__x58__x58_ (dtb__1744, Core.C_List_Nil))))) (Vuna_dIr_dModel.v_irEntryHandlersOf dtb__1729))
+  | B_dData_dMaybe.C_Maybe_Nothing -> ((B_dData_dList.v_append (Core.C_List__x58__x58_ (mainName, Core.C_List_Nil))) (Vuna_dIr_dModel.v_irEntryHandlersOf dtb__1729))
+  | _ -> failwith "DT: impossible branch"
+) in (let seeds0 = (if (dtb__1731 = "float") then (Core.C_List__x58__x58_ (v_floatRenderName, baseSeeds)) else baseSeeds) in (let reachPre = ((Vuna_dIr_dAnalysis.v_reachableDefs seeds0) defs0) in (let directOn = (Core.v_not (v_anyDefHasEffectOp reachPre)) in (let probeLowered = (if directOn then B_dData_dMaybe.C_Maybe_Nothing else ((Vuna_dTarget_dNative_dDirectEffect.v_lowerFromSeeds seeds0) reachPre)) in (let fuseEffects = (B_dData_dMaybe.v_isJust probeLowered) in (let fuseDirect = (if directOn then true else fuseEffects) in (let unit = (if fuseDirect then ((Vuna_dIr_dDirect.v_directUnit (fun (_u : string) -> B_dData_dMaybe.C_Maybe_Nothing)) unit0) else unit0) in (let defs = ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (unit).Vuna_dIr_dModel.f_IrUnit_irUnitGroups) in (let reachFused = (if fuseDirect then ((((Vuna_dIr_dAnalysis.v_reachableDefsByRefs (fun (_u : string) -> false)) 0) seeds0) defs) else reachPre) in (let reLowered = (if fuseEffects then ((Vuna_dTarget_dNative_dDirectEffect.v_lowerFromSeeds seeds0) reachFused) else B_dData_dMaybe.C_Maybe_Nothing) in (let directLowered = (match reLowered with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1743) -> (B_dData_dMaybe.C_Maybe_Just (dtb__1743))
   | B_dData_dMaybe.C_Maybe_Nothing -> probeLowered
   | _ -> failwith "DT: impossible branch"
 ) in (let directEffectOn = (B_dData_dMaybe.v_isJust directLowered) in (let machineOn = (if (if (Core.v_not directOn) then (Core.v_not directEffectOn) else false) then (Vuna_dIr_dCps.v_usesMachineLoop reachPre) else false) in (let seeds = (if machineOn then ((B_dData_dList.v_append Vuna_dIr_dCps.v_machineSeedRoots) seeds0) else seeds0) in (let ordered = (match directLowered with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1740) -> dtb__1740
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1742) -> dtb__1742
   | B_dData_dMaybe.C_Maybe_Nothing -> (if machineOn then ((Vuna_dIr_dAnalysis.v_reachableDefs seeds) defs) else (if directOn then reachFused else reachPre))
   | _ -> failwith "DT: impossible branch"
 ) in (let cpsIn = (if directOn then (Vuna_dIr_dTailMark.v_annotateDefs ((B_dData_dList.v_map Vuna_dIr_dSynthetic.v_effCaseToLetDef) ordered)) else (match directLowered with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1739) -> (Vuna_dIr_dTailMark.v_annotateDefs ((B_dData_dList.v_map Vuna_dIr_dSynthetic.v_effCaseToLetDef) ordered))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1741) -> (Vuna_dIr_dTailMark.v_annotateDefs ((B_dData_dList.v_map Vuna_dIr_dSynthetic.v_effCaseToLetDef) ordered))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeCps) (fun (_u : int) -> (Vuna_dIr_dCps.v_cpsDefsMachine ordered)))
   | _ -> failwith "DT: impossible branch"
 )) in (match cpsIn with
-  | B_dData_dResult.C_Result_Err (dtb__1730) -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported (dtb__1730))))))
-  | B_dData_dResult.C_Result_Ok (dtb__1731) -> (let cpsSimple = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeIrSimplify) (fun (_u : int) -> ((Vuna_dIr_dSimplify.v_simplifyDefs ((Vuna_dIr_dModel.v_irProgSharedOf program)).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) dtb__1731))) in (let cpsSpecialized = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeSpecialize) (fun (_u : int) -> (Vuna_dTarget_dNative_dSpecialize.v_specializeDefs cpsSimple))) in (let cpsLsr = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeLsr) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_lsrDefs cpsSpecialized))) in (let recNames = ((Vuna_dTarget_dNative_dSpecialize.v_recursiveNamesWithClones (v_recursiveDefNames unit)) cpsLsr) in (let inlinedOnce = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInline) (fun (_u : int) -> ((Vuna_dTarget_dNative_dInline.v_inlineDefs recNames) cpsLsr))) in (let inlined = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInlineAgain) (fun (_u : int) -> ((Vuna_dTarget_dNative_dInline.v_inlineDefs recNames) (B_dData_dTuple_dOps.v_firstOf inlinedOnce)))) in (let cpsFloated = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeLetFloat) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_floatDefs (B_dData_dTuple_dOps.v_firstOf inlined)))) in (let cpsCse = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeCse) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_cseDefs cpsFloated))) in (let tailInlined = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInlineTail) (fun (_u : int) -> ((Vuna_dTarget_dNative_dInline.v_inlineTailDefs recNames) cpsCse))) in (let cps1 = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeSimplify) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_simplifyDefs (B_dData_dTuple_dOps.v_firstOf tailInlined)))) in (let cpsSimple2 = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeIrSimplifyAgain) (fun (_u : int) -> ((Vuna_dIr_dSimplify.v_simplifyDefs ((Vuna_dIr_dModel.v_irProgSharedOf program)).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields) cps1))) in (let cpsMerged = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeMergeTailIf) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_mergeTailIfs cpsSimple2))) in (let cpsAlias0 = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeAlias) (fun (_u : int) -> (v_resolveAliasDefs cpsMerged))) in (let sumP = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeFoldNatSums) (fun (_u : int) -> (Vuna_dTarget_dNative_dAffine.v_foldNatSums cpsAlias0))) in (let accP = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeFoldAffine) (fun (_u : int) -> (Vuna_dTarget_dNative_dAffine.v_foldAffineDefs (B_dData_dTuple_dOps.v_firstOf sumP)))) in (let cpsAcc = (B_dData_dTuple_dOps.v_firstOf accP) in (let accNames = ((B_dData_dList.v_append (B_dData_dTuple_dOps.v_secondOf accP)) (B_dData_dTuple_dOps.v_secondOf sumP)) in (let recNamesAll = ((B_dData_dList.v_append accNames) recNames) in (let changed = (if (if (B_dData_dTuple_dOps.v_secondOf inlined) then true else (B_dData_dTuple_dOps.v_secondOf tailInlined)) then true else ((B_dData_dList.v_length accNames) > 0)) in (let cpsOrdered = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativePrune) (fun (_u : int) -> (if changed then ((((Vuna_dIr_dAnalysis.v_reachableDefsByRefs (fun (_u : string) -> false)) 0) ((B_dData_dList.v_append accNames) seeds)) cpsAcc) else cpsAcc))) in (let cpsAliased = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeAliasAgain) (fun (_u : int) -> (v_resolveAliasDefs cpsOrdered))) in (let cpsFloatLets = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeFloatLets) (fun (_u : int) -> (Vuna_dTarget_dNative_dInline.v_inlineFloatLetsDefs cpsAliased))) in (let pools = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeReach) (fun (_u : int) -> (v_modulePools cpsOrdered))) in (let fpools = (v_moduleFloatPools cpsOrdered) in (let allocs = (v_allocatingDefNames cpsAliased) in (let threaded = (v_defsUseThread cpsFloatLets) in (let pfacts = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeParams) (fun (_u : int) -> (Vuna_dTarget_dNative_dParams.v_paramFactsOf cpsFloatLets))) in (let stages = (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeCps; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1731 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeIrSimplify; B_dData_dTuple.f_Tuple2_t2_u1 = cpsSimple }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeSpecialize; B_dData_dTuple.f_Tuple2_t2_u1 = cpsSpecialized }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeLsr; B_dData_dTuple.f_Tuple2_t2_u1 = cpsLsr }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeInline; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf inlinedOnce) }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeInlineAgain; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf inlined) }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeLetFloat; B_dData_dTuple.f_Tuple2_t2_u1 = cpsFloated }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeCse; B_dData_dTuple.f_Tuple2_t2_u1 = cpsCse }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeInlineTail; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf tailInlined) }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeSimplify; B_dData_dTuple.f_Tuple2_t2_u1 = cps1 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeIrSimplifyAgain; B_dData_dTuple.f_Tuple2_t2_u1 = cpsSimple2 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeMergeTailIf; B_dData_dTuple.f_Tuple2_t2_u1 = cpsMerged }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeAlias; B_dData_dTuple.f_Tuple2_t2_u1 = cpsAlias0 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeFoldNatSums; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf sumP) }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeFoldAffine; B_dData_dTuple.f_Tuple2_t2_u1 = cpsAcc }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativePrune; B_dData_dTuple.f_Tuple2_t2_u1 = cpsOrdered }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeAliasAgain; B_dData_dTuple.f_Tuple2_t2_u1 = cpsAliased }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeFloatLets; B_dData_dTuple.f_Tuple2_t2_u1 = cpsFloatLets }, Core.C_List_Nil)))))))))))))))))))))))))))))))))))) in ((((v_withStageChecks fullChecks) stages) ordered) (fun (_u : int) -> (match dump with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1732) -> (match ((v_stageDefs dtb__1732) stages) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1733) -> (C_NativeBuildResult_NativeBuildDump (dtb__1733))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported (("unknown pass: " ^ dtb__1732)))))))
+  | B_dData_dResult.C_Result_Err (dtb__1732) -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported (dtb__1732))))))
+  | B_dData_dResult.C_Result_Ok (dtb__1733) -> (let shared = ((Vuna_dIr_dModel.v_irProgSharedOf program)).Vuna_dIr_dModel.f_IrShared_irSharedRecordFields in (let st0 = { f_NativeState_nsDefs = dtb__1733; f_NativeState_nsRecNames = (v_recursiveDefNames unit); f_NativeState_nsChanged = false; f_NativeState_nsAccNames = Core.C_List_Nil; f_NativeState_nsPruned = dtb__1733; f_NativeState_nsAliased = dtb__1733 } in (let pipeline = (((((v_runNativePipeline shared) unit) seeds) (v_nativePipeline level)) st0) in (let endSt = (B_dData_dTuple_dOps.v_firstOf pipeline) in (let cpsFloatLets = (endSt).f_NativeState_nsDefs in (let cpsOrdered = (endSt).f_NativeState_nsPruned in (let cpsAliased = (endSt).f_NativeState_nsAliased in (let recNamesAll = ((B_dData_dList.v_append (endSt).f_NativeState_nsAccNames) (endSt).f_NativeState_nsRecNames) in (let stages = (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dPassTable.v_nativeCps; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1733 }, (B_dData_dTuple_dOps.v_secondOf pipeline))) in (let pools = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeReach) (fun (_u : int) -> (v_modulePools cpsOrdered))) in (let fpools = (v_moduleFloatPools cpsOrdered) in (let allocs = (v_allocatingDefNames cpsAliased) in (let threaded = (v_defsUseThread cpsFloatLets) in (let pfacts = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeParams) (fun (_u : int) -> (Vuna_dTarget_dNative_dParams.v_paramFactsOf cpsFloatLets))) in ((((v_withStageChecks fullChecks) stages) ordered) (fun (_u : int) -> (match dump with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1734) -> (match ((v_stageDefs dtb__1734) stages) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1735) -> (C_NativeBuildResult_NativeBuildDump (dtb__1735))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported (("unknown pass: " ^ dtb__1734)))))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> (C_NativeBuildResult_NativeBuildOutcome ((match ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeEmit) (fun (_u : int) -> ((((((((((((v_genDefs cpsFloatLets) pools) fpools) recNamesAll) allocs) (unit).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls) Core.C_List_Nil) threaded) pfacts) cpsFloatLets) Core.C_List_Nil) Core.C_List_Nil))) with
-  | C_NRes_NFail (dtb__1734) -> (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected (((Vuna_dTarget_dNative_dAudit.v_nativeAuditEnrich dtb__1734) cpsOrdered)))
-  | C_NRes_NOk (dtb__1735) -> (match dtb__1735 with
-  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1736; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1737; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1738 } -> (let statics = (v_dedupeClosures dtb__1738) in (let bridgeFuncs = ((v_nativeBridgeFuncs ((Vuna_dIr_dModel.v_irProgSharedOf program)).Vuna_dIr_dModel.f_IrShared_irSharedListFam) (unit).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls) in (let baseFuncs = (v_dedupeFuncs ((B_dData_dList.v_append bridgeFuncs) ((B_dData_dList.v_append Vuna_dTarget_dNative_dRuntime.v_nativeRtFuncs) dtb__1736))) in (let printerSeeds = (if (dtb__1729 = "bool") then (Core.C_List__x58__x58_ ("rt_print_bool", Core.C_List_Nil)) else (if (dtb__1729 = "str") then (Core.C_List__x58__x58_ ("rt_show_str", (Core.C_List__x58__x58_ ("rt_print_str", Core.C_List_Nil)))) else (if (dtb__1729 = "float") then (Core.C_List__x58__x58_ ("rt_print_str", Core.C_List_Nil)) else (Core.C_List__x58__x58_ ("rt_print_int", Core.C_List_Nil))))) in (let renderSeeds = ((B_dData_dList.v_append ((B_dData_dList.v_map v_nativeFuncLabelOf) dtb__1736)) printerSeeds) in (let needs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInit) (fun (_u : int) -> ((v_initNeeds baseFuncs) ((v_reachFuncLabels baseFuncs) renderSeeds)))) in (let start = (((((((v_startFunc printResult) dtb__1729) mainName) runMainM) (Vuna_dIr_dModel.v_irEntryHandlersOf dtb__1727)) ((v_cafOrderOf mainName) cpsOrdered)) needs) in (let liveFinal = ((v_reachFuncLabels baseFuncs) ((B_dData_dList.v_append renderSeeds) (v_funcLabelRefs start))) in (let keptFuncs = ((B_dData_dList.v_filter (fun (f : Vuna_dTarget_dNative_dModel.t_NativeFunc) -> ((B_dData_dList.v_memName (v_nativeFuncLabelOf f)) liveFinal))) baseFuncs) in (let moduleLits = ((B_dData_dList.v_map (fun (p : (string, (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = ((B_dData_dString.v_split ".") (B_dData_dTuple_dOps.v_firstOf p)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_poolItems (B_dData_dTuple_dOps.v_secondOf p)) })) pools) in (let moduleFloats = ((B_dData_dList.v_map (fun (p : (string, (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = ((B_dData_dString.v_split ".") (B_dData_dTuple_dOps.v_firstOf p)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_floatPoolItems (B_dData_dTuple_dOps.v_secondOf p)) })) fpools) in (let drift = (((Core.v__x47__x61_ B_dClass_dEq.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Bool) (v_funcsScratchAccess keptFuncs)) (needs).f_InitNeeds_inScratch) in (let usesObs = ((B_dData_dList.v_anyMem ((B_dData_dList.v_map v_nativeFuncLabelOf) keptFuncs)) (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_level"), Core.C_List_Nil))) in (let obsBssAll = (if usesObs then Vuna_dTarget_dNative_dObsRuntime.v_obsBss else Core.C_List_Nil) in (let obsRodataAll = (if usesObs then Vuna_dTarget_dNative_dObsRuntime.v_obsRodata else Core.C_List_Nil) in (if drift then (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: internal: scratch gating drifted")))) else (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeOk ({ Vuna_dTarget_dNative_dModel.f_NativeProgram_npRodata = ((B_dData_dList.v_append Vuna_dTarget_dNative_dRuntime.v_nativeRodata) obsRodataAll); Vuna_dTarget_dNative_dModel.f_NativeProgram_npBss = ((B_dData_dList.v_append Vuna_dTarget_dNative_dRuntime.v_nativeBss) ((B_dData_dList.v_append obsBssAll) (v_cafBssOf cpsOrdered))); Vuna_dTarget_dNative_dModel.f_NativeProgram_npClosures = statics; Vuna_dTarget_dNative_dModel.f_NativeProgram_npFuncs = ((B_dData_dList.v_append keptFuncs) (Core.C_List__x58__x58_ (start, Core.C_List_Nil))); Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleLits = moduleLits; Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleFloats = moduleFloats }))))))))))))))))))
+  | C_NRes_NFail (dtb__1736) -> (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected (((Vuna_dTarget_dNative_dAudit.v_nativeAuditEnrich dtb__1736) cpsOrdered)))
+  | C_NRes_NOk (dtb__1737) -> (match dtb__1737 with
+  | { B_dData_dTuple.f_Tuple3_t3_u0 = dtb__1738; B_dData_dTuple.f_Tuple3_t3_u1 = dtb__1739; B_dData_dTuple.f_Tuple3_t3_u2 = dtb__1740 } -> (let statics = (v_dedupeClosures dtb__1740) in (let bridgeFuncs = ((v_nativeBridgeFuncs ((Vuna_dIr_dModel.v_irProgSharedOf program)).Vuna_dIr_dModel.f_IrShared_irSharedListFam) (unit).Vuna_dIr_dModel.f_IrUnit_irUnitTyDecls) in (let baseFuncs = (v_dedupeFuncs ((B_dData_dList.v_append bridgeFuncs) ((B_dData_dList.v_append Vuna_dTarget_dNative_dRuntime.v_nativeRtFuncs) dtb__1738))) in (let printerSeeds = (if (dtb__1731 = "bool") then (Core.C_List__x58__x58_ ("rt_print_bool", Core.C_List_Nil)) else (if (dtb__1731 = "str") then (Core.C_List__x58__x58_ ("rt_show_str", (Core.C_List__x58__x58_ ("rt_print_str", Core.C_List_Nil)))) else (if (dtb__1731 = "float") then (Core.C_List__x58__x58_ ("rt_print_str", Core.C_List_Nil)) else (Core.C_List__x58__x58_ ("rt_print_int", Core.C_List_Nil))))) in (let renderSeeds = ((B_dData_dList.v_append ((B_dData_dList.v_map v_nativeFuncLabelOf) dtb__1738)) printerSeeds) in (let needs = ((Vuna_dIr_dPassTable.v_passSpan Vuna_dIr_dPassTable.v_nativeInit) (fun (_u : int) -> ((v_initNeeds baseFuncs) ((v_reachFuncLabels baseFuncs) renderSeeds)))) in (let start = (((((((v_startFunc printResult) dtb__1731) mainName) runMainM) (Vuna_dIr_dModel.v_irEntryHandlersOf dtb__1729)) ((v_cafOrderOf mainName) cpsOrdered)) needs) in (let liveFinal = ((v_reachFuncLabels baseFuncs) ((B_dData_dList.v_append renderSeeds) (v_funcLabelRefs start))) in (let keptFuncs = ((B_dData_dList.v_filter (fun (f : Vuna_dTarget_dNative_dModel.t_NativeFunc) -> ((B_dData_dList.v_memName (v_nativeFuncLabelOf f)) liveFinal))) baseFuncs) in (let moduleLits = ((B_dData_dList.v_map (fun (p : (string, (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = ((B_dData_dString.v_split ".") (B_dData_dTuple_dOps.v_firstOf p)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_poolItems (B_dData_dTuple_dOps.v_secondOf p)) })) pools) in (let moduleFloats = ((B_dData_dList.v_map (fun (p : (string, (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = ((B_dData_dString.v_split ".") (B_dData_dTuple_dOps.v_firstOf p)); B_dData_dTuple.f_Tuple2_t2_u1 = (v_floatPoolItems (B_dData_dTuple_dOps.v_secondOf p)) })) fpools) in (let drift = (((Core.v__x47__x61_ B_dClass_dEq.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_Bool) (v_funcsScratchAccess keptFuncs)) (needs).f_InitNeeds_inScratch) in (let usesObs = ((B_dData_dList.v_anyMem ((B_dData_dList.v_map v_nativeFuncLabelOf) keptFuncs)) (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_level"), Core.C_List_Nil))) in (let obsBssAll = (if usesObs then Vuna_dTarget_dNative_dObsRuntime.v_obsBss else Core.C_List_Nil) in (let obsRodataAll = (if usesObs then Vuna_dTarget_dNative_dObsRuntime.v_obsRodata else Core.C_List_Nil) in (if drift then (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: internal: scratch gating drifted")))) else (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeOk ({ Vuna_dTarget_dNative_dModel.f_NativeProgram_npRodata = ((B_dData_dList.v_append Vuna_dTarget_dNative_dRuntime.v_nativeRodata) obsRodataAll); Vuna_dTarget_dNative_dModel.f_NativeProgram_npBss = ((B_dData_dList.v_append Vuna_dTarget_dNative_dRuntime.v_nativeBss) ((B_dData_dList.v_append obsBssAll) (v_cafBssOf cpsOrdered))); Vuna_dTarget_dNative_dModel.f_NativeProgram_npClosures = statics; Vuna_dTarget_dNative_dModel.f_NativeProgram_npFuncs = ((B_dData_dList.v_append keptFuncs) (Core.C_List__x58__x58_ (start, Core.C_List_Nil))); Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleLits = moduleLits; Vuna_dTarget_dNative_dModel.f_NativeProgram_npModuleFloats = moduleFloats }))))))))))))))))))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
 )))
   | _ -> failwith "DT: impossible branch"
-)))))))))))))))))))))))))))))))
+)))))))))))))))))
   | _ -> failwith "DT: impossible branch"
 ))))))))))))))))))
   | _ -> failwith "DT: impossible branch"
@@ -4121,301 +4186,343 @@ let v_buildWithDump = (fun (fullChecks : bool) (program : Vuna_dIr_dModel.t_IrPr
   | _ -> failwith "DT: impossible branch"
 )))))
 
-# 4696 "app/Vuna/Target/Native/Module.vuna"
-let v_buildWith = (fun (fullChecks : bool) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) -> (match ((((v_buildWithDump fullChecks) program) printResult) B_dData_dMaybe.C_Maybe_Nothing) with
-  | C_NativeBuildResult_NativeBuildOutcome (dtb__1743) -> dtb__1743
-  | C_NativeBuildResult_NativeBuildDump (dtb__1744) -> (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: internal: dump result leaked into build"))))
+# 4700 "app/Vuna/Target/Native/Module.vuna"
+let v_buildWithLevel = (fun (level : Vuna_dIr_dPassTable.t_OptLevel) (fullChecks : bool) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) -> (match (((((v_buildWithDump level) fullChecks) program) printResult) B_dData_dMaybe.C_Maybe_Nothing) with
+  | C_NativeBuildResult_NativeBuildOutcome (dtb__1745) -> dtb__1745
+  | C_NativeBuildResult_NativeBuildDump (dtb__1746) -> (Vuna_dTarget_dNative_dModel.C_NativeOutcome_NativeRejected ((Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ("native target: internal: dump result leaked into build"))))
   | _ -> failwith "DT: impossible branch"
 ))
+
+# 4697 "app/Vuna/Target/Native/Module.vuna"
+let v_buildWith = (fun (fullChecks : bool) (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) -> ((((v_buildWithLevel Vuna_dIr_dPassTable.C_OptLevel_Opt2) fullChecks) program) printResult))
 
 # 4693 "app/Vuna/Target/Native/Module.vuna"
 let v_build = (fun (program : Vuna_dIr_dModel.t_IrProgram) (printResult : bool) -> (((v_buildWith false) program) printResult))
 
-# 4704 "app/Vuna/Target/Native/Module.vuna"
-let v_buildDump = (fun (program : Vuna_dIr_dModel.t_IrProgram) (name : string) -> (match ((((v_buildWithDump false) program) false) (B_dData_dMaybe.C_Maybe_Just (name))) with
-  | C_NativeBuildResult_NativeBuildDump (dtb__1745) -> (B_dData_dMaybe.C_Maybe_Just (dtb__1745))
-  | C_NativeBuildResult_NativeBuildOutcome (dtb__1746) -> B_dData_dMaybe.C_Maybe_Nothing
+# 4711 "app/Vuna/Target/Native/Module.vuna"
+let v_buildDumpLevel = (fun (level : Vuna_dIr_dPassTable.t_OptLevel) (program : Vuna_dIr_dModel.t_IrProgram) (name : string) -> (match (((((v_buildWithDump level) false) program) false) (B_dData_dMaybe.C_Maybe_Just (name))) with
+  | C_NativeBuildResult_NativeBuildDump (dtb__1747) -> (B_dData_dMaybe.C_Maybe_Just (dtb__1747))
+  | C_NativeBuildResult_NativeBuildOutcome (dtb__1748) -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
+# 4708 "app/Vuna/Target/Native/Module.vuna"
+let v_buildDump = (fun (program : Vuna_dIr_dModel.t_IrProgram) (name : string) -> (((v_buildDumpLevel Vuna_dIr_dPassTable.C_OptLevel_Opt2) program) name))
+
 # 116 "app/Vuna/Target/Native/Module.vuna"
 let v_fgDefs = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1747; f_FGen_fgPool = dtb__1748; f_FGen_fgFloats = dtb__1749; f_FGen_fgSlots = dtb__1750; f_FGen_fgSlotCls = dtb__1751; f_FGen_fgFams = dtb__1752; f_FGen_fgNextSlot = dtb__1753; f_FGen_fgNextLabel = dtb__1754; f_FGen_fgLams = dtb__1755; f_FGen_fgTailRoom = dtb__1756; f_FGen_fgModule = dtb__1757; f_FGen_fgOwner = dtb__1758; f_FGen_fgSelfLabel = dtb__1759; f_FGen_fgSelfLoop = dtb__1760; f_FGen_fgSelfParams = dtb__1761; f_FGen_fgSelfBinds = dtb__1762; f_FGen_fgRanges = dtb__1763; f_FGen_fgStatics = dtb__1764; f_FGen_fgKnown = dtb__1765; f_FGen_fgReenter = dtb__1766; f_FGen_fgDirtySlots = dtb__1767; f_FGen_fgFloatBinds = dtb__1768; f_FGen_fgFloatRegs = dtb__1769; f_FGen_fgFloatSlotRegs = dtb__1770; f_FGen_fgAllowDirty = dtb__1771; f_FGen_fgThreaded = dtb__1772; f_FGen_fgReads = dtb__1773 } -> dtb__1747
+  | { f_FGen_fgDefs = dtb__1749; f_FGen_fgPool = dtb__1750; f_FGen_fgFloats = dtb__1751; f_FGen_fgSlots = dtb__1752; f_FGen_fgSlotCls = dtb__1753; f_FGen_fgFams = dtb__1754; f_FGen_fgNextSlot = dtb__1755; f_FGen_fgNextLabel = dtb__1756; f_FGen_fgLams = dtb__1757; f_FGen_fgTailRoom = dtb__1758; f_FGen_fgModule = dtb__1759; f_FGen_fgOwner = dtb__1760; f_FGen_fgSelfLabel = dtb__1761; f_FGen_fgSelfLoop = dtb__1762; f_FGen_fgSelfParams = dtb__1763; f_FGen_fgSelfBinds = dtb__1764; f_FGen_fgRanges = dtb__1765; f_FGen_fgStatics = dtb__1766; f_FGen_fgKnown = dtb__1767; f_FGen_fgReenter = dtb__1768; f_FGen_fgDirtySlots = dtb__1769; f_FGen_fgFloatBinds = dtb__1770; f_FGen_fgFloatRegs = dtb__1771; f_FGen_fgFloatSlotRegs = dtb__1772; f_FGen_fgAllowDirty = dtb__1773; f_FGen_fgThreaded = dtb__1774; f_FGen_fgReads = dtb__1775 } -> dtb__1749
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 117 "app/Vuna/Target/Native/Module.vuna"
 let v_fgPool = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1774; f_FGen_fgPool = dtb__1775; f_FGen_fgFloats = dtb__1776; f_FGen_fgSlots = dtb__1777; f_FGen_fgSlotCls = dtb__1778; f_FGen_fgFams = dtb__1779; f_FGen_fgNextSlot = dtb__1780; f_FGen_fgNextLabel = dtb__1781; f_FGen_fgLams = dtb__1782; f_FGen_fgTailRoom = dtb__1783; f_FGen_fgModule = dtb__1784; f_FGen_fgOwner = dtb__1785; f_FGen_fgSelfLabel = dtb__1786; f_FGen_fgSelfLoop = dtb__1787; f_FGen_fgSelfParams = dtb__1788; f_FGen_fgSelfBinds = dtb__1789; f_FGen_fgRanges = dtb__1790; f_FGen_fgStatics = dtb__1791; f_FGen_fgKnown = dtb__1792; f_FGen_fgReenter = dtb__1793; f_FGen_fgDirtySlots = dtb__1794; f_FGen_fgFloatBinds = dtb__1795; f_FGen_fgFloatRegs = dtb__1796; f_FGen_fgFloatSlotRegs = dtb__1797; f_FGen_fgAllowDirty = dtb__1798; f_FGen_fgThreaded = dtb__1799; f_FGen_fgReads = dtb__1800 } -> dtb__1775
+  | { f_FGen_fgDefs = dtb__1776; f_FGen_fgPool = dtb__1777; f_FGen_fgFloats = dtb__1778; f_FGen_fgSlots = dtb__1779; f_FGen_fgSlotCls = dtb__1780; f_FGen_fgFams = dtb__1781; f_FGen_fgNextSlot = dtb__1782; f_FGen_fgNextLabel = dtb__1783; f_FGen_fgLams = dtb__1784; f_FGen_fgTailRoom = dtb__1785; f_FGen_fgModule = dtb__1786; f_FGen_fgOwner = dtb__1787; f_FGen_fgSelfLabel = dtb__1788; f_FGen_fgSelfLoop = dtb__1789; f_FGen_fgSelfParams = dtb__1790; f_FGen_fgSelfBinds = dtb__1791; f_FGen_fgRanges = dtb__1792; f_FGen_fgStatics = dtb__1793; f_FGen_fgKnown = dtb__1794; f_FGen_fgReenter = dtb__1795; f_FGen_fgDirtySlots = dtb__1796; f_FGen_fgFloatBinds = dtb__1797; f_FGen_fgFloatRegs = dtb__1798; f_FGen_fgFloatSlotRegs = dtb__1799; f_FGen_fgAllowDirty = dtb__1800; f_FGen_fgThreaded = dtb__1801; f_FGen_fgReads = dtb__1802 } -> dtb__1777
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 119 "app/Vuna/Target/Native/Module.vuna"
 let v_fgFloats = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1801; f_FGen_fgPool = dtb__1802; f_FGen_fgFloats = dtb__1803; f_FGen_fgSlots = dtb__1804; f_FGen_fgSlotCls = dtb__1805; f_FGen_fgFams = dtb__1806; f_FGen_fgNextSlot = dtb__1807; f_FGen_fgNextLabel = dtb__1808; f_FGen_fgLams = dtb__1809; f_FGen_fgTailRoom = dtb__1810; f_FGen_fgModule = dtb__1811; f_FGen_fgOwner = dtb__1812; f_FGen_fgSelfLabel = dtb__1813; f_FGen_fgSelfLoop = dtb__1814; f_FGen_fgSelfParams = dtb__1815; f_FGen_fgSelfBinds = dtb__1816; f_FGen_fgRanges = dtb__1817; f_FGen_fgStatics = dtb__1818; f_FGen_fgKnown = dtb__1819; f_FGen_fgReenter = dtb__1820; f_FGen_fgDirtySlots = dtb__1821; f_FGen_fgFloatBinds = dtb__1822; f_FGen_fgFloatRegs = dtb__1823; f_FGen_fgFloatSlotRegs = dtb__1824; f_FGen_fgAllowDirty = dtb__1825; f_FGen_fgThreaded = dtb__1826; f_FGen_fgReads = dtb__1827 } -> dtb__1803
+  | { f_FGen_fgDefs = dtb__1803; f_FGen_fgPool = dtb__1804; f_FGen_fgFloats = dtb__1805; f_FGen_fgSlots = dtb__1806; f_FGen_fgSlotCls = dtb__1807; f_FGen_fgFams = dtb__1808; f_FGen_fgNextSlot = dtb__1809; f_FGen_fgNextLabel = dtb__1810; f_FGen_fgLams = dtb__1811; f_FGen_fgTailRoom = dtb__1812; f_FGen_fgModule = dtb__1813; f_FGen_fgOwner = dtb__1814; f_FGen_fgSelfLabel = dtb__1815; f_FGen_fgSelfLoop = dtb__1816; f_FGen_fgSelfParams = dtb__1817; f_FGen_fgSelfBinds = dtb__1818; f_FGen_fgRanges = dtb__1819; f_FGen_fgStatics = dtb__1820; f_FGen_fgKnown = dtb__1821; f_FGen_fgReenter = dtb__1822; f_FGen_fgDirtySlots = dtb__1823; f_FGen_fgFloatBinds = dtb__1824; f_FGen_fgFloatRegs = dtb__1825; f_FGen_fgFloatSlotRegs = dtb__1826; f_FGen_fgAllowDirty = dtb__1827; f_FGen_fgThreaded = dtb__1828; f_FGen_fgReads = dtb__1829 } -> dtb__1805
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 120 "app/Vuna/Target/Native/Module.vuna"
 let v_fgSlots = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1828; f_FGen_fgPool = dtb__1829; f_FGen_fgFloats = dtb__1830; f_FGen_fgSlots = dtb__1831; f_FGen_fgSlotCls = dtb__1832; f_FGen_fgFams = dtb__1833; f_FGen_fgNextSlot = dtb__1834; f_FGen_fgNextLabel = dtb__1835; f_FGen_fgLams = dtb__1836; f_FGen_fgTailRoom = dtb__1837; f_FGen_fgModule = dtb__1838; f_FGen_fgOwner = dtb__1839; f_FGen_fgSelfLabel = dtb__1840; f_FGen_fgSelfLoop = dtb__1841; f_FGen_fgSelfParams = dtb__1842; f_FGen_fgSelfBinds = dtb__1843; f_FGen_fgRanges = dtb__1844; f_FGen_fgStatics = dtb__1845; f_FGen_fgKnown = dtb__1846; f_FGen_fgReenter = dtb__1847; f_FGen_fgDirtySlots = dtb__1848; f_FGen_fgFloatBinds = dtb__1849; f_FGen_fgFloatRegs = dtb__1850; f_FGen_fgFloatSlotRegs = dtb__1851; f_FGen_fgAllowDirty = dtb__1852; f_FGen_fgThreaded = dtb__1853; f_FGen_fgReads = dtb__1854 } -> dtb__1831
+  | { f_FGen_fgDefs = dtb__1830; f_FGen_fgPool = dtb__1831; f_FGen_fgFloats = dtb__1832; f_FGen_fgSlots = dtb__1833; f_FGen_fgSlotCls = dtb__1834; f_FGen_fgFams = dtb__1835; f_FGen_fgNextSlot = dtb__1836; f_FGen_fgNextLabel = dtb__1837; f_FGen_fgLams = dtb__1838; f_FGen_fgTailRoom = dtb__1839; f_FGen_fgModule = dtb__1840; f_FGen_fgOwner = dtb__1841; f_FGen_fgSelfLabel = dtb__1842; f_FGen_fgSelfLoop = dtb__1843; f_FGen_fgSelfParams = dtb__1844; f_FGen_fgSelfBinds = dtb__1845; f_FGen_fgRanges = dtb__1846; f_FGen_fgStatics = dtb__1847; f_FGen_fgKnown = dtb__1848; f_FGen_fgReenter = dtb__1849; f_FGen_fgDirtySlots = dtb__1850; f_FGen_fgFloatBinds = dtb__1851; f_FGen_fgFloatRegs = dtb__1852; f_FGen_fgFloatSlotRegs = dtb__1853; f_FGen_fgAllowDirty = dtb__1854; f_FGen_fgThreaded = dtb__1855; f_FGen_fgReads = dtb__1856 } -> dtb__1833
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 123 "app/Vuna/Target/Native/Module.vuna"
 let v_fgSlotCls = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1855; f_FGen_fgPool = dtb__1856; f_FGen_fgFloats = dtb__1857; f_FGen_fgSlots = dtb__1858; f_FGen_fgSlotCls = dtb__1859; f_FGen_fgFams = dtb__1860; f_FGen_fgNextSlot = dtb__1861; f_FGen_fgNextLabel = dtb__1862; f_FGen_fgLams = dtb__1863; f_FGen_fgTailRoom = dtb__1864; f_FGen_fgModule = dtb__1865; f_FGen_fgOwner = dtb__1866; f_FGen_fgSelfLabel = dtb__1867; f_FGen_fgSelfLoop = dtb__1868; f_FGen_fgSelfParams = dtb__1869; f_FGen_fgSelfBinds = dtb__1870; f_FGen_fgRanges = dtb__1871; f_FGen_fgStatics = dtb__1872; f_FGen_fgKnown = dtb__1873; f_FGen_fgReenter = dtb__1874; f_FGen_fgDirtySlots = dtb__1875; f_FGen_fgFloatBinds = dtb__1876; f_FGen_fgFloatRegs = dtb__1877; f_FGen_fgFloatSlotRegs = dtb__1878; f_FGen_fgAllowDirty = dtb__1879; f_FGen_fgThreaded = dtb__1880; f_FGen_fgReads = dtb__1881 } -> dtb__1859
+  | { f_FGen_fgDefs = dtb__1857; f_FGen_fgPool = dtb__1858; f_FGen_fgFloats = dtb__1859; f_FGen_fgSlots = dtb__1860; f_FGen_fgSlotCls = dtb__1861; f_FGen_fgFams = dtb__1862; f_FGen_fgNextSlot = dtb__1863; f_FGen_fgNextLabel = dtb__1864; f_FGen_fgLams = dtb__1865; f_FGen_fgTailRoom = dtb__1866; f_FGen_fgModule = dtb__1867; f_FGen_fgOwner = dtb__1868; f_FGen_fgSelfLabel = dtb__1869; f_FGen_fgSelfLoop = dtb__1870; f_FGen_fgSelfParams = dtb__1871; f_FGen_fgSelfBinds = dtb__1872; f_FGen_fgRanges = dtb__1873; f_FGen_fgStatics = dtb__1874; f_FGen_fgKnown = dtb__1875; f_FGen_fgReenter = dtb__1876; f_FGen_fgDirtySlots = dtb__1877; f_FGen_fgFloatBinds = dtb__1878; f_FGen_fgFloatRegs = dtb__1879; f_FGen_fgFloatSlotRegs = dtb__1880; f_FGen_fgAllowDirty = dtb__1881; f_FGen_fgThreaded = dtb__1882; f_FGen_fgReads = dtb__1883 } -> dtb__1861
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 124 "app/Vuna/Target/Native/Module.vuna"
 let v_fgFams = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1882; f_FGen_fgPool = dtb__1883; f_FGen_fgFloats = dtb__1884; f_FGen_fgSlots = dtb__1885; f_FGen_fgSlotCls = dtb__1886; f_FGen_fgFams = dtb__1887; f_FGen_fgNextSlot = dtb__1888; f_FGen_fgNextLabel = dtb__1889; f_FGen_fgLams = dtb__1890; f_FGen_fgTailRoom = dtb__1891; f_FGen_fgModule = dtb__1892; f_FGen_fgOwner = dtb__1893; f_FGen_fgSelfLabel = dtb__1894; f_FGen_fgSelfLoop = dtb__1895; f_FGen_fgSelfParams = dtb__1896; f_FGen_fgSelfBinds = dtb__1897; f_FGen_fgRanges = dtb__1898; f_FGen_fgStatics = dtb__1899; f_FGen_fgKnown = dtb__1900; f_FGen_fgReenter = dtb__1901; f_FGen_fgDirtySlots = dtb__1902; f_FGen_fgFloatBinds = dtb__1903; f_FGen_fgFloatRegs = dtb__1904; f_FGen_fgFloatSlotRegs = dtb__1905; f_FGen_fgAllowDirty = dtb__1906; f_FGen_fgThreaded = dtb__1907; f_FGen_fgReads = dtb__1908 } -> dtb__1887
+  | { f_FGen_fgDefs = dtb__1884; f_FGen_fgPool = dtb__1885; f_FGen_fgFloats = dtb__1886; f_FGen_fgSlots = dtb__1887; f_FGen_fgSlotCls = dtb__1888; f_FGen_fgFams = dtb__1889; f_FGen_fgNextSlot = dtb__1890; f_FGen_fgNextLabel = dtb__1891; f_FGen_fgLams = dtb__1892; f_FGen_fgTailRoom = dtb__1893; f_FGen_fgModule = dtb__1894; f_FGen_fgOwner = dtb__1895; f_FGen_fgSelfLabel = dtb__1896; f_FGen_fgSelfLoop = dtb__1897; f_FGen_fgSelfParams = dtb__1898; f_FGen_fgSelfBinds = dtb__1899; f_FGen_fgRanges = dtb__1900; f_FGen_fgStatics = dtb__1901; f_FGen_fgKnown = dtb__1902; f_FGen_fgReenter = dtb__1903; f_FGen_fgDirtySlots = dtb__1904; f_FGen_fgFloatBinds = dtb__1905; f_FGen_fgFloatRegs = dtb__1906; f_FGen_fgFloatSlotRegs = dtb__1907; f_FGen_fgAllowDirty = dtb__1908; f_FGen_fgThreaded = dtb__1909; f_FGen_fgReads = dtb__1910 } -> dtb__1889
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 125 "app/Vuna/Target/Native/Module.vuna"
 let v_fgNextSlot = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1909; f_FGen_fgPool = dtb__1910; f_FGen_fgFloats = dtb__1911; f_FGen_fgSlots = dtb__1912; f_FGen_fgSlotCls = dtb__1913; f_FGen_fgFams = dtb__1914; f_FGen_fgNextSlot = dtb__1915; f_FGen_fgNextLabel = dtb__1916; f_FGen_fgLams = dtb__1917; f_FGen_fgTailRoom = dtb__1918; f_FGen_fgModule = dtb__1919; f_FGen_fgOwner = dtb__1920; f_FGen_fgSelfLabel = dtb__1921; f_FGen_fgSelfLoop = dtb__1922; f_FGen_fgSelfParams = dtb__1923; f_FGen_fgSelfBinds = dtb__1924; f_FGen_fgRanges = dtb__1925; f_FGen_fgStatics = dtb__1926; f_FGen_fgKnown = dtb__1927; f_FGen_fgReenter = dtb__1928; f_FGen_fgDirtySlots = dtb__1929; f_FGen_fgFloatBinds = dtb__1930; f_FGen_fgFloatRegs = dtb__1931; f_FGen_fgFloatSlotRegs = dtb__1932; f_FGen_fgAllowDirty = dtb__1933; f_FGen_fgThreaded = dtb__1934; f_FGen_fgReads = dtb__1935 } -> dtb__1915
+  | { f_FGen_fgDefs = dtb__1911; f_FGen_fgPool = dtb__1912; f_FGen_fgFloats = dtb__1913; f_FGen_fgSlots = dtb__1914; f_FGen_fgSlotCls = dtb__1915; f_FGen_fgFams = dtb__1916; f_FGen_fgNextSlot = dtb__1917; f_FGen_fgNextLabel = dtb__1918; f_FGen_fgLams = dtb__1919; f_FGen_fgTailRoom = dtb__1920; f_FGen_fgModule = dtb__1921; f_FGen_fgOwner = dtb__1922; f_FGen_fgSelfLabel = dtb__1923; f_FGen_fgSelfLoop = dtb__1924; f_FGen_fgSelfParams = dtb__1925; f_FGen_fgSelfBinds = dtb__1926; f_FGen_fgRanges = dtb__1927; f_FGen_fgStatics = dtb__1928; f_FGen_fgKnown = dtb__1929; f_FGen_fgReenter = dtb__1930; f_FGen_fgDirtySlots = dtb__1931; f_FGen_fgFloatBinds = dtb__1932; f_FGen_fgFloatRegs = dtb__1933; f_FGen_fgFloatSlotRegs = dtb__1934; f_FGen_fgAllowDirty = dtb__1935; f_FGen_fgThreaded = dtb__1936; f_FGen_fgReads = dtb__1937 } -> dtb__1917
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 126 "app/Vuna/Target/Native/Module.vuna"
 let v_fgNextLabel = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1936; f_FGen_fgPool = dtb__1937; f_FGen_fgFloats = dtb__1938; f_FGen_fgSlots = dtb__1939; f_FGen_fgSlotCls = dtb__1940; f_FGen_fgFams = dtb__1941; f_FGen_fgNextSlot = dtb__1942; f_FGen_fgNextLabel = dtb__1943; f_FGen_fgLams = dtb__1944; f_FGen_fgTailRoom = dtb__1945; f_FGen_fgModule = dtb__1946; f_FGen_fgOwner = dtb__1947; f_FGen_fgSelfLabel = dtb__1948; f_FGen_fgSelfLoop = dtb__1949; f_FGen_fgSelfParams = dtb__1950; f_FGen_fgSelfBinds = dtb__1951; f_FGen_fgRanges = dtb__1952; f_FGen_fgStatics = dtb__1953; f_FGen_fgKnown = dtb__1954; f_FGen_fgReenter = dtb__1955; f_FGen_fgDirtySlots = dtb__1956; f_FGen_fgFloatBinds = dtb__1957; f_FGen_fgFloatRegs = dtb__1958; f_FGen_fgFloatSlotRegs = dtb__1959; f_FGen_fgAllowDirty = dtb__1960; f_FGen_fgThreaded = dtb__1961; f_FGen_fgReads = dtb__1962 } -> dtb__1943
+  | { f_FGen_fgDefs = dtb__1938; f_FGen_fgPool = dtb__1939; f_FGen_fgFloats = dtb__1940; f_FGen_fgSlots = dtb__1941; f_FGen_fgSlotCls = dtb__1942; f_FGen_fgFams = dtb__1943; f_FGen_fgNextSlot = dtb__1944; f_FGen_fgNextLabel = dtb__1945; f_FGen_fgLams = dtb__1946; f_FGen_fgTailRoom = dtb__1947; f_FGen_fgModule = dtb__1948; f_FGen_fgOwner = dtb__1949; f_FGen_fgSelfLabel = dtb__1950; f_FGen_fgSelfLoop = dtb__1951; f_FGen_fgSelfParams = dtb__1952; f_FGen_fgSelfBinds = dtb__1953; f_FGen_fgRanges = dtb__1954; f_FGen_fgStatics = dtb__1955; f_FGen_fgKnown = dtb__1956; f_FGen_fgReenter = dtb__1957; f_FGen_fgDirtySlots = dtb__1958; f_FGen_fgFloatBinds = dtb__1959; f_FGen_fgFloatRegs = dtb__1960; f_FGen_fgFloatSlotRegs = dtb__1961; f_FGen_fgAllowDirty = dtb__1962; f_FGen_fgThreaded = dtb__1963; f_FGen_fgReads = dtb__1964 } -> dtb__1945
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 128 "app/Vuna/Target/Native/Module.vuna"
 let v_fgLams = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1963; f_FGen_fgPool = dtb__1964; f_FGen_fgFloats = dtb__1965; f_FGen_fgSlots = dtb__1966; f_FGen_fgSlotCls = dtb__1967; f_FGen_fgFams = dtb__1968; f_FGen_fgNextSlot = dtb__1969; f_FGen_fgNextLabel = dtb__1970; f_FGen_fgLams = dtb__1971; f_FGen_fgTailRoom = dtb__1972; f_FGen_fgModule = dtb__1973; f_FGen_fgOwner = dtb__1974; f_FGen_fgSelfLabel = dtb__1975; f_FGen_fgSelfLoop = dtb__1976; f_FGen_fgSelfParams = dtb__1977; f_FGen_fgSelfBinds = dtb__1978; f_FGen_fgRanges = dtb__1979; f_FGen_fgStatics = dtb__1980; f_FGen_fgKnown = dtb__1981; f_FGen_fgReenter = dtb__1982; f_FGen_fgDirtySlots = dtb__1983; f_FGen_fgFloatBinds = dtb__1984; f_FGen_fgFloatRegs = dtb__1985; f_FGen_fgFloatSlotRegs = dtb__1986; f_FGen_fgAllowDirty = dtb__1987; f_FGen_fgThreaded = dtb__1988; f_FGen_fgReads = dtb__1989 } -> dtb__1971
+  | { f_FGen_fgDefs = dtb__1965; f_FGen_fgPool = dtb__1966; f_FGen_fgFloats = dtb__1967; f_FGen_fgSlots = dtb__1968; f_FGen_fgSlotCls = dtb__1969; f_FGen_fgFams = dtb__1970; f_FGen_fgNextSlot = dtb__1971; f_FGen_fgNextLabel = dtb__1972; f_FGen_fgLams = dtb__1973; f_FGen_fgTailRoom = dtb__1974; f_FGen_fgModule = dtb__1975; f_FGen_fgOwner = dtb__1976; f_FGen_fgSelfLabel = dtb__1977; f_FGen_fgSelfLoop = dtb__1978; f_FGen_fgSelfParams = dtb__1979; f_FGen_fgSelfBinds = dtb__1980; f_FGen_fgRanges = dtb__1981; f_FGen_fgStatics = dtb__1982; f_FGen_fgKnown = dtb__1983; f_FGen_fgReenter = dtb__1984; f_FGen_fgDirtySlots = dtb__1985; f_FGen_fgFloatBinds = dtb__1986; f_FGen_fgFloatRegs = dtb__1987; f_FGen_fgFloatSlotRegs = dtb__1988; f_FGen_fgAllowDirty = dtb__1989; f_FGen_fgThreaded = dtb__1990; f_FGen_fgReads = dtb__1991 } -> dtb__1973
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 131 "app/Vuna/Target/Native/Module.vuna"
 let v_fgTailRoom = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__1990; f_FGen_fgPool = dtb__1991; f_FGen_fgFloats = dtb__1992; f_FGen_fgSlots = dtb__1993; f_FGen_fgSlotCls = dtb__1994; f_FGen_fgFams = dtb__1995; f_FGen_fgNextSlot = dtb__1996; f_FGen_fgNextLabel = dtb__1997; f_FGen_fgLams = dtb__1998; f_FGen_fgTailRoom = dtb__1999; f_FGen_fgModule = dtb__2000; f_FGen_fgOwner = dtb__2001; f_FGen_fgSelfLabel = dtb__2002; f_FGen_fgSelfLoop = dtb__2003; f_FGen_fgSelfParams = dtb__2004; f_FGen_fgSelfBinds = dtb__2005; f_FGen_fgRanges = dtb__2006; f_FGen_fgStatics = dtb__2007; f_FGen_fgKnown = dtb__2008; f_FGen_fgReenter = dtb__2009; f_FGen_fgDirtySlots = dtb__2010; f_FGen_fgFloatBinds = dtb__2011; f_FGen_fgFloatRegs = dtb__2012; f_FGen_fgFloatSlotRegs = dtb__2013; f_FGen_fgAllowDirty = dtb__2014; f_FGen_fgThreaded = dtb__2015; f_FGen_fgReads = dtb__2016 } -> dtb__1999
+  | { f_FGen_fgDefs = dtb__1992; f_FGen_fgPool = dtb__1993; f_FGen_fgFloats = dtb__1994; f_FGen_fgSlots = dtb__1995; f_FGen_fgSlotCls = dtb__1996; f_FGen_fgFams = dtb__1997; f_FGen_fgNextSlot = dtb__1998; f_FGen_fgNextLabel = dtb__1999; f_FGen_fgLams = dtb__2000; f_FGen_fgTailRoom = dtb__2001; f_FGen_fgModule = dtb__2002; f_FGen_fgOwner = dtb__2003; f_FGen_fgSelfLabel = dtb__2004; f_FGen_fgSelfLoop = dtb__2005; f_FGen_fgSelfParams = dtb__2006; f_FGen_fgSelfBinds = dtb__2007; f_FGen_fgRanges = dtb__2008; f_FGen_fgStatics = dtb__2009; f_FGen_fgKnown = dtb__2010; f_FGen_fgReenter = dtb__2011; f_FGen_fgDirtySlots = dtb__2012; f_FGen_fgFloatBinds = dtb__2013; f_FGen_fgFloatRegs = dtb__2014; f_FGen_fgFloatSlotRegs = dtb__2015; f_FGen_fgAllowDirty = dtb__2016; f_FGen_fgThreaded = dtb__2017; f_FGen_fgReads = dtb__2018 } -> dtb__2001
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 133 "app/Vuna/Target/Native/Module.vuna"
 let v_fgModule = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2017; f_FGen_fgPool = dtb__2018; f_FGen_fgFloats = dtb__2019; f_FGen_fgSlots = dtb__2020; f_FGen_fgSlotCls = dtb__2021; f_FGen_fgFams = dtb__2022; f_FGen_fgNextSlot = dtb__2023; f_FGen_fgNextLabel = dtb__2024; f_FGen_fgLams = dtb__2025; f_FGen_fgTailRoom = dtb__2026; f_FGen_fgModule = dtb__2027; f_FGen_fgOwner = dtb__2028; f_FGen_fgSelfLabel = dtb__2029; f_FGen_fgSelfLoop = dtb__2030; f_FGen_fgSelfParams = dtb__2031; f_FGen_fgSelfBinds = dtb__2032; f_FGen_fgRanges = dtb__2033; f_FGen_fgStatics = dtb__2034; f_FGen_fgKnown = dtb__2035; f_FGen_fgReenter = dtb__2036; f_FGen_fgDirtySlots = dtb__2037; f_FGen_fgFloatBinds = dtb__2038; f_FGen_fgFloatRegs = dtb__2039; f_FGen_fgFloatSlotRegs = dtb__2040; f_FGen_fgAllowDirty = dtb__2041; f_FGen_fgThreaded = dtb__2042; f_FGen_fgReads = dtb__2043 } -> dtb__2027
+  | { f_FGen_fgDefs = dtb__2019; f_FGen_fgPool = dtb__2020; f_FGen_fgFloats = dtb__2021; f_FGen_fgSlots = dtb__2022; f_FGen_fgSlotCls = dtb__2023; f_FGen_fgFams = dtb__2024; f_FGen_fgNextSlot = dtb__2025; f_FGen_fgNextLabel = dtb__2026; f_FGen_fgLams = dtb__2027; f_FGen_fgTailRoom = dtb__2028; f_FGen_fgModule = dtb__2029; f_FGen_fgOwner = dtb__2030; f_FGen_fgSelfLabel = dtb__2031; f_FGen_fgSelfLoop = dtb__2032; f_FGen_fgSelfParams = dtb__2033; f_FGen_fgSelfBinds = dtb__2034; f_FGen_fgRanges = dtb__2035; f_FGen_fgStatics = dtb__2036; f_FGen_fgKnown = dtb__2037; f_FGen_fgReenter = dtb__2038; f_FGen_fgDirtySlots = dtb__2039; f_FGen_fgFloatBinds = dtb__2040; f_FGen_fgFloatRegs = dtb__2041; f_FGen_fgFloatSlotRegs = dtb__2042; f_FGen_fgAllowDirty = dtb__2043; f_FGen_fgThreaded = dtb__2044; f_FGen_fgReads = dtb__2045 } -> dtb__2029
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 135 "app/Vuna/Target/Native/Module.vuna"
 let v_fgOwner = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2044; f_FGen_fgPool = dtb__2045; f_FGen_fgFloats = dtb__2046; f_FGen_fgSlots = dtb__2047; f_FGen_fgSlotCls = dtb__2048; f_FGen_fgFams = dtb__2049; f_FGen_fgNextSlot = dtb__2050; f_FGen_fgNextLabel = dtb__2051; f_FGen_fgLams = dtb__2052; f_FGen_fgTailRoom = dtb__2053; f_FGen_fgModule = dtb__2054; f_FGen_fgOwner = dtb__2055; f_FGen_fgSelfLabel = dtb__2056; f_FGen_fgSelfLoop = dtb__2057; f_FGen_fgSelfParams = dtb__2058; f_FGen_fgSelfBinds = dtb__2059; f_FGen_fgRanges = dtb__2060; f_FGen_fgStatics = dtb__2061; f_FGen_fgKnown = dtb__2062; f_FGen_fgReenter = dtb__2063; f_FGen_fgDirtySlots = dtb__2064; f_FGen_fgFloatBinds = dtb__2065; f_FGen_fgFloatRegs = dtb__2066; f_FGen_fgFloatSlotRegs = dtb__2067; f_FGen_fgAllowDirty = dtb__2068; f_FGen_fgThreaded = dtb__2069; f_FGen_fgReads = dtb__2070 } -> dtb__2055
+  | { f_FGen_fgDefs = dtb__2046; f_FGen_fgPool = dtb__2047; f_FGen_fgFloats = dtb__2048; f_FGen_fgSlots = dtb__2049; f_FGen_fgSlotCls = dtb__2050; f_FGen_fgFams = dtb__2051; f_FGen_fgNextSlot = dtb__2052; f_FGen_fgNextLabel = dtb__2053; f_FGen_fgLams = dtb__2054; f_FGen_fgTailRoom = dtb__2055; f_FGen_fgModule = dtb__2056; f_FGen_fgOwner = dtb__2057; f_FGen_fgSelfLabel = dtb__2058; f_FGen_fgSelfLoop = dtb__2059; f_FGen_fgSelfParams = dtb__2060; f_FGen_fgSelfBinds = dtb__2061; f_FGen_fgRanges = dtb__2062; f_FGen_fgStatics = dtb__2063; f_FGen_fgKnown = dtb__2064; f_FGen_fgReenter = dtb__2065; f_FGen_fgDirtySlots = dtb__2066; f_FGen_fgFloatBinds = dtb__2067; f_FGen_fgFloatRegs = dtb__2068; f_FGen_fgFloatSlotRegs = dtb__2069; f_FGen_fgAllowDirty = dtb__2070; f_FGen_fgThreaded = dtb__2071; f_FGen_fgReads = dtb__2072 } -> dtb__2057
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 137 "app/Vuna/Target/Native/Module.vuna"
 let v_fgSelfLabel = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2071; f_FGen_fgPool = dtb__2072; f_FGen_fgFloats = dtb__2073; f_FGen_fgSlots = dtb__2074; f_FGen_fgSlotCls = dtb__2075; f_FGen_fgFams = dtb__2076; f_FGen_fgNextSlot = dtb__2077; f_FGen_fgNextLabel = dtb__2078; f_FGen_fgLams = dtb__2079; f_FGen_fgTailRoom = dtb__2080; f_FGen_fgModule = dtb__2081; f_FGen_fgOwner = dtb__2082; f_FGen_fgSelfLabel = dtb__2083; f_FGen_fgSelfLoop = dtb__2084; f_FGen_fgSelfParams = dtb__2085; f_FGen_fgSelfBinds = dtb__2086; f_FGen_fgRanges = dtb__2087; f_FGen_fgStatics = dtb__2088; f_FGen_fgKnown = dtb__2089; f_FGen_fgReenter = dtb__2090; f_FGen_fgDirtySlots = dtb__2091; f_FGen_fgFloatBinds = dtb__2092; f_FGen_fgFloatRegs = dtb__2093; f_FGen_fgFloatSlotRegs = dtb__2094; f_FGen_fgAllowDirty = dtb__2095; f_FGen_fgThreaded = dtb__2096; f_FGen_fgReads = dtb__2097 } -> dtb__2083
+  | { f_FGen_fgDefs = dtb__2073; f_FGen_fgPool = dtb__2074; f_FGen_fgFloats = dtb__2075; f_FGen_fgSlots = dtb__2076; f_FGen_fgSlotCls = dtb__2077; f_FGen_fgFams = dtb__2078; f_FGen_fgNextSlot = dtb__2079; f_FGen_fgNextLabel = dtb__2080; f_FGen_fgLams = dtb__2081; f_FGen_fgTailRoom = dtb__2082; f_FGen_fgModule = dtb__2083; f_FGen_fgOwner = dtb__2084; f_FGen_fgSelfLabel = dtb__2085; f_FGen_fgSelfLoop = dtb__2086; f_FGen_fgSelfParams = dtb__2087; f_FGen_fgSelfBinds = dtb__2088; f_FGen_fgRanges = dtb__2089; f_FGen_fgStatics = dtb__2090; f_FGen_fgKnown = dtb__2091; f_FGen_fgReenter = dtb__2092; f_FGen_fgDirtySlots = dtb__2093; f_FGen_fgFloatBinds = dtb__2094; f_FGen_fgFloatRegs = dtb__2095; f_FGen_fgFloatSlotRegs = dtb__2096; f_FGen_fgAllowDirty = dtb__2097; f_FGen_fgThreaded = dtb__2098; f_FGen_fgReads = dtb__2099 } -> dtb__2085
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 139 "app/Vuna/Target/Native/Module.vuna"
 let v_fgSelfLoop = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2098; f_FGen_fgPool = dtb__2099; f_FGen_fgFloats = dtb__2100; f_FGen_fgSlots = dtb__2101; f_FGen_fgSlotCls = dtb__2102; f_FGen_fgFams = dtb__2103; f_FGen_fgNextSlot = dtb__2104; f_FGen_fgNextLabel = dtb__2105; f_FGen_fgLams = dtb__2106; f_FGen_fgTailRoom = dtb__2107; f_FGen_fgModule = dtb__2108; f_FGen_fgOwner = dtb__2109; f_FGen_fgSelfLabel = dtb__2110; f_FGen_fgSelfLoop = dtb__2111; f_FGen_fgSelfParams = dtb__2112; f_FGen_fgSelfBinds = dtb__2113; f_FGen_fgRanges = dtb__2114; f_FGen_fgStatics = dtb__2115; f_FGen_fgKnown = dtb__2116; f_FGen_fgReenter = dtb__2117; f_FGen_fgDirtySlots = dtb__2118; f_FGen_fgFloatBinds = dtb__2119; f_FGen_fgFloatRegs = dtb__2120; f_FGen_fgFloatSlotRegs = dtb__2121; f_FGen_fgAllowDirty = dtb__2122; f_FGen_fgThreaded = dtb__2123; f_FGen_fgReads = dtb__2124 } -> dtb__2111
+  | { f_FGen_fgDefs = dtb__2100; f_FGen_fgPool = dtb__2101; f_FGen_fgFloats = dtb__2102; f_FGen_fgSlots = dtb__2103; f_FGen_fgSlotCls = dtb__2104; f_FGen_fgFams = dtb__2105; f_FGen_fgNextSlot = dtb__2106; f_FGen_fgNextLabel = dtb__2107; f_FGen_fgLams = dtb__2108; f_FGen_fgTailRoom = dtb__2109; f_FGen_fgModule = dtb__2110; f_FGen_fgOwner = dtb__2111; f_FGen_fgSelfLabel = dtb__2112; f_FGen_fgSelfLoop = dtb__2113; f_FGen_fgSelfParams = dtb__2114; f_FGen_fgSelfBinds = dtb__2115; f_FGen_fgRanges = dtb__2116; f_FGen_fgStatics = dtb__2117; f_FGen_fgKnown = dtb__2118; f_FGen_fgReenter = dtb__2119; f_FGen_fgDirtySlots = dtb__2120; f_FGen_fgFloatBinds = dtb__2121; f_FGen_fgFloatRegs = dtb__2122; f_FGen_fgFloatSlotRegs = dtb__2123; f_FGen_fgAllowDirty = dtb__2124; f_FGen_fgThreaded = dtb__2125; f_FGen_fgReads = dtb__2126 } -> dtb__2113
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 141 "app/Vuna/Target/Native/Module.vuna"
 let v_fgSelfParams = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2125; f_FGen_fgPool = dtb__2126; f_FGen_fgFloats = dtb__2127; f_FGen_fgSlots = dtb__2128; f_FGen_fgSlotCls = dtb__2129; f_FGen_fgFams = dtb__2130; f_FGen_fgNextSlot = dtb__2131; f_FGen_fgNextLabel = dtb__2132; f_FGen_fgLams = dtb__2133; f_FGen_fgTailRoom = dtb__2134; f_FGen_fgModule = dtb__2135; f_FGen_fgOwner = dtb__2136; f_FGen_fgSelfLabel = dtb__2137; f_FGen_fgSelfLoop = dtb__2138; f_FGen_fgSelfParams = dtb__2139; f_FGen_fgSelfBinds = dtb__2140; f_FGen_fgRanges = dtb__2141; f_FGen_fgStatics = dtb__2142; f_FGen_fgKnown = dtb__2143; f_FGen_fgReenter = dtb__2144; f_FGen_fgDirtySlots = dtb__2145; f_FGen_fgFloatBinds = dtb__2146; f_FGen_fgFloatRegs = dtb__2147; f_FGen_fgFloatSlotRegs = dtb__2148; f_FGen_fgAllowDirty = dtb__2149; f_FGen_fgThreaded = dtb__2150; f_FGen_fgReads = dtb__2151 } -> dtb__2139
+  | { f_FGen_fgDefs = dtb__2127; f_FGen_fgPool = dtb__2128; f_FGen_fgFloats = dtb__2129; f_FGen_fgSlots = dtb__2130; f_FGen_fgSlotCls = dtb__2131; f_FGen_fgFams = dtb__2132; f_FGen_fgNextSlot = dtb__2133; f_FGen_fgNextLabel = dtb__2134; f_FGen_fgLams = dtb__2135; f_FGen_fgTailRoom = dtb__2136; f_FGen_fgModule = dtb__2137; f_FGen_fgOwner = dtb__2138; f_FGen_fgSelfLabel = dtb__2139; f_FGen_fgSelfLoop = dtb__2140; f_FGen_fgSelfParams = dtb__2141; f_FGen_fgSelfBinds = dtb__2142; f_FGen_fgRanges = dtb__2143; f_FGen_fgStatics = dtb__2144; f_FGen_fgKnown = dtb__2145; f_FGen_fgReenter = dtb__2146; f_FGen_fgDirtySlots = dtb__2147; f_FGen_fgFloatBinds = dtb__2148; f_FGen_fgFloatRegs = dtb__2149; f_FGen_fgFloatSlotRegs = dtb__2150; f_FGen_fgAllowDirty = dtb__2151; f_FGen_fgThreaded = dtb__2152; f_FGen_fgReads = dtb__2153 } -> dtb__2141
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 143 "app/Vuna/Target/Native/Module.vuna"
 let v_fgSelfBinds = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2152; f_FGen_fgPool = dtb__2153; f_FGen_fgFloats = dtb__2154; f_FGen_fgSlots = dtb__2155; f_FGen_fgSlotCls = dtb__2156; f_FGen_fgFams = dtb__2157; f_FGen_fgNextSlot = dtb__2158; f_FGen_fgNextLabel = dtb__2159; f_FGen_fgLams = dtb__2160; f_FGen_fgTailRoom = dtb__2161; f_FGen_fgModule = dtb__2162; f_FGen_fgOwner = dtb__2163; f_FGen_fgSelfLabel = dtb__2164; f_FGen_fgSelfLoop = dtb__2165; f_FGen_fgSelfParams = dtb__2166; f_FGen_fgSelfBinds = dtb__2167; f_FGen_fgRanges = dtb__2168; f_FGen_fgStatics = dtb__2169; f_FGen_fgKnown = dtb__2170; f_FGen_fgReenter = dtb__2171; f_FGen_fgDirtySlots = dtb__2172; f_FGen_fgFloatBinds = dtb__2173; f_FGen_fgFloatRegs = dtb__2174; f_FGen_fgFloatSlotRegs = dtb__2175; f_FGen_fgAllowDirty = dtb__2176; f_FGen_fgThreaded = dtb__2177; f_FGen_fgReads = dtb__2178 } -> dtb__2167
+  | { f_FGen_fgDefs = dtb__2154; f_FGen_fgPool = dtb__2155; f_FGen_fgFloats = dtb__2156; f_FGen_fgSlots = dtb__2157; f_FGen_fgSlotCls = dtb__2158; f_FGen_fgFams = dtb__2159; f_FGen_fgNextSlot = dtb__2160; f_FGen_fgNextLabel = dtb__2161; f_FGen_fgLams = dtb__2162; f_FGen_fgTailRoom = dtb__2163; f_FGen_fgModule = dtb__2164; f_FGen_fgOwner = dtb__2165; f_FGen_fgSelfLabel = dtb__2166; f_FGen_fgSelfLoop = dtb__2167; f_FGen_fgSelfParams = dtb__2168; f_FGen_fgSelfBinds = dtb__2169; f_FGen_fgRanges = dtb__2170; f_FGen_fgStatics = dtb__2171; f_FGen_fgKnown = dtb__2172; f_FGen_fgReenter = dtb__2173; f_FGen_fgDirtySlots = dtb__2174; f_FGen_fgFloatBinds = dtb__2175; f_FGen_fgFloatRegs = dtb__2176; f_FGen_fgFloatSlotRegs = dtb__2177; f_FGen_fgAllowDirty = dtb__2178; f_FGen_fgThreaded = dtb__2179; f_FGen_fgReads = dtb__2180 } -> dtb__2169
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 145 "app/Vuna/Target/Native/Module.vuna"
 let v_fgRanges = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2179; f_FGen_fgPool = dtb__2180; f_FGen_fgFloats = dtb__2181; f_FGen_fgSlots = dtb__2182; f_FGen_fgSlotCls = dtb__2183; f_FGen_fgFams = dtb__2184; f_FGen_fgNextSlot = dtb__2185; f_FGen_fgNextLabel = dtb__2186; f_FGen_fgLams = dtb__2187; f_FGen_fgTailRoom = dtb__2188; f_FGen_fgModule = dtb__2189; f_FGen_fgOwner = dtb__2190; f_FGen_fgSelfLabel = dtb__2191; f_FGen_fgSelfLoop = dtb__2192; f_FGen_fgSelfParams = dtb__2193; f_FGen_fgSelfBinds = dtb__2194; f_FGen_fgRanges = dtb__2195; f_FGen_fgStatics = dtb__2196; f_FGen_fgKnown = dtb__2197; f_FGen_fgReenter = dtb__2198; f_FGen_fgDirtySlots = dtb__2199; f_FGen_fgFloatBinds = dtb__2200; f_FGen_fgFloatRegs = dtb__2201; f_FGen_fgFloatSlotRegs = dtb__2202; f_FGen_fgAllowDirty = dtb__2203; f_FGen_fgThreaded = dtb__2204; f_FGen_fgReads = dtb__2205 } -> dtb__2195
+  | { f_FGen_fgDefs = dtb__2181; f_FGen_fgPool = dtb__2182; f_FGen_fgFloats = dtb__2183; f_FGen_fgSlots = dtb__2184; f_FGen_fgSlotCls = dtb__2185; f_FGen_fgFams = dtb__2186; f_FGen_fgNextSlot = dtb__2187; f_FGen_fgNextLabel = dtb__2188; f_FGen_fgLams = dtb__2189; f_FGen_fgTailRoom = dtb__2190; f_FGen_fgModule = dtb__2191; f_FGen_fgOwner = dtb__2192; f_FGen_fgSelfLabel = dtb__2193; f_FGen_fgSelfLoop = dtb__2194; f_FGen_fgSelfParams = dtb__2195; f_FGen_fgSelfBinds = dtb__2196; f_FGen_fgRanges = dtb__2197; f_FGen_fgStatics = dtb__2198; f_FGen_fgKnown = dtb__2199; f_FGen_fgReenter = dtb__2200; f_FGen_fgDirtySlots = dtb__2201; f_FGen_fgFloatBinds = dtb__2202; f_FGen_fgFloatRegs = dtb__2203; f_FGen_fgFloatSlotRegs = dtb__2204; f_FGen_fgAllowDirty = dtb__2205; f_FGen_fgThreaded = dtb__2206; f_FGen_fgReads = dtb__2207 } -> dtb__2197
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 147 "app/Vuna/Target/Native/Module.vuna"
 let v_fgStatics = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2206; f_FGen_fgPool = dtb__2207; f_FGen_fgFloats = dtb__2208; f_FGen_fgSlots = dtb__2209; f_FGen_fgSlotCls = dtb__2210; f_FGen_fgFams = dtb__2211; f_FGen_fgNextSlot = dtb__2212; f_FGen_fgNextLabel = dtb__2213; f_FGen_fgLams = dtb__2214; f_FGen_fgTailRoom = dtb__2215; f_FGen_fgModule = dtb__2216; f_FGen_fgOwner = dtb__2217; f_FGen_fgSelfLabel = dtb__2218; f_FGen_fgSelfLoop = dtb__2219; f_FGen_fgSelfParams = dtb__2220; f_FGen_fgSelfBinds = dtb__2221; f_FGen_fgRanges = dtb__2222; f_FGen_fgStatics = dtb__2223; f_FGen_fgKnown = dtb__2224; f_FGen_fgReenter = dtb__2225; f_FGen_fgDirtySlots = dtb__2226; f_FGen_fgFloatBinds = dtb__2227; f_FGen_fgFloatRegs = dtb__2228; f_FGen_fgFloatSlotRegs = dtb__2229; f_FGen_fgAllowDirty = dtb__2230; f_FGen_fgThreaded = dtb__2231; f_FGen_fgReads = dtb__2232 } -> dtb__2223
+  | { f_FGen_fgDefs = dtb__2208; f_FGen_fgPool = dtb__2209; f_FGen_fgFloats = dtb__2210; f_FGen_fgSlots = dtb__2211; f_FGen_fgSlotCls = dtb__2212; f_FGen_fgFams = dtb__2213; f_FGen_fgNextSlot = dtb__2214; f_FGen_fgNextLabel = dtb__2215; f_FGen_fgLams = dtb__2216; f_FGen_fgTailRoom = dtb__2217; f_FGen_fgModule = dtb__2218; f_FGen_fgOwner = dtb__2219; f_FGen_fgSelfLabel = dtb__2220; f_FGen_fgSelfLoop = dtb__2221; f_FGen_fgSelfParams = dtb__2222; f_FGen_fgSelfBinds = dtb__2223; f_FGen_fgRanges = dtb__2224; f_FGen_fgStatics = dtb__2225; f_FGen_fgKnown = dtb__2226; f_FGen_fgReenter = dtb__2227; f_FGen_fgDirtySlots = dtb__2228; f_FGen_fgFloatBinds = dtb__2229; f_FGen_fgFloatRegs = dtb__2230; f_FGen_fgFloatSlotRegs = dtb__2231; f_FGen_fgAllowDirty = dtb__2232; f_FGen_fgThreaded = dtb__2233; f_FGen_fgReads = dtb__2234 } -> dtb__2225
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 150 "app/Vuna/Target/Native/Module.vuna"
 let v_fgKnown = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2233; f_FGen_fgPool = dtb__2234; f_FGen_fgFloats = dtb__2235; f_FGen_fgSlots = dtb__2236; f_FGen_fgSlotCls = dtb__2237; f_FGen_fgFams = dtb__2238; f_FGen_fgNextSlot = dtb__2239; f_FGen_fgNextLabel = dtb__2240; f_FGen_fgLams = dtb__2241; f_FGen_fgTailRoom = dtb__2242; f_FGen_fgModule = dtb__2243; f_FGen_fgOwner = dtb__2244; f_FGen_fgSelfLabel = dtb__2245; f_FGen_fgSelfLoop = dtb__2246; f_FGen_fgSelfParams = dtb__2247; f_FGen_fgSelfBinds = dtb__2248; f_FGen_fgRanges = dtb__2249; f_FGen_fgStatics = dtb__2250; f_FGen_fgKnown = dtb__2251; f_FGen_fgReenter = dtb__2252; f_FGen_fgDirtySlots = dtb__2253; f_FGen_fgFloatBinds = dtb__2254; f_FGen_fgFloatRegs = dtb__2255; f_FGen_fgFloatSlotRegs = dtb__2256; f_FGen_fgAllowDirty = dtb__2257; f_FGen_fgThreaded = dtb__2258; f_FGen_fgReads = dtb__2259 } -> dtb__2251
+  | { f_FGen_fgDefs = dtb__2235; f_FGen_fgPool = dtb__2236; f_FGen_fgFloats = dtb__2237; f_FGen_fgSlots = dtb__2238; f_FGen_fgSlotCls = dtb__2239; f_FGen_fgFams = dtb__2240; f_FGen_fgNextSlot = dtb__2241; f_FGen_fgNextLabel = dtb__2242; f_FGen_fgLams = dtb__2243; f_FGen_fgTailRoom = dtb__2244; f_FGen_fgModule = dtb__2245; f_FGen_fgOwner = dtb__2246; f_FGen_fgSelfLabel = dtb__2247; f_FGen_fgSelfLoop = dtb__2248; f_FGen_fgSelfParams = dtb__2249; f_FGen_fgSelfBinds = dtb__2250; f_FGen_fgRanges = dtb__2251; f_FGen_fgStatics = dtb__2252; f_FGen_fgKnown = dtb__2253; f_FGen_fgReenter = dtb__2254; f_FGen_fgDirtySlots = dtb__2255; f_FGen_fgFloatBinds = dtb__2256; f_FGen_fgFloatRegs = dtb__2257; f_FGen_fgFloatSlotRegs = dtb__2258; f_FGen_fgAllowDirty = dtb__2259; f_FGen_fgThreaded = dtb__2260; f_FGen_fgReads = dtb__2261 } -> dtb__2253
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 152 "app/Vuna/Target/Native/Module.vuna"
 let v_fgReenter = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2260; f_FGen_fgPool = dtb__2261; f_FGen_fgFloats = dtb__2262; f_FGen_fgSlots = dtb__2263; f_FGen_fgSlotCls = dtb__2264; f_FGen_fgFams = dtb__2265; f_FGen_fgNextSlot = dtb__2266; f_FGen_fgNextLabel = dtb__2267; f_FGen_fgLams = dtb__2268; f_FGen_fgTailRoom = dtb__2269; f_FGen_fgModule = dtb__2270; f_FGen_fgOwner = dtb__2271; f_FGen_fgSelfLabel = dtb__2272; f_FGen_fgSelfLoop = dtb__2273; f_FGen_fgSelfParams = dtb__2274; f_FGen_fgSelfBinds = dtb__2275; f_FGen_fgRanges = dtb__2276; f_FGen_fgStatics = dtb__2277; f_FGen_fgKnown = dtb__2278; f_FGen_fgReenter = dtb__2279; f_FGen_fgDirtySlots = dtb__2280; f_FGen_fgFloatBinds = dtb__2281; f_FGen_fgFloatRegs = dtb__2282; f_FGen_fgFloatSlotRegs = dtb__2283; f_FGen_fgAllowDirty = dtb__2284; f_FGen_fgThreaded = dtb__2285; f_FGen_fgReads = dtb__2286 } -> dtb__2279
+  | { f_FGen_fgDefs = dtb__2262; f_FGen_fgPool = dtb__2263; f_FGen_fgFloats = dtb__2264; f_FGen_fgSlots = dtb__2265; f_FGen_fgSlotCls = dtb__2266; f_FGen_fgFams = dtb__2267; f_FGen_fgNextSlot = dtb__2268; f_FGen_fgNextLabel = dtb__2269; f_FGen_fgLams = dtb__2270; f_FGen_fgTailRoom = dtb__2271; f_FGen_fgModule = dtb__2272; f_FGen_fgOwner = dtb__2273; f_FGen_fgSelfLabel = dtb__2274; f_FGen_fgSelfLoop = dtb__2275; f_FGen_fgSelfParams = dtb__2276; f_FGen_fgSelfBinds = dtb__2277; f_FGen_fgRanges = dtb__2278; f_FGen_fgStatics = dtb__2279; f_FGen_fgKnown = dtb__2280; f_FGen_fgReenter = dtb__2281; f_FGen_fgDirtySlots = dtb__2282; f_FGen_fgFloatBinds = dtb__2283; f_FGen_fgFloatRegs = dtb__2284; f_FGen_fgFloatSlotRegs = dtb__2285; f_FGen_fgAllowDirty = dtb__2286; f_FGen_fgThreaded = dtb__2287; f_FGen_fgReads = dtb__2288 } -> dtb__2281
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 154 "app/Vuna/Target/Native/Module.vuna"
 let v_fgDirtySlots = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2287; f_FGen_fgPool = dtb__2288; f_FGen_fgFloats = dtb__2289; f_FGen_fgSlots = dtb__2290; f_FGen_fgSlotCls = dtb__2291; f_FGen_fgFams = dtb__2292; f_FGen_fgNextSlot = dtb__2293; f_FGen_fgNextLabel = dtb__2294; f_FGen_fgLams = dtb__2295; f_FGen_fgTailRoom = dtb__2296; f_FGen_fgModule = dtb__2297; f_FGen_fgOwner = dtb__2298; f_FGen_fgSelfLabel = dtb__2299; f_FGen_fgSelfLoop = dtb__2300; f_FGen_fgSelfParams = dtb__2301; f_FGen_fgSelfBinds = dtb__2302; f_FGen_fgRanges = dtb__2303; f_FGen_fgStatics = dtb__2304; f_FGen_fgKnown = dtb__2305; f_FGen_fgReenter = dtb__2306; f_FGen_fgDirtySlots = dtb__2307; f_FGen_fgFloatBinds = dtb__2308; f_FGen_fgFloatRegs = dtb__2309; f_FGen_fgFloatSlotRegs = dtb__2310; f_FGen_fgAllowDirty = dtb__2311; f_FGen_fgThreaded = dtb__2312; f_FGen_fgReads = dtb__2313 } -> dtb__2307
+  | { f_FGen_fgDefs = dtb__2289; f_FGen_fgPool = dtb__2290; f_FGen_fgFloats = dtb__2291; f_FGen_fgSlots = dtb__2292; f_FGen_fgSlotCls = dtb__2293; f_FGen_fgFams = dtb__2294; f_FGen_fgNextSlot = dtb__2295; f_FGen_fgNextLabel = dtb__2296; f_FGen_fgLams = dtb__2297; f_FGen_fgTailRoom = dtb__2298; f_FGen_fgModule = dtb__2299; f_FGen_fgOwner = dtb__2300; f_FGen_fgSelfLabel = dtb__2301; f_FGen_fgSelfLoop = dtb__2302; f_FGen_fgSelfParams = dtb__2303; f_FGen_fgSelfBinds = dtb__2304; f_FGen_fgRanges = dtb__2305; f_FGen_fgStatics = dtb__2306; f_FGen_fgKnown = dtb__2307; f_FGen_fgReenter = dtb__2308; f_FGen_fgDirtySlots = dtb__2309; f_FGen_fgFloatBinds = dtb__2310; f_FGen_fgFloatRegs = dtb__2311; f_FGen_fgFloatSlotRegs = dtb__2312; f_FGen_fgAllowDirty = dtb__2313; f_FGen_fgThreaded = dtb__2314; f_FGen_fgReads = dtb__2315 } -> dtb__2309
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 157 "app/Vuna/Target/Native/Module.vuna"
 let v_fgFloatBinds = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2314; f_FGen_fgPool = dtb__2315; f_FGen_fgFloats = dtb__2316; f_FGen_fgSlots = dtb__2317; f_FGen_fgSlotCls = dtb__2318; f_FGen_fgFams = dtb__2319; f_FGen_fgNextSlot = dtb__2320; f_FGen_fgNextLabel = dtb__2321; f_FGen_fgLams = dtb__2322; f_FGen_fgTailRoom = dtb__2323; f_FGen_fgModule = dtb__2324; f_FGen_fgOwner = dtb__2325; f_FGen_fgSelfLabel = dtb__2326; f_FGen_fgSelfLoop = dtb__2327; f_FGen_fgSelfParams = dtb__2328; f_FGen_fgSelfBinds = dtb__2329; f_FGen_fgRanges = dtb__2330; f_FGen_fgStatics = dtb__2331; f_FGen_fgKnown = dtb__2332; f_FGen_fgReenter = dtb__2333; f_FGen_fgDirtySlots = dtb__2334; f_FGen_fgFloatBinds = dtb__2335; f_FGen_fgFloatRegs = dtb__2336; f_FGen_fgFloatSlotRegs = dtb__2337; f_FGen_fgAllowDirty = dtb__2338; f_FGen_fgThreaded = dtb__2339; f_FGen_fgReads = dtb__2340 } -> dtb__2335
+  | { f_FGen_fgDefs = dtb__2316; f_FGen_fgPool = dtb__2317; f_FGen_fgFloats = dtb__2318; f_FGen_fgSlots = dtb__2319; f_FGen_fgSlotCls = dtb__2320; f_FGen_fgFams = dtb__2321; f_FGen_fgNextSlot = dtb__2322; f_FGen_fgNextLabel = dtb__2323; f_FGen_fgLams = dtb__2324; f_FGen_fgTailRoom = dtb__2325; f_FGen_fgModule = dtb__2326; f_FGen_fgOwner = dtb__2327; f_FGen_fgSelfLabel = dtb__2328; f_FGen_fgSelfLoop = dtb__2329; f_FGen_fgSelfParams = dtb__2330; f_FGen_fgSelfBinds = dtb__2331; f_FGen_fgRanges = dtb__2332; f_FGen_fgStatics = dtb__2333; f_FGen_fgKnown = dtb__2334; f_FGen_fgReenter = dtb__2335; f_FGen_fgDirtySlots = dtb__2336; f_FGen_fgFloatBinds = dtb__2337; f_FGen_fgFloatRegs = dtb__2338; f_FGen_fgFloatSlotRegs = dtb__2339; f_FGen_fgAllowDirty = dtb__2340; f_FGen_fgThreaded = dtb__2341; f_FGen_fgReads = dtb__2342 } -> dtb__2337
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 160 "app/Vuna/Target/Native/Module.vuna"
 let v_fgFloatRegs = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2341; f_FGen_fgPool = dtb__2342; f_FGen_fgFloats = dtb__2343; f_FGen_fgSlots = dtb__2344; f_FGen_fgSlotCls = dtb__2345; f_FGen_fgFams = dtb__2346; f_FGen_fgNextSlot = dtb__2347; f_FGen_fgNextLabel = dtb__2348; f_FGen_fgLams = dtb__2349; f_FGen_fgTailRoom = dtb__2350; f_FGen_fgModule = dtb__2351; f_FGen_fgOwner = dtb__2352; f_FGen_fgSelfLabel = dtb__2353; f_FGen_fgSelfLoop = dtb__2354; f_FGen_fgSelfParams = dtb__2355; f_FGen_fgSelfBinds = dtb__2356; f_FGen_fgRanges = dtb__2357; f_FGen_fgStatics = dtb__2358; f_FGen_fgKnown = dtb__2359; f_FGen_fgReenter = dtb__2360; f_FGen_fgDirtySlots = dtb__2361; f_FGen_fgFloatBinds = dtb__2362; f_FGen_fgFloatRegs = dtb__2363; f_FGen_fgFloatSlotRegs = dtb__2364; f_FGen_fgAllowDirty = dtb__2365; f_FGen_fgThreaded = dtb__2366; f_FGen_fgReads = dtb__2367 } -> dtb__2363
+  | { f_FGen_fgDefs = dtb__2343; f_FGen_fgPool = dtb__2344; f_FGen_fgFloats = dtb__2345; f_FGen_fgSlots = dtb__2346; f_FGen_fgSlotCls = dtb__2347; f_FGen_fgFams = dtb__2348; f_FGen_fgNextSlot = dtb__2349; f_FGen_fgNextLabel = dtb__2350; f_FGen_fgLams = dtb__2351; f_FGen_fgTailRoom = dtb__2352; f_FGen_fgModule = dtb__2353; f_FGen_fgOwner = dtb__2354; f_FGen_fgSelfLabel = dtb__2355; f_FGen_fgSelfLoop = dtb__2356; f_FGen_fgSelfParams = dtb__2357; f_FGen_fgSelfBinds = dtb__2358; f_FGen_fgRanges = dtb__2359; f_FGen_fgStatics = dtb__2360; f_FGen_fgKnown = dtb__2361; f_FGen_fgReenter = dtb__2362; f_FGen_fgDirtySlots = dtb__2363; f_FGen_fgFloatBinds = dtb__2364; f_FGen_fgFloatRegs = dtb__2365; f_FGen_fgFloatSlotRegs = dtb__2366; f_FGen_fgAllowDirty = dtb__2367; f_FGen_fgThreaded = dtb__2368; f_FGen_fgReads = dtb__2369 } -> dtb__2365
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 162 "app/Vuna/Target/Native/Module.vuna"
 let v_fgFloatSlotRegs = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2368; f_FGen_fgPool = dtb__2369; f_FGen_fgFloats = dtb__2370; f_FGen_fgSlots = dtb__2371; f_FGen_fgSlotCls = dtb__2372; f_FGen_fgFams = dtb__2373; f_FGen_fgNextSlot = dtb__2374; f_FGen_fgNextLabel = dtb__2375; f_FGen_fgLams = dtb__2376; f_FGen_fgTailRoom = dtb__2377; f_FGen_fgModule = dtb__2378; f_FGen_fgOwner = dtb__2379; f_FGen_fgSelfLabel = dtb__2380; f_FGen_fgSelfLoop = dtb__2381; f_FGen_fgSelfParams = dtb__2382; f_FGen_fgSelfBinds = dtb__2383; f_FGen_fgRanges = dtb__2384; f_FGen_fgStatics = dtb__2385; f_FGen_fgKnown = dtb__2386; f_FGen_fgReenter = dtb__2387; f_FGen_fgDirtySlots = dtb__2388; f_FGen_fgFloatBinds = dtb__2389; f_FGen_fgFloatRegs = dtb__2390; f_FGen_fgFloatSlotRegs = dtb__2391; f_FGen_fgAllowDirty = dtb__2392; f_FGen_fgThreaded = dtb__2393; f_FGen_fgReads = dtb__2394 } -> dtb__2391
+  | { f_FGen_fgDefs = dtb__2370; f_FGen_fgPool = dtb__2371; f_FGen_fgFloats = dtb__2372; f_FGen_fgSlots = dtb__2373; f_FGen_fgSlotCls = dtb__2374; f_FGen_fgFams = dtb__2375; f_FGen_fgNextSlot = dtb__2376; f_FGen_fgNextLabel = dtb__2377; f_FGen_fgLams = dtb__2378; f_FGen_fgTailRoom = dtb__2379; f_FGen_fgModule = dtb__2380; f_FGen_fgOwner = dtb__2381; f_FGen_fgSelfLabel = dtb__2382; f_FGen_fgSelfLoop = dtb__2383; f_FGen_fgSelfParams = dtb__2384; f_FGen_fgSelfBinds = dtb__2385; f_FGen_fgRanges = dtb__2386; f_FGen_fgStatics = dtb__2387; f_FGen_fgKnown = dtb__2388; f_FGen_fgReenter = dtb__2389; f_FGen_fgDirtySlots = dtb__2390; f_FGen_fgFloatBinds = dtb__2391; f_FGen_fgFloatRegs = dtb__2392; f_FGen_fgFloatSlotRegs = dtb__2393; f_FGen_fgAllowDirty = dtb__2394; f_FGen_fgThreaded = dtb__2395; f_FGen_fgReads = dtb__2396 } -> dtb__2393
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 164 "app/Vuna/Target/Native/Module.vuna"
 let v_fgAllowDirty = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2395; f_FGen_fgPool = dtb__2396; f_FGen_fgFloats = dtb__2397; f_FGen_fgSlots = dtb__2398; f_FGen_fgSlotCls = dtb__2399; f_FGen_fgFams = dtb__2400; f_FGen_fgNextSlot = dtb__2401; f_FGen_fgNextLabel = dtb__2402; f_FGen_fgLams = dtb__2403; f_FGen_fgTailRoom = dtb__2404; f_FGen_fgModule = dtb__2405; f_FGen_fgOwner = dtb__2406; f_FGen_fgSelfLabel = dtb__2407; f_FGen_fgSelfLoop = dtb__2408; f_FGen_fgSelfParams = dtb__2409; f_FGen_fgSelfBinds = dtb__2410; f_FGen_fgRanges = dtb__2411; f_FGen_fgStatics = dtb__2412; f_FGen_fgKnown = dtb__2413; f_FGen_fgReenter = dtb__2414; f_FGen_fgDirtySlots = dtb__2415; f_FGen_fgFloatBinds = dtb__2416; f_FGen_fgFloatRegs = dtb__2417; f_FGen_fgFloatSlotRegs = dtb__2418; f_FGen_fgAllowDirty = dtb__2419; f_FGen_fgThreaded = dtb__2420; f_FGen_fgReads = dtb__2421 } -> dtb__2419
+  | { f_FGen_fgDefs = dtb__2397; f_FGen_fgPool = dtb__2398; f_FGen_fgFloats = dtb__2399; f_FGen_fgSlots = dtb__2400; f_FGen_fgSlotCls = dtb__2401; f_FGen_fgFams = dtb__2402; f_FGen_fgNextSlot = dtb__2403; f_FGen_fgNextLabel = dtb__2404; f_FGen_fgLams = dtb__2405; f_FGen_fgTailRoom = dtb__2406; f_FGen_fgModule = dtb__2407; f_FGen_fgOwner = dtb__2408; f_FGen_fgSelfLabel = dtb__2409; f_FGen_fgSelfLoop = dtb__2410; f_FGen_fgSelfParams = dtb__2411; f_FGen_fgSelfBinds = dtb__2412; f_FGen_fgRanges = dtb__2413; f_FGen_fgStatics = dtb__2414; f_FGen_fgKnown = dtb__2415; f_FGen_fgReenter = dtb__2416; f_FGen_fgDirtySlots = dtb__2417; f_FGen_fgFloatBinds = dtb__2418; f_FGen_fgFloatRegs = dtb__2419; f_FGen_fgFloatSlotRegs = dtb__2420; f_FGen_fgAllowDirty = dtb__2421; f_FGen_fgThreaded = dtb__2422; f_FGen_fgReads = dtb__2423 } -> dtb__2421
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 166 "app/Vuna/Target/Native/Module.vuna"
 let v_fgThreaded = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2422; f_FGen_fgPool = dtb__2423; f_FGen_fgFloats = dtb__2424; f_FGen_fgSlots = dtb__2425; f_FGen_fgSlotCls = dtb__2426; f_FGen_fgFams = dtb__2427; f_FGen_fgNextSlot = dtb__2428; f_FGen_fgNextLabel = dtb__2429; f_FGen_fgLams = dtb__2430; f_FGen_fgTailRoom = dtb__2431; f_FGen_fgModule = dtb__2432; f_FGen_fgOwner = dtb__2433; f_FGen_fgSelfLabel = dtb__2434; f_FGen_fgSelfLoop = dtb__2435; f_FGen_fgSelfParams = dtb__2436; f_FGen_fgSelfBinds = dtb__2437; f_FGen_fgRanges = dtb__2438; f_FGen_fgStatics = dtb__2439; f_FGen_fgKnown = dtb__2440; f_FGen_fgReenter = dtb__2441; f_FGen_fgDirtySlots = dtb__2442; f_FGen_fgFloatBinds = dtb__2443; f_FGen_fgFloatRegs = dtb__2444; f_FGen_fgFloatSlotRegs = dtb__2445; f_FGen_fgAllowDirty = dtb__2446; f_FGen_fgThreaded = dtb__2447; f_FGen_fgReads = dtb__2448 } -> dtb__2447
+  | { f_FGen_fgDefs = dtb__2424; f_FGen_fgPool = dtb__2425; f_FGen_fgFloats = dtb__2426; f_FGen_fgSlots = dtb__2427; f_FGen_fgSlotCls = dtb__2428; f_FGen_fgFams = dtb__2429; f_FGen_fgNextSlot = dtb__2430; f_FGen_fgNextLabel = dtb__2431; f_FGen_fgLams = dtb__2432; f_FGen_fgTailRoom = dtb__2433; f_FGen_fgModule = dtb__2434; f_FGen_fgOwner = dtb__2435; f_FGen_fgSelfLabel = dtb__2436; f_FGen_fgSelfLoop = dtb__2437; f_FGen_fgSelfParams = dtb__2438; f_FGen_fgSelfBinds = dtb__2439; f_FGen_fgRanges = dtb__2440; f_FGen_fgStatics = dtb__2441; f_FGen_fgKnown = dtb__2442; f_FGen_fgReenter = dtb__2443; f_FGen_fgDirtySlots = dtb__2444; f_FGen_fgFloatBinds = dtb__2445; f_FGen_fgFloatRegs = dtb__2446; f_FGen_fgFloatSlotRegs = dtb__2447; f_FGen_fgAllowDirty = dtb__2448; f_FGen_fgThreaded = dtb__2449; f_FGen_fgReads = dtb__2450 } -> dtb__2449
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 169 "app/Vuna/Target/Native/Module.vuna"
 let v_fgReads = (fun (p : t_FGen) -> (match p with
-  | { f_FGen_fgDefs = dtb__2449; f_FGen_fgPool = dtb__2450; f_FGen_fgFloats = dtb__2451; f_FGen_fgSlots = dtb__2452; f_FGen_fgSlotCls = dtb__2453; f_FGen_fgFams = dtb__2454; f_FGen_fgNextSlot = dtb__2455; f_FGen_fgNextLabel = dtb__2456; f_FGen_fgLams = dtb__2457; f_FGen_fgTailRoom = dtb__2458; f_FGen_fgModule = dtb__2459; f_FGen_fgOwner = dtb__2460; f_FGen_fgSelfLabel = dtb__2461; f_FGen_fgSelfLoop = dtb__2462; f_FGen_fgSelfParams = dtb__2463; f_FGen_fgSelfBinds = dtb__2464; f_FGen_fgRanges = dtb__2465; f_FGen_fgStatics = dtb__2466; f_FGen_fgKnown = dtb__2467; f_FGen_fgReenter = dtb__2468; f_FGen_fgDirtySlots = dtb__2469; f_FGen_fgFloatBinds = dtb__2470; f_FGen_fgFloatRegs = dtb__2471; f_FGen_fgFloatSlotRegs = dtb__2472; f_FGen_fgAllowDirty = dtb__2473; f_FGen_fgThreaded = dtb__2474; f_FGen_fgReads = dtb__2475 } -> dtb__2475
+  | { f_FGen_fgDefs = dtb__2451; f_FGen_fgPool = dtb__2452; f_FGen_fgFloats = dtb__2453; f_FGen_fgSlots = dtb__2454; f_FGen_fgSlotCls = dtb__2455; f_FGen_fgFams = dtb__2456; f_FGen_fgNextSlot = dtb__2457; f_FGen_fgNextLabel = dtb__2458; f_FGen_fgLams = dtb__2459; f_FGen_fgTailRoom = dtb__2460; f_FGen_fgModule = dtb__2461; f_FGen_fgOwner = dtb__2462; f_FGen_fgSelfLabel = dtb__2463; f_FGen_fgSelfLoop = dtb__2464; f_FGen_fgSelfParams = dtb__2465; f_FGen_fgSelfBinds = dtb__2466; f_FGen_fgRanges = dtb__2467; f_FGen_fgStatics = dtb__2468; f_FGen_fgKnown = dtb__2469; f_FGen_fgReenter = dtb__2470; f_FGen_fgDirtySlots = dtb__2471; f_FGen_fgFloatBinds = dtb__2472; f_FGen_fgFloatRegs = dtb__2473; f_FGen_fgFloatSlotRegs = dtb__2474; f_FGen_fgAllowDirty = dtb__2475; f_FGen_fgThreaded = dtb__2476; f_FGen_fgReads = dtb__2477 } -> dtb__2477
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 794 "app/Vuna/Target/Native/Module.vuna"
 let v_saInstrs = (fun (p : t_SelfArgs) -> (match p with
-  | { f_SelfArgs_saInstrs = dtb__2476; f_SelfArgs_saState = dtb__2477; f_SelfArgs_saPending = dtb__2478 } -> dtb__2476
+  | { f_SelfArgs_saInstrs = dtb__2478; f_SelfArgs_saState = dtb__2479; f_SelfArgs_saPending = dtb__2480 } -> dtb__2478
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 795 "app/Vuna/Target/Native/Module.vuna"
 let v_saState = (fun (p : t_SelfArgs) -> (match p with
-  | { f_SelfArgs_saInstrs = dtb__2479; f_SelfArgs_saState = dtb__2480; f_SelfArgs_saPending = dtb__2481 } -> dtb__2480
+  | { f_SelfArgs_saInstrs = dtb__2481; f_SelfArgs_saState = dtb__2482; f_SelfArgs_saPending = dtb__2483 } -> dtb__2482
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 796 "app/Vuna/Target/Native/Module.vuna"
 let v_saPending = (fun (p : t_SelfArgs) -> (match p with
-  | { f_SelfArgs_saInstrs = dtb__2482; f_SelfArgs_saState = dtb__2483; f_SelfArgs_saPending = dtb__2484 } -> dtb__2484
+  | { f_SelfArgs_saInstrs = dtb__2484; f_SelfArgs_saState = dtb__2485; f_SelfArgs_saPending = dtb__2486 } -> dtb__2486
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 2772 "app/Vuna/Target/Native/Module.vuna"
 let v_swScrut = (fun (p : t_SwitchPlan) -> (match p with
-  | { f_SwitchPlan_swScrut = dtb__2485; f_SwitchPlan_swAlts = dtb__2486; f_SwitchPlan_swFallback = dtb__2487 } -> dtb__2485
+  | { f_SwitchPlan_swScrut = dtb__2487; f_SwitchPlan_swAlts = dtb__2488; f_SwitchPlan_swFallback = dtb__2489 } -> dtb__2487
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 2773 "app/Vuna/Target/Native/Module.vuna"
 let v_swAlts = (fun (p : t_SwitchPlan) -> (match p with
-  | { f_SwitchPlan_swScrut = dtb__2488; f_SwitchPlan_swAlts = dtb__2489; f_SwitchPlan_swFallback = dtb__2490 } -> dtb__2489
+  | { f_SwitchPlan_swScrut = dtb__2490; f_SwitchPlan_swAlts = dtb__2491; f_SwitchPlan_swFallback = dtb__2492 } -> dtb__2491
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 2774 "app/Vuna/Target/Native/Module.vuna"
 let v_swFallback = (fun (p : t_SwitchPlan) -> (match p with
-  | { f_SwitchPlan_swScrut = dtb__2491; f_SwitchPlan_swAlts = dtb__2492; f_SwitchPlan_swFallback = dtb__2493 } -> dtb__2493
+  | { f_SwitchPlan_swScrut = dtb__2493; f_SwitchPlan_swAlts = dtb__2494; f_SwitchPlan_swFallback = dtb__2495 } -> dtb__2495
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 3701 "app/Vuna/Target/Native/Module.vuna"
 let v_lrCond = (fun (p : t_LoopRot) -> (match p with
-  | { f_LoopRot_lrCond = dtb__2494; f_LoopRot_lrBody = dtb__2495; f_LoopRot_lrExit = dtb__2496; f_LoopRot_lrBodyIsElse = dtb__2497 } -> dtb__2494
+  | { f_LoopRot_lrCond = dtb__2496; f_LoopRot_lrBody = dtb__2497; f_LoopRot_lrExit = dtb__2498; f_LoopRot_lrBodyIsElse = dtb__2499 } -> dtb__2496
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 3702 "app/Vuna/Target/Native/Module.vuna"
 let v_lrBody = (fun (p : t_LoopRot) -> (match p with
-  | { f_LoopRot_lrCond = dtb__2498; f_LoopRot_lrBody = dtb__2499; f_LoopRot_lrExit = dtb__2500; f_LoopRot_lrBodyIsElse = dtb__2501 } -> dtb__2499
+  | { f_LoopRot_lrCond = dtb__2500; f_LoopRot_lrBody = dtb__2501; f_LoopRot_lrExit = dtb__2502; f_LoopRot_lrBodyIsElse = dtb__2503 } -> dtb__2501
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 3703 "app/Vuna/Target/Native/Module.vuna"
 let v_lrExit = (fun (p : t_LoopRot) -> (match p with
-  | { f_LoopRot_lrCond = dtb__2502; f_LoopRot_lrBody = dtb__2503; f_LoopRot_lrExit = dtb__2504; f_LoopRot_lrBodyIsElse = dtb__2505 } -> dtb__2504
+  | { f_LoopRot_lrCond = dtb__2504; f_LoopRot_lrBody = dtb__2505; f_LoopRot_lrExit = dtb__2506; f_LoopRot_lrBodyIsElse = dtb__2507 } -> dtb__2506
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 3704 "app/Vuna/Target/Native/Module.vuna"
 let v_lrBodyIsElse = (fun (p : t_LoopRot) -> (match p with
-  | { f_LoopRot_lrCond = dtb__2506; f_LoopRot_lrBody = dtb__2507; f_LoopRot_lrExit = dtb__2508; f_LoopRot_lrBodyIsElse = dtb__2509 } -> dtb__2509
+  | { f_LoopRot_lrCond = dtb__2508; f_LoopRot_lrBody = dtb__2509; f_LoopRot_lrExit = dtb__2510; f_LoopRot_lrBodyIsElse = dtb__2511 } -> dtb__2511
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4076 "app/Vuna/Target/Native/Module.vuna"
 let v_inHeap = (fun (p : t_InitNeeds) -> (match p with
-  | { f_InitNeeds_inHeap = dtb__2510; f_InitNeeds_inStack = dtb__2511; f_InitNeeds_inCpus = dtb__2512; f_InitNeeds_inThreads = dtb__2513; f_InitNeeds_inScratch = dtb__2514; f_InitNeeds_inClock = dtb__2515 } -> dtb__2510
+  | { f_InitNeeds_inHeap = dtb__2512; f_InitNeeds_inStack = dtb__2513; f_InitNeeds_inCpus = dtb__2514; f_InitNeeds_inThreads = dtb__2515; f_InitNeeds_inScratch = dtb__2516; f_InitNeeds_inClock = dtb__2517 } -> dtb__2512
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4077 "app/Vuna/Target/Native/Module.vuna"
 let v_inStack = (fun (p : t_InitNeeds) -> (match p with
-  | { f_InitNeeds_inHeap = dtb__2516; f_InitNeeds_inStack = dtb__2517; f_InitNeeds_inCpus = dtb__2518; f_InitNeeds_inThreads = dtb__2519; f_InitNeeds_inScratch = dtb__2520; f_InitNeeds_inClock = dtb__2521 } -> dtb__2517
+  | { f_InitNeeds_inHeap = dtb__2518; f_InitNeeds_inStack = dtb__2519; f_InitNeeds_inCpus = dtb__2520; f_InitNeeds_inThreads = dtb__2521; f_InitNeeds_inScratch = dtb__2522; f_InitNeeds_inClock = dtb__2523 } -> dtb__2519
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4078 "app/Vuna/Target/Native/Module.vuna"
 let v_inCpus = (fun (p : t_InitNeeds) -> (match p with
-  | { f_InitNeeds_inHeap = dtb__2522; f_InitNeeds_inStack = dtb__2523; f_InitNeeds_inCpus = dtb__2524; f_InitNeeds_inThreads = dtb__2525; f_InitNeeds_inScratch = dtb__2526; f_InitNeeds_inClock = dtb__2527 } -> dtb__2524
+  | { f_InitNeeds_inHeap = dtb__2524; f_InitNeeds_inStack = dtb__2525; f_InitNeeds_inCpus = dtb__2526; f_InitNeeds_inThreads = dtb__2527; f_InitNeeds_inScratch = dtb__2528; f_InitNeeds_inClock = dtb__2529 } -> dtb__2526
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4079 "app/Vuna/Target/Native/Module.vuna"
 let v_inThreads = (fun (p : t_InitNeeds) -> (match p with
-  | { f_InitNeeds_inHeap = dtb__2528; f_InitNeeds_inStack = dtb__2529; f_InitNeeds_inCpus = dtb__2530; f_InitNeeds_inThreads = dtb__2531; f_InitNeeds_inScratch = dtb__2532; f_InitNeeds_inClock = dtb__2533 } -> dtb__2531
+  | { f_InitNeeds_inHeap = dtb__2530; f_InitNeeds_inStack = dtb__2531; f_InitNeeds_inCpus = dtb__2532; f_InitNeeds_inThreads = dtb__2533; f_InitNeeds_inScratch = dtb__2534; f_InitNeeds_inClock = dtb__2535 } -> dtb__2533
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4080 "app/Vuna/Target/Native/Module.vuna"
 let v_inScratch = (fun (p : t_InitNeeds) -> (match p with
-  | { f_InitNeeds_inHeap = dtb__2534; f_InitNeeds_inStack = dtb__2535; f_InitNeeds_inCpus = dtb__2536; f_InitNeeds_inThreads = dtb__2537; f_InitNeeds_inScratch = dtb__2538; f_InitNeeds_inClock = dtb__2539 } -> dtb__2538
+  | { f_InitNeeds_inHeap = dtb__2536; f_InitNeeds_inStack = dtb__2537; f_InitNeeds_inCpus = dtb__2538; f_InitNeeds_inThreads = dtb__2539; f_InitNeeds_inScratch = dtb__2540; f_InitNeeds_inClock = dtb__2541 } -> dtb__2540
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4081 "app/Vuna/Target/Native/Module.vuna"
 let v_inClock = (fun (p : t_InitNeeds) -> (match p with
-  | { f_InitNeeds_inHeap = dtb__2540; f_InitNeeds_inStack = dtb__2541; f_InitNeeds_inCpus = dtb__2542; f_InitNeeds_inThreads = dtb__2543; f_InitNeeds_inScratch = dtb__2544; f_InitNeeds_inClock = dtb__2545 } -> dtb__2545
+  | { f_InitNeeds_inHeap = dtb__2542; f_InitNeeds_inStack = dtb__2543; f_InitNeeds_inCpus = dtb__2544; f_InitNeeds_inThreads = dtb__2545; f_InitNeeds_inScratch = dtb__2546; f_InitNeeds_inClock = dtb__2547 } -> dtb__2547
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4420 "app/Vuna/Target/Native/Module.vuna"
 let v_nlNilTag = (fun (p : t_NListDesc) -> (match p with
-  | { f_NListDesc_nlNilTag = dtb__2546; f_NListDesc_nlConsTag = dtb__2547; f_NListDesc_nlConsFields = dtb__2548; f_NListDesc_nlMaxArity = dtb__2549 } -> dtb__2546
+  | { f_NListDesc_nlNilTag = dtb__2548; f_NListDesc_nlConsTag = dtb__2549; f_NListDesc_nlConsFields = dtb__2550; f_NListDesc_nlMaxArity = dtb__2551 } -> dtb__2548
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4421 "app/Vuna/Target/Native/Module.vuna"
 let v_nlConsTag = (fun (p : t_NListDesc) -> (match p with
-  | { f_NListDesc_nlNilTag = dtb__2550; f_NListDesc_nlConsTag = dtb__2551; f_NListDesc_nlConsFields = dtb__2552; f_NListDesc_nlMaxArity = dtb__2553 } -> dtb__2551
+  | { f_NListDesc_nlNilTag = dtb__2552; f_NListDesc_nlConsTag = dtb__2553; f_NListDesc_nlConsFields = dtb__2554; f_NListDesc_nlMaxArity = dtb__2555 } -> dtb__2553
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4422 "app/Vuna/Target/Native/Module.vuna"
 let v_nlConsFields = (fun (p : t_NListDesc) -> (match p with
-  | { f_NListDesc_nlNilTag = dtb__2554; f_NListDesc_nlConsTag = dtb__2555; f_NListDesc_nlConsFields = dtb__2556; f_NListDesc_nlMaxArity = dtb__2557 } -> dtb__2556
+  | { f_NListDesc_nlNilTag = dtb__2556; f_NListDesc_nlConsTag = dtb__2557; f_NListDesc_nlConsFields = dtb__2558; f_NListDesc_nlMaxArity = dtb__2559 } -> dtb__2558
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 4423 "app/Vuna/Target/Native/Module.vuna"
 let v_nlMaxArity = (fun (p : t_NListDesc) -> (match p with
-  | { f_NListDesc_nlNilTag = dtb__2558; f_NListDesc_nlConsTag = dtb__2559; f_NListDesc_nlConsFields = dtb__2560; f_NListDesc_nlMaxArity = dtb__2561 } -> dtb__2561
+  | { f_NListDesc_nlNilTag = dtb__2560; f_NListDesc_nlConsTag = dtb__2561; f_NListDesc_nlConsFields = dtb__2562; f_NListDesc_nlMaxArity = dtb__2563 } -> dtb__2563
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4899 "app/Vuna/Target/Native/Module.vuna"
+let v_nsDefs = (fun (p : t_NativeState) -> (match p with
+  | { f_NativeState_nsDefs = dtb__2564; f_NativeState_nsRecNames = dtb__2565; f_NativeState_nsChanged = dtb__2566; f_NativeState_nsAccNames = dtb__2567; f_NativeState_nsPruned = dtb__2568; f_NativeState_nsAliased = dtb__2569 } -> dtb__2564
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4900 "app/Vuna/Target/Native/Module.vuna"
+let v_nsRecNames = (fun (p : t_NativeState) -> (match p with
+  | { f_NativeState_nsDefs = dtb__2570; f_NativeState_nsRecNames = dtb__2571; f_NativeState_nsChanged = dtb__2572; f_NativeState_nsAccNames = dtb__2573; f_NativeState_nsPruned = dtb__2574; f_NativeState_nsAliased = dtb__2575 } -> dtb__2571
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4901 "app/Vuna/Target/Native/Module.vuna"
+let v_nsChanged = (fun (p : t_NativeState) -> (match p with
+  | { f_NativeState_nsDefs = dtb__2576; f_NativeState_nsRecNames = dtb__2577; f_NativeState_nsChanged = dtb__2578; f_NativeState_nsAccNames = dtb__2579; f_NativeState_nsPruned = dtb__2580; f_NativeState_nsAliased = dtb__2581 } -> dtb__2578
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4902 "app/Vuna/Target/Native/Module.vuna"
+let v_nsAccNames = (fun (p : t_NativeState) -> (match p with
+  | { f_NativeState_nsDefs = dtb__2582; f_NativeState_nsRecNames = dtb__2583; f_NativeState_nsChanged = dtb__2584; f_NativeState_nsAccNames = dtb__2585; f_NativeState_nsPruned = dtb__2586; f_NativeState_nsAliased = dtb__2587 } -> dtb__2585
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4903 "app/Vuna/Target/Native/Module.vuna"
+let v_nsPruned = (fun (p : t_NativeState) -> (match p with
+  | { f_NativeState_nsDefs = dtb__2588; f_NativeState_nsRecNames = dtb__2589; f_NativeState_nsChanged = dtb__2590; f_NativeState_nsAccNames = dtb__2591; f_NativeState_nsPruned = dtb__2592; f_NativeState_nsAliased = dtb__2593 } -> dtb__2592
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 4904 "app/Vuna/Target/Native/Module.vuna"
+let v_nsAliased = (fun (p : t_NativeState) -> (match p with
+  | { f_NativeState_nsDefs = dtb__2594; f_NativeState_nsRecNames = dtb__2595; f_NativeState_nsChanged = dtb__2596; f_NativeState_nsAccNames = dtb__2597; f_NativeState_nsPruned = dtb__2598; f_NativeState_nsAliased = dtb__2599 } -> dtb__2599
   | _ -> failwith "DT: impossible branch"
 ))

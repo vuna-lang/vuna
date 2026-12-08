@@ -7979,11 +7979,29 @@ vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_bumpPerDef:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_cloneBudget:
-  mov rax, 64
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig]
+  mov qword ptr [rbp-16], rax
+  mov rdx, rax
+  mov rax, [rdx+56]
+  mov rsp, rbp
+  pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_perDefBudget:
-  mov rax, 8
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig]
+  mov qword ptr [rbp-16], rax
+  mov rdx, rax
+  mov rax, [rdx+48]
+  mov rsp, rbp
+  pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecGo
 vuna_Vuna_x46_Target_x46_Native_x46_Specialize_x46_firstSpecGo:

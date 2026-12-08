@@ -159,11 +159,29 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineSize
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineSize:
-  mov rax, 16
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig]
+  mov qword ptr [rbp-16], rax
+  mov rdx, rax
+  mov rax, [rdx+8]
+  mov rsp, rbp
+  pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineBudget
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineBudget:
-  mov rax, 600
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig]
+  mov qword ptr [rbp-16], rax
+  mov rdx, rax
+  mov rax, [rdx+24]
+  mov rsp, rbp
+  pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_rwFuelOf
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_rwFuelOf:
@@ -1858,7 +1876,16 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_divisorSafe:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarInlineSize
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_scalarInlineSize:
-  mov rax, 64
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig]
+  mov qword ptr [rbp-16], rax
+  mov rdx, rax
+  mov rax, [rdx+16]
+  mov rsp, rbp
+  pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_countBinderUses
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_countBinderUses:
@@ -10981,11 +11008,29 @@ vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_inlineDefs:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineSize
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineSize:
-  mov rax, 128
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig]
+  mov qword ptr [rbp-16], rax
+  mov rdx, rax
+  mov rax, [rdx+32]
+  mov rsp, rbp
+  pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineBudget
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tailInlineBudget:
-  mov rax, 32
+  push rbp
+  mov rbp, rsp
+  sub rsp, 16
+  mov qword ptr [rbp-8], 0
+  mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_PassTable_x46_defaultOptConfig]
+  mov qword ptr [rbp-16], rax
+  mov rdx, rax
+  mov rax, [rdx+40]
+  mov rsp, rbp
+  pop rbp
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tryTailInline
 vuna_Vuna_x46_Target_x46_Native_x46_Inline_x46_tryTailInline:
