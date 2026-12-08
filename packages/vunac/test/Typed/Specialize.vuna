@@ -147,6 +147,49 @@ applyMainDef =
 applyNDefs : List IrDef
 applyNDefs = specializeDefs [applyNDef, dblDef, applyMainDef]
 
+-- 数据形参 + 顶层全局实参（类型类字典 CAF）：代入共享引用，调用点丢掉该实参。
+dictBinder : IrBinder
+dictBinder = mkIrBinderTyped 50 "d" (IrTyData "Dict_Test" [])
+
+useDictDef : IrDef
+useDictDef =
+  IrDef
+    "useDict"
+    1
+    []
+    Nothing
+    (IrLam [dictBinder] Nothing (IrProj (IrVar dictBinder) "Dict_Test" "meth" (Just IrTyOpaque)))
+    True
+    False
+    Nothing
+
+dictCafDef : IrDef
+dictCafDef =
+  IrDef
+    "dictCaf"
+    0
+    []
+    Nothing
+    (IrCtor "Dict_Test" "Dict_Test.Mk" Nothing [IrGlobal "impl"])
+    True
+    False
+    Nothing
+
+dataMainDef : IrDef
+dataMainDef =
+  IrDef
+    "dataMain"
+    0
+    []
+    Nothing
+    (IrTail (IrApp Nothing (IrGlobal "useDict") (IrGlobal "dictCaf")))
+    True
+    False
+    Nothing
+
+dataDefs : List IrDef
+dataDefs = specializeDefs [useDictDef, dictCafDef, dataMainDef]
+
 outNames : List String
 outNames = map defNameOf outDefs
 
@@ -157,7 +200,7 @@ problems : List String
 problems =
   filter
     (\s => s /= "")
-    [check "clone created" True (anyStarts "twice$s" outNames), check "main rewritten" True (mentionsGlobal (cloneNameOf outNames) (bodyOf "main" outDefs)), check "closed lambda specialized" True (anyStarts "twice$s" (map defNameOf closedLamDefs)), checkInt "clone drops specialized parameter" 1 (cloneArityOf outDefs), check "clone body has no formal reference" False (mentionsBinder "twice$s" fnBinder.irBinderId outDefs), check "self call rewritten to clone" True (selfCallsClone applyNDefs), check "no self call left to original" False (mentionsGlobal "applyN" (bodyOf (cloneNameIn "applyN$s" applyNDefs) applyNDefs)), checkMaybeStr "origin of nested clone" (Just "msort") (originOf "msort$s4$s7"), checkMaybeStr "origin of plain name" Nothing (originOf "msort"), check "recursive names follow clones" True (memStr "msort$s4" (recursiveNamesWithClones ["msort"] [applyNCloneStub])), check "open lambda not specialized" False (anyStarts "twice$s" (map defNameOf (specializeDefs [twiceDef, dblDef, openLamDef])))]
+    [check "clone created" True (anyStarts "twice$s" outNames), check "main rewritten" True (mentionsGlobal (cloneNameOf outNames) (bodyOf "main" outDefs)), check "closed lambda specialized" True (anyStarts "twice$s" (map defNameOf closedLamDefs)), checkInt "clone drops specialized parameter" 1 (cloneArityOf outDefs), check "clone body has no formal reference" False (mentionsBinder "twice$s" fnBinder.irBinderId outDefs), check "self call rewritten to clone" True (selfCallsClone applyNDefs), check "no self call left to original" False (mentionsGlobal "applyN" (bodyOf (cloneNameIn "applyN$s" applyNDefs) applyNDefs)), checkMaybeStr "origin of nested clone" (Just "msort") (originOf "msort$s4$s7"), checkMaybeStr "origin of plain name" Nothing (originOf "msort"), check "recursive names follow clones" True (memStr "msort$s4" (recursiveNamesWithClones ["msort"] [applyNCloneStub])), check "open lambda not specialized" False (anyStarts "twice$s" (map defNameOf (specializeDefs [twiceDef, dblDef, openLamDef]))), check "data arg specialized" True (anyStarts "useDict$s" (map defNameOf dataDefs)), checkInt "data arg clone drops parameter" 0 (arityOfName (cloneNameIn "useDict$s" dataDefs) dataDefs 0), check "data arg call drops global" False (mentionsGlobal "dictCaf" (bodyOf "dataMain" dataDefs))]
 
 applyNCloneStub : IrDef
 applyNCloneStub = IrDef "msort$s4" 1 [] Nothing (IrInt 0) True False Nothing
