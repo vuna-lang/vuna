@@ -1,14 +1,14 @@
-# lint：AST 驱动的 dispatch 提升、列表/元组/Nat 字面量归一与自动修复
+# `vuna lint`：AST 驱动的 dispatch 提升、字面量归一与自动修复
 
-本文记录 `vuna lint` 的规则、可修复判据与语料。实现入口是
+本页是 `vuna lint` 的唯一规范：规则、可修复判据、配置与抑制、语料。实现入口是
 `packages/lint/lib/Vuna/Lint/Rules.vuna`（dispatch 判定、提升渲染、列表链与元组应用检测、
-源码切片）、
-`packages/lint/lib/Vuna/Lint/Fix.vuna`（应用 Edit 的多轮循环）、`packages/lint/lib/Vuna/Lint.vuna`（CLI 与输出）、
-`packages/lint/lib/Vuna/Lint/Config.vuna`（`vuna.toml [lint]`）、`packages/lint/lib/Vuna/Lint/Suppress.vuna`（源码抑制）、
-`packages/lint/lib/Vuna/Lint/Diagnostics.vuna`（规则枚举：
-code / rule / 消息的唯一真源）。
+源码切片）、`packages/lint/lib/Vuna/Lint/Fix.vuna`（应用 Edit 的多轮循环）、
+`packages/lint/lib/Vuna/Lint.vuna`（CLI 与输出）、`packages/lint/lib/Vuna/Lint/Config.vuna`
+（`vuna.toml [lint]`）、`packages/lint/lib/Vuna/Lint/Suppress.vuna`（源码抑制）、
+`packages/lint/lib/Vuna/Lint/Diagnostics.vuna`（规则枚举：code / rule / 消息的唯一真源）。
+格式化规范见 [fmt.md](fmt.md)，诊断码与退出码见 [cli.md](cli.md)。
 
-## 1. 用法与输出
+## 用法与输出
 
 ```console
 vuna lint [PATH]...                     # PATH 可为文件或目录；省略 = workspace 各包 lib/app
@@ -27,7 +27,8 @@ vuna lint --list | --explain <RULE>
   `packages/lsp/lib/Vuna/Lsp/Diagnostics.vuna`。
 - 退出码：0 = 无 error 且 warning 未超 `max-warnings`；1 = 有 error / warning 超限；2 = 用法、
   配置、读盘、解析或 fixity 上下文错误。error/warning 由规则配置决定。
-- 目录会递归收集 `.vuna`（遵守 `.gitignore`，并跳过生成物 / corpus）；重复路径去重，顺序保持用户/目录顺序。
+- 目录会递归收集 `.vuna`（遵守 `.gitignore`，并跳过生成物 / corpus）；重复路径去重，顺序保持
+  用户/目录顺序。
 - `exclude` 只在**目录展开**时生效：pattern 相对声明它的 manifest 目录，候选路径先 lexical
   归一（`./`、`//`、`a/../b`、尾 `/` 不影响结果）；显式点名的文件总是 lint，不受 `exclude`
   影响（`--fix` 同理）。
@@ -37,7 +38,7 @@ vuna lint --list | --explain <RULE>
 - `--fix` 原子写盘，只应用可安全修复的 finding（被替换行含注释 / tab / CR 时跳过），每轮
   复验后余下的 finding 照常报告。
 
-## 1.1 配置（`vuna.toml` 的 `[lint]`）
+## 配置（`vuna.toml` 的 `[lint]`）
 
 编译器只把 `[lint]` 当 TOML 结构放行（`Frontend.Manifest` 不校验规则语义）；lint 消费时由
 `Vuna.Lint.Config` 认领并校验，未知 key / 未知规则 / 非法 severity 报 `vuna.toml:行`。
@@ -54,8 +55,8 @@ dispatch-lift = "error"
 list-literal = "error"
 pair-sugar = "error"
 nat-literal = "error"
-todo-marker = "off"              # 默认关闭；all 预设可开
-redundant-if = "off"             # 默认关闭；all 预设可开
+todo-marker = "off"             # 默认关闭；all 预设可开
+redundant-if = "off"            # 默认关闭；all 预设可开
 ```
 
 配置从文件所在目录向上收集 manifest：外层（workspace 根）先应用，内层覆盖；命令行
@@ -66,7 +67,7 @@ redundant-if = "off"             # 默认关闭；all 预设可开
 （recommended、全部 error）。改 `[lint]` 不改变 check/build 缓存（`manifestSemanticText`
 不含它）。
 
-## 1.2 源码抑制
+## 源码抑制
 
 只认注释里的 `vuna-lint:` 前缀（注释文本来自 lexer）：
 
@@ -83,13 +84,13 @@ probe x = if x == 1 then 1 else if x == 2 then 2 else 3
 `disable-next-line` 只作用于单行；未知规则是配置错误（exit 2）。抑制在 CLI 与 LSP 同一条
 `lintSourceWithConfig` 路径上生效。
 
-## 1.3 不做结果缓存
+## 不做结果缓存
 
 `vuna lint` 每次都重新跑规则：单文件 lint 的生产耗时与读回一份 finding 载荷是同一量级，
 缓存是净损失且要多冻结一份 schema。finding 不落对象库，`--fix` 的每轮复验也直接重算。
-workspace 整体读数见 [performance.md](performance.md)。
+workspace 整体耗时用基准量（见 [performance.md](performance.md)）。
 
-## 1.4 并行
+## 并行
 
 父线程先按文件所在目录解析一次 `PackageContext`（最近的 `vuna.toml`，目录级缓存），再按
 `contextDir` 把文件归到包组；每组按 `lintUnitFiles`（128）切块，块按源字节数（每个上下文
@@ -105,14 +106,14 @@ workspace 整体读数见 [performance.md](performance.md)。
 `max-warnings` 仍是整次运行的阈值；每个文件的配置只决定该文件的规则严重度与 exclude。
 静态分块的长尾保留（`Base.Thread.Par` 没有动态任务队列，见 gh#101）。
 
-## 2. 实现模型
+## 实现模型
 
 规则判定全部走 AST：`lintSourceWithConfig` 先 `parseSourceDetailed`（一次词法同时给出 AST、
-注释表与 token 流），再按声明遍历 `Expr`（覆盖全部构造子，
-含 `BindingValue` 的局部函数组；where / let 签名行由 `Binding.bindSig` 单独遍历），同时携带外层模式上下文（clause 模式列表或外层 case 的 alt
-模式）。需要源码原文（字面量、表达式体）时按 `Span` / token 的字节偏移直接切片
-（`exprText` / `spanText`），**不重新渲染 / 转义字符串字面量**；模式文本在 parser pattern
-span 偏移不完整时回落到行/列路径（`patText`）。本文件可见 fixity 也吃同一次解析的
+注释表与 token 流），再按声明遍历 `Expr`（覆盖全部构造子，含 `BindingValue` 的局部函数组；
+where / let 签名行由 `Binding.bindSig` 单独遍历），同时携带外层模式上下文（clause 模式列表
+或外层 case 的 alt 模式）。需要源码原文（字面量、表达式体）时按 `Span` / token 的字节偏移
+直接切片（`exprText` / `spanText`），**不重新渲染 / 转义字符串字面量**；模式文本在 parser
+pattern span 偏移不完整时回落到行/列路径（`patText`）。本文件可见 fixity 也吃同一次解析的
 `SourceFile`（`lintParsedWithConfig` + `FixityEnv.fixitiesForParsed`；并行路径的上下文由父线程
 预解析，worker 用 `FixityEnv.fixitiesForCtx`），不再为它二次语法分析。
 
@@ -131,7 +132,7 @@ token 的起点，模板字面量（`TTmpl`）的 span end 是字面量结束后
 `allow=False` 跳过）；类型位置（签名、axiom、data kind/构造子、record 字段、
 class 方法、instance 上下文/head/方法）仍由 `declFindings` 的 `walkTypeSyntax` 扫描。模板插值洞
 （`EInterp` 的 `IPHole`）跳过：lint 的顶层 token 列表不含洞内 token，`exprText` 无法
-可靠切片（已知边界，见 §6）。
+可靠切片（已知边界，见「已知边界」）。
 
 `pair-sugar` 复用同一批遍历：表达式位置接在 `walkAppList`，类型位置接在 `walkTypeSyntax`，
 模式位置由 `walkPairPat` 覆盖（clause 头、case alt、let 绑定、do 绑定、局部函数 clause 与
@@ -141,10 +142,10 @@ class 方法、instance 上下文/head/方法）仍由 `declFindings` 的 `walkT
 `nat-literal` 也复用这两套遍历：表达式位置在 `walkAppList`，类型位置在 `walkTypeSyntax`，
 模式位置在 `walkPairPat`（同一批 6 处接线）。只认裸名 `Zero` / `Succ`，闭合链只报最外层
 （内层 `Succ Zero` 不再单独报告）；替换文本是 `strFromInt` 的十进制。模式改写依赖精化器把
-Nat 字面量模式按 `Zero` / `Succ` 视图参与模式矩阵（[type-system.md](type-system.md)「依赖模式匹配与 case」），
-因此 `1 => ...` 与 `Succ Zero => ...` 落在同一个模式矩阵。
+Nat 字面量模式按 `Zero` / `Succ` 视图参与模式矩阵（[type-system.md](../language/types.md)
+「依赖模式匹配与 case」），因此 `1 => ...` 与 `Succ Zero => ...` 落在同一个模式矩阵。
 
-## 3. 规则概览
+## 规则概览
 
 lint 的 dispatch 类改写统一是：**识别一个 dispatch，把它提升进外层的 clause / alt 模式**。
 
@@ -182,9 +183,9 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 
 dispatch 两条规则（`literal-if-chain` / `dispatch-lift`）共用同一套 lane 判定与 as-pattern
 渲染，区别只在 dispatch 源（if 链 vs case / let）。`list-literal` / `pair-sugar` / `nat-literal`
-与 dispatch 同趟遍历，但判据独立（不是 dispatch 提升），见 §3.3 / §3.4 / §3.5。
+与 dispatch 同趟遍历，但判据独立（不是 dispatch 提升）。
 
-### 3.1 `literal-if-chain`
+### `literal-if-chain`
 
 AST 条件：
 
@@ -227,7 +228,7 @@ h p = case firstOf p of
 （`if a then <链> else b`）时该链不报告也不修复——整行替换会丢掉那个 `else`；这类链保持
 原形，仍可由外层可提升的 shape 处理。
 
-### 3.2 `dispatch-lift`
+### `dispatch-lift`
 
 - 单 alt case：`ECase (EVar x) [(pat, body)]`，`pat` 为 `PCon` / `PInt` / `PStr` /
   `PRecord`；单绑定 let：`ELet [(pat, EVar x)] body`（`where` 的 `ELet` 不处理），`pat`
@@ -240,15 +241,15 @@ h p = case firstOf p of
 clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最后一个 alt；外层 head/alt
 单行；被替换行无注释 / tab / CR；单行体收束行片段，多行体从独立行开始。
 
-拆分「分支体引用 scrutinee」时用 as-pattern 保持绑定（见 §5）。
+拆分「分支体引用 scrutinee」时用 as-pattern 保持绑定（见「as-pattern 生成」）。
 
-### 3.3 `list-literal`
+### `list-literal`
 
 - **触发**：表达式或类型位置的**闭合 `::` 链**：`a :: b :: []`（`::` 走 `Loader.Fixity`
   的 alias，lint 看到 `EApp (EVar "::")`；尾部必须是列表字面量保留名 `[]`）。
 - **不触发**：pattern（`PCon "::"` 不在表达式遍历内）、开放链 `a :: xs`（无法写成闭合
   字面量）、裸 `Nil` / `Cons`（普通构造子名，可能是用户 `data` 的构造子或别的族；与 Fmt
-  同一口径，只从 parser 保留名识别语法糖）、已经是列表字面量的保留名、模板插值洞（见 §6）。
+  同一口径，只从 parser 保留名识别语法糖）、已经是列表字面量的保留名、模板插值洞。
 - **可修复判据**：整个表达式单行；被替换行无 `--` / `{-` / tab / CR；每个元素能由
   `exprText` 从源码切出。修复文本是 `[e1, e2, ...]` / `[]`，并剥离**紧邻**表达式的
   成对括号（`f (a :: [])` → `f [a]`；只剥紧邻成对的一层/多层，不跨表达式贪心）。
@@ -263,7 +264,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   `Base.Data.List` 展开（换族）。语料中 `dt/67` / `dt_err/70` 的显式 `Cons`/`Nil` 与
   `dt_base/53` 的裸 `Nil` 因此不在 lint 报告范围内；corpus 也不在 `checks.vuna-lint` 门禁内。
 
-### 3.4 `pair-sugar`
+### `pair-sugar`
 
 - **触发**：表达式 / 类型位置的显式 `Tuple2` 应用 `EApp (EVar "Tuple2") [a, b]`（历史名 `Pair`），以及模式位置的
   `PCon "Tuple2" [a, b]`（clause 头、case alt、let 绑定、do 绑定、局部函数 clause、`handle` op
@@ -283,7 +284,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   裁决。元组语法没有可对照的显式拼写（`@vuna@tuple@N` 只由 parser 产生），所以这里
   保留裸名判定；`list-literal` 反过来只认保留名 `[]`，不认裸 `Nil` / `Cons`。
 
-### 3.5 `nat-literal`
+### `nat-literal`
 
 - **触发**：表达式 / 类型 / 模式位置的**闭合** Nat 构造子链：`Zero`、`Succ (Succ Zero)`；
   改写文本是按 `Succ` 层数的十进制字面量（`0` / `1` / `2` …），只报最外层。
@@ -292,7 +293,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - **为什么等价**：期望类型是 Nat 时字面量精化成 canonical `TNat`（`Elab/Term/Impl`），
   与 `Zero` / `Succ` 视图定义性相等；类型层字面量本来就是语言特性（`Vec 3 a`）。模式里的 Nat 字面量在
   模式矩阵按 `Zero` / `Succ` 视图消费，与手写构造子模式落同一个矩阵，穷尽性、
-  可达性与匹配顺序都不变（见 [type-system.md](type-system.md)）。
+  可达性与匹配顺序都不变（见 [type-system.md](../language/types.md)）。
 - **可修复判据**：链单行；被替换行无 `--` / `{-` / tab / CR；切片走字节偏移并用末 token
   补全、剥离**紧邻**的成对括号（`TcError (Succ Zero)` → `TcError 1`、`f (Succ Zero)` →
   `f 1`、`x@(Succ Zero)` → `x@1`）。
@@ -302,10 +303,10 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   Nat 上下文约束，如 `natToInt` 实参）时才与 `Succ Zero` 等价。规则只做语法归一，
   `vuna check` 是最终裁决。
 - **已知边界**：单 clause 函数直接体里的可提升 `case`（`dispatch-lift` 会先给出整段编辑）
-  在 `--select nat-literal` 下可能吞掉模式 finding（`dedupFindings` 在配置过滤之前，见 §6）；
+  在 `--select nat-literal` 下可能吞掉模式 finding（`dedupFindings` 在配置过滤之前）；
   默认推荐配置的多轮 `--fix` 会先把 case 提升成 clause，再在下一轮改写成字面量。
 
-### 3.6 `closed-adt-catch-all`
+### `closed-adt-catch-all`
 
 - **触发**：`case` 的显式 `PCon` 分支全属同一个 `data` 族、显式分支 ≥2、但仍缺构造子，
   并且存在兜底分支（`_` 或裸变量）。finding 落在兜底分支上，消息列出缺失构造子。族的
@@ -318,7 +319,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   集合能同时匹配两个族**（跨文件后可能出现同名族，名字无从区分归属，宁可漏报也不误报——
   `List` / `Maybe` / `Bool` 这类标准库族因为名字不唯一或没被 import，通常落在这一条）。
 - **为什么有用**：封闭 ADT 的遍历定义一旦用 `_` 兜底，新增构造子会静默降级；这条规则把
-  「漏写构造子」变成可见 finding。**在 `recommended` 里**（gh#305 收口），`vuna-lint` 的第一遍与
+  「漏写构造子」变成可见 finding。它在 `recommended` 里（gh#305 收口），`vuna-lint` 的第一遍与
   `--select closed-adt-catch-all` 第二遍都覆盖它。
 - **有意保留的兜底写行级抑制**：确实是「开放分类法」的站点（如 native 后端的 `Instr` 派发，
   62 个构造子，兜底语义是「这条指令不参与本 pass 就透传」）用
@@ -329,37 +330,27 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - **结构遍历**：走 `Frontend.AstWalk`（`foldExpr` / `foldDecl`），因此覆盖 class 参数 kind、
   record update 字段与模板洞；族表来自 `FixityEnv.importedDeclsOf`（与 fixity 共用同一份
   已加载模块图，没有额外加载），同一文件单独 lint 与和别的文件一起 lint 结果一致。
-- **已知边界**：只覆盖 `case` 分支形态；函数多子句的反射兜底（`f _ = …`）尚未覆盖。
-  行级抑制 `-- vuna-lint: disable-next-line closed-adt-catch-all` 按兜底分支所在行生效。
+- **已知边界**：只覆盖 `case` 分支形态；函数多子句的反射兜底（`f _ = …`）不在判据内。
+  行级抑制按兜底分支所在行生效。
 
-## 4. 语料与测试
+## 语料与测试
 
-包 manifest `[test.family.*]` 的 `lint` / `fix` family（kind `lint` / `fix`）：
+包 manifest 的 `[test.family.*]` 里有两个 family：`lint`（kind `lint`）与 `fix`（kind `fix`）。
 
-- `packages/lint/test/corpus/lint/*.vuna` + `.out`：报告 golden 与退出码（01–04 为回归基线，05–14 覆盖
-  dispatch 两条规则与「不报」形态；15–18 覆盖 Bool 变量 if 的 clause/alt 报告、不报形态与
-  模板字符串分支；19 覆盖 `list-literal`：`::` 闭合链 / 类型位置报告，以及裸 `Nil` / `Cons`、
-  pattern、开放链、注释行、既有字面量不误报；21 覆盖 `pair-sugar`：类型/值/模式、
-  右嵌套展平、左嵌套多轮、部分应用与既有元组不报、注释/跨行报告但不可修复；
-  22 覆盖 `nat-literal`：构造子结果类型、签名、clause / 嵌套 case 模式、表达式与裸 `Zero`，
-  以及开放链、`Nat.Zero`、裸 `Succ`、注释/跨行不误报）。
-
-`closed-adt-catch-all` 是 opt-in 规则，规则级回归在 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
-（两个显式分支的部分覆盖 / 全覆盖 / 非构造子匹配 / 单分支成对匹配不报 / 缺一个构造子 /
-跨文件族 / 同名族歧义）；CLI 面在 `packages/cli/test/steps/39_lint_cli.steps`（`--select`、
-全覆盖零 finding、单分支不报、源码抑制）。
-- `packages/lint/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等（01–06 回归基线，
-  07–15 覆盖 dispatch 两条规则与 let 解构；16–19 覆盖 Bool if 的 clause/alt/链提升、
-  as-pattern 与模板字符串分支；20 覆盖 `list-literal`：表达式/类型位置、括号剥离、
-  裸 `Nil` / `Cons` 与用户同形族不修、注释行不修、幂等；21 覆盖 `pair-sugar`：类型/值/模式、右嵌套展平、
-  左嵌套多轮、注释与跨行不修、幂等；22 覆盖 `nat-literal` 的类型/表达式/模式、
-  `Zero`、as-pattern 括号剥离、注释与跨行不修、幂等）。
+- `packages/lint/test/corpus/lint/*.vuna` + `.out`：报告 golden 与退出码，覆盖 dispatch 两条
+  规则、Bool 变量 if 的 clause/alt 报告与不报形态、`list-literal`、`pair-sugar`、`nat-literal`
+  的正例与「不报」形态。
+- `packages/lint/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
+- `closed-adt-catch-all` 的规则级回归在 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
+  （部分覆盖 / 全覆盖 / 非构造子匹配 / 单分支成对匹配 / 缺构造子 / 跨文件族 / 同名族歧义）。
 - `packages/cli/test/steps/39_lint_cli.steps`：`vuna.toml [lint]`、源码抑制、`--format json`
-  （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」，以及
-  `--select pair-sugar` 的报告 / `--fix` / 幂等 / 修完 `check` 通过。
-- `checks/vuna-lint.sh`：workspace 默认目标 + `--max-warnings 0`。
+  （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」、`--select` /
+  `--fix` / 幂等 / 修完 `check` 通过。
+- `checks/vuna-lint.sh`：workspace 默认目标 + `--max-warnings 0`（零 finding）。
 
-## 5. as-pattern 生成
+具体 case 清单用 `vuna test --all --list` 查看；语料组织见 [testing.md](testing.md)。
+
+## as-pattern 生成
 
 拆分 / 替换后，如果叶子体仍然引用 scrutinee，用 as-pattern（`x@pat`）保留绑定：
 
@@ -376,9 +367,9 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
 `keep b@False = b`；`mark label = if label == "x" then label else ...` →
 `mark label@"x" = label`。STR 把 as 绑定视作整个值（`patNames` / `pathInPat` /
 `patSizeStrict` 已支持），因此递归调用落在 as 模式的严格子项时仍能证明下降；但拆分本身
-不豁免终止性检查（见 §6）。
+不豁免终止性检查（见「已知边界」）。
 
-## 6. 已知边界
+## 已知边界
 
 - **dispatch 规则只报告可安全自动修复的形态**：不可安全折叠的情形（非最后 clause、clause
   head 跨行、含注释 / tab / CR、分支体无法安全收束等）**不报告**（语料期望为空输出）。
@@ -386,18 +377,18 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   因为「应写成列表字面量」本身是确定的；`pair-sugar` / `nat-literal` 同样把跨行 / 含注释的
   应用 / 链报告为 not auto-fixable。
 - **`list-literal` 的模板插值洞跳过**：lint 只拿到顶层 token 列表，`EInterp` 洞内 token
-  不可见，切片右边界不可靠；formatter 同样不保留洞内注释（已知边界）。
-- **`pair-sugar` 只认裸名 `Tuple2`（历史名 `Pair`）**：带模块前缀的名字、记录字段模式、裸名（值传递 /
-  部分应用）与模板插值洞不处理；作用域语义由 `vuna check` 裁决。
+  不可见，切片右边界不可靠；formatter 同样不保留洞内注释。
+- **`pair-sugar` 只认裸名 `Tuple2`（历史名 `Pair`）**：带模块前缀的名字、记录字段模式、裸名
+  （值传递 / 部分应用）与模板插值洞不处理；作用域语义由 `vuna check` 裁决。
 - **`nat-literal` 只认裸名 `Zero` / `Succ` 的闭合链**：开放链（`Succ n`）、带模块前缀的
   名字与注释不报；表达式推断位置的字面量默认 `Int`，只有期望类型是 Nat 时才与构造子链
   等价，`vuna check` 是最终裁决。模式改写取决于精化器让 Nat 字面量模式按 `Zero` / `Succ` 视图参与矩阵
-  （[type-system.md](type-system.md)）；单 clause 函数直接体里的可提升 `case` 会先被
+  （[type-system.md](../language/types.md)）；单 clause 函数直接体里的可提升 `case` 会先被
   `dispatch-lift` 整段覆盖，`--select nat-literal` 下其中的模式 finding 可能被吞掉
   （`dedupFindings` 在配置过滤之前），默认推荐配置的多轮 `--fix` 会先提升再改写。
 - **`closed-adt-catch-all` 只认本文件与显式 import 闭包里的 `data` 族、且只认 `case` 形态**：
   显式分支少于 2 个的兜底不算命中（成对 / 单点匹配，或族名无从推断）；同名族歧义时漏报；
-  函数多子句的反射兜底（`f _ = …`）不在判据内，规则只覆盖 `case` 的分支形态。
+  函数多子句的反射兜底（`f _ = …`）不在判据内。
 - **提升只在直接体**：嵌套 dispatch 需要上下文分发，lint 不做；保持原形。
 - **子句拆分只对单 clause 函数**：多 clause 函数里拆子句可能暴露 unreachable clause，
   因此 `if` / `case` 的 clause 拆分都要求 `countFunClauses == 1`；多 clause 函数的 Bool
@@ -410,7 +401,7 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   `list-literal` / `pair-sugar` / `nat-literal` 不改变 clause 结构，因此这类函数的体仍会扫描。
 - **Bool 名字解析**：Bool if 提升按源码名字生成 `True` / `False` 模式；vuna 包内它们就是
   canonical `Core.Bool` 构造子。用户自定义同名构造子的极端情况不由 lint 判定，`vuna check`
-  是最终裁决（与现有 case 拆分边界一致）。
+  是最终裁决（与 case 拆分边界一致）。
 - **只做提升，不做 Bool 化简**：`if c then True else False` 在定义级会被提升成
   `f True = True` / `f False = False`，而不会化到 `f c = c`（后者需要作用域/名字解析，
   且对 `if c then False else True` 会自递归成 `not`）。语言惯例里「Bool 不做字面量搬运」
@@ -419,8 +410,8 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   通过 `vuna check` 的程序（DT 已强制 `case` 穷尽）。把 case 拆成多 clause 会改变 SCT 的
   分析形态；若某个递归函数拆分后 SCT 找不到下降环，应改进 SCT 或收窄规则，不能靠 lint 层
   豁免（CI 门禁要求零 finding）。
-- **CI 门禁**：`checks/vuna-lint.sh` 执行 `vuna lint --max-warnings 0`，
-  扫 workspace 各包的 lib/app，要求零 finding；配置来自根 `vuna.toml`，没有按文件的过滤豁免。
+- **CI 门禁**：`checks/vuna-lint.sh` 执行 `vuna lint --max-warnings 0`，扫 workspace 各包的
+  lib/app，要求零 finding；配置来自根 `vuna.toml`，没有按文件的过滤豁免。
 - `--fix` 产物保证可重新 parse；不保证 `vuna fmt` 幂等（部分既有语料的期望产物保留
   lift 的换行体形态）。新增 fix 语料按 fmt 规范形态设计并验证幂等。
 - `dispatch-lift` 只处理顶层 DFun 的 clause 与 case alt 的直接体；instance 方法、
@@ -429,3 +420,10 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
 - **未使用 import 不是 lint 规则**：`UN_UnusedImport` 由 loader 判定（需要 exports / fixity
   闭包 / 实例 / 重导出），修复走 `vuna check --fix` 或 LSP quick fix；lint 不重复判定，
   避免第二套使用集与 check 结论漂移。
+
+## 相关阅读
+
+- 格式化规范形：[fmt.md](fmt.md)
+- 诊断码、`--fix` 与 warning 策略：[cli.md](cli.md)
+- lint 在编辑器里的诊断与 quick fix：[lsp.md](lsp.md)
+- 语料与 family 配置：[testing.md](testing.md)；`vuna-lint` 门禁：[testing-gates.md](testing-gates.md)

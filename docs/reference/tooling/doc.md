@@ -1,15 +1,14 @@
-# API 文档与检索（docstring / HTML / search）
+# docstring、`vuna doc` 与符号检索
 
-本文覆盖 `vuna doc`（docstring → 单文件交互 HTML）与 `vuna-dev map search`（名称 / docstring /
-类型检索），以及它们共用的索引与边界。LSP hover、错误码体系见
-[tooling.md](tooling.md)；对象库形态见 [cache.md](cache.md)。
+本文覆盖 docstring 的识别与语法、`vuna doc`（单文件交互 HTML）、`vuna-dev map search`
+（名称 / docstring / 类型检索）以及它们共用的符号索引。LSP hover 见 [lsp.md](lsp.md)，
+命令面与退出码见 [cli.md](cli.md)，对象库形态见 [cache.md](../compiler/cache.md)。
 
-## 1. docstring
+## docstring
 
-docstring 是**源码注释**的一种，由工具链识别；编译器不解析、AST 不保存，因此不进入
-TCB，也不需要 seed rotation。
+docstring 是**源码注释**的一种，由工具链识别；编译器不解析、AST 不保存，因此不进入 TCB。
 
-### 1.1 语法
+### 语法
 
 ```vuna
 -- | 模块文档第一行。
@@ -52,7 +51,7 @@ data Wrap a : Type where
 - 孤儿 doc、缩进错误、普通注释都忽略（不报错）。
 - 私有名（`_` 前缀）不进入文档与 `--check`，但仍在 `vuna-dev map` / `vuna-dev api` 索引里。
 
-### 1.2 docstring 内的 Markdown 子集
+### docstring 内的 Markdown 子集
 
 `vuna doc` 在**生成期**把 docstring 渲染为 HTML（客户端不解析 Markdown）：
 
@@ -61,38 +60,44 @@ data Wrap a : Type where
 - `[Module.name]` 交叉引用：解析为页面内锚点，未解析则原样输出；
 - 其余文本一律 HTML 转义。
 
-## 2. `vuna doc`
+## `vuna doc`
 
 ```console
 vuna doc [--check] [--package NAME] [DIR [OUT]]
+vuna doc --check <dir>
 ```
 
 - 默认输出 **一个自包含 HTML 文件**：`DIR=.` → `docs/api.html`，其他 `DIR` →
-  `DIR/docs/api.html`；父目录逐级创建。
+  `DIR/docs/api.html`；父目录逐级创建。生成物只有 `docs/api.html`（gitignored）。
 - `DIR` 是 workspace 根（含 `[workspace].members`）时渲染所有包（根包存在时包含根包）；是单个包时只
   渲染该包；`--package NAME` 只保留指定包。
 - 每个包尊重自己的 `[export].modules`（按 manifest 顺序；缺模块是错误，exit 2）。
 - `--check` 不写文件：逐个报告 `[export].modules` 内模块的**顶层条目**缺失 docstring
   （不论该符号是否导出；前置 `-- |` 与尾随 `-- ^` 都算；私有名 `_` 前缀跳过），有缺失
   exit 1；成员（构造子/字段/方法）不强制。
-- 覆盖门禁 `check:vuna-doc-coverage` 在 `pr` / `deep` 组跑一整棵 workspace 树：缺失数按
-  `packages/<包>` 归组，与 `checks/data/doc-coverage.baseline` 比对——任一包超过基线即失败，
-  低于基线只打印 `WARN`（基线只降不增，人工下调）。范围与计数口径见
-  [testing-checks.md](testing-checks.md)「docstring 覆盖（`vuna-doc-coverage`）」。
+- 生成每次都重新解析 + 渲染（不落对象库）：解析按包分块并行（父线程解析上下文，worker
+  只读文件），渲染是单遍拼接，不做平方级累加。
 - 输出包含：标题/统计、搜索框、包/kind 过滤、左侧 TOC、模块/符号章节、签名代码块、
   docstring 渲染、内嵌搜索 JSON 与客户端 JS。无外部 CSS/JS/CDN，`file://` 直接打开。
 - HTML 是可复现的：无时间戳/随机数，同一 DocBook 两次生成逐字节一致。
 
-### 2.1 单文件 HTML 的搜索框
+### 单文件 HTML 的搜索框
 
 搜索框是**客户端**检索：名称 / 全名 / 签名 / docstring 子串，附带包与 kind 过滤；
 `/` 聚焦、`Esc` 清空、结果点击跳锚点。它**不做类型匹配**：输入含 `->` / `=>` 时页面会
-提示改用 `vuna-dev map search --type`（类型检索的唯一实现仍走索引，避免在 JS 里重写合一器）。
+提示改用 `vuna-dev map search --type`（类型检索的唯一实现走索引，不在 JS 里重写合一器）。
 
-## 3. `vuna-dev map search`
+### docstring 覆盖门禁
+
+`check:vuna-doc-coverage` 在 `pr` / `deep` 组跑一整棵 workspace 树，把缺失数按
+`packages/<包>` 与 `checks/data/doc-coverage.baseline` 比对，基线只降不增。范围、计数口径与
+复现命令见 [testing-gates.md](testing-gates.md)「docstring 覆盖」。
+
+## `vuna-dev map search`
 
 ```console
 vuna-dev map search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <query...>
+vuna-dev map search --type "a -> a"
 ```
 
 - 默认：查询含 `->` / `=>` 走类型检索，否则名称 + docstring 检索；三个模式 flag 互斥。
@@ -100,15 +105,15 @@ vuna-dev map search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <q
 - `--json` 输出 schema `vuna-search/1`：`query` / `mode` / `hits[]`（module、name、kind、
   signature、doc、line、score、match）。
 - 退出码：0 命中、1 无命中、2 用法 / 查询解析 / 非 workspace 错误。
-- 查询是位置参数拼接（类型查询可含空格），例如 `vuna-dev map search --type "a -> a"`。
+- 查询是位置参数拼接（类型查询可含空格）。
 
-### 3.1 名称 / docstring 打分
+### 名称 / docstring 打分
 
 - 名称：全名精确 > 裸名精确 > 裸名前缀 > 裸名子串 > 全名前缀 > 全名子串 > 模块名子串。
 - docstring：查询按空白分词，要求全部 token 出现在 doc 中；命中加分。
 - 名称与 doc 命中相加；同分按名字升序，保证确定性。
 
-### 3.2 类型检索（parse 级）
+### 类型检索（parse 级）
 
 查询与索引里的签名都来自 **parse 级 `symType`**（`Vuna.Toolkit.TypeRender.renderType` 的可回读文本），
 不跑类型检查、不做实例/隐式解析。
@@ -123,7 +128,8 @@ vuna-dev map search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <q
 类型文本的列表语法：`Vuna.Toolkit.TypeRender` 把 parser 的保留名 `@vuna@list@nil` /
 `@vuna@list@cons` 还原成 `[]` / `[a, b]`；`a :: b` 仍打印为中缀（闭合 `::` 链**不**改写成
 `[...]`，保持 `symType` 的 parse 级形状与查询拼写一致）。因此 api/doc/search/hover 里不会
-出现保留名或前缀形式 `(:: a b)`；源码侧的归一由 `vuna lint --fix` 的 `list-literal` 负责。
+出现保留名或前缀形式 `(:: a b)`；源码侧的归一由 `vuna lint --fix` 的 `list-literal` 负责
+（见 [lint.md](lint.md)）。
 
 匹配模式（按优先级/分数）：
 
@@ -138,19 +144,19 @@ vuna-dev map search [--type|--name|--doc] [--module PFX] [--limit N] [--json] <q
 查询本身与签名文本完全相同还会加 exact bonus。单个符号的类型不可解析时跳过，不影响其他
 命中；查询解析失败 exit 2。
 
-### 3.3 已知边界
+### 已知边界
 
 - 类型名解析是**语法级近似**：短名歧义时回退源码短名比较；不按 import 闭包解析。
 - 无实例/隐式参数/依赖相等/类型别名展开的语义匹配；`Eq a =>` 约束在检索中忽略。
 - 没有语义级检索（精化后比较），CLI 也没有 `--semantic`；见 [债务清单](https://github.com/vuna-lang/vuna/issues?q=label%3Adebt)。
 - 文档输出是单页 HTML；没有多页站点 / 搜索服务 / 托管。
 
-## 4. 索引 v3
+## 索引 v3
 
-`vuna doc` 直接按源码构建 DocBook；`vuna-dev map search` / `vuna-dev api` / LSP 用索引。索引在进程内
-构建：`vuna-dev map` / `vuna-dev api` 每次调用重建（不落对象库），LSP 在会话内复用。扫描范围是
-workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git / url 依赖须先 `vuna deps fetch`
-物化，缺 `.complete` 时建索引报 `PKG_NotMaterialized`，不静默跳过。
+`vuna doc` 直接按源码构建 DocBook；`vuna-dev map search` / `vuna-dev api` / LSP 用索引。
+索引在进程内构建：`vuna-dev map` / `vuna-dev api` 每次调用重建（不落对象库），LSP 在会话内
+复用。扫描范围是 workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git / url
+依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时建索引报 `PKG_NotMaterialized`，不静默跳过。
 
 索引记录（schema `vuna-index 3`）每个符号一条，8 个字段：
 `module` / `name` / `kind` / `line` / `col` / `sig` / `doc` / `type`。
@@ -160,21 +166,10 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 - 版本标记是 `vuna-index 3`；不是这个 schema 的索引数据一律全量重建。
 
 `vuna-dev api` / LSP hover 只显示 `symDoc`（docstring），普通注释不出现；多行 doc 逐行缩进。
-
 `vuna-dev api <Module>` 在标题下先输出**模块 docstring**（`ModuleInfo.modDoc`），再列符号行。
 模块是否存在以索引的模块表为准：没有导出符号的模块也输出标题与文档。
 
-## 5. 设计参照
-
-- **Haddock**：`-- |` 前置文档、续行语义；vuna 取 `-- |` / `{- | -}` 与**同一行**的尾随
-  `-- ^` / `{- ^ -}`（不取写在目标下一行的尾随形式：fmt 会把单独成行的注释挂到下一条目，
-  归属会变；见 §1.1）。
-- **Idris2**：`|||` 是语言级 doc comment；vuna 不采用，因为 Lexer/Parser/AST 在 seed 闭包内，
-  改语法需要 seed rotation，而工具链侧注释提取已能满足 hover / 生成 / 检索。
-- **Hoogle**：类型查询 + 多种匹配强度（exact/equivalent/instance/partial）；vuna 的
-  `alpha/general/specific/result/overlap` 是其 parse 级近似。
-
-## 6. 实现导航
+## 实现导航
 
 | 模块 | 职责 |
 | --- | --- |
@@ -189,5 +184,13 @@ workspace 包与 `[dependencies]` 闭包的 `lib/`（按包目录去重）；git
 | `Vuna.Toolchain.Search.Run` | `vuna-dev map search` 参数与输出 |
 | `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
-测试：`packages/toolchain/test/corpus/doc/check.sh`、`packages/toolchain/test/corpus/search/check.sh`、`packages/toolkit/test/corpus/index/check.sh`；
-LSP hover 见 `packages/lsp/test/corpus/lsp/smoke.sh`。
+语料：`packages/toolchain/test/corpus/doc/check.sh`、`packages/toolchain/test/corpus/search/check.sh`、
+`packages/toolkit/test/corpus/index/check.sh`；LSP hover 见 `packages/lsp/test/corpus/lsp/smoke.sh`。
+
+## 相关阅读
+
+- LSP 的 hover / completion / codeAction 行为：[lsp.md](lsp.md)
+- 命令树、flag 与退出码：[cli.md](cli.md)
+- 索引在测试里的覆盖口径：[testing.md](testing.md)
+- docstring 覆盖门禁：[testing-gates.md](testing-gates.md)
+- 对象库与接口缓存：[cache.md](../compiler/cache.md)

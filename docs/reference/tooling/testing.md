@@ -1,0 +1,598 @@
+# 测试体系：suite、corpus 与包内测试
+
+本页覆盖测试的**写法与运行口径**：形态怎么选、family 配置、期望文件、后端矩阵与 area、
+steps DSL、执行模型、构建缓存与共享对象库、断言口径。门禁分组、CI 分片、后端自举
+conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测试引擎的分层实现见
+`packages/test/`（模块清单用 `vuna-dev api Test.Engine` 查）。
+
+## 选择测试形态
+
+按「被测对象」选形态；三种写作形态共用对象库与 `Test.Expect` 断言，但入口与隔离级别不同。
+`matrix` 不是独立形态，是 component 的后端执行模式：
+
+| 形态 | 放哪 | 入口 | 断言 / 期望 |
+| --- | --- | --- | --- |
+| **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` |
+| **sidecar** | `<pkg>/test/cases/<name>/case.toml` | `vuna test <pkg>` | 声明式 `run` / `exec` + `exit` / `out-equals` 等 `Test.Expect` |
+| **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） |
+| **scenario** | `<pkg>/test/steps/*.steps` | `vuna test` | 行式 DSL（`run:` / `exit:` / `out-*` / `file-*`） |
+| **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在三端逐字一致 |
+
+真实示例：`packages/obs/test/Typed/Smoke.vuna`、`packages/vunac/test/Typed/Elab.vuna`、
+`examples/multi/test/cases/greet/case.toml`、`packages/cli/test/steps/90_steps_dsl.steps`、
+`packages/vunac/test/corpus/pure_cross/02_dobind_reuse.vuna`。
+
+最短路径：
+
+```console
+nix run .#vuna -- test packages/obs                        # 包内 typed
+nix run .#vuna -- test packages/vunac --filter Typed/Elab
+nix run .#vuna-run-tests -- --only compiler/run/01_arithmetic   # component（与 CI 同口径）
+nix run .#vuna-run-tests -- --only cli/steps_native/90_steps_dsl  # scenario
+nix run .#vuna -- test packages/vunac --only run/01        # 单个 suite 文件
+nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格式化
+```
+
+`typed` 需要编译器内部路径时用 `packages/vunac/test/Support/CompilerKit.vuna`
+（`withPkg` / `evalExpr` / `checkSource` / `compileSource`），它在 `test/Support/`，不会被
+`vuna test` 当作用例发现。
+
+## sidecar case（`test/cases/<name>/case.toml`）
+
+一个目录一个 case，`case.toml` 只写输入、动作与断言。框架只有两个动作——`exec`（起一个
+子进程）与 `run`（构建并运行被测程序）；进程内的定制测试仍是 typed 形态的普通 Vuna 代码。
+两种形态在同一个 `vuna test <pkg>` 里执行。
+
+```toml
+[case]
+id = "cases/greet"
+
+[input]
+package = "."              # run 的目标；省略时用所在包根
+
+[[observe]]
+run = []
+exit = 0
+out-equals = "hello"
+
+[[observe]]
+exec = ["sh", "-c", "printf hi"]
+exit = 0
+out-equals = "hi"
+
+[cross]
+of = [0, 1]                # 多个观测的输出一致
+expect = "text"
+
+[policy]
+timeout = 60
+```
+
+- 观测产出统一形状：退出码 / stdout / stderr / 超时 / 进程内值 / 会话逐轮输出 / 产物；
+  断言池是 `EText` / `EBytes` / `EExit` / `EFile` / `EMultisetText` / `EValue` / `ECross` /
+  `ETurn` / `EContains` / `ENotContains` / `EFileExists` / `EFileAbsent`（`Test.Expect`）。
+- `run` 走 `vuna run <input> -- <args>`，执行侧剥掉 `build.sh` 开头连续的 `compile` / `built` /
+  `skipped (library)` 进度行，所以断言看到的是被测程序自己的 stdout。
+- `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$PKG` 在执行时展开。
+- 解析失败是 discovery 失败（`Broken`），不静默跳过；`--filter` / `--only` 同时作用于 typed
+  与 sidecar（sidecar 的相对 id 是 `sidecar/<目录名>`）。
+
+## family 配置
+
+`[test.family.<name>]` 的字段与默认值（`Test.App.Suite` 解析）：
+
+| 字段 | 作用 | 默认 |
+| --- | --- | --- |
+| `dir` | 夹具目录，相对 suite 文件所在目录（即 `<pkg>/test`） | 必填 |
+| `kind` | `auto` / `golden` / `error` / `check-ok` / `check-error` / `check-session` / `lint` / `fix` / `steps` | `auto` |
+| `entry` | 目录型 family 的入口文件；设置后每个子目录一个 case | 无 |
+| `interp` / `check` / `compile` / `run` | 各阶段上限（关掉即不跑）；`.out` 默认解释优先，编译由 `--verify-compile` 打开 | `true` / **`false`** / `true` / `true` |
+| `compare_interp` | 要求 interp 与 run 输出一致（只有两者都跑时生效） | `true` |
+| `tags` / `areas` | 附加 tag / 影响面（派生 `area:*`） | `[]` |
+| `timeout` | case 超时秒数 | `[test].timeout`（300） |
+| `exclude` / `include` | 文件名子串排除 / 白名单 | `[]` |
+| `matrix` | 后端矩阵分类（`tool` / `pure` / `pure-cross` / `effect-*`） | `tool` |
+
+`check` 默认是 `false`：语言 fixture 要跑 check 阶段必须显式写 `check = true`。
+`kind = "error"` 与 `auto` 走同一条「按期望文件后缀推导」的路径，只是语义提示。
+
+**`.out` 的执行策略**：默认 `--exec=auto`，对 `interp = true` 的纯 case 只跑进程内解释，
+不再 `compile + build + run`；需要同时验证 codegen / runtime 时加 `--verify-compile`
+（夜间 `checks.vuna-tests-verify` / 发布前全量）。`.run.out` / `.run.err` / `.run.exit`
+仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 逐行列在
+`test/suite/interp-compile.txt`（case id，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
+防止把真实回归静默降级成编译。`--exec=compile` 可对单次 run 强制编译执行。
+
+## 引擎分层与执行路径
+
+| 层 | 位置 | 职责 |
+| --- | --- | --- |
+| 通用测试库 | `packages/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Action` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` / `Property` |
+| 仓库测试适配器 | `packages/test/app/Vuna/*`（插件 `vuna-test`） | 发现包内 typed / family / steps，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
+
+两条执行路径：**suite**（`vuna test --all` → `Test.Cli` → `Test.Run.runSuite` → `Test.Driver`，
+单进程，`--jobs > 1` 且非 fail-fast 时按 LPT 分桶、桶体在 `parMapEffWith` 里顺序执行，每桶
+独立 `Env`）与 **typed wrapper**（生成 wrapper 调 `Test.Harness.runTypedModule`，内部
+`Test.Engine.runProjectMixed` + `Test.RealHost`，选择条件经环境注入）。报告都走 `Test.Report`。
+
+要点：
+
+- suite 只有一个执行器：discovery 在 `Test.App.Suite` 从 `[test.family.*]` 为每个夹具构造
+  `Suite.Case`（元数据 + `caseBodyOf env`）；`Test.Run` 装成 `Test.Source`，
+  **选择 / 分片 / LPT / 报告 / 退出码全部交给 `Test.Driver`**（与 family / steps 同一条接缝）。
+- 没有持久化的 verdict 缓存：golden / error / steps 每次都真正执行；可复用的只有输入寻址的
+  模块状态（对象库）与包内测试的二进制构建缓存——命中缓存仍会真正执行二进制。
+- case 模型 `Test.Case`：`caseId`（`<owner>/<family>/<name>`）、`caseMeta`（tag / tier /
+  `layer:` / `matrix:` / `backend:` 标签 / lane / isolation / 超时预算）、`caseState`
+  （`Ready` / `Skipped why` / `Broken why`）、`caseBody : Eff [TestActionOp, TestEnv] Unit`
+  （断言写进 `Bundle`）。`Meta` 默认 `Meta [] "fast" [] InProc Shared 0 0`。
+- 过滤顺序：id → tag → tier → matrix → 子串（id 或任一 tag 含子串）。`Test.Driver.shardBy`
+  是 suite / 包内测试共用的**按耗时 LPT 分片**；LPT 权重由 `Test.Driver.withCost` 注入
+  （suite 用 `.local/test-suite/costs.tsv` 覆盖 `test/suite/costs.baseline`，包内测试用
+  `metaCostHint`，缺省 1）。
+- 断言与观测：corpus body 的每段执行（interp / check / compile / build / run / lint / fix）
+  投影成 `Test.Observe.Stage`，由 `Test.App.Pipeline.Judge` 统一记录；`Pipeline.Diag` 把诊断
+  投影成 `severity|code|file|line|col` 规范行；steps 的一步投影成 `Observation` 后用
+  `checkObservation` 判期望（`Test.Run.StepAction` 的 `SaRun` / `SaRead` / `SaCli`）；
+  构建桶 `.lock` 协议在 `Test.App.Lock`。
+- 宿主：`Test.Host` 定义一阶 `HostOp`；`runHostReal` 翻译成 `Base.Effect.*`（`HostRun` 经捕获
+  helper 落 `procOutDir`，退出码 124/137 记超时），`runHostMock` 在 `MutRef HostMock` 上解释并
+  记录调用，`runHostPure` 只允许固定时钟，`runHostClock` 只允许时钟。`TestActionOp` + `scope`
+  把编译器动作切成子计算，经 `runScoped` 执行，其余效应由外层 handler 链解释。
+- 当前边界：`Test.Bundle` 的 stdout / stderr / artifacts / trace 字段还没有写入者；`caseMeta`
+  的 `isolation` 没有执行语义（隔离由 `store-isolated` 或显式私有目录完成）；`Lane = Process`
+  没有独立硬超时 / 崩溃隔离。
+
+## typed frontend（`test/Typed/*.vuna`）
+
+包内 `test/Typed/<Name>.vuna` 是一个普通模块（`module Typed.<Name> where`），导出
+`cases : List Test.Case.Case`：
+
+```vuna
+module Typed.Smoke where
+import Base
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+
+export cases : List Case
+cases = [caseOf "smoke/eq" (check (expectEq "eq" "a" "a"))]
+```
+
+`vuna test` 会为每个 typed 模块生成 wrapper 入口，wrapper 只 import typed 模块并调用
+`Test.Harness.runTypedModule`：运行目录与选择条件都在运行时从环境读，模块内部用
+`Test.Engine.runProjectMixed` + `Test.RealHost` 执行 `cases`（wrapper 内 jobs=1；外层
+`Test.Driver` 仍按 `--jobs` 在模块之间并行）。失败时 wrapper 打印一次 pretty 报告并
+`exit 1`，外层把这份输出并入失败详情。
+
+`--list` 仍只到模块级（`Typed/<Name>.vuna`）；模块内部 case id 在运行时加上
+`"<模块 id>::"` 前缀（例如 `compiler/typed/Typed/Elab.vuna::typed/elab/arith`），
+`--case PAT` 按这个 id 的子串只跑匹配的 inner case。`--case` 会选中作用域里的全部 typed
+模块；没有命中的模块只告警、不算失败。文件级 `--filter` / `--only` 也会转发给 wrapper；
+选择条件走环境变量，不改变 wrapper 源码或缓存键。
+
+需要跑编译器进程内路径（parser / elab / check / interp）时用 `runScoped (scope …)` 包住
+`Eff [FsOp, EnvOp, ProcessOp]` 的调用（示例见 `packages/vunac/test/Typed/Elab.vuna`）。
+模块要 import `Test.*` 时在包 manifest 里声明 test-only 依赖：
+
+```toml
+[test-dependencies]
+vuna-test = "../test"
+```
+
+`[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / seed 不加载）；示例见
+`packages/obs/test/Typed/Smoke.vuna`。进 seed 的包加这个 section 时先确认当前 seed 仍能
+构建该包（`nix build .#vunac-ocaml-seed`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
+轮换。
+
+`CompilerKit`（`import Support.CompilerKit`）依赖 `Vunac.*` 与 `PackageContext`，因此不能
+放进只依赖 base 的 `vuna-test`，也不会被 `vuna test` 当作用例发现。组合子：`withPkg` /
+`withPkgCheck`（在当前包上下文里跑 `Eff [FsOp, EnvOp, ProcessOp]` 动作）、`evalExpr`
+（REPL 口径求值，返回 `Check String`）、`checkSource name source`（片段写到
+`<pkg>/.typed-tmp` 后 `dtCheck`，返回诊断列表）、`compileSource name source`（片段当入口编译到
+`.typed-tmp/compile-<name>`，返回单元数）。
+
+## 包内测试构建缓存（`--cache-dir`）
+
+typed 模块的 wrapper 第一次运行会走 DT 精化 → codegen → `build.sh` 链接；成功后把二进制放到
+`<cache-dir>/pkg-test/<owner>/<key>/bin/vuna-test`。key 由 typed 模块源码、wrapper 源码、
+typed 模块与 wrapper 固定 import 的传递闭包、测试上下文、manifest、编译器身份与 `ffi`
+摘要组成；`--filter` / `--case` 等选择条件走运行时 env，不影响 key。命中后直接执行缓存二进制，
+跳过精化 / 产码 / 链接；`built` 标记只在链接成功后写入。
+
+跨 run 的构建桶：非入口模块的生成物与 `.vuna-build` 留在
+`<cache-dir>/build/<owner>/<serial|par-i>`（并行桶用 `par-i`，串行用 `serial`）；同一桶的
+codegen / `build.sh` 由 `.lock` 串行化。二进制缓存 miss 时，非入口 `.cmx` 仍命中 stamp，
+只重编入口 `Main` + 链接。
+
+测试上下文（`packageTestContext`）的接口影子写允许按入口闭包**部分写入**：不再要求一次
+覆盖全部 `[export].modules`。依赖接口热时，第一个入口写完后，后续入口只精化自己的新模块，
+非入口模块从接口复用。
+
+逐模块 codegen 文本复用：构建桶里的 `.codegen-reuse/<模块>.meta` 记录模块键（输入摘要
+`cmAddr` + 编译器二进制身份）、输出路径与直接依赖；键命中且 `.ml` 存在时跳过该模块的
+lowering / 生成，只生成入口 `Main`。`VUNA_CODEGEN_REUSE=0` 关闭复用（排障 / A-B 对拍）。
+默认缓存根与 suite 相同（`--cache-dir` 覆盖，相对路径按项目根解析）；清空
+`<cache-dir>/pkg-test` 即可回收。
+
+## 属性测试（`Test.Property`）
+
+`packages/test/lib/Test/Property.vuna` 提供确定性生成器 `Gen a`（`genRun seed size`，配
+`mapGen` / `genConst` / `genIntRange` / `genBool` / `genChar` / `genString` / `genList` /
+`genMaybe` / `genPair` / `oneOfGen`）与收缩器 `Shrink a`（`shrinkRun`，配 `noShrink` /
+`shrinkInt` / `shrinkList` / `shrinkString`）。
+
+`mkProperty name gen shrink render` 默认 seed=1 / size=16 / runs=100（`withSeed` / `withSize` /
+`withRuns` 调整）；`runProperty` 按 `runs` 递增种子采样，首个失败点贪心收缩，返回
+`Counterexample`（seed / size / 原值 / 收缩值 / 步数 / 轮数）。断言入口：`Test.Expect.forAll`
+（纯谓词）与 `Test.Env.forAllE` / `forAllEff`（effectful 谓词，失败写 `property` 事件）。
+
+property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 PR 门禁，nightly 的
+`pkg-shard` / `suite` 组覆盖。
+
+## 阶段矩阵：期望文件后缀
+
+夹具的阶段参与由**期望文件后缀**表达（`<base>.<stage>.<artifact>`），family 旗标只是
+各阶段的上限（关掉即不跑）。文件型夹具的 base 是 `*.vuna` 去掉扩展名；目录型夹具用
+`expected.*`：
+
+| 期望文件 | 语义 |
+| --- | --- |
+| `<base>.diag.json` | **负例的唯一期望载体**：结构化诊断（`check --json` 聚合文档）。断言 `(severity, code, file, line, col)` 多重集 + 条数，**不比对文案**；`--bless-diag` 生成 |
+| `<base>.interp.out` | 只跑 interp golden（无 compile/run） |
+| `<base>.run.out` | 只做 compile+build+run golden |
+| `<base>.run.err` | 产物运行期错误片段；退出码断言非 0 |
+| `<base>.run.exit` | 期望退出码（n=0 断言恰好 0；n>0 断言恰好 n） |
+| `<base>.out` | **共享** golden：interp 与 compile+run 都开，断言输出一致 |
+| `expected.diag.json` | 目录型夹具的负例期望（同上，路径相对夹具目录） |
+| `expected.out` / `expected.run.*` | 目录型夹具的正例期望 |
+
+矛盾组合进入 `Broken` 状态，不静默跳过：golden（`.out`/`.interp.out`/`.run.out`）与
+`.diag.json` 并存、`.run.out` 与 `.run.err`/`.run.exit` 并存、family 关掉某阶段但夹具带
+该阶段期望、无任何期望文件。「只跑 compile+run、不跑 interp」由「有 run 期望而无 interp
+期望」表达。负例只用结构化返回值：`warning` 由 `.diag.json` 里 `severity = "warning"` 的条目
+表达；「warning 让退出码变 1」是 `--deny-warnings` 的 CLI 语义，由 steps 覆盖。
+
+## 后端矩阵分层
+
+三个后端的能力面不同，suite 用 family 的 `matrix` 键（steps 用 `# matrix:` 头）把用例分成
+两层六类；分类决定该 case 参与哪些目标：
+
+| matrix | 层 | 执行目标 | 内容 |
+| --- | --- | --- | --- |
+| `tool`（缺省） | 前端 / 工具 | ocaml | lint / fix / type_* / term / 诊断；不产生目标代码 |
+| `pure` | L1 纯 | ocaml（全量门禁） | 纯函数与纯代数效应 |
+| `pure-cross` | L1 纯 | ocaml + wasm + native | 三端差分精选集 |
+| `effect-common` | L2 副作用 | ocaml + wasm + native | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
+| `effect-native` | L2 副作用 | ocaml + native | process / sleep / mtime / 真实 cwd |
+| `effect-wasm` | L2 副作用 | ocaml + wasm | preopen 根、cwd=`/`、execPath=`""`、mtime=`Nothing` |
+| `effect-ocaml` | L2 副作用 | ocaml | stdin（另两端没有宿主实现） |
+
+- 取值在 `[test.family.<name>]` 的 `matrix` 键；steps 用任意位置的 `# matrix: <分类>` 覆盖
+  family 默认。未知取值是配置错误。
+- 后端能力的唯一真源是 `Compiler.Base.Intrinsics.hostSupportOf`（标签 × `ocaml` / `native` /
+  `wasm` → `full` / `partial` / `none`）。`partial` 表示「该标签下有 op 没实现」，家族分档是
+  粗粒度近似：用例只要不碰缺的那条 op 仍可进该后端（如 wasm 的 `FsOp` 缺 symlink，
+  `effect-common` 的相对路径 FS 仍在三端跑）。包内测试固定跑 OCaml，不提供 `--target`。
+- `--backend ocaml|wasm|native|all` 选执行目标：只保留 `matrixTargets` 允许该目标的 case；
+  未选中是**排除**，不是 skip（不影响 `--strict-skips`）。`--matrix <分类>` 精确筛选，
+  `--filter layer:pure|effect` 按层次筛选；每个 case 自动带 `layer:<层次>` 与
+  `matrix:<分类>` 两个 tag。
+- 跨后端 golden：夹具写进 case 私有包目录（`app/Main.vuna` + 指向 base 的 `vuna.toml`），
+  对每个目标 `pack --target` 后执行；wasm 走 `node wasm-host/run.mjs ... --dir <case-dir>`
+  （WASI preopen），native 直接跑静态产物，三者都以 case 私有目录为 cwd，FS 用例不污染源码树。
+- 期望文件按目标覆盖：`<base>.<backend>.out` 优先，否则共享 `<base>.out`——共享期望即三端
+  差分。没有 `--backend` 时只跑 ocaml；`effect-*` 分类即使只跑 ocaml 也走私有包目录。
+  机制断言（trap 文本、WAT / ELF 形状、import 缺失、ABI）留在 steps 的单后端用例，不进差分。
+
+## 影响面（area）
+
+`[test.family.<name>] areas = ["compiler-frontend", ...]` 声明这个族「哪一类改动最可能被它抓到」；
+每个 case 派生 `area:<名>` tag，`--area NAME` 按 tag 精确筛选（可重复，多值 OR）。
+`*.steps` 文件任意位置出现 `# areas: a, b` 即覆盖 family 的声明。
+
+- 文件型 family 可在目录里放 `areas.tsv`，逐夹具追加 area（与 family 的 `areas` 取并集）：
+  `<夹具名（不含 .vuna）>\t<area>[,<area>...]`，空行与 `#` 注释忽略。行指向不存在的夹具
+  会让 suite 报一个 `__areas_tsv__` 失败 case，改名后不更新表不会静默失效。
+- 前端子切片按 source 子系统切：`Parser` / `Lexer` / `Ast` / `Cst` 等只跑
+  `compiler-frontend-syntax`；`Frontend/Packages`、`Manifest` / `Toml`、`Macro` 跑
+  `compiler-frontend-load`；`Frontend/Canonical` 与未知前端文件仍跑完整的 `compiler-frontend`。
+- 这是**风险定向**，不是严格依赖图（严格算每段执行，前端改动会命中所有夹具）；漏检由 main
+  push 的完整 gate 与 nightly 的 `suite` 组兜底。
+- area 名与 PR 标签同一套词表（`checks/registry.toml` 的 `[plan.areas]`）；`audit/areas` 在全量
+  运行时校验「每个 case 至少一个 area tag 且都在词表内」。切片与 `minCases` 下限见
+  [testing-gates.md](testing-gates.md)。
+
+## 声明式步进用例（`*.steps`）
+
+一个 `*.steps` 文件 = 一个 case，挂在 `kind = "steps"` 的 family 下
+（`[test.family.steps_native] dir = "steps"`）。行式指令，`#` 注释；
+`run:` / `read:` / `cli:` 开新步，其余指令挂到当前步。每个 case 有独立 `TMPDIR` /
+`XDG_STATE_HOME`（REPL 历史），对象库共享（`VUNA_PKG_STATE`），可安全并行。
+
+```text
+run: sh -c 'printf "%s\n" "main : Int" "main = 1" > "$TMPDIR/pkg/Main.vuna"'
+exit: 0
+file-contains: $TMPDIR/pkg/Main.vuna "main = 1"
+for-each: corpus/packages/[01][0-9]_*/
+  cli: check "$TMPDIR/{name}"
+  exit: 0
+end:
+```
+
+| 指令 | 语义 |
+| --- | --- |
+| `run:` | 新起一步：`sh -c <cmd>`，cwd = suite 的 test 根，注入 `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT`（仓库根）/ `VUNA_TEST_ROOT`（suite 的 test 根）/ `TMPDIR` / `VUNA_PKG_STATE` / `XDG_STATE_HOME` / `XDG_CACHE_HOME` |
+| `cli:` | 进程内执行产品命令：`check` / `compile` / `build` / `pack` / `fmt` / `lint` / `doc` / `map search`；捕获 Console 与退出码，不 spawn `vuna`。行首可写 `KEY=VALUE` 覆盖环境；词法只支持空白分隔与成对引号，不支持管道 / 重定向 / glob / 命令替换 |
+| `read:` | 读文件内容作为该步输出（不执行命令）；文件缺失即失败 |
+| `exit:` | `0` / `nonzero` / 具体值；缺省断言 0 |
+| `out-contains:` / `out-not-contains:` | 合并输出必须包含 / 不包含该片段（可多条） |
+| `out-equals:` | 合并输出（去尾部换行）逐字相等；空值 = 空串 |
+| `out-equals-file:` | 合并输出（去尾部换行）与文件内容逐字相等（快照/诊断对拍） |
+| `file-exists:` / `file-absent:` | 路径存在 / 不存在 |
+| `file-contains:` | 文件存在且包含片段：`<path> <fragment>` 在首个空格处切分（路径不能含空格） |
+| `for-each:` … `end:` | 按 shell 词列表（可 glob）逐项重复块内步骤；`{item}` = 匹配项（去尾 `/`）、`{name}` = basename、`{stem}` = 去掉结尾 `.vuna` 的匹配项；匹配为空 = 显式失败；不支持嵌套 |
+| `parallel:` … `end:` | 每个 `run:` / `read:` / `cli:` 是一个独立分支，分支并发执行（上限 `Thread.parallelism`）；断言按分支收集；分支共享 case `TMPDIR`，写文件的步骤要用互不相同的路径；不能与 `for-each:` 嵌套 |
+| `build-group: <name>` … `end:` | 命名构建组：组内步骤在 run 级共享目录（`build/<compiler>-<base>/groups/<name>`，`$TMPDIR` 指向该目录）只执行一次；成功后写 `.complete` / `.spec`，后续同名同 spec 的 case 直接跳过。不同 spec 复用同名会失败 |
+| `use-build: <name>` | 声明使用一个构建组：检查 `.complete` 存在，并把 `VUNA_BUILD_<NAME>`（名字大写、非字母数字转 `_`）注入该 case 的所有步骤 |
+| `# requires: a, b` / `# requires-env: NAME` | 需要 `PATH` 上的命令 / 非空环境变量；缺任一项整条 case 记 `skip` |
+| `# areas: a, b` | 覆盖 family 的 areas（只认第一个 `# areas:` 行）；派生 `area:*` tag |
+| `# tier: tools\|integration\|fast` | 覆盖默认 tier（默认 `e2e`；`contains` 匹配，priority tools > integration > fast） |
+| `# matrix: <分类>` | 覆盖 family 的 matrix（`contains` 匹配） |
+| `store-isolated` | 文件**任意位置**出现该子串即用私有对象库 `${caseTmp}/state` |
+
+路径解析：`$TMPDIR` 展开成该 case 的私有临时根；相对路径按 suite 的 test 根解析（写
+`corpus/...`，不是 `test/corpus/...`）。每步额外断言没有被 timeout（超时取 case/family
+`timeout`），解析错误（未闭合 loop、指令出现在任何步骤之前等）让 case 显式失败。
+
+环境需求只在 runner 侧探针（`command -v` / 环境变量非空），不写进 case 断言：本地缺
+`node` / `wasm-tools` / `wasm-opt` 这类外部工具时该 case 记 skip 而不是失败；CI 的 e2e 工具集
+提供全部依赖，`--strict-skips` 于是不会让覆盖面静默缩小。
+
+## case 类型
+
+| family `kind` | body / 语义 |
+| --- | --- |
+| `auto` | 按期望文件后缀推导 golden/error/runtime（见阶段矩阵）；缺期望文件进入 `Broken` |
+| `golden` / `error` | 与 auto 同一推导路径（kind 只剩语义提示） |
+| `check-ok` / `check-error` | `Test.App.Pipeline.Check`：只跑 `vuna check`，必须 exit 0 / 必须 fail |
+| `check-session` | `Test.App.Pipeline.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
+| `lint` / `fix` | `Test.App.Pipeline.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码；`--fix` 后内容 vs `.expected` 并验证幂等 |
+| runtime | `Test.App.Pipeline.Runtime`：compile+build+run；片段（可选）+ 退出码（`.run.err`/`.run.exit`） |
+| seed | `Test.App.Pipeline.Seed`：用 `VUNA_SEED` 编译运行，验证 seed 冒烟 |
+| `steps` | steps 执行器：解释执行 `*.steps` 声明式用例 |
+| discovery 失败 | `Case.caseState = Broken`，显式失败而不是静默跳过 |
+
+## 执行模型
+
+- 发现 case 后按 `--jobs`（未给出时用 `[test].jobs`，再回落自动探测）建 N 个桶：
+  按 `Test.Schedule` 的 LPT 把 case 分到桶里，桶体在 `parMapEffWith` 里顺序执行；
+  `--fail-fast` 时单桶顺序跑，失败后不再启动后续 case。结果按全局下标合并。
+- `--jobs N` 显式；未给出时用包 `[test].jobs` / workspace `[test].jobs`，再回落探测到的全部
+  可用核（`VUNA_TEST_JOBS` 可覆盖）；`--jobs auto` 强制自动探测。
+- `--shard i/N`：在 `--jobs` 分桶之前先按耗时把选中的 case 均分成 N 桶（每份 suite 独立分桶，
+  `--all` 逐份调用，桶下标按 suite 序号轮转），只跑第 i 桶。union 覆盖全部 case（分桶数量对不上
+  时注入 `audit/shard` 失败 case）。
+- 每个 case 有独立临时目录与 per-case 超时；子进程输出经固定 shell helper 捕获
+  （`timeout -s TERM -k 10 ... >out 2>err`，可选合并）；超时按 `timeout` 建的进程组收尾，
+  steps 经 `sh -c` 起的孙进程一并退出。
+- runner 收到 INT / TERM 时，捕获 helper 把信号转给 `timeout` 建的进程组再等它退出；
+  有超时的 case 不会在 Ctrl-C 后留在后台。SIGKILL runner 时收不到信号：每次 run 在临时根写
+  `runner.pid`，下次启动先清扫这些根（进程已死 ⇒ 按 `TMPDIR` 收掉残留进程再删目录；
+  并发 run 的标记仍存活则跳过）。只在有 `/proc` 的平台生效。
+- 单次 `build.sh` 的并行度由 `VUNA_BUILD_JOBS` 控制（测试环境默认 1）：桶已经按
+  `--jobs` 并行，单个 case 再按 `NIX_BUILD_CORES` 展开会把核数乘进每一路。
+- 失败行带 case id；汇总也列出失败 case id（`N checks, M failed case(s): <id>, ...`）；
+  桶内异常记成 `row-error`（崩溃 / OOM / 被杀），不会静默少跑。`run:` 步的退出码/超时失败
+  额外附**该步命令**与**捕获输出尾部**。
+- 本地没有结果缓存：每次 suite 都真正执行 golden / error / steps，也没有 `(cached)` 行。
+
+超时：
+
+| 层 | 控制 | 默认 | 行为 |
+| --- | --- | --- | --- |
+| case | `--timeout` / family `timeout` | 300s | 预算是「declared 与 flag 取小」：family `timeout` 声明更紧的值，`--timeout` 只能把它压得更低；未声明时回落 `[test].timeout`。超时计 FAIL 并继续其余 case；`timeout` 缺失时降级直跑 |
+| steps 单步 | case 预算的剩余秒数（至少 1s） | 300s | 单步超时即失败，失败信息带 `timed out after Ns`；多步累计不会超过 case 预算 |
+
+## 共享对象库（`VUNA_PKG_STATE`）
+
+- 默认根：**测试专用** `~/.vuna/test-state`（`nix run .#vuna-run-tests` 导出；`VUNA_PKG_STATE`
+  可覆盖）。子进程 `TMPDIR` 仍按 worker/case 隔离，对象库共用；父进程只预热一次
+  `vuna check packages/base`（需要时 `check .`），桶不各自 warmIfaces。
+- 模块状态（`$VUNA_PKG_STATE/modules` 或各包 `.vuna/modules`）是固定路径 + 帧头输入摘要 +
+  原子写：同一输入命中同一文件，不同输入覆盖同一路径、读侧按帧头拒绝。包对象布局见
+  [cache.md](../compiler/cache.md)；断言缓存布局的 steps 写 `store-isolated` 用私有库。
+- **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化
+  （`InProc.checkFile`），warning 必然重算，不需要 `-W` / 私有 store。
+- 会话必须真正命中：`nix/build/run-tests.nix` 与 `checks/vuna-tests.sh` 都为整个 suite 导出
+  `VUNA_PKG_STATE`，`check-session` 用例把「命中会话」本身也作为断言。
+
+## corpus 的包上下文与 `VUNA_BASE`
+
+每个包 `test/corpus/` 下的 `vuna.toml` 给它自己的 corpus 一个**独立包上下文**
+（`name = "vuna-<owner>-corpus"`，只依赖 `vuna-base`，没有 `[export]` / `[workspace]` 成员）：
+
+- corpus 下的夹具文件**没有自己的 manifest** 时，向上找最近 manifest 即该 corpus 包的
+  `vuna.toml`：**单文件夹具也是该 corpus 包内的 ad-hoc 入口**（包上下文，
+  import 可见范围 = 本包 `lib/` + `vuna-base` 依赖闭包）；真正的 base-only 上下文只出现在
+  runner 写进 `$tmp`、没有任何 manifest 祖先的临时夹具（`VUNA_BASE` 由脚本导出）；
+- 需要跨模块 / 多包语义的模块夹具（`corpus/modules/*`、`records/`、`classes/`、
+  `type_modules/`、`corpus/packages/*`）各自补 `vuna.toml`（默认只依赖 `vuna-base`）；
+- 两类上下文都自动获得 `Core`；`Base` 不自动注入，夹具需要 `show` / `++` / `Maybe` /
+  `List` helper 时必须显式 `import Base`（`==` / 比较 / 字面量由 `Core` 提供）；
+- 夹具 manifest 只有 `[package]` / `[export]` / `[dependencies]`（没有能力 / 信任 / 特权
+  section）：效果只经标签 + handler，纯原语 `prim_*` 可直接调用（正例
+  `corpus/packages/07_prim_direct`）；`corpus/fmt/check.sh` 与主 runner 用同一套约定
+  （`VUNA_BASE` + 目录化 compile），不接受模块根参数。
+
+## corpus 的组织
+
+夹具按 owner 分布在 `packages/*/test/corpus/`：`packages/vunac` 是语言 / 精化 / DT / IR / 后端
+主体，`packages/base` 是 `Base.*` / `Core` 公开面，`lint` / `fmt` / `toolchain` / `toolkit` /
+`lsp` / `repl` / `cli` 各自的工具语料。case id 是 `<owner>/<family>/<相对路径>`，完整清单用
+`vuna test --all --list`（或 `--inventory`）看，不在文档里手写。
+
+分类维度：
+
+- 语言夹具只走 DT：`interp`（DT 精化 + 核心求值）、`check`、`compile` + `ocamlopt`。
+- 效果程序（`main : Eff r a`）与核心求值器不可归约的夹具（`strUnpack` / `strPack` /
+  `strConcatMany` / `strSubstTemplate`）用 `<base>.run.out` 表达「只 compile+run」。
+- 负例统一用 `<base>.diag.json`（结构化诊断），interp / compile 共用同一份。
+- `corpus/pure_cross/`（family `pure-cross`）是三端**共享语义**的唯一来源：每份程序配一个
+  `.out`，`--backend all` 时对拍三端输出；新增共享能力先加夹具，再实现两个后端（一侧缺失即失败）。
+- native / wasm 的机制断言（产物形状、trap、ABI、WASM 拒绝面）留在 steps 的单后端用例。
+- 需要跨模块 / 多包语义的目录各自带 `vuna.toml`；目录型负例把 `expected.*` 放在夹具目录里。
+
+## 进程内断言（fixture 用例零子进程）
+
+**fixture 用例（golden / error / check / check-session / lint / fix）不 spawn `vuna`**：
+runner 直接调用编译器 / 工具链的导出函数，断言它们的**返回值**。
+
+| 用例 | 进程内调用 | 断言 |
+| --- | --- | --- |
+| golden interp | `Interp.interpretFile`（或 `Dt.Eval.dtEvalFile` / 增量版） | 输出文本 == `.out` |
+| golden check | `Dt.dtCheck` / `Dt.dtCheckModuleFile` | `OkC` 且无 error 级诊断（warning 允许） |
+| golden compile | `Compile.compileToDir` | `OkC`；随后 `sh build.sh` + 跑 `prog` 仍子进程（执行产物无法替代） |
+| 负例 check / compile | 同上 | `ErrC`（或 `OkC` 里的 error 级条目）→ 投影成 `.diag.json` 的键序列；compile 另断言输出目录未创建 |
+| 包目录负例 | `Compile.checkPackage release True pkg` | 同上（`wantWarnings=True` 直接拿 warning） |
+| 会话 check | `InProc.checkFileSessioned`（会话优先） | 诊断 == `.diag.json`；会话未命中即失败 |
+| lint / fix | `Lint.Rules.lintSourceWith`（fixities 经 `FixityEnv.fixitiesForFile`）/ `Lint.Fix.fixLoop` | 文本 == `.out`；fix 后源码 == `.expected` 且再跑一遍幂等 |
+
+**断言口径**（`packages/test/app/Test/App/Expect.vuna`）：负例只比
+`(severity, code, file, line, col)` 的**多重集** + 条数，不比 `message` / `fields` /
+`labels.text`——文案由 `checks/lib/diag-style.sh` / `diag-raw.sh` 两个门禁守。顺序不锁
+（`flushSarif` 与 `diagChildren` 的装配序不同，两列排序后逐项比）。路径归一：期望文件里的
+`<ROOT>/test/...`、`corpus/...`、`./vuna.toml`、`<BASE>/lib/...` 由 `Expect.projFile` 压到
+「相对 `test/`」或 `packages/base/`；无源位置的诊断投影成 `||0|0!<absent 理由>`。
+
+**没有子进程回退**：进程内只有两条路径——增量会话（`Test/Pipeline/Session.vuna`，依赖接口 +
+`AuxCache`）优先，不可用时**在同一进程内**退回全量精化；两条都不可用即用例失败（`ErrC`）。
+`VUNA_ELAB_FULL=1` 是 CLI 语义，只出现在 steps 里，用于「摘要路径 vs 全量路径逐字节一致」的
+对拍。进程内没有 `timeout(1)`：`elab_perf` 一族改用挂钟自测（`effTimeUs`），超
+`caseTimeout` 即失败。
+
+**进程绑定岛**：`cli:` 覆盖 check / compile / build / pack / fmt / lint / doc / search，
+以及 `map` / `api` / `errors list|explain`（与 `vuna-dev` 共用 `Vuna.Inspect.*`）；Console
+输出、退出码与 `--json` / SARIF 文档形状都在进程内捕获。steps 里仍 spawn `$VUNA` 的只限于
+**构造上不可进程内**的场景：
+
+| 类别 | 为什么必须子进程 | 例子 |
+| --- | --- | --- |
+| PTY / stdio 会话 | REPL 与 LSP 的输入输出是终端或帧协议，不是一次性 argv/stdout | `repl` / `lsp` 组 |
+| 产物执行 | 断言对象是编译出来的程序 | `105*`、`33_package_split`、`48_run_cmd` |
+| 另一个二进制 | `seed`、后端插件、`vuna-dev` 专用子命令（`ir dump` / `macro` / `errors gen`）、真实 socket 对端 | `103_ir_lowering`、`14b_binary_fingerprint`、`55_net` |
+| 多进程 store / 包管理 | `fetch` / `add` / `pin` / `store` / `clean` 的互斥、锁与权限语义只存在于跨进程 | `59_clean`、`68_pkg_fetch`、`77_store_concurrent` |
+| 调试流与 store 字节布局 | `VUNA_LOG` 走宿主 fd（`cli:` 只捕获 Console）；对象库 framing / 身份断言要读真实字节 | `44a` / `44b` / `44f` / `44q`、`52_cache_framing` |
+| workspace 成员 argv 透传 | 文本格式的 workspace check 由编译器再 spawn 自身把 `--release` 等旗标传给成员 | `63_debug_release` |
+| runner 进程语义 | 断言对象是子进程的退出码、超时、信号与并发调度 | `47*`、`68_step_timeout_kill`、`121_sigint_exits` |
+| TTY / 格式或路径敏感渲染 | 列宽、颜色、tty 探测、cwd 相对路径拼写与 shell 管道的精确计数依赖真实 CLI 环境 | `14_cli`、`17_diagnostics`、`118_lint_exclude` |
+
+判据以 `test/suite/process-bound.txt` 为唯一真源（`文件<TAB>子命令<TAB>原因[<TAB>进程绑定组]`），
+不另建手写清单做第二处门禁。`checks/lib/steps-inproc.sh` 校验：出现 `$VUNA` 的 steps 未登记
+即失败、登记文件已不再 spawn 即失败、**组数**超过 `checks/data/steps-inproc.max` 即失败
+（ratchet 只降）。第 4 列按**能力**归组（`native` / `wasm-runtime` / `repl` / `lsp` /
+`pkg-manager` / `net` / `runner` / `store-cache`），同一能力的多个步骤文件共用组名：只增加
+调度粒度、不扩大 process-bound 面。能进程内断状态的就不登记。
+
+**诊断面与全量一致**：增量会话（`dtCheckSourceIncremental`）汇总 loader + `dtProgWarnings`；
+无 `module` 头的入口语义文件由 `dtCheckEntrySourceIncremental` 在尾部补上 `warnUnusedDefsIn`
+（只看本次精化且 span 落在该文件上的定义），带头的库模块不报未使用定义（导出面未知）。
+负例的 check 仍一律走全量（`InProc.checkFile`）：错误诊断与 `.deny` 语义在全量收尾处产生。
+
+## 增量构建桶（跨 run 持久）
+
+golden/runtime case 的 codegen 产物按「生成模块集」分桶（`set-<key>`），桶放在 `--cache-dir`
+（默认 `.local/test-cache`）下的 `build/<编译器身份>-<base 哈希>/`（**run 级共享**）：
+
+- 同 run 内：staging 里只有本次生成的 `.ml`/`.mli`（按模块路径放在子目录）；桶名按递归
+  模块集计算，桶里保留上回的 `.cmx`/`.o`/`.stamp`；
+- 增量判据是「本单元 `.ml`/`.mli` + 直接依赖的 `.cmx`」。程序自己的定义位置表在独立的
+  `Vuna_deflocs.ml`（初始化时写进 `Vuna_runtime` 的空引用），同一 helper 集合下
+  `Vuna_runtime` 与 base 各单元的 `.cmx` 因此能跨夹具复用；每个 case 只重编
+  `Vuna_deflocs` + 入口单元；
+- 桶名含编译器身份与 base 哈希，编译器/base 变了自动换桶（不会读到陈旧产物）；
+- 并发：同一桶的 sync + `build.sh` 由桶内 `.lock` 串行化（跨桶 / 跨 run 都安全）；
+  抢锁最多等 60s，超时后降级为不持锁运行，避免崩溃留下的锁永久阻塞。并发跑多个 suite
+  时建议给其中一个传 `--cache-dir` 隔离，减少锁等待。
+- `--cache-dir` 放构建桶、包内测试二进制缓存与测试临时根（对象库另在 `VUNA_PKG_STATE`）。
+
+## 过滤、更新与重复运行
+
+```console
+vuna test --all                      # workspace 全部包（family + 包内 typed）
+vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ discovery JSONL
+vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
+vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
+vuna test --all --tier fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（steps）
+vuna test --all --backend wasm | --matrix pure-cross | --area compiler-frontend
+vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
+vuna test --all --json               # 机器可读汇总（每个 suite 一行）
+vuna test --all --audit-ledger       # 校验覆盖率账本与耗时基线（不执行 case）
+vuna test --all --changed HEAD       # 仅跑 git diff 影响到的 case
+vuna test --all --last-failed        # 重跑上次失败
+vuna test --all --bless | --bless-diag   # 更新 golden .out / .diag.json
+vuna test --all --watch | --audit | --timings  # 自动重跑 / 孤儿审计 / 最慢 10 个
+vuna test --all --strict-skips       # 任何 skip 都算失败
+vuna test --all --cache-dir DIR      # 覆盖测试对象库与构建桶根
+vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动表
+```
+
+- `--explain` 只做 discovery 与静态计划：corpus / steps 列出输入、由期望后缀推导的动作与期望
+  文件；sidecar 列出 `run` / `exec` 与每条观测的 `Expect` 来源；typed 先列模块与源文件，再以
+  `VUNA_TYPED_EXPLAIN=1` 运行 wrapper 列出 inner case id（不执行 inner case）。
+- `--changed REV`：`git diff --name-only REV`；`packages/` 源码、`examples/` 或 suite 执行器
+  配置变更跑全量，夹具变更只跑对应 family case 以及 steps 文件文本里提到该目录的 case；
+  无变更时不跑 case。按影响面切子集用 `--area`。
+- `--last-failed`：失败 case id 写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
+  空结果不会清空已有失败列表。
+- `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`
+  的实际聚合文档写回 `.diag.json`（源码路径相对 cwd；环境路径归一化为 `<ROOT>`/`<BASE>`，
+  本地与 nix 构建可比）。
+- `--watch` 每 500ms 比较 suite/corpus/工具链源码 mtime，变化即重跑；`--audit` 扫描 test 根下
+  `corpus/` 的 `.vuna`，未被 family case 或 steps 文本引用的夹具列出并 exit 1（`corpus/codegen`
+  是 metrics 固定输入，显式排除）；`--strict-skips` 把任何 skip 计为失败（`--fail-fast` 跳过与
+  `# requires:` / `# requires-env:` 缺失都算；CI 使用）。
+- 目录型夹具根部的 `.package-dir` 标记：check/compile 以该目录为 cwd 运行 `vuna <cmd> .`，
+  用于包级诊断（`PKG_`/`LD_`），对应 family `pkg_err`（`entry = "lib/Main.vuna"`）。
+- **`--repeat N --seed S`**：每个（过滤后的）case 跑 N 次。任一失败即整条失败；耗时取最慢一次；
+  `jitter:` 行给出 `runs / min / max / spread / flips`，`--json` 的每个 case 增加
+  `runs` / `minMs` / `maxMs` / `flips`。重复第 i 次用 `seed + i*7919`；`--seed` 同时以
+  `VUNA_TEST_SEED` 注入子进程与 `cli:` 覆盖表。`--repeat` 会放大墙钟，只在 nightly / 手动用。
+
+family discovery 对目录里每个夹具要求一个期望文件（阶段限定后缀或兼容裸后缀；目录型是
+`expected.*`）；缺期望文件或矛盾组合生成 `Broken` case 并失败（防改名/放错目录静默漏跑）。
+以 `.` 开头的隐藏项不算夹具：包状态目录 `.vuna` 同样以 `.vuna` 结尾，漏掉这条规则会在下次
+discovery 里报 `__missing__`，也会让孤儿审计误报。
+
+## 覆盖率账本、护栏与新增 case
+
+- `test/features.toml`：feature → case 选择器的账本；选择器支持 `owner/family/` 前缀、
+  `owner/family/prefix*` 前缀与完整 id，`[aux]` 放刻意不认领的辅助 case。
+  `vuna test --all --audit-ledger` 校验：每个 discovery case 至少被一个 feature / aux 认领；
+  每个选择器至少命中一个 case（stale selector 失败）；`test/suite/costs.baseline` 没有已删除的
+  case id。
+- `nix/tools/test-inventory.sh --write` 从 `vuna test --all --inventory` 重写
+  `test/ledger.toml` 的 `min_cases`、`checks/data/area-counts.json`（area 切片下限）与文档里的
+  inventory 块；`--check` 由 `vuna-test-ledger` 在 `pr` 组执行，生成物漂移会直接失败。
+- **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
+  - `audit/orphans`：已声明 family 目录里的每个夹具必须与某个 case 的 source 精确对应，
+    否则注入一个失败 case。`--audit` 另有全 corpus 的宽松报告，两者互不替代。
+  - `audit/min-cases`：`test/ledger.toml` 的 `[min_cases]` 是每个 owner 的 case 总数下限。
+    整族从包 manifest 消失时，孤儿审计连目录都看不到了，只有总数骤降能兜住「少跑 case
+    却全绿」。新增夹具无需调整；批量删除夹具时同步下调对应 suite 的数字。
+- **新增 case**：按被测对象选形态（上表），夹具放 `<pkg>/test/corpus/<family-dir>/`（正例
+  `.out` / `.run.out`，负例 `.diag.json`，目录型给 `entry` + `expected.*`），用
+  `vuna test <pkg> --only <family>/` 跑，`--bless` / `--bless-diag` 生成期望后人工检查；
+  然后更新账本，会 spawn `$VUNA` 的 steps 在 `test/suite/process-bound.txt` 登记，
+  最后 `vuna fmt` + 相关 suite 跑过。
+
+局部运行（`--only` / `--filter` / `--area` / `--tier`）会把审计 case 一起过滤掉，符合预期；
+切片自己用 `minCases` 兜底（见 [testing-gates.md](testing-gates.md)）。
+
+## 相关阅读
+
+- 门禁分组、CI 分片、native conformance、本地 check 命令：[testing-gates.md](testing-gates.md)
+- 测试命令的 flag、退出码与 `vuna-dev` 边界：[cli.md](cli.md)
+- 对象库与缓存布局：[cache.md](../compiler/cache.md)
+- 种子不变量与 rotation：[bootstrap.md](../compiler/bootstrap.md)
