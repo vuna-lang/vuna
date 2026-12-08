@@ -12,14 +12,14 @@
 进程；`vuna pack` 读数**包含** `build.sh` 按直接依赖分层的层内并行，`check` / `compile`
 读数不含编译并行——workspace check 的成员并行见下文；读数随机器与版本变化）。
 
-下表是**热状态** 口径（工作树包内 `.vuna` 已预热，即日常迭代实际感知的耗时）；**空
-`VUNA_PKG_STATE` 的冷读数差一个数量级，见紧接着的小节**。当前读数（已含本节末尾的四处
-修复）：
+下表是**热状态** 口径（工作树包内 `.vuna` 已预热，即日常迭代实际感知的耗时）；
+**空 `VUNA_PKG_STATE` 的冷读数与热读数的比值、以及 `nix run` / page cache 的固定开销，
+见紧接着的「小包 `check` 的冷 / 热」**。当前读数（已含本节末尾的四处修复）：
 
 | 命令 | 当前（热 store） |
 | --- | --- |
-| `check packages/base` | ~19 ms |
-| `check packages/vunac` | ~36 ms |
+| `check packages/base` | ~85 ms |
+| `check packages/vunac` | ~0.69 s |
 | `check .` | ~58 ms（workspace 检查所有成员） |
 | `pack --no-compile`（workspace） | ~5.2 s |
 | `pack .`（含链接） | ~7 s（其中 ocamlopt/链接 ~28 s CPU，16 路并行） |
@@ -40,6 +40,37 @@
 
 `fmt --check` 省略 PATH 会扫 `test/suite/fixtures` 并因夹具缺 manifest 退出 2（不是格式
 漂移）；CI 的 `checks/vuna-fmt.sh` 只查各包 + `examples`。
+
+### 小包 `check` 的冷 / 热与测量口径
+
+小包 `check <pkg>` 的墙钟由三块组成，只有最后一块是 vuna 的工作：
+
+1. **`nix run .#vunac-*` 自身的开销**：flake 求值 + exec，本机固定 **~76 ms**
+   （`nix run .#vunac-ocaml -- --version` 实测）。量 vuna 自己的耗时用固定二进制
+   （`nix build .#vunac-ocaml --out-link result-compiler`），不要用 `nix run` 的读数。
+2. **二进制首次进 page cache**：16 MB 量级的编译器，同机首次 exec 比后续多 0.3 s 左右；
+   冷热对比前先让同一二进制在上一个进程里跑过一遍。
+3. **store 状态**：空 `VUNA_PKG_STATE` = 冷（闭包扫描 + 精化 + 落盘），预热 = 热
+   （扫描 + 读模块状态 + 解码 + 载荷自证）。
+
+同机受控读数（12 核，load < 1，固定二进制，best-of-5，每个二进制独立 store；跨机只比比值）：
+
+| 编译器 | `check packages/base` 冷 | `check packages/base` 热 | `check packages/vunac` 热 |
+| --- | --- | --- | --- |
+| `vunac-ocaml`（OCaml 后端） | ~0.31 s | ~85 ms | ~0.69 s |
+| `vunac-native`（native 后端） | ~1.06 s | ~0.31 s | —（native 侧 obs 原语是 no-op） |
+
+冷 / 热比值因此是 **2.6–2.8x**（ocaml）与 **3.4x**（native），不是「热 = 免费」：热跑的
+固定成本是**按模块数 × 载荷大小**的 state 解码与载荷内容地址重算，`VUNA_OBS=1` 的纯跨度
+（`vuna.cache.decode` / `vuna.cache.digest`）能直接读到这两项。`check packages/base` 热跑
+两个跨度合计 ~36 ms（165 次），`check packages/vunac` ~300 ms（339 次）——一次 check 曾把
+同一批模块状态读两遍（`summaryCheckPartsAt` 与 `cleanForWrite` 各一遍），现在复用第一遍：
+同机交替 5 轮，`check packages/base` **122 → 85 ms**、`check packages/vunac` **893 → 694 ms**。
+
+native 的热跑比 OCaml 后端慢 ~2.2x；这与 native 后端整体的常数差一致（见
+[performance-hotspots.md](performance-hotspots.md) §2.4），不是 check 路径特有的算法问题。
+`obsSpanEff`（`vuna.cache.lookup` / `vuna.cache.write`）的 `dur` 不覆盖被包住的 `Eff` 动作
+耗时，I/O 归因要用纯跨度或 `VUNA_LOG` 时间戳（[observability.md](observability.md) §10）。
 
 `lint` 的并行口径：父线程按目录解析包上下文、按 `contextDir` 分组，按源字节数（每上下文
 再加固定开销）装箱到最多 8 个 worker，输出顺序按输入位置恢复（见 [lint.md](lint.md) §1.4）。
