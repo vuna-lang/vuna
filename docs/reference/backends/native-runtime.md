@@ -76,13 +76,15 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`（目录不存在就 `mkdirat`；`O_APPEND|O_CLOEXEC`，
   打开时先写 `M` 头行）。level 首次读 `VUNA_OBS` 缓存，关闭路径是一次整数比较；每个事件
   在进程级行缓冲里拼好后**一次** `write`，写入用 `block_begin_if_parallel` 包住。文本日志
-  （`log@on` / `log@emit`）与采样（`sampleStart/Stop`）仍是 no-op；native 只认 env，
-  不解析 `--obs*` argv。打开中的 span 用 256 个固定槽（token = 槽下标），并发线程竞争时
-  最多丢一条 span，不会写坏内存。CPU 采样（`sampleStart/Stop`）走 `ITIMER_PROF` +
-  SIGPROF：handler 只读 `ucontext` 的 `REG_RIP`、原子自增并按 4096 槽环写 `{pc, tid}`，
-  不调用、不分配；`sampleStop` 停表后写出 `vuna.sample.cpu`（`args.stack` 只有一个 PC，
-  用 `addr2line -e <bin> <pc>` 归因）与 `vuna.counter.sample.cpu`。内存采样不可用
-  （`mode = "mem"` 写 `vuna.mark.obs.sample.mem.unavailable`）。实现见
+  （`log@on` / `log@emit`）仍是 no-op；native 只认 env，不解析 `--obs*` argv。打开中的
+  span 用 256 个固定槽（token = 槽下标），并发线程竞争时最多丢一条 span，不会写坏内存。
+  CPU 采样（`sampleStart/Stop`，`ITIMER_PROF` + SIGPROF）的 handler 原子自增后从
+  `ucontext` 取 `REG_RIP` / `REG_RBP` / `REG_RSP`，沿 `rbp` 链把最多 16 帧（叶在前，
+  返回地址 `-1`）写进 4096 槽环，不调用、不分配。内存采样在 `alloc` 入口挂一个全局标志
+  检查，开启时按分配字节数原子累加，每 64 KiB 记一条带栈样本。`sampleStop` 停表后写出
+  `vuna.sample.cpu` / `vuna.sample.mem`（`args.stack` 是 PC 数组，用
+  `addr2line -e <bin> <pc>` 归因）与 `vuna.counter.sample.{cpu,mem}`。`mode` 支持
+  `cpu` / `mem` / `both`。native 仍不写 `Gc` 计数器与 RSS 读数。实现见
   `Vuna.Target.Native.ObsRuntime`，规范见 [observability.md](../tooling/observability.md) O12 / §4.1。
 
 ## 资源限制

@@ -26,7 +26,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按 `Domain.self_index` 注册到全局表，信号处理器不碰 `Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = `Gc` 计数器差（便宜、确定）+ 可选的 `Gc.Memprof` 分配栈（level 3）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC}/self/status` 的 `VmRSS` / `VmHWM`） | 宿主 `Unix` 没有 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
 | O11 | **不提供 live 调试服务**：trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只维护一条离线 trace 通道，不引入第二套调试协议 |
-| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）**与 CPU 采样**（`ITIMER_PROF` + SIGPROF，样本只含被中断点的 PC）；**内存采样在 native 不可用**（写 `vuna.mark.obs.sample.mem.unavailable`）；wasm 后端仍是全 no-op 桩 | native 的 trace 走与 OCaml 同一 schema；每事件一次 `write`、关闭路径一次整数比较。native 没有栈展开：`args.stack` 只有一个 PC 字符串，用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件 |
+| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）**与 CPU / 内存采样**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走 `alloc` 钩子按分配字节数抽样；两者的样本都带**栈展开**（被中断点/分配点的 PC + 沿 `rbp` 链的调用者）；`Gc` 计数器与 RSS 读数仍只有 OCaml 后端；wasm 仍是全 no-op 桩 | native 的 trace 走与 OCaml 同一 schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件 |
 | O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
 | O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
 
@@ -201,11 +201,14 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `spanLab` 的 `args.def`）与 name/cat/label 的 JSON 转义都在运行时内完成；每个事件**一次**
   `write`，关闭时只做一次整数比较。native 只认 env（不解析 `--obs*` argv，O13 的跨进程口径），
   打开中的 span 用固定 256 槽（并发线程竞争时最多丢一条 span，不破坏内存）。
-  `sampleStart/Stop` 实现 CPU 采样：`ITIMER_PROF` 每 interval 一次 SIGPROF，handler 只做
-  原子自增 + 两次 store（`ucontext` 的 `REG_RIP`），样本环 4096 槽；`sampleStop` 停表后把
-  样本写成 `vuna.sample.cpu`（`args.stack` = `["0x…"]`，`args.domain` = tid）与
-  `vuna.counter.sample.cpu`。**没有栈展开**：只有一个 PC，归因用 `addr2line`；内存采样
-  （`mode = "mem"`）只写一条 `vuna.mark.obs.sample.mem.unavailable`。
+  `sampleStart/Stop` 实现 CPU 与内存采样。CPU：`ITIMER_PROF` 每 interval 一次 SIGPROF，
+  handler 原子自增后从 `ucontext` 取 `REG_RIP` / `REG_RBP` / `REG_RSP`，沿 `rbp` 链把
+  被中断点与至多 15 个调用者的 PC 写进 4096 槽样本环（返回地址 `-1` 指回 `call`）。
+  内存：`alloc` 入口检查一个全局标志，开启时按分配字节数原子累加，每 64 KiB 记一条样本
+  （同样带栈）。`sampleStop` 停表后写出 `vuna.sample.cpu` / `vuna.sample.mem`
+  （`args.stack` 叶在前、`args.domain` = tid）与 `vuna.counter.sample.{cpu,mem}`。
+  `mode = "cpu"` / `"mem"` / `"both"`（缺省 cpu，`mode` 空串时读 `VUNA_OBS_SAMPLE`）。
+  native 仍不写 `Gc` 计数器与 RSS 读数。
 - **wasm** 仍是全 no-op：`log@on` 恒 `False`、`log@emit` 恒 `0`，`span` / `spanLab` 应用
   thunk 后返回结果，不写事件。
 

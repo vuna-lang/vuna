@@ -5112,8 +5112,9 @@ buildWithDump level fullChecks program printResult dump =
                                         -- 碰 scratch 时这里会先炸，不会漏映射后带病出产物。
                                         drift = funcsScratchAccess keptFuncs /= needs.inScratch
                                         -- 观测的 bss / 只读片段只在程序真的引用 obs 原语时进产物：
-                                        -- 不观测的程序 runtime.s 逐字节不变（`vuna-native-artifact` 守）。
-                                        usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level"]
+                                        -- 不分配、不观测的程序 runtime.s 逐字节不变（`vuna-native-artifact` 守）；
+                                        -- `alloc` 的采样本能引用 `obs_mem_tick`，分配型程序会把观测运行时装进来。
+                                        usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level", nativeRtLabel "obs_mem_tick"]
                                         obsBssAll = if usesObs then obsBss else []
                                         obsRodataAll = if usesObs then obsRodata else []
                                       in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata obsRodataAll) (append nativeBss (append obsBssAll (cafBssOf cpsOrdered))) statics (append keptFuncs [start]) moduleLits moduleFloats)
