@@ -39,11 +39,11 @@ fail() {
 
 # ---------------------------------------------------------------- 1) 关闭路径产物逐字节一致
 fixture=packages/vunac/test/corpus/codegen
-"$VUNA" pack --no-compile --out "$OUT/out-unset" "$fixture" >"$OUT/build-unset.out" 2>&1 || {
+"$VUNA" pack --no-compile --target ocaml --out "$OUT/out-unset" "$fixture" >"$OUT/build-unset.out" 2>&1 || {
   cat "$OUT/build-unset.out" >&2
   fail "build (VUNA_OBS unset) failed"
 }
-VUNA_OBS=0 "$VUNA" pack --no-compile --out "$OUT/out-zero" "$fixture" >"$OUT/build-zero.out" 2>&1 || {
+VUNA_OBS=0 "$VUNA" pack --no-compile --target ocaml --out "$OUT/out-zero" "$fixture" >"$OUT/build-zero.out" 2>&1 || {
   cat "$OUT/build-zero.out" >&2
   fail "build (VUNA_OBS=0) failed"
 }
@@ -70,7 +70,7 @@ main : Int
 main = obsSpan "app.work" "vuna.user" (\_ => 7)
 EOF
 
-"$VUNA" pack --out "$OUT/app-out" "$app" >"$OUT/build-app.out" 2>&1 || {
+"$VUNA" pack --target ocaml --out "$OUT/app-out" "$app" >"$OUT/build-app.out" 2>&1 || {
   cat "$OUT/build-app.out" >&2
   fail "obs app build failed"
 }

@@ -180,7 +180,7 @@ let
       # 接口影子写完后这个 store 不会再被读，接口计算与落盘是纯开销。
       export VUNA_IFACE_WRITE=0
       export VUNA_ELAB_FULL=1
-      ${vunac-ocaml-seed}/bin/vunac-seed pack --no-compile --out stage1 packages/vunac
+      ${vunac-ocaml-seed}/bin/vunac-seed pack --no-compile --target ocaml --out stage1 packages/vunac
       sh stage1/build.sh "$out/bin/vunac"
       sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
       if [ -f stage1/build-id ]; then cp stage1/build-id "$out/build-id"; fi
