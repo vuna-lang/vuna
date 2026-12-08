@@ -19633,6 +19633,14 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeTcbRetiredOff], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchPathOff
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchPathOff], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersCap
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersCap], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersBytes
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersBytes], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesArenaBytes
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesArenaBytes], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesRegionBytes
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesRegionBytes], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMainTcbLabel
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_nativeMainTcbLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_threadSlots

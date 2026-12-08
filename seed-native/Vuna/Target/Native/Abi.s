@@ -665,6 +665,22 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchDirBufOff:
   mov rsp, rbp
   pop rbp
   jmp rt_add
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersCap
+vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersCap:
+  mov rax, 32768
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersBytes
+vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesPointersBytes:
+  mov rax, 262144
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesArenaBytes
+vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesArenaBytes:
+  mov rax, 2097152
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesRegionBytes
+vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesRegionBytes:
+  mov rax, 2359296
+  ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchDirNamesOff
 vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchDirNamesOff:
   push rbp
@@ -683,7 +699,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchCmdOff:
   sub rsp, 16
   mov qword ptr [rbp-8], 0
   mov rdi, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_scratchDirNamesOff]
-  mov rsi, 32256
+  mov rsi, [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Abi_x46_dirNamesRegionBytes]
   mov rsp, rbp
   pop rbp
   jmp rt_add
