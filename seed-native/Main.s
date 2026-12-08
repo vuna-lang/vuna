@@ -20080,6 +20080,10 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Audit_x46_auditCategories], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_directEffectIdBase
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_directEffectIdBase], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerNames
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerNames], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerIdNames
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_coreHandlerIdNames], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_factRounds
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_Params_x46_factRounds], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_Regs_x46_maxPromoted
