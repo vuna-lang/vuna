@@ -12,7 +12,7 @@ import Test.Case as TCase
 import Test.Env
 import Test.Expect
 import Test.Kit as Kit
-import Support.Cli as Cli
+import Test.Command as Command
 
 export cases : List TCase.Case
 cases = [Kit.caseTagged "effect-target" ["area:toolchain", "area:tests"] body]
@@ -21,15 +21,19 @@ body : Eff [TestActionOp, TestEnv] Unit
 body =
   do
     native <-
-      Cli.vuna
+      Command.runVuna
         "effect-target"
         [("VUNA_EFFECT_TARGET", "native")]
         (Just (replInput "native-hi"))
         ["repl"]
-    Cli.checkObs native [EContains "native-hi"]
+    Command.checkObs native [EContains "native-hi"]
     bogus <-
-      Cli.vuna "effect-target" [("VUNA_EFFECT_TARGET", "bogus")] (Just (replInput "x")) ["repl"]
-    Cli.checkObs bogus [EContains "VUNA_EFFECT_TARGET"]
+      Command.runVuna
+        "effect-target"
+        [("VUNA_EFFECT_TARGET", "bogus")]
+        (Just (replInput "x"))
+        ["repl"]
+    Command.checkObs bogus [EContains "VUNA_EFFECT_TARGET"]
 
 -- | 内部：REPL 里定义并执行一个 Console 动作。
 replInput : String -> String

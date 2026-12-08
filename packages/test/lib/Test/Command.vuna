@@ -1,11 +1,12 @@
--- | typed 用例跑产物 / CLI 的公共壳：私有 `TMPDIR`、测试根 cwd、合并输出。
+-- | typed 用例跑命令 / 产物时的公共壳：私有 `TMPDIR`、测试环境、合并输出。
 --
--- 这些用例只测「命令的观测结果」；文件准备用宿主 API（`hostWriteFile` 等），
--- 断言仍走 `Test.Observe` + `Test.Expect`。
-module Support.Cli where
+-- 这里只把「起一个进程并观测」写一遍；文件准备仍用 `Test.Host` 的 `hostWriteFile`
+-- / `hostEnsureDir`，断言仍走 `Test.Observe` + `Test.Expect`。
+module Test.Command where
 
 import Base
 import Base.Data.Bool
+import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
@@ -16,13 +17,13 @@ import Test.Expect as TExpect
 import Test.Host
 import Test.Observe as TObserve
 
--- | 用例私有目录（`$TMPDIR/cli-<tag>`）。
+-- | 用例私有目录（`$TMPDIR/cmd-<tag>`）。
 export caseDir : Member n TestEnv r => String -> Eff r String
 caseDir tag =
   do
     base <- TEnv.hostGetEnv "TMPDIR"
     env <- TEnv.askEnv
-    pure "${fromMaybe env.envTmp base}/cli-${safeName tag}"
+    pure "${fromMaybe env.envTmp base}/cmd-${safeName tag}"
 
 -- | 被测 `vuna`；缺省用 `PATH` 上的 `vuna`。
 export vunaPath : Member n TestEnv r => Eff r String
@@ -32,15 +33,23 @@ vunaPath =
     pure (fromMaybe "vuna" p)
 
 -- | 跑 `vuna <args>`（stdout + stderr 合并）。
-export vuna : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
-vuna tag extra stdin args =
+export runVuna : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+runVuna tag extra stdin args =
   do
     exe <- vunaPath
     runArgv tag extra stdin (exe :: args)
 
--- | 跑 `sh -c <command>`（cwd = 用例 test 根）。
-export shell : Member n TestEnv r => String -> List (String, String) -> Maybe String -> String -> Eff r TObserve.Observation
-shell tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
+-- | 跑 `sh -c <command>`（cwd = 仓库根）。
+export sh : Member n TestEnv r => String -> List (String, String) -> Maybe String -> String -> Eff r TObserve.Observation
+sh tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
+
+-- | 项目（workspace）根；typed wrapper 用 `VUNA_SUITE_ROOT` 注入。
+export repoRoot : Member n TestEnv r => Eff r String
+repoRoot =
+  do
+    env <- TEnv.askEnv
+    v <- TEnv.hostGetEnv "VUNA_SUITE_ROOT"
+    pure (fromMaybe env.envRepo v)
 
 -- | 跑一条 argv：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
 export runArgv : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
@@ -48,6 +57,7 @@ runArgv tag extra stdin argv =
   do
     env <- TEnv.askEnv
     root <- caseDir tag
+    cwd <- repoRoot
     let
       procOut = "${root}/proc"
       caseEnv =
@@ -59,7 +69,6 @@ runArgv tag extra stdin argv =
         ]
       envPrefix = map envArg (append caseEnv extra)
       fullArgv = append ["env"] (append envPrefix argv)
-      cwd = env.envRepo
     _ <- TEnv.hostEnsureDir procOut
     res <- TEnv.hostRun (ProcRequest fullArgv cwd 0 False procOut stdin)
     pure (TObserve.observationOfMerged res)
@@ -67,6 +76,36 @@ runArgv tag extra stdin argv =
 -- | 记录一组观测断言（保持顺序）。
 export checkObs : Member n TestEnv r => TObserve.Observation -> List TExpect.Expect -> Eff r Unit
 checkObs obs expects = recordAll (TObserve.stageExpectations (TObserve.stageOf obs expects))
+
+-- | `PATH` 上缺少任一命令时整条 case `skip`（steps `# requires:` 的语义）。
+export requireCommands : Member n TestEnv r => List String -> Eff r Unit
+requireCommands [] = pure MkUnit
+requireCommands (name :: rest) =
+  do
+    ok <- commandExists name
+    if ok then requireCommands rest else TEnv.skipCase "missing tool: ${name}"
+
+-- | 环境变量缺失或为空时整条 case `skip`（steps `# requires-env:` 的语义）。
+export requireEnv : Member n TestEnv r => List String -> Eff r Unit
+requireEnv [] = pure MkUnit
+requireEnv (name :: rest) =
+  do
+    value <- TEnv.hostGetEnv name
+    case value of
+      Nothing => TEnv.skipCase "missing env: ${name}"
+      Just v => if v == "" then TEnv.skipCase "missing env: ${name}" else requireEnv rest
+
+-- | 内部：命令是否在 `PATH` 上。
+commandExists : Member n TestEnv r => String -> Eff r Bool
+commandExists name =
+  do
+    env <- TEnv.askEnv
+    let out = "${env.envTmp}/cmd-probe"
+    _ <- TEnv.hostEnsureDir out
+    res <-
+      TEnv.hostRun
+        (ProcRequest ["sh", "-c", "command -v \"$1\" >/dev/null 2>&1", "sh", name] env.envRepo 0 False out Nothing)
+    pure (res.procExit == 0)
 
 -- | 内部：逐条记录断言。
 recordAll : Member n TestEnv r => List TExpect.Expectation -> Eff r Unit

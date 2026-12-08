@@ -13,7 +13,7 @@ import Test.Env
 import Test.Expect
 import Test.Kit as Kit
 import Test.Observe as TObserve
-import Support.Cli as Cli
+import Test.Command as Command
 
 export cases : List TCase.Case
 cases = [Kit.caseTagged "fmt-parallel" ["area:toolchain", "area:tests"] body]
@@ -21,7 +21,7 @@ cases = [Kit.caseTagged "fmt-parallel" ["area:toolchain", "area:tests"] body]
 body : Eff [TestActionOp, TestEnv] Unit
 body =
   do
-    d <- Cli.caseDir "fmt-parallel"
+    d <- Command.caseDir "fmt-parallel"
     let
       dir = "${d}/fmt-par"
       good1 = "${dir}/Good1.vuna"
@@ -31,19 +31,19 @@ body =
     _ <- hostWriteFile good1 goodSource
     _ <- hostWriteFile good2 "module Good2 where\n\nmain : Int\nmain = 2\n\n\n"
     _ <- hostWriteFile bad "module Bad where\n\nmain : Int\nmain = \n"
-    fmt <- Cli.vuna "fmt-parallel" [] Nothing ["fmt", dir]
-    Cli.checkObs
+    fmt <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", dir]
+    Command.checkObs
       fmt
       [EExit 1, EContains "formatted", EContains "Good1.vuna", EContains "Good2.vuna", EContains "error:", EContains "Bad.vuna"]
-    checkOne <- Cli.vuna "fmt-parallel" [] Nothing ["fmt", "--check", good1]
-    Cli.checkObs checkOne [EExit 0]
-    checkTwo <- Cli.vuna "fmt-parallel" [] Nothing ["fmt", "--check", good2]
-    Cli.checkObs checkTwo [EExit 0]
+    checkOne <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", "--check", good1]
+    Command.checkObs checkOne [EExit 0]
+    checkTwo <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", "--check", good2]
+    Command.checkObs checkTwo [EExit 0]
     _ <- hostWriteFile good1 "module Good1 where\n\nmain : Int\nmain = 1\n\n\n"
-    twice <- Cli.vuna "fmt-parallel" [] Nothing ["fmt", good1, good1]
-    Cli.checkObs { twice | obsValue = Just (formattedLines twice.obsOut) } [EExit 0, EValue "1"]
-    checkAgain <- Cli.vuna "fmt-parallel" [] Nothing ["fmt", "--check", good1]
-    Cli.checkObs checkAgain [EExit 0]
+    twice <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", good1, good1]
+    Command.checkObs { twice | obsValue = Just (formattedLines twice.obsOut) } [EExit 0, EValue "1"]
+    checkAgain <- Command.runVuna "fmt-parallel" [] Nothing ["fmt", "--check", good1]
+    Command.checkObs checkAgain [EExit 0]
 
 -- | 内部：`formatted` 行数断言（走 `EValue` 前先投影成文本）。
 formattedLines : String -> String

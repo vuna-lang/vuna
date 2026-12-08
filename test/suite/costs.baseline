@@ -841,8 +841,6 @@ compiler/steps_native/105f3a_native_artifacts	920
 compiler/steps_native/105f3b_native_artifacts	29616
 compiler/steps_native/106_wasm_backend	15587
 compiler/steps_native/111_host_error	8418
-compiler/steps_native/112_stdin_eof	1816
-compiler/steps_native/114_wasm_engine_probe	1907
 compiler/steps_native/115_wasm_js_host	2263
 compiler/steps_native/116_fixity_global	180
 compiler/steps_native/118_derived_bool_literal	295
@@ -865,7 +863,6 @@ compiler/steps_native/65_macros	4765
 compiler/steps_native/65_warn_cache_reexport	1668
 compiler/steps_native/66_log	3851
 compiler/steps_native/66_meta_shift	21481
-compiler/steps_native/67_term_size_cap	20813
 compiler/steps_native/68_step_timeout_kill	2613
 compiler/steps_native/69_cli_timeout	2915
 compiler/steps_native/70_run_sweep	2286
