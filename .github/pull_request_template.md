@@ -12,7 +12,8 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 
 - [ ] 已 `git rebase -i origin/main` 整理：无 WIP / `fixup!` / `squash!`，`chore(seed)` 独立提交
 - [ ] 已 rebase 到最新 `origin/main`，分支无 merge commit
-- [ ] 一个提交只做一件事
+- [ ] 提交聚焦：一个提交只做一件事（PR 本身是完整交付单元，通常多于一个提交）
+- [ ] PR 边界完整：实现 + 测试 + 文档（+ seed 轮换）在本 PR 内自洽，不是要后续 PR 补齐的碎片
 
 ## 验证（跑过 / 没跑）
 
