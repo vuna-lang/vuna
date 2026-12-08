@@ -18,6 +18,15 @@ run: sh -c 'VUNA_TEST_ENV=hello VUNA_NATIVE_NO_VDSO=1 "$TMPDIR/hostargs-out/bin/
 exit: 0
 out-equals: 10
 
+# 9o2) 入口宿主 handler（answer row）走 direct：只带 Env 行时整程序可降级，
+#      `runEnvHost` 的 clause 展开成 `d_handle_a`，perform 落到 `d_perform`。
+run: sh -c 'd="$TMPDIR/envdirect"; mkdir -p "$d/app"; printf "[package]\nname = \"envdirect\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Effect.Env as EffEnv\nimport Base.Data.Int as Int\nimport Base.Data.String as String\n\nmain : Eff [EnvOp] Int\nmain = do\n  v <- envGetEnv \"VUNA_TEST_ENV\"\n  pure (strLength v)\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/envdirect-out" "$d"'
+exit: 0
+run: sh -c 'VUNA_TEST_ENV=hello "$TMPDIR/envdirect-out/bin/envdirect" 2>&1'
+out-equals: 5
+file-contains: $TMPDIR/envdirect-out/Base/Effect/Env.s rt_d_handle_a
+file-contains: $TMPDIR/envdirect-out/Core.s rt_d_perform
+
 # 9p) bracket/finally：cleanup 登记表 push/pop（正常路径；abort 不运行，与 wasm 同边界）。
 run: sh -c 'd="$TMPDIR/bracket"; mkdir -p "$d/app"; printf "[package]\nname = \"bracket\"\n\n[dependencies]\nvuna-base = \"%s\"\n" "$VUNA_BASE" > "$d/vuna.toml"; printf "import Base.Effect.Core as Eff\nimport Base.Data.Int as Int\n\nmain : Int\nmain = runPure (bracket (pure 7) (\\\\_ => pure 0) (\\\\r => pure (r * 6)))\n" > "$d/app/Main.vuna"; timeout 120 "$VUNA" pack --target native --out "$TMPDIR/bracket-out" "$d"'
 exit: 0
