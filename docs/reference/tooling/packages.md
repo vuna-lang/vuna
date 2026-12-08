@@ -1,0 +1,383 @@
+# 包格式、workspace 与项目内包 store
+
+本页是包层的参考：`vuna.toml` 子集、workspace 两种根、依赖声明与作用域、`[export]` /
+`[layers]`、构建确定性与增量，以及依赖如何被固定、物化与清理（项目内包 store）。
+命令面、flag 与退出码见 [cli.md](cli.md)；语言语法与模块解析见
+[language.md](../language/language.md)；对象库与编译器身份见 [cache.md](../compiler/cache.md)。
+
+## 包元信息（`vuna.toml` 子集）
+
+包元信息用 `vuna.toml`（TOML 子集）：`[package]`（`name`）、`[workspace]`（members）、
+`[export]`（modules）、`[diagnostics]`（format / warnings / max-errors，见
+[diagnostics.md](../compiler/diagnostics.md)）、`[dependencies]`（依赖声明，见下）、
+`[app-dependencies]` / `[test-dependencies]`（只作用于 app / test 作用域）、`[layers]`
+（包内模块的依赖方向）、`[lint]`（lint 配置；编译器只做 TOML 结构放行，schema 由
+`vuna lint` 消费时校验，见 [lint.md](lint.md)）、`[registry]`（静态索引位置，见包 store 一节）。
+
+TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内联表、表数组、多行字符串与
+`\uXXXX` 转义；**不支持**浮点与日期时间（显式报错，不静默近似）。未知 section / key、以及
+`[package]` 里出现 `name` 之外的 key 都是错误，不静默忽略（`[capabilities]` / `[trust]` /
+`[privileged]` 均不存在，出现即未知 section/key）。
+
+## 自动导入
+
+**自动导入没有开关**：`Core` 对每个模块（含入口文件 `app/Main.vuna` 与 ad-hoc 单文件）
+恒注入且不能关闭；`Base` 不自动注入，需要标准库时必须显式 `import Base`（或具体
+`Base.*` 模块）。规则见 [stdlib.md](../language/stdlib.md)「自动导入」。
+
+## workspace 与包的目录结构
+
+- **workspace 根有两种形态**：根包（Cargo 风格，根 `vuna.toml` 同时含 `[workspace]` 与
+  `[package]`）与虚拟根（只有 `[workspace]`，没有 `[package]`）。成员是子目录，各自有自己的
+  `vuna.toml`。虚拟根只允许 `[workspace]` 与工具配置段（`[lint]` / `[diagnostics]` /
+  `[registry]`）；`[package]` / `[export]` / `[layers]` / `[dependencies]` 是包语义段，出现在
+  虚拟根是结构错误（不静默忽略）。虚拟根不是包：`run` / `test` / 代码生成按成员展开，
+  `compile <虚拟根>` 报 `PKG_NotPackage`。REPL / LSP / 单文件检查在虚拟根上使用
+  **workspace 上下文**：模块根 = 各成员包的 `lib`（每根按该成员自己的 `[export]` 限制），
+  没有单一包身份（`contextPackageName` 为空串）；成员目录内的文件仍用最近的包上下文。
+  workspace 上下文同样自动获得 `Core`；`Base` 由各文件显式 import。
+- **成员路径可以嵌套**：`members` 是相对 workspace 根的相对路径（如
+  `packages/vunac`），不要求是根目录的直接子目录。本仓库的成员统一放在 `packages/` 下；
+  新增包 = 在 `packages/` 下建目录并在 `[workspace].members` 加一行。
+- **每包固定三目录**：`lib/`（库模块根）、`app/`（本包模块根，入口恒为 `app/Main.vuna`）、
+  `test/`（测试模块）。依赖只向下流：`app`/`test` 可用本包 `lib` + 依赖包 `lib`；
+  `lib/` 不能 import 本包 `app/`（`LD_ModuleNotFound`，消息只列库根）；可执行包里模块名
+  `Main` 保留给入口（`LD_ReservedEntryModule`）。入口 `Main` 是普通模块：写接口、参与
+  `[layers]`、可被同包 `app/` 与 `test/` import；`main` 是私有程序入口绑定，不在导出面。
+  依赖包之间是 DAG（循环依赖报错）。包内容收集（`check` / 内容摘要 / 语义身份）遵守
+  `.gitignore`，并跳过生成物目录（`.output`、`.vuna`、`node_modules` 等）：被忽略的源文件
+  不进入包内容，生成物与包状态不会改变包摘要。
+- **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/base/lib/Base/Data/List.vuna` ⇔
+  `Base.Data.List`）；每个源文件按**包上下文**解析 import——向上找最近的 `vuna.toml`，
+  可用模块根 = 本包 `lib/` + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `app/` 模块
+  另外加上本包 `app/`），跨包只认依赖包 `[export]` 列表，隐藏模块报
+  `is not exported by package ...`。无 manifest 的文件只有 base 上下文（`VUNA_BASE` 覆盖，
+  否则按可执行文件相对布局探测），这类 ad-hoc 单文件自动获得 `Core`，`Base` 需显式 import。
+  **目录入口**（`check/build <dir>`）只认该目录自己的 manifest，不向上找。
+- **依赖图内包名唯一**：包名参与「同包永远可见」判定，因此同名不同目录是配置错误。同名同
+  目录的 diamond 依赖合法；同名不同目录在加载期报 `duplicate package name ...`。
+
+## 依赖作用域（lib / app / test）
+
+包内三个目录的可见依赖逐层累加：
+
+| 目录 | 可见依赖 |
+| --- | --- |
+| `lib/` | `[dependencies]` |
+| `app/` | `[dependencies]` + `[app-dependencies]` |
+| `test/` | `[dependencies]` + `[app-dependencies]` + `[test-dependencies]` |
+
+- `app/` 模块与入口额外可见本包 `app/` 根；库模块看不到 `app/` 与 `[app-dependencies]`。
+- 跨包只有 `lib/` 可见；`[app-dependencies]` / `[test-dependencies]` **不传递**给依赖方，
+  也不参与语义身份（`identityHash` 只算 `[dependencies]`）。
+- 典型用法：包的可执行入口需要编译器/工具链，而库面（导出给下游的模块）只依赖 base——
+  把前者写进 `[app-dependencies]`，依赖方就不会被拖进编译器闭包。
+
+## 依赖声明（源 + 摘要）
+
+`[dependencies]` 支持三种等价写法（同一别名只能一种）：
+
+```toml
+[dependencies]
+greet = "../greet"                                   # 字符串 = path 简写
+mathlib = { git = "https://...", rev = "<commit>", hash = "sha256:<64hex>", identity = "sha256:<64hex>" }  # 内联表
+
+[dependencies.greet]                                 # 子表
+path = "../greet"
+```
+
+| 源 | 必填 | 语义 |
+| --- | --- | --- |
+| `path = "相对路径"` | 无 `hash`（可写，写了就校验） | 工作树共变的**可变输入**；不复制、不写 store |
+| `git = url` + `rev = commit` | `hash = "sha256:<64hex>"` | 不可变源；`vuna deps fetch` 物化到项目内 `.vuna/packages` |
+| `url = "..."` | `hash = ...` | URL 直指 `pkg-source 1` 对象文件（不是 tarball） |
+| 任意源 | 可选 `identity = "sha256:<64hex>"` | 语义身份（`identityHash`）；fetch/check 校验，不替代内容完整性 |
+| 任意源 | — | 出处：声明的源文本（`git:<url>@<rev>` / `url:<u>`）必须出现在 store 物化视图的 `.origin` 里，否则 `PKG_ProvenanceMismatch` |
+
+- 摘要只固定**不可变源**：改 `path` 依赖的源码**不需要**改任何 manifest（新鲜度由 iface
+  接口哈希链负责；回归见 `90/steps_native/67_pkg_deps`）。
+- `vuna deps pin` 为 git 依赖同时写 `hash` 与 `identity`；`vuna deps add` 把 registry 条目的
+  `identity` 一并写回。`identity` 只 pin 语义面，不是完整性摘要。
+- 一个依赖图内包名唯一：无版本号共存；需要多版本只能改名/分叉。
+- 未知 key、源字段互斥、`git` 缺 `rev`、不可变源缺 hash、identity 格式错误或与取到的包
+  不符、声明的来源与 store 记录不符都在加载期报 `PKG_*` 码（`PKG_UnknownSourceKey` /
+  `PKG_SourceConflict` / `PKG_GitRevRequired` / `PKG_MissingHash` /
+  `PKG_IdentityMalformed` / `PKG_IdentityMismatch` / `PKG_ProvenanceMismatch`）。
+
+## `[export]` 与入口加载
+
+`[export]` 的每个名字都是模块全名；`[dependencies]` 的值是相对该包目录的路径（lexical
+规范化，不做 realpath）。路径在解析时就归一到唯一字符串（`./x`、`x/`、`a/../b` 与 `x` /
+`b` 同形），因此缓存键 / 身份按字符串比较也不会因拼写分叉。manifest 只被解析与校验
+（`Vunac.Frontend.Manifest`），文件 I/O 由调用方负责。
+
+可执行包的入口加载（`app/Main.vuna`）自动把**本包** `[export].modules` 并成入口闭包的额外根
+（按 lib 语义加载，依赖包的 `[export]` 不参与），所以新增导出模块不需要改 `app/Main.vuna`；
+库包（没有 `app/Main.vuna`）以 `[export].modules` 本身为加载根。
+
+```toml
+# 成员包（库包）：用 [export] 列出跨包可见的模块
+[package]
+name = "my-lib"
+
+[export]
+modules = ["My.Lib", "My.Lib.Internal"]
+```
+
+（`vuna-base` 的名单同样列出全部 `Base.*` 模块——标准库叶子模块也是公开面；见
+[stdlib.md](../language/stdlib.md)「模块」一节。`Core` 恒注入；`Base` 门面需要显式 import。）
+
+## 层约束（`[layers]`）
+
+包内模块的依赖方向写在 manifest 里：`[layers]` 的键是**层名 = 模块前缀**，值是「该层允许
+**直接**依赖的层」的字符串数组（传递闭包由 loader 计算）。表是 opt-in：**未写的层不约束**，
+没有「Base 恒允许」这类特殊层。
+
+```toml
+[layers]
+"Vuna.Target.Ocaml" = ["Vunac.Frontend"]
+"Vunac.Lowering" = ["Vunac.Core", "Vunac.Elab", "Vuna.Target.Ocaml"]
+```
+
+语义（实现 `Vunac.Loader.Layers`，由 `Loader.Load` 在加载完成后跑一次）：
+
+- **键必须加引号**：写 `"Vunac.X" = [...]`。裸 dotted key（`Vunac.X = [...]`）
+  会被 TOML 解成嵌套表，报 `PKG_LayerKeyMustBeQuoted`。
+- **模块属于所有匹配它的层前缀**：`Vunac.Base.Loc` 同时属于 `Vunac`
+  与 `Vunac.Base`。
+- **import 合法判据**：模块 `m` 可以 import `t`，当且仅当对每个匹配 `m` 的已声明层 `L`，
+  `t` 落在 `L` 自己的子树，或落在 `closure(L.uses)` 中某个层的子树。
+- **未写的层不约束**；不存在恒允许的特殊层。
+- **依赖包的模块恒放行**：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
+- 只看**直接 import 边**；入口 `Main` 与 app 模块是普通模块，同样参与检查（未声明匹配层时
+  仍不约束）。
+- 错误：manifest 侧 `PKG_LayerInvalidName`（层名不是合法模块前缀）、
+  `PKG_LayerInvalidTarget`（值里的层名不是合法模块前缀）、`PKG_LayerKeyMustBeQuoted`、
+  `PKG_LayerCycle`（层依赖成环）；import 越层报 `LD_LayerViolation`
+  （消息带模块名、目标模块与两侧层名）。
+- 与 `checks.ir-boundary` 的分工：**方向**由 `[layers]` 管；脚本只保留「必须 import 某模块」
+  的正向断言与 IR 形状断言。
+
+## 构建确定性与增量
+
+- **确定性**：同一源码 + 同一编译器产出的 `.ml` / `build.sh` / `build-id` /
+  `build-meta.json` 逐字节一致，产物不含绝对路径或时间戳（测试对两次 `pack --out` 做逐字节
+  diff）。
+- **build meta**：`build` 链接成功后写 `<out>/build-meta.json`（`compile` 与
+  `pack --no-compile` 不写，避免污染 seed rotation 与快照）。字段：`schema`、`compiler`、
+  `package`、`entry`、`linked`、`closure`、`manifest`、`sources`（模块名 → 内容哈希）、
+  `dependencies`（依赖包名 → 闭包哈希）。`compiler` 是**二进制身份**（`cache-tag`，见
+  [cache.md](../compiler/cache.md)），同版本不同二进制不会判新鲜；`sources` / `dependencies`
+  按模块名 / 包名排序，闭包摘要与 JSON 不依赖宿主目录枚举顺序。同哈希 + 二进制存在时
+  `build` 直接打印 `up to date:` 跳过。
+- **按模块内容哈希增量**：生成的 `build.sh` 按**直接依赖**分层（`depth(u) = 1 + max(depth(dep))`，
+  层内单元互不依赖、层间串行），每个模块写 `<module>.stamp`——内容 = 自身 `.ml`/`.mli` 与
+  **直接依赖的 `.stamp`** 的哈希（Merkle 式，不读 `.cmi`），命中则跳过重编。判据不用
+  mtime，所以 checkout / 复制不会造成全量重编；改一个单元只重编它的直接 / 传递依赖者。
+  脚本只需 POSIX sh + `sha256sum` + `ocamlopt`（Nix stdenv 与常规 coreutils 环境都有）。
+- **hermetic 边界**：确定性 / 哈希 / 增量由 vuna 保证；**完全 hermetic 的固定工具链由 Nix
+  构建承担**。本地 `vuna pack` 仍调用宿主 `ocamlopt`；`--no-compile` 只产源码。
+- **workspace 单元**：`check` 是所有成员的检查单元；`build` 是全部可执行成员的构建单元
+  （库成员 check + skip），`--package` 可只建一个包。
+- 每个命令都必须显式书写（没有「无子命令 = compile」的回退）；所有编译命令都走 DT 精化 +
+  擦除 codegen，纯测试求值总是 DT 精化 + 核心求值。产物统一是逐模块目录，seed rotation 用
+  `pack --no-compile --out` + `nix/seed/rotate.sh`（见 [bootstrap.md](../compiler/bootstrap.md)）。
+
+## 效应边界（无 manifest 门控）
+
+- 没有 manifest 级能力 / 特权 / 信任机制：`vuna.toml` 没有 `[capabilities]`、`[trust]`、
+  `[privileged]`；`[package]` 只接受 `name`。
+- 任何包（用户包、ad-hoc 文件）都可以直接调用 `prim_*`（纯原语）。效果原语是隐藏名
+  （`@vuna@prim_eff_*` / `@vuna@host@*`，只有第一方包可引用），只由 base 的 Eff handler 与
+  编译器/工具链内部使用。编译器没有包级原语白名单、宿主模块 import 门控、`unsafe` 的
+  定义级审计，也没有 `REPL --privileged`。
+- **用户面唯一入口**：标准库与用户代码经 `Base.Effect.Core.*` 标签 + handler 表达效果
+  （`consolePrint` / `fsReadFile` / `selfExit` …；入口执行点 `runPure : Eff [] a -> a`）。
+  宿主原语是 `@vuna@` 内部名，只有第一方包可引用——这条边界由名字可见性保证，不是能力位检查：
+  `@vuna@` 名字只对第一方包（`vuna-base` / `vunac-base` / `vunac` /
+  `vuna-obs`）放行，判据是包归属，伪造 `lib/Base/X.vuna` 不受信。
+- **仍然有效的边界决策**：唯一动作类型是 `Eff r a`，入口 `main : Eff r a`（内建宿主标签由
+  entry 预装 handler），核心求值路径不执行运行时效应。base 的宿主层直接使用点见
+  [effects.md](../language/effects.md)。
+
+## 项目内包 store
+
+### 哈希命名与输入面
+
+| 名称 | 输入 | 用途 | 何时变 |
+| --- | --- | --- | --- |
+| **内容摘要** `contentHash` | `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `test/**/*.vuna` 的 `(相对路径, 字节)`，按路径升序 | 不可变源的完整性校验（manifest 的 `hash`）、包对象地址 | 任何文件字节变化（含注释、测试） |
+| **语义身份** `identityHash` | 包名 + `[export]` + 各依赖的 `(别名, 摘要)` + 每个文件的 `(路径, 内容摘要)` | 分发/pin 身份：manifest `identity`、registry 条目、`vuna deps pin` 写回、fetch/check 校验；**不参与缓存失效** | 声明面或任何源码语义变化 |
+
+规范编码在 `Vunac.Frontend.Canonical.Pkg`（codec `pkg-source 1`，原子文法同
+`Base.Encoding`：`#tag;` / `i<n>;` / `s<len>:<bytes>` / `b0|b1` / `[<n>:…]`）。
+roundtrip 自检：`examples/infra` 的 `pkg-canon-rt` / `pkg-identity-rt`。
+
+**`path` 依赖不写摘要**：`path` 是工作树共变的可变输入，正确性由
+「源内容哈希 → 模块接口哈希 → 依赖接口哈希链」保证；把摘要写进 manifest 会让每次改
+依赖源码都要改上游 manifest，把「完整性」错配到「日常开发」。`git` / `url` 是不可变源，
+必须带 `hash`。依赖身份由依赖根的**源码闭包 + manifest** 现场算
+（`manifest:<toml 摘要>:<根源闭包摘要>`，见 [cache.md](../compiler/cache.md)），不读独立身份对象；
+依赖源码变化（含注释）会让依赖方多一次 miss，但不会假命中。
+
+### 布局
+
+```text
+<项目根>/.vuna/packages/        # 项目根 = 最近带 [workspace] 的目录；没有则包目录自身
+  objects/pkg/<64hex>           # 包对象：`pkg-source 1` 载荷 + Store framing，地址 = 内容摘要
+  pkgs/<64hex>/                 # 物化视图（可删可重建）：文件树 + .origin + .complete（提交点）
+  tmp/                          # 取包中转（git clone 等）
+```
+
+- **项目内物化**：git / url 依赖只落在发起项目自己的 `.vuna/packages`，没有跨项目共享根，
+  也没有 `roots/` 与跨项目 GC。
+- **对象是唯一真源**：内容摘要即对象地址；写用 `Base.Effect.Fs` 的 `fsWriteFileAtomic`
+  （`WriteFileAtomic`；handler 内部是 `@vuna@host@tryWriteFileAtomic` + 状态槽）。
+- **`.origin` = 出处记录**：物化视图里每行一个 `depSourceText`（`git:<url>@<rev>` /
+  `url:<u>`），由 fetch / pin 在写 `.complete` **之前**追加。`.complete` 是提交点，
+  因此「视图完整 ⇒ 出处已记录」。
+- **物化视图可丢弃**：读前校验 `.complete`，缺失/不符就重建；并发重复物化幂等。
+- framing 复用 `Vunac.Base.Store`，但 tag **不含编译器指纹**（`pkg-source/1`）：
+  包对象只是源码字节，跨编译器版本复用。
+- `.vuna/packages` 与编译器包状态 `.vuna/modules` 同级但互不影响：`deps clean` 只清
+  `packages/`，从不碰模块状态。
+
+### 获取（`vuna deps fetch`）
+
+```console
+vuna deps fetch [--locked] [DIR]
+```
+
+| 源 | 行为 |
+| --- | --- |
+| `path` | 不复制、不物化；声明了 `hash` 就校验（不符报 `PKG_HashMismatch`），声明了 `identity` 就校验语义身份（不符报 `PKG_IdentityMismatch`）；没写则打印当前摘要 |
+| `git` + `rev` + `hash` | 已物化且声明来源在 `.origin` 里 ⇒ `cached`（缓存命中也会复验 `identity`）；来源没登记 ⇒ 重新克隆并校验（摘要一致就登记出处）；否则克隆到 `tmp/` → checkout `rev` → 收集内容 → 校验摘要/身份 → 写对象 + 物化 + 登记出处 |
+| `url` + `hash` | URL 直指 **`pkg-source 1` 对象文件**（不是 tar/压缩包；vuna 没有解压原语），下载后按 framing + 内容地址校验；声明 `identity` 时物化后复验；缓存命中的出处规则同上 |
+
+- **只有 fetch 联网**：`check` / `build` / `test` 只读项目内物化视图，缺对象报
+  `PKG_NotMaterialized`（消息里带 `vuna deps fetch` 提示），绝不隐式取包。
+- `--locked`：不联网，只检查项目内视图是否已物化；缺失即失败。
+- 传输外置给宿主：`git`（clone/checkout）与 `curl`（URL 下载）。语言内只有裸 TCP 原语，
+  **不实现 TLS**；HTTPS 由宿主工具的证书栈承担。
+- 摘要不符时**不写对象、不物化**：说明源被改写或声明过期，需人工确认后用正确摘要重写。
+- **出处也是身份**：`hash` 只固定内容，没证明这份内容来自 manifest 写的那条来源。声明的
+  `git:<url>@<rev>` / `url:<u>` 必须出现在 `.origin` 里，否则报 `PKG_ProvenanceMismatch`
+  （`--locked` 不联网，所以直接失败；不带 `--locked` 的 fetch 会从声明的源重取，
+  摘要一致就把来源登记进 `.origin`）。
+- `vuna deps pin` 对 git 依赖同时写 `hash`（完整性）与 `identity`（语义身份）；缓存命中路径
+  也复验 `identity`，所以改错身份不会因项目内已物化而被放过。
+
+### 解析与失败模式
+
+`Vunac.Frontend.Packages.Pkg` 的依赖定位：
+
+```text
+DepPath rel      → <包目录>/<rel>
+DepGit/DepUrl    → <项目根>/.vuna/packages/pkgs/<normalizeHash hash>   （校验 .complete）
+```
+
+项目根取「最近的 `[workspace]` 目录」，没有则取包目录自身；同一 workspace 的成员共享一份
+`.vuna/packages`。路径依赖如果指向 workspace 外，仍以入口项目的根为准。
+
+- 缺失/损坏 ⇒ `PKG_NotMaterialized`；hash 不符（path 显式锁定时）⇒ `PKG_HashMismatch`；
+  声明的来源不在 `.origin` 里 ⇒ `PKG_ProvenanceMismatch`（`vuna deps fetch` 可修复：
+  它从声明的源取一次，内容摘要一致就登记出处）。
+- **包名唯一性不变**：一个依赖图内同名包只能出现一次（无版本号）；需要多版本只能改名/分叉。
+- 只读源码树（Nix 沙箱）：fetch 失败，已物化的 `.vuna/packages` 可直接 build；Nix 构建应把
+  预物化目录作为源码输入的一部分，而不是在构建里联网。手工预物化的视图也要写 `.origin`
+  （每行一个 `depSourceText`，见布局一节），否则 check 报 `PKG_ProvenanceMismatch`。
+
+### 清理
+
+```console
+vuna deps clean [--dry-run] [DIR]        # 清当前项目的包对象族（objects/pkg + pkgs + tmp）
+vuna deps prune [--dry-run] [DIR]        # 只删当前 workspace 依赖声明之外的包对象
+```
+
+`DIR` 默认 `.`，须是包根（有 `vuna.toml`）或 workspace 根；项目根按上节规则确定。
+`prune` 从项目根（含成员）收集引用集，manifest 缺失或解析失败直接报错退出，不把空
+引用集当成「没有依赖」；没有跨项目 roots。删掉对象只造成一次重新取包，不影响正确性。
+编译器包状态（`.vuna/modules`）不在清理范围内。
+
+### 静态索引与 `vuna deps add`
+
+索引是**可选**的便利层：`name [@version] → (源, hash, identity?)`。`identity` 可选，
+写回 manifest 后由 fetch/check 校验语义身份（内容完整性仍只由 `hash` 负责）。
+
+```toml
+# index/<name>.toml（[releases."<version>"] 用引号段名）
+[package]
+name = "greet"
+
+[releases."1.2.0"]
+git = "https://..."        # 或 url = "..."（pkg-source 对象文件）
+rev = "<commit>"
+hash = "sha256:<64hex>"
+identity = "sha256:<64hex>"   # 可选；写回依赖声明并在 fetch/check 校验
+```
+
+包 manifest 里声明索引位置：
+
+```toml
+[registry]
+index = "../registry"      # 目录 / file:// / http(s)://（后者由宿主 curl 取一次）
+```
+
+```console
+vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
+```
+
+- 无版本时取索引里的**最后一个**发布；版本精确匹配；版本不存在报可读错误（退出码 2）。
+- 写回 `[dependencies]` 段的内联表行：同名行替换，否则段末追加；子表形式不猜、报错让
+  用户手改。
+- 默认随后 `vuna deps fetch`（命中 `cached` 不重复取）；`--no-fetch` 只改 manifest，
+  `--dry-run` 只打印。
+- **索引不可信**：写回的永远是摘要（+ 可选身份），之后 fetch/check 只认摘要；索引里的
+  `identity` 与取到的包不符时 fetch 失败（`PKG_IdentityMismatch`），不会静默写回。
+
+### 已知边界
+
+- **无版本号 / 无 lockfile**：manifest 即锁文件；`path` 依赖不锁定。
+- **无跨项目共享**：同一 git 依赖在不同项目各存一份；删掉项目 `.vuna/packages` 即回到未物化。
+- **无 registry 服务器**：静态索引（`name → version → (源, hash, identity?)`）是可选便利层，
+  不是真源；包名只是本地别名，不需要全局唯一命名。
+- **分发真实性是显式非目标**：不提供签名、撤销、透明日志或账户；`hash` 只保证内容
+  完整，来源可信性由用户选择的 URL 决定。
+- **`url` 只接受 `pkg-source 1` 对象文件**：不引入 tar/zip 解压原语；GitHub release 归档
+  需先由宿主解包并重新发布为对象文件。
+- **静态索引单根**：只有 `[registry].index` 一个入口；多源/优先级/镜像/撤销列表不做。
+- **git/curl 由宿主提供**：缺失时是宿主错误（与 `vuna pack` 依赖 `ocamlopt` 同级）。
+- **导出面**：`Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在
+  `packages/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如 `examples/infra`）可直接 import。
+
+回归由 `vuna test` 的包管理 steps（`90/steps_native/67`–`70`、`81`、`64`）覆盖，
+`vuna test --all --list` 可列出全部 case。
+
+## 包格式速查
+
+```toml
+# 根 vuna.toml：workspace 根同时是包（可执行目标）
+[package]
+name = "vuna"
+
+[workspace]
+members = ["packages/vunac", "packages/base"]
+
+[dependencies]
+vunac = "packages/vunac"
+vuna-base = "packages/base"
+```
+
+成员包 manifest 以 `[package]` + `[export]` 为核心（`[package]` 里只允许 `name`；其余可选段
+见上文的清单）。没有能力 / 特权 / 信任 section。宿主层原语是隐藏的 `@vuna@prim_eff_*` /
+`@vuna@host@*`（只有第一方包可引用，只由 base 的 handler 与编译器/工具链内部使用）；
+`Base.Effect` 只是效应模块的命名空间门面，不包原语。
+
+## 相关阅读
+
+- 命令树、flag、退出码：[cli.md](cli.md)
+- 模块解析、`Core` 自动导入与门面：[language.md](../language/language.md)、[stdlib.md](../language/stdlib.md)
+- 对象库、接口哈希与编译器身份：[cache.md](../compiler/cache.md)
+- 层约束与 IR 边界断言：[ir.md](../compiler/ir.md)
+- 种子闭包与 rotation：[bootstrap.md](../compiler/bootstrap.md)
+- 包管理测试与门禁：[testing.md](testing.md)、[testing-gates.md](testing-gates.md)
