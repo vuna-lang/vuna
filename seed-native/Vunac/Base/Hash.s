@@ -5358,10 +5358,6 @@ vuna_Vunac_x46_Base_x46_Hash_x46_digestHex:
   mov rsp, rbp
   pop rbp
   jmp rt_strConcatMany
-.globl vuna_gv_Vunac_x46_Base_x46_Hash_x46_hex8
-vuna_gv_Vunac_x46_Base_x46_Hash_x46_hex8:
-  mov rdi, rsi
-  jmp vuna_Vunac_x46_Base_x46_Hash_x46_hex8
 .globl vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress
 vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress:
   push rbp
@@ -5410,4 +5406,80 @@ vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress:
   mov rsp, rbp
   pop rbp
   jmp rt_strConcatMany
+.globl vuna_gv_Vunac_x46_Base_x46_Hash_x46_hex8
+vuna_gv_Vunac_x46_Base_x46_Hash_x46_hex8:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Base_x46_Hash_x46_hex8
+.globl vuna_Vunac_x46_Base_x46_Hash_x46_contentKeyAndAddress
+vuna_Vunac_x46_Base_x46_Hash_x46_contentKeyAndAddress:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 160
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  .L157:
+  mov rax, [rbp-16]
+  mov rax, [rax]
+  mov qword ptr [rbp-24], rax
+  mov rax, 0
+  mov qword ptr [rbp-32], rax
+  mov rax, 1
+  mov qword ptr [rbp-40], rax
+  mov rax, 2
+  mov qword ptr [rbp-48], rax
+  mov rax, 3
+  mov qword ptr [rbp-56], rax
+  mov rax, 4
+  mov qword ptr [rbp-64], rax
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-72], rax
+  sub rsp, 8
+  mov rax, [rbp-72]
+  push rax
+  mov rdi, [rbp-24]
+  mov rsi, [rbp-32]
+  mov rdx, [rbp-40]
+  mov rcx, [rbp-48]
+  mov r8, [rbp-56]
+  mov r9, [rbp-64]
+  call vuna_Vunac_x46_Base_x46_Hash_x46_prehashGo
+  add rsp, 16
+  mov qword ptr [rbp-80], rax
+  mov rdi, rax
+  call vuna_Vunac_x46_Base_x46_Hash_x46_sha256OfString
+  mov qword ptr [rbp-88], rax
+  mov rdi, 0
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_foldl_x36_s30
+  mov qword ptr [rbp-96], rax
+  mov rax, 4611686018427387903
+  mov qword ptr [rbp-104], rax
+  mov rdi, [rbp-96]
+  mov rsi, rax
+  call rt_bit_and
+  mov qword ptr [rbp-112], rax
+  lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Hash_x46_hex8_1]
+  mov qword ptr [rbp-120], rax
+  mov rax, [rbp-88]
+  mov qword ptr [rbp-128], rax
+  mov rdi, [rbp-120]
+  mov rsi, rax
+  call vuna_Base_x46_Data_x46_List_x46_map
+  mov qword ptr [rbp-136], rax
+  mov rdi, rax
+  call rt_strConcatMany
+  mov qword ptr [rbp-144], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-152], rax
+  mov rax, [rbp-112]
+  mov rdx, [rbp-152]
+  mov qword ptr [rdx], rax
+  mov rax, [rbp-144]
+  mov rdx, [rbp-152]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
 .section .note.GNU-stack,"",@progbits

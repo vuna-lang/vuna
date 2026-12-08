@@ -13,12 +13,18 @@
   .quad 14
   .ascii "vuna-object 1/"
 .Llit_4:
+  .quad 17
+  .ascii "vuna.cache.digest"
+.Llit_5:
+  .quad 10
+  .ascii "vuna.cache"
+.Llit_6:
   .quad 1
   .ascii "."
-.Llit_5:
+.Llit_7:
   .quad 0
   .ascii ""
-.Llit_6:
+.Llit_8:
   .quad 1
   .ascii "/"
 .section .text
@@ -1148,11 +1154,27 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeReadHeaderEff:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeDecode_lam89
+vuna_Vunac_x46_Base_x46_Store_x46_storeDecode_lam89:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-24], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
+  mov rax, rsi
+  mov rdi, [rbp-16]
+  call vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress
+  mov rsp, rbp
+  pop rbp
+  ret
 .globl vuna_Vunac_x46_Base_x46_Store_x46_storeDecode
 vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   push rbp
   mov rbp, rsp
-  sub rsp, 160
+  sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
@@ -1203,19 +1225,37 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   mov rdi, rax
   call vuna_Vunac_x46_Base_x46_Store_x46_headerDigestOf
   mov qword ptr [rbp-120], rax
-  mov rdi, [rbp-64]
-  call vuna_Vunac_x46_Base_x46_Hash_x46_contentAddress
+  lea rax, [rip + .Llit_4]
   mov qword ptr [rbp-128], rax
+  lea rax, [rip + .Llit_5]
+  mov qword ptr [rbp-136], rax
+  call rt_alloc32
+  mov qword ptr [rbp-144], rax
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeDecode_lam89]
+  mov rdx, [rbp-144]
+  mov qword ptr [rdx], rax
+  mov rdx, [rbp-144]
+  mov qword ptr [rdx+8], 1
+  mov rax, [rbp-64]
+  mov rdx, [rbp-144]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov qword ptr [rbp-152], rax
+  mov rdi, [rbp-128]
+  mov rsi, [rbp-136]
+  mov rdx, rax
+  call vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpan
+  mov qword ptr [rbp-160], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-136], rax
+  mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-128]
-  mov rdx, [rbp-136]
+  mov rax, [rbp-160]
+  mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-144], rax
+  mov qword ptr [rbp-176], rax
   mov rdi, [rbp-104]
   mov rsi, [rbp-120]
   mov rdx, rax
@@ -1225,23 +1265,23 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   mov rax, 0
   .L88:
   test rax, rax
-  je .L89
+  je .L90
   .L88x:
   mov rax, [rbp-64]
-  mov qword ptr [rbp-152], rax
+  mov qword ptr [rbp-184], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-160], rax
+  mov qword ptr [rbp-192], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-152]
-  mov rdx, [rbp-160]
+  mov rax, [rbp-184]
+  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L90
-  .L89:
-  lea rax, [rip + rt_zero_ctor]
+  jmp .L91
   .L90:
+  lea rax, [rip + rt_zero_ctor]
+  .L91:
   jmp .L86
   .L85:
   call rt_trap_impossible
@@ -1250,8 +1290,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDecode:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98
-vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98:
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99
+vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1276,8 +1316,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam95
-vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam95:
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam96
+vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam96:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1294,20 +1334,20 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam95:
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L96
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam98_2]
-  jmp .L97
-  .L96:
+  je .L97
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99_2]
+  jmp .L98
+  .L97:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic
-  .L97:
+  .L98:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100
-vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100:
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam101
+vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam101:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1337,14 +1377,14 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L101
+  jne .L102
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L102
-  .L101:
+  jmp .L103
+  .L102:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1354,12 +1394,12 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L102:
+  .L103:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99
-vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99:
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100
+vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1380,7 +1420,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam101]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1399,14 +1439,14 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L103
+  jne .L104
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L104
-  .L103:
+  jmp .L105
+  .L104:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1416,12 +1456,12 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L104:
+  .L105:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92
-vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92:
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam93
+vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam93:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1435,7 +1475,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   test rsi, rsi
-  je .L93
+  je .L94
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile
@@ -1445,7 +1485,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam95]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam96]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-56]
@@ -1467,7 +1507,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam99]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam100]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -1479,18 +1519,18 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92:
   mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  jmp .L94
-  .L93:
+  jmp .L95
+  .L94:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   mov rdx, [rbp-32]
   call vuna_Base_x46_Effect_x46_Fs_x46_fsWriteFileAtomic
-  .L94:
+  .L95:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106
-vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106:
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam107
+vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam107:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1520,14 +1560,14 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L107
+  jne .L108
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L108
-  .L107:
+  jmp .L109
+  .L108:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1537,12 +1577,12 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L108:
+  .L109:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105
-vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105:
+.globl vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106
+vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1563,7 +1603,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam107]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1582,14 +1622,14 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L109
+  jne .L110
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L110
-  .L109:
+  jmp .L111
+  .L110:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1599,7 +1639,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L110:
+  .L111:
   mov rsp, rbp
   pop rbp
   ret
@@ -1614,7 +1654,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
   mov qword ptr [rbp-48], r8
-  .L91:
+  .L92:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, [rbp-48]
@@ -1629,7 +1669,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam92]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam93]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-72]
@@ -1650,7 +1690,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-88], rax
-  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam105]
+  lea rax, [rip + vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff_lam106]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-88]
@@ -1672,7 +1712,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDropPastSlash:
   sub rsp, 48
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L111:
+  .L112:
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-24], rax
@@ -1680,7 +1720,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDropPastSlash:
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
   cmp qword ptr [rbp-32], 1
-  jne .L112
+  jne .L113
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
@@ -1690,27 +1730,27 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeDropPastSlash:
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-40]
   cmp rax, 47
-  jne .L114
+  jne .L115
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  jmp .L115
-  .L114:
+  jmp .L116
+  .L115:
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov qword ptr [rbp-16], rax
-  jmp .L111
-  .L115:
-  jmp .L113
-  .L112:
-  cmp qword ptr [rbp-32], 0
-  jne .L116
-  .L112x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L117
+  jmp .L112
   .L116:
-  call rt_trap_impossible
-  .L117:
+  jmp .L114
   .L113:
+  cmp qword ptr [rbp-32], 0
+  jne .L117
+  .L113x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L118
+  .L117:
+  call rt_trap_impossible
+  .L118:
+  .L114:
   mov rsp, rbp
   pop rbp
   ret
@@ -1721,7 +1761,7 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   sub rsp, 192
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L118:
+  .L119:
   mov rdi, [rbp-16]
   call rt_strUnpack
   mov qword ptr [rbp-24], rax
@@ -1750,10 +1790,10 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   mov rsi, rax
   call rt_eq_int
   test rax, rax
-  je .L119
-  lea rax, [rip + .Llit_4]
-  jmp .L120
-  .L119:
+  je .L120
+  lea rax, [rip + .Llit_6]
+  jmp .L121
+  .L120:
   mov rdi, [rbp-40]
   call vuna_Base_x46_Data_x46_List_x46_reverse
   mov qword ptr [rbp-88], rax
@@ -1761,14 +1801,14 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   call rt_strPack
   mov qword ptr [rbp-96], rax
   mov qword ptr [rbp-104], rax
-  lea rax, [rip + .Llit_5]
+  lea rax, [rip + .Llit_7]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov rsi, rax
   call rt_str_eq
   test rax, rax
-  je .L121
-  lea rax, [rip + .Llit_6]
+  je .L122
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-128], rax
@@ -1776,15 +1816,15 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
-  je .L123
-  lea rax, [rip + .Llit_6]
-  jmp .L124
-  .L123:
-  lea rax, [rip + .Llit_4]
+  je .L124
+  lea rax, [rip + .Llit_8]
+  jmp .L125
   .L124:
-  jmp .L122
-  .L121:
   lea rax, [rip + .Llit_6]
+  .L125:
+  jmp .L123
+  .L122:
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-144], rax
@@ -1792,8 +1832,8 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   mov rsi, rax
   call vuna_Base_x46_Data_x46_String_x46_startsWith
   test rax, rax
-  je .L125
-  lea rax, [rip + .Llit_6]
+  je .L126
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-152], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-160], rax
@@ -1803,14 +1843,14 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   mov qword ptr [rbp-168], rax
   mov rdi, rax
   call vuna_Core_x46_not
-  jmp .L126
-  .L125:
-  mov rax, 0
+  jmp .L127
   .L126:
+  mov rax, 0
+  .L127:
   test rax, rax
-  je .L127
-  .L126x:
-  lea rax, [rip + .Llit_6]
+  je .L128
+  .L127x:
+  lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-184], rax
@@ -1819,11 +1859,11 @@ vuna_Vunac_x46_Base_x46_Store_x46_storeParentOf:
   mov rsp, rbp
   pop rbp
   jmp rt_str_concat
-  .L127:
-  mov rax, [rbp-96]
   .L128:
-  .L122:
-  .L120:
+  mov rax, [rbp-96]
+  .L129:
+  .L123:
+  .L121:
   mov rsp, rbp
   pop rbp
   ret
