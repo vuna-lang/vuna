@@ -16,7 +16,9 @@
 #   agents_lines     AGENTS.md 行数
 #   arch_lines       docs/architecture.md 行数
 #   readme_lines     README.md 行数
-#   max_ref_lines    单篇 docs/reference/*.md 的最大行数
+#   max_ref_lines    单篇 docs/reference/**/*.md 的最大行数
+#   reference_bytes  docs/reference/**/*.md 的总字节数（去重后应只降不升）
+#   reference_pages  docs/reference/**/*.md 的页数
 #   max_module_lines 单个 .vuna 源模块的最大行数（单点最大阅读成本）
 #
 # 有意改动文档结构后，用本脚本复测；压缩了就按实测下调 checks/data/context.budget（附注释说明）。
@@ -51,13 +53,20 @@ have docs/architecture.md && arch_lines=$(lines_of docs/architecture.md)
 readme_lines=0
 have README.md && readme_lines=$(lines_of README.md)
 
-# ---- max_ref_lines：docs/reference/*.md 单篇最大行数 ----
+# ---- max_ref_lines / reference_bytes / reference_pages：参考页体量 ----
 max_ref_lines=0
-for f in docs/reference/*.md; do
-  [ -f "$f" ] || continue
-  n=$(lines_of "$f")
-  if [ "$n" -gt "$max_ref_lines" ]; then max_ref_lines=$n; fi
-done
+reference_bytes=0
+reference_pages=0
+if [ -d docs/reference ]; then
+  while IFS= read -r f; do
+    n=$(lines_of "$f")
+    if [ "$n" -gt "$max_ref_lines" ]; then max_ref_lines=$n; fi
+    reference_bytes=$((reference_bytes + $(bytes_of "$f")))
+    reference_pages=$((reference_pages + 1))
+  done <<EOF
+$(find docs/reference -name '*.md' -type f | sort)
+EOF
+fi
 
 # ---- max_module_lines：源码模块最大行数（统计各包 lib/ 下的 .vuna 模块） ----
 max_module_lines=0
@@ -94,6 +103,8 @@ say agents_lines "$agents_lines"
 say arch_lines "$arch_lines"
 say readme_lines "$readme_lines"
 say max_ref_lines "$max_ref_lines"
+say reference_bytes "$reference_bytes"
+say reference_pages "$reference_pages"
 say max_module_lines "$max_module_lines"
 [ -n "$max_module_path" ] && printf 'max module: %s\n' "$max_module_path"
 
@@ -110,6 +121,8 @@ while read -r name max; do
     arch_lines) v=$arch_lines ;;
     readme_lines) v=$readme_lines ;;
     max_ref_lines) v=$max_ref_lines ;;
+    reference_bytes) v=$reference_bytes ;;
+    reference_pages) v=$reference_pages ;;
     max_module_lines) v=$max_module_lines ;;
     *) echo "context-budget: unknown metric $name" >&2; exit 1 ;;
   esac

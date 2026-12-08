@@ -1,0 +1,34 @@
+# 代码与文档的默认 owner。按域拆分时只改这里，不要在各个页面里各写一份。
+#
+# 评审规则由 `.github/rulesets` / `scripts/github/github-branch-protection.sh` 应用；
+# 本文件只回答「出问题找谁」。文档与代码的对应关系见 `docs/OWNERS.md`。
+
+* @running-grass
+
+# 语言与类型
+/docs/reference/language/ @running-grass
+/packages/core/ @running-grass
+/packages/base/ @running-grass
+
+# 编译器与 IR
+/docs/reference/compiler/ @running-grass
+/packages/vunac/ @running-grass
+/packages/compiler-base/ @running-grass
+/packages/ir/ @running-grass
+
+# 后端
+/docs/reference/backends/ @running-grass
+/packages/target-ocaml/ @running-grass
+/packages/target-wasm/ @running-grass
+
+# 工具链、测试、构建
+/docs/reference/tooling/ @running-grass
+/packages/{cli,toolchain,toolkit,plugin-kit,fmt,lint,lsp,repl,test,dev,json,obs}/ @running-grass
+/checks/ @running-grass
+/nix/ @running-grass
+/scripts/ @running-grass
+
+# 流程
+/docs/reference/process/ @running-grass
+/CONTRIBUTING.md @running-grass
+/.agents/ @running-grass

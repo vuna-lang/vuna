@@ -68,7 +68,7 @@ feature = []
 refactor = ["check:vuna-static", "check:vuna-iface-selftest"]
 perf = []
 test = []
-docs = ["check:context-budget"]
+docs = ["check:context-budget", "check:vuna-docs-lint"]
 chore = []
 epic = []
 
@@ -222,8 +222,8 @@ perf = [
 ]
 
 [plan.areas.docs]
-default = ["check:context-budget"]
-perf = ["check:context-budget"]
+default = ["check:context-budget", "check:vuna-docs-lint"]
+perf = ["check:context-budget", "check:vuna-docs-lint"]
 
 [plan.areas.seed]
 default = ["check:seed-selfhost"]
@@ -336,6 +336,12 @@ script = "doc-coverage.sh"
 tier = "fast"
 groups = ["pr", "deep"]
 needs = ["vuna", "exec-path"]
+
+[checks.vuna-docs-lint]
+script = "docs-lint.sh"
+tier = "fast"
+groups = ["pr", "deep"]
+needs = []
 
 [checks.context-budget]
 script = "context-budget.sh"
