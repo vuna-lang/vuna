@@ -158,6 +158,7 @@ family / tier / matrix 词汇、`VUNA_OBS` 自采样、错误码枚举文档生�
 | `--lib` / `--app` / `--tests` / `--all` | `check` 的检查面（默认 `--lib`；多个可叠加，`--all` = 三者全开） |
 | `--release` | 发布构建；只对构建类命令合法 |
 | `--explain` | 逐模块输出 `hit` / `stale:<原因>`（`check` / `build` / `pack`；文本格式） |
+| `--opt 0..3` | vuna 侧 IR 优化级别（`compile` / `build` / `pack` / `run`；默认 2 = 既有链，见 [pipeline.md](../compiler/pipeline.md)「优化级别与作用域」） |
 | `--wasm-opt 0..3` | wasm 产物的 binaryen 优化级别（只对 `pack` 合法；默认 3，`0` = 只汇编不优化） |
 
 **没有第二条全局旗标通路**：每条命令在命令表里声明自己接受的 flag；不属于该命令的
@@ -181,7 +182,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 
 ## `vuna run`
 
-`vuna run [DIR] [--package NAME] [--no-build] [--release] [--target ocaml|wasm|native] [--out DIR]
+`vuna run [DIR] [--package NAME] [--no-build] [--release] [--opt N] [--target ocaml|wasm|native] [--out DIR]
 [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [-- ARGS...]`：
 
 in-process 走与 `vuna pack` 同一条增量构建，然后执行 `<包目录>/.output/bin/<包名>`；`--out DIR`

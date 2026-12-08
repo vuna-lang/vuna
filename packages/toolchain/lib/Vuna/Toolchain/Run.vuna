@@ -1,6 +1,6 @@
 -- | `vuna run`：构建并运行包的可执行入口（工具链，永不进 seed 闭包）。
 --
--- 参数模型：`vuna run [--no-build] [--release] [--target ocaml|wasm|native]
+-- 参数模型：`vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native]
 -- [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS]
 -- [DIR] [-- ARG]...`。按**第一个** `--` 切分：前段是 vuna 自己的参数，后段原样透传给
 -- 被运行的程序（参数与子进程退出码都不改）。`DIR` 默认 `.`，
@@ -62,7 +62,7 @@ runRun args =
             [dir] => runGo parsed passthrough dir
             _ =>
               runError
-                "usage: vuna run [--no-build] [--release] [--target ocaml|wasm|native] [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [DIR] [-- ARG]..."
+                "usage: vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native] [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [DIR] [-- ARG]..."
 
 -- | 内部：十进制解析：字符必须全是数字（至少一位），否则 `Nothing`。
 --   `acc` 用 -1 表示「还没见到数字」。

@@ -82,6 +82,35 @@ wasm 后端插件在 `packages/target-wasm`，native 后端在
 接口摘要（TTC 式模块状态）、输入摘要与编译器身份见 [cache.md](cache.md)；IR 数据形状与
 运行时契约见 [ir.md](ir.md)。
 
+## 优化级别与作用域
+
+优化不是单独一层，而是三处决策 + 两处外部优化器。级别（`--opt 0..3`）只选 **vuna 侧
+IR 管线**的 pass 集合与预算；不改变任何 pass 的语义，也不承诺外部优化器的行为。
+
+| 位置 | 做什么 | 粒度 | 是否受 `--opt` 控制 |
+| --- | --- | --- | --- |
+| `Elab` | 类型驱动的项改写：比较运算符单态化、`&&`/`||` 降 `TIf`、Nat 字面量 case 降 `bi_eq_int` 链 | 项 | 否（语义/表示需要） |
+| `Lowering` | 擦除、表示决策、内建饱和内联、`++` 展平、已知字典投影、Nat 字面量折叠、effect 路由 id 化 | 项 / 函数体 | 否（产物形状） |
+| `vuna-ir` / native | `Ir.Simplify`（known-ctor / β / 平凡 let）与 native pass 链 | 函数体 / 调用点 / SCC / 整程序 | 是 |
+| OCaml 后端 | `Ir.Direct`（每单元 Eff 融合）、`inlineText`、立即 lambda → `let`、TMC | 单元 / 项 | v1 接受但不改变（优化属于 `ocamlopt`） |
+| wasm 后端 | host-rewrite / prune / CPS / ANF / 尾标记 | 整程序 | v1 接受但不改变（codegen 优化属于 `binaryen -O`） |
+| 宿主 `ocamlopt` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化 | 单元 / 整模块 | 否（外部工具自己的级别） |
+
+**级别表**（`Vuna.Ir.PassTable` 的 `OptLevel` / `OptConfig`）：
+
+| 级别 | 含义 |
+| --- | --- |
+| `O0` | 不跑可选 IR pass；CPS / 表示决策 / 发射仍必须跑（语义所需） |
+| `O1` | 只做局部化简 / 折叠（`native.ir-simplify`、`native.simplify`、`native.float-lets`） |
+| `O2` | 默认；native 完整链（与引入级别前逐字节一致） |
+| `O3` | 与 O2 同集合，预算放大（`OptConfig`） |
+
+**作用域决定可缓存性**：`PassSpec.psScope` 是 `PsTerm` / `PsDef` / `PsGroup` / `PsUnit` /
+`PsProgram`，`psCache` 是 `PcModule` / `PcProgram`。整程序 pass（特化、整程序内联、DCE、
+effect 路径选择、CAF 序、形参区间）只能随整程序产物缓存；其余才可能按模块缓存。
+当前 `cache.md` 的「Core / Ir 不建域」政策不变——本页只把边界写成可执行的声明，
+`PcModule` 的 IR 缓存在接入前仍每次重算。
+
 ## 通常连带改动
 
 | 改动 | 需要同步的位置 |

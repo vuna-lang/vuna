@@ -25,7 +25,7 @@ commands =
       ["run"]
       GCore
       "构建并运行包入口"
-      "vuna run [--no-build] [--target ocaml|wasm|native] [DIR] [-- ARG]..."
+      "vuna run [--no-build] [--opt N] [--target ocaml|wasm|native] [DIR] [-- ARG]..."
       [boolFlag "no-build" "跳过构建，直接运行已有产物", boolFlag "release" "发布构建（拒绝 assert / todo）", valueFlag "opt" "0|1|2|3" "vuna 侧 IR 优化级别（缺省 2）", valueFlag "target" "ocaml|wasm|native" "执行目标（缺省 ocaml）", valueFlag "package" "NAME" "显式选择要运行的包", valueFlag "out" "DIR" "构建输出目录", valueFlag "cpus" "auto|0|N" "运行时 CPU 上限（仅 native）", valueFlag "mem-limit" "SIZE" "运行时内存上限，如 512M（仅 native）", valueFlag "timeout" "SECS" "整个运行过程的超时"]
       ["`--` 之后的参数原样透传给被运行的程序，退出码也原样返回。"],
     topCmd

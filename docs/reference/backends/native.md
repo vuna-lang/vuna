@@ -164,7 +164,10 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 
 ## 优化 pass
 
-这些 pass 只改 IR 定义表或指令序列，不改 ABI / 运行时 / 栈帧布局；不触发时产物逐字节不变：
+这些 pass 只改 IR 定义表或指令序列，不改 ABI / 运行时 / 栈帧布局；不触发时产物逐字节不变。
+顺序由 `NativePass` 枚举管线（`Module.nativePipeline`）声明，阈值 / 预算来自
+`Vuna.Ir.PassTable` 的 `OptConfig`；`--opt 0..3` 只选集合与预算（`O2` = 默认，与引入级别
+前逐字节一致）：
 
 - **高阶参数特化**（`Native.Specialize`）：调用点 `IrApp (IrGlobal g) args` 上，若 `g` 的某个
   形参是函数类型、对应实参是静态已知的闭合值，就克隆 `g` 并把该形参的引用替换成这个值。
@@ -173,7 +176,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   值相同」。开放的函数值（带自由变量的 lambda / 引用调用方 binder 的部分应用）不搬到克隆里。
 - **小函数内联**（`Native.Inline`）：被调是非递归顶层定义、体是 lambda、体节点数 ≤16（纯标量
   体放宽到 64），实参都可安全代入时，把体按 binder 身份代进调用点，并丢掉体的结果位置标记。
-  整程序上限 400 次，跑两遍。会复制多次的非平凡实参先绑成一条 `IrLet`；小标量 lambda 例外
+  整程序上限 600 次（`OptConfig.ocInlineBudget`），跑两遍。会复制多次的非平凡实参先绑成一条 `IrLet`；小标量 lambda 例外
   （随实参换入后立即 β 归约）。被调**体里**带 lambda 的定义仍不内联。内联后按「体里真正出现
   的 `IrGlobal`」重算可达性。
 - **标量槽提升**（`Native.Regs`）：有回边的函数里把访问次数最多的标量槽（`Int` / `Bool`）
