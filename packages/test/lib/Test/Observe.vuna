@@ -50,6 +50,10 @@ export observationOfProc : ProcResult -> Observation
 observationOfProc res =
   Observation res.procExit res.procStdout res.procStderr res.procTimedOut Nothing [] []
 
+-- | 合并 stdout / stderr 的进程观测（corpus 的子进程都以 merge 方式跑）。
+export observationOfMerged : ProcResult -> Observation
+observationOfMerged res = { (observationOfProc res) | obsOut = res.procStdout ++ res.procStderr }
+
 -- | 只填进程内值的观测。
 export observationOfValue : String -> Observation
 observationOfValue value = { emptyObservation | obsValue = Just value }
@@ -60,6 +64,53 @@ export record Observe where
   obsAction : Action
   -- | 看什么。
   obsExpect : List Expect
+
+-- | 一段已完成的观测与它的期望：执行侧跑完后只剩判定。
+--
+-- `Observe` 描述「要跑什么」，`Stage` 描述「已经跑完看到什么、要断言什么」。两者的期望
+-- 都经 `checkAllObservation` 变成 `Expectation`，断言只有一条路径。
+export record Stage where
+  -- | 失败信息前缀（空 = 用 `Expect` 自带的标签）。
+  stageLabel : String
+  -- | 观测结果。
+  stageObservation : Observation
+  -- | 这段观测的期望。
+  stageExpect : List Expect
+  -- | 失败时追加到 hint 的提示（另起一行；空 = 无）。
+  stageHint : String
+
+-- | 无名 stage。
+export stageOf : Observation -> List Expect -> Stage
+stageOf obs expects = Stage "" obs expects ""
+
+-- | 命名 stage：失败断言带 `label:` 前缀。
+export namedStage : String -> Observation -> List Expect -> Stage
+namedStage label obs expects = Stage label obs expects ""
+
+-- | 给 stage 的失败断言追加提示。
+export withStageHint : String -> Stage -> Stage
+withStageHint hint st = { st | stageHint = hint }
+
+-- | 一段执行的断言（保持顺序）。
+export stageExpectations : Stage -> List Expectation
+stageExpectations st =
+  map (decorateStage st) (checkAllObservation st.stageObservation st.stageExpect)
+
+-- | 多段执行的断言（按 stage 顺序拼接）。
+export stagesExpectations : List Stage -> List Expectation
+stagesExpectations [] = []
+stagesExpectations (st :: rest) = append (stageExpectations st) (stagesExpectations rest)
+
+-- | 内部：给断言加名字前缀与失败提示。
+decorateStage : Stage -> Expectation -> Expectation
+decorateStage st e =
+  let
+    renamed =
+      if st.stageLabel == "" then
+        e
+      else
+        renameExpectation "${st.stageLabel}: ${expectationNameOf e}" e
+  in if st.stageHint == "" then renamed else appendHint "\n${st.stageHint}" renamed
 
 -- | 一次运行的执行策略（隔离 / 重复 / 超时 / 标签）。
 export record ExecPolicy where
@@ -131,7 +182,7 @@ programTarget (PPackage dir) = dir
 export checkObservation : Observation -> Expect -> Expectation
 checkObservation obs (EText expected) = expectStdout "text" expected obs.obsOut
 checkObservation obs (EBytes expected) = expectEq "bytes" expected obs.obsOut
-checkObservation obs (EExit expected) = expectExit "exit" expected obs.obsExit
+checkObservation obs (EExit expected) = exitExpectation expected obs.obsExit obs.obsOut
 checkObservation obs (EFile path expected) =
   fileExpectation expected path (findArtifact path obs.obsArtifacts)
 checkObservation obs (EMultisetText expected) =
@@ -162,10 +213,33 @@ checkObservation obs (EFileContains path frag) =
         ("file-contains: ${path}")
         (failureOf path frag "<missing>" "artifact not collected")
     Just art => expectContains ("file-contains: ${path}") frag art.artText
-checkObservation obs EExitNonZero =
-  expectTrue "exit-nonzero" (obs.obsExit /= 0) "expected a non-zero exit code"
+checkObservation obs EExitNonZero = nonzeroExitExpectation obs.obsExit obs.obsOut
 checkObservation obs ENotTimedOut =
   expectTrue "not-timed-out" (not obs.obsTimedOut) "step timed out"
+
+-- | 内部：退出码相等；失败时附上输出（标准错误常在这里）。
+exitExpectation : Int -> Int -> String -> Expectation
+exitExpectation expected actual out =
+  if expected == actual then
+    okE "exit"
+  else
+    failedWith
+      "exit"
+      (failureOf "exit" (strFromInt expected) (exitActual actual out) "exit code mismatch")
+
+-- | 内部：必须非 0；失败时附上输出。
+nonzeroExitExpectation : Int -> String -> Expectation
+nonzeroExitExpectation actual out =
+  if actual /= 0 then
+    okE "exit-nonzero"
+  else
+    failedWith
+      "exit-nonzero"
+      (failureOf "exit-nonzero" "non-zero" (exitActual actual out) "expected a non-zero exit code")
+
+-- | 内部：失败信息里的实际退出码（有输出时换行附在代码后面）。
+exitActual : Int -> String -> String
+exitActual actual out = if out == "" then strFromInt actual else "${strFromInt actual}\n${out}"
 
 -- | 一条观测对一组期望（顺序保留）。
 export checkAllObservation : Observation -> List Expect -> List Expectation
