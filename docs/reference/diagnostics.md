@@ -14,8 +14,8 @@ LSP 映射、错误码目录、测试与门禁。工具链命令语义（退出�
 
 ## 2. 数据模型
 
-实现：`packages/vunac/lib/Vunac/Base/Diagnostic.vuna`（模型 + 结果通道）、
-`packages/vunac/lib/Vunac/Base/Source.vuna`（`Pos`/`Span`/路径工具）。
+实现：`packages/compiler-base/lib/Vunac/Base/Diagnostic.vuna`（模型 + 结果通道）、
+`packages/compiler-base/lib/Vunac/Base/Loc.vuna`（`Pos`/`Span`/路径工具）。
 
 ```text
 Severity = SevError | SevWarning | SevNote | SevHelp
@@ -141,7 +141,7 @@ token 时，已收集的诊断与新诊断一起交回，不会被单条首错�
 
 ## 5. 渲染视图
 
-实现：`packages/vunac/lib/Vunac/Base/Diagnostic/Render.vuna`。
+实现：`packages/compiler-base/lib/Vunac/Base/Diagnostic/Render.vuna`。
 
 | 视图 | 入口 | 形态 |
 | --- | --- | --- |

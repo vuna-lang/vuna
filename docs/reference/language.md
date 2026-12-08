@@ -436,7 +436,7 @@ import / 导出的形式表见 [frontend-syntax.md](frontend-syntax.md) §6；�
 - **抽象类型**：导出项 `T` 只导出类型、不导出构造器，跨模块既不能构造也不能模式匹配；
   要公开构造器必须写 `T(..)`；
 - **模块路径不变式**：模块路径的最后一段是文件名、中间段是目录，目录本身不是模块。
-  因此 `packages/base/lib/Base.vuna`（模块 `Base`）与 `packages/base/lib/Base/List.vuna`（模块
+  因此 `packages/base/lib/Base.vuna`（模块 `Base`）与 `packages/base/lib/Base/Data/List.vuna`（模块
   `Base.Data.List`）能在同一个根下共存、没有歧义，包门面可以直接命名为
   `Base` 或 `Vuna`；
 - 非限定名的查找顺序（值位置）：局部绑定 → 本模块值定义（定义 / 签名 / 实例名）→ 本模块

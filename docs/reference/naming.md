@@ -1,35 +1,35 @@
 # 模块与类型命名契约
 
 本页是仓库的命名约定。它约束**包 → 模块根、模块名、类型名、跨包同名**四件事；新增包或
-新增公开模块前先核对本页。「现状根」列是当前代码的实际模块根，改名按包逐步迁移。
+新增公开模块前先核对本页。下表是当前代码的实际模块根。
 
 ## 1. 包拥有唯一模块根
 
 模块名由路径决定；每个包必须把所有 `[export].modules` 放在自己的根下，跨包只通过依赖包
 的根引用。一个根只能属于一个包。
 
-| 目录 | `[package] name` | 现状根 | 目标根 |
-|---|---|---|---|
-| `packages/core` | `core` | `Core` | `Core` |
-| `packages/base` | `vuna-base` | `Base.*` | `Base.*` |
-| `packages/vunac` | `vunac` | `Vunac.*` | `Vunac.*` |
-| `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` | `Vunac.Base.*` |
-| `packages/ir` | `vuna-ir` | `Vuna.Ir.*` | `Vuna.Ir.*` |
-| `packages/target-ocaml` | `vuna-target-ocaml` | `Vuna.Target.Ocaml.*` | `Vuna.Target.Ocaml.*` |
-| `packages/vunac/app/Vuna/Target/Native` | `vunac`（app 内，不进 `[export]`） | `Vuna.Target.Native.*` | `Vuna.Target.Native.*` |
-| `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` | `Vuna.Target.Wasm.*` |
-| `packages/cli` | `vuna` | `Vuna.Cli.*` | `Vuna.Cli.*`（入口独占） |
-| `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` | `Vuna.Toolchain.*` |
-| `packages/toolkit` | `vuna-toolkit` | `Vuna.Toolkit.*` | `Vuna.Toolkit.*` |
-| `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` | `Vuna.Plugin.*` |
-| `packages/dev` | `vuna-dev` | `Vuna.Dev.*` | `Vuna.Dev.*` |
-| `packages/fmt` | `vuna-fmt` | `Vuna.Fmt.*` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
-| `packages/lint` | `vuna-lint` | `Vuna.Lint.*` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Plugin` / `Spec`） |
-| `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Plugin` / `Spec`） |
-| `packages/repl` | `vuna-repl` | `Vuna.Repl.*` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
-| `packages/test` | `vuna-test` | `Test.*` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*` / `Test.Runner`） |
-| `packages/json` | `vuna-json` | `Vuna.Json.*` | `Vuna.Json.*` |
-| `packages/obs` | `vuna-obs` | `Obs` | `Obs` |
+| 目录 | `[package] name` | 模块根 |
+|---|---|---|
+| `packages/core` | `core` | `Core` |
+| `packages/base` | `vuna-base` | `Base.*` |
+| `packages/vunac` | `vunac` | `Vunac.*` |
+| `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` |
+| `packages/ir` | `vuna-ir` | `Vuna.Ir.*` |
+| `packages/target-ocaml` | `vuna-target-ocaml` | `Vuna.Target.Ocaml.*` |
+| `packages/vunac/app/Vuna/Target/Native` | `vunac`（app 内，不进 `[export]`） | `Vuna.Target.Native.*` |
+| `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
+| `packages/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |
+| `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` |
+| `packages/toolkit` | `vuna-toolkit` | `Vuna.Toolkit.*` |
+| `packages/plugin-kit` | `vuna-plugin-kit` | `Vuna.Plugin.*` |
+| `packages/dev` | `vuna-dev` | `Vuna.Dev.*` |
+| `packages/fmt` | `vuna-fmt` | `Vuna.Fmt.*`（引擎 + 命令层同包） |
+| `packages/lint` | `vuna-lint` | `Vuna.Lint.*`（命令层 `Vuna.Lint.Plugin` / `Spec`） |
+| `packages/lsp` | `vuna-lsp` | `Vuna.Lsp.*`（命令层 `Vuna.Lsp.Plugin` / `Spec`） |
+| `packages/repl` | `vuna-repl` | `Vuna.Repl.*`（命令层 `Vuna.Repl.Cli` / `Plugin` / `Spec`） |
+| `packages/test` | `vuna-test` | `Test.*`（app 用 `Test.App.*` / `Test.Cli.*` / `Test.Runner`） |
+| `packages/json` | `vuna-json` | `Vuna.Json.*` |
+| `packages/obs` | `vuna-obs` | `Obs` |
 
 ## 2. 命令插件三段式
 
@@ -67,7 +67,7 @@
 4. 类型名与模块名同时出现时，模块应说明它操作什么：`Lowering.Context` 导出 `LwEnv`/`LwSt`
    是反例；模块名应落在主类型或主职责上。
 
-## 5. 迁移状态
+## 5. 改名
 
-- 本页规则已生效；模块根迁移尚未完成，表中「现状根」是当前实际值。
-- 每次改名在同一 PR 内更新本页对应行与 `docs/reference/compiler.md` 的模块地图。
+- 改包名 / 模块根时，在同一 PR 内更新本表与 `docs/architecture.md` 的目录图。
+- 模块清单与行数以 `vuna-dev map` 为准，不在文档里手写。

@@ -8,19 +8,18 @@
 
 `packages/vunac/` 是编译器包（seed 的唯一来源）。入口闭包 = `packages/vunac/app/Main.vuna`
 的 import 闭包 ∪ 本包 `[export].modules`，它就是 `seed-ocaml/` 的内容（规模以 `seed-ocaml/`
-与 `nix/seed/files.txt` 为准）；工具链（fmt/lint/repl/doc/test/lsp）在 `packages/cli/lib/`，
+与 `nix/seed/files.txt` 为准）；工具链在独立插件包（`packages/{cli,toolchain,toolkit,fmt,lint,lsp,repl,test,dev}`），
 不在闭包里。
 代码按**目录即层**组织：`Frontend → Loader → Core → Elab → Lowering → Driver`；
-OCaml / native / wasm 三个后端是独立包（`packages/target-{ocaml,native,wasm}`），
-只消费 `vuna-ir`。依赖方向由
+OCaml 后端在 `packages/target-ocaml`，wasm 后端插件在 `packages/target-wasm`，
+native 后端在 `packages/vunac/app/Vuna/Target/Native/`；三者都只消费 `vuna-ir`。依赖方向由
 `packages/vunac/vuna.toml` 的 `[layers]` 声明、由 loader 强制（语义见
-[packages.md](packages.md)「层约束」）。全包 **96 个模块，全部在 `[export]` 里**——
+[packages.md](packages.md)「层约束」）。本包模块**全部在 `[export]` 里**——
 没有内部模块，纯门面模块已删除（`Core` / `Elab` / `Loader` 的 `*.vuna` 门面，以及随 OCaml 后端
 迁到 `packages/target-ocaml` 的 `Codegen` 门面；`Ir` 的校验入口拆到 `Ir.Validate`），
 消费方直接 import 具体子模块；`Elab` 没有选择性重导出门面，子模块即公开面。
-目标每模块 ≤~800 行，实际已有明显超标的模块：
-`Frontend/Parser.vuna` / `Elab/Term/Impl.vuna` 约 3.2k / 4.6k 行，
-`Elab/Class.vuna` / `Driver/Compile.vuna` 约 1.8k / 1.4k 行。
+目标每模块 ≤~800 行，`Frontend/Parser.vuna`、`Elab/Term/Impl.vuna`、`Elab/Class.vuna`
+与 `Driver/Compile.vuna` 已明显超标；模块清单与行数以 `vuna-dev map` 为准，不在这里手写。
 
 ### Base（位置、诊断、编码、摘要、落盘）
 
@@ -193,7 +192,7 @@ section / 链）。`Flatten` 的引用收集也覆盖 `ClassParam.classParamKind
 | `Driver.CompilerCli` | 编译器自己的 CLI（`vunac`）；含受限进程执行入口 `runIn`；workspace check/build 单元、`pack --package`、`version` | `runCompilerCli`、`compilerUsageLines`、`runIn` |
 | `Driver.Target` | 非 OCaml 目标的后端驱动：检查 + lowering 后分派；native 在进程内跑（`dispatchNative`），wasm 把 `IrProgram` 编码后经临时文件交独立进程 `vuna-target-wasm`（`--ir` / `--out` / `--print` / `--diag`）；产物不缓存 | `compileBackend`、`dispatch` |
 
-`packages/vunac/vuna.toml` 的 `[export]` 列出全部 96 个模块（模块即公开面，没有内部模块；
+`packages/vunac/vuna.toml` 的 `[export]` 列出全部模块（模块即公开面，没有内部模块；
 `seed-ocaml/` 闭包另含 `vuna-ir` / `vunac-base` / `vuna-target-ocaml`）；
 编译器直接使用 `prim_*`（无 manifest 能力/特权声明）。工具链模块不在此包。
 

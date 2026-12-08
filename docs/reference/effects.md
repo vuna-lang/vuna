@@ -287,7 +287,7 @@
 （scoped handler）、`24–25`（线性续延 / bracketExn）、`26–30`（mock↔real 对拍）、
 `40–41`（fs 命名实例 / process 可控 SelfExit）、`42` / `44`（通用 bracket abort cleanup /
 一次性闭包）、`45`（行语法糖）；
-负例 `dt_err/70–81`；原语探针夹具 `packages/10_prim_io`（`clockSleepMicros`，内部走 `@vuna@prim_eff_sleep`）。
+负例 `dt_err/70–81`；原语探针夹具 `packages/cli/test/corpus/packages/10_prim_io`（`clockSleepMicros`，内部走 `@vuna@prim_eff_sleep`）。
 细节见 §8.6 与 [effects-layers.md](effects-layers.md)。
 
 ### 8.4 已知边界

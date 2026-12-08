@@ -111,7 +111,7 @@ $ vuna-dev map search --type "a -> a"
 
 | 域 | 含义 | 真源 |
 | --- | --- | --- |
-| `TC_` | Elab 精化 / 终止性 / 覆盖性诊断 | `packages/vunac/lib/Vunac/Base/ErrorCatalog/Elab.vuna` |
+| `TC_` | Elab 精化 / 终止性 / 覆盖性诊断 | `packages/compiler-base/lib/Vunac/Base/ErrorCatalog/Elab.vuna` |
 | `CG_` | Codegen / Driver / Dt 诊断 | `Base/ErrorCatalog/Codegen.vuna` |
 | `LX_` | 词法诊断 | `Base/ErrorCatalog/LexParse.vuna` |
 | `PS_` | 语法诊断 | 同上 |

@@ -163,7 +163,7 @@
   同一份定义后打印。找不到实例在**精化期**报
   `[TC_NoInstanceFound] no instance found for <T>`；`@vuna@main_show` 在 split 归属里固定
   归入口单元 `Main`。
-- **`vuna test` 的 main 判据不变**：`packages/test/app/Vuna/TestRunner.vuna` 只认
+- **`vuna test` 的 main 判据不变**：`packages/test/app/Test/Runner.vuna` 只认
   `Int` / `Nat` / `String` / `Bool`（按返回 0/空串/True 判通过）与动作入口（退出码 0）；
   其它类型报 `unsupported test main type`。展示规则不改变测试通过判据——
   需要按 `Show` 类型写「纯测试」只能显式转成 `String` 判定。
