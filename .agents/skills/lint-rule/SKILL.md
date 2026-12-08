@@ -107,8 +107,8 @@ finding 的位置用子树真实起点（`mkFindingAt`）。
 
 | 夹具 | 何时 | 生成/断言方式 |
 | --- | --- | --- |
-| `packages/cli/test/corpus/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/cli/test/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/cli/test/`） |
-| `packages/cli/test/corpus/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
+| `packages/lint/test/corpus/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/lint/test/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/lint/test/`） |
+| `packages/lint/test/corpus/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
 | `packages/cli/test/steps/39_lint_cli.steps` | 规则默认关闭，或要测 CLI 面 | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过 |
 | `39_lint_cli.diagcodes` | 默认关闭且没有 corpus `.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
 
@@ -137,9 +137,9 @@ nix run .#vuna -- lint --max-warnings 0
 nix run .#vuna -- check --lib --app .
 nix run .#vuna -- fmt --check
 
-# 3) 语料（--only 按 owner/family；case id 形如 cli/lint/21_pair_sugar）
-nix run .#vuna -- test packages/cli --only cli/lint
-nix run .#vuna -- test packages/cli --only cli/fix
+# 3) 语料（--only 按 owner/family；case id 形如 lint/lint/21_pair_sugar）
+nix run .#vuna -- test packages/lint --only lint/lint
+nix run .#vuna -- test packages/lint --only lint/fix
 nix run .#vuna -- test packages/cli --only cli --filter 39_lint_cli
 ```
 

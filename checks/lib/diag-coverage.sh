@@ -5,7 +5,7 @@
 # 数据源：
  #   - 目录：`vuna-dev errors list`（与 `gen-errors` 同源）
  #   - 夹具：packages/*/test/corpus/**/*.diag.json（`vuna test ... --bless-diag` 生成）
-#   - lint 规则夹具：packages/cli/test/corpus/lint/*.out（LN_ 码在 lint 输出里逐条断言；
+#   - lint 规则夹具：packages/lint/test/corpus/lint/*.out（LN_ 码在 lint 输出里逐条断言；
 #     本门禁只要求「每个码至少有一个夹具」，不限定载体）
 set -eu
 
@@ -25,7 +25,7 @@ grep -rho '"code":"[A-Z][A-Za-z0-9]*_[A-Za-z0-9]*"' packages/*/test/corpus --inc
   | sed -E 's/.*"code":"([^"]+)"/\1/' | sort -u > "$tmp/covered.txt" || true
 
 # lint 规则夹具：从 `[LN_xxx]` 前缀提取码（不加会让 LN_ 规则被误判成缺口）。
-grep -rho '\[LN_[A-Za-z0-9]*\]' packages/cli/test/corpus/lint --include='*.out' 2>/dev/null \
+grep -rho '\[LN_[A-Za-z0-9]*\]' packages/lint/test/corpus/lint --include='*.out' 2>/dev/null \
   | sed -E 's/^\[([^]]+)\]$/\1/' >> "$tmp/covered.txt" || true
 
 # steps 侧车 `*.diagcodes`：CLI 类诊断（fetch/add 等）没有 corpus 流水线，由 steps 断言

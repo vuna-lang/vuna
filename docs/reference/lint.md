@@ -336,7 +336,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 包 manifest `[test.family.*]` 的 `lint` / `fix` family（kind `lint` / `fix`）：
 
-- `packages/cli/test/corpus/lint/*.vuna` + `.out`：报告 golden 与退出码（01–04 为回归基线，05–14 覆盖
+- `packages/lint/test/corpus/lint/*.vuna` + `.out`：报告 golden 与退出码（01–04 为回归基线，05–14 覆盖
   dispatch 两条规则与「不报」形态；15–18 覆盖 Bool 变量 if 的 clause/alt 报告、不报形态与
   模板字符串分支；19 覆盖 `list-literal`：`::` 闭合链 / 类型位置报告，以及裸 `Nil` / `Cons`、
   pattern、开放链、注释行、既有字面量不误报；21 覆盖 `pair-sugar`：类型/值/模式、
@@ -348,7 +348,7 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 （两个显式分支的部分覆盖 / 全覆盖 / 非构造子匹配 / 单分支成对匹配不报 / 缺一个构造子 /
 跨文件族 / 同名族歧义）；CLI 面在 `packages/cli/test/steps/39_lint_cli.steps`（`--select`、
 全覆盖零 finding、单分支不报、源码抑制）。
-- `packages/cli/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等（01–06 回归基线，
+- `packages/lint/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等（01–06 回归基线，
   07–15 覆盖 dispatch 两条规则与 let 解构；16–19 覆盖 Bool if 的 clause/alt/链提升、
   as-pattern 与模板字符串分支；20 覆盖 `list-literal`：表达式/类型位置、括号剥离、
   裸 `Nil` / `Cons` 与用户同形族不修、注释行不修、幂等；21 覆盖 `pair-sugar`：类型/值/模式、右嵌套展平、
