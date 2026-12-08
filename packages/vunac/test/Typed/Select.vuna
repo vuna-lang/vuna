@@ -22,7 +22,7 @@ problems : List String
 problems =
   append
     (append (append wrapProblems (append bitProblems bitWrapProblems)) (append cmpProblems (append natProblems constProblems)))
-    (append planProblems (append peepholeProblems (append divProblems (append branchProblems (append noWrapProblems (append floatProblems (append cleanupProblems (append cleanupTestProblems readWriteProblems))))))))
+    (append obsPlanProblems (append planProblems (append peepholeProblems (append divProblems (append branchProblems (append noWrapProblems (append floatProblems (append cleanupProblems (append cleanupTestProblems readWriteProblems)))))))))
 
 -- | 逐指令锁 `instrWritesReg` / `instrReadsReg` 的显式与隐式寄存器。
 --   槽提升用它们判断「这个寄存器之后会不会被改写 / 还会不会被读」；漏一条
@@ -262,12 +262,27 @@ expectedPlans =
     ("natAdd", nativeRtLabel "nat_add"),
     ("natMul", nativeRtLabel "nat_mul"),
     ("natSub", nativeRtLabel "nat_sub"),
-    ("@vuna@log@on", nativeRtLabel "log_on"),
-    ("@vuna@obs@level", nativeRtLabel "obs_level")
+    ("@vuna@log@on", nativeRtLabel "log_on")
   ]
 
 planProblems : List String
 planProblems = concatMap planProblem expectedPlans
+
+-- | obs 原语必须走真调用：`@vuna@obs@*` 在 native 有实现，不能被常量折叠成 0。
+obsPlanProblems : List String
+obsPlanProblems =
+  concatMap
+    obsPlanProblem
+    ["@vuna@obs@level", "@vuna@obs@counter", "@vuna@obs@mark", "@vuna@obs@spanBegin", "@vuna@obs@spanEnd"]
+
+obsPlanProblem : String -> List String
+obsPlanProblem sym =
+  case irRtSymOfText sym of
+    Nothing => ["plan " ++ sym ++ ": not a runtime symbol"]
+    Just s =>
+      case scalarPlanOf s of
+        Nothing => []
+        Just plan => ["plan " ++ sym ++ ": expected a real call, got " ++ secondOf plan]
 
 planProblem : (String, String) -> List String
 planProblem p =
