@@ -273,7 +273,7 @@ obsPlanProblems : List String
 obsPlanProblems =
   concatMap
     obsPlanProblem
-    ["@vuna@obs@level", "@vuna@obs@counter", "@vuna@obs@mark", "@vuna@obs@spanBegin", "@vuna@obs@spanEnd"]
+    ["@vuna@obs@level", "@vuna@obs@counter", "@vuna@obs@mark", "@vuna@obs@spanBegin", "@vuna@obs@spanEnd", "@vuna@obs@sampleStart", "@vuna@obs@sampleStop"]
 
 obsPlanProblem : String -> List String
 obsPlanProblem sym =
