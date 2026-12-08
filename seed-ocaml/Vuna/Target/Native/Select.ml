@@ -68,8 +68,8 @@ let v_scalarPlanOf = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffThreadJoin -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffThreadSpawn -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanLab -> B_dData_dMaybe.C_Maybe_Nothing
-  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSampleStop -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_sample_stop") }))
-  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSampleStart -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_sample_start") }))
+  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSampleStop -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSampleStart -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpan -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanEnd -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanBegin -> B_dData_dMaybe.C_Maybe_Nothing

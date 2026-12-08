@@ -19178,6 +19178,18 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsLineLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsLineBytes
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsLineBytes], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleOnLabel
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleOnLabel], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleSeenLabel
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleSeenLabel], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleRingLabel
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleRingLabel], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleSlots
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleSlots], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleTimerLabel
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleTimerLabel], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleActLabel
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleActLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsPathLabel
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsPathLabel], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_nul
@@ -20248,6 +20260,20 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSlashVuna], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragJsonl
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragJsonl], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_envIntervalKey
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_envIntervalKey], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_envSampleKey
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_envSampleKey], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleName
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleName], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleMid
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleMid], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleEnd
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleEnd], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleCounter
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragSampleCounter], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragMemNa
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_fragMemNa], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsBss
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsBss], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsWriteFn
@@ -20276,6 +20302,16 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSpanFn], rax
   call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSpanLabFn
   mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSpanLabFn], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsHexFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsHexFn], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsMemNaFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsMemNaFn], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSigprofFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSigprofFn], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleStartFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleStartFn], rax
+  call vuna_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleStopFn
+  mov [rip + rt_caf_Vuna_x46_Target_x46_Native_x46_ObsRuntime_x46_obsSampleStopFn], rax
   call vuna_Vunac_x46_Base_x46_Hash_x46_shaK0
   mov [rip + rt_caf_Vunac_x46_Base_x46_Hash_x46_shaK0], rax
   call vuna_Vunac_x46_Base_x46_Hash_x46_shaK1
