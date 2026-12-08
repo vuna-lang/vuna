@@ -134,8 +134,11 @@ scanModEff mode pe root p =
     raw <- fsReadFile p
     let
       name = moduleNameOfPath (rootDir root) p
-      src = contentAddress raw
-      key = textHash raw
+      -- 内容键与内容地址来自同一次预折叠：分别调 `contentKey` / `contentAddress`
+      -- 会对每个源文件做两遍 O(n) 预折叠（热 check 的固定成本翻倍）。
+      ka = contentKeyAndAddress raw
+      key = firstOf ka
+      src = secondOf ka
     in case mode of
       ScanDigest => pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key [] "")
       ScanImports =>
