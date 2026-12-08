@@ -78,7 +78,29 @@ lowerableProblems =
     Just ds =>
       append
         (problem "handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds))
-        (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds))))))
+        (append (problem "resume" (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds)) (append (problem "perform" (anyDef (mentions 1000 (MRt (RtM RtIrDPerform))) ds)) (append atIdProblems (append (problem "no-handler-entry" (not (anyDef (mentions 1000 (MGlobal "Core.handleCoreId")) ds))) (problem "no-old-prim" (not (anyDef (mentions 1000 (MContract RtEffectPerformId)) ds)))))))
+
+-- 派发后的真实入口名是 `Core.handleCoreAtId`（`Base.Effect.Core.*` 只是重导出）。
+atIdDef : IrDef
+atIdDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreAtId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, clauseLam, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+atIdLowered : Maybe (List IrDef)
+atIdLowered = lowerFromSeeds ["main"] [atIdDef, compDef]
+
+atIdProblems : List String
+atIdProblems =
+  case atIdLowered of
+    Nothing => ["at-id: expected Just"]
+    Just ds => problem "at-id-handle" (anyDef (mentions 1000 (MRt (RtM RtIrDHandle))) ds)
 
 -- ---------------------------------------------------------------
 -- abort：clause 一次都不 resume
@@ -240,13 +262,114 @@ ansBetaProblems =
         (problem "answer-beta-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds))
         (problem "answer-beta-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds))
 
+-- 真实宿主 handler 的形状：`case op of ... => do v <- prim; k v`。`case` 在 `MkEff`
+-- 外面，每个分支各有一个 answer thunk；每条分支都按非尾 resume 改写。
+ansCaseVB : IrBinder
+ansCaseVB = IrBinder 70 (IrBUser "cv") False (Just IrTyOpaque)
+
+ansCasePrim : Ir
+ansCasePrim =
+  IrApp
+    (Just (IrTyOpaque, IrTyOpaque))
+    (IrEffThunk irEffTypeName irEffMkCtor (IrTyData "Core.EffUnit" []) 1 (IrInt 7))
+    (IrStr "HOME")
+
+ansCaseCont : Ir
+ansCaseCont =
+  IrLam
+    [ansCaseVB]
+    (Just (IrTyData irEffTypeName []))
+    (Synthetic.applyAllIr (IrRt (RtC RtErase)) [IrVar kBinder, IrVar ansCaseVB])
+
+ansCaseBranch : Ir -> Ir
+ansCaseBranch prim = Synthetic.applyAllIr bindInstance [prim, ansCaseCont]
+
+ansCaseBody : Ir
+ansCaseBody =
+  IrCase
+    Nothing
+    (Just (IrTyData irEffTypeName []))
+    (IrVar opBinder)
+    [IrAlt (Just ("EOp", "EOp.Get")) [] (ansCaseBranch ansCasePrim), IrAlt (Just ("EOp", "EOp.Bump")) [] (ansCaseBranch (IrInt 9)), IrAlt (Just ("EOp", "EOp.Path")) [] (ansCaseBranch (IrStr "p")), IrAlt (Just ("EOp", "EOp.Real")) [] (ansCaseBranch (IrInt 11))]
+
+ansCaseClause : Ir
+ansCaseClause = IrLam [opBinder, kBinder] (Just (IrTyData irEffTypeName [])) ansCaseBody
+
+ansCaseDef : IrDef
+ansCaseDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, ansCaseClause, IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansCaseLowered : Maybe (List IrDef)
+ansCaseLowered = lowerFromSeeds ["main"] [ansCaseDef, compDef]
+
+-- 命名 clause + AtId 安装点（真实宿主 handler 走这条：`handleEnvHostHost` 内联后
+-- 安装点的 opH 是全局函数，克隆后再展开）。
+ansCaseGlobalDef : IrDef
+ansCaseGlobalDef =
+  IrDef
+    "main"
+    0
+    []
+    (Just IrTyInt)
+    (Synthetic.applyAllIr (IrGlobal "Core.handleCoreAtId") [IrStr "k", IrStr "n", IrInt 1, IrInt 2, retLam, IrGlobal "clause", IrGlobal "comp"])
+    False
+    False
+    Nothing
+
+ansCaseGlobalLowered : Maybe (List IrDef)
+ansCaseGlobalLowered =
+  lowerFromSeeds
+    ["main"]
+    [ansCaseGlobalDef, IrDef "clause" 2 [] Nothing ansCaseClause False False Nothing, compDef]
+
+-- 真实 lowering 里 clause lambda 的返回标注已擦成 `Opaque`；answer row 要从定义签名
+-- （最右结果类型是 `Core.Eff`）认出来，否则会退到普通 clause 的尾 resume 路径。
+ansOpaqueClause : Ir
+ansOpaqueClause = IrLam [opBinder, kBinder] (Just IrTyOpaque) ansCaseBody
+
+ansOpaqueTy : IrTy
+ansOpaqueTy = IrTyFun (IrTyData "EOp" []) (IrTyFun kFuncTy (IrTyData irEffTypeName []))
+
+ansOpaqueLowered : Maybe (List IrDef)
+ansOpaqueLowered =
+  lowerFromSeeds
+    ["main"]
+    [ansCaseGlobalDef, IrDef "clause" 2 [] (Just ansOpaqueTy) ansOpaqueClause False False Nothing, compDef]
+
+ansCaseProblems : List String
+ansCaseProblems =
+  case ansCaseLowered of
+    Nothing => ["answer-case: expected Just"]
+    Just ds =>
+      append (problem "answer-case-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds)) (
+          append (problem "answer-case-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds)) (
+              append (
+                  case ansCaseGlobalLowered of
+                    Nothing => ["answer-case-global: expected Just"]
+                    Just gs => problem "answer-case-global-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) gs)
+                ) (
+                  case ansOpaqueLowered of
+                    Nothing => ["answer-opaque: expected Just"]
+                    Just os => problem "answer-opaque-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) os)
+                )
+            )
+        )
+
 answerProblems : List String
 answerProblems =
   case ansLowered of
     Nothing => ["answer-resume: expected Just"]
     Just ds =>
       append
-        (append abortEffProblems (append ansBetaProblems (problem "answer-resume-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds))))
+        (append abortEffProblems (append ansBetaProblems (append ansCaseProblems (problem "answer-resume-handleA" (anyDef (mentions 1000 (MRt (RtM RtIrDHandleA))) ds)))))
         (append (problem "answer-resume-resumeNt" (anyDef (mentions 1000 (MRt (RtM RtIrDResumeNt))) ds)) (problem "answer-resume-no-tail" (not (anyDef (mentions 1000 (MRt (RtM RtIrDResume))) ds))))
 
 -- ---------------------------------------------------------------

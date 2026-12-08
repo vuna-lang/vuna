@@ -656,7 +656,12 @@ Handler = { keyId, nameId, ret, opH, compFiber, perfFiber, prev, answerMode }
   `prim_cleanupPush/Pop` 维护当前 fiber 的 LIFO，`d_handle` 在弹帧后调用
   `cleanups_unwind` 执行 abort / 正常收尾留下的 release。answer row 的 do 块先做
   立即 λ 应用的 β 归约，把 `k v` 归到 case / 应用脊上，再用 `@ir@d@handleA`；
-  `prim_effectSelf` 改写成 `@ir@d@self`。展开调用点后仍残留 handler 入口 /
+  `case op of` 把 `MkEff` 放在每个分支里的形状也接受（在 `case` / `if` / `let` /
+  `NatCase` 的结果位置继续按 answer row 遍历），answer 性从**定义签名**的最右结果类型
+  判断（派发后 clause lambda 自己的返回标注可能已擦成 `Opaque`）。安装点按派发后的
+  `Core.*Id` 名字识别（`Base.Effect.Core.*` 只是重导出）；入口宿主 handler（Env /
+  Clock / Console / Tty）因此也能走 direct。`prim_effectSelf` 改写成 `@ir@d@self`。
+  展开调用点后仍残留 handler 入口 /
   `prim_effectHandleId` / `prim_effectSelf`，或 clause 不满足形状时整程序回退
   `Ir.Cps`；one-shot epoch、delayed answer 还没做。
 - lowering 成功的程序同时跑 `Ir.Direct` 融合（`__direct` 双发射）：do 链的 bind thunk
