@@ -329,6 +329,10 @@ runTarget parsed passthrough dir target =
         Nothing => []
         Just out => ["--out", out]
     releaseFlag = if flagSet parsed "release" then ["--release"] else []
+    optFlag =
+      case flagValue parsed "opt" of
+        Nothing => []
+        Just n => ["--opt", n]
     targetArgs =
       case flagValue parsed "target" of
         Nothing => []
@@ -349,7 +353,7 @@ runTarget parsed passthrough dir target =
             -- 不能用 `envExecPath`：`run` 本身是 `vuna-toolchain` 插件进程。
             vunaEnv <- envGetEnv "VUNA"
             let prog = if vunaEnv == "" then "vuna" else vunaEnv
-            buildCode <- childRunIn "." (append [prog, "pack", dir] (append targetArgs (append releaseFlag (append pkgFlag outFlag))))
+            buildCode <- childRunIn "." (append [prog, "pack", dir] (append targetArgs (append optFlag (append releaseFlag (append pkgFlag outFlag)))))
             if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
 
 -- | 内部：`--target` 的值，缺省为 `ocaml`。

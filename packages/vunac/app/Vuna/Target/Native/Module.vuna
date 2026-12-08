@@ -4692,17 +4692,24 @@ chainChecks full stages head0 =
 export build : IrProgram -> Bool -> NativeOutcome
 build program printResult = buildWith False program printResult
 
+-- | 默认级别（O2）的构建入口；测试、插件与旧调用方不需要知道级别。
 export buildWith : Bool -> IrProgram -> Bool -> NativeOutcome
-buildWith fullChecks program printResult =
-  case buildWithDump fullChecks program printResult Nothing of
+buildWith fullChecks program printResult = buildWithLevel Opt2 fullChecks program printResult
+
+export buildWithLevel : OptLevel -> Bool -> IrProgram -> Bool -> NativeOutcome
+buildWithLevel level fullChecks program printResult =
+  case buildWithDump level fullChecks program printResult Nothing of
     NativeBuildOutcome o => o
     NativeBuildDump _ =>
       NativeRejected (NativeUnsupported "native target: internal: dump result leaked into build")
 
 -- | 调试视图：跑完整链，返回指定 pass 之后的定义（未知 pass ⇒ `Nothing`）。
 export buildDump : IrProgram -> String -> Maybe (List IrDef)
-buildDump program name =
-  case buildWithDump False program False (Just name) of
+buildDump program name = buildDumpLevel Opt2 program name
+
+export buildDumpLevel : OptLevel -> IrProgram -> String -> Maybe (List IrDef)
+buildDumpLevel level program name =
+  case buildWithDump level False program False (Just name) of
     NativeBuildDump ds => Just ds
     NativeBuildOutcome _ => Nothing
 
@@ -4968,8 +4975,8 @@ runNativePipeline shared unit seeds (p :: rest) st =
     tailP = runNativePipeline shared unit seeds rest st1
   in (firstOf tailP, (nativePassSpec p, st1.nsDefs) :: secondOf tailP)
 
-buildWithDump : Bool -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
-buildWithDump fullChecks program printResult dump =
+buildWithDump : OptLevel -> Bool -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
+buildWithDump level fullChecks program printResult dump =
   let
     -- 表达式级位置标注是 OCaml 专用的：native 在进入 pass 链前剥掉，产物与原 IR 一致。
     program0 = Synthetic.stripRtLocsProgram program
@@ -5045,7 +5052,7 @@ buildWithDump fullChecks program printResult dump =
                       -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
                       shared = (irProgSharedOf program).irSharedRecordFields
                       st0 = NativeState cps0 (recursiveDefNames unit) False [] cps0 cps0
-                      pipeline = runNativePipeline shared unit seeds (nativePipeline Opt2) st0
+                      pipeline = runNativePipeline shared unit seeds (nativePipeline level) st0
                       endSt = firstOf pipeline
                       cpsFloatLets = endSt.nsDefs
                       cpsOrdered = endSt.nsPruned
