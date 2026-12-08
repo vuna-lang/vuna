@@ -1229,7 +1229,7 @@ writeIfaceShadowGo ctx checked pre clean =
           -- 完整性判据 = 导出面（不是 lib 根全部文件）。
           required = exportedOwnOf ctx (map moduleNameOf checked.checkedModules) own
         in do
-          case stateOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) of
+          case stateOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean (builtinIfacesFor ctx) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) of
             ErrC e =>
               do
                 let
