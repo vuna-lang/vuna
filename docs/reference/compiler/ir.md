@@ -380,7 +380,8 @@ OCaml 仍用 `Effect.Deep` 作为差分 oracle。IR 侧只有一处 CPS，机器
   因此深层嵌套的单定义体（如 150 层嵌套应用）不会误报 `IC_FuelExhausted (codegen)`。
 - 回归夹具：`packages/vunac/test/corpus/dt_deep`（150 层嵌套应用），由
   `packages/vunac/test/cases/103_ir_lowering/case.toml`（深层项）与
-  `104_ir_runtime_contract.steps`（符号 → 文本映射）以及 `checks.ir-boundary` 一起守住。
+  `packages/vunac/test/cases/104_ir_runtime_contract/case.toml`（符号 → 文本映射）以及
+  `checks.ir-boundary` 一起守住。
 
 ## 跨进程编码（`Vuna.Ir.Codec`）
 

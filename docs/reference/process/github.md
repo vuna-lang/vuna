@@ -175,7 +175,7 @@ Priority 字段不在标签表里。
 | --- | --- | --- |
 | `pr` | fmt / lint / typecheck | 所有 PR、`merge_group`、main push（`pr / run`） |
 | `gate` / `gate-shard-0..3` | tests-gate（fast+integration）+ 包内测试；CI 里拆 4 片并行 | main push、定时、手动 |
-| `e2e-shard-0..7` | tests-e2e（steps / 长 case）8 片并行 | 定时、手动 |
+| `e2e-shard-0..7` | tests-e2e（suite e2e / 长 case）8 片并行 | 定时、手动 |
 | `pkg-tests` | 包内 typed 测试（与 suite 解耦） | main push、定时、手动 |
 | `deep` | pr + 全部便宜门禁 | 定时、手动、`deep` 标签 |
 | `suite` | tests-gate + pkg-tests + tests-e2e（未分片） | 本地全量；`suite` 标签 |

@@ -12,7 +12,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "rm -rf \"$TMPDIR/s121\"\nmkdir -p \"$TMPDIR/s121/pkg/test/cases/a\" \"$TMPDIR/s121/pkg/test/cases/b\"\nprintf '[package]\\nname = \"s121\"\\n' > \"$TMPDIR/s121/pkg/vuna.toml\"\ncat > \"$TMPDIR/s121/pkg/test/cases/a/case.toml\" <<'SIDECAR_A'\n[case]\nid = \"steps/a\"\ntier = \"e2e\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"-c\", \"echo $$ > $TMPDIR/s121/case.pid; exec sleep 300\"]\nmerge = true\ntimeout = 300\nexit = 0\nSIDECAR_A\ncat > \"$TMPDIR/s121/pkg/test/cases/b/case.toml\" <<'SIDECAR_B'\n[case]\nid = \"steps/b\"\ntier = \"e2e\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"-c\", \"exec sleep 300\"]\nmerge = true\ntimeout = 300\nexit = 0\nSIDECAR_B\n"]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/s121\"\nmkdir -p \"$TMPDIR/s121/pkg/test/cases/a\" \"$TMPDIR/s121/pkg/test/cases/b\"\nprintf '[package]\\nname = \"s121\"\\n' > \"$TMPDIR/s121/pkg/vuna.toml\"\ncat > \"$TMPDIR/s121/pkg/test/cases/a/case.toml\" <<'SIDECAR_A'\n[case]\nid = \"a\"\ntier = \"e2e\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"-c\", \"echo $$ > $TMPDIR/s121/case.pid; exec sleep 300\"]\nmerge = true\ntimeout = 300\nexit = 0\nSIDECAR_A\ncat > \"$TMPDIR/s121/pkg/test/cases/b/case.toml\" <<'SIDECAR_B'\n[case]\nid = \"b\"\ntier = \"e2e\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"-c\", \"exec sleep 300\"]\nmerge = true\ntimeout = 300\nexit = 0\nSIDECAR_B\n"]
 merge = true
 timeout = 300
 [[observe]]

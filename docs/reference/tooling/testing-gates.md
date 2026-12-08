@@ -100,7 +100,7 @@ PR 计划的增删只改 `checks/registry.toml` 的 `[plan]`；`vuna-dev checks 
 ## PR 的 area 切片
 
 每个切片是一个独立 check，PR / 合并队列只跑本次 diff 命中的那些。用例侧的影响面在包 manifest
-的 `[test.family.<name>] areas` 与 `*.steps` 的 `# areas:` 里声明（语义与 `--area` 见
+的 `[test.family.<name>] areas` 与 sidecar `[case] areas` 里声明（语义与 `--area` 见
 [testing.md](testing.md)「影响面」）：
 
 | 切片 | area | tier | backend |

@@ -5,7 +5,7 @@
 -- * `lets`：长 `let` 链（每层绑定至少 1 步）。
 --
 -- 精化入口的预算按表达式规模派生（`AstQuery.exprBudget`），所以这些深度都能通过；
--- 门禁见 `checks.ir-boundary` 与 `103_ir_lowering.steps`。
+-- 门禁见 `checks.ir-boundary` 与 `test/cases/103_ir_lowering`。
 step : Int -> Int
 step a = a + 1
 
