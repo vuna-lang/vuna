@@ -29,98 +29,127 @@ stmtBinderNames (DBind pat e sp) = patBinders pat
 stmtBinderNames (DExpr e sp) = []
 stmtBinderNames (DLet binds sp) = concatMap bindingPatNames binds
 
-stmtRefsF : Int -> List String -> DoStmt -> List String
-stmtRefsF fuel bound (DBind pat e sp) = exprRefsBF (fuel - 1) bound e
-stmtRefsF fuel bound (DExpr e sp) = exprRefsBF (fuel - 1) bound e
-stmtRefsF fuel bound (DLet binds sp) = exprRefsBindsF (fuel - 1) bound binds
+-- 引用名按源码序**接到 `tail`**：`tail` 沿下降传下去、每个节点只 cons 一次，
+-- 不再 `append (左子结果) …` 把左子结果复制一遍。重排后的左结合中缀链是左嵌套
+-- （`((a+b)+c)+…`），逐层 append 的复制量会随链深度平方增长（合成
+-- `g = 1 + 1 + …` 的 `vuna.term` 是 O(n²) 分配）。顺序与逐层 append 完全一致。
+stmtRefsOnto : Int -> List String -> DoStmt -> List String -> List String
+stmtRefsOnto fuel bound (DBind pat e sp) tail = exprRefsOnto (fuel - 1) bound e tail
+stmtRefsOnto fuel bound (DExpr e sp) tail = exprRefsOnto (fuel - 1) bound e tail
+stmtRefsOnto fuel bound (DLet binds sp) tail = exprRefsBindsOnto (fuel - 1) bound binds tail
 
-refsOfStmtsF : Int -> List String -> List DoStmt -> List String
-refsOfStmtsF fuel bound [] = []
-refsOfStmtsF fuel bound (st :: rest) =
+refsOfStmtsOnto : Int -> List String -> List DoStmt -> List String -> List String
+refsOfStmtsOnto fuel bound [] tail = tail
+refsOfStmtsOnto fuel bound (st :: rest) tail =
   if fuel <= 0 then
-    []
+    tail
   else
-    append
-      (stmtRefsF (fuel - 1) bound st)
-      (refsOfStmtsF (fuel - 1) (append (stmtBinderNames st) bound) rest)
+    stmtRefsOnto
+      (fuel - 1)
+      bound
+      st
+      (refsOfStmtsOnto (fuel - 1) (append (stmtBinderNames st) bound) rest tail)
 
 exprRefsB : List String -> Expr -> List String
-exprRefsB bound e = exprRefsBF (exprBudget 64 e) bound e
+exprRefsB bound e = exprRefsOnto (exprBudget 64 e) bound e []
 
-exprRefsBF : Int -> List String -> Expr -> List String
-exprRefsBF fuel bound e =
+exprRefsOnto : Int -> List String -> Expr -> List String -> List String
+exprRefsOnto fuel bound e tail =
   if fuel <= 0 then
-    []
+    tail
   else
     case e of
-      EVar n _sp => if memName (n) bound then [] else [n]
-      EInt _n _sp => []
-      EStr _s _sp => []
-      ELam ns b _sp => exprRefsBF (fuel - 1) (append (map firstOf ns) bound) b
-      EApp fn args _sp => append (exprRefsBF (fuel - 1) bound fn) (concatMap (exprRefsBF (fuel - 1) bound) args)
-      EPi n _implicit _ dom cod _sp => append (exprRefsBF (fuel - 1) bound dom) (exprRefsBF (fuel - 1) (n :: bound) cod)
-      ELet binds b _rec_ _sp => append (exprRefsBindsF (fuel - 1) bound binds) (exprRefsBF (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b)
-      ECase scrut alts _sp => append (exprRefsBF (fuel - 1) bound scrut) (concatMap (\alt => exprRefsBF (fuel - 1) (append (patBinders (altPatOf alt)) bound) (altBodyOf alt)) alts)
-      EIf c t el _sp => append (exprRefsBF (fuel - 1) bound c) (append (exprRefsBF (fuel - 1) bound t) (exprRefsBF (fuel - 1) bound el))
-      EField base _f _sp => exprRefsBF (fuel - 1) bound base
-      ERecord _rn fields _sp => concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields
-      ERecUpdate base fields _sp => append (exprRefsBF (fuel - 1) bound base) (concatMap (\q => exprRefsBF (fuel - 1) bound (secondOf q)) fields)
-      EDo stmts _sp => refsOfStmtsF (fuel - 1) bound stmts
+      EVar n _sp => if memName (n) bound then tail else n :: tail
+      EInt _n _sp => tail
+      EStr _s _sp => tail
+      ELam ns b _sp => exprRefsOnto (fuel - 1) (append (map firstOf ns) bound) b tail
+      EApp fn args _sp => exprRefsOnto (fuel - 1) bound fn (exprRefsListOnto (fuel - 1) bound args tail)
+      EPi n _implicit _ dom cod _sp => exprRefsOnto (fuel - 1) bound dom (exprRefsOnto (fuel - 1) (n :: bound) cod tail)
+      ELet binds b _rec_ _sp => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b tail)
+      ECase scrut alts _sp => exprRefsOnto (fuel - 1) bound scrut (altsRefsOnto (fuel - 1) bound alts tail)
+      EIf c t el _sp => exprRefsOnto (fuel - 1) bound c (exprRefsOnto (fuel - 1) bound t (exprRefsOnto (fuel - 1) bound el tail))
+      EField base _f _sp => exprRefsOnto (fuel - 1) bound base tail
+      ERecord _rn fields _sp => fieldsRefsOnto (fuel - 1) bound fields tail
+      ERecUpdate base fields _sp => exprRefsOnto (fuel - 1) bound base (fieldsRefsOnto (fuel - 1) bound fields tail)
+      EDo stmts _sp => refsOfStmtsOnto (fuel - 1) bound stmts tail
       -- 模板洞在 Resolve 之后才进 Elab；这里仍需下降（引用收集跑在 AST 上）。
-      EInterp parts _sp => refsOfInterpF (fuel - 1) bound parts
-      EFloat _ _ => []
+      EInterp parts _sp => refsOfInterpOnto (fuel - 1) bound parts tail
+      EFloat _ _ => tail
 
-refsOfInterpF : Int -> List String -> List InterpPart -> List String
-refsOfInterpF fuel bound [] = []
-refsOfInterpF fuel bound (p :: rest) =
+refsOfInterpOnto : Int -> List String -> List InterpPart -> List String -> List String
+refsOfInterpOnto fuel bound [] tail = tail
+refsOfInterpOnto fuel bound (p :: rest) tail =
   if fuel <= 0 then
-    []
+    tail
   else
     case p of
-      IPText _ => refsOfInterpF (fuel - 1) bound rest
-      IPHole e => append (exprRefsBF (fuel - 1) bound e) (refsOfInterpF (fuel - 1) bound rest)
+      IPText _ => refsOfInterpOnto (fuel - 1) bound rest tail
+      IPHole e => exprRefsOnto (fuel - 1) bound e (refsOfInterpOnto (fuel - 1) bound rest tail)
 
-exprRefsBindsF : Int -> List String -> List Binding -> List String
-exprRefsBindsF fuel bound [] = []
-exprRefsBindsF fuel bound (b :: rest) =
+exprRefsBindsOnto : Int -> List String -> List Binding -> List String -> List String
+exprRefsBindsOnto fuel bound [] tail = tail
+exprRefsBindsOnto fuel bound (b :: rest) tail =
   if fuel <= 0 then
-    []
+    tail
   else
-    append (exprRefsBindingF (fuel - 1) bound b) (exprRefsBindsF (fuel - 1) bound rest)
+    exprRefsBindingOnto (fuel - 1) bound b (exprRefsBindsOnto (fuel - 1) bound rest tail)
 
-exprRefsBindingF : Int -> List String -> Binding -> List String
-exprRefsBindingF fuel bound (Binding pat value sig ref) =
+exprRefsBindingOnto : Int -> List String -> Binding -> List String -> List String
+exprRefsBindingOnto fuel bound (Binding pat value sig ref) tail =
   if fuel <= 0 then
-    []
+    tail
   else
-    append (
-        case value of
-          BVal e => exprRefsBF (fuel - 1) bound e
-          BClauses cs => exprRefsClausesF (fuel - 1) bound cs
-      ) (
+    let
+      rest =
         case sig of
-          Just s => append (exprRefsListF (fuel - 1) bound s.sigCtx) (exprRefsBF (fuel - 1) bound s.sigType)
-          Nothing => []
-      )
+          Just s => exprRefsListOnto (fuel - 1) bound s.sigCtx (exprRefsOnto (fuel - 1) bound s.sigType tail)
+          Nothing => tail
+    in case value of
+      BVal e => exprRefsOnto (fuel - 1) bound e rest
+      BClauses cs => exprRefsClausesOnto (fuel - 1) bound cs rest
 
 -- | 表达式列表的引用收集。
-exprRefsListF : Int -> List String -> List Expr -> List String
-exprRefsListF fuel bound [] = []
-exprRefsListF fuel bound (e :: rest) =
+exprRefsListOnto : Int -> List String -> List Expr -> List String -> List String
+exprRefsListOnto fuel bound [] tail = tail
+exprRefsListOnto fuel bound (e :: rest) tail =
   if fuel <= 0 then
-    []
+    tail
   else
-    append (exprRefsBF (fuel - 1) bound e) (exprRefsListF (fuel - 1) bound rest)
+    exprRefsOnto (fuel - 1) bound e (exprRefsListOnto (fuel - 1) bound rest tail)
 
-exprRefsClausesF : Int -> List String -> List LocalClause -> List String
-exprRefsClausesF fuel bound [] = []
-exprRefsClausesF fuel bound (c :: rest) =
+-- | record 字段值的引用收集（字段名不是引用）。
+fieldsRefsOnto : Int -> List String -> List (String, Expr) -> List String -> List String
+fieldsRefsOnto fuel bound [] tail = tail
+fieldsRefsOnto fuel bound (q :: rest) tail =
   if fuel <= 0 then
-    []
+    tail
   else
-    append
-      (exprRefsBF (fuel - 1) (append (patsNames c.lcPats) bound) c.lcBody)
-      (exprRefsClausesF (fuel - 1) bound rest)
+    exprRefsOnto (fuel - 1) bound (secondOf q) (fieldsRefsOnto (fuel - 1) bound rest tail)
+
+-- | case 分支（每个分支各自绑定模式名）的引用收集。
+altsRefsOnto : Int -> List String -> List Alt -> List String -> List String
+altsRefsOnto fuel bound [] tail = tail
+altsRefsOnto fuel bound (alt :: rest) tail =
+  if fuel <= 0 then
+    tail
+  else
+    exprRefsOnto
+      (fuel - 1)
+      (append (patBinders (altPatOf alt)) bound)
+      (altBodyOf alt)
+      (altsRefsOnto (fuel - 1) bound rest tail)
+
+exprRefsClausesOnto : Int -> List String -> List LocalClause -> List String -> List String
+exprRefsClausesOnto fuel bound [] tail = tail
+exprRefsClausesOnto fuel bound (c :: rest) tail =
+  if fuel <= 0 then
+    tail
+  else
+    exprRefsOnto
+      (fuel - 1)
+      (append (patsNames c.lcPats) bound)
+      c.lcBody
+      (exprRefsClausesOnto (fuel - 1) bound rest tail)
 
 bindingPatNames : Binding -> List String
 bindingPatNames b = patBinders b.bindPat
