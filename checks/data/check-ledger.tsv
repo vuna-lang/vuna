@@ -62,3 +62,7 @@ vuna-tests-toolchain	toolchain area 切片
 vuna-tests-wasm	wasm 后端矩阵
 vuna-typecheck	`vuna check .` 自检
 vuna-wasm-browser	浏览器可跑面冒烟
+vuna-tests-pkg-e2e-shard-0	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 0/4
+vuna-tests-pkg-e2e-shard-1	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 1/4
+vuna-tests-pkg-e2e-shard-2	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 2/4
+vuna-tests-pkg-e2e-shard-3	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 3/4
