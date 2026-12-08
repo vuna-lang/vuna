@@ -435,8 +435,8 @@ vuna-dev obs validate TRACE
   投递给正在消耗 CPU 的线程；每 domain 的样本环保证不共享可变状态、`args.domain` 可归属，
   但短窗口内不保证每个 domain 都被采样到。需要「每个 domain 必有一条」时不能用采样，改用
   每 domain 自己的 span / 计数。
-- wasm 的 span 只透传 thunk，不产生事件；native 已有 level 1–2 的事件，但**采样在 native 仍
-  不生效**（`sampleStart/Stop` 返回 0，O12）。
+- wasm 的 span 只透传 thunk，不产生事件；native 已有 level 1–2 的事件与 level 3 的 CPU
+  采样（PC-only，用 `addr2line` 归因），内存采样不可用（O12）。
 - trace 与缓存：trace 永不进对象库（O5），因此「同一输入两次构建的 trace 不可比较字节」是设计
   而不是缺陷——比较用 `summarize --baseline`。
 
