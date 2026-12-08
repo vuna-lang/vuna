@@ -27,7 +27,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encStrs:
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
 .globl vuna_Vuna_x46_Ir_x46_Codec_x46_encBools
 vuna_Vuna_x46_Ir_x46_Codec_x46_encBools:
   push rbp
@@ -3518,7 +3518,7 @@ vuna_Vuna_x46_Ir_x46_Codec_x46_encEntry:
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-104]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encMaybe_x36_s47
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encMaybe_x36_s48
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-88]
   mov rsi, rax

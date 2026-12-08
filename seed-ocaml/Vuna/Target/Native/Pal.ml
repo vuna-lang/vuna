@@ -8,113 +8,116 @@ let v_atFdCwd = (-100)
 # 75 "app/Vuna/Target/Native/Pal.vuna"
 let v_openWriteCreateTrunc = 577
 
-# 79 "app/Vuna/Target/Native/Pal.vuna"
+# 80 "app/Vuna/Target/Native/Pal.vuna"
+let v_openObsAppend = 525377
+
+# 84 "app/Vuna/Target/Native/Pal.vuna"
 let v_oCloexec = 524288
 
-# 83 "app/Vuna/Target/Native/Pal.vuna"
+# 88 "app/Vuna/Target/Native/Pal.vuna"
 let v_seekSet = 0
 
-# 87 "app/Vuna/Target/Native/Pal.vuna"
+# 92 "app/Vuna/Target/Native/Pal.vuna"
 let v_mmapProtReadWrite = 3
 
-# 91 "app/Vuna/Target/Native/Pal.vuna"
+# 96 "app/Vuna/Target/Native/Pal.vuna"
 let v_mmapFlagsAnonNoReserve = 16418
 
-# 95 "app/Vuna/Target/Native/Pal.vuna"
+# 100 "app/Vuna/Target/Native/Pal.vuna"
 let v_protNone = 0
 
-# 99 "app/Vuna/Target/Native/Pal.vuna"
+# 104 "app/Vuna/Target/Native/Pal.vuna"
 let v_futexWaitPrivate = 128
 
-# 102 "app/Vuna/Target/Native/Pal.vuna"
+# 107 "app/Vuna/Target/Native/Pal.vuna"
 let v_futexWakePrivate = 129
 
-# 106 "app/Vuna/Target/Native/Pal.vuna"
+# 111 "app/Vuna/Target/Native/Pal.vuna"
 let v_cloneThreadFlags = 855808
 
-# 110 "app/Vuna/Target/Native/Pal.vuna"
+# 115 "app/Vuna/Target/Native/Pal.vuna"
 let v_archSetFs = 4098
 
-# 114 "app/Vuna/Target/Native/Pal.vuna"
+# 119 "app/Vuna/Target/Native/Pal.vuna"
 let v_modeFileDefault = 438
 
-# 117 "app/Vuna/Target/Native/Pal.vuna"
+# 122 "app/Vuna/Target/Native/Pal.vuna"
 let v_modeDirDefault = 493
 
-# 121 "app/Vuna/Target/Native/Pal.vuna"
+# 126 "app/Vuna/Target/Native/Pal.vuna"
 let v_atSymlinkNofollow = 256
 
-# 125 "app/Vuna/Target/Native/Pal.vuna"
+# 130 "app/Vuna/Target/Native/Pal.vuna"
 let v_ioctlTcgets = 21505
 
-# 132 "app/Vuna/Target/Native/Pal.vuna"
+# 137 "app/Vuna/Target/Native/Pal.vuna"
 let v_statBufBytes = 256
 
-# 135 "app/Vuna/Target/Native/Pal.vuna"
+# 140 "app/Vuna/Target/Native/Pal.vuna"
 let v_statOffMode = 24
 
-# 138 "app/Vuna/Target/Native/Pal.vuna"
+# 143 "app/Vuna/Target/Native/Pal.vuna"
 let v_statOffSize = 48
 
-# 142 "app/Vuna/Target/Native/Pal.vuna"
+# 147 "app/Vuna/Target/Native/Pal.vuna"
 let v_statOffMtime = 88
 
-# 145 "app/Vuna/Target/Native/Pal.vuna"
+# 150 "app/Vuna/Target/Native/Pal.vuna"
 let v_statModeTypeMask = 61440
 
-# 148 "app/Vuna/Target/Native/Pal.vuna"
+# 153 "app/Vuna/Target/Native/Pal.vuna"
 let v_statModeDir = 16384
 
-# 152 "app/Vuna/Target/Native/Pal.vuna"
+# 157 "app/Vuna/Target/Native/Pal.vuna"
 let v_pathMaxBytes = 4096
 
-# 155 "app/Vuna/Target/Native/Pal.vuna"
+# 160 "app/Vuna/Target/Native/Pal.vuna"
 let v_pathMaxUsable = 4095
 
-# 159 "app/Vuna/Target/Native/Pal.vuna"
+# 164 "app/Vuna/Target/Native/Pal.vuna"
 let v_cpuSetBytes = 128
 
-# 163 "app/Vuna/Target/Native/Pal.vuna"
+# 168 "app/Vuna/Target/Native/Pal.vuna"
 let v_itimerBytes = 32
 
-# 166 "app/Vuna/Target/Native/Pal.vuna"
+# 171 "app/Vuna/Target/Native/Pal.vuna"
 let v_sigActBytes = 32
 
-# 169 "app/Vuna/Target/Native/Pal.vuna"
+# 174 "app/Vuna/Target/Native/Pal.vuna"
 let v_timespecBytes = 16
 
-# 172 "app/Vuna/Target/Native/Pal.vuna"
+# 177 "app/Vuna/Target/Native/Pal.vuna"
 let v_termiosBytes = 64
 
-# 178 "app/Vuna/Target/Native/Pal.vuna"
+# 183 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEperm = 1
 
-# 181 "app/Vuna/Target/Native/Pal.vuna"
+# 186 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEnoent = 2
 
-# 184 "app/Vuna/Target/Native/Pal.vuna"
+# 189 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEacces = 13
 
-# 187 "app/Vuna/Target/Native/Pal.vuna"
+# 192 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEexist = 17
 
-# 190 "app/Vuna/Target/Native/Pal.vuna"
+# 195 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEnotdir = 20
 
-# 194 "app/Vuna/Target/Native/Pal.vuna"
+# 199 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEinval = 22
 
-# 197 "app/Vuna/Target/Native/Pal.vuna"
+# 202 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEisdir = 21
 
-# 200 "app/Vuna/Target/Native/Pal.vuna"
+# 205 "app/Vuna/Target/Native/Pal.vuna"
 let v_errnoEnospc = 28
 
-# 205 "app/Vuna/Target/Native/Pal.vuna"
+# 210 "app/Vuna/Target/Native/Pal.vuna"
 let v_hostCodeOfErrno = (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_errnoEnoent; B_dData_dTuple.f_Tuple2_t2_u1 = 1 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_errnoEperm; B_dData_dTuple.f_Tuple2_t2_u1 = 2 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_errnoEacces; B_dData_dTuple.f_Tuple2_t2_u1 = 2 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_errnoEnospc; B_dData_dTuple.f_Tuple2_t2_u1 = 3 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_errnoEnotdir; B_dData_dTuple.f_Tuple2_t2_u1 = 4 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_errnoEisdir; B_dData_dTuple.f_Tuple2_t2_u1 = 5 }, (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = v_errnoEexist; B_dData_dTuple.f_Tuple2_t2_u1 = 6 }, Core.C_List_Nil))))))))))))))
 
-# 217 "app/Vuna/Target/Native/Pal.vuna"
+# 222 "app/Vuna/Target/Native/Pal.vuna"
 let v_hostCodeOther = 9
 
-# 223 "app/Vuna/Target/Native/Pal.vuna"
+# 228 "app/Vuna/Target/Native/Pal.vuna"
 let v_hostCodeTooMany = 10

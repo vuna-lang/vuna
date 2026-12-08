@@ -331,8 +331,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_traverse:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s50
-vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s50:
+.globl vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s51
+vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s51:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -392,8 +392,8 @@ vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s50:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s51
-vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s51:
+.globl vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s52
+vuna_Vunac_x46_Base_x46_Check_x46_bind_x36_s52:
   push rbp
   mov rbp, rsp
   sub rsp, 96

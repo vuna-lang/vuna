@@ -968,7 +968,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClassSem:
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-184], rax
   mov rdi, [rbp-88]
   mov rsi, rax
@@ -1084,7 +1084,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtClass:
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-232], rax
   mov rdi, [rbp-88]
   mov rsi, rax
@@ -1264,7 +1264,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encDtData:
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-160]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-232], rax
   mov rdi, [rbp-152]
   mov rsi, rax
@@ -1439,7 +1439,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta:
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-96]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-184], rax
   mov rdi, [rbp-64]
   mov rsi, [rbp-80]
@@ -1448,7 +1448,7 @@ vuna_Vunac_x46_Elab_x46_Canonical_x46_encRecordMeta:
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-200], rax
   mov rdi, [rbp-40]
   mov rsi, rax

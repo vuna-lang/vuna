@@ -70,12 +70,12 @@ let v_scalarPlanOf = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanLab -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSampleStop -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_sample_stop") }))
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSampleStart -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_sample_start") }))
-  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanEnd -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_span_end") }))
-  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanBegin -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_span_begin") }))
-  | Base_dRuntimeSym.C_IrRtContractSym_RtObsMark -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_mark") }))
-  | Base_dRuntimeSym.C_IrRtContractSym_RtObsCounter -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_counter") }))
   | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpan -> B_dData_dMaybe.C_Maybe_Nothing
-  | Base_dRuntimeSym.C_IrRtContractSym_RtObsLevel -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "obs_level") }))
+  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanEnd -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dRuntimeSym.C_IrRtContractSym_RtObsSpanBegin -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dRuntimeSym.C_IrRtContractSym_RtObsMark -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dRuntimeSym.C_IrRtContractSym_RtObsCounter -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dRuntimeSym.C_IrRtContractSym_RtObsLevel -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtLogEmit -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "log_emit") }))
   | Base_dRuntimeSym.C_IrRtContractSym_RtLogOn -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = (C_ScalarOp_ScalarConst (0)); B_dData_dTuple.f_Tuple2_t2_u1 = (Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "log_on") }))
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffRealPath -> B_dData_dMaybe.C_Maybe_Nothing

@@ -2393,7 +2393,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_encSplitFile:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-88]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-72]
   mov rsi, rax
