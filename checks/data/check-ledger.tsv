@@ -27,6 +27,7 @@ vuna-native-conformance-pr	native 自举 conformance PR 窄档（selfhost + pari
 vuna-native-fiber-selftest	栈切换 0 分配 + 挂起 fiber 的 GC 根 + 槽复用
 vuna-native-ir-stability	native IR payload 稳定性
 vuna-native-surface	native 平台面结构基线
+vuna-toolchain-native-build	工具链每个包用 native 编译器构建并启动
 vuna-nix-fmt	flake / nix 文件与 nixfmt 一致
 vuna-obs-dwarf	#line 注入与 DWARF 指向 .vuna
 vuna-obs-overhead	观测关闭路径零开销

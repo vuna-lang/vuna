@@ -710,6 +710,12 @@ script = "vuna-metrics.sh"
 groups = ["deep"]
 needs = ["vuna", "exec-path"]
 
+[checks.vuna-toolchain-native-build]
+script = "toolchain-native.sh"
+tier = "area"
+groups = ["deep"]
+needs = ["vuna", "base"]
+
 [checks.vuna-native-surface]
 script = "native-surface.sh"
 tier = "fast"
