@@ -1,0 +1,48 @@
+[case]
+id = "steps_native/117_build_core"
+tier = "e2e"
+matrix = "tool"
+areas = ["compiler-core"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/lib\"; mkdir -p \"$P/lib\"; printf \"[package]\\nname = \\\"build-core-lib\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$P/lib/M.vuna\"; env -u VUNA_PKG_STATE \"$VUNA\" build \"$P\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '[ -d \"$TMPDIR/lib/.vuna/modules\" ] && [ ! -d \"$TMPDIR/lib/.vuna/core\" ] && [ ! -e \"$TMPDIR/lib/.output\" ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/app\"; mkdir -p \"$P/app\"; printf \"[package]\\nname = \\\"build-pack-app\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$P/app/Main.vuna\"; env -u VUNA_PKG_STATE \"$VUNA\" build \"$P\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '[ ! -e \"$TMPDIR/app/.output\" ]'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'env -u VUNA_PKG_STATE \"$VUNA\" pack --out \"$TMPDIR/app-out\" \"$TMPDIR/app\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '[ -x \"$TMPDIR/app-out/bin/build-pack-app\" ]'"]
+merge = true
+timeout = 300
+exit = 0

@@ -485,7 +485,7 @@ lastSegment (x :: rest) = lastSegment rest
 -- 物化
 -- ---------------------------------------------------------------
 -- | 内部：发现 `test/cases/<name>/case.toml` 侧车。
-discoverSidecars : Member nFs FsOp r => PkgTestOpts -> Package -> Eff r (List CaseToml.Sidecar)
+discoverSidecars : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> Eff r (List CaseToml.Sidecar)
 discoverSidecars opts pkg =
   do
     let casesDir = "${packageDir pkg}/test/cases"
@@ -499,7 +499,7 @@ discoverSidecars opts pkg =
         pure found
 
 -- | 内部：逐个目录发现侧车（递归，避免多参数部分应用）。
-discoverEachSidecar : Member nFs FsOp r => PkgTestOpts -> Package -> String -> List String -> Eff r (List CaseToml.Sidecar)
+discoverEachSidecar : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> String -> List String -> Eff r (List CaseToml.Sidecar)
 discoverEachSidecar opts pkg casesDir [] = pure []
 discoverEachSidecar opts pkg casesDir (name :: rest) =
   do
@@ -510,7 +510,7 @@ discoverEachSidecar opts pkg casesDir (name :: rest) =
       Just sidecar => pure (sidecar :: more)
 
 -- | 内部：解析一个侧车目录（缺 `case.toml` 或过滤掉时给 `Nothing`）。
-discoverSidecar : Member nFs FsOp r => PkgTestOpts -> Package -> String -> String -> Eff r (Maybe CaseToml.Sidecar)
+discoverSidecar : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> Package -> String -> String -> Eff r (Maybe CaseToml.Sidecar)
 discoverSidecar opts pkg casesDir name =
   if startsWith "." name then
     pure Nothing
@@ -526,7 +526,9 @@ discoverSidecar opts pkg casesDir name =
           let
             parsed = CaseToml.parseSidecar "${casesDir}/${name}" (packageDir pkg) text
             sidecar = scopeSidecar (ownerOf pkg) parsed
-          pure (if matchesSidecarFilter opts.pkgFilters sidecar.scId then Just sidecar else Nothing)
+          skip <- probeSidecar sidecar
+          let scoped = { sidecar | scSkip = skip }
+          pure (if matchesSidecarFilter opts.pkgFilters scoped.scId then Just scoped else Nothing)
 
 -- | 内部：sidecar id 归到 owner 下（`[case].id` 已带 owner 前缀时原样保留）。
 scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar
@@ -542,15 +544,45 @@ matchesSidecarFilter [] _ = True
 matchesSidecarFilter (pat :: rest) id =
   if contains pat id then True else matchesSidecarFilter rest id
 
+-- | 内部：`requires` / `requires-env` 探针；缺任一项给 skip 原因。
+probeSidecar : Member nEnv EnvOp r, Member nProcess ProcessOp r => CaseToml.Sidecar -> Eff r (Maybe String)
+probeSidecar sidecar =
+  do
+    tool <- firstMissingTool sidecar.scRequires
+    case tool of
+      Just why => pure (Just why)
+      Nothing => firstMissingEnv sidecar.scRequiresEnv
+
+-- | 内部：第一个不在 `PATH` 上的命令。
+firstMissingTool : Member nProcess ProcessOp r => List String -> Eff r (Maybe String)
+firstMissingTool [] = pure Nothing
+firstMissingTool (tool :: rest) =
+  do
+    code <- EffProcess.childRunIn "/" ["sh", "-c", "command -v ${tool} >/dev/null 2>&1"]
+    if code == 0 then firstMissingTool rest else pure (Just "missing tool: ${tool}")
+
+-- | 内部：第一个缺失或为空的环境变量。
+firstMissingEnv : Member nEnv EnvOp r => List String -> Eff r (Maybe String)
+firstMissingEnv [] = pure Nothing
+firstMissingEnv (name :: rest) =
+  do
+    value <- EffEnv.envGetEnv name
+    if value == "" then pure (Just "missing env: ${name}") else firstMissingEnv rest
+
 -- | 内部：把一组 typed spec 与侧车物化成来源（一个包只建一次上下文）。
 materializePackage : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar -> Eff r (Check TSource.Source)
 materializePackage opts pkg specs sidecars =
   do
     exe <- EffEnv.envExecPath
     declared <- EffEnv.envGetEnv "VUNA"
+    vuna <- pure (if declared == "" then vunaOf exe else declared)
+    repo <- projectRootEff (packageDir pkg)
+    seed <- EffEnv.envGetEnv "VUNA_SEED"
+    ocamlopt <- EffEnv.envGetEnv "OCAMLOPT"
+    buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
     let
-      vuna = if declared == "" then vunaOf exe else declared
-      sideCases = sideCasesOf vuna sidecars
+      sctx = SideCtx vuna repo "${packageDir pkg}/test" seed ocamlopt buildJobs
+      sideCases = sideCasesOf sctx sidecars
     if isEmptyList specs then
       pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) sideCases))
     else
@@ -563,12 +595,8 @@ materializePackage opts pkg specs sidecars =
               inputs <- splitInputsOf ctx
               clean <- ownCleanModulesWith ctx inputs.siClosure
               root <- cacheRoot opts pkg
-              repo <- projectRootEff (packageDir pkg)
               fp <- compilerFingerprintEff
               manifestKey <- manifestKey ctx
-              seed <- EffEnv.envGetEnv "VUNA_SEED"
-              ocamlopt <- EffEnv.envGetEnv "OCAMLOPT"
-              buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
                 cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/test" repo
@@ -638,40 +666,63 @@ caseOf cache ctx inputs clean spec =
 -- ---------------------------------------------------------------
 -- 侧车 case（`test/cases/<name>/case.toml`）
 -- ---------------------------------------------------------------
+-- | 内部：侧车执行需要的项目路径与工具（发现期算一次）。
+record SideCtx where
+  -- | 被测 `vuna`。
+  sctxVuna : String
+  -- | 项目（workspace）根。
+  sctxRepo : String
+  -- | 本包 `test/` 根。
+  sctxTestRoot : String
+  -- | seed 编译器（空 = 未提供）。
+  sctxSeed : String
+  -- | `OCAMLOPT`（空 = 未提供）。
+  sctxOcamlopt : String
+  -- | `VUNA_BUILD_JOBS`（空 = 未提供）。
+  sctxBuildJobs : String
+
 -- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
-sidecarCase : String -> CaseToml.Sidecar -> TCase.Case
-sidecarCase vuna sidecar =
+sidecarCase : SideCtx -> CaseToml.Sidecar -> TCase.Case
+sidecarCase sctx sidecar =
   let
-    tags = ["sidecar", "area:tests"]
+    tags = append ["sidecar", "area:tests"] (map (\a => "area:${a}") sidecar.scAreas)
     meta =
       TCase.Meta
         tags
-        "fast"
-        (Matrix.labelsOf "tool")
+        sidecar.scTier
+        (Matrix.labelsOf sidecar.scMatrix)
         TCase.Process
-        TCase.Shared
+        (if sidecar.scIsolated then TCase.Private else TCase.Shared)
         sidecar.scTimeoutSecs
         0
     state =
       case sidecar.scError of
-        Nothing => TCase.Ready
         Just msg => TCase.Broken msg
-  in TCase.Case sidecar.scId meta state (sidecarBody vuna sidecar)
+        Nothing =>
+          case sidecar.scSkip of
+            Just why => TCase.Skipped why
+            Nothing => TCase.Ready
+  in TCase.Case sidecar.scId meta state (sidecarBody sctx sidecar)
 
 -- | 内部：侧车 case 体：逐条观测 → 断言；`ECross` 在所有观测之后判。
-sidecarBody : String -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-sidecarBody vuna sidecar =
+sidecarBody : SideCtx -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sidecarBody sctx sidecar =
   case sidecar.scError of
     Just msg => TEnv.hardFail (TExpect.failureAt msg)
     Nothing =>
-      do
-        env <- TEnv.askEnv
-        observations <- runSideObserves vuna env sidecar sidecar.scObserves
-        let
-          obsValues = map sideObservation observations
-          checks = obsChecks observations sidecar.scObserves
-          crossChecks = crossChecksOf obsValues sidecar.scExpect
-        applyChecks (append checks crossChecks)
+      case sidecar.scSkip of
+        Just why => TEnv.skipCase why
+        Nothing =>
+          do
+            env <- TEnv.askEnv
+            let caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scId}"
+            _ <- TEnv.hostEnsureDir caseTmp
+            observations <- runSideObserves sctx env sidecar caseTmp sidecar.scObserves
+            checks <- obsChecks sctx env sidecar caseTmp observations sidecar.scObserves
+            let
+              obsValues = map sideObservation observations
+              crossChecks = crossChecksOf obsValues sidecar.scExpect
+            applyChecks (append checks crossChecks)
 
 -- | 内部：一条观测结果。
 record SideObserved where
@@ -683,20 +734,43 @@ sideObservation : SideObserved -> TObserve.Observation
 sideObservation o = o.soValue
 
 -- | 内部：逐条执行侧车观测。
-runSideObserves : String -> TEnv.Env -> CaseToml.Sidecar -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List SideObserved)
-runSideObserves vuna env sidecar [] = pure []
-runSideObserves vuna env sidecar (spec :: rest) =
+runSideObserves : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List SideObserved)
+runSideObserves _ _ _ _ [] = pure []
+runSideObserves sctx env sidecar caseTmp (spec :: rest) =
   do
-    mine <- runSideObserve vuna env sidecar spec
-    more <- runSideObserves vuna env sidecar rest
+    mine <- runSideObserve sctx env sidecar caseTmp spec
+    more <- runSideObserves sctx env sidecar caseTmp rest
     pure (mine :: more)
 
 -- | 内部：观测与侧车观测一一对应地产出断言。
-obsChecks : List SideObserved -> List CaseToml.SidecarObserve -> List TExpect.Expectation
-obsChecks [] _ = []
-obsChecks _ [] = []
-obsChecks (observed :: rest) (spec :: specs) =
-  append (checksFor observed.soValue (observeExpects spec)) (obsChecks rest specs)
+obsChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+obsChecks _ _ _ _ [] _ = pure []
+obsChecks _ _ _ _ _ [] = pure []
+obsChecks sctx env sidecar caseTmp (observed :: rest) (spec :: specs) =
+  do
+    here <- resolvedChecks sctx env sidecar caseTmp observed.soValue (observeExpects spec)
+    more <- obsChecks sctx env sidecar caseTmp rest specs
+    pure (append here more)
+
+-- | 内部：解析 `EFileText` 后判一组期望。
+resolvedChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> TObserve.Observation -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+resolvedChecks sctx env sidecar caseTmp obs expects =
+  do
+    resolved <- resolveExpects (substSideText sctx env sidecar caseTmp) expects
+    pure (checksFor obs resolved)
+
+-- | 内部：把 `EFileText` 读成 `EText`（其余原样）。
+resolveExpects : (String -> String) -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expect)
+resolveExpects _ [] = pure []
+resolveExpects subst (e :: rest) =
+  do
+    more <- resolveExpects subst rest
+    case e of
+      TExpect.EFileText path =>
+        do
+          content <- TEnv.hostReadFile (subst path)
+          pure (TExpect.EText (fromMaybe "" content) :: more)
+      _ => pure (e :: more)
 
 -- | 内部：一条观测对一组期望。
 checksFor : TObserve.Observation -> List TExpect.Expect -> List TExpect.Expectation
@@ -709,9 +783,9 @@ crossChecksOf obs [] = []
 crossChecksOf obs (e :: rest) = TObserve.checkCaseExpect obs e :: crossChecksOf obs rest
 
 -- | 内部：侧车 → case 列表。
-sideCasesOf : String -> List CaseToml.Sidecar -> List TCase.Case
-sideCasesOf vuna [] = []
-sideCasesOf vuna (sidecar :: rest) = sidecarCase vuna sidecar :: sideCasesOf vuna rest
+sideCasesOf : SideCtx -> List CaseToml.Sidecar -> List TCase.Case
+sideCasesOf sctx [] = []
+sideCasesOf sctx (sidecar :: rest) = sidecarCase sctx sidecar :: sideCasesOf sctx rest
 
 -- | 内部：typed spec → case 列表。
 typedCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> List PkgTestSpec -> List TCase.Case
@@ -733,68 +807,102 @@ observeExpects : CaseToml.SidecarObserve -> List TExpect.Expect
 observeExpects spec = spec.soObserve.obsExpect
 
 -- | 内部：逐条执行观测并收集产物。
-runSideObserve : String -> TEnv.Env -> CaseToml.Sidecar -> CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] SideObserved
-runSideObserve vuna env sidecar observe =
+runSideObserve : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] SideObserved
+runSideObserve sctx env sidecar caseTmp observe =
   do
     now <- TEnv.hostClockNow
-    let stdinText = if isEmptyList observe.soStdin then Nothing else Just (join "" observe.soStdin)
+    let
+      stdinText = if isEmptyList observe.soStdin then Nothing else Just (join "" observe.soStdin)
+      cwd = sideCwd sctx sidecar
+      subst = substSideText sctx env sidecar caseTmp
+      envPrefix = sideEnvPrefix sctx env sidecar caseTmp
     res <-
       case observeAction observe of
         TAction.AExec argv =>
           runSideProc
-            sidecar
+            cwd
             observe
+            observe.soMerge
             stdinText
             ("${env.envTmp}/sidecar-${strFromInt now}")
-            (substSideVars vuna env sidecar argv)
+            (append envPrefix (map subst argv))
         TAction.ARun args =>
           runSideProc
-            sidecar
+            cwd
             observe
+            False
             stdinText
             ("${env.envTmp}/sidecar-run-${strFromInt now}")
-            (append [vuna, "run", sidecar.scPkgDir, "--"] args)
-    artifacts <- collectArtifacts sidecar.scCwd (allObserveExpects sidecar.scObserves)
+            (append envPrefix (append [sctx.sctxVuna, "run", sidecar.scPkgDir, "--"] args))
+    artifacts <- collectArtifacts cwd subst (allObserveExpects sidecar.scObserves)
     let
       observed = TObserve.observationOfProc res
       outText =
         if TAction.isRun (observeAction observe) then
-          TObserve.stripBuildProgress observed.obsOut
-        else
-          observed.obsOut
+          TObserve.stripBuildProgress (observed.obsOut ++ observed.obsErr)
+        else if observe.soMerge then observed.obsOut ++ observed.obsErr else observed.obsOut
     pure (SideObserved ({ observed | obsOut = outText, obsArtifacts = artifacts }))
 
+-- | 内部：侧车的 cwd。
+sideCwd : SideCtx -> CaseToml.Sidecar -> String
+sideCwd sctx sidecar =
+  case sidecar.scCwdMode of
+    "repo" => sctx.sctxRepo
+    "test" => sctx.sctxTestRoot
+    _ => sidecar.scCwd
+
+-- | 内部：sidecar 进程的环境前缀（`env` + 赋值）。
+sideEnvPrefix : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> List String
+sideEnvPrefix sctx env sidecar caseTmp =
+  let
+    store = if sidecar.scIsolated then "${caseTmp}/state" else env.envStore
+    fixed =
+      [
+        "TMPDIR=${caseTmp}",
+        "XDG_CACHE_HOME=${caseTmp}/cache",
+        "XDG_STATE_HOME=${caseTmp}/state",
+        "VUNA=${sctx.sctxVuna}",
+        "VUNA_BASE=${env.envBase}",
+        "VUNA_SUITE_ROOT=${sctx.sctxRepo}",
+        "VUNA_TEST_ROOT=${sctx.sctxTestRoot}",
+        "VUNA_PKG_STATE=${store}"
+      ]
+    optional =
+      filter
+        (\x => x /= "")
+        [optEnv "VUNA_SEED" sctx.sctxSeed, optEnv "OCAMLOPT" sctx.sctxOcamlopt, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs]
+  in append ["env"] (append fixed optional)
+
+-- | 内部：可选环境变量（空值丢弃）。
+optEnv : String -> String -> String
+optEnv _ "" = ""
+optEnv key value = "${key}=${value}"
+
 -- | 内部：跑一个观测进程。
-runSideProc : CaseToml.Sidecar -> CaseToml.SidecarObserve -> Maybe String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] THost.ProcResult
-runSideProc sidecar observe stdinText outDir argv =
+runSideProc : String -> CaseToml.SidecarObserve -> Bool -> Maybe String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] THost.ProcResult
+runSideProc cwd observe merge stdinText outDir argv =
   do
     _ <- TEnv.hostEnsureDir outDir
-    TEnv.hostRun (THost.ProcRequest argv sidecar.scCwd observe.soTimeoutSecs False outDir stdinText)
+    TEnv.hostRun (THost.ProcRequest argv cwd observe.soTimeoutSecs merge outDir stdinText)
 
--- | 内部：逐项展开侧车变量。
-substSideVars : String -> TEnv.Env -> CaseToml.Sidecar -> List String -> List String
-substSideVars vuna env sidecar [] = []
-substSideVars vuna env sidecar (arg :: rest) =
-  substSideVar vuna env sidecar arg :: substSideVars vuna env sidecar rest
-
--- | 内部：展开侧车变量。
-substSideVar : String -> TEnv.Env -> CaseToml.Sidecar -> String -> String
-substSideVar vuna env sidecar text =
+-- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`）。
+substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> String
+substSideText sctx env sidecar caseTmp text =
   replaceAll
-    "$PKG"
-    sidecar.scPkgDir
-    (replaceAll "$TMPDIR" env.envTmp (replaceAll "$VUNA" vuna text))
+    "$VUNA"
+    sctx.sctxVuna
+    (replaceAll "$VUNA_BASE" env.envBase (replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo (replaceAll "$TMPDIR" caseTmp (replaceAll "$PKG" sidecar.scPkgDir text)))))
 
 -- | 内部：文本替换。
 replaceAll : String -> String -> String -> String
 replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text)
 
 -- | 内部：读取期望涉及的文件（存在才收进产物）。
-collectArtifacts : String -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
-collectArtifacts cwd expects =
+collectArtifacts : String -> (String -> String) -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
+collectArtifacts cwd subst expects =
   do
     let paths = nubNames (expectPathsAll expects)
-    readArtifacts cwd paths
+    readArtifacts cwd subst paths
 
 -- | 内部：全部期望涉及的文件路径。
 expectPathsAll : List TExpect.Expect -> List String
@@ -802,21 +910,22 @@ expectPathsAll [] = []
 expectPathsAll (e :: rest) = append (TExpect.expectPathsOf e) (expectPathsAll rest)
 
 -- | 内部：逐个读产物。
-readArtifacts : String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
-readArtifacts cwd [] = pure []
-readArtifacts cwd (path :: rest) =
+readArtifacts : String -> (String -> String) -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
+readArtifacts _ _ [] = pure []
+readArtifacts cwd subst (path :: rest) =
   do
-    mine <- readArtifact cwd path
-    more <- readArtifacts cwd rest
+    mine <- readArtifact cwd subst path
+    more <- readArtifacts cwd subst rest
     case mine of
       Nothing => pure more
       Just art => pure (art :: more)
 
--- | 内部：读一个产物。
-readArtifact : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe TObserve.Artifact)
-readArtifact cwd path =
+-- | 内部：读一个产物（读路径做变量展开，产物仍按原始路径记录）。
+readArtifact : String -> (String -> String) -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe TObserve.Artifact)
+readArtifact cwd subst path =
   do
-    let full = if startsWith "/" path then path else "${cwd}/${path}"
+    let expanded = subst path
+    let full = if startsWith "/" expanded then expanded else "${cwd}/${expanded}"
     exists <- TEnv.hostFileExists full
     if not exists then
       pure Nothing
@@ -824,7 +933,7 @@ readArtifact cwd path =
       do
         content <- TEnv.hostReadFile full
         case content of
-          Nothing => pure Nothing
+          Nothing => pure (Just (TObserve.Artifact path ""))
           Just text => pure (Just (TObserve.Artifact path text))
 
 -- | 内部：逐条记录断言。

@@ -1,0 +1,112 @@
+[case]
+id = "steps_native/105c3a_native_host"
+tier = "e2e"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/spawnslots\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"spawnslots\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Int as Int\\nimport Base.Data.List as List\\nimport Base.Data.String as String\\nimport Base.Effect.Core as Eff\\nimport Base.Effect.Env as EffEnv\\nimport Base.Effect.Fs as EffFs\\nimport Base.Effect.Process as EffProcess\\n\\nworker : String -> Eff [EnvOp, ProcessOp] String\\nworker c = do\\n  _ <- childRunIn \\\".\\\" [\\\"sh\\\", \\\"-c\\\", c]\\n  pure \\\"worker\\\"\\n\\nparent : Eff [EnvOp, FsOp, ProcessOp] String\\nparent = do\\n  tmp <- envGetEnv \\\"TMPDIR\\\"\\n  secs <- envGetEnv \\\"SLOTS_SLEEP\\\"\\n  p1 <- childSpawn [\\\"sleep \\\" ++ secs ++ \\\" & echo \\$! > \\\" ++ tmp ++ \\\"/s1.pid; wait\\\"]\\n  p2 <- childSpawn [\\\"sleep \\\" ++ secs ++ \\\" & echo \\$! > \\\" ++ tmp ++ \\\"/s2.pid; wait\\\"]\\n  _ <- fsWriteFile (tmp ++ \\\"/c1.pid\\\") (strFromInt p1)\\n  _ <- fsWriteFile (tmp ++ \\\"/c2.pid\\\") (strFromInt p2)\\n  _ <- childWait p1\\n  _ <- childWait p2\\n  pure \\\"done\\\"\\n\\nmain : Eff [ProcessOp, EnvOp, FsOp] String\\nmain = do\\n  args <- selfArgs\\n  case args of\\n    c :: _ => worker c\\n    [] => parent\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/spawnslots-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_TIMEOUT_MS=500 SLOTS_SLEEP=300 \"$TMPDIR/spawnslots-out/bin/spawnslots\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "vuna: runtime error: timeout exceeded"
+exit = 2
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for f in c1 c2 s1 s2; do pid=$(cat \"$TMPDIR/$f.pid\" 2>/dev/null); [ -n \"$pid\" ] || { echo \"no $f pid\"; exit 1; }; st=$(awk \"{print \\$3}\" \"/proc/$pid/stat\" 2>/dev/null || echo gone); [ \"$st\" != S ] || { echo \"$f $pid still running\"; exit 1; }; done; echo swept-both'"]
+merge = true
+timeout = 300
+out-equals = "swept-both"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'SLOTS_SLEEP=0 \"$TMPDIR/spawnslots-out/bin/spawnslots\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["done"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/spawnmany\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"spawnmany\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Int as Int\\nimport Base.Data.List as List\\nimport Base.Data.String as String\\nimport Base.Effect.Core as Eff\\nimport Base.Effect.Env as EffEnv\\nimport Base.Effect.Process as EffProcess\\n\\nworker : String -> Eff [ProcessOp] Int\\nworker c = do\\n  _ <- childRunIn \\\".\\\" [\\\"sh\\\", \\\"-c\\\", c]\\n  pure 0\\n\\ncmd : String -> Int -> String\\ncmd tmp k = \\\"sleep 300 & echo \\$! > \\\" ++ tmp ++ \\\"/m\\\" ++ strFromInt k ++ \\\".pid; wait\\\"\\n\\nspawnLoop : Int -> String -> Eff [ProcessOp] Int\\nspawnLoop k tmp =\\n  if k <= 0 then pure 0\\n  else do\\n    _ <- childSpawn [cmd tmp k]\\n    spawnLoop (k - 1) tmp\\n\\nmain : Eff [ProcessOp, EnvOp] Int\\nmain = do\\n  args <- selfArgs\\n  case args of\\n    c :: _ => worker c\\n    [] => do\\n      tmp <- envGetEnv \\\"TMPDIR\\\"\\n      anchor <- childSpawn [cmd tmp 0]\\n      _ <- spawnLoop 32 tmp\\n      _ <- childWait anchor\\n      pure 0\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/spawnmany-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_TIMEOUT_MS=800 \"$TMPDIR/spawnmany-out/bin/spawnmany\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "vuna: runtime error: timeout exceeded"
+exit = 2
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'n=0; for k in $(seq 0 32); do pid=$(cat \"$TMPDIR/m$k.pid\" 2>/dev/null); [ -n \"$pid\" ] || { echo \"no m$k pid\"; exit 1; }; st=$(awk \"{print \\$3}\" \"/proc/$pid/stat\" 2>/dev/null || echo gone); [ \"$st\" != S ] || { echo \"m$k $pid still running\"; exit 1; }; n=$((n + 1)); done; echo \"swept $n\"'"]
+merge = true
+timeout = 300
+out-equals = "swept 33"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/spawnfull\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"spawnfull\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Int as Int\\nimport Base.Effect.Core as Eff\\nimport Base.Effect.Process as EffProcess\\n\\nspawnLoop : Int -> Eff [ProcessOp] Int\\nspawnLoop k =\\n  if k <= 0 then pure 0\\n  else do\\n    _ <- childSpawn [\\\"child\\\"]\\n    spawnLoop (k - 1)\\n\\nmain : Eff [ProcessOp] Int\\nmain = do\\n  args <- selfArgs\\n  case args of\\n    [] => spawnLoop 65\\n    _ => pure 0\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/spawnfull-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_TIMEOUT_MS=5000 \"$TMPDIR/spawnfull-out/bin/spawnfull\" 2>\"$TMPDIR/spawnfull.err\" >/dev/null'"]
+merge = true
+timeout = 300
+exit = 1
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cat \"$TMPDIR/spawnfull.err\"'"]
+merge = true
+timeout = 300
+out-equals = "vuna: process: spawn: too many concurrent child processes"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/spawnargv\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"spawnargv\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Process as EffProcess\\nimport Base.Data.Int as Int\\n\\nmain : Eff [ProcessOp] String\\nmain = do\\n  args <- selfArgs\\n  case args of\\n    \\\"alpha\\\" :: \\\"beta\\\" :: \\\"gamma\\\" :: _ => pure \\\"child-argv-ok\\\"\\n    [] => do\\n      pid <- childSpawn [\\\"alpha\\\", \\\"beta\\\", \\\"gamma\\\"]\\n      code <- childWait pid\\n      pure (if code == 0 then \\\"spawn-argv-ok\\\" else \\\"spawn-argv-fail\\\")\\n    _ => do\\n      _ <- selfExit 3\\n      pure \\\"unreachable\\\"\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/spawnargv-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/spawnargv-out/bin/spawnargv\" 2>&1"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["child-argv-ok", "spawn-argv-ok"]
+out-not-contains = ["spawn-argv-fail"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/applyroots\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"applyroots\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Int as Int\\nimport Base.Data.String as String\\n\\nf : String -> String -> String\\nf a b = a ++ b\\n\\nmain : Int\\nmain =\\n  let s = \\\"keep\\\" ++ \\\"-\\\" ++ \\\"me\\\" in\\n  let g = f s in\\n  strLength (g \\\"!\\\")\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/applyroots-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/applyroots-out/bin/applyroots\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "8"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_STRESS=1 \"$TMPDIR/applyroots-out/bin/applyroots\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "8"
+exit = 0

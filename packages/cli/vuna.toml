@@ -23,9 +23,3 @@ interp = false
 run = false
 compare_interp = false
 tags = ["pkg", "error"]
-
-[test.family.steps_native]
-areas = ["toolchain", "tests"]
-dir = "test/steps"
-kind = "steps"
-tags = ["declarative"]

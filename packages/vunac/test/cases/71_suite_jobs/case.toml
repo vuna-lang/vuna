@@ -1,0 +1,100 @@
+[case]
+id = "steps_native/71_suite_jobs"
+tier = "e2e"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/jobs\" \"$TMPDIR/jobs-base\"; mkdir -p \"$TMPDIR/jobs/pkg/test/case\" \"$TMPDIR/jobs/marks\" \"$TMPDIR/jobs-base\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"jobs\\\"\" \"\" \"[test]\" \"jobs = 1\" \"timeout = 30\" \"\" \"[test.family.steps]\" \"dir = \\\"test/case\\\"\" \"kind = \\\"steps\\\"\" \"areas = [\\\"toolchain\\\"]\" > \"$TMPDIR/jobs/pkg/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"run: sh -c \\\"touch $TMPDIR/jobs/marks/a; for i in 1 2 3 4 5 6 7 8 9 10; do [ -f $TMPDIR/jobs/marks/b ] && exit 0; sleep 0.1; done; exit 1\\\"\" > \"$TMPDIR/jobs/pkg/test/case/a.steps\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"run: sh -c \\\"touch $TMPDIR/jobs/marks/b; for i in 1 2 3 4 5 6 7 8 9 10; do [ -f $TMPDIR/jobs/marks/a ] && exit 0; sleep 0.1; done; exit 1\\\"\" > \"$TMPDIR/jobs/pkg/test/case/b.steps\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -f \"$TMPDIR/jobs/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 1
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -f \"$TMPDIR/jobs/marks\"/*; TMPDIR=\"$TMPDIR/jobs-base\" \"$VUNA\" test \"$TMPDIR/jobs/pkg\" --jobs auto 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/shard\" \"$TMPDIR/shard-base\"; mkdir -p \"$TMPDIR/shard/pkg/test/case\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"shard\\\"\" \"\" \"[test.family.steps]\" \"dir = \\\"test/case\\\"\" \"kind = \\\"steps\\\"\" \"timeout = 30\" > \"$TMPDIR/shard/pkg/vuna.toml\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'for n in a b c d; do printf \"%s\\n\" \"run: true\" > \"$TMPDIR/shard/pkg/test/case/$n.steps\"; done'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list | grep -c \"^shard/steps/\"'"]
+merge = true
+timeout = 300
+out-equals = "4"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2 | grep -c \"^shard/steps/\"'"]
+merge = true
+timeout = 300
+out-equals = "2"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '{ TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 0/2; TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --list --shard 1/2; } | grep \"^shard/steps/\" | sort -u | wc -l'"]
+merge = true
+timeout = 300
+out-equals = "4"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --jobs 1 --shard 0/2 2>&1 | grep -c \"^pass \"'"]
+merge = true
+timeout = 300
+out-equals = "2"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/shard-base\" \"$VUNA\" test \"$TMPDIR/shard/pkg\" --shard 2/2 2>&1'"]
+merge = true
+timeout = 300
+exit = 2
+out-contains = ["index must be < N"]

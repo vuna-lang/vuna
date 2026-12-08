@@ -1,0 +1,91 @@
+[case]
+id = "steps_native/119_pkg_state"
+tier = "e2e"
+matrix = "tool"
+areas = ["compiler-core", "compiler-frontend"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/state-default\"; mkdir -p \"$P/lib\" \"$P/app\"; printf \"[package]\\nname = \\\"state-default\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$P/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$P/app/Main.vuna\"; env -u VUNA_PKG_STATE \"$VUNA\" check \"$P\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/state-default/.vuna", "$TMPDIR/state-default/.vuna/modules"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/state-default\"; n=$(find \"$P/.vuna/modules\" -name \"M.state\" | wc -l); echo \"module-state-files=$n\"; [ \"$n\" -eq 1 ] && test -f \"$P/.vuna/modules\"/*/M.state'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["module-state-files=1"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/state-override\"; mkdir -p \"$P/lib\" \"$P/app\"; printf \"[package]\\nname = \\\"state-override\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$P/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$P/app/Main.vuna\"; VUNA_PKG_STATE=\"$TMPDIR/state-alt\" \"$VUNA\" check \"$P\"'"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/state-alt"]
+file-absent = ["$TMPDIR/state-override/.vuna"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/state-ro\"; mkdir -p \"$P/lib\" \"$P/app\"; printf \"[package]\\nname = \\\"state-ro\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$P/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$P/app/Main.vuna\"; chmod 500 \"$P\"; VUNA_PKG_STATE=\"$TMPDIR/state-ro-alt\" \"$VUNA\" check \"$P\"; code=$?; chmod 700 \"$P\"; exit $code'"]
+merge = true
+timeout = 300
+exit = 0
+file-exists = ["$TMPDIR/state-ro-alt"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'if [ \"$(id -u)\" -eq 0 ]; then echo \"skip .vuna read-only probe (root)\"; exit 0; fi; P=\"$TMPDIR/state-ro-bare\"; mkdir -p \"$P/lib\" \"$P/app\"; printf \"[package]\\nname = \\\"state-ro-bare\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$P/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$P/app/Main.vuna\"; chmod 500 \"$P\"; out=$(env -u VUNA_PKG_STATE \"$VUNA\" check \"$P\" 2>&1); code=$?; chmod 700 \"$P\"; echo \"$out\"; if [ \"$code\" -eq 0 ]; then echo \"FAIL: read-only package accepted without VUNA_PKG_STATE\"; exit 1; fi'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = [".vuna"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/meta-pkg\"; mkdir -p \"$P/lib\" \"$P/app\"; printf \"[package]\\nname = \\\"meta-pkg\\\"\\n\" > \"$P/vuna.toml\"; printf \"module Z where\\n\\nexport z : Int\\nz = 1\\n\" > \"$P/lib/Z.vuna\"; printf \"module A where\\n\\nexport a : Int\\na = 1\\n\" > \"$P/lib/A.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = a\\n\" > \"$P/app/Main.vuna\"; \"$VUNA\" pack \"$P\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'M=\"$TMPDIR/meta-pkg/.output/build-meta.json\"; H=$(dirname \"$(dirname \"$VUNA\")\"); tag=$(cat \"$H/cache-tag\"); grep -q \"\\\"schema\\\":2\" \"$M\"; grep -q \"\\\"compiler\\\":\\\"$tag\\\"\" \"$M\"; grep -q \"{\\\"name\\\":\\\"A\\\",\\\"hash\\\":[0-9]*},{\\\"name\\\":\\\"Z\\\",\\\"hash\\\":[0-9]*}\" \"$M\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/meta-pkg\"; out=$(VUNA_CACHE_TAG=probe-tag \"$VUNA\" pack \"$P\" 2>&1); echo \"$out\"; case \"$out\" in *\"up to date\"*) echo \"FAIL: stale build-meta accepted under new cache tag\"; exit 1;; esac'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -q \"\\\"compiler\\\":\\\"probe-tag\\\"\" \"$TMPDIR/meta-pkg/.output/build-meta.json\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/iface-stable\"; mkdir -p \"$P/lib\" \"$P/app\"; printf \"[package]\\nname = \\\"iface-stable\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$P/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$P/app/Main.vuna\"; \"$VUNA\" check \"$P\" || exit 1; D=\"${VUNA_PKG_STATE:-$P/.vuna}\"; before=$(cd \"$D/modules\" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; \"$VUNA\" check \"$P\" || exit 1; after=$(cd \"$D/modules\" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) || exit 1; if [ \"$before\" != \"$after\" ]; then echo \"FAIL: warm check rewrote iface\"; exit 1; fi'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/iface-tag\"; mkdir -p \"$P/lib\" \"$P/app\"; printf \"[package]\\nname = \\\"iface-tag\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$P/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$P/app/Main.vuna\"; VUNA_PKG_STATE=\"$TMPDIR/iface-tag-state\" \"$VUNA\" check \"$P\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/iface-tag\"; VUNA_PKG_STATE=\"$TMPDIR/iface-tag-state\" VUNA_CACHE_TAG=probe-iface-tag VUNA_LOG=debug \"$VUNA\" check \"$P\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["iface-write=1/", "cache-path=summary"]

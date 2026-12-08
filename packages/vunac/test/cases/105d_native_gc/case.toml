@@ -1,0 +1,336 @@
+[case]
+id = "steps_native/105d_native_gc"
+tier = "e2e"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcgrow\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcgrow\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\nwork : Int -> Int\\nwork x = strLength (\\\"abcdefghij\\\" ++ strFromInt x) + strLength (strFromInt (x + 1))\\n\\ngo : Nat -> Int -> Int\\ngo n acc = case n of\\n  Zero => acc\\n  Succ k => go k (acc + work k)\\n\\nmain : Int\\nmain = go (natFromInt 40000) 0\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcgrow-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcgrow-out/bin/gcgrow\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "777784"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_MEM_LIMIT=1048576 \"$TMPDIR/gcgrow-out/bin/gcgrow\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "777784"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_MEM_LIMIT=1048576 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/gcgrow-out/bin/gcgrow\" 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["gc n=", "live=", "span=", "segs=", "mapped=", "objs=", "gcus="]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcstress\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcstress\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\npad : String -> Int\\npad s = strLength (s ++ \\\"0123456789\\\")\\n\\nmany : Nat -> Eff [POp] Int\\nmany n = case n of\\n  Zero => pure 0\\n  Succ m => do\\n    x <- perform (P (pad \\\"abc\\\"))\\n    y <- many m\\n    pure (x + y)\\n\\nmain : Int\\nmain = runPure (handle (many (natFromInt 12)) { P n k -> k n })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcstress-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcstress-out/bin/gcstress\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "156"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_STRESS=1 \"$TMPDIR/gcstress-out/bin/gcstress\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "156"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_STRESS=1024 \"$TMPDIR/gcgrow-out/bin/gcgrow\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "777784"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'n=$(VUNA_NATIVE_GC_STRESS=1024 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/gcgrow-out/bin/gcgrow\" 2>&1 >/dev/null | grep -c \"gc n=\"); echo \"sampled=$n\"; test \"$n\" -gt 0 && test \"$n\" -lt 1000'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'timeout 120 \"$VUNA\" compile \"$TMPDIR/gcgrow/app/Main.vuna\" \"$TMPDIR/detgc-a\" --target native; VUNA_NATIVE_GC_MIN=4096 VUNA_NATIVE_GC_LOG=1 VUNA_NATIVE_GC_STRESS=1 timeout 120 \"$VUNA\" compile \"$TMPDIR/gcgrow/app/Main.vuna\" \"$TMPDIR/detgc-b\" --target native; diff -r \"$TMPDIR/detgc-a\" \"$TMPDIR/detgc-b\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gchuge\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gchuge\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Container.Array as Array\\nimport Base.Data.Int as Int\\nimport Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\nmain : Eff [] Int\\nmain = do\\n  a <- pure (Array.length (Array.make (natFromInt 8400000) 7))\\n  n <- pure (strLength (strFromInt 10000000))\\n  pure (if a == natFromInt 8400000 && n >= 0 then 1 else 0)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gchuge-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gchuge-out/bin/gchuge\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_STRESS=1 \"$TMPDIR/gchuge-out/bin/gchuge\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcseg\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcseg\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Container.Array as Array\\nimport Base.Data.Int as Int\\nimport Base.Data.Nat as Nat\\n\\nmk : Int -> Array Int\\nmk n = Array.make (natFromInt n) 7\\n\\nchurn : Int -> Int -> Int\\nchurn n acc = if n <= 0 then acc else churn (n - 1) (acc + Nat.toInt (Array.length (Array.make (natFromInt 8000) 3)))\\n\\nmain : Eff [] Int\\nmain = do\\n  a <- pure (mk 200000)\\n  b <- pure (mk 250000)\\n  c <- pure (mk 300000)\\n  n <- pure (churn 150 0)\\n  la <- pure (Array.length a)\\n  lb <- pure (Array.length b)\\n  lc <- pure (Array.length c)\\n  pure (if la == natFromInt 200000 && lb == natFromInt 250000 && lc == natFromInt 300000 && n >= 0 then 1 else 0)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcseg-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcseg-out/bin/gcseg\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_STRESS=1 \"$TMPDIR/gcseg-out/bin/gcseg\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=4096 \"$TMPDIR/gcseg-out/bin/gcseg\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcrem\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcrem\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.MutOp\\nimport Base.Container.MutRef as MutRef\\nimport Base.Data.Int as Int\\nimport Base.Data.String as String\\n\\nchurn : Int -> Int -> Int\\nchurn n acc = if n <= 0 then acc else churn (n - 1) (acc + strLength (strFromInt (10000000 + n)))\\n\\npad : Int -> String -> String\\npad n s = if n <= 0 then s else pad (n - 1) (s ++ \\\"ab\\\")\\n\\nbody : {r : Row} -> {w : Member MutOp r} -> MutRef String -> Eff r Int\\nbody cell =\\n  do\\n    let n1 = churn 50000 0\\n    MutRef.write cell (pad 5 \\\"xy\\\")\\n    let n2 = churn 50000 0\\n    v <- MutRef.read cell\\n    pure (if n1 >= 0 && n2 >= 0 then strLength v else 0 - 1)\\n\\nmain : Eff [] Int\\nmain = MutRef.withMutRef \\\"seed\\\" body\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcrem-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcrem-out/bin/gcrem\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "12"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_STRESS=1 \"$TMPDIR/gcrem-out/bin/gcrem\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "12"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=1000 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/gcrem-out/bin/gcrem\" >/dev/null 2>\"$TMPDIR/gcrem.log\"; grep -q \"gen=minor\" \"$TMPDIR/gcrem.log\" && grep -q \"cards=[1-9]\" \"$TMPDIR/gcrem.log\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -q \"call rt_write_barrier\" \"$TMPDIR/gcrem-out/runtime.s\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcthread\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcthread\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core\\nimport Base.Thread as Thread\\n\\nwork : Int -> Int -> Eff [] Int\\nwork acc n = if n <= 0 then pure acc else do\\n  k <- pure (strLength (strFromInt n))\\n  work (acc + k) (n - 1)\\n\\nafter : Int -> Int -> Int\\nafter acc n = if n <= 0 then acc else after (acc + strLength (strFromInt n)) (n - 1)\\n\\nmain : Eff [] Int\\nmain = do\\n  a <- Thread.spawn (work 0 300)\\n  b <- Thread.spawn (work 0 301)\\n  x <- Thread.join a\\n  c <- Thread.join b\\n  p <- pure (after 0 2000)\\n  pure (if x >= 0 && c >= 0 && p > 0 then 1 else 0)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcthread-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcthread-out/bin/gcthread\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_STRESS=1 timeout 120 \"$TMPDIR/gcthread-out/bin/gcthread\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=4096 timeout 120 \"$TMPDIR/gcthread-out/bin/gcthread\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -rqE \"call rt_thread_spawn|jmp rt_thread_spawn\" \"$TMPDIR/gcthread-out\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -rq \"call rt_init_threads\" \"$TMPDIR/gcthread-out\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcblocked\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcblocked\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Nat\\nimport Base.Effect.Core\\nimport Base.Thread as Thread\\n\\nchurn : Int -> Int -> Int\\nchurn n acc = if n <= 0 then acc else churn (n - 1) (acc + strLength (strFromInt (1000000 + n)))\\n\\nwaitFlag : Nat -> Condvar -> Mutex -> Atomic -> Eff [] Int\\nwaitFlag fuel c m r = case fuel of\\n  0 => pure 0\\n  Succ k => do\\n    x <- Thread.atomicLoad r\\n    if x >= 1 then pure 0 else do\\n      _ <- Thread.condWait c m\\n      waitFlag k c m r\\n\\nwaiter : Condvar -> Mutex -> Atomic -> Eff [] Int\\nwaiter c m r = do\\n  _ <- Thread.lockMutex m\\n  v <- waitFlag 4096 c m r\\n  _ <- Thread.unlockMutex m\\n  pure v\\n\\nsetFlag : Condvar -> Atomic -> Eff [] Int\\nsetFlag c r = do\\n  _ <- Thread.atomicStore r 1\\n  Thread.condBroadcast c\\n\\nmain : Eff [] Int\\nmain = do\\n  m <- Thread.newMutex\\n  c <- Thread.newCondvar\\n  r <- Thread.newAtomic 0\\n  w <- Thread.spawn (waiter c m r)\\n  n <- pure (churn 30000 0)\\n  _ <- Thread.withMutex m (setFlag c r)\\n  v <- Thread.join w\\n  pure (if v == 0 && n > 0 then 1 else 0)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcblocked-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcblocked-out/bin/gcblocked\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=4096 timeout 120 \"$TMPDIR/gcblocked-out/bin/gcblocked\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcspin\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcspin\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core\\nimport Base.Thread as Thread\\n\\nspin : Int -> Int -> Int\\nspin acc n = if n <= 0 then acc else spin (acc + 1) (n - 1)\\n\\nchurn : Int -> Int -> Int\\nchurn n acc = if n <= 0 then acc else churn (n - 1) (acc + strLength (strFromInt (2000000 + n)))\\n\\nspinBody : Eff [] Int\\nspinBody = do\\n  _ <- pure 0\\n  pure (spin 0 3000000)\\n\\nmain : Eff [] Int\\nmain = do\\n  t <- Thread.spawn spinBody\\n  n <- pure (churn 30000 0)\\n  v <- Thread.join t\\n  pure (if v == 3000000 && n > 0 then 1 else 0)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcspin-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcspin-out/bin/gcspin\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=4096 timeout 120 \"$TMPDIR/gcspin-out/bin/gcspin\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -rq \"call rt_safepoint\" \"$TMPDIR/gcspin-out\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcreuse\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcreuse\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core\\nimport Base.Thread as Thread\\n\\nround : Int -> Eff [] Int\\nround k =\\n  if k <= 0 then pure 0\\n  else do\\n    t <- Thread.spawn (pure k)\\n    v <- Thread.join t\\n    if v == k then round (k - 1) else pure 1\\n\\nmain : Eff [] Int\\nmain = do\\n  n <- round 2000\\n  pure (if n == 0 then 1 else 0)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcreuse-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'timeout 120 \"$TMPDIR/gcreuse-out/bin/gcreuse\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=2048 timeout 120 \"$TMPDIR/gcreuse-out/bin/gcreuse\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcmany\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcmany\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Int as Int\\nimport Base.Data.List as List\\nimport Base.Data.String as String\\nimport Base.Effect.Core\\nimport Base.Thread as Thread\\n\\nwork : Int -> Int\\nwork n = if n <= 0 then 0 else strLength (strFromInt n) + work (n - 1)\\n\\nbody : Int -> Eff [] Int\\nbody k = pure (work 2000 + k)\\n\\nspawnAll : Int -> Eff [] (List (Thread Int))\\nspawnAll k =\\n  if k <= 0 then pure []\\n  else do\\n    t <- Thread.spawn (body k)\\n    ts <- spawnAll (k - 1)\\n    pure (t :: ts)\\n\\njoinAll : List (Thread Int) -> Eff [] Int\\njoinAll ts =\\n  case ts of\\n    [] => pure 1\\n    t :: rest => do\\n      v <- Thread.join t\\n      r <- joinAll rest\\n      pure (if v >= 1 && r == 1 then 1 else 0)\\n\\nmain : Eff [] Int\\nmain = do\\n  ts <- spawnAll 64\\n  ok <- joinAll ts\\n  n <- pure (work 20000)\\n  pure (if ok == 1 && n > 0 then 1 else 0)\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcmany-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'timeout 120 \"$TMPDIR/gcmany-out/bin/gcmany\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=2048 timeout 120 \"$TMPDIR/gcmany-out/bin/gcmany\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "1"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcfsrace\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcfsrace\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Fs as EffFs\\nimport Base.Data.Result\\nimport Base.Thread as Thread\\n\\nonce : Int -> Eff [FsOp] Bool\\nonce k = do\\n  let path = \\\"race-par-\\\" ++ strFromInt k ++ \\\".txt\\\"\\n  _ <- fsWriteFile path \\\"payload\\\"\\n  back <- fsReadFile path\\n  pure (back == \\\"payload\\\")\\n\\nloop : Int -> Int -> Eff [FsOp] Bool\\nloop k n = if n <= 0 then pure True else do\\n  ok <- once k\\n  if ok then loop k (n - 1) else pure False\\n\\nworker : Int -> Eff [] (Result Bool)\\nworker k = runFsError \\\"fs-error\\\" (runFsHost (loop k 80))\\n\\nmain : Eff [] Int\\nmain = do\\n  t0 <- Thread.spawn (worker 0)\\n  t1 <- Thread.spawn (worker 1)\\n  r0 <- Thread.join t0\\n  r1 <- Thread.join t1\\n  case r0 of\\n    Ok a => case r1 of\\n      Ok b => pure (if a && b then 11 else 0)\\n      Err _ => pure 1\\n    Err _ => pure 1\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcfsrace-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR\" && \"$TMPDIR/gcfsrace-out/bin/gcfsrace\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "11"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR\" && VUNA_NATIVE_GC_STRESS=1 timeout 120 \"$TMPDIR/gcfsrace-out/bin/gcfsrace\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "11"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR\" && VUNA_NATIVE_GC_MIN=4096 timeout 120 \"$TMPDIR/gcfsrace-out/bin/gcfsrace\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "11"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcblind\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcblind\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"data Expr : Type where\\n  Lit : Int -> Expr\\n  Add : Expr -> Expr -> Expr\\n  Mul : Expr -> Expr -> Expr\\n  Max : Expr -> Expr -> Expr\\n  Min : Expr -> Expr -> Expr\\n\\nbound : Int -> Int\\nbound x = x - x / 1000003 * 1000003\\n\\nbuild : Int -> Int -> Expr\\nbuild d seed =\\n  if d <= 0 then\\n    Lit (bound seed)\\n  else\\n    Add\\n      (build (d - 1) (seed * 2 + 1))\\n      (Max (Mul (build (d - 1) (seed * 3 + 1)) (Lit (seed + 7))) (Min (Lit seed) (Lit 7)))\\n\\neval : Expr -> Int\\neval (Lit n) = n\\neval (Add a b) = bound (eval a + eval b)\\neval (Mul a b) = bound (bound (eval a) * bound (eval b))\\neval (Max a b) = if eval a > eval b then eval a else eval b\\neval (Min a b) = if eval a < eval b then eval a else eval b\\n\\nmain : Int\\nmain = eval (Add (build 15 3) (build 15 4))\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcblind-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$TMPDIR/gcblind-out/bin/gcblind\" 2>&1"]
+merge = true
+timeout = 300
+out-equals = "738997"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=2097152 \"$TMPDIR/gcblind-out/bin/gcblind\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "738997"
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_MIN=16777216 \"$TMPDIR/gcblind-out/bin/gcblind\" 2>&1'"]
+merge = true
+timeout = 300
+out-equals = "738997"
+exit = 0

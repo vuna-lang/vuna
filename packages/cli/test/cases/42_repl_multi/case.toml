@@ -1,0 +1,39 @@
+[case]
+id = "steps_native/42_repl_multi"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'cp -R $VUNA_SUITE_ROOT/packages/cli/test/corpus/test-m30 \"$TMPDIR/test-m30\"; find \"$TMPDIR/test-m30\" -name vuna.toml -exec sed -i \"s|^vuna-base = .*|vuna-base = \\\"$VUNA_BASE\\\"|\" {} +'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"f : Int -> Int\\nf x =\\n  x + 1\\n\\nf 41\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["42"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"import Base.Effect.Core\\nimport Base.Effect.Console\\n\\nprog : Eff [ConsoleOp] Int\\nprog = do\\n  _ <- consolePrint \\\"hi\\\"\\n  pure 0\\n\\nprog\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["hi"]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'printf \"x =\\n\\n:q\\n\" | \"$VUNA\" repl 2>&1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["输入不完整"]

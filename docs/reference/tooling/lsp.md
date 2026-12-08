@@ -172,8 +172,8 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
   didOpen/didChange/didClose 不发 `publishDiagnostics`；未声明的客户端（含
   `capabilities: {}` 的冒烟脚本）继续走 push。`serverCapabilities` 始终声明
   `diagnosticProvider`（客户端据此决定用哪条通道）。回归测试：
-  `packages/cli/test/steps/64_lsp_pull.steps`（pull 客户端 0 条 push）与
-  `packages/cli/test/steps/44l1_lsp_inc.steps`（push 客户端）。
+  `packages/cli/test/cases/64_lsp_pull/case.toml`（pull 客户端 0 条 push）与
+  `packages/cli/test/cases/44l1_lsp_inc/case.toml`（push 客户端）。
 - 错误串 `<file>:<line>:<col>: message` 转成 LSP 的 0-based range；依赖模块的错误按
   `spanFile` 过滤（只发当前文件），无位置的错误归当前文件。
 - lint findings 合并进同一 `publishDiagnostics`：severity 按 `vuna.toml [lint]` 的有效规则
@@ -279,9 +279,9 @@ formatting、definition、references、workspace symbol；`codeAction` 的 quick
 （构造子 / 函数 / 字段 / 关键字 / 宏 / 洞 modifier）、`documentHighlight` 的局部 binder 两处与
 关键字回空、`foldingRange` 的 `let` 块与顶层函数体范围。legend 与 `vscode/package.json` 的
 `contributes.semanticTokenScopes` 按名字对应，改 legend 顺序必须两边同步
-（`packages/cli/test/steps/83_vscode_grammar.steps` 锁关键字表同源，smoke 锁 legend 的形状与覆盖）。
+（`packages/cli/test/cases/83_vscode_grammar/case.toml` 锁关键字表同源，smoke 锁 legend 的形状与覆盖）。
 
-逐项断言以脚本本身为准；`packages/cli/test/steps/35_goal_lsp.steps` 的 LSP 段调用它。
+逐项断言以脚本本身为准；`packages/cli/test/cases/35_goal_lsp/case.toml` 的 LSP 段调用它。
 
 ## 相关阅读
 

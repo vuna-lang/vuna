@@ -1,0 +1,25 @@
+[case]
+id = "steps_native/105c3b_native_host"
+tier = "e2e"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/deepstack\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"deepstack\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Data.Int as Int\\n\\nsumTo : Int -> Int\\nsumTo n = if n <= 0 then 0 else n + sumTo (n - 1)\\n\\nmain : Int\\nmain = sumTo 400000\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/deepstack-out\" \"$d\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'ulimit -s 8192 && exec \"$TMPDIR/deepstack-out/bin/deepstack\"'"]
+merge = true
+timeout = 300
+out-equals = "80000200000"
+exit = 0
