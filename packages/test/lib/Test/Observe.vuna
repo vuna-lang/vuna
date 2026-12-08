@@ -138,6 +138,22 @@ checkObservation obs (EFileAbsent path) =
     ("file-absent: ${path}")
     (not (isJust (findArtifact path obs.obsArtifacts)))
     "file exists"
+checkObservation obs (EFileContains path frag) =
+  case findArtifact path obs.obsArtifacts of
+    Nothing =>
+      failedWith
+        ("file-contains: ${path}")
+        (failureOf path frag "<missing>" "artifact not collected")
+    Just art => expectContains ("file-contains: ${path}") frag art.artText
+checkObservation obs EExitNonZero =
+  expectTrue "exit-nonzero" (obs.obsExit /= 0) "expected a non-zero exit code"
+checkObservation obs ENotTimedOut =
+  expectTrue "not-timed-out" (not obs.obsTimedOut) "step timed out"
+
+-- | 一条观测对一组期望（顺序保留）。
+export checkAllObservation : Observation -> List Expect -> List Expectation
+checkAllObservation _ [] = []
+checkAllObservation obs (e :: rest) = checkObservation obs e :: checkAllObservation obs rest
 
 -- | 一条 case 级期望：`ECross` 看多个观测，其余看最后一个观测。
 export checkCaseExpect : List Observation -> Expect -> Expectation
@@ -154,6 +170,10 @@ checkCaseExpect observations (EContains needle) = lastCheck observations (EConta
 checkCaseExpect observations (ENotContains needle) = lastCheck observations (ENotContains needle)
 checkCaseExpect observations (EFileExists path) = lastCheck observations (EFileExists path)
 checkCaseExpect observations (EFileAbsent path) = lastCheck observations (EFileAbsent path)
+checkCaseExpect observations (EFileContains path frag) =
+  lastCheck observations (EFileContains path frag)
+checkCaseExpect observations EExitNonZero = lastCheck observations (EExitNonZero)
+checkCaseExpect observations ENotTimedOut = lastCheck observations (ENotTimedOut)
 
 -- | 内部：文件内容断言。
 fileExpectation : String -> String -> Maybe Artifact -> Expectation

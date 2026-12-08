@@ -53,6 +53,17 @@ results =
     ("file-missing", not (Expect.passed (Observe.checkObservation obs (Expect.EFile "b.txt" "")))),
     ("file-exists", Expect.passed (Observe.checkObservation obs (Expect.EFileExists "a.txt"))),
     ("file-absent", Expect.passed (Observe.checkObservation obs (Expect.EFileAbsent "b.txt"))),
+    ("file-contains",
+      Expect.passed (Observe.checkObservation obs (Expect.EFileContains "a.txt" "tent"))),
+    ("file-contains-miss",
+      not (Expect.passed (Observe.checkObservation obs (Expect.EFileContains "a.txt" "absent")))),
+    ("exit-nonzero",
+      Expect.passed (Observe.checkObservation { obs | obsExit = 2 } Expect.EExitNonZero)),
+    ("exit-nonzero-zero", not (Expect.passed (Observe.checkObservation obs Expect.EExitNonZero))),
+    ("not-timed-out", Expect.passed (Observe.checkObservation obs Expect.ENotTimedOut)),
+    ("timed-out",
+      not
+        (Expect.passed (Observe.checkObservation { obs | obsTimedOut = True } Expect.ENotTimedOut))),
     ("cross-same", Expect.passed (Observe.checkCaseExpect [obs, other] (Expect.ECross [0, 1]))),
     ("cross-diff",
       not
