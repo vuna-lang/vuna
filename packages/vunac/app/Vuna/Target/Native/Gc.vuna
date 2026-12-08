@@ -38,6 +38,10 @@ gcLiveLabel = "rt_gc_live"
 export gcSinceLabel : String
 gcSinceLabel = "rt_gc_since"
 
+-- | 进程启动以来的累计分配字节数（只在分配计数点累加，供观测读 `alloc.words`）。
+export gcTotalLabel : String
+gcTotalLabel = "rt_gc_total_alloc"
+
 export gcThresholdLabel : String
 gcThresholdLabel = "rt_gc_threshold"
 
@@ -395,6 +399,7 @@ nativeGcBss =
   [
     NativeBss gcLiveLabel 8 8,
     NativeBss gcSinceLabel 8 8,
+    NativeBss gcTotalLabel 8 8,
     NativeBss gcThresholdLabel 8 8,
     NativeBss gcMinLabel 8 8,
     NativeBss gcCountLabel 8 8,

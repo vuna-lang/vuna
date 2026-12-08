@@ -26,7 +26,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | O9 | 采样覆盖**所有 domain**：每个 domain 一条样本环（按 `Domain.self_index` 注册到全局表，信号处理器不碰 `Domain.DLS`），`ITIMER_PROF` + `SIGPROF` 由内核投递到正在消耗 CPU 的 domain，`args.domain` 记录来源，停止时合并所有环 | 信号投递由内核调度，短窗口内不保证每个 domain 都命中；阻塞 I/O 的归因靠 span 墙钟，不靠采样 |
 | O10 | 内存观测 = `Gc` 计数器差（便宜、确定）+ 可选的 `Gc.Memprof` 分配栈（level 3）+ 进程 RSS / 峰值 RSS（`${VUNA_OBS_PROC}/self/status` 的 `VmRSS` / `VmHWM`） | 宿主 `Unix` 没有 `getrusage`；非 Linux / procfs 读不到时写 `vuna.mark.mem.rss.unavailable`，不伪造读数 |
 | O11 | **不提供 live 调试服务**：trace 只经离线工具消费——`summarize` / `validate` / `convert`（含 `--to cpuprofile`，供 Chrome DevTools 之类的外部工具打开） | 观测面只维护一条离线 trace 通道，不引入第二套调试协议 |
-| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）**与 CPU / 内存采样**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走 `alloc` 钩子按分配字节数抽样；两者的样本都带**栈展开**（被中断点/分配点的 PC + 沿 `rbp` 链的调用者）；`Gc` 计数器与 RSS 读数仍只有 OCaml 后端；wasm 仍是全 no-op 桩 | native 的 trace 走与 OCaml 同一 schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件 |
+| O12 | **native 后端实现 level 1–2 的叶子事件**（mark / counter / span，含 label 与嵌套；`obsSpan` 应用 thunk 并包住事件）、**CPU / 内存采样**（样本带沿 `rbp` 链展开的栈）与 **GC / RSS 读数**：CPU 走 `ITIMER_PROF` + SIGPROF，内存走分配钩子按字节数抽样，`sampleStop` 写 `heap.words` / `alloc.words` / `rss_bytes` / `peak_rss_bytes`；所有事件受 `VUNA_OBS_MAX_BYTES` 硬上限保护；wasm 仍是全 no-op 桩 | native 的 trace 走与 OCaml 同一 schema；每事件一次 `write`、关闭路径一次整数比较。栈帧是 PC 字符串（叶在前，返回地址已 `-1` 指回 `call`），用 `addr2line -e <bin> <pc>` 归因（静态产物保留符号）。wasm 的 span 只透传 thunk，不写事件 |
 | O13 | `--obs` 系旗标由**运行时读原始 argv**；跨进程只认 env（`VUNA_OBS`）；文本日志只认 `VUNA_LOG*` env，没有 argv 开关 | ambient 配置是既定取舍（DEC-log-ambient）；子进程由 `vuna-dev obs run` 负责设 env |
 | O14 | 应用面库层放在生态包 `vuna-obs`（模块 `Obs`），**标准库不内置观测 API** | 标准库只留语言/运行时；运行时原语仍是契约，编译器用 `Vunac.Base.CompilerObs` 自带包装，不依赖生态包 |
 
@@ -42,6 +42,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | `VUNA_OBS_INTERVAL` | env | 采样间隔 µs（缺省 1000） |
 | `VUNA_OBS_SAMPLE` | env | 采样种类 `cpu` / `mem` / `both`（缺省 `cpu`）：运行时在 `sampleStart` 的 `mode` 为空串时读它；`vuna-dev obs run --sample` 把它写进子进程 env |
 | `VUNA_OBS_PROC` | env | procfs 根（缺省 `/proc`）：RSS / 峰值的读取路径是 `${VUNA_OBS_PROC}/self/status`；指向不可读目录时按「不可用」降级 |
+| `VUNA_OBS_MAX_BYTES` | env | trace 文件字节上限（缺省 **64 MiB**，`0` = 不再写事件）；超过后只写一条 `vuna.mark.obs.trace.truncated`，防止采样 / 高频事件把磁盘写爆 |
 
 文本日志（`log!`）的开关是 `VUNA_LOG` / `VUNA_LOG_SCOPE` / `VUNA_LOG_FORMAT` /
 `VUNA_LOG_FILE`，与上表**完全独立**，见 [logging.md](logging.md)。
@@ -208,7 +209,12 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   （同样带栈）。`sampleStop` 停表后写出 `vuna.sample.cpu` / `vuna.sample.mem`
   （`args.stack` 叶在前、`args.domain` = tid）与 `vuna.counter.sample.{cpu,mem}`。
   `mode = "cpu"` / `"mem"` / `"both"`（缺省 cpu，`mode` 空串时读 `VUNA_OBS_SAMPLE`）。
-  native 仍不写 `Gc` 计数器与 RSS 读数。
+  `sampleStop` 还写进程读数：`vuna.counter.heap.words`（live 字节 / 8）、
+  `vuna.counter.alloc.words`（启动以来累计分配字节 / 8）、
+  `vuna.counter.mem.rss_bytes` / `.peak_rss_bytes`（读 `${VUNA_OBS_PROC}/self/status` 的
+  `VmRSS` / `VmHWM`，读不到写 `vuna.mark.mem.rss.unavailable`）。
+  所有事件都受 `VUNA_OBS_MAX_BYTES`（缺省 64 MiB）硬上限保护：超过后写一条
+  `vuna.mark.obs.trace.truncated` 并停止继续写，采样槽数与单条栈深（16 帧）另有固定上限。
 - **wasm** 仍是全 no-op：`log@on` 恒 `False`、`log@emit` 恒 `0`，`span` / `spanLab` 应用
   thunk 后返回结果，不写事件。
 
