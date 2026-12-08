@@ -1,8 +1,8 @@
 #!/bin/sh
 # 测试 inventory 的生成器 / 校验器（#383）。
 #
-#   sh nix/tools/test-inventory.sh --write   # 重写 min_cases / docs 生成块 / area-counts.json
-#   sh nix/tools/test-inventory.sh --check   # 校验上面三处与 discovery 一致，并检查 smoke 账本
+#   sh nix/tools/test-inventory.sh --write   # 重写 min_cases / area-counts.json
+#   sh nix/tools/test-inventory.sh --check   # 校验上面两处与 discovery 一致，并检查 smoke 账本
 #
 # 输入是 `vuna test --all --inventory` 的 JSONL（不编译、不执行 case）。
 # 本地不传 VUNA 时按当前树构建一次 `.#vuna`；CI check 里直接用注入的 $VUNA。
@@ -49,24 +49,6 @@ owner_fi_count() {
 
 total=$(wc -l <"$tmp/inventory.jsonl" | tr -d ' ')
 total_fi=$(jq -s '[.[] | select(.tier == "fast" or .tier == "integration")] | length' "$tmp/inventory.jsonl")
-
-# ---- docs 生成块 ---------------------------------------------------------
-docs=docs/reference/testing.md
-begin='<!-- test-inventory:begin -->'
-end='<!-- test-inventory:end -->'
-
-write_docs_block() {
-  {
-    echo "$begin"
-    echo "| owner | 全部 case | fast + integration |"
-    echo "| --- | --- | --- |"
-    for owner in $owners; do
-      printf '| `%s` | %s | %s |\n' "$owner" "$(owner_count "$owner")" "$(owner_fi_count "$owner")"
-    done
-    printf '| **合计** | **%s** | **%s** |\n' "$total" "$total_fi"
-    echo "$end"
-  }
-}
 
 # ---- smoke 账本校验 ------------------------------------------------------
 check_smoke() {
@@ -119,7 +101,7 @@ sync_slice_line() {
   printf '%s\n' "$line" | sed -E "s/VUNA_TEST_MIN_CASES = \"[0-9]*\"/VUNA_TEST_MIN_CASES = \"$count\"/"
 }
 
-# ---- min_cases / areas JSON / docs 校验 ----------------------------------
+# ---- min_cases / areas JSON 校验 ----------------------------------
 case "$mode" in
   --write)
     ledger=test/ledger.toml
@@ -144,18 +126,7 @@ case "$mode" in
       esac
     done <"$registry" >"$tmp_reg"
     mv "$tmp_reg" "$registry"
-    write_docs_block >"$tmp/block.md"
-    awk -v begin="$begin" -v end="$end" -v block="$tmp/block.md" '
-      $0 == begin {
-        while ((getline line < block) > 0) print line
-        skip = 1
-        next
-      }
-      $0 == end { skip = 0; next }
-      !skip { print }
-    ' "$docs" >"$tmp/docs.md"
-    mv "$tmp/docs.md" "$docs"
-    echo "test-inventory: wrote test/ledger.toml, checks/data/area-counts.json, $docs"
+    echo "test-inventory: wrote test/ledger.toml, checks/data/area-counts.json"
     check_smoke
     ;;
   --check)
@@ -186,16 +157,6 @@ case "$mode" in
         rc=1
       fi
     done <checks/registry.toml
-    write_docs_block >"$tmp/block.expected"
-    awk -v begin="$begin" -v end="$end" '
-      $0 == begin { inblock = 1 }
-      inblock { print }
-      $0 == end { inblock = 0 }
-    ' "$docs" >"$tmp/block.actual"
-    if ! diff -u "$tmp/block.actual" "$tmp/block.expected"; then
-      echo "test-inventory: $docs inventory block is stale（运行 --write）" >&2
-      rc=1
-    fi
     check_smoke || rc=1
     [ "$rc" -eq 0 ] && echo "test-inventory: ok ($total case(s), $total_fi fast+integration)"
     exit "$rc"
