@@ -19373,6 +19373,8 @@ _start:
   mov [rip + rt_caf_Vuna_x46_Ir_x46_Cps_x46_mNoResumption], rax
   call vuna_Vuna_x46_Ir_x46_Cps_x46_scopedName
   mov [rip + rt_caf_Vuna_x46_Ir_x46_Cps_x46_scopedName], rax
+  call vuna_Vuna_x46_Ir_x46_Cps_x46_scopedDirectName
+  mov [rip + rt_caf_Vuna_x46_Ir_x46_Cps_x46_scopedDirectName], rax
   call vuna_Vuna_x46_Ir_x46_Cps_x46_selfName
   mov [rip + rt_caf_Vuna_x46_Ir_x46_Cps_x46_selfName], rax
   call vuna_Vuna_x46_Ir_x46_Cps_x46_scopeName
