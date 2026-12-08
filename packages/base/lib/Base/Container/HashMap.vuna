@@ -22,6 +22,7 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
+import Base.Data.String
 import Base.Class.Num
 import Base.Class.Ord
 import Base.Data.Tuple
