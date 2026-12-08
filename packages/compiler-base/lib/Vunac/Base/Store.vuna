@@ -168,10 +168,12 @@ export storeDecode : String -> String -> String -> Maybe String
 storeDecode tag codec raw =
   case frameSplit raw of
     Nothing => Nothing
+    -- 载荷自证（`contentAddress` 要跑一遍预折叠 + SHA）单独成段：热 check 的
+    -- 主要成本之一藏在这里。保持 `headerOk` 的短路：头不匹配时不必再算一遍。
     Just p =>
       let
         payload = secondOf p
-      in if headerOk tag codec (firstOf p) payload && headerDigestOf (firstOf p) == Just (Vunac.Base.Hash.contentAddress payload) then
+      in if headerOk tag codec (firstOf p) payload && headerDigestOf (firstOf p) == Just (obsSpan "vuna.cache.digest" "vuna.cache" (\_ => Vunac.Base.Hash.contentAddress payload)) then
         Just payload
       else
         Nothing

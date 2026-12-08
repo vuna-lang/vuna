@@ -110,7 +110,9 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
   `.entry`（build 的整程序 lowering 子段）、`vuna.parse.lex`（一次全文词法）、`vuna.parse.syntax`（token 流
   → AST 的语法分析）、`vuna.parse.header`（模块头 + import 区的 header-only 解析；词法按
   预算早停、含翻倍重试）、`vuna.parse.cst`（无损 CST 组装，工具侧调用）、`vuna.cache.lookup` / `vuna.cache.write`
-  （对象库读写；`obsSpanEff` 的 begin/end token 对）、`vuna.term`（终止性整段）、
+  （对象库读写；`obsSpanEff` 的 begin/end token 对）、`vuna.cache.digest`（载荷内容地址重算，
+  热 check 的主要固定成本之一）、`vuna.cache.decode`（模块状态载荷的规范编码 → 内存结构：
+  热 check 里按「模块数 × 载荷大小」付出，是两个纯跨度）、`vuna.term`（终止性整段）、
   `vuna.term.sct`（每个走 SCT 兜底的 SCC 一次）；
   `vuna.resolve.macros` / `.reorder` / `.expand` / `.entry` / `.ns` / `.module` / `.warn`
   （名字解析：宏定义期处理 / fixity 重排 / 宏展开 / 入口声明 / 命名空间建表 / 逐模块名字解析 /
@@ -407,10 +409,14 @@ vuna-dev obs validate TRACE
   进入 IR（`@ir@at`），观测与运行时报告因此能到表达式级（gh#84 的第一层）。仍未覆盖：
   `TCase` 分支 / `TIf` / `TProj` 等节点自身的 span、局部变量值、断点（gh#82 的剩余项）；
   用户函数调用点不标注。
-- **`Eff` 边界大多仍是零宽度标记**：`vuna.load` / `vuna.resolve` / `vuna.iface.*` /
-  `vuna.codegen.split` 走 `obsMarkEff`（瞬时 `ph:"i"`）。对象库读写已经用 `obsSpanEff`
-  （`spanBegin` / `spanEnd` token 对）发真正的 `ph:"X"` 跨度：`vuna.cache.lookup` /
-  `vuna.cache.write`。其余阶段迁移到 `obsSpanEff` 需要逐个确认 `Eff` 动作的 abort 路径，
+- **`Eff` 边界的零宽度标记与 `obsSpanEff` 的耗时**：`vuna.load` / `vuna.resolve` /
+  `vuna.iface.compute` / `vuna.iface.dep-build` / `vuna.iface.write` / `vuna.codegen.split`
+  走 `obsMarkEff`（瞬时 `ph:"i"`）。对象库读写用 `obsSpanEff`（`spanBegin` / `spanEnd` token 对）
+  发 `ph:"X"` 跨度（`vuna.cache.lookup` / `vuna.cache.write`），但**这些跨度的 `dur` 不反映
+  被包住的 `Eff` 动作的真实耗时**：实测冷跑 83 次 state 写（2 MB）`vuna.cache.write` 只记
+  25 µs，读源 / 读载荷同理。阶段归因用**纯跨度**（`vuna.cache.digest` / `vuna.cache.decode`）
+  与 `VUNA_LOG` 时间戳，不要把 `obsSpanEff` 的 `dur` 当 I/O 读数。其余阶段迁移到
+  `obsSpanEff` 需要逐个确认 `Eff` 动作的 abort 路径，
   耗时仍由 `VUNA_LOG=debug` 的文本行承担（见 [logging.md](logging.md)）。
 - **core 热路径的计数仍未接**：`vuna.counter.core.*` / `vuna.counter.meta.*` /
   `vuna.counter.steps` 需要给 `Core.Eval.force` / `primReduce` 加探针，会显著改热路径，

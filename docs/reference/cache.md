@@ -242,8 +242,11 @@
 
 **结构化观测**（`VUNA_OBS>=1`）走另一条通道：`Driver/Compile` 与 `Driver/Dt` 的阶段跨度
 （`vuna.load` / `vuna.elab` / `vuna.iface.compute` / `vuna.codegen.split` …）。模块状态的读/写
-在调用点包 `ph:"X"` 跨度（`IfaceStore` 的 `vuna.cache.lookup` / `vuna.cache.write`）；
-`Base.Store` 本身是纯 framing 层，不发跨度。
+在调用点包 `ph:"X"` 跨度（`IfaceStore` 的 `vuna.cache.lookup` / `vuna.cache.write`），另有
+两个**纯跨度**给出热路径的两块真实成本：`vuna.cache.digest`（`Base.Store` 的载荷内容地址
+重算）与 `vuna.cache.decode`（载荷规范编码 → `ModuleState`）。`obsSpanEff` 的 `dur` 不覆盖
+被包住的 `Eff` 动作耗时，读侧 I/O 只能看 `vuna.cache.digest` / `vuna.cache.decode` 与
+`VUNA_LOG` 时间戳（见 [observability.md](observability.md) §10）。
 
 ## 已知边界
 
