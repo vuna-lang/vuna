@@ -839,13 +839,21 @@ mHandlerLam fuel bs body =
 -- answer 是函数时（`b = s -> Pair a s`），resumption 之后多出来的运行时参数属于答案
 -- 函数；机器只按 `(op, k, kDone, runScoped)` 调用 clause，answer 参数留给另一层 lambda。
 -- 第 2 个运行时参数之后的擦除 binder 不是 answer 参数，留在外层 lambda。
-splitClauseParams : Int -> List IrBinder -> List IrBinder -> Maybe (List IrBinder, List IrBinder, IrBinder)
-splitClauseParams seen acc [] = Nothing
-splitClauseParams seen acc (b :: rest) =
+splitClauseParams : Maybe IrTy -> List IrBinder -> Maybe (List IrBinder, List IrBinder, IrBinder)
+splitClauseParams sigTy bs =
+  case clauseSplit sigTy bs of
+    Just p => Just p
+    Nothing => splitClauseParamsLegacy 0 [] bs
+
+-- | 旧口径：假定 clause 的**前两个运行时参数**就是 `(op, k)`。只作为签名缺失、
+-- 或签名里定位不到续延时的最后回退。
+splitClauseParamsLegacy : Int -> List IrBinder -> List IrBinder -> Maybe (List IrBinder, List IrBinder, IrBinder)
+splitClauseParamsLegacy seen acc [] = Nothing
+splitClauseParamsLegacy seen acc (b :: rest) =
   if binderErased b then
-    splitClauseParams seen (b :: acc) rest
+    splitClauseParamsLegacy seen (b :: acc) rest
   else if seen <= 0 then
-    splitClauseParams 1 (b :: acc) rest
+    splitClauseParamsLegacy 1 (b :: acc) rest
   else
     let
       prefix = reverse (b :: acc)
@@ -854,6 +862,89 @@ splitClauseParams seen acc (b :: rest) =
     in case answerParams of
       [] => Just (append prefix rest, [], b)
       _ => Just (append prefix erasedTail, answerParams, b)
+
+-- | 按签名定位 clause 的续延 `k`：某个函数参数的最终结果与整个 clause 的最终结果
+-- 同型。前缀捕获（如 `testOpHWith host`）在前，所以不能假定 `k` 是第 2 个参数；
+-- `k` 是第几个**运行时 binder** 由签名给出。
+clauseSplit : Maybe IrTy -> List IrBinder -> Maybe (List IrBinder, List IrBinder, IrBinder)
+clauseSplit (Just ty) bs =
+  case contIndexInSig ty of
+    Just kRt =>
+      if kRt < lenOf (runtimeBinders bs) then
+        case findRuntimeBinderIdx 0 0 kRt bs of
+          Just kIdx => splitAtBinder kIdx bs
+          Nothing => lastTwoSplit bs
+      else
+        lastTwoSplit bs
+    Nothing => lastTwoSplit bs
+clauseSplit Nothing bs = lastTwoSplit bs
+
+-- | 签名里续延参数前的箭头数（0 基）。
+contIndexInSig : IrTy -> Maybe Int
+contIndexInSig ty = contIndexGo 0 (funResult ty) ty
+
+-- | `contIndexGo` 的计步体。
+contIndexGo : Int -> IrTy -> IrTy -> Maybe Int
+contIndexGo i res (IrTyFun d c) =
+  if isFunTy d && sameIrTy (funResult d) res then Just i else contIndexGo (i + 1) res c
+contIndexGo _ _ _ = Nothing
+
+-- | 没有可用签名时：`k` 是最后一个运行时 binder（`op` 在它前面）。
+lastTwoSplit : List IrBinder -> Maybe (List IrBinder, List IrBinder, IrBinder)
+lastTwoSplit bs =
+  let
+    rt = runtimeBinders bs
+  in case rt of
+    [] => Nothing
+    _ =>
+      case findRuntimeBinderIdx 0 0 (lenOf rt - 1) bs of
+        Just kIdx => splitAtBinder kIdx bs
+        Nothing => Nothing
+
+-- | 以第 `kIdx` 个 binder 为续延切分：前缀（含 `k`）与 answer 参数。
+splitAtBinder : Int -> List IrBinder -> Maybe (List IrBinder, List IrBinder, IrBinder)
+splitAtBinder kIdx bs =
+  let
+    pf = takeBinders (kIdx + 1) bs
+    rest = dropBinders (kIdx + 1) bs
+    extra = runtimeBinders rest
+    erasedTail = filter (\x => binderErased x) rest
+  in case nthBinder kIdx bs of
+    Nothing => Nothing
+    Just k => Just (append pf erasedTail, extra, k)
+
+-- | 第 `target` 个运行时 binder 在完整 binder 表里的下标（跳过擦除 binder）。
+findRuntimeBinderIdx : Int -> Int -> Int -> List IrBinder -> Maybe Int
+findRuntimeBinderIdx idx seen target [] = Nothing
+findRuntimeBinderIdx idx seen target (b :: rest) =
+  if binderErased b then
+    findRuntimeBinderIdx (idx + 1) seen target rest
+  else if seen == target then Just idx else findRuntimeBinderIdx (idx + 1) (seen + 1) target rest
+
+-- | 按下标取 binder。
+nthBinder : Int -> List IrBinder -> Maybe IrBinder
+nthBinder n [] = Nothing
+nthBinder n (b :: rest) = if n <= 0 then Just b else nthBinder (n - 1) rest
+
+-- | 取前 `n` 个 binder。
+takeBinders : Int -> List IrBinder -> List IrBinder
+takeBinders n bs =
+  if n <= 0 then
+    []
+  else
+    case bs of
+      [] => []
+      b :: rest => b :: takeBinders (n - 1) rest
+
+-- | 丢掉前 `n` 个 binder。
+dropBinders : Int -> List IrBinder -> List IrBinder
+dropBinders n bs =
+  if n <= 0 then
+    bs
+  else
+    case bs of
+      [] => []
+      _ :: rest => dropBinders (n - 1) rest
 
 -- | 延迟 answer 的 clause 体是**直接风格**：它返回答案函数，答案函数被调用时
 -- 外层机器已经返回。resumption `k v a1 … an`（`a1 … an` 是答案函数的实参）
@@ -1152,12 +1243,38 @@ isFunTy : IrTy -> Bool
 isFunTy (IrTyFun _ _) = True
 isFunTy _ = False
 
--- opH clause 的运行时形状：`(o : Op i) -> (k : resIdx i o -> b) -> b`。
--- `ret` 是 `a -> b`（第二个参数不是函数），普通二元回调（如 `foldM` 的
--- `b -> a -> Eff r b`）也不满足「第二个参数是函数」。
+-- opH clause 的运行时形状：`prefix… -> (o : Op i) -> (k : resIdx i o -> b) -> b`。
+-- 前缀是调用方捕获（如 `testOpHWith host`），所以不能只看第 1、2 个参数；判据是
+-- **某个函数参数的最终结果等于整个 clause 的最终结果**（`k` 与 `b` 同型）。
+-- `ret`（`a -> b`，参数不是函数）与普通回调都不满足。
 isClauseTy : IrTy -> Bool
-isClauseTy (IrTyFun _ (IrTyFun k _)) = isFunTy k
-isClauseTy _ = False
+isClauseTy ty = clauseTySearch (funResult ty) ty
+
+-- | 在签名箭头链里找「结果与 `res` 同型的函数参数」。
+clauseTySearch : IrTy -> IrTy -> Bool
+clauseTySearch res (IrTyFun d c) =
+  if isFunTy d && sameIrTy (funResult d) res then True else clauseTySearch res c
+clauseTySearch _ _ = False
+
+-- | IR 类型结构相等（判断 clause 续延与答案同型）。
+sameIrTy : IrTy -> IrTy -> Bool
+sameIrTy IrTyInt IrTyInt = True
+sameIrTy IrTyStr IrTyStr = True
+sameIrTy IrTyBool IrTyBool = True
+sameIrTy IrTyFloat IrTyFloat = True
+sameIrTy IrTyOpaque IrTyOpaque = True
+sameIrTy (IrTyVar a) (IrTyVar b) = a == b
+sameIrTy (IrTyArray a) (IrTyArray b) = sameIrTy a b
+sameIrTy (IrTyRef a) (IrTyRef b) = sameIrTy a b
+sameIrTy (IrTyData f xs) (IrTyData g ys) = f == g && sameIrTyList xs ys
+sameIrTy (IrTyFun a b) (IrTyFun c d) = sameIrTy a c && sameIrTy b d
+sameIrTy _ _ = False
+
+-- | `IrTy` 列表的逐项结构相等。
+sameIrTyList : List IrTy -> List IrTy -> Bool
+sameIrTyList [] [] = True
+sameIrTyList (x :: xs) (y :: ys) = sameIrTy x y && sameIrTyList xs ys
+sameIrTyList _ _ = False
 
 -- handler 组合子：运行时至少两个参数、结果行是 Eff，且某个参数是 opH clause。
 isHandlerCombinatorTy : IrTy -> Bool
@@ -1333,6 +1450,11 @@ memName x (y :: rest) = if x == y then True else memName x rest
 scopedName : String
 scopedName = "Base.Effect.Core.handleScoped"
 
+-- | 直接运行 scoped 子计算（没有续延）。机器上没有同步返回答案的入口，等价于
+-- `handleScoped`（`TestActionOp` 的 `ret` 是恒等）；只改写到机器给的 runScoped 参数。
+scopedDirectName : String
+scopedDirectName = "Base.Effect.Core.handleScopedDirect"
+
 selfName : String
 selfName = "Base.Effect.Core.handleSelf"
 
@@ -1356,7 +1478,7 @@ mScopedCalls fuel rs e =
           f1 = mScopedCalls (fuel - 1) rs f
           a1 = mScopedCalls (fuel - 1) rs a
         in case f1 of
-          IrGlobal n => if n == scopedName then IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar rs) a1 else if n == selfName then IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar rs) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal scopeName) a1) else IrApp (Just (IrTyOpaque, IrTyOpaque)) f1 a1
+          IrGlobal n => if n == scopedName || n == scopedDirectName then IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar rs) a1 else if n == selfName then IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar rs) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal scopeName) a1) else IrApp (Just (IrTyOpaque, IrTyOpaque)) f1 a1
           _ => IrApp (Just (IrTyOpaque, IrTyOpaque)) f1 a1
       IrRtApp sym args => IrRtApp sym (mScopedList (fuel - 1) rs args)
       IrCtor fam ctor _ args => IrCtor fam ctor Nothing (mScopedList (fuel - 1) rs args)
@@ -1440,14 +1562,14 @@ mCleanupDef n body =
   else
     Nothing
 
-mHandlerFun : Int -> Ir -> Ir
-mHandlerFun fuel body =
+mHandlerFun : Maybe IrTy -> Int -> Ir -> Ir
+mHandlerFun sigTy fuel body =
   if fuel <= 0 then
     body
   else
     case body of
       IrLam bs _ inner =>
-        case splitClauseParams 0 [] bs of
+        case splitClauseParams sigTy bs of
           Nothing => body
           Just (prefix, extra, r) =>
             let
@@ -1485,7 +1607,7 @@ mDef handlers fuel d =
           h =
             case mCleanupDef n body of
               Just b1 => b1
-              Nothing => if marked then mHandlerFun (fuel - 1) body else body
+              Nothing => if marked then mHandlerFun sigTy (fuel - 1) body else body
           ar2 = if marked then lamRuntimeArity (ar + 2) h else ar
           -- handler def 的运行时 arity 多出 kDone / runScoped 两个参数，原签名不再匹配；
           -- 其余 def 的签名在 CPS 前后不变，原样保留。
