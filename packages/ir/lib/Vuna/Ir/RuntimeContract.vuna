@@ -105,7 +105,7 @@ irRtBridgedNames =
 
 -- | 全部 target 名（能力查询的缺省值）。
 export irRtAllTargets : List String
-irRtAllTargets = ["ocaml", "native", "wasm"]
+irRtAllTargets = ["native", "wasm"]
 
 -- | 一个符号支持的 target 列表。契约符号的支持类来自
 -- `RuntimeSym.rtTargetSupportOf`（按构造子穷尽）；机器符号是 IR pass 内部约定，三个
@@ -122,9 +122,9 @@ irRtTargets (RtM _) = irRtAllTargets
 
 rtSupportTargets : RtTargetSupport -> List String
 rtSupportTargets RtSupportAll = irRtAllTargets
-rtSupportTargets RtSupportOcamlNative = ["ocaml", "native"]
-rtSupportTargets RtSupportOcamlWasm = ["ocaml", "wasm"]
-rtSupportTargets RtSupportOcamlOnly = ["ocaml"]
+rtSupportTargets RtSupportNative = ["native"]
+rtSupportTargets RtSupportWasm = ["wasm"]
+rtSupportTargets RtSupportNone = []
 
 -- | 某个 target 是否支持该符号（后端拒绝与文档能力矩阵的唯一判据）。
 export irRtSupports : String -> IrRtSym -> Bool

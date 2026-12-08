@@ -426,9 +426,9 @@ irRtContractAllSyms = allValues
 -- | 契约符号的目标支持类。三个后端里 ocaml 永远是全集；这里只区分 native / wasm 的缺口。
 export data RtTargetSupport(..) : Type where
   RtSupportAll : RtTargetSupport
-  RtSupportOcamlNative : RtTargetSupport
-  RtSupportOcamlWasm : RtTargetSupport
-  RtSupportOcamlOnly : RtTargetSupport
+  RtSupportNative : RtTargetSupport
+  RtSupportWasm : RtTargetSupport
+  RtSupportNone : RtTargetSupport
 
 -- | 契约符号 → 支持类。按构造子穷尽：新增契约符号必须在这里给出决定。
 export rtTargetSupportOf : IrRtContractSym -> RtTargetSupport
@@ -468,8 +468,8 @@ rtTargetSupportOf RtArraySet = RtSupportAll
 rtTargetSupportOf RtArrayInsertAt = RtSupportAll
 rtTargetSupportOf RtArrayRemoveAt = RtSupportAll
 rtTargetSupportOf RtArrayMake = RtSupportAll
-rtTargetSupportOf RtPrimVecToArray = RtSupportOcamlOnly
-rtTargetSupportOf RtPrimVecFromArray = RtSupportOcamlOnly
+rtTargetSupportOf RtPrimVecToArray = RtSupportNone
+rtTargetSupportOf RtPrimVecFromArray = RtSupportNone
 rtTargetSupportOf RtPrimVecGet = RtSupportAll
 rtTargetSupportOf RtEffectPerformId = RtSupportAll
 rtTargetSupportOf RtEffectHandleId = RtSupportAll
@@ -495,7 +495,7 @@ rtTargetSupportOf RtLtBool = RtSupportAll
 rtTargetSupportOf RtLeBool = RtSupportAll
 rtTargetSupportOf RtGtBool = RtSupportAll
 rtTargetSupportOf RtGeBool = RtSupportAll
-rtTargetSupportOf RtStrFromFloat = RtSupportOcamlOnly
+rtTargetSupportOf RtStrFromFloat = RtSupportNone
 rtTargetSupportOf RtFloatFromInt = RtSupportAll
 rtTargetSupportOf RtIntFromFloat = RtSupportAll
 rtTargetSupportOf RtFloatAbs = RtSupportAll
@@ -510,7 +510,7 @@ rtTargetSupportOf RtLtFloat = RtSupportAll
 rtTargetSupportOf RtLeFloat = RtSupportAll
 rtTargetSupportOf RtGtFloat = RtSupportAll
 rtTargetSupportOf RtGeFloat = RtSupportAll
-rtTargetSupportOf RtEffTimeUs = RtSupportOcamlNative
+rtTargetSupportOf RtEffTimeUs = RtSupportNative
 rtTargetSupportOf RtPrimEffSleep = RtSupportAll
 rtTargetSupportOf RtPrimMrefNew = RtSupportAll
 rtTargetSupportOf RtPrimMrefRead = RtSupportAll
@@ -592,20 +592,20 @@ rtTargetSupportOf RtPrimEffThreadDetach = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadYield = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadId = RtSupportAll
 rtTargetSupportOf RtPrimEffThreadParallelism = RtSupportAll
-rtTargetSupportOf RtPrimEffMutexNew = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffMutexLock = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffMutexTryLock = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffMutexUnlock = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffCondvarNew = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffCondvarWait = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffCondvarSignal = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffCondvarBroadcast = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffAtomicNew = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffAtomicLoad = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffAtomicStore = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffAtomicFetchAdd = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffAtomicExchange = RtSupportOcamlNative
-rtTargetSupportOf RtPrimEffAtomicCompareExchange = RtSupportOcamlNative
+rtTargetSupportOf RtPrimEffMutexNew = RtSupportNative
+rtTargetSupportOf RtPrimEffMutexLock = RtSupportNative
+rtTargetSupportOf RtPrimEffMutexTryLock = RtSupportNative
+rtTargetSupportOf RtPrimEffMutexUnlock = RtSupportNative
+rtTargetSupportOf RtPrimEffCondvarNew = RtSupportNative
+rtTargetSupportOf RtPrimEffCondvarWait = RtSupportNative
+rtTargetSupportOf RtPrimEffCondvarSignal = RtSupportNative
+rtTargetSupportOf RtPrimEffCondvarBroadcast = RtSupportNative
+rtTargetSupportOf RtPrimEffAtomicNew = RtSupportNative
+rtTargetSupportOf RtPrimEffAtomicLoad = RtSupportNative
+rtTargetSupportOf RtPrimEffAtomicStore = RtSupportNative
+rtTargetSupportOf RtPrimEffAtomicFetchAdd = RtSupportNative
+rtTargetSupportOf RtPrimEffAtomicExchange = RtSupportNative
+rtTargetSupportOf RtPrimEffAtomicCompareExchange = RtSupportNative
 rtTargetSupportOf RtStrUnpack = RtSupportAll
 rtTargetSupportOf RtStrPack = RtSupportAll
 rtTargetSupportOf RtStrConcatMany = RtSupportAll
@@ -618,12 +618,12 @@ rtTargetSupportOf RtArrayToList = RtSupportAll
 rtTargetSupportOf RtPrimEffGetArgs = RtSupportAll
 rtTargetSupportOf RtHostTryReadDir = RtSupportAll
 rtTargetSupportOf RtHostTryRunIn = RtSupportAll
-rtTargetSupportOf RtPrimEffRunIn = RtSupportOcamlNative
+rtTargetSupportOf RtPrimEffRunIn = RtSupportNative
 rtTargetSupportOf RtPrimEffGetArgsProcessHost = RtSupportAll
 rtTargetSupportOf RtHostGetArgs = RtSupportAll
 rtTargetSupportOf RtPrimEffSpawn = RtSupportAll
 rtTargetSupportOf RtIrNatSucc = RtSupportAll
-rtTargetSupportOf RtIrAt = RtSupportOcamlOnly
+rtTargetSupportOf RtIrAt = RtSupportNone
 rtTargetSupportOf RtIrShowInt = RtSupportAll
 rtTargetSupportOf RtIrShowNat = RtSupportAll
 rtTargetSupportOf RtIrShowStr = RtSupportAll

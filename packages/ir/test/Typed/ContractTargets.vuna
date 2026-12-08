@@ -1,7 +1,8 @@
--- 契约能力（`irRtTargets` / `irRtSupports`）的闭合性：
---   * ocaml 是全集；机器符号三个后端都实现；
---   * wasm 的调度子集支持，同步原语拒绝；
---   * 支持类覆盖全部契约符号（`rtTargetSupportOf` 按构造子穷尽，编译期保证）。
+-- 契约能力（`irRtTargets` / `irRtSupports`）的闭合性（OCaml 删除后）：
+--   * 只有 native / wasm 两个后端；机器符号两端都实现；
+--   * wasm 的调度子集支持，同步原语拒绝；native 支持调度子集；
+--   * 支持类覆盖全部契约符号（`rtTargetSupportOf` 按构造子穷尽，编译期保证）；
+--   * 原本只在 OCaml 上实现的符号（`RtSupportNone`）不再被任何后端支持。
 module Typed.ContractTargets where
 
 import Base
@@ -16,10 +17,10 @@ cases = caseFailures "contract-targets" problems
 problems : List String
 problems =
   append
-    (concatMap ocamlProblems (append irRtContractSyms irRtMachineSyms))
+    (concatMap noTargetProblems (append irRtContractSyms irRtMachineSyms))
     (append (concatMap nativeOnlyProblems irRtMachineSyms) (append (concatMap wasmSeqProblems irRtWasmSeqThreadSyms) (append (concatMap wasmSyncProblems syncSyms) (append (concatMap wasmStdinProblems stdinSyms) (concatMap nativeStdinProblems stdinSyms)))))
 
--- `@ir@d@*` 只属于 native：ocaml / wasm 必须拒绝，native 必须接受。
+-- `@ir@d@*` 只属于 native：wasm 必须拒绝，native 必须接受。
 nativeOnly : IrRtSym -> Bool
 nativeOnly (RtM RtIrDPerform) = True
 nativeOnly (RtM RtIrDHandle) = True
@@ -34,15 +35,27 @@ nativeOnlyProblems sym =
   if nativeOnly sym then
     append
       (if irRtSupports "native" sym then [] else ["native must support " ++ irRtSymText sym])
-      (append (if irRtSupports "ocaml" sym then ["ocaml must reject " ++ irRtSymText sym] else []) (if irRtSupports "wasm" sym then ["wasm must reject " ++ irRtSymText sym] else []))
+      (if irRtSupports "wasm" sym then ["wasm must reject " ++ irRtSymText sym] else [])
   else
     []
 
-ocamlProblems : IrRtSym -> List String
-ocamlProblems sym =
-  if nativeOnly sym then
+-- 原本只有 OCaml 后端实现的符号；OCaml 删除后它们必须没有 target。
+ocamlOnlySyms : List IrRtSym
+ocamlOnlySyms = map RtC [RtPrimVecToArray, RtPrimVecFromArray, RtStrFromFloat, RtIrAt]
+
+noTargetProblems : IrRtSym -> List String
+noTargetProblems sym =
+  let
+    targets = irRtTargets sym
+    isOcamlOnly = memName (irRtSymText sym) (map irRtSymText ocamlOnlySyms)
+  in if isOcamlOnly then
+    if length targets == 0 then
+      []
+    else
+      ["only-ocaml symbol must have no target: " ++ irRtSymText sym]
+  else if nativeOnly sym then
     []
-  else if irRtSupports "ocaml" sym then [] else ["ocaml must support " ++ irRtSymText sym]
+  else if length targets == 0 then ["symbol has no target: " ++ irRtSymText sym] else []
 
 wasmSeqProblems : IrRtSym -> List String
 wasmSeqProblems sym =
