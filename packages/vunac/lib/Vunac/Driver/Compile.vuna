@@ -848,13 +848,18 @@ checkUncachedAt raw fuel wantWarnings ctx target =
           auditCheckAt raw fuel wantWarnings ctx mods target
         else
           do
-            summary <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
-            clean <- cleanForWrite wantWarnings ctx mods
-            checkAndShadowWithClean ctx (Just mods) clean (pure summary)
+            -- 摘要路径只算一遍干净模块表：`summaryCheckPartsAt` 内部已经读过（并解码）
+            -- 本包模块状态，这里再调 `cleanForWrite` 会把同一批状态整体重读一遍
+            -- （热 check 的 state 解码量因此翻倍）。审计路径不复用它的结果，仍自己算。
+            parts <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
+            checkAndShadowWithClean ctx (Just mods) (firstOf parts) (pure (secondOf parts))
 
 -- 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
-summaryCheckPartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (Check (List Diagnostic, CheckedPackage))
+--
+-- 返回 `(写回时复用的干净模块, 检查结果)`：干净模块表由这条路径自己读过一遍状态，
+-- 调用方直接复用，不要再调 `cleanForWrite` 重读。
+summaryCheckPartsAt : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff r (List ModuleState, Check (List Diagnostic, CheckedPackage))
 summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
   do
     depIfaces <- depIfacesOfWithAt raw fuel ctx mods
@@ -864,7 +869,8 @@ summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
           let
             _ = log! "debug" "cache-path=full"
           in do
-            dtCheckTargetParts ctx target
+            r <- dtCheckTargetParts ctx target
+            pure ([], r)
       Just ifaces =>
         do
           -- `ownCleanInfo` 只需要包上下文；此前这里传 `depStateKeyTable ctx`，那个函数内部
@@ -878,13 +884,15 @@ summaryCheckPartsAt raw fuel wantWarnings ctx mods target =
                   _ = log! "debug" "cache-path=summary deps=${depPackageCount ctx}"
                   _ = log! "debug" "cache-own-clean=${length cleanReal}"
                 in do
-                  dtCheckTargetIncrementalParts ctx target ifaces cleanReal
+                  r <- dtCheckTargetIncrementalParts ctx target ifaces cleanReal
+                  pure (cleanReal, r)
             Nothing =>
               do
                 let
                   _ = log! "debug" "cache-path=summary deps=${depPackageCount ctx}"
                 in do
-                  dtCheckTargetWithIfacesParts ctx target ifaces
+                  r <- dtCheckTargetWithIfacesParts ctx target ifaces
+                  pure ([], r)
 
 fullCheckTarget : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List ClosureMod -> PackageContext -> CheckTarget -> Eff r (Check (List Diagnostic, List ModuleState))
 fullCheckTarget raw ctx target =
@@ -903,7 +911,8 @@ auditCheckAt raw fuel wantWarnings ctx mods target =
     kind = targetSubjectKind target
     _ = log! "info" "iface-audit subject=${kind} entry=${subject}"
   in do
-    summary <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
+    parts <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
+    let summary = secondOf parts
     full <- dtCheckTargetParts ctx target
     do
       compared <- pure (auditCompare kind subject (checkSignatureOf summary) (checkSignatureOf full))
@@ -1353,7 +1362,8 @@ checkAndShadowWithClean ctx pre clean checked =
             ErrC e => pure (ErrC e)
             OkC modules => pure (OkC (firstOf pr, modules))
 
--- 检查路径写回前重新读出干净接口（与 summary 路径同一次 `ownCleanModulesWith` 口径）。
+-- 重新读一遍干净接口：只给**审计**路径用（它要先跑完两条路径再对拍，不复用摘要路径的
+-- 干净模块表）。普通检查路径由 `summaryCheckPartsAt` 直接返回那张表，不再重读。
 cleanForWrite : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Bool -> PackageContext -> List ClosureMod -> Eff r (List ModuleState)
 cleanForWrite wantWarnings ctx mods =
   if wantWarnings then
