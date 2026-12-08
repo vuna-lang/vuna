@@ -266,8 +266,10 @@ matrix 只有 `core` 一项，整次 run 实测 101 s（`labels` 7 s / `build` 2
   2000→8000 的 4x 窗口 ≤8×，相邻档仅作诊断。与 `vunac-growth` 互补（整条 check 里
   前端只占几个百分点，n² 会被精化成本掩盖）。读数见 [performance.md](performance.md) §6.1；
 - `vuna-resolve-chain-growth`：合成 `g = 1 + 1 + …`（2000/4000/8000 项）的单文件中缀链，
-  从 trace 取 `vuna.resolve.warn` 的 `totalUs`，相邻档 ≤2.5×；重排后的左结合链是左嵌套，
-  引用名收集按层 `append (左子结果) …` 就是 O(n²)，而真实源码链短、别的探针看不见它；
+  断言 trace 里 `vuna.resolve.warn` 各次 span 的 `allocWords` 之和相邻档 ≤2.5×（线性 ≈2、
+  逐层 `append (左子结果) …` ≈4）；墙钟只打进报告作诊断——探针 AST 在 2k→4k 会被提升出
+  8 MB 年轻代，首次遍历付一次冷页 / TLB 成本（同一份遍历连做两遍实测 2000 项之外，
+  4000 项首次 1.1–1.7 ms、第二遍 0.30–0.50 ms），span 时间在那里没有可比性。重排后的左结合链是左嵌套，真实源码链短、别的探针看不见它；
 - `vuna-container-growth`：HashMap / Queue / TreeMap / PriorityQueue / Sort 各三档合成探针
   （N / 2N / 4N），先编译成 OCaml 后端产物、只测**运行** CPU 时间（user+sys，编译不计），
   相邻档 ≤3.0×；
