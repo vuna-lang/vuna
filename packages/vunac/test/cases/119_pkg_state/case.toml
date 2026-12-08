@@ -54,7 +54,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'M=\"$TMPDIR/meta-pkg/.output/build-meta.json\"; H=$(dirname \"$(dirname \"$VUNA\")\"); tag=$(cat \"$H/cache-tag\"); grep -q \"\\\"schema\\\":2\" \"$M\"; grep -q \"\\\"compiler\\\":\\\"$tag\\\"\" \"$M\"; grep -q \"{\\\"name\\\":\\\"A\\\",\\\"hash\\\":[0-9]*},{\\\"name\\\":\\\"Z\\\",\\\"hash\\\":[0-9]*}\" \"$M\"'"]
+exec = ["sh", "-c", "sh -c 'M=\"$TMPDIR/meta-pkg/.output/build-meta.json\"; H=$(dirname \"$(dirname \"$VUNA\")\"); tag=$(cat \"$H/cache-tag\"); grep -q \"\\\"schema\\\":3\" \"$M\"; grep -q \"\\\"compiler\\\":\\\"$tag\\\"\" \"$M\"; grep -q \"{\\\"name\\\":\\\"A\\\",\\\"hash\\\":[0-9]*},{\\\"name\\\":\\\"Z\\\",\\\"hash\\\":[0-9]*}\" \"$M\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -67,6 +67,18 @@ exit = 0
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'grep -q \"\\\"compiler\\\":\\\"probe-tag\\\"\" \"$TMPDIR/meta-pkg/.output/build-meta.json\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/meta-pkg\"; out=$(\"$VUNA\" pack --opt 0 \"$P\" 2>&1); echo \"$out\"; case \"$out\" in *\"up to date\"*) echo \"FAIL: opt level ignored by build-meta\"; exit 1;; esac'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'grep -q \"\\\"opt\\\":0\" \"$TMPDIR/meta-pkg/.output/build-meta.json\"'"]
 merge = true
 timeout = 300
 exit = 0
