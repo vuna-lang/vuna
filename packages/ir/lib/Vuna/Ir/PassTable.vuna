@@ -45,12 +45,14 @@ export data OptLevel(..) : Type where
   Opt2 : OptLevel
   Opt3 : OptLevel
 
+-- | 级别 → CLI / 序列化用的 0..3。
 export optLevelToInt : OptLevel -> Int
 optLevelToInt Opt0 = 0
 optLevelToInt Opt1 = 1
 optLevelToInt Opt2 = 2
 optLevelToInt Opt3 = 3
 
+-- | 0..3 → 级别；范围外返回 `Nothing`（调用方按参数错误处理）。
 export optLevelOfInt : Int -> Maybe OptLevel
 optLevelOfInt 0 = Just Opt0
 optLevelOfInt 1 = Just Opt1
@@ -74,6 +76,7 @@ export record OptConfig(..) where
 export defaultOptConfig : OptConfig
 defaultOptConfig = OptConfig Opt2 16 64 600 128 32 8 64
 
+-- | 按级别给出预算配置；O2 就是既有阈值。
 export optConfigOf : OptLevel -> OptConfig
 optConfigOf Opt0 = OptConfig Opt0 0 0 0 0 0 0 0
 optConfigOf Opt1 = OptConfig Opt1 16 64 200 128 32 8 64
