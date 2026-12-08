@@ -267,7 +267,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_encIdentity:
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-48]
   mov rsi, rax

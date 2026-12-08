@@ -1293,8 +1293,8 @@ vuna_Core_x46_liftA2_x36_s0:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_handleCoreAtId_x36_s33_lam91
-vuna_Core_x46_handleCoreAtId_x36_s33_lam91:
+.globl vuna_Core_x46_handleCoreAtId_x36_s34_lam91
+vuna_Core_x46_handleCoreAtId_x36_s34_lam91:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1322,8 +1322,8 @@ vuna_Core_x46_handleCoreAtId_x36_s33_lam91:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_handleCoreAtId_x36_s33_lam90
-vuna_Core_x46_handleCoreAtId_x36_s33_lam90:
+.globl vuna_Core_x46_handleCoreAtId_x36_s34_lam90
+vuna_Core_x46_handleCoreAtId_x36_s34_lam90:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1332,7 +1332,7 @@ vuna_Core_x46_handleCoreAtId_x36_s33_lam90:
   mov qword ptr [rbp-24], rsi
   call rt_alloc32
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Core_x46_handleCoreAtId_x36_s33_lam91]
+  lea rax, [rip + vuna_Core_x46_handleCoreAtId_x36_s34_lam91]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-32]
@@ -1344,8 +1344,8 @@ vuna_Core_x46_handleCoreAtId_x36_s33_lam90:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_handleCoreAtId_x36_s33_lam89
-vuna_Core_x46_handleCoreAtId_x36_s33_lam89:
+.globl vuna_Core_x46_handleCoreAtId_x36_s34_lam89
+vuna_Core_x46_handleCoreAtId_x36_s34_lam89:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1365,7 +1365,7 @@ vuna_Core_x46_handleCoreAtId_x36_s33_lam89:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-72], rax
-  lea rax, [rip + vuna_static_vuna_Core_x46_handleCoreAtId_x36_s33_lam90_1]
+  lea rax, [rip + vuna_static_vuna_Core_x46_handleCoreAtId_x36_s34_lam90_1]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-88], rax
@@ -1400,8 +1400,8 @@ vuna_Core_x46_handleCoreAtId_x36_s33_lam89:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_handleCoreAtId_x36_s33
-vuna_Core_x46_handleCoreAtId_x36_s33:
+.globl vuna_Core_x46_handleCoreAtId_x36_s34
+vuna_Core_x46_handleCoreAtId_x36_s34:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1417,7 +1417,7 @@ vuna_Core_x46_handleCoreAtId_x36_s33:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Core_x46_handleCoreAtId_x36_s33_lam89]
+  lea rax, [rip + vuna_Core_x46_handleCoreAtId_x36_s34_lam89]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]
@@ -1438,8 +1438,8 @@ vuna_Core_x46_handleCoreAtId_x36_s33:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_handleCoreAtId_x36_s34_lam93
-vuna_Core_x46_handleCoreAtId_x36_s34_lam93:
+.globl vuna_Core_x46_handleCoreAtId_x36_s35_lam93
+vuna_Core_x46_handleCoreAtId_x36_s35_lam93:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1494,8 +1494,8 @@ vuna_Core_x46_handleCoreAtId_x36_s34_lam93:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_handleCoreAtId_x36_s34
-vuna_Core_x46_handleCoreAtId_x36_s34:
+.globl vuna_Core_x46_handleCoreAtId_x36_s35
+vuna_Core_x46_handleCoreAtId_x36_s35:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1511,7 +1511,7 @@ vuna_Core_x46_handleCoreAtId_x36_s34:
   call rt_alloc_fast
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Core_x46_handleCoreAtId_x36_s34_lam93]
+  lea rax, [rip + vuna_Core_x46_handleCoreAtId_x36_s35_lam93]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rdx, [rbp-64]

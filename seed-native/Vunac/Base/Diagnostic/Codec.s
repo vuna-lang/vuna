@@ -2371,7 +2371,7 @@ vuna_Vunac_x46_Base_x46_Diagnostic_x46_Codec_x46_decCandidate_lam127:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_decMaybe_x36_s49
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_decMaybe_x36_s50
   mov qword ptr [rbp-64], rax
   mov rdi, 32
   call rt_alloc_fast

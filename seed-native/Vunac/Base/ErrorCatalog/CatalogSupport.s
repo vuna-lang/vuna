@@ -8,22 +8,17 @@
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_diagBody:
   push rbp
   mov rbp, rsp
-  sub rsp, 48
+  sub rsp, 32
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   .p2align 4
   .L0:
-  mov rax, [rbp-16]
-  mov qword ptr [rbp-32], rax
-  mov rdi, [rbp-24]
-  call vuna_Core_x46_vecToList
-  mov qword ptr [rbp-40], rax
-  mov rdi, [rbp-32]
-  mov rsi, rax
+  mov rdi, [rbp-16]
+  mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
-  jmp rt_strSubstTemplate
+  jmp vuna_Base_x46_Data_x46_Vec_x46_substTemplate
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_mkDiag
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_CatalogSupport_x46_mkDiag:
   push rbp

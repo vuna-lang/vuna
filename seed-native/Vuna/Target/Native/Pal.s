@@ -693,6 +693,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_atFdCwd:
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openWriteCreateTrunc:
   mov rax, 577
   ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openObsAppend
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openObsAppend:
+  mov rax, 525377
+  ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_oCloexec
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_oCloexec:
   mov rax, 524288

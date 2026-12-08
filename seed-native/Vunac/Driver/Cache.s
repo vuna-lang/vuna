@@ -2025,7 +2025,7 @@ vuna_Vunac_x46_Driver_x46_Cache_x46_encCachedProgram:
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-160]
   mov rsi, rax
-  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s48
+  call vuna_Vunac_x46_Base_x46_Encoding_x46_encList_x36_s49
   mov qword ptr [rbp-176], rax
   mov rdi, [rbp-128]
   mov rsi, [rbp-144]
