@@ -822,7 +822,7 @@ discoverFileFamily suite family =
           stale = filter (\row => not (memName (firstOf row) fixtures)) overrides
         pure (append cases (staleOverrideCases family stale))
 
--- | 逐 case area 覆盖文件名；格式见 `docs/reference/testing.md`「影响面（area）与 PR 切片」。
+-- | 逐 case area 覆盖文件名；格式见 `docs/reference/tooling/testing.md`「影响面（area）与 PR 切片」。
 areaOverrideFile : String
 areaOverrideFile = "areas.tsv"
 

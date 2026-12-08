@@ -1,6 +1,6 @@
 # 逐 fixture 的额外 area（与 family 的 `areas` 取并集）。
 # 口径：syntax 只收录「主断言是表面语法 / 解析 / 模式 / 字面量 / 声明形状」的夹具；
-# 纯类型检查与求值夹具留在 family 级 area。规则见 docs/reference/testing.md。
+# 纯类型检查与求值夹具留在 family 级 area。规则见 docs/reference/tooling/testing.md。
 06_implicit	compiler-frontend-syntax
 07_typelevel	compiler-frontend-syntax
 08_if	compiler-frontend-syntax

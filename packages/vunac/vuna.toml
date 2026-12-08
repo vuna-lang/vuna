@@ -151,7 +151,7 @@ matrix = "pure"
 check = true
 tags = ["dt", "base"]
 
-# --- 后端能力矩阵：按副作用分层（见 docs/reference/testing.md）---
+# --- 后端能力矩阵：按副作用分层（见 docs/reference/tooling/testing.md）---
 # 纯语义三端差分：ocaml 是语义 oracle，wasm / native 必须逐字一致。
 [test.family.pure_cross]
 areas = ["compiler-core", "ir", "codegen-ocaml", "codegen-wasm", "codegen-native"]
@@ -214,7 +214,7 @@ kind = "check-ok"
 timeout = 15
 tags = ["dt", "perf"]
 
-# 声明式步进用例（run/expect 指令，见 docs/reference/testing.md）
+# 声明式步进用例（run/expect 指令，见 docs/reference/tooling/testing.md）
 [test.family.run]
 areas = ["compiler-frontend", "compiler-core", "ir", "codegen-ocaml"]
 dir = "test/corpus/run"
