@@ -16,6 +16,7 @@ import Base.Data.Nat
 import Base.Data.Result
 import Base.Data.String
 import Base.Data.Unit
+import Base.Container.MutRef as MutRef
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Core
@@ -346,14 +347,25 @@ exitCode opts results =
 -- `TestActionOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
 runBodyWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Eff [TestActionOp, TestEnv] Unit -> Eff r Bundle
 runBodyWith host env body =
-  do
-    pair <- runPure (handleTest host (handleAction body)) env emptyBundle
-    pure (firstOf pair)
+  let
+    go : MutRef.MutRef Bundle -> Eff (MutOp :: r) Bundle
+    go ref =
+      do
+        _ <- joinEffNilOuter (handleTest host env ref (handleAction body))
+        MutRef.read ref
+  in withMutRef emptyBundle go
 
--- | 内部：装 `TestEnv` handler，把行收成 `[]` 并产出 bundle。
-handleTest : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Eff [TestEnv] Unit -> Eff Nil (Env -> Bundle -> Eff r (Bundle, Unit))
-handleTest host body =
-  handleCoreAt (Named "default" TestEnv) "test" "default" bodyRet (testOpHWith host) body
+-- | 内部：装 `TestEnv` handler，把行收成 `[]`。bundle 经 `MutRef` 原地累加，答案的行是
+-- 调用方的宿主行（与其它宿主 handler 同形，用 `joinEffNilOuter` 展平）。
+handleTest : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> Eff [TestEnv] Unit -> Eff Nil (Eff (MutOp :: r) (Bundle, Unit))
+handleTest host env ref body =
+  handleCoreAt
+    (Named "default" TestEnv)
+    "test"
+    "default"
+    (bodyRet ref)
+    (testOpHWith host env ref)
+    body
 
 -- | 内部：装 `TestActionOp` handler（`ret` 恒等），行里剩 `TestEnv`。
 -- `TestActionOp` 必须在运行时位于 DLS 栈顶：`handleScoped` 取栈顶帧的 `ret`，只有它才是恒等。
@@ -365,26 +377,48 @@ handleAction comp =
 actionOpH : {b : Type} -> (i : Type) -> (o : TestActionOp i) -> (resIdx i o -> b) -> b
 actionOpH i (RunAction sub) k = k (MkScopedValue (handleScopedDirect sub))
 
--- | 内部：handler 的正常返回：保留环境与 bundle，返回单元。
-bodyRet : {r : Row} -> Unit -> Env -> Bundle -> Eff r (Bundle, Unit)
-bodyRet u _ b = pure (b, u)
+-- | 内部：handler 的正常返回：读出累加后的 bundle。
+bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit -> Eff (MutOp :: r) (Bundle, Unit)
+bodyRet ref u =
+  do
+    b <- MutRef.read ref
+    pure (b, u)
 
--- | 内部：`TestEnv` 的 op 解释；状态是 `(env, bundle)` 经续延传递，`HostCall` 走宿主解释器。
-testOpHWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Env -> Bundle -> Eff r (Bundle, Unit)) -> Env -> Bundle -> Eff r (Bundle, Unit)
-testOpHWith host i AskEnv k = \env, b => k env env b
-testOpHWith host i (Emit kind payload) k = \env, b => k MkUnit env (addEvent kind payload b)
-testOpHWith host i (Check e) k = \env, b => k MkUnit env (addExpectation e b)
-testOpHWith host i (HardFail f) _ = \_env, b => pure (addFailure f b, MkUnit)
-testOpHWith host i (Skip why) _ = \_env, b => pure ({ b | bundleSkip = Just why }, MkUnit)
-testOpHWith host i (ExitCase code) _ =
-  \_env, b =>
-    pure
-      (addExpectation (expectTrue "exit" False "case exited with code ${strFromInt code}") (addEvent "exit" (strFromInt code) b), MkUnit)
-testOpHWith host i (HostCall op) k =
-  \env, b =>
-    do
-      v <- host i op
-      k v env b
+-- | 内部：`TestEnv` 的 op 解释；bundle 原地累加（`MutRef`），`HostCall` 走宿主解释器。
+testOpHWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> (i : Type) -> (o : TestEnv i) -> (resIdx i TestEnv -> Eff (MutOp :: r) (Bundle, Unit)) -> Eff (MutOp :: r) (Bundle, Unit)
+testOpHWith host env ref i AskEnv k = k env
+testOpHWith host env ref i (Emit kind payload) k =
+  do
+    b <- MutRef.read ref
+    _ <- MutRef.write ref (addEvent kind payload b)
+    k MkUnit
+testOpHWith host env ref i (Check e) k =
+  do
+    b <- MutRef.read ref
+    _ <- MutRef.write ref (addExpectation e b)
+    k MkUnit
+testOpHWith host env ref i (HardFail f) _ =
+  do
+    b <- MutRef.read ref
+    _ <- MutRef.write ref (addFailure f b)
+    bodyRet ref MkUnit
+testOpHWith host env ref i (Skip why) _ =
+  do
+    b <- MutRef.read ref
+    _ <- MutRef.write ref ({ b | bundleSkip = Just why })
+    bodyRet ref MkUnit
+testOpHWith host env ref i (ExitCase code) _ =
+  do
+    b <- MutRef.read ref
+    _ <-
+      MutRef.write
+        ref
+        (addExpectation (expectTrue "exit" False "case exited with code ${strFromInt code}") (addEvent "exit" (strFromInt code) b))
+    bodyRet ref MkUnit
+testOpHWith host env ref i (HostCall op) k =
+  do
+    v <- weaken (host i op)
+    k v
 
 -- | 内部：项目的 case 列表（显式投影）。
 casesOf : CaseSet -> List Case
