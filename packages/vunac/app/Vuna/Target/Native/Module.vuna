@@ -4861,10 +4861,12 @@ buildWithDump fullChecks program printResult dump =
                   directEffectOn = Maybe.isJust directLowered
                   machineOn = not directOn && not directEffectOn && usesMachineLoop reachPre
                   seeds = if machineOn then append machineSeedRoots seeds0 else seeds0
+                  -- 纯程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
+                  -- 回到 `reachPre` 会把 twin 连同 bind 融合一起丢掉。
                   ordered =
                     case directLowered of
                       Just lowered => lowered
-                      Nothing => if machineOn then reachableDefs seeds defs else reachPre
+                      Nothing => if machineOn then reachableDefs seeds defs else if directOn then reachFused else reachPre
                   cpsIn =
                     if directOn then
                       annotateDefs (map Synthetic.effCaseToLetDef ordered)
