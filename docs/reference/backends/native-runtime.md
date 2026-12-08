@@ -111,14 +111,14 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_STACK_MB` | `512`（线程栈 `64`） | 自带栈容量（MiB）：启动时 mmap 的私有匿名区，与 `RLIMIT_STACK` 无关；`MAP_NORESERVE`，RSS 只随实际递归深度增长。`0` = 不切换、沿用进程栈；mmap 失败也回落进程栈。子线程栈同一口径，下限 1 MiB |
 | `VUNA_NATIVE_MEM_LIMIT` | 自动：`max(1 GiB, 2 × live + 256 MiB)`，每次回收后按 live 抬高 | **live 堆**上限：分配的预留超过它时先做一次整堆回收，GC 后仍超限才 `memory limit exceeded` + exit 2。显式设置时是硬上限，`0` = 不限 |
 | `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
-| `VUNA_NATIVE_GC_PAR` | `1` | 并行标记：full 回收的整堆标记按 worker 分片；`0` = 串行 |
+| `VUNA_NATIVE_GC_PAR` | `0` | 并行标记：`1` 时 full 回收的整堆标记按 worker 分片；缺省串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
 | `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=…` |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收；`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 抖动；`0` = 关。采样模式停用阈值触发。抓漏根 / 漏屏障的调试开关，不是运行模式 |
 | `VUNA_NATIVE_GC_NOFREE` | 关 | 清扫**不回收**任何块（只标记 / 晋升），区分「过早回收」与「漏标记」 |
 | `VUNA_NATIVE_GC_NOPROMOTE` | 关 | 年轻代回收不晋升，判定缺陷是否依赖「老代 + 卡片覆盖」 |
 | `VUNA_NATIVE_GC_CARDS_ALL` | 关 | 年轻代回收把每段所有卡片区间都当根扫（minor 变 O(mapped)），判定卡片覆盖是否漏区间 |
-| `VUNA_NATIVE_GC_WORKERS` | `1` | 清扫 / 标记的 worker 数（上限 64）。默认串行；`>1` 时 worker 常驻，主线程是 0 号分片，段数 < 2×worker 时自动走串行 |
+| `VUNA_NATIVE_GC_WORKERS` | `auto` | 清扫 / 标记的 worker 数（上限 64）。`auto` = `min(sched_getaffinity 核数, 4)`；`0` / `1` = 串行。worker 常驻，主线程是 0 号分片；段数 < max(2×worker, 32) 或 `GC_STRESS` 打开时自动走串行 |
 | `VUNA_NATIVE_NO_VDSO` | 关 | 跳过 vDSO 查找，`now_us` 走 `clock_gettime` syscall |
 | `VUNA_NATIVE_CPUS` | `auto` | `auto` = min(`sched_getaffinity` 计数, cgroup v2 `cpu.max` 的 `ceil(quota/period)`)，下限 1；`N` = 取前 N 个可用核；`0` = 不动亲和性；只缩小不放大 |
 | `VUNA_NATIVE_FIBER_SELFTEST` | 关 | 堆存在时在 TCB 初始化后跑栈切换自检（切换次数、堆增量、GC 扫挂起栈、槽复用、perform / resume、嵌套 handler 帧）；失败按阶段 exit 1/7/8。不参与用户程序语义 |

@@ -325,8 +325,11 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
    256 MiB）。清扫成本是 O(已映射段)，阈值不能小于 live。
 8. **段回收（保守版）**：零存活段 `madvise(MADV_DONTNEED)` 把页还给内核，仍留在段表 / 索引 /
    空闲链里；只降低 RSS，不减少清扫的线性项。
-9. **并行清扫与并行标记**：都按段分片，默认 `VUNA_NATIVE_GC_WORKERS=1`（串行）；并行清扫在
-   `>1` 时启用，并行标记由 `VUNA_NATIVE_GC_PAR` 控制。小堆（段数 < 2×worker）自动串行。
+9. **并行清扫与并行标记**：都按段分片。`VUNA_NATIVE_GC_WORKERS` 缺省按
+   `sched_getaffinity` 取 `min(核数, 4)`，段数 ≥ 32 才启动 worker；显式 `0` / `1` 串行。
+   并行标记默认关闭（`VUNA_NATIVE_GC_PAR=1` 显式打开）；`VUNA_NATIVE_GC_STRESS`
+   打开时强制串行
+   （每次分配都回收，唤醒 worker 不合算）。
 10. **非 GC region**：`Region` 的 `data` 是匿名 `mmap` 页，不属于任何堆段；句柄是 `alloc_leaf`
     的 3 字块（不扫描、不写屏障）。
 
