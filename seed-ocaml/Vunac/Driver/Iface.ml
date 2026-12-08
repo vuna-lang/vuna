@@ -362,28 +362,28 @@ let v_hashOfImportName = (fun (tbl : (string, string) B_dData_dTuple.t_Tuple2 Co
 # 651 "Vunac/Driver/Iface.vuna"
 let v_depHashesOf = (fun (tbl : (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) (m : Loader_dModules.t_Module) -> ((B_dData_dList.v_map (fun (n : string) -> { B_dData_dTuple.f_Tuple2_t2_u0 = n; B_dData_dTuple.f_Tuple2_t2_u1 = ((v_hashOfImportName tbl) n) })) (v_importNamesOfModule m)))
 
-# 662 "Vunac/Driver/Iface.vuna"
+# 664 "Vunac/Driver/Iface.vuna"
 let rec v_cleanStateOf = (fun (mc0 : t_ModuleState Core.t_List) (mc1 : string) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__59, dtb__60) -> (if ((v_msNameOf dtb__59) = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__59)) else ((v_cleanStateOf dtb__60) mc1))
   | Core.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 656 "Vunac/Driver/Iface.vuna"
-let v_unitOwnersOfModuleWith = (fun (ifaces : t_ModuleState Core.t_List) (m : Loader_dModules.t_Module) -> (match ((v_cleanStateOf ifaces) (Loader_dModules.v_moduleNameOf m)) with
+# 658 "Vunac/Driver/Iface.vuna"
+let v_unitOwnersOfModuleWith = (fun (prelude : t_ModuleState Core.t_List) (ifaces : t_ModuleState Core.t_List) (m : Loader_dModules.t_Module) -> (match ((v_cleanStateOf ((B_dData_dList.v_append prelude) ifaces)) (Loader_dModules.v_moduleNameOf m)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__61) -> ((Driver_dOwner.v_unitOwnersOfCached (Loader_dModules.v_moduleNameOf m)) (v_msCachedOf dtb__61))
   | B_dData_dMaybe.C_Maybe_Nothing -> ((Driver_dOwner.v_unitOwnersOfDecls (Loader_dModules.v_moduleNameOf m)) (Loader_dModules.v_moduleDeclsOf m))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 671 "Vunac/Driver/Iface.vuna"
+# 673 "Vunac/Driver/Iface.vuna"
 let v_mkStateBase = (fun (rigs : Core_dTerm.t_ArgRigs) (pkg : string) (parts : t_ProgParts) (prog : Elab_dTypes.t_DtProgram) (sources : (string, t_SourceInfo) B_dData_dTuple.t_Tuple2 Core.t_List) (clean : t_ModuleState Core.t_List) (norm : (string) -> string) (m : Loader_dModules.t_Module) -> (match ((v_cleanStateOf clean) (Loader_dModules.v_moduleNameOf m)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> dtb__62
   | B_dData_dMaybe.C_Maybe_Nothing -> (let name = (Loader_dModules.v_moduleNameOf m) in (let cp = (((((v_cpOfModule rigs) parts) prog) name) (Loader_dModules.v_moduleOpaqueOf m)) in (let records = (Elab_dRecords.v_recordsOfDecls (m).Loader_dModules.f_Module_moduleDeclsOf) in (let macros = (m).Loader_dModules.f_Module_moduleMacrosOf in (let h = (((((((((v_moduleHashes name) pkg) (m).Loader_dModules.f_Module_moduleImportsOf) (m).Loader_dModules.f_Module_moduleImplicitImportsOf) (m).Loader_dModules.f_Module_moduleFixitiesOf) macros) records) (m).Loader_dModules.f_Module_moduleExportsOf) cp) in { f_ModuleState_msName = name; f_ModuleState_msPackage = pkg; f_ModuleState_msSource = ((v_sourceOf sources) name); f_ModuleState_msIfaceHash = h; f_ModuleState_msDepHashes = Core.C_List_Nil; f_ModuleState_msImports = (m).Loader_dModules.f_Module_moduleImportsOf; f_ModuleState_msImplicitImports = (m).Loader_dModules.f_Module_moduleImplicitImportsOf; f_ModuleState_msExports = (m).Loader_dModules.f_Module_moduleExportsOf; f_ModuleState_msFixities = (m).Loader_dModules.f_Module_moduleFixitiesOf; f_ModuleState_msMacros = macros; f_ModuleState_msRecords = records; f_ModuleState_msPrepared = Core.C_List_Nil; f_ModuleState_msCached = cp; f_ModuleState_msDefLocs = ((v_defLocsOfDefs norm) (Driver_dCache.v_cachedDefs cp)); f_ModuleState_msDocs = Core.C_List_Nil })))))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 709 "Vunac/Driver/Iface.vuna"
+# 711 "Vunac/Driver/Iface.vuna"
 let v_finishState = (fun (tbl : (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) (clean : t_ModuleState Core.t_List) (m : Loader_dModules.t_Module) (mi : t_ModuleState) -> (match ((v_cleanStateOf clean) (v_msNameOf mi)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__63) -> dtb__63
   | B_dData_dMaybe.C_Maybe_Nothing -> { f_ModuleState_msName = (v_msNameOf mi); f_ModuleState_msPackage = (v_msPackageOf mi); f_ModuleState_msSource = (v_msSourceOf mi); f_ModuleState_msIfaceHash = (v_msIfaceHashOf mi); f_ModuleState_msDepHashes = ((v_depHashesOf tbl) m); f_ModuleState_msImports = (v_msImportsOf mi); f_ModuleState_msImplicitImports = (v_msImplicitImportsOf mi); f_ModuleState_msExports = (v_msExportsOf mi); f_ModuleState_msFixities = (v_msFixitiesOf mi); f_ModuleState_msMacros = (v_msMacrosOf mi); f_ModuleState_msRecords = (v_msRecordsOf mi); f_ModuleState_msPrepared = (v_msPreparedOf mi); f_ModuleState_msCached = (v_msCachedOf mi); f_ModuleState_msDefLocs = (v_msDefLocsOf mi); f_ModuleState_msDocs = (v_msDocsOf mi) }
@@ -400,10 +400,10 @@ let rec v_preparedStates = (fun (mc0 : (string, string) B_dData_dTuple.t_Tuple2 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 731 "Vunac/Driver/Iface.vuna"
+# 733 "Vunac/Driver/Iface.vuna"
 let v_statesGo = (fun (pkg : string) (parts : t_ProgParts) (prog : Elab_dTypes.t_DtProgram) (sources : (string, t_SourceInfo) B_dData_dTuple.t_Tuple2 Core.t_List) (knownDeps : (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) (clean : t_ModuleState Core.t_List) (norm : (string) -> string) (modules : Loader_dModules.t_Module Core.t_List) -> (let rigs = (Driver_dCache.v_argRigsOfProgram prog) in (let built = ((B_dData_dList.v_map (fun (m : Loader_dModules.t_Module) -> { B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = ((((((((v_mkStateBase rigs) pkg) parts) prog) sources) clean) norm) m) })) modules) in (let hashes = ((B_dData_dList.v_map (fun (p : (Loader_dModules.t_Module, t_ModuleState) B_dData_dTuple.t_Tuple2) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_msNameOf (B_dData_dTuple_dOps.v_secondOf (Obj.magic p))); B_dData_dTuple.f_Tuple2_t2_u1 = (v_msIfaceHashOf (B_dData_dTuple_dOps.v_secondOf (Obj.magic p))) })) built) in (let fullTbl = ((B_dData_dList.v_append knownDeps) hashes) in ((Base_dCheck.v_bind (((v_preparedStates fullTbl) clean) built)) (fun (ifaces : t_ModuleState Core.t_List) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ifaces; B_dData_dTuple.f_Tuple2_t2_u1 = fullTbl })))))))))
 
-# 745 "Vunac/Driver/Iface.vuna"
+# 747 "Vunac/Driver/Iface.vuna"
 let v_ownerOfAny = (fun (oi : t_OwnerIndex) (name : string) -> (match ((v_defOwnerOf oi) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__68) -> (B_dData_dMaybe.C_Maybe_Just (dtb__68))
   | B_dData_dMaybe.C_Maybe_Nothing -> (match ((v_dataOwnerOf oi) name) with
@@ -414,123 +414,123 @@ let v_ownerOfAny = (fun (oi : t_OwnerIndex) (name : string) -> (match ((v_defOwn
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 754 "Vunac/Driver/Iface.vuna"
+# 756 "Vunac/Driver/Iface.vuna"
 let v_coverageIssueOf = (fun (oi : t_OwnerIndex) (ourNames : (string, bool) B_dContainer_dHashMap.t_HashMap) (inherited : (string, bool) B_dContainer_dHashMap.t_HashMap) (merged : (string, bool) B_dContainer_dHashMap.t_HashMap) (prelude : (string, bool) B_dContainer_dHashMap.t_HashMap) (name : string) -> (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) name) prelude) then "" else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) name) inherited) then "" else (match ((v_ownerOfAny oi) name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__70) -> (if (if (dtb__70 = Driver_dOwner.v_entryOwner) then (Core.v_not ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) Driver_dOwner.v_entryOwner) ourNames)) else false) then "" else (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__70) ourNames) then (if ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) name) merged) then "" else (String.concat "" ["missing-from-iface "; name; " -> "; dtb__70])) else ""))
   | B_dData_dMaybe.C_Maybe_Nothing -> ("unowned " ^ name)
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 767 "Vunac/Driver/Iface.vuna"
+# 769 "Vunac/Driver/Iface.vuna"
 let rec v_coverageIssueGo = (fun (mc0 : t_OwnerIndex) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc3 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc4 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc5 : string Core.t_List) -> (match mc5 with
   | Core.C_List__x58__x58_ (dtb__71, dtb__72) -> (let issue = ((((((v_coverageIssueOf mc0) mc1) mc2) mc3) mc4) dtb__71) in (if (issue = "") then ((((((v_coverageIssueGo mc0) mc1) mc2) mc3) mc4) dtb__72) else issue))
   | Core.C_List_Nil -> ""
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 774 "Vunac/Driver/Iface.vuna"
+# 776 "Vunac/Driver/Iface.vuna"
 let v_isSealName = (fun (n : string) -> ((B_dData_dString.v_startsWith "vuna_seal_") n))
 
-# 777 "Vunac/Driver/Iface.vuna"
+# 779 "Vunac/Driver/Iface.vuna"
 let v_artifactNamesOf = (fun (prog : Elab_dTypes.t_DtProgram) -> ((B_dData_dList.v_filter (fun (n : string) -> (Core.v_not (v_isSealName n)))) ((B_dData_dList.v_append ((B_dData_dList.v_map Elab_dTypes.v_dtDataName) (Elab_dTypes.v_dtProgDatas prog))) ((B_dData_dList.v_append ((B_dData_dList.v_map Elab_dTypes.v_dtDefName) (Elab_dTypes.v_dtProgDefs prog))) ((B_dData_dList.v_append ((B_dData_dList.v_map Elab_dTypes.v_dtInstSym) (Elab_dTypes.v_dtProgInsts prog))) ((B_dData_dList.v_append ((B_dData_dList.v_map Elab_dTypes.v_dtClassName) (Elab_dTypes.v_dtProgClasses prog))) ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) (Elab_dTypes.v_dtProgGlobals prog))))))))
 
-# 784 "Vunac/Driver/Iface.vuna"
+# 786 "Vunac/Driver/Iface.vuna"
 let v_dataNamesOf = (fun (cp : Driver_dCache.t_CachedProgram) -> ((B_dData_dList.v_map Elab_dTypes.v_dtDataName) (Driver_dCache.v_cachedDatas cp)))
 
-# 787 "Vunac/Driver/Iface.vuna"
+# 789 "Vunac/Driver/Iface.vuna"
 let v_ctorNamesOf = (fun (cp : Driver_dCache.t_CachedProgram) -> ((B_dData_dList.v_concatMap (fun (d : Elab_dTypes.t_DtData) -> ((B_dData_dList.v_map Elab_dTypes.v_dtCtorName) (Elab_dTypes.v_dtDataCtors d)))) (Driver_dCache.v_cachedDatas cp)))
 
-# 790 "Vunac/Driver/Iface.vuna"
+# 792 "Vunac/Driver/Iface.vuna"
 let v_stateNamesOf = (fun (m : t_ModuleState) -> (let cp = (v_msCachedOf m) in ((B_dData_dList.v_append (v_dataNamesOf cp)) ((B_dData_dList.v_append (v_ctorNamesOf cp)) ((B_dData_dList.v_append ((B_dData_dList.v_map Elab_dTypes.v_dtDefName) (Driver_dCache.v_cachedDefs cp))) ((B_dData_dList.v_append ((B_dData_dList.v_map Elab_dTypes.v_dtInstSym) (Driver_dCache.v_cachedInsts cp))) ((B_dData_dList.v_append ((B_dData_dList.v_map Elab_dTypes.v_dtClassName) (Driver_dCache.v_cachedClasses cp))) ((B_dData_dList.v_map B_dData_dTuple_dOps.v_firstOf) (Driver_dCache.v_cachedGlobals cp)))))))))
 
-# 798 "Vunac/Driver/Iface.vuna"
+# 800 "Vunac/Driver/Iface.vuna"
 let v_stateArtifactNames = (fun (ifaces : t_ModuleState Core.t_List) -> ((B_dData_dList.v_concatMap v_stateNamesOf) ifaces))
 
-# 801 "Vunac/Driver/Iface.vuna"
+# 803 "Vunac/Driver/Iface.vuna"
 let v_firstCoverageIssue = (fun (oi : t_OwnerIndex) (ourNames : string Core.t_List) (inherited : string Core.t_List) (ifaces : t_ModuleState Core.t_List) (prog : Elab_dTypes.t_DtProgram) -> (let merged = (v_stateArtifactNames ifaces) in (let mergedTbl = (B_dContainer_dHashMap.v_ofNames merged) in (let ourTbl = (B_dContainer_dHashMap.v_ofNames ourNames) in (let inhTbl = (B_dContainer_dHashMap.v_ofNames inherited) in (let preludeTbl = (B_dContainer_dHashMap.v_ofNames v_stateBuiltinNames) in (let issue = ((((((v_coverageIssueGo oi) ourTbl) inhTbl) mergedTbl) preludeTbl) (v_artifactNamesOf prog)) in (if (issue = "") then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (issue))))))))))
 
-# 818 "Vunac/Driver/Iface.vuna"
+# 820 "Vunac/Driver/Iface.vuna"
 let v_coverageResult = (fun (oi : t_OwnerIndex) (ourNames : string Core.t_List) (inherited : string Core.t_List) (ifaces : t_ModuleState Core.t_List) (prog : Elab_dTypes.t_DtProgram) -> (match (((((v_firstCoverageIssue oi) ourNames) inherited) ifaces) prog) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__73) -> (Base_dDiagnostic.v_icInternal ("iface: " ^ dtb__73))
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.C_Check_OkC (ifaces))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 824 "Vunac/Driver/Iface.vuna"
-let v_stateOfPackage = (fun (pkg : string) (sources : (string, t_SourceInfo) B_dData_dTuple.t_Tuple2 Core.t_List) (knownDeps : (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) (inherited : string Core.t_List) (clean : t_ModuleState Core.t_List) (modules : Loader_dModules.t_Module Core.t_List) (entryDecls : Frontend_dAst.t_Decl Core.t_List) (prog : Elab_dTypes.t_DtProgram) (norm : (string) -> string) -> (let ourModules = (Loader_dModules.v_moduleTopoOrder ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((Loader_dModules.v_modulePackageOf m) = pkg))) modules)) in (let declModules = ((B_dData_dList.v_map (v_unitOwnersOfModuleWith clean)) modules) in (let meta = ((Driver_dOwner.v_splitMetaOf declModules) entryDecls) in (let oi = ((v_ownerIndexOf meta) (Elab_dTypes.v_dtProgDatas prog)) in (let parts = ((v_progPartsOf oi) prog) in (let ourNames = ((B_dData_dList.v_map Loader_dModules.v_moduleNameOf) ourModules) in ((Base_dCheck.v_bind ((((((((v_statesGo pkg) parts) prog) sources) knownDeps) clean) norm) ourModules)) (fun (res : (t_ModuleState Core.t_List, (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2) -> (((((v_coverageResult oi) ourNames) inherited) (B_dData_dTuple_dOps.v_firstOf res)) prog))))))))))
+# 826 "Vunac/Driver/Iface.vuna"
+let v_stateOfPackage = (fun (pkg : string) (sources : (string, t_SourceInfo) B_dData_dTuple.t_Tuple2 Core.t_List) (knownDeps : (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) (inherited : string Core.t_List) (clean : t_ModuleState Core.t_List) (prelude : t_ModuleState Core.t_List) (modules : Loader_dModules.t_Module Core.t_List) (entryDecls : Frontend_dAst.t_Decl Core.t_List) (prog : Elab_dTypes.t_DtProgram) (norm : (string) -> string) -> (let ourModules = (Loader_dModules.v_moduleTopoOrder ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((Loader_dModules.v_modulePackageOf m) = pkg))) modules)) in (let declModules = ((B_dData_dList.v_map ((v_unitOwnersOfModuleWith prelude) clean)) modules) in (let meta = ((Driver_dOwner.v_splitMetaOf declModules) entryDecls) in (let oi = ((v_ownerIndexOf meta) (Elab_dTypes.v_dtProgDatas prog)) in (let parts = ((v_progPartsOf oi) prog) in (let ourNames = ((B_dData_dList.v_map Loader_dModules.v_moduleNameOf) ourModules) in ((Base_dCheck.v_bind ((((((((v_statesGo pkg) parts) prog) sources) knownDeps) clean) norm) ourModules)) (fun (res : (t_ModuleState Core.t_List, (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) B_dData_dTuple.t_Tuple2) -> (((((v_coverageResult oi) ourNames) inherited) (B_dData_dTuple_dOps.v_firstOf res)) prog))))))))))
 
-# 846 "Vunac/Driver/Iface.vuna"
+# 848 "Vunac/Driver/Iface.vuna"
 let rec v_findNamedModule = (fun (mc0 : Loader_dModules.t_Module Core.t_List) (mc1 : string) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__74, dtb__75) -> (if ((Loader_dModules.v_moduleNameOf dtb__74) = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__74)) else ((v_findNamedModule dtb__75) mc1))
   | Core.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 853 "Vunac/Driver/Iface.vuna"
+# 855 "Vunac/Driver/Iface.vuna"
 let v_sameOwner = (fun (mc0 : string) (mc1 : string B_dData_dMaybe.t_Maybe) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | B_dData_dMaybe.C_Maybe_Just (dtb__76) -> (dtb__76 = mc0)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 857 "Vunac/Driver/Iface.vuna"
+# 859 "Vunac/Driver/Iface.vuna"
 let v_ownedByModule = (fun (oi : t_OwnerIndex) (name : string) (artifact : string) -> ((v_sameOwner name) ((v_globalOwnerOf oi) artifact)))
 
-# 866 "Vunac/Driver/Iface.vuna"
+# 868 "Vunac/Driver/Iface.vuna"
 let rec v_allOwnedPresent = (fun (mc0 : t_OwnerIndex) (mc1 : string Core.t_List) (mc2 : string) (mc3 : string Core.t_List) (mc4 : string Core.t_List) -> (match mc3 with
   | Core.C_List__x58__x58_ (dtb__77, dtb__78) -> (let skip = (if ((B_dData_dList.v_memName dtb__77) mc1) then true else (Core.v_not (((v_ownedByModule mc0) mc2) dtb__77))) in (if skip then (((((v_allOwnedPresent mc0) mc1) mc2) dtb__78) mc4) else (if ((B_dData_dList.v_memName dtb__77) mc4) then (((((v_allOwnedPresent mc0) mc1) mc2) dtb__78) mc4) else false)))
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 860 "Vunac/Driver/Iface.vuna"
+# 862 "Vunac/Driver/Iface.vuna"
 let v_moduleCoverageOk = (fun (oi : t_OwnerIndex) (inherited : string Core.t_List) (name : string) (prog : Elab_dTypes.t_DtProgram) (mi : t_ModuleState) -> (let present = (v_stateNamesOf mi) in (((((v_allOwnedPresent oi) inherited) name) (v_artifactNamesOf prog)) present)))
 
-# 876 "Vunac/Driver/Iface.vuna"
-let v_stateOfModule = (fun (pkg : string) (si : t_SourceInfo) (knownDeps : (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) (inherited : string Core.t_List) (clean : t_ModuleState Core.t_List) (modules : Loader_dModules.t_Module Core.t_List) (prog : Elab_dTypes.t_DtProgram) (norm : (string) -> string) (name : string) -> (let ourModules = (Loader_dModules.v_moduleTopoOrder ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((Loader_dModules.v_modulePackageOf m) = pkg))) modules)) in (let declModules = ((B_dData_dList.v_map (v_unitOwnersOfModuleWith clean)) modules) in (let meta = ((Driver_dOwner.v_splitMetaOf declModules) Core.C_List_Nil) in (let oi = ((v_ownerIndexOf meta) (Elab_dTypes.v_dtProgDatas prog)) in (let parts = ((v_progPartsOf oi) prog) in (let _uourNames = ((B_dData_dList.v_map Loader_dModules.v_moduleNameOf) ourModules) in (match ((v_findNamedModule ourModules) name) with
+# 878 "Vunac/Driver/Iface.vuna"
+let v_stateOfModule = (fun (pkg : string) (si : t_SourceInfo) (knownDeps : (string, string) B_dData_dTuple.t_Tuple2 Core.t_List) (inherited : string Core.t_List) (clean : t_ModuleState Core.t_List) (prelude : t_ModuleState Core.t_List) (modules : Loader_dModules.t_Module Core.t_List) (prog : Elab_dTypes.t_DtProgram) (norm : (string) -> string) (name : string) -> (let ourModules = (Loader_dModules.v_moduleTopoOrder ((B_dData_dList.v_filter (fun (m : Loader_dModules.t_Module) -> ((Loader_dModules.v_modulePackageOf m) = pkg))) modules)) in (let declModules = ((B_dData_dList.v_map ((v_unitOwnersOfModuleWith prelude) clean)) modules) in (let meta = ((Driver_dOwner.v_splitMetaOf declModules) Core.C_List_Nil) in (let oi = ((v_ownerIndexOf meta) (Elab_dTypes.v_dtProgDatas prog)) in (let parts = ((v_progPartsOf oi) prog) in (let _uourNames = ((B_dData_dList.v_map Loader_dModules.v_moduleNameOf) ourModules) in (match ((v_findNamedModule ourModules) name) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (Base_dDiagnostic.v_icInternal (String.concat "" ["iface: module "; name; " is not part of the checked package"]))
   | B_dData_dMaybe.C_Maybe_Just (dtb__79) -> (let mi0 = ((((((((v_mkStateBase (Driver_dCache.v_argRigsOfProgram prog)) pkg) parts) prog) (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = name; B_dData_dTuple.f_Tuple2_t2_u1 = si }, Core.C_List_Nil))) Core.C_List_Nil) norm) dtb__79) in (let tbl = ((B_dData_dList.v_append knownDeps) ((B_dData_dList.v_map (fun (x : t_ModuleState) -> { B_dData_dTuple.f_Tuple2_t2_u0 = (v_msNameOf x); B_dData_dTuple.f_Tuple2_t2_u1 = (v_msIfaceHashOf x) })) ((B_dData_dList.v_append clean) (Core.C_List__x58__x58_ (mi0, Core.C_List_Nil))))) in (let mi = ((((v_finishState tbl) Core.C_List_Nil) dtb__79) mi0) in ((Base_dCheck.v_bind (v_preparedForModule dtb__79)) (fun (prep : Frontend_dAst.t_Decl Core.t_List) -> (let miP = ((v_setPrepared prep) mi) in (if (((((v_moduleCoverageOk oi) inherited) name) prog) miP) then (Base_dDiagnostic.C_Check_OkC (miP)) else (Base_dDiagnostic.v_icInternal (String.concat "" ["iface: module "; name; " has uncovered artifacts"])))))))))
   | _ -> failwith "DT: impossible branch"
 ))))))))
 
-# 900 "Vunac/Driver/Iface.vuna"
+# 902 "Vunac/Driver/Iface.vuna"
 let[@tail_mod_cons] rec v_moduleNamesOf = (fun (mc0 : t_ModuleState Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__80, dtb__81) -> (Core.C_List__x58__x58_ ((v_msNameOf dtb__80), (v_moduleNamesOf dtb__81)))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 905 "Vunac/Driver/Iface.vuna"
+# 907 "Vunac/Driver/Iface.vuna"
 let v_encSourceInfo = (fun (s : t_SourceInfo) (acc : string Core.t_List) -> ((Base_dEncoding.v_encStr (s).f_SourceInfo_siPath) ((Base_dEncoding.v_encStr (s).f_SourceInfo_siHash) ((Base_dEncoding.v_encInt (s).f_SourceInfo_siMtime) ((Base_dEncoding.v_encInt (s).f_SourceInfo_siSize) acc)))))
 
-# 908 "Vunac/Driver/Iface.vuna"
+# 910 "Vunac/Driver/Iface.vuna"
 let v_decSourceInfo = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun (path : string) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) b1)) (fun (hash : string) (b2 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt (fuel - 1)) b2)) (fun (mtime : int) (b3 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decInt (fuel - 1)) b3)) (fun (size : int) (b4 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { f_SourceInfo_siPath = path; f_SourceInfo_siHash = hash; f_SourceInfo_siMtime = mtime; f_SourceInfo_siSize = size }; B_dData_dTuple.f_Tuple2_t2_u1 = b4 })))))))))))
 
-# 914 "Vunac/Driver/Iface.vuna"
+# 916 "Vunac/Driver/Iface.vuna"
 let v_encDepPair = (fun (mc0 : (string, string) B_dData_dTuple.t_Tuple2) (mc1 : string Core.t_List) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__82; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__83 } -> ((Base_dEncoding.v_encStr dtb__82) ((Base_dEncoding.v_encStr dtb__83) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 917 "Vunac/Driver/Iface.vuna"
+# 919 "Vunac/Driver/Iface.vuna"
 let v_decDepPair = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun (n : string) (b1 : Base_dEncoding.t_Cur) -> ((Base_dEncoding.v_thenPair ((Base_dEncoding.v_decStr (fuel - 1)) b1)) (fun (h : string) (b2 : Base_dEncoding.t_Cur) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = { B_dData_dTuple.f_Tuple2_t2_u0 = n; B_dData_dTuple.f_Tuple2_t2_u1 = h }; B_dData_dTuple.f_Tuple2_t2_u1 = b2 })))))))
 
-# 924 "Vunac/Driver/Iface.vuna"
+# 926 "Vunac/Driver/Iface.vuna"
 let v_encModuleStatePayload = (fun (m : t_ModuleState) (acc : string Core.t_List) -> ((Base_dEncoding.v_encStr (m).f_ModuleState_msName) ((Base_dEncoding.v_encStr (m).f_ModuleState_msPackage) ((v_encSourceInfo (m).f_ModuleState_msSource) ((Base_dEncoding.v_encStr (m).f_ModuleState_msIfaceHash) (((Base_dEncoding.v_encList v_encDepPair) (m).f_ModuleState_msDepHashes) (((Base_dEncoding.v_encList Frontend_dCanonical_dAst.v_encImport) (m).f_ModuleState_msImports) (((Base_dEncoding.v_encList Frontend_dCanonical_dAst.v_encImport) (m).f_ModuleState_msImplicitImports) (((Base_dEncoding.v_encList Elab_dCanonical.v_encExportEntry) (m).f_ModuleState_msExports) (((Base_dEncoding.v_encList Frontend_dCanonical_dAst.v_encFixity) (m).f_ModuleState_msFixities) (((Base_dEncoding.v_encList Frontend_dCanonical_dAst.v_encMacroDecl) (m).f_ModuleState_msMacros) (((Base_dEncoding.v_encList Elab_dCanonical.v_encRecordMeta) (m).f_ModuleState_msRecords) (((Base_dEncoding.v_encList Frontend_dCanonical_dAst.v_encDecl) (m).f_ModuleState_msPrepared) ((Driver_dCache.v_encCachedProgram (m).f_ModuleState_msCached) (((Base_dEncoding.v_encList Driver_dCache.v_encDefLoc) (m).f_ModuleState_msDefLocs) (((Base_dEncoding.v_encList v_encDepPair) (m).f_ModuleState_msDocs) acc))))))))))))))))
 
-# 931 "Vunac/Driver/Iface.vuna"
+# 933 "Vunac/Driver/Iface.vuna"
 let v_encModuleStateAt = v_encModuleStatePayload
 
-# 934 "Vunac/Driver/Iface.vuna"
+# 936 "Vunac/Driver/Iface.vuna"
 let v_encModuleState = (fun (m : t_ModuleState) -> ((Base_dEncoding.v_encTop v_encModuleStatePayload) m))
 
-# 940 "Vunac/Driver/Iface.vuna"
+# 942 "Vunac/Driver/Iface.vuna"
 let v_decModuleStatePayload = (fun (fuel : int) (c : Base_dEncoding.t_Cur) -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) ((Base_dEncoding.v_decStr (fuel - 1)) c)) (fun p1 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) ((Base_dEncoding.v_decStr (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p1))) (fun p2 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) ((v_decSourceInfo (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p2))) (fun p3 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) ((Base_dEncoding.v_decStr (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p3))) (fun p4 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList v_decDepPair) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p4))) (fun p5 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Frontend_dCanonical_dAst.v_decImport) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p5))) (fun p6 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Frontend_dCanonical_dAst.v_decImport) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p6))) (fun p7 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Elab_dCanonical.v_decExportEntry) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p7))) (fun p8 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Frontend_dCanonical_dAst.v_decFixity) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p8))) (fun p9 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Frontend_dCanonical_dAst.v_decMacroDecl) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p9))) (fun p9b -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Elab_dCanonical.v_decRecordMeta) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p9b))) (fun p10 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Frontend_dCanonical_dAst.v_decDecl) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p10))) (fun p11 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) ((Driver_dCache.v_decCachedProgram (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p11))) (fun p12 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList Driver_dCache.v_decDefLoc) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p12))) (fun p13 -> (((Core.v__x62__x62__x61_ B_dData_dMaybe.v_Monad_u5e9a06959043f60e_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) (((Base_dEncoding.v_decList v_decDepPair) (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p13))) (fun p14 -> ((Core.v_pure B_dData_dMaybe.v_Applicative_ue2e0552ca939fe75_uBase_x36_46_x36_Data_x36_46_x36_Maybe_x36_46_x36_Maybe) { B_dData_dTuple.f_Tuple2_t2_u0 = { f_ModuleState_msName = (B_dData_dTuple_dOps.v_firstOf p1); f_ModuleState_msPackage = (B_dData_dTuple_dOps.v_firstOf p2); f_ModuleState_msSource = (B_dData_dTuple_dOps.v_firstOf p3); f_ModuleState_msIfaceHash = (B_dData_dTuple_dOps.v_firstOf p4); f_ModuleState_msDepHashes = (B_dData_dTuple_dOps.v_firstOf p5); f_ModuleState_msImports = (B_dData_dTuple_dOps.v_firstOf p6); f_ModuleState_msImplicitImports = (B_dData_dTuple_dOps.v_firstOf p7); f_ModuleState_msExports = (B_dData_dTuple_dOps.v_firstOf p8); f_ModuleState_msFixities = (B_dData_dTuple_dOps.v_firstOf p9); f_ModuleState_msMacros = (B_dData_dTuple_dOps.v_firstOf p9b); f_ModuleState_msRecords = (B_dData_dTuple_dOps.v_firstOf p10); f_ModuleState_msPrepared = (B_dData_dTuple_dOps.v_firstOf p11); f_ModuleState_msCached = (B_dData_dTuple_dOps.v_firstOf p12); f_ModuleState_msDefLocs = (B_dData_dTuple_dOps.v_firstOf p13); f_ModuleState_msDocs = (B_dData_dTuple_dOps.v_firstOf p14) }; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf p14) }))))))))))))))))))))))))))))))))
 
-# 937 "Vunac/Driver/Iface.vuna"
+# 939 "Vunac/Driver/Iface.vuna"
 let v_decModuleStateAt = v_decModuleStatePayload
 
-# 961 "Vunac/Driver/Iface.vuna"
+# 963 "Vunac/Driver/Iface.vuna"
 let v_decModuleStateComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decModuleStatePayload (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__84) -> (match dtb__84 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__85; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__86 } -> (if (Base_dEncoding.v_curAtEnd dtb__86) then (B_dData_dMaybe.C_Maybe_Just (dtb__85)) else B_dData_dMaybe.C_Maybe_Nothing)
