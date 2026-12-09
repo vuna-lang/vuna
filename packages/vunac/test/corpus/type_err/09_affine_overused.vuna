@@ -1,0 +1,3 @@
+-- 仿射 quantity 只允许至多一次消费；用两次报 TC_AffineOverused。
+bad : (? x : Int) -> Int
+bad x = x + x

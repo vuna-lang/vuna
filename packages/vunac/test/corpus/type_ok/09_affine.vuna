@@ -1,0 +1,12 @@
+-- 仿射 quantity `(? x : A)`：零次、一次、以及只在一条分支上消费都合法。
+once : (? x : Int) -> Int
+once x = x
+
+never : (? x : Int) -> Int
+never x = 0
+
+branch : Bool -> (? x : Int) -> Int
+branch b x = if b then x else 0
+
+main : Int
+main = once 1 + never 2 + branch True 3

@@ -1,0 +1,5 @@
+-- 仿射 binder 不能绑定线性类型的值（可以不消费 ⇒ 令牌泄漏），报 TC_LinearTypeNeedsOne。
+import Base.Container.Region as Region
+
+bad : (? r : Region.Region Int) -> Int
+bad r = 0
