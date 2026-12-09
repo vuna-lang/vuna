@@ -1,8 +1,8 @@
 .intel_syntax noprefix
 .section .rodata
 .Llit_0:
-  .quad 4711
-  .ascii "type dt_gc_stat = {\012  dt_gs_minor_words : float;\012  dt_gs_promoted_words : float;\012  dt_gs_major_words : float;\012  dt_gs_minor_collections : int;\012  dt_gs_major_collections : int;\012  dt_gs_heap_words : int;\012  dt_gs_heap_chunks : int;\012  dt_gs_live_words : int;\012  dt_gs_live_blocks : int;\012  dt_gs_free_words : int;\012  dt_gs_free_blocks : int;\012  dt_gs_largest_free : int;\012  dt_gs_fragments : int;\012  dt_gs_compactions : int;\012  dt_gs_top_heap_words : int;\012  dt_gs_stack_size : int;\012}\012external dt_gc_quick_stat : unit -> dt_gc_stat = \"caml_gc_quick_stat\"\012(* GC \345\217\202\346\225\260\350\265\260 `caml_gc_get` / `caml_gc_set`\357\274\210\344\270\216 stdlib `Gc.get/set` \345\220\214\344\270\200\347\273\204 C \345\216\237\350\257\255\357\274\211\357\274\214\012   \344\270\215\345\274\225\347\224\250 `Gc` \346\250\241\345\235\227\342\200\224\342\200\224`Gc` \344\274\232\346\212\212 Printexc / Printf / Buffer \346\225\264\344\270\262\346\213\226\350\277\233\346\257\217\344\270\252\344\272\247\347\211\251\343\200\202\012   \345\255\227\346\256\265\351\241\272\345\272\217\344\270\216 `Gc.control` \344\270\200\350\207\264\357\274\210\347\211\210\346\234\254\345\215\207\347\272\247\346\227\266\350\277\231\351\207\214\350\246\201\350\267\237\347\235\200 mli \350\265\260\357\274\211\343\200\202 *)\012type dt_gc_control = {\012  dt_gc_minor_heap_size : int;\012  dt_gc_major_heap_increment : int;\012  dt_gc_space_overhead : int;\012  dt_gc_verbose : int;\012  dt_gc_max_overhead : int;\012  dt_gc_stack_limit : int;\012  dt_gc_allocation_policy : int;\012  dt_gc_window_size : int;\012  dt_gc_custom_major_ratio : int;\012  dt_gc_custom_minor_ratio : int;\012  dt_gc_custom_minor_max_size : int;\012}\012external dt_gc_get : unit -> dt_gc_control = \"caml_gc_get\"\012external dt_gc_set : dt_gc_control -> unit = \"caml_gc_set\"\012(* 8 MB minor heap\357\274\2101048576 words\357\274\211+ space_overhead 200\343\200\202\012   minor heap \346\230\257\343\200\214\345\210\206\351\205\215\345\257\206\351\233\206\345\236\213\347\237\255\347\250\213\345\272\217 vs \346\267\261\346\240\210\347\250\213\345\272\217\343\200\215\344\271\213\351\227\264\347\232\204\345\215\225\344\270\200\346\227\213\351\222\256\357\274\232\012   - 2 MB\357\274\210OCaml \351\273\230\350\256\244\357\274\211\345\257\271\347\237\255\345\221\275\345\210\206\351\205\215\346\234\200\347\234\201\357\274\210micro_concat 14ms vs 18ms\357\274\211\357\274\214\344\275\206\346\257\217\346\254\241 minor GC\012     \350\246\201\346\211\253\346\240\210\357\274\214400k \345\261\202 handler \347\232\204\346\267\261\345\272\246\345\244\271\345\205\267\345\233\240\346\255\244\344\273\216 2.2x \346\266\250\345\210\260 3.4x \345\242\236\351\225\277\357\274\210checks.vuna-effect-machine-growth\357\274\211\357\274\233\012   - 16 MB \345\257\271\346\267\261\346\240\210\346\234\200\345\217\213\345\245\275\357\274\210\345\220\214\345\244\271\345\205\267 2.2x\357\274\211\357\274\214\344\275\206\345\210\206\351\205\215\345\257\206\351\233\206\347\250\213\345\272\217\346\205\242 40%\357\274\233\012   - 8 MB \350\220\275\345\234\250\344\270\244\350\200\205\344\271\213\351\227\264\357\274\232\346\267\261\345\272\246\345\244\271\345\205\267 2.6x\357\274\210\351\227\250\347\246\201 3.0x\357\274\211\357\274\214micro_concat \347\272\246 +3ms\343\200\202\012   \350\257\273\346\225\260\350\247\201 docs/reference/performance-hotspots.md \347\232\204 GC \346\256\265\343\200\202 *)\012let () =\012  let c = dt_gc_get () in\012  dt_gc_set { c with dt_gc_minor_heap_size = 1048576; dt_gc_space_overhead = 200 }\012let () =\012  if (try Sys.getenv \"VN_PERF_STATS\" with Not_found -> \"\") <> \"\" then\012    at_exit (fun () ->\012      let s = dt_gc_quick_stat () in\012      let w = float_of_int Sys.word_size /. 8. in\012      let allocated = (s.dt_gs_minor_words +. s.dt_gs_major_words -. s.dt_gs_promoted_words) *. w in\012      prerr_string\012        (\"VN_PERF minor_words=\" ^ string_of_int (int_of_float s.dt_gs_minor_words)\012         ^ \" major_words=\" ^ string_of_int (int_of_float s.dt_gs_major_words)\012         ^ \" minor_collections=\" ^ string_of_int s.dt_gs_minor_collections\012         ^ \" major_collections=\" ^ string_of_int s.dt_gs_major_collections\012         ^ \" top_heap_words=\" ^ string_of_int s.dt_gs_top_heap_words\012         ^ \" allocated_words=\" ^ string_of_int (int_of_float allocated) ^ \"\\n\"))\012let bi_add a b = a + b\012let bi_sub a b = a - b\012let bi_mul a b = a * b\012let bi_div a b = if b = 0 then failwith \"division by zero\" else a / b\012let bi_eq_int (a : int) (b : int) = a = b\012let bi_neq_int (a : int) (b : int) = a <> b\012let bi_eq_str (a : string) (b : string) = a = b\012let bi_neq_str (a : string) (b : string) = a <> b\012let bi_strFromInt (n : int) = string_of_int n\012let bi_lt_int (a : int) (b : int) = a < b\012let bi_le_int (a : int) (b : int) = a <= b\012let bi_gt_int (a : int) (b : int) = a > b\012let bi_ge_int (a : int) (b : int) = a >= b\012let bi_lt_str (a : string) (b : string) = a < b\012let bi_le_str (a : string) (b : string) = a <= b\012let bi_gt_str (a : string) (b : string) = a > b\012let bi_ge_str (a : string) (b : string) = a >= b\012let bi_lt_bool (a : bool) (b : bool) = compare a b < 0\012let bi_le_bool (a : bool) (b : bool) = compare a b <= 0\012let bi_gt_bool (a : bool) (b : bool) = compare a b > 0\012let bi_ge_bool (a : bool) (b : bool) = compare a b >= 0\012let bi_concat a b = a ^ b\012let bi_and a b = a && b\012let bi_or a b = a || b\012let bi_bitAnd (a : int) (b : int) = a land b\012let bi_bitOr (a : int) (b : int) = a lor b\012let bi_bitXor (a : int) (b : int) = a lxor b\012let bi_bitNot (a : int) = lnot a\012let bi_bitShl (a : int) (n : int) = if n < 0 || n >= 63 then 0 else a lsl n\012let bi_bitShr (a : int) (n : int) = if n < 0 || n >= 63 then 0 else a lsr n\012let bi_natSucc (n : int) = if n >= max_int then max_int else n + 1\012let bi_natAdd (a : int) (b : int) = if a > max_int - b then max_int else a + b\012let bi_natSub (a : int) (b : int) = if a <= b then 0 else a - b\012let bi_natMul (a : int) (b : int) =\012  if a <= 0 || b <= 0 then 0 else if a > max_int / b then max_int else a * b\012let bi_natDiv (a : int) (b : int) = if b = 0 then failwith \"division by zero\" else a / b\012let bi_natToInt (n : int) = n\012let bi_natFromInt (n : int) = if n <= 0 then 0 else n\012let dt_show_bool b = if b then \"True\" else \"False\"\012"
+  .quad 7267
+  .ascii "type dt_gc_stat = {\012  dt_gs_minor_words : float;\012  dt_gs_promoted_words : float;\012  dt_gs_major_words : float;\012  dt_gs_minor_collections : int;\012  dt_gs_major_collections : int;\012  dt_gs_heap_words : int;\012  dt_gs_heap_chunks : int;\012  dt_gs_live_words : int;\012  dt_gs_live_blocks : int;\012  dt_gs_free_words : int;\012  dt_gs_free_blocks : int;\012  dt_gs_largest_free : int;\012  dt_gs_fragments : int;\012  dt_gs_compactions : int;\012  dt_gs_top_heap_words : int;\012  dt_gs_stack_size : int;\012}\012external dt_gc_quick_stat : unit -> dt_gc_stat = \"caml_gc_quick_stat\"\012(* GC \345\217\202\346\225\260\350\265\260 `caml_gc_get` / `caml_gc_set`\357\274\210\344\270\216 stdlib `Gc.get/set` \345\220\214\344\270\200\347\273\204 C \345\216\237\350\257\255\357\274\211\357\274\214\012   \344\270\215\345\274\225\347\224\250 `Gc` \346\250\241\345\235\227\342\200\224\342\200\224`Gc` \344\274\232\346\212\212 Printexc / Printf / Buffer \346\225\264\344\270\262\346\213\226\350\277\233\346\257\217\344\270\252\344\272\247\347\211\251\343\200\202\012   \345\255\227\346\256\265\351\241\272\345\272\217\344\270\216 `Gc.control` \344\270\200\350\207\264\357\274\210\347\211\210\346\234\254\345\215\207\347\272\247\346\227\266\350\277\231\351\207\214\350\246\201\350\267\237\347\235\200 mli \350\265\260\357\274\211\343\200\202 *)\012type dt_gc_control = {\012  dt_gc_minor_heap_size : int;\012  dt_gc_major_heap_increment : int;\012  dt_gc_space_overhead : int;\012  dt_gc_verbose : int;\012  dt_gc_max_overhead : int;\012  dt_gc_stack_limit : int;\012  dt_gc_allocation_policy : int;\012  dt_gc_window_size : int;\012  dt_gc_custom_major_ratio : int;\012  dt_gc_custom_minor_ratio : int;\012  dt_gc_custom_minor_max_size : int;\012}\012external dt_gc_get : unit -> dt_gc_control = \"caml_gc_get\"\012external dt_gc_set : dt_gc_control -> unit = \"caml_gc_set\"\012(* 8 MB minor heap\357\274\2101048576 words\357\274\211+ space_overhead 200\343\200\202\012   minor heap \346\230\257\343\200\214\345\210\206\351\205\215\345\257\206\351\233\206\345\236\213\347\237\255\347\250\213\345\272\217 vs \346\267\261\346\240\210\347\250\213\345\272\217\343\200\215\344\271\213\351\227\264\347\232\204\345\215\225\344\270\200\346\227\213\351\222\256\357\274\232\012   - 2 MB\357\274\210OCaml \351\273\230\350\256\244\357\274\211\345\257\271\347\237\255\345\221\275\345\210\206\351\205\215\346\234\200\347\234\201\357\274\210micro_concat 14ms vs 18ms\357\274\211\357\274\214\344\275\206\346\257\217\346\254\241 minor GC\012     \350\246\201\346\211\253\346\240\210\357\274\214400k \345\261\202 handler \347\232\204\346\267\261\345\272\246\345\244\271\345\205\267\345\233\240\346\255\244\344\273\216 2.2x \346\266\250\345\210\260 3.4x \345\242\236\351\225\277\357\274\210checks.vuna-effect-machine-growth\357\274\211\357\274\233\012   - 16 MB \345\257\271\346\267\261\346\240\210\346\234\200\345\217\213\345\245\275\357\274\210\345\220\214\345\244\271\345\205\267 2.2x\357\274\211\357\274\214\344\275\206\345\210\206\351\205\215\345\257\206\351\233\206\347\250\213\345\272\217\346\205\242 40%\357\274\233\012   - 8 MB \350\220\275\345\234\250\344\270\244\350\200\205\344\271\213\351\227\264\357\274\232\346\267\261\345\272\246\345\244\271\345\205\267 2.6x\357\274\210\351\227\250\347\246\201 3.0x\357\274\211\357\274\214micro_concat \347\272\246 +3ms\343\200\202\012   \350\257\273\346\225\260\350\247\201 docs/reference/performance-hotspots.md \347\232\204 GC \346\256\265\343\200\202 *)\012let () =\012  let c = dt_gc_get () in\012  dt_gc_set { c with dt_gc_minor_heap_size = 1048576; dt_gc_space_overhead = 200 }\012let dtp_perf_on = lazy ((try Sys.getenv \"VN_PERF_STATS\" with Not_found -> \"\") <> \"\")\012(* `Gc.allocated_bytes ()` \346\257\217\346\254\241\350\260\203\347\224\250\344\274\232\344\270\272\350\277\224\345\233\236\347\232\204 float \350\207\252\345\210\206\351\205\215\344\270\200\346\254\241\357\274\233\345\267\256\345\200\274\351\207\214\345\233\272\345\256\232\345\270\246\344\270\212\350\265\267\347\202\271\351\202\243\344\270\200\346\254\241\343\200\202\012   \345\220\257\345\212\250\346\227\266\346\240\207\345\256\232\344\270\200\346\254\241\357\274\214\347\250\263\346\200\201\345\267\256\345\200\274\345\207\217\346\216\211\345\256\203\357\274\214\351\233\266\345\210\206\351\205\215\346\211\215\350\257\273\346\210\220 0\343\200\202 *)\012let dtp_probe_overhead = lazy (\012  let a = Gc.allocated_bytes () in\012  int_of_float (Gc.allocated_bytes () -. a))\012let dtp_perf_alloc0 = ref 0.0\012let dtp_perf_minor0 = ref 0\012let dtp_perf_major0 = ref 0\012let dtp_perf_end_alloc = ref 0.0\012let dtp_perf_end_minor = ref 0\012let dtp_perf_end_major = ref 0\012let dtp_perf_ended = ref false\012let dtp_perf_start () =\012  if Lazy.force dtp_perf_on then begin\012    let s = dt_gc_quick_stat () in\012    dtp_perf_minor0 := s.dt_gs_minor_collections;\012    dtp_perf_major0 := s.dt_gs_major_collections;\012    prerr_string\012      (\"VN_PERF_START allocated_bytes=\" ^ string_of_int (int_of_float (Gc.allocated_bytes ()))\012       ^ \" minor_collections=\" ^ string_of_int s.dt_gs_minor_collections\012       ^ \" major_collections=\" ^ string_of_int s.dt_gs_major_collections ^ \"\\n\");\012    (* \345\237\272\347\272\277\345\217\226\345\234\250\350\265\267\345\247\213\350\241\214\346\211\223\345\215\260\344\271\213\345\220\216\357\274\232\350\257\273\346\225\260\350\207\252\350\272\253\347\232\204\345\210\206\351\205\215\344\270\215\350\203\275\347\256\227\350\277\233\347\250\263\346\200\201\345\267\256\345\200\274\343\200\202 *)\012    dtp_perf_alloc0 := Gc.allocated_bytes ();\012    dtp_perf_end_alloc := !dtp_perf_alloc0;\012    dtp_perf_end_minor := s.dt_gs_minor_collections;\012    dtp_perf_end_major := s.dt_gs_major_collections;\012    dtp_perf_ended := false\012  end\012let dtp_perf_end () =\012  if Lazy.force dtp_perf_on then begin\012    (* \345\205\210\350\257\273\347\264\257\350\256\241\345\210\206\351\205\215\357\274\214\345\206\215\345\217\226 `quick_stat`\357\274\232\345\220\216\350\200\205\347\232\204 record \345\210\206\351\205\215\344\270\215\350\203\275\347\256\227\350\277\233\347\250\263\346\200\201\343\200\202 *)\012    dtp_perf_end_alloc := Gc.allocated_bytes ();\012    let s = dt_gc_quick_stat () in\012    dtp_perf_end_minor := s.dt_gs_minor_collections;\012    dtp_perf_end_major := s.dt_gs_major_collections;\012    dtp_perf_ended := true\012  end\012let () =\012  if (try Sys.getenv \"VN_PERF_STATS\" with Not_found -> \"\") <> \"\" then\012    at_exit (fun () ->\012      let s = dt_gc_quick_stat () in\012      let w = float_of_int Sys.word_size /. 8. in\012      let allocated = (s.dt_gs_minor_words +. s.dt_gs_major_words -. s.dt_gs_promoted_words) *. w in\012      let ealloc = if !dtp_perf_ended then !dtp_perf_end_alloc else Gc.allocated_bytes () in\012      let eminor = if !dtp_perf_ended then !dtp_perf_end_minor else s.dt_gs_minor_collections in\012      let emajor = if !dtp_perf_ended then !dtp_perf_end_major else s.dt_gs_major_collections in\012      let steady = ealloc -. !dtp_perf_alloc0 -. float_of_int (Lazy.force dtp_probe_overhead) in\012      let steady = if steady < 0.0 then 0.0 else steady in\012      prerr_string\012        (\"VN_PERF minor_words=\" ^ string_of_int (int_of_float s.dt_gs_minor_words)\012         ^ \" major_words=\" ^ string_of_int (int_of_float s.dt_gs_major_words)\012         ^ \" minor_collections=\" ^ string_of_int s.dt_gs_minor_collections\012         ^ \" major_collections=\" ^ string_of_int s.dt_gs_major_collections\012         ^ \" top_heap_words=\" ^ string_of_int s.dt_gs_top_heap_words\012         ^ \" allocated_words=\" ^ string_of_int (int_of_float allocated)\012         ^ \" allocated_bytes=\" ^ string_of_int (int_of_float (Gc.allocated_bytes ()))\012         ^ \" steady_alloc_bytes=\" ^ string_of_int (int_of_float steady)\012         ^ \" steady_minor_collections=\" ^ string_of_int (eminor - !dtp_perf_minor0)\012         ^ \" steady_major_collections=\" ^ string_of_int (emajor - !dtp_perf_major0)\012         ^ \"\\n\"))\012let bi_add a b = a + b\012let bi_sub a b = a - b\012let bi_mul a b = a * b\012let bi_div a b = if b = 0 then failwith \"division by zero\" else a / b\012let bi_eq_int (a : int) (b : int) = a = b\012let bi_neq_int (a : int) (b : int) = a <> b\012let bi_eq_str (a : string) (b : string) = a = b\012let bi_neq_str (a : string) (b : string) = a <> b\012let bi_strFromInt (n : int) = string_of_int n\012let bi_lt_int (a : int) (b : int) = a < b\012let bi_le_int (a : int) (b : int) = a <= b\012let bi_gt_int (a : int) (b : int) = a > b\012let bi_ge_int (a : int) (b : int) = a >= b\012let bi_lt_str (a : string) (b : string) = a < b\012let bi_le_str (a : string) (b : string) = a <= b\012let bi_gt_str (a : string) (b : string) = a > b\012let bi_ge_str (a : string) (b : string) = a >= b\012let bi_lt_bool (a : bool) (b : bool) = compare a b < 0\012let bi_le_bool (a : bool) (b : bool) = compare a b <= 0\012let bi_gt_bool (a : bool) (b : bool) = compare a b > 0\012let bi_ge_bool (a : bool) (b : bool) = compare a b >= 0\012let bi_concat a b = a ^ b\012let bi_and a b = a && b\012let bi_or a b = a || b\012let bi_bitAnd (a : int) (b : int) = a land b\012let bi_bitOr (a : int) (b : int) = a lor b\012let bi_bitXor (a : int) (b : int) = a lxor b\012let bi_bitNot (a : int) = lnot a\012let bi_bitShl (a : int) (n : int) = if n < 0 || n >= 63 then 0 else a lsl n\012let bi_bitShr (a : int) (n : int) = if n < 0 || n >= 63 then 0 else a lsr n\012let bi_natSucc (n : int) = if n >= max_int then max_int else n + 1\012let bi_natAdd (a : int) (b : int) = if a > max_int - b then max_int else a + b\012let bi_natSub (a : int) (b : int) = if a <= b then 0 else a - b\012let bi_natMul (a : int) (b : int) =\012  if a <= 0 || b <= 0 then 0 else if a > max_int / b then max_int else a * b\012let bi_natDiv (a : int) (b : int) = if b = 0 then failwith \"division by zero\" else a / b\012let bi_natToInt (n : int) = n\012let bi_natFromInt (n : int) = if n <= 0 then 0 else n\012let dt_show_bool b = if b then \"True\" else \"False\"\012"
 .Llit_1:
   .quad 3337
   .ascii "type _ Effect.t += Perform : int * int * string * string * Obj.t -> Obj.t Effect.t\012\012(* \346\264\276\345\217\221 id\357\274\232\344\270\216\347\274\226\350\257\221\345\231\250 dispatchIdOf \345\217\212 native / wasm runtime \345\220\214\344\270\200\345\205\254\345\274\217\012   \357\274\210FNV-1a 32 \344\275\215\357\274\214\346\234\200\345\220\216\345\217\226\344\275\216 30 \344\275\215\357\274\211\357\274\214\344\270\211\347\253\257\345\257\271\345\220\214\344\270\200\350\267\257\347\224\261\344\270\262\345\277\205\351\241\273\345\276\227\345\210\260\345\220\214\344\270\200\344\270\252\346\225\260\343\200\202 *)\012let dtp_effectId (s : string) : int =\012  let h = ref 2166136261 in\012  for i = 0 to String.length s - 1 do\012    h := ((!h lxor Char.code (String.unsafe_get s i)) * 16777619) land 0xFFFFFFFF\012  done;\012  !h land 0x3FFFFFFF\012\012(* bracket \347\232\204 abort cleanup \347\231\273\350\256\260\350\241\250\357\274\210\346\257\217\347\272\244\347\250\213\344\270\200\344\273\275\357\274\214LIFO\357\274\211\343\200\202\012   `prim_effectHandleId` \345\234\250\345\256\211\350\243\205 handler \346\227\266\350\256\260\344\270\213\345\275\223\345\211\215\346\267\261\345\272\246 mark\357\274\233handler \346\255\243\345\270\270\350\277\224\345\233\236 /\012   \346\212\233\345\274\202\345\270\270 / \344\270\242\345\274\203\347\273\255\345\273\266\357\274\210abort\357\274\211\346\227\266\357\274\214\346\212\212 mark \344\271\213\344\270\212\344\273\215\346\234\252\345\274\271\345\207\272\347\232\204 cleanup \351\200\220\344\270\252\346\211\247\350\241\214\342\200\224\342\200\224\350\277\231\344\272\233\012   \346\255\243\346\230\257\350\242\253\344\270\242\345\274\203\347\232\204\347\273\255\345\273\266\351\207\214\346\211\223\345\274\200\347\232\204 bracket\343\200\202\347\272\244\347\250\213\347\224\250\345\275\223\345\211\215\347\272\244\347\250\213 id \345\214\272\345\210\206\357\274\210\350\260\203\345\272\246\345\231\250\345\234\250\350\277\220\350\241\214\346\237\220\344\270\252\012   \344\273\273\345\212\241\346\227\266\350\256\276\347\275\256\345\256\203\357\274\211\357\274\233\351\235\236\350\260\203\345\272\246\345\231\250\344\270\212\344\270\213\346\226\207\357\274\210-1\357\274\211\346\234\211\344\270\200\344\273\275\347\213\254\347\253\213\346\240\210\343\200\202\347\212\266\346\200\201\346\224\276\345\234\250 `Domain.DLS` \351\207\214\357\274\232\012   \346\257\217\344\270\252 domain\357\274\210\347\272\277\347\250\213\357\274\211\346\234\211\350\207\252\345\267\261\347\232\204 cleanup \346\240\210\357\274\214domain \344\271\213\351\227\264\344\272\222\344\270\215\345\271\262\346\211\260\343\200\202\012   \346\263\250\346\204\217\357\274\232cleanup \345\234\250 handler \351\200\200\345\207\272\347\202\271\346\211\247\350\241\214\357\274\214\345\217\252\350\203\275\350\256\277\351\227\256**\345\244\226\345\261\202** handler\357\274\210\345\275\223\345\211\215 handler\012   \347\232\204\346\225\210\345\272\224\345\234\250\350\257\245\347\202\271\344\270\215\345\217\257\347\224\250\357\274\211\357\274\233\346\211\247\350\241\214\346\234\237\345\274\202\345\270\270\350\242\253\345\220\236\346\216\211\357\274\214\351\201\277\345\205\215\346\261\241\346\237\223 abort \347\273\223\346\236\234\343\200\202\012   \350\241\250\347\244\272\346\230\257\343\200\214\346\225\260\347\273\204 + \346\267\261\345\272\246\343\200\215\357\274\232push / pop / mark \351\203\275\346\230\257 O(1)\357\274\214pop \346\227\266\346\270\205\346\247\275\351\207\212\346\224\276\351\227\255\345\214\205\343\200\202 *)\012type dtp_cleanup_stack = {\012  mutable dtp_cs_items : (int -> int) array;\012  mutable dtp_cs_len : int;\012}\012type dtp_cleanup_state = {\012  mutable dtp_cs_fiber : int;\012  mutable dtp_cs_stacks : (int * dtp_cleanup_stack) list;\012}\012let dtp_cleanup_stateK =\012  Domain.DLS.new_key (fun () -> { dtp_cs_fiber = -1; dtp_cs_stacks = [] })\012let dtp_cleanup_state () = Domain.DLS.get dtp_cleanup_stateK\012let dtp_cleanup_fiber_get () = (dtp_cleanup_state ()).dtp_cs_fiber\012let dtp_cleanup_fiber_set (fid : int) = (dtp_cleanup_state ()).dtp_cs_fiber <- fid\012(* \346\257\217 domain \347\232\204\346\264\273\347\272\244\347\250\213\346\225\260\345\276\210\345\260\217\357\274\210\351\200\232\345\270\270 1\342\200\2232 \346\235\241\357\274\211\357\274\214\345\205\263\350\201\224\350\241\250\346\257\224 Hashtbl \346\233\264\350\275\273\357\274\233Hashtbl \344\274\232\012   \346\212\212 Random / Printexc / Printf / Buffer \346\225\264\344\270\262\346\213\226\350\277\233\344\272\247\347\211\251\357\274\214\347\272\257\347\250\213\345\272\217\347\232\204\345\220\257\345\212\250\346\210\220\346\234\254\346\230\216\346\230\276\345\217\230\351\253\230\343\200\202 *)\012let rec dtp_cs_lookup fid = function\012  | [] -> None\012  | (k, r) :: rest -> if k = fid then Some r else dtp_cs_lookup fid rest\012let dtp_cleanup_stack_of (fid : int) =\012  let s = dtp_cleanup_state () in\012  match dtp_cs_lookup fid s.dtp_cs_stacks with\012  | Some r -> r\012  | None ->\012    let r = { dtp_cs_items = Array.make 8 (fun _ -> 0); dtp_cs_len = 0 } in\012    s.dtp_cs_stacks <- (fid, r) :: s.dtp_cs_stacks;\012    r\012let dtp_cleanup_current () = dtp_cleanup_stack_of (dtp_cleanup_fiber_get ())\012let dtp_cleanup_mark () = (dtp_cleanup_current ()).dtp_cs_len\012let dtp_cleanup_drain_to (s : dtp_cleanup_stack) (mark : int) =\012  while s.dtp_cs_len > mark do\012    let i = s.dtp_cs_len - 1 in\012    let f = s.dtp_cs_items.(i) in\012    s.dtp_cs_items.(i) <- (fun _ -> 0);\012    s.dtp_cs_len <- i;\012    (try ignore (f 0) with _ -> ())\012  done\012let dtp_cleanup_run_to (mark : int) = dtp_cleanup_drain_to (dtp_cleanup_current ()) mark\012let dtp_cleanup_run_all_for (fid : int) =\012  dtp_cleanup_drain_to (dtp_cleanup_stack_of fid) 0\012let dtp_cleanup_forget (fid : int) =\012  let s = dtp_cleanup_state () in\012  s.dtp_cs_stacks <- List.filter (fun (k, _) -> k <> fid) s.dtp_cs_stacks\012let dtp_cleanup_reset () =\012  let s = dtp_cleanup_state () in\012  s.dtp_cs_stacks <- [];\012  s.dtp_cs_fiber <- -1\012"
@@ -607,24 +607,42 @@
   .quad 4
   .ascii "and "
 .Llit_202:
-  .quad 44
-  .ascii "\012let () =\012  dt_record_backtrace true;\012  try "
+  .quad 40
+  .ascii "\012let () =\012  dt_record_backtrace true;\012  "
 .Llit_203:
-  .quad 63
-  .ascii "\012  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2\012"
+  .quad 21
+  .ascii "dtp_perf_start ();\012  "
 .Llit_204:
-  .quad 15
-  .ascii "print_endline ("
+  .quad 38
+  .ascii "dtp_perf_end ();\012  try print_endline ("
 .Llit_205:
   .quad 2
   .ascii " ("
 .Llit_206:
-  .quad 8
-  .ascii "ignore ("
+  .quad 64
+  .ascii "))\012  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2"
 .Llit_207:
   .quad 27
-  .ascii "action entry has no runMain"
+  .ascii "dtp_perf_end ();\012  ignore ("
 .Llit_208:
+  .quad 12
+  .ascii "let r = try "
+.Llit_209:
+  .quad 100
+  .ascii " with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2 in\012  dtp_perf_end ();\012  print_endline ("
+.Llit_210:
+  .quad 3
+  .ascii " r)"
+.Llit_211:
+  .quad 13
+  .ascii "let _r = try "
+.Llit_212:
+  .quad 81
+  .ascii " with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2 in\012  dtp_perf_end ()"
+.Llit_213:
+  .quad 27
+  .ascii "action entry has no runMain"
+.Llit_214:
   .quad 26
   .ascii "dtp_sched_main (fun () -> "
 .section .text
@@ -5247,7 +5265,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_sortLocRows_lam426:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9316
+  jmp vuna_Core_x46__x60__x61__x36_s9319
   mov rsp, rbp
   pop rbp
   ret
@@ -14692,69 +14710,128 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_foldHandlers:
 vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText:
   push rbp
   mov rbp, rsp
-  sub rsp, 64
+  sub rsp, 96
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
+  mov qword ptr [rbp-40], rcx
   .L853:
   mov rax, [rbp-32]
   test rax, rax
   je .L854
-  lea rax, [rip + .Llit_204]
-  mov qword ptr [rbp-40], rax
-  mov rsi, [rbp-16]
-  mov rdi, rax
-  call rt_str_concat
-  mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_205]
-  mov rsi, rax
-  mov rdi, [rbp-40]
-  call rt_str_concat
-  mov qword ptr [rbp-40], rax
-  mov rsi, [rbp-24]
-  mov rdi, rax
-  call rt_str_concat
-  mov qword ptr [rbp-40], rax
-  lea rax, [rip + .Llit_168]
-  mov rsi, rax
-  mov rdi, [rbp-40]
-  call rt_str_concat
-  mov qword ptr [rbp-40], rax
-  jmp .L855
-  .L854:
-  lea rax, [rip + .Llit_206]
+  lea rax, [rip + .Llit_208]
   mov qword ptr [rbp-48], rax
   mov rsi, [rbp-24]
   mov rdi, rax
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + .Llit_49]
+  lea rax, [rip + .Llit_209]
   mov rsi, rax
   mov rdi, [rbp-48]
   call rt_str_concat
   mov qword ptr [rbp-48], rax
-  .L855:
-  mov qword ptr [rbp-56], rax
-  lea rax, [rip + .Llit_202]
-  mov qword ptr [rbp-64], rax
-  mov rsi, [rbp-56]
+  mov rsi, [rbp-16]
   mov rdi, rax
   call rt_str_concat
-  mov qword ptr [rbp-64], rax
-  lea rax, [rip + .Llit_203]
+  mov qword ptr [rbp-48], rax
+  lea rax, [rip + .Llit_210]
   mov rsi, rax
-  mov rdi, [rbp-64]
+  mov rdi, [rbp-48]
   call rt_str_concat
+  mov qword ptr [rbp-48], rax
+  jmp .L855
+  .L854:
+  lea rax, [rip + .Llit_211]
+  mov qword ptr [rbp-56], rax
+  mov rsi, [rbp-24]
+  mov rdi, rax
+  call rt_str_concat
+  mov qword ptr [rbp-56], rax
+  lea rax, [rip + .Llit_212]
+  mov rsi, rax
+  mov rdi, [rbp-56]
+  call rt_str_concat
+  mov qword ptr [rbp-56], rax
+  .L855:
   mov qword ptr [rbp-64], rax
+  mov rax, [rbp-32]
+  test rax, rax
+  je .L856
+  lea rax, [rip + .Llit_204]
+  mov qword ptr [rbp-72], rax
+  mov rsi, [rbp-16]
+  mov rdi, rax
+  call rt_str_concat
+  mov qword ptr [rbp-72], rax
+  lea rax, [rip + .Llit_205]
+  mov rsi, rax
+  mov rdi, [rbp-72]
+  call rt_str_concat
+  mov qword ptr [rbp-72], rax
+  mov rsi, [rbp-24]
+  mov rdi, rax
+  call rt_str_concat
+  mov qword ptr [rbp-72], rax
+  lea rax, [rip + .Llit_206]
+  mov rsi, rax
+  mov rdi, [rbp-72]
+  call rt_str_concat
+  mov qword ptr [rbp-72], rax
+  jmp .L857
+  .L856:
+  lea rax, [rip + .Llit_207]
+  mov qword ptr [rbp-80], rax
+  mov rsi, [rbp-24]
+  mov rdi, rax
+  call rt_str_concat
+  mov qword ptr [rbp-80], rax
+  lea rax, [rip + .Llit_49]
+  mov rsi, rax
+  mov rdi, [rbp-80]
+  call rt_str_concat
+  mov qword ptr [rbp-80], rax
+  .L857:
+  mov qword ptr [rbp-88], rax
+  lea rax, [rip + .Llit_202]
+  mov qword ptr [rbp-96], rax
+  mov rax, [rbp-40]
+  test rax, rax
+  je .L858
+  lea rax, [rip + .Llit_203]
+  jmp .L859
+  .L858:
+  lea rax, [rip + .Llit_41]
+  .L859:
+  mov rsi, rax
+  mov rdi, [rbp-96]
+  call rt_str_concat
+  mov qword ptr [rbp-96], rax
+  mov rax, [rbp-40]
+  test rax, rax
+  je .L860
+  mov rax, [rbp-64]
+  jmp .L861
+  .L860:
+  mov rax, [rbp-88]
+  .L861:
+  mov rsi, rax
+  mov rdi, [rbp-96]
+  call rt_str_concat
+  mov qword ptr [rbp-96], rax
+  lea rax, [rip + .Llit_144]
+  mov rsi, rax
+  mov rdi, [rbp-96]
+  call rt_str_concat
+  mov qword ptr [rbp-96], rax
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857
-vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857:
+.globl vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam863
+vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam863:
   push rbp
   mov rbp, rsp
-  sub rsp, 368
+  sub rsp, 384
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-136], 0
   mov qword ptr [rbp-32], 0
@@ -14771,7 +14848,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857:
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irEntryIsActionOf
   test rax, rax
-  je .L858
+  je .L864
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irEntryRunMainOf
   mov qword ptr [rbp-64], rax
@@ -14779,16 +14856,16 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857:
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
   cmp qword ptr [rbp-72], 0
-  jne .L860
-  lea rax, [rip + .Llit_207]
+  jne .L866
+  lea rax, [rip + .Llit_213]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_icInternal
-  .L860:
+  .L866:
   cmp qword ptr [rbp-72], 1
-  jne .L862
+  jne .L868
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
@@ -14827,7 +14904,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857:
   mov qword ptr [rbp-176], rax
   mov rax, [rdx+8]
   mov qword ptr [rbp-184], rax
-  lea rax, [rip + .Llit_208]
+  lea rax, [rip + .Llit_214]
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-128]
   call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
@@ -14857,88 +14934,94 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857:
   mov qword ptr [rbp-216], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-224], rax
+  mov rax, 1
+  mov qword ptr [rbp-232], rax
   mov rdi, [rbp-208]
   mov rsi, [rbp-216]
-  mov rdx, rax
+  mov rdx, [rbp-224]
+  mov rcx, rax
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText
-  mov qword ptr [rbp-232], rax
-  mov rax, [rbp-184]
   mov qword ptr [rbp-240], rax
+  mov rax, [rbp-184]
+  mov qword ptr [rbp-248], rax
   mov rdx, rax
   mov rax, [rdx+16]
-  mov qword ptr [rbp-248], rax
+  mov qword ptr [rbp-256], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-256], rax
-  mov rax, [rbp-232]
-  mov rdx, [rbp-256]
+  mov qword ptr [rbp-264], rax
+  mov rax, [rbp-240]
+  mov rdx, [rbp-264]
   mov qword ptr [rdx], rax
-  mov rax, [rbp-248]
+  mov rax, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  mov qword ptr [rbp-264], rax
+  mov qword ptr [rbp-272], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-272], rax
+  mov qword ptr [rbp-280], rax
   mov rdx, rax
   mov qword ptr [rdx], 0
-  mov rax, [rbp-264]
+  mov rax, [rbp-272]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L863
-  .L862:
+  jmp .L869
+  .L868:
   call rt_trap_impossible
-  .L863:
-  .L861:
-  jmp .L859
-  .L858:
+  .L869:
+  .L867:
+  jmp .L865
+  .L864:
   mov rax, [rbp-56]
-  mov qword ptr [rbp-280], rax
+  mov qword ptr [rbp-288], rax
   mov rdi, [rbp-16]
   call vuna_Vuna_x46_Ir_x46_Model_x46_irEntryMainOf
-  mov qword ptr [rbp-288], rax
-  mov rdi, [rbp-280]
+  mov qword ptr [rbp-296], rax
+  mov rdi, [rbp-288]
   mov rsi, rax
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genValueRef
-  mov qword ptr [rbp-296], rax
+  mov qword ptr [rbp-304], rax
   mov rdi, [rbp-48]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm
-  mov qword ptr [rbp-304], rax
-  mov rdi, [rbp-296]
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
   mov qword ptr [rbp-312], rax
-  mov rax, [rbp-24]
-  mov qword ptr [rbp-320], rax
   mov rdi, [rbp-304]
-  mov rsi, [rbp-312]
-  mov rdx, rax
-  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
+  mov qword ptr [rbp-320], rax
+  mov rax, [rbp-24]
   mov qword ptr [rbp-328], rax
-  mov rdi, [rbp-296]
-  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
+  mov rax, 0
   mov qword ptr [rbp-336], rax
+  mov rdi, [rbp-312]
+  mov rsi, [rbp-320]
+  mov rdx, [rbp-328]
+  mov rcx, rax
+  call vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_hookText
+  mov qword ptr [rbp-344], rax
+  mov rdi, [rbp-304]
+  call vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
+  mov qword ptr [rbp-352], rax
   mov rdx, rax
   mov rax, [rdx+16]
-  mov qword ptr [rbp-344], rax
-  call rt_alloc32
-  mov qword ptr [rax+16], 0
-  mov qword ptr [rbp-352], rax
-  mov rax, [rbp-328]
-  mov rdx, [rbp-352]
-  mov qword ptr [rdx], rax
-  mov rax, [rbp-344]
-  mov qword ptr [rdx+8], rax
-  mov rax, rdx
   mov qword ptr [rbp-360], rax
   call rt_alloc32
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-368], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 0
+  mov rax, [rbp-344]
+  mov rdx, [rbp-368]
+  mov qword ptr [rdx], rax
   mov rax, [rbp-360]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  .L859:
+  mov qword ptr [rbp-376], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-384], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-376]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  .L865:
   mov rsp, rbp
   pop rbp
   ret
@@ -14951,7 +15034,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L856:
+  .L862:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-24]
@@ -14967,7 +15050,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam857]
+  lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Term_x46_genEntryHook_lam863]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1

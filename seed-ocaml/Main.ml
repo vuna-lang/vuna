@@ -1,5 +1,6 @@
 open Vuna_runtime
 let () = dt_record_backtrace true
+let () = dtp_perf_start ()
 open Vuna_runtime
 # 48 "app/Main.vuna"
 let v_sampleWanted = (fun (dtb_u_u1 : string) -> (Obj.repr ((fun dtb_u_u8 -> (let dtb_u_u11 = (((B_dEffect_dEnv.v_envGetEnv_u_udirect dtb_u_u1) "VUNA_OBS_SAMPLE") dtb_u_u8) in (let dtb_u_u13 = (if (dtb_u_u11 = "") then false else true) in dtb_u_u13))))))
@@ -40,5 +41,7 @@ let v_runMain_u_udirect = (fun (args : string Core.t_List) _u_ueffTok -> (let dt
 let v_main = (try (Obj.repr ((fun dtb_u_u60 -> (let dtb_u_u63 = ((v_sampleWanted_u_udirect "default") dtb_u_u60) in (let dtb_u_u69 = Obj.obj ((if dtb_u_u63 then (let dtb_u_u72 = ((Base_dCompilerObs.v_obsSampleStart "") 0) in (Obj.repr ((fun dtb_u_u73 -> dtb_u_u72)))) else (let dtb_u_u75 = 0 in (Obj.repr ((fun dtb_u_u76 -> dtb_u_u75)))))) in (let dtb_u_u77 = (dtb_u_u69 dtb_u_u60) in (let dtb_u_u85 = ((B_dEffect_dProcess.v_selfArgs_u_udirect "default") dtb_u_u60) in (let dtb_u_u93 = ((v_runMain_u_udirect dtb_u_u85) dtb_u_u60) in (let dtb_u_u99 = Obj.obj ((if dtb_u_u63 then (let dtb_u_u102 = (Base_dCompilerObs.v_obsSampleStop 0) in (Obj.repr ((fun dtb_u_u103 -> dtb_u_u102)))) else (let dtb_u_u105 = 0 in (Obj.repr ((fun dtb_u_u106 -> dtb_u_u105)))))) in (let dtb_u_u107 = (dtb_u_u99 dtb_u_u60) in (((B_dEffect_dProcess.v_selfExit_u_udirect "default") dtb_u_u93) dtb_u_u60))))))))))) with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2)
 let () =
   dt_record_backtrace true;
-  try print_endline (string_of_int (dtp_sched_main (fun () -> Core.v_runMain (B_dEffect_dProcess.v_runProcessErrorHost (B_dEffect_dFs.v_runFsErrorHost (B_dEffect_dTty.v_runTtyHost (B_dEffect_dProcess.v_runProcessHost (B_dEffect_dEnv.v_runEnvHost (B_dEffect_dClock.v_runClockHost (B_dEffect_dConsole.v_runConsoleHost (B_dEffect_dFs.v_runFsHost v_main)))))))))))
-  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2
+  dtp_perf_start ();
+  let r = try dtp_sched_main (fun () -> Core.v_runMain (B_dEffect_dProcess.v_runProcessErrorHost (B_dEffect_dFs.v_runFsErrorHost (B_dEffect_dTty.v_runTtyHost (B_dEffect_dProcess.v_runProcessHost (B_dEffect_dEnv.v_runEnvHost (B_dEffect_dClock.v_runClockHost (B_dEffect_dConsole.v_runConsoleHost (B_dEffect_dFs.v_runFsHost v_main))))))))) with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2 in
+  dtp_perf_end ();
+  print_endline (string_of_int r)
