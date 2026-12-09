@@ -329,6 +329,10 @@ scratchCmdOff = scratchDirNamesOff + dirNamesRegionBytes
 export scratchPipeOff : Int
 scratchPipeOff = scratchCmdOff + 65536
 
+-- | 交互式管道会话的第二对 fd（stdin 管道 / stdout 管道各 8 字节）。
+export scratchPipe2Off : Int
+scratchPipe2Off = scratchPipeOff + 8
+
 export scratchSpawnArgvOff : Int
 scratchSpawnArgvOff = scratchPipeOff + pathMaxBytes
 
@@ -349,9 +353,19 @@ scratchTsOff = scratchReadOff + 8388608
 export scratchTermiosOff : Int
 scratchTermiosOff = scratchTsOff + timespecBytes
 
+-- | pty 的 `struct winsize`、`struct pollfd` 与 ptn / unlock int。
+export scratchWinsizeOff : Int
+scratchWinsizeOff = scratchTermiosOff + termiosBytes
+
+export scratchPollOff : Int
+scratchPollOff = scratchWinsizeOff + winsizeBytes
+
+export scratchPtyOff : Int
+scratchPtyOff = scratchPollOff + pollfdBytes
+
 -- | `sched_getaffinity` 的 CPU 位图（`threadParallelism` 逐位计数）。
 export scratchAffinityOff : Int
-scratchAffinityOff = scratchTermiosOff + termiosBytes
+scratchAffinityOff = scratchPtyOff + 8
 
 -- | `env_filter` 给子进程挑环境变量用的数组。
 export scratchEnvChildOff : Int

@@ -4525,6 +4525,24 @@ spawnSelfFn d =
     5
     [IMovFsLoad Rax nativeTcbScratchOff, IBinReg "add" Rax (OpImm scratchSpawnArgvOff), ILea Rcx (nativeDataLabel "proc_self_exe"), IMov (OpMem Rax 0) (OpReg Rcx), IMov (OpMem Rbp (nativeSlotOff 0)) (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rdi), IMovFsLoad Rax nativeTcbScratchOff, IBinReg "add" Rax (OpImm scratchSpawnBufOff), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), ILabel ".Lrt_spw_loop", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rax 0), ICmp (OpReg Rcx) (OpImm d.nlNilTag), IJcc "je" ".Lrt_spw_done", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rdi) (OpMem Rax 8), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rsi), ICall (nativeRtLabel "str_copy_into"), IBinReg "add" Rax (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchSpawnArgvOff), IBinReg "shl" Rcx (OpImm 3), IBinReg "add" Rdx (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IMov (OpMem Rdx 0) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rax) (OpMem Rax 16), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IJmp ".Lrt_spw_loop", ILabel ".Lrt_spw_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchSpawnArgvOff), IBinReg "shl" Rcx (OpImm 3), IBinReg "add" Rdx (OpReg Rcx), IMov (OpMem Rdx 0) (OpImm 0), IMovFsLoad Rdi nativeTcbScratchOff, IBinReg "add" Rdi (OpImm scratchSpawnArgvOff), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "spawn_exec")]
 
+-- | `spawnPiped`：`rdi` = `List String` → rax = 会话 pid。argv[0] 就是列表首项
+--   （与 `spawn` 不同，不自动换成当前可执行文件）；其余实参在 `rt_spawn_buf` 里各自
+--   NUL 结尾。
+spawnPipedFn : NListDesc -> NativeFunc
+spawnPipedFn d =
+  bridgeFnExits
+    "spawn_piped"
+    5
+    [IMovFsLoad Rax nativeTcbScratchOff, IBinReg "add" Rax (OpImm scratchSpawnBufOff), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 0)) (OpImm 0), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rdi), ILabel ".Lrt_spp_loop", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rax 0), ICmp (OpReg Rcx) (OpImm d.nlNilTag), IJcc "je" ".Lrt_spp_done", IMov (OpReg Rdi) (OpMem Rax 8), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rsi), ICall (nativeRtLabel "str_copy_into"), IBinReg "add" Rax (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchSpawnArgvOff), IBinReg "shl" Rcx (OpImm 3), IBinReg "add" Rdx (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 3)), IMov (OpMem Rdx 0) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rax) (OpMem Rax 16), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IJmp ".Lrt_spp_loop", ILabel ".Lrt_spp_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchSpawnArgvOff), IBinReg "shl" Rcx (OpImm 3), IBinReg "add" Rdx (OpReg Rcx), IMov (OpMem Rdx 0) (OpImm 0), IMovFsLoad Rdi nativeTcbScratchOff, IBinReg "add" Rdi (OpImm scratchSpawnArgvOff), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "spawn_piped_exec")]
+
+-- | `spawnPty`：`rdi` = cols、`rsi` = rows、`rdx` = `List String` → rax = 会话 pid。
+spawnPtyFn : NListDesc -> NativeFunc
+spawnPtyFn d =
+  bridgeFnExits
+    "spawn_pty"
+    6
+    [IMov (OpMem Rbp (nativeSlotOff 3)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 4)) (OpReg Rsi), IMovFsLoad Rax nativeTcbScratchOff, IBinReg "add" Rax (OpImm scratchSpawnBufOff), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpMem Rbp (nativeSlotOff 0)) (OpImm 0), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rdx), ILabel ".Lrt_spt_loop", IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rcx) (OpMem Rax 0), ICmp (OpReg Rcx) (OpImm d.nlNilTag), IJcc "je" ".Lrt_spt_done", IMov (OpReg Rdi) (OpMem Rax 8), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 2)), IMov (OpMem Rbp (nativeSlotOff 5)) (OpReg Rsi), ICall (nativeRtLabel "str_copy_into"), IBinReg "add" Rax (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 2)) (OpReg Rax), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchSpawnArgvOff), IBinReg "shl" Rcx (OpImm 3), IBinReg "add" Rdx (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 5)), IMov (OpMem Rdx 0) (OpReg Rcx), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IBinReg "add" Rcx (OpImm 1), IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rcx), IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rax) (OpMem Rax 16), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rax), IJmp ".Lrt_spt_loop", ILabel ".Lrt_spt_done", IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchSpawnArgvOff), IBinReg "shl" Rcx (OpImm 3), IBinReg "add" Rdx (OpReg Rcx), IMov (OpMem Rdx 0) (OpImm 0), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 3)), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 4)), IMovFsLoad Rdx nativeTcbScratchOff, IBinReg "add" Rdx (OpImm scratchSpawnArgvOff), IMov (OpReg Rcx) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "spawn_pty_exec")]
+
 -- | `tryReadDir`：打开目录 → 逐个建 String → 逆序 cons → 插入排序；失败返回空表。
 tryReadDirFn : NListDesc -> NativeFunc
 tryReadDirFn d =
@@ -4656,6 +4674,8 @@ nativeBridgeFuncs lfM fams =
         buildCmdFn d,
         tryRunInFn d,
         spawnSelfFn d,
+        spawnPipedFn d,
+        spawnPtyFn d,
         sortListFn d,
         insertSortedFn d,
         tryReadDirFn d,
