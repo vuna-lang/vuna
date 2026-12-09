@@ -57,8 +57,8 @@ lint 属于 `packages/toolchain`（**不进 seed**）；改它不影响自举链
 - **进 recommended**（`lintRecommended = True`）：`checks.vuna-lint` 会对全部包的 lib/app 跑
   `--max-warnings 0`，所以**仓库必须先迁移干净**（见 §8）。
 - **opt-in**（`False`）：按 `todo-marker` / `redundant-if` 的先例，测试走
-  `packages/cli/test/cases/39_lint_cli/case.toml` 的 `--select`，并在
-  `packages/cli/test/cases/39_lint_cli/diagcodes` 登记 `LN_` 码——
+  `packages/cli/test/cases/39_lint_*/case.toml` 的 `--select`，并在
+  `packages/cli/test/cases/39_lint_*/diagcodes` 登记 `LN_` 码——
   `diag-coverage` 门禁要求每个码在 corpus `.out` 或 case 的 `diagcodes` 里出现。
 
 ## 3. 检测与遍历接线
@@ -110,8 +110,8 @@ finding 的位置用子树真实起点（`mkFindingAt`）。
 | --- | --- | --- |
 | `packages/lint/test/corpus/lint/NN_*.vuna` + `.out` | 规则默认开启，或想锁报告形态 | runner 用默认配置跑 in-process lint，逐字比对 `.out`；`.out` 可用 `nix run .#vuna -- lint --no-config <file> \| sed 's#packages/lint/test/##'` 生成（runner 与 CLI 共用 `renderFinding`，路径前缀是 `packages/lint/test/`） |
 | `packages/lint/test/corpus/fix/NN_*.vuna` + `.expected` | 自动修复 | runner 跑两遍：第一遍等于 `.expected`，第二遍无改动（幂等）。`--select` 单规则修复不适用这里（runner 用默认配置） |
-| `packages/cli/test/cases/39_lint_cli/case.toml` | 规则默认关闭，或要测 CLI 面 | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过 |
-| `packages/cli/test/cases/39_lint_cli/diagcodes` | 默认关闭且没有 corpus `.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
+| `packages/cli/test/cases/39_lint_*/case.toml` | 规则默认关闭，或要测 CLI 面 | `--select <rule>` 报告 → `--fix` → 再 lint 为 0 → `check` 通过 |
+| `packages/cli/test/cases/39_lint_*/diagcodes` | 默认关闭且没有 corpus `.out` | 每个 `LN_` 码必须至少有一个夹具，否则 `diag-coverage` 失败 |
 
 语料约定：文件可以没有 `module` 头（lint 只 parse，不做类型检查）；`.out` 的行列必须精确；
 显式点名的文件不受 `exclude` 影响；目录扫描 `packages/*/test/**`、`examples/**` 这类被排除的
@@ -141,7 +141,7 @@ nix run .#vuna -- fmt --check
 # 3) 语料（--only 按 owner/family；case id 形如 lint/lint/21_pair_sugar）
 nix run .#vuna -- test packages/lint --only lint/lint
 nix run .#vuna -- test packages/lint --only lint/fix
-nix run .#vuna -- test packages/cli --only cli --filter 39_lint_cli
+nix run .#vuna -- test packages/cli --only cli --filter 39_lint
 ```
 
 改了规则逻辑后第一次 `nix run` 会重建 toolchain，慢是正常的；反复手测用
