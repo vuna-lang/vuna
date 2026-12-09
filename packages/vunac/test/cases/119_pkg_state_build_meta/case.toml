@@ -1,0 +1,42 @@
+[case]
+id = "steps_native/119_pkg_state_build_meta"
+cost = "slow"
+matrix = "tool"
+areas = ["compiler-core", "compiler-frontend"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "M=\"$WORK/.output/build-meta.json\"; H=$(dirname \"$(dirname \"$VUNA\")\"); tag=$(cat \"$H/cache-tag\"); grep -q '\\\"schema\\\":3' \"$M\"; grep -q \"\\\"compiler\\\":\\\"$tag\\\"\" \"$M\"; grep -q '{\"name\":\"A\",\"hash\":[0-9]*},{\"name\":\"Z\",\"hash\":[0-9]*}' \"$M\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "out=$(VUNA_CACHE_TAG=probe-tag \"$VUNA\" pack \"$WORK\" 2>&1); echo \"$out\"; case \"$out\" in *\"up to date\"*) echo 'FAIL: stale build-meta accepted under new cache tag'; exit 1;; esac"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q '\\\"compiler\\\":\\\"probe-tag\\\"' \"$WORK/.output/build-meta.json\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "out=$(\"$VUNA\" pack --opt 0 \"$WORK\" 2>&1); echo \"$out\"; case \"$out\" in *\"up to date\"*) echo 'FAIL: opt level ignored by build-meta'; exit 1;; esac"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q '\\\"opt\\\":0' \"$WORK/.output/build-meta.json\""]
+merge = true
+exit = 0
