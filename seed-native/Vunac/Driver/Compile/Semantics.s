@@ -210,10 +210,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-184]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-216]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-232], rdx
   call rt_alloc32
@@ -221,10 +219,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_manifestSemanticText:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-160]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-232]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-248], rax
@@ -258,14 +254,10 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_depPackagesOf:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
   mov rax, [rbp-40]
   mov rsp, rbp
@@ -292,7 +284,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -325,11 +316,9 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -346,7 +335,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-128], rax
-  mov rdx, [rbp-120]
   mov qword ptr [rbp-120], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-136], rax
@@ -359,7 +347,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-144]
   mov qword ptr [rbp-144], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-160], rax
@@ -381,11 +368,9 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov qword ptr [rdx], 1
   mov rax, [rbp-184]
   mov qword ptr [rbp-184], 0
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-192]
   mov qword ptr [rbp-192], 0
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-200], 0
@@ -405,7 +390,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov qword ptr [rdx], rax
   mov rax, [rbp-216]
   mov qword ptr [rbp-216], 0
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   .L20:
@@ -428,7 +412,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_collectDepPackages:
   mov qword ptr [rdx], rax
   mov rax, [rbp-240]
   mov qword ptr [rbp-240], 0
-  mov rdx, [rbp-248]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-248], 0
@@ -461,7 +444,6 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Semantics_x46_allNamesIn:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax

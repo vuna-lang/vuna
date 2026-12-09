@@ -19,10 +19,8 @@ vuna_Vunac_x46_Builtin_x46_builtinModuleNames:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp

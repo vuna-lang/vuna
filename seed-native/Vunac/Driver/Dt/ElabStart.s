@@ -22,7 +22,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLastGo:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
@@ -102,10 +101,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_dedupKeepLastGo:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-144]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-40], rdx
   jmp .L0
@@ -192,7 +189,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_bodyPairs:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -224,7 +220,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_bodyPairs:
   mov qword ptr [rdx], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -239,11 +234,9 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_bodyPairs:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -449,7 +442,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf_lam29:
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -524,10 +516,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf_lam28]
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-120], rdx
   mov rax, [rip + rt_caf_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinGlobals]
@@ -582,10 +572,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf_lam30]
   mov rdx, [rbp-264]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-256]
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-272], rdx
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Cache_x46_cachedDefs_1]
@@ -668,7 +656,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_depStartOf:
   mov rdx, [rbp-504]
   mov qword ptr [rdx], rax
   mov rax, [rbp-496]
-  mov rdx, [rbp-504]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -781,40 +768,28 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_ElabStart_x46_moduleOfIface:
   mov rdx, [rbp-184]
   mov qword ptr [rdx], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+64], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+72], rax
   mov rax, [rbp-120]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+80], rax
   mov rax, [rbp-128]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+88], rax
   mov rax, [rbp-176]
-  mov rdx, [rbp-184]
   mov qword ptr [rdx+96], rax
   mov rax, rdx
   mov rsp, rbp

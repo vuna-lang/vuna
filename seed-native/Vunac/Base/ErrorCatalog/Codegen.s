@@ -106,7 +106,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgCodeOf:
   jne .L2
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-56], rax
@@ -487,10 +486,8 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgAll_lam76:
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
@@ -575,7 +572,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErr:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -693,7 +689,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Codegen_x46_cgErrDefAt:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp

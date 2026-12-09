@@ -169,7 +169,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_interpose:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -189,11 +188,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_interpose:
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -216,11 +213,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_interpose:
   mov qword ptr [rdx], 1
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-120]
   mov qword ptr [rbp-120], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -231,11 +226,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_interpose:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-136]
   mov qword ptr [rbp-136], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L4:
@@ -327,7 +320,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_typeParamDecl:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov rdx, [rdx+16]
   mov rax, [rdx]
   mov qword ptr [rbp-88], rax
@@ -406,7 +398,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_familyTy:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rdx, [rdx+16]
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
@@ -491,7 +482,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTy:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -573,7 +563,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTy:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-136], rax
@@ -732,7 +721,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_ctorDecl_lam53:
   lea rax, [rip + .Llit_3]
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-16]
-  mov rsi, [rbp-24]
   call vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTy
   mov rsi, rax
   mov rdi, [rbp-32]
@@ -769,7 +757,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_ctorDecl:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov rdx, [rdx+16]
   mov rax, [rdx]
   mov qword ptr [rbp-88], rax
@@ -816,10 +803,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_ctorDecl:
   lea rax, [rip + vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_ctorDecl_lam53]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-144], rdx
   mov rax, [rbp-40]
@@ -867,7 +852,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_fieldDecl:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-40]
@@ -918,10 +902,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderDecl:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-48]
@@ -951,10 +933,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderDecl:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-80]
@@ -1021,10 +1001,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderDecl:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-160], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-168], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-176], rax
   mov rdx, rax
@@ -1253,7 +1231,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderPat:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-96], rax
@@ -1345,7 +1322,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_fieldAssign:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
@@ -1382,7 +1358,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_binderText:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
@@ -1460,7 +1435,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -1566,7 +1540,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-136], rax
@@ -1601,7 +1574,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-160], rax
@@ -1684,7 +1656,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-224], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-232], rax
@@ -1697,7 +1668,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-240]
   mov rax, [rdx+8]
   mov qword ptr [rbp-256], rax
-  mov rdx, [rbp-240]
   mov qword ptr [rbp-240], 0
   mov rdx, [rdx+16]
   mov rax, [rdx]
@@ -1800,10 +1770,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-336], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-344], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-352], rax
@@ -1879,10 +1847,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-416], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-424], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-432], rax
@@ -1938,10 +1904,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-448], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-456], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-464], rax
@@ -1997,7 +1961,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-480], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-488], rax
@@ -2065,7 +2028,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderTerm:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-552], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-560], rax
@@ -2149,7 +2111,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_renderArm:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
@@ -2200,7 +2161,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Render_x46_recordField:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax

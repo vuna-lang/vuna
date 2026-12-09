@@ -302,10 +302,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-56], rdx
   call rt_alloc32
@@ -313,10 +311,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L14
@@ -335,10 +331,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-104], rdx
   call rt_alloc32
@@ -346,10 +340,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L16
@@ -368,10 +360,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-128]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-152], rdx
   call rt_alloc32
@@ -379,10 +369,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-120]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L18
@@ -401,10 +389,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-176]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-184]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
   call rt_alloc32
@@ -412,10 +398,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-168]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-200]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L20
@@ -431,11 +415,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeChar:
   mov qword ptr [rbp-232], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, rbx
-  mov rdx, [rbp-232]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, [rbp-224]
-  mov rdx, [rbp-232]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L22
@@ -574,10 +555,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-56], rdx
   call rt_alloc32
@@ -585,10 +564,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L31
@@ -607,10 +584,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-104], rdx
   call rt_alloc32
@@ -618,10 +593,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L33
@@ -640,10 +613,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-128]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-152], rdx
   call rt_alloc32
@@ -651,10 +622,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-120]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L35
@@ -673,10 +642,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-176]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-184]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
   call rt_alloc32
@@ -684,10 +651,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-168]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-200]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L37
@@ -706,10 +671,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-224]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-232]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-248], rdx
   call rt_alloc32
@@ -717,10 +680,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-216]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-248]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L39
@@ -745,11 +706,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlEscapeChar:
   mov qword ptr [rbp-280], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, rbx
-  mov rdx, [rbp-280]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, [rbp-272]
-  mov rdx, [rbp-280]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L43
@@ -1081,7 +1039,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix:
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L63
@@ -1107,7 +1064,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualPrefix:
   mov rdx, [rbp-128]
   mov qword ptr [rdx], rax
   mov rax, [rbp-120]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   .L63:
@@ -1125,7 +1081,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualValueText:
   .L64:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx+8]
@@ -1157,7 +1112,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualCtorText:
   .L65:
   mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
-  mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov rax, [rdx+16]
@@ -1189,7 +1143,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_qualTypeText:
   .L66:
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx+16]
@@ -1334,10 +1287,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-456]
-  mov rdx, [rbp-472]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-464]
-  mov rdx, [rbp-472]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-480], rdx
   call rt_alloc32
@@ -1345,10 +1296,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-448]
-  mov rdx, [rbp-488]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-480]
-  mov rdx, [rbp-488]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-496], rdx
   call rt_alloc32
@@ -1356,10 +1305,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-440]
-  mov rdx, [rbp-504]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-496]
-  mov rdx, [rbp-504]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-512], rdx
   call rt_alloc32
@@ -1367,10 +1314,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-432]
-  mov rdx, [rbp-520]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-512]
-  mov rdx, [rbp-520]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-528], rdx
   call rt_alloc32
@@ -1378,10 +1323,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-424]
-  mov rdx, [rbp-536]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-528]
-  mov rdx, [rbp-536]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-544], rdx
   call rt_alloc32
@@ -1389,10 +1332,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-416]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-544]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-560], rdx
   call rt_alloc32
@@ -1400,10 +1341,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-408]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-560]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-576], rdx
   call rt_alloc32
@@ -1411,10 +1350,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-400]
-  mov rdx, [rbp-584]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-576]
-  mov rdx, [rbp-584]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-592], rdx
   call rt_alloc32
@@ -1422,10 +1359,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-392]
-  mov rdx, [rbp-600]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-592]
-  mov rdx, [rbp-600]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-608], rdx
   call rt_alloc32
@@ -1433,10 +1368,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-384]
-  mov rdx, [rbp-616]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-608]
-  mov rdx, [rbp-616]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-624], rdx
   call rt_alloc32
@@ -1444,10 +1377,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-376]
-  mov rdx, [rbp-632]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-624]
-  mov rdx, [rbp-632]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-640], rdx
   call rt_alloc32
@@ -1455,10 +1386,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-368]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-640]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-656], rdx
   call rt_alloc32
@@ -1466,10 +1395,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-360]
-  mov rdx, [rbp-664]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-656]
-  mov rdx, [rbp-664]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-672], rdx
   call rt_alloc32
@@ -1477,10 +1404,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-352]
-  mov rdx, [rbp-680]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-672]
-  mov rdx, [rbp-680]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-688], rdx
   call rt_alloc32
@@ -1488,10 +1413,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-344]
-  mov rdx, [rbp-696]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-688]
-  mov rdx, [rbp-696]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-704], rdx
   call rt_alloc32
@@ -1499,10 +1422,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-336]
-  mov rdx, [rbp-712]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-704]
-  mov rdx, [rbp-712]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-720], rdx
   call rt_alloc32
@@ -1510,10 +1431,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-328]
-  mov rdx, [rbp-728]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-720]
-  mov rdx, [rbp-728]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-736], rdx
   call rt_alloc32
@@ -1521,10 +1440,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-320]
-  mov rdx, [rbp-744]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-736]
-  mov rdx, [rbp-744]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-752], rdx
   call rt_alloc32
@@ -1532,10 +1449,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-312]
-  mov rdx, [rbp-760]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-752]
-  mov rdx, [rbp-760]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-768], rdx
   call rt_alloc32
@@ -1543,10 +1458,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-304]
-  mov rdx, [rbp-776]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-768]
-  mov rdx, [rbp-776]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-784], rdx
   call rt_alloc32
@@ -1554,10 +1467,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-296]
-  mov rdx, [rbp-792]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-784]
-  mov rdx, [rbp-792]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-800], rdx
   call rt_alloc32
@@ -1565,10 +1476,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-288]
-  mov rdx, [rbp-808]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-800]
-  mov rdx, [rbp-808]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-816], rdx
   call rt_alloc32
@@ -1576,10 +1485,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-280]
-  mov rdx, [rbp-824]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-816]
-  mov rdx, [rbp-824]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-832], rdx
   call rt_alloc32
@@ -1587,10 +1494,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-272]
-  mov rdx, [rbp-840]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-832]
-  mov rdx, [rbp-840]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-848], rdx
   call rt_alloc32
@@ -1598,10 +1503,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-264]
-  mov rdx, [rbp-856]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-848]
-  mov rdx, [rbp-856]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-864], rdx
   call rt_alloc32
@@ -1609,10 +1512,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-256]
-  mov rdx, [rbp-872]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-864]
-  mov rdx, [rbp-872]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-880], rdx
   call rt_alloc32
@@ -1620,10 +1521,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-248]
-  mov rdx, [rbp-888]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-880]
-  mov rdx, [rbp-888]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-896], rdx
   call rt_alloc32
@@ -1631,10 +1530,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-240]
-  mov rdx, [rbp-904]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-896]
-  mov rdx, [rbp-904]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-912], rdx
   call rt_alloc32
@@ -1642,10 +1539,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-232]
-  mov rdx, [rbp-920]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-912]
-  mov rdx, [rbp-920]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-928], rdx
   call rt_alloc32
@@ -1653,10 +1548,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-224]
-  mov rdx, [rbp-936]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-928]
-  mov rdx, [rbp-936]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-944], rdx
   call rt_alloc32
@@ -1664,10 +1557,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-216]
-  mov rdx, [rbp-952]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-944]
-  mov rdx, [rbp-952]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-960], rdx
   call rt_alloc32
@@ -1675,10 +1566,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-208]
-  mov rdx, [rbp-968]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-960]
-  mov rdx, [rbp-968]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-976], rdx
   call rt_alloc32
@@ -1686,10 +1575,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-200]
-  mov rdx, [rbp-984]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-976]
-  mov rdx, [rbp-984]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-992], rdx
   call rt_alloc32
@@ -1697,10 +1584,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-192]
-  mov rdx, [rbp-1000]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-992]
-  mov rdx, [rbp-1000]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1008], rdx
   call rt_alloc32
@@ -1708,10 +1593,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-184]
-  mov rdx, [rbp-1016]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1008]
-  mov rdx, [rbp-1016]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1024], rdx
   call rt_alloc32
@@ -1719,10 +1602,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-176]
-  mov rdx, [rbp-1032]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1024]
-  mov rdx, [rbp-1032]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1040], rdx
   call rt_alloc32
@@ -1730,10 +1611,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-168]
-  mov rdx, [rbp-1048]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1040]
-  mov rdx, [rbp-1048]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1056], rdx
   call rt_alloc32
@@ -1741,10 +1620,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-160]
-  mov rdx, [rbp-1064]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1056]
-  mov rdx, [rbp-1064]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1072], rdx
   call rt_alloc32
@@ -1752,10 +1629,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-152]
-  mov rdx, [rbp-1080]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1072]
-  mov rdx, [rbp-1080]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1088], rdx
   call rt_alloc32
@@ -1763,10 +1638,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-144]
-  mov rdx, [rbp-1096]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1088]
-  mov rdx, [rbp-1096]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1104], rdx
   call rt_alloc32
@@ -1774,10 +1647,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-136]
-  mov rdx, [rbp-1112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1104]
-  mov rdx, [rbp-1112]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1120], rdx
   call rt_alloc32
@@ -1785,10 +1656,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-128]
-  mov rdx, [rbp-1128]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1120]
-  mov rdx, [rbp-1128]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1136], rdx
   call rt_alloc32
@@ -1796,10 +1665,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-120]
-  mov rdx, [rbp-1144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1136]
-  mov rdx, [rbp-1144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1152], rdx
   call rt_alloc32
@@ -1807,10 +1674,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-112]
-  mov rdx, [rbp-1160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1152]
-  mov rdx, [rbp-1160]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1168], rdx
   call rt_alloc32
@@ -1818,10 +1683,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
-  mov rdx, [rbp-1176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1168]
-  mov rdx, [rbp-1176]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1184], rdx
   call rt_alloc32
@@ -1829,10 +1692,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-96]
-  mov rdx, [rbp-1192]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1184]
-  mov rdx, [rbp-1192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1200], rdx
   call rt_alloc32
@@ -1840,10 +1701,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
-  mov rdx, [rbp-1208]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1200]
-  mov rdx, [rbp-1208]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1216], rdx
   call rt_alloc32
@@ -1851,10 +1710,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-1224]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1216]
-  mov rdx, [rbp-1224]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1232], rdx
   call rt_alloc32
@@ -1862,10 +1719,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
-  mov rdx, [rbp-1240]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1232]
-  mov rdx, [rbp-1240]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1248], rdx
   call rt_alloc32
@@ -1873,10 +1728,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-1256]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1248]
-  mov rdx, [rbp-1256]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1264], rdx
   call rt_alloc32
@@ -1884,10 +1737,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-1272]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1264]
-  mov rdx, [rbp-1272]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1280], rdx
   call rt_alloc32
@@ -1895,10 +1746,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-48]
-  mov rdx, [rbp-1288]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1280]
-  mov rdx, [rbp-1288]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1296], rdx
   call rt_alloc32
@@ -1906,10 +1755,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-1304]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1296]
-  mov rdx, [rbp-1304]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1312], rdx
   call rt_alloc32
@@ -1917,10 +1764,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-1320]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1312]
-  mov rdx, [rbp-1320]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1328], rdx
   call rt_alloc32
@@ -1928,10 +1773,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-1336]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1328]
-  mov rdx, [rbp-1336]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1344], rdx
   call rt_alloc32
@@ -1939,10 +1782,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_ocamlReservedWords:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-1352]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1344]
-  mov rdx, [rbp-1352]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
@@ -1993,12 +1834,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irBinderText:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov rax, [rbp-40]
   mov qword ptr [rbp-64], rax
@@ -2111,7 +1949,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -2135,11 +1972,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   mov qword ptr [rdx], 9
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -2151,7 +1986,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-104], rax
@@ -2169,11 +2003,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   mov qword ptr [rdx], 8
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-120]
   mov qword ptr [rbp-120], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -2197,7 +2029,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   mov qword ptr [rdx], 7
   mov rax, [rbp-144]
   mov qword ptr [rbp-144], 0
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-152], 0
@@ -2221,7 +2052,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   mov qword ptr [rdx], 6
   mov rax, [rbp-168]
   mov qword ptr [rbp-168], 0
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-176], 0
@@ -2295,7 +2125,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOTy:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-232]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-240], 0
@@ -2376,7 +2205,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOCtor:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-16]
@@ -2398,7 +2226,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toOCtor:
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -2425,7 +2252,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldsOf:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -2446,7 +2272,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldsOf:
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-96], rax
@@ -2475,7 +2300,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldsOf:
   mov qword ptr [rdx], rax
   mov rax, [rbp-128]
   mov qword ptr [rbp-128], 0
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-136], 0
@@ -2494,11 +2318,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_recordFieldsOf:
   mov qword ptr [rdx], 1
   mov rax, [rbp-144]
   mov qword ptr [rbp-144], 0
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
   mov qword ptr [rbp-152], 0
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-160], 0
@@ -2547,10 +2369,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-56]
@@ -2570,13 +2390,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, [rbp-72]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   jmp .L116
@@ -2587,13 +2404,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-112], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-120], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-112]
@@ -2615,13 +2429,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-136]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-144]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   jmp .L118
@@ -2632,9 +2443,7 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-168], rax
-  mov rdx, [rbp-32]
   mov rbx, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-184], rax
   mov rdi, [rbp-168]
@@ -2659,14 +2468,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov qword ptr [rbp-224], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
-  mov rax, rbx
-  mov rdx, [rbp-224]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, [rbp-200]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-216]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   jmp .L122
@@ -2696,7 +2501,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-248]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-264], rdx
   call rt_alloc32
@@ -2705,7 +2509,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, rax
   mov qword ptr [rdx], 6
   mov rax, [rbp-264]
-  mov rdx, [rbp-272]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-280], rdx
   mov rdi, 32
@@ -2716,14 +2519,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov qword ptr [rbp-288], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
-  mov rax, rbx
-  mov rdx, [rbp-288]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, [rbp-240]
-  mov rdx, [rbp-288]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-280]
-  mov rdx, [rbp-288]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   jmp .L126
@@ -2771,13 +2570,10 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_toODecl:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-296]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-304]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-344]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   .L126:
@@ -2894,7 +2690,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -2918,11 +2713,9 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames:
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -2934,7 +2727,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyGlobalNames:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-104], rax
@@ -3045,7 +2837,6 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyDepsGo:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -3124,10 +2915,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_irTyDepsGo:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-144]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-32], rdx
   jmp .L155

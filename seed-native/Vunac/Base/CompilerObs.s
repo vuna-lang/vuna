@@ -85,10 +85,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
@@ -114,10 +112,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam7:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
@@ -133,7 +129,6 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   mov rdi, rsi
   call rt_obs_span_end
@@ -143,10 +138,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam7]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -235,16 +228,12 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam8:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam9]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -291,10 +280,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam5]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-56], rdx
   call rt_alloc32
@@ -302,10 +289,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam6]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-72], rdx
   mov rdi, 32
@@ -317,13 +302,10 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam8]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 2
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov rsp, rbp
@@ -442,7 +424,6 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam24:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
   mov rax, rsi
   mov qword ptr [rbp-40], rax
@@ -501,10 +482,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam24]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-96], rax
@@ -594,10 +573,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam31]
   mov rdx, [rbp-24]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-24]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-32], rax
@@ -643,13 +620,10 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff:
   lea rax, [rip + vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam33]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-40], rax

@@ -772,9 +772,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L8x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   call rt_alloc16
   mov qword ptr [rbp-128], rax
@@ -876,7 +874,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L26x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-248], rax
@@ -890,7 +887,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L28x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-272], rax
@@ -904,7 +900,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L30x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-296], rax
@@ -918,7 +913,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L32x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-320], rax
@@ -932,7 +926,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L34x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-344], rax
@@ -946,7 +939,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L36x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-368], rax
@@ -960,7 +952,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L38x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-392], rax
@@ -974,7 +965,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L40x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-416], rax
@@ -988,7 +978,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L42x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-440], rax
@@ -1002,7 +991,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L44x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-464], rax
@@ -1016,7 +1004,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L46x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-488], rax
@@ -1030,7 +1017,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L48x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-512], rax
@@ -1056,7 +1042,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L52x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-552], rax
@@ -1070,7 +1055,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L54x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-576], rax
@@ -1084,7 +1068,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L56x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-600], rax
@@ -1098,7 +1081,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L58x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-624], rax
@@ -1172,7 +1154,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L70x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-728], rax
@@ -1510,7 +1491,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L126x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-1184], rax
@@ -2016,7 +1996,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCodeOf:
   .L222x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   call rt_alloc16
   mov qword ptr [rbp-1672], rax
@@ -3814,10 +3793,8 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcAll_lam683:
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3908,7 +3885,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4030,7 +4006,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr0NoLoc:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4068,7 +4043,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr1NoLoc:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4116,7 +4090,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcErr2NoLoc:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4140,7 +4113,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-56], rdx
   mov rax, [rbp-24]
@@ -4151,7 +4123,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-64]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-80], rdx
   mov rax, [rbp-16]
@@ -4183,13 +4154,10 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
   mov rdx, [rbp-152]
   mov qword ptr [rdx], rax
   mov rax, [rbp-128]
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-144]
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-160], rdx
   call rt_alloc16
@@ -4219,13 +4187,10 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
   mov rdx, [rbp-224]
   mov qword ptr [rdx], rax
   mov rax, [rbp-200]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-208]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-216]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-232], rdx
   mov rax, [rbp-24]
@@ -4237,10 +4202,8 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
   mov rdx, rax
   mov qword ptr [rdx], 97
   mov rax, [rbp-240]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-248]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-264], rdx
   call rt_array_empty
@@ -4293,7 +4256,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatch:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-368]
-  mov rdx, [rbp-376]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4316,7 +4278,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
@@ -4327,7 +4288,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-72], rdx
   call rt_alloc16
@@ -4357,13 +4317,10 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov rax, [rbp-112]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-120]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-128]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-144], rdx
   call rt_alloc16
@@ -4393,13 +4350,10 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
   mov rdx, [rbp-208]
   mov qword ptr [rdx], rax
   mov rax, [rbp-184]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-192]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-200]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+24], rax
   mov qword ptr [rbp-216], rdx
   mov rax, [rbp-16]
@@ -4411,10 +4365,8 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
   mov rdx, rax
   mov qword ptr [rdx], 97
   mov rax, [rbp-224]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-232]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-248], rdx
   call rt_array_empty
@@ -4463,7 +4415,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcTypeMismatchNoLoc:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-344]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4533,7 +4484,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_coverageCandidate:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-32]
@@ -4548,7 +4498,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_coverageCandidate:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-80], rdx
   call rt_alloc32
@@ -4557,10 +4506,8 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_coverageCandidate:
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4607,7 +4554,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-112], rdx
   mov rax, [rbp-16]
@@ -4620,7 +4566,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing:
   mov rdx, rax
   mov qword ptr [rdx], 61
   mov rax, [rbp-128]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-144], rdx
   call rt_array_empty
@@ -4652,7 +4597,6 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Elab_x46_tcCoverageMissing:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-200]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp

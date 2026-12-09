@@ -45,10 +45,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_preloadKeepOf:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_preloadKeepOf_lam1]
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-16]
@@ -123,10 +121,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedDeps:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedDeps_lam3]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-56], rdx
   mov rdi, [rbp-24]
@@ -145,10 +141,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedDeps:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedDeps_lam4]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-96], rdx
   mov rax, [rbp-32]
@@ -219,10 +213,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedOwn:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedOwn_lam6]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-56], rdx
   mov rdi, [rbp-24]
@@ -241,10 +233,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedOwn:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_Materialize_x46_materializedOwn_lam7]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-96], rdx
   mov rax, [rbp-32]

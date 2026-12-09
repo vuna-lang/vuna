@@ -64,7 +64,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_importsEdgeCount:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -166,7 +165,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
@@ -213,10 +211,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-96]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-32], rdx
   mov rax, [rbp-72]
@@ -245,10 +241,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_closureGo:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-128]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-32], rdx
   mov rax, [rbp-72]
@@ -345,31 +339,22 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov qword ptr [rbp-72], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+40]
   mov qword ptr [rbp-80], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+48]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+56]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+64]
   mov qword ptr [rbp-104], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+72]
   mov qword ptr [rbp-112], rax
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_findModuleNameField_1]
@@ -389,10 +374,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports_lam22]
   mov rdx, [rbp-152]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-160], rdx
   mov rax, [rbp-64]
@@ -430,10 +413,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports:
   lea rax, [rip + vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports_lam23]
   mov rdx, [rbp-240]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-232]
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-248], rdx
   mov rax, [rbp-64]
@@ -474,31 +455,22 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports:
   mov rdx, [rbp-352]
   mov qword ptr [rdx], rax
   mov rax, [rbp-280]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-288]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-296]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-304]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-312]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-320]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-328]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-336]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+64], rax
   mov rax, [rbp-344]
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+72], rax
   mov qword ptr [rbp-360], rdx
   mov rax, [rbp-264]
@@ -510,7 +482,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Visibility_x46_filterProjectToImports:
   mov rdx, [rbp-376]
   mov qword ptr [rdx], rax
   mov rax, [rbp-368]
-  mov rdx, [rbp-376]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp

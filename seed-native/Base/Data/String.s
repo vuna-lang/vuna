@@ -103,10 +103,8 @@ vuna_Base_x46_Data_x46_String_x46_splitChars:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-48], rdx
   mov rax, [rbp-88]
@@ -135,7 +133,6 @@ vuna_Base_x46_Data_x46_String_x46__interleave:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -155,11 +152,9 @@ vuna_Base_x46_Data_x46_String_x46__interleave:
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -182,11 +177,9 @@ vuna_Base_x46_Data_x46_String_x46__interleave:
   mov qword ptr [rdx], 1
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-120]
   mov qword ptr [rbp-120], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -197,11 +190,9 @@ vuna_Base_x46_Data_x46_String_x46__interleave:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-136]
   mov qword ptr [rbp-136], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L10:
@@ -417,11 +408,9 @@ vuna_Base_x46_Data_x46_String_x46_splitSep:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -467,11 +456,9 @@ vuna_Base_x46_Data_x46_String_x46_splitSep:
   mov qword ptr [rdx], 1
   mov rax, [rbp-160]
   mov qword ptr [rbp-160], 0
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-168]
   mov qword ptr [rbp-168], 0
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-176], 0
@@ -533,10 +520,8 @@ vuna_Base_x46_Data_x46_String_x46_splitSep:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-240]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-248]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-72], rdx
   mov rax, [rbp-192]
@@ -747,7 +732,6 @@ vuna_Base_x46_Data_x46_String_x46_contains:
   mov qword ptr [rbp-72], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-80], rax
-  mov rax, [rbp-40]
   add rax, 1
   shl rax, 1
   sar rax, 1
@@ -1018,9 +1002,7 @@ vuna_Base_x46_Data_x46_String_x46__digitsToInt:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, rbx
-  mov rdx, [rbp-64]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, rdx
   mov qword ptr [rbp-64], 0
   jmp .L66
@@ -1142,9 +1124,7 @@ vuna_Base_x46_Data_x46_String_x46__digitsToNegInt:
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, rbx
-  mov rdx, [rbp-64]
-  mov qword ptr [rdx+8], rax
+  mov qword ptr [rdx+8], rbx
   mov rax, rdx
   mov qword ptr [rbp-64], 0
   jmp .L79
@@ -1644,7 +1624,6 @@ vuna_Base_x46_Data_x46_String_x46_trimRight:
   .L131:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-32], rax
   mov rax, 1
@@ -1678,7 +1657,6 @@ vuna_Base_x46_Data_x46_String_x46_trim:
   .L132:
   mov rax, [rbp-16]
   mov qword ptr [rbp-24], rax
-  mov rax, [rbp-16]
   mov rax, [rax]
   mov qword ptr [rbp-32], rax
   mov rax, 1
