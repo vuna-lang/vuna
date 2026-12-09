@@ -2319,7 +2319,7 @@ fiberEnvKey = "VUNA_NATIVE_FIBER_SELFTEST" ++ strPack [0]
 -- | 每个 fiber 的栈容量（不含 4 KiB 护栏页）。
 --
 -- handler 的计算跑在子 fiber 上，深度递归会直接吃掉这块栈：20000 层约 5 MiB
--- （steps `105b_native_effects` 的 9m），512 KiB 在约 3000 层就撞护栏。栈低水位
+-- （case `105b_native_effects` 的 9m），512 KiB 在约 3000 层就撞护栏。栈低水位
 -- 触发的分段增长还没接，先把固定容量给足；映射是 `MAP_NORESERVE`，物理页按需提交。
 fiberStackBytes : Int
 fiberStackBytes = 16777216
