@@ -12,7 +12,7 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 |
 | --- | --- | --- | --- |
-| **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `export cases : List Test.Case.Case`，`Test.Kit` + `Test.Expect` |
+| **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@tier` / `@area` 等给元数据 |
 | **sidecar** | `<pkg>/test/cases/<name>/case.toml` | `vuna test <pkg>` | 声明式 `run` / `exec` + `exit` / `out-equals` 等 `Test.Expect` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） |
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在三端逐字一致 |
@@ -151,20 +151,30 @@ timeout = 60
 
 ## typed frontend（`test/Typed/*.vuna`）
 
-包内 `test/Typed/<Name>.vuna` 是一个普通模块（`module Typed.<Name> where`），导出
-`cases : List Test.Case.Case`：
+包内 `test/Typed/<Name>.vuna` 是一个普通模块（`module Typed.<Name> where`），每条用例是
+一个导出的 `case_<binding> : TCase.TestFn` 声明；docstring 的 tag 是这条用例的元数据：
 
 ```vuna
 module Typed.Smoke where
 import Base
-import Test.Case
+import Test.Case as TCase
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = [caseOf "smoke/eq" (check (expectEq "eq" "a" "a"))]
+-- | @name smoke/eq
+-- | @tier fast
+-- | 相等断言。
+export case_eq : TCase.TestFn
+case_eq = check (expectEq "eq" "a" "a")
 ```
+
+- `@name` 必填，case id = `<模块 id>::<@name>`；同一模块内重复是发现失败，跨模块允许重复。
+- 可写的 tag：`@tier` / `@area`（可重复）/ `@tag`（可重复）/ `@timeout` / `@isolate private|shared` /
+  `@matrix` / `@backend`（可重复）。模块 docstring 的同名 tag 是该模块所有 case 的默认值，
+  case 自己的 tag 覆盖它；`@area` / `@tag` / `@backend` 取并集。
+- 未知 tag、未知取值、`@name` 缺失或重复、声明带了测试 tag 但不是 `case_*` 前缀，都是
+  发现失败（`Broken`），不静默跳过。
+- 绑定名只用于发现；case id 不看绑定名。
 
 `vuna test` 会为每个 typed 模块生成 wrapper 入口，wrapper 只 import typed 模块并调用
 `Test.Harness.runTypedModule`：运行目录与选择条件都在运行时从环境读，模块内部用
