@@ -12,13 +12,11 @@ packages/cli/test/cases/17_diagnostics
 packages/cli/test/cases/28_packages
 packages/cli/test/cases/28_packages_b
 packages/cli/test/cases/29_package_errors
-packages/cli/test/cases/30_fmt_roundtrip
 packages/cli/test/cases/31_doc_exec
 packages/cli/test/cases/31_doc_repl_smoke
 packages/cli/test/cases/33_package_split
 packages/cli/test/cases/35_goal_lsp
 packages/cli/test/cases/39_context
-packages/cli/test/cases/39_lint_cli
 packages/cli/test/cases/40_search
 packages/cli/test/cases/41_workspace_build
 packages/cli/test/cases/42_repl_multi

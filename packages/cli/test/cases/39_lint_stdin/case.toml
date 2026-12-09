@@ -1,0 +1,15 @@
+[case]
+id = "steps_native/39_lint_stdin"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "-"]
+stdin = ["module Probe where\n\nprobe : Int -> Int\nprobe x = if x == 1 then 1 else if x == 2 then 2 else 3\n"]
+merge = true
+exit = 1
+out-contains = ["<stdin>:4:11", "LN_LiteralIfChain"]

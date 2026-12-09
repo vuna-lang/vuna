@@ -1,0 +1,12 @@
+[package]
+name = "ignore-scan"
+
+[export]
+modules = ["Clean"]
+
+[dependencies]
+vuna-base = "/home/grass/workspace/personal/vuna/.local/worktrees/native-batch/packages/base"
+
+[lint]
+preset = "recommended"
+max-warnings = 0

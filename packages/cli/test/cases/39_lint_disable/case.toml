@@ -1,0 +1,16 @@
+[case]
+id = "steps_native/39_lint_disable"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0

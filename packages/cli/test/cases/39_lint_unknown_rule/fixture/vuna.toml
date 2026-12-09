@@ -1,0 +1,9 @@
+[package]
+name = "lint-pkg"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
+
+[lint]
+[lint.rules]
+unknown-rule = "error"
