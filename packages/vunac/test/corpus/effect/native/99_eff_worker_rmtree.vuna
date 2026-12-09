@@ -1,0 +1,49 @@
+-- worker 线程里删除目录：`remove_tree` 的栈检查必须用当前线程栈顶，
+-- 不能用主线程的 `rt_stack_top`（线程栈在更低的 mmap 区，会被误判成太深）。
+
+import Base
+import Base.Data.Int as Int
+import Base.Data.Result
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Core
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Thread as Thread
+
+workerBody : String -> Eff [FsOp] Int
+workerBody dir =
+  do
+    _ <- fsWriteFile (dir ++ "/payload") "x"
+    fsRemoveTree dir
+
+workerRemove : String -> Eff [] (Result Int)
+workerRemove dir = runFsResult (workerBody dir)
+
+main : Eff [ConsoleOp, EnvOp, ClockOp] Int
+main =
+  do
+    tmp <- envGetEnv "TMPDIR"
+    now <- clockNow
+    let root = if tmp == "" then "/tmp" else tmp
+    let dir = root ++ "/vuna-rmtree-" ++ strFromInt now
+    _ <- runFsResult (fsMakeDir dir)
+    t <- Thread.spawn (workerRemove dir)
+    removed <- Thread.join t
+    gone <- runFsResult (fsFileExists dir)
+    let
+      ok =
+        case removed of
+          Ok _ =>
+            case gone of
+              Ok b => not b
+              Err _ => False
+          Err _ => False
+    if ok then
+      do
+        _ <- consolePrint "ok\n"
+        pure 0
+    else
+      do
+        _ <- consolePrint "bad\n"
+        pure 1
