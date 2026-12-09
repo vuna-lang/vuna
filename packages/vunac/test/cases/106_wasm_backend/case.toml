@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/106_wasm_backend"
-tier = "e2e"
+cost = "slow"
 matrix = "effect-wasm"
 areas = ["tests"]
 requires = ["wasm-tools", "wasm-opt", "node"]

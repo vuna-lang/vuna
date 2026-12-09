@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/60_unbox_shape"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["tests"]
 

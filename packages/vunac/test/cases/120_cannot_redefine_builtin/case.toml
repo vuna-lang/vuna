@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/120_cannot_redefine_builtin"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["tests"]
 

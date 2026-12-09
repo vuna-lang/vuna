@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/62_effect_labels"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["tests"]
 

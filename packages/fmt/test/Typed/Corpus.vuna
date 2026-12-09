@@ -14,7 +14,7 @@ import Test.Env
 import Test.Expect
 import Test.Observe
 
--- | @tier e2e
+-- | @cost slow
 -- | @name fmt/corpus
 -- | @tag area:toolchain
 -- | @tag area:tests

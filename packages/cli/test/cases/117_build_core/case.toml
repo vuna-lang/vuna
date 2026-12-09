@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/117_build_core"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["compiler-core"]
 

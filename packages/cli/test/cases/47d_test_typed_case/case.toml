@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/47d_test_typed_case"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 
