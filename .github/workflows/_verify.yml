@@ -123,8 +123,12 @@ jobs:
           set --
           # shellcheck disable=SC2086
           for ref in $REFS; do set -- "$@" --check "$ref"; done
+          devshell=.#check
+          case " $REFS " in
+            *vuna-native-ir-stability*|*vuna-native-conformance-pr*) devshell=.#check-native ;;
+          esac
           mkdir -p .ci
-          nix develop .#check -c vuna-dev verify run "$@" --jobs "$JOBS" | tee .ci/run.log
+          nix develop "$devshell" -c vuna-dev verify run "$@" --jobs "$JOBS" | tee .ci/run.log
 
   gate:
     needs: [plan, run]

@@ -2,7 +2,7 @@
   "base": 127,
   "codegen-native": 218,
   "codegen-ocaml": 688,
-  "codegen-wasm": 204,
+  "codegen-wasm": 203,
   "compiler-core": 1010,
   "compiler-frontend": 792,
   "compiler-frontend-load": 87,

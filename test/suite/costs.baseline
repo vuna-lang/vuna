@@ -421,7 +421,7 @@ compiler/effect_common/103_eff_worker_answer_row_cont	970
 compiler/effect_common/104_eff_worker_fs_host	2477
 compiler/effect_common/105_eff_worker_fs_parallel	2174
 compiler/effect_common/106_eff_par_map_fs	2339
-compiler/effect_common/107_eff_par_map_host	2525
+compiler/effect_native/107_eff_par_map_host	2525
 compiler/effect_common/16_file_exists	2168
 compiler/effect_common/18_eff_fs_io	2239
 compiler/effect_common/26_eff_console	1208
