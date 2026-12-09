@@ -30,9 +30,11 @@ export record KindCounts(..) where
   kcVar : Int
   kcSymbol : Int
 
+-- | 全零计数。
 export kcZero : KindCounts
 kcZero = KindCounts 0 0 0 0 0 0 0 0 0
 
+-- | 逐栏相加。
 export kcAdd : KindCounts -> KindCounts -> KindCounts
 kcAdd a b =
   KindCounts
@@ -46,6 +48,7 @@ kcAdd a b =
     (a.kcVar + b.kcVar)
     (a.kcSymbol + b.kcSymbol)
 
+-- | 给一个 kind 计一票。
 export kcBump : IrKind -> KindCounts -> KindCounts
 kcBump Kinds.KInt c = { c | kcInt = c.kcInt + 1 }
 kcBump Kinds.KFloat c = { c | kcFloat = c.kcFloat + 1 }
@@ -57,6 +60,7 @@ kcBump Kinds.KMissing c = { c | kcMissing = c.kcMissing + 1 }
 kcBump Kinds.KVar c = { c | kcVar = c.kcVar + 1 }
 kcBump Kinds.KSymbol c = { c | kcSymbol = c.kcSymbol + 1 }
 
+-- | 所有栏之和。
 export kcTotal : KindCounts -> Int
 kcTotal c =
   c.kcInt
@@ -66,6 +70,7 @@ kcTotal c =
 export kcUnknown : KindCounts -> Int
 kcUnknown c = c.kcOpaque + c.kcMissing + c.kcVar + c.kcSymbol
 
+-- | 百分比；分母为 0 记 0。
 export kcPct : Int -> Int -> Int
 kcPct n d = if d <= 0 then 0 else (100 * n) / d
 
@@ -95,6 +100,7 @@ kcText c =
 -- ---------------------------------------------------------------
 -- 分析结果
 -- ---------------------------------------------------------------
+-- | 一次分析的结果：binder / 值分布与缺 kind 的归因。
 export record Repr(..) where
   rpBinders : KindCounts
   rpValues : KindCounts
@@ -107,9 +113,11 @@ export record Repr(..) where
   rpMissApp : Int
   rpMissOther : Int
 
+-- | 空结果。
 rpEmpty : Repr
 rpEmpty = Repr kcZero kcZero 0 0 0 0 0 0
 
+-- | 合并两个结果。
 rpAdd : Repr -> Repr -> Repr
 rpAdd a b =
   Repr
@@ -125,6 +133,7 @@ rpAdd a b =
 -- ---------------------------------------------------------------
 -- 绑定环境（推断）
 -- ---------------------------------------------------------------
+-- | 绑定遍历的中间状态：环境、计数、缺 kind 个数。
 export record Bind(..) where
   nbEnv : List (Int, IrKind)
   nbCounts : KindCounts
@@ -160,6 +169,7 @@ altEnvGo decls caseTy mctor (b :: rest) idx acc =
 bindAll : List IrTyDecl -> List IrBinder -> Maybe IrKind -> List (Int, IrKind) -> Bind
 bindAll decls bs fallback env = bindAllGo decls bs fallback (Bind env kcZero 0)
 
+-- | `bindAll` 的计步体。
 bindAllGo : List IrTyDecl -> List IrBinder -> Maybe IrKind -> Bind -> Bind
 bindAllGo decls [] _ acc = acc
 bindAllGo decls (b :: rest) fallback acc =
@@ -174,22 +184,27 @@ bindAllGo decls (b :: rest) fallback acc =
 -- ---------------------------------------------------------------
 -- 遍历
 -- ---------------------------------------------------------------
+-- | 遍历一组值。
 walkList : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List Ir -> Repr
 walkList decls defs env xs = walkListGo decls defs env xs rpEmpty
 
+-- | `walkList` 的计步体。
 walkListGo : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List Ir -> Repr -> Repr
 walkListGo decls defs env [] acc = acc
 walkListGo decls defs env (x :: rest) acc =
   walkListGo decls defs env rest (rpAdd (walk decls defs env x) acc)
 
+-- | 遍历 record 字段值。
 walkFields : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List (String, Ir) -> Repr
 walkFields decls defs env fields = walkFieldsGo decls defs env fields rpEmpty
 
+-- | `walkFields` 的计步体。
 walkFieldsGo : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List (String, Ir) -> Repr -> Repr
 walkFieldsGo decls defs env [] acc = acc
 walkFieldsGo decls defs env (p :: rest) acc =
   walkFieldsGo decls defs env rest (rpAdd (walk decls defs env (secondOf p)) acc)
 
+-- | 遍历一个 case 分支（含分支 binder）。
 walkAlt : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Maybe IrTy -> Maybe IrAlt -> Repr
 walkAlt decls defs env caseTy Nothing = rpEmpty
 walkAlt decls defs env caseTy (Just alt) =
@@ -198,9 +213,11 @@ walkAlt decls defs env caseTy (Just alt) =
     bodyWalk = walk decls defs bound.nbEnv alt.irAltBody
   in rpAdd (Repr bound.nbCounts kcZero 0 0 bound.nbMissing 0 0 0) bodyWalk
 
+-- | 遍历 case 分支表。
 walkAlts : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Maybe IrTy -> List IrAlt -> Repr
 walkAlts decls defs env caseTy alts = walkAltsGo decls defs env caseTy alts rpEmpty
 
+-- | `walkAlts` 的计步体。
 walkAltsGo : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Maybe IrTy -> List IrAlt -> Repr -> Repr
 walkAltsGo decls defs env caseTy [] acc = acc
 walkAltsGo decls defs env caseTy (a :: rest) acc =
@@ -221,6 +238,7 @@ missingValueWalk (IrVar _) = Repr kcZero (kcBump Kinds.KMissing kcZero) 0 0 0 1 
 missingValueWalk (IrApp _ _ _) = Repr kcZero (kcBump Kinds.KMissing kcZero) 0 0 0 0 1 0
 missingValueWalk _ = Repr kcZero (kcBump Kinds.KMissing kcZero) 0 0 0 0 0 1
 
+-- | 遍历一个值位置：本节点的 binder / 值 + 子节点。
 walk : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Repr
 walk decls defs env ir =
   let
@@ -264,6 +282,7 @@ walk decls defs env ir =
         Nothing => rpEmpty
   in rpAdd (rpAdd ownB ownV) kids
 
+-- | 子节点遍历；`IrLet` / `IrLam` / `IrCase` 的作用域由 `walk` 补。
 kidsOf : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Repr
 kidsOf decls defs env (IrVar _) = rpEmpty
 kidsOf decls defs env (IrGlobal _) = rpEmpty
@@ -299,6 +318,7 @@ kidsOf decls defs env (IrNatCase scrut _ z s c) =
 kidsOf decls defs env (IrConcatMany parts) = walkList decls defs env parts
 kidsOf decls defs env (IrEffThunk _ _ _ _ prim) = walk decls defs env prim
 
+-- | 遍历定义表。
 walkDefs : List IrTyDecl -> List IrDef -> List IrDef -> Repr
 walkDefs decls defs [] = rpEmpty
 walkDefs decls defs ((IrDef _ _ _ _ body _ _ _) :: rest) =
