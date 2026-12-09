@@ -1,14 +1,15 @@
 # 验证模型：cost、profile 与 verify
 
-本页定义「一次验证跑什么、为什么是这些、谁来保证不漏」的统一模型：所有检查由 `checks/registry.toml`
-定义，由 planner 按 profile 选出计划，由 executor 执行；CI 只在执行层加分片。用例怎么写见
+本页定义「一次验证跑什么、为什么是这些、谁来保证不漏」的统一模型：检查由
+`checks/registry.toml` 与 `checks/cases/<name>/case.toml` 定义，由 planner 按 profile
+选出计划，由统一的 `Test.Driver` / `Test.Engine` 执行；CI 只在执行层加分片。用例怎么写见
 [testing.md](testing.md)，单条 check 的语义见 [testing-gates.md](testing-gates.md)。
 
 ## 四层模型
 
 | 层 | 职责 | 唯一真源 |
 | --- | --- | --- |
-| **定义**（registry） | 登记每条检查与它的轴、依赖、触发条件 | `checks/registry.toml`（v2） |
+| **定义**（registry / case） | 登记每条检查与它的轴、依赖、触发条件 | `checks/registry.toml` 与 `checks/cases/*/case.toml` |
 | **选择**（planner） | 把 profile + 本次改动投影成一份确定的计划，并强制时间预算 | `vuna-dev verify plan` |
 | **执行**（executor） | 按计划逐条跑检查，汇总结果与 `skip(env)` | `vuna-dev verify run` |
 | **分发**（仅 CI） | 把同一份计划切成并行 job | CI 的 `--shard i/N` 参数 |
@@ -46,25 +47,40 @@ profile 是一组预算内的选择规则，不是检查清单：
 
 ## registry v2 单条示例
 
-一条检查声明自己的轴、脚本、依赖与触发条件：
+registry 条目声明自己的轴、脚本、依赖与触发条件：
 
 ```toml
-[[check]]
-id = "vuna-typecheck"
+[checks.vuna-typecheck]
 kind = "static"
 cost = "fast"
-script = "checks/typecheck.sh"
-needs = ["vunac-lib"]
-areas = ["compiler-frontend", "compiler-core"]
+script = "vuna-typecheck.sh"
+needs = ["vuna", "exec-path"]
 triggers = { always = true }
-shard = false
-sample = false
 ```
 
-- `needs`：运行前必须就绪的环境能力；缺失时记 `skip(env)`。
-- `areas`：命中的改动面，供 `merge` 的 area 选择使用。
-- `triggers`：这条检查何时进入计划，取代集中式的 `[plan]` 表。
-- `shard` / `sample`：是否可切分、是否作为 `slow` 样本参与 `pr`。
+case 条目把同一类属性放进通用字段与 tag，执行步骤走 `[[observe]]`：
+
+```toml
+[case]
+id = "vuna-typecheck"
+cost = "fast"
+weight = 60
+tags = ["area:ci", "kind:static", "always"]
+requires = ["vuna", "exec-path"]
+description = "`vuna check .` 自检"
+
+[input]
+root = "repo"
+
+[[observe]]
+exec = ["sh", "checks/vuna-typecheck.sh", "$OUT"]
+merge = true
+exit = 0
+```
+
+- `needs` / `requires`：运行前必须就绪的环境能力；nix 环境下缺失直接失败，host 环境记 skip。
+- `triggers` / tag：`always`、`area:*`、`type:*`、`seed` 决定何时进入计划。
+- `shard` / `sample` / `kind:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、检查性质。
 
 `triggers` 的四种形式：
 
@@ -86,21 +102,21 @@ sample = false
   "profile": "pr",
   "estimatedSeconds": 540,
   "items": [
-    { "id": "vuna-fmt", "cost": "fast", "shard": false },
-    { "id": "vuna-typecheck", "cost": "fast", "shard": false },
-    { "id": "vuna-tests-gate-shard", "cost": "standard", "shard": true },
-    { "id": "vuna-tests-e2e-shard", "cost": "slow", "shard": true }
+    { "id": "vuna-fmt", "cost": "fast", "shard": "", "estimate": 20 },
+    { "id": "vuna-typecheck", "cost": "fast", "shard": "", "estimate": 60 },
+    { "id": "vuna-tests-gate", "cost": "standard", "shard": "0/2", "estimate": 300 },
+    { "id": "vuna-tests-e2e", "cost": "slow", "shard": "0/3", "estimate": 300 }
   ],
   "deferred": [
-    { "id": "vuna-native-conformance", "supersededBy": "nightly" }
+    { "id": "vuna-native-conformance", "owner": "nightly" }
   ]
 }
 ```
 
 - `profile`：生成本计划的 profile。
 - `estimatedSeconds`：计划内条目累计耗时估计，受 profile 预算约束。
-- `items[]`：实际要执行的检查；`shard` 为 `true` 的条目由执行层切分。
-- `deferred[]`：因预算未进入本次计划、由 `supersededBy` 指定的 profile 承接。
+- `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层带 `VUNA_TEST_SHARD` 执行。
+- `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
 
 ## 本地与 CI
 
@@ -109,30 +125,30 @@ sample = false
 
 | 场景 | 命令 |
 | --- | --- |
-| 本地快循环 | `vuna-dev verify run --profile edit --env host` |
-| 本地提交前 | `vuna-dev verify run --profile precommit --env host` |
+| 本地快循环 | `vuna-dev verify run --profile edit --host` |
+| 本地提交前 | `vuna-dev verify run --profile precommit --host` |
 | 本地只看计划 | `vuna-dev verify plan --profile pr` |
-| CI PR 门禁 | `vuna-dev verify run --profile pr --env nix --shard i/N` |
-| CI 合并队列 | `vuna-dev verify run --profile merge --env nix` |
-| CI 定时全量 | `vuna-dev verify run --profile nightly --env nix --shard i/N` |
+| CI PR 门禁 | `vuna-dev verify run --profile pr --check <ref>` |
+| CI 合并队列 | `vuna-dev verify run --profile merge` |
+| CI 定时全量 | `vuna-dev verify run --profile nightly --check <ref>` |
 
 ```console
 nix run .#vuna-dev -- verify plan --profile edit
-nix run .#vuna-dev -- verify run  --profile edit --env host
-nix run .#vuna-dev -- verify run  --profile pr   --env nix
+nix develop .#check -c vuna-dev verify run --profile edit --host
+nix develop .#check -c vuna-dev verify run --profile pr
 ```
 
 ## 环境边界
 
-`--env` 选择执行环境，两种都是一等公民：
+默认按 nix devShell 的能力执行；`--host` 表示本地快循环，不强制能力检查：
 
-| 环境 | 用途 | 行为 |
+| 模式 | 用途 | 行为 |
 | --- | --- | --- |
-| `nix` | CI 必用，可复现 | 在受控工具链与包状态下执行，缺依赖即失败 |
-| `host` | 本地快循环 | 直接用宿主工具链，缺依赖记 `skip(env)` |
+| 默认 | CI / 本地可复现 | 在 devShell 能力下执行，缺 `needs` 即失败 |
+| `--host` | 本地快循环 | 缺能力记 `skip(env)`，其余照常执行 |
 
 `skip(env)` 表示「本环境不具备运行条件」，必须在报告中单列并计入跳过数，**不得显示为通过**；
-CI 的 `--env nix` 下同一检查不得降级为跳过。
+CI 不得用 `--host` 把缺依赖降级为跳过。
 
 ## 四条不变量
 

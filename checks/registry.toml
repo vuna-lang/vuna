@@ -46,29 +46,7 @@ areas = [
 
 # ---------------------------------------------------------------- 通用快速检查
 
-[checks.vuna-fmt]
-kind = "static"
-cost = "fast"
-estimate = 20
-script = "vuna-fmt.sh"
-needs = ["vuna", "exec-path"]
-triggers = { always = true }
 
-[checks.vuna-lint]
-kind = "static"
-cost = "fast"
-estimate = 30
-script = "vuna-lint.sh"
-needs = ["vuna", "exec-path"]
-triggers = { always = true }
-
-[checks.vuna-typecheck]
-kind = "static"
-cost = "fast"
-estimate = 60
-script = "vuna-typecheck.sh"
-needs = ["vuna", "exec-path"]
-triggers = { always = true }
 
 [checks.vuna-static]
 kind = "static"

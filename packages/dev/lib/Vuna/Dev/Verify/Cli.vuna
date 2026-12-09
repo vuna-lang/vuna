@@ -12,8 +12,8 @@ import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
 import Vuna.Dev.Verify.Catalog
 import Vuna.Dev.Verify.Plan
+import Vuna.Dev.Verify.Run as Run
 import Vunac.Base.Check
-import Base.Thread.Par as Par
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
@@ -21,12 +21,6 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 import Base.Data.List as List
-
--- | 一个待运行 check：名字、完整 argv、日志路径。
-record Job where
-  jobName : String
-  jobArgv : List String
-  jobLog : String
 
 -- | `vuna-dev verify` 的入口。
 export verifyArgs : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => List String -> Eff r Int
@@ -57,7 +51,7 @@ printSpecs [] = pure 0
 printSpecs (spec :: rest) =
   do
     _ <-
-      consolePrint "${spec.checkName}\t${spec.checkKind}\t${spec.checkCost}\t${spec.checkScript}\n"
+      consolePrint "${spec.checkName}\t${spec.checkKind}\t${spec.checkCost}\t${executionOf spec}\n"
     printSpecs rest
 
 -- | `verify validate`：登记表、脚本、能力名与 profile 覆盖的一致性。
@@ -78,10 +72,12 @@ validateArgs more =
                 missing <- missingScripts reg
                 let unknownNeeds = collectUnknownNeeds reg.registryChecks
                 let badSpecs = concatMap specProblems reg.registryChecks
-                let referenced = nubNames (map checkScriptOf reg.registryChecks)
+                let caseScripts = concatMap caseScriptPathsOf reg.registryChecks
+                let referenced = nubNames $ append (map checkScriptOf reg.registryChecks) $ map baseNameOf caseScripts
+                missingCase <- missingCaseScripts reg caseScripts
                 dir <- fsReadDir "${reg.registryRoot}/checks"
                 let orphans = filter (\f => endsWith ".sh" f && not (memName f referenced)) dir
-                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) $ append badSpecs $ append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) $ append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) $ coverageProblems reg
+                let problems = append (map (\n => "登记项 ${n} 的脚本不存在") missing) $ append (map (\p => "case 引用的脚本不存在：${p}") missingCase) $ append badSpecs $ append (map (\n => "登记项 ${n} 引用了未知能力") unknownNeeds) $ append (map (\f => "脚本 checks/${f} 未被任何登记项引用") orphans) $ coverageProblems reg
                 if problems == [] then
                   do
                     _ <- consolePrint "validate: ok (${strOfInt (length reg.registryChecks)} checks, ${strOfInt (length referenced)} scripts)\n"
@@ -96,11 +92,59 @@ specProblems : CheckSpec -> List String
 specProblems spec =
   append
     (if memName spec.checkKind validKinds then [] else ["登记项 ${spec.checkName} 的 kind 未知：${spec.checkKind}"])
-    (append (if memName spec.checkCost validCosts then [] else ["登记项 ${spec.checkName} 的 cost 未知：${spec.checkCost}"]) (append (if xor (spec.checkScript == "") (spec.checkPackage == "") then [] else ["登记项 ${spec.checkName} 必须且只能有 script 或 package 之一"]) (if hasTrigger spec.checkTriggers then [] else ["登记项 ${spec.checkName} 没有 triggers"])))
+    $ append
+      (if memName spec.checkCost validCosts then [] else ["登记项 ${spec.checkName} 的 cost 未知：${spec.checkCost}"])
+    $ append
+      (if executionForms spec == 1 then [] else ["登记项 ${spec.checkName} 必须且只能有 script、package 或 case 之一"])
+    $ append
+      (if hasTrigger spec.checkTriggers then [] else ["登记项 ${spec.checkName} 没有 triggers"])
+      (if spec.checkCaseDir /= "" && spec.checkDescription == "" then ["case ${spec.checkCaseDir} 缺少 description"] else [])
 
--- | 内部：布尔异或。
-xor : Bool -> Bool -> Bool
-xor a b = not (a == b)
+-- | 内部：执行来源的个数。
+executionForms : CheckSpec -> Int
+executionForms spec =
+  (if spec.checkScript == "" then 0 else 1)
+    + (if spec.checkPackage == "" then 0 else 1) + (if spec.checkCaseDir == "" then 0 else 1)
+
+-- | 内部：执行来源的展示文本。
+executionOf : CheckSpec -> String
+executionOf spec =
+  if spec.checkScript /= "" then
+    spec.checkScript
+  else if spec.checkPackage /= "" then "package:${spec.checkPackage}" else spec.checkCaseDir
+
+-- | 内部：case 步骤里引用的 `checks/*.sh` 路径。
+caseScriptPathsOf : CheckSpec -> List String
+caseScriptPathsOf spec = concatMap stepScripts spec.checkSteps
+
+-- | 内部：单步里的脚本路径。
+stepScripts : GateStep -> List String
+stepScripts step = filter (\a => startsWith "checks/" a && endsWith ".sh" a) step.stepArgv
+
+-- | 内部：路径 basename。
+baseNameOf : String -> String
+baseNameOf path =
+  case split "/" path of
+    [] => path
+    parts => lastString parts
+
+-- | 内部：字符串列表最后一个元素。
+lastString : List String -> String
+lastString [x] = x
+lastString (_ :: rest) = lastString rest
+lastString [] = ""
+
+-- | 内部：case 引用的脚本是否存在。
+missingCaseScripts : Member nFs FsOp r => Registry -> List String -> Eff r (List String)
+missingCaseScripts reg paths = missingCaseScriptsGo reg paths []
+
+-- | 内部：missingCaseScripts 的递归实现。
+missingCaseScriptsGo : Member nFs FsOp r => Registry -> List String -> List String -> Eff r (List String)
+missingCaseScriptsGo _ [] acc = pure (reverse acc)
+missingCaseScriptsGo reg (path :: rest) acc =
+  do
+    exists <- fsFileExists "${reg.registryRoot}/${path}"
+    missingCaseScriptsGo reg rest (if exists then acc else path :: acc)
 
 -- | 内部：登记项是否至少有一个触发条件。
 hasTrigger : Triggers -> Bool
@@ -192,20 +236,10 @@ runArgs more =
                     case plan.planDeferred of
                       [] => consolePrint "\n"
                       _ => consolePrint ", deferred ${strOfInt (length plan.planDeferred)} to ${deferredOwner plan.planDeferred}\n"
-                    resolved <- resolveAll reg (flagInt 0 parsed "timeout") (flagSet parsed "host") plan.planItems
-                    case sequenceChecks resolved of
+                    ran <- Run.runPlan reg (flagSet parsed "host") (maxInt 1 (flagInt 1 parsed "jobs")) (flagInt 0 parsed "timeout") plan.planItems
+                    case ran of
                       ErrC e => toolError (diagText e)
-                      OkC jobList =>
-                        do
-                          _ <- childRunIn reg.registryRoot ["mkdir", "-p", "${reg.registryRoot}/.ci/checks"]
-                          _ <- ensureDirs reg.registryRoot jobList
-                          t0 <- clockNow
-                          results <- runJobs (maxInt 1 (flagInt 1 parsed "jobs")) reg.registryRoot jobList
-                          t1 <- clockNow
-                          failed <- reportAll jobList results
-                          let passed = length jobList - failed
-                          _ <- consolePrint "\nverify: ${strOfInt passed} passed, ${strOfInt failed} failed (${strOfInt ((t1 - t0) / 1000)}ms)\n"
-                          pure (if failed == 0 then 0 else 1)
+                      OkC code => pure code
 
 -- | 内部：第一个被推迟项的承接 profile。
 deferredOwner : List (String, String) -> String
@@ -369,154 +403,6 @@ refOf item = if item.itemShard == "" then item.itemId else "${item.itemId}@${ite
 matrixEntry : String -> List String -> Int -> String
 matrixEntry name refs jobs =
   "{\"name\":\"${name}\",\"refs\":\"${join " " refs}\",\"jobs\":${strOfInt jobs}}"
-
--- | 内部：把计划项解析成 Job（环境能力在解析期检查）。
-resolveAll : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Int -> Bool -> List PlanItem -> Eff r (List (Check Job))
-resolveAll reg timeout host items = resolveAllGo reg timeout host items []
-
--- | 内部：resolveAll 的递归实现。
-resolveAllGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Int -> Bool -> List PlanItem -> List (Check Job) -> Eff r (List (Check Job))
-resolveAllGo _ _ _ [] acc = pure (reverse acc)
-resolveAllGo reg timeout host (item :: rest) acc =
-  case findCheck reg item.itemId of
-    Nothing => resolveAllGo reg timeout host rest acc
-    Just spec =>
-      do
-        job <- resolveJob reg timeout host spec item
-        resolveAllGo reg timeout host rest (job :: acc)
-
--- | 内部：单个执行项的环境与 argv。
-resolveJob : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Int -> Bool -> CheckSpec -> PlanItem -> Eff r (Check Job)
-resolveJob reg timeout host spec item =
-  do
-    missing <- if host then pure [] else missingNeeds spec.checkNeeds []
-    if missing /= [] then
-      pure (err "${spec.checkName} 缺少环境：${join " " (map needEnvName missing)}（请在 `nix develop .#check` 中运行）")
-    else
-      let
-        suffix = if item.itemShard == "" then "" else "@" ++ replaceSlash item.itemShard
-        baseName = spec.checkName ++ suffix
-        outDir = "${reg.registryRoot}/.ci/checks/${baseName}"
-        logPath = "${outDir}/output.log"
-        pairs = append (append spec.checkEnv (shardEnv spec item)) (append [("VUNA_SUITE_AREAS", join " " reg.registryAreas), ("VUNA_VERIFY_ENV", if host then "host" else "nix")] [])
-        timeoutArgv = if timeout > 0 then ["timeout", strOfInt timeout] else []
-        argv = if spec.checkPackage /= "" then append ["sh", "-c", "log=$1; shift; exec \"$@\" >\"$log\" 2>&1", "verify", logPath] (append timeoutArgv (append ["nix", "build", "--no-link", ".#${spec.checkPackage}"] [])) else append ["sh", "-c", "log=$1; shift; exec \"$@\" >\"$log\" 2>&1", "verify", logPath] (append timeoutArgv (append ["env"] (append (mapEnv pairs) ["sh", "${reg.registryRoot}/checks/${spec.checkScript}", outDir])))
-      in pure $ OkC $ Job baseName argv logPath
-
--- | 内部：分片字符串转 job 名。
-replaceSlash : String -> String
-replaceSlash shard =
-  case split "/" shard of
-    [i, n] => "${i}-${n}"
-    _ => shard
-
--- | 分片时注入 `VUNA_TEST_SHARD`，并把 `VUNA_TEST_MIN_CASES` 下限按片缩小。
-shardEnv : CheckSpec -> PlanItem -> List (String, String)
-shardEnv spec item =
-  case split "/" item.itemShard of
-    [i, n] =>
-      let
-        parts = parseIntOr 1 n
-        scaled = map (scaleEnvPair parts) spec.checkEnv
-      in append [("VUNA_TEST_SHARD", item.itemShard)] scaled
-    _ => []
-
--- | 内部：按片缩小 min-cases 下限。
-scaleEnvPair : Int -> (String, String) -> (String, String)
-scaleEnvPair parts (key, value) =
-  if key == "VUNA_TEST_MIN_CASES" && parts > 1 then
-    (key, strOfInt (maxInt 1 (parseIntOr 0 value * 85 / (100 * parts))))
-  else
-    (key, value)
-
--- | 内部：环境对转 `K=V`。
-mapEnv : List (String, String) -> List String
-mapEnv [] = []
-mapEnv ((k, v) :: rest) = "${k}=${v}" :: mapEnv rest
-
--- | 内部：缺失的能力名。
-missingNeeds : Member nEnv EnvOp r => List String -> List String -> Eff r (List String)
-missingNeeds [] acc = pure (reverse acc)
-missingNeeds (name :: rest) acc =
-  do
-    value <- envGetEnv (needEnvName name)
-    missingNeeds rest (if value == "" then name :: acc else acc)
-
--- | 内部：建输出目录。
-ensureDirs : Member nProcess ProcessOp r => String -> List Job -> Eff r Int
-ensureDirs _ [] = pure 0
-ensureDirs root (job :: rest) =
-  do
-    _ <- childRunIn root ["mkdir", "-p", dirOf job.jobLog]
-    ensureDirs root rest
-
--- | 内部：并行执行。
-runJobs : Member nProcess ProcessOp r => Int -> String -> List Job -> Eff r (List (Result Int))
-runJobs jobs root jobList = Par.parMapEffWith jobs runProcessResult (runJobIn root) jobList
-
--- | 内部：在仓库根执行一个 job。
-runJobIn : String -> Job -> Eff [ProcessOp] Int
-runJobIn root job = childRunIn root job.jobArgv
-
--- | 内部：打印结果并汇总失败数。
-reportAll : Member nFs FsOp r, Member nConsole ConsoleOp r => List Job -> List (Result Int) -> Eff r Int
-reportAll [] _ = pure 0
-reportAll _ [] = pure 0
-reportAll (job :: rest) (result :: results) =
-  case result of
-    Ok code =>
-      do
-        failed <- reportOne job code
-        more <- reportAll rest results
-        pure (failed + more)
-    Err message =>
-      do
-        _ <- consolePrint "FAIL ${job.jobName}: ${message}\n"
-        more <- reportAll rest results
-        pure (more + 1)
-
--- | 内部：打印单个结果。
-reportOne : Member nFs FsOp r, Member nConsole ConsoleOp r => Job -> Int -> Eff r Int
-reportOne job code =
-  if code == 0 then
-    do
-      _ <- consolePrint "ok   ${job.jobName}\n"
-      pure 0
-  else
-    do
-      _ <- consolePrint "FAIL ${job.jobName} (exit ${strOfInt code})\n"
-      exists <- fsFileExists job.jobLog
-      if exists then
-        do
-          log <- fsReadFile job.jobLog
-          _ <- consolePrint (tailLines 40 log)
-          pure 1
-      else
-        pure 1
-
--- | 内部：日志尾部。
-tailLines : Int -> String -> String
-tailLines n text = join "\n" $ reverse $ take n $ reverse $ lines text
-
--- | 内部：List (Check a) → Check (List a)。
-sequenceChecks : List (Check a) -> Check (List a)
-sequenceChecks [] = OkC []
-sequenceChecks (x :: rest) =
-  bind x (\value => bind (sequenceChecks rest) (\values => OkC (value :: values)))
-
--- | 内部：路径目录部分。
-dirOf : String -> String
-dirOf path =
-  case split "/" path of
-    [] => "."
-    [_file] => "."
-    parts => join "/" (dropLast parts)
-
--- | 内部：去掉末元素。
-dropLast : List a -> List a
-dropLast [] = []
-dropLast [_] = []
-dropLast (x :: rest) = x :: dropLast rest
 
 -- | 内部：整数转字符串。
 strOfInt : Int -> String

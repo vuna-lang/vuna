@@ -1,0 +1,208 @@
+-- | `vuna-dev verify run` 的统一执行层：把计划项物化成 `Test.Case`，交给
+-- `Test.Driver` 调度与报告。
+--
+-- 门禁与产品测试共用 `Test.Engine` / `Test.Report`；本模块只保留 verify 的选择与
+-- 环境适配：能力检查、`env` / 分片变量注入、仓库根 cwd 与每项输出目录。
+module Vuna.Dev.Verify.Run where
+
+import Base
+import Vuna.Dev.Verify.Catalog
+import Vuna.Dev.Verify.Plan
+import Vunac.Base.Check
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Data.List as List
+import Test.Case as TCase
+import Test.Driver as TDriver
+import Test.Engine as TEngine
+import Test.Env as TEnv
+import Test.Exec as TExec
+import Test.Expect as TExpect
+import Test.Observe as TObserve
+import Test.Report as TReport
+import Test.Source as TSource
+
+-- | 执行一份计划；返回进程退出码。
+export runPlan : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
+runPlan reg host jobs timeout items =
+  do
+    built <- casesOfPlan reg host timeout items
+    case built of
+      ErrC e => pure (ErrC e)
+      OkC cases =>
+        do
+          tenv <- testEnvOf reg.registryRoot
+          let
+            engine = { TEngine.defaultOpts | optsJobs = jobs }
+            dopts = { TDriver.defaultDriverOpts | driverEngine = engine }
+            source = TSource.Source "verify" reg.registryRoot cases
+            driver = TDriver.withCost costOfCase $ TDriver.withOpts dopts $ TDriver.addSource source TDriver.emptyDriver
+          results <- raise (TDriver.runIO tenv driver)
+          _ <- consolePrint (TDriver.render driver results ++ "\n")
+          let s = TReport.summarize results
+          let passed = s.summaryTotal - s.summaryFailed - s.summarySkipped
+          _ <- consolePrint "verify: ${strFromInt passed} passed, ${strFromInt s.summaryFailed} failed, ${strFromInt s.summarySkipped} skipped\n"
+          pure $ OkC $ TDriver.exitCode driver results
+
+-- | 内部：LPT 权重。
+costOfCase : TCase.Case -> Int
+costOfCase c = if c.caseMeta.metaCostHint > 0 then c.caseMeta.metaCostHint else 1
+
+-- | 内部：测试运行环境快照。
+testEnvOf : Member nEnv EnvOp r => String -> Eff r TEnv.Env
+testEnvOf root =
+  do
+    store <- envGetEnv "VUNA_PKG_STATE"
+    base <- envGetEnv "VUNA_BASE"
+    let tmp = "${root}/.ci/tmp"
+    let storePath = if store == "" then "${root}/.ci/state" else store
+    let basePath = if base == "" then "${root}/packages/base" else base
+    pure (TEnv.mkEnv tmp storePath basePath root)
+
+-- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
+casesOfPlan : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
+casesOfPlan reg host timeout items = casesOfPlanGo reg host timeout items []
+
+-- | 内部：逐项物化。
+casesOfPlanGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
+casesOfPlanGo _ _ _ [] acc = pure $ OkC $ reverse acc
+casesOfPlanGo reg host timeout (item :: rest) acc =
+  case findCheck reg item.itemId of
+    Nothing => pure (err "未登记的 check：${item.itemId}")
+    Just spec =>
+      do
+        missing <- missingNeeds spec.checkNeeds []
+        if missing /= [] && not host then
+          pure (err "${spec.checkName} 缺少环境：${join " " (map needEnvName missing)}（请在 `nix develop .#check` 中运行）")
+        else
+          do
+            vuna <- envGetEnv "VUNA"
+            base <- envGetEnv "VUNA_BASE"
+            let
+              baseName = itemName item
+              outDir = "${reg.registryRoot}/.ci/checks/${baseName}"
+              pairs = append (append spec.checkEnv (shardEnv spec item)) [("VUNA_SUITE_AREAS", join " " reg.registryAreas), ("VUNA_VERIFY_ENV", if host then "host" else "nix")]
+              expansions = [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base), ("$VUNA", vuna)]
+              steps = stepsOf reg spec outDir timeout
+              meta = { TCase.defaultMeta | metaTags = tagsOf spec, metaCost = spec.checkCost, metaLane = TCase.Process, metaIsolation = TCase.Private, metaCostHint = spec.checkEstimate }
+              state = if missing == [] then TCase.Ready else TCase.Skipped "缺少环境：${join " " (map needEnvName missing)}"
+              body = gateBody reg.registryRoot outDir pairs expansions steps timeout
+            casesOfPlanGo reg host timeout rest (TCase.Case baseName meta state body :: acc)
+
+-- | 内部：计划项的唯一名字（分片带 `@i-N`）。
+itemName : PlanItem -> String
+itemName item =
+  if item.itemShard == "" then item.itemId else "${item.itemId}@${replaceSlash item.itemShard}"
+
+-- | 内部：分片字符串转名字段。
+replaceSlash : String -> String
+replaceSlash shard =
+  case split "/" shard of
+    [i, n] => "${i}-${n}"
+    _ => shard
+
+-- | 内部：报告的 tag。
+tagsOf : CheckSpec -> List String
+tagsOf spec =
+  append (map (\a => "area:${a}") spec.checkTriggers.trigAreas)
+    $ append (map (\t => "type:${t}") spec.checkTriggers.trigTypes)
+    $ append ["kind:${spec.checkKind}"]
+    $ append
+      (if spec.checkSample then ["sample"] else [])
+      (if spec.checkShard then ["shard"] else [])
+
+-- | 内部：一个 check 的执行步骤。
+stepsOf : Registry -> CheckSpec -> String -> Int -> List GateStep
+stepsOf reg spec outDir timeout =
+  if spec.checkCaseDir /= "" then
+    spec.checkSteps
+  else if spec.checkPackage /= "" then
+    [
+      GateStep
+        ["nix", "build", "--no-link", ".#${spec.checkPackage}"]
+        (if timeout > 0 then timeout else 0)
+        True
+        [TExpect.EExit 0]
+        False
+    ]
+  else
+    [
+      GateStep
+        ["sh", "${reg.registryRoot}/checks/${spec.checkScript}", outDir]
+        (if timeout > 0 then timeout else 0)
+        True
+        [TExpect.EExit 0]
+        True
+    ]
+
+-- | 内部：case body：建输出目录，逐步执行并记录断言。
+gateBody : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+gateBody root outDir pairs expansions steps timeout =
+  do
+    _ <- TEnv.hostEnsureDir outDir
+    gateSteps root outDir pairs expansions steps timeout
+
+-- | 内部：逐步执行。
+gateSteps : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+gateSteps _ _ _ _ [] _ = pure MkUnit
+gateSteps root outDir pairs expansions (step :: rest) timeout =
+  do
+    let
+      stepTimeout = if step.stepTimeout > 0 then step.stepTimeout else timeout
+      argv0 = map (expandArg expansions) step.stepArgv
+      argv = if step.stepEnv then append ["env"] (append (mapEnv pairs) argv0) else argv0
+    obs <- TExec.runBuiltinExec (TExec.ExecStep argv root stepTimeout step.stepMerge Nothing outDir)
+    _ <- mapM (\e => TEnv.check (TObserve.checkObservation obs e)) step.stepExpects
+    gateSteps root outDir pairs expansions rest timeout
+
+-- | 内部：替换固定的路径占位符。
+expandArg : List (String, String) -> String -> String
+expandArg expansions text =
+  foldl (\acc, pair => replaceAll (firstOf pair) (secondOf pair) acc) text expansions
+
+-- | 内部：纯文本替换。
+replaceAll : String -> String -> String -> String
+replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text)
+
+-- | 内部：环境对转 `K=V`。
+mapEnv : List (String, String) -> List String
+mapEnv [] = []
+mapEnv ((k, v) :: rest) = "${k}=${v}" :: mapEnv rest
+
+-- | 内部：分片时注入 `VUNA_TEST_SHARD`，并把 `VUNA_TEST_MIN_CASES` 下限按片缩小。
+shardEnv : CheckSpec -> PlanItem -> List (String, String)
+shardEnv spec item =
+  case split "/" item.itemShard of
+    [_, n] =>
+      let
+        parts = parseIntOr 1 n
+        scaled = map (scaleEnvPair parts) spec.checkEnv
+      in append [("VUNA_TEST_SHARD", item.itemShard)] scaled
+    _ => []
+
+-- | 内部：按片缩小 min-cases 下限。
+scaleEnvPair : Int -> (String, String) -> (String, String)
+scaleEnvPair parts (key, value) =
+  if key == "VUNA_TEST_MIN_CASES" && parts > 1 then
+    (key, strOfInt (maxInt 1 (parseIntOr 0 value * 85 / (100 * parts))))
+  else
+    (key, value)
+
+-- | 内部：缺失的能力名。
+missingNeeds : Member nEnv EnvOp r => List String -> List String -> Eff r (List String)
+missingNeeds [] acc = pure (reverse acc)
+missingNeeds (name :: rest) acc =
+  do
+    value <- envGetEnv (needEnvName name)
+    missingNeeds rest (if value == "" then name :: acc else acc)
+
+-- | 内部：整数较大值。
+maxInt : Int -> Int -> Int
+maxInt a b = if a > b then a else b
+
+-- | 内部：整数转字符串。
+strOfInt : Int -> String
+strOfInt n = strFromInt n

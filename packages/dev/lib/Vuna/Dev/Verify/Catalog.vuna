@@ -7,7 +7,9 @@ module Vuna.Dev.Verify.Catalog where
 
 import Base
 import Vunac.Base.Check
+import Vunac.Base.Walk
 import Vunac.Frontend.Toml
+import Test.Expect
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
@@ -18,6 +20,14 @@ export record Triggers where
   trigAreas : List String
   trigTypes : List String
   trigSeed : Bool
+
+-- | 一条 case 声明的执行步骤。
+export record GateStep where
+  stepArgv : List String
+  stepTimeout : Int
+  stepMerge : Bool
+  stepExpects : List Expect
+  stepEnv : Bool
 
 -- | 一个登记 check。
 export record CheckSpec where
@@ -33,6 +43,9 @@ export record CheckSpec where
   checkSample : Bool
   checkOnly : List String
   checkTriggers : Triggers
+  checkCaseDir : String
+  checkSteps : List GateStep
+  checkDescription : String
 
 -- | 登记表快照：仓库根、全部 check、area 词表。
 export record Registry where
@@ -119,11 +132,14 @@ loadRegistry =
     else
       do
         text <- fsReadFile "${root}/checks/registry.toml"
-        pure (buildRegistry root text)
+        extra <- loadCaseChecks root
+        case extra of
+          ErrC e => pure (ErrC e)
+          OkC cases => pure (buildRegistry root text cases)
 
--- | 内部：解析 TOML 树。
-buildRegistry : String -> String -> Check Registry
-buildRegistry root text =
+-- | 内部：解析 TOML 树，并入 `checks/cases/` 的 case 声明。
+buildRegistry : String -> String -> List CheckSpec -> Check Registry
+buildRegistry root text extra =
   bind (parseTomlDoc "${root}/checks/registry.toml" text) (
       \doc =>
         case lookupValue "meta" doc of
@@ -131,13 +147,198 @@ buildRegistry root text =
             bind (metaAreas meta) (
                 \areas =>
                   case lookupValue "checks" doc of
-                    Just (TTable entries) => bind (traverse parseCheck entries) (\checks => OkC (Registry root checks areas))
+                    Just (TTable entries) =>
+                      bind (traverse parseCheck entries) (
+                          \checks =>
+                            let
+                              all = append checks extra
+                            in case duplicateNames all of
+                              [] => OkC (Registry root all areas)
+                              dups => err "check 重复登记：${join " " dups}"
+                        )
                     Just _ => err "[checks] 必须是表"
                     Nothing => err "缺少 [checks]"
               )
           Just _ => err "[meta] 必须是表"
           Nothing => err "缺少 [meta]"
     )
+
+-- | 内部：重复的 check 名。
+duplicateNames : List CheckSpec -> List String
+duplicateNames specs = duplicates (map checkNameOf specs)
+
+-- | 内部：列表里出现超过一次的名字。
+duplicates : List String -> List String
+duplicates names = filter (\n => countName n names > 1) (nubNames names)
+
+-- | 内部：名字出现次数。
+countName : String -> List String -> Int
+countName name [] = 0
+countName name (x :: rest) = (if name == x then 1 else 0) + countName name rest
+
+-- | 内部：读 `checks/cases/<name>/case.toml`；目录不存在时为空。
+loadCaseChecks : Member nFs FsOp r => String -> Eff r (Check (List CheckSpec))
+loadCaseChecks root =
+  do
+    let dir = "${root}/checks/cases"
+    exists <- fsIsDirectory dir
+    if not exists then
+      pure (OkC [])
+    else
+      do
+        names <- fsReadDir dir
+        loadCaseChecksGo root names []
+
+-- | 内部：逐个读取 case 目录。
+loadCaseChecksGo : Member nFs FsOp r => String -> List String -> List CheckSpec -> Eff r (Check (List CheckSpec))
+loadCaseChecksGo root [] acc = pure $ OkC $ reverse acc
+loadCaseChecksGo root (name :: rest) acc =
+  let
+    file = "${root}/checks/cases/${name}/case.toml"
+  in do
+    exists <- fsFileExists file
+    if not exists then
+      loadCaseChecksGo root rest acc
+    else
+      do
+        text <- fsReadFile file
+        case parseGateCase file name text of
+          ErrC e => pure (ErrC e)
+          OkC spec => loadCaseChecksGo root rest (spec :: acc)
+
+-- | 内部：解析 `checks/cases/<name>/case.toml`。
+parseGateCase : String -> String -> String -> Check CheckSpec
+parseGateCase file dir text =
+  bind (parseTomlDoc file text) (
+      \doc =>
+        case lookupValue "case" doc of
+          Just (TTable fields) =>
+            bind (strField "id" fields) (
+                \id =>
+                  bind (optStrField "cost" fields) (
+                      \cost =>
+                        bind (optStrListField "tags" fields) (
+                            \tags =>
+                              bind (optStrListField "requires" fields) (
+                                  \requires =>
+                                    bind (optIntField "weight" fields) (
+                                        \weight =>
+                                          bind (optIntField "timeout" fields) (
+                                              \timeout =>
+                                                bind (strField "description" fields) (
+                                                    \description =>
+                                                      if not (id == dir) then
+                                                        err "case id 必须与目录名一致：${dir} vs ${id}"
+                                                      else
+                                                        case lookupValue "observe" doc of
+                                                          Just (TTableArray observes) => bind (traverse (parseGateStep (fromMaybe 0 timeout)) observes) (\steps => OkC (CheckSpec id (fromMaybe "static" (tagValue "kind:" tags)) (fromMaybe "fast" cost) "" "" requires [] (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" steps description))
+                                                          Just _ => err "observe 必须是表数组"
+                                                          Nothing => err "缺少 [[observe]]"
+                                                  )
+                                            )
+                                      )
+                                )
+                          )
+                    )
+              )
+          Just _ => err "[case] 必须是表"
+          Nothing => err "缺少 [case]"
+    )
+
+-- | 内部：由 tags 派生触发条件。
+triggersOfTags : List String -> Triggers
+triggersOfTags tags =
+  Triggers
+    (memName "always" tags)
+    (tagValues "area:" tags)
+    (tagValues "type:" tags)
+    (memName "seed" tags)
+
+-- | 内部：取首个前缀命中的 tag 值。
+tagValue : String -> List String -> Maybe String
+tagValue prefix tags = firstJust (map (stripPrefix prefix) tags)
+
+-- | 内部：取全部前缀命中的 tag 值。
+tagValues : String -> List String -> List String
+tagValues prefix tags = mapMaybe (stripPrefix prefix) tags
+
+-- | 内部：去掉前缀。
+stripPrefix : String -> String -> Maybe String
+stripPrefix prefix text =
+  if startsWith prefix text then
+    Just (substring (byteLength prefix) (byteLength text) text)
+  else
+    Nothing
+
+-- | 内部：第一个 `Just`。
+firstJust : List (Maybe a) -> Maybe a
+firstJust [] = Nothing
+firstJust ((Just x) :: _) = Just x
+firstJust (Nothing :: rest) = firstJust rest
+
+-- | 内部：一条 observe 里除 `exit` 之外的期望。
+gateExpects : List (String, TomlValue) -> List Expect
+gateExpects fields =
+  foldl
+    (\acc, xs => append acc xs)
+    []
+    [map EContains (stringsOf "out-contains" fields), map ENotContains (stringsOf "out-not-contains" fields), map EFileExists (stringsOf "file-exists" fields), map EFileAbsent (stringsOf "file-absent" fields), map EText (maybeList (stringOf "out-equals" fields)), map EFileText (maybeList (stringOf "out-equals-file" fields))]
+
+-- | 内部：解析一条 `[[observe]]`。
+parseGateStep : Int -> List (String, TomlValue) -> Check GateStep
+parseGateStep defaultTimeout fields =
+  bind (exitExpectOf fields) (
+      \exitE =>
+        let
+          others = gateExpects fields
+          expects = if isEmpty exitE && isEmpty others then [EExit 0] else append exitE others
+          argv = stringsOf "exec" fields
+          timeout = fromMaybe defaultTimeout (intOf "timeout" fields)
+          merge = fromMaybe False (boolOf "merge" fields)
+        in if argv == [] then err "observe.exec 不能为空" else OkC (GateStep argv timeout merge expects True)
+    )
+
+-- | 内部：`exit` 期望。
+exitExpectOf : List (String, TomlValue) -> Check (List Expect)
+exitExpectOf fields =
+  case lookupValue "exit" fields of
+    Just (TInt n) => OkC [EExit n]
+    Just (TStr "nonzero") => OkC [EExitNonZero]
+    Just _ => err "observe.exit 必须是整数或 \"nonzero\""
+    Nothing => OkC []
+
+-- | 内部：字符串数组字段。
+stringsOf : String -> List (String, TomlValue) -> List String
+stringsOf key fields =
+  case lookupValue key fields of
+    Just (TArray xs) => fromMaybe [] (arrayStrings xs)
+    _ => []
+
+-- | 内部：字符串字段。
+stringOf : String -> List (String, TomlValue) -> Maybe String
+stringOf key fields =
+  case lookupValue key fields of
+    Just (TStr s) => Just s
+    _ => Nothing
+
+-- | 内部：整数字段。
+intOf : String -> List (String, TomlValue) -> Maybe Int
+intOf key fields =
+  case lookupValue key fields of
+    Just (TInt n) => Just n
+    _ => Nothing
+
+-- | 内部：布尔字段。
+boolOf : String -> List (String, TomlValue) -> Maybe Bool
+boolOf key fields =
+  case lookupValue key fields of
+    Just (TBool b) => Just b
+    _ => Nothing
+
+-- | 内部：`Maybe` 转列表。
+maybeList : Maybe a -> List a
+maybeList Nothing = []
+maybeList (Just x) = [x]
 
 -- | 内部：解析 [meta].areas。
 metaAreas : List (String, TomlValue) -> Check (List String)
@@ -155,7 +356,7 @@ parseCheck : (String, TomlValue) -> Check CheckSpec
 parseCheck (name, TTable fields) =
   bind
     (strField "kind" fields)
-    (\kind => bind (strField "cost" fields) (\cost => bind (optStrField "script" fields) (\script => bind (optStrField "package" fields) (\pkg => bind (optStrListField "needs" fields) (\needs => bind (envField fields) (\env => bind (optIntField "estimate" fields) (\estimate => bind (optBoolField "shard" fields) (\shard => bind (optBoolField "sample" fields) (\sample => bind (optStrListField "only" fields) (\only => bind (triggersField fields) (\triggers => OkC (CheckSpec name kind cost (fromMaybe "" script) (fromMaybe "" pkg) needs env (fromMaybe 60 estimate) (fromMaybe False shard) (fromMaybe False sample) only triggers))))))))))))
+    (\kind => bind (strField "cost" fields) (\cost => bind (optStrField "script" fields) (\script => bind (optStrField "package" fields) (\pkg => bind (optStrListField "needs" fields) (\needs => bind (envField fields) (\env => bind (optIntField "estimate" fields) (\estimate => bind (optBoolField "shard" fields) (\shard => bind (optBoolField "sample" fields) (\sample => bind (optStrListField "only" fields) (\only => bind (triggersField fields) (\triggers => OkC (CheckSpec name kind cost (fromMaybe "" script) (fromMaybe "" pkg) needs env (fromMaybe 60 estimate) (fromMaybe False shard) (fromMaybe False sample) only triggers "" [] ""))))))))))))
 parseCheck (name, _) = err "[checks.${name}] 必须是表"
 
 -- | 内部：`triggers = { always / areas / types / seed }`。

@@ -6,8 +6,18 @@
 
 ## 登记、计划与执行
 
-`checks/registry.toml` 是唯一登记：每个 check 声明 `kind` / `cost` / `script`（或 `package`）/
-`needs` / `triggers`。`areas` / `only` / `shard` / `sample` 是选择与执行的修饰，不再有分组表。
+check 有两个登记来源，`vuna-dev verify` 合并读取：
+
+- `checks/registry.toml`：`kind` / `cost` / `script`（或 `package`）/ `needs` / `triggers`；
+  `areas` / `only` / `shard` / `sample` 是选择与执行的修饰。
+- `checks/cases/<name>/case.toml`：通用的 work item 声明（`id` / `cost` / `tags` / `requires` /
+  `weight` / `[[observe]]`）。`always` / `area:*` / `type:*` / `seed` tag 派生触发条件；
+  `kind:*` / `sample` / `shard` tag 保留门禁语义；`description` 取代该条目的 ledger 理由。
+  case 的 `[[observe]]` 由 `Test.Exec` 执行，断言走 `Test.Expect` / `Test.Observe`。
+
+门禁与测试共用 `Test.Case` / `Test.Driver` / `Test.Report` 的调度与报告；verify 只保留
+profile / 预算 / 触发选择与环境适配。`checks/cases` 目前承载 `vuna-fmt` / `vuna-lint` /
+`vuna-typecheck`，其余条目仍在 registry。
 
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
 - 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
