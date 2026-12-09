@@ -15,6 +15,8 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne
 vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne:
+  mov rax, 6819
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -45,6 +47,8 @@ vuna_gv_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne:
   jmp vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_auxKeyOne
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxKey
 vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxKey:
+  mov rax, 6820
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -113,6 +117,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxKey:
   jmp rt_str_from_int
 .globl vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache
 vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache:
+  mov rax, 6821
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96

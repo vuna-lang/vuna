@@ -18,6 +18,8 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_noSpan
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_noSpan:
+  mov rax, 1189
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -60,6 +62,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_noSpan:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagIndexGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagIndexGo:
+  mov rax, 1190
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -128,6 +132,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagIndexGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagIndexOf
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagIndexOf:
+  mov rax, 1191
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -146,6 +152,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagIndexOf:
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagIndexGo
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagOfIndex
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagOfIndex:
+  mov rax, 1192
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -214,6 +222,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_tagOfIndex:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt:
+  mov rax, 1193
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -238,26 +248,38 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_qtyTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_qtyTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9340]
+  mov rax, 1194
+  mov [rip + rt_alloc_owner], rax
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9351]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataKindTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataKindTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9341]
+  mov rax, 1195
+  mov [rip + rt_alloc_owner], rax
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9352]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataStyleTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_dataStyleTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9342]
+  mov rax, 1196
+  mov [rip + rt_alloc_owner], rax
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9353]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_interpPartTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_interpPartTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9343]
+  mov rax, 1197
+  mov [rip + rt_alloc_owner], rax
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9354]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_patTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_patTags:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9344]
+  mov rax, 1198
+  mov [rip + rt_alloc_owner], rax
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9355]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_doStmtTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_doStmtTags:
+  mov rax, 1199
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -268,6 +290,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_doStmtTags:
   jmp vuna_Base_x46_Class_x46_Enumerate_x46_allValues
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_bindingValueTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_bindingValueTags:
+  mov rax, 1200
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -278,6 +302,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_bindingValueTags:
   jmp vuna_Base_x46_Class_x46_Enumerate_x46_allValues
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_bindSigTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_bindSigTags:
+  mov rax, 1201
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -288,6 +314,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_bindSigTags:
   jmp vuna_Base_x46_Class_x46_Enumerate_x46_allValues
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_exprTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_exprTags:
+  mov rax, 1202
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -298,6 +326,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_exprTags:
   jmp vuna_Base_x46_Class_x46_Enumerate_x46_allValues
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_declTags
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_declTags:
+  mov rax, 1203
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -308,6 +338,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_declTags:
   jmp vuna_Base_x46_Class_x46_Enumerate_x46_allValues
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encQty
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encQty:
+  mov rax, 1204
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -337,7 +369,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encQty:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9345
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9356
   .L17:
   cmp rbx, 1
   jne .L19
@@ -358,7 +390,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encQty:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9345
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9356
   .L19:
   test rbx, rbx
   jne .L21
@@ -376,7 +408,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encQty:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9345
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9356
   .L21:
   call rt_trap_impossible
   .L22:
@@ -389,6 +421,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encQty:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataKind
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataKind:
+  mov rax, 1205
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -415,7 +449,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataKind:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9346
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9357
   .L24:
   cmp qword ptr [rbp-40], 0
   jne .L26
@@ -431,7 +465,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataKind:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9346
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9357
   .L26:
   call rt_trap_impossible
   .L27:
@@ -441,6 +475,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataKind:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataStyle
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataStyle:
+  mov rax, 1206
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -467,7 +503,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataStyle:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9347
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9358
   .L29:
   cmp qword ptr [rbp-40], 0
   jne .L31
@@ -483,7 +519,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataStyle:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9347
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9358
   .L31:
   call rt_trap_impossible
   .L32:
@@ -493,6 +529,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDataStyle:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMaybeQty
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMaybeQty:
+  mov rax, 1207
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -553,6 +591,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMaybeQty:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrListGo:
+  mov rax, 1208
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -606,6 +646,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrList:
+  mov rax, 1209
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -648,6 +690,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatList:
+  mov rax, 1210
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -697,6 +741,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
+  mov rax, 1211
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -785,7 +831,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L48:
   cmp rbx, 5
   jne .L50
@@ -828,7 +874,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L50:
   cmp rbx, 4
   jne .L52
@@ -869,7 +915,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L52:
   cmp rbx, 3
   jne .L54
@@ -923,7 +969,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L54:
   cmp rbx, 2
   jne .L56
@@ -955,7 +1001,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L56:
   cmp rbx, 1
   jne .L58
@@ -1009,7 +1055,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L58:
   test rbx, rbx
   jne .L60
@@ -1047,7 +1093,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L60:
   call rt_trap_impossible
   .L61:
@@ -1076,6 +1122,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrPatList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrPatList:
+  mov rax, 1212
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1125,6 +1173,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrPatList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrPatListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrPatListGo:
+  mov rax, 1213
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1195,6 +1245,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrPatListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
+  mov rax, 1214
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1260,7 +1312,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L71:
   cmp rbx, 5
   jne .L73
@@ -1294,7 +1346,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L73:
   cmp rbx, 4
   jne .L75
@@ -1327,7 +1379,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L75:
   cmp rbx, 3
   jne .L77
@@ -1372,7 +1424,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L77:
   cmp rbx, 2
   jne .L79
@@ -1401,7 +1453,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L79:
   cmp rbx, 1
   jne .L81
@@ -1446,7 +1498,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L81:
   test rbx, rbx
   jne .L83
@@ -1475,7 +1527,7 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   pop rbp
   add rsp, 8
   pop rbx
-  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
+  jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
   .L83:
   call rt_trap_impossible
   .L84:
@@ -1492,6 +1544,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPat:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExprList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExprList:
+  mov rax, 1215
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1541,6 +1595,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExprList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExprListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExprListGo:
+  mov rax, 1216
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1594,6 +1650,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExprListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatExprList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatExprList:
+  mov rax, 1217
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1643,6 +1701,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatExprList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatExprListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatExprListGo:
+  mov rax, 1218
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1719,6 +1779,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPatExprListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encBindingSig
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encBindingSig:
+  mov rax, 1219
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -1823,6 +1885,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encBindingSig:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encBindingValue
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encBindingValue:
+  mov rax, 1220
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1908,6 +1972,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encBindingValue:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encAltList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encAltList:
+  mov rax, 1221
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1957,6 +2023,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encAltList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encAltListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encAltListGo:
+  mov rax, 1222
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2026,6 +2094,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encAltListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClauses
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClauses:
+  mov rax, 1223
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2075,6 +2145,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClauses:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClausesGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClausesGo:
+  mov rax, 1224
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2144,6 +2216,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClausesGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStmtList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStmtList:
+  mov rax, 1225
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2193,6 +2267,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStmtList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStmtListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStmtListGo:
+  mov rax, 1226
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2395,6 +2471,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStmtListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPartList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPartList:
+  mov rax, 1227
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2444,6 +2522,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPartList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPartListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPartListGo:
+  mov rax, 1228
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -2573,6 +2653,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encPartListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrExprList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrExprList:
+  mov rax, 1229
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2622,6 +2704,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrExprList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrExprListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrExprListGo:
+  mov rax, 1230
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2692,6 +2776,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encStrExprListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExpr
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExpr:
+  mov rax, 1231
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3469,6 +3555,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encExpr:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMaybeExpr
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMaybeExpr:
+  mov rax, 1232
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3529,6 +3617,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMaybeExpr:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtor
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtor:
+  mov rax, 1233
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3571,6 +3661,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtor:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtorListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtorListGo:
+  mov rax, 1234
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3624,6 +3716,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtorListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtorList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtorList:
+  mov rax, 1235
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3666,6 +3760,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encCtorList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encField
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encField:
+  mov rax, 1236
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3700,6 +3796,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encField:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFieldListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFieldListGo:
+  mov rax, 1237
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3753,6 +3851,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFieldListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFieldList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFieldList:
+  mov rax, 1238
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3795,6 +3895,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFieldList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParam
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParam:
+  mov rax, 1239
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3828,6 +3930,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParam:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParamListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParamListGo:
+  mov rax, 1240
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3881,6 +3985,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParamListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParamList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParamList:
+  mov rax, 1241
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3923,6 +4029,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassParamList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethod
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethod:
+  mov rax, 1242
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3965,6 +4073,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethod:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethodListGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethodListGo:
+  mov rax, 1243
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4018,6 +4128,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethodListGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethodList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethodList:
+  mov rax, 1244
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4060,6 +4172,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encClassMethodList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDecls
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDecls:
+  mov rax, 1245
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4109,6 +4223,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDecls:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDeclsGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDeclsGo:
+  mov rax, 1246
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4162,6 +4278,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDeclsGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDecl
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encDecl:
+  mov rax, 1247
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4837,6 +4955,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decQty_lam235:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decQty
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decQty:
+  mov rax, 1248
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4962,6 +5082,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDataKind_lam249:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDataKind
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDataKind:
+  mov rax, 1249
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5087,6 +5209,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDataStyle_lam261:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDataStyle
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDataStyle:
+  mov rax, 1250
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5117,6 +5241,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDataStyle:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListDigitsGo
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListDigitsGo:
+  mov rax, 1251
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -5258,6 +5384,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListDigitsGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListDigits
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListDigits:
+  mov rax, 1252
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5299,6 +5427,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListDigits:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListHead
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decListHead:
+  mov rax, 1253
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -6128,6 +6258,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPat_lam294:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPat
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPat:
+  mov rax, 1254
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6175,6 +6307,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPat:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decStrPat
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decStrPat:
+  mov rax, 1255
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6323,6 +6457,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decStrPat:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPatList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPatList:
+  mov rax, 1256
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6401,6 +6537,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPatList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPatListItems
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decPatListItems:
+  mov rax, 1257
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -6708,6 +6846,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decInterpPart_lam352:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decInterpPart
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decInterpPart:
+  mov rax, 1258
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -7112,6 +7252,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDoStmt_lam366:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDoStmt
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDoStmt:
+  mov rax, 1259
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -9435,6 +9577,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExpr_lam384:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExpr
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExpr:
+  mov rax, 1260
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -9890,6 +10034,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decBinding_lam454:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decBinding
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decBinding:
+  mov rax, 1261
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10183,6 +10329,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decBindingValue_lam472:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decBindingValue
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decBindingValue:
+  mov rax, 1262
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10230,6 +10378,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decBindingValue:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decAlt
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decAlt:
+  mov rax, 1263
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10381,6 +10531,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decAlt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClause
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClause:
+  mov rax, 1264
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10542,6 +10694,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClause:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decStrExpr
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decStrExpr:
+  mov rax, 1265
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10690,6 +10844,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decStrExpr:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExprList
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExprList:
+  mov rax, 1266
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -10768,6 +10924,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExprList:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExprListItems
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExprListItems:
+  mov rax, 1267
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -10885,6 +11043,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExprListItems:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decCtor
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decCtor:
+  mov rax, 1268
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11085,6 +11245,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decCtor:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decField
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decField:
+  mov rax, 1269
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11249,6 +11411,8 @@ vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExpr:
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decExpr
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClassParam
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClassParam:
+  mov rax, 1270
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -11408,6 +11572,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClassParam:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClassMethod
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decClassMethod:
+  mov rax, 1271
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -13875,6 +14041,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecl_lam611:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecl
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecl:
+  mov rax, 1272
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -13922,6 +14090,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecl:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecls
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecls:
+  mov rax, 1273
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -14000,6 +14170,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecls:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDeclsItems
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDeclsItems:
+  mov rax, 1274
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -14117,6 +14289,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDeclsItems:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encImport
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encImport:
+  mov rax, 1275
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -14159,6 +14333,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encImport:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFixity
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFixity:
+  mov rax, 1276
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -14198,6 +14374,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encFixity:
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encStr
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMacroDecl
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encMacroDecl:
+  mov rax, 1277
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -14397,6 +14575,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decImport_lam682:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decImport
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decImport:
+  mov rax, 1278
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14585,6 +14765,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decFixity_lam686:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decFixity
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decFixity:
+  mov rax, 1279
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14776,6 +14958,8 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decMacroDecl_lam690:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decMacroDecl
 vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decMacroDecl:
+  mov rax, 1280
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -14854,8 +15038,10 @@ vuna_gv_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecl:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_decDecl
-.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9345
-vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9345:
+.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9356
+vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9356:
+  mov rax, 9263
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -14877,8 +15063,10 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9345:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
-.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9346
-vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9346:
+.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9357
+vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9357:
+  mov rax, 9264
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -14900,8 +15088,10 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9346:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
-.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9347
-vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9347:
+.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9358
+vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9358:
+  mov rax, 9265
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -14923,8 +15113,10 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9347:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Encoding_x46_encTag
-.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348
-vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9348:
+.globl vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359
+vuna_Vunac_x46_Frontend_x46_Canonical_x46_Ast_x46_encTagAt_x36_s9359:
+  mov rax, 9266
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

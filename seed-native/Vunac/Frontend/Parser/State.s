@@ -90,6 +90,8 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_mkState
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_mkState:
+  mov rax, 5883
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -232,6 +234,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_mkState:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_mkStateAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_mkStateAt:
+  mov rax, 5884
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -364,6 +368,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_mkStateAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_eventsOf
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_eventsOf:
+  mov rax, 5885
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -382,6 +388,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_eventsOf:
   jmp vuna_Base_x46_Data_x46_List_x46_reverse
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_openNodeState
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_openNodeState:
+  mov rax, 5886
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -685,6 +693,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_openNodeState:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addBacktickShape
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addBacktickShape:
+  mov rax, 5887
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -844,6 +854,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addBacktickShape:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addSectionShape
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addSectionShape:
+  mov rax, 5888
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -1004,6 +1016,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addSectionShape:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addInterpMulti
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addInterpMulti:
+  mov rax, 5889
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -1164,6 +1178,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addInterpMulti:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addTemplateHoles
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addTemplateHoles:
+  mov rax, 5890
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 240
@@ -1324,6 +1340,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_addTemplateHoles:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_rekeyInfixGo
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_rekeyInfixGo:
+  mov rax, 5891
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -1430,6 +1448,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_rekeyInfixGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_rekeyInfix
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_rekeyInfix:
+  mov rax, 5892
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1598,6 +1618,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_rekeyInfix:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closedAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closedAt:
+  mov rax, 5893
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -1756,6 +1778,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closedAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeWithSem
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeWithSem:
+  mov rax, 5894
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -2086,6 +2110,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withExtent_lam33:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withExtent
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withExtent:
+  mov rax, 5895
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2173,6 +2199,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withExtent:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_step
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withLastPos
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withLastPos:
+  mov rax, 5896
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -2306,6 +2334,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withLastPos:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_lastEndCol
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_lastEndCol:
+  mov rax, 5897
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2332,6 +2362,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_lastEndCol:
   jmp rt_add
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekTok
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekTok:
+  mov rax, 5898
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2406,6 +2438,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekTok:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekPos
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekPos:
+  mov rax, 5899
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2423,6 +2457,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekPos:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_advance
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_advance:
+  mov rax, 5900
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336
@@ -2630,6 +2666,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_advance:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isEof
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isEof:
+  mov rax, 5901
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2658,18 +2696,26 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isEof:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelPerToken
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelPerToken:
+  mov rax, 5902
+  mov [rip + rt_alloc_owner], rax
   mov rax, 16
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelScale
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelScale:
+  mov rax, 5903
+  mov [rip + rt_alloc_owner], rax
   mov rax, 8
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelSlack
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_parserFuelSlack:
+  mov rax, 5904
+  mov [rip + rt_alloc_owner], rax
   mov rax, 1024
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuelFor
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuelFor:
+  mov rax, 5905
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2693,6 +2739,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuelFor:
   jmp vuna_Vunac_x46_Frontend_x46_Budget_x46_linearFuel
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuel
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuel:
+  mov rax, 5906
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2711,6 +2759,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuel:
   jmp vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stateFuelFor
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_atSym
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_atSym:
+  mov rax, 5907
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2748,6 +2798,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_atSym:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_nthTok
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_nthTok:
+  mov rax, 5908
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2814,6 +2866,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_nthTok:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekTokAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekTokAt:
+  mov rax, 5909
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2836,6 +2890,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_peekTokAt:
   jmp vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_nthTok
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokTail
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokTail:
+  mov rax, 5910
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2868,6 +2924,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokTail:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_dottedNameRest
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_dottedNameRest:
+  mov rax, 5911
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336
@@ -3070,6 +3128,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_dottedNameRest:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_splitDottedName
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_splitDottedName:
+  mov rax, 5912
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3136,6 +3196,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_splitDottedName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_skipDottedName
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_skipDottedName:
+  mov rax, 5913
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3172,6 +3234,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_skipDottedName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNamesGo
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNamesGo:
+  mov rax, 5914
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -3294,6 +3358,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNamesGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNameSegs
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNameSegs:
+  mov rax, 5915
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3595,6 +3661,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNameSegs:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNamesFrom
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNamesFrom:
+  mov rax, 5916
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3631,6 +3699,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNamesFrom:
   jmp vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderNamesGo
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_quantifiedHead
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_quantifiedHead:
+  mov rax, 5917
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -3738,6 +3808,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_quantifiedHead:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderHead
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderHead:
+  mov rax, 5918
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3900,6 +3972,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_binderHead:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_dottedNameFollowedBy
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_dottedNameFollowedBy:
+  mov rax, 5919
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3957,6 +4031,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_dottedNameFollowedBy:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_arrowAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_arrowAt:
+  mov rax, 5920
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -4008,6 +4084,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_arrowAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAheadGo
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAheadGo:
+  mov rax, 5921
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4125,6 +4203,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAheadGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAhead
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAhead:
+  mov rax, 5922
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4146,6 +4226,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAhead:
   jmp vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_piArrowAheadGo
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_atKw
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_atKw:
+  mov rax, 5923
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4183,6 +4265,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_atKw:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutHead
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutHead:
+  mov rax, 5924
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4221,6 +4305,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutHead:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutContinuesAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutContinuesAt:
+  mov rax, 5925
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4265,6 +4351,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutContinuesAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutAtOrBelow
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_layoutAtOrBelow:
+  mov rax, 5926
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4485,6 +4573,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withLayout_lam199:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withLayout
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withLayout:
+  mov rax, 5927
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -4669,6 +4759,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_withLayout:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_step
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeDepth
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeDepth:
+  mov rax, 5928
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -4689,6 +4781,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeDepth:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokBracketStep
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokBracketStep:
+  mov rax, 5929
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4863,6 +4957,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokBracketStep:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stmtScanGo
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stmtScanGo:
+  mov rax, 5930
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push r13
@@ -5069,6 +5165,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stmtScanGo:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_scanDoStmtLevel
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_scanDoStmtLevel:
+  mov rax, 5931
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5104,6 +5202,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_scanDoStmtLevel:
   jmp vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_stmtScanGo
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_upperFirst
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_upperFirst:
+  mov rax, 5932
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5149,6 +5249,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_upperFirst:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_underscoreCtorName
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_underscoreCtorName:
+  mov rax, 5933
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5224,6 +5326,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_underscoreCtorName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_ctorPatternStart
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_ctorPatternStart:
+  mov rax, 5934
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -5261,6 +5365,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_ctorPatternStart:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_recordUpdateAhead
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_recordUpdateAhead:
+  mov rax, 5935
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -5354,6 +5460,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_recordUpdateAhead:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_startsPatternAtom
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_startsPatternAtom:
+  mov rax, 5936
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5447,6 +5555,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_startsPatternAtom:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isSyntaxSym
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isSyntaxSym:
+  mov rax, 5937
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 288
@@ -5673,6 +5783,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isSyntaxSym:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isReservedValueName
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isReservedValueName:
+  mov rax, 5938
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -5715,6 +5827,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_isReservedValueName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeParenNext
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeParenNext:
+  mov rax, 5939
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -5765,6 +5879,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closeParenNext:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_minusLiteralAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_minusLiteralAt:
+  mov rax, 5940
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -5881,6 +5997,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_minusLiteralAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_countArrows
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_countArrows:
+  mov rax, 5941
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -6000,6 +6118,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_countArrows:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closesAtDepthOne
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closesAtDepthOne:
+  mov rax, 5942
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6038,6 +6158,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_closesAtDepthOne:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_followsExpression
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_followsExpression:
+  mov rax, 5943
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -6178,6 +6300,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_followsExpression:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_badCaseIndent
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_badCaseIndent:
+  mov rax, 5944
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6223,6 +6347,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_badCaseIndent:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_fileOf
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_fileOf:
+  mov rax, 5945
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -6256,6 +6382,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_fileOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokenSpan
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokenSpan:
+  mov rax, 5946
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6326,6 +6454,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokenSpan:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_holeAtomAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_holeAtomAt:
+  mov rax, 5947
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 368
@@ -6521,6 +6651,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_holeAtomAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_startsAtom
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_startsAtom:
+  mov rax, 5948
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -6695,6 +6827,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_startsAtom:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_sectionOpAt
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_sectionOpAt:
+  mov rax, 5949
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -6828,6 +6962,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_sectionOpAt:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_lastPos
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_lastPos:
+  mov rax, 5950
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -6861,6 +6997,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_lastPos:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_spanOf
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_spanOf:
+  mov rax, 5951
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6925,6 +7063,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_spanOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_spanFromStart
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_spanFromStart:
+  mov rax, 5952
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -6980,6 +7120,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_spanFromStart:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokSpan
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokSpan:
+  mov rax, 5953
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -7090,6 +7232,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_tokSpan:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_canContinue
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_canContinue:
+  mov rax, 5954
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -7159,6 +7303,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_canContinue:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectSym
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectSym:
+  mov rax, 5955
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -7252,6 +7398,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectSym:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectKw
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectKw:
+  mov rax, 5956
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -7345,6 +7493,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectKw:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectIdent
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectIdent:
+  mov rax, 5957
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -7410,6 +7560,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectIdent:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectValueName
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectValueName:
+  mov rax, 5958
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -7562,6 +7714,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_expectValueName:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_pmodeOf
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_pmodeOf:
+  mov rax, 5959
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -7595,6 +7749,8 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_pmodeOf:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_eventMode
 vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_eventMode:
+  mov rax, 5960
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160

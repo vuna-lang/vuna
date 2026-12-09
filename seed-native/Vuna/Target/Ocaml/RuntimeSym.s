@@ -546,6 +546,8 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_RuntimeSym_x46_ocamlRtText
 vuna_Vuna_x46_Target_x46_Ocaml_x46_RuntimeSym_x46_ocamlRtText:
+  mov rax, 4801
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1984,6 +1986,8 @@ vuna_Vuna_x46_Target_x46_Ocaml_x46_RuntimeSym_x46_ocamlRtText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Ocaml_x46_RuntimeSym_x46_ocamlRtHelperNames
 vuna_Vuna_x46_Target_x46_Ocaml_x46_RuntimeSym_x46_ocamlRtHelperNames:
+  mov rax, 4802
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160

@@ -2,6 +2,8 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf
 vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf:
+  mov rax, 89
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -21,6 +23,8 @@ vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf:
   ret
 .globl vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf
 vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf:
+  mov rax, 90
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

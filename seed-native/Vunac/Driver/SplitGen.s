@@ -117,6 +117,8 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitPathOfModule
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitPathOfModule:
+  mov rax, 5365
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -139,14 +141,20 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitPathOfModule:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_compilerPkgPrefix
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_compilerPkgPrefix:
+  mov rax, 5366
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_basePkgPrefix
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_basePkgPrefix:
+  mov rax, 5367
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_2]
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitPathOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitPathOf:
+  mov rax, 5368
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -221,6 +229,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitPathOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitUnitOfModule
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitUnitOfModule:
+  mov rax, 5369
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -237,6 +247,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitUnitOfModule:
   jmp vuna_Vuna_x46_Target_x46_Ocaml_x46_Decl_x46_sanitizeName
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_locRowName
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_locRowName:
+  mov rax, 5370
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -257,6 +269,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_locRowName:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitOfLocName
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitOfLocName:
+  mov rax, 5371
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -285,10 +299,14 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitOfLocName:
   jmp vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitUnitOfModule
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_mainInitPrologue
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_mainInitPrologue:
+  mov rax, 5372
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_5]
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_ownerTblOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_ownerTblOf:
+  mov rax, 5373
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -305,16 +323,18 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_ownerTblOf:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9317
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsGo
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsGo:
+  mov rax, 5374
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -350,7 +370,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsGo:
   mov rdi, [rbp-72]
   mov rsi, [rbp-80]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -375,7 +395,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -448,6 +468,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsGo:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsOf:
+  mov rax, 5375
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -466,7 +488,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsOf:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
@@ -476,6 +498,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsOf:
   jmp vuna_Vunac_x46_Driver_x46_SplitGen_x46_defBucketsGo
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsGo
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsGo:
+  mov rax, 5376
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -511,7 +535,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsGo:
   mov rdi, [rbp-72]
   mov rsi, [rbp-80]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -536,7 +560,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, rax
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -609,6 +633,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsGo:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsOf:
+  mov rax, 5377
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -627,7 +653,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsOf:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
@@ -637,6 +663,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsOf:
   jmp vuna_Vunac_x46_Driver_x46_SplitGen_x46_dataBucketsGo
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_knownUnit
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_knownUnit:
+  mov rax, 5378
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -652,6 +680,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_knownUnit:
   jmp vuna_Base_x46_Data_x46_List_x46_memName
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDepsKnown
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDepsKnown:
+  mov rax, 5379
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -803,6 +833,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_depsInOrder_lam51:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_depsInOrder
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_depsInOrder:
+  mov rax, 5380
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -866,6 +898,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitDepsOf_lam55:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitDepsOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitDepsOf:
+  mov rax, 5381
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -903,6 +937,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_unitDepsOf:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_uniqueSplitNames
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_uniqueSplitNames:
+  mov rax, 5382
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -979,6 +1015,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_uniqueSplitNames:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkSplitNames
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkSplitNames:
+  mov rax, 5383
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1018,6 +1056,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkSplitNames:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkSplitAcyclic
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkSplitAcyclic:
+  mov rax, 5384
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1052,6 +1092,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkSplitAcyclic:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_effArityTblOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_effArityTblOf:
+  mov rax, 5385
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1176,7 +1218,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_effArityTblOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   .L80:
   call rt_trap_impossible
   .L81:
@@ -1186,6 +1228,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_effArityTblOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_effArityOfDefList
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_effArityOfDefList:
+  mov rax, 5386
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1247,6 +1291,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_effArityOfDefList:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_effPredFor
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_effPredFor:
+  mov rax, 5387
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1258,7 +1304,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_effPredFor:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-32]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1295,6 +1341,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_effPredFor:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_directPairOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_directPairOf:
+  mov rax, 5388
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1312,7 +1360,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_directPairOf:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1375,6 +1423,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_directPairOf:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_defsOfUnit
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_defsOfUnit:
+  mov rax, 5389
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1394,7 +1444,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_defsOfUnit:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1419,6 +1469,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_defsOfUnit:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_datasOfUnit
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_datasOfUnit:
+  mov rax, 5390
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1438,7 +1490,7 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_datasOfUnit:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1495,6 +1547,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_mapToUnit_lam112:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_mapToUnit
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_mapToUnit:
+  mov rax, 5391
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1513,6 +1567,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_mapToUnit:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDeclName
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDeclName:
+  mov rax, 5392
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1675,6 +1731,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDeclNames_lam125:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDeclNames
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDeclNames:
+  mov rax, 5393
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1777,6 +1835,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDecls_lam131:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDecls
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDecls:
+  mov rax, 5394
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1866,6 +1926,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkModuleDecls:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryDeclIdentities
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryDeclIdentities:
+  mov rax, 5395
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 560
@@ -2179,6 +2241,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryDeclIdentities:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryDeclKey
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryDeclKey:
+  mov rax, 5396
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -2216,6 +2280,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryDeclKey:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDeclName
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDeclName:
+  mov rax, 5397
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -2409,6 +2475,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDeclsGo_lam170:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDeclsGo
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDeclsGo:
+  mov rax, 5398
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2486,6 +2554,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDeclsGo:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDecls
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkEntryDecls:
+  mov rax, 5399
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2526,6 +2596,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDefOwners_lam177:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDefOwners
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDefOwners:
+  mov rax, 5400
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2630,6 +2702,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDataOwners_lam183:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDataOwners
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkDataOwners:
+  mov rax, 5401
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2813,6 +2887,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkResolvedModules_lam187:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkResolvedModules
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkResolvedModules:
+  mov rax, 5402
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2859,6 +2935,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_checkResolvedModules:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitLocPath
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitLocPath:
+  mov rax, 5403
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2876,6 +2954,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitLocPath:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_locationPathUnder
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_helperInText
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_helperInText:
+  mov rax, 5404
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2929,6 +3009,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_helperInText:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_helperInTexts
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_helperInTexts:
+  mov rax, 5405
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2982,6 +3064,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_helperInTexts:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_dtRuntimeFor
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_dtRuntimeFor:
+  mov rax, 5406
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -3055,6 +3139,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_dtRuntimeFor:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryIsActionM
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryIsActionM:
+  mov rax, 5407
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -3090,6 +3176,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_entryIsActionM:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_reuseKeyOf
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_reuseKeyOf:
+  mov rax, 5408
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4175,6 +4263,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_readReuseFile_lam266:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_readReuseFile
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_readReuseFile:
+  mov rax, 5409
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -5684,6 +5774,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitModuleFiles_lam347:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitModuleFiles
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitModuleFiles:
+  mov rax, 5410
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -6096,6 +6188,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitMainFile_lam381:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitMainFile
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitMainFile:
+  mov rax, 5411
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 720
@@ -7481,6 +7575,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitWithOwners_lam422:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitWithOwners
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitWithOwners:
+  mov rax, 5412
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 512
@@ -7846,6 +7942,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitProgramChecked_lam441:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitProgramChecked
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitProgramChecked:
+  mov rax, 5413
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 336
@@ -8064,6 +8162,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitProgramFiles_lam447:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitProgramFiles
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_splitProgramFiles:
+  mov rax, 5414
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -10095,6 +10195,8 @@ vuna_Vunac_x46_Driver_x46_SplitGen_x46_generateDtSplitProgram_lam461:
   ret
 .globl vuna_Vunac_x46_Driver_x46_SplitGen_x46_generateDtSplitProgram
 vuna_Vunac_x46_Driver_x46_SplitGen_x46_generateDtSplitProgram:
+  mov rax, 5415
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208

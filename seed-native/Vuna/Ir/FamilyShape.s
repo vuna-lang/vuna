@@ -2,6 +2,8 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf:
+  mov rax, 5623
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -48,6 +50,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_lenOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclName
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclName:
+  mov rax, 5624
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -105,6 +109,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclName:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclOf:
+  mov rax, 5625
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -175,6 +181,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclCtorsOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclCtorsOf:
+  mov rax, 5626
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -201,6 +209,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irDeclCtorsOf:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagGo
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagGo:
+  mov rax, 5627
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -277,6 +287,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagIn
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagIn:
+  mov rax, 5628
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -293,6 +305,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagIn:
   jmp vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorTagGo
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorArityIn
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorArityIn:
+  mov rax, 5629
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -367,6 +381,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irCtorArityIn:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irMaxArityIn
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irMaxArityIn:
+  mov rax, 5630
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -424,6 +440,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irMaxArityIn:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo:
+  mov rax, 5631
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -500,6 +518,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo:
   ret
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosOf:
+  mov rax, 5632
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -516,6 +536,8 @@ vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosOf:
   jmp vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irRecordPosGo
 .globl vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf
 vuna_Vuna_x46_Ir_x46_FamilyShape_x46_irListShapeOf:
+  mov rax, 5633
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272

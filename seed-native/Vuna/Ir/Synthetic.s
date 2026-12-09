@@ -9,6 +9,8 @@
 .section .text
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_applyAllIr
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_applyAllIr:
+  mov rax, 5604
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -72,6 +74,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_applyAllIr:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_backendBinderId
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_backendBinderId:
+  mov rax, 5605
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -89,6 +93,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_backendBinderId:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effUnitBinder
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effUnitBinder:
+  mov rax, 5606
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -188,6 +194,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effArgBinders_lam7:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effArgBinders
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effArgBinders:
+  mov rax, 5607
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -227,6 +235,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effThunkIr_lam9:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effThunkIr
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effThunkIr:
+  mov rax, 5608
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -316,6 +326,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effThunkIr:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLet
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLet:
+  mov rax, 5609
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -1508,6 +1520,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLet:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetList
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetList:
+  mov rax, 5610
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1592,6 +1606,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetList:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetFields
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetFields:
+  mov rax, 5611
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1694,6 +1710,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetFields:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetAlts
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetAlts:
+  mov rax, 5612
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1810,6 +1828,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetAlts:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetAltM
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetAltM:
+  mov rax, 5613
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1905,6 +1925,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetAltM:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetDef
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_effCaseToLetDef:
+  mov rax, 5614
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -2053,6 +2075,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs_lam137:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs:
+  mov rax, 5615
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 1376
@@ -2961,6 +2985,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt:
+  mov rax, 5616
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3006,6 +3032,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsAlt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_mapMaybeStripAlt
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_mapMaybeStripAlt:
+  mov rax, 5617
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3055,6 +3083,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_mapMaybeStripAlt:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripDef
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripDef:
+  mov rax, 5618
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3144,6 +3174,8 @@ vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripDef:
   jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripDef
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup:
+  mov rax, 5619
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -3181,6 +3213,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripEntry
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripEntry:
+  mov rax, 5620
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3264,6 +3298,8 @@ vuna_gv_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup:
   jmp vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripGroup
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripUnit
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripUnit:
+  mov rax, 5621
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -3322,6 +3358,8 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripUnit:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsProgram
 vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocsProgram:
+  mov rax, 5622
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

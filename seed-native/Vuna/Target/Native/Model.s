@@ -102,6 +102,8 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_nativeErrText
 vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_nativeErrText:
+  mov rax, 616
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -143,6 +145,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_nativeErrText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_regText
 vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_regText:
+  mov rax, 617
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -272,6 +276,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_regText:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_reg8Text
 vuna_Vuna_x46_Target_x46_Native_x46_Model_x46_reg8Text:
+  mov rax, 618
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp

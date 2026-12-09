@@ -2,6 +2,8 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_Bits_x46_band
 vuna_Base_x46_Data_x46_Bits_x46_band:
+  mov rax, 76
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -15,6 +17,8 @@ vuna_Base_x46_Data_x46_Bits_x46_band:
   ret
 .globl vuna_Base_x46_Data_x46_Bits_x46_bor
 vuna_Base_x46_Data_x46_Bits_x46_bor:
+  mov rax, 77
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -28,6 +32,8 @@ vuna_Base_x46_Data_x46_Bits_x46_bor:
   ret
 .globl vuna_Base_x46_Data_x46_Bits_x46_bxor
 vuna_Base_x46_Data_x46_Bits_x46_bxor:
+  mov rax, 78
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -41,6 +47,8 @@ vuna_Base_x46_Data_x46_Bits_x46_bxor:
   ret
 .globl vuna_Base_x46_Data_x46_Bits_x46_bnot
 vuna_Base_x46_Data_x46_Bits_x46_bnot:
+  mov rax, 79
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -54,6 +62,8 @@ vuna_Base_x46_Data_x46_Bits_x46_bnot:
   ret
 .globl vuna_Base_x46_Data_x46_Bits_x46_shl
 vuna_Base_x46_Data_x46_Bits_x46_shl:
+  mov rax, 80
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -69,6 +79,8 @@ vuna_Base_x46_Data_x46_Bits_x46_shl:
   jmp rt_bit_shl
 .globl vuna_Base_x46_Data_x46_Bits_x46_shr
 vuna_Base_x46_Data_x46_Bits_x46_shr:
+  mov rax, 81
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -84,6 +96,8 @@ vuna_Base_x46_Data_x46_Bits_x46_shr:
   jmp rt_bit_shr
 .globl vuna_Base_x46_Data_x46_Bits_x46_shl32
 vuna_Base_x46_Data_x46_Bits_x46_shl32:
+  mov rax, 82
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -105,6 +119,8 @@ vuna_Base_x46_Data_x46_Bits_x46_shl32:
   jmp rt_bit_and
 .globl vuna_Base_x46_Data_x46_Bits_x46_shr32
 vuna_Base_x46_Data_x46_Bits_x46_shr32:
+  mov rax, 83
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -125,6 +141,8 @@ vuna_Base_x46_Data_x46_Bits_x46_shr32:
   jmp rt_bit_shr
 .globl vuna_Base_x46_Data_x46_Bits_x46_add32
 vuna_Base_x46_Data_x46_Bits_x46_add32:
+  mov rax, 84
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -139,6 +157,8 @@ vuna_Base_x46_Data_x46_Bits_x46_add32:
   ret
 .globl vuna_Base_x46_Data_x46_Bits_x46_popcount32
 vuna_Base_x46_Data_x46_Bits_x46_popcount32:
+  mov rax, 85
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208

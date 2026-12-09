@@ -24,6 +24,8 @@
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_textHash
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_textHash:
+  mov rax, 6873
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -88,6 +90,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_collectVunaMeta_lam2:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_collectVunaMeta
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_collectVunaMeta:
+  mov rax, 6874
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -115,6 +119,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_collectVunaMeta:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_dropPrefixMeta
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_dropPrefixMeta:
+  mov rax, 6875
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -156,6 +162,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_dropPrefixMeta:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot:
+  mov rax, 6876
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -179,6 +187,8 @@ vuna_gv_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot:
   jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashToDot
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashesToDots
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashesToDots:
+  mov rax, 6877
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -201,6 +211,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashesToDots:
   jmp rt_strPack
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_moduleNameOfPath
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_moduleNameOfPath:
+  mov rax, 6878
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -259,6 +271,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_moduleNameOfPath:
   jmp vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_slashesToDots
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosurePkg
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosurePkg:
+  mov rax, 6879
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -330,6 +344,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosurePkg:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosureMod
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosureMod:
+  mov rax, 6880
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -401,6 +417,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_findClosureMod:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModName
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModName:
+  mov rax, 6881
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -417,6 +435,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModName:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_corePkg
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_corePkg:
+  mov rax, 6882
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -476,6 +496,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_corePkg:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_digestPkgFor
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_digestPkgFor:
+  mov rax, 6883
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -513,6 +535,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_digestPkgFor:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_builtinClosureMod
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_builtinClosureMod:
+  mov rax, 6884
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -743,6 +767,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods_lam43:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_appendBuiltinClosureMods:
+  mov rax, 6885
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -1456,6 +1482,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff_lam63:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanModEff:
+  mov rax, 6886
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1785,6 +1813,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootEff_lam74:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootEff
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootEff:
+  mov rax, 6887
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2174,6 +2204,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff_lam94:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_scanRootsEff:
+  mov rax, 6888
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2298,6 +2330,8 @@ vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModsEff_lam101:
   ret
 .globl vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModsEff
 vuna_Vunac_x46_Driver_x46_Compile_x46_Scan_x46_closureModsEff:
+  mov rax, 6889
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

@@ -2,6 +2,8 @@
 .section .text
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nClsOfKind
 vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nClsOfKind:
+  mov rax, 7799
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -106,6 +108,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nClsOfKind:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nKindOfTy
 vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nKindOfTy:
+  mov rax, 7800
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -124,6 +128,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nKindOfTy:
   jmp vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nClsOfKind
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nBinderEq
 vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nBinderEq:
+  mov rax, 7801
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -139,6 +145,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nBinderEq:
   jmp vuna_Vuna_x46_Ir_x46_Model_x46_sameBinderId
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nLookupEnv
 vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nLookupEnv:
+  mov rax, 7802
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -210,6 +218,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nLookupEnv:
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nValueCls
 vuna_Vuna_x46_Target_x46_Native_x46_Repr_x46_nValueCls:
+  mov rax, 7803
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 320

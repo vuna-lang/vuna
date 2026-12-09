@@ -2,6 +2,8 @@
 .section .text
 .globl vuna_Base_x46_Data_x46_Vec_x46_substTemplate
 vuna_Base_x46_Data_x46_Vec_x46_substTemplate:
+  mov rax, 496
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

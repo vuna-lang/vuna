@@ -9,6 +9,8 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsLevel
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsLevel:
+  mov rax, 1399
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -22,6 +24,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsLevel:
   jmp rt_obs_level
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCounter
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCounter:
+  mov rax, 1400
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -37,6 +41,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCounter:
   jmp rt_obs_counter
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMark
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMark:
+  mov rax, 1401
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -50,6 +56,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMark:
   jmp rt_obs_mark
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpan
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpan:
+  mov rax, 1402
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -319,6 +327,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff_lam10:
   ret
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
+  mov rax, 1403
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -369,6 +379,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpanEff:
   ret
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStart
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStart:
+  mov rax, 1404
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -384,6 +396,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStart:
   jmp rt_obs_sample_start
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStop
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStop:
+  mov rax, 1405
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -397,6 +411,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSampleStop:
   jmp rt_obs_sample_stop
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCheck
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCheck:
+  mov rax, 1406
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -419,6 +435,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCheck:
   jmp vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpan
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure:
+  mov rax, 1407
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -441,6 +459,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsPure:
   jmp vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsSpan
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountAt
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountAt:
+  mov rax, 1408
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -508,6 +528,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt_lam26:
   ret
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
+  mov rax, 1409
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -581,6 +603,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheckAt:
   ret
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheck
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsDefCheck:
+  mov rax, 1410
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -649,6 +673,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff_lam33:
   ret
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsMarkEff:
+  mov rax, 1411
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -731,6 +757,8 @@ vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff_lam36:
   ret
 .globl vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff
 vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCountEff:
+  mov rax, 1412
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

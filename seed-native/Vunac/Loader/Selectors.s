@@ -24,10 +24,14 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDerivingName
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDerivingName:
+  mov rax, 2882
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_findSelectorRecord
 vuna_Vunac_x46_Loader_x46_Selectors_x46_findSelectorRecord:
+  mov rax, 2883
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -99,6 +103,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_findSelectorRecord:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorRecords
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorRecords:
+  mov rax, 2884
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -226,6 +232,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorRecords:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkDataSelectors
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkDataSelectors:
+  mov rax, 2885
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -346,6 +354,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkDataSelectors:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_classMethodNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_classMethodNames:
+  mov rax, 2886
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -405,6 +415,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_classMethodNames:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_ctorNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_ctorNames:
+  mov rax, 2887
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -464,6 +476,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ctorNames:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_declTopNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_declTopNames:
+  mov rax, 2888
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -659,6 +673,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_declTopNames:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_topLevelNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_topLevelNames:
+  mov rax, 2889
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -708,6 +724,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_topLevelNames:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf:
+  mov rax, 2890
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -767,6 +785,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_recordFieldNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_recordFieldNames:
+  mov rax, 2891
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -785,6 +805,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_recordFieldNames:
   jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNamesOf
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldOwnerCount
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldOwnerCount:
+  mov rax, 2892
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -852,6 +874,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldOwnerCount:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected:
+  mov rax, 2893
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -905,6 +929,8 @@ vuna_gv_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected:
   jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldNameSelected
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNamesOf
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNamesOf:
+  mov rax, 2894
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -963,6 +989,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNamesOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNames
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNames:
+  mov rax, 2895
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1005,6 +1033,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectedFieldNames:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldClaimCount
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldClaimCount:
+  mov rax, 2896
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1082,6 +1112,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldClaimCount:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersOf
 vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersOf:
+  mov rax, 2897
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1164,6 +1196,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersOf:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma
 vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma:
+  mov rax, 2898
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1238,6 +1272,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersText
 vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersText:
+  mov rax, 2899
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1256,6 +1292,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_ownersText:
   jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_joinWithComma
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis
 vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis:
+  mov rax, 2900
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1380,6 +1418,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_recordTypeExpr_lam113:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_recordTypeExpr
 vuna_Vunac_x46_Loader_x46_Selectors_x46_recordTypeExpr:
+  mov rax, 2901
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -1479,6 +1519,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_recordTypeExpr:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorSigType
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorSigType:
+  mov rax, 2902
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1542,6 +1584,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorSigType:
   jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_paramPis
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorSigDecl
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorSigDecl:
+  mov rax, 2903
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1586,6 +1630,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorSigDecl:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgName
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgName:
+  mov rax, 2904
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1605,6 +1651,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgName:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorWildName
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorWildName:
+  mov rax, 2905
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1624,6 +1672,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorWildName:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgPatsRev
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgPatsRev:
+  mov rax, 2906
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1721,6 +1771,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgPatsRev:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgPats
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgPats:
+  mov rax, 2907
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1741,6 +1793,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorArgPats:
   jmp vuna_Base_x46_Data_x46_List_x46_reverse
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOfGo
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOfGo:
+  mov rax, 2908
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1810,6 +1864,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOfGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOf
 vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOf:
+  mov rax, 2909
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1826,6 +1882,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOf:
   jmp vuna_Vunac_x46_Loader_x46_Selectors_x46_fieldIndexOfGo
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorFunDecl
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorFunDecl:
+  mov rax, 2910
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 448
@@ -2032,6 +2090,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorFunDecl:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkOneField
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkOneField:
+  mov rax, 2911
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 400
@@ -2328,6 +2388,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims_lam147:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims:
+  mov rax, 2912
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2413,6 +2475,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkFieldClaims:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkRecordClaims
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkRecordClaims:
+  mov rax, 2913
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -2571,6 +2635,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo_lam159:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo:
+  mov rax, 2914
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2653,6 +2719,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaimsGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaims
 vuna_Vunac_x46_Loader_x46_Selectors_x46_checkClaims:
+  mov rax, 2915
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2694,6 +2762,8 @@ vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDecls_lam165:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDecls
 vuna_Vunac_x46_Loader_x46_Selectors_x46_selectorDecls:
+  mov rax, 2916
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

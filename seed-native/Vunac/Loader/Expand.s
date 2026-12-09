@@ -36,6 +36,8 @@
 .section .text
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandFuelBound
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandFuelBound:
+  mov rax, 6466
+  mov [rip + rt_alloc_owner], rax
   mov rax, 1073741824
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_stampPat_lam5
@@ -67,6 +69,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_stampPat_lam5:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_stampPat
 vuna_Vunac_x46_Loader_x46_Expand_x46_stampPat:
+  mov rax, 6467
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -185,6 +189,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_stampExpr_lam13:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_stampExpr
 vuna_Vunac_x46_Loader_x46_Expand_x46_stampExpr:
+  mov rax, 6468
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -304,6 +310,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_stampExpr:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_foldFieldSegs
 vuna_Vunac_x46_Loader_x46_Expand_x46_foldFieldSegs:
+  mov rax, 6469
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -369,6 +377,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_foldFieldSegs:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_foldFields
 vuna_Vunac_x46_Loader_x46_Expand_x46_foldFields:
+  mov rax, 6470
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -436,6 +446,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_foldFields:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_paramIndexGo
 vuna_Vunac_x46_Loader_x46_Expand_x46_paramIndexGo:
+  mov rax, 6471
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -507,6 +519,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_paramIndexGo:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_paramIndex
 vuna_Vunac_x46_Loader_x46_Expand_x46_paramIndex:
+  mov rax, 6472
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -523,6 +537,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_paramIndex:
   jmp vuna_Vunac_x46_Loader_x46_Expand_x46_paramIndexGo
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_argAt
 vuna_Vunac_x46_Loader_x46_Expand_x46_argAt:
+  mov rax, 6473
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -630,6 +646,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_substParams_lam56:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_substParams
 vuna_Vunac_x46_Loader_x46_Expand_x46_substParams:
+  mov rax, 6474
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 304
@@ -878,6 +896,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_substAndStamp_lam62:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_substAndStamp
 vuna_Vunac_x46_Loader_x46_Expand_x46_substAndStamp:
+  mov rax, 6475
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -915,6 +935,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_substAndStamp:
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_internalRef
 vuna_Vunac_x46_Loader_x46_Expand_x46_internalRef:
+  mov rax, 6476
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -947,6 +969,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_internalRef:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_logLevelOf
 vuna_Vunac_x46_Loader_x46_Expand_x46_logLevelOf:
+  mov rax, 6477
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -1075,6 +1099,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_logLevelOf:
   jmp vuna_Base_x46_Data_x46_List_x46_lookupPair
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_logOnRef
 vuna_Vunac_x46_Loader_x46_Expand_x46_logOnRef:
+  mov rax, 6478
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -1158,6 +1184,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_logOnRef:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_logExpand
 vuna_Vunac_x46_Loader_x46_Expand_x46_logExpand:
+  mov rax, 6479
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -1289,6 +1317,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_logExpand:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_macroArityMismatch
 vuna_Vunac_x46_Loader_x46_Expand_x46_macroArityMismatch:
+  mov rax, 6480
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1350,6 +1380,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_macroArityMismatch:
   jmp vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Resolve_x46_rnAt3
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandLog
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandLog:
+  mov rax, 6481
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -1525,6 +1557,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_expandLog:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandMark
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandMark:
+  mov rax, 6482
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -1680,6 +1714,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_expandExpr_lam103:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandExpr
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandExpr:
+  mov rax, 6483
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2039,6 +2075,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_expandExpr:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandCall
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandCall:
+  mov rax, 6484
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -2332,6 +2370,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_expandUserMacro_lam128:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandUserMacro
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandUserMacro:
+  mov rax, 6485
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 352
@@ -2584,6 +2624,8 @@ vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl_lam141:
   ret
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl:
+  mov rax, 6486
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2699,6 +2741,8 @@ vuna_gv_Vunac_x46_Loader_x46_Expand_x46_expandDecl:
   jmp vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecl
 .globl vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecls
 vuna_Vunac_x46_Loader_x46_Expand_x46_expandDecls:
+  mov rax, 6487
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128

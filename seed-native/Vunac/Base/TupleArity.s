@@ -9,6 +9,8 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArities
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArities:
+  mov rax, 1047
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -115,6 +117,8 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArities:
   ret
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityInt
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityInt:
+  mov rax, 1048
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -181,6 +185,8 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityInt:
   ret
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfInt
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfInt:
+  mov rax, 1049
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -327,10 +333,14 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfInt:
   ret
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_maxTupleArity
 vuna_Vunac_x46_Base_x46_TupleArity_x46_maxTupleArity:
+  mov rax, 1050
+  mov [rip + rt_alloc_owner], rax
   mov rax, 8
   ret
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleFamilyName
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleFamilyName:
+  mov rax, 1051
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -353,6 +363,8 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleFamilyName:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleCtorName
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleCtorName:
+  mov rax, 1052
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -375,6 +387,8 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleCtorName:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamilyGo
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamilyGo:
+  mov rax, 1053
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -445,6 +459,8 @@ vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamilyGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamily
 vuna_Vunac_x46_Base_x46_TupleArity_x46_tupleArityOfFamily:
+  mov rax, 1054
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16

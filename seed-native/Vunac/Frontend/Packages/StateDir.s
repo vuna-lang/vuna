@@ -21,14 +21,20 @@
 .section .text
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirName
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirName:
+  mov rax, 6856
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_0]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateEnv
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateEnv:
+  mov rax, 6857
+  mov [rip + rt_alloc_owner], rax
   lea rax, [rip + .Llit_1]
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirOf:
+  mov rax, 6858
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -228,6 +234,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff_lam6:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff:
+  mov rax, 6859
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -268,6 +276,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_modulesDirOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_modulesDirOf:
+  mov rax, 6860
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -286,6 +296,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_modulesDirOf:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf:
+  mov rax, 6861
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -548,6 +560,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam21:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir:
+  mov rax, 6862
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1231,6 +1245,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam59:
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
+  mov rax, 6863
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1662,6 +1678,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam75
   ret
 .globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff:
+  mov rax, 6864
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64

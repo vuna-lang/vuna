@@ -48,6 +48,8 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intTy
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intTy:
+  mov rax, 2506
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -67,6 +69,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intTy:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_strTy
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_strTy:
+  mov rax, 2507
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -86,6 +90,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_strTy:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_floatTy
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_floatTy:
+  mov rax, 2508
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -105,6 +111,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_floatTy:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_boolTy
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_boolTy:
+  mov rax, 2509
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -124,6 +132,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_boolTy:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_boolTyValue
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_boolTyValue:
+  mov rax, 2510
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -154,6 +164,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_boolTyValue:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinTyName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinTyName:
+  mov rax, 2511
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -220,6 +232,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinTyName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_isEqShort
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_isEqShort:
+  mov rax, 2512
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -253,6 +267,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_isEqShort:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_eqRuntimeName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_eqRuntimeName:
+  mov rax, 2513
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 272
@@ -427,6 +443,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_eqRuntimeName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfNameGo
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfNameGo:
+  mov rax, 2514
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -498,6 +516,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfNameGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfName:
+  mov rax, 2515
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -514,6 +534,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfName:
   jmp vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_indexOfNameGo
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
+  mov rax, 2516
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1973,6 +1995,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTerm
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTerm:
+  mov rax, 2517
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1991,6 +2015,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTerm:
   jmp vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_typeCtorKindTerm
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_typeCtorKindTerm:
+  mov rax, 2518
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -2125,6 +2151,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinTypeGlobals_lam93:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinTypeGlobals
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinTypeGlobals:
+  mov rax, 2519
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2180,6 +2208,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinValueGlobals_lam94:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinValueGlobals
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinValueGlobals:
+  mov rax, 2520
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2223,6 +2253,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_internalValueGlobals_lam95:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_internalValueGlobals
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_internalValueGlobals:
+  mov rax, 2521
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2238,6 +2270,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_internalValueGlobals:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_compilerHelperGlobals
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_compilerHelperGlobals:
+  mov rax, 2522
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -2343,6 +2377,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_compilerHelperGlobals:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinGlobals
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinGlobals:
+  mov rax, 2523
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -2385,6 +2421,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinNames_lam96:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinNames
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinNames:
+  mov rax, 2524
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -2400,6 +2438,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinNames:
   jmp vuna_Base_x46_Data_x46_List_x46_filter
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intrinsicNamesOfAll
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intrinsicNamesOfAll:
+  mov rax, 2525
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -2407,9 +2447,11 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intrinsicNamesOfAll:
   mov rdi, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_allIntrinsics]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9316
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9327
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_redeclareBannedName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_redeclareBannedName:
+  mov rax, 2526
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -2436,6 +2478,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_redeclareBannedName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinEqTyName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinEqTyName:
+  mov rax, 2527
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2524,6 +2568,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_builtinEqTyName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_cmpBuiltinTyName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_cmpBuiltinTyName:
+  mov rax, 2528
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -2576,6 +2622,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_cmpBuiltinTyName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_prependParams
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_prependParams:
+  mov rax, 2529
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2662,6 +2710,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_prependParams:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_baseNameOf
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_baseNameOf:
+  mov rax, 2530
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -2675,6 +2725,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_baseNameOf:
   jmp vuna_Vunac_x46_Base_x46_Loc_x46_lastSeg
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjectionGo
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjectionGo:
+  mov rax, 2531
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2740,6 +2792,8 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjectionGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjection
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_classMethodProjection:
+  mov rax, 2532
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32

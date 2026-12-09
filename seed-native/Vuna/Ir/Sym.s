@@ -70,6 +70,8 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtContractSyms_lam0:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Sym_x46_irRtContractSyms
 vuna_Vuna_x46_Ir_x46_Sym_x46_irRtContractSyms:
+  mov rax, 4564
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -104,6 +106,8 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms
 vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms:
+  mov rax, 4565
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -120,6 +124,8 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms:
   jmp vuna_Base_x46_Data_x46_List_x46_map
 .globl vuna_Vuna_x46_Ir_x46_Sym_x46_irRtAllSyms
 vuna_Vuna_x46_Ir_x46_Sym_x46_irRtAllSyms:
+  mov rax, 4566
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -131,6 +137,8 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtAllSyms:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSymText
 vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSymText:
+  mov rax, 4567
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -260,6 +268,8 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSymText:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymText
 vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymText:
+  mov rax, 4568
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -325,6 +335,8 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40:
   ret
 .globl vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl
 vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl:
+  mov rax, 4569
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -345,16 +357,18 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-40]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9317
 .globl vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymOfText
 vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymOfText:
+  mov rax, 4570
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -367,7 +381,7 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtSymOfText:
   mov rdx, [rip + rt_caf_Vuna_x46_Ir_x46_Sym_x46_symTbl]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9330
 .globl vuna_gv_Vuna_x46_Ir_x46_Sym_x46_irRtSymText
 vuna_gv_Vuna_x46_Ir_x46_Sym_x46_irRtSymText:
   mov rdi, rsi

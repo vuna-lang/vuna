@@ -39,6 +39,8 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_emptyPatSpan
 vuna_Vunac_x46_Elab_x46_Coverage_x46_emptyPatSpan:
+  mov rax, 3020
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -81,6 +83,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_emptyPatSpan:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_specializationCover
 vuna_Vunac_x46_Elab_x46_Coverage_x46_specializationCover:
+  mov rax, 3021
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -105,6 +109,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_specializationCover:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_wilds
 vuna_Vunac_x46_Elab_x46_Coverage_x46_wilds:
+  mov rax, 3022
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -154,6 +160,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_wilds:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_patHead
 vuna_Vunac_x46_Elab_x46_Coverage_x46_patHead:
+  mov rax, 3023
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -187,6 +195,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_patHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_headCtorName
 vuna_Vunac_x46_Elab_x46_Coverage_x46_headCtorName:
+  mov rax, 3024
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -251,6 +261,8 @@ vuna_gv_Vunac_x46_Elab_x46_Coverage_x46_headCtorName:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_headCtorName
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorHeadsOf
 vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorHeadsOf:
+  mov rax, 3025
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -272,6 +284,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorHeadsOf:
   jmp vuna_Base_x46_Data_x46_List_x46_nubNames
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_hasNatCtorHead
 vuna_Vunac_x46_Elab_x46_Coverage_x46_hasNatCtorHead:
+  mov rax, 3026
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -320,6 +334,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_hasNatCtorHead:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_patIsBinder
 vuna_Vunac_x46_Elab_x46_Coverage_x46_patIsBinder:
+  mov rax, 3027
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -412,6 +428,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_patIsBinder:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_isWildHead
 vuna_Vunac_x46_Elab_x46_Coverage_x46_isWildHead:
+  mov rax, 3028
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -428,6 +446,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_isWildHead:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_patIsBinder
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_defaultRows
 vuna_Vunac_x46_Elab_x46_Coverage_x46_defaultRows:
+  mov rax, 3029
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -521,6 +541,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_defaultRows:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_concatMapRow
 vuna_Vunac_x46_Elab_x46_Coverage_x46_concatMapRow:
+  mov rax, 3030
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -597,6 +619,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_concatMapRow:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_specializeRow
 vuna_Vunac_x46_Elab_x46_Coverage_x46_specializeRow:
+  mov rax, 3031
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -862,6 +886,8 @@ vuna_gv_Vunac_x46_Elab_x46_Coverage_x46_specializeRow:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_specializeRow
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_specializeCtor
 vuna_Vunac_x46_Elab_x46_Coverage_x46_specializeCtor:
+  mov rax, 3032
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -907,6 +933,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_specializeCtor:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_concatMapRow
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_hasNilRow
 vuna_Vunac_x46_Elab_x46_Coverage_x46_hasNilRow:
+  mov rax, 3033
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -957,6 +985,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_hasNilRow:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_hasCtorName
 vuna_Vunac_x46_Elab_x46_Coverage_x46_hasCtorName:
+  mov rax, 3034
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1016,6 +1046,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_hasCtorName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_entryMatches
 vuna_Vunac_x46_Elab_x46_Coverage_x46_entryMatches:
+  mov rax, 3035
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1038,6 +1070,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_entryMatches:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_hasCtorName
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfEntry
 vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfEntry:
+  mov rax, 3036
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1083,6 +1117,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfEntry:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorFamilyGo
 vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorFamilyGo:
+  mov rax, 3037
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1210,6 +1246,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorFamilyGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorFamily
 vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorFamily:
+  mov rax, 3038
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1232,6 +1270,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorFamily:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorFamilyGo
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorNeedsReachOracle
 vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorNeedsReachOracle:
+  mov rax, 3039
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1260,6 +1300,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_ctorNeedsReachOracle:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_familyCtors
 vuna_Vunac_x46_Elab_x46_Coverage_x46_familyCtors:
+  mov rax, 3040
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1296,6 +1338,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_familyCtors:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_familyNamed
 vuna_Vunac_x46_Elab_x46_Coverage_x46_familyNamed:
+  mov rax, 3041
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -1389,6 +1433,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_familyNamed:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfEntryMaybe
 vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfEntryMaybe:
+  mov rax, 3042
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1425,6 +1471,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfEntryMaybe:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_hasShortCtor
 vuna_Vunac_x46_Elab_x46_Coverage_x46_hasShortCtor:
+  mov rax, 3043
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1489,6 +1537,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_hasShortCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_anyShortCtor
 vuna_Vunac_x46_Elab_x46_Coverage_x46_anyShortCtor:
+  mov rax, 3044
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1542,6 +1592,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_anyShortCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_entryHasShort
 vuna_Vunac_x46_Elab_x46_Coverage_x46_entryHasShort:
+  mov rax, 3045
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1573,6 +1625,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_entryHasShort:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfShortCtorsGo
 vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfShortCtorsGo:
+  mov rax, 3046
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -1690,6 +1744,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfShortCtorsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfShortCtors
 vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfShortCtors:
+  mov rax, 3047
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1756,6 +1812,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_familyOfShortCtors:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_firstTargetIn
 vuna_Vunac_x46_Elab_x46_Coverage_x46_firstTargetIn:
+  mov rax, 3048
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1831,6 +1889,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_firstTargetIn:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_findShortCtor
 vuna_Vunac_x46_Elab_x46_Coverage_x46_findShortCtor:
+  mov rax, 3049
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1904,6 +1964,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_findShortCtor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_sentinelCtorIn
 vuna_Vunac_x46_Elab_x46_Coverage_x46_sentinelCtorIn:
+  mov rax, 3050
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -2099,6 +2161,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_orderedCtors_lam206:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_orderedCtors
 vuna_Vunac_x46_Elab_x46_Coverage_x46_orderedCtors:
+  mov rax, 3051
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2143,6 +2207,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_orderedCtors:
   jmp vuna_Base_x46_Data_x46_List_x46_append
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_takePats
 vuna_Vunac_x46_Elab_x46_Coverage_x46_takePats:
+  mov rax, 3052
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2213,6 +2279,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_takePats:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_dropPats
 vuna_Vunac_x46_Elab_x46_Coverage_x46_dropPats:
+  mov rax, 3053
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2266,6 +2334,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_dropPats:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageWitness
 vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageWitness:
+  mov rax, 3054
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -2549,6 +2619,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageWitness:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageCtorTries
 vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageCtorTries:
+  mov rax, 3055
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -2748,6 +2820,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageCtorTries:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCover
 vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCover:
+  mov rax, 3056
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -3102,6 +3176,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCover:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_coverVarColumn
 vuna_Vunac_x46_Elab_x46_Coverage_x46_coverVarColumn:
+  mov rax, 3057
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 208
@@ -3228,6 +3304,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_coverVarColumn:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverCtorsGo
 vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverCtorsGo:
+  mov rax, 3058
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3361,6 +3439,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverCtorsGo:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_filterReachable
 vuna_Vunac_x46_Elab_x46_Coverage_x46_filterReachable:
+  mov rax, 3059
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3438,6 +3518,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_filterReachable:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverRootReach
 vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverRootReach:
+  mov rax, 3060
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 192
@@ -3524,6 +3606,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverRootReach:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverWith
 vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverWith:
+  mov rax, 3061
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -3750,6 +3834,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_clauseCoverWith:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodes
 vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodes:
+  mov rax, 3062
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3851,6 +3937,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodes:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodesList
 vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodesList:
+  mov rax, 3063
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3900,6 +3988,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodesList:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodesFields
 vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodesFields:
+  mov rax, 3064
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3959,6 +4049,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_patNodesFields:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixNodes
 vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixNodes:
+  mov rax, 3065
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4008,10 +4100,14 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixNodes:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelMax
 vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelMax:
+  mov rax, 3066
+  mov [rip + rt_alloc_owner], rax
   mov rax, 1000000
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelFor
 vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelFor:
+  mov rax, 3067
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4048,6 +4144,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_coverageFuelFor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_allSameLen
 vuna_Vunac_x46_Elab_x46_Coverage_x46_allSameLen:
+  mov rax, 3068
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -4110,6 +4208,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_allSameLen:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_uniformArity
 vuna_Vunac_x46_Elab_x46_Coverage_x46_uniformArity:
+  mov rax, 3069
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -4156,6 +4256,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_uniformArity:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixArity
 vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixArity:
+  mov rax, 3070
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -4195,6 +4297,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixArity:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixWitness
 vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixWitness:
+  mov rax, 3071
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4244,6 +4348,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_matrixWitness:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_witnessNamesCtor
 vuna_Vunac_x46_Elab_x46_Coverage_x46_witnessNamesCtor:
+  mov rax, 3072
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -4300,6 +4406,8 @@ vuna_gv_Vunac_x46_Elab_x46_Coverage_x46_renderPatIn:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_renderPatIn
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_renderPatIn
 vuna_Vunac_x46_Elab_x46_Coverage_x46_renderPatIn:
+  mov rax, 3073
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4569,6 +4677,8 @@ vuna_partial_shim_Vunac_x46_Elab_x46_Coverage_x46_renderPatIn_3_2_64_1_:
   jmp vuna_Vunac_x46_Elab_x46_Coverage_x46_renderPatIn
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_renderWitness
 vuna_Vunac_x46_Elab_x46_Coverage_x46_renderWitness:
+  mov rax, 3074
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -4593,6 +4703,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_renderWitness:
   jmp vuna_Base_x46_Data_x46_String_x46_join
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_improveDiag
 vuna_Vunac_x46_Elab_x46_Coverage_x46_improveDiag:
+  mov rax, 3075
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -4681,6 +4793,8 @@ vuna_Vunac_x46_Elab_x46_Coverage_x46_improveDiag:
   ret
 .globl vuna_Vunac_x46_Elab_x46_Coverage_x46_improveExhaustive
 vuna_Vunac_x46_Elab_x46_Coverage_x46_improveExhaustive:
+  mov rax, 3076
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160

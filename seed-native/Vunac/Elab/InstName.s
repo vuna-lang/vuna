@@ -21,6 +21,8 @@
 .section .text
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_classDigest
 vuna_Vunac_x46_Elab_x46_InstName_x46_classDigest:
+  mov rax, 4225
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -46,6 +48,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_classDigest:
   jmp vuna_Base_x46_Data_x46_String_x46_substring
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_isAsciiAlphaNum
 vuna_Vunac_x46_Elab_x46_InstName_x46_isAsciiAlphaNum:
+  mov rax, 4226
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -100,6 +104,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_isAsciiAlphaNum:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_instNameChar
 vuna_Vunac_x46_Elab_x46_InstName_x46_instNameChar:
+  mov rax, 4227
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -174,6 +180,8 @@ vuna_gv_Vunac_x46_Elab_x46_InstName_x46_instNameChar:
   jmp vuna_Vunac_x46_Elab_x46_InstName_x46_instNameChar
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_sanitizeInstName
 vuna_Vunac_x46_Elab_x46_InstName_x46_sanitizeInstName:
+  mov rax, 4228
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -196,6 +204,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_sanitizeInstName:
   jmp rt_strPack
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_argSuffix
 vuna_Vunac_x46_Elab_x46_InstName_x46_argSuffix:
+  mov rax, 4229
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -251,6 +261,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_argSuffix:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_piName
 vuna_Vunac_x46_Elab_x46_InstName_x46_piName:
+  mov rax, 4230
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -287,6 +299,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_piName:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_exprNameFor
 vuna_Vunac_x46_Elab_x46_InstName_x46_exprNameFor:
+  mov rax, 4231
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -988,6 +1002,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_exprNameFor:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_argSuffixTail
 vuna_Vunac_x46_Elab_x46_InstName_x46_argSuffixTail:
+  mov rax, 4232
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1032,6 +1048,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_argSuffixTail:
   ret
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_derivedInstName
 vuna_Vunac_x46_Elab_x46_InstName_x46_derivedInstName:
+  mov rax, 4233
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1061,6 +1079,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_derivedInstName:
   jmp vuna_Vunac_x46_Elab_x46_InstName_x46_exprNameFor
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_instanceName
 vuna_Vunac_x46_Elab_x46_InstName_x46_instanceName:
+  mov rax, 4234
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1089,6 +1109,8 @@ vuna_Vunac_x46_Elab_x46_InstName_x46_instanceName:
   jmp vuna_Vunac_x46_Elab_x46_InstName_x46_sanitizeInstName
 .globl vuna_Vunac_x46_Elab_x46_InstName_x46_instanceSymbol
 vuna_Vunac_x46_Elab_x46_InstName_x46_instanceSymbol:
+  mov rax, 4235
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

@@ -42,6 +42,8 @@
 .section .text
 .globl vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirName
 vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirName:
+  mov rax, 2226
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -150,6 +152,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirName:
   ret
 .globl vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles
 vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
+  mov rax, 2227
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -829,6 +833,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   ret
 .globl vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirInGo
 vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirInGo:
+  mov rax, 2228
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -908,6 +914,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirInGo:
   ret
 .globl vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirIn
 vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirIn:
+  mov rax, 2229
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48

@@ -33,6 +33,8 @@
 .section .text
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenAppSpineGo
 vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenAppSpineGo:
+  mov rax, 4965
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -109,6 +111,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenAppSpineGo:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenAppSpine
 vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenAppSpine:
+  mov rax, 4966
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -127,6 +131,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenAppSpine:
   jmp vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenAppSpineGo
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenConApp
 vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenConApp:
+  mov rax, 4967
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -401,6 +407,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_flattenConApp:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_defTable
 vuna_Vunac_x46_Lowering_x46_Checks_x46_defTable:
+  mov rax, 4968
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -499,6 +507,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_defTable:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_findDtDef
 vuna_Vunac_x46_Lowering_x46_Checks_x46_findDtDef:
+  mov rax, 4969
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -569,6 +579,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_findDtDef:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_isAxiomDef
 vuna_Vunac_x46_Lowering_x46_Checks_x46_isAxiomDef:
+  mov rax, 4970
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -585,6 +597,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_isAxiomDef:
   jmp vuna_Core_x46_not
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_axiomNamesOf
 vuna_Vunac_x46_Lowering_x46_Checks_x46_axiomNamesOf:
+  mov rax, 4971
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -653,6 +667,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_axiomNamesOf:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_isTypeLevelDef
 vuna_Vunac_x46_Lowering_x46_Checks_x46_isTypeLevelDef:
+  mov rax, 4972
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -687,6 +703,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_isTypeLevelDef:
   jmp vuna_Vunac_x46_Elab_x46_Meta_x46_isTypeLayerSignature
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefsGo
 vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefsGo:
+  mov rax, 4973
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 176
@@ -824,6 +842,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefsGo:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefs
 vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefs:
+  mov rax, 4974
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -833,7 +853,7 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefs:
   .L77:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9319
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
@@ -850,6 +870,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefs:
   jmp vuna_Vunac_x46_Lowering_x46_Checks_x46_partitionDefsGo
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_defLocDiag
 vuna_Vunac_x46_Lowering_x46_Checks_x46_defLocDiag:
+  mov rax, 4975
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -874,6 +896,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_defLocDiag:
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withContext
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_showMetaHint
 vuna_Vunac_x46_Lowering_x46_Checks_x46_showMetaHint:
+  mov rax, 4976
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -893,6 +917,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_showMetaHint:
   jmp rt_str_concat
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_binderAt
 vuna_Vunac_x46_Lowering_x46_Checks_x46_binderAt:
+  mov rax, 4977
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -1238,6 +1264,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureNode_lam145:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureNode
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureNode:
+  mov rax, 4978
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -2251,6 +2279,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkConArgsErasureFuel_lam154:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkConArgsErasureFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkConArgsErasureFuel:
+  mov rax, 4979
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2438,6 +2468,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltErasureFuel_lam164:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltErasureFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltErasureFuel:
+  mov rax, 4980
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -2583,6 +2615,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltErasureFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureFuel:
+  mov rax, 4981
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -2650,6 +2684,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_addName
 vuna_Vunac_x46_Lowering_x46_Checks_x46_addName:
+  mov rax, 4982
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -2749,6 +2785,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_addName:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsIntoFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsIntoFuel:
+  mov rax, 4983
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3375,6 +3413,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsIntoFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsArgsFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsArgsFuel:
+  mov rax, 4984
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3485,6 +3525,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsArgsFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsAltsFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsAltsFuel:
+  mov rax, 4985
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -3575,6 +3617,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsAltsFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_noUseFlags
 vuna_Vunac_x46_Lowering_x46_Checks_x46_noUseFlags:
+  mov rax, 4986
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -3611,6 +3655,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_noUseFlags:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_orUseFlags
 vuna_Vunac_x46_Lowering_x46_Checks_x46_orUseFlags:
+  mov rax, 4987
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 160
@@ -3715,6 +3761,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_orUseFlags:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_useBudgetFor
 vuna_Vunac_x46_Lowering_x46_Checks_x46_useBudgetFor:
+  mov rax, 4988
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 16
@@ -3732,6 +3780,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_useBudgetFor:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_addRuntimeDep
 vuna_Vunac_x46_Lowering_x46_Checks_x46_addRuntimeDep:
+  mov rax, 4989
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -3796,6 +3846,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_addRuntimeDep:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_withFlags
 vuna_Vunac_x46_Lowering_x46_Checks_x46_withFlags:
+  mov rax, 4990
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -3839,6 +3891,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_withFlags:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseFuel:
+  mov rax, 4991
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4564,6 +4618,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseArgsFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseArgsFuel:
+  mov rax, 4992
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4689,6 +4745,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseArgsFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseAltsFuel
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseAltsFuel:
+  mov rax, 4993
+  mov [rip + rt_alloc_owner], rax
   push rbx
   push r12
   push rbp
@@ -4789,6 +4847,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseAltsFuel:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseInto
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseInto:
+  mov rax, 4994
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -4838,6 +4898,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseInto:
   jmp vuna_Vunac_x46_Lowering_x46_Checks_x46_termUseFuel
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_runtimeNamesOf
 vuna_Vunac_x46_Lowering_x46_Checks_x46_runtimeNamesOf:
+  mov rax, 4995
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -5096,6 +5158,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopes_lam364:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopes
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopes:
+  mov rax, 4996
+  mov [rip + rt_alloc_owner], rax
   push rbx
   sub rsp, 8
   push rbp
@@ -5791,6 +5855,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopes:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesMaybe
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesMaybe:
+  mov rax, 4997
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -5868,6 +5934,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesSlot_lam395:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesSlot
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesSlot:
+  mov rax, 4998
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -5971,6 +6039,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesArgs_lam401:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesArgs
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkTermScopesArgs:
+  mov rax, 4999
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 128
@@ -6076,6 +6146,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltScopes_lam407:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltScopes
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltScopes:
+  mov rax, 5000
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6172,6 +6244,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAltScopes:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllDefScopes
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllDefScopes:
+  mov rax, 5001
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6290,6 +6364,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllDefScopes:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsInto
 vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsInto:
+  mov rax, 5002
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6319,6 +6395,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsInto:
   jmp vuna_Vunac_x46_Lowering_x46_Checks_x46_termDepsIntoFuel
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkNoAxiomRuntimeGo
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkNoAxiomRuntimeGo:
+  mov rax, 5003
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -6472,6 +6550,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkNoAxiomRuntimeGo:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkNoAxiomRuntime
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkNoAxiomRuntime:
+  mov rax, 5004
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -6492,10 +6572,14 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkNoAxiomRuntime:
   jmp vuna_Vunac_x46_Lowering_x46_Checks_x46_checkNoAxiomRuntimeGo
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelMax
 vuna_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelMax:
+  mov rax, 5005
+  mov [rip + rt_alloc_owner], rax
   mov rax, 1000000
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelFor
 vuna_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelFor:
+  mov rax, 5006
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -6525,6 +6609,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_erasureFuelFor:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasure
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasure:
+  mov rax, 5007
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -6554,6 +6640,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasure:
   jmp vuna_Vunac_x46_Lowering_x46_Checks_x46_checkErasureFuel
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkOneErasure
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkOneErasure:
+  mov rax, 5008
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 144
@@ -6665,6 +6753,8 @@ vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure_lam454:
   ret
 .globl vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure
 vuna_Vunac_x46_Lowering_x46_Checks_x46_checkAllErasure:
+  mov rax, 5009
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 96

@@ -50,6 +50,8 @@ vuna_Base_x46_Effect_x46_Clock_x46_clockNow_lam1:
   ret
 .globl vuna_Base_x46_Effect_x46_Clock_x46_clockNow
 vuna_Base_x46_Effect_x46_Clock_x46_clockNow:
+  mov rax, 2247
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -649,6 +651,8 @@ vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost_lam33:
   ret
 .globl vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost
 vuna_Base_x46_Effect_x46_Clock_x46_clockOpHIOHost:
+  mov rax, 2248
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 256
@@ -872,6 +876,8 @@ vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost_lam39:
   ret
 .globl vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost
 vuna_Base_x46_Effect_x46_Clock_x46_handleClockHostHost:
+  mov rax, 2249
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -938,6 +944,8 @@ vuna_Base_x46_Effect_x46_Clock_x46_runClockHost_lam43:
   ret
 .globl vuna_Base_x46_Effect_x46_Clock_x46_runClockHost
 vuna_Base_x46_Effect_x46_Clock_x46_runClockHost:
+  mov rax, 2250
+  mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
   sub rsp, 32
