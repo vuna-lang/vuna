@@ -29,7 +29,7 @@ import Base.Effect.CoreApi as EffTypes
 
 llvmBuildErrDiag : String -> Diagnostic
 llvmBuildErrDiag msg =
-  diagNoLoc SevError PhCodegen CatCodegen "" (llvmErrText (LlvmUnsupported msg))
+  diagNoLoc SevError PhCodegen CatCodegen "" $ llvmErrText $ LlvmUnsupported msg
 
 -- | 入口行里在当前目标上不可用的内建效应。
 entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
