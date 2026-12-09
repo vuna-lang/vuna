@@ -225,7 +225,7 @@ build program printResult =
             case irEntryShowOf entry of
               IrGlobal name => [name]
               _ => []
-          seeds = append [irEntryMainOf entry] (append showSeed (irEntryHandlersOf entry))
+          seeds = append [irEntryMainOf entry] $ append showSeed $ irEntryHandlersOf entry
           defs = Analysis.reachableDefs seeds allDefs
           defMap = map (\p => (irDefName (firstOf p), (secondOf p, irDefArity (firstOf p)))) (indexedPairs defs)
         in case emitDefs 1000000 fams defMap (indexedPairs defs) emptyLlState of
@@ -239,7 +239,7 @@ emitDefs : Int -> List FamShape -> List (String, (Int, Int)) -> List (IrDef, Int
 emitDefs _ _ _ [] st = Ok ([], st)
 emitDefs fuel fams defMap ((d, i) :: rest) st =
   case irDefBody d of
-    Nothing => Err (llvmErrText (LlvmInternal ("definition without body: " ++ irDefName d)))
+    Nothing => Err $ llvmErrText $ LlvmInternal ("definition without body: " ++ irDefName d)
     Just body =>
       case emitExpr (fuel - 1) fams defMap [] st body of
         Err e => Err e
@@ -349,7 +349,7 @@ emitExpr fuel fams defMap env st ir =
         in Ok (Emitted ["  " ++ t ++ " = load i64, i64* " ++ binderAddr b] t { st | lsNext = n + 1 })
       IrGlobal name =>
         case List.lookupPair name defMap of
-          Nothing => Err (llvmErrText (LlvmInternal ("unknown global: " ++ name)))
+          Nothing => Err $ llvmErrText $ LlvmInternal ("unknown global: " ++ name)
           Just p =>
             let
               n = st.lsNext
@@ -493,7 +493,7 @@ applyGeneric fuel fams defMap env st head args =
                               callLines = ["  " ++ cp ++ " = inttoptr i64 " ++ hv ++ " to i64*", "  " ++ code ++ " = load i64, i64* " ++ cp, "  " ++ cf ++ " = inttoptr i64 " ++ code ++ " to i64 (i64, i64)*", "  " ++ r ++ " = call i64 " ++ cf ++ "(i64 " ++ hv ++ ", i64 " ++ xv ++ ")"]
                             in case applyRest (fuel - 1) fams defMap env { st2 | lsNext = n + 1 } r xs of
                               Err e => Err e
-                              Ok p => Ok (Emitted (append hl (append xl (append callLines p.t3_0))) p.t3_1 p.t3_2)
+                              Ok p => Ok (Emitted (append hl $ append xl $ append callLines p.t3_0) p.t3_1 p.t3_2)
                     )
           )
 
@@ -578,7 +578,7 @@ emitIf fuel fams defMap env st c t e =
                             \ev =>
                               \st3 =>
                                 let
-                                  joinLines = append tl (append ["  store i64 " ++ tv ++ ", i64* " ++ resAddr, "  br label %" ++ joinL, elseL ++ ":"] (append el ["  store i64 " ++ ev ++ ", i64* " ++ resAddr, "  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]))
+                                  joinLines = append tl $ append ["  store i64 " ++ tv ++ ", i64* " ++ resAddr, "  br label %" ++ joinL, elseL ++ ":"] $ append el ["  store i64 " ++ ev ++ ", i64* " ++ resAddr, "  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]
                                 in Ok (Emitted (append cl (append pre joinLines)) res st3)
                         )
               )
@@ -619,7 +619,7 @@ emitCase fuel fams defMap env st _scrutTy sc alts =
                         Just _ => []
                         Nothing => [defaultL ++ ":", "  unreachable"]
                     joinBlock = [joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]
-                  in Ok (Emitted (append sl (append pre (append (firstOf q) (append defaultBlock joinBlock)))) res (secondOf q))
+                  in Ok $ Emitted (append sl $ append pre $ append (firstOf q) $ append defaultBlock joinBlock) res $ secondOf q
       )
 
 hasCtor : IrAlt -> Bool
@@ -730,14 +730,14 @@ emitNatCase fuel fams defMap env st sc zeroA succA catchA =
                 let
                   zeroLines = append (firstOf z) ["  br label %" ++ joinL, recL ++ ":", "  " ++ succVal ++ " = sub i64 " ++ sv ++ ", 2"]
                 in case recAlt of
-                  Nothing => Ok (Emitted (append sl (append pre (append zeroLines ["  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]))) res (secondOf z))
+                  Nothing => Ok $ Emitted (append sl $ append pre $ append zeroLines ["  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]) res $ secondOf z
                   Just pair =>
-                    case emitMaybeAlt (fuel - 1) fams defMap env (secondOf z) (secondOf pair) resAddr joinL (Just (firstOf pair)) of
+                    case emitMaybeAlt (fuel - 1) fams defMap env (secondOf z) (secondOf pair) resAddr joinL $ Just $ firstOf pair of
                       Err e => Err e
                       Ok s =>
                         let
                           recLines = append (firstOf s) ["  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]
-                        in Ok (Emitted (append sl (append pre (append zeroLines recLines))) res (secondOf s))
+                        in Ok $ Emitted (append sl $ append pre $ append zeroLines recLines) res $ secondOf s
     )
 
 emitMaybeAlt : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Maybe String -> String -> String -> Maybe IrAlt -> Result (List String, LlState)
@@ -821,7 +821,7 @@ emitCtor fuel fams defMap env st fam ctor args =
                     fieldStores = fieldStoreLines q vals (if recLike then 0 else 1) n
                     retLine = "  " ++ r ++ " = ptrtoint ptr " ++ p ++ " to i64"
                     st2 = { st1 | lsNext = n + 1, lsDecls = "declare ptr @rt_alloc(i64)" :: st1.lsDecls }
-                  in Ok (Emitted (append argLines (append [allocLine, castLine] (append tagStore (append fieldStores [retLine])))) r st2)
+                  in Ok (Emitted (append argLines $ append [allocLine, castLine] $ append tagStore $ append fieldStores [retLine]) r st2)
 
 fieldStoreLines : String -> List String -> Int -> Int -> List String
 fieldStoreLines _ [] _ _ = []
@@ -886,7 +886,7 @@ emitRecUpd fuel fams defMap env st e fam updates =
                           bytes = shape.fsSize * 8
                           copyLines = copyFieldLines op q shape.fsSize 0 n
                           updLines = concatMap (\p => updateStore q shape (firstOf p) (secondOf p) n) uv
-                          lines = append ["  " ++ op ++ " = inttoptr i64 " ++ ev ++ " to i64*", "  " ++ np ++ " = call ptr @rt_alloc(i64 " ++ strFromInt bytes ++ ")", "  " ++ q ++ " = bitcast ptr " ++ np ++ " to i64*"] (append copyLines (append updLines ["  " ++ r ++ " = ptrtoint ptr " ++ np ++ " to i64"]))
+                          lines = append ["  " ++ op ++ " = inttoptr i64 " ++ ev ++ " to i64*", "  " ++ np ++ " = call ptr @rt_alloc(i64 " ++ strFromInt bytes ++ ")", "  " ++ q ++ " = bitcast ptr " ++ np ++ " to i64*"] $ append copyLines $ append updLines ["  " ++ r ++ " = ptrtoint ptr " ++ np ++ " to i64"]
                           st3 = { st2 | lsNext = n + 1, lsDecls = "declare ptr @rt_alloc(i64)" :: st2.lsDecls }
                         in Ok (Emitted (append el (append updLines0 lines)) r st3)
             )
@@ -1006,7 +1006,7 @@ rtWrapperText name arity base level =
     head = "define i64 " ++ fn ++ "(i64 %env, i64 %arg) {\n  %ep = inttoptr i64 %env to i64*\n"
   in if level == arity - 1 then
     let
-      loads = String.join "" (map rtWrapperLoadLine (rangeInt 0 level))
+      loads = String.join "" $ map rtWrapperLoadLine $ rangeInt 0 level
       captured = rtCapturedArgs level
       args = append captured ["%arg"]
       call = "  %wres = call i64 @" ++ name ++ "(" ++ String.join ", " (map (\a => "i64 " ++ a) args) ++ ")\n  ret i64 %wres\n}"
