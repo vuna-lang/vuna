@@ -353,7 +353,7 @@ vuna deps add greet@1.2.0 [DIR] [--dry-run] [--no-fetch]
 - **导出面**：`Frontend.Canonical.Pkg` / `Frontend.Packages.Content` 在
   `packages/vunac/vuna.toml` 的 `[export]` 列表里，跨包（如 `examples/infra`）可直接 import。
 
-回归由 `vuna test` 的包管理 steps（`cli/steps_native/67`–`70`、`81`、`64`）覆盖，
+回归由 `vuna test` 的包管理 case（`cli/steps_native/67`–`70`、`81`、`64`）覆盖，
 `vuna test --all --list` 可列出全部 case。
 
 ## 包格式速查

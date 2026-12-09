@@ -42,7 +42,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
 | `packages/base/`（含效应 monad、`dbgShow`/`assert`） | `--only dt` / `dt_base` / `dt_err` + `vuna check --lib --app .` |
 | `packages/vunac/`（语法 / 类型 / 精化 / 擦除） | 相关 family + `vuna check --lib --app .`；合并前 `checks.seed-selfhost` |
 | codegen / 运行时 / `#line` / 观测 | 相关 family + `checks.vuna-obs-*` + `vuna check --lib --app .` |
-| CLI（`run`/`test`/REPL/LSP） | `--only steps_native` 下的 `14_cli` / `42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` + `vuna test packages/lsp --only lsp/` |
+| CLI（`run`/`test`/REPL/LSP） | `--only cli/steps_native/14_cli` 这类具体 case（`42_repl` / `47_*` / `48_run_cmd` / `49_repl_debug` / `54_*` 同理）+ `vuna test packages/lsp --only lsp/` |
 
 ## 硬门禁（改到相关面时必须确认）
 

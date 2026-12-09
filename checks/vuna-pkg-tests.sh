@@ -2,7 +2,7 @@
 # checks.vuna-tests-pkg-shard-N：包内 typed 测试（`vuna test --all --pkg-tests-only`，
 # 各包 test/Typed/*.vuna），按 `VUNA_TEST_SHARD=i/N` 分片。
 #
-# 与 suite 分开成独立 job：suite 分片只承担 corpus / steps，包内测试单独分片，既不挂在
+# 与 suite 分开成独立 job：suite 分片只承担 corpus / cases，包内测试单独分片，既不挂在
 # gate 的尾巴上串行，也不会被每个 suite shard 重复执行。
 set -eu
 
