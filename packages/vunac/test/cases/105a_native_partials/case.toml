@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/105a_native_partials"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/out/Main.s vuna_static_partial_"]
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/partials"]
+merge = true
+exit = 0
+out-equals = "492"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_STRESS=1 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/partials\" 2>&1 >/dev/null | grep -c \"alloc=[1-9]\" | grep -q \"^0$\""]
+merge = true
+exit = 0

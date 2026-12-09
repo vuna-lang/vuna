@@ -63,7 +63,6 @@ packages/vunac/test/cases/101_opaque
 packages/vunac/test/cases/102_abstract
 packages/vunac/test/cases/103_ir_lowering
 packages/vunac/test/cases/104_ir_runtime_contract
-packages/vunac/test/cases/105a_native_shape
 packages/vunac/test/cases/105b_native_effects
 packages/vunac/test/cases/105c1a_native_host
 packages/vunac/test/cases/105c1b_native_host

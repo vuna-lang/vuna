@@ -1,0 +1,5 @@
+[package]
+name = "arr"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
