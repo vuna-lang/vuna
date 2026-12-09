@@ -32,12 +32,61 @@ vunaPath =
     p <- TEnv.hostGetEnv "VUNA"
     pure (fromMaybe "vuna" p)
 
+-- | 被测 `vuna-dev`：优先 `VUNA_DEV`，否则取 `vuna` 同目录。
+export devPath : Member n TestEnv r => Eff r String
+devPath =
+  do
+    declared <- TEnv.hostGetEnv "VUNA_DEV"
+    case declared of
+      Just p => if p == "" then devPathFallback else pure p
+      Nothing => devPathFallback
+
+-- | 内部：`vuna` 同目录的 `vuna-dev`。
+devPathFallback : Member n TestEnv r => Eff r String
+devPathFallback =
+  do
+    vuna <- vunaPath
+    pure "${dirName vuna}/vuna-dev"
+
+-- | 内部：路径的目录部分（无 `/` 时给 `.`）。
+dirName : String -> String
+dirName path =
+  case reverse (split "/" path) of
+    _last :: rest => if isEmptyList rest then "." else join "/" (reverse rest)
+    [] => "."
+
+-- | 内部：列表是否为空。
+isEmptyList : List a -> Bool
+isEmptyList [] = True
+isEmptyList _ = False
+
 -- | 跑 `vuna <args>`（stdout + stderr 合并）。
 export runVuna : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
 runVuna tag extra stdin args =
   do
     exe <- vunaPath
     runArgv tag extra stdin (exe :: args)
+
+-- | 在指定 cwd 跑 `vuna <args>`。
+export runVunaIn : Member n TestEnv r => String -> String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+runVunaIn cwd tag extra stdin args =
+  do
+    exe <- vunaPath
+    runArgvIn cwd tag extra stdin (exe :: args)
+
+-- | 跑 `vuna-dev <args>`（stdout + stderr 合并）。
+export runDev : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+runDev tag extra stdin args =
+  do
+    exe <- devPath
+    runArgv tag extra stdin (exe :: args)
+
+-- | 在指定 cwd 跑 `vuna-dev <args>`。
+export runDevIn : Member n TestEnv r => String -> String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+runDevIn cwd tag extra stdin args =
+  do
+    exe <- devPath
+    runArgvIn cwd tag extra stdin (exe :: args)
 
 -- | 跑 `sh -c <command>`（cwd = 仓库根）。
 export sh : Member n TestEnv r => String -> List (String, String) -> Maybe String -> String -> Eff r TObserve.Observation
@@ -51,13 +100,19 @@ repoRoot =
     v <- TEnv.hostGetEnv "VUNA_SUITE_ROOT"
     pure (fromMaybe env.envRepo v)
 
--- | 跑一条 argv：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
+-- | 跑一条 argv（cwd = 仓库根）：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
 export runArgv : Member n TestEnv r => String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
 runArgv tag extra stdin argv =
   do
+    cwd <- repoRoot
+    runArgvIn cwd tag extra stdin argv
+
+-- | 在指定 cwd 跑一条 argv。
+export runArgvIn : Member n TestEnv r => String -> String -> List (String, String) -> Maybe String -> List String -> Eff r TObserve.Observation
+runArgvIn cwd tag extra stdin argv =
+  do
     env <- TEnv.askEnv
     root <- caseDir tag
-    cwd <- repoRoot
     let
       procOut = "${root}/proc"
       caseEnv =

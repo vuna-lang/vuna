@@ -4,3 +4,6 @@ name = "doc-export"
 
 [export]
 modules = ["Visible"]
+
+[dependencies]
+vuna-base = "../../../../../base"

@@ -11,36 +11,6 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" doc $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_workspace \"$TMPDIR/api.html\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "grep -q Vuna.Hello \"$TMPDIR/api.html\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" doc $VUNA_SUITE_ROOT/packages/cli/test/corpus/packages/01_workspace \"$TMPDIR/api2.html\" 2>&1'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "cmp \"$TMPDIR/api.html\" \"$TMPDIR/api2.html\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/toolchain/test/corpus/doc/check.sh \"$VUNA\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
 exec = ["sh", "-c", "printf 'x : Int\\nx = 1 + 1\\nx + 40\\n:q\\n' | \"$VUNA\" repl 2>&1"]
 merge = true
 timeout = 300

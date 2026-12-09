@@ -184,8 +184,9 @@ vuna-dev map search --type "a -> a"
 | `Vuna.Toolchain.Search.Run` | `vuna-dev map search` 参数与输出 |
 | `Vuna.Toolkit.Index.*` | 符号索引 v3、`symDoc` / `symType` / `modDoc`（模块文档） |
 
-语料：`packages/toolchain/test/corpus/doc/check.sh`、`packages/toolchain/test/corpus/search/check.sh`、
-`packages/toolkit/test/corpus/index/check.sh`；LSP hover 见 `packages/lsp/test/corpus/lsp/smoke.sh`。
+语料：`packages/cli/test/Exec/Doc.vuna`（`cases/31_doc_exec`）、`packages/cli/test/Exec/Search.vuna`
+（`cases/40_search`）、`packages/toolkit/test/Typed/Index.vuna`；LSP hover 见
+`packages/lsp/test/corpus/lsp/smoke.sh`。
 
 ## 相关阅读
 

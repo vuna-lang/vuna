@@ -32,6 +32,8 @@ export record Sidecar where
   scPkgDir : String
   -- | 执行 cwd。
   scCwd : String
+  -- | 执行器模块（空 = 使用步骤里的内建 `exec` / `run`）。
+  scExecutor : String
   -- | 超时预算（秒；`0` = 沿用外层）。
   scTimeoutSecs : Int
   -- | 重复次数。
@@ -74,7 +76,25 @@ noExpect = []
 -- | 内部：构造解析失败侧车（空观测 / 空期望用命名常量，避免空列表相邻）。
 brokenAt : String -> String -> String -> String -> String -> Sidecar
 brokenAt id dir pkg cwd msg =
-  Sidecar id dir pkg cwd 0 1 noObserves noExpect (Just msg) Nothing "fast" [] "tool" [] [] False ""
+  Sidecar
+    id
+    dir
+    pkg
+    cwd
+    ""
+    0
+    1
+    noObserves
+    noExpect
+    (Just msg)
+    Nothing
+    "fast"
+    []
+    "tool"
+    []
+    []
+    False
+    ""
 
 -- | 解析一份 `case.toml`；失败时返回带 `scError` 的侧车，不抛异常。
 export parseSidecar : String -> String -> String -> Sidecar
@@ -88,6 +108,7 @@ parseSidecar caseDir pkgDir text =
         caseDir
         pkgDir
         caseDir
+        ""
         0
         1
         noObserves
@@ -108,6 +129,7 @@ buildSidecar : String -> String -> List TomlEntry -> Sidecar
 buildSidecar caseDir pkgDir entries =
   let
     id = fromMaybe (baseName caseDir) (entryStr ["case"] "id" entries)
+    executor = fromMaybe "" (entryStr ["case"] "executor" entries)
     inputPkg = entryStr ["input"] "package" entries
     target =
       case inputPkg of
@@ -127,7 +149,7 @@ buildSidecar caseDir pkgDir entries =
     isolation = fromMaybe "shared" (entryStr ["policy"] "isolation" entries)
     cwdMode = fromMaybe "" (entryStr ["input"] "root" entries)
     indices = sectionsUnder ["observe"] entries
-    parsed = map (parseObserve entries) indices
+    parsed = map (parseObserve executor entries) indices
     observes = collectObserves parsed
     errs = collectErrors parsed
     crosses = parseCross entries
@@ -137,6 +159,7 @@ buildSidecar caseDir pkgDir entries =
     caseDir
     target
     cwd
+    executor
     timeout
     repeats
     observes
@@ -152,10 +175,11 @@ buildSidecar caseDir pkgDir entries =
     cwdMode
 
 -- | 内部：解析一条 `[[observe]]`；错误收集到第二个分量。
-parseObserve : List TomlEntry -> String -> (List SidecarObserve, List String)
-parseObserve entries idx =
+parseObserve : String -> List TomlEntry -> String -> (List SidecarObserve, List String)
+parseObserve executor entries idx =
   let
     sec = ["observe", idx]
+    isExternal = not (executor == "")
     hasExec = isJust (lookupEntry sec "exec" entries)
     hasRun = isJust (lookupEntry sec "run" entries)
     execArgs = entryStrs sec "exec" entries
@@ -164,16 +188,61 @@ parseObserve entries idx =
     timeout = fromMaybe 0 (entryInt sec "timeout" entries)
     stdin = entryStrs sec "stdin" entries
     merge = fromMaybe False (entryBool sec "merge" entries)
-    execObserve =
-      if hasExec then
-        Just (TExec.ExecObserve TExec.executorExec execArgs timeout merge stdin)
-      else if hasRun then
-        Just (TExec.ExecObserve TExec.executorRun runArgs timeout merge stdin)
+    params = entryParams sec entries
+    externalInput = parseInput sec entries
+  in if isExternal then
+    if hasExec || hasRun then
+      ([], ["observe ${idx}: `exec` / `run` cannot be combined with `[case].executor`"])
+    else
+      case externalInput of
+        Nothing => ([], ["observe ${idx}: one of `input-argv` / `input-file` / `input-package` / `input-text` is required"])
+        Just input => ([SidecarObserve (TExec.ExecObserve executor input params timeout merge stdin) expects], [])
+  else if hasExec then ([SidecarObserve (TExec.ExecObserve TExec.executorExec (TExec.IArgv execArgs) params timeout merge stdin) expects], []) else if hasRun then ([SidecarObserve (TExec.ExecObserve TExec.executorRun (TExec.IArgv runArgs) params timeout merge stdin) expects], []) else ([], ["observe ${idx}: `exec` or `run` is required"])
+
+-- | 内部：外部执行器的输入；多个键同时出现时视为解析失败。
+parseInput : List String -> List TomlEntry -> Maybe TExec.Input
+parseInput sec entries =
+  let
+    argvs = entryStrs sec "input-argv" entries
+    files = entryStr sec "input-file" entries
+    packages = entryStr sec "input-package" entries
+    texts = entryStr sec "input-text" entries
+    count =
+      (if isEmptyList argvs then 0 else 1)
+        + (if isJust files then 1 else 0)
+        + (if isJust packages then 1 else 0) + (if isJust texts then 1 else 0)
+  in if count /= 1 then
+    Nothing
+  else if isEmptyList argvs then
+    case files of
+      Just path => Just (TExec.IFile path)
+      Nothing =>
+        case packages of
+          Just dir => Just (TExec.IPackage dir)
+          Nothing =>
+            case texts of
+              Just text => Just (TExec.IText text)
+              Nothing => Nothing
+  else
+    Just (TExec.IArgv argvs)
+
+-- | 内部：`params = { k = "v" }` 的扁平条目（字符串值）。
+entryParams : List String -> List TomlEntry -> List (String, String)
+entryParams sec entries = collectParams (append sec ["params"]) entries
+
+-- | 内部：收集指定 section 下的字符串键值（保持条目顺序）。
+collectParams : List String -> List TomlEntry -> List (String, String)
+collectParams _ [] = []
+collectParams sec ((TomlEntry s k v line) :: rest) =
+  let
+    here =
+      if s == sec then
+        case v of
+          TStr text => [(k, text)]
+          _ => []
       else
-        Nothing
-  in case execObserve of
-    Nothing => ([], ["observe ${idx}: `exec` or `run` is required"])
-    Just eo => ([SidecarObserve eo expects], [])
+        []
+  in append here (collectParams sec rest)
 
 -- | 内部：解析一个观测段的断言。
 parseExpects : List String -> List TomlEntry -> List Expect
@@ -182,7 +251,14 @@ parseExpects sec entries =
       case entryStr sec "out-equals" entries of
         Just s => [EText s]
         Nothing => []
-    ) (append (exitExpectOf sec entries) (append (outFileExpectOf sec entries) (append (fileContainsOf sec entries) (append (map EContains (entryStrs sec "out-contains" entries)) (append (map ENotContains (entryStrs sec "out-not-contains" entries)) (append (map EFileExists (entryStrs sec "file-exists" entries)) (map EFileAbsent (entryStrs sec "file-absent" entries))))))))
+    ) (append (exitExpectOf sec entries) (append (outFileExpectOf sec entries) (append (fileContainsOf sec entries) (append (map EContains (entryStrs sec "out-contains" entries)) (append (map ENotContains (entryStrs sec "out-not-contains" entries)) (append (map EFileExists (entryStrs sec "file-exists" entries)) (append (map EFileAbsent (entryStrs sec "file-absent" entries)) (valueExpectOf sec entries))))))))
+
+-- | 内部：`value = "..."`。
+valueExpectOf : List String -> List TomlEntry -> List Expect
+valueExpectOf sec entries =
+  case entryStr sec "value" entries of
+    Just v => [EValue v]
+    Nothing => []
 
 -- | 内部：`exit = 0` / `exit = "nonzero"`。
 exitExpectOf : List String -> List TomlEntry -> List Expect

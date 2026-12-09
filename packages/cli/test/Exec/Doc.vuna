@@ -1,0 +1,103 @@
+-- | `vuna doc` 断言执行器：命令编排留在代码里，期望写在 `case.toml`。
+module Exec.Doc where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Command
+import Test.Env
+import Test.Expect
+import Test.Exec
+import Test.Observe
+
+-- | 执行器入口：逐步骤跑 `doc` 命令，返回同序观测。
+export run : ExecCase -> Eff [TestActionOp, TestEnv] (List Observation)
+run ec = runAll ec ec.ecObserves
+
+-- | 内部：逐步骤执行（保持顺序）。
+runAll : ExecCase -> List ExecObserve -> Eff [TestActionOp, TestEnv] (List Observation)
+runAll _ [] = pure []
+runAll ec (obs :: rest) =
+  do
+    here <- runObserve ec obs
+    more <- runAll ec rest
+    pure (here :: more)
+
+-- | 内部：一条步骤。
+runObserve : ExecCase -> ExecObserve -> Eff [TestActionOp, TestEnv] Observation
+runObserve ec obs =
+  do
+    let fixture = fixtureOf ec obs
+    case lookupPair "op" obs.eoParams of
+      Just "html" => runHtml ec obs fixture
+      Just "deterministic" => runDeterministic ec obs fixture
+      Just "check-ok" => runCheck fixture
+      Just "check-missing" => runCheck fixture
+      Just "package-ok" => runPackage obs fixture "doc-html"
+      Just "package-missing" => runPackage obs fixture "no-such"
+      Just other =>
+        do
+          _ <- hostEprint "unknown doc op: ${other}\n"
+          pure ({ emptyObservation | obsExit = 2, obsOut = "unknown doc op: ${other}" })
+      Nothing =>
+        do
+          _ <- hostEprint "doc observe needs params.op\n"
+          pure ({ emptyObservation | obsExit = 2, obsOut = "missing params.op" })
+
+-- | 内部：fixture 路径（相对 case 目录时补齐）。
+fixtureOf : ExecCase -> ExecObserve -> String
+fixtureOf ec obs =
+  case obs.eoInput of
+    IPackage dir => resolve ec.ecCwd dir
+    IFile path => resolve ec.ecCwd path
+    _ => ec.ecCwd
+
+-- | 内部：相对路径按执行 cwd 解析。
+resolve : String -> String -> String
+resolve base path = if startsWith "/" path then path else "${base}/${path}"
+
+-- | 内部：跑 `vuna doc <fixture> <out>` 并读回 HTML。
+runHtml : ExecCase -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] Observation
+runHtml ec _obs fixture =
+  do
+    dir <- caseDir "doc-html"
+    _ <- hostEnsureDir dir
+    let out = "${dir}/api.html"
+    res <- runVuna "doc-html" [] Nothing ["doc", fixture, out]
+    content <- hostReadFile out
+    pure ({ res | obsOut = fromMaybe res.obsOut content, obsValue = content })
+
+-- | 内部：同一输入生成两次，逐字节比较。
+runDeterministic : ExecCase -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] Observation
+runDeterministic _ec _obs fixture =
+  do
+    dir <- caseDir "doc-deterministic"
+    _ <- hostEnsureDir dir
+    let first = "${dir}/api.html"
+    let second = "${dir}/api2.html"
+    r1 <- runVuna "doc-deterministic" [] Nothing ["doc", fixture, first]
+    r2 <- runVuna "doc-deterministic" [] Nothing ["doc", fixture, second]
+    a <- hostReadFile first
+    b <- hostReadFile second
+    let same = a == b
+    pure
+      ({ r1 | obsExit = if same then 0 else 1, obsOut = if same then "deterministic" else "doc output differs", obsErr = r2.obsOut })
+
+-- | 内部：`doc --check <fixture>`。
+runCheck : String -> Eff [TestActionOp, TestEnv] Observation
+runCheck fixture =
+  do
+    runVuna "doc-check" [] Nothing ["doc", "--check", fixture]
+
+-- | 内部：`doc --package <name> <fixture> <out>`。
+runPackage : ExecObserve -> String -> String -> Eff [TestActionOp, TestEnv] Observation
+runPackage _obs fixture pkg =
+  do
+    dir <- caseDir "doc-package"
+    _ <- hostEnsureDir dir
+    let out = "${dir}/out.html"
+    runVuna "doc-package" [] Nothing ["doc", "--package", pkg, fixture, out]
