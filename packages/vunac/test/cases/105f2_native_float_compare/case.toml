@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/105f2_native_float_compare"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/ftreecmp"]
+merge = true
+exit = 0
+out-equals = "\"4.5\""
+file-contains = ["$TMPDIR/out/Main.s cmpltsd", "$TMPDIR/out/Main.s andnpd"]
+
+[[observe]]
+exec = ["sh", "-c", "! grep -q 'call rt_float_' \"$TMPDIR/out/Main.s\""]
+merge = true
+exit = 0

@@ -1,0 +1,5 @@
+[package]
+name = "ftree"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

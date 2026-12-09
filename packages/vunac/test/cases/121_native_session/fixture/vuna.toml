@@ -1,0 +1,5 @@
+[package]
+name = "nsess"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

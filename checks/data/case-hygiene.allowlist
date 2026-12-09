@@ -70,7 +70,6 @@ packages/vunac/test/cases/105c3b_native_host
 packages/vunac/test/cases/105e_native_tco
 packages/vunac/test/cases/105f1a_native_artifacts
 packages/vunac/test/cases/105f1b_native_artifacts
-packages/vunac/test/cases/105f2_native_artifacts
 packages/vunac/test/cases/105f3a_native_artifacts
 packages/vunac/test/cases/105f3b_native_artifacts
 packages/vunac/test/cases/106_wasm_backend
@@ -82,7 +81,6 @@ packages/vunac/test/cases/118_native_stdin
 packages/vunac/test/cases/119_pkg_state
 packages/vunac/test/cases/120_cannot_redefine_builtin
 packages/vunac/test/cases/120_entry_module
-packages/vunac/test/cases/121_native_session
 packages/vunac/test/cases/14b_binary_fingerprint
 packages/vunac/test/cases/34a_repr
 packages/vunac/test/cases/34c_dt_pkg

@@ -1,0 +1,9 @@
+import Base
+import Base.Data.Float as Float
+import Base.Data.String as String
+
+main : String
+main =
+  let
+    x = 1.0 + 0.5
+  in show (x + (if x < 2.0 then 3.0 else 4.0))
