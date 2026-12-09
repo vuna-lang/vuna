@@ -1,0 +1,309 @@
+-- Vuna.Ir.Repr：IR 的槽 / 值 kind 分析（目标中立，单一实现）。
+--
+-- 判据在 `Vuna.Ir.Kinds`；本模块只负责**遍历**：沿作用域线程化 binder kind 环境，
+-- 统计 binder 槽与值位置的 kind 分布，并把「缺 kind」按绑定点 / 节点形状拆开。
+-- 后端不需要各自再写一份遍历：native 的 `Target.Native.Repr` 只把 `IrKind` 映成槽分类
+-- （外加 native 独有的 `.rodata` 静态闭包事实），wasm 用同一份判据选 local 值类型。
+--
+-- 边界：只 import `Ir.Model` 与 `Ir.Kinds`；不 import 编译器阶段，也不 import 任何后端。
+module Vuna.Ir.Repr where
+
+import Base
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Vuna.Ir.Model
+import Vuna.Ir.Kinds as Kinds
+
+-- ---------------------------------------------------------------
+-- 计数
+-- ---------------------------------------------------------------
+-- | 按 `IrKind` 分开的计数（九个构造子各一栏，未知四类不合并）。
+export record KindCounts(..) where
+  kcInt : Int
+  kcFloat : Int
+  kcBool : Int
+  kcStr : Int
+  kcRef : Int
+  kcOpaque : Int
+  kcMissing : Int
+  kcVar : Int
+  kcSymbol : Int
+
+export kcZero : KindCounts
+kcZero = KindCounts 0 0 0 0 0 0 0 0 0
+
+export kcAdd : KindCounts -> KindCounts -> KindCounts
+kcAdd a b =
+  KindCounts
+    (a.kcInt + b.kcInt)
+    (a.kcFloat + b.kcFloat)
+    (a.kcBool + b.kcBool)
+    (a.kcStr + b.kcStr)
+    (a.kcRef + b.kcRef)
+    (a.kcOpaque + b.kcOpaque)
+    (a.kcMissing + b.kcMissing)
+    (a.kcVar + b.kcVar)
+    (a.kcSymbol + b.kcSymbol)
+
+export kcBump : IrKind -> KindCounts -> KindCounts
+kcBump Kinds.KInt c = { c | kcInt = c.kcInt + 1 }
+kcBump Kinds.KFloat c = { c | kcFloat = c.kcFloat + 1 }
+kcBump Kinds.KBool c = { c | kcBool = c.kcBool + 1 }
+kcBump Kinds.KStr c = { c | kcStr = c.kcStr + 1 }
+kcBump Kinds.KRef c = { c | kcRef = c.kcRef + 1 }
+kcBump Kinds.KOpaque c = { c | kcOpaque = c.kcOpaque + 1 }
+kcBump Kinds.KMissing c = { c | kcMissing = c.kcMissing + 1 }
+kcBump Kinds.KVar c = { c | kcVar = c.kcVar + 1 }
+kcBump Kinds.KSymbol c = { c | kcSymbol = c.kcSymbol + 1 }
+
+export kcTotal : KindCounts -> Int
+kcTotal c =
+  c.kcInt
+    + c.kcFloat + c.kcBool + c.kcStr + c.kcRef + c.kcOpaque + c.kcMissing + c.kcVar + c.kcSymbol
+
+-- | 未知 = 四个未知类之和；`KVar` / `KSymbol` 也算未知（表示未定）。
+export kcUnknown : KindCounts -> Int
+kcUnknown c = c.kcOpaque + c.kcMissing + c.kcVar + c.kcSymbol
+
+export kcPct : Int -> Int -> Int
+kcPct n d = if d <= 0 then 0 else (100 * n) / d
+
+-- | 确定性计数文本（native / wasm / dump 共用口径）。
+export kcText : KindCounts -> String
+kcText c =
+  "total="
+    ++ strFromInt (kcTotal c)
+    ++ " int="
+    ++ strFromInt c.kcInt
+    ++ " float="
+    ++ strFromInt c.kcFloat
+    ++ " bool="
+    ++ strFromInt c.kcBool
+    ++ " str="
+    ++ strFromInt c.kcStr
+    ++ " ref="
+    ++ strFromInt c.kcRef
+    ++ " unknown="
+    ++ strFromInt (kcUnknown c)
+    ++ " (opaque="
+    ++ strFromInt c.kcOpaque
+    ++ " missing="
+    ++ strFromInt c.kcMissing
+    ++ " var=" ++ strFromInt c.kcVar ++ " symbol=" ++ strFromInt c.kcSymbol ++ ")"
+
+-- ---------------------------------------------------------------
+-- 分析结果
+-- ---------------------------------------------------------------
+export record Repr(..) where
+  rpBinders : KindCounts
+  rpValues : KindCounts
+  -- | 缺 kind 的 binder，按绑定位置拆开。
+  rpMissLam : Int
+  rpMissLet : Int
+  rpMissAlt : Int
+  -- | 缺 kind 的值位置，按节点形状拆开。
+  rpMissVar : Int
+  rpMissApp : Int
+  rpMissOther : Int
+
+rpEmpty : Repr
+rpEmpty = Repr kcZero kcZero 0 0 0 0 0 0
+
+rpAdd : Repr -> Repr -> Repr
+rpAdd a b =
+  Repr
+    (kcAdd a.rpBinders b.rpBinders)
+    (kcAdd a.rpValues b.rpValues)
+    (a.rpMissLam + b.rpMissLam)
+    (a.rpMissLet + b.rpMissLet)
+    (a.rpMissAlt + b.rpMissAlt)
+    (a.rpMissVar + b.rpMissVar)
+    (a.rpMissApp + b.rpMissApp)
+    (a.rpMissOther + b.rpMissOther)
+
+-- ---------------------------------------------------------------
+-- 绑定环境（推断）
+-- ---------------------------------------------------------------
+export record Bind(..) where
+  nbEnv : List (Int, IrKind)
+  nbCounts : KindCounts
+  nbMissing : Int
+
+-- | binder 的 kind：声明类型优先；缺类型时用绑定点的推断值。
+binderKind : List IrTyDecl -> Maybe IrKind -> IrBinder -> IrKind
+binderKind decls fallback b =
+  case Kinds.irKindOfTy decls b.irBinderTy of
+    Kinds.KMissing =>
+      case fallback of
+        Just k => k
+        Nothing => Kinds.KMissing
+    k => k
+
+-- | 分支 binder 按构造子字段类型入环境。
+altEnvGo : List IrTyDecl -> Maybe IrTy -> Maybe (String, String) -> List IrBinder -> Int -> Bind -> Bind
+altEnvGo decls _ _ [] _ acc = acc
+altEnvGo decls caseTy mctor (b :: rest) idx acc =
+  if b.irBinderErased then
+    altEnvGo decls caseTy mctor rest idx acc
+  else
+    let
+      fallback =
+        case Kinds.irAltBinderKindFallback decls caseTy mctor idx of
+          Just k => Just k
+          Nothing => Nothing
+      k = binderKind decls fallback b
+      miss = if Kinds.irKindIsMissing k then acc.nbMissing + 1 else acc.nbMissing
+    in altEnvGo decls caseTy mctor rest (idx + 1) (Bind ((b.irBinderId, k) :: acc.nbEnv) (kcBump k acc.nbCounts) miss)
+
+-- | 把一组 binder 加进环境；返回新环境、计数（擦除占位不计）与缺 kind 的个数。
+bindAll : List IrTyDecl -> List IrBinder -> Maybe IrKind -> List (Int, IrKind) -> Bind
+bindAll decls bs fallback env = bindAllGo decls bs fallback (Bind env kcZero 0)
+
+bindAllGo : List IrTyDecl -> List IrBinder -> Maybe IrKind -> Bind -> Bind
+bindAllGo decls [] _ acc = acc
+bindAllGo decls (b :: rest) fallback acc =
+  if b.irBinderErased then
+    bindAllGo decls rest fallback acc
+  else
+    let
+      k = binderKind decls fallback b
+      miss = if Kinds.irKindIsMissing k then acc.nbMissing + 1 else acc.nbMissing
+    in bindAllGo decls rest fallback (Bind ((b.irBinderId, k) :: acc.nbEnv) (kcBump k acc.nbCounts) miss)
+
+-- ---------------------------------------------------------------
+-- 遍历
+-- ---------------------------------------------------------------
+walkList : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List Ir -> Repr
+walkList decls defs env xs = walkListGo decls defs env xs rpEmpty
+
+walkListGo : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List Ir -> Repr -> Repr
+walkListGo decls defs env [] acc = acc
+walkListGo decls defs env (x :: rest) acc =
+  walkListGo decls defs env rest (rpAdd (walk decls defs env x) acc)
+
+walkFields : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List (String, Ir) -> Repr
+walkFields decls defs env fields = walkFieldsGo decls defs env fields rpEmpty
+
+walkFieldsGo : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> List (String, Ir) -> Repr -> Repr
+walkFieldsGo decls defs env [] acc = acc
+walkFieldsGo decls defs env (p :: rest) acc =
+  walkFieldsGo decls defs env rest (rpAdd (walk decls defs env (secondOf p)) acc)
+
+walkAlt : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Maybe IrTy -> Maybe IrAlt -> Repr
+walkAlt decls defs env caseTy Nothing = rpEmpty
+walkAlt decls defs env caseTy (Just alt) =
+  let
+    bound = altEnvGo decls caseTy alt.irAltCtor alt.irAltBinders 0 (Bind env kcZero 0)
+    bodyWalk = walk decls defs bound.nbEnv alt.irAltBody
+  in rpAdd (Repr bound.nbCounts kcZero 0 0 bound.nbMissing 0 0 0) bodyWalk
+
+walkAlts : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Maybe IrTy -> List IrAlt -> Repr
+walkAlts decls defs env caseTy alts = walkAltsGo decls defs env caseTy alts rpEmpty
+
+walkAltsGo : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Maybe IrTy -> List IrAlt -> Repr -> Repr
+walkAltsGo decls defs env caseTy [] acc = acc
+walkAltsGo decls defs env caseTy (a :: rest) acc =
+  walkAltsGo decls defs env caseTy rest (rpAdd (walkAlt decls defs env caseTy (Just a)) acc)
+
+-- | Nat 分支的 binder（前驱 / 兜底）都是 Nat 标量。
+walkNatAlt : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Maybe IrAlt -> Repr
+walkNatAlt decls defs env Nothing = rpEmpty
+walkNatAlt decls defs env (Just alt) =
+  let
+    bound = bindAll decls alt.irAltBinders (Just Kinds.KInt) env
+    bodyWalk = walk decls defs bound.nbEnv alt.irAltBody
+  in rpAdd (Repr bound.nbCounts kcZero 0 0 bound.nbMissing 0 0 0) bodyWalk
+
+-- | 缺 kind 的值位置：按节点形状记账，决定下一步补哪一类推断。
+missingValueWalk : Ir -> Repr
+missingValueWalk (IrVar _) = Repr kcZero (kcBump Kinds.KMissing kcZero) 0 0 0 1 0 0
+missingValueWalk (IrApp _ _ _) = Repr kcZero (kcBump Kinds.KMissing kcZero) 0 0 0 0 1 0
+missingValueWalk _ = Repr kcZero (kcBump Kinds.KMissing kcZero) 0 0 0 0 0 1
+
+walk : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Repr
+walk decls defs env ir =
+  let
+    kids = kidsOf decls defs env ir
+    ownB =
+      case ir of
+        IrLam bs _ _ =>
+          let
+            bound = bindAll decls bs Nothing env
+          in Repr bound.nbCounts kcZero bound.nbMissing 0 0 0 0 0
+        IrLet bs scrut _ =>
+          let
+            bound = bindAll decls bs (Kinds.irKindOfValue decls defs env scrut) env
+          in Repr bound.nbCounts kcZero 0 bound.nbMissing 0 0 0 0
+        IrVar _ => rpEmpty
+        IrGlobal _ => rpEmpty
+        IrCtor _ _ _ _ => rpEmpty
+        IrProj _ _ _ _ => rpEmpty
+        IrRecUpd _ _ _ _ => rpEmpty
+        IrRt _ => rpEmpty
+        IrRtApp _ _ => rpEmpty
+        IrCast _ _ _ => rpEmpty
+        IrInt _ => rpEmpty
+        IrStr _ => rpEmpty
+        IrBool _ => rpEmpty
+        IrFloatLit _ => rpEmpty
+        IrApp _ _ _ => rpEmpty
+        IrTail _ => rpEmpty
+        IrIf _ _ _ => rpEmpty
+        IrCase _ _ _ _ => rpEmpty
+        IrNatCase _ _ _ _ _ => rpEmpty
+        IrConcatMany _ => rpEmpty
+        IrEffThunk _ _ _ _ _ => rpEmpty
+    ownV =
+      case Kinds.irKindOfValue decls defs env ir of
+        Just k =>
+          if Kinds.irKindIsMissing k then
+            missingValueWalk ir
+          else
+            Repr kcZero (kcBump k kcZero) 0 0 0 0 0 0
+        Nothing => rpEmpty
+  in rpAdd (rpAdd ownB ownV) kids
+
+kidsOf : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Repr
+kidsOf decls defs env (IrVar _) = rpEmpty
+kidsOf decls defs env (IrGlobal _) = rpEmpty
+kidsOf decls defs env (IrCtor _ _ _ args) = walkList decls defs env args
+kidsOf decls defs env (IrProj base _ _ _) = walk decls defs env base
+kidsOf decls defs env (IrRecUpd base _ fields _) =
+  rpAdd (walk decls defs env base) (walkFields decls defs env fields)
+kidsOf decls defs env (IrRt _) = rpEmpty
+kidsOf decls defs env (IrRtApp _ args) = walkList decls defs env args
+kidsOf decls defs env (IrCast _ _ inner) = walk decls defs env inner
+kidsOf decls defs env (IrInt _) = rpEmpty
+kidsOf decls defs env (IrStr _) = rpEmpty
+kidsOf decls defs env (IrBool _) = rpEmpty
+kidsOf decls defs env (IrFloatLit _) = rpEmpty
+kidsOf decls defs env (IrLet bs scrut body) =
+  let
+    bound = bindAll decls bs (Kinds.irKindOfValue decls defs env scrut) env
+  in rpAdd (walk decls defs env scrut) (walk decls defs bound.nbEnv body)
+kidsOf decls defs env (IrLam bs _ body) =
+  let
+    bound = bindAll decls bs Nothing env
+  in walk decls defs bound.nbEnv body
+kidsOf decls defs env (IrApp _ f a) = rpAdd (walk decls defs env f) (walk decls defs env a)
+kidsOf decls defs env (IrTail inner) = walk decls defs env inner
+kidsOf decls defs env (IrIf c th el) =
+  rpAdd (walk decls defs env c) (rpAdd (walk decls defs env th) (walk decls defs env el))
+kidsOf decls defs env (IrCase caseTy _ scrut alts) =
+  rpAdd (walk decls defs env scrut) (walkAlts decls defs env caseTy alts)
+kidsOf decls defs env (IrNatCase scrut _ z s c) =
+  rpAdd
+    (walk decls defs env scrut)
+    (rpAdd (walkNatAlt decls defs env z) (rpAdd (walkNatAlt decls defs env s) (walkNatAlt decls defs env c)))
+kidsOf decls defs env (IrConcatMany parts) = walkList decls defs env parts
+kidsOf decls defs env (IrEffThunk _ _ _ _ prim) = walk decls defs env prim
+
+walkDefs : List IrTyDecl -> List IrDef -> List IrDef -> Repr
+walkDefs decls defs [] = rpEmpty
+walkDefs decls defs ((IrDef _ _ _ _ body _ _ _) :: rest) =
+  rpAdd (walk decls defs [] body) (walkDefs decls defs rest)
+
+-- | binder（槽）与值位置的 kind 分布。缺类型的 binder 按绑定点推断。
+export reprOfDefs : List IrTyDecl -> List IrDef -> Repr
+reprOfDefs decls defs = walkDefs decls defs defs

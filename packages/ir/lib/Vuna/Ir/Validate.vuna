@@ -331,6 +331,7 @@ checkTyArityIn decls slots IrTyStr = OkC 0
 checkTyArityIn decls slots IrTyBool = OkC 0
 checkTyArityIn decls slots IrTyFloat = OkC 0
 checkTyArityIn decls slots IrTyOpaque = OkC 0
+checkTyArityIn decls slots IrTyBoxed = OkC 0
 checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyFun d c) =
