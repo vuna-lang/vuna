@@ -1341,6 +1341,161 @@ let dtp_wait (pid : int) : int =
   let code = go () in
   dtp_child_drop pid;
   code
+(* 交互式子进程：会话表按 pid 索引（与 `dtp_spawn` 返回的句柄同一空间）。`s_rd` / `s_wr`
+   是父进程这一端的 fd；pty 会话两者同为 master。会话在 `dtp_childClose` 或进程退出时
+   关闭；`dtp_wait` 只回收 pid，内核里已缓冲的数据仍可继续读到 EOF。 *)
+type dtp_session = {
+  s_pid : int;
+  s_rd : Unix.file_descr;
+  s_wr : Unix.file_descr;
+  mutable s_closed : bool;
+}
+let dtp_session_slots = 64
+let dtp_sessions : dtp_session option Atomic.t array =
+  Array.init dtp_session_slots (fun _ -> Atomic.make None)
+let dtp_session_add pid rd wr =
+  let s = Some { s_pid = pid; s_rd = rd; s_wr = wr; s_closed = false } in
+  let rec go i =
+    if i >= dtp_session_slots then false
+    else if Atomic.compare_and_set dtp_sessions.(i) None s then true
+    else go (i + 1) in
+  go 0
+let dtp_session_find pid =
+  let rec go i =
+    if i >= dtp_session_slots then None
+    else match Atomic.get dtp_sessions.(i) with
+      | Some s when s.s_pid = pid -> Some s
+      | _ -> go (i + 1) in
+  go 0
+let dtp_session_close s =
+  if not s.s_closed then begin
+    s.s_closed <- true;
+    (try Unix.close s.s_rd with _ -> ());
+    if s.s_wr <> s.s_rd then (try Unix.close s.s_wr with _ -> ())
+  end
+let dtp_session_release pid =
+  let rec go i =
+    if i >= dtp_session_slots then ()
+    else match Atomic.get dtp_sessions.(i) with
+      | Some s when s.s_pid = pid -> dtp_session_close s
+      | _ -> go (i + 1) in
+  go 0
+let dtp_sessions_close_all () =
+  for i = 0 to dtp_session_slots - 1 do
+    match Atomic.get dtp_sessions.(i) with
+    | Some s -> dtp_session_close s
+    | None -> ()
+  done
+let () = at_exit dtp_sessions_close_all
+(* pty 分配 / 窗口尺寸走 C 桩（OCaml 的 Unix 没有 ioctl）；子进程用 posix_spawn 起，
+   不在 fork 之后进 OCaml runtime。 *)
+external dtp_ptyOpen : int -> int -> Unix.file_descr * Unix.file_descr = "vuna_pty_open"
+external dtp_ptySpawn : Unix.file_descr -> string array -> int = "vuna_pty_spawn"
+external dtp_ptyResize : Unix.file_descr -> int -> int -> int = "vuna_pty_resize"
+let dtp_spawnPiped (args : string list) : int =
+  dtp_arm_children ();
+  dtp_hostReset ();
+  match args with
+  | [] -> dtp_hostSetStatus 2; -1
+  | _ ->
+    let argv = Array.of_list args in
+    let (rd, cwr) = Unix.pipe ~cloexec:true () in
+    let (crd, wr) = Unix.pipe ~cloexec:true () in
+    (match (try Ok (Unix.create_process argv.(0) argv rd wr Unix.stderr) with e -> Error e) with
+     | Error e ->
+       List.iter (fun fd -> (try Unix.close fd with _ -> ())) [rd; cwr; crd; wr];
+       dtp_hostMark (dtp_hostCode e) e; -1
+     | Ok pid ->
+       (try Unix.close rd with _ -> ());
+       (try Unix.close wr with _ -> ());
+       dtp_child_add pid;
+       if dtp_session_add pid crd cwr then begin
+         if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());
+         pid
+       end else begin
+         dtp_session_release pid;
+         (try Unix.kill pid Sys.sigkill with _ -> ());
+         (try ignore (Unix.waitpid [] pid) with _ -> ());
+         dtp_child_drop pid;
+         dtp_hostSetStatus 10; -1
+       end)
+let dtp_spawnPty (cols : int) (rows : int) (args : string list) : int =
+  dtp_arm_children ();
+  dtp_hostReset ();
+  match args with
+  | [] -> dtp_hostSetStatus 2; -1
+  | _ ->
+    (try
+       let (master, slave) = dtp_ptyOpen cols rows in
+       let pid = dtp_ptySpawn slave (Array.of_list args) in
+       (try Unix.close slave with _ -> ());
+       if pid < 0 then begin
+         (try Unix.close master with _ -> ());
+         dtp_hostSetStatus 2; -1
+       end else begin
+         dtp_child_add pid;
+         if dtp_session_add pid master master then begin
+           if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());
+           pid
+         end else begin
+           dtp_session_release pid;
+           (try Unix.kill pid Sys.sigkill with _ -> ());
+           (try ignore (Unix.waitpid [] pid) with _ -> ());
+           dtp_child_drop pid;
+           dtp_hostSetStatus 10; -1
+         end
+       end
+     with e -> dtp_hostMark (dtp_hostCode e) e; -1)
+let dtp_childWrite pid (s : string) : int =
+  dtp_hostReset ();
+  match dtp_session_find pid with
+  | None -> dtp_hostSetStatus 9; -1
+  | Some sess ->
+    let len = String.length s in
+    let rec go off =
+      if off >= len then off
+      else
+        match Unix.write_substring sess.s_wr s off (len - off) with
+        | 0 -> off
+        | k -> go (off + k)
+        | exception Unix.Unix_error (Unix.EINTR, _, _) -> go off in
+    (try go 0 with e -> dtp_hostMark (dtp_hostCode e) e; -1)
+let dtp_childRead pid (maxBytes : int) (timeoutUs : int) : string =
+  dtp_hostReset ();
+  match dtp_session_find pid with
+  | None -> dtp_hostSetStatus 9; ""
+  | Some sess ->
+    if maxBytes <= 0 then ""
+    else
+      let ready =
+        try
+          let t = if timeoutUs < 0 then -1.0 else float_of_int timeoutUs /. 1000000.0 in
+          let r, _, _ = Unix.select [sess.s_rd] [] [] t in
+          r <> []
+        with Unix.Unix_error (Unix.EINTR, _, _) -> false
+           | e -> dtp_hostMark (dtp_hostCode e) e; false in
+      if not ready then (dtp_hostSetStatus 2; "")
+      else
+        let buf = Bytes.create maxBytes in
+        match Unix.read sess.s_rd buf 0 maxBytes with
+        | 0 -> dtp_hostSetStatus 1; ""
+        | k -> Bytes.sub_string buf 0 k
+        | exception Unix.Unix_error (Unix.EIO, _, _) ->
+          (* pty 对端关闭后 master 的 read 给 EIO，按 EOF 处理。 *)
+          dtp_hostSetStatus 1; ""
+        | exception Unix.Unix_error (Unix.EINTR, _, _) -> ""
+        | exception e -> dtp_hostMark (dtp_hostCode e) e; ""
+let dtp_childClose pid : int =
+  match dtp_session_find pid with
+  | None -> 0
+  | Some sess -> dtp_session_close sess; 0
+let dtp_childResize pid (cols : int) (rows : int) : int =
+  dtp_hostReset ();
+  match dtp_session_find pid with
+  | None -> dtp_hostSetStatus 9; -1
+  | Some sess ->
+    let rc = dtp_ptyResize sess.s_wr cols rows in
+    if rc < 0 then (dtp_hostSetStatus 9; -1) else 0
 (* ------------------------------------------------------------------ *)
 (* Threads and synchronization primitives (OCaml 5 domains).           *)
 (* ------------------------------------------------------------------ *)
