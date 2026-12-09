@@ -477,7 +477,7 @@ case "$cmd" in
         branch=$(jq -r '.data.repository.pullRequest.headRefName // empty' <<<"$s")
         reran=0
         if [ -n "$head" ] && [ -n "$branch" ]; then
-          for wf in gates ci; do
+          for wf in verify; do
             run=$(latest_pr_run "$wf" "$branch" "$head")
             [ -n "$run" ] || continue
             rid=${run%%$'\t'*}
