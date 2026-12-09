@@ -175,7 +175,7 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 | `LN_LiteralIfChain` | `literal-if-chain` | 是 | if dispatch（`x == lit` 链 / Bool 变量）在可提升位置；字面量链提升失败时改写为 case |
 | `LN_DispatchLift` | `dispatch-lift` | 是 | case / let dispatch 在可提升位置（单 alt 替换、多 alt 拆 clause / alt） |
 | `LN_ListLiteral` | `list-literal` | 是 | 表达式/类型位置的闭合 `::` 链（尾部是 `[]` 保留名，右嵌套）；**模式匹配不动** |
-| `LN_PairSugar` | `pair-sugar` | 是 | 表达式/类型/模式位置的显式 `Tuple2 a b` 应用（历史名 `Pair`；展开成元组语法） |
+| `LN_PairSugar` | `pair-sugar` | 是 | 表达式/类型/模式位置的显式 `Tuple2 a b` 应用（展开成元组语法） |
 | `LN_NatLiteral` | `nat-literal` | 是 | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动） |
 | `LN_TodoMarker` | `todo-marker` | 否 | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用 |
 | `LN_RedundantIf` | `redundant-if` | 是 | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用 |
@@ -266,12 +266,13 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 
 ### `pair-sugar`
 
-- **触发**：表达式 / 类型位置的显式 `Tuple2` 应用 `EApp (EVar "Tuple2") [a, b]`（历史名 `Pair`），以及模式位置的
+- **触发**：表达式 / 类型位置的显式 `Tuple2` 应用 `EApp (EVar "Tuple2") [a, b]`，以及模式位置的
   `PCon "Tuple2" [a, b]`（clause 头、case alt、let 绑定、do 绑定、局部函数 clause、`handle` op
   子句）。嵌套链展平：`Tuple2 a (Tuple2 b c)` → `(a, b, c)`；左嵌套 `Tuple2 (Tuple2 a b) c` →
-  `((a, b), c)`（内层由下一轮修复处理）。
+  `((a, b), c)`（内层由下一轮修复处理）。历史名 `Pair` 不再按元组处理。
 - **不触发**：裸名 `Tuple2`（值传递 / 部分应用）、实参不是恰好两个、带模块前缀的名字
-  （`Base.Data.Tuple.Tuple2` / 历史名 `Pair.Pair`）、记录字段模式、元组语法本身、模板插值洞。
+  （`Base.Data.Tuple.Tuple2`）、记录字段模式、元组语法本身、模板插值洞；canonical 元组族
+  不在作用域（没有 `import Base` / `Base.Data.Tuple`）时整条规则不适用。
 - **为什么等价**：元组语法由 parser 编成 `@vuna@tuple@N` 保留名，`Loader.Resolve` 把它还原成
   与显式写法相同的 `Tuple2` 应用 / 构造子模式；改写只换语法，不改名字解析结果（`Tuple2` 在显式
   写法里可见，说明元组语法要求的作用域已经满足）。
@@ -280,9 +281,9 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   （`first (Tuple2 a b)` → `first (a, b)`，不会写成双括号）。
 - **不可修复形态仍报告**（跨行、含注释 / tab），`--fix` 不写文件并在输出标
   ` (not auto-fixable)`。
-- 只按裸名 `Tuple2`（及历史名 `Pair`）判定，不做作用域名字解析：同名函数 / 用户自定义 `Tuple2` 由 `vuna check`
-  裁决。元组语法没有可对照的显式拼写（`@vuna@tuple@N` 只由 parser 产生），所以这里
-  保留裸名判定；`list-literal` 反过来只认保留名 `[]`，不认裸 `Nil` / `Cons`。
+- 名字门控：canonical `Base.Data.Tuple.Tuple2` 必须在作用域内；本地 / import 闭包里还有
+  同名 `Tuple2` 族时仍报告，但 `--fix` 不写（歧义）。元组语法本身由 parser 产生、不参与
+  这条判定；`list-literal` 只认保留名 `[]`，不认裸 `Nil` / `Cons`。
 
 ### `nat-literal`
 
@@ -294,17 +295,16 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   与 `Zero` / `Succ` 视图定义性相等；类型层字面量本来就是语言特性（`Vec 3 a`）。模式里的 Nat 字面量在
   模式矩阵按 `Zero` / `Succ` 视图消费，与手写构造子模式落同一个矩阵，穷尽性、
   可达性与匹配顺序都不变（见 [types.md](../language/types.md)）。
+- **名字门控**：`Zero` / `Succ` 的候选（本地 + 显式 import 闭包）里只要出现非 `Core.Nat`
+  的族，就视为歧义：仍报告，但不 autofix。
 - **可修复判据**：链单行；被替换行无 `--` / `{-` / tab / CR；切片走字节偏移并用末 token
   补全、剥离**紧邻**的成对括号（`TcError (Succ Zero)` → `TcError 1`、`f (Succ Zero)` →
   `f 1`、`x@(Succ Zero)` → `x@1`）。
 - **不可修复形态仍报告**（跨行、含注释 / tab），`--fix` 不写文件并在输出标
   ` (not auto-fixable)`。
-- **表达式推断位置**：没有期望类型时字面量仍按 `Int` 推断；只有期望类型是 Nat（或被
-  Nat 上下文约束，如 `natToInt` 实参）时才与 `Succ Zero` 等价。规则只做语法归一，
-  `vuna check` 是最终裁决。
-- **已知边界**：单 clause 函数直接体里的可提升 `case`（`dispatch-lift` 会先给出整段编辑）
-  在 `--select nat-literal` 下可能吞掉模式 finding（`dedupFindings` 在配置过滤之前）；
-  默认推荐配置的多轮 `--fix` 会先把 case 提升成 clause，再在下一轮改写成字面量。
+- **表达式位置**：没有期望类型时字面量仍按 `Int` 推断，因此表达式级修复只发生在
+  「直接作为 `Nat` 签名绑定体」的位置；嵌套实参、局部 `let` 推断位置等只报告
+  （`not auto-fixable`）。模式 / 类型位置不受这条限制。
 
 ### `closed-adt-catch-all`
 
@@ -378,14 +378,13 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   应用 / 链报告为 not auto-fixable。
 - **`list-literal` 的模板插值洞跳过**：lint 只拿到顶层 token 列表，`EInterp` 洞内 token
   不可见，切片右边界不可靠；formatter 同样不保留洞内注释。
-- **`pair-sugar` 只认裸名 `Tuple2`（历史名 `Pair`）**：带模块前缀的名字、记录字段模式、裸名
-  （值传递 / 部分应用）与模板插值洞不处理；作用域语义由 `vuna check` 裁决。
+- **`pair-sugar` 只认裸名 `Tuple2`**：带模块前缀的名字、记录字段模式、裸名
+  （值传递 / 部分应用）与模板插值洞不处理；canonical 族不在作用域时不适用，同名用户族
+  与 canonical 并存时只报告、不修复。
 - **`nat-literal` 只认裸名 `Zero` / `Succ` 的闭合链**：开放链（`Succ n`）、带模块前缀的
-  名字与注释不报；表达式推断位置的字面量默认 `Int`，只有期望类型是 Nat 时才与构造子链
-  等价，`vuna check` 是最终裁决。模式改写取决于精化器让 Nat 字面量模式按 `Zero` / `Succ` 视图参与矩阵
-  （[types.md](../language/types.md)）；单 clause 函数直接体里的可提升 `case` 会先被
-  `dispatch-lift` 整段覆盖，`--select nat-literal` 下其中的模式 finding 可能被吞掉
-  （`dedupFindings` 在配置过滤之前），默认推荐配置的多轮 `--fix` 会先提升再改写。
+  名字与注释不报；同名用户族与 `Core.Nat` 并存时只报告、不修复；表达式位置只在
+  `Nat` 签名绑定体上修复。模式改写取决于精化器让 Nat 字面量模式按 `Zero` / `Succ` 视图
+  参与矩阵（[types.md](../language/types.md)）。
 - **`closed-adt-catch-all` 只认本文件与显式 import 闭包里的 `data` 族、且只认 `case` 形态**：
   显式分支少于 2 个的兜底不算命中（成对 / 单点匹配，或族名无从推断）；同名族歧义时漏报；
   函数多子句的反射兜底（`f _ = …`）不在判据内。

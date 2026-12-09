@@ -1,0 +1,15 @@
+-- nat-literal 表达式位置：只有 Nat 签名绑定体的直接体可修。
+use : Nat -> Nat
+use n = n
+
+direct : Nat
+direct = 1
+
+nested : Nat
+nested = use (Succ Zero)
+
+local : Nat
+local =
+  let
+    x = Succ Zero
+  in x

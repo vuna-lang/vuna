@@ -18,7 +18,7 @@ import Base.Data.String as String
 -- 提升进外层模式，字面量链提升失败时回退成 case；`dispatch-lift` 处理 case / let 分派，
 -- 提升进外层模式（单 alt 替换、多 alt 拆分）；`list-literal` 处理表达式与类型位置的闭合
 -- cons 链（`::` / `Cons` 加 `Nil` / `[]`）以及裸 `Nil`，改写成列表字面量，模式匹配不在范围内；
--- `pair-sugar` 处理表达式 / 类型 / 模式位置的显式 `Pair` 应用，改写成元组语法；
+-- `pair-sugar` 处理表达式 / 类型 / 模式位置的显式 `Tuple2` 应用，改写成元组语法；
 -- `nat-literal` 处理表达式 / 类型 / 模式位置的闭合 `Zero` / `Succ` 链，改写成 Nat 字面量。
 export data LintRule(..) : Type where
   -- | if 分派（`x == 字面量` 链 / Bool 变量）可提升进外层模式，失败时回退为 case。
@@ -27,7 +27,7 @@ export data LintRule(..) : Type where
   DispatchLift : LintRule
   -- | 闭合 `::` 链应写成列表字面量。
   ListLiteral : LintRule
-  -- | 显式 `Pair a b` 应用应写成元组语法 `(a, b)`。
+  -- | 显式 `Tuple2 a b` 应用应写成元组语法 `(a, b)`。
   PairSugar : LintRule
   -- | 闭合 `Zero` / `Succ` 链应写成 Nat 字面量。
   NatLiteral : LintRule
@@ -100,7 +100,7 @@ lintEdit DispatchLift =
   "把 case / let 分派提升进外层模式（单 alt 替换；多 alt 拆 clause 或拆 alt）"
 lintEdit ListLiteral = "把闭合 `::` 链改写为 `[a, b]` / `[]`（模式匹配不动）"
 lintEdit PairSugar =
-  "把显式 `Tuple2` / 历史名 `Pair` 应用改写为元组语法 `(a, b)`（嵌套应用各自改写，不改变类型）"
+  "把显式 `Tuple2` 应用改写为元组语法 `(a, b)`（嵌套应用各自改写，不改变类型）"
 lintEdit NatLiteral =
   "把闭合 `Zero` / `Succ` 链改写为十进制 Nat 字面量（`Succ k` 等开放链不动）"
 lintEdit TodoMarker = "删除或处理注释里的 TODO / FIXME / XXX 标记"
@@ -116,7 +116,7 @@ lintDesc DispatchLift =
 lintDesc ListLiteral =
   "表达式/类型位置的闭合 `::` 链应写成 `[a, b]` / `[]`；裸 `Nil` / `Cons` 是普通构造子名，不当语法糖。"
 lintDesc PairSugar =
-  "表达式/类型/模式位置的显式 `Tuple2` / 历史名 `Pair` 应用应写成元组语法 `(a, b)`；嵌套应用各自改写，不改变类型。"
+  "表达式/类型/模式位置的显式 `Tuple2` 应用应写成元组语法 `(a, b)`；嵌套应用各自改写，不改变类型；canonical 族不在作用域时不适用。"
 lintDesc NatLiteral =
   "表达式/类型/模式位置的闭合 `Zero` / `Succ` 链应写成 Nat 字面量 `0` / `1` / `2`；`Succ k` 等开放链不受影响。"
 lintDesc TodoMarker =

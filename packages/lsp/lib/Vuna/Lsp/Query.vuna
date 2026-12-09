@@ -433,7 +433,7 @@ codeActionsForCtx mgoals suggestions uri label ctx text reqStart reqStartCol req
                     in pure (append splits (append singles2 (append fixAll2 diagActions2)))
 
 -- | 内部：本文件可见 fixity 与 import 闭包声明（LSP 的 lint 入口共用一次解析）。
-fixitiesAndImportsFor : Member nFs FsOp r, Member nEnv EnvOp r => String -> ParsedSource -> Eff r (Maybe (List FixityDecl, List Decl))
+fixitiesAndImportsFor : Member nFs FsOp r, Member nEnv EnvOp r => String -> ParsedSource -> Eff r (Maybe (List FixityDecl, List (String, Decl)))
 fixitiesAndImportsFor label parsed =
   do
     looked <- fixitiesForParsed emptyFixityEnv label parsed.parsedFile
@@ -441,7 +441,7 @@ fixitiesAndImportsFor label parsed =
     pure (
         case secondOf looked of
           ErrC _e => Nothing
-          OkC fx => Just (fx, importedDeclsOf env1 label parsed.parsedFile)
+          OkC fx => Just (fx, importedDeclsWithModuleOf env1 label parsed.parsedFile)
       )
 
 -- | 内部：缓存条目形如 (0-based 起止行, actions)，只取与请求 range 相交的那些。
@@ -515,14 +515,14 @@ fixAllActionJson uri =
 
 -- | 内部：`fixLoop` 把全部可修复 finding 迭代应用（最多 8 轮，与 CLI `--fix` 一致）；
 -- 无改动时返回 `Nothing`。
-fixAllLintEdit : LintConfig -> List FixityDecl -> List Decl -> String -> List Finding -> Maybe String
+fixAllLintEdit : LintConfig -> List FixityDecl -> List (String, Decl) -> String -> List Finding -> Maybe String
 fixAllLintEdit cfg programFixities importedDecls text findings =
   case fixLoop cfg programFixities importedDecls text findings 8 0 of
     ErrC e => Nothing
     OkC (count, newText) => if count == 0 || newText == text then Nothing else Just newText
 
 -- | 内部：fix all 的 codeAction；只有确实有改动时才产生动作。
-fixAllActions : String -> LintConfig -> List FixityDecl -> List Decl -> String -> List Finding -> List Json
+fixAllActions : String -> LintConfig -> List FixityDecl -> List (String, Decl) -> String -> List Finding -> List Json
 fixAllActions uri cfg programFixities importedDecls text findings =
   case fixAllLintEdit cfg programFixities importedDecls text findings of
     Nothing => []

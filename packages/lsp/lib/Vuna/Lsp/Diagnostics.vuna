@@ -547,7 +547,7 @@ lintWithEnv c label text parsed =
       ErrC _ => pure (c2, [])
       OkC fx =>
         pure (
-            (c2, case lintParsedWithImports cfg fx (importedDeclsOf c2.dcFix label parsed.parsedFile) text parsed of
+            (c2, case lintParsedWithImports cfg fx (importedDeclsWithModuleOf c2.dcFix label parsed.parsedFile) text parsed of
                 ErrC _ => []
                 OkC findings => map findingToDiagnostic findings)
           )
