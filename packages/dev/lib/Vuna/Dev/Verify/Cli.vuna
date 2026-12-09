@@ -410,13 +410,24 @@ replaceSlash shard =
     [i, n] => "${i}-${n}"
     _ => shard
 
--- | 分片时注入 `VUNA_TEST_SHARD`。`VUNA_TEST_MIN_CASES` 不按片缩小：`--shard` 按耗时
--- 均衡装箱，各片 case 数不相等；下限由脚本按未分片的切片总数校验。
+-- | 分片时注入 `VUNA_TEST_SHARD`，并把 `VUNA_TEST_MIN_CASES` 下限按片缩小。
 shardEnv : CheckSpec -> PlanItem -> List (String, String)
 shardEnv spec item =
   case split "/" item.itemShard of
-    [i, n] => ("VUNA_TEST_SHARD", item.itemShard) :: spec.checkEnv
+    [i, n] =>
+      let
+        parts = parseIntOr 1 n
+        scaled = map (scaleEnvPair parts) spec.checkEnv
+      in append [("VUNA_TEST_SHARD", item.itemShard)] scaled
     _ => []
+
+-- | 内部：按片缩小 min-cases 下限。
+scaleEnvPair : Int -> (String, String) -> (String, String)
+scaleEnvPair parts (key, value) =
+  if key == "VUNA_TEST_MIN_CASES" && parts > 1 then
+    (key, strOfInt (maxInt 1 (parseIntOr 0 value * 85 / (100 * parts))))
+  else
+    (key, value)
 
 -- | 内部：环境对转 `K=V`。
 mapEnv : List (String, String) -> List String

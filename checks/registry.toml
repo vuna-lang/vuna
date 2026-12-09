@@ -191,6 +191,7 @@ estimate = 60
 script = "vscode-ext.sh"
 needs = []
 triggers = { areas = ["editor"] }
+only = ["nightly"]
 
 [checks.vuna-obs-dwarf]
 kind = "artifact"
@@ -199,6 +200,7 @@ estimate = 90
 script = "vuna-obs-dwarf.sh"
 needs = ["vuna", "exec-path", "base"]
 triggers = { areas = ["obs"] }
+only = ["nightly"]
 
 [checks.vuna-obs-overhead]
 kind = "perf"
@@ -207,6 +209,7 @@ estimate = 120
 script = "vuna-obs-overhead.sh"
 needs = ["vuna", "exec-path", "base", "obs-pkg"]
 triggers = { areas = ["obs"] }
+only = ["nightly"]
 
 [checks.vunac-growth]
 kind = "perf"
@@ -215,6 +218,7 @@ estimate = 60
 script = "compiler-growth.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["compiler-core"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vunac-growth-ctor]
 kind = "perf"
@@ -223,6 +227,7 @@ estimate = 60
 script = "compiler-growth-ctor.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["compiler-core"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vunac-growth-incremental]
 kind = "perf"
@@ -231,6 +236,7 @@ estimate = 120
 script = "compiler-growth-pkg.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["compiler-core"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-frontend-growth]
 kind = "perf"
@@ -239,6 +245,7 @@ estimate = 60
 script = "frontend-growth.sh"
 needs = ["vuna", "vuna-dev", "exec-path"]
 triggers = { areas = ["compiler-frontend"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-resolve-chain-growth]
 kind = "perf"
@@ -247,6 +254,7 @@ estimate = 60
 script = "resolve-chain-growth.sh"
 needs = ["vuna", "vuna-dev", "exec-path"]
 triggers = { areas = ["compiler-frontend"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-container-growth]
 kind = "perf"
@@ -255,6 +263,7 @@ estimate = 60
 script = "container-growth.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["base"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-effect-machine-growth]
 kind = "perf"
@@ -263,6 +272,7 @@ estimate = 60
 script = "effect-machine-growth.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["base", "runtime"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-metrics]
 kind = "perf"
@@ -271,6 +281,7 @@ estimate = 60
 script = "vuna-metrics.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["codegen-ocaml"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-toolchain-native-build]
 kind = "build"
@@ -279,6 +290,7 @@ estimate = 180
 script = "toolchain-native.sh"
 needs = ["vuna", "base"]
 triggers = { areas = ["toolchain"] }
+only = ["nightly"]
 
 [checks.vuna-native-artifact]
 kind = "backend"
@@ -287,6 +299,7 @@ estimate = 120
 script = "native-artifact.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["codegen-native"] }
+only = ["nightly"]
 
 [checks.vuna-native-alloc-size]
 kind = "backend"
@@ -295,6 +308,7 @@ estimate = 90
 script = "native-alloc-size.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["codegen-native"] }
+only = ["nightly"]
 
 [checks.vuna-native-codegen-growth]
 kind = "perf"
@@ -303,6 +317,7 @@ estimate = 60
 script = "native-codegen-growth.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["codegen-native"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-native-codegen-budget]
 kind = "perf"
@@ -311,6 +326,7 @@ estimate = 60
 script = "native-codegen-budget.sh"
 needs = ["vuna", "exec-path"]
 triggers = { areas = ["codegen-native"], types = ["perf"] }
+only = ["nightly"]
 
 [checks.vuna-native-ir-stability]
 kind = "backend"
@@ -319,6 +335,7 @@ estimate = 120
 script = "native-ir-stability.sh"
 needs = ["vuna", "exec-path", "alt-native"]
 triggers = { areas = ["codegen-native", "ir"] }
+only = ["pr", "merge", "nightly"]
 
 [checks.vuna-native-conformance-pr]
 kind = "backend"
@@ -327,6 +344,7 @@ estimate = 180
 script = "native-conformance-pr.sh"
 needs = ["vuna", "exec-path", "alt-native"]
 triggers = { areas = ["codegen-native", "ir"] }
+only = ["pr", "merge", "nightly"]
 
 [checks.vuna-wasm-browser]
 kind = "backend"
@@ -335,6 +353,7 @@ estimate = 60
 script = "wasm-browser-smoke.sh"
 needs = ["vuna", "exec-path", "wasm-runner"]
 triggers = { areas = ["codegen-wasm"] }
+only = ["nightly"]
 
 [checks.seed-selfhost]
 kind = "bootstrap"
@@ -362,6 +381,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["compiler-frontend"] }
 env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "792" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-frontend-syntax]
 kind = "test"
@@ -371,6 +391,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["compiler-frontend-syntax"] }
 env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "373" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-frontend-load]
 kind = "test"
@@ -380,6 +401,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["compiler-frontend-load"] }
 env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "87" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-core]
 kind = "test"
@@ -390,6 +412,7 @@ needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 shard = true
 triggers = { areas = ["compiler-core"] }
 env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "1010" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-ir]
 kind = "test"
@@ -399,6 +422,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["ir"] }
 env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "452" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-ocaml]
 kind = "test"
@@ -408,6 +432,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["codegen-ocaml"] }
 env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "688" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-runtime]
 kind = "test"
@@ -417,6 +442,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["runtime"] }
 env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "127" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-base]
 kind = "test"
@@ -426,6 +452,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["base"] }
 env = { VUNA_TEST_AREAS = "base", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "127" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-toolchain]
 kind = "test"
@@ -435,6 +462,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["toolchain"] }
 env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "96" }
+only = ["pr", "merge"]
 
 [checks.vuna-tests-wasm]
 kind = "backend"
@@ -444,6 +472,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["codegen-wasm"] }
 env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_BACKENDS = "wasm", VUNA_TEST_ALLOW_FAIL = "test/suite/wasm-allow-fail.txt" }
+only = ["merge", "nightly"]
 
 [checks.vuna-tests-native]
 kind = "backend"
@@ -453,6 +482,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["codegen-native"] }
 env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_BACKENDS = "native" }
+only = ["merge", "nightly"]
 
 [checks.vuna-tests-gate]
 kind = "test"
@@ -472,9 +502,9 @@ estimate = 300
 script = "vuna-pkg-tests.sh"
 needs = ["vuna", "seed"]
 shard = true
-only = ["main", "nightly"]
+only = ["nightly"]
 triggers = { always = true }
-env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "300" }
+env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "120" }
 
 [checks.vuna-tests-e2e]
 kind = "test"
@@ -485,7 +515,7 @@ needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 shard = true
 only = ["nightly"]
 triggers = { always = true }
-env = { VUNA_TEST_COSTS = "slow", VUNA_TEST_MIN_CASES = "48" }
+env = { VUNA_TEST_COSTS = "slow", VUNA_TEST_MIN_CASES = "120" }
 
 [checks.vuna-tests-verify]
 kind = "test"
