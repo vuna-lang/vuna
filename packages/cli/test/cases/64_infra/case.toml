@@ -23,7 +23,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "INFRA_SRC=\"$VUNA_SUITE_ROOT/packages/vunac/test/corpus/cst/01_trivia.vuna\" \"$VUNA\" run \"$VUNA_SUITE_ROOT/examples/infra\""]
+exec = ["sh", "-c", "INFRA_SRC=\"$VUNA_SUITE_ROOT/packages/cli/test/corpus/cst/01_trivia.vuna\" \"$VUNA\" run \"$VUNA_SUITE_ROOT/examples/infra\""]
 merge = true
 timeout = 300
 exit = 0
