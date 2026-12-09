@@ -24,6 +24,7 @@ vuna-native-alloc-size	native 分配点边际文本成本
 vuna-native-artifact	native 产物逐字节基线
 vuna-native-codegen-budget	native / OCaml codegen 比值预算
 vuna-native-codegen-growth	native codegen 增长率
+vuna-zero-gc-steady	零 GC 子集的启动后分配 / 回收读数（OCaml steady=0，native 纯标量不建堆）
 vuna-native-conformance-pr	native 自举 conformance PR 窄档（selfhost + parity）
 vuna-native-fiber-selftest	栈切换 0 分配 + 挂起 fiber 的 GC 根 + 槽复用
 vuna-native-ir-stability	native IR payload 稳定性
