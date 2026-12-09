@@ -86,7 +86,7 @@ applyFixes source findings =
 --
 -- 每轮复验沿用首轮的本文件可见 fixity 与 import 闭包声明：修复只做格式与结构改写、不改
 -- imports，换一份 fixity 重排会退化成 unknown fixity。
-export fixLoop : LintConfig -> List FixityDecl -> List Decl -> String -> List Finding -> Int -> Int -> Check (Int, String)
+export fixLoop : LintConfig -> List FixityDecl -> List (String, Decl) -> String -> List Finding -> Int -> Int -> Check (Int, String)
 fixLoop cfg programFixities importedDecls source findings passes total =
   if passes <= 0 then
     OkC (total, source)

@@ -258,7 +258,7 @@ lintFile path =
           in pure (
               case secondOf looked of
                 ErrC e => ErrC e
-                OkC fixities => lintParsedWithImports defaultLintConfig fixities (importedDeclsOf env1 path parsed.parsedFile) textR parsed
+                OkC fixities => lintParsedWithImports defaultLintConfig fixities (importedDeclsWithModuleOf env1 path parsed.parsedFile) textR parsed
             )
 
 -- | `vuna lint --fix <file>` 的进程内形态（与 `Lint.fixReport` 同一条 `fixLoop` 路径）：
@@ -276,7 +276,7 @@ fixFile path text =
           looked <- fixitiesForParsed emptyFixityEnv path parsed.parsedFile
           let
             env1 = firstOf looked
-            importedDecls = importedDeclsOf env1 path parsed.parsedFile
+            importedDecls = importedDeclsWithModuleOf env1 path parsed.parsedFile
           in case secondOf looked of
             ErrC e => pure (ErrC e)
             OkC fixities =>

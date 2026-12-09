@@ -34,16 +34,133 @@ import Vuna.Lint.Config
 import Vuna.Lint.Diagnostics
 import Vuna.Lint.Suppress
 
+-- | 名字候选环境：规则按裸名匹配时，用本地 + import 闭包的族声明判断是否唯一。
+record LintNameEnv where
+  -- | 本地 / import 闭包里是否有族声明了 `Zero` 或 `Succ`（与 canonical `Core.Nat` 并存）。
+  lintNameNatUser : Bool
+  -- | 本地 / import 闭包里是否有族声明了 `True` 或 `False`（与 canonical `Core.Bool` 并存）。
+  lintNameBoolUser : Bool
+  -- | canonical 元组族（`Base.Data.Tuple.Tuple2`）是否在作用域内。
+  lintNameTupleCanonical : Bool
+  -- | 本地 / import 闭包里是否有族声明了 `Tuple2`（与 canonical 元组族并存）。
+  lintNameTupleUser : Bool
+
 -- | 源码上下文：原文、行表、行首偏移与 token 流。文本切片只走字节偏移。
 record LintSrc where
   lintSrcText : String
   lintSrcLines : List String
   lintSrcToks : List PTok
   lintSrcLineStarts : List Int
+  -- | 名字候选环境（nat / bool / tuple 规则用）。
+  lintNameEnv : LintNameEnv
+  -- | 直接作为 `Nat` 签名绑定体的表达式 span；只有这些位置允许表达式级 nat 字面量修复。
+  lintNatBodySpans : List Span
 
 -- | 构造源码上下文（行表仍供 edit 行范围渲染；span 切片走偏移）。
-mkLintSrc : String -> List PTok -> LintSrc
-mkLintSrc source toks = LintSrc source (splitLines source) toks (lineStartsOf source)
+mkLintSrc : String -> List PTok -> LintNameEnv -> List Span -> LintSrc
+mkLintSrc source toks names natSpans =
+  LintSrc source (splitLines source) toks (lineStartsOf source) names natSpans
+
+-- | 内部：本地 / import 闭包里的族声明（族短名 + 构造子短名）；record 的构造子就是记录名。
+ctorFamiliesOf : List Decl -> List (String, List String)
+ctorFamiliesOf [] = []
+ctorFamiliesOf ((DData name _params _kind ctors _derivings _viaField _dataKind _style _lin _sp) :: rest) =
+  (ctorShortName name, map ctorShortNameOfCtor ctors) :: ctorFamiliesOf rest
+ctorFamiliesOf ((DRecord name _params _fields _derivings _viaField _lin _sp) :: rest) =
+  (ctorShortName name, [ctorShortName name]) :: ctorFamiliesOf rest
+ctorFamiliesOf (_ :: rest) = ctorFamiliesOf rest
+
+-- | 内部：声明某个构造子短名的族（短名列表）。
+familiesDeclaringCtor : List (String, List String) -> String -> List String
+familiesDeclaringCtor [] _ = []
+familiesDeclaringCtor ((fam, ctors) :: rest) ctor =
+  if memName ctor ctors then
+    fam :: familiesDeclaringCtor rest ctor
+  else
+    familiesDeclaringCtor rest ctor
+
+-- | 内部：族列表里是否有非 `canonicalFam` 的族声明该构造子。
+hasNonCanonicalCtor : List (String, List String) -> String -> String -> Bool
+hasNonCanonicalCtor fams ctor canonicalFam =
+  nonCanonicalGo (familiesDeclaringCtor fams ctor) canonicalFam
+
+-- | 内部：族名列表里是否有不等于 canonical 的项。
+nonCanonicalGo : List String -> String -> Bool
+nonCanonicalGo [] _ = False
+nonCanonicalGo (fam :: rest) canonicalFam = fam /= canonicalFam || nonCanonicalGo rest canonicalFam
+
+-- | 内部：import 闭包的族声明（canonical 族名 + 构造子短名）；模块名由调用方保留。
+qualifiedCtorFamiliesOf : List (String, Decl) -> List (String, List String)
+qualifiedCtorFamiliesOf [] = []
+qualifiedCtorFamiliesOf ((modName, DData name _params _kind ctors _derivings _viaField _dataKind _style _lin _sp) :: rest) =
+  ("${modName}.${ctorShortName name}", map ctorShortNameOfCtor ctors)
+    :: qualifiedCtorFamiliesOf rest
+qualifiedCtorFamiliesOf ((modName, DRecord name _params _fields _derivings _viaField _lin _sp) :: rest) =
+  ("${modName}.${ctorShortName name}", [ctorShortName name]) :: qualifiedCtorFamiliesOf rest
+qualifiedCtorFamiliesOf (_ :: rest) = qualifiedCtorFamiliesOf rest
+
+-- | 内部：import 名是否让 canonical 元组族可见（`Base` 整模块重导出 `Base.Data.Tuple`）。
+importsTupleFamily : List String -> Bool
+importsTupleFamily names = memName "Base" names || memName "Base.Data.Tuple" names
+
+-- | 内部：`export module` / `export module M as X` 里的模块名（这些也引入模块）。
+reexportModuleNames : List ExportItem -> List String
+reexportModuleNames [] = []
+reexportModuleNames ((XModule name _) :: rest) = name :: reexportModuleNames rest
+reexportModuleNames ((XNamespace name _ _) :: rest) = name :: reexportModuleNames rest
+reexportModuleNames (_ :: rest) = reexportModuleNames rest
+
+-- | 内部：import 的模块名。
+importModuleName : Import -> String
+importModuleName imp = imp.importName
+
+-- | 内部：源文件可见的 import 模块名（显式 import + `export module` 重导出）。
+sourceImportModuleNames : SourceFile -> List String
+sourceImportModuleNames sf =
+  append (map importModuleName sf.sourceFileImports) (reexportModuleNames sf.sourceFileReexports)
+
+-- | 内部：本地 / import 声明与 import 名构造名字候选环境。
+-- canonical 族（Core.Nat / Core.Bool / Base.Data.Tuple.Tuple2）不算用户族。
+lintNameEnvOf : List Decl -> List (String, Decl) -> List String -> LintNameEnv
+lintNameEnvOf decls imported importNames =
+  let
+    fams = append (ctorFamiliesOf decls) (qualifiedCtorFamiliesOf imported)
+  in LintNameEnv
+    (hasNonCanonicalCtor fams "Zero" "Core.Nat" || hasNonCanonicalCtor fams "Succ" "Core.Nat")
+    (hasNonCanonicalCtor fams "True" "Core.Bool" || hasNonCanonicalCtor fams "False" "Core.Bool")
+    (importsTupleFamily importNames)
+    (hasNonCanonicalCtor fams "Tuple2" "Base.Data.Tuple.Tuple2")
+
+-- | 内部：签名结果类型（剥掉箭头）是否为 `Nat`。
+signatureResultIsNat : Expr -> Bool
+signatureResultIsNat (EPi _name _implicit _qty _dom cod _sp) = signatureResultIsNat cod
+signatureResultIsNat (EVar name _) = lastSeg name == "Nat"
+signatureResultIsNat _ = False
+
+-- | 内部：声明是否为 `Nat` 签名的函数子句体；返回体的 span。
+declNatBodySpans : List Decl -> Decl -> List Span
+declNatBodySpans all (DFun name _pats body _sp) =
+  case sigTyOf name all of
+    Just ty => if signatureResultIsNat ty then [exprSpan body] else []
+    Nothing => []
+declNatBodySpans all _ = []
+
+-- | 内部：全部 `Nat` 签名函数子句体的 span。
+natBodySpansOf : List Decl -> List Span
+natBodySpansOf decls = concatMap (declNatBodySpans decls) decls
+
+-- | 内部：两个 span 是否覆盖同一段源码。
+sameSpan : Span -> Span -> Bool
+sameSpan a b = spanStartOffset a == spanStartOffset b && spanEndOffset a == spanEndOffset b
+
+-- | 内部：表达式是否允许表达式级 nat 字面量修复（直接作为 `Nat` 签名绑定体）。
+natExprFixableAt : LintSrc -> Expr -> Bool
+natExprFixableAt src e = anySameSpan (exprSpan e) src.lintNatBodySpans
+
+-- | 内部：span 列表里是否有与给定 span 相同的一段。
+anySameSpan : Span -> List Span -> Bool
+anySameSpan _ [] = False
+anySameSpan sp (x :: rest) = sameSpan sp x || anySameSpan sp rest
 
 -- | 内部：每行行首字节偏移（0 基，第一行 0）。
 lineStartsOf : String -> List Int
@@ -1311,6 +1428,27 @@ boolIfLeaves lane substs (EIf cond yes no sp) =
     _ => [LiftLeaf substs (EIf cond yes no sp)]
 boolIfLeaves lane substs expr = [LiftLeaf substs expr]
 
+-- | 内部：提升叶子是否使用了 `True` / `False` 名字（Bool 变量 if 提升）。
+leafUsesBoolNames : LiftLeaf -> Bool
+leafUsesBoolNames leaf = anyRenameIsBool leaf.leafSubsts
+
+-- | 内部：叶子列表里是否有使用 `True` / `False` 名字的。
+anyLeafUsesBoolNames : List LiftLeaf -> Bool
+anyLeafUsesBoolNames [] = False
+anyLeafUsesBoolNames (leaf :: rest) = leafUsesBoolNames leaf || anyLeafUsesBoolNames rest
+
+-- | 内部：替换项的目标名是否是 `True` / `False`。
+renameIsBool : (String, String) -> Bool
+renameIsBool pair =
+  let
+    renamed = secondOf pair
+  in renamed == "True" || renamed == "False"
+
+-- | 内部：替换表里是否有目标名为 `True` / `False` 的项。
+anyRenameIsBool : List (String, String) -> Bool
+anyRenameIsBool [] = False
+anyRenameIsBool (pair :: rest) = renameIsBool pair || anyRenameIsBool rest
+
 -- | 内部：识别可提升的 if 分派，返回 scrutinee 名与叶子：Bool 变量走 `boolIfLeaves`，其余
 -- 走字面量链。
 ifDispatchLeaves : LintSrc -> Lane -> Expr -> Maybe (String, List LiftLeaf)
@@ -1343,7 +1481,7 @@ literalIfLeaves src lane expr =
         Just (name, append (map (literalChainLeaf name) items) [LiftLeaf [(name, defPat)] defExpr])
 
 -- | 内部：`literal-if-chain` 的提升分支：判据与编辑都成立时产出 finding，否则留给 `walkIf`
--- 的 case 回退。
+-- 的 case 回退。Bool 名字与用户族并存时只报告、不给编辑。
 ifLiftFindings : LintSrc -> Lane -> Expr -> List Finding
 ifLiftFindings src lane expr =
   case ifDispatchLeaves src lane expr of
@@ -1351,6 +1489,8 @@ ifLiftFindings src lane expr =
     Just (name, leaves) =>
       if not (laneSplitOk lane) then
         []
+      else if src.lintNameEnv.lintNameBoolUser && anyLeafUsesBoolNames leaves then
+        [mkFinding (exprSpan expr) LiteralIfChain (lintMsg LiteralIfChain name) Nothing]
       else if not (liftLeavesFixable src lane leaves (exprSpan expr)) then
         []
       else
@@ -1733,10 +1873,15 @@ walkHandleAlts allow fuel src alts =
       [] => []
       alt :: rest => append (walkPairPat allow (fuel - 1) src alt.altPat) (append (walkExprGo allow (fuel - 1) src alt.altBody) (walkHandleAlts allow (fuel - 1) src rest))
 
--- | 内部：裸 `Zero` 的 Nat 字面量 finding（表达式与类型位置共用）。
+-- | 内部：裸 `Zero` 的 Nat 字面量 finding（表达式位置）。
 zeroFindings : LintSrc -> Expr -> String -> List Finding
 zeroFindings src e "Zero" = natExprFindings src e 0
 zeroFindings src e name = []
+
+-- | 内部：裸 `Zero` 的 Nat 字面量 finding（类型位置）。
+zeroTypeFindings : LintSrc -> Expr -> String -> List Finding
+zeroTypeFindings src e "Zero" = natTypeFindings src e 0
+zeroTypeFindings src e name = []
 
 -- | 内部：按构造子遍历表达式，收集各规则的 finding（不静默丢子树）。
 walkExpr : Int -> LintSrc -> Expr -> List Finding
@@ -2043,9 +2188,9 @@ consFindings src e elems =
 -- `Pair` 应用 / 模式，所以这条改写只换语法、不改名字解析结果。只认裸名 `Pair`，不做作用域
 -- 名字解析；恰好两个实参之外（部分应用 / 值传递）与模板插值洞不处理。
 -- ---------------------------------------------------------------
--- | 源码里显式写出的二元元组构造子（`Pair` 是历史名，`Tuple2` 是元组族名）。
+-- | 源码里显式写出的二元元组构造子（`Tuple2` 是元组族名；历史名 `Pair` 不再按元组处理）。
 isExplicitTupleCtor : String -> Bool
-isExplicitTupleCtor name = name == "Tuple2" || name == "Pair"
+isExplicitTupleCtor name = name == "Tuple2"
 
 -- | 内部：显式二元元组应用的元素表（头部必须是裸 `Tuple2` / 历史名 `Pair`）；
 --   元组语法本身不报。嵌套的显式应用各自单独报告，**不展平**：`(a, (b, c))` 与
@@ -2104,21 +2249,17 @@ subtreeEdit src e replacement =
     in Just (Edit lineNo lineNo [firstOf stripped ++ replacement ++ secondOf stripped])
 
 -- | 内部：pair 应用的单行 finding 与编辑：元素原文齐全时改写成 `(a, b)`，否则只报告 `(...)`。
+-- canonical 元组族不在作用域时不适用；有用户同名 `Tuple2` 时只报告、不给编辑。
 pairFindings : LintSrc -> Expr -> List Expr -> List Finding
 pairFindings src e elems =
-  let
-    texts = map (pairElemText src) elems
-    suggestion = if allNonEmpty texts then "(" ++ join ", " texts ++ ")" else "(...)"
-    edit = if allNonEmpty texts then subtreeEdit src e suggestion else Nothing
-  in [
-    mkFindingAt
-      (exprStartLine e)
-      (exprStartCol e)
-      (exprSpan e)
-      PairSugar
-      (lintMsg PairSugar suggestion)
-      edit
-  ]
+  if not src.lintNameEnv.lintNameTupleCanonical then
+    []
+  else
+    let
+      texts = map (pairElemText src) elems
+      suggestion = if allNonEmpty texts then "(" ++ join ", " texts ++ ")" else "(...)"
+      edit = if allNonEmpty texts && not src.lintNameEnv.lintNameTupleUser then subtreeEdit src e suggestion else Nothing
+    in [mkFindingAt (exprStartLine e) (exprStartCol e) (exprSpan e) PairSugar (lintMsg PairSugar suggestion) edit]
 
 -- | 内部：显式 `Pair` 模式应用的元素表（头部必须是裸 `Pair`）；元组模式本身不报。
 pairPatSugarElems : Int -> Pat -> Maybe (List Pat)
@@ -2177,20 +2318,15 @@ patSubtreeEdit src pat replacement =
 -- | 内部：pair 模式的 finding 与编辑：元素原文齐全时改写成 `(a, b)`，否则只报告 `(...)`。
 pairPatFindings : LintSrc -> Pat -> List Pat -> List Finding
 pairPatFindings src pat elems =
-  let
-    texts = map (patText1 src) elems
-    suggestion = if allNonEmpty texts then "(" ++ join ", " texts ++ ")" else "(...)"
-    edit = if allNonEmpty texts then patSubtreeEdit src pat suggestion else Nothing
-    sp = patSpan pat
-  in [
-    mkFindingAt
-      (spanStartLine sp)
-      (spanStartCol sp)
-      sp
-      PairSugar
-      (lintMsg PairSugar suggestion)
-      edit
-  ]
+  if not src.lintNameEnv.lintNameTupleCanonical then
+    []
+  else
+    let
+      texts = map (patText1 src) elems
+      suggestion = if allNonEmpty texts then "(" ++ join ", " texts ++ ")" else "(...)"
+      edit = if allNonEmpty texts && not src.lintNameEnv.lintNameTupleUser then patSubtreeEdit src pat suggestion else Nothing
+      sp = patSpan pat
+    in [mkFindingAt (spanStartLine sp) (spanStartCol sp) sp PairSugar (lintMsg PairSugar suggestion) edit]
 
 -- ---------------------------------------------------------------
 -- 规则 6：nat-literal（闭合 Zero / Succ 链 → Nat 字面量）
@@ -2230,10 +2366,16 @@ natChainCount fuel e =
       EFloat _ _ => Nothing
 
 -- | 内部：闭合 Nat 链表达式的 finding 与编辑（替换成十进制字面量）。
+-- 表达式位置只有在直接作为 `Nat` 签名绑定体时才给编辑；其余只报告。
 natExprFindings : LintSrc -> Expr -> Int -> List Finding
 natExprFindings src e n =
   let
     suggestion = strFromInt n
+    edit =
+      if not src.lintNameEnv.lintNameNatUser && natExprFixableAt src e then
+        subtreeEdit src e suggestion
+      else
+        Nothing
   in [
     mkFindingAt
       (exprStartLine e)
@@ -2241,7 +2383,23 @@ natExprFindings src e n =
       (exprSpan e)
       NatLiteral
       (lintMsg NatLiteral suggestion)
-      (subtreeEdit src e suggestion)
+      edit
+  ]
+
+-- | 内部：类型位置的闭合 Nat 链 finding；类型位置天然要求 Nat，因此只受名字门控。
+natTypeFindings : LintSrc -> Expr -> Int -> List Finding
+natTypeFindings src e n =
+  let
+    suggestion = strFromInt n
+    edit = if src.lintNameEnv.lintNameNatUser then Nothing else subtreeEdit src e suggestion
+  in [
+    mkFindingAt
+      (exprStartLine e)
+      (exprStartCol e)
+      (exprSpan e)
+      NatLiteral
+      (lintMsg NatLiteral suggestion)
+      edit
   ]
 
 -- | 内部：闭合 Nat 构造子模式链的层数；开放链 / 非链给 `Nothing`。
@@ -2267,6 +2425,7 @@ natPatFindings src pat n =
   let
     suggestion = strFromInt n
     sp = patSpan pat
+    edit = if src.lintNameEnv.lintNameNatUser then Nothing else patSubtreeEdit src pat suggestion
   in [
     mkFindingAt
       (spanStartLine sp)
@@ -2274,7 +2433,7 @@ natPatFindings src pat n =
       sp
       NatLiteral
       (lintMsg NatLiteral suggestion)
-      (patSubtreeEdit src pat suggestion)
+      edit
   ]
 
 -- | 内部：模式位置的字面量归一（nat-literal / pair-sugar）；`emit` 为假时只递归
@@ -2328,14 +2487,14 @@ walkTypeSyntax fuel src e =
     lintFuelExhausted "type syntax traversal"
   else
     case e of
-      EVar name _ => zeroFindings src e name
+      EVar name _ => zeroTypeFindings src e name
       EInt _n _ => []
       EStr _s _ => []
       EFloat _raw _ => []
       ELam _ps body _ => walkTypeSyntax (fuel - 1) src body
       EApp fn args _ =>
         case natChainCount (fuel - 1) e of
-          Just n => natExprFindings src e n
+          Just n => natTypeFindings src e n
           Nothing =>
             case pairSugarElems (fuel - 1) e of
               Just elems => append (pairFindings src e elems) (walkTypeSyntaxExprs (fuel - 1) src elems)
@@ -2812,7 +2971,7 @@ constantIfFindings src (EIf cond yes no sp) =
     _ => []
 constantIfFindings src _ = []
 
--- | 内部：用选中分支替换整个 if；无法切片时只报告。
+-- | 内部：用选中分支替换整个 if；无法切片或 Bool 名字有用户族并存时只报告。
 branchFinding : LintSrc -> Expr -> Expr -> List Finding
 branchFinding src whole branch =
   let
@@ -2820,15 +2979,9 @@ branchFinding src whole branch =
   in if text == "" then
     []
   else
-    [
-      mkFindingAt
-        (exprStartLine whole)
-        (exprStartCol whole)
-        (exprSpan whole)
-        RedundantIf
-        (lintMsg RedundantIf text)
-        (exprEdit src whole text)
-    ]
+    let
+      edit = if src.lintNameEnv.lintNameBoolUser then Nothing else exprEdit src whole text
+    in [mkFindingAt (exprStartLine whole) (exprStartCol whole) (exprSpan whole) RedundantIf (lintMsg RedundantIf text) edit]
 
 -- | 内部：注释里的 TODO / FIXME / XXX 标记（每个注释最多一条）。
 todoFindings : List Comment -> List Finding
@@ -2866,9 +3019,9 @@ lintSourceWithConfig cfg programFixities source =
     ErrC e => ErrC e
     OkC p => lintParsedWithConfig cfg programFixities source p
 
--- | 同 `lintSourceWithConfig`，另外带**本文件显式 import 闭包**里各模块的声明，
--- 供跨文件 `data` 族判定（`closed-adt-catch-all`）使用。拿不到模块图时传 `[]`。
-export lintSourceWithImports : LintConfig -> List FixityDecl -> List Decl -> String -> Check (List Finding)
+-- | 同 `lintSourceWithConfig`，另外带**本文件显式 import 闭包**里各模块的声明（模块名 + 声明），
+-- 供跨文件 `data` 族判定与 canonical 名字候选判定使用。拿不到模块图时传 `[]`。
+export lintSourceWithImports : LintConfig -> List FixityDecl -> List (String, Decl) -> String -> Check (List Finding)
 lintSourceWithImports cfg programFixities importedDecls source =
   case parseSourceDetailed "<lint>" source of
     ErrC e => ErrC e
@@ -2880,7 +3033,7 @@ lintParsedWithConfig cfg programFixities source parsed =
   lintParsedWithImports cfg programFixities [] source parsed
 
 -- | 同 `lintParsedWithConfig`，另外带 import 闭包声明（跨文件族判定用）。
-export lintParsedWithImports : LintConfig -> List FixityDecl -> List Decl -> String -> ParsedSource -> Check (List Finding)
+export lintParsedWithImports : LintConfig -> List FixityDecl -> List (String, Decl) -> String -> ParsedSource -> Check (List Finding)
 lintParsedWithImports cfg programFixities importedDecls source parsed =
   case parsed.parsedFile of
     SourceFile _ _ fx _ decls0 _ _ _ =>
@@ -2894,18 +3047,21 @@ lintParsedWithImports cfg programFixities importedDecls source parsed =
             ErrC e => ErrC e
             OkC decls =>
               let
-                src = mkLintSrc source rawToks
+                src =
+                  mkLintSrc
+                    source
+                    rawToks
+                    (lintNameEnvOf decls importedDecls (sourceImportModuleNames parsed.parsedFile))
+                    (natBodySpansOf decls)
                 catchAllRaw =
                   if lintRuleSeverity cfg ClosedAdtCatchAll == LintOff then
                     []
                   else
-                    closedAdtCatchAllFindings decls importedDecls
+                    closedAdtCatchAllFindings decls (map secondOf importedDecls)
                 raw =
-                  append
-                    (dedupFindings (sortFindings (scanDecls src decls decls)))
-                    (append (todoFindings comments) catchAllRaw)
+                  append (scanDecls src decls decls) (append (todoFindings comments) catchAllRaw)
                 filtered = filterFindings cfg suppression raw
-              in OkC filtered
+              in OkC (dedupFindings (sortFindings filtered))
 
 -- | 内部：按配置严重度与源码抑制过滤 finding。
 filterFindings : LintConfig -> Suppression -> List Finding -> List Finding

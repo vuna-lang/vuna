@@ -1,0 +1,10 @@
+-- 配置/抑制过滤必须先于 edit 去重：被压掉的外层 dispatch-lift 不能吞掉内层 nat-literal。
+data T : Type where
+  A : T
+  B : T
+
+f : T -> Nat
+-- vuna-lint: disable-next-line dispatch-lift
+f x = case x of
+  A => Succ Zero
+  B => Zero
