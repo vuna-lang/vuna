@@ -12,7 +12,7 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 
 | 形态 | 放哪 | 入口 | 断言 / 期望 |
 | --- | --- | --- | --- |
-| **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@tier` / `@area` 等给元数据 |
+| **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@cost`（`fast` / `standard` / `slow`）/ `@area` 等给元数据 |
 | **sidecar** | `<pkg>/test/cases/<name>/case.toml` | `vuna test <pkg>` | 声明式 `run` / `exec` + `exit` / `out-equals` 等 `Test.Expect` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） |
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在三端逐字一致 |
@@ -529,7 +529,7 @@ vuna test --all                      # workspace 全部包（family + 包内 typ
 vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ discovery JSONL
 vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
 vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
-vuna test --all --tier fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（旧 steps 已迁出的工具链用例）
+vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（旧 steps 已迁出的工具链用例）
 vuna test --all --backend wasm | --matrix pure-cross | --area compiler-frontend
 vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
 vuna test --all --json               # 机器可读汇总（每个 suite 一行）
@@ -596,7 +596,7 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   `vuna test <pkg> --only <family>/` 跑，`--bless` / `--bless-diag` 生成期望后人工检查；
   然后更新账本，最后 `vuna fmt` + 相关 suite 跑过。
 
-局部运行（`--only` / `--filter` / `--area` / `--tier`）会把审计 case 一起过滤掉，符合预期；
+局部运行（`--only` / `--filter` / `--area` / `--cost`）会把审计 case 一起过滤掉，符合预期；
 切片自己用 `minCases` 兜底（见 [testing-gates.md](testing-gates.md)）。
 
 ## 相关阅读
