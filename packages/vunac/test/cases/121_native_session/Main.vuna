@@ -1,0 +1,37 @@
+import Base
+import Base.Effect.Core
+import Base.Effect.Console
+import Base.Effect.Process
+
+main : Eff [ProcessOp, ConsoleOp] Int
+main =
+  do
+    h <- childSpawnPiped ["/bin/sh", "-c", "read x; echo got:$x; echo done"]
+    _ <- childWrite h "hi\n"
+    code <- childWait h
+    piped <- readAll h 64 ""
+    _ <- childClose h
+    s <-
+      childSpawnPty
+        40
+        10
+        ["/bin/sh", "-c", "test -t 0 && test -t 1 && echo TTY; sleep 0.2; stty size"]
+    _ <- childResize s 50 12
+    ptyOut <- readAll s 64 ""
+    _ <- childWait s
+    _ <- childClose s
+    _ <- consolePrint "PIPE[${strFromInt code}]=[${piped}]\n"
+    _ <- consolePrint "PTY=[${ptyOut}]\n"
+    pure 0
+
+readAll : Int -> Int -> String -> Eff [ProcessOp] String
+readAll h fuel acc =
+  if fuel <= 0 then
+    pure acc
+  else
+    do
+      r <- childRead h 4096 1000000
+      case r of
+        ChildData chunk => readAll h (fuel - 1) (acc ++ chunk)
+        ChildEof => pure acc
+        ChildTimeout => readAll h (fuel - 1) acc
