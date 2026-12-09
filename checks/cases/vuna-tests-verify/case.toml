@@ -1,12 +1,13 @@
 [case]
 id = "vuna-tests-verify"
 cost = "slow"
-tags = ["kind:test", "always", "only:nightly"]
+tags = ["kind:test", "always", "only:deferred"]
 weight = 1200
 requires = ["vuna", "vuna-dev", "exec-path", "seed"]
 description = "纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发布前）"
 
 [suite]
+areas = ["compiler-frontend", "compiler-frontend-syntax", "compiler-frontend-load", "compiler-core", "ir", "codegen-native", "codegen-wasm", "base", "runtime", "seed"]
 costs = ["fast", "standard"]
 min-cases = 1
 shards = 1

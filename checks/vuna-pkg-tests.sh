@@ -37,6 +37,11 @@ if [ -n "${VUNA_TEST_SHARD:-}" ]; then
   SHARD_ARGS="--shard $VUNA_TEST_SHARD"
 fi
 
+ONLY_ARGS=""
+for pat in ${VUNA_TEST_ONLY:-}; do
+  ONLY_ARGS="$ONLY_ARGS --only $pat"
+done
+
 COST_ARGS=""
 if [ -n "${VUNA_TEST_COSTS:-}" ]; then
   for t in $VUNA_TEST_COSTS; do
@@ -48,7 +53,7 @@ fi
 # 用例掉出包内发现」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-  selected=$("$VUNA" test --all --list --pkg-tests-only $SHARD_ARGS $COST_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+  selected=$("$VUNA" test --all --list --pkg-tests-only $SHARD_ARGS $COST_ARGS $ONLY_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
@@ -56,4 +61,4 @@ if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
 fi
 
 # shellcheck disable=SC2086
-exec "$VUNA" test --all --pkg-tests-only --jobs "$JOBS" $SHARD_ARGS $COST_ARGS
+exec "$VUNA" test --all --pkg-tests-only --jobs "$JOBS" $SHARD_ARGS $COST_ARGS $ONLY_ARGS

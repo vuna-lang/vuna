@@ -4,6 +4,13 @@
 四层）见 [verify.md](verify.md)；用例怎么写、怎么分层见 [testing.md](testing.md)；基准与读数
 纪律见 [performance.md](performance.md)；PR / 队列流程见 [../process/index.md](../process/index.md)。
 
+## 当前范围：只保编译器
+
+P5（#803）删 OCaml 与 #805 拆仓期间，required check 只覆盖编译器自身：前端 / Core /
+IR / lowering / native / wasm / base / runtime / seed。工具链（fmt / lint / lsp / repl /
+test / dev / toolchain / 包管理）与 `examples/` 的测试**暂不阻塞**；对应 slice 的
+`only` 置空或收窄到编译器 owner，等编译器稳定后再恢复。
+
 ## 登记、计划与执行
 
 check 的唯一登记是 `checks/cases/<name>/case.toml`；`checks/meta.toml` 只放 area 词表。
