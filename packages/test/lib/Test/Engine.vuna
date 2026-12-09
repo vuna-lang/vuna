@@ -91,14 +91,14 @@ export selectProject : EngineOpts -> CaseSet -> CaseSet
 selectProject opts p =
   selectFilters
     opts.optsFilters
-    (selectBackends opts.optsBackends (selectMatrices opts.optsMatrices (selectCosts opts.optsCosts (selectTags opts.optsTags (selectIds opts.optsIds p)))))
+    (selectBackends opts.optsBackends $ selectMatrices opts.optsMatrices $ selectCosts opts.optsCosts $ selectTags opts.optsTags $ selectIds opts.optsIds p)
 
 -- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
 export planJobs : EngineOpts -> CaseSet -> List (List (Job Case))
 planJobs opts p =
   let
     selected = selectProject opts p
-  in lpt (jobsOf opts) (map (\c => Job c 1) (casesOf selected))
+  in lpt (jobsOf opts) $ map (\c => Job c 1) $ casesOf selected
 
 -- | 分片：`i/N`（`0 <= i < N`），按下标取模；union 覆盖全部 case 且每片非空（当 N ≤ 总数）。
 export shard : Int -> Int -> List Case -> List Case
@@ -108,7 +108,7 @@ shard index count cases =
   else
     map
       secondOf
-      (filter (\pair => belongsTo (pairIndex pair) index count) (zip (range 0 (natToInt (length cases))) cases))
+      (filter (\pair => belongsTo (pairIndex pair) index count) (zip (range 0 $ natToInt $ length cases) cases))
 
 -- | 内部：`(下标, case)` 的下标（显式投影）。
 pairIndex : (Int, Case) -> Int
@@ -141,7 +141,7 @@ runReadyWith host env c =
     end <- host Int HostClockNow
     case bundle.bundleSkip of
       Just why => pure (CaseResult c.caseId Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
-      Nothing => pure (applyTimeout (timeoutOf c) (CaseResult c.caseId (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)))
+      Nothing => pure $ applyTimeout (timeoutOf c) $ CaseResult c.caseId (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
 
 -- | 跑完后的超时判定：预算 `<= 0` 或未超时原样返回；超时把结果记成失败并附原因。
 export applyTimeout : Int -> CaseResult -> CaseResult
@@ -221,7 +221,7 @@ runProjectMixed host opts env p =
     do
       let pureCases = filter isPureInProc selected
       let hostCases = filter (\c => not (isPureInProc c)) selected
-      parResults <- raise (runProjectParPure opts env (CaseSet p.projectName pureCases))
+      parResults <- raise $ runProjectParPure opts env $ CaseSet p.projectName pureCases
       hostResults <- runProjectWith host opts env (CaseSet p.projectName hostCases)
       pure (mergeMixed selected parResults hostResults)
 
@@ -344,7 +344,7 @@ runBodyWith host env body =
     go : MutRef.MutRef Bundle -> Eff (MutOp :: r) Bundle
     go ref =
       do
-        _ <- joinEffNilOuter (handleTest host env ref (handleAction body))
+        _ <- joinEffNilOuter $ handleTest host env ref $ handleAction body
         MutRef.read ref
   in withMutRef emptyBundle go
 
@@ -368,7 +368,7 @@ handleAction comp =
 
 -- | 内部：`RunAction` 在当前帧下运行子计算；其余效应由外层 handler 链解释。
 actionOpH : {b : Type} -> (i : Type) -> (o : TestActionOp i) -> (resIdx i o -> b) -> b
-actionOpH i (RunAction sub) k = k (MkScopedValue (handleScopedDirect sub))
+actionOpH i (RunAction sub) k = k $ MkScopedValue $ handleScopedDirect sub
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
 bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit -> Eff (MutOp :: r) (Bundle, Unit)

@@ -683,13 +683,13 @@ wantCaseWith family source id want exitCode =
         expect = fromMaybe "" want.fwRunErr
         code = if hasOpt want.fwRunExit then if exitCode == 0 then 256 else exitCode else 0
         lines = ["compile+run ${source}", "expect ${expect}"]
-      in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect code)))
+      in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect code)
   else if hasOpt want.fwDiag then
     let
       diagPath = fromMaybe "" want.fwDiag
       interpOn = family.familyInterp
       lines = ["check ${source}", "expect ${diagPath}"]
-    in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, diagPath] 300 (\env => TError.errorBody env family.familyTimeout id source diagPath interpOn family.familyCheck family.familyCompile)))
+    in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, diagPath] 300 (\env => TError.errorBody env family.familyTimeout id source diagPath interpOn family.familyCheck family.familyCompile)
   else if hasOpt want.fwRunOut then
     if not family.familyCompile || not family.familyRun then
       err "family does not allow compile+run"
@@ -697,19 +697,19 @@ wantCaseWith family source id want exitCode =
       let
         out = fromMaybe "" want.fwRunOut
         lines = ["compile+run ${source}", "expect ${out}"]
-      in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)))
+      in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
   else if hasOpt want.fwSharedOut then
     let
       out = fromMaybe "" want.fwSharedOut
       interpLine = if family.familyInterp then ["interp ${source}"] else []
       runLine = if family.familyCompile && family.familyRun then ["compile+run ${source}"] else []
       lines = append interpLine (append runLine ["expect ${out}"])
-    in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp family.familyMatrix)))
+    in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp family.familyMatrix)
   else if hasOpt want.fwInterpOut then
     let
       out = fromMaybe "" want.fwInterpOut
       lines = ["interp ${source}", "expect ${out}"]
-    in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out True family.familyCheck False False False family.familyMatrix)))
+    in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out True family.familyCheck False False False family.familyMatrix)
   else
     err "no expect file (need `.out` / `.interp.out` / `.run.out` / `.diag.json`)"
 
@@ -775,7 +775,7 @@ discoverFileFamily suite family =
         let
           fixtures = map stripVuna (filter isFixtureName names)
           stale = filter (\row => not (memName (firstOf row) fixtures)) overrides
-        pure (append cases (staleOverrideCases family stale))
+        pure $ append cases $ staleOverrideCases family stale
 
 -- | 逐 case area 覆盖文件名；格式见 `docs/reference/tooling/testing.md`「影响面（area）与 PR 切片」。
 areaOverrideFile : String
@@ -792,7 +792,7 @@ readAreaOverrides dir =
     else
       do
         text <- fsReadFile "${dir}/${areaOverrideFile}"
-        pure (overrideRows (lines text))
+        pure $ overrideRows $ lines text
 
 -- | 内部：逐行解析 `areas.tsv`；非两列的行忽略（stale 审计只看夹具名是否存在）。
 overrideRows : List String -> List (String, List String)
@@ -882,7 +882,7 @@ oneFile family dir overrides name =
     else
       let
         source = "${dir}/${name}"
-        family' = withAreaOverrides family (fromMaybe [] (lookupAreaOverride (stripVuna name) overrides))
+        family' = withAreaOverrides family $ fromMaybe [] $ lookupAreaOverride (stripVuna name) overrides
       in do
         derived <- fileCase family' source (stripVuna source) (stripVuna name)
         pure (
@@ -905,7 +905,7 @@ fileCase family source base rel =
       expected = "${base}.out"
     in do
       exists <- pathExistsFile expected
-      if exists then pure (OkC (withExplain ["lint ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.lintBody env family.familyTimeout source expected)))) else pure (err "expected file not found: ${expected}")
+      if exists then pure $ OkC $ withExplain ["lint ${source}", "expect ${expected}"] $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.lintBody env family.familyTimeout source expected) else pure (err "expected file not found: ${expected}")
   else if family.familyKind == "fix" then
     let
       expected = "${base}.expected"
@@ -913,12 +913,12 @@ fileCase family source base rel =
       exists <- pathExistsFile expected
       if exists then pure (OkC (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected)))) else pure (err "expected file not found: ${expected}")
   else if family.familyKind == "check-ok" then
-    pure (OkC (withExplain ["check ${source}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source] 100 (\env => TCheck.checkBody env source True ""))))
+    pure $ OkC $ withExplain ["check ${source}"] $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source] 100 (\env => TCheck.checkBody env source True "")
   else if family.familyKind == "check-error" then
     do
       expected <- expectPath base
       exists <- pathExistsFile expected
-      if exists then pure (OkC (withExplain ["check ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.checkBody env source False expected)))) else pure (err "expected file not found: ${expected}")
+      if exists then pure $ OkC $ withExplain ["check ${source}", "expect ${expected}"] $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.checkBody env source False expected) else pure (err "expected file not found: ${expected}")
   else if family.familyKind == "check-session" then
     do
       expected <- expectPath base
@@ -1037,7 +1037,7 @@ runtimeNameOf owner =
 
 -- | 内部：路径 basename。
 baseNameOf : String -> String
-baseNameOf path = lastSegment (filter (\part => part /= "") (split "/" path))
+baseNameOf path = lastSegment $ filter (\part => part /= "") $ split "/" path
 
 -- | 内部：最后一个非空段。
 lastSegment : List String -> String
