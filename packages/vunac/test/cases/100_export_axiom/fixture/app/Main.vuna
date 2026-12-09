@@ -1,0 +1,7 @@
+import Q
+
+export idF : {a : Type} -> F RNil a -> F RNil a
+idF x = x
+
+main : Int
+main = 1

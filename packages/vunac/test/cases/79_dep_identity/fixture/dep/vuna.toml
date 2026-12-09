@@ -1,0 +1,6 @@
+[package]
+name = "dep"
+[export]
+modules = ["D"]
+
+# dep note

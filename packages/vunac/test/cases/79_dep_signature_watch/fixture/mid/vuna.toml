@@ -1,0 +1,7 @@
+[package]
+name = "mid"
+[export]
+modules = ["M"]
+
+[dependencies.dep]
+path = "../dep"

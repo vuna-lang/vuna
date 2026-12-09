@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/79_dep_signature_watch"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/dep\" >/dev/null 2>&1 && \"$VUNA\" check \"$WORK/mid\" >/dev/null 2>&1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cp \"$WORK/variants/D_string.vuna\" \"$WORK/dep/lib/D.vuna\"; VUNA_LOG=debug \"$VUNA\" check \"$WORK/mid\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["TC_TypeMismatch"]

@@ -1,0 +1,8 @@
+module D where
+
+-- harmless note
+export f : Int -> Int
+f x = 1
+
+export opaque h : Int
+h = 7

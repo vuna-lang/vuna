@@ -1,0 +1,5 @@
+module R where
+import P
+
+bad : T
+bad = B

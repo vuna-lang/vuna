@@ -58,7 +58,6 @@ packages/cli/test/cases/77_store_concurrent
 packages/cli/test/cases/81_pkg_errors
 packages/cli/test/cases/83_vscode_grammar
 packages/repl/test/cases/gaps
-packages/vunac/test/cases/100_export
 packages/vunac/test/cases/101_opaque
 packages/vunac/test/cases/102_abstract
 packages/vunac/test/cases/105c1a_native_host
@@ -98,5 +97,4 @@ packages/vunac/test/cases/69_cli_timeout
 packages/vunac/test/cases/70_run_sweep
 packages/vunac/test/cases/71_suite_jobs
 packages/vunac/test/cases/78_determinism
-packages/vunac/test/cases/79_dep_identity
 packages/vunac/test/cases/82_layers

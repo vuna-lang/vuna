@@ -1,0 +1,4 @@
+module D where
+
+export f : Int -> String
+f x = "s"
