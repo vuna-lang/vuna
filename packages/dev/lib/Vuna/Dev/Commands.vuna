@@ -73,7 +73,7 @@ devCommands =
     topCmd
       ["verify"]
       GDev
-      "验证计划（checks/registry.toml）"
+      "验证计划（registry + checks/cases）"
       "vuna-dev verify validate|plan|run|list ..."
       []
       [],

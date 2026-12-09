@@ -200,7 +200,7 @@ Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 
 `packages/plugin-kit/` = 命令面数据模型、纯参数解析与 describe 协议（编译器与产品入口共用，只依赖 base）；
 `packages/vunac/app/Main.vuna` 同时是 `vunac` 插件入口（与自举 stage-1 同一产物，`--vuna-describe` 供入口收集命令面）；
 `seed-ocaml/` = 提交入库的 OCaml 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
-WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记表（`registry.toml`）、
+WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记（`registry.toml` + `cases/`）、
 入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）；`test/` = 仓库测试账本（`features.toml`、`ledger.toml`、`suite/` 全局名单）；
 各包 `test/` = 夹具（`corpus/` + `cases/`）与 `vuna test` 单元测试；family 配置在包 `vuna.toml` 的
 `[test.family.*]`；`bench/`（仓库根）= 生成程序与编译器基准；

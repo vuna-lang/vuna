@@ -28,6 +28,7 @@ modules = [
   "Vuna.Dev.Commands",
   "Vuna.Dev.Verify.Catalog",
   "Vuna.Dev.Verify.Plan",
+  "Vuna.Dev.Verify.Run",
   "Vuna.Dev.GenErrors",
   "Vuna.Dev.Obs",
   "Vuna.Dev.Obs.Convert",

@@ -1,0 +1,17 @@
+[case]
+id = "vuna-lint"
+cost = "fast"
+tags = ["area:ci", "kind:static", "always"]
+groups = ["gate"]
+weight = 30
+timeout = 300
+requires = ["vuna", "exec-path"]
+description = "workspace lint 零 finding（含 recommended 规则）"
+
+[input]
+root = "repo"
+
+[[observe]]
+exec = ["sh", "checks/vuna-lint.sh", "$OUT"]
+merge = true
+exit = 0
