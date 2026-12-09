@@ -58,6 +58,13 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   `execve("/bin/sh", ["-c", cmd])` + `wait4`；实参按 shell 单引号转义）、
   `@vuna@prim_eff_spawn`（`fork` + `execve("/proc/self/exe", argv)`）、`@vuna@prim_eff_wait`
   （`wait4` 取退出码，被信号杀死按 1）、`@vuna@host@exitOp`。
+- 交互式会话：`spawnPiped` 用两对 `pipe2` 把 stdin / stdout 接给子进程（stderr 继承），
+  `spawnPty` 用 `/dev/ptmx` + `TIOCSPTLCK` / `TIOCGPTN` 分配 pty，子进程 `setsid` +
+  `TIOCSCTTY` 后把 slave 接到 0/1/2；`execve` 前按 `PATH` 逐段试（`argv[0]` 没有 `/` 时）。
+  会话表按 pid 索引（64 槽，独立于运行中的子进程表），`childRead` 用 `poll` + `read`
+  （状态槽 0 = 数据、1 = EOF、2 = 超时，pty 的 `EIO` 归 EOF），`childWrite` 循环写满，
+  `childClose` 关父进程端 fd，`childResize` 是 `ioctl(TIOCSWINSZ)`。`wait` 之后未读完的
+  管道缓冲仍可继续读。
 - 未实现的宿主面：net。stdin 的 `@vuna@host@readLine` / `readBytes` 走 `read(0, ...)`。
 - 浮点：`float_from_int` / `int_from_float`（截断）/ `float_abs` / `float_sqrt`、
   `float_add/sub/mul/div`、`float_eq/neq/lt/le/gt/ge`；展示走 `Base.Data.Float.floatRender`
