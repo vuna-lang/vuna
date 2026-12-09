@@ -104,7 +104,7 @@ buildSpec modTags binding caseTags =
     matrixTags = if matrix == "" then [] else Matrix.tagsOf matrix
     meta =
       TCase.Meta
-        (append (map areaTag areas) (append rawTags (append matrixTags (map backendTag backends))))
+        (append (map areaTag areas) $ append rawTags $ append matrixTags $ map backendTag backends)
         cost
         []
         TCase.InProc
