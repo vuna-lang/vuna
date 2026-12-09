@@ -725,28 +725,28 @@ cacheAfter : Instr -> List (Int, Reg) -> List (Int, Reg)
 cacheAfter i cache =
   cacheKillSlots (cacheSlotWriteOffs i) (cacheKillRegs (cacheWrittenRegs i) cache)
 
--- | 走一条指令，返回更新后的缓存与（可选的）替换指令。
-cacheStep : List (Int, Reg) -> Instr -> (List (Int, Reg), Maybe Instr)
+-- | 走一条指令，返回更新后的缓存与该位置的输出（`[]` 表示删掉这条读）。
+cacheStep : List (Int, Reg) -> Instr -> (List (Int, Reg), List Instr)
 cacheStep cache (IMov (OpReg d) (OpMem Rbp off)) =
   if off < 0 && cacheableReg d then
     case cacheLookup off cache of
-      Just r => if sameKey d r then (cache, Nothing) else (cachePut off d (cacheKillReg d cache), Just (IMov (OpReg d) (OpReg r)))
-      Nothing => (cachePut off d (cacheKillReg d cache), Nothing)
+      Just r => if sameKey d r then (cache, []) else (cachePut off d (cacheKillReg d cache), [IMov (OpReg d) (OpReg r)])
+      Nothing => (cachePut off d (cacheKillReg d cache), [IMov (OpReg d) (OpMem Rbp off)])
   else
-    (cacheKillReg d cache, Nothing)
+    (cacheKillReg d cache, [IMov (OpReg d) (OpMem Rbp off)])
 cacheStep cache (IMov (OpMem Rbp off) (OpReg src)) =
-  if off < 0 then (cachePut off src (cacheDropSlot off cache), Nothing) else (cache, Nothing)
-cacheStep cache i = if cacheBoundary i then ([], Nothing) else (cacheAfter i cache, Nothing)
+  if off < 0 then
+    (cachePut off src (cacheDropSlot off cache), [IMov (OpMem Rbp off) (OpReg src)])
+  else
+    (cache, [IMov (OpMem Rbp off) (OpReg src)])
+cacheStep cache i = if cacheBoundary i then ([], [i]) else (cacheAfter i cache, [i])
 
 cacheGo : List (Int, Reg) -> List Instr -> List Instr
 cacheGo _ [] = []
 cacheGo cache (i :: rest) =
   let
     p = cacheStep cache i
-    next = firstOf p
-  in case secondOf p of
-    Nothing => i :: cacheGo next rest
-    Just j => j :: cacheGo next rest
+  in append (secondOf p) (cacheGo (firstOf p) rest)
 
 frameAddressTaken : List Instr -> Bool
 frameAddressTaken instrs = foldl (\acc, i => acc || instrTakesFrameAddr i) False instrs

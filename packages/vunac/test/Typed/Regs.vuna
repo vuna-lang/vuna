@@ -216,6 +216,40 @@ writesTempBeforeUse t dst (i :: rest) =
       else if instrWritesReg t i then True else writesTempBeforeUse t dst rest
     _ => if instrWritesReg t i then True else writesTempBeforeUse t dst rest
 
+-- | 槽值缓存：同寄存器重复读直接删掉；换寄存器时改成寄存器搬运；调用只失效
+--   caller-saved，callee-saved 里的缓存跨调用仍有效。
+cacheHitBody : List Instr
+cacheHitBody =
+  [
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)),
+    IMov (OpReg Rax) (OpMem Rbp (nativeSlotOff 1)),
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0))
+  ]
+
+cacheMoveBody : List Instr
+cacheMoveBody =
+  [IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)), IMov (OpReg R10) (OpMem Rbp (nativeSlotOff 0))]
+
+cacheCallKillBody : List Instr
+cacheCallKillBody =
+  [
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0)),
+    ICall "f",
+    IMov (OpReg Rdx) (OpMem Rbp (nativeSlotOff 0))
+  ]
+
+cacheCallKeepBody : List Instr
+cacheCallKeepBody =
+  [
+    IMov (OpReg Rbx) (OpMem Rbp (nativeSlotOff 0)),
+    ICall "f",
+    IMov (OpReg Rbx) (OpMem Rbp (nativeSlotOff 0))
+  ]
+
+secondIsR10FromRdx : List Instr -> Bool
+secondIsR10FromRdx (_ :: (IMov (OpReg R10) (OpReg Rdx)) :: _) = True
+secondIsR10FromRdx _ = False
+
 export cases : List Case
 cases = caseFailures "regs" problems
 
@@ -223,7 +257,7 @@ problems : List String
 problems =
   concatMap
     (\s => if s == "" then [] else [s])
-    [check "loop keeps two registers" True (length loopPlan.rpSaved == 2), check "first register is rbx" True (firstSavedIsRbx loopPlan.rpSaved), check "scalar slots promoted" False (mentionsOff (nativeSlotOff 0) loopPlan.rpBody), check "second scalar promoted" False (mentionsOff (nativeSlotOff 1) loopPlan.rpBody), check "pointer slot stays" True (mentionsOff (nativeSlotOff 2) loopPlan.rpBody), check "temp slot stays" True (mentionsOff (nativeSlotOff 3) loopPlan.rpBody), check "tail call restores" True (tailRestored loopPlan.rpBody), check "straight line untouched" True (mentionsOff (nativeSlotOff 0) straightPlan.rpBody), check "straight line saves nothing" True (length straightPlan.rpSaved == 0), check "odd count pads" True (hasPad (prologueOf slimPlan.rpSaved)), check "odd count unpads" True (hasUnpad (epilogueOf slimPlan.rpSaved)), check "even count no pad" False (hasPad (prologueOf loopPlan.rpSaved)), check "epilogue pops both" True (epiloguePops loopPlan.rpSaved), check "five slots promoted" True (length fivePlan.rpSaved == 5), check "r15 used" True (savedHasR15 fivePlan.rpSaved), check "five slots leave frame" True (allSlotsGone fivePlan.rpBody), check "stack args promote" True (length stackArgPlan.rpSaved == 1), check "stack arg old offset gone" False (mentionsPos 16 stackArgPlan.rpBody), check "stack arg offset shifted" True (mentionsPos 32 stackArgPlan.rpBody), check "rax chain coalesced" False (usesRax patternPlan.rpBody), check "live rax keeps chain" True (hasRaxFromRbx liveChainPlan.rpBody), check "loop const hoisted" True (beforeLabel isBigConst ".L" hoistPlan.rpBody), check "setcc writes slot reg" True (hasSetccRbx setccPlan.rpBody), check "setcc copy removed" False (hasMovRbxRax setccPlan.rpBody), check "nested folds keep distinct temps" True (spillPathSound R12 R9 foldedBody), check "nested folds second temp sound" True (spillPathSound Rbx Rax foldedBody), check "redundant test dropped" False (hasRedundantTest (dropRedundantTests testGuardBody)), check "kept test stays" True (mentionsTest (dropRedundantTests keptTestBody))]
+    [check "loop keeps two registers" True (length loopPlan.rpSaved == 2), check "first register is rbx" True (firstSavedIsRbx loopPlan.rpSaved), check "scalar slots promoted" False (mentionsOff (nativeSlotOff 0) loopPlan.rpBody), check "second scalar promoted" False (mentionsOff (nativeSlotOff 1) loopPlan.rpBody), check "pointer slot stays" True (mentionsOff (nativeSlotOff 2) loopPlan.rpBody), check "temp slot stays" True (mentionsOff (nativeSlotOff 3) loopPlan.rpBody), check "tail call restores" True (tailRestored loopPlan.rpBody), check "straight line untouched" True (mentionsOff (nativeSlotOff 0) straightPlan.rpBody), check "straight line saves nothing" True (length straightPlan.rpSaved == 0), check "odd count pads" True (hasPad (prologueOf slimPlan.rpSaved)), check "odd count unpads" True (hasUnpad (epilogueOf slimPlan.rpSaved)), check "even count no pad" False (hasPad (prologueOf loopPlan.rpSaved)), check "epilogue pops both" True (epiloguePops loopPlan.rpSaved), check "five slots promoted" True (length fivePlan.rpSaved == 5), check "r15 used" True (savedHasR15 fivePlan.rpSaved), check "five slots leave frame" True (allSlotsGone fivePlan.rpBody), check "stack args promote" True (length stackArgPlan.rpSaved == 1), check "stack arg old offset gone" False (mentionsPos 16 stackArgPlan.rpBody), check "stack arg offset shifted" True (mentionsPos 32 stackArgPlan.rpBody), check "rax chain coalesced" False (usesRax patternPlan.rpBody), check "live rax keeps chain" True (hasRaxFromRbx liveChainPlan.rpBody), check "loop const hoisted" True (beforeLabel isBigConst ".L" hoistPlan.rpBody), check "setcc writes slot reg" True (hasSetccRbx setccPlan.rpBody), check "setcc copy removed" False (hasMovRbxRax setccPlan.rpBody), check "nested folds keep distinct temps" True (spillPathSound R12 R9 foldedBody), check "nested folds second temp sound" True (spillPathSound Rbx Rax foldedBody), check "redundant test dropped" False (hasRedundantTest (dropRedundantTests testGuardBody)), check "kept test stays" True (mentionsTest (dropRedundantTests keptTestBody)), check "cache drops same-reg reload" True (length (cacheSlotLoads cacheHitBody) == 2), check "cache moves cross-reg reload" True (secondIsR10FromRdx (cacheSlotLoads cacheMoveBody)), check "cache killed by call" True (length (cacheSlotLoads cacheCallKillBody) == 3), check "cache kept across call" True (length (cacheSlotLoads cacheCallKeepBody) == 2)]
 
 check : String -> Bool -> Bool -> String
 check label want got = if want == got then "" else label ++ ": drifted"
