@@ -25,6 +25,7 @@ import Vunac.Frontend.Ast
 import Vunac.Loader.Load
 import Vunac.Loader.Modules
 import Vunac.Frontend.Packages.Pkg
+import Vunac.Driver.BuiltinState
 import Vunac.Frontend.Parser
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
@@ -99,8 +100,9 @@ fixitiesForParsed (FixityEnv ctxCache modCache) path sf =
             case cacheLookup modKey modCache of
               Just ms => ms
               Nothing => []
+          modsWithBuiltin = withBuiltinModules ctx mods
         in do
-          fxR <- fixitiesFromParsed ctx mods path sf
+          fxR <- fixitiesFromParsed ctx modsWithBuiltin path sf
           pure (
               case fxR of
                 ErrC e => (FixityEnv ctxCache2 modCache, ErrC e)
@@ -120,8 +122,11 @@ fixitiesForCtx (FixityEnv ctxCache modCache) ctx path sf =
       case cacheLookup modKey modCache of
         Just ms => ms
         Nothing => []
+    -- 显式 import 闭包不含自动注入的 `Core`：包里没有 `core` 依赖时（最小包 / 单文件）
+    -- 磁盘上找不到它。预置内建模块，fixity 解析与完整加载路径保持同一条「Core 总是可见」口径。
+    modsWithBuiltin = withBuiltinModules ctx mods
   in do
-    fxR <- fixitiesFromParsed ctx mods path sf
+    fxR <- fixitiesFromParsed ctx modsWithBuiltin path sf
     pure (
         case fxR of
           ErrC e => (FixityEnv ctxCache2 modCache, ErrC e)
