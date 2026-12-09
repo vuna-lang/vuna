@@ -1,0 +1,5 @@
+[package]
+name = "gcseg"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,5 @@
+[package]
+name = "gchuge"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,5 @@
+[package]
+name = "gcblocked"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

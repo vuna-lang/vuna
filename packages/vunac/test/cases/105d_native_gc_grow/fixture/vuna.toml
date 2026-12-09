@@ -1,0 +1,5 @@
+[package]
+name = "gcgrow"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

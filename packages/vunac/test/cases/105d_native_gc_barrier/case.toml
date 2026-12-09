@@ -1,0 +1,39 @@
+[case]
+id = "steps_native/105d_native_gc_barrier"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/gcrem"]
+merge = true
+exit = 0
+out-equals = "12"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_STRESS=1 \"$TMPDIR/out/bin/gcrem\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "12"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_MIN=1000 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcrem\" >/dev/null 2>\"$TMPDIR/gc.log\"; grep -q 'gen=minor' \"$TMPDIR/gc.log\" && grep -q 'cards=[1-9]' \"$TMPDIR/gc.log\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q 'call rt_write_barrier' \"$TMPDIR/out/runtime.s\""]
+merge = true
+exit = 0

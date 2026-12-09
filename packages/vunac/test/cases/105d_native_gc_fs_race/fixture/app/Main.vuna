@@ -1,0 +1,31 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Fs as EffFs
+import Base.Data.Result
+import Base.Thread as Thread
+
+once : Int -> Eff [FsOp] Bool
+once k = do
+  let path = "race-par-" ++ strFromInt k ++ ".txt"
+  _ <- fsWriteFile path "payload"
+  back <- fsReadFile path
+  pure (back == "payload")
+
+loop : Int -> Int -> Eff [FsOp] Bool
+loop k n = if n <= 0 then pure True else do
+  ok <- once k
+  if ok then loop k (n - 1) else pure False
+
+worker : Int -> Eff [] (Result Bool)
+worker k = runFsError "fs-error" (runFsHost (loop k 80))
+
+main : Eff [] Int
+main = do
+  t0 <- Thread.spawn (worker 0)
+  t1 <- Thread.spawn (worker 1)
+  r0 <- Thread.join t0
+  r1 <- Thread.join t1
+  case r0 of
+    Ok a => case r1 of
+      Ok b => pure (if a && b then 11 else 0)
+      Err _ => pure 1
+    Err _ => pure 1
