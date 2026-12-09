@@ -39,6 +39,19 @@ exit = 0
 out-contains = ["gc n=", "live=", "span=", "segs=", "mapped=", "objs=", "gcus="]
 
 [[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/gcgrow-out/bin/gcgrow\" 2>&1 >/dev/null'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["gcstart total=", "gcend total="]
+
+[[observe]]
+exec = ["sh", "-c", "sh -c 'VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/gcgrow-out/bin/gcgrow\" 2>&1 >/dev/null | awk -F\"[ =]\" \"/^gcstart/{a=\\$3} /^gcend/{e=\\$3} END{exit !(e>a)}\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
 exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcstress\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcstress\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\npad : String -> Int\\npad s = strLength (s ++ \\\"0123456789\\\")\\n\\nmany : Nat -> Eff [POp] Int\\nmany n = case n of\\n  Zero => pure 0\\n  Succ m => do\\n    x <- perform (P (pad \\\"abc\\\"))\\n    y <- many m\\n    pure (x + y)\\n\\nmain : Int\\nmain = runPure (handle (many (natFromInt 12)) { P n k -> k n })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcstress-out\" \"$d\"'"]
 merge = true
 timeout = 300

@@ -124,7 +124,7 @@ codegen**（同一 IR 的产物逐字节确定）。判定只看已发射的指�
 | `VUNA_NATIVE_GC_MIN` | `4194304`（4 MiB） | 回收阈值的下限：回收后阈值 = `max(GC_MIN, live, 上次扫到的栈字节数)`。清扫按 `mapped` 走，下限太小会让每个分配字节被扫多次；4 MiB 下小存活集程序的回收 CPU 时间降 30–40%，RSS 不变 |
 | `VUNA_NATIVE_GC_PAR` | `0` | 并行标记：`1` 时 full 回收的整堆标记按 worker 分片；缺省串行 |
 | `VUNA_NATIVE_GC_PACE` | `1`（`mapped / 2`） | 年轻代回收节奏：回收后阈值 = `max(live, mapped >> n, GC_MIN, 栈字节数)`，`mapped >> n` 封顶 256 MiB；`0` = 关 |
-| `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=…` |
+| `VUNA_NATIVE_GC_LOG` | 关 | 存在即向 stderr 打诊断行 `gc n=… live=… alloc=… cards=… gen=… span=… segs=… mapped=… objs=… gcus=…`；程序入口（CAF 求值之后、`vuna_main` 之前）与退出各再打一行 `gcstart total=… n=… gcus=…` / `gcend total=… n=… gcus=…`，字段是进程累计分配字节 / 回收次数 / 累计回收微秒，两行之差即入口期间的稳态读数 |
 | `VUNA_NATIVE_GC_STRESS` | 关 | 采样回收探针：`1` = 每次分配前都回收；`N > 1` = 每 ~N 次分配抽样一次、间隔按固定种子 LCG 抖动；`0` = 关。采样模式停用阈值触发。抓漏根 / 漏屏障的调试开关，不是运行模式 |
 | `VUNA_NATIVE_GC_NOFREE` | 关 | 清扫**不回收**任何块（只标记 / 晋升），区分「过早回收」与「漏标记」 |
 | `VUNA_NATIVE_GC_NOPROMOTE` | 关 | 年轻代回收不晋升，判定缺陷是否依赖「老代 + 卡片覆盖」 |
