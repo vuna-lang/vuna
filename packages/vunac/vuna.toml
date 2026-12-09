@@ -25,6 +25,7 @@ modules = [
   "Vunac.Driver.Compile.Scan",
   "Vunac.Driver.Compile.BuildMeta",
   "Vunac.Driver.Compile.NativeEntry",
+  "Vunac.Driver.NativeBuild",
   "Vunac.Driver.Compile.IfaceStore",
   "Vunac.Driver.Compile.ToolSession",
   "Vunac.Driver.CliSupport",
@@ -155,6 +156,14 @@ tags = ["dt", "base"]
 
 # --- 后端能力矩阵：按副作用分层（见 docs/reference/tooling/testing.md）---
 # 纯语义三端差分：ocaml 是语义 oracle，wasm / native 必须逐字一致。
+[test.family.dt_ocaml]
+areas = ["compiler-core", "ir", "codegen-ocaml", "base"]
+dir = "test/corpus/dt_ocaml"
+interp = false
+check = true
+matrix = "pure-ocaml"
+tags = ["dt"]
+
 [test.family.pure_cross]
 areas = ["compiler-core", "ir", "codegen-ocaml", "codegen-wasm", "codegen-native"]
 dir = "test/corpus/pure_cross"
