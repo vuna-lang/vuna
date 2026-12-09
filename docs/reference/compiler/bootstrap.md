@@ -45,7 +45,7 @@ vuna 模块对应一个 OCaml 模块（`.ml`），外加共享 runtime 模块、
 （编译器身份，见 [cache.md](cache.md)）。种子**只覆盖 vunac 包**
 （`packages/vunac/app/Main.vuna` 的 import 闭包 ∪ 本包 `[export].modules`），跨
 `vuna-base` / `vunac-base` / `vuna-ir` / `vuna-target-ocaml`，并含内建的 native 后端
-（`packages/vunac/app/Vuna/Target/Native/`）；工具链（fmt / lint / repl / doc / test / lsp）
+（`packages/vunac/lib/Vuna/Target/Native/`）；工具链（fmt / lint / repl / doc / test / lsp）
 由编译器编译出来，不在信任锚点里。闭包规模以 `seed-ocaml/` 实际内容与 `nix/seed/files.txt`
 为准。
 
@@ -56,7 +56,7 @@ vuna 模块对应一个 OCaml 模块（`.ml`），外加共享 runtime 模块、
 第二条由 PR 流程保证：改动 seed 闭包的 PR 必须在同一 PR 内轮换 `seed-ocaml/` 与
 `seed-native/`，两个种子都不能落后。seed 闭包指 `packages/vunac/`、`packages/base/`、
 `packages/compiler-base/`、`packages/ir/`、`packages/target-ocaml/` 的源码，以及
-`packages/vunac/app/Vuna/Target/Native/`（`seed-native/` 把它落成 `.s`）。
+`packages/vunac/lib/Vuna/Target/Native/`（`seed-native/` 把它落成 `.s`）。
 只改工具链（`packages/cli/`、`packages/toolkit/`、`packages/{fmt,lint,lsp,repl,dev,test}/`
 等）、文档或测试夹具时不轮换。
 

@@ -73,7 +73,7 @@ while IFS= read -r file; do
       add pkg:compiler
       add area:compiler-core
       ;;
-    packages/vunac/app/Vuna/Target/Native/*)
+    packages/vunac/lib/Vuna/Target/Native/*)
       add pkg:compiler
       add area:codegen-native
       ;;

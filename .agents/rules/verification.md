@@ -24,7 +24,7 @@ nix run .#vuna-run-tests -- --only <owner/family>   # 按 owner/family 跑原生
   也仍是旧文件集。新增文件后先 `git add` 再跑验证。
 - **后端产物不缓存**：`pack --target <t>` 每次重跑都重新做 codegen；wasm 走
   `vuna-target-wasm` 插件进程，native 在编译器进程内。改
-  `packages/vunac/app/Vuna/Target/Native/` / `packages/target-wasm/` 后直接
+  `packages/vunac/lib/Vuna/Target/Native/` / `packages/target-wasm/` 后直接
   重跑即可确认 `runtime.s` / `.wat` 这类文本真的变了；`vuna test` 每个 case 自带
   独立 store，是可靠口径。
 - 测试别为验证一处改动跑全量：先 `--only <owner/family>`，必要时再 `--filter PAT`。

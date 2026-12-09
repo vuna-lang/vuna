@@ -106,11 +106,7 @@ forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedUsesObs
 
 dispatch : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
 dispatch level "native" program printResult outDir =
-  let
-    program0 = stripLocProgram program
-  in case validateTarget "native" program0.irProgUnit of
-    ErrC e => pure (ErrC e)
-    OkC _ => dispatchNative level program0 printResult outDir
+  runNativeBackend level program printResult outDir
 dispatch _level target program printResult outDir =
   let
     -- 表达式级位置标注是 OCaml 后端专用的：其它目标在能力校验与编码之前剥掉，
@@ -127,9 +123,17 @@ dispatch _level target program printResult outDir =
 
 -- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
 -- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`），`VUNA_STAGE_CHECK=all`
--- 的逐步校验语义保留。
-dispatchNative : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
-dispatchNative level program printResult outDir =
+-- 的逐步校验语义保留。统一在这里剥位置标注并做目标能力校验，CLI 与测试入口共用。
+export runNativeBackend : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+runNativeBackend level program printResult outDir =
+  let
+    program0 = stripLocProgram program
+  in case validateTarget "native" program0.irProgUnit of
+    ErrC e => pure (ErrC e)
+    OkC _ => emitNativeProgram level program0 printResult outDir
+
+emitNativeProgram : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
+emitNativeProgram level program printResult outDir =
   do
     stage <- envGetEnv "VUNA_STAGE_CHECK"
     let

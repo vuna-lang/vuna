@@ -23,7 +23,7 @@
 语义见 [../tooling/packages.md](../tooling/packages.md)「层约束」）。本包模块全部在 `[export]` 里，
 没有内部模块，消费方直接 import 具体子模块。OCaml 后端在 `packages/target-ocaml`，
 wasm 后端插件在 `packages/target-wasm`，native 后端在
-`packages/vunac/app/Vuna/Target/Native/`；三者都只消费 `vuna-ir`。
+`packages/vunac/lib/Vuna/Target/Native/`；三者都只消费 `vuna-ir`。
 
 ## 各层职责与入口
 

@@ -182,7 +182,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 `packages/ir/` = 擦除后 IR 库 `vuna-ir`（`Vuna.Ir.*`：形状 / SCC / 运行时契约 / 校验 / 表示 / 变换 / **跨进程 codec**，
 **进 seed**；编译器与后端插件都依赖它）；`packages/target-ocaml/` = OCaml 后端 `vuna-target-ocaml`
 （`Vuna.Target.Ocaml.*`：IR→OCaml 文本，**进 seed**——编译器用它把自身编译成 OCaml）；
-`packages/vunac/app/Vuna/Target/Native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
+`packages/vunac/lib/Vuna/Target/Native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
 `--target native` 在进程内完成，不再有单独的后端插件）；`packages/target-llvm/` = LLVM 后端插件（实验性，不进 seed；`--target llvm` 发文本 LLVM IR，由 `clang` 汇编链接）；`packages/target-wasm/` = wasm 后端插件
 （`Vuna.Target.Wasm.*`，**不进 seed**：编译器按 `--target wasm` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/dev/` = 开发/维护插件

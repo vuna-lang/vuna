@@ -1,7 +1,7 @@
 -- | `vunac` 的备用入口：native 后端的确定性 IR 调试视图。
 --
 -- 原 `vuna-dev ir dump` 的 native 面（`--after native.<pass>` / `repr` / `repr-cps`）。
--- `Vuna.Target.Native.*` 内建进编译器后不再跨包可见，工具侧通过这个入口重放：
+-- `Vuna.Target.Native.*` 是编译器库的一部分，工具侧通过这个入口重放：
 --
 --   vunac pack --entry app/Debug/NativeIr.vuna --target native --out OUT packages/vunac
 --   OUT/bin/vunac --after repr packages/vunac
