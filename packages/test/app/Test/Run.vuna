@@ -1259,7 +1259,7 @@ listSuiteNext env opts suite cases =
     _ <- printLine (TDriver.renderList driver)
     pure 0
 
--- | `--inventory`：每个 case 一行 JSON（id / owner / family / cost / matrix / areas），
+-- | `--inventory`：每个 case 一行 JSON（id / owner / family / cost / matrix / areas / backends），
 -- 不编译也不执行。`--all` 时各 suite 依次输出，供文档数字与切片下限生成器消费。
 printInventory : Member nConsole ConsoleOp r => List Case -> Eff r Int
 printInventory cases =
@@ -1278,7 +1278,7 @@ inventoryLine c =
       map
         (\tag => substring 5 (byteLength tag - 5) tag)
         (filter (\tag => startsWith "area:" tag) c.caseTags)
-  in "{\"id\":\"${c.caseId}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${c.caseCost}\",\"matrix\":\"${c.caseMatrix}\",\"areas\":[${join "," (map (\a => "\"${a}\"") areas)}]}"
+  in "{\"id\":\"${c.caseId}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${c.caseCost}\",\"matrix\":\"${c.caseMatrix}\",\"areas\":[${join "," (map (\a => "\"${a}\"") areas)}],\"backends\":[${join "," (map (\b => "\"${b}\"") (Matrix.targetsOf c.caseMatrix))}]}"
 
 -- | 内部：列表第 `n` 项；越界给空串。
 segmentAt : Int -> List String -> String

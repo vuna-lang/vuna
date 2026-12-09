@@ -434,7 +434,7 @@ file-contains = ["<path> <fragment>"]
   [cache.md](../compiler/cache.md)；断言缓存布局的 sidecar 用 `[policy] isolation = "private"`。
 - **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化
   （`InProc.checkFile`），warning 必然重算，不需要 `-W` / 私有 store。
-- 会话必须真正命中：`nix/build/run-tests.nix` 与 `checks/vuna-tests.sh` 都为整个 suite 导出
+- 会话必须真正命中：`nix/build/run-tests.nix` 与 verify 的 `[suite]` 切片都为整个 suite 导出
   `VUNA_PKG_STATE`，`check-session` 用例把「命中会话」本身也作为断言。
 
 ## corpus 的包上下文与 `VUNA_BASE`

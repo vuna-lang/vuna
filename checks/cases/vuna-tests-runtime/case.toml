@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-runtime"
+cost = "standard"
+tags = ["kind:test", "area:runtime", "only:pr", "only:merge"]
+weight = 60
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "runtime area 切片"
+
+[suite]
+areas = ["runtime"]
+costs = ["fast", "standard"]
+min-cases = 128
+shards = 1

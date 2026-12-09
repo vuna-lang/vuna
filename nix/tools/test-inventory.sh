@@ -101,6 +101,21 @@ sync_slice_line() {
   printf '%s\n' "$line" | sed -E "s/VUNA_TEST_MIN_CASES = \"[0-9]*\"/VUNA_TEST_MIN_CASES = \"$count\"/"
 }
 
+# case `[suite]` 的期望下限：只处理单 area、fast/standard、无 backend 的切片。
+case_suite_min() {
+  file=$1
+  grep -q '^\[suite\]$' "$file" || return 0
+  grep -q '^backends = ' "$file" && return 0
+  costs=$(sed -n 's/^costs = \[\(.*\)\]$/\1/p' "$file" | head -1)
+  case "$costs" in
+    *'"fast"'*'"standard"'* | *'"standard"'*'"fast"'*) ;;
+    *) return 0 ;;
+  esac
+  area=$(sed -n 's/^areas = \["\([^"]*\)"\]$/\1/p' "$file" | head -1)
+  [ -n "$area" ] || return 0
+  jq -r --arg a "$area" '.[$a] // empty' "$tmp/areas.json"
+}
+
 # ---- min_cases / areas JSON 校验 ----------------------------------
 case "$mode" in
   --write)
@@ -126,6 +141,14 @@ case "$mode" in
       esac
     done <"$registry" >"$tmp_reg"
     mv "$tmp_reg" "$registry"
+    # case 切片：单 area + fast/standard + 无 backend 时，下限 = 该 area 计数。
+    for file in checks/cases/*/case.toml; do
+      [ -f "$file" ] || continue
+      want=$(case_suite_min "$file")
+      [ -n "$want" ] || continue
+      sed -i.bak -E "s/^min-cases = [0-9]+$/min-cases = $want/" "$file"
+      rm -f "$file.bak"
+    done
     echo "test-inventory: wrote test/ledger.toml, checks/data/area-counts.json"
     check_smoke
     ;;
@@ -157,6 +180,16 @@ case "$mode" in
         rc=1
       fi
     done <checks/registry.toml
+    for file in checks/cases/*/case.toml; do
+      [ -f "$file" ] || continue
+      want=$(case_suite_min "$file")
+      [ -n "$want" ] || continue
+      got=$(sed -n 's/^min-cases = \([0-9][0-9]*\)$/\1/p' "$file" | head -1)
+      if [ "$got" != "$want" ]; then
+        echo "test-inventory: $file min-cases 过期（运行 --write）：现状 '${got:-missing}'，期望 '$want'" >&2
+        rc=1
+      fi
+    done
     check_smoke || rc=1
     [ "$rc" -eq 0 ] && echo "test-inventory: ok ($total case(s), $total_fi fast+standard)"
     exit "$rc"

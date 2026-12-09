@@ -362,118 +362,6 @@ triggers = { seed = true }
 
 
 
-[checks.vuna-tests-frontend-syntax]
-kind = "test"
-cost = "standard"
-estimate = 120
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["compiler-frontend-syntax"] }
-env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "374" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-frontend-load]
-kind = "test"
-cost = "standard"
-estimate = 40
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["compiler-frontend-load"] }
-env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "87" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-core]
-kind = "test"
-cost = "standard"
-estimate = 500
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-shard = true
-triggers = { areas = ["compiler-core"] }
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "1015" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-ir]
-kind = "test"
-cost = "standard"
-estimate = 150
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["ir"] }
-env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "453" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-ocaml]
-kind = "test"
-cost = "standard"
-estimate = 220
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["codegen-ocaml"] }
-env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "690" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-runtime]
-kind = "test"
-cost = "standard"
-estimate = 60
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["runtime"] }
-env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "128" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-base]
-kind = "test"
-cost = "standard"
-estimate = 60
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["base"] }
-env = { VUNA_TEST_AREAS = "base", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "127" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-toolchain]
-kind = "test"
-cost = "standard"
-estimate = 50
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["toolchain"] }
-env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "98" }
-only = ["pr", "merge"]
-
-[checks.vuna-tests-wasm]
-kind = "backend"
-cost = "standard"
-estimate = 600
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["codegen-wasm"] }
-env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_BACKENDS = "wasm", VUNA_TEST_ALLOW_FAIL = "test/suite/wasm-allow-fail.txt" }
-only = ["merge", "nightly"]
-
-[checks.vuna-tests-native]
-kind = "backend"
-cost = "standard"
-estimate = 600
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["codegen-native"] }
-env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_BACKENDS = "native" }
-only = ["merge", "nightly"]
-
-[checks.vuna-tests-gate]
-kind = "test"
-cost = "standard"
-estimate = 600
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-shard = true
-only = ["main", "nightly"]
-triggers = { always = true }
-env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "600" }
-
 [checks.vuna-tests-pkg]
 kind = "test"
 cost = "standard"
@@ -495,16 +383,6 @@ shard = true
 only = ["nightly"]
 triggers = { always = true }
 env = { VUNA_TEST_COSTS = "slow", VUNA_TEST_MIN_CASES = "120" }
-
-[checks.vuna-tests-verify]
-kind = "test"
-cost = "slow"
-estimate = 1200
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-only = ["nightly"]
-triggers = { always = true }
-env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_VERIFY_COMPILE = "1" }
 
 [checks.vuna-jitter]
 kind = "perf"

@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-verify"
+cost = "slow"
+tags = ["kind:test", "always", "only:nightly"]
+weight = 1200
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发布前）"
+
+[suite]
+costs = ["fast", "standard"]
+min-cases = 1
+shards = 1
+verify-compile = true

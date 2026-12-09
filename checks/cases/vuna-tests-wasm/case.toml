@@ -1,0 +1,14 @@
+[case]
+id = "vuna-tests-wasm"
+cost = "standard"
+tags = ["kind:backend", "area:codegen-wasm", "only:merge", "only:nightly"]
+weight = 600
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+env = { VUNA_TEST_ALLOW_FAIL = "test/suite/wasm-allow-fail.txt" }
+description = "wasm 后端矩阵"
+
+[suite]
+costs = ["fast", "standard"]
+backends = ["wasm"]
+min-cases = 1
+shards = 1
