@@ -93,8 +93,24 @@ renderCases results = join "\n" (map renderDetail results)
 renderDetail : CaseResult -> String
 renderDetail r =
   case failuresOf (resultBundleOf r).bundleExpectations of
-    [] => renderLine r
+    [] =>
+      case errorEvents (resultBundleOf r).bundleEvents of
+        [] => renderLine r
+        errs => "${renderLine r}${join "" (map renderErrorEvent errs)}"
     fails => "${renderLine r}${join "" (map (\e => "\n    ${expectationDetailOf e}") fails)}"
+
+-- | 内部：一条行级错误事件。
+renderErrorEvent : Event -> String
+renderErrorEvent e = "\n    ${e.eventKind}: ${e.eventData}"
+
+-- | 内部：行级错误事件（case 体没跑起来时唯一的诊断来源）。
+errorEvents : List Event -> List Event
+errorEvents [] = []
+errorEvents (e :: rest) =
+  if e.eventKind == "row-error" || e.eventKind == "error" then
+    e :: errorEvents rest
+  else
+    errorEvents rest
 
 -- | JSONL：一行一个结果对象。
 export renderJsonl : List CaseResult -> String
