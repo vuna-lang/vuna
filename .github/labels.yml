@@ -33,6 +33,9 @@
   description: "方向或多任务集合"
 
 
+- name: "pkg:core"
+  color: "006b75"
+  description: "包：packages/core"
 - name: "pkg:compiler"
   color: "006b75"
   description: "包：packages/vunac"
