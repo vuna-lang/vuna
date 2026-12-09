@@ -120,6 +120,7 @@ jobs:
           set --
           # shellcheck disable=SC2086
           for ref in $REFS; do set -- "$@" --check "$ref"; done
+          mkdir -p .ci
           nix develop .#check -c vuna-dev verify run "$@" --jobs "$JOBS" | tee .ci/run.log
 
   gate:
