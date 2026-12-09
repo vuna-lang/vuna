@@ -15,15 +15,18 @@ import Support.CompilerKit as CompilerKit
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases =
-  [
-    caseOf "mut/scope/escape" escapeRejected,
-    caseOf "mut/scope/closure" closureRejected,
-    caseOf "mut/scope/ok" normalUse
-  ]
+-- | @name mut/scope/escape
+export case_mut_scope_escape : Test.Case.TestFn
+case_mut_scope_escape = escapeRejected
+
+-- | @name mut/scope/closure
+export case_mut_scope_closure : Test.Case.TestFn
+case_mut_scope_closure = closureRejected
+
+-- | @name mut/scope/ok
+export case_mut_scope_ok : Test.Case.TestFn
+case_mut_scope_ok = normalUse
 
 escapeSrc : String
 escapeSrc =
