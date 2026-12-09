@@ -333,6 +333,13 @@ sidecar 用 `[case] areas` 声明 area tag。
 - **typed**：需要宿主 API 准备文件、循环 / 条件 / 复杂断言时写普通 Vuna 代码，
   用 `Test.Host.hostRun` + `Test.Command`（见 [testing.md] 迁移指南）。
 
+包内执行器：`[case].executor = "Exec.X"` 时，``test/Exec/<Name>.vuna`` 必须导出
+`run : Test.Exec.ExecCase -> Eff [TestActionOp, TestEnv] (List Observation)`；`[[observe]]`
+用 `input-argv` / `input-file` / `input-package` / `input-text` 加 `params` 描述一步，
+执行器返回同序观测，框架按步骤对齐 `Test.Expect`。执行器模块只放在包内 `test/Exec/`，
+不会被 typed 发现器当作 `case_*`。多个步骤需要 setup / 顺序 / 循环时仍写 custom
+`case_*`（`Test.Command` + `Test.Host`），不要用声明式行表表达控制流。
+
 侧车字段：
 
 ```toml
@@ -440,7 +447,7 @@ file-contains = ["<path> <fragment>"]
   `List` helper 时必须显式 `import Base`（`==` / 比较 / 字面量由 `Core` 提供）；
 - 夹具 manifest 只有 `[package]` / `[export]` / `[dependencies]`（没有能力 / 信任 / 特权
   section）：效果只经标签 + handler，纯原语 `prim_*` 可直接调用（正例
-  `corpus/packages/07_prim_direct`）；`corpus/fmt/check.sh` 与主 runner 用同一套约定
+  `corpus/packages/07_prim_direct`）；`packages/fmt/test/Typed/Corpus.vuna` 与主 runner 用同一套约定
   （`VUNA_BASE` + 目录化 compile），不接受模块根参数。
 
 ## corpus 的组织

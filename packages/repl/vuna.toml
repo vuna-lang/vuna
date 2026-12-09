@@ -25,3 +25,6 @@ modules = [
   "Vuna.Repl.Spec",
   "Vuna.Repl.Term",
 ]
+
+[test-dependencies]
+vuna-test = "../test"

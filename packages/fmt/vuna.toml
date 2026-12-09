@@ -23,3 +23,6 @@ modules = [
   "Vuna.Fmt.Util",
 ]
 
+
+[test-dependencies]
+vuna-test = "../test"

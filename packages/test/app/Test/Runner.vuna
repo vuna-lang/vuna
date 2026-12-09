@@ -135,6 +135,8 @@ record PkgTestCache where
   pcTestRoot : String
   -- | 项目（workspace）根：typed 用例的 `$VUNA_SUITE_ROOT` 与默认 cwd。
   pcRepo : String
+  -- | `VUNA_DEV`（空 = 未提供）。
+  pcDev : String
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -301,7 +303,7 @@ printSideObserve spec =
 
 -- | 内部：执行器与参数的展示文本。
 executorText : CaseToml.SidecarObserve -> String
-executorText spec = "${spec.soExec.eoExecutor} ${join " " spec.soExec.eoArgv}"
+executorText spec = "${spec.soExec.eoExecutor} ${TExec.inputText spec.soExec.eoInput}"
 
 -- | 内部：发现后运行 / 列表。
 runPackagesGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
@@ -613,16 +615,19 @@ materializePackage opts pkg specs sidecars =
     seed <- EffEnv.envGetEnv "VUNA_SEED"
     ocamlopt <- EffEnv.envGetEnv "OCAMLOPT"
     buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
+    dev <- EffEnv.envGetEnv "VUNA_DEV"
     let
-      sctx = SideCtx vuna repo "${packageDir pkg}/test" seed ocamlopt buildJobs
-      sideCases = sideCasesOf sctx opts.pkgTimeout sidecars
-    if isEmptyList specs then
-      pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) sideCases))
+      sctx = SideCtx vuna repo "${packageDir pkg}/test" seed ocamlopt buildJobs dev
+      builtinSides = filter isBuiltinSidecar sidecars
+      execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
+      builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
+    if isEmptyList specs && isEmptyList execSides then
+      pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) builtinCases))
     else
       do
         ctxR <- packageTestContext pkg
         case ctxR of
-          ErrC e => pure (ErrC e)
+          ErrC e => if isEmptyList specs then pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) (append builtinCases (map (brokenExecCase (diagText e)) execSides)))) else pure (ErrC e)
           OkC ctx =>
             do
               inputs <- splitInputsOf ctx
@@ -632,9 +637,15 @@ materializePackage opts pkg specs sidecars =
               manifestKey <- manifestKey ctx
               let
                 ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/test" repo
-                cases = append (typedCasesOf cache ctx inputs clean specs) sideCases
+                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna seed ocamlopt buildJobs "${packageDir pkg}/test" repo dev
+                typedCases = if isEmptyList specs then [] else typedCasesOf cache ctx inputs clean specs
+                execCases = execCasesOf sctx pkg cache ctx inputs clean execSides
+                cases = append typedCases (append builtinCases execCases)
               in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
+
+-- | 内部：走内建 `exec` / `run` 的侧车（没有 `[case].executor`）。
+isBuiltinSidecar : CaseToml.Sidecar -> Bool
+isBuiltinSidecar sidecar = sidecar.scExecutor == ""
 
 -- | 内部：列表是否为空。
 isEmptyList : List a -> Bool
@@ -714,6 +725,8 @@ record SideCtx where
   sctxOcamlopt : String
   -- | `VUNA_BUILD_JOBS`（空 = 未提供）。
   sctxBuildJobs : String
+  -- | `VUNA_DEV`（空 = 未提供）。
+  sctxDev : String
 
 -- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
 --
@@ -841,6 +854,199 @@ sideCasesOf : SideCtx -> Int -> List CaseToml.Sidecar -> List TCase.Case
 sideCasesOf _ _ [] = []
 sideCasesOf sctx cap (sidecar :: rest) = sidecarCase sctx cap sidecar :: sideCasesOf sctx cap rest
 
+-- ---------------------------------------------------------------
+-- 包内执行器 case（`test/cases/<name>/case.toml` + `test/Exec/<Name>.vuna`）
+-- ---------------------------------------------------------------
+-- | 内部：执行器侧车的元数据。
+execMeta : CaseToml.Sidecar -> TCase.Meta
+execMeta sidecar =
+  let
+    tags = append ["executor", "area:tests"] (map (\a => "area:${a}") sidecar.scAreas)
+  in TCase.Meta
+    tags
+    sidecar.scTier
+    (Matrix.labelsOf sidecar.scMatrix)
+    TCase.Process
+    (if sidecar.scIsolated then TCase.Private else TCase.Shared)
+    sidecar.scTimeoutSecs
+    0
+
+-- | 内部：执行器侧车 → case（解析失败 / 跳过照旧）。
+execCasesOf : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> List CaseToml.Sidecar -> List TCase.Case
+execCasesOf _ _ _ _ _ _ [] = []
+execCasesOf sctx pkg cache ctx inputs clean (sidecar :: rest) =
+  execCase sctx pkg cache ctx inputs clean sidecar
+    :: execCasesOf sctx pkg cache ctx inputs clean rest
+
+-- | 内部：一条执行器侧车 → case。
+execCase : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> CaseToml.Sidecar -> TCase.Case
+execCase sctx pkg cache ctx inputs clean sidecar =
+  let
+    meta = execMeta sidecar
+    state =
+      case sidecar.scError of
+        Just msg => TCase.Broken msg
+        Nothing =>
+          case sidecar.scSkip of
+            Just why => TCase.Skipped why
+            Nothing => TCase.Ready
+  in TCase.Case sidecar.scId meta state (execCaseBody sctx pkg cache ctx inputs clean sidecar)
+
+-- | 内部：执行器上下文拿不到时的 `Broken` case。
+brokenExecCase : String -> CaseToml.Sidecar -> TCase.Case
+brokenExecCase msg sidecar =
+  TCase.Case sidecar.scId (execMeta sidecar) (TCase.Broken msg) (pure MkUnit)
+
+-- | 内部：执行器侧车的 case body。
+execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+execCaseBody sctx pkg cache ctx inputs clean sidecar =
+  case sidecar.scError of
+    Just msg => TEnv.hardFail (TExpect.failureAt msg)
+    Nothing =>
+      case sidecar.scSkip of
+        Just why => TEnv.skipCase why
+        Nothing =>
+          do
+            env <- TEnv.askEnv
+            runExecCase env sctx pkg cache ctx inputs clean sidecar
+
+-- | 内部：执行器侧车用 `PkgTestSpec` 只是复用编译 / 运行路径（只有 id / 超时 / 包被读）。
+execSpecOf : Package -> CaseToml.Sidecar -> PkgTestSpec
+execSpecOf pkg sidecar = PkgTestSpec pkg "Exec" sidecar.scId sidecar.scTimeoutSecs [] Nothing
+
+-- | 内部：执行器 case：先查缓存，未命中才写 wrapper 并编译。
+runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runExecCase env sctx pkg cache ctx inputs clean sidecar =
+  do
+    let
+      wrapperText = execWrapperSource sctx sidecar
+      spec = execSpecOf pkg sidecar
+    key <- execCacheKey cache inputs sidecar wrapperText
+    let cacheDir = cacheDirOf cache key
+    hit <- cacheHit cacheDir
+    if hit then
+      runCachedCase env cache spec cacheDir (execRunArgv env cache)
+    else
+      do
+        let
+          wrapperDir = caseDirOf env sidecar.scId
+          wrapper = "${wrapperDir}/Main.vuna"
+        _ <- TEnv.hostEnsureDir wrapperDir
+        _ <- TEnv.hostWriteFile wrapper wrapperText
+        evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean wrapper))
+        case evalR of
+          ErrC e =>
+            do
+              _ <- TEnv.hostRemoveTree wrapperDir
+              TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+          OkC pte =>
+            if pte.pteKind == "Eff" then
+              runPreparedCase env cache ctx inputs spec wrapper pte cacheDir key (execRunArgv env cache)
+            else
+              do
+                _ <- TEnv.hostRemoveTree wrapperDir
+                TEnv.check (TExpect.expectTrue "executor" False "executor wrapper main must be Eff, got ${pte.pteKind}")
+
+-- | 内部：执行器 wrapper 的运行环境（外层过滤不转发，wrapper 里只有这一个 case）。
+execRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
+execRunArgv env cache bin =
+  typedRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } bin
+
+-- | 内部：执行器 wrapper 的缓存键（闭包含执行器模块与 wrapper 固定 import）。
+execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+execCacheKey cache inputs sidecar wrapper =
+  let
+    starts = sidecar.scExecutor :: "Test.Exec" :: "Test.Harness" :: typedWrapperImports
+    modules =
+      sortBy
+        (\a, b => closureModOrder a <= closureModOrder b)
+        (closureReachableFrom starts inputs.siClosure)
+    closureText = join "\n" (map closureModKey modules)
+    wrapperKey = strFromInt (hashTextStrong wrapper)
+    keyText =
+      join
+        "|"
+        [buildCacheSchema, "exec", cache.pcContext, cache.pcManifest, sidecar.scId, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
+  in pure (strFromInt (hashTextStrong keyText))
+
+-- | 内部：执行器 wrapper 源码：一个 case，一个执行器调用。
+execWrapperSource : SideCtx -> CaseToml.Sidecar -> String
+execWrapperSource sctx sidecar =
+  let
+    moduleName = sidecar.scExecutor
+    caseName = safeName sidecar.scId
+    imports =
+      "import ${moduleName} as M\nimport Test.Case\nimport Test.Exec as TExec\nimport Test.Expect as TExpect\n"
+        ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
+  in join
+    ""
+    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runTypedModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scId}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
+
+-- | 内部：`ExecCase` 字面量。
+execCaseLiteral : SideCtx -> CaseToml.Sidecar -> String
+execCaseLiteral sctx sidecar =
+  "TExec.ExecCase \"${escapeStr sidecar.scId}\" \"${escapeStr sidecar.scDir}\" \"${escapeStr sidecar.scPkgDir}\" \"${escapeStr (execCwdOf sctx sidecar)}\" [${join ", " (map execObserveLiteral sidecar.scObserves)}]"
+
+-- | 内部：执行器 case 的 cwd（与内建侧车同口径）。
+execCwdOf : SideCtx -> CaseToml.Sidecar -> String
+execCwdOf sctx sidecar =
+  case sidecar.scCwdMode of
+    "repo" => sctx.sctxRepo
+    "test" => sctx.sctxTestRoot
+    _ => sidecar.scCwd
+
+-- | 内部：`ExecObserve` 字面量。
+execObserveLiteral : CaseToml.SidecarObserve -> String
+execObserveLiteral spec =
+  let
+    eo = spec.soExec
+  in "TExec.ExecObserve \"${escapeStr eo.eoExecutor}\" ${inputLiteral eo.eoInput} [${join ", " (map paramLiteral eo.eoParams)}] ${strFromInt eo.eoTimeoutSecs} ${boolText eo.eoMerge} [${join ", " (map quote eo.eoStdin)}]"
+
+-- | 内部：`Input` 字面量。
+inputLiteral : TExec.Input -> String
+inputLiteral (TExec.IArgv argv) = "(TExec.IArgv [${join ", " (map quote argv)}])"
+inputLiteral (TExec.IFile path) = "(TExec.IFile \"${escapeStr path}\")"
+inputLiteral (TExec.IPackage dir) = "(TExec.IPackage \"${escapeStr dir}\")"
+inputLiteral (TExec.IText text) = "(TExec.IText \"${escapeStr text}\")"
+
+-- | 内部：`params` 的键值对字面量。
+paramLiteral : (String, String) -> String
+paramLiteral (key, value) = "(\"${escapeStr key}\", \"${escapeStr value}\")"
+
+-- | 内部：一个 case 的逐步骤期望。
+expectsListsLiteral : CaseToml.Sidecar -> String
+expectsListsLiteral sidecar =
+  join ", " (map (\spec => expectsLiteral (observeExpects spec)) sidecar.scObserves)
+
+-- | 内部：一组期望的字面量。
+expectsLiteral : List TExpect.Expect -> String
+expectsLiteral expects = "[${join ", " (map expectLiteral expects)}]"
+
+-- | 内部：单条期望的字面量。
+expectLiteral : TExpect.Expect -> String
+expectLiteral (TExpect.EText s) = "TExpect.EText \"${escapeStr s}\""
+expectLiteral (TExpect.EBytes s) = "TExpect.EBytes \"${escapeStr s}\""
+expectLiteral (TExpect.EExit n) = "TExpect.EExit ${strFromInt n}"
+expectLiteral (TExpect.EFile path txt) = "TExpect.EFile \"${escapeStr path}\" \"${escapeStr txt}\""
+expectLiteral (TExpect.EMultisetText xs) = "TExpect.EMultisetText [${join ", " (map quote xs)}]"
+expectLiteral (TExpect.EValue s) = "TExpect.EValue \"${escapeStr s}\""
+expectLiteral (TExpect.ECross is) = "TExpect.ECross [${join ", " (map strFromInt is)}]"
+expectLiteral (TExpect.ETurn i s) = "TExpect.ETurn ${strFromInt i} \"${escapeStr s}\""
+expectLiteral (TExpect.EContains s) = "TExpect.EContains \"${escapeStr s}\""
+expectLiteral (TExpect.ENotContains s) = "TExpect.ENotContains \"${escapeStr s}\""
+expectLiteral (TExpect.EFileExists s) = "TExpect.EFileExists \"${escapeStr s}\""
+expectLiteral (TExpect.EFileAbsent s) = "TExpect.EFileAbsent \"${escapeStr s}\""
+expectLiteral (TExpect.EFileContains path frag) =
+  "TExpect.EFileContains \"${escapeStr path}\" \"${escapeStr frag}\""
+expectLiteral TExpect.EExitNonZero = "TExpect.EExitNonZero"
+expectLiteral TExpect.ENotTimedOut = "TExpect.ENotTimedOut"
+expectLiteral (TExpect.EFileText s) = "TExpect.EFileText \"${escapeStr s}\""
+
+-- | 内部：布尔字面量。
+boolText : Bool -> String
+boolText True = "True"
+boolText False = "False"
+
 -- | 内部：typed spec → case 列表。
 typedCasesOf : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> List PkgTestSpec -> List TCase.Case
 typedCasesOf cache ctx inputs clean [] = []
@@ -871,9 +1077,11 @@ runSideObserve sctx cap env sidecar caseTmp observe =
       timeout = effectiveTimeout cap exec.eoTimeoutSecs
       argv =
         if isRun then
-          append envPrefix (append [sctx.sctxVuna, "run", sidecar.scPkgDir, "--"] exec.eoArgv)
+          append
+            envPrefix
+            (append [sctx.sctxVuna, "run", sidecar.scPkgDir, "--"] (TExec.inputArgv exec.eoInput))
         else
-          append envPrefix (map subst exec.eoArgv)
+          append envPrefix (map subst (TExec.inputArgv exec.eoInput))
       outDir =
         if isRun then
           "${env.envTmp}/sidecar-run-${strFromInt now}"
@@ -917,7 +1125,7 @@ sideEnvPrefix sctx env sidecar caseTmp =
     optional =
       filter
         (\x => x /= "")
-        [optEnv "VUNA_SEED" sctx.sctxSeed, optEnv "OCAMLOPT" sctx.sctxOcamlopt, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs]
+        [optEnv "VUNA_SEED" sctx.sctxSeed, optEnv "OCAMLOPT" sctx.sctxOcamlopt, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs, optEnv "VUNA_DEV" sctx.sctxDev]
   in append ["env"] (append fixed optional)
 
 -- | 内部：可选环境变量（空值丢弃）。
@@ -1054,25 +1262,27 @@ typedRunArgv env cache bin =
     failFast = if cache.pcFailFast then "1" else ""
     strict = if cache.pcStrictSkips then "1" else ""
     explain = if cache.pcExplain then "1" else ""
-  in [
-    "env",
-    "TMPDIR=${env.envTmp}",
-    "VUNA_PKG_STATE=${env.envStore}",
-    "VUNA_BASE=${env.envBase}",
-    "VUNA_TYPED_REPO=${env.envRepo}",
-    "VUNA_TYPED_FILTERS=${filters}",
-    "VUNA_TYPED_CASES=${cases}",
-    "VUNA_TYPED_FAIL_FAST=${failFast}",
-    "VUNA_TYPED_STRICT_SKIPS=${strict}",
-    "VUNA_TYPED_EXPLAIN=${explain}",
-    "VUNA=${cache.pcVuna}",
-    "VUNA_SEED=${cache.pcSeed}",
-    "OCAMLOPT=${cache.pcOcamlopt}",
-    "VUNA_BUILD_JOBS=${cache.pcBuildJobs}",
-    "VUNA_SUITE_ROOT=${cache.pcRepo}",
-    "VUNA_TEST_ROOT=${cache.pcTestRoot}",
-    bin
-  ]
+    devEnv = if cache.pcDev == "" then [] else ["VUNA_DEV=${cache.pcDev}"]
+    fixed =
+      [
+        "env",
+        "TMPDIR=${env.envTmp}",
+        "VUNA_PKG_STATE=${env.envStore}",
+        "VUNA_BASE=${env.envBase}",
+        "VUNA_TYPED_REPO=${env.envRepo}",
+        "VUNA_TYPED_FILTERS=${filters}",
+        "VUNA_TYPED_CASES=${cases}",
+        "VUNA_TYPED_FAIL_FAST=${failFast}",
+        "VUNA_TYPED_STRICT_SKIPS=${strict}",
+        "VUNA_TYPED_EXPLAIN=${explain}",
+        "VUNA=${cache.pcVuna}",
+        "VUNA_SEED=${cache.pcSeed}",
+        "OCAMLOPT=${cache.pcOcamlopt}",
+        "VUNA_BUILD_JOBS=${cache.pcBuildJobs}",
+        "VUNA_SUITE_ROOT=${cache.pcRepo}",
+        "VUNA_TEST_ROOT=${cache.pcTestRoot}"
+      ]
+  in append fixed (append devEnv [bin])
 
 -- | 内部：一组入口（传递）import 闭包里的模块；一个起点都不在闭包里时退回整份闭包（保守）。
 closureReachableFrom : List String -> List ClosureMod -> List ClosureMod

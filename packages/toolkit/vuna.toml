@@ -24,3 +24,5 @@ modules = [
   "Vuna.Toolkit.Interp",
   "Vuna.Toolkit.TypeRender",
 ]
+[test-dependencies]
+vuna-test = "../test"

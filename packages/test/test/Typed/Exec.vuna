@@ -14,7 +14,8 @@ import Test.Expect
 
 -- | 内部：一条观测输入。
 sample : Exec.ExecObserve
-sample = Exec.ExecObserve Exec.executorExec ["sh", "-c", "true"] 30 True ["x"]
+sample =
+  Exec.ExecObserve Exec.executorExec (Exec.IArgv ["sh", "-c", "true"]) [("k", "v")] 30 True ["x"]
 
 -- | @name exec/builtin-exec
 export case_exec_builtin_exec : Test.Case.TestFn
@@ -34,7 +35,7 @@ case_exec_unknown = check (expectTrue "unknown" (not (isJust (Exec.builtinOf "Ex
 export case_exec_observe_fields : Test.Case.TestFn
 case_exec_observe_fields =
   check
-    (expectTrue "observe-fields" (sample.eoExecutor == "exec" && sample.eoArgv == ["sh", "-c", "true"] && sample.eoTimeoutSecs == 30 && sample.eoMerge && sample.eoStdin == ["x"]) "")
+    (expectTrue "observe-fields" (sample.eoExecutor == "exec" && sample.eoInput == Exec.IArgv ["sh", "-c", "true"] && sample.eoParams == [("k", "v")] && sample.eoTimeoutSecs == 30 && sample.eoMerge && sample.eoStdin == ["x"]) "")
 
 -- | @name exec/step-fields
 export case_exec_step_fields : Test.Case.TestFn
