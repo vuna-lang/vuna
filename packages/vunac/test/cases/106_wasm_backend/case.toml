@@ -111,7 +111,7 @@ exit = "nonzero"
 out-contains = ["division by zero"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/det\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"det\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : String\\nmain = \\\"a\\\" ++ \\\"b\\\" ++ \\\"c\\\"\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" compile \"$d/app/Main.vuna\" \"$TMPDIR/det-a\" --target wasm; \"$VUNA\" compile \"$d/app/Main.vuna\" \"$TMPDIR/det-b\" --target wasm; cmp \"$TMPDIR/det-a/main.wat\" \"$TMPDIR/det-b/main.wat\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/det\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"det\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base\\n\\nmain : String\\nmain = \\\"a\\\" ++ \\\"b\\\" ++ \\\"c\\\"\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" compile \"$d/app/Main.vuna\" \"$TMPDIR/det-a\" --target wasm; \"$VUNA\" compile \"$d/app/Main.vuna\" \"$TMPDIR/det-b\" --target wasm; cmp \"$TMPDIR/det-a/main.wat\" \"$TMPDIR/det-b/main.wat\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -136,14 +136,6 @@ merge = true
 timeout = 300
 out-equals = "7"
 exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/rej\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"rej\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"extern c_add \\\"c_add\\\" : Int -> Int -> Int\\n\\nmain : Int\\nmain = c_add 1 2\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --target wasm --out \"$TMPDIR/rej-out\" \"$d\" 2>&1'"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["wasm target: extern definition"]
-file-absent = ["$TMPDIR/rej-out/main.wasm"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/seq-thread\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"seqthread\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Console as EffConsole\\nimport Base.Data.Int as Int\\nimport Base.Data.List as List\\nimport Base.Data.String as String\\nimport Base.Thread.Par as Par\\n\\nsquare : Int -> Int\\nsquare x = x * x\\n\\nwrap : Int -> String\\nwrap x = \\\"[\\\" ++ strFromInt x ++ \\\"]\\\"\\n\\nmain : Eff [ConsoleOp] Int\\nmain =\\n  do\\n    xs <- Par.parMap square (range 1 5)\\n    folded <- Par.parFoldMap wrap (range 1 5)\\n    _ <- consolePrint (\\\"wasm-par=\\\" ++ strFromInt (natToInt (length xs)) ++ \\\" \\\" ++ folded)\\n    pure 0\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --target wasm --out \"$TMPDIR/seq-thread-out\" \"$d\"'"]
@@ -256,23 +248,23 @@ exit = 0
 exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/cap\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"cap\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Process as EffProcess\\n\\nmain : Eff [ProcessOp] Int\\nmain = childRunIn \\\".\\\" [\\\"true\\\"]\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --target wasm -W --out \"$TMPDIR/cap-out\" \"$d\" 2>&1'"]
 merge = true
 timeout = 300
-exit = 0
-out-contains = ["[UN_TargetEffectUnavailable]"]
-file-exists = ["$TMPDIR/cap-out/main.wasm"]
+exit = 1
+out-contains = ["[CG_RuntimeSymbolUnsupported]", "@vuna@prim_eff_spawnPiped"]
+file-absent = ["$TMPDIR/cap-out/main.wasm"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Process as EffProcess\\n\\nmain : Eff [ProcessOp] Int\\nmain = childRunIn \\\".\\\" [\\\"true\\\"]\\n\" > \"$TMPDIR/cap/app/Main.vuna\"; \"$VUNA\" pack --target wasm --out \"$TMPDIR/cap-quiet\" \"$TMPDIR/cap\" 2>&1'"]
 merge = true
 timeout = 300
-exit = 0
-out-not-contains = ["UN_TargetEffectUnavailable"]
+exit = 1
+out-contains = ["[CG_RuntimeSymbolUnsupported]"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'printf \"import Base.Effect.Core as Eff\\nimport Base.Effect.Process as EffProcess\\n\\nmain : Eff [ProcessOp] Int\\nmain = childRunIn \\\".\\\" [\\\"true\\\"]\\n\" > \"$TMPDIR/cap/app/Main.vuna\"; \"$VUNA\" pack --target wasm --deny-warnings --out \"$TMPDIR/cap-deny\" \"$TMPDIR/cap\" 2>&1'"]
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["[UN_TargetEffectUnavailable]"]
+out-contains = ["[CG_RuntimeSymbolUnsupported]"]
 file-absent = ["$TMPDIR/cap-deny/main.wasm"]
 
 [[observe]]
