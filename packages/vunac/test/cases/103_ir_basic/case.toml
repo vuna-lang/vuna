@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/103_ir_basic"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_deep"]
+merge = true
+exit = 0
+out-not-contains = ["IC_FuelExhausted"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_deep", "$TMPDIR/out"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/out/Main.ml"]
+file-contains = ["$TMPDIR/out/Main.ml let v_deep ="]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/out\" && sh build.sh prog 2>&1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/prog"]
+merge = true
+exit = 0
+out-equals = "45299"
