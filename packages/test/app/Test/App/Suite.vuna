@@ -35,8 +35,6 @@ import Test.App.Pipeline.Seed as TSeed
 -- | `vuna test` 的 suite 选项；jobs = 0 表示未给出（用 `[test].jobs`，再回落自动探测），
 -- -1 表示显式 `auto`（强制探测全部可用核）。
 export record SuiteOpts(..) where
-  -- | suite 文件路径（`--suite`）。
-  suitePath : String
   -- | 并行 job 数（`--jobs`；0 = 未给出，用 `[test].jobs` 再回落自动探测；-1 = 显式 `auto`）。
   suiteJobs : Int
   -- | `--list`：只列 case，不执行。
@@ -100,7 +98,6 @@ export record SuiteOpts(..) where
 export defaultSuiteOpts : SuiteOpts
 defaultSuiteOpts =
   SuiteOpts
-    ""
     0
     False
     False
@@ -186,9 +183,6 @@ export record Suite(..) where
   suiteDefaultTimeout : Int
   -- | 解析出的 family（按首次出现顺序）。
   suiteFamilies : List Family
-  -- | case 数下限：family 整族从配置里消失时，孤儿审计（只看已声明目录）也看不到它，
-  -- 用总数下限兜底。0 = 不检查。
-  suiteMinCases : Int
 
 -- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
 export record Case(..) where
@@ -548,27 +542,23 @@ buildSuiteWithEntries path repoRoot entries =
               case getInt section "timeout" entries of
                 ErrC e => ErrC e
                 OkC timeoutOpt =>
-                  case getInt section "min_cases" entries of
-                    ErrC e => ErrC e
-                    OkC minOpt =>
-                      let
-                        draft =
-                          Suite
-                            (strOr "vuna" nameOpt)
-                            (strOr "vuna" ownerOpt)
-                            root
-                            "${root}/test"
-                            repoRoot
-                            (intOr 0 jobsOpt)
-                            (intOr 300 timeoutOpt)
-                            []
-                            (intOr 0 minOpt)
-                      in buildFamiliesWith draft entries (familyNames entries)
-                        >>= (
-                          \families =>
-                            OkC
-                              (Suite draft.suiteName draft.suiteOwner draft.suiteRoot draft.suiteTestRoot draft.suiteRepoRoot draft.suiteDefaultJobs draft.suiteDefaultTimeout families draft.suiteMinCases)
-                        )
+                  let
+                    draft =
+                      Suite
+                        (strOr "vuna" nameOpt)
+                        (strOr "vuna" ownerOpt)
+                        root
+                        "${root}/test"
+                        repoRoot
+                        (intOr 0 jobsOpt)
+                        (intOr 300 timeoutOpt)
+                        []
+                  in buildFamiliesWith draft entries (familyNames entries)
+                    >>= (
+                      \families =>
+                        OkC
+                          (Suite draft.suiteName draft.suiteOwner draft.suiteRoot draft.suiteTestRoot draft.suiteRepoRoot draft.suiteDefaultJobs draft.suiteDefaultTimeout families)
+                    )
 
 -- | 内部：按名列表逐个构造 family。
 buildFamiliesWith : Suite -> List TomlEntry -> List String -> Check (List Family)
