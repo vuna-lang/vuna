@@ -17,6 +17,7 @@
 | [lsp.md](lsp.md) | `vuna lsp` 的帧格式、方法表、洞 hover、符号解析与可见性、诊断通道、缓存与边界 |
 | [testing.md](testing.md) | 测试形态怎么选、family 配置、期望文件后缀、后端矩阵、area、执行模型、构建缓存、断言口径 |
 | [testing-gates.md](testing-gates.md) | `checks/registry.toml` 与 runner、分组与 tier、CI 分片、area 切片、各 check 语义、native 自举 conformance、本地命令 |
+| [verify.md](verify.md) | 验证模型：registry / planner / executor 四层、`kind` / `cost` / `scope` 三轴、profile 与预算、plan.json 契约、本地与 CI 同计划、环境边界、不变量与词汇表 |
 | [observability.md](observability.md) | `VUNA_OBS` 分级、事件模型与词汇表、隐藏原语与 `Obs` 库、`#line`→DWARF、`vuna-dev obs`、外部生态换算 |
 | [logging.md](logging.md) | `log!` 宏、`VUNA_LOG` 阈值与 scope 过滤、text / jsonl 输出、关闭路径成本、后端差异 |
 | [debugging.md](debugging.md) | 诊断源码片段、运行期异常报告与 `#line`、`log!` / `dbgShow` / `assert` / `todo`、`vuna-dev ir dump` / `macro` |
