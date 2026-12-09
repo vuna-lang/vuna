@@ -33,7 +33,7 @@ trap 'rm -rf "$tmp"' EXIT
 jq -s 'group_by(.owner) | map({key: .[0].owner, value: length}) | from_entries' \
   "$tmp/inventory.jsonl" >"$tmp/owners.json"
 jq -s '
-  [.[] | select(.tier == "fast" or .tier == "integration") | .areas[]]
+  [.[] | select(.cost == "fast" or .cost == "standard") | .areas[]]
   | group_by(.) | map({key: .[0], value: length}) | from_entries
 ' "$tmp/inventory.jsonl" >"$tmp/areas.json"
 
@@ -43,12 +43,12 @@ areas=$(jq -r 'keys[]' "$tmp/areas.json" | sort)
 owner_count() { jq -r --arg o "$1" '.[$o] // 0' "$tmp/owners.json"; }
 owner_fi_count() {
   jq -s -r --arg o "$1" '
-    [.[] | select(.owner == $o and (.tier == "fast" or .tier == "integration"))] | length
+    [.[] | select(.owner == $o and (.cost == "fast" or .cost == "standard"))] | length
   ' "$tmp/inventory.jsonl"
 }
 
 total=$(wc -l <"$tmp/inventory.jsonl" | tr -d ' ')
-total_fi=$(jq -s '[.[] | select(.tier == "fast" or .tier == "integration")] | length' "$tmp/inventory.jsonl")
+total_fi=$(jq -s '[.[] | select(.cost == "fast" or .cost == "standard")] | length' "$tmp/inventory.jsonl")
 
 # ---- smoke 账本校验 ------------------------------------------------------
 check_smoke() {
@@ -58,12 +58,12 @@ check_smoke() {
     return 1
   }
   awk -F'\t' '!/^#/ && NF >= 2 { print $2 }' "$smoke" | sort >"$tmp/smoke-ids"
-  jq -r '[.id, .tier] | @tsv' "$tmp/inventory.jsonl" | sort >"$tmp/id-tier"
+  jq -r '[.id, .cost] | @tsv' "$tmp/inventory.jsonl" | sort >"$tmp/id-tier"
   awk -F'\t' '
-    NR == FNR { tier[$1] = $2; next }
+    NR == FNR { cost[$1] = $2; next }
     {
-      if (!($1 in tier)) { print "missing smoke case: " $1; bad = 1 }
-      else if (tier[$1] != "e2e") { print "smoke case is not e2e: " $1 " (" tier[$1] ")"; bad = 1 }
+      if (!($1 in cost)) { print "missing smoke case: " $1; bad = 1 }
+      else if (cost[$1] != "slow") { print "smoke case is not slow: " $1 " (" cost[$1] ")"; bad = 1 }
     }
     END { exit bad }
   ' "$tmp/id-tier" "$tmp/smoke-ids"
@@ -71,7 +71,7 @@ check_smoke() {
 
 # ---- 切片下限 ------------------------------------------------------------
 # 一个 `[checks.*]` 行声明的 area 与可选 `VUNA_TEST_SHARD = "i/N"`：
-#   * 无 shard → 该 area 的 fast+integration case 总数；
+#   * 无 shard → 该 area 的 fast+standard case 总数；
 #   * 有 shard → 只数该片（`--shard i/N` 是划分不是采样），下限按单片计。
 # 直接用总数会把分片下限抬到整片规模，分片反而先失败。
 slice_min_cases() {
@@ -158,7 +158,7 @@ case "$mode" in
       fi
     done <checks/registry.toml
     check_smoke || rc=1
-    [ "$rc" -eq 0 ] && echo "test-inventory: ok ($total case(s), $total_fi fast+integration)"
+    [ "$rc" -eq 0 ] && echo "test-inventory: ok ($total case(s), $total_fi fast+standard)"
     exit "$rc"
     ;;
 esac

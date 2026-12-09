@@ -71,31 +71,38 @@ devCommands =
       []
       ["输出 `ROOT/docs/.generated/errors.md` 与同源 JSON；生成物不入 git。"],
     topCmd
-      ["checks"]
+      ["verify"]
       GDev
-      "仓库门禁（checks/registry.toml）"
-      "vuna-dev checks validate|plan|run ..."
+      "验证计划（checks/registry.toml）"
+      "vuna-dev verify validate|plan|run|list ..."
       []
       [],
     subCmd
-      ["checks", "validate"]
+      ["verify", "validate"]
       GDev
-      "校验登记表、脚本、分组与能力名一致性"
-      "vuna-dev checks validate"
+      "校验登记表、脚本与能力名一致性"
+      "vuna-dev verify validate"
       []
       [],
     subCmd
-      ["checks", "plan"]
+      ["verify", "list"]
       GDev
-      "按分组展开，或按 type/area/pkg 标签计算 PR 计划"
-      "vuna-dev checks plan [--list] [--group NAME]... [--all] | [--profile pr|merge|nightly] [--json|--matrix] [--without-suite|--without-suite-covered] TYPE:AREA:PKG..."
-      [boolFlag "list" "只列出登记的 check（可配 --group）", multiFlag "group" "NAME" "分组名（可重复）", boolFlag "all" "全部登记项", valueFlag "profile" "pr|merge|nightly" "按 tier 裁剪（缺省 full）", boolFlag "json" "单行 JSON（refs）", boolFlag "matrix" "单行 JSON（parallel / core 切分）", boolFlag "without-suite" "去掉完整 gate / e2e", boolFlag "without-suite-covered" "再去掉 gate/e2e 已覆盖的切片"]
+      "列出登记项（名字 / kind / cost）"
+      "vuna-dev verify list"
+      []
       [],
     subCmd
-      ["checks", "run"]
+      ["verify", "plan"]
       GDev
-      "在仓库根运行 check（环境由 devShell 提供）"
-      "vuna-dev checks run [--group NAME]... [--jobs N] [--timeout SECS] [NAME]..."
-      [multiFlag "group" "NAME" "分组名（可重复）", valueFlag "jobs" "N" "并行 check 数（缺省 1）", valueFlag "timeout" "SECS" "单个 check 墙钟上限（0 = 不限）"]
+      "按 profile 与改动标签计算验证计划"
+      "vuna-dev verify plan [--profile NAME] [--label L]... [--changed REV] [--check NAME]... [--json|--matrix]"
+      [valueFlag "profile" "edit|precommit|pr|merge|main|nightly" "执行档案（缺省 pr）", multiFlag "label" "L" "计划标签，如 area:ir（可重复）", valueFlag "changed" "REV" "用 git diff 派生 area 标签", multiFlag "check" "NAME" "只计划和执行点名的 check（可重复）", boolFlag "json" "单行 JSON 计划", boolFlag "matrix" "GitHub matrix JSON"]
+      [],
+    subCmd
+      ["verify", "run"]
+      GDev
+      "在本地执行验证计划（环境由 devShell 提供）"
+      "vuna-dev verify run [--profile NAME] [--label L]... [--changed REV] [--check NAME]... [--jobs N] [--timeout SECS] [--host]"
+      [valueFlag "profile" "edit|precommit|pr|merge|main|nightly" "执行档案（缺省 pr）", multiFlag "label" "L" "计划标签（可重复）", valueFlag "changed" "REV" "用 git diff 派生 area 标签", multiFlag "check" "NAME" "只执行点名的 check（可重复）", valueFlag "jobs" "N" "并行 check 数（缺省 1）", valueFlag "timeout" "SECS" "单个 check 墙钟上限（0 = 不限）", boolFlag "host" "标记 host 环境（结果不计入 CI 口径）"]
       []
   ]
