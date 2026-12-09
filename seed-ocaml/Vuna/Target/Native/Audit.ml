@@ -116,6 +116,7 @@ let v_nativeAuditLines = (fun (defs : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (l
 # 177 "Vuna/Target/Native/Audit.vuna"
 let v_nativeAuditEnrich = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_NativeErr) (mc1 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_NativeErr_NativeInternal (dtb__66) -> mc0
+  | Vuna_dTarget_dNative_dModel.C_NativeErr_NativeNoMain -> mc0
   | Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported (dtb__67) -> (let lines = (v_nativeAuditLines mc1) in (if ((B_dData_dList.v_length lines) = 0) then mc0 else (Vuna_dTarget_dNative_dModel.C_NativeErr_NativeUnsupported ((String.concat "" [dtb__67; "\n"; (((B_dData_dList.v_foldl (fun (acc : string) (l : string) -> (String.concat "" [acc; "\n"; l]))) "") lines)])))))
   | _ -> failwith "DT: impossible branch"
 ))
