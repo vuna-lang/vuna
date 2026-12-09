@@ -140,7 +140,7 @@ let
               # suite check 的预热包状态：与 Nix 派生的 `pkgState` 同源。
               export VUNA_PKG_STATE_SEED="${packages.vunac-lib}/store"
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
-                echo "vuna check shell — vuna-dev checks plan --list|validate|run"
+                echo "vuna check shell — vuna-dev verify list|validate|plan|run"
               fi
             ''
             + extraHook;
