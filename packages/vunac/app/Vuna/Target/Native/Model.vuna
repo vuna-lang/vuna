@@ -136,6 +136,8 @@ export data Instr(..) : Type where
   ILockCmpxchg32 : Operand -> Reg -> Instr
   -- | `lock cmpxchg qword ptr <op>, <reg>`（expected 在 rax）。
   ILockCmpxchg64 : Operand -> Reg -> Instr
+  -- | `lock xadd qword ptr <op>, <reg>`（原子交换后相加：`reg` 收旧值，内存收旧值 + `reg`）。
+  ILockXadd64 : Operand -> Reg -> Instr
   -- | `xchg dword ptr <op>, <reg32>`（隐式 lock，返回旧值）。
   IXchg32 : Operand -> Reg -> Instr
   -- | `xchg qword ptr <op>, <reg>`（隐式 lock，seq_cst store）。
