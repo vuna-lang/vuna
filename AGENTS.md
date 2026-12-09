@@ -156,7 +156,7 @@ nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对�
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
 nix develop .#check-native -c vuna-dev verify run --profile nightly  # 本地完整便宜门禁（含 native 自举）
 nix run .#vuna-dev -- verify list         # 门禁登记：名字 / kind / cost
-nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 分组一致性
+nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 能力名一致性
 git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（devShell/direnv 自动设置）
 git switch -c <type>/<slug> origin/main   # 从 main 切分支（副 worktree 内）
 gh issue list --search 'status:todo'       # 可开工 issue；流程见技能 vuna-issue
