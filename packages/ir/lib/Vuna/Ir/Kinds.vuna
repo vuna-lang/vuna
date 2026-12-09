@@ -399,6 +399,12 @@ irRtKindOfContract RtPrimEffRunIn = RtKUnit
 irRtKindOfContract RtPrimEffGetArgsProcessHost = RtKUnknown
 irRtKindOfContract RtHostGetArgs = RtKRef
 irRtKindOfContract RtPrimEffSpawn = RtKUnit
+irRtKindOfContract RtPrimEffSpawnPiped = RtKUnit
+irRtKindOfContract RtPrimEffSpawnPty = RtKUnit
+irRtKindOfContract RtPrimEffChildWrite = RtKUnit
+irRtKindOfContract RtPrimEffChildRead = RtKRef
+irRtKindOfContract RtPrimEffChildClose = RtKUnit
+irRtKindOfContract RtPrimEffChildResize = RtKUnit
 irRtKindOfContract RtIrNatSucc = RtKInt
 -- 位置标注是透明包装：结果取内层表达式，kind 未知（native/wasm 在入口剥掉）。
 irRtKindOfContract RtIrAt = RtKUnknown
