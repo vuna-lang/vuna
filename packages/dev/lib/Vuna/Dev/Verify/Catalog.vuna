@@ -139,6 +139,7 @@ buildRegistry root text =
           Nothing => err "缺少 [meta]"
     )
 
+-- | 内部：解析 [meta].areas。
 metaAreas : List (String, TomlValue) -> Check (List String)
 metaAreas meta =
   case lookupValue "areas" meta of
@@ -225,6 +226,7 @@ envField fields =
     Just _ => err "`env` 必须是内联表"
     Nothing => OkC []
 
+-- | 内部：解析一条 env。
 envPair : (String, TomlValue) -> Check (String, String)
 envPair (key, TStr s) = OkC (key, s)
 envPair (key, _) = err "env.${key} 必须是字符串"
@@ -242,22 +244,28 @@ export lookupName : String -> List (String, a) -> Maybe a
 lookupName key [] = Nothing
 lookupName key ((k, v) :: rest) = if k == key then Just v else lookupName key rest
 
+-- | 内部：profile 名匹配。
 profileNamed : String -> Profile -> Bool
 profileNamed name profile = profile.profileName == name
 
+-- | 内部：取 profile 名。
 profileNameOf : Profile -> String
 profileNameOf profile = profile.profileName
 
+-- | 内部：check 名匹配。
 checkNamed : String -> CheckSpec -> Bool
 checkNamed name spec = spec.checkName == name
 
+-- | 内部：取 check 名。
 checkNameOf : CheckSpec -> String
 checkNameOf spec = spec.checkName
 
+-- | 内部：列表是否为空。
 export isEmpty : List a -> Bool
 isEmpty [] = True
 isEmpty _ = False
 
+-- | 内部：首个满足谓词的元素。
 firstMatch : (a -> Bool) -> List a -> Maybe a
 firstMatch _ [] = Nothing
 firstMatch pred (x :: rest) = if pred x then Just x else firstMatch pred rest

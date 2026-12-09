@@ -51,6 +51,7 @@ listArgs more =
             ErrC e => toolError (diagText e)
             OkC reg => printSpecs reg.registryChecks
 
+-- | 内部：打印登记项列表。
 printSpecs : Member nConsole ConsoleOp r => List CheckSpec -> Eff r Int
 printSpecs [] = pure 0
 printSpecs (spec :: rest) =
@@ -90,15 +91,18 @@ validateArgs more =
                     _ <- consolePrint (join "\n" problems ++ "\n")
                     pure 1
 
+-- | 内部：单个登记项的结构问题。
 specProblems : CheckSpec -> List String
 specProblems spec =
   append
     (if memName spec.checkKind validKinds then [] else ["登记项 ${spec.checkName} 的 kind 未知：${spec.checkKind}"])
     (append (if memName spec.checkCost validCosts then [] else ["登记项 ${spec.checkName} 的 cost 未知：${spec.checkCost}"]) (append (if xor (spec.checkScript == "") (spec.checkPackage == "") then [] else ["登记项 ${spec.checkName} 必须且只能有 script 或 package 之一"]) (if hasTrigger spec.checkTriggers then [] else ["登记项 ${spec.checkName} 没有 triggers"])))
 
+-- | 内部：布尔异或。
 xor : Bool -> Bool -> Bool
 xor a b = not (a == b)
 
+-- | 内部：登记项是否至少有一个触发条件。
 hasTrigger : Triggers -> Bool
 hasTrigger tr = tr.trigAlways || not (isEmpty tr.trigAreas) || tr.trigTypes /= [] || tr.trigSeed
 
@@ -106,6 +110,7 @@ hasTrigger tr = tr.trigAlways || not (isEmpty tr.trigAreas) || tr.trigTypes /= [
 coverageProblems : Registry -> List String
 coverageProblems reg = concatMap checkCoverage reg.registryChecks
 
+-- | 内部：单个 check 的 profile 覆盖检查。
 checkCoverage : CheckSpec -> List String
 checkCoverage spec =
   let
@@ -131,6 +136,7 @@ checkCoverage spec =
 missingScripts : Member nFs FsOp r => Registry -> Eff r (List String)
 missingScripts reg = missingScriptsGo reg reg.registryChecks []
 
+-- | 内部：missingScripts 的递归实现。
 missingScriptsGo : Member nFs FsOp r => Registry -> List CheckSpec -> List String -> Eff r (List String)
 missingScriptsGo _ [] acc = pure (reverse acc)
 missingScriptsGo reg (spec :: rest) acc =
@@ -141,6 +147,7 @@ missingScriptsGo reg (spec :: rest) acc =
       exists <- fsFileExists "${reg.registryRoot}/checks/${spec.checkScript}"
       missingScriptsGo reg rest (if exists then acc else spec.checkName :: acc)
 
+-- | 内部：汇总拼错的能力名。
 collectUnknownNeeds : List CheckSpec -> List String
 collectUnknownNeeds specs = nubNames (concatMap unknownNeedsOf specs)
 
@@ -200,6 +207,7 @@ runArgs more =
                           _ <- consolePrint "\nverify: ${strOfInt passed} passed, ${strOfInt failed} failed (${strOfInt ((t1 - t0) / 1000)}ms)\n"
                           pure (if failed == 0 then 0 else 1)
 
+-- | 内部：第一个被推迟项的承接 profile。
 deferredOwner : List (String, String) -> String
 deferredOwner [] = ""
 deferredOwner ((_, owner) :: _) = owner
@@ -223,31 +231,36 @@ planFromArgs reg parsed =
         else
           pure (OkC (planOf reg profile labels))
 
+-- | 内部：按点名的 check 构造计划。
 namedPlan : Registry -> Profile -> List String -> Check Plan
 namedPlan reg profile names =
   let
-    unknown = filter (\n => isNothing (findCheck reg n)) names
+    baseNames = map refName names
+    unknown = filter (\n => isNothing (findCheck reg n)) baseNames
   in if unknown /= [] then
     err "未登记的 check：${join " " unknown}"
   else
     let
-      specs = mapMaybe (findCheck reg) (map refName names)
+      specs = mapMaybe (findCheck reg) baseNames
       items = concatMap2 (\spec, ref => namedItem spec ref) specs names
       estimated = foldl addEstimate 0 items
     in OkC (Plan profile.profileName items [] estimated)
 
+-- | 内部：去掉 `@i/N` 后的 check 名。
 refName : String -> String
 refName ref =
   case split "@" ref of
     [name, _] => name
     _ => ref
 
+-- | 内部：取出 `@i/N` 中的分片。
 refShard : String -> String
 refShard ref =
   case split "@" ref of
     [_, shard] => shard
     _ => ""
 
+-- | 内部：用登记项与点名引用构造执行项。
 namedItem : CheckSpec -> String -> PlanItem
 namedItem spec ref =
   PlanItem
@@ -257,11 +270,13 @@ namedItem spec ref =
     spec.checkEstimate
     (spec.checkCost == "fast")
 
+-- | 内部：两个列表逐项组合。
 concatMap2 : (a -> b -> c) -> List a -> List b -> List c
 concatMap2 _ [] _ = []
 concatMap2 _ _ [] = []
 concatMap2 f (x :: xs) (y :: ys) = f x y :: concatMap2 f xs ys
 
+-- | 内部：整数较大值。
 maxInt : Int -> Int -> Int
 maxInt a b = if a > b then a else b
 
@@ -299,6 +314,7 @@ renderPlan parsed plan =
   else
     join "\n" (map renderItem plan.planItems) ++ deferredText plan.planDeferred ++ "\n"
 
+-- | 内部：单个执行项的文本行。
 renderItem : PlanItem -> String
 renderItem item =
   if item.itemShard == "" then
@@ -306,23 +322,28 @@ renderItem item =
   else
     "check:${item.itemId}@${item.itemShard}\t${item.itemCost}\t~${strOfInt item.itemEstimate}s"
 
+-- | 内部：推迟项摘要。
 deferredText : List (String, String) -> String
 deferredText [] = ""
 deferredText xs = "\ndeferred: " ++ join ", " (map renderDeferred xs)
 
+-- | 内部：单个推迟项摘要。
 renderDeferred : (String, String) -> String
 renderDeferred (id, owner) = "${id}->${owner}"
 
+-- | 内部：计划 JSON。
 renderJson : Plan -> String
 renderJson plan =
   "{\"profile\":\"${plan.planProfile}\",\"estimatedSeconds\":${strOfInt plan.planEstimated},\"items\":["
     ++ join "," (map jsonItem plan.planItems)
     ++ "],\"deferred\":[" ++ join "," (map jsonDeferred plan.planDeferred) ++ "]}\n"
 
+-- | 内部：执行项 JSON。
 jsonItem : PlanItem -> String
 jsonItem item =
   "{\"id\":\"${item.itemId}\",\"cost\":\"${item.itemCost}\",\"shard\":\"${item.itemShard}\",\"estimate\":${strOfInt item.itemEstimate}}"
 
+-- | 内部：推迟项 JSON。
 jsonDeferred : (String, String) -> String
 jsonDeferred (id, owner) = "{\"id\":\"${id}\",\"owner\":\"${owner}\"}"
 
@@ -340,9 +361,11 @@ renderMatrix items =
   else
     "{\"item\":[" ++ join "," entries ++ "]}\n"
 
+-- | 内部：执行项的 ref（带分片）。
 refOf : PlanItem -> String
 refOf item = if item.itemShard == "" then item.itemId else "${item.itemId}@${item.itemShard}"
 
+-- | 内部：一条 GitHub matrix 项。
 matrixEntry : String -> List String -> Int -> String
 matrixEntry name refs jobs =
   "{\"name\":\"${name}\",\"refs\":\"${join " " refs}\",\"jobs\":${strOfInt jobs}}"
@@ -351,6 +374,7 @@ matrixEntry name refs jobs =
 resolveAll : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Int -> Bool -> List PlanItem -> Eff r (List (Check Job))
 resolveAll reg timeout host items = resolveAllGo reg timeout host items []
 
+-- | 内部：resolveAll 的递归实现。
 resolveAllGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Int -> Bool -> List PlanItem -> List (Check Job) -> Eff r (List (Check Job))
 resolveAllGo _ _ _ [] acc = pure (reverse acc)
 resolveAllGo reg timeout host (item :: rest) acc =
@@ -361,6 +385,7 @@ resolveAllGo reg timeout host (item :: rest) acc =
         job <- resolveJob reg timeout host spec item
         resolveAllGo reg timeout host rest (job :: acc)
 
+-- | 内部：单个执行项的环境与 argv。
 resolveJob : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Int -> Bool -> CheckSpec -> PlanItem -> Eff r (Check Job)
 resolveJob reg timeout host spec item =
   do
@@ -378,6 +403,7 @@ resolveJob reg timeout host spec item =
         argv = if spec.checkPackage /= "" then append ["sh", "-c", "log=$1; shift; exec \"$@\" >\"$log\" 2>&1", "verify", logPath] (append timeoutArgv (append ["nix", "build", "--no-link", ".#${spec.checkPackage}"] [])) else append ["sh", "-c", "log=$1; shift; exec \"$@\" >\"$log\" 2>&1", "verify", logPath] (append timeoutArgv (append ["env"] (append (mapEnv pairs) ["sh", "${reg.registryRoot}/checks/${spec.checkScript}", outDir])))
       in pure (OkC (Job baseName argv logPath))
 
+-- | 内部：分片字符串转 job 名。
 replaceSlash : String -> String
 replaceSlash shard =
   case split "/" shard of
@@ -395,6 +421,7 @@ shardEnv spec item =
       in append [("VUNA_TEST_SHARD", item.itemShard)] scaled
     _ => []
 
+-- | 内部：按片缩小 min-cases 下限。
 scaleEnvPair : Int -> (String, String) -> (String, String)
 scaleEnvPair parts (key, value) =
   if key == "VUNA_TEST_MIN_CASES" && parts > 1 then
@@ -402,10 +429,12 @@ scaleEnvPair parts (key, value) =
   else
     (key, value)
 
+-- | 内部：环境对转 `K=V`。
 mapEnv : List (String, String) -> List String
 mapEnv [] = []
 mapEnv ((k, v) :: rest) = "${k}=${v}" :: mapEnv rest
 
+-- | 内部：缺失的能力名。
 missingNeeds : Member nEnv EnvOp r => List String -> List String -> Eff r (List String)
 missingNeeds [] acc = pure (reverse acc)
 missingNeeds (name :: rest) acc =
@@ -413,6 +442,7 @@ missingNeeds (name :: rest) acc =
     value <- envGetEnv (needEnvName name)
     missingNeeds rest (if value == "" then name :: acc else acc)
 
+-- | 内部：建输出目录。
 ensureDirs : Member nProcess ProcessOp r => String -> List Job -> Eff r Int
 ensureDirs _ [] = pure 0
 ensureDirs root (job :: rest) =
@@ -420,12 +450,15 @@ ensureDirs root (job :: rest) =
     _ <- childRunIn root ["mkdir", "-p", dirOf job.jobLog]
     ensureDirs root rest
 
+-- | 内部：并行执行。
 runJobs : Member nProcess ProcessOp r => Int -> String -> List Job -> Eff r (List (Result Int))
 runJobs jobs root jobList = Par.parMapEffWith jobs runProcessResult (runJobIn root) jobList
 
+-- | 内部：在仓库根执行一个 job。
 runJobIn : String -> Job -> Eff [ProcessOp] Int
 runJobIn root job = childRunIn root job.jobArgv
 
+-- | 内部：打印结果并汇总失败数。
 reportAll : Member nFs FsOp r, Member nConsole ConsoleOp r => List Job -> List (Result Int) -> Eff r Int
 reportAll [] _ = pure 0
 reportAll _ [] = pure 0
@@ -442,6 +475,7 @@ reportAll (job :: rest) (result :: results) =
         more <- reportAll rest results
         pure (more + 1)
 
+-- | 内部：打印单个结果。
 reportOne : Member nFs FsOp r, Member nConsole ConsoleOp r => Job -> Int -> Eff r Int
 reportOne job code =
   if code == 0 then
@@ -460,14 +494,17 @@ reportOne job code =
       else
         pure 1
 
+-- | 内部：日志尾部。
 tailLines : Int -> String -> String
 tailLines n text = join "\n" (reverse (take n (reverse (lines text))))
 
+-- | 内部：List (Check a) → Check (List a)。
 sequenceChecks : List (Check a) -> Check (List a)
 sequenceChecks [] = OkC []
 sequenceChecks (x :: rest) =
   bind x (\value => bind (sequenceChecks rest) (\values => OkC (value :: values)))
 
+-- | 内部：路径目录部分。
 dirOf : String -> String
 dirOf path =
   case split "/" path of
@@ -475,33 +512,42 @@ dirOf path =
     [_file] => "."
     parts => join "/" (dropLast parts)
 
+-- | 内部：去掉末元素。
 dropLast : List a -> List a
 dropLast [] = []
 dropLast [_] = []
 dropLast (x :: rest) = x :: dropLast rest
 
+-- | 内部：整数转字符串。
 strOfInt : Int -> String
 strOfInt n = strFromInt n
 
+-- | 内部：取脚本名。
 checkScriptOf : CheckSpec -> String
 checkScriptOf spec = spec.checkScript
 
+-- | 内部：单个 check 的拼错能力。
 unknownNeedsOf : CheckSpec -> List String
 unknownNeedsOf spec =
   map (\n => "${spec.checkName}:${n}") (filter (\n => not (memName n knownNeeds)) spec.checkNeeds)
 
+-- | 内部：重件的 matrix 项。
 heavyEntry : PlanItem -> String
 heavyEntry item = matrixEntry item.itemId [refOf item] 1
 
+-- | 内部：是否 fast。
 isFastItem : PlanItem -> Bool
 isFastItem item = item.itemCost == "fast"
 
+-- | 内部：是否非 fast。
 isSlowItem : PlanItem -> Bool
 isSlowItem item = item.itemCost /= "fast"
 
+-- | 内部：累加估算。
 addEstimate : Int -> PlanItem -> Int
 addEstimate acc item = acc + item.itemEstimate
 
+-- | 内部：整数 flag。
 flagInt : Int -> Parsed -> String -> Int
 flagInt fallback parsed name =
   case flagValue parsed name of
