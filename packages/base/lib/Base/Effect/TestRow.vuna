@@ -1,8 +1,7 @@
 -- | 把测试/批处理的标准行收成 `Eff [] (Result a)`：逐层删掉标签、宿主原语就地执行。
 --
 -- 与 entry 的 handler 链同一套实现，但结果行保持为空，供 `parMapEffWith` 的 worker
--- （行必须是 `Eff []`）用。行顺序与 legacy runner 的 `nextAction` 一致；`MutOp` 是纯标记，
--- 用 `dropEffHead` 擦掉。
+-- （行必须是 `Eff []`）用；`MutOp` 是纯标记，用 `dropEffHead` 擦掉。
 module Base.Effect.TestRow where
 
 import Core

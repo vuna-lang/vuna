@@ -103,7 +103,7 @@ snippets 可解析、dist 含 `vuna lsp` 等：
 sh vscode/check.sh
 ```
 
-语法关键字与 lexer 的**同源校验**在 suite 里（`test/suite/steps/83_vscode_grammar.steps`）：
+语法关键字与 lexer 的**同源校验**在 suite 里（`packages/cli/test/cases/83_vscode_grammar/case.toml`）：
 它从 `packages/vunac/lib/Vunac/Frontend/Lexer.vuna` 的 `isKeyword` 抽出硬关键字表喂给
 `scripts/check-grammar.mjs --keywords`，并确认软关键字（`export` / `alias` / `via` …）仍有
 `keyword` / `support` 作用域——词法表或语法任何一侧漂移都会失败。
