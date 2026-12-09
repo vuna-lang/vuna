@@ -224,7 +224,7 @@ exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/bogus\"; mkdir -p \"$d/app\"; printf \"[
 merge = true
 timeout = 300
 exit = 2
-out-contains = ["--target ocaml|wasm|native"]
+out-contains = ["--target ocaml|wasm|native|llvm"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/efftwice\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"efftwice\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\nmain : Int\\nmain = runPure (handle (perform (P 3)) { P n k -> k (n + 1) + k 0 })\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" pack --target wasm --out \"$TMPDIR/efftwice-out\" \"$d\"'"]
