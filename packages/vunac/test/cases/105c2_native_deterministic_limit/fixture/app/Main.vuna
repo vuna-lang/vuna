@@ -1,0 +1,9 @@
+import Base.Data.Nat as Nat
+
+rep : Nat -> String -> String
+rep n s = case n of
+  Zero => ""
+  Succ k => s ++ rep k s
+
+main : Int
+main = strLength (rep (natFromInt 5000) "0123456789abcdef")
