@@ -1127,13 +1127,41 @@ outermostManifest fuel dir =
           Nothing => pure dir
           Just p => outermostManifest (fuel - 1) p
 
+-- | 显式根（initialize `rootUri`）：用最近的 manifest，不再向外扩到仓库根。
+export nearestRoot : Member nFs FsOp r => String -> Eff r String
+nearestRoot uri =
+  let
+    path = decodeUri uri
+  in do
+    isDir <-
+      if path == "" then
+        pure False
+      else
+        do
+          exists <- fsFileExists path
+          if exists then fsIsDirectory path else pure False
+    let startDir = if isDir then path else if path == "" then "." else dirOfPath path
+    found <- findManifestDirMaybe startDir
+    pure (
+        case found of
+          Nothing => "."
+          Just dir => dir
+      )
+
 -- | 文档所在工作区根：从文件目录向上找最外层 manifest；找不到时退回 cwd 的 manifest，再退回 "."。
 export workspaceRoot : Member nFs FsOp r => String -> Eff r String
 workspaceRoot uri =
   let
     path = decodeUri uri
-    startDir = if path == "" then "." else dirOfPath path
   in do
+    isDir <-
+      if path == "" then
+        pure False
+      else
+        do
+          exists <- fsFileExists path
+          if exists then fsIsDirectory path else pure False
+    let startDir = if isDir then path else if path == "" then "." else dirOfPath path
     found <- findManifestDirMaybe startDir
     case found of
       Nothing =>
