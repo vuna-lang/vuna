@@ -5,10 +5,10 @@
 | 路径 | 职责 |
 | --- | --- |
 | `build/` | flake outputs 组装：`common.nix`（系统 / 工具集 / 版本）、`packages.nix`（自举链、自举后端编译器、开发 runner）、`run-tests.nix`、`outputs.nix` |
-| `checks/` | CI 门禁：`default.nix` 声明 check 与源集合，`groups.nix` 是门禁分组（唯一事实来源），`*.sh` 是入口脚本，`lib/` 是共享实现，`data/` 是基线 / 白名单 / 预算 |
+| `checks/` | 门禁：`registry.toml` 是唯一登记，`*.sh` 是入口脚本，`lib/` 是共享实现，`data/` 是基线 / 白名单 / 预算 |
 | `nix/seed/` | seed rotation 与 TCB 断言：`rotate.sh`、`tcb-check.sh`、`tcb-allowlist.sh`、`forbidden.txt`、`files.txt`、`rotation.txt` |
 | `tools/` | 非门禁的开发工具：`metrics.sh`、`context-budget.sh`、`obs.sh`、`backend-check.sh`（跨编译器 conformance，`nix run .#backend-check`） |
-| `checks/groups.nix` | 门禁分组（从 `checks/registry.toml` 派生）；`vuna-dev checks run --group <g>` 是本地与 CI 的同一入口 |
+| `checks/registry.toml` | 门禁登记；`vuna-dev verify plan|run` 是本地与 CI 的同一入口 |
 
 ## 约定
 
@@ -16,8 +16,8 @@
   登记（脚本 / 分组 / 能力）并给 `checks/data/check-ledger.tsv` 写覆盖理由；
   `checks.vuna-checks-inventory` 拒绝 orphan 脚本，`nix/build/outputs.nix` 求值拒绝
   未分组或漏理由的 check。
-- `build/outputs.nix` 求值还要求 `.github/workflows/ci.yml` 的 `with: group:` 都是
-  `groups.nix` 里的分组名（matrix 表达式按前缀匹配），改名分组时两边一起改。
+- `build/outputs.nix` 求值还要求 registry 的 kind/cost/trigger 与 check-ledger 自洽；
+  registry 的 kind / cost / trigger（求值期校验）。
 - 门禁数据（allowlist / min / budget / baseline）放 `checks/data/`，由对应脚本读取。
 - 独立工具只放 `tools/`，不直接作为 check；check 通过 shell 调用。
 - `nix/seed/` 的文件只能由 `nix/seed/rotate.sh` 更新；`files.txt` 与 `rotation.txt` 是生成物。
