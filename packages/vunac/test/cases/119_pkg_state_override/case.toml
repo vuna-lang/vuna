@@ -1,0 +1,31 @@
+[case]
+id = "steps_native/119_pkg_state_override"
+cost = "slow"
+matrix = "tool"
+areas = ["compiler-core", "compiler-frontend"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/alt\" \"$VUNA\" check \"$WORK/override\""]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/alt"]
+file-absent = ["$WORK/override/.vuna"]
+
+[[observe]]
+exec = ["sh", "-c", "chmod 500 \"$WORK/ro\"; VUNA_PKG_STATE=\"$TMPDIR/ro-alt\" \"$VUNA\" check \"$WORK/ro\"; code=$?; chmod 700 \"$WORK/ro\"; exit $code"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/ro-alt"]
+
+[[observe]]
+exec = ["sh", "-c", "if [ \"$(id -u)\" -eq 0 ]; then echo 'skip read-only probe (root)'; exit 0; fi; chmod 500 \"$WORK/ro_bare\"; out=$(env -u VUNA_PKG_STATE \"$VUNA\" check \"$WORK/ro_bare\" 2>&1); code=$?; chmod 700 \"$WORK/ro_bare\"; echo \"$out\"; if [ \"$code\" -eq 0 ]; then echo 'FAIL: read-only package accepted without VUNA_PKG_STATE'; exit 1; fi"]
+merge = true
+exit = 0
+out-contains = [".vuna"]

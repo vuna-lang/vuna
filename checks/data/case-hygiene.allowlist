@@ -72,7 +72,6 @@ packages/vunac/test/cases/107_llvm_backend
 packages/vunac/test/cases/111_host_error
 packages/vunac/test/cases/118_derived_bool_literal
 packages/vunac/test/cases/118_native_stdin
-packages/vunac/test/cases/119_pkg_state
 packages/vunac/test/cases/120_cannot_redefine_builtin
 packages/vunac/test/cases/120_entry_module
 packages/vunac/test/cases/14b_binary_fingerprint
