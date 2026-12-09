@@ -1,0 +1,5 @@
+import D1
+import D2
+
+main : Int
+main = v1

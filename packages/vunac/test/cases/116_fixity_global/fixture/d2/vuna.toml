@@ -1,0 +1,4 @@
+[package]
+name = "d2"
+[export]
+modules = ["D2"]

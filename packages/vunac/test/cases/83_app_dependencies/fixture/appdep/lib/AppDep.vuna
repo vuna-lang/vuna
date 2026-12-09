@@ -1,0 +1,4 @@
+module AppDep where
+
+export appVal : Int
+appVal = 7
