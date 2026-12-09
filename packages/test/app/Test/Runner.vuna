@@ -22,6 +22,7 @@ import Vuna.Toolkit.SourceScan
 import Test.App.Lock as Lock
 import Test.App.Matrix as Matrix
 import Test.App.Pipeline.Judge as Judge
+import Test.App.Typed as TTyped
 import Test.App.CaseToml as CaseToml
 import Test.Action as TAction
 import Test.Observe as TObserve
@@ -95,6 +96,10 @@ export record PkgTestSpec where
   specId : String
   -- | 超时预算（秒）。
   specTimeout : Int
+  -- | `case_*` 契约解析出的用例；`Nothing` = 旧 `cases` 契约或解析失败。
+  specCases : Maybe (List TTyped.TypedCaseSpec)
+  -- | 解析失败原因（非空时整个模块记 `Broken`）。
+  specError : Maybe String
 
 -- | 一个包的测试构建缓存上下文（一次物化算一份）。
 record PkgTestCache where
@@ -443,9 +448,8 @@ discoverPackageSpecs opts pkg =
               pure (map (\n => "Typed/${n}") (testFiles typedNames))
           else
             pure []
-        let
-          kept = filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) typed
-          specs = map (specOf opts pkg) (filter (backendOk opts) kept)
+        let kept = filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) typed
+        specs <- mapEff (specOf opts pkg) (filter (backendOk opts) kept)
         pure (OkC specs)
 
 -- | 内部：只留 `*.vuna` 文件名。
@@ -454,8 +458,18 @@ testFiles [] = []
 testFiles (name :: rest) = if endsWith ".vuna" name then name :: testFiles rest else testFiles rest
 
 -- | 内部：一个发现的文件 → spec。
-specOf : PkgTestOpts -> Package -> String -> PkgTestSpec
-specOf opts pkg rel = PkgTestSpec pkg rel "${ownerOf pkg}/typed/${rel}" opts.pkgTimeout
+specOf : Member nFs FsOp r => PkgTestOpts -> Package -> String -> Eff r PkgTestSpec
+specOf opts pkg rel =
+  let
+    path = "${packageDir pkg}/test/${rel}"
+    id = "${ownerOf pkg}/typed/${rel}"
+  in do
+    source <- fsReadFile path
+    pure (
+        case TTyped.parseCases path source of
+          OkC cases => PkgTestSpec pkg rel id opts.pkgTimeout (if isEmptyList cases then Nothing else Just cases) Nothing
+          ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout Nothing (Just (diagText e))
+      )
 
 -- | 内部：`--backend` 选择——包内测试的 matrix 是 tool，只属于 ocaml。
 backendOk : PkgTestOpts -> String -> Bool
@@ -680,8 +694,9 @@ caseOf cache ctx inputs clean spec =
     tags = ["typed", "area:tests"]
     meta =
       TCase.Meta tags "fast" (Matrix.labelsOf "tool") TCase.Process TCase.Shared spec.specTimeout 0
-    body = caseBody cache ctx inputs clean spec
-  in TCase.Case spec.specId meta TCase.Ready body
+  in case spec.specError of
+    Just reason => TCase.Case spec.specId meta (TCase.Broken reason) (pure MkUnit)
+    Nothing => TCase.Case spec.specId meta TCase.Ready (caseBody cache ctx inputs clean spec)
 
 -- ---------------------------------------------------------------
 -- 侧车 case（`test/cases/<name>/case.toml`）
@@ -1407,6 +1422,13 @@ typedModuleOf rel =
 -- 运行目录与选择条件都由 `Test.Harness` 在运行时从环境读，wrapper 不嵌入任何易变字面量。
 typedWrapperSource : PkgTestSpec -> String
 typedWrapperSource spec =
+  case spec.specCases of
+    Nothing => legacyWrapperSource spec
+    Just cases => caseWrapperSource spec cases
+
+-- | 内部：旧契约（模块导出 `cases : List Case`）。
+legacyWrapperSource : PkgTestSpec -> String
+legacyWrapperSource spec =
   let
     moduleName = typedModuleOf spec.specRel
     caseName = safeName spec.specId
@@ -1416,3 +1438,39 @@ typedWrapperSource spec =
   in join
     ""
     [imports, "\n", "main : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\n", "main =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" TypedCase.cases\n"]
+
+-- | 内部：`case_*` 契约：逐条声明带元数据装成 `Case`。
+caseWrapperSource : PkgTestSpec -> List TTyped.TypedCaseSpec -> String
+caseWrapperSource spec cases =
+  let
+    moduleName = typedModuleOf spec.specRel
+    caseName = safeName spec.specId
+    imports =
+      "import ${moduleName} as M\nimport Test.Kit\nimport Test.Case\n"
+        ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
+    entries = map caseEntry cases
+  in join
+    ""
+    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" [\n", join ",\n" entries, "\n  ]\n"]
+
+caseEntry : TTyped.TypedCaseSpec -> String
+caseEntry c =
+  "    Kit.caseWith \"${escapeStr c.tcName}\" (${metaLiteral c.tcMeta}) M.${c.tcBinding}"
+
+metaLiteral : TCase.Meta -> String
+metaLiteral m =
+  "Meta [${join ", " (map quote m.metaTags)}] \"${escapeStr m.metaTier}\" [${join ", " (map quote m.metaLabels)}] ${laneText m.metaLane} ${isoText m.metaIsolation} ${strFromInt m.metaTimeoutSecs} ${strFromInt m.metaCostHint}"
+
+laneText : TCase.Lane -> String
+laneText TCase.InProc = "InProc"
+laneText TCase.Process = "Process"
+
+isoText : TCase.Isolation -> String
+isoText TCase.Shared = "Shared"
+isoText TCase.Private = "Private"
+
+quote : String -> String
+quote s = "\"${escapeStr s}\""
+
+escapeStr : String -> String
+escapeStr s = join "\\\"" (split "\"" s)

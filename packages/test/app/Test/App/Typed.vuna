@@ -1,0 +1,212 @@
+-- | typed 用例发现：把 `test/Typed/*.vuna` 的 `case_*` 声明与 docstring 变成用例规格。
+--
+-- 契约：一个模块导出若干 `case_<binding> : TestFn`；每个声明的 docstring 用 `@tag` 给出
+-- 元数据（`@name` 必填，其余可继承模块 docstring）。绑定名只用于发现，case id 只看 `@name`。
+-- 解析发生在发现期（不编译、不运行），所以 `--list` / 账本不需要执行模块。
+module Test.App.Typed where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.Nat
+import Base.Data.String
+import Base.Data.Unit
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Frontend.Ast
+import Vunac.Frontend.DocComments
+import Vunac.Frontend.DocTypes
+import Vunac.Frontend.Parser
+import Test.App.Matrix as Matrix
+import Test.Case as TCase
+
+-- | 一条 typed 用例：绑定名（wrapper 引用用）、`@name`、解析后的元数据与跳过原因。
+export record TypedCaseSpec where
+  -- | 源码里的声明名（`case_xxx`）。
+  tcBinding : String
+  -- | `@name`：case id 的模块内部分。
+  tcName : String
+  -- | 解析后的运行时元数据。
+  tcMeta : TCase.Meta
+  -- | 非空表示发现期跳过（当前只由 `@requires*` 产生，P1 先保留字段）。
+  tcSkip : Maybe String
+
+-- | 解析一个模块的源码文本；失败返回带位置的诊断。
+export parseCases : String -> String -> Check (List TypedCaseSpec)
+parseCases path source =
+  case parseSourceWithComments path source of
+    ErrC e => ErrC e
+    OkC (sf, comments) =>
+      let
+        table = docTableOf sf.sourceFileModDecl sf.sourceFileDecls comments
+      in case parseTags table.docTableModuleDoc of
+        ErrC e => ErrC e
+        OkC modTags =>
+          if isJust modTags.tfName then
+            bad "module docstring cannot set @name"
+          else
+            collect table modTags sf.sourceFileDecls [] []
+
+-- ---------------------------------------------------------------
+-- 声明收集
+-- ---------------------------------------------------------------
+-- | 内部：按源码顺序收集 `case_*` 定义。
+collect : DocTable -> TagFields -> List Decl -> List String -> List TypedCaseSpec -> Check (List TypedCaseSpec)
+collect _ _ [] _ acc = OkC (reverse acc)
+collect table modTags (d :: rest) seen acc =
+  case d of
+    DFun name _ _ _ =>
+      if startsWith "case_" name then
+        case parseTags (docForDecl table name) of
+          ErrC e => ErrC e
+          OkC caseTags =>
+            case buildSpec modTags name caseTags of
+              ErrC e => ErrC e
+              OkC spec => if memName spec.tcName seen then bad "duplicate @name `${spec.tcName}` in one module" else collect table modTags rest (spec.tcName :: seen) (spec :: acc)
+      else
+        case parseTags (docForDecl table name) of
+          ErrC e => ErrC e
+          OkC tags => if hasTestTags tags then bad "`${name}` carries test tags but is not named `case_*`" else collect table modTags rest seen acc
+    _ => collect table modTags rest seen acc
+
+-- | 内部：声明是否带了任何测试 tag（用于抓漏写 `case_` 前缀）。
+hasTestTags : TagFields -> Bool
+hasTestTags t =
+  isJust t.tfName
+    || isJust t.tfTier
+    || isJust t.tfTimeout
+    || isJust t.tfIsolate
+    || isJust t.tfMatrix
+    || not (isEmpty t.tfAreas) || not (isEmpty t.tfTags) || not (isEmpty t.tfBackends)
+
+-- | 内部：列表是否为空。
+isEmpty : List a -> Bool
+isEmpty [] = True
+isEmpty _ = False
+
+-- | 内部：合并模块默认与 case 自己的 tag，生成规格。
+buildSpec : TagFields -> String -> TagFields -> Check TypedCaseSpec
+buildSpec modTags binding caseTags =
+  let
+    name = pick caseTags.tfName modTags.tfName
+    tier =
+      let
+        t = pickNothing caseTags.tfTier modTags.tfTier
+      in if t == "" then "fast" else t
+    areas = append modTags.tfAreas caseTags.tfAreas
+    rawTags = append modTags.tfTags caseTags.tfTags
+    matrix = pick caseTags.tfMatrix modTags.tfMatrix
+    backends = append modTags.tfBackends caseTags.tfBackends
+    timeout = pickInt caseTags.tfTimeout modTags.tfTimeout
+    iso = pickBool caseTags.tfIsolate modTags.tfIsolate
+    matrixTags = if matrix == "" then [] else Matrix.tagsOf matrix
+    meta =
+      TCase.Meta
+        (append (map areaTag areas) (append rawTags (append matrixTags (map backendTag backends))))
+        tier
+        []
+        TCase.InProc
+        (if iso then TCase.Private else TCase.Shared)
+        timeout
+        0
+  in if name == "" then
+    bad "`${binding}` needs `@name` in its docstring"
+  else
+    OkC (TypedCaseSpec binding name meta Nothing)
+
+-- | 内部：case 字段优先，模块字段兜底。
+pick : Maybe String -> Maybe String -> String
+pick (Just v) _ = v
+pick Nothing b = pickNothing Nothing b
+
+-- | 内部：模块字段兜底（空串表示没有）。
+pickNothing : Maybe String -> Maybe String -> String
+pickNothing (Just v) _ = v
+pickNothing Nothing (Just v) = v
+pickNothing Nothing Nothing = ""
+
+-- | 内部：`Maybe Int` 的兜底（缺省 0）。
+pickInt : Maybe Int -> Maybe Int -> Int
+pickInt (Just v) _ = v
+pickInt Nothing (Just v) = v
+pickInt Nothing Nothing = 0
+
+-- | 内部：`Maybe Bool` 的兜底（缺省 False）。
+pickBool : Maybe Bool -> Maybe Bool -> Bool
+pickBool (Just v) _ = v
+pickBool Nothing (Just v) = v
+pickBool Nothing Nothing = False
+
+areaTag : String -> String
+areaTag a = "area:${a}"
+
+backendTag : String -> String
+backendTag b = "backend:${b}"
+
+-- ---------------------------------------------------------------
+-- docstring tag
+-- ---------------------------------------------------------------
+-- | 作者可写的 tag；全部走闭合匹配，未知 tag / 非法取值都是发现失败。
+record TagFields where
+  tfName : Maybe String
+  tfTier : Maybe String
+  tfAreas : List String
+  tfTags : List String
+  tfTimeout : Maybe Int
+  tfIsolate : Maybe Bool
+  tfMatrix : Maybe String
+  tfBackends : List String
+
+emptyTags : TagFields
+emptyTags = TagFields Nothing Nothing [] [] Nothing Nothing Nothing []
+
+-- | 解析一段 docstring：只有以 `@` 开头的行算 tag，其余是描述。
+parseTags : String -> Check TagFields
+parseTags doc = tagLines (split "\n" doc) emptyTags
+
+tagLines : List String -> TagFields -> Check TagFields
+tagLines [] acc = OkC acc
+tagLines (line :: rest) acc =
+  let
+    text = trim line
+  in if startsWith "@" text then
+    case parseTag text acc of
+      ErrC e => ErrC e
+      OkC acc2 => tagLines rest acc2
+  else
+    tagLines rest acc
+
+-- | 解析一行 `@key value`。
+parseTag : String -> TagFields -> Check TagFields
+parseTag text acc =
+  let
+    body = trim (substring (natFromInt 1) (natFromInt (strLength text - 1)) text)
+    parts = filter (\p => p /= "") (split " " body)
+  in case parts of
+    [] => bad "empty doc tag"
+    key :: vals =>
+      let
+        value = join " " vals
+      in case key of
+        "name" => OkC { acc | tfName = Just value }
+        "tier" => OkC { acc | tfTier = Just value }
+        "area" => OkC { acc | tfAreas = append acc.tfAreas [value] }
+        "tag" => OkC { acc | tfTags = append acc.tfTags [value] }
+        "matrix" => OkC { acc | tfMatrix = Just value }
+        "backend" => OkC { acc | tfBackends = append acc.tfBackends [value] }
+        "timeout" =>
+          case parseInt value of
+            Just n => OkC { acc | tfTimeout = Just n }
+            Nothing => bad "`@timeout` needs an integer, got `${value}`"
+        "isolate" =>
+          case value of
+            "private" => OkC { acc | tfIsolate = Just True }
+            "shared" => OkC { acc | tfIsolate = Just False }
+            _ => bad "`@isolate` must be `private` or `shared`, got `${value}`"
+        _ => bad "unknown doc tag `@${key}`"
+
+-- | 内部：带位置无关诊断的发现失败。
+bad : String -> Check a
+bad msg = ErrC (diagNoLoc SevError PhDriver CatTool "typed-case" msg)
