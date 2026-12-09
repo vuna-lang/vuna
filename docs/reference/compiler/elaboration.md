@@ -33,8 +33,8 @@ data Term where
 - 值：`VType` / `VPi` / `VLam`（闭包）/ `VNeutral` / `VMeta` / `VCon` / `VCase` /
   `VApp`（卡住的应用，禁止静默丢实参）/ 字面量 / `VIf`；neutral 头是
   `NVar name level spine` 或 `NGlobal name spine`。
-- `Rig` 是三值格子（`Rig0` / `Rig1` / `RigOmega`），三值都由精化器产生（显式未标注
-  binder 默认 ω）；组合走 `Core.Term` 的 `rigAdd` / `rigScale` / `rigJoin`（唯一实现，
+- `Rig` 是四值格子（`Rig0` / `Rig1` / `RigAtMost1`（仿射 `?`）/ `RigOmega`），四个值都由
+  精化器产生（显式未标注 binder 默认 ω）；组合走 `Core.Term` 的 `rigAdd` / `rigScale` / `rigJoin`（唯一实现，
   规则见 [../language/types.md](../language/types.md)）。**读取判据只有 `rigIsErased`**，默认构造入口是
   `Core.Term.rigOfBinder`，带源码 quantity 的路径走 `Elab.Meta.rigOfQty`；另有
   `Elab.Meta.{binderRig,rigForLinearDomain,rigOfLinearValue,implicitBinderRig}` 四个同族入口，
