@@ -104,7 +104,7 @@ termIsFunctionFuel fuel datas seen t =
         let
           p = flattenTermApp t
         in case firstOf p of
-          TGlobal g => termIsFunctionHead fuel datas seen g (map firstOf (secondOf p))
+          TGlobal g => termIsFunctionHead fuel datas seen g $ map firstOf $ secondOf p
           _ => False
 
 termIsFunctionHead : Int -> List DtData -> List String -> String -> List Term -> Bool

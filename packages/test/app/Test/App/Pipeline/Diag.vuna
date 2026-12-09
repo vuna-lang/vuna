@@ -94,7 +94,7 @@ replaceAllText : String -> String -> String -> String
 replaceAllText needle replacement haystack =
   let
     chars = strUnpack haystack
-  in strPack (reverse (replaceAllGo needle replacement chars [] chars))
+  in strPack $ reverse $ replaceAllGo needle replacement chars [] chars
 
 -- | 内部：`replaceAllText` 的递归体（`acc` 逆序累积输出）。
 replaceAllGo : String -> String -> List Int -> List Int -> List Int -> List Int

@@ -196,7 +196,7 @@ expectKeys repoRoot testRoot base caseRel text =
     ErrC e => ErrC e
     OkC doc =>
       case jsonGet "diagnostics" doc of
-        Just (JArr ds) => OkC (List.take maxShownDiags (map (jsonDiagKey testRoot base caseRel) ds))
+        Just (JArr ds) => OkC $ List.take maxShownDiags $ map (jsonDiagKey testRoot base caseRel) ds
         _ => ErrC (jsonErr "missing `diagnostics` array")
 
 -- | 内部：把 JSON 读取错误包成无位置的驱动诊断。

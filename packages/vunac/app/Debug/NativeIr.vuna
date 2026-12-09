@@ -126,7 +126,7 @@ dumpNative mode onlys ctx entry =
               pkg = secondOf pair
             in case lowerProgramOf pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals of
               ErrC e => ErrC e
-              OkC program => if length onlys > 0 then OkC (String.join "\n\n" (map (\name => "== ${name} ==\n" ++ dumpOne name program) onlys)) else dumpAfter mode program
+              OkC program => if length onlys > 0 then OkC $ String.join "\n\n" $ map (\name => "== ${name} ==\n" ++ dumpOne name program) onlys else dumpAfter mode program
       )
 
 -- | `--only` 的单个 pass：未知名字仍输出一行 `unknown pass:`，与 dev 的本地 dump 同形。

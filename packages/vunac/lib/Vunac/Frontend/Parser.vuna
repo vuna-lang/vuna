@@ -97,7 +97,7 @@ parseSourceCore events file source =
         st0 = mkState file source toks PmTool events
       in case parseSourceFile False st0 of
         ErrC e => ErrC e
-        OkC p => OkC (ParsedCore (firstOf (firstOf p)) comments toks (secondOf (firstOf p)))
+        OkC p => OkC $ ParsedCore (firstOf (firstOf p)) comments toks $ secondOf $ firstOf p
 
 -- | 工具路径的唯一入口：**一次**词法同时给出注释表与 token 流，再做语法分析。
 -- 需要注释 / 原文切片 / 保留括号的工具（fmt / lint / index / doc / LSP）用它，
@@ -187,7 +187,7 @@ semImport : Import -> Maybe CstSem
 semImport i = Just (SemImport i)
 
 semReexportImport : (Import, List ExportItem) -> Maybe CstSem
-semReexportImport p = Just (SemReexportImport (firstOf p) (secondOf p))
+semReexportImport p = Just $ SemReexportImport (firstOf p) $ secondOf p
 
 semExportNamespace : ExportItem -> Maybe CstSem
 semExportNamespace item = Just (SemExportNamespace item)
@@ -251,7 +251,7 @@ semHandleRet _ = Nothing
 
 -- op 子句的 AST 形态就是它降级出的 `Alt`（与 `handleAlt` 同一形状）。
 semHandleOp : HandleOp -> Maybe CstSem
-semHandleOp op = Just (SemAlt (handleAlt op))
+semHandleOp op = Just $ SemAlt $ handleAlt op
 
 -- | 只解析模块头与 import 区（不含声明区）：闭包扫描只要依赖边，不需要为整文件做语法分析。
 export record SourceHeader(..) where
@@ -362,7 +362,7 @@ parseModDeclBody st =
   if atKw st "module" then
     Vunac.Base.Check.bind
       (expectKw st "module")
-      (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => if atSym st2 "(" then Vunac.Base.Check.step (parseExportItems True st2) (\items, st3 => Vunac.Base.Check.bind (expectKw st3 "where") (\st4 => OkC (Just (ModDecl name True items [] [] [] (NodeRef st.openNodeId (spanOf st st4))), st4))) else Vunac.Base.Check.bind (expectKw st2 "where") (\st3 => OkC (Just (ModDecl name False [] [] [] [] (NodeRef st.openNodeId (spanOf st st3))), st3))))
+      (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => if atSym st2 "(" then Vunac.Base.Check.step (parseExportItems True st2) (\items, st3 => Vunac.Base.Check.bind (expectKw st3 "where") (\st4 => OkC (Just (ModDecl name True items [] [] [] $ NodeRef st.openNodeId $ spanOf st st4), st4))) else Vunac.Base.Check.bind (expectKw st2 "where") (\st3 => OkC (Just (ModDecl name False [] [] [] [] $ NodeRef st.openNodeId $ spanOf st st3), st3))))
   else
     OkC (Nothing, st)
 
@@ -408,7 +408,7 @@ parseExportItem st =
       if isReservedValueName op then
         ps0 st ExpectedExportItem
       else
-        OkC (XBare op (detachedNodeRef (spanOf st (advance st))), advance st)
+        OkC (XBare op (detachedNodeRef $ spanOf st $ advance st), advance st)
     _ => ps0 st ExpectedExportItem
 
 -- | `T(..)` / `T(A, B)` / `T()` 的括号体（`(` 尚未消费）。
@@ -587,7 +587,7 @@ findShadow ((ps, sp) :: rest) qs = if clauseSubsumedBy ps qs then Just sp else f
 clauseVerdict : DeclBlock -> String -> List Pat -> Span -> Maybe Diagnostic
 clauseVerdict b n [] sp =
   if anyNullary b.dbClauses then
-    Just (withLabel (Label (Just sp) "" LabelPrimary Nothing) (psMsg (DefinitionDuplicate n) [n]))
+    Just $ withLabel (Label (Just sp) "" LabelPrimary Nothing) $ psMsg (DefinitionDuplicate n) [n]
   else
     Nothing
 clauseVerdict b n pats sp =
@@ -668,7 +668,7 @@ parseDecls recover fuel st blockCol acc blocks =
               if recover then
                 let
                   st2 = recoverDecl st blockCol
-                in Vunac.Base.Check.bind (parseDecls True (fuel - 1) st2 blockCol acc (dbMarkResume (dbClose blocks))) (
+                in Vunac.Base.Check.bind (parseDecls True (fuel - 1) st2 blockCol acc $ dbMarkResume $ dbClose blocks) (
                     \r =>
                       case r of
                         (p, st3, errs) => OkC (p, st3, (::) e errs)
@@ -693,7 +693,7 @@ parseDecls recover fuel st blockCol acc blocks =
                     ErrC e
                 Nothing => parseDecls recover (fuel - 1) st1 blockCol acc2 (secondOf verdict)
         else if recover then
-          Vunac.Base.Check.bind (parseDecls True (fuel - 1) (recoverDecl st blockCol) blockCol acc (dbMarkResume (dbClose blocks))) (
+          Vunac.Base.Check.bind (parseDecls True (fuel - 1) (recoverDecl st blockCol) blockCol acc $ dbMarkResume $ dbClose blocks) (
               \r =>
                 case r of
                   -- 块首列之外的 token：报告缩进错误。恢复期不短路整份文件——跨过它继续收集
@@ -911,19 +911,19 @@ parseExportedValue op st ds =
     PTok (TIdent _) _ =>
       Vunac.Base.Check.step
         (expectDottedIdent st)
-        (\name, st1 => if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vunac.Base.Check.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)))
+        (\name, st1 => if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ spanFromStart (fileOf st) ds.declStartPos st2) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vunac.Base.Check.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ spanFromStart (fileOf st) ds.declStartPos st2) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)))
     -- 声明位带括号的符号名：`export (==) : ...` / `export (<+>) x y = ...`。
     PTok (TSym "(") _ =>
       Vunac.Base.Check.step
         (expectDeclName st)
-        (\name, st1 => if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vunac.Base.Check.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)))
+        (\name, st1 => if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ spanFromStart (fileOf st) ds.declStartPos st2) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vunac.Base.Check.step (parseClause st1 name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ spanFromStart (fileOf st) ds.declStartPos st2) (opacitySpecOf op name (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)))
     PTok (TSym sym) _ =>
       if isReservedValueName sym then
         ps1 st (ExpectedToken "value name") "value name"
       else
         let
           st1 = advance st
-        in if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue sym (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vunac.Base.Check.step (parseClause st1 sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue sym (spanFromStart (fileOf st) ds.declStartPos st2))) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2))
+        in if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue sym $ spanFromStart (fileOf st) ds.declStartPos st2) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2)) else Vunac.Base.Check.step (parseClause st1 sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue sym $ spanFromStart (fileOf st) ds.declStartPos st2) (opacitySpecOf op sym (spanFromStart (fileOf st) ds.declStartPos st2)) Nothing, st2))
     _ => ps1 st (ExpectedToken "value name") "value name"
 
 parseAxiomExport : Maybe Opacity -> PState -> DeclStart -> Check (ParsedDecl, PState)
@@ -934,7 +934,7 @@ parseAxiomExport op st ds =
     Vunac.Base.Check.step (parseAxiom st ds) (
         \decl, st1 =>
           case decl of
-            DAxiom name _ r => OkC (ParsedDecl Nothing (Just decl) (Just (ESValue name (nodeRefSpan r))) Nothing Nothing, st1)
+            DAxiom name _ r => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ nodeRefSpan r) Nothing Nothing, st1)
             _ => icInternal "parseAxiomExport: not an axiom"
       )
 
@@ -978,14 +978,14 @@ parseOpacityValue kind st ds =
     PTok (TIdent _) _ =>
       Vunac.Base.Check.step
         (expectDottedIdent st)
-        (\name, st1 => if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec name kind (spanFromStart (fileOf st) ds.declStartPos st2))) Nothing, st2)) else ps1 st (ExpectedToken "value signature") "value signature")
+        (\name, st1 => if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True name ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just $ OpacitySpec name kind $ spanFromStart (fileOf st) ds.declStartPos st2) Nothing, st2)) else ps1 st (ExpectedToken "value signature") "value signature")
     PTok (TSym sym) _ =>
       if isReservedValueName sym then
         ps1 st (ExpectedToken "value name") "value name"
       else
         let
           st1 = advance st
-        in if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just (OpacitySpec sym kind (spanFromStart (fileOf st) ds.declStartPos st2))) Nothing, st2)) else ps1 st (ExpectedToken "value signature") "value signature"
+        in if atSym st1 ":" then Vunac.Base.Check.step (parseSignature st1 True sym ds) (\decl, st2 => OkC (ParsedDecl Nothing (Just decl) Nothing (Just $ OpacitySpec sym kind $ spanFromStart (fileOf st) ds.declStartPos st2) Nothing, st2)) else ps1 st (ExpectedToken "value signature") "value signature"
     _ => ps1 st (ExpectedToken "value signature") "value signature"
 
 -- | 导出 `data`：名字/参数后允许成员列表 `(..)` / `(A, B)` / `()`。
@@ -999,7 +999,7 @@ parseDataExportLike : String -> DataKind -> Bool -> PState -> DeclStart -> Check
 parseDataExportLike kw kind lin st ds =
   Vunac.Base.Check.bind
     (expectKw st kw)
-    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.step (parseParams (stateFuel st2) st2) (\params, st3 => Vunac.Base.Check.step (parseOptionalMembers st3) (\members, st3b => Vunac.Base.Check.step (parseDataDeclAfterHead kind lin name params st3b ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing Nothing, st4))))))
+    (\st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.step (parseParams (stateFuel st2) st2) (\params, st3 => Vunac.Base.Check.step (parseOptionalMembers st3) (\members, st3b => Vunac.Base.Check.step (parseDataDeclAfterHead kind lin name params st3b ds) (\decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4))))))
 
 parseRecordExport : Bool -> PState -> DeclStart -> Check (ParsedDecl, PState)
 parseRecordExport lin st ds =
@@ -1021,7 +1021,7 @@ parseRecordExport lin st ds =
                                               (derivings, via) =>
                                                 let
                                                   decl = DRecord name params fields derivings via lin (declRefAt st ds st6)
-                                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType name members (declSpan decl))) Nothing Nothing, st6)
+                                                in OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st6)
                                         )
                                   )
                             )
@@ -1044,7 +1044,7 @@ parseClassExport st ds =
                               \methods, st5 =>
                                 let
                                   decl = DClass h.classHeadName h.classHeadParams h.classHeadSupers methods (declRefAt st ds st5)
-                                in OkC (ParsedDecl Nothing (Just decl) (Just (ESType h.classHeadName members (declSpan decl))) Nothing Nothing, st5)
+                                in OkC (ParsedDecl Nothing (Just decl) (Just $ ESType h.classHeadName members $ declSpan decl) Nothing Nothing, st5)
                             )
                       )
                 )
@@ -1124,7 +1124,7 @@ parenIsMemberList st =
     PTok (TSym "..") _ => True
     PTok (TSym ")") _ => True
     PTok (TIdent _) _ =>
-      case peekTok (advance (advance st)) of
+      case peekTok $ advance $ advance st of
         PTok (TSym ",") _ => True
         PTok (TSym ")") _ => True
         _ => False
@@ -1299,7 +1299,7 @@ parseClause st name ds =
                                   body2 =
                                     case wheres of
                                       [] => body
-                                      _ :: _ => ELet wheres body True (detachedNodeRef (spanOf st st4))
+                                      _ :: _ => ELet wheres body True $ detachedNodeRef $ spanOf st st4
                                 in OkC (DFun name pats body2 (declRefAt st ds st4), st4)
                             )
                       )
@@ -1401,7 +1401,7 @@ parseBindingDef fuel stStart st pat =
     icFuel "parser"
   else
     case pat of
-      PVar name _ => if startsPatternAtom st && canContinue st then Vunac.Base.Check.step (parseClausePatterns (stateFuel st) st) (\pats, st2 => Vunac.Base.Check.bind (checkBindersAt st pats) (\_ => Vunac.Base.Check.bind (expectSym st2 "=") (\st3 => Vunac.Base.Check.step (parseExpr (fuel - 1) st3) (\value, st4 => OkC (BIBind (Binding (PVar name (patRef pat)) (BClauses [LocalClause pats value (NodeRef stStart.openNodeId (spanOf stStart st4)) (patRef pat)]) Nothing (NodeRef stStart.openNodeId (spanOf stStart st4))), st4))))) else Vunac.Base.Check.step (parseBindingValue (fuel - 1) stStart st stStart.openNodeId pat) (\b, st2 => OkC (BIBind b, st2))
+      PVar name _ => if startsPatternAtom st && canContinue st then Vunac.Base.Check.step (parseClausePatterns (stateFuel st) st) (\pats, st2 => Vunac.Base.Check.bind (checkBindersAt st pats) (\_ => Vunac.Base.Check.bind (expectSym st2 "=") (\st3 => Vunac.Base.Check.step (parseExpr (fuel - 1) st3) (\value, st4 => OkC (BIBind (Binding (PVar name (patRef pat)) (BClauses [LocalClause pats value (NodeRef stStart.openNodeId (spanOf stStart st4)) (patRef pat)]) Nothing $ NodeRef stStart.openNodeId $ spanOf stStart st4), st4))))) else Vunac.Base.Check.step (parseBindingValue (fuel - 1) stStart st stStart.openNodeId pat) (\b, st2 => OkC (BIBind b, st2))
       _ => Vunac.Base.Check.step (parseBindingValue (fuel - 1) stStart st stStart.openNodeId pat) (\b, st2 => OkC (BIBind b, st2))
 
 parseBindingValue : Int -> PState -> PState -> Int -> Pat -> Check (Binding, PState)
@@ -1411,7 +1411,7 @@ parseBindingValue fuel stStart st nid pat =
   else
     Vunac.Base.Check.bind
       (checkBindersAt st [pat])
-      (\_ => Vunac.Base.Check.bind (expectSym st "=") (\st1 => Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\value, st2 => OkC ((Binding pat (BVal value) Nothing (NodeRef nid (spanOf stStart st2))), st2))))
+      (\_ => Vunac.Base.Check.bind (expectSym st "=") (\st1 => Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\value, st2 => OkC ((Binding pat (BVal value) Nothing $ NodeRef nid $ spanOf stStart st2), st2))))
 
 -- 条目 → ELet 绑定：把签名行存进同名定义的 `Binding.bindSig`，并校验布局约束：
 -- 签名必须先于同名定义、不能重复、不能悬空。
@@ -1543,7 +1543,7 @@ parseDataDeclAfterHead kind lin name params st ds =
                       case dv of
                         (derivings, via) =>
                           let
-                            ty = EVar "Type" (detachedNodeRef (spanOf st st1))
+                            ty = EVar "Type" $ detachedNodeRef $ spanOf st st1
                             decl = DData name params ty ctors derivings via kind DataCompact lin (declRefAt st ds st3)
                           in OkC (decl, st3)
                   )
@@ -1975,7 +1975,7 @@ parseInfix fuel nid st lhs =
     case peekTok st of
       -- 反引号中缀 `` a `f` b ``。名字是普通值名或符号名（expectValueName）；
       -- rhs 用 parseExpr（与普通中缀一致，会继续吞后续中缀），形成右嵌套链交给 Loader 重排。
-      PTok (TSym "`") p => if canContinue st then Vunac.Base.Check.step (expectValueName (advance st)) (\name, st1 => Vunac.Base.Check.bind (expectSym st1 "`") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\rhs, st3 => parseInfix (fuel - 1) nid (addBacktickShape nid st3) (EApp (EVar name (detachedNodeRef (tokenSpan (advance st)))) [lhs, rhs] (detachedNodeRef (spanOf st st3)))))) else OkC (lhs, st)
+      PTok (TSym "`") p => if canContinue st then Vunac.Base.Check.step (expectValueName (advance st)) (\name, st1 => Vunac.Base.Check.bind (expectSym st1 "`") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\rhs, st3 => parseInfix (fuel - 1) nid (addBacktickShape nid st3) (EApp (EVar name $ detachedNodeRef $ tokenSpan $ advance st) [lhs, rhs] $ detachedNodeRef $ spanOf st st3)))) else OkC (lhs, st)
       PTok (TSym op) p =>
         if canContinue st && not (isSyntaxSym op) then
           if closeParenNext st then
@@ -1988,7 +1988,7 @@ parseInfix fuel nid st lhs =
                   in OkC (sectionRightExpr op lhs (NodeRef st0.openNodeId sp), addSectionShape (spanStartOffset sp) (SectionRight op) (advance st0))
               )
           else
-            Vunac.Base.Check.step (parseExpr (fuel - 1) (advance st)) (\rhs, st2 => parseInfix (fuel - 1) nid st2 (EApp (EVar op (detachedNodeRef (tokenSpan st))) [lhs, rhs] (detachedNodeRef (spanOf st st2))))
+            Vunac.Base.Check.step (parseExpr (fuel - 1) (advance st)) (\rhs, st2 => parseInfix (fuel - 1) nid st2 (EApp (EVar op $ detachedNodeRef $ tokenSpan st) [lhs, rhs] $ detachedNodeRef $ spanOf st st2))
         else
           OkC (lhs, st)
       -- 右 section `(e op)`。只消费 op；`)` 由外层 `(` 分支消费。
@@ -2018,9 +2018,9 @@ parseNegation fuel st =
     icFuel "parser"
   else
     case peekTokAt st 1 of
-      Just (PTok (TInt n) _) => OkC (EInt (0 - n) (detachedNodeRef (spanOf st (advance (advance st)))), advance (advance st))
-      Just (PTok (TFloat raw) _) => OkC (EFloat ("-" ++ raw) (detachedNodeRef (spanOf st (advance (advance st)))), advance (advance st))
-      _ => Vunac.Base.Check.step (parseApplication (fuel - 1) (advance st)) (\e, st1 => OkC (EApp (EVar "negate" (detachedNodeRef (spanOf st (advance st)))) [e] (detachedNodeRef (spanOf st st1)), st1))
+      Just (PTok (TInt n) _) => OkC (EInt (0 - n) (detachedNodeRef $ spanOf st $ advance $ advance st), advance (advance st))
+      Just (PTok (TFloat raw) _) => OkC (EFloat ("-" ++ raw) (detachedNodeRef $ spanOf st $ advance $ advance st), advance (advance st))
+      _ => Vunac.Base.Check.step (parseApplication (fuel - 1) (advance st)) (\e, st1 => OkC (EApp (EVar "negate" $ detachedNodeRef $ spanOf st $ advance st) [e] (detachedNodeRef (spanOf st st1)), st1))
 
 parseApplication : Int -> PState -> Check (Expr, PState)
 parseApplication fuel st =
@@ -2030,7 +2030,7 @@ parseApplication fuel st =
     Vunac.Base.Check.step (parseAtom (fuel - 1) st) (
         \first, st1 =>
           if atSym st1 "@" then
-            Vunac.Base.Check.step (parseAtPayload (fuel - 1) (advance st1)) (\payload, st2 => Vunac.Base.Check.step (parseArgs (fuel - 1) st2) (\args, st3 => OkC (EApp (EVar (reservedText RsAppAt) (detachedNodeRef (spanOf st st3))) (first :: payload :: args) (detachedNodeRef (spanOf st st3)), st3)))
+            Vunac.Base.Check.step (parseAtPayload (fuel - 1) (advance st1)) (\payload, st2 => Vunac.Base.Check.step (parseArgs (fuel - 1) st2) (\args, st3 => OkC (EApp (EVar (reservedText RsAppAt) $ detachedNodeRef $ spanOf st st3) (first :: payload :: args) (detachedNodeRef (spanOf st st3)), st3)))
           else
             Vunac.Base.Check.step (parseArgs (fuel - 1) st1) (
                 \args, st2 =>
@@ -2038,8 +2038,8 @@ parseApplication fuel st =
                     [] => OkC (first, st2)
                     _ =>
                       let
-                        app = EApp first args (detachedNodeRef (spanOf st st2))
-                      in if atSym st2 "@" then Vunac.Base.Check.step (parseAtPayload (fuel - 1) (advance st2)) (\payload, st3 => OkC (EApp (EVar (reservedText RsRowAt) (detachedNodeRef (spanOf st st3))) [app, payload] (detachedNodeRef (spanOf st st3)), st3)) else OkC (app, st2)
+                        app = EApp first args $ detachedNodeRef $ spanOf st st2
+                      in if atSym st2 "@" then Vunac.Base.Check.step (parseAtPayload (fuel - 1) (advance st2)) (\payload, st3 => OkC (EApp (EVar (reservedText RsRowAt) $ detachedNodeRef $ spanOf st st3) [app, payload] (detachedNodeRef (spanOf st st3)), st3)) else OkC (app, st2)
               )
       )
 
@@ -2098,7 +2098,7 @@ parseFieldSuffix fuel st base =
     icFuel "parser"
   else if atSym st "." then
     case base of
-      EVar name _ => if dottedNameText name then Vunac.Base.Check.bind (expectSym st ".") (\st1 => Vunac.Base.Check.step (expectIdent st1) (\fname, st2 => parseFieldSuffix (fuel - 1) st2 (EVar "${name}.${fname}" (detachedNodeRef (spanFromExpr base st2))))) else parsePostfixField fuel st base
+      EVar name _ => if dottedNameText name then Vunac.Base.Check.bind (expectSym st ".") (\st1 => Vunac.Base.Check.step (expectIdent st1) (\fname, st2 => parseFieldSuffix (fuel - 1) st2 (EVar "${name}.${fname}" $ detachedNodeRef $ spanFromExpr base st2))) else parsePostfixField fuel st base
       _ => parsePostfixField fuel st base
   else
     OkC (base, st)
@@ -2111,7 +2111,7 @@ parsePostfixField fuel st base =
   else
     Vunac.Base.Check.bind
       (expectSym st ".")
-      (\st1 => Vunac.Base.Check.step (expectIdent st1) (\fname, st2 => parseFieldSuffix (fuel - 1) st2 (EField base fname (detachedNodeRef (spanFromExpr base st2)))))
+      (\st1 => Vunac.Base.Check.step (expectIdent st1) (\fname, st2 => parseFieldSuffix (fuel - 1) st2 (EField base fname $ detachedNodeRef $ spanFromExpr base st2)))
 
 -- | 名字是否是源码写出的点号名（首字符标识符起点，其余为标识符字符或 `.` 分段）。
 dottedNameText : String -> Bool
@@ -2167,11 +2167,11 @@ parseAtomBase fuel st =
       -- `f { r | x = 3 }`：这里的 `{` 是记录更新实参，标识符本身只作应用头返回，
       -- `{` 留给 `parseArgs` 按更新原子解析。记录字面量（`P { x = 1 }`）仍走下面分支。
       PTok (TIdent _) _ => Vunac.Base.Check.step (expectDottedIdent st) (\name, st1 => if atSym st1 "{" then if recordUpdateAhead st1 then OkC (EVar name (detachedNodeRef (spanOf st st1)), st1) else Vunac.Base.Check.bind (expectSym st1 "{") (\st1b => Vunac.Base.Check.step (parseRecordAssignments (fuel - 1) st1b) (\fields, st2 => OkC (ERecord name fields (detachedNodeRef (spanOf st st2)), st2))) else if macroBangAt st1 (peekPos st) name then parseMacroAtom (fuel - 1) st name else OkC (EVar name (detachedNodeRef (spanOf st st1)), st1))
-      PTok (TInt n) p => OkC (EInt n (detachedNodeRef (spanOf st (advance st))), advance st)
-      PTok (TFloat raw) p => OkC (EFloat raw (detachedNodeRef (spanOf st (advance st))), advance st)
-      PTok (TStr s) p => OkC (EStr s (detachedNodeRef (spanOf st (advance st))), advance st)
+      PTok (TInt n) p => OkC (EInt n (detachedNodeRef $ spanOf st $ advance st), advance st)
+      PTok (TFloat raw) p => OkC (EFloat raw (detachedNodeRef $ spanOf st $ advance st), advance st)
+      PTok (TStr s) p => OkC (EStr s (detachedNodeRef $ spanOf st $ advance st), advance st)
       PTok (TTmpl multi parts endP) p => withExtent CstExprKind semExpr st (\st0 => parseTemplateAtom (fuel - 1) st0 multi parts endP)
-      PTok (TKw "Type") p => OkC (EVar "Type" (detachedNodeRef (spanOf st (advance st))), advance st)
+      PTok (TKw "Type") p => OkC (EVar "Type" (detachedNodeRef $ spanOf st $ advance st), advance st)
       PTok (TSym "(") p =>
         case binderHead (advance st) of
           Just qn => if piArrowAhead (advance st) then parsePiBinder (fuel - 1) st (firstOf qn) (secondOf qn) False "(" ")" else parseParenAtom (fuel - 1) st
@@ -2207,7 +2207,7 @@ parseTemplateAtom fuel st multi parts endP =
             ps = firstOf parsed
             holes = secondOf parsed
             advanced = advance st
-            st2 = addInterpMulti (posOffset (peekPos st)) multi (addTemplateHoles st.openNodeId holes (withLastPos endP advanced))
+            st2 = addInterpMulti (posOffset (peekPos st)) multi $ addTemplateHoles st.openNodeId holes $ withLastPos endP advanced
           in OkC (EInterp ps (NodeRef st.openNodeId (spanOf st st2)), st2)
       )
 
@@ -2246,7 +2246,7 @@ parseTemplateHole fuel st fallback toks =
                 tree = nestToTreeWithSurface (lexTokensOfFrom st.sourceOf pos toks) events (parenEntriesOf toks events) st2.backtickShapes st2.sectionShapes st2.interpMultis st2.templateHoles
               in OkC (e, holeRootOf tree)
             else
-              ErrC (withLabel (Label (Just (holeSpan file pos)) "" LabelPrimary Nothing) (psMsg ExpectedEndOfExpr []))
+              ErrC $ withLabel (Label (Just (holeSpan file pos)) "" LabelPrimary Nothing) $ psMsg ExpectedEndOfExpr []
 
 -- 插值洞的位置：洞内 token 的首位置（文件在 lexer 侧已知）。
 holeSpan : String -> Pos -> Span
@@ -2254,7 +2254,7 @@ holeSpan file (Pos line col off _) = Span file line col line col off off
 
 -- 洞内 token 的 parser fuel 种子（与 `stateFuel` 同形，按 token 数线性放大）。
 toksFuel : List PTok -> Int
-toksFuel toks = stateFuelFor (natToInt (length toks))
+toksFuel toks = stateFuelFor $ natToInt $ length toks
 
 -- 洞内 token 全是文本块时拼成字符串（多行字面量在**模式**里只允许这种形态）。
 textPartsOf : List TmplPart -> Maybe String
@@ -2278,7 +2278,7 @@ parseParenAtom fuel st =
               st2 = advance st1
             in OkC (EVar (reservedText RsTupleUnit) (detachedNodeRef (spanOf st st2)), st2)
           else
-            Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\first, st2 => if atSym st2 "," then Vunac.Base.Check.step (parseParenTupleRest (fuel - 1) (advance st2) [first]) (\elems, st3 => Vunac.Base.Check.bind (foldTupleExprs (spanOf st st3) elems) (\e => OkC (e, st3))) else if atSym st2 ":" then Vunac.Base.Check.step (parseExpr (fuel - 1) (advance st2)) (\ty, st3 => Vunac.Base.Check.bind (expectSym st3 ")") (\st4 => OkC (EApp (EVar (reservedText RsAscribe) (detachedNodeRef (spanOf st st2))) [first, ty] (detachedNodeRef (spanOf st st4)), st4))) else Vunac.Base.Check.bind (expectSym st2 ")") (\st3 => OkC (first, st3)))
+            Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\first, st2 => if atSym st2 "," then Vunac.Base.Check.step (parseParenTupleRest (fuel - 1) (advance st2) [first]) (\elems, st3 => Vunac.Base.Check.bind (foldTupleExprs (spanOf st st3) elems) (\e => OkC (e, st3))) else if atSym st2 ":" then Vunac.Base.Check.step (parseExpr (fuel - 1) (advance st2)) (\ty, st3 => Vunac.Base.Check.bind (expectSym st3 ")") (\st4 => OkC (EApp (EVar (reservedText RsAscribe) $ detachedNodeRef $ spanOf st st2) [first, ty] (detachedNodeRef (spanOf st st4)), st4))) else Vunac.Base.Check.bind (expectSym st2 ")") (\st3 => OkC (first, st3)))
       )
 
 -- 元组剩余元素：进入时已消费逗号；收齐后要求 `)`。
@@ -2294,12 +2294,12 @@ parseParenTupleRest fuel st acc =
 -- 元组是扁平 n 元应用：`(a, b, c)` 是一个 arity 3 的元组节点，不再右嵌套成二元对。
 -- arity 由闭合集合 `TupleArity` 决定；超出上界在 parser 报诊断（不生成节点）。
 foldTupleExprs : Span -> List Expr -> Check Expr
-foldTupleExprs sp [] = OkC (EVar (reservedText RsTupleUnit) (detachedNodeRef sp))
+foldTupleExprs sp [] = OkC $ EVar (reservedText RsTupleUnit) $ detachedNodeRef sp
 foldTupleExprs sp [e] = OkC e
 foldTupleExprs sp elems =
   case tupleArityOfInt (List.length elems) of
     Just a =>
-      OkC (EApp (EVar (reservedText (RsTuple a)) (detachedNodeRef sp)) elems (detachedNodeRef sp))
+      OkC $ EApp (EVar (reservedText (RsTuple a)) (detachedNodeRef sp)) elems $ detachedNodeRef sp
     Nothing =>
       psErr1At sp (TupleTooManyElements (strFromInt maxTupleArity)) (strFromInt maxTupleArity)
 
@@ -2338,14 +2338,14 @@ sectionLeftExpr : String -> Expr -> NodeRef -> Expr
 sectionLeftExpr op operand r =
   ELam
     [(sectionBinderName, nodeRefSpan r)]
-    (EApp (EVar op (detachedNodeRef (nodeRefSpan r))) [EVar sectionBinderName (detachedNodeRef (nodeRefSpan r)), operand] (detachedNodeRef (nodeRefSpan r)))
+    (EApp (EVar op $ detachedNodeRef $ nodeRefSpan r) [EVar sectionBinderName (detachedNodeRef (nodeRefSpan r)), operand] $ detachedNodeRef $ nodeRefSpan r)
     r
 
 sectionRightExpr : String -> Expr -> NodeRef -> Expr
 sectionRightExpr op operand r =
   ELam
     [(sectionBinderName, nodeRefSpan r)]
-    (EApp (EVar op (detachedNodeRef (nodeRefSpan r))) [operand, EVar sectionBinderName (detachedNodeRef (nodeRefSpan r))] (detachedNodeRef (nodeRefSpan r)))
+    (EApp (EVar op $ detachedNodeRef $ nodeRefSpan r) [operand, EVar sectionBinderName (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)
     r
 
 -- Pi binder：`(x : A) -> B`、`{x : A} -> B`，以及带 quantity 的 `(0 x : A)` / `(1 x : A)`。
@@ -2427,7 +2427,7 @@ parseListExpr fuel st =
   else
     Vunac.Base.Check.bind
       (expectSym st "[")
-      (\st1 => if atSym st1 "]" then OkC (EVar (reservedText RsListNil) (detachedNodeRef (spanOf st (advance st1))), advance st1) else Vunac.Base.Check.step (parseListExprElems (fuel - 1) st1) (\elems, st2 => OkC (foldCons (detachedNodeRef (spanOf st st2)) elems, st2)))
+      (\st1 => if atSym st1 "]" then OkC (EVar (reservedText RsListNil) (detachedNodeRef $ spanOf st $ advance st1), advance st1) else Vunac.Base.Check.step (parseListExprElems (fuel - 1) st1) (\elems, st2 => OkC (foldCons (detachedNodeRef (spanOf st st2)) elems, st2)))
 
 parseListExprElems : Int -> PState -> Check (List Expr, PState)
 parseListExprElems fuel st =
@@ -2447,7 +2447,7 @@ parseListElemAt fuel e st =
   else if atSym st "@" then
     Vunac.Base.Check.bind
       (expectSym st "@")
-      (\st1 => Vunac.Base.Check.step (withLayout LayoutOff st1 (\stO => parseAtom (fuel - 1) stO)) (\nm, st2 => OkC (EApp (EVar (reservedText RsRowAt) (detachedNodeRef (spanFromExpr e st2))) [e, rowAtNameExpr nm] (detachedNodeRef (spanFromExpr e st2)), st2)))
+      (\st1 => Vunac.Base.Check.step (withLayout LayoutOff st1 (\stO => parseAtom (fuel - 1) stO)) (\nm, st2 => OkC (EApp (EVar (reservedText RsRowAt) $ detachedNodeRef $ spanFromExpr e st2) [e, rowAtNameExpr nm] (detachedNodeRef (spanFromExpr e st2)), st2)))
   else
     OkC (e, st)
 
@@ -2561,7 +2561,7 @@ parseAltBody : Int -> PState -> Check (Alt, PState)
 parseAltBody fuel st =
   Vunac.Base.Check.step
     (parsePatternSingle (stateFuel st) st)
-    (\pat, st1 => Vunac.Base.Check.bind (checkBindersAt st [pat]) (\_ => Vunac.Base.Check.bind (expectSym st1 "=>") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\body, st3 => OkC ((Alt pat body (NodeRef st.openNodeId (spanOf st st3))), st3)))))
+    (\pat, st1 => Vunac.Base.Check.bind (checkBindersAt st [pat]) (\_ => Vunac.Base.Check.bind (expectSym st1 "=>") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\body, st3 => OkC ((Alt pat body $ NodeRef st.openNodeId $ spanOf st st3), st3)))))
 
 -- `@` 后面的裸标识符是实例名**字面量**（`[Console@audit]` → 名字 "audit"）；字符串原样。
 rowAtNameExpr : Expr -> Expr
@@ -2577,7 +2577,7 @@ parsePerform fuel st =
   else
     Vunac.Base.Check.bind
       (expectKw st "perform")
-      (\st1 => Vunac.Base.Check.step (parseApplication (fuel - 1) st1) (\operand, st2 => OkC (EApp (EVar (reservedText RsPerform) (detachedNodeRef (spanOf st st2))) [operand] (detachedNodeRef (spanOf st st2)), st2)))
+      (\st1 => Vunac.Base.Check.step (parseApplication (fuel - 1) st1) (\operand, st2 => OkC (EApp (EVar (reservedText RsPerform) $ detachedNodeRef $ spanOf st st2) [operand] (detachedNodeRef (spanOf st st2)), st2)))
 
 -- ---------------------------------------------------------------
 -- `handle <comp> { ... }`
@@ -2612,7 +2612,7 @@ parseHandle fuel st =
                     \st3 =>
                       Vunac.Base.Check.step (parseHandleBody (fuel - 1) st3) (
                           \blk, st4 =>
-                            case handleExpr comp blk (detachedNodeRef (spanOf st st4)) of
+                            case handleExpr comp blk $ detachedNodeRef $ spanOf st st4 of
                               ErrC e => ErrC e
                               OkC expr => OkC (expr, st4)
                         )
@@ -2957,7 +2957,7 @@ checkNoRepeatedBinders pats =
     Nothing => OkC pats
     Just (name, sp) =>
       ErrC
-        (withLabel (Label (Just sp) "" LabelPrimary Nothing) (appendMessage " (repeated name: `${name}`)" (psMsg RepeatedPatternBinder [])))
+        (withLabel (Label (Just sp) "" LabelPrimary Nothing) $ appendMessage " (repeated name: `${name}`)" $ psMsg RepeatedPatternBinder [])
 
 -- | 一个模式的建树节点。
 parsePatternSingle : Int -> PState -> Check (Pat, PState)
@@ -2988,7 +2988,7 @@ parsePatternHead fuel st =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent _) _ => Vunac.Base.Check.step (expectDottedIdent st) (\name, st1 => if ctorPatternStart name && atSym st1 "{" then Vunac.Base.Check.step (parseRecordPatternFields (fuel - 1) st1) (\fields, st2 => OkC (PRecord name fields (detachedNodeRef (spanOf st st2)), st2)) else if ctorPatternStart name then Vunac.Base.Check.step (parsePatternAtoms (fuel - 1) st1) (\args, st2 => OkC (PCon name args (detachedNodeRef (spanOf st st2)), st2)) else if name == "_" then finishAsPattern (fuel - 1) st (PWild (detachedNodeRef (spanOf st st1))) st1 else finishAsPattern (fuel - 1) st (PVar name (detachedNodeRef (spanOf st st1))) st1)
+      PTok (TIdent _) _ => Vunac.Base.Check.step (expectDottedIdent st) (\name, st1 => if ctorPatternStart name && atSym st1 "{" then Vunac.Base.Check.step (parseRecordPatternFields (fuel - 1) st1) (\fields, st2 => OkC (PRecord name fields (detachedNodeRef (spanOf st st2)), st2)) else if ctorPatternStart name then Vunac.Base.Check.step (parsePatternAtoms (fuel - 1) st1) (\args, st2 => OkC (PCon name args (detachedNodeRef (spanOf st st2)), st2)) else if name == "_" then finishAsPattern (fuel - 1) st (PWild $ detachedNodeRef $ spanOf st st1) st1 else finishAsPattern (fuel - 1) st (PVar name $ detachedNodeRef $ spanOf st st1) st1)
       -- 符号构造子：`(sym) p1 p2`（无参时 `(sym)` 本身是空构造子模式）。
       PTok (TSym "(") _ =>
         case peekTokAt st 1 of
@@ -2997,7 +2997,7 @@ parsePatternHead fuel st =
               parsePatternAtom (fuel - 1) st
             else
               case peekTokAt st 2 of
-                Just (PTok (TSym ")") _) => Vunac.Base.Check.step (parsePatternAtoms (fuel - 1) (advance (advance (advance st)))) (\args, st2 => OkC (PCon sym args (detachedNodeRef (spanOf st st2)), st2))
+                Just (PTok (TSym ")") _) => Vunac.Base.Check.step (parsePatternAtoms (fuel - 1) $ advance $ advance $ advance st) (\args, st2 => OkC (PCon sym args (detachedNodeRef (spanOf st st2)), st2))
                 _ => parsePatternAtom (fuel - 1) st
           _ => parsePatternAtom (fuel - 1) st
       _ => parsePatternAtom (fuel - 1) st
@@ -3077,10 +3077,10 @@ parsePatternAtomBase fuel st =
     icFuel "parser"
   else
     case peekTok st of
-      PTok (TIdent "_") p => OkC (PWild (detachedNodeRef (spanOf st (advance st))), advance st)
+      PTok (TIdent "_") p => OkC (PWild (detachedNodeRef $ spanOf st $ advance st), advance st)
       PTok (TIdent _) _ => Vunac.Base.Check.step (expectDottedIdent st) (\name, st1 => if name == "_" then OkC (PWild (detachedNodeRef (spanOf st st1)), st1) else if ctorPatternStart name then OkC (PCon name [] (detachedNodeRef (spanOf st st1)), st1) else OkC (PVar name (detachedNodeRef (spanOf st st1)), st1))
-      PTok (TInt n) p => OkC (PInt n (detachedNodeRef (spanOf st (advance st))), advance st)
-      PTok (TStr s) p => OkC (PStr s (detachedNodeRef (spanOf st (advance st))), advance st)
+      PTok (TInt n) p => OkC (PInt n (detachedNodeRef $ spanOf st $ advance st), advance st)
+      PTok (TStr s) p => OkC (PStr s (detachedNodeRef $ spanOf st $ advance st), advance st)
       -- 多行字面量模式只允许**无洞**（等价于普通字符串字面量模式）；带洞不支持。
       PTok (TTmpl multi parts endP) p =>
         case textPartsOf parts of
@@ -3107,7 +3107,7 @@ parseListPattern fuel st =
   else
     Vunac.Base.Check.bind
       (expectSym st "[")
-      (\st1 => if atSym st1 "]" then OkC (PCon (reservedText RsListNil) [] (detachedNodeRef (spanOf st (advance st1))), advance st1) else Vunac.Base.Check.step (parseListPatternElems (fuel - 1) st1) (\pats, st2 => OkC (foldPCon (detachedNodeRef (spanOf st st2)) pats, st2)))
+      (\st1 => if atSym st1 "]" then OkC (PCon (reservedText RsListNil) [] (detachedNodeRef $ spanOf st $ advance st1), advance st1) else Vunac.Base.Check.step (parseListPatternElems (fuel - 1) st1) (\pats, st2 => OkC (foldPCon (detachedNodeRef (spanOf st st2)) pats, st2)))
 
 parseListPatternElems : Int -> PState -> Check (List Pat, PState)
 parseListPatternElems fuel st =
@@ -3135,11 +3135,11 @@ parsePatternTupleRest fuel st acc =
 
 -- 元组模式同样是扁平 n 元应用；arity 上界与表达式共用一套闭合集合。
 foldTuplePats : Span -> List Pat -> Check Pat
-foldTuplePats sp [] = OkC (PCon (reservedText RsTupleUnit) [] (detachedNodeRef sp))
+foldTuplePats sp [] = OkC $ PCon (reservedText RsTupleUnit) [] $ detachedNodeRef sp
 foldTuplePats sp [p] = OkC p
 foldTuplePats sp pats =
   case tupleArityOfInt (List.length pats) of
-    Just a => OkC (PCon (reservedText (RsTuple a)) pats (detachedNodeRef sp))
+    Just a => OkC $ PCon (reservedText (RsTuple a)) pats $ detachedNodeRef sp
     Nothing =>
       psErr1At sp (TupleTooManyElements (strFromInt maxTupleArity)) (strFromInt maxTupleArity)
 

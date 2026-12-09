@@ -38,7 +38,7 @@ handleConsole n ret opH comp = handleCore (Named n ConsoleOp) "console" n ret op
 consoleOpHIOHost : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (Base.Effect.Core.resIdx i o -> a) -> a
 consoleOpHIOHost i op k =
   case op of
-    Print s => k (natFromInt (runHost (@vuna@host@print s)))
+    Print s => k $ natFromInt $ runHost (@vuna@host@print s)
     EPrint s => k (runHost (@vuna@prim_eff_eprint s))
 
 -- | 库机器上的 op 解释：行是 `Eff [HostOp]`，原语直接在同一行里执行。

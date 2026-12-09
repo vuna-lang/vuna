@@ -48,7 +48,7 @@ dirOf path =
 
 dropLast : List String -> List String
 dropLast [] = []
-dropLast xs = reverse (drop 1 (reverse xs))
+dropLast xs = reverse $ drop 1 $ reverse xs
 
 joinPathSlash : List String -> String
 joinPathSlash [] = "/"
@@ -73,7 +73,7 @@ searchBackend (d :: rest) target =
   else
     do
       exists <- fsFileExists (backendPath d target)
-      if exists then pure (Just (backendPath d target)) else searchBackend rest target
+      if exists then pure $ Just $ backendPath d target else searchBackend rest target
 
 -- | 编译到非 OCaml 目标：检查 + Lowering，再把 IR 交给后端插件。
 --   默认 O2（测试 / 旧调用方不需要知道级别）。
@@ -113,7 +113,7 @@ dispatch _level target program printResult outDir =
       do
         backend <- findBackend target
         case backend of
-          Nothing => pure (ErrC (missingBackendDiag target))
+          Nothing => pure $ ErrC $ missingBackendDiag target
           Just bin => dispatchWith target bin program0 printResult outDir
 
 -- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
@@ -126,7 +126,7 @@ dispatchNative level program printResult outDir =
     let
       fullChecks = stage == "all"
     in case NativeModule.buildWithLevel level fullChecks program printResult of
-      NativeModel.NativeRejected err => pure (ErrC (diagNoLoc SevError PhCodegen CatCodegen "" (NativeModel.nativeErrText err)))
+      NativeModel.NativeRejected err => pure $ ErrC $ diagNoLoc SevError PhCodegen CatCodegen "" $ NativeModel.nativeErrText err
       NativeModel.NativeOk mod =>
         let
           files = NativeRender.renderFiles mod
@@ -247,14 +247,14 @@ runBackend target bin irText printResult outDir =
     _ <- if hasFiles then fsRemoveFile (filesPathOf outDir target) else pure 0
     _ <- if hasDiag then fsRemoveFile (diagPathOf outDir target) else pure 0
     if timedOut then
-      pure (ErrC (pluginTimedOutDiag target duration))
+      pure $ ErrC $ pluginTimedOutDiag target duration
     else if code == 0 then
       let
         names = splitNames filesPayload
         diags = decodedDiags payload
       in pure (OkC (names, diags))
     else
-      pure (ErrC (firstDiagOr (decodedDiags payload) target code))
+      pure $ ErrC $ firstDiagOr (decodedDiags payload) target code
 
 decodedDiags : String -> List Diagnostic
 decodedDiags payload =

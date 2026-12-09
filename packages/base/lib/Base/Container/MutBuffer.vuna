@@ -56,7 +56,7 @@ toString m = pure (@vuna@prim_mbufToString (raw m))
 
 -- | 引入一个空缓冲的作用域：结束时标记关闭、内容丢弃。
 export withMutBuffer : {b : Type} -> {r : Row} -> (MutBuffer -> Eff (MutOp :: r) b) -> Eff r b
-withMutBuffer body = dropEffHead (body (MutBuffer (@vuna@prim_mbufNew (natToInt 0))))
+withMutBuffer body = dropEffHead $ body $ MutBuffer (@vuna@prim_mbufNew (natToInt 0))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃缓冲。
 export withMutBufferPure : {b : Type} -> (MutBuffer -> Eff (MutOp :: Nil) b) -> b

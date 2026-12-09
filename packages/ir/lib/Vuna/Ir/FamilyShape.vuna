@@ -45,7 +45,7 @@ irCtorTagGo (p :: rest) name i = if firstOf p == name then Just i else irCtorTag
 export irCtorArityIn : List (String, List IrTy) -> String -> Maybe Int
 irCtorArityIn [] _ = Nothing
 irCtorArityIn (p :: rest) name =
-  if firstOf p == name then Just (lenOf (secondOf p)) else irCtorArityIn rest name
+  if firstOf p == name then Just $ lenOf $ secondOf p else irCtorArityIn rest name
 
 -- | 族内最大构造子 arity（补齐字段用）。
 export irMaxArityIn : List (String, List IrTy) -> Int

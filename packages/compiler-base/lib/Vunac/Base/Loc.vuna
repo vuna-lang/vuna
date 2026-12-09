@@ -297,7 +297,7 @@ stripDotSlashPath path =
 -- 写接口时用它把 `msDefLocs` 存成与调用方 CWD 无关的形式；读侧再用同一函数即可幂等。
 export locationPathUnder : List String -> String -> String -> String
 locationPathUnder roots dir path =
-  stripDotSlashPath (stripPathPrefix dir (stripRootsPath roots path))
+  stripDotSlashPath $ stripPathPrefix dir $ stripRootsPath roots path
 
 -- | 候选建议：与出错名相似的名字（诊断）。无相似项返回空串。
 export suggest : String -> List String -> String

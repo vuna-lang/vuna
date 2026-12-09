@@ -181,7 +181,7 @@ forAll name prop pred =
   else
     case r.prFailure of
       Nothing => failedWith name (failureOf name "pass" "fail" "property failed")
-      Just ce => failedWith name (failureOf ("property: " ++ name) (prop.propertyRender ce.ceShrunk) (prop.propertyRender ce.ceValue) (counterexampleText prop ce))
+      Just ce => failedWith name $ failureOf ("property: " ++ name) (prop.propertyRender ce.ceShrunk) (prop.propertyRender ce.ceValue) $ counterexampleText prop ce
 
 -- ---------------------------------------------------------------
 -- 声明式期望
@@ -268,12 +268,12 @@ expectLabelOf (EFileText path) = "text-file:${path}"
 -- | 把仓库根 / base / 临时根折成 `<ROOT>` / `<BASE>` / `<TMP>`。
 export normalizePaths : String -> String -> String -> String -> String
 normalizePaths root base tmp text =
-  replaceAll root "<ROOT>" (replaceAll tmp "<TMP>" (replaceAll base "<BASE>" text))
+  replaceAll root "<ROOT>" $ replaceAll tmp "<TMP>" $ replaceAll base "<BASE>" text
 
 -- | 把 `0x...` 地址折成 `<ADDR>`。
 export normalizeAddresses : String -> String
 normalizeAddresses text =
-  strPack (reverse (addrGo (natToInt (byteLength text) + 1) (strUnpack text) []))
+  strPack $ reverse $ addrGo (natToInt (byteLength text) + 1) (strUnpack text) []
 
 -- | 内部：地址扫描（累积逆序字节）；`fuel` 每步递减，保证终止性。
 addrGo : Int -> List Int -> List Int -> List Int
@@ -303,7 +303,7 @@ isHexByte c = (c >= 48 && c <= 57) || (c >= 97 && c <= 102) || (c >= 65 && c <= 
 -- | 把数字 + 时间单位（`ms` / `s` / `us`）折成 `<DUR>`。
 export normalizeDurations : String -> String
 normalizeDurations text =
-  strPack (reverse (durGo (natToInt (byteLength text) + 1) (strUnpack text) []))
+  strPack $ reverse $ durGo (natToInt (byteLength text) + 1) (strUnpack text) []
 
 -- | 内部：时长扫描（累积逆序字节）；`fuel` 每步递减，保证终止性。
 durGo : Int -> List Int -> List Int -> List Int
@@ -351,7 +351,7 @@ dropDurationUnit rest = rest
 -- | 一次完成路径 / 地址 / 时长归一化。
 export normalizeAll : String -> String -> String -> String -> String
 normalizeAll root base tmp text =
-  normalizeDurations (normalizeAddresses (normalizePaths root base tmp text))
+  normalizeDurations $ normalizeAddresses $ normalizePaths root base tmp text
 
 -- ---------------------------------------------------------------
 -- 内部：事件 / 通道 / 字符串工具

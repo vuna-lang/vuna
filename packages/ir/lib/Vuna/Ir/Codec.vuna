@@ -51,7 +51,7 @@ encSpan : Span -> List String -> List String
 encSpan sp acc =
   B.encStr
     (spanFile sp)
-    (B.encInt (spanStartLine sp) (B.encInt (spanStartCol sp) (B.encInt (spanEndLine sp) (B.encInt (spanEndCol sp) (B.encInt (spanStartOffset sp) (B.encInt (spanEndOffset sp) acc))))))
+    (B.encInt (spanStartLine sp) $ B.encInt (spanStartCol sp) $ B.encInt (spanEndLine sp) $ B.encInt (spanEndCol sp) $ B.encInt (spanStartOffset sp) $ B.encInt (spanEndOffset sp) acc)
 
 encSpanM : Maybe Span -> List String -> List String
 encSpanM sp acc = B.encMaybe encSpan sp acc
@@ -100,9 +100,8 @@ encIrTy fuel ty acc =
       IrTyOpaque => B.encTag 5 acc
       IrTyArray a => B.encTag 6 (encIrTy (fuel - 1) a acc)
       IrTyRef a => B.encTag 7 (encIrTy (fuel - 1) a acc)
-      IrTyData f xs => B.encTag 8 (B.encStr f (encIrTys (fuel - 1) xs acc))
-      IrTyFun d c => B.encTag 9 (encIrTy (fuel - 1) d (encIrTy (fuel - 1) c acc))
-      IrTyBoxed => B.encTag 10 acc
+      IrTyData f xs => B.encTag 8 $ B.encStr f $ encIrTys (fuel - 1) xs acc
+      IrTyFun d c => B.encTag 9 $ encIrTy (fuel - 1) d $ encIrTy (fuel - 1) c acc
 
 encIrTys : Int -> List IrTy -> List String -> List String
 encIrTys fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrTysGo fuel xs acc
@@ -161,7 +160,6 @@ decIrTyTag 6 fuel c = decIrTyWrap IrTyArray fuel c
 decIrTyTag 7 fuel c = decIrTyWrap IrTyRef fuel c
 decIrTyTag 8 fuel c = decIrTyData fuel c
 decIrTyTag 9 fuel c = decIrTyFun fuel c
-decIrTyTag 10 fuel c = Just (IrTyBoxed, c)
 decIrTyTag _ fuel c = Nothing
 
 decIrTyWrap : (IrTy -> IrTy) -> Int -> B.Cur -> Maybe (IrTy, B.Cur)
@@ -209,7 +207,7 @@ encBinder : Int -> IrBinder -> List String -> List String
 encBinder fuel b acc =
   B.encInt
     b.irBinderId
-    (encBName b.irBinderName (B.encBool b.irBinderErased (encIrTyM (fuel - 1) b.irBinderTy acc)))
+    (encBName b.irBinderName $ B.encBool b.irBinderErased $ encIrTyM (fuel - 1) b.irBinderTy acc)
 
 decBinder : Int -> B.Cur -> Maybe (IrBinder, B.Cur)
 decBinder fuel c = B.thenPair (B.decInt fuel c) (\id, c1 => decBinder0 fuel c1 id)
@@ -322,7 +320,7 @@ encFieldsGo fuel xs acc =
   else
     case xs of
       [] => acc
-      (k, v) :: rest => B.encStr k (encIr (fuel - 1) v (encFieldsGo (fuel - 1) rest acc))
+      (k, v) :: rest => B.encStr k $ encIr (fuel - 1) v $ encFieldsGo (fuel - 1) rest acc
 
 decFields : Int -> B.Cur -> Maybe (List (String, Ir), B.Cur)
 decFields fuel c =
@@ -355,44 +353,44 @@ encIrCases fuel (IrGlobal name) acc = B.encTag 1 (B.encStr name acc)
 encIrCases fuel (IrCtor fam ctor tys args) acc =
   B.encTag
     2
-    (B.encStr fam (B.encStr ctor (B.encMaybe (encIrTys (fuel - 1)) tys (encIrs (fuel - 1) args acc))))
+    (B.encStr fam $ B.encStr ctor $ B.encMaybe (encIrTys (fuel - 1)) tys $ encIrs (fuel - 1) args acc)
 encIrCases fuel (IrProj base fam field resTy) acc =
-  B.encTag 4 (encIr (fuel - 1) base (B.encStr fam (B.encStr field (encIrTyM (fuel - 1) resTy acc))))
+  B.encTag 4 $ encIr (fuel - 1) base $ B.encStr fam $ B.encStr field $ encIrTyM (fuel - 1) resTy acc
 encIrCases fuel (IrRecUpd base fam fields resTy) acc =
   B.encTag
     5
-    (encIr (fuel - 1) base (B.encStr fam (encFields (fuel - 1) fields (encIrTyM (fuel - 1) resTy acc))))
+    (encIr (fuel - 1) base $ B.encStr fam $ encFields (fuel - 1) fields $ encIrTyM (fuel - 1) resTy acc)
 encIrCases fuel (IrRt sym) acc = B.encTag 6 (B.encStr (irRtSymText sym) acc)
 encIrCases fuel (IrRtApp sym args) acc =
-  B.encTag 7 (B.encStr (irRtSymText sym) (encIrs (fuel - 1) args acc))
+  B.encTag 7 $ B.encStr (irRtSymText sym) $ encIrs (fuel - 1) args acc
 encIrCases fuel (IrCast from to inner) acc =
-  B.encTag 8 (encIrTyM (fuel - 1) from (encIrTyM (fuel - 1) to (encIr (fuel - 1) inner acc)))
+  B.encTag 8 $ encIrTyM (fuel - 1) from $ encIrTyM (fuel - 1) to $ encIr (fuel - 1) inner acc
 encIrCases fuel (IrInt n) acc = B.encTag 9 (B.encInt n acc)
 encIrCases fuel (IrStr s) acc = B.encTag 10 (B.encStr s acc)
 encIrCases fuel (IrBool b) acc = B.encTag 11 (B.encBool b acc)
 encIrCases fuel (IrFloatLit s) acc = B.encTag 12 (B.encStr s acc)
 encIrCases fuel (IrLet bs scrut body) acc =
-  B.encTag 13 (encBinders (fuel - 1) bs (encIr (fuel - 1) scrut (encIr (fuel - 1) body acc)))
+  B.encTag 13 $ encBinders (fuel - 1) bs $ encIr (fuel - 1) scrut $ encIr (fuel - 1) body acc
 encIrCases fuel (IrLam bs bodyTy body) acc =
-  B.encTag 14 (encBinders (fuel - 1) bs (encIrTyM (fuel - 1) bodyTy (encIr (fuel - 1) body acc)))
+  B.encTag 14 $ encBinders (fuel - 1) bs $ encIrTyM (fuel - 1) bodyTy $ encIr (fuel - 1) body acc
 encIrCases fuel (IrApp appTy f a) acc =
-  B.encTag 15 (encAppTy (fuel - 1) appTy (encIr (fuel - 1) f (encIr (fuel - 1) a acc)))
+  B.encTag 15 $ encAppTy (fuel - 1) appTy $ encIr (fuel - 1) f $ encIr (fuel - 1) a acc
 encIrCases fuel (IrTail inner) acc = B.encTag 16 (encIr (fuel - 1) inner acc)
 encIrCases fuel (IrIf cond th el) acc =
-  B.encTag 17 (encIr (fuel - 1) cond (encIr (fuel - 1) th (encIr (fuel - 1) el acc)))
+  B.encTag 17 $ encIr (fuel - 1) cond $ encIr (fuel - 1) th $ encIr (fuel - 1) el acc
 encIrCases fuel (IrCase scrutTy resTy scrut alts) acc =
   B.encTag
     18
-    (encIrTyM (fuel - 1) scrutTy (encIrTyM (fuel - 1) resTy (encIr (fuel - 1) scrut (encAlts (fuel - 1) alts acc))))
+    (encIrTyM (fuel - 1) scrutTy $ encIrTyM (fuel - 1) resTy $ encIr (fuel - 1) scrut $ encAlts (fuel - 1) alts acc)
 encIrCases fuel (IrNatCase scrut fresh zero succ catch) acc =
   B.encTag
     19
-    (encIr (fuel - 1) scrut (B.encInt fresh (encAltM (fuel - 1) zero (encAltM (fuel - 1) succ (encAltM (fuel - 1) catch acc)))))
+    (encIr (fuel - 1) scrut $ B.encInt fresh $ encAltM (fuel - 1) zero $ encAltM (fuel - 1) succ $ encAltM (fuel - 1) catch acc)
 encIrCases fuel (IrConcatMany parts) acc = B.encTag 20 (encIrs (fuel - 1) parts acc)
 encIrCases fuel (IrEffThunk fam ctor unitTy arity prim) acc =
   B.encTag
     21
-    (B.encStr fam (B.encStr ctor (encIrTy (fuel - 1) unitTy (B.encInt arity (encIr (fuel - 1) prim acc)))))
+    (B.encStr fam $ B.encStr ctor $ encIrTy (fuel - 1) unitTy $ B.encInt arity $ encIr (fuel - 1) prim acc)
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -657,9 +655,9 @@ encTyDecl fuel decl acc =
     acc
   else
     case decl of
-      IrVariantDecl fam arity ctors => B.encTag 0 (B.encStr fam (B.encInt arity (B.encList (B.encPair B.encStr (encIrTys (fuel - 1))) ctors acc)))
-      IrRecordDecl fam arity order tys => B.encTag 1 (B.encStr fam (B.encInt arity (B.encList (B.encPair B.encInt B.encStr) order (encIrTys (fuel - 1) tys acc))))
-      IrUnboxedDecl fam arity ty => B.encTag 2 (B.encStr fam (B.encInt arity (encIrTy (fuel - 1) ty acc)))
+      IrVariantDecl fam arity ctors => B.encTag 0 $ B.encStr fam $ B.encInt arity $ B.encList (B.encPair B.encStr (encIrTys (fuel - 1))) ctors acc
+      IrRecordDecl fam arity order tys => B.encTag 1 $ B.encStr fam $ B.encInt arity $ B.encList (B.encPair B.encInt B.encStr) order $ encIrTys (fuel - 1) tys acc
+      IrUnboxedDecl fam arity ty => B.encTag 2 $ B.encStr fam $ B.encInt arity $ encIrTy (fuel - 1) ty acc
 
 decTyDecl : Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
 decTyDecl fuel c =
@@ -724,7 +722,7 @@ encDef fuel decl acc =
     acc
   else
     case decl of
-      IrDef name arity deps ty body recOk initGuard span => B.encTag 0 (B.encStr name (B.encInt arity (encStrs deps (encIrTyM (fuel - 1) ty (encIr (fuel - 1) body (B.encBool recOk (B.encBool initGuard (encSpanM span acc))))))))
+      IrDef name arity deps ty body recOk initGuard span => B.encTag 0 $ B.encStr name $ B.encInt arity $ encStrs deps $ encIrTyM (fuel - 1) ty $ encIr (fuel - 1) body $ B.encBool recOk $ B.encBool initGuard $ encSpanM span acc
 
 decDef : Int -> B.Cur -> Maybe (IrDef, B.Cur)
 decDef fuel c =
@@ -789,7 +787,7 @@ encEntry fuel e acc =
   encIr
     (fuel - 1)
     e.irEntryShow
-    (B.encStr e.irEntryMain (B.encBool e.irEntryIsAction (B.encMaybe B.encStr e.irEntryRunMain (encStrs e.irEntryHandlers (encStrs e.irEntryRowTags acc)))))
+    (B.encStr e.irEntryMain $ B.encBool e.irEntryIsAction $ B.encMaybe B.encStr e.irEntryRunMain $ encStrs e.irEntryHandlers $ encStrs e.irEntryRowTags acc)
 
 decEntry : Int -> B.Cur -> Maybe (IrEntry, B.Cur)
 decEntry fuel c = B.thenPair (decIr fuel c) (\show, c1 => decEntry1 fuel c1 show)
@@ -823,7 +821,7 @@ decEntry5 fuel c show main isAction runMain handlers =
 -- IrListFam / IrShared
 -- ---------------------------------------------------------------
 encListFam : IrListFam -> List String -> List String
-encListFam (IrListFam fam nil cons) acc = B.encStr fam (B.encStr nil (B.encStr cons acc))
+encListFam (IrListFam fam nil cons) acc = B.encStr fam $ B.encStr nil $ B.encStr cons acc
 
 decListFam : Int -> B.Cur -> Maybe (IrListFam, B.Cur)
 decListFam fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decListFam1 fuel c1 fam)
@@ -862,14 +860,14 @@ encCtorShape (a, b, flags) acc =
 encShared : IrShared -> List String -> List String
 encShared s acc =
   B.encList
-    (B.encPair B.encStr (B.encList (B.encPair B.encInt B.encStr)))
+    (B.encPair B.encStr $ B.encList $ B.encPair B.encInt B.encStr)
     s.irSharedRecordFields
-    (B.encMaybe encListFam s.irSharedListFam (B.encBool s.irSharedUsesFloat (B.encBool s.irSharedUsesTrace (B.encBool s.irSharedUsesObs (B.encList encNamedInt s.irSharedDefLocs (B.encList encCtorShape s.irSharedCtorShapes (B.encBool s.irSharedUsesHost (B.encBool s.irSharedUsesEff (B.encBool s.irSharedVecFlat acc)))))))))
+    (B.encMaybe encListFam s.irSharedListFam $ B.encBool s.irSharedUsesFloat $ B.encBool s.irSharedUsesTrace $ B.encBool s.irSharedUsesObs $ B.encList encNamedInt s.irSharedDefLocs $ B.encList encCtorShape s.irSharedCtorShapes $ B.encBool s.irSharedUsesHost $ B.encBool s.irSharedUsesEff $ B.encBool s.irSharedVecFlat acc)
 
 decShared : Int -> B.Cur -> Maybe (IrShared, B.Cur)
 decShared fuel c =
   B.thenPair
-    (B.decList (B.decPair B.decStr (B.decList (B.decPair B.decInt B.decStr))) fuel c)
+    (B.decList (B.decPair B.decStr $ B.decList $ B.decPair B.decInt B.decStr) fuel c)
     (\recFields, c1 => decShared1 fuel c1 recFields)
 
 decShared1 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe (IrShared, B.Cur)
@@ -934,7 +932,7 @@ encUnit fuel u acc =
     B.encList
       (encTyDecl (fuel - 1))
       u.irUnitTyDecls
-      (B.encList (encGroup (fuel - 1)) u.irUnitGroups (B.encBool u.irUnitHasListFamily (encStrs u.irUnitTypeRefs (B.encMaybe (encEntry (fuel - 1)) u.irUnitEntry acc))))
+      (B.encList (encGroup (fuel - 1)) u.irUnitGroups $ B.encBool u.irUnitHasListFamily $ encStrs u.irUnitTypeRefs $ B.encMaybe (encEntry (fuel - 1)) u.irUnitEntry acc)
 
 decUnit : Int -> B.Cur -> Maybe (IrUnit, B.Cur)
 decUnit fuel c = B.thenPair (B.decList decTyDecl fuel c) (\tyDecls, c1 => decUnit1 fuel c1 tyDecls)

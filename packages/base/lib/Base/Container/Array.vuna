@@ -28,7 +28,7 @@ mapFrom f a out i k =
   if k <= 0 then
     out
   else
-    mapFrom f a (MutDynArray.pushScoped out (f (arrayGet a i))) (i + 1) (k - 1)
+    mapFrom f a (MutDynArray.pushScoped out $ f $ arrayGet a i) (i + 1) (k - 1)
 
 -- | 按位置生成数组：第 `i` 项是 `f i`（O(n)；构建期走作用域 `MutDynArray`，收尾一次拷贝）。
 export init : Nat -> (Nat -> a) -> Array a
@@ -38,7 +38,7 @@ init n f =
 -- | 内部：`init` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
 initFrom : {s : Type} -> (Nat -> a) -> (1 out : MutDynArray.Scoped s a) -> Int -> Int -> MutDynArray.Scoped s a
 initFrom f out i k =
-  if k <= 0 then out else initFrom f (MutDynArray.pushScoped out (f (natFromInt i))) (i + 1) (k - 1)
+  if k <= 0 then out else initFrom f (MutDynArray.pushScoped out $ f $ natFromInt i) (i + 1) (k - 1)
 
 instance Functor Array where
   fmap f a = map f a

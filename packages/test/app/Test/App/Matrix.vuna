@@ -39,7 +39,7 @@ tagsOf matrix = ["layer:${layerOf matrix}", "matrix:${matrix}"]
 -- | 派生执行标签：`layer:` / `matrix:` 两组 tag 加每个目标的 `backend:<目标>`。
 -- 核心 `Test.Engine` 只按字符串等值过滤这些标签，不认识分类与后端名字。
 export labelsOf : String -> List String
-labelsOf matrix = append (tagsOf matrix) (map backendLabel (targetsOf matrix))
+labelsOf matrix = append (tagsOf matrix) $ map backendLabel $ targetsOf matrix
 
 -- | 目标 → 后端标签。
 backendLabel : String -> String

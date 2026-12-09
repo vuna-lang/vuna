@@ -42,7 +42,7 @@ dumpIr onlys after ctx entry =
 -- | `--only <pass>...`：整条机器链照常跑，只打印点名 pass 之后的定义文本。
 -- 不跳过任何 pass；名字来自 `Ir.Passes`（未知名字在输出里显式报错）。
 dumpOnly : List String -> IrProgram -> Check String
-dumpOnly names program = OkC (joinWith "\n\n" (map (dumpOnePass program) names))
+dumpOnly names program = OkC $ joinWith "\n\n" $ map (dumpOnePass program) names
 
 dumpOnePass : IrProgram -> String -> String
 dumpOnePass program name =
@@ -103,7 +103,7 @@ dumpCps program =
     Ok u1 =>
       let
         shared = program.irProgShared
-      in OkC (renderProgram (IrProgram shared u1))
+      in OkC $ renderProgram $ IrProgram shared u1
 
 -- | ANF 幂等门禁的调试面：`--after anf` / `--after anf2` 分别对定义做 1 / 2 次
 -- `anfProgramDefs`，两份文本逐字节相同才算幂等。

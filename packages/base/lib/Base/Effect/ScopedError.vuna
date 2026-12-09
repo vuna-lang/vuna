@@ -22,7 +22,7 @@ throwExn n msg = sendCore (Named n ExnOp) "exn" n (ThrowExn msg)
 
 -- | 把子计算 `comp` 包成 `Try` 操作交给 handler，返回 `Result a`（`Ok` 值 / `Err` 消息）。
 export tryWith : (n : String) -> {a : Type} -> {r : Row} -> Eff (Named n ExnOp :: r) a -> Eff (Named n ExnOp :: r) (Result a)
-tryWith n comp = sendCore (Named n ExnOp) "exn" n (Try (scope comp))
+tryWith n comp = sendCore (Named n ExnOp) "exn" n $ Try $ scope comp
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
 export handleExn : (n : String) -> {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (Base.Effect.Core.resIdx i o -> b) -> b) -> Eff (Named n ExnOp :: r) a -> Eff r b

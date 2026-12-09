@@ -250,7 +250,7 @@ loadManifestAt path =
                   OkC validated => OkC validated
           )
     else
-      pure (pkgPath1 path (MissingManifest (normalizePath (manifestDir path))) (normalizePath (manifestDir path)))
+      pure $ pkgPath1 path (MissingManifest $ normalizePath $ manifestDir path) $ normalizePath $ manifestDir path
 
 manifestNameString : Manifest -> String
 manifestNameString manifest =
@@ -297,7 +297,7 @@ mismatchMessage (Just expected) actual =
 loadStoreDependency : Member nFs FsOp r, Member nEnv EnvOp r, Member MutOp r => MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Dependency -> Eff r (Check Package)
 loadStoreDependency memo storeRoot fuel stack dep =
   case depHashOf dep of
-    Nothing => pure (pkgNoLoc1 (NotMaterialized (depAliasOf dep)) (depAliasOf dep))
+    Nothing => pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
     Just hash =>
       do
         let
@@ -325,9 +325,9 @@ loadStoreDependency memo storeRoot fuel stack dep =
                                 ErrC e => pure (ErrC e)
                                 OkC _ => pure (OkC pkg)
               else
-                pure (pkgNoLoc1 (NotMaterialized (depAliasOf dep)) (depAliasOf dep))
+                pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
           else
-            pure (pkgNoLoc1 (NotMaterialized (depAliasOf dep)) (depAliasOf dep))
+            pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
 
 -- ---------------------------------------------------------------- store 出处
 -- 物化视图的出处记录（`.origin`）：每行一个 `depSourceText`，由 `vuna deps fetch` /
@@ -383,9 +383,9 @@ verifyProvenanceEff dep dir =
     if exists then
       do
         originText <- fsReadFile recordPath
-        if originRecorded dep originText then pure (OkC 0) else pure (ErrC (provenanceDiagnostic dep originText))
+        if originRecorded dep originText then pure (OkC 0) else pure $ ErrC $ provenanceDiagnostic dep originText
     else
-      pure (ErrC (provenanceDiagnostic dep ""))
+      pure $ ErrC $ provenanceDiagnostic dep ""
 
 -- 依赖声明了语义身份（`identity`）时校验；未声明则跳过（内容摘要负责完整性）。
 verifyIdentityEff : Member nFs FsOp r => Dependency -> String -> Manifest -> Eff r (Check Int)
@@ -502,12 +502,12 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
     let
       normalized = normalizePath dir
     in if memStackDir normalized stack then
-      pure (pkgInvalid (cycleMessage normalized depName stack))
+      pure $ pkgInvalid $ cycleMessage normalized depName stack
     else
       do
         cached <- memoLookup memo normalized
         case cached of
-          Just pkg => if dependencyNameOk depName (packageName pkg) then pure (OkC pkg) else pure (pkgInvalid (mismatchMessage depName (packageName pkg)))
+          Just pkg => if dependencyNameOk depName (packageName pkg) then pure (OkC pkg) else pure $ pkgInvalid $ mismatchMessage depName $ packageName pkg
           Nothing =>
             do
               manifestR <- loadManifestAt "${normalized}/vuna.toml"
@@ -530,7 +530,7 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
                                 _ <- memoInsert memo normalized pkg
                                 pure (OkC pkg)
                       else
-                        pure (pkgInvalid (mismatchMessage depName name))
+                        pure $ pkgInvalid $ mismatchMessage depName name
 
 -- ---------------------------------------------------------------- 包名唯一性
 -- 包名不是纯标签，它参与语义判定：`Loader.rootAllows` 的「同包永远可见」

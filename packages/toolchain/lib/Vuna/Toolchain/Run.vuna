@@ -353,7 +353,7 @@ runTarget parsed passthrough dir target =
             -- 不能用 `envExecPath`：`run` 本身是 `vuna-toolchain` 插件进程。
             vunaEnv <- envGetEnv "VUNA"
             let prog = if vunaEnv == "" then "vuna" else vunaEnv
-            buildCode <- childRunIn "." (append [prog, "pack", dir] (append targetArgs (append optFlag (append releaseFlag (append pkgFlag outFlag)))))
+            buildCode <- childRunIn "." $ append [prog, "pack", dir] $ append targetArgs $ append optFlag $ append releaseFlag $ append pkgFlag outFlag
             if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
 
 -- | 内部：`--target` 的值，缺省为 `ocaml`。
@@ -435,7 +435,7 @@ execArtifact prefix targetName passthrough pkgDir name relOut absOut =
         do
           runner <- wasmRunner
           case runner of
-            Just r => childRunIn pkgDir (append prefix (append ["node", r, "${relOut}/main.wasm"] passthrough))
+            Just r => childRunIn pkgDir $ append prefix $ append ["node", r, "${relOut}/main.wasm"] passthrough
             Nothing => runError "wasm runner not found: set VUNA_WASM_RUNNER to wasm-host/run.mjs (Node is required for --target wasm)"
       else
         runError "wasm artifact not found: ${absOut}/main.wasm (build the package first, or drop --no-build)"

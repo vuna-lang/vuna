@@ -106,7 +106,7 @@ dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
     preloaded =
       withBuiltinModules
         ctx
-        (append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces)))
+        (append (modulesOfIfaces depIfaces) $ reverse $ map moduleOfIface cleanIfaces)
     allIfaces = append depIfaces cleanIfaces
   in do
     _ <- obsMarkEff "vuna.load"

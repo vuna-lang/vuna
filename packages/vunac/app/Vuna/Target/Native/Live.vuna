@@ -169,7 +169,7 @@ zipIdxFrom i (x :: rest) = (i, x) :: zipIdxFrom (i + 1) rest
 
 -- | 标签 -> 块序号（只认块首是标签的块）。
 labelMapOf : List Block -> HashMap String Int
-labelMapOf blocks = HashMap.fromList (concatMap labelIndexOf (zipIdxFrom 0 blocks))
+labelMapOf blocks = HashMap.fromList $ concatMap labelIndexOf $ zipIdxFrom 0 blocks
 
 labelIndexOf : (Int, Block) -> List (String, Int)
 labelIndexOf p =
@@ -245,7 +245,7 @@ liveStep labels tableSuccs blocks uses defs live =
           i = firstOf p
           b = secondOf p
           cur = firstOf accP
-          newIn = mergeUnion (withDefault (atIdx i uses) []) (mergeDiff (succLive labels tableSuccs cur i b) (withDefault (atIdx i defs) []))
+          newIn = mergeUnion (withDefault (atIdx i uses) []) $ mergeDiff (succLive labels tableSuccs cur i b) $ withDefault (atIdx i defs) []
           oldIn = withDefault (HashMap.lookup i cur) []
         in if newIn == oldIn then accP else (HashMap.insert i newIn cur, True)
     ) (live, False) (reverse (zipIdxFrom 0 blocks))
@@ -285,7 +285,7 @@ loopCarriedSlots instrs =
     tableSuccs = tableTargetsOf blocks labels
     uses = map blockUsesBeforeDef blocks
     defs = map blockDefs blocks
-    init = HashMap.fromList (map (\p => (firstOf p, [])) (zipIdxFrom 0 blocks))
+    init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
     headers = loopHeaders blocks labels tableSuccs
   in case liveFix 64 labels tableSuccs blocks uses defs init of
     Nothing => []
@@ -343,7 +343,7 @@ dyingPoints ptr live [] acc = acc
 dyingPoints ptr live (i :: rest) acc =
   let
     after = live
-    before = mergeUnion (instrSlotReads i) (mergeDiff after (instrSlotWrites i))
+    before = mergeUnion (instrSlotReads i) $ mergeDiff after $ instrSlotWrites i
     died = filter (\o => withDefault (HashMap.lookup o ptr) True && not (memInt o after)) before
   in dyingPoints ptr before rest ((i, died) :: acc)
 
@@ -450,7 +450,7 @@ clearDeadSlots mayReenter slotCls instrs0 =
     let
       uses = map blockUses blocks
       defs = map blockDefs blocks
-      init = HashMap.fromList (map (\p => (firstOf p, [])) (zipIdxFrom 0 blocks))
+      init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
       ptr = ptrMapOf slotCls
     in case liveFix 64 labels tableSuccs blocks uses defs init of
       Nothing => instrs

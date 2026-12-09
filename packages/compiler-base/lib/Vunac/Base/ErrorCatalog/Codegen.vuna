@@ -151,10 +151,10 @@ cgErr2 e a0 a1 = cgErr e [a0, a1]
 
 -- | 带位置的 codegen 诊断（入口缺失等）。
 export cgErr0At : Span -> CgError 0 -> Check a
-cgErr0At sp e = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (cgMsg e []))
+cgErr0At sp e = ErrC $ withLabel (Label (Just sp) "" LabelPrimary Nothing) $ cgMsg e []
 
 -- ---------------------------------------------------------------
 -- 定义级 CG 诊断：主位置 + `in \`name\`` 上下文标签。
 -- ---------------------------------------------------------------
 export cgErrDefAt : Maybe Span -> String -> {n : Nat} -> CgError n -> Vec n String -> Check a
-cgErrDefAt span name e args = ErrC (withContext span name (cgMsg e args))
+cgErrDefAt span name e args = ErrC $ withContext span name $ cgMsg e args

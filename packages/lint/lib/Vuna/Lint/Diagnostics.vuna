@@ -19,7 +19,8 @@ import Base.Data.String as String
 -- 提升进外层模式（单 alt 替换、多 alt 拆分）；`list-literal` 处理表达式与类型位置的闭合
 -- cons 链（`::` / `Cons` 加 `Nil` / `[]`）以及裸 `Nil`，改写成列表字面量，模式匹配不在范围内；
 -- `pair-sugar` 处理表达式 / 类型 / 模式位置的显式 `Tuple2` 应用，改写成元组语法；
--- `nat-literal` 处理表达式 / 类型 / 模式位置的闭合 `Zero` / `Succ` 链，改写成 Nat 字面量。
+-- `nat-literal` 处理表达式 / 类型 / 模式位置的闭合 `Zero` / `Succ` 链，改写成 Nat 字面量；
+-- `dollar-application` 处理表达式位置的右尾嵌套应用，改写成 `$` 链。
 export data LintRule(..) : Type where
   -- | if 分派（`x == 字面量` 链 / Bool 变量）可提升进外层模式，失败时回退为 case。
   LiteralIfChain : LintRule
@@ -35,6 +36,8 @@ export data LintRule(..) : Type where
   TodoMarker : LintRule
   -- | `if True` / `if False` 常量条件（默认关闭，all 预设可选）。
   RedundantIf : LintRule
+  -- | 右尾嵌套应用应写成 `$` 链。
+  DollarApplication : LintRule
 
 -- | case 的兜底分支代替了本地 `data` 族的未写构造子。
 
@@ -47,6 +50,7 @@ lintCode PairSugar = "LN_PairSugar"
 lintCode NatLiteral = "LN_NatLiteral"
 lintCode TodoMarker = "LN_TodoMarker"
 lintCode RedundantIf = "LN_RedundantIf"
+lintCode DollarApplication = "LN_DollarApplication"
 
 -- | 规则的 kebab 短名，用于 CLI 与 finding 输出；与 `lintCode` 一一对应。
 export lintRule : LintRule -> String
@@ -57,6 +61,7 @@ lintRule PairSugar = "pair-sugar"
 lintRule NatLiteral = "nat-literal"
 lintRule TodoMarker = "todo-marker"
 lintRule RedundantIf = "redundant-if"
+lintRule DollarApplication = "dollar-application"
 
 -- | 由 `LN_` code 反查 kebab 短名（gen-errors 与输出层按 code 反查时用）；未知 code 返回空串。
 export lintRuleCode : String -> String
@@ -73,7 +78,9 @@ lintRuleCode code =
     lintRule NatLiteral
   else if code == lintCode TodoMarker then
     lintRule TodoMarker
-  else if code == lintCode RedundantIf then lintRule RedundantIf else ""
+  else if code == lintCode RedundantIf then
+    lintRule RedundantIf
+  else if code == lintCode DollarApplication then lintRule DollarApplication else ""
 
 -- | 规则的消息模板；参数是被检查主体的描述，模板里用它插值。
 export lintMsg : LintRule -> String -> String
@@ -86,6 +93,7 @@ lintMsg PairSugar suggestion = "pair construction can be written as `${suggestio
 lintMsg NatLiteral suggestion = "nat construction can be written as `${suggestion}`"
 lintMsg TodoMarker marker = "comment contains `${marker}` marker"
 lintMsg RedundantIf branch = "conditional on a constant Bool can be simplified to `${branch}`"
+lintMsg DollarApplication suggestion = "application chain can be written as `${suggestion}`"
 
 -- | 规则的修复动作描述（`vuna lint --explain` 与文档用）。
 export lintEdit : LintRule -> String
@@ -100,6 +108,8 @@ lintEdit NatLiteral =
   "把闭合 `Zero` / `Succ` 链改写为十进制 Nat 字面量（`Succ k` 等开放链不动）"
 lintEdit TodoMarker = "删除或处理注释里的 TODO / FIXME / XXX 标记"
 lintEdit RedundantIf = "把 `if True/False then a else b` 化简为对应分支"
+lintEdit DollarApplication =
+  "把右尾嵌套应用（每层都是最后一个实参）改写为 `$` 链"
 
 -- | 规则的一句话说明（文档用）。
 export lintDesc : LintRule -> String
@@ -117,6 +127,8 @@ lintDesc TodoMarker =
   "注释里的 TODO / FIXME / XXX 标记应在合入前处理；默认关闭，all 预设或 --select 启用。"
 lintDesc RedundantIf =
   "`if True` / `if False` 的常量条件可直接化简；默认关闭，all 预设或 --select 启用。"
+lintDesc DollarApplication =
+  "表达式的右尾嵌套应用（每层都是最后一个实参）应写成 `$` 链。"
 
 -- | 该规则是否可自动修复（可修复的规则会派生 `FX_` 修复码）。
 export lintFixable : LintRule -> Bool
@@ -127,6 +139,7 @@ lintFixable PairSugar = True
 lintFixable NatLiteral = True
 lintFixable TodoMarker = False
 lintFixable RedundantIf = True
+lintFixable DollarApplication = True
 
 -- | 规则的严重度：off 不参与扫描，warn 只报告，error 计入退出码。
 export data LintSeverity(..) : Type where
@@ -176,11 +189,21 @@ lintDefaultSeverity PairSugar = LintWarn
 lintDefaultSeverity NatLiteral = LintWarn
 lintDefaultSeverity TodoMarker = LintWarn
 lintDefaultSeverity RedundantIf = LintWarn
+lintDefaultSeverity DollarApplication = LintWarn
 
 -- | 全部规则（配置与默认预设的遍历源）。
 export lintAllRules : List LintRule
 lintAllRules =
-  [LiteralIfChain, DispatchLift, ListLiteral, PairSugar, NatLiteral, TodoMarker, RedundantIf]
+  [
+    LiteralIfChain,
+    DispatchLift,
+    ListLiteral,
+    PairSugar,
+    NatLiteral,
+    TodoMarker,
+    RedundantIf,
+    DollarApplication
+  ]
 
 -- | 规则是否属于 recommended 预设。
 export lintRecommended : LintRule -> Bool
@@ -191,6 +214,7 @@ lintRecommended PairSugar = True
 lintRecommended NatLiteral = True
 lintRecommended TodoMarker = False
 lintRecommended RedundantIf = False
+lintRecommended DollarApplication = True
 
 -- | 一条规则的文档条目：code、kebab 短名、说明、是否可修复与修复动作描述。
 export record LintEntry(..) where
@@ -250,5 +274,11 @@ lintAll =
       (lintRule RedundantIf)
       (lintDesc RedundantIf)
       (lintFixable RedundantIf)
-      (lintEdit RedundantIf)
+      (lintEdit RedundantIf),
+    LintEntry
+      (lintCode DollarApplication)
+      (lintRule DollarApplication)
+      (lintDesc DollarApplication)
+      (lintFixable DollarApplication)
+      (lintEdit DollarApplication)
   ]

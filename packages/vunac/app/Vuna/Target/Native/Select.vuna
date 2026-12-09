@@ -353,7 +353,7 @@ divPlanOf d =
       Just k => Just (DivShift k)
       Nothing =>
         case signedMagicOf d of
-          Just p => Just (DivMagic d (firstOf p) (secondOf p))
+          Just p => Just $ DivMagic d (firstOf p) $ secondOf p
           Nothing => Just (DivIdiv d)
 
 -- | 有符号常量除法的 magic：返回 `(M, s)`，序列是

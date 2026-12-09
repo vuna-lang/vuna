@@ -107,8 +107,8 @@ occursLevel fuel depth lvl v =
         case n of
           NVar _name l sp => l == lvl || occursLevelList (fuel - 1) depth lvl sp
           NGlobal _g sp => occursLevelList (fuel - 1) depth lvl sp
-      VPi _name _implicit _rig dom clo => occursLevel (fuel - 1) depth lvl dom || occursLevel (fuel - 1) depth lvl (applyClosure clo (VNeutral (NVar "_occurs" (occursFreshLevel depth lvl) [])))
-      VLam _name _rig clo => occursLevel (fuel - 1) depth lvl (applyClosure clo (VNeutral (NVar "_occurs" (occursFreshLevel depth lvl) [])))
+      VPi _name _implicit _rig dom clo => occursLevel (fuel - 1) depth lvl dom || occursLevel (fuel - 1) depth lvl (applyClosure clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
+      VLam _name _rig clo => occursLevel (fuel - 1) depth lvl $ applyClosure clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
       VMeta _m sp => occursLevelList (fuel - 1) depth lvl sp
       VCon _c args => occursLevelList (fuel - 1) depth lvl args
       VApp f a => occursLevel (fuel - 1) depth lvl f || occursLevel (fuel - 1) depth lvl a
@@ -275,7 +275,7 @@ branchAfterUnify ec branchCtx refs =
 export branchVerdict : Ctx -> Ec -> List Value -> DtCtor -> Check BranchVerdict
 branchVerdict ctx ec idxs ctor =
   Vunac.Base.Check.bind
-    (bindCtorTele (dtCtorName ctor) (ctorExplicitNames (dtCtorType ctor)) ctx (dtCtorType ctor) (wildArgs (ctorExplicitArity (dtCtorType ctor))))
+    (bindCtorTele (dtCtorName ctor) (ctorExplicitNames (dtCtorType ctor)) ctx (dtCtorType ctor) $ wildArgs $ ctorExplicitArity $ dtCtorType ctor)
     (
       \p =>
         case p of
@@ -359,13 +359,13 @@ reachableSplitOf ec depth ty =
         Nothing => Nothing
         Just dd =>
           if dtDataIsRecord dd then
-            Just (DtSplitRecord (map dtFieldName (dtDataFields dd)))
+            Just $ DtSplitRecord $ map dtFieldName $ dtDataFields dd
           else
             let
               reachable = filter (\c => ctorReachable ec c sp depth) (dtDataCtors dd)
             in case reachable of
               [] => Nothing
-              _ => Just (DtSplitData (map (\c => (dtCtorName c, ctorExplicitArity (dtCtorType c))) reachable))
+              _ => Just $ DtSplitData $ map (\c => (dtCtorName c, ctorExplicitArity (dtCtorType c))) reachable
     _ => Nothing
 
 -- | 单个构造子的结果索引是否与给定索引合一（本地试算，不提交）。
@@ -516,7 +516,7 @@ export ctorValueIn : Ctx -> DtCtor -> Value
 ctorValueIn ctx c =
   VCon
     (dtCtorName c)
-    (teleValsFrom (ctxDepth ctx - length (dtCtorTelescope c)) (length (dtCtorTelescope c)))
+    (teleValsFrom (ctxDepth ctx - length (dtCtorTelescope c)) $ toInt $ length $ dtCtorTelescope c)
 
 export teleValsFrom : Int -> Int -> List Value
 teleValsFrom low k =
@@ -762,7 +762,7 @@ checkCaseDone ec ctx dd idxs alts _expected sp scrutTerm altTerms =
                   Nothing => OkC (TCase scrutTerm altTerms, ec)
                   Just csp =>
                     let
-                      ec1 = warnAt2Mod ec (\d => d) csp (CatchAllHidesCtor (dtDataName dd) (String.join ", " (map firstOf missing))) (dtDataName dd) (String.join ", " (map firstOf missing))
+                      ec1 = warnAt2Mod ec (\d => d) csp (CatchAllHidesCtor (dtDataName dd) $ String.join ", " $ map firstOf missing) (dtDataName dd) $ String.join ", " $ map firstOf missing
                     in OkC (TCase scrutTerm altTerms, ec1)
         )
   else

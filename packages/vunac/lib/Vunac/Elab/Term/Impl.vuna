@@ -81,7 +81,7 @@ elabConAltFuel fuel globals ctx ec dd idxs scrutVal expected cname args psp body
                   if nonEmpty leftover then
                     tcErr1 psp (BranchTooManyArgs (ctorDisplayName cname)) (ctorDisplayName cname)
                   else
-                    Vunac.Base.Check.bind (onErrDiag (withFallbackSpan psp) (unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) (map (\v => refineValue [] defaultFuel v) idxs))) (
+                    Vunac.Base.Check.bind (onErrDiag (withFallbackSpan psp) $ unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) $ map (\v => refineValue [] defaultFuel v) idxs) (
                         \refsIdx =>
                           case branchAfterUnify ec branchCtx refsIdx of
                             BranchImpossibleIndex => tcErr0 psp ImpossibleBranchIndex
@@ -343,7 +343,7 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
                           let
                             -- Nat 字面量模式与构造子混用时走矩阵；矩阵按 `Zero` / `Succ` 视图消费字面量，
                             -- 不再为长字面量构造深层模式链。
-                            caseFuel = max (fuel - 1) (coverageFuelFor (map (\alt => [firstOf alt]) alts2))
+                            caseFuel = max (fuel - 1) $ coverageFuelFor $ map (\alt => [firstOf alt]) alts2
                           in Vunac.Base.Check.bind (recordAltBindings (natFromInt 1024) ctx scrutTy alts2 ec2) (
                               \ec2b =>
                                 Vunac.Base.Check.step (checkCaseAltsFlat ec2b alts2) (
@@ -598,7 +598,7 @@ checkLitBoundVarFuel fuel globals ctx ec scrutTerm tyName name body expected bin
     let
       -- ctxBindValue 的第二个参数是**类型值**——这里绑 scrutinee 的类型，不是值本身。
       ctx2 = ctxBindValue name (VNeutral (NGlobal tyName [])) ctx
-      rig = piBinderRig False (VNeutral (NGlobal tyName []))
+      rig = piBinderRig False $ VNeutral $ NGlobal tyName []
     in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
         \p =>
           case p of
@@ -1242,7 +1242,8 @@ recordFieldPatsFrom i remaining sp =
 
 -- | 按名字在结构化字段表里查（字段序号 / 字段总数 / 外层字段类型）。
 recordFieldLookup : String -> DtData -> Maybe (Int, Int, Term)
-recordFieldLookup fname dd = recordFieldLookupGo fname (dtDataFields dd) (length (dtDataFields dd))
+recordFieldLookup fname dd =
+  recordFieldLookupGo fname (dtDataFields dd) $ toInt $ length $ dtDataFields dd
 
 recordFieldLookupGo : String -> List DtFieldMeta -> Int -> Maybe (Int, Int, Term)
 recordFieldLookupGo fname [] n = Nothing
@@ -1324,7 +1325,7 @@ recordFieldPlan ec baseTy fname sp =
       case recordFieldLookup fname dd of
         Nothing => errAt sp "record type has no field ${fname}"
         Just (fi, nFields, dom) =>
-          OkC (FieldAccessPlan dd ctor idxs dd.dtDataName fi nFields (eval (reverse idxs) dom))
+          OkC $ FieldAccessPlan dd ctor idxs dd.dtDataName fi nFields $ eval (reverse idxs) dom
 
 -- | 解析 record 更新：校验字段都存在，并为重建构造子生成逐字段实参。
 recordUpdatePlan : Ec -> Value -> List (String, Expr) -> Span -> Check UpdateAccessPlan
@@ -1545,7 +1546,7 @@ elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
         case dtDataLookupEc ec (dictTypeName cls) of
           Nothing => tcErr1 (exprSpan cx) (UnknownClass cls) cls
           Just _ =>
-            case dictArgKinds ec (VNeutral (NGlobal (dictTypeName cls) [])) of
+            case dictArgKinds ec $ VNeutral $ NGlobal (dictTypeName cls) [] of
               Nothing => tcErr0 (exprSpan cx) ConstraintNotDict
               Just kinds =>
                 if length kinds /= length argExprs then
@@ -1794,7 +1795,7 @@ litFamilyCtor ec fam short =
 
 -- | 按给定 Nil/cons 全名把元素列表折成构造子应用表达式。
 expandListLitGo : String -> String -> List Expr -> Span -> Check Expr
-expandListLitGo nilName consName [] sp = OkC (EVar (nilName) (detachedNodeRef sp))
+expandListLitGo nilName consName [] sp = OkC $ EVar (nilName) $ detachedNodeRef sp
 expandListLitGo nilName consName (e :: rest) sp =
   Vunac.Base.Check.bind
     (expandListLitGo nilName consName rest sp)
@@ -1853,7 +1854,7 @@ rowLitNameExpr e sp =
     Nothing => EStr effDefaultInstance (detachedNodeRef sp)
 
 expandRowListLitGo : String -> String -> List Expr -> Span -> Check Expr
-expandRowListLitGo nilName consName [] sp = OkC (EVar (nilName) (detachedNodeRef sp))
+expandRowListLitGo nilName consName [] sp = OkC $ EVar (nilName) $ detachedNodeRef sp
 expandRowListLitGo nilName consName (e :: rest) sp =
   Vunac.Base.Check.bind
     (expandRowListLitGo nilName consName rest sp)
@@ -2128,7 +2129,7 @@ constrainDictDomFuel fuel globals ec ctx dom args sp =
                         Just v =>
                           case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) a [] v of
                             -- `v` 来自 ctx 下的 probe 推断：按 ctx 深度 quote。
-                            OkC sols2 => OkC (ecPutSols ec (solsList sols2))
+                            OkC sols2 => OkC $ ecPutSols ec $ solsList sols2
                             ErrC _e => OkC ec
                         Nothing => OkC ec
                   )
@@ -2379,7 +2380,7 @@ checkEFuel fuel globals ctx ec expr expected =
     case handleOperand expr of
       -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRem 版，行多态 comp 先试
       -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
-      Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) (handleCandidateOrder (isSimpleComp comp))
+      Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
       Nothing =>
         case performOperand expr of
           Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
@@ -2491,7 +2492,7 @@ stripPiWithMetasFuel fuel ctx ec v =
         let
           m = ecNext ec
         in case newMeta ctx ec of
-          (_, ec1) => stripPiWithMetasFuel (fuel - 1) ctx ec1 (applyClosure clo (VMeta m []))
+          (_, ec1) => stripPiWithMetasFuel (fuel - 1) ctx ec1 $ applyClosure clo $ VMeta m []
       _ => (v, ec)
 
 -- | 候选的第一个**显式** Pi 域；隐式 Pi 用新鲜元变量剥掉。没有显式 Pi 时返回 `Nothing`。
@@ -2509,7 +2510,7 @@ stripImplicitPisFuel fuel ctx ec v =
           let
             m = ecNext ec
           in case newMeta ctx ec of
-            (_, ec1) => stripImplicitPisFuel (fuel - 1) ctx ec1 (applyClosure clo (VMeta m []))
+            (_, ec1) => stripImplicitPisFuel (fuel - 1) ctx ec1 $ applyClosure clo $ VMeta m []
         else
           Just (dom, ec)
       _ => Nothing
@@ -3083,11 +3084,11 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
       -- let 模式解构（`let (MkPoint x y) = p in ...`）等价单分支 case：
       -- 模式只能绑定变量/通配以外的形态时，把绑定降级成 `case value of pat => rest`，
       -- 穷尽性交给既有的 case 精化（不可失败模式通过，`Just` 这类非穷尽模式报覆盖性错误）。
-      PAs _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
-      PCon _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
-      PInt _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
-      PStr _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
-      PRecord _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan (firstOf bnd)))] (detachedNodeRef (patSpan (firstOf bnd)))) expected
+      PAs _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef $ patSpan $ firstOf bnd)] $ detachedNodeRef $ patSpan $ firstOf bnd) expected
+      PCon _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef $ patSpan $ firstOf bnd)] $ detachedNodeRef $ patSpan $ firstOf bnd) expected
+      PInt _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef $ patSpan $ firstOf bnd)] $ detachedNodeRef $ patSpan $ firstOf bnd) expected
+      PStr _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef $ patSpan $ firstOf bnd)] $ detachedNodeRef $ patSpan $ firstOf bnd) expected
+      PRecord _ _ _ => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef $ patSpan $ firstOf bnd)] $ detachedNodeRef $ patSpan $ firstOf bnd) expected
 
 -- 推断位的 `let`（嵌套 let 的 value 位置就是推断位）；入口见上方 `inferLetFuel`。
 export inferLetGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> Expr -> Bool -> Span -> Check (Term, Value, Ec)
@@ -3102,11 +3103,11 @@ inferLetGoFuel fuel globals ctx ec binds body rec_ sp =
           PVar name psp => inferLetBoundFuel (fuel - 1) globals ctx ec name value rest body rec_ (binderSpanFor name (nodeRefSpan psp)) sp
           PWild psp => inferLetIgnoredFuel (fuel - 1) globals ctx ec value rest body rec_ (nodeRefSpan psp) sp
           -- let 模式解构在推断位同样降级为单分支 case（见 checkLetOneFuel 的说明）。
-          PAs _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
-          PCon _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
-          PInt _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
-          PStr _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
-          PRecord _ _ _ => inferEFuel (fuel - 1) globals ctx ec (ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] (detachedNodeRef (patSpan pat)))
+          PAs _ _ _ => inferEFuel (fuel - 1) globals ctx ec $ ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] $ detachedNodeRef $ patSpan pat
+          PCon _ _ _ => inferEFuel (fuel - 1) globals ctx ec $ ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] $ detachedNodeRef $ patSpan pat
+          PInt _ _ => inferEFuel (fuel - 1) globals ctx ec $ ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] $ detachedNodeRef $ patSpan pat
+          PStr _ _ => inferEFuel (fuel - 1) globals ctx ec $ ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] $ detachedNodeRef $ patSpan pat
+          PRecord _ _ _ => inferEFuel (fuel - 1) globals ctx ec $ ECase value [Alt pat (ELet (pairsToBindings rest) body rec_ (detachedNodeRef sp)) (detachedNodeRef (patSpan pat))] $ detachedNodeRef $ patSpan pat
 
 export inferLetBoundFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> List (Pat, Expr) -> Expr -> Bool -> Span -> Span -> Check (Term, Value, Ec)
 inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
@@ -3161,7 +3162,7 @@ stripPisWithMetas fuel ctx ec v =
     case forceVal ec v of
       VPi _ _ _ _ clo =>
         case newMeta ctx ec of
-          (metaTerm, ec1) => stripPisWithMetas (fuel - 1) ctx ec1 (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm))
+          (metaTerm, ec1) => stripPisWithMetas (fuel - 1) ctx ec1 $ applyClosure clo $ eval (ctxEnv CtxEnvDeclared ctx) metaTerm
       _ => OkC (v, ec)
 
 -- | 判断值的头部是否是元变量（含裸元变量与带实参元变量）：期望结果类型 hint
@@ -3485,7 +3486,7 @@ tryEffLift ctx globals ec expected actual term =
       in case effRowAndResult (forceVal ec expected) of
         Nothing => Nothing
         Just p =>
-          case rowEntryLabelTail (forceVal ec (firstOf p)) of
+          case rowEntryLabelTail $ forceVal ec $ firstOf p of
             Nothing => Nothing
             Just (label, tailV) =>
               let
@@ -3544,7 +3545,7 @@ checkByInferFuel fuel globals ctx ec expr expected =
                   Just p => OkC (firstOf p, resolveDictGoals globals (secondOf p))
                   Nothing =>
                     case unhandledEffectLabel ec1 expected actual of
-                      Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) (tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels))
+                      Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
                       Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
@@ -3571,7 +3572,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             in Vunac.Base.Check.bind (checkLamFuel (fuel - 1) globals ctx2 ec ((name, nameSp) :: rest) body expected2 sp) (
                 \p =>
                   case p of
-                    (inner, ec1) => OkC (TLam pname rig (lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) expected2))) spanEmpty inner, ec1)
+                    (inner, ec1) => OkC (TLam pname rig (lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) expected2) spanEmpty inner, ec1)
               )
           else
             tcErr0 sp ImplicitParamKind
@@ -3596,7 +3597,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                             -- 普通 Pi 位置：保留旧的保守位置检查（`Elab.Usage.checkDefCapture`）。
                             -- do 块的 bind 续延 λ 会捕获线性 `k`，这里不能直接拒绝；
                             -- 类型定向的 `LinFun` 路径在下面的 `VNeutral` 分支单独处理。
-                            slot0 = lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) expected2))
+                            slot0 = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) expected2
                             slot = if ctxHasLinear ec ctx then if termHasOuterLinear ec ctx2 inner then markLamLinear slot0 else slot0 else slot0
                           in OkC (TLam name lamRig slot nameSp inner2, ec1)
                   )
@@ -3635,7 +3636,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                           (inner, ec1) =>
                             let
                               inner2 = if opaqueRuntimeBinder ec1 ctx lamRig dom then wrapOpaqueUses [0] inner else inner
-                              slot = lamTyOf (Just (quote lvl dom)) (Just (quote (lvl + 1) cod))
+                              slot = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) cod
                             in OkC (TLam name lamRig slot nameSp inner2, ec1)
                     )
               )
@@ -3682,7 +3683,7 @@ checkTypeFuel fuel globals ctx ec expr =
           Nothing =>
             case typeLookup globals ec (name) of
               Just tyTerm =>
-                case typeLevelOf (forceVal ec (eval [] tyTerm)) of
+                case typeLevelOf $ forceVal ec $ eval [] tyTerm of
                   Just lvl => OkC (typeHeadTerm ec (name), lvl, ec)
                   Nothing => checkTypeInferFuel (fuel - 1) globals ctx ec expr
               Nothing => checkTypeInferFuel (fuel - 1) globals ctx ec expr
@@ -3861,7 +3862,7 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
                 if isTypeName globals ec (name) then
                   case typeHeadLookup globals ec (name) of
                     Nothing => tcErr1 sp (UnknownName (name)) (name)
-                    Just kindTerm => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan sp) (convEc ec (ctxDepth ctx) expected (eval [] kindTerm))) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
+                    Just kindTerm => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan sp) $ convEc ec (ctxDepth ctx) expected $ eval [] kindTerm) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
                 else
                   onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
           EApp (EVar name _) args _ =>
@@ -4145,7 +4146,7 @@ ctorIdentitySpine fam ctor =
   let
     k = length (dtCtorTelescope ctor)
     args = ctorResultArgs (dtCtorType ctor)
-  in case ctorSpineOfType (dropPis (dtCtorType ctor)) of
+  in case ctorSpineOfType $ dropPis $ dtCtorType ctor of
     (h, _) =>
       if h == fam then
         if length args > 0 then if length args <= k then identityArgs 0 k args else False else False
@@ -4168,7 +4169,7 @@ ctorFamilyArgs ec ctx ctor expected =
     case forceVal ec expected of
       VNeutral (NGlobal gfam spine) =>
         let
-          arity = length (ctorResultArgs (dtCtorType ctor))
+          arity = length $ ctorResultArgs $ dtCtorType ctor
         in if gfam == fam then if length spine == arity then ctorFamilyArgsGo ec (eval [] (dtCtorType ctor)) spine (takeRigs arity (dtCtorTelescope ctor)) (ctxDepth ctx) [] else Nothing else Nothing
       _ => Nothing
   else
@@ -4352,7 +4353,7 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
                     (argTerms, resTy, ec1) =>
                       let
                         allArgs = append seedArgs argTerms
-                      in case coerceTerm ec1 expected resTy (stampAppSpan sp (ctorAppTermEc ec1 (TGlobal name) allArgs)) of
+                      in case coerceTerm ec1 expected resTy $ stampAppSpan sp $ ctorAppTermEc ec1 (TGlobal name) allArgs of
                         Just coerced => OkC (coerced, ec1)
                         Nothing =>
                           case convEc ec1 (ctxDepth ctx) expected resTy of
@@ -4437,7 +4438,7 @@ decodeDoBlock (expr@(EApp (EVar name sp) args asp)) =
   case doSyntaxCanonical (name) of
     Just canonical =>
       case decodeDoChain 4096 canonical [] expr of
-        Just (steps, last) => Just (DoChain canonical steps last (nodeRefSpan sp))
+        Just (steps, last) => Just $ DoChain canonical steps last $ nodeRefSpan sp
         Nothing => Nothing
     Nothing => Nothing
 decodeDoBlock _ = Nothing
@@ -4659,7 +4660,7 @@ planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal 
                   Vunac.Base.Check.bind (doDictStep (fuel - 1) globals ctx ec sp domD) (
                       \dp =>
                         case dp of
-                          (dictTerm, ec1) => OkC (Just (DoPlan bindName headTerm (quote (ctxDepth ctx) mVal) mVal aVal dictTerm rigE rigL rigInner elemFirst ec1))
+                          (dictTerm, ec1) => OkC $ Just $ DoPlan bindName headTerm (quote (ctxDepth ctx) mVal) mVal aVal dictTerm rigE rigL rigInner elemFirst ec1
                     )
                 else
                   OkC Nothing
@@ -4678,7 +4679,7 @@ doBindAppTerm ecLinear ecPaper ctx _sp binderSp plan binder aVal eTerm argRig la
     ctx2 = ctxBindValue binder aVal ctx
     inner2 = if opaqueRuntimeBinder ecPaper ctx lamRig aVal then wrapOpaqueUses [0] inner else inner
     slot0 =
-      lamTyOf Nothing (Just (shift 0 1 (quote depth (applyValue plan.planMVal plan.planAVal))))
+      lamTyOf Nothing $ Just $ shift 0 1 $ quote depth $ applyValue plan.planMVal plan.planAVal
     slot =
       if ctxHasLinear ecLinear ctx then
         if termHasOuterLinear ecLinear ctx2 inner then markLamLinear slot0 else slot0

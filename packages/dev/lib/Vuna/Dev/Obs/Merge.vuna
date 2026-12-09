@@ -48,7 +48,7 @@ export record MergeMember(..) where
 
 -- | 内部：递归读入成员；空 trace 文件、读盘失败都记为该路径的错误。
 readMembers : Member nFs FsOp r => List String -> List MergeMember -> Eff r (Check (List MergeMember))
-readMembers [] acc = pure (OkC (reverse acc))
+readMembers [] acc = pure $ OkC $ reverse acc
 readMembers (path :: rest) acc =
   do
     traceR <- readTraceFull path
@@ -102,7 +102,7 @@ mergedTextOfPaths paths =
     pure (
         case membersR of
           ErrC e => ErrC e
-          OkC members => OkC (mergedText (sortMembers members))
+          OkC members => OkC $ mergedText $ sortMembers members
       )
 
 -- | 内部：拼出整份合并文本的行：首份元数据 + 每份一条成员行 + 首份事件 + 其余成员分组事件。
@@ -111,7 +111,7 @@ mergeLines [] = []
 mergeLines (first :: rest) =
   append
     [schemaLine first]
-    (append (map memberLine (first :: rest)) (append (firstMemberLines first) (memberBlockLines 1 rest)))
+    (append (map memberLine (first :: rest)) $ append (firstMemberLines first) $ memberBlockLines 1 rest)
 
 -- | 内部：首份 trace 的元数据行（逐字保留，含 schema / level / argv / t0）；首行不是元数据
 -- 时为空串。
@@ -167,7 +167,7 @@ eventLineOf index member row =
   if index <= 1 then
     renderRowLine row
   else
-    renderEventLine (withMemberArg (memberKeyOf member) (secondOf row))
+    renderEventLine $ withMemberArg (memberKeyOf member) $ secondOf row
 
 -- | 内部：丢掉元数据事件（`M` 只保留首份那一行）。
 dropMeta : List (Int, ObsEvent) -> List (Int, ObsEvent)
@@ -188,7 +188,7 @@ memberKeyOf member =
 
 -- | 内部：路径最后一段（`/a/b/c` → `c`；无 `/` 时原样）。
 baseNameOf : String -> String
-baseNameOf path = strPack (reverse (lastSegment (strUnpack path) []))
+baseNameOf path = strPack $ reverse $ lastSegment (strUnpack path) []
 
 -- | 内部：扫描到末尾的「最后一段」：遇 `/` 就清空累积（尾递归，反向积累）。
 lastSegment : List Int -> List Int -> List Int

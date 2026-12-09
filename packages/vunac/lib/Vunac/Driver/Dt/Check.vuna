@@ -64,7 +64,7 @@ checkDeclsWithWarns ctx modules loaderWarns decls =
               OkC _ =>
                 let
                   _ = log! "info" "codegen-check-done"
-                in OkC (append loaderWarns (append (dtProgWarnings program) (unusedWarns ctx modules (instSymsOf program) (dtProgDatas program) (dtProgDefs program))))
+                in OkC $ append loaderWarns $ append (dtProgWarnings program) $ unusedWarns ctx modules (instSymsOf program) (dtProgDatas program) $ dtProgDefs program
         )
 
 -- 与 dtCheck 同一条精化路径，但把 DtProgram / 模块表 / 入口声明一并返回
@@ -204,7 +204,7 @@ dtCheckSourceWithIfaces ctx label source ifaces =
                     ErrC e => ErrC e
                     OkC resolved =>
                       let
-                        deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+                        deps = depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
                       in case dtCheckOursParts ctx resolved deps ifaces of
                         ErrC e => ErrC e
                         OkC p => OkC (firstOf p)
@@ -351,7 +351,7 @@ dtIncrementalCheckedCore inp needPackage unusedFile =
         Vunac.Base.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared s.dsDecls) (
             \prog =>
               let
-                warns = append s.dsWarns (append (dtProgWarnings prog) (incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile (dtProgDefs prog)))
+                warns = append s.dsWarns $ append (dtProgWarnings prog) $ incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile $ dtProgDefs prog
               in Vunac.Base.Check.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
           )
     )
@@ -384,11 +384,11 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
   let
     assembled =
       DtProgram
-        (append (concatMap cachedDatas depCps) (append (concatMap cachedDatas cleanCps) (dtProgDatas prog)))
-        (append (concatMap cachedDefs depCps) (append (concatMap cachedDefs cleanCps) (dtProgDefs prog)))
+        (append (concatMap cachedDatas depCps) $ append (concatMap cachedDatas cleanCps) $ dtProgDatas prog)
+        (append (concatMap cachedDefs depCps) $ append (concatMap cachedDefs cleanCps) $ dtProgDefs prog)
         (dtProgGoals prog)
         (dtProgSols prog)
-        (dedupGlobals (append (concatMap cachedGlobals cleanCps) (dtProgGlobals prog)))
+        (dedupGlobals $ append (concatMap cachedGlobals cleanCps) $ dtProgGlobals prog)
         (dtProgInsts prog)
         (dtProgClasses prog)
         prog.dtProgNext
@@ -442,7 +442,7 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
     preloaded =
       withBuiltinModules
         ctx
-        (append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces)))
+        (append (modulesOfIfaces depIfaces) $ reverse $ map moduleOfIface cleanIfaces)
     allIfaces = append (builtinIfacesFor ctx) (append depIfaces cleanIfaces)
   in do
     projectR <- loadModuleSourceWithPreloaded ctx label source preloaded
@@ -477,7 +477,7 @@ dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
     preloaded =
       withBuiltinModules
         ctx
-        (append (modulesOfIfaces depIfaces) (reverse (map moduleOfIface cleanIfaces)))
+        (append (modulesOfIfaces depIfaces) $ reverse $ map moduleOfIface cleanIfaces)
     allIfaces = append (builtinIfacesFor ctx) (append depIfaces cleanIfaces)
   in do
     projectR <- loadModuleSourceWithPreloaded ctx label source preloaded
@@ -522,7 +522,7 @@ dtCheckSourceChecked ctx label source =
       OkC project =>
         do
           _ <- obsMarkEff "vuna.resolve"
-          dtCheckPartsWithProgram (contextPackageName ctx) (builtinIfacesFor ctx) (pure (resolveProjectWith (contextRelease ctx) project))
+          dtCheckPartsWithProgram (contextPackageName ctx) (builtinIfacesFor ctx) $ pure $ resolveProjectWith (contextRelease ctx) project
 
 export dtCheckTargetIncrementalParts : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> CheckTarget -> List ModuleState -> List ModuleState -> Eff r (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
@@ -546,7 +546,7 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
           ErrC e => ErrC e
           OkC resolved =>
             let
-              deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+              deps = depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
             in Vunac.Base.Check.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
 
@@ -587,5 +587,5 @@ dtCheckLibraryRecovering ctx names =
     pure (
         case partsR of
           ErrC e => ErrC e
-          OkC resolved => elabProgramErrors ((dtProjectDecls (resolvedParts resolved)))
+          OkC resolved => elabProgramErrors $ dtProjectDecls $ resolvedParts resolved
       )

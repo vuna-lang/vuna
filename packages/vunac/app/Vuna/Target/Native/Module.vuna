@@ -426,11 +426,11 @@ directArgOperand st (IrVar b) =
     Nothing
   else
     case lookupBinder b st.fgSlots of
-      Just slot => if memInt slot st.fgDirtySlots then Nothing else Just (OpMem Rbp (nativeSlotOff slot))
+      Just slot => if memInt slot st.fgDirtySlots then Nothing else Just $ OpMem Rbp $ nativeSlotOff slot
       Nothing => Nothing
 directArgOperand st (IrGlobal name) =
   case findDef name st.fgDefs of
-    Just d => if isCafDef d then Just (OpRip (nativeCafCellLabel name)) else Nothing
+    Just d => if isCafDef d then Just $ OpRip $ nativeCafCellLabel name else Nothing
     Nothing => Nothing
 directArgOperand _ _ = Nothing
 
@@ -640,7 +640,7 @@ cafDepsOf : Int -> HashMap String IrDef -> HashMap String Bool -> String -> List
 cafDepsOf fuel tbl nameSet name =
   filter
     (\m => m /= name && HashMap.member m nameSet)
-    (map firstOf (HashMap.toList (cafReach fuel tbl [name] (HashMap.fromList []))))
+    (map firstOf $ HashMap.toList $ cafReach fuel tbl [name] $ HashMap.fromList [])
 
 cafReach : Int -> HashMap String IrDef -> List String -> HashMap String Bool -> HashMap String Bool
 cafReach fuel tbl work seen =
@@ -723,7 +723,7 @@ closureCallSlotsInstrs clo slots =
     popped = 8 * k + pad
   in append
     (pushStackArgs stackSlots)
-    (append (loadArgRegs closureArgRegs regSlots) (append [IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff clo)), IMov (OpReg R11) (OpMem Rdi 0)] (append [ICallReg R11] (if popped == 0 then [] else [IBinReg "add" Rsp (OpImm popped)]))))
+    (append (loadArgRegs closureArgRegs regSlots) $ append [IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff clo)), IMov (OpReg R11) (OpMem Rdi 0)] $ append [ICallReg R11] (if popped == 0 then [] else [IBinReg "add" Rsp (OpImm popped)]))
 
 -- | 饱和闭包尾调用：栈实参写回来参区 → 装闭包 ABI 寄存器 → 拆帧 → `jmp [clo]`。
 closureTailCallSlotsInstrs : Int -> List Int -> List Instr
@@ -836,8 +836,8 @@ genSelfArgs fuel acc (a :: rest) (dst :: dsts) (b :: binds) =
       p = freshSlot acc.saState
       tmp = firstOf p
       st1 = secondOf p
-    in nbind (genExpr (fuel - 1) (dirtyArgState st1 dst a) a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (append (firstOf q) (storeSlot tmp))) (restoreDirty (secondOf q) acc.saState) (append acc.saPending [(tmp, dst)])) rest dsts binds)
-  else if isFloatBindBinder acc.saState b then nbind (genSelfFloatArg (fuel - 1) (dirtyArgState acc.saState dst a) dst a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (firstOf q)) (restoreDirty (secondOf q) acc.saState) acc.saPending) rest dsts binds) else nbind (genExpr (fuel - 1) (dirtyArgState acc.saState dst a) a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (append (firstOf q) (storeSlot dst))) (restoreDirty (secondOf q) acc.saState) acc.saPending) rest dsts binds)
+    in nbind (genExpr (fuel - 1) (dirtyArgState st1 dst a) a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot tmp) (restoreDirty (secondOf q) acc.saState) (append acc.saPending [(tmp, dst)])) rest dsts binds)
+  else if isFloatBindBinder acc.saState b then nbind (genSelfFloatArg (fuel - 1) (dirtyArgState acc.saState dst a) dst a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs (firstOf q)) (restoreDirty (secondOf q) acc.saState) acc.saPending) rest dsts binds) else nbind (genExpr (fuel - 1) (dirtyArgState acc.saState dst a) a) (\q => genSelfArgs (fuel - 1) (SelfArgs (append acc.saInstrs $ append (firstOf q) $ storeSlot dst) (restoreDirty (secondOf q) acc.saState) acc.saPending) rest dsts binds)
 
 -- | 目标是 dirty 参数、且实参是纯标量链时，求值可以保留未归一化值；其它实参照常
 --   按归一化值生成（调用边界另有 `genArgs` 兜底）。
@@ -1107,7 +1107,7 @@ immKey (v :: rest) = strFromInt v ++ "_" ++ immKey rest
 -- | 收到的实参（闭包 ABI：从 `rsi` 起）搬到目标位置 `k + i`。从高到低搬，
 --   目标位置总在源之后，不会踩掉还没读的实参。
 receivedMoves : Int -> Int -> List Instr
-receivedMoves k r = concatMap (receivedMove k) (reverse (range 0 r))
+receivedMoves k r = concatMap (receivedMove k) $ reverse $ range 0 r
 
 -- | 单个接收实参的搬运（`dst` 在 `src` 之后，可从高到低安全覆盖）。
 receivedMove : Int -> Int -> List Instr
@@ -1440,8 +1440,8 @@ spillReloadOne : List (Int, Int) -> Instr -> List Instr
 spillReloadOne pairs i =
   if isCallInstr i then
     append
-      (map (\p => IXmmStore (OpMem Rbp (nativeSlotOff (firstOf p))) (secondOf p)) pairs)
-      (i :: map (\p => IXmmLoad (secondOf p) (OpMem Rbp (nativeSlotOff (firstOf p)))) pairs)
+      (map (\p => IXmmStore (OpMem Rbp $ nativeSlotOff $ firstOf p) (secondOf p)) pairs)
+      (i :: map (\p => IXmmLoad (secondOf p) (OpMem Rbp $ nativeSlotOff $ firstOf p)) pairs)
   else
     [i]
 
@@ -1763,7 +1763,7 @@ genScalarOpW bud _ st pool (ScalarCmp cc) args =
               Just (rB, inB, rest) =>
                 let
                   res = scalarInstrs (ScalarCmp cc) rA rB
-                in Just (firstOf res, append [IBinReg "xor" Rax (OpReg Rax)] (append inA (append inB (secondOf res))), rA :: rB :: rest)
+                in Just (firstOf res, append [IBinReg "xor" Rax (OpReg Rax)] (append inA $ append inB $ secondOf res), rA :: rB :: rest)
               Nothing => Nothing
           Nothing => Nothing
       _ => Nothing
@@ -1922,7 +1922,7 @@ genScalarBinSpill bud wrap st pool op a b =
               let
                 res = resOf (wrap && not (rangeSkips st op a b)) op rC rB
               in Just
-                (firstOf res, append inA (append [IPush rA] (append inB (append [IPop rC] (secondOf res)))), rB :: restB)
+                (firstOf res, append inA (append [IPush rA] $ append inB $ append [IPop rC] $ secondOf res), rB :: restB)
             Nothing => Nothing
         Nothing => Nothing
     Nothing => Nothing
@@ -2054,7 +2054,7 @@ natAddBranch st [a, b] =
                 ILabel l
               ]
             tail = if sameReg rA Rax then [] else [IMov (OpReg Rax) (OpReg rA)]
-            instrs = append inA (append inB (append hot tail))
+            instrs = append inA $ append inB $ append hot tail
           in Just (instrs, secondOf lP)
 natAddBranch _ _ = Nothing
 
@@ -2175,7 +2175,7 @@ genConcatRest fuel st slot (part :: rest) =
   else
     nbind
       (genExpr (fuel - 1) st part)
-      (\p => nbind (genConcatRest (fuel - 1) (secondOf p) slot rest) (\q => NOk (append (firstOf p) (append [IMov (OpReg Rsi) (OpReg Rax)] (append (loadReg Rdi slot) (append [ICall (nativeRtLabel "str_concat"), IMov (OpMem Rbp (nativeSlotOff slot)) (OpReg Rax)] (firstOf q)))), secondOf q)))
+      (\p => nbind (genConcatRest (fuel - 1) (secondOf p) slot rest) (\q => NOk (append (firstOf p) (append [IMov (OpReg Rsi) (OpReg Rax)] $ append (loadReg Rdi slot) $ append [ICall (nativeRtLabel "str_concat"), IMov (OpMem Rbp (nativeSlotOff slot)) (OpReg Rax)] $ firstOf q), secondOf q)))
 
 listHasStr : String -> List String -> Bool
 listHasStr _ [] = False
@@ -2218,7 +2218,7 @@ genEffThunk fuel st arity prim =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    genExpr (fuel - 1) st (annotateBody (nativeArityOf st) (Synthetic.effThunkIr arity prim))
+    genExpr (fuel - 1) st $ annotateBody (nativeArityOf st) $ Synthetic.effThunkIr arity prim
 
 -- | 生成预算按定义体规模派生（每节点最多几步递归，与 `Ir.Cps` 的 `cpsFuelOfBody` 同口径）。
 --   固定 100000 会让大定义体在没有任何不变式被破坏时报 fuel exhausted。
@@ -2300,7 +2300,7 @@ atomOperand st (IrVar b) =
     Nothing
   else
     case lookupBinder b st.fgSlots of
-      Just slot => Just (OpMem Rbp (nativeSlotOff slot))
+      Just slot => Just $ OpMem Rbp $ nativeSlotOff slot
       Nothing => Nothing
 atomOperand _ _ = Nothing
 
@@ -2448,7 +2448,7 @@ maskInstrs st x op a b =
         Just lb => Just (append loadA [IXmmCmpMaskMem op x (OpRip lb)])
         Nothing =>
           case floatAtomToXmm st 5 b of
-            Just loadB => Just (append loadA (append loadB [IXmmCmpMask op x 5]))
+            Just loadB => Just $ append loadA $ append loadB [IXmmCmpMask op x 5]
             Nothing => Nothing
 
 -- | 浮点字面量数值上是 `+0.0`（`0` / `0.0` / `00.000`）。`-0.0` 不算：掩码写法只能产出
@@ -2546,7 +2546,7 @@ genExprAt fuel st isTail ir =
                           nbind (genExprAt (fuel - 1) (withElse (secondOf pt) st c) isTail e) (
                               \pe =>
                                 let
-                                  body = append (firstOf cb) (append [IJcc (secondOf cb) lElse] (append (firstOf pt) (append [IJmp lEnd, ILabel lElse] (append (firstOf pe) [ILabel lEnd]))))
+                                  body = append (firstOf cb) $ append [IJcc (secondOf cb) lElse] $ append (firstOf pt) $ append [IJmp lEnd, ILabel lElse] $ append (firstOf pe) [ILabel lEnd]
                                   outSt = { (secondOf pe) | fgRanges = st.fgRanges }
                                 in NOk (body, outSt)
                             )
@@ -2566,7 +2566,7 @@ genExprAt fuel st isTail ir =
                                 nbind (genExprAt (fuel - 1) (secondOf pt) isTail e) (
                                     \pe =>
                                       let
-                                        body = append (firstOf p) (append [ITest Rax Rax, IJcc "je" lElse] (append (firstOf pt) (append [IJmp lEnd, ILabel lElse] (append (firstOf pe) [ILabel lEnd]))))
+                                        body = append (firstOf p) $ append [ITest Rax Rax, IJcc "je" lElse] $ append (firstOf pt) $ append [IJmp lEnd, ILabel lElse] $ append (firstOf pe) [ILabel lEnd]
                                       in NOk (body, secondOf pe)
                                   )
                             )
@@ -2781,7 +2781,7 @@ switchOf (IrIf c t e) =
       let
         p = switchCollect v [(k, t)] e
         alts = firstOf p
-      in if switchDense alts then Just (SwitchPlan v (reverse alts) (secondOf p)) else Nothing
+      in if switchDense alts then Just $ SwitchPlan v (reverse alts) $ secondOf p else Nothing
     Nothing => Nothing
 switchOf _ = Nothing
 
@@ -2844,7 +2844,7 @@ genSwitch fuel st isTail plan =
                 nbind (genExprAt (fuel - 1) (secondOf ap) isTail plan.swFallback) (
                     \fp =>
                       let
-                        body = append dispatch (append table (append (firstOf ap) (append [ILabel fbL] (append (firstOf fp) [ILabel endL]))))
+                        body = append dispatch $ append table $ append (firstOf ap) $ append [ILabel fbL] $ append (firstOf fp) [ILabel endL]
                       in NOk (body, secondOf fp)
                   )
             )
@@ -2860,7 +2860,7 @@ genSwitchArms fuel st isTail endL arms tagLabels =
       (k, arm) :: rest =>
         case lookupTagLabel k tagLabels of
           Nothing => internal "switch arm label missing"
-          Just l => nbind (genExprAt (fuel - 1) st isTail arm) (\p => nbind (genSwitchArms (fuel - 1) (secondOf p) isTail endL rest tagLabels) (\q => NOk (append [ILabel l] (append (firstOf p) (append [IJmp endL] (firstOf q))), secondOf q)))
+          Just l => nbind (genExprAt (fuel - 1) st isTail arm) (\p => nbind (genSwitchArms (fuel - 1) (secondOf p) isTail endL rest tagLabels) (\q => NOk (append [ILabel l] (append (firstOf p) $ append [IJmp endL] $ firstOf q), secondOf q)))
 
 tableEntries : Int -> List (Int, String) -> String -> String -> List Instr
 tableEntries span tagLabels fbL tableL = tableEntriesList (range 0 (span + 1)) tagLabels fbL tableL
@@ -2915,12 +2915,12 @@ binderRefsChildren (IrCast _ _ inner) = binderRefsOf inner
 binderRefsChildren (IrLet _ scrut body) = append (binderRefsOf scrut) (binderRefsOf body)
 binderRefsChildren (IrLam _ _ body) = binderRefsOf body
 binderRefsChildren (IrApp _ f a) = append (binderRefsOf f) (binderRefsOf a)
-binderRefsChildren (IrIf c t e) = append (binderRefsOf c) (append (binderRefsOf t) (binderRefsOf e))
+binderRefsChildren (IrIf c t e) = append (binderRefsOf c) $ append (binderRefsOf t) $ binderRefsOf e
 binderRefsChildren (IrCase _ _ scrut alts) = append (binderRefsOf scrut) (binderRefsAlts alts)
 binderRefsChildren (IrNatCase scrut _ zero succ catch) =
   append
     (binderRefsOf scrut)
-    (append (binderRefsAlt zero) (append (binderRefsAlt succ) (binderRefsAlt catch)))
+    (append (binderRefsAlt zero) $ append (binderRefsAlt succ) $ binderRefsAlt catch)
 binderRefsChildren (IrConcatMany parts) = binderRefsList parts
 binderRefsChildren (IrEffThunk _ _ _ _ prim) = binderRefsOf prim
 binderRefsChildren _ = []
@@ -3003,7 +3003,7 @@ genLamValue fuel st bs body =
       lamName = "vuna_${nativeName st.fgOwner}_lam${strFromInt idx}"
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
-      lamRoom = nativeTailRoomBytes (nativeStackArgCount arity (length closureArgRegs))
+      lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ toInt $ length closureArgRegs
       stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] [] False st1.fgThreaded (binderRefsOf body)
     in nbind (bindCaptures stBody st.fgSlotCls caps 0) (
         \cp =>
@@ -3014,9 +3014,9 @@ genLamValue fuel st bs body =
                       let
                         stF = secondOf q
                         frame = nativeFrameBytes stF.fgNextSlot
-                        lamBody = append (firstOf cp) (append (firstOf bp) (firstOf q))
-                        lamPromo = Regs.promoteLoops stF.fgSlotCls (clearDeadSlots stF.fgReenter stF.fgSlotCls (peephole lamBody))
-                        lamInstrs = append (Regs.cacheSlotLoads (Regs.retargetSetccPass (cleanup lamPromo.rpBody))) (Regs.epilogueOf lamPromo.rpSaved)
+                        lamBody = append (firstOf cp) $ append (firstOf bp) $ firstOf q
+                        lamPromo = Regs.promoteLoops stF.fgSlotCls $ clearDeadSlots stF.fgReenter stF.fgSlotCls $ peephole lamBody
+                        lamInstrs = append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ cleanup lamPromo.rpBody) (Regs.epilogueOf lamPromo.rpSaved)
                         lamFunc = NativeFunc lamName frame (append (Regs.prologueOf lamPromo.rpSaved) (append (nativePrologueOf frame (unwrittenSlots frame lamInstrs)) lamInstrs)) st.fgModule
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
@@ -3031,7 +3031,7 @@ genLamValue fuel st bs body =
                           -- 分配快路径要排在闭包体用掉的标签之后。
                           stAlloc = { st1 | fgNextLabel = if st1.fgNextLabel > stF.fgNextLabel then st1.fgNextLabel else stF.fgNextLabel }
                           (allocIns, obj, st2) = genAlloc stAlloc (2 + ncap)
-                          bodyIns = append allocIns (append (storeCloCode obj lamName) (append (storeCloArity obj arity) (append (storeCapsAt obj 0 caps) (getLocal obj))))
+                          bodyIns = append allocIns $ append (storeCloCode obj lamName) $ append (storeCloArity obj arity) $ append (storeCapsAt obj 0 caps) $ getLocal obj
                           st3 = { st2 | fgLams = lams, fgStatics = append st2.fgStatics stF.fgStatics }
                           -- 闭包函数体里用掉的内部 label 必须回写：否则父函数继续编号会撞名。
                           st4 = { st3 | fgNextLabel = if st3.fgNextLabel > stF.fgNextLabel then st3.fgNextLabel else stF.fgNextLabel }
@@ -3427,7 +3427,7 @@ genVariantArm fuel st isTail sc alt =
     internal "native codegen fuel exhausted"
   else
     nbind
-      (bindFields st sc 1 (runtimeBinders (irAltBindersOf alt)))
+      (bindFields st sc 1 $ runtimeBinders $ irAltBindersOf alt)
       (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 bindFields : FGen -> Int -> Int -> List IrBinder -> NRes (List Instr, FGen)
@@ -3451,7 +3451,7 @@ genRecordAlts fuel st isTail sc alts =
       alt :: _rest =>
         case irAltCtorOf alt of
           Nothing => genDefault (fuel - 1) st isTail sc alts
-          Just _ => nbind (bindFields st sc 0 (runtimeBinders (irAltBindersOf alt))) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
+          Just _ => nbind (bindFields st sc 0 $ runtimeBinders $ irAltBindersOf alt) (\bp => nbind (genExprAt (fuel - 1) (secondOf bp) isTail (irAltBodyOf alt)) (\q => NOk (append (firstOf bp) (firstOf q), restoreBinderScope (secondOf q) st.fgSlots)))
 
 genNatArm : Int -> FGen -> Bool -> Maybe IrAlt -> String -> Int -> Maybe Int -> NRes (List Instr, FGen)
 genNatArm _ st _ Nothing _ _ _ = NOk ([], st)
@@ -3490,7 +3490,7 @@ normalizedSlot st slot = not (memInt slot st.fgDirtySlots && not st.fgAllowDirty
 -- | scrutinee 是已在标量槽里的变量时直接读那个槽：不再复制到新的 case 槽。
 natScrutSlot : FGen -> Ir -> Maybe Int
 natScrutSlot st (IrVar b) =
-  if not (isScalarCls (binderCls st Nothing b)) then
+  if not $ isScalarCls $ binderCls st Nothing b then
     Nothing
   else
     case lookupBinder b st.fgSlots of
@@ -3572,7 +3572,7 @@ genNatCaseAt fuel st isTail pre slotSc reuseSucc scrut zero succ catch =
             in nbind (genNatArm (fuel - 1) succBase isTail succAlt succMode slotSc reuseSucc) (
                 \s =>
                   let
-                    body = append pre (append [ICmp (OpMem Rbp (nativeSlotOff slotSc)) (OpImm 0), IJcc "je" lz] (append (firstOf s) (append [IJmp lend, ILabel lz] (append (firstOf z) [ILabel lend]))))
+                    body = append pre $ append [ICmp (OpMem Rbp (nativeSlotOff slotSc)) (OpImm 0), IJcc "je" lz] $ append (firstOf s) $ append [IJmp lend, ILabel lz] $ append (firstOf z) [ILabel lend]
                     outSt = { (secondOf s) | fgRanges = st.fgRanges }
                   in NOk (body, outSt)
               )
@@ -3776,7 +3776,7 @@ genLoopBody fuel st inner name loopLabel =
                 in nbind (genExprAt (fuel - 1) exitSt True rot.lrExit) (
                     \pe =>
                       let
-                        body = append [IJmp lc] (append (alignSmallLoop bodyInstrs) (append [ILabel lb] (append bodyInstrs (append (if st.fgThreaded then [ILabel lc, ICall (nativeRtLabel "safepoint")] else [ILabel lc]) (append (firstOf cb) (append [IJcc (secondOf cb) lb] (firstOf pe)))))))
+                        body = append [IJmp lc] $ append (alignSmallLoop bodyInstrs) $ append [ILabel lb] $ append bodyInstrs $ append (if st.fgThreaded then [ILabel lc, ICall (nativeRtLabel "safepoint")] else [ILabel lc]) $ append (firstOf cb) $ append [IJcc (secondOf cb) lb] $ firstOf pe
                       in NOk (body, { (secondOf pe) | fgRanges = st.fgRanges })
                   )
             )
@@ -3837,9 +3837,9 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrD
           let
             st1 = secondOf p
             frame = nativeFrameBytes st1.fgNextSlot
-            promo = Regs.promoteLoops st1.fgSlotCls (clearDeadSlots st1.fgReenter st1.fgSlotCls (peephole (firstOf p)))
-            raw = Regs.cacheSlotLoads (Regs.retargetSetccPass (Regs.foldSlotRoundTrips (Regs.hoistLoopConsts (cleanup promo.rpBody))))
-            instrs = Regs.optimizeDispatch (cleanup (append raw (Regs.epilogueOf promo.rpSaved)))
+            promo = Regs.promoteLoops st1.fgSlotCls $ clearDeadSlots st1.fgReenter st1.fgSlotCls $ peephole $ firstOf p
+            raw = Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody
+            instrs = Regs.optimizeDispatch $ cleanup $ append raw $ Regs.epilogueOf promo.rpSaved
             -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
             -- 既无栈根也没有需要扫描的帧。
             frameless = st1.fgNextSlot == 0 && listLengthI promo.rpSaved == 0 && not (hasCallInstr promo.rpBody)
@@ -3872,11 +3872,11 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrD
                       let
                         st1 = secondOf q
                         frame = nativeFrameBytes st1.fgNextSlot
-                        body0 = append (firstOf bp) (append (alignSmallLoop (firstOf q)) (append (if threaded then [ILabel loopLabel, ICall (nativeRtLabel "safepoint")] else [ILabel loopLabel]) (firstOf q)))
+                        body0 = append (firstOf bp) $ append (alignSmallLoop (firstOf q)) $ append (if threaded then [ILabel loopLabel, ICall (nativeRtLabel "safepoint")] else [ILabel loopLabel]) $ firstOf q
                         -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
                         bodySpill = spillReloadFloatRegs st1.fgFloatSlotRegs body0
-                        promo = Regs.promoteLoops st1.fgSlotCls (clearDeadSlots st1.fgReenter st1.fgSlotCls (peephole bodySpill))
-                        instrs = Regs.optimizeDispatch (cleanup (append (Regs.cacheSlotLoads (Regs.retargetSetccPass (Regs.foldSlotRoundTrips (Regs.hoistLoopConsts (cleanup promo.rpBody))))) (Regs.epilogueOf promo.rpSaved)))
+                        promo = Regs.promoteLoops st1.fgSlotCls $ clearDeadSlots st1.fgReenter st1.fgSlotCls $ peephole bodySpill
+                        instrs = Regs.optimizeDispatch $ cleanup $ append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody) $ Regs.epilogueOf promo.rpSaved
                         holes = if memStr name allocs && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
                         mainF = NativeFunc (nativeFuncLabel name) frame (append (Regs.prologueOf promo.rpSaved) (append (nativePrologueOf frame holes) instrs)) modPath
                       in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
@@ -4096,7 +4096,6 @@ instrLabelRefs (IMov32Mem op _) = operandLabelRefs op
 instrLabelRefs (ICmp32 op _) = operandLabelRefs op
 instrLabelRefs (ILockCmpxchg32 op _) = operandLabelRefs op
 instrLabelRefs (ILockCmpxchg64 op _) = operandLabelRefs op
-instrLabelRefs (ILockXadd64 op _) = operandLabelRefs op
 instrLabelRefs (IXchg32 op _) = operandLabelRefs op
 instrLabelRefs (IXchg64 op _) = operandLabelRefs op
 instrLabelRefs (ILockBts op _) = operandLabelRefs op
@@ -4369,7 +4368,7 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
     initLimits =
       append
         initVdsoInstrs
-        (append initStackInstrs (append initMemGc (append initCpusInstrs [ICall (nativeRtLabel "init_timeout")])))
+        (append initStackInstrs $ append initMemGc $ append initCpusInstrs [ICall (nativeRtLabel "init_timeout")])
     runPart =
       case runMainM of
         Just rm => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeFuncLabel rm)]
@@ -4391,14 +4390,10 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
     -- 自检依赖堆（分配 + `gc_collect`）：只在程序本来就带堆时接入，避免把整条
     -- allocator/GC 拉进纯算术程序的可达集。
     selftest = if needs.inHeap then [ICall (nativeRtLabel "fiber_selftest")] else []
-    -- 启动 / 退出累计读数（`gcstart` / `gcend`，仅 `VUNA_NATIVE_GC_LOG` 打开时写）。
-    -- 只读 GC 计数器；放在 CAF 求值之后、`vuna_main` 之前，量的是用户入口期间的分配。
-    gcProbeStartInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []
-    gcProbeEndInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []
     callMain =
       append
         [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel tcbInit)]
-        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) (append selftest (append cafInit (append gcProbeStartInstrs (append [ICall (nativeFuncLabel mainName)] (append handlerPart runPart))))))
+        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) $ append selftest $ append cafInit $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart runPart)
     printer =
       if printResult then
         case kind of
@@ -4414,7 +4409,7 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
   in NativeFunc
     nativeEntryLabel
     0
-    (append [IBinReg "xor" Rbp (OpReg Rbp)] (append captureArgs (append initHeap (append initLimits (append callMain (append printer (append gcProbeEndInstrs exitInstrs)))))))
+    (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append initHeap $ append initLimits $ append callMain $ append printer exitInstrs)
     (modulePathOf mainName)
 
 -- ---------------------------------------------------------------
@@ -4704,7 +4699,7 @@ export data NativeBuildResult(..) : Type where
 withStageChecks : Bool -> List (PassSpec, List IrDef) -> List IrDef -> (Int -> NativeBuildResult) -> NativeBuildResult
 withStageChecks fullChecks stages head0 k =
   case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages head0) of
-    Err msg => NativeBuildOutcome (NativeRejected (NativeUnsupported msg))
+    Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
     Ok _ => k 0
 
 -- | 链首输入的 before 校验（`psCheckBefore`）。`after(n-1)` 与 `before(n)` 是同一次遍历，
@@ -5018,7 +5013,7 @@ buildWithDump level fullChecks program printResult dump =
     defs0 = concatMap irGroupDefs unit0.irUnitGroups
   in case unit0.irUnitEntry of
     Nothing =>
-      NativeBuildOutcome (NativeRejected (NativeUnsupported "native target: no main definition"))
+      NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: no main definition"
     Just e =>
       let
         mainName = irEntryMainOf e
@@ -5029,12 +5024,12 @@ buildWithDump level fullChecks program printResult dump =
             (NativeRejected (NativeUnsupported "native target: main definition not found"))
         Just mainDef =>
           if irDefArity mainDef /= 0 then
-            NativeBuildOutcome (NativeRejected (NativeUnsupported "native target: main must be a zero-argument value"))
+            NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: main must be a zero-argument value"
           else
             let
               kindM = if printResult then entryShowKind (irEntryShowOf e) else Just "none"
             in case kindM of
-              Nothing => NativeBuildOutcome (NativeRejected (NativeUnsupported "native target: custom Show entry is not supported yet"))
+              Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: custom Show entry is not supported yet"
               Just kind =>
                 let
                   -- 机器循环只在 lowering 产出 `@ir@m@run` 时才需要：CPS 把它改写成
@@ -5079,7 +5074,7 @@ buildWithDump level fullChecks program printResult dump =
                         Just _ => annotateDefs (map Synthetic.effCaseToLetDef ordered)
                         Nothing => PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered)
                 in case cpsIn of
-                  Err msg => NativeBuildOutcome (NativeRejected (NativeUnsupported msg))
+                  Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
                   Ok cps0 =>
                     let
                       -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
@@ -5106,7 +5101,7 @@ buildWithDump level fullChecks program printResult dump =
                             Just name =>
                               case stageDefs name stages of
                                 Just ds => NativeBuildDump ds
-                                Nothing => NativeBuildOutcome (NativeRejected (NativeUnsupported "unknown pass: ${name}"))
+                                Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "unknown pass: ${name}"
                             Nothing =>
                               NativeBuildOutcome (
                                   case PassTable.passSpan PassTable.nativeEmit (\_ => genDefs cpsFloatLets pools fpools recNamesAll allocs unit.irUnitTyDecls [] threaded pfacts cpsFloatLets [] []) of
@@ -5116,7 +5111,7 @@ buildWithDump level fullChecks program printResult dump =
                                         (progFuncs, _next, statics0) = pair
                                         statics = dedupeClosures statics0
                                         bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
-                                        baseFuncs = dedupeFuncs (append bridgeFuncs (append nativeRtFuncs progFuncs))
+                                        baseFuncs = dedupeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
                                         -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
                                         printerSeeds =
                                           case kind of
@@ -5129,7 +5124,7 @@ buildWithDump level fullChecks program printResult dump =
                                         start = startFunc printResult kind mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
-                                        liveFinal = reachFuncLabels baseFuncs (append renderSeeds (funcLabelRefs start))
+                                        liveFinal = reachFuncLabels baseFuncs $ append renderSeeds $ funcLabelRefs start
                                         keptFuncs = filter (\f => memName (nativeFuncLabelOf f) liveFinal) baseFuncs
                                         moduleLits = map (\p => (split "." (firstOf p), poolItems (secondOf p))) pools
                                         moduleFloats = map (\p => (split "." (firstOf p), floatPoolItems (secondOf p))) fpools
@@ -5142,6 +5137,6 @@ buildWithDump level fullChecks program printResult dump =
                                         usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level", nativeRtLabel "obs_mem_tick"]
                                         obsBssAll = if usesObs then obsBss else []
                                         obsRodataAll = if usesObs then obsRodata else []
-                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata obsRodataAll) (append nativeBss (append obsBssAll (cafBssOf cpsOrdered))) statics (append keptFuncs [start]) moduleLits moduleFloats)
+                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata obsRodataAll) (append nativeBss $ append obsBssAll $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats)
                                 )
                       )

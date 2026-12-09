@@ -136,7 +136,7 @@ namespaceNames sf =
         Just md => [md.modDeclName]
     imports = map importNameOf sf.sourceFileImports
     aliases = mapMaybe importAliasOf sf.sourceFileImports
-  in concatMap dottedPrefixes (append mods (append imports aliases))
+  in concatMap dottedPrefixes $ append mods $ append imports aliases
 
 -- | 内部：import 的模块名。
 importNameOf : Import -> String

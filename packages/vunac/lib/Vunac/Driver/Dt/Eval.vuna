@@ -87,7 +87,7 @@ dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
         case pR of
           ErrC e => ErrC e
           OkC p =>
-            case dtEvalExprInInfo (firstOf (firstOf p)) ((secondOf (firstOf p))) of
+            case dtEvalExprInInfo (firstOf (firstOf p)) $ secondOf $ firstOf p of
               ErrC e => ErrC e
               OkC info => OkC (info, secondOf p)
       )
@@ -100,7 +100,7 @@ dtEvalExprWithAuxCache ctx program exprSource ifaces cache =
         case pR of
           ErrC e => ErrC e
           OkC p =>
-            case dtEvalExprIn (firstOf (firstOf p)) ((secondOf (firstOf p))) of
+            case dtEvalExprIn (firstOf (firstOf p)) $ secondOf $ firstOf p of
               ErrC e => ErrC e
               OkC out => OkC (out, secondOf p)
       )
@@ -175,7 +175,7 @@ dtEvalTestEntryFull ctx entry =
             in Vunac.Base.Check.bind (elabProgramWithBuiltin ctx decls) (
                 \prog =>
                   let
-                    checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] (append loaderWarns (dtProgWarnings prog))
+                    checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] $ append loaderWarns $ dtProgWarnings prog
                   in Vunac.Base.Check.bind (testEntryOutcome entry prog) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) parts [] checked))
               )
       )

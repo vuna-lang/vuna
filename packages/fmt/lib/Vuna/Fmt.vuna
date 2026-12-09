@@ -56,7 +56,7 @@ formatSourceWith source =
                       Just
                         (ModDecl "" False [] exports reexports opacity (detachedNodeRef dummySpan))
                 _ =>
-                  Just (ModDecl "" False [] exports reexports opacity (detachedNodeRef dummySpan))
+                  Just $ ModDecl "" False [] exports reexports opacity $ detachedNodeRef dummySpan
         doc = renderSourceSections [] hdr2 imports fx macros decls ctx eofComments
       in if isDocEmpty doc then
         OkC ""

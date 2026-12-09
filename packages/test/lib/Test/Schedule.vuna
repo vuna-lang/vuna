@@ -27,7 +27,7 @@ costOf j = if j.jobCostMs <= 0 then 1 else j.jobCostMs
 -- | LPT 分桶：`k <= 0` 时返回空列表；桶内保持「先放的在前」。
 export lpt : {a : Type} -> Int -> List (Job a) -> List (List (Job a))
 lpt k jobs =
-  if k <= 0 then [] else map (\pair => firstOf pair) (assignAll (sortJobs jobs) (repeatBins k))
+  if k <= 0 then [] else map (\pair => firstOf pair) $ assignAll (sortJobs jobs) $ repeatBins k
 
 -- | 内部：`n` 份 `(空桶, 0)`。
 repeatBins : {a : Type} -> Int -> List (List (Job a), Int)
@@ -80,13 +80,13 @@ export runPar : {r : Row} -> {a : Type} -> {b : Type} -> Int -> List (Job a) -> 
 runPar k jobs runBucket =
   let
     buckets = lpt (if k <= 0 then 1 else k) jobs
-    indexed = zip (range 0 (natToInt (length buckets))) buckets
+    indexed = zip (range 0 $ natToInt $ length buckets) buckets
   in if k <= 1 then
-    pure (sortIndexed (flatten (map (\pair => runPure (runBucket (firstOf pair) (secondOf pair))) indexed)))
+    pure $ sortIndexed $ flatten $ map (\pair => runPure (runBucket (firstOf pair) (secondOf pair))) indexed
   else
     do
       parts <- Par.parMapEffWith k (\comp => comp) (\pair => runBucket (firstOf pair) (secondOf pair)) indexed
-      pure (sortIndexed (flatten parts))
+      pure $ sortIndexed $ flatten parts
 
 -- | 内部：拍平列表。
 flatten : List (List a) -> List a

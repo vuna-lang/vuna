@@ -558,7 +558,7 @@ irChildren (IrCase _ _ scrut alts) = scrut :: altBodies alts
 irChildren (IrNatCase scrut fresh zero succ catch) =
   append
     [scrut]
-    (append (maybeAltBodies zero) (append (maybeAltBodies succ) (maybeAltBodies catch)))
+    (append (maybeAltBodies zero) $ append (maybeAltBodies succ) $ maybeAltBodies catch)
 irChildren (IrConcatMany parts) = parts
 irChildren (IrEffThunk family ctor unitTy arity prim) = [prim]
 irChildren (IrTail inner) = [inner]

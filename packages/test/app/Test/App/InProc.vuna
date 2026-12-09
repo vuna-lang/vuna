@@ -68,11 +68,11 @@ ownedByPackage pkg d =
 
 -- | 内部：单文件入口的裁剪链——去重 warning、按文件归属过滤、截断到 `diagCap`。
 fileShown : String -> List Diagnostic -> List Diagnostic
-fileShown path ds = List.take diagCap (filter (ownedByFile path) (dedupeWarnings ds))
+fileShown path ds = List.take diagCap $ filter (ownedByFile path) $ dedupeWarnings ds
 
 -- | 内部：包目录的裁剪链——去重 warning、按包归属过滤、截断到 `diagCap`。
 packageShown : Package -> List Diagnostic -> List Diagnostic
-packageShown pkg ds = List.take diagCap (filter (ownedByPackage pkg) (dedupeWarnings ds))
+packageShown pkg ds = List.take diagCap $ filter (ownedByPackage pkg) $ dedupeWarnings ds
 
 -- ---------------------------------------------------------------
 -- check
@@ -118,7 +118,7 @@ checkPackageAt dir =
           checked <- checkPackage False True checkScopesLibApp pkg
           case checked of
             ErrC e => pure (ErrC e)
-            OkC ws => pure (OkC (packageShown pkg ws))
+            OkC ws => pure $ OkC $ packageShown pkg ws
 
 -- | 目录是否为包目录（含 `vuna.toml`）；`vuna check <dir>` 与 `vuna check <file>`
 -- 的分派依据。

@@ -45,7 +45,7 @@ inlineCommentText c =
 
 -- | 内部：去掉行尾空格与制表符。
 trimRightSpaces : String -> String
-trimRightSpaces s = strPack (reverse (dropReverseSpaces (reverse (strUnpack s))))
+trimRightSpaces s = strPack $ reverse $ dropReverseSpaces $ reverse $ strUnpack s
 
 -- | 内部：从（逆序的）字符表头部丢弃空格 / 制表符。
 dropReverseSpaces : List Int -> List Int
@@ -103,7 +103,7 @@ isBlankMarker c = c.commentText == strPack [0]
 -- | 注释作为前置文档：行注释 `--...`；单行块注释 `{-...-}`；多行块注释逐行输出，
 -- 缩进由调用方的 `nest` 承担；空行标记输出空行。
 export commentLeadDoc : Comment -> Doc
-commentLeadDoc c = if isBlankMarker c then empty else vsep (map text (commentLeadLines c))
+commentLeadDoc c = if isBlankMarker c then empty else vsep $ map text $ commentLeadLines c
 
 -- | 内部：注释的前置文本行（无缩进）。
 commentLeadLines : Comment -> List String
@@ -331,7 +331,7 @@ attachAtTable at r doc = trailingDoc at r (leadingDoc at r `appendDoc` doc)
 -- | 内部：导出项是否挂了注释（前置或行尾）。
 itemHasComments : HashMap Int (List Comment, List Comment) -> ExportItem -> Bool
 itemHasComments at item =
-  case lookupSlot at (nodeRefId (exportItemRef item)) of
+  case lookupSlot at $ nodeRefId $ exportItemRef item of
     Nothing => False
     Just slot => not (isNilList (firstOf slot)) || not (isNilList (secondOf slot))
 
@@ -366,7 +366,7 @@ emptyFmtCtx = FmtCtx emptySlotTable emptyCstIndex
 
 -- | 去掉注释原文的定界符（`--` / `{- -}`），得到旧注释模型的正文。
 stripLineDelim : String -> String
-stripLineDelim s = trimRightSpaces (strPack (dropN 2 (strUnpack s)))
+stripLineDelim s = trimRightSpaces $ strPack $ dropN 2 $ strUnpack s
 
 stripBlockDelim : String -> String
 stripBlockDelim s =
@@ -386,7 +386,7 @@ dropN n xs =
       _ :: rest => dropN (n - 1) rest
 
 dropLastN : Int -> List Int -> List Int
-dropLastN n xs = reverse (dropN n (reverse xs))
+dropLastN n xs = reverse $ dropN n $ reverse xs
 
 -- | 一条 trivia 注释 → 旧注释模型；不是注释给 `Nothing`。
 triviaComment : Trivia -> Maybe Comment
@@ -444,7 +444,7 @@ anyItemHasComments ctx items = anyItemHasCommentsTable ctx.ctxAt items
 
 -- | 文件末尾注释的文档（顶格）。
 export eofCommentsDoc : List Comment -> Doc
-eofCommentsDoc comments = vsep (map commentLeadDoc (stripLeadingBlanks comments))
+eofCommentsDoc comments = vsep $ map commentLeadDoc $ stripLeadingBlanks comments
 
 -- | 单个 token 的前置 trivia 里的注释（每个 token 单独计数空行，避免跨 token 累加）。
 export tokComments : CstToken -> List Comment
@@ -454,13 +454,13 @@ tokComments t = triviaComments t.cstLeading
 export attachAtTop : FmtCtx -> NodeRef -> Doc -> Doc
 attachAtTop ctx r doc =
   let
-    cs = stripLeadingBlanks (leadOf ctx.ctxAt (nodeRefId r))
+    cs = stripLeadingBlanks $ leadOf ctx.ctxAt $ nodeRefId r
     lead = if isNilList cs then empty else vsep (map commentLeadDoc cs) `appendDoc` hard
   in trailingDoc ctx.ctxAt r (lead `appendDoc` doc)
 
 -- | 某个节点挂的前置注释（已去掉最前面的空行标记）。
 export leadingCommentsAt : FmtCtx -> NodeRef -> List Comment
-leadingCommentsAt ctx r = stripLeadingBlanks (leadOf ctx.ctxAt (nodeRefId r))
+leadingCommentsAt ctx r = stripLeadingBlanks $ leadOf ctx.ctxAt $ nodeRefId r
 
 -- | 某个节点挂的行尾注释。
 export trailingCommentsAt : FmtCtx -> NodeRef -> List Comment

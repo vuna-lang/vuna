@@ -39,7 +39,7 @@ boolTyValue = VNeutral (NGlobal boolTypeName [])
 
 -- `a -> b -> c` 的签名拼接（b/c 按外层 binder 深度移位）。
 export fun2 : Term -> Term -> Term -> Term
-fun2 a b c = TPi "_" False RigOmega a (TPi "_" False RigOmega (shift 0 1 b) (shift 0 2 c))
+fun2 a b c = TPi "_" False RigOmega a $ TPi "_" False RigOmega (shift 0 1 b) $ shift 0 2 c
 
 -- ---------------------------------------------------------------
 -- `eq` / `neq` 的跨类型特化
@@ -182,7 +182,7 @@ export compilerHelperGlobals : List (String, Term)
 compilerHelperGlobals =
   [
     (discardLinFunName,
-      ityToTerm (IPi "a" (IPi "b" (IFun1 (ILinFun (IVar "a") (IVar "b")) (IGlobal unitTypeName)))))
+      ityToTerm (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal unitTypeName))
   ]
 
 export builtinGlobals : List (String, Term)

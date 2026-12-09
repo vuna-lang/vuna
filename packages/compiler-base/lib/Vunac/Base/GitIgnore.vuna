@@ -151,7 +151,7 @@ loadIgnoreFile dir base ctx =
         else
           do
             text <- fsReadFile path
-            pure (IgnoreContext ctx.ignoreRoot ctx.ignorePrefix (append ctx.ignoreRules (parseGitignore base text)))
+            pure $ IgnoreContext ctx.ignoreRoot ctx.ignorePrefix $ append ctx.ignoreRules $ parseGitignore base text
     else
       pure ctx
 

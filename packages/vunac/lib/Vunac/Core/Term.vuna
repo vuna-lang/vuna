@@ -392,7 +392,7 @@ foldTermAlts f acc (alt :: rest) = foldTermAlts f (foldTermPlain f acc (caseAltB
 
 -- | 值子项的列表视图（按源序）：折叠时跳过根节点。
 export termValueChildren : Term -> List Term
-termValueChildren t = reverse (secondOf (foldTermPlain collectChildren (True, []) t))
+termValueChildren t = reverse $ secondOf $ foldTermPlain collectChildren (True, []) t
 
 -- | `termValueChildren` 的收集步骤：第一次访问是根节点，只清标记。
 collectChildren : (Bool, List Term) -> Term -> (Bool, List Term)
@@ -862,7 +862,7 @@ insertDictBinder name idx dictDom t = insertDictBinderGo name idx dictDom 0 t
 export insertDictBinderGo : String -> Int -> Term -> Int -> Term -> Term
 insertDictBinderGo name idx dictDom depth (TPi n i r d c) =
   if depth == idx then
-    TPi n i r d (TPi name True RigOmega dictDom (shift 0 1 c))
+    TPi n i r d $ TPi name True RigOmega dictDom $ shift 0 1 c
   else
     TPi n i r d (insertDictBinderGo name idx dictDom (depth + 1) c)
 insertDictBinderGo name idx dictDom depth t = t
@@ -874,7 +874,7 @@ insertImplicitBinder name idx rig dom t = insertImplicitBinderGo name idx rig do
 export insertImplicitBinderGo : String -> Int -> Rig -> Term -> Int -> Term -> Term
 insertImplicitBinderGo name idx rig dom depth (TPi n i r d c) =
   if depth == idx then
-    TPi n i r d (TPi name True rig dom (shift 0 1 c))
+    TPi n i r d $ TPi name True rig dom $ shift 0 1 c
   else
     TPi n i r d (insertImplicitBinderGo name idx rig dom (depth + 1) c)
 insertImplicitBinderGo name idx rig dom depth t = t
@@ -898,7 +898,7 @@ insertLamBinder name idx t = insertLamBinderGo name idx 0 t
 export insertLamBinderGo : String -> Int -> Int -> Term -> Term
 insertLamBinderGo name idx depth (TLam n r mty sp b) =
   if depth == idx then
-    TLam n r mty sp (TLam name RigOmega Nothing spanEmpty (shift 0 1 b))
+    TLam n r mty sp $ TLam name RigOmega Nothing spanEmpty $ shift 0 1 b
   else
     TLam n r mty sp (insertLamBinderGo name idx (depth + 1) b)
 insertLamBinderGo name idx depth t = t

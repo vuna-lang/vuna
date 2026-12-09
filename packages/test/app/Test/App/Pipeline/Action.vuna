@@ -58,7 +58,7 @@ pathExists path = TEnv.hostFileExists path
 
 -- | 原子建目录；已存在给 `False`。
 export makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
-makeDirExclusive path = TEnv.runScoped (scope (makeDirExclusiveIn path))
+makeDirExclusive path = TEnv.runScoped $ scope $ makeDirExclusiveIn path
 
 -- | 内部：原子建目录的实际动作行。
 makeDirExclusiveIn : String -> Eff (Named "default" FsOp :: Core.Row.Nil) Bool
@@ -68,7 +68,7 @@ makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 export sleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 sleepMicros n =
   do
-    _ <- TEnv.runScoped (scope (sleepMicrosIn n))
+    _ <- TEnv.runScoped $ scope $ sleepMicrosIn n
     pure MkUnit
 
 -- | 内部：sleep 的实际动作行。
@@ -77,7 +77,7 @@ sleepMicrosIn n = EffClock.clockSleepMicros n
 
 -- | 收集目录下的源码文件。
 export collectSourceFiles : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List String)
-collectSourceFiles dir = TEnv.runScoped (scope (collectSourceFilesIn dir))
+collectSourceFiles dir = TEnv.runScoped $ scope $ collectSourceFilesIn dir
 
 -- | 内部：收集源码文件的实际动作行。
 collectSourceFilesIn : String -> Eff (Named "default" FsOp :: Core.Row.Nil) (List String)
@@ -85,7 +85,7 @@ collectSourceFilesIn dir = Vuna.Toolkit.SourceScan.collectSourceFiles dir
 
 -- | 全量进程内 check。
 export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
-check path = TEnv.runScoped (scope (checkIn path))
+check path = TEnv.runScoped $ scope $ checkIn path
 
 -- | 内部：check 的实际动作行。
 checkIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Core.Row.Nil) (Check (List Diagnostic))
@@ -93,7 +93,7 @@ checkIn path = Test.App.InProc.checkFile path
 
 -- | 全量进程内 interp。
 export interp : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
-interp path = TEnv.runScoped (scope (interpIn path))
+interp path = TEnv.runScoped $ scope $ interpIn path
 
 -- | 内部：interp 的实际动作行。
 interpIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Core.Row.Nil) (Check String)
@@ -101,7 +101,7 @@ interpIn path = Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
 export interpSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
-interpSession env source = TEnv.runScoped (scope (interpSessionIn env source))
+interpSession env source = TEnv.runScoped $ scope $ interpSessionIn env source
 
 -- | 内部：会话 interp 的实际动作行。
 interpSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: Core.Row.Nil) (Check String)
@@ -109,7 +109,7 @@ interpSessionIn env source = Test.App.InProc.interpFileSessioned env.envSession 
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
 export checkSessionOnly : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
-checkSessionOnly env source = TEnv.runScoped (scope (checkSessionOnlyIn env source))
+checkSessionOnly env source = TEnv.runScoped $ scope $ checkSessionOnlyIn env source
 
 -- | 内部：会话 check 的实际动作行。
 checkSessionOnlyIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: Core.Row.Nil) (Check (List Diagnostic))
@@ -117,7 +117,7 @@ checkSessionOnlyIn env source = Test.App.InProc.checkFileSessioned env.envSessio
 
 -- | 进程内 compile 到输出目录。
 export compile : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, List Diagnostic))
-compile path outDir = TEnv.runScoped (scope (compileIn path outDir))
+compile path outDir = TEnv.runScoped $ scope $ compileIn path outDir
 
 -- | 内部：compile 的实际动作行。
 compileIn : String -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ConsoleOp :: Named "default" ClockOp :: Core.Row.Nil) (Check (Int, List Diagnostic))
@@ -125,7 +125,7 @@ compileIn path outDir = Test.App.InProc.compileFile path outDir
 
 -- | 进程内检查一个包目录。
 export checkPackage : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
-checkPackage dir = TEnv.runScoped (scope (checkPackageIn dir))
+checkPackage dir = TEnv.runScoped $ scope $ checkPackageIn dir
 
 -- | 内部：包目录 check 的实际动作行。
 checkPackageIn : String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Core.Row.Nil) (Check (List Diagnostic))
@@ -133,7 +133,7 @@ checkPackageIn dir = Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
 export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Bool, Check (List Diagnostic))
-checkSession env source = TEnv.runScoped (scope (checkSessionIn env source))
+checkSession env source = TEnv.runScoped $ scope $ checkSessionIn env source
 
 -- | 内部：会话 check 的实际动作行。
 checkSessionIn : VEnv.Env -> String -> Eff (Named "default" FsOp :: Named "default" EnvOp :: Named "default" ProcessOp :: Named "default" ClockOp :: MutOp :: Core.Row.Nil) (Bool, Check (List Diagnostic))
@@ -142,7 +142,7 @@ checkSessionIn env source =
 
 -- | 进程内 lint。
 export lint : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Finding))
-lint path = TEnv.runScoped (scope (lintIn path))
+lint path = TEnv.runScoped $ scope $ lintIn path
 
 -- | 内部：lint 的实际动作行。
 lintIn : String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (List Finding))
@@ -150,7 +150,7 @@ lintIn path = Test.App.InProc.lintFile path
 
 -- | 进程内 fix。
 export fix : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, String))
-fix path text = TEnv.runScoped (scope (fixIn path text))
+fix path text = TEnv.runScoped $ scope $ fixIn path text
 
 -- | 内部：fix 的实际动作行。
 fixIn : String -> String -> Eff [Named "default" FsOp, Named "default" EnvOp] (Check (Int, String))
@@ -162,7 +162,7 @@ uniqueOutDir env id = "${env.envTmp}/out-${safeName id}"
 
 -- | 文件名安全化：把 case id 里的 `/` 等字符替换成 `_`。
 export safeName : String -> String
-safeName s = strPack (map safeChar (strUnpack s))
+safeName s = strPack $ map safeChar $ strUnpack s
 
 -- | 内部：单个字节的安全化判定。
 safeChar : Int -> Int
@@ -191,7 +191,7 @@ combinedOut r = r.procStdout ++ r.procStderr
 
 -- | 去掉结尾的所有换行（命令替换语义）。
 export trimNewlines : String -> String
-trimNewlines s = strPack (reverse (dropNewlineChars (reverse (strUnpack s))))
+trimNewlines s = strPack $ reverse $ dropNewlineChars $ reverse $ strUnpack s
 
 -- | 内部：丢弃开头的连续换行字节（10）。
 dropNewlineChars : List Int -> List Int

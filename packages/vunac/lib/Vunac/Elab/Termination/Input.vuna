@@ -242,7 +242,7 @@ defShape d =
     Just _ =>
       let
         counts = shapeOfTy (dtDefType d)
-      in Just (DefShape (dtDefName d) (firstOf counts) (secondOf counts))
+      in Just $ DefShape (dtDefName d) (firstOf counts) $ secondOf counts
 
 shapeOfTy : Term -> (Int, Int)
 shapeOfTy ty = shapeGo ty 0 0
@@ -550,7 +550,7 @@ appHeadVar _ = Nothing
 fieldIndexOfVar : String -> Maybe Int
 fieldIndexOfVar name =
   if startsWith fieldVarPrefix name then
-    parseNat (dropGo (strLength fieldVarPrefix) (strUnpack name))
+    parseNat $ dropGo (strLength fieldVarPrefix) $ strUnpack name
   else
     Nothing
 

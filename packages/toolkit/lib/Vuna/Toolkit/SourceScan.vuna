@@ -106,7 +106,7 @@ export exampleIndex : Member n FsOp r => Eff r (List (String, String))
 exampleIndex =
   do
     pairs <- examplePairsOf exampleDirs
-    pure (firstWins (map exampleRelOf pairs))
+    pure $ firstWins $ map exampleRelOf pairs
 
 -- | 内部：索引里的路径归一成 `corpus/...`。
 exampleRelOf : (String, String) -> (String, String)
@@ -165,7 +165,7 @@ diagPairsOfEntry fuel dir name =
           if isFile then
             do
               text <- fsReadFile path
-              pure (map (\code => (code, path)) (codesInText text))
+              pure $ map (\code => (code, path)) $ codesInText text
           else
             pure []
 

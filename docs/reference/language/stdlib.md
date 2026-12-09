@@ -22,7 +22,7 @@ elab）。`vuna-base` 声明 `core` 依赖，`Base.Data.Bool` / `Base.Data.List`
 
 | 模块 | 内容 |
 | --- | --- |
-| `Base.Data.Function` | 函数组合子与低优先级应用：`id` / `const` / `flip` / `compose` / `($)` / `(\|>)`；`$`（`infixr 0`）与 `\|>`（`infixl 1`）的 fixity 在 `Base.Internal.Operator` |
+| `Base.Data.Function` | 函数组合子：`id` / `const` / `flip` / `compose`；`$`（`infixr 0`）与 `\|>`（`infixl 1`）的定义与 fixity 都在 `Core` |
 | `Base.Data.Tuple` / `.Tuple.Ops` / `Base.Data.Bool` / `.List` / `.Maybe` / `.Result` | 代数数据类型与常用 helper（`Bool` / `List` 的声明在 `Core`，其余类型在这里）；`List` 另有 `firstJust`（首个 `Just`）与 `firstSuccess`（顺序尝试动作，命中即停）；`Result` / `Maybe` / `List` 带 `Functor` / `Applicative` / `Monad` 实例；容器带约束 `Show`，代数容器另带 `Eq`（List / Maybe / 元组还有 `Ord`） |
 | `Base.Class.Field` / `Base.Class.Record` | `FieldLabel` 类型级字段标签 + `HasField` class（声明在 `Core`）：nominal record 的泛型读访问；实例由编译器按 record 字段自动生成（仅导入 `Base.Class.Record` 的模块）。见 [records.md](records.md) |
 | `Base.Data.String` | split / join / lines / unlines / trim / contains / startsWith / endsWith / repeat / substring；`byteLength : String -> Nat`；十进制解析 `parseNat` / `parseInt` / `parseIntOr`（只接受 `[+-]?[0-9]+`，溢出 `Nothing`） |
@@ -77,7 +77,7 @@ elab）。`vuna-base` 声明 `core` 依赖，`Base.Data.Bool` / `Base.Data.List`
 | `Base.Container` | 容器门面（只提供路径）：`HashMap` / `HashSet` / `TreeMap` / `TreeSet` / `Queue` / `PriorityQueue` / `Array` / `Region` / `Sort`，用路径区分 `insert` / `fromList` / `toList` / `size` 等同名操作 |
 | `Base.Effect` | 效应门面（只提供路径）：`Core` / `CoreApi`（类型面）/ `State` / `Reader` / `Error` / `ScopedError` / `Ref` / `Fs` / `Console` / `Clock` / `Env` / `Stdin` / `Net` / `Process`，以及 `Pure` 子树 |
 | `Base.Effect.Pure` | 纯效应表示门面（只提供路径，无运行时 handler） |
-| `Core` | 语言内建层（`packages/core/lib/Core.vuna`，包 `core`）：`Int` / `String` / `Float` / `Array` / `LinFun`（`axiom` 声明类型身份）与 `Bool` / `Nat` / `List` / `Fin` / `Unit` / `Vec` / `Ordering` / `Named` / `Row` / `Member` / `Eff` / `HostOp` / `FieldLabel`，`Eq` / `Ord` / `Num` / `Neg` / `Show` / `Functor` / `Applicative` / `Monad` / `Interp` / `FromString` / `FromInt` / `FromFloat` / `HasField`，内置类型的 `Show` / `Eq` / `Ord` / `Num` / `Neg` 实例、`Monad (Eff r)`、`Interp` blanket、核心算子 fixity 与 `Eff` 接口。对每个模块自动可见 |
+| `Core` | 语言内建层（`packages/core/lib/Core.vuna`，包 `core`）：`Int` / `String` / `Float` / `Array` / `LinFun`（`axiom` 声明类型身份）与 `Bool` / `Nat` / `List` / `Fin` / `Unit` / `Vec` / `Ordering` / `Named` / `Row` / `Member` / `Eff` / `HostOp` / `FieldLabel`，`Eq` / `Ord` / `Num` / `Neg` / `Show` / `Functor` / `Applicative` / `Monad` / `Interp` / `FromString` / `FromInt` / `FromFloat` / `HasField`，内置类型的 `Show` / `Eq` / `Ord` / `Num` / `Neg` 实例、`Monad (Eff r)`、`Interp` blanket、核心算子 fixity（含 `++` / `$` / `|>`）、`$` / `|>` 定义与 `Eff` 接口。对每个模块自动可见 |
 | `Base` | 包门面：整模块重导出核心模块（`Core` + `Base.Data.*` / `Base.Class.*` 等；核心类型含 `Vec` / `Fin`，不含哈希容器）；不自动注入，需要时显式 `import Base` |
 
 推荐入口层：每个模块自动可见 `Core`（语言必需的类型、class、运算符）；标准库需要显式

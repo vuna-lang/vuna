@@ -67,7 +67,7 @@ elabCtors globals fam arity famLin famLevel ec ctors =
   let
     -- 同族构造子共用：`gl` 是 globals + 索引表，`famKind` 是族 kind。
     -- 两者都只依赖本族开始时的入参，逐构造子重建会是 O(#ctors × #globals)。
-    gl = append globals (HashMap.toList (ecGlobalsTbl ec))
+    gl = append globals $ HashMap.toList $ ecGlobalsTbl ec
     famKind =
       case globalLookup fam globals of
         Just k => k
@@ -311,7 +311,7 @@ dtFieldsOfRecord records dname arity ctors =
     Nothing => OkC []
     Just meta =>
       case ctors of
-        [c] => dtFieldsOfRecordGo meta.recordMetaFields 0 (skipParamPis arity (dtCtorType c))
+        [c] => dtFieldsOfRecordGo meta.recordMetaFields 0 $ skipParamPis arity $ dtCtorType c
         _ => OkC []
 
 skipParamPis : Int -> Term -> Term
@@ -321,7 +321,7 @@ skipParamPis n t = t
 -- | 字段 `i` 的域是否只依赖族参数：`shift 0 (-i)` 去掉前序字段 binder 槽位后
 -- 不得留下负索引（负索引在求值时会被当成最内层变量）。
 export recordFieldIndependent : Int -> Term -> Bool
-recordFieldIndependent i dom = not (hasNegativeVar (shift 0 (0 - i) dom))
+recordFieldIndependent i dom = not $ hasNegativeVar $ shift 0 (0 - i) dom
 
 dtFieldsOfRecordGo : List RecordFieldMeta -> Int -> Term -> Check (List DtFieldMeta)
 dtFieldsOfRecordGo [] i ty = OkC []

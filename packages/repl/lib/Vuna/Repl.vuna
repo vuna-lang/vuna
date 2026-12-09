@@ -849,12 +849,12 @@ editConfig st =
   do
     width <- terminalWidth 0
     pure
-      (EditConfig (promptRendered st) (byteLength (promptPlain st)) st.stateHistory (completionCandidates st) width st.stateSettings.settingColorOn (map rootDir (contextRoots st.stateCtx)))
+      (EditConfig (promptRendered st) (byteLength (promptPlain st)) st.stateHistory (completionCandidates st) width st.stateSettings.settingColorOn $ map rootDir $ contextRoots st.stateCtx)
 
 -- | 内部：补全候选 = 命令名 + 缓冲内签名名 + 各块定义名。
 completionCandidates : ReplState -> List String
 completionCandidates st =
-  append commandNames (append (bufferSigNames st) (concatMap blockDefinesOf st.stateDefs))
+  append commandNames $ append (bufferSigNames st) $ concatMap blockDefinesOf st.stateDefs
 
 -- ---------------------------------------------------------------
 -- 主循环
@@ -977,13 +977,13 @@ lineStep st raw =
   let
     line = trim raw
   in if line == ":{" then
-    pure (ReplContinue (withBlock st (Just "")))
+    pure $ ReplContinue $ withBlock st $ Just ""
   else if startsWith ":" line then
     do
       st2 <- remember st line
       commandStep st2 (trimLeftSpaces raw)
   else if needsMore line then
-    pure (ReplContinue (withPending st "${line}\n"))
+    pure $ ReplContinue $ withPending st "${line}\n"
   else if startsWith "import " line then
     do
       st2 <- remember st line
@@ -1000,7 +1000,7 @@ blockStep st block raw =
     let
       unit = dedentBlock block
     in if trim unit == "" then
-      pure (ReplContinue (withBlock st Nothing))
+      pure $ ReplContinue $ withBlock st Nothing
     else
       do
         st2 <- remember st unit
@@ -1008,8 +1008,8 @@ blockStep st block raw =
   else if trim raw == ":abandon" then
     do
       _ <- printHint st "已放弃当前输入"
-      pure (ReplContinue (withBlock st Nothing))
-  else if trim raw == ":q" || trim raw == ":quit" then pure (ReplExit 0) else pure (ReplContinue (withBlock st (Just "${block}${raw}\n")))
+      pure $ ReplContinue $ withBlock st Nothing
+  else if trim raw == ":q" || trim raw == ":quit" then pure (ReplExit 0) else pure $ ReplContinue $ withBlock st $ Just "${block}${raw}\n"
 
 -- | 续行处理：`raw` 原样追加（保留缩进）；`:q` 退出、`:abandon` 放弃；超过
 -- `replMaxPendingLines` 行则报错丢弃；仍不完整或下一行以缩进开头时继续收集，否则提交整段。
@@ -1020,18 +1020,18 @@ pendingStep st raw =
   else if trim raw == ":abandon" then
     do
       _ <- printHint st "已放弃当前输入"
-      pure (ReplContinue (withPending st ""))
+      pure $ ReplContinue $ withPending st ""
   else
     let
       pending2 = "${st.statePending}${raw}\n"
     in if countChar 10 pending2 > replMaxPendingLines then
       do
         _ <- printError st "续行超过 ${replMaxPendingLines} 行，已丢弃当前输入"
-        pure (ReplContinue (withPending st ""))
+        pure $ ReplContinue $ withPending st ""
     else if needsMore pending2 then
-      pure (ReplContinue (withPending st pending2))
+      pure $ ReplContinue $ withPending st pending2
     else if startsIndented raw then
-      pure (ReplContinue (withPending st pending2))
+      pure $ ReplContinue $ withPending st pending2
     else
       let
         unit = trim pending2
@@ -1105,7 +1105,7 @@ addImport st line =
       do
         _ <- printError st "parse error: ${diagText e}"
         pure (ReplContinue st)
-    OkC _ => pure (ReplContinue (withImports st imports2))
+    OkC _ => pure $ ReplContinue $ withImports st imports2
 
 -- | 定义还是表达式：`bufferProgram + text` 能解析成无模块头的顶层块就追加定义，否则按表达式
 -- 求值。缺签名的 DFun 在追加路径里走自动签名（写回后复查，失败回滚）。
@@ -1134,7 +1134,7 @@ appendDecls st text =
             targets = missingTargets newDecls (bufferSigNames stRemoved)
           in if lenInt targets == 0 then
             pure
-              (ReplContinue (withDefs stRemoved (appendLast stRemoved.stateDefs (mkBlock text False))))
+              (ReplContinue $ withDefs stRemoved $ appendLast stRemoved.stateDefs $ mkBlock text False)
           else
             inferAndAppend st stRemoved text targets
     _ => evalText st text
@@ -1202,7 +1202,7 @@ inferAndAppend stOrig stRemoved text targets =
               do
                 _ <- printError stOrig "自动推断的签名未通过复查（请手写签名）：${diagText e}"
                 pure (ReplContinue stOrig)
-            OkC _ => pure (ReplContinue (withDefs stRemoved (appendLast stRemoved.stateDefs (mkBlock text2 False))))
+            OkC _ => pure $ ReplContinue $ withDefs stRemoved $ appendLast stRemoved.stateDefs $ mkBlock text2 False
 
 -- | 内部：把 `(名字, 类型)` 渲染成一行签名源码。
 sigLine : (String, String) -> String
@@ -1211,7 +1211,7 @@ sigLine p = "${firstOf p} : ${secondOf p}\n"
 -- | 内部：把推断出的签名插到各定义自己的首行**之前**。一个 `:{ ... :}` 块可以有多个定义，
 --   全部签名前置会把同名子句挤出各自的定义块（`PS_ClauseNotAdjacent`）。
 insertSigLines : List (String, String) -> String -> String
-insertSigLines sigs text = join "\n" (insertSigLinesGo sigs (lines text))
+insertSigLines sigs text = join "\n" $ insertSigLinesGo sigs $ lines text
 
 insertSigLinesGo : List (String, String) -> List String -> List String
 insertSigLinesGo sigs [] = []
@@ -1261,7 +1261,7 @@ replToolSession ctx program =
       Just tool =>
         do
           builtSec <- toolNowSec
-          pure (Just (ReplToolSession builtSec (bufferImports program) tool))
+          pure $ Just $ ReplToolSession builtSec (bufferImports program) tool
 
 -- | 复用判定：会话存在且图节点在当前依赖表下仍命中；命中即沿用内存里的 `ToolContext`。
 sessionUsable : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => ReplState -> String -> Eff r Bool
@@ -1318,7 +1318,7 @@ evalText st text =
       ErrC e =>
         do
           _ <- printDiag st e
-          pure (ReplContinue (withPending st ""))
+          pure $ ReplContinue $ withPending st ""
       OkC _ =>
         do
           pair <- evalExprInfoWithSession st (bufferProgram st) text
@@ -1328,7 +1328,7 @@ evalText st text =
                 ErrC e =>
                   do
                     _ <- printDiag st e
-                    pure (ReplContinue (withToolSession (withPending st "") session))
+                    pure $ ReplContinue $ withToolSession (withPending st "") session
                 OkC (info, aux2) =>
                   let
                     tyText = secondOf info
@@ -1338,13 +1338,13 @@ evalText st text =
                       _ <- evalIO st2 text tyText
                       _ <- printTypeLine st2 tyText
                       _ <- printTiming st2 start
-                      pure (ReplContinue (withPending st2 ""))
+                      pure $ ReplContinue $ withPending st2 ""
                   else
                     do
                       _ <- replEmit st2 "${c st2 "32" (firstOf info)}\n"
                       _ <- printTypeLine st2 tyText
                       _ <- printTiming st2 start
-                      pure (ReplContinue (withPending st2 ""))
+                      pure $ ReplContinue $ withPending st2 ""
 
 -- | 内部：`+t` 打开时按 `  :: <类型>` 压暗打印一行类型。
 printTypeLine : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> String -> Eff r Int
@@ -1457,7 +1457,7 @@ hasMainDef program =
 -- 带行动作的 canonical 类型文本（`Row.::` 链）不可回读成源码，合成入口签名时改用这里的源码签名。
 bufferSigTextOf : ReplState -> String -> Maybe String
 bufferSigTextOf st name =
-  if name == "" then Nothing else findSigLine name (lines (bufferProgram st))
+  if name == "" then Nothing else findSigLine name $ lines $ bufferProgram st
 
 findSigLine : String -> List String -> Maybe String
 findSigLine _ [] = Nothing
@@ -1465,7 +1465,7 @@ findSigLine name (line :: rest) =
   let
     t = trim line
   in if startsWith (name ++ " :") t then
-    Just (trim (substring (byteLength name + 2) (byteLength t - byteLength name - 2) t))
+    Just $ trim $ substring (byteLength name + 2) (byteLength t - byteLength name - 2) t
   else
     findSigLine name rest
 
@@ -1575,7 +1575,7 @@ colorTypeTokens fuel st chars =
 
 -- | 把一段类型文本按 token 着色后拼回单个串。
 colorTypeText : ReplState -> String -> String
-colorTypeText st text = join "" (colorTypeTokens (byteLength text + 1) st (strUnpack text))
+colorTypeText st text = join "" $ colorTypeTokens (byteLength text + 1) st $ strUnpack text
 
 -- | 内部：在括号深度 0 处按 ` -> ` 切分类型文本（渲染后的类型箭头两侧恒有空格）。
 splitTopArrows : String -> List String
@@ -1694,7 +1694,7 @@ isSimpleNameText text =
 -- | 内部：名字是否定义在当前 REPL 缓冲里。
 inReplBuffer : ReplState -> String -> Bool
 inReplBuffer st name =
-  memName name (append (bufferSigNames st) (concatMap blockDefinesOf st.stateDefs))
+  memName name $ append (bufferSigNames st) $ concatMap blockDefinesOf st.stateDefs
 
 -- | `:typeinfo` 的文档部分：简单名字且不在 REPL 缓冲时按需构建索引（与 `:info` 同一路径），
 -- 打印首个非空 docstring；base-only 上下文、索引失败或找不到符号时静默跳过。
@@ -1791,11 +1791,11 @@ typeStep st exprText =
                   do
                     _ <- printDiag st e
                     _ <- printTypeOpHint st exprText
-                    pure (ReplContinue (withToolSession st session))
+                    pure $ ReplContinue $ withToolSession st session
                 OkC (info, aux2) =>
                   do
                     _ <- replEmit st "${exprText} : ${colorTypeText st (trim (secondOf info))}\n"
-                    pure (ReplContinue (withToolSession (withAuxCache st aux2) session))
+                    pure $ ReplContinue $ withToolSession (withAuxCache st aux2) session
 
 -- | `:typeinfo`（别名 `:ti`）：主行只显示显式部分，隐式 binder 单独列出；简单名字在工作区内
 -- 再附 docstring（索引不可用时静默跳过）。
@@ -1822,11 +1822,11 @@ typeInfoStep st exprText =
                   do
                     _ <- printDiag st e
                     _ <- printTypeOpHint st exprText
-                    pure (ReplContinue (withToolSession st session))
+                    pure $ ReplContinue $ withToolSession st session
                 OkC (info, aux2) =>
                   let
                     st2 = withToolSession (withAuxCache st aux2) session
-                    (implicits, explicitTy) = splitImplicitParts (trim (secondOf info))
+                    (implicits, explicitTy) = splitImplicitParts $ trim $ secondOf info
                   in do
                     _ <- replEmit st2 "${exprText} : ${colorTypeText st2 explicitTy}\n"
                     _ <- printImplicitParts st2 implicits
@@ -1849,7 +1849,7 @@ commandStepFuel fuel st cmd =
     let
       cmd2 = expandAlias cmd
     in if startsWith ":!" cmd2 then
-      shellStep st (trim (substring 2 (byteLength cmd2 - 2) cmd2))
+      shellStep st $ trim $ substring 2 (byteLength cmd2 - 2) cmd2
     else
       let
         (name, restRaw) = splitFirst cmd2
@@ -2057,7 +2057,7 @@ abandonNow : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> Eff r R
 abandonNow st =
   do
     _ <- printHint st "已放弃当前输入"
-    pure (ReplContinue (withBlock (withPending st "") Nothing))
+    pure $ ReplContinue $ withBlock (withPending st "") Nothing
 
 -- ---------------------------------------------------------------
 -- :load / :reload
@@ -2144,7 +2144,7 @@ doLoadModule st m =
 
 -- | 内部：import 缓冲里是否已有 `import <m>` 这一行。
 importAlready : String -> String -> Bool
-importAlready imports m = memName "import ${m}" (map (\l => trim l) (lines imports))
+importAlready imports m = memName "import ${m}" $ map (\l => trim l) $ lines imports
 
 -- | 内部：切换包上下文并提示；失败只打印诊断。
 loadDirStep : Member nFs FsOp r, Member nConsole ConsoleOp r, Member MutOp r, Member nEnv EnvOp r => ReplState -> String -> Eff r ReplOutcome
@@ -2403,7 +2403,7 @@ printBlockNames : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> Li
 printBlockNames st types [] = pure 0
 printBlockNames st types (b :: rest) =
   let
-    names = dedupStrs (append (blockDefinesOf b) (blockSignsOf b))
+    names = dedupStrs $ append (blockDefinesOf b) $ blockSignsOf b
   in do
     n1 <- printNames st types b names
     n2 <- printBlockNames st types rest
@@ -2481,7 +2481,7 @@ deleteStep st name =
     else
       do
         _ <- printOk st "已删除 ${name}"
-        pure (ReplContinue (withDefs st kept))
+        pure $ ReplContinue $ withDefs st kept
 
 -- ---------------------------------------------------------------
 -- :set
@@ -2514,7 +2514,7 @@ setStep st argRaw =
         p = if restRaw == "" then defaultPrompt else restRaw
       in do
         _ <- printOk st "prompt = ${p}"
-        pure (ReplContinue (withSettings st (settingsSetPrompt st.stateSettings p)))
+        pure $ ReplContinue $ withSettings st $ settingsSetPrompt st.stateSettings p
     else
       do
         _ <- printError st "未知设置 `${opt}`（可用：+t -t +s -s color editing prompt）"
@@ -2525,14 +2525,14 @@ setPrintTypes : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> Bool
 setPrintTypes st v =
   do
     _ <- printOk st "+t ${onOff v}"
-    pure (ReplContinue (withSettings st (settingsSetPrintTypes st.stateSettings v)))
+    pure $ ReplContinue $ withSettings st $ settingsSetPrintTypes st.stateSettings v
 
 -- | 内部：设置 `+s` 并回报。
 setTiming : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> Bool -> Eff r ReplOutcome
 setTiming st v =
   do
     _ <- printOk st "+s ${onOff v}"
-    pure (ReplContinue (withSettings st (settingsSetTiming st.stateSettings v)))
+    pure $ ReplContinue $ withSettings st $ settingsSetTiming st.stateSettings v
 
 -- | 内部：设置 `color` 模式（auto / on / off），按新模式重算实际着色开关。
 setColorOpt : Member nConsole ConsoleOp r, Member MutOp r, Member nEnv EnvOp r => ReplState -> String -> Eff r ReplOutcome
@@ -2546,7 +2546,7 @@ setColorOpt st modeText =
       do
         on <- resolveColorOn mode st.stateSettings.settingTty
         _ <- printOk st "color = ${modeName mode}"
-        pure (ReplContinue (withSettings st (settingsSetColor st.stateSettings mode on)))
+        pure $ ReplContinue $ withSettings st $ settingsSetColor st.stateSettings mode on
 
 -- | 内部：设置 `editing` 模式；非 tty 下选 on 时额外提示不会生效。
 setEditingOpt : Member nConsole ConsoleOp r, Member MutOp r => ReplState -> String -> Eff r ReplOutcome
@@ -2564,7 +2564,7 @@ setEditingOpt st modeText =
           else
             pure 0
         _ <- printOk st "editing = ${modeName mode}"
-        pure (ReplContinue (withSettings st (settingsSetEditing st.stateSettings mode)))
+        pure $ ReplContinue $ withSettings st $ settingsSetEditing st.stateSettings mode
 
 -- | 内部：把 auto / on / off 解析成模式码（0 / 1 / 2）。
 parseMode : String -> Maybe Int
@@ -2712,7 +2712,7 @@ splitFirstGo (c :: rest) acc =
 
 -- | 内部：去掉行首空格与制表符。
 trimLeftSpaces : String -> String
-trimLeftSpaces s = strPack (dropLeadingSpace (strUnpack s))
+trimLeftSpaces s = strPack $ dropLeadingSpace $ strUnpack s
 
 -- | 内部：丢掉字符流头部的空格 / 制表符。
 dropLeadingSpace : List Int -> List Int
@@ -2880,7 +2880,7 @@ minIndentOf (l :: rest) =
   else
     case minIndentOf rest of
       Nothing => Just (leadingSpaces l)
-      Just k => Just (immin k (leadingSpaces l))
+      Just k => Just $ immin k $ leadingSpaces l
 
 -- | 内部：行首空格 / 制表符的个数。
 leadingSpaces : String -> Int
@@ -2893,4 +2893,4 @@ leadingSpacesGo (c :: rest) acc = if c == 32 || c == 9 then leadingSpacesGo rest
 
 -- | 内部：去掉行首 `k` 个字符。
 dropIndent : Int -> String -> String
-dropIndent k l = if k <= 0 then l else strPack (drop k (strUnpack l))
+dropIndent k l = if k <= 0 then l else strPack $ drop k $ strUnpack l

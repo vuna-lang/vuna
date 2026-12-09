@@ -128,13 +128,13 @@ buildScopeModules inputs =
       bins = docAssignUnits docMaxWorkers units
     in do
       if length bins == 0 then
-        pure (OkC (map docEmptyGroup inputs))
+        pure $ OkC $ map docEmptyGroup inputs
       else
         do
           ran <- Par.parMapEff runFsResult docBin bins
           case docJoinResults ran of
             ErrC e => pure (ErrC e)
-            OkC rows => pure (assembleDocGroups (map docCountOfInput inputs) (Sort.sortBy docResultLe rows))
+            OkC rows => pure $ assembleDocGroups (map docCountOfInput inputs) $ Sort.sortBy docResultLe rows
 
 -- | 内部：每个输入的源文件数（结果按 scope 切分）。
 docCountOfInput : DocScopeInput -> Int
@@ -151,7 +151,7 @@ flattenDocInputs inputs = flattenDocInputsGo 0 inputs []
 flattenDocInputsGo : Int -> List DocScopeInput -> List DocPending -> List DocPending
 flattenDocInputsGo _ [] acc = reverse acc
 flattenDocInputsGo scopeIdx (input :: rest) acc =
-  flattenDocInputsGo (scopeIdx + 1) rest (append acc (pendingsOfScope scopeIdx input))
+  flattenDocInputsGo (scopeIdx + 1) rest $ append acc $ pendingsOfScope scopeIdx input
 
 pendingsOfScope : Int -> DocScopeInput -> List DocPending
 pendingsOfScope scopeIdx input =
@@ -214,7 +214,7 @@ docAddGroup ((k, ts) :: rest) t =
 
 -- | 内部：组 → 单元（每单元 ≤ `docUnitFiles` 个文件，保持输入顺序）。
 docUnitsOfGroup : (String, List BuildTarget) -> List DocUnit
-docUnitsOfGroup pair = map (\chunk => DocUnit chunk) (docChunkTargets docUnitFiles (secondOf pair))
+docUnitsOfGroup pair = map (\chunk => DocUnit chunk) $ docChunkTargets docUnitFiles $ secondOf pair
 
 -- | 内部：切块；`fuel` 是剩余块数上界。
 docChunkTargets : Int -> List BuildTarget -> List (List BuildTarget)

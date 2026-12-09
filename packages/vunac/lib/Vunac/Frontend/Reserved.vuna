@@ -195,7 +195,7 @@ classify name =
   else if name == rsTuplePairLegacyText then
     Just (RsTuple Arity2)
   else if startsWith rsTuplePrefix name then
-    case tupleArityOfInt (String.parseIntOr (0 - 1) (dropNamePrefix rsTuplePrefix name)) of
+    case tupleArityOfInt $ String.parseIntOr (0 - 1) $ dropNamePrefix rsTuplePrefix name of
       Just a => Just (RsTuple a)
       Nothing => Nothing
   else if name == rsAscribeText then
@@ -222,7 +222,7 @@ classify name =
     case overParts rsOverValuePrefix name of
       Just (short, targets) => Just (RsOverValue short targets)
       Nothing => Nothing
-  else if startsWith rsMacroRefPrefix name then Just (RsMacroRef (dropNamePrefix rsMacroRefPrefix name)) else if startsWith rsMacroPrefix name then Just (RsMacro (dropNamePrefix rsMacroPrefix name)) else if startsWith rsDoBindPrefix name then Just (RsDoBind (dropNamePrefix rsDoBindPrefix name)) else if startsWith rsDoIgnorePrefix name then Just (RsDoIgnore (dropNamePrefix rsDoIgnorePrefix name)) else if startsWith rsFieldSelPrefix name then fieldSelParts name else Nothing
+  else if startsWith rsMacroRefPrefix name then Just $ RsMacroRef $ dropNamePrefix rsMacroRefPrefix name else if startsWith rsMacroPrefix name then Just $ RsMacro $ dropNamePrefix rsMacroPrefix name else if startsWith rsDoBindPrefix name then Just $ RsDoBind $ dropNamePrefix rsDoBindPrefix name else if startsWith rsDoIgnorePrefix name then Just $ RsDoIgnore $ dropNamePrefix rsDoIgnorePrefix name else if startsWith rsFieldSelPrefix name then fieldSelParts name else Nothing
 
 -- | 字段选择器标记的 `<记录>@<字段>` 段 → （记录名，字段名）。
 fieldSelParts : String -> Maybe Reserved
@@ -350,7 +350,7 @@ doSyntaxCanonical name =
 -- | 去掉字符串前缀（不匹配则原样返回）。
 export dropNamePrefix : String -> String -> String
 dropNamePrefix p name =
-  if startsWith p name then strPack (dropNChars (strLength p) (strUnpack name)) else name
+  if startsWith p name then strPack $ dropNChars (strLength p) $ strUnpack name else name
 
 -- | 丢掉列表前 n 个元素。
 export dropNChars : Int -> List Int -> List Int

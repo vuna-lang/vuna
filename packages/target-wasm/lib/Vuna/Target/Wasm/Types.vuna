@@ -55,7 +55,7 @@ watNameChar c = if isWatNameChar c then strPack [c] else "_x${strFromInt c}_"
 
 -- | Vuna 全限定名 -> WAT 标识符片段（只含 `[A-Za-z0-9_]`）。
 export watName : String -> String
-watName name = strPack (concatMap (\c => strUnpack (watNameChar c)) (strUnpack name))
+watName name = strPack $ concatMap (\c => strUnpack (watNameChar c)) $ strUnpack name
 
 -- | 类型名。
 export watFamName : String -> String
@@ -152,7 +152,7 @@ export wasmFamType : WasmFam -> Maybe WatType
 wasmFamType fam =
   case fam.wasmFamKind of
     FamUnboxed => Nothing
-    _ => Just (WatStructType (watFamName fam.wasmFamName) (wasmFamFields fam))
+    _ => Just $ WatStructType (watFamName fam.wasmFamName) $ wasmFamFields fam
 
 -- ---------------------------------------------------------------
 -- canonical List 族（运行时的桥接 helper 需要）

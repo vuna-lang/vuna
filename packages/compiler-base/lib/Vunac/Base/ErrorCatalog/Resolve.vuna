@@ -291,7 +291,7 @@ rnMsg e args =
 
 -- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnErr（目录/模板见 diagnostics.md）。
 export rnErr : Span -> {n : Nat} -> RnError n -> Vec n String -> Check a
-rnErr sp e args = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (rnMsg e args))
+rnErr sp e args = ErrC $ withLabel (Label (Just sp) "" LabelPrimary Nothing) $ rnMsg e args
 
 -- | 诊断域实现：Vunac.Base.ErrorCatalog.Resolve.rnNoLoc（目录/模板见 diagnostics.md）。
 rnNoLoc : {n : Nat} -> RnError n -> Vec n String -> Check a

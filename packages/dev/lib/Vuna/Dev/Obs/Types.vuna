@@ -442,7 +442,7 @@ parseBase line json =
     tid <- requiredInt line "tid" json
     name <- requiredStr line "name" json
     ts <- optionalInt line "ts" json
-    pure (ObsBase ts pid tid name (catOfJson json) (argsOfJson json))
+    pure $ ObsBase ts pid tid name (catOfJson json) $ argsOfJson json
 
 -- | 内部：解析 `ph:"M"` 事件；`args` 语义字段缺失时退化成空串 / 0。
 parseMeta : Int -> Json -> Check ObsEvent
@@ -527,13 +527,13 @@ eventToJson (ObsMetaEvent m) =
     (append [("ph", JStr "M"), ("name", JStr m.metaName), ("pid", JNum m.metaPid), ("tid", JNum m.metaTid)] [("args", JObj (metaArgsJson m))])
 eventToJson (ObsSpanEvent base dur) =
   JObj
-    (append (append [("ph", JStr "X"), ("pid", JNum base.basePid), ("tid", JNum base.baseTid), ("name", JStr base.baseName)] (append (tsPair base) (catPairs base))) (append (durPairs dur) (argsPairs base)))
+    (append (append [("ph", JStr "X"), ("pid", JNum base.basePid), ("tid", JNum base.baseTid), ("name", JStr base.baseName)] $ append (tsPair base) $ catPairs base) $ append (durPairs dur) $ argsPairs base)
 eventToJson (ObsCounterEvent base value) =
   JObj
-    (append (append [("ph", JStr "C"), ("pid", JNum base.basePid), ("tid", JNum base.baseTid), ("name", JStr base.baseName)] (append (tsPair base) (catPairs base))) [("args", JObj (append [("value", JNum (fromMaybe 0 value))] base.baseArgs))])
+    (append (append [("ph", JStr "C"), ("pid", JNum base.basePid), ("tid", JNum base.baseTid), ("name", JStr base.baseName)] $ append (tsPair base) $ catPairs base) [("args", JObj (append [("value", JNum (fromMaybe 0 value))] base.baseArgs))])
 eventToJson (ObsInstantEvent base) =
   JObj
-    (append (append [("ph", JStr "i"), ("pid", JNum base.basePid), ("tid", JNum base.baseTid), ("name", JStr base.baseName)] (append (tsPair base) (catPairs base))) (argsPairs base))
+    (append (append [("ph", JStr "i"), ("pid", JNum base.basePid), ("tid", JNum base.baseTid), ("name", JStr base.baseName)] $ append (tsPair base) $ catPairs base) (argsPairs base))
 
 -- | 内部：`ts` 键；缺失时返回空表（不写出该键）。
 tsPair : ObsBase -> List (String, Json)

@@ -662,7 +662,7 @@ tokenSpanOf t = t.cstSpan
 -- | token 流的整体 span（首 token 起点 → 末 token 终点）。
 tokensSpan : List CstToken -> Span
 tokensSpan [] = degenerateSpan
-tokensSpan (t :: rest) = spanFrom t.cstSpan (lastSpanOfList t.cstSpan (map tokenSpanOf rest))
+tokensSpan (t :: rest) = spanFrom t.cstSpan $ lastSpanOfList t.cstSpan $ map tokenSpanOf rest
 
 -- | token 流 + parser 事件 → 节点树。根是 `CstFileKind`，children 是事件给出的顶层节点。
 --
@@ -975,7 +975,7 @@ renderCstTreeAt fuel node =
   else
     case node of
       CstLeaf t => strConcatMany (renderParts t)
-      _ => strConcatMany (map (renderCstTreeAt (fuel - 1)) (cstChildren ProjBytes node))
+      _ => strConcatMany $ map (renderCstTreeAt (fuel - 1)) $ cstChildren ProjBytes node
 
 -- ---------------------------------------------------------------
 -- 条目锚点（注释归属的挂载点）
@@ -995,7 +995,7 @@ anchorRefsAt keep fuel node =
   else
     case node of
       CstLeaf _ => []
-      CstBranch kind nid sp _ _ _ => append (if keep kind then [(nid, sp)] else []) (concatMap (anchorRefsAt keep (fuel - 1)) (cstChildren ProjBytes node))
+      CstBranch kind nid sp _ _ _ => append (if keep kind then [(nid, sp)] else []) $ concatMap (anchorRefsAt keep (fuel - 1)) $ cstChildren ProjBytes node
 
 -- ---------------------------------------------------------------
 -- 表面形状（从建树事件 + 词法 token 派生）

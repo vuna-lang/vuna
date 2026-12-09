@@ -60,9 +60,9 @@ mainInfoOfDefs entry defs =
     Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
     Just mainDef =>
       if mainActionKind (dtDefType mainDef) == "Eff" then
-        OkC (MainInfo "Eff" (mainRowTags (dtDefType mainDef)))
+        OkC $ MainInfo "Eff" $ mainRowTags $ dtDefType mainDef
       else
-        case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel (eval [] (dtDefType mainDef)) of
+        case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel $ eval [] $ dtDefType mainDef of
           VNeutral n =>
             case n of
               NGlobal g sp =>
@@ -96,7 +96,7 @@ evalDtMainCore program =
         table = defTableOf (dtProgDefs program)
         sols = solsEmpty
         mainVal =
-          normalize (HashMap.fromList table) sols normalizeFuelBound (VNeutral (NGlobal "main" []))
+          normalize (HashMap.fromList table) sols normalizeFuelBound $ VNeutral $ NGlobal "main" []
       in if not (mainActionKind (dtDefType mainDef) == "") then
         cgErr0 InterpCannotExecuteEffects
       else
@@ -125,7 +125,7 @@ evalDtMainCore program =
 -- main 钩子走同一展示（Show 字典投影）。
 interpMainShow : List (String, Term) -> Sols -> Value -> Check String
 interpMainShow table sols mainVal =
-  case normalize (HashMap.fromList table) sols normalizeFuelBound (VNeutral (NGlobal mainShowDefName [mainVal])) of
+  case normalize (HashMap.fromList table) sols normalizeFuelBound $ VNeutral $ NGlobal mainShowDefName [mainVal] of
     -- 与非内建 main 的编译路径一致：main 钩子直接 `print_endline (show T x)`（不加引号），
     -- 所以 interp 也返回 raw 文本（内建 String main 仍走 dt_show_string 的加引号形态）。
     VStr s => OkC s

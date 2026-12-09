@@ -39,7 +39,7 @@ showCounters : List String -> String
 showCounters names =
   join
     ","
-    (map (\p => "${firstOf p}=${secondOf p}") (Sort.sortBy (\a => \b => firstOf a < firstOf b) (HashMap.toList (countNames names (HashMap.fromList [])))))
+    (map (\p => "${firstOf p}=${secondOf p}") $ Sort.sortBy (\a => \b => firstOf a < firstOf b) $ HashMap.toList $ countNames names $ HashMap.fromList [])
 
 countNames : List String -> HashMap String Int -> HashMap String Int
 countNames [] acc = acc
@@ -101,7 +101,7 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
                     (tyTerm1, ec2) =>
                       let
                         sigTy0 = zonkTerm ec2 0 tyTerm1
-                      in elabSigsGo rest ((name, sigTy0) :: globals) (ecPutGlobalsTbl ec2 (HashMap.insert name sigTy0 (ecGlobalsTbl ec2))) ((name, sigTy0) :: acc)
+                      in elabSigsGo rest ((name, sigTy0) :: globals) (ecPutGlobalsTbl ec2 $ HashMap.insert name sigTy0 $ ecGlobalsTbl ec2) ((name, sigTy0) :: acc)
               )
     )
 
@@ -252,7 +252,7 @@ solveDeclaredDictGoalsGo ec binders goals kept acc =
                 -- q = level + 1：出现点（term 根下的 lambda 深度 depth）的 index = depth - q，正好等于
                 -- 该 binder 在「全部隐式 binder 之外再加 depth 层 λ」处的 de Bruijn index。
                 q = b.declDictLevel + 1
-              in case solveMeta (ecDefTbl ec) (ecSolsP ec) (b.declDictLevel + 1) m [] (VNeutral (NVar b.declDictName b.declDictLevel [])) of
+              in case solveMeta (ecDefTbl ec) (ecSolsP ec) (b.declDictLevel + 1) m [] $ VNeutral $ NVar b.declDictName b.declDictLevel [] of
                 OkC sols2 =>
                   solveDeclaredDictGoalsGo
                     (ecPutSols ec (solsList sols2))
@@ -350,7 +350,7 @@ elabOneDef decls globals name tyTerm sp ec =
                     -- 正文检查读的是哈希索引：只插表，不逐定义重建 globals list
                     -- （replaceGlobalType 是 O(#globals)/定义 ⇒ 整程序 O(n²)；该 list 只在
                     -- 签名阶段与最终 DtProgram 里用，正文阶段以表为准）。
-                    ecGlobals = ecPutGlobalsTbl liftedEc (HashMap.insert name liftedTy (ecGlobalsTbl liftedEc))
+                    ecGlobals = ecPutGlobalsTbl liftedEc $ HashMap.insert name liftedTy $ ecGlobalsTbl liftedEc
                     ecWithDef = ecAddDef ecGlobals (name, cleanTerm)
                   in OkC (DtDef name liftedTy cleanTerm (Just sp), ecWithDef)
           )
@@ -428,9 +428,9 @@ checkAllDefinedGo ((name, ctx, tyExpr, sigSpan) :: rest) globalsTbl funTbl axiom
         if HashMap.member name globalsTbl then
           checkAllDefinedGo rest globalsTbl funTbl axiomTbl
         else
-          ErrC (withFallbackSpan sigSpan (tcMsg (SignatureNoDef name) [name]))
+          ErrC $ withFallbackSpan sigSpan $ tcMsg (SignatureNoDef name) [name]
       else
-        ErrC (withFallbackSpan sigSpan (tcMsg (SignatureNoDef name) [name]))
+        ErrC $ withFallbackSpan sigSpan $ tcMsg (SignatureNoDef name) [name]
 
 -- DFun 名字集合（来源 `Elab.Termination.dfunNames`；表语义 = 集合）。
 funNamesTbl : List Decl -> HashMap String Bool
@@ -489,7 +489,7 @@ axiomSpanOf name (d :: rest) =
 -- 值先 quote 再 zonk：`showValue` 不会递归替换 spine 里已解的元变量。
 -- 渲染组走显式 fuel（互递归不在项结构上严格下降，与 `evalFuel` 同一手法）。
 showValueRepl : List DtData -> Ec -> Value -> String
-showValueRepl datas ec v = renderReplTerm 512 (allReplCtors datas) (zonkTerm ec 0 (quote 0 v))
+showValueRepl datas ec v = renderReplTerm 512 (allReplCtors datas) $ zonkTerm ec 0 $ quote 0 v
 
 allReplCtors : List DtData -> List DtCtor
 allReplCtors [] = []
@@ -778,7 +778,7 @@ dtEvalExprInInfoCore prog expr =
                   -- 顶层 `force` 只解开类型头部的元变量，spine 里已解的元变量（如
                   -- `List ?97` 的元素类型）不会被递归替换；先 quote 再 zonk 才能把类型
                   -- 文本渲染成具体类型（REPL `:type` 与自动签名写回都依赖这一点）。
-                  tyText = showTypeSig (zonkTerm ec2 0 (quote 0 (force (HashMap.fromList bodies) (ecSolsP ec2) defaultFuel ty)))
+                  tyText = showTypeSig $ zonkTerm ec2 0 $ quote 0 $ force (HashMap.fromList bodies) (ecSolsP ec2) defaultFuel ty
                 in case firstUnsolvedInterpGoal ec2 of
                   Just td =>
                     case firstUnsolvedInterpGoalSpan ec2 of
@@ -786,7 +786,7 @@ dtEvalExprInInfoCore prog expr =
                       Nothing => tcErr1NoLoc (InterpNoInstance td) td
                   Nothing =>
                     case unsolvedFrom next (ecNext ec2) (ecSolTbl ec2) of
-                      Just m => onErrDiag (\d => withMetaCreated ec2 m d) (tcErr1 (exprSpan expr) (UnsolvedMetavarInfer (strFromInt m)) (strFromInt m))
+                      Just m => onErrDiag (\d => withMetaCreated ec2 m d) $ tcErr1 (exprSpan expr) (UnsolvedMetavarInfer (strFromInt m)) $ strFromInt m
                       Nothing =>
                         case normalize (HashMap.fromList bodies) (ecSolsP ec2) normalizeFuelBound (eval [] term) of
                           VInt n => OkC (strFromInt n, tyText)
@@ -814,7 +814,7 @@ shortRecordMetas (r :: rest) =
 
 -- | 从声明里抽取记录信息，为当前模块的记录字段生成 `HasField` 实例。
 hasFieldInstancesOfDecls : List Decl -> List Decl
-hasFieldInstancesOfDecls decls = recordHasFieldInstances (shortRecordMetas (recordsOfDecls decls))
+hasFieldInstancesOfDecls decls = recordHasFieldInstances $ shortRecordMetas $ recordsOfDecls decls
 
 -- | 判断声明列表里是否已有显式的 `HasField` 实例（有则不再自动生成）。
 hasExplicitHasFieldInstance : List Decl -> Bool
@@ -951,7 +951,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                   let
                     -- data 精化完成后一次性建构造子索引（之后 ecAddData 增量维护）；
                     -- 索引 miss 会回落线性扫 `ecDatas`，所以这里只影响速度。
-                    ec0b = ecPutCtorTbl ec0 (ctorTblOfDatas (ecDatas ec0))
+                    ec0b = ecPutCtorTbl ec0 $ ctorTblOfDatas $ ecDatas ec0
                     _ = log! "info" "datas-done"
                   in Vunac.Base.Check.bind (obsCheck "vuna.elab.classes" (\_ => elabClasses (collectClassDecls decls []) globals0 ec0b)) (
                       \pt =>
@@ -1055,7 +1055,7 @@ builtinHostLabelOf (VNeutral (NGlobal g sp)) =
       _ :: label :: _ => Just label
       _ => Nothing
   else
-    Just (VNeutral (NGlobal g sp))
+    Just $ VNeutral $ NGlobal g sp
 builtinHostLabelOf _ = Nothing
 
 isBuiltinHostRowValue : Value -> Bool
@@ -1184,7 +1184,7 @@ synthMainShowGo ec globals defs sp tyVal =
                 (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) (TVar "x" 0 (Span "" 0 0 0 0 0 0)) Rig1 spanEmpty)
             def =
               DtDef mainShowDefName (TPi "x" False Rig1 tyTerm (TGlobal strTypeName)) body (Just sp)
-          in OkC (rezonkDefs ec (append defs [def]))
+          in OkC $ rezonkDefs ec $ append defs [def]
 
 mainShowMissing : Span -> Value -> Check a
 mainShowMissing sp tyVal =
@@ -1271,7 +1271,7 @@ finishCore termAux decls core =
                                         -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
                                         -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
                                         _ = log! "info" "termination-done"
-                                      in OkC (DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5))
+                                      in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) $ ecWarnings ec5
                                   )
                             )
                       )
@@ -1329,7 +1329,7 @@ unsolvedMessage ec m =
       in withMetaCreated
         ec
         g.dtGoalMeta
-        (withFallbackSpan g.dtGoalSpan (withField (FieldSpan "goal" g.dtGoalSpan) (withField (FieldNote "goal: ${goalTy}") (tcMsg (UnsolvedHole detail) [detail]))))
+        (withFallbackSpan g.dtGoalSpan $ withField (FieldSpan "goal" g.dtGoalSpan) $ withField (FieldNote "goal: ${goalTy}") $ tcMsg (UnsolvedHole detail) [detail])
     Nothing =>
       let
         num = strFromInt m
@@ -1337,7 +1337,7 @@ unsolvedMessage ec m =
       in withMetaCreated
         ec
         m
-        (withField (FieldName num) (withField (FieldNote hint) (tcMsg (UnsolvedMetavar num hint) [num, hint])))
+        (withField (FieldName num) $ withField (FieldNote hint) $ tcMsg (UnsolvedMetavar num hint) [num, hint])
 
 -- 未解元变量的归属提示：扫已精化的定义体与类型，指出它出现在哪个定义里（否则只有 ?m，
 -- 在一个上万行的程序里无从定位）。
@@ -1501,7 +1501,7 @@ dtElabInfoEmpty = DtElabInfo [] []
 -- | 从精化状态提取洞目标与局部 binder 类型。
 export elabInfoOfEc : Ec -> DtElabInfo
 elabInfoOfEc ec =
-  DtElabInfo (map (goalInfoOf ec) (ecGoals ec)) (map (localBindInfoOf ec) (reverse (ecLocals ec)))
+  DtElabInfo (map (goalInfoOf ec) (ecGoals ec)) $ map (localBindInfoOf ec) $ reverse $ ecLocals ec
 
 -- 洞目标里的类型可能仍含已解元变量：用当前解表 force 一遍再 show。
 export zonkGoal : List (Int, Value) -> Value -> Value
@@ -1523,7 +1523,7 @@ goalsOfProgram decls =
       \prog =>
         let
           ec = firstOf (ecOfProgram prog)
-        in OkC (map (goalInfoOf ec) (dtProgGoals prog))
+        in OkC $ map (goalInfoOf ec) $ dtProgGoals prog
     )
 
 -- 工具查询的**容错**入口：洞未解（此时严格收尾会因 TC_UnsolvedHole 失败）时仍返回
@@ -1571,11 +1571,11 @@ ecOfProgram prog =
     ec1 = addDatasEc ec0 (dtProgDatas prog)
     ec2 = addInstsEc ec1 (dtProgInsts prog)
     ec3 = addClassesEc ec2 (dtProgClasses prog)
-    ec4 = ecPutCtorTbl ec3 (ctorTblOfDatas (dtProgDatas prog))
+    ec4 = ecPutCtorTbl ec3 $ ctorTblOfDatas $ dtProgDatas prog
     ec5 = ecPutSols ec4 (dtProgSols prog)
     ec5a = ecPutDepths ec5 (dtProgDepths prog)
     ec6 = ecPutNext ec5a prog.dtProgNext
-    ec7 = ecPutGlobalsTbl ec6 (globalsTableOf (dtProgGlobals prog))
+    ec7 = ecPutGlobalsTbl ec6 $ globalsTableOf $ dtProgGlobals prog
   in (ec7, dtProgGlobals prog)
 
 export addDatasEc : Ec -> List DtData -> Ec

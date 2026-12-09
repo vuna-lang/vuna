@@ -51,7 +51,7 @@ renderRows (c :: rest) = "${rowText c}${renderRows rest}"
 
 -- | 总览里的顶层命令名（未知命令的候选建议用）。
 export topLevelNamesOf : List Cmd -> List String
-topLevelNamesOf cmds = nubNames (map headName (overviewCommands cmds))
+topLevelNamesOf cmds = nubNames $ map headName $ overviewCommands cmds
 
 -- | 帮助旗标之前的参数收敛成已登记的命令路径；`Nothing` = 没有帮助请求。
 -- `[]` = 总览。`--` 之后不参与；`-h` / `--help` 优先。

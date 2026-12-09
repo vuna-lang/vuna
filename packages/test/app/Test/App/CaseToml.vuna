@@ -251,7 +251,7 @@ parseExpects sec entries =
       case entryStr sec "out-equals" entries of
         Just s => [EText s]
         Nothing => []
-    ) (append (exitExpectOf sec entries) (append (outFileExpectOf sec entries) (append (fileContainsOf sec entries) (append (map EContains (entryStrs sec "out-contains" entries)) (append (map ENotContains (entryStrs sec "out-not-contains" entries)) (append (map EFileExists (entryStrs sec "file-exists" entries)) (append (map EFileAbsent (entryStrs sec "file-absent" entries)) (valueExpectOf sec entries))))))))
+    ) (append (exitExpectOf sec entries) $ append (outFileExpectOf sec entries) $ append (fileContainsOf sec entries) $ append (map EContains (entryStrs sec "out-contains" entries)) $ append (map ENotContains (entryStrs sec "out-not-contains" entries)) $ append (map EFileExists (entryStrs sec "file-exists" entries)) $ append (map EFileAbsent (entryStrs sec "file-absent" entries)) $ valueExpectOf sec entries)
 
 -- | 内部：`value = "..."`。
 valueExpectOf : List String -> List TomlEntry -> List Expect
@@ -379,7 +379,7 @@ resolvePath base rel = if startsWith "/" rel then rel else "${base}/${rel}"
 
 -- | 内部：路径 basename。
 baseName : String -> String
-baseName path = lastSegment (filter nonEmptyPart (split "/" path))
+baseName path = lastSegment $ filter nonEmptyPart $ split "/" path
 
 -- | 内部：非空段。
 nonEmptyPart : String -> Bool

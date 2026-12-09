@@ -1,0 +1,4 @@
+-- | 只声明 fixity、不导出名字的模块：验证「只贡献 fixity 的 import 不算 unused」。
+module FixityOnly where
+
+infixl 6 ~~

@@ -178,7 +178,7 @@ effectDeps ctx =
 effectDep : Member nEnv EnvOp r => Root -> Eff r (String, String)
 effectDep root =
   do
-    dir <- absoluteDir (rootPackageDir (rootDir root))
+    dir <- absoluteDir $ rootPackageDir $ rootDir root
     pure (rootName root, dir)
 
 -- | 内部：模块根固定是 `<包目录>/lib`；去掉后缀得到包目录（manifest 的 `[dependencies]`

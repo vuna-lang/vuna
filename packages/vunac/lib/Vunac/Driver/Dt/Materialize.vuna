@@ -28,14 +28,14 @@ preloadKeepOf ifaces mods =
 export materializedDeps : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
 materializedDeps pkg parts ifaces =
   let
-    depNames = map moduleNameOf (filter (\m => modulePackageOf m /= pkg) (secondOf parts))
+    depNames = map moduleNameOf $ filter (\m => modulePackageOf m /= pkg) $ secondOf parts
   in filter (\mi => memName (msNameOf mi) depNames) ifaces
 
 -- | `parts` 里属于本包的接口状态。
 export materializedOwn : String -> (List Decl, List Module) -> List ModuleState -> List ModuleState
 materializedOwn pkg parts ifaces =
   let
-    ourNames = map moduleNameOf (filter (\m => modulePackageOf m == pkg) (secondOf parts))
+    ourNames = map moduleNameOf $ filter (\m => modulePackageOf m == pkg) $ secondOf parts
   in filter (\mi => memName (msNameOf mi) ourNames) ifaces
 
 -- | `Maybe` 接口列表的空值折叠（`Nothing` = 没有接口）。

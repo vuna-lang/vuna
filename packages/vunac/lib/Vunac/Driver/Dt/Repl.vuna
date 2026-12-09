@@ -61,7 +61,7 @@ replProgramFull ctx program exprSource =
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
               OkC resolved =>
-                case splitReplExpr (sealOpaqueDecls (resolvedModules resolved) (resolvedDecls resolved)) of
+                case splitReplExpr $ sealOpaqueDecls (resolvedModules resolved) $ resolvedDecls resolved of
                   ErrC e => ErrC e
                   OkC p =>
                     case elabProgramWithBuiltin ctx (firstOf p) of
@@ -97,7 +97,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
                       depDatas = concatMap cachedDatas deps
                       depDefs = concatMap cachedDefs deps
                       depGlobals = concatMap cachedGlobals deps
-                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals (append depGlobals (dtProgGlobals prog))) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog)
+                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals $ append depGlobals $ dtProgGlobals prog) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog)
                     in OkC ((assembled, secondOf p), if cacheable then Just (AuxCache key preparedAux (ecEmpty, []) [] []) else Nothing)
                 )
           )
@@ -140,7 +140,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
                     ErrC e => ErrC e
                     OkC resolved =>
                       let
-                        deps = depProgramsOf (materializedDeps (contextPackageName ctx) (resolvedParts resolved) (restoreDefLocsSpans ifaces))
+                        deps = depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
                       in replCheckPartsAux (depStartOf deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
                 )
             else
@@ -244,7 +244,7 @@ loadReplDecls ctx source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => OkC (dtProjectDecls (resolvedParts resolved))
+              OkC resolved => OkC $ dtProjectDecls $ resolvedParts resolved
       )
 
 -- `:defs` / `:info`：program 里每个定义的 zonk 后类型文本。
@@ -261,7 +261,7 @@ dtBindingTypes ctx program =
               OkC prog =>
                 let
                   (ec, _) = ecOfProgram prog
-                in OkC (map (\d => (dtDefName d, showTypeSig (zonkTerm ec 0 (dtDefType d)))) (dtProgDefs prog))
+                in OkC $ map (\d => (dtDefName d, showTypeSig (zonkTerm ec 0 (dtDefType d)))) $ dtProgDefs prog
       )
 
 -- LSP hover：内存源码的洞目标（容错查询）。
@@ -275,7 +275,7 @@ dtGoalsSource ctx label source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => goalsOfProgram ((dtProjectDecls (resolvedParts resolved)))
+              OkC resolved => goalsOfProgram $ dtProjectDecls $ resolvedParts resolved
       )
 
 -- | LSP hover：内存源码的洞目标 + 局部 binder 类型（容错查询）。
@@ -289,7 +289,7 @@ dtElabSourceTolerant ctx label source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => elabOfProgramTolerant ((dtProjectDecls (resolvedParts resolved)))
+              OkC resolved => elabOfProgramTolerant $ dtProjectDecls $ resolvedParts resolved
       )
 
 export dtGoalsSourceTolerant : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check (List DtGoalInfo))

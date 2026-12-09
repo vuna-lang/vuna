@@ -234,7 +234,7 @@ explainPkg opts env pkg =
                           pure MkUnit
                       OkC src =>
                         do
-                          _ <- raise (TDriver.runIO env (driverOf opts [src]))
+                          _ <- raise $ TDriver.runIO env $ driverOf opts [src]
                           pure MkUnit
               _ <- printSidecars sidecars
               pure MkUnit
@@ -332,13 +332,13 @@ runPackagesGo opts pkgs root =
               do
                 end <- clockNow
                 _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
-                pure (OkC (TDriver.exitCode driver results))
+                pure $ OkC $ TDriver.exitCode driver results
             else
-              pure (OkC (TDriver.exitCode driver results))
+              pure $ OkC $ TDriver.exitCode driver results
 
 -- | 内部：发现并物化来源；单包模式要求 `test/` 存在。
 discoverSources : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nClock ClockOp r => PkgTestOpts -> List Package -> List TSource.Source -> Eff r (Check (List TSource.Source))
-discoverSources opts [] acc = pure (OkC (reverse acc))
+discoverSources opts [] acc = pure $ OkC $ reverse acc
 discoverSources opts (pkg :: rest) acc =
   do
     hasTest <- pathExistsDir "${packageDir pkg}/test"
@@ -446,7 +446,7 @@ discoverPackageSpecs opts pkg =
           if hasTyped then
             do
               typedNames <- fsReadDir "${packageDir pkg}/test/Typed"
-              pure (map (\n => "Typed/${n}") (testFiles typedNames))
+              pure $ map (\n => "Typed/${n}") $ testFiles typedNames
           else
             pure []
         let kept = filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) typed
@@ -469,7 +469,7 @@ specOf opts pkg rel =
     pure (
         case TTyped.parseCases path source of
           OkC cases => if isEmptyList cases then PkgTestSpec pkg rel id opts.pkgTimeout [] (Just "no `case_*` declarations") else PkgTestSpec pkg rel id opts.pkgTimeout cases Nothing
-          ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout [] (Just (diagText e))
+          ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout [] $ Just $ diagText e
       )
 
 -- | 内部：`--backend` 选择——包内测试的 matrix 是 tool，只属于 ocaml。
@@ -508,7 +508,7 @@ ownerOf pkg =
 
 -- | 内部：路径 basename。
 baseNameOf : String -> String
-baseNameOf path = lastSegment (filter (\part => part /= "") (split "/" path))
+baseNameOf path = lastSegment $ filter (\part => part /= "") $ split "/" path
 
 -- | 内部：最后一个非空段。
 lastSegment : List String -> String
@@ -622,12 +622,12 @@ materializePackage opts pkg specs sidecars =
       execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
       builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
     if isEmptyList specs && isEmptyList execSides then
-      pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) builtinCases))
+      pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) builtinCases
     else
       do
         ctxR <- packageTestContext pkg
         case ctxR of
-          ErrC e => if isEmptyList specs then pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) (append builtinCases (map (brokenExecCase (diagText e)) execSides)))) else pure (ErrC e)
+          ErrC e => if isEmptyList specs then pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) $ append builtinCases $ map (brokenExecCase (diagText e)) execSides else pure (ErrC e)
           OkC ctx =>
             do
               inputs <- splitInputsOf ctx
@@ -641,7 +641,7 @@ materializePackage opts pkg specs sidecars =
                 typedCases = if isEmptyList specs then [] else typedCasesOf cache ctx inputs clean specs
                 execCases = execCasesOf sctx pkg cache ctx inputs clean execSides
                 cases = append typedCases (append builtinCases execCases)
-              in pure (OkC (TSource.Source (ownerOf pkg) (packageDir pkg) cases))
+              in pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
 
 -- | 内部：走内建 `exec` / `run` 的侧车（没有 `[case].executor`）。
 isBuiltinSidecar : CaseToml.Sidecar -> Bool
@@ -678,7 +678,7 @@ manifestKey ctx =
   do
     own <- manifestPart (contextPackageOf ctx)
     deps <- manifestDeps (depPackageList ctx)
-    pure (strFromInt (hashTextStrong (join "\n" (own :: sortBy (\a, b => a <= b) deps))))
+    pure (strFromInt $ hashTextStrong $ join "\n" (own :: sortBy (\a, b => a <= b) deps))
 
 -- | 内部：单个包 manifest 文件的内容摘要。
 manifestPart : Member nFs FsOp r => Maybe Package -> Eff r String
@@ -804,7 +804,7 @@ obsChecks sctx cap env sidecar caseTmp (observed :: rest) (spec :: specs) =
     here <- resolvedChecks sctx env sidecar caseTmp observed.soValue (observeExpects spec)
     more <- obsChecks sctx cap env sidecar caseTmp rest specs
     let timedOut = timeoutCheckOf cap spec observed
-    pure (append timedOut (append here more))
+    pure $ append timedOut $ append here more
 
 -- | 内部：观测因超时被杀时补一条 `timeout` 失败。
 timeoutCheckOf : Int -> CaseToml.SidecarObserve -> SideObserved -> List TExpect.Expectation
@@ -933,12 +933,12 @@ runExecCase env sctx pkg cache ctx inputs clean sidecar =
           wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
-        evalR <- TEnv.runScoped (scope (evalEntry ctx inputs clean wrapper))
+        evalR <- TEnv.runScoped $ scope $ evalEntry ctx inputs clean wrapper
         case evalR of
           ErrC e =>
             do
               _ <- TEnv.hostRemoveTree wrapperDir
-              TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+              TEnv.check $ TExpect.expectTrue "compile" False $ diagText e
           OkC pte =>
             if pte.pteKind == "Eff" then
               runPreparedCase env cache ctx inputs spec wrapper pte cacheDir key (execRunArgv env cache)
@@ -967,7 +967,7 @@ execCacheKey cache inputs sidecar wrapper =
       join
         "|"
         [buildCacheSchema, "exec", cache.pcContext, cache.pcManifest, sidecar.scId, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
-  in pure (strFromInt (hashTextStrong keyText))
+  in pure $ strFromInt $ hashTextStrong keyText
 
 -- | 内部：执行器 wrapper 源码：一个 case，一个执行器调用。
 execWrapperSource : SideCtx -> CaseToml.Sidecar -> String
@@ -1081,7 +1081,7 @@ runSideObserve sctx cap env sidecar caseTmp observe =
             envPrefix
             (append [sctx.sctxVuna, "run", sidecar.scPkgDir, "--"] (TExec.inputArgv exec.eoInput))
         else
-          append envPrefix (map subst (TExec.inputArgv exec.eoInput))
+          append envPrefix $ map subst $ TExec.inputArgv exec.eoInput
       outDir =
         if isRun then
           "${env.envTmp}/sidecar-run-${strFromInt now}"
@@ -1195,8 +1195,8 @@ readArtifact cwd subst path =
       do
         content <- TEnv.hostReadFile full
         case content of
-          Nothing => pure (Just (TObserve.Artifact path ""))
-          Just text => pure (Just (TObserve.Artifact path text))
+          Nothing => pure $ Just $ TObserve.Artifact path ""
+          Just text => pure $ Just $ TObserve.Artifact path text
 
 -- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
 caseBody : PkgTestCache -> PackageContext -> SplitInputs -> Maybe (List ModuleState) -> PkgTestSpec -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -1242,7 +1242,7 @@ typedCacheKey cache inputs spec wrapper =
           (\a, b => closureModOrder a <= closureModOrder b)
           (closureReachableFrom (moduleName :: typedWrapperImports) inputs.siClosure)
       closureText = join "\n" (map closureModKey modules)
-      sourceKey = strFromInt (hashTextStrong (fromMaybe "" source))
+      sourceKey = strFromInt $ hashTextStrong $ fromMaybe "" source
       wrapperKey = strFromInt (hashTextStrong wrapper)
       keyText =
         join
@@ -1333,7 +1333,7 @@ makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 内部：原子建目录（缓存锁用）。
 makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
-makeDirExclusive path = TEnv.runScoped (scope (makeDirExclusiveIn path))
+makeDirExclusive path = TEnv.runScoped $ scope $ makeDirExclusiveIn path
 
 -- | 内部：等待若干微秒的实际动作行。
 sleepMicrosIn : Int -> Eff (Named "default" ClockOp :: Nil) Int
@@ -1343,7 +1343,7 @@ sleepMicrosIn micros = EffClock.clockSleepMicros micros
 sleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 sleepMicros micros =
   do
-    _ <- TEnv.runScoped (scope (sleepMicrosIn micros))
+    _ <- TEnv.runScoped $ scope $ sleepMicrosIn micros
     pure MkUnit
 
 -- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
@@ -1365,9 +1365,9 @@ runPreparedCase env cache ctx inputs spec entryPath pte cacheDir key argvFor =
     _ <-
       Lock.withBuildLock buildLockOps buildDir (
           do
-            compiled <- TEnv.runScoped (scope (compilePreparedUnit inputs ctx entryPath buildDir pte))
+            compiled <- TEnv.runScoped $ scope $ compilePreparedUnit inputs ctx entryPath buildDir pte
             case compiled of
-              ErrC e => TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+              ErrC e => TEnv.check $ TExpect.expectTrue "compile" False $ diagText e
               OkC _ =>
                 do
                   built <- buildShared buildDir outDir spec.specTimeout
@@ -1443,12 +1443,12 @@ runTypedCase env cache ctx inputs clean spec =
           wrapper = "${wrapperDir}/Main.vuna"
         _ <- TEnv.hostEnsureDir wrapperDir
         _ <- TEnv.hostWriteFile wrapper wrapperText
-        evalR <- TEnv.runScoped (scope (evalEntry ctx inputs (typedCleanFor (typedModuleOf spec.specRel) clean) wrapper))
+        evalR <- TEnv.runScoped $ scope $ evalEntry ctx inputs (typedCleanFor (typedModuleOf spec.specRel) clean) wrapper
         case evalR of
           ErrC e =>
             do
               _ <- TEnv.hostRemoveTree wrapperDir
-              TEnv.check (TExpect.expectTrue "compile" False (diagText e))
+              TEnv.check $ TExpect.expectTrue "compile" False $ diagText e
           OkC pte =>
             if pte.pteKind == "Eff" then
               runPreparedCase env cache ctx inputs spec wrapper pte cacheDir key (typedRunArgv env cache)
@@ -1517,7 +1517,7 @@ reportInnerResults path =
           Nothing => pure False
           Just t =>
             do
-              reportInnerLines (filter (\line => not (line == "")) (lines t))
+              reportInnerLines $ filter (\line => not (line == "")) $ lines t
               pure True
     else
       pure False
@@ -1578,7 +1578,7 @@ buildDirOf cache env = "${cache.pcRoot}/build/${cache.pcOwner}/${workerKey env}"
 workerKey : TEnv.Env -> String
 workerKey env =
   let
-    name = lastSegment (filter (\p => p /= "") (split "/" env.envTmp))
+    name = lastSegment $ filter (\p => p /= "") $ split "/" env.envTmp
   in if startsWith "par-" name then name else "serial"
 
 -- | 内部：本 case 的可执行文件与临时输出目录（清理时只动这些，不碰共享单元）。
@@ -1650,7 +1650,7 @@ quote : String -> String
 quote s = "\"${escapeStr s}\""
 
 escapeStr : String -> String
-escapeStr s = join "" (map escapeChar (strUnpack s))
+escapeStr s = join "" $ map escapeChar $ strUnpack s
 
 -- | 内部：单个字符的 Vuna 字符串转义。
 escapeChar : Int -> String

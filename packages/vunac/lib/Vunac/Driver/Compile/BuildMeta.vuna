@@ -71,7 +71,7 @@ rootHash root =
 -- 不另写折叠。
 export closureKeyOf : List (String, Int) -> Int
 closureKeyOf sources =
-  contentKey (encTop (encPair encStr (encList (encPair encStr encInt))) (closureDomain, sources))
+  contentKey (encTop (encPair encStr $ encList $ encPair encStr encInt) (closureDomain, sources))
 
 -- | 闭包编码的域分隔：与其它 `contentKey` 输入隔开。
 closureDomain : String
@@ -128,7 +128,7 @@ buildIdForEff ctx =
     if memName compilerClosureModule (map firstOf own) then
       do
         deps <- depIdentitiesEff ctx
-        pure (compilerIdOf own (depIdentitiesHash deps))
+        pure $ compilerIdOf own $ depIdentitiesHash deps
     else
       compilerTagEff
 

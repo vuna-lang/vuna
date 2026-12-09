@@ -28,7 +28,7 @@ macroCallSpan c = nodeRefSpan c.macroCallRef
 
 -- | 该调用的展开节点共享的合成 id。与 `Ast.synthNodeRef` 用同一条公式。
 export macroCallSynthId : MacroCall -> Int
-macroCallSynthId c = nodeRefId (synthRefAt (macroCallSpan c))
+macroCallSynthId c = nodeRefId $ synthRefAt $ macroCallSpan c
 
 -- | 树里的全部宏调用（含模板洞子树），按源码起点排序。
 export macroCallsOf : CstNode -> List MacroCall

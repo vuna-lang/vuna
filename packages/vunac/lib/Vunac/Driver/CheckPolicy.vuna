@@ -144,7 +144,7 @@ firstSpace (c :: rest) acc =
 parseTarget : String -> Int -> Check (List String)
 parseTarget arg line =
   let
-    names = filter (\w => w /= "") (concatMap (split " ") (split "," arg))
+    names = filter (\w => w /= "") $ concatMap (split " ") $ split "," arg
   in case names of
     [] => ErrC (configErr "vuna-check" "missing rule target on line ${strFromInt line}")
     _ => validateTargets names line

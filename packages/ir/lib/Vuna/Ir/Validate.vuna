@@ -448,7 +448,7 @@ scopedChildren scope (IrCase _ _ scrut alts) = (scope, scrut) :: altWork scope a
 scopedChildren scope (IrNatCase scrut fresh zero succ catch) =
   append
     [(scope, scrut)]
-    (append (altWork scope (maybeAlts zero)) (append (altWork scope (maybeAlts succ)) (altWork scope (maybeAlts catch))))
+    (append (altWork scope (maybeAlts zero)) $ append (altWork scope (maybeAlts succ)) $ altWork scope $ maybeAlts catch)
 scopedChildren scope (IrConcatMany parts) = map (\a => (scope, a)) parts
 scopedChildren scope (IrEffThunk family ctor unitTy arity prim) = [(scope, prim)]
 scopedChildren scope (IrTail inner) = [(scope, inner)]

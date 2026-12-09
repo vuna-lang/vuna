@@ -105,7 +105,7 @@ decorateStage st e =
 -- | 去掉 `vuna run` 前导的构建进度行（生成的 `build.sh` 会打印 `compile` / `built` 等）。
 -- 只剥离开头连续匹配的行；程序自己的输出从第一条不匹配的行开始。
 export stripBuildProgress : String -> String
-stripBuildProgress out = join "\n" (dropBuildLines (split "\n" out))
+stripBuildProgress out = join "\n" $ dropBuildLines $ split "\n" out
 
 -- | 内部：丢弃开头连续的构建进度行。
 dropBuildLines : List String -> List String
@@ -132,8 +132,8 @@ checkObservation obs (EFile path expected) =
 checkObservation obs (EMultisetText expected) =
   expectEq
     "multiset-text"
-    (join "\n" (sortText (nonEmptyLines expected)))
-    (join "\n" (sortText (nonEmptyLines (split "\n" obs.obsOut))))
+    (join "\n" $ sortText $ nonEmptyLines expected)
+    (join "\n" $ sortText $ nonEmptyLines $ split "\n" obs.obsOut)
 checkObservation obs (EValue expected) = valueExpectation expected obs.obsValue
 checkObservation obs (ECross _) = okE "cross"
 checkObservation obs (ETurn i expected) = turnExpectation i expected (listAt i obs.obsTurns)
@@ -148,7 +148,7 @@ checkObservation obs (EFileExists path) =
 checkObservation obs (EFileAbsent path) =
   expectTrue
     ("file-absent: ${path}")
-    (not (isJust (findArtifact path obs.obsArtifacts)))
+    (not $ isJust $ findArtifact path obs.obsArtifacts)
     "file exists"
 checkObservation obs (EFileContains path frag) =
   case findArtifact path obs.obsArtifacts of

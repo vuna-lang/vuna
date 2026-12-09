@@ -141,7 +141,7 @@ rwGo fuel defs ir st =
                 in rw
                   (fuel - 1)
                   defs
-                  (Tail.stripTail (wrapInlineLets lets (inlineBody subs inner1)))
+                  (Tail.stripTail $ wrapInlineLets lets $ inlineBody subs inner1)
                   st2
           else
             rwApp (fuel - 1) defs (IrLam bs rt inner1) args (secondOf pb)
@@ -202,8 +202,8 @@ rwGo fuel defs ir st =
         Just (pre, c, t, e, post) =>
           if memStr (irRtSymText sym) scalarArgSyms && smallOtherArgs pre post then
             let
-              tApp = IrRtApp sym (append pre (append [t] post))
-              eApp = IrRtApp sym (append pre (append [e] post))
+              tApp = IrRtApp sym $ append pre $ append [t] post
+              eApp = IrRtApp sym $ append pre $ append [e] post
             in rw (fuel - 1) defs (IrIf c tApp eApp) (secondOf p)
           else
             (IrRtApp sym args1, secondOf p)
@@ -382,7 +382,7 @@ tryInline _defs name args st =
                   case inlineReps st.inlNext rbs args inner of
                     (subs, lets, next2) =>
                       let
-                        body2 = Tail.stripTail (wrapInlineLets lets (inlineBody subs inner))
+                        body2 = Tail.stripTail $ wrapInlineLets lets $ inlineBody subs inner
                         st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
                       in Just (body2, st2)
               _ => Nothing
@@ -951,12 +951,12 @@ lsrSubKs id (IrCast _ _ x) = lsrSubKs id x
 lsrSubKs id (IrLet _ s b) = append (lsrSubKs id s) (lsrSubKs id b)
 lsrSubKs id (IrLam _ _ b) = lsrSubKs id b
 lsrSubKs id (IrApp _ f a) = append (lsrSubKs id f) (lsrSubKs id a)
-lsrSubKs id (IrIf c t e) = append (lsrSubKs id c) (append (lsrSubKs id t) (lsrSubKs id e))
+lsrSubKs id (IrIf c t e) = append (lsrSubKs id c) $ append (lsrSubKs id t) $ lsrSubKs id e
 lsrSubKs id (IrCase _ _ s alts) = append (lsrSubKs id s) (lsrSubKsAlts id alts)
 lsrSubKs id (IrNatCase s _ z su c) =
   append
     (lsrSubKs id s)
-    (append (lsrSubKsAltM id z) (append (lsrSubKsAltM id su) (lsrSubKsAltM id c)))
+    (append (lsrSubKsAltM id z) $ append (lsrSubKsAltM id su) $ lsrSubKsAltM id c)
 lsrSubKs id (IrConcatMany parts) = lsrSubKsList id parts
 lsrSubKs id (IrEffThunk _ _ _ _ prim) = lsrSubKs id prim
 lsrSubKs id _ = []
@@ -1220,7 +1220,7 @@ lsrRewriteCaller fuel plan ir =
           IrGlobal g =>
             if g == plan.lsrName then
               case lsrArgAt plan.lsrIdx (secondOf flat) of
-                Just (IrInt n0) => Synthetic.applyAllIr (IrGlobal plan.lsrName) (lsrReplaceAt plan.lsrIdx (IrRtApp (RtC RtSub) [IrInt n0, IrInt plan.lsrK]) (secondOf flat))
+                Just (IrInt n0) => Synthetic.applyAllIr (IrGlobal plan.lsrName) $ lsrReplaceAt plan.lsrIdx (IrRtApp (RtC RtSub) [IrInt n0, IrInt plan.lsrK]) $ secondOf flat
                 _ => ir
             else
               IrApp ty (lsrRewriteCaller (fuel - 1) plan f) (lsrRewriteCaller (fuel - 1) plan a)
@@ -1711,8 +1711,8 @@ floatIr (IrLam bs rt body) = IrLam bs rt (floatIr body)
 floatIr ir = ir
 
 floatApp : Maybe (IrTy, IrTy) -> Ir -> Ir -> Ir
-floatApp ty (IrLet bs scrut body) a = IrLet bs scrut (floatIr (IrApp ty body a))
-floatApp ty f (IrLet bs scrut body) = IrLet bs scrut (floatIr (IrApp ty f body))
+floatApp ty (IrLet bs scrut body) a = IrLet bs scrut $ floatIr $ IrApp ty body a
+floatApp ty f (IrLet bs scrut body) = IrLet bs scrut $ floatIr $ IrApp ty f body
 floatApp ty f a = IrApp ty f a
 
 floatAlt : IrAlt -> IrAlt
@@ -1765,10 +1765,10 @@ wrapLetsIr [] ir = ir
 wrapLetsIr (p :: rest) ir = IrLet (firstOf p) (secondOf p) (wrapLetsIr rest ir)
 
 floatCtor : String -> String -> Maybe (List IrTy) -> (List Ir, List (List IrBinder, Ir)) -> Ir
-floatCtor fam ctor ty p = wrapLetsIr (secondOf p) (IrCtor fam ctor ty (firstOf p))
+floatCtor fam ctor ty p = wrapLetsIr (secondOf p) $ IrCtor fam ctor ty $ firstOf p
 
 floatArgsConcat : (List Ir, List (List IrBinder, Ir)) -> Ir
-floatArgsConcat p = wrapLetsIr (secondOf p) (IrConcatMany (firstOf p))
+floatArgsConcat p = wrapLetsIr (secondOf p) $ IrConcatMany $ firstOf p
 
 floatFieldsLift : List (String, Ir) -> (List (String, Ir), List (List IrBinder, Ir))
 floatFieldsLift fields = floatFieldsGo fields []
@@ -1812,7 +1812,7 @@ cseDef (IrDef nm ar deps ty body recOk guard span) =
               Just (key, expr) =>
                 let
                   b = IrBinder (Synthetic.backendBinderId 500) (IrBUser "__cse") False Nothing
-                in IrLam bs rt (IrLet [b] expr (replaceCse key b inner))
+                in IrLam bs rt $ IrLet [b] expr $ replaceCse key b inner
               Nothing => body
         _ => body
   in IrDef nm ar deps ty body1 recOk guard span

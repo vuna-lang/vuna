@@ -1,0 +1,3 @@
+corpus/lint/23_dollar_application.vuna:6:7: [LN_DollarApplication] dollar-application: application chain can be written as `f $ g $ h x`
+corpus/lint/23_dollar_application.vuna:8:12: [LN_DollarApplication] dollar-application: application chain can be written as `f a $ g b $ h c`
+corpus/lint/23_dollar_application.vuna:10:12: [LN_DollarApplication] dollar-application: application chain can be written as `(f $ g $ h x)`

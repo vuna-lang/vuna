@@ -37,7 +37,7 @@ multilineExpr _ = False
 
 -- | 内部：表达式在源码里被几层括号包着（表面形状来自树，AST 里没有括号构造子）。
 parenDepth : FmtCtx -> Expr -> Int
-parenDepth at e = parenDepthOfIndex at.ctxCst (nodeRefId (exprRef e))
+parenDepth at e = parenDepthOfIndex at.ctxCst $ nodeRefId $ exprRef e
 
 -- | 内部：这一层是不是**中缀链步**。parser 把中缀降级成 `EApp (EVar op) [l, r]`：符号名
 -- 作函数的 2 参应用只可能来自中缀（前缀写法必须加括号），反引号写法由表面形状记。
@@ -57,7 +57,7 @@ infixBacktick at e = backtickMark at e
 
 -- | 内部：树节点字段里记的反引号链步。
 backtickMark : FmtCtx -> Expr -> Bool
-backtickMark at e = backtickOfIndex at.ctxCst (nodeRefId (exprRef e))
+backtickMark at e = backtickOfIndex at.ctxCst $ nodeRefId $ exprRef e
 
 -- | 表面形状里的 section：value（`ELam` / `EVar`）看表达式自己的区间；应用折叠后的
 -- section 看应用头 `EVar` 的区间（parser 把 section λ 的 `EVar` 放在 section 区间上）。
@@ -185,15 +185,15 @@ sectionInline fuel env at minPrec e =
 
 sectionValueDoc : Int -> List FixityDecl -> FmtCtx -> SectionShape -> Expr -> Doc
 sectionValueDoc fuel env at (SectionLeft op) operand =
-  group (appendDoc (text "(${op} ") (appendDoc (exprDoc (fuel - 1) env at operand) (text ")")))
+  group $ appendDoc (text "(${op} ") $ appendDoc (exprDoc (fuel - 1) env at operand) $ text ")"
 sectionValueDoc fuel env at (SectionRight op) operand =
-  group (appendDoc (text "(") (appendDoc (atomDoc (fuel - 1) env at operand) (text " ${op})")))
+  group $ appendDoc (text "(") $ appendDoc (atomDoc (fuel - 1) env at operand) $ text " ${op})"
 sectionValueDoc fuel env at (SectionOp op) operand = text "(${op})"
 
 sectionAppDoc : Int -> List FixityDecl -> FmtCtx -> SectionShape -> Expr -> Expr -> List Expr -> Doc
 sectionAppDoc fuel env at shape operand first rest =
   group
-    (appendDoc (sectionValueDoc (fuel - 1) env at shape operand) (nest 2 (hcat (map (\a => appendDoc line (atomDoc (fuel - 1) env at a)) (first :: rest)))))
+    (appendDoc (sectionValueDoc (fuel - 1) env at shape operand) $ nest 2 $ hcat $ map (\a => appendDoc line (atomDoc (fuel - 1) env at a)) (first :: rest))
 
 sectionDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Maybe Doc
 sectionDoc fuel env at e =
@@ -267,7 +267,7 @@ renderStr s = "\"${renderTemplateText False s}\""
 -- ---------------------------------------------------------------
 -- | 内部：文本块编码（`multi` 决定换行 / 制表 / 回车是否原样保留）。
 renderTemplateText : Bool -> String -> String
-renderTemplateText multi s = strPack (reverse (renderTemplateTextGo multi (strUnpack s) []))
+renderTemplateText multi s = strPack $ reverse $ renderTemplateTextGo multi (strUnpack s) []
 
 -- | 内部：`renderTemplateText` 的字符级累加器（逆序输出）。
 renderTemplateTextGo : Bool -> List Int -> List Int -> List Int
@@ -1182,12 +1182,12 @@ flatDocBare env at e =
 -- | 内部：括号包块布局（块结构必须整体另起一行，闭合括号也独占一行）。
 blockParenDoc : Doc -> Doc
 blockParenDoc d =
-  appendDoc (text "(") (appendDoc (nest 2 (appendDoc hard d)) (appendDoc hard (text ")")))
+  appendDoc (text "(") $ appendDoc (nest 2 (appendDoc hard d)) $ appendDoc hard $ text ")"
 
 -- | 内部：可展平的括号（内部不是块结构时用）。
 parenDoc : Doc -> Doc
 parenDoc d =
-  group (appendDoc (text "(") (appendDoc (nest 2 (appendDoc soft d)) (appendDoc soft (text ")"))))
+  group $ appendDoc (text "(") $ appendDoc (nest 2 (appendDoc soft d)) $ appendDoc soft $ text ")"
 
 -- | 内部：能单行就写 `(s)`，否则括号独占行。源码已带括号时单行形式就是源码括号。
 parenInlineOrBlock : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
@@ -1259,7 +1259,7 @@ operandDoc fuel env at minPrec e =
 commaDocs : List Doc -> Doc
 commaDocs [] = empty
 commaDocs [d] = d
-commaDocs (d :: rest) = appendDoc d (appendDoc (text ",") (appendDoc line (commaDocs rest)))
+commaDocs (d :: rest) = appendDoc d $ appendDoc (text ",") $ appendDoc line $ commaDocs rest
 
 -- | 表达式文档；调用方决定是否用 `group` 把整段当作可展平区域。源码括号在**外面**
 -- 按层数整体包上（块结构用独占行的括号形式，其余可展平）。
@@ -1291,22 +1291,22 @@ exprDocCore fuel env at e =
     empty
   else
     case e of
-      ECase scrut alts _ => appendDoc (text "case ") (appendDoc (scrutDoc (fuel - 1) env at scrut) (appendDoc (text " of") (nest 2 (appendDoc hard (altsDoc (fuel - 1) env at alts)))))
+      ECase scrut alts _ => appendDoc (text "case ") $ appendDoc (scrutDoc (fuel - 1) env at scrut) $ appendDoc (text " of") $ nest 2 $ appendDoc hard $ altsDoc (fuel - 1) env at alts
       ELet binds body _recFlag _ => letDoc (fuel - 1) env at binds body
       EIf c t el _ => ifDoc (fuel - 1) env at c t el
       EApp fn args sp =>
         case tupleExprElems (EApp fn args sp) of
-          Just elems => group (appendDoc (text "(") (appendDoc (nest 2 (commaDocs (map (\x => exprDoc (fuel - 1) env at x) elems))) (text ")")))
+          Just elems => group $ appendDoc (text "(") $ appendDoc (nest 2 $ commaDocs $ map (\x => exprDoc (fuel - 1) env at x) elems) $ text ")"
           Nothing =>
             case ascribeParts (EApp fn args sp) of
-              Just (v, t) => group (appendDoc (text "(") (appendDoc (nest 2 (appendDoc (exprDoc (fuel - 1) env at v) (appendDoc (text " : ") (exprDoc (fuel - 1) env at t)))) (text ")")))
+              Just (v, t) => group $ appendDoc (text "(") $ appendDoc (nest 2 $ appendDoc (exprDoc (fuel - 1) env at v) $ appendDoc (text " : ") $ exprDoc (fuel - 1) env at t) $ text ")"
               Nothing => appDoc (fuel - 1) env at (EApp fn args sp) fn args
       EPi name implicit qty dom cod _ => piDoc (fuel - 1) env at qty implicit name dom cod
-      ELam ps body _ => group (appendDoc (text ("\\" ++ joinComma (map firstOf ps) ++ " =>")) (nest 2 (appendDoc (bodySep body) (exprDoc (fuel - 1) env at body))))
+      ELam ps body _ => group $ appendDoc (text ("\\" ++ joinComma (map firstOf ps) ++ " =>")) $ nest 2 $ appendDoc (bodySep body) $ exprDoc (fuel - 1) env at body
       EField base f _ => appendDoc (atomDoc (fuel - 1) env at base) (text ".${f}")
       ERecord name fields _ => recordDoc (fuel - 1) env at name fields
       ERecUpdate base fields _ => recUpdateDoc (fuel - 1) env at base fields
-      EDo stmts _ => appendDoc (text "do") (nest 2 (appendDoc hard (stmtsDoc (fuel - 1) env at stmts)))
+      EDo stmts _ => appendDoc (text "do") $ nest 2 $ appendDoc hard $ stmtsDoc (fuel - 1) env at stmts
       inner@(EInterp parts _) => verbatim (interpText (fuel - 1) env at (interpMulti at inner) parts)
       EVar _ _ => flatDocBare env at e
       EInt _ _ => flatDocBare env at e
@@ -1326,7 +1326,7 @@ altDoc fuel env at alt =
     let
       headD = text (renderPatGo formatFuelBound alt.altPat ++ " =>")
       bodyD = exprDoc (fuel - 1) env at alt.altBody
-    in attachAt at alt.altRef (if multilineExpr alt.altBody then appendDoc headD (nest 2 (appendDoc hard bodyD)) else group (appendDoc headD (nest 2 (appendDoc line bodyD))))
+    in attachAt at alt.altRef (if multilineExpr alt.altBody then appendDoc headD $ nest 2 $ appendDoc hard bodyD else group (appendDoc headD $ nest 2 $ appendDoc line bodyD))
 
 -- | 内部：`let` 绑定块 + `in`。
 letDoc : Int -> List FixityDecl -> FmtCtx -> List Binding -> Expr -> Doc
@@ -1335,8 +1335,8 @@ letDoc fuel env at binds body =
     empty
   else
     let
-      bindsD = if isNilList binds then empty else appendDoc hard (vsep (map (bindingDoc (fuel - 1) env at) binds))
-    in appendDoc (text "let") (appendDoc (nest 2 bindsD) (appendDoc hard (appendDoc (text "in ") (exprDoc (fuel - 1) env at body))))
+      bindsD = if isNilList binds then empty else appendDoc hard $ vsep $ map (bindingDoc (fuel - 1) env at) binds
+    in appendDoc (text "let") $ appendDoc (nest 2 bindsD) $ appendDoc hard $ appendDoc (text "in ") $ exprDoc (fuel - 1) env at body
 
 -- | 内部：`if ... then ... else ...`；整段能放下时展平成一行。
 ifDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Expr -> Doc
@@ -1348,7 +1348,7 @@ ifDoc fuel env at c t el =
       blocky = multilineExpr t || multilineExpr el
       thenBreak = if blocky then hard else bodySep t
       elseBreak = if blocky then hard else line
-    in group (appendDoc (text "if ") (appendDoc (scrutDoc (fuel - 1) env at c) (appendDoc (text " then") (appendDoc (nest 2 (appendDoc thenBreak (exprDoc (fuel - 1) env at t))) (appendDoc elseBreak (elsePartDoc blocky (fuel - 1) env at el))))))
+    in group $ appendDoc (text "if ") $ appendDoc (scrutDoc (fuel - 1) env at c) $ appendDoc (text " then") $ appendDoc (nest 2 $ appendDoc thenBreak $ exprDoc (fuel - 1) env at t) $ appendDoc elseBreak $ elsePartDoc blocky (fuel - 1) env at el
 
 -- | 内部：`else` 分支；`else if` 紧接在同一行。
 elsePartDoc : Bool -> Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
@@ -1358,7 +1358,7 @@ elsePartDoc blocky fuel env at el =
   else
     case el of
       EIf _c _t _el2 _ => appendDoc (text "else ") (exprDoc (fuel - 1) env at el)
-      _ => appendDoc (text "else") (nest 2 (appendDoc (if blocky then hard else bodySep el) (exprDoc (fuel - 1) env at el)))
+      _ => appendDoc (text "else") $ nest 2 $ appendDoc (if blocky then hard else bodySep el) $ exprDoc (fuel - 1) env at el
 
 -- | 内部：应用 / 语法糖 / 中缀的分发。
 appDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> List Expr -> Doc
@@ -1378,7 +1378,7 @@ appDoc fuel env at whole fn args =
               Just (lbl, nm) => flatDoc env at whole
               Nothing =>
                 case performOperand whole of
-                  Just op => group (appendDoc (text "perform ") (atomDoc (fuel - 1) env at op))
+                  Just op => group $ appendDoc (text "perform ") $ atomDoc (fuel - 1) env at op
                   Nothing =>
                     case listExprElems whole of
                       Just elems => listDoc (fuel - 1) env at elems
@@ -1412,7 +1412,7 @@ applyDoc fuel env at fn args =
     empty
   else
     group
-      (appendDoc (atomDoc (fuel - 1) env at fn) (nest 2 (hcat (map (\a => appendDoc line (atomDoc (fuel - 1) env at a)) args))))
+      (appendDoc (atomDoc (fuel - 1) env at fn) $ nest 2 $ hcat $ map (\a => appendDoc line (atomDoc (fuel - 1) env at a)) args)
 
 -- | 内部：把中缀链按源码顺序摊平成「操作数表 + 运算符表」。
 -- parser 把链步降级成 `EApp (EVar op) [l, r]`，这里按表面形状认出来；源码括号是链的
@@ -1498,7 +1498,7 @@ sourceInfixDoc fuel env at e =
       (first :: rest, ops) =>
         let
           sep = if chainHasBlockBeforeLast (first :: rest) then hard else line
-        in group (appendDoc (chainOperandDoc (chainHasTail rest) (fuel - 1) env at first) (nest 2 (sourceInfixTailDoc sep (fuel - 1) env at ops rest)))
+        in group $ appendDoc (chainOperandDoc (chainHasTail rest) (fuel - 1) env at first) $ nest 2 $ sourceInfixTailDoc sep (fuel - 1) env at ops rest
 
 -- | 内部：中缀链余项的文档（`sep` 决定运算符是否另起一行）。
 sourceInfixTailDoc : Doc -> Int -> List FixityDecl -> FmtCtx -> List String -> List Expr -> Doc
@@ -1511,7 +1511,7 @@ sourceInfixTailDoc sep fuel env at ops elems =
       op :: restOps =>
         case elems of
           [] => empty
-          x :: restElems => group (appendDoc sep (appendDoc (text (op ++ " ")) (appendDoc (chainOperandDoc (chainHasTail restElems) (fuel - 1) env at x) (sourceInfixTailDoc sep (fuel - 1) env at restOps restElems))))
+          x :: restElems => group $ appendDoc sep $ appendDoc (text (op ++ " ")) $ appendDoc (chainOperandDoc (chainHasTail restElems) (fuel - 1) env at x) $ sourceInfixTailDoc sep (fuel - 1) env at restOps restElems
 
 -- | 内部：中缀；断行时运算符在续行行首。
 infixDoc : Int -> List FixityDecl -> FmtCtx -> Int -> Int -> String -> Expr -> Expr -> Doc
@@ -1522,7 +1522,7 @@ infixDoc fuel env at p assoc label a b =
     let
       leftMin = if assoc == 0 then p else p + 1
       rightMin = if assoc == 0 then p + 1 else p
-    in group (appendDoc (operandDoc (fuel - 1) env at leftMin a) (nest 2 (appendDoc line (appendDoc (text (label ++ " ")) (operandDoc (fuel - 1) env at rightMin b)))))
+    in group $ appendDoc (operandDoc (fuel - 1) env at leftMin a) $ nest 2 $ appendDoc line $ appendDoc (text (label ++ " ")) $ operandDoc (fuel - 1) env at rightMin b
 
 -- | 内部：实例名调用的后缀（`@name` / `@(expr)`）。
 instanceSuffix : List FixityDecl -> FmtCtx -> Expr -> Maybe String
@@ -1595,7 +1595,7 @@ appAtDoc fuel env at whole f nm rest =
     empty
   else
     case instanceSuffix env at nm of
-      Just sfx => group (appendDoc (atomDoc (fuel - 1) env at f) (appendDoc (text sfx) (nest 2 (hcat (map (\a => appendDoc line (atomDoc (fuel - 1) env at a)) rest)))))
+      Just sfx => group $ appendDoc (atomDoc (fuel - 1) env at f) $ appendDoc (text sfx) $ nest 2 $ hcat $ map (\a => appendDoc line (atomDoc (fuel - 1) env at a)) rest
       Nothing => flatDoc env at whole
 
 -- | 内部：列表字面量。
@@ -1606,7 +1606,7 @@ listDoc fuel env at elems =
   else
     case elems of
       [] => text "[]"
-      _ => group (appendDoc (text "[") (appendDoc (nest 2 (appendDoc soft (commaDocs (map (exprDoc (fuel - 1) env at) elems)))) (appendDoc soft (text "]"))))
+      _ => group $ appendDoc (text "[") $ appendDoc (nest 2 $ appendDoc soft $ commaDocs $ map (exprDoc (fuel - 1) env at) elems) $ appendDoc soft $ text "]"
 
 -- | 内部：记录字面量 `Name { f = e, ... }`。
 recordDoc : Int -> List FixityDecl -> FmtCtx -> String -> List (String, Expr) -> Doc
@@ -1616,7 +1616,7 @@ recordDoc fuel env at name fields =
   else
     case fields of
       [] => text "${name} { }"
-      _ => group (appendDoc (text "${name} {") (appendDoc (nest 2 (appendDoc line (fieldDocs (fuel - 1) env at fields))) (appendDoc line (text "}"))))
+      _ => group $ appendDoc (text "${name} {") $ appendDoc (nest 2 $ appendDoc line $ fieldDocs (fuel - 1) env at fields) $ appendDoc line $ text "}"
 
 -- | 内部：记录字段 `f = e`（逗号分隔）。
 fieldDocs : Int -> List FixityDecl -> FmtCtx -> List (String, Expr) -> Doc
@@ -1630,7 +1630,7 @@ fieldDoc fuel env at (fname, value) =
     empty
   else
     group
-      (appendDoc (text "${fname} =") (nest 2 (appendDoc line (exprDoc (fuel - 1) env at value))))
+      (appendDoc (text "${fname} =") $ nest 2 $ appendDoc line $ exprDoc (fuel - 1) env at value)
 
 -- | 内部：记录更新 `{ base | f = e, ... }`。
 recUpdateDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> List (String, Expr) -> Doc
@@ -1639,8 +1639,8 @@ recUpdateDoc fuel env at base fields =
     empty
   else
     case fields of
-      [] => group (appendDoc (text "{ ") (appendDoc (atomDoc (fuel - 1) env at base) (text " }")))
-      _ => group (appendDoc (text "{ ") (appendDoc (atomDoc (fuel - 1) env at base) (appendDoc (nest 2 (appendDoc line (appendDoc (text "| ") (fieldDocs (fuel - 1) env at fields)))) (appendDoc line (text "}")))))
+      [] => group $ appendDoc (text "{ ") $ appendDoc (atomDoc (fuel - 1) env at base) $ text " }"
+      _ => group $ appendDoc (text "{ ") $ appendDoc (atomDoc (fuel - 1) env at base) $ appendDoc (nest 2 $ appendDoc line $ appendDoc (text "| ") $ fieldDocs (fuel - 1) env at fields) $ appendDoc line $ text "}"
 
 -- | 内部：`do` 语句序列。
 stmtsDoc : Int -> List FixityDecl -> FmtCtx -> List DoStmt -> Doc
@@ -1658,8 +1658,8 @@ stmtDoc fuel env at stmt =
         let
           headD = text (renderPatGo formatFuelBound pat ++ " <-")
           valueD = exprDoc (fuel - 1) env at value
-        in attachAt at r (if multilineExpr value then appendDoc headD (nest 2 (appendDoc hard valueD)) else group (appendDoc headD (nest 2 (appendDoc line valueD))))
-      DExpr value r => attachAt at r (group (exprDoc (fuel - 1) env at value))
+        in attachAt at r (if multilineExpr value then appendDoc headD $ nest 2 $ appendDoc hard valueD else group (appendDoc headD $ nest 2 $ appendDoc line valueD))
+      DExpr value r => attachAt at r $ group $ exprDoc (fuel - 1) env at value
       DLet binds r =>
         attachAt at r (
             case binds of
@@ -1670,7 +1670,7 @@ stmtDoc fuel env at stmt =
 -- | 内部：`do` 里的 `let` 绑定块（`let` + 缩进 2 的绑定表）。
 letBlockDoc : Int -> List FixityDecl -> FmtCtx -> List Binding -> Doc
 letBlockDoc fuel env at binds =
-  appendDoc (text "let") (nest 2 (appendDoc hard (vsep (map (bindingDoc (fuel - 1) env at) binds))))
+  appendDoc (text "let") $ nest 2 $ appendDoc hard $ vsep $ map (bindingDoc (fuel - 1) env at) binds
 
 -- 单条绑定能否写成 `let pat = value`：签名行、局部函数组与块结构值必须走绑定块，
 -- 因为它们的后续行要与绑定列对齐。
@@ -1721,7 +1721,7 @@ bindingValueDoc fuel env at lhs value =
     let
       headD = text (lhs ++ " =")
       valueD = exprDoc (fuel - 1) env at value
-    in if multilineExpr value then appendDoc headD (nest 2 (appendDoc hard valueD)) else group (appendDoc headD (nest 2 (appendDoc line valueD)))
+    in if multilineExpr value then appendDoc headD $ nest 2 $ appendDoc hard valueD else group $ appendDoc headD $ nest 2 $ appendDoc line valueD
 
 -- | 内部：where / let 的多 clause 局部函数。
 localFunDoc : Int -> List FixityDecl -> FmtCtx -> String -> List LocalClause -> Doc
@@ -1746,7 +1746,7 @@ handleDoc fuel env at comp ret op =
     empty
   else
     let
-      headD = appendDoc (text "handle ") (appendDoc (handleCompDoc (fuel - 1) env at comp) (text " {"))
+      headD = appendDoc (text "handle ") $ appendDoc (handleCompDoc (fuel - 1) env at comp) $ text " {"
       retDs =
         case ret of
           ELam [(x, _)] body r => [handleRetDoc (fuel - 1) env at x body r]
@@ -1756,7 +1756,7 @@ handleDoc fuel env at comp ret op =
           ELam (_ :: _ :: (k, _) :: _) (ECase _ alts _) _ => map (handleAltDoc (fuel - 1) env at k) alts
           _ => []
       clauses = append retDs opDs
-    in appendDoc headD (appendDoc (nest 2 (appendDoc hard (vsep clauses))) (appendDoc hard (text "}")))
+    in appendDoc headD $ appendDoc (nest 2 $ appendDoc hard $ vsep clauses) $ appendDoc hard $ text "}"
 
 -- | 内部：handle 的 comp：原子保持原样，复杂表达式加括号。
 handleCompDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
@@ -1790,7 +1790,7 @@ handleRetDoc fuel env at x body r =
     attachAt
       at
       r
-      (group (appendDoc (text ("return " ++ x ++ " ->")) (nest 2 (appendDoc line (exprDoc (fuel - 1) env at body)))))
+      (group $ appendDoc (text ("return " ++ x ++ " ->")) $ nest 2 $ appendDoc line $ exprDoc (fuel - 1) env at body)
 
 -- | 内部：operator handler 子句 `Op p1 p2 k -> body`。
 handleAltDoc : Int -> List FixityDecl -> FmtCtx -> String -> Alt -> Doc
@@ -1806,7 +1806,7 @@ handleAltDoc fuel env at k alt =
       cname = firstOf parts
       patsTxt = secondOf parts
       headText = if patsTxt == "" then "${cname} ${k} ->" else "${cname} ${patsTxt} ${k} ->"
-    in attachAt at alt.altRef (group (appendDoc (text headText) (nest 2 (appendDoc line (exprDoc (fuel - 1) env at alt.altBody)))))
+    in attachAt at alt.altRef $ group $ appendDoc (text headText) $ nest 2 $ appendDoc line $ exprDoc (fuel - 1) env at alt.altBody
 
 -- | 内部：Pi 类型 `(x : A) -> B` / 隐式 `{x : A} -> B`。
 piDoc : Int -> List FixityDecl -> FmtCtx -> Maybe Qty -> Bool -> String -> Expr -> Expr -> Doc
@@ -1817,7 +1817,7 @@ piDoc fuel env at qty implicit name dom cod =
     let
       openTxt = if implicit then "{" else "("
       closeTxt = if implicit then "}" else ")"
-    in group (appendDoc (text (openTxt ++ qtyPrefix qty ++ name ++ " : ")) (appendDoc (verbatim (typeText (fuel - 1) env at dom)) (appendDoc (text (closeTxt ++ " ->")) (nest 2 (appendDoc line (verbatim (typeText (fuel - 1) env at cod)))))))
+    in group $ appendDoc (text (openTxt ++ qtyPrefix qty ++ name ++ " : ")) $ appendDoc (verbatim (typeText (fuel - 1) env at dom)) $ appendDoc (text (closeTxt ++ " ->")) $ nest 2 $ appendDoc line $ verbatim $ typeText (fuel - 1) env at cod
 
 -- | 内部：模板字面量原文；洞优先单行，块结构按缩进 2 拼进字面量。
 -- | 模板是否 `"""` 形式：书写形态在表面形状里，按模板区间起点查。
@@ -1844,7 +1844,7 @@ interpPieceText fuel env at multi part =
 
 -- | 内部：把文本的续行统一缩进 `n` 个空格。
 indentContinuation : Int -> String -> String
-indentContinuation n s = join "\n" (indentLines n (splitOnNewline s))
+indentContinuation n s = join "\n" $ indentLines n $ splitOnNewline s
 
 indentLines : Int -> List String -> List String
 indentLines n [] = []

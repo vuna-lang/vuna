@@ -292,7 +292,7 @@ encPatExprList xs acc = "[${strFromInt (lenOf xs)}:" :: encPatExprListGo xs acc
 encPatExprListGo : List Binding -> List String -> List String
 encPatExprListGo [] acc = acc
 encPatExprListGo (b :: rest) acc =
-  encPat b.bindPat (encBindingSig b (encBindingValue b.bindValue (encPatExprListGo rest acc)))
+  encPat b.bindPat $ encBindingSig b $ encBindingValue b.bindValue $ encPatExprListGo rest acc
 
 -- | 绑定签名行：`BindSigTagNone` = 无，`BindSigTagSome` = 有 + 约束前缀 + 类型表达式。
 encBindingSig : Binding -> List String -> List String
@@ -300,7 +300,7 @@ encBindingSig b acc =
   case b.bindSig of
     Nothing => encTagAt bindSigTags BindSigTagNone acc
     Just sig =>
-      encTagAt bindSigTags BindSigTagSome (encExprList sig.sigCtx (encExpr sig.sigType acc))
+      encTagAt bindSigTags BindSigTagSome $ encExprList sig.sigCtx $ encExpr sig.sigType acc
 
 -- | 绑定右值：普通表达式 / 局部函数子句组（tag 来自 `bindingValueTags`）。
 encBindingValue : BindingValue -> List String -> List String
@@ -314,7 +314,7 @@ encAltList xs acc = "[${strFromInt (lenOf xs)}:" :: encAltListGo xs acc
 
 encAltListGo : List Alt -> List String -> List String
 encAltListGo [] acc = acc
-encAltListGo (a :: rest) acc = encPat a.altPat (encExpr a.altBody (encAltListGo rest acc))
+encAltListGo (a :: rest) acc = encPat a.altPat $ encExpr a.altBody $ encAltListGo rest acc
 
 -- | 局部函数子句表（每项 = 参数模式表 + body）。
 encClauses : List LocalClause -> List String -> List String
@@ -324,7 +324,7 @@ encClauses xs acc = "[${strFromInt (lenOf xs)}:" :: encClausesGo xs acc
 encClausesGo : List LocalClause -> List String -> List String
 encClausesGo [] acc = acc
 encClausesGo (clause :: rest) acc =
-  encPatList clause.lcPats (encExpr clause.lcBody (encClausesGo rest acc))
+  encPatList clause.lcPats $ encExpr clause.lcBody $ encClausesGo rest acc
 
 -- | do 语句表。
 encStmtList : List DoStmt -> List String -> List String
@@ -351,7 +351,7 @@ encStrExprList xs acc = "[${strFromInt (lenOf xs)}:" :: encStrExprListGo xs acc
 -- | `(字段名, 表达式)` 表的递归主体（计数头由 `encStrExprList` 写）。
 encStrExprListGo : List (String, Expr) -> List String -> List String
 encStrExprListGo [] acc = acc
-encStrExprListGo ((n, e) :: rest) acc = encStr n (encExpr e (encStrExprListGo rest acc))
+encStrExprListGo ((n, e) :: rest) acc = encStr n $ encExpr e $ encStrExprListGo rest acc
 
 -- | `(字段名, 模式)` 表（记录模式）。
 encStrPatList : List (String, Pat) -> List String -> List String
@@ -360,7 +360,7 @@ encStrPatList xs acc = "[${strFromInt (lenOf xs)}:" :: encStrPatListGo xs acc
 -- | `(字段名, 模式)` 表的递归主体（计数头由 `encStrPatList` 写）。
 encStrPatListGo : List (String, Pat) -> List String -> List String
 encStrPatListGo [] acc = acc
-encStrPatListGo ((n, p) :: rest) acc = encStr n (encPat p (encStrPatListGo rest acc))
+encStrPatListGo ((n, p) :: rest) acc = encStr n $ encPat p $ encStrPatListGo rest acc
 
 -- | data 构造子表。
 encCtorList : List Ctor -> List String -> List String
@@ -415,17 +415,17 @@ encInterpPart (IPHole expr) acc = encTagAt interpPartTags InterpPartTagHole (enc
 -- | `Pat` 的规范编码：模式：`span` 丢弃；tag 来自 `patTags`。
 export encPat : Pat -> List String -> List String
 encPat (PVar name _) acc = encTagAt patTags PatTagVar (encStr name acc)
-encPat (PAs name inner _) acc = encTagAt patTags PatTagAs (encStr name (encPat inner acc))
+encPat (PAs name inner _) acc = encTagAt patTags PatTagAs $ encStr name $ encPat inner acc
 encPat (PWild _) acc = encTagAt patTags PatTagWild acc
-encPat (PCon name pats _) acc = encTagAt patTags PatTagCon (encStr name (encPatList pats acc))
+encPat (PCon name pats _) acc = encTagAt patTags PatTagCon $ encStr name $ encPatList pats acc
 encPat (PInt n _) acc = encTagAt patTags PatTagInt (encInt n acc)
 encPat (PStr s _) acc = encTagAt patTags PatTagStr (encStr s acc)
 encPat (PRecord name fields _) acc =
-  encTagAt patTags PatTagRecord (encStr name (encStrPatList fields acc))
+  encTagAt patTags PatTagRecord $ encStr name $ encStrPatList fields acc
 
 -- | `DoStmt` 的规范编码：do 语句：绑定 / 裸表达式 / `let`；`span` 丢弃；tag 来自 `doStmtTags`。
 encDoStmt : DoStmt -> List String -> List String
-encDoStmt (DBind pat expr _) acc = encTagAt doStmtTags DoStmtTagBind (encPat pat (encExpr expr acc))
+encDoStmt (DBind pat expr _) acc = encTagAt doStmtTags DoStmtTagBind $ encPat pat $ encExpr expr acc
 encDoStmt (DExpr expr _) acc = encTagAt doStmtTags DoStmtTagExpr (encExpr expr acc)
 encDoStmt (DLet binds _) acc = encTagAt doStmtTags DoStmtTagLet (encPatExprList binds acc)
 
@@ -435,23 +435,23 @@ encExpr (EVar name _) acc = encTagAt exprTags ExprTagVar (encStr name acc)
 encExpr (EInt n _) acc = encTagAt exprTags ExprTagInt (encInt n acc)
 encExpr (EStr s _) acc = encTagAt exprTags ExprTagStr (encStr s acc)
 encExpr (ELam names body _) acc =
-  encTagAt exprTags ExprTagLam (encStrList (map firstOf names) (encExpr body acc))
-encExpr (EApp fn args _) acc = encTagAt exprTags ExprTagApp (encExpr fn (encExprList args acc))
+  encTagAt exprTags ExprTagLam $ encStrList (map firstOf names) $ encExpr body acc
+encExpr (EApp fn args _) acc = encTagAt exprTags ExprTagApp $ encExpr fn $ encExprList args acc
 encExpr (EPi name implicit qty dom cod _) acc =
   encTagAt
     exprTags
     ExprTagPi
-    (encStr name (encBool implicit (encMaybeQty qty (encExpr dom (encExpr cod acc)))))
+    (encStr name $ encBool implicit $ encMaybeQty qty $ encExpr dom $ encExpr cod acc)
 encExpr (ELet binds body recursive _) acc =
-  encTagAt exprTags ExprTagLet (encPatExprList binds (encExpr body (encBool recursive acc)))
+  encTagAt exprTags ExprTagLet $ encPatExprList binds $ encExpr body $ encBool recursive acc
 encExpr (ECase scrut alts _) acc =
-  encTagAt exprTags ExprTagCase (encExpr scrut (encAltList alts acc))
-encExpr (EIf c t e _) acc = encTagAt exprTags ExprTagIf (encExpr c (encExpr t (encExpr e acc)))
-encExpr (EField base field _) acc = encTagAt exprTags ExprTagField (encExpr base (encStr field acc))
+  encTagAt exprTags ExprTagCase $ encExpr scrut $ encAltList alts acc
+encExpr (EIf c t e _) acc = encTagAt exprTags ExprTagIf $ encExpr c $ encExpr t $ encExpr e acc
+encExpr (EField base field _) acc = encTagAt exprTags ExprTagField $ encExpr base $ encStr field acc
 encExpr (ERecord name fields _) acc =
-  encTagAt exprTags ExprTagRecord (encStr name (encStrExprList fields acc))
+  encTagAt exprTags ExprTagRecord $ encStr name $ encStrExprList fields acc
 encExpr (ERecUpdate base fields _) acc =
-  encTagAt exprTags ExprTagRecUpdate (encExpr base (encStrExprList fields acc))
+  encTagAt exprTags ExprTagRecUpdate $ encExpr base $ encStrExprList fields acc
 encExpr (EDo stmts _) acc = encTagAt exprTags ExprTagDo (encStmtList stmts acc)
 encExpr (EInterp parts _) acc = encTagAt exprTags ExprTagInterp (encPartList parts acc)
 encExpr (EFloat raw _) acc = encTagAt exprTags ExprTagFloat (encStr raw acc)
@@ -460,20 +460,20 @@ encExpr (EFloat raw _) acc = encTagAt exprTags ExprTagFloat (encStr raw acc)
 -- 单构造子记录（`Ctor` / `Field` / `ClassParam` / `ClassMethod`）的 tag 恒为 0（结构上
 -- 没有第二个分支），保留字面 `#0;` 即字节格式不变。
 encCtor : Ctor -> List String -> List String
-encCtor (Ctor name ty arity _) acc = encTag 0 (encStr name (encExpr ty (encInt arity acc)))
+encCtor (Ctor name ty arity _) acc = encTag 0 $ encStr name $ encExpr ty $ encInt arity acc
 
 -- | `Field` 的规范编码：记录字段：名字 / 类型；`span` 丢弃。
 encField : Field -> List String -> List String
-encField (Field name ty _) acc = encTag 0 (encStr name (encExpr ty acc))
+encField (Field name ty _) acc = encTag 0 $ encStr name $ encExpr ty acc
 
 -- | `ClassParam` 的规范编码：class 参数：名字 / 可选 kind（本身不带 span）。
 encClassParam : ClassParam -> List String -> List String
-encClassParam (ClassParam name kind) acc = encTag 0 (encStr name (encMaybeExpr kind acc))
+encClassParam (ClassParam name kind) acc = encTag 0 $ encStr name $ encMaybeExpr kind acc
 
 -- | `ClassMethod` 的规范编码：class 方法签名：名字 / 类型；`span` 丢弃。
 encClassMethod : ClassMethod -> List String -> List String
 encClassMethod (ClassMethod name ctx ty _) acc =
-  encTag 0 (encStr name (encExprList ctx (encExpr ty acc)))
+  encTag 0 $ encStr name $ encExprList ctx $ encExpr ty acc
 
 -- | `Decl` 的规范编码：顶层声明；`span` 丢弃；tag 来自 `declTags` 的声明序。
 export encDecl : Decl -> List String -> List String
@@ -481,24 +481,24 @@ encDecl (DData name params kind ctors derivings viaField dataKind style lin _) a
   encTagAt
     declTags
     DeclTagData
-    (encStr name (encStrList params (encExpr kind (encCtorList ctors (encStrList derivings (encBool viaField (encDataKind dataKind (encDataStyle style (encBool lin acc)))))))))
-encDecl (DAxiom name ty _) acc = encTagAt declTags DeclTagAxiom (encStr name (encExpr ty acc))
+    (encStr name $ encStrList params $ encExpr kind $ encCtorList ctors $ encStrList derivings $ encBool viaField $ encDataKind dataKind $ encDataStyle style $ encBool lin acc)
+encDecl (DAxiom name ty _) acc = encTagAt declTags DeclTagAxiom $ encStr name $ encExpr ty acc
 encDecl (DSig name ctx ty _) acc =
-  encTagAt declTags DeclTagSig (encStr name (encExprList ctx (encExpr ty acc)))
+  encTagAt declTags DeclTagSig $ encStr name $ encExprList ctx $ encExpr ty acc
 encDecl (DFun name pats body _) acc =
-  encTagAt declTags DeclTagFun (encStr name (encPatList pats (encExpr body acc)))
+  encTagAt declTags DeclTagFun $ encStr name $ encPatList pats $ encExpr body acc
 encDecl (DRecord name params fields derivings viaField lin _) acc =
   encTagAt
     declTags
     DeclTagRecord
-    (encStr name (encStrList params (encFieldList fields (encStrList derivings (encBool viaField (encBool lin acc))))))
+    (encStr name $ encStrList params $ encFieldList fields $ encStrList derivings $ encBool viaField $ encBool lin acc)
 encDecl (DClass name params supers methods _) acc =
   encTagAt
     declTags
     DeclTagClass
-    (encStr name (encClassParamList params (encExprList supers (encClassMethodList methods acc))))
+    (encStr name $ encClassParamList params $ encExprList supers $ encClassMethodList methods acc)
 encDecl (DInstance ctxE head methods _) acc =
-  encTagAt declTags DeclTagInstance (encExprList ctxE (encExpr head (encDecls methods acc)))
+  encTagAt declTags DeclTagInstance $ encExprList ctxE $ encExpr head $ encDecls methods acc
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用；要求恰好消费完）
@@ -997,10 +997,10 @@ export encExportItem : ExportItem -> List String -> List String
 encExportItem (XBare name _) acc = encTagAt exportItemTags ExportItemTagBare (encStr name acc)
 encExportItem (XTypeAll name _) acc = encTagAt exportItemTags ExportItemTagTypeAll (encStr name acc)
 encExportItem (XTypeSome name members _) acc =
-  encTagAt exportItemTags ExportItemTagTypeSome (encStr name (encList encStr members acc))
+  encTagAt exportItemTags ExportItemTagTypeSome $ encStr name $ encList encStr members acc
 encExportItem (XModule name _) acc = encTagAt exportItemTags ExportItemTagModule (encStr name acc)
 encExportItem (XNamespace name alias _) acc =
-  encTagAt exportItemTags ExportItemTagNamespace (encStr name (encMaybe encStr alias acc))
+  encTagAt exportItemTags ExportItemTagNamespace $ encStr name $ encMaybe encStr alias acc
 
 encExportMembers : ExportMembers -> List String -> List String
 encExportMembers EMNone acc = encTagAt exportMembersTags ExportMembersTagNone acc
@@ -1011,7 +1011,7 @@ encExportMembers (EMOnly members) acc =
 encExportSpec : ExportSpec -> List String -> List String
 encExportSpec (ESValue name _) acc = encTagAt exportSpecTags ExportSpecTagValue (encStr name acc)
 encExportSpec (ESType name members _) acc =
-  encTagAt exportSpecTags ExportSpecTagType (encStr name (encExportMembers members acc))
+  encTagAt exportSpecTags ExportSpecTagType $ encStr name $ encExportMembers members acc
 
 encOpacity : Opacity -> List String -> List String
 encOpacity OpacityOpaque acc = encTagAt opacityTags OpacityTagOpaque acc
@@ -1026,7 +1026,7 @@ export encModDecl : ModDecl -> List String -> List String
 encModDecl m acc =
   encStr
     m.modDeclName
-    (encBool m.modDeclHasExportList (encList encExportItem m.modDeclExportItems (encList encExportSpec m.modDeclExports (encList encExportItem m.modDeclReexports (encList encOpacitySpec m.modDeclOpacity acc)))))
+    (encBool m.modDeclHasExportList $ encList encExportItem m.modDeclExportItems $ encList encExportSpec m.modDeclExports $ encList encExportItem m.modDeclReexports $ encList encOpacitySpec m.modDeclOpacity acc)
 
 -- | `SourceFile`：可选模块头 / imports / fixity / 宏 / 顶层声明。
 export encSourceFile : SourceFile -> List String -> List String
@@ -1034,7 +1034,7 @@ encSourceFile f acc =
   encMaybe
     encModDecl
     f.sourceFileModDecl
-    (encList encImport f.sourceFileImports (encList encFixity f.sourceFileFixities (encList encMacroDecl f.sourceFileMacros (encList encDecl f.sourceFileDecls (encList encExportSpec f.sourceFileExports (encList encExportItem f.sourceFileReexports (encList encOpacitySpec f.sourceFileOpacity acc)))))))
+    (encList encImport f.sourceFileImports $ encList encFixity f.sourceFileFixities $ encList encMacroDecl f.sourceFileMacros $ encList encDecl f.sourceFileDecls $ encList encExportSpec f.sourceFileExports $ encList encExportItem f.sourceFileReexports $ encList encOpacitySpec f.sourceFileOpacity acc)
 
 -- `Import` / `FixityDecl` 的规范编码与解码也在这里（iface 哈希输入侧），是本仓库的
 -- 唯一实现；`Canonical.Elab` 侧的接口哈希直接复用这里的定义，所以本模块不能反过来
@@ -1042,15 +1042,15 @@ encSourceFile f acc =
 -- | `Import`：模块名 / 是否限定 / 别名（span 丢弃）。
 export encImport : Import -> List String -> List String
 encImport i acc =
-  encStr i.importName (encBool i.importIsQualified (encMaybe encStr i.importAlias acc))
+  encStr i.importName $ encBool i.importIsQualified $ encMaybe encStr i.importAlias acc
 
 -- | `FixityDecl`：运算符 / 级别 / 结合性（span 丢弃）。
 export encFixity : FixityDecl -> List String -> List String
-encFixity f acc = encStr f.fixityOp (encInt f.fixityLevel (encInt f.fixityAssoc acc))
+encFixity f acc = encStr f.fixityOp $ encInt f.fixityLevel $ encInt f.fixityAssoc acc
 
 -- | `MacroDecl`：名字 / 参数 / 模板体（span 丢弃）。
 export encMacroDecl : MacroDecl -> List String -> List String
-encMacroDecl m acc = encStr m.macroName (encList encStr m.macroParams (encExpr m.macroBody acc))
+encMacroDecl m acc = encStr m.macroName $ encList encStr m.macroParams $ encExpr m.macroBody acc
 
 -- | 解析 `ExportItem`：tag 落回 `exportItemTags` 再穷尽匹配。
 export decExportItem : Int -> Cur -> Maybe (ExportItem, Cur)

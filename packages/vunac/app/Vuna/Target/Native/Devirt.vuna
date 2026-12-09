@@ -72,12 +72,12 @@ devirtIr tbl recs fuel depth e =
         in case head of
           IrRt (RtC RtErase) =>
             case args of
-              x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) (Synthetic.applyAllIr (stripEraseCasts x) rest))
+              x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged $ devirtIr tbl recs (fuel - 1) (depth - 1) $ Synthetic.applyAllIr (stripEraseCasts x) rest
               [] => devirtKids tbl recs (fuel - 1) depth e
           _ => devirtKids tbl recs (fuel - 1) depth e
       IrRtApp (RtC RtErase) args =>
         case args of
-          x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) (Synthetic.applyAllIr (stripEraseCasts x) rest))
+          x :: rest => if isEmptyList rest then devirtKids tbl recs (fuel - 1) depth e else markChanged $ devirtIr tbl recs (fuel - 1) (depth - 1) $ Synthetic.applyAllIr (stripEraseCasts x) rest
           [] => devirtKids tbl recs (fuel - 1) depth e
       -- 其余构造子没有字典规则，交给通用逐子项遍历；新增 `Ir` 构造子落到这条兜底也是
       -- 安全方向（不折，语义不变）。
@@ -341,7 +341,7 @@ substAltOne b repl a = IrAlt a.irAltCtor a.irAltBinders (substOne b repl a.irAlt
 
 substAltM : IrBinder -> Ir -> Maybe IrAlt -> Maybe IrAlt
 substAltM _ _ Nothing = Nothing
-substAltM b repl (Just a) = Just (IrAlt a.irAltCtor a.irAltBinders (substOne b repl a.irAltBody))
+substAltM b repl (Just a) = Just $ IrAlt a.irAltCtor a.irAltBinders $ substOne b repl a.irAltBody
 
 -- | binder 在表达式里出现次数（复制判据）。
 usesBinderValue : IrBinder -> Ir -> Int

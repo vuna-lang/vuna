@@ -33,7 +33,7 @@ joinWith sep xs = String.join sep xs
 -- 注释换行
 -- ---------------------------------------------------------------
 wordsOf : String -> List String
-wordsOf s = reverse (wordsOfGo "" [] (strUnpack s))
+wordsOf s = reverse $ wordsOfGo "" [] $ strUnpack s
 
 wordsOfGo : String -> List String -> List Int -> List String
 wordsOfGo cur acc [] = flushWord cur acc
@@ -73,7 +73,7 @@ watEscapeChar c = if c >= 32 && c <= 126 then strPack [c] else "\\" ++ hex2 c
 
 -- | WAT 字节串字面量（不含两侧引号）。
 export watString : String -> String
-watString s = strPack (concatMap (\c => strUnpack (watEscapeChar c)) (strUnpack s))
+watString s = strPack $ concatMap (\c => strUnpack (watEscapeChar c)) $ strUnpack s
 
 -- | 按字节分块（每块 24 字节；最坏 `\hh` 转义仍 ≤100 列）。
 chunkBytes : List Int -> List (List Int)
@@ -172,7 +172,7 @@ renderIf indent resultTy th el =
     elseLine = [lineOf indent "else"]
     elseBody = renderInstrs (indent + 2) el
     endLine = [lineOf indent "end"]
-  in append openLine (append thenBody (append elseLine (append elseBody endLine)))
+  in append openLine $ append thenBody $ append elseLine $ append elseBody endLine
 
 renderBlock : Int -> String -> String -> List Instr -> List String
 renderBlock indent label resultTy body =
@@ -199,7 +199,7 @@ renderTryTable indent label tag body normal =
     closeLine = [lineOf indent "end"]
   in append
     openLine
-    (append tryOpen (append bodyLines (append tryClose (append normalLines closeLine))))
+    (append tryOpen $ append bodyLines $ append tryClose $ append normalLines closeLine)
 
 -- ---------------------------------------------------------------
 -- 类型
@@ -238,7 +238,7 @@ funcTypeMulti name params results =
     closeType = [lineOf 2 ")"]
   in append
     openLine
-    (append funcLine (append paramLines (append resultLines (append closeFunc closeType))))
+    (append funcLine $ append paramLines $ append resultLines $ append closeFunc closeType)
 
 structTypeOne : String -> List WatField -> String
 structTypeOne name fields =
@@ -254,7 +254,7 @@ structTypeMulti name fields =
     fieldLines = map (lineOf 6) (map renderField fields)
     closeStruct = [lineOf 4 ")"]
     closeType = [lineOf 2 ")"]
-  in append openLine (append structLine (append fieldLines (append closeStruct closeType)))
+  in append openLine $ append structLine $ append fieldLines $ append closeStruct closeType
 
 renderType : WatType -> List String
 renderType (WatFuncType name params results) = renderFuncType name params results
@@ -305,7 +305,7 @@ importMulti imp =
     closeImport = [lineOf 2 ")"]
   in append
     openLine
-    (append funcLine (append paramLines (append resultLines (append closeFunc closeImport))))
+    (append funcLine $ append paramLines $ append resultLines $ append closeFunc closeImport)
 
 renderTag : WatTag -> List String
 renderTag t =
@@ -350,7 +350,7 @@ renderFunc f =
         (map (\p => "(local ${firstOf p} ${watValTyText (secondOf p)})") f.watFuncLocals)
     body = renderInstrs 4 f.watFuncBody
     closeLine = [lineOf 2 ")"]
-  in append opening (append locals (append body closeLine))
+  in append opening $ append locals $ append body closeLine
 
 renderExport : WatExport -> List String
 renderExport e =
@@ -403,7 +403,7 @@ moduleLines m =
     memoryLines = [lineOf 2 "(memory (export \"memory\") ${strFromInt m.wmMemPages})"]
   in append
     ["(module"]
-    (append (sectionComment "types") (append typeLines (append (sectionComment "tags") (append tagLines (append (sectionComment "imports") (append importLines (append (sectionComment "memory") (append memoryLines (append (sectionComment "globals") (append globalLines (append (sectionComment "functions") (append funcLines (append (sectionComment "elements") (append elemLines (append (sectionComment "data") (append dataLines (append (sectionComment "exports") (append exportLines [")", ""]))))))))))))))))))
+    (append (sectionComment "types") $ append typeLines $ append (sectionComment "tags") $ append tagLines $ append (sectionComment "imports") $ append importLines $ append (sectionComment "memory") $ append memoryLines $ append (sectionComment "globals") $ append globalLines $ append (sectionComment "functions") $ append funcLines $ append (sectionComment "elements") $ append elemLines $ append (sectionComment "data") $ append dataLines $ append (sectionComment "exports") $ append exportLines [")", ""])
 
 export renderModule : WasmModule -> String
 renderModule m = joinWith "\n" (moduleLines m)

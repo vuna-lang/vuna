@@ -98,14 +98,14 @@ export parMap : {r : Row} -> {a : Type} -> {b : Type} -> (a -> b) -> List a -> E
 parMap f xs =
   do
     par <- Thread.parallelism
-    runChunked (clampJobs par par (natToInt (length xs))) (natToInt (length xs)) f xs
+    runChunked (clampJobs par par $ natToInt $ length xs) (natToInt (length xs)) f xs
 
 -- | 显式指定并行度的纯函数 map；`jobs ≤ 1` 时在调用线程顺序执行。
 export parMapWith : {r : Row} -> {a : Type} -> {b : Type} -> Int -> (a -> b) -> List a -> Eff r (List b)
 parMapWith jobs f xs =
   do
     par <- Thread.parallelism
-    runChunked (clampJobs jobs par (natToInt (length xs))) (natToInt (length xs)) f xs
+    runChunked (clampJobs jobs par $ natToInt $ length xs) (natToInt (length xs)) f xs
 
 -- | 内部：把一个块 spawn 成 effectful 线程；`run` 在子线程里把块内的行收成 `Eff []`。
 spawnChunkEff : {e : Row} -> {r : Row} -> {a : Type} -> {b : Type} -> {c : Type} -> (Eff e b -> Eff [] c) -> (a -> Eff e b) -> List a -> Eff r (Thread (List c))
@@ -142,14 +142,14 @@ export parMapEff : {e : Row} -> {r : Row} -> {a : Type} -> {b : Type} -> {c : Ty
 parMapEff run f xs =
   do
     par <- Thread.parallelism
-    runChunkedEff (clampJobs par par (natToInt (length xs))) (natToInt (length xs)) run f xs
+    runChunkedEff (clampJobs par par $ natToInt $ length xs) (natToInt (length xs)) run f xs
 
 -- | 显式指定并行度的 effectful map；`jobs ≤ 1` 时在调用线程顺序执行。
 export parMapEffWith : {e : Row} -> {r : Row} -> {a : Type} -> {b : Type} -> {c : Type} -> Int -> (Eff e b -> Eff [] c) -> (a -> Eff e b) -> List a -> Eff r (List c)
 parMapEffWith jobs run f xs =
   do
     par <- Thread.parallelism
-    runChunkedEff (clampJobs jobs par (natToInt (length xs))) (natToInt (length xs)) run f xs
+    runChunkedEff (clampJobs jobs par $ natToInt $ length xs) (natToInt (length xs)) run f xs
 
 -- | 内部：把一个块 spawn 成 fold 线程（同样用 bind 推迟块内计算）。
 spawnFold : Monoid m, Semigroup m => {r : Row} -> {a : Type} -> {m : Type} -> (a -> m) -> List a -> Eff r (Thread m)
@@ -195,4 +195,4 @@ export parFoldMap : Monoid m, Semigroup m => {r : Row} -> {a : Type} -> {m : Typ
 parFoldMap f xs =
   do
     par <- Thread.parallelism
-    runFolded (clampJobs maxJobs par (natToInt (length xs))) (natToInt (length xs)) f xs
+    runFolded (clampJobs maxJobs par $ natToInt $ length xs) (natToInt (length xs)) f xs

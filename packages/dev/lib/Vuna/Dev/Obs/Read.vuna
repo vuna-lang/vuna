@@ -69,7 +69,7 @@ parseTraceText text = readLines (collectLines 1 (lines text)) [] []
 
 -- | 内部：逐行解析并累积事件与 warning；末行坏走截断恢复，中间行坏直接报错。
 readLines : List (Int, String) -> List (Int, ObsEvent) -> List String -> Check ObsTrace
-readLines [] events warnings = OkC (ObsTrace (reverse events) (reverse warnings))
+readLines [] events warnings = OkC $ ObsTrace (reverse events) $ reverse warnings
 readLines ((line, raw) :: rest) events warnings =
   case parseJson raw of
     ErrC e =>
@@ -88,12 +88,12 @@ readLines ((line, raw) :: rest) events warnings =
 -- `readLines`，避免互递归）。
 tailWarning : Int -> List (Int, ObsEvent) -> List String -> Check ObsTrace
 tailWarning line events warnings =
-  OkC (ObsTrace (reverse events) (reverse (dropWarning line :: warnings)))
+  OkC $ ObsTrace (reverse events) $ reverse (dropWarning line :: warnings)
 
 -- | 内部：末行补全成功：保留事件并记 warning。
 tailRepaired : Int -> ObsEvent -> List (Int, ObsEvent) -> List String -> Check ObsTrace
 tailRepaired line ev events warnings =
-  OkC (ObsTrace (reverse ((line, ev) :: events)) (reverse (repairWarning line :: warnings)))
+  OkC $ ObsTrace (reverse ((line, ev) :: events)) $ reverse (repairWarning line :: warnings)
 
 -- | 内部：末行恢复尝试：返回 `Just 事件`（补全并解析成功）或 `Nothing`（按截断丢弃）。
 tryTailEvent : Int -> String -> Maybe ObsEvent

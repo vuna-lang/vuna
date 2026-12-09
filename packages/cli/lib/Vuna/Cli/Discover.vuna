@@ -64,7 +64,7 @@ discoverIn dirs =
 -- 它们不是插件；nix profile 与 systemPackages 会把同包的二进制装进同一个 bin 目录，
 -- 因此“插件与 entry 相邻”这条规则已经覆盖常规安装方式。
 searchDirs : String -> String -> List String
-searchDirs exe execEnv = nubNames (filter (\d => d /= "") (append [dirOf exe] (split ":" execEnv)))
+searchDirs exe execEnv = nubNames $ filter (\d => d /= "") $ append [dirOf exe] $ split ":" execEnv
 
 -- | 内部：路径的父目录（`/a/b` → `/a`；无 `/` → `.`）。
 dirOf : String -> String
@@ -76,7 +76,7 @@ dirOf path =
 -- | 内部：去掉最后一段并拼回。
 dropLast : List String -> List String
 dropLast [] = []
-dropLast xs = reverse (drop 1 (reverse xs))
+dropLast xs = reverse $ drop 1 $ reverse xs
 
 -- | 内部：用 `/` 拼回路径（保留前导 `/`）。
 joinPathSlash : List String -> String

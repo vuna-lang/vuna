@@ -270,7 +270,7 @@ fsOpHIOHost i op k =
         if ok /= 0 then
           fsFailAt (fsErrorOfCode "writeFile ${p}" ok)
         else
-          k (natFromInt (strLength s))
+          k $ natFromInt $ strLength s
     WriteFileAtomic p s =>
       do
         _ <- hostSync (@vuna@host@tryWriteFileAtomic p s)

@@ -228,12 +228,12 @@ irSymbolsOf (IrLet _ scrut body) = append (irSymbolsOf scrut) (irSymbolsOf body)
 irSymbolsOf (IrLam _ _ body) = irSymbolsOf body
 irSymbolsOf (IrApp _ f a) = append (irSymbolsOf f) (irSymbolsOf a)
 irSymbolsOf (IrTail inner) = irSymbolsOf inner
-irSymbolsOf (IrIf c t e) = append (irSymbolsOf c) (append (irSymbolsOf t) (irSymbolsOf e))
+irSymbolsOf (IrIf c t e) = append (irSymbolsOf c) $ append (irSymbolsOf t) $ irSymbolsOf e
 irSymbolsOf (IrCase _ _ scrut alts) = append (irSymbolsOf scrut) (concatMap irSymbolsOfAlt alts)
 irSymbolsOf (IrNatCase scrut _ z s c) =
   append
     (irSymbolsOf scrut)
-    (append (irSymbolsOfAltMaybe z) (append (irSymbolsOfAltMaybe s) (irSymbolsOfAltMaybe c)))
+    (append (irSymbolsOfAltMaybe z) $ append (irSymbolsOfAltMaybe s) $ irSymbolsOfAltMaybe c)
 irSymbolsOf (IrConcatMany parts) = concatMap irSymbolsOf parts
 irSymbolsOf (IrEffThunk _ _ _ _ prim) = irSymbolsOf prim
 

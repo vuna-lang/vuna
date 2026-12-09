@@ -67,7 +67,7 @@ exprRefsOnto fuel bound e tail =
       EPi n _implicit _ dom cod _sp => exprRefsOnto (fuel - 1) bound dom (exprRefsOnto (fuel - 1) (n :: bound) cod tail)
       ELet binds b _rec_ _sp => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b tail)
       ECase scrut alts _sp => exprRefsOnto (fuel - 1) bound scrut (altsRefsOnto (fuel - 1) bound alts tail)
-      EIf c t el _sp => exprRefsOnto (fuel - 1) bound c (exprRefsOnto (fuel - 1) bound t (exprRefsOnto (fuel - 1) bound el tail))
+      EIf c t el _sp => exprRefsOnto (fuel - 1) bound c $ exprRefsOnto (fuel - 1) bound t $ exprRefsOnto (fuel - 1) bound el tail
       EField base _f _sp => exprRefsOnto (fuel - 1) bound base tail
       ERecord _rn fields _sp => fieldsRefsOnto (fuel - 1) bound fields tail
       ERecUpdate base fields _sp => exprRefsOnto (fuel - 1) bound base (fieldsRefsOnto (fuel - 1) bound fields tail)
@@ -310,7 +310,7 @@ applyCallFields p ((((caller, callee), rel), sp) :: rest) d =
   applyCallFields
     p
     rest
-    (withField (FieldCall (CallInfo callee "argument ${strFromInt p}" (relText rel) (Just sp))) d)
+    (withField (FieldCall $ CallInfo callee "argument ${strFromInt p}" (relText rel) $ Just sp) d)
 
 collectClauses : List (List Pat, Expr) -> List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
 collectClauses [] comp ctors projs p caller facts acc = OkC acc
@@ -440,7 +440,7 @@ computePosFactsWorkTbl namesTbl defTbl rgT fuel facts work =
       fresh = posFilterTbl (firstOf scan) negTbl
       newFacts = posFilterTbl fresh factsTbl
       merged = posUnionTbl facts fresh
-      nextWork = dedup (concatMap (\n => adjOf n rgT) (map firstOf newFacts))
+      nextWork = dedup $ concatMap (\n => adjOf n rgT) $ map firstOf newFacts
     in case nextWork of
       [] => (merged, NoGiveUp)
       _ => computePosFactsWorkTbl namesTbl defTbl rgT (fuel - 1) merged nextWork
@@ -479,7 +479,7 @@ checkTerminationGroups own ownDecls depDecls tableDecls =
     defs = groupDefs resolved
     defTbl = HashMap.fromList defs
     ctors = ctorNamesOf (append depDecls tableDecls)
-    projs = append (projectionsOf defs) (fieldProjectionsOf (append depDecls tableDecls))
+    projs = append (projectionsOf defs) $ fieldProjectionsOf $ append depDecls tableDecls
     g = callGraph defs
     gT = adjTblOf g
     nodes = defNames defs

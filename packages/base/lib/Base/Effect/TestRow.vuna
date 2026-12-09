@@ -33,7 +33,7 @@ runTestRow comp0 =
 export runStepsRow : {a : Type} -> Eff (Named "default" FsOp :: Named "default" ProcessOp :: Named "default" ClockOp :: Nil) a -> Eff [] (Result a)
 runStepsRow comp =
   do
-    res <- runClockIn (runProcessIn (runFsIn comp))
+    res <- runClockIn $ runProcessIn $ runFsIn comp
     pure (flattenResult res)
 
 -- | 内部：展平 `Result (Result a)`。

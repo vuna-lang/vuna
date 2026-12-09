@@ -200,7 +200,7 @@ ctorOpaqueGo datas ((name, rig) :: rest) lvl v famLevels acc =
             dom
         flag = needsRuntimeCastFlag rig fieldOpaque
         fam2 = if isFamilyKindValue dom then lvl :: famLevels else famLevels
-        next = applyClosure clo (VNeutral (NVar pname lvl []))
+        next = applyClosure clo $ VNeutral $ NVar pname lvl []
       in ctorOpaqueGo datas rest (lvl + 1) next fam2 (flag :: acc)
     _ => reverse acc
 
@@ -264,7 +264,7 @@ collectUsedLevelsFuel fuel tps table datas lvl v =
     []
   else
     case v of
-      VPi name implicit _rig dom clo => if implicit then collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) (applyClosure clo (VNeutral (NVar name lvl []))) else append (collectUsedLevelsFuel (fuel - 1) tps table datas lvl dom) (collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) (applyClosure clo (VNeutral (NVar name lvl []))))
+      VPi name implicit _rig dom clo => if implicit then collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) $ applyClosure clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel (fuel - 1) tps table datas (lvl + 1) $ applyClosure clo $ VNeutral $ NVar name lvl []
       VNeutral n =>
         case n of
           NVar _name lvl2 sp => append (if memIntIn lvl2 tps then [lvl2] else []) (collectUsedSpineFuel (fuel - 1) tps table datas lvl sp)
@@ -324,7 +324,7 @@ ctorUsedLevels tps table datas famLevels ((name, rig) :: rest) lvl v =
             famLevels
             dom
         fam2 = if isFamilyKindValue dom then lvl :: famLevels else famLevels
-        next = applyClosure clo (VNeutral (NVar pname lvl []))
+        next = applyClosure clo $ VNeutral $ NVar pname lvl []
       in if rigIsErased rig then
         ctorUsedLevels tps table datas fam2 rest (lvl + 1) next
       else if isOpq then
@@ -457,7 +457,7 @@ listFamOf datas =
         Just nilC =>
           case findFamilyCtor (dtDataCtors dd) listConsCtor of
             Nothing => Nothing
-            Just consC => Just (IrListFam (dtDataName dd) (dtCtorName nilC) (dtCtorName consC))
+            Just consC => Just $ IrListFam (dtDataName dd) (dtCtorName nilC) $ dtCtorName consC
 
 findFamilyCtor : List DtCtor -> String -> Maybe DtCtor
 findFamilyCtor [] name = Nothing
@@ -500,7 +500,7 @@ mkLwEnv datas defs globals unit =
 export eraseDefs : List DtDef -> Check (List DtDef, HashMap String Bool)
 eraseDefs defs =
   let
-    runtimeNames = map dtDefName (firstOf (partitionDefs (defTable defs) defs))
+    runtimeNames = map dtDefName $ firstOf $ partitionDefs (defTable defs) defs
     runtimeTbl = HashMap.insertAll (map (\n => (n, True)) runtimeNames) (HashMap.fromList [])
   in Vunac.Base.Check.bind (eraseDefsGo runtimeTbl defs []) (\defs2 => OkC (defs2, runtimeTbl))
 
@@ -570,7 +570,7 @@ defFactsOf names d =
 intrinsicUseFlagsTbl : HashMap String UseFlags
 intrinsicUseFlagsTbl =
   HashMap.insertAll
-    (append (map (\n => (n, UseFlags True False False False False)) floatIntrinsicNames) (append (map (\n => (n, UseFlags False True False False False)) logIntrinsicNames) (append (map (\n => (n, UseFlags False False True False False)) obsIntrinsicNames) (append (map (\n => (n, UseFlags False False False True False)) hostIntrinsicNames) (map (\n => (n, UseFlags False False False False True)) effIntrinsicNames)))))
+    (append (map (\n => (n, UseFlags True False False False False)) floatIntrinsicNames) $ append (map (\n => (n, UseFlags False True False False False)) logIntrinsicNames) $ append (map (\n => (n, UseFlags False False True False False)) obsIntrinsicNames) $ append (map (\n => (n, UseFlags False False False True False)) hostIntrinsicNames) $ map (\n => (n, UseFlags False False False False True)) effIntrinsicNames)
     (HashMap.fromList [])
 
 useFlagsOfName : String -> UseFlags

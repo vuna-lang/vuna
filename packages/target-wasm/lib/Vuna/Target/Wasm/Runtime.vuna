@@ -280,7 +280,7 @@ rtErrno =
       errnoEq
         44
         [IConstI32 1]
-        (errnoEq 2 [IConstI32 2] (errnoEq 63 [IConstI32 2] (errnoEq 76 [IConstI32 2] (errnoEq 51 [IConstI32 3] (errnoEq 19 [IConstI32 3] (errnoEq 22 [IConstI32 3] (errnoEq 54 [IConstI32 4] (errnoEq 31 [IConstI32 5] (errnoEq 20 [IConstI32 6] [IConstI32 9])))))))))
+        (errnoEq 2 [IConstI32 2] $ errnoEq 63 [IConstI32 2] $ errnoEq 76 [IConstI32 2] $ errnoEq 51 [IConstI32 3] $ errnoEq 19 [IConstI32 3] $ errnoEq 22 [IConstI32 3] $ errnoEq 54 [IConstI32 4] $ errnoEq 31 [IConstI32 5] $ errnoEq 20 [IConstI32 6] [IConstI32 9])
   in rtFunc "$rt_errno" params [WvI32] [] body
 
 -- | `rt_writeChunked(fd, s, nl)`：分块写（每次 ≤64 KiB），返回写入字节数或 -1。

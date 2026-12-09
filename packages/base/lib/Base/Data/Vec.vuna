@@ -25,13 +25,13 @@ vlen xs = natFromInt (arrayLength (@vuna@prim_vecToArray xs))
 
 -- | 按下标取元素。
 export get : {n : Nat} -> Vec n a -> Fin n -> a
-get xs i = arrayGet (@vuna@prim_vecToArray xs) (natToInt (finToNat i))
+get xs i = arrayGet (@vuna@prim_vecToArray xs) $ natToInt $ finToNat i
 
 -- | 按 `Nat` 取元素，越界给 `Nothing`。
 export getMaybe : {n : Nat} -> Vec n a -> Nat -> Maybe a
 getMaybe xs n =
   if natToInt n < arrayLength (@vuna@prim_vecToArray xs) then
-    Just (arrayGet (@vuna@prim_vecToArray xs) (natToInt n))
+    Just $ arrayGet (@vuna@prim_vecToArray xs) $ natToInt n
   else
     Nothing
 

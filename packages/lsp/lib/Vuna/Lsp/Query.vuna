@@ -291,7 +291,7 @@ definitionResult uri line col text Nothing _ =
   if cursorOnDot text line col then
     JNull
   else
-    bufferDefinition uri text (fromMaybe "" (fmap secondOf (tokenAtCursor text line col)))
+    bufferDefinition uri text $ fromMaybe "" $ fmap secondOf $ tokenAtCursor text line col
 definitionResult uri line col text (Just idx) scope =
   if cursorOnDot text line col then
     JNull
@@ -427,7 +427,7 @@ codeActionsForCtx mgoals suggestions uri label ctx text reqStart reqStartCol req
                       fixAll2 = if isEmptyList fixAll || budget <= 0 then [] else fixAll
                       used = length splits + length singles2 + length fixAll2
                       diagActions2 = take (maxOf 0 (maxCodeActions - used)) diagActions
-                    in pure (append splits (append singles2 (append fixAll2 diagActions2)))
+                    in pure $ append splits $ append singles2 $ append fixAll2 diagActions2
 
 -- | 内部：本文件可见 fixity 与 import 闭包声明（LSP 的 lint 入口共用一次解析）。
 fixitiesAndImportsFor : Member nFs FsOp r, Member nEnv EnvOp r => String -> ParsedSource -> Eff r (Maybe (List FixityDecl, List (String, Decl)))
@@ -572,7 +572,7 @@ fixAllLintWorkspaceEdit uri text =
 -- | 内部：请求 range 的行文本里是否有洞 token（文本级门控：没有就不跑整模块 DT 精化）。
 -- 只按行判、不比较列：同行的洞在 `goalAtRange` 里按 span 精确判定，误报只多一次精化。
 rangeTouchesHole : String -> Int -> Int -> Int -> Int -> Bool
-rangeTouchesHole text sl _sc el _ec = hasHole (join "\n" (map (lineText text) (range sl (el + 1))))
+rangeTouchesHole text sl _sc el _ec = hasHole $ join "\n" $ map (lineText text) $ range sl (el + 1)
 
 -- | 内部：(行, 列) 位置比较（1-based）。
 posBeforeOrEq : (Int, Int) -> (Int, Int) -> Bool
@@ -627,7 +627,7 @@ typePartsOf tyText =
 
 -- | 内部：类型短名的最后一段（canonical 构造子 / 字段名 → 源码里写的短名）。
 shortNameOf : String -> String
-shortNameOf name = secondOf (splitLastDot (splitOnDot name))
+shortNameOf name = secondOf $ splitLastDot $ splitOnDot name
 
 -- | 内部：`Maybe` 列表里第一个 `Just`。
 firstMaybe : List (Maybe a) -> Maybe a
@@ -726,7 +726,7 @@ filterExportedCtors (TypeExportAll members) ctors =
 
 -- | 内部：`n` 个通配参数的模式文本（`" _ _ _"`）。
 ctorWildArgs : Int -> String
-ctorWildArgs n = join "" (map (\_ => " _") (range 0 n))
+ctorWildArgs n = join "" $ map (\_ => " _") $ range 0 n
 
 -- | 内部：该模块是否被直接 `import qualified`；没直接 import 时返回 `Nothing`。
 -- 直接 `import qualified` 的目标模块，构造子 / record 类型名要写限定名；本模块、open import、
@@ -819,7 +819,7 @@ leadingSpacesGo (c :: rest) n = if c == 32 then leadingSpacesGo rest (n + 1) els
 
 -- | 内部：`n` 个空格。
 spacesOf : Int -> String
-spacesOf n = join "" (map (\_ => " ") (range 0 n))
+spacesOf n = join "" $ map (\_ => " ") $ range 0 n
 
 -- | 内部：`refactor.rewrite` 动作（title + 一个同文档 TextEdit）。
 splitActionJson : String -> Int -> Int -> Int -> String -> String -> Json
@@ -870,7 +870,7 @@ filterSplitExport roots modName tyName split =
                   Nothing => Nothing
                   Just kept => Just (DtSplitData kept)
               )
-          DtSplitRecord fields => pure (Just (DtSplitRecord (filter (\f => memName (shortNameOf f) members) fields)))
+          DtSplitRecord fields => pure $ Just $ DtSplitRecord $ filter (\f => memName (shortNameOf f) members) fields
 
 -- | 内部：把 goal 的可 split binder 与上下文类型文本配对（同名取第一个）。
 splitEntries : DtGoalInfo -> List ((String, String), DtSplit)
@@ -1492,7 +1492,7 @@ hasPrefix prefix items = filter (\c => startsWith prefix (complLabel c)) items
 
 -- | 内部：去重后截到 `maxCompletions` 条，并转成 JSON。
 finishCompls : List Compl -> List Json
-finishCompls items = map complJson (take maxCompletions (dedupeCompls items))
+finishCompls items = map complJson $ take maxCompletions $ dedupeCompls items
 
 -- | 内部：`.` 之后的限定补全：从 `.` 往前取出模块名，按 `<module>.` 过滤符号全名，再按光标
 -- 前缀过滤裸名。
@@ -1529,7 +1529,7 @@ completionItems buffers text line0 col0 midx =
     qualifiedCompletions buffers ln chars prefixStart prefix midx
   else
     finishCompls
-      (append (hasPrefix prefix (indexCompls buffers midx)) (append (hasPrefix prefix (bufferCompls text)) (hasPrefix prefix keywordCompls)))
+      (append (hasPrefix prefix (indexCompls buffers midx)) $ append (hasPrefix prefix (bufferCompls text)) $ hasPrefix prefix keywordCompls)
 
 -- ---------------------------------------------------------------
 -- workspace/symbol

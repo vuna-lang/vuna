@@ -466,20 +466,20 @@ ecPutConstraints ec cons2 = { ec | ecConstraints = cons2 }
 
 -- | 取待处理约束列表（按入队顺序；O(n)，只给需要整表扫描的调用点）。
 export ecPendingList : Ec -> List Constraint
-ecPendingList ec = pendingListOf (queueOf (ecConstraints ec))
+ecPendingList ec = pendingListOf $ queueOf $ ecConstraints ec
 
 -- | 待处理约束个数（O(1)，求解器的 fuel 与空转判据使用）。
 export ecPendingCount : Ec -> Int
-ecPendingCount ec = pendingCountOf (queueOf (ecConstraints ec))
+ecPendingCount ec = pendingCountOf $ queueOf $ ecConstraints ec
 
 -- | 下一条约束的 id（单调递增；用于「只看本定义新产生的约束」）。
 export ecNextConstraintId : Ec -> Int
-ecNextConstraintId ec = idAllocNext (idsOf (ecConstraints ec))
+ecNextConstraintId ec = idAllocNext $ idsOf $ ecConstraints ec
 
 -- | 从队首取一条待处理约束（摊还 O(1)）。
 export ecPopPending : Ec -> Maybe (Constraint, Ec)
 ecPopPending ec =
-  case pendingPop (queueOf (ecConstraints ec)) of
+  case pendingPop $ queueOf $ ecConstraints ec of
     Nothing => Nothing
     Just (c, q2) => Just (c, ecPutConstraints ec (setQueue (ecConstraints ec) q2))
 
@@ -488,12 +488,12 @@ export ecPushPending : Ec -> Constraint -> Ec
 ecPushPending ec c =
   let
     cs = ecConstraints ec
-  in ecPutConstraints ec (setQueue cs (pendingPush c (queueOf cs)))
+  in ecPutConstraints ec $ setQueue cs $ pendingPush c $ queueOf cs
 
 -- | 用列表替换待处理队列（保持列表顺序；O(n)）。
 export ecPutPending : Ec -> List Constraint -> Ec
 ecPutPending ec pending2 =
-  ecPutConstraints ec (setQueue (ecConstraints ec) (pendingReplace pending2))
+  ecPutConstraints ec $ setQueue (ecConstraints ec) $ pendingReplace pending2
 
 -- | 分配新 id 并把一条约束追加到待处理队列末尾。
 export ecAddConstraint : Ec -> ConstraintKind -> Int -> Value -> Maybe Span -> Int -> Ec
@@ -503,14 +503,14 @@ ecAddConstraint ec kind meta dom span depth =
 -- 已尝试记录（epoch = 解表长度）。
 -- | 查某个约束上次尝试时的 epoch（解表长度）；没试过返回 Nothing。
 export ecTriedAt : Ec -> Int -> Maybe Int
-ecTriedAt ec cid = retryLast cid (retryOf (ecConstraints ec))
+ecTriedAt ec cid = retryLast cid $ retryOf $ ecConstraints ec
 
 -- | 记录某个约束在给定 epoch 的尝试（epoch 通常是当时的解表长度）。
 export ecRecordTried : Ec -> Int -> Int -> Ec
 ecRecordTried ec cid epoch =
   let
     cs = ecConstraints ec
-  in ecPutConstraints ec (setRetry cs (retryRecord cid epoch (retryOf cs)))
+  in ecPutConstraints ec $ setRetry cs $ retryRecord cid epoch $ retryOf cs
 
 export ecEmpty : Ec
 ecEmpty =
@@ -586,7 +586,7 @@ ecPutDepths ec ds = { ec | ecDepthRuns = ds }
 -- | O(1) 读解表条目数（求解器的 epoch 判据）。
 -- 解表索引（`ecSolTbl`）的计数由 HashMap 自身 O(1) 维护；不再单独存一份计数。
 export ecSolsCountOf : Ec -> Int
-ecSolsCountOf ec = natToInt (HashMap.size (ecSolTbl ec))
+ecSolsCountOf ec = natToInt $ HashMap.size $ ecSolTbl ec
 
 -- | 记录一轮求解结束时的 (下一 id, 解表数)，供下一轮的空转判据。
 export ecPutPassMarker : Ec -> Ec
@@ -837,7 +837,7 @@ refineValue refs fuel v =
             in case refineLookup lvl refs of
               Just r => applySpine (refineValue refs (fuel - 1) r) sp2
               Nothing => VNeutral (NVar name lvl sp2)
-          NGlobal g sp => VNeutral (NGlobal g (map (refineValue refs (fuel - 1)) sp))
+          NGlobal g sp => VNeutral $ NGlobal g $ map (refineValue refs (fuel - 1)) sp
       VCon c args => VCon c (map (refineValue refs (fuel - 1)) args)
       VApp f a => VApp (refineValue refs (fuel - 1) f) (refineValue refs (fuel - 1) a)
       VCase scrut alts => VCase (refineValue refs (fuel - 1) scrut) (map (refineAlt refs (fuel - 1)) alts)

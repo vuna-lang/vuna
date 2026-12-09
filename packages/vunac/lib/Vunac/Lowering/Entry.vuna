@@ -39,7 +39,7 @@ collectBuiltinRowTags : Term -> List String
 collectBuiltinRowTags (TCon g args) =
   if g == effRowConsCtor then
     case args of
-      label :: tail :: _ => tagOf label (collectBuiltinRowTags (firstOf tail))
+      label :: tail :: _ => tagOf label $ collectBuiltinRowTags $ firstOf tail
       _ => []
   else
     []
@@ -54,7 +54,7 @@ tagOf label rest =
 export mainRowTags : Term -> List String
 mainRowTags (TApp (TApp fn row _ _sp) _ _ _sp2) =
   case fn of
-    TGlobal g => if g == effTypeName then collectBuiltinRowTags (quote 0 (eval [] row)) else []
+    TGlobal g => if g == effTypeName then collectBuiltinRowTags $ quote 0 $ eval [] row else []
     _ => []
 mainRowTags _ = []
 
@@ -106,7 +106,7 @@ lowerEntryOf defs =
           in OkC
             (Just (IrEntry (mainShowIr defTbl innerTy) "main" True (Just runName) handlers tags))
         Nothing =>
-          OkC (Just (IrEntry (mainShowIr defTbl (dtDefType mainDef)) "main" False Nothing [] []))
+          OkC $ Just $ IrEntry (mainShowIr defTbl (dtDefType mainDef)) "main" False Nothing [] []
 
 -- main 行没有内建宿主标签时是纯动作：`runPure` 只收 `Eff []`；否则 handler 折叠后行里
 -- 一定带 `HostOp`（真 handler 把宿主行接到结果行尾），由未导出的 `runMain` 关闭。

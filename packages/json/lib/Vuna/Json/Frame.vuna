@@ -62,7 +62,7 @@ digitsToInt (c :: rest) acc = digitsToInt rest (acc * 10 + (c - 48))
 
 -- | 内部：只把 ASCII 大写字母转小写，其余字节原样保留。
 asciiLower : String -> String
-asciiLower s = strPack (map lowerCode (strUnpack s))
+asciiLower s = strPack $ map lowerCode $ strUnpack s
 
 -- | 内部：单个字节的 ASCII 小写化。
 lowerCode : Int -> Int
@@ -70,7 +70,7 @@ lowerCode c = if c >= 65 && c <= 90 then c + 32 else c
 
 -- | 内部：从字节偏移 `start` 起找子串 `needle`，找不到返回 -1。
 findFrom : String -> Int -> String -> Int
-findFrom needle start hay = findFromGo needle hay (range start (strLength hay))
+findFrom needle start hay = findFromGo needle hay $ range start $ strLength hay
 
 -- 候选起点由 `range` 按升序给出，所以「起点越界」可以直接判定后面都不会匹配。
 -- | 内部：在候选起点列表上找第一个完整匹配的偏移，越界或耗尽给 -1。
@@ -118,7 +118,7 @@ parseContentLength line =
   let
     trimmed = trim line
   in if startsWith "content-length:" (asciiLower trimmed) then
-    parseIntFull (trim (substring 15 (byteLength trimmed - 15) trimmed))
+    parseIntFull $ trim $ substring 15 (byteLength trimmed - 15) trimmed
   else
     Nothing
 

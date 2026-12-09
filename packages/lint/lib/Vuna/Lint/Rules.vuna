@@ -30,6 +30,7 @@ import Vunac.Frontend.AstWalk
 import Vunac.Loader.Fixity
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Parser
+import Vunac.Frontend.Reserved
 import Vuna.Lint.Config
 import Vuna.Lint.Diagnostics
 import Vuna.Lint.Suppress
@@ -383,11 +384,11 @@ sliceChars start count chars = takeChars count (dropChars start chars)
 
 -- | 内部：行内按字符位置切片（0 基起始、count 个字符）。
 sliceLine : Int -> Int -> String -> String
-sliceLine start count line = strPack (sliceChars start count (strUnpack line))
+sliceLine start count line = strPack $ sliceChars start count $ strUnpack line
 
 -- | 内部：去掉行首 n 个字符。
 dropIndent : Int -> String -> String
-dropIndent n line = strPack (dropChars n (strUnpack line))
+dropIndent n line = strPack $ dropChars n $ strUnpack line
 
 -- | 内部：源码列 col（1 基）之前的行首部分。
 prefixBeforeCol : String -> Int -> String
@@ -395,7 +396,7 @@ prefixBeforeCol line col = sliceLine 0 (col - 1) line
 
 -- | 内部：从列 col（1 基，含该列字符）到行尾的原文。
 tailFromCol : String -> Int -> String
-tailFromCol line col = strPack (dropChars (col - 1) (strUnpack line))
+tailFromCol line col = strPack $ dropChars (col - 1) $ strUnpack line
 
 -- | 内部：列区间 `[c1, c2)` 的原文（1 基、左闭右开）。
 sliceBetween : String -> Int -> Int -> String
@@ -414,7 +415,7 @@ trimLen chars n =
 -- | 内部：去掉行尾空白。
 trimEnd : String -> String
 trimEnd line =
-  strPack (takeChars (trimLen (strUnpack line) (length (strUnpack line))) (strUnpack line))
+  strPack $ takeChars (trimLen (strUnpack line) $ length $ strUnpack line) $ strUnpack line
 
 -- | 内部：字符序列 `p` 是否是 `text` 的前缀。
 prefixChars : List Int -> List Int -> Bool
@@ -573,7 +574,7 @@ spanTextLine src sp =
       if tokIsEof t then
         trimEnd (tailFromCol line col)
       else if tokLine t == spanEndLine sp then
-        trimEnd (sliceBetween line col (tokCol t))
+        trimEnd $ sliceBetween line col $ tokCol t
       else
         trimEnd (tailFromCol line col)
 
@@ -612,14 +613,14 @@ startExpr fuel e =
       EFloat _raw sp => startFromSpan (nodeRefSpan sp)
       EInterp _parts sp => startFromSpan (nodeRefSpan sp)
       ELam _ps body sp => minPair (startFromSpan (nodeRefSpan sp)) (startExpr (fuel - 1) body)
-      EApp fn args sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) fn) (startExprs (fuel - 1) args))
-      EPi _n _implicit _ dom cod sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) dom) (startExpr (fuel - 1) cod))
-      ELet binds body _recFlag sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startBinds (fuel - 1) binds) (startExpr (fuel - 1) body))
-      ECase scrut alts sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) scrut) (startAlts (fuel - 1) alts))
-      EIf c t el sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) c) (minPair (startExpr (fuel - 1) t) (startExpr (fuel - 1) el)))
+      EApp fn args sp => minPair (startFromSpan (nodeRefSpan sp)) $ minPair (startExpr (fuel - 1) fn) $ startExprs (fuel - 1) args
+      EPi _n _implicit _ dom cod sp => minPair (startFromSpan (nodeRefSpan sp)) $ minPair (startExpr (fuel - 1) dom) $ startExpr (fuel - 1) cod
+      ELet binds body _recFlag sp => minPair (startFromSpan (nodeRefSpan sp)) $ minPair (startBinds (fuel - 1) binds) $ startExpr (fuel - 1) body
+      ECase scrut alts sp => minPair (startFromSpan (nodeRefSpan sp)) $ minPair (startExpr (fuel - 1) scrut) $ startAlts (fuel - 1) alts
+      EIf c t el sp => minPair (startFromSpan (nodeRefSpan sp)) $ minPair (startExpr (fuel - 1) c) $ minPair (startExpr (fuel - 1) t) $ startExpr (fuel - 1) el
       EField base _f sp => minPair (startFromSpan (nodeRefSpan sp)) (startExpr (fuel - 1) base)
       ERecord _rn fields sp => minPair (startFromSpan (nodeRefSpan sp)) (startFields (fuel - 1) fields)
-      ERecUpdate base fields sp => minPair (startFromSpan (nodeRefSpan sp)) (minPair (startExpr (fuel - 1) base) (startFields (fuel - 1) fields))
+      ERecUpdate base fields sp => minPair (startFromSpan (nodeRefSpan sp)) $ minPair (startExpr (fuel - 1) base) $ startFields (fuel - 1) fields
       EDo stmts sp => minPair (startFromSpan (nodeRefSpan sp)) (startStmts (fuel - 1) stmts)
 
 -- | 内部：一组表达式的最小起始位置；空列表返回极大坐标。
@@ -791,7 +792,7 @@ exprText src e =
   else
     let
       start0 = offsetOfLineCol src (exprStartLine e) (exprStartCol e)
-      end0 = tokenEndAt src (offsetOfLineCol src (spanEndLine (exprSpan e)) (spanEndCol (exprSpan e)))
+      end0 = tokenEndAt src $ offsetOfLineCol src (spanEndLine (exprSpan e)) $ spanEndCol $ exprSpan e
       start = if end0 <= start0 then start0 else widenStart src start0 end0
       end = if end0 <= start0 then end0 else widenEnd src start0 end0
     in if end <= start then exprTextLine src e else trimEnd (sliceOffsets src start end)
@@ -809,7 +810,7 @@ exprTextLine src e =
       if tokIsEof t then
         trimEnd (tailFromCol line col)
       else if tokLine t == endLine then
-        trimEnd (sliceBetween line col (tokCol t))
+        trimEnd $ sliceBetween line col $ tokCol t
       else
         trimEnd (tailFromCol line col)
 
@@ -856,7 +857,7 @@ segmentOk src e =
   if not (exprSingleLine e) then
     False
   else
-    case nextTokenAfterOffset src (spanEndOffset (exprSpan e)) of
+    case nextTokenAfterOffset src $ spanEndOffset $ exprSpan e of
       Nothing => True
       Just t => if tokIsEof t then True else if tokLine t == spanEndLine (exprSpan e) then tokIsKw t "else" else True
 
@@ -870,7 +871,7 @@ segmentEndOk src e =
   if not (exprSingleLine e) then
     False
   else
-    case nextTokenAfterOffset src (spanEndOffset (exprSpan e)) of
+    case nextTokenAfterOffset src $ spanEndOffset $ exprSpan e of
       Nothing => True
       Just t => tokIsEof t || tokLine t /= spanEndLine (exprSpan e)
 
@@ -893,7 +894,7 @@ identText tok =
 
 -- | 内部：该位置之前是否只有空白（即名字独占行首）。
 startsOwnLine : List String -> Int -> Int -> Bool
-startsOwnLine lines line col = blankChars (strUnpack (prefixBeforeCol (lineAt lines line) col))
+startsOwnLine lines line col = blankChars $ strUnpack $ prefixBeforeCol (lineAt lines line) col
 
 -- ---------------------------------------------------------------
 -- 模式工具（带 fuel，便于相互递归的 SCT 证明）
@@ -1491,7 +1492,7 @@ ifLiftFindings src lane expr =
         []
       else if src.lintNameEnv.lintNameBoolUser && anyLeafUsesBoolNames leaves then
         [mkFinding (exprSpan expr) LiteralIfChain (lintMsg LiteralIfChain name) Nothing]
-      else if not (liftLeavesFixable src lane leaves (exprSpan expr)) then
+      else if not $ liftLeavesFixable src lane leaves $ exprSpan expr then
         []
       else
         case liftLeavesEdit src lane leaves (exprSpan expr) of
@@ -1607,7 +1608,7 @@ liftEdit src lane pat body name sp =
 -- 外层其他变量冲突且可安全改写。
 liftCaseOk : LintSrc -> Lane -> Pat -> Expr -> String -> Span -> List Finding
 liftCaseOk src lane pat body name sp =
-  if countLaneVar name lane == 1 && True && not (intersectsNames (patVarFuel lintFuel pat) (removeName name (laneVars lane))) && liftablePat pat && liftFixable src lane pat body sp then
+  if countLaneVar name lane == 1 && True && not (intersectsNames (patVarFuel lintFuel pat) $ removeName name $ laneVars lane) && liftablePat pat && liftFixable src lane pat body sp then
     [
       mkFinding
         sp
@@ -1638,7 +1639,7 @@ liftCase src lane caseExpr scrut _ sp = []
 -- | 内部：对 `let pat = x` 的提升；右值不是变量或模式不可提升时不产出。
 liftLet : LintSrc -> Lane -> Span -> Pat -> Expr -> Expr -> List Finding
 liftLet src lane sp pat (EVar name _) body =
-  if liftablePat pat && countLaneVar name lane == 1 && True && not (intersectsNames (patVarFuel lintFuel pat) (removeName name (laneVars lane))) && liftLetFixable src lane pat body sp then
+  if liftablePat pat && countLaneVar name lane == 1 && True && not (intersectsNames (patVarFuel lintFuel pat) $ removeName name $ laneVars lane) && liftLetFixable src lane pat body sp then
     [
       mkFinding
         sp
@@ -1784,7 +1785,7 @@ caseToClausesEdit src x pats headLine sp alts =
     caseStartLine = spanStartLine sp
     headPrefix =
       if caseStartLine == headLine then
-        trimEnd (prefixBeforeCol headText (spanStartCol sp))
+        trimEnd $ prefixBeforeCol headText $ spanStartCol sp
       else
         trimEnd headText
     varTok =
@@ -1871,7 +1872,7 @@ walkHandleAlts allow fuel src alts =
   else
     case alts of
       [] => []
-      alt :: rest => append (walkPairPat allow (fuel - 1) src alt.altPat) (append (walkExprGo allow (fuel - 1) src alt.altBody) (walkHandleAlts allow (fuel - 1) src rest))
+      alt :: rest => append (walkPairPat allow (fuel - 1) src alt.altPat) $ append (walkExprGo allow (fuel - 1) src alt.altBody) $ walkHandleAlts allow (fuel - 1) src rest
 
 -- | 内部：裸 `Zero` 的 Nat 字面量 finding（表达式位置）。
 zeroFindings : LintSrc -> Expr -> String -> List Finding
@@ -1938,6 +1939,386 @@ walkAppList allow fuel src e =
                   append (walkExprGo allow fuel src fn) (walkExprs allow fuel src args)
                 _ => []
 
+-- ---------------------------------------------------------------
+-- dollar-application：右尾嵌套应用写成 `$` 链
+-- ---------------------------------------------------------------
+-- 只折「每层都是最后一个实参」的应用脊柱：`f a (g b (h c))` → `f a $ g b $ h c`。
+-- 中缀操作数位置不改（`$` 的 0 优先级会把链余项吞进来）；应用的非末尾实参带括号，
+-- 单独折它是安全的。至少折出 2 个 `$` 才报告，避免单层调用点到处变。
+
+-- | 内部：列表最后一个元素。
+lastOfList : List a -> Maybe a
+lastOfList [] = Nothing
+lastOfList [x] = Just x
+lastOfList (_ :: rest) = lastOfList rest
+
+-- | 内部：表达式平衡后的字节区间（与 `exprText` 同一口径，含补齐的括号）。
+exprOffsets : LintSrc -> Expr -> Maybe (Int, Int)
+exprOffsets src e =
+  if not (exprSingleLine e) then
+    Nothing
+  else
+    let
+      start0 = offsetOfLineCol src (exprStartLine e) (exprStartCol e)
+      end0 = tokenEndAt src $ offsetOfLineCol src (spanEndLine (exprSpan e)) $ spanEndCol $ exprSpan e
+    in if end0 <= start0 then Nothing else Just (widenStart src start0 end0, widenEnd src start0 end0)
+
+-- | 内部：`off` 之前最近的 token（按起始偏移）。
+prevTokBefore : LintSrc -> Int -> Maybe PTok
+prevTokBefore src off = prevTokBeforeGo off src.lintSrcToks Nothing
+
+-- | 内部：`prevTokBefore` 的累加器实现。
+prevTokBeforeGo : Int -> List PTok -> Maybe PTok -> Maybe PTok
+prevTokBeforeGo off [] acc = acc
+prevTokBeforeGo off (t :: rest) acc =
+  if posOffset t.ptokPos >= off then acc else prevTokBeforeGo off rest (Just t)
+
+-- | 内部：`off` 起最近的 token。
+nextTokAt : LintSrc -> Int -> Maybe PTok
+nextTokAt src off = nextTokenAfterOffset src (off - 1)
+
+-- | 内部：允许出现在应用之前的符号（绑定 / 括号 / 分隔符）。
+allowedPrevSym : String -> Bool
+allowedPrevSym s =
+  s
+    == "="
+    || s
+    == "=>" || s == "<-" || s == ":" || s == "(" || s == "[" || s == "{" || s == "," || s == ";"
+
+-- | 内部：允许出现在应用之后的同符号（表达式终止符）。
+allowedNextSym : String -> Bool
+allowedNextSym s = s == ")" || s == "]" || s == "}" || s == "," || s == ";"
+
+-- | 内部：允许出现在应用之后的关键字（表达式终止符）。
+allowedNextKw : String -> Bool
+allowedNextKw k = k == "then" || k == "else" || k == "in" || k == "of" || k == "where"
+
+-- | 内部：应用是否处在一个不会被 `$` 改变结合性的位置（不是中缀操作数、不是继续应用）。
+dollarBoundaryOk : LintSrc -> Expr -> Bool
+dollarBoundaryOk src e =
+  case exprOffsets src e of
+    Nothing => False
+    Just (start, end) =>
+      let
+        prevOk =
+          case prevTokBefore src start of
+            Nothing => True
+            Just t =>
+              case t.ptokTok of
+                TSym s => allowedPrevSym s
+                TIdent _ => True
+                TKw _ => True
+                TInt _ => True
+                TStr _ => True
+                TTmpl _ _ _ => True
+                TFloat _ => True
+                TEof => True
+        line = exprStartLine e
+        lineIndent = indentOf (lineAt src.lintSrcLines line)
+        nextOk =
+          case nextTokAt src end of
+            Nothing => True
+            Just t =>
+              if tokIsEof t then
+                True
+              else if tokLine t > line then
+                tokCol t - 1 <= lineIndent
+              else
+                case t.ptokTok of
+                  TSym s => allowedNextSym s
+                  TKw k => allowedNextKw k
+                  TIdent _ => False
+                  TInt _ => False
+                  TStr _ => False
+                  TTmpl _ _ _ => False
+                  TFloat _ => False
+                  TEof => True
+      in prevOk && nextOk
+
+-- | 内部：剥掉文本外层的成对括号；返回括号层数与内核。
+peelParens : Int -> String -> (Int, String)
+peelParens fuel s =
+  if fuel <= 0 then
+    (0, trim s)
+  else
+    let
+      t = trim s
+    in case firstChar t of
+      Just 40 =>
+        case lastChar t of
+          Just 41 =>
+            let
+              inner = trim $ dropFirstChar $ dropLastChar t
+              peeled = peelParens (fuel - 1) inner
+            in (firstOf peeled + 1, secondOf peeled)
+          _ => (0, t)
+      _ => (0, t)
+
+-- | 内部：取前 n 个字符。
+takeStringChars : Int -> String -> String
+takeStringChars n s = strPack $ takeChars n $ strUnpack s
+
+-- | 内部：末尾连续字符的个数。
+countTrailingChar : Int -> String -> Int
+countTrailingChar c s = countTrailingCharGo c (reverse (strUnpack s)) 0
+
+-- | 内部：`countTrailingChar` 的累加器实现。
+countTrailingCharGo : Int -> List Int -> Int -> Int
+countTrailingCharGo c [] n = n
+countTrailingCharGo c (x :: rest) n = if x == c then countTrailingCharGo c rest (n + 1) else n
+
+-- | 内部：为了让 `core` 以 `suffix` 结尾，末尾需要去掉的 `)` 个数。
+matchSuffix : Int -> String -> String -> Maybe Int
+matchSuffix fuel core suffix =
+  if fuel <= 0 then
+    Nothing
+  else if endsWith suffix core then
+    Just 0
+  else
+    case lastChar core of
+      Just 41 =>
+        case matchSuffix (fuel - 1) (dropLastChar core) suffix of
+          Just k => Just (k + 1)
+          Nothing => Nothing
+      _ => Nothing
+
+-- | 内部：普通应用（函数位置不是符号名、也不是 `@vuna@` 保留名）。
+ordinaryApp : Expr -> Bool
+ordinaryApp (EApp fn _ _) =
+  case fn of
+    EVar name _ => not (isSymbolName name) && not (startsWith "@vuna@" name)
+    _ => True
+ordinaryApp _ = False
+
+-- | 内部：按源码原文折右尾脊柱；返回（不含外层括号的文本，折出的 `$` 数）。
+dollarSpine : Int -> LintSrc -> Expr -> Maybe (String, Int)
+dollarSpine fuel src e =
+  if fuel <= 0 then
+    Nothing
+  else
+    let
+      text = exprText src e
+    in if text == "" then
+      Nothing
+    else
+      let
+        core = secondOf (peelParens fuel text)
+      in if not (ordinaryApp e) then
+        Just (core, 0)
+      else
+        case e of
+          EApp _ args _ =>
+            case lastOfList args of
+              Just last =>
+                if not (ordinaryApp last) then
+                  Just (core, 0)
+                else
+                  let
+                    lastText = exprText src last
+                  in if lastText == "" then
+                    Just (core, 0)
+                  else
+                    case matchSuffix fuel core lastText of
+                      Nothing => Just (core, 0)
+                      Just q =>
+                        let
+                          noClose = takeStringChars (strLength core - q) core
+                          before = takeStringChars (strLength noClose - strLength lastText) noClose
+                          beforeTrim = trimEnd before
+                          p = countTrailingChar 40 beforeTrim
+                        in if p > 0 && q == p then
+                          let
+                            prefix = trimEnd (takeStringChars (strLength beforeTrim - p) beforeTrim)
+                          in if prefix == "" then
+                            Just (core, 0)
+                          else
+                            case dollarSpine (fuel - 1) src last of
+                              Just (inner, k) => Just (prefix ++ " $ " ++ inner, k + 1)
+                              Nothing => Just (core, 0)
+                        else if p == 0 && q == 0 then
+                          case dollarSpine (fuel - 1) src last of
+                            Just (inner, k) => Just (beforeTrim ++ " $ " ++ inner, k + 1)
+                            Nothing => Just (core, 0)
+                        else
+                          Just (core, 0)
+              Nothing => Just (core, 0)
+          _ => Just (core, 0)
+
+-- | 内部：给文本包上 n 层括号。
+wrapParens : Int -> String -> String
+wrapParens n s = if n <= 0 then s else "(" ++ wrapParens (n - 1) s ++ ")"
+
+-- | 内部：把应用整体替换成 `$` 链；跨行 / 含注释时只报告。
+dollarEdit : LintSrc -> Expr -> String -> Maybe Edit
+dollarEdit src e replacement =
+  case exprOffsets src e of
+    Nothing => Nothing
+    Just (start, end) =>
+      let
+        line = exprStartLine e
+      in if not (linesCleanRange src.lintSrcLines line line) then
+        Nothing
+      else
+        let
+          lineText = lineAt src.lintSrcLines line
+          lineStart = offsetOfLineCol src line 1
+          lineEnd = lineStart + strLength lineText
+          prefix = sliceOffsets src lineStart start
+          suffix = sliceOffsets src end lineEnd
+        in Just (Edit line line [prefix ++ replacement ++ suffix])
+
+-- | 内部：一个应用位置的 dollar finding。
+dollarFinding : LintSrc -> Expr -> List Finding
+dollarFinding src e =
+  case dollarSpine lintFuel src e of
+    Just (core, n) =>
+      let
+        layers = firstOf $ peelParens lintFuel $ exprText src e
+      in if n < 2 then
+        []
+      else if layers == 0 && not (dollarBoundaryOk src e) then
+        []
+      else
+        let
+          replacement = wrapParens layers core
+        in case dollarEdit src e replacement of
+          Just edit => [mkFinding (exprSpan e) DollarApplication (lintMsg DollarApplication replacement) (Just edit)]
+          Nothing => []
+    Nothing => []
+
+-- | 内部：中缀应用（`fn` 是已声明运算符、恰好两个操作数）。
+isInfixApp : List String -> Expr -> Bool
+isInfixApp ops (EApp (EVar name _) args _) = memName name ops && length args == 2
+isInfixApp _ _ = False
+
+-- | 内部：应用在源码里被一对括号包着（中缀操作数位置也安全）。
+wrappedInParens : LintSrc -> Expr -> Bool
+wrappedInParens src e =
+  if firstOf (peelParens lintFuel (exprText src e)) > 0 then
+    True
+  else
+    case exprOffsets src e of
+      Nothing => False
+      Just (start, end) =>
+        case prevTokBefore src start of
+          Just t =>
+            case t.ptokTok of
+              TSym "(" =>
+                case nextTokAt src end of
+                  Just u =>
+                    case u.ptokTok of
+                      TSym ")" => True
+                      _ => False
+                  Nothing => False
+              _ => False
+          Nothing => False
+
+-- | 内部：携带类型载荷的保留应用（标注 / 局部签名 / @ 载荷 / handle）；整棵跳过。
+isTypeReservedApp : Expr -> Bool
+isTypeReservedApp (EApp (EVar name _) _ _) =
+  name
+    == reservedText RsAscribe
+    || name
+    == reservedText RsLocalSig
+    || name
+    == reservedText RsRowAt
+    || name
+    == reservedText RsAppAt
+    || name
+    == reservedText RsInstArg || name == reservedText RsHandle || name == reservedText RsHandleNoRet
+isTypeReservedApp _ = False
+
+-- | 内部：只含项层子表达式（跳过签名 / data / record / class 的类型位置）。
+dollarTermChildren : Expr -> List Expr
+dollarTermChildren (EVar _ _) = []
+dollarTermChildren (EInt _ _) = []
+dollarTermChildren (EStr _ _) = []
+dollarTermChildren (EFloat _ _) = []
+dollarTermChildren (ELam _ body _) = [body]
+dollarTermChildren (EApp _ _ _) = []
+dollarTermChildren (EPi _ _ _ _ _ _) = []
+dollarTermChildren (ELet binds body _ _) = append (dollarBindingExprs binds) [body]
+dollarTermChildren (ECase scrut alts _) = scrut :: map altBodyOf alts
+dollarTermChildren (EIf c t el _) = [c, t, el]
+dollarTermChildren (EField base _ _) = [base]
+dollarTermChildren (ERecord _ fields _) = map (\f => secondOf f) fields
+dollarTermChildren (ERecUpdate base fields _) = base :: map (\f => secondOf f) fields
+dollarTermChildren (EDo stmts _) = dollarDoExprs stmts
+dollarTermChildren (EInterp parts _) = dollarInterpExprs parts
+
+-- | 内部：case alt 的体。
+altBodyOf : Alt -> Expr
+altBodyOf a = a.altBody
+
+-- | 内部：局部函数 clause 的体。
+lcBodyOf : LocalClause -> Expr
+lcBodyOf c = c.lcBody
+
+-- | 内部：一组绑定的项层右值。
+dollarBindingExprs : List Binding -> List Expr
+dollarBindingExprs [] = []
+dollarBindingExprs (b :: rest) =
+  append (dollarBindingValueExprs b.bindValue) (dollarBindingExprs rest)
+
+-- | 内部：绑定右值的项层表达式。
+dollarBindingValueExprs : BindingValue -> List Expr
+dollarBindingValueExprs (BVal e) = [e]
+dollarBindingValueExprs (BClauses clauses) = map lcBodyOf clauses
+
+-- | 内部：do 语句里的项层表达式。
+dollarDoExprs : List DoStmt -> List Expr
+dollarDoExprs [] = []
+dollarDoExprs (s :: rest) =
+  append (
+      case s of
+        DBind _ e _ => [e]
+        DExpr e _ => [e]
+        DLet binds _ => dollarBindingExprs binds
+    ) (dollarDoExprs rest)
+
+-- | 内部：模板插值洞里的表达式。
+dollarInterpExprs : List InterpPart -> List Expr
+dollarInterpExprs [] = []
+dollarInterpExprs ((IPText _) :: rest) = dollarInterpExprs rest
+dollarInterpExprs ((IPHole e) :: rest) = e :: dollarInterpExprs rest
+
+-- | 内部：带「中缀操作数」上下文的项层表达式遍历。
+dollarExpr : List String -> Int -> LintSrc -> Bool -> Expr -> List Finding
+dollarExpr ops fuel src infixOperand e =
+  if fuel <= 0 then
+    lintFuelExhausted "dollar traversal"
+  else if isTypeReservedApp e then
+    []
+  else
+    let
+      here = if infixOperand && not (wrappedInParens src e) then [] else dollarFinding src e
+    in case e of
+      EApp fn args _ =>
+        let
+          childInfix = isInfixApp ops e
+        in append here $ append (dollarExpr ops (fuel - 1) src childInfix fn) $ dollarExprs ops (fuel - 1) src childInfix args
+      _ => append here $ dollarExprs ops (fuel - 1) src False $ dollarTermChildren e
+
+-- | 内部：一组项层表达式的 dollar 遍历。
+dollarExprs : List String -> Int -> LintSrc -> Bool -> List Expr -> List Finding
+dollarExprs ops fuel src infixOperand es =
+  if fuel <= 0 then
+    lintFuelExhausted "dollar traversal"
+  else
+    case es of
+      [] => []
+      e :: rest => append (dollarExpr ops (fuel - 1) src infixOperand e) (dollarExprs ops (fuel - 1) src infixOperand rest)
+
+-- | 内部：逐条声明收集 dollar finding（只走项层表达式，类型位置不折）。
+dollarDeclFindings : List String -> Int -> LintSrc -> Decl -> List Finding
+dollarDeclFindings ops fuel src (DFun _ _ body _) = dollarExpr ops fuel src False body
+dollarDeclFindings ops fuel src (DInstance _ _ methods _) =
+  if fuel <= 0 then
+    lintFuelExhausted "dollar traversal"
+  else
+    concatMap (\d => dollarDeclFindings ops (fuel - 1) src d) methods
+dollarDeclFindings _ _ _ _ = []
+
 -- | 内部：遍历模板字面量各段里的洞表达式。
 walkInterpParts : Bool -> Int -> LintSrc -> List InterpPart -> List Finding
 walkInterpParts allow fuel src parts =
@@ -1956,8 +2337,8 @@ walkIf allow fuel src e cond yes no =
     lintFuelExhausted "traversal"
   else
     case chainOf src e of
-      Nothing => append (walkExprGo allow (fuel - 1) src cond) (append (walkExprGo allow (fuel - 1) src yes) (walkExprGo allow (fuel - 1) src no))
-      Just (ChainRes name items defPat defText defExpr) => if not (atLeastTwo items) then append (walkExprGo allow (fuel - 1) src cond) (append (walkExprGo allow (fuel - 1) src yes) (walkExprGo allow (fuel - 1) src no)) else append (chainFindings src (exprSpan e) name items defPat defText defExpr) (append (walkChainItems allow (fuel - 1) src items) (walkExprGo allow (fuel - 1) src defExpr))
+      Nothing => append (walkExprGo allow (fuel - 1) src cond) $ append (walkExprGo allow (fuel - 1) src yes) $ walkExprGo allow (fuel - 1) src no
+      Just (ChainRes name items defPat defText defExpr) => if not (atLeastTwo items) then append (walkExprGo allow (fuel - 1) src cond) $ append (walkExprGo allow (fuel - 1) src yes) $ walkExprGo allow (fuel - 1) src no else append (chainFindings src (exprSpan e) name items defPat defText defExpr) $ append (walkChainItems allow (fuel - 1) src items) $ walkExprGo allow (fuel - 1) src defExpr
 
 -- | 内部：遍历一组表达式。
 walkExprs : Bool -> Int -> LintSrc -> List Expr -> List Finding
@@ -2025,7 +2406,7 @@ walkAlts allow fuel src alts =
       alt :: rest =>
         let
           lane = LAlt (spanStartLine (patSpan alt.altPat)) alt.altPat (isNilList rest)
-        in append (walkPairPat allow (fuel - 1) src alt.altPat) (append (scanBodyPos (fuel - 1) src (Just lane) alt.altBody) (walkAlts allow (fuel - 1) src rest))
+        in append (walkPairPat allow (fuel - 1) src alt.altPat) $ append (scanBodyPos (fuel - 1) src (Just lane) alt.altBody) $ walkAlts allow (fuel - 1) src rest
 
 -- | 内部：遍历局部函数 clause 的模式与体（不提供 lane，因此不做 clause 级提升）。
 walkLocalClauses : Bool -> Int -> LintSrc -> List LocalClause -> List Finding
@@ -2035,7 +2416,7 @@ walkLocalClauses allow fuel src clauses =
   else
     case clauses of
       [] => []
-      clause :: rest => append (walkPairPats allow (fuel - 1) src clause.lcPats) (append (walkExprGo allow (fuel - 1) src clause.lcBody) (walkLocalClauses allow (fuel - 1) src rest))
+      clause :: rest => append (walkPairPats allow (fuel - 1) src clause.lcPats) $ append (walkExprGo allow (fuel - 1) src clause.lcBody) $ walkLocalClauses allow (fuel - 1) src rest
 
 -- | 内部：遍历 do 语句列表。
 walkStmts : Bool -> Int -> LintSrc -> List DoStmt -> List Finding
@@ -2069,7 +2450,7 @@ walkStmt allow fuel src stmt =
 -- ---------------------------------------------------------------
 -- | 内部：去掉行首空白。
 trimStart : String -> String
-trimStart s = strPack (dropLeadingSpace (strUnpack s))
+trimStart s = strPack $ dropLeadingSpace $ strUnpack s
 
 -- | 内部：去掉开头的空白字符。
 dropLeadingSpace : List Int -> List Int
@@ -2092,11 +2473,11 @@ lastChar s =
 
 -- | 内部：去掉最后一个字符。
 dropLastChar : String -> String
-dropLastChar s = strPack (takeChars (strLength s - 1) (strUnpack s))
+dropLastChar s = strPack $ takeChars (strLength s - 1) $ strUnpack s
 
 -- | 内部：去掉第一个字符。
 dropFirstChar : String -> String
-dropFirstChar s = strPack (dropChars 1 (strUnpack s))
+dropFirstChar s = strPack $ dropChars 1 $ strUnpack s
 
 -- | 内部：剥掉紧邻表达式的前后缀成对括号（可多层）：`f (a :: [])` → `f [a]`，而
 -- `f (g (a :: []))` 只剥最内层，不会误删属于 `g` 的外层括号。
@@ -2110,7 +2491,7 @@ stripParens fuel prefix suffix =
     in case lastChar p of
       Just 40 =>
         case firstChar (trimStart suffix) of
-          Just 41 => stripParens (fuel - 1) (dropLastChar p) (dropFirstChar (trimStart suffix))
+          Just 41 => stripParens (fuel - 1) (dropLastChar p) $ dropFirstChar $ trimStart suffix
           _ => (prefix, suffix)
       _ => (prefix, suffix)
 
@@ -2121,7 +2502,7 @@ exprEdit : LintSrc -> Expr -> String -> Maybe Edit
 exprEdit src e replacement =
   if not (exprSingleLine e) then
     Nothing
-  else if not (linesCleanRange src.lintSrcLines (exprStartLine e) (spanEndLine (exprSpan e))) then
+  else if not $ linesCleanRange src.lintSrcLines (exprStartLine e) $ spanEndLine $ exprSpan e then
     Nothing
   else
     let
@@ -2508,7 +2889,7 @@ walkTypeSyntax fuel src e =
       EPi _name _implicit _qty dom cod _ => append (walkTypeSyntax (fuel - 1) src dom) (walkTypeSyntax (fuel - 1) src cod)
       ELet binds body _recFlag _ => append (walkTypeSyntaxBinds (fuel - 1) src binds) (walkTypeSyntax (fuel - 1) src body)
       ECase scrut alts _ => append (walkTypeSyntax (fuel - 1) src scrut) (walkTypeSyntaxAlts (fuel - 1) src alts)
-      EIf cond yes no _ => append (walkTypeSyntax (fuel - 1) src cond) (append (walkTypeSyntax (fuel - 1) src yes) (walkTypeSyntax (fuel - 1) src no))
+      EIf cond yes no _ => append (walkTypeSyntax (fuel - 1) src cond) $ append (walkTypeSyntax (fuel - 1) src yes) $ walkTypeSyntax (fuel - 1) src no
       EField base _f _ => walkTypeSyntax (fuel - 1) src base
       ERecord _rname fields _ => walkTypeSyntaxFields (fuel - 1) src fields
       ERecUpdate base fields _ => append (walkTypeSyntax (fuel - 1) src base) (walkTypeSyntaxFields (fuel - 1) src fields)
@@ -2731,13 +3112,13 @@ declFindings src allDecls (DSig name ctx ty sp) rest =
   append (walkTypeSyntaxExprs lintFuel src ctx) (walkTypeSyntax lintFuel src ty)
 declFindings src allDecls (DAxiom name ty sp) rest = walkTypeSyntax lintFuel src ty
 declFindings src allDecls (DData name params kind ctors derivings viaField dataKind style lin sp) rest =
-  append (walkTypeSyntax lintFuel src kind) (walkTypeSyntaxExprs lintFuel src (ctorTypes ctors))
+  append (walkTypeSyntax lintFuel src kind) $ walkTypeSyntaxExprs lintFuel src $ ctorTypes ctors
 declFindings src allDecls (DRecord name params fields derivings viaField lin sp) rest =
   walkTypeSyntaxExprs lintFuel src (fieldTypes fields)
 declFindings src allDecls (DClass name params supers methods sp) rest =
   append
     (walkTypeSyntaxExprs lintFuel src supers)
-    (append (walkTypeSyntaxExprs lintFuel src (classParamKinds params)) (walkTypeSyntaxExprs lintFuel src (classMethodTypes methods)))
+    (append (walkTypeSyntaxExprs lintFuel src (classParamKinds params)) $ walkTypeSyntaxExprs lintFuel src $ classMethodTypes methods)
 declFindings src allDecls (DInstance ctxE head methods sp) rest =
   append
     (walkTypeSyntaxExprs lintFuel src ctxE)
@@ -2910,9 +3291,15 @@ lintParsedWithImports cfg programFixities importedDecls source parsed =
                     rawToks
                     (lintNameEnvOf decls importedDecls (sourceImportModuleNames parsed.parsedFile))
                     (natBodySpansOf decls)
-                raw = append (scanDecls src decls decls) (todoFindings comments)
+                dollarOps = append (map fixityOp (append programFixities fx)) builtinFixityOps
+                dollarRaw =
+                  if lintRuleSeverity cfg DollarApplication == LintOff then
+                    []
+                  else
+                    concatMap (\d => dollarDeclFindings dollarOps lintFuel src d) decls
+                raw = append (append (scanDecls src decls decls) dollarRaw) (todoFindings comments)
                 filtered = filterFindings cfg suppression raw
-              in OkC (dedupFindings (sortFindings filtered))
+              in OkC $ dedupFindings $ sortFindings filtered
 
 -- | 内部：按配置严重度与源码抑制过滤 finding。
 filterFindings : LintConfig -> Suppression -> List Finding -> List Finding

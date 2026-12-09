@@ -38,14 +38,14 @@ irFloatIntDigitsOf raw =
     _ => irStripLeadingZeros body
 
 irStrDropFirst : String -> String
-irStrDropFirst s = strPack (irDropFirstChar (strUnpack s))
+irStrDropFirst s = strPack $ irDropFirstChar $ strUnpack s
 
 irDropFirstChar : List Int -> List Int
 irDropFirstChar [] = []
 irDropFirstChar (_ :: rest) = rest
 
 irStripLeadingZeros : String -> String
-irStripLeadingZeros s = strPack (irStripZerosGo (strUnpack s))
+irStripLeadingZeros s = strPack $ irStripZerosGo $ strUnpack s
 
 irStripZerosGo : List Int -> List Int
 irStripZerosGo [] = []

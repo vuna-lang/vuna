@@ -52,7 +52,7 @@ errorBody env timeout caseId source diagPath wantInterp wantCheck wantCompile =
         else
           []
     Judge.recordAll
-      (append [Judge.withinBudgetExpectation timeout start end "error case"] (append (TObserve.stagesExpectations stages) (Diag.keyExpectations env diagPath expectedR actualR)))
+      (append [Judge.withinBudgetExpectation timeout start end "error case"] $ append (TObserve.stagesExpectations stages) $ Diag.keyExpectations env diagPath expectedR actualR)
     if env.envBlessDiag then blessIfAny env diagPath actualR else pure MkUnit
 
 -- | 内部：清空输出目录后进程内 compile，并取出 compile 诊断。

@@ -119,7 +119,7 @@ renderMember kv = "${renderJsonString (firstOf kv)}:${renderJson (secondOf kv)}"
 renderJsonString : String -> String
 renderJsonString s =
   let
-    body = join "" (map escapeChunk (strUnpack s))
+    body = join "" $ map escapeChunk $ strUnpack s
   in "\"${body}\""
 
 -- | 内部：单个字符的转义片段（无需转义时就是该字符本身）；控制字符走 `\u00XX`。

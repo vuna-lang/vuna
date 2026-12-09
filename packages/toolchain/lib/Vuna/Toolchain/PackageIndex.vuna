@@ -118,7 +118,7 @@ optionalIdentity path section entries =
     Nothing => OkC Nothing
     Just s =>
       if validHashText s then
-        OkC (Just (normalizeHash s))
+        OkC $ Just $ normalizeHash s
       else
         pkgPath1 path (IdentityMalformed s) s
 

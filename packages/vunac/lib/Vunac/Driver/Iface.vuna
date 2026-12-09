@@ -372,7 +372,7 @@ partOf s = [strFromInt (strLength s), ":", s]
 
 -- | 多个规范分片 → 一个内容摘要。
 digestParts : List String -> String
-digestParts ps = shaText (strConcatMany (flatParts ps))
+digestParts ps = shaText $ strConcatMany $ flatParts ps
 
 flatParts : List String -> List String
 flatParts [] = []
@@ -390,7 +390,7 @@ sortTextPairs : List (String, a) -> List (String, a)
 sortTextPairs ps = sortBy (\a, b => firstOf a <= firstOf b) ps
 
 sortByText : (a -> String) -> List a -> List a
-sortByText key xs = map secondOf (sortTextPairs (map (\x => (key x, x)) xs))
+sortByText key xs = map secondOf $ sortTextPairs $ map (\x => (key x, x)) xs
 
 -- 接口哈希里的项直接用模块状态里的项：擦除位残 meta 在写摘要时已冻结成稳定负编号
 -- （`Driver/Cache.freezeCachedProgram`），全量 / 增量两条路径对同一模块给出同一组 id，
@@ -402,7 +402,7 @@ sortByText key xs = map secondOf (sortTextPairs (map (\x => (key x, x)) xs))
 -- 段输入先规范化顺序（`sortByText`），再由 `Canonical.*` 编码：span / 路径不参与，
 -- 读方消费的字段全部覆盖（含 `ExportEntry.parent`、fixity 别名目标、record 字段类型）。
 encDefView : (String, Term, Maybe Term) -> List String -> List String
-encDefView (name, ty, body) acc = encStr name (encTerm ty (encMaybe encTerm body acc))
+encDefView (name, ty, body) acc = encStr name $ encTerm ty $ encMaybe encTerm body acc
 
 hashDefView : List String -> DtDef -> (String, Term, Maybe Term)
 hashDefView names d =
@@ -413,35 +413,35 @@ hashDefView names d =
 
 hashDefs : List String -> List DtDef -> String
 hashDefs names ds =
-  payloadDigest (encTop (encList encDefView) (sortByText defViewName (map (hashDefView names) ds)))
+  payloadDigest $ encTop (encList encDefView) $ sortByText defViewName $ map (hashDefView names) ds
 
 hashOpaque : List String -> String
-hashOpaque names = payloadDigest (encTop (encList encStr) (sortByText (\n => n) names))
+hashOpaque names = payloadDigest $ encTop (encList encStr) $ sortByText (\n => n) names
 
 -- 数据族 + 构造子 / 实例 / 类 / globals / 导出表：闭合项，无 span / 无路径，显式编码。
 hashDatas : List DtData -> String
-hashDatas ds = payloadDigest (encTop (encList encDtData) (sortByText (\d => dtDataName d) ds))
+hashDatas ds = payloadDigest $ encTop (encList encDtData) $ sortByText (\d => dtDataName d) ds
 
 hashInsts : List DtInst -> String
-hashInsts is = payloadDigest (encTop (encList encDtInstSem) (sortByText dtInstKey is))
+hashInsts is = payloadDigest $ encTop (encList encDtInstSem) $ sortByText dtInstKey is
 
 hashClasses : List DtClass -> String
 hashClasses cs =
-  payloadDigest (encTop (encList encDtClassSem) (sortByText (\c => dtClassName c) cs))
+  payloadDigest $ encTop (encList encDtClassSem) $ sortByText (\c => dtClassName c) cs
 
 -- | globals 的（名字, 项）对。
 encGlobal : (String, Term) -> List String -> List String
 encGlobal (n, t) acc = encStr n (encTerm t acc)
 
 hashGlobals : List (String, Term) -> String
-hashGlobals gs = payloadDigest (encTop (encList encGlobal) (sortByText (\p => firstOf p) gs))
+hashGlobals gs = payloadDigest $ encTop (encList encGlobal) $ sortByText (\p => firstOf p) gs
 
 -- 导出条目：ctor 条目的 `parent`（所属类型）也参与键与编码。
 exportKeyOf : ExportEntry -> String
 exportKeyOf e = "${e.public}|${e.kind}|${e.target}|${e.parent}"
 
 hashExports : List ExportEntry -> String
-hashExports es = payloadDigest (encTop (encList encExportEntry) (sortByText exportKeyOf es))
+hashExports es = payloadDigest $ encTop (encList encExportEntry) $ sortByText exportKeyOf es
 
 -- fixity 带 span：编码器丢弃 span，只写操作符 / 级别 / 结合性 / 别名目标。
 hashFixities : List FixityDecl -> String
@@ -449,7 +449,7 @@ hashFixities fs = payloadDigest (encTop (encList encFixity) fs)
 
 -- 宏模板进下游可见语义面：定义变了，下游展开结果就变，缓存必须失效。
 hashMacros : List MacroDecl -> String
-hashMacros ms = payloadDigest (encTop (encList encMacroDecl) (sortByText macroName ms))
+hashMacros ms = payloadDigest $ encTop (encList encMacroDecl) $ sortByText macroName ms
 
 -- record 头：结构化 `RecordMeta`（字段类型表达式也进编码；只覆盖名字+序号会漏失效）。
 hashRecords : List RecordMeta -> String
@@ -577,7 +577,7 @@ record ProgParts where
   ppClasses : HashMap String (List DtClass)
 
 partitionByOwner : (a -> Maybe String) -> List a -> HashMap String (List a)
-partitionByOwner ownerOf xs = reverseBuckets (partitionByOwnerGo ownerOf xs (HashMap.fromList []))
+partitionByOwner ownerOf xs = reverseBuckets $ partitionByOwnerGo ownerOf xs $ HashMap.fromList []
 
 partitionByOwnerGo : (a -> Maybe String) -> List a -> HashMap String (List a) -> HashMap String (List a)
 partitionByOwnerGo ownerOf [] tbl = tbl
@@ -593,7 +593,7 @@ bucketOf name tbl =
     Nothing => []
 
 reverseBuckets : HashMap String (List a) -> HashMap String (List a)
-reverseBuckets tbl = HashMap.fromList (map reverseBucket (HashMap.toList tbl))
+reverseBuckets tbl = HashMap.fromList $ map reverseBucket $ HashMap.toList tbl
 
 reverseBucket : (String, List a) -> (String, List a)
 reverseBucket (k, xs) = (k, reverse xs)
@@ -779,7 +779,7 @@ artifactNamesOf : DtProgram -> List String
 artifactNamesOf prog =
   filter
     (\n => not (isSealName n))
-    (append (map dtDataName (dtProgDatas prog)) (append (map dtDefName (dtProgDefs prog)) (append (map dtInstSym (dtProgInsts prog)) (append (map dtClassName (dtProgClasses prog)) (map firstOf (dtProgGlobals prog))))))
+    (append (map dtDataName (dtProgDatas prog)) $ append (map dtDefName (dtProgDefs prog)) $ append (map dtInstSym (dtProgInsts prog)) $ append (map dtClassName (dtProgClasses prog)) $ map firstOf $ dtProgGlobals prog)
 
 -- 摘要里已出现的全部名字（data / ctor / def / inst / class / global），用于覆盖性检查。
 dataNamesOf : CachedProgram -> List String
@@ -794,7 +794,7 @@ stateNamesOf m =
     cp = msCachedOf m
   in append
     (dataNamesOf cp)
-    (append (ctorNamesOf cp) (append (map dtDefName (cachedDefs cp)) (append (map dtInstSym (cachedInsts cp)) (append (map dtClassName (cachedClasses cp)) (map firstOf (cachedGlobals cp))))))
+    (append (ctorNamesOf cp) $ append (map dtDefName (cachedDefs cp)) $ append (map dtInstSym (cachedInsts cp)) $ append (map dtClassName (cachedClasses cp)) $ map firstOf $ cachedGlobals cp)
 
 stateArtifactNames : List ModuleState -> List String
 stateArtifactNames ifaces = concatMap stateNamesOf ifaces
@@ -889,7 +889,7 @@ stateOfModule pkg si knownDeps inherited clean prelude modules prog norm name =
     Just m =>
       let
         mi0 = mkStateBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
-        tbl = append knownDeps (map (\x => (msNameOf x, msIfaceHashOf x)) (append clean [mi0]))
+        tbl = append knownDeps $ map (\x => (msNameOf x, msIfaceHashOf x)) $ append clean [mi0]
         mi = finishState tbl [] m mi0
       in Vunac.Base.Check.bind (preparedForModule m) (
           \prep =>
@@ -904,7 +904,7 @@ moduleNamesOf (m :: rest) = msNameOf m :: moduleNamesOf rest
 
 -- | `SourceInfo`：路径 / 源内容摘要 / mtime / size（全部参与载荷 roundtrip）。
 export encSourceInfo : SourceInfo -> List String -> List String
-encSourceInfo s acc = encStr s.siPath (encStr s.siHash (encInt s.siMtime (encInt s.siSize acc)))
+encSourceInfo s acc = encStr s.siPath $ encStr s.siHash $ encInt s.siMtime $ encInt s.siSize acc
 
 export decSourceInfo : Int -> Cur -> Maybe (SourceInfo, Cur)
 decSourceInfo fuel c =
@@ -926,7 +926,7 @@ encModuleStatePayload : ModuleState -> List String -> List String
 encModuleStatePayload m acc =
   encStr
     m.msName
-    (encStr m.msPackage (encSourceInfo m.msSource (encStr m.msIfaceHash (encList encDepPair m.msDepHashes (encList encImport m.msImports (encList encImport m.msImplicitImports (encList encExportEntry m.msExports (encList encFixity m.msFixities (encList encMacroDecl m.msMacros (encList encRecordMeta m.msRecords (encList encDecl m.msPrepared (encCachedProgram m.msCached (encList encDefLoc m.msDefLocs (encList encDepPair m.msDocs acc))))))))))))))
+    (encStr m.msPackage $ encSourceInfo m.msSource $ encStr m.msIfaceHash $ encList encDepPair m.msDepHashes $ encList encImport m.msImports $ encList encImport m.msImplicitImports $ encList encExportEntry m.msExports $ encList encFixity m.msFixities $ encList encMacroDecl m.msMacros $ encList encRecordMeta m.msRecords $ encList encDecl m.msPrepared $ encCachedProgram m.msCached $ encList encDefLoc m.msDefLocs $ encList encDepPair m.msDocs acc)
 
 -- | `ModuleState` 载荷字节（落盘用）。
 export encModuleStateAt : ModuleState -> List String -> List String

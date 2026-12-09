@@ -42,7 +42,7 @@ dropPrefixMeta prefix s =
     s
 
 slashesToDots : String -> String
-slashesToDots s = strPack (map slashToDot (strUnpack s))
+slashesToDots s = strPack $ map slashToDot $ strUnpack s
 
 slashToDot : Int -> Int
 slashToDot c = if c == 47 then 46 else c

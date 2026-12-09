@@ -179,6 +179,7 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 | `LN_NatLiteral` | `nat-literal` | 是 | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动） |
 | `LN_TodoMarker` | `todo-marker` | 否 | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用 |
 | `LN_RedundantIf` | `redundant-if` | 是 | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用 |
+| `LN_DollarApplication` | `dollar-application` | 是 | 右尾嵌套应用（每层都是最后一个实参，至少折出 2 个 `$`）应写成 `$` 链；中缀操作数位置不动 |
 
 dispatch 两条规则（`literal-if-chain` / `dispatch-lift`）共用同一套 lane 判定与 as-pattern
 渲染，区别只在 dispatch 源（if 链 vs case / let）。`list-literal` / `pair-sugar` / `nat-literal`
@@ -304,6 +305,19 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
 - **表达式位置**：没有期望类型时字面量仍按 `Int` 推断，因此表达式级修复只发生在
   「直接作为 `Nat` 签名绑定体」的位置；嵌套实参、局部 `let` 推断位置等只报告
   （`not auto-fixable`）。模式 / 类型位置不受这条限制。
+
+### `dollar-application`
+
+- **触发**：表达式的**右尾应用脊柱**：`f a (g b (h c))`，每层嵌套应用都是该层最后一个实参；
+  至少折出 2 个 `$`（`f (g x)` 只有 1 个，不改），改写为 `f a $ g b $ h c`。
+- **不触发**：应用是别的中缀链的操作数（`f (g (h x)) + 1`、`1 + f (g (h x))`、`|>` 等），
+  因为 `$` 的 0 优先级会把链余项吞进来；被括号包住的中缀操作数仍可改；应用后面还有实参
+  （`f (g (h x)) y`）；跨行、含注释 / tab / CR。
+- **为什么等价**：Loader 在名字解析前把完全应用的 `$` / `|>` 还原成普通应用
+  （`Loader.Load.desugarApplyOps`），因此按元数消歧、Nat→Int 隐式提升与终止性分析都与
+  括号写法一致。
+- **可修复判据**：整段应用单行；被替换行无 `--` / `{-` / tab / CR；嵌套实参前的括号按边界
+  剥掉（`f ((g x))` → `f $ g x`）。
 
 ## 语料与测试
 

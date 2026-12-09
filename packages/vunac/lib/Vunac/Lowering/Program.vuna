@@ -215,11 +215,11 @@ lowerGlobalRef env name =
   else if name == finSuccCtor then
     OkC (IrRt irRtNatSucc)
   else if name == finToNatName then
-    OkC (IrRt (RtC RtNatToInt))
+    OkC $ IrRt $ RtC RtNatToInt
   else if name == finOfNatSuccName then
     OkC finOfNatSuccIr
   else if name == vecGetName && env.lwShared.irSharedVecFlat then
-    OkC (IrRt (RtC RtPrimVecGet))
+    OkC $ IrRt $ RtC RtPrimVecGet
   else
     case HashMap.lookup name env.lwCtors of
       -- 平坦表示下 `Vec` 就是元素数组，`Vec.get` 的语义与 `arrayGet` 完全一致；
@@ -480,7 +480,7 @@ foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p) spanEmp
 
 isEffBuilder : Term -> Bool
 isEffBuilder field =
-  case conHeadOf (peelLams (stripEraseHead field)) of
+  case conHeadOf $ peelLams $ stripEraseHead field of
     Just c => c == irEffMkCtor
     Nothing => False
 
@@ -500,7 +500,7 @@ dictFieldOf env defName ctor k =
         _ => Nothing
 
 runtimeArg : (Term, Rig) -> Bool
-runtimeArg p = not (rigIsErased (secondOf p))
+runtimeArg p = not $ rigIsErased $ secondOf p
 
 -- | `@vuna@discardLinFun k`：编译器内建 helper，直接降成 `MkUnit`，不求值 `k`
 -- （`k` 是纯闭包值，丢弃后由 GC 回收）。类型实参是擦除量，按运行时实参过滤。
@@ -723,7 +723,7 @@ flattenConcatChainIn (TApp (TApp head l rl _sp) r rr _sp2) =
     Nothing
   else
     case head of
-      TGlobal g => if g == "++" then Just (append (concatLeavesIn l) (concatLeavesIn r)) else Nothing
+      TGlobal g => if g == "++" then Just $ append (concatLeavesIn l) $ concatLeavesIn r else Nothing
       _ => Nothing
 flattenConcatChainIn _ = Nothing
 
@@ -1121,7 +1121,7 @@ lowerUnboxedCaseFuel fuel env st outer scrut alt =
                             Vunac.Base.Check.bind (ctorKeptFieldTys env name) (
                                 \fieldTys =>
                                   let
-                                    argTys = map (irTySubstVars (irTyDataArgsOf (annotRunTyOf env outer scrut))) fieldTys
+                                    argTys = map (irTySubstVars $ irTyDataArgsOf $ annotRunTyOf env outer scrut) fieldTys
                                     typed = typedPats argTys (aePatsOf bound)
                                     bound2 = retagAltEnv bound typed
                                   in Vunac.Base.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (
@@ -1154,7 +1154,7 @@ lowerArmFuel fuel env scrutTy st outer alt =
     icFuel "ir-lower"
   else if caseAltName alt == "" then
     let
-      bound = altEnvIn st outer (binderPairs (caseAltBinders alt))
+      bound = altEnvIn st outer $ binderPairs $ caseAltBinders alt
       typed = typedPatsAll scrutTy (aePatsOf bound)
       bound2 = retagAltEnv bound typed
     in Vunac.Base.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (
@@ -1252,7 +1252,7 @@ lowerNatAltFuel fuel env st outer (Just alt) =
     icFuel "ir-lower"
   else
     let
-      bound = altEnvIn st outer (binderPairs (caseAltBinders alt))
+      bound = altEnvIn st outer $ binderPairs $ caseAltBinders alt
       typed = typedPatsAll (Just IrTyInt) (aePatsOf bound)
       bound2 = retagAltEnv bound typed
     in Vunac.Base.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (
@@ -1361,7 +1361,7 @@ lowerFlatVecCase scrut arms _resultTy =
         Just alt =>
           case irAltBindersOf alt of
             [] => OkC (irAltBodyOf alt)
-            bs => OkC (IrLet bs scrut (irAltBodyOf alt))
+            bs => OkC $ IrLet bs scrut $ irAltBodyOf alt
         Nothing => OkC (IrInt 0)
     needBranch =
       (hasAlt nilAlt && (hasAlt consAlt || hasAlt catchAlt)) || (hasAlt consAlt && hasAlt catchAlt)
@@ -1377,7 +1377,7 @@ lowerFlatVecCase scrut arms _resultTy =
             case irAltBindersOf alt of
               [hb, tb] =>
                 let
-                  consB = IrLet [hb] (vecOp2 (RtC RtArrayGet) scrut (IrInt 0)) (IrLet [tb] (vecOp2 (RtC RtArrayRemoveAt) scrut (IrInt 0)) (irAltBodyOf alt))
+                  consB = IrLet [hb] (vecOp2 (RtC RtArrayGet) scrut (IrInt 0)) $ IrLet [tb] (vecOp2 (RtC RtArrayRemoveAt) scrut (IrInt 0)) $ irAltBodyOf alt
                 in OkC (if needBranch then IrIf (vecOp2 (RtC RtEqInt) (vecOp1 (RtC RtArrayLength) scrut) (IrInt 0)) nilB consB else consB)
               _ => icInternal "Vec cons arm must bind head and tail"
           Nothing => OkC nilB
@@ -1572,7 +1572,7 @@ lowerDef env st d =
   case dtDefBody d of
     Just body =>
       let
-        defTy = Just (renderPiTy [] env.lwTyParams env.lwDataTbl 0 (eval [] (dtDefType d)))
+        defTy = Just $ renderPiTy [] env.lwTyParams env.lwDataTbl 0 $ eval [] $ dtDefType d
       in case lowerDefBodyTerm env st body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
         OkC (bodyIr, st2) =>
@@ -1887,7 +1887,7 @@ lowerUnitPrepared env unitDatas defs =
               let
                 groups2 = map groupOfPair groups
                 hasList = hasDataNamed listFamilyName unitDatas
-              in OkC (dispatchIdsUnit (IrUnit decls groups2 hasList (tyDeclRefs decls) Nothing))
+              in OkC $ dispatchIdsUnit $ IrUnit decls groups2 hasList (tyDeclRefs decls) Nothing
           )
     )
 

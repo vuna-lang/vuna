@@ -46,7 +46,7 @@ toArray m = pure (@vuna@prim_marrToArray (raw m))
 
 -- | 引入一个长度为 `cap`、元素全为 `init` 的作用域：结束时标记关闭、内容丢弃。
 export withMutArray : {a : Type} -> {b : Type} -> {r : Row} -> Nat -> a -> (MutArray a -> Eff (MutOp :: r) b) -> Eff r b
-withMutArray cap init body = dropEffHead (body (MutArray (@vuna@prim_marrNew (natToInt cap) init)))
+withMutArray cap init body = dropEffHead $ body $ MutArray (@vuna@prim_marrNew (natToInt cap) init)
 
 -- | 纯端点：body 只剩标记行，执行完丢弃数组。
 export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a -> Eff (MutOp :: Nil) b) -> b

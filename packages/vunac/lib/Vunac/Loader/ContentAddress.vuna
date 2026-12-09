@@ -60,4 +60,4 @@ dedupNames (x :: rest) = if memName x rest then dedupNames rest else (::) x (ded
 -- | 模块头的依赖边：显式 import（含 `export module` 合成的 import）+ 去重。
 export importNamesOfHeader : List Import -> List ExportItem -> List String
 importNamesOfHeader imports reexports =
-  dedupNames (append (map importNameOf imports) (concatMap exportItemDep reexports))
+  dedupNames $ append (map importNameOf imports) $ concatMap exportItemDep reexports

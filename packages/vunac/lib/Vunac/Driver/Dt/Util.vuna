@@ -40,7 +40,7 @@ export cachedNamesOne : CachedProgram -> List String
 cachedNamesOne cp =
   append
     (map dtDataName (cachedDatas cp))
-    (append (concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)) (append (map dtDefName (cachedDefs cp)) (append (map firstOf (cachedGlobals cp)) (append (map dtInstSym (cachedInsts cp)) (map dtClassName (cachedClasses cp))))))
+    (append (concatMap (\d => map dtCtorName (dtDataCtors d)) (cachedDatas cp)) $ append (map dtDefName (cachedDefs cp)) $ append (map firstOf (cachedGlobals cp)) $ append (map dtInstSym (cachedInsts cp)) $ map dtClassName $ cachedClasses cp)
 
 -- | 解析结果里的声明与模块表（`Loader.ResolvedProject` 的 parts 视图）。
 export resolvedParts : ResolvedProject -> (List Decl, List Module)

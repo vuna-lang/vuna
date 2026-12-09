@@ -58,7 +58,7 @@ parseFileWithPath = parseFileWithPathMode PmStrict
 export parseFileWithPathMode : Member nFs FsOp r => ParseMode -> String -> String -> Eff r (Check (SourceFile, FixityFacts))
 parseFileWithPathMode mode path src =
   case obsPure "vuna.parse.lex" (\_ => lexSource src) of
-    ErrC e => pure (ErrC (withSpanFileIfEmpty path e))
+    ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
     OkC toks => pure (parseWith mode path src toks)
 
 -- | 由 token 流得到 parse 结果。Lexer/Parser 都已在产生点给出 span；这里只给词法诊断
@@ -82,7 +82,7 @@ parseWith mode path src toks =
 export parseHeaderWithPath : Member nFs FsOp r => String -> String -> Eff r (Check SourceHeader)
 parseHeaderWithPath path src =
   case obsPure "vuna.parse.header" (\_ => parseHeaderSource path src) of
-    ErrC e => pure (ErrC (withSpanFileIfEmpty path e))
+    ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
     OkC hdr => pure (OkC hdr)
 
 -- 可见 fixity 只有一条路径：**本处声明 + 这些 import 可达的模块（传递闭包）的声明**。
@@ -353,7 +353,7 @@ refEntryList pub (Just (ExportRef k tgt parent)) =
 ownOrImportedTypeRef : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
 ownOrImportedTypeRef tbl prefix decls imports name =
   case findOwnData name decls of
-    Just (dname, ctorNames) => OkC (Just (ExportRef "type" (mangle prefix dname) ""))
+    Just (dname, ctorNames) => OkC $ Just $ ExportRef "type" (mangle prefix dname) ""
     Nothing =>
       Vunac.Base.Check.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
           \pairs =>
@@ -374,7 +374,7 @@ ownOrImportedValueRef tbl prefix decls imports name =
 ownOrImportedValueRef2 : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
 ownOrImportedValueRef2 tbl prefix decls imports name =
   case ownCtorEntriesNamed prefix name decls of
-    [e] => OkC (Just (ExportRef "ctor" e.target e.parent))
+    [e] => OkC $ Just $ ExportRef "ctor" e.target e.parent
     _ :: _ :: _ => rnNoLoc1 (AmbiguousConstructorExport name) name
     [] =>
       Vunac.Base.Check.bind (modulesExportingValueIn tbl (openModuleNames imports) name) (
@@ -386,7 +386,7 @@ ownOrImportedValueRef2 tbl prefix decls imports name =
                     \p =>
                       let
                         e = secondOf p
-                      in OkC (Just (ExportRef e.kind e.target e.parent))
+                      in OkC $ Just $ ExportRef e.kind e.target e.parent
                   )
         )
 
@@ -397,7 +397,7 @@ ownCtorEntriesNamed prefix name (d :: rest) =
   case d of
     DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _sp =>
       append
-        (ownDataCtorEntries prefix dname (map ctorName (filter (\c => ctorName c == name) ctors)))
+        (ownDataCtorEntries prefix dname $ map ctorName $ filter (\c => ctorName c == name) ctors)
         (ownCtorEntriesNamed prefix name rest)
     DRecord dname _params _fields _derivings _viaField _lin _sp =>
       if dname == name then
@@ -406,7 +406,7 @@ ownCtorEntriesNamed prefix name (d :: rest) =
         ownCtorEntriesNamed prefix name rest
     DClass tname _params _supers methods _sp =>
       append
-        (ownCtorEntries prefix tname (map classMethodName (filter (\m => classMethodName m == name) methods)))
+        (ownCtorEntries prefix tname $ map classMethodName $ filter (\m => classMethodName m == name) methods)
         (ownCtorEntriesNamed prefix name rest)
     DAxiom _ _ _ => ownCtorEntriesNamed prefix name rest
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
@@ -432,8 +432,8 @@ exportBare tbl prefix decls imports name sp =
                       Just _ => OkC (refEntryList name vr)
                   Just _ =>
                     case vr of
-                      Nothing => OkC (bareEntries decls prefix name (refEntryList name tr))
-                      Just _ => if typeRefDominates tbl decls prefix tr vr then OkC (bareEntries decls prefix name (refEntryList name tr)) else OkC (bareEntries decls prefix name (append (refEntryList name tr) (refEntryList name vr)))
+                      Nothing => OkC $ bareEntries decls prefix name $ refEntryList name tr
+                      Just _ => if typeRefDominates tbl decls prefix tr vr then OkC $ bareEntries decls prefix name $ refEntryList name tr else OkC $ bareEntries decls prefix name $ append (refEntryList name tr) $ refEntryList name vr
             )
       )
   else
@@ -502,7 +502,7 @@ exportTypeAll tbl prefix decls imports name sp =
 -- 工具侧（LSP 的名字解析）用它取「一处源码实际参与名字解析的 import」；显式 import 的
 -- 顺序不变，合成的 import 追加在末尾。
 export namespaceImportsOf : List Import -> List ExportItem -> List Import
-namespaceImportsOf imports items = append imports (reverse (namespaceImportsGo imports items []))
+namespaceImportsOf imports items = append imports $ reverse $ namespaceImportsGo imports items []
 
 namespaceImportsGo : List Import -> List ExportItem -> List Import -> List Import
 namespaceImportsGo imports [] acc = acc
@@ -818,16 +818,16 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
   in if fuel <= 0 then
     pure (icFuel "loader")
   else if rset.rsEntryModule /= "" && name == rset.rsEntryModule && (not allowApp || entryImportsItself rset stack) then
-    pure (onErrDiag (withImportSpan imp) (ldErr1 (ReservedEntryModule name) name))
+    pure $ onErrDiag (withImportSpan imp) $ ldErr1 (ReservedEntryModule name) name
   else if memName name stack then
-    pure (onErrDiag (withImportSpan imp) (ldErr1 (ImportCycle (showCycle name stack)) (showCycle name stack)))
+    pure $ onErrDiag (withImportSpan imp) $ ldErr1 (ImportCycle (showCycle name stack)) $ showCycle name stack
   else
     case findModule modules name of
       Just m =>
         do
           -- 已加载的 app 模块对库模块同样不可见（方向是 app → lib）。
           blockedByApp <- if allowApp then pure False else appModuleExists rset name
-          if blockedByApp then pure (onErrDiag (withImportSpan imp) (ldErr2 (ModuleNotFound name (joinRootDirs roots)) name (joinRootDirs roots))) else if moduleVisibleTo roots importerPkg m then pure (OkC modules) else pure (onErrDiag (withImportSpan imp) (ldErr2 (ModuleNotExported name (modulePackageOf m)) name (modulePackageOf m)))
+          if blockedByApp then pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots else if moduleVisibleTo roots importerPkg m then pure (OkC modules) else pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotExported name (modulePackageOf m)) name $ modulePackageOf m
       Nothing =>
         if validModuleName name then
           do
@@ -844,7 +844,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                         Nothing => pure (ErrC e)
                         Just (prefix, n) =>
                           do
-                            modsR <- loadModule (fuel - 1) rset importerPkg allowApp modules stack (Import prefix False Nothing (detachedNodeRef (importSpan imp)))
+                            modsR <- loadModule (fuel - 1) rset importerPkg allowApp modules stack $ Import prefix False Nothing $ detachedNodeRef $ importSpan imp
                             case modsR of
                               ErrC e2 => pure (ErrC e2)
                               OkC modules1 =>
@@ -853,7 +853,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                                   Just _provider =>
                                     case walkNamespaceIndex modules1 prefix (nsDropLocal n segs) of
                                       Nothing => pure (ErrC e)
-                                      Just target => loadModule (fuel - 1) rset importerPkg allowApp modules1 stack (Import target True Nothing (detachedNodeRef (importSpan imp)))
+                                      Just target => loadModule (fuel - 1) rset importerPkg allowApp modules1 stack $ Import target True Nothing $ detachedNodeRef $ importSpan imp
               OkC found =>
                 let
                   path = firstOf found
@@ -913,7 +913,7 @@ loadModule fuel rset importerPkg allowApp modules stack imp =
                                                     moduleExports = if isEntry then filter isEntryMainExport exports0 else exports0
                                                   in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel moduleExports visible macros (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf moduleExports) surface (anyInstanceDecl declsSel)) modules2))
         else
-          pure (onErrDiag (withImportSpan imp) (ldErr1 (InvalidModuleName name) name))
+          pure $ onErrDiag (withImportSpan imp) $ ldErr1 (InvalidModuleName name) name
 
 -- 包上下文入口：ctx 给出模块根（自己 lib 在最前 + 依赖闭包）与导入方包名
 -- （决定同包/跨包导出可见性与 manifest 能力声明）。
@@ -1024,7 +1024,7 @@ loadEntryClosure ctx rset entry allowApp preloaded imports implicit includeExpor
         allowApp
         preloaded
         []
-        (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+        (append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)
     case modulesR of
       ErrC e => pure (ErrC e)
       OkC modules => if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx entry) else pure (OkC modules)
@@ -1129,7 +1129,7 @@ loadProjectFromEntrySource includeExports ctx entry preloaded =
                               ErrC e => pure (ErrC e)
                               OkC prelim =>
                                 do
-                                  modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx entry) (prelim :: preloaded) [entryModule] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                                  modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx entry) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded
                                   case modulesR of
                                     ErrC e => pure (ErrC e)
                                     OkC modules1 =>
@@ -1142,7 +1142,7 @@ loadProjectFromEntrySource includeExports ctx entry preloaded =
                                               imports2 = normalizeImports modules imports
                                             in case entryModuleOfSource (contextPackageName ctx) entryModule modules imports2 implicit sf surface of
                                               ErrC e => pure (ErrC e)
-                                              OkC entryM => pure (withLayerCheck (contextAllRoots ctx) (Project [] [] [] (replaceModule entryM modules) (contextPackageName ctx) [] [] (entryScopeOf (contextPackageName ctx) entry) entryModule surface))
+                                              OkC entryM => pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] [] (replaceModule entryM modules) (contextPackageName ctx) [] [] (entryScopeOf (contextPackageName ctx) entry) entryModule surface
     else
       pure (ldErr1 (EntryFileNotFound entry) entry)
 
@@ -1215,7 +1215,7 @@ loadProjectSourceWithPreloadedGo ctx label source preloaded =
                     OkC implicit =>
                       if entryModule == "" then
                         do
-                          modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                          modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded
                           pure (
                               case modulesR of
                                 ErrC e => ErrC e
@@ -1231,7 +1231,7 @@ loadProjectSourceWithPreloadedGo ctx label source preloaded =
                           ErrC e => pure (ErrC e)
                           OkC prelim =>
                             do
-                              modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) (prelim :: preloaded) [entryModule] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                              modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded
                               pure (
                                   case modulesR of
                                     ErrC e => ErrC e
@@ -1296,7 +1296,7 @@ loadModuleSourceWithPreloadedRaw ctx label source preloaded =
                       ErrC e => pure (ErrC e)
                       OkC implicit =>
                         do
-                          modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] (append imports (append implicit (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded)))
+                          modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) preloaded
                           case modulesR of
                             ErrC e => pure (ErrC e)
                             OkC modules =>
@@ -1310,7 +1310,7 @@ loadModuleSourceWithPreloadedRaw ctx label source preloaded =
                                     OkC exports =>
                                       let
                                         visible = fixities
-                                      in pure (withLayerCheck (contextAllRoots ctx) (Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible macros (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] [] (contextPackageName ctx) "" emptyFixityFacts))
+                                      in pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports visible macros (reexportedImportNames imports2 (append items reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] [] (contextPackageName ctx) "" emptyFixityFacts
 
 -- fmt 用的「本文件可见 fixity」——本文件的 `infix*` 声明 ++ 它自己的 import 闭包可见的
 -- 声明（`fixitiesVisibleFrom`；`Module` 只存各模块自己的声明）。只 parse + 加载模块图，
@@ -1409,7 +1409,7 @@ resolveProjectKeeping release keep0 (Project decls imports implicit modules entr
     tbl = moduleTblOf modules
   in Vunac.Base.Check.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Vunac.Base.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Vunac.Base.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vunac.Base.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Vunac.Base.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3)) (\entryDecls => Vunac.Base.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Vunac.Base.Check.bind (resolveModulesKeep release keep tbl prep entryModule modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2)))))))))
+    (\_ => Vunac.Base.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Vunac.Base.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vunac.Base.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Vunac.Base.Check.bind (desugarApplyOps decls3) (\decls3d => Vunac.Base.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3d)) (\entryDecls => Vunac.Base.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Vunac.Base.Check.bind (resolveModulesKeep release keep tbl prep entryModule modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2))))))))))
 
 -- 宏定义期处理的结果：展开环境 + 每个模块自己的（已处理）宏声明。
 record MacroPrep where
@@ -1489,6 +1489,53 @@ dedupeNameList [] = []
 dedupeNameList (n :: rest) =
   if memName n rest then dedupeNameList rest else n :: dedupeNameList rest
 
+-- | 把完全应用的 `$` / `|>` 还原成普通应用：`f $ x` ≡ `f x`、`x |> f` ≡ `f x`。
+-- 必须在宏展开之后、名字解析之前执行，让精化 / 终止性分析看到与括号写法相同的树。
+desugarApplyOps : List Decl -> Check (List Decl)
+desugarApplyOps ds = desugarDecls desugarFuel ds
+
+-- | 去糖遍历的 fuel 上界。
+desugarFuel : Int
+desugarFuel = 1073741824
+
+-- | 逐条声明去糖（含 instance 方法）。
+desugarDecls : Int -> List Decl -> Check (List Decl)
+desugarDecls fuel ds =
+  if fuel <= 0 then OkC ds else mapDeclsWith (\d => desugarDecl (fuel - 1) d) ds
+
+-- | 单条声明去糖：instance 方法单独下沉，其余交给 `mapDeclWith`。
+desugarDecl : Int -> Decl -> Check Decl
+desugarDecl fuel d =
+  if fuel <= 0 then
+    OkC d
+  else
+    case d of
+      DInstance ctx head methods sp => Vunac.Base.Check.bind (mapExprList (\e => desugarExprOk (fuel - 1) e) ctx) (\ctx2 => Vunac.Base.Check.bind (desugarExprOk (fuel - 1) head) (\head2 => Vunac.Base.Check.bind (desugarDecls (fuel - 1) methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
+      _ => mapDeclWith (\e => desugarExprOk (fuel - 1) e) (\p => OkC p) (\d2 => OkC d2) (\cp => OkC cp) d
+
+-- | 表达式去糖：先递归子表达式，再还原本层的 `$` / `|>`。
+desugarExprOk : Int -> Expr -> Check Expr
+desugarExprOk fuel e =
+  if fuel <= 0 then
+    OkC e
+  else
+    Vunac.Base.Check.bind
+      (mapExpr (\c => desugarExprOk (fuel - 1) c) e)
+      (\e2 => OkC (desugarApplyNode e2))
+
+-- | 本层节点：完全应用的 `$` / `|>` 还原成普通应用。
+desugarApplyNode : Expr -> Expr
+desugarApplyNode (EApp (EVar "$" _) [f, x] sp) = applyOne f x sp
+desugarApplyNode (EApp (EVar "|>" _) [x, f] sp) = applyOne f x sp
+desugarApplyNode e = e
+
+-- | `f $ x` / `x |> f` 还原成一次普通应用；`f` 已是应用脊时并入实参表，避免
+-- 变成 `(f a) x` 这种嵌套应用（会绕过按元数消歧）。
+-- | `f $ x` / `x |> f` 还原成一次普通应用；`f` 已是应用脊时并入实参表。
+applyOne : Expr -> Expr -> NodeRef -> Expr
+applyOne (EApp fn args _) x sp = EApp fn (append args [x]) sp
+applyOne f x sp = EApp f [x] sp
+
 resolveModulesKeep : Bool -> List String -> HashMap String Module -> MacroPrep -> String -> List Module -> Check (List Module, List Diagnostic)
 resolveModulesKeep release keep tbl prep entryModule [] = OkC ([], [])
 resolveModulesKeep release keep tbl prep entryModule (m :: rest) =
@@ -1503,7 +1550,7 @@ resolveModulesKeep release keep tbl prep entryModule (m :: rest) =
               case tableForSite prep.mpEnv name of
                 Just t => t
                 Nothing => emptyMacroTable
-          in Vunac.Base.Check.bind (resolveModuleGo release tbl prep entryModule m rest (macroCallNamesOfDecls decls2) (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2))) (\p => Vunac.Base.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
+          in Vunac.Base.Check.bind (resolveModuleGo release tbl prep entryModule m rest (macroCallNamesOfDecls decls2) (Vunac.Base.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2)) desugarApplyOps)) (\p => Vunac.Base.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
       )
 
 -- | 单个模块 expand 之后的三段：命名空间建表 → 名字解析 → 未用 import 判定。

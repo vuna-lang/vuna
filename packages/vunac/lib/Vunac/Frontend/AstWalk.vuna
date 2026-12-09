@@ -50,7 +50,7 @@ exprChildrenOnto (EInterp parts _) tail = interpExprsOnto parts tail
 bindingExprsOnto : List Binding -> List Expr -> List Expr
 bindingExprsOnto [] tail = tail
 bindingExprsOnto (b :: rest) tail =
-  bindingValueExprsOnto b.bindValue (bindingSigExprsOnto b.bindSig (bindingExprsOnto rest tail))
+  bindingValueExprsOnto b.bindValue $ bindingSigExprsOnto b.bindSig $ bindingExprsOnto rest tail
 
 -- | 绑定值的表达式按源码序接到 `tail`。
 bindingValueExprsOnto : BindingValue -> List Expr -> List Expr
@@ -644,11 +644,11 @@ scopedExprChildren scope (ELet _ _ _ _) = Nothing
 scopedExprChildren scope (ECase scrut alts _) = Just ((scope, scrut) :: scopedAlts scope alts)
 scopedExprChildren scope (EIf c t el _) = Just (sameScope scope [c, t, el])
 scopedExprChildren scope (EField base _ _) = Just (sameScope scope [base])
-scopedExprChildren scope (ERecord _ fields _) = Just (sameScope scope (map secondOf fields))
+scopedExprChildren scope (ERecord _ fields _) = Just $ sameScope scope $ map secondOf fields
 scopedExprChildren scope (ERecUpdate base fields _) =
   Just (sameScope scope (base :: map secondOf fields))
 scopedExprChildren scope (EDo _ _) = Nothing
-scopedExprChildren scope (EInterp parts _) = Just (sameScope scope (interpExprsOnto parts []))
+scopedExprChildren scope (EInterp parts _) = Just $ sameScope scope $ interpExprsOnto parts []
 
 scopedAlts : List String -> List Alt -> List (List String, Expr)
 scopedAlts _ [] = []

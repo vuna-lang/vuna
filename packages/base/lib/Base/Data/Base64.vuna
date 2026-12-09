@@ -10,14 +10,13 @@ import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
-import Base.Internal.Operator
 import Base.Class.Eq
 import Base.Class.Num
 import Base.Class.Ord
 
 -- | 编码字节序列（每项 0..255）。
 export base64Encode : List Int -> String
-base64Encode bs = strPack (reverse (encodeGroups bs []))
+base64Encode bs = strPack $ reverse $ encodeGroups bs []
 
 -- | 编码字节串。
 export base64EncodeString : String -> String
@@ -66,14 +65,14 @@ encodeGroups (x :: rest) acc =
         [] =>
           let
             o0 = b64Byte (shr32 x 2)
-            o1 = b64Byte (bor (shl32 (band x 3) 4) (shr32 y 4))
+            o1 = b64Byte $ bor (shl32 (band x 3) 4) $ shr32 y 4
             o2 = b64Byte (shl32 (band y 15) 2)
           in 61 :: o2 :: o1 :: o0 :: acc
         z :: rest3 =>
           let
             o0 = b64Byte (shr32 x 2)
-            o1 = b64Byte (bor (shl32 (band x 3) 4) (shr32 y 4))
-            o2 = b64Byte (bor (shl32 (band y 15) 2) (shr32 z 6))
+            o1 = b64Byte $ bor (shl32 (band x 3) 4) $ shr32 y 4
+            o2 = b64Byte $ bor (shl32 (band y 15) 2) $ shr32 z 6
             o3 = b64Byte (band z 63)
           in encodeGroups rest3 (o3 :: o2 :: o1 :: o0 :: acc)
 

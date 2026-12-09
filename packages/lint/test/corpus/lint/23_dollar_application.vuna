@@ -1,0 +1,28 @@
+-- dollar-application：右尾嵌套应用应写成 `$` 链。
+import Base
+
+one = f (g x)
+
+two = f (g (h x))
+
+withArgs = f a (g b (h c))
+
+wrapped = (f (g (h x))) + 1
+
+-- 中缀操作数 / 继续应用 / 跨行 / 注释行不改。
+leftInfix = f (g (h x)) + 1
+
+rightInfix = 1 + f (g (h x))
+
+applied = f (g (h x)) y
+
+piped = f (g (h x)) |> h
+
+multi = f
+  (g
+    (h x))
+
+commented = f (g (h x)) -- keep
+
+typePos : F (G (H X))
+typePos = x

@@ -136,7 +136,7 @@ strOfInt n = strFromInt n
 
 -- | 文件名安全化：把 case id 里的 `/` 等字符替换成 `_`，避免临时产物写进子目录。
 safeName : String -> String
-safeName s = strPack (map safeChar (strUnpack s))
+safeName s = strPack $ map safeChar $ strUnpack s
 
 -- | 内部：单个字节的安全化判定：字母、数字与 `-` `.` `_` 保留，其余变 `_`。
 safeChar : Int -> Int
@@ -633,7 +633,7 @@ lastFailedIds env =
     else
       do
         text <- fsReadFile path
-        pure (filter (\line => line /= "") (lines text))
+        pure $ filter (\line => line /= "") $ lines text
 
 -- | 内部：只留下 id 在上次失败列表里的 case。
 filterLastFailed : Member nFs FsOp r => Env -> List Case -> Eff r (List Case)
@@ -727,7 +727,7 @@ readCostFile path =
     else
       do
         text <- fsReadFile path
-        pure (mapMaybe parseCostLine (lines text))
+        pure $ mapMaybe parseCostLine $ lines text
 
 -- | 内部：只保留本次 discovery 仍存在的 case（删掉的 case 不再留在耗时表里）。
 pruneCosts : List String -> List (String, Int) -> List (String, Int)
@@ -792,11 +792,11 @@ detectJobs env =
   do
     override <- envVar "VUNA_TEST_JOBS"
     if override /= "" then
-      pure (positiveOrOne (parseLeadingInt override))
+      pure $ positiveOrOne $ parseLeadingInt override
     else
       do
         r <- runCmd env "jobs-probe" "." 10 ["nproc"]
-        pure (positiveOrOne (parseLeadingInt (trim r.cmdOut)))
+        pure (positiveOrOne $ parseLeadingInt $ trim r.cmdOut)
 
 -- | 内部：探测结果 → 并发数：缺失或非正数一律回落 1。
 positiveOrOne : Maybe Int -> Int
@@ -848,7 +848,7 @@ allowFailIds _env =
         if exists then
           do
             text <- fsReadFile path
-            pure (filter isAllowLine (linesOf text))
+            pure $ filter isAllowLine $ linesOf text
         else
           pure []
 
@@ -967,7 +967,7 @@ changedPaths : Member nFs FsOp r, Member nProcess ProcessOp r => Env -> String -
 changedPaths env rev =
   do
     r <- runCmd env "git-diff" env.envRoot 60 ["git", "diff", "--name-only", rev]
-    pure (if r.cmdCode == 0 then Just (filter (\line => line /= "") (lines r.cmdOut)) else Nothing)
+    pure (if r.cmdCode == 0 then Just $ filter (\line => line /= "") $ lines r.cmdOut else Nothing)
 
 -- | 内部：该改动是否影响所有 case（包源码 / 执行器配置 / 示例）；测试夹具按 case 精确匹配。
 isGlobalChange : String -> Bool
@@ -1050,7 +1050,7 @@ driverOf env0 opts suite jobs allowIds costs buckets cases =
         "${suite.suiteRoot}/vuna.toml"
         (map (bindCase env0 buckets) cases)
     base = TDriver.emptyDriver
-  in TDriver.withCost (costOfCase costs) (TDriver.withOpts dopts (TDriver.addSource src base))
+  in TDriver.withCost (costOfCase costs) $ TDriver.withOpts dopts $ TDriver.addSource src base
 
 -- | 内部：discovery 的 `Case` → 绑定桶环境的 `Test.Case`；选择和执行用同一个对象。
 --
@@ -1435,7 +1435,7 @@ familyFixtures root family =
         names <- fsReadDir dir
         case family.familyEntry of
           Just entry => concatMapEff (fixtureEntryOf dir family.familyDir entry) names
-          Nothing => pure (concatMap (fixtureTopOf family.familyDir) (filter isFixtureFile names))
+          Nothing => pure $ concatMap (fixtureTopOf family.familyDir) $ filter isFixtureFile names
 
 -- | 内部：该夹具在精确审计下是孤儿（只有目录认领算数）。
 familyOrphan : List Case -> String -> Bool
@@ -1447,7 +1447,7 @@ familyOrphans suite =
   do
     cases <- discoverCases suite
     fixtures <- concatMapEff (familyFixtures suite.suiteTestRoot) suite.suiteFamilies
-    pure (filter (familyOrphan cases) (map (\rel => "${suite.suiteTestRoot}/${rel}") fixtures))
+    pure $ filter (familyOrphan cases) $ map (\rel => "${suite.suiteTestRoot}/${rel}") fixtures
 
 -- | 内部：逗号拼接。
 commaJoin : List String -> String
@@ -1562,7 +1562,7 @@ readInterpCompile root =
     else
       do
         text <- fsReadFile path
-        pure (filter (\line => line /= "" && not (startsWith "#" line)) (map trim (split "\n" text)))
+        pure $ filter (\line => line /= "" && not (startsWith "#" line)) $ map trim $ split "\n" text
 
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
@@ -1616,7 +1616,7 @@ runSuiteOnce sess opts suite =
       -- 两层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
       --   ② area 覆盖——每个 case 至少一个 `area:` tag（词表由 VUNA_SUITE_AREAS 注入）。
-      cases0 = filterCases opts (append (append discovered (areaAuditCase knownAreas discovered)) (auditCases orphans))
+      cases0 = filterCases opts $ append (append discovered (areaAuditCase knownAreas discovered)) $ auditCases orphans
     in do
       -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。
       _ <- if opts.suiteListOnly || opts.suiteExplain then pure 0 else if opts.suiteInventory then pure 0 else warmIfaces env

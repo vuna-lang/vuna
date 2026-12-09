@@ -104,7 +104,7 @@ ensureSession sess baseDir =
   do
     s <- MutRef.read sess
     if sesDirOf s == baseDir && listLength (sesIfacesOf s) > 0 then
-      pure (Just (sesIfacesOf s))
+      pure $ Just $ sesIfacesOf s
     else
       do
         ifacesR <- readBaseIfaces baseDir
@@ -115,7 +115,7 @@ ensureSession sess baseDir =
               pure Nothing
             else
               do
-                MutRef.write sess (Session (sesRootOf s) baseDir ifaces (sesAuxOf s) (sesEvalAuxOf s))
+                MutRef.write sess $ Session (sesRootOf s) baseDir ifaces (sesAuxOf s) $ sesEvalAuxOf s
                 pure (Just ifaces)
 
 -- | check 样本：会话不可用返回 `Nothing`（调用方改走全量 `checkFile`）。
@@ -129,7 +129,7 @@ sessionCheckSample sess baseDir source =
         do
           ctxR <- contextForFile source
           case ctxR of
-            ErrC e => pure (Just (CheckSample (Just e) []))
+            ErrC e => pure $ Just $ CheckSample (Just e) []
             OkC ctx =>
               do
                 text <- fsReadFile source
@@ -146,14 +146,14 @@ sessionCheckSample sess baseDir source =
 applyCheckResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ModuleState -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) -> Eff r (Maybe CheckSample)
 applyCheckResult sess s baseDir ifaces result =
   case result of
-    ErrC e => pure (Just (CheckSample (Just e) []))
+    ErrC e => pure $ Just $ CheckSample (Just e) []
     OkC (applied, diags, _checked, aux) =>
       if not applied then
         pure Nothing
       else
         do
-          MutRef.write sess (Session (sesRootOf s) baseDir ifaces aux (sesEvalAuxOf s))
-          pure (Just (CheckSample Nothing diags))
+          MutRef.write sess $ Session (sesRootOf s) baseDir ifaces aux $ sesEvalAuxOf s
+          pure $ Just $ CheckSample Nothing diags
 
 -- | interp 样本：会话不可用返回 `Nothing`（调用方改走全量 `dtEvalFile`）。
 export sessionEvalSample : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member MutOp r => MutRef Session -> String -> String -> Eff r (Maybe EvalSample)
@@ -166,7 +166,7 @@ sessionEvalSample sess baseDir source =
         do
           ctxR <- contextForFile source
           case ctxR of
-            ErrC e => pure (Just (EvalSample (Just e) ""))
+            ErrC e => pure $ Just $ EvalSample (Just e) ""
             OkC ctx =>
               do
                 text <- fsReadFile source
@@ -179,7 +179,7 @@ sessionEvalSample sess baseDir source =
 applyEvalResult : {r : Row} -> {w : Member MutOp r} -> MutRef Session -> Session -> String -> List ModuleState -> Check (Bool, String, Maybe AuxCache) -> Eff r (Maybe EvalSample)
 applyEvalResult sess s baseDir ifaces result =
   case result of
-    ErrC e => pure (Just (EvalSample (Just e) ""))
+    ErrC e => pure $ Just $ EvalSample (Just e) ""
     OkC (applied, out, aux) =>
       if not applied then
         pure Nothing

@@ -160,27 +160,27 @@ processOpHIOWith i op k =
       do
         h <- @vuna@prim_eff_spawn args
         ok <- hostSync @vuna@prim_eff_hostStatus
-        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "spawn" ok)) else k h
+        if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "spawn" ok else k h
     ChildWait h =>
       do
         c <- @vuna@prim_eff_wait h
         ok <- hostSync @vuna@prim_eff_hostStatus
-        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "wait" ok)) else k c
+        if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "wait" ok else k c
     ChildSpawnPiped args =>
       do
         h <- @vuna@prim_eff_spawnPiped args
         ok <- hostSync @vuna@prim_eff_hostStatus
-        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "spawnPiped" ok)) else k h
+        if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "spawnPiped" ok else k h
     ChildSpawnPty cols rows args =>
       do
         h <- @vuna@prim_eff_spawnPty cols rows args
         ok <- hostSync @vuna@prim_eff_hostStatus
-        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "spawnPty" ok)) else k h
+        if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "spawnPty" ok else k h
     ChildWrite h s =>
       do
         n <- @vuna@prim_eff_childWrite h s
         ok <- hostSync @vuna@prim_eff_hostStatus
-        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "write" ok)) else k n
+        if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "write" ok else k n
     ChildRead h n t =>
       do
         s <- @vuna@prim_eff_childRead h (natToInt n) t
@@ -190,19 +190,19 @@ processOpHIOWith i op k =
         else if ok == 2 then
           k ChildTimeout
         else if ok /= 0 then
-          prim_fail (processErrorText (processErrorOfCode "read" ok))
+          prim_fail $ processErrorText $ processErrorOfCode "read" ok
         else
           k (ChildData s)
     ChildClose h =>
       do
         n <- @vuna@prim_eff_childClose h
         ok <- hostSync @vuna@prim_eff_hostStatus
-        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "close" ok)) else k n
+        if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "close" ok else k n
     ChildResize h cols rows =>
       do
         n <- @vuna@prim_eff_childResize h cols rows
         ok <- hostSync @vuna@prim_eff_hostStatus
-        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "resize" ok)) else k n
+        if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "resize" ok else k n
 
 -- | 宿主 handler：由调用方传入 `onExit`，结果行删除 `ProcessOp`，answer 是宿主行动作。
 export handleProcessHostWith : {a : Type} -> {r : Row} -> (n : String) -> Eff (Named n ProcessOp :: r) a -> Eff r (Eff [HostOp] a)

@@ -475,13 +475,13 @@ irKindOfValue decls defs env (IrVar b) =
         Just k => Just k
         Nothing => Just KMissing
     k => Just k
-irKindOfValue decls defs env (IrGlobal name) = Just (irKindOfTy decls (irDefTyNamed name defs))
+irKindOfValue decls defs env (IrGlobal name) = Just $ irKindOfTy decls $ irDefTyNamed name defs
 irKindOfValue decls defs env (IrCtor _ _ _ _) = Just KRef
 irKindOfValue decls defs env (IrRecUpd _ _ _ _) = Just KRef
 irKindOfValue decls defs env (IrProj _ _ _ resTy) = Just (irKindOfTy decls resTy)
 -- 运行时符号作为值（`IrRt sym`）是函数值 / 动作值，与它返回什么无关。
 irKindOfValue decls defs env (IrRt _) = Just KRef
-irKindOfValue decls defs env (IrRtApp sym _) = Just (irRtKindToValue (irRtKind (irRtSymText sym)))
+irKindOfValue decls defs env (IrRtApp sym _) = Just $ irRtKindToValue $ irRtKind $ irRtSymText sym
 irKindOfValue decls defs env (IrCast _ to _) = Just (irKindOfTy decls to)
 irKindOfValue decls defs env (IrInt _) = Just KInt
 irKindOfValue decls defs env (IrStr _) = Just KStr
@@ -490,7 +490,7 @@ irKindOfValue decls defs env (IrFloatLit _) = Just KFloat
 irKindOfValue decls defs env (IrLam _ _ _) = Just KRef
 irKindOfValue decls defs env (IrApp appTy _ _) =
   case appTy of
-    Just p => Just (irKindOfTy decls (Just (secondOf p)))
+    Just p => Just $ irKindOfTy decls $ Just $ secondOf p
     Nothing => Just KMissing
 irKindOfValue decls defs env (IrCase _ resTy _ _) = Just (irKindOfTy decls resTy)
 irKindOfValue decls defs env (IrNatCase _ _ _ _ _) = Just KInt
@@ -515,7 +515,7 @@ irAltBinderKindFallback decls caseTy (Just (fam, ctor)) idx =
     Just d =>
       case irTyAt (ctorFieldTysOf d ctor) idx of
         Just fieldTy =>
-          Just (irKindOfTy decls (Just (irTySubstVars (irTyDataArgsOf caseTy) fieldTy)))
+          Just $ irKindOfTy decls $ Just $ irTySubstVars (irTyDataArgsOf caseTy) fieldTy
         Nothing => Just (irKindOfTy decls caseTy)
     Nothing => Just (irKindOfTy decls caseTy)
 irAltBinderKindFallback decls caseTy Nothing idx = Just (irKindOfTy decls caseTy)

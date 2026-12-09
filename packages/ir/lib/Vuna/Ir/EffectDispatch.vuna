@@ -103,7 +103,7 @@ dispatch fuel e =
       IrApp ty f a =>
         let
           p = flattenSpine (IrApp ty f a)
-        in dispatchSpine (dispatch (fuel - 1) (firstOf p)) (dispatchSpineArgs (fuel - 1) (secondOf p))
+        in dispatchSpine (dispatch (fuel - 1) (firstOf p)) $ dispatchSpineArgs (fuel - 1) $ secondOf p
       IrIf c t el => IrIf (dispatch (fuel - 1) c) (dispatch (fuel - 1) t) (dispatch (fuel - 1) el)
       IrCase ty rty scrut alts => IrCase ty rty (dispatch (fuel - 1) scrut) (dispatchAlts (fuel - 1) alts)
       IrNatCase scrut fresh z s c => IrNatCase (dispatch (fuel - 1) scrut) fresh (dispatchAltM (fuel - 1) z) (dispatchAltM (fuel - 1) s) (dispatchAltM (fuel - 1) c)

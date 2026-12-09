@@ -42,7 +42,7 @@ countKept [] = 0
 countKept (k :: rest) = if k then 1 + countKept rest else countKept rest
 
 binderKept : Binder -> Bool
-binderKept b = not (rigIsErased (binderRigOf b))
+binderKept b = not $ rigIsErased $ binderRigOf b
 
 -- ---------------------------------------------------------------
 -- 擦除归一化

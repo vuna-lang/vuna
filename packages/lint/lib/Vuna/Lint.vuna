@@ -218,7 +218,7 @@ defaultLintTargets =
               do
                 targets <- existingDirs (concatMap packageLintTargets pkgs) []
                 files <- expandLintPaths targets
-                pure (OkC (dedupeTargets files))
+                pure $ OkC $ dedupeTargets files
 
 -- | 内部：保留真实存在的目录。
 existingDirs : Member nFs FsOp r => List String -> List String -> Eff r (List String)
@@ -288,13 +288,13 @@ readStdinAll = readStdinGo 1024 []
 readStdinGo : Member nStdin StdinOp r => Int -> List String -> Eff r String
 readStdinGo fuel acc =
   if fuel <= 0 then
-    pure (join "" (reverse acc))
+    pure $ join "" $ reverse acc
   else
     do
       chunk <- stdinReadBytes 65536
       case chunk of
-        Nothing => pure (join "" (reverse acc))
-        Just s => if s == "" then pure (join "" (reverse acc)) else readStdinGo (fuel - 1) (s :: acc)
+        Nothing => pure $ join "" $ reverse acc
+        Just s => if s == "" then pure $ join "" $ reverse acc else readStdinGo (fuel - 1) (s :: acc)
 
 -- ---------------------------------------------------------------
 -- 调度：目标 / 分组 / 装箱

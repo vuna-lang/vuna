@@ -192,7 +192,7 @@ envArgsOf : {r : Row} -> RunOpts -> String -> (Maybe String, String) -> Eff r (L
 envArgsOf opts _cwd target =
   do
     vars <- envVarsOf opts target
-    pure (append ["env"] (map envPairText vars))
+    pure $ append ["env"] $ map envPairText vars
 
 -- | 内部：变量集 = 级别 + 输出目录（`VUNA_OBS_DIR`，每进程一份文件）+ 采样。
 envVarsOf : {r : Row} -> RunOpts -> (Maybe String, String) -> Eff r (List (String, String))
@@ -202,7 +202,7 @@ envVarsOf opts target =
     vars =
       append
         [("VUNA_OBS", levelText)]
-        (append (sinkVars target) (append (sampleVar opts) (intervalVar opts)))
+        (append (sinkVars target) $ append (sampleVar opts) $ intervalVar opts)
   in pure vars
 
 -- | 内部：输出位置对应的 env：子进程只拿 `VUNA_OBS_DIR`（每进程一份文件）。
@@ -306,7 +306,7 @@ printDirTraces dir =
 tracesAfter : Member nConsole ConsoleOp r => String -> List String -> Eff r Int
 tracesAfter dir names =
   do
-    printers <- pure (map (traceLine dir) (filter isTraceName names))
+    printers <- pure $ map (traceLine dir) $ filter isTraceName names
     if length printers == 0 then
       obsLine "no trace file produced in ${dir} (level 0, or the command did not honor VUNA_OBS*)"
     else

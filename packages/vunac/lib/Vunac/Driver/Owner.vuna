@@ -179,7 +179,7 @@ unitOwnersOfCached name cp =
     defNames =
       append
         (map dtDefName (cachedDefs cp))
-        (append (map dtInstSym (cachedInsts cp)) (append (map dtClassName (cachedClasses cp)) (map firstOf (cachedGlobals cp))))
+        (append (map dtInstSym (cachedInsts cp)) $ append (map dtClassName (cachedClasses cp)) $ map firstOf $ cachedGlobals cp)
     dataNames = map dtDataName (cachedDatas cp)
   in UnitOwners name [] (map (\n => (n, name)) defNames) (map (\n => (n, name)) dataNames)
 

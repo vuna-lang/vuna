@@ -97,7 +97,7 @@
 | 元组 | `(a, b, c)` | 扁平 n 元应用 `Base.Data.Tuple.TupleN a b c`（N = 2..8 的闭合集合；超出报 `PS_TupleTooManyElements`）；糖绑定 canonical 族，用户自定义同名 `TupleN` 不捕获 | `Frontend.Parser`、`Loader.Resolve` |
 | unit | `()` | 类型位置是 `Unit`，值 / 模式位置是 `MkUnit`（要求可见） | `Loader.Resolve` |
 | 类型标注 | `(e : T)` | parser 编码成 `@vuna@ascribe`，Elab 在应用处按 `T` 检查 `e` | `Elab.Term.Impl` |
-| 低优先级应用 / 管道 | `f $ x` / `x \|> f` | 普通运算符：定义在 `Base.Data.Function`，fixity 在 `Base.Internal.Operator` | [operators.md](operators.md) |
+| 低优先级应用 / 管道 | `f $ x` / `x \|> f` | 普通运算符：定义与 fixity 都在 `Core` | [operators.md](operators.md) |
 
 不支持：guard、`\case`、range、comprehension（见文末「已决边界」）。
 

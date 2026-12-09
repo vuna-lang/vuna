@@ -459,7 +459,7 @@ quantifiedHead : PState -> Qty -> Maybe (Maybe Qty, List String)
 quantifiedHead st q =
   case peekTokAt st 1 of
     Just (PTok (TIdent _) _) =>
-      case binderNamesFrom (tokTail (tokTail st.toksOf)) of
+      case binderNamesFrom $ tokTail $ tokTail st.toksOf of
         Just names => Just (Just q, names)
         Nothing => Nothing
     _ => Nothing

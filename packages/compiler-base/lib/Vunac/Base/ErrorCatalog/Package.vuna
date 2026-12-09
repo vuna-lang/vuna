@@ -312,7 +312,7 @@ atSpan (Just sp) d = withLabel (Label (Just sp) "" LabelPrimary Nothing) d
 
 -- | 诊断域实现：Vunac.Base.ErrorCatalog.Package.pkgAt（目录/模板见 diagnostics.md）。
 pkgAt : String -> Int -> {n : Nat} -> PkgError n -> Vec n String -> Check a
-pkgAt path line e args = ErrC (atSpan (pkgSpan path line) (pkgMsg e args))
+pkgAt path line e args = ErrC $ atSpan (pkgSpan path line) $ pkgMsg e args
 
 -- | 诊断域实现：Vunac.Base.ErrorCatalog.Package.pkgPath（目录/模板见 diagnostics.md）。
 pkgPath : String -> {n : Nat} -> PkgError n -> Vec n String -> Check a
@@ -320,7 +320,7 @@ pkgPath path e args = pkgAt path 1 e args
 
 -- | 诊断域实现：Vunac.Base.ErrorCatalog.Package.pkgNoLoc（目录/模板见 diagnostics.md）。
 export pkgNoLoc : {n : Nat} -> PkgError n -> Vec n String -> Check a
-pkgNoLoc e args = ErrC (withAbsent NsPackageGraph (pkgMsg e args))
+pkgNoLoc e args = ErrC $ withAbsent NsPackageGraph $ pkgMsg e args
 
 -- | 诊断域实现：Vunac.Base.ErrorCatalog.Package.pkgNoLoc1（目录/模板见 diagnostics.md）。
 export pkgNoLoc1 : PkgError 1 -> String -> Check a

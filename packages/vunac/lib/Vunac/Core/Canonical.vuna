@@ -59,7 +59,7 @@ encBinders bs acc = encList encBinder bs acc
 
 -- | case 分支：构造子名 + binder 表 + 体。
 encAlt : CaseAlt -> List String -> List String
-encAlt (CaseAlt n bs b) acc = encStr n (encBinders (binderPairs bs) (encTerm b acc))
+encAlt (CaseAlt n bs b) acc = encStr n $ encBinders (binderPairs bs) $ encTerm b acc
 
 -- | 分支表（直接递归，理由同 `encArgs`）。
 encAlts : List CaseAlt -> List String -> List String
@@ -76,26 +76,26 @@ encInts xs acc = encList encInt xs acc
 
 -- | Core 项的规范编码（accumulator 风格：不拷贝子分片）。
 export encTerm : Term -> List String -> List String
-encTerm (TVar n i _) acc = encTag 0 (encStr n (encInt i acc))
+encTerm (TVar n i _) acc = encTag 0 $ encStr n $ encInt i acc
 encTerm (TMeta m) acc = encTag 1 (encInt m acc)
 encTerm (TGlobal g) acc = encTag 2 (encStr g acc)
 encTerm (TType l) acc = encTag 3 (encInt (levelToInt l) acc)
-encTerm (TPi n i r d c) acc = encTag 4 (encStr n (encBool i (encRig r (encTerm d (encTerm c acc)))))
-encTerm (TLam n r _ _ b) acc = encTag 5 (encStr n (encRig r (encTerm b acc)))
-encTerm (TApp f a r _sp) acc = encTag 6 (encTerm f (encTerm a (encRig r acc)))
-encTerm (TCon c args) acc = encTag 7 (encStr c (encArgs args acc))
-encTerm (TMk c args) acc = encTag 8 (encStr c (encArgs args acc))
-encTerm (TCase s alts) acc = encTag 9 (encTerm s (encAlts alts acc))
+encTerm (TPi n i r d c) acc = encTag 4 $ encStr n $ encBool i $ encRig r $ encTerm d $ encTerm c acc
+encTerm (TLam n r _ _ b) acc = encTag 5 $ encStr n $ encRig r $ encTerm b acc
+encTerm (TApp f a r _sp) acc = encTag 6 $ encTerm f $ encTerm a $ encRig r acc
+encTerm (TCon c args) acc = encTag 7 $ encStr c $ encArgs args acc
+encTerm (TMk c args) acc = encTag 8 $ encStr c $ encArgs args acc
+encTerm (TCase s alts) acc = encTag 9 $ encTerm s $ encAlts alts acc
 encTerm (TProj b c tele idx n) acc =
-  encTag 10 (encTerm b (encStr c (encBinders tele (encInt idx (encInt n acc)))))
+  encTag 10 $ encTerm b $ encStr c $ encBinders tele $ encInt idx $ encInt n acc
 encTerm (TRecUpd b c tele idxs body) acc =
-  encTag 11 (encTerm b (encStr c (encBinders tele (encInts idxs (encTerm body acc)))))
+  encTag 11 $ encTerm b $ encStr c $ encBinders tele $ encInts idxs $ encTerm body acc
 encTerm (TInt n) acc = encTag 12 (encInt n acc)
 encTerm (TStr s) acc = encTag 13 (encStr s acc)
 encTerm (TBool b) acc = encTag 14 (encBool b acc)
-encTerm (TIf c t e) acc = encTag 15 (encTerm c (encTerm t (encTerm e acc)))
+encTerm (TIf c t e) acc = encTag 15 $ encTerm c $ encTerm t $ encTerm e acc
 encTerm (TFloat f) acc = encTag 16 (encStr f acc)
-encTerm (TRecord c args) acc = encTag 17 (encStr c (encArgs args acc))
+encTerm (TRecord c args) acc = encTag 17 $ encStr c $ encArgs args acc
 encTerm (TNat n) acc = encTag 18 (encInt n acc)
 
 -- | 整项编码成一个字节串（供 SHA-256 直接取摘要）。

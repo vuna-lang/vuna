@@ -168,7 +168,7 @@ isTypeSym s = symKind s == "data" || symKind s == "record" || symKind s == "clas
 
 -- | 内部：条目表里裸名为 `name` 的条数。
 countShort : String -> List (String, String) -> Int
-countShort name entries = toInt (length (filter (\p => firstOf p == name) entries))
+countShort name entries = toInt $ length $ filter (\p => firstOf p == name) entries
 
 -- | 内部：把裸名规范成 `模块.裸名`；表里没有就原样返回。
 canonName : List (String, String) -> String -> String
@@ -305,7 +305,7 @@ lookupInt id ((k, v) :: rest) = if k == id then Just v else lookupInt id rest
 -- | 内部：类型的 alpha 规范文本；变量按首次出现顺序编号（`$0`、`$1`…），
 -- 因此 alpha 等价的两个类型文本相同。
 alphaKey : Ty -> String
-alphaKey ty = firstOf (alphaGo ty (AlphaState [] 0))
+alphaKey ty = firstOf $ alphaGo ty $ AlphaState [] 0
 
 -- | 内部：边渲染边把变量编号换成出现序号，返回（规范文本, 新状态）。
 alphaGo : Ty -> AlphaState -> (String, AlphaState)
@@ -417,7 +417,7 @@ searchType index query =
           let
             syms = filter (\s => symType s /= "" && not (privateSym s)) index.indexSymbols
             hits = map (typeHit names query queryTy) syms
-          in OkC (sortHits (filter (\h => hitScore h > 0) hits))
+          in OkC $ sortHits $ filter (\h => hitScore h > 0) hits
 
 -- | 内部：给单个符号算类型分；签名无法解析时得 0 分，`symType` 文本与查询逐字相同时再加 100。
 typeHit : List (String, String) -> String -> Ty -> Sym -> SearchHit

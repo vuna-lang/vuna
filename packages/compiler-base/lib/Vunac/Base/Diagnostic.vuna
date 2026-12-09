@@ -598,7 +598,7 @@ withLabelFileIfEmpty path (Label Nothing text style prov) = Label Nothing text s
 withLabelFileIfEmpty path (Label (Just sp) text style prov) =
   if spanFile sp == "" then
     Label
-      (Just (Span path (spanStartLine sp) (spanStartCol sp) (spanEndLine sp) (spanEndCol sp) (spanStartOffset sp) (spanEndOffset sp)))
+      (Just $ Span path (spanStartLine sp) (spanStartCol sp) (spanEndLine sp) (spanEndCol sp) (spanStartOffset sp) $ spanEndOffset sp)
       text
       style
       prov

@@ -75,7 +75,7 @@ buildLedger entries =
     OkC features =>
       case getList ["aux"] "cases" entries of
         ErrC e => ErrC e
-        OkC aux => OkC (Ledger features (fromMaybe [] aux))
+        OkC aux => OkC $ Ledger features $ fromMaybe [] aux
 
 -- | 解析 `test/features.toml`。
 export parseLedgerFile : Member nFs FsOp r => String -> Eff r (Check Ledger)
