@@ -124,7 +124,7 @@
 | --- | --- | --- | --- |
 | 宇宙 | `Type` | `Type : Type` 被拒绝；无累积性 | [types.md](types.md) |
 | Pi binder | `(x : T) -> U` / `{x : T} -> U` | 显式 / 隐式；同一组多名字展开成嵌套 Pi（`(x y : T) ->`） | `Frontend.Parser.parsePiBinder` |
-| QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` | 0 = 擦除，1 = 线性，缺省 = ω | [types.md](types.md) |
+| QTT 量词 | `(0 x : T) -> U` / `(1 x : T) -> U` / `(? x : T) -> U` | 0 = 擦除，1 = 线性（恰好一次），`?` = 仿射（至多一次），缺省 = ω | [types.md](types.md) |
 | 自由小写名 | `vhead : Vec n a -> a` | 自动量化为隐式参数（`{a : Type}` 等），不需要显式 `forall` | `Elab.Driver`、[types.md](types.md) |
 | 约束前缀 | `f : Eq a, Show a => a -> String` | 允许顶层签名、`where` / `let` 绑定签名、class 方法与 class 头；`axiom` / 构造子 / 字段 / instance 方法报 `PS_ConstraintUnsupportedHere` | [records.md](records.md) |
 | `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (Named n e) r` + 隐式 `Rig0` 证明 binder | [effects.md](effects.md) |
