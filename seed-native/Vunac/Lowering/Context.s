@@ -31,7 +31,7 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_lwDefBodyOf:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -82,7 +82,7 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_lwGlobalTyOf:
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
 .globl vuna_Vunac_x46_Lowering_x46_Context_x46_lwEnvShared
 vuna_Vunac_x46_Lowering_x46_Context_x46_lwEnvShared:
   push rbp
@@ -1199,7 +1199,7 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_lookupTyParamsIn:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2559,7 +2559,7 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_lookupFacts:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3745,12 +3745,12 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_eraseDefs:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-72]
   mov rsi, [rbp-96]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9298
+  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
   mov qword ptr [rbp-128], rax
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-16]
@@ -4208,14 +4208,14 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_intrinsicUseFlagsTbl:
   mov qword ptr [rbp-184], rax
   mov rdi, [rbp-176]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-168]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9298
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
 .globl vuna_Vunac_x46_Lowering_x46_Context_x46_useFlagsOfName
 vuna_Vunac_x46_Lowering_x46_Context_x46_useFlagsOfName:
   push rbp
@@ -4227,7 +4227,7 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_useFlagsOfName:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rip + rt_caf_Vunac_x46_Lowering_x46_Context_x46_intrinsicUseFlagsTbl]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9319
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -4376,7 +4376,7 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_defTblOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
   .L313:
   call rt_trap_impossible
   .L314:
@@ -4402,14 +4402,14 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_strTblOf:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9298
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
 .globl vuna_Vunac_x46_Lowering_x46_Context_x46_dataTblOf_lam317
 vuna_Vunac_x46_Lowering_x46_Context_x46_dataTblOf_lam317:
   push rbp
@@ -4459,14 +4459,14 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_dataTblOf:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-24]
   mov rsi, [rbp-48]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9298
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
 .globl vuna_Vunac_x46_Lowering_x46_Context_x46_hasDataNamed
 vuna_Vunac_x46_Lowering_x46_Context_x46_hasDataNamed:
   push rbp
@@ -5700,7 +5700,7 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_nameSetOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
   .L377:
   call rt_trap_impossible
   .L378:
@@ -5785,14 +5785,14 @@ vuna_Vunac_x46_Lowering_x46_Context_x46_defFactsTblOf:
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-104]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9308
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-64]
   mov rsi, [rbp-96]
   mov rdx, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9298
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9306
 .globl vuna_Vunac_x46_Lowering_x46_Context_x46_mkLwEnvFromErased
 vuna_Vunac_x46_Lowering_x46_Context_x46_mkLwEnvFromErased:
   push rbp

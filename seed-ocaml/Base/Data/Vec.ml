@@ -24,12 +24,12 @@ let v_vlen = (fun xs -> (bi_natFromInt (Array.length xs)))
 # 28 "Base/Data/Vec.vuna"
 let v_get = (fun xs (i : int) -> (
 # 28 "Base/Data/Vec.vuna"
-try ((Array.get xs) (bi_natToInt i)) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:28:12" dt_at_exn))
+try ((Array.get xs) (bi_natToInt i)) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:28:48" dt_at_exn))
 
 # 32 "Base/Data/Vec.vuna"
 let v_getMaybe = (fun xs (n : int) -> (if (n < (Array.length xs)) then (B_dData_dMaybe.C_Maybe_Just ((
 # 34 "Base/Data/Vec.vuna"
-try ((Array.get xs) n) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:34:11" dt_at_exn))) else B_dData_dMaybe.C_Maybe_Nothing))
+try ((Array.get xs) n) with dt_at_exn -> dt_at_reraise "Base/Data/Vec.vuna:34:10" dt_at_exn))) else B_dData_dMaybe.C_Maybe_Nothing))
 
 # 45 "Base/Data/Vec.vuna"
 let v_finOfNatSucc = (fun (mc0 : int) (mc1 : int) -> (let dtnat__0 = mc0 in (if (dtnat__0 = 0) then (let dtnat__1 = mc1 in (if (dtnat__1 = 0) then 0 else (let dtb__2 = (dtnat__1 - 1) in 0))) else (let dtb__3 = (dtnat__0 - 1) in (let dtnat__4 = mc1 in (if (dtnat__4 = 0) then 0 else (let dtb__5 = (dtnat__4 - 1) in (bi_natSucc (((fun k i -> (if (i > k) then k else i)) dtb__3) dtb__5)))))))))
