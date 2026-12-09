@@ -113,6 +113,16 @@ dropLast (x :: rest) = x :: dropLast rest
 -- ---------------------------------------------------------------
 -- 生成状态与栈槽
 -- -----------------------------------------------------------
+allocNameLabel : Int -> String
+allocNameLabel i = "rt_alloc_name_" ++ strFromInt i
+
+mapIdx : (Int -> a -> b) -> List a -> List b
+mapIdx f xs = mapIdxGo 0 f xs
+
+mapIdxGo : Int -> (Int -> a -> b) -> List a -> List b
+mapIdxGo _ _ [] = []
+mapIdxGo i f (x :: rest) = f i x :: mapIdxGo (i + 1) f rest
+
 record FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
@@ -168,6 +178,10 @@ record FGen where
   -- | 当前函数体里所有 `IrVar` 的 binder id（含嵌套 lambda / case 臂）。
   --   `Nat` case 用它判断 scrutinee 是否只在这一处被读到。
   fgReads : List Int
+  -- | `--obs-sample` 归因：分配入口按当前定义计数。
+  fgObsSites : Bool
+  -- | 当前定义在 `defs` 列表里的下标。
+  fgOwnerIdx : Int
 
 freshSlot : FGen -> (Int, FGen)
 freshSlot st =
@@ -3004,7 +3018,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] [] False st1.fgThreaded (binderRefsOf body)
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] [] st1.fgFams 0 st1.fgNextLabel [] lamRoom st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) st1.fgReenter [] [] [] [] False st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx
     in nbind (bindCaptures stBody st.fgSlotCls caps 0) (
         \cp =>
           nbind (bindArgsGo rbs 1 (secondOf cp)) (
@@ -3792,11 +3806,16 @@ defUsesThread d =
 defsUseThread : List IrDef -> Bool
 defsUseThread defs = foldl (\a, d => a || defUsesThread d) False defs
 
+idxOfName : String -> List String -> Int
+idxOfName _ [] = 0
+idxOfName n (x :: rest) = if n == x then 0 else 1 + idxOfName n rest
+
 -- | 生成一个定义；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是文件局部
 --   符号，计数按模块保存；重编号不会跨模块扩散）。
-genDefFunc : List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> List String -> List String -> List IrTyDecl -> Int -> Bool -> List (Int, Int, Int) -> IrDef -> NRes (List NativeFunc, Int, List NativeClosure)
-genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrDef name arity _ _ body _ _ _) =
+genDefFunc : List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> List String -> List String -> List IrTyDecl -> Int -> Bool -> List (Int, Int, Int) -> Bool -> IrDef -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts obsSites (IrDef name arity _ _ body _ _ _) =
   let
+    ownerIdx = idxOfName name (map irDefName defs)
     -- 本函数来参区：零参定义没有调用者压的栈实参，其余按标准 ABI 推算。
     room = nativeTailRoomBytes (nativeStackArgCount arity nativeMaxArgs)
     modPath = modulePathOf name
@@ -3831,6 +3850,8 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrD
         False
         threaded
         (binderRefsOf body)
+        obsSites
+        ownerIdx
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
@@ -3845,7 +3866,8 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrD
             frameless = st1.fgNextSlot == 0 && listLengthI promo.rpSaved == 0 && not (hasCallInstr promo.rpBody)
             cleanBody = Regs.optimizeDispatch (cleanup raw)
             holes = if memStr name allocs && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
-            mainBody = if frameless then (if lastIsTerminal cleanBody then cleanBody else append cleanBody [IRet]) else append (Regs.prologueOf promo.rpSaved) (append (nativePrologueOf frame holes) instrs)
+            ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
+            mainBody = if frameless then (append ownerSet (if lastIsTerminal cleanBody then cleanBody else append cleanBody [IRet])) else append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs
             mainF = NativeFunc (nativeFuncLabel name) (if frameless then 0 else frame) mainBody modPath
           in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
       )
@@ -3878,7 +3900,8 @@ genDefFunc defs pools floats recNames allocs fams nextLabel threaded pfacts (IrD
                         promo = Regs.promoteLoops st1.fgSlotCls $ clearDeadSlots st1.fgReenter st1.fgSlotCls $ peephole bodySpill
                         instrs = Regs.optimizeDispatch $ cleanup $ append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody) $ Regs.epilogueOf promo.rpSaved
                         holes = if memStr name allocs && frameReused st1.fgReenter instrs then unwrittenSlots frame instrs else []
-                        mainF = NativeFunc (nativeFuncLabel name) frame (append (Regs.prologueOf promo.rpSaved) (append (nativePrologueOf frame holes) instrs)) modPath
+                        ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
+                        mainF = NativeFunc (nativeFuncLabel name) frame (append ownerSet $ append (Regs.prologueOf promo.rpSaved) $ append (nativePrologueOf frame holes) instrs) modPath
                       in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
                   )
             )
@@ -3895,10 +3918,10 @@ putLabelCount key n [] = [(key, n)]
 putLabelCount key n (p :: rest) =
   if firstOf p == key then (key, n) :: rest else p :: putLabelCount key n rest
 
-genDefs : List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> List String -> List String -> List IrTyDecl -> List (String, Int) -> Bool -> List (List (Int, Int, Int)) -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
-genDefs _all _pools _floats _recNames _allocs _fams _labels _threaded _pfacts [] acc statAcc =
+genDefs : List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> List String -> List String -> List IrTyDecl -> List (String, Int) -> Bool -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefs _all _pools _floats _recNames _allocs _fams _labels _threaded _pfacts _obsSites [] acc statAcc =
   NOk (concatMap (\x => x) (reverse acc), 0, statAcc)
-genDefs all pools floats recNames allocs fams labels threaded pfacts (d :: rest) acc statAcc =
+genDefs all pools floats recNames allocs fams labels threaded pfacts obsSites (d :: rest) acc statAcc =
   let
     key = moduleKeyOf (irDefName d)
     start = labelCountOf key labels
@@ -3906,7 +3929,7 @@ genDefs all pools floats recNames allocs fams labels threaded pfacts (d :: rest)
       case pfacts of
         pf :: _ => pf
         [] => []
-  in nbind (genDefFunc all pools floats recNames allocs fams start threaded defFacts d) (
+  in nbind (genDefFunc all pools floats recNames allocs fams start threaded defFacts obsSites d) (
       \p =>
         let
           (funcs, next, statics) = p
@@ -3914,7 +3937,7 @@ genDefs all pools floats recNames allocs fams labels threaded pfacts (d :: rest)
             case pfacts of
               _ :: more => more
               [] => []
-        in genDefs all pools floats recNames allocs fams (putLabelCount key next labels) threaded restFacts rest (funcs :: acc) (append statics statAcc)
+        in genDefs all pools floats recNames allocs fams (putLabelCount key next labels) threaded restFacts obsSites rest (funcs :: acc) (append statics statAcc)
     )
 
 -- | 不会分配堆的运行时符号（整数 / 位运算 / 比较 / 字符串只读 / obs / 打印 / 陷阱）。
@@ -4306,8 +4329,8 @@ entryShowKind (IrRt (RtC RtIrShowStr)) = Just "str"
 entryShowKind (IrRt (RtC RtIrShowFloat)) = Just "float"
 entryShowKind _ = Nothing
 
-startFunc : Bool -> String -> String -> Maybe String -> List String -> List String -> InitNeeds -> NativeFunc
-startFunc printResult kind mainName runMainM handlers cafs needs =
+startFunc : Bool -> String -> String -> Maybe String -> List String -> List String -> InitNeeds -> Bool -> Int -> NativeFunc
+startFunc printResult kind mainName runMainM handlers cafs needs obsSites siteCount =
   let
     -- 初始栈：`[rsp]=argc`、`[rsp+8]=argv[0]…`、`argv+8*(argc+1)=envp[0]…`。
     -- 必须在 `and rsp,-16` 之前取。
@@ -4395,10 +4418,27 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
     -- 只读 GC 计数器；放在 CAF 求值之后、`vuna_main` 之前，量的是用户入口期间的分配。
     gcProbeStartInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []
     gcProbeEndInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []
+    allocSitesSetup =
+      if obsSites then
+        [
+          ILea Rax allocCountsLabel,
+          IMov (OpRip allocSitePtrLabel) (OpReg Rax),
+          IBinReg "xor" Rax (OpReg Rax),
+          IMov (OpRip allocOwnerLabel) (OpReg Rax)
+        ]
+      else
+        []
+    dumpSites =
+      if obsSites && siteCount > 0 then
+        concatMap
+          (\i => [ILea Rax allocCountsLabel, IMov (OpReg Rsi) (OpMem Rax (8 * i)), ILea Rdi (nativeDataLabel (allocNameLabel i)), ICall (nativeRtLabel "gc_diag_count")])
+          (range 0 (siteCount - 1))
+      else
+        []
     callMain =
       append
         [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel tcbInit)]
-        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) $ append selftest $ append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart runPart)
+        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) $ append selftest $ append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart $ append runPart dumpSites)
     printer =
       if printResult then
         case kind of
@@ -4414,7 +4454,7 @@ startFunc printResult kind mainName runMainM handlers cafs needs =
   in NativeFunc
     nativeEntryLabel
     0
-    (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append initHeap $ append initLimits $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
+    (append [IBinReg "xor" Rbp (OpReg Rbp)] $ append captureArgs $ append allocSitesSetup $ append initHeap $ append initLimits $ append callMain $ append printer $ append gcProbeEndInstrs exitInstrs)
     (modulePathOf mainName)
 
 -- ---------------------------------------------------------------
@@ -5100,6 +5140,10 @@ buildWithDump level fullChecks program printResult dump =
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                       pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf cpsFloatLets)
+                      obsSites = (irProgSharedOf program).irSharedUsesObs
+                      siteCount = length cpsFloatLets
+                      obsSiteRodata = if obsSites then mapIdx (\i, d => NativeRodata (nativeDataLabel (allocNameLabel i)) (irDefName d ++ strPack [0])) cpsFloatLets else []
+                      obsSiteBss = if obsSites then [NativeBss allocCountsLabel (8 * siteCount) 8] else []
                     in withStageChecks fullChecks stages ordered (
                         \_ =>
                           case dump of
@@ -5109,7 +5153,7 @@ buildWithDump level fullChecks program printResult dump =
                                 Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "unknown pass: ${name}"
                             Nothing =>
                               NativeBuildOutcome (
-                                  case PassTable.passSpan PassTable.nativeEmit (\_ => genDefs cpsFloatLets pools fpools recNamesAll allocs unit.irUnitTyDecls [] threaded pfacts cpsFloatLets [] []) of
+                                  case PassTable.passSpan PassTable.nativeEmit (\_ => genDefs cpsFloatLets pools fpools recNamesAll allocs unit.irUnitTyDecls [] threaded pfacts obsSites cpsFloatLets [] []) of
                                     NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
                                     NOk pair =>
                                       let
@@ -5126,7 +5170,7 @@ buildWithDump level fullChecks program printResult dump =
                                             _ => ["rt_print_int"]
                                         renderSeeds = append (map nativeFuncLabelOf progFuncs) printerSeeds
                                         needs = PassTable.passSpan PassTable.nativeInit (\_ => initNeeds baseFuncs (reachFuncLabels baseFuncs renderSeeds))
-                                        start = startFunc printResult kind mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs
+                                        start = startFunc printResult kind mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs obsSites siteCount
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
                                         liveFinal = reachFuncLabels baseFuncs $ append renderSeeds $ funcLabelRefs start
@@ -5142,6 +5186,6 @@ buildWithDump level fullChecks program printResult dump =
                                         usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level", nativeRtLabel "obs_mem_tick"]
                                         obsBssAll = if usesObs then obsBss else []
                                         obsRodataAll = if usesObs then obsRodata else []
-                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata obsRodataAll) (append nativeBss $ append obsBssAll $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats)
+                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else NativeOk (NativeProgram (append nativeRodata (append obsRodataAll obsSiteRodata)) (append nativeBss $ append obsBssAll $ append obsSiteBss $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats)
                                 )
                       )

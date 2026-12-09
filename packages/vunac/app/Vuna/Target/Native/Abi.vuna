@@ -216,6 +216,18 @@ nativeMemSlackBytes = 268435456
 export nativeStackTopLabel : String
 nativeStackTopLabel = "rt_stack_top"
 
+-- | 分配点归因：非 0 时指向 `rt_alloc_counts`（`--obs-sample` 构建在入口设置）。
+export allocSitePtrLabel : String
+allocSitePtrLabel = "rt_alloc_sites_ptr"
+
+-- | 分配点归因：当前定义下标（函数入口写入）。
+export allocOwnerLabel : String
+allocOwnerLabel = "rt_alloc_owner"
+
+-- | 分配点归因：按定义下标的计数数组。
+export allocCountsLabel : String
+allocCountsLabel = "rt_alloc_counts"
+
 -- | 下一次回收强制整堆（分配预算压线时置位；`gc_collect` 读后清零）。
 export nativeGcForceMajorLabel : String
 nativeGcForceMajorLabel = "rt_gc_force_major"
