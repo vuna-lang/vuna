@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/107_llvm_backend"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["tests"]
 requires = ["clang"]
