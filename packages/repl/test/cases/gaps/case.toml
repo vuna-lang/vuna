@@ -1,0 +1,94 @@
+[case]
+id = "steps_native/repl_gaps"
+executor = "Exec.Repl"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-text = "stdin"
+params = { tag = "hist-ml", op = "history-multiline", stdin = "f : Int -> Int\nf x =\n  x + 1\n\nf 41\n:q\n" }
+exit = 0
+out-contains = ["42"]
+file-contains = ["history vuna-repl-history 2", "history f x =\\n  x + 1"]
+
+[[observe]]
+input-text = "stdin"
+params = { tag = "hist-restore", op = "history-restore", seed = "vuna-repl-history 2\nx = 1 + 1\\ny = x + 40\n" }
+exit = 0
+out-contains = ["x = 1 + 1 …"]
+
+[[observe]]
+input-text = "stdin"
+params = { tag = "hist-v1", op = "history-v1", seed = "7 + 1\nx = \"a\\nb\"\n" }
+exit = 0
+out-contains = ["7 + 1", "x = \"a\\nb\""]
+file-contains = ["history vuna-repl-history 2", "history 7 + 1"]
+
+[[observe]]
+input-text = "stdin"
+params = { tag = "hist-unwritable", op = "history-unwritable", stdin = "1 + 1\n:q\n" }
+exit = 0
+out-contains = ["2"]
+
+[[observe]]
+input-text = "stdin"
+params = { tag = "hist-notty", op = "history-notty", stdin = "1 + 1\n:q\n" }
+exit = 0
+out-contains = ["2"]
+out-not-contains = ["[?2004"]
+
+[[observe]]
+input-text = "pty"
+params = { tag = "paste", op = "paste", paste = "x = 40 + 2", marker = "42" }
+exit = 0
+out-contains = ["42", "[?2004h", "[?2004l"]
+
+[[observe]]
+input-text = "pty"
+params = { tag = "resize", op = "resize", line = "0123456789abcdefghij", cols = "20", marker = "6789abcdefghij" }
+exit = 0
+out-contains = ["6789abcdefghij"]
+
+[[observe]]
+input-text = "pty"
+params = { tag = "load-base", op = "send", send = ":load Base.Da\t\n", marker = "已导入模块 Base.Data" }
+exit = 0
+out-contains = ["已导入模块 Base.Data"]
+
+[[observe]]
+input-text = "pty"
+params = { tag = "browse", op = "send", cwd = "ws", send = ":browse F\t\n", marker = "## Foo" }
+exit = 0
+out-contains = ["## Foo"]
+
+[[observe]]
+input-text = "pty"
+params = { tag = "load-sub", op = "send", cwd = "ws", send = ":load Sub\t\n", marker = "已导入模块 Sub.Bar" }
+exit = 0
+out-contains = ["已导入模块 Sub.Bar"]
+
+[[observe]]
+input-text = "pty"
+params = { tag = "load-file", op = "send", cwd = "ws", send = ":load snip\t\n", marker = "已加载 snippet.vuna" }
+exit = 0
+out-contains = ["已加载 snippet.vuna"]
+
+
+[[observe]]
+input-text = "pty"
+params = { tag = "hist-up", op = "history-up", seed = "vuna-repl-history 2\nx = 1 + 1\\ny = x + 40\n", marker = "↵" }
+exit = 0
+out-contains = ["↵", "42"]
+
+[[observe]]
+input-text = "pty"
+params = { tag = "cpu", op = "cpu" }
+exit = 0
+out-equals = "ok"

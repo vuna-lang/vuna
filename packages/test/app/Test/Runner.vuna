@@ -1650,4 +1650,14 @@ quote : String -> String
 quote s = "\"${escapeStr s}\""
 
 escapeStr : String -> String
-escapeStr s = join "\\\"" (split "\"" s)
+escapeStr s = join "" (map escapeChar (strUnpack s))
+
+-- | 内部：单个字符的 Vuna 字符串转义。
+escapeChar : Int -> String
+escapeChar 34 = "\\\""
+escapeChar 92 = "\\\\"
+escapeChar 10 = "\\n"
+escapeChar 13 = "\\r"
+escapeChar 9 = "\\t"
+escapeChar 36 = "\\$"
+escapeChar c = strPack [c]
