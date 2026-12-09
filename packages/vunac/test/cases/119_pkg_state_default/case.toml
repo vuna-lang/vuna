@@ -1,0 +1,24 @@
+[case]
+id = "steps_native/119_pkg_state_default"
+cost = "slow"
+matrix = "tool"
+areas = ["compiler-core", "compiler-frontend"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "env -u VUNA_PKG_STATE \"$VUNA\" check \"$WORK\""]
+merge = true
+exit = 0
+file-exists = [".vuna", ".vuna/modules"]
+
+[[observe]]
+exec = ["sh", "-c", "n=$(find \"$WORK/.vuna/modules\" -name M.state | wc -l); echo \"module-state-files=$n\"; [ \"$n\" -eq 1 ] && test -f \"$WORK/.vuna/modules\"/*/M.state"]
+merge = true
+exit = 0
+out-contains = ["module-state-files=1"]
