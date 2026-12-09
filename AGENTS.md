@@ -145,7 +145,7 @@ nix run .#vuna -- fmt <改动的文件/目录>     # 格式化；--check 只检�
 nix run .#vuna -- run <pkg> -- ARGS...    # 增量 build + 执行入口（透传参数/退出码）
 nix/tools/dev-loop.sh -p toolchain -- fmt --check . # 树内增量循环（改工具/插件；tooling.md §0）
 nix run .#vuna-run-tests -- --only <owner/family> # 按 owner/family 跑 suite（--list 看 id；用 ~/.vuna/test-state）
-nix run .#vuna-run-tests -- --area compiler-frontend --tier fast # 只跑一个 area 影响面（PR 切片同口径）
+nix run .#vuna-run-tests -- --area compiler-frontend --cost fast # 只跑一个 area 影响面（PR 切片同口径）
 nix run .#vuna-run-tests -- --backend wasm # 后端矩阵：只跑 matrix 允许 wasm 的 case
 nix build .#vuna --out-link result        # 产品捆绑包（面向用户）；需要固定二进制时才构建
 nix build .#vunac-ocaml --out-link result-compiler  # 构建用编译器（宿主 ocaml）
@@ -153,10 +153,10 @@ sh nix/seed/rotate.sh ./result-compiler/bin/vunac   # 改 seed 闭包时轮换 o
 sh nix/seed/rotate-native.sh ./result-compiler/bin/vunac  # 轮换 seed-native（需要带 native 插件的编译器）
 nix run .#vuna -- deps prune --dry-run      # 只报项目内未引用的包对象（不带 --dry-run 才真删）
                                           # 另有 deps clean 清整族；编译器包状态在 <pkg>/.vuna
-nix develop .#check -c vuna-dev checks run --group pr  # push / PR 的最小门禁（fmt + lint + 自检）
-nix develop .#check-native -c vuna-dev checks run --group deep  # 本地完整便宜门禁（含 native 自举）
-nix run .#vuna-dev -- checks plan --list         # 门禁登记：名字 / 脚本 / 分组
-nix develop .#check -c vuna-dev checks validate        # 登记表 ↔ 脚本 ↔ 分组一致性
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main  # push / PR 的最小门禁（fmt + lint + 自检）
+nix develop .#check-native -c vuna-dev verify run --profile nightly  # 本地完整便宜门禁（含 native 自举）
+nix run .#vuna-dev -- verify list         # 门禁登记：名字 / kind / cost
+nix develop .#check -c vuna-dev verify validate        # 登记表 ↔ 脚本 ↔ 分组一致性
 git config core.hooksPath .githooks       # 启用 pre-commit / pre-push（devShell/direnv 自动设置）
 git switch -c <type>/<slug> origin/main   # 从 main 切分支（副 worktree 内）
 gh issue list --search 'status:todo'       # 可开工 issue；流程见技能 vuna-issue

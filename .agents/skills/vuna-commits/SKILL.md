@@ -33,7 +33,7 @@ git rebase -i origin/main
 ```
 
 用 `squash` / `fixup` 合并 WIP，`reword` 修正描述，按逻辑重排；不允许 `fixup!` / `squash!` / `WIP`
-残留。整理后跑 `nix develop .#check -c vuna-dev checks run --group pr` 再推送。
+残留。整理后跑 `nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main` 再推送。
 
 ## 示例
 

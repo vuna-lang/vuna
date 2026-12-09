@@ -143,9 +143,9 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 - `nightly-red`：nightly / 手动全量失败事故单；不阻塞 PR。
 - `breaking`：破坏性改动。
 - `no-issue`：PR 不关联 issue（PR-only 改动的默认做法）。
-- `deep` / `suite` / `browser`：手动强制跑整组门禁。
+- `main` / `nightly` profile：手动强制跑整组门禁。
 - `backend`：后端矩阵提示；wasm / native 矩阵只在定时 / 手动跑，本地先跑
-  `nix develop .#check -c vuna-dev checks run --group backends` / `nix run .#ci -- native`。
+  `nix develop .#check -c vuna-dev verify run --check vuna-tests-wasm --check vuna-tests-native` / `nix run .#vuna-dev -- verify run --check vuna-native-conformance`。
 - `seed`：seed 轮换，优先合并。
 
 ### 债务
@@ -167,101 +167,70 @@ Priority 字段不在标签表里。
 关联 issue 的 `pkg` / `area` 不复制到 PR：issue 的 area 是问题面，PR 的门禁只按本次改动面选。
 开 PR 与 issue 联动的步骤见 [workflow.md](workflow.md) §4。
 
-## 门禁：type + area 计划器
+## 门禁：profile + 计划器
 
-固定分组仍在 [checks/groups.nix](../../../checks/groups.nix)：
+检查登记在 `checks/registry.toml`：每条只有一个 `kind` / `cost` / `script`（或 `package`）/
+`triggers`。没有固定分组表，也没有手写分片条目；选择由 `vuna-dev verify plan` 计算，本地与 CI
+共用同一份计划。模型与词汇见 [verify.md](../tooling/verify.md)。
 
-| group | 内容 | 何时跑 |
+事件只决定 profile：
+
+| profile | 内容 | 事件 |
 | --- | --- | --- |
-| `pr` | fmt / lint / typecheck | 所有 PR、`merge_group`、main push（`pr / run`） |
-| `gate` / `gate-shard-0..3` | tests-gate（fast+integration）+ 包内测试；CI 里拆 4 片并行 | main push、定时、手动 |
-| `e2e-shard-0..7` | 包内 e2e tier（sidecar / typed 长 case）8 片并行 | 定时、手动 |
-| `pkg-tests` | 包内 fast+integration typed / sidecar 测试（与 suite 解耦） | main push、定时、手动 |
-| `deep` | pr + 全部便宜门禁 | 定时、手动、`deep` 标签 |
-| `suite` | tests-gate + pkg-tests + 包内 e2e（未分片） | 本地全量；`suite` 标签 |
-| `backends` | wasm / native suite 矩阵（fast+integration + 全包测试） | 定时、手动 |
-| `native` | native 自举 conformance（selfhost + parity + corpus） | 定时、手动 |
-| `browser` | 浏览器 smoke | 定时、手动、`browser` 标签 |
+| `pr` | `fast` + 命中 area 的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
+| `merge` | `pr` + 命中 area 的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
+| `main` | 全部 `fast` + `standard`（含完整 gate / 包内测试） | main push |
+| `nightly` | 全部 cost（含 e2e / verify / 自举 / 后端 / 浏览器） | schedule / 手动 |
+| `edit` | 改动面 `fast`；本地提交前 | 本地 |
+| `precommit` | 改动面 `fast` + `standard`；本地可选 | 本地 |
 
-PR / 合并队列的增量检查由 `checks/registry.toml` 的 `[plan]` 计算
-（`vuna-dev checks plan --profile`）。每条 check 有一个 `tier`：
+预算由 planner 强制：超出时把非 fast 项写进 `deferred[]` 并标注承接 profile（`pr` → `merge`，
+`merge` → `main`），CI 的 plan 步骤会打印。`nightly` / `main` 不设预算上限，`nightly` 的
+`deferred` 必须为空。
 
-| tier | 进入 |
-| --- | --- |
-| `fast` | 静态 / 结构 / 预算等轻量检查；秒级到 1 分钟 |
-| `smoke` | 每个 area 的少量 e2e 冒烟 |
-| `area` | 真实 area suite 切片；只在合并队列按本次 diff 跑 |
-| `nightly` | 完整 gate / e2e、growth、native / backends / browser；只由 main push 与 nightly 跑 |
+`verify.yml` 是唯一门禁 workflow，`_verify.yml` 只做三件事：
 
-profile 规则：
-
-- `pr` = `fast` + `smoke`
-- `merge` = `fast` + `smoke` + `area`
-- `nightly` = 全部（`full` 同义）
-
-计划规则：
-
-- `type:perf` 追加 area 的 `perf` 子集（growth 等 `nightly` 检查只在 nightly 实跑）；
-- 其他 type 取 area 的 default 加 type 的附加检查；
-- 多个 area 取并集，去重；
-- 手动加 `deep` / `suite` / `browser` 仍强制对应分组（不受 profile 裁剪），
-  再用 `gh workflow run gates.yml --ref <branch>` 重跑。
+1. `plan`：labels、工具链构建与计划折叠在同一个 runner 里。
+   - labels：PR 上从 diff 派生 pkg/area，从标题前缀（缺失时用关联 issue 的 issue type）
+     得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，
+     从 `head_ref` 里的组头 PR 取 type。关联 issue 的 pkg/area 不参与。这一步只做 git 与
+     gh 读操作，不装 Nix。
+   - build：构建本 commit 的工具链并推 Cachix（命中时约 15 s）。
+   - plan：`verify plan --profile pr|merge|main|nightly --matrix` 把计划展开成执行项；
+     fast 项合成一个 `core` job，其余每项一个 job。`plan.json` 写进 step summary。
+2. `run`：按 matrix 执行，每项用自己的 `refs` 与片内并发；不重新选择。
+3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论。required check 是
+   **`verify / gate`**；plan 失败、任一 run 失败都会让它失败，空计划允许 `run` skipped。
 
 本地预览与执行：
 
 ```console
-nix run .#vuna-dev -- checks plan --profile pr type:test pkg:compiler
-nix run .#vuna-dev -- checks plan --profile merge type:perf area:base
-nix run .#vuna-dev -- checks plan --profile merge type:docs | sed 's/^check://' | xargs nix develop .#check -c vuna-dev checks run
+nix run .#vuna-dev -- verify plan --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify run --profile merge --label type:perf --label area:base
 ```
 
-`gates.yml` 同时服务 PR 与 `merge_group`；`ci.yml` 只在 main push / 定时 / 手动跑：
-
-1. `prepare`：labels、工具链构建与计划折叠在同一个 runner 里。
-   - labels：PR 上从 diff 派生 pkg/area，从标题前缀（缺失时用关联 issue 的 issue type）
-     得到 type；`merge_group` 上从 `merge_group.base_sha...head_sha` 的完整 diff 取 area，
-     从 `head_ref` 里的组头 PR 取 type。两条路径产出同一形状的 labels；关联 issue 的
-     pkg/area 不参与。这一步只做 git 与 gh 读操作，不装 Nix。
-   - build：无条件构建本 commit 的工具链并推 Cachix（命中时约 15 s）。
-   - plan：`checks plan --profile pr|merge --matrix` 把计划切成 matrix——命中的 area
-     切片、smoke 与 native 窄档各占一个 `check:` job，剩下的轻量检查合成一个 `core`
-     项；生成 matrix 后自校验「计划里每项都进了 matrix」，漏项直接失败。PR 上没有重件
-     时 `suite` 跳过；合并队列不再固定加完整 gate / 包内测试。放在 build 之后是有意的：
-     `nix run .#vuna-dev` 的 drvPath 随源码变化，新 commit 只有在工具链推完缓存后才不会
-     现编整条链。
-2. `pr`：fmt / lint / typecheck / ledger，与 `suite` 共用 `prepare` 的工具链并行跑；
-   required check `pr / run` 在 PR / `merge_group` 上由这里产出（main push 由 `ci.yml`
-   的同名 job 产出）。
-3. `suite`：按 matrix 并行跑各 `check:` job，轻量检查不再串在后面。
-4. `gates`：不装 Nix、不跑检查，只聚合 prepare / pr / suite 的结论；required check
-   `gates / run` 的名字保持不变。
-
-`gates / run` 是 required check：PR 上是 `fast + smoke` 的 matrix + 汇总，`merge_group` 上是
-`fast + smoke + area`，不会有完整 gate / e2e / growth。`labels` / `plan` 失败或任一 matrix
-job 失败都会让它失败，不会因为 job 跳过而卡在 Expected。计划完整性由 `plan` 的
-「每项都进了 matrix」自校验保证：轻量检查必须逐项出现在 core 项里，重件不能漏；
-`_check.yml` 再对展开后的空 refs 做一次 fail-closed（gh#503），两者任一处漂移都会红。
-`pr / run` 与 `gates / run` 都绿后，PR 才能进入合并队列；完整验证由 main push 和 nightly
-承接。
+需要强制完整层时用 `--profile main` / `--profile nightly`，或 `gh workflow run verify.yml --ref <branch>`；
+不再有人工 `main` / `nightly` profile 标签。
 
 ## 二进制缓存
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰旧代）。它只承担本仓的
 工具链产物：`.#prewarm`（seed、编译器、各插件、`vuna` 捆绑包；定时构建还推 native 编译器），
-写入者是 `build` job（`_build.yml`，所有事件）。
+写入者是 `build` job（`_verify.yml`，所有事件）。
 
 - 第三方工具闭包（ocaml / gcc / node / git …）直接从 `cache.nixos.org` 取，不另设 GHA
   store 缓存：实测从 cache.nixos.org 冷取与恢复 477 MB 的 GHA 存档总耗时相当
   （8–14s vs 9–12s），恢复还要多付解压与 store 注册，净亏约 7–10s/job。
-- 工具链每个事件只建一次：PR / `merge_group` 由 `gates.yml` 的 `prepare` 建，main push /
-  定时 / 手动由 `ci.yml` 的 `build` 建；同事件的 `pr` / `suite` 都 `needs` 它，从
+- 工具链每个事件只建一次：PR / `merge_group` 由 `verify.yml` 的 `prepare` 建，main push /
+  定时 / 手动由 `verify.yml` 的 `build` 建；同事件的 `pr` / `suite` 都 `needs` 它，从
   substituter 取，不再各自预热。
 - fork PR 拿不到 secret，写不进缓存：`build` 仍会建一次，各 job 按 `prewarm: true` 兜底。
 - 本地（维护者）：`scripts/github/pr.sh open` 在 push 前检查 `.#prewarm`，缺则本地构建并推缓存；
   手动更新分支用 `scripts/github/pr.sh warm`。没有 `cachix` / 写 token 时自动跳过，不影响开 PR。
 - `drvPath` 只依赖源码树，所以 PR head 与 rebase 后的 `merge_group` 树相同时直接命中同一批
   store path；main push 也能复用 PR 已推的产物。
-- **check 不再是派生**：门禁由 `vuna-dev checks run` 实跑脚本，缓存里只有工具链与包派生；
+- **check 不再是派生**：门禁由 `vuna-dev verify run` 实跑脚本，缓存里只有工具链与包派生；
   同树不会 substitute 出「已通过」的 check 结果。
 - 本地：`flake.nix` 的 `nixConfig` 已声明 `vuna-lang`（公开只读，无需 token）；受信用户或
   启用 `accept-flake-config` 的环境自动命中，不受信环境用 `cachix use vuna-lang` 手动加。
@@ -286,7 +255,7 @@ job 失败都会让它失败，不会因为 job 跳过而卡在 Expected。计�
 sweep 会重跑该 head 上最新的 cancelled `gates` / `ci` run；重跑完成后的 `workflow_run`
 再负责入队。失败重跑需要 `actions: write`。
 
-启用顺序：先合并 workflow 改动（`ci.yml` / `gates.yml` 的 `merge_group` 支持），再跑
+启用顺序：先合并 workflow 改动（`verify.yml` / `verify.yml` 的 `merge_group` 支持），再跑
 [scripts/github/github-branch-protection.sh](../../../scripts/github/github-branch-protection.sh) 打开
 队列；反过来的话 required checks 在 `merge_group` 上还没有报告者。
 
@@ -343,7 +312,7 @@ secret）：
 token 不适合当长期 secret。
 
 `main` 的 ruleset 由 [scripts/github/github-branch-protection.sh](../../../scripts/github/github-branch-protection.sh)
-管理，required checks 是 `pr / run` 与 `gates / run`。没有 bypass；break-glass 流程见
+管理，required checks 是 `verify / gate`。没有 bypass；break-glass 流程见
 [workflow.md](workflow.md) §10。
 
 ### 开 PR 脚本的失败码
@@ -394,19 +363,19 @@ scripts/github/merge-queue.sh status
 
 ## 故障
 
-- `gates / run` 或 `pr / run` 一直 Expected：确认 `gates.yml` 在当前分支已生效，且
+- `verify / gate` 一直 Expected：确认 `verify.yml` 在当前分支已生效，且
   `prepare` job 有结论；首次上线时先在测试 PR 上确认实际 check 名，再写进 ruleset。
-- `gates` 选错检查：先在本地跑 `nix run .#vuna-dev -- checks plan <labels>`，再检查 PR 的 `type:*` /
+- `gates` 选错检查：先在本地跑 `nix run .#vuna-dev -- verify plan <labels>`，再检查 PR 的 `type:*` /
   `pkg:*` / `area:*` 是否完整。
 - PR 一直 `BEHIND`：正常；合并队列会在最新 main 上重新验证，不要 rebase。
 - PR 全绿（`CLEAN`）但一直不进队列：GitHub 回归（community#209348），armed PR
   不再自动入队。`merge-queue-sweep.yml` 在每次 `ci` / `gates` 完成时扫描全部 open PR；
   手动用 `scripts/github/merge-queue.sh sweep [--dry-run]` 或 `enqueue <n>`。`mergeMethod`
   恒为 `SQUASH` 是已知表现，不是原因。
-- PR 是 `BLOCKED` 且 `gates / run` 显示 Expected：通常是 triage 标签事件导致最新
+- PR 是 `BLOCKED` 且 `verify / gate` 显示 Expected：通常是 triage 标签事件导致最新
   suite 被取消（gh#399）。`gates` 不再由 `labeled` / `unlabeled` 触发；sweep 会重跑最新
-  被取消的 run。仍不恢复时用 `gh workflow run gates.yml --ref <branch>` 手动重跑。
-- 队列一直等 check：确认 `gates.yml` 有 `merge_group` 触发器，且 `pr / run` / `gates / run`
+  被取消的 run。仍不恢复时用 `gh workflow run verify.yml --ref <branch>` 手动重跑。
+- 队列一直等 check：确认 `verify.yml` 有 `merge_group` 触发器，且 `verify / gate` / `verify / gate`
   在组合 head 上有结论；检查 `merge_group.head_ref` 是否能解析出 PR 号。
 - PR 被移出队列：看 PR 时间线的原因；冲突才 rebase，检查失败就修，超时重新 arm。
 - PR 冲突：解冲突由创建该 PR 的作者在它的 worktree 里做，`push --force-with-lease` 与重新
