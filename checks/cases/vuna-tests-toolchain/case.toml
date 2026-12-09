@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-toolchain"
+cost = "standard"
+tags = ["kind:test", "area:toolchain", "only:pr", "only:merge"]
+weight = 50
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "toolchain area 切片"
+
+[suite]
+areas = ["toolchain"]
+costs = ["fast", "standard"]
+min-cases = 98
+shards = 1

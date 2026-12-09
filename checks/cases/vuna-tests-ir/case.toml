@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-ir"
+cost = "standard"
+tags = ["kind:test", "area:ir", "only:pr", "only:merge"]
+weight = 150
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "ir area 切片"
+
+[suite]
+areas = ["ir"]
+costs = ["fast", "standard"]
+min-cases = 453
+shards = 1

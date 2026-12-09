@@ -19,8 +19,10 @@ check 有两个登记来源，`vuna-dev verify` 合并读取：
   case id 写进 `ids.txt`，调用 `vuna test --all --no-pkg-tests --ids-file` 由 Test 引擎跑。
 
 门禁与测试共用 `Test.Case` / `Test.Driver` / `Test.Report` 的调度与报告；verify 只保留
-profile / 预算 / 触发选择与环境适配。`checks/cases` 目前承载 `vuna-fmt` / `vuna-lint` /
-`vuna-typecheck` 与 `vuna-tests-frontend` 切片，其余条目仍在 registry。
+profile / 预算 / 触发选择与环境适配。`checks/cases` 承载 3 个静态 check 与全部 suite 切片
+（`vuna-tests-frontend` / `-frontend-syntax` / `-frontend-load` / `-core` / `-ir` / `-ocaml` /
+`-runtime` / `-base` / `-toolchain` / `-wasm` / `-native` / `-gate` / `-verify`）；`-pkg` / `-e2e`
+与其余静态 / 性能条目仍在 registry。
 
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
   含 `[suite]` 切片时在 devShell 里执行（`vuna test --all --inventory` 提供 case 清单）；

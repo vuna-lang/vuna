@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-base"
+cost = "standard"
+tags = ["kind:test", "area:base", "only:pr", "only:merge"]
+weight = 60
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "base area 切片（fast+integration）"
+
+[suite]
+areas = ["base"]
+costs = ["fast", "standard"]
+min-cases = 127
+shards = 1

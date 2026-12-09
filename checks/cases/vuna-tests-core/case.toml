@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-core"
+cost = "standard"
+tags = ["kind:test", "area:compiler-core", "only:pr", "only:merge"]
+weight = 500
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "compiler-core area 切片（按耗时自动分片）"
+
+[suite]
+areas = ["compiler-core"]
+costs = ["fast", "standard"]
+min-cases = 1015
+shards = 2
