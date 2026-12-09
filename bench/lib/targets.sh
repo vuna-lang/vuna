@@ -10,7 +10,9 @@
 #   * vuna_ocaml：`vuna compile` 写 `.ml` 文件集 + `build.sh`，`build.sh`（ocamlopt）链接出 `prog`；
 #   * native：`vuna compile` 写 `.s` 文件集，`cc` 按固定参数链接出静态 `prog`；
 #   * wasm：`vuna compile` 写 `main.wat`，`wasm-tools parse` 汇编成 `main.wasm`，
-#           再经 `wasm-opt -O3` 优化（与 `build.sh` 的默认阶段一致）。
+#           再经 `wasm-opt -O3` 优化（与 `build.sh` 的默认阶段一致）；
+#   * llvm：`vuna compile` 写 `main.ll` + `runtime.c`，`clang -O2` 链接出 `prog`
+#           （实验性后端；只用于本地对比，不进基线）。
 #
 # 字节可比性：生成物不含绝对路径/时间戳；`build.sh` 先进入产物目录、用相对模块名编译，
 # 因此 OCaml 产物调试信息里记录的是相对路径，二进制字节也不随构建目录漂移。
@@ -55,6 +57,7 @@ vuna_target_ext() {
     vuna_ocaml) printf 'ml' ;;
     native) printf 's' ;;
     wasm) printf 'wat' ;;
+    llvm) printf 'll' ;;
     *) printf '' ;;
   esac
 }
@@ -71,6 +74,9 @@ vuna_toolchain() { # target dir [extra.c ...]
           $(find . -name '*.s' -type f | LC_ALL=C sort) "${csrcs[@]}" )
       ;;
     wasm) ( cd "$dir" && wasm-tools parse main.wat -o main.wasm ) ;;
+    llvm)
+      ( cd "$dir" && "$CC_BIN" -Wno-override-module -O2 -flto -o prog main.ll runtime.c )
+      ;;
     *) return 2 ;;
   esac
 }
@@ -167,6 +173,19 @@ vuna_artifact_stats() { # target dir
     printf 'binary\t%s\n' "$(wc -c <"$dir/main.wasm" | tr -d ' ')"
     return 0
   fi
+  if [ "$target" = llvm ]; then
+    local b l
+    b=$(cat "$dir/main.ll" "$dir/runtime.c" | wc -c | tr -d ' ')
+    l=$(cat "$dir/main.ll" "$dir/runtime.c" | wc -l | tr -d ' ')
+    printf 'files\t2\n'
+    printf 'bytes\t%s\n' "$b"
+    printf 'lines\t%s\n' "$l"
+    printf 'max_path\tmain.ll\n'
+    printf 'max_bytes\t%s\n' "$(wc -c <"$dir/main.ll" | tr -d ' ')"
+    printf 'max_lines\t%s\n' "$(wc -l <"$dir/main.ll" | tr -d ' ')"
+    printf 'binary\t%s\n' "$(wc -c <"$dir/prog" | tr -d ' ')"
+    return 0
+  fi
   local ext files total_bytes total_lines max_path max_bytes max_lines
   local f b l
   ext=$(vuna_target_ext "$target")
@@ -206,6 +225,11 @@ vuna_artifact_tree() { # target dir
     printf 'main.wat\t%s\t%s\n' \
       "$(wc -c <"$dir/main.wat" | tr -d ' ')" \
       "$(wc -l <"$dir/main.wat" | tr -d ' ')"
+    return 0
+  fi
+  if [ "$target" = llvm ]; then
+    printf 'main.ll\t%s\t%s\n' "$(wc -c <"$dir/main.ll" | tr -d ' ')" "$(wc -l <"$dir/main.ll" | tr -d ' ')"
+    printf 'runtime.c\t%s\t%s\n' "$(wc -c <"$dir/runtime.c" | tr -d ' ')" "$(wc -l <"$dir/runtime.c" | tr -d ' ')"
     return 0
   fi
   local ext f rel
