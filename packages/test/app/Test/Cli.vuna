@@ -103,6 +103,21 @@ testOptsOf parsed jobs timeout shard =
     (flagValue parsed "cache-dir")
     (flagSet parsed "explain")
 
+-- | 内部：`--ids-file` 的 case id 列表（每行一个；空行忽略）。
+readIdsFile : Member nFs FsOp r => Parsed -> Eff r (Check (Maybe (List String)))
+readIdsFile parsed =
+  case flagValue parsed "ids-file" of
+    Nothing => pure (OkC Nothing)
+    Just path =>
+      do
+        exists <- fsFileExists path
+        if not exists then
+          pure (err "找不到 --ids-file：${path}")
+        else
+          do
+            text <- fsReadFile path
+            pure $ OkC $ Just $ filter (\line => not (line == "")) $ map trim $ lines text
+
 -- | 内部：单测超时秒数——未设置 / 空 → 120，0 关闭，非数字 → 120（不静默放大）。
 testTimeoutSecs : Member nEnv EnvOp r => Int -> Eff r Int
 testTimeoutSecs flagValueSecs =
@@ -173,21 +188,26 @@ runCombined parsed jobs timeout exec pkgTestsOnly noPkgTests pkgs root =
             ErrC e => toolError (diagText e)
             OkC seed =>
               do
-                suiteRc <-
-                  if pkgTestsOnly then
-                    pure 0
-                  else
+                idsR <- readIdsFile parsed
+                case idsR of
+                  ErrC e => toolError (diagText e)
+                  OkC ids =>
                     do
-                      suitesR <- collectSuites pkgs
-                      case suitesR of
-                        ErrC e => toolError (diagText e)
-                        OkC suites => runSuites parsed jobs timeout exec shard repeat seed suites 0
-                if noPkgTests then
-                  pure suiteRc
-                else
-                  do
-                    pkgRcR <- runPkgTests parsed jobs timeout shard root pkgs False
-                    combineRc suiteRc pkgRcR
+                      suiteRc <-
+                        if pkgTestsOnly then
+                          pure 0
+                        else
+                          do
+                            suitesR <- collectSuites pkgs
+                            case suitesR of
+                              ErrC e => toolError (diagText e)
+                              OkC suites => runSuites parsed jobs timeout exec shard repeat seed ids suites 0
+                      if noPkgTests then
+                        pure suiteRc
+                      else
+                        do
+                          pkgRcR <- runPkgTests parsed jobs timeout shard root pkgs False
+                          combineRc suiteRc pkgRcR
 
 -- | 内部：跑包内 typed / sidecar 阶段。
 runPkgTests : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> Maybe (Int, Int) -> String -> List Package -> Bool -> Eff r (Check Int)
@@ -225,13 +245,15 @@ collectSuites (pkg :: rest) =
             )
 
 -- | 内部：依次跑包 suite；桶下标按序号轮转。
-runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> List Suite -> Int -> Eff r Int
-runSuites _ _ _ _ _ _ _ [] _ = pure 0
-runSuites parsed jobs timeout exec shard repeat seed (suite :: rest) k =
+runSuites : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> Maybe (List String) -> List Suite -> Int -> Eff r Int
+runSuites _ _ _ _ _ _ _ _ [] _ = pure 0
+runSuites parsed jobs timeout exec shard repeat seed ids (suite :: rest) k =
   do
     rc <-
-      runSuite (suiteOptsOf parsed jobs timeout exec (fmap (shiftShard k) shard) repeat seed) suite
-    more <- runSuites parsed jobs timeout exec shard repeat seed rest (k + 1)
+      runSuite
+        (suiteOptsOf parsed jobs timeout exec (fmap (shiftShard k) shard) repeat seed ids)
+        suite
+    more <- runSuites parsed jobs timeout exec shard repeat seed ids rest (k + 1)
     pure (if rc /= 0 then rc else more)
 
 -- | 内部：桶下标轮转——`(i + k) mod n`。
@@ -244,8 +266,8 @@ shiftShard k pair =
   in (s - s / n * n, n)
 
 -- | 内部：拆包选项（字段顺序与 `SuiteOpts` 一致）。
-suiteOptsOf : Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> SuiteOpts
-suiteOptsOf parsed jobs timeout exec shard repeat seed =
+suiteOptsOf : Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> Maybe (List String) -> SuiteOpts
+suiteOptsOf parsed jobs timeout exec shard repeat seed ids =
   SuiteOpts
     jobs
     (flagSet parsed "list")
@@ -270,6 +292,7 @@ suiteOptsOf parsed jobs timeout exec shard repeat seed =
     (flagValues parsed "matrix")
     (flagValues parsed "backend")
     (flagValues parsed "area")
+    ids
     (flagSet parsed "inventory")
     repeat
     seed

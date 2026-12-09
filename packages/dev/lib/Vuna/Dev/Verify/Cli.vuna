@@ -11,6 +11,7 @@ import Vuna.Plugin.Command
 import Vuna.Plugin.Args
 import Vuna.Toolchain.Err
 import Vuna.Dev.Verify.Catalog
+import Vuna.Dev.Verify.Inventory
 import Vuna.Dev.Verify.Plan
 import Vuna.Dev.Verify.Run as Run
 import Vunac.Base.Check
@@ -167,7 +168,9 @@ checkCoverage spec =
         Just p => planOf (Registry "" [spec] []) p []
         Nothing => Plan "" [] [] 0
     nightlyMissing =
-      if isEmpty spec.checkOnly || memName "nightly" spec.checkOnly then
+      if isJust spec.checkSelect then
+        False
+      else if isEmpty spec.checkOnly || memName "nightly" spec.checkOnly then
         isEmpty nightly.planItems
       else
         False
@@ -210,7 +213,7 @@ planArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC plan =>
+                OkC (plan, _) =>
                   do
                     _ <- consolePrint (renderPlan parsed plan)
                     pure 0
@@ -230,13 +233,13 @@ runArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC plan =>
+                OkC (plan, suiteCases) =>
                   do
                     _ <- consolePrint "verify: ${plan.planProfile}, ${strOfInt (length plan.planItems)} items, ~${strOfInt plan.planEstimated}s"
                     case plan.planDeferred of
                       [] => consolePrint "\n"
                       _ => consolePrint ", deferred ${strOfInt (length plan.planDeferred)} to ${deferredOwner plan.planDeferred}\n"
-                    ran <- Run.runPlan reg (flagSet parsed "host") (maxInt 1 (flagInt 1 parsed "jobs")) (flagInt 0 parsed "timeout") plan.planItems
+                    ran <- Run.runPlan reg suiteCases (flagSet parsed "host") (maxInt 1 (flagInt 1 parsed "jobs")) (flagInt 0 parsed "timeout") plan.planItems
                     case ran of
                       ErrC e => toolError (diagText e)
                       OkC code => pure code
@@ -247,7 +250,7 @@ deferredOwner [] = ""
 deferredOwner ((_, owner) :: _) = owner
 
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
-planFromArgs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Parsed -> Eff r (Check Plan)
+planFromArgs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Parsed -> Eff r (Check (Plan, List SuiteCase))
 planFromArgs reg parsed =
   do
     changed <- changedLabels reg parsed
@@ -258,12 +261,48 @@ planFromArgs reg parsed =
     case profileOf profileName of
       Nothing => pure (err "未知 --profile：${profileName}（可选 ${join " / " profileNames}）")
       Just profile =>
-        if names /= [] then
-          case namedPlan reg profile names of
+        let
+          selected = if names /= [] then mapMaybe (findCheck reg) (map refName names) else selectedSpecs profile labels reg.registryChecks
+          needSuite = anySelectSpec selected
+        in do
+          suiteR <- if needSuite then loadSuiteCases reg else pure (OkC [])
+          case suiteR of
             ErrC e => pure (ErrC e)
-            OkC plan => pure (OkC plan)
-        else
-          pure $ OkC $ planOf reg profile labels
+            OkC suiteCases =>
+              let
+                problems = selectionProblems selected suiteCases
+              in if problems /= [] then
+                pure $ err $ join "\n" problems
+              else if names /= [] then
+                case namedPlan reg profile names of
+                  ErrC e => pure (ErrC e)
+                  OkC plan => pure (OkC (plan, suiteCases))
+              else
+                pure $ OkC (planOf reg profile labels, suiteCases)
+
+-- | 内部：任一条目带 `[suite]`。
+anySelectSpec : List CheckSpec -> Bool
+anySelectSpec [] = False
+anySelectSpec (spec :: rest) = if isJust spec.checkSelect then True else anySelectSpec rest
+
+-- | 内部：切片选择的 case 数下限。
+selectionProblems : List CheckSpec -> List SuiteCase -> List String
+selectionProblems specs suiteCases = concatMap (selectionProblem suiteCases) specs
+
+-- | 内部：单个切片的下限检查。
+selectionProblem : List SuiteCase -> CheckSpec -> List String
+selectionProblem suiteCases spec =
+  case spec.checkSelect of
+    Nothing => []
+    Just sel =>
+      let
+        count = natToInt $ length $ selectCases sel suiteCases
+      in if count >= sel.selMinCases then
+        []
+      else
+        [
+          "切片 ${spec.checkName} 只选中 ${strOfInt count} 个 case，低于下限 ${strOfInt sel.selMinCases}"
+        ]
 
 -- | 内部：按点名的 check 构造计划。
 namedPlan : Registry -> Profile -> List String -> Check Plan
@@ -301,8 +340,23 @@ namedItem spec ref =
     spec.checkName
     spec.checkCost
     (refShard ref)
-    spec.checkEstimate
+    (estimateOfNamed spec ref)
     (spec.checkCost == "fast")
+
+-- | 内部：点名切片的单桶估算。
+estimateOfNamed : CheckSpec -> String -> Int
+estimateOfNamed spec ref =
+  case spec.checkSelect of
+    Just sel =>
+      if refShard ref == "" then
+        spec.checkEstimate
+      else
+        ceilDivInt spec.checkEstimate (maxInt 1 sel.selShards)
+    Nothing => spec.checkEstimate
+
+-- | 内部：向上取整除法。
+ceilDivInt : Int -> Int -> Int
+ceilDivInt a b = if b <= 0 then a else (a + b - 1) / b
 
 -- | 内部：两个列表逐项组合。
 concatMap2 : (a -> b -> c) -> List a -> List b -> List c
@@ -419,7 +473,7 @@ unknownNeedsOf spec =
 
 -- | 内部：重件的 matrix 项。
 heavyEntry : PlanItem -> String
-heavyEntry item = matrixEntry item.itemId [refOf item] 1
+heavyEntry item = matrixEntry (refOf item) [refOf item] 1
 
 -- | 内部：是否 fast。
 isFastItem : PlanItem -> Bool

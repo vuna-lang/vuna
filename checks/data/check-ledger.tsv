@@ -41,7 +41,6 @@ vuna-tests-base	base area 切片（fast+integration）
 vuna-jitter	nightly top20 慢 case 重复运行的抖动 / 翻转探测
 vuna-tests-e2e	包内 e2e cost（sidecar / typed）完整集合
 vuna-tests-verify	纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发布前）
-vuna-tests-frontend	compiler-frontend area 切片（Canonical / 未知前端文件的兜底）
 vuna-tests-frontend-syntax	compiler-frontend 的语法 / 解析子切片
 vuna-tests-frontend-load	compiler-frontend 的包加载 / manifest / 宏子切片
 vuna-tests-gate	完整 fast+integration（main push / 本地）

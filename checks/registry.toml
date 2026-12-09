@@ -360,15 +360,7 @@ triggers = { seed = true }
 
 # ---------------------------------------------------------------- 测试切片
 
-[checks.vuna-tests-frontend]
-kind = "test"
-cost = "standard"
-estimate = 250
-script = "vuna-tests.sh"
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-triggers = { areas = ["compiler-frontend"] }
-env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "796" }
-only = ["pr", "merge"]
+
 
 [checks.vuna-tests-frontend-syntax]
 kind = "test"

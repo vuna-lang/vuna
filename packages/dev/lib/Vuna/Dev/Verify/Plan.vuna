@@ -39,6 +39,19 @@ planOf reg profile labels =
 addEstimate : Int -> PlanItem -> Int
 addEstimate acc item = acc + item.itemEstimate
 
+-- | 本 profile + 改动标签选中的 check。
+export selectedSpecs : Profile -> List String -> List CheckSpec -> List CheckSpec
+selectedSpecs profile labels specs = filter (selectedBy profile labels) specs
+
+-- | 选中的条目里是否有产品切片（决定是否需要读 inventory）。
+export needsSuite : Profile -> List String -> List CheckSpec -> Bool
+needsSuite profile labels specs = anyHasSelect (selectedSpecs profile labels specs)
+
+-- | 内部：任一条目带 `[suite]`。
+anyHasSelect : List CheckSpec -> Bool
+anyHasSelect [] = False
+anyHasSelect (spec :: rest) = if isJust spec.checkSelect then True else anyHasSelect rest
+
 -- | 内部：单个 check 是否进入本 profile。
 selectedBy : Profile -> List String -> CheckSpec -> Bool
 selectedBy profile labels spec =
@@ -78,13 +91,26 @@ anyName pred (x :: rest) = if pred x then True else anyName pred rest
 -- | 内部：把 check 展开成执行项；分片数是按估算时长的划分，不改变覆盖。
 expandItem : CheckSpec -> List PlanItem
 expandItem spec =
-  if spec.checkShard then
-    let
-      n = clampInt 1 8 (ceilDiv spec.checkEstimate 300)
-      per = ceilDiv spec.checkEstimate n
-    in map (\i => PlanItem spec.checkName spec.checkCost "${strFromInt i}/${strFromInt n}" per (itemEssentialOf spec)) (List.range 0 n)
-  else
-    [PlanItem spec.checkName spec.checkCost "" spec.checkEstimate (itemEssentialOf spec)]
+  case spec.checkSelect of
+    Just sel => expandSelect spec sel
+    Nothing =>
+      if spec.checkShard then
+        let
+          n = clampInt 1 8 (ceilDiv spec.checkEstimate 300)
+          per = ceilDiv spec.checkEstimate n
+        in map (\i => PlanItem spec.checkName spec.checkCost "${strFromInt i}/${strFromInt n}" per (itemEssentialOf spec)) (List.range 0 n)
+      else
+        [PlanItem spec.checkName spec.checkCost "" spec.checkEstimate (itemEssentialOf spec)]
+
+-- | 内部：产品切片按 case 分桶；桶数来自 `[suite].shards`。
+expandSelect : CheckSpec -> SelectSpec -> List PlanItem
+expandSelect spec sel =
+  let
+    n = clampInt 1 8 sel.selShards
+    per = ceilDiv spec.checkEstimate n
+  in map
+    (\i => PlanItem spec.checkName spec.checkCost (if n <= 1 then "" else "${strFromInt i}/${strFromInt n}") per (itemEssentialOf spec))
+    (List.range 0 n)
 
 -- | 内部：是否不可被预算推迟。
 itemEssentialOf : CheckSpec -> Bool
