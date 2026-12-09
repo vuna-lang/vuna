@@ -97,6 +97,7 @@ Vuna_runtime Vuna_runtime.ml
 @
 Core Core.ml Vuna_runtime
 Builtin_dCoreState Vunac/Builtin/CoreState.ml Vuna_runtime
+B_dContainer_dScope Base/Container/Scope.ml Vuna_runtime
 B_dClass_dTraversable Base/Class/Traversable.ml Vuna_runtime
 Vuna_deflocs Vuna_deflocs.ml Vuna_runtime
 B_dClass_dMonoid Base/Class/Monoid.ml Vuna_runtime
@@ -107,7 +108,7 @@ B_dData_dBits Base/Data/Bits.ml Vuna_runtime
 B_dClass_dEnumerate Base/Class/Enumerate.ml Core Vuna_runtime
 B_dClass_dHashable Base/Class/Hashable.ml Vuna_runtime B_dData_dBits
 B_dClass_dFoldable Base/Class/Foldable.ml Vuna_runtime B_dClass_dMonoid
-B_dContainer_dMutRef Base/Container/MutRef.ml Core Vuna_runtime
+B_dContainer_dMutRef Base/Container/MutRef.ml Core Vuna_runtime B_dContainer_dScope
 B_dEffect_dHost Base/Effect/Host.ml Core Vuna_runtime
 B_dClass_dEq Base/Class/Eq.ml Core Vuna_runtime
 @
@@ -141,7 +142,7 @@ B_dContainer_dArrayCore Base/Container/ArrayCore.ml Core Vuna_runtime B_dData_dL
 Base_dEncoding Vunac/Base/Encoding.ml Core Vuna_runtime B_dData_dList B_dData_dMaybe B_dData_dTuple
 Vuna_dTarget_dNative_dAbi Vuna/Target/Native/Abi.ml Core Vuna_dTarget_dNative_dPal Vuna_runtime B_dData_dList Vuna_dTarget_dNative_dModel
 Builtin Vunac/Builtin.ml Core Vuna_runtime B_dData_dList
-B_dContainer_dMutDynArray Base/Container/MutDynArray.ml Core Vuna_runtime B_dData_dList
+B_dContainer_dMutDynArray Base/Container/MutDynArray.ml Core Vuna_runtime B_dContainer_dScope B_dData_dList
 B_dData_dFloat Base/Data/Float.ml Core Vuna_runtime B_dData_dTuple_dOps B_dData_dList B_dData_dMaybe B_dData_dTuple
 B_dData_dString Base/Data/String.ml Core B_dClass_dHashable Vuna_runtime B_dData_dList B_dClass_dMonoid B_dData_dMaybe
 B_dContainer_dQueue Base/Container/Queue.ml Core Vuna_runtime B_dClass_dFoldable B_dData_dList B_dData_dMaybe B_dData_dTuple
