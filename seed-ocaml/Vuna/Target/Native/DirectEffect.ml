@@ -9,49 +9,49 @@ and t_FieldsRewrite = { f_FieldsRewrite_frItems : (string, Vuna_dIr_dModel.t_Ir)
 and t_AltsRewrite = { f_AltsRewrite_asItems : Vuna_dIr_dModel.t_IrAlt Core.t_List; f_AltsRewrite_asUses : int; f_AltsRewrite_asNonTail : bool }
 and t_AltRewrite = { f_AltRewrite_atAlt : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe; f_AltRewrite_atUses : int; f_AltRewrite_atNonTail : bool }
 
-# 30 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 30 "Vuna/Target/Native/DirectEffect.vuna"
 let v_directEffectIdBase = 400000000000000000
 
-# 34 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 34 "Vuna/Target/Native/DirectEffect.vuna"
 let v_freshBinderAt = (fun (n : int) (name : string) -> { Vuna_dIr_dModel.f_IrBinder_irBinderId = (0 - (v_directEffectIdBase + n)); Vuna_dIr_dModel.f_IrBinder_irBinderName = (Vuna_dIr_dModel.C_IrBName_IrBUser (name)); Vuna_dIr_dModel.f_IrBinder_irBinderErased = false; Vuna_dIr_dModel.f_IrBinder_irBinderTy = (B_dData_dMaybe.C_Maybe_Just (Vuna_dIr_dModel.C_IrTy_IrTyOpaque)) })
 
-# 50 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 50 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_cloneNameBump = (fun (g : string) (used : string Core.t_List) (fuel : int) -> (if (fuel <= 0) then (String.concat "" [g; "@dclause"; (string_of_int 1000)]) else (let cand = (String.concat "" [g; "@dclause"; (string_of_int fuel)]) in (if ((B_dData_dList.v_memName cand) used) then (((v_cloneNameBump g) used) (fuel - 1)) else cand))))
 
-# 42 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 42 "Vuna/Target/Native/DirectEffect.vuna"
 let v_cloneNameOf = (fun (g : string) (used : string Core.t_List) -> (let base = (g ^ "@dclause") in (if ((B_dData_dList.v_memName base) used) then (((v_cloneNameBump g) used) 1000) else base)))
 
-# 61 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 61 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_findDefByName = (fun (mc0 : string) (mc1 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__0, dtb__1) -> (if ((Vuna_dIr_dModel.v_irDefName dtb__0) = mc0) then (B_dData_dMaybe.C_Maybe_Just (dtb__0)) else ((v_findDefByName mc0) dtb__1))
   | Core.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 177 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 177 "Vuna/Target/Native/DirectEffect.vuna"
 let v_cloneFromOf = (fun (c : t_ClauseClone) -> (c).f_ClauseClone_ccFrom)
 
-# 181 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 181 "Vuna/Target/Native/DirectEffect.vuna"
 let v_cloneDefOf = (fun (c : t_ClauseClone) -> (c).f_ClauseClone_ccDef)
 
-# 185 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 185 "Vuna/Target/Native/DirectEffect.vuna"
 let v_cloneAnswerOf = (fun (c : t_ClauseClone) -> (c).f_ClauseClone_ccAnswer)
 
-# 229 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 229 "Vuna/Target/Native/DirectEffect.vuna"
 let[@tail_mod_cons] rec v_dedupeNames = (fun (mc0 : string Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__2, dtb__3) -> (if ((B_dData_dList.v_memName dtb__2) dtb__3) then (v_dedupeNames dtb__3) else (Core.C_List__x58__x58_ (dtb__2, (v_dedupeNames dtb__3))))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 234 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 234 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_lookupClone = (fun (mc0 : t_ClauseClone Core.t_List) (mc1 : string) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__4, dtb__5) -> (if ((v_cloneFromOf dtb__4) = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__4)) else ((v_lookupClone dtb__5) mc1))
   | Core.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 289 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 289 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isScalarBinder = (fun (b : Vuna_dIr_dModel.t_IrBinder) -> (let nd_uscrut1 = (b).Vuna_dIr_dModel.f_IrBinder_irBinderTy in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__6) -> (match dtb__6 with
   | Vuna_dIr_dModel.C_IrTy_IrTyInt -> true
@@ -61,7 +61,7 @@ let v_isScalarBinder = (fun (b : Vuna_dIr_dModel.t_IrBinder) -> (let nd_uscrut1 
   | _ -> false
 )))
 
-# 305 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 305 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_lookupWrapper = (fun (mc0 : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : string) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__7, dtb__8) -> (match dtb__7 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__9; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__10 } -> (if (dtb__9 = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__10)) else ((v_lookupWrapper dtb__8) mc1))
@@ -71,7 +71,7 @@ let rec v_lookupWrapper = (fun (mc0 : (string, t_Wrapper) B_dData_dTuple.t_Tuple
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 310 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 310 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_zipBinderArgs = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder Core.t_List) (mc1 : Vuna_dIr_dModel.t_Ir Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__11, dtb__12) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__13, dtb__14) -> (match ((v_zipBinderArgs dtb__12) dtb__14) with
@@ -90,7 +90,7 @@ let rec v_zipBinderArgs = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder Core.t_List) (m
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 320 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 320 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_lookupArg = (fun (mc0 : (int, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : int) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__18, dtb__19) -> (match dtb__18 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__20; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__21 } -> (if (dtb__20 = mc1) then (B_dData_dMaybe.C_Maybe_Just (dtb__21)) else ((v_lookupArg dtb__19) mc1))
@@ -100,7 +100,7 @@ let rec v_lookupArg = (fun (mc0 : (int, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_T
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 325 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 325 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_substArgs = (fun (fuel : int) (env : (int, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then e else (match e with
   | Vuna_dIr_dModel.C_Ir_IrVar (dtb__22) -> (match ((v_lookupArg env) (dtb__22).Vuna_dIr_dModel.f_IrBinder_irBinderId) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__23) -> dtb__23
@@ -129,13 +129,13 @@ let rec v_substArgs = (fun (fuel : int) (env : (int, Vuna_dIr_dModel.t_Ir) B_dDa
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__74) -> e
   | _ -> failwith "DT: impossible branch"
 )))
-# 357 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 357 "Vuna/Target/Native/DirectEffect.vuna"
 and v_substArgsList = (fun (fuel : int) (env : (int, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then xs else (match xs with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__75, dtb__76) -> (Core.C_List__x58__x58_ ((((v_substArgs (fuel - 1)) env) dtb__75), (((v_substArgsList (fuel - 1)) env) dtb__76)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 367 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 367 "Vuna/Target/Native/DirectEffect.vuna"
 and v_substArgsFields = (fun (fuel : int) (env : (int, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then fs else (let nd_uscrut3 = fs in (match nd_uscrut3 with
   | Core.C_List__x58__x58_ (dtb__77, dtb__78) -> (match dtb__77 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__79; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__80 } -> (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__79; B_dData_dTuple.f_Tuple2_t2_u1 = (((v_substArgs (fuel - 1)) env) dtb__80) }, (((v_substArgsFields (fuel - 1)) env) dtb__78)))
@@ -144,27 +144,27 @@ and v_substArgsFields = (fun (fuel : int) (env : (int, Vuna_dIr_dModel.t_Ir) B_d
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))))
-# 377 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 377 "Vuna/Target/Native/DirectEffect.vuna"
 and v_substArgsAlts = (fun (fuel : int) (env : (int, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then alts else (match alts with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__81, dtb__82) -> (Core.C_List__x58__x58_ ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (dtb__81).Vuna_dIr_dModel.f_IrAlt_irAltCtor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = (dtb__81).Vuna_dIr_dModel.f_IrAlt_irAltBinders; Vuna_dIr_dModel.f_IrAlt_irAltBody = (((v_substArgs (fuel - 1)) env) (dtb__81).Vuna_dIr_dModel.f_IrAlt_irAltBody) }, (((v_substArgsAlts (fuel - 1)) env) dtb__82)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 387 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 387 "Vuna/Target/Native/DirectEffect.vuna"
 and v_substArgsAltM = (fun (fuel : int) (env : (int, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then m else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__83) -> (B_dData_dMaybe.C_Maybe_Just ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (dtb__83).Vuna_dIr_dModel.f_IrAlt_irAltCtor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = (dtb__83).Vuna_dIr_dModel.f_IrAlt_irAltBinders; Vuna_dIr_dModel.f_IrAlt_irAltBody = (((v_substArgs (fuel - 1)) env) (dtb__83).Vuna_dIr_dModel.f_IrAlt_irAltBody) }))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 557 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 557 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_irSizeOfList = (fun (mc0 : Vuna_dIr_dModel.t_Ir Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__84, dtb__85) -> ((Vuna_dIr_dModel.v_irSize dtb__84) + (v_irSizeOfList dtb__85))
   | Core.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 397 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 397 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_inlineAppIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (let p = (Vuna_dIr_dAnalysis.v_flattenApp e) in (let head = (B_dData_dTuple_dOps.v_firstOf p) in (let args = (B_dData_dTuple_dOps.v_secondOf p) in (match head with
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__86) -> (match ((v_lookupWrapper ws) dtb__86) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__87) -> (match ((v_zipBinderArgs (dtb__87).f_Wrapper_wrBinders) args) with
@@ -177,9 +177,9 @@ let rec v_inlineAppIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 C
 )
   | _ -> ((((v_inlineAppKids ws) (fuel - 1)) head) args)
 )))))
-# 418 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 418 "Vuna/Target/Native/DirectEffect.vuna"
 and v_inlineAppKids = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (fuel : int) (head : Vuna_dIr_dModel.t_Ir) (args : Vuna_dIr_dModel.t_Ir Core.t_List) -> (let h = (((v_inlineWrappersIn ws) (fuel - 1)) head) in (let q = (((v_inlineListIn ws) (fuel - 1)) args) in { B_dData_dTuple.f_Tuple2_t2_u0 = ((Vuna_dIr_dSynthetic.v_applyAllIr (B_dData_dTuple_dOps.v_firstOf h)) (B_dData_dTuple_dOps.v_firstOf q)); B_dData_dTuple.f_Tuple2_t2_u1 = (if (B_dData_dTuple_dOps.v_secondOf h) then true else (B_dData_dTuple_dOps.v_secondOf q)) })))
-# 426 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 426 "Vuna/Target/Native/DirectEffect.vuna"
 and v_inlineWrappersIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = e; B_dData_dTuple.f_Tuple2_t2_u1 = false } else (match e with
   | Vuna_dIr_dModel.C_Ir_IrApp (dtb__89, dtb__90, dtb__91) -> (((v_inlineAppIn ws) (fuel - 1)) e)
   | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__92, dtb__93, dtb__94, dtb__95) -> (let q = (((v_inlineListIn ws) (fuel - 1)) dtb__95) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCtor (dtb__92, dtb__93, dtb__94, (B_dData_dTuple_dOps.v_firstOf q))); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf q) })
@@ -204,13 +204,13 @@ and v_inlineWrappersIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__140) -> { B_dData_dTuple.f_Tuple2_t2_u0 = e; B_dData_dTuple.f_Tuple2_t2_u1 = false }
   | _ -> failwith "DT: impossible branch"
 )))
-# 502 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 502 "Vuna/Target/Native/DirectEffect.vuna"
 and v_inlineListIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = xs; B_dData_dTuple.f_Tuple2_t2_u1 = false } else (match xs with
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = false }
   | Core.C_List__x58__x58_ (dtb__141, dtb__142) -> (let q = (((v_inlineWrappersIn ws) (fuel - 1)) dtb__141) in (let r = (((v_inlineListIn ws) (fuel - 1)) dtb__142) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Core.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_firstOf q), (B_dData_dTuple_dOps.v_firstOf r))); B_dData_dTuple.f_Tuple2_t2_u1 = (if (B_dData_dTuple_dOps.v_secondOf q) then true else (B_dData_dTuple_dOps.v_secondOf r)) }))
   | _ -> failwith "DT: impossible branch"
 )))
-# 516 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 516 "Vuna/Target/Native/DirectEffect.vuna"
 and v_inlineFieldsIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = fs; B_dData_dTuple.f_Tuple2_t2_u1 = false } else (let nd_uscrut3 = fs in (match nd_uscrut3 with
   | Core.C_List__x58__x58_ (dtb__143, dtb__144) -> (match dtb__143 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__145; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__146 } -> (let q = (((v_inlineWrappersIn ws) (fuel - 1)) dtb__146) in (let r = (((v_inlineFieldsIn ws) (fuel - 1)) dtb__144) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__145; B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_firstOf q) }, (B_dData_dTuple_dOps.v_firstOf r))); B_dData_dTuple.f_Tuple2_t2_u1 = (if (B_dData_dTuple_dOps.v_secondOf q) then true else (B_dData_dTuple_dOps.v_secondOf r)) }))
@@ -219,61 +219,61 @@ and v_inlineFieldsIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Co
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = false }
   | _ -> failwith "DT: impossible branch"
 ))))
-# 530 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 530 "Vuna/Target/Native/DirectEffect.vuna"
 and v_inlineAltsIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (fuel : int) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = alts; B_dData_dTuple.f_Tuple2_t2_u1 = false } else (match alts with
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = false }
   | Core.C_List__x58__x58_ (dtb__147, dtb__148) -> (let q = (((v_inlineWrappersIn ws) (fuel - 1)) (dtb__147).Vuna_dIr_dModel.f_IrAlt_irAltBody) in (let r = (((v_inlineAltsIn ws) (fuel - 1)) dtb__148) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Core.C_List__x58__x58_ ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (dtb__147).Vuna_dIr_dModel.f_IrAlt_irAltCtor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = (dtb__147).Vuna_dIr_dModel.f_IrAlt_irAltBinders; Vuna_dIr_dModel.f_IrAlt_irAltBody = (B_dData_dTuple_dOps.v_firstOf q) }, (B_dData_dTuple_dOps.v_firstOf r))); B_dData_dTuple.f_Tuple2_t2_u1 = (if (B_dData_dTuple_dOps.v_secondOf q) then true else (B_dData_dTuple_dOps.v_secondOf r)) }))
   | _ -> failwith "DT: impossible branch"
 )))
-# 544 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 544 "Vuna/Target/Native/DirectEffect.vuna"
 and v_inlineAltMIn = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (fuel : int) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = false } else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = false }
   | B_dData_dMaybe.C_Maybe_Just (dtb__149) -> (let q = (((v_inlineWrappersIn ws) (fuel - 1)) (dtb__149).Vuna_dIr_dModel.f_IrAlt_irAltBody) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dMaybe.C_Maybe_Just ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (dtb__149).Vuna_dIr_dModel.f_IrAlt_irAltCtor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = (dtb__149).Vuna_dIr_dModel.f_IrAlt_irAltBinders; Vuna_dIr_dModel.f_IrAlt_irAltBody = (B_dData_dTuple_dOps.v_firstOf q) })); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf q) })
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 575 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 575 "Vuna/Target/Native/DirectEffect.vuna"
 let v_inlineDefOnce = (fun (mc0 : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef) -> (match mc1 with
   | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__150, dtb__151, dtb__152, dtb__153, dtb__154, dtb__155, dtb__156, dtb__157) -> (let q = (((v_inlineWrappersIn mc0) (64 + (8 * (Vuna_dIr_dModel.v_irSize dtb__154)))) dtb__154) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrDef_IrDef (dtb__150, dtb__151, dtb__152, dtb__153, (B_dData_dTuple_dOps.v_firstOf q), dtb__155, dtb__156, dtb__157)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf q) })
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 566 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 566 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_inlineDefsOnceGo = (fun (mc0 : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef Core.t_List) (mc2 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__158, dtb__159) -> (let p = ((v_inlineDefOnce mc0) dtb__158) in (let q = (((v_inlineDefsOnceGo mc0) (Core.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_firstOf p), mc1))) dtb__159) in { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dTuple_dOps.v_firstOf q); B_dData_dTuple.f_Tuple2_t2_u1 = (if (B_dData_dTuple_dOps.v_secondOf p) then true else (B_dData_dTuple_dOps.v_secondOf q)) }))
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = (B_dData_dList.v_reverse mc1); B_dData_dTuple.f_Tuple2_t2_u1 = false }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 562 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 562 "Vuna/Target/Native/DirectEffect.vuna"
 let v_inlineDefsOnce = (fun (ws : (string, t_Wrapper) B_dData_dTuple.t_Tuple2 Core.t_List) (ds : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (((v_inlineDefsOnceGo ws) Core.C_List_Nil) ds))
 
-# 612 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 612 "Vuna/Target/Native/DirectEffect.vuna"
 let v_coreHandlerNames = (Core.C_List__x58__x58_ ("Core.handleCore", (Core.C_List__x58__x58_ ("Core.handleCoreAt", (Core.C_List__x58__x58_ ("Core.handleCoreLin", (Core.C_List__x58__x58_ ("Core.handleWith", (Core.C_List__x58__x58_ ("Core.handleWithAt", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleCore", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleCoreAt", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleCoreLin", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleWith", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleWithAt", Core.C_List_Nil))))))))))))))))))))
 
-# 628 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 628 "Vuna/Target/Native/DirectEffect.vuna"
 let v_coreHandlerIdNames = (Core.C_List__x58__x58_ ("Core.handleCoreId", (Core.C_List__x58__x58_ ("Core.handleCoreAtId", (Core.C_List__x58__x58_ ("Core.handleCoreLinId", (Core.C_List__x58__x58_ ("Core.handleWithId", (Core.C_List__x58__x58_ ("Core.handleWithAtId", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleCoreId", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleCoreAtId", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleCoreLinId", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleWithId", (Core.C_List__x58__x58_ ("Base.Effect.Core.handleWithAtId", Core.C_List_Nil))))))))))))))))))))
 
-# 645 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 645 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isHandlerCombinator = (fun (n : string) -> (if ((B_dData_dList.v_memName n) v_coreHandlerNames) then true else ((B_dData_dList.v_memName n) v_coreHandlerIdNames)))
 
-# 649 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 649 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isExpandableCombinator = (fun (n : string) -> ((B_dData_dList.v_memName n) v_coreHandlerIdNames))
 
-# 653 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 653 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isWithHandler = (fun (n : string) -> (if (if (if (n = "Core.handleWithId") then true else (n = "Base.Effect.Core.handleWithId")) then true else (n = "Core.handleWithAtId")) then true else (n = "Base.Effect.Core.handleWithAtId")))
 
-# 681 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 681 "Vuna/Target/Native/DirectEffect.vuna"
 let v_opHIndex = (fun (name : string) -> (if (v_isWithHandler name) then 6 else 5))
 
-# 704 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 704 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_nthIr = (fun (i : int) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (i < 0) then B_dData_dMaybe.C_Maybe_Nothing else (match xs with
   | Core.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | Core.C_List__x58__x58_ (dtb__160, dtb__161) -> (if (i = 0) then (B_dData_dMaybe.C_Maybe_Just (dtb__160)) else ((v_nthIr (i - 1)) dtb__161))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 692 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 692 "Vuna/Target/Native/DirectEffect.vuna"
 let v_argIdsOf = (fun (name : string) (args : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (v_isWithHandler name) then (let nd_uscrut2 = { B_dData_dTuple.f_Tuple4_t4_u0 = ((v_nthIr 2) args); B_dData_dTuple.f_Tuple4_t4_u1 = ((v_nthIr 3) args); B_dData_dTuple.f_Tuple4_t4_u2 = ((v_nthIr 4) args); B_dData_dTuple.f_Tuple4_t4_u3 = ((v_nthIr 5) args) } in (match nd_uscrut2 with
   | { B_dData_dTuple.f_Tuple4_t4_u0 = dtb__162; B_dData_dTuple.f_Tuple4_t4_u1 = dtb__163; B_dData_dTuple.f_Tuple4_t4_u2 = dtb__164; B_dData_dTuple.f_Tuple4_t4_u3 = dtb__165 } -> (match dtb__162 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__166) -> (match dtb__163 with
@@ -306,16 +306,16 @@ let v_argIdsOf = (fun (name : string) (args : Vuna_dIr_dModel.t_Ir Core.t_List) 
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 720 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 720 "Vuna/Target/Native/DirectEffect.vuna"
 let v_buildHandle = (fun (keyId : Vuna_dIr_dModel.t_Ir) (nameId : Vuna_dIr_dModel.t_Ir) (ret : Vuna_dIr_dModel.t_Ir) (opH : Vuna_dIr_dModel.t_Ir) (comp : Vuna_dIr_dModel.t_Ir) (next : int) -> (let u = ((v_freshBinderAt next) ("__dHandleU" ^ (string_of_int next))) in (let fN = (next + 1) in (let f = ((v_freshBinderAt fN) ("__dHandleF" ^ (string_of_int fN))) in (let alt = { Vuna_dIr_dModel.f_IrAlt_irAltCtor = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dModel.v_irEffTypeName; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dIr_dModel.v_irEffMkCtor })); Vuna_dIr_dModel.f_IrAlt_irAltBinders = (Core.C_List__x58__x58_ (f, Core.C_List_Nil)); Vuna_dIr_dModel.f_IrAlt_irAltBody = (Vuna_dIr_dModel.C_Ir_IrRtApp ((Vuna_dIr_dSym.C_IrRtSym_RtM (Vuna_dIr_dSym.C_IrRtMachineSym_RtIrDHandle)), (Core.C_List__x58__x58_ (keyId, (Core.C_List__x58__x58_ (nameId, (Core.C_List__x58__x58_ (ret, (Core.C_List__x58__x58_ (opH, (Core.C_List__x58__x58_ ((Vuna_dIr_dModel.C_Ir_IrVar (f)), Core.C_List_Nil)))))))))))) } in (let body = (Vuna_dIr_dModel.C_Ir_IrCase ((B_dData_dMaybe.C_Maybe_Just ((Vuna_dIr_dModel.C_IrTy_IrTyData (Vuna_dIr_dModel.v_irEffTypeName, Core.C_List_Nil)))), B_dData_dMaybe.C_Maybe_Nothing, comp, (Core.C_List__x58__x58_ (alt, Core.C_List_Nil)))) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCtor (Vuna_dIr_dModel.v_irEffTypeName, Vuna_dIr_dModel.v_irEffMkCtor, B_dData_dMaybe.C_Maybe_Nothing, (Core.C_List__x58__x58_ ((Vuna_dIr_dModel.C_Ir_IrLam ((Core.C_List__x58__x58_ (u, Core.C_List_Nil)), B_dData_dMaybe.C_Maybe_Nothing, body)), Core.C_List_Nil)))); B_dData_dTuple.f_Tuple2_t2_u1 = (next + 2) }))))))
 
-# 736 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 736 "Vuna/Target/Native/DirectEffect.vuna"
 let v_buildHandleAnswer = (fun (keyId : Vuna_dIr_dModel.t_Ir) (nameId : Vuna_dIr_dModel.t_Ir) (ret : Vuna_dIr_dModel.t_Ir) (opH : Vuna_dIr_dModel.t_Ir) (comp : Vuna_dIr_dModel.t_Ir) (next : int) -> (let uN = next in (let u = ((v_freshBinderAt uN) ("__dAnsU" ^ (string_of_int uN))) in (let fN = (next + 1) in (let f = ((v_freshBinderAt fN) ("__dAnsF" ^ (string_of_int fN))) in (let u2N = (next + 2) in (let u2 = ((v_freshBinderAt u2N) ("__dAnsU2" ^ (string_of_int u2N))) in (let alt = { Vuna_dIr_dModel.f_IrAlt_irAltCtor = (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Vuna_dIr_dModel.v_irEffTypeName; B_dData_dTuple.f_Tuple2_t2_u1 = Vuna_dIr_dModel.v_irEffMkCtor })); Vuna_dIr_dModel.f_IrAlt_irAltBinders = (Core.C_List__x58__x58_ (f, Core.C_List_Nil)); Vuna_dIr_dModel.f_IrAlt_irAltBody = (Vuna_dIr_dModel.C_Ir_IrRtApp ((Vuna_dIr_dSym.C_IrRtSym_RtM (Vuna_dIr_dSym.C_IrRtMachineSym_RtIrDHandleA)), (Core.C_List__x58__x58_ (keyId, (Core.C_List__x58__x58_ (nameId, (Core.C_List__x58__x58_ (ret, (Core.C_List__x58__x58_ (opH, (Core.C_List__x58__x58_ ((Vuna_dIr_dModel.C_Ir_IrVar (f)), Core.C_List_Nil)))))))))))) } in (let innerBody = (Vuna_dIr_dModel.C_Ir_IrCase ((B_dData_dMaybe.C_Maybe_Just ((Vuna_dIr_dModel.C_IrTy_IrTyData (Vuna_dIr_dModel.v_irEffTypeName, Core.C_List_Nil)))), B_dData_dMaybe.C_Maybe_Nothing, comp, (Core.C_List__x58__x58_ (alt, Core.C_List_Nil)))) in (let inner = (Vuna_dIr_dModel.C_Ir_IrCtor (Vuna_dIr_dModel.v_irEffTypeName, Vuna_dIr_dModel.v_irEffMkCtor, B_dData_dMaybe.C_Maybe_Nothing, (Core.C_List__x58__x58_ ((Vuna_dIr_dModel.C_Ir_IrLam ((Core.C_List__x58__x58_ (u2, Core.C_List_Nil)), B_dData_dMaybe.C_Maybe_Nothing, innerBody)), Core.C_List_Nil)))) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_Ir_IrCtor (Vuna_dIr_dModel.v_irEffTypeName, Vuna_dIr_dModel.v_irEffMkCtor, B_dData_dMaybe.C_Maybe_Nothing, (Core.C_List__x58__x58_ ((Vuna_dIr_dModel.C_Ir_IrLam ((Core.C_List__x58__x58_ (u, Core.C_List_Nil)), B_dData_dMaybe.C_Maybe_Nothing, inner)), Core.C_List_Nil)))); B_dData_dTuple.f_Tuple2_t2_u1 = (next + 3) }))))))))))
 
-# 714 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 714 "Vuna/Target/Native/DirectEffect.vuna"
 let v_buildHandleFor = (fun (mc0 : bool) (mc1 : Vuna_dIr_dModel.t_Ir) (mc2 : Vuna_dIr_dModel.t_Ir) (mc3 : Vuna_dIr_dModel.t_Ir) (mc4 : Vuna_dIr_dModel.t_Ir) (mc5 : Vuna_dIr_dModel.t_Ir) (mc6 : int) -> (if mc0 then ((((((v_buildHandleAnswer mc1) mc2) mc3) mc4) mc5) mc6) else ((((((v_buildHandle mc1) mc2) mc3) mc4) mc5) mc6)))
 
-# 763 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 763 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isAnswerTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__178) -> (match dtb__178 with
   | Vuna_dIr_dModel.C_IrTy_IrTyData (dtb__179, dtb__180) -> (dtb__179 = Vuna_dIr_dModel.v_irEffTypeName)
@@ -324,23 +324,23 @@ let v_isAnswerTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) ->
   | _ -> false
 ))
 
-# 773 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 773 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_peelFun = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrTy_IrTyFun (dtb__181, dtb__182) -> (v_peelFun dtb__182)
   | _ -> mc0
 ))
 
-# 768 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 768 "Vuna/Target/Native/DirectEffect.vuna"
 let v_resultTyOf = (fun (mc0 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__183) -> (B_dData_dMaybe.C_Maybe_Just ((v_peelFun dtb__183)))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 779 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 779 "Vuna/Target/Native/DirectEffect.vuna"
 let v_defIsAnswer = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (v_isAnswerTy (v_resultTyOf (Vuna_dIr_dModel.v_irDefTy d))))
 
-# 1013 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1013 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isAbortResult = (fun (mc0 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__184) -> (match dtb__184 with
   | Vuna_dIr_dModel.C_IrTy_IrTyRef (dtb__185) -> true
@@ -355,7 +355,7 @@ let v_isAbortResult = (fun (mc0 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe)
   | _ -> false
 ))
 
-# 1024 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1024 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_stripClauseWrap = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrApp (dtb__189, dtb__190, dtb__191) -> (match dtb__190 with
   | Vuna_dIr_dModel.C_Ir_IrRt (dtb__192) -> (match dtb__192 with
@@ -371,13 +371,13 @@ let rec v_stripClauseWrap = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | _ -> mc0
 ))
 
-# 112 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 112 "Vuna/Target/Native/DirectEffect.vuna"
 let v_globalClauseOf = (fun (opH : Vuna_dIr_dModel.t_Ir) -> (match (v_stripClauseWrap opH) with
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__197) -> (Core.C_List__x58__x58_ (dtb__197, Core.C_List_Nil))
   | _ -> Core.C_List_Nil
 ))
 
-# 68 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 68 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_clauseGlobalsOf = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then Core.C_List_Nil else (match e with
   | Vuna_dIr_dModel.C_Ir_IrApp (dtb__198, dtb__199, dtb__200) -> (let p = (Vuna_dIr_dAnalysis.v_flattenApp e) in (let head = (B_dData_dTuple_dOps.v_firstOf p) in (let args = (B_dData_dTuple_dOps.v_secondOf p) in (let inner = ((v_clauseGlobalsOfList (fuel - 1)) args) in (match head with
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__201) -> (if (if (v_isExpandableCombinator dtb__201) then ((B_dData_dList.v_length args) = 7) else false) then (match ((v_nthIr (v_opHIndex dtb__201)) args) with
@@ -409,45 +409,45 @@ let rec v_clauseGlobalsOf = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if 
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__251) -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 )))
-# 120 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 120 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseGlobalsOfList = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then Core.C_List_Nil else (match xs with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__252, dtb__253) -> ((B_dData_dList.v_append ((v_clauseGlobalsOf (fuel - 1)) dtb__252)) ((v_clauseGlobalsOfList (fuel - 1)) dtb__253))
   | _ -> failwith "DT: impossible branch"
 )))
-# 131 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 131 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseGlobalsOfFields = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then Core.C_List_Nil else (match fs with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__254, dtb__255) -> ((B_dData_dList.v_append ((v_clauseGlobalsOf (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf dtb__254))) ((v_clauseGlobalsOfFields (fuel - 1)) dtb__255))
   | _ -> failwith "DT: impossible branch"
 )))
-# 142 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 142 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseGlobalsOfAlts = (fun (fuel : int) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then Core.C_List_Nil else (match alts with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__256, dtb__257) -> ((B_dData_dList.v_append ((v_clauseGlobalsOf (fuel - 1)) (dtb__256).Vuna_dIr_dModel.f_IrAlt_irAltBody)) ((v_clauseGlobalsOfAlts (fuel - 1)) dtb__257))
   | _ -> failwith "DT: impossible branch"
 )))
-# 153 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 153 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseGlobalsOfAltM = (fun (fuel : int) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then Core.C_List_Nil else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> Core.C_List_Nil
   | B_dData_dMaybe.C_Maybe_Just (dtb__258) -> ((v_clauseGlobalsOf (fuel - 1)) (dtb__258).Vuna_dIr_dModel.f_IrAlt_irAltBody)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 164 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 164 "Vuna/Target/Native/DirectEffect.vuna"
 let v_clauseGlobalsOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> Core.C_List_Nil
   | B_dData_dMaybe.C_Maybe_Just (dtb__259) -> ((v_clauseGlobalsOf (64 + (8 * (Vuna_dIr_dModel.v_irSize dtb__259)))) dtb__259)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1034 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1034 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isRuntimeBinder = (fun (b : Vuna_dIr_dModel.t_IrBinder) -> (Core.v_not (b).Vuna_dIr_dModel.f_IrBinder_irBinderErased))
 
-# 1030 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1030 "Vuna/Target/Native/DirectEffect.vuna"
 let v_runtimeBindersOf = (fun (bs : Vuna_dIr_dModel.t_IrBinder Core.t_List) -> ((B_dData_dList.v_filter v_isRuntimeBinder) bs))
 
-# 1038 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1038 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isFunBinder = (fun (b : Vuna_dIr_dModel.t_IrBinder) -> (let nd_uscrut1 = (b).Vuna_dIr_dModel.f_IrBinder_irBinderTy in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__260) -> (match dtb__260 with
   | Vuna_dIr_dModel.C_IrTy_IrTyFun (dtb__261, dtb__262) -> true
@@ -456,19 +456,19 @@ let v_isFunBinder = (fun (b : Vuna_dIr_dModel.t_IrBinder) -> (let nd_uscrut1 = (
   | _ -> false
 )))
 
-# 1045 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1045 "Vuna/Target/Native/DirectEffect.vuna"
 let v_isVarOf = (fun (k : Vuna_dIr_dModel.t_IrBinder) (x : Vuna_dIr_dModel.t_Ir) -> (match (v_stripClauseWrap x) with
   | Vuna_dIr_dModel.C_Ir_IrVar (dtb__263) -> ((Vuna_dIr_dModel.v_sameBinderId dtb__263) k)
   | _ -> false
 ))
 
-# 1086 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1086 "Vuna/Target/Native/DirectEffect.vuna"
 let v_addUses = (fun (a : int) (b : int) -> (if ((a + b) <= 1) then (B_dData_dMaybe.C_Maybe_Just ((a + b))) else B_dData_dMaybe.C_Maybe_Nothing))
 
-# 1090 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1090 "Vuna/Target/Native/DirectEffect.vuna"
 let v_maxUses = (fun (a : int) (b : int) -> (if (a >= b) then a else b))
 
-# 1095 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1095 "Vuna/Target/Native/DirectEffect.vuna"
 let v_resumeArgsOf = (fun (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.t_Ir) -> (let p = (Vuna_dIr_dAnalysis.v_flattenApp e) in (let head = (B_dData_dTuple_dOps.v_firstOf p) in (let args = (B_dData_dTuple_dOps.v_secondOf p) in (let nd_uscrut5 = head in (match nd_uscrut5 with
   | Vuna_dIr_dModel.C_Ir_IrRt (dtb__264) -> (match dtb__264 with
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__265) -> (match dtb__265 with
@@ -485,7 +485,7 @@ let v_resumeArgsOf = (fun (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))))))
 
-# 1542 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1542 "Vuna/Target/Native/DirectEffect.vuna"
 let v_residualContract = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc0 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectSelf -> true
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectHandleId -> true
@@ -493,7 +493,7 @@ let v_residualContract = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (mat
   | _ -> false
 ))
 
-# 1515 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1515 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_residualExpr = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__269) -> false
   | Vuna_dIr_dModel.C_Ir_IrBool (dtb__270) -> false
@@ -524,32 +524,32 @@ let rec v_residualExpr = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__322) -> (v_isHandlerCombinator dtb__322)
   | _ -> failwith "DT: impossible branch"
 ))
-# 1549 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1549 "Vuna/Target/Native/DirectEffect.vuna"
 and v_anyResidual = (fun (mc0 : Vuna_dIr_dModel.t_Ir Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__323, dtb__324) -> (if (v_residualExpr dtb__323) then true else (v_anyResidual dtb__324))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
-# 1554 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1554 "Vuna/Target/Native/DirectEffect.vuna"
 and v_anyResidualFields = (fun (mc0 : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__325, dtb__326) -> (if (v_residualExpr (B_dData_dTuple_dOps.v_secondOf dtb__325)) then true else (v_anyResidualFields dtb__326))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
-# 1559 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1559 "Vuna/Target/Native/DirectEffect.vuna"
 and v_anyResidualAlts = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__327, dtb__328) -> (if (v_residualExpr (dtb__327).Vuna_dIr_dModel.f_IrAlt_irAltBody) then true else (v_anyResidualAlts dtb__328))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
-# 1564 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1564 "Vuna/Target/Native/DirectEffect.vuna"
 and v_residualAltM = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__329) -> (v_residualExpr (dtb__329).Vuna_dIr_dModel.f_IrAlt_irAltBody)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1506 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1506 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_anyDefResidual = (fun (mc0 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__330, dtb__331) -> (match (Vuna_dIr_dModel.v_irDefBody dtb__330) with
   | B_dData_dMaybe.C_Maybe_Nothing -> (v_anyDefResidual dtb__331)
@@ -560,7 +560,7 @@ let rec v_anyDefResidual = (fun (mc0 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1572 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1572 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_usesBinder = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then 0 else (match e with
   | Vuna_dIr_dModel.C_Ir_IrVar (dtb__333) -> (if ((Vuna_dIr_dModel.v_sameBinderId dtb__333) k) then 1 else 0)
   | Vuna_dIr_dModel.C_Ir_IrCtor (dtb__334, dtb__335, dtb__336, dtb__337) -> (((v_usesList (fuel - 1)) k) dtb__337)
@@ -585,39 +585,39 @@ let rec v_usesBinder = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (e : V
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__384) -> 0
   | _ -> failwith "DT: impossible branch"
 )))
-# 1601 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1601 "Vuna/Target/Native/DirectEffect.vuna"
 and v_usesList = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then 0 else (match xs with
   | Core.C_List_Nil -> 0
   | Core.C_List__x58__x58_ (dtb__385, dtb__386) -> ((((v_usesBinder (fuel - 1)) k) dtb__385) + (((v_usesList (fuel - 1)) k) dtb__386))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1611 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1611 "Vuna/Target/Native/DirectEffect.vuna"
 and v_usesFields = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then 0 else (match fs with
   | Core.C_List_Nil -> 0
   | Core.C_List__x58__x58_ (dtb__387, dtb__388) -> ((((v_usesBinder (fuel - 1)) k) (B_dData_dTuple_dOps.v_secondOf dtb__387)) + (((v_usesFields (fuel - 1)) k) dtb__388))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1621 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1621 "Vuna/Target/Native/DirectEffect.vuna"
 and v_usesAlts = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then 0 else (match alts with
   | Core.C_List_Nil -> 0
   | Core.C_List__x58__x58_ (dtb__389, dtb__390) -> ((((v_usesBinder (fuel - 1)) k) (dtb__389).Vuna_dIr_dModel.f_IrAlt_irAltBody) + (((v_usesAlts (fuel - 1)) k) dtb__390))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1631 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1631 "Vuna/Target/Native/DirectEffect.vuna"
 and v_usesAltM = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then 0 else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> 0
   | B_dData_dMaybe.C_Maybe_Just (dtb__391) -> (((v_usesBinder (fuel - 1)) k) (dtb__391).Vuna_dIr_dModel.f_IrAlt_irAltBody)
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 281 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 281 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_allForwardable = (fun (mc0 : Vuna_dIr_dModel.t_IrBinder Core.t_List) (mc1 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__392, dtb__393) -> (let n = (((v_usesBinder (64 + (8 * (Vuna_dIr_dModel.v_irSize mc1)))) dtb__392) mc1) in (if (if (n <= 1) then true else (if (v_isScalarBinder dtb__392) then (n <= 4) else false)) then ((v_allForwardable dtb__393) mc1) else false))
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 261 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 261 "Vuna/Target/Native/DirectEffect.vuna"
 let v_wrapperOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (let nd_uscrut1 = (Vuna_dIr_dModel.v_irDefBody d) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__394) -> (match dtb__394 with
   | Vuna_dIr_dModel.C_Ir_IrLam (dtb__395, dtb__396, dtb__397) -> (let rbs = (v_runtimeBindersOf dtb__395) in (let p = (Vuna_dIr_dAnalysis.v_flattenApp dtb__397) in (match (B_dData_dTuple_dOps.v_firstOf p) with
@@ -630,7 +630,7 @@ let v_wrapperOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (let nd_uscrut1 = (Vu
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 297 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 297 "Vuna/Target/Native/DirectEffect.vuna"
 let[@tail_mod_cons] rec v_collectWrappers = (fun (mc0 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__399, dtb__400) -> (match (v_wrapperOfDef dtb__399) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__401) -> (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.v_irDefName dtb__399); B_dData_dTuple.f_Tuple2_t2_u1 = dtb__401 }, (v_collectWrappers dtb__400)))
@@ -641,10 +641,10 @@ let[@tail_mod_cons] rec v_collectWrappers = (fun (mc0 : Vuna_dIr_dModel.t_IrDef 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 582 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 582 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_inlineWrappers = (fun (fuel : int) (defs : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (if (fuel <= 0) then defs else (let ws = (v_collectWrappers defs) in (let p = ((v_inlineDefsOnce ws) defs) in (if (B_dData_dTuple_dOps.v_secondOf p) then ((v_inlineWrappers (fuel - 1)) (B_dData_dTuple_dOps.v_firstOf p)) else defs)))))
 
-# 933 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 933 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_betaReduceAll = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then e else (match e with
   | Vuna_dIr_dModel.C_Ir_IrApp (dtb__402, dtb__403, dtb__404) -> (let p = (Vuna_dIr_dAnalysis.v_flattenApp e) in (let h = ((v_betaReduceAll (fuel - 1)) (B_dData_dTuple_dOps.v_firstOf p)) in (let args = ((v_betaReduceList (fuel - 1)) (B_dData_dTuple_dOps.v_secondOf p)) in (match h with
   | Vuna_dIr_dModel.C_Ir_IrLam (dtb__405, dtb__406, dtb__407) -> (match ((v_zipBinderArgs (v_runtimeBindersOf dtb__405)) args) with
@@ -676,13 +676,13 @@ let rec v_betaReduceAll = (fun (fuel : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (f
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__457) -> e
   | _ -> failwith "DT: impossible branch"
 )))
-# 972 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 972 "Vuna/Target/Native/DirectEffect.vuna"
 and v_betaReduceList = (fun (fuel : int) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then xs else (match xs with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__458, dtb__459) -> (Core.C_List__x58__x58_ (((v_betaReduceAll (fuel - 1)) dtb__458), ((v_betaReduceList (fuel - 1)) dtb__459)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 982 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 982 "Vuna/Target/Native/DirectEffect.vuna"
 and v_betaReduceFields = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then fs else (let nd_uscrut2 = fs in (match nd_uscrut2 with
   | Core.C_List__x58__x58_ (dtb__460, dtb__461) -> (match dtb__460 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__462; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__463 } -> (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__462; B_dData_dTuple.f_Tuple2_t2_u1 = ((v_betaReduceAll (fuel - 1)) dtb__463) }, ((v_betaReduceFields (fuel - 1)) dtb__461)))
@@ -691,23 +691,23 @@ and v_betaReduceFields = (fun (fuel : int) (fs : (string, Vuna_dIr_dModel.t_Ir) 
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))))
-# 992 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 992 "Vuna/Target/Native/DirectEffect.vuna"
 and v_betaReduceAlts = (fun (fuel : int) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then alts else (match alts with
   | Core.C_List_Nil -> Core.C_List_Nil
   | Core.C_List__x58__x58_ (dtb__464, dtb__465) -> (Core.C_List__x58__x58_ ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (dtb__464).Vuna_dIr_dModel.f_IrAlt_irAltCtor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = (dtb__464).Vuna_dIr_dModel.f_IrAlt_irAltBinders; Vuna_dIr_dModel.f_IrAlt_irAltBody = ((v_betaReduceAll (fuel - 1)) (dtb__464).Vuna_dIr_dModel.f_IrAlt_irAltBody) }, ((v_betaReduceAlts (fuel - 1)) dtb__465)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 1002 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1002 "Vuna/Target/Native/DirectEffect.vuna"
 and v_betaReduceAltM = (fun (fuel : int) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then m else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__466) -> (B_dData_dMaybe.C_Maybe_Just ({ Vuna_dIr_dModel.f_IrAlt_irAltCtor = (dtb__466).Vuna_dIr_dModel.f_IrAlt_irAltCtor; Vuna_dIr_dModel.f_IrAlt_irAltBinders = (dtb__466).Vuna_dIr_dModel.f_IrAlt_irAltBinders; Vuna_dIr_dModel.f_IrAlt_irAltBody = ((v_betaReduceAll (fuel - 1)) (dtb__466).Vuna_dIr_dModel.f_IrAlt_irAltBody) }))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1052 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1052 "Vuna/Target/Native/DirectEffect.vuna"
 let v_kFreeAt = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.t_Ir) -> ((((v_usesBinder fuel) k) e) = 0))
 
-# 1112 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1112 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_clauseGo = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match e with
   | Vuna_dIr_dModel.C_Ir_IrVar (dtb__467) -> (if ((Vuna_dIr_dModel.v_sameBinderId dtb__467) k) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just ({ f_ClauseRewrite_crBody = e; f_ClauseRewrite_crUses = 0; f_ClauseRewrite_crNonTail = false })))
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__468) -> (B_dData_dMaybe.C_Maybe_Just ({ f_ClauseRewrite_crBody = e; f_ClauseRewrite_crUses = 0; f_ClauseRewrite_crNonTail = false }))
@@ -828,7 +828,7 @@ let rec v_clauseGo = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_Ir
   | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__538, dtb__539, dtb__540, dtb__541, dtb__542) -> (if (((v_kFreeAt (fuel - 1)) k) e) then (B_dData_dMaybe.C_Maybe_Just ({ f_ClauseRewrite_crBody = e; f_ClauseRewrite_crUses = 0; f_ClauseRewrite_crNonTail = false })) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> failwith "DT: impossible branch"
 )))
-# 1214 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1214 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseApp = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.t_Ir) -> (match ((v_resumeArgsOf k) e) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__543) -> (let nd_uscrut6 = dtb__543 in (match nd_uscrut6 with
   | Core.C_List__x58__x58_ (dtb__544, dtb__545) -> (match dtb__545 with
@@ -840,7 +840,7 @@ and v_clauseApp = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_IrBin
   | B_dData_dMaybe.C_Maybe_Nothing -> (((v_clauseListApp (fuel - 1)) k) e)
   | _ -> failwith "DT: impossible branch"
 ))
-# 1230 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1230 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseListApp = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.t_Ir) -> (let p = (Vuna_dIr_dAnalysis.v_flattenApp e) in (let head = (B_dData_dTuple_dOps.v_firstOf p) in (let args = (B_dData_dTuple_dOps.v_secondOf p) in (match ((((v_clauseGo (fuel - 1)) false) k) head) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__546) -> (match (((v_clauseList (fuel - 1)) k) args) with
@@ -854,7 +854,7 @@ and v_clauseListApp = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vu
 )
   | _ -> failwith "DT: impossible branch"
 )))))
-# 1249 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1249 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseList = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match xs with
   | Core.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just ({ f_ListRewrite_lrItems = Core.C_List_Nil; f_ListRewrite_lrUses = 0; f_ListRewrite_lrNonTail = false }))
   | Core.C_List__x58__x58_ (dtb__549, dtb__550) -> (match ((((v_clauseGo (fuel - 1)) false) k) dtb__549) with
@@ -872,7 +872,7 @@ and v_clauseList = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (xs : Vuna
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 1268 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1268 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseFields = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut3 = fs in (match nd_uscrut3 with
   | Core.C_List__x58__x58_ (dtb__554, dtb__555) -> (match dtb__554 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__556; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__557 } -> (match ((((v_clauseGo (fuel - 1)) false) k) dtb__557) with
@@ -893,7 +893,7 @@ and v_clauseFields = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (fs : (s
   | Core.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just ({ f_FieldsRewrite_frItems = Core.C_List_Nil; f_FieldsRewrite_frUses = 0; f_FieldsRewrite_frNonTail = false }))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 1287 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1287 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseAlts = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_IrBinder) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match alts with
   | Core.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just ({ f_AltsRewrite_asItems = Core.C_List_Nil; f_AltsRewrite_asUses = 0; f_AltsRewrite_asNonTail = false }))
   | Core.C_List__x58__x58_ (dtb__561, dtb__562) -> (match ((((v_clauseGo (fuel - 1)) isTail) k) (dtb__561).Vuna_dIr_dModel.f_IrAlt_irAltBody) with
@@ -907,7 +907,7 @@ and v_clauseAlts = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_IrBi
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 1303 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1303 "Vuna/Target/Native/DirectEffect.vuna"
 and v_clauseAltM = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_IrBinder) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dMaybe.C_Maybe_Just ({ f_AltRewrite_atAlt = B_dData_dMaybe.C_Maybe_Nothing; f_AltRewrite_atUses = 0; f_AltRewrite_atNonTail = false }))
   | B_dData_dMaybe.C_Maybe_Just (dtb__565) -> (match ((((v_clauseGo (fuel - 1)) isTail) k) (dtb__565).Vuna_dIr_dModel.f_IrAlt_irAltBody) with
@@ -918,7 +918,7 @@ and v_clauseAltM = (fun (fuel : int) (isTail : bool) (k : Vuna_dIr_dModel.t_IrBi
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 824 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 824 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_answerGo = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut3 = e in (match nd_uscrut3 with
   | Vuna_dIr_dModel.C_Ir_IrTail (dtb__567) -> (match (((v_answerGo (fuel - 1)) k) dtb__567) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
@@ -1016,7 +1016,7 @@ let rec v_answerGo = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (e : Vun
 )
   | _ -> ((((v_clauseGo (fuel - 1)) false) k) e)
 ))))
-# 903 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 903 "Vuna/Target/Native/DirectEffect.vuna"
 and v_answerAlts = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match alts with
   | Core.C_List_Nil -> (B_dData_dMaybe.C_Maybe_Just ({ f_AltsRewrite_asItems = Core.C_List_Nil; f_AltsRewrite_asUses = 0; f_AltsRewrite_asNonTail = false }))
   | Core.C_List__x58__x58_ (dtb__615, dtb__616) -> (match (((v_answerGo (fuel - 1)) k) (dtb__615).Vuna_dIr_dModel.f_IrAlt_irAltBody) with
@@ -1030,7 +1030,7 @@ and v_answerAlts = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (alts : Vu
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 919 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 919 "Vuna/Target/Native/DirectEffect.vuna"
 and v_answerAltM = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dMaybe.C_Maybe_Just ({ f_AltRewrite_atAlt = B_dData_dMaybe.C_Maybe_Nothing; f_AltRewrite_atUses = 0; f_AltRewrite_atNonTail = false }))
   | B_dData_dMaybe.C_Maybe_Just (dtb__619) -> (match (((v_answerGo (fuel - 1)) k) (dtb__619).Vuna_dIr_dModel.f_IrAlt_irAltBody) with
@@ -1041,14 +1041,14 @@ and v_answerAltM = (fun (fuel : int) (k : Vuna_dIr_dModel.t_IrBinder) (m : Vuna_
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 809 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 809 "Vuna/Target/Native/DirectEffect.vuna"
 let v_transformAnswerClause = (fun (bs : Vuna_dIr_dModel.t_IrBinder Core.t_List) (rt : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (k : Vuna_dIr_dModel.t_IrBinder) (body : Vuna_dIr_dModel.t_Ir) -> (let body1 = ((v_betaReduceAll (64 + (8 * (Vuna_dIr_dModel.v_irSize body)))) body) in (match (((v_answerGo (64 + (8 * (Vuna_dIr_dModel.v_irSize body1)))) k) body1) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__621) -> (B_dData_dMaybe.C_Maybe_Just ({ f_ClauseInfo_ciBody = (Vuna_dIr_dModel.C_Ir_IrLam (bs, rt, (dtb__621).f_ClauseRewrite_crBody)); f_ClauseInfo_ciAnswer = true }))
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 787 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 787 "Vuna/Target/Native/DirectEffect.vuna"
 let v_transformClause = (fun (isAns : bool) (opH0 : Vuna_dIr_dModel.t_Ir) -> (match (v_stripClauseWrap opH0) with
   | Vuna_dIr_dModel.C_Ir_IrLam (dtb__622, dtb__623, dtb__624) -> (let nd_uscrut5 = (v_runtimeBindersOf dtb__622) in (match nd_uscrut5 with
   | Core.C_List__x58__x58_ (dtb__625, dtb__626) -> (match dtb__626 with
@@ -1067,7 +1067,7 @@ let v_transformClause = (fun (isAns : bool) (opH0 : Vuna_dIr_dModel.t_Ir) -> (ma
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 198 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 198 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_collectClauseClonesGo = (fun (mc0 : string Core.t_List) (mc1 : string Core.t_List) (mc2 : Vuna_dIr_dModel.t_IrDef Core.t_List) (mc3 : t_ClauseClone Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__630, dtb__631) -> (match ((v_findDefByName dtb__630) mc2) with
   | B_dData_dMaybe.C_Maybe_Nothing -> ((((v_collectClauseClonesGo dtb__631) mc1) mc2) mc3)
@@ -1086,10 +1086,10 @@ let rec v_collectClauseClonesGo = (fun (mc0 : string Core.t_List) (mc1 : string 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 190 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 190 "Vuna/Target/Native/DirectEffect.vuna"
 let v_collectClauseClones = (fun (defs : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (let globals = (v_dedupeNames ((B_dData_dList.v_concatMap v_clauseGlobalsOfDef) defs)) in (let used = ((B_dData_dList.v_map Vuna_dIr_dModel.v_irDefName) defs) in ((((v_collectClauseClonesGo globals) used) defs) Core.C_List_Nil))))
 
-# 239 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 239 "Vuna/Target/Native/DirectEffect.vuna"
 let v_expandOpH = (fun (clones : t_ClauseClone Core.t_List) (opH0 : Vuna_dIr_dModel.t_Ir) -> (match (v_stripClauseWrap opH0) with
   | Vuna_dIr_dModel.C_Ir_IrGlobal (dtb__635) -> (match ((v_lookupClone clones) dtb__635) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__636) -> (B_dData_dMaybe.C_Maybe_Just ({ f_ClauseInfo_ciBody = (Vuna_dIr_dModel.C_Ir_IrGlobal ((Vuna_dIr_dModel.v_irDefName (v_cloneDefOf dtb__636)))); f_ClauseInfo_ciAnswer = (v_cloneAnswerOf dtb__636) }))
@@ -1099,7 +1099,7 @@ let v_expandOpH = (fun (clones : t_ClauseClone Core.t_List) (opH0 : Vuna_dIr_dMo
   | _ -> ((v_transformClause false) opH0)
 ))
 
-# 663 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 663 "Vuna/Target/Native/DirectEffect.vuna"
 let v_expandHandlerCall = (fun (clones : t_ClauseClone Core.t_List) (name : string) (args : Vuna_dIr_dModel.t_Ir Core.t_List) (next : int) -> (if (Core.v_not (v_isExpandableCombinator name)) then B_dData_dMaybe.C_Maybe_Nothing else (if ((B_dData_dList.v_length args) <> 7) then B_dData_dMaybe.C_Maybe_Nothing else (match ((v_nthIr (v_opHIndex name)) args) with
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | B_dData_dMaybe.C_Maybe_Just (dtb__637) -> (match ((v_expandOpH clones) dtb__637) with
@@ -1114,7 +1114,7 @@ let v_expandHandlerCall = (fun (clones : t_ClauseClone Core.t_List) (name : stri
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 1339 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1339 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_rewriteExpr = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next : int) (e : Vuna_dIr_dModel.t_Ir) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = e; B_dData_dTuple.f_Tuple2_t2_u1 = next } else (let nd_uscrut4 = e in (match nd_uscrut4 with
   | Vuna_dIr_dModel.C_Ir_IrFloatLit (dtb__640) -> { B_dData_dTuple.f_Tuple2_t2_u0 = e; B_dData_dTuple.f_Tuple2_t2_u1 = next }
   | Vuna_dIr_dModel.C_Ir_IrBool (dtb__641) -> { B_dData_dTuple.f_Tuple2_t2_u0 = e; B_dData_dTuple.f_Tuple2_t2_u1 = next }
@@ -1250,7 +1250,7 @@ let rec v_rewriteExpr = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (
 )))))
   | _ -> failwith "DT: impossible branch"
 ))))
-# 1449 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1449 "Vuna/Target/Native/DirectEffect.vuna"
 and v_rewriteList = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next : int) (xs : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = xs; B_dData_dTuple.f_Tuple2_t2_u1 = next } else (match xs with
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = next }
   | Core.C_List__x58__x58_ (dtb__741, dtb__742) -> (match ((((v_rewriteExpr clones) (fuel - 1)) next) dtb__741) with
@@ -1260,7 +1260,7 @@ and v_rewriteList = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 1463 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1463 "Vuna/Target/Native/DirectEffect.vuna"
 and v_rewriteFields = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next : int) (fs : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2 Core.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = fs; B_dData_dTuple.f_Tuple2_t2_u1 = next } else (let nd_uscrut4 = fs in (match nd_uscrut4 with
   | Core.C_List__x58__x58_ (dtb__745, dtb__746) -> (match dtb__745 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__747; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__748 } -> (match ((((v_rewriteExpr clones) (fuel - 1)) next) dtb__748) with
@@ -1273,7 +1273,7 @@ and v_rewriteFields = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (ne
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = next }
   | _ -> failwith "DT: impossible branch"
 ))))
-# 1477 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1477 "Vuna/Target/Native/DirectEffect.vuna"
 and v_rewriteAlts = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next : int) (alts : Vuna_dIr_dModel.t_IrAlt Core.t_List) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = alts; B_dData_dTuple.f_Tuple2_t2_u1 = next } else (match alts with
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = next }
   | Core.C_List__x58__x58_ (dtb__751, dtb__752) -> (match ((((v_rewriteExpr clones) (fuel - 1)) next) (dtb__751).Vuna_dIr_dModel.f_IrAlt_irAltBody) with
@@ -1283,7 +1283,7 @@ and v_rewriteAlts = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next
 )
   | _ -> failwith "DT: impossible branch"
 )))
-# 1491 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1491 "Vuna/Target/Native/DirectEffect.vuna"
 and v_rewriteAltM = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next : int) (m : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (if (fuel <= 0) then { B_dData_dTuple.f_Tuple2_t2_u0 = m; B_dData_dTuple.f_Tuple2_t2_u1 = next } else (match m with
   | B_dData_dMaybe.C_Maybe_Nothing -> { B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = next }
   | B_dData_dMaybe.C_Maybe_Just (dtb__755) -> (match ((((v_rewriteExpr clones) (fuel - 1)) next) (dtb__755).Vuna_dIr_dModel.f_IrAlt_irAltBody) with
@@ -1292,176 +1292,176 @@ and v_rewriteAltM = (fun (clones : t_ClauseClone Core.t_List) (fuel : int) (next
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 1332 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1332 "Vuna/Target/Native/DirectEffect.vuna"
 let v_rewriteDef = (fun (mc0 : t_ClauseClone Core.t_List) (mc1 : int) (mc2 : Vuna_dIr_dModel.t_IrDef) -> (match mc2 with
   | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__757, dtb__758, dtb__759, dtb__760, dtb__761, dtb__762, dtb__763, dtb__764) -> (let p = ((((v_rewriteExpr mc0) (64 + (8 * (Vuna_dIr_dModel.v_irSize dtb__761)))) mc1) dtb__761) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Vuna_dIr_dModel.C_IrDef_IrDef (dtb__757, dtb__758, dtb__759, dtb__760, (B_dData_dTuple_dOps.v_firstOf p), dtb__762, dtb__763, dtb__764)); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf p) })
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1323 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1323 "Vuna/Target/Native/DirectEffect.vuna"
 let rec v_rewriteDefsGo = (fun (mc0 : t_ClauseClone Core.t_List) (mc1 : int) (mc2 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__765, dtb__766) -> (let p = (((v_rewriteDef mc0) mc1) dtb__765) in (let q = (((v_rewriteDefsGo mc0) (B_dData_dTuple_dOps.v_secondOf p)) dtb__766) in { B_dData_dTuple.f_Tuple2_t2_u0 = (Core.C_List__x58__x58_ ((B_dData_dTuple_dOps.v_firstOf p), (B_dData_dTuple_dOps.v_firstOf q))); B_dData_dTuple.f_Tuple2_t2_u1 = (B_dData_dTuple_dOps.v_secondOf q) }))
   | Core.C_List_Nil -> { B_dData_dTuple.f_Tuple2_t2_u0 = Core.C_List_Nil; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1319 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1319 "Vuna/Target/Native/DirectEffect.vuna"
 let v_rewriteDefs = (fun (clones : t_ClauseClone Core.t_List) (ds : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (B_dData_dTuple_dOps.v_firstOf (((v_rewriteDefsGo clones) 0) ds)))
 
-# 597 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 597 "Vuna/Target/Native/DirectEffect.vuna"
 let v_lowerFromSeeds = (fun (seeds : string Core.t_List) (defs : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (let inlined = ((v_inlineWrappers 16) defs) in (let clonePairs = (v_collectClauseClones inlined) in (let rewritten = ((v_rewriteDefs clonePairs) inlined) in (let withClones = ((B_dData_dList.v_append rewritten) ((B_dData_dList.v_map v_cloneDefOf) clonePairs)) in (let reach1 = ((((Vuna_dIr_dAnalysis.v_reachableDefsByRefs (fun (_u : string) -> false)) 0) seeds) withClones) in (if (v_anyDefResidual reach1) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (reach1)))))))))
 
-# 171 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 171 "Vuna/Target/Native/DirectEffect.vuna"
 let v_ccFrom = (fun (p : t_ClauseClone) -> (match p with
   | { f_ClauseClone_ccFrom = dtb__767; f_ClauseClone_ccDef = dtb__768; f_ClauseClone_ccAnswer = dtb__769 } -> dtb__767
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 172 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 172 "Vuna/Target/Native/DirectEffect.vuna"
 let v_ccDef = (fun (p : t_ClauseClone) -> (match p with
   | { f_ClauseClone_ccFrom = dtb__770; f_ClauseClone_ccDef = dtb__771; f_ClauseClone_ccAnswer = dtb__772 } -> dtb__771
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 173 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 173 "Vuna/Target/Native/DirectEffect.vuna"
 let v_ccAnswer = (fun (p : t_ClauseClone) -> (match p with
   | { f_ClauseClone_ccFrom = dtb__773; f_ClauseClone_ccDef = dtb__774; f_ClauseClone_ccAnswer = dtb__775 } -> dtb__775
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 256 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 256 "Vuna/Target/Native/DirectEffect.vuna"
 let v_wrBinders = (fun (p : t_Wrapper) -> (match p with
   | { f_Wrapper_wrBinders = dtb__776; f_Wrapper_wrBody = dtb__777 } -> dtb__776
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 257 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 257 "Vuna/Target/Native/DirectEffect.vuna"
 let v_wrBody = (fun (p : t_Wrapper) -> (match p with
   | { f_Wrapper_wrBinders = dtb__778; f_Wrapper_wrBody = dtb__779 } -> dtb__779
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 685 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 685 "Vuna/Target/Native/DirectEffect.vuna"
 let v_haKeyId = (fun (p : t_HandlerArgs) -> (match p with
   | { f_HandlerArgs_haKeyId = dtb__780; f_HandlerArgs_haNameId = dtb__781; f_HandlerArgs_haRet = dtb__782; f_HandlerArgs_haComp = dtb__783 } -> dtb__780
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 686 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 686 "Vuna/Target/Native/DirectEffect.vuna"
 let v_haNameId = (fun (p : t_HandlerArgs) -> (match p with
   | { f_HandlerArgs_haKeyId = dtb__784; f_HandlerArgs_haNameId = dtb__785; f_HandlerArgs_haRet = dtb__786; f_HandlerArgs_haComp = dtb__787 } -> dtb__785
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 687 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 687 "Vuna/Target/Native/DirectEffect.vuna"
 let v_haRet = (fun (p : t_HandlerArgs) -> (match p with
   | { f_HandlerArgs_haKeyId = dtb__788; f_HandlerArgs_haNameId = dtb__789; f_HandlerArgs_haRet = dtb__790; f_HandlerArgs_haComp = dtb__791 } -> dtb__790
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 688 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 688 "Vuna/Target/Native/DirectEffect.vuna"
 let v_haComp = (fun (p : t_HandlerArgs) -> (match p with
   | { f_HandlerArgs_haKeyId = dtb__792; f_HandlerArgs_haNameId = dtb__793; f_HandlerArgs_haRet = dtb__794; f_HandlerArgs_haComp = dtb__795 } -> dtb__795
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 758 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 758 "Vuna/Target/Native/DirectEffect.vuna"
 let v_ciBody = (fun (p : t_ClauseInfo) -> (match p with
   | { f_ClauseInfo_ciBody = dtb__796; f_ClauseInfo_ciAnswer = dtb__797 } -> dtb__796
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 759 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 759 "Vuna/Target/Native/DirectEffect.vuna"
 let v_ciAnswer = (fun (p : t_ClauseInfo) -> (match p with
   | { f_ClauseInfo_ciBody = dtb__798; f_ClauseInfo_ciAnswer = dtb__799 } -> dtb__799
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1056 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1056 "Vuna/Target/Native/DirectEffect.vuna"
 let v_crBody = (fun (p : t_ClauseRewrite) -> (match p with
   | { f_ClauseRewrite_crBody = dtb__800; f_ClauseRewrite_crUses = dtb__801; f_ClauseRewrite_crNonTail = dtb__802 } -> dtb__800
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1057 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1057 "Vuna/Target/Native/DirectEffect.vuna"
 let v_crUses = (fun (p : t_ClauseRewrite) -> (match p with
   | { f_ClauseRewrite_crBody = dtb__803; f_ClauseRewrite_crUses = dtb__804; f_ClauseRewrite_crNonTail = dtb__805 } -> dtb__804
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1058 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1058 "Vuna/Target/Native/DirectEffect.vuna"
 let v_crNonTail = (fun (p : t_ClauseRewrite) -> (match p with
   | { f_ClauseRewrite_crBody = dtb__806; f_ClauseRewrite_crUses = dtb__807; f_ClauseRewrite_crNonTail = dtb__808 } -> dtb__808
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1062 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1062 "Vuna/Target/Native/DirectEffect.vuna"
 let v_lrItems = (fun (p : t_ListRewrite) -> (match p with
   | { f_ListRewrite_lrItems = dtb__809; f_ListRewrite_lrUses = dtb__810; f_ListRewrite_lrNonTail = dtb__811 } -> dtb__809
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1063 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1063 "Vuna/Target/Native/DirectEffect.vuna"
 let v_lrUses = (fun (p : t_ListRewrite) -> (match p with
   | { f_ListRewrite_lrItems = dtb__812; f_ListRewrite_lrUses = dtb__813; f_ListRewrite_lrNonTail = dtb__814 } -> dtb__813
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1064 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1064 "Vuna/Target/Native/DirectEffect.vuna"
 let v_lrNonTail = (fun (p : t_ListRewrite) -> (match p with
   | { f_ListRewrite_lrItems = dtb__815; f_ListRewrite_lrUses = dtb__816; f_ListRewrite_lrNonTail = dtb__817 } -> dtb__817
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1068 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1068 "Vuna/Target/Native/DirectEffect.vuna"
 let v_frItems = (fun (p : t_FieldsRewrite) -> (match p with
   | { f_FieldsRewrite_frItems = dtb__818; f_FieldsRewrite_frUses = dtb__819; f_FieldsRewrite_frNonTail = dtb__820 } -> dtb__818
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1069 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1069 "Vuna/Target/Native/DirectEffect.vuna"
 let v_frUses = (fun (p : t_FieldsRewrite) -> (match p with
   | { f_FieldsRewrite_frItems = dtb__821; f_FieldsRewrite_frUses = dtb__822; f_FieldsRewrite_frNonTail = dtb__823 } -> dtb__822
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1070 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1070 "Vuna/Target/Native/DirectEffect.vuna"
 let v_frNonTail = (fun (p : t_FieldsRewrite) -> (match p with
   | { f_FieldsRewrite_frItems = dtb__824; f_FieldsRewrite_frUses = dtb__825; f_FieldsRewrite_frNonTail = dtb__826 } -> dtb__826
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1074 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1074 "Vuna/Target/Native/DirectEffect.vuna"
 let v_asItems = (fun (p : t_AltsRewrite) -> (match p with
   | { f_AltsRewrite_asItems = dtb__827; f_AltsRewrite_asUses = dtb__828; f_AltsRewrite_asNonTail = dtb__829 } -> dtb__827
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1075 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1075 "Vuna/Target/Native/DirectEffect.vuna"
 let v_asUses = (fun (p : t_AltsRewrite) -> (match p with
   | { f_AltsRewrite_asItems = dtb__830; f_AltsRewrite_asUses = dtb__831; f_AltsRewrite_asNonTail = dtb__832 } -> dtb__831
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1076 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1076 "Vuna/Target/Native/DirectEffect.vuna"
 let v_asNonTail = (fun (p : t_AltsRewrite) -> (match p with
   | { f_AltsRewrite_asItems = dtb__833; f_AltsRewrite_asUses = dtb__834; f_AltsRewrite_asNonTail = dtb__835 } -> dtb__835
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1080 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1080 "Vuna/Target/Native/DirectEffect.vuna"
 let v_atAlt = (fun (p : t_AltRewrite) -> (match p with
   | { f_AltRewrite_atAlt = dtb__836; f_AltRewrite_atUses = dtb__837; f_AltRewrite_atNonTail = dtb__838 } -> dtb__836
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1081 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1081 "Vuna/Target/Native/DirectEffect.vuna"
 let v_atUses = (fun (p : t_AltRewrite) -> (match p with
   | { f_AltRewrite_atAlt = dtb__839; f_AltRewrite_atUses = dtb__840; f_AltRewrite_atNonTail = dtb__841 } -> dtb__840
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 1082 "app/Vuna/Target/Native/DirectEffect.vuna"
+# 1082 "Vuna/Target/Native/DirectEffect.vuna"
 let v_atNonTail = (fun (p : t_AltRewrite) -> (match p with
   | { f_AltRewrite_atAlt = dtb__842; f_AltRewrite_atUses = dtb__843; f_AltRewrite_atNonTail = dtb__844 } -> dtb__844
   | _ -> failwith "DT: impossible branch"
