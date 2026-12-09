@@ -1,0 +1,23 @@
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+
+loop : Nat -> Int
+loop n = case n of
+  Zero => 0
+  Succ k => loop k
+
+nontail : Nat -> Int
+nontail n = case n of
+  Zero => 0
+  Succ k => 1 + nontail k
+
+apply : (Nat -> Int) -> Nat -> Int
+apply f x = f x
+
+rtTail : Nat -> Int
+rtTail n = case n of
+  Zero => 0
+  Succ k => strLength (strFromInt k)
+
+main : Int
+main = loop (natFromInt 10) + nontail (natFromInt 10) + apply loop (natFromInt 10) + rtTail (natFromInt 10)

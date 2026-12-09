@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/104_ir_effect_main"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/eff.vuna", "$TMPDIR/eff"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/eff/Main.ml v_runMain", "$TMPDIR/eff/Main.ml v_runConsoleHost", "$TMPDIR/eff/Main.ml dtp_sched_main"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/eff\" && sh build.sh prog 2>&1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/eff/prog"]
+merge = true
+exit = 0
+out-equals = "x0"

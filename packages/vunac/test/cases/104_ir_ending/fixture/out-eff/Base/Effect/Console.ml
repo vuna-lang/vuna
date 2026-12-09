@@ -1,0 +1,65 @@
+open Vuna_runtime
+type t_ConsoleOp = C_ConsoleOp_Print of (string) | C_ConsoleOp_EPrint of (string)
+
+# 23 "Base/Effect/Console.vuna"
+let v_consolePrint = (fun (n : string) (s : string) -> (((((Core.v_sendCoreId "console") n) 775068458) (dtp_effectId n)) (C_ConsoleOp_Print (s))))
+
+# 23 "Base/Effect/Console.vuna"
+let v_consolePrint_u_udirect = (fun (n : string) (s : string) _u_ueffTok -> ((((((Core.v_sendCoreId_u_udirect "console") n) 775068458) (dtp_effectId n)) (C_ConsoleOp_Print (s))) _u_ueffTok))
+
+# 27 "Base/Effect/Console.vuna"
+let v_consoleEprint = (fun (n : string) (s : string) -> (((((Core.v_sendCoreId "console") n) 775068458) (dtp_effectId n)) (C_ConsoleOp_EPrint (s))))
+
+# 27 "Base/Effect/Console.vuna"
+let v_consoleEprint_u_udirect = (fun (n : string) (s : string) _u_ueffTok -> ((((((Core.v_sendCoreId_u_udirect "console") n) 775068458) (dtp_effectId n)) (C_ConsoleOp_EPrint (s))) _u_ueffTok))
+
+# 31 "Base/Effect/Console.vuna"
+let v_handleConsole = (fun (n : string) ret opH comp -> (((((((Core.v_handleCoreId "console") n) 775068458) (dtp_effectId n)) ret) (Obj.magic opH)) comp))
+
+# 31 "Base/Effect/Console.vuna"
+let v_handleConsole_u_udirect = (fun (n : string) ret opH comp _u_ueffTok -> ((((((((Core.v_handleCoreId_u_udirect "console") n) 775068458) (dtp_effectId n)) ret) (Obj.magic opH)) comp) _u_ueffTok))
+
+# 39 "Base/Effect/Console.vuna"
+let v_consoleOpHIOHost = (fun (dtb_u_u21 : t_ConsoleOp) dtb_u_u22 -> (match dtb_u_u21 with
+  | C_ConsoleOp_Print (dtb_u_u23) -> ((Obj.magic dtb_u_u22) (bi_natFromInt (B_dEffect_dHost.v_runHost ((fun dtio_0 -> Obj.repr (fun (_ : Core.t_EffUnit) -> dtp_print dtio_0)) dtb_u_u23))))
+  | C_ConsoleOp_EPrint (dtb_u_u24) -> ((Obj.magic dtb_u_u22) (B_dEffect_dHost.v_runHost ((fun dtio_0 -> Obj.repr (fun (_ : Core.t_EffUnit) -> dtp_eprint dtio_0)) dtb_u_u24)))
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 46 "Base/Effect/Console.vuna"
+let v_consoleOpHILib = (fun (dtb_u_u27 : t_ConsoleOp) dtb_u_u28 -> (match dtb_u_u27 with
+  | C_ConsoleOp_Print (dtb_u_u29) -> (Obj.repr ((fun dtb_u_u34 -> (let dtb_u_u35 = Obj.obj ((((fun dtb_u_u39 dtb_u_u40 -> (Obj.repr ((fun dtb_u_u41 -> (let dtb_u_u42 = Obj.obj (dtb_u_u40) in (dtb_u_u39 (dtb_u_u42 dtb_u_u41))))))) bi_natFromInt) ((fun dtio_0 -> Obj.repr (fun (_ : Core.t_EffUnit) -> dtp_print dtio_0)) dtb_u_u29))) in (let dtb_u_u43 = (dtb_u_u35 dtb_u_u34) in ((Obj.magic ((Obj.magic dtb_u_u28) dtb_u_u43)) dtb_u_u34))))))
+  | C_ConsoleOp_EPrint (dtb_u_u44) -> (Obj.repr ((fun dtb_u_u49 -> (let dtb_u_u52 = (dtp_eprint dtb_u_u44) in ((Obj.magic ((Obj.magic dtb_u_u28) dtb_u_u52)) dtb_u_u49)))))
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 46 "Base/Effect/Console.vuna"
+let v_consoleOpHILib_u_udirect = (fun (op : t_ConsoleOp) k _u_ueffTok -> (match op with
+  | C_ConsoleOp_Print (dtb_u_u29) -> (let dtb_u_u35 = Obj.obj ((((fun dtb_u_u39 dtb_u_u40 -> (Obj.repr ((fun dtb_u_u41 -> (let dtb_u_u42 = Obj.obj (dtb_u_u40) in (dtb_u_u39 (dtb_u_u42 dtb_u_u41))))))) bi_natFromInt) ((fun dtio_0 -> Obj.repr (fun (_ : Core.t_EffUnit) -> dtp_print dtio_0)) dtb_u_u29))) in (let dtb_u_u43 = (dtb_u_u35 _u_ueffTok) in ((Obj.magic ((Obj.magic k) dtb_u_u43)) _u_ueffTok)))
+  | C_ConsoleOp_EPrint (dtb_u_u44) -> (let dtb_u_u52 = (dtp_eprint dtb_u_u44) in ((Obj.magic ((Obj.magic k) dtb_u_u52)) _u_ueffTok))
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 59 "Base/Effect/Console.vuna"
+let v_handleConsoleHostHost = (fun (dtb_u_u55 : string) dtb_u_u56 -> (((((((Core.v_handleCoreAtId "console") dtb_u_u55) 775068458) (dtp_effectId dtb_u_u55)) (fun dtb_u_u57 -> (let dtb_u_u59 = (Obj.magic dtb_u_u57) in (Obj.repr ((fun dtb_u_u60 -> dtb_u_u59)))))) v_consoleOpHILib) dtb_u_u56))
+
+# 59 "Base/Effect/Console.vuna"
+let v_handleConsoleHostHost_u_udirect = (fun (n : string) comp _u_ueffTok -> ((((((((Core.v_handleCoreAtId_u_udirect "console") n) 775068458) (dtp_effectId n)) (fun dtb_u_u57 -> (let dtb_u_u59 = (Obj.magic dtb_u_u57) in (Obj.repr ((fun dtb_u_u60 -> dtb_u_u59)))))) v_consoleOpHILib) comp) _u_ueffTok))
+
+# 65 "Base/Effect/Console.vuna"
+let v_runConsoleHost = (fun comp -> (Core.v_joinEff ((v_handleConsoleHostHost "default") comp)))
+
+# 65 "Base/Effect/Console.vuna"
+let v_runConsoleHost_u_udirect = (fun comp _u_ueffTok -> ((Core.v_joinEff_u_udirect ((v_handleConsoleHostHost "default") comp)) _u_ueffTok))
+
+# 70 "Base/Effect/Console.vuna"
+let v_runConsoleIn = (fun dtb_u_u66 -> (Obj.repr ((fun dtb_u_u71 -> (let dtb_u_u74 = (((v_handleConsoleHostHost_u_udirect "default") dtb_u_u66) dtb_u_u71) in ((B_dEffect_dHost.v_hostSync_u_udirect dtb_u_u74) dtb_u_u71))))))
+
+# 70 "Base/Effect/Console.vuna"
+let v_runConsoleIn_u_udirect = (fun comp _u_ueffTok -> (let dtb_u_u74 = (((v_handleConsoleHostHost_u_udirect "default") comp) _u_ueffTok) in ((B_dEffect_dHost.v_hostSync_u_udirect dtb_u_u74) _u_ueffTok)))
+
+# 76 "Base/Effect/Console.vuna"
+let v_runConsoleEff = (fun comp -> (B_dEffect_dHost.v_hostSync (v_runConsoleHost comp)))
+
+# 76 "Base/Effect/Console.vuna"
+let v_runConsoleEff_u_udirect = (fun comp _u_ueffTok -> ((B_dEffect_dHost.v_hostSync_u_udirect (v_runConsoleHost comp)) _u_ueffTok))

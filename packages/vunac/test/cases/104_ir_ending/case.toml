@@ -1,0 +1,47 @@
+[case]
+id = "steps_native/104_ir_ending"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$VUNA_SUITE_ROOT/packages/vunac"]
+merge = true
+exit = 0
+out-not-contains = ["IC_InvariantViolated"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/int.vuna", "$TMPDIR/int"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/int/Main.ml print_endline (string_of_int (v_main))"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/nat.vuna", "$TMPDIR/nat"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/nat/Main.ml print_endline (string_of_int (v_main))"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/str.vuna", "$TMPDIR/str"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/str/Main.ml print_endline (dt_show_string (v_main))"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/bool.vuna", "$TMPDIR/bool"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/bool/Main.ml print_endline (dt_show_bool (v_main))"]
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/float.vuna", "$TMPDIR/float"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/float/Main.ml print_endline (string_of_float (v_main))"]
