@@ -208,6 +208,13 @@ export data IrRtContractSym(..) : Type where
   RtPrimEffGetArgsProcessHost : IrRtContractSym
   RtHostGetArgs : IrRtContractSym
   RtPrimEffSpawn : IrRtContractSym
+  -- 交互式子进程（管道 / pty）：句柄与 `ChildSpawn` 同一空间（pid）。
+  RtPrimEffSpawnPiped : IrRtContractSym
+  RtPrimEffSpawnPty : IrRtContractSym
+  RtPrimEffChildWrite : IrRtContractSym
+  RtPrimEffChildRead : IrRtContractSym
+  RtPrimEffChildClose : IrRtContractSym
+  RtPrimEffChildResize : IrRtContractSym
   -- 后端在 Lowering 之后合成的入口展示 / Nat 后继符号。
   RtIrNatSucc : IrRtContractSym
   -- 表达式级位置标注：`IrRtApp RtIrAt [文件, 行, 列, 表达式]`，求值等于第四个实参。
@@ -411,6 +418,12 @@ irRtContractSymText RtPrimEffRunIn = "@vuna@prim_eff_runIn"
 irRtContractSymText RtPrimEffGetArgsProcessHost = "@vuna@prim_eff_getArgs_process_host"
 irRtContractSymText RtHostGetArgs = "@vuna@host@getArgs"
 irRtContractSymText RtPrimEffSpawn = "@vuna@prim_eff_spawn"
+irRtContractSymText RtPrimEffSpawnPiped = "@vuna@prim_eff_spawnPiped"
+irRtContractSymText RtPrimEffSpawnPty = "@vuna@prim_eff_spawnPty"
+irRtContractSymText RtPrimEffChildWrite = "@vuna@prim_eff_childWrite"
+irRtContractSymText RtPrimEffChildRead = "@vuna@prim_eff_childRead"
+irRtContractSymText RtPrimEffChildClose = "@vuna@prim_eff_childClose"
+irRtContractSymText RtPrimEffChildResize = "@vuna@prim_eff_childResize"
 irRtContractSymText RtIrNatSucc = "@ir@natSucc"
 irRtContractSymText RtIrAt = "@ir@at"
 irRtContractSymText RtIrShowInt = "@ir@showInt"
@@ -622,6 +635,12 @@ rtTargetSupportOf RtPrimEffRunIn = RtSupportOcamlNative
 rtTargetSupportOf RtPrimEffGetArgsProcessHost = RtSupportAll
 rtTargetSupportOf RtHostGetArgs = RtSupportAll
 rtTargetSupportOf RtPrimEffSpawn = RtSupportAll
+rtTargetSupportOf RtPrimEffSpawnPiped = RtSupportOcamlNative
+rtTargetSupportOf RtPrimEffSpawnPty = RtSupportOcamlNative
+rtTargetSupportOf RtPrimEffChildWrite = RtSupportOcamlNative
+rtTargetSupportOf RtPrimEffChildRead = RtSupportOcamlNative
+rtTargetSupportOf RtPrimEffChildClose = RtSupportOcamlNative
+rtTargetSupportOf RtPrimEffChildResize = RtSupportOcamlNative
 rtTargetSupportOf RtIrNatSucc = RtSupportAll
 rtTargetSupportOf RtIrAt = RtSupportOcamlOnly
 rtTargetSupportOf RtIrShowInt = RtSupportAll

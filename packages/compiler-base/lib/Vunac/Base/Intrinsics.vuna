@@ -1335,6 +1335,16 @@ effIntrinsics =
     Intrinsic RtHostReadBytes (IFun IInt (IEffHost IStr)) OpNone False,
     Intrinsic RtHostGetArgs (IEffHost (IList IStr)) OpNone False,
     Intrinsic RtPrimEffSpawn (IFun (IList IStr) (IEffHost IInt)) OpNone False,
+    Intrinsic RtPrimEffSpawnPiped (IFun (IList IStr) (IEffHost IInt)) OpNone False,
+    Intrinsic
+      RtPrimEffSpawnPty
+      (IFun IInt (IFun IInt (IFun (IList IStr) (IEffHost IInt))))
+      OpNone
+      False,
+    Intrinsic RtPrimEffChildWrite (IFun IInt (IFun IStr (IEffHost IInt))) OpNone False,
+    Intrinsic RtPrimEffChildRead (IFun IInt (IFun IInt (IFun IInt (IEffHost IStr)))) OpNone False,
+    Intrinsic RtPrimEffChildClose (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic RtPrimEffChildResize (IFun IInt (IFun IInt (IFun IInt (IEffHost IInt)))) OpNone False,
     Intrinsic RtPrimEffWait (IFun IInt (IEffHost IInt)) OpNone False,
     Intrinsic RtPrimEffGetenv (IFun IStr (IEffHost IStr)) OpNone False,
     Intrinsic RtPrimEffGetcwd (IEffHost IStr) OpNone False,
@@ -1472,7 +1482,7 @@ effIntrinsicNames =
 export hostIntrinsicNames : List String
 hostIntrinsicNames =
   append
-    ["effTimeUs", "effTimeUs_host", "@vuna@prim_eff_sleep", "@vuna@prim_eff_spawn", "@vuna@prim_eff_wait", "@vuna@prim_eff_runIn", "@vuna@prim_eff_execPath", "@vuna@prim_eff_realPath", "@vuna@host@sleep", "@vuna@host@fileMtime", "@vuna@host@fileSize", "@vuna@host@execPath", "@vuna@host@realPath", "@vuna@host@tryRunIn", "@vuna@host@tryReadFileRange", "@vuna@host@tryReadFile", "@vuna@host@tryWriteFile", "@vuna@host@tryWriteFileAtomic", "@vuna@host@tryReadDir", "@vuna@host@tryIsDirectory", "@vuna@host@tryMakeDir", "@vuna@host@tryRemoveFile", "@vuna@host@tryRemoveTree", "@vuna@host@tryRename", "@vuna@host@trySymlink", "@vuna@host@tryMakeDirExclusive", "@vuna@host@isTty"]
+    ["effTimeUs", "effTimeUs_host", "@vuna@prim_eff_sleep", "@vuna@prim_eff_spawn", "@vuna@prim_eff_wait", "@vuna@prim_eff_runIn", "@vuna@prim_eff_spawnPiped", "@vuna@prim_eff_spawnPty", "@vuna@prim_eff_childWrite", "@vuna@prim_eff_childRead", "@vuna@prim_eff_childClose", "@vuna@prim_eff_childResize", "@vuna@prim_eff_execPath", "@vuna@prim_eff_realPath", "@vuna@host@sleep", "@vuna@host@fileMtime", "@vuna@host@fileSize", "@vuna@host@execPath", "@vuna@host@realPath", "@vuna@host@tryRunIn", "@vuna@host@tryReadFileRange", "@vuna@host@tryReadFile", "@vuna@host@tryWriteFile", "@vuna@host@tryWriteFileAtomic", "@vuna@host@tryReadDir", "@vuna@host@tryIsDirectory", "@vuna@host@tryMakeDir", "@vuna@host@tryRemoveFile", "@vuna@host@tryRemoveTree", "@vuna@host@tryRename", "@vuna@host@trySymlink", "@vuna@host@tryMakeDirExclusive", "@vuna@host@isTty"]
     threadIntrinsicNames
 
 -- | 名字 → 内建声明的查询表（由 `allIntrinsics` 一次性建好，供 `findIntrinsic` 用）。

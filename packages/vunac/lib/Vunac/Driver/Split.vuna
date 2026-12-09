@@ -308,20 +308,108 @@ each_unit materialize
 # `unix.cmxa`——它的模块初始化在进程启动时值几百微秒。
 UNIX=\"\"
 if grep -q 'Unix\\.' Vuna_runtime.ml 2>/dev/null; then UNIX=\"unix.cmxa\"; fi
+# pty 分配 / 窗口尺寸需要 ioctl，OCaml 的 Unix 不提供：运行时文本里出现 `vuna_pty_*`
+# 时随构建生成一个 C 桩。只有用到宿主运行时的产物才付出这次编译。
+STUB=\"\"
+if grep -q 'vuna_pty_open' Vuna_runtime.ml 2>/dev/null; then
+  cat > vuna_host_stub.c <<'VUNA_HOST_C_STUB'
+#define _GNU_SOURCE
+#include <caml/mlvalues.h>
+#include <caml/alloc.h>
+#include <caml/memory.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/ioctl.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+extern char **environ;
+
+/* 返回 (master, slave)；失败 -1。slave 在父进程里关掉，master 是会话 fd。 */
+CAMLprim value vuna_pty_open(value vcols, value vrows)
+{
+  CAMLparam2(vcols, vrows);
+  CAMLlocal1(pair);
+  int master = open(\"/dev/ptmx\", O_RDWR | O_NOCTTY | O_CLOEXEC);
+  if (master < 0) CAMLreturn(Val_int(-1));
+  int unlock = 0;
+  if (ioctl(master, TIOCSPTLCK, &unlock) < 0) { close(master); CAMLreturn(Val_int(-1)); }
+  int ptn = -1;
+  if (ioctl(master, TIOCGPTN, &ptn) < 0) { close(master); CAMLreturn(Val_int(-1)); }
+  char path[64];
+  snprintf(path, sizeof(path), \"/dev/pts/%d\", ptn);
+  int slave = open(path, O_RDWR);
+  if (slave < 0) { close(master); CAMLreturn(Val_int(-1)); }
+  struct winsize ws;
+  memset(&ws, 0, sizeof(ws));
+  ws.ws_col = Int_val(vcols);
+  ws.ws_row = Int_val(vrows);
+  (void)ioctl(master, TIOCSWINSZ, &ws);
+  pair = caml_alloc_tuple(2);
+  Store_field(pair, 0, Val_int(master));
+  Store_field(pair, 1, Val_int(slave));
+  CAMLreturn(pair);
+}
+
+/* 用 posix_spawn 起子进程（不在 fork 之后进 OCaml runtime）：新会话 + slave 接到
+   0/1/2，成功返回 pid，失败 -1。 */
+CAMLprim value vuna_pty_spawn(value vslave, value vargv)
+{
+  CAMLparam2(vslave, vargv);
+  int slave = Int_val(vslave);
+  mlsize_t argc = Wosize_val(vargv);
+  char **argv = malloc((argc + 1) * sizeof(char *));
+  if (argv == NULL) CAMLreturn(Val_int(-1));
+  for (mlsize_t i = 0; i < argc; i++) argv[i] = strdup(String_val(Field(vargv, i)));
+  argv[argc] = NULL;
+  posix_spawn_file_actions_t fa;
+  posix_spawnattr_t attr;
+  posix_spawn_file_actions_init(&fa);
+  posix_spawnattr_init(&attr);
+  posix_spawn_file_actions_adddup2(&fa, slave, 0);
+  posix_spawn_file_actions_adddup2(&fa, slave, 1);
+  posix_spawn_file_actions_adddup2(&fa, slave, 2);
+  posix_spawn_file_actions_addclose(&fa, slave);
+  posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
+  pid_t pid = -1;
+  int rc = posix_spawnp(&pid, argv[0], &fa, &attr, environ, argv);
+  posix_spawn_file_actions_destroy(&fa);
+  posix_spawnattr_destroy(&attr);
+  for (mlsize_t i = 0; i < argc; i++) free(argv[i]);
+  free(argv);
+  if (rc != 0) CAMLreturn(Val_int(-1));
+  CAMLreturn(Val_int(pid));
+}
+
+CAMLprim value vuna_pty_resize(value vfd, value vcols, value vrows)
+{
+  struct winsize ws;
+  memset(&ws, 0, sizeof(ws));
+  ws.ws_col = Int_val(vcols);
+  ws.ws_row = Int_val(vrows);
+  if (ioctl(Int_val(vfd), TIOCSWINSZ, &ws) < 0) return Val_int(-1);
+  return Val_int(0);
+}
+VUNA_HOST_C_STUB
+  ocamlopt -c vuna_host_stub.c
+  STUB=\"vuna_host_stub.o\"
+fi
 clean=1
 each_unit clean
 if [ \"$clean\" -eq 1 ] && [ \"$JOBS\" -le 1 ]; then
   SOURCES=\"\"
   CMXS=\"\"
   each_unit source
-  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $SOURCES
+  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $STUB $SOURCES
   each_unit stamps
   echo \"built $OUT\"
   exit 0
 fi
 CMXS=\"\"
 each_unit parallel
-ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $CMXS
+ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $STUB $CMXS
 echo \"built $OUT\"
 """
 
