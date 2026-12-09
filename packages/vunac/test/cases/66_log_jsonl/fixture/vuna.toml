@@ -1,0 +1,8 @@
+[package]
+name = "scope"
+
+[export]
+modules = ["Helper", "Lib.A", "Lib.AB"]
+
+[dependencies]
+vuna-base = "/home/grass/workspace/personal/vuna/.local/worktrees/native-batch/packages/base"

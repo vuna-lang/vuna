@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/72_macro_ambiguous"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "--lib", "--app", "$WORK"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_AmbiguousMacro", "imported from A and B"]

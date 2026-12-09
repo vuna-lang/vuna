@@ -1,0 +1,4 @@
+module Helper where
+
+export helper : Int -> Int
+helper x = x + 1

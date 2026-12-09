@@ -1,0 +1,6 @@
+module Macros where
+
+import Helper
+
+macro bump e = helper e
+macro withT e = let t = 1 in e + t

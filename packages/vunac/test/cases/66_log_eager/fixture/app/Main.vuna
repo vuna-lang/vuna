@@ -1,0 +1,2 @@
+main : Int
+main = let _ = log! "trace" (prim_fail "eager") in 7

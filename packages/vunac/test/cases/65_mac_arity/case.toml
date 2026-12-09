@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/65_mac_arity"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/arity.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_MacroArity", "macro log expects 2 argument(s), got 3"]
