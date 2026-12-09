@@ -46,8 +46,8 @@ ABI、栈帧与优化 pass 见 [native.md](native.md)；IR 契约见 [../compile
   `unlinkat` / `rmdir` / `rename` / `symlinkat`；失败写线程 TCB 的宿主状态槽（errno → 码表与
   `dtp_hostCode` 一致：ENOENT=1、EACCES/EPERM=2、ENOSPC=3、ENOTDIR=4、EISDIR=5、EEXIST=6、
   其它=9）。`tryReadDir` 返回**字典序** `List String`；`tryRemoveTree` 每层用 8 KiB
-  `getdents64` 缓冲，并在分配帧后检查栈下界——越界 trap `directory tree too deep` 而不是
-  SIGSEGV；路径拷贝按容量上界检查，超出 trap `path too long`；`tryWriteFileAtomic` 写
+  `getdents64` 缓冲，并在分配帧后按**当前线程** TCB 的栈顶检查余量（线程栈与主栈不在同一
+  段）——越界 trap `directory tree too deep` 而不是 SIGSEGV；路径拷贝按容量上界检查，超出 trap `path too long`；`tryWriteFileAtomic` 写
   `<path>.<pid>.tmp` 再 `rename`。
 - **失败面只有 try 家族**：契约里没有 strict 非 try 叶子。`try_*` 叶子失败时把 errno 直接映射
   成状态码写进线程 TCB 的宿主状态槽并返回默认值（原始 errno 不保留，失败文本由状态码决定）；
