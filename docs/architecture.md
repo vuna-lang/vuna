@@ -24,7 +24,7 @@ packages/ir/lib/Vuna/Ir/              （独立包 vuna-ir：擦除后的中间�
 │                             kind 与布局 / 跨进程编码 / 调试文本
 packages/target-ocaml/lib/Vuna/Target/Ocaml/  （独立包 vuna-target-ocaml：OCaml 后端，仍在种子闭包内）
 ├─ Decl Term UnitGen Model Render RuntimeSym   IR→OCaml 文本（不 import Core / Elab / Intrinsics）
-packages/vunac/app/Vuna/Target/Native/  （native 后端，随编译器进种子；模块名 Vuna.Target.Native.*）
+packages/vunac/lib/Vuna/Target/Native/  （native 后端，随编译器进种子；模块名 Vuna.Target.Native.*）
 ├─ Abi Gc Model Module Render Runtime Audit Pal Repr Select Plugin   IR→x86-64 汇编文本
 │                            （不 import Core / Elab）
 packages/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm 插件：wasm 后端，不在种子内）

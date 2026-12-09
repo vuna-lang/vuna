@@ -449,7 +449,7 @@ main = twice! 21
 | `packages/compiler-base` | `vunac-base` | `Vunac.Base.*` |
 | `packages/ir` | `vuna-ir` | `Vuna.Ir.*` |
 | `packages/target-ocaml` | `vuna-target-ocaml` | `Vuna.Target.Ocaml.*` |
-| `packages/vunac/app/Vuna/Target/Native` | `vunac`（app 内，不进 `[export]`） | `Vuna.Target.Native.*` |
+| `packages/vunac/lib/Vuna/Target/Native` | `vunac`（lib 内，跨包导出） | `Vuna.Target.Native.*` |
 | `packages/target-wasm` | `vuna-target-wasm` | `Vuna.Target.Wasm.*` |
 | `packages/cli` | `vuna` | `Vuna.Cli.*`（入口独占） |
 | `packages/toolchain` | `vuna-toolchain` | `Vuna.Toolchain.*` |

@@ -17,7 +17,7 @@ set -eu
 export LC_ALL=C
 
 OUT=${1:?usage: vuna-native-surface.sh OUT}
-SRC=packages/vunac/app/Vuna/Target/Native/Runtime.vuna
+SRC=packages/vunac/lib/Vuna/Target/Native/Runtime.vuna
 BASE=checks/data/native-surface.baseline
 
 [ -f "$SRC" ] || { echo "native-surface: 缺少 $SRC" >&2; exit 1; }
