@@ -1,6 +1,6 @@
--- | 执行器协议：一步观测的输入，以及内建的两个执行器 `exec` / `run`。
+-- | 执行器协议：一步观测的输入、一个 case 的执行上下文，以及内建的两个执行器。
 --
--- 执行器只负责把输入变成一次 `Observation`；期望与判定留在框架侧，断言只有
+-- 执行器只负责把输入变成 `Observation`；期望与判定留在框架侧，断言只有
 -- `Test.Observe.checkObservation` 一条路径。
 module Test.Exec where
 
@@ -13,6 +13,7 @@ import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Core
 import Test.Env
+import Test.Expect
 import Test.Host
 import Test.Observe
 
@@ -24,18 +25,57 @@ executorExec = "exec"
 export executorRun : String
 executorRun = "run"
 
--- | `[[observe]]` 的一步：执行器名、原始参数与单步策略。
+-- | 一步观测的输入。执行器决定如何解释；内建 `exec` / `run` 只认 `IArgv`。
+export data Input(..) : Type where
+  -- | 命令 / 程序参数。
+  IArgv : List String -> Input
+  -- | 单个文件。
+  IFile : String -> Input
+  -- | 包目录。
+  IPackage : String -> Input
+  -- | 内联文本。
+  IText : String -> Input
+deriving (Eq)
+
+-- | 输入的展示文本（`--explain` 与控制台报告用）。
+export inputText : Input -> String
+inputText (IArgv argv) = join " " argv
+inputText (IFile path) = "file ${path}"
+inputText (IPackage dir) = "package ${dir}"
+inputText (IText text) = "text ${text}"
+
+-- | `IArgv` 的参数；其余输入给空表。
+export inputArgv : Input -> List String
+inputArgv (IArgv argv) = argv
+inputArgv _ = []
+
+-- | `[[observe]]` 的一步：执行器名、输入、参数与单步策略。
 export record ExecObserve where
-  -- | 执行器名（`exec` / `run`）。
+  -- | 执行器名（`exec` / `run` / 包内执行器模块）。
   eoExecutor : String
-  -- | 命令或程序参数（变量展开由适配层完成）。
-  eoArgv : List String
+  -- | 输入。
+  eoInput : Input
+  -- | 执行器私有参数（TOML `params` 键值）。
+  eoParams : List (String, String)
   -- | 单步超时（秒；`0` = 沿用外层）。
   eoTimeoutSecs : Int
   -- | stdout 与 stderr 是否合并后断言。
   eoMerge : Bool
   -- | 会话输入（非空时拼成 stdin）。
   eoStdin : List String
+
+-- | 一个 case 的执行上下文：id、cwd、目录与有序步骤。
+export record ExecCase where
+  -- | case id。
+  ecId : String
+  -- | case 目录（TOML 所在目录）。
+  ecDir : String
+  -- | 被测包目录。
+  ecPkgDir : String
+  -- | 执行 cwd。
+  ecCwd : String
+  -- | 有序步骤。
+  ecObserves : List ExecObserve
 
 -- | 已就绪的一步：参数已展开、环境前缀已并入，执行器只负责起进程。
 export record ExecStep where
@@ -79,3 +119,57 @@ builtinOf name =
   if name == executorExec then
     Just runBuiltinExec
   else if name == executorRun then Just runBuiltinRun else Nothing
+
+-- | 执行一个 case：调执行器拿观测，再按步骤对齐期望。
+--
+-- 观测少了记一条失败；观测多了也记一条失败。每步超时按执行侧硬失败处理。
+export runExecutorCase : ExecCase -> List (List Expect) -> (ExecCase -> Eff [TestActionOp, TestEnv] (List Observation)) -> Eff [TestActionOp, TestEnv] Unit
+runExecutorCase ec expects executor =
+  do
+    observations <- executor ec
+    checkAligned expects observations
+
+-- | 内部：逐步骤对齐期望与观测。
+checkAligned : List (List Expect) -> List Observation -> Eff [TestActionOp, TestEnv] Unit
+checkAligned expects observations = checkPairs (zipAligned expects observations)
+
+-- | 内部：把期望与观测按位置配对；多出来的一侧以 `Nothing` 标记。
+zipAligned : List (List Expect) -> List Observation -> List (Maybe (List Expect), Maybe Observation)
+zipAligned [] observations = map (\obs => (Nothing, Just obs)) observations
+zipAligned (expects :: rest) [] = (Just expects, Nothing) :: zipAligned rest []
+zipAligned (expects :: rest) (obs :: observations) =
+  (Just expects, Just obs) :: zipAligned rest observations
+
+-- | 内部：逐对判定。
+checkPairs : List (Maybe (List Expect), Maybe Observation) -> Eff [TestActionOp, TestEnv] Unit
+checkPairs [] = pure MkUnit
+checkPairs ((expects, observation) :: rest) =
+  do
+    _ <-
+      case expects of
+        Nothing =>
+          do
+            _ <- emit "exception" "executor returned more observations than observes"
+            pure MkUnit
+        Just exps => recordStep observation exps
+    checkPairs rest
+
+-- | 内部：一条步骤的断言；缺观测时整步失败。
+recordStep : Maybe Observation -> List Expect -> Eff [TestActionOp, TestEnv] Unit
+recordStep Nothing _ =
+  do
+    _ <- check (expectTrue "executor" False "no observation for step")
+    pure MkUnit
+recordStep (Just obs) expects =
+  do
+    _ <-
+      if obs.obsTimedOut then check (expectTrue "timeout" False "step timed out") else pure MkUnit
+    checkExpects obs expects
+
+-- | 内部：逐条判期望（保持顺序）。
+checkExpects : Observation -> List Expect -> Eff [TestActionOp, TestEnv] Unit
+checkExpects _ [] = pure MkUnit
+checkExpects obs (e :: rest) =
+  do
+    _ <- check (checkObservation obs e)
+    checkExpects obs rest

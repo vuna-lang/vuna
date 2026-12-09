@@ -130,9 +130,10 @@ envFlag key =
     raw <- envGetEnv key
     pure (raw == "1")
 
--- | 给 inner case id 加模块前缀。
+-- | 给 inner case id 加模块前缀（空前缀 = 原样）。
 namespaceCases : String -> List Case -> List Case
 namespaceCases _ [] = []
+namespaceCases "" cases = cases
 namespaceCases prefix (c :: rest) =
   { c | caseId = "${prefix}::${c.caseId}" } :: namespaceCases prefix rest
 

@@ -1,0 +1,98 @@
+[case]
+id = "steps_native/31_doc"
+executor = "Exec.Doc"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-package = "packages/cli/test/corpus/packages/01_workspace"
+params = { op = "html" }
+exit = 0
+out-contains = ["Vuna.Hello"]
+
+[[observe]]
+input-package = "packages/cli/test/corpus/packages/01_workspace"
+params = { op = "deterministic" }
+exit = 0
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/02_html"
+params = { op = "html" }
+exit = 0
+out-contains = [
+  "<!doctype html>",
+  "<input id='search'",
+  "id='vuna-index'",
+  "addEventListener('input'",
+  "Module docs line one",
+  "Module docs line two",
+  "Id function",
+  "A box with members",
+  "Second line of block doc",
+  "Empty box",
+  "X coordinate",
+  "Area",
+  "\"n\":\"Demo.Docs.id\"",
+]
+out-not-contains = ["普通注释", "_hidden", "src='http", "href='http"]
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/02_html"
+params = { op = "deterministic" }
+exit = 0
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/02_html"
+params = { op = "check-ok" }
+exit = 0
+out-contains = ["docstrings ok"]
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/03_missing"
+params = { op = "check-missing" }
+exit = 1
+out-contains = ["missing docstring: Demo.Missing.needDoc"]
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/04_trailing"
+params = { op = "html" }
+exit = 0
+out-contains = [
+  "limit trailing.",
+  "Empty trailing (line comment).",
+  "Full trailing (block comment).",
+  "px trailing.",
+  "area trailing.",
+  "Leading doc wins.",
+]
+out-not-contains = ["trailing doc that must lose.", "普通注释"]
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/04_trailing"
+params = { op = "check-ok" }
+exit = 0
+out-contains = ["docstrings ok"]
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/02_html"
+params = { op = "package-ok" }
+exit = 0
+
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/02_html"
+params = { op = "package-missing" }
+exit = 2
+out-contains = ["no such package"]
+[[observe]]
+input-package = "packages/toolchain/test/corpus/doc/01_export"
+params = { op = "html" }
+exit = 0
+out-contains = ["id='visible'"]
+out-not-contains = ["## Hidden"]

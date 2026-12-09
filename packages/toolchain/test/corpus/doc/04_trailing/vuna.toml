@@ -1,2 +1,4 @@
 [package]
 name = "doc-trailing"
+[dependencies]
+vuna-base = "../../../../../base"
