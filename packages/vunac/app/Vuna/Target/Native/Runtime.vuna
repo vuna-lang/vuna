@@ -2246,11 +2246,13 @@ atomicStoreFn =
     "atomic_store"
     [IMov (OpReg Rax) (OpReg Rsi), IXchg64 (OpMem Rdi 0) Rax, IBinReg "xor" Rax (OpReg Rax), IRet]
 
+-- | 无竞争快路径是一条 `lock xadd`；只有结果越过 63-bit 范围（回绕）时才进
+--   `.Lrt_af_fix` 把内存里的值重新规范化。
 atomicFetchAddFn : NativeFunc
 atomicFetchAddFn =
   rtRawFunc
     "atomic_fetch_add"
-    [ILabel ".Lrt_af_loop", IMov (OpReg Rax) (OpMem Rdi 0), IMov (OpReg Rcx) (OpReg Rax), IBinReg "add" Rcx (OpReg Rsi), IBinReg "shl" Rcx (OpImm 1), IBinReg "sar" Rcx (OpImm 1), ILockCmpxchg64 (OpMem Rdi 0) Rcx, IJcc "jne" ".Lrt_af_loop", IRet]
+    [IMov (OpReg Rax) (OpReg Rsi), ILockXadd64 (OpMem Rdi 0) Rax, IMov (OpReg R8) (OpReg Rax), IMov (OpReg Rcx) (OpReg Rax), IBinReg "add" Rcx (OpReg Rsi), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "shl" Rdx (OpImm 1), IBinReg "sar" Rdx (OpImm 1), ICmp (OpReg Rdx) (OpReg Rcx), IJcc "je" ".Lrt_af_done", ILabel ".Lrt_af_fix", IMov (OpReg Rax) (OpReg Rcx), ILockCmpxchg64 (OpMem Rdi 0) Rdx, IJcc "je" ".Lrt_af_done", IMov (OpReg Rcx) (OpReg Rax), IMov (OpReg Rdx) (OpReg Rcx), IBinReg "shl" Rdx (OpImm 1), IBinReg "sar" Rdx (OpImm 1), ICmp (OpReg Rdx) (OpReg Rcx), IJcc "jne" ".Lrt_af_fix", ILabel ".Lrt_af_done", IMov (OpReg Rax) (OpReg R8), IRet]
 
 atomicExchangeFn : NativeFunc
 atomicExchangeFn =

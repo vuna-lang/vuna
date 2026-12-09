@@ -224,6 +224,8 @@ replaceInstrReg s src (ILockCmpxchg32 o x) =
   ILockCmpxchg32 (replaceOperandReg s src o) (replaceReg s src x)
 replaceInstrReg s src (ILockCmpxchg64 o x) =
   ILockCmpxchg64 (replaceOperandReg s src o) (replaceReg s src x)
+replaceInstrReg s src (ILockXadd64 o x) =
+  ILockXadd64 (replaceOperandReg s src o) (replaceReg s src x)
 replaceInstrReg s src (IXchg32 o x) = IXchg32 (replaceOperandReg s src o) (replaceReg s src x)
 replaceInstrReg s src (IXchg64 o x) = IXchg64 (replaceOperandReg s src o) (replaceReg s src x)
 replaceInstrReg s src (ILockBts o imm) = ILockBts (replaceOperandReg s src o) imm
@@ -677,6 +679,7 @@ cacheWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
 cacheWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
 cacheWrittenRegs (ILockCmpxchg32 _ _) = [Rax]
 cacheWrittenRegs (ILockCmpxchg64 _ _) = [Rax]
+cacheWrittenRegs (ILockXadd64 _ r) = [r]
 cacheWrittenRegs (IXchg32 _ r) = [r]
 cacheWrittenRegs (IXchg64 _ r) = [r]
 -- 其余指令不写通用寄存器。
@@ -696,6 +699,7 @@ cacheSlotWriteOffs (IMovByteRegOp (OpMem Rbp off) _) = negSlotOff off
 cacheSlotWriteOffs (IXmmStore (OpMem Rbp off) _) = negSlotOff off
 cacheSlotWriteOffs (ILockCmpxchg32 (OpMem Rbp off) _) = negSlotOff off
 cacheSlotWriteOffs (ILockCmpxchg64 (OpMem Rbp off) _) = negSlotOff off
+cacheSlotWriteOffs (ILockXadd64 (OpMem Rbp off) _) = negSlotOff off
 cacheSlotWriteOffs (IXchg32 (OpMem Rbp off) _) = negSlotOff off
 cacheSlotWriteOffs (IXchg64 (OpMem Rbp off) _) = negSlotOff off
 cacheSlotWriteOffs (ILockBts (OpMem Rbp off) _) = negSlotOff off
