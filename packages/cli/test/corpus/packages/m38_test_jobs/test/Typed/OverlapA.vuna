@@ -7,17 +7,17 @@ import Base.Effect.Clock
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
 sleepMicros : Int -> Eff [ClockOp] Int
 sleepMicros n = clockSleepMicros n
 
-export cases : List Case
-cases =
-  [caseOf "overlap/a" (
-        do
-          _ <- hostPrint "START-A\n"
-          _ <- runScoped (scope (sleepMicros 3000000))
-          _ <- hostPrint "END-A\n"
-          pure MkUnit
-      )]
+-- | @name overlap/a
+export case_overlap_a : Test.Case.TestFn
+case_overlap_a =
+  (
+    do
+      _ <- hostPrint "START-A\n"
+      _ <- runScoped (scope (sleepMicros 3000000))
+      _ <- hostPrint "END-A\n"
+      pure MkUnit
+  )

@@ -6,17 +6,19 @@ import Base
 import Vuna.Dev.Obs.Types
 import Vuna.Ir.PassTable
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = Kit.caseTable "obs-pass-vocab" results
+-- | @name obs-pass-vocab/pass-events-known
+export case_obs_pass_vocab_pass_events_known : Test.Case.TestFn
+case_obs_pass_vocab_pass_events_known =
+  check (expectTrue "pass-events-known" (allKnown (map passEventName allPassNames)) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("pass-events-known", allKnown (map passEventName allPassNames)),
-    ("unknown-pass-rejected", not (isKnownVunaEventName "vuna.pass.not-a-real-pass"))
-  ]
+-- | @name obs-pass-vocab/unknown-pass-rejected
+export case_obs_pass_vocab_unknown_pass_rejected : Test.Case.TestFn
+case_obs_pass_vocab_unknown_pass_rejected =
+  check
+    (expectTrue "unknown-pass-rejected" (not (isKnownVunaEventName "vuna.pass.not-a-real-pass")) "")
 
 allKnown : List String -> Bool
 allKnown [] = True

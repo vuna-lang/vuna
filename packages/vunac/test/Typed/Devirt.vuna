@@ -13,7 +13,8 @@ import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Devirt
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 -- 字段表：族 `Dict` 的运行时字段（下标与构造子实参顺序一致）。
 recs : List (String, List (Int, String))
@@ -116,8 +117,16 @@ out = firstOf (devirtualizeDefs recs defs)
 changedOut : Bool
 changedOut = secondOf (devirtualizeDefs recs defs)
 
-export cases : List Case
-cases = caseFailures "devirt" problems
+-- | @name devirt/problems
+export case_devirt_problems : Test.Case.TestFn
+case_devirt_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

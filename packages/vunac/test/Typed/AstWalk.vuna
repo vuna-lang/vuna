@@ -15,28 +15,63 @@ import Vunac.Frontend.AstWalk
 import Vunac.Loader.Expand
 import Vunac.Loader.Macro
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "ast-walk" results
+-- | @name ast-walk/children-rec-update
+export case_ast_walk_children_rec_update : Test.Case.TestFn
+case_ast_walk_children_rec_update =
+  check (expectTrue "children-rec-update" (recUpdateChildrenOk) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("children-rec-update", recUpdateChildrenOk),
-    ("children-do", doChildrenOk),
-    ("children-interp", interpChildrenOk),
-    ("fold-expr", foldExprOk),
-    ("fold-class-kind", foldClassKindOk),
-    ("fold-nested-pat", foldNestedPatOk),
-    ("map-preserves-id", mapPreservesIdOk),
-    ("map-record-fields", mapRecordFieldsOk),
-    ("scoped-case", scopedCaseOk),
-    ("scoped-let-opaque", scopedLetOk),
-    ("pat-binders", patBindersOk),
-    ("expand-identity-all-ctors", expandIdentityAllCtorsOk),
-    ("expand-identity-macro-free", expandIdentityMacroFreeOk)
-  ]
+-- | @name ast-walk/children-do
+export case_ast_walk_children_do : Test.Case.TestFn
+case_ast_walk_children_do = check (expectTrue "children-do" (doChildrenOk) "")
+
+-- | @name ast-walk/children-interp
+export case_ast_walk_children_interp : Test.Case.TestFn
+case_ast_walk_children_interp = check (expectTrue "children-interp" (interpChildrenOk) "")
+
+-- | @name ast-walk/fold-expr
+export case_ast_walk_fold_expr : Test.Case.TestFn
+case_ast_walk_fold_expr = check (expectTrue "fold-expr" (foldExprOk) "")
+
+-- | @name ast-walk/fold-class-kind
+export case_ast_walk_fold_class_kind : Test.Case.TestFn
+case_ast_walk_fold_class_kind = check (expectTrue "fold-class-kind" (foldClassKindOk) "")
+
+-- | @name ast-walk/fold-nested-pat
+export case_ast_walk_fold_nested_pat : Test.Case.TestFn
+case_ast_walk_fold_nested_pat = check (expectTrue "fold-nested-pat" (foldNestedPatOk) "")
+
+-- | @name ast-walk/map-preserves-id
+export case_ast_walk_map_preserves_id : Test.Case.TestFn
+case_ast_walk_map_preserves_id = check (expectTrue "map-preserves-id" (mapPreservesIdOk) "")
+
+-- | @name ast-walk/map-record-fields
+export case_ast_walk_map_record_fields : Test.Case.TestFn
+case_ast_walk_map_record_fields = check (expectTrue "map-record-fields" (mapRecordFieldsOk) "")
+
+-- | @name ast-walk/scoped-case
+export case_ast_walk_scoped_case : Test.Case.TestFn
+case_ast_walk_scoped_case = check (expectTrue "scoped-case" (scopedCaseOk) "")
+
+-- | @name ast-walk/scoped-let-opaque
+export case_ast_walk_scoped_let_opaque : Test.Case.TestFn
+case_ast_walk_scoped_let_opaque = check (expectTrue "scoped-let-opaque" (scopedLetOk) "")
+
+-- | @name ast-walk/pat-binders
+export case_ast_walk_pat_binders : Test.Case.TestFn
+case_ast_walk_pat_binders = check (expectTrue "pat-binders" (patBindersOk) "")
+
+-- | @name ast-walk/expand-identity-all-ctors
+export case_ast_walk_expand_identity_all_ctors : Test.Case.TestFn
+case_ast_walk_expand_identity_all_ctors =
+  check (expectTrue "expand-identity-all-ctors" (expandIdentityAllCtorsOk) "")
+
+-- | @name ast-walk/expand-identity-macro-free
+export case_ast_walk_expand_identity_macro_free : Test.Case.TestFn
+case_ast_walk_expand_identity_macro_free =
+  check (expectTrue "expand-identity-macro-free" (expandIdentityMacroFreeOk) "")
 
 ref : NodeRef
 ref = noNodeRef

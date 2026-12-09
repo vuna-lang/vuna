@@ -5,13 +5,13 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Base.Effect.Core
 import Vunac.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
-export cases : List Case
-cases = [caseOf "typed/compile/ok" body]
+-- | @name typed/compile/ok
+export case_typed_compile_ok : Test.Case.TestFn
+case_typed_compile_ok = body
 
 -- | 内部：一个小程序应能编译出至少一个单元。
 body : Eff [TestActionOp, TestEnv] Unit

@@ -10,20 +10,29 @@ import Vunac.Core.Eval
 import Vunac.Elab.Types
 import Vunac.Elab.Meta
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "zonk-record-scope" results
+-- | @name zonk-record-scope/TProj
+export case_zonk_record_scope_TProj : Test.Case.TestFn
+case_zonk_record_scope_TProj = check (expectTrue "TProj" (projOk) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("TProj", projOk),
-    ("TRecUpd-base", recUpdBaseOk),
-    ("TRecUpd-body", recUpdBodyOk),
-    ("TRecUpd-tele-depth", recUpdTeleDepthOk),
-    ("TRecord", recordOk)
-  ]
+-- | @name zonk-record-scope/TRecUpd-base
+export case_zonk_record_scope_TRecUpd_base : Test.Case.TestFn
+case_zonk_record_scope_TRecUpd_base = check (expectTrue "TRecUpd-base" (recUpdBaseOk) "")
+
+-- | @name zonk-record-scope/TRecUpd-body
+export case_zonk_record_scope_TRecUpd_body : Test.Case.TestFn
+case_zonk_record_scope_TRecUpd_body = check (expectTrue "TRecUpd-body" (recUpdBodyOk) "")
+
+-- | @name zonk-record-scope/TRecUpd-tele-depth
+export case_zonk_record_scope_TRecUpd_tele_depth : Test.Case.TestFn
+case_zonk_record_scope_TRecUpd_tele_depth =
+  check (expectTrue "TRecUpd-tele-depth" (recUpdTeleDepthOk) "")
+
+-- | @name zonk-record-scope/TRecord
+export case_zonk_record_scope_TRecord : Test.Case.TestFn
+case_zonk_record_scope_TRecord = check (expectTrue "TRecord" (recordOk) "")
 
 -- 元变量 0 解成 `TInt 7`。
 ec : Ec

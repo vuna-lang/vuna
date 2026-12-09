@@ -5,12 +5,12 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
 -- | 一条通过、一条故意失败：`--case` 选中的集合决定最终退出码。
-export cases : List Case
-cases =
-  [
-    caseOf "typed/case/pass" (check (expectTrue "pass" True "")),
-    caseOf "typed/case/fail" (check (expectTrue "fail" False "deliberate failure"))
-  ]
+-- | @name typed/case/pass
+export case_typed_case_pass : Test.Case.TestFn
+case_typed_case_pass = (check (expectTrue "pass" True ""))
+
+-- | @name typed/case/fail
+export case_typed_case_fail : Test.Case.TestFn
+case_typed_case_fail = (check (expectTrue "fail" False "deliberate failure"))

@@ -6,15 +6,15 @@ import Test.Bundle
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Test.Schedule
 import Base.Data.List
 import Base.Data.Tuple
 import Base.Data.String
 import Base.Effect.Core
 
-export cases : List Case
-cases = [caseOf "schedule/stable" checkCase]
+-- | @name schedule/stable
+export case_schedule_stable : Test.Case.TestFn
+case_schedule_stable = checkCase
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =

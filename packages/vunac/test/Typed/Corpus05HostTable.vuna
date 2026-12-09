@@ -2,7 +2,6 @@ module Typed.Corpus05HostTable where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 宿主表唯一真源：entry 预装（impl / error impl）与静态直连（send key → opH / 错误文本）
@@ -106,5 +105,6 @@ score =
     + bit (hostEffOnly "@vuna@host@tryReadFile")
     + bit (hostEffOnly "@vuna@prim_eff_getenv") + bit (not (hostEffOnly "@vuna@prim_mrefRead"))
 
-export cases : List Case
-cases = [caseOf "05_host_table" (check (expectEq "score" "28" (strFromInt score)))]
+-- | @name 05_host_table
+export case_05_host_table : Test.Case.TestFn
+case_05_host_table = (check (expectEq "score" "28" (strFromInt score)))

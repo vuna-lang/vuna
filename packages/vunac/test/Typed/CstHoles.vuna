@@ -7,14 +7,17 @@ import Vunac.Base.Check
 import Vunac.Frontend.Cst
 import Vunac.Frontend.Parser
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "cst-holes" results
+-- | @name cst-holes/hole-ids-indexed
+export case_cst_holes_hole_ids_indexed : Test.Case.TestFn
+case_cst_holes_hole_ids_indexed = check (expectTrue "hole-ids-indexed" (holeIdsIndexed) "")
 
-results : List (String, Bool)
-results =
-  [("hole-ids-indexed", holeIdsIndexed), ("byte-children-exclude-holes", byteChildrenExcludeHoles)]
+-- | @name cst-holes/byte-children-exclude-holes
+export case_cst_holes_byte_children_exclude_holes : Test.Case.TestFn
+case_cst_holes_byte_children_exclude_holes =
+  check (expectTrue "byte-children-exclude-holes" (byteChildrenExcludeHoles) "")
 
 -- 模板洞里的表达式节点 id 是负数（独立 token 子流）；`nodeIndex` 必须能查到它。
 holeIdsIndexed : Bool

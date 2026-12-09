@@ -14,12 +14,15 @@ import Test.Case as TCase
 import Test.Env
 import Test.Expect
 import Test.Host
-import Test.Kit as Kit
 import Test.Observe as TObserve
 import Test.Command as Command
 
-export cases : List TCase.Case
-cases = [Kit.caseTagged "plugin-requires" ["tools", "area:toolchain", "area:tests"] body]
+-- | @name plugin-requires
+-- | @tag tools
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_plugin_requires : Test.Case.TestFn
+case_plugin_requires = body
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

@@ -12,29 +12,72 @@ import Vunac.Lowering.Entry
 import Base.Data.String as String
 import Base.Effect.Core
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "main-host-tags" results
+-- | @name main-host-tags/all-tags-ocaml-full
+export case_main_host_tags_all_tags_ocaml_full : Test.Case.TestFn
+case_main_host_tags_all_tags_ocaml_full =
+  check (expectTrue "all-tags-ocaml-full" (allTagsOcamlFull) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("all-tags-ocaml-full", allTagsOcamlFull),
-    ("native-full", nativeFull),
-    ("wasm-missing-process", wasmMissingProcess),
-    ("wasm-partial-clock-fs", wasmPartialClockFs),
-    ("wasm-unsupported-filter", wasmUnsupportedFilter),
-    ("row-tags-order", rowTagsOk),
-    ("row-tags-wasm", rowTagsWasmOk),
-    ("cap-native-stdin-clean", capNativeStdinClean),
-    ("cap-native-clean", capNativeClean),
-    ("cap-wasm-process-warn", capWasmProcessWarn),
-    ("cap-families-native", nativeFamilies),
-    ("cap-families-wasm", wasmFamilies),
-    ("cap-unknown-tag", unknownTagAvailable),
-    ("cap-table-matches-host-support", capabilityTableMatchesHostSupport)
-  ]
+-- | @name main-host-tags/native-full
+export case_main_host_tags_native_full : Test.Case.TestFn
+case_main_host_tags_native_full = check (expectTrue "native-full" (nativeFull) "")
+
+-- | @name main-host-tags/wasm-missing-process
+export case_main_host_tags_wasm_missing_process : Test.Case.TestFn
+case_main_host_tags_wasm_missing_process =
+  check (expectTrue "wasm-missing-process" (wasmMissingProcess) "")
+
+-- | @name main-host-tags/wasm-partial-clock-fs
+export case_main_host_tags_wasm_partial_clock_fs : Test.Case.TestFn
+case_main_host_tags_wasm_partial_clock_fs =
+  check (expectTrue "wasm-partial-clock-fs" (wasmPartialClockFs) "")
+
+-- | @name main-host-tags/wasm-unsupported-filter
+export case_main_host_tags_wasm_unsupported_filter : Test.Case.TestFn
+case_main_host_tags_wasm_unsupported_filter =
+  check (expectTrue "wasm-unsupported-filter" (wasmUnsupportedFilter) "")
+
+-- | @name main-host-tags/row-tags-order
+export case_main_host_tags_row_tags_order : Test.Case.TestFn
+case_main_host_tags_row_tags_order = check (expectTrue "row-tags-order" (rowTagsOk) "")
+
+-- | @name main-host-tags/row-tags-wasm
+export case_main_host_tags_row_tags_wasm : Test.Case.TestFn
+case_main_host_tags_row_tags_wasm = check (expectTrue "row-tags-wasm" (rowTagsWasmOk) "")
+
+-- | @name main-host-tags/cap-native-stdin-clean
+export case_main_host_tags_cap_native_stdin_clean : Test.Case.TestFn
+case_main_host_tags_cap_native_stdin_clean =
+  check (expectTrue "cap-native-stdin-clean" (capNativeStdinClean) "")
+
+-- | @name main-host-tags/cap-native-clean
+export case_main_host_tags_cap_native_clean : Test.Case.TestFn
+case_main_host_tags_cap_native_clean = check (expectTrue "cap-native-clean" (capNativeClean) "")
+
+-- | @name main-host-tags/cap-wasm-process-warn
+export case_main_host_tags_cap_wasm_process_warn : Test.Case.TestFn
+case_main_host_tags_cap_wasm_process_warn =
+  check (expectTrue "cap-wasm-process-warn" (capWasmProcessWarn) "")
+
+-- | @name main-host-tags/cap-families-native
+export case_main_host_tags_cap_families_native : Test.Case.TestFn
+case_main_host_tags_cap_families_native =
+  check (expectTrue "cap-families-native" (nativeFamilies) "")
+
+-- | @name main-host-tags/cap-families-wasm
+export case_main_host_tags_cap_families_wasm : Test.Case.TestFn
+case_main_host_tags_cap_families_wasm = check (expectTrue "cap-families-wasm" (wasmFamilies) "")
+
+-- | @name main-host-tags/cap-unknown-tag
+export case_main_host_tags_cap_unknown_tag : Test.Case.TestFn
+case_main_host_tags_cap_unknown_tag = check (expectTrue "cap-unknown-tag" (unknownTagAvailable) "")
+
+-- | @name main-host-tags/cap-table-matches-host-support
+export case_main_host_tags_cap_table_matches_host_support : Test.Case.TestFn
+case_main_host_tags_cap_table_matches_host_support =
+  check (expectTrue "cap-table-matches-host-support" (capabilityTableMatchesHostSupport) "")
 
 consoleTag : String
 consoleTag = "Base.Effect.Console.ConsoleOp"

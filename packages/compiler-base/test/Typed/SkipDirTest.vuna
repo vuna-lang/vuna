@@ -8,28 +8,73 @@ module Typed.SkipDirTest where
 import Base
 import Vunac.Base.SkipDir
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "skip-dir" results
+-- | @name skip-dir/every-enumerated
+export case_skip_dir_every_enumerated : Test.Case.TestFn
+case_skip_dir_every_enumerated = check (expectTrue "every-enumerated" (everyEnumeratedNamed) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("every-enumerated", everyEnumeratedNamed),
-    ("names-distinct", namesDistinct allValues),
-    ("pkg-role", skipDirIn SRPackage ".vuna" && skipDirIn SRPackage "corpus"),
-    ("pkg-not-editor", not (skipDirIn SRPackage ".vscode")),
-    ("tools-role", skipDirIn SRGenerated ".vscode" && skipDirIn SRGenerated "corpus"),
-    ("index-role", skipDirIn SRIndex ".dsh-plugins" && skipDirIn SRIndex "seed"),
-    ("index-keeps-corpus", not (skipDirIn SRIndex "corpus")),
-    ("clean-role", skipDirIn SRClean "result" && skipDirIn SRClean ".vscode"),
-    ("clean-keeps-corpus", not (skipDirIn SRClean "corpus")),
-    ("clean-result-sibling", isResultSibling "result-compiler" && not (isResultSibling "results")),
-    ("all-role-git", allRoleGit),
-    ("all-role-node-modules", allRoleNodeModules),
-    ("user-dir-not-skipped", not (skipDirIn SRPackage "lib") && not (skipDirIn SRClean "test"))
-  ]
+-- | @name skip-dir/names-distinct
+export case_skip_dir_names_distinct : Test.Case.TestFn
+case_skip_dir_names_distinct = check (expectTrue "names-distinct" (namesDistinct allValues) "")
+
+-- | @name skip-dir/pkg-role
+export case_skip_dir_pkg_role : Test.Case.TestFn
+case_skip_dir_pkg_role =
+  check (expectTrue "pkg-role" (skipDirIn SRPackage ".vuna" && skipDirIn SRPackage "corpus") "")
+
+-- | @name skip-dir/pkg-not-editor
+export case_skip_dir_pkg_not_editor : Test.Case.TestFn
+case_skip_dir_pkg_not_editor =
+  check (expectTrue "pkg-not-editor" (not (skipDirIn SRPackage ".vscode")) "")
+
+-- | @name skip-dir/tools-role
+export case_skip_dir_tools_role : Test.Case.TestFn
+case_skip_dir_tools_role =
+  check
+    (expectTrue "tools-role" (skipDirIn SRGenerated ".vscode" && skipDirIn SRGenerated "corpus") "")
+
+-- | @name skip-dir/index-role
+export case_skip_dir_index_role : Test.Case.TestFn
+case_skip_dir_index_role =
+  check (expectTrue "index-role" (skipDirIn SRIndex ".dsh-plugins" && skipDirIn SRIndex "seed") "")
+
+-- | @name skip-dir/index-keeps-corpus
+export case_skip_dir_index_keeps_corpus : Test.Case.TestFn
+case_skip_dir_index_keeps_corpus =
+  check (expectTrue "index-keeps-corpus" (not (skipDirIn SRIndex "corpus")) "")
+
+-- | @name skip-dir/clean-role
+export case_skip_dir_clean_role : Test.Case.TestFn
+case_skip_dir_clean_role =
+  check (expectTrue "clean-role" (skipDirIn SRClean "result" && skipDirIn SRClean ".vscode") "")
+
+-- | @name skip-dir/clean-keeps-corpus
+export case_skip_dir_clean_keeps_corpus : Test.Case.TestFn
+case_skip_dir_clean_keeps_corpus =
+  check (expectTrue "clean-keeps-corpus" (not (skipDirIn SRClean "corpus")) "")
+
+-- | @name skip-dir/clean-result-sibling
+export case_skip_dir_clean_result_sibling : Test.Case.TestFn
+case_skip_dir_clean_result_sibling =
+  check
+    (expectTrue "clean-result-sibling" (isResultSibling "result-compiler" && not (isResultSibling "results")) "")
+
+-- | @name skip-dir/all-role-git
+export case_skip_dir_all_role_git : Test.Case.TestFn
+case_skip_dir_all_role_git = check (expectTrue "all-role-git" (allRoleGit) "")
+
+-- | @name skip-dir/all-role-node-modules
+export case_skip_dir_all_role_node_modules : Test.Case.TestFn
+case_skip_dir_all_role_node_modules =
+  check (expectTrue "all-role-node-modules" (allRoleNodeModules) "")
+
+-- | @name skip-dir/user-dir-not-skipped
+export case_skip_dir_user_dir_not_skipped : Test.Case.TestFn
+case_skip_dir_user_dir_not_skipped =
+  check
+    (expectTrue "user-dir-not-skipped" (not (skipDirIn SRPackage "lib") && not (skipDirIn SRClean "test")) "")
 
 -- 每个枚举项都有非空名字（`skipDirName` 穷尽且不返回空串）。
 everyEnumeratedNamed : Bool

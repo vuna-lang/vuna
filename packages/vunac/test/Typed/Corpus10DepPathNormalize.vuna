@@ -2,7 +2,6 @@ module Typed.Corpus10DepPathNormalize where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 依赖路径归一化只有一个口径：`[dependencies]` 的 path 在解析时就是 lexical 规范形，
@@ -76,5 +75,6 @@ score =
     + bit (normalizeIsIdempotent "")
     + bit (joinPath "pkg" "/a/../b" == "/b") + bit (resolvedIs "pkg/vuna.toml" "/a/../b" "/b")
 
-export cases : List Case
-cases = [caseOf "10_dep_path_normalize" (check (expectEq "score" "20" (strFromInt score)))]
+-- | @name 10_dep_path_normalize
+export case_10_dep_path_normalize : Test.Case.TestFn
+case_10_dep_path_normalize = (check (expectEq "score" "20" (strFromInt score)))

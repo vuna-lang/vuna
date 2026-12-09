@@ -7,14 +7,14 @@ import Test.Case
 import Test.Env
 import Test.Engine
 import Test.Expect
-import Test.Kit as Kit
 import Test.Project
 import Test.Report
 import Base.Effect.Clock
 import Base.Effect.Core
 
-export cases : List Case
-cases = [Kit.caseOf "engine/statuses" checkCase]
+-- | @name engine/statuses
+export case_engine_statuses : Test.Case.TestFn
+case_engine_statuses = checkCase
 
 runEngine : CaseSet -> Eff [ClockOp] (List CaseResult)
 runEngine p = runEngineWith defaultOpts p

@@ -10,7 +10,6 @@ import Test.RealHost
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Tuple
@@ -22,8 +21,9 @@ import Base.Effect.Env
 import Base.Effect.Fs
 import Base.Effect.Process
 
-export cases : List Case
-cases = [caseOf "host-real/conformance" checkCase]
+-- | @name host-real/conformance
+export case_host_real_conformance : Test.Case.TestFn
+case_host_real_conformance = checkCase
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =

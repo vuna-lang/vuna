@@ -11,12 +11,12 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Vunac.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
-export cases : List Case
-cases = [caseOf "typed/direct/shape" body]
+-- | @name typed/direct/shape
+export case_typed_direct_shape : Test.Case.TestFn
+case_typed_direct_shape = body
 
 source : String
 source =

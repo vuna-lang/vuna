@@ -5,22 +5,37 @@ import Base
 import Vunac.Base.Check
 import Vunac.Loader.ClosureGraph
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "closure-algebra" results
+-- | @name closure-algebra/reachable-chain
+export case_closure_algebra_reachable_chain : Test.Case.TestFn
+case_closure_algebra_reachable_chain = check (expectTrue "reachable-chain" (reachableChain) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("reachable-chain", reachableChain),
-    ("reachable-external", reachableExternal),
-    ("reachable-cycle", reachableCycle),
-    ("topo-chain", topoChain),
-    ("topo-missing-dep", topoMissingDep),
-    ("topo-layers", topoLayersOk),
-    ("topo-layers-cycle", topoLayersCycle)
-  ]
+-- | @name closure-algebra/reachable-external
+export case_closure_algebra_reachable_external : Test.Case.TestFn
+case_closure_algebra_reachable_external =
+  check (expectTrue "reachable-external" (reachableExternal) "")
+
+-- | @name closure-algebra/reachable-cycle
+export case_closure_algebra_reachable_cycle : Test.Case.TestFn
+case_closure_algebra_reachable_cycle = check (expectTrue "reachable-cycle" (reachableCycle) "")
+
+-- | @name closure-algebra/topo-chain
+export case_closure_algebra_topo_chain : Test.Case.TestFn
+case_closure_algebra_topo_chain = check (expectTrue "topo-chain" (topoChain) "")
+
+-- | @name closure-algebra/topo-missing-dep
+export case_closure_algebra_topo_missing_dep : Test.Case.TestFn
+case_closure_algebra_topo_missing_dep = check (expectTrue "topo-missing-dep" (topoMissingDep) "")
+
+-- | @name closure-algebra/topo-layers
+export case_closure_algebra_topo_layers : Test.Case.TestFn
+case_closure_algebra_topo_layers = check (expectTrue "topo-layers" (topoLayersOk) "")
+
+-- | @name closure-algebra/topo-layers-cycle
+export case_closure_algebra_topo_layers_cycle : Test.Case.TestFn
+case_closure_algebra_topo_layers_cycle = check (expectTrue "topo-layers-cycle" (topoLayersCycle) "")
 
 record Node where
   nodeName : String

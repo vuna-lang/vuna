@@ -14,7 +14,8 @@ import Test.Source as Source
 import Base.Data.List
 import Base.Data.String
 import Base.Data.Unit
-import Test.Kit as Kit
+import Test.Env
+import Test.Expect
 
 caseOf : String -> String -> Int -> Case.Case
 caseOf id matrix cost =
@@ -71,49 +72,65 @@ withAllowFailOpts ids d = Driver.withOpts (Driver.withAllowFail ids Driver.defau
 idsOf : Driver.Driver -> List String
 idsOf d = Driver.selectedIds d
 
-export cases : List Case.Case
-cases = Kit.caseTable "driver" results
+-- | @name driver/source-count
+export case_driver_source_count : Test.Case.TestFn
+case_driver_source_count =
+  check (expectTrue "source-count" (natToInt (length (Driver.projectOf base).projectCases) == 3) "")
 
-results : List (String, Bool)
--- skip 在默认口径不算失败，`--strict-skips` 才算。
--- 命中允许失败清单的失败结果在报告里显示为 skip，但退出码仍按失败算。
-results =
-  [
-    ("source-count", natToInt (length (Driver.projectOf base).projectCases) == 3),
-    ("matrix-layer",
-      idsOf (withEngineOpts { Engine.defaultOpts | optsMatrices = ["layer:effect"] } base)
-        == ["pkg/b"]),
-    ("backend-wasm",
-      idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["wasm"] } base) == ["pkg/b"]),
-    ("backend-ocaml-all",
-      natToInt
-        (length (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["ocaml"] } base)))
-        == 3),
-    ("shard-union", (
-        let
-          -- `layer:effect` 只命中 effect-wasm。
-          -- wasm 后端只在 pure-cross / effect-common / effect-wasm 上跑。
-          -- 按耗时 LPT 分两片：union 覆盖全集、每片非空。
-          left = idsOf (withShardOpts (Just (0, 2)) base)
-          right = idsOf (withShardOpts (Just (1, 2)) base)
-        in natToInt (length left) > 0 && natToInt (length right) > 0 && natToInt (length left) + natToInt (length right) == 3
-      )),
-    ("shard-stable",
-      idsOf (withShardOpts (Just (0, 2)) base) == idsOf (withShardOpts (Just (0, 2)) base)),
-    ("list-one-per-line", Driver.renderList base == "pkg/a\npkg/b\npkg/c"),
-    ("strict-skips-exit",
-      Engine.exitCode Engine.defaultOpts [Report.CaseResult "pkg/a" Report.Skipped emptyBundle 0]
-        == 0
-        && Engine.exitCode
-          { Engine.defaultOpts | optsStrictSkips = True }
-          [Report.CaseResult "pkg/a" Report.Skipped emptyBundle 0] == 1),
-    ("allow-fail-shows-skip",
-      Report.isFailure (Report.statusOf (Report.CaseResult "pkg/a" Report.Failed emptyBundle 0))
-        && Driver.render
-          (withAllowFailOpts ["pkg/a"] base)
-          [Report.CaseResult "pkg/a" Report.Failed emptyBundle 0]
-        == "skip pkg/a (0ms)\n1 case(s), 0 failed, 1 skipped"
-        && Driver.exitCode
-          (withAllowFailOpts ["pkg/a"] base)
-          [Report.CaseResult "pkg/a" Report.Failed emptyBundle 0] == 1)
-  ]
+-- | @name driver/matrix-layer
+export case_driver_matrix_layer : Test.Case.TestFn
+case_driver_matrix_layer =
+  check
+    (expectTrue "matrix-layer" (idsOf (withEngineOpts { Engine.defaultOpts | optsMatrices = ["layer:effect"] } base) == ["pkg/b"]) "")
+
+-- | @name driver/backend-wasm
+export case_driver_backend_wasm : Test.Case.TestFn
+case_driver_backend_wasm =
+  check
+    (expectTrue "backend-wasm" (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["wasm"] } base) == ["pkg/b"]) "")
+
+-- | @name driver/backend-ocaml-all
+export case_driver_backend_ocaml_all : Test.Case.TestFn
+case_driver_backend_ocaml_all =
+  check
+    (expectTrue "backend-ocaml-all" (natToInt (length (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["ocaml"] } base))) == 3) "")
+
+-- | @name driver/shard-union
+export case_driver_shard_union : Test.Case.TestFn
+case_driver_shard_union =
+  check (
+      expectTrue "shard-union" (
+          (
+            let
+              -- `layer:effect` 只命中 effect-wasm。
+              -- wasm 后端只在 pure-cross / effect-common / effect-wasm 上跑。
+              -- 按耗时 LPT 分两片：union 覆盖全集、每片非空。
+              left = idsOf (withShardOpts (Just (0, 2)) base)
+              right = idsOf (withShardOpts (Just (1, 2)) base)
+            in natToInt (length left) > 0 && natToInt (length right) > 0 && natToInt (length left) + natToInt (length right) == 3
+          )
+        ) ""
+    )
+
+-- | @name driver/shard-stable
+export case_driver_shard_stable : Test.Case.TestFn
+case_driver_shard_stable =
+  check
+    (expectTrue "shard-stable" (idsOf (withShardOpts (Just (0, 2)) base) == idsOf (withShardOpts (Just (0, 2)) base)) "")
+
+-- | @name driver/list-one-per-line
+export case_driver_list_one_per_line : Test.Case.TestFn
+case_driver_list_one_per_line =
+  check (expectTrue "list-one-per-line" (Driver.renderList base == "pkg/a\npkg/b\npkg/c") "")
+
+-- | @name driver/strict-skips-exit
+export case_driver_strict_skips_exit : Test.Case.TestFn
+case_driver_strict_skips_exit =
+  check
+    (expectTrue "strict-skips-exit" (Engine.exitCode Engine.defaultOpts [Report.CaseResult "pkg/a" Report.Skipped emptyBundle 0] == 0 && Engine.exitCode { Engine.defaultOpts | optsStrictSkips = True } [Report.CaseResult "pkg/a" Report.Skipped emptyBundle 0] == 1) "")
+
+-- | @name driver/allow-fail-shows-skip
+export case_driver_allow_fail_shows_skip : Test.Case.TestFn
+case_driver_allow_fail_shows_skip =
+  check
+    (expectTrue "allow-fail-shows-skip" (Report.isFailure (Report.statusOf (Report.CaseResult "pkg/a" Report.Failed emptyBundle 0)) && Driver.render (withAllowFailOpts ["pkg/a"] base) [Report.CaseResult "pkg/a" Report.Failed emptyBundle 0] == "skip pkg/a (0ms)\n1 case(s), 0 failed, 1 skipped" && Driver.exitCode (withAllowFailOpts ["pkg/a"] base) [Report.CaseResult "pkg/a" Report.Failed emptyBundle 0] == 1) "")

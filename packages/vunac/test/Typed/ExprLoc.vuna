@@ -22,25 +22,59 @@ import Vuna.Ir.Synthetic
 import Vuna.Target.Ocaml.Decl
 import Vuna.Target.Ocaml.Term
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "expr-loc" results
+-- | @name expr-loc/renders-expression-line
+export case_expr_loc_renders_expression_line : Test.Case.TestFn
+case_expr_loc_renders_expression_line =
+  check
+    (expectTrue "renders-expression-line" (String.contains "dt_at_reraise \"app/Main.vuna:7:3\"" rendered) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("renders-expression-line", String.contains "dt_at_reraise \"app/Main.vuna:7:3\"" rendered),
-    ("renders-line-directive", String.contains "# 7 \"app/Main.vuna\"" rendered),
-    ("not-definition-line", not (String.contains "dt_at_reraise \"app/Main.vuna:2" rendered)),
-    ("strip-recovers-inner", stripRecoversInner),
-    ("ocaml-only", irRtSupports "ocaml" irRtLocSym && not (irRtSupports "native" irRtLocSym)),
-    ("may-raise-set",
-      irRtMayRaise (RtC RtDiv) && irRtMayRaise (RtC RtArrayGet) && not (irRtMayRaise (RtC RtAdd))),
-    ("literal-div-nonzero-not-located", not (irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrInt 1000])),
-    ("literal-div-zero-located", irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrInt 0]),
-    ("dynamic-div-located", irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrVar (mkIrBinder 1 "d")])
-  ]
+-- | @name expr-loc/renders-line-directive
+export case_expr_loc_renders_line_directive : Test.Case.TestFn
+case_expr_loc_renders_line_directive =
+  check (expectTrue "renders-line-directive" (String.contains "# 7 \"app/Main.vuna\"" rendered) "")
+
+-- | @name expr-loc/not-definition-line
+export case_expr_loc_not_definition_line : Test.Case.TestFn
+case_expr_loc_not_definition_line =
+  check
+    (expectTrue "not-definition-line" (not (String.contains "dt_at_reraise \"app/Main.vuna:2" rendered)) "")
+
+-- | @name expr-loc/strip-recovers-inner
+export case_expr_loc_strip_recovers_inner : Test.Case.TestFn
+case_expr_loc_strip_recovers_inner =
+  check (expectTrue "strip-recovers-inner" (stripRecoversInner) "")
+
+-- | @name expr-loc/ocaml-only
+export case_expr_loc_ocaml_only : Test.Case.TestFn
+case_expr_loc_ocaml_only =
+  check
+    (expectTrue "ocaml-only" (irRtSupports "ocaml" irRtLocSym && not (irRtSupports "native" irRtLocSym)) "")
+
+-- | @name expr-loc/may-raise-set
+export case_expr_loc_may_raise_set : Test.Case.TestFn
+case_expr_loc_may_raise_set =
+  check
+    (expectTrue "may-raise-set" (irRtMayRaise (RtC RtDiv) && irRtMayRaise (RtC RtArrayGet) && not (irRtMayRaise (RtC RtAdd))) "")
+
+-- | @name expr-loc/literal-div-nonzero-not-located
+export case_expr_loc_literal_div_nonzero_not_located : Test.Case.TestFn
+case_expr_loc_literal_div_nonzero_not_located =
+  check
+    (expectTrue "literal-div-nonzero-not-located" (not (irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrInt 1000])) "")
+
+-- | @name expr-loc/literal-div-zero-located
+export case_expr_loc_literal_div_zero_located : Test.Case.TestFn
+case_expr_loc_literal_div_zero_located =
+  check (expectTrue "literal-div-zero-located" (irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrInt 0]) "")
+
+-- | @name expr-loc/dynamic-div-located
+export case_expr_loc_dynamic_div_located : Test.Case.TestFn
+case_expr_loc_dynamic_div_located =
+  check
+    (expectTrue "dynamic-div-located" (irRtAppMayRaise (RtC RtDiv) [IrInt 1, IrVar (mkIrBinder 1 "d")]) "")
 
 -- 定义行故意放 2，表达式行放 7：渲染必须用后者。
 definitionSpan : Span
