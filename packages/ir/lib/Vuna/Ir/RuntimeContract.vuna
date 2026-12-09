@@ -100,7 +100,9 @@ irRtBridgedNames =
     "@vuna@prim_eff_runIn",
     "@vuna@prim_eff_getArgs_process_host",
     "@vuna@host@getArgs",
-    "@vuna@prim_eff_spawn"
+    "@vuna@prim_eff_spawn",
+    "@vuna@prim_eff_spawnPiped",
+    "@vuna@prim_eff_spawnPty"
   ]
 
 -- | 全部 target 名（能力查询的缺省值）。
