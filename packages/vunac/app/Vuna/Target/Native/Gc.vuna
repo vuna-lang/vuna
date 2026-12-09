@@ -495,6 +495,8 @@ nativeGcRodata =
     NativeRodata (nativeDataLabel "gc_end") ("gcend" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_total") (" total=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_count") (" n=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_alloc_prefix") ("alloc " ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_eq") ("=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0])
   ]
 
@@ -753,6 +755,33 @@ gcWriteBarrierFn =
     "write_barrier"
     [ITest Rdi Rdi, IJcc "jz" ".Lwb_done", IMov (OpReg R10) (OpMem Rdi (0 - 8)), IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm nativeOldFlag), ITest R11 R11, IJcc "jz" ".Lwb_done", IBinReg "and" R10 (OpImm (0 - 16)), IBinReg "sub" Rdi (OpImm nativeBlockHeaderBytes), ICall (nativeRtLabel "seg_find"), ITest Rax Rax, IJcc "jz" ".Lwb_done", IMov (OpReg R9) (OpReg Rdi), IBinReg "sub" R9 (OpReg Rax), IBinReg "sub" R9 (OpImm nativeSegHeaderBytes), IBinReg "shr" R9 (OpImm nativeCardShift), IMov (OpReg Rcx) (OpReg Rdi), IBinReg "add" Rcx (OpReg R10), IBinReg "sub" Rcx (OpImm 1), IBinReg "sub" Rcx (OpReg Rax), IBinReg "sub" Rcx (OpImm nativeSegHeaderBytes), IBinReg "shr" Rcx (OpImm nativeCardShift), IMov (OpReg R8) (OpMem Rax 32), ILabel ".Lwb_card", IMovByteOp (OpMemX R8 R9 0) 1, ICmp (OpReg R9) (OpReg Rcx), IJcc "jae" ".Lwb_done", IBinReg "add" R9 (OpImm 1), IJmp ".Lwb_card", ILabel ".Lwb_done", IRet]
 
+-- | 分配点归因的内联前缀：`rt_alloc_sites_ptr` 非 0 时
+--   `rt_alloc_counts[rt_alloc_owner]++`。只碰 caller-saved；普通构建里槽是 0，
+--   每个分配入口只多一次 load + test。
+export allocSiteHookAt : String -> List Instr
+allocSiteHookAt tag =
+  let
+    skip = ".Lrt_alloc_site_skip_" ++ tag
+  in [
+    IMov (OpReg Rcx) (OpRip allocSitePtrLabel),
+    ITest Rcx Rcx,
+    IJcc "jz" skip,
+    IMov (OpReg Rax) (OpRip allocOwnerLabel),
+    IBinReg "shl" Rax (OpImm 3),
+    IMov (OpReg Rdx) (OpMemX Rcx Rax 0),
+    IBinReg "add" Rdx (OpImm 1),
+    IMov (OpMemX Rcx Rax 0) (OpReg Rdx),
+    ILabel skip
+  ]
+
+-- | 分配点计数的一行：`alloc <name>=<count>`（`--obs-sample` 归因构建）。
+gcDiagCountFn : NativeFunc
+gcDiagCountFn =
+  rtFunc
+    "gc_diag_count"
+    32
+    [IMov (OpMem Rbp (nativeSlotOff 0)) (OpReg Rdi), IMov (OpMem Rbp (nativeSlotOff 1)) (OpReg Rsi), ILea Rdi gcBufLabel, ILea Rsi (nativeDataLabel "gc_alloc_prefix"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpReg R10), IMov (OpReg Rsi) (OpMem Rbp (nativeSlotOff 0)), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rdi gcBufLabel, IMov (OpReg Rdi) (OpReg R10), ILea Rsi (nativeDataLabel "gc_eq"), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpMem Rbp (nativeSlotOff 1)), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_nl"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rdx gcBufLabel, IBinReg "sub" R10 (OpReg Rdx), IMov (OpReg Rdx) (OpReg R10), ILea Rsi gcBufLabel, IMov (OpReg Rdi) (OpImm 2), IMov (OpReg Rax) (OpImm 1), ISyscall, IRet]
+
 -- 程序启动 / 退出的累计读数：`gcstart` / `gcend` 各一行，字段是进程累计分配字节、
 -- 回收次数与累计回收微秒。只在 `VUNA_NATIVE_GC_LOG` 打开时写，供 bench 求稳态差值。
 gcProbeFn : String -> String -> NativeFunc
@@ -797,6 +826,7 @@ nativeGcFuncs =
     gcLogFn,
     gcProbeStartFn,
     gcProbeEndFn,
+    gcDiagCountFn,
     gcSweepFn,
     gcAppendFn
   ]
