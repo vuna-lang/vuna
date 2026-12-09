@@ -41,7 +41,7 @@ vuna-tests-base	base area 切片（fast+integration）
 vuna-tests-core-0	compiler-core area 切片（按耗时均分的第 0 片）
 vuna-tests-core-1	compiler-core area 切片（按耗时均分的第 1 片）
 vuna-jitter	nightly top20 慢 case 重复运行的抖动 / 翻转探测
-vuna-tests-e2e	完整 e2e（nightly / 手动）
+vuna-tests-e2e	包内 e2e tier（旧 steps 迁移成的 sidecar）完整集合
 vuna-tests-verify	纯 case 的 interp 与 compile+run 逐字对拍（nightly / 发布前）
 vuna-tests-frontend	compiler-frontend area 切片（Canonical / 未知前端文件的兜底）
 vuna-tests-frontend-syntax	compiler-frontend 的语法 / 解析子切片
@@ -62,7 +62,3 @@ vuna-tests-toolchain	toolchain area 切片
 vuna-tests-wasm	wasm 后端矩阵
 vuna-typecheck	`vuna check .` 自检
 vuna-wasm-browser	浏览器可跑面冒烟
-vuna-tests-pkg-e2e-shard-0	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 0/4
-vuna-tests-pkg-e2e-shard-1	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 1/4
-vuna-tests-pkg-e2e-shard-2	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 2/4
-vuna-tests-pkg-e2e-shard-3	包内 e2e tier（旧 steps 迁移成的 sidecar）分片 3/4
