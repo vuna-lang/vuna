@@ -1,0 +1,7 @@
+import Base.Data.String as String
+
+f : Int -> Int
+f n = (n - 1) + (n / 2)
+
+main : Int
+main = f (strLength "abc")

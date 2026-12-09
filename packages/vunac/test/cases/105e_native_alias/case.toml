@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/105e_native_alias"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/alias"]
+merge = true
+exit = 0
+out-equals = "1600001"
+file-contains = ["$TMPDIR/out/Main.s cmova"]
+
+[[observe]]
+exec = ["sh", "-c", "for p in cmovno 'call rt_nat_add' 'call rt_nat_mul' 'call rt_apply'; do ! grep -q \"$p\" \"$TMPDIR/out/Main.s\" || exit 1; done"]
+exit = 0

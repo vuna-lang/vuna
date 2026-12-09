@@ -1,0 +1,9 @@
+import Base.Data.Nat as Nat
+
+tco : Nat -> Int
+tco n = case n of
+  Zero => 0
+  Succ k => tco k
+
+main : Int
+main = tco (natFromInt 100)

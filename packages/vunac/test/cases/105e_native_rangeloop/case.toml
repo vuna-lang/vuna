@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/105e_native_rangeloop"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/rangeloop"]
+merge = true
+exit = 0
+out-equals = "10000000"
+
+[[observe]]
+exec = ["sh", "-c", "grep -q 'shr ' \"$TMPDIR/out/Main.s\" && ! grep -q cmovns \"$TMPDIR/out/Main.s\" && ! grep -q 'shl rax, 1' \"$TMPDIR/out/Main.s\""]
+exit = 0

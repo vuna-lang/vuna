@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/105e_native_directbind"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/directbind"]
+merge = true
+exit = 0
+out-equals = "2000"
+file-contains = ["$TMPDIR/out/Main.s vuna_Main_x46_bump__direct"]
+
+[[observe]]
+exec = ["sh", "-c", "test -z \"$(awk '/^vuna_Main_x46_bump__direct:/{f=1;next} f&&/^\\.globl/{exit} f{print}' \"$TMPDIR/out/Main.s\" | grep -E 'rt_alloc|rt_apply|call r11')\""]
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "n=$(VUNA_NATIVE_GC_STRESS=1 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/directbind\" 2>&1 >/dev/null | grep -c 'alloc=[1-9]'); test \"$n\" -le 2"]
+exit = 0

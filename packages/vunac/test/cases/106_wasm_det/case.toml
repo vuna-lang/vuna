@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/106_wasm_deterministic"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/a", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "awk 'length($0) > 100 { bad = 1 } END { exit bad }' \"$TMPDIR/a/main.wat\""]
+merge = true
+exit = 0

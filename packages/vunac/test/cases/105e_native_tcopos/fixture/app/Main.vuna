@@ -1,0 +1,24 @@
+import Base.Data.Nat as Nat
+
+data Chain : Type where
+  Nil2 : Chain
+  Cons2 : Chain -> Chain
+
+build : Int -> Chain -> Chain
+build n acc = if n <= 0 then acc else build (n - 1) (Cons2 acc)
+
+ifTail : Int -> Int
+ifTail n = if n <= 0 then 0 else ifTail (n - 1)
+
+chainTail : Chain -> Int
+chainTail c = case c of
+  Nil2 => 0
+  Cons2 k => chainTail k
+
+natTail : Nat -> Int
+natTail n = case n of
+  Zero => 0
+  Succ k => natTail k
+
+main : Int
+main = ifTail 300000 + chainTail (build 300000 Nil2) + natTail (natFromInt 300000)

@@ -1,0 +1,31 @@
+[case]
+id = "steps_native/105e_native_lsr"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/lsr"]
+merge = true
+exit = 0
+out-equals = "-4499500000"
+
+[[observe]]
+exec = ["sh", "-c", "grep -Eq '  cmp r[a-z0-9]+, -5000000' \"$TMPDIR/out/Main.s\""]
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "! grep -q 'sub rax, 5000000' \"$TMPDIR/out/Main.s\""]
+exit = 0

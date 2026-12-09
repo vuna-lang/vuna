@@ -1,0 +1,7 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Stdin as EffStdin
+
+main : Eff [StdinOp] Int
+main = do
+  _ <- stdinReadLine
+  pure 0

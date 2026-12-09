@@ -1,0 +1,8 @@
+import Base.Effect.Core
+import Base.Thread as Thread
+
+main : Eff [] Int
+main =
+  do
+    _ <- Thread.newAtomic 0
+    pure 0

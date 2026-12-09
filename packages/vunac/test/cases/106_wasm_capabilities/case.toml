@@ -1,0 +1,38 @@
+[case]
+id = "steps_native/106_wasm_capabilities"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "-W", "--out", "$TMPDIR/cap", "$WORK/cap"]
+merge = true
+exit = 1
+out-contains = ["[CG_RuntimeSymbolUnsupported]", "@vuna@prim_eff_spawnPiped"]
+file-absent = ["$TMPDIR/cap/main.wasm"]
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--deny-warnings", "--out", "$TMPDIR/deny", "$WORK/cap"]
+merge = true
+exit = 1
+out-contains = ["[CG_RuntimeSymbolUnsupported]"]
+file-absent = ["$TMPDIR/deny/main.wasm"]
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "-W", "--out", "$TMPDIR/ok", "$WORK/cap-ok"]
+merge = true
+exit = 0
+out-not-contains = ["UN_TargetEffectUnavailable"]
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "-W", "--out", "$TMPDIR/stdin", "$WORK/cap-stdin"]
+merge = true
+exit = 0
+out-contains = ["[UN_TargetEffectUnavailable]"]

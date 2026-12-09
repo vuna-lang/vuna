@@ -1,0 +1,7 @@
+step : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int
+step a b c d e f g h n =
+  if n <= 0 then a + b + c + d + e + f + g + h
+  else step (a + 1) b c d e f g h (n - 1)
+
+main : Int
+main = step 0 0 0 0 0 0 0 1 1000000

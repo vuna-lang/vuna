@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/105e_native_devirt"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/devirt"]
+merge = true
+exit = 0
+out-equals = "61"
+
+[[observe]]
+exec = ["sh", "-c", "! grep -q 'call rt_apply' \"$TMPDIR/out/Main.s\" && grep -q 'jmp vuna_Main_x46_dbl' \"$TMPDIR/out/Main.s\" && grep -q vuna_static_vuna_Main_x46_plain_lam \"$TMPDIR/out/runtime.s\""]
+exit = 0

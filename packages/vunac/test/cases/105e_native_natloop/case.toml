@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/105e_native_natloop"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/natloop"]
+merge = true
+exit = 0
+out-equals = "4999950000"
+file-contains = ["$TMPDIR/out/Main.s jle .L"]
+
+[[observe]]
+exec = ["sh", "-c", "! awk '/vuna_loop_x36_sumfast_x36_loop:/{f=1;next} f&&/^  \\.L/{g=1} f&&/^\\.globl/{exit} g{print}' \"$TMPDIR/out/Main.s\" | grep -q '\\[rbp'"]
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "! grep -q 'call rt_nat_add' \"$TMPDIR/out/Main.s\""]
+exit = 0

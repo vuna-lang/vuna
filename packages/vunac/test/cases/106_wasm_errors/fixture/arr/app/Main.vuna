@@ -1,0 +1,4 @@
+import Base.Container.Array as Array
+
+main : Int
+main = arrayGet (fromList [1, 2]) 5

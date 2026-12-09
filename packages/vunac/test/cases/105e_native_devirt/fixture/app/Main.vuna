@@ -1,0 +1,26 @@
+dbl : Int -> Int
+dbl x = x * 2
+
+plain : Int -> Int
+plain x =
+  let
+    g : Int -> Int
+    g = \y => y + 3
+  in g x
+
+captured : Int -> Int
+captured x =
+  let
+    g : Int -> Int
+    g = \y => y + x
+  in g (g 1)
+
+global : Int -> Int
+global x =
+  let
+    g : Int -> Int
+    g = dbl
+  in g x
+
+main : Int
+main = plain 39 + captured 5 + global 4

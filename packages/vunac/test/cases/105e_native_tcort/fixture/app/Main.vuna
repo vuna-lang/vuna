@@ -1,0 +1,10 @@
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+
+rtTail : Nat -> Int
+rtTail n = case n of
+  Zero => 0
+  Succ k => strLength (strFromInt k)
+
+main : Int
+main = rtTail (natFromInt 10)

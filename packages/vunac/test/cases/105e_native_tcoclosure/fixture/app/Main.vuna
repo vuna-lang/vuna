@@ -1,0 +1,18 @@
+import Base.Data.List as List
+import Base.Data.Nat as Nat
+
+apply : (Int -> Int) -> Int -> Int
+apply f k = f k
+
+build : Nat -> List Int -> List Int
+build n acc = case n of
+  Zero => acc
+  Succ k => build k (0 :: acc)
+
+go : List Int -> Int
+go xs = case xs of
+  [] => 0
+  y :: ys => apply (\u => go ys) 0
+
+main : Int
+main = go (build (natFromInt 200000) [])

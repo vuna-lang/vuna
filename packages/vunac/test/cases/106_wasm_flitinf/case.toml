@@ -1,0 +1,24 @@
+[case]
+id = "steps_native/106_wasm_float_inf"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/out/main.wat f64.const inf"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/out\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm 2>&1"]
+merge = true
+exit = 0
+out-equals = "\"inf\""

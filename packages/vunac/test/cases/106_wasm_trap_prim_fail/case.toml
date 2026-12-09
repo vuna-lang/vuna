@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/106_wasm_trap_prim_fail"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/out\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm 2>&1"]
+merge = true
+exit = 2
+out-equals = "vuna: runtime error: boom"

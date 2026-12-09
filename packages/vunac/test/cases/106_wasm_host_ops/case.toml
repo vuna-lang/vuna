@@ -1,0 +1,56 @@
+[case]
+id = "steps_native/106_wasm_host_ops"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/symlink", "$WORK/symlink"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/symlink\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm 2>&1"]
+merge = true
+exit = 2
+out-equals = "vuna: runtime error: wasm host operation is not implemented"
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/sleep", "$WORK/sleep"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/sleep\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm 2>&1"]
+merge = true
+exit = 2
+out-equals = "vuna: runtime error: wasm host operation is not implemented"
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/cwd", "$WORK/cwd"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/cwd\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm 2>&1"]
+merge = true
+exit = 0
+out-equals = "\"/\""
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/mtime", "$WORK/mtime"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/mtime-root\" && cd \"$TMPDIR/mtime\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm --dir \"$TMPDIR/mtime-root\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "\"none\""
