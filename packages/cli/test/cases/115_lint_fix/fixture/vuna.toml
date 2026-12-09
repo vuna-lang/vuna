@@ -1,0 +1,11 @@
+[package]
+name = "lint-fix"
+
+[export]
+modules = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "H1", "H2"]
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
+
+[lint]
+preset = "recommended"

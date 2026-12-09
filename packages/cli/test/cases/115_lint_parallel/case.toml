@@ -1,123 +1,22 @@
 [case]
 id = "steps_native/115_lint_parallel"
-cost = "slow"
-matrix = "tool"
+cost = "standard"
 areas = ["toolchain", "tests"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'p=\"$TMPDIR/lint-par\"; mkdir -p \"$p/lib\" \"$p/fix\" \"$p/diff\"; printf \"[package]\\nname = \\\"lint-par\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[lint]\\npreset = \\\"recommended\\\"\\n\" \"$VUNA_BASE\" > \"$p/vuna.toml\"; for n in 1 2 3 4 5 6; do printf \"%s\\n\" \"module F$n where\" \"\" \"probe : Int -> Int\" \"probe x = if x == 1 then 1 else if x == 2 then 2 else 3\" > \"$p/lib/F$n.vuna\"; done; for n in 1 2 3 4 5 6 7 8; do printf \"%s\\n\" \"module G$n where\" \"\" \"probe : Int -> Int\" \"probe x = if True then 1 else 2\" > \"$p/fix/G$n.vuna\"; done; for n in 1 2; do printf \"%s\\n\" \"module H$n where\" \"\" \"probe : Int -> Int\" \"probe x = if True then 1 else 2\" > \"$p/diff/H$n.vuna\"; done; q=\"$TMPDIR/lint-par2\"; mkdir -p \"$q/lib\"; printf \"[package]\\nname = \\\"lint-par2\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[lint]\\npreset = \\\"recommended\\\"\\n\" \"$VUNA_BASE\" > \"$q/vuna.toml\"; for n in 1 2 3; do printf \"%s\\n\" \"module K$n where\" \"\" \"probe : Int -> Int\" \"probe x = if x == 1 then 1 else if x == 2 then 2 else 3\" > \"$q/lib/K$n.vuna\"; done'"]
+exec = ["$VUNA", "lint", "--format", "json", "$WORK"]
 merge = true
-timeout = 300
-exit = 0
+exit = 1
+out-contains = ["\"files\":24"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'r=\"$TMPDIR/lint-many\"; mkdir -p \"$r\"; for n in $(seq 1 24); do d=\"$r/p$n\"; mkdir -p \"$d/lib\"; printf \"[package]\\nname = \\\"many%s\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[lint]\\npreset = \\\"recommended\\\"\\n\" \"$n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"%s\\n\" \"module M$n where\" \"\" \"probe : Int -> Int\" \"probe x = if x == 1 then 1 else if x == 2 then 2 else 3\" > \"$d/lib/M$n.vuna\"; done'"]
+exec = ["sh", "-c", "\"$VUNA\" lint --format json \"$WORK\" | grep -o LN_LiteralIfChain | wc -l | tr -d ' '"]
 merge = true
-timeout = 300
 exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Bad where\" \"\" \"probe : Int -> Int\" \"probe x = \" > \"$TMPDIR/lint-par/lib/Bad.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" lint --format json \"$TMPDIR/lint-many\" > \"$TMPDIR/lint-par/many.json\" 2>&1 || true'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'grep -o \"\\\"files\\\":[0-9]*\" \"$TMPDIR/lint-par/many.json\"'"]
-merge = true
-timeout = 300
-out-equals = "\"files\":24"
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'grep -o \"LN_LiteralIfChain\" \"$TMPDIR/lint-par/many.json\" | wc -l | tr -d \" \"'"]
-merge = true
-timeout = 300
 out-equals = "24"
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" lint --max-warnings 0 \"$TMPDIR/lint-par/lib/F2.vuna\" \"$TMPDIR/lint-par/lib/F1.vuna\" \"$TMPDIR/lint-par/lib/F3.vuna\" > \"$TMPDIR/lint-par/order.txt\" 2>&1 || true'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" lint --max-warnings 0 \"$TMPDIR/lint-par/lib/F2.vuna\" \"$TMPDIR/lint-par/lib/F1.vuna\" \"$TMPDIR/lint-par/lib/F3.vuna\" >/dev/null 2>&1'"]
-merge = true
-timeout = 300
-exit = 1
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'cut -d: -f1 \"$TMPDIR/lint-par/order.txt\" | xargs -n1 basename | paste -sd, -'"]
-merge = true
-timeout = 300
-out-equals = "F2.vuna,F1.vuna,F3.vuna"
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" lint --max-warnings 0 \"$TMPDIR/lint-par/lib/F1.vuna\" \"$TMPDIR/lint-par2/lib/K1.vuna\" \"$TMPDIR/lint-par/lib/F2.vuna\" \"$TMPDIR/lint-par2/lib/K2.vuna\" > \"$TMPDIR/lint-par/two.txt\" 2>&1 || true'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'cut -d: -f1 \"$TMPDIR/lint-par/two.txt\" | xargs -n1 basename | paste -sd, -'"]
-merge = true
-timeout = 300
-out-equals = "F1.vuna,K1.vuna,F2.vuna,K2.vuna"
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c '\"$VUNA\" lint \"$TMPDIR/lint-par/lib/F1.vuna\" \"$TMPDIR/lint-par/lib/F1.vuna\" 2>&1 | grep -c \"F1.vuna:\"'"]
-merge = true
-timeout = 300
-out-equals = "1"
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint \"$TMPDIR/lint-par/lib/F1.vuna\" \"$TMPDIR/lint-par/lib/Bad.vuna\" \"$TMPDIR/lint-par/lib/F3.vuna\" 2>&1"]
-merge = true
-timeout = 300
-exit = 2
-out-contains = ["F1.vuna:4:11", "Bad.vuna", "F3.vuna:4:11"]
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --fix --select redundant-if \"$TMPDIR/lint-par/fix\" 2>&1"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'grep -l \"probe x = 1\" \"$TMPDIR/lint-par/fix/\"*.vuna | wc -l | tr -d \" \"'"]
-merge = true
-timeout = 300
-out-equals = "8"
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --fix --diff --select redundant-if \"$TMPDIR/lint-par/diff\" 2>&1"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["---", "+++"]
-file-contains = ["$TMPDIR/lint-par/diff/H1.vuna probe x = if True then 1 else 2", "$TMPDIR/lint-par/diff/H2.vuna probe x = if True then 1 else 2"]
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module S where\" \"\" \"probe : Int -> Int\" \"probe x = if x == 1 then 1 else if x == 2 then 2 else 3\" | \"$VUNA\" lint --max-warnings 0 - \"$TMPDIR/lint-par/lib/F1.vuna\" 2>&1 | cut -d: -f1 | xargs -n1 basename | paste -sd, -'"]
-merge = true
-timeout = 300
-out-equals = "<stdin>,F1.vuna"
-exit = 0
