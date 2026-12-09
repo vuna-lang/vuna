@@ -113,7 +113,7 @@ timeout = 60
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 通用测试库 | `packages/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Action` / `Bundle` / `Host` / `Schedule` / `Report` / `Kit` / `Property` |
+| 通用测试库 | `packages/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Bundle` / `Host` / `Schedule` / `Report` / `Property` |
 | 仓库测试适配器 | `packages/test/app/Vuna/*`（插件 `vuna-test`） | 发现包内 typed / family / sidecar，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
 
 两条执行路径：**suite**（`vuna test --all` → `Test.Cli` → `Test.Run.runSuite` → `Test.Driver`，
@@ -178,7 +178,7 @@ case_eq = check (expectEq "eq" "a" "a")
 
 `vuna test` 会为每个 typed 模块生成 wrapper 入口，wrapper 只 import typed 模块并调用
 `Test.Harness.runTypedModule`：运行目录与选择条件都在运行时从环境读，模块内部用
-`Test.Engine.runProjectMixed` + `Test.RealHost` 执行 `cases`（wrapper 内 jobs=1；外层
+`Test.Engine.runProjectMixed` + `Test.RealHost` 逐条执行 `case_*`（wrapper 内 jobs=1；外层
 `Test.Driver` 仍按 `--jobs` 在模块之间并行）。失败时 wrapper 打印一次 pretty 报告并
 `exit 1`，外层把这份输出并入失败详情。
 
@@ -324,7 +324,9 @@ sidecar 用 `[case] areas` 声明 area tag。
 
 旧的 `*.steps` 行式 DSL 已移除；需要起子进程的工具链用例改由两种形态承担：
 
-- **侧车**：数据驱动，`[[observe]]` 的 `exec` / `run` 动作 + `Test.Expect` 断言；
+- **侧车**：数据驱动，`[[observe]]` 的 `exec` / `run` 内建执行器 + `Test.Expect` 断言；
+  一个 `[[observe]]` 就是一次执行，执行器只产出 `Observation`，判定统一走
+  `Test.Observe.checkObservation`（`Test.Exec`）；
   每个 case 有独立 `TMPDIR` / `XDG_STATE_HOME`，默认 cwd 是项目根，环境注入
   `VUNA` / `VUNA_SEED` / `VUNA_BASE` / `OCAMLOPT` / `VUNA_SUITE_ROOT` /
   `VUNA_TEST_ROOT` / `TMPDIR` / `VUNA_PKG_STATE` / `XDG_CACHE_HOME`。

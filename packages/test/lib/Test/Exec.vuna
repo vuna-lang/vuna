@@ -1,0 +1,81 @@
+-- | 执行器协议：一步观测的输入，以及内建的两个执行器 `exec` / `run`。
+--
+-- 执行器只负责把输入变成一次 `Observation`；期望与判定留在框架侧，断言只有
+-- `Test.Observe.checkObservation` 一条路径。
+module Test.Exec where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Env
+import Test.Host
+import Test.Observe
+
+-- | 内建执行器：起一个子进程。
+export executorExec : String
+executorExec = "exec"
+
+-- | 内建执行器：构建并运行被测程序。
+export executorRun : String
+executorRun = "run"
+
+-- | `[[observe]]` 的一步：执行器名、原始参数与单步策略。
+export record ExecObserve where
+  -- | 执行器名（`exec` / `run`）。
+  eoExecutor : String
+  -- | 命令或程序参数（变量展开由适配层完成）。
+  eoArgv : List String
+  -- | 单步超时（秒；`0` = 沿用外层）。
+  eoTimeoutSecs : Int
+  -- | stdout 与 stderr 是否合并后断言。
+  eoMerge : Bool
+  -- | 会话输入（非空时拼成 stdin）。
+  eoStdin : List String
+
+-- | 已就绪的一步：参数已展开、环境前缀已并入，执行器只负责起进程。
+export record ExecStep where
+  -- | 命令与参数（含 `env` 前缀）。
+  esArgv : List String
+  -- | 工作目录。
+  esCwd : String
+  -- | 超时（秒；`0` = 不限）。
+  esTimeoutSecs : Int
+  -- | `True` 时 stderr 并入 stdout。
+  esMerge : Bool
+  -- | 喂给子进程的 stdin（`Nothing` = 不重定向）。
+  esStdin : Maybe String
+  -- | 捕获目录。
+  esOutDir : String
+
+-- | 内建 `exec`：起子进程，按 `esMerge` 捕获输出。
+export runBuiltinExec : ExecStep -> Eff [TestEnv] Observation
+runBuiltinExec step =
+  do
+    _ <- hostEnsureDir step.esOutDir
+    res <-
+      hostRun
+        (ProcRequest step.esArgv step.esCwd step.esTimeoutSecs step.esMerge step.esOutDir step.esStdin)
+    pure (observationOfProc res)
+
+-- | 内建 `run`：合并 stdout / stderr，并剥掉 `vuna run` 的构建进度行。
+export runBuiltinRun : ExecStep -> Eff [TestEnv] Observation
+runBuiltinRun step =
+  do
+    _ <- hostEnsureDir step.esOutDir
+    res <-
+      hostRun
+        (ProcRequest step.esArgv step.esCwd step.esTimeoutSecs False step.esOutDir step.esStdin)
+    let obs = observationOfProc res
+    pure ({ obs | obsOut = stripBuildProgress (obs.obsOut ++ obs.obsErr) })
+
+-- | 名字 → 内建执行器；未知给 `Nothing`。
+export builtinOf : String -> Maybe (ExecStep -> Eff [TestEnv] Observation)
+builtinOf name =
+  if name == executorExec then
+    Just runBuiltinExec
+  else if name == executorRun then Just runBuiltinRun else Nothing

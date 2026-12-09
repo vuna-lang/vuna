@@ -1,4 +1,4 @@
--- | `test/cases/<name>/case.toml` 侧车：把声明式 case 解析成核心 `Observe` / `Expect`。
+-- | `test/cases/<name>/case.toml` 侧车：把声明式 case 解析成执行器输入与 `Expect`。
 --
 -- 解析只读 TOML 与目录路径，不执行；执行由 `Test.Runner` 的 sidecar case body 完成。
 module Test.App.CaseToml where
@@ -12,20 +12,15 @@ import Base.Data.String
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Vunac.Frontend.Toml
-import Test.Action
+import Test.Exec as TExec
 import Test.Expect
-import Test.Observe
 
--- | 一条侧车观测：核心观测 + 超时 + 会话输入。
+-- | 一条侧车观测：执行器输入 + 期望。
 export record SidecarObserve where
-  -- | 动作与期望。
-  soObserve : Observe
-  -- | 超时预算（秒；`0` = 沿用外层）。
-  soTimeoutSecs : Int
-  -- | 会话输入（非空时拼成 stdin）。
-  soStdin : List String
-  -- | stdout 与 stderr 是否合并后再断言。
-  soMerge : Bool
+  -- | 执行器名、参数与单步策略。
+  soExec : TExec.ExecObserve
+  -- | 看什么。
+  soExpect : List Expect
 
 -- | 一个侧车 case。
 export record Sidecar where
@@ -165,15 +160,20 @@ parseObserve entries idx =
     hasRun = isJust (lookupEntry sec "run" entries)
     execArgs = entryStrs sec "exec" entries
     runArgs = entryStrs sec "run" entries
-    action =
-      if hasExec then Just (AExec execArgs) else if hasRun then Just (ARun runArgs) else Nothing
     expects = parseExpects sec entries
     timeout = fromMaybe 0 (entryInt sec "timeout" entries)
     stdin = entryStrs sec "stdin" entries
     merge = fromMaybe False (entryBool sec "merge" entries)
-  in case action of
+    execObserve =
+      if hasExec then
+        Just (TExec.ExecObserve TExec.executorExec execArgs timeout merge stdin)
+      else if hasRun then
+        Just (TExec.ExecObserve TExec.executorRun runArgs timeout merge stdin)
+      else
+        Nothing
+  in case execObserve of
     Nothing => ([], ["observe ${idx}: `exec` or `run` is required"])
-    Just act => ([SidecarObserve (Observe act expects) timeout stdin merge], [])
+    Just eo => ([SidecarObserve eo expects], [])
 
 -- | 内部：解析一个观测段的断言。
 parseExpects : List String -> List TomlEntry -> List Expect
