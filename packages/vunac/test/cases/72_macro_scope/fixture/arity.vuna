@@ -1,0 +1,4 @@
+macro one e = e
+
+main : Int
+main = one! 1 2

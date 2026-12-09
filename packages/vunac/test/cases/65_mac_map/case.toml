@@ -1,0 +1,31 @@
+[case]
+id = "steps_native/65_mac_map"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+requires-env = ["VUNA_DEV"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" macro \"$WORK/macros.vuna\""]
+merge = true
+exit = 0
+out-contains = ["log! arity=2 synth-id=", "mark! arity=1 synth-id="]
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" macro \"$WORK/macros.vuna\" 2>&1 | grep -c '! arity='"]
+merge = true
+exit = 0
+out-equals = "2"
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA_DEV\" macro --json \"$WORK/macros.vuna\""]
+merge = true
+exit = 0
+out-contains = ["\"name\":\"log\"", "\"name\":\"mark\"", "\"macros\":"]

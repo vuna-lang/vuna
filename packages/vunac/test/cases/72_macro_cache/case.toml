@@ -1,0 +1,41 @@
+[case]
+id = "steps_native/72_macro_cache"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/out1", "$WORK"]
+merge = true
+exit = 0
+out-contains = ["built"]
+
+[[observe]]
+exec = ["$TMPDIR/out1/bin/um-cache"]
+merge = true
+exit = 0
+out-equals = "2"
+
+[[observe]]
+exec = ["sh", "-c", "cp \"$WORK/after/Macros.vuna\" \"$WORK/lib/Macros.vuna\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/out2", "$WORK"]
+merge = true
+exit = 0
+out-contains = ["built"]
+
+[[observe]]
+exec = ["$TMPDIR/out2/bin/um-cache"]
+merge = true
+exit = 0
+out-equals = "10"

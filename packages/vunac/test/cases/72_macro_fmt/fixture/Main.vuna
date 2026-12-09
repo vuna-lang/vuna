@@ -1,0 +1,4 @@
+macro twice e = e + e
+
+main : Int
+main = twice! 21

@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/65_mac_unknown"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/unknown.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_UnknownMacro", "unknown macro nope"]

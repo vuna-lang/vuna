@@ -1,0 +1,4 @@
+macro m e = let e = 1 in e
+
+main : Int
+main = m! 2

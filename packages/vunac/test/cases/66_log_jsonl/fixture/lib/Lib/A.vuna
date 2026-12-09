@@ -1,0 +1,6 @@
+module Lib.A where
+
+export tagA : Int -> Int
+tagA n =
+  let _ = log! "info" "a-line"
+  in n

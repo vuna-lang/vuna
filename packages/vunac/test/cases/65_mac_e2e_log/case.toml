@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/65_mac_e2e_log"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_LOG=debug \"$TMPDIR/out/bin/mac-app\" 2>&1 >/dev/null | grep -E '^[0-9]+ DEBUG Main probe=42$'"]
+merge = true
+exit = 0
+out-contains = ["DEBUG Main probe=42"]

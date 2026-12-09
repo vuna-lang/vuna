@@ -1,0 +1,42 @@
+[case]
+id = "steps_native/72_macro_errors"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/arity.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_MacroArity", "macro one expects 1 argument(s), got 2"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/unknown.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_UnknownMacro"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/reserved.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_MacroReservedName"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/shadow.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_MacroParamShadow"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/cycle.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_MacroCycle"]

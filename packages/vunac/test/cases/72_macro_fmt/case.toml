@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/72_macro_fmt"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$WORK/Main.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$WORK/Main.vuna"]
+merge = true
+exit = 0

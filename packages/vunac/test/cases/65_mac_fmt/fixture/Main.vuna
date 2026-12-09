@@ -1,0 +1,8 @@
+main : Int
+main = log! "debug" (if True then "a" else "b")
+
+f : Int -> Int
+f x = x
+
+g : Int
+g = f (log! "debug" "x")

@@ -1,0 +1,24 @@
+[case]
+id = "steps_native/65_mac_infix"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+out-contains = ["built"]
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/mac-infix"]
+merge = true
+exit = 0
+out-equals = "3"

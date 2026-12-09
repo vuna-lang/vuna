@@ -1,0 +1,6 @@
+f : Int
+f =
+  log! "info" (mark! "inner")
+
+g : Int -> Int -> Int
+g a b = a ! b

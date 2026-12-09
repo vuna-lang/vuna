@@ -1,0 +1,30 @@
+[case]
+id = "steps_native/66_log_errors"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/bad-level.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_LogLevelUnknown", "unknown log level loud"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/bad-literal.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_LogLevelNotLiteral"]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/bad-arity.vuna"]
+merge = true
+exit = "nonzero"
+out-contains = ["RN_MacroArity", "macro log expects 2 argument(s), got 3"]
