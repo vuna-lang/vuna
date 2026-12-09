@@ -1681,6 +1681,8 @@ printf '[package]\nname = "infws"\n\n[dependencies]\nvuna-base = "%s/packages/ba
 cat >"$tmp/infws/lib/Inf.vuna" <<'VEOF'
 module Inf where
 
+import Base
+
 twice : Int -> Int -> Int
 twice = \x, y => x + y
 
@@ -1710,23 +1712,23 @@ discard n =
     _ => 0
 VEOF
 inf_uri="file://$tmp/infws/lib/Inf.vuna"
-inf_text='module Inf where\n\ntwice : Int -> Int -> Int\ntwice = \\x, y => x + y\n\nuseInt : Int -> Int\nuseInt = \\x => x\n\nuseBool : Bool -> Bool\nuseBool = \\x => x\n\nfirstOf : (Int, Bool) -> Int\nfirstOf p =\n  case p of\n    pair@(a, b) => a\n\nrecord Pt where\n  px : Int\n  py : Bool\n\ngetX : Pt -> Int\ngetX r =\n  case r of\n    Pt { px } => px\n\ndiscard : Int -> Int\ndiscard n =\n  case n of\n    _ => 0\n'
+inf_text='module Inf where\n\nimport Base\n\ntwice : Int -> Int -> Int\ntwice = \\x, y => x + y\n\nuseInt : Int -> Int\nuseInt = \\x => x\n\nuseBool : Bool -> Bool\nuseBool = \\x => x\n\nfirstOf : (Int, Bool) -> Int\nfirstOf p =\n  case p of\n    pair@(a, b) => a\n\nrecord Pt where\n  px : Int\n  py : Bool\n\ngetX : Pt -> Int\ngetX r =\n  case r of\n    Pt { px } => px\n\ndiscard : Int -> Int\ndiscard n =\n  case n of\n    _ => 0\n'
 {
   frame_line '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
   frame_line '{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"'"$inf_uri"'","languageId":"vuna","version":1,"text":"'"$inf_text"'"}}}'
-  # line3 char11 = twice 的 λ x；line3 char14 = y
-  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":3,"character":9}}}'
-  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":3,"character":12}}}'
-  # line6 char9 = useInt 的 λ x（Int）
-  frame_line '{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":6,"character":10}}}'
-  # line9 char11 = useBool 的 λ x（Bool）
-  frame_line '{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":9,"character":11}}}'
-  # line14 char4 = as-pattern 名 pair
-  frame_line '{"jsonrpc":"2.0","id":6,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":14,"character":4}}}'
-  # line23 char9 = record pun 字段 px
-  frame_line '{"jsonrpc":"2.0","id":7,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":23,"character":9}}}'
-  # line28 char4 = 通配符（负例）
-  frame_line '{"jsonrpc":"2.0","id":8,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":28,"character":4}}}'
+  # line5 char11 = twice 的 λ x；line5 char14 = y
+  frame_line '{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":5,"character":9}}}'
+  frame_line '{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":5,"character":12}}}'
+  # line8 char10 = useInt 的 λ x（Int）
+  frame_line '{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":8,"character":10}}}'
+  # line11 char11 = useBool 的 λ x（Bool）
+  frame_line '{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":11,"character":11}}}'
+  # line16 char4 = as-pattern 名 pair
+  frame_line '{"jsonrpc":"2.0","id":6,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":16,"character":4}}}'
+  # line25 char9 = record pun 字段 px
+  frame_line '{"jsonrpc":"2.0","id":7,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":25,"character":9}}}'
+  # line30 char4 = 通配符（负例）
+  frame_line '{"jsonrpc":"2.0","id":8,"method":"textDocument/hover","params":{"textDocument":{"uri":"'"$inf_uri"'"},"position":{"line":30,"character":4}}}'
   frame_line '{"jsonrpc":"2.0","id":9,"method":"shutdown","params":null}'
   frame_line '{"jsonrpc":"2.0","method":"exit","params":null}'
 } | "$VUNA" lsp >"$tmp/inf.out" 2>/dev/null
@@ -1734,7 +1736,7 @@ inf_r2=$(lsp_frame_id "$tmp/inf.out" 2)
 check_contains "λ binder 推断类型（x : Int）" "$inf_r2" 'x : Int'
 check_contains "λ binder 第二个参数（y : Int）" "$(lsp_frame_id "$tmp/inf.out" 3)" 'y : Int'
 check_contains "同名 λ binder 按 span 区分（useInt x : Int）" "$(lsp_frame_id "$tmp/inf.out" 4)" 'x : Int'
-check_contains "同名 λ binder 按 span 区分（useBool x）" "$(lsp_frame_id "$tmp/inf.out" 5)" 'x : Base.Data.Bool.Bool'
+check_contains "同名 λ binder 按 span 区分（useBool x）" "$(lsp_frame_id "$tmp/inf.out" 5)" 'x : Bool'
 check_contains "as-pattern binder 推断类型" "$(lsp_frame_id "$tmp/inf.out" 6)" 'pair : '
 check_contains "as-pattern 类型是二元组" "$(lsp_frame_id "$tmp/inf.out" 6)" 'Tuple2'
 check_contains "record pun binder 推断类型（px : Int）" "$(lsp_frame_id "$tmp/inf.out" 7)" 'px : Int'
