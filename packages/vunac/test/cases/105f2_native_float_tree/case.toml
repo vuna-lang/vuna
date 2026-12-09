@@ -1,0 +1,40 @@
+[case]
+id = "steps_native/105f2_native_float_tree"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/n", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/n/bin/ftree"]
+merge = true
+exit = 0
+out-equals = "\"1.5\""
+file-contains = ["$TMPDIR/n/Main.s sqrtsd"]
+
+[[observe]]
+exec = ["sh", "-c", "grep -c 'call rt_float_' \"$TMPDIR/n/Main.s\" | tr -d ' ' | grep -q '^0$'"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/o", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/o/bin/ftree"]
+merge = true
+exit = 0
+out-equals = "\"1.5\""

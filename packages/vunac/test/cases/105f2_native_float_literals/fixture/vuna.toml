@@ -1,0 +1,5 @@
+[package]
+name = "flitn"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

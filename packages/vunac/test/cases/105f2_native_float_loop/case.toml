@@ -1,0 +1,33 @@
+[case]
+id = "steps_native/105f2_native_float_loop"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/floop"]
+merge = true
+exit = 0
+out-equals = "5"
+
+[[observe]]
+exec = ["sh", "-c", "test \"$(grep -c 'call rt_alloc_leaf' \"$TMPDIR/out/Main.s\")\" -eq 1"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -q xmm8 \"$TMPDIR/out/Main.s\""]
+merge = true
+exit = 0

@@ -1,0 +1,7 @@
+import Base
+
+loop : Float -> Int -> Float
+loop acc n = if n <= 0 then acc else loop (acc + 0.5) (n - 1)
+
+main : Int
+main = floatToIntTrunc (loop 0.0 10)

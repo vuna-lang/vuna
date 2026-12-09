@@ -1,0 +1,35 @@
+[case]
+id = "steps_native/105f2_native_float_literals"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/n", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/n/bin/flitn"]
+merge = true
+exit = 0
+out-equals = "\"1.25 0. 1.23456789012\""
+file-contains = ["$TMPDIR/n/Main.s .double 1.5", "$TMPDIR/n/Main.s .double 1.2345678901234567890123456789"]
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/o", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/o/bin/flitn"]
+merge = true
+exit = 0
+out-equals = "\"1.25 0. 1.23456789012\""
