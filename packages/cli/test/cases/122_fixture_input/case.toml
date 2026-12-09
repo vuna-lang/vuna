@@ -1,0 +1,32 @@
+[case]
+id = "steps_native/122_fixture_input"
+areas = ["tests", "toolchain"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+run = []
+exit = 0
+out-equals = "fixture-ok"
+
+[[observe]]
+exec = ["sh", "-c", "printf '\\n-- mutated in copy\\n' >> \"$WORK/app/Main.vuna\""]
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK"]
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "touch \"$WORK/marker\""]
+exit = 0
+file-exists = ["marker"]
+
+[[observe]]
+exec = ["sh", "-c", "grep -c fixture-ok \"$VUNA_TEST_ROOT/cases/122_fixture_input/fixture/app/Main.vuna\""]
+exit = 0
+out-equals = "1"
