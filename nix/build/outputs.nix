@@ -39,89 +39,63 @@ let
         dev = packages.vuna-dev;
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
-      # 门禁分组覆盖（checks/groups.nix）：分组引用必须存在，每个登记 check 至少进
-      # 一个门禁分组，`.github/workflows/ci.yml` 的 group 输入必须是分组名。
-      groups = import ../../checks/groups.nix;
-      groupNames = builtins.attrNames groups;
-
-      # `checks/registry.toml` 是 check 与 PR 计划的唯一登记；CI 与本地都用
-      # `vuna-dev checks run` / `checks plan` 执行。这里只做分组与 workflow 的求值期校验。
+      # `checks/registry.toml` 是 check 的唯一登记；选择由 `vuna-dev verify plan` 计算。
+      # 求值期只做结构校验：脚本/包二选一、kind/cost 合法、trigger 非空、area 在
+      # 词表内、package 存在，以及 check-ledger 的覆盖关系。
       registry = builtins.fromTOML (builtins.readFile ../../checks/registry.toml);
       registryNames = builtins.attrNames registry.checks;
-
-      # `.github/workflows/ci.yml` 的 `with: group:` 原样传给 `nix run .#ci -- <group>`
-      # （该文件不走 run-plan 分支），所以每个值都必须是 groups.nix 里的分组名；
-      # matrix 生成的值（`gate-shard-${{ matrix.shard }}`）按去掉表达式后的前缀匹配。
-      # 其它 workflow 的 `group:` 有的是 concurrency 名、有的配套 `refs` / `use-refs`
-      # 直接构建（如 `gates`），不属于这个约束，这里只读 ci.yml。
-      ciWorkflowGroups = builtins.filter (m: m != null) (
+      areas = registry.meta.areas;
+      validKinds = [
+        "static"
+        "test"
+        "bootstrap"
+        "perf"
+        "artifact"
+        "backend"
+        "package"
+        "build"
+      ];
+      validCosts = [
+        "fast"
+        "standard"
+        "slow"
+      ];
+      specProblems = lib.concatLists (
         map (
-          line:
+          n:
           let
-            m = builtins.match " {6,}group: +([^[:space:]]+)" line;
+            c = registry.checks.${n};
+            hasScript = c ? script;
+            hasPackage = c ? package;
+            trig = c.triggers or { };
+            trigAreas = trig.areas or [ ];
+            typeList = trig.types or [ ];
+            triggered = (trig.always or false) || trigAreas != [ ] || typeList != [ ] || (trig.seed or false);
           in
-          if m == null then null else builtins.head m
-        ) (pkgs.lib.splitString "\n" (builtins.readFile ../../.github/workflows/ci.yml))
-      );
-      ciWorkflowUnknownGroups = builtins.filter (
-        name:
-        let
-          prefix = builtins.head (pkgs.lib.splitString "\${" name);
-        in
-        !(builtins.any (g: g == name || (prefix != name && pkgs.lib.hasPrefix prefix g)) groupNames)
-      ) ciWorkflowGroups;
-      refs = builtins.concatLists (
-        map (g: groups.${g}) (
-          [
-            "deep"
-            "gate"
-            "slices"
-            "smoke"
-            "suite"
-            "backends"
-            "native"
-            "browser"
-          ]
-          ++ builtins.filter (n: builtins.match "(gate|e2e|pkg)-shard-[0-9]+" n != null) (
-            builtins.attrNames groups
+          (if !(builtins.elem (c.kind or "") validKinds) then [ "${n}: 未知 kind" ] else [ ])
+          ++ (if !(builtins.elem (c.cost or "") validCosts) then [ "${n}: 未知 cost" ] else [ ])
+          ++ (if hasScript == hasPackage then [ "${n}: 必须且只能有 script 或 package" ] else [ ])
+          ++ (if triggered then [ ] else [ "${n}: 没有 triggers" ])
+          ++ (map (a: "${n}: 未知 area ${a}") (builtins.filter (a: !(builtins.elem a areas)) trigAreas))
+          ++ (
+            if hasPackage && !(builtins.elem c.package (builtins.attrNames packages)) then
+              [ "${n}: 未知 package ${c.package}" ]
+            else
+              [ ]
           )
-        )
+        ) registryNames
       );
-      parsed = map (ref: {
-        inherit ref;
-        m = builtins.match "(check|package):(.+)" ref;
-      }) refs;
-      malformed = map (x: x.ref) (builtins.filter (x: x.m == null) parsed);
-      checkRefs = map (x: builtins.elemAt x.m 1) (
-        builtins.filter (x: x.m != null && builtins.head x.m == "check") parsed
-      );
-      packageRefs = map (x: builtins.elemAt x.m 1) (
-        builtins.filter (x: x.m != null && builtins.head x.m == "package") parsed
-      );
-      missing = builtins.filter (n: !(builtins.elem n checkRefs)) registryNames;
-      unknownChecks = builtins.filter (n: !(builtins.elem n registryNames)) checkRefs;
-      unknownPackages = builtins.filter (n: !(builtins.elem n (builtins.attrNames packages))) packageRefs;
 
-      # check 账本：每个非 shard check 必须有一行唯一理由，且不能留已删除的 check。
+      # check 账本：每个 check 必须有一行唯一理由，且不能留已删除的 check。
       checkLedgerLines = builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
         lib.splitString "\n" (builtins.readFile ../../checks/data/check-ledger.tsv)
       );
       checkLedgerNames = map (line: builtins.head (lib.splitString "\t" line)) checkLedgerLines;
-      isShardCheck = name: builtins.match "vuna-tests-(gate|e2e|pkg)-shard-[0-9]+" name != null;
-      ledgerChecks = builtins.filter (n: !(isShardCheck n)) registryNames;
-      missingReasons = builtins.filter (n: !(builtins.elem n checkLedgerNames)) ledgerChecks;
-      staleReasons = builtins.filter (n: !(builtins.elem n ledgerChecks)) checkLedgerNames;
-      groupError =
-        if malformed != [ ] then
-          "分组项必须是 check:<name> 或 package:<name>：${toString malformed}"
-        else if unknownChecks != [ ] then
-          "分组引用了不存在的 check：${toString unknownChecks}"
-        else if unknownPackages != [ ] then
-          "分组引用了不存在的 package：${toString unknownPackages}"
-        else if missing != [ ] then
-          "check 未进入任何门禁分组（deep/gate/slices/suite/backends）：${toString missing}"
-        else if ciWorkflowUnknownGroups != [ ] then
-          "ci.yml 引用了不存在的门禁分组：${toString ciWorkflowUnknownGroups}"
+      missingReasons = builtins.filter (n: !(builtins.elem n checkLedgerNames)) registryNames;
+      staleReasons = builtins.filter (n: !(builtins.elem n registryNames)) checkLedgerNames;
+      registryError =
+        if specProblems != [ ] then
+          "${toString specProblems}"
         else if missingReasons != [ ] then
           "check-ledger.tsv 缺少理由：${toString missingReasons}"
         else if staleReasons != [ ] then
@@ -129,8 +103,8 @@ let
         else
           null;
     in
-    if groupError != null then
-      throw "checks: ${groupError}"
+    if registryError != null then
+      throw "checks: ${registryError}"
     else
       let
         # 门禁环境：`vuna-dev checks` 需要的二进制与工具都在 PATH / 环境变量里。

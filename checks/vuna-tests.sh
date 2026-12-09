@@ -27,7 +27,7 @@ mkdir -p "$VUNA_PKG_STATE"
 JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 [ "$JOBS" -gt 0 ] 2>/dev/null || JOBS=1
 
-# 分层：VUNA_TEST_TIERS 是空格分隔的 tier 名（gate = fast integration，e2e = e2e）。
+# 分层：VUNA_TEST_COSTS 是空格分隔的 cost 名（gate = fast standard，e2e = slow）。
 # 空值 = 全量（本地调试）。有 `pkgState` 的派生直接把库包派的 `store/` 拷进本 check 的
 # 私有 `VUNA_PKG_STATE`：接口按地址命中，与构建它的编译器是同一个 `cache-tag` 命名空间。
 # 不只 e2e 需要：gate / 切片里的进程内 case 也会写模块状态，冷 store 下并行桶写同一路径
@@ -35,8 +35,7 @@ JOBS=${VUNA_TEST_JOBS:-${NIX_BUILD_CORES:-1}}
 # - 本地直接跑脚本（没有 `VUNA_PKG_STATE_SEED`）时退回现场 `vuna check`（仅 e2e）。
 # 不预热仓库根：`check .` 只为 44g 一个 case 服务（它自己会 `check .`），却让每一片都付
 # 一遍整个工作树的精化（runner 实测 35–50 s）。留给 44g 在自己的 lane 里付，与其它 case 并行。
-# e2e 顺带跑 `tools` tier：这些 case 与 e2e 共享同一批预热产物，一起交给 LPT
-# 才能按耗时摊开（单独跑时只有两个 case，分片后必然压在 1–2 片上）。
+
 now_s() { date +%s; }
 phase_t0=$(now_s)
 seed_state() {
@@ -52,21 +51,18 @@ seed_state() {
 if [ -n "${VUNA_PKG_STATE_SEED:-}" ]; then
   seed_state
 else
-  case " $VUNA_TEST_TIERS " in
-    *" e2e "*)
+  case " $VUNA_TEST_COSTS " in
+    *" slow "*)
       "$VUNA" check "$VUNA_BASE"
       "$VUNA" check packages/vunac
       ;;
   esac
 fi
 phase_t1=$(now_s)
-TIER_ARGS=""
-for tier in ${VUNA_TEST_TIERS:-}; do
-  TIER_ARGS="$TIER_ARGS --tier $tier"
+COST_ARGS=""
+for tier in ${VUNA_TEST_COSTS:-}; do
+  COST_ARGS="$COST_ARGS --cost $tier"
 done
-case " $VUNA_TEST_TIERS " in
-  *" e2e "*) TIER_ARGS="$TIER_ARGS --tier tools" ;;
-esac
 # 后端矩阵：VUNA_TEST_BACKENDS 是空格分隔的目标名（ocaml / wasm / native）。
 # 只跑 `matrix` 声明的允许面（见包 manifest 的 `[test.family.*]` 与 testing.md）。
 BACKEND_ARGS=""
@@ -84,10 +80,18 @@ for area in ${VUNA_TEST_AREAS:-}; do
   AREA_ARGS="$AREA_ARGS --area $area"
 done
 # smoke / 定向回归：VUNA_TEST_ONLY_IDS 是空格分隔的完整 case id（`--only` 精确命中）。
+# `VUNA_TEST_SMOKE_AREA` 从 `checks/data/smoke-cases.tsv` 取该 area 的确定性样本。
 ONLY_ARGS=""
 for id in ${VUNA_TEST_ONLY_IDS:-}; do
   ONLY_ARGS="$ONLY_ARGS --only $id"
 done
+if [ -n "${VUNA_TEST_SMOKE_AREA:-}" ]; then
+  while IFS="$(printf '	')" read -r area id; do
+    [ "$area" = "$VUNA_TEST_SMOKE_AREA" ] || continue
+    [ -n "$id" ] || continue
+    ONLY_ARGS="$ONLY_ARGS --only $id"
+  done < checks/data/smoke-cases.tsv
+fi
 TIMEOUT=${VUNA_TEST_TIMEOUT:-240}
 # 解释 case 同时跑编译产物并对拍（夜间 / 发布前；PR 默认只做解释）。
 VERIFY_ARGS=""
@@ -105,7 +109,7 @@ fi
 # family 掉出切片」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-selected=$("$VUNA" test --all --list --no-pkg-tests $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+selected=$("$VUNA" test --all --list --no-pkg-tests $COST_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
@@ -114,7 +118,7 @@ fi
 # `--all` 遍历 workspace members；family 配置随包 manifest。
 rc=0
 # shellcheck disable=SC2086
-"$VUNA" test --all --no-pkg-tests --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $TIER_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $VERIFY_ARGS || rc=1
+"$VUNA" test --all --no-pkg-tests --jobs "$JOBS" --timeout "$TIMEOUT" --strict-skips $COST_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS $VERIFY_ARGS || rc=1
 phase_t2=$(now_s)
 
 phase_t3=$(now_s)

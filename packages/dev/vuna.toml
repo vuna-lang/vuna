@@ -21,12 +21,13 @@ vuna-test = "../test"
 [export]
 modules = [
   "Vuna.Dev.Cli",
-  "Vuna.Dev.Checks.Cli",
+  "Vuna.Dev.Verify.Cli",
   "Vuna.Dev.Ir.Dump",
   "Vuna.Dev.Macro",
   "Vuna.Dev.Wiring",
   "Vuna.Dev.Commands",
-  "Vuna.Dev.Checks.Catalog",
+  "Vuna.Dev.Verify.Catalog",
+  "Vuna.Dev.Verify.Plan",
   "Vuna.Dev.GenErrors",
   "Vuna.Dev.Obs",
   "Vuna.Dev.Obs.Convert",

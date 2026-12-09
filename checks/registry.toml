@@ -1,13 +1,15 @@
-# 仓库门禁登记表：每个 check 一条，脚本在 `checks/<script>` 下。
+# 验证登记表：每个 check 一条。
 #
-# 这张表是**逻辑登记**：名字、脚本、所属门禁分组、需要的环境能力。
-# `checks/registry.toml` 只描述逻辑登记；执行与环境由 `devShells.check` 提供。
-# 两者由 `nix eval` 的断言与 `vuna-dev checks validate` 双向校验：
-#   * 表里的名字必须都有派生；
-#   * 派生里的 check 必须都在这里登记；
-#   * 表里的脚本文件必须存在，且每个顶层脚本至少被一条登记引用。
+# 一个 check 只描述四件事：`kind`（验什么）、`cost`（多贵）、`script`/`package`
+# （怎么跑）、`triggers`（什么时候该跑）。选择与分派由 `vuna-dev verify plan` 计算，
+# 执行由 `vuna-dev verify run` 负责；CI 只把计划切成 matrix，不再有自己的分组表。
 #
-# `needs` 是符号能力名，由 devShell / 调用方提供（`vuna-dev checks run` 会检查）：
+# `triggers` 的字段取并集：`always` / `areas`（匹配 area:* 标签）/ `types`（匹配
+# type:* 标签）/ `seed`（匹配 seed 标签）。`only` 把 check 限制在指定 profile。
+# `shard = true` 表示按估算耗时划分执行项（划分不是采样）；`sample = true` 表示
+# 该 slow check 是 PR profile 的确定性样本。
+#
+# `needs` 是符号能力名，由 devShell / 调用方提供（`vuna-dev verify run` 会检查）：
 #   vuna        → VUNA（产品 CLI）
 #   vuna-dev    → VUNA_DEV
 #   exec-path   → VUNA_EXEC_PATH（插件目录）
@@ -17,11 +19,10 @@
 #   base        → VUNA_BASE
 #   obs-pkg     → VUNA_OBS_PKG
 #
-# `env` 是脚本读取的固定参数（`vuna-dev checks run` 以 `env K=V` 注入）。
-# `VUNA_SUITE_AREAS` 由 runner 从 `[meta].areas` 统一注入，不逐条重复。
+# `env` 是脚本读取的固定参数（`verify run` 以 `env K=V` 注入）。
+# `VUNA_SUITE_AREAS` 由 runner 从 `[meta].areas` 统一注入。
 
 [meta]
-# suite runner 的 area 词表（必须与 [plan.areas] 的键一致；`checks validate` 校验）。
 areas = [
   "compiler-frontend",
   "compiler-frontend-syntax",
@@ -43,772 +44,484 @@ areas = [
   "repo",
 ]
 
-# ---------------------------------------------------------------- PR 计划
-#
-# 按 type / area / pkg 标签选检查；`vuna-dev checks plan` 是唯一实现。
-# `[meta].areas` 必须与 `[plan.areas]` 的键一致。
-
-[plan]
-fallback = "repo"
-nativePr = [
-  "check:vuna-native-conformance-pr",
-  "check:vuna-native-ir-stability",
-  "check:vuna-tests-native",
-]
-
-# 不可从 registry 分组派生的 package 组（构建即运行）。
-[plan.packageGroups]
-browser = ["package:vuna-wasm-browser-smoke"]
-
-# PR / merge_group 只跑 fast + smoke（+ 合并队列的 area 切片）；完整 gate / e2e
-# 由 main push 与 nightly 承接，因此 type 不再追加它们。
-[plan.types]
-bug = []
-feature = []
-refactor = ["check:vuna-static", "check:vuna-iface-selftest"]
-perf = []
-test = []
-docs = ["check:context-budget", "check:vuna-docs-lint"]
-chore = []
-epic = []
-
-[plan.areas.compiler-frontend]
-default = [
-  "check:vuna-frontend-growth",
-  "check:vuna-resolve-chain-growth",
-  "check:vuna-tests-frontend",
-  "check:vuna-tests-smoke-frontend",
-]
-perf = [
-  "check:vuna-frontend-growth",
-  "check:vuna-resolve-chain-growth",
-]
-
-# 前端子系统的窄切片；文件 → area 的映射见 `scripts/github/pr-labels.sh`。
-# `compiler-frontend` 仍然是 Canonical / 未知文件的兜底（完整 763 案）。
-[plan.areas.compiler-frontend-syntax]
-default = [
-  "check:vuna-frontend-growth",
-  "check:vuna-resolve-chain-growth",
-  "check:vuna-tests-frontend-syntax",
-  "check:vuna-tests-smoke-frontend",
-]
-perf = [
-  "check:vuna-frontend-growth",
-  "check:vuna-resolve-chain-growth",
-]
-
-[plan.areas.compiler-frontend-load]
-default = [
-  "check:vuna-resolve-chain-growth",
-  "check:vuna-tests-frontend-load",
-  "check:vuna-tests-smoke-frontend",
-]
-perf = ["check:vuna-resolve-chain-growth"]
-
-[plan.areas.compiler-core]
-default = [
-  "check:vuna-iface-selftest",
-  "check:vuna-single-pass",
-  "check:vuna-diag",
-  "check:vunac-growth",
-  "check:vunac-growth-ctor",
-  "check:vunac-growth-incremental",
-  "check:vuna-tests-core-0",
-  "check:vuna-tests-core-1",
-  "check:vuna-tests-smoke-core",
-]
-perf = [
-  "check:vunac-growth",
-  "check:vunac-growth-ctor",
-  "check:vunac-growth-incremental",
-]
-
-[plan.areas.ir]
-default = [
-  "check:vuna-static",
-  "check:vuna-iface-selftest",
-  "check:vuna-tests-ir",
-  "check:vuna-tests-smoke-ir",
-  "check:vuna-native-conformance-pr",
-]
-perf = [
-  "check:vuna-iface-selftest",
-  "check:vuna-native-conformance-pr",
-]
-
-[plan.areas.codegen-ocaml]
-default = [
-  "check:vuna-metrics",
-  "check:vuna-tests-ocaml",
-  "check:vuna-tests-smoke-ocaml",
-]
-perf = ["check:vuna-metrics"]
-
-[plan.areas.codegen-native]
-default = [
-  "check:vuna-native-surface",
-  "check:vuna-native-artifact",
-  "check:vuna-native-alloc-size",
-  "check:vuna-native-codegen-growth",
-  "check:vuna-native-codegen-budget",
-  "check:vuna-native-conformance-pr",
-  "check:vuna-native-ir-stability",
-  "check:vuna-tests-native",
-]
-perf = [
-  "check:vuna-native-artifact",
-  "check:vuna-native-alloc-size",
-  "check:vuna-native-codegen-growth",
-  "check:vuna-native-codegen-budget",
-  "check:vuna-native-conformance-pr",
-  "check:vuna-native-ir-stability",
-  "check:vuna-tests-native",
-]
-
-[plan.areas.codegen-wasm]
-default = ["check:vuna-wasm-browser"]
-perf = ["check:vuna-wasm-browser"]
-
-[plan.areas.base]
-default = [
-  "check:vuna-container-growth",
-  "check:vuna-effect-machine-growth",
-  "check:vuna-tests-base",
-  "check:vuna-tests-smoke-base",
-]
-perf = [
-  "check:vuna-container-growth",
-  "check:vuna-effect-machine-growth",
-]
-
-[plan.areas.runtime]
-default = [
-  "check:vuna-effect-machine-growth",
-  "check:vuna-tests-runtime",
-  "check:vuna-tests-smoke-runtime",
-]
-perf = ["check:vuna-effect-machine-growth"]
-
-[plan.areas.toolchain]
-default = [
-  "check:vuna-single-pass",
-  "check:vuna-tests-toolchain",
-  "check:vuna-tests-smoke-toolchain",
-]
-perf = ["check:vuna-tests-toolchain"]
-
-[plan.areas.obs]
-default = [
-  "check:vuna-obs-schema",
-  "check:vuna-obs-dwarf",
-  "check:vuna-obs-overhead",
-]
-perf = ["check:vuna-obs-overhead"]
-
-[plan.areas.editor]
-default = ["check:vscode-ext"]
-perf = ["check:vscode-ext"]
-
-[plan.areas.ci]
-default = [
-  "check:vuna-nix-fmt",
-  "check:vuna-checks-inventory",
-  "check:vuna-diag",
-]
-perf = [
-  "check:vuna-nix-fmt",
-  "check:vuna-checks-inventory",
-]
-
-[plan.areas.docs]
-default = ["check:context-budget", "check:vuna-docs-lint"]
-perf = ["check:context-budget", "check:vuna-docs-lint"]
-
-[plan.areas.seed]
-default = ["check:seed-selfhost"]
-perf = ["check:seed-selfhost"]
-
-[plan.areas.tests]
-default = [
-  "check:vuna-static",
-  "check:vuna-tests-gate",
-]
-perf = ["check:vuna-tests-gate"]
-
-[plan.areas.repo]
-default = [
-  "check:vuna-static",
-  "check:vuna-nix-fmt",
-  "check:vuna-checks-inventory",
-  "check:context-budget",
-]
-perf = [
-  "check:vuna-static",
-  "check:vuna-nix-fmt",
-  "check:vuna-checks-inventory",
-  "check:context-budget",
-]
-
-[plan.pkgs]
-compiler = ["compiler-frontend", "compiler-core"]
-compiler-base = ["compiler-core"]
-ir = ["ir"]
-target-ocaml = ["codegen-ocaml"]
-target-wasm = ["codegen-wasm"]
-dev = ["toolchain"]
-base = ["base"]
-plugin-kit = ["toolchain"]
-toolchain = ["toolchain"]
-toolkit = ["toolchain"]
-json = ["toolchain"]
-fmt = ["toolchain"]
-lint = ["toolchain"]
-lsp = ["toolchain"]
-repl = ["toolchain"]
-cli = ["toolchain"]
-obs = ["obs"]
-test = ["tests"]
-
-# ---------------------------------------------------------------- 基础门禁
-
-[checks.seed-selfhost]
-script = "seed-selfhost.sh"
-tier = "area"
-groups = ["deep"]
-needs = ["seed"]
-
-[checks.seed-native-selfhost]
-script = "seed-native-selfhost.sh"
-groups = ["deep"]
-needs = ["seed"]
+# ---------------------------------------------------------------- 通用快速检查
 
 [checks.vuna-fmt]
+kind = "static"
+cost = "fast"
+estimate = 20
 script = "vuna-fmt.sh"
-tier = "fast"
-groups = ["pr", "deep"]
 needs = ["vuna", "exec-path"]
+triggers = { always = true }
 
 [checks.vuna-lint]
+kind = "static"
+cost = "fast"
+estimate = 30
 script = "vuna-lint.sh"
-tier = "fast"
-groups = ["pr", "deep"]
 needs = ["vuna", "exec-path"]
+triggers = { always = true }
 
 [checks.vuna-typecheck]
+kind = "static"
+cost = "fast"
+estimate = 60
 script = "vuna-typecheck.sh"
-tier = "fast"
-groups = ["pr", "deep"]
 needs = ["vuna", "exec-path"]
-
-[checks.vuna-builtin-artifact]
-script = "builtin-artifact.sh"
-tier = "fast"
-groups = ["pr", "deep"]
-needs = ["builtin-artifact"]
-
-[checks.vuna-single-pass]
-script = "vuna-single-pass.sh"
-tier = "fast"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-iface-selftest]
-script = "vuna-iface-selftest.sh"
-tier = "fast"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-diag]
-script = "diag.sh"
-tier = "fast"
-groups = ["deep"]
-needs = ["vuna", "vuna-dev", "exec-path"]
+triggers = { always = true }
 
 [checks.vuna-static]
+kind = "static"
+cost = "fast"
+estimate = 15
 script = "static.sh"
-tier = "fast"
-groups = ["deep"]
 needs = []
+triggers = { always = true }
+
+[checks.vuna-builtin-artifact]
+kind = "static"
+cost = "fast"
+estimate = 30
+script = "builtin-artifact.sh"
+needs = ["builtin-artifact"]
+triggers = { always = true }
 
 [checks.vuna-doc-coverage]
+kind = "static"
+cost = "fast"
+estimate = 20
 script = "doc-coverage.sh"
-tier = "fast"
-groups = ["pr", "deep"]
 needs = ["vuna", "exec-path"]
+triggers = { always = true }
 
 [checks.vuna-docs-lint]
+kind = "static"
+cost = "fast"
+estimate = 10
 script = "docs-lint.sh"
-tier = "fast"
-groups = ["pr", "deep"]
 needs = []
-
-[checks.context-budget]
-script = "context-budget.sh"
-tier = "fast"
-groups = ["deep"]
-needs = []
-
-[checks.vscode-ext]
-script = "vscode-ext.sh"
-groups = ["deep"]
-needs = []
-
-[checks.vuna-nix-fmt]
-script = "nix-fmt.sh"
-tier = "fast"
-groups = ["deep"]
-needs = []
-
-[checks.vuna-checks-inventory]
-script = "inventory.sh"
-tier = "fast"
-groups = ["deep"]
-needs = []
+triggers = { always = true }
 
 [checks.vuna-test-ledger]
+kind = "static"
+cost = "fast"
+estimate = 10
 script = "vuna-test-ledger.sh"
-tier = "fast"
-groups = ["pr", "deep"]
 needs = ["vuna-dev"]
+triggers = { always = true }
 
-# ---------------------------------------------------------------- 可观测性
+[checks.context-budget]
+kind = "static"
+cost = "fast"
+estimate = 5
+script = "context-budget.sh"
+needs = []
+triggers = { always = true }
 
-[checks.vuna-obs-schema]
-script = "vuna-obs-schema.sh"
-tier = "fast"
-groups = ["deep"]
+[checks.vuna-nix-fmt]
+kind = "static"
+cost = "fast"
+estimate = 10
+script = "nix-fmt.sh"
+needs = []
+triggers = { always = true }
+
+[checks.vuna-checks-inventory]
+kind = "static"
+cost = "fast"
+estimate = 5
+script = "inventory.sh"
+needs = []
+triggers = { always = true }
+
+[checks.vuna-single-pass]
+kind = "static"
+cost = "fast"
+estimate = 30
+script = "vuna-single-pass.sh"
+needs = ["vuna", "exec-path"]
+triggers = { always = true }
+
+[checks.vuna-iface-selftest]
+kind = "static"
+cost = "fast"
+estimate = 30
+script = "vuna-iface-selftest.sh"
+needs = ["vuna", "exec-path"]
+triggers = { always = true }
+
+[checks.vuna-diag]
+kind = "static"
+cost = "fast"
+estimate = 30
+script = "diag.sh"
 needs = ["vuna", "vuna-dev", "exec-path"]
-
-[checks.vuna-obs-dwarf]
-script = "vuna-obs-dwarf.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path", "base"]
-
-[checks.vuna-obs-overhead]
-script = "vuna-obs-overhead.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path", "base", "obs-pkg"]
-
-# ---------------------------------------------------------------- suite（分层）
-
-[checks.vuna-tests-gate]
-script = "vuna-tests.sh"
-groups = ["gate", "suite"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration" }
-
-[checks.vuna-tests-e2e]
-script = "vuna-pkg-tests.sh"
-groups = ["suite"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e" }
-
-# 解释执行的对拍门禁：纯 case 同时跑 interp 与 compile+run，逐字比较。
-# PR 默认只解释；这条在 nightly / 发布前跑完整 fast+integration。
-[checks.vuna-tests-verify]
-script = "vuna-tests.sh"
-groups = ["deep"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_VERIFY_COMPILE = "1" }
-
-[checks.vuna-tests-pkg-shard-0]
-script = "vuna-pkg-tests.sh"
-groups = ["gate", "suite", "pkg-shard-0"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "0/4", VUNA_TEST_TIERS = "fast integration" }
-
-[checks.vuna-tests-pkg-shard-1]
-script = "vuna-pkg-tests.sh"
-groups = ["gate", "suite", "pkg-shard-1"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "1/4", VUNA_TEST_TIERS = "fast integration" }
-
-[checks.vuna-tests-pkg-shard-2]
-script = "vuna-pkg-tests.sh"
-groups = ["gate", "suite", "pkg-shard-2"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "2/4", VUNA_TEST_TIERS = "fast integration" }
-
-[checks.vuna-tests-pkg-shard-3]
-script = "vuna-pkg-tests.sh"
-groups = ["gate", "suite", "pkg-shard-3"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "3/4", VUNA_TEST_TIERS = "fast integration" }
-
-[checks.vuna-jitter]
-script = "vuna-jitter.sh"
-groups = ["suite"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-
-
-[checks.vuna-tests-wasm]
-script = "vuna-tests.sh"
-groups = ["backends"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_BACKENDS = "wasm", VUNA_TEST_ALLOW_FAIL = "test/suite/wasm-allow-fail.txt" }
-
-[checks.vuna-tests-native]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["backends"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_BACKENDS = "native" }
-
-[checks.vuna-wasm-browser]
-script = "wasm-browser-smoke.sh"
-tier = "area"
-groups = ["deep"]
-needs = ["vuna", "exec-path", "wasm-runner"]
-
-# ---------------------------------------------------------------- suite（PR 切片）
-
-[checks.vuna-tests-frontend]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "792" }
-
-# 前端按 source 子系统拆开的窄切片：Parser / Lexer / Ast / Cst 等走 syntax；
-# Packages（含 manifest / TOML / macro）走 load。
-# 夹具通过 `test/corpus/*/areas.tsv` 追加子 area；`compiler-frontend` 仍是
-# `Frontend/Canonical/*` 与未知文件的保守兜底。下限由 test-inventory 同步。
-[checks.vuna-tests-frontend-syntax]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "373" }
-
-[checks.vuna-tests-frontend-load]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "87" }
-
-# compiler-core 是全仓最大的单片（956 case，runner 上约 250 s）。按耗时均分成两片
-# 并行：`--shard` 是划分不是采样，覆盖不变，单片墙钟减半。下限由
-# `nix/tools/test-inventory.sh --write` 按各自分片的真实 case 数同步。
-[checks.vuna-tests-core-0]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/2", VUNA_TEST_MIN_CASES = "429" }
-
-[checks.vuna-tests-core-1]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/2", VUNA_TEST_MIN_CASES = "429" }
-
-[checks.vuna-tests-ir]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "452" }
-
-[checks.vuna-tests-ocaml]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "688" }
-
-[checks.vuna-tests-runtime]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "127" }
-
-[checks.vuna-tests-base]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "base", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "127" }
-
-[checks.vuna-tests-toolchain]
-script = "vuna-tests.sh"
-tier = "area"
-groups = ["slices"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_TIERS = "fast integration", VUNA_TEST_MIN_CASES = "96" }
-
-# ---------------------------------------------------------------- suite（PR smoke）
-
-# smoke 的 case 列表来自 `checks/data/smoke-cases.tsv` 的 area 列：
-# runner 按 smokeArea 过滤并生成 `VUNA_TEST_ONLY_IDS` / `VUNA_TEST_MIN_CASES`。
-[checks.vuna-tests-smoke-frontend]
-script = "vuna-tests.sh"
-tier = "smoke"
-groups = ["smoke"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-smokeArea = "compiler-frontend"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60" }
-
-[checks.vuna-tests-smoke-core]
-script = "vuna-tests.sh"
-tier = "smoke"
-groups = ["smoke"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-smokeArea = "compiler-core"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60" }
-
-[checks.vuna-tests-smoke-ir]
-script = "vuna-tests.sh"
-tier = "smoke"
-groups = ["smoke"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-smokeArea = "ir"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60" }
-
-[checks.vuna-tests-smoke-ocaml]
-script = "vuna-tests.sh"
-tier = "smoke"
-groups = ["smoke"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-smokeArea = "codegen-ocaml"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60" }
-
-[checks.vuna-tests-smoke-runtime]
-script = "vuna-tests.sh"
-tier = "smoke"
-groups = ["smoke"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-smokeArea = "runtime"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60" }
-
-[checks.vuna-tests-smoke-base]
-script = "vuna-tests.sh"
-tier = "smoke"
-groups = ["smoke"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-smokeArea = "base"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60" }
-
-[checks.vuna-tests-smoke-toolchain]
-script = "vuna-tests.sh"
-tier = "smoke"
-groups = ["smoke"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-smokeArea = "toolchain"
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_TIMEOUT = "60" }
-
-# ---------------------------------------------------------------- CI 分片
-
-[checks.vuna-tests-gate-shard-0]
-script = "vuna-tests.sh"
-groups = ["gate-shard-0"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "0/4", VUNA_TEST_MIN_CASES = "150" }
-
-[checks.vuna-tests-gate-shard-1]
-script = "vuna-tests.sh"
-groups = ["gate-shard-1"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "1/4", VUNA_TEST_MIN_CASES = "150" }
-
-[checks.vuna-tests-gate-shard-2]
-script = "vuna-tests.sh"
-groups = ["gate-shard-2"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "2/4", VUNA_TEST_MIN_CASES = "150" }
-
-[checks.vuna-tests-gate-shard-3]
-script = "vuna-tests.sh"
-groups = ["gate-shard-3"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
-env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "3/4", VUNA_TEST_MIN_CASES = "150" }
-
-[checks.vuna-tests-e2e-shard-0]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-0"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "0/8", VUNA_TEST_MIN_CASES = "6" }
-
-[checks.vuna-tests-e2e-shard-1]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-1"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "1/8", VUNA_TEST_MIN_CASES = "6" }
-
-[checks.vuna-tests-e2e-shard-2]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-2"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "2/8", VUNA_TEST_MIN_CASES = "6" }
-
-[checks.vuna-tests-e2e-shard-3]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-3"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "3/8", VUNA_TEST_MIN_CASES = "6" }
-
-[checks.vuna-tests-e2e-shard-4]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-4"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "4/8", VUNA_TEST_MIN_CASES = "6" }
-
-[checks.vuna-tests-e2e-shard-5]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-5"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "5/8", VUNA_TEST_MIN_CASES = "6" }
-
-[checks.vuna-tests-e2e-shard-6]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-6"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "6/8", VUNA_TEST_MIN_CASES = "6" }
-
-[checks.vuna-tests-e2e-shard-7]
-script = "vuna-pkg-tests.sh"
-groups = ["e2e-shard-7"]
-needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
-env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "7/8", VUNA_TEST_MIN_CASES = "6" }
-
-# ---------------------------------------------------------------- 增长率 / 基线
-
-[checks.vunac-growth]
-script = "compiler-growth.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vunac-growth-ctor]
-script = "compiler-growth-ctor.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vunac-growth-incremental]
-script = "compiler-growth-pkg.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-frontend-growth]
-script = "frontend-growth.sh"
-groups = ["deep"]
-needs = ["vuna", "vuna-dev", "exec-path"]
-
-[checks.vuna-resolve-chain-growth]
-script = "resolve-chain-growth.sh"
-groups = ["deep"]
-needs = ["vuna", "vuna-dev", "exec-path"]
-
-[checks.vuna-container-growth]
-script = "container-growth.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-effect-machine-growth]
-script = "effect-machine-growth.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-metrics]
-script = "vuna-metrics.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-toolchain-native-build]
-script = "toolchain-native.sh"
-tier = "area"
-groups = ["deep"]
-needs = ["vuna", "base"]
+triggers = { always = true }
 
 [checks.vuna-native-surface]
+kind = "static"
+cost = "fast"
+estimate = 10
 script = "native-surface.sh"
-tier = "fast"
-groups = ["deep"]
 needs = []
-
-[checks.vuna-native-artifact]
-script = "native-artifact.sh"
-tier = "area"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-native-alloc-size]
-script = "native-alloc-size.sh"
-tier = "area"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-native-codegen-growth]
-script = "native-codegen-growth.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-native-codegen-budget]
-script = "native-codegen-budget.sh"
-groups = ["deep"]
-needs = ["vuna", "exec-path"]
-
-[checks.vuna-native-ir-stability]
-script = "native-ir-stability.sh"
-tier = "area"
-groups = ["deep"]
-needs = ["vuna", "exec-path", "alt-native"]
-
-[checks.vuna-native-conformance-pr]
-script = "native-conformance-pr.sh"
-tier = "area"
-groups = ["deep"]
-needs = ["vuna", "exec-path", "alt-native"]
+triggers = { always = true }
 
 [checks.vuna-native-fiber-selftest]
+kind = "static"
+cost = "fast"
+estimate = 20
 script = "native-fiber-selftest.sh"
-tier = "fast"
-groups = ["deep"]
 needs = ["vuna", "exec-path"]
+triggers = { always = true }
 
-# ---------------------------------------------------------------- 切片元数据
+[checks.vuna-obs-schema]
+kind = "static"
+cost = "fast"
+estimate = 20
+script = "vuna-obs-schema.sh"
+needs = ["vuna", "vuna-dev", "exec-path"]
+triggers = { always = true }
 
-# `vuna-dev checks` 与 Nix 校验从这里读 PR 切片配置（area / tier / 包内测试 / 下限）；`smokeArea` 是
-# `checks/data/smoke-cases.tsv` 里的 area 名。
-[slices.frontend]
-areas = ["compiler-frontend"]
-tiers = ["fast", "integration"]
-unitTests = ["packages/vunac"]
-smokeArea = "compiler-frontend"
+# ---------------------------------------------------------------- 按改动面触发的检查
 
-[slices.core]
-areas = ["compiler-core"]
-tiers = ["fast", "integration"]
-unitTests = ["packages/vunac"]
-smokeArea = "compiler-core"
+[checks.vscode-ext]
+kind = "artifact"
+cost = "standard"
+estimate = 60
+script = "vscode-ext.sh"
+needs = []
+triggers = { areas = ["editor"] }
 
-[slices.ir]
-areas = ["ir"]
-tiers = ["fast", "integration"]
-unitTests = ["packages/ir"]
-smokeArea = "ir"
+[checks.vuna-obs-dwarf]
+kind = "artifact"
+cost = "standard"
+estimate = 90
+script = "vuna-obs-dwarf.sh"
+needs = ["vuna", "exec-path", "base"]
+triggers = { areas = ["obs"] }
 
-[slices.ocaml]
-areas = ["codegen-ocaml"]
-tiers = ["fast", "integration"]
-unitTests = []
-smokeArea = "codegen-ocaml"
+[checks.vuna-obs-overhead]
+kind = "perf"
+cost = "standard"
+estimate = 120
+script = "vuna-obs-overhead.sh"
+needs = ["vuna", "exec-path", "base", "obs-pkg"]
+triggers = { areas = ["obs"] }
 
-[slices.runtime]
-areas = ["runtime"]
-tiers = ["fast", "integration"]
-unitTests = ["packages/base"]
-smokeArea = "runtime"
+[checks.vunac-growth]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "compiler-growth.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["compiler-core"], types = ["perf"] }
 
-[slices.base]
-areas = ["base"]
-tiers = ["fast", "integration"]
-unitTests = ["packages/base"]
-smokeArea = "base"
+[checks.vunac-growth-ctor]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "compiler-growth-ctor.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["compiler-core"], types = ["perf"] }
 
-[slices.toolchain]
-areas = ["toolchain"]
-tiers = ["fast", "integration"]
-unitTests = ["packages/plugin-kit", "packages/toolchain", "packages/dev"]
+[checks.vunac-growth-incremental]
+kind = "perf"
+cost = "standard"
+estimate = 120
+script = "compiler-growth-pkg.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["compiler-core"], types = ["perf"] }
+
+[checks.vuna-frontend-growth]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "frontend-growth.sh"
+needs = ["vuna", "vuna-dev", "exec-path"]
+triggers = { areas = ["compiler-frontend"], types = ["perf"] }
+
+[checks.vuna-resolve-chain-growth]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "resolve-chain-growth.sh"
+needs = ["vuna", "vuna-dev", "exec-path"]
+triggers = { areas = ["compiler-frontend"], types = ["perf"] }
+
+[checks.vuna-container-growth]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "container-growth.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["base"], types = ["perf"] }
+
+[checks.vuna-effect-machine-growth]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "effect-machine-growth.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["base", "runtime"], types = ["perf"] }
+
+[checks.vuna-metrics]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "vuna-metrics.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["codegen-ocaml"], types = ["perf"] }
+
+[checks.vuna-toolchain-native-build]
+kind = "build"
+cost = "standard"
+estimate = 180
+script = "toolchain-native.sh"
+needs = ["vuna", "base"]
+triggers = { areas = ["toolchain"] }
+
+[checks.vuna-native-artifact]
+kind = "backend"
+cost = "standard"
+estimate = 120
+script = "native-artifact.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["codegen-native"] }
+
+[checks.vuna-native-alloc-size]
+kind = "backend"
+cost = "standard"
+estimate = 90
+script = "native-alloc-size.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["codegen-native"] }
+
+[checks.vuna-native-codegen-growth]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "native-codegen-growth.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["codegen-native"], types = ["perf"] }
+
+[checks.vuna-native-codegen-budget]
+kind = "perf"
+cost = "standard"
+estimate = 60
+script = "native-codegen-budget.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["codegen-native"], types = ["perf"] }
+
+[checks.vuna-native-ir-stability]
+kind = "backend"
+cost = "standard"
+estimate = 120
+script = "native-ir-stability.sh"
+needs = ["vuna", "exec-path", "alt-native"]
+triggers = { areas = ["codegen-native", "ir"] }
+
+[checks.vuna-native-conformance-pr]
+kind = "backend"
+cost = "standard"
+estimate = 180
+script = "native-conformance-pr.sh"
+needs = ["vuna", "exec-path", "alt-native"]
+triggers = { areas = ["codegen-native", "ir"] }
+
+[checks.vuna-wasm-browser]
+kind = "backend"
+cost = "standard"
+estimate = 60
+script = "wasm-browser-smoke.sh"
+needs = ["vuna", "exec-path", "wasm-runner"]
+triggers = { areas = ["codegen-wasm"] }
+
+[checks.seed-selfhost]
+kind = "bootstrap"
+cost = "standard"
+estimate = 300
+script = "seed-selfhost.sh"
+needs = ["seed"]
+triggers = { seed = true }
+
+[checks.seed-native-selfhost]
+kind = "bootstrap"
+cost = "standard"
+estimate = 300
+script = "seed-native-selfhost.sh"
+needs = ["seed"]
+triggers = { seed = true }
+
+# ---------------------------------------------------------------- 测试切片
+
+[checks.vuna-tests-frontend]
+kind = "test"
+cost = "standard"
+estimate = 250
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["compiler-frontend"] }
+env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "790" }
+
+[checks.vuna-tests-frontend-syntax]
+kind = "test"
+cost = "standard"
+estimate = 120
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["compiler-frontend-syntax"] }
+env = { VUNA_TEST_AREAS = "compiler-frontend-syntax", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "373" }
+
+[checks.vuna-tests-frontend-load]
+kind = "test"
+cost = "standard"
+estimate = 40
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["compiler-frontend-load"] }
+env = { VUNA_TEST_AREAS = "compiler-frontend-load", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "87" }
+
+[checks.vuna-tests-core]
+kind = "test"
+cost = "standard"
+estimate = 500
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+shard = true
+triggers = { areas = ["compiler-core"] }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "1008" }
+
+[checks.vuna-tests-ir]
+kind = "test"
+cost = "standard"
+estimate = 150
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["ir"] }
+env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "451" }
+
+[checks.vuna-tests-ocaml]
+kind = "test"
+cost = "standard"
+estimate = 220
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["codegen-ocaml"] }
+env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "687" }
+
+[checks.vuna-tests-runtime]
+kind = "test"
+cost = "standard"
+estimate = 60
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["runtime"] }
+env = { VUNA_TEST_AREAS = "runtime", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "127" }
+
+[checks.vuna-tests-base]
+kind = "test"
+cost = "standard"
+estimate = 60
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["base"] }
+env = { VUNA_TEST_AREAS = "base", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "126" }
+
+[checks.vuna-tests-toolchain]
+kind = "test"
+cost = "standard"
+estimate = 50
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["toolchain"] }
+env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "96" }
+
+[checks.vuna-tests-wasm]
+kind = "backend"
+cost = "standard"
+estimate = 600
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["codegen-wasm"] }
+env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_BACKENDS = "wasm", VUNA_TEST_ALLOW_FAIL = "test/suite/wasm-allow-fail.txt" }
+
+[checks.vuna-tests-native]
+kind = "backend"
+cost = "standard"
+estimate = 600
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+triggers = { areas = ["codegen-native"] }
+env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_BACKENDS = "native" }
+
+[checks.vuna-tests-gate]
+kind = "test"
+cost = "standard"
+estimate = 600
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+shard = true
+only = ["main", "nightly"]
+triggers = { always = true }
+env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "600" }
+
+[checks.vuna-tests-pkg]
+kind = "test"
+cost = "standard"
+estimate = 300
+script = "vuna-pkg-tests.sh"
+needs = ["vuna", "seed"]
+shard = true
+only = ["main", "nightly"]
+triggers = { always = true }
+env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "300" }
+
+[checks.vuna-tests-e2e]
+kind = "test"
+cost = "slow"
+estimate = 900
+script = "vuna-pkg-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
+shard = true
+only = ["nightly"]
+triggers = { always = true }
+env = { VUNA_TEST_COSTS = "slow", VUNA_TEST_MIN_CASES = "48" }
+
+[checks.vuna-tests-verify]
+kind = "test"
+cost = "slow"
+estimate = 1200
+script = "vuna-tests.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+only = ["nightly"]
+triggers = { always = true }
+env = { VUNA_TEST_COSTS = "fast standard", VUNA_TEST_VERIFY_COMPILE = "1" }
+
+[checks.vuna-jitter]
+kind = "perf"
+cost = "slow"
+estimate = 300
+script = "vuna-jitter.sh"
+needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+only = ["nightly"]
+triggers = { always = true }
+
+# package 组：构建即运行，由 executor 调 `nix build`。
+
+[checks.vuna-native-conformance]
+kind = "package"
+cost = "standard"
+estimate = 1800
+package = "vuna-native-conformance"
+needs = []
+only = ["nightly"]
+triggers = { always = true }
+
+[checks.vuna-wasm-browser-smoke]
+kind = "package"
+cost = "standard"
+estimate = 600
+package = "vuna-wasm-browser-smoke"
+needs = []
+only = ["nightly"]
+triggers = { always = true }
