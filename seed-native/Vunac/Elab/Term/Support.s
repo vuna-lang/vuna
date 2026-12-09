@@ -416,7 +416,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorPiTail:
   call rt_alloc16
   mov qword ptr [rbp-160], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-160], 0
   mov qword ptr [rbp-168], rax
@@ -595,7 +595,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_selectorTerm:
   call rt_alloc16
   mov qword ptr [rbp-64], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov qword ptr [rbp-72], rdx
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-80], rax
@@ -1626,7 +1626,7 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Support_x46_checkWhereSigs:
   call rt_alloc32
   mov qword ptr [rbp-152], rax
   mov rdx, rax
-  mov qword ptr [rdx], 99
+  mov qword ptr [rdx], 101
   mov rax, [rbp-136]
   mov qword ptr [rbp-136], 0
   mov qword ptr [rdx+8], rax

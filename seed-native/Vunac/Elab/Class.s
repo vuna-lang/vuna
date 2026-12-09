@@ -504,7 +504,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_foldPiFieldTysGo:
   call rt_alloc16
   mov qword ptr [rbp-88], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-88], 0
   mov qword ptr [rbp-96], rax
@@ -1416,7 +1416,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_methodProjType:
   call rt_alloc16
   mov qword ptr [rbp-64], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov qword ptr [rbp-72], rdx
   mov rdi, [rbp-16]
   call vuna_Vunac_x46_Elab_x46_Meta_x46_dictTypeName
@@ -1989,7 +1989,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_projectionBodyOpaque:
   call rt_alloc16
   mov qword ptr [rbp-472], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov qword ptr [rbp-480], rdx
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-488], rax
@@ -4470,7 +4470,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_instCtxLamGo:
   call rt_alloc16
   mov qword ptr [rbp-56], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-56], 0
   mov qword ptr [rbp-64], rax
@@ -4588,7 +4588,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_instTypeCtx:
   call rt_alloc16
   mov qword ptr [rbp-96], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov qword ptr [rbp-104], rdx
   mov rax, 0
   mov qword ptr [rbp-112], rax
@@ -13749,7 +13749,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_wrapDictPisGo:
   call rt_alloc16
   mov qword ptr [rbp-104], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-104], 0
   mov qword ptr [rbp-112], rax
@@ -13992,7 +13992,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_wrapDictLamsGo:
   call rt_alloc16
   mov qword ptr [rbp-72], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-72], 0
   mov qword ptr [rbp-80], rax
@@ -16107,7 +16107,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_rewriteTaggedSpineFuel:
   call rt_alloc16
   mov qword ptr [rbp-280], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-280], 0
   mov qword ptr [rbp-288], rax
@@ -16866,7 +16866,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_defTypeOfTbl:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9293
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9299
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -17219,7 +17219,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_instanceDefsOf:
   mov qword ptr [rbp-56], rax
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9282
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9288
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-24]
   call vuna_Vunac_x46_Elab_x46_Types_x46_ecDefTbl
@@ -21174,7 +21174,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabInstanceMethodsGo_lam998:
   call rt_alloc16
   mov qword ptr [rbp-216], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-216], 0
   mov qword ptr [rbp-224], rax
@@ -21683,7 +21683,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_instValueOf_lam1008:
   call rt_alloc16
   mov qword ptr [rbp-32], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-40], rax
   call rt_alloc32
@@ -23506,7 +23506,7 @@ vuna_Vunac_x46_Elab_x46_Class_x46_elabInstanceBodiesGo_lam1076:
   mov qword ptr [rbp-112], 0
   mov rdx, rax
   mov qword ptr [rbp-120], 0
-  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9280
+  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9286
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-96]
   mov qword ptr [rbp-96], 0

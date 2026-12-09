@@ -2632,7 +2632,7 @@ and v_inferPiFuel = (fun (fuel : int) (globals : (string, Core_dTerm.t_Term) B_d
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ) in (let badLinQty = (match qty with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__1374) -> (if (Frontend_dAst.v_qtyIsZero dtb__1374) then isLinDom else false)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__1374) -> (if (if (Frontend_dAst.v_qtyIsZero dtb__1374) then true else (Frontend_dAst.v_qtyIsAtMost1 dtb__1374)) then isLinDom else false)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ) in (if badQty then (if implicit then (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_MultiplicityImplicit (name))) name) else (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_MultiplicityTypeDomain (name))) name)) else (if badLinQty then (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_LinearTypeNeedsOne (name))) name) else ((Base_dCheck.v_bind (((((v_checkTypeFuel (fuel - 1)) globals) ctx2) dtb__1370) cod)) (fun (pc : (Core_dTerm.t_Term, Core_dTerm.t_Level, Elab_dTypes.t_Ec) B_dData_dTuple.t_Tuple3) -> (match pc with

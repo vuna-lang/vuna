@@ -381,7 +381,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_eqRuntimeName:
   call rt_alloc32
   mov qword ptr [rbp-192], rax
   mov rdx, rax
-  mov qword ptr [rdx], 94
+  mov qword ptr [rdx], 96
   mov rax, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-184]
@@ -1394,7 +1394,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_ityToTermEnv:
   call rt_alloc16
   mov qword ptr [rbp-1184], rax
   mov rdx, rax
-  mov qword ptr [rdx], 2
+  mov qword ptr [rdx], 3
   mov rax, rdx
   mov qword ptr [rbp-1184], 0
   mov qword ptr [rbp-1192], rax
@@ -2407,7 +2407,7 @@ vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_intrinsicNamesOfAll:
   mov rdi, [rip + rt_caf_Vunac_x46_Base_x46_Intrinsics_x46_allIntrinsics]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9290
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9296
 .globl vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_redeclareBannedName
 vuna_Vunac_x46_Elab_x46_BuiltinEnv_x46_redeclareBannedName:
   push rbp

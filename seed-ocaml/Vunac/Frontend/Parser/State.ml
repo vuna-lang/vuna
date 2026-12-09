@@ -140,14 +140,14 @@ let rec v_nthTok = (fun (mc0 : Frontend_dLexer.t_PTok Core.t_List) (mc1 : int) -
 # 390 "Vunac/Frontend/Parser/State.vuna"
 let v_peekTokAt = (fun (st : t_PState) (n : int) -> ((v_nthTok (st).f_PState_toksOf) n))
 
-# 408 "Vunac/Frontend/Parser/State.vuna"
+# 409 "Vunac/Frontend/Parser/State.vuna"
 let v_tokTail = (fun (mc0 : Frontend_dLexer.t_PTok Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__16, dtb__17) -> dtb__17
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 420 "Vunac/Frontend/Parser/State.vuna"
+# 421 "Vunac/Frontend/Parser/State.vuna"
 let rec v_dottedNameRest = (fun (mc0 : string) (mc1 : Frontend_dLexer.t_PTok Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__18, dtb__19) -> (match dtb__18 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__20; Frontend_dLexer.f_PTok_ptokPos = dtb__21 } -> (match dtb__20 with
@@ -168,7 +168,7 @@ let rec v_dottedNameRest = (fun (mc0 : string) (mc1 : Frontend_dLexer.t_PTok Cor
   | _ -> { B_dData_dTuple.f_Tuple2_t2_u0 = mc0; B_dData_dTuple.f_Tuple2_t2_u1 = mc1 }
 ))
 
-# 414 "Vunac/Frontend/Parser/State.vuna"
+# 415 "Vunac/Frontend/Parser/State.vuna"
 let v_splitDottedName = (fun (mc0 : Frontend_dLexer.t_PTok Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__28, dtb__29) -> (match dtb__28 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__30; Frontend_dLexer.f_PTok_ptokPos = dtb__31 } -> (match dtb__30 with
@@ -181,7 +181,7 @@ let v_splitDottedName = (fun (mc0 : Frontend_dLexer.t_PTok Core.t_List) -> (matc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 426 "Vunac/Frontend/Parser/State.vuna"
+# 427 "Vunac/Frontend/Parser/State.vuna"
 let v_skipDottedName = (fun (toks : Frontend_dLexer.t_PTok Core.t_List) -> (let nd_uscrut1 = (v_splitDottedName toks) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Nothing -> toks
   | B_dData_dMaybe.C_Maybe_Just (dtb__33) -> (match dtb__33 with
@@ -191,7 +191,7 @@ let v_skipDottedName = (fun (toks : Frontend_dLexer.t_PTok Core.t_List) -> (let 
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 438 "Vunac/Frontend/Parser/State.vuna"
+# 439 "Vunac/Frontend/Parser/State.vuna"
 let rec v_binderNamesGo = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok Core.t_List) (acc : string Core.t_List) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut3 = toks in (match nd_uscrut3 with
   | Core.C_List__x58__x58_ (dtb__36, dtb__37) -> (match dtb__36 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__38; Frontend_dLexer.f_PTok_ptokPos = dtb__39 } -> (match dtb__38 with
@@ -203,7 +203,7 @@ let rec v_binderNamesGo = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok Core.
 )
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))))
-# 449 "Vunac/Frontend/Parser/State.vuna"
+# 450 "Vunac/Frontend/Parser/State.vuna"
 and v_binderNameSegs = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok Core.t_List) (acc : string Core.t_List) (name : string) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut4 = toks in (match nd_uscrut4 with
   | Core.C_List__x58__x58_ (dtb__42, dtb__43) -> (match dtb__42 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__44; Frontend_dLexer.f_PTok_ptokPos = dtb__45 } -> (match dtb__44 with
@@ -224,10 +224,10 @@ and v_binderNameSegs = (fun (fuel : int) (toks : Frontend_dLexer.t_PTok Core.t_L
   | _ -> (((v_binderNamesGo (fuel - 1)) toks) (Core.C_List__x58__x58_ (name, acc)))
 ))))
 
-# 434 "Vunac/Frontend/Parser/State.vuna"
+# 435 "Vunac/Frontend/Parser/State.vuna"
 let v_binderNamesFrom = (fun (toks : Frontend_dLexer.t_PTok Core.t_List) -> (((v_binderNamesGo ((2 * (B_dData_dList.v_length toks)) + 1)) toks) Core.C_List_Nil))
 
-# 458 "Vunac/Frontend/Parser/State.vuna"
+# 459 "Vunac/Frontend/Parser/State.vuna"
 let v_quantifiedHead = (fun (st : t_PState) (q : Frontend_dAst.t_Qty) -> (let nd_uscrut2 = ((v_peekTokAt st) 1) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__52) -> (match dtb__52 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__53; Frontend_dLexer.f_PTok_ptokPos = dtb__54 } -> (match dtb__53 with
@@ -246,9 +246,10 @@ let v_quantifiedHead = (fun (st : t_PState) (q : Frontend_dAst.t_Qty) -> (let nd
 # 396 "Vunac/Frontend/Parser/State.vuna"
 let v_binderHead = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
   | { Frontend_dLexer.f_PTok_ptokTok = dtb__57; Frontend_dLexer.f_PTok_ptokPos = dtb__58 } -> (match dtb__57 with
-  | Frontend_dLexer.C_Tok_TInt (dtb__59) -> (if (dtb__59 = 0) then ((v_quantifiedHead st) Frontend_dAst.C_Qty_Q0) else (if (dtb__59 = 1) then ((v_quantifiedHead st) Frontend_dAst.C_Qty_Q1) else B_dData_dMaybe.C_Maybe_Nothing))
-  | Frontend_dLexer.C_Tok_TIdent (dtb__60) -> (match (v_binderNamesFrom (st).f_PState_toksOf) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__61) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__61 }))
+  | Frontend_dLexer.C_Tok_TSym (dtb__59) -> (if (dtb__59 = "?") then ((v_quantifiedHead st) Frontend_dAst.C_Qty_QAtMost1) else B_dData_dMaybe.C_Maybe_Nothing)
+  | Frontend_dLexer.C_Tok_TInt (dtb__60) -> (if (dtb__60 = 0) then ((v_quantifiedHead st) Frontend_dAst.C_Qty_Q0) else (if (dtb__60 = 1) then ((v_quantifiedHead st) Frontend_dAst.C_Qty_Q1) else B_dData_dMaybe.C_Maybe_Nothing))
+  | Frontend_dLexer.C_Tok_TIdent (dtb__61) -> (match (v_binderNamesFrom (st).f_PState_toksOf) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__62) -> (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = B_dData_dMaybe.C_Maybe_Nothing; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 }))
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 )
@@ -257,11 +258,11 @@ let v_binderHead = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 468 "Vunac/Frontend/Parser/State.vuna"
+# 469 "Vunac/Frontend/Parser/State.vuna"
 let v_dottedNameFollowedBy = (fun (st : t_PState) (s : string) -> (let nd_uscrut2 = (v_skipDottedName (st).f_PState_toksOf) in (match nd_uscrut2 with
-  | Core.C_List__x58__x58_ (dtb__62, dtb__63) -> (match dtb__62 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__64; Frontend_dLexer.f_PTok_ptokPos = dtb__65 } -> (match dtb__64 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__66) -> (dtb__66 = s)
+  | Core.C_List__x58__x58_ (dtb__63, dtb__64) -> (match dtb__63 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__65; Frontend_dLexer.f_PTok_ptokPos = dtb__66 } -> (match dtb__65 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__67) -> (dtb__67 = s)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
@@ -269,11 +270,11 @@ let v_dottedNameFollowedBy = (fun (st : t_PState) (s : string) -> (let nd_uscrut
   | _ -> false
 )))
 
-# 487 "Vunac/Frontend/Parser/State.vuna"
+# 488 "Vunac/Frontend/Parser/State.vuna"
 let v_arrowAt = (fun (mc0 : Frontend_dLexer.t_PTok Core.t_List) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__67, dtb__68) -> (match dtb__67 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__69; Frontend_dLexer.f_PTok_ptokPos = dtb__70 } -> (match dtb__69 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__71) -> (if (dtb__71 = "->") then true else false)
+  | Core.C_List__x58__x58_ (dtb__68, dtb__69) -> (match dtb__68 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__70; Frontend_dLexer.f_PTok_ptokPos = dtb__71 } -> (match dtb__70 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__72) -> (if (dtb__72 = "->") then true else false)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
@@ -281,12 +282,12 @@ let v_arrowAt = (fun (mc0 : Frontend_dLexer.t_PTok Core.t_List) -> (match mc0 wi
   | _ -> false
 ))
 
-# 480 "Vunac/Frontend/Parser/State.vuna"
+# 481 "Vunac/Frontend/Parser/State.vuna"
 let rec v_piArrowAheadGo = (fun (mc0 : int) (mc1 : Frontend_dLexer.t_PTok Core.t_List) -> (match mc1 with
-  | Core.C_List__x58__x58_ (dtb__72, dtb__73) -> (match dtb__72 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__74; Frontend_dLexer.f_PTok_ptokPos = dtb__75 } -> (match dtb__74 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__76) -> (if (dtb__76 = "(") then ((v_piArrowAheadGo (mc0 + 1)) dtb__73) else (if (dtb__76 = ")") then (if (mc0 = 1) then (v_arrowAt dtb__73) else ((v_piArrowAheadGo (mc0 - 1)) dtb__73)) else ((v_piArrowAheadGo mc0) dtb__73)))
-  | _ -> ((v_piArrowAheadGo mc0) dtb__73)
+  | Core.C_List__x58__x58_ (dtb__73, dtb__74) -> (match dtb__73 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__75; Frontend_dLexer.f_PTok_ptokPos = dtb__76 } -> (match dtb__75 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__77) -> (if (dtb__77 = "(") then ((v_piArrowAheadGo (mc0 + 1)) dtb__74) else (if (dtb__77 = ")") then (if (mc0 = 1) then (v_arrowAt dtb__74) else ((v_piArrowAheadGo (mc0 - 1)) dtb__74)) else ((v_piArrowAheadGo mc0) dtb__74)))
+  | _ -> ((v_piArrowAheadGo mc0) dtb__74)
 )
   | _ -> failwith "DT: impossible branch"
 )
@@ -294,59 +295,59 @@ let rec v_piArrowAheadGo = (fun (mc0 : int) (mc1 : Frontend_dLexer.t_PTok Core.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 477 "Vunac/Frontend/Parser/State.vuna"
+# 478 "Vunac/Frontend/Parser/State.vuna"
 let v_piArrowAhead = (fun (st : t_PState) -> ((v_piArrowAheadGo 1) (st).f_PState_toksOf))
 
-# 491 "Vunac/Frontend/Parser/State.vuna"
+# 492 "Vunac/Frontend/Parser/State.vuna"
 let v_atKw = (fun (st : t_PState) (k : string) -> (let nd_uscrut2 = (v_peekTok st) in (match nd_uscrut2 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__77; Frontend_dLexer.f_PTok_ptokPos = dtb__78 } -> (match dtb__77 with
-  | Frontend_dLexer.C_Tok_TKw (dtb__79) -> (dtb__79 = k)
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__78; Frontend_dLexer.f_PTok_ptokPos = dtb__79 } -> (match dtb__78 with
+  | Frontend_dLexer.C_Tok_TKw (dtb__80) -> (dtb__80 = k)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 498 "Vunac/Frontend/Parser/State.vuna"
+# 499 "Vunac/Frontend/Parser/State.vuna"
 let v_layoutHead = (fun (mc0 : t_Layout Core.t_List) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__80, dtb__81) -> dtb__80
+  | Core.C_List__x58__x58_ (dtb__81, dtb__82) -> dtb__81
   | Core.C_List_Nil -> C_Layout_LayoutOff
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 504 "Vunac/Frontend/Parser/State.vuna"
+# 505 "Vunac/Frontend/Parser/State.vuna"
 let v_layoutContinuesAt = (fun (st : t_PState) (col : int) -> (match (v_layoutHead (st).f_PState_layoutStackOf) with
   | C_Layout_LayoutOff -> true
-  | C_Layout_LayoutBlock (dtb__82) -> (col > dtb__82)
+  | C_Layout_LayoutBlock (dtb__83) -> (col > dtb__83)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 512 "Vunac/Frontend/Parser/State.vuna"
+# 513 "Vunac/Frontend/Parser/State.vuna"
 let v_layoutAtOrBelow = (fun (st : t_PState) (col : int) -> (match (v_layoutHead (st).f_PState_layoutStackOf) with
   | C_Layout_LayoutOff -> false
-  | C_Layout_LayoutBlock (dtb__83) -> (col <= dtb__83)
+  | C_Layout_LayoutBlock (dtb__84) -> (col <= dtb__84)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 520 "Vunac/Frontend/Parser/State.vuna"
+# 521 "Vunac/Frontend/Parser/State.vuna"
 let v_withLayout = (fun (frame : t_Layout) (st : t_PState) k -> ((Base_dCheck.v_step (k { st with f_PState_layoutStackOf = (Core.C_List__x58__x58_ (frame, (st).f_PState_layoutStackOf)) })) (fun v (st1 : t_PState) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = v; B_dData_dTuple.f_Tuple2_t2_u1 = { st1 with f_PState_layoutStackOf = (st).f_PState_layoutStackOf } })))))
 
-# 572 "Vunac/Frontend/Parser/State.vuna"
+# 573 "Vunac/Frontend/Parser/State.vuna"
 let v_closeDepth = (fun (d : int) -> (if (d > 0) then (d - 1) else 0))
 
-# 563 "Vunac/Frontend/Parser/State.vuna"
+# 564 "Vunac/Frontend/Parser/State.vuna"
 let v_tokBracketStep = (fun (mc0 : Frontend_dLexer.t_Tok) (mc1 : int) -> (match mc0 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__84) -> (if (dtb__84 = "(") then (B_dData_dMaybe.C_Maybe_Just ((mc1 + 1))) else (if (dtb__84 = "[") then (B_dData_dMaybe.C_Maybe_Just ((mc1 + 1))) else (if (dtb__84 = "{") then (B_dData_dMaybe.C_Maybe_Just ((mc1 + 1))) else (if (dtb__84 = ")") then (B_dData_dMaybe.C_Maybe_Just ((v_closeDepth mc1))) else (if (dtb__84 = "]") then (B_dData_dMaybe.C_Maybe_Just ((v_closeDepth mc1))) else (if (dtb__84 = "}") then (B_dData_dMaybe.C_Maybe_Just ((v_closeDepth mc1))) else B_dData_dMaybe.C_Maybe_Nothing))))))
+  | Frontend_dLexer.C_Tok_TSym (dtb__85) -> (if (dtb__85 = "(") then (B_dData_dMaybe.C_Maybe_Just ((mc1 + 1))) else (if (dtb__85 = "[") then (B_dData_dMaybe.C_Maybe_Just ((mc1 + 1))) else (if (dtb__85 = "{") then (B_dData_dMaybe.C_Maybe_Just ((mc1 + 1))) else (if (dtb__85 = ")") then (B_dData_dMaybe.C_Maybe_Just ((v_closeDepth mc1))) else (if (dtb__85 = "]") then (B_dData_dMaybe.C_Maybe_Just ((v_closeDepth mc1))) else (if (dtb__85 = "}") then (B_dData_dMaybe.C_Maybe_Just ((v_closeDepth mc1))) else B_dData_dMaybe.C_Maybe_Nothing))))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 ))
 
-# 545 "Vunac/Frontend/Parser/State.vuna"
+# 546 "Vunac/Frontend/Parser/State.vuna"
 let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) (mc1 : int) (mc2 : int) (mc3 : int) (mc4 : Frontend_dLexer.t_PTok Core.t_List) -> (match mc4 with
-  | Core.C_List__x58__x58_ (dtb__85, dtb__86) -> (match dtb__85 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 } -> (if (if (if (mc2 = 0) then ((Base_dLoc.v_posLine dtb__88) > mc3) else false) then ((Base_dLoc.v_posCol dtb__88) <= mc1) else false) then false else (match ((v_tokBracketStep dtb__87) mc2) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__89) -> (((((v_stmtScanGo mc0) mc1) dtb__89) (Base_dLoc.v_posLine dtb__88)) dtb__86)
-  | B_dData_dMaybe.C_Maybe_Nothing -> (if (mc2 > 0) then (((((v_stmtScanGo mc0) mc1) mc2) (Base_dLoc.v_posLine dtb__88)) dtb__86) else (match (mc0 { Frontend_dLexer.f_PTok_ptokTok = dtb__87; Frontend_dLexer.f_PTok_ptokPos = dtb__88 }) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__90) -> dtb__90
-  | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_stmtScanGo mc0) mc1) mc2) (Base_dLoc.v_posLine dtb__88)) dtb__86)
+  | Core.C_List__x58__x58_ (dtb__86, dtb__87) -> (match dtb__86 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__88; Frontend_dLexer.f_PTok_ptokPos = dtb__89 } -> (if (if (if (mc2 = 0) then ((Base_dLoc.v_posLine dtb__89) > mc3) else false) then ((Base_dLoc.v_posCol dtb__89) <= mc1) else false) then false else (match ((v_tokBracketStep dtb__88) mc2) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__90) -> (((((v_stmtScanGo mc0) mc1) dtb__90) (Base_dLoc.v_posLine dtb__89)) dtb__87)
+  | B_dData_dMaybe.C_Maybe_Nothing -> (if (mc2 > 0) then (((((v_stmtScanGo mc0) mc1) mc2) (Base_dLoc.v_posLine dtb__89)) dtb__87) else (match (mc0 { Frontend_dLexer.f_PTok_ptokTok = dtb__88; Frontend_dLexer.f_PTok_ptokPos = dtb__89 }) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__91) -> dtb__91
+  | B_dData_dMaybe.C_Maybe_Nothing -> (((((v_stmtScanGo mc0) mc1) mc2) (Base_dLoc.v_posLine dtb__89)) dtb__87)
   | _ -> failwith "DT: impossible branch"
 ))
   | _ -> failwith "DT: impossible branch"
@@ -357,20 +358,20 @@ let rec v_stmtScanGo = (fun (mc0 : (Frontend_dLexer.t_PTok) -> bool B_dData_dMay
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 542 "Vunac/Frontend/Parser/State.vuna"
+# 543 "Vunac/Frontend/Parser/State.vuna"
 let v_scanDoStmtLevel = (fun (st : t_PState) (stmtCol : int) (decide : (Frontend_dLexer.t_PTok) -> bool B_dData_dMaybe.t_Maybe) -> (((((v_stmtScanGo decide) stmtCol) 0) (Base_dLoc.v_posLine (v_peekPos st))) (st).f_PState_toksOf))
 
-# 613 "Vunac/Frontend/Parser/State.vuna"
+# 614 "Vunac/Frontend/Parser/State.vuna"
 let v_upperFirst = (fun (s : string) -> (match (Core.dtp_unpack s) with
-  | Core.C_List__x58__x58_ (dtb__91, dtb__92) -> (if (dtb__91 >= 65) then (dtb__91 <= 90) else false)
+  | Core.C_List__x58__x58_ (dtb__92, dtb__93) -> (if (dtb__92 >= 65) then (dtb__92 <= 90) else false)
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 621 "Vunac/Frontend/Parser/State.vuna"
+# 622 "Vunac/Frontend/Parser/State.vuna"
 let v_underscoreCtorName = (fun (s : string) -> (match (Core.dtp_unpack s) with
-  | Core.C_List__x58__x58_ (dtb__93, dtb__94) -> (if (dtb__93 = 95) then (match dtb__94 with
-  | Core.C_List__x58__x58_ (dtb__95, dtb__96) -> (if (dtb__95 >= 65) then (dtb__95 <= 90) else false)
+  | Core.C_List__x58__x58_ (dtb__94, dtb__95) -> (if (dtb__94 = 95) then (match dtb__95 with
+  | Core.C_List__x58__x58_ (dtb__96, dtb__97) -> (if (dtb__96 >= 65) then (dtb__96 <= 90) else false)
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ) else false)
@@ -378,17 +379,17 @@ let v_underscoreCtorName = (fun (s : string) -> (match (Core.dtp_unpack s) with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 633 "Vunac/Frontend/Parser/State.vuna"
+# 634 "Vunac/Frontend/Parser/State.vuna"
 let v_ctorPatternStart = (fun (name : string) -> (if (if (v_upperFirst name) then true else (v_underscoreCtorName name)) then true else ((B_dData_dString.v_startsWith "@vuna@") name)))
 
-# 639 "Vunac/Frontend/Parser/State.vuna"
+# 640 "Vunac/Frontend/Parser/State.vuna"
 let v_recordUpdateAhead = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokAt st) 1) in (match nd_uscrut1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__97) -> (match dtb__97 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__98; Frontend_dLexer.f_PTok_ptokPos = dtb__99 } -> (match dtb__98 with
-  | Frontend_dLexer.C_Tok_TIdent (dtb__100) -> (let nd_uscrut7 = (v_skipDottedName (v_tokTail (st).f_PState_toksOf)) in (match nd_uscrut7 with
-  | Core.C_List__x58__x58_ (dtb__101, dtb__102) -> (match dtb__101 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__103; Frontend_dLexer.f_PTok_ptokPos = dtb__104 } -> (match dtb__103 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__105) -> (if (dtb__105 = "|") then true else false)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__98) -> (match dtb__98 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__99; Frontend_dLexer.f_PTok_ptokPos = dtb__100 } -> (match dtb__99 with
+  | Frontend_dLexer.C_Tok_TIdent (dtb__101) -> (let nd_uscrut7 = (v_skipDottedName (v_tokTail (st).f_PState_toksOf)) in (match nd_uscrut7 with
+  | Core.C_List__x58__x58_ (dtb__102, dtb__103) -> (match dtb__102 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__104; Frontend_dLexer.f_PTok_ptokPos = dtb__105 } -> (match dtb__104 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__106) -> (if (dtb__106 = "|") then true else false)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
@@ -402,30 +403,30 @@ let v_recordUpdateAhead = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokA
   | _ -> false
 )))
 
-# 683 "Vunac/Frontend/Parser/State.vuna"
+# 684 "Vunac/Frontend/Parser/State.vuna"
 let v_startsPatternAtom = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__106; Frontend_dLexer.f_PTok_ptokPos = dtb__107 } -> (match dtb__106 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__108) -> (if (dtb__108 = "(") then true else (if (dtb__108 = "[") then true else false))
-  | Frontend_dLexer.C_Tok_TTmpl (dtb__109, dtb__110, dtb__111) -> true
-  | Frontend_dLexer.C_Tok_TStr (dtb__112) -> true
-  | Frontend_dLexer.C_Tok_TInt (dtb__113) -> true
-  | Frontend_dLexer.C_Tok_TIdent (dtb__114) -> true
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__107; Frontend_dLexer.f_PTok_ptokPos = dtb__108 } -> (match dtb__107 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__109) -> (if (dtb__109 = "(") then true else (if (dtb__109 = "[") then true else false))
+  | Frontend_dLexer.C_Tok_TTmpl (dtb__110, dtb__111, dtb__112) -> true
+  | Frontend_dLexer.C_Tok_TStr (dtb__113) -> true
+  | Frontend_dLexer.C_Tok_TInt (dtb__114) -> true
+  | Frontend_dLexer.C_Tok_TIdent (dtb__115) -> true
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 696 "Vunac/Frontend/Parser/State.vuna"
+# 697 "Vunac/Frontend/Parser/State.vuna"
 let v_isSyntaxSym = (fun (op : string) -> (if (op = "=") then true else (if (op = ":") then true else (if (op = ",") then true else (if (op = ";") then true else (if (op = "|") then true else (if (op = "=>") then true else (if (op = "<-") then true else (if (op = "\\") then true else (if (op = ".") then true else (if (op = "..") then true else (if (op = "@") then true else (if (op = "(") then true else (if (op = ")") then true else (if (op = "[") then true else (if (op = "]") then true else (if (op = "{") then true else (if (op = "}") then true else false))))))))))))))))))
 
-# 723 "Vunac/Frontend/Parser/State.vuna"
+# 724 "Vunac/Frontend/Parser/State.vuna"
 let v_isReservedValueName = (fun (name : string) -> (if (if (v_isSyntaxSym name) then true else (name = "->")) then true else (name = "`")))
 
-# 728 "Vunac/Frontend/Parser/State.vuna"
+# 729 "Vunac/Frontend/Parser/State.vuna"
 let v_closeParenNext = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokAt st) 1) in (match nd_uscrut1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__115) -> (match dtb__115 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__116; Frontend_dLexer.f_PTok_ptokPos = dtb__117 } -> (match dtb__116 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__118) -> (if (dtb__118 = ")") then true else false)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__116) -> (match dtb__116 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__117; Frontend_dLexer.f_PTok_ptokPos = dtb__118 } -> (match dtb__117 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__119) -> (if (dtb__119 = ")") then true else false)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
@@ -433,12 +434,12 @@ let v_closeParenNext = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokAt s
   | _ -> false
 )))
 
-# 751 "Vunac/Frontend/Parser/State.vuna"
+# 752 "Vunac/Frontend/Parser/State.vuna"
 let v_minusLiteralAt = (fun (p : Base_dLoc.t_Pos) (st : t_PState) -> (let nd_uscrut2 = ((v_peekTokAt st) 2) in (match nd_uscrut2 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__119) -> (match dtb__119 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__120; Frontend_dLexer.f_PTok_ptokPos = dtb__121 } -> (match dtb__120 with
-  | Frontend_dLexer.C_Tok_TFloat (dtb__122) -> (if ((Base_dLoc.v_posLine dtb__121) = (Base_dLoc.v_posLine p)) then ((Base_dLoc.v_posCol dtb__121) = ((Base_dLoc.v_posCol p) + 1)) else false)
-  | Frontend_dLexer.C_Tok_TInt (dtb__123) -> (if ((Base_dLoc.v_posLine dtb__121) = (Base_dLoc.v_posLine p)) then ((Base_dLoc.v_posCol dtb__121) = ((Base_dLoc.v_posCol p) + 1)) else false)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__120) -> (match dtb__120 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__121; Frontend_dLexer.f_PTok_ptokPos = dtb__122 } -> (match dtb__121 with
+  | Frontend_dLexer.C_Tok_TFloat (dtb__123) -> (if ((Base_dLoc.v_posLine dtb__122) = (Base_dLoc.v_posLine p)) then ((Base_dLoc.v_posCol dtb__122) = ((Base_dLoc.v_posCol p) + 1)) else false)
+  | Frontend_dLexer.C_Tok_TInt (dtb__124) -> (if ((Base_dLoc.v_posLine dtb__122) = (Base_dLoc.v_posLine p)) then ((Base_dLoc.v_posCol dtb__122) = ((Base_dLoc.v_posCol p) + 1)) else false)
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
@@ -446,13 +447,13 @@ let v_minusLiteralAt = (fun (p : Base_dLoc.t_Pos) (st : t_PState) -> (let nd_usc
   | _ -> false
 )))
 
-# 758 "Vunac/Frontend/Parser/State.vuna"
+# 759 "Vunac/Frontend/Parser/State.vuna"
 let rec v_countArrows = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
-  | Frontend_dAst.C_Expr_EApp (dtb__124, dtb__125, dtb__126) -> (match dtb__124 with
-  | Frontend_dAst.C_Expr_EVar (dtb__127, dtb__128) -> (if (dtb__127 = "->") then (match dtb__125 with
-  | Core.C_List__x58__x58_ (dtb__129, dtb__130) -> (match dtb__130 with
-  | Core.C_List__x58__x58_ (dtb__131, dtb__132) -> (match dtb__132 with
-  | Core.C_List_Nil -> (1 + (v_countArrows dtb__131))
+  | Frontend_dAst.C_Expr_EApp (dtb__125, dtb__126, dtb__127) -> (match dtb__125 with
+  | Frontend_dAst.C_Expr_EVar (dtb__128, dtb__129) -> (if (dtb__128 = "->") then (match dtb__126 with
+  | Core.C_List__x58__x58_ (dtb__130, dtb__131) -> (match dtb__131 with
+  | Core.C_List__x58__x58_ (dtb__132, dtb__133) -> (match dtb__133 with
+  | Core.C_List_Nil -> (1 + (v_countArrows dtb__132))
   | _ -> 0
 )
   | _ -> 0
@@ -464,45 +465,45 @@ let rec v_countArrows = (fun (mc0 : Frontend_dAst.t_Expr) -> (match mc0 with
   | _ -> 0
 ))
 
-# 792 "Vunac/Frontend/Parser/State.vuna"
+# 793 "Vunac/Frontend/Parser/State.vuna"
 let v_closesAtDepthOne = (fun (tok : Frontend_dLexer.t_Tok) -> (match ((v_tokBracketStep tok) 1) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__133) -> (dtb__133 = 0)
+  | B_dData_dMaybe.C_Maybe_Just (dtb__134) -> (dtb__134 = 0)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 781 "Vunac/Frontend/Parser/State.vuna"
+# 782 "Vunac/Frontend/Parser/State.vuna"
 let v_followsExpression = (fun (mc0 : Frontend_dLexer.t_PTok) -> (match mc0 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__134; Frontend_dLexer.f_PTok_ptokPos = dtb__135 } -> (match dtb__134 with
-  | Frontend_dLexer.C_Tok_TKw (dtb__136) -> (if (dtb__136 = "then") then true else (if (dtb__136 = "else") then true else (if (dtb__136 = "in") then true else (if (dtb__136 = "of") then true else (if (dtb__136 = "where") then true else (v_closesAtDepthOne dtb__134))))))
-  | Frontend_dLexer.C_Tok_TSym (dtb__137) -> (if (dtb__137 = ",") then true else (if (dtb__137 = ";") then true else (v_closesAtDepthOne dtb__134)))
-  | _ -> (v_closesAtDepthOne dtb__134)
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__135; Frontend_dLexer.f_PTok_ptokPos = dtb__136 } -> (match dtb__135 with
+  | Frontend_dLexer.C_Tok_TKw (dtb__137) -> (if (dtb__137 = "then") then true else (if (dtb__137 = "else") then true else (if (dtb__137 = "in") then true else (if (dtb__137 = "of") then true else (if (dtb__137 = "where") then true else (v_closesAtDepthOne dtb__135))))))
+  | Frontend_dLexer.C_Tok_TSym (dtb__138) -> (if (dtb__138 = ",") then true else (if (dtb__138 = ";") then true else (v_closesAtDepthOne dtb__135)))
+  | _ -> (v_closesAtDepthOne dtb__135)
 )
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 772 "Vunac/Frontend/Parser/State.vuna"
+# 773 "Vunac/Frontend/Parser/State.vuna"
 let v_badCaseIndent = (fun (st : t_PState) (altCol : int) -> (if (v_isEof st) then false else (match (v_peekPos st) with
-  | { Base_dLoc.f_Pos_posLine = dtb__138; Base_dLoc.f_Pos_posCol = dtb__139; Base_dLoc.f_Pos_posOffset = dtb__140; Base_dLoc.f_Pos_posEndOffset = dtb__141 } -> (if (dtb__139 > altCol) then (Core.v_not (v_followsExpression (v_peekTok st))) else false)
+  | { Base_dLoc.f_Pos_posLine = dtb__139; Base_dLoc.f_Pos_posCol = dtb__140; Base_dLoc.f_Pos_posOffset = dtb__141; Base_dLoc.f_Pos_posEndOffset = dtb__142 } -> (if (dtb__140 > altCol) then (Core.v_not (v_followsExpression (v_peekTok st))) else false)
   | _ -> failwith "DT: impossible branch"
 )))
 
 # 47 "Vunac/Frontend/Parser/State.vuna"
 let v_fileOf = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__142; f_PState_sourceOf = dtb__143; f_PState_toksOf = dtb__144; f_PState_lastPos = dtb__145; f_PState_toksLeft = dtb__146; f_PState_pmodeOf = dtb__147; f_PState_tokIndex = dtb__148; f_PState_pendEvents = dtb__149; f_PState_nextNodeId = dtb__150; f_PState_openNodeId = dtb__151; f_PState_subStream = dtb__152; f_PState_backtickShapes = dtb__153; f_PState_sectionShapes = dtb__154; f_PState_interpMultis = dtb__155; f_PState_templateHoles = dtb__156; f_PState_layoutStackOf = dtb__157; f_PState_eventMode = dtb__158 } -> dtb__142
+  | { f_PState_fileOf = dtb__143; f_PState_sourceOf = dtb__144; f_PState_toksOf = dtb__145; f_PState_lastPos = dtb__146; f_PState_toksLeft = dtb__147; f_PState_pmodeOf = dtb__148; f_PState_tokIndex = dtb__149; f_PState_pendEvents = dtb__150; f_PState_nextNodeId = dtb__151; f_PState_openNodeId = dtb__152; f_PState_subStream = dtb__153; f_PState_backtickShapes = dtb__154; f_PState_sectionShapes = dtb__155; f_PState_interpMultis = dtb__156; f_PState_templateHoles = dtb__157; f_PState_layoutStackOf = dtb__158; f_PState_eventMode = dtb__159 } -> dtb__143
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 264 "Vunac/Frontend/Parser/State.vuna"
 let v_tokenSpan = (fun (st : t_PState) -> (let p = (v_peekPos st) in (let len = ((Base_dLoc.v_posEndOffset p) - (Base_dLoc.v_posOffset p)) in { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol p); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanEndCol = ((Base_dLoc.v_posCol p) + len); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset p); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posEndOffset p) })))
 
-# 669 "Vunac/Frontend/Parser/State.vuna"
+# 670 "Vunac/Frontend/Parser/State.vuna"
 let v_holeAtomAt = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__159; Frontend_dLexer.f_PTok_ptokPos = dtb__160 } -> (match dtb__159 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__161) -> (if (dtb__161 = "?") then (let nd_uscrut5 = ((v_peekTokAt st) 1) in (match nd_uscrut5 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__162) -> (match dtb__162 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__163; Frontend_dLexer.f_PTok_ptokPos = dtb__164 } -> (match dtb__163 with
-  | Frontend_dLexer.C_Tok_TIdent (dtb__165) -> (if (if ((Base_dLoc.v_posLine dtb__164) = (Base_dLoc.v_posLine dtb__160)) then ((Base_dLoc.v_posCol dtb__164) = ((Base_dLoc.v_posCol dtb__160) + 1)) else false) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = ("?" ^ dtb__165); B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine dtb__160); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol dtb__160); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine dtb__164); Base_dLoc.f_Span_spanEndCol = ((Base_dLoc.v_posCol dtb__164) + (String.length dtb__165)); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset dtb__160); Base_dLoc.f_Span_spanEndOffset = ((Base_dLoc.v_posOffset dtb__164) + (String.length dtb__165)) } })) else B_dData_dMaybe.C_Maybe_Nothing)
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__160; Frontend_dLexer.f_PTok_ptokPos = dtb__161 } -> (match dtb__160 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__162) -> (if (dtb__162 = "?") then (let nd_uscrut5 = ((v_peekTokAt st) 1) in (match nd_uscrut5 with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__163) -> (match dtb__163 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__164; Frontend_dLexer.f_PTok_ptokPos = dtb__165 } -> (match dtb__164 with
+  | Frontend_dLexer.C_Tok_TIdent (dtb__166) -> (if (if ((Base_dLoc.v_posLine dtb__165) = (Base_dLoc.v_posLine dtb__161)) then ((Base_dLoc.v_posCol dtb__165) = ((Base_dLoc.v_posCol dtb__161) + 1)) else false) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = ("?" ^ dtb__166); B_dData_dTuple.f_Tuple2_t2_u1 = { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine dtb__161); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol dtb__161); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine dtb__165); Base_dLoc.f_Span_spanEndCol = ((Base_dLoc.v_posCol dtb__165) + (String.length dtb__166)); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset dtb__161); Base_dLoc.f_Span_spanEndOffset = ((Base_dLoc.v_posOffset dtb__165) + (String.length dtb__166)) } })) else B_dData_dMaybe.C_Maybe_Nothing)
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> failwith "DT: impossible branch"
@@ -514,34 +515,34 @@ let v_holeAtomAt = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 648 "Vunac/Frontend/Parser/State.vuna"
+# 649 "Vunac/Frontend/Parser/State.vuna"
 let v_startsAtom = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__166; Frontend_dLexer.f_PTok_ptokPos = dtb__167 } -> (match dtb__166 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__168) -> (if (dtb__168 = "(") then true else (if (dtb__168 = "[") then true else (if (dtb__168 = "{") then (v_recordUpdateAhead st) else (if (dtb__168 = "?") then (match (v_holeAtomAt st) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__169) -> true
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__167; Frontend_dLexer.f_PTok_ptokPos = dtb__168 } -> (match dtb__167 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__169) -> (if (dtb__169 = "(") then true else (if (dtb__169 = "[") then true else (if (dtb__169 = "{") then (v_recordUpdateAhead st) else (if (dtb__169 = "?") then (match (v_holeAtomAt st) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__170) -> true
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ) else false))))
-  | Frontend_dLexer.C_Tok_TKw (dtb__170) -> (if (dtb__170 = "Type") then true else false)
-  | Frontend_dLexer.C_Tok_TTmpl (dtb__171, dtb__172, dtb__173) -> true
-  | Frontend_dLexer.C_Tok_TStr (dtb__174) -> true
-  | Frontend_dLexer.C_Tok_TFloat (dtb__175) -> true
-  | Frontend_dLexer.C_Tok_TInt (dtb__176) -> true
-  | Frontend_dLexer.C_Tok_TIdent (dtb__177) -> true
+  | Frontend_dLexer.C_Tok_TKw (dtb__171) -> (if (dtb__171 = "Type") then true else false)
+  | Frontend_dLexer.C_Tok_TTmpl (dtb__172, dtb__173, dtb__174) -> true
+  | Frontend_dLexer.C_Tok_TStr (dtb__175) -> true
+  | Frontend_dLexer.C_Tok_TFloat (dtb__176) -> true
+  | Frontend_dLexer.C_Tok_TInt (dtb__177) -> true
+  | Frontend_dLexer.C_Tok_TIdent (dtb__178) -> true
   | _ -> false
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 737 "Vunac/Frontend/Parser/State.vuna"
+# 738 "Vunac/Frontend/Parser/State.vuna"
 let v_sectionOpAt = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokAt st) 1) in (match nd_uscrut1 with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__178) -> (match dtb__178 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__179; Frontend_dLexer.f_PTok_ptokPos = dtb__180 } -> (match dtb__179 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__181) -> (if (v_isReservedValueName dtb__181) then B_dData_dMaybe.C_Maybe_Nothing else (if (dtb__181 = "?") then (match (v_holeAtomAt (v_advance st)) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__182) -> B_dData_dMaybe.C_Maybe_Nothing
-  | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dMaybe.C_Maybe_Just (dtb__181))
+  | B_dData_dMaybe.C_Maybe_Just (dtb__179) -> (match dtb__179 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__180; Frontend_dLexer.f_PTok_ptokPos = dtb__181 } -> (match dtb__180 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__182) -> (if (v_isReservedValueName dtb__182) then B_dData_dMaybe.C_Maybe_Nothing else (if (dtb__182 = "?") then (match (v_holeAtomAt (v_advance st)) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__183) -> B_dData_dMaybe.C_Maybe_Nothing
+  | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dMaybe.C_Maybe_Just (dtb__182))
   | _ -> failwith "DT: impossible branch"
-) else (if (if (dtb__181 = "-") then ((v_minusLiteralAt dtb__180) st) else false) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (dtb__181)))))
+) else (if (if (dtb__182 = "-") then ((v_minusLiteralAt dtb__181) st) else false) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (dtb__182)))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> failwith "DT: impossible branch"
@@ -551,19 +552,19 @@ let v_sectionOpAt = (fun (st : t_PState) -> (let nd_uscrut1 = ((v_peekTokAt st) 
 
 # 49 "Vunac/Frontend/Parser/State.vuna"
 let v_sourceOf = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__183; f_PState_sourceOf = dtb__184; f_PState_toksOf = dtb__185; f_PState_lastPos = dtb__186; f_PState_toksLeft = dtb__187; f_PState_pmodeOf = dtb__188; f_PState_tokIndex = dtb__189; f_PState_pendEvents = dtb__190; f_PState_nextNodeId = dtb__191; f_PState_openNodeId = dtb__192; f_PState_subStream = dtb__193; f_PState_backtickShapes = dtb__194; f_PState_sectionShapes = dtb__195; f_PState_interpMultis = dtb__196; f_PState_templateHoles = dtb__197; f_PState_layoutStackOf = dtb__198; f_PState_eventMode = dtb__199 } -> dtb__184
+  | { f_PState_fileOf = dtb__184; f_PState_sourceOf = dtb__185; f_PState_toksOf = dtb__186; f_PState_lastPos = dtb__187; f_PState_toksLeft = dtb__188; f_PState_pmodeOf = dtb__189; f_PState_tokIndex = dtb__190; f_PState_pendEvents = dtb__191; f_PState_nextNodeId = dtb__192; f_PState_openNodeId = dtb__193; f_PState_subStream = dtb__194; f_PState_backtickShapes = dtb__195; f_PState_sectionShapes = dtb__196; f_PState_interpMultis = dtb__197; f_PState_templateHoles = dtb__198; f_PState_layoutStackOf = dtb__199; f_PState_eventMode = dtb__200 } -> dtb__185
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 50 "Vunac/Frontend/Parser/State.vuna"
 let v_toksOf = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__200; f_PState_sourceOf = dtb__201; f_PState_toksOf = dtb__202; f_PState_lastPos = dtb__203; f_PState_toksLeft = dtb__204; f_PState_pmodeOf = dtb__205; f_PState_tokIndex = dtb__206; f_PState_pendEvents = dtb__207; f_PState_nextNodeId = dtb__208; f_PState_openNodeId = dtb__209; f_PState_subStream = dtb__210; f_PState_backtickShapes = dtb__211; f_PState_sectionShapes = dtb__212; f_PState_interpMultis = dtb__213; f_PState_templateHoles = dtb__214; f_PState_layoutStackOf = dtb__215; f_PState_eventMode = dtb__216 } -> dtb__202
+  | { f_PState_fileOf = dtb__201; f_PState_sourceOf = dtb__202; f_PState_toksOf = dtb__203; f_PState_lastPos = dtb__204; f_PState_toksLeft = dtb__205; f_PState_pmodeOf = dtb__206; f_PState_tokIndex = dtb__207; f_PState_pendEvents = dtb__208; f_PState_nextNodeId = dtb__209; f_PState_openNodeId = dtb__210; f_PState_subStream = dtb__211; f_PState_backtickShapes = dtb__212; f_PState_sectionShapes = dtb__213; f_PState_interpMultis = dtb__214; f_PState_templateHoles = dtb__215; f_PState_layoutStackOf = dtb__216; f_PState_eventMode = dtb__217 } -> dtb__203
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 51 "Vunac/Frontend/Parser/State.vuna"
 let v_lastPos = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__217; f_PState_sourceOf = dtb__218; f_PState_toksOf = dtb__219; f_PState_lastPos = dtb__220; f_PState_toksLeft = dtb__221; f_PState_pmodeOf = dtb__222; f_PState_tokIndex = dtb__223; f_PState_pendEvents = dtb__224; f_PState_nextNodeId = dtb__225; f_PState_openNodeId = dtb__226; f_PState_subStream = dtb__227; f_PState_backtickShapes = dtb__228; f_PState_sectionShapes = dtb__229; f_PState_interpMultis = dtb__230; f_PState_templateHoles = dtb__231; f_PState_layoutStackOf = dtb__232; f_PState_eventMode = dtb__233 } -> dtb__220
+  | { f_PState_fileOf = dtb__218; f_PState_sourceOf = dtb__219; f_PState_toksOf = dtb__220; f_PState_lastPos = dtb__221; f_PState_toksLeft = dtb__222; f_PState_pmodeOf = dtb__223; f_PState_tokIndex = dtb__224; f_PState_pendEvents = dtb__225; f_PState_nextNodeId = dtb__226; f_PState_openNodeId = dtb__227; f_PState_subStream = dtb__228; f_PState_backtickShapes = dtb__229; f_PState_sectionShapes = dtb__230; f_PState_interpMultis = dtb__231; f_PState_templateHoles = dtb__232; f_PState_layoutStackOf = dtb__233; f_PState_eventMode = dtb__234 } -> dtb__221
   | _ -> failwith "DT: impossible branch"
 ))
 
@@ -575,19 +576,19 @@ let v_spanFromStart = (fun (file : string) (start : Base_dLoc.t_Pos) (st : t_PSt
 
 # 289 "Vunac/Frontend/Parser/State.vuna"
 let v_tokSpan = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__234; Frontend_dLexer.f_PTok_ptokPos = dtb__235 } -> (match dtb__234 with
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__235; Frontend_dLexer.f_PTok_ptokPos = dtb__236 } -> (match dtb__235 with
   | Frontend_dLexer.C_Tok_TEof -> (let p = (v_lastPos st) in { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol p); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine p); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol p); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset p); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset p) })
-  | _ -> { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine dtb__235); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol dtb__235); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine dtb__235); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol dtb__235); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset dtb__235); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset dtb__235) }
+  | _ -> { Base_dLoc.f_Span_spanFile = (v_fileOf st); Base_dLoc.f_Span_spanStartLine = (Base_dLoc.v_posLine dtb__236); Base_dLoc.f_Span_spanStartCol = (Base_dLoc.v_posCol dtb__236); Base_dLoc.f_Span_spanEndLine = (Base_dLoc.v_posLine dtb__236); Base_dLoc.f_Span_spanEndCol = (Base_dLoc.v_posCol dtb__236); Base_dLoc.f_Span_spanStartOffset = (Base_dLoc.v_posOffset dtb__236); Base_dLoc.f_Span_spanEndOffset = (Base_dLoc.v_posOffset dtb__236) }
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 527 "Vunac/Frontend/Parser/State.vuna"
+# 528 "Vunac/Frontend/Parser/State.vuna"
 let v_canContinue = (fun (st : t_PState) -> (match (v_layoutHead (st).f_PState_layoutStackOf) with
   | C_Layout_LayoutOff -> true
-  | C_Layout_LayoutBlock (dtb__236) -> (match (v_peekPos st) with
-  | { Base_dLoc.f_Pos_posLine = dtb__237; Base_dLoc.f_Pos_posCol = dtb__238; Base_dLoc.f_Pos_posOffset = dtb__239; Base_dLoc.f_Pos_posEndOffset = dtb__240 } -> (match (v_lastPos st) with
-  | { Base_dLoc.f_Pos_posLine = dtb__241; Base_dLoc.f_Pos_posCol = dtb__242; Base_dLoc.f_Pos_posOffset = dtb__243; Base_dLoc.f_Pos_posEndOffset = dtb__244 } -> (if (dtb__237 = dtb__241) then true else (dtb__238 > dtb__236))
+  | C_Layout_LayoutBlock (dtb__237) -> (match (v_peekPos st) with
+  | { Base_dLoc.f_Pos_posLine = dtb__238; Base_dLoc.f_Pos_posCol = dtb__239; Base_dLoc.f_Pos_posOffset = dtb__240; Base_dLoc.f_Pos_posEndOffset = dtb__241 } -> (match (v_lastPos st) with
+  | { Base_dLoc.f_Pos_posLine = dtb__242; Base_dLoc.f_Pos_posCol = dtb__243; Base_dLoc.f_Pos_posOffset = dtb__244; Base_dLoc.f_Pos_posEndOffset = dtb__245 } -> (if (dtb__238 = dtb__242) then true else (dtb__239 > dtb__237))
   | _ -> failwith "DT: impossible branch"
 )
   | _ -> failwith "DT: impossible branch"
@@ -595,38 +596,38 @@ let v_canContinue = (fun (st : t_PState) -> (match (v_layoutHead (st).f_PState_l
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 577 "Vunac/Frontend/Parser/State.vuna"
+# 578 "Vunac/Frontend/Parser/State.vuna"
 let v_expectSym = (fun (st : t_PState) (s : string) -> (let nd_uscrut2 = (v_peekTok st) in (match nd_uscrut2 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__245; Frontend_dLexer.f_PTok_ptokPos = dtb__246 } -> (match dtb__245 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__247) -> (if (dtb__247 = s) then (Base_dDiagnostic.C_Check_OkC ((v_advance st))) else (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (s))) s))
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__246; Frontend_dLexer.f_PTok_ptokPos = dtb__247 } -> (match dtb__246 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__248) -> (if (dtb__248 = s) then (Base_dDiagnostic.C_Check_OkC ((v_advance st))) else (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (s))) s))
   | _ -> (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (s))) s)
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 584 "Vunac/Frontend/Parser/State.vuna"
+# 585 "Vunac/Frontend/Parser/State.vuna"
 let v_expectKw = (fun (st : t_PState) (k : string) -> (let nd_uscrut2 = (v_peekTok st) in (match nd_uscrut2 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__248; Frontend_dLexer.f_PTok_ptokPos = dtb__249 } -> (match dtb__248 with
-  | Frontend_dLexer.C_Tok_TKw (dtb__250) -> (if (dtb__250 = k) then (Base_dDiagnostic.C_Check_OkC ((v_advance st))) else (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (k))) k))
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__249; Frontend_dLexer.f_PTok_ptokPos = dtb__250 } -> (match dtb__249 with
+  | Frontend_dLexer.C_Tok_TKw (dtb__251) -> (if (dtb__251 = k) then (Base_dDiagnostic.C_Check_OkC ((v_advance st))) else (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (k))) k))
   | _ -> (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken (k))) k)
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 590 "Vunac/Frontend/Parser/State.vuna"
+# 591 "Vunac/Frontend/Parser/State.vuna"
 let v_expectIdent = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__251; Frontend_dLexer.f_PTok_ptokPos = dtb__252 } -> (match dtb__251 with
-  | Frontend_dLexer.C_Tok_TIdent (dtb__253) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__253; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) }))
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__252; Frontend_dLexer.f_PTok_ptokPos = dtb__253 } -> (match dtb__252 with
+  | Frontend_dLexer.C_Tok_TIdent (dtb__254) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__254; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) }))
   | _ -> ((Base_dErrorCatalog_dLexParse.v_psErr0At (v_tokSpan st)) Base_dErrorCatalog_dLexParse.C_PsError_ExpectedIdentifier)
 )
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 598 "Vunac/Frontend/Parser/State.vuna"
+# 599 "Vunac/Frontend/Parser/State.vuna"
 let v_expectValueName = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st) in (match nd_uscrut1 with
-  | { Frontend_dLexer.f_PTok_ptokTok = dtb__254; Frontend_dLexer.f_PTok_ptokPos = dtb__255 } -> (match dtb__254 with
-  | Frontend_dLexer.C_Tok_TSym (dtb__256) -> (if (v_isReservedValueName dtb__256) then (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken ("value name"))) "value name") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__256; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
-  | Frontend_dLexer.C_Tok_TIdent (dtb__257) -> (if (v_isReservedValueName dtb__257) then (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken ("value name"))) "value name") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__257; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
+  | { Frontend_dLexer.f_PTok_ptokTok = dtb__255; Frontend_dLexer.f_PTok_ptokPos = dtb__256 } -> (match dtb__255 with
+  | Frontend_dLexer.C_Tok_TSym (dtb__257) -> (if (v_isReservedValueName dtb__257) then (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken ("value name"))) "value name") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__257; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
+  | Frontend_dLexer.C_Tok_TIdent (dtb__258) -> (if (v_isReservedValueName dtb__258) then (((Base_dErrorCatalog_dLexParse.v_psErr1At (v_tokSpan st)) (Base_dErrorCatalog_dLexParse.C_PsError_ExpectedToken ("value name"))) "value name") else (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = dtb__258; B_dData_dTuple.f_Tuple2_t2_u1 = (v_advance st) })))
   | _ -> ((Base_dErrorCatalog_dLexParse.v_psErr0At (v_tokSpan st)) Base_dErrorCatalog_dLexParse.C_PsError_ExpectedIdentifier)
 )
   | _ -> failwith "DT: impossible branch"
@@ -634,78 +635,78 @@ let v_expectValueName = (fun (st : t_PState) -> (let nd_uscrut1 = (v_peekTok st)
 
 # 52 "Vunac/Frontend/Parser/State.vuna"
 let v_toksLeft = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__258; f_PState_sourceOf = dtb__259; f_PState_toksOf = dtb__260; f_PState_lastPos = dtb__261; f_PState_toksLeft = dtb__262; f_PState_pmodeOf = dtb__263; f_PState_tokIndex = dtb__264; f_PState_pendEvents = dtb__265; f_PState_nextNodeId = dtb__266; f_PState_openNodeId = dtb__267; f_PState_subStream = dtb__268; f_PState_backtickShapes = dtb__269; f_PState_sectionShapes = dtb__270; f_PState_interpMultis = dtb__271; f_PState_templateHoles = dtb__272; f_PState_layoutStackOf = dtb__273; f_PState_eventMode = dtb__274 } -> dtb__262
+  | { f_PState_fileOf = dtb__259; f_PState_sourceOf = dtb__260; f_PState_toksOf = dtb__261; f_PState_lastPos = dtb__262; f_PState_toksLeft = dtb__263; f_PState_pmodeOf = dtb__264; f_PState_tokIndex = dtb__265; f_PState_pendEvents = dtb__266; f_PState_nextNodeId = dtb__267; f_PState_openNodeId = dtb__268; f_PState_subStream = dtb__269; f_PState_backtickShapes = dtb__270; f_PState_sectionShapes = dtb__271; f_PState_interpMultis = dtb__272; f_PState_templateHoles = dtb__273; f_PState_layoutStackOf = dtb__274; f_PState_eventMode = dtb__275 } -> dtb__263
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 53 "Vunac/Frontend/Parser/State.vuna"
 let v_pmodeOf = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__275; f_PState_sourceOf = dtb__276; f_PState_toksOf = dtb__277; f_PState_lastPos = dtb__278; f_PState_toksLeft = dtb__279; f_PState_pmodeOf = dtb__280; f_PState_tokIndex = dtb__281; f_PState_pendEvents = dtb__282; f_PState_nextNodeId = dtb__283; f_PState_openNodeId = dtb__284; f_PState_subStream = dtb__285; f_PState_backtickShapes = dtb__286; f_PState_sectionShapes = dtb__287; f_PState_interpMultis = dtb__288; f_PState_templateHoles = dtb__289; f_PState_layoutStackOf = dtb__290; f_PState_eventMode = dtb__291 } -> dtb__280
+  | { f_PState_fileOf = dtb__276; f_PState_sourceOf = dtb__277; f_PState_toksOf = dtb__278; f_PState_lastPos = dtb__279; f_PState_toksLeft = dtb__280; f_PState_pmodeOf = dtb__281; f_PState_tokIndex = dtb__282; f_PState_pendEvents = dtb__283; f_PState_nextNodeId = dtb__284; f_PState_openNodeId = dtb__285; f_PState_subStream = dtb__286; f_PState_backtickShapes = dtb__287; f_PState_sectionShapes = dtb__288; f_PState_interpMultis = dtb__289; f_PState_templateHoles = dtb__290; f_PState_layoutStackOf = dtb__291; f_PState_eventMode = dtb__292 } -> dtb__281
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 54 "Vunac/Frontend/Parser/State.vuna"
 let v_tokIndex = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__292; f_PState_sourceOf = dtb__293; f_PState_toksOf = dtb__294; f_PState_lastPos = dtb__295; f_PState_toksLeft = dtb__296; f_PState_pmodeOf = dtb__297; f_PState_tokIndex = dtb__298; f_PState_pendEvents = dtb__299; f_PState_nextNodeId = dtb__300; f_PState_openNodeId = dtb__301; f_PState_subStream = dtb__302; f_PState_backtickShapes = dtb__303; f_PState_sectionShapes = dtb__304; f_PState_interpMultis = dtb__305; f_PState_templateHoles = dtb__306; f_PState_layoutStackOf = dtb__307; f_PState_eventMode = dtb__308 } -> dtb__298
+  | { f_PState_fileOf = dtb__293; f_PState_sourceOf = dtb__294; f_PState_toksOf = dtb__295; f_PState_lastPos = dtb__296; f_PState_toksLeft = dtb__297; f_PState_pmodeOf = dtb__298; f_PState_tokIndex = dtb__299; f_PState_pendEvents = dtb__300; f_PState_nextNodeId = dtb__301; f_PState_openNodeId = dtb__302; f_PState_subStream = dtb__303; f_PState_backtickShapes = dtb__304; f_PState_sectionShapes = dtb__305; f_PState_interpMultis = dtb__306; f_PState_templateHoles = dtb__307; f_PState_layoutStackOf = dtb__308; f_PState_eventMode = dtb__309 } -> dtb__299
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 55 "Vunac/Frontend/Parser/State.vuna"
 let v_pendEvents = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__309; f_PState_sourceOf = dtb__310; f_PState_toksOf = dtb__311; f_PState_lastPos = dtb__312; f_PState_toksLeft = dtb__313; f_PState_pmodeOf = dtb__314; f_PState_tokIndex = dtb__315; f_PState_pendEvents = dtb__316; f_PState_nextNodeId = dtb__317; f_PState_openNodeId = dtb__318; f_PState_subStream = dtb__319; f_PState_backtickShapes = dtb__320; f_PState_sectionShapes = dtb__321; f_PState_interpMultis = dtb__322; f_PState_templateHoles = dtb__323; f_PState_layoutStackOf = dtb__324; f_PState_eventMode = dtb__325 } -> dtb__316
+  | { f_PState_fileOf = dtb__310; f_PState_sourceOf = dtb__311; f_PState_toksOf = dtb__312; f_PState_lastPos = dtb__313; f_PState_toksLeft = dtb__314; f_PState_pmodeOf = dtb__315; f_PState_tokIndex = dtb__316; f_PState_pendEvents = dtb__317; f_PState_nextNodeId = dtb__318; f_PState_openNodeId = dtb__319; f_PState_subStream = dtb__320; f_PState_backtickShapes = dtb__321; f_PState_sectionShapes = dtb__322; f_PState_interpMultis = dtb__323; f_PState_templateHoles = dtb__324; f_PState_layoutStackOf = dtb__325; f_PState_eventMode = dtb__326 } -> dtb__317
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 58 "Vunac/Frontend/Parser/State.vuna"
 let v_nextNodeId = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__326; f_PState_sourceOf = dtb__327; f_PState_toksOf = dtb__328; f_PState_lastPos = dtb__329; f_PState_toksLeft = dtb__330; f_PState_pmodeOf = dtb__331; f_PState_tokIndex = dtb__332; f_PState_pendEvents = dtb__333; f_PState_nextNodeId = dtb__334; f_PState_openNodeId = dtb__335; f_PState_subStream = dtb__336; f_PState_backtickShapes = dtb__337; f_PState_sectionShapes = dtb__338; f_PState_interpMultis = dtb__339; f_PState_templateHoles = dtb__340; f_PState_layoutStackOf = dtb__341; f_PState_eventMode = dtb__342 } -> dtb__334
+  | { f_PState_fileOf = dtb__327; f_PState_sourceOf = dtb__328; f_PState_toksOf = dtb__329; f_PState_lastPos = dtb__330; f_PState_toksLeft = dtb__331; f_PState_pmodeOf = dtb__332; f_PState_tokIndex = dtb__333; f_PState_pendEvents = dtb__334; f_PState_nextNodeId = dtb__335; f_PState_openNodeId = dtb__336; f_PState_subStream = dtb__337; f_PState_backtickShapes = dtb__338; f_PState_sectionShapes = dtb__339; f_PState_interpMultis = dtb__340; f_PState_templateHoles = dtb__341; f_PState_layoutStackOf = dtb__342; f_PState_eventMode = dtb__343 } -> dtb__335
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 61 "Vunac/Frontend/Parser/State.vuna"
 let v_openNodeId = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__343; f_PState_sourceOf = dtb__344; f_PState_toksOf = dtb__345; f_PState_lastPos = dtb__346; f_PState_toksLeft = dtb__347; f_PState_pmodeOf = dtb__348; f_PState_tokIndex = dtb__349; f_PState_pendEvents = dtb__350; f_PState_nextNodeId = dtb__351; f_PState_openNodeId = dtb__352; f_PState_subStream = dtb__353; f_PState_backtickShapes = dtb__354; f_PState_sectionShapes = dtb__355; f_PState_interpMultis = dtb__356; f_PState_templateHoles = dtb__357; f_PState_layoutStackOf = dtb__358; f_PState_eventMode = dtb__359 } -> dtb__352
+  | { f_PState_fileOf = dtb__344; f_PState_sourceOf = dtb__345; f_PState_toksOf = dtb__346; f_PState_lastPos = dtb__347; f_PState_toksLeft = dtb__348; f_PState_pmodeOf = dtb__349; f_PState_tokIndex = dtb__350; f_PState_pendEvents = dtb__351; f_PState_nextNodeId = dtb__352; f_PState_openNodeId = dtb__353; f_PState_subStream = dtb__354; f_PState_backtickShapes = dtb__355; f_PState_sectionShapes = dtb__356; f_PState_interpMultis = dtb__357; f_PState_templateHoles = dtb__358; f_PState_layoutStackOf = dtb__359; f_PState_eventMode = dtb__360 } -> dtb__353
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 66 "Vunac/Frontend/Parser/State.vuna"
 let v_subStream = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__360; f_PState_sourceOf = dtb__361; f_PState_toksOf = dtb__362; f_PState_lastPos = dtb__363; f_PState_toksLeft = dtb__364; f_PState_pmodeOf = dtb__365; f_PState_tokIndex = dtb__366; f_PState_pendEvents = dtb__367; f_PState_nextNodeId = dtb__368; f_PState_openNodeId = dtb__369; f_PState_subStream = dtb__370; f_PState_backtickShapes = dtb__371; f_PState_sectionShapes = dtb__372; f_PState_interpMultis = dtb__373; f_PState_templateHoles = dtb__374; f_PState_layoutStackOf = dtb__375; f_PState_eventMode = dtb__376 } -> dtb__370
+  | { f_PState_fileOf = dtb__361; f_PState_sourceOf = dtb__362; f_PState_toksOf = dtb__363; f_PState_lastPos = dtb__364; f_PState_toksLeft = dtb__365; f_PState_pmodeOf = dtb__366; f_PState_tokIndex = dtb__367; f_PState_pendEvents = dtb__368; f_PState_nextNodeId = dtb__369; f_PState_openNodeId = dtb__370; f_PState_subStream = dtb__371; f_PState_backtickShapes = dtb__372; f_PState_sectionShapes = dtb__373; f_PState_interpMultis = dtb__374; f_PState_templateHoles = dtb__375; f_PState_layoutStackOf = dtb__376; f_PState_eventMode = dtb__377 } -> dtb__371
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 69 "Vunac/Frontend/Parser/State.vuna"
 let v_backtickShapes = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__377; f_PState_sourceOf = dtb__378; f_PState_toksOf = dtb__379; f_PState_lastPos = dtb__380; f_PState_toksLeft = dtb__381; f_PState_pmodeOf = dtb__382; f_PState_tokIndex = dtb__383; f_PState_pendEvents = dtb__384; f_PState_nextNodeId = dtb__385; f_PState_openNodeId = dtb__386; f_PState_subStream = dtb__387; f_PState_backtickShapes = dtb__388; f_PState_sectionShapes = dtb__389; f_PState_interpMultis = dtb__390; f_PState_templateHoles = dtb__391; f_PState_layoutStackOf = dtb__392; f_PState_eventMode = dtb__393 } -> dtb__388
+  | { f_PState_fileOf = dtb__378; f_PState_sourceOf = dtb__379; f_PState_toksOf = dtb__380; f_PState_lastPos = dtb__381; f_PState_toksLeft = dtb__382; f_PState_pmodeOf = dtb__383; f_PState_tokIndex = dtb__384; f_PState_pendEvents = dtb__385; f_PState_nextNodeId = dtb__386; f_PState_openNodeId = dtb__387; f_PState_subStream = dtb__388; f_PState_backtickShapes = dtb__389; f_PState_sectionShapes = dtb__390; f_PState_interpMultis = dtb__391; f_PState_templateHoles = dtb__392; f_PState_layoutStackOf = dtb__393; f_PState_eventMode = dtb__394 } -> dtb__389
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 71 "Vunac/Frontend/Parser/State.vuna"
 let v_sectionShapes = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__394; f_PState_sourceOf = dtb__395; f_PState_toksOf = dtb__396; f_PState_lastPos = dtb__397; f_PState_toksLeft = dtb__398; f_PState_pmodeOf = dtb__399; f_PState_tokIndex = dtb__400; f_PState_pendEvents = dtb__401; f_PState_nextNodeId = dtb__402; f_PState_openNodeId = dtb__403; f_PState_subStream = dtb__404; f_PState_backtickShapes = dtb__405; f_PState_sectionShapes = dtb__406; f_PState_interpMultis = dtb__407; f_PState_templateHoles = dtb__408; f_PState_layoutStackOf = dtb__409; f_PState_eventMode = dtb__410 } -> dtb__406
+  | { f_PState_fileOf = dtb__395; f_PState_sourceOf = dtb__396; f_PState_toksOf = dtb__397; f_PState_lastPos = dtb__398; f_PState_toksLeft = dtb__399; f_PState_pmodeOf = dtb__400; f_PState_tokIndex = dtb__401; f_PState_pendEvents = dtb__402; f_PState_nextNodeId = dtb__403; f_PState_openNodeId = dtb__404; f_PState_subStream = dtb__405; f_PState_backtickShapes = dtb__406; f_PState_sectionShapes = dtb__407; f_PState_interpMultis = dtb__408; f_PState_templateHoles = dtb__409; f_PState_layoutStackOf = dtb__410; f_PState_eventMode = dtb__411 } -> dtb__407
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 73 "Vunac/Frontend/Parser/State.vuna"
 let v_interpMultis = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__411; f_PState_sourceOf = dtb__412; f_PState_toksOf = dtb__413; f_PState_lastPos = dtb__414; f_PState_toksLeft = dtb__415; f_PState_pmodeOf = dtb__416; f_PState_tokIndex = dtb__417; f_PState_pendEvents = dtb__418; f_PState_nextNodeId = dtb__419; f_PState_openNodeId = dtb__420; f_PState_subStream = dtb__421; f_PState_backtickShapes = dtb__422; f_PState_sectionShapes = dtb__423; f_PState_interpMultis = dtb__424; f_PState_templateHoles = dtb__425; f_PState_layoutStackOf = dtb__426; f_PState_eventMode = dtb__427 } -> dtb__424
+  | { f_PState_fileOf = dtb__412; f_PState_sourceOf = dtb__413; f_PState_toksOf = dtb__414; f_PState_lastPos = dtb__415; f_PState_toksLeft = dtb__416; f_PState_pmodeOf = dtb__417; f_PState_tokIndex = dtb__418; f_PState_pendEvents = dtb__419; f_PState_nextNodeId = dtb__420; f_PState_openNodeId = dtb__421; f_PState_subStream = dtb__422; f_PState_backtickShapes = dtb__423; f_PState_sectionShapes = dtb__424; f_PState_interpMultis = dtb__425; f_PState_templateHoles = dtb__426; f_PState_layoutStackOf = dtb__427; f_PState_eventMode = dtb__428 } -> dtb__425
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 78 "Vunac/Frontend/Parser/State.vuna"
 let v_templateHoles = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__428; f_PState_sourceOf = dtb__429; f_PState_toksOf = dtb__430; f_PState_lastPos = dtb__431; f_PState_toksLeft = dtb__432; f_PState_pmodeOf = dtb__433; f_PState_tokIndex = dtb__434; f_PState_pendEvents = dtb__435; f_PState_nextNodeId = dtb__436; f_PState_openNodeId = dtb__437; f_PState_subStream = dtb__438; f_PState_backtickShapes = dtb__439; f_PState_sectionShapes = dtb__440; f_PState_interpMultis = dtb__441; f_PState_templateHoles = dtb__442; f_PState_layoutStackOf = dtb__443; f_PState_eventMode = dtb__444 } -> dtb__442
+  | { f_PState_fileOf = dtb__429; f_PState_sourceOf = dtb__430; f_PState_toksOf = dtb__431; f_PState_lastPos = dtb__432; f_PState_toksLeft = dtb__433; f_PState_pmodeOf = dtb__434; f_PState_tokIndex = dtb__435; f_PState_pendEvents = dtb__436; f_PState_nextNodeId = dtb__437; f_PState_openNodeId = dtb__438; f_PState_subStream = dtb__439; f_PState_backtickShapes = dtb__440; f_PState_sectionShapes = dtb__441; f_PState_interpMultis = dtb__442; f_PState_templateHoles = dtb__443; f_PState_layoutStackOf = dtb__444; f_PState_eventMode = dtb__445 } -> dtb__443
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 81 "Vunac/Frontend/Parser/State.vuna"
 let v_layoutStackOf = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__445; f_PState_sourceOf = dtb__446; f_PState_toksOf = dtb__447; f_PState_lastPos = dtb__448; f_PState_toksLeft = dtb__449; f_PState_pmodeOf = dtb__450; f_PState_tokIndex = dtb__451; f_PState_pendEvents = dtb__452; f_PState_nextNodeId = dtb__453; f_PState_openNodeId = dtb__454; f_PState_subStream = dtb__455; f_PState_backtickShapes = dtb__456; f_PState_sectionShapes = dtb__457; f_PState_interpMultis = dtb__458; f_PState_templateHoles = dtb__459; f_PState_layoutStackOf = dtb__460; f_PState_eventMode = dtb__461 } -> dtb__460
+  | { f_PState_fileOf = dtb__446; f_PState_sourceOf = dtb__447; f_PState_toksOf = dtb__448; f_PState_lastPos = dtb__449; f_PState_toksLeft = dtb__450; f_PState_pmodeOf = dtb__451; f_PState_tokIndex = dtb__452; f_PState_pendEvents = dtb__453; f_PState_nextNodeId = dtb__454; f_PState_openNodeId = dtb__455; f_PState_subStream = dtb__456; f_PState_backtickShapes = dtb__457; f_PState_sectionShapes = dtb__458; f_PState_interpMultis = dtb__459; f_PState_templateHoles = dtb__460; f_PState_layoutStackOf = dtb__461; f_PState_eventMode = dtb__462 } -> dtb__461
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 83 "Vunac/Frontend/Parser/State.vuna"
 let v_eventMode = (fun (p : t_PState) -> (match p with
-  | { f_PState_fileOf = dtb__462; f_PState_sourceOf = dtb__463; f_PState_toksOf = dtb__464; f_PState_lastPos = dtb__465; f_PState_toksLeft = dtb__466; f_PState_pmodeOf = dtb__467; f_PState_tokIndex = dtb__468; f_PState_pendEvents = dtb__469; f_PState_nextNodeId = dtb__470; f_PState_openNodeId = dtb__471; f_PState_subStream = dtb__472; f_PState_backtickShapes = dtb__473; f_PState_sectionShapes = dtb__474; f_PState_interpMultis = dtb__475; f_PState_templateHoles = dtb__476; f_PState_layoutStackOf = dtb__477; f_PState_eventMode = dtb__478 } -> dtb__478
+  | { f_PState_fileOf = dtb__463; f_PState_sourceOf = dtb__464; f_PState_toksOf = dtb__465; f_PState_lastPos = dtb__466; f_PState_toksLeft = dtb__467; f_PState_pmodeOf = dtb__468; f_PState_tokIndex = dtb__469; f_PState_pendEvents = dtb__470; f_PState_nextNodeId = dtb__471; f_PState_openNodeId = dtb__472; f_PState_subStream = dtb__473; f_PState_backtickShapes = dtb__474; f_PState_sectionShapes = dtb__475; f_PState_interpMultis = dtb__476; f_PState_templateHoles = dtb__477; f_PState_layoutStackOf = dtb__478; f_PState_eventMode = dtb__479 } -> dtb__479
   | _ -> failwith "DT: impossible branch"
 ))
