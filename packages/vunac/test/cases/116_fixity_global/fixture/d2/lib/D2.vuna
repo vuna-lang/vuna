@@ -1,0 +1,9 @@
+module D2 where
+
+infixr 5 <+>
+
+(<+>) : Int -> Int -> Int
+(<+>) a b = b
+
+export v2 : Int
+v2 = 2

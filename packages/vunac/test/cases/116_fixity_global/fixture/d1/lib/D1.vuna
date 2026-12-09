@@ -1,0 +1,9 @@
+module D1 where
+
+infixl 6 <+>
+
+(<+>) : Int -> Int -> Int
+(<+>) a b = a
+
+export v1 : Int
+v1 = 1

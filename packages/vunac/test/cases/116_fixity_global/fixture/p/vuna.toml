@@ -1,0 +1,7 @@
+[package]
+name = "p"
+
+[dependencies.d1]
+path = "../d1"
+[dependencies.d2]
+path = "../d2"

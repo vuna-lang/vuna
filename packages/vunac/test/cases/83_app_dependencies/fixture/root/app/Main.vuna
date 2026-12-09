@@ -1,0 +1,4 @@
+import AppDep
+
+main : Int
+main = appVal

@@ -1,0 +1,6 @@
+module U where
+
+import AppDep
+
+export uVal : Int
+uVal = appVal

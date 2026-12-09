@@ -1,0 +1,4 @@
+module TestDep where
+
+export testVal : Int
+testVal = 5
