@@ -134,7 +134,7 @@ closedAdtLintWith : List Decl -> String -> Check (List Finding)
 closedAdtLintWith importedDecls source =
   case selectRules ["closed-adt-catch-all"] defaultLintConfig of
     ErrC e => ErrC e
-    OkC cfg => lintSourceWithImports cfg [] importedDecls source
+    OkC cfg => lintSourceWithImports cfg [] (map (\d => ("", d)) importedDecls) source
 
 partialCase : String
 partialCase =

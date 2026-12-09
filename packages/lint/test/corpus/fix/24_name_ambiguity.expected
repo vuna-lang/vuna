@@ -1,0 +1,16 @@
+-- 用户同名族与 canonical 并存：规则报告，但不 autofix。
+import Base.Data.Tuple
+
+data MyNat : Type where
+  Zero : MyNat
+  Succ : MyNat -> MyNat
+
+record Tuple2 a b where
+  left : a
+  right : b
+
+n : Nat
+n = Succ Zero
+
+p : Tuple2 Int Int
+p = Tuple2 1 2

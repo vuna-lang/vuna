@@ -150,6 +150,13 @@ export importedDeclsOf : FixityEnv -> String -> SourceFile -> List Decl
 importedDeclsOf env path sf =
   concatMap moduleDeclsOf (modulesImportedBy (fixityEnvModulesOf path env) sf)
 
+-- | 与 `importedDeclsOf` 相同，但保留声明所在模块名（canonical 族判定用）。
+export importedDeclsWithModuleOf : FixityEnv -> String -> SourceFile -> List (String, Decl)
+importedDeclsWithModuleOf env path sf =
+  concatMap
+    (\m => map (\d => (moduleNameOf m, d)) (moduleDeclsOf m))
+    (modulesImportedBy (fixityEnvModulesOf path env) sf)
+
 -- | 该文件**实际参与名字解析**的 import：显式 import（含 `export module` 合成项）+ 自动注入的 Core。
 --
 -- 与 `fixitiesForParsed` 同一条口径：Loader 的未限定名解析只看 `openModuleNames`（非
