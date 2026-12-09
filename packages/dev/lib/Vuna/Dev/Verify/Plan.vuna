@@ -35,6 +35,7 @@ planOf reg profile labels =
     estimated = ceilDiv total profile.profileParallel
   in Plan profile.profileName items deferred estimated
 
+-- | 内部：累加估算。
 addEstimate : Int -> PlanItem -> Int
 addEstimate acc item = acc + item.itemEstimate
 
@@ -46,13 +47,16 @@ selectedBy profile labels spec =
     && (spec.checkSample == False || profile.profileSample || memName "slow" profile.profileCosts)
     && (profile.profileScopeAll || triggersMatch labels spec)
 
+-- | 内部：profile 的 only 限制。
 allowedByOnly : Profile -> CheckSpec -> Bool
 allowedByOnly profile spec = isEmpty spec.checkOnly || memName profile.profileName spec.checkOnly
 
+-- | 内部：profile 的 cost 限制。
 allowedByCost : Profile -> CheckSpec -> Bool
 allowedByCost profile spec =
   memName spec.checkCost profile.profileCosts || (spec.checkSample && profile.profileSample)
 
+-- | 内部：触发条件是否命中。
 triggersMatch : List String -> CheckSpec -> Bool
 triggersMatch labels spec =
   let
@@ -62,9 +66,11 @@ triggersMatch labels spec =
     seedHit = tr.trigSeed && memName "seed" labels
   in tr.trigAlways || areaHit || typeHit || seedHit
 
+-- | 内部：标签前缀匹配。
 anyLabel : String -> List String -> List String -> Bool
 anyLabel prefix wanted labels = anyName (\w => memName "${prefix}:${w}" labels) wanted
 
+-- | 内部：任一名字满足。
 anyName : (String -> Bool) -> List String -> Bool
 anyName _ [] = False
 anyName pred (x :: rest) = if pred x then True else anyName pred rest
@@ -80,22 +86,27 @@ expandItem spec =
   else
     [PlanItem spec.checkName spec.checkCost "" spec.checkEstimate (itemEssentialOf spec)]
 
+-- | 内部：是否不可被预算推迟。
 itemEssentialOf : CheckSpec -> Bool
 itemEssentialOf spec =
   spec.checkCost
     == "fast"
     || spec.checkKind == "bootstrap" || (spec.checkKind == "test" && spec.checkSample == False)
 
+-- | 内部：向上取整除法。
 ceilDiv : Int -> Int -> Int
 ceilDiv a b = if b <= 0 then a else (a + b - 1) / b
 
+-- | 内部：区间夹取。
 clampInt : Int -> Int -> Int -> Int
 clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
 
+-- | 内部：预算裁剪结果。
 record BudgetResult where
   budgetKept : List PlanItem
   budgetDeferred : List (String, String)
 
+-- | 内部：推迟遍历的累加器。
 record DeferAcc where
   deferKeptRev : List PlanItem
   deferDeferredRev : List (String, String)
@@ -119,6 +130,7 @@ applyBudget profile items =
           (DeferAcc [] [])
     in BudgetResult (reverse acc.deferKeptRev) (reverse acc.deferDeferredRev)
 
+-- | 内部：从尾部推迟非 fast 项。
 deferLoop : Int -> Int -> String -> Int -> List PlanItem -> DeferAcc -> DeferAcc
 deferLoop budget parallel owner total [] acc = acc
 deferLoop budget parallel owner total (item :: rest) acc =
