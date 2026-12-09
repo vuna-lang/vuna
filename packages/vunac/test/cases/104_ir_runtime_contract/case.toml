@@ -111,7 +111,7 @@ exit = 0
 file-contains = ["$TMPDIR/p/out-eq/Main.ml (1 = 1)"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"main : String\" \"main = \\\"a\\\" ++ \\\"b\\\" ++ \\\"c\\\"\" > \"$TMPDIR/p/cat.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"import Base\" \"\" \"main : String\" \"main = \\\"a\\\" ++ \\\"b\\\" ++ \\\"c\\\"\" > \"$TMPDIR/p/cat.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -134,7 +134,7 @@ exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/p/bridge.vuna\" \"$TMPDIR/p/out
 merge = true
 timeout = 300
 exit = 0
-file-contains = ["$TMPDIR/p/out-bridge/Main.ml (B_dData_dList.dtp_unpack \"ab\")"]
+file-contains = ["$TMPDIR/p/out-bridge/Main.ml (Core.dtp_unpack \"ab\")"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"import Base.Effect.Core as Eff\" \"import Base.Effect.Console\" \"\" \"main : Eff [ConsoleOp] Int\" \"main = do\" \"  _ <- consolePrint \\\"x\\\"\" \"  pure 0\" > \"$TMPDIR/p/eff.vuna\"'"]
