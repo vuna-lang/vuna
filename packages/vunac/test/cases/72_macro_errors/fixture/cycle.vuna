@@ -1,0 +1,5 @@
+macro a e = b! e
+macro b e = a! e
+
+main : Int
+main = a! 1

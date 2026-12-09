@@ -1,0 +1,4 @@
+module Macros where
+
+macro bump e = e
+macro withT e = let t = 1 in e + t

@@ -94,15 +94,12 @@ packages/vunac/test/cases/60_unbox_shape
 packages/vunac/test/cases/61_newtype_shape
 packages/vunac/test/cases/62_effect_labels
 packages/vunac/test/cases/63_debug_release
-packages/vunac/test/cases/65_macros
 packages/vunac/test/cases/65_warn_cache_reexport
-packages/vunac/test/cases/66_log
 packages/vunac/test/cases/66_meta_shift
 packages/vunac/test/cases/68_step_timeout_kill
 packages/vunac/test/cases/69_cli_timeout
 packages/vunac/test/cases/70_run_sweep
 packages/vunac/test/cases/71_suite_jobs
-packages/vunac/test/cases/72_user_macros
 packages/vunac/test/cases/78_determinism
 packages/vunac/test/cases/79_dep_identity
 packages/vunac/test/cases/82_layers

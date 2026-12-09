@@ -1,0 +1,4 @@
+import Macros
+
+main : Int
+main = bump! 1

@@ -1,0 +1,3 @@
+vuna: runtime error: eager
+  at app/Main.vuna:2:30
+  at main (app/Main.vuna:2)
