@@ -7,7 +7,7 @@ name: main-red
 # 只做可见性，不阻塞 PR；`pr.sh open` 仍只检查 `main-red`。
 on:
   workflow_run:
-    workflows: [ci]
+    workflows: [verify]
     types: [completed]
     branches: [main]
 
@@ -87,7 +87,7 @@ jobs:
 
           if [ "$kind" = "main" ]; then
             claim='3. 修复 PR 写 Closes #<本 issue> 并加 main-red 标签；main 还没绿时不要给无关 PR arm auto-merge。
-          4. 只有 main 的 ci 重新为绿（本 workflow 会自动关闭 issue）或修复 PR 合入后才算完成。'
+          4. 只有 main 的 verify 重新为绿（本 workflow 会自动关闭 issue）或修复 PR 合入后才算完成。'
           else
             claim='3. 修复 PR 写 Closes #<本 issue>；nightly-red 不阻塞 PR，不需要 main-red 标签。
           4. 下一次 nightly 全量变绿后本 workflow 会自动关闭 issue。'
@@ -96,7 +96,7 @@ jobs:
           body=$(cat <<EOF
           ${kind} 门禁失败：$RUN_URL
 
-          - workflow: ci（$RUN_EVENT）
+          - workflow: verify（$RUN_EVENT）
           - 类型: ${kind}
           - head: $HEAD_SHA
           - 失败 job：

@@ -2,7 +2,7 @@
 # 把 main 的分支保护落到 GitHub：PR 必需、必需检查、合并队列、线性历史、
 # 禁止 force push / 删除，并关闭 merge commit / squash（只留 rebase merge）。
 #
-# 必需检查默认是 `pr / run`（快速门禁）与 `gates / run`（PR 上是 type + area 子集，
+# 必需检查默认是 `verify / gate`（PR 上是 fast + 命中 area + slow 样本，
 # merge_group 上是完整 gate + 包内测试 + area）。合并队列负责在最新 main + 队列前序 PR
 # 的组合 head 上重跑必需检查；因此默认关闭 strict up-to-date，避免进队列前还要手动 rebase。
 #
@@ -11,7 +11,7 @@
 # 用法:
 #   scripts/github/github-branch-protection.sh [--dry-run] [--consolidate] [--no-repo-settings]
 #     [--no-merge-queue] [--repo OWNER/REPO] [--branch main]
-#     [--checks "pr / run,gates / run"] [--approvals N]
+#     [--checks "verify / gate"] [--approvals N]
 #
 # 默认只创建/更新名为 main-pr-flow 的 ruleset；--consolidate 会删除旧的
 # disable-force-push-main / liner-commit（新 ruleset 已包含它们的规则）。
@@ -28,7 +28,7 @@ usage: github-branch-protection.sh [options]
   --no-merge-queue     不启用合并队列，并恢复 strict up-to-date
   --repo OWNER/REPO    默认取当前仓库
   --branch NAME        受保护分支，默认 main
-  --checks LIST        逗号分隔的必需检查，默认 "pr / run,gates / run"
+  --checks LIST        逗号分隔的必需检查，默认 "verify / gate"
   --approvals N        必需 approve 数，默认 0
   -h, --help           显示本帮助
 EOF
@@ -37,7 +37,7 @@ EOF
 repo=""
 branch="main"
 ruleset_name="main-pr-flow"
-required_checks="pr / run,gates / run"
+required_checks="verify / gate"
 approvals="0"
 dry_run=0
 consolidate=0

@@ -1,0 +1,129 @@
+name: verify-run
+
+on:
+  workflow_call:
+    inputs:
+      profile:
+        required: true
+        type: string
+      push:
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      empty: ${{ steps.plan.outputs.empty }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 标签是纯文本与 gh 读操作，不依赖 Nix；放在 setup-nix 之前省一次安装。
+      - name: compute labels
+        id: labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number || '' }}
+          BASE: ${{ github.event.pull_request.base.ref || '' }}
+          BRANCH: ${{ github.ref_name }}
+          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
+          MERGE_HEAD_SHA: ${{ github.event.merge_group.head_sha || '' }}
+          MERGE_HEAD_REF: ${{ github.event.merge_group.head_ref || '' }}
+        run: scripts/github/gates-labels.sh
+
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: ${{ inputs.push }}
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: 预热工具链
+        run: |
+          t0=$(date +%s%3N)
+          nix build --max-jobs 4 --cores 1 --no-link .#prewarm
+          t1=$(date +%s%3N)
+          echo "=== prewarm ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: plan
+        id: plan
+        env:
+          LABELS: ${{ steps.labels.outputs.labels }}
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          read -r -a labels <<< "$LABELS"
+          args=()
+          for label in "${labels[@]}"; do args+=(--label "$label"); done
+          mkdir -p .ci
+          nix run .#vuna-dev -- verify plan --profile "$PROFILE" "${args[@]}" --json > .ci/plan.json
+          matrix=$(nix run .#vuna-dev -- verify plan --profile "$PROFILE" "${args[@]}" --matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "=== verify profile=$PROFILE" >> "$GITHUB_STEP_SUMMARY"
+          cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"
+          case "$matrix" in
+            *'"name":"none"'*) echo "empty=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "empty=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Cachix push
+        if: inputs.push
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          set -- .#prewarm
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            set -- "$@" .#vunac-native
+          fi
+          paths=$(nix build --no-link --print-out-paths "$@")
+          cachix push vuna-lang $paths
+
+  run:
+    needs: plan
+    if: needs.plan.outputs.empty != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: false
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: ${{ matrix.item.name }}
+        env:
+          REFS: ${{ matrix.item.refs }}
+          JOBS: ${{ matrix.item.jobs }}
+        run: |
+          set -o pipefail
+          set --
+          for ref in $REFS; do set -- "$@" --check "$ref"; done
+          nix develop .#check -c vuna-dev verify run "$@" --jobs "$JOBS" | tee .ci/run.log
+
+  gate:
+    needs: [plan, run]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: aggregate
+        run: |
+          echo "plan=${{ needs.plan.result }} run=${{ needs.run.result }}"
+          test "${{ needs.plan.result }}" = success
+          test "${{ needs.run.result }}" = success -o "${{ needs.run.result }}" = skipped

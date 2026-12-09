@@ -24,12 +24,12 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 
 ## 验证（跑过 / 没跑）
 
-- [ ] `nix develop .#check -c vuna-dev checks run --group pr`（CI 自动；必需检查 `pr / run`）
+- [ ] `nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main`（CI 自动；必需检查 `verify / gate`）
 - [ ] 相关 suite：`nix run .#vuna-run-tests -- --only <owner/family>`
 - [ ] 按改动面跑过对应本地门禁（`vuna-dev checks run --group <deep|suite|backends>` 或 `nix run .#ci -- native|browser`）
 - [ ] 未跑：
 
-> `gates / run` 会按 `type:*` + `pkg:*` / `area:*` 自动选择检查；PR 标签由 triage 自动维护，
+> `verify / gate` 会按 `type:*` + `pkg:*` / `area:*` 自动选择检查；PR 标签由 triage 自动维护，
 > 不需要手动加 `deep` / `suite`（需要强制整组时再加）。
 
 ## seed / 后端
