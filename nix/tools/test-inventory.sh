@@ -58,7 +58,7 @@ check_smoke() {
     return 1
   }
   awk -F'\t' '!/^#/ && NF >= 2 { print $2 }' "$smoke" | sort >"$tmp/smoke-ids"
-  jq -r '[.id, .cost] | @tsv' "$tmp/inventory.jsonl" | sort >"$tmp/id-tier"
+  jq -r '[.id, .cost] | @tsv' "$tmp/inventory.jsonl" | sort >"$tmp/id-cost"
   awk -F'\t' '
     NR == FNR { cost[$1] = $2; next }
     {
@@ -66,7 +66,7 @@ check_smoke() {
       else if (cost[$1] != "slow") { print "smoke case is not slow: " $1 " (" cost[$1] ")"; bad = 1 }
     }
     END { exit bad }
-  ' "$tmp/id-tier" "$tmp/smoke-ids"
+  ' "$tmp/id-cost" "$tmp/smoke-ids"
 }
 
 # ---- 切片下限 ------------------------------------------------------------
@@ -116,7 +116,7 @@ case "$mode" in
       done
     } >"$ledger"
     jq -S . "$tmp/areas.json" >checks/data/area-counts.json
-    # registry 切片的 VUNA_TEST_MIN_CASES 与 area 计数同源（vuna-dev checks run 用）。
+    # registry 切片的 VUNA_TEST_MIN_CASES 与 area 计数同源（vuna-dev verify run 用）。
     registry=checks/registry.toml
     tmp_reg="$tmp/registry.toml"
     while IFS= read -r line; do

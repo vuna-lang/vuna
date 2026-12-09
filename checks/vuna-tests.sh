@@ -60,8 +60,8 @@ else
 fi
 phase_t1=$(now_s)
 COST_ARGS=""
-for tier in ${VUNA_TEST_COSTS:-}; do
-  COST_ARGS="$COST_ARGS --cost $tier"
+for cost in ${VUNA_TEST_COSTS:-}; do
+  COST_ARGS="$COST_ARGS --cost $cost"
 done
 # 后端矩阵：VUNA_TEST_BACKENDS 是空格分隔的目标名（ocaml / wasm / native）。
 # 只跑 `matrix` 声明的允许面（见包 manifest 的 `[test.family.*]` 与 testing.md）。
