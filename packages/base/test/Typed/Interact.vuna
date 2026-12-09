@@ -11,10 +11,14 @@ import Base.Effect.Process
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = [caseOf "base-interact/pipe" pipeCase, caseOf "base-interact/pty" ptyCase]
+-- | @name base-interact/pipe
+export case_interact_pipe : Test.Case.TestFn
+case_interact_pipe = pipeCase
+
+-- | @name base-interact/pty
+export case_interact_pty : Test.Case.TestFn
+case_interact_pty = ptyCase
 
 -- 断言失败时返回标签，成功返回空列表。
 problem : String -> Bool -> List String
