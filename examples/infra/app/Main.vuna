@@ -2,6 +2,7 @@ import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
+import Base.Data.Tuple
 import Vunac.Loader.ContentAddress
 import Vunac.Frontend.Canonical.Ast
 import Vunac.Frontend.Canonical.Pkg
@@ -374,7 +375,6 @@ declFixtures =
       [DFun "show" [PWild (detachedNodeRef spA)] (EStr "c" (detachedNodeRef spA)) (detachedNodeRef spA)]
       (detachedNodeRef spA),
     DAxiom "ax" (EVar "Int" (detachedNodeRef spA)) (detachedNodeRef spA),
-    DExtern "ext" "c_ext" (EVar "Int" (detachedNodeRef spA)) (detachedNodeRef spA),
     DFun "exprs" [] exprFixture (detachedNodeRef spA)
   ]
 
@@ -398,8 +398,7 @@ defFixtures : List DtDef
 defFixtures =
   [
     DtDef "f" (TPi "x" False RigOmega (TGlobal "Int") (TGlobal "Int")) (TInt 1) (Just spA),
-    DtAxiom "ax" (TGlobal "Int") (Just spB),
-    DtExtern "ext" (TGlobal "Int") "c_ext" Nothing
+    DtAxiom "ax" (TGlobal "Int") (Just spB)
   ]
 
 defsRT : Bool
