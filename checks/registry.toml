@@ -361,7 +361,7 @@ estimate = 250
 script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["compiler-frontend"] }
-env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "790" }
+env = { VUNA_TEST_AREAS = "compiler-frontend", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "792" }
 
 [checks.vuna-tests-frontend-syntax]
 kind = "test"
@@ -389,7 +389,7 @@ script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 shard = true
 triggers = { areas = ["compiler-core"] }
-env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "1008" }
+env = { VUNA_TEST_AREAS = "compiler-core", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "1010" }
 
 [checks.vuna-tests-ir]
 kind = "test"
@@ -398,7 +398,7 @@ estimate = 150
 script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["ir"] }
-env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "451" }
+env = { VUNA_TEST_AREAS = "ir", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "452" }
 
 [checks.vuna-tests-ocaml]
 kind = "test"
@@ -407,7 +407,7 @@ estimate = 220
 script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["codegen-ocaml"] }
-env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "687" }
+env = { VUNA_TEST_AREAS = "codegen-ocaml", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "688" }
 
 [checks.vuna-tests-runtime]
 kind = "test"
@@ -425,7 +425,7 @@ estimate = 60
 script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["base"] }
-env = { VUNA_TEST_AREAS = "base", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "126" }
+env = { VUNA_TEST_AREAS = "base", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "127" }
 
 [checks.vuna-tests-toolchain]
 kind = "test"
