@@ -332,10 +332,10 @@ let v_scratchKilled = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match
   | _ -> false
 ))
 
-# 638 "app/Vuna/Target/Native/Select.vuna"
+# 639 "app/Vuna/Target/Native/Select.vuna"
 let v_substReadReg = (fun (d : Vuna_dTarget_dNative_dModel.t_Reg) (s : Vuna_dTarget_dNative_dModel.t_Reg) (x : Vuna_dTarget_dNative_dModel.t_Reg) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg d) x) then s else x))
 
-# 630 "app/Vuna/Target/Native/Select.vuna"
+# 631 "app/Vuna/Target/Native/Select.vuna"
 let v_substOpRead = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Reg) (mc2 : Vuna_dTarget_dNative_dModel.t_Operand) -> (match mc2 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__14, dtb__15, dtb__16) -> (Vuna_dTarget_dNative_dModel.C_Operand_OpMemS ((((v_substReadReg mc0) mc1) dtb__14), (((v_substReadReg mc0) mc1) dtb__15), dtb__16))
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMemX (dtb__17, dtb__18, dtb__19) -> (Vuna_dTarget_dNative_dModel.C_Operand_OpMemX ((((v_substReadReg mc0) mc1) dtb__17), (((v_substReadReg mc0) mc1) dtb__18), dtb__19))
@@ -358,110 +358,111 @@ let v_replaceReadReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vun
   | Vuna_dTarget_dNative_dModel.C_Instr_ILockBts (dtb__35, dtb__36) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILockBts ((((v_substOpRead mc0) mc1) dtb__35), dtb__36))
   | Vuna_dTarget_dNative_dModel.C_Instr_IXchg64 (dtb__37, dtb__38) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXchg64 ((((v_substOpRead mc0) mc1) dtb__37), (((v_substReadReg mc0) mc1) dtb__38)))
   | Vuna_dTarget_dNative_dModel.C_Instr_IXchg32 (dtb__39, dtb__40) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXchg32 ((((v_substOpRead mc0) mc1) dtb__39), (((v_substReadReg mc0) mc1) dtb__40)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 (dtb__41, dtb__42) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 ((((v_substOpRead mc0) mc1) dtb__41), (((v_substReadReg mc0) mc1) dtb__42)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 (dtb__43, dtb__44) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 ((((v_substOpRead mc0) mc1) dtb__43), (((v_substReadReg mc0) mc1) dtb__44)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp32 (dtb__45, dtb__46) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICmp32 ((((v_substOpRead mc0) mc1) dtb__45), dtb__46))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32Mem (dtb__47, dtb__48) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMov32Mem ((((v_substOpRead mc0) mc1) dtb__47), (((v_substReadReg mc0) mc1) dtb__48)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__49, dtb__50) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__49, (((v_substOpRead mc0) mc1) dtb__50)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__51) -> (Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem ((((v_substOpRead mc0) mc1) dtb__51)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICallReg (dtb__52) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICallReg ((((v_substReadReg mc0) mc1) dtb__52)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__53) -> (Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg ((((v_substReadReg mc0) mc1) dtb__53)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmpMaskMem (dtb__54, dtb__55, dtb__56) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmpMaskMem (dtb__54, dtb__55, (((v_substOpRead mc0) mc1) dtb__56)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmBinMem (dtb__57, dtb__58, dtb__59) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmBinMem (dtb__57, dtb__58, (((v_substOpRead mc0) mc1) dtb__59)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToReg (dtb__60, dtb__61) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmToReg ((((v_substReadReg mc0) mc1) dtb__60), dtb__61))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromReg (dtb__62, dtb__63) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromReg (dtb__62, (((v_substReadReg mc0) mc1) dtb__63)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToInt (dtb__64, dtb__65) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmToInt ((((v_substReadReg mc0) mc1) dtb__64), dtb__65))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromInt (dtb__66, dtb__67) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromInt (dtb__66, (((v_substReadReg mc0) mc1) dtb__67)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmStore (dtb__68, dtb__69) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmStore ((((v_substOpRead mc0) mc1) dtb__68), dtb__69))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmLoad (dtb__70, dtb__71) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmLoad (dtb__70, (((v_substOpRead mc0) mc1) dtb__71)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IPush (dtb__72) -> (Vuna_dTarget_dNative_dModel.C_Instr_IPush ((((v_substReadReg mc0) mc1) dtb__72)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_INeg (dtb__73) -> (Vuna_dTarget_dNative_dModel.C_Instr_INeg ((((v_substReadReg mc0) mc1) dtb__73)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__74) -> (Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 ((((v_substReadReg mc0) mc1) dtb__74)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__75, dtb__76, dtb__77, dtb__78) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__75, (((v_substReadReg mc0) mc1) dtb__76), dtb__77, dtb__78))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__79, dtb__80, dtb__81) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__79, (((v_substReadReg mc0) mc1) dtb__80), dtb__81))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__82, dtb__83, dtb__84) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__82, dtb__83, (((v_substOpRead mc0) mc1) dtb__84)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__85, dtb__86) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__85, (((v_substOpRead mc0) mc1) dtb__86)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__87, dtb__88) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMov ((((v_substOpRead mc0) mc1) dtb__87), (((v_substOpRead mc0) mc1) dtb__88)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__89, dtb__90, dtb__91) -> (Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__89, dtb__90, (((v_substOpRead mc0) mc1) dtb__91)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__92, dtb__93) -> (Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__92, (((v_substOpRead mc0) mc1) dtb__93)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__94, dtb__95) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((((v_substOpRead mc0) mc1) dtb__94), (((v_substOpRead mc0) mc1) dtb__95)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__96, dtb__97) -> (Vuna_dTarget_dNative_dModel.C_Instr_ITest ((((v_substReadReg mc0) mc1) dtb__96), (((v_substReadReg mc0) mc1) dtb__97)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockXadd64 (dtb__41, dtb__42) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILockXadd64 ((((v_substOpRead mc0) mc1) dtb__41), (((v_substReadReg mc0) mc1) dtb__42)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 (dtb__43, dtb__44) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 ((((v_substOpRead mc0) mc1) dtb__43), (((v_substReadReg mc0) mc1) dtb__44)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 (dtb__45, dtb__46) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 ((((v_substOpRead mc0) mc1) dtb__45), (((v_substReadReg mc0) mc1) dtb__46)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp32 (dtb__47, dtb__48) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICmp32 ((((v_substOpRead mc0) mc1) dtb__47), dtb__48))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32Mem (dtb__49, dtb__50) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMov32Mem ((((v_substOpRead mc0) mc1) dtb__49), (((v_substReadReg mc0) mc1) dtb__50)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__51, dtb__52) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__51, (((v_substOpRead mc0) mc1) dtb__52)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__53) -> (Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem ((((v_substOpRead mc0) mc1) dtb__53)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICallReg (dtb__54) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICallReg ((((v_substReadReg mc0) mc1) dtb__54)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__55) -> (Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg ((((v_substReadReg mc0) mc1) dtb__55)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmpMaskMem (dtb__56, dtb__57, dtb__58) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmpMaskMem (dtb__56, dtb__57, (((v_substOpRead mc0) mc1) dtb__58)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmBinMem (dtb__59, dtb__60, dtb__61) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmBinMem (dtb__59, dtb__60, (((v_substOpRead mc0) mc1) dtb__61)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToReg (dtb__62, dtb__63) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmToReg ((((v_substReadReg mc0) mc1) dtb__62), dtb__63))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromReg (dtb__64, dtb__65) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromReg (dtb__64, (((v_substReadReg mc0) mc1) dtb__65)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToInt (dtb__66, dtb__67) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmToInt ((((v_substReadReg mc0) mc1) dtb__66), dtb__67))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromInt (dtb__68, dtb__69) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromInt (dtb__68, (((v_substReadReg mc0) mc1) dtb__69)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmStore (dtb__70, dtb__71) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmStore ((((v_substOpRead mc0) mc1) dtb__70), dtb__71))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmLoad (dtb__72, dtb__73) -> (Vuna_dTarget_dNative_dModel.C_Instr_IXmmLoad (dtb__72, (((v_substOpRead mc0) mc1) dtb__73)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IPush (dtb__74) -> (Vuna_dTarget_dNative_dModel.C_Instr_IPush ((((v_substReadReg mc0) mc1) dtb__74)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_INeg (dtb__75) -> (Vuna_dTarget_dNative_dModel.C_Instr_INeg ((((v_substReadReg mc0) mc1) dtb__75)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__76) -> (Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 ((((v_substReadReg mc0) mc1) dtb__76)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__77, dtb__78, dtb__79, dtb__80) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__77, (((v_substReadReg mc0) mc1) dtb__78), dtb__79, dtb__80))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__81, dtb__82, dtb__83) -> (Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__81, (((v_substReadReg mc0) mc1) dtb__82), dtb__83))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__84, dtb__85, dtb__86) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__84, dtb__85, (((v_substOpRead mc0) mc1) dtb__86)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__87, dtb__88) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__87, (((v_substOpRead mc0) mc1) dtb__88)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__89, dtb__90) -> (Vuna_dTarget_dNative_dModel.C_Instr_IMov ((((v_substOpRead mc0) mc1) dtb__89), (((v_substOpRead mc0) mc1) dtb__90)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__91, dtb__92, dtb__93) -> (Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__91, dtb__92, (((v_substOpRead mc0) mc1) dtb__93)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__94, dtb__95) -> (Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__94, (((v_substOpRead mc0) mc1) dtb__95)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__96, dtb__97) -> (Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((((v_substOpRead mc0) mc1) dtb__96), (((v_substOpRead mc0) mc1) dtb__97)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__98, dtb__99) -> (Vuna_dTarget_dNative_dModel.C_Instr_ITest ((((v_substReadReg mc0) mc1) dtb__98), (((v_substReadReg mc0) mc1) dtb__99)))
   | _ -> mc2
 ))
 
-# 669 "app/Vuna/Target/Native/Select.vuna"
+# 670 "app/Vuna/Target/Native/Select.vuna"
 let v_isLogicOp = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__98, dtb__99) -> (if (if (dtb__98 = "and") then true else (dtb__98 = "or")) then true else (dtb__98 = "xor"))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__100, dtb__101, dtb__102) -> (if (if (dtb__100 = "and") then true else (dtb__100 = "or")) then true else (dtb__100 = "xor"))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__100, dtb__101) -> (if (if (dtb__100 = "and") then true else (dtb__100 = "or")) then true else (dtb__100 = "xor"))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__102, dtb__103, dtb__104) -> (if (if (dtb__102 = "and") then true else (dtb__102 = "or")) then true else (dtb__102 = "xor"))
   | _ -> false
 ))
 
-# 674 "app/Vuna/Target/Native/Select.vuna"
+# 675 "app/Vuna/Target/Native/Select.vuna"
 let v_zfSfJcc = (fun (cc : string) -> (if (if (if (if (if (cc = "je") then true else (cc = "jne")) then true else (cc = "jz")) then true else (cc = "jnz")) then true else (cc = "js")) then true else (cc = "jns")))
 
-# 677 "app/Vuna/Target/Native/Select.vuna"
+# 678 "app/Vuna/Target/Native/Select.vuna"
 let v_signedJcc = (fun (cc : string) -> (if (if (if (if (if (if (if (if (if (cc = "je") then true else (cc = "jne")) then true else (cc = "jz")) then true else (cc = "jnz")) then true else (cc = "jg")) then true else (cc = "jge")) then true else (cc = "jl")) then true else (cc = "jle")) then true else (cc = "js")) then true else (cc = "jns")))
 
-# 693 "app/Vuna/Target/Native/Select.vuna"
+# 694 "app/Vuna/Target/Native/Select.vuna"
 let v_flagOp = (fun (op : string) -> (if (if (if (if (op = "add") then true else (op = "sub")) then true else (op = "and")) then true else (op = "or")) then true else (op = "xor")))
 
-# 688 "app/Vuna/Target/Native/Select.vuna"
+# 689 "app/Vuna/Target/Native/Select.vuna"
 let v_setsFlagsFor = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc1 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__103, dtb__104) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then (v_flagOp dtb__103) else false)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__105, dtb__106, dtb__107) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__106) then (v_flagOp dtb__105) else false)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__105, dtb__106) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then (v_flagOp dtb__105) else false)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__107, dtb__108, dtb__109) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__108) then (v_flagOp dtb__107) else false)
   | _ -> false
 ))
 
-# 666 "app/Vuna/Target/Native/Select.vuna"
+# 667 "app/Vuna/Target/Native/Select.vuna"
 let v_flagReuseSafe = (fun (cc : string) (i : Vuna_dTarget_dNative_dModel.t_Instr) (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if ((v_setsFlagsFor r) i) then (if (if (v_isLogicOp i) then (v_signedJcc cc) else false) then true else (v_zfSfJcc cc)) else false))
 
-# 646 "app/Vuna/Target/Native/Select.vuna"
+# 647 "app/Vuna/Target/Native/Select.vuna"
 let rec v_dropRedundantTests = (fun (mc0 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc1 with
-  | Core.C_List__x58__x58_ (dtb__108, dtb__109) -> (let nd_uscrut5 = dtb__109 in (match nd_uscrut5 with
-  | Core.C_List__x58__x58_ (dtb__110, dtb__111) -> (match dtb__110 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__112, dtb__113) -> (match dtb__111 with
-  | Core.C_List__x58__x58_ (dtb__114, dtb__115) -> (match dtb__114 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__116, dtb__117) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__112) dtb__113) then (((v_flagReuseSafe dtb__116) dtb__108) dtb__112) else false) then (Core.C_List__x58__x58_ (dtb__108, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__116, dtb__117)), ((v_dropRedundantTests mc0) dtb__115))))) else (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | Core.C_List__x58__x58_ (dtb__110, dtb__111) -> (let nd_uscrut5 = dtb__111 in (match nd_uscrut5 with
+  | Core.C_List__x58__x58_ (dtb__112, dtb__113) -> (match dtb__112 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__114, dtb__115) -> (match dtb__113 with
+  | Core.C_List__x58__x58_ (dtb__116, dtb__117) -> (match dtb__116 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__118, dtb__119) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__114) dtb__115) then (((v_flagReuseSafe dtb__118) dtb__110) dtb__114) else false) then (Core.C_List__x58__x58_ (dtb__110, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__118, dtb__119)), ((v_dropRedundantTests mc0) dtb__117))))) else (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 )
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__118) -> (let nd_uscrut10 = dtb__111 in (match nd_uscrut10 with
-  | Core.C_List__x58__x58_ (dtb__119, dtb__120) -> (match dtb__119 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__121, dtb__122) -> (match dtb__120 with
-  | Core.C_List__x58__x58_ (dtb__123, dtb__124) -> (match dtb__123 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__125, dtb__126) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__121) dtb__122) then (Core.v_not ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__118) mc0)) else false) then (((v_flagReuseSafe dtb__125) dtb__108) dtb__121) else false) then (Core.C_List__x58__x58_ (dtb__108, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__118)), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__125, dtb__126)), ((v_dropRedundantTests mc0) dtb__124))))))) else (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__120) -> (let nd_uscrut10 = dtb__113 in (match nd_uscrut10 with
+  | Core.C_List__x58__x58_ (dtb__121, dtb__122) -> (match dtb__121 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__123, dtb__124) -> (match dtb__122 with
+  | Core.C_List__x58__x58_ (dtb__125, dtb__126) -> (match dtb__125 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__127, dtb__128) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__123) dtb__124) then (Core.v_not ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__120) mc0)) else false) then (((v_flagReuseSafe dtb__127) dtb__110) dtb__123) else false) then (Core.C_List__x58__x58_ (dtb__110, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__120)), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__127, dtb__128)), ((v_dropRedundantTests mc0) dtb__126))))))) else (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 ))
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__108, ((v_dropRedundantTests mc0) dtb__109)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__110, ((v_dropRedundantTests mc0) dtb__111)))
 ))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 713 "app/Vuna/Target/Native/Select.vuna"
+# 714 "app/Vuna/Target/Native/Select.vuna"
 let rec v_hasJumpTable = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__127, dtb__128) -> (match dtb__127 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IQuadLabel (dtb__129) -> true
-  | _ -> (v_hasJumpTable dtb__128)
+  | Core.C_List__x58__x58_ (dtb__129, dtb__130) -> (match dtb__129 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IQuadLabel (dtb__131) -> true
+  | _ -> (v_hasJumpTable dtb__130)
 )
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 813 "app/Vuna/Target/Native/Select.vuna"
+# 814 "app/Vuna/Target/Native/Select.vuna"
 let v_isSelfXor = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__130, dtb__131, dtb__132) -> (if (dtb__130 = "xor") then (match dtb__131 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__132 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__133) -> (match dtb__133 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__132, dtb__133, dtb__134) -> (if (dtb__132 = "xor") then (match dtb__133 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__134 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__135) -> (match dtb__135 with
   | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> true
   | _ -> false
 )
@@ -472,203 +473,205 @@ let v_isSelfXor = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0
   | _ -> false
 ))
 
-# 817 "app/Vuna/Target/Native/Select.vuna"
+# 818 "app/Vuna/Target/Native/Select.vuna"
 let v_isCalleeSaved = (fun (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_Rbx) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R12)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R13)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R14)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R15)))
 
-# 822 "app/Vuna/Target/Native/Select.vuna"
+# 823 "app/Vuna/Target/Native/Select.vuna"
 let v_switchIndexOk = (fun (r : Vuna_dTarget_dNative_dModel.t_Reg) -> (if (if (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_R11)) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_Rsp)) else false) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg r) Vuna_dTarget_dNative_dModel.C_Reg_Rbp)) else false))
 
-# 701 "app/Vuna/Target/Native/Select.vuna"
+# 702 "app/Vuna/Target/Native/Select.vuna"
 let[@tail_mod_cons] rec v_switchCopy = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
   | Core.C_List_Nil -> Core.C_List_Nil
-  | Core.C_List__x58__x58_ (dtb__134, dtb__135) -> (match dtb__134 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__136, dtb__137) -> (match dtb__136 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__138) -> (match dtb__138 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__137 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__139) -> (match dtb__135 with
-  | Core.C_List__x58__x58_ (dtb__140, dtb__141) -> (match dtb__140 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__142, dtb__143) -> (match dtb__142 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__144) -> (match dtb__144 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__143 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__145) -> (match dtb__141 with
-  | Core.C_List__x58__x58_ (dtb__146, dtb__147) -> (match dtb__147 with
+  | Core.C_List__x58__x58_ (dtb__136, dtb__137) -> (match dtb__136 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__138, dtb__139) -> (match dtb__138 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__140) -> (match dtb__140 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__139 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__141) -> (match dtb__137 with
+  | Core.C_List__x58__x58_ (dtb__142, dtb__143) -> (match dtb__142 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__144, dtb__145) -> (match dtb__144 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__146) -> (match dtb__146 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__145 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__147) -> (match dtb__143 with
   | Core.C_List__x58__x58_ (dtb__148, dtb__149) -> (match dtb__149 with
-  | Core.C_List__x58__x58_ (dtb__150, dtb__151) -> (match dtb__150 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__152) -> (match dtb__152 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__153, dtb__154, dtb__155) -> (match dtb__154 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if (dtb__155 = 8) then (if (v_switchIndexOk dtb__139) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__139)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__145)))), (Core.C_List__x58__x58_ (dtb__146, (Core.C_List__x58__x58_ (dtb__148, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem ((Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__153, dtb__139, 8)))), (v_switchCopy dtb__151))))))))) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rax)), (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__139)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rax)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__145)))), (Core.C_List__x58__x58_ (dtb__146, (Core.C_List__x58__x58_ (dtb__148, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem ((Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__153, Vuna_dTarget_dNative_dModel.C_Reg_Rax, 8)))), (v_switchCopy dtb__151)))))))))))) else (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | Core.C_List__x58__x58_ (dtb__150, dtb__151) -> (match dtb__151 with
+  | Core.C_List__x58__x58_ (dtb__152, dtb__153) -> (match dtb__152 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__154) -> (match dtb__154 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__155, dtb__156, dtb__157) -> (match dtb__156 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if (dtb__157 = 8) then (if (v_switchIndexOk dtb__141) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__141)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__147)))), (Core.C_List__x58__x58_ (dtb__148, (Core.C_List__x58__x58_ (dtb__150, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem ((Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__155, dtb__141, 8)))), (v_switchCopy dtb__153))))))))) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rax)), (Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__141)))), (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (Vuna_dTarget_dNative_dModel.C_Reg_Rax)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__147)))), (Core.C_List__x58__x58_ (dtb__148, (Core.C_List__x58__x58_ (dtb__150, (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem ((Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__155, Vuna_dTarget_dNative_dModel.C_Reg_Rax, 8)))), (v_switchCopy dtb__153)))))))))))) else (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__134, (v_switchCopy dtb__135)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__136, (v_switchCopy dtb__137)))
 )
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 830 "app/Vuna/Target/Native/Select.vuna"
+# 831 "app/Vuna/Target/Native/Select.vuna"
 let[@tail_mod_cons] rec v_dropUnreachableGo = (fun (mc0 : bool) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) (mc2 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc2 with
-  | Core.C_List__x58__x58_ (dtb__156, dtb__157) -> (match dtb__156 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__158) -> (if (if mc0 then (Core.v_not ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__158) mc1)) else false) then (((v_dropUnreachableGo true) mc1) dtb__157) else (Core.C_List__x58__x58_ (dtb__156, (((v_dropUnreachableGo false) mc1) dtb__157))))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IAlign (dtb__159) -> (Core.C_List__x58__x58_ (dtb__156, (((v_dropUnreachableGo mc0) mc1) dtb__157)))
-  | _ -> (if mc0 then (((v_dropUnreachableGo true) mc1) dtb__157) else (match dtb__156 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__160) -> (Core.C_List__x58__x58_ (dtb__156, (((v_dropUnreachableGo true) mc1) dtb__157)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__161) -> (Core.C_List__x58__x58_ (dtb__156, (((v_dropUnreachableGo true) mc1) dtb__157)))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IRet -> (Core.C_List__x58__x58_ (dtb__156, (((v_dropUnreachableGo true) mc1) dtb__157)))
-  | _ -> (Core.C_List__x58__x58_ (dtb__156, (((v_dropUnreachableGo false) mc1) dtb__157)))
+  | Core.C_List__x58__x58_ (dtb__158, dtb__159) -> (match dtb__158 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__160) -> (if (if mc0 then (Core.v_not ((((B_dContainer_dHashMap.v_member B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__160) mc1)) else false) then (((v_dropUnreachableGo true) mc1) dtb__159) else (Core.C_List__x58__x58_ (dtb__158, (((v_dropUnreachableGo false) mc1) dtb__159))))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IAlign (dtb__161) -> (Core.C_List__x58__x58_ (dtb__158, (((v_dropUnreachableGo mc0) mc1) dtb__159)))
+  | _ -> (if mc0 then (((v_dropUnreachableGo true) mc1) dtb__159) else (match dtb__158 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__162) -> (Core.C_List__x58__x58_ (dtb__158, (((v_dropUnreachableGo true) mc1) dtb__159)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__163) -> (Core.C_List__x58__x58_ (dtb__158, (((v_dropUnreachableGo true) mc1) dtb__159)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IRet -> (Core.C_List__x58__x58_ (dtb__158, (((v_dropUnreachableGo true) mc1) dtb__159)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__158, (((v_dropUnreachableGo false) mc1) dtb__159)))
 ))
 )
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 859 "app/Vuna/Target/Native/Select.vuna"
+# 860 "app/Vuna/Target/Native/Select.vuna"
 let v_addJumpTarget = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) (mc1 : (string, bool) B_dContainer_dHashMap.t_HashMap) -> (match mc0 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IQuadLabel (dtb__162) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__162) true) mc1)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILea (dtb__163, dtb__164) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__164) true) mc1)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__165, dtb__166) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__166) true) mc1)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__167) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__167) true) mc1)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IQuadLabel (dtb__164) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__164) true) mc1)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILea (dtb__165, dtb__166) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__166) true) mc1)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__167, dtb__168) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__168) true) mc1)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__169) -> (((((B_dContainer_dHashMap.v_insert B_dData_dString.v_Hashable_u6a959e8f52297980_uCore_x36_46_x36_String) B_dData_dString.v_Eq_ue3b81211eb806eeb_uCore_x36_46_x36_String) dtb__169) true) mc1)
   | _ -> mc1
 ))
 
-# 856 "app/Vuna/Target/Native/Select.vuna"
+# 857 "app/Vuna/Target/Native/Select.vuna"
 let v_jumpTargets = (fun (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (((B_dData_dList.v_foldl (fun (acc : (string, bool) B_dContainer_dHashMap.t_HashMap) (i : Vuna_dTarget_dNative_dModel.t_Instr) -> ((v_addJumpTarget i) acc))) (B_dContainer_dHashMap.v_ofNames Core.C_List_Nil)) instrs))
 
-# 827 "app/Vuna/Target/Native/Select.vuna"
+# 828 "app/Vuna/Target/Native/Select.vuna"
 let v_dropUnreachable = (fun (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (((v_dropUnreachableGo false) (v_jumpTargets instrs)) instrs))
 
-# 866 "app/Vuna/Target/Native/Select.vuna"
+# 867 "app/Vuna/Target/Native/Select.vuna"
 let v_immFits32 = (fun (n : int) -> (if (n >= (0 - 2147483648)) then (n <= 2147483647) else false))
 
-# 870 "app/Vuna/Target/Native/Select.vuna"
+# 871 "app/Vuna/Target/Native/Select.vuna"
 let v_leaScaleOf = (fun (mc0 : int) -> (if (mc0 = 2) then (B_dData_dMaybe.C_Maybe_Just (1)) else (if (mc0 = 3) then (B_dData_dMaybe.C_Maybe_Just (2)) else (if (mc0 = 5) then (B_dData_dMaybe.C_Maybe_Just (4)) else (if (mc0 = 9) then (B_dData_dMaybe.C_Maybe_Just (8)) else B_dData_dMaybe.C_Maybe_Nothing)))))
 
-# 886 "app/Vuna/Target/Native/Select.vuna"
+# 887 "app/Vuna/Target/Native/Select.vuna"
 let v_isBlockBoundary = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc0 with
   | Vuna_dTarget_dNative_dModel.C_Instr_IRet -> true
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__168, dtb__169) -> true
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__170) -> true
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__171) -> true
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__172) -> true
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__173) -> true
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__170, dtb__171) -> true
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__172) -> true
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__173) -> true
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__174) -> true
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__175) -> true
   | _ -> false
 ))
 
-# 895 "app/Vuna/Target/Native/Select.vuna"
+# 896 "app/Vuna/Target/Native/Select.vuna"
 let v_operandReadsReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Operand) -> (match mc1 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpRip (dtb__174) -> false
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__175) -> false
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__176, dtb__177, dtb__178) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__176) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__177))
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpMemX (dtb__179, dtb__180, dtb__181) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__179) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__180))
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__182, dtb__183) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__182)
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__184) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__184)
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpRip (dtb__176) -> false
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__177) -> false
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpMemS (dtb__178, dtb__179, dtb__180) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__178) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__179))
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpMemX (dtb__181, dtb__182, dtb__183) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__181) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__182))
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__184, dtb__185) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__184)
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__186) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__186)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 905 "app/Vuna/Target/Native/Select.vuna"
+# 906 "app/Vuna/Target/Native/Select.vuna"
 let v_instrReadsReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc1 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromReg (dtb__185, dtb__186) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__186)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromInt (dtb__187, dtb__188) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__188)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmStore (dtb__189, dtb__190) -> ((v_operandReadsReg mc0) dtb__189)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__191) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__191)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmpMaskMem (dtb__192, dtb__193, dtb__194) -> ((v_operandReadsReg mc0) dtb__194)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmBinMem (dtb__195, dtb__196, dtb__197) -> ((v_operandReadsReg mc0) dtb__197)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmLoad (dtb__198, dtb__199) -> ((v_operandReadsReg mc0) dtb__199)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IPush (dtb__200) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__200)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICallReg (dtb__201) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__201)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__202) -> ((v_operandReadsReg mc0) dtb__202)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__203) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__203)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromReg (dtb__187, dtb__188) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__188)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmFromInt (dtb__189, dtb__190) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__190)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmStore (dtb__191, dtb__192) -> ((v_operandReadsReg mc0) dtb__191)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__193) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__193)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmCmpMaskMem (dtb__194, dtb__195, dtb__196) -> ((v_operandReadsReg mc0) dtb__196)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmBinMem (dtb__197, dtb__198, dtb__199) -> ((v_operandReadsReg mc0) dtb__199)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmLoad (dtb__200, dtb__201) -> ((v_operandReadsReg mc0) dtb__201)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IPush (dtb__202) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__202)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICallReg (dtb__203) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__203)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpMem (dtb__204) -> ((v_operandReadsReg mc0) dtb__204)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmpReg (dtb__205) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__205)
   | Vuna_dTarget_dNative_dModel.C_Instr_IRepeCmpsb -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rcx) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rsi)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdi))
   | Vuna_dTarget_dNative_dModel.C_Instr_IRepMovsb -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rcx) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rsi)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdi))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMulSigned (dtb__204) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__204) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IDivUnsigned (dtb__205) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__205) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IDiv (dtb__206) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__206) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMulSigned (dtb__206) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__206) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IDivUnsigned (dtb__207) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__207) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IDiv (dtb__208) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__208) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
   | Vuna_dTarget_dNative_dModel.C_Instr_ICqo -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
-  | Vuna_dTarget_dNative_dModel.C_Instr_INeg (dtb__207) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__207)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__208, dtb__209) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__208) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__209))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__210, dtb__211, dtb__212) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__211) then true else ((v_operandReadsReg mc0) dtb__212))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__213, dtb__214) -> (if ((v_operandReadsReg mc0) dtb__213) then true else ((v_operandReadsReg mc0) dtb__214))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__215, dtb__216, dtb__217) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__216) then true else ((v_operandReadsReg mc0) dtb__217))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__218, dtb__219) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((v_operandReadsReg mc0) dtb__219))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__220, dtb__221, dtb__222, dtb__223) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__221)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__224, dtb__225, dtb__226) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__225)
+  | Vuna_dTarget_dNative_dModel.C_Instr_INeg (dtb__209) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__209)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__210, dtb__211) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__210) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__211))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__212, dtb__213, dtb__214) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__213) then true else ((v_operandReadsReg mc0) dtb__214))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__215, dtb__216) -> (if ((v_operandReadsReg mc0) dtb__215) then true else ((v_operandReadsReg mc0) dtb__216))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__217, dtb__218, dtb__219) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__218) then true else ((v_operandReadsReg mc0) dtb__219))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__220, dtb__221) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((v_operandReadsReg mc0) dtb__221))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__222, dtb__223, dtb__224, dtb__225) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__223)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__226, dtb__227, dtb__228) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__227)
   | Vuna_dTarget_dNative_dModel.C_Instr_IMovzxAl -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__227, dtb__228) -> ((v_operandReadsReg mc0) dtb__228)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMovByteRegOp (dtb__229, dtb__230) -> (if ((v_operandReadsReg mc0) dtb__229) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__230))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMovByteOp (dtb__231, dtb__232) -> ((v_operandReadsReg mc0) dtb__231)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMovFsStore (dtb__233, dtb__234) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__234)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockDec64 (dtb__235) -> ((v_operandReadsReg mc0) dtb__235)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockInc64 (dtb__236) -> ((v_operandReadsReg mc0) dtb__236)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockInc32 (dtb__237) -> ((v_operandReadsReg mc0) dtb__237)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockBts (dtb__238, dtb__239) -> ((v_operandReadsReg mc0) dtb__238)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg64 (dtb__240, dtb__241) -> (if ((v_operandReadsReg mc0) dtb__240) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__241))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg32 (dtb__242, dtb__243) -> (if ((v_operandReadsReg mc0) dtb__242) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__243))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 (dtb__244, dtb__245) -> (if (if ((v_operandReadsReg mc0) dtb__244) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__245)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 (dtb__246, dtb__247) -> (if (if ((v_operandReadsReg mc0) dtb__246) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__247)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp32 (dtb__248, dtb__249) -> ((v_operandReadsReg mc0) dtb__248)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32Mem (dtb__250, dtb__251) -> (if ((v_operandReadsReg mc0) dtb__250) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__251))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__252, dtb__253) -> ((v_operandReadsReg mc0) dtb__253)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__254, dtb__255) -> ((v_operandReadsReg mc0) dtb__255)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__229, dtb__230) -> ((v_operandReadsReg mc0) dtb__230)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMovByteRegOp (dtb__231, dtb__232) -> (if ((v_operandReadsReg mc0) dtb__231) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__232))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMovByteOp (dtb__233, dtb__234) -> ((v_operandReadsReg mc0) dtb__233)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMovFsStore (dtb__235, dtb__236) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__236)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockDec64 (dtb__237) -> ((v_operandReadsReg mc0) dtb__237)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockInc64 (dtb__238) -> ((v_operandReadsReg mc0) dtb__238)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockInc32 (dtb__239) -> ((v_operandReadsReg mc0) dtb__239)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockBts (dtb__240, dtb__241) -> ((v_operandReadsReg mc0) dtb__240)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg64 (dtb__242, dtb__243) -> (if ((v_operandReadsReg mc0) dtb__242) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__243))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg32 (dtb__244, dtb__245) -> (if ((v_operandReadsReg mc0) dtb__244) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__245))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockXadd64 (dtb__246, dtb__247) -> (if ((v_operandReadsReg mc0) dtb__246) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__247))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 (dtb__248, dtb__249) -> (if (if ((v_operandReadsReg mc0) dtb__248) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__249)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 (dtb__250, dtb__251) -> (if (if ((v_operandReadsReg mc0) dtb__250) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__251)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp32 (dtb__252, dtb__253) -> ((v_operandReadsReg mc0) dtb__252)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32Mem (dtb__254, dtb__255) -> (if ((v_operandReadsReg mc0) dtb__254) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__255))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__256, dtb__257) -> ((v_operandReadsReg mc0) dtb__257)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__258, dtb__259) -> ((v_operandReadsReg mc0) dtb__259)
   | _ -> false
 ))
 
-# 952 "app/Vuna/Target/Native/Select.vuna"
+# 954 "app/Vuna/Target/Native/Select.vuna"
 let v_instrWritesReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr) -> (match mc1 with
   | Vuna_dTarget_dNative_dModel.C_Instr_ISyscall -> true
   | Vuna_dTarget_dNative_dModel.C_Instr_ICqo -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IDivUnsigned (dtb__256) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IDiv (dtb__257) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMulSigned (dtb__258) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICallReg (dtb__259) -> true
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICall (dtb__260) -> true
+  | Vuna_dTarget_dNative_dModel.C_Instr_IDivUnsigned (dtb__260) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IDiv (dtb__261) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMulSigned (dtb__262) -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdx))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICallReg (dtb__263) -> true
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICall (dtb__264) -> true
   | Vuna_dTarget_dNative_dModel.C_Instr_IRepeCmpsb -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rcx) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rsi)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdi))
   | Vuna_dTarget_dNative_dModel.C_Instr_IRepMovsb -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rcx) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rsi)) then true else ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rdi))
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 (dtb__261, dtb__262) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 (dtb__263, dtb__264) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg64 (dtb__265, dtb__266) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__266)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg32 (dtb__267, dtb__268) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__268)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToReg (dtb__269, dtb__270) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__269)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToInt (dtb__271, dtb__272) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__271)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IPop (dtb__273) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__273)
-  | Vuna_dTarget_dNative_dModel.C_Instr_INeg (dtb__274) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__274)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__275, dtb__276, dtb__277) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__276)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ISetcc (dtb__278, dtb__279) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__279)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__280, dtb__281, dtb__282) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__281)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__283, dtb__284) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMovFsLoad (dtb__285, dtb__286) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__285)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockXadd64 (dtb__265, dtb__266) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__266)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg64 (dtb__267, dtb__268) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILockCmpxchg32 (dtb__269, dtb__270) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg64 (dtb__271, dtb__272) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__272)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXchg32 (dtb__273, dtb__274) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__274)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToReg (dtb__275, dtb__276) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__275)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IXmmToInt (dtb__277, dtb__278) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__277)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IPop (dtb__279) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__279)
+  | Vuna_dTarget_dNative_dModel.C_Instr_INeg (dtb__280) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__280)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmov (dtb__281, dtb__282, dtb__283) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__282)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ISetcc (dtb__284, dtb__285) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__285)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__286, dtb__287, dtb__288) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__287)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__289, dtb__290) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMovFsLoad (dtb__291, dtb__292) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__291)
   | Vuna_dTarget_dNative_dModel.C_Instr_IMovzxAl -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) Vuna_dTarget_dNative_dModel.C_Reg_Rax)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__287, dtb__288) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__287)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__289) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__289)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__290, dtb__291, dtb__292, dtb__293) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__290)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__294, dtb__295, dtb__296) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__294)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILea (dtb__297, dtb__298) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__297)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__299, dtb__300) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__299)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__301, dtb__302) -> (match dtb__301 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__303) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__303)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMovzx (dtb__293, dtb__294) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__293)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__295) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__295)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__296, dtb__297, dtb__298, dtb__299) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__296)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILeaMem (dtb__300, dtb__301, dtb__302) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__300)
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILea (dtb__303, dtb__304) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__303)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov32 (dtb__305, dtb__306) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__305)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__307, dtb__308) -> (match dtb__307 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__309) -> ((Vuna_dTarget_dNative_dAbi.v_sameReg mc0) dtb__309)
   | _ -> false
 )
   | _ -> false
@@ -676,291 +679,291 @@ let v_instrWritesReg = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vun
 
 # 568 "app/Vuna/Target/Native/Select.vuna"
 let rec v_regDeadAfter = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc1 with
-  | Core.C_List__x58__x58_ (dtb__304, dtb__305) -> (if ((v_instrReadsReg mc0) dtb__304) then false else (if ((v_instrWritesReg mc0) dtb__304) then true else (if (v_scratchKilled dtb__304) then true else ((v_regDeadAfter mc0) dtb__305))))
+  | Core.C_List__x58__x58_ (dtb__310, dtb__311) -> (if ((v_instrReadsReg mc0) dtb__310) then false else (if ((v_instrWritesReg mc0) dtb__310) then true else (if (v_scratchKilled dtb__310) then true else ((v_regDeadAfter mc0) dtb__311))))
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 543 "app/Vuna/Target/Native/Select.vuna"
 let rec v_copyProp = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__306, dtb__307) -> (let nd_uscrut4 = dtb__306 in (match nd_uscrut4 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__308, dtb__309) -> (match dtb__308 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__310) -> (match dtb__309 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__311) -> (if (if (v_isCopyScratch dtb__310) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__310) dtb__311)) else false) then (match dtb__307 with
-  | Core.C_List__x58__x58_ (dtb__312, dtb__313) -> (if (if (if (if (if ((v_instrReadsReg dtb__310) dtb__312) then (Core.v_not ((v_instrWritesReg dtb__310) dtb__312)) else false) then (Core.v_not ((v_instrWritesReg dtb__311) dtb__312)) else false) then (Core.v_not (v_isBlockBoundary dtb__312)) else false) then ((v_regDeadAfter dtb__310) dtb__313) else false) then (let rewritten = (((v_replaceReadReg dtb__310) dtb__311) dtb__312) in (if ((v_instrReadsReg dtb__310) rewritten) then (Core.C_List__x58__x58_ (dtb__306, (v_copyProp dtb__307))) else (Core.C_List__x58__x58_ (rewritten, (v_copyProp dtb__313))))) else (Core.C_List__x58__x58_ (dtb__306, (v_copyProp dtb__307))))
-  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__306, Core.C_List_Nil))
+  | Core.C_List__x58__x58_ (dtb__312, dtb__313) -> (let nd_uscrut4 = dtb__312 in (match nd_uscrut4 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__314, dtb__315) -> (match dtb__314 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__316) -> (match dtb__315 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__317) -> (if (if (v_isCopyScratch dtb__316) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__316) dtb__317)) else false) then (match dtb__313 with
+  | Core.C_List__x58__x58_ (dtb__318, dtb__319) -> (if (if (if (if (if ((v_instrReadsReg dtb__316) dtb__318) then (Core.v_not ((v_instrWritesReg dtb__316) dtb__318)) else false) then (Core.v_not ((v_instrWritesReg dtb__317) dtb__318)) else false) then (Core.v_not (v_isBlockBoundary dtb__318)) else false) then ((v_regDeadAfter dtb__316) dtb__319) else false) then (let rewritten = (((v_replaceReadReg dtb__316) dtb__317) dtb__318) in (if ((v_instrReadsReg dtb__316) rewritten) then (Core.C_List__x58__x58_ (dtb__312, (v_copyProp dtb__313))) else (Core.C_List__x58__x58_ (rewritten, (v_copyProp dtb__319))))) else (Core.C_List__x58__x58_ (dtb__312, (v_copyProp dtb__313))))
+  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__312, Core.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
-) else (Core.C_List__x58__x58_ (dtb__306, (v_copyProp dtb__307))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__306, (v_copyProp dtb__307)))
+) else (Core.C_List__x58__x58_ (dtb__312, (v_copyProp dtb__313))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__312, (v_copyProp dtb__313)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__306, (v_copyProp dtb__307)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__312, (v_copyProp dtb__313)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__306, (v_copyProp dtb__307)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__312, (v_copyProp dtb__313)))
 ))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 796 "app/Vuna/Target/Native/Select.vuna"
+# 797 "app/Vuna/Target/Native/Select.vuna"
 let rec v_raxSafeAfter = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__314, dtb__315) -> (match dtb__314 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__316, dtb__317) -> (match dtb__315 with
-  | Core.C_List__x58__x58_ (dtb__318, dtb__319) -> (if (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__318) then (Core.v_not ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__318)) else false) then true else (v_isSelfXor dtb__318))
+  | Core.C_List__x58__x58_ (dtb__320, dtb__321) -> (match dtb__320 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJcc (dtb__322, dtb__323) -> (match dtb__321 with
+  | Core.C_List__x58__x58_ (dtb__324, dtb__325) -> (if (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__324) then (Core.v_not ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__324)) else false) then true else (v_isSelfXor dtb__324))
   | Core.C_List_Nil -> false
   | _ -> failwith "DT: impossible branch"
 )
   | Vuna_dTarget_dNative_dModel.C_Instr_IRet -> false
-  | _ -> (let nd_uscrut4 = dtb__314 in (match nd_uscrut4 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__320, dtb__321, dtb__322) -> (if (dtb__320 = "xor") then (match dtb__321 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__322 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__323) -> (match dtb__323 with
+  | _ -> (let nd_uscrut4 = dtb__320 in (match nd_uscrut4 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__326, dtb__327, dtb__328) -> (if (dtb__326 = "xor") then (match dtb__327 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__328 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__329) -> (match dtb__329 with
   | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> true
-  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then true else (if (v_isBlockBoundary dtb__314) then false else (v_raxSafeAfter dtb__315))))
+  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then true else (if (v_isBlockBoundary dtb__320) then false else (v_raxSafeAfter dtb__321))))
 )
-  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then true else (if (v_isBlockBoundary dtb__314) then false else (v_raxSafeAfter dtb__315))))
+  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then true else (if (v_isBlockBoundary dtb__320) then false else (v_raxSafeAfter dtb__321))))
 )
-  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then true else (if (v_isBlockBoundary dtb__314) then false else (v_raxSafeAfter dtb__315))))
-) else (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then true else (if (v_isBlockBoundary dtb__314) then false else (v_raxSafeAfter dtb__315)))))
-  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__314) then true else (if (v_isBlockBoundary dtb__314) then false else (v_raxSafeAfter dtb__315))))
+  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then true else (if (v_isBlockBoundary dtb__320) then false else (v_raxSafeAfter dtb__321))))
+) else (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then true else (if (v_isBlockBoundary dtb__320) then false else (v_raxSafeAfter dtb__321)))))
+  | _ -> (if ((v_instrReadsReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then false else (if ((v_instrWritesReg Vuna_dTarget_dNative_dModel.C_Reg_Rax) dtb__320) then true else (if (v_isBlockBoundary dtb__320) then false else (v_raxSafeAfter dtb__321))))
 ))
 )
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 727 "app/Vuna/Target/Native/Select.vuna"
+# 728 "app/Vuna/Target/Native/Select.vuna"
 let rec v_cleanupOnce = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__324, dtb__325) -> (match dtb__325 with
-  | Core.C_List__x58__x58_ (dtb__326, dtb__327) -> (let nd_uscrut7 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__324; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__326 } in (match nd_uscrut7 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__328; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__329 } -> (match dtb__328 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__330, dtb__331) -> (match dtb__330 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__332) -> (match dtb__331 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__333) -> (if (dtb__333 = 0) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__332, dtb__332)), (v_cleanupOnce dtb__325))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | Core.C_List__x58__x58_ (dtb__330, dtb__331) -> (match dtb__331 with
+  | Core.C_List__x58__x58_ (dtb__332, dtb__333) -> (let nd_uscrut7 = { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__330; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__332 } in (match nd_uscrut7 with
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__334; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__335 } -> (match dtb__334 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__336, dtb__337) -> (match dtb__336 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__338) -> (match dtb__337 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__339) -> (if (dtb__339 = 0) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__338, dtb__338)), (v_cleanupOnce dtb__331))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__334, dtb__335) -> (match dtb__334 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__336) -> (match dtb__336 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__335 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__337) -> (match dtb__329 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__338, dtb__339) -> (match dtb__338 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__339 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if (if (v_isCalleeSaved dtb__337) then (v_raxSafeAfter dtb__327) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__337, dtb__337)), (v_cleanupOnce dtb__327))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-)
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-)
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__340, dtb__341) -> (match dtb__340 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__340, dtb__341) -> (match dtb__340 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__342) -> (match dtb__342 with
   | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__341 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__343) -> (if (if (v_isCalleeSaved dtb__337) then (v_raxSafeAfter dtb__327) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__337)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__343)))), (v_cleanupOnce dtb__327))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__343) -> (match dtb__335 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__344, dtb__345) -> (match dtb__344 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__345 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if (if (v_isCalleeSaved dtb__343) then (v_raxSafeAfter dtb__333) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITest (dtb__343, dtb__343)), (v_cleanupOnce dtb__333))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
 )
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
 )
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__346, dtb__347) -> (match dtb__346 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__348) -> (match dtb__348 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__347 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__349) -> (if (if (v_isCalleeSaved dtb__343) then (v_raxSafeAfter dtb__333) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__343)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__349)))), (v_cleanupOnce dtb__333))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
 )
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__344, dtb__345, dtb__346) -> (if (dtb__344 = "imul") then (match dtb__346 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__347) -> (if (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__345)) then (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))) else (match (v_leaScaleOf dtb__347) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__348) -> (let nd_uscrut22 = dtb__327 in (match nd_uscrut22 with
-  | Core.C_List__x58__x58_ (dtb__349, dtb__350) -> (match dtb__349 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__351, dtb__352, dtb__353) -> (if (dtb__351 = "add") then (match dtb__353 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__354) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__352) dtb__336) then (v_immFits32 dtb__354) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__337, dtb__348, dtb__354)), (v_cleanupOnce dtb__350))) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__337, dtb__348, 0)), (v_cleanupOnce dtb__325))))
-  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__337, dtb__348, 0)), (v_cleanupOnce dtb__327)))
-) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__337, dtb__348, 0)), (v_cleanupOnce dtb__327))))
-  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__337, dtb__348, 0)), (v_cleanupOnce dtb__327)))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
 )
-  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__337, dtb__348, 0)), (v_cleanupOnce dtb__327)))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__350, dtb__351, dtb__352) -> (if (dtb__350 = "imul") then (match dtb__352 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__353) -> (if (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__351)) then (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))) else (match (v_leaScaleOf dtb__353) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__354) -> (let nd_uscrut22 = dtb__333 in (match nd_uscrut22 with
+  | Core.C_List__x58__x58_ (dtb__355, dtb__356) -> (match dtb__355 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__357, dtb__358, dtb__359) -> (if (dtb__357 = "add") then (match dtb__359 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__360) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__358) dtb__342) then (v_immFits32 dtb__360) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__343, dtb__354, dtb__360)), (v_cleanupOnce dtb__356))) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__343, dtb__354, 0)), (v_cleanupOnce dtb__331))))
+  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__343, dtb__354, 0)), (v_cleanupOnce dtb__333)))
+) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__343, dtb__354, 0)), (v_cleanupOnce dtb__333))))
+  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__343, dtb__354, 0)), (v_cleanupOnce dtb__333)))
+)
+  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__343, dtb__354, 0)), (v_cleanupOnce dtb__333)))
 ))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-  | _ -> failwith "DT: impossible branch"
-))
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-) else (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))))
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__337) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-)
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__355, dtb__356) -> (match dtb__329 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__357, dtb__358) -> (match dtb__357 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__359) -> (match dtb__358 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__360) -> (match dtb__360 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__359) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))) else (if (v_raxSafeAfter dtb__327) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__359)), (Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__355, dtb__356)))), (v_cleanupOnce dtb__327))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__361) -> (match dtb__329 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__362, dtb__363) -> (match dtb__362 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__364) -> (match dtb__363 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__365) -> (match dtb__365 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__364) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))) else (if (v_raxSafeAfter dtb__327) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__364)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__361)))), (v_cleanupOnce dtb__327))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__366, dtb__367, dtb__368) -> (if (dtb__366 = "and") then (match dtb__368 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__369) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__369) dtb__336) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__367) dtb__336)) else false) then (dtb__361 = 4294967295) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__367)), (v_cleanupOnce dtb__327))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-)
-  | _ -> (match dtb__335 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__370) -> (match dtb__329 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__371, dtb__372, dtb__373) -> (if (dtb__371 = "imul") then (match dtb__373 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__374) -> (if (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__372)) then (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))) else (match (v_leaScaleOf dtb__374) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__375) -> (let nd_uscrut22 = dtb__327 in (match nd_uscrut22 with
-  | Core.C_List__x58__x58_ (dtb__376, dtb__377) -> (match dtb__376 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__378, dtb__379, dtb__380) -> (if (dtb__378 = "add") then (match dtb__380 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__381) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__379) dtb__336) then (v_immFits32 dtb__381) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__370, dtb__375, dtb__381)), (v_cleanupOnce dtb__377))) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__370, dtb__375, 0)), (v_cleanupOnce dtb__325))))
-  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__370, dtb__375, 0)), (v_cleanupOnce dtb__327)))
-) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__370, dtb__375, 0)), (v_cleanupOnce dtb__327))))
-  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__370, dtb__375, 0)), (v_cleanupOnce dtb__327)))
-)
-  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__336, dtb__370, dtb__375, 0)), (v_cleanupOnce dtb__327)))
-))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
   | _ -> failwith "DT: impossible branch"
 ))
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__370) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-) else (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__370) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))))
-  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__336) dtb__370) then (v_cleanupOnce dtb__325) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+) else (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__343) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
 )
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__382) -> (match dtb__329 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__383, dtb__384, dtb__385) -> (if (dtb__383 = "and") then (match dtb__385 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__386) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__386) dtb__336) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__384) dtb__336)) else false) then (dtb__382 = 4294967295) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__384)), (v_cleanupOnce dtb__327))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__361, dtb__362) -> (match dtb__335 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__363, dtb__364) -> (match dtb__363 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__365) -> (match dtb__364 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__366) -> (match dtb__366 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__365) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))) else (if (v_raxSafeAfter dtb__333) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__365)), (Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__361, dtb__362)))), (v_cleanupOnce dtb__333))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__387, dtb__388, dtb__389) -> (if (dtb__387 = "imul") then (match dtb__389 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__390) -> (match dtb__329 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__391, dtb__392, dtb__393) -> (if (dtb__391 = "add") then (match dtb__393 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__394) -> (match (v_leaScaleOf dtb__390) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__395) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__388) dtb__392) then (v_immFits32 dtb__394) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__388, dtb__388, dtb__395, dtb__394)), (v_cleanupOnce dtb__327))) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325))))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-  | _ -> failwith "DT: impossible branch"
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__367) -> (match dtb__335 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__368, dtb__369) -> (match dtb__368 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__370) -> (match dtb__369 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__371) -> (match dtb__371 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__370) Vuna_dTarget_dNative_dModel.C_Reg_Rax) then (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))) else (if (v_raxSafeAfter dtb__333) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IMov ((Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__370)), (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__367)))), (v_cleanupOnce dtb__333))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
-  | _ -> (match (v_leaScaleOf dtb__390) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__396) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__388, dtb__388, dtb__396, 0)), (v_cleanupOnce dtb__325)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-  | _ -> failwith "DT: impossible branch"
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
-) else (match (v_leaScaleOf dtb__390) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__397) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__388, dtb__388, dtb__397, 0)), (v_cleanupOnce dtb__325)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__372, dtb__373, dtb__374) -> (if (dtb__372 = "and") then (match dtb__374 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__375) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__375) dtb__342) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__373) dtb__342)) else false) then (dtb__367 = 4294967295) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__373)), (v_cleanupOnce dtb__333))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+)
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+)
+  | _ -> (match dtb__341 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__376) -> (match dtb__335 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__377, dtb__378, dtb__379) -> (if (dtb__377 = "imul") then (match dtb__379 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__380) -> (if (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__378)) then (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))) else (match (v_leaScaleOf dtb__380) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__381) -> (let nd_uscrut22 = dtb__333 in (match nd_uscrut22 with
+  | Core.C_List__x58__x58_ (dtb__382, dtb__383) -> (match dtb__382 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__384, dtb__385, dtb__386) -> (if (dtb__384 = "add") then (match dtb__386 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__387) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__385) dtb__342) then (v_immFits32 dtb__387) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__376, dtb__381, dtb__387)), (v_cleanupOnce dtb__383))) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__376, dtb__381, 0)), (v_cleanupOnce dtb__331))))
+  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__376, dtb__381, 0)), (v_cleanupOnce dtb__333)))
+) else (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__376, dtb__381, 0)), (v_cleanupOnce dtb__333))))
+  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__376, dtb__381, 0)), (v_cleanupOnce dtb__333)))
+)
+  | _ -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__342, dtb__376, dtb__381, 0)), (v_cleanupOnce dtb__333)))
+))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
   | _ -> failwith "DT: impossible branch"
 ))
-  | _ -> (match (v_leaScaleOf dtb__390) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__398) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__388, dtb__388, dtb__398, 0)), (v_cleanupOnce dtb__325)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__376) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+) else (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__376) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))))
+  | _ -> (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__342) dtb__376) then (v_cleanupOnce dtb__331) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+)
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__388) -> (match dtb__335 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__389, dtb__390, dtb__391) -> (if (dtb__389 = "and") then (match dtb__391 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__392) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__392) dtb__342) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__390) dtb__342)) else false) then (dtb__388 = 4294967295) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ITrunc32 (dtb__390)), (v_cleanupOnce dtb__333))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+)
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+)
+)
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+)
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__393, dtb__394, dtb__395) -> (if (dtb__393 = "imul") then (match dtb__395 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__396) -> (match dtb__335 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__397, dtb__398, dtb__399) -> (if (dtb__397 = "add") then (match dtb__399 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__400) -> (match (v_leaScaleOf dtb__396) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__401) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__394) dtb__398) then (v_immFits32 dtb__400) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__394, dtb__394, dtb__401, dtb__400)), (v_cleanupOnce dtb__333))) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331))))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+  | _ -> failwith "DT: impossible branch"
+)
+  | _ -> (match (v_leaScaleOf dtb__396) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__402) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__394, dtb__394, dtb__402, 0)), (v_cleanupOnce dtb__331)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+  | _ -> failwith "DT: impossible branch"
+)
+) else (match (v_leaScaleOf dtb__396) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__403) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__394, dtb__394, dtb__403, 0)), (v_cleanupOnce dtb__331)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+  | _ -> failwith "DT: impossible branch"
+))
+  | _ -> (match (v_leaScaleOf dtb__396) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__404) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__394, dtb__394, dtb__404, 0)), (v_cleanupOnce dtb__331)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
   | _ -> failwith "DT: impossible branch"
 )
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-) else (if (dtb__387 = "imul") then (match dtb__389 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__399) -> (match (v_leaScaleOf dtb__399) with
-  | B_dData_dMaybe.C_Maybe_Just (dtb__400) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__388, dtb__388, dtb__400, 0)), (v_cleanupOnce dtb__325)))
-  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+) else (if (dtb__393 = "imul") then (match dtb__395 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__405) -> (match (v_leaScaleOf dtb__405) with
+  | B_dData_dMaybe.C_Maybe_Just (dtb__406) -> (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ILeaScale (dtb__394, dtb__394, dtb__406, 0)), (v_cleanupOnce dtb__331)))
+  | B_dData_dMaybe.C_Maybe_Nothing -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
   | _ -> failwith "DT: impossible branch"
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
-) else (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__324, (v_cleanupOnce dtb__325)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
+) else (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__330, (v_cleanupOnce dtb__331)))
 )
   | _ -> failwith "DT: impossible branch"
 ))
-  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__324, Core.C_List_Nil))
+  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__330, Core.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 )
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 718 "app/Vuna/Target/Native/Select.vuna"
+# 719 "app/Vuna/Target/Native/Select.vuna"
 let rec v_cleanupFix = (fun (fuel : int) (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (if (fuel <= 0) then instrs else (let once = (v_cleanupOnce instrs) in (if ((B_dData_dList.v_length once) = (B_dData_dList.v_length instrs)) then once else ((v_cleanupFix (fuel - 1)) once)))))
 
 # 528 "app/Vuna/Target/Native/Select.vuna"
 let v_cleanup = (fun (instrs : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (let folded = ((v_cleanupFix 8) instrs) in (let copied = (v_copyProp folded) in (let switched = (v_switchCopy copied) in (let tested = ((v_dropRedundantTests (v_jumpTargets switched)) switched) in (if (v_hasJumpTable tested) then tested else (v_dropUnreachable tested)))))))
 
-# 879 "app/Vuna/Target/Native/Select.vuna"
+# 880 "app/Vuna/Target/Native/Select.vuna"
 let rec v_regFreeAhead = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Reg) (mc1 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc1 with
-  | Core.C_List__x58__x58_ (dtb__401, dtb__402) -> (if ((v_instrReadsReg mc0) dtb__401) then false else (if ((v_instrWritesReg mc0) dtb__401) then true else (if (v_isBlockBoundary dtb__401) then true else ((v_regFreeAhead mc0) dtb__402))))
+  | Core.C_List__x58__x58_ (dtb__407, dtb__408) -> (if ((v_instrReadsReg mc0) dtb__407) then false else (if ((v_instrWritesReg mc0) dtb__407) then true else (if (v_isBlockBoundary dtb__407) then true else ((v_regFreeAhead mc0) dtb__408))))
   | Core.C_List_Nil -> true
   | _ -> failwith "DT: impossible branch"
 ))
 
 # 483 "app/Vuna/Target/Native/Select.vuna"
 let rec v_peephole = (fun (mc0 : Vuna_dTarget_dNative_dModel.t_Instr Core.t_List) -> (match mc0 with
-  | Core.C_List__x58__x58_ (dtb__403, dtb__404) -> (match dtb__404 with
-  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__403, Core.C_List_Nil))
-  | _ -> (match dtb__404 with
-  | Core.C_List__x58__x58_ (dtb__405, dtb__406) -> (let nd_uscrut7 = dtb__403 in (match nd_uscrut7 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__407, dtb__408) -> (match dtb__407 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__409) -> (match dtb__408 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__410) -> (if (if (Core.v_not (v_immFits32 dtb__410)) then true else (Core.v_not (v_isScratchReg dtb__409))) then (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404))) else (let nd_uscrut12 = dtb__405 in (match nd_uscrut12 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__411, dtb__412) -> (match dtb__412 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__413) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__413) dtb__409) then ((v_regFreeAhead dtb__409) dtb__406) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__411, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__410)))), (v_peephole dtb__406))) else (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | Core.C_List__x58__x58_ (dtb__409, dtb__410) -> (match dtb__410 with
+  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__409, Core.C_List_Nil))
+  | _ -> (match dtb__410 with
+  | Core.C_List__x58__x58_ (dtb__411, dtb__412) -> (let nd_uscrut7 = dtb__409 in (match nd_uscrut7 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__413, dtb__414) -> (match dtb__413 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__415) -> (match dtb__414 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__416) -> (if (if (Core.v_not (v_immFits32 dtb__416)) then true else (Core.v_not (v_isScratchReg dtb__415))) then (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410))) else (let nd_uscrut12 = dtb__411 in (match nd_uscrut12 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__417, dtb__418) -> (match dtb__418 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__419) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__419) dtb__415) then ((v_regFreeAhead dtb__415) dtb__412) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_ICmp (dtb__417, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__416)))), (v_peephole dtb__412))) else (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__414, dtb__415) -> (match dtb__415 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__416) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__416) dtb__409) then ((v_regFreeAhead dtb__409) dtb__406) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__414, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__410)))), (v_peephole dtb__406))) else (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__420, dtb__421) -> (match dtb__421 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__422) -> (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__422) dtb__415) then ((v_regFreeAhead dtb__415) dtb__412) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBin (dtb__420, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__416)))), (v_peephole dtb__412))) else (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__417, dtb__418, dtb__419) -> (match dtb__419 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__420) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__420) dtb__409) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__418) dtb__409)) else false) then ((v_regFreeAhead dtb__409) dtb__406) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__417, dtb__418, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__410)))), (v_peephole dtb__406))) else (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__423, dtb__424, dtb__425) -> (match dtb__425 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__426) -> (if (if (if ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__426) dtb__415) then (Core.v_not ((Vuna_dTarget_dNative_dAbi.v_sameReg dtb__424) dtb__415)) else false) then ((v_regFreeAhead dtb__415) dtb__412) else false) then (Core.C_List__x58__x58_ ((Vuna_dTarget_dNative_dModel.C_Instr_IBinReg (dtb__423, dtb__424, (Vuna_dTarget_dNative_dModel.C_Operand_OpImm (dtb__416)))), (v_peephole dtb__412))) else (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )))
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__421, dtb__422) -> (match dtb__421 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rbp -> (match dtb__408 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__423) -> (match dtb__423 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (let nd_uscrut13 = dtb__405 in (match nd_uscrut13 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__424, dtb__425) -> (match dtb__424 with
-  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__426) -> (match dtb__426 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__425 with
   | Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__427, dtb__428) -> (match dtb__427 with
-  | Vuna_dTarget_dNative_dModel.C_Reg_Rbp -> (if (dtb__422 = dtb__428) then (v_peephole (Core.C_List__x58__x58_ (dtb__403, dtb__406))) else (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rbp -> (match dtb__414 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__429) -> (match dtb__429 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (let nd_uscrut13 = dtb__411 in (match nd_uscrut13 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_IMov (dtb__430, dtb__431) -> (match dtb__430 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpReg (dtb__432) -> (match dtb__432 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rax -> (match dtb__431 with
+  | Vuna_dTarget_dNative_dModel.C_Operand_OpMem (dtb__433, dtb__434) -> (match dtb__433 with
+  | Vuna_dTarget_dNative_dModel.C_Reg_Rbp -> (if (dtb__428 = dtb__434) then (v_peephole (Core.C_List__x58__x58_ (dtb__409, dtb__412))) else (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 ))
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__429) -> (match dtb__405 with
-  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__430) -> (if (dtb__429 = dtb__430) then (v_peephole dtb__404) else (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404))))
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | Vuna_dTarget_dNative_dModel.C_Instr_IJmp (dtb__435) -> (match dtb__411 with
+  | Vuna_dTarget_dNative_dModel.C_Instr_ILabel (dtb__436) -> (if (dtb__435 = dtb__436) then (v_peephole dtb__410) else (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410))))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 )
-  | _ -> (Core.C_List__x58__x58_ (dtb__403, (v_peephole dtb__404)))
+  | _ -> (Core.C_List__x58__x58_ (dtb__409, (v_peephole dtb__410)))
 ))
-  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__403, Core.C_List_Nil))
+  | Core.C_List_Nil -> (Core.C_List__x58__x58_ (dtb__409, Core.C_List_Nil))
   | _ -> failwith "DT: impossible branch"
 )
 )
