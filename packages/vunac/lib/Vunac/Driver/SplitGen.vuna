@@ -78,7 +78,8 @@ unitOfLocName name =
 -- 入口单元在定义求值**之前**就开启回栈记录（零参 `main` 在模块初始化期求值，
 -- 早于 main 钩子的 try；初始化异常靠当时已开启的回栈打印 vuna 位置帧）。
 mainInitPrologue : String
-mainInitPrologue = "open Vuna_runtime\nlet () = dt_record_backtrace true\n"
+mainInitPrologue =
+  "open Vuna_runtime\nlet () = dt_record_backtrace true\nlet () = dtp_perf_start ()\n"
 
 -- ---------------------------------------------------------------
 -- 按归属过滤 + 生成

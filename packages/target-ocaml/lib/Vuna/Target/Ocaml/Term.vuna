@@ -82,19 +82,67 @@ external dt_gc_set : dt_gc_control -> unit = \"caml_gc_set\"
 let () =
   let c = dt_gc_get () in
   dt_gc_set { c with dt_gc_minor_heap_size = 1048576; dt_gc_space_overhead = 200 }
+let dtp_perf_on = lazy ((try Sys.getenv \"VN_PERF_STATS\" with Not_found -> \"\") <> \"\")
+(* `Gc.allocated_bytes ()` 每次调用会为返回的 float 自分配一次；差值里固定带上起点那一次。
+   启动时标定一次，稳态差值减掉它，零分配才读成 0。 *)
+let dtp_probe_overhead = lazy (
+  let a = Gc.allocated_bytes () in
+  int_of_float (Gc.allocated_bytes () -. a))
+let dtp_perf_alloc0 = ref 0.0
+let dtp_perf_minor0 = ref 0
+let dtp_perf_major0 = ref 0
+let dtp_perf_end_alloc = ref 0.0
+let dtp_perf_end_minor = ref 0
+let dtp_perf_end_major = ref 0
+let dtp_perf_ended = ref false
+let dtp_perf_start () =
+  if Lazy.force dtp_perf_on then begin
+    let s = dt_gc_quick_stat () in
+    dtp_perf_minor0 := s.dt_gs_minor_collections;
+    dtp_perf_major0 := s.dt_gs_major_collections;
+    prerr_string
+      (\"VN_PERF_START allocated_bytes=\" ^ string_of_int (int_of_float (Gc.allocated_bytes ()))
+       ^ \" minor_collections=\" ^ string_of_int s.dt_gs_minor_collections
+       ^ \" major_collections=\" ^ string_of_int s.dt_gs_major_collections ^ \"\\n\");
+    (* 基线取在起始行打印之后：读数自身的分配不能算进稳态差值。 *)
+    dtp_perf_alloc0 := Gc.allocated_bytes ();
+    dtp_perf_end_alloc := !dtp_perf_alloc0;
+    dtp_perf_end_minor := s.dt_gs_minor_collections;
+    dtp_perf_end_major := s.dt_gs_major_collections;
+    dtp_perf_ended := false
+  end
+let dtp_perf_end () =
+  if Lazy.force dtp_perf_on then begin
+    (* 先读累计分配，再取 `quick_stat`：后者的 record 分配不能算进稳态。 *)
+    dtp_perf_end_alloc := Gc.allocated_bytes ();
+    let s = dt_gc_quick_stat () in
+    dtp_perf_end_minor := s.dt_gs_minor_collections;
+    dtp_perf_end_major := s.dt_gs_major_collections;
+    dtp_perf_ended := true
+  end
 let () =
   if (try Sys.getenv \"VN_PERF_STATS\" with Not_found -> \"\") <> \"\" then
     at_exit (fun () ->
       let s = dt_gc_quick_stat () in
       let w = float_of_int Sys.word_size /. 8. in
       let allocated = (s.dt_gs_minor_words +. s.dt_gs_major_words -. s.dt_gs_promoted_words) *. w in
+      let ealloc = if !dtp_perf_ended then !dtp_perf_end_alloc else Gc.allocated_bytes () in
+      let eminor = if !dtp_perf_ended then !dtp_perf_end_minor else s.dt_gs_minor_collections in
+      let emajor = if !dtp_perf_ended then !dtp_perf_end_major else s.dt_gs_major_collections in
+      let steady = ealloc -. !dtp_perf_alloc0 -. float_of_int (Lazy.force dtp_probe_overhead) in
+      let steady = if steady < 0.0 then 0.0 else steady in
       prerr_string
         (\"VN_PERF minor_words=\" ^ string_of_int (int_of_float s.dt_gs_minor_words)
          ^ \" major_words=\" ^ string_of_int (int_of_float s.dt_gs_major_words)
          ^ \" minor_collections=\" ^ string_of_int s.dt_gs_minor_collections
          ^ \" major_collections=\" ^ string_of_int s.dt_gs_major_collections
          ^ \" top_heap_words=\" ^ string_of_int s.dt_gs_top_heap_words
-         ^ \" allocated_words=\" ^ string_of_int (int_of_float allocated) ^ \"\\n\"))
+         ^ \" allocated_words=\" ^ string_of_int (int_of_float allocated)
+         ^ \" allocated_bytes=\" ^ string_of_int (int_of_float (Gc.allocated_bytes ()))
+         ^ \" steady_alloc_bytes=\" ^ string_of_int (int_of_float steady)
+         ^ \" steady_minor_collections=\" ^ string_of_int (eminor - !dtp_perf_minor0)
+         ^ \" steady_major_collections=\" ^ string_of_int (emajor - !dtp_perf_major0)
+         ^ \"\\n\"))
 let bi_add a b = a + b
 let bi_sub a b = a - b
 let bi_mul a b = a * b
@@ -3506,11 +3554,11 @@ genEntryHook st entry printResult =
                       (wrappedText, st4) =>
                         let
                           body = "dtp_sched_main (fun () -> ${firstOf runP} ${wrappedText})"
-                        in OkC (hookText (renderTerm showTerm) body printResult, st4.gsDeps)
+                        in OkC (hookText (renderTerm showTerm) body printResult True, st4.gsDeps)
               False =>
                 let
                   mainP = genValueRef st1 (irEntryMainOf entry)
-                in OkC (hookText (renderTerm showTerm) (firstOf mainP) printResult, (secondOf mainP).gsDeps)
+                in OkC (hookText (renderTerm showTerm) (firstOf mainP) printResult False, (secondOf mainP).gsDeps)
     )
 
 -- handlers 左折：`(${hRef} ${acc})`（行顺序：后出现的包在外层）。
@@ -3521,8 +3569,19 @@ foldHandlers st acc (h :: rest) =
     p = genValueRef st h
   in foldHandlers (secondOf p) "(${firstOf p} ${acc})" rest
 
-hookText : String -> String -> Bool -> String
-hookText showText body printResult =
+hookText : String -> String -> Bool -> Bool -> String
+hookText showText body printResult isAction =
   let
-    action = if printResult then "print_endline (${showText} (${body}))" else "ignore (${body})"
-  in "\nlet () =\n  dt_record_backtrace true;\n  try ${action}\n  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2\n"
+    actionStmt =
+      if printResult then
+        "let r = try ${body} with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2 in\n  dtp_perf_end ();\n  print_endline (${showText} r)"
+      else
+        "let _r = try ${body} with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2 in\n  dtp_perf_end ()"
+    pureStmt =
+      if printResult then
+        "dtp_perf_end ();\n  try print_endline (${showText} (${body}))\n  with e -> dt_report_exn e (dt_get_raw_backtrace ()); exit 2"
+      else
+        "dtp_perf_end ();\n  ignore (${body})"
+  in "\nlet () =\n  dt_record_backtrace true;\n  "
+    ++ (if isAction then "dtp_perf_start ();\n  " else "")
+    ++ (if isAction then actionStmt else pureStmt) ++ "\n"
