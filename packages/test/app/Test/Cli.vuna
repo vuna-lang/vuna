@@ -88,7 +88,7 @@ testOptsOf : Parsed -> Int -> Int -> Maybe (Int, Int) -> PkgTestOpts
 testOptsOf parsed jobs timeout shard =
   PkgTestOpts
     (append (flagValues parsed "filter") (flagValues parsed "only"))
-    (flagValues parsed "tier")
+    (flagValues parsed "cost")
     (flagValues parsed "matrix")
     (flagValues parsed "area")
     (flagValues parsed "backend")
@@ -266,7 +266,7 @@ suiteOptsOf parsed jobs timeout exec shard repeat seed =
     (flagSet parsed "timings")
     (flagSet parsed "strict-skips")
     (flagSet parsed "audit")
-    (flagValues parsed "tier")
+    (flagValues parsed "cost")
     (flagValues parsed "matrix")
     (flagValues parsed "backend")
     (flagValues parsed "area")

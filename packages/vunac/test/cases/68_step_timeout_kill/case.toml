@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/68_step_timeout_kill"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["tests", "toolchain"]
 
@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "rm -rf \"$TMPDIR/tk\"\nmkdir -p \"$TMPDIR/tk/pkg/test/cases/a\"\nprintf '%s\\n' '[package]' 'name = \"timeout-kill\"' > \"$TMPDIR/tk/pkg/vuna.toml\"\ncat > \"$TMPDIR/tk/worker.sh\" <<'WORKER'\n#!/bin/sh\nsleep 60 &\necho $! > \"$1\"\nwait\nWORKER\ncat > \"$TMPDIR/tk/pkg/test/cases/a/case.toml\" <<'SIDECAR'\n[case]\nid = \"a\"\ntier = \"e2e\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"$TMPDIR/tk/worker.sh\", \"$TMPDIR/tk/pid\"]\nmerge = true\ntimeout = 2\nSIDECAR\n"]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/tk\"\nmkdir -p \"$TMPDIR/tk/pkg/test/cases/a\"\nprintf '%s\\n' '[package]' 'name = \"timeout-kill\"' > \"$TMPDIR/tk/pkg/vuna.toml\"\ncat > \"$TMPDIR/tk/worker.sh\" <<'WORKER'\n#!/bin/sh\nsleep 60 &\necho $! > \"$1\"\nwait\nWORKER\ncat > \"$TMPDIR/tk/pkg/test/cases/a/case.toml\" <<'SIDECAR'\n[case]\nid = \"a\"\ncost = \"slow\"\n\n[policy]\ntimeout = 300\n\n[[observe]]\nexec = [\"sh\", \"$TMPDIR/tk/worker.sh\", \"$TMPDIR/tk/pid\"]\nmerge = true\ntimeout = 2\nSIDECAR\n"]
 merge = true
 timeout = 300
 [[observe]]

@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/116_lint_fixity_scope"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 

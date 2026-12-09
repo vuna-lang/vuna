@@ -39,12 +39,12 @@ body =
       run
       [EExit 0, EContains "SIZE_CAP", EContains "SIZE_EXACT", ENotContains "SIZE_BAD", ENotContains "SIZE_OFF"]
 
--- | 内部：e2e 元数据（与 corpus family 同 tier / areas）。
+-- | 内部：slow 元数据（与 corpus family 同 cost / areas）。
 metaOf : String -> TCase.Meta
 metaOf matrix =
   TCase.Meta
     ["declarative", "area:tests"]
-    "e2e"
+    "slow"
     (Matrix.labelsOf matrix)
     TCase.Process
     TCase.Shared

@@ -53,8 +53,8 @@ import Test.Source as TSource
 export record PkgTestOpts where
   -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/typed/<rel>` 做子串匹配。
   pkgFilters : List String
-  -- | `--tier NAME`（可重复）。
-  pkgTiers : List String
+  -- | `--cost NAME`（可重复）。
+  pkgCosts : List String
   -- | `--matrix NAME`（可重复）。
   pkgMatrices : List String
   -- | `--area NAME`（可重复；匹配 `area:<name>` tag）。
@@ -386,7 +386,7 @@ driverOf opts sources =
         []
         opts.pkgFilters
         (map (\a => "area:${a}") opts.pkgAreas)
-        opts.pkgTiers
+        opts.pkgCosts
         opts.pkgMatrices
         opts.pkgBackends
         opts.pkgJobs
@@ -739,7 +739,7 @@ sidecarCase sctx cap sidecar =
     meta =
       TCase.Meta
         tags
-        sidecar.scTier
+        sidecar.scCost
         (Matrix.labelsOf sidecar.scMatrix)
         TCase.Process
         (if sidecar.scIsolated then TCase.Private else TCase.Shared)
@@ -864,7 +864,7 @@ execMeta sidecar =
     tags = append ["executor", "area:tests"] (map (\a => "area:${a}") sidecar.scAreas)
   in TCase.Meta
     tags
-    sidecar.scTier
+    sidecar.scCost
     (Matrix.labelsOf sidecar.scMatrix)
     TCase.Process
     (if sidecar.scIsolated then TCase.Private else TCase.Shared)
@@ -1636,7 +1636,7 @@ caseEntry c = "    Case \"${escapeStr c.tcName}\" (${metaLiteral c.tcMeta}) Read
 
 metaLiteral : TCase.Meta -> String
 metaLiteral m =
-  "Meta [${join ", " (map quote m.metaTags)}] \"${escapeStr m.metaTier}\" [${join ", " (map quote m.metaLabels)}] ${laneText m.metaLane} ${isoText m.metaIsolation} ${strFromInt m.metaTimeoutSecs} ${strFromInt m.metaCostHint}"
+  "Meta [${join ", " (map quote m.metaTags)}] \"${escapeStr m.metaCost}\" [${join ", " (map quote m.metaLabels)}] ${laneText m.metaLane} ${isoText m.metaIsolation} ${strFromInt m.metaTimeoutSecs} ${strFromInt m.metaCostHint}"
 
 laneText : TCase.Lane -> String
 laneText TCase.InProc = "InProc"

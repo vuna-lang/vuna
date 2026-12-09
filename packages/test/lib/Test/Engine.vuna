@@ -43,8 +43,8 @@ export record EngineOpts where
   optsFilters : List String
   -- | 只跑带这些 tag 的 case（空 = 不过滤）。
   optsTags : List String
-  -- | 只跑这些 tier（空 = 不过滤）。
-  optsTiers : List String
+  -- | 只跑这些成本层（空 = 不过滤）。
+  optsCosts : List String
   -- | 只跑这些矩阵分类（空 = 不过滤）。
   optsMatrices : List String
   -- | 只跑这些后端（`all` 恒真；空 = 不过滤）。
@@ -60,13 +60,13 @@ export record EngineOpts where
 export defaultOpts : EngineOpts
 defaultOpts = EngineOpts [] [] [] [] [] [] 1 False False
 
--- | 按 tier 选择。
-export selectTiers : List String -> CaseSet -> CaseSet
-selectTiers tiers p =
-  if listEmpty tiers then
+-- | 按成本层选择。
+export selectCosts : List String -> CaseSet -> CaseSet
+selectCosts costs p =
+  if listEmpty costs then
     p
   else
-    { p | projectCases = filter (\c => memName (caseTierOf c) tiers) p.projectCases }
+    { p | projectCases = filter (\c => memName (caseCostOf c) costs) p.projectCases }
 
 -- | 按矩阵分类选择（`--matrix layer:pure` 命中 `layer:` 标签，其余命中 `matrix:` 标签）。
 export selectMatrices : List String -> CaseSet -> CaseSet
@@ -86,12 +86,12 @@ selectFilters pats p =
   else
     { p | projectCases = filter (\c => matchesAny (caseIdOf c) (caseTagsOf c) pats) p.projectCases }
 
--- | 按条件选择 case（过滤顺序：id → tag → tier → 矩阵 → 后端 → 子串）。
+-- | 按条件选择 case（过滤顺序：id → tag → cost → 矩阵 → 后端 → 子串）。
 export selectProject : EngineOpts -> CaseSet -> CaseSet
 selectProject opts p =
   selectFilters
     opts.optsFilters
-    (selectBackends opts.optsBackends (selectMatrices opts.optsMatrices (selectTiers opts.optsTiers (selectTags opts.optsTags (selectIds opts.optsIds p)))))
+    (selectBackends opts.optsBackends (selectMatrices opts.optsMatrices (selectCosts opts.optsCosts (selectTags opts.optsTags (selectIds opts.optsIds p)))))
 
 -- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
 export planJobs : EngineOpts -> CaseSet -> List (List (Job Case))
@@ -429,9 +429,9 @@ caseIdOf c = c.caseId
 caseTagsOf : Case -> List String
 caseTagsOf c = c.caseMeta.metaTags
 
--- | 内部：case tier（显式投影）。
-caseTierOf : Case -> String
-caseTierOf c = c.caseMeta.metaTier
+-- | 内部：case 成本层（显式投影）。
+caseCostOf : Case -> String
+caseCostOf c = c.caseMeta.metaCost
 
 -- | 内部：case 执行 / 目标标签（显式投影）。
 caseLabelsOf : Case -> List String

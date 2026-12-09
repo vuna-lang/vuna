@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/68_pkg_fetch"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 requires = ["git"]
