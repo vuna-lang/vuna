@@ -82,8 +82,8 @@ anyNative : List String -> Bool
 anyNative [] = False
 anyNative (n :: rest) = isNativeDumpMode n || anyNative rest
 
--- | native 后端的 pass / 表示视图已随 `Vuna.Target.Native.*` 进入编译器（app），
--- 不再跨包可见：转发到由 `packages/vunac/app/Debug/NativeIr.vuna` 构建的调试入口。
+-- | native 后端的 pass / 表示视图在编译器库里；工具侧仍转发到由
+-- `packages/vunac/app/Debug/NativeIr.vuna` 构建的调试入口，避免把后端重新链进 vuna-dev。
 isNativeDumpMode : String -> Bool
 isNativeDumpMode a = a == "repr" || a == "repr-cps" || startsWith "native." a
 

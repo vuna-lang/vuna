@@ -10,7 +10,7 @@ owner 的机器可读版本在 [`.github/CODEOWNERS`](../.github/CODEOWNERS)。�
 | --- | --- | --- | --- |
 | 语言与类型 | `packages/core/`、`packages/base/` | [`reference/language/`](reference/language/index.md) | @running-grass |
 | 编译器与 IR | `packages/vunac/`、`packages/compiler-base/`、`packages/ir/` | [`reference/compiler/`](reference/compiler/index.md) | @running-grass |
-| 后端 | `packages/target-ocaml/`、`packages/target-wasm/`、`packages/target-llvm/`、`packages/vunac/app/Vuna/Target/Native/` | [`reference/backends/`](reference/backends/index.md) | @running-grass |
+| 后端 | `packages/target-ocaml/`、`packages/target-wasm/`、`packages/target-llvm/`、`packages/vunac/lib/Vuna/Target/Native/` | [`reference/backends/`](reference/backends/index.md) | @running-grass |
 | 工具链 | `packages/{cli,toolchain,toolkit,plugin-kit,fmt,lint,lsp,repl,test,dev,json,obs}/` | [`reference/tooling/`](reference/tooling/index.md) | @running-grass |
 | 流程与门禁 | `checks/`、`nix/`、`scripts/`、`.github/`、`.agents/` | [`reference/process/`](reference/process/index.md)、[CONTRIBUTING](../CONTRIBUTING.md) | @running-grass |
 | 仓库地图 | 全部包的入口闭包 | [`architecture.md`](architecture.md) | @running-grass |

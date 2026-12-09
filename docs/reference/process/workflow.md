@@ -140,7 +140,7 @@ git -C <MAIN_ROOT> pull --ff-only
 - **改动 seed 闭包的 PR 必须在同一个 PR 内轮换两个种子**：先 `seed-ocaml/`
   （`nix/seed/rotate.sh`），再 `seed-native/`（`nix/seed/rotate-native.sh`）。seed 闭包是
   `packages/{vunac,base,compiler-base,ir,target-ocaml}/` 的源码；native 运行时的源码在
-  `packages/vunac/app/Vuna/Target/Native/`，改动它时两个种子都会产生 diff。只改工具链、
+  `packages/vunac/lib/Vuna/Target/Native/`，改动它时两个种子都会产生 diff。只改工具链、
   文档或夹具不轮换。
 - 两个轮换都独立成 `chore(seed): ...` 提交（可以合并成一条），PR 加 `seed` 标签并优先合并。
 - 合并前两个种子与当前源码的 `diff` 都应为空；滞后不是可接受的常态。
