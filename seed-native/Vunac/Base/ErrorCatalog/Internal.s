@@ -113,7 +113,7 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icDesc:
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes:
   mov rax, 241
   mov [rip + rt_alloc_owner], rax
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9315]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9316]
   ret
 .globl vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll
 vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll:
@@ -126,5 +126,5 @@ vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_icAll:
   mov rdi, [rip + rt_caf_Vunac_x46_Base_x46_ErrorCatalog_x46_Internal_x46_allIcCodes]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9316
+  jmp vuna_Base_x46_Data_x46_List_x46_map_x36_s9317
 .section .note.GNU-stack,"",@progbits

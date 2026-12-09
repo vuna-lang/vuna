@@ -27236,757 +27236,757 @@ rt_data_rt_alloc_name_8970:
   .ascii "Vunac.Driver.Target.keepPluginIr\000"
 .globl rt_data_rt_alloc_name_8971
 rt_data_rt_alloc_name_8971:
-  .ascii "Vunac.Driver.Target.dispatchNative\000"
+  .ascii "Vunac.Driver.Target.emitNativeProgram\000"
 .globl rt_data_rt_alloc_name_8972
 rt_data_rt_alloc_name_8972:
-  .ascii "Vunac.Driver.Target.diagPathOf\000"
+  .ascii "Vunac.Driver.Target.runNativeBackend\000"
 .globl rt_data_rt_alloc_name_8973
 rt_data_rt_alloc_name_8973:
-  .ascii "Vunac.Driver.Target.filesPathOf\000"
+  .ascii "Vunac.Driver.Target.diagPathOf\000"
 .globl rt_data_rt_alloc_name_8974
 rt_data_rt_alloc_name_8974:
-  .ascii "Vunac.Driver.Target.pluginArgv\000"
+  .ascii "Vunac.Driver.Target.filesPathOf\000"
 .globl rt_data_rt_alloc_name_8975
 rt_data_rt_alloc_name_8975:
-  .ascii "Vunac.Driver.Target.pluginRunArgv\000"
+  .ascii "Vunac.Driver.Target.pluginArgv\000"
 .globl rt_data_rt_alloc_name_8976
 rt_data_rt_alloc_name_8976:
-  .ascii "Vunac.Driver.Target.runBackend\000"
+  .ascii "Vunac.Driver.Target.pluginRunArgv\000"
 .globl rt_data_rt_alloc_name_8977
 rt_data_rt_alloc_name_8977:
-  .ascii "Vunac.Driver.Target.dispatchWith\000"
+  .ascii "Vunac.Driver.Target.runBackend\000"
 .globl rt_data_rt_alloc_name_8978
 rt_data_rt_alloc_name_8978:
-  .ascii "Vunac.Driver.Target.dispatch\000"
+  .ascii "Vunac.Driver.Target.dispatchWith\000"
 .globl rt_data_rt_alloc_name_8979
 rt_data_rt_alloc_name_8979:
-  .ascii "Vunac.Driver.Target.compileBackendWithObs\000"
+  .ascii "Vunac.Driver.Target.dispatch\000"
 .globl rt_data_rt_alloc_name_8980
 rt_data_rt_alloc_name_8980:
-  .ascii "Vunac.Driver.NativeBuild.nativeBuildScript\000"
+  .ascii "Vunac.Driver.Target.compileBackendWithObs\000"
 .globl rt_data_rt_alloc_name_8981
 rt_data_rt_alloc_name_8981:
-  .ascii "Vunac.Driver.CheckPolicy.configErr\000"
+  .ascii "Vunac.Driver.NativeBuild.nativeBuildScript\000"
 .globl rt_data_rt_alloc_name_8982
 rt_data_rt_alloc_name_8982:
-  .ascii "Vunac.Driver.CheckPolicy.severityOf\000"
+  .ascii "Vunac.Driver.CheckPolicy.configErr\000"
 .globl rt_data_rt_alloc_name_8983
 rt_data_rt_alloc_name_8983:
-  .ascii "Vunac.Driver.CheckPolicy.isWarnCodeGo\000"
+  .ascii "Vunac.Driver.CheckPolicy.severityOf\000"
 .globl rt_data_rt_alloc_name_8984
 rt_data_rt_alloc_name_8984:
-  .ascii "Vunac.Driver.CheckPolicy.isWarnCode\000"
+  .ascii "Vunac.Driver.CheckPolicy.isWarnCodeGo\000"
 .globl rt_data_rt_alloc_name_8985
 rt_data_rt_alloc_name_8985:
-  .ascii "Vunac.Driver.CheckPolicy.parseRulesGo\000"
+  .ascii "Vunac.Driver.CheckPolicy.isWarnCode\000"
 .globl rt_data_rt_alloc_name_8986
 rt_data_rt_alloc_name_8986:
-  .ascii "Vunac.Driver.CheckPolicy.parseCheckRules\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseRulesGo\000"
 .globl rt_data_rt_alloc_name_8987
 rt_data_rt_alloc_name_8987:
-  .ascii "Vunac.Driver.CheckPolicy.lookupSeverity\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseCheckRules\000"
 .globl rt_data_rt_alloc_name_8988
 rt_data_rt_alloc_name_8988:
-  .ascii "Vunac.Driver.CheckPolicy.applyCheckRules\000"
+  .ascii "Vunac.Driver.CheckPolicy.lookupSeverity\000"
 .globl rt_data_rt_alloc_name_8989
 rt_data_rt_alloc_name_8989:
-  .ascii "Vunac.Driver.CheckPolicy.emptyCheckSuppression\000"
+  .ascii "Vunac.Driver.CheckPolicy.applyCheckRules\000"
 .globl rt_data_rt_alloc_name_8990
 rt_data_rt_alloc_name_8990:
-  .ascii "Vunac.Driver.CheckPolicy.firstSpace\000"
+  .ascii "Vunac.Driver.CheckPolicy.emptyCheckSuppression\000"
 .globl rt_data_rt_alloc_name_8991
 rt_data_rt_alloc_name_8991:
-  .ascii "Vunac.Driver.CheckPolicy.directiveOf\000"
+  .ascii "Vunac.Driver.CheckPolicy.firstSpace\000"
 .globl rt_data_rt_alloc_name_8992
 rt_data_rt_alloc_name_8992:
-  .ascii "Vunac.Driver.CheckPolicy.validateTargets\000"
+  .ascii "Vunac.Driver.CheckPolicy.directiveOf\000"
 .globl rt_data_rt_alloc_name_8993
 rt_data_rt_alloc_name_8993:
-  .ascii "Vunac.Driver.CheckPolicy.parseTarget\000"
+  .ascii "Vunac.Driver.CheckPolicy.validateTargets\000"
 .globl rt_data_rt_alloc_name_8994
 rt_data_rt_alloc_name_8994:
-  .ascii "Vunac.Driver.CheckPolicy.parseComments\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseTarget\000"
 .globl rt_data_rt_alloc_name_8995
 rt_data_rt_alloc_name_8995:
-  .ascii "Vunac.Driver.CheckPolicy.parseCheckSuppression\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseComments\000"
 .globl rt_data_rt_alloc_name_8996
 rt_data_rt_alloc_name_8996:
-  .ascii "Vunac.Driver.CheckPolicy.targetHas\000"
+  .ascii "Vunac.Driver.CheckPolicy.parseCheckSuppression\000"
 .globl rt_data_rt_alloc_name_8997
 rt_data_rt_alloc_name_8997:
-  .ascii "Vunac.Driver.CheckPolicy.anyLine\000"
+  .ascii "Vunac.Driver.CheckPolicy.targetHas\000"
 .globl rt_data_rt_alloc_name_8998
 rt_data_rt_alloc_name_8998:
-  .ascii "Vunac.Driver.CheckPolicy.eventSuppressedGo\000"
+  .ascii "Vunac.Driver.CheckPolicy.anyLine\000"
 .globl rt_data_rt_alloc_name_8999
 rt_data_rt_alloc_name_8999:
-  .ascii "Vunac.Driver.CheckPolicy.eventSuppressed\000"
+  .ascii "Vunac.Driver.CheckPolicy.eventSuppressedGo\000"
 .globl rt_data_rt_alloc_name_9000
 rt_data_rt_alloc_name_9000:
-  .ascii "Vunac.Driver.CheckPolicy.checkSuppressed\000"
+  .ascii "Vunac.Driver.CheckPolicy.eventSuppressed\000"
 .globl rt_data_rt_alloc_name_9001
 rt_data_rt_alloc_name_9001:
-  .ascii "Base.Effect.Tty.ttyIsTty\000"
+  .ascii "Vunac.Driver.CheckPolicy.checkSuppressed\000"
 .globl rt_data_rt_alloc_name_9002
 rt_data_rt_alloc_name_9002:
-  .ascii "Base.Effect.Tty.ttyOpHIOHost\000"
+  .ascii "Base.Effect.Tty.ttyIsTty\000"
 .globl rt_data_rt_alloc_name_9003
 rt_data_rt_alloc_name_9003:
-  .ascii "Base.Effect.Tty.handleTtyHostHost\000"
+  .ascii "Base.Effect.Tty.ttyOpHIOHost\000"
 .globl rt_data_rt_alloc_name_9004
 rt_data_rt_alloc_name_9004:
-  .ascii "Base.Effect.Tty.runTtyHost\000"
+  .ascii "Base.Effect.Tty.handleTtyHostHost\000"
 .globl rt_data_rt_alloc_name_9005
 rt_data_rt_alloc_name_9005:
-  .ascii "Vunac.Driver.CompilerCli.compilerUsageLines\000"
+  .ascii "Base.Effect.Tty.runTtyHost\000"
 .globl rt_data_rt_alloc_name_9006
 rt_data_rt_alloc_name_9006:
-  .ascii "Vunac.Driver.CompilerCli.compilerUsage\000"
+  .ascii "Vunac.Driver.CompilerCli.compilerUsageLines\000"
 .globl rt_data_rt_alloc_name_9007
 rt_data_rt_alloc_name_9007:
-  .ascii "Vunac.Driver.CompilerCli.markRelease\000"
+  .ascii "Vunac.Driver.CompilerCli.compilerUsage\000"
 .globl rt_data_rt_alloc_name_9008
 rt_data_rt_alloc_name_9008:
-  .ascii "Vunac.Driver.CompilerCli.markExplain\000"
+  .ascii "Vunac.Driver.CompilerCli.markRelease\000"
 .globl rt_data_rt_alloc_name_9009
 rt_data_rt_alloc_name_9009:
-  .ascii "Vunac.Driver.CompilerCli.markObsSample\000"
+  .ascii "Vunac.Driver.CompilerCli.markExplain\000"
 .globl rt_data_rt_alloc_name_9010
 rt_data_rt_alloc_name_9010:
-  .ascii "Vunac.Driver.CompilerCli.markFix\000"
+  .ascii "Vunac.Driver.CompilerCli.markObsSample\000"
 .globl rt_data_rt_alloc_name_9011
 rt_data_rt_alloc_name_9011:
-  .ascii "Vunac.Driver.CompilerCli.markCheckScope\000"
+  .ascii "Vunac.Driver.CompilerCli.markFix\000"
 .globl rt_data_rt_alloc_name_9012
 rt_data_rt_alloc_name_9012:
-  .ascii "Vunac.Driver.CompilerCli.markCheckAll\000"
+  .ascii "Vunac.Driver.CompilerCli.markCheckScope\000"
 .globl rt_data_rt_alloc_name_9013
 rt_data_rt_alloc_name_9013:
-  .ascii "Vunac.Driver.CompilerCli.markWasmOpt\000"
+  .ascii "Vunac.Driver.CompilerCli.markCheckAll\000"
 .globl rt_data_rt_alloc_name_9014
 rt_data_rt_alloc_name_9014:
-  .ascii "Vunac.Driver.CompilerCli.markOptLevel\000"
+  .ascii "Vunac.Driver.CompilerCli.markWasmOpt\000"
 .globl rt_data_rt_alloc_name_9015
 rt_data_rt_alloc_name_9015:
-  .ascii "Vunac.Driver.CompilerCli.cliOptLevel\000"
+  .ascii "Vunac.Driver.CompilerCli.markOptLevel\000"
 .globl rt_data_rt_alloc_name_9016
 rt_data_rt_alloc_name_9016:
-  .ascii "Vunac.Driver.CompilerCli.markTarget\000"
+  .ascii "Vunac.Driver.CompilerCli.cliOptLevel\000"
 .globl rt_data_rt_alloc_name_9017
 rt_data_rt_alloc_name_9017:
-  .ascii "Vunac.Driver.CompilerCli.markFormatExplicit\000"
+  .ascii "Vunac.Driver.CompilerCli.markTarget\000"
 .globl rt_data_rt_alloc_name_9018
 rt_data_rt_alloc_name_9018:
-  .ascii "Vunac.Driver.CompilerCli.withOpts\000"
+  .ascii "Vunac.Driver.CompilerCli.markFormatExplicit\000"
 .globl rt_data_rt_alloc_name_9019
 rt_data_rt_alloc_name_9019:
-  .ascii "Vunac.Driver.CompilerCli.diagExitFor\000"
+  .ascii "Vunac.Driver.CompilerCli.withOpts\000"
 .globl rt_data_rt_alloc_name_9020
 rt_data_rt_alloc_name_9020:
-  .ascii "Vunac.Driver.CompilerCli.applyManifestOpts\000"
+  .ascii "Vunac.Driver.CompilerCli.diagExitFor\000"
 .globl rt_data_rt_alloc_name_9021
 rt_data_rt_alloc_name_9021:
-  .ascii "Vunac.Driver.CompilerCli.applyDiagConfig\000"
+  .ascii "Vunac.Driver.CompilerCli.applyManifestOpts\000"
 .globl rt_data_rt_alloc_name_9022
 rt_data_rt_alloc_name_9022:
-  .ascii "Vunac.Driver.CompilerCli.maxErrorsOf\000"
+  .ascii "Vunac.Driver.CompilerCli.applyDiagConfig\000"
 .globl rt_data_rt_alloc_name_9023
 rt_data_rt_alloc_name_9023:
-  .ascii "Vunac.Driver.CompilerCli.takeDiagsGo\000"
+  .ascii "Vunac.Driver.CompilerCli.maxErrorsOf\000"
 .globl rt_data_rt_alloc_name_9024
 rt_data_rt_alloc_name_9024:
-  .ascii "Vunac.Driver.CompilerCli.takeDiags\000"
+  .ascii "Vunac.Driver.CompilerCli.takeDiagsGo\000"
 .globl rt_data_rt_alloc_name_9025
 rt_data_rt_alloc_name_9025:
-  .ascii "Vunac.Driver.CompilerCli.isErrorDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.takeDiags\000"
 .globl rt_data_rt_alloc_name_9026
 rt_data_rt_alloc_name_9026:
-  .ascii "Vunac.Driver.CompilerCli.takeErrorDiagsGo\000"
+  .ascii "Vunac.Driver.CompilerCli.isErrorDiag\000"
 .globl rt_data_rt_alloc_name_9027
 rt_data_rt_alloc_name_9027:
-  .ascii "Vunac.Driver.CompilerCli.takeErrorDiags\000"
+  .ascii "Vunac.Driver.CompilerCli.takeErrorDiagsGo\000"
 .globl rt_data_rt_alloc_name_9028
 rt_data_rt_alloc_name_9028:
-  .ascii "Vunac.Driver.CompilerCli.stripDenyWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.takeErrorDiags\000"
 .globl rt_data_rt_alloc_name_9029
 rt_data_rt_alloc_name_9029:
-  .ascii "Vunac.Driver.CompilerCli.hasDenyWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDenyWarnings\000"
 .globl rt_data_rt_alloc_name_9030
 rt_data_rt_alloc_name_9030:
-  .ascii "Vunac.Driver.CompilerCli.hasShowCascade\000"
+  .ascii "Vunac.Driver.CompilerCli.hasDenyWarnings\000"
 .globl rt_data_rt_alloc_name_9031
 rt_data_rt_alloc_name_9031:
-  .ascii "Vunac.Driver.CompilerCli.stripShowCascade\000"
+  .ascii "Vunac.Driver.CompilerCli.hasShowCascade\000"
 .globl rt_data_rt_alloc_name_9032
 rt_data_rt_alloc_name_9032:
-  .ascii "Vunac.Driver.CompilerCli.hasWithSources\000"
+  .ascii "Vunac.Driver.CompilerCli.stripShowCascade\000"
 .globl rt_data_rt_alloc_name_9033
 rt_data_rt_alloc_name_9033:
-  .ascii "Vunac.Driver.CompilerCli.hasFailFast\000"
+  .ascii "Vunac.Driver.CompilerCli.hasWithSources\000"
 .globl rt_data_rt_alloc_name_9034
 rt_data_rt_alloc_name_9034:
-  .ascii "Vunac.Driver.CompilerCli.stripFailFast\000"
+  .ascii "Vunac.Driver.CompilerCli.hasFailFast\000"
 .globl rt_data_rt_alloc_name_9035
 rt_data_rt_alloc_name_9035:
-  .ascii "Vunac.Driver.CompilerCli.stripWithSources\000"
+  .ascii "Vunac.Driver.CompilerCli.stripFailFast\000"
 .globl rt_data_rt_alloc_name_9036
 rt_data_rt_alloc_name_9036:
-  .ascii "Vunac.Driver.CompilerCli.memStr\000"
+  .ascii "Vunac.Driver.CompilerCli.stripWithSources\000"
 .globl rt_data_rt_alloc_name_9037
 rt_data_rt_alloc_name_9037:
-  .ascii "Vunac.Driver.CompilerCli.labelFiles\000"
+  .ascii "Vunac.Driver.CompilerCli.memStr\000"
 .globl rt_data_rt_alloc_name_9038
 rt_data_rt_alloc_name_9038:
-  .ascii "Vunac.Driver.CompilerCli.collectLabelFiles\000"
+  .ascii "Vunac.Driver.CompilerCli.labelFiles\000"
 .globl rt_data_rt_alloc_name_9039
 rt_data_rt_alloc_name_9039:
-  .ascii "Vunac.Driver.CompilerCli.lastSlashGo\000"
+  .ascii "Vunac.Driver.CompilerCli.collectLabelFiles\000"
 .globl rt_data_rt_alloc_name_9040
 rt_data_rt_alloc_name_9040:
-  .ascii "Vunac.Driver.CompilerCli.lastSlashIndexOf\000"
+  .ascii "Vunac.Driver.CompilerCli.lastSlashGo\000"
 .globl rt_data_rt_alloc_name_9041
 rt_data_rt_alloc_name_9041:
-  .ascii "Vunac.Driver.CompilerCli.dirOf\000"
+  .ascii "Vunac.Driver.CompilerCli.lastSlashIndexOf\000"
 .globl rt_data_rt_alloc_name_9042
 rt_data_rt_alloc_name_9042:
-  .ascii "Vunac.Driver.CompilerCli.stripPathPrefix\000"
+  .ascii "Vunac.Driver.CompilerCli.dirOf\000"
 .globl rt_data_rt_alloc_name_9043
 rt_data_rt_alloc_name_9043:
-  .ascii "Vunac.Driver.CompilerCli.splitSlashGo\000"
+  .ascii "Vunac.Driver.CompilerCli.stripPathPrefix\000"
 .globl rt_data_rt_alloc_name_9044
 rt_data_rt_alloc_name_9044:
-  .ascii "Vunac.Driver.CompilerCli.splitSlash\000"
+  .ascii "Vunac.Driver.CompilerCli.splitSlashGo\000"
 .globl rt_data_rt_alloc_name_9045
 rt_data_rt_alloc_name_9045:
-  .ascii "Vunac.Driver.CompilerCli.moduleOfRel\000"
+  .ascii "Vunac.Driver.CompilerCli.splitSlash\000"
 .globl rt_data_rt_alloc_name_9046
 rt_data_rt_alloc_name_9046:
-  .ascii "Vunac.Driver.CompilerCli.findPkgRootGo\000"
+  .ascii "Vunac.Driver.CompilerCli.moduleOfRel\000"
 .globl rt_data_rt_alloc_name_9047
 rt_data_rt_alloc_name_9047:
-  .ascii "Vunac.Driver.CompilerCli.sourceRefEff\000"
+  .ascii "Vunac.Driver.CompilerCli.findPkgRootGo\000"
 .globl rt_data_rt_alloc_name_9048
 rt_data_rt_alloc_name_9048:
-  .ascii "Vunac.Driver.CompilerCli.sourcePairsEff\000"
+  .ascii "Vunac.Driver.CompilerCli.sourceRefEff\000"
 .globl rt_data_rt_alloc_name_9049
 rt_data_rt_alloc_name_9049:
-  .ascii "Vunac.Driver.CompilerCli.flushSarif\000"
+  .ascii "Vunac.Driver.CompilerCli.sourcePairsEff\000"
 .globl rt_data_rt_alloc_name_9050
 rt_data_rt_alloc_name_9050:
-  .ascii "Vunac.Driver.CompilerCli.isCascadeDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.flushSarif\000"
 .globl rt_data_rt_alloc_name_9051
 rt_data_rt_alloc_name_9051:
-  .ascii "Vunac.Driver.CompilerCli.isTextDiagFormat\000"
+  .ascii "Vunac.Driver.CompilerCli.isCascadeDiag\000"
 .globl rt_data_rt_alloc_name_9052
 rt_data_rt_alloc_name_9052:
-  .ascii "Vunac.Driver.CompilerCli.visibleDiags\000"
+  .ascii "Vunac.Driver.CompilerCli.isTextDiagFormat\000"
 .globl rt_data_rt_alloc_name_9053
 rt_data_rt_alloc_name_9053:
-  .ascii "Vunac.Driver.CompilerCli.hasShowWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.visibleDiags\000"
 .globl rt_data_rt_alloc_name_9054
 rt_data_rt_alloc_name_9054:
-  .ascii "Vunac.Driver.CompilerCli.hasFormatFlag\000"
+  .ascii "Vunac.Driver.CompilerCli.hasShowWarnings\000"
 .globl rt_data_rt_alloc_name_9055
 rt_data_rt_alloc_name_9055:
-  .ascii "Vunac.Driver.CompilerCli.stripDiagFormatGo\000"
+  .ascii "Vunac.Driver.CompilerCli.hasFormatFlag\000"
 .globl rt_data_rt_alloc_name_9056
 rt_data_rt_alloc_name_9056:
-  .ascii "Vunac.Driver.CompilerCli.stripDiagFormat\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDiagFormatGo\000"
 .globl rt_data_rt_alloc_name_9057
 rt_data_rt_alloc_name_9057:
-  .ascii "Vunac.Driver.CompilerCli.parseIntChars\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDiagFormat\000"
 .globl rt_data_rt_alloc_name_9058
 rt_data_rt_alloc_name_9058:
-  .ascii "Vunac.Driver.CompilerCli.parseIntOr\000"
+  .ascii "Vunac.Driver.CompilerCli.parseIntChars\000"
 .globl rt_data_rt_alloc_name_9059
 rt_data_rt_alloc_name_9059:
-  .ascii "Vunac.Driver.CompilerCli.parseWasmOptLevel\000"
+  .ascii "Vunac.Driver.CompilerCli.parseIntOr\000"
 .globl rt_data_rt_alloc_name_9060
 rt_data_rt_alloc_name_9060:
-  .ascii "Vunac.Driver.CompilerCli.stripMaxErrorsGo\000"
+  .ascii "Vunac.Driver.CompilerCli.parseWasmOptLevel\000"
 .globl rt_data_rt_alloc_name_9061
 rt_data_rt_alloc_name_9061:
-  .ascii "Vunac.Driver.CompilerCli.stripMaxErrors\000"
+  .ascii "Vunac.Driver.CompilerCli.stripMaxErrorsGo\000"
 .globl rt_data_rt_alloc_name_9062
 rt_data_rt_alloc_name_9062:
-  .ascii "Vunac.Driver.CompilerCli.printVersion\000"
+  .ascii "Vunac.Driver.CompilerCli.stripMaxErrors\000"
 .globl rt_data_rt_alloc_name_9063
 rt_data_rt_alloc_name_9063:
-  .ascii "Vunac.Driver.CompilerCli.anyHelp\000"
+  .ascii "Vunac.Driver.CompilerCli.printVersion\000"
 .globl rt_data_rt_alloc_name_9064
 rt_data_rt_alloc_name_9064:
-  .ascii "Vunac.Driver.CompilerCli.helpFor\000"
+  .ascii "Vunac.Driver.CompilerCli.anyHelp\000"
 .globl rt_data_rt_alloc_name_9065
 rt_data_rt_alloc_name_9065:
-  .ascii "Vunac.Driver.CompilerCli.usageErr\000"
+  .ascii "Vunac.Driver.CompilerCli.helpFor\000"
 .globl rt_data_rt_alloc_name_9066
 rt_data_rt_alloc_name_9066:
-  .ascii "Vunac.Driver.CompilerCli.unknownCommand\000"
+  .ascii "Vunac.Driver.CompilerCli.usageErr\000"
 .globl rt_data_rt_alloc_name_9067
 rt_data_rt_alloc_name_9067:
-  .ascii "Vunac.Driver.CompilerCli.removedCommand\000"
+  .ascii "Vunac.Driver.CompilerCli.unknownCommand\000"
 .globl rt_data_rt_alloc_name_9068
 rt_data_rt_alloc_name_9068:
-  .ascii "Vunac.Driver.CompilerCli.removedFlag\000"
+  .ascii "Vunac.Driver.CompilerCli.removedCommand\000"
 .globl rt_data_rt_alloc_name_9069
 rt_data_rt_alloc_name_9069:
-  .ascii "Vunac.Driver.CompilerCli.printErrText\000"
+  .ascii "Vunac.Driver.CompilerCli.removedFlag\000"
 .globl rt_data_rt_alloc_name_9070
 rt_data_rt_alloc_name_9070:
-  .ascii "Vunac.Driver.CompilerCli.severityLabelOf\000"
+  .ascii "Vunac.Driver.CompilerCli.printErrText\000"
 .globl rt_data_rt_alloc_name_9071
 rt_data_rt_alloc_name_9071:
-  .ascii "Vunac.Driver.CompilerCli.collectSarifIn\000"
+  .ascii "Vunac.Driver.CompilerCli.severityLabelOf\000"
 .globl rt_data_rt_alloc_name_9072
 rt_data_rt_alloc_name_9072:
-  .ascii "Vunac.Driver.CompilerCli.emitDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.collectSarifIn\000"
 .globl rt_data_rt_alloc_name_9073
 rt_data_rt_alloc_name_9073:
-  .ascii "Vunac.Driver.CompilerCli.emitDiagSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.emitDiag\000"
 .globl rt_data_rt_alloc_name_9074
 rt_data_rt_alloc_name_9074:
-  .ascii "Vunac.Driver.CompilerCli.emitDiagRevSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.emitDiagSeq\000"
 .globl rt_data_rt_alloc_name_9075
 rt_data_rt_alloc_name_9075:
-  .ascii "Vunac.Driver.CompilerCli.printDiagWithPrefix\000"
+  .ascii "Vunac.Driver.CompilerCli.emitDiagRevSeq\000"
 .globl rt_data_rt_alloc_name_9076
 rt_data_rt_alloc_name_9076:
-  .ascii "Vunac.Driver.CompilerCli.printDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.printDiagWithPrefix\000"
 .globl rt_data_rt_alloc_name_9077
 rt_data_rt_alloc_name_9077:
-  .ascii "Vunac.Driver.CompilerCli.printErr\000"
+  .ascii "Vunac.Driver.CompilerCli.printDiag\000"
 .globl rt_data_rt_alloc_name_9078
 rt_data_rt_alloc_name_9078:
-  .ascii "Vunac.Driver.CompilerCli.printDiagList\000"
+  .ascii "Vunac.Driver.CompilerCli.printErr\000"
 .globl rt_data_rt_alloc_name_9079
 rt_data_rt_alloc_name_9079:
-  .ascii "Vunac.Driver.CompilerCli.defaultDir\000"
+  .ascii "Vunac.Driver.CompilerCli.printDiagList\000"
 .globl rt_data_rt_alloc_name_9080
 rt_data_rt_alloc_name_9080:
-  .ascii "Vunac.Driver.CompilerCli.dtPathErr\000"
+  .ascii "Vunac.Driver.CompilerCli.defaultDir\000"
 .globl rt_data_rt_alloc_name_9081
 rt_data_rt_alloc_name_9081:
-  .ascii "Vunac.Driver.CompilerCli.executablePackageAt\000"
+  .ascii "Vunac.Driver.CompilerCli.dtPathErr\000"
 .globl rt_data_rt_alloc_name_9082
 rt_data_rt_alloc_name_9082:
-  .ascii "Vunac.Driver.CompilerCli.executablePackage\000"
+  .ascii "Vunac.Driver.CompilerCli.executablePackageAt\000"
 .globl rt_data_rt_alloc_name_9083
 rt_data_rt_alloc_name_9083:
-  .ascii "Vunac.Driver.CompilerCli.isKnownTarget\000"
+  .ascii "Vunac.Driver.CompilerCli.executablePackage\000"
 .globl rt_data_rt_alloc_name_9084
 rt_data_rt_alloc_name_9084:
-  .ascii "Vunac.Driver.CompilerCli.compileToTarget\000"
+  .ascii "Vunac.Driver.CompilerCli.isKnownTarget\000"
 .globl rt_data_rt_alloc_name_9085
 rt_data_rt_alloc_name_9085:
-  .ascii "Vunac.Driver.CompilerCli.checkScopeArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.compileToTarget\000"
 .globl rt_data_rt_alloc_name_9086
 rt_data_rt_alloc_name_9086:
-  .ascii "Vunac.Driver.CompilerCli.checkSpawnArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.checkScopeArgs\000"
 .globl rt_data_rt_alloc_name_9087
 rt_data_rt_alloc_name_9087:
-  .ascii "Vunac.Driver.CompilerCli.isMachineFormat\000"
+  .ascii "Vunac.Driver.CompilerCli.checkSpawnArgs\000"
 .globl rt_data_rt_alloc_name_9088
 rt_data_rt_alloc_name_9088:
-  .ascii "Vunac.Driver.CompilerCli.memberCycleError\000"
+  .ascii "Vunac.Driver.CompilerCli.isMachineFormat\000"
 .globl rt_data_rt_alloc_name_9089
 rt_data_rt_alloc_name_9089:
-  .ascii "Vunac.Driver.CompilerCli.packageNameOf\000"
+  .ascii "Vunac.Driver.CompilerCli.memberCycleError\000"
 .globl rt_data_rt_alloc_name_9090
 rt_data_rt_alloc_name_9090:
-  .ascii "Vunac.Driver.CompilerCli.packageDepsOf\000"
+  .ascii "Vunac.Driver.CompilerCli.packageNameOf\000"
 .globl rt_data_rt_alloc_name_9091
 rt_data_rt_alloc_name_9091:
-  .ascii "Vunac.Driver.CompilerCli.isWorkspaceRoot\000"
+  .ascii "Vunac.Driver.CompilerCli.packageDepsOf\000"
 .globl rt_data_rt_alloc_name_9092
 rt_data_rt_alloc_name_9092:
-  .ascii "Vunac.Driver.CompilerCli.printExplainLines\000"
+  .ascii "Vunac.Driver.CompilerCli.isWorkspaceRoot\000"
 .globl rt_data_rt_alloc_name_9093
 rt_data_rt_alloc_name_9093:
-  .ascii "Vunac.Driver.CompilerCli.printExplainEff\000"
+  .ascii "Vunac.Driver.CompilerCli.printExplainLines\000"
 .globl rt_data_rt_alloc_name_9094
 rt_data_rt_alloc_name_9094:
-  .ascii "Vunac.Driver.CompilerCli.fixableWarningCodes\000"
+  .ascii "Vunac.Driver.CompilerCli.printExplainEff\000"
 .globl rt_data_rt_alloc_name_9095
 rt_data_rt_alloc_name_9095:
-  .ascii "Vunac.Driver.CompilerCli.memCodeOf\000"
+  .ascii "Vunac.Driver.CompilerCli.fixableWarningCodes\000"
 .globl rt_data_rt_alloc_name_9096
 rt_data_rt_alloc_name_9096:
-  .ascii "Vunac.Driver.CompilerCli.fixableWarning\000"
+  .ascii "Vunac.Driver.CompilerCli.memCodeOf\000"
 .globl rt_data_rt_alloc_name_9097
 rt_data_rt_alloc_name_9097:
-  .ascii "Vunac.Driver.CompilerCli.applicableEdits\000"
+  .ascii "Vunac.Driver.CompilerCli.fixableWarning\000"
 .globl rt_data_rt_alloc_name_9098
 rt_data_rt_alloc_name_9098:
-  .ascii "Vunac.Driver.CompilerCli.fixableEditsOf\000"
+  .ascii "Vunac.Driver.CompilerCli.applicableEdits\000"
 .globl rt_data_rt_alloc_name_9099
 rt_data_rt_alloc_name_9099:
-  .ascii "Vunac.Driver.CompilerCli.collectFixableEdits\000"
+  .ascii "Vunac.Driver.CompilerCli.fixableEditsOf\000"
 .globl rt_data_rt_alloc_name_9100
 rt_data_rt_alloc_name_9100:
-  .ascii "Vunac.Driver.CompilerCli.addEditByFile\000"
+  .ascii "Vunac.Driver.CompilerCli.collectFixableEdits\000"
 .globl rt_data_rt_alloc_name_9101
 rt_data_rt_alloc_name_9101:
-  .ascii "Vunac.Driver.CompilerCli.groupEditsByFile\000"
+  .ascii "Vunac.Driver.CompilerCli.addEditByFile\000"
 .globl rt_data_rt_alloc_name_9102
 rt_data_rt_alloc_name_9102:
-  .ascii "Vunac.Driver.CompilerCli.isLineSpace\000"
+  .ascii "Vunac.Driver.CompilerCli.groupEditsByFile\000"
 .globl rt_data_rt_alloc_name_9103
 rt_data_rt_alloc_name_9103:
-  .ascii "Vunac.Driver.CompilerCli.allLineSpaceChars\000"
+  .ascii "Vunac.Driver.CompilerCli.isLineSpace\000"
 .globl rt_data_rt_alloc_name_9104
 rt_data_rt_alloc_name_9104:
-  .ascii "Vunac.Driver.CompilerCli.allLineSpace\000"
+  .ascii "Vunac.Driver.CompilerCli.allLineSpaceChars\000"
 .globl rt_data_rt_alloc_name_9105
 rt_data_rt_alloc_name_9105:
-  .ascii "Vunac.Driver.CompilerCli.lineStartBeforeGo\000"
+  .ascii "Vunac.Driver.CompilerCli.allLineSpace\000"
 .globl rt_data_rt_alloc_name_9106
 rt_data_rt_alloc_name_9106:
-  .ascii "Vunac.Driver.CompilerCli.lineStartBefore\000"
+  .ascii "Vunac.Driver.CompilerCli.lineStartBeforeGo\000"
 .globl rt_data_rt_alloc_name_9107
 rt_data_rt_alloc_name_9107:
-  .ascii "Vunac.Driver.CompilerCli.lineEndAfterGo\000"
+  .ascii "Vunac.Driver.CompilerCli.lineStartBefore\000"
 .globl rt_data_rt_alloc_name_9108
 rt_data_rt_alloc_name_9108:
-  .ascii "Vunac.Driver.CompilerCli.lineEndAfter\000"
+  .ascii "Vunac.Driver.CompilerCli.lineEndAfterGo\000"
 .globl rt_data_rt_alloc_name_9109
 rt_data_rt_alloc_name_9109:
-  .ascii "Vunac.Driver.CompilerCli.offsetAtLineColGo\000"
+  .ascii "Vunac.Driver.CompilerCli.lineEndAfter\000"
 .globl rt_data_rt_alloc_name_9110
 rt_data_rt_alloc_name_9110:
-  .ascii "Vunac.Driver.CompilerCli.offsetAtLineCol\000"
+  .ascii "Vunac.Driver.CompilerCli.offsetAtLineColGo\000"
 .globl rt_data_rt_alloc_name_9111
 rt_data_rt_alloc_name_9111:
-  .ascii "Vunac.Driver.CompilerCli.editStartOffset\000"
+  .ascii "Vunac.Driver.CompilerCli.offsetAtLineCol\000"
 .globl rt_data_rt_alloc_name_9112
 rt_data_rt_alloc_name_9112:
-  .ascii "Vunac.Driver.CompilerCli.editEndOffset\000"
+  .ascii "Vunac.Driver.CompilerCli.editStartOffset\000"
 .globl rt_data_rt_alloc_name_9113
 rt_data_rt_alloc_name_9113:
-  .ascii "Vunac.Driver.CompilerCli.rangeEditOf\000"
+  .ascii "Vunac.Driver.CompilerCli.editEndOffset\000"
 .globl rt_data_rt_alloc_name_9114
 rt_data_rt_alloc_name_9114:
-  .ascii "Vunac.Driver.CompilerCli.insertRangeDesc\000"
+  .ascii "Vunac.Driver.CompilerCli.rangeEditOf\000"
 .globl rt_data_rt_alloc_name_9115
 rt_data_rt_alloc_name_9115:
-  .ascii "Vunac.Driver.CompilerCli.sortRangesDesc\000"
+  .ascii "Vunac.Driver.CompilerCli.insertRangeDesc\000"
 .globl rt_data_rt_alloc_name_9116
 rt_data_rt_alloc_name_9116:
-  .ascii "Vunac.Driver.CompilerCli.applyRangesGo\000"
+  .ascii "Vunac.Driver.CompilerCli.sortRangesDesc\000"
 .globl rt_data_rt_alloc_name_9117
 rt_data_rt_alloc_name_9117:
-  .ascii "Vunac.Driver.CompilerCli.applyEditsText\000"
+  .ascii "Vunac.Driver.CompilerCli.applyRangesGo\000"
 .globl rt_data_rt_alloc_name_9118
 rt_data_rt_alloc_name_9118:
-  .ascii "Vunac.Driver.CompilerCli.preparedPath\000"
+  .ascii "Vunac.Driver.CompilerCli.applyEditsText\000"
 .globl rt_data_rt_alloc_name_9119
 rt_data_rt_alloc_name_9119:
-  .ascii "Vunac.Driver.CompilerCli.prepareFileFix\000"
+  .ascii "Vunac.Driver.CompilerCli.preparedPath\000"
 .globl rt_data_rt_alloc_name_9120
 rt_data_rt_alloc_name_9120:
-  .ascii "Vunac.Driver.CompilerCli.prepareGroups\000"
+  .ascii "Vunac.Driver.CompilerCli.prepareFileFix\000"
 .globl rt_data_rt_alloc_name_9121
 rt_data_rt_alloc_name_9121:
-  .ascii "Vunac.Driver.CompilerCli.writePrepared\000"
+  .ascii "Vunac.Driver.CompilerCli.prepareGroups\000"
 .globl rt_data_rt_alloc_name_9122
 rt_data_rt_alloc_name_9122:
-  .ascii "Vunac.Driver.CompilerCli.applyFixableWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.writePrepared\000"
 .globl rt_data_rt_alloc_name_9123
 rt_data_rt_alloc_name_9123:
-  .ascii "Vunac.Driver.CompilerCli.loadSuppressions\000"
+  .ascii "Vunac.Driver.CompilerCli.applyFixableWarnings\000"
 .globl rt_data_rt_alloc_name_9124
 rt_data_rt_alloc_name_9124:
-  .ascii "Vunac.Driver.CompilerCli.diagSpan\000"
+  .ascii "Vunac.Driver.CompilerCli.loadSuppressions\000"
 .globl rt_data_rt_alloc_name_9125
 rt_data_rt_alloc_name_9125:
-  .ascii "Vunac.Driver.CompilerCli.warningFilesGo\000"
+  .ascii "Vunac.Driver.CompilerCli.diagSpan\000"
 .globl rt_data_rt_alloc_name_9126
 rt_data_rt_alloc_name_9126:
-  .ascii "Vunac.Driver.CompilerCli.warningFiles\000"
+  .ascii "Vunac.Driver.CompilerCli.warningFilesGo\000"
 .globl rt_data_rt_alloc_name_9127
 rt_data_rt_alloc_name_9127:
-  .ascii "Vunac.Driver.CompilerCli.lookupSupp\000"
+  .ascii "Vunac.Driver.CompilerCli.warningFiles\000"
 .globl rt_data_rt_alloc_name_9128
 rt_data_rt_alloc_name_9128:
-  .ascii "Vunac.Driver.CompilerCli.keepDiagnostic\000"
+  .ascii "Vunac.Driver.CompilerCli.lookupSupp\000"
 .globl rt_data_rt_alloc_name_9129
 rt_data_rt_alloc_name_9129:
-  .ascii "Vunac.Driver.CompilerCli.applyCheckPolicy\000"
+  .ascii "Vunac.Driver.CompilerCli.keepDiagnostic\000"
 .globl rt_data_rt_alloc_name_9130
 rt_data_rt_alloc_name_9130:
-  .ascii "Vunac.Driver.CompilerCli.anyErrorDiag\000"
+  .ascii "Vunac.Driver.CompilerCli.applyCheckPolicy\000"
 .globl rt_data_rt_alloc_name_9131
 rt_data_rt_alloc_name_9131:
-  .ascii "Vunac.Driver.CompilerCli.finishPackageWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.anyErrorDiag\000"
 .globl rt_data_rt_alloc_name_9132
 rt_data_rt_alloc_name_9132:
-  .ascii "Vunac.Driver.CompilerCli.checkFixPasses\000"
+  .ascii "Vunac.Driver.CompilerCli.finishPackageWarnings\000"
 .globl rt_data_rt_alloc_name_9133
 rt_data_rt_alloc_name_9133:
-  .ascii "Vunac.Driver.CompilerCli.checkDirExists\000"
+  .ascii "Vunac.Driver.CompilerCli.checkFixPasses\000"
 .globl rt_data_rt_alloc_name_9134
 rt_data_rt_alloc_name_9134:
-  .ascii "Vunac.Driver.CompilerCli.isVunaName\000"
+  .ascii "Vunac.Driver.CompilerCli.checkDirExists\000"
 .globl rt_data_rt_alloc_name_9135
 rt_data_rt_alloc_name_9135:
-  .ascii "Vunac.Driver.CompilerCli.collectCheckTestSources\000"
+  .ascii "Vunac.Driver.CompilerCli.isVunaName\000"
 .globl rt_data_rt_alloc_name_9136
 rt_data_rt_alloc_name_9136:
-  .ascii "Vunac.Driver.CompilerCli.packageHasLibSurface\000"
+  .ascii "Vunac.Driver.CompilerCli.collectCheckTestSources\000"
 .globl rt_data_rt_alloc_name_9137
 rt_data_rt_alloc_name_9137:
-  .ascii "Vunac.Driver.CompilerCli.effectiveCheckScopes\000"
+  .ascii "Vunac.Driver.CompilerCli.packageHasLibSurface\000"
 .globl rt_data_rt_alloc_name_9138
 rt_data_rt_alloc_name_9138:
-  .ascii "Vunac.Driver.CompilerCli.countFailures\000"
+  .ascii "Vunac.Driver.CompilerCli.effectiveCheckScopes\000"
 .globl rt_data_rt_alloc_name_9139
 rt_data_rt_alloc_name_9139:
-  .ascii "Vunac.Driver.CompilerCli.checkMembersParallel\000"
+  .ascii "Vunac.Driver.CompilerCli.countFailures\000"
 .globl rt_data_rt_alloc_name_9140
 rt_data_rt_alloc_name_9140:
-  .ascii "Vunac.Driver.CompilerCli.runMemberLayers\000"
+  .ascii "Vunac.Driver.CompilerCli.checkMembersParallel\000"
 .globl rt_data_rt_alloc_name_9141
 rt_data_rt_alloc_name_9141:
-  .ascii "Vunac.Driver.CompilerCli.checkMemberLayers\000"
+  .ascii "Vunac.Driver.CompilerCli.runMemberLayers\000"
 .globl rt_data_rt_alloc_name_9142
 rt_data_rt_alloc_name_9142:
-  .ascii "Vunac.Driver.CompilerCli.isModuleFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.checkMemberLayers\000"
 .globl rt_data_rt_alloc_name_9143
 rt_data_rt_alloc_name_9143:
-  .ascii "Vunac.Driver.CompilerCli.finishFileWarnings\000"
+  .ascii "Vunac.Driver.CompilerCli.isModuleFileEntry\000"
 .globl rt_data_rt_alloc_name_9144
 rt_data_rt_alloc_name_9144:
-  .ascii "Vunac.Driver.CompilerCli.handleEntryCheckError\000"
+  .ascii "Vunac.Driver.CompilerCli.finishFileWarnings\000"
 .globl rt_data_rt_alloc_name_9145
 rt_data_rt_alloc_name_9145:
-  .ascii "Vunac.Driver.CompilerCli.buildEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.handleEntryCheckError\000"
 .globl rt_data_rt_alloc_name_9146
 rt_data_rt_alloc_name_9146:
-  .ascii "Vunac.Driver.CompilerCli.workspaceMultiOut\000"
+  .ascii "Vunac.Driver.CompilerCli.buildEntry\000"
 .globl rt_data_rt_alloc_name_9147
 rt_data_rt_alloc_name_9147:
-  .ascii "Vunac.Driver.CompilerCli.isSingleLibraryPackage\000"
+  .ascii "Vunac.Driver.CompilerCli.workspaceMultiOut\000"
 .globl rt_data_rt_alloc_name_9148
 rt_data_rt_alloc_name_9148:
-  .ascii "Vunac.Driver.CompilerCli.libraryOnlyMessage\000"
+  .ascii "Vunac.Driver.CompilerCli.isSingleLibraryPackage\000"
 .globl rt_data_rt_alloc_name_9149
 rt_data_rt_alloc_name_9149:
-  .ascii "Vunac.Driver.CompilerCli.findPackageByName\000"
+  .ascii "Vunac.Driver.CompilerCli.libraryOnlyMessage\000"
 .globl rt_data_rt_alloc_name_9150
 rt_data_rt_alloc_name_9150:
-  .ascii "Vunac.Driver.CompilerCli.selectBuildTargets\000"
+  .ascii "Vunac.Driver.CompilerCli.findPackageByName\000"
 .globl rt_data_rt_alloc_name_9151
 rt_data_rt_alloc_name_9151:
-  .ascii "Vunac.Driver.CompilerCli.wasmBuildScript\000"
+  .ascii "Vunac.Driver.CompilerCli.selectBuildTargets\000"
 .globl rt_data_rt_alloc_name_9152
 rt_data_rt_alloc_name_9152:
-  .ascii "Vunac.Driver.CompilerCli.buildOutDir\000"
+  .ascii "Vunac.Driver.CompilerCli.wasmBuildScript\000"
 .globl rt_data_rt_alloc_name_9153
 rt_data_rt_alloc_name_9153:
-  .ascii "Vunac.Driver.CompilerCli.llvmBuildScript\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOutDir\000"
 .globl rt_data_rt_alloc_name_9154
 rt_data_rt_alloc_name_9154:
-  .ascii "Vunac.Driver.CompilerCli.backendWrittenPath\000"
+  .ascii "Vunac.Driver.CompilerCli.llvmBuildScript\000"
 .globl rt_data_rt_alloc_name_9155
 rt_data_rt_alloc_name_9155:
-  .ascii "Vunac.Driver.CompilerCli.backendArtifactPath\000"
+  .ascii "Vunac.Driver.CompilerCli.backendWrittenPath\000"
 .globl rt_data_rt_alloc_name_9156
 rt_data_rt_alloc_name_9156:
-  .ascii "Vunac.Driver.CompilerCli.backendNeedsBinDir\000"
+  .ascii "Vunac.Driver.CompilerCli.backendArtifactPath\000"
 .globl rt_data_rt_alloc_name_9157
 rt_data_rt_alloc_name_9157:
-  .ascii "Vunac.Driver.CompilerCli.backendBuildScript\000"
+  .ascii "Vunac.Driver.CompilerCli.backendNeedsBinDir\000"
 .globl rt_data_rt_alloc_name_9158
 rt_data_rt_alloc_name_9158:
-  .ascii "Vunac.Driver.CompilerCli.backendBuildFailedMsg\000"
+  .ascii "Vunac.Driver.CompilerCli.backendBuildScript\000"
 .globl rt_data_rt_alloc_name_9159
 rt_data_rt_alloc_name_9159:
-  .ascii "Vunac.Driver.CompilerCli.appContextEff\000"
+  .ascii "Vunac.Driver.CompilerCli.backendBuildFailedMsg\000"
 .globl rt_data_rt_alloc_name_9160
 rt_data_rt_alloc_name_9160:
-  .ascii "Vunac.Driver.CompilerCli.cleanOutDir\000"
+  .ascii "Vunac.Driver.CompilerCli.appContextEff\000"
 .globl rt_data_rt_alloc_name_9161
 rt_data_rt_alloc_name_9161:
-  .ascii "Vunac.Driver.CompilerCli.buildLinked\000"
+  .ascii "Vunac.Driver.CompilerCli.cleanOutDir\000"
 .globl rt_data_rt_alloc_name_9162
 rt_data_rt_alloc_name_9162:
-  .ascii "Vunac.Driver.CompilerCli.stripDotSlash\000"
+  .ascii "Vunac.Driver.CompilerCli.buildLinked\000"
 .globl rt_data_rt_alloc_name_9163
 rt_data_rt_alloc_name_9163:
-  .ascii "Vunac.Driver.CompilerCli.ownedByFile\000"
+  .ascii "Vunac.Driver.CompilerCli.stripDotSlash\000"
 .globl rt_data_rt_alloc_name_9164
 rt_data_rt_alloc_name_9164:
-  .ascii "Vunac.Driver.CompilerCli.finishFileWarningsP\000"
+  .ascii "Vunac.Driver.CompilerCli.ownedByFile\000"
 .globl rt_data_rt_alloc_name_9165
 rt_data_rt_alloc_name_9165:
-  .ascii "Vunac.Driver.CompilerCli.checkModuleFileFixes\000"
+  .ascii "Vunac.Driver.CompilerCli.finishFileWarningsP\000"
 .globl rt_data_rt_alloc_name_9166
 rt_data_rt_alloc_name_9166:
-  .ascii "Vunac.Driver.CompilerCli.checkModuleFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.checkModuleFileFixes\000"
 .globl rt_data_rt_alloc_name_9167
 rt_data_rt_alloc_name_9167:
-  .ascii "Vunac.Driver.CompilerCli.checkTestSources\000"
+  .ascii "Vunac.Driver.CompilerCli.checkModuleFileEntry\000"
 .globl rt_data_rt_alloc_name_9168
 rt_data_rt_alloc_name_9168:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageTests\000"
+  .ascii "Vunac.Driver.CompilerCli.checkTestSources\000"
 .globl rt_data_rt_alloc_name_9169
 rt_data_rt_alloc_name_9169:
-  .ascii "Vunac.Driver.CompilerCli.checkEntryFileFixes\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageTests\000"
 .globl rt_data_rt_alloc_name_9170
 rt_data_rt_alloc_name_9170:
-  .ascii "Vunac.Driver.CompilerCli.checkEntryFile\000"
+  .ascii "Vunac.Driver.CompilerCli.checkEntryFileFixes\000"
 .globl rt_data_rt_alloc_name_9171
 rt_data_rt_alloc_name_9171:
-  .ascii "Vunac.Driver.CompilerCli.checkFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.checkEntryFile\000"
 .globl rt_data_rt_alloc_name_9172
 rt_data_rt_alloc_name_9172:
-  .ascii "Vunac.Driver.CompilerCli.ownedByPackage\000"
+  .ascii "Vunac.Driver.CompilerCli.checkFileEntry\000"
 .globl rt_data_rt_alloc_name_9173
 rt_data_rt_alloc_name_9173:
-  .ascii "Vunac.Driver.CompilerCli.finishWarningsDir\000"
+  .ascii "Vunac.Driver.CompilerCli.ownedByPackage\000"
 .globl rt_data_rt_alloc_name_9174
 rt_data_rt_alloc_name_9174:
-  .ascii "Vunac.Driver.CompilerCli.compileFileEntry\000"
+  .ascii "Vunac.Driver.CompilerCli.finishWarningsDir\000"
 .globl rt_data_rt_alloc_name_9175
 rt_data_rt_alloc_name_9175:
-  .ascii "Vunac.Driver.CompilerCli.compilePkgDir\000"
+  .ascii "Vunac.Driver.CompilerCli.compileFileEntry\000"
 .globl rt_data_rt_alloc_name_9176
 rt_data_rt_alloc_name_9176:
-  .ascii "Vunac.Driver.CompilerCli.compileRun\000"
+  .ascii "Vunac.Driver.CompilerCli.compilePkgDir\000"
 .globl rt_data_rt_alloc_name_9177
 rt_data_rt_alloc_name_9177:
-  .ascii "Vunac.Driver.CompilerCli.compileFinish\000"
+  .ascii "Vunac.Driver.CompilerCli.compileRun\000"
 .globl rt_data_rt_alloc_name_9178
 rt_data_rt_alloc_name_9178:
-  .ascii "Vunac.Driver.CompilerCli.compileParse\000"
+  .ascii "Vunac.Driver.CompilerCli.compileFinish\000"
 .globl rt_data_rt_alloc_name_9179
 rt_data_rt_alloc_name_9179:
-  .ascii "Vunac.Driver.CompilerCli.compileArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.compileParse\000"
 .globl rt_data_rt_alloc_name_9180
 rt_data_rt_alloc_name_9180:
-  .ascii "Vunac.Driver.CompilerCli.buildBackendOne\000"
+  .ascii "Vunac.Driver.CompilerCli.compileArgs\000"
 .globl rt_data_rt_alloc_name_9181
 rt_data_rt_alloc_name_9181:
-  .ascii "Vunac.Driver.CompilerCli.buildOcamlOne\000"
+  .ascii "Vunac.Driver.CompilerCli.buildBackendOne\000"
 .globl rt_data_rt_alloc_name_9182
 rt_data_rt_alloc_name_9182:
-  .ascii "Vunac.Driver.CompilerCli.buildOneGo\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOcamlOne\000"
 .globl rt_data_rt_alloc_name_9183
 rt_data_rt_alloc_name_9183:
-  .ascii "Vunac.Driver.CompilerCli.buildOne\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOneGo\000"
 .globl rt_data_rt_alloc_name_9184
 rt_data_rt_alloc_name_9184:
-  .ascii "Vunac.Driver.CompilerCli.buildTargets\000"
+  .ascii "Vunac.Driver.CompilerCli.buildOne\000"
 .globl rt_data_rt_alloc_name_9185
 rt_data_rt_alloc_name_9185:
-  .ascii "Vunac.Driver.CompilerCli.buildRun\000"
+  .ascii "Vunac.Driver.CompilerCli.buildTargets\000"
 .globl rt_data_rt_alloc_name_9186
 rt_data_rt_alloc_name_9186:
-  .ascii "Vunac.Driver.CompilerCli.buildParse\000"
+  .ascii "Vunac.Driver.CompilerCli.buildRun\000"
 .globl rt_data_rt_alloc_name_9187
 rt_data_rt_alloc_name_9187:
-  .ascii "Vunac.Driver.CompilerCli.buildArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.buildParse\000"
 .globl rt_data_rt_alloc_name_9188
 rt_data_rt_alloc_name_9188:
-  .ascii "Vunac.Driver.CompilerCli.stripLangGo\000"
+  .ascii "Vunac.Driver.CompilerCli.buildArgs\000"
 .globl rt_data_rt_alloc_name_9189
 rt_data_rt_alloc_name_9189:
-  .ascii "Vunac.Driver.CompilerCli.stripLang\000"
+  .ascii "Vunac.Driver.CompilerCli.stripLangGo\000"
 .globl rt_data_rt_alloc_name_9190
 rt_data_rt_alloc_name_9190:
-  .ascii "Vunac.Driver.CompilerCli.hasLangFlag\000"
+  .ascii "Vunac.Driver.CompilerCli.stripLang\000"
 .globl rt_data_rt_alloc_name_9191
 rt_data_rt_alloc_name_9191:
-  .ascii "Vunac.Driver.CompilerCli.stripContinueGo\000"
+  .ascii "Vunac.Driver.CompilerCli.hasLangFlag\000"
 .globl rt_data_rt_alloc_name_9192
 rt_data_rt_alloc_name_9192:
-  .ascii "Vunac.Driver.CompilerCli.stripContinueOnError\000"
+  .ascii "Vunac.Driver.CompilerCli.stripContinueGo\000"
 .globl rt_data_rt_alloc_name_9193
 rt_data_rt_alloc_name_9193:
-  .ascii "Vunac.Driver.CompilerCli.printRecovered\000"
+  .ascii "Vunac.Driver.CompilerCli.stripContinueOnError\000"
 .globl rt_data_rt_alloc_name_9194
 rt_data_rt_alloc_name_9194:
-  .ascii "Vunac.Driver.CompilerCli.packageRecoverExe\000"
+  .ascii "Vunac.Driver.CompilerCli.printRecovered\000"
 .globl rt_data_rt_alloc_name_9195
 rt_data_rt_alloc_name_9195:
-  .ascii "Vunac.Driver.CompilerCli.packageRecoverLib\000"
+  .ascii "Vunac.Driver.CompilerCli.packageRecoverExe\000"
 .globl rt_data_rt_alloc_name_9196
 rt_data_rt_alloc_name_9196:
-  .ascii "Vunac.Driver.CompilerCli.packageRecover\000"
+  .ascii "Vunac.Driver.CompilerCli.packageRecoverLib\000"
 .globl rt_data_rt_alloc_name_9197
 rt_data_rt_alloc_name_9197:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageErr\000"
+  .ascii "Vunac.Driver.CompilerCli.packageRecover\000"
 .globl rt_data_rt_alloc_name_9198
 rt_data_rt_alloc_name_9198:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageWithFixes\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageErr\000"
 .globl rt_data_rt_alloc_name_9199
 rt_data_rt_alloc_name_9199:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageCode\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageWithFixes\000"
 .globl rt_data_rt_alloc_name_9200
 rt_data_rt_alloc_name_9200:
-  .ascii "Vunac.Driver.CompilerCli.checkPackageSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageCode\000"
 .globl rt_data_rt_alloc_name_9201
 rt_data_rt_alloc_name_9201:
-  .ascii "Vunac.Driver.CompilerCli.checkPkgsInProcess\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackageSeq\000"
 .globl rt_data_rt_alloc_name_9202
 rt_data_rt_alloc_name_9202:
-  .ascii "Vunac.Driver.CompilerCli.checkRootsSeq\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPkgsInProcess\000"
 .globl rt_data_rt_alloc_name_9203
 rt_data_rt_alloc_name_9203:
-  .ascii "Vunac.Driver.CompilerCli.checkPackagesSpawn\000"
+  .ascii "Vunac.Driver.CompilerCli.checkRootsSeq\000"
 .globl rt_data_rt_alloc_name_9204
 rt_data_rt_alloc_name_9204:
-  .ascii "Vunac.Driver.CompilerCli.checkPackages\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackagesSpawn\000"
 .globl rt_data_rt_alloc_name_9205
 rt_data_rt_alloc_name_9205:
-  .ascii "Vunac.Driver.CompilerCli.checkPkgDir\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPackages\000"
 .globl rt_data_rt_alloc_name_9206
 rt_data_rt_alloc_name_9206:
-  .ascii "Vunac.Driver.CompilerCli.checkEmit\000"
+  .ascii "Vunac.Driver.CompilerCli.checkPkgDir\000"
 .globl rt_data_rt_alloc_name_9207
 rt_data_rt_alloc_name_9207:
-  .ascii "Vunac.Driver.CompilerCli.checkArgs\000"
+  .ascii "Vunac.Driver.CompilerCli.checkEmit\000"
 .globl rt_data_rt_alloc_name_9208
 rt_data_rt_alloc_name_9208:
-  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor1\000"
+  .ascii "Vunac.Driver.CompilerCli.checkArgs\000"
 .globl rt_data_rt_alloc_name_9209
 rt_data_rt_alloc_name_9209:
-  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor\000"
+  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor1\000"
 .globl rt_data_rt_alloc_name_9210
 rt_data_rt_alloc_name_9210:
-  .ascii "Vunac.Driver.CompilerCli.runCompilerCli\000"
+  .ascii "Vunac.Driver.CompilerCli.runCompilerCliFor\000"
 .globl rt_data_rt_alloc_name_9211
 rt_data_rt_alloc_name_9211:
-  .ascii "Main.sampleWanted\000"
+  .ascii "Vunac.Driver.CompilerCli.runCompilerCli\000"
 .globl rt_data_rt_alloc_name_9212
 rt_data_rt_alloc_name_9212:
-  .ascii "Main.describeText\000"
+  .ascii "Main.sampleWanted\000"
 .globl rt_data_rt_alloc_name_9213
 rt_data_rt_alloc_name_9213:
-  .ascii "Main.runMain\000"
+  .ascii "Main.describeText\000"
 .globl rt_data_rt_alloc_name_9214
 rt_data_rt_alloc_name_9214:
-  .ascii "main\000"
+  .ascii "Main.runMain\000"
 .globl rt_data_rt_alloc_name_9215
 rt_data_rt_alloc_name_9215:
-  .ascii "Core.liftA2$s9304\000"
+  .ascii "main\000"
 .globl rt_data_rt_alloc_name_9216
 rt_data_rt_alloc_name_9216:
-  .ascii "Base.Data.List.foldl$s9305\000"
+  .ascii "Core.liftA2$s9305\000"
 .globl rt_data_rt_alloc_name_9217
 rt_data_rt_alloc_name_9217:
-  .ascii "Base.Data.List.map$s9306\000"
+  .ascii "Base.Data.List.foldl$s9306\000"
 .globl rt_data_rt_alloc_name_9218
 rt_data_rt_alloc_name_9218:
   .ascii "Base.Data.List.map$s9307\000"
 .globl rt_data_rt_alloc_name_9219
 rt_data_rt_alloc_name_9219:
-  .ascii "Base.Data.List.foldl$s9308\000"
+  .ascii "Base.Data.List.map$s9308\000"
 .globl rt_data_rt_alloc_name_9220
 rt_data_rt_alloc_name_9220:
   .ascii "Base.Data.List.foldl$s9309\000"
 .globl rt_data_rt_alloc_name_9221
 rt_data_rt_alloc_name_9221:
-  .ascii "Vunac.Base.Encoding.thenPair$s9310\000"
+  .ascii "Base.Data.List.foldl$s9310\000"
 .globl rt_data_rt_alloc_name_9222
 rt_data_rt_alloc_name_9222:
   .ascii "Vunac.Base.Encoding.thenPair$s9311\000"
@@ -27998,34 +27998,34 @@ rt_data_rt_alloc_name_9224:
   .ascii "Vunac.Base.Encoding.thenPair$s9313\000"
 .globl rt_data_rt_alloc_name_9225
 rt_data_rt_alloc_name_9225:
-  .ascii "Base.Class.Enumerate.allValues$s9315\000"
+  .ascii "Vunac.Base.Encoding.thenPair$s9314\000"
 .globl rt_data_rt_alloc_name_9226
 rt_data_rt_alloc_name_9226:
-  .ascii "Base.Data.List.map$s9316\000"
+  .ascii "Base.Class.Enumerate.allValues$s9316\000"
 .globl rt_data_rt_alloc_name_9227
 rt_data_rt_alloc_name_9227:
-  .ascii "Base.Container.HashMap.insertAll$s9317\000"
+  .ascii "Base.Data.List.map$s9317\000"
 .globl rt_data_rt_alloc_name_9228
 rt_data_rt_alloc_name_9228:
-  .ascii "Base.Data.List.map$s9318\000"
+  .ascii "Base.Container.HashMap.insertAll$s9318\000"
 .globl rt_data_rt_alloc_name_9229
 rt_data_rt_alloc_name_9229:
-  .ascii "Base.Container.HashMap.fromList$s9319\000"
+  .ascii "Base.Data.List.map$s9319\000"
 .globl rt_data_rt_alloc_name_9230
 rt_data_rt_alloc_name_9230:
-  .ascii "Base.Class.Enumerate.allValues$s9320\000"
+  .ascii "Base.Container.HashMap.fromList$s9320\000"
 .globl rt_data_rt_alloc_name_9231
 rt_data_rt_alloc_name_9231:
   .ascii "Base.Class.Enumerate.allValues$s9321\000"
 .globl rt_data_rt_alloc_name_9232
 rt_data_rt_alloc_name_9232:
-  .ascii "Base.Data.List.filter$s9322\000"
+  .ascii "Base.Class.Enumerate.allValues$s9322\000"
 .globl rt_data_rt_alloc_name_9233
 rt_data_rt_alloc_name_9233:
-  .ascii "Base.Data.List.map$s9323\000"
+  .ascii "Base.Data.List.filter$s9323\000"
 .globl rt_data_rt_alloc_name_9234
 rt_data_rt_alloc_name_9234:
-  .ascii "Base.Data.List.map$s9325\000"
+  .ascii "Base.Data.List.map$s9324\000"
 .globl rt_data_rt_alloc_name_9235
 rt_data_rt_alloc_name_9235:
   .ascii "Base.Data.List.map$s9326\000"
@@ -28034,37 +28034,37 @@ rt_data_rt_alloc_name_9236:
   .ascii "Base.Data.List.map$s9327\000"
 .globl rt_data_rt_alloc_name_9237
 rt_data_rt_alloc_name_9237:
-  .ascii "Base.Data.List.filter$s9328\000"
+  .ascii "Base.Data.List.map$s9328\000"
 .globl rt_data_rt_alloc_name_9238
 rt_data_rt_alloc_name_9238:
   .ascii "Base.Data.List.filter$s9329\000"
 .globl rt_data_rt_alloc_name_9239
 rt_data_rt_alloc_name_9239:
-  .ascii "Base.Container.HashMap.lookup$s9330\000"
+  .ascii "Base.Data.List.filter$s9330\000"
 .globl rt_data_rt_alloc_name_9240
 rt_data_rt_alloc_name_9240:
-  .ascii "Base.Data.List.filter$s9331\000"
+  .ascii "Base.Container.HashMap.lookup$s9331\000"
 .globl rt_data_rt_alloc_name_9241
 rt_data_rt_alloc_name_9241:
-  .ascii "Base.Container.HashMap.lookup$s9332\000"
+  .ascii "Base.Data.List.filter$s9332\000"
 .globl rt_data_rt_alloc_name_9242
 rt_data_rt_alloc_name_9242:
-  .ascii "Base.Container.HashMap.fromList$s9333\000"
+  .ascii "Base.Container.HashMap.lookup$s9333\000"
 .globl rt_data_rt_alloc_name_9243
 rt_data_rt_alloc_name_9243:
-  .ascii "Base.Container.HashMap.insert$s9334\000"
+  .ascii "Base.Container.HashMap.fromList$s9334\000"
 .globl rt_data_rt_alloc_name_9244
 rt_data_rt_alloc_name_9244:
-  .ascii "Vunac.Core.Term.foldTermPlain$s9335\000"
+  .ascii "Base.Container.HashMap.insert$s9335\000"
 .globl rt_data_rt_alloc_name_9245
 rt_data_rt_alloc_name_9245:
-  .ascii "Vunac.Core.Term.termAnyScoped$s9336\000"
+  .ascii "Vunac.Core.Term.foldTermPlain$s9336\000"
 .globl rt_data_rt_alloc_name_9246
 rt_data_rt_alloc_name_9246:
   .ascii "Vunac.Core.Term.termAnyScoped$s9337\000"
 .globl rt_data_rt_alloc_name_9247
 rt_data_rt_alloc_name_9247:
-  .ascii "Vunac.Base.Encoding.decList$s9340\000"
+  .ascii "Vunac.Core.Term.termAnyScoped$s9338\000"
 .globl rt_data_rt_alloc_name_9248
 rt_data_rt_alloc_name_9248:
   .ascii "Vunac.Base.Encoding.decList$s9341\000"
@@ -28076,28 +28076,28 @@ rt_data_rt_alloc_name_9250:
   .ascii "Vunac.Base.Encoding.decList$s9343\000"
 .globl rt_data_rt_alloc_name_9251
 rt_data_rt_alloc_name_9251:
-  .ascii "Base.Data.List.concatMap$s9344\000"
+  .ascii "Vunac.Base.Encoding.decList$s9344\000"
 .globl rt_data_rt_alloc_name_9252
 rt_data_rt_alloc_name_9252:
-  .ascii "Base.Data.List.foldl$s9345\000"
+  .ascii "Base.Data.List.concatMap$s9345\000"
 .globl rt_data_rt_alloc_name_9253
 rt_data_rt_alloc_name_9253:
-  .ascii "Base.Data.Sort.sortBy$s9346\000"
+  .ascii "Base.Data.List.foldl$s9346\000"
 .globl rt_data_rt_alloc_name_9254
 rt_data_rt_alloc_name_9254:
-  .ascii "Core.<=$s9347\000"
+  .ascii "Base.Data.Sort.sortBy$s9347\000"
 .globl rt_data_rt_alloc_name_9255
 rt_data_rt_alloc_name_9255:
-  .ascii "Base.Data.List.filter$s9348\000"
+  .ascii "Core.<=$s9348\000"
 .globl rt_data_rt_alloc_name_9256
 rt_data_rt_alloc_name_9256:
-  .ascii "Base.Data.List.concatMap$s9349\000"
+  .ascii "Base.Data.List.filter$s9349\000"
 .globl rt_data_rt_alloc_name_9257
 rt_data_rt_alloc_name_9257:
   .ascii "Base.Data.List.concatMap$s9350\000"
 .globl rt_data_rt_alloc_name_9258
 rt_data_rt_alloc_name_9258:
-  .ascii "Base.Class.Enumerate.allValues$s9351\000"
+  .ascii "Base.Data.List.concatMap$s9351\000"
 .globl rt_data_rt_alloc_name_9259
 rt_data_rt_alloc_name_9259:
   .ascii "Base.Class.Enumerate.allValues$s9352\000"
@@ -28112,7 +28112,7 @@ rt_data_rt_alloc_name_9262:
   .ascii "Base.Class.Enumerate.allValues$s9355\000"
 .globl rt_data_rt_alloc_name_9263
 rt_data_rt_alloc_name_9263:
-  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9356\000"
+  .ascii "Base.Class.Enumerate.allValues$s9356\000"
 .globl rt_data_rt_alloc_name_9264
 rt_data_rt_alloc_name_9264:
   .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9357\000"
@@ -28122,6 +28122,9 @@ rt_data_rt_alloc_name_9265:
 .globl rt_data_rt_alloc_name_9266
 rt_data_rt_alloc_name_9266:
   .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9359\000"
+.globl rt_data_rt_alloc_name_9267
+rt_data_rt_alloc_name_9267:
+  .ascii "Vunac.Frontend.Canonical.Ast.encTagAt$s9360\000"
 .globl vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors_1
 vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors_1:
   .quad vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors
@@ -28130,21 +28133,21 @@ vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46__declCtors_1:
 vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames_1:
   .quad vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames
   .quad 1
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam86_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam86_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam86
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam86_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam86_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam86
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam91_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam91_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam91
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam91_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam91_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam91
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam92_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam92_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam92
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam92_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam92_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam92
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9344_lam228_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9344_lam228_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9344_lam228
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9345_lam228_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9345_lam228_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9345_lam228
   .quad 1
 .globl vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decAlt_2
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decAlt_2:
@@ -28170,9 +28173,9 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt_2:
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt_2:
   .quad vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
   .quad 2
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s9304_lam85_2
-vuna_static_vuna_Core_x46_liftA2_x36_s9304_lam85_2:
-  .quad vuna_Core_x46_liftA2_x36_s9304_lam85
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s9305_lam85_2
+vuna_static_vuna_Core_x46_liftA2_x36_s9305_lam85_2:
+  .quad vuna_Core_x46_liftA2_x36_s9305_lam85
   .quad 2
 .globl vuna_static_vuna_main_lam1212_2
 vuna_static_vuna_main_lam1212_2:
@@ -28998,6 +29001,10 @@ vuna_static_vuna_Vunac_x46_Driver_x46_CheckPolicy_x46_parseTarget_lam73_1:
 vuna_static_vuna_gv_Base_x46_Data_x46_String_x46_split_2:
   .quad vuna_gv_Base_x46_Data_x46_String_x46_split
   .quad 2
+.globl vuna_static_vuna_gv_Vunac_x46_Driver_x46_Target_x46_runNativeBackend_7
+vuna_static_vuna_gv_Vunac_x46_Driver_x46_Target_x46_runNativeBackend_7:
+  .quad vuna_gv_Vunac_x46_Driver_x46_Target_x46_runNativeBackend
+  .quad 7
 .globl vuna_static_vuna_gv_Vunac_x46_Driver_x46_Target_x46_runBackend_8
 vuna_static_vuna_gv_Vunac_x46_Driver_x46_Target_x46_runBackend_8:
   .quad vuna_gv_Vunac_x46_Driver_x46_Target_x46_runBackend
@@ -29006,41 +29013,41 @@ vuna_static_vuna_gv_Vunac_x46_Driver_x46_Target_x46_runBackend_8:
 vuna_static_vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encodeProgram_1:
   .quad vuna_gv_Vuna_x46_Ir_x46_Codec_x46_encodeProgram
   .quad 1
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam187_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam187_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam187
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam193_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam193_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam193
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam192_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam192_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam192
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam198_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam198_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam198
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam202_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam202_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam202
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam208_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam208_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam208
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam206_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam206_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam206
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam212_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam212_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam212
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam211_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam211_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam211
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam217_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam217_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam217
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam216_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam216_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam216
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam222_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam222_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam222
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam221_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam221_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam221
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam227_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam227_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam227
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam225_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam225_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam225
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam231_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam231_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam231
   .quad 2
-.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam229_2
-vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam229_2:
-  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam229
+.globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam235_2
+vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam235_2:
+  .quad vuna_Vunac_x46_Driver_x46_Target_x46_runBackend_lam235
   .quad 2
 .globl vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_keepPluginIr_lam133_2
 vuna_static_vuna_Vunac_x46_Driver_x46_Target_x46_keepPluginIr_lam133_2:
@@ -36056,7 +36063,7 @@ rt_obs_state_peak_rss:
 .globl rt_alloc_counts
 .align 8
 rt_alloc_counts:
-  .zero 74136
+  .zero 74144
 .globl rt_caf_begin
 .align 8
 rt_caf_begin:
@@ -41320,21 +41327,17 @@ rt_caf_Main_x46_describeText:
 .align 8
 rt_caf_main:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9315
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9316
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9315:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9320
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9320:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9316:
   .zero 8
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9321
 .align 8
 rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9321:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9351
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9322
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9351:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9322:
   .zero 8
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9352
 .align 8
@@ -41351,6 +41354,10 @@ rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9354:
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9355
 .align 8
 rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9355:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9356
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9356:
   .zero 8
 .globl rt_caf_end
 .align 8
