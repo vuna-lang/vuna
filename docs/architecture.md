@@ -29,8 +29,6 @@ packages/vunac/lib/Vuna/Target/Native/  （native 后端，随编译器进种子
 │                            （不 import Core / Elab）
 packages/target-wasm/lib/Vuna/Target/Wasm/      （独立包 vuna-target-wasm 插件：wasm 后端，不在种子内）
 ├─ Instr Model Module Render Runtime Types Plugin    IR→WAT 文本
-packages/target-llvm/lib/Vuna/Target/Llvm/    （独立包 vuna-target-llvm 插件：LLVM 后端，不在种子内）
-├─ Model Module Runtime Plugin    IR→文本 LLVM IR + C 运行期
 packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方向由 packages/vunac/vuna.toml
                                 的 [layers] 执行，见 [packages.md](reference/tooling/packages.md)「层约束」）
 ├─ Frontend/    Ast AstView AstWalk AstWeight MacroMap Lexer Cst Parser Parser/State Toml Manifest
@@ -57,8 +55,8 @@ packages/vunac/lib/Vunac/   （目录即层：层名 = 模块前缀；依赖方�
 可观测性工具链，见 [observability.md](reference/tooling/observability.md)）、错误码文档、IR dump）
 在 `packages/dev`（二进制 `vuna-dev`）。
 依赖图：vuna → vunac → {vuna-ir, vunac-base, vuna-target-ocaml} → vuna-base（vuna 也直接依赖 base）；
-  native 后端在 vunac 内（`--target native` 进程内完成）；vuna-target-wasm / vuna-target-llvm
-  只依赖 base + compiler-base + ir，由编译器按 `--target wasm|llvm` 起进程。
+  native 后端在 vunac 内（`--target native` 进程内完成）；vuna-target-wasm 只依赖
+  base + compiler-base + ir，由编译器按 `--target wasm` 起进程。
 测试库 vuna-test（模块根 packages/test/lib/）：Test.{Case,Source,Driver,Expect,Host,Schedule,
   Engine,Report,Bundle,Project,Property,Matrix,Env,Harness,RealHost,Kit}，测试引擎的通用层（来源 / 驱动器 / Case 模型 / 断言 /
   宿主策略 / 调度与报告）；只依赖 vuna-base，不进 seed；选择 / 分片 / LPT / 报告 / 退出码只在
@@ -360,7 +358,7 @@ nix run .#vuna-run-tests -- --only <owner/family>
 
 ### 非目标
 
-- 不把 LLVM / MLIR 作为后端基础设施：LLVM 只以**实验性、进程外插件**（`packages/target-llvm/`，不进 seed）的形式存在，见 [llvm.md](reference/backends/llvm.md)。
+- 不把 LLVM / MLIR 作为后端基础设施；仓库里不再保留 LLVM 后端。
 - 不做第二套类型检查器、第二套 codegen、第二套加载语义。
 - 不提供动态逃生舱：无运行时反射、无动态派发、无 `any` 类类型。
 - 不在核心里出现 web 专有词汇或特判。

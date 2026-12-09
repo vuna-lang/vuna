@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/08_module_scope\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/08_module_scope\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -50,7 +50,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/10_prim_io\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/10_prim_io\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -83,7 +83,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/11_run_args\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/11_run_args\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -116,7 +116,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/pkgs/13_eff_main\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/pkgs/13_eff_main\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0

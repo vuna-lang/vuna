@@ -22,10 +22,12 @@ import Base.Data.String as String
 -- | native 后端的可预期失败：目标能力限制/不支持的输入。驱动把它变成 CLI 普通错误。
 export data NativeErr(..) : Type where
   NativeUnsupported : String -> NativeErr
+  NativeNoMain : NativeErr
   NativeInternal : String -> NativeErr
 
 export nativeErrText : NativeErr -> String
 nativeErrText (NativeUnsupported msg) = msg
+nativeErrText NativeNoMain = "native target: no main definition"
 nativeErrText (NativeInternal msg) = "internal native backend error: " ++ msg
 
 -- ---------------------------------------------------------------

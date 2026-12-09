@@ -47,7 +47,7 @@ check_case() { # name
   local oml=$OUT/$name-ocaml ntv=$OUT/$name-native log=$OUT/$name.log
   local pname
   pname=$(printf '%s' "$name" | tr '_' '-')
-  "$VUNA" pack "$OUT/$name-pkg" --out "$oml" >"$OUT/$name-pack-ocaml.log" 2>&1 ||
+  "$VUNA" pack --target ocaml --out "$oml" "$OUT/$name-pkg" >"$OUT/$name-pack-ocaml.log" 2>&1 ||
     fail "ocaml pack failed: $name (see $OUT/$name-pack-ocaml.log)"
   VN_PERF_STATS=1 "$oml/bin/$pname" >"$OUT/$name.out" 2>"$log" ||
     fail "ocaml run failed: $name"

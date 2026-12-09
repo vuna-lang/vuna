@@ -18,7 +18,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/fp\" && \"$VUNA\" pack pkg 2>&1'"]
+exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/fp\" && \"$VUNA\" pack --target ocaml pkg 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

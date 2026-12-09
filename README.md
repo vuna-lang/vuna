@@ -128,7 +128,6 @@ manifest，不向上找。命令语义与包格式
 │   ├── ir/             # vuna-ir：擦除后的 IR 与跨进程 codec
 │   ├── target-ocaml/   # OCaml 后端
 │   ├── target-wasm/    # wasm 后端插件
-│   ├── target-llvm/    # LLVM 后端插件（实验性，不进 seed）
 │   ├── core/           # 语言内建层 core（构建期生成内嵌精化产物 CoreState）
 │   ├── base/           # 标准库包 vuna-base：lib/Base.* + Base 门面
 │   ├── cli/            # 入口包 vuna：只做插件发现与路由

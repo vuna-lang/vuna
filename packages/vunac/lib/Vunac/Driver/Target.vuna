@@ -16,6 +16,7 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
+import Vunac.Base.ErrorCatalog.Codegen
 import Vunac.Base.Diagnostic.Codec
 import Vunac.Driver.Compile
 import Vunac.Driver.Dt.Check
@@ -139,6 +140,7 @@ emitNativeProgram level program printResult outDir =
     let
       fullChecks = stage == "all"
     in case NativeModule.buildWithLevel level fullChecks program printResult of
+      NativeModel.NativeRejected NativeModel.NativeNoMain => pure $ ErrC $ cgMsg NoMain []
       NativeModel.NativeRejected err => pure $ ErrC $ diagNoLoc SevError PhCodegen CatCodegen "" $ NativeModel.nativeErrText err
       NativeModel.NativeOk mod =>
         let

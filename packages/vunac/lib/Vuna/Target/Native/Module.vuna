@@ -5057,8 +5057,7 @@ buildWithDump level fullChecks program printResult dump =
     unit0 = irProgUnitOf program0
     defs0 = concatMap irGroupDefs unit0.irUnitGroups
   in case unit0.irUnitEntry of
-    Nothing =>
-      NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: no main definition"
+    Nothing => NativeBuildOutcome $ NativeRejected NativeNoMain
     Just e =>
       let
         mainName = irEntryMainOf e

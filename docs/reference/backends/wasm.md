@@ -28,7 +28,7 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
   并跑 `build.sh`（汇编 → 优化）产出 `<OUT>/main.wasm`（工具缺失 / 失败即 exit 1，不静默留
   半成品）；`--no-compile` 只写 WAT + `build.sh`（脚本本身仍包含汇编与优化两步）。
 - `--wasm-opt N` 选 binaryen 优化级别（`N` 取 0..3，默认 3；`0` = 只汇编、不优化）。
-- `--target` 取值校验在 CLI 解析层（`ocaml|wasm|native`），未知目标是用法错误（exit 2），
+- `--target` 取值校验在 CLI 解析层（`native|wasm`），未知目标是用法错误（exit 2），
   不回落到 OCaml。
 - 执行宿主是仓库自带的 Node/V8 宿主（`wasm-host/run.mjs`，宿主层 `wasm-host/host.mjs`，
   浏览器复用同一份 `host.mjs`）：产物不含 wasm stack-switching 类型与指令，默认配置的引擎

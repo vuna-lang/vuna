@@ -77,7 +77,7 @@ export record SuiteOpts(..) where
   suiteCosts : List String
   -- | 可重复的 `--matrix`；空 = 全部。
   suiteMatrices : List String
-  -- | 可重复的 `--backend`；空 = 只跑声明里的默认目标（ocaml）。
+  -- | 可重复的 `--backend`；空 = 只跑声明里的默认目标（native）。
   suiteBackends : List String
   -- | 可重复的 `--area`：按 case 的 `area:<名>` tag **精确**筛选（空 = 全部）。
   suiteAreas : List String
@@ -579,7 +579,7 @@ buildFamily suite entries name =
                                       (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas)
                                   else
                                     err
-                                      (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm/effect-ocaml, got `${matrix}`")
+                                      (sectionText section ++ ": matrix must be tool/pure/pure-ocaml/pure-cross/effect-common/effect-native/effect-wasm, got `${matrix}`")
 
 -- | 内部：`entry` 目录型的 case 形态由入口决定；只有 `auto` 的期望后缀推导适用。
 entryKindError : FamilyKind -> Maybe String -> Maybe String

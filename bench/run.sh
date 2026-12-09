@@ -11,7 +11,7 @@
 #   * 可选 `<name>.bench` sidecar（`key=value`）：
 #       repeat=N      每次计时采样内重复运行 N 次（默认 1；小项 / 启动成本用）
 #       ops=N         该程序一次运行的代表性操作数（默认 0 = 不报 ns/op）
-#       targets=a,b   只在这些 target 上跑（ocaml / native / wasm / llvm；默认全部）
+#       targets=a,b   只在这些 target 上跑（ocaml / native / wasm；默认全部）
 #       c=path        额外参与 OCaml 对照链接的 C 源（相对 case 所在目录）；
 #                     vuna 侧 FFI 走用例私有 vuna.toml + 包根 ffi/*.c
 #       n=N           C 对照的 argv（有 <name>.c 时用）
@@ -79,7 +79,7 @@ usage: vuna-perf [options]
 options:
   --runs N               采样数（每个样本同时给墙钟 / CPU / 峰值 RSS，默认 3）
   --warmup N             计时前预热次数（默认 1；golden 校验那次也计一次）
-  --target T             被测后端：ocaml / native / wasm / llvm / both / compare / all（默认 ocaml）
+  --target T             被测后端：ocaml / native / wasm / both / compare / all（默认 ocaml）
   --only NAME            只跑一个基准（可重复）
   --tier T               只跑某个机制层（如 t1；可重复）
   --c-ref MODE           手写 C 对照：auto（有 <name>.c 就跑，默认）/ on / off
@@ -199,11 +199,10 @@ case $TARGET in
   ocaml) TARGETS="vuna_ocaml" ;;
   native) TARGETS="native" ;;
   wasm) TARGETS="wasm" ;;
-  llvm) TARGETS="llvm" ;;
   both) TARGETS="vuna_ocaml native" ;;
-  compare) TARGETS="vuna_ocaml native llvm" ;;
+  compare) TARGETS="vuna_ocaml native" ;;
   all) TARGETS="vuna_ocaml native wasm" ;;
-  *) die "--target must be ocaml, native, wasm, llvm, both, compare or all" ;;
+  *) die "--target must be ocaml, native, wasm, both, compare or all" ;;
 esac
 
 REPO=$PWD
@@ -281,7 +280,7 @@ fi
 if [ "$LIST" = 1 ]; then
   printf '  %-16s %-6s %-16s %-6s %-6s %s\n' benchmark tier targets repeat ref notes
   for name in $BENCHES; do
-    t=$(bench_meta "$name" targets "ocaml,native,wasm,llvm")
+    t=$(bench_meta "$name" targets "ocaml,native,wasm")
     r=$(bench_meta "$name" repeat 1)
     c=$(bench_meta "$name" c "")
     o=$(bench_meta "$name" ops 0)
@@ -575,10 +574,6 @@ artifact_measure() { # name target dir
       ART_LINES["$name:$target"]=$(wc -l <"$dir/main.wat" | tr -d ' ')
       WASM_BYTES["$name:$target"]=$(wc -c <"$dir/main.wasm" | tr -d ' ')
       ;;
-    llvm)
-      ART_BYTES["$name:$target"]=$(cat "$dir/main.ll" "$dir/runtime.c" | wc -c | tr -d ' ')
-      ART_LINES["$name:$target"]=$(cat "$dir/main.ll" "$dir/runtime.c" | wc -l | tr -d ' ')
-      ;;
   esac
   local key val
   while IFS=$'\t' read -r key val; do
@@ -868,8 +863,8 @@ run_bench() { # name
     active+=" $t"
     dir=$WORK/$name-$t
     if ! build_target "$name" "$t" "$dir"; then
-      # wasm / llvm 的构建失败记成跳过（后端拒绝该程序）；其余后端仍是硬失败。
-      if [ "$t" = wasm ] || [ "$t" = llvm ]; then SKIP["$name:$t"]=build; continue; fi
+      # wasm 的构建失败记成跳过（后端拒绝该程序）；其余后端仍是硬失败。
+      if [ "$t" = wasm ]; then SKIP["$name:$t"]=build; continue; fi
       die "$name ($t): build failed (see $WORK/$name.$t.*.log)"
     fi
     case $t in
@@ -1121,7 +1116,7 @@ emit_backend() {
       "${BUILD_POST_MS["$name:$target"]:-0}" "${BUILD_POST_CPU_MS["$name:$target"]:-null}"
   fi
   case "$target" in
-    vuna_ocaml|native|wasm|llvm)
+    vuna_ocaml|native|wasm)
       local gkey="$name:$target"
       printf ', "gc": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
         "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \

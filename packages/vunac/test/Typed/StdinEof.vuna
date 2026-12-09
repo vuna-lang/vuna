@@ -14,7 +14,7 @@ import Test.Expect
 import Support.Matrix as Matrix
 
 -- | @name stdin-eof
--- | @matrix effect-ocaml
+-- | @matrix effect-native
 export case_stdin_eof : Test.Case.TestFn
 case_stdin_eof = body
 

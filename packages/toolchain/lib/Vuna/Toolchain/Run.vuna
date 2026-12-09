@@ -1,6 +1,6 @@
 -- | `vuna run`：构建并运行包的可执行入口（工具链，永不进 seed 闭包）。
 --
--- 参数模型：`vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native|llvm]
+-- 参数模型：`vuna run [--no-build] [--release] [--opt N] [--target native|wasm]
 -- [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS]
 -- [DIR] [-- ARG]...`。按**第一个** `--` 切分：前段是 vuna 自己的参数，后段原样透传给
 -- 被运行的程序（参数与子进程退出码都不改）。`DIR` 默认 `.`，
@@ -62,7 +62,7 @@ runRun args =
             [dir] => runGo parsed passthrough dir
             _ =>
               runError
-                "usage: vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native|llvm] [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [DIR] [-- ARG]..."
+                "usage: vuna run [--no-build] [--release] [--opt N] [--target native|wasm] [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [DIR] [-- ARG]..."
 
 -- | 内部：十进制解析：字符必须全是数字（至少一位），否则 `Nothing`。
 --   `acc` 用 -1 表示「还没见到数字」。
@@ -209,12 +209,12 @@ runGo parsed passthrough dir =
       if validRunTarget t then
         runGoValid parsed passthrough dir
       else
-        runError "invalid --target ${t}: expected --target ocaml|wasm|native|llvm"
+        runError "invalid --target ${t}: expected --target native|wasm"
     Nothing => runGoValid parsed passthrough dir
 
 -- | 内部：`--target` 的取值与 `vuna build` 一致；未知目标是用法的错，不静默回落。
 validRunTarget : String -> Bool
-validRunTarget t = t == "ocaml" || t == "wasm" || t == "native" || t == "llvm"
+validRunTarget t = t == "ocaml" || t == "wasm" || t == "native"
 
 -- | 内部：检查目录、加载包、选目标包，最后构建并执行。
 -- 目录 / 用法错误返回 2，包加载失败返回 1。
@@ -356,12 +356,12 @@ runTarget parsed passthrough dir target =
             buildCode <- childRunIn "." $ append [prog, "pack", dir] $ append targetArgs $ append optFlag $ append releaseFlag $ append pkgFlag outFlag
             if buildCode /= 0 then pure buildCode else execTarget prefix (targetNameOf parsed) passthrough target (flagValue parsed "out")
 
--- | 内部：`--target` 的值，缺省为 `ocaml`。
+-- | 内部：`--target` 的值，缺省为 `native`。
 targetNameOf : Parsed -> String
 targetNameOf parsed =
   case flagValue parsed "target" of
     Just t => t
-    Nothing => "ocaml"
+    Nothing => "native"
 
 -- | 内部：执行：cwd 切到包目录，产物用**相对包目录**的路径（`@vuna@prim_eff_runIn` 先 chdir
 -- 再执行，传 `packageDir ++ "/.output/bin/..."` 会在相对 DIR 下被拼成两遍）。

@@ -46,7 +46,7 @@ trap cleanup EXIT INT TERM
 # 包级输出只有 split 一种模型；`--out` 只 codegen、不链接。
 # 两遍各自全新的包状态目录：即使 devShell 默认了共享 VUNA_PKG_STATE，rotation 也不受影响。
 export VUNA_PKG_STATE="$tmp/store-a"
-"$VUNA" pack --no-compile --out "$tmp/seed" packages/vunac
+"$VUNA" pack --no-compile --target ocaml --out "$tmp/seed" packages/vunac
 
 # 种子必须只含 compiler 闭包：工具模块与旧 dynamic codegen 一旦出现都算错误。
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
@@ -56,7 +56,7 @@ sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$tmp/seed"
 cp -r "$tmp/seed" "$tmp/build-seed"
 sh "$tmp/build-seed/build.sh" "$tmp/vunac-seed"
 export VUNA_PKG_STATE="$tmp/store-b"
-"$tmp/vunac-seed" pack --no-compile --out "$tmp/regen" packages/vunac
+"$tmp/vunac-seed" pack --no-compile --target ocaml --out "$tmp/regen" packages/vunac
 if ! diff -r "$tmp/seed" "$tmp/regen" >/dev/null 2>&1; then
   echo "seed-rotate: 错误：种子重生成的文件集与生成结果不一致" >&2
   diff -r "$tmp/seed" "$tmp/regen" | head -20 >&2

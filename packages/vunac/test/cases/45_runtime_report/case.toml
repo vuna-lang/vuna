@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/m38-rt\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/m38-rt\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -37,7 +37,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/m38-rt\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/m38-rt\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0

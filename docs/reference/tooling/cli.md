@@ -56,7 +56,6 @@
 | `vunac` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
-| `vuna-target-llvm` | `target-llvm` | `--target llvm` 的实验性后端：读 IR 编码、写 `main.ll` + `runtime.c` + 能力告警 |
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
 没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/vunac/app/Debug/NativeIr.vuna`
@@ -70,9 +69,9 @@ describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 
 `nix` 侧把入口与工具链装进同一个 `$out/bin`，因此 `nix profile install` / `systemPackages`
 合并 bin 目录后 `vuna <cmd>` 直接可用；`VUNA_EXEC_PATH` 用于 Bin 目录不共享的安装方式。
 
-## 后端插件协议（`vuna-target-wasm` / `vuna-target-llvm`）
+## 后端插件协议（`vuna-target-wasm`）
 
-`--target native` 在编译器进程内完成，不走插件协议。wasm 与 LLVM 是独立进程插件：编译器把
+`--target native` 在编译器进程内完成，不走插件协议。wasm 是独立进程插件：编译器把
 DT 检查 + Lowering 后的 IR 编码成字节（`Vuna.Ir.Codec.encodeProgram`），再以子进程调用：
 
 ```console
@@ -184,7 +183,7 @@ flag 是 exit 2 的用法错误（附带最近候选建议）。运行时的观�
 
 ## `vuna run`
 
-`vuna run [DIR] [--package NAME] [--no-build] [--release] [--opt N] [--target ocaml|wasm|native] [--out DIR]
+`vuna run [DIR] [--package NAME] [--no-build] [--release] [--opt N] [--target native|wasm] [--out DIR]
 [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [-- ARGS...]`：
 
 in-process 走与 `vuna pack` 同一条增量构建，然后执行 `<包目录>/.output/bin/<包名>`；`--out DIR`
@@ -261,7 +260,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 行里带标签时要先定义成带显式签名的值（`prog : Eff [ConsoleOp] Int`，再求值 `prog`），REPL
 用源码里的签名合成入口。包上下文取最近 `vuna.toml` 的本地依赖闭包（不在包内时 base-only）。
 
-内部的 `VUNA_EFFECT_TARGET=ocaml|native`（缺省 `ocaml`）只给夹具 / 排障用，产品面没有
+内部的 `VUNA_EFFECT_TARGET=native|ocaml`（缺省 `native`）只给夹具 / 排障用，产品面没有
 `--target`：`native` 走私有临时目录构建 + `cc` 链接（与 `ocaml` 各自独立、不共享产物），
 未知值明确报错、不静默回落。
 

@@ -10,7 +10,6 @@
 55_long_do_chain	compiler-frontend-syntax
 74_eff_perform_syntax	compiler-frontend-syntax
 75_eff_row_at_sugar	compiler-frontend-syntax
-76_eff_handle_syntax	compiler-frontend-syntax
 81_eff_named_row_default	compiler-frontend-syntax
 82_eff_named_row_multi	compiler-frontend-syntax
 88_eff_named_label_explicit	compiler-frontend-syntax

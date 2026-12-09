@@ -27,12 +27,12 @@ effectPackageName = "vuna-effect"
 effectBinaryName : String
 effectBinaryName = "vuna-effect"
 
--- | 内部：`VUNA_EFFECT_TARGET` 选目标（缺省 `ocaml`）。只给夹具 / 排障用，产品面没有 flag。
+-- | 内部：`VUNA_EFFECT_TARGET` 选目标（缺省 `native`）。只给夹具 / 排障用，产品面没有 flag。
 effectTargetEff : Member nEnv EnvOp r => Int -> Eff r String
 effectTargetEff _ =
   do
     env <- envGetEnv "VUNA_EFFECT_TARGET"
-    pure (if env == "" then "ocaml" else env)
+    pure (if env == "" then "native" else env)
 
 -- | 编译并运行一段入口源码，返回进程退出码（非 0 是程序结果，不是工具失败）。
 export runEffectSource : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Eff r (Check Int)
@@ -41,12 +41,12 @@ runEffectSource ctx source printResult =
     target <- effectTargetEff 0
     runEffectOn target ctx source printResult
 
--- | 内部：按目标分派；未知目标明确报错（不静默回落 ocaml）。
+-- | 内部：按目标分派；未知目标明确报错（不静默回落 native）。
 runEffectOn : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> PackageContext -> String -> Bool -> Eff r (Check Int)
 runEffectOn "ocaml" ctx source printResult = runOcamlEffect ctx source printResult
 runEffectOn "native" ctx source printResult = runNativeEffect ctx source printResult
 runEffectOn target _ _ _ =
-  pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (ocaml | native)")
+  pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (native | ocaml)")
 
 -- | 内部：OCaml 目标——编到私有目录再链接。
 runOcamlEffect : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> Bool -> Eff r (Check Int)

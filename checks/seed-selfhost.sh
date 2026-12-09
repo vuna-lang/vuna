@@ -39,7 +39,7 @@ fi
 # 两遍各自全新的包状态目录：harness 的共享 store 可能带着别的编译器写的接口，
 # 让 seed / stage1 走不同的摘要路径（rotation 也出于同一原因隔离）。
 export VUNA_PKG_STATE="$PWD/.seed-selfhost-state-a"
-"$VUNA_SEED" pack --no-compile --out "$OUT/s1" packages/vunac
+"$VUNA_SEED" pack --no-compile --target ocaml --out "$OUT/s1" packages/vunac
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s1"
 
 # rotation 按需：seed 与当前源码的生成结果可以不同（信任锚点允许滞后）。
@@ -70,7 +70,7 @@ cp -r "$OUT/s1" "$OUT/b1"
 
 # stage1 再生成 → stage2 源码集；两者逐字节一致。
 export VUNA_PKG_STATE="$PWD/.seed-selfhost-state-b"
-"$OUT/vuna-stage1" pack --no-compile --out "$OUT/s2" packages/vunac
+"$OUT/vuna-stage1" pack --no-compile --target ocaml --out "$OUT/s2" packages/vunac
 diff -r "$OUT/s1" "$OUT/s2"
 sh nix/seed/tcb-check.sh nix/seed/forbidden.txt "$OUT/s2"
 

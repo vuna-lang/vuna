@@ -314,7 +314,7 @@ measure seed_build sh "$WORK/src/seed-ocaml/build.sh" "$SEED_BIN"
 # 与 rotate.sh 同一条路径：pack --no-compile + 同一组环境，否则 codegen 文本
 # （类型标注 / #line 指令）与 seed-ocaml/ 不可比。
 measure seed_compile env VUNA_ELAB_FULL=1 VUNA_IFACE_WRITE=0 \
-  VUNA_PKG_STATE="$WORK/store-stage1" "$SEED_BIN" pack --no-compile --out "$STAGE1_SRC" packages/vunac
+  VUNA_PKG_STATE="$WORK/store-stage1" "$SEED_BIN" pack --no-compile --target ocaml --out "$STAGE1_SRC" packages/vunac
 cp -r "$STAGE1_SRC" "$STAGE1_BUILD"
 measure stage1_build sh "$STAGE1_BUILD/build.sh" "$VUNAC_BIN"
 measure product_compile "$VUNAC_BIN" compile packages/cli "$PRODUCT_SRC"
