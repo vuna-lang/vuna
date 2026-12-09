@@ -11,11 +11,26 @@ import Base.Effect.Host
 import Base.Class.Eq
 import Base.Class.Monad
 import Base.Data.List
+import Base.Data.Nat
 import Base.Data.Result
+
+-- | 交互式子进程的读结果：有数据 / 对端关闭（EOF）/ 在给定超时内没有数据。
+export data ChildReadResult(..) : Type where
+  -- | 读到的一段字节（可能少于请求的上界）。
+  ChildData : String -> ChildReadResult
+  -- | 对端关闭：管道读端读到 0 字节，或 pty 对端已退出。
+  ChildEof : ChildReadResult
+  -- | 超时内没有可读数据；调用方可以重试。
+  ChildTimeout : ChildReadResult
 
 -- | process 操作：`SelfArgs`（取当前进程参数）、`SelfExit c`（以状态码 c 退出当前进程）、
 -- `ChildRunIn dir args`（在目录下运行命令并等退出码）、`ChildSpawn args`（异步启动并返回句柄）、
 -- `ChildWait h`（等句柄并返回退出码）。
+--
+-- `ChildSpawnPiped` / `ChildSpawnPty` 建立交互式会话，句柄与 `ChildSpawn` 同一空间（pid）：
+-- 前者把子进程的 stdin / stdout 接到管道（stderr 继承父进程），后者把 0/1/2 接到 pty；
+-- 两者都用 `args[0]` 作为可执行文件（按 `PATH` 查找），其余作为实参。
+-- `ChildWrite` / `ChildRead` / `ChildClose` / `ChildResize` 只对这两种会话有效。
 export data ProcessOp(..) : Type -> Type where
   -- | 取进程参数（不含 argv[0]）。
   SelfArgs : ProcessOp (List String)
@@ -27,6 +42,18 @@ export data ProcessOp(..) : Type -> Type where
   ChildSpawn : List String -> ProcessOp Int
   -- | 等待 `ChildSpawn` 返回的句柄 `h`，返回退出码。
   ChildWait : Int -> ProcessOp Int
+  -- | 以管道启动子进程（`args[0]` 是可执行文件），返回会话句柄。
+  ChildSpawnPiped : List String -> ProcessOp Int
+  -- | 以 pty 启动子进程（`cols` 列、`rows` 行），返回会话句柄。
+  ChildSpawnPty : Int -> Int -> List String -> ProcessOp Int
+  -- | 向会话写全部字节，返回写入的字节数；对端关闭后报进程错误。
+  ChildWrite : Int -> String -> ProcessOp Int
+  -- | 从会话最多读 `n` 字节，`timeoutMicros < 0` 表示无限等待、`0` 表示只轮询。
+  ChildRead : Int -> Nat -> Int -> ProcessOp ChildReadResult
+  -- | 关闭会话的父进程端 fd（pty 会话同时关闭读写；管道会话关闭两端）。
+  ChildClose : Int -> ProcessOp Int
+  -- | 设置 pty 窗口尺寸（`cols` 列、`rows` 行）。
+  ChildResize : Int -> Int -> Int -> ProcessOp Int
 
 -- | 通过命名实例取进程参数（`@vuna@prim_eff_getArgs`，**不含** `argv[0]`）。
 export selfArgs : Member n ProcessOp r => Eff r (List String)
@@ -51,6 +78,32 @@ childSpawn args =
 -- | 通过命名实例等待 `childSpawn` 返回的句柄，返回退出码。
 export childWait : Member n ProcessOp r => Int -> Eff r Int
 childWait h = sendCore (Named n ProcessOp) "process" n (ChildWait h)
+
+-- | 以管道启动子进程（`args[0]` 是可执行文件，按 `PATH` 查找），返回会话句柄。
+export childSpawnPiped : Member n ProcessOp r => List String -> Eff r Int
+childSpawnPiped args = sendCore (Named n ProcessOp) "process" n (ChildSpawnPiped args)
+
+-- | 以 pty 启动子进程（`cols` 列、`rows` 行），返回会话句柄。
+export childSpawnPty : Member n ProcessOp r => Int -> Int -> List String -> Eff r Int
+childSpawnPty cols rows args =
+  sendCore (Named n ProcessOp) "process" n (ChildSpawnPty cols rows args)
+
+-- | 向会话写全部字节，返回写入的字节数。
+export childWrite : Member n ProcessOp r => Int -> String -> Eff r Int
+childWrite h s = sendCore (Named n ProcessOp) "process" n (ChildWrite h s)
+
+-- | 从会话最多读 `n` 字节；`timeoutMicros` 为负表示无限等待，`0` 表示只轮询。
+export childRead : Member n ProcessOp r => Int -> Nat -> Int -> Eff r ChildReadResult
+childRead h maxBytes timeoutMicros =
+  sendCore (Named n ProcessOp) "process" n (ChildRead h maxBytes timeoutMicros)
+
+-- | 关闭会话的父进程端 fd。
+export childClose : Member n ProcessOp r => Int -> Eff r Int
+childClose h = sendCore (Named n ProcessOp) "process" n (ChildClose h)
+
+-- | 设置 pty 窗口尺寸（`cols` 列、`rows` 行）。
+export childResize : Member n ProcessOp r => Int -> Int -> Int -> Eff r Int
+childResize h cols rows = sendCore (Named n ProcessOp) "process" n (ChildResize h cols rows)
 
 -- | 宿主进程操作失败的种类：命令没能**启动**（不是子进程退出码）。
 export data ProcessError(..) : Type where
@@ -113,6 +166,43 @@ processOpHIOWith i op k =
         c <- @vuna@prim_eff_wait h
         ok <- hostSync @vuna@prim_eff_hostStatus
         if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "wait" ok)) else k c
+    ChildSpawnPiped args =>
+      do
+        h <- @vuna@prim_eff_spawnPiped args
+        ok <- hostSync @vuna@prim_eff_hostStatus
+        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "spawnPiped" ok)) else k h
+    ChildSpawnPty cols rows args =>
+      do
+        h <- @vuna@prim_eff_spawnPty cols rows args
+        ok <- hostSync @vuna@prim_eff_hostStatus
+        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "spawnPty" ok)) else k h
+    ChildWrite h s =>
+      do
+        n <- @vuna@prim_eff_childWrite h s
+        ok <- hostSync @vuna@prim_eff_hostStatus
+        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "write" ok)) else k n
+    ChildRead h n t =>
+      do
+        s <- @vuna@prim_eff_childRead h (natToInt n) t
+        ok <- hostSync @vuna@prim_eff_hostStatus
+        if ok == 1 then
+          k ChildEof
+        else if ok == 2 then
+          k ChildTimeout
+        else if ok /= 0 then
+          prim_fail (processErrorText (processErrorOfCode "read" ok))
+        else
+          k (ChildData s)
+    ChildClose h =>
+      do
+        n <- @vuna@prim_eff_childClose h
+        ok <- hostSync @vuna@prim_eff_hostStatus
+        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "close" ok)) else k n
+    ChildResize h cols rows =>
+      do
+        n <- @vuna@prim_eff_childResize h cols rows
+        ok <- hostSync @vuna@prim_eff_hostStatus
+        if ok /= 0 then prim_fail (processErrorText (processErrorOfCode "resize" ok)) else k n
 
 -- | 宿主 handler：由调用方传入 `onExit`，结果行删除 `ProcessOp`，answer 是宿主行动作。
 export handleProcessHostWith : {a : Type} -> {r : Row} -> (n : String) -> Eff (Named n ProcessOp :: r) a -> Eff r (Eff [HostOp] a)
@@ -150,6 +240,40 @@ processOpHIOWithHost i op k =
         c <- hostSync (@vuna@prim_eff_wait h)
         ok <- processHostStatus
         if ok /= 0 then processFail (processErrorOfCode "wait" ok) else k c
+    ChildSpawnPiped args =>
+      do
+        h <- hostSync (@vuna@prim_eff_spawnPiped args)
+        ok <- processHostStatus
+        if ok /= 0 then processFail (processErrorOfCode "spawnPiped" ok) else k h
+    ChildSpawnPty cols rows args =>
+      do
+        h <- hostSync (@vuna@prim_eff_spawnPty cols rows args)
+        ok <- processHostStatus
+        if ok /= 0 then processFail (processErrorOfCode "spawnPty" ok) else k h
+    ChildWrite h s =>
+      do
+        n <- hostSync (@vuna@prim_eff_childWrite h s)
+        ok <- processHostStatus
+        if ok /= 0 then processFail (processErrorOfCode "write" ok) else k n
+    ChildRead h n t =>
+      do
+        s <- hostSync (@vuna@prim_eff_childRead h (natToInt n) t)
+        ok <- processHostStatus
+        if ok == 1 then
+          k ChildEof
+        else if ok == 2 then
+          k ChildTimeout
+        else if ok /= 0 then processFail (processErrorOfCode "read" ok) else k (ChildData s)
+    ChildClose h =>
+      do
+        n <- hostSync (@vuna@prim_eff_childClose h)
+        ok <- processHostStatus
+        if ok /= 0 then processFail (processErrorOfCode "close" ok) else k n
+    ChildResize h cols rows =>
+      do
+        n <- hostSync (@vuna@prim_eff_childResize h cols rows)
+        ok <- processHostStatus
+        if ok /= 0 then processFail (processErrorOfCode "resize" ok) else k n
 
 -- | 带行的宿主 handler（`onExit` 由调用方给出）：删掉 `ProcessOp`，answer 是 `Eff [ProcessErrorOp]`（不导出）。
 handleProcessHostWithHost : {a : Type} -> {r : Row} -> (n : String) -> Eff (Named n ProcessOp :: r) a -> Eff r (Eff [ProcessErrorOp@"process-error"] a)
