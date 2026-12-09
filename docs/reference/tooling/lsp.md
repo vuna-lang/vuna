@@ -253,16 +253,25 @@ LSP 直接复用这两份事实，不另建调用表或展开模板：
 
 ## 编辑器冒烟
 
-`packages/lsp/test/corpus/lsp/smoke.sh` 是自包含脚本（只依赖 POSIX sh + 传入的 vuna），真的把帧从 stdin
-喂给 `vuna lsp` 并断言 stdout 上的 JSON。跑之前先构建固定的二进制（`result` 是共享 out-link，可能指向
-旧二进制或别的产物），再调用脚本：
+LSP 冒烟分两层，都通过测试账本跑，不再有自包含脚本：
+
+- **表驱动 case**：`packages/lsp/test/cases/<NN>_<name>/case.toml`，执行器 `Exec.Lsp`，把帧从 stdin
+  喂给 `vuna lsp` 并断言 stdout 上的 JSON 转录（id 形如 `lsp/corpus/lsp/<NN>_<name>`，见各 `case.toml`
+  的 `id`）。只能喂合法帧、只看 stdout，覆盖常规请求面。
+- **typed 传输 case**：`packages/lsp/test/Typed/Transport.vuna`（id 形如
+  `lsp/typed/Typed/Transport.vuna::<name>`），需要看 stderr、喂原始/畸形字节或直接驱动交互式会话时使用，
+  子进程与帧读取分别走 `Test.Command` / `Test.Session`。
+
+用测试账本跑这一族（`--only lsp/` 匹配所有 LSP case，`--jobs auto` 用全部可用核）：
 
 ```console
-nix build .#vuna --out-link result
-sh packages/lsp/test/corpus/lsp/smoke.sh ./result/bin/vuna
+nix run .#vuna -- test packages/lsp --only lsp/ --jobs auto
 ```
 
-它校验：stdout 只含协议帧、每帧 `Content-Length` 与正文长度一致、诊断范围 0-based、
+等价的全量入口是 `vuna test --all --only lsp/`。构建细节（固定二进制等）见
+[testing.md](testing.md)；逐项断言以各 `case.toml` 的 `[observe]` 与 `Typed/Transport.vuna` 为准。
+
+合起来的断言面覆盖：stdout 只含协议帧、每帧 `Content-Length` 与正文长度一致、诊断范围 0-based、
 shutdown/exit 退出码、**交互式帧读取**（body 后无换行时 `initialize` 也必须立刻响应）、传输层
 边界（坏 JSON 帧 / 无 `Content-Length` / 超大帧声明 / 半帧 EOF）。功能面覆盖：符号 hover 的
 `range` 落点与 docstring、模块名 hover/definition（import 名字、导出项 `module B`、模块头，
@@ -279,9 +288,7 @@ formatting、definition、references、workspace symbol；`codeAction` 的 quick
 （构造子 / 函数 / 字段 / 关键字 / 宏 / 洞 modifier）、`documentHighlight` 的局部 binder 两处与
 关键字回空、`foldingRange` 的 `let` 块与顶层函数体范围。legend 与 `vscode/package.json` 的
 `contributes.semanticTokenScopes` 按名字对应，改 legend 顺序必须两边同步
-（`packages/cli/test/cases/83_vscode_grammar/case.toml` 锁关键字表同源，smoke 锁 legend 的形状与覆盖）。
-
-逐项断言以脚本本身为准；`packages/cli/test/cases/35_goal_lsp/case.toml` 的 LSP 段调用它。
+（`packages/cli/test/cases/83_vscode_grammar/case.toml` 锁关键字表同源，`cases/26g_semantic_tokens` 锁 legend 的形状与覆盖）。
 
 ## 相关阅读
 

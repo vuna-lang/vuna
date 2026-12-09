@@ -186,7 +186,8 @@ vuna-dev map search --type "a -> a"
 
 语料：`packages/cli/test/Exec/Doc.vuna`（`cases/31_doc_exec`）、`packages/cli/test/Exec/Search.vuna`
 （`cases/40_search`）、`packages/toolkit/test/Typed/Index.vuna`；LSP hover 见
-`packages/lsp/test/corpus/lsp/smoke.sh`。
+`packages/lsp/test/cases/*/case.toml`（`Exec.Lsp` 表驱动）与
+`packages/lsp/test/Typed/Transport.vuna`（typed 传输 case）。
 
 ## 相关阅读
 

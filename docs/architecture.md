@@ -327,7 +327,7 @@ seed 闭包时再加 `checks.seed-selfhost`。默认先跑小范围，合并前�
 | codegen 运行时 / main 钩子 / 位置表 | `--area codegen-ocaml` / `runtime` + seed rotation |
 | 观测 / 日志（`VUNA_OBS*` / `VUNA_LOG*`） | `--area obs` + `checks.vuna-obs-*` + `vuna check --lib --app .` |
 | 多线程原语（`Base.Thread` / OCaml `Domain` / native `clone`+futex） | `--area runtime` + `vuna test packages/base` |
-| CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `corpus/lsp/smoke.sh` |
+| CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `vuna test packages/lsp --only lsp/` |
 | 工具链 / 插件自身（fmt/lint/dev/后端） | `nix/tools/dev-loop.sh -p <pkg> -- <cmd>` |
 | split 输出 / `vuna.toml` | `--area tests` + `vuna check --lib --app .` |
 | Nix / checks | `checks` 门禁 + `nix build .#vunac-ocaml` |

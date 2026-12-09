@@ -225,8 +225,10 @@ warning 不会被自动修。
 
 ## 测试与门禁
 
-- `packages/lsp/test/corpus/lsp/smoke.sh`：结构化诊断 smoke（0-based range、UTF-16、全部诊断、
-  quick fix、relatedInformation）。
+- LSP 冒烟 `packages/lsp/test/cases/*/case.toml`（`Exec.Lsp`）与
+  `packages/lsp/test/Typed/Transport.vuna`：结构化诊断（0-based range、UTF-16、全部诊断、
+  quick fix、relatedInformation）与传输层行为。
+  `nix run .#vuna -- test packages/lsp --only lsp/ --jobs auto` 跑这一族。
 - `checks/lib/diag-raw.sh`：compiler 内源码 / 清单诊断不得走裸 `err`，
   `showSpanLoc` 只能出现在渲染器 / 目标消息组装处。
 - 负例夹具双轨：结构化 `.diag.json` 期望（`--json` 聚合文档，`--bless-diag` 生成）与 `.err`
