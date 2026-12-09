@@ -17,7 +17,8 @@ import Vuna.Ir.Codec
 import Vuna.Target.Native.Inline
 import Vuna.Target.Native.Module
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 xBinder : IrBinder
 xBinder = mkIrBinderTyped 10 "x" IrTyInt
@@ -368,8 +369,16 @@ floatNestedOut = inlineFloatLetsDefs [floatNestedDef]
 floatIntOut : List IrDef
 floatIntOut = inlineFloatLetsDefs [floatIntDef]
 
-export cases : List Case
-cases = caseFailures "inline" problems
+-- | @name inline/problems
+export case_inline_problems : Test.Case.TestFn
+case_inline_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 -- 立即 λ 应用（标量体）的 β 归约：体的结果位置标记必须丢掉，否则在非尾位置
 -- 会把条件 / 实参位置的调用当成尾调用提前跳走。

@@ -11,11 +11,12 @@ import Test.Case as TCase
 import Test.Command as Command
 import Test.Env
 import Test.Expect
-import Test.Kit as Kit
 import Support.Matrix as Matrix
 
-export cases : List TCase.Case
-cases = [Kit.caseWith "stdin-eof" (metaOf "effect-ocaml") body]
+-- | @name stdin-eof
+-- | @matrix effect-ocaml
+export case_stdin_eof : Test.Case.TestFn
+case_stdin_eof = body
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

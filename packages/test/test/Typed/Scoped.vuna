@@ -8,7 +8,6 @@ import Test.Engine
 import Test.Env
 import Test.Expect
 import Test.Host
-import Test.Kit as Kit
 import Test.Project
 import Test.Report
 import Base.Data.String
@@ -16,8 +15,9 @@ import Base.Effect.Clock
 import Base.Effect.Core
 import Base.Effect.Fs
 
-export cases : List Case
-cases = [Kit.caseOf "scoped/actions" checkCase]
+-- | @name scoped/actions
+export case_scoped_actions : Test.Case.TestFn
+case_scoped_actions = checkCase
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =

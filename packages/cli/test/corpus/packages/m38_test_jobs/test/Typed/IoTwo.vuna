@@ -6,7 +6,7 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = [caseOf "io/two" (hostPrint "m38-test-jobs: io-two\n")]
+-- | @name io/two
+export case_io_two : Test.Case.TestFn
+case_io_two = (hostPrint "m38-test-jobs: io-two\n")

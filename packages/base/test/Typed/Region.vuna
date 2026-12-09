@@ -9,7 +9,6 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
 -- 追加 `xy` 共 `n` 组（递归参数同时约束终止性）。
 fillPair : {s : Type} -> (1 r : Region.Region s) -> Int -> Region.Region s
@@ -48,14 +47,21 @@ released =
           MkUnit => "ok"
     )
 
-export cases : List Case
-cases =
-  [
-    caseOf "region/bytes" checkBytes,
-    caseOf "region/reuse" checkReuse,
-    caseOf "region/empty" checkEmpty,
-    caseOf "region/release" checkRelease
-  ]
+-- | @name region/bytes
+export case_region_bytes : Test.Case.TestFn
+case_region_bytes = checkBytes
+
+-- | @name region/reuse
+export case_region_reuse : Test.Case.TestFn
+case_region_reuse = checkReuse
+
+-- | @name region/empty
+export case_region_empty : Test.Case.TestFn
+case_region_empty = checkEmpty
+
+-- | @name region/release
+export case_region_release : Test.Case.TestFn
+case_region_release = checkRelease
 
 checkBytes : Eff [TestActionOp, TestEnv] Unit
 checkBytes = check (expectEq "region/bytes" "xyxyxyxy" big)

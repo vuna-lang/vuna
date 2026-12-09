@@ -2,7 +2,6 @@ module Typed.Corpus08ParenSurface where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 括号表面形状（`Frontend.Cst`）：括号不在 AST 里，层数由建树事件 + 词法 token 派生，
@@ -325,5 +324,6 @@ score =
     + bit templateNodeOk 16384
     + bit rightSectionNodeOk 32768 + bit holeOnTemplateNodeOk 65536 + bit holeFromTreeOk 131072
 
-export cases : List Case
-cases = [caseOf "08_paren_surface" (check (expectEq "score" "262143" (strFromInt score)))]
+-- | @name 08_paren_surface
+export case_08_paren_surface : Test.Case.TestFn
+case_08_paren_surface = (check (expectEq "score" "262143" (strFromInt score)))

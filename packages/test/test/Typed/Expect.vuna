@@ -7,7 +7,6 @@ import Test.Case
 import Test.Engine
 import Test.Expect
 import Test.Env
-import Test.Kit as Kit
 import Test.Project
 import Test.Observe as Observe
 import Test.Property
@@ -15,8 +14,9 @@ import Test.Report
 import Base.Effect.Clock
 import Base.Effect.Core
 
-export cases : List Case
-cases = [Kit.caseOf "expect/smoke" checkCase]
+-- | @name expect/smoke
+export case_expect_smoke : Test.Case.TestFn
+case_expect_smoke = checkCase
 
 runEngine : CaseSet -> Eff [ClockOp] (List CaseResult)
 runEngine p = runProject defaultOpts specEnv p

@@ -12,13 +12,20 @@ import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.Layers
 import Vunac.Loader.Modules
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "layer-scope" results
+-- | @name layer-scope/denied
+export case_layer_scope_denied : Test.Case.TestFn
+case_layer_scope_denied = check (expectTrue "denied" (denied) "")
 
-results : List (String, Bool)
-results = [("denied", denied), ("allowed", allowed), ("outside-layers", outsideLayers)]
+-- | @name layer-scope/allowed
+export case_layer_scope_allowed : Test.Case.TestFn
+case_layer_scope_allowed = check (expectTrue "allowed" (allowed) "")
+
+-- | @name layer-scope/outside-layers
+export case_layer_scope_outside_layers : Test.Case.TestFn
+case_layer_scope_outside_layers = check (expectTrue "outside-layers" (outsideLayers) "")
 
 -- L.A 不允许 import L.B，目标不在模块表里（模拟 preloaded 装配的缺失边）。
 denied : Bool

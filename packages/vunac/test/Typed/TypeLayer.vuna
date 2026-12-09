@@ -12,30 +12,80 @@ import Base
 import Vunac.Core.Term
 import Vunac.Elab.Meta
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "type-layer" results
+-- | @name type-layer/signature-type
+export case_type_layer_signature_type : Test.Case.TestFn
+case_type_layer_signature_type = check (expectTrue "signature-type" (isTypeLayerSignature type0) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("signature-type", isTypeLayerSignature type0),
-    ("signature-type-arrow", isTypeLayerSignature (arrow type0)),
-    ("signature-int-arrow", isTypeLayerSignature (arrow intVal)),
-    ("signature-nat-arrow", isTypeLayerSignature (arrow natVal)),
-    ("signature-value", not (isTypeLayerSignature intVal)),
-    ("domain-type", isTypeDomain type0),
-    ("domain-type-arrow", isTypeDomain (arrow type0)),
-    ("domain-higher-kind", isTypeDomain (arrow (arrow type0))),
-    ("domain-int-arrow", not (isTypeDomain (arrow intVal))),
-    ("domain-nat-arrow", not (isTypeDomain (arrow natVal))),
-    ("domain-value", not (isTypeDomain intVal)),
-    ("int-arrow-split", isTypeLayerSignature (arrow intVal) && not (isTypeDomain (arrow intVal))),
-    ("family-nat-arrow", isFamilyKindValue (arrow natVal)),
-    ("family-type-arrow", not (isFamilyKindValue (arrow type0))),
-    ("family-bare", not (isFamilyKindValue type0))
-  ]
+-- | @name type-layer/signature-type-arrow
+export case_type_layer_signature_type_arrow : Test.Case.TestFn
+case_type_layer_signature_type_arrow =
+  check (expectTrue "signature-type-arrow" (isTypeLayerSignature (arrow type0)) "")
+
+-- | @name type-layer/signature-int-arrow
+export case_type_layer_signature_int_arrow : Test.Case.TestFn
+case_type_layer_signature_int_arrow =
+  check (expectTrue "signature-int-arrow" (isTypeLayerSignature (arrow intVal)) "")
+
+-- | @name type-layer/signature-nat-arrow
+export case_type_layer_signature_nat_arrow : Test.Case.TestFn
+case_type_layer_signature_nat_arrow =
+  check (expectTrue "signature-nat-arrow" (isTypeLayerSignature (arrow natVal)) "")
+
+-- | @name type-layer/signature-value
+export case_type_layer_signature_value : Test.Case.TestFn
+case_type_layer_signature_value =
+  check (expectTrue "signature-value" (not (isTypeLayerSignature intVal)) "")
+
+-- | @name type-layer/domain-type
+export case_type_layer_domain_type : Test.Case.TestFn
+case_type_layer_domain_type = check (expectTrue "domain-type" (isTypeDomain type0) "")
+
+-- | @name type-layer/domain-type-arrow
+export case_type_layer_domain_type_arrow : Test.Case.TestFn
+case_type_layer_domain_type_arrow =
+  check (expectTrue "domain-type-arrow" (isTypeDomain (arrow type0)) "")
+
+-- | @name type-layer/domain-higher-kind
+export case_type_layer_domain_higher_kind : Test.Case.TestFn
+case_type_layer_domain_higher_kind =
+  check (expectTrue "domain-higher-kind" (isTypeDomain (arrow (arrow type0))) "")
+
+-- | @name type-layer/domain-int-arrow
+export case_type_layer_domain_int_arrow : Test.Case.TestFn
+case_type_layer_domain_int_arrow =
+  check (expectTrue "domain-int-arrow" (not (isTypeDomain (arrow intVal))) "")
+
+-- | @name type-layer/domain-nat-arrow
+export case_type_layer_domain_nat_arrow : Test.Case.TestFn
+case_type_layer_domain_nat_arrow =
+  check (expectTrue "domain-nat-arrow" (not (isTypeDomain (arrow natVal))) "")
+
+-- | @name type-layer/domain-value
+export case_type_layer_domain_value : Test.Case.TestFn
+case_type_layer_domain_value = check (expectTrue "domain-value" (not (isTypeDomain intVal)) "")
+
+-- | @name type-layer/int-arrow-split
+export case_type_layer_int_arrow_split : Test.Case.TestFn
+case_type_layer_int_arrow_split =
+  check
+    (expectTrue "int-arrow-split" (isTypeLayerSignature (arrow intVal) && not (isTypeDomain (arrow intVal))) "")
+
+-- | @name type-layer/family-nat-arrow
+export case_type_layer_family_nat_arrow : Test.Case.TestFn
+case_type_layer_family_nat_arrow =
+  check (expectTrue "family-nat-arrow" (isFamilyKindValue (arrow natVal)) "")
+
+-- | @name type-layer/family-type-arrow
+export case_type_layer_family_type_arrow : Test.Case.TestFn
+case_type_layer_family_type_arrow =
+  check (expectTrue "family-type-arrow" (not (isFamilyKindValue (arrow type0))) "")
+
+-- | @name type-layer/family-bare
+export case_type_layer_family_bare : Test.Case.TestFn
+case_type_layer_family_bare = check (expectTrue "family-bare" (not (isFamilyKindValue type0)) "")
 
 -- type0 = `Type`；`arrow dom` = `dom -> Type`（余域恒为 `Type`）。
 type0 : Value

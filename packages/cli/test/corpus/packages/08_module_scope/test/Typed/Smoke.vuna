@@ -5,7 +5,7 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = [caseOf "smoke/arith" (check (expectTrue "arith" (1 + 1 == 2) ""))]
+-- | @name smoke/arith
+export case_smoke_arith : Test.Case.TestFn
+case_smoke_arith = (check (expectTrue "arith" (1 + 1 == 2) ""))

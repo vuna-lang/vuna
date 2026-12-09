@@ -2,7 +2,6 @@ module Typed.Corpus10InstCandidateSnapshot where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 实例搜索的候选快照语义（`Elab.Dict.matchInstances`）：每个候选都从**同一份入口 `Ec`**
@@ -96,5 +95,6 @@ score =
       (if failedCandidateDoesNotBlock st then 1 else 0)
         + (if independentCandidatesAreAmbiguous st then 1 else 0)
 
-export cases : List Case
-cases = [caseOf "10_inst_candidate_snapshot" (check (expectEq "score" "2" (strFromInt score)))]
+-- | @name 10_inst_candidate_snapshot
+export case_10_inst_candidate_snapshot : Test.Case.TestFn
+case_10_inst_candidate_snapshot = (check (expectEq "score" "2" (strFromInt score)))

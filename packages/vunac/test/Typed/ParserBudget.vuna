@@ -12,20 +12,32 @@ import Vunac.Frontend.Lexer
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Parser.State
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "parser-budget" results
+-- | @name parser-budget/per-token-covers-audit
+export case_parser_budget_per_token_covers_audit : Test.Case.TestFn
+case_parser_budget_per_token_covers_audit =
+  check (expectTrue "per-token-covers-audit" (parserFuelPerToken >= parserFuelAuditedChain) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("per-token-covers-audit", parserFuelPerToken >= parserFuelAuditedChain),
-    ("covers-all-remainders", allTrue (map coversOne remainders)),
-    ("monotone", monotoneOk),
-    ("state-uses-formula", stateUsesFormula),
-    ("malformed-is-parse-error", malformedIsParseError)
-  ]
+-- | @name parser-budget/covers-all-remainders
+export case_parser_budget_covers_all_remainders : Test.Case.TestFn
+case_parser_budget_covers_all_remainders =
+  check (expectTrue "covers-all-remainders" (allTrue (map coversOne remainders)) "")
+
+-- | @name parser-budget/monotone
+export case_parser_budget_monotone : Test.Case.TestFn
+case_parser_budget_monotone = check (expectTrue "monotone" (monotoneOk) "")
+
+-- | @name parser-budget/state-uses-formula
+export case_parser_budget_state_uses_formula : Test.Case.TestFn
+case_parser_budget_state_uses_formula =
+  check (expectTrue "state-uses-formula" (stateUsesFormula) "")
+
+-- | @name parser-budget/malformed-is-parse-error
+export case_parser_budget_malformed_is_parse_error : Test.Case.TestFn
+case_parser_budget_malformed_is_parse_error =
+  check (expectTrue "malformed-is-parse-error" (malformedIsParseError) "")
 
 remainders : List Int
 remainders = [0, 1, 2, 3, 7, 16, 31, 64, 127, 255, 1000, 4096, 65536, 1048576]

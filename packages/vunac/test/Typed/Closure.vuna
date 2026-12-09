@@ -13,7 +13,8 @@ import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Module
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 outer : IrBinder
 outer = mkIrBinderTyped 1 "outer" IrTyInt
@@ -24,8 +25,16 @@ inner = mkIrBinderTyped 2 "inner" IrTyInt
 unused : IrBinder
 unused = mkIrBinderTyped 3 "unused" IrTyInt
 
-export cases : List Case
-cases = caseFailures "closure" problems
+-- | @name closure/problems
+export case_closure_problems : Test.Case.TestFn
+case_closure_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

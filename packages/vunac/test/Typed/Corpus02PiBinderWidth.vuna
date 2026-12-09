@@ -2,7 +2,6 @@ module Typed.Corpus02PiBinderWidth where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- Pi binder 组不再有 64 名上限：名字串沿 token 列表结构扫描。
@@ -21,5 +20,6 @@ score =
     ErrC _ => 0
     OkC e => if piDepth e == 70 then 1 else 0
 
-export cases : List Case
-cases = [caseOf "02_pi_binder_width" (check (expectEq "score" "1" (strFromInt score)))]
+-- | @name 02_pi_binder_width
+export case_02_pi_binder_width : Test.Case.TestFn
+case_02_pi_binder_width = (check (expectEq "score" "1" (strFromInt score)))

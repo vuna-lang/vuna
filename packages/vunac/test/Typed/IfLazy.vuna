@@ -10,20 +10,30 @@ import Vunac.Base.Loc
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "if-lazy" results
+-- | @name if-lazy/select-then
+export case_if_lazy_select_then : Test.Case.TestFn
+case_if_lazy_select_then = check (expectTrue "select-then" (selectThen) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("select-then", selectThen),
-    ("select-else", selectElse),
-    ("stuck-keeps-thunks", stuckKeepsThunks),
-    ("stuck-normalize-keeps-thunks", stuckNormalizeKeepsThunks),
-    ("select-normalize-ignores-else", selectNormalizeIgnoresElse)
-  ]
+-- | @name if-lazy/select-else
+export case_if_lazy_select_else : Test.Case.TestFn
+case_if_lazy_select_else = check (expectTrue "select-else" (selectElse) "")
+
+-- | @name if-lazy/stuck-keeps-thunks
+export case_if_lazy_stuck_keeps_thunks : Test.Case.TestFn
+case_if_lazy_stuck_keeps_thunks = check (expectTrue "stuck-keeps-thunks" (stuckKeepsThunks) "")
+
+-- | @name if-lazy/stuck-normalize-keeps-thunks
+export case_if_lazy_stuck_normalize_keeps_thunks : Test.Case.TestFn
+case_if_lazy_stuck_normalize_keeps_thunks =
+  check (expectTrue "stuck-normalize-keeps-thunks" (stuckNormalizeKeepsThunks) "")
+
+-- | @name if-lazy/select-normalize-ignores-else
+export case_if_lazy_select_normalize_ignores_else : Test.Case.TestFn
+case_if_lazy_select_normalize_ignores_else =
+  check (expectTrue "select-normalize-ignores-else" (selectNormalizeIgnoresElse) "")
 
 -- `(\x => x x) (\x => x x)`：任何实现只要真的求值它，就会耗尽预算。
 omega : Term

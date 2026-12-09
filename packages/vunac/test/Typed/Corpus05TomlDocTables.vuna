@@ -2,7 +2,6 @@ module Typed.Corpus05TomlDocTables where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 表数组的树视图：每个元素就是一张字段表（`TTableArray` 的元素类型收窄后没有
@@ -31,5 +30,6 @@ score =
           (if nameIs "a" e1 then 1 else 0) + (if nameIs "b" e2 then 2 else 0)
         _ => 0
 
-export cases : List Case
-cases = [caseOf "05_toml_doc_tables" (check (expectEq "score" "3" (strFromInt score)))]
+-- | @name 05_toml_doc_tables
+export case_05_toml_doc_tables : Test.Case.TestFn
+case_05_toml_doc_tables = (check (expectEq "score" "3" (strFromInt score)))

@@ -2,7 +2,6 @@ module Typed.Corpus03TomlIntRange where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- TOML 整数按 `maxIntLiteral` 判界：越界报 `PKG_TomlSyntax`，不再静默回绕。
@@ -31,5 +30,6 @@ wrap =
 score : Int
 score = (if maxOk then 1 else 0) + (if overflow then 2 else 0) + (if wrap then 4 else 0)
 
-export cases : List Case
-cases = [caseOf "03_toml_int_range" (check (expectEq "score" "7" (strFromInt score)))]
+-- | @name 03_toml_int_range
+export case_03_toml_int_range : Test.Case.TestFn
+case_03_toml_int_range = (check (expectEq "score" "7" (strFromInt score)))

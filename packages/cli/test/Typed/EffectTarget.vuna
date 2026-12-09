@@ -11,11 +11,13 @@ import Base.Effect.Core
 import Test.Case as TCase
 import Test.Env
 import Test.Expect
-import Test.Kit as Kit
 import Test.Command as Command
 
-export cases : List TCase.Case
-cases = [Kit.caseTagged "effect-target" ["area:toolchain", "area:tests"] body]
+-- | @name effect-target
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_effect_target : Test.Case.TestFn
+case_effect_target = body
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

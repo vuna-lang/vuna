@@ -10,7 +10,8 @@ import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Target.Native.Module
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 cafDef : String -> Ir -> IrDef
 cafDef name body = IrDef name 0 [] Nothing body True False Nothing
@@ -34,8 +35,16 @@ nonCafDefs =
 mainDef : IrDef
 mainDef = cafDef "main" (IrInt 0)
 
-export cases : List Case
-cases = caseFailures "caf" problems
+-- | @name caf/problems
+export case_caf_problems : Test.Case.TestFn
+case_caf_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

@@ -5,18 +5,22 @@ module Typed.NatLiteralValue where
 import Base
 import Vunac.Core.Eval
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "nat-literal-value" results
+-- | @name nat-literal-value/roundtrip-1024
+export case_nat_literal_value_roundtrip_1024 : Test.Case.TestFn
+case_nat_literal_value_roundtrip_1024 = check (expectTrue "roundtrip-1024" (roundtrip 1024) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("roundtrip-1024", roundtrip 1024),
-    ("roundtrip-100000", roundtrip 100000),
-    ("roundtrip-max-int", roundtrip 4611686018427387903)
-  ]
+-- | @name nat-literal-value/roundtrip-100000
+export case_nat_literal_value_roundtrip_100000 : Test.Case.TestFn
+case_nat_literal_value_roundtrip_100000 =
+  check (expectTrue "roundtrip-100000" (roundtrip 100000) "")
+
+-- | @name nat-literal-value/roundtrip-max-int
+export case_nat_literal_value_roundtrip_max_int : Test.Case.TestFn
+case_nat_literal_value_roundtrip_max_int =
+  check (expectTrue "roundtrip-max-int" (roundtrip 4611686018427387903) "")
 
 roundtrip : Int -> Bool
 roundtrip n =

@@ -17,10 +17,19 @@ import Vuna.Ir.Sym
 import Vuna.Target.Native.Runtime
 import Vuna.Target.Native.Select
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseFailures "runtime-table" problems
+-- | @name runtime-table/problems
+export case_runtime_table_problems : Test.Case.TestFn
+case_runtime_table_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

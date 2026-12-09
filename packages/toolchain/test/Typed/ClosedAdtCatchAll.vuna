@@ -11,41 +11,76 @@ import Vuna.Lint.Rules
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = Kit.caseTable "closed-adt-catch-all" results
+-- | @name closed-adt-catch-all/in-recommended
+export case_closed_adt_catch_all_in_recommended : Test.Case.TestFn
+case_closed_adt_catch_all_in_recommended =
+  check
+    (expectTrue "in-recommended" ((if lintRecommended ClosedAdtCatchAll then lintDefaultSeverity ClosedAdtCatchAll == LintWarn else False)) "")
 
-results : List (String, Bool)
--- 同文件声明了闭合 data 族，但 case 的显式分支匹配的是别的类型（这里一个构造子
--- 也没有）：兜底不是「漏写族构造子」，不能拿族名硬套。
--- 显式分支只写了族里部分构造子时仍要报（遍历形态要求 ≥2 个显式分支）。
--- 只写一个显式分支 + 兜底是成对 / 单点匹配，不算遍历形态。
--- 族来自 import 进来的模块：同文件没有 data 声明，仍要报缺的构造子。
--- 同一个名字的族在两个模块里各有一份：名字无法区分，漏报而不是误报。
-results =
-  [
-    ("in-recommended",
-      (
-        if lintRecommended ClosedAdtCatchAll then
-          lintDefaultSeverity ClosedAdtCatchAll == LintWarn
-        else
-          False
-      )),
-    ("partial-case-reported", memName "LN_ClosedAdtCatchAll" (codesOf partialCase)),
-    ("partial-case-missing", contains "Blue" (messagesOf partialCase)),
-    ("full-case-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf fullCase))),
-    ("non-ctor-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf intCase))),
-    ("unrelated-catch-all-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf unrelatedCase))),
-    ("pair-match-silent", not (memName "LN_ClosedAdtCatchAll" (codesOf pairMatchCase))),
-    ("partial-two-reported", memName "LN_ClosedAdtCatchAll" (codesOf partialTwoCase)),
-    ("partial-two-missing-blue", contains "Blue" (messagesOf partialTwoCase)),
-    ("imported-family-reported",
-      (memName "LN_ClosedAdtCatchAll" (codesOfImported importedFamilyCase))),
-    ("imported-family-missing", contains "Blue" (messagesOfImported importedFamilyCase)),
-    ("ambiguous-family-silent",
-      (not (memName "LN_ClosedAdtCatchAll" (codesOfAmbiguous ambiguousFamilyCase))))
-  ]
+-- | @name closed-adt-catch-all/partial-case-reported
+export case_closed_adt_catch_all_partial_case_reported : Test.Case.TestFn
+case_closed_adt_catch_all_partial_case_reported =
+  check
+    (expectTrue "partial-case-reported" (memName "LN_ClosedAdtCatchAll" (codesOf partialCase)) "")
+
+-- | @name closed-adt-catch-all/partial-case-missing
+export case_closed_adt_catch_all_partial_case_missing : Test.Case.TestFn
+case_closed_adt_catch_all_partial_case_missing =
+  check (expectTrue "partial-case-missing" (contains "Blue" (messagesOf partialCase)) "")
+
+-- | @name closed-adt-catch-all/full-case-silent
+export case_closed_adt_catch_all_full_case_silent : Test.Case.TestFn
+case_closed_adt_catch_all_full_case_silent =
+  check (expectTrue "full-case-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf fullCase))) "")
+
+-- | @name closed-adt-catch-all/non-ctor-silent
+export case_closed_adt_catch_all_non_ctor_silent : Test.Case.TestFn
+case_closed_adt_catch_all_non_ctor_silent =
+  check (expectTrue "non-ctor-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf intCase))) "")
+
+-- | @name closed-adt-catch-all/unrelated-catch-all-silent
+export case_closed_adt_catch_all_unrelated_catch_all_silent : Test.Case.TestFn
+case_closed_adt_catch_all_unrelated_catch_all_silent =
+  check
+    (expectTrue "unrelated-catch-all-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf unrelatedCase))) "")
+
+-- | @name closed-adt-catch-all/pair-match-silent
+export case_closed_adt_catch_all_pair_match_silent : Test.Case.TestFn
+case_closed_adt_catch_all_pair_match_silent =
+  check
+    (expectTrue "pair-match-silent" (not (memName "LN_ClosedAdtCatchAll" (codesOf pairMatchCase))) "")
+
+-- | @name closed-adt-catch-all/partial-two-reported
+export case_closed_adt_catch_all_partial_two_reported : Test.Case.TestFn
+case_closed_adt_catch_all_partial_two_reported =
+  check
+    (expectTrue "partial-two-reported" (memName "LN_ClosedAdtCatchAll" (codesOf partialTwoCase)) "")
+
+-- | @name closed-adt-catch-all/partial-two-missing-blue
+export case_closed_adt_catch_all_partial_two_missing_blue : Test.Case.TestFn
+case_closed_adt_catch_all_partial_two_missing_blue =
+  check (expectTrue "partial-two-missing-blue" (contains "Blue" (messagesOf partialTwoCase)) "")
+
+-- | @name closed-adt-catch-all/imported-family-reported
+export case_closed_adt_catch_all_imported_family_reported : Test.Case.TestFn
+case_closed_adt_catch_all_imported_family_reported =
+  check
+    (expectTrue "imported-family-reported" ((memName "LN_ClosedAdtCatchAll" (codesOfImported importedFamilyCase))) "")
+
+-- | @name closed-adt-catch-all/imported-family-missing
+export case_closed_adt_catch_all_imported_family_missing : Test.Case.TestFn
+case_closed_adt_catch_all_imported_family_missing =
+  check
+    (expectTrue "imported-family-missing" (contains "Blue" (messagesOfImported importedFamilyCase)) "")
+
+-- | @name closed-adt-catch-all/ambiguous-family-silent
+export case_closed_adt_catch_all_ambiguous_family_silent : Test.Case.TestFn
+case_closed_adt_catch_all_ambiguous_family_silent =
+  check
+    (expectTrue "ambiguous-family-silent" ((not (memName "LN_ClosedAdtCatchAll" (codesOfAmbiguous ambiguousFamilyCase)))) "")
 
 codesOf : String -> List String
 codesOf source =

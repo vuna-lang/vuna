@@ -2,7 +2,6 @@ module Typed.Corpus09MacroMap where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 宏调用的 source map：语法节点（`CstMacroKind`）给调用点身份，展开生成的节点用
@@ -139,5 +138,6 @@ callSpanOk i r =
 score : Int
 score = (if callsOk then 1 else 0) + (if synthOk then 2 else 0) + (if expandedOk then 4 else 0)
 
-export cases : List Case
-cases = [caseOf "09_macro_map" (check (expectEq "score" "7" (strFromInt score)))]
+-- | @name 09_macro_map
+export case_09_macro_map : Test.Case.TestFn
+case_09_macro_map = (check (expectEq "score" "7" (strFromInt score)))

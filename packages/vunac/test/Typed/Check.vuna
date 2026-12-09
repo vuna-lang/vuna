@@ -5,7 +5,6 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Base.Effect.Core
 import Base.Data.List
 import Base.Data.String
@@ -13,8 +12,13 @@ import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
-export cases : List Case
-cases = [caseOf "typed/check/ok" okBody, caseOf "typed/check/type-error" errBody]
+-- | @name typed/check/ok
+export case_typed_check_ok : Test.Case.TestFn
+case_typed_check_ok = okBody
+
+-- | @name typed/check/type-error
+export case_typed_check_type_error : Test.Case.TestFn
+case_typed_check_type_error = errBody
 
 -- | 内部：合法源码应零诊断。
 okBody : Eff [TestActionOp, TestEnv] Unit

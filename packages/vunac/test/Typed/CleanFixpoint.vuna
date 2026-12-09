@@ -8,36 +8,41 @@ import Vunac.Driver.Compile
 import Vunac.Driver.Compile.ToolSession
 import Vunac.Driver.Iface
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "clean-fixpoint" results
+-- | @name clean-fixpoint/no-progress-rejects
+export case_clean_fixpoint_no_progress_rejects : Test.Case.TestFn
+case_clean_fixpoint_no_progress_rejects =
+  check (expectTrue "no-progress-rejects" (noProgressRejects) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("no-progress-rejects", noProgressRejects),
-    ("external-dep-chain", externalDepChain),
-    ("external-count",
-      (
-        length
-          (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))
-          == 2
-      )),
-    ("external-a",
-      (
-        memName
-          "a"
-          (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))
-      )),
-    ("external-b",
-      (
-        memName
-          "b"
-          (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] []))
-      )),
-    ("self-cycle-rejects", selfCycleRejects)
-  ]
+-- | @name clean-fixpoint/external-dep-chain
+export case_clean_fixpoint_external_dep_chain : Test.Case.TestFn
+case_clean_fixpoint_external_dep_chain =
+  check (expectTrue "external-dep-chain" (externalDepChain) "")
+
+-- | @name clean-fixpoint/external-count
+export case_clean_fixpoint_external_count : Test.Case.TestFn
+case_clean_fixpoint_external_count =
+  check
+    (expectTrue "external-count" ((length (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] [])) == 2)) "")
+
+-- | @name clean-fixpoint/external-a
+export case_clean_fixpoint_external_a : Test.Case.TestFn
+case_clean_fixpoint_external_a =
+  check
+    (expectTrue "external-a" ((memName "a" (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] [])))) "")
+
+-- | @name clean-fixpoint/external-b
+export case_clean_fixpoint_external_b : Test.Case.TestFn
+case_clean_fixpoint_external_b =
+  check
+    (expectTrue "external-b" ((memName "b" (namesOf (cleanFixpoint 4 [("ext", "he")] [iface "a" [("b", "hb")], iface "b" [("ext", "he")]] [])))) "")
+
+-- | @name clean-fixpoint/self-cycle-rejects
+export case_clean_fixpoint_self_cycle_rejects : Test.Case.TestFn
+case_clean_fixpoint_self_cycle_rejects =
+  check (expectTrue "self-cycle-rejects" (selfCycleRejects) "")
 
 noProgressRejects : Bool
 noProgressRejects =

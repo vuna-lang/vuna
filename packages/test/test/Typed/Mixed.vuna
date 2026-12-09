@@ -7,7 +7,6 @@ import Test.Engine
 import Test.Env
 import Test.Expect
 import Test.Host
-import Test.Kit as Kit
 import Test.Project
 import Test.Report
 import Base.Data.List
@@ -15,8 +14,9 @@ import Base.Data.Maybe
 import Base.Data.String
 import Base.Effect.Core
 
-export cases : List Case
-cases = [Kit.caseOf "mixed/parallel" checkCase]
+-- | @name mixed/parallel
+export case_mixed_parallel : Test.Case.TestFn
+case_mixed_parallel = checkCase
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =

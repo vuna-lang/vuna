@@ -10,27 +10,58 @@ import Vunac.Base.Check
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "meta-subst-scope" results
+-- | @name meta-subst-scope/tbl-mk
+export case_meta_subst_scope_tbl_mk : Test.Case.TestFn
+case_meta_subst_scope_tbl_mk = check (expectTrue "tbl-mk" (tblMkOk) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("tbl-mk", tblMkOk),
-    ("tbl-record", tblRecordOk),
-    ("tbl-proj", tblProjOk),
-    ("tbl-recupd-base", tblRecUpdBaseOk),
-    ("tbl-recupd-body", tblRecUpdBodyOk),
-    ("tbl-recupd-tele-depth", tblRecUpdTeleDepthOk),
-    ("at-mk", atMkOk),
-    ("at-recupd-tele-depth", atRecUpdTeleDepthOk),
-    ("closed-record", closedRecordOk),
-    ("closed-at-agree", closedAtAgree),
-    ("out-of-scope-kept", outOfScopeKept),
-    ("promote-recupd", promoteRecUpdOk)
-  ]
+-- | @name meta-subst-scope/tbl-record
+export case_meta_subst_scope_tbl_record : Test.Case.TestFn
+case_meta_subst_scope_tbl_record = check (expectTrue "tbl-record" (tblRecordOk) "")
+
+-- | @name meta-subst-scope/tbl-proj
+export case_meta_subst_scope_tbl_proj : Test.Case.TestFn
+case_meta_subst_scope_tbl_proj = check (expectTrue "tbl-proj" (tblProjOk) "")
+
+-- | @name meta-subst-scope/tbl-recupd-base
+export case_meta_subst_scope_tbl_recupd_base : Test.Case.TestFn
+case_meta_subst_scope_tbl_recupd_base = check (expectTrue "tbl-recupd-base" (tblRecUpdBaseOk) "")
+
+-- | @name meta-subst-scope/tbl-recupd-body
+export case_meta_subst_scope_tbl_recupd_body : Test.Case.TestFn
+case_meta_subst_scope_tbl_recupd_body = check (expectTrue "tbl-recupd-body" (tblRecUpdBodyOk) "")
+
+-- | @name meta-subst-scope/tbl-recupd-tele-depth
+export case_meta_subst_scope_tbl_recupd_tele_depth : Test.Case.TestFn
+case_meta_subst_scope_tbl_recupd_tele_depth =
+  check (expectTrue "tbl-recupd-tele-depth" (tblRecUpdTeleDepthOk) "")
+
+-- | @name meta-subst-scope/at-mk
+export case_meta_subst_scope_at_mk : Test.Case.TestFn
+case_meta_subst_scope_at_mk = check (expectTrue "at-mk" (atMkOk) "")
+
+-- | @name meta-subst-scope/at-recupd-tele-depth
+export case_meta_subst_scope_at_recupd_tele_depth : Test.Case.TestFn
+case_meta_subst_scope_at_recupd_tele_depth =
+  check (expectTrue "at-recupd-tele-depth" (atRecUpdTeleDepthOk) "")
+
+-- | @name meta-subst-scope/closed-record
+export case_meta_subst_scope_closed_record : Test.Case.TestFn
+case_meta_subst_scope_closed_record = check (expectTrue "closed-record" (closedRecordOk) "")
+
+-- | @name meta-subst-scope/closed-at-agree
+export case_meta_subst_scope_closed_at_agree : Test.Case.TestFn
+case_meta_subst_scope_closed_at_agree = check (expectTrue "closed-at-agree" (closedAtAgree) "")
+
+-- | @name meta-subst-scope/out-of-scope-kept
+export case_meta_subst_scope_out_of_scope_kept : Test.Case.TestFn
+case_meta_subst_scope_out_of_scope_kept = check (expectTrue "out-of-scope-kept" (outOfScopeKept) "")
+
+-- | @name meta-subst-scope/promote-recupd
+export case_meta_subst_scope_promote_recupd : Test.Case.TestFn
+case_meta_subst_scope_promote_recupd = check (expectTrue "promote-recupd" (promoteRecUpdOk) "")
 
 -- 闭解：元变量 0 解成 `TInt 7`（`quote` 后无自由变量、无负索引，三条入口都应内联）。
 closedTbl : HashMap Int Value

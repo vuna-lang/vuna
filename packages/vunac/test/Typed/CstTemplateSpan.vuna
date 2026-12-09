@@ -12,22 +12,43 @@ import Vunac.Frontend.Cst
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Parser
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "cst-template-span" results
+-- | @name cst-template-span/multiline-lexer-tail
+export case_cst_template_span_multiline_lexer_tail : Test.Case.TestFn
+case_cst_template_span_multiline_lexer_tail =
+  check (expectTrue "multiline-lexer-tail" (tokEndOffsetOf multiSource == multiLiteralEnd) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("multiline-lexer-tail", tokEndOffsetOf multiSource == multiLiteralEnd),
-    ("multiline-pos-end", tokPosEndOf multiSource == multiLiteralEnd),
-    ("multi-end-line-col", multiEndAtLine3),
-    ("multiline-cst-leaf", cstLeafEndOf multiSource == multiLiteralEnd),
-    ("multiline-ast-span", astSpanEndOf multiSource == multiLiteralEnd),
-    ("single-hole-lexer-tail", tokEndOffsetOf holeSource == holeLiteralEnd),
-    ("single-hole-ast-span", astSpanEndOf holeSource == holeLiteralEnd)
-  ]
+-- | @name cst-template-span/multiline-pos-end
+export case_cst_template_span_multiline_pos_end : Test.Case.TestFn
+case_cst_template_span_multiline_pos_end =
+  check (expectTrue "multiline-pos-end" (tokPosEndOf multiSource == multiLiteralEnd) "")
+
+-- | @name cst-template-span/multi-end-line-col
+export case_cst_template_span_multi_end_line_col : Test.Case.TestFn
+case_cst_template_span_multi_end_line_col =
+  check (expectTrue "multi-end-line-col" (multiEndAtLine3) "")
+
+-- | @name cst-template-span/multiline-cst-leaf
+export case_cst_template_span_multiline_cst_leaf : Test.Case.TestFn
+case_cst_template_span_multiline_cst_leaf =
+  check (expectTrue "multiline-cst-leaf" (cstLeafEndOf multiSource == multiLiteralEnd) "")
+
+-- | @name cst-template-span/multiline-ast-span
+export case_cst_template_span_multiline_ast_span : Test.Case.TestFn
+case_cst_template_span_multiline_ast_span =
+  check (expectTrue "multiline-ast-span" (astSpanEndOf multiSource == multiLiteralEnd) "")
+
+-- | @name cst-template-span/single-hole-lexer-tail
+export case_cst_template_span_single_hole_lexer_tail : Test.Case.TestFn
+case_cst_template_span_single_hole_lexer_tail =
+  check (expectTrue "single-hole-lexer-tail" (tokEndOffsetOf holeSource == holeLiteralEnd) "")
+
+-- | @name cst-template-span/single-hole-ast-span
+export case_cst_template_span_single_hole_ast_span : Test.Case.TestFn
+case_cst_template_span_single_hole_ast_span =
+  check (expectTrue "single-hole-ast-span" (astSpanEndOf holeSource == holeLiteralEnd) "")
 
 -- 多行字面量的结束位置 = 三个结束引号之后（第 3 行第 4 列）。
 multiSource : String

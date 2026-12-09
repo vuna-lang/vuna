@@ -5,11 +5,15 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Base.Effect.Core
 
-export cases : List Case
-cases = [caseOf "typed/stdlib/map" mapBody, caseOf "typed/stdlib/maybe" maybeBody]
+-- | @name typed/stdlib/map
+export case_typed_stdlib_map : Test.Case.TestFn
+case_typed_stdlib_map = mapBody
+
+-- | @name typed/stdlib/maybe
+export case_typed_stdlib_maybe : Test.Case.TestFn
+case_typed_stdlib_maybe = maybeBody
 
 -- | `map` 保持顺序。
 mapBody : Eff [TestActionOp, TestEnv] Unit

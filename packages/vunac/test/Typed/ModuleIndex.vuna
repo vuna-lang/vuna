@@ -13,21 +13,32 @@ import Vunac.Loader.Resolve
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Cst
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "module-index" results
+-- | @name module-index/open-order
+export case_module_index_open_order : Test.Case.TestFn
+case_module_index_open_order = check (expectTrue "open-order" (openOrderOk) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("open-order", openOrderOk),
-    ("ambiguous-order", ambiguousOrderOk),
-    ("namespace-path", namespacePathOk),
-    ("decls-in", declsInOk),
-    ("missing-module", missingModuleOk),
-    ("ns-open-idx", nsOpenIdxOk)
-  ]
+-- | @name module-index/ambiguous-order
+export case_module_index_ambiguous_order : Test.Case.TestFn
+case_module_index_ambiguous_order = check (expectTrue "ambiguous-order" (ambiguousOrderOk) "")
+
+-- | @name module-index/namespace-path
+export case_module_index_namespace_path : Test.Case.TestFn
+case_module_index_namespace_path = check (expectTrue "namespace-path" (namespacePathOk) "")
+
+-- | @name module-index/decls-in
+export case_module_index_decls_in : Test.Case.TestFn
+case_module_index_decls_in = check (expectTrue "decls-in" (declsInOk) "")
+
+-- | @name module-index/missing-module
+export case_module_index_missing_module : Test.Case.TestFn
+case_module_index_missing_module = check (expectTrue "missing-module" (missingModuleOk) "")
+
+-- | @name module-index/ns-open-idx
+export case_module_index_ns_open_idx : Test.Case.TestFn
+case_module_index_ns_open_idx = check (expectTrue "ns-open-idx" (nsOpenIdxOk) "")
 
 -- A / B 同名不同 target；Façade 用 `module N` 条目指向 Inner。
 emptyIndex : HashMap String (List ExportEntry)

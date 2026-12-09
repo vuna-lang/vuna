@@ -13,7 +13,8 @@ import Vuna.Target.Native.Regs
 import Vuna.Target.Native.Repr
 import Vuna.Target.Native.Select
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 stackArgBody : List Instr
 stackArgBody =
@@ -250,8 +251,16 @@ secondIsR10FromRdx : List Instr -> Bool
 secondIsR10FromRdx (_ :: (IMov (OpReg R10) (OpReg Rdx)) :: _) = True
 secondIsR10FromRdx _ = False
 
-export cases : List Case
-cases = caseFailures "regs" problems
+-- | @name regs/problems
+export case_regs_problems : Test.Case.TestFn
+case_regs_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

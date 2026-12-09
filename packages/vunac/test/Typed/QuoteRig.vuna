@@ -17,24 +17,49 @@ import Vunac.Elab.Meta
 import Vunac.Elab.Dict
 import Vunac.Lowering.TypeRender
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "quote-rig" results
+-- | @name quote-rig/default-quote-ctor-omega
+export case_quote_rig_default_quote_ctor_omega : Test.Case.TestFn
+case_quote_rig_default_quote_ctor_omega =
+  check (expectTrue "default-quote-ctor-omega" (defaultQuoteCtorOmega) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("default-quote-ctor-omega", defaultQuoteCtorOmega),
-    ("quote-with-ctor-rigs", quoteWithCtorRigs),
-    ("quote-with-global-rigs", quoteWithGlobalRigs),
-    ("subst-tbl-keeps-rigs", substTblKeepsRigs),
-    ("subst-tbl-default-omega", substTblDefaultOmega),
-    ("dict-path-agrees", dictPathAgrees),
-    ("ctor-shape-full", ctorShapeFull),
-    ("ctor-shape-kept", ctorShapeKept),
-    ("ctor-shape-mismatch", ctorShapeMismatch)
-  ]
+-- | @name quote-rig/quote-with-ctor-rigs
+export case_quote_rig_quote_with_ctor_rigs : Test.Case.TestFn
+case_quote_rig_quote_with_ctor_rigs =
+  check (expectTrue "quote-with-ctor-rigs" (quoteWithCtorRigs) "")
+
+-- | @name quote-rig/quote-with-global-rigs
+export case_quote_rig_quote_with_global_rigs : Test.Case.TestFn
+case_quote_rig_quote_with_global_rigs =
+  check (expectTrue "quote-with-global-rigs" (quoteWithGlobalRigs) "")
+
+-- | @name quote-rig/subst-tbl-keeps-rigs
+export case_quote_rig_subst_tbl_keeps_rigs : Test.Case.TestFn
+case_quote_rig_subst_tbl_keeps_rigs =
+  check (expectTrue "subst-tbl-keeps-rigs" (substTblKeepsRigs) "")
+
+-- | @name quote-rig/subst-tbl-default-omega
+export case_quote_rig_subst_tbl_default_omega : Test.Case.TestFn
+case_quote_rig_subst_tbl_default_omega =
+  check (expectTrue "subst-tbl-default-omega" (substTblDefaultOmega) "")
+
+-- | @name quote-rig/dict-path-agrees
+export case_quote_rig_dict_path_agrees : Test.Case.TestFn
+case_quote_rig_dict_path_agrees = check (expectTrue "dict-path-agrees" (dictPathAgrees) "")
+
+-- | @name quote-rig/ctor-shape-full
+export case_quote_rig_ctor_shape_full : Test.Case.TestFn
+case_quote_rig_ctor_shape_full = check (expectTrue "ctor-shape-full" (ctorShapeFull) "")
+
+-- | @name quote-rig/ctor-shape-kept
+export case_quote_rig_ctor_shape_kept : Test.Case.TestFn
+case_quote_rig_ctor_shape_kept = check (expectTrue "ctor-shape-kept" (ctorShapeKept) "")
+
+-- | @name quote-rig/ctor-shape-mismatch
+export case_quote_rig_ctor_shape_mismatch : Test.Case.TestFn
+case_quote_rig_ctor_shape_mismatch = check (expectTrue "ctor-shape-mismatch" (ctorShapeMismatch) "")
 
 sampleRigs : ArgRigs
 sampleRigs = ArgRigs (\g => if g == "DemoPair" then [Rig0, Rig1] else [])

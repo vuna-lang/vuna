@@ -5,12 +5,7 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases =
-  [
-    caseOf
-      "smoke/len"
-      (check (expectEq "len" "2" (strFromInt (natToInt (length ((::) 1 ((::) 2 [])))))))
-  ]
+-- | @name smoke/len
+export case_smoke_len : Test.Case.TestFn
+case_smoke_len = (check (expectEq "len" "2" (strFromInt (natToInt (length ((::) 1 ((::) 2 [])))))))

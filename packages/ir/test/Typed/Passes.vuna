@@ -11,45 +11,127 @@ import Vuna.Ir.PassTable
 import Vuna.Ir.TailMark
 import Vuna.Ir.Codec
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "passes" results
+-- | @name passes/names-nonempty
+export case_passes_names_nonempty : Test.Case.TestFn
+case_passes_names_nonempty = check (expectTrue "names-nonempty" (length allPassNames > 0) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("names-nonempty", length allPassNames > 0),
-    ("names-unique", unique allPassNames),
-    ("events-prefixed", allOf (\n => startsWith "vuna.pass." (passEventName n)) allPassNames),
-    ("events-unique", unique (map passEventName allPassNames)),
-    ("layers-known", allOf knownLayer allPassSpecs),
-    ("cache-sane", allOf cacheSane allPassSpecs),
-    ("levels-roundtrip", allOf levelRoundtrip [0, 1, 2, 3]),
-    ("level-reject", levelReject 4),
-    ("default-config-o2", sameConfig (optConfigOf Opt2) defaultOptConfig),
-    ("find-roundtrip", allOf findRoundtrip allPassSpecs),
-    ("find-miss", findMiss),
-    ("native-order", map psNameOf nativePasses == expectedNativeOrder),
-    ("ir-order", map psNameOf irPasses == expectedIrOrder),
-    ("check-after-good", checkOk (checkPassAfter irCps [goodDef])),
-    ("check-after-scope", checkErrNamed "ir.cps" (checkPassAfter irCps [badVarDef])),
-    ("check-after-dup", checkErrNamed "ir.cps" (checkPassAfter irCps [goodDef, goodDef])),
-    ("check-after-off", checkOk (checkPassAfter offSpec [badVarDef])),
-    ("check-after-all",
-      (
-        checkErrNamed
-          "ir.machine.mark"
-          (checkAfterAll [(irCps, [goodDef]), (irMachineMark, [badVarDef])])
-      )),
-    ("check-before-scope", checkErrNamed "ir.cps (before)" (checkPassBefore irCps [badVarDef])),
-    ("check-head-before",
-      (checkErrNamed "native.cps (before)" (checkHeadBefore nativeStages [badVarDef]))),
-    ("check-head-before-ok", checkOk (checkHeadBefore nativeStages [goodDef])),
-    ("check-head-before-empty", checkOk (checkHeadBefore [] [badVarDef])),
-    ("tail-annotate-idempotent", annotateIdempotent),
-    ("tail-annotate-keeps-tail", annotateKeepsExistingTail)
-  ]
+-- | @name passes/names-unique
+export case_passes_names_unique : Test.Case.TestFn
+case_passes_names_unique = check (expectTrue "names-unique" (unique allPassNames) "")
+
+-- | @name passes/events-prefixed
+export case_passes_events_prefixed : Test.Case.TestFn
+case_passes_events_prefixed =
+  check
+    (expectTrue "events-prefixed" (allOf (\n => startsWith "vuna.pass." (passEventName n)) allPassNames) "")
+
+-- | @name passes/events-unique
+export case_passes_events_unique : Test.Case.TestFn
+case_passes_events_unique =
+  check (expectTrue "events-unique" (unique (map passEventName allPassNames)) "")
+
+-- | @name passes/layers-known
+export case_passes_layers_known : Test.Case.TestFn
+case_passes_layers_known = check (expectTrue "layers-known" (allOf knownLayer allPassSpecs) "")
+
+-- | @name passes/cache-sane
+export case_passes_cache_sane : Test.Case.TestFn
+case_passes_cache_sane = check (expectTrue "cache-sane" (allOf cacheSane allPassSpecs) "")
+
+-- | @name passes/levels-roundtrip
+export case_passes_levels_roundtrip : Test.Case.TestFn
+case_passes_levels_roundtrip =
+  check (expectTrue "levels-roundtrip" (allOf levelRoundtrip [0, 1, 2, 3]) "")
+
+-- | @name passes/level-reject
+export case_passes_level_reject : Test.Case.TestFn
+case_passes_level_reject = check (expectTrue "level-reject" (levelReject 4) "")
+
+-- | @name passes/default-config-o2
+export case_passes_default_config_o2 : Test.Case.TestFn
+case_passes_default_config_o2 =
+  check (expectTrue "default-config-o2" (sameConfig (optConfigOf Opt2) defaultOptConfig) "")
+
+-- | @name passes/find-roundtrip
+export case_passes_find_roundtrip : Test.Case.TestFn
+case_passes_find_roundtrip =
+  check (expectTrue "find-roundtrip" (allOf findRoundtrip allPassSpecs) "")
+
+-- | @name passes/find-miss
+export case_passes_find_miss : Test.Case.TestFn
+case_passes_find_miss = check (expectTrue "find-miss" (findMiss) "")
+
+-- | @name passes/native-order
+export case_passes_native_order : Test.Case.TestFn
+case_passes_native_order =
+  check (expectTrue "native-order" (map psNameOf nativePasses == expectedNativeOrder) "")
+
+-- | @name passes/ir-order
+export case_passes_ir_order : Test.Case.TestFn
+case_passes_ir_order = check (expectTrue "ir-order" (map psNameOf irPasses == expectedIrOrder) "")
+
+-- | @name passes/check-after-good
+export case_passes_check_after_good : Test.Case.TestFn
+case_passes_check_after_good =
+  check (expectTrue "check-after-good" (checkOk (checkPassAfter irCps [goodDef])) "")
+
+-- | @name passes/check-after-scope
+export case_passes_check_after_scope : Test.Case.TestFn
+case_passes_check_after_scope =
+  check
+    (expectTrue "check-after-scope" (checkErrNamed "ir.cps" (checkPassAfter irCps [badVarDef])) "")
+
+-- | @name passes/check-after-dup
+export case_passes_check_after_dup : Test.Case.TestFn
+case_passes_check_after_dup =
+  check
+    (expectTrue "check-after-dup" (checkErrNamed "ir.cps" (checkPassAfter irCps [goodDef, goodDef])) "")
+
+-- | @name passes/check-after-off
+export case_passes_check_after_off : Test.Case.TestFn
+case_passes_check_after_off =
+  check (expectTrue "check-after-off" (checkOk (checkPassAfter offSpec [badVarDef])) "")
+
+-- | @name passes/check-after-all
+export case_passes_check_after_all : Test.Case.TestFn
+case_passes_check_after_all =
+  check
+    (expectTrue "check-after-all" ((checkErrNamed "ir.machine.mark" (checkAfterAll [(irCps, [goodDef]), (irMachineMark, [badVarDef])]))) "")
+
+-- | @name passes/check-before-scope
+export case_passes_check_before_scope : Test.Case.TestFn
+case_passes_check_before_scope =
+  check
+    (expectTrue "check-before-scope" (checkErrNamed "ir.cps (before)" (checkPassBefore irCps [badVarDef])) "")
+
+-- | @name passes/check-head-before
+export case_passes_check_head_before : Test.Case.TestFn
+case_passes_check_head_before =
+  check
+    (expectTrue "check-head-before" ((checkErrNamed "native.cps (before)" (checkHeadBefore nativeStages [badVarDef]))) "")
+
+-- | @name passes/check-head-before-ok
+export case_passes_check_head_before_ok : Test.Case.TestFn
+case_passes_check_head_before_ok =
+  check (expectTrue "check-head-before-ok" (checkOk (checkHeadBefore nativeStages [goodDef])) "")
+
+-- | @name passes/check-head-before-empty
+export case_passes_check_head_before_empty : Test.Case.TestFn
+case_passes_check_head_before_empty =
+  check (expectTrue "check-head-before-empty" (checkOk (checkHeadBefore [] [badVarDef])) "")
+
+-- | @name passes/tail-annotate-idempotent
+export case_passes_tail_annotate_idempotent : Test.Case.TestFn
+case_passes_tail_annotate_idempotent =
+  check (expectTrue "tail-annotate-idempotent" (annotateIdempotent) "")
+
+-- | @name passes/tail-annotate-keeps-tail
+export case_passes_tail_annotate_keeps_tail : Test.Case.TestFn
+case_passes_tail_annotate_keeps_tail =
+  check (expectTrue "tail-annotate-keeps-tail" (annotateKeepsExistingTail) "")
 
 -- | 链首 before 校验的调用形态：用第一项的标记检查进入链前的数据。
 nativeStages : List (PassSpec, List IrDef)

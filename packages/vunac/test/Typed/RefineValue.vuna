@@ -11,18 +11,21 @@ import Vunac.Core.Eval
 import Vunac.Core.Term
 import Vunac.Elab.Types
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "refine-value" results
+-- | @name refine-value/proj-base-iota
+export case_refine_value_proj_base_iota : Test.Case.TestFn
+case_refine_value_proj_base_iota = check (expectTrue "proj-base-iota" (projBaseIota) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("proj-base-iota", projBaseIota),
-    ("proj-field-refined", projFieldRefined),
-    ("case-alt-env-refined", caseAltEnvRefined)
-  ]
+-- | @name refine-value/proj-field-refined
+export case_refine_value_proj_field_refined : Test.Case.TestFn
+case_refine_value_proj_field_refined = check (expectTrue "proj-field-refined" (projFieldRefined) "")
+
+-- | @name refine-value/case-alt-env-refined
+export case_refine_value_case_alt_env_refined : Test.Case.TestFn
+case_refine_value_case_alt_env_refined =
+  check (expectTrue "case-alt-env-refined" (caseAltEnvRefined) "")
 
 -- `r : Sized` 精化成 `MkSized Zero` 后，`r.size` 应投影成 `Zero`。
 projBaseIota : Bool

@@ -8,23 +8,51 @@ import Vunac.Base.Check
 import Vunac.Core.Term
 import Vunac.Elab.Term.Impl
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "bind-shape" results
+-- | @name bind-shape/base-order
+export case_bind_shape_base_order : Test.Case.TestFn
+case_bind_shape_base_order =
+  check
+    (expectTrue "base-order" (shapeMatches bindSigBase (Just (shapeOf RigOmega RigOmega Rig1 False))) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("base-order", shapeMatches bindSigBase (Just (shapeOf RigOmega RigOmega Rig1 False))),
-    ("swapped-order", shapeMatches bindSigSwapped (Just (shapeOf RigOmega RigOmega Rig1 True))),
-    ("renamed-binders", shapeMatches bindSigRenamed (Just (shapeOf RigOmega RigOmega Rig1 False))),
-    ("explicit-args-swapped", shapeIsNothing bindSigArgsSwapped),
-    ("dict-not-applied-to-m", shapeIsNothing bindSigBadDict),
-    ("extra-implicit", shapeIsNothing bindSigExtraImplicit),
-    ("element-not-type-param", shapeIsNothing bindSigBadElement),
-    ("result-wrong-type-param", shapeIsNothing bindSigBadResult)
-  ]
+-- | @name bind-shape/swapped-order
+export case_bind_shape_swapped_order : Test.Case.TestFn
+case_bind_shape_swapped_order =
+  check
+    (expectTrue "swapped-order" (shapeMatches bindSigSwapped (Just (shapeOf RigOmega RigOmega Rig1 True))) "")
+
+-- | @name bind-shape/renamed-binders
+export case_bind_shape_renamed_binders : Test.Case.TestFn
+case_bind_shape_renamed_binders =
+  check
+    (expectTrue "renamed-binders" (shapeMatches bindSigRenamed (Just (shapeOf RigOmega RigOmega Rig1 False))) "")
+
+-- | @name bind-shape/explicit-args-swapped
+export case_bind_shape_explicit_args_swapped : Test.Case.TestFn
+case_bind_shape_explicit_args_swapped =
+  check (expectTrue "explicit-args-swapped" (shapeIsNothing bindSigArgsSwapped) "")
+
+-- | @name bind-shape/dict-not-applied-to-m
+export case_bind_shape_dict_not_applied_to_m : Test.Case.TestFn
+case_bind_shape_dict_not_applied_to_m =
+  check (expectTrue "dict-not-applied-to-m" (shapeIsNothing bindSigBadDict) "")
+
+-- | @name bind-shape/extra-implicit
+export case_bind_shape_extra_implicit : Test.Case.TestFn
+case_bind_shape_extra_implicit =
+  check (expectTrue "extra-implicit" (shapeIsNothing bindSigExtraImplicit) "")
+
+-- | @name bind-shape/element-not-type-param
+export case_bind_shape_element_not_type_param : Test.Case.TestFn
+case_bind_shape_element_not_type_param =
+  check (expectTrue "element-not-type-param" (shapeIsNothing bindSigBadElement) "")
+
+-- | @name bind-shape/result-wrong-type-param
+export case_bind_shape_result_wrong_type_param : Test.Case.TestFn
+case_bind_shape_result_wrong_type_param =
+  check (expectTrue "result-wrong-type-param" (shapeIsNothing bindSigBadResult) "")
 
 -- 期望的 (显式实参 rig, λ 位置 rig, λ binder rig, 元素类型是否在位置 2)。
 shapeOf : Rig -> Rig -> Rig -> Bool -> (Rig, Rig, Rig, Bool)

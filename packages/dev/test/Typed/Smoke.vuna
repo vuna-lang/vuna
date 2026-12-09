@@ -5,17 +5,20 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Base.Effect.Core
 
 -- | 两个纯用例：布尔与相等。
-export cases : List Case
-cases =
-  [
-    caseOf "typed/smoke/pass" passBody,
-    caseOf "typed/smoke/eq" eqBody,
-    caseOf "typed/smoke/list" listBody
-  ]
+-- | @name typed/smoke/pass
+export case_typed_smoke_pass : Test.Case.TestFn
+case_typed_smoke_pass = passBody
+
+-- | @name typed/smoke/eq
+export case_typed_smoke_eq : Test.Case.TestFn
+case_typed_smoke_eq = eqBody
+
+-- | @name typed/smoke/list
+export case_typed_smoke_list : Test.Case.TestFn
+case_typed_smoke_list = listBody
 
 -- | 布尔断言。
 passBody : Eff [TestActionOp, TestEnv] Unit

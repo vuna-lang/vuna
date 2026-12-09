@@ -7,15 +7,15 @@ import Base.Effect.Clock
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
 sleepMicros : Int -> Eff [ClockOp] Int
 sleepMicros n = clockSleepMicros n
 
-export cases : List Case
-cases =
-  [caseOf "timeout/quick" (
-        do
-          _ <- runScoped (scope (sleepMicros 1000))
-          check (expectTrue "quick" True "")
-      )]
+-- | @name timeout/quick
+export case_timeout_quick : Test.Case.TestFn
+case_timeout_quick =
+  (
+    do
+      _ <- runScoped (scope (sleepMicros 1000))
+      check (expectTrue "quick" True "")
+  )

@@ -6,7 +6,7 @@ import Helper
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = [caseOf "backedge/helper" (check (expectEq "helper" "42" (strFromInt helperVal)))]
+-- | @name backedge/helper
+export case_backedge_helper : Test.Case.TestFn
+case_backedge_helper = (check (expectEq "helper" "42" (strFromInt helperVal)))

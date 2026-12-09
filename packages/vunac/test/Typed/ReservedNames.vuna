@@ -12,60 +12,101 @@ import Vunac.Frontend.Lexer
 import Vunac.Frontend.Name
 import Vunac.Frontend.Reserved
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "reserved-names" results
+-- | @name reserved-names/synth-prefix
+export case_reserved_names_synth_prefix : Test.Case.TestFn
+case_reserved_names_synth_prefix = check (expectTrue "synth-prefix" (synthNamePrefix == "#") "")
 
-results : List (String, Bool)
-results =
-  [
-    ("synth-prefix", synthNamePrefix == "#"),
-    ("synth-ctors-are-synth", allTrue (map isSynthName synthSamples)),
-    ("user-name-not-synth", not (isSynthName "section")),
-    ("synth-not-internal", not (isInternalSyntaxName sectionBinderName)),
-    ("internal-not-synth", not (isSynthName (reservedText (RsMacro "dbg")))),
-    ("reserved-roundtrip", allTrue (map reservedRoundtrip allReserved)),
-    ("reserved-not-intrinsic",
-      (
-        not
-          (isSurfaceName "@vuna@prim_eff_print" || isSurfaceName "@vuna@Cell" || isSurfaceName "@vuna@obs@level" || isSurfaceName "@vuna@do@pat")
-      )),
-    ("parser-surface-narrow",
-      (
-        isParserSurface RsListNil
-          && isParserSurface RsPerform
-          && isParserSurface RsHandle
-          && isParserSurface RsRowAt
-          && isParserSurface RsAppAt
-          && not (isParserSurface (RsOverCtor "X" ["A.B.C"]))
-          && not (isParserSurface (RsOverValue "f" ["A.B.g"]))
-          && not (isParserSurface (RsMacro "dbg"))
-          && not (isParserSurface RsLocalSig)
-          && not (isParserSurface (RsDoBind "Base.Class.Monad.bind"))
-          && not (isParserSurface (RsFieldSel "A.B" "f"))
-      )),
-    ("hash-not-ident-start", not (isIdentStart 35)),
-    ("hash-not-ident-char", not (isIdentChar 35)),
-    ("at-not-ident-start", not (isIdentStart 64)),
-    ("at-not-ident-char", not (isIdentChar 64)),
-    ("lex-hash-name-rejected", lexRejected "#section"),
-    ("lex-user-name-accepted", lexAccepted "section"),
-    ("lex-internal-name-one-token", lexAccepted "@vuna@consolePrint"),
-    ("lex-at-op-accepted", lexAccepted "x@y"),
-    ("internal-names-first-party-only",
-      (
-        allTrue (map allowsInternalNames ["vuna-base", "vunac-base", "vunac", "vuna-obs"])
-          && not (allowsInternalNames "vuna-fmt")
-          && not (allowsInternalNames "vuna-toolchain")
-          && not (allowsInternalNames "user-pkg") && not (allowsInternalNames "")
-      )),
-    ("internal-names-keyed-by-package-not-module",
-      (
-        not (isFirstPartyPackage "Base.Fake")
-          && not (isFirstPartyPackage "Base") && not (isFirstPartyPackage "Vunac.Loader.Resolve")
-      ))
-  ]
+-- | @name reserved-names/synth-ctors-are-synth
+export case_reserved_names_synth_ctors_are_synth : Test.Case.TestFn
+case_reserved_names_synth_ctors_are_synth =
+  check (expectTrue "synth-ctors-are-synth" (allTrue (map isSynthName synthSamples)) "")
+
+-- | @name reserved-names/user-name-not-synth
+export case_reserved_names_user_name_not_synth : Test.Case.TestFn
+case_reserved_names_user_name_not_synth =
+  check (expectTrue "user-name-not-synth" (not (isSynthName "section")) "")
+
+-- | @name reserved-names/synth-not-internal
+export case_reserved_names_synth_not_internal : Test.Case.TestFn
+case_reserved_names_synth_not_internal =
+  check (expectTrue "synth-not-internal" (not (isInternalSyntaxName sectionBinderName)) "")
+
+-- | @name reserved-names/internal-not-synth
+export case_reserved_names_internal_not_synth : Test.Case.TestFn
+case_reserved_names_internal_not_synth =
+  check (expectTrue "internal-not-synth" (not (isSynthName (reservedText (RsMacro "dbg")))) "")
+
+-- | @name reserved-names/reserved-roundtrip
+export case_reserved_names_reserved_roundtrip : Test.Case.TestFn
+case_reserved_names_reserved_roundtrip =
+  check (expectTrue "reserved-roundtrip" (allTrue (map reservedRoundtrip allReserved)) "")
+
+-- | @name reserved-names/reserved-not-intrinsic
+export case_reserved_names_reserved_not_intrinsic : Test.Case.TestFn
+case_reserved_names_reserved_not_intrinsic =
+  check
+    (expectTrue "reserved-not-intrinsic" ((not (isSurfaceName "@vuna@prim_eff_print" || isSurfaceName "@vuna@Cell" || isSurfaceName "@vuna@obs@level" || isSurfaceName "@vuna@do@pat"))) "")
+
+-- | @name reserved-names/parser-surface-narrow
+export case_reserved_names_parser_surface_narrow : Test.Case.TestFn
+case_reserved_names_parser_surface_narrow =
+  check
+    (expectTrue "parser-surface-narrow" ((isParserSurface RsListNil && isParserSurface RsPerform && isParserSurface RsHandle && isParserSurface RsRowAt && isParserSurface RsAppAt && not (isParserSurface (RsOverCtor "X" ["A.B.C"])) && not (isParserSurface (RsOverValue "f" ["A.B.g"])) && not (isParserSurface (RsMacro "dbg")) && not (isParserSurface RsLocalSig) && not (isParserSurface (RsDoBind "Base.Class.Monad.bind")) && not (isParserSurface (RsFieldSel "A.B" "f")))) "")
+
+-- | @name reserved-names/hash-not-ident-start
+export case_reserved_names_hash_not_ident_start : Test.Case.TestFn
+case_reserved_names_hash_not_ident_start =
+  check (expectTrue "hash-not-ident-start" (not (isIdentStart 35)) "")
+
+-- | @name reserved-names/hash-not-ident-char
+export case_reserved_names_hash_not_ident_char : Test.Case.TestFn
+case_reserved_names_hash_not_ident_char =
+  check (expectTrue "hash-not-ident-char" (not (isIdentChar 35)) "")
+
+-- | @name reserved-names/at-not-ident-start
+export case_reserved_names_at_not_ident_start : Test.Case.TestFn
+case_reserved_names_at_not_ident_start =
+  check (expectTrue "at-not-ident-start" (not (isIdentStart 64)) "")
+
+-- | @name reserved-names/at-not-ident-char
+export case_reserved_names_at_not_ident_char : Test.Case.TestFn
+case_reserved_names_at_not_ident_char =
+  check (expectTrue "at-not-ident-char" (not (isIdentChar 64)) "")
+
+-- | @name reserved-names/lex-hash-name-rejected
+export case_reserved_names_lex_hash_name_rejected : Test.Case.TestFn
+case_reserved_names_lex_hash_name_rejected =
+  check (expectTrue "lex-hash-name-rejected" (lexRejected "#section") "")
+
+-- | @name reserved-names/lex-user-name-accepted
+export case_reserved_names_lex_user_name_accepted : Test.Case.TestFn
+case_reserved_names_lex_user_name_accepted =
+  check (expectTrue "lex-user-name-accepted" (lexAccepted "section") "")
+
+-- | @name reserved-names/lex-internal-name-one-token
+export case_reserved_names_lex_internal_name_one_token : Test.Case.TestFn
+case_reserved_names_lex_internal_name_one_token =
+  check (expectTrue "lex-internal-name-one-token" (lexAccepted "@vuna@consolePrint") "")
+
+-- | @name reserved-names/lex-at-op-accepted
+export case_reserved_names_lex_at_op_accepted : Test.Case.TestFn
+case_reserved_names_lex_at_op_accepted =
+  check (expectTrue "lex-at-op-accepted" (lexAccepted "x@y") "")
+
+-- | @name reserved-names/internal-names-first-party-only
+export case_reserved_names_internal_names_first_party_only : Test.Case.TestFn
+case_reserved_names_internal_names_first_party_only =
+  check
+    (expectTrue "internal-names-first-party-only" ((allTrue (map allowsInternalNames ["vuna-base", "vunac-base", "vunac", "vuna-obs"]) && not (allowsInternalNames "vuna-fmt") && not (allowsInternalNames "vuna-toolchain") && not (allowsInternalNames "user-pkg") && not (allowsInternalNames ""))) "")
+
+-- | @name reserved-names/internal-names-keyed-by-package-not-module
+export case_reserved_names_internal_names_keyed_by_package_not_module : Test.Case.TestFn
+case_reserved_names_internal_names_keyed_by_package_not_module =
+  check
+    (expectTrue "internal-names-keyed-by-package-not-module" ((not (isFirstPartyPackage "Base.Fake") && not (isFirstPartyPackage "Base") && not (isFirstPartyPackage "Vunac.Loader.Resolve"))) "")
 
 synthSamples : List String
 synthSamples =

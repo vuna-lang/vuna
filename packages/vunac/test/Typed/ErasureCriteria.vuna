@@ -16,37 +16,115 @@ import Vunac.Elab.Meta
 import Vunac.Lowering.Context
 import Base.Effect.Core
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "erasure-criteria" results
+-- | @name erasure-criteria/head-unknown
+export case_erasure_criteria_head_unknown : Test.Case.TestFn
+case_erasure_criteria_head_unknown =
+  check (expectTrue "head-unknown" (isTypeHeadOpaqueFor (\_ => False) "App.Unknown") "")
 
-results : List (String, Bool)
--- 未解元变量是唯一的分叉：表达式侧保守（插 cast），声明侧跟 codegen（可表示）。
-results =
-  [
-    ("head-unknown", isTypeHeadOpaqueFor (\_ => False) "App.Unknown"),
-    ("head-known-family", not (isTypeHeadOpaqueFor (\n => n == "App.Fam") "App.Fam")),
-    ("head-bool-filtered", not (isTypeHeadOpaqueFor (\_ => False) boolTypeName)),
-    ("head-nat-filtered", not (isTypeHeadOpaqueFor (\_ => False) natTypeName)),
-    ("head-primitive", not (isTypeHeadOpaqueFor (\_ => False) intTypeName)),
-    ("cast-erased-opaque", not (needsRuntimeCastFlag Rig0 True)),
-    ("cast-runtime-opaque", needsRuntimeCastFlag RigOmega True),
-    ("cast-runtime-plain", not (needsRuntimeCastFlag Rig1 False)),
-    ("cast-linear-opaque", needsRuntimeCastFlag Rig1 True),
-    ("decl-field-implicit-pi", opaqueDeclFieldOf (\_ => False) implicitPiVal),
-    ("decl-field-plain", not (opaqueDeclFieldOf (\_ => False) (VType levelZero))),
-    ("ctor-unknown-field", ctorFlagsAre [True] (TGlobal "App.Unknown") RigOmega []),
-    ("ctor-bool-field", ctorFlagsAre [False] (TGlobal boolTypeName) RigOmega []),
-    ("ctor-nat-field", ctorFlagsAre [False] (TGlobal natTypeName) RigOmega []),
-    ("ctor-local-family", ctorFlagsAre [False] (TGlobal "Box") RigOmega [boxData]),
-    ("ctor-erased-field", ctorFlagsAre [False] (TGlobal "App.Unknown") Rig0 []),
-    ("scope-representable", not (scopeExpr typeVal) && not (scopeDecl typeVal)),
-    ("scope-opaque-head", scopeExpr unknownVal && scopeDecl unknownVal),
-    ("scope-meta-diverges", scopeExpr (VMeta 0 []) && not (scopeDecl (VMeta 0 []))),
-    ("ctx-env-declared", declaredEnvOk),
-    ("ctx-env-refined", refinedEnvOk)
-  ]
+-- | @name erasure-criteria/head-known-family
+export case_erasure_criteria_head_known_family : Test.Case.TestFn
+case_erasure_criteria_head_known_family =
+  check
+    (expectTrue "head-known-family" (not (isTypeHeadOpaqueFor (\n => n == "App.Fam") "App.Fam")) "")
+
+-- | @name erasure-criteria/head-bool-filtered
+export case_erasure_criteria_head_bool_filtered : Test.Case.TestFn
+case_erasure_criteria_head_bool_filtered =
+  check (expectTrue "head-bool-filtered" (not (isTypeHeadOpaqueFor (\_ => False) boolTypeName)) "")
+
+-- | @name erasure-criteria/head-nat-filtered
+export case_erasure_criteria_head_nat_filtered : Test.Case.TestFn
+case_erasure_criteria_head_nat_filtered =
+  check (expectTrue "head-nat-filtered" (not (isTypeHeadOpaqueFor (\_ => False) natTypeName)) "")
+
+-- | @name erasure-criteria/head-primitive
+export case_erasure_criteria_head_primitive : Test.Case.TestFn
+case_erasure_criteria_head_primitive =
+  check (expectTrue "head-primitive" (not (isTypeHeadOpaqueFor (\_ => False) intTypeName)) "")
+
+-- | @name erasure-criteria/cast-erased-opaque
+export case_erasure_criteria_cast_erased_opaque : Test.Case.TestFn
+case_erasure_criteria_cast_erased_opaque =
+  check (expectTrue "cast-erased-opaque" (not (needsRuntimeCastFlag Rig0 True)) "")
+
+-- | @name erasure-criteria/cast-runtime-opaque
+export case_erasure_criteria_cast_runtime_opaque : Test.Case.TestFn
+case_erasure_criteria_cast_runtime_opaque =
+  check (expectTrue "cast-runtime-opaque" (needsRuntimeCastFlag RigOmega True) "")
+
+-- | @name erasure-criteria/cast-runtime-plain
+export case_erasure_criteria_cast_runtime_plain : Test.Case.TestFn
+case_erasure_criteria_cast_runtime_plain =
+  check (expectTrue "cast-runtime-plain" (not (needsRuntimeCastFlag Rig1 False)) "")
+
+-- | @name erasure-criteria/cast-linear-opaque
+export case_erasure_criteria_cast_linear_opaque : Test.Case.TestFn
+case_erasure_criteria_cast_linear_opaque =
+  check (expectTrue "cast-linear-opaque" (needsRuntimeCastFlag Rig1 True) "")
+
+-- | @name erasure-criteria/decl-field-implicit-pi
+export case_erasure_criteria_decl_field_implicit_pi : Test.Case.TestFn
+case_erasure_criteria_decl_field_implicit_pi =
+  check (expectTrue "decl-field-implicit-pi" (opaqueDeclFieldOf (\_ => False) implicitPiVal) "")
+
+-- | @name erasure-criteria/decl-field-plain
+export case_erasure_criteria_decl_field_plain : Test.Case.TestFn
+case_erasure_criteria_decl_field_plain =
+  check (expectTrue "decl-field-plain" (not (opaqueDeclFieldOf (\_ => False) (VType levelZero))) "")
+
+-- | @name erasure-criteria/ctor-unknown-field
+export case_erasure_criteria_ctor_unknown_field : Test.Case.TestFn
+case_erasure_criteria_ctor_unknown_field =
+  check
+    (expectTrue "ctor-unknown-field" (ctorFlagsAre [True] (TGlobal "App.Unknown") RigOmega []) "")
+
+-- | @name erasure-criteria/ctor-bool-field
+export case_erasure_criteria_ctor_bool_field : Test.Case.TestFn
+case_erasure_criteria_ctor_bool_field =
+  check (expectTrue "ctor-bool-field" (ctorFlagsAre [False] (TGlobal boolTypeName) RigOmega []) "")
+
+-- | @name erasure-criteria/ctor-nat-field
+export case_erasure_criteria_ctor_nat_field : Test.Case.TestFn
+case_erasure_criteria_ctor_nat_field =
+  check (expectTrue "ctor-nat-field" (ctorFlagsAre [False] (TGlobal natTypeName) RigOmega []) "")
+
+-- | @name erasure-criteria/ctor-local-family
+export case_erasure_criteria_ctor_local_family : Test.Case.TestFn
+case_erasure_criteria_ctor_local_family =
+  check
+    (expectTrue "ctor-local-family" (ctorFlagsAre [False] (TGlobal "Box") RigOmega [boxData]) "")
+
+-- | @name erasure-criteria/ctor-erased-field
+export case_erasure_criteria_ctor_erased_field : Test.Case.TestFn
+case_erasure_criteria_ctor_erased_field =
+  check (expectTrue "ctor-erased-field" (ctorFlagsAre [False] (TGlobal "App.Unknown") Rig0 []) "")
+
+-- | @name erasure-criteria/scope-representable
+export case_erasure_criteria_scope_representable : Test.Case.TestFn
+case_erasure_criteria_scope_representable =
+  check (expectTrue "scope-representable" (not (scopeExpr typeVal) && not (scopeDecl typeVal)) "")
+
+-- | @name erasure-criteria/scope-opaque-head
+export case_erasure_criteria_scope_opaque_head : Test.Case.TestFn
+case_erasure_criteria_scope_opaque_head =
+  check (expectTrue "scope-opaque-head" (scopeExpr unknownVal && scopeDecl unknownVal) "")
+
+-- | @name erasure-criteria/scope-meta-diverges
+export case_erasure_criteria_scope_meta_diverges : Test.Case.TestFn
+case_erasure_criteria_scope_meta_diverges =
+  check
+    (expectTrue "scope-meta-diverges" (scopeExpr (VMeta 0 []) && not (scopeDecl (VMeta 0 []))) "")
+
+-- | @name erasure-criteria/ctx-env-declared
+export case_erasure_criteria_ctx_env_declared : Test.Case.TestFn
+case_erasure_criteria_ctx_env_declared = check (expectTrue "ctx-env-declared" (declaredEnvOk) "")
+
+-- | @name erasure-criteria/ctx-env-refined
+export case_erasure_criteria_ctx_env_refined : Test.Case.TestFn
+case_erasure_criteria_ctx_env_refined = check (expectTrue "ctx-env-refined" (refinedEnvOk) "")
 
 -- ---------------------------------------------------------------
 -- 值构造
