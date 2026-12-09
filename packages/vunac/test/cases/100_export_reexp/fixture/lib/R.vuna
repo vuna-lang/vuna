@@ -1,0 +1,5 @@
+module R where
+import Q
+
+export ok : T
+ok = f

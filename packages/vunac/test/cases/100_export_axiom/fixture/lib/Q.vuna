@@ -1,0 +1,4 @@
+module Q where
+import P
+
+export import P (F, R(..))
