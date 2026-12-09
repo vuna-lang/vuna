@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/39_lint_basic"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 1
+out-contains = ["LN_LiteralIfChain", ":4:11:"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "--format", "json", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 1
+out-contains = ["\"code\":\"LN_LiteralIfChain\"", "\"endLine\":4", "\"fixable\":true"]

@@ -1,0 +1,12 @@
+module Probe where
+
+import Base.Data.Tuple
+
+pairTy : Tuple2 Int String
+pairTy = Tuple2 1 "a"
+
+unpair : Tuple2 Int String -> Int
+unpair (Tuple2 n _) = n
+
+nested : Tuple2 Int (Tuple2 Int Int)
+nested = Tuple2 1 (Tuple2 2 3)

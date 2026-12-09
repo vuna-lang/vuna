@@ -1,0 +1,5 @@
+module Keep where
+
+-- TODO: keep this visible
+keep : Int -> Int
+keep x = x

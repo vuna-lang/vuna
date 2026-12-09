@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/39_lint_wildcard_fix"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "--fix", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
+file-contains = ["$WORK/lib/Probe.vuna pick _ = [1, 2]"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "--max-warnings", "0", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0

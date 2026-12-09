@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/39_lint_todo"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "lint", "--select", "todo-marker", "--max-warnings", "0", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 1
+out-contains = ["LN_TodoMarker", "TODO"]

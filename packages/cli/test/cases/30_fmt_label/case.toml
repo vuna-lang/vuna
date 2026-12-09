@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/30_fmt_label"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "fmt", "$WORK/label.vuna"]
+merge = true
+exit = 0
+file-contains = ["$WORK/label.vuna FsErrorOp@\"fs-error\""]
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/label.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "fmt", "--check", "$WORK/label.vuna"]
+merge = true
+exit = 0

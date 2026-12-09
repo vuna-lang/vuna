@@ -1,0 +1,5 @@
+module Probe where
+
+-- TODO: remove before merge
+probe : Int -> Int
+probe x = x

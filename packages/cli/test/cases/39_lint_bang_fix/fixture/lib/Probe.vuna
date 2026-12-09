@@ -1,0 +1,10 @@
+module Probe where
+
+import Base
+
+label : Int -> String
+label n = case n of
+  1 =>
+    "one"
+      ++ "!"
+  _ => "other"

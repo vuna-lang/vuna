@@ -1,0 +1,4 @@
+**/Deep.vuna
+lib/Anchored.vuna
+*.gen.vuna
+!lib/Keep.gen.vuna

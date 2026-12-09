@@ -1,0 +1,6 @@
+[workspace]
+members = ["a", "b"]
+
+[lint]
+preset = "recommended"
+max-warnings = 0

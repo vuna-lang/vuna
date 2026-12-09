@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/39_lint_bool_chain"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "--fix", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
+file-contains = ["$WORK/lib/Probe.vuna probe a b x = if a && b then if x == 8 then 3 else if x == 9 then 4 else 5 else 6", "$WORK/lib/Probe.vuna else"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "--max-warnings", "0", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
