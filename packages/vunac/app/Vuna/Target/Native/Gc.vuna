@@ -491,6 +491,10 @@ nativeGcRodata =
     NativeRodata (nativeDataLabel "gc_mapped") (" mapped=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_objs") (" objs=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_gcus") (" gcus=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_start") ("gcstart" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_end") ("gcend" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_total") (" total=" ++ strPack [0]),
+    NativeRodata (nativeDataLabel "gc_count") (" n=" ++ strPack [0]),
     NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0])
   ]
 
@@ -749,6 +753,22 @@ gcWriteBarrierFn =
     "write_barrier"
     [ITest Rdi Rdi, IJcc "jz" ".Lwb_done", IMov (OpReg R10) (OpMem Rdi (0 - 8)), IMov (OpReg R11) (OpReg R10), IBinReg "and" R11 (OpImm nativeOldFlag), ITest R11 R11, IJcc "jz" ".Lwb_done", IBinReg "and" R10 (OpImm (0 - 16)), IBinReg "sub" Rdi (OpImm nativeBlockHeaderBytes), ICall (nativeRtLabel "seg_find"), ITest Rax Rax, IJcc "jz" ".Lwb_done", IMov (OpReg R9) (OpReg Rdi), IBinReg "sub" R9 (OpReg Rax), IBinReg "sub" R9 (OpImm nativeSegHeaderBytes), IBinReg "shr" R9 (OpImm nativeCardShift), IMov (OpReg Rcx) (OpReg Rdi), IBinReg "add" Rcx (OpReg R10), IBinReg "sub" Rcx (OpImm 1), IBinReg "sub" Rcx (OpReg Rax), IBinReg "sub" Rcx (OpImm nativeSegHeaderBytes), IBinReg "shr" Rcx (OpImm nativeCardShift), IMov (OpReg R8) (OpMem Rax 32), ILabel ".Lwb_card", IMovByteOp (OpMemX R8 R9 0) 1, ICmp (OpReg R9) (OpReg Rcx), IJcc "jae" ".Lwb_done", IBinReg "add" R9 (OpImm 1), IJmp ".Lwb_card", ILabel ".Lwb_done", IRet]
 
+-- 程序启动 / 退出的累计读数：`gcstart` / `gcend` 各一行，字段是进程累计分配字节、
+-- 回收次数与累计回收微秒。只在 `VUNA_NATIVE_GC_LOG` 打开时写，供 bench 求稳态差值。
+gcProbeFn : String -> String -> NativeFunc
+gcProbeFn tag prefix =
+  let
+    doneL = ".Lgc_probe_" ++ tag ++ "_done"
+  in rtRawFunc
+    ("gc_probe_" ++ tag)
+    [IMov (OpReg Rax) (OpRip gcLogLabel), ITest Rax Rax, IJcc "jz" doneL, ILea Rsi (nativeDataLabel prefix), ILea Rdi gcBufLabel, ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_total"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTotalLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_count"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcCountLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_gcus"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), IMov (OpReg Rdi) (OpRip gcTimeLabel), IMov (OpReg Rsi) (OpReg R10), ICall (nativeRtLabel "u64_to_dec"), IMov (OpReg R10) (OpReg Rax), ILea Rsi (nativeDataLabel "gc_nl"), IMov (OpReg Rdi) (OpReg R10), ICall (nativeRtLabel "gc_append"), IMov (OpReg R10) (OpReg Rax), ILea Rdx gcBufLabel, IBinReg "sub" R10 (OpReg Rdx), IMov (OpReg Rdx) (OpReg R10), ILea Rsi gcBufLabel, IMov (OpReg Rdi) (OpImm 2), IMov (OpReg Rax) (OpImm 1), ISyscall, ILabel doneL, IRet]
+
+gcProbeStartFn : NativeFunc
+gcProbeStartFn = gcProbeFn "start" "gc_start"
+
+gcProbeEndFn : NativeFunc
+gcProbeEndFn = gcProbeFn "end" "gc_end"
+
 export nativeGcFuncs : List NativeFunc
 nativeGcFuncs =
   [
@@ -775,6 +795,8 @@ nativeGcFuncs =
     gcGrowMarkFn,
     gcNowUsFn,
     gcLogFn,
+    gcProbeStartFn,
+    gcProbeEndFn,
     gcSweepFn,
     gcAppendFn
   ]
