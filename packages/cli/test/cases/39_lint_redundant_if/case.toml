@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/39_lint_redundant_if"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "--select", "redundant-if", "--max-warnings", "0", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 1
+out-contains = ["LN_RedundantIf"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "--fix", "--select", "redundant-if", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
+file-contains = ["$WORK/lib/Probe.vuna probe x = 1"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "--max-warnings", "0", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0

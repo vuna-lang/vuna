@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/39_lint_unknown_rule"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "lint", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 2
+out-contains = ["unknown lint rule: unknown-rule"]

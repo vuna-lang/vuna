@@ -1,0 +1,33 @@
+[case]
+id = "steps_native/39_lint_pair_sugar"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "--select", "pair-sugar", "--max-warnings", "0", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 1
+out-contains = ["LN_PairSugar", "`(Int, String)`"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "--fix", "--select", "pair-sugar", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
+file-contains = ["$WORK/lib/Probe.vuna pairTy : (Int, String)", "$WORK/lib/Probe.vuna pairTy = (1, \"a\")", "$WORK/lib/Probe.vuna unpair (n, _) = n", "$WORK/lib/Probe.vuna nested = (1, (2, 3))"]
+
+[[observe]]
+exec = ["$VUNA", "lint", "--select", "pair-sugar", "--max-warnings", "0", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 0

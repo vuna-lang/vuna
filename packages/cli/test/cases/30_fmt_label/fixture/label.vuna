@@ -1,0 +1,8 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Fs as EffFs
+
+r : Row
+r = [FsErrorOp@"fs-error"]
+
+main : Int
+main = 0

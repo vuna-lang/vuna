@@ -1,0 +1,22 @@
+[case]
+id = "steps_native/39_lint_ignore_patterns"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "cp -R \"$WORK\" \"$TMPDIR/scan\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "lint", "--select", "todo-marker", "--max-warnings", "0", "$TMPDIR/scan"]
+merge = true
+exit = 1
+out-contains = ["Keep.gen.vuna", "LN_TodoMarker"]

@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/39_lint_diff"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "--fix", "--diff", "$WORK/lib/Probe.vuna"]
+merge = true
+exit = 1
+out-contains = ["---", "+++"]
+file-contains = ["$WORK/lib/Probe.vuna probe x = if x == 1"]
