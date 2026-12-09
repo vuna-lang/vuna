@@ -1,11 +1,11 @@
-module Vunac.Loader.Modules where
-
-import Base
 -- Vunac.Loader.Modules：加载器的**数据与模块图**（叶子层，无跨 Loader 子模块依赖）。
 --
 -- 只放：Module / Project / ExportEntry / ExportRef 的类型与访问器、import 表的纯函数
 -- 校验、模块根查找（`findModuleFile`）、模块表与导出表的查询。名字解析在 Resolve，
 -- 导出表计算、加载流程与 flatten 在 Flatten；门面 `Vunac.Loader` 重导出这些入口。
+module Vunac.Loader.Modules where
+
+import Base
 import Vunac.Frontend.Cst
 import Vunac.Base.ErrorCatalog.Load
 import Vunac.Base.Check

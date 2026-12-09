@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Params where
-
-import Base
 -- 每个定义 Int 形参的取值区间：整程序不动点。
 --
 -- 目的只有一个：让「形参落在什么区间」这类事实进到循环体里（`Native.Range` 原来只有
@@ -12,6 +9,9 @@ import Base
 -- 的守卫下才有下界，否则不动点永远在漂移。
 --
 -- 边界：只 import Base、`Vuna.Ir` 与 `Native.*`；不改 ABI / 运行时。
+module Vuna.Target.Native.Params where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

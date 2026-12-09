@@ -1,6 +1,3 @@
-module Vunac.Lowering.Program where
-
-import Base
 -- Core → IR 的唯一入口。
 --
 -- 这里集中全部**决策**，后端只渲染文本：
@@ -16,6 +13,9 @@ import Base
 --
 -- 门禁：产物逐字节确定（[architecture-target.md] 的 IR 门禁）。因此本模块的遍历顺序、
 -- fresh 编号分配顺序、分支与实参顺序都不能随实现方式变化。
+module Vunac.Lowering.Program where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Loc as Loc
 import Vunac.Base.CompilerObs

@@ -1,12 +1,12 @@
-module Vunac.Driver.Dt.Visibility where
-
-import Base
 -- Vunac.Driver.Dt.Visibility：按 import 闭包收敛模块表（纯层）。
 --
 -- 全量路径只加载 entry / 本包模块的 **import 闭包**；接口路径一次性预置整包模块，
 -- 因此这里在 load 之后按闭包过滤模块表（entry imports + 本包模块名 + 传递 import），
 -- 让摘要路径与全量路径看到同一组模块 / 实例 / 类，消除过近似差异。
 -- 只吃 `Project` / `Module`，不加载、不读盘。
+module Vunac.Driver.Dt.Visibility where
+
+import Base
 import Vunac.Frontend.Ast
 import Vunac.Loader.Modules
 

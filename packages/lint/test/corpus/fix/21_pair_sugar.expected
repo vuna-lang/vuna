@@ -1,4 +1,5 @@
 -- pair-sugar：显式 Tuple2 应用改写成元组语法，不改写类型；跨行与注释行保持原样。
+
 import Base.Data.Tuple
 
 pairTy : (Int, String)
@@ -16,9 +17,5 @@ keep (a, b) = a + b
 commented : (Int, Int)
 commented = Tuple2 1 2 -- keep
 
-multi : Tuple2
-  Int
-  String
-multi = Tuple2
-  1
-  "a"
+multi : (Int, String)
+multi = (1, "a")

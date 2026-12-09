@@ -1,2 +1,1 @@
-wrap (Just (a, c)) =
-  a
+wrap (Just (a, c)) = a

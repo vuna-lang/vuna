@@ -1,10 +1,10 @@
-module Vunac.Elab.Dict where
-
-import Base
 -- Vunac.Elab.Dict：字典编码的**表示与实例搜索**：字典类型/实例头的识别、实例搜索（conv 头匹配）、
 -- 延迟字典元变量的回填（resolveDictGoals）、运算符特化（==、<、&& 等降到内建/方法投影）。
 -- 这一层必须在 `Elab.Term` 之前：`inferArgs` 的隐式字典插入要调用它。
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
+module Vunac.Elab.Dict where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap

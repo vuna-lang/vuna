@@ -2,6 +2,7 @@
 -- 键序列 scramble(k) = k*7919 mod 100003（7919 与 100003 互素，N 内无重复）。
 -- 手写 OCaml 对照用标准库 Hashtbl（见 hashset.ml）。
 -- ops = 容器操作次数（insert N + remove N + member N）。
+
 import Base.Container.HashSet as HashSet
 import Base.Data.Int as Int
 import Base.Data.Nat as Nat

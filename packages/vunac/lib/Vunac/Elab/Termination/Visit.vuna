@@ -1,12 +1,12 @@
-module Vunac.Elab.Termination.Visit where
-
-import Base
 -- Vunac.Elab.Termination.Visit：终止性分析的三套表达式遍历共用这一份骨架。
 -- 结构递归（case / if / lam / let / pi / field / record / do）与 fuel 语义只在这里维护；
 -- 三处差异收敛成 `WalkMode`（叶子和调用点怎么写）与 `WalkCfg`（上下文与尺寸策略）：
 --   * `WalkStr`：收集 size-change 边（关系 + 诊断边），盲调用记 `waValid = False`；
 --   * `WalkSite`：收集调用站点（含盲站点），供 SCT / fuel 线程判据消费；
 --   * `WalkPos`：收集正性事实候选，不带投影 / 绑定尺寸扩展，也不认 HOF。
+module Vunac.Elab.Termination.Visit where
+
+import Base
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
 import Vunac.Frontend.Ast

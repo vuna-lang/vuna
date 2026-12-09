@@ -1,6 +1,3 @@
-module Vunac.Base.ErrorCatalog where
-
-import Base
 -- 错误码体系门面。
 --
 -- 把诊断的「标识 + 模板 + arity」从「字符串字面量 + 就近 `-- @code` 注释」收拢为
@@ -31,6 +28,9 @@ import Base
 -- 对外名字集合是下面三个模块的并集，调用点只认本门面。
 -- 本模块是**编译器侧**真源，进 seed（被 `vuna check .` 自检）。产品 CLI 包 `Lint/Diagnostics` 与
 -- Frontend/Diagnostics 单向 import 本模块；compiler 永不 import `vuna` 包。
+module Vunac.Base.ErrorCatalog where
+
+import Base
 import Base.Data.String as String
 import Vunac.Base.ErrorCatalog.Resolve
 import Vunac.Base.ErrorCatalog.Package

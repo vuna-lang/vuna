@@ -1,6 +1,3 @@
-module Vuna.Target.Ocaml.Decl where
-
-import Base
 -- OCaml 名字编码 + 跨单元限定 + IR 类型/声明渲染。
 --
 -- 这里是 codegen 的最底层叶子，只有**纯文本**职责：
@@ -11,6 +8,9 @@ import Base
 -- 不消费 `DtData` / `DtDef` / `Value`：表示决策（族参数槽、keep flags、不透明字段、
 -- record 字段表、去装箱族）全部由 `Lowering` 在 IR 里定好。边界由
 -- `checks.ir-boundary` 守护。
+module Vuna.Target.Ocaml.Decl where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Intrinsics
 import Vunac.Base.Loc as Loc

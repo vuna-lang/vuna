@@ -1,10 +1,10 @@
+-- Pi binder 组不再有 64 名上限：名字串沿 token 列表结构扫描。
 module Typed.Corpus02PiBinderWidth where
 
 import Base.Data.Int
 import Test.Case
 import Test.Env
 import Test.Expect
--- Pi binder 组不再有 64 名上限：名字串沿 token 列表结构扫描。
 import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Ast as Ast

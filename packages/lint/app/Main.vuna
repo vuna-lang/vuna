@@ -1,6 +1,7 @@
 -- | vuna-lint：规则检查插件入口（`vuna lint` 由入口进程发现并转交）。
 --
 -- 命令面见 `Vuna.Lint.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
+
 import Vuna.Lint.Plugin
 import Obs as Obs
 import Base.Effect.CoreApi as EffTypes

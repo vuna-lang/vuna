@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Model where
-
-import Base
 -- native 后端的汇编数据模型。
 --
 -- 产物是按模块切分的 Intel 语法汇编文件集（`runtime.s` + 每模块一个 `.s`）；本模块
@@ -13,6 +10,9 @@ import Base
 --
 -- 边界：本模块只 import Base；不 import Core/Elab/Intrinsics/Codegen（由
 -- `checks.ir-boundary` 的 native 规则守护）。
+module Vuna.Target.Native.Model where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

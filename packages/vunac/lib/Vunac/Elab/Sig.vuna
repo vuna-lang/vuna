@@ -1,8 +1,8 @@
+-- Vunac.Elab.Sig：签名工具：class 类参数的 kind 推断与顶层签名的自由名量化。
+-- 两者都只做 AST 变换，量化依赖 kind 推断，因此放在同一模块。
 module Vunac.Elab.Sig where
 
 import Base
--- Vunac.Elab.Sig：签名工具：class 类参数的 kind 推断与顶层签名的自由名量化。
--- 两者都只做 AST 变换，量化依赖 kind 推断，因此放在同一模块。
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog
 import Base.Container.HashMap as HashMap

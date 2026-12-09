@@ -1,7 +1,4 @@
 -- | 包内容收集与摘要：目录 → `PackageSource` → （内容摘要 / 语义身份）。
-module Vunac.Frontend.Packages.Content where
-
-import Base
 -- Vunac.Frontend.Packages.Content：包内容的**收集与摘要**（D12 的输入侧）。
 --
 -- 包内容集合 = `vuna.toml` + `lib/**/*.vuna` + `app/**/*.vuna` + `test/**/*.vuna`，
@@ -11,6 +8,9 @@ import Base
 --
 -- 摘要口径见 `Canonical.Pkg`：内容摘要含全部文件字节；语义身份把文件折成内容摘要、
 -- 且 `path` 依赖记 `"path"`（可变输入）。两者都不含绝对路径、mtime、遍历顺序。
+module Vunac.Frontend.Packages.Content where
+
+import Base
 import Vunac.Frontend.Canonical.Pkg
 import Vunac.Base.Check
 import Vunac.Base.GitIgnore

@@ -1,7 +1,7 @@
+-- Vunac.Frontend.Ast：语法类型与 AST 辅助函数。
 module Vunac.Frontend.Ast where
 
 import Base
--- Vunac.Frontend.Ast：语法类型与 AST 辅助函数。
 import Vunac.Base.Check
 export module Vunac.Frontend.Reserved
 

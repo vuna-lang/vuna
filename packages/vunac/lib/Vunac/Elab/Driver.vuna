@@ -1,9 +1,9 @@
-module Vunac.Elab.Driver where
-
-import Base
 -- Vunac.Elab.Driver：精化入口与程序组装：签名 → data/class/instance → 定义体 → zonk/终止性检查 → DtProgram；
 -- 以及目标（goal）收集与未解元变量的诊断（zonkGoal/goalsOfProgram/elabProgram*）。
 -- 本模块按真实调用图与其余 `Elab.*` 子模块分工；门面仍是 `Vunac.Elab`。
+module Vunac.Elab.Driver where
+
+import Base
 import Base.Data.Sort as Sort
 import Base.Data.List as List
 import Vunac.Base.Check

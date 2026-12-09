@@ -1,6 +1,3 @@
-module Vunac.Base.ErrorCatalog.LexParse where
-
-import Base
 -- Vunac.Base.ErrorCatalog.LexParse：词法/语法诊断的域枚举。
 --
 -- 与 `Vunac.Base.ErrorCatalog`（TC_/CG_，带 Span）同构，且**同样带位置**：
@@ -9,6 +6,9 @@ import Base
 --
 -- 域：`LX_`（词法）、`PS_`（语法）。arity 由 `Nat` 索引在编译期锁定（同 TC 机制）。
 -- 说明：`DT: internal:` 的 fuel 耗尽等内部不变量**不占符号**，仍走裸字符串。
+module Vunac.Base.ErrorCatalog.LexParse where
+
+import Base
 import Vunac.Base.ErrorCatalog.CatalogSupport
 import qualified Base.Data.Vec as Vec
 import Base.Class.Enumerate

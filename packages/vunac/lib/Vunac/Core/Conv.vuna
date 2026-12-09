@@ -1,11 +1,11 @@
-module Vunac.Core.Conv where
-
-import Base
 -- 定义性相等（beta + delta + eta）与元变量求解。
 --
 -- 返回更新后的元变量解表。空 spine 就地检查作用域；非空 spine 走 Miller pattern
 -- unification（局部中性变量 spine → λ 抽象）；非 pattern 形状明确报错。
 -- 依赖 Core.Term（表示层）与 Core.Eval（force/quote/show）。
+module Vunac.Core.Conv where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap

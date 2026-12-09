@@ -1,10 +1,11 @@
 -- | 键泛型、值泛型的**有序**持久映射：AVL 平衡树，键要求 `Ord`。`lookup` / `insert` / `remove`
 -- 是 O(log n)，`size` 由计数字段 O(1) 读取，`toAscList` / `toDescList` / `range` 按有序遍历。
 -- 构造器不导出；节点高度是平衡因子的来源，`height` 只用于观测与不变量测试。
+-- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
+-- `insert` / `remove` / `lookup` 的 `<` 提升成 `Dict_Ord`；显式 import 保证类存在与 split 单元顺序。
 module Base.Container.TreeMap where
 
 import Core
--- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
@@ -15,7 +16,6 @@ import Base.Data.Tuple.Ops
 import Base.Class.Foldable
 import Base.Class.Functor
 import Base.Class.Num
--- `insert` / `remove` / `lookup` 的 `<` 提升成 `Dict_Ord`；显式 import 保证类存在与 split 单元顺序。
 import Base.Class.Ord
 import Base.Class.Show
 

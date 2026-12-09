@@ -1,6 +1,3 @@
-module Vunac.Elab.Case where
-
-import Base
 -- Vunac.Elab.Case：case 精化的**基础设施**：索引合一（unifyIdx）、构造子结果值（scrutinee 反射）、
 -- 模式 telescope 绑定（bindCtorTele）、分支可达性（BranchVerdict + allCtorsUnsatisfiable）、
 -- 覆盖率、以及 case 分支的源级校验（兜底位置 / 重复构造子 / 重复字面量）。
@@ -16,6 +13,9 @@ import Base
 -- 逐构造子判可达后给出 `CoverProved` / 报缺；clause 有用性用的根列可达集合
 -- （`firstColumnCover`）也由同一个 `branchReachable` 算出，矩阵不再按「构造子名字集合」
 -- 放行索引族。
+module Vunac.Elab.Case where
+
+import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Vunac.Base.Check
@@ -679,6 +679,16 @@ hasCatchAll ((pat, body) :: rest) =
     PStr _ _ => hasCatchAll rest
     PRecord _ _ _ => hasCatchAll rest
 
+-- | 兜底分支的 span（`_` / 裸变量）。
+export catchAllSpan : List (Pat, Expr) -> Maybe Span
+catchAllSpan [] = Nothing
+catchAllSpan ((pat, body) :: rest) =
+  case pat of
+    PVar _name sp => Just (nodeRefSpan sp)
+    PWild sp => Just (nodeRefSpan sp)
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+    _ => catchAllSpan rest
+
 -- 重复名判定统一用 `Base.Data.List.hasDupNames`（本模块曾有一份逐字相同的私有实现）。
 -- 带**嵌套模式**的 case（`[y]` = `Cons y Nil`）走 `Elab.Match` 的模式矩阵降级：
 -- 直接在精化器里把嵌套模式折成内层 case 时，兜底分支的体会被内联到更深的 binder
@@ -736,14 +746,27 @@ missingCtors ctx ec idxs written (ctor :: rest) =
       (branchReachable ctx ec idxs ctor)
       (\reachable => if reachable then Vunac.Base.Check.bind (missingCtors ctx ec idxs written rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtors ctx ec idxs written rest)
 
+-- | case 收尾：有兜底分支时正常返回；否则跑覆盖率检查。
 export checkCaseDone : Ec -> Ctx -> DtData -> List Value -> List (Pat, Expr) -> Value -> Span -> Term -> List CaseAlt -> Check (Term, Ec)
 checkCaseDone ec ctx dd idxs alts _expected sp scrutTerm altTerms =
   if hasCatchAll alts then
-    OkC (TCase scrutTerm altTerms, ec)
+    if length (altNames alts) < 2 then
+      OkC (TCase scrutTerm altTerms, ec)
+    else
+      Vunac.Base.Check.bind (missingCtors ctx ec idxs (altNames alts) (dtDataCtors dd)) (
+          \missing =>
+            case missing of
+              [] => OkC (TCase scrutTerm altTerms, ec)
+              _ =>
+                case catchAllSpan alts of
+                  Nothing => OkC (TCase scrutTerm altTerms, ec)
+                  Just csp =>
+                    let
+                      ec1 = warnAt2Mod ec (\d => d) csp (CatchAllHidesCtor (dtDataName dd) (String.join ", " (map firstOf missing))) (dtDataName dd) (String.join ", " (map firstOf missing))
+                    in OkC (TCase scrutTerm altTerms, ec1)
+        )
   else
-    Vunac.Base.Check.bind
-      (checkCoverage ctx ec dd idxs alts sp)
-      (\_ => OkC (TCase scrutTerm altTerms, ec))
+    Vunac.Base.Check.bind (checkCoverage ctx ec dd idxs alts sp) (\_ => OkC (TCase scrutTerm altTerms, ec))
 
 -- 冗余分支的整块删除 span：从分支起始行行首到分支体结束行的下一行行首。
 -- | 分支整块删除的行范围（行首到下一行行首）。

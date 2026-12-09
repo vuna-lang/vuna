@@ -1,7 +1,4 @@
 -- | 内容寻址摘要原语：SHA-256 + 大输入内容键（预折叠）/ 内容地址。
-module Vunac.Base.Hash where
-
-import Base
 -- Vunac.Base.Hash：内容寻址的**格式层**（不含查询/缓存策略）。
 --
 -- 用途：缓存键、包身份（Merkle 根）、产物地址。不用于任何安全用途的密钥派生。
@@ -13,6 +10,9 @@ import Base
 --   标准的小写 64 位十六进制，`digestInt` 提供「必须落成 Int」位置的 63-bit 派生键。
 -- * 本模块只做**摘要与预哈希**；规范编码（自定界原子文法 + 解码器 roundtrip）在
 --   `Vunac.Base.Encoding`（D5：格式层，不随编译器或宿主序列化漂移）。
+module Vunac.Base.Hash where
+
+import Base
 import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.String as String

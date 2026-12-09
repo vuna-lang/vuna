@@ -1,6 +1,3 @@
-module Vuna.Ir.FamilyShape where
-
-import Base
 -- Vuna.Ir.FamilyShape：数据族的声明序派生量（构造子 tag / 字段数 / record 字段序号）。
 --
 -- 为什么在这里：构造子 tag 是**声明序**，record 字段位置是**IR 字段表顺序**——这两个是
@@ -9,6 +6,9 @@ import Base
 -- 提取桥接 helper 需要的 List 族形状。
 --
 -- 边界：本模块只 import `Ir.Model`；不 import Core/Elab/Intrinsics 与任何后端。
+module Vuna.Ir.FamilyShape where
+
+import Base
 import Base.Data.List as List
 import Vuna.Ir.Model
 

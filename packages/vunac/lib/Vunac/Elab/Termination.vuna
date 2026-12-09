@@ -1,8 +1,8 @@
+-- Vunac.Elab.Termination：DT 终止性检查入口。
+-- 判据细节见 `.Measure`（size/守卫正事实/投影/关系/弱环）与 `.Scc`（size-change）。
 module Vunac.Elab.Termination where
 
 import Base
--- Vunac.Elab.Termination：DT 终止性检查入口。
--- 判据细节见 `.Measure`（size/守卫正事实/投影/关系/弱环）与 `.Scc`（size-change）。
 import Base.Data.List as List
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap

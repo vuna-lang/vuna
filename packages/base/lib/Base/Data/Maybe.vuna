@@ -1,4 +1,5 @@
 -- | 可选值类型与消除/映射函数。构造子 `Nothing` / `Just` 导出，可直接模式匹配；取值至多一个，`Ord` 里 `Nothing < Just x`。`Functor` / `Monad` / `Applicative` / `Foldable` / `Traversable` / `Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块，容器 `Show` 实例使 `Interp` 经 blanket 实例自动获得。本模块不依赖 [Base.Data.List]。
+-- 容器 `Show` 实例（`Interp` 由 Base.Class.Template 的 blanket 实例免费获得）。
 module Base.Data.Maybe where
 
 import Core
@@ -10,7 +11,6 @@ import Base.Class.Monad
 import Base.Class.Monoid
 import Base.Class.Traversable
 import Base.Class.Ord
--- 容器 `Show` 实例（`Interp` 由 Base.Class.Template 的 blanket 实例免费获得）。
 import Base.Class.Show
 
 -- | 可选值：`Nothing` 表示无值，`Just x` 表示有值；构造子导出，可直接模式匹配。

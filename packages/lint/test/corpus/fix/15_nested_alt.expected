@@ -2,8 +2,7 @@ data Wrap : Type where
   Wrap : (Int, Int) -> Int -> Wrap
 
 h : Wrap -> (Int, Int)
-h (Wrap p@(a, b) n) =
-  p
+h (Wrap (p@(a, b)) n) = p
 
 main : (Int, Int)
 main = h (Wrap (1, 2) 0)

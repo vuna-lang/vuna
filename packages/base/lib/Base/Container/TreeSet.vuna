@@ -1,6 +1,7 @@
 -- | 键泛型的有序持久集合：内部是值恒为 `MkUnit` 的 `TreeMap a Unit`，键要求 `Ord`。
 -- 操作复杂度与 [Base.Container.TreeMap] 一致（`insert` / `remove` / `member` O(log n)，`size` O(1)）。
 -- 构造器不导出。
+-- base 模块不自动注入 Core，限定名与实例需要显式 import。
 module Base.Container.TreeSet where
 
 import Core
@@ -10,7 +11,6 @@ import Base.Data.Nat
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Data.Unit
--- base 模块不自动注入 Core，限定名与实例需要显式 import。
 import Base.Container.TreeMap
 import Base.Class.Ord
 import Base.Class.Show

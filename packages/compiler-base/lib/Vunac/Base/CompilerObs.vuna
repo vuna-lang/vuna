@@ -1,6 +1,3 @@
-module Vunac.Base.CompilerObs where
-
-import Base
 -- Vunac.Base.CompilerObs：编译器自身的观测插桩（阶段 span / 计数 / 标记 / 采样）。
 --
 -- 直接包隐藏运行时原语 `@vuna@obs@*`：编译器在 seed 闭包里，不依赖应用面观测库。
@@ -12,6 +9,9 @@ import Base
 -- 时间轴上是零宽度点。
 --
 -- 关闭时全部退化为一次 `Lazy.force` + 直接调用（见规范 §6）。
+module Vunac.Base.CompilerObs where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Base.Effect.Core

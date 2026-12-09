@@ -1,11 +1,11 @@
-module Vunac.Driver.Dt.Materialize where
-
-import Base
 -- Vunac.Driver.Dt.Materialize：接口状态与模块表对齐（纯层）。
 --
 -- 由已解析的模块表决定哪些接口产物真正参与本次精化：依赖包模块与本包模块分开，
 -- 预置模块表收敛到加载闭包内。只吃 `String` / `List Module` / `List ModuleState`，
 -- 不做 I/O。
+module Vunac.Driver.Dt.Materialize where
+
+import Base
 import Vunac.Driver.Iface
 import Vunac.Frontend.Ast
 import Vunac.Loader.Modules

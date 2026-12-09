@@ -1,7 +1,4 @@
 -- | 源包的规范编码：内容摘要（文件集合）与语义身份（声明面 + 文件摘要）。
-module Vunac.Frontend.Canonical.Pkg where
-
-import Base
 -- Vunac.Frontend.Canonical.Pkg：包的**规范字节格式**（D5 / D12 的哈希输入侧）。
 --
 -- 两种摘要，输入面不同（这是 D5「内容哈希 / 逻辑指纹 / 身份模型分开」的落地）：
@@ -17,6 +14,9 @@ import Base
 --
 -- 规范编码沿用 `Vunac.Base.Encoding` 的原子文法（自定界、累积器风格）；roundtrip 自检
 -- 在 `examples/infra`（`pkg-canon-rt` 断言）。
+module Vunac.Frontend.Canonical.Pkg where
+
+import Base
 import Vunac.Base.Encoding
 import Vunac.Base.Check
 import Vunac.Base.Hash

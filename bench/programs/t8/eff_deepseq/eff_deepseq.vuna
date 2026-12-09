@@ -1,5 +1,6 @@
 -- 效应基准：非尾递归的每一层都 perform 一次（深度 2000 → 1），测深栈上的顺序续延。
 -- 手写 OCaml 对照见 eff_deepseq.ml（Effect.Deep，同算法）。
+
 import Base.Effect.Core as Eff
 import Base.Data.Nat as Nat
 

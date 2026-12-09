@@ -1,4 +1,5 @@
 -- T1 micro：乘 + 加 + 掩码的环依赖（32-bit LCG）。隔离 imul 与多次 wrap。
+
 import Base.Data.Bits as Bits
 
 loop : Int -> Int -> Int

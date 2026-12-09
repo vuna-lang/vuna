@@ -1,11 +1,11 @@
-module Vunac.Driver.Dt.Emit where
-
-import Base
 -- Vunac.Driver.Dt.Emit：逐模块 codegen 的 split 入口。
 --
 -- 全量 / 接口预置 / 增量三条路径都在这里组装 `CheckedPackage` 并按模块归属生成
 -- split 文件。只依赖 `Dt.Load` / `Dt.Check` / `Dt.Eval`（`PreparedTestEntry`）与
 -- 已抽出的纯层子模块，不 import 任何 `Dt` facade。
+module Vunac.Driver.Dt.Emit where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.CompilerObs
 import Vunac.Frontend.Ast

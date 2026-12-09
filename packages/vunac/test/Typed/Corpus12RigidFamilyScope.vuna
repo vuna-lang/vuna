@@ -1,9 +1,3 @@
-module Typed.Corpus12RigidFamilyScope where
-
-import Base.Data.Int
-import Test.Case
-import Test.Env
-import Test.Expect
 -- 刚性快路径的判据必须只看**目标自己的字典族**（`Elab.Dict.rigidSearchFast`），
 -- 而不是全实例表。构造与 base 同构的状态：`C` 族只有单态实例，`D` 族带 blanket
 -- 实例（`C a => D a`）。断言：
@@ -13,6 +7,12 @@ import Test.Expect
 --
 -- 全表判据会在 (1) 上返回 False（`D` 的 blanket 让 `allInstancesMono` 为假），
 -- 于是刚性 `C` 目标退化成全表搜索——正是要消除的那份重复实现。
+module Typed.Corpus12RigidFamilyScope where
+
+import Base.Data.Int
+import Test.Case
+import Test.Env
+import Test.Expect
 import Base
 import Vunac.Base.Check
 import Vunac.Base.Intrinsics

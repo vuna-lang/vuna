@@ -1,0 +1,188 @@
+-- | `vuna.toml [check.rules]` 与源码 `vuna-check:` 抑制。
+--
+-- 只作用于默认 warning 的 `UN_` 码：`off` 丢弃，`warn` 保持，`error` 提升 severity；
+-- 错误码不可配置/抑制。抑制语法与 `vuna-lint:` 对齐：
+--
+--   -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+--   -- vuna-check: disable-line UN_Xxx
+--   -- vuna-check: disable UN_Xxx
+--   -- vuna-check: enable UN_Xxx
+--   -- vuna-check: ignore-file
+module Vunac.Driver.CheckPolicy where
+
+import Base
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Base.ErrorCatalog.Usage
+import Vunac.Frontend.Lexer
+
+-- | 单条 check warning 的有效级别。
+export data CheckSeverity(..) : Type where
+  CheckOff : CheckSeverity
+  CheckWarn : CheckSeverity
+  CheckError : CheckSeverity
+
+-- | 解析后的 `[check.rules]`；缺省未列出的 warning 视为 `CheckWarn`。
+export parseCheckRules : String -> List (String, String) -> Check (List (String, CheckSeverity))
+parseCheckRules path rules = parseRulesGo path rules []
+
+-- | 逐条校验并累积规则。
+parseRulesGo : String -> List (String, String) -> List (String, CheckSeverity) -> Check (List (String, CheckSeverity))
+parseRulesGo path [] acc = OkC (reverse acc)
+parseRulesGo path ((code, level) :: rest) acc =
+  if not (isWarnCode code) then
+    ErrC (configErr path "unknown or non-warning check rule `${code}` (only UN_ warnings can be configured)")
+  else
+    case severityOf level of
+      Nothing => ErrC (configErr path "invalid severity for `${code}`: expected off | warn | error")
+      Just sev => parseRulesGo path rest ((code, sev) :: acc)
+
+-- | 配置/未知码错误（无行号；驱动层把它当工具错误上报）。
+configErr : String -> String -> Diagnostic
+configErr path msg = diagNoLoc SevError PhPackage CatPackage "PKG_Invalid" "${path}: ${msg}"
+
+-- | 配置文本 → 级别。
+severityOf : String -> Maybe CheckSeverity
+severityOf "off" = Just CheckOff
+severityOf "warn" = Just CheckWarn
+severityOf "error" = Just CheckError
+severityOf _ = Nothing
+
+-- | 码是否属于 `UN_` warning 集合。
+export isWarnCode : String -> Bool
+isWarnCode code = isWarnCodeGo code warnAll
+
+-- | 在 warning 目录里查码。
+isWarnCodeGo : String -> List WarnEntry -> Bool
+isWarnCodeGo code [] = False
+isWarnCodeGo code (e :: rest) = e.warnEntryCode == code || isWarnCodeGo code rest
+
+-- | 应用规则：只改 `UN_` warning；`off` 丢弃。
+export applyCheckRules : List (String, CheckSeverity) -> List Diagnostic -> List Diagnostic
+applyCheckRules rules [] = []
+applyCheckRules rules (d :: rest) =
+  if not (isWarnCode d.diagCode) then
+    d :: applyCheckRules rules rest
+  else
+    case lookupSeverity d.diagCode rules of
+      CheckOff => applyCheckRules rules rest
+      CheckError => { d | diagSeverity = SevError } :: applyCheckRules rules rest
+      CheckWarn => d :: applyCheckRules rules rest
+
+-- | 查某码的级别；缺省 `CheckWarn`。
+lookupSeverity : String -> List (String, CheckSeverity) -> CheckSeverity
+lookupSeverity code [] = CheckWarn
+lookupSeverity code ((c, sev) :: rest) = if c == code then sev else lookupSeverity code rest
+
+-- | 源码抑制表。
+export record CheckSuppression where
+  -- | `ignore-file`。
+  checkSuppAll : Bool
+  -- | `disable` / `enable` 事件：（行, disable?, 目标码）。
+  checkSuppEvents : List (Int, Bool, List String)
+  -- | 单行抑制：（行, 目标码）。
+  checkSuppLines : List (Int, List String)
+
+-- | 空抑制表。
+export emptyCheckSuppression : CheckSuppression
+emptyCheckSuppression = CheckSuppression False [] []
+
+-- | 解析注释里的 `vuna-check:` 指令；未知码 / 指令是配置错误。
+export parseCheckSuppression : List Comment -> Check CheckSuppression
+parseCheckSuppression comments = parseComments comments emptyCheckSuppression
+
+-- | 逐条注释累积抑制表。
+parseComments : List Comment -> CheckSuppression -> Check CheckSuppression
+parseComments [] supp = OkC supp
+parseComments (c :: rest) supp =
+  let
+    line = spanStartLine c.commentSpan
+    text = trim c.commentText
+  in if not (startsWith "vuna-check:" text) then
+    parseComments rest supp
+  else
+    let
+      body = trim (substring 11 (byteLength text - 11) text)
+    in case directiveOf body of
+      Nothing => ErrC (configErr "vuna-check" "empty directive")
+      Just (name, arg) =>
+        case name of
+          "ignore-file" => parseComments rest { supp | checkSuppAll = True }
+          "disable-next-line" =>
+            case parseTarget arg line of
+              ErrC e => ErrC e
+              OkC target => parseComments rest { supp | checkSuppLines = append supp.checkSuppLines [(line + 1, target)] }
+          "disable-line" =>
+            case parseTarget arg line of
+              ErrC e => ErrC e
+              OkC target => parseComments rest { supp | checkSuppLines = append supp.checkSuppLines [(line, target)] }
+          "disable" =>
+            case parseTarget arg line of
+              ErrC e => ErrC e
+              OkC target => parseComments rest { supp | checkSuppEvents = append supp.checkSuppEvents [(line, True, target)] }
+          "enable" =>
+            case parseTarget arg line of
+              ErrC e => ErrC e
+              OkC target => parseComments rest { supp | checkSuppEvents = append supp.checkSuppEvents [(line, False, target)] }
+          _ => ErrC (configErr "vuna-check" "unknown directive `${name}`")
+
+-- | 拆指令名与参数。
+directiveOf : String -> Maybe (String, String)
+directiveOf body =
+  case firstSpace (strUnpack body) [] of
+    Nothing => Just (trim body, "")
+    Just (name, restChars) => Just (strPack (reverse name), trim (strPack restChars))
+
+-- | 找第一个空格 / 制表符。
+firstSpace : List Int -> List Int -> Maybe (List Int, List Int)
+firstSpace [] acc = Nothing
+firstSpace (c :: rest) acc =
+  if c == 32 || c == 9 then Just (acc, rest) else firstSpace rest (c :: acc)
+
+-- | 解析目标：`all` 或一个 / 多个 `UN_` 码（空格或逗号分隔）。
+parseTarget : String -> Int -> Check (List String)
+parseTarget arg line =
+  let
+    names = filter (\w => w /= "") (concatMap (split " ") (split "," arg))
+  in case names of
+    [] => ErrC (configErr "vuna-check" "missing rule target on line ${strFromInt line}")
+    _ => validateTargets names line
+
+-- | 校验目标码并累积。
+validateTargets : List String -> Int -> Check (List String)
+validateTargets [] line = OkC []
+validateTargets (name :: rest) line =
+  if name == "all" || isWarnCode name then
+    Vunac.Base.Check.bind (validateTargets rest line) (\tail => OkC (name :: tail))
+  else
+    ErrC (configErr "vuna-check" "unknown check rule `${name}` on line ${strFromInt line}")
+
+-- | 该行 / 该码是否被抑制。
+export checkSuppressed : CheckSuppression -> Int -> String -> Bool
+checkSuppressed supp line code =
+  supp.checkSuppAll
+    || anyLine line code supp.checkSuppLines || eventSuppressed supp.checkSuppEvents line code
+
+-- | 单行抑制是否命中。
+anyLine : Int -> String -> List (Int, List String) -> Bool
+anyLine line code [] = False
+anyLine line code ((l, target) :: rest) =
+  (l == line && targetHas target code) || anyLine line code rest
+
+-- | 事件按行序累积；只看 `line` 之前（含）的最后一条匹配事件。
+eventSuppressed : List (Int, Bool, List String) -> Int -> String -> Bool
+eventSuppressed events line code = eventSuppressedGo events line code False
+
+-- | 事件区间累积。
+eventSuppressedGo : List (Int, Bool, List String) -> Int -> String -> Bool -> Bool
+eventSuppressedGo [] _ _ state = state
+eventSuppressedGo ((evLine, disable, target) :: rest) line code state =
+  if evLine <= line then
+    eventSuppressedGo rest line code (if targetHas target code then disable else state)
+  else
+    state
+
+-- | 目标表是否包含 `all` 或该码。
+targetHas : List String -> String -> Bool
+targetHas target code = memName "all" target || memName code target

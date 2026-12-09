@@ -1,6 +1,3 @@
-module Vuna.Target.Wasm.Module where
-
-import Base
 -- IrProgram -> WasmModule（WAT 文本之前的结构）。
 --
 -- 从 `main` 沿 `irDefDeps` 求可达闭包，只生成可达定义；支持 Int / Nat /
@@ -10,6 +7,9 @@ import Base
 -- 表示：统一 anyref；Int/Nat 装箱 i64；Bool i31；String `(array (mut i8))`；
 -- 变体 `(struct (field i32 tag) (field anyref...))`；record 纯字段 struct；
 -- 闭包 `{code,env}` 与数组类型留在类型表里（当前指令面还不用它们）。
+module Vuna.Target.Wasm.Module where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int

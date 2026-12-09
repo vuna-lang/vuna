@@ -1,6 +1,3 @@
-module Vunac.Driver.Compile.BuildMeta where
-
-import Base
 -- Vunac.Driver.Compile.BuildMeta：源闭包身份与构建 meta。
 --
 -- 「源闭包身份」：模块根下的 `.vuna` 内容键（经 `Compile.Scan` 扫描）按规范编码取 SHA-256
@@ -12,6 +9,9 @@ import Base
 --   2. **编译器身份按源闭包定，不按二进制定**：本包含 `compilerClosureModule` 的包按源闭包
 --      定址（与谁构建它无关），其余包继承构建者身份。所以改 `lib/` 不换缓存、改 `compiler/`
 --      才换；同源跨目录、重建同源也一致。
+module Vunac.Driver.Compile.BuildMeta where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Encoding
 import Vunac.Base.Hash

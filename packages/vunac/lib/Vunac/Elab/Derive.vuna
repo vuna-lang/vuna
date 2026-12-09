@@ -1,6 +1,3 @@
-module Vunac.Elab.Derive where
-
-import Base
 -- Vunac.Elab.Derive：`deriving` 的**实例生成**。
 --
 -- `deriving (Show, Eq)` 不需要新的精化规则：它等价于一条手写 `instance`，方法体按 data
@@ -19,6 +16,9 @@ import Base
 --   Show：`show (C x1 ..) = "(" ++ "C" ++ " " ++ show x1 ++ .. ++ ")"`；零参 ⇒ `"C"`。
 --   Eq  ：`eq (C x1 ..) (C y1 ..) = x1 == y1 && ..`；不同构造子 ⇒ `False`。
 --   Ord ：先按**声明顺序**比构造子索引，同构造子再逐字段比。
+module Vunac.Elab.Derive where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Vunac.Frontend.Ast

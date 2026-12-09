@@ -1,10 +1,10 @@
-module Vunac.Driver.Dt.Eval where
-
-import Base
 -- Vunac.Driver.Dt.Eval：`main` 的求值入口与测试入口的一次精化。
 --
 -- 只依赖 `Dt.Load` / `Dt.Check` / `Dt.Repl` / `Dt.Core` 与已抽出的纯层子模块，
 -- 不 import 任何 `Dt` 模块（`Vunac.Driver.Dt` 已不再存在）。
+module Vunac.Driver.Dt.Eval where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Packages.Pkg

@@ -7,6 +7,7 @@
 -- 手写；新增导出模块不需要改本文件。
 --
 -- 工具链自采样只在显式设置 `VUNA_OBS_SAMPLE` 时启用（`vuna dev obs run --sample ...` 会设置它）。
+
 import Vuna.Toolchain.Wiring
 import Obs as Obs
 import Base.Effect.CoreApi as EffTypes

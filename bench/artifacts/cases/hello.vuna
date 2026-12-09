@@ -2,6 +2,7 @@
 -- 比 `minimal` 多一层**效应闭包**：`Base.Effect.Core` 是 handler 集合，一进来就带上
 -- `Fs` / `Net` / `Process` / `Console` / `Clock` … 整片效应模块（体积因此比纯 Int 程序大
 -- ~70 KB）。两者一起钉住「闭包决定产物大小」的两端。
+
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 

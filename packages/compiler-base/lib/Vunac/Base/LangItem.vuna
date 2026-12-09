@@ -1,10 +1,10 @@
-module Vunac.Base.LangItem where
-
-import Base
 -- | 编译器已知的 source-level 身份（类型 / 构造子 / class / 方法 / 效应入口）。
 --
 -- 这是这些名字的**唯一文本来源**：消费方用 `langItemText` / `findLangItem`，
 -- 不再各自手写 canonical 字符串。名字文本只在这里出现一次。
+module Vunac.Base.LangItem where
+
+import Base
 import Base.Container.HashMap
 import Base.Class.Enumerate
 

@@ -1,6 +1,3 @@
-module Vunac.Core.Term where
-
-export import Base (Data.not)
 -- core 类型论的表示层与纯数据操作。
 --
 -- 这里定义 Term/Value/Neutral/Closure/CaseAlt/VCaseAlt/Rig/Level 等数据（唯一
@@ -11,6 +8,9 @@ export import Base (Data.not)
 -- 详见 docs/reference/core.md 的映射表与不变量。
 --
 -- 本模块是 Core 的叶子，只依赖 Check。
+module Vunac.Core.Term where
+
+export import Base (Data.not)
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
 import Vunac.Base.Intrinsics

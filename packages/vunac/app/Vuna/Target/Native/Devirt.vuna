@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Devirt where
-
-import Base
 -- 静态字典去虚化（native）：类型类实例是零参定义（CAF），运行时值是已知的构造子记录
 -- （`Dict_Monad.MkDict_Monad …`）。调用点经 `Specialize` 把已知字典代进普通函数后，
 -- 类方法选择器会留下 `(IrGlobal caf).field` 或 `case (IrGlobal caf) of MkDict …`；
@@ -11,6 +8,9 @@ import Base
 -- 不会执行。其它形状原样保留。
 --
 -- 边界：只 import Base 与 `Ir.*`；不改 ABI、运行时与栈帧布局。
+module Vuna.Target.Native.Devirt where
+
+import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.String as String
 import Vuna.Ir.Analysis as Analysis
@@ -81,7 +81,7 @@ devirtIr tbl recs fuel depth e =
           [] => devirtKids tbl recs (fuel - 1) depth e
       -- 其余构造子没有字典规则，交给通用逐子项遍历；新增 `Ir` 构造子落到这条兜底也是
       -- 安全方向（不折，语义不变）。
-      -- vuna-lint: disable-next-line closed-adt-catch-all
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => devirtKids tbl recs (fuel - 1) depth e
 
 -- | 规则命中后继续折结果，但改写标志恒为真（否则会在递归到新值后丢掉「改过」）。
@@ -231,7 +231,7 @@ foldGlobalCase tbl (IrGlobal g) alts =
           Just alt => substAltValue tbl alt args
     Nothing => Nothing
 -- 只有 `IrGlobal` 会命中字典规则；其它形状（变量 / 投影 / 应用 …）原样放弃。
--- vuna-lint: disable-next-line closed-adt-catch-all
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
 foldGlobalCase _ _ _ = Nothing
 
 -- | 只折类型类字典（`Dict_<class>` 家族）的记录：其它 CAF 构造子的投影 / case
@@ -300,7 +300,7 @@ isValueIr ir =
       IrProj base _ _ _ => isValueIr base
       IrTail inner => isValueIr inner
       -- 不是已知的纯值形状：保守判为非值。
-      -- vuna-lint: disable-next-line closed-adt-catch-all
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => False
 
 allValueIr : List Ir -> Bool

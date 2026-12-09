@@ -1,10 +1,10 @@
-module Vunac.Elab.Representation where
-
-import Base
 -- Vunac.Elab.Representation：newtype 形状判定的单一真源。
 -- `newtype` 显式透明；普通 `data` / `record` 不参与去装箱。
 -- 这里只做结构与类型项判定，不依赖 Codegen：`Elab` 用它做 via-field 的表示校验，
 -- `Target.Ocaml.Decl` 用它生成类型别名 / 恒等构造 / case 绑定。判据见 `unboxedCandidateOfData`。
+module Vunac.Elab.Representation where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Core.Term
 import Vunac.Core.Eval
