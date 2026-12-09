@@ -127,13 +127,13 @@ exit = 0
 | --- | --- |
 | 本地快循环 | `vuna-dev verify run --profile edit --host` |
 | 本地提交前 | `vuna-dev verify run --profile precommit --host` |
-| 本地只看计划 | `vuna-dev verify plan --profile pr` |
+| 本地只看计划 | `nix develop .#check -c vuna-dev verify plan --profile pr` |
 | CI PR 门禁 | `vuna-dev verify run --profile pr --check <ref>` |
 | CI 合并队列 | `vuna-dev verify run --profile merge` |
 | CI 定时全量 | `vuna-dev verify run --profile nightly --check <ref>` |
 
 ```console
-nix run .#vuna-dev -- verify plan --profile edit
+nix develop .#check -c vuna-dev verify plan --profile edit
 nix develop .#check -c vuna-dev verify run --profile edit --host
 nix develop .#check -c vuna-dev verify run --profile pr
 ```

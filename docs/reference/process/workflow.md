@@ -101,7 +101,7 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 type / pkg / area 标签，不需要手工加 `main` / `nightly` profile。
 
 ```console
-nix run .#vuna-dev -- verify plan --label type:bug --label pkg:compiler   # 预览本 PR 会跑哪些检查
+nix develop .#check -c vuna-dev verify plan --label type:bug --label pkg:compiler   # 预览本 PR 会跑哪些检查
 gh pr checks <n>                                          # PR 自己的检查
 scripts/github/pr.sh wait <n>                             # 守候到合并或失败
 scripts/github/merge-queue.sh status                      # 队列位置 / 状态 / ETA

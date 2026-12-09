@@ -1,0 +1,72 @@
+-- | 产品测试切片：通过 `vuna test --all --inventory` 读取 suite case 清单。
+--
+-- verify 不在进程内复制测试 discovery；清单是唯一接缝，选择与分桶留在 verify，
+-- 执行仍由 `vuna test` 的 Test 引擎负责。
+module Vuna.Dev.Verify.Inventory where
+
+import Base
+import Vuna.Dev.Verify.Catalog
+import Vunac.Base.Check
+import Vuna.Json
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+
+-- | 读取 suite case 清单；没有 `[suite]` 条目时不调用 `vuna test`。
+export loadSuiteCases : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Eff r (Check (List SuiteCase))
+loadSuiteCases reg =
+  if not (hasSelect reg.registryChecks) then
+    pure (OkC [])
+  else
+    do
+      vuna <- envGetEnv "VUNA"
+      if vuna == "" then
+        pure (err "产品切片需要 VUNA（请在 `nix develop .#check` 中运行 verify）")
+      else
+        do
+          let
+            dir = "${reg.registryRoot}/.ci"
+            path = "${dir}/inventory.jsonl"
+          _ <- fsEnsureDir dir
+          code <- childRunIn reg.registryRoot ["sh", "-c", "\"$VUNA\" test --all --no-pkg-tests --inventory > \"$1\"", "inventory", path]
+          if code /= 0 then
+            pure (err "vuna test --inventory 失败（exit ${strFromInt code}）")
+          else
+            do
+              text <- fsReadFile path
+              pure (parseCases (filter (\line => not (line == "")) (lines text)) [])
+
+-- | 内部：是否存在切片条目。
+hasSelect : List CheckSpec -> Bool
+hasSelect [] = False
+hasSelect (spec :: rest) = if isJust spec.checkSelect then True else hasSelect rest
+
+-- | 内部：逐行解析 inventory JSON。
+parseCases : List String -> List SuiteCase -> Check (List SuiteCase)
+parseCases [] acc = OkC (reverse acc)
+parseCases (line :: rest) acc =
+  bind (parseJson line) (
+      \json =>
+        case suiteCaseOf json of
+          Nothing => err "inventory 行缺少 id / cost / areas：${line}"
+          Just c => parseCases rest (c :: acc)
+    )
+
+-- | 内部：一行 inventory → SuiteCase。
+suiteCaseOf : Json -> Maybe SuiteCase
+suiteCaseOf json =
+  bindMaybe
+    (jsonGet "id" json)
+    (\idJson => bindMaybe (jsonAsStr idJson) (\id => bindMaybe (jsonGet "cost" json) (\costJson => bindMaybe (jsonAsStr costJson) (\cost => bindMaybe (jsonGet "areas" json) (\areasJson => bindMaybe (jsonAsArr areasJson) (\areas => Just (SuiteCase id cost (mapMaybe jsonAsStr areas))))))))
+
+-- | 内部：`Maybe` 单子绑定（避免调用方嵌套）。
+bindMaybe : Maybe a -> (a -> Maybe b) -> Maybe b
+bindMaybe Nothing _ = Nothing
+bindMaybe (Just x) f = f x
+
+-- | 内部：目录不存在时创建。
+fsEnsureDir : Member nFs FsOp r, Member nProcess ProcessOp r => String -> Eff r Unit
+fsEnsureDir path =
+  do
+    _ <- childRunIn "/" ["mkdir", "-p", path]
+    pure MkUnit

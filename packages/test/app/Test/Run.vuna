@@ -510,7 +510,11 @@ caseMatches opts c =
       case opts.suiteAreas of
         [] => True
         pats => areaSelected pats c
-  in onlyOk && filterOk && costOk && matrixOk && backendOk && areaOk
+    idsOk =
+      case opts.suiteIds of
+        Nothing => True
+        Just ids => memName c.caseId ids
+  in onlyOk && filterOk && costOk && matrixOk && backendOk && areaOk && idsOk
 
 -- | 内部：`--area` 是**精确**匹配 `area:<名>` tag（`--filter` 仍是子串，容易误命中）。
 areaSelected : List String -> Case -> Bool

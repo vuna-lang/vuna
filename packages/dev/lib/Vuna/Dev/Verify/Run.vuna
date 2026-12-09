@@ -26,10 +26,10 @@ import Test.Report as TReport
 import Test.Source as TSource
 
 -- | 执行一份计划；返回进程退出码。
-export runPlan : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
-runPlan reg host jobs timeout items =
+export runPlan : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Registry -> List SuiteCase -> Bool -> Int -> Int -> List PlanItem -> Eff r (Check Int)
+runPlan reg suiteCases host jobs timeout items =
   do
-    built <- casesOfPlan reg host timeout items
+    built <- casesOfPlan reg suiteCases host timeout items
     case built of
       ErrC e => pure (ErrC e)
       OkC cases =>
@@ -63,13 +63,13 @@ testEnvOf root =
     pure (TEnv.mkEnv tmp storePath basePath root)
 
 -- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
-casesOfPlan : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
-casesOfPlan reg host timeout items = casesOfPlanGo reg host timeout items []
+casesOfPlan : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List SuiteCase -> Bool -> Int -> List PlanItem -> Eff r (Check (List TCase.Case))
+casesOfPlan reg suiteCases host timeout items = casesOfPlanGo reg suiteCases host timeout items []
 
 -- | 内部：逐项物化。
-casesOfPlanGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
-casesOfPlanGo _ _ _ [] acc = pure $ OkC $ reverse acc
-casesOfPlanGo reg host timeout (item :: rest) acc =
+casesOfPlanGo : Member nFs FsOp r, Member nEnv EnvOp r => Registry -> List SuiteCase -> Bool -> Int -> List PlanItem -> List TCase.Case -> Eff r (Check (List TCase.Case))
+casesOfPlanGo _ _ _ _ [] acc = pure $ OkC $ reverse acc
+casesOfPlanGo reg suiteCases host timeout (item :: rest) acc =
   case findCheck reg item.itemId of
     Nothing => pure (err "未登记的 check：${item.itemId}")
     Just spec =>
@@ -87,10 +87,15 @@ casesOfPlanGo reg host timeout (item :: rest) acc =
               pairs = append (append spec.checkEnv (shardEnv spec item)) [("VUNA_SUITE_AREAS", join " " reg.registryAreas), ("VUNA_VERIFY_ENV", if host then "host" else "nix")]
               expansions = [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base), ("$VUNA", vuna)]
               steps = stepsOf reg spec outDir timeout
+              bin = selectBinOf spec item suiteCases
+              idsPath = "${outDir}/ids.txt"
               meta = { TCase.defaultMeta | metaTags = tagsOf spec, metaCost = spec.checkCost, metaLane = TCase.Process, metaIsolation = TCase.Private, metaCostHint = spec.checkEstimate }
-              state = if missing == [] then TCase.Ready else TCase.Skipped "缺少环境：${join " " (map needEnvName missing)}"
-              body = gateBody reg.registryRoot outDir pairs expansions steps timeout
-            casesOfPlanGo reg host timeout rest (TCase.Case baseName meta state body :: acc)
+              state = if missing /= [] then TCase.Skipped "缺少环境：${join " " (map needEnvName missing)}" else if isJust spec.checkSelect && isEmpty bin then TCase.Skipped "切片分桶为空" else TCase.Ready
+              body =
+                case spec.checkSelect of
+                  Just _ => suiteBody reg.registryRoot outDir pairs vuna idsPath bin timeout
+                  Nothing => gateBody reg.registryRoot outDir pairs expansions steps timeout
+            casesOfPlanGo reg suiteCases host timeout rest (TCase.Case baseName meta state body :: acc)
 
 -- | 内部：计划项的唯一名字（分片带 `@i-N`）。
 itemName : PlanItem -> String
@@ -137,6 +142,55 @@ stepsOf reg spec outDir timeout =
         [TExpect.EExit 0]
         True
     ]
+
+-- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `suiteBins`）。
+selectBinOf : CheckSpec -> PlanItem -> List SuiteCase -> List SuiteCase
+selectBinOf spec item suiteCases =
+  case spec.checkSelect of
+    Nothing => []
+    Just sel =>
+      let
+        selected = selectCases sel suiteCases
+        n = clampInt 1 8 sel.selShards
+      in if n <= 1 || item.itemShard == "" then
+        selected
+      else
+        binAt (shardIndex item.itemShard) (suiteBins n selected)
+
+-- | 内部：`i/N` 的 `i`。
+shardIndex : String -> Int
+shardIndex shard =
+  case split "/" shard of
+    [i, _] => parseIntOr 0 i
+    _ => 0
+
+-- | 内部：区间夹取。
+clampInt : Int -> Int -> Int -> Int
+clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
+
+-- | 内部：切片 body：写 ids 文件，交给 `vuna test` 的 Test 引擎执行。
+suiteBody : String -> String -> List (String, String) -> String -> String -> List SuiteCase -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+suiteBody root outDir pairs vuna idsPath ids timeout =
+  do
+    _ <- TEnv.hostEnsureDir outDir
+    _ <- TEnv.hostWriteFile idsPath $ join "\n" $ map suiteIdOf ids
+    let argv = suiteArgv pairs vuna idsPath
+    obs <-
+      TExec.runBuiltinExec
+        (TExec.ExecStep argv root (if timeout > 0 then timeout else 0) True Nothing outDir)
+    _ <- TEnv.check $ TObserve.checkObservation obs $ TExpect.EExit 0
+    pure MkUnit
+
+-- | 内部：取 suite case id。
+suiteIdOf : SuiteCase -> String
+suiteIdOf c = c.suiteCaseId
+
+-- | 内部：切片执行的 argv（env 前缀 + `vuna test --ids-file`）。
+suiteArgv : List (String, String) -> String -> String -> List String
+suiteArgv pairs vuna idsPath =
+  append
+    ["env"]
+    (append (mapEnv pairs) [vuna, "test", "--all", "--no-pkg-tests", "--ids-file", idsPath, "--jobs", "auto"])
 
 -- | 内部：case body：建输出目录，逐步执行并记录断言。
 gateBody : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit

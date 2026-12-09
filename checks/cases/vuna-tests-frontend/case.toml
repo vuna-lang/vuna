@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-frontend"
+cost = "standard"
+tags = ["kind:test", "only:pr", "only:merge", "area:compiler-frontend"]
+weight = 250
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "compiler-frontend suite（fast + standard）"
+
+[suite]
+areas = ["compiler-frontend"]
+costs = ["fast", "standard"]
+min-cases = 796
+shards = 2

@@ -72,8 +72,8 @@ jobs:
           args=()
           for label in "${labels[@]}"; do args+=(--label "$label"); done
           mkdir -p .ci
-          nix run .#vuna-dev -- verify plan --profile "$PROFILE" "${args[@]}" --json > .ci/plan.json
-          matrix=$(nix run .#vuna-dev -- verify plan --profile "$PROFILE" "${args[@]}" --matrix)
+          nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" --json > .ci/plan.json
+          matrix=$(nix develop .#check -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" --matrix)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "=== verify profile=$PROFILE" >> "$GITHUB_STEP_SUMMARY"
           cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"

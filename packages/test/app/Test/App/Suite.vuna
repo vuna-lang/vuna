@@ -81,6 +81,8 @@ export record SuiteOpts(..) where
   suiteBackends : List String
   -- | 可重复的 `--area`：按 case 的 `area:<名>` tag **精确**筛选（空 = 全部）。
   suiteAreas : List String
+  -- | `--ids-file`：只跑文件中列出的 case id（`Nothing` = 不限制）。
+  suiteIds : Maybe (List String)
   -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
   suiteInventory : Bool
   -- | 每个 case 的重复次数（`--repeat`；缺省 1）。
@@ -121,6 +123,7 @@ defaultSuiteOpts =
     []
     []
     []
+    Nothing
     False
     1
     0

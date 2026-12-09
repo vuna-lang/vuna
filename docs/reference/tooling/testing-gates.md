@@ -14,12 +14,16 @@ check 有两个登记来源，`vuna-dev verify` 合并读取：
   `weight` / `[[observe]]`）。`always` / `area:*` / `type:*` / `seed` tag 派生触发条件；
   `kind:*` / `sample` / `shard` tag 保留门禁语义；`description` 取代该条目的 ledger 理由。
   case 的 `[[observe]]` 由 `Test.Exec` 执行，断言走 `Test.Expect` / `Test.Observe`。
+  带 `[suite]` 的 case 是产品测试切片：`areas` / `costs` / `min-cases` / `shards` 选择
+  `vuna test --all --inventory` 的 suite case，plan 产生 `id@i/N`；执行时 verify 把该桶的
+  case id 写进 `ids.txt`，调用 `vuna test --all --no-pkg-tests --ids-file` 由 Test 引擎跑。
 
 门禁与测试共用 `Test.Case` / `Test.Driver` / `Test.Report` 的调度与报告；verify 只保留
 profile / 预算 / 触发选择与环境适配。`checks/cases` 目前承载 `vuna-fmt` / `vuna-lint` /
-`vuna-typecheck`，其余条目仍在 registry。
+`vuna-typecheck` 与 `vuna-tests-frontend` 切片，其余条目仍在 registry。
 
 - 计划：`vuna-dev verify plan --profile <name> --label <l>...` 输出 `plan.json`；
+  含 `[suite]` 切片时在 devShell 里执行（`vuna test --all --inventory` 提供 case 清单）；
 - 执行：`vuna-dev verify run` 用同一份选择在本地跑；CI 把 items 切成 matrix；
 - 校验：`vuna-dev verify validate` 检查脚本存在、能力名、kind/cost、trigger 覆盖。
 
@@ -61,7 +65,7 @@ registry 条目；本地执行同一份计划，因此本地与 CI 的覆盖一�
 nix develop .#check -c vuna-dev verify run --profile edit --changed origin/main
 
 # 与 CI 的 PR 计划一致
-nix run .#vuna-dev -- verify plan --profile pr --changed origin/main
+nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 
 # 复现 main / nightly
