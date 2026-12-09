@@ -175,10 +175,10 @@ Priority 字段不在标签表里。
 | --- | --- | --- |
 | `pr` | fmt / lint / typecheck | 所有 PR、`merge_group`、main push（`pr / run`） |
 | `gate` / `gate-shard-0..3` | tests-gate（fast+integration）+ 包内测试；CI 里拆 4 片并行 | main push、定时、手动 |
-| `e2e-shard-0..7` | tests-e2e（suite e2e / 长 case）8 片并行 | 定时、手动 |
-| `pkg-tests` | 包内 typed 测试（与 suite 解耦） | main push、定时、手动 |
+| `e2e-shard-0..7` | 包内 e2e tier（sidecar / typed 长 case）8 片并行 | 定时、手动 |
+| `pkg-tests` | 包内 fast+integration typed / sidecar 测试（与 suite 解耦） | main push、定时、手动 |
 | `deep` | pr + 全部便宜门禁 | 定时、手动、`deep` 标签 |
-| `suite` | tests-gate + pkg-tests + tests-e2e（未分片） | 本地全量；`suite` 标签 |
+| `suite` | tests-gate + pkg-tests + 包内 e2e（未分片） | 本地全量；`suite` 标签 |
 | `backends` | wasm / native suite 矩阵（fast+integration + 全包测试） | 定时、手动 |
 | `native` | native 自举 conformance（selfhost + parity + corpus） | 定时、手动 |
 | `browser` | 浏览器 smoke | 定时、手动、`browser` 标签 |

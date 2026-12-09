@@ -399,9 +399,9 @@ needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 env = { VUNA_TEST_TIERS = "fast integration" }
 
 [checks.vuna-tests-e2e]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["suite"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e" }
 
 # 解释执行的对拍门禁：纯 case 同时跑 interp 与 compile+run，逐字比较。
@@ -435,30 +435,6 @@ script = "vuna-pkg-tests.sh"
 groups = ["gate", "suite", "pkg-shard-3"]
 needs = ["vuna", "seed"]
 env = { VUNA_TEST_SHARD = "3/4", VUNA_TEST_TIERS = "fast integration" }
-
-[checks.vuna-tests-pkg-e2e-shard-0]
-script = "vuna-pkg-tests.sh"
-groups = ["suite", "pkg-e2e-shard-0"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "0/4", VUNA_TEST_TIERS = "e2e" }
-
-[checks.vuna-tests-pkg-e2e-shard-1]
-script = "vuna-pkg-tests.sh"
-groups = ["suite", "pkg-e2e-shard-1"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "1/4", VUNA_TEST_TIERS = "e2e" }
-
-[checks.vuna-tests-pkg-e2e-shard-2]
-script = "vuna-pkg-tests.sh"
-groups = ["suite", "pkg-e2e-shard-2"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "2/4", VUNA_TEST_TIERS = "e2e" }
-
-[checks.vuna-tests-pkg-e2e-shard-3]
-script = "vuna-pkg-tests.sh"
-groups = ["suite", "pkg-e2e-shard-3"]
-needs = ["vuna", "seed"]
-env = { VUNA_TEST_SHARD = "3/4", VUNA_TEST_TIERS = "e2e" }
 
 [checks.vuna-jitter]
 script = "vuna-jitter.sh"
@@ -651,51 +627,51 @@ needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 env = { VUNA_TEST_TIERS = "fast integration", VUNA_TEST_SHARD = "3/4", VUNA_TEST_MIN_CASES = "150" }
 
 [checks.vuna-tests-e2e-shard-0]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-0"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "0/8", VUNA_TEST_MIN_CASES = "6" }
 
 [checks.vuna-tests-e2e-shard-1]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-1"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "1/8", VUNA_TEST_MIN_CASES = "6" }
 
 [checks.vuna-tests-e2e-shard-2]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-2"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "2/8", VUNA_TEST_MIN_CASES = "6" }
 
 [checks.vuna-tests-e2e-shard-3]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-3"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "3/8", VUNA_TEST_MIN_CASES = "6" }
 
 [checks.vuna-tests-e2e-shard-4]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-4"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "4/8", VUNA_TEST_MIN_CASES = "6" }
 
 [checks.vuna-tests-e2e-shard-5]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-5"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "5/8", VUNA_TEST_MIN_CASES = "6" }
 
 [checks.vuna-tests-e2e-shard-6]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-6"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "6/8", VUNA_TEST_MIN_CASES = "6" }
 
 [checks.vuna-tests-e2e-shard-7]
-script = "vuna-tests.sh"
+script = "vuna-pkg-tests.sh"
 groups = ["e2e-shard-7"]
-needs = ["vuna", "vuna-dev", "exec-path", "seed"]
+needs = ["vuna", "vuna-dev", "exec-path", "obs-pkg", "seed"]
 env = { VUNA_TEST_TIERS = "e2e", VUNA_TEST_SHARD = "7/8", VUNA_TEST_MIN_CASES = "6" }
 
 # ---------------------------------------------------------------- 增长率 / 基线

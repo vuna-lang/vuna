@@ -117,8 +117,9 @@ jobs:
       # 定时 / 手动是 native 编译器的唯一构建者，由它把工具链 + native 编译器推进缓存。
       push: true
 
-  # e2e（steps / 长 case）按耗时均分成 8 片并行：case 总耗时是 gate 的两倍多，而单片
-  # 4 lane 的实测并行只有 ~2x（I/O 与进程启动），横向多开 shard 比片内加并发有效。
+  # 包内 e2e tier（sidecar / typed 长 case）按耗时均分成 8 片并行：case 总耗时是 gate
+  # 的两倍多，而单片 4 lane 的实测并行只有 ~2x（I/O 与进程启动），横向多开 shard 比片内
+  # 加并发有效。
   e2e-shards:
     needs: build
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

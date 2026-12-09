@@ -28,8 +28,8 @@ merge_group（`prepare` 建一次工具链，`pr` 与 `suite` 并行），`ci.ym
 | `deep` | `pr` + 全部便宜门禁（静态 / 诊断 / 增长 / obs / metrics / 后端产物与自举基线 / `seed-selfhost`）+ `vuna-tests-verify` | nightly、手动、`deep` 标签 |
 | `suite` | `vuna-tests-gate` + `vuna-tests-pkg-shard-0..3` + `vuna-tests-e2e` + `vuna-jitter` | 本地全量；CI 定时 / 手动改跑下面几组分片 |
 | `gate-shard-0..3` | `vuna-tests-gate-shard-i`（`--shard i/4`） | CI main push / nightly / 手动；PR 与合并队列不跑 |
-| `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（`--shard i/8`） | CI nightly / 手动；PR 与合并队列不跑 |
-| `pkg-shard-0..3` | `vuna-tests-pkg-shard-i`（各包 `vuna test --pkg-tests-only --shard i/4`） | CI main push / nightly / 手动 |
+| `e2e-shard-0..7` | `vuna-tests-e2e-shard-i`（包内 `vuna test --pkg-tests-only --tier e2e --shard i/8`） | CI nightly / 手动；PR 与合并队列不跑 |
+| `pkg-shard-0..3` | `vuna-tests-pkg-shard-i`（各包 `vuna test --pkg-tests-only --tier fast --tier integration --shard i/4`） | CI main push / nightly / 手动 |
 | `backends` | `vuna-tests-wasm` + `vuna-tests-native` | CI nightly / 手动；`area:codegen-native` 在合并队列只跑 `vuna-tests-native` |
 | `native` | `vuna-native-conformance`（package：selfhost + parity + corpus） | CI nightly / 手动；本地 `nix run .#ci -- native`；合并队列按 native area 跑窄档 `vuna-native-conformance-pr` |
 | `browser` | `vuna-wasm-browser-smoke`（package） | nightly、手动、`browser` 标签 |
@@ -57,8 +57,9 @@ job 与定时 / 手动的 `deep` job，分片一律只读（同键并发 save �
 
 分片是**完整 case 集合的划分**而不是采样：`--shard i/N` 在 runner 内按耗时均分，每片仍执行
 自己那部分全部 case；gate / e2e 每片带 `VUNA_TEST_MIN_CASES` 下限（150 / 6）挡住分片过滤后
-骤降。包内测试独立成 4 个 `pkg-tests` shard job（`--pkg-tests-only --shard i/4`），不随 suite
-shard 重复。gate / e2e 分片、area 切片与 smoke 都走同一个 suite 执行器（`Test.Engine` 进程内
+骤降。包内测试独立成 4 个 `pkg-tests` shard job（fast+integration，`--pkg-tests-only --shard i/4`），
+e2e tier 另拆 8 个 `e2e-shards` job（`--pkg-tests-only --tier e2e --shard i/8`）；两者都不随
+suite shard 重复。gate / e2e 分片、area 切片与 smoke 都走同一个 suite 执行器（`Test.Engine` 进程内
 LPT 分桶）；`vuna-tests-wasm` / `vuna-tests-native` 只是加 `--backend` 过滤。
 
 e2e 分片不在沙箱里重跑 `vuna check` 预热：`vunaCheck` 的 `pkgState` 把 `vunac-lib` 的包状态
