@@ -87,6 +87,9 @@ timeout = 60
   实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT` 的较小非零值。
 - 未知键（拼错或已删除的字段）是 discovery 失败（`Broken`），不静默忽略；`--filter` / `--only`
   同时作用于 typed 与 sidecar（sidecar 的相对 id 是 `<scope>/<[case].id>`）。
+- **书写面守卫**：`checks.case-hygiene` 要求 `case.toml` ≤ 60 行、`[[observe]]` ≤ 8 条，
+  并禁止 `printf` / heredoc / `sed -i` 现场生成夹具；超限就拆 case，存量列在
+  `checks/data/case-hygiene.allowlist`（随迁移删行）。
 
 ## family 配置
 
