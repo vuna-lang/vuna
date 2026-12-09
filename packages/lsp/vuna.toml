@@ -29,3 +29,6 @@ modules = [
   "Vuna.Lsp.Semantic",
   "Vuna.Lsp.Spec",
 ]
+
+[test-dependencies]
+vuna-test = "../test"

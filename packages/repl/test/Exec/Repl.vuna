@@ -1,0 +1,81 @@
+-- | REPL 交互执行器：pty 下的括号粘贴与窗口 resize。
+module Exec.Repl where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Env
+import Test.Expect
+import Test.Exec
+import Test.Observe
+import Test.Session
+
+-- | 执行器入口。
+export run : ExecCase -> Eff [TestActionOp, TestEnv] (List Observation)
+run ec = runAll ec ec.ecObserves
+
+-- | 内部：逐步骤执行。
+runAll : ExecCase -> List ExecObserve -> Eff [TestActionOp, TestEnv] (List Observation)
+runAll _ [] = pure []
+runAll ec (obs :: rest) =
+  do
+    here <- runObserve ec obs
+    more <- runAll ec rest
+    pure (here :: more)
+
+-- | 内部：一条步骤。
+runObserve : ExecCase -> ExecObserve -> Eff [TestActionOp, TestEnv] Observation
+runObserve ec obs =
+  do
+    exe <- hostGetEnv "VUNA"
+    dir <- caseDir ec
+    _ <- hostEnsureDir dir
+    let hist = "${dir}/history"
+    sid <- spawnPty 80 24 [fromMaybe "vuna" exe, "repl", "--history", hist]
+    banner <- readUntil 100 sid 100000 (contains "vuna> ") ""
+    out <-
+      case lookupPair "op" obs.eoParams of
+        Just "resize" => resizeCase sid obs banner
+        _ => pasteCase sid obs banner
+    _ <- closeSession sid
+    pure ({ emptyObservation | obsExit = 0, obsOut = out })
+
+-- | 内部：括号粘贴一次提交。
+pasteCase : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+pasteCase sid obs banner =
+  do
+    let payload = fromMaybe "x = 40 + 2" (lookupPair "paste" obs.eoParams)
+    _ <- sendBytes sid (pasteSeq payload ++ "\n")
+    _ <- sendBytes sid "x\n"
+    out <- readUntil 150 sid 200000 (contains "42") banner
+    _ <- sendBytes sid ":q\n"
+    pure out
+
+-- | 内部：窗口 resize 后按新宽度重绘。
+resizeCase : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+resizeCase sid obs banner =
+  do
+    let line = fromMaybe "0123456789abcdefghij" (lookupPair "line" obs.eoParams)
+    let cols = parseIntOr 20 (fromMaybe "20" (lookupPair "cols" obs.eoParams))
+    _ <- sendBytes sid line
+    _ <- resizePty sid cols 24
+    out <- readUntil 150 sid 200000 (contains "6789abcdefghij") banner
+    _ <- sendBytes sid (strPack [3])
+    _ <- sendBytes sid ":q\n"
+    pure out
+
+-- | 内部：括号粘贴序列。
+pasteSeq : String -> String
+pasteSeq text = strPack [27] ++ "[200~" ++ text ++ strPack [27] ++ "[201~"
+
+-- | 内部：case 私有目录。
+caseDir : ExecCase -> Eff [TestActionOp, TestEnv] String
+caseDir ec =
+  do
+    env <- askEnv
+    let tag = join "_" (split "/" ec.ecId)
+    pure "${env.envTmp}/repl-${tag}"

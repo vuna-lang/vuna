@@ -1,0 +1,25 @@
+[case]
+id = "steps_native/lsp_interactive"
+executor = "Exec.Lsp"
+tier = "e2e"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-file = "frames/init.jsonl"
+params = { await = "1,0,0,4" }
+exit = 0
+out-contains = [
+  "\"id\":1",
+  "\"textDocumentSync\"",
+  "\"hoverProvider\":true",
+  "\"method\":\"textDocument/publishDiagnostics\"",
+  "\"id\":4",
+]
+out-not-contains = ["[vuna-lsp]"]
