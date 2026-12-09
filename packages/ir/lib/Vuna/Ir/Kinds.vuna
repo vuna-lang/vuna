@@ -146,6 +146,7 @@ irKindOfTyGo fuel decls ty =
       IrTyFun _ _ => KRef
       IrTyVar _ => KVar
       IrTyOpaque => KOpaque
+      IrTyBoxed => KRef
       -- 去装箱族：运行时就是它唯一保留字段的表示，按字段类型继续判。
       IrTyData fam args =>
         case Layout.irDeclOf fam decls of
@@ -185,6 +186,17 @@ irRtKindText RtKFloat = "float"
 irRtKindText RtKRef = "ref"
 irRtKindText RtKDependent = "unknown:var"
 irRtKindText RtKUnknown = "unknown:symbol"
+
+-- | 运行时符号的结果 kind → 运行时类型槽：能给确定的就写成确定类型，堆引用写成
+--   `IrTyBoxed`（类型不可命名但表示确定为堆值），随实参/元素而定的落 `IrTyOpaque`。
+export irRtKindToTy : IrRtKind -> IrTy
+irRtKindToTy RtKInt = IrTyInt
+irRtKindToTy RtKUnit = IrTyInt
+irRtKindToTy RtKBool = IrTyBool
+irRtKindToTy RtKFloat = IrTyFloat
+irRtKindToTy RtKRef = IrTyBoxed
+irRtKindToTy RtKDependent = IrTyOpaque
+irRtKindToTy RtKUnknown = IrTyOpaque
 
 -- | 运行时符号的结果 kind → 值 kind（后端按统一口径选表示用）。
 export irRtKindToValue : IrRtKind -> IrKind

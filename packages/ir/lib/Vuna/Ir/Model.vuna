@@ -42,8 +42,11 @@ export data IrTy(..) : Type where
   IrTyBool : IrTy
   -- | `Float` primitive。
   IrTyFloat : IrTy
-  -- | 运行时不可命名的值（OCaml `Obj.t`）。
+  -- | 运行时不可命名的值（OCaml `Obj.t`）：**表示层也不知道**，不能当成堆引用。
   IrTyOpaque : IrTy
+  -- | 已确定是堆引用、但运行时类型不可命名的值（机器对象 / 宿主句柄 / 擦除包装后的
+  --   闭包）。与 `IrTyOpaque` 的区别只在表示层：`Boxed` 一定是堆值。
+  IrTyBoxed : IrTy
   -- | `Array a` 内建类型构造子。
   IrTyArray : IrTy -> IrTy
   -- | 单槽堆单元（`@vuna@Cell a` 等隐藏可变单元）。
@@ -61,6 +64,7 @@ irTySubstVars args IrTyStr = IrTyStr
 irTySubstVars args IrTyBool = IrTyBool
 irTySubstVars args IrTyFloat = IrTyFloat
 irTySubstVars args IrTyOpaque = IrTyOpaque
+irTySubstVars args IrTyBoxed = IrTyBoxed
 irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
@@ -90,6 +94,7 @@ irTyAnnotatable IrTyStr = True
 irTyAnnotatable IrTyBool = True
 irTyAnnotatable IrTyFloat = True
 irTyAnnotatable IrTyOpaque = False
+irTyAnnotatable IrTyBoxed = False
 irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
@@ -263,11 +268,12 @@ irResultTyFuel fuel ir =
       IrCase _ resultTy _ _ => resultTy
       IrConcatMany _ => Just IrTyStr
       IrGlobal _ => Nothing
-      IrCtor _ _ _ _ => Nothing
-      IrRt _ => Nothing
+      -- 构造子 / 运行时符号作值 / thunk 的运行时结果都是堆对象；类型不可命名但表示确定。
+      IrCtor _ _ _ _ => Just IrTyBoxed
+      IrRt _ => Just IrTyBoxed
       IrRtApp _ _ => Nothing
       IrNatCase _ _ _ _ _ => Nothing
-      IrEffThunk _ _ _ _ _ => Nothing
+      IrEffThunk _ _ _ _ _ => Just IrTyBoxed
 
 -- lambda 链的运行时函数类型：只含非擦除 binder；binder 类型未记录时域落
 -- `IrTyOpaque`（体类型才是调用点的结果，域不可命名不影响 `IrApp` 的结果类型）。
