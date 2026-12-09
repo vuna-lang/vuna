@@ -66,7 +66,6 @@ out-equals = "hi"
 
 [cross]
 of = [0, 1]                # 多个观测的输出一致
-expect = "text"
 
 [policy]
 timeout = 60
@@ -529,8 +528,8 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
   文件；sidecar 列出 `run` / `exec` 与每条观测的 `Expect` 来源；typed 先列模块与源文件，再以
   `VUNA_TYPED_EXPLAIN=1` 运行 wrapper 列出 inner case id（不执行 inner case）。
 - `--changed REV`：`git diff --name-only REV`；`packages/` 源码、`examples/` 或 suite 执行器
-  配置变更跑全量，夹具变更只跑对应 family case 以及 sidecar 文本里提到该目录的 case；
-  无变更时不跑 case。按影响面切子集用 `--area`。
+  配置变更跑全量，夹具变更只跑对应 family case；无变更时不跑 case。按影响面切子集用 `--area`
+  （sidecar 不参与 `--changed`）。
 - `--last-failed`：失败 case id 写到 `.local/test-suite/last-failed`，重跑时按 id 过滤；
   空结果不会清空已有失败列表。
 - `--bless`：golden 失败时把实际输出写回对应 `.out`；`--bless-diag` 用 `check/compile --json`
@@ -570,9 +569,9 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
 - **默认护栏**（跑 suite 就生效，不依赖 `--audit` 开关）：
   - `audit/orphans`：已声明 family 目录里的每个夹具必须与某个 case 的 source 精确对应，
     否则注入一个失败 case。`--audit` 另有全 corpus 的宽松报告，两者互不替代。
-  - `audit/min-cases`：`test/ledger.toml` 的 `[min_cases]` 是每个 owner 的 case 总数下限。
-    整族从包 manifest 消失时，孤儿审计连目录都看不到了，只有总数骤降能兜住「少跑 case
-    却全绿」。新增夹具无需调整；批量删除夹具时同步下调对应 suite 的数字。
+- case 总数下限不在 runner 里，由 CI 的 `nix/tools/test-inventory.sh` 校验 `test/ledger.toml`
+  的 `[min_cases]`（`checks/lib/suite-inventory.sh` 只检查该段存在）。整族从包 manifest 消失时，
+  它兜住「少跑 case 却全绿」。
 - **新增 case**：按被测对象选形态（上表），夹具放 `<pkg>/test/corpus/<family-dir>/`（正例
   `.out` / `.run.out`，负例 `.diag.json`，目录型给 `entry` + `expected.*`），用
   `vuna test <pkg> --only <family>/` 跑，`--bless` / `--bless-diag` 生成期望后人工检查；
