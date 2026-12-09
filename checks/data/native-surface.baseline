@@ -1,6 +1,10 @@
 # syscall sites（函数名: 该站点的 syscall 号）
 allocFn                          "mmap" "mmap" "mmap" "mmap"
 cgroupCpusFn                     "openat" "read" "close"
+childCloseFn                     "close" "close"
+childReadFn                      "poll" "read"
+childResizeFn                    "ioctl"
+childWriteFn                     "write"
 cmdRunShFn                       "pipe2" "fork" "close" "setpgid" "wait4" "read" "close" "wait4" "close" "close" "chdir" "write" "exit_group" "setpgid" "execve" "exit_group" "close" "close"
 condvarBroadcastFn               "futex"
 condvarSignalFn                  "futex"
@@ -12,6 +16,7 @@ dirOpenFn                        "openat"
 effExitFn                        "exit_group"
 effPrintFn                       "write"
 errFinish                        "write" "exit_group"
+execArgvPathFn                   "execve" "execve"
 execPathFn                       "readlink"
 exitWithFn                       "exit_group"
 fiberEntryFn                     231
@@ -49,6 +54,8 @@ sigalrmFn                        "write" "exit_group"
 sigreturnStubFn                  "rt_sigreturn"
 sleepUsFn                        "nanosleep"
 spawnExecFn                      "fork" "setpgid" "wait4" "setpgid" "execve" "exit_group"
+spawnPipedFn                     "pipe2" "pipe2" "fork" "close" "close" "setpgid" "close" "close" "wait4" "close" "close" "dup2" "dup2" "close" "close" "setpgid" "exit_group" "close" "close" "close" "close" "close" "close"
+spawnPtyFn                       "openat" "ioctl" "ioctl" "openat" "ioctl" "fork" "close" "close" "wait4" "close" "setsid" "ioctl" "dup2" "dup2" "dup2" "close" "exit_group" "close" "close" "close"
 statPathFn                       "newfstatat"
 threadParallelismFn              "sched_getaffinity"
 threadSpawnFn                    "mmap" "mprotect" "mmap" "futex" "clone" "futex" "futex" "futex" "futex" "futex" "futex" "exit" "futex" "exit" "munmap" "munmap"
@@ -130,6 +137,9 @@ nativeThreadEventLabel 8
 nativeThreadHiLabel 8
 nativeThreadTabLabel 32768
 scratchNeededLabel 8
+sessionPidsLabel 512
+sessionRfdsLabel 512
+sessionWfdsLabel 512
 sigalrmSetLabel 8
 stackTopLabel 8
 threadStackBytesLabel 8
@@ -138,6 +148,8 @@ vdsoClockPtrLabel 8
 zeroCtorLabel 8
 # 内核路径 / env 键
 /bin/sh
+/dev/ptmx
+/dev/pts/
 /proc/self/exe
 /sys/fs/cgroup/cpu.max
 VUNA_NATIVE_
