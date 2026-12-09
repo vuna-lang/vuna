@@ -402,13 +402,6 @@ exit = 0
 out-contains = ["remove unreachable branch"]
 
 [[observe]]
-exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/lsp/test/corpus/lsp/quickfix.sh \"$VUNA\""]
-merge = true
-timeout = 300
-exit = 0
-out-contains = ["quickfix: ok"]
-
-[[observe]]
 exec = ["sh", "-c", "sh -c 'printf \"a : Int\\na = \\\"x\\\"\\n\\nb : Int\\nb = \\\"y\\\"\\n\\nmain : Int\\nmain = 0\\n\" > \"$TMPDIR/m45-multi.vuna\"; \"$VUNA\" check \"$TMPDIR/m45-multi.vuna\" --continue-on-error --json 2>&1'"]
 merge = true
 timeout = 300

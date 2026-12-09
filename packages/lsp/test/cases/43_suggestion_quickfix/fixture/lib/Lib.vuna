@@ -1,0 +1,14 @@
+module Lib where
+
+data T : Type where
+  A : T
+  B : T
+
+h : T -> Int
+h t = case t of
+  A => 1
+  A => 2
+  B => 3
+
+f : Int -> Int
+f x = 1
