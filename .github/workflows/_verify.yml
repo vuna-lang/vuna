@@ -32,8 +32,11 @@ jobs:
           fetch-depth: 0
 
       # 标签是纯文本与 gh 读操作，不依赖 Nix；放在 setup-nix 之前省一次安装。
+      # push / schedule 走 main / nightly profile，范围是全量；标签只在 PR / merge_group
+      # 上有意义（`gates-labels.sh` 需要 PR 的 base 与 head）。
       - name: compute labels
         id: labels
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
