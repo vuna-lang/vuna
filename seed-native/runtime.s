@@ -171,6 +171,18 @@ rt_data_gc_objs:
 .globl rt_data_gc_gcus
 rt_data_gc_gcus:
   .ascii " gcus=\000"
+.globl rt_data_gc_start
+rt_data_gc_start:
+  .ascii "gcstart\000"
+.globl rt_data_gc_end
+rt_data_gc_end:
+  .ascii "gcend\000"
+.globl rt_data_gc_total
+rt_data_gc_total:
+  .ascii " total=\000"
+.globl rt_data_gc_count
+rt_data_gc_count:
+  .ascii " n=\000"
 .globl rt_data_gc_nl
 rt_data_gc_nl:
   .ascii "\012\000"
@@ -315,25 +327,25 @@ vuna_static_vuna_gv_Vunac_x46_Frontend_x46_Ast_x46_declTypeNames_1:
 vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorRet_1:
   .quad vuna_gv_Base_x46_Effect_x46_Fs_x46_fsErrorRet
   .quad 1
-.globl vuna_static_vuna_Core_x46_handleCoreAtId_x36_s9318_lam91_1
-vuna_static_vuna_Core_x46_handleCoreAtId_x36_s9318_lam91_1:
-  .quad vuna_Core_x46_handleCoreAtId_x36_s9318_lam91
+.globl vuna_static_vuna_Core_x46_handleCoreAtId_x36_s9321_lam91_1
+vuna_static_vuna_Core_x46_handleCoreAtId_x36_s9321_lam91_1:
+  .quad vuna_Core_x46_handleCoreAtId_x36_s9321_lam91
   .quad 1
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam86_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam86_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam86
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam86_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam86_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam86
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam91_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam91_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam91
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam91_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam91_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam91
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam92_2
-vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam92_2:
-  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9315_lam92
+.globl vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam92_2
+vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam92_2:
+  .quad vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9318_lam92
   .quad 2
-.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9313_lam228_1
-vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9313_lam228_1:
-  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9313_lam228
+.globl vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9316_lam228_1
+vuna_static_vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9316_lam228_1:
+  .quad vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9316_lam228
   .quad 1
 .globl vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decAlt_2
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Canonical_x46_decAlt_2:
@@ -359,9 +371,9 @@ vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_freeVarAt_2:
 vuna_static_vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt_2:
   .quad vuna_gv_Vunac_x46_Core_x46_Term_x46_termGlobalNameAt
   .quad 2
-.globl vuna_static_vuna_Core_x46_liftA2_x36_s9273_lam85_2
-vuna_static_vuna_Core_x46_liftA2_x36_s9273_lam85_2:
-  .quad vuna_Core_x46_liftA2_x36_s9273_lam85
+.globl vuna_static_vuna_Core_x46_liftA2_x36_s9276_lam85_2
+vuna_static_vuna_Core_x46_liftA2_x36_s9276_lam85_2:
+  .quad vuna_Core_x46_liftA2_x36_s9276_lam85
   .quad 2
 .globl vuna_static_vuna_main_lam1212_2
 vuna_static_vuna_main_lam1212_2:
@@ -795,25 +807,25 @@ vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_renderFunc_lam236_1:
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_asmString_lam225_1:
   .quad vuna_Vuna_x46_Target_x46_Native_x46_Render_x46_asmString_lam225
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4272_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4272_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4272
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4276_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4276_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4276
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4275_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4275_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4275
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4279_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4279_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4279
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4331_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4331_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4331
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4335_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4335_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4335
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4332_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4332_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4332
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4336_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4336_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_buildWithDump_lam4336
   .quad 1
-.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_runNativePass_lam4186_1
-vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_runNativePass_lam4186_1:
-  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_runNativePass_lam4186
+.globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_runNativePass_lam4190_1
+vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_runNativePass_lam4190_1:
+  .quad vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_runNativePass_lam4190
   .quad 1
 .globl vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3921_1
 vuna_static_vuna_Vuna_x46_Target_x46_Native_x46_Module_x46_startFunc_lam3921_1:
@@ -8893,6 +8905,14 @@ rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcCollectFn:
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcWriteBarrierFn:
   .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcProbeStartFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcProbeStartFn:
+  .zero 8
+.globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcProbeEndFn
+.align 8
+rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_gcProbeEndFn:
+  .zero 8
 .globl rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_nativeGcFuncs
 .align 8
 rt_caf_Vuna_x46_Target_x46_Native_x46_Gc_x46_nativeGcFuncs:
@@ -12349,29 +12369,17 @@ rt_caf_Main_x46_describeText:
 .align 8
 rt_caf_main:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9284
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9287
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9284:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9287:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9289
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9292
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9289:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9292:
   .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9290
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9293
 .align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9290:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9322
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9322:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9323:
-  .zero 8
-.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9324
-.align 8
-rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9324:
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9293:
   .zero 8
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9325
 .align 8
@@ -12380,6 +12388,18 @@ rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9325:
 .globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9326
 .align 8
 rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9326:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9327
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9327:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9328
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9328:
+  .zero 8
+.globl rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9329
+.align 8
+rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9329:
   .zero 8
 .globl rt_caf_end
 .align 8
@@ -22136,6 +22156,98 @@ rt_gc_log:
   mov rax, 1
   syscall
   .Lgc_log_done:
+  ret
+.globl rt_gc_probe_start
+rt_gc_probe_start:
+  mov rax, [rip + rt_gc_logging]
+  test rax, rax
+  jz .Lgc_probe_start_done
+  lea rsi, [rip + rt_data_gc_start]
+  lea rdi, [rip + rt_gc_buf]
+  call rt_gc_append
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_total]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  mov rdi, [rip + rt_gc_total_alloc]
+  mov rsi, r10
+  call rt_u64_to_dec
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_count]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  mov rdi, [rip + rt_gc_count]
+  mov rsi, r10
+  call rt_u64_to_dec
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_gcus]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  mov rdi, [rip + rt_gc_time]
+  mov rsi, r10
+  call rt_u64_to_dec
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_nl]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  lea rdx, [rip + rt_gc_buf]
+  sub r10, rdx
+  mov rdx, r10
+  lea rsi, [rip + rt_gc_buf]
+  mov rdi, 2
+  mov rax, 1
+  syscall
+  .Lgc_probe_start_done:
+  ret
+.globl rt_gc_probe_end
+rt_gc_probe_end:
+  mov rax, [rip + rt_gc_logging]
+  test rax, rax
+  jz .Lgc_probe_end_done
+  lea rsi, [rip + rt_data_gc_end]
+  lea rdi, [rip + rt_gc_buf]
+  call rt_gc_append
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_total]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  mov rdi, [rip + rt_gc_total_alloc]
+  mov rsi, r10
+  call rt_u64_to_dec
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_count]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  mov rdi, [rip + rt_gc_count]
+  mov rsi, r10
+  call rt_u64_to_dec
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_gcus]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  mov rdi, [rip + rt_gc_time]
+  mov rsi, r10
+  call rt_u64_to_dec
+  mov r10, rax
+  lea rsi, [rip + rt_data_gc_nl]
+  mov rdi, r10
+  call rt_gc_append
+  mov r10, rax
+  lea rdx, [rip + rt_gc_buf]
+  sub r10, rdx
+  mov rdx, r10
+  lea rsi, [rip + rt_gc_buf]
+  mov rdi, 2
+  mov rax, 1
+  syscall
+  .Lgc_probe_end_done:
   ret
 .globl rt_gc_sweep
 rt_gc_sweep:
