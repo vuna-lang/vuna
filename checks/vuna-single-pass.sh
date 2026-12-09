@@ -83,9 +83,9 @@ for pkg in $PACKAGES; do
     exit 1
   }
   for d in $deps; do
-    # 每个依赖包从自己的干净状态预热；共享/上一次依赖检查留下的 <pkg>/.vuna
-    # 会让内建模块再次进入扫描（t_Unit 这类重复声明）。
-    rm -rf "$d/.vuna"
+    # 状态已由 VUNA_PKG_STATE 重定向到本次 work（空目录），不再删除源码树里的
+    # `<pkg>/.vuna`：verify 会并行跑其它写对象库的检查，删除共享状态会让它们
+    # 在 writeFileAtomic 时撞上「父目录不存在」。
     if ! VUNA_LOG=off "$VUNA" check "$d" >"$work/prewarm.out" 2>"$work/prewarm.err"; then
       echo "single-pass: prewarm $d 失败" >&2
       tail -n 40 "$work/prewarm.out" "$work/prewarm.err" >&2
@@ -93,7 +93,6 @@ for pkg in $PACKAGES; do
     fi
   done
 
-  rm -rf "$pkg/.vuna"
   if ! VUNA_LOG=debug "$VUNA" check --lib --app "$pkg" >"$work/stdout" 2>"$work/stderr"; then
     echo "single-pass: check $pkg 失败" >&2
     tail -40 "$work/stdout" "$work/stderr" >&2
