@@ -1,0 +1,4 @@
+import Base.Data.Nat as Nat
+
+main : Nat
+main = 3

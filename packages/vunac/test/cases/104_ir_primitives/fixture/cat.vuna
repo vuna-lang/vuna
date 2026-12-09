@@ -1,0 +1,4 @@
+import Base
+
+main : String
+main = "a" ++ "b" ++ "c"
