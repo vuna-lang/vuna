@@ -421,12 +421,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_sortEntries:
   .p2align 4
   .L31:
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_filter_x36_s9348
+  call vuna_Base_x46_Data_x46_List_x46_filter_x36_s9349
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346
+  jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam33
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile_lam33:
   push rbp

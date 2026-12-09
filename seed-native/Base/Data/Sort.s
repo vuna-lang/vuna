@@ -1061,8 +1061,8 @@ vuna_Base_x46_Data_x46_Sort_x46_mergeSort:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam86
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam86:
+.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam86
+vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam86:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1078,12 +1078,12 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam86:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9347
+  jmp vuna_Core_x46__x60__x61__x36_s9348
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam91
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam91:
+.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam91
+vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam91:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1099,12 +1099,12 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam91:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9347
+  jmp vuna_Core_x46__x60__x61__x36_s9348
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam92
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam92:
+.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam92
+vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam92:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1120,13 +1120,13 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam92:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9347
+  jmp vuna_Core_x46__x60__x61__x36_s9348
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346
-vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346:
-  mov rax, 9253
+.globl vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347
+vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347:
+  mov rax, 9254
   mov [rip + rt_alloc_owner], rax
   push rbp
   mov rbp, rsp
@@ -1134,7 +1134,7 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L85:
-  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam86_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam86_2]
   mov qword ptr [rbp-24], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-32], rax
@@ -1151,7 +1151,7 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346:
   call vuna_Base_x46_Data_x46_Sort_x46_shortList
   test rax, rax
   je .L89
-  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam91_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam91_2]
   mov qword ptr [rbp-40], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
@@ -1161,7 +1161,7 @@ vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346:
   pop rbp
   jmp vuna_Base_x46_Data_x46_Sort_x46_insertionSortBy
   .L89:
-  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9346_lam92_2]
+  lea rax, [rip + vuna_static_vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9347_lam92_2]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
   call vuna_Base_x46_Data_x46_Sort_x46_lenInt
