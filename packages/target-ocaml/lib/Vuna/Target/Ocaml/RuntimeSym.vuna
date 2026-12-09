@@ -218,6 +218,12 @@ ocamlRtText RtPrimEffRunIn = "(fun dir args -> dtp_runIn dir (dtp_ocamlOf args))
 ocamlRtText RtPrimEffGetArgsProcessHost = "(dtp_listOf (dtp_getArgs ()))"
 ocamlRtText RtHostGetArgs = "(dtp_listOf (dtp_getArgs ()))"
 ocamlRtText RtPrimEffSpawn = "(fun args -> dtp_spawn (dtp_ocamlOf args))"
+ocamlRtText RtPrimEffSpawnPiped = "(fun args -> dtp_spawnPiped (dtp_ocamlOf args))"
+ocamlRtText RtPrimEffSpawnPty = "dtp_spawnPty"
+ocamlRtText RtPrimEffChildWrite = "dtp_childWrite"
+ocamlRtText RtPrimEffChildRead = "dtp_childRead"
+ocamlRtText RtPrimEffChildClose = "dtp_childClose"
+ocamlRtText RtPrimEffChildResize = "dtp_childResize"
 ocamlRtText RtIrNatSucc = "bi_natSucc"
 -- 位置标注只作为 `IrRtApp` 的包装出现；OCaml 后端在 `Term.genIr` 里特判，不会走到这里。
 -- 给一个可编译的占位（真出现说明 Lowering 生成了非饱和标注，是内部错）。
