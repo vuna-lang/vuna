@@ -35,6 +35,9 @@ import Vunac.Base.Diagnostic.Dedupe
 import Vunac.Driver.Compile
 import Vunac.Driver.Compile.ToolSession
 import Vunac.Driver.Dt.Check
+import Vunac.Driver.Dt.ElabStart
+import Vunac.Driver.Dt.Util
+import Vunac.Driver.BuiltinState
 import Vunac.Driver.Dt.Repl
 import Vunac.Driver.Iface
 import Vunac.Loader.CompilerId
@@ -459,14 +462,11 @@ incrementalCheckedOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess P
 incrementalCheckedOf session tool label text _modName imports needPkg =
   let
     cleanNeeded = cleanNeededOf session tool imports
-  in dtCheckSourceIncremental
-    session.dcCtx
-    label
-    text
-    tool.tcDepIfaces
-    cleanNeeded
-    session.dcAux
-    needPkg
+    -- 依赖闭包只覆盖显式 import 的包（`import Base` 不会把内建 `Core` 列进来）。增量精化的
+    -- 起始环境必须和全量路径一样带上内建 `Core` 接口，否则 `Bool` / `List` 这类内建数据声明
+    -- 会被判未知名字。
+    depIfaces = withBuiltinIfaces session.dcCtx tool.tcDepIfaces
+  in dtCheckSourceIncremental session.dcCtx label text depIfaces cleanNeeded session.dcAux needPkg
 
 -- | 内部：增量精化入口。返回（新会话,（错误, 警告））；会话为 `Nothing` 表示增量不适用、
 -- 调用方应回退全量。成功时把本次 termAux 缓存进会话，并在 buffer == 磁盘时写回模块接口。
@@ -699,7 +699,8 @@ elabIncrementalOf : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess Proc
 elabIncrementalOf c tool label text _modName imports =
   let
     cleanNeeded = cleanNeededOf c tool imports
-  in dtElabSourceIncremental c.dcCtx label text tool.tcDepIfaces cleanNeeded c.dcAux
+    depIfaces = withBuiltinIfaces c.dcCtx tool.tcDepIfaces
+  in dtElabSourceIncremental c.dcCtx label text depIfaces cleanNeeded c.dcAux
 
 -- | 内部：是否已有缓存。`elabForDoc` 用它（连同 `allowBuild`）决定要不要建会话——hover
 -- 冷启动不建会话（建会话要算接口闭包，秒级）。
@@ -743,7 +744,7 @@ elabLocalOrFull allowFull cache ctx label text =
     if allowFull then
       do
         _ <- pure (obsMark "vuna.lsp.goals.full")
-        gsR <- dtElabSourceTolerant ctx label text
+        gsR <- fullTolerantInfo ctx label text
         pure (
             case gsR of
               ErrC _e => (cache, True, localInfo)
@@ -751,6 +752,31 @@ elabLocalOrFull allowFull cache ctx label text =
           )
     else
       pure (cache, False, localInfo)
+
+-- | 内部：整包从源码加载的容错精化，起点带内建 `Core` 接口。
+--
+-- 与 `dtElabSourceTolerant` 同一份加载/解析链，但把内建 `Core` 的数据声明放进起始环境：
+-- `builtinGlobals` 只含 Int/String/Float 这类 intrinsic，`Bool` / `List` 是 `Core` 的
+-- 数据声明，依赖它们（或依赖 reexport 它们的 base）的文件在纯 `builtinGlobals` 起点上会
+-- 报「未知名字 Core.Bool」。全量 check 用 `builtinIfacesFor` 起精化，这里与它对齐。
+fullTolerantInfo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r (Check DtElabInfo)
+fullTolerantInfo ctx label text =
+  do
+    projectR <- Flatten.loadModuleSourceWithPreloaded ctx label text (builtinModulesFor ctx)
+    pure (
+        case projectR of
+          ErrC e => ErrC e
+          OkC project =>
+            case Flatten.resolveProjectWith (contextRelease ctx) project of
+              ErrC e => ErrC e
+              OkC resolved =>
+                let
+                  ifaces = builtinIfacesFor ctx
+                  start = depStartOf (depProgramsOf ifaces)
+                  records = concatMap msRecordsOf ifaces
+                  decls = dtProjectDecls (resolvedParts resolved)
+                in elabInfoWithPrepared (firstOf start) (secondOf start) records decls
+      )
 
 -- | 内部：只精化当前 buffer 的目标与局部 binder 类型（一次解析同时供 fixity 与 tolerant 精化）。
 localElabAt : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> String -> Eff r DtElabInfo

@@ -132,7 +132,7 @@ bindingHoverAt inferred buffers uri line col text =
               Nothing =>
                 case localBindAt line col text sf tokStart token of
                   Nothing => pure Nothing
-                  Just lb => pure (Just (localHoverJson (withInferredType inferred line col token lb) line tokStart token))
+                  Just lb => pure (Just (localHoverJson (withInferredType inferred lb) line tokStart token))
 
 -- | 光标处的局部绑定是否需要精化器补推断类型：命中一个语法类型为空的局部 binder 时为
 -- `True`（调用方据此跑一次容错精化并缓存结果）。
@@ -145,25 +145,19 @@ bindingHoverNeedsInference line col text =
         Nothing => False
         Just (tokStart, token) =>
           case localBindAt line col text sf tokStart token of
-            Just lb => lb.lbType == "" && onBinderName lb line col
+            Just lb => lb.lbType == "" && lb.lbValue == ""
             Nothing => False
-
--- | 内部：光标是否落在 binder 名字本身（引用点的局部绑定也带 binder 位置，但那里不需要
--- 推断类型——只补定义处的 hover）。
-onBinderName : LocalBind -> Int -> Int -> Bool
-onBinderName lb line col =
-  line == lb.lbLine && col >= lb.lbCol && col < lb.lbCol + strLength lb.lbName
 
 -- | 内部：用精化器记录的 binder 类型补全局部绑定；位置按 binder 名 + span 包含匹配，
 -- 多个命中取 span 最短的（`as` 模式的 span 覆盖整个模式，内层 binder 各有更短 span）。
-withInferredType : List DtLocalBindInfo -> Int -> Int -> String -> LocalBind -> LocalBind
-withInferredType infos line col token lb =
-  if lb.lbType /= "" then
+withInferredType : List DtLocalBindInfo -> LocalBind -> LocalBind
+withInferredType infos lb =
+  if lb.lbType /= "" || lb.lbValue /= "" then
     lb
   else
-    case bestInferred infos line col token Nothing of
+    case bestInferred infos lb.lbLine lb.lbCol lb.lbName Nothing of
       Nothing => lb
-      Just info => { lb | lbType = info.dtLocalInfoType }
+      Just info => { lb | lbType = shortCoreType info.dtLocalInfoType }
 
 -- | 内部：在候选记录里按 span 最短选择匹配的局部 binder 推断类型。
 bestInferred : List DtLocalBindInfo -> Int -> Int -> String -> Maybe DtLocalBindInfo -> Maybe DtLocalBindInfo
@@ -1470,6 +1464,10 @@ namedHoleBefore text line tokStart =
 -- ---------------------------------------------------------------
 -- 局部绑定 hover / definition
 -- ---------------------------------------------------------------
+-- | 悬停 / 工具查询展示文本里的 `Core.` 前缀对用户不可见；去掉它（`Core.Int` → `Int`）。
+export shortCoreType : String -> String
+shortCoreType text = join "" (split "Core." text)
+
 -- | 内部：局部绑定 hover 的 markdown 正文：有类型时显示 `名字 : 类型`，否则有值显示 `名字 = 值`，
 -- 都没有就只显示名字；末尾标注「local binding (种类)」。
 localHoverBody : LocalBind -> String
