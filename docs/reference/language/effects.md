@@ -405,7 +405,10 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
 ## 边界与非目标
 
 - **多射续延不做**：`perform` / `handle` 只有 one-shot 续延；一次性续延由 `LinFun` 表达
-  （`handleCoreLin`）；通用 handler 的续延仍是普通函数。
+  （`handleCoreLin`，它是 `handleCoreId` 的薄别名，运行时只有一条路径）。通用 handler 的
+  续延仍是普通函数。**线性续延只能在 `opH` 体里直接消费**：`Eff` 的 thunk 字段在 ω 位置，
+  `do` 块 / 闭包捕获 `(1 k)` 报 `TC_LinearCaptureEscapes`；支持 `do` 需要线性动作类型，
+  见 gh#747。
 - **完整的 rank-2 高阶效应类型不做**（对子计算的行 / answer 做 rank-2 量化、multi-shot）：
   scope op 用 `Scoped a` 的一等擦除子计算 + `handleScoped`（行在 `scope` 处检查）；
   `handle` 语法支持结果索引族（含 scope 族），但显式参数不是类型的族仍报
