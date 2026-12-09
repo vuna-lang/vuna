@@ -1,7 +1,7 @@
 # 类型、量词与线性
 
 本页写类型规则与用量纪律：宇宙与 kind、索引归纳族、依赖模式匹配、相等与证据、擦除，
-以及 QTT 三值 quantity、线性数据类型、一次性闭包和线性值的显式释放。模块系统与
+以及 QTT 四值 quantity、线性数据类型、一次性闭包和线性值的显式释放。模块系统与
 绑定块见 [language.md](language.md)；记录 / class 见 [records.md](records.md)；
 运算符特化与实例落点见 [operators.md](operators.md)；原语身份见 [primitives.md](primitives.md)。
 
@@ -234,15 +234,19 @@ vuna 只有一套类型检查器：依赖类型（DT）的双向精化 + NbE 定
 
 ## QTT：quantity 与线性
 
-`Rig` 三值（0 / 1 / ω）由 binder 的 quantity 在精化期决定，同时是擦除表示与用量检查的
-依据。实现入口：`Core/Term.vuna`（Rig 代数）、`Elab/Meta.vuna`（binder quantity → Rig）、
-`Elab/Usage.vuna`（用量检查）、`Elab/Driver.vuna`（在 `DtProgram` 组装前调用）。
+`Rig` 四值（0 / 1 / ≤1 / ω）由 binder 的 quantity 在精化期决定，同时是擦除表示与用量检查的
+依据；`≤1` 是仿射档（至多一次，0 次或 1 次都合法）。实现入口：`Core/Term.vuna`
+（Rig 代数）、`Elab/Meta.vuna`（binder quantity → Rig）、`Elab/Usage.vuna`（用量检查）、
+`Elab/Driver.vuna`（在 `DtProgram` 组装前调用）。
 
 ### 语法
 
 ```vuna
 f : (0 n : Nat) -> (1 x : Int) -> Int
 f n x = x
+
+g : (? x : Int) -> Bool -> Int
+g x b = if b then x else 0     -- 至多一次：一条路径消费、另一条丢弃
 
 linear record Slot a where
   slotData : Array a
@@ -253,25 +257,28 @@ linear data Token : Type where
 
 - `(0 x : A)`：运行时零次使用，binder 整体擦除。
 - `(1 x : A)`：运行时恰好一次。
+- `(? x : A)`：运行时至多一次（仿射）；0 次或 1 次都合法，多分支合计不超过一次。
+  与命名洞 `?name` 不冲突：binder 位置由 `binderHead` 先匹配（`?` 后紧跟名字且以 `:` 收尾）。
 - `(x : A)`：ω，运行时任意次（含 0 次），但**类型线性时自动取 1**。
 - 隐式 binder `{x : A}` 与类型层域（`Type` / 高阶 kind）恒为 0；写 `{1 ...}` 报错。例外：
   隐式 String 实例名（`{n : String}`）按 `RigOmega` 保留；`Member n e r =>` 生成 `Rig0`
   证明 binder。
 - `linear data` / `linear record` / `linear newtype` 把族标记为线性；该族的值只能被 quantity
-  1 的 binder 绑定。
+  1 的 binder 绑定（`0` / `?` / `ω` 都不行：`?` 允许不消费，线性令牌会泄漏）。
 
 ### Rig 代数
 
-`Rig = Rig0 | Rig1 | RigOmega`，三值格：
+`Rig = Rig0 | Rig1 | RigAtMost1 | RigOmega`，四值格（`≤1` 在偏序里介于 0 / 1 与 ω 之间）：
 
 | 运算 | 规则 |
 | --- | --- |
-| `rigAdd`（同一变量多次出现 / 顺序组合） | `0+x=x`；`1+1=ω`；`ω+x=ω` |
-| `rigScale`（按 binder quantity 放大一段用量） | `0·x=0`；`1·x=x`；`ω·0=0`；`ω·1=ω`；`ω·ω=ω` |
-| `rigJoin`（分支合并） | `0∨0=0`；`1∨1=1`；`0∨1=ω`；`ω∨x=ω` |
-| 精确检查 | declared 0 ⇒ 0；declared 1 ⇒ 1；ω ⇒ 任意 |
+| `rigAdd`（同一变量多次出现 / 顺序组合） | `0+x=x`；其余非 0 组合 ⇒ `ω`（`1+1`、`1+≤1`、`≤1+≤1` 都算两次以上） |
+| `rigScale`（按 binder quantity 放大一段用量） | `0·x=0`；`1·x=x`；`≤1·0=0`；`≤1·1=≤1`；`≤1·≤1=≤1`；`≤1·ω=ω`；`ω·0=0`；`ω·非0=ω` |
+| `rigJoin`（分支合并） | `0∨0=0`；`1∨1=1`；`0∨1=≤1`；`ω∨x=ω`；其余含 `≤1` 的组合 ⇒ `≤1` |
+| 适配检查 `rigFits` | declared 0 ⇒ 实测 0；declared 1 ⇒ 实测 1；declared ≤1 ⇒ 实测 0 / 1 / ≤1；ω ⇒ 任意 |
 
-`Core/Term.vuna` 是唯一实现；其它模块不自己写三值分支。
+`Core/Term.vuna` 是唯一实现；其它模块不自己写格运算分支。违规诊断：声明 1 而实测 `≤1`
+报 `TC_LinearPartialUse`（只在部分路径消费），声明 `≤1` 而实测 `ω` 报 `TC_AffineOverused`。
 
 ### binder quantity 判定
 
@@ -283,8 +290,8 @@ linear data Token : Type where
 
 1. 隐式或类型层域 ⇒ 0；显式非 0 标注报 `TC_MultiplicityImplicit` /
    `TC_MultiplicityTypeDomain`。
-2. 域是线性类型 ⇒ 1；显式 0 / ω 报 `TC_LinearTypeNeedsOne`。
-3. 其它 ⇒ 标注 0 / 1；未标注 ω。
+2. 域是线性类型 ⇒ 1；显式 0 / `?` / ω 报 `TC_LinearTypeNeedsOne`。
+3. 其它 ⇒ 标注 0 / 1 / `?`；未标注 ω。
 4. `let` binder：值类型线性 ⇒ 1，否则 ω。
 
 线性值传给非 1 形参报 `TC_LinearValueNeedsLinearBinder`；顶层定义本身是线性类型报
