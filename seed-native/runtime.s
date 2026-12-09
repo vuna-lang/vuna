@@ -45437,7 +45437,7 @@ rt_remove_tree:
   mov rax, rsp
   add rax, 4096
   mov qword ptr [rbp-80], rax
-  mov r11, [rip + rt_stack_top]
+  mov r11, qword ptr fs:[8]
   sub r11, 4194304
   cmp rsp, r11
   jb rt_trap_rmtree_deep
