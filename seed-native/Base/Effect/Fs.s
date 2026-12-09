@@ -413,12 +413,12 @@ vuna_Base_x46_Effect_x46_Fs_x46_sortEntries:
   .p2align 4
   .L31:
   mov rdi, [rbp-16]
-  call vuna_Base_x46_Data_x46_List_x46_filter_x36_s9226
+  call vuna_Base_x46_Data_x46_List_x46_filter_x36_s9255
   mov qword ptr [rbp-24], rax
   mov rdi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9224
+  jmp vuna_Base_x46_Data_x46_Sort_x46_sortBy_x36_s9253
 .globl vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile
 vuna_Base_x46_Effect_x46_Fs_x46_fsReadFile:
   push rbp
@@ -11022,7 +11022,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_handleFsHostHost:
   mov r9, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_handleCoreAtId_x36_s9227
+  jmp vuna_Core_x46_handleCoreAtId_x36_s9256
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsHost
 vuna_Base_x46_Effect_x46_Fs_x46_runFsHost:
   push rbp
@@ -11153,7 +11153,7 @@ vuna_Base_x46_Effect_x46_Fs_x46_runFsError:
   mov r9, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46_handleCoreAtId_x36_s9228
+  jmp vuna_Core_x46_handleCoreAtId_x36_s9257
 .globl vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam528
 vuna_Base_x46_Effect_x46_Fs_x46_runFsErrorHost_lam528:
   push rbp

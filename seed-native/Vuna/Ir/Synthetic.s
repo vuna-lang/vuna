@@ -2530,7 +2530,7 @@ vuna_Vuna_x46_Ir_x46_Synthetic_x46_stripRtLocs:
   mov rdx, [rdx+8]
   mov rax, [rdx]
   mov qword ptr [rbp-696], rax
-  cmp qword ptr [rbp-696], 191
+  cmp qword ptr [rbp-696], 197
   jne .L123
   mov rax, [rbp-656]
   mov qword ptr [rbp-704], rax

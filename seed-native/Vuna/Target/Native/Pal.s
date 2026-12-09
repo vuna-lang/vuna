@@ -7,123 +7,132 @@
   .quad 5
   .ascii "write"
 .Llit_2:
-  .quad 5
-  .ascii "close"
+  .quad 4
+  .ascii "poll"
 .Llit_3:
   .quad 5
-  .ascii "lseek"
+  .ascii "close"
 .Llit_4:
   .quad 4
-  .ascii "mmap"
+  .ascii "dup2"
 .Llit_5:
+  .quad 5
+  .ascii "lseek"
+.Llit_6:
+  .quad 4
+  .ascii "mmap"
+.Llit_7:
   .quad 8
   .ascii "mprotect"
-.Llit_6:
+.Llit_8:
   .quad 6
   .ascii "munmap"
-.Llit_7:
-  .quad 12
-  .ascii "rt_sigaction"
-.Llit_8:
-  .quad 14
-  .ascii "rt_sigprocmask"
 .Llit_9:
   .quad 12
-  .ascii "rt_sigreturn"
+  .ascii "rt_sigaction"
 .Llit_10:
+  .quad 14
+  .ascii "rt_sigprocmask"
+.Llit_11:
+  .quad 12
+  .ascii "rt_sigreturn"
+.Llit_12:
   .quad 5
   .ascii "ioctl"
-.Llit_11:
+.Llit_13:
   .quad 11
   .ascii "sched_yield"
-.Llit_12:
+.Llit_14:
   .quad 9
   .ascii "nanosleep"
-.Llit_13:
+.Llit_15:
   .quad 9
   .ascii "setitimer"
-.Llit_14:
+.Llit_16:
   .quad 6
   .ascii "getpid"
-.Llit_15:
+.Llit_17:
   .quad 4
   .ascii "fork"
-.Llit_16:
+.Llit_18:
   .quad 5
   .ascii "clone"
-.Llit_17:
+.Llit_19:
   .quad 6
   .ascii "execve"
-.Llit_18:
+.Llit_20:
   .quad 4
   .ascii "exit"
-.Llit_19:
+.Llit_21:
   .quad 10
   .ascii "exit_group"
-.Llit_20:
+.Llit_22:
   .quad 5
   .ascii "wait4"
-.Llit_21:
+.Llit_23:
   .quad 4
   .ascii "kill"
-.Llit_22:
-  .quad 6
-  .ascii "getcwd"
-.Llit_23:
-  .quad 5
-  .ascii "chdir"
 .Llit_24:
   .quad 6
-  .ascii "rename"
+  .ascii "getcwd"
 .Llit_25:
   .quad 5
-  .ascii "rmdir"
+  .ascii "chdir"
 .Llit_26:
+  .quad 6
+  .ascii "rename"
+.Llit_27:
+  .quad 5
+  .ascii "rmdir"
+.Llit_28:
   .quad 8
   .ascii "readlink"
-.Llit_27:
+.Llit_29:
   .quad 7
   .ascii "setpgid"
-.Llit_28:
+.Llit_30:
+  .quad 6
+  .ascii "setsid"
+.Llit_31:
   .quad 7
   .ascii "getpgid"
-.Llit_29:
+.Llit_32:
   .quad 6
   .ascii "gettid"
-.Llit_30:
+.Llit_33:
   .quad 5
   .ascii "futex"
-.Llit_31:
-  .quad 10
-  .ascii "arch_prctl"
-.Llit_32:
-  .quad 17
-  .ascii "sched_setaffinity"
-.Llit_33:
-  .quad 17
-  .ascii "sched_getaffinity"
 .Llit_34:
   .quad 10
-  .ascii "getdents64"
+  .ascii "arch_prctl"
 .Llit_35:
+  .quad 17
+  .ascii "sched_setaffinity"
+.Llit_36:
+  .quad 17
+  .ascii "sched_getaffinity"
+.Llit_37:
+  .quad 10
+  .ascii "getdents64"
+.Llit_38:
   .quad 13
   .ascii "clock_gettime"
-.Llit_36:
+.Llit_39:
   .quad 5
   .ascii "pipe2"
-.Llit_37:
+.Llit_40:
   .quad 6
   .ascii "openat"
-.Llit_38:
+.Llit_41:
   .quad 7
   .ascii "mkdirat"
-.Llit_39:
+.Llit_42:
   .quad 10
   .ascii "newfstatat"
-.Llit_40:
+.Llit_43:
   .quad 8
   .ascii "unlinkat"
-.Llit_41:
+.Llit_44:
   .quad 9
   .ascii "symlinkat"
 .section .text
@@ -131,7 +140,7 @@
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   push rbp
   mov rbp, rsp
-  sub rsp, 688
+  sub rsp, 736
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   .L0:
@@ -168,7 +177,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L5
-  mov rax, 3
+  mov rax, 7
   jmp .L6
   .L5:
   mov rax, [rbp-16]
@@ -180,7 +189,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L7
-  mov rax, 8
+  mov rax, 3
   jmp .L8
   .L7:
   mov rax, [rbp-16]
@@ -192,7 +201,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L9
-  mov rax, 9
+  mov rax, 33
   jmp .L10
   .L9:
   mov rax, [rbp-16]
@@ -204,7 +213,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L11
-  mov rax, 10
+  mov rax, 8
   jmp .L12
   .L11:
   mov rax, [rbp-16]
@@ -216,7 +225,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L13
-  mov rax, 11
+  mov rax, 9
   jmp .L14
   .L13:
   mov rax, [rbp-16]
@@ -228,7 +237,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L15
-  mov rax, 13
+  mov rax, 10
   jmp .L16
   .L15:
   mov rax, [rbp-16]
@@ -240,7 +249,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L17
-  mov rax, 14
+  mov rax, 11
   jmp .L18
   .L17:
   mov rax, [rbp-16]
@@ -252,7 +261,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L19
-  mov rax, 15
+  mov rax, 13
   jmp .L20
   .L19:
   mov rax, [rbp-16]
@@ -264,7 +273,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L21
-  mov rax, 16
+  mov rax, 14
   jmp .L22
   .L21:
   mov rax, [rbp-16]
@@ -276,7 +285,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L23
-  mov rax, 24
+  mov rax, 15
   jmp .L24
   .L23:
   mov rax, [rbp-16]
@@ -288,7 +297,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L25
-  mov rax, 35
+  mov rax, 16
   jmp .L26
   .L25:
   mov rax, [rbp-16]
@@ -300,7 +309,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L27
-  mov rax, 38
+  mov rax, 24
   jmp .L28
   .L27:
   mov rax, [rbp-16]
@@ -312,7 +321,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L29
-  mov rax, 39
+  mov rax, 35
   jmp .L30
   .L29:
   mov rax, [rbp-16]
@@ -324,7 +333,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L31
-  mov rax, 57
+  mov rax, 38
   jmp .L32
   .L31:
   mov rax, [rbp-16]
@@ -336,7 +345,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L33
-  mov rax, 56
+  mov rax, 39
   jmp .L34
   .L33:
   mov rax, [rbp-16]
@@ -348,7 +357,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L35
-  mov rax, 59
+  mov rax, 57
   jmp .L36
   .L35:
   mov rax, [rbp-16]
@@ -360,7 +369,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L37
-  mov rax, 60
+  mov rax, 56
   jmp .L38
   .L37:
   mov rax, [rbp-16]
@@ -372,7 +381,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L39
-  mov rax, 231
+  mov rax, 59
   jmp .L40
   .L39:
   mov rax, [rbp-16]
@@ -384,7 +393,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L41
-  mov rax, 61
+  mov rax, 60
   jmp .L42
   .L41:
   mov rax, [rbp-16]
@@ -396,7 +405,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L43
-  mov rax, 62
+  mov rax, 231
   jmp .L44
   .L43:
   mov rax, [rbp-16]
@@ -408,7 +417,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L45
-  mov rax, 79
+  mov rax, 61
   jmp .L46
   .L45:
   mov rax, [rbp-16]
@@ -420,7 +429,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L47
-  mov rax, 80
+  mov rax, 62
   jmp .L48
   .L47:
   mov rax, [rbp-16]
@@ -432,7 +441,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L49
-  mov rax, 82
+  mov rax, 79
   jmp .L50
   .L49:
   mov rax, [rbp-16]
@@ -444,7 +453,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L51
-  mov rax, 84
+  mov rax, 80
   jmp .L52
   .L51:
   mov rax, [rbp-16]
@@ -456,7 +465,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L53
-  mov rax, 89
+  mov rax, 82
   jmp .L54
   .L53:
   mov rax, [rbp-16]
@@ -468,7 +477,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L55
-  mov rax, 109
+  mov rax, 84
   jmp .L56
   .L55:
   mov rax, [rbp-16]
@@ -480,7 +489,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L57
-  mov rax, 121
+  mov rax, 89
   jmp .L58
   .L57:
   mov rax, [rbp-16]
@@ -492,7 +501,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L59
-  mov rax, 186
+  mov rax, 109
   jmp .L60
   .L59:
   mov rax, [rbp-16]
@@ -504,7 +513,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L61
-  mov rax, 202
+  mov rax, 112
   jmp .L62
   .L61:
   mov rax, [rbp-16]
@@ -516,7 +525,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L63
-  mov rax, 158
+  mov rax, 121
   jmp .L64
   .L63:
   mov rax, [rbp-16]
@@ -528,7 +537,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L65
-  mov rax, 203
+  mov rax, 186
   jmp .L66
   .L65:
   mov rax, [rbp-16]
@@ -540,7 +549,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L67
-  mov rax, 204
+  mov rax, 202
   jmp .L68
   .L67:
   mov rax, [rbp-16]
@@ -552,7 +561,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L69
-  mov rax, 217
+  mov rax, 158
   jmp .L70
   .L69:
   mov rax, [rbp-16]
@@ -564,7 +573,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L71
-  mov rax, 228
+  mov rax, 203
   jmp .L72
   .L71:
   mov rax, [rbp-16]
@@ -576,7 +585,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L73
-  mov rax, 293
+  mov rax, 204
   jmp .L74
   .L73:
   mov rax, [rbp-16]
@@ -588,7 +597,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L75
-  mov rax, 257
+  mov rax, 217
   jmp .L76
   .L75:
   mov rax, [rbp-16]
@@ -600,7 +609,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L77
-  mov rax, 258
+  mov rax, 228
   jmp .L78
   .L77:
   mov rax, [rbp-16]
@@ -612,7 +621,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L79
-  mov rax, 262
+  mov rax, 293
   jmp .L80
   .L79:
   mov rax, [rbp-16]
@@ -624,7 +633,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L81
-  mov rax, 263
+  mov rax, 257
   jmp .L82
   .L81:
   mov rax, [rbp-16]
@@ -636,10 +645,49 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_sysNr:
   call rt_str_eq
   test rax, rax
   je .L83
-  mov rax, 266
+  mov rax, 258
   jmp .L84
   .L83:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-696], rax
+  lea rax, [rip + .Llit_42]
+  mov qword ptr [rbp-704], rax
+  mov rdi, [rbp-696]
+  mov rsi, rax
+  call rt_str_eq
+  test rax, rax
+  je .L85
+  mov rax, 262
+  jmp .L86
+  .L85:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-712], rax
+  lea rax, [rip + .Llit_43]
+  mov qword ptr [rbp-720], rax
+  mov rdi, [rbp-712]
+  mov rsi, rax
+  call rt_str_eq
+  test rax, rax
+  je .L87
+  mov rax, 263
+  jmp .L88
+  .L87:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-728], rax
+  lea rax, [rip + .Llit_44]
+  mov qword ptr [rbp-736], rax
+  mov rdi, [rbp-728]
+  mov rsi, rax
+  call rt_str_eq
+  test rax, rax
+  je .L89
+  mov rax, 266
+  jmp .L90
+  .L89:
   mov rax, -1
+  .L90:
+  .L88:
+  .L86:
   .L84:
   .L82:
   .L80:
@@ -749,6 +797,38 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_atSymlinkNofollow:
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlTcgets:
   mov rax, 21505
   ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSptlck
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSptlck:
+  mov rax, 1074025521
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlGptn
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlGptn:
+  mov rax, 2147767344
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSctty
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSctty:
+  mov rax, 21518
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSwinsz
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_ioctlSwinsz:
+  mov rax, 21524
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openPtmx
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_openPtmx:
+  mov rax, 258
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollIn
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollIn:
+  mov rax, 1
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_winsizeBytes
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_winsizeBytes:
+  mov rax, 8
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollfdBytes
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_pollfdBytes:
+  mov rax, 8
+  ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statBufBytes
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_statBufBytes:
   mov rax, 256
@@ -828,6 +908,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEinval:
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEisdir
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEisdir:
   mov rax, 21
+  ret
+.globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEio
+vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEio:
+  mov rax, 5
   ret
 .globl vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnospc
 vuna_Vuna_x46_Target_x46_Native_x46_Pal_x46_errnoEnospc:

@@ -22,573 +22,591 @@
   .quad 11
   .ascii "@ir@natSucc"
 .Llit_7:
+  .quad 26
+  .ascii "@vuna@prim_eff_childResize"
+.Llit_8:
+  .quad 25
+  .ascii "@vuna@prim_eff_childClose"
+.Llit_9:
+  .quad 24
+  .ascii "@vuna@prim_eff_childRead"
+.Llit_10:
+  .quad 25
+  .ascii "@vuna@prim_eff_childWrite"
+.Llit_11:
+  .quad 23
+  .ascii "@vuna@prim_eff_spawnPty"
+.Llit_12:
+  .quad 25
+  .ascii "@vuna@prim_eff_spawnPiped"
+.Llit_13:
   .quad 20
   .ascii "@vuna@prim_eff_spawn"
-.Llit_8:
+.Llit_14:
   .quad 18
   .ascii "@vuna@host@getArgs"
-.Llit_9:
+.Llit_15:
   .quad 35
   .ascii "@vuna@prim_eff_getArgs_process_host"
-.Llit_10:
+.Llit_16:
   .quad 20
   .ascii "@vuna@prim_eff_runIn"
-.Llit_11:
+.Llit_17:
   .quad 19
   .ascii "@vuna@host@tryRunIn"
-.Llit_12:
+.Llit_18:
   .quad 21
   .ascii "@vuna@host@tryReadDir"
-.Llit_13:
+.Llit_19:
   .quad 22
   .ascii "@vuna@prim_eff_getArgs"
-.Llit_14:
+.Llit_20:
   .quad 11
   .ascii "arrayToList"
-.Llit_15:
+.Llit_21:
   .quad 22
   .ascii "@vuna@prim_marrToArray"
-.Llit_16:
+.Llit_22:
   .quad 24
   .ascii "@vuna@prim_marrFromArray"
-.Llit_17:
+.Llit_23:
   .quad 23
   .ascii "@vuna@prim_marrFromList"
-.Llit_18:
+.Llit_24:
   .quad 13
   .ascii "arrayFromList"
-.Llit_19:
+.Llit_25:
   .quad 16
   .ascii "strSubstTemplate"
-.Llit_20:
+.Llit_26:
   .quad 13
   .ascii "strConcatMany"
-.Llit_21:
+.Llit_27:
   .quad 7
   .ascii "strPack"
-.Llit_22:
+.Llit_28:
   .quad 9
   .ascii "strUnpack"
-.Llit_23:
+.Llit_29:
   .quad 36
   .ascii "@vuna@prim_eff_atomicCompareExchange"
-.Llit_24:
+.Llit_30:
   .quad 29
   .ascii "@vuna@prim_eff_atomicExchange"
-.Llit_25:
+.Llit_31:
   .quad 29
   .ascii "@vuna@prim_eff_atomicFetchAdd"
-.Llit_26:
+.Llit_32:
   .quad 26
   .ascii "@vuna@prim_eff_atomicStore"
-.Llit_27:
+.Llit_33:
   .quad 25
   .ascii "@vuna@prim_eff_atomicLoad"
-.Llit_28:
+.Llit_34:
   .quad 24
   .ascii "@vuna@prim_eff_atomicNew"
-.Llit_29:
+.Llit_35:
   .quad 31
   .ascii "@vuna@prim_eff_condvarBroadcast"
-.Llit_30:
+.Llit_36:
   .quad 28
   .ascii "@vuna@prim_eff_condvarSignal"
-.Llit_31:
+.Llit_37:
   .quad 26
   .ascii "@vuna@prim_eff_condvarWait"
-.Llit_32:
+.Llit_38:
   .quad 25
   .ascii "@vuna@prim_eff_condvarNew"
-.Llit_33:
-  .quad 26
-  .ascii "@vuna@prim_eff_mutexUnlock"
-.Llit_34:
-  .quad 27
-  .ascii "@vuna@prim_eff_mutexTryLock"
-.Llit_35:
-  .quad 24
-  .ascii "@vuna@prim_eff_mutexLock"
-.Llit_36:
-  .quad 23
-  .ascii "@vuna@prim_eff_mutexNew"
-.Llit_37:
-  .quad 32
-  .ascii "@vuna@prim_eff_threadParallelism"
-.Llit_38:
-  .quad 23
-  .ascii "@vuna@prim_eff_threadId"
 .Llit_39:
   .quad 26
-  .ascii "@vuna@prim_eff_threadYield"
+  .ascii "@vuna@prim_eff_mutexUnlock"
 .Llit_40:
   .quad 27
-  .ascii "@vuna@prim_eff_threadDetach"
+  .ascii "@vuna@prim_eff_mutexTryLock"
 .Llit_41:
+  .quad 24
+  .ascii "@vuna@prim_eff_mutexLock"
+.Llit_42:
+  .quad 23
+  .ascii "@vuna@prim_eff_mutexNew"
+.Llit_43:
+  .quad 32
+  .ascii "@vuna@prim_eff_threadParallelism"
+.Llit_44:
+  .quad 23
+  .ascii "@vuna@prim_eff_threadId"
+.Llit_45:
+  .quad 26
+  .ascii "@vuna@prim_eff_threadYield"
+.Llit_46:
+  .quad 27
+  .ascii "@vuna@prim_eff_threadDetach"
+.Llit_47:
   .quad 25
   .ascii "@vuna@prim_eff_threadJoin"
-.Llit_42:
+.Llit_48:
   .quad 26
   .ascii "@vuna@prim_eff_threadSpawn"
-.Llit_43:
-  .quad 17
-  .ascii "@vuna@obs@spanLab"
-.Llit_44:
-  .quad 20
-  .ascii "@vuna@obs@sampleStop"
-.Llit_45:
-  .quad 21
-  .ascii "@vuna@obs@sampleStart"
-.Llit_46:
-  .quad 17
-  .ascii "@vuna@obs@spanEnd"
-.Llit_47:
-  .quad 19
-  .ascii "@vuna@obs@spanBegin"
-.Llit_48:
-  .quad 14
-  .ascii "@vuna@obs@mark"
 .Llit_49:
   .quad 17
-  .ascii "@vuna@obs@counter"
+  .ascii "@vuna@obs@spanLab"
 .Llit_50:
+  .quad 20
+  .ascii "@vuna@obs@sampleStop"
+.Llit_51:
+  .quad 21
+  .ascii "@vuna@obs@sampleStart"
+.Llit_52:
+  .quad 17
+  .ascii "@vuna@obs@spanEnd"
+.Llit_53:
+  .quad 19
+  .ascii "@vuna@obs@spanBegin"
+.Llit_54:
+  .quad 14
+  .ascii "@vuna@obs@mark"
+.Llit_55:
+  .quad 17
+  .ascii "@vuna@obs@counter"
+.Llit_56:
   .quad 14
   .ascii "@vuna@obs@span"
-.Llit_51:
+.Llit_57:
   .quad 15
   .ascii "@vuna@obs@level"
-.Llit_52:
+.Llit_58:
   .quad 14
   .ascii "@vuna@log@emit"
-.Llit_53:
+.Llit_59:
   .quad 12
   .ascii "@vuna@log@on"
-.Llit_54:
+.Llit_60:
   .quad 23
   .ascii "@vuna@prim_eff_realPath"
-.Llit_55:
+.Llit_61:
   .quad 23
   .ascii "@vuna@prim_eff_execPath"
-.Llit_56:
+.Llit_62:
   .quad 21
   .ascii "@vuna@prim_eff_getcwd"
-.Llit_57:
+.Llit_63:
   .quad 21
   .ascii "@vuna@prim_eff_getenv"
-.Llit_58:
-  .quad 19
-  .ascii "@vuna@prim_eff_wait"
-.Llit_59:
-  .quad 20
-  .ascii "@vuna@host@readBytes"
-.Llit_60:
-  .quad 19
-  .ascii "@vuna@host@readLine"
-.Llit_61:
-  .quad 17
-  .ascii "@vuna@host@exitOp"
-.Llit_62:
-  .quad 32
-  .ascii "@vuna@prim_eff_exit_process_host"
-.Llit_63:
-  .quad 19
-  .ascii "@vuna@host@realPath"
 .Llit_64:
   .quad 19
-  .ascii "@vuna@host@execPath"
+  .ascii "@vuna@prim_eff_wait"
 .Llit_65:
-  .quad 17
-  .ascii "@vuna@host@getcwd"
+  .quad 20
+  .ascii "@vuna@host@readBytes"
 .Llit_66:
-  .quad 17
-  .ascii "@vuna@host@getenv"
+  .quad 19
+  .ascii "@vuna@host@readLine"
 .Llit_67:
-  .quad 16
-  .ascii "@vuna@host@sleep"
+  .quad 17
+  .ascii "@vuna@host@exitOp"
 .Llit_68:
-  .quad 14
-  .ascii "effTimeUs_host"
+  .quad 32
+  .ascii "@vuna@prim_eff_exit_process_host"
 .Llit_69:
   .quad 19
-  .ascii "@vuna@prim_eff_exit"
+  .ascii "@vuna@host@realPath"
 .Llit_70:
+  .quad 19
+  .ascii "@vuna@host@execPath"
+.Llit_71:
+  .quad 17
+  .ascii "@vuna@host@getcwd"
+.Llit_72:
+  .quad 17
+  .ascii "@vuna@host@getenv"
+.Llit_73:
+  .quad 16
+  .ascii "@vuna@host@sleep"
+.Llit_74:
+  .quad 14
+  .ascii "effTimeUs_host"
+.Llit_75:
+  .quad 19
+  .ascii "@vuna@prim_eff_exit"
+.Llit_76:
   .quad 16
   .ascii "@vuna@host@isTty"
-.Llit_71:
+.Llit_77:
   .quad 30
   .ascii "@vuna@host@tryMakeDirExclusive"
-.Llit_72:
+.Llit_78:
   .quad 21
   .ascii "@vuna@host@trySymlink"
-.Llit_73:
+.Llit_79:
   .quad 20
   .ascii "@vuna@host@tryRename"
-.Llit_74:
+.Llit_80:
   .quad 24
   .ascii "@vuna@host@tryRemoveTree"
-.Llit_75:
+.Llit_81:
   .quad 24
   .ascii "@vuna@host@tryRemoveFile"
-.Llit_76:
+.Llit_82:
   .quad 21
   .ascii "@vuna@host@tryMakeDir"
-.Llit_77:
+.Llit_83:
   .quad 25
   .ascii "@vuna@host@tryIsDirectory"
-.Llit_78:
+.Llit_84:
   .quad 29
   .ascii "@vuna@host@tryWriteFileAtomic"
-.Llit_79:
+.Llit_85:
   .quad 23
   .ascii "@vuna@host@tryWriteFile"
-.Llit_80:
+.Llit_86:
   .quad 27
   .ascii "@vuna@host@tryReadFileRange"
-.Llit_81:
+.Llit_87:
   .quad 22
   .ascii "@vuna@host@tryReadFile"
-.Llit_82:
+.Llit_88:
   .quad 25
   .ascii "@vuna@prim_eff_hostStatus"
-.Llit_83:
+.Llit_89:
   .quad 19
   .ascii "@vuna@host@fileSize"
-.Llit_84:
-  .quad 20
-  .ascii "@vuna@host@fileMtime"
-.Llit_85:
-  .quad 21
-  .ascii "@vuna@host@fileExists"
-.Llit_86:
-  .quad 24
-  .ascii "@vuna@prim_eff_readBytes"
-.Llit_87:
-  .quad 23
-  .ascii "@vuna@prim_eff_readLine"
-.Llit_88:
-  .quad 21
-  .ascii "@vuna@prim_eff_eprint"
-.Llit_89:
-  .quad 16
-  .ascii "@vuna@host@print"
 .Llit_90:
   .quad 20
-  .ascii "@vuna@prim_eff_print"
+  .ascii "@vuna@host@fileMtime"
 .Llit_91:
+  .quad 21
+  .ascii "@vuna@host@fileExists"
+.Llit_92:
+  .quad 24
+  .ascii "@vuna@prim_eff_readBytes"
+.Llit_93:
+  .quad 23
+  .ascii "@vuna@prim_eff_readLine"
+.Llit_94:
+  .quad 21
+  .ascii "@vuna@prim_eff_eprint"
+.Llit_95:
+  .quad 16
+  .ascii "@vuna@host@print"
+.Llit_96:
+  .quad 20
+  .ascii "@vuna@prim_eff_print"
+.Llit_97:
   .quad 24
   .ascii "@vuna@prim_regionRelease"
-.Llit_92:
+.Llit_98:
   .quad 23
   .ascii "@vuna@prim_regionFinish"
-.Llit_93:
+.Llit_99:
   .quad 20
   .ascii "@vuna@prim_regionNew"
-.Llit_94:
+.Llit_100:
   .quad 22
   .ascii "@vuna@prim_regionClear"
-.Llit_95:
+.Llit_101:
   .quad 27
   .ascii "@vuna@prim_regionAppendChar"
-.Llit_96:
+.Llit_102:
   .quad 23
   .ascii "@vuna@prim_regionAppend"
-.Llit_97:
+.Llit_103:
   .quad 23
   .ascii "@vuna@prim_mbufToString"
-.Llit_98:
+.Llit_104:
   .quad 20
   .ascii "@vuna@prim_mbufClear"
-.Llit_99:
+.Llit_105:
   .quad 18
   .ascii "@vuna@prim_mbufLen"
-.Llit_100:
+.Llit_106:
   .quad 25
   .ascii "@vuna@prim_mbufAppendChar"
-.Llit_101:
+.Llit_107:
   .quad 21
   .ascii "@vuna@prim_mbufAppend"
-.Llit_102:
+.Llit_108:
   .quad 18
   .ascii "@vuna@prim_mbufNew"
-.Llit_103:
+.Llit_109:
   .quad 21
   .ascii "@vuna@prim_dynToArray"
-.Llit_104:
+.Llit_110:
   .quad 19
   .ascii "@vuna@prim_dynClear"
-.Llit_105:
+.Llit_111:
   .quad 17
   .ascii "@vuna@prim_dynLen"
-.Llit_106:
-  .quad 18
-  .ascii "@vuna@prim_dynPush"
-.Llit_107:
-  .quad 17
-  .ascii "@vuna@prim_dynSet"
-.Llit_108:
-  .quad 17
-  .ascii "@vuna@prim_dynGet"
-.Llit_109:
-  .quad 17
-  .ascii "@vuna@prim_dynNew"
-.Llit_110:
-  .quad 18
-  .ascii "@vuna@prim_marrLen"
-.Llit_111:
-  .quad 18
-  .ascii "@vuna@prim_marrSet"
 .Llit_112:
   .quad 18
-  .ascii "@vuna@prim_marrGet"
+  .ascii "@vuna@prim_dynPush"
 .Llit_113:
-  .quad 18
-  .ascii "@vuna@prim_marrNew"
+  .quad 17
+  .ascii "@vuna@prim_dynSet"
 .Llit_114:
-  .quad 20
-  .ascii "@vuna@prim_mrefWrite"
+  .quad 17
+  .ascii "@vuna@prim_dynGet"
 .Llit_115:
-  .quad 19
-  .ascii "@vuna@prim_mrefRead"
+  .quad 17
+  .ascii "@vuna@prim_dynNew"
 .Llit_116:
   .quad 18
-  .ascii "@vuna@prim_mrefNew"
+  .ascii "@vuna@prim_marrLen"
 .Llit_117:
+  .quad 18
+  .ascii "@vuna@prim_marrSet"
+.Llit_118:
+  .quad 18
+  .ascii "@vuna@prim_marrGet"
+.Llit_119:
+  .quad 18
+  .ascii "@vuna@prim_marrNew"
+.Llit_120:
+  .quad 20
+  .ascii "@vuna@prim_mrefWrite"
+.Llit_121:
+  .quad 19
+  .ascii "@vuna@prim_mrefRead"
+.Llit_122:
+  .quad 18
+  .ascii "@vuna@prim_mrefNew"
+.Llit_123:
   .quad 20
   .ascii "@vuna@prim_eff_sleep"
-.Llit_118:
+.Llit_124:
   .quad 9
   .ascii "effTimeUs"
-.Llit_119:
+.Llit_125:
   .quad 11
   .ascii "bi_ge_float"
-.Llit_120:
+.Llit_126:
   .quad 11
   .ascii "bi_gt_float"
-.Llit_121:
+.Llit_127:
   .quad 11
   .ascii "bi_le_float"
-.Llit_122:
+.Llit_128:
   .quad 11
   .ascii "bi_lt_float"
-.Llit_123:
+.Llit_129:
   .quad 12
   .ascii "bi_neq_float"
-.Llit_124:
+.Llit_130:
   .quad 11
   .ascii "bi_eq_float"
-.Llit_125:
-  .quad 12
-  .ascii "bi_div_float"
-.Llit_126:
-  .quad 12
-  .ascii "bi_mul_float"
-.Llit_127:
-  .quad 12
-  .ascii "bi_sub_float"
-.Llit_128:
-  .quad 12
-  .ascii "bi_add_float"
-.Llit_129:
-  .quad 9
-  .ascii "floatSqrt"
-.Llit_130:
-  .quad 8
-  .ascii "floatAbs"
 .Llit_131:
   .quad 12
-  .ascii "intFromFloat"
+  .ascii "bi_div_float"
 .Llit_132:
   .quad 12
-  .ascii "floatFromInt"
+  .ascii "bi_mul_float"
 .Llit_133:
   .quad 12
-  .ascii "strFromFloat"
+  .ascii "bi_sub_float"
 .Llit_134:
+  .quad 12
+  .ascii "bi_add_float"
+.Llit_135:
+  .quad 9
+  .ascii "floatSqrt"
+.Llit_136:
+  .quad 8
+  .ascii "floatAbs"
+.Llit_137:
+  .quad 12
+  .ascii "intFromFloat"
+.Llit_138:
+  .quad 12
+  .ascii "floatFromInt"
+.Llit_139:
+  .quad 12
+  .ascii "strFromFloat"
+.Llit_140:
   .quad 10
   .ascii "bi_ge_bool"
-.Llit_135:
+.Llit_141:
   .quad 10
   .ascii "bi_gt_bool"
-.Llit_136:
+.Llit_142:
   .quad 10
   .ascii "bi_le_bool"
-.Llit_137:
+.Llit_143:
   .quad 10
   .ascii "bi_lt_bool"
-.Llit_138:
-  .quad 9
-  .ascii "bi_ge_str"
-.Llit_139:
-  .quad 9
-  .ascii "bi_gt_str"
-.Llit_140:
-  .quad 9
-  .ascii "bi_le_str"
-.Llit_141:
-  .quad 9
-  .ascii "bi_lt_str"
-.Llit_142:
-  .quad 9
-  .ascii "bi_ge_int"
-.Llit_143:
-  .quad 9
-  .ascii "bi_gt_int"
 .Llit_144:
   .quad 9
-  .ascii "bi_le_int"
+  .ascii "bi_ge_str"
 .Llit_145:
   .quad 9
-  .ascii "bi_lt_int"
+  .ascii "bi_gt_str"
 .Llit_146:
-  .quad 10
-  .ascii "bi_neq_str"
+  .quad 9
+  .ascii "bi_le_str"
 .Llit_147:
   .quad 9
-  .ascii "bi_eq_str"
+  .ascii "bi_lt_str"
 .Llit_148:
-  .quad 10
-  .ascii "bi_neq_int"
+  .quad 9
+  .ascii "bi_ge_int"
 .Llit_149:
   .quad 9
-  .ascii "bi_eq_int"
+  .ascii "bi_gt_int"
 .Llit_150:
+  .quad 9
+  .ascii "bi_le_int"
+.Llit_151:
+  .quad 9
+  .ascii "bi_lt_int"
+.Llit_152:
+  .quad 10
+  .ascii "bi_neq_str"
+.Llit_153:
+  .quad 9
+  .ascii "bi_eq_str"
+.Llit_154:
+  .quad 10
+  .ascii "bi_neq_int"
+.Llit_155:
+  .quad 9
+  .ascii "bi_eq_int"
+.Llit_156:
   .quad 4
   .ascii "todo"
-.Llit_151:
+.Llit_157:
   .quad 6
   .ascii "assert"
-.Llit_152:
+.Llit_158:
   .quad 9
   .ascii "prim_fail"
-.Llit_153:
+.Llit_159:
   .quad 15
   .ascii "prim_cleanupPop"
-.Llit_154:
+.Llit_160:
   .quad 16
   .ascii "prim_cleanupPush"
-.Llit_155:
+.Llit_161:
   .quad 15
   .ascii "prim_effectSelf"
-.Llit_156:
+.Llit_162:
   .quad 19
   .ascii "prim_effectHandleId"
-.Llit_157:
+.Llit_163:
   .quad 20
   .ascii "prim_effectPerformId"
-.Llit_158:
+.Llit_164:
   .quad 17
   .ascii "@vuna@prim_vecGet"
-.Llit_159:
+.Llit_165:
   .quad 23
   .ascii "@vuna@prim_vecFromArray"
-.Llit_160:
+.Llit_166:
   .quad 21
   .ascii "@vuna@prim_vecToArray"
-.Llit_161:
+.Llit_167:
   .quad 9
   .ascii "arrayMake"
-.Llit_162:
+.Llit_168:
   .quad 13
   .ascii "arrayRemoveAt"
-.Llit_163:
+.Llit_169:
   .quad 13
   .ascii "arrayInsertAt"
-.Llit_164:
+.Llit_170:
   .quad 8
   .ascii "arraySet"
-.Llit_165:
+.Llit_171:
   .quad 8
   .ascii "arrayGet"
-.Llit_166:
+.Llit_172:
   .quad 10
   .ascii "arrayEmpty"
-.Llit_167:
+.Llit_173:
   .quad 11
   .ascii "arrayLength"
-.Llit_168:
+.Llit_174:
   .quad 10
   .ascii "natFromInt"
-.Llit_169:
+.Llit_175:
   .quad 8
   .ascii "natToInt"
-.Llit_170:
+.Llit_176:
   .quad 6
   .ascii "natDiv"
-.Llit_171:
+.Llit_177:
   .quad 6
   .ascii "natMul"
-.Llit_172:
+.Llit_178:
   .quad 6
   .ascii "natSub"
-.Llit_173:
+.Llit_179:
   .quad 6
   .ascii "natAdd"
-.Llit_174:
+.Llit_180:
   .quad 18
   .ascii "@vuna@prim@fromObj"
-.Llit_175:
+.Llit_181:
   .quad 16
   .ascii "@vuna@prim@toObj"
-.Llit_176:
+.Llit_182:
   .quad 10
   .ascii "prim_erase"
-.Llit_177:
+.Llit_183:
   .quad 7
   .ascii "strShow"
-.Llit_178:
+.Llit_184:
   .quad 12
   .ascii "strSubstring"
-.Llit_179:
+.Llit_185:
   .quad 5
   .ascii "strAt"
-.Llit_180:
+.Llit_186:
   .quad 8
   .ascii "effectId"
-.Llit_181:
+.Llit_187:
   .quad 7
   .ascii "strHash"
-.Llit_182:
+.Llit_188:
   .quad 9
   .ascii "strLength"
-.Llit_183:
+.Llit_189:
   .quad 10
   .ascii "strFromInt"
-.Llit_184:
+.Llit_190:
   .quad 2
   .ascii "||"
-.Llit_185:
+.Llit_191:
   .quad 2
   .ascii "&&"
-.Llit_186:
+.Llit_192:
   .quad 2
   .ascii "++"
-.Llit_187:
+.Llit_193:
   .quad 6
   .ascii "bitShr"
-.Llit_188:
+.Llit_194:
   .quad 6
   .ascii "bitShl"
-.Llit_189:
+.Llit_195:
   .quad 6
   .ascii "bitNot"
-.Llit_190:
+.Llit_196:
   .quad 6
   .ascii "bitXor"
-.Llit_191:
+.Llit_197:
   .quad 5
   .ascii "bitOr"
-.Llit_192:
+.Llit_198:
   .quad 6
   .ascii "bitAnd"
-.Llit_193:
+.Llit_199:
   .quad 1
   .ascii "/"
-.Llit_194:
+.Llit_200:
   .quad 1
   .ascii "*"
-.Llit_195:
+.Llit_201:
   .quad 1
   .ascii "-"
-.Llit_196:
+.Llit_202:
   .quad 1
   .ascii "+"
 .section .text
@@ -604,1188 +622,1230 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
   .L0:
   mov rdx, [rbp-16]
   mov rbx, [rdx]
-  cmp rbx, 196
+  cmp rbx, 202
   jne .L1
   lea rax, [rip + .Llit_0]
   jmp .L2
   .L1:
-  cmp rbx, 195
+  cmp rbx, 201
   jne .L3
   .L1x:
   lea rax, [rip + .Llit_1]
   jmp .L4
   .L3:
-  cmp rbx, 194
+  cmp rbx, 200
   jne .L5
   .L3x:
   lea rax, [rip + .Llit_2]
   jmp .L6
   .L5:
-  cmp rbx, 193
+  cmp rbx, 199
   jne .L7
   .L5x:
   lea rax, [rip + .Llit_3]
   jmp .L8
   .L7:
-  cmp rbx, 192
+  cmp rbx, 198
   jne .L9
   .L7x:
   lea rax, [rip + .Llit_4]
   jmp .L10
   .L9:
-  cmp rbx, 191
+  cmp rbx, 197
   jne .L11
   .L9x:
   lea rax, [rip + .Llit_5]
   jmp .L12
   .L11:
-  cmp rbx, 190
+  cmp rbx, 196
   jne .L13
   .L11x:
   lea rax, [rip + .Llit_6]
   jmp .L14
   .L13:
-  cmp rbx, 189
+  cmp rbx, 195
   jne .L15
   .L13x:
   lea rax, [rip + .Llit_7]
   jmp .L16
   .L15:
-  cmp rbx, 188
+  cmp rbx, 194
   jne .L17
   .L15x:
   lea rax, [rip + .Llit_8]
   jmp .L18
   .L17:
-  cmp rbx, 187
+  cmp rbx, 193
   jne .L19
   .L17x:
   lea rax, [rip + .Llit_9]
   jmp .L20
   .L19:
-  cmp rbx, 186
+  cmp rbx, 192
   jne .L21
   .L19x:
   lea rax, [rip + .Llit_10]
   jmp .L22
   .L21:
-  cmp rbx, 185
+  cmp rbx, 191
   jne .L23
   .L21x:
   lea rax, [rip + .Llit_11]
   jmp .L24
   .L23:
-  cmp rbx, 184
+  cmp rbx, 190
   jne .L25
   .L23x:
   lea rax, [rip + .Llit_12]
   jmp .L26
   .L25:
-  cmp rbx, 183
+  cmp rbx, 189
   jne .L27
   .L25x:
   lea rax, [rip + .Llit_13]
   jmp .L28
   .L27:
-  cmp rbx, 182
+  cmp rbx, 188
   jne .L29
   .L27x:
   lea rax, [rip + .Llit_14]
   jmp .L30
   .L29:
-  cmp rbx, 181
+  cmp rbx, 187
   jne .L31
   .L29x:
   lea rax, [rip + .Llit_15]
   jmp .L32
   .L31:
-  cmp rbx, 180
+  cmp rbx, 186
   jne .L33
   .L31x:
   lea rax, [rip + .Llit_16]
   jmp .L34
   .L33:
-  cmp rbx, 179
+  cmp rbx, 185
   jne .L35
   .L33x:
   lea rax, [rip + .Llit_17]
   jmp .L36
   .L35:
-  cmp rbx, 178
+  cmp rbx, 184
   jne .L37
   .L35x:
   lea rax, [rip + .Llit_18]
   jmp .L38
   .L37:
-  cmp rbx, 177
+  cmp rbx, 183
   jne .L39
   .L37x:
   lea rax, [rip + .Llit_19]
   jmp .L40
   .L39:
-  cmp rbx, 176
+  cmp rbx, 182
   jne .L41
   .L39x:
   lea rax, [rip + .Llit_20]
   jmp .L42
   .L41:
-  cmp rbx, 175
+  cmp rbx, 181
   jne .L43
   .L41x:
   lea rax, [rip + .Llit_21]
   jmp .L44
   .L43:
-  cmp rbx, 174
+  cmp rbx, 180
   jne .L45
   .L43x:
   lea rax, [rip + .Llit_22]
   jmp .L46
   .L45:
-  cmp rbx, 173
+  cmp rbx, 179
   jne .L47
   .L45x:
   lea rax, [rip + .Llit_23]
   jmp .L48
   .L47:
-  cmp rbx, 172
+  cmp rbx, 178
   jne .L49
   .L47x:
   lea rax, [rip + .Llit_24]
   jmp .L50
   .L49:
-  cmp rbx, 171
+  cmp rbx, 177
   jne .L51
   .L49x:
   lea rax, [rip + .Llit_25]
   jmp .L52
   .L51:
-  cmp rbx, 170
+  cmp rbx, 176
   jne .L53
   .L51x:
   lea rax, [rip + .Llit_26]
   jmp .L54
   .L53:
-  cmp rbx, 169
+  cmp rbx, 175
   jne .L55
   .L53x:
   lea rax, [rip + .Llit_27]
   jmp .L56
   .L55:
-  cmp rbx, 168
+  cmp rbx, 174
   jne .L57
   .L55x:
   lea rax, [rip + .Llit_28]
   jmp .L58
   .L57:
-  cmp rbx, 167
+  cmp rbx, 173
   jne .L59
   .L57x:
   lea rax, [rip + .Llit_29]
   jmp .L60
   .L59:
-  cmp rbx, 166
+  cmp rbx, 172
   jne .L61
   .L59x:
   lea rax, [rip + .Llit_30]
   jmp .L62
   .L61:
-  cmp rbx, 165
+  cmp rbx, 171
   jne .L63
   .L61x:
   lea rax, [rip + .Llit_31]
   jmp .L64
   .L63:
-  cmp rbx, 164
+  cmp rbx, 170
   jne .L65
   .L63x:
   lea rax, [rip + .Llit_32]
   jmp .L66
   .L65:
-  cmp rbx, 163
+  cmp rbx, 169
   jne .L67
   .L65x:
   lea rax, [rip + .Llit_33]
   jmp .L68
   .L67:
-  cmp rbx, 162
+  cmp rbx, 168
   jne .L69
   .L67x:
   lea rax, [rip + .Llit_34]
   jmp .L70
   .L69:
-  cmp rbx, 161
+  cmp rbx, 167
   jne .L71
   .L69x:
   lea rax, [rip + .Llit_35]
   jmp .L72
   .L71:
-  cmp rbx, 160
+  cmp rbx, 166
   jne .L73
   .L71x:
   lea rax, [rip + .Llit_36]
   jmp .L74
   .L73:
-  cmp rbx, 159
+  cmp rbx, 165
   jne .L75
   .L73x:
   lea rax, [rip + .Llit_37]
   jmp .L76
   .L75:
-  cmp rbx, 158
+  cmp rbx, 164
   jne .L77
   .L75x:
   lea rax, [rip + .Llit_38]
   jmp .L78
   .L77:
-  cmp rbx, 157
+  cmp rbx, 163
   jne .L79
   .L77x:
   lea rax, [rip + .Llit_39]
   jmp .L80
   .L79:
-  cmp rbx, 156
+  cmp rbx, 162
   jne .L81
   .L79x:
   lea rax, [rip + .Llit_40]
   jmp .L82
   .L81:
-  cmp rbx, 155
+  cmp rbx, 161
   jne .L83
   .L81x:
   lea rax, [rip + .Llit_41]
   jmp .L84
   .L83:
-  cmp rbx, 154
+  cmp rbx, 160
   jne .L85
   .L83x:
   lea rax, [rip + .Llit_42]
   jmp .L86
   .L85:
-  cmp rbx, 153
+  cmp rbx, 159
   jne .L87
   .L85x:
   lea rax, [rip + .Llit_43]
   jmp .L88
   .L87:
-  cmp rbx, 152
+  cmp rbx, 158
   jne .L89
   .L87x:
   lea rax, [rip + .Llit_44]
   jmp .L90
   .L89:
-  cmp rbx, 151
+  cmp rbx, 157
   jne .L91
   .L89x:
   lea rax, [rip + .Llit_45]
   jmp .L92
   .L91:
-  cmp rbx, 150
+  cmp rbx, 156
   jne .L93
   .L91x:
   lea rax, [rip + .Llit_46]
   jmp .L94
   .L93:
-  cmp rbx, 149
+  cmp rbx, 155
   jne .L95
   .L93x:
   lea rax, [rip + .Llit_47]
   jmp .L96
   .L95:
-  cmp rbx, 148
+  cmp rbx, 154
   jne .L97
   .L95x:
   lea rax, [rip + .Llit_48]
   jmp .L98
   .L97:
-  cmp rbx, 147
+  cmp rbx, 153
   jne .L99
   .L97x:
   lea rax, [rip + .Llit_49]
   jmp .L100
   .L99:
-  cmp rbx, 146
+  cmp rbx, 152
   jne .L101
   .L99x:
   lea rax, [rip + .Llit_50]
   jmp .L102
   .L101:
-  cmp rbx, 145
+  cmp rbx, 151
   jne .L103
   .L101x:
   lea rax, [rip + .Llit_51]
   jmp .L104
   .L103:
-  cmp rbx, 144
+  cmp rbx, 150
   jne .L105
   .L103x:
   lea rax, [rip + .Llit_52]
   jmp .L106
   .L105:
-  cmp rbx, 143
+  cmp rbx, 149
   jne .L107
   .L105x:
   lea rax, [rip + .Llit_53]
   jmp .L108
   .L107:
-  cmp rbx, 142
+  cmp rbx, 148
   jne .L109
   .L107x:
   lea rax, [rip + .Llit_54]
   jmp .L110
   .L109:
-  cmp rbx, 141
+  cmp rbx, 147
   jne .L111
   .L109x:
   lea rax, [rip + .Llit_55]
   jmp .L112
   .L111:
-  cmp rbx, 140
+  cmp rbx, 146
   jne .L113
   .L111x:
   lea rax, [rip + .Llit_56]
   jmp .L114
   .L113:
-  cmp rbx, 139
+  cmp rbx, 145
   jne .L115
   .L113x:
   lea rax, [rip + .Llit_57]
   jmp .L116
   .L115:
-  cmp rbx, 138
+  cmp rbx, 144
   jne .L117
   .L115x:
   lea rax, [rip + .Llit_58]
   jmp .L118
   .L117:
-  cmp rbx, 137
+  cmp rbx, 143
   jne .L119
   .L117x:
   lea rax, [rip + .Llit_59]
   jmp .L120
   .L119:
-  cmp rbx, 136
+  cmp rbx, 142
   jne .L121
   .L119x:
   lea rax, [rip + .Llit_60]
   jmp .L122
   .L121:
-  cmp rbx, 135
+  cmp rbx, 141
   jne .L123
   .L121x:
   lea rax, [rip + .Llit_61]
   jmp .L124
   .L123:
-  cmp rbx, 134
+  cmp rbx, 140
   jne .L125
   .L123x:
   lea rax, [rip + .Llit_62]
   jmp .L126
   .L125:
-  cmp rbx, 133
+  cmp rbx, 139
   jne .L127
   .L125x:
   lea rax, [rip + .Llit_63]
   jmp .L128
   .L127:
-  cmp rbx, 132
+  cmp rbx, 138
   jne .L129
   .L127x:
   lea rax, [rip + .Llit_64]
   jmp .L130
   .L129:
-  cmp rbx, 131
+  cmp rbx, 137
   jne .L131
   .L129x:
   lea rax, [rip + .Llit_65]
   jmp .L132
   .L131:
-  cmp rbx, 130
+  cmp rbx, 136
   jne .L133
   .L131x:
   lea rax, [rip + .Llit_66]
   jmp .L134
   .L133:
-  cmp rbx, 129
+  cmp rbx, 135
   jne .L135
   .L133x:
   lea rax, [rip + .Llit_67]
   jmp .L136
   .L135:
-  cmp rbx, 128
+  cmp rbx, 134
   jne .L137
   .L135x:
   lea rax, [rip + .Llit_68]
   jmp .L138
   .L137:
-  cmp rbx, 127
+  cmp rbx, 133
   jne .L139
   .L137x:
   lea rax, [rip + .Llit_69]
   jmp .L140
   .L139:
-  cmp rbx, 126
+  cmp rbx, 132
   jne .L141
   .L139x:
   lea rax, [rip + .Llit_70]
   jmp .L142
   .L141:
-  cmp rbx, 125
+  cmp rbx, 131
   jne .L143
   .L141x:
   lea rax, [rip + .Llit_71]
   jmp .L144
   .L143:
-  cmp rbx, 124
+  cmp rbx, 130
   jne .L145
   .L143x:
   lea rax, [rip + .Llit_72]
   jmp .L146
   .L145:
-  cmp rbx, 123
+  cmp rbx, 129
   jne .L147
   .L145x:
   lea rax, [rip + .Llit_73]
   jmp .L148
   .L147:
-  cmp rbx, 122
+  cmp rbx, 128
   jne .L149
   .L147x:
   lea rax, [rip + .Llit_74]
   jmp .L150
   .L149:
-  cmp rbx, 121
+  cmp rbx, 127
   jne .L151
   .L149x:
   lea rax, [rip + .Llit_75]
   jmp .L152
   .L151:
-  cmp rbx, 120
+  cmp rbx, 126
   jne .L153
   .L151x:
   lea rax, [rip + .Llit_76]
   jmp .L154
   .L153:
-  cmp rbx, 119
+  cmp rbx, 125
   jne .L155
   .L153x:
   lea rax, [rip + .Llit_77]
   jmp .L156
   .L155:
-  cmp rbx, 118
+  cmp rbx, 124
   jne .L157
   .L155x:
   lea rax, [rip + .Llit_78]
   jmp .L158
   .L157:
-  cmp rbx, 117
+  cmp rbx, 123
   jne .L159
   .L157x:
   lea rax, [rip + .Llit_79]
   jmp .L160
   .L159:
-  cmp rbx, 116
+  cmp rbx, 122
   jne .L161
   .L159x:
   lea rax, [rip + .Llit_80]
   jmp .L162
   .L161:
-  cmp rbx, 115
+  cmp rbx, 121
   jne .L163
   .L161x:
   lea rax, [rip + .Llit_81]
   jmp .L164
   .L163:
-  cmp rbx, 114
+  cmp rbx, 120
   jne .L165
   .L163x:
   lea rax, [rip + .Llit_82]
   jmp .L166
   .L165:
-  cmp rbx, 113
+  cmp rbx, 119
   jne .L167
   .L165x:
   lea rax, [rip + .Llit_83]
   jmp .L168
   .L167:
-  cmp rbx, 112
+  cmp rbx, 118
   jne .L169
   .L167x:
   lea rax, [rip + .Llit_84]
   jmp .L170
   .L169:
-  cmp rbx, 111
+  cmp rbx, 117
   jne .L171
   .L169x:
   lea rax, [rip + .Llit_85]
   jmp .L172
   .L171:
-  cmp rbx, 110
+  cmp rbx, 116
   jne .L173
   .L171x:
   lea rax, [rip + .Llit_86]
   jmp .L174
   .L173:
-  cmp rbx, 109
+  cmp rbx, 115
   jne .L175
   .L173x:
   lea rax, [rip + .Llit_87]
   jmp .L176
   .L175:
-  cmp rbx, 108
+  cmp rbx, 114
   jne .L177
   .L175x:
   lea rax, [rip + .Llit_88]
   jmp .L178
   .L177:
-  cmp rbx, 107
+  cmp rbx, 113
   jne .L179
   .L177x:
   lea rax, [rip + .Llit_89]
   jmp .L180
   .L179:
-  cmp rbx, 106
+  cmp rbx, 112
   jne .L181
   .L179x:
   lea rax, [rip + .Llit_90]
   jmp .L182
   .L181:
-  cmp rbx, 105
+  cmp rbx, 111
   jne .L183
   .L181x:
   lea rax, [rip + .Llit_91]
   jmp .L184
   .L183:
-  cmp rbx, 104
+  cmp rbx, 110
   jne .L185
   .L183x:
   lea rax, [rip + .Llit_92]
   jmp .L186
   .L185:
-  cmp rbx, 103
+  cmp rbx, 109
   jne .L187
   .L185x:
   lea rax, [rip + .Llit_93]
   jmp .L188
   .L187:
-  cmp rbx, 102
+  cmp rbx, 108
   jne .L189
   .L187x:
   lea rax, [rip + .Llit_94]
   jmp .L190
   .L189:
-  cmp rbx, 101
+  cmp rbx, 107
   jne .L191
   .L189x:
   lea rax, [rip + .Llit_95]
   jmp .L192
   .L191:
-  cmp rbx, 100
+  cmp rbx, 106
   jne .L193
   .L191x:
   lea rax, [rip + .Llit_96]
   jmp .L194
   .L193:
-  cmp rbx, 99
+  cmp rbx, 105
   jne .L195
   .L193x:
   lea rax, [rip + .Llit_97]
   jmp .L196
   .L195:
-  cmp rbx, 98
+  cmp rbx, 104
   jne .L197
   .L195x:
   lea rax, [rip + .Llit_98]
   jmp .L198
   .L197:
-  cmp rbx, 97
+  cmp rbx, 103
   jne .L199
   .L197x:
   lea rax, [rip + .Llit_99]
   jmp .L200
   .L199:
-  cmp rbx, 96
+  cmp rbx, 102
   jne .L201
   .L199x:
   lea rax, [rip + .Llit_100]
   jmp .L202
   .L201:
-  cmp rbx, 95
+  cmp rbx, 101
   jne .L203
   .L201x:
   lea rax, [rip + .Llit_101]
   jmp .L204
   .L203:
-  cmp rbx, 94
+  cmp rbx, 100
   jne .L205
   .L203x:
   lea rax, [rip + .Llit_102]
   jmp .L206
   .L205:
-  cmp rbx, 93
+  cmp rbx, 99
   jne .L207
   .L205x:
   lea rax, [rip + .Llit_103]
   jmp .L208
   .L207:
-  cmp rbx, 92
+  cmp rbx, 98
   jne .L209
   .L207x:
   lea rax, [rip + .Llit_104]
   jmp .L210
   .L209:
-  cmp rbx, 91
+  cmp rbx, 97
   jne .L211
   .L209x:
   lea rax, [rip + .Llit_105]
   jmp .L212
   .L211:
-  cmp rbx, 90
+  cmp rbx, 96
   jne .L213
   .L211x:
   lea rax, [rip + .Llit_106]
   jmp .L214
   .L213:
-  cmp rbx, 89
+  cmp rbx, 95
   jne .L215
   .L213x:
   lea rax, [rip + .Llit_107]
   jmp .L216
   .L215:
-  cmp rbx, 88
+  cmp rbx, 94
   jne .L217
   .L215x:
   lea rax, [rip + .Llit_108]
   jmp .L218
   .L217:
-  cmp rbx, 87
+  cmp rbx, 93
   jne .L219
   .L217x:
   lea rax, [rip + .Llit_109]
   jmp .L220
   .L219:
-  cmp rbx, 86
+  cmp rbx, 92
   jne .L221
   .L219x:
   lea rax, [rip + .Llit_110]
   jmp .L222
   .L221:
-  cmp rbx, 85
+  cmp rbx, 91
   jne .L223
   .L221x:
   lea rax, [rip + .Llit_111]
   jmp .L224
   .L223:
-  cmp rbx, 84
+  cmp rbx, 90
   jne .L225
   .L223x:
   lea rax, [rip + .Llit_112]
   jmp .L226
   .L225:
-  cmp rbx, 83
+  cmp rbx, 89
   jne .L227
   .L225x:
   lea rax, [rip + .Llit_113]
   jmp .L228
   .L227:
-  cmp rbx, 82
+  cmp rbx, 88
   jne .L229
   .L227x:
   lea rax, [rip + .Llit_114]
   jmp .L230
   .L229:
-  cmp rbx, 81
+  cmp rbx, 87
   jne .L231
   .L229x:
   lea rax, [rip + .Llit_115]
   jmp .L232
   .L231:
-  cmp rbx, 80
+  cmp rbx, 86
   jne .L233
   .L231x:
   lea rax, [rip + .Llit_116]
   jmp .L234
   .L233:
-  cmp rbx, 79
+  cmp rbx, 85
   jne .L235
   .L233x:
   lea rax, [rip + .Llit_117]
   jmp .L236
   .L235:
-  cmp rbx, 78
+  cmp rbx, 84
   jne .L237
   .L235x:
   lea rax, [rip + .Llit_118]
   jmp .L238
   .L237:
-  cmp rbx, 77
+  cmp rbx, 83
   jne .L239
   .L237x:
   lea rax, [rip + .Llit_119]
   jmp .L240
   .L239:
-  cmp rbx, 76
+  cmp rbx, 82
   jne .L241
   .L239x:
   lea rax, [rip + .Llit_120]
   jmp .L242
   .L241:
-  cmp rbx, 75
+  cmp rbx, 81
   jne .L243
   .L241x:
   lea rax, [rip + .Llit_121]
   jmp .L244
   .L243:
-  cmp rbx, 74
+  cmp rbx, 80
   jne .L245
   .L243x:
   lea rax, [rip + .Llit_122]
   jmp .L246
   .L245:
-  cmp rbx, 73
+  cmp rbx, 79
   jne .L247
   .L245x:
   lea rax, [rip + .Llit_123]
   jmp .L248
   .L247:
-  cmp rbx, 72
+  cmp rbx, 78
   jne .L249
   .L247x:
   lea rax, [rip + .Llit_124]
   jmp .L250
   .L249:
-  cmp rbx, 71
+  cmp rbx, 77
   jne .L251
   .L249x:
   lea rax, [rip + .Llit_125]
   jmp .L252
   .L251:
-  cmp rbx, 70
+  cmp rbx, 76
   jne .L253
   .L251x:
   lea rax, [rip + .Llit_126]
   jmp .L254
   .L253:
-  cmp rbx, 69
+  cmp rbx, 75
   jne .L255
   .L253x:
   lea rax, [rip + .Llit_127]
   jmp .L256
   .L255:
-  cmp rbx, 68
+  cmp rbx, 74
   jne .L257
   .L255x:
   lea rax, [rip + .Llit_128]
   jmp .L258
   .L257:
-  cmp rbx, 67
+  cmp rbx, 73
   jne .L259
   .L257x:
   lea rax, [rip + .Llit_129]
   jmp .L260
   .L259:
-  cmp rbx, 66
+  cmp rbx, 72
   jne .L261
   .L259x:
   lea rax, [rip + .Llit_130]
   jmp .L262
   .L261:
-  cmp rbx, 65
+  cmp rbx, 71
   jne .L263
   .L261x:
   lea rax, [rip + .Llit_131]
   jmp .L264
   .L263:
-  cmp rbx, 64
+  cmp rbx, 70
   jne .L265
   .L263x:
   lea rax, [rip + .Llit_132]
   jmp .L266
   .L265:
-  cmp rbx, 63
+  cmp rbx, 69
   jne .L267
   .L265x:
   lea rax, [rip + .Llit_133]
   jmp .L268
   .L267:
-  cmp rbx, 62
+  cmp rbx, 68
   jne .L269
   .L267x:
   lea rax, [rip + .Llit_134]
   jmp .L270
   .L269:
-  cmp rbx, 61
+  cmp rbx, 67
   jne .L271
   .L269x:
   lea rax, [rip + .Llit_135]
   jmp .L272
   .L271:
-  cmp rbx, 60
+  cmp rbx, 66
   jne .L273
   .L271x:
   lea rax, [rip + .Llit_136]
   jmp .L274
   .L273:
-  cmp rbx, 59
+  cmp rbx, 65
   jne .L275
   .L273x:
   lea rax, [rip + .Llit_137]
   jmp .L276
   .L275:
-  cmp rbx, 58
+  cmp rbx, 64
   jne .L277
   .L275x:
   lea rax, [rip + .Llit_138]
   jmp .L278
   .L277:
-  cmp rbx, 57
+  cmp rbx, 63
   jne .L279
   .L277x:
   lea rax, [rip + .Llit_139]
   jmp .L280
   .L279:
-  cmp rbx, 56
+  cmp rbx, 62
   jne .L281
   .L279x:
   lea rax, [rip + .Llit_140]
   jmp .L282
   .L281:
-  cmp rbx, 55
+  cmp rbx, 61
   jne .L283
   .L281x:
   lea rax, [rip + .Llit_141]
   jmp .L284
   .L283:
-  cmp rbx, 54
+  cmp rbx, 60
   jne .L285
   .L283x:
   lea rax, [rip + .Llit_142]
   jmp .L286
   .L285:
-  cmp rbx, 53
+  cmp rbx, 59
   jne .L287
   .L285x:
   lea rax, [rip + .Llit_143]
   jmp .L288
   .L287:
-  cmp rbx, 52
+  cmp rbx, 58
   jne .L289
   .L287x:
   lea rax, [rip + .Llit_144]
   jmp .L290
   .L289:
-  cmp rbx, 51
+  cmp rbx, 57
   jne .L291
   .L289x:
   lea rax, [rip + .Llit_145]
   jmp .L292
   .L291:
-  cmp rbx, 50
+  cmp rbx, 56
   jne .L293
   .L291x:
   lea rax, [rip + .Llit_146]
   jmp .L294
   .L293:
-  cmp rbx, 49
+  cmp rbx, 55
   jne .L295
   .L293x:
   lea rax, [rip + .Llit_147]
   jmp .L296
   .L295:
-  cmp rbx, 48
+  cmp rbx, 54
   jne .L297
   .L295x:
   lea rax, [rip + .Llit_148]
   jmp .L298
   .L297:
-  cmp rbx, 47
+  cmp rbx, 53
   jne .L299
   .L297x:
   lea rax, [rip + .Llit_149]
   jmp .L300
   .L299:
-  cmp rbx, 46
+  cmp rbx, 52
   jne .L301
   .L299x:
   lea rax, [rip + .Llit_150]
   jmp .L302
   .L301:
-  cmp rbx, 45
+  cmp rbx, 51
   jne .L303
   .L301x:
   lea rax, [rip + .Llit_151]
   jmp .L304
   .L303:
-  cmp rbx, 44
+  cmp rbx, 50
   jne .L305
   .L303x:
   lea rax, [rip + .Llit_152]
   jmp .L306
   .L305:
-  cmp rbx, 43
+  cmp rbx, 49
   jne .L307
   .L305x:
   lea rax, [rip + .Llit_153]
   jmp .L308
   .L307:
-  cmp rbx, 42
+  cmp rbx, 48
   jne .L309
   .L307x:
   lea rax, [rip + .Llit_154]
   jmp .L310
   .L309:
-  cmp rbx, 41
+  cmp rbx, 47
   jne .L311
   .L309x:
   lea rax, [rip + .Llit_155]
   jmp .L312
   .L311:
-  cmp rbx, 40
+  cmp rbx, 46
   jne .L313
   .L311x:
   lea rax, [rip + .Llit_156]
   jmp .L314
   .L313:
-  cmp rbx, 39
+  cmp rbx, 45
   jne .L315
   .L313x:
   lea rax, [rip + .Llit_157]
   jmp .L316
   .L315:
-  cmp rbx, 38
+  cmp rbx, 44
   jne .L317
   .L315x:
   lea rax, [rip + .Llit_158]
   jmp .L318
   .L317:
-  cmp rbx, 37
+  cmp rbx, 43
   jne .L319
   .L317x:
   lea rax, [rip + .Llit_159]
   jmp .L320
   .L319:
-  cmp rbx, 36
+  cmp rbx, 42
   jne .L321
   .L319x:
   lea rax, [rip + .Llit_160]
   jmp .L322
   .L321:
-  cmp rbx, 35
+  cmp rbx, 41
   jne .L323
   .L321x:
   lea rax, [rip + .Llit_161]
   jmp .L324
   .L323:
-  cmp rbx, 34
+  cmp rbx, 40
   jne .L325
   .L323x:
   lea rax, [rip + .Llit_162]
   jmp .L326
   .L325:
-  cmp rbx, 33
+  cmp rbx, 39
   jne .L327
   .L325x:
   lea rax, [rip + .Llit_163]
   jmp .L328
   .L327:
-  cmp rbx, 32
+  cmp rbx, 38
   jne .L329
   .L327x:
   lea rax, [rip + .Llit_164]
   jmp .L330
   .L329:
-  cmp rbx, 31
+  cmp rbx, 37
   jne .L331
   .L329x:
   lea rax, [rip + .Llit_165]
   jmp .L332
   .L331:
-  cmp rbx, 30
+  cmp rbx, 36
   jne .L333
   .L331x:
   lea rax, [rip + .Llit_166]
   jmp .L334
   .L333:
-  cmp rbx, 29
+  cmp rbx, 35
   jne .L335
   .L333x:
   lea rax, [rip + .Llit_167]
   jmp .L336
   .L335:
-  cmp rbx, 28
+  cmp rbx, 34
   jne .L337
   .L335x:
   lea rax, [rip + .Llit_168]
   jmp .L338
   .L337:
-  cmp rbx, 27
+  cmp rbx, 33
   jne .L339
   .L337x:
   lea rax, [rip + .Llit_169]
   jmp .L340
   .L339:
-  cmp rbx, 26
+  cmp rbx, 32
   jne .L341
   .L339x:
   lea rax, [rip + .Llit_170]
   jmp .L342
   .L341:
-  cmp rbx, 25
+  cmp rbx, 31
   jne .L343
   .L341x:
   lea rax, [rip + .Llit_171]
   jmp .L344
   .L343:
-  cmp rbx, 24
+  cmp rbx, 30
   jne .L345
   .L343x:
   lea rax, [rip + .Llit_172]
   jmp .L346
   .L345:
-  cmp rbx, 23
+  cmp rbx, 29
   jne .L347
   .L345x:
   lea rax, [rip + .Llit_173]
   jmp .L348
   .L347:
-  cmp rbx, 22
+  cmp rbx, 28
   jne .L349
   .L347x:
   lea rax, [rip + .Llit_174]
   jmp .L350
   .L349:
-  cmp rbx, 21
+  cmp rbx, 27
   jne .L351
   .L349x:
   lea rax, [rip + .Llit_175]
   jmp .L352
   .L351:
-  cmp rbx, 20
+  cmp rbx, 26
   jne .L353
   .L351x:
   lea rax, [rip + .Llit_176]
   jmp .L354
   .L353:
-  cmp rbx, 19
+  cmp rbx, 25
   jne .L355
   .L353x:
   lea rax, [rip + .Llit_177]
   jmp .L356
   .L355:
-  cmp rbx, 18
+  cmp rbx, 24
   jne .L357
   .L355x:
   lea rax, [rip + .Llit_178]
   jmp .L358
   .L357:
-  cmp rbx, 17
+  cmp rbx, 23
   jne .L359
   .L357x:
   lea rax, [rip + .Llit_179]
   jmp .L360
   .L359:
-  cmp rbx, 16
+  cmp rbx, 22
   jne .L361
   .L359x:
   lea rax, [rip + .Llit_180]
   jmp .L362
   .L361:
-  cmp rbx, 15
+  cmp rbx, 21
   jne .L363
   .L361x:
   lea rax, [rip + .Llit_181]
   jmp .L364
   .L363:
-  cmp rbx, 14
+  cmp rbx, 20
   jne .L365
   .L363x:
   lea rax, [rip + .Llit_182]
   jmp .L366
   .L365:
-  cmp rbx, 13
+  cmp rbx, 19
   jne .L367
   .L365x:
   lea rax, [rip + .Llit_183]
   jmp .L368
   .L367:
-  cmp rbx, 12
+  cmp rbx, 18
   jne .L369
   .L367x:
   lea rax, [rip + .Llit_184]
   jmp .L370
   .L369:
-  cmp rbx, 11
+  cmp rbx, 17
   jne .L371
   .L369x:
   lea rax, [rip + .Llit_185]
   jmp .L372
   .L371:
-  cmp rbx, 10
+  cmp rbx, 16
   jne .L373
   .L371x:
   lea rax, [rip + .Llit_186]
   jmp .L374
   .L373:
-  cmp rbx, 9
+  cmp rbx, 15
   jne .L375
   .L373x:
   lea rax, [rip + .Llit_187]
   jmp .L376
   .L375:
-  cmp rbx, 8
+  cmp rbx, 14
   jne .L377
   .L375x:
   lea rax, [rip + .Llit_188]
   jmp .L378
   .L377:
-  cmp rbx, 7
+  cmp rbx, 13
   jne .L379
   .L377x:
   lea rax, [rip + .Llit_189]
   jmp .L380
   .L379:
-  cmp rbx, 6
+  cmp rbx, 12
   jne .L381
   .L379x:
   lea rax, [rip + .Llit_190]
   jmp .L382
   .L381:
-  cmp rbx, 5
+  cmp rbx, 11
   jne .L383
   .L381x:
   lea rax, [rip + .Llit_191]
   jmp .L384
   .L383:
-  cmp rbx, 4
+  cmp rbx, 10
   jne .L385
   .L383x:
   lea rax, [rip + .Llit_192]
   jmp .L386
   .L385:
-  cmp rbx, 3
+  cmp rbx, 9
   jne .L387
   .L385x:
   lea rax, [rip + .Llit_193]
   jmp .L388
   .L387:
-  cmp rbx, 2
+  cmp rbx, 8
   jne .L389
   .L387x:
   lea rax, [rip + .Llit_194]
   jmp .L390
   .L389:
-  cmp rbx, 1
+  cmp rbx, 7
   jne .L391
   .L389x:
   lea rax, [rip + .Llit_195]
   jmp .L392
   .L391:
-  test rbx, rbx
+  cmp rbx, 6
   jne .L393
   .L391x:
   lea rax, [rip + .Llit_196]
   jmp .L394
   .L393:
+  cmp rbx, 5
+  jne .L395
+  .L393x:
+  lea rax, [rip + .Llit_197]
+  jmp .L396
+  .L395:
+  cmp rbx, 4
+  jne .L397
+  .L395x:
+  lea rax, [rip + .Llit_198]
+  jmp .L398
+  .L397:
+  cmp rbx, 3
+  jne .L399
+  .L397x:
+  lea rax, [rip + .Llit_199]
+  jmp .L400
+  .L399:
+  cmp rbx, 2
+  jne .L401
+  .L399x:
+  lea rax, [rip + .Llit_200]
+  jmp .L402
+  .L401:
+  cmp rbx, 1
+  jne .L403
+  .L401x:
+  lea rax, [rip + .Llit_201]
+  jmp .L404
+  .L403:
+  test rbx, rbx
+  jne .L405
+  .L403x:
+  lea rax, [rip + .Llit_202]
+  jmp .L406
+  .L405:
   call rt_trap_impossible
+  .L406:
+  .L404:
+  .L402:
+  .L400:
+  .L398:
+  .L396:
   .L394:
   .L392:
   .L390:
@@ -1990,7 +2050,7 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractSymText:
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_irRtContractAllSyms:
-  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9198]
+  mov rax, [rip + rt_caf_Base_x46_Class_x46_Enumerate_x46_allValues_x36_s9227]
   ret
 .globl vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf
 vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
@@ -1998,1274 +2058,1346 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   sub rsp, 8
   push rbp
   mov rbp, rsp
-  sub rsp, 192
+  sub rsp, 240
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
-  .L395:
+  .L407:
   mov rdx, [rbp-16]
   mov rbx, [rdx]
-  cmp rbx, 196
-  jne .L396
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L397
-  .L396:
-  cmp rbx, 195
-  jne .L398
-  .L396x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L399
-  .L398:
-  cmp rbx, 194
-  jne .L400
-  .L398x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L401
-  .L400:
-  cmp rbx, 193
-  jne .L402
-  .L400x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L403
-  .L402:
-  cmp rbx, 192
-  jne .L404
-  .L402x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L405
-  .L404:
-  cmp rbx, 191
-  jne .L406
-  .L404x:
-  call rt_alloc16
-  mov qword ptr [rbp-40], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 3
-  mov rax, rdx
-  jmp .L407
-  .L406:
-  cmp rbx, 190
+  cmp rbx, 202
   jne .L408
-  .L406x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L409
   .L408:
-  cmp rbx, 189
+  cmp rbx, 201
   jne .L410
   .L408x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L411
   .L410:
-  cmp rbx, 188
+  cmp rbx, 200
   jne .L412
   .L410x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L413
   .L412:
-  cmp rbx, 187
+  cmp rbx, 199
   jne .L414
   .L412x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L415
   .L414:
-  cmp rbx, 186
+  cmp rbx, 198
   jne .L416
   .L414x:
-  call rt_alloc16
-  mov qword ptr [rbp-48], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L417
   .L416:
-  cmp rbx, 185
+  cmp rbx, 197
   jne .L418
   .L416x:
-  lea rax, [rip + rt_zero_ctor]
+  call rt_alloc16
+  mov qword ptr [rbp-40], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov rax, rdx
   jmp .L419
   .L418:
-  cmp rbx, 184
+  cmp rbx, 196
   jne .L420
   .L418x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L421
   .L420:
-  cmp rbx, 183
+  cmp rbx, 195
   jne .L422
   .L420x:
-  lea rax, [rip + rt_zero_ctor]
+  call rt_alloc16
+  mov qword ptr [rbp-48], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rdx
   jmp .L423
   .L422:
-  cmp rbx, 182
+  cmp rbx, 194
   jne .L424
   .L422x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L425
-  .L424:
-  cmp rbx, 181
-  jne .L426
-  .L424x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L427
-  .L426:
-  cmp rbx, 180
-  jne .L428
-  .L426x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L429
-  .L428:
-  cmp rbx, 179
-  jne .L430
-  .L428x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L431
-  .L430:
-  cmp rbx, 178
-  jne .L432
-  .L430x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L433
-  .L432:
-  cmp rbx, 177
-  jne .L434
-  .L432x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L435
-  .L434:
-  cmp rbx, 176
-  jne .L436
-  .L434x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L437
-  .L436:
-  cmp rbx, 175
-  jne .L438
-  .L436x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L439
-  .L438:
-  cmp rbx, 174
-  jne .L440
-  .L438x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L441
-  .L440:
-  cmp rbx, 173
-  jne .L442
-  .L440x:
   call rt_alloc16
   mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L443
-  .L442:
-  cmp rbx, 172
-  jne .L444
-  .L442x:
+  jmp .L425
+  .L424:
+  cmp rbx, 193
+  jne .L426
+  .L424x:
   call rt_alloc16
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L445
-  .L444:
-  cmp rbx, 171
-  jne .L446
-  .L444x:
+  jmp .L427
+  .L426:
+  cmp rbx, 192
+  jne .L428
+  .L426x:
   call rt_alloc16
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L447
-  .L446:
-  cmp rbx, 170
-  jne .L448
-  .L446x:
+  jmp .L429
+  .L428:
+  cmp rbx, 191
+  jne .L430
+  .L428x:
   call rt_alloc16
   mov qword ptr [rbp-80], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L449
-  .L448:
-  cmp rbx, 169
-  jne .L450
-  .L448x:
+  jmp .L431
+  .L430:
+  cmp rbx, 190
+  jne .L432
+  .L430x:
   call rt_alloc16
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L451
-  .L450:
-  cmp rbx, 168
-  jne .L452
-  .L450x:
+  jmp .L433
+  .L432:
+  cmp rbx, 189
+  jne .L434
+  .L432x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L435
+  .L434:
+  cmp rbx, 188
+  jne .L436
+  .L434x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L437
+  .L436:
+  cmp rbx, 187
+  jne .L438
+  .L436x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L439
+  .L438:
+  cmp rbx, 186
+  jne .L440
+  .L438x:
   call rt_alloc16
   mov qword ptr [rbp-96], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
+  jmp .L441
+  .L440:
+  cmp rbx, 185
+  jne .L442
+  .L440x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L443
+  .L442:
+  cmp rbx, 184
+  jne .L444
+  .L442x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L445
+  .L444:
+  cmp rbx, 183
+  jne .L446
+  .L444x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L447
+  .L446:
+  cmp rbx, 182
+  jne .L448
+  .L446x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L449
+  .L448:
+  cmp rbx, 181
+  jne .L450
+  .L448x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L451
+  .L450:
+  cmp rbx, 180
+  jne .L452
+  .L450x:
+  lea rax, [rip + rt_zero_ctor]
   jmp .L453
   .L452:
-  cmp rbx, 167
+  cmp rbx, 179
   jne .L454
   .L452x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L455
+  .L454:
+  cmp rbx, 178
+  jne .L456
+  .L454x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L457
+  .L456:
+  cmp rbx, 177
+  jne .L458
+  .L456x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L459
+  .L458:
+  cmp rbx, 176
+  jne .L460
+  .L458x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L461
+  .L460:
+  cmp rbx, 175
+  jne .L462
+  .L460x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L463
+  .L462:
+  cmp rbx, 174
+  jne .L464
+  .L462x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L465
+  .L464:
+  cmp rbx, 173
+  jne .L466
+  .L464x:
   call rt_alloc16
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L455
-  .L454:
-  cmp rbx, 166
-  jne .L456
-  .L454x:
+  jmp .L467
+  .L466:
+  cmp rbx, 172
+  jne .L468
+  .L466x:
   call rt_alloc16
   mov qword ptr [rbp-112], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L457
-  .L456:
-  cmp rbx, 165
-  jne .L458
-  .L456x:
+  jmp .L469
+  .L468:
+  cmp rbx, 171
+  jne .L470
+  .L468x:
   call rt_alloc16
   mov qword ptr [rbp-120], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L459
-  .L458:
-  cmp rbx, 164
-  jne .L460
-  .L458x:
+  jmp .L471
+  .L470:
+  cmp rbx, 170
+  jne .L472
+  .L470x:
   call rt_alloc16
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L461
-  .L460:
-  cmp rbx, 163
-  jne .L462
-  .L460x:
+  jmp .L473
+  .L472:
+  cmp rbx, 169
+  jne .L474
+  .L472x:
   call rt_alloc16
   mov qword ptr [rbp-136], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L463
-  .L462:
-  cmp rbx, 162
-  jne .L464
-  .L462x:
+  jmp .L475
+  .L474:
+  cmp rbx, 168
+  jne .L476
+  .L474x:
   call rt_alloc16
   mov qword ptr [rbp-144], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L465
-  .L464:
-  cmp rbx, 161
-  jne .L466
-  .L464x:
+  jmp .L477
+  .L476:
+  cmp rbx, 167
+  jne .L478
+  .L476x:
   call rt_alloc16
   mov qword ptr [rbp-152], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L467
-  .L466:
-  cmp rbx, 160
-  jne .L468
-  .L466x:
+  jmp .L479
+  .L478:
+  cmp rbx, 166
+  jne .L480
+  .L478x:
   call rt_alloc16
   mov qword ptr [rbp-160], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
-  jmp .L469
-  .L468:
-  cmp rbx, 159
-  jne .L470
-  .L468x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L471
-  .L470:
-  cmp rbx, 158
-  jne .L472
-  .L470x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L473
-  .L472:
-  cmp rbx, 157
-  jne .L474
-  .L472x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L475
-  .L474:
-  cmp rbx, 156
-  jne .L476
-  .L474x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L477
-  .L476:
-  cmp rbx, 155
-  jne .L478
-  .L476x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L479
-  .L478:
-  cmp rbx, 154
-  jne .L480
-  .L478x:
-  lea rax, [rip + rt_zero_ctor]
   jmp .L481
   .L480:
-  cmp rbx, 153
+  cmp rbx, 165
   jne .L482
   .L480x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L483
-  .L482:
-  cmp rbx, 152
-  jne .L484
-  .L482x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L485
-  .L484:
-  cmp rbx, 151
-  jne .L486
-  .L484x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L487
-  .L486:
-  cmp rbx, 150
-  jne .L488
-  .L486x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L489
-  .L488:
-  cmp rbx, 149
-  jne .L490
-  .L488x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L491
-  .L490:
-  cmp rbx, 148
-  jne .L492
-  .L490x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L493
-  .L492:
-  cmp rbx, 147
-  jne .L494
-  .L492x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L495
-  .L494:
-  cmp rbx, 146
-  jne .L496
-  .L494x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L497
-  .L496:
-  cmp rbx, 145
-  jne .L498
-  .L496x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L499
-  .L498:
-  cmp rbx, 144
-  jne .L500
-  .L498x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L501
-  .L500:
-  cmp rbx, 143
-  jne .L502
-  .L500x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L503
-  .L502:
-  cmp rbx, 142
-  jne .L504
-  .L502x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L505
-  .L504:
-  cmp rbx, 141
-  jne .L506
-  .L504x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L507
-  .L506:
-  cmp rbx, 140
-  jne .L508
-  .L506x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L509
-  .L508:
-  cmp rbx, 139
-  jne .L510
-  .L508x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L511
-  .L510:
-  cmp rbx, 138
-  jne .L512
-  .L510x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L513
-  .L512:
-  cmp rbx, 137
-  jne .L514
-  .L512x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L515
-  .L514:
-  cmp rbx, 136
-  jne .L516
-  .L514x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L517
-  .L516:
-  cmp rbx, 135
-  jne .L518
-  .L516x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L519
-  .L518:
-  cmp rbx, 134
-  jne .L520
-  .L518x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L521
-  .L520:
-  cmp rbx, 133
-  jne .L522
-  .L520x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L523
-  .L522:
-  cmp rbx, 132
-  jne .L524
-  .L522x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L525
-  .L524:
-  cmp rbx, 131
-  jne .L526
-  .L524x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L527
-  .L526:
-  cmp rbx, 130
-  jne .L528
-  .L526x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L529
-  .L528:
-  cmp rbx, 129
-  jne .L530
-  .L528x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L531
-  .L530:
-  cmp rbx, 128
-  jne .L532
-  .L530x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L533
-  .L532:
-  cmp rbx, 127
-  jne .L534
-  .L532x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L535
-  .L534:
-  cmp rbx, 126
-  jne .L536
-  .L534x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L537
-  .L536:
-  cmp rbx, 125
-  jne .L538
-  .L536x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L539
-  .L538:
-  cmp rbx, 124
-  jne .L540
-  .L538x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L541
-  .L540:
-  cmp rbx, 123
-  jne .L542
-  .L540x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L543
-  .L542:
-  cmp rbx, 122
-  jne .L544
-  .L542x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L545
-  .L544:
-  cmp rbx, 121
-  jne .L546
-  .L544x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L547
-  .L546:
-  cmp rbx, 120
-  jne .L548
-  .L546x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L549
-  .L548:
-  cmp rbx, 119
-  jne .L550
-  .L548x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L551
-  .L550:
-  cmp rbx, 118
-  jne .L552
-  .L550x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L553
-  .L552:
-  cmp rbx, 117
-  jne .L554
-  .L552x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L555
-  .L554:
-  cmp rbx, 116
-  jne .L556
-  .L554x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L557
-  .L556:
-  cmp rbx, 115
-  jne .L558
-  .L556x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L559
-  .L558:
-  cmp rbx, 114
-  jne .L560
-  .L558x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L561
-  .L560:
-  cmp rbx, 113
-  jne .L562
-  .L560x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L563
-  .L562:
-  cmp rbx, 112
-  jne .L564
-  .L562x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L565
-  .L564:
-  cmp rbx, 111
-  jne .L566
-  .L564x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L567
-  .L566:
-  cmp rbx, 110
-  jne .L568
-  .L566x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L569
-  .L568:
-  cmp rbx, 109
-  jne .L570
-  .L568x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L571
-  .L570:
-  cmp rbx, 108
-  jne .L572
-  .L570x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L573
-  .L572:
-  cmp rbx, 107
-  jne .L574
-  .L572x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L575
-  .L574:
-  cmp rbx, 106
-  jne .L576
-  .L574x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L577
-  .L576:
-  cmp rbx, 105
-  jne .L578
-  .L576x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L579
-  .L578:
-  cmp rbx, 104
-  jne .L580
-  .L578x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L581
-  .L580:
-  cmp rbx, 103
-  jne .L582
-  .L580x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L583
-  .L582:
-  cmp rbx, 102
-  jne .L584
-  .L582x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L585
-  .L584:
-  cmp rbx, 101
-  jne .L586
-  .L584x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L587
-  .L586:
-  cmp rbx, 100
-  jne .L588
-  .L586x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L589
-  .L588:
-  cmp rbx, 99
-  jne .L590
-  .L588x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L591
-  .L590:
-  cmp rbx, 98
-  jne .L592
-  .L590x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L593
-  .L592:
-  cmp rbx, 97
-  jne .L594
-  .L592x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L595
-  .L594:
-  cmp rbx, 96
-  jne .L596
-  .L594x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L597
-  .L596:
-  cmp rbx, 95
-  jne .L598
-  .L596x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L599
-  .L598:
-  cmp rbx, 94
-  jne .L600
-  .L598x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L601
-  .L600:
-  cmp rbx, 93
-  jne .L602
-  .L600x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L603
-  .L602:
-  cmp rbx, 92
-  jne .L604
-  .L602x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L605
-  .L604:
-  cmp rbx, 91
-  jne .L606
-  .L604x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L607
-  .L606:
-  cmp rbx, 90
-  jne .L608
-  .L606x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L609
-  .L608:
-  cmp rbx, 89
-  jne .L610
-  .L608x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L611
-  .L610:
-  cmp rbx, 88
-  jne .L612
-  .L610x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L613
-  .L612:
-  cmp rbx, 87
-  jne .L614
-  .L612x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L615
-  .L614:
-  cmp rbx, 86
-  jne .L616
-  .L614x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L617
-  .L616:
-  cmp rbx, 85
-  jne .L618
-  .L616x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L619
-  .L618:
-  cmp rbx, 84
-  jne .L620
-  .L618x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L621
-  .L620:
-  cmp rbx, 83
-  jne .L622
-  .L620x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L623
-  .L622:
-  cmp rbx, 82
-  jne .L624
-  .L622x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L625
-  .L624:
-  cmp rbx, 81
-  jne .L626
-  .L624x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L627
-  .L626:
-  cmp rbx, 80
-  jne .L628
-  .L626x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L629
-  .L628:
-  cmp rbx, 79
-  jne .L630
-  .L628x:
-  lea rax, [rip + rt_zero_ctor]
-  jmp .L631
-  .L630:
-  cmp rbx, 78
-  jne .L632
-  .L630x:
   call rt_alloc16
   mov qword ptr [rbp-168], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, rdx
+  jmp .L483
+  .L482:
+  cmp rbx, 164
+  jne .L484
+  .L482x:
+  call rt_alloc16
+  mov qword ptr [rbp-176], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rdx
+  jmp .L485
+  .L484:
+  cmp rbx, 163
+  jne .L486
+  .L484x:
+  call rt_alloc16
+  mov qword ptr [rbp-184], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rdx
+  jmp .L487
+  .L486:
+  cmp rbx, 162
+  jne .L488
+  .L486x:
+  call rt_alloc16
+  mov qword ptr [rbp-192], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rdx
+  jmp .L489
+  .L488:
+  cmp rbx, 161
+  jne .L490
+  .L488x:
+  call rt_alloc16
+  mov qword ptr [rbp-200], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rdx
+  jmp .L491
+  .L490:
+  cmp rbx, 160
+  jne .L492
+  .L490x:
+  call rt_alloc16
+  mov qword ptr [rbp-208], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rdx
+  jmp .L493
+  .L492:
+  cmp rbx, 159
+  jne .L494
+  .L492x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L495
+  .L494:
+  cmp rbx, 158
+  jne .L496
+  .L494x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L497
+  .L496:
+  cmp rbx, 157
+  jne .L498
+  .L496x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L499
+  .L498:
+  cmp rbx, 156
+  jne .L500
+  .L498x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L501
+  .L500:
+  cmp rbx, 155
+  jne .L502
+  .L500x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L503
+  .L502:
+  cmp rbx, 154
+  jne .L504
+  .L502x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L505
+  .L504:
+  cmp rbx, 153
+  jne .L506
+  .L504x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L507
+  .L506:
+  cmp rbx, 152
+  jne .L508
+  .L506x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L509
+  .L508:
+  cmp rbx, 151
+  jne .L510
+  .L508x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L511
+  .L510:
+  cmp rbx, 150
+  jne .L512
+  .L510x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L513
+  .L512:
+  cmp rbx, 149
+  jne .L514
+  .L512x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L515
+  .L514:
+  cmp rbx, 148
+  jne .L516
+  .L514x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L517
+  .L516:
+  cmp rbx, 147
+  jne .L518
+  .L516x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L519
+  .L518:
+  cmp rbx, 146
+  jne .L520
+  .L518x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L521
+  .L520:
+  cmp rbx, 145
+  jne .L522
+  .L520x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L523
+  .L522:
+  cmp rbx, 144
+  jne .L524
+  .L522x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L525
+  .L524:
+  cmp rbx, 143
+  jne .L526
+  .L524x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L527
+  .L526:
+  cmp rbx, 142
+  jne .L528
+  .L526x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L529
+  .L528:
+  cmp rbx, 141
+  jne .L530
+  .L528x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L531
+  .L530:
+  cmp rbx, 140
+  jne .L532
+  .L530x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L533
+  .L532:
+  cmp rbx, 139
+  jne .L534
+  .L532x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L535
+  .L534:
+  cmp rbx, 138
+  jne .L536
+  .L534x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L537
+  .L536:
+  cmp rbx, 137
+  jne .L538
+  .L536x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L539
+  .L538:
+  cmp rbx, 136
+  jne .L540
+  .L538x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L541
+  .L540:
+  cmp rbx, 135
+  jne .L542
+  .L540x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L543
+  .L542:
+  cmp rbx, 134
+  jne .L544
+  .L542x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L545
+  .L544:
+  cmp rbx, 133
+  jne .L546
+  .L544x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L547
+  .L546:
+  cmp rbx, 132
+  jne .L548
+  .L546x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L549
+  .L548:
+  cmp rbx, 131
+  jne .L550
+  .L548x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L551
+  .L550:
+  cmp rbx, 130
+  jne .L552
+  .L550x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L553
+  .L552:
+  cmp rbx, 129
+  jne .L554
+  .L552x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L555
+  .L554:
+  cmp rbx, 128
+  jne .L556
+  .L554x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L557
+  .L556:
+  cmp rbx, 127
+  jne .L558
+  .L556x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L559
+  .L558:
+  cmp rbx, 126
+  jne .L560
+  .L558x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L561
+  .L560:
+  cmp rbx, 125
+  jne .L562
+  .L560x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L563
+  .L562:
+  cmp rbx, 124
+  jne .L564
+  .L562x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L565
+  .L564:
+  cmp rbx, 123
+  jne .L566
+  .L564x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L567
+  .L566:
+  cmp rbx, 122
+  jne .L568
+  .L566x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L569
+  .L568:
+  cmp rbx, 121
+  jne .L570
+  .L568x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L571
+  .L570:
+  cmp rbx, 120
+  jne .L572
+  .L570x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L573
+  .L572:
+  cmp rbx, 119
+  jne .L574
+  .L572x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L575
+  .L574:
+  cmp rbx, 118
+  jne .L576
+  .L574x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L577
+  .L576:
+  cmp rbx, 117
+  jne .L578
+  .L576x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L579
+  .L578:
+  cmp rbx, 116
+  jne .L580
+  .L578x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L581
+  .L580:
+  cmp rbx, 115
+  jne .L582
+  .L580x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L583
+  .L582:
+  cmp rbx, 114
+  jne .L584
+  .L582x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L585
+  .L584:
+  cmp rbx, 113
+  jne .L586
+  .L584x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L587
+  .L586:
+  cmp rbx, 112
+  jne .L588
+  .L586x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L589
+  .L588:
+  cmp rbx, 111
+  jne .L590
+  .L588x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L591
+  .L590:
+  cmp rbx, 110
+  jne .L592
+  .L590x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L593
+  .L592:
+  cmp rbx, 109
+  jne .L594
+  .L592x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L595
+  .L594:
+  cmp rbx, 108
+  jne .L596
+  .L594x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L597
+  .L596:
+  cmp rbx, 107
+  jne .L598
+  .L596x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L599
+  .L598:
+  cmp rbx, 106
+  jne .L600
+  .L598x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L601
+  .L600:
+  cmp rbx, 105
+  jne .L602
+  .L600x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L603
+  .L602:
+  cmp rbx, 104
+  jne .L604
+  .L602x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L605
+  .L604:
+  cmp rbx, 103
+  jne .L606
+  .L604x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L607
+  .L606:
+  cmp rbx, 102
+  jne .L608
+  .L606x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L609
+  .L608:
+  cmp rbx, 101
+  jne .L610
+  .L608x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L611
+  .L610:
+  cmp rbx, 100
+  jne .L612
+  .L610x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L613
+  .L612:
+  cmp rbx, 99
+  jne .L614
+  .L612x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L615
+  .L614:
+  cmp rbx, 98
+  jne .L616
+  .L614x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L617
+  .L616:
+  cmp rbx, 97
+  jne .L618
+  .L616x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L619
+  .L618:
+  cmp rbx, 96
+  jne .L620
+  .L618x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L621
+  .L620:
+  cmp rbx, 95
+  jne .L622
+  .L620x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L623
+  .L622:
+  cmp rbx, 94
+  jne .L624
+  .L622x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L625
+  .L624:
+  cmp rbx, 93
+  jne .L626
+  .L624x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L627
+  .L626:
+  cmp rbx, 92
+  jne .L628
+  .L626x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L629
+  .L628:
+  cmp rbx, 91
+  jne .L630
+  .L628x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L631
+  .L630:
+  cmp rbx, 90
+  jne .L632
+  .L630x:
+  lea rax, [rip + rt_zero_ctor]
   jmp .L633
   .L632:
-  cmp rbx, 77
+  cmp rbx, 89
   jne .L634
   .L632x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L635
   .L634:
-  cmp rbx, 76
+  cmp rbx, 88
   jne .L636
   .L634x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L637
   .L636:
-  cmp rbx, 75
+  cmp rbx, 87
   jne .L638
   .L636x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L639
   .L638:
-  cmp rbx, 74
+  cmp rbx, 86
   jne .L640
   .L638x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L641
   .L640:
-  cmp rbx, 73
+  cmp rbx, 85
   jne .L642
   .L640x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L643
   .L642:
-  cmp rbx, 72
+  cmp rbx, 84
   jne .L644
   .L642x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L645
   .L644:
-  cmp rbx, 71
+  cmp rbx, 83
   jne .L646
   .L644x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L647
   .L646:
-  cmp rbx, 70
+  cmp rbx, 82
   jne .L648
   .L646x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L649
   .L648:
-  cmp rbx, 69
+  cmp rbx, 81
   jne .L650
   .L648x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L651
   .L650:
-  cmp rbx, 68
+  cmp rbx, 80
   jne .L652
   .L650x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L653
   .L652:
-  cmp rbx, 67
+  cmp rbx, 79
   jne .L654
   .L652x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L655
   .L654:
-  cmp rbx, 66
+  cmp rbx, 78
   jne .L656
   .L654x:
-  lea rax, [rip + rt_zero_ctor]
+  call rt_alloc16
+  mov qword ptr [rbp-216], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, rdx
   jmp .L657
   .L656:
-  cmp rbx, 65
+  cmp rbx, 77
   jne .L658
   .L656x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L659
   .L658:
-  cmp rbx, 64
+  cmp rbx, 76
   jne .L660
   .L658x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L661
   .L660:
-  cmp rbx, 63
+  cmp rbx, 75
   jne .L662
   .L660x:
-  call rt_alloc16
-  mov qword ptr [rbp-176], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 3
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L663
   .L662:
-  cmp rbx, 62
+  cmp rbx, 74
   jne .L664
   .L662x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L665
   .L664:
-  cmp rbx, 61
+  cmp rbx, 73
   jne .L666
   .L664x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L667
   .L666:
-  cmp rbx, 60
+  cmp rbx, 72
   jne .L668
   .L666x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L669
   .L668:
-  cmp rbx, 59
+  cmp rbx, 71
   jne .L670
   .L668x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L671
   .L670:
-  cmp rbx, 58
+  cmp rbx, 70
   jne .L672
   .L670x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L673
   .L672:
-  cmp rbx, 57
+  cmp rbx, 69
   jne .L674
   .L672x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L675
   .L674:
-  cmp rbx, 56
+  cmp rbx, 68
   jne .L676
   .L674x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L677
   .L676:
-  cmp rbx, 55
+  cmp rbx, 67
   jne .L678
   .L676x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L679
   .L678:
-  cmp rbx, 54
+  cmp rbx, 66
   jne .L680
   .L678x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L681
   .L680:
-  cmp rbx, 53
+  cmp rbx, 65
   jne .L682
   .L680x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L683
   .L682:
-  cmp rbx, 52
+  cmp rbx, 64
   jne .L684
   .L682x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L685
   .L684:
-  cmp rbx, 51
+  cmp rbx, 63
   jne .L686
   .L684x:
-  lea rax, [rip + rt_zero_ctor]
+  call rt_alloc16
+  mov qword ptr [rbp-224], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov rax, rdx
   jmp .L687
   .L686:
-  cmp rbx, 50
+  cmp rbx, 62
   jne .L688
   .L686x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L689
   .L688:
-  cmp rbx, 49
+  cmp rbx, 61
   jne .L690
   .L688x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L691
   .L690:
-  cmp rbx, 48
+  cmp rbx, 60
   jne .L692
   .L690x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L693
   .L692:
-  cmp rbx, 47
+  cmp rbx, 59
   jne .L694
   .L692x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L695
   .L694:
-  cmp rbx, 46
+  cmp rbx, 58
   jne .L696
   .L694x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L697
   .L696:
-  cmp rbx, 45
+  cmp rbx, 57
   jne .L698
   .L696x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L699
   .L698:
-  cmp rbx, 44
+  cmp rbx, 56
   jne .L700
   .L698x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L701
   .L700:
-  cmp rbx, 43
+  cmp rbx, 55
   jne .L702
   .L700x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L703
   .L702:
-  cmp rbx, 42
+  cmp rbx, 54
   jne .L704
   .L702x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L705
   .L704:
-  cmp rbx, 41
+  cmp rbx, 53
   jne .L706
   .L704x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L707
   .L706:
-  cmp rbx, 40
+  cmp rbx, 52
   jne .L708
   .L706x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L709
   .L708:
-  cmp rbx, 39
+  cmp rbx, 51
   jne .L710
   .L708x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L711
   .L710:
-  cmp rbx, 38
+  cmp rbx, 50
   jne .L712
   .L710x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L713
   .L712:
-  cmp rbx, 37
+  cmp rbx, 49
   jne .L714
   .L712x:
-  call rt_alloc16
-  mov qword ptr [rbp-184], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 3
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L715
   .L714:
-  cmp rbx, 36
+  cmp rbx, 48
   jne .L716
   .L714x:
-  call rt_alloc16
-  mov qword ptr [rbp-192], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 3
-  mov rax, rdx
+  lea rax, [rip + rt_zero_ctor]
   jmp .L717
   .L716:
-  cmp rbx, 35
+  cmp rbx, 47
   jne .L718
   .L716x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L719
   .L718:
-  cmp rbx, 34
+  cmp rbx, 46
   jne .L720
   .L718x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L721
   .L720:
-  cmp rbx, 33
+  cmp rbx, 45
   jne .L722
   .L720x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L723
   .L722:
-  cmp rbx, 32
+  cmp rbx, 44
   jne .L724
   .L722x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L725
   .L724:
-  cmp rbx, 31
+  cmp rbx, 43
   jne .L726
   .L724x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L727
   .L726:
-  cmp rbx, 30
+  cmp rbx, 42
   jne .L728
   .L726x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L729
   .L728:
-  cmp rbx, 29
+  cmp rbx, 41
   jne .L730
   .L728x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L731
   .L730:
-  cmp rbx, 28
+  cmp rbx, 40
   jne .L732
   .L730x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L733
   .L732:
-  cmp rbx, 27
+  cmp rbx, 39
   jne .L734
   .L732x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L735
   .L734:
-  cmp rbx, 26
+  cmp rbx, 38
   jne .L736
   .L734x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L737
   .L736:
-  cmp rbx, 25
+  cmp rbx, 37
   jne .L738
   .L736x:
-  lea rax, [rip + rt_zero_ctor]
+  call rt_alloc16
+  mov qword ptr [rbp-232], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov rax, rdx
   jmp .L739
   .L738:
-  cmp rbx, 24
+  cmp rbx, 36
   jne .L740
   .L738x:
-  lea rax, [rip + rt_zero_ctor]
+  call rt_alloc16
+  mov qword ptr [rbp-240], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 3
+  mov rax, rdx
   jmp .L741
   .L740:
-  cmp rbx, 23
+  cmp rbx, 35
   jne .L742
   .L740x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L743
   .L742:
-  cmp rbx, 22
+  cmp rbx, 34
   jne .L744
   .L742x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L745
   .L744:
-  cmp rbx, 21
+  cmp rbx, 33
   jne .L746
   .L744x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L747
   .L746:
-  cmp rbx, 20
+  cmp rbx, 32
   jne .L748
   .L746x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L749
   .L748:
-  cmp rbx, 19
+  cmp rbx, 31
   jne .L750
   .L748x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L751
   .L750:
-  cmp rbx, 18
+  cmp rbx, 30
   jne .L752
   .L750x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L753
   .L752:
-  cmp rbx, 17
+  cmp rbx, 29
   jne .L754
   .L752x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L755
   .L754:
-  cmp rbx, 16
+  cmp rbx, 28
   jne .L756
   .L754x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L757
   .L756:
-  cmp rbx, 15
+  cmp rbx, 27
   jne .L758
   .L756x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L759
   .L758:
-  cmp rbx, 14
+  cmp rbx, 26
   jne .L760
   .L758x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L761
   .L760:
-  cmp rbx, 13
+  cmp rbx, 25
   jne .L762
   .L760x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L763
   .L762:
-  cmp rbx, 12
+  cmp rbx, 24
   jne .L764
   .L762x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L765
   .L764:
-  cmp rbx, 11
+  cmp rbx, 23
   jne .L766
   .L764x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L767
   .L766:
-  cmp rbx, 10
+  cmp rbx, 22
   jne .L768
   .L766x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L769
   .L768:
-  cmp rbx, 9
+  cmp rbx, 21
   jne .L770
   .L768x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L771
   .L770:
-  cmp rbx, 8
+  cmp rbx, 20
   jne .L772
   .L770x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L773
   .L772:
-  cmp rbx, 7
+  cmp rbx, 19
   jne .L774
   .L772x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L775
   .L774:
-  cmp rbx, 6
+  cmp rbx, 18
   jne .L776
   .L774x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L777
   .L776:
-  cmp rbx, 5
+  cmp rbx, 17
   jne .L778
   .L776x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L779
   .L778:
-  cmp rbx, 4
+  cmp rbx, 16
   jne .L780
   .L778x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L781
   .L780:
-  cmp rbx, 3
+  cmp rbx, 15
   jne .L782
   .L780x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L783
   .L782:
-  cmp rbx, 2
+  cmp rbx, 14
   jne .L784
   .L782x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L785
   .L784:
-  cmp rbx, 1
+  cmp rbx, 13
   jne .L786
   .L784x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L787
   .L786:
-  test rbx, rbx
+  cmp rbx, 12
   jne .L788
   .L786x:
   lea rax, [rip + rt_zero_ctor]
   jmp .L789
   .L788:
+  cmp rbx, 11
+  jne .L790
+  .L788x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L791
+  .L790:
+  cmp rbx, 10
+  jne .L792
+  .L790x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L793
+  .L792:
+  cmp rbx, 9
+  jne .L794
+  .L792x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L795
+  .L794:
+  cmp rbx, 8
+  jne .L796
+  .L794x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L797
+  .L796:
+  cmp rbx, 7
+  jne .L798
+  .L796x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L799
+  .L798:
+  cmp rbx, 6
+  jne .L800
+  .L798x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L801
+  .L800:
+  cmp rbx, 5
+  jne .L802
+  .L800x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L803
+  .L802:
+  cmp rbx, 4
+  jne .L804
+  .L802x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L805
+  .L804:
+  cmp rbx, 3
+  jne .L806
+  .L804x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L807
+  .L806:
+  cmp rbx, 2
+  jne .L808
+  .L806x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L809
+  .L808:
+  cmp rbx, 1
+  jne .L810
+  .L808x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L811
+  .L810:
+  test rbx, rbx
+  jne .L812
+  .L810x:
+  lea rax, [rip + rt_zero_ctor]
+  jmp .L813
+  .L812:
   call rt_trap_impossible
+  .L813:
+  .L811:
+  .L809:
+  .L807:
+  .L805:
+  .L803:
+  .L801:
+  .L799:
+  .L797:
+  .L795:
+  .L793:
+  .L791:
   .L789:
   .L787:
   .L785:
@@ -3457,12 +3589,6 @@ vuna_Vunac_x46_Base_x46_RuntimeSym_x46_rtTargetSupportOf:
   .L413:
   .L411:
   .L409:
-  .L407:
-  .L405:
-  .L403:
-  .L401:
-  .L399:
-  .L397:
   mov rsp, rbp
   pop rbp
   add rsp, 8
