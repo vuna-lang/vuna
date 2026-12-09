@@ -1,0 +1,8 @@
+[package]
+name = "export-pkg"
+
+[export]
+modules = ["P", "Q"]
+
+[dependencies]
+vuna-base = "/home/grass/workspace/personal/vuna/.local/worktrees/native-batch/packages/base"

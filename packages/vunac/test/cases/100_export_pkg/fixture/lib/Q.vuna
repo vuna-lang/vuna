@@ -1,0 +1,8 @@
+module Q where
+import P
+
+export v : T
+v = f
+
+export r : Int
+r = (R { x = 7 }).x

@@ -1,0 +1,5 @@
+module D where
+
+-- harmless note
+export f : Int -> Int
+f x = x

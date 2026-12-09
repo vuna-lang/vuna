@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/100_export_axiom"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "check", "$WORK"]
+merge = true
+exit = 0
+

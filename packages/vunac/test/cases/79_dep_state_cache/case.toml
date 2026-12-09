@@ -1,0 +1,30 @@
+[case]
+id = "steps_native/79_dep_state_cache"
+cost = "slow"
+matrix = "tool"
+areas = ["tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_LOG=debug VUNA_PKG_STATE=\"$TMPDIR/state\" \"$VUNA\" check \"$WORK/mid\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["dep-build=dep"]
+
+[[observe]]
+exec = ["sh", "-c", "cp \"$WORK/variants/D_string.vuna\" \"$WORK/dep/lib/D.vuna\"; VUNA_LOG=debug VUNA_PKG_STATE=\"$TMPDIR/state\" \"$VUNA\" check \"$WORK/mid\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["TC_TypeMismatch"]
+
+[[observe]]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/state\"; VUNA_LOG=debug VUNA_PKG_STATE=\"$TMPDIR/state\" \"$VUNA\" check \"$WORK/mid\" 2>&1"]
+merge = true
+exit = 1
+out-contains = ["dep-build=dep", "TC_TypeMismatch"]

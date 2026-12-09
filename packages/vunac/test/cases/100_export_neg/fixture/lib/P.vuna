@@ -1,0 +1,5 @@
+module P where
+
+export data T(A) : Type where
+  A : T
+  B : T

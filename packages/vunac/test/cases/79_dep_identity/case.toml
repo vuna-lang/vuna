@@ -5,85 +5,44 @@ matrix = "tool"
 areas = ["tests"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/di\"; rm -rf \"$S\"; mkdir -p \"$S/dep/lib\" \"$S/mid/lib\" \"$S/mid/app\"; printf \"[package]\\nname = \\\"dep\\\"\\n[export]\\nmodules = [\\\"D\\\"]\\n\" > \"$S/dep/vuna.toml\"; printf \"module D where\\n\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/dep/lib/D.vuna\"; printf \"[package]\\nname = \\\"mid\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies.dep]\\npath = \\\"../dep\\\"\\n\" > \"$S/mid/vuna.toml\"; printf \"module M where\\n\\nimport D\\n\\nexport g : Int\\ng = f 1\\n\" > \"$S/mid/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = g\\n\" > \"$S/mid/app/Main.vuna\"; \"$VUNA\" check \"$S/dep\" >/dev/null 2>&1 && \"$VUNA\" check \"$S/mid\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "\"$VUNA\" check \"$WORK/dep\" >/dev/null 2>&1 && \"$VUNA\" check \"$WORK/mid\" >/dev/null 2>&1"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/di\"; printf \"module D where\\n\\n-- harmless note\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/dep/lib/D.vuna\"; \"$VUNA\" check \"$S/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$S/mid\" 2>&1'"]
+exec = ["sh", "-c", "cp \"$WORK/variants/D_comment.vuna\" \"$WORK/dep/lib/D.vuna\"; \"$VUNA\" check \"$WORK/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$WORK/mid\" 2>&1"]
 merge = true
-timeout = 300
 exit = 0
 out-contains = ["dep-identity=dep verdict=manifest"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/di\"; printf \"\\n# dep note\\n\" >> \"$S/dep/vuna.toml\"; \"$VUNA\" check \"$S/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$S/mid\" 2>&1'"]
+exec = ["sh", "-c", "cp \"$WORK/variants/mid/vuna.toml\" \"$WORK/mid/vuna.toml\"; \"$VUNA\" check \"$WORK/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$WORK/mid\" 2>&1"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/di\"; printf \"module D where\\n\\n-- harmless note\\nexport f : Int -> Int\\nf x = 1\\n\" > \"$S/dep/lib/D.vuna\"; \"$VUNA\" check \"$S/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$S/mid\" 2>&1'"]
+exec = ["sh", "-c", "cp \"$WORK/variants/D_f1.vuna\" \"$WORK/dep/lib/D.vuna\"; \"$VUNA\" check \"$WORK/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$WORK/mid\" 2>&1"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/di\"; printf \"module D where\\n\\n-- harmless note\\nexport f : Int -> Int\\nf x = 1\\n\\nexport opaque h : Int\\nh = 7\\n\" > \"$S/dep/lib/D.vuna\"; \"$VUNA\" check \"$S/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$S/mid\" 2>&1'"]
+exec = ["sh", "-c", "cp \"$WORK/variants/D_f1h7.vuna\" \"$WORK/dep/lib/D.vuna\"; \"$VUNA\" check \"$WORK/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$WORK/mid\" 2>&1"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/di\"; printf \"module D where\\n\\n-- harmless note\\nexport f : Int -> Int\\nf x = 1\\n\\nexport opaque h : Int\\nh = 8\\n\" > \"$S/dep/lib/D.vuna\"; \"$VUNA\" check \"$S/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$S/mid\" 2>&1'"]
+exec = ["sh", "-c", "cp \"$WORK/variants/D_f1h8.vuna\" \"$WORK/dep/lib/D.vuna\"; \"$VUNA\" check \"$WORK/dep\" >/dev/null 2>&1; VUNA_LOG=debug \"$VUNA\" check \"$WORK/mid\" 2>&1"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/di\"; \"$VUNA\" check \"$S/mid\" >/dev/null 2>&1'"]
+exec = ["$VUNA", "check", "$WORK/mid"]
 merge = true
-timeout = 300
 exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/dsw\"; rm -rf \"$S\"; mkdir -p \"$S/dep/lib\" \"$S/mid/lib\" \"$S/mid/app\"; printf \"[package]\\nname = \\\"dep\\\"\\n[export]\\nmodules = [\\\"D\\\"]\\n\" > \"$S/dep/vuna.toml\"; printf \"module D where\\n\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/dep/lib/D.vuna\"; printf \"[package]\\nname = \\\"mid\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies.dep]\\npath = \\\"../dep\\\"\\n\" > \"$S/mid/vuna.toml\"; printf \"module M where\\n\\nimport D\\n\\nexport g : Int\\ng = f 1\\n\" > \"$S/mid/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = g\\n\" > \"$S/mid/app/Main.vuna\"; \"$VUNA\" check \"$S/dep\" >/dev/null 2>&1 && \"$VUNA\" check \"$S/mid\" >/dev/null 2>&1'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/dsw\"; printf \"module D where\\n\\nexport f : Int -> String\\nf x = \\\"s\\\"\\n\" > \"$S/dep/lib/D.vuna\"; VUNA_LOG=debug \"$VUNA\" check \"$S/mid\" 2>&1'"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/dsc\"; rm -rf \"$S\"; mkdir -p \"$S/dep/lib\" \"$S/mid/lib\" \"$S/mid/app\"; printf \"[package]\\nname = \\\"dep\\\"\\n[export]\\nmodules = [\\\"D\\\"]\\n\" > \"$S/dep/vuna.toml\"; printf \"module D where\\n\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/dep/lib/D.vuna\"; printf \"[package]\\nname = \\\"mid\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies.dep]\\npath = \\\"../dep\\\"\\n\" > \"$S/mid/vuna.toml\"; printf \"module M where\\n\\nimport D\\n\\nexport g : Int\\ng = f 1\\n\" > \"$S/mid/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = g\\n\" > \"$S/mid/app/Main.vuna\"; VUNA_LOG=debug VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/mid\" 2>&1'"]
-merge = true
-timeout = 300
-exit = 0
-out-contains = ["dep-build=dep"]
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/dsc\"; printf \"module D where\\n\\nexport f : Int -> String\\nf x = \\\"s\\\"\\n\" > \"$S/dep/lib/D.vuna\"; VUNA_LOG=debug VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/mid\" 2>&1'"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["TC_TypeMismatch"]
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/dsc\"; rm -rf \"$S/state\"; VUNA_LOG=debug VUNA_PKG_STATE=\"$S/state\" \"$VUNA\" check \"$S/mid\" 2>&1'"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["dep-build=dep", "TC_TypeMismatch"]
