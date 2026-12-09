@@ -56,6 +56,7 @@
 | `vunac` | `compiler` | check / build / pack / compile；裸 flag（`vuna --typed`）也转给它（已删 flag 提示的真源） |
 | `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/dev`，默认随产品安装 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
+| `vuna-target-llvm` | `target-llvm` | `--target llvm` 的实验性后端：读 IR 编码、写 `main.ll` + `runtime.c` + 能力告警 |
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
 没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/vunac/app/Debug/NativeIr.vuna`
@@ -69,9 +70,9 @@ describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 
 `nix` 侧把入口与工具链装进同一个 `$out/bin`，因此 `nix profile install` / `systemPackages`
 合并 bin 目录后 `vuna <cmd>` 直接可用；`VUNA_EXEC_PATH` 用于 Bin 目录不共享的安装方式。
 
-## 后端插件协议（`vuna-target-wasm`）
+## 后端插件协议（`vuna-target-wasm` / `vuna-target-llvm`）
 
-`--target native` 在编译器进程内完成，不走插件协议。wasm 仍是独立进程插件：编译器把
+`--target native` 在编译器进程内完成，不走插件协议。wasm 与 LLVM 是独立进程插件：编译器把
 DT 检查 + Lowering 后的 IR 编码成字节（`Vuna.Ir.Codec.encodeProgram`），再以子进程调用：
 
 ```console

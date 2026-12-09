@@ -14,6 +14,7 @@ let
       pkgs = pkgsFor system;
       ocamlTools = common.ocamlTools pkgs;
       wasmTools = common.wasmTools pkgs;
+      llvmTools = common.llvmTools pkgs;
       e2eTools = common.e2eTools pkgs;
       packages = import ./packages.nix {
         inherit pkgs ocamlTools srcRoot;
@@ -33,6 +34,7 @@ let
         packages.vuna-test
         packages.vunac-seed
         packages.vuna-target-wasm
+        packages.vuna-target-llvm
       ];
       automation = {
         cli = packages.vuna-cli;
@@ -121,6 +123,7 @@ let
                 automation.dev
                 packages.vunac-ocaml-seed
                 packages.vuna-target-wasm
+                packages.vuna-target-llvm
                 packages.vuna-builtin-artifact
                 packages.vuna-native-ir
               ]
@@ -178,6 +181,34 @@ let
             shellHook = ''
               if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
                 echo "vuna OCaml shell — OCaml $(ocaml -version)（不含 vunac-seed；需要时用 nix shell .#vunac-ocaml-seed）"
+              fi
+            '';
+          };
+
+          # LLVM 后端环境：OCaml 工具链 + clang / llc / opt。后端只发文本 IR，
+          # 产物由 clang 汇编链接；这里不装 wasm 工具，保持依赖面最小。
+          llvm = pkgs.mkShell {
+            packages =
+              ocamlTools
+              ++ llvmTools
+              ++ [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.diffutils
+                pkgs.findutils
+                pkgs.gawk
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.jq
+                pkgs.util-linux
+                pkgs.git
+              ];
+            shellHook = ''
+              if root=$(git rev-parse --show-toplevel 2>/dev/null); then
+                export VUNA_BASE="$root/packages/base"
+              fi
+              if [ -t 1 ] && [ -z "''${NIX_DEVSHELL_QUIET:-}" ]; then
+                echo "vuna LLVM shell — clang $(clang --version | head -1)"
               fi
             '';
           };

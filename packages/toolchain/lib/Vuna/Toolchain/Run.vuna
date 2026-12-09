@@ -1,6 +1,6 @@
 -- | `vuna run`：构建并运行包的可执行入口（工具链，永不进 seed 闭包）。
 --
--- 参数模型：`vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native]
+-- 参数模型：`vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native|llvm]
 -- [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS]
 -- [DIR] [-- ARG]...`。按**第一个** `--` 切分：前段是 vuna 自己的参数，后段原样透传给
 -- 被运行的程序（参数与子进程退出码都不改）。`DIR` 默认 `.`，
@@ -62,7 +62,7 @@ runRun args =
             [dir] => runGo parsed passthrough dir
             _ =>
               runError
-                "usage: vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native] [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [DIR] [-- ARG]..."
+                "usage: vuna run [--no-build] [--release] [--opt N] [--target ocaml|wasm|native|llvm] [--package NAME] [--out DIR] [--cpus auto|0|N] [--mem-limit SIZE] [--timeout SECS] [DIR] [-- ARG]..."
 
 -- | 内部：十进制解析：字符必须全是数字（至少一位），否则 `Nothing`。
 --   `acc` 用 -1 表示「还没见到数字」。
@@ -209,12 +209,12 @@ runGo parsed passthrough dir =
       if validRunTarget t then
         runGoValid parsed passthrough dir
       else
-        runError "invalid --target ${t}: expected --target ocaml|wasm|native"
+        runError "invalid --target ${t}: expected --target ocaml|wasm|native|llvm"
     Nothing => runGoValid parsed passthrough dir
 
 -- | 内部：`--target` 的取值与 `vuna build` 一致；未知目标是用法的错，不静默回落。
 validRunTarget : String -> Bool
-validRunTarget t = t == "ocaml" || t == "wasm" || t == "native"
+validRunTarget t = t == "ocaml" || t == "wasm" || t == "native" || t == "llvm"
 
 -- | 内部：检查目录、加载包、选目标包，最后构建并执行。
 -- 目录 / 用法错误返回 2，包加载失败返回 1。

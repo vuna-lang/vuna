@@ -82,6 +82,7 @@ for f in $(for d in \
   packages/target-ocaml/lib/Vuna \
   packages/vunac/app/Vuna \
   packages/target-wasm/lib/Vuna \
+  packages/target-llvm/lib/Vuna \
   packages/dev/lib/Vuna \
   packages/core/lib \
   packages/base/lib; do

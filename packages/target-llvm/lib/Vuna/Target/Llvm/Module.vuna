@@ -1,0 +1,1084 @@
+-- | IrProgram → 文本 LLVM IR。
+--
+-- 入口沿 `IrDef` 依赖做闭包初始化，随后按入口钩子打印展示值。值统一用 `i64`
+-- 承载：Int / Nat / Bool 是 63-bit 打标整数，其余值是指向堆块 / 字符串 / 闭包的指针。
+-- 这段发射器只覆盖纯子集；未实现的符号或 IR 形状返回 `LlvmUnsupported`，不生成
+-- 运行期兜底。
+module Vuna.Target.Llvm.Module where
+
+import Base
+import Base.Data.Bool as Bool
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Result as Result
+import Base.Data.String as String
+import Vuna.Ir.Model
+import Vuna.Ir.Sym
+import Vuna.Ir.Synthetic as Synthetic
+import Vuna.Ir.Analysis as Analysis
+import Vunac.Base.RuntimeSym
+import Vuna.Target.Llvm.Model
+import Vuna.Target.Llvm.Runtime
+
+-- ---------------------------------------------------------------
+-- 运行期符号映射
+-- ---------------------------------------------------------------
+-- | 契约符号 → C 运行期函数名；`Nothing` = 该符号不在纯子集内。
+export rtcNameOf : IrRtSym -> Maybe String
+rtcNameOf (RtC RtAdd) = Just "rt_add"
+rtcNameOf (RtC RtSub) = Just "rt_sub"
+rtcNameOf (RtC RtMul) = Just "rt_mul"
+rtcNameOf (RtC RtDiv) = Just "rt_div"
+rtcNameOf (RtC RtBitAnd) = Just "rt_bit_and"
+rtcNameOf (RtC RtBitOr) = Just "rt_bit_or"
+rtcNameOf (RtC RtBitXor) = Just "rt_bit_xor"
+rtcNameOf (RtC RtBitNot) = Just "rt_bit_not"
+rtcNameOf (RtC RtBitShl) = Just "rt_bit_shl"
+rtcNameOf (RtC RtBitShr) = Just "rt_bit_shr"
+rtcNameOf (RtC RtConcat) = Just "rt_concat"
+rtcNameOf (RtC RtAndThen) = Just "rt_and_then"
+rtcNameOf (RtC RtOrElse) = Just "rt_or_else"
+rtcNameOf (RtC RtStrFromInt) = Just "rt_str_from_int"
+rtcNameOf (RtC RtStrLength) = Just "rt_str_length"
+rtcNameOf (RtC RtStrHash) = Just "rt_str_hash"
+rtcNameOf (RtC RtStrAt) = Just "rt_str_at"
+rtcNameOf (RtC RtStrSubstring) = Just "rt_str_substring"
+rtcNameOf (RtC RtStrShow) = Just "rt_str_show"
+rtcNameOf (RtC RtErase) = Just "rt_erase"
+rtcNameOf (RtC RtPrimToObj) = Just "rt_erase"
+rtcNameOf (RtC RtPrimFromObj) = Just "rt_erase"
+rtcNameOf (RtC RtEffectId) = Just "rt_effect_id"
+rtcNameOf (RtC RtNatAdd) = Just "rt_nat_add"
+rtcNameOf (RtC RtNatSub) = Just "rt_nat_sub"
+rtcNameOf (RtC RtNatMul) = Just "rt_nat_mul"
+rtcNameOf (RtC RtNatDiv) = Just "rt_nat_div"
+rtcNameOf (RtC RtNatToInt) = Just "rt_nat_to_int"
+rtcNameOf (RtC RtNatFromInt) = Just "rt_nat_from_int"
+rtcNameOf (RtC RtFail) = Just "rt_fail"
+rtcNameOf (RtC RtAssert) = Just "rt_assert"
+rtcNameOf (RtC RtTodo) = Just "rt_todo"
+rtcNameOf (RtC RtEqInt) = Just "rt_eq_int"
+rtcNameOf (RtC RtNeqInt) = Just "rt_neq_int"
+rtcNameOf (RtC RtLtInt) = Just "rt_lt_int"
+rtcNameOf (RtC RtLeInt) = Just "rt_le_int"
+rtcNameOf (RtC RtGtInt) = Just "rt_gt_int"
+rtcNameOf (RtC RtGeInt) = Just "rt_ge_int"
+rtcNameOf (RtC RtEqStr) = Just "rt_eq_str"
+rtcNameOf (RtC RtNeqStr) = Just "rt_neq_str"
+rtcNameOf (RtC RtLtStr) = Just "rt_lt_str"
+rtcNameOf (RtC RtLeStr) = Just "rt_le_str"
+rtcNameOf (RtC RtGtStr) = Just "rt_gt_str"
+rtcNameOf (RtC RtGeStr) = Just "rt_ge_str"
+rtcNameOf (RtC RtLtBool) = Just "rt_lt_bool"
+rtcNameOf (RtC RtLeBool) = Just "rt_le_bool"
+rtcNameOf (RtC RtGtBool) = Just "rt_gt_bool"
+rtcNameOf (RtC RtGeBool) = Just "rt_ge_bool"
+rtcNameOf (RtC RtIrNatSucc) = Just "rt_nat_succ"
+rtcNameOf (RtC RtIrShowInt) = Just "rt_show_int"
+rtcNameOf (RtC RtIrShowNat) = Just "rt_show_nat"
+rtcNameOf (RtC RtIrShowStr) = Just "rt_show_str"
+rtcNameOf (RtC RtIrShowBool) = Just "rt_show_bool"
+rtcNameOf (RtC RtPrimMrefNew) = Just "rt_mref_new"
+rtcNameOf (RtC RtPrimMrefRead) = Just "rt_mref_read"
+rtcNameOf (RtC RtPrimMrefWrite) = Just "rt_mref_write"
+rtcNameOf (RtC RtArrayLength) = Just "rt_array_length"
+rtcNameOf (RtC RtArrayEmpty) = Just "rt_array_empty"
+rtcNameOf (RtC RtArrayGet) = Just "rt_array_get"
+rtcNameOf (RtC RtArraySet) = Just "rt_array_set"
+rtcNameOf (RtC RtArrayInsertAt) = Just "rt_array_insert_at"
+rtcNameOf (RtC RtArrayRemoveAt) = Just "rt_array_remove_at"
+rtcNameOf (RtC RtArrayMake) = Just "rt_array_make"
+rtcNameOf (RtC RtPrimVecToArray) = Just "rt_erase"
+rtcNameOf (RtC RtPrimVecFromArray) = Just "rt_erase"
+rtcNameOf (RtC RtPrimVecGet) = Just "rt_array_get"
+rtcNameOf (RtC RtStrConcatMany) = Just "rt_str_concat_many"
+rtcNameOf (RtC RtArrayFromList) = Just "rt_array_from_list"
+rtcNameOf (RtC RtArrayToList) = Just "rt_array_to_list"
+rtcNameOf (RtC RtStrUnpack) = Just "rt_str_unpack"
+rtcNameOf (RtC RtStrPack) = Just "rt_str_pack"
+rtcNameOf _ = Nothing
+
+rtcSymbolText : IrRtSym -> String
+rtcSymbolText sym = irRtSymText sym
+
+-- ---------------------------------------------------------------
+-- 小工具
+-- ---------------------------------------------------------------
+count : List a -> Int
+count [] = 0
+count (_ :: xs) = 1 + count xs
+
+indexedPairs : List a -> List (a, Int)
+indexedPairs xs = pairFrom 0 xs
+
+pairFrom : Int -> List a -> List (a, Int)
+pairFrom _ [] = []
+pairFrom i (x :: xs) = (x, i) :: pairFrom (i + 1) xs
+
+liveBinders : List IrBinder -> List IrBinder
+liveBinders bs = List.filter binderLive bs
+
+binderLive : IrBinder -> Bool
+binderLive b = not b.irBinderErased
+
+armTagOf : CaseArm -> Int
+armTagOf a = a.armTag
+
+armLabelOf : CaseArm -> String
+armLabelOf a = a.armLabel
+
+binderAddr : IrBinder -> String
+binderAddr b = "%b" ++ strFromInt b.irBinderId ++ ".addr"
+
+cafName : Int -> String
+cafName i = "@caf_" ++ strFromInt i
+
+memStr : String -> List String -> Bool
+memStr x [] = False
+memStr x (y :: ys) = if x == y then True else memStr x ys
+
+dedupe : List String -> List String
+dedupe xs = List.reverse (dedupeGo xs [])
+
+dedupeGo : List String -> List String -> List String
+dedupeGo [] acc = acc
+dedupeGo (x :: xs) acc = if memStr x acc then dedupeGo xs acc else dedupeGo xs (x :: acc)
+
+rtValueArity : IrRtSym -> Int
+rtValueArity (RtC RtIrNatSucc) = 1
+rtValueArity (RtC RtIrShowInt) = 1
+rtValueArity (RtC RtIrShowNat) = 1
+rtValueArity (RtC RtIrShowStr) = 1
+rtValueArity (RtC RtIrShowBool) = 1
+rtValueArity (RtC RtIrShowFloat) = 1
+rtValueArity (RtC RtIrAt) = 4
+rtValueArity sym = contractArity sym
+
+contractArity : IrRtSym -> Int
+contractArity (RtC c) = irInlineArity (irRtContractSymText c)
+contractArity (RtM _) = 0
+
+declareOf : String -> Int -> String
+declareOf name arity =
+  if name == "rt_erase" then
+    "declare i64 @rt_erase(i64, ...)"
+  else if arity <= 0 then
+    "declare i64 @" ++ name ++ "()"
+  else
+    "declare i64 @" ++ name ++ "(" ++ joinI64 arity ++ ")"
+
+joinI64 : Int -> String
+joinI64 n = if n <= 0 then "" else if n == 1 then "i64" else String.join ", " (repeatI64 n)
+
+repeatI64 : Int -> List String
+repeatI64 n = if n <= 0 then [] else "i64" :: repeatI64 (n - 1)
+
+gcName : Int -> String
+gcName n = "L" ++ strFromInt n
+
+-- ---------------------------------------------------------------
+-- 字符串常量
+-- ---------------------------------------------------------------
+llvmHex : Int -> String
+llvmHex n = strSubstring n 1 "0123456789ABCDEF"
+
+llvmEscape : String -> String
+llvmEscape s = concatMapEscape 0 (strLength s) s
+
+concatMapEscape : Int -> Int -> String -> String
+concatMapEscape i n s =
+  if i >= n then
+    ""
+  else
+    let
+      c = strAt s i
+      rest = concatMapEscape (i + 1) n s
+    in case escapeOf c of
+      Just rep => rep ++ rest
+      Nothing => if c >= 32 && c <= 126 then strSubstring i 1 s ++ rest else "\\" ++ llvmHex (c / 16) ++ llvmHex (c - ((c / 16) * 16)) ++ rest
+
+escapeOf : Int -> Maybe String
+escapeOf c = lookupInt c [(92, "\\5C"), (34, "\\22"), (10, "\\0A"), (13, "\\0D"), (9, "\\09")]
+
+lookupInt : Int -> List (Int, String) -> Maybe String
+lookupInt _ [] = Nothing
+lookupInt k ((n, v) :: rest) = if k == n then Just v else lookupInt k rest
+
+-- ---------------------------------------------------------------
+-- 发射入口
+-- ---------------------------------------------------------------
+export build : IrProgram -> Bool -> Result (String, String)
+build program printResult =
+  let
+    program0 = Synthetic.stripRtLocsProgram program
+    unit = irProgUnitOf program0
+    allDefs = concatMap irGroupDefs unit.irUnitGroups
+    fams = famShapesOf unit.irUnitTyDecls
+  in case unit.irUnitEntry of
+    Nothing => Err "llvm target: no main definition"
+    Just entry =>
+      if irEntryIsActionOf entry then
+        Err "llvm target: effectful entry is not implemented"
+      else
+        let
+          showSeed =
+            case irEntryShowOf entry of
+              IrGlobal name => [name]
+              _ => []
+          seeds = append [irEntryMainOf entry] (append showSeed (irEntryHandlersOf entry))
+          defs = Analysis.reachableDefs seeds allDefs
+          defMap = map (\p => (irDefName (firstOf p), secondOf p)) (indexedPairs defs)
+        in case emitDefs 1000000 fams defMap (indexedPairs defs) emptyLlState of
+          Err e => Err e
+          Ok p =>
+            case emitEntry 1000000 fams defMap entry printResult (secondOf p) of
+              Err e => Err e
+              Ok q => Ok (renderAll defs (firstOf p) (firstOf q, secondOf q))
+
+emitDefs : Int -> List FamShape -> List (String, Int) -> List (IrDef, Int) -> LlState -> Result (List String, LlState)
+emitDefs _ _ _ [] st = Ok ([], st)
+emitDefs fuel fams defMap ((d, i) :: rest) st =
+  case irDefBody d of
+    Nothing => Err (llvmErrText (LlvmInternal ("definition without body: " ++ irDefName d)))
+    Just body =>
+      case emitExpr (fuel - 1) fams defMap [] st body of
+        Err e => Err e
+        Ok em =>
+          let
+            fn =
+              "define i64 @init_"
+                ++ strFromInt i
+                ++ "() {\n" ++ joinLines em.emLines ++ "  ret i64 " ++ em.emVal ++ "\n}\n"
+          in case emitDefs 1000000 fams defMap rest em.emState of
+            Err e => Err e
+            Ok p => Ok (fn :: firstOf p, secondOf p)
+
+emitEntry : Int -> List FamShape -> List (String, Int) -> IrEntry -> Bool -> LlState -> Result (String, LlState)
+emitEntry fuel fams defMap entry printResult st =
+  case irEntryShowOf entry of
+    IrRt sym =>
+      let
+        showExpr = IrRtApp sym [IrGlobal (irEntryMainOf entry)]
+      in if not printResult then
+        Ok ("define i32 @main(i32 %argc, i8** %argv) {\n  call void @vuna_init()\n  ret i32 0\n}", st)
+      else
+        case emitExpr (fuel - 1) fams defMap [] st showExpr of
+          Err e => Err e
+          Ok em =>
+            let
+              n = em.emState.lsNext
+              p = tmpName "p" n
+              body = "define i32 @main(i32 %argc, i8** %argv) {\n" ++ "  call void @vuna_init()\n" ++ joinLines em.emLines ++ "  " ++ p ++ " = call i64 @rt_println(i64 " ++ em.emVal ++ ")\n  ret i32 0\n}"
+              st1 = { em.emState | lsNext = n + 1, lsDecls = "declare i64 @rt_println(i64)" :: em.emState.lsDecls }
+            in Ok (body, st1)
+    _ => Err "llvm target: custom Show entry is not supported"
+
+-- ---------------------------------------------------------------
+-- 表达式
+-- ---------------------------------------------------------------
+emitExpr : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Result Emitted
+emitExpr fuel fams defMap env st ir =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case ir of
+      IrVar b =>
+        let
+          n = st.lsNext
+          t = tmpName "v" n
+        in Ok (Emitted ["  " ++ t ++ " = load i64, i64* " ++ binderAddr b] t { st | lsNext = n + 1 })
+      IrGlobal name =>
+        case List.lookupPair name defMap of
+          Nothing => Err (llvmErrText (LlvmInternal ("unknown global: " ++ name)))
+          Just i =>
+            let
+              n = st.lsNext
+              t = tmpName "v" n
+            in Ok (Emitted ["  " ++ t ++ " = load i64, i64* " ++ cafName i] t { st | lsNext = n + 1 })
+      IrInt n =>
+        let
+          a = st.lsNext
+          b = st.lsNext + 1
+          ta = tmpName "i" a
+          tb = tmpName "i" b
+        in Ok (Emitted ["  " ++ ta ++ " = mul i64 " ++ strFromInt n ++ ", 2", "  " ++ tb ++ " = add i64 " ++ ta ++ ", 1"] tb { st | lsNext = b + 1 })
+      IrBool b => Ok (Emitted [] (if b then "3" else "1") st)
+      IrStr s =>
+        let
+          k = st.lsStrNext
+          n = strLength s
+          g = "@.str." ++ strFromInt k
+          bytes = llvmEscape s
+          decl = g ++ " = private unnamed_addr constant [" ++ strFromInt (n + 1) ++ " x i8] c\"" ++ bytes ++ "\\00\""
+          a = st.lsNext
+          t = tmpName "s" a
+          gep = "getelementptr inbounds ([" ++ strFromInt (n + 1) ++ " x i8], [" ++ strFromInt (n + 1) ++ " x i8]* " ++ g ++ ", i64 0, i64 0)"
+          line = "  " ++ t ++ " = call i64 @rt_str_const(ptr " ++ gep ++ ", i64 " ++ strFromInt n ++ ")"
+        in Ok (Emitted [line] t { st | lsNext = a + 1, lsStrNext = k + 1, lsStrs = decl :: st.lsStrs, lsDecls = "declare i64 @rt_str_const(ptr, i64)" :: st.lsDecls })
+      IrFloatLit _ => Err "llvm target: Float is not implemented"
+      IrCast _ _ inner => emitExpr (fuel - 1) fams defMap env st inner
+      IrTail inner => emitExpr (fuel - 1) fams defMap env st inner
+      IrLet binders v body =>
+        case binders of
+          [] => emitExpr (fuel - 1) fams defMap env st body
+          [b] =>
+            bindE (emitExpr (fuel - 1) fams defMap env st v) (
+                \vl =>
+                  \vv =>
+                    \st1 =>
+                      let
+                        storeLine = "  " ++ binderAddr b ++ " = alloca i64\n  store i64 " ++ vv ++ ", i64* " ++ binderAddr b
+                        env1 = if b.irBinderErased then env else b :: env
+                      in bindE (emitExpr (fuel - 1) fams defMap env1 st1 body) (\bl => \bv => \st2 => Ok (Emitted (append vl (append [storeLine] bl)) bv st2))
+              )
+          _ => Err "llvm target: multi-binder let is not implemented"
+      IrIf c t e => emitIf (fuel - 1) fams defMap env st c t e
+      IrCase scrutTyM _ sc alts => emitCase (fuel - 1) fams defMap env st (Maybe.fromMaybe IrTyOpaque scrutTyM) sc alts
+      IrNatCase sc _ zeroA succA catchA => emitNatCase (fuel - 1) fams defMap env st sc zeroA succA catchA
+      IrConcatMany parts => emitConcatMany (fuel - 1) fams defMap env st parts
+      IrCtor fam ctor _ args => emitCtor (fuel - 1) fams defMap env st fam ctor args
+      IrProj e fam field _ => emitProj (fuel - 1) fams defMap env st e fam field
+      IrRecUpd e fam updates _ => emitRecUpd (fuel - 1) fams defMap env st e fam updates
+      IrApp _ _ _ => emitApp (fuel - 1) fams defMap env st ir
+      IrLam binders _ body => emitClosure (fuel - 1) fams defMap env st binders body
+      IrRt sym => emitRtValue (fuel - 1) fams defMap env st sym
+      IrRtApp sym args => emitRtApp (fuel - 1) fams defMap env st sym args
+      IrEffThunk _ _ _ _ prim =>
+        let
+          n = st.lsNext
+          b = mkIrBinderArm (0 - (n + 1000000)) 0
+          st1 = { st | lsNext = n + 1 }
+        in emitClosure (fuel - 1) fams defMap env st1 [b] prim
+
+emitApp : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Result Emitted
+emitApp fuel fams defMap env st ir =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    let
+      flat = collectApps ir
+      head = firstOf flat
+      args = secondOf flat
+    in case head of
+      IrLam binders _ body => applyLam (fuel - 1) fams defMap env st binders args body
+      IrRt sym => emitRtApp (fuel - 1) fams defMap env st sym args
+      IrVar _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrGlobal _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrCtor _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrProj _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrRecUpd _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrRtApp _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrCast _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrInt _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrStr _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrBool _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrFloatLit _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrLet _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrApp _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrTail _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrIf _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrCase _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrNatCase _ _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrConcatMany _ => applyGeneric (fuel - 1) fams defMap env st head args
+      IrEffThunk _ _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
+
+applyGeneric : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> List Ir -> Result Emitted
+applyGeneric fuel fams defMap env st head args =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case args of
+      [] => emitExpr (fuel - 1) fams defMap env st head
+      x :: xs =>
+        bindE (emitExpr (fuel - 1) fams defMap env st head) (
+            \hl =>
+              \hv =>
+                \st1 =>
+                  bindE (emitExpr (fuel - 1) fams defMap env st1 x) (
+                      \xl =>
+                        \xv =>
+                          \st2 =>
+                            let
+                              n = st2.lsNext
+                              cp = tmpName "cp" n
+                              code = tmpName "code" n
+                              cf = tmpName "cf" n
+                              r = tmpName "r" n
+                              callLines = ["  " ++ cp ++ " = inttoptr i64 " ++ hv ++ " to i64*", "  " ++ code ++ " = load i64, i64* " ++ cp, "  " ++ cf ++ " = inttoptr i64 " ++ code ++ " to i64 (i64, i64)*", "  " ++ r ++ " = call i64 " ++ cf ++ "(i64 " ++ hv ++ ", i64 " ++ xv ++ ")"]
+                            in case applyRest (fuel - 1) fams defMap env { st2 | lsNext = n + 1 } r xs of
+                              Err e => Err e
+                              Ok p => Ok (Emitted (append hl (append xl (append callLines p.t3_0))) p.t3_1 p.t3_2)
+                    )
+          )
+
+applyRest : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> List Ir -> Result (List String, String, LlState)
+applyRest fuel _ _ _ st v [] =
+  if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], v, st)
+applyRest fuel fams defMap env st v (x :: xs) =
+  bindE (emitExpr (fuel - 1) fams defMap env st x) (
+      \xl =>
+        \xv =>
+          \st1 =>
+            let
+              n = st1.lsNext
+              cp = tmpName "cp" n
+              code = tmpName "code" n
+              cf = tmpName "cf" n
+              r = tmpName "r" n
+              callLines = ["  " ++ cp ++ " = inttoptr i64 " ++ v ++ " to i64*", "  " ++ code ++ " = load i64, i64* " ++ cp, "  " ++ cf ++ " = inttoptr i64 " ++ code ++ " to i64 (i64, i64)*", "  " ++ r ++ " = call i64 " ++ cf ++ "(i64 " ++ v ++ ", i64 " ++ xv ++ ")"]
+            in case applyRest (fuel - 1) fams defMap env { st1 | lsNext = n + 1 } r xs of
+              Err e => Err e
+              Ok p => Ok (append xl (append callLines p.t3_0), p.t3_1, p.t3_2)
+    )
+
+collectApps : Ir -> (Ir, List Ir)
+collectApps (IrApp _ f a) =
+  let
+    p = collectApps f
+  in (firstOf p, append (secondOf p) [a])
+collectApps e = (e, [])
+
+applyLam : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List IrBinder -> List Ir -> Ir -> Result Emitted
+applyLam fuel fams defMap env st binders args body =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case binders of
+      [] => emitExpr (fuel - 1) fams defMap env st body
+      [b] =>
+        case args of
+          [] => emitExpr (fuel - 1) fams defMap env st body
+          x :: xs =>
+            let
+              e = IrLet [b] x (if listEmpty xs then body else IrApp Nothing body (headOr body xs))
+            in emitExpr (fuel - 1) fams defMap env st e
+      b :: rest =>
+        case args of
+          [] => emitExpr (fuel - 1) fams defMap env st (IrLam binders Nothing body)
+          x :: xs =>
+            let
+              e = IrLet [b] x (if listEmpty xs then IrLam rest Nothing body else IrApp Nothing (IrLam rest Nothing body) (headOr body xs))
+            in emitExpr (fuel - 1) fams defMap env st e
+
+headOr : a -> List a -> a
+headOr d [] = d
+headOr _ (x :: _) = x
+
+listEmpty : List a -> Bool
+listEmpty [] = True
+listEmpty _ = False
+
+emitIf : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Ir -> Ir -> Result Emitted
+emitIf fuel fams defMap env st c t e =
+  bindE (emitExpr (fuel - 1) fams defMap env st c) (
+      \cl =>
+        \cv =>
+          \st1 =>
+            let
+              n = st1.lsNext
+              cond = tmpName "ifc" n
+              thenL = gcName n ++ "T"
+              elseL = gcName n ++ "F"
+              joinL = gcName n ++ "J"
+              res = tmpName "ifr" n
+              resAddr = res ++ ".addr"
+              pre = ["  " ++ cond ++ " = icmp ne i64 " ++ cv ++ ", 1", "  " ++ resAddr ++ " = alloca i64", "  br i1 " ++ cond ++ ", label %" ++ thenL ++ ", label %" ++ elseL, thenL ++ ":"]
+            in bindE (emitExpr (fuel - 1) fams defMap env { st1 | lsNext = n + 1 } t) (
+                \tl =>
+                  \tv =>
+                    \st2 =>
+                      bindE (emitExpr (fuel - 1) fams defMap env st2 e) (
+                          \el =>
+                            \ev =>
+                              \st3 =>
+                                let
+                                  joinLines = append tl (append ["  store i64 " ++ tv ++ ", i64* " ++ resAddr, "  br label %" ++ joinL, elseL ++ ":"] (append el ["  store i64 " ++ ev ++ ", i64* " ++ resAddr, "  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]))
+                                in Ok (Emitted (append cl (append pre joinLines)) res st3)
+                        )
+              )
+    )
+
+emitCase : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> IrTy -> Ir -> List IrAlt -> Result Emitted
+emitCase fuel fams defMap env st _scrutTy sc alts =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    bindE (emitExpr (fuel - 1) fams defMap env st sc) (
+        \sl =>
+          \sv =>
+            \st1 =>
+              let
+                n = st1.lsNext
+                p = tmpName "cp" n
+                tag = tmpName "ct" n
+                res = tmpName "cr" n
+                resAddr = res ++ ".addr"
+                joinL = gcName n ++ "J"
+                defaultL = gcName n ++ "D"
+                arms = List.mapMaybe (\pair => armOf fams n (firstOf pair) (secondOf pair)) (indexedPairs alts)
+                catchM = firstCatch (indexedPairs alts)
+                switchTarget =
+                  case catchM of
+                    Just pair => armLabel n (secondOf pair)
+                    Nothing => defaultL
+                switchCases = map (\a => "i64 " ++ strFromInt (armTagOf a) ++ ", label %" ++ armLabelOf a) arms
+                switchLine = "  switch i64 " ++ tag ++ ", label %" ++ switchTarget ++ " [" ++ String.join " " switchCases ++ "]"
+                pre = ["  " ++ p ++ " = inttoptr i64 " ++ sv ++ " to i64*", "  " ++ tag ++ " = load i64, i64* " ++ p, "  " ++ resAddr ++ " = alloca i64", switchLine]
+              in case emitArms (fuel - 1) fams defMap env { st1 | lsNext = n + 1 } p sv resAddr joinL n (indexedPairs alts) of
+                Err e => Err e
+                Ok q =>
+                  let
+                    defaultBlock =
+                      case catchM of
+                        Just _ => []
+                        Nothing => [defaultL ++ ":", "  unreachable"]
+                    joinBlock = [joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]
+                  in Ok (Emitted (append sl (append pre (append (firstOf q) (append defaultBlock joinBlock)))) res (secondOf q))
+      )
+
+hasCtor : IrAlt -> Bool
+hasCtor alt =
+  case irAltCtorOf alt of
+    Just _ => True
+    Nothing => False
+
+firstCatch : List (IrAlt, Int) -> Maybe (IrAlt, Int)
+firstCatch [] = Nothing
+firstCatch (p :: rest) = if hasCtor (firstOf p) then firstCatch rest else Just p
+
+armOf : List FamShape -> Int -> IrAlt -> Int -> Maybe CaseArm
+armOf fams n alt k =
+  case irAltCtorOf alt of
+    Nothing => Nothing
+    Just pair =>
+      case famShapeOf (firstOf pair) fams of
+        Nothing => Nothing
+        Just shape =>
+          case ctorShapeOf (secondOf pair) shape of
+            Nothing => Just (CaseArm (armLabel n k) alt 0)
+            Just cs => Just (CaseArm (armLabel n k) alt cs.csTag)
+
+armLabel : Int -> Int -> String
+armLabel n k = gcName n ++ "A" ++ strFromInt k
+
+firstArm : (CaseArm -> Bool) -> List CaseArm -> Maybe CaseArm
+firstArm _ [] = Nothing
+firstArm pred (a :: rest) = if pred a then Just a else firstArm pred rest
+
+emitArms : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> String -> String -> String -> Int -> List (IrAlt, Int) -> Result (List String, LlState)
+emitArms fuel _ _ _ st _ _ _ _ _ [] =
+  if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], st)
+emitArms fuel fams defMap env st p sv resAddr joinL n ((alt, k) :: rest) =
+  case emitArm (fuel - 1) fams defMap env st p sv resAddr joinL n alt k of
+    Err e => Err e
+    Ok q =>
+      case emitArms (fuel - 1) fams defMap env (secondOf q) p sv resAddr joinL n rest of
+        Err e => Err e
+        Ok r => Ok (append (firstOf q) (firstOf r), secondOf r)
+
+emitArm : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> String -> String -> String -> Int -> IrAlt -> Int -> Result (List String, LlState)
+emitArm fuel fams defMap env st p sv resAddr joinL n alt k =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    let
+      binders = liveBinders (irAltBindersOf alt)
+      bindInfo =
+        case irAltCtorOf alt of
+          Nothing => Ok (catchBindLines sv binders n)
+          Just pair =>
+            case famShapeOf (firstOf pair) fams of
+              Nothing => Err ("llvm target: unknown data family: " ++ firstOf pair)
+              Just shape =>
+                case ctorShapeOf (secondOf pair) shape of
+                  Nothing => Ok (fieldBindLines p binders 1 (n * 64 + k))
+                  Just cs => if count binders /= cs.csArity then Err ("llvm target: case binder count mismatch: " ++ secondOf pair) else Ok (fieldBindLines p binders 1 (n * 64 + k))
+    in case bindInfo of
+      Err e => Err e
+      Ok bl => bindE (emitExpr (fuel - 1) fams defMap env st (irAltBodyOf alt)) (\xl => \xv => \st1 => Ok (append [armLabel n k ++ ":"] (append bl (append xl ["  store i64 " ++ xv ++ ", i64* " ++ resAddr, "  br label %" ++ joinL])), st1))
+
+catchBindLines : String -> List IrBinder -> Int -> List String
+catchBindLines _ [] _ = []
+catchBindLines sv [b] _ =
+  ["  " ++ binderAddr b ++ " = alloca i64", "  store i64 " ++ sv ++ ", i64* " ++ binderAddr b]
+catchBindLines _ _ _ = []
+
+fieldBindLines : String -> List IrBinder -> Int -> Int -> List String
+fieldBindLines _ [] _ _ = []
+fieldBindLines p (b :: bs) i base =
+  let
+    g = tmpName ("fg" ++ strFromInt base ++ "_") i
+    v = tmpName ("fv" ++ strFromInt base ++ "_") i
+    l0 = "  " ++ binderAddr b ++ " = alloca i64"
+    l1 = "  " ++ g ++ " = getelementptr inbounds i64, i64* " ++ p ++ ", i64 " ++ strFromInt i
+    l2 = "  " ++ v ++ " = load i64, i64* " ++ g
+    l3 = "  store i64 " ++ v ++ ", i64* " ++ binderAddr b
+  in l0 :: l1 :: l2 :: l3 :: fieldBindLines p bs (i + 1) base
+
+emitNatCase : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Result Emitted
+emitNatCase fuel fams defMap env st sc zeroA succA catchA =
+  bindE (emitExpr (fuel - 1) fams defMap env st sc) (
+      \sl =>
+        \sv =>
+          \st1 =>
+            let
+              n = st1.lsNext
+              cond = tmpName "nc" n
+              zeroL = gcName n ++ "Z"
+              recL = gcName n ++ "R"
+              joinL = gcName n ++ "J"
+              res = tmpName "nr" n
+              resAddr = res ++ ".addr"
+              succVal = tmpName "succ" n
+              pre = ["  " ++ cond ++ " = icmp eq i64 " ++ sv ++ ", 1", "  " ++ resAddr ++ " = alloca i64", "  br i1 " ++ cond ++ ", label %" ++ zeroL ++ ", label %" ++ recL, zeroL ++ ":"]
+              recAlt =
+                case succA of
+                  Just a => Just (a, Just succVal)
+                  Nothing =>
+                    case catchA of
+                      Just a => Just (a, Just sv)
+                      Nothing => Nothing
+            in case emitMaybeAlt (fuel - 1) fams defMap env { st1 | lsNext = n + 1 } Nothing resAddr joinL zeroA of
+              Err e => Err e
+              Ok z =>
+                let
+                  zeroLines = append (firstOf z) ["  br label %" ++ joinL, recL ++ ":", "  " ++ succVal ++ " = sub i64 " ++ sv ++ ", 2"]
+                in case recAlt of
+                  Nothing => Ok (Emitted (append sl (append pre (append zeroLines ["  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]))) res (secondOf z))
+                  Just pair =>
+                    case emitMaybeAlt (fuel - 1) fams defMap env (secondOf z) (secondOf pair) resAddr joinL (Just (firstOf pair)) of
+                      Err e => Err e
+                      Ok s =>
+                        let
+                          recLines = append (firstOf s) ["  br label %" ++ joinL, joinL ++ ":", "  " ++ res ++ " = load i64, i64* " ++ resAddr]
+                        in Ok (Emitted (append sl (append pre (append zeroLines recLines))) res (secondOf s))
+    )
+
+emitMaybeAlt : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Maybe String -> String -> String -> Maybe IrAlt -> Result (List String, LlState)
+emitMaybeAlt fuel _ _ _ st _ _ _ Nothing =
+  if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], st)
+emitMaybeAlt fuel fams defMap env st bindVal resAddr joinL (Just alt) =
+  let
+    binders = liveBinders (irAltBindersOf alt)
+  in case binders of
+    [] =>
+      bindE
+        (emitExpr (fuel - 1) fams defMap env st (irAltBodyOf alt))
+        (\bl => \bv => \st1 => Ok (append bl ["  store i64 " ++ bv ++ ", i64* " ++ resAddr], st1))
+    [b] =>
+      let
+        storeLine =
+          case bindVal of
+            Nothing => "  " ++ binderAddr b ++ " = alloca i64\n  store i64 1, i64* " ++ binderAddr b
+            Just v =>
+              "  "
+                ++ binderAddr b ++ " = alloca i64\n  store i64 " ++ v ++ ", i64* " ++ binderAddr b
+      in bindE
+        (emitExpr (fuel - 1) fams defMap env st (irAltBodyOf alt))
+        (\bl => \bv => \st1 => Ok (append [storeLine] (append bl ["  store i64 " ++ bv ++ ", i64* " ++ resAddr]), st1))
+    _ => Err "llvm target: alternative with multiple binders is not implemented"
+
+emitConcatMany : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List Ir -> Result Emitted
+emitConcatMany fuel _ _ _ st [] =
+  if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok (Emitted [] "1" st)
+emitConcatMany fuel fams defMap env st (p :: ps) =
+  bindE (emitExpr (fuel - 1) fams defMap env st p) (
+      \pl =>
+        \pv =>
+          \st1 =>
+            case ps of
+              [] => Ok (Emitted pl pv st1)
+              _ => bindE (emitConcatMany (fuel - 1) fams defMap env st1 ps) (\rl => \rv => \st2 => emitRtAppDirect (fuel - 1) fams defMap env st2 (append pl rl) "rt_concat" 2 [pv, rv])
+    )
+
+emitCtor : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> String -> List Ir -> Result Emitted
+emitCtor fuel fams defMap env st fam ctor args =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case famShapeOf fam fams of
+      Nothing => Err ("llvm target: unknown data family: " ++ fam)
+      Just shape =>
+        let
+          tagArity =
+            case ctorShapeOf ctor shape of
+              Just cs => Just (cs.csTag, cs.csArity)
+              Nothing => if shape.fsSize > 0 then Just (0, shape.fsSize) else Just (0, count args)
+        in case tagArity of
+          Nothing => Err ("llvm target: unknown constructor: " ++ fam ++ "." ++ ctor)
+          Just ta =>
+            let
+              tag = firstOf ta
+              arity = secondOf ta
+            in if count args /= arity then
+              Err ("llvm target: constructor arity mismatch: " ++ fam ++ "." ++ ctor)
+            else
+              case emitArgs (fuel - 1) fams defMap env st args of
+                Err e => Err e
+                Ok a =>
+                  let
+                    argLines = a.t3_0
+                    vals = a.t3_1
+                    st1 = a.t3_2
+                    n = st1.lsNext
+                    p = tmpName "hp" n
+                    q = tmpName "hq" n
+                    r = tmpName "hr" n
+                    recLike =
+                      case ctorShapeOf ctor shape of
+                        Just _ => False
+                        Nothing => shape.fsSize > 0
+                    bytes = if recLike then arity * 8 else (arity + 1) * 8
+                    allocLine = "  " ++ p ++ " = call ptr @rt_alloc(i64 " ++ strFromInt bytes ++ ")"
+                    castLine = "  " ++ q ++ " = bitcast ptr " ++ p ++ " to i64*"
+                    tagStore = if recLike then [] else ["  store i64 " ++ strFromInt tag ++ ", i64* " ++ q]
+                    fieldStores = fieldStoreLines q vals (if recLike then 0 else 1) n
+                    retLine = "  " ++ r ++ " = ptrtoint ptr " ++ p ++ " to i64"
+                    st2 = { st1 | lsNext = n + 1, lsDecls = "declare ptr @rt_alloc(i64)" :: st1.lsDecls }
+                  in Ok (Emitted (append argLines (append [allocLine, castLine] (append tagStore (append fieldStores [retLine])))) r st2)
+
+fieldStoreLines : String -> List String -> Int -> Int -> List String
+fieldStoreLines _ [] _ _ = []
+fieldStoreLines q (v :: vs) i base =
+  let
+    g = tmpName ("fs" ++ strFromInt base ++ "_") i
+    line = "  " ++ g ++ " = getelementptr inbounds i64, i64* " ++ q ++ ", i64 " ++ strFromInt i
+    st = "  store i64 " ++ v ++ ", i64* " ++ g
+  in line :: st :: fieldStoreLines q vs (i + 1) base
+
+emitProj : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> String -> String -> Result Emitted
+emitProj fuel fams defMap env st e fam field =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case famShapeOf fam fams of
+      Nothing => Err ("llvm target: unknown data family: " ++ fam)
+      Just shape =>
+        case fieldIndexOf field shape of
+          Nothing => Err ("llvm target: unknown record field: " ++ fam ++ "." ++ field)
+          Just idx =>
+            bindE (emitExpr (fuel - 1) fams defMap env st e) (
+                \el =>
+                  \ev =>
+                    \st1 =>
+                      let
+                        n = st1.lsNext
+                        p = tmpName "pp" n
+                        g = tmpName "pg" n
+                        r = tmpName "pr" n
+                        lines = ["  " ++ p ++ " = inttoptr i64 " ++ ev ++ " to i64*", "  " ++ g ++ " = getelementptr inbounds i64, i64* " ++ p ++ ", i64 " ++ strFromInt idx, "  " ++ r ++ " = load i64, i64* " ++ g]
+                      in Ok (Emitted (append el lines) r { st1 | lsNext = n + 1 })
+              )
+
+emitRecUpd : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> String -> List (String, Ir) -> Result Emitted
+emitRecUpd fuel fams defMap env st e fam updates =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case famShapeOf fam fams of
+      Nothing => Err ("llvm target: unknown data family: " ++ fam)
+      Just shape =>
+        if shape.fsSize <= 0 then
+          Err ("llvm target: record update on non-record family: " ++ fam)
+        else
+          bindE (emitExpr (fuel - 1) fams defMap env st e) (
+              \el =>
+                \ev =>
+                  \st1 =>
+                    case emitUpdates (fuel - 1) fams defMap env st1 updates of
+                      Err err => Err err
+                      Ok u =>
+                        let
+                          updLines0 = u.t3_0
+                          uv = u.t3_1
+                          st2 = u.t3_2
+                          n = st2.lsNext
+                          op = tmpName "op" n
+                          np = tmpName "np" n
+                          q = tmpName "nq" n
+                          r = tmpName "nr" n
+                          bytes = shape.fsSize * 8
+                          copyLines = copyFieldLines op q shape.fsSize 0 n
+                          updLines = concatMap (\p => updateStore q shape (firstOf p) (secondOf p) n) uv
+                          lines = append ["  " ++ op ++ " = inttoptr i64 " ++ ev ++ " to i64*", "  " ++ np ++ " = call ptr @rt_alloc(i64 " ++ strFromInt bytes ++ ")", "  " ++ q ++ " = bitcast ptr " ++ np ++ " to i64*"] (append copyLines (append updLines ["  " ++ r ++ " = ptrtoint ptr " ++ np ++ " to i64"]))
+                          st3 = { st2 | lsNext = n + 1, lsDecls = "declare ptr @rt_alloc(i64)" :: st2.lsDecls }
+                        in Ok (Emitted (append el (append updLines0 lines)) r st3)
+            )
+
+copyFieldLines : String -> String -> Int -> Int -> Int -> List String
+copyFieldLines op q size i base =
+  if i >= size then
+    []
+  else
+    let
+      g1 = tmpName ("cg" ++ strFromInt base ++ "_") i
+      g2 = tmpName ("cs" ++ strFromInt base ++ "_") i
+      l1 = "  " ++ g1 ++ " = getelementptr inbounds i64, i64* " ++ op ++ ", i64 " ++ strFromInt i
+      v = tmpName ("cv" ++ strFromInt base ++ "_") i
+      l2 = "  " ++ v ++ " = load i64, i64* " ++ g1
+      l3 = "  " ++ g2 ++ " = getelementptr inbounds i64, i64* " ++ q ++ ", i64 " ++ strFromInt i
+      l4 = "  store i64 " ++ v ++ ", i64* " ++ g2
+    in l1 :: l2 :: l3 :: l4 :: copyFieldLines op q size (i + 1) base
+
+emitUpdates : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List (String, Ir) -> Result (List String, List (String, String), LlState)
+emitUpdates fuel _ _ _ st [] =
+  if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], [], st)
+emitUpdates fuel fams defMap env st ((name, e) :: rest) =
+  bindE (emitExpr (fuel - 1) fams defMap env st e) (
+      \el =>
+        \ev =>
+          \st1 =>
+            case emitUpdates (fuel - 1) fams defMap env st1 rest of
+              Err err => Err err
+              Ok p => Ok (append el p.t3_0, (name, ev) :: p.t3_1, p.t3_2)
+    )
+
+updateStore : String -> FamShape -> String -> String -> Int -> List String
+updateStore q shape name v base =
+  case fieldIndexOf name shape of
+    Nothing => []
+    Just idx =>
+      let
+        g = tmpName ("ug" ++ strFromInt base ++ "_") idx
+      in [
+        "  " ++ g ++ " = getelementptr inbounds i64, i64* " ++ q ++ ", i64 " ++ strFromInt idx,
+        "  store i64 " ++ v ++ ", i64* " ++ g
+      ]
+
+emitArgs : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List Ir -> Result (List String, List String, LlState)
+emitArgs fuel _ _ _ st [] = if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], [], st)
+emitArgs fuel fams defMap env st (x :: xs) =
+  bindE (emitExpr (fuel - 1) fams defMap env st x) (
+      \xl =>
+        \xv =>
+          \st1 =>
+            case emitArgs (fuel - 1) fams defMap env st1 xs of
+              Err e => Err e
+              Ok p => Ok (append xl p.t3_0, xv :: p.t3_1, p.t3_2)
+    )
+
+-- | 直接调用 C 运行期函数并登记 `declare`。
+emitRtAppDirect : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List String -> String -> Int -> List String -> Result Emitted
+emitRtAppDirect _ _ _ _ st argLines name arity vals =
+  let
+    n = st.lsNext
+    r = tmpName "rc" n
+    args = String.join ", " (map (\v => "i64 " ++ v) vals)
+    line = "  " ++ r ++ " = call i64 @" ++ name ++ "(" ++ args ++ ")"
+    st1 = { st | lsNext = n + 1, lsDecls = declareOf name arity :: st.lsDecls }
+  in Ok (Emitted (append argLines [line]) r st1)
+
+emitRtApp : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> IrRtSym -> List Ir -> Result Emitted
+emitRtApp fuel fams defMap env st sym args =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case rtcNameOf sym of
+      Nothing => Err ("llvm target: runtime symbol is not implemented: " ++ rtcSymbolText sym)
+      Just name =>
+        case emitArgs (fuel - 1) fams defMap env st args of
+          Err e => Err e
+          Ok p => emitRtAppDirect (fuel - 1) fams defMap env p.t3_2 p.t3_0 name (count args) p.t3_1
+
+-- ---------------------------------------------------------------
+-- 运行期函数值（`IrRt` 作为一等函数）
+-- ---------------------------------------------------------------
+emitRtValue : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> IrRtSym -> Result Emitted
+emitRtValue fuel fams defMap env st sym =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case rtcNameOf sym of
+      Nothing => Err ("llvm target: runtime symbol value is not implemented: " ++ rtcSymbolText sym)
+      Just name =>
+        let
+          arity = rtValueArity sym
+        in if arity <= 0 then
+          emitRtAppDirect (fuel - 1) fams defMap env st [] name 0 []
+        else
+          let
+            base = st.lsNext
+            texts = map (\level => rtWrapperText name arity base level) (rangeInt 0 arity)
+            st1 = { st | lsNext = base + 1, lsFuncs = append texts st.lsFuncs, lsDecls = declareOf name arity :: st.lsDecls }
+            n = st1.lsNext
+            cp = tmpName "rv" n
+            cq = tmpName "rq" n
+            ci = tmpName "ri" n
+            codeName = "@rtw" ++ strFromInt base ++ "_0"
+            res = tmpName "rr" n
+            lines = ["  " ++ cp ++ " = call ptr @rt_alloc(i64 8)", "  " ++ cq ++ " = bitcast ptr " ++ cp ++ " to i64*", "  " ++ ci ++ " = ptrtoint i64 (i64, i64)* " ++ codeName ++ " to i64", "  store i64 " ++ ci ++ ", i64* " ++ cq, "  " ++ res ++ " = ptrtoint ptr " ++ cp ++ " to i64"]
+            st2 = { st1 | lsNext = n + 1, lsDecls = "declare ptr @rt_alloc(i64)" :: st1.lsDecls }
+          in Ok (Emitted lines res st2)
+
+rangeInt : Int -> Int -> List Int
+rangeInt lo hi = if lo >= hi then [] else lo :: rangeInt (lo + 1) hi
+
+rtWrapperText : String -> Int -> Int -> Int -> String
+rtWrapperText name arity base level =
+  let
+    fn = "@rtw" ++ strFromInt base ++ "_" ++ strFromInt level
+    head = "define i64 " ++ fn ++ "(i64 %env, i64 %arg) {\n  %ep = inttoptr i64 %env to i64*\n"
+  in if level == arity - 1 then
+    let
+      loads = String.join "" (map rtWrapperLoadLine (rangeInt 0 level))
+      captured = rtCapturedArgs level
+      args = append captured ["%arg"]
+      call = "  %wres = call i64 @" ++ name ++ "(" ++ String.join ", " (map (\a => "i64 " ++ a) args) ++ ")\n  ret i64 %wres\n}"
+    in head ++ loads ++ call
+  else
+    let
+      nextFn = "@rtw" ++ strFromInt base ++ "_" ++ strFromInt (level + 1)
+      bytes = (level + 2) * 8
+      alloc = "  %wcp = call ptr @rt_alloc(i64 " ++ strFromInt bytes ++ ")\n"
+      cast = "  %wcq = bitcast ptr %wcp to i64*\n"
+      code = "  %wci = ptrtoint i64 (i64, i64)* " ++ nextFn ++ " to i64\n  store i64 %wci, i64* %wcq\n"
+      copyStrs = map (\i => rtWrapperCopyLine i) (rangeInt 0 level)
+      argStore = "  %wag = getelementptr inbounds i64, i64* %wcq, i64 " ++ strFromInt (level + 1) ++ "\n  store i64 %arg, i64* %wag\n"
+      ret = "  %wrr = ptrtoint ptr %wcp to i64\n  ret i64 %wrr\n}"
+    in head ++ alloc ++ cast ++ code ++ String.join "" copyStrs ++ argStore ++ ret
+
+rtWrapperLoadLine : Int -> String
+rtWrapperLoadLine i =
+  "  %wlg"
+    ++ strFromInt i
+    ++ " = getelementptr inbounds i64, i64* %ep, i64 "
+    ++ strFromInt (i + 1)
+    ++ "\n" ++ "  %wc" ++ strFromInt i ++ " = load i64, i64* %wlg" ++ strFromInt i ++ "\n"
+
+rtCapturedArgs : Int -> List String
+rtCapturedArgs n = map (\i => "%wc" ++ strFromInt i) (rangeInt 0 n)
+
+rtWrapperCopyLine : Int -> String
+rtWrapperCopyLine i =
+  "  %wcg"
+    ++ strFromInt i
+    ++ " = getelementptr inbounds i64, i64* %ep, i64 "
+    ++ strFromInt (i + 1)
+    ++ "\n"
+    ++ "  %wc"
+    ++ strFromInt i
+    ++ " = load i64, i64* %wcg"
+    ++ strFromInt i
+    ++ "\n"
+    ++ "  %wdg"
+    ++ strFromInt i
+    ++ " = getelementptr inbounds i64, i64* %wcq, i64 "
+    ++ strFromInt (i + 1)
+    ++ "\n" ++ "  store i64 %wc" ++ strFromInt i ++ ", i64* %wdg" ++ strFromInt i ++ "\n"
+
+-- ---------------------------------------------------------------
+-- 闭包
+-- ---------------------------------------------------------------
+emitClosure : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List IrBinder -> Ir -> Result Emitted
+emitClosure fuel fams defMap env st binders body =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case binders of
+      [] => emitCodeAndClosure (fuel - 1) fams defMap env st Nothing body
+      [b] => emitCodeAndClosure (fuel - 1) fams defMap env st (Just b) body
+      b :: rest => emitClosure (fuel - 1) fams defMap env st [b] (IrLam rest Nothing body)
+
+emitCodeAndClosure : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Maybe IrBinder -> Ir -> Result Emitted
+emitCodeAndClosure fuel fams defMap env st binderM body =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    let
+      captures = liveBinders env
+      n0 = st.lsNext
+      lamId = n0
+      codeName = "@lam" ++ strFromInt lamId
+      st1 = { st | lsNext = n0 + 1 }
+      env1 =
+        case binderM of
+          Nothing => captures
+          Just b => append captures [b]
+    in case emitExpr (fuel - 1) fams defMap env1 st1 body of
+      Err e => Err e
+      Ok em =>
+        let
+          captureLoads = captureLineList 0 captures lamId
+          binderStore =
+            case binderM of
+              Nothing => []
+              Just b => ["  " ++ binderAddr b ++ " = alloca i64", "  store i64 %arg, i64* " ++ binderAddr b]
+          codeText = "define i64 " ++ codeName ++ "(i64 %env, i64 %arg) {\n  %ep = inttoptr i64 %env to i64*\n" ++ joinLines captureLoads ++ joinLines binderStore ++ joinLines em.emLines ++ "  ret i64 " ++ em.emVal ++ "\n}"
+          st2 = { em.emState | lsFuncs = codeText :: em.emState.lsFuncs }
+          n1 = st2.lsNext
+          cp = tmpName "clo" n1
+          cq = tmpName "clq" n1
+          ci = tmpName "cli" n1
+          bytes = (1 + count captures) * 8
+          allocLine = "  " ++ cp ++ " = call ptr @rt_alloc(i64 " ++ strFromInt bytes ++ ")"
+          castLine = "  " ++ cq ++ " = bitcast ptr " ++ cp ++ " to i64*"
+          codePt = "  " ++ ci ++ " = ptrtoint i64 (i64, i64)* " ++ codeName ++ " to i64"
+          codeStore = "  store i64 " ++ ci ++ ", i64* " ++ cq
+          capLines = closureCaptureLines cq 0 captures n1
+          res = tmpName "clr" n1
+          retLine = "  " ++ res ++ " = ptrtoint ptr " ++ cp ++ " to i64"
+          st3 = { st2 | lsNext = n1 + 1, lsDecls = "declare ptr @rt_alloc(i64)" :: st2.lsDecls }
+        in Ok (Emitted (append [allocLine, castLine, codePt, codeStore] (append capLines [retLine])) res st3)
+
+captureLineList : Int -> List IrBinder -> Int -> List String
+captureLineList _ [] _ = []
+captureLineList i (b :: bs) base =
+  let
+    g = tmpName ("ecg" ++ strFromInt base ++ "_") i
+    v = tmpName ("ecv" ++ strFromInt base ++ "_") i
+    l0 = "  " ++ binderAddr b ++ " = alloca i64"
+    l1 = "  " ++ g ++ " = getelementptr inbounds i64, i64* %ep, i64 " ++ strFromInt (i + 1)
+    l2 = "  " ++ v ++ " = load i64, i64* " ++ g
+    l3 = "  store i64 " ++ v ++ ", i64* " ++ binderAddr b
+  in l0 :: l1 :: l2 :: l3 :: captureLineList (i + 1) bs base
+
+closureCaptureLines : String -> Int -> List IrBinder -> Int -> List String
+closureCaptureLines _ _ [] _ = []
+closureCaptureLines q i (b :: bs) base =
+  let
+    v = tmpName ("ccc" ++ strFromInt base ++ "_") i
+    g = tmpName ("ccg" ++ strFromInt base ++ "_") i
+    l1 = "  " ++ v ++ " = load i64, i64* " ++ binderAddr b
+    l2 = "  " ++ g ++ " = getelementptr inbounds i64, i64* " ++ q ++ ", i64 " ++ strFromInt (i + 1)
+    l3 = "  store i64 " ++ v ++ ", i64* " ++ g
+  in l1 :: l2 :: l3 :: closureCaptureLines q (i + 1) bs base
+
+-- ---------------------------------------------------------------
+-- 顶层渲染
+-- ---------------------------------------------------------------
+joinLines : List String -> String
+joinLines [] = ""
+joinLines (x :: xs) = x ++ "\n" ++ joinLines xs
+
+renderAll : List IrDef -> List String -> (String, LlState) -> (String, String)
+renderAll defs initFns p =
+  let
+    entryText = firstOf p
+    st = secondOf p
+    globals = map (\q => cafName (secondOf q) ++ " = global i64 1") (indexedPairs defs)
+    globalsText = joinLines globals
+    strsText = joinLines (reverseStrings st.lsStrs)
+    declsText = joinLines (dedupe st.lsDecls)
+    initText = "define void @vuna_init() {\n" ++ joinLines (initCallLines 0 defs) ++ "  ret void\n}"
+    funcsText = joinLines (reverseStrings st.lsFuncs)
+    ll =
+      "; generated by vuna-target-llvm\n"
+        ++ globalsText
+        ++ "\n"
+        ++ strsText
+        ++ "\n"
+        ++ declsText
+        ++ "\n" ++ initText ++ "\n" ++ joinLines initFns ++ funcsText ++ "\n" ++ entryText ++ "\n"
+  in (ll, llvmRuntimeC)
+
+initCallLines : Int -> List IrDef -> List String
+initCallLines _ [] = []
+initCallLines i (_ :: rest) =
+  let
+    v = tmpName "iv" i
+    l1 = "  " ++ v ++ " = call i64 @init_" ++ strFromInt i ++ "()"
+    l2 = "  store i64 " ++ v ++ ", i64* " ++ cafName i
+  in l1 :: l2 :: initCallLines (i + 1) rest
+
+reverseStrings : List String -> List String
+reverseStrings xs = List.reverse xs

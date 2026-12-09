@@ -57,5 +57,5 @@ describeText =
   "vuna-plugin\t1\tcli\tcompiler\n"
     ++ "cmd\tcheck\tcore\tyes\tyes\t检查包或文件的类型\tvuna check (<file.vuna> | <package-dir>)\n"
     ++ "cmd\tbuild\tcore\tyes\tyes\t构建包的模块状态库（写接口 / 闭合载荷）\tvuna build [--release] [--continue-on-error] (<file.vuna> | <package-dir>)\n"
-    ++ "cmd\tpack\tcore\tyes\tyes\t构建包的可执行入口\tvuna pack [--out DIR] [--package NAME] [--target ocaml|wasm|native] [DIR]\n"
+    ++ "cmd\tpack\tcore\tyes\tyes\t构建包的可执行入口\tvuna pack [--out DIR] [--package NAME] [--target ocaml|wasm|native|llvm] [DIR]\n"
     ++ "cmd\tcompile\tcore\tyes\tyes\t编译包或入口文件到输出目录\tvuna compile (<entry.vuna> | <package-dir>) <out-dir>\n"

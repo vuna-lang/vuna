@@ -1,0 +1,23 @@
+# vuna-target-llvm：LLVM 后端插件（IR → 文本 LLVM IR）。
+#
+# 不在种子闭包内：编译器只把 IR 编码后交给它，再读回诊断与产物文件。
+# 产物是 `main.ll` + `runtime.c`，由编译器生成的 `build.sh` 调用 `clang` 汇编链接。
+[package]
+name = "vuna-target-llvm"
+
+[dependencies]
+vuna-obs = "../obs"
+vuna-base = "../base"
+vunac-base = "../compiler-base"
+vuna-ir = "../ir"
+
+[export]
+modules = [
+  "Vuna.Target.Llvm.Model",
+  "Vuna.Target.Llvm.Module",
+  "Vuna.Target.Llvm.Plugin",
+  "Vuna.Target.Llvm.Runtime",
+]
+
+[test-dependencies]
+vuna-test = "../test"

@@ -1,0 +1,489 @@
+-- | LLVM 后端的 C 运行期模板。
+--
+-- 值表示与 OCaml / native 一致：Int / Nat / Bool 是 63-bit 打标整数；String 是
+-- `[i64 len][bytes…]` 的堆块（指针低 3 位为 0）；record / 变体 / 闭包是 `[字段…]`
+-- 堆块（变体第一个字段是构造子 tag）。运行期只实现契约里的纯子集；未实现的符号在
+-- 后端发射阶段被拒绝，不会生成运行期兜底。
+module Vuna.Target.Llvm.Runtime where
+
+import Base
+
+-- | 生成 `runtime.c` 的内容。运行期函数由 `Vuna.Target.Llvm.Module` 按契约符号
+-- 名字直接调用；这里不依赖头文件搜索路径，`clang` 与 `main.ll` 一起编译。
+export llvmRuntimeC : String
+llvmRuntimeC = """#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef int64_t v;
+
+#define UNTAG(x) ((int64_t)(x) >> 1)
+#define TAG(n) ((((int64_t)(n)) << 1) | 1)
+#define MAXNAT 4611686018427387903LL
+
+static void rt_oom(void) {
+  fputs(\"vuna: runtime error: out of memory\", stderr);
+  fputc(10, stderr);
+  exit(2);
+}
+
+void *rt_alloc(int64_t n) {
+  void *p = calloc(1, (size_t)(n <= 0 ? 8 : n));
+  if (!p) rt_oom();
+  return p;
+}
+
+typedef struct {
+  int64_t len;
+  char data[];
+} RtStr;
+
+static RtStr *rt_str_new(int64_t n) {
+  RtStr *s = (RtStr *)calloc(1, sizeof(RtStr) + (size_t)n + 1);
+  if (!s) rt_oom();
+  s->len = n;
+  return s;
+}
+
+v rt_str_const(const char *p, int64_t n) {
+  RtStr *s = rt_str_new(n);
+  if (n > 0) memcpy(s->data, p, (size_t)n);
+  return (v)(intptr_t)s;
+}
+
+static int64_t rt_str_len(v p) {
+  return ((RtStr *)(intptr_t)p)->len;
+}
+
+static void rt_write_bytes(const char *p, int64_t n) {
+  if (n > 0) fwrite(p, 1, (size_t)n, stdout);
+}
+
+static void rt_eprint_bytes(const char *p, int64_t n) {
+  if (n > 0) fwrite(p, 1, (size_t)n, stderr);
+}
+
+static v rt_str_from_cstr(const char *p) {
+  return rt_str_const(p, (int64_t)strlen(p));
+}
+
+static void rt_fail_str(const char *prefix, v msg) {
+  RtStr *s = (RtStr *)(intptr_t)msg;
+  fputs(\"vuna: \", stderr);
+  fputs(prefix, stderr);
+  rt_eprint_bytes(s->data, s->len);
+  fputc(10, stderr);
+  exit(2);
+}
+
+void rt_fail(v msg) {
+  rt_fail_str(\"runtime error: \", msg);
+}
+
+v rt_assert(v cond, v msg, v x) {
+  if (cond != 3) rt_fail_str(\"assertion failed: \", msg);
+  return x;
+}
+
+void rt_todo(v msg) {
+  rt_fail_str(\"TODO: \", msg);
+}
+
+v rt_erase(v x, ...) {
+  return x;
+}
+
+v rt_println(v p) {
+  RtStr *s = (RtStr *)(intptr_t)p;
+  rt_write_bytes(s->data, s->len);
+  fputc(10, stdout);
+  return 1;
+}
+
+v rt_effect_id(v x) {
+  return TAG(UNTAG(x));
+}
+
+/* ---------------------------------------------------------------- ints */
+
+v rt_add(v a, v b) { return a + b - 1; }
+v rt_sub(v a, v b) { return a - b + 1; }
+v rt_mul(v a, v b) { return (UNTAG(a) * (b - 1)) + 1; }
+
+v rt_div(v a, v b) {
+  int64_t x = UNTAG(a);
+  int64_t y = UNTAG(b);
+  if (y == 0) {
+    fputs(\"vuna: runtime error: division by zero\", stderr);
+    fputc(10, stderr);
+    exit(2);
+  }
+  if (x == (-MAXNAT - 1) && y == -1) return a;
+  return TAG(x / y);
+}
+
+v rt_bit_and(v a, v b) { return TAG(UNTAG(a) & UNTAG(b)); }
+v rt_bit_or(v a, v b) { return TAG(UNTAG(a) | UNTAG(b)); }
+v rt_bit_xor(v a, v b) { return TAG(UNTAG(a) ^ UNTAG(b)); }
+v rt_bit_not(v a) { return TAG(~UNTAG(a)); }
+v rt_bit_shl(v a, v n) {
+  int64_t k = UNTAG(n);
+  if (k < 0 || k >= 63) return TAG(0);
+  return TAG((uint64_t)UNTAG(a) << k);
+}
+
+v rt_bit_shr(v a, v n) {
+  int64_t k = UNTAG(n);
+  if (k < 0 || k >= 63) return TAG(0);
+  uint64_t x = (uint64_t)UNTAG(a) & 0x7fffffffffffffffULL;
+  return TAG((int64_t)(x >> k));
+}
+
+v rt_eq_int(v a, v b) { return TAG(a == b); }
+v rt_neq_int(v a, v b) { return TAG(a != b); }
+v rt_lt_int(v a, v b) { return TAG(a < b); }
+v rt_le_int(v a, v b) { return TAG(a <= b); }
+v rt_gt_int(v a, v b) { return TAG(a > b); }
+v rt_ge_int(v a, v b) { return TAG(a >= b); }
+
+v rt_and_then(v a, v b) { return TAG(a == 3 && b == 3); }
+v rt_or_else(v a, v b) { return TAG(a == 3 || b == 3); }
+
+v rt_lt_bool(v a, v b) { return TAG(a < b); }
+v rt_le_bool(v a, v b) { return TAG(a <= b); }
+v rt_gt_bool(v a, v b) { return TAG(a > b); }
+v rt_ge_bool(v a, v b) { return TAG(a >= b); }
+
+/* ---------------------------------------------------------------- nat */
+
+v rt_nat_succ(v a) {
+  int64_t x = UNTAG(a);
+  if (x >= MAXNAT) return a;
+  return TAG(x + 1);
+}
+
+v rt_nat_add(v a, v b) {
+  __int128 s = (__int128)UNTAG(a) + (__int128)UNTAG(b);
+  if (s > MAXNAT) return TAG(MAXNAT);
+  return TAG((int64_t)s);
+}
+
+v rt_nat_sub(v a, v b) {
+  int64_t x = UNTAG(a);
+  int64_t y = UNTAG(b);
+  if (y >= x) return TAG(0);
+  return TAG(x - y);
+}
+
+v rt_nat_mul(v a, v b) {
+  __int128 s = (__int128)UNTAG(a) * (__int128)UNTAG(b);
+  if (s > MAXNAT) return TAG(MAXNAT);
+  return TAG((int64_t)s);
+}
+
+v rt_nat_div(v a, v b) {
+  int64_t y = UNTAG(b);
+  if (y == 0) return TAG(MAXNAT);
+  return TAG(UNTAG(a) / y);
+}
+
+v rt_nat_to_int(v a) { return a; }
+
+v rt_nat_from_int(v a) {
+  int64_t x = UNTAG(a);
+  if (x < 0) return TAG(0);
+  return a;
+}
+
+/* ---------------------------------------------------------------- strings */
+
+v rt_str_length(v p) {
+  return TAG(rt_str_len(p));
+}
+
+v rt_concat(v a, v b) {
+  RtStr *x = (RtStr *)(intptr_t)a;
+  RtStr *y = (RtStr *)(intptr_t)b;
+  RtStr *s = rt_str_new(x->len + y->len);
+  if (x->len > 0) memcpy(s->data, x->data, (size_t)x->len);
+  if (y->len > 0) memcpy(s->data + x->len, y->data, (size_t)y->len);
+  return (v)(intptr_t)s;
+}
+
+v rt_str_from_int(v a) {
+  char buf[32];
+  snprintf(buf, sizeof buf, \"%lld\", (long long)UNTAG(a));
+  return rt_str_from_cstr(buf);
+}
+
+v rt_str_at(v p, v i) {
+  RtStr *s = (RtStr *)(intptr_t)p;
+  int64_t k = UNTAG(i);
+  if (k < 0 || k >= s->len) return TAG(-1);
+  return TAG((unsigned char)s->data[k]);
+}
+
+v rt_str_substring(v start, v len, v p) {
+  RtStr *s = (RtStr *)(intptr_t)p;
+  int64_t a = UNTAG(start);
+  int64_t n = UNTAG(len);
+  if (a < 0) a = 0;
+  if (a > s->len) a = s->len;
+  if (n < 0) n = 0;
+  if (a + n > s->len) n = s->len - a;
+  return rt_str_const(s->data + a, n);
+}
+
+v rt_str_hash(v p) {
+  RtStr *s = (RtStr *)(intptr_t)p;
+  uint64_t h = 0;
+  for (int64_t i = 0; i < s->len; i++) {
+    h = (h * 131u + (unsigned char)s->data[i]) & 0x7fffffffffffffffULL;
+  }
+  return TAG((int64_t)h);
+}
+
+static int64_t rt_str_cmp(v a, v b) {
+  RtStr *x = (RtStr *)(intptr_t)a;
+  RtStr *y = (RtStr *)(intptr_t)b;
+  int64_t n = x->len < y->len ? x->len : y->len;
+  int c = n > 0 ? memcmp(x->data, y->data, (size_t)n) : 0;
+  if (c < 0) return -1;
+  if (c > 0) return 1;
+  if (x->len < y->len) return -1;
+  if (x->len > y->len) return 1;
+  return 0;
+}
+
+v rt_eq_str(v a, v b) { return TAG(rt_str_cmp(a, b) == 0); }
+v rt_neq_str(v a, v b) { return TAG(rt_str_cmp(a, b) != 0); }
+v rt_lt_str(v a, v b) { return TAG(rt_str_cmp(a, b) < 0); }
+v rt_le_str(v a, v b) { return TAG(rt_str_cmp(a, b) <= 0); }
+v rt_gt_str(v a, v b) { return TAG(rt_str_cmp(a, b) > 0); }
+v rt_ge_str(v a, v b) { return TAG(rt_str_cmp(a, b) >= 0); }
+
+static void rt_put_escaped(char *out, int64_t *pos, unsigned char c) {
+  if (c == 34 || c == 92) {
+    out[(*pos)++] = 92;
+    out[(*pos)++] = (char)c;
+  } else if (c == 10) {
+    out[(*pos)++] = 92;
+    out[(*pos)++] = 110;
+  } else if (c == 13) {
+    out[(*pos)++] = 92;
+    out[(*pos)++] = 114;
+  } else if (c == 9) {
+    out[(*pos)++] = 92;
+    out[(*pos)++] = 116;
+  } else {
+    out[(*pos)++] = (char)c;
+  }
+}
+
+v rt_str_show(v p) {
+  RtStr *s = (RtStr *)(intptr_t)p;
+  RtStr *r = rt_str_new(s->len * 2 + 2);
+  int64_t k = 0;
+  r->data[k++] = 34;
+  for (int64_t i = 0; i < s->len; i++) {
+    rt_put_escaped(r->data, &k, (unsigned char)s->data[i]);
+  }
+  r->data[k++] = 34;
+  r->len = k;
+  r->data[k] = 0;
+  return (v)(intptr_t)r;
+}
+
+v rt_show_int(v a) { return rt_str_from_int(a); }
+v rt_show_nat(v a) { return rt_str_from_int(a); }
+
+v rt_show_bool(v a) {
+  if (a == 3) return rt_str_from_cstr(\"True\");
+  return rt_str_from_cstr(\"False\");
+}
+
+v rt_show_str(v a) { return rt_str_show(a); }
+
+/* ---------------------------------------------------------------- cells */
+
+v rt_mref_new(v x) {
+  v *p = (v *)rt_alloc(8);
+  p[0] = x;
+  return (v)(intptr_t)p;
+}
+
+v rt_mref_read(v p) {
+  v *q = (v *)(intptr_t)p;
+  return q[0];
+}
+
+v rt_mref_write(v p, v x) {
+  v *q = (v *)(intptr_t)p;
+  q[0] = x;
+  return TAG(0);
+}
+
+/* ---------------------------------------------------------------- arrays */
+
+typedef struct {
+  int64_t len;
+  int64_t data[];
+} RtArr;
+
+static void rt_oob(void) {
+  rt_fail_str(\"Invalid_argument: \", rt_str_from_cstr(\"index out of bounds\"));
+}
+
+static RtArr *rt_arr_new(int64_t n) {
+  RtArr *a = (RtArr *)calloc(1, sizeof(RtArr) + (size_t)n * 8 + 8);
+  if (!a) rt_oom();
+  a->len = TAG(n);
+  return a;
+}
+
+v rt_array_empty(void) {
+  return (v)(intptr_t)rt_arr_new(0);
+}
+
+v rt_array_length(v p) {
+  return ((RtArr *)(intptr_t)p)->len;
+}
+
+v rt_array_get(v p, v iv) {
+  RtArr *a = (RtArr *)(intptr_t)p;
+  int64_t i = UNTAG(iv);
+  if (i < 0 || i >= UNTAG(a->len)) rt_oob();
+  return a->data[i];
+}
+
+v rt_array_set(v p, v iv, v x) {
+  RtArr *a = (RtArr *)(intptr_t)p;
+  int64_t n = UNTAG(a->len);
+  int64_t i = UNTAG(iv);
+  if (i < 0 || i >= n) rt_oob();
+  RtArr *b = rt_arr_new(n);
+  for (int64_t k = 0; k < n; k++) b->data[k] = a->data[k];
+  b->data[i] = x;
+  return (v)(intptr_t)b;
+}
+
+v rt_array_make(v nv, v x) {
+  int64_t n = UNTAG(nv);
+  RtArr *a = rt_arr_new(n);
+  for (int64_t i = 0; i < n; i++) a->data[i] = x;
+  return (v)(intptr_t)a;
+}
+
+v rt_array_insert_at(v p, v iv, v x) {
+  RtArr *a = (RtArr *)(intptr_t)p;
+  int64_t n = UNTAG(a->len);
+  int64_t i = UNTAG(iv);
+  if (i < 0 || i > n) rt_oob();
+  RtArr *b = rt_arr_new(n + 1);
+  for (int64_t k = 0; k < i; k++) b->data[k] = a->data[k];
+  b->data[i] = x;
+  for (int64_t k = i; k < n; k++) b->data[k + 1] = a->data[k];
+  return (v)(intptr_t)b;
+}
+
+v rt_array_remove_at(v p, v iv) {
+  RtArr *a = (RtArr *)(intptr_t)p;
+  int64_t n = UNTAG(a->len);
+  int64_t i = UNTAG(iv);
+  if (i < 0 || i >= n) rt_oob();
+  RtArr *b = rt_arr_new(n - 1);
+  for (int64_t k = 0; k < i; k++) b->data[k] = a->data[k];
+  for (int64_t k = i + 1; k < n; k++) b->data[k - 1] = a->data[k];
+  return (v)(intptr_t)b;
+}
+
+/* ---------------------------------------------------------------- list bridge */
+
+static v rt_cons(v head, v tail) {
+  v *p = (v *)rt_alloc(24);
+  p[0] = 1;
+  p[1] = head;
+  p[2] = tail;
+  return (v)(intptr_t)p;
+}
+
+static v rt_nil(void) {
+  v *p = (v *)rt_alloc(8);
+  p[0] = 0;
+  return (v)(intptr_t)p;
+}
+
+static int64_t rt_list_is_nil(v p) {
+  return ((v *)(intptr_t)p)[0] == 0;
+}
+
+static v rt_list_head(v p) {
+  return ((v *)(intptr_t)p)[1];
+}
+
+static v rt_list_tail(v p) {
+  return ((v *)(intptr_t)p)[2];
+}
+
+v rt_array_from_list(v p) {
+  int64_t n = 0;
+  for (v q = p; !rt_list_is_nil(q); q = rt_list_tail(q)) n++;
+  RtArr *a = rt_arr_new(n);
+  int64_t i = 0;
+  for (v q = p; !rt_list_is_nil(q); q = rt_list_tail(q)) {
+    a->data[i++] = rt_list_head(q);
+  }
+  return (v)(intptr_t)a;
+}
+
+v rt_array_to_list(v p) {
+  RtArr *a = (RtArr *)(intptr_t)p;
+  int64_t n = UNTAG(a->len);
+  v out = rt_nil();
+  for (int64_t i = n - 1; i >= 0; i--) out = rt_cons(a->data[i], out);
+  return out;
+}
+
+v rt_str_unpack(v p) {
+  RtStr *s = (RtStr *)(intptr_t)p;
+  v out = rt_nil();
+  for (int64_t i = s->len - 1; i >= 0; i--) {
+    out = rt_cons(TAG((unsigned char)s->data[i]), out);
+  }
+  return out;
+}
+
+v rt_str_pack(v p) {
+  int64_t n = 0;
+  for (v q = p; !rt_list_is_nil(q); q = rt_list_tail(q)) n++;
+  RtStr *s = rt_str_new(n);
+  int64_t i = 0;
+  for (v q = p; !rt_list_is_nil(q); q = rt_list_tail(q)) {
+    s->data[i++] = (char)UNTAG(rt_list_head(q));
+  }
+  return (v)(intptr_t)s;
+}
+
+static int64_t rt_str_len_of(v p) {
+  return ((RtStr *)(intptr_t)p)->len;
+}
+
+v rt_str_concat_many(v p) {
+  int64_t n = 0;
+  for (v q = p; !rt_list_is_nil(q); q = rt_list_tail(q)) {
+    n += rt_str_len_of(rt_list_head(q));
+  }
+  RtStr *s = rt_str_new(n);
+  int64_t i = 0;
+  for (v q = p; !rt_list_is_nil(q); q = rt_list_tail(q)) {
+    v h = rt_list_head(q);
+    RtStr *x = (RtStr *)(intptr_t)h;
+    if (x->len > 0) {
+      memcpy(s->data + i, x->data, (size_t)x->len);
+      i += x->len;
+    }
+  }
+  return (v)(intptr_t)s;
+}
+"""

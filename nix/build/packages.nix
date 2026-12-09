@@ -72,6 +72,7 @@ let
     "test"
     "dev"
     "target-wasm"
+    "target-llvm"
   ];
   libDirs = builtins.filter (d: !(builtins.elem d pluginDirs)) graph.topo;
   # 每个库包一个派生，集合与顺序都由 manifest 派生（依赖在前）。
@@ -423,6 +424,15 @@ let
     propagateStore = true;
   };
 
+  vuna-target-llvm = mkPlugin {
+    name = "vuna-target-llvm-${version}";
+    pkg = "vuna-target-llvm";
+    dir = "target-llvm";
+    deps = pkgDeps.target-llvm;
+    description = "vuna LLVM backend plugin (experimental)";
+    propagateStore = true;
+  };
+
   vuna-dev = mkPlugin {
     name = "vuna-dev-${version}";
     pkg = "vuna-dev";
@@ -487,6 +497,7 @@ let
     vuna-test
     vunac-seed
     vuna-target-wasm
+    vuna-target-llvm
   ];
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
 
@@ -588,6 +599,7 @@ let
   };
   pluginBins = {
     wasm = vuna-target-wasm;
+    llvm = vuna-target-llvm;
   };
   mkCompilerWith =
     {
@@ -620,6 +632,12 @@ let
     name = "vunac-ocaml-with-wasm-${version}";
     host = "ocaml";
     backends = [ "wasm" ];
+  };
+
+  vunac-ocaml-with-llvm = mkCompilerWith {
+    name = "vunac-ocaml-with-llvm-${version}";
+    host = "ocaml";
+    backends = [ "llvm" ];
   };
 
   vunac-native-with-native = vunac-native;
@@ -748,6 +766,7 @@ let
       vuna-dev
       vunac-seed
       vuna-target-wasm
+      vuna-target-llvm
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
       libPkgs.vunac
       vuna
@@ -770,6 +789,7 @@ in
     vuna-builtin-artifact
     vuna-native-ir
     vuna-target-wasm
+    vuna-target-llvm
     vunac-ocaml-seed
     vunac-seed
     vunac-native-seed
@@ -778,6 +798,7 @@ in
     vunac-ocaml-with-ocaml
     vunac-ocaml-with-native
     vunac-ocaml-with-wasm
+    vunac-ocaml-with-llvm
     vunac-native-with-ocaml
     vunac-native-with-native
     vuna-bench

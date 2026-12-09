@@ -24,13 +24,22 @@ let
     pkgs.binaryen
   ];
 
+  # LLVM 目标的外部工具：后端只发文本 LLVM IR（`.ll`），`clang` 负责汇编与链接，
+  # `llc` / `opt` 供调试与手工验证。与 wasm 的 wasm-tools 一样是**构建期/测试期**
+  # 工具，不进 TCB、不进 seed。
+  llvmTools = pkgs: [
+    pkgs.llvmPackages.clang
+    pkgs.llvmPackages.llvm
+  ];
+
   # CI e2e / 本地 `nix run .#vuna-run-tests` 的 PATH：两个后端的外部工具
-  # （native 的 cc/as/ld、wasm 的 wasm-tools / Node）加上脚本用到的 git/jq。
-  # devShell 与 checks 共用这一份，避免「本地能跑、CI 缺工具」。
+  # （native 的 cc/as/ld、wasm 的 wasm-tools / Node、llvm 的 clang）加上脚本用到的
+  # git/jq。devShell 与 checks 共用这一份，避免「本地能跑、CI 缺工具」。
   e2eTools =
     pkgs:
     ocamlTools pkgs
     ++ wasmTools pkgs
+    ++ llvmTools pkgs
     ++ [
       pkgs.util-linux
       # 105c 的进程组断言用 `ps -o pgid=` 读自己的 pgid（e2e 沙箱必须能解析到 ps）。
@@ -67,6 +76,7 @@ in
     ocamlTools
     shellTools
     wasmTools
+    llvmTools
     e2eTools
     ;
 
