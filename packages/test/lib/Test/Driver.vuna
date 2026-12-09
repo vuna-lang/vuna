@@ -1,6 +1,6 @@
 -- | 测试驱动器：把来源、选择、执行、报告与退出码组合成一条公共接缝。
 --
--- 发现器只负责把目录 / manifest 变成 `Test.Source`；选择（id / tag / tier / matrix /
+-- 发现器只负责把目录 / manifest 变成 `Test.Source`；选择（id / tag / cost / matrix /
 -- backend / area）、分片、并行（LPT + 每桶环境）、报告与退出码都在这里，包内测试与
 -- family / typed / sidecar 走同一条路径。
 --

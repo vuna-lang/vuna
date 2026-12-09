@@ -482,7 +482,7 @@ matchAny : List String -> Case -> Bool
 matchAny [] c = False
 matchAny (pat :: rest) c = if matchPattern pat c then True else matchAny rest c
 
--- | 内部：用例是否通过 `--only`、`--filter`、`--tier` 三道过滤（空列表表示不限制）。
+-- | 内部：用例是否通过 `--only`、`--filter`、`--cost` 三道过滤（空列表表示不限制）。
 caseMatches : SuiteOpts -> Case -> Bool
 caseMatches opts c =
   let
@@ -494,10 +494,10 @@ caseMatches opts c =
       case opts.suiteFilter of
         [] => True
         pats => matchAny pats c
-    tierOk =
-      case opts.suiteTiers of
+    costOk =
+      case opts.suiteCosts of
         [] => True
-        tiers => memName c.caseTier tiers
+        costs => memName c.caseCost costs
     matrixOk =
       case opts.suiteMatrices of
         [] => True
@@ -510,7 +510,7 @@ caseMatches opts c =
       case opts.suiteAreas of
         [] => True
         pats => areaSelected pats c
-  in onlyOk && filterOk && tierOk && matrixOk && backendOk && areaOk
+  in onlyOk && filterOk && costOk && matrixOk && backendOk && areaOk
 
 -- | 内部：`--area` 是**精确**匹配 `area:<名>` tag（`--filter` 仍是子串，容易误命中）。
 areaSelected : List String -> Case -> Bool
@@ -699,9 +699,9 @@ not True = False
 not False = True
 
 -- ---------------------------------------------------------------
--- LPT 调度（仅用于非 e2e tier）
+-- LPT 调度（仅用于非 slow cost）
 --
--- e2e 的冷隔离长 case 对顺序敏感，仍按发现顺序；gate（fast/integration）按
+-- slow 的冷隔离长 case 对顺序敏感，仍按发现顺序；gate（fast/standard）按
 -- 耗时表做 LPT 分桶：重 case 优先放到当前负载最小的 worker。
 -- worker 各自读同一份耗时表，确定性地算出同一组 bins，再取自己的 bin。
 --
@@ -1031,7 +1031,7 @@ driverOf env0 opts suite jobs allowIds costs buckets cases =
         []
         (append opts.suiteOnly opts.suiteFilter)
         (map (\a => "area:${a}") opts.suiteAreas)
-        opts.suiteTiers
+        opts.suiteCosts
         opts.suiteMatrices
         opts.suiteBackends
         jobs
@@ -1067,7 +1067,7 @@ bindCase env0 buckets c =
     meta =
       TCase.Meta
         c.caseTags
-        c.caseTier
+        c.caseCost
         (Matrix.labelsOf c.caseMatrix)
         c.caseLane
         TCase.Shared
@@ -1255,7 +1255,7 @@ listSuiteNext env opts suite cases =
     _ <- printLine (TDriver.renderList driver)
     pure 0
 
--- | `--inventory`：每个 case 一行 JSON（id / owner / family / tier / matrix / areas），
+-- | `--inventory`：每个 case 一行 JSON（id / owner / family / cost / matrix / areas），
 -- 不编译也不执行。`--all` 时各 suite 依次输出，供文档数字与切片下限生成器消费。
 printInventory : Member nConsole ConsoleOp r => List Case -> Eff r Int
 printInventory cases =
@@ -1274,7 +1274,7 @@ inventoryLine c =
       map
         (\tag => substring 5 (byteLength tag - 5) tag)
         (filter (\tag => startsWith "area:" tag) c.caseTags)
-  in "{\"id\":\"${c.caseId}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"tier\":\"${c.caseTier}\",\"matrix\":\"${c.caseMatrix}\",\"areas\":[${join "," (map (\a => "\"${a}\"") areas)}]}"
+  in "{\"id\":\"${c.caseId}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${c.caseCost}\",\"matrix\":\"${c.caseMatrix}\",\"areas\":[${join "," (map (\a => "\"${a}\"") areas)}]}"
 
 -- | 内部：列表第 `n` 项；越界给空串。
 segmentAt : Int -> List String -> String

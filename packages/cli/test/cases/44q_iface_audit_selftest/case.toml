@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/44q_iface_audit_selftest"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 

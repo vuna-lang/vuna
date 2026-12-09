@@ -73,8 +73,8 @@ export record SuiteOpts(..) where
   suiteStrictSkips : Bool
   -- | `--audit`：做 suite 覆盖审计而不是跑 case。
   suiteAudit : Bool
-  -- | 可重复的 `--tier`；空 = 全部。
-  suiteTiers : List String
+  -- | 可重复的 `--cost`；空 = 全部。
+  suiteCosts : List String
   -- | 可重复的 `--matrix`；空 = 全部。
   suiteMatrices : List String
   -- | 可重复的 `--backend`；空 = 只跑声明里的默认目标（ocaml）。
@@ -192,8 +192,8 @@ export record Case(..) where
   caseTags : List String
   -- | 超时秒数。
   caseTimeout : Int
-  -- | fast | integration | e2e | tools（用于 --tier 过滤与 CI 分层）。
-  caseTier : String
+  -- | fast | standard | slow（用于 --cost 过滤与 CI 分层）。
+  caseCost : String
   -- | 后端矩阵分类（见 `Family.familyMatrix`）。
   caseMatrix : String
   -- | 执行通道。
@@ -211,8 +211,8 @@ export record Case(..) where
 
 -- | 普通 case 构造器。
 export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit) -> Case
-mkCase id tags timeout tier matrix lane inputs cost body =
-  Case id tags timeout tier matrix lane TCase.Ready inputs cost body []
+mkCase id tags timeout cost matrix lane inputs costHint body =
+  Case id tags timeout cost matrix lane TCase.Ready inputs costHint body []
 
 -- | 换 `--explain` 计划。
 export withExplain : List String -> Case -> Case
@@ -220,8 +220,8 @@ withExplain lines c = { c | caseExplain = lines }
 
 -- | 发现失败 case。
 export brokenCase : String -> List String -> Int -> String -> String -> String -> Case
-brokenCase id tags timeout tier matrix msg =
-  Case id tags timeout tier matrix TCase.InProc (TCase.Broken msg) [] 100 (\_ => pure MkUnit) [msg]
+brokenCase id tags timeout cost matrix msg =
+  Case id tags timeout cost matrix TCase.InProc (TCase.Broken msg) [] 100 (\_ => pure MkUnit) [msg]
 
 -- | 内部：读文本文件；文件不存在或是目录时返回 `ErrC`。
 readTextFile : Member nFs FsOp r => String -> Eff r (Check String)
@@ -683,7 +683,7 @@ wantCaseWith family source id want exitCode =
         expect = fromMaybe "" want.fwRunErr
         code = if hasOpt want.fwRunExit then if exitCode == 0 then 256 else exitCode else 0
         lines = ["compile+run ${source}", "expect ${expect}"]
-      in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "integration" family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect code)))
+      in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect code)))
   else if hasOpt want.fwDiag then
     let
       diagPath = fromMaybe "" want.fwDiag
@@ -697,7 +697,7 @@ wantCaseWith family source id want exitCode =
       let
         out = fromMaybe "" want.fwRunOut
         lines = ["compile+run ${source}", "expect ${out}"]
-      in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)))
+      in OkC (withExplain lines (mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)))
   else if hasOpt want.fwSharedOut then
     let
       out = fromMaybe "" want.fwSharedOut
@@ -929,14 +929,14 @@ fileCase family source base rel =
       want <- parseWant base
       wantCase family source id want
 
--- | 内部：family 级错误的占位 case（id 以 `__missing__` 结尾，tier 记 `e2e`）。
+-- | 内部：family 级错误的占位 case（id 以 `__missing__` 结尾，cost 记 `slow`）。
 brokenFamilyCase : Family -> String -> Case
 brokenFamilyCase family msg =
   brokenCase
     "${family.familyOwner}/${family.familyName}/__missing__"
     family.familyTags
     family.familyTimeout
-    "e2e"
+    "slow"
     family.familyMatrix
     msg
 
@@ -1057,7 +1057,7 @@ discoverCases suite =
           "${suite.suiteOwner}/seed"
           ["seed", "area:seed"]
           900
-          "integration"
+          "standard"
           "tool"
           TCase.InProc
           [seedPath, "${suite.suiteTestRoot}/corpus/run/12_fact.out"]

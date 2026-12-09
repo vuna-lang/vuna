@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/14_cli"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 

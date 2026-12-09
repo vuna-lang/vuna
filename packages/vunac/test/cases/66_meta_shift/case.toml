@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/66_meta_shift"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["tests"]
 

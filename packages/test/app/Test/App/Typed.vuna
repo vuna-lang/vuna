@@ -75,7 +75,7 @@ collect table modTags (d :: rest) seen acc =
 hasTestTags : TagFields -> Bool
 hasTestTags t =
   isJust t.tfName
-    || isJust t.tfTier
+    || isJust t.tfCost
     || isJust t.tfTimeout
     || isJust t.tfIsolate
     || isJust t.tfMatrix
@@ -91,9 +91,9 @@ buildSpec : TagFields -> String -> TagFields -> Check TypedCaseSpec
 buildSpec modTags binding caseTags =
   let
     name = pick caseTags.tfName modTags.tfName
-    tier =
+    cost =
       let
-        t = pickNothing caseTags.tfTier modTags.tfTier
+        t = pickNothing caseTags.tfCost modTags.tfCost
       in if t == "" then "fast" else t
     areas = append modTags.tfAreas caseTags.tfAreas
     rawTags = append modTags.tfTags caseTags.tfTags
@@ -105,7 +105,7 @@ buildSpec modTags binding caseTags =
     meta =
       TCase.Meta
         (append (map areaTag areas) (append rawTags (append matrixTags (map backendTag backends))))
-        tier
+        cost
         []
         TCase.InProc
         (if iso then TCase.Private else TCase.Shared)
@@ -151,7 +151,7 @@ backendTag b = "backend:${b}"
 -- | 作者可写的 tag；全部走闭合匹配，未知 tag / 非法取值都是发现失败。
 record TagFields where
   tfName : Maybe String
-  tfTier : Maybe String
+  tfCost : Maybe String
   tfAreas : List String
   tfTags : List String
   tfTimeout : Maybe Int
@@ -191,7 +191,7 @@ parseTag text acc =
         value = join " " vals
       in case key of
         "name" => OkC { acc | tfName = Just value }
-        "tier" => OkC { acc | tfTier = Just value }
+        "cost" => OkC { acc | tfCost = Just value }
         "area" => OkC { acc | tfAreas = append acc.tfAreas [value] }
         "tag" => OkC { acc | tfTags = append acc.tfTags [value] }
         "matrix" => OkC { acc | tfMatrix = Just value }

@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/54_repl_pty"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 requires = ["script"]

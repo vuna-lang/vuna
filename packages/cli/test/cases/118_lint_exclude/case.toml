@@ -1,6 +1,6 @@
 [case]
 id = "steps_native/118_lint_exclude"
-tier = "e2e"
+cost = "slow"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 

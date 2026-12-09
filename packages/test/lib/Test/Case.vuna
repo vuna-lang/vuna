@@ -38,8 +38,8 @@ export data CaseState(..) : Type where
 export record Meta where
   -- | 过滤用的 tag（`area:*` / `matrix:*` / 自定义）。
   metaTags : List String
-  -- | 分层（`fast` / `integration` / `e2e` / `tools`）。
-  metaTier : String
+  -- | 成本层（`fast` / `standard` / `slow`）。
+  metaCost : String
   -- | 执行 / 目标标签（`layer:<层>` / `matrix:<分类>` / `backend:<目标>` 等）。
   -- 核心只按字符串等值过滤；具体取值由 suite 的 discovery 定义。
   metaLabels : List String
