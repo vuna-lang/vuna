@@ -1,5 +1,6 @@
-import Base
 -- 作用域句柄：`Scoped*` 是线性值，`Scope.withScope` 封印生命周期；同一作用域可铸造多个句柄。
+
+import Base
 import Base.Container.MutBuffer as MutBuffer
 import Base.Container.MutRef as MutRef
 import Base.Container.Scope as Scope
