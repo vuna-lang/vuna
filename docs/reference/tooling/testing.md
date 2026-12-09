@@ -72,8 +72,11 @@ timeout = 60
 
 - **夹具落盘**：case 目录下的 `fixture/` 是入库的真实源码树（可直接编辑、走 fmt/lint），
   运行前复制到 case 私有的 `$TMPDIR/work`，`--fix` / build 不污染仓库；`$WORK` 与 `cwd`
-  都指向这份副本。`fixture` 不能与 `[input].package` / `cwd` / `root` 组合，也不能和
-  `[case].executor` 同时出现。
+  都指向这份副本。副本按「仓库相对路径 + 同级条目软链」摆放，夹具 manifest 里的相对依赖
+  （如 `../../../../../../packages/base`）仍然指向真实仓库，但仓库根的 `vuna.toml` 不挂载，
+  所以仓库级 `[lint] exclude`（`packages/*/test/**`）不会让夹具目录扫描变成空操作。
+  `fixture` 不能与 `[input].package` / `cwd` / `root` 组合，也不能和 `[case].executor`
+  同时出现。
 - 观测产出统一形状：退出码 / stdout / stderr / 超时 / 进程内值 / 会话逐轮输出 / 产物；
   断言池是 `EText` / `EBytes` / `EExit` / `EFile` / `EMultisetText` / `EValue` / `ECross` /
   `ETurn` / `EContains` / `ENotContains` / `EFileExists` / `EFileAbsent`（`Test.Expect`）。

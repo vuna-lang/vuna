@@ -817,7 +817,7 @@ fixtureCopyScript : String
 fixtureCopyScript =
   join
     "\n"
-    ["set -eu", "repo=$1", "rel=$2", "src=$3", "root=$4", "anc=$(dirname \"$rel\")", "cur=$root", "srcdir=$repo", "oldifs=$IFS", "IFS=/", "for seg in $anc; do", "  if [ \"$seg\" = \".\" ]; then continue; fi", "  mkdir -p \"$cur/$seg\"", "  for e in \"$srcdir\"/* \"$srcdir\"/.[!.]*; do", "    if [ -e \"$e\" ] || [ -L \"$e\" ]; then", "      b=$(basename \"$e\")", "      if [ \"$b\" != \"$seg\" ] && [ ! -e \"$cur/$b\" ] && [ ! -L \"$cur/$b\" ]; then ln -s \"$e\" \"$cur/$b\"; fi", "    fi", "  done", "  cur=$cur/$seg", "  srcdir=$srcdir/$seg", "done", "IFS=$oldifs", "dest=$root/$rel", "mkdir -p \"$dest\"", "cp -R \"$src/.\" \"$dest\""]
+    ["set -eu", "repo=$1", "rel=$2", "src=$3", "root=$4", "anc=$(dirname \"$rel\")", "cur=$root", "srcdir=$repo", "oldifs=$IFS", "IFS=/", "for seg in $anc; do", "  if [ \"$seg\" = \".\" ]; then continue; fi", "  mkdir -p \"$cur/$seg\"", "  for e in \"$srcdir\"/* \"$srcdir\"/.[!.]*; do", "    if [ -e \"$e\" ] || [ -L \"$e\" ]; then", "      b=$(basename \"$e\")", "      if [ \"$cur\" = \"$root\" ] && [ \"$b\" = \"vuna.toml\" ]; then continue; fi", "      if [ \"$b\" != \"$seg\" ] && [ ! -e \"$cur/$b\" ] && [ ! -L \"$cur/$b\" ]; then ln -s \"$e\" \"$cur/$b\"; fi", "    fi", "  done", "  cur=$cur/$seg", "  srcdir=$srcdir/$seg", "done", "IFS=$oldifs", "dest=$root/$rel", "mkdir -p \"$dest\"", "cp -R \"$src/.\" \"$dest\""]
 
 -- | 内部：去掉前缀（不存在时原样返回）。
 stripPrefix : String -> String -> String
