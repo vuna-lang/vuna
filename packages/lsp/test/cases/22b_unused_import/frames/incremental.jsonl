@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/IncrementalImport.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/IncrementalImport.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/IncrementalImport.vuna"}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/IncrementalImport.vuna","version":2},"contentChanges":[{"text":"module IncrementalImport where\n\nimport Dep\n\nuse : Int\nuse = 1\n"}]}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/IncrementalImport.vuna"}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/IncrementalImport.vuna","version":3},"contentChanges":[{"text":"module IncrementalImport where\n\nimport Dep\n\nuse : Int\nuse = depHelper 1\n"}]}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/IncrementalImport.vuna"}}}
+{"jsonrpc":"2.0","id":5,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

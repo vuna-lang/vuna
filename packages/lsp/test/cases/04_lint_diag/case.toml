@@ -1,0 +1,24 @@
+[case]
+id = "corpus/lsp/04_lint_diag"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/lint.jsonl"
+params = { await = "1,0,2,0" }
+exit = 0
+out-contains = [
+  "\"method\":\"textDocument/publishDiagnostics\"",
+  "fixture/lib/Linty.vuna",
+  "LN_LiteralIfChain",
+  "\"severity\":2",
+]

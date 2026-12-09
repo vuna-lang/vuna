@@ -1,0 +1,5 @@
+[package]
+name = "lsp-10-workspace-symbol"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,6 @@
+module UnusedImport where
+
+import Dep
+
+value : Int
+value = 1

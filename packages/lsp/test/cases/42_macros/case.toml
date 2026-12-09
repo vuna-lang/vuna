@@ -1,0 +1,42 @@
+[case]
+id = "corpus/lsp/42_macros"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/macro.jsonl"
+params = { await = "1,0,2,3,4,5,6,7,8,9,10,0", only = "2,3,4,6,7,9" }
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "if !@vuna@log@on",
+  "\\\"hello\\\"",
+  "else 0",
+  "\"range\":{\"start\":{\"line\":7,\"character\":2},\"end\":{\"line\":7,\"character\":5}}",
+  "!@vuna@obs@mark \\\"phase\\\"",
+  "\"id\":4,\"result\":null",
+  "\"id\":6,\"result\":null",
+  "\"id\":7,\"result\":[{",
+  "\"id\":9,\"result\":null",
+]
+
+[[observe]]
+input-file = "frames/macro.jsonl"
+params = { await = "1,0,2,3,4,5,6,7,8,9,10,0", only = "5,8" }
+exit = 0
+out-contains = [
+  "logger : Int -> Int",
+  "UnknownMacro",
+]
+out-not-contains = [
+  "Expands to",
+]

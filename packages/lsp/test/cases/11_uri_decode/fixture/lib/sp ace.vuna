@@ -1,0 +1,4 @@
+module Spaced where
+
+value : Int
+value = 1

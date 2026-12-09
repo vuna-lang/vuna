@@ -1,0 +1,5 @@
+[package]
+name = "lsp-32-qualified-case-split"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

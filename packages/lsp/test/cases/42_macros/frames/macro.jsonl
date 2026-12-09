@@ -1,0 +1,12 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/Macro.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":7,"character":3}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":10,"character":10}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":7,"character":16}}}
+{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":13,"character":9}}}
+{"jsonrpc":"2.0","id":6,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":7,"character":3}}}
+{"jsonrpc":"2.0","id":7,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":13,"character":9}}}
+{"jsonrpc":"2.0","id":8,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":16,"character":10}}}
+{"jsonrpc":"2.0","id":9,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Macro.vuna"},"position":{"line":16,"character":10}}}
+{"jsonrpc":"2.0","id":10,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

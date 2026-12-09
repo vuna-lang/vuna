@@ -1,0 +1,5 @@
+[package]
+name = "lsp-33-pi-binder"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

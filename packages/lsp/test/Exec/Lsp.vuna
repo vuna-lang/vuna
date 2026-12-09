@@ -1,7 +1,11 @@
 -- | LSP 会话执行器：把 JSONL 帧文件写成 `Content-Length` 帧，按 id 等响应。
 --
 -- `params.await` 是逗号分隔的 id 列表（与帧一一对应；`0` = 该帧不等响应）。
--- 帧文本里的 `$CASE` 会替换成 case 目录，`$TMPDIR` 替换成本次 run 的临时根。
+-- `params.only` 是逗号分隔的 id 列表：只把命中这些 id 的响应帧正文回传，便于断言
+-- 精确落在某一条响应上（缺省回传完整转录）。
+-- 帧文本里的 `$CASE` 会替换成 case 目录，`$TMPDIR` 替换成本次 run 的临时根；
+-- `$FILE:<相对 case 的路径>` 会替换成该文件内容的 JSON 字符串转义，用来让 didOpen 的
+-- `text` 直接取自磁盘夹具，避免同一份源码在 fixture 与帧里各写一遍。
 module Exec.Lsp where
 
 import Base
@@ -41,13 +45,55 @@ runObserve ec obs =
           IFile path => resolve ec.ecDir path
           _ => resolve ec.ecDir "frames.jsonl"
       awaits = parseAwaits (fromMaybe "" (lookupPair "await" obs.eoParams))
+      only = parseAwaits (fromMaybe "" (lookupPair "only" obs.eoParams))
     frames <- readLines framesPath
     exe <- hostGetEnv "VUNA"
+    sent <- substFrames ec env frames
+    let rooted = map (withRootUri ec) sent
     sid <- spawnPiped [fromMaybe "vuna" exe, "lsp"]
-    out <- drive sid (map (substFrame ec env) frames) awaits ""
-    _ <- closeSession sid
-    pure
-      ({ emptyObservation | obsExit = 0, obsOut = stripCR out, obsValue = Just (strFromInt (natToInt (length frames))) })
+    out <- drive sid rooted awaits ""
+    code <- closeSession sid
+    let
+      clean = stripCR out
+      shown = if only == [] then clean else selectFrames only clean
+      value =
+        case lookupPair "counts" obs.eoParams of
+          Just spec => countsOf spec shown
+          Nothing => strFromInt (natToInt (length frames))
+    pure ({ emptyObservation | obsExit = code, obsOut = shown, obsValue = Just value })
+
+-- | 内部：`;` 分隔的多个子串，各自计数后逗号连接（写进 `obsValue` 供 `value` 断言）。
+countsOf : String -> String -> String
+countsOf spec text = join "," (map (\needle => strFromInt (countIn needle text)) (split ";" spec))
+
+-- | 内部：子串出现次数。
+countIn : String -> String -> Int
+countIn needle text = if needle == "" then 0 else (natToInt (length (split needle text))) - 1
+
+-- | 内部：只保留命中给定 id 的响应帧正文（按转录顺序，正文之间用一个换行分隔）。
+selectFrames : List Int -> String -> String
+selectFrames ids text = join "\n" (map secondOf (filter (frameWanted ids) (frameChunks text)))
+
+-- | 内部：把 `Content-Length:` 开头的转录拆成 (header, body) 块；首块为空。
+frameChunks : String -> List (String, String)
+frameChunks text =
+  filter (\chunk => not (secondOf chunk == "")) (
+      map (
+          \piece =>
+            case split "\n\n" piece of
+              _ :: rest => if rest == [] then ("", "") else (piece, join "\n\n" rest)
+              [] => ("", "")
+        ) (split "Content-Length: " text)
+    )
+
+-- | 内部：正文是否属于给定 id。
+frameWanted : List Int -> (String, String) -> Bool
+frameWanted ids chunk = anyId ids (secondOf chunk)
+
+-- | 内部：正文是否命中 id 列表中的任意一个。
+anyId : List Int -> String -> Bool
+anyId [] _ = False
+anyId (n :: rest) body = contains ("\"id\":" ++ strFromInt n ++ ",") body || anyId rest body
 
 -- | 内部：写一帧，必要时按 id 等响应；结果累积到 `acc`。
 drive : Int -> List String -> List Int -> String -> Eff [TestActionOp, TestEnv] String
@@ -68,7 +114,7 @@ drive sid (frame :: rest) awaits acc =
       if want <= 0 then
         pure acc
       else
-        readUntil 100 sid 100000 (contains ("\"id\":" ++ strFromInt want)) acc
+        readUntil 600 sid 200000 (contains ("\"id\":" ++ strFromInt want)) acc
     drive sid rest moreAwaits got
 
 -- | 内部：帧文本 → `Content-Length` 帧（body 后不补换行）。
@@ -93,6 +139,59 @@ parseInt text = parseIntOr 0 text
 -- | 内部：帧文本里的路径占位符。
 substFrame : ExecCase -> Env -> String -> String
 substFrame ec env text = replaceAll "$TMPDIR" env.envTmp (replaceAll "$CASE" ec.ecDir text)
+
+-- | 内部：给 initialize 帧补 `rootUri`（fixture 包目录）。LSP 用 rootUri 作为索引根，
+-- 避免仓库内夹具被外层 workspace 的索引吞掉；已显式给 rootUri 的帧保持原样。
+withRootUri : ExecCase -> String -> String
+withRootUri ec frame =
+  if contains "\"method\":\"initialize\"" frame && not (contains "\"rootUri\"" frame) then
+    replaceAll "\"params\":{" ("\"params\":{\"rootUri\":\"file://${ec.ecPkgDir}\",") frame
+  else
+    frame
+
+-- | 内部：逐帧展开路径占位符与 `$FILE:` 文件内容（文件内容按 JSON 字符串转义）。
+substFrames : ExecCase -> Env -> List String -> Eff [TestActionOp, TestEnv] (List String)
+substFrames _ _ [] = pure []
+substFrames ec env (frame :: rest) =
+  do
+    here <- expandFile ec (substFrame ec env frame)
+    more <- substFrames ec env rest
+    pure (here :: more)
+
+-- | 内部：把帧里的 `$FILE:<path>` 换成文件内容（已 JSON 转义）。
+expandFile : ExecCase -> String -> Eff [TestActionOp, TestEnv] String
+expandFile ec frame =
+  if not (contains "$FILE:" frame) then
+    pure frame
+  else
+    let
+      after = afterMarker "$FILE:" frame
+      path = firstPiece "\"" after
+    in do
+      content <- hostReadFile (resolve ec.ecDir path)
+      pure (replaceAll ("$FILE:" ++ path) (jsonEscape (fromMaybe "" content)) frame)
+
+-- | 内部：`split` 后取标记之后的剩余文本（无标记时为空）。
+afterMarker : String -> String -> String
+afterMarker marker text =
+  case split marker text of
+    _ :: rest => join marker rest
+    [] => ""
+
+-- | 内部：`split` 后取第一段。
+firstPiece : String -> String -> String
+firstPiece marker text =
+  case split marker text of
+    piece :: _ => piece
+    [] => ""
+
+-- | 内部：JSON 字符串内容转义（帧里该位置已在字符串内部）。
+jsonEscape : String -> String
+jsonEscape text =
+  replaceAll
+    "\t"
+    "\\t"
+    (replaceAll "\n" "\\n" (replaceAll "\r" "\\r" (replaceAll "\"" "\\\"" (replaceAll "\\" "\\\\" text))))
 
 -- | 内部：相对路径按 cwd 解析。
 resolve : String -> String -> String

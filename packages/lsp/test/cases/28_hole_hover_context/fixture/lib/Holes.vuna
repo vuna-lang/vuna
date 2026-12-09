@@ -1,0 +1,6 @@
+module Holes where
+
+g : Int -> Int
+g n =
+  let m = n + 1
+  in _

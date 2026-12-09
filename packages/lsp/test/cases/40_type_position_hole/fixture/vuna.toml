@@ -1,0 +1,5 @@
+[package]
+name = "lsp-40-type-position-hole"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Dv.vuna","languageId":"vuna","version":1,"text":"-- | Dv module docs.\nmodule Dv where\n\n-- | disk fn docs.\nexport fn : Int -> Int\nfn n = n\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Dv.vuna","version":2},"contentChanges":[{"text":"-- | Dv module docs.\nmodule Dv where\n\n-- | buffer fn docs.\nexport fn : Int -> Int\nfn n = n\n"}]}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Dv.vuna"},"position":{"line":5,"character":0}}}
+{"jsonrpc":"2.0","id":3,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

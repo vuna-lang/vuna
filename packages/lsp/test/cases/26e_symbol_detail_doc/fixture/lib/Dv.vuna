@@ -1,0 +1,14 @@
+-- | Dv module docs.
+module Dv where
+
+-- | fn docs.
+export fn : Int -> Int
+fn n = n
+
+export data Wrap a(..) : Type where
+  -- | wrap docs.
+  Mk : a -> Wrap a
+
+export record Pt(..) where
+  -- | px docs.
+  px : Int

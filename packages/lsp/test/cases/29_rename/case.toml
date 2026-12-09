@@ -1,0 +1,42 @@
+[case]
+id = "corpus/lsp/29_rename"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/rename.jsonl"
+params = { await = "1,0,2,3,4,5,6,7,8,9,0", only = "2,3,4,5,6,7,8", counts = "\"newText\":\"renamedTop\";\"newText\":\"m\";\"newText\":\"xcoord\"" }
+value = "3,2,3"
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "\"result\":{\"changes\":{\"",
+  "{\"range\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"newText\":\"renamedTop\"}",
+  "{\"range\":{\"start\":{\"line\":3,\"character\":0},\"end\":{\"line\":3,\"character\":5}},\"newText\":\"renamedTop\"}",
+  "{\"range\":{\"start\":{\"line\":6,\"character\":9},\"end\":{\"line\":6,\"character\":14}},\"newText\":\"renamedTop\"}",
+  "\"id\":3",
+  "{\"range\":{\"start\":{\"line\":9,\"character\":7},\"end\":{\"line\":9,\"character\":8}},\"newText\":\"m\"}",
+  "{\"range\":{\"start\":{\"line\":10,\"character\":10},\"end\":{\"line\":10,\"character\":11}},\"newText\":\"m\"}",
+  "\"id\":4",
+  "{\"range\":{\"start\":{\"line\":14,\"character\":2},\"end\":{\"line\":14,\"character\":4}},\"newText\":\"xcoord\"}",
+  "{\"range\":{\"start\":{\"line\":18,\"character\":12},\"end\":{\"line\":18,\"character\":14}},\"newText\":\"xcoord\"}",
+  "{\"range\":{\"start\":{\"line\":21,\"character\":15},\"end\":{\"line\":21,\"character\":17}},\"newText\":\"xcoord\"}",
+  "\"id\":5",
+  "\"id\":5,\"result\":{\"range\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":5}},\"placeholder\":\"topFn\"}",
+  "\"id\":8,\"result\":{\"range\":{\"start\":{\"line\":9,\"character\":7},\"end\":{\"line\":9,\"character\":8}},\"placeholder\":\"n\"}",
+  "\"id\":6,\"result\":null",
+  "\"id\":7,\"result\":null",
+]
+out-not-contains = [
+  "{\"range\":{\"start\":{\"line\":10,\"character\":6},\"end\":{\"line\":10,\"character\":7}},\"newText\":\"m\"}",
+  "{\"range\":{\"start\":{\"line\":11,\"character\":5},\"end\":{\"line\":11,\"character\":6}},\"newText\":\"m\"}",
+]

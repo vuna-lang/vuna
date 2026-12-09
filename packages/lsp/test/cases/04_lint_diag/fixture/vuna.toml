@@ -1,0 +1,5 @@
+[package]
+name = "lsp-04-lint-diag"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

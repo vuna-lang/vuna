@@ -1,0 +1,29 @@
+[case]
+id = "corpus/lsp/31_fix_all_command"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/fix_all.jsonl"
+params = { await = "1,0,2,3,4,5,0" }
+exit = 0
+out-contains = [
+  "\"command\":{\"title\":\"fix all lint findings\",\"command\":\"vuna.fixAllLint\",\"arguments\":[\"file:///",
+  "fixture/lib/Linty.vuna",
+  "\"id\":3,\"result\":null",
+  "\"method\":\"workspace/applyEdit\"",
+  "\"id\":\"vuna-apply-",
+  "\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":7,\"character\":0}}",
+  'nameArity \"+\" = 2',
+  "\"code\":-32602",
+  "unknown command: vuna.nope",
+]

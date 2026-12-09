@@ -1,0 +1,35 @@
+[case]
+id = "corpus/lsp/27_local_binding"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/local_binding.jsonl"
+params = { await = "1,0,2,3,4,5,6,7,8,9,10,11,0", only = "2,3,4,5,6,7,8,9,10" }
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "n : Int",
+  "local binding (parameter)",
+  "local binding (lambda)",
+  "base = 10",
+  "local binding (let)",
+  "Int -> Int",
+  "\"id\":6",
+  "\"range\":{\"start\":{\"line\":3,\"character\":6},\"end\":{\"line\":3,\"character\":7}}",
+  "\"range\":{\"start\":{\"line\":15,\"character\":6},\"end\":{\"line\":15,\"character\":10}}",
+  "\"range\":{\"start\":{\"line\":6,\"character\":11},\"end\":{\"line\":6,\"character\":12}}",
+  "\"id\":9",
+  "\"range\":{\"start\":{\"line\":10,\"character\":6},\"end\":{\"line\":10,\"character\":7}}",
+  "\"id\":10",
+  "\"range\":{\"start\":{\"line\":9,\"character\":10},\"end\":{\"line\":9,\"character\":11}}",
+]

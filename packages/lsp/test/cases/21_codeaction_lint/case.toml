@@ -1,0 +1,33 @@
+[case]
+id = "corpus/lsp/21_codeaction_lint"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/codeaction.jsonl"
+params = { await = "1,0,2,3,4,5,0" }
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "\"kind\":\"quickfix\"",
+  "\"title\":\"fix: literal-if-chain\"",
+  "\"diagnostics\":[{\"range\":",
+  "\"severity\":2,\"source\":\"vuna\",\"code\":\"LN_LiteralIfChain\",\"message\":\"if dispatch on",
+  "\"changes\":{\"file:///",
+  "fixture/lib/Linty.vuna",
+  "\"range\":{\"start\":{\"line\":3,\"character\":0},\"end\":{\"line\":7,\"character\":0}}",
+  'nameArity \"+\" = 2',
+  "\"title\":\"fix all lint findings\"",
+  "\"command\":{\"title\":\"fix all lint findings\",\"command\":\"vuna.fixAllLint\"",
+  "\"id\":3,\"result\":[]",
+  "\"id\":4,\"result\":[]",
+]

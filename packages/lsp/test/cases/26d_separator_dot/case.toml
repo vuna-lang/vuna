@@ -1,0 +1,21 @@
+[case]
+id = "corpus/lsp/26d_separator_dot"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/separator_dot.jsonl"
+params = { await = "1,0,2,3,0", only = "2" }
+exit = 0
+out-contains = [
+  "\"result\":null",
+]

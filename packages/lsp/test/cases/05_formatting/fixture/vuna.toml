@@ -1,0 +1,5 @@
+[package]
+name = "lsp-05-formatting"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

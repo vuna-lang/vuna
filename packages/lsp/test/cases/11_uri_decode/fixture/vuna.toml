@@ -1,0 +1,5 @@
+[package]
+name = "lsp-11-uri-decode"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
