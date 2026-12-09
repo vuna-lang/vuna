@@ -2119,7 +2119,7 @@ vuna_Vunac_x46_Driver_x46_Owner_x46_splitDataOwnerOf:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9293
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9299
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2237,7 +2237,7 @@ vuna_Vunac_x46_Driver_x46_Owner_x46_splitDefOwnerOf:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9293
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9299
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -2874,11 +2874,11 @@ vuna_Vunac_x46_Driver_x46_Owner_x46_splitMetaOf:
   mov qword ptr [rbp-152], rax
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-88]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9282
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9288
   mov qword ptr [rbp-160], rax
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-128]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9282
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9288
   mov qword ptr [rbp-168], rax
   mov rdi, 40
   call rt_alloc_fast

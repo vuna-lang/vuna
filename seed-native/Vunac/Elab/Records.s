@@ -384,7 +384,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_missingFieldMsg:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov qword ptr [rdx], 104
+  mov qword ptr [rdx], 106
   mov rax, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-56], rdx
@@ -425,7 +425,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_unknownFieldMsg:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-48], rax
   mov rdx, rax
-  mov qword ptr [rdx], 105
+  mov qword ptr [rdx], 107
   mov rax, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-56], rdx
@@ -462,7 +462,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_duplicateFieldMsg:
   call rt_alloc16
   mov qword ptr [rbp-32], rax
   mov rdx, rax
-  mov qword ptr [rdx], 103
+  mov qword ptr [rdx], 105
   mov qword ptr [rbp-40], rdx
   call rt_array_empty
   mov qword ptr [rbp-48], rax
@@ -1567,7 +1567,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarPatternFuel:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-472], rax
   mov rdx, rax
-  mov qword ptr [rdx], 106
+  mov qword ptr [rdx], 108
   mov rax, [rbp-464]
   mov qword ptr [rbp-464], 0
   mov qword ptr [rdx+8], rax
@@ -4845,7 +4845,7 @@ vuna_Vunac_x46_Elab_x46_Records_x46_desugarExprFuel:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-712], rax
   mov rdx, rax
-  mov qword ptr [rdx], 106
+  mov qword ptr [rdx], 108
   mov rax, [rbp-704]
   mov qword ptr [rbp-704], 0
   mov qword ptr [rdx+8], rax

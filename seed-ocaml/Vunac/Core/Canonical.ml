@@ -5,50 +5,51 @@ let v_noSpan = { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine 
 # 34 "Vunac/Core/Canonical.vuna"
 let v_encRig = (fun (mc0 : Core_dTerm.t_Rig) (mc1 : string Core.t_List) -> (match mc0 with
   | Core_dTerm.C_Rig_RigOmega -> ((Base_dEncoding.v_encTag 2) mc1)
+  | Core_dTerm.C_Rig_RigAtMost1 -> ((Base_dEncoding.v_encTag 3) mc1)
   | Core_dTerm.C_Rig_Rig1 -> ((Base_dEncoding.v_encTag 1) mc1)
   | Core_dTerm.C_Rig_Rig0 -> ((Base_dEncoding.v_encTag 0) mc1)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 53 "Vunac/Core/Canonical.vuna"
+# 54 "Vunac/Core/Canonical.vuna"
 let v_encBinder = (fun (mc0 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2) (mc1 : string Core.t_List) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__0; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__1 } -> ((Base_dEncoding.v_encStr dtb__0) ((v_encRig dtb__1) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 57 "Vunac/Core/Canonical.vuna"
+# 58 "Vunac/Core/Canonical.vuna"
 let v_encBinders = (fun (bs : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (acc : string Core.t_List) -> (((Base_dEncoding.v_encList v_encBinder) bs) acc))
 
-# 74 "Vunac/Core/Canonical.vuna"
+# 75 "Vunac/Core/Canonical.vuna"
 let v_encInts = (fun (xs : int Core.t_List) (acc : string Core.t_List) -> (((Base_dEncoding.v_encList Base_dEncoding.v_encInt) xs) acc))
 
-# 40 "Vunac/Core/Canonical.vuna"
+# 41 "Vunac/Core/Canonical.vuna"
 let rec v_encArg = (fun (mc0 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2) (mc1 : string Core.t_List) -> (match mc0 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__2; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__3 } -> ((v_encTerm dtb__2) ((v_encRig dtb__3) mc1))
   | _ -> failwith "DT: impossible branch"
 ))
-# 44 "Vunac/Core/Canonical.vuna"
+# 45 "Vunac/Core/Canonical.vuna"
 and v_encArgs = (fun (xs : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (acc : string Core.t_List) -> (Core.C_List__x58__x58_ ("[", (Core.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Core.C_List__x58__x58_ (":", ((v_encArgsGo xs) acc))))))))
-# 48 "Vunac/Core/Canonical.vuna"
+# 49 "Vunac/Core/Canonical.vuna"
 and v_encArgsGo = (fun (mc0 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (mc1 : string Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__4, dtb__5) -> ((v_encArg dtb__4) ((v_encArgsGo dtb__5) mc1))
   | Core.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 61 "Vunac/Core/Canonical.vuna"
+# 62 "Vunac/Core/Canonical.vuna"
 and v_encAlt = (fun (mc0 : Core_dTerm.t_CaseAlt) (mc1 : string Core.t_List) -> (match mc0 with
   | { Core_dTerm.f_CaseAlt_caseAltName = dtb__6; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__7; Core_dTerm.f_CaseAlt_caseAltBody = dtb__8 } -> ((Base_dEncoding.v_encStr dtb__6) ((v_encBinders (Core_dTerm.v_binderPairs dtb__7)) ((v_encTerm dtb__8) mc1)))
   | _ -> failwith "DT: impossible branch"
 ))
-# 65 "Vunac/Core/Canonical.vuna"
+# 66 "Vunac/Core/Canonical.vuna"
 and v_encAlts = (fun (xs : Core_dTerm.t_CaseAlt Core.t_List) (acc : string Core.t_List) -> (Core.C_List__x58__x58_ ("[", (Core.C_List__x58__x58_ ((string_of_int (Base_dEncoding.v_lenOf xs)), (Core.C_List__x58__x58_ (":", ((v_encAltsGo xs) acc))))))))
-# 69 "Vunac/Core/Canonical.vuna"
+# 70 "Vunac/Core/Canonical.vuna"
 and v_encAltsGo = (fun (mc0 : Core_dTerm.t_CaseAlt Core.t_List) (mc1 : string Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__9, dtb__10) -> ((v_encAlt dtb__9) ((v_encAltsGo dtb__10) mc1))
   | Core.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
-# 78 "Vunac/Core/Canonical.vuna"
+# 79 "Vunac/Core/Canonical.vuna"
 and v_encTerm = (fun (mc0 : Core_dTerm.t_Term) (mc1 : string Core.t_List) -> (match mc0 with
   | Core_dTerm.C_Term_TNat (dtb__11) -> ((Base_dEncoding.v_encTag 18) ((Base_dEncoding.v_encInt dtb__11) mc1))
   | Core_dTerm.C_Term_TRecord (dtb__12, dtb__13) -> ((Base_dEncoding.v_encTag 17) ((Base_dEncoding.v_encStr dtb__12) ((v_encArgs dtb__13) mc1)))
@@ -72,20 +73,20 @@ and v_encTerm = (fun (mc0 : Core_dTerm.t_Term) (mc1 : string Core.t_List) -> (ma
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 102 "Vunac/Core/Canonical.vuna"
+# 103 "Vunac/Core/Canonical.vuna"
 let v_encTermBytes = (fun (t : Core_dTerm.t_Term) -> ((Base_dEncoding.v_encTop v_encTerm) t))
 
-# 110 "Vunac/Core/Canonical.vuna"
+# 111 "Vunac/Core/Canonical.vuna"
 let v_decRig = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__57) -> (match dtb__57 with
-  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__58; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 } -> (if (dtb__58 = 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Core_dTerm.C_Rig_Rig0; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 })) else (if (dtb__58 = 1) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Core_dTerm.C_Rig_Rig1; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 })) else (if (dtb__58 = 2) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Core_dTerm.C_Rig_RigOmega; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 })) else B_dData_dMaybe.C_Maybe_Nothing)))
+  | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__58; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 } -> (if (dtb__58 = 0) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Core_dTerm.C_Rig_Rig0; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 })) else (if (dtb__58 = 1) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Core_dTerm.C_Rig_Rig1; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 })) else (if (dtb__58 = 2) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Core_dTerm.C_Rig_RigOmega; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 })) else (if (dtb__58 = 3) then (B_dData_dMaybe.C_Maybe_Just ({ B_dData_dTuple.f_Tuple2_t2_u0 = Core_dTerm.C_Rig_RigAtMost1; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__59 })) else B_dData_dMaybe.C_Maybe_Nothing))))
   | _ -> failwith "DT: impossible branch"
 )
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 138 "Vunac/Core/Canonical.vuna"
+# 140 "Vunac/Core/Canonical.vuna"
 let v_decBinder = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__60) -> (match dtb__60 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__61; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__62 } -> (let nd_uscrut9 = ((v_decRig (fuel - 1)) dtb__62) in (match nd_uscrut9 with
@@ -102,7 +103,7 @@ let v_decBinder = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel 
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 125 "Vunac/Core/Canonical.vuna"
+# 127 "Vunac/Core/Canonical.vuna"
 let rec v_decArg = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((v_decTerm (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (match dtb__66 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__67; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__68 } -> (let nd_uscrut9 = ((v_decRig (fuel - 1)) dtb__68) in (match nd_uscrut9 with
@@ -118,7 +119,7 @@ let rec v_decArg = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 151 "Vunac/Core/Canonical.vuna"
+# 153 "Vunac/Core/Canonical.vuna"
 and v_decAlt = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decStr (fuel - 1)) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__72) -> (match dtb__72 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__73; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__74 } -> (let nd_uscrut9 = (((Base_dEncoding.v_decList v_decBinder) (fuel - 1)) dtb__74) in (match nd_uscrut9 with
@@ -141,7 +142,7 @@ and v_decAlt = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 
   | B_dData_dMaybe.C_Maybe_Nothing -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))))
-# 167 "Vunac/Core/Canonical.vuna"
+# 169 "Vunac/Core/Canonical.vuna"
 and v_decTerm = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <= 0) then B_dData_dMaybe.C_Maybe_Nothing else (let nd_uscrut2 = ((Base_dEncoding.v_decTag fuel) bytes) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__81) -> (match dtb__81 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__82; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__83 } -> (if (dtb__82 = 0) then (let nd_uscrut9 = ((Base_dEncoding.v_decStr (fuel - 1)) dtb__83) in (match nd_uscrut9 with
@@ -445,7 +446,7 @@ and v_decTerm = (fun (fuel : int) (bytes : Base_dEncoding.t_Cur) -> (if (fuel <=
   | _ -> failwith "DT: impossible branch"
 ))))
 
-# 324 "Vunac/Core/Canonical.vuna"
+# 326 "Vunac/Core/Canonical.vuna"
 let v_decTermComplete = (fun (s : string) -> (let nd_uscrut1 = ((v_decTerm (String.length s)) (Base_dEncoding.v_curOf s)) in (match nd_uscrut1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__210) -> (match dtb__210 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__211; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__212 } -> (if (Base_dEncoding.v_curAtEnd dtb__212) then (B_dData_dMaybe.C_Maybe_Just (dtb__211)) else B_dData_dMaybe.C_Maybe_Nothing)

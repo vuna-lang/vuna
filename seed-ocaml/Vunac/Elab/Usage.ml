@@ -43,26 +43,26 @@ let rec v_uDrop = (fun (n : int) (us : Core_dTerm.t_Rig Core.t_List) -> (if (n <
   | _ -> failwith "DT: impossible branch"
 )))
 
-# 94 "Vunac/Elab/Usage.vuna"
+# 100 "Vunac/Elab/Usage.vuna"
 let v_resolvedBinderSpan = (fun (binderSp : Base_dLoc.t_Span) (fallback : Base_dLoc.t_Span) -> (if (Base_dLoc.v_isSpanEmpty binderSp) then fallback else binderSp))
 
-# 99 "Vunac/Elab/Usage.vuna"
+# 105 "Vunac/Elab/Usage.vuna"
 let v_binderEditSpan = (fun (name : string) (binderSp : Base_dLoc.t_Span) -> (let width = ((Base_dLoc.v_spanEndOffset binderSp) - (Base_dLoc.v_spanStartOffset binderSp)) in (if (if (Base_dLoc.v_isSpanEmpty binderSp) then true else (width <> (String.length name))) then B_dData_dMaybe.C_Maybe_Nothing else (B_dData_dMaybe.C_Maybe_Just (binderSp)))))
 
-# 107 "Vunac/Elab/Usage.vuna"
+# 113 "Vunac/Elab/Usage.vuna"
 let v_hasEditSpan = (fun (mc0 : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__10) -> true
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 267 "Vunac/Elab/Usage.vuna"
+# 273 "Vunac/Elab/Usage.vuna"
 let v_isRigZero = (fun (mc0 : Core_dTerm.t_Rig) -> (match mc0 with
   | Core_dTerm.C_Rig_Rig0 -> true
   | _ -> false
 ))
 
-# 132 "Vunac/Elab/Usage.vuna"
+# 138 "Vunac/Elab/Usage.vuna"
 let rec v_shadowedByRuntime = (fun (mc0 : string) (mc1 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__11, dtb__12) -> (match dtb__11 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__13; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__14 } -> (if (v_isRigZero dtb__14) then ((v_shadowedByRuntime mc0) dtb__12) else (if (dtb__13 = mc0) then true else ((v_shadowedByRuntime mc0) dtb__12)))
@@ -72,13 +72,13 @@ let rec v_shadowedByRuntime = (fun (mc0 : string) (mc1 : (string, Core_dTerm.t_R
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 308 "Vunac/Elab/Usage.vuna"
+# 314 "Vunac/Elab/Usage.vuna"
 let v_capCheckFuelMax = 1000000
 
-# 302 "Vunac/Elab/Usage.vuna"
+# 308 "Vunac/Elab/Usage.vuna"
 let v_capCheckFuelFor = (fun (t : Core_dTerm.t_Term) -> (let scaled = (1024 + (4 * (Core_dTerm.v_termSize t))) in (if (scaled > v_capCheckFuelMax) then v_capCheckFuelMax else scaled)))
 
-# 361 "Vunac/Elab/Usage.vuna"
+# 367 "Vunac/Elab/Usage.vuna"
 let v_ctorFamilyLinear = (fun (ec : Elab_dTypes.t_Ec) (c : string) -> (match ((Elab_dMeta.v_dtCtorLookupEc ec) c) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__15) -> (match ((Elab_dMeta.v_dtDataLookupEc ec) (Elab_dTypes.v_dtCtorFamily dtb__15)) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__16) -> (Elab_dTypes.v_dtDataLinear dtb__16)
@@ -89,7 +89,7 @@ let v_ctorFamilyLinear = (fun (ec : Elab_dTypes.t_Ec) (c : string) -> (match ((E
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 311 "Vunac/Elab/Usage.vuna"
+# 317 "Vunac/Elab/Usage.vuna"
 let rec v_capCheckFuel = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (t : Core_dTerm.t_Term) (allowed : bool) -> (if (fuel <= 0) then ((Base_dErrorCatalog_dElab.v_tcErr0 sp) Base_dErrorCatalog_dElab.C_TcError_CaptureFuel) else (match t with
   | Core_dTerm.C_Term_TVar (dtb__17, dtb__18, dtb__19) -> (Base_dDiagnostic.C_Check_OkC (0))
   | Core_dTerm.C_Term_TGlobal (dtb__20) -> (Base_dDiagnostic.C_Check_OkC (0))
@@ -116,9 +116,9 @@ let rec v_capCheckFuel = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (sp : Base_dL
   | Core_dTerm.C_Term_TCase (dtb__61, dtb__62) -> ((Base_dCheck.v_bind (((((v_capCheckFuel (fuel - 1)) ec) sp) dtb__61) true)) (fun (_u : int) -> (((((v_capAltsFuel fuel) ec) sp) allowed) dtb__62)))
   | _ -> failwith "DT: impossible branch"
 )))
-# 341 "Vunac/Elab/Usage.vuna"
+# 347 "Vunac/Elab/Usage.vuna"
 and v_capArgsFuel = (fun (fuel : int) (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (c : string) (args : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) -> (((((v_capArgsGo fuel) ec) sp) ((v_ctorFamilyLinear ec) c)) args))
-# 344 "Vunac/Elab/Usage.vuna"
+# 350 "Vunac/Elab/Usage.vuna"
 and v_capArgsGo = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Base_dLoc.t_Span) (mc3 : bool) (mc4 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc4 with
   | Core.C_List__x58__x58_ (dtb__63, dtb__64) -> (match dtb__63 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__65; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__66 } -> (let allowed = (if mc3 then (Core_dTerm.v_rigIsLinear dtb__66) else false) in ((Base_dCheck.v_bind (((((v_capCheckFuel (mc0 - 1)) mc1) mc2) dtb__65) allowed)) (fun (_u : int) -> (((((v_capArgsGo (mc0 - 1)) mc1) mc2) mc3) dtb__64))))
@@ -127,7 +127,7 @@ and v_capArgsGo = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Base_dLoc.t_S
   | Core.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC (0))
   | _ -> failwith "DT: impossible branch"
 ))
-# 353 "Vunac/Elab/Usage.vuna"
+# 359 "Vunac/Elab/Usage.vuna"
 and v_capAltsFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Base_dLoc.t_Span) (mc3 : bool) (mc4 : Core_dTerm.t_CaseAlt Core.t_List) -> (match mc4 with
   | Core.C_List__x58__x58_ (dtb__67, dtb__68) -> (match dtb__67 with
   | { Core_dTerm.f_CaseAlt_caseAltName = dtb__69; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__70; Core_dTerm.f_CaseAlt_caseAltBody = dtb__71 } -> ((Base_dCheck.v_bind (((((v_capCheckFuel (mc0 - 1)) mc1) mc2) dtb__71) mc3)) (fun (_u : int) -> (((((v_capAltsFuel (mc0 - 1)) mc1) mc2) mc3) dtb__68)))
@@ -137,74 +137,73 @@ and v_capAltsFuel = (fun (mc0 : int) (mc1 : Elab_dTypes.t_Ec) (mc2 : Base_dLoc.t
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 296 "Vunac/Elab/Usage.vuna"
+# 302 "Vunac/Elab/Usage.vuna"
 let v_capCheck = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (t : Core_dTerm.t_Term) (allowed : bool) -> (((((v_capCheckFuel (v_capCheckFuelFor t)) ec) sp) t) allowed))
 
-# 402 "Vunac/Elab/Usage.vuna"
+# 408 "Vunac/Elab/Usage.vuna"
 let v_defSpanOf = (fun (d : Elab_dTypes.t_DtDef) -> (match (Elab_dTypes.v_dtDefSpan d) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__72) -> dtb__72
   | B_dData_dMaybe.C_Maybe_Nothing -> { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = 0; Base_dLoc.f_Span_spanStartCol = 0; Base_dLoc.f_Span_spanEndLine = 0; Base_dLoc.f_Span_spanEndCol = 0; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 371 "Vunac/Elab/Usage.vuna"
+# 377 "Vunac/Elab/Usage.vuna"
 let v_checkDefCapture = (fun (ec : Elab_dTypes.t_Ec) (d : Elab_dTypes.t_DtDef) (body : Core_dTerm.t_Term) -> ((((v_capCheck ec) (v_defSpanOf d)) body) false))
 
-# 414 "Vunac/Elab/Usage.vuna"
+# 420 "Vunac/Elab/Usage.vuna"
 let v_renameSuggestion = (fun (mc0 : string) (mc1 : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (mc2 : Base_dDiagnostic.t_Diagnostic) -> (match mc1 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__73) -> ((Base_dDiagnostic.v_withSuggestion { Base_dDiagnostic.f_Suggestion_suggestionTitle = (String.concat "" ["rename unused binder `"; mc0; "` to `_"; mc0; "`"]); Base_dDiagnostic.f_Suggestion_suggestionApplicability = Base_dDiagnostic.C_Applicability_MachineApplicable; Base_dDiagnostic.f_Suggestion_suggestionEdits = (Core.C_List__x58__x58_ ({ Base_dDiagnostic.f_DiagEdit_editSpan = dtb__73; Base_dDiagnostic.f_DiagEdit_editNewText = ("_" ^ mc0) }, Core.C_List_Nil)) }) mc2)
   | B_dData_dMaybe.C_Maybe_Nothing -> mc2
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 426 "Vunac/Elab/Usage.vuna"
+# 432 "Vunac/Elab/Usage.vuna"
 let v_resetUseSpans = (fun (ec : Elab_dTypes.t_Ec) -> ((Elab_dTypes.v_ecPutUseSpans ec) Core.C_List_Nil))
 
-# 430 "Vunac/Elab/Usage.vuna"
+# 436 "Vunac/Elab/Usage.vuna"
 let v_recordUseSpan = (fun (ec : Elab_dTypes.t_Ec) (name : string) (sp : Base_dLoc.t_Span) -> ((Elab_dTypes.v_ecPutUseSpans ec) (Core.C_List__x58__x58_ ({ B_dData_dTuple.f_Tuple2_t2_u0 = name; B_dData_dTuple.f_Tuple2_t2_u1 = sp }, (Elab_dTypes.v_ecUseSpans ec)))))
 
-# 434 "Vunac/Elab/Usage.vuna"
+# 440 "Vunac/Elab/Usage.vuna"
 let v_usesOf = (fun (ec : Elab_dTypes.t_Ec) (name : string) -> (B_dData_dList.v_reverse ((B_dData_dList.v_map B_dData_dTuple_dOps.v_secondOf) ((B_dData_dList.v_filter (fun (p : (string, Base_dLoc.t_Span) B_dData_dTuple.t_Tuple2) -> ((B_dData_dTuple_dOps.v_firstOf (Obj.magic p)) = name))) (Elab_dTypes.v_ecUseSpans ec)))))
 
-# 442 "Vunac/Elab/Usage.vuna"
+# 448 "Vunac/Elab/Usage.vuna"
 let rec v_withUseSpans = (fun (mc0 : Base_dLoc.t_Span Core.t_List) (mc1 : Base_dDiagnostic.t_Diagnostic) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__74, dtb__75) -> ((v_withUseSpans dtb__75) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldSpan ("use", dtb__74))) mc1))
   | Core.C_List_Nil -> mc1
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 438 "Vunac/Elab/Usage.vuna"
+# 444 "Vunac/Elab/Usage.vuna"
 let v_withUseFields = (fun (ec : Elab_dTypes.t_Ec) (name : string) (d : Base_dDiagnostic.t_Diagnostic) -> ((v_withUseSpans ((v_usesOf ec) name)) d))
 
-# 72 "Vunac/Elab/Usage.vuna"
-let v_checkBinderRig = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : string) (mc3 : Core_dTerm.t_Rig) (mc4 : Core_dTerm.t_Rig) -> (match mc3 with
-  | Core_dTerm.C_Rig_RigOmega -> (Base_dDiagnostic.C_Check_OkC (0))
-  | Core_dTerm.C_Rig_Rig1 -> (match mc4 with
-  | Core_dTerm.C_Rig_Rig0 -> ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields mc0) mc2) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (mc2, 1, 0))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 mc1) (Base_dErrorCatalog_dElab.C_TcError_LinearUnused (mc2))) mc2))
-  | Core_dTerm.C_Rig_Rig1 -> (Base_dDiagnostic.C_Check_OkC (0))
-  | Core_dTerm.C_Rig_RigOmega -> ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields mc0) mc2) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (mc2, 1, 2))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 mc1) (Base_dErrorCatalog_dElab.C_TcError_LinearOverused (mc2))) mc2))
-  | _ -> failwith "DT: impossible branch"
-)
-  | Core_dTerm.C_Rig_Rig0 -> (if (v_isRigZero mc4) then (Base_dDiagnostic.C_Check_OkC (0)) else ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields mc0) mc2) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (mc2, 0, 1))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 mc1) (Base_dErrorCatalog_dElab.C_TcError_ErasedBinderUsed (mc2))) mc2)))
-  | _ -> failwith "DT: impossible branch"
-))
+# 84 "Vunac/Elab/Usage.vuna"
+let v_checkLinearUsed = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (name : string) (used : Core_dTerm.t_Rig) -> (if (v_isRigZero used) then ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields ec) name) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (name, 1, 0))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_LinearUnused (name))) name)) else (if (Core_dTerm.v_rigIsAtMost1 used) then ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields ec) name) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (name, 1, 1))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_LinearPartialUse (name))) name)) else ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields ec) name) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (name, 1, 2))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_LinearOverused (name))) name)))))
 
-# 452 "Vunac/Elab/Usage.vuna"
+# 72 "Vunac/Elab/Usage.vuna"
+let v_checkBinderRig = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (name : string) (declared : Core_dTerm.t_Rig) (used : Core_dTerm.t_Rig) -> (if ((Core_dTerm.v_rigFits declared) used) then (Base_dDiagnostic.C_Check_OkC (0)) else (match declared with
+  | Core_dTerm.C_Rig_Rig0 -> ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields ec) name) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (name, 0, 1))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_ErasedBinderUsed (name))) name))
+  | Core_dTerm.C_Rig_Rig1 -> ((((v_checkLinearUsed ec) sp) name) used)
+  | Core_dTerm.C_Rig_RigAtMost1 -> ((Base_dDiagnostic.v_onErrDiag (fun (d : Base_dDiagnostic.t_Diagnostic) -> (((v_withUseFields ec) name) ((Base_dDiagnostic.v_withField (Base_dDiagnostic.C_DiagField_FieldQuantity (name, 1, 2))) d)))) (((Base_dErrorCatalog_dElab.v_tcErr1 sp) (Base_dErrorCatalog_dElab.C_TcError_AffineOverused (name))) name))
+  | Core_dTerm.C_Rig_RigOmega -> (Base_dDiagnostic.C_Check_OkC (0))
+  | _ -> failwith "DT: impossible branch"
+)))
+
+# 458 "Vunac/Elab/Usage.vuna"
 let v_warnAt = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) (args : string Core.t_Vec) -> ((Elab_dTypes.v_ecAddWarning ec) (((Base_dErrorCatalog_dUsage.v_warnDiagAt sp) e) args)))
 
-# 456 "Vunac/Elab/Usage.vuna"
+# 462 "Vunac/Elab/Usage.vuna"
 let v_warnAt0 = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) -> ((((v_warnAt ec) sp) e) [||]))
 
-# 460 "Vunac/Elab/Usage.vuna"
+# 466 "Vunac/Elab/Usage.vuna"
 let v_warnAt1 = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) (a0 : string) -> ((((v_warnAt ec) sp) e) (((dtp_arrayInsertAt [||]) 0) a0)))
 
-# 464 "Vunac/Elab/Usage.vuna"
+# 470 "Vunac/Elab/Usage.vuna"
 let v_warnAt1Mod = (fun (ec : Elab_dTypes.t_Ec) (f : (Base_dDiagnostic.t_Diagnostic) -> Base_dDiagnostic.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) (a0 : string) -> ((Elab_dTypes.v_ecAddWarning ec) ((((Base_dErrorCatalog_dUsage.v_warnDiagAtMod f) sp) e) (((dtp_arrayInsertAt [||]) 0) a0))))
 
-# 410 "Vunac/Elab/Usage.vuna"
+# 416 "Vunac/Elab/Usage.vuna"
 let v_warnUnusedBinder = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (mEdit : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (name : string) -> (((((v_warnAt1Mod ec) ((v_renameSuggestion name) mEdit)) sp) (Base_dErrorCatalog_dUsage.C_WarnError_UnusedBinder (name))) name))
 
-# 113 "Vunac/Elab/Usage.vuna"
+# 119 "Vunac/Elab/Usage.vuna"
 let v_checkLamBinder = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (mc3 : string) (mc4 : Core_dTerm.t_Rig) (mc5 : Core_dTerm.t_Rig Core.t_List) -> (match mc5 with
   | Core.C_List__x58__x58_ (dtb__76, dtb__77) -> (let ec1 = (if (if (if (v_isRigZero dtb__76) then (Core.v_not (v_isInternalBinderName mc3)) else false) then (v_hasEditSpan mc2) else false) then (match mc4 with
   | Core_dTerm.C_Rig_RigOmega -> ((((v_warnUnusedBinder mc0) mc1) mc2) mc3)
@@ -214,7 +213,7 @@ let v_checkLamBinder = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (m
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 142 "Vunac/Elab/Usage.vuna"
+# 148 "Vunac/Elab/Usage.vuna"
 let rec v_checkAltBindersGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : Core_dTerm.t_Binder Core.t_List) (mc3 : Core_dTerm.t_Rig Core.t_List) -> (match mc2 with
   | Core.C_List__x58__x58_ (dtb__78, dtb__79) -> (let name = (Core_dTerm.v_binderNameOf dtb__78) in (let rig = (Core_dTerm.v_binderRigOf dtb__78) in (let bsp = ((v_resolvedBinderSpan (Core_dTerm.v_binderSpanOf dtb__78)) mc1) in (let mEdit = ((v_binderEditSpan name) (Core_dTerm.v_binderSpanOf dtb__78)) in (let restRuntime = (Core_dTerm.v_binderPairs dtb__79) in (match mc3 with
   | Core.C_List_Nil -> (Base_dDiagnostic.v_icInternal "usage vector lost case binder")
@@ -228,10 +227,10 @@ let rec v_checkAltBindersGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_S
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 139 "Vunac/Elab/Usage.vuna"
+# 145 "Vunac/Elab/Usage.vuna"
 let v_checkAltBinders = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (binders : Core_dTerm.t_Binder Core.t_List) (us : Core_dTerm.t_Rig Core.t_List) -> ((((v_checkAltBindersGo ec) sp) (B_dData_dList.v_reverse binders)) us))
 
-# 174 "Vunac/Elab/Usage.vuna"
+# 180 "Vunac/Elab/Usage.vuna"
 let rec v_checkTerm = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (env : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (t : Core_dTerm.t_Term) -> (match t with
   | Core_dTerm.C_Term_TVar (dtb__82, dtb__83, dtb__84) -> (let ec2 = (if ((dtb__84).Base_dLoc.f_Span_spanStartLine = 0) then ec else (((v_recordUseSpan ec) dtb__82) dtb__84)) in (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = ((v_uVarAt (B_dData_dList.v_length env)) dtb__83); B_dData_dTuple.f_Tuple2_t2_u1 = ec2 })))
   | Core_dTerm.C_Term_TMeta (dtb__85) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (v_uZeroOf (B_dData_dList.v_length env)); B_dData_dTuple.f_Tuple2_t2_u1 = ec }))
@@ -254,9 +253,9 @@ let rec v_checkTerm = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (env 
   | Core_dTerm.C_Term_TBool (dtb__127) -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = (v_uZeroOf (B_dData_dList.v_length env)); B_dData_dTuple.f_Tuple2_t2_u1 = ec }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 225 "Vunac/Elab/Usage.vuna"
+# 231 "Vunac/Elab/Usage.vuna"
 and v_checkArgs = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (env : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (args : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) -> (((((v_checkArgsGo ec) sp) env) args) (v_uZeroOf (B_dData_dList.v_length env))))
-# 228 "Vunac/Elab/Usage.vuna"
+# 234 "Vunac/Elab/Usage.vuna"
 and v_checkArgsGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (mc3 : (Core_dTerm.t_Term, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (mc4 : Core_dTerm.t_Rig Core.t_List) -> (match mc3 with
   | Core.C_List__x58__x58_ (dtb__128, dtb__129) -> (match dtb__128 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__130; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__131 } -> (if (v_isRigZero dtb__131) then (((((v_checkArgsGo mc0) mc1) mc2) dtb__129) mc4) else ((Base_dCheck.v_step ((((v_checkTerm mc0) mc1) mc2) dtb__130)) (fun (ua : Core_dTerm.t_Rig Core.t_List) (ec1 : Elab_dTypes.t_Ec) -> (((((v_checkArgsGo ec1) mc1) mc2) dtb__129) ((v_uAdd mc4) ((v_uScale dtb__131) ua))))))
@@ -265,9 +264,9 @@ and v_checkArgsGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 
   | Core.C_List_Nil -> (Base_dDiagnostic.C_Check_OkC ({ B_dData_dTuple.f_Tuple2_t2_u0 = mc4; B_dData_dTuple.f_Tuple2_t2_u1 = mc0 }))
   | _ -> failwith "DT: impossible branch"
 ))
-# 238 "Vunac/Elab/Usage.vuna"
+# 244 "Vunac/Elab/Usage.vuna"
 and v_checkAlts = (fun (ec : Elab_dTypes.t_Ec) (sp : Base_dLoc.t_Span) (env : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (alts : Core_dTerm.t_CaseAlt Core.t_List) -> (((((v_checkAltsGo ec) sp) env) alts) B_dData_dMaybe.C_Maybe_Nothing))
-# 241 "Vunac/Elab/Usage.vuna"
+# 247 "Vunac/Elab/Usage.vuna"
 and v_checkAltsGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 : (string, Core_dTerm.t_Rig) B_dData_dTuple.t_Tuple2 Core.t_List) (mc3 : Core_dTerm.t_CaseAlt Core.t_List) (mc4 : Core_dTerm.t_Rig Core.t_List B_dData_dMaybe.t_Maybe) -> (match mc3 with
   | Core.C_List__x58__x58_ (dtb__132, dtb__133) -> (match dtb__132 with
   | { Core_dTerm.f_CaseAlt_caseAltName = dtb__134; Core_dTerm.f_CaseAlt_caseAltBinders = dtb__135; Core_dTerm.f_CaseAlt_caseAltBody = dtb__136 } -> (let env2 = ((B_dData_dList.v_append (B_dData_dList.v_reverse (Core_dTerm.v_binderPairs dtb__135))) mc2) in (let _uk = (B_dData_dList.v_length dtb__135) in ((Base_dCheck.v_step ((((v_checkTerm mc0) mc1) env2) dtb__136)) (fun (u : Core_dTerm.t_Rig Core.t_List) (ec1 : Elab_dTypes.t_Ec) -> ((Base_dCheck.v_step ((((v_checkAltBinders ec1) mc1) dtb__135) u)) (fun (outer : Core_dTerm.t_Rig Core.t_List) (ec2 : Elab_dTypes.t_Ec) -> (((((v_checkAltsGo ec2) mc1) mc2) dtb__133) (B_dData_dMaybe.C_Maybe_Just ((match mc4 with
@@ -285,14 +284,14 @@ and v_checkAltsGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Base_dLoc.t_Span) (mc2 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 273 "Vunac/Elab/Usage.vuna"
+# 279 "Vunac/Elab/Usage.vuna"
 let v_checkDefUsage = (fun (ec : Elab_dTypes.t_Ec) (msp : Base_dLoc.t_Span B_dData_dMaybe.t_Maybe) (_uname : string) (body : Core_dTerm.t_Term) -> (let sp = (match msp with
   | B_dData_dMaybe.C_Maybe_Just (dtb__139) -> dtb__139
   | B_dData_dMaybe.C_Maybe_Nothing -> { Base_dLoc.f_Span_spanFile = ""; Base_dLoc.f_Span_spanStartLine = 0; Base_dLoc.f_Span_spanStartCol = 0; Base_dLoc.f_Span_spanEndLine = 0; Base_dLoc.f_Span_spanEndCol = 0; Base_dLoc.f_Span_spanStartOffset = 0; Base_dLoc.f_Span_spanEndOffset = 0 }
   | _ -> failwith "DT: impossible branch"
 ) in (let ec0 = (v_resetUseSpans ec) in ((Base_dCheck.v_step ((((v_checkTerm ec0) sp) Core.C_List_Nil) body)) (fun (_urest : Core_dTerm.t_Rig Core.t_List) (ec1 : Elab_dTypes.t_Ec) -> (Base_dDiagnostic.C_Check_OkC (ec1)))))))
 
-# 379 "Vunac/Elab/Usage.vuna"
+# 385 "Vunac/Elab/Usage.vuna"
 let rec v_checkProgramUsageGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Elab_dTypes.t_DtDef Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__140, dtb__141) -> (let ty = ((Core_dEval.v_eval Core.C_List_Nil) (Elab_dTypes.v_dtDefType dtb__140)) in (match ((Elab_dMeta.v_containmentInType mc0) ty) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__142) -> (((Base_dErrorCatalog_dElab.v_tcErr1 (v_defSpanOf dtb__140)) (Base_dErrorCatalog_dElab.C_TcError_LinearInNonLinearType (dtb__142))) dtb__142)
@@ -307,11 +306,11 @@ let rec v_checkProgramUsageGo = (fun (mc0 : Elab_dTypes.t_Ec) (mc1 : Elab_dTypes
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 376 "Vunac/Elab/Usage.vuna"
+# 382 "Vunac/Elab/Usage.vuna"
 let v_checkProgramUsage = (fun (ec : Elab_dTypes.t_Ec) (defs : Elab_dTypes.t_DtDef Core.t_List) -> ((v_checkProgramUsageGo ec) defs))
 
-# 468 "Vunac/Elab/Usage.vuna"
+# 474 "Vunac/Elab/Usage.vuna"
 let v_warnAt0Mod = (fun (ec : Elab_dTypes.t_Ec) (f : (Base_dDiagnostic.t_Diagnostic) -> Base_dDiagnostic.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) -> ((Elab_dTypes.v_ecAddWarning ec) ((((Base_dErrorCatalog_dUsage.v_warnDiagAtMod f) sp) e) [||])))
 
-# 472 "Vunac/Elab/Usage.vuna"
+# 478 "Vunac/Elab/Usage.vuna"
 let v_warnAt2Mod = (fun (ec : Elab_dTypes.t_Ec) (f : (Base_dDiagnostic.t_Diagnostic) -> Base_dDiagnostic.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) (a0 : string) (a1 : string) -> ((Elab_dTypes.v_ecAddWarning ec) ((((Base_dErrorCatalog_dUsage.v_warnDiagAtMod f) sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0))))
