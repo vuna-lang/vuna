@@ -96,8 +96,8 @@ export record PkgTestSpec where
   specId : String
   -- | 超时预算（秒）。
   specTimeout : Int
-  -- | `case_*` 契约解析出的用例；`Nothing` = 旧 `cases` 契约或解析失败。
-  specCases : Maybe (List TTyped.TypedCaseSpec)
+  -- | `case_*` 契约解析出的用例。
+  specCases : List TTyped.TypedCaseSpec
   -- | 解析失败原因（非空时整个模块记 `Broken`）。
   specError : Maybe String
 
@@ -467,8 +467,8 @@ specOf opts pkg rel =
     source <- fsReadFile path
     pure (
         case TTyped.parseCases path source of
-          OkC cases => PkgTestSpec pkg rel id opts.pkgTimeout (if isEmptyList cases then Nothing else Just cases) Nothing
-          ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout Nothing (Just (diagText e))
+          OkC cases => if isEmptyList cases then PkgTestSpec pkg rel id opts.pkgTimeout [] (Just "no `case_*` declarations") else PkgTestSpec pkg rel id opts.pkgTimeout cases Nothing
+          ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout [] (Just (diagText e))
       )
 
 -- | 内部：`--backend` 选择——包内测试的 matrix 是 tool，只属于 ocaml。
@@ -1421,23 +1421,7 @@ typedModuleOf rel =
 --
 -- 运行目录与选择条件都由 `Test.Harness` 在运行时从环境读，wrapper 不嵌入任何易变字面量。
 typedWrapperSource : PkgTestSpec -> String
-typedWrapperSource spec =
-  case spec.specCases of
-    Nothing => legacyWrapperSource spec
-    Just cases => caseWrapperSource spec cases
-
--- | 内部：旧契约（模块导出 `cases : List Case`）。
-legacyWrapperSource : PkgTestSpec -> String
-legacyWrapperSource spec =
-  let
-    moduleName = typedModuleOf spec.specRel
-    caseName = safeName spec.specId
-    imports =
-      "import ${moduleName} as TypedCase\n"
-        ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
-  in join
-    ""
-    [imports, "\n", "main : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\n", "main =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" TypedCase.cases\n"]
+typedWrapperSource spec = caseWrapperSource spec spec.specCases
 
 -- | 内部：`case_*` 契约：逐条声明带元数据装成 `Case`。
 caseWrapperSource : PkgTestSpec -> List TTyped.TypedCaseSpec -> String
@@ -1446,7 +1430,7 @@ caseWrapperSource spec cases =
     moduleName = typedModuleOf spec.specRel
     caseName = safeName spec.specId
     imports =
-      "import ${moduleName} as M\nimport Test.Kit\nimport Test.Case\n"
+      "import ${moduleName} as M\nimport Test.Case\n"
         ++ join "" (map (\m => "import ${m}\n") typedWrapperImports)
     entries = map caseEntry cases
   in join
@@ -1454,8 +1438,7 @@ caseWrapperSource spec cases =
     [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runTypedModule \"${caseName}\" \"${spec.specId}\" [\n", join ",\n" entries, "\n  ]\n"]
 
 caseEntry : TTyped.TypedCaseSpec -> String
-caseEntry c =
-  "    Kit.caseWith \"${escapeStr c.tcName}\" (${metaLiteral c.tcMeta}) M.${c.tcBinding}"
+caseEntry c = "    Case \"${escapeStr c.tcName}\" (${metaLiteral c.tcMeta}) Ready M.${c.tcBinding}"
 
 metaLiteral : TCase.Meta -> String
 metaLiteral m =
