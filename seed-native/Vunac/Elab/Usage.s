@@ -6279,4 +6279,56 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt0Mod:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecAddWarning
+.globl vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt2Mod
+vuna_Vunac_x46_Elab_x46_Usage_x46_warnAt2Mod:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 160
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  mov qword ptr [rbp-32], rdx
+  mov qword ptr [rbp-40], rcx
+  mov qword ptr [rbp-48], r8
+  mov qword ptr [rbp-56], r9
+  .L335:
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-64], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-72], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-80], rax
+  mov rax, [rbp-40]
+  mov qword ptr [rbp-88], rax
+  call rt_array_empty
+  mov qword ptr [rbp-96], rax
+  mov rax, 0
+  mov qword ptr [rbp-104], rax
+  mov rax, [rbp-56]
+  mov qword ptr [rbp-112], rax
+  mov rdi, [rbp-96]
+  mov rsi, [rbp-104]
+  mov rdx, rax
+  call rt_array_insert_at
+  mov qword ptr [rbp-120], rax
+  mov rax, 0
+  mov qword ptr [rbp-128], rax
+  mov rax, [rbp-48]
+  mov qword ptr [rbp-136], rax
+  mov rdi, [rbp-120]
+  mov rsi, [rbp-128]
+  mov rdx, rax
+  call rt_array_insert_at
+  mov qword ptr [rbp-144], rax
+  mov rdi, [rbp-72]
+  mov rsi, [rbp-80]
+  mov rdx, [rbp-88]
+  mov rcx, rax
+  call vuna_Vunac_x46_Base_x46_ErrorCatalog_x46_Usage_x46_warnDiagAtMod
+  mov qword ptr [rbp-152], rax
+  mov rdi, [rbp-64]
+  mov rsi, rax
+  mov rsp, rbp
+  pop rbp
+  jmp vuna_Vunac_x46_Elab_x46_Types_x46_ecAddWarning
 .section .note.GNU-stack,"",@progbits

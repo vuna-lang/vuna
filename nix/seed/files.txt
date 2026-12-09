@@ -120,6 +120,7 @@ Vunac/Core/NatView.ml
 Vunac/Core/Term.ml
 Vunac/Driver/BuiltinState.ml
 Vunac/Driver/Cache.ml
+Vunac/Driver/CheckPolicy.ml
 Vunac/Driver/CliSupport.ml
 Vunac/Driver/Compile.ml
 Vunac/Driver/Compile/BuildMeta.ml

@@ -312,3 +312,6 @@ let v_checkProgramUsage = (fun (ec : Elab_dTypes.t_Ec) (defs : Elab_dTypes.t_DtD
 
 # 468 "Vunac/Elab/Usage.vuna"
 let v_warnAt0Mod = (fun (ec : Elab_dTypes.t_Ec) (f : (Base_dDiagnostic.t_Diagnostic) -> Base_dDiagnostic.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) -> ((Elab_dTypes.v_ecAddWarning ec) ((((Base_dErrorCatalog_dUsage.v_warnDiagAtMod f) sp) e) [||])))
+
+# 472 "Vunac/Elab/Usage.vuna"
+let v_warnAt2Mod = (fun (ec : Elab_dTypes.t_Ec) (f : (Base_dDiagnostic.t_Diagnostic) -> Base_dDiagnostic.t_Diagnostic) (sp : Base_dLoc.t_Span) (e : Base_dErrorCatalog_dUsage.t_WarnError) (a0 : string) (a1 : string) -> ((Elab_dTypes.v_ecAddWarning ec) ((((Base_dErrorCatalog_dUsage.v_warnDiagAtMod f) sp) e) (((dtp_arrayInsertAt (((dtp_arrayInsertAt [||]) 0) a1)) 0) a0))))

@@ -94,7 +94,7 @@ vuna_Vunac_x46_Loader_x46_CompilerId_x46_compilerIdOf_lam2:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Core_x46__x60__x61__x36_s9254
+  jmp vuna_Core_x46__x60__x61__x36_s9302
   mov rsp, rbp
   pop rbp
   ret
