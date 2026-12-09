@@ -319,6 +319,15 @@ needs = ["vuna", "exec-path"]
 triggers = { areas = ["codegen-native"], types = ["perf"] }
 only = ["nightly"]
 
+[checks.vuna-zero-gc-steady]
+kind = "perf"
+cost = "slow"
+estimate = 180
+script = "zero-gc-steady.sh"
+needs = ["vuna", "exec-path"]
+triggers = { areas = ["runtime", "tests"], types = ["perf"] }
+only = ["nightly"]
+
 [checks.vuna-native-codegen-budget]
 kind = "perf"
 cost = "standard"
