@@ -1,6 +1,7 @@
 -- 效应基准：每轮构造捕获线性 Token 的一次性闭包（`LinFun`）并恰好应用一次；
 -- 测一次性闭包的构造与消费成本。
 -- 手写 OCaml 对照见 eff_linear.ml（一次性闭包，同算法）。
+
 import Base.Data.Nat as Nat
 
 linear data Token : Type where

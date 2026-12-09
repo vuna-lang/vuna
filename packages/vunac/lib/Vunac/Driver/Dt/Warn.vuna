@@ -1,6 +1,3 @@
-module Vunac.Driver.Dt.Warn where
-
-import Base
 -- Vunac.Driver.Dt.Warn：未使用定义告警（`UN_UnusedDefinition`）。
 --
 -- 它是 `Dt` 的纯叶子：只吃 `DtDef` / `Module` / `PackageContext` 三个数据面，不加载、
@@ -9,6 +6,9 @@ import Base
 -- 判定是**集合成员**：先按「本包定义」收敛范围，再按命名约定（`main` / `_` / `$` 前缀）
 -- 跳过不应报的定义，最后查一次名字表。`[export].modules` 导出条目里的定义豁免；
 -- 实例字典与记录字段投影这类生成项不按名字引用，另按「生成项 + 投影即使用」处理。
+module Vunac.Driver.Dt.Warn where
+
+import Base
 import Vunac.Frontend.Cst
 import Base.Data.List as List
 import Base.Data.String as String

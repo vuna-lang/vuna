@@ -1,7 +1,4 @@
 -- | 优化链的 pass 表：名字、层、kind、作用域、缓存粒度与观测 span 的唯一真源。
-module Vuna.Ir.PassTable where
-
-import Base
 -- pass 表是**纯数据**：顺序声明与实现分开，表可以被单测、`--only` 与观测词汇表共用。
 -- 各后端的驱动仍按自己的数据依赖串接步骤（例如 native 的段间查询），表只回答
 -- 「有哪些步骤、叫什么、属于哪一层、作用域多大、能否按模块缓存、是否要在前后校验 / dump」。
@@ -10,6 +7,9 @@ import Base
 -- 结果写进模块级缓存；真正缓存还要看输入指纹（见 cache.md「中间表示不建域」的边界）。
 -- `OptLevel` / `OptConfig` 是级别的唯一真源：级别只选择 pass 集合与预算，不改变任何
 -- 单个 pass 的语义。
+module Vuna.Ir.PassTable where
+
+import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String

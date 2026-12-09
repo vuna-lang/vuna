@@ -1,6 +1,3 @@
-module Vunac.Frontend.Packages.Pkg where
-
-import Base
 -- Vunac.Frontend.Packages.Pkg：包 / workspace 解析层（不碰 Loader / CLI）。
 -- 每个包 = 带 vuna.toml 的目录。workspace 根有两种形态：根包（根 vuna.toml 同时含
 -- [workspace] 与 [package]）与虚拟根（只有 [workspace]，没有 [package]）。
@@ -16,6 +13,9 @@ import Base
 -- `Root` 只作为包上下文的内部模块根（类型 + 访问器导出，构造子不导出）。
 -- 效果显式化：manifest 读盘、存在性探测、cwd / 环境 / 可执行文件路径全部显式在
 -- `Eff []` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
+module Vunac.Frontend.Packages.Pkg where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog.Package
 import Vunac.Frontend.Manifest

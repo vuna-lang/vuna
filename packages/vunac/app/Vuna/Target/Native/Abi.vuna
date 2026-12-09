@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Abi where
-
-import Base
 -- x86-64 SysV 的调用约定、栈帧、字符串对象布局、稳定命名。
 --
 -- 平台契约（见 docs/reference/native.md）：
@@ -20,6 +17,9 @@ import Base
 --     见 `Vuna.Target.Native.Gc`。
 --
 -- 边界：只 import Base 与 `Native.Model`。
+module Vuna.Target.Native.Abi where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

@@ -1,5 +1,6 @@
 -- 并行分块 foldMap：用 Nat 加法 Monoid 求和，块内 foldMap、块间 mappend。
 -- OCaml / native 分块并发；wasm 上 parallelism=1，自动走同一份顺序路径。
+
 import Base.Data.List
 import Base.Data.Nat
 import Base.Effect.Core

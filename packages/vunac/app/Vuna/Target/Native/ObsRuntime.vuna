@@ -1,6 +1,3 @@
-module Vuna.Target.Native.ObsRuntime where
-
-import Base
 -- native 后端的**可观测性运行时**（`@vuna@obs@*` 的真实现，替代此前的 no-op 桩）。
 --
 -- 口径与 OCaml 后端一致：trace 是 Chrome Trace Event JSONL（schema `vuna-obs 1`），
@@ -19,6 +16,9 @@ import Base
 --   * 每线程的 span 栈放在 `.bss`：`rt_obs_spans` 的槽按下标复用（并发线程竞争时最多丢
 --     一条 span，不会破坏内存）；事件行在 `rt_obs_line` 里拼好后一次 `write`，写入用
 --     `block_begin/end_if_parallel` 包住（无线程时是两次比较）。
+module Vuna.Target.Native.ObsRuntime where
+
+import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Target.Native.Abi

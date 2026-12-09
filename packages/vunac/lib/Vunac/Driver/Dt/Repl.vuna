@@ -1,12 +1,12 @@
-module Vunac.Driver.Dt.Repl where
-
-import Base
 -- Vunac.Driver.Dt.Repl：REPL / LSP 会话的加载与精化入口。
 --
 -- 全部函数只依赖 `Dt.Core` 与已抽出的纯层子模块（`AutoSig` / `Seal` / `Visibility` /
 -- `Materialize` / `ElabStart` / `Aux`），不 import `Vunac.Driver.Dt`。
 -- `Dt` 的表达式求值入口（`dtEvalExpr*`）从这里取 `replProgram*`，REPL 与 LSP 直接
 -- 调用本模块的 `dtInferDefTypes` / `dtBindingTypes` / `dtGoals*` / `dtElabSourceTolerant`。
+module Vunac.Driver.Dt.Repl where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.CompilerObs
 import Vunac.Frontend.Ast

@@ -1,4 +1,7 @@
 -- | 列表类型与常用操作。`List(..)` 导出构造子（`Nil` / `(::)`），可直接模式匹配与结构递归；所有操作都是持久、不可变的，返回新列表而不修改入参。`Semigroup` / `Monoid` 以 `append` 为拼接、`[]` 为单位元；`Eq` / `Ord`（字典序）/ `Show` / `Hashable` / `Foldable` / `Traversable` / `Monad` 实例落在本模块。
+-- `mem` 的 `==` 在刚性类型上提升成 Dict_Eq；显式 import 保证类存在与 split 单元顺序。
+-- `==` / `<=` 是 Eq / Ord 的方法名别名，base 模块不自动注入 Core，需要它们可见。
+-- 算术运算符的 fixity 在 Base.Internal.Operator（经 Base.Data.Int 进入闭包）；range 需要它。
 module Base.Data.List where
 
 export import Core (List(..))
@@ -12,12 +15,9 @@ import Base.Class.Monad
 import Base.Class.Monoid
 import Base.Internal.Operator
 import Base.Class.Traversable
--- `mem` 的 `==` 在刚性类型上提升成 Dict_Eq；显式 import 保证类存在与 split 单元顺序。
 import Base.Class.Eq
 import Base.Class.Hashable
--- `==` / `<=` 是 Eq / Ord 的方法名别名，base 模块不自动注入 Core，需要它们可见。
 import Base.Class.Ord
--- 算术运算符的 fixity 在 Base.Internal.Operator（经 Base.Data.Int 进入闭包）；range 需要它。
 import Base.Data.Int
 import Base.Class.Show
 import Base.Class.Num

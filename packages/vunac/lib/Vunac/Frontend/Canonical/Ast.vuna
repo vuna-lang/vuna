@@ -1,7 +1,4 @@
 -- | Frontend AST（Expr / Pat / Decl 等）的规范字节编码与解析器。
-module Vunac.Frontend.Canonical.Ast where
-
-import Base
 -- Vunac.Frontend.Canonical.Ast：语法层 AST 的规范字节格式（内容寻址的哈希输入侧）。
 --
 -- 这个模块只负责「值 -> 字节」和「字节 -> 值」；调用方（iface / 缓存）先决定要哈希
@@ -38,6 +35,9 @@ import Base
 -- 都传 `(fuel - 1)`，因此每次回到同一函数 fuel 严格下降。只在 roundtrip 自检 /
 -- 测试里用（生产写侧只编码）。`decXComplete` 用整串长度当 fuel，并要求恰好消费完，
 -- 是测试入口。
+module Vunac.Frontend.Canonical.Ast where
+
+import Base
 import Base.Class.Enumerate
 import Base.Data.Bool as Bool
 import Base.Data.List as List

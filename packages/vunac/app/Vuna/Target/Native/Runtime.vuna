@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Runtime where
-
-import Base
 -- native 运行时函数（汇编模板）+ IR 符号映射。
 --
 -- 运行时按 `Ir.Runtime` 契约的符号名实现；白名单之外的符号由 `Native.Module` 拒绝
@@ -18,6 +15,9 @@ import Base
 --     即带引号与转义的调试形态）。
 --
 -- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Model,Abi,Gc}`。
+module Vuna.Target.Native.Runtime where
+
+import Base
 import Base.Data.Bool as Bool
 import Vuna.Ir.Sym
 import Base.Data.Int as Int

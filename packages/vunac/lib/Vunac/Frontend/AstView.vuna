@@ -1,7 +1,4 @@
 -- | CST → AST 的投影：文件级 AST 只按树节点的语义载荷与顺序重建。
-module Vunac.Frontend.AstView where
-
-import Base
 -- Vunac.Frontend.AstView：AST 作为无损树上的**投影**。
 --
 -- 树是 parser 的唯一结构产物：节点带着区间、身份与语义载荷（`CstSem`），AST 值就在
@@ -15,6 +12,9 @@ import Base
 --
 -- 嵌套节点的载荷（表达式 / 模式 / 绑定 / 分支 / do 语句等）不参与文件级投影，
 -- 它们留给需要「源码位置 → 语法位置」的消费者（LSP / 宏展开）。
+module Vunac.Frontend.AstView where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Vunac.Frontend.Ast

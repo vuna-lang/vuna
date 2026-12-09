@@ -1,11 +1,11 @@
 -- | PKG_ 域：`vuna.toml` 清单解析/结构校验/包图诊断。
-module Vunac.Base.ErrorCatalog.Package where
-
-import Base
 -- Vunac.Base.ErrorCatalog.Package：包清单与包图（phase = Load，category = Package）。
 --
 -- 位置来自 `vuna.toml` 的行号（列未知，统一取 1）；纯结构校验错误只有文件没有行。
 -- 消息体与旧 `atLine/manifestErr` 输出一致（路径/行号搬到 Label，不再拼进消息）。
+module Vunac.Base.ErrorCatalog.Package where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat

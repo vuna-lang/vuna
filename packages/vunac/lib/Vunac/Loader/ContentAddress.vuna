@@ -1,7 +1,4 @@
 -- | 输入摘要（地址）层：落盘对象的路径由这里的纯函数决定。
-module Vunac.Loader.ContentAddress where
-
-import Base
 -- Vunac.Loader.ContentAddress：**唯一寻址规则**的实现。
 --
 --   落盘路径 = 该对象的输入摘要     ⇒   「命中」= 路径存在性
@@ -14,6 +11,9 @@ import Base
 --
 -- 分段用 `Vunac.Base.Encoding` 的 `[n:…]`/`s<len>:` 自定界编码再取 SHA-256：不用「拼字符串
 -- 再加分隔符」，因为那会 reintroduce `("a","bc")` 与 `("ab","c")` 同键的歧义。
+module Vunac.Loader.ContentAddress where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Encoding
 import Vunac.Base.Check

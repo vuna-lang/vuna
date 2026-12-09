@@ -1,9 +1,9 @@
-module Vunac.Lowering.Context where
-
-import Base
 -- Core → IR 的**程序级环境**：LwEnv / LwSt、表示判定、类型参数槽不动点、
 -- 共享元数据与定义体使用事实。单元 lowering（项/case/record/声明/入口）在
 -- `Vunac.Lowering.Program.Impl`；本模块不递归进项。
+module Vunac.Lowering.Context where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog
 import Vunac.Base.Intrinsics

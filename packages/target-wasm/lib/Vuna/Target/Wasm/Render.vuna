@@ -1,11 +1,11 @@
-module Vuna.Target.Wasm.Render where
-
-import Base
 -- Vuna.Target.Wasm.Render：WasmModule -> canonical WAT 文本。
 --
 -- 布局规范（docs/reference/wasm.md）：最大 100 列、2 空格缩进、每条指令一行、
 -- 模块级名字稳定、section/类型/函数/data 固定顺序。生成结果不提交进 Git，
 -- 但同一输入必须逐字节相同（测试用两次渲染 cmp）。
+module Vuna.Target.Wasm.Render where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

@@ -180,9 +180,7 @@ store 里留下 `<out>.lock`（root 0600），非 root 的 tar 读不动会让�
   family 配置随包 manifest（`[test.family.*]`），每个 family 必须声明非空 `areas`；`test/ledger.toml`
   必须给出 `[min_cases]`（计数由 `nix/tools/test-inventory.sh` 校验）。对象库域名与
   `checks/data/store-domains.txt` 比对，扫描为空同样失败。
-- `vuna-lint`：`closed-adt-catch-all` 在 `recommended` 里，`--max-warnings 0` 已经覆盖；
-  「它必须留在 recommended」的收口断言由 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
-  承担（toolchain 切片包含 `packages/toolchain`），不再对整个 workspace 跑第二遍 `--select`。
+- `vuna-lint`：workspace 各包 `--max-warnings 0`，零 finding。
 - `vuna-wasm-browser`：产物在**默认 wasm 特性**下必须 validate 通过——纯程序、内建宿主效应、
   宿主效应 + 用户 handler 三种形态都走显式效应机器，不含 `cont` / `$eff`，**都不需要 stack
   switching**（门禁按 `--features=-stack-switching` validate 三份产物）。Chromium 实跑那一档

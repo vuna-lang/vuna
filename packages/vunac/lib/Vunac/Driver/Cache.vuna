@@ -1,6 +1,3 @@
-module Vunac.Driver.Cache where
-
-import Base
 -- 接口摘要（依赖包 elab 复用）的载体——参考 Idris2 的 TTC：
 -- **只含闭合结果，不携带任何 elab 状态**（sols / next / dict goals）。
 --
@@ -15,6 +12,9 @@ import Base
 -- 字段都是「本包自己的声明」：datas（kind + 构造子类型）、defs（type + body，body 是
 -- delta 展开的唯一来源）、globals（签名面）、insts（tele / 约束 / 头）、classes。
 -- 依赖闭包由调用方逐包读取并在 `depStartOf` 去重合并。
+module Vunac.Driver.Cache where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Encoding
 import Vunac.Base.Hash

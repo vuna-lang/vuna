@@ -1,11 +1,11 @@
+-- CO-05：未解 meta / level 逃逸的安全谓词必须下钻闭包体与 `VCase` 分支闭包。
+-- 这些形状只在值层出现（源码类型不写 `VCase` / `VProj`），所以用函数级夹具直接探针。
 module Typed.Corpus11UnsolvedMetaScan where
 
 import Base.Data.Int
 import Test.Case
 import Test.Env
 import Test.Expect
--- CO-05：未解 meta / level 逃逸的安全谓词必须下钻闭包体与 `VCase` 分支闭包。
--- 这些形状只在值层出现（源码类型不写 `VCase` / `VProj`），所以用函数级夹具直接探针。
 import Base
 import Vunac.Core.Term
 

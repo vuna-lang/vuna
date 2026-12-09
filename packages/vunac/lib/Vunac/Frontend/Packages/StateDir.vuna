@@ -1,13 +1,13 @@
 -- | 包状态目录：默认 `<包目录>/.vuna`，`VUNA_PKG_STATE` 非空时整体重定向。
-module Vunac.Frontend.Packages.StateDir where
-
-import Base
 -- 只读源码树（Nix store / 共享只读快照）不能默认写进包目录：必须显式用
 -- `VUNA_PKG_STATE` 指向可写目录。建不出来就直接报错，不回退到共享 store——静默回退会让
 -- 「这份状态写在哪、下一次从哪读」重新变成隐式约定。
 --
 -- 目录名已进遍历跳过名单的唯一真源 `Base.SkipDir`（`.vuna` 是 `SKVuna`，包内容 /
 -- 工具遍历 / 索引扫描 / 清理四个角色都覆盖），因此状态产物不会进入包内容摘要。
+module Vunac.Frontend.Packages.StateDir where
+
+import Base
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes

@@ -1,10 +1,10 @@
 -- | 持久 FIFO 队列：`(front, back)` 双列表，`push` 前插到 `back`、`pop` 从 `front` 取；
 -- `front` 空时把 `back` 整体反转。`push` / `pop` / `peek` 是 O(1) 摊还（一次反转摊销到该轮全部
 -- `pop`），`size` 由计数字段 O(1) 读取，`toList` 按出队顺序展开。构造器不导出。
+-- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
 module Base.Container.Queue where
 
 import Core
--- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List

@@ -6,6 +6,7 @@
 --
 -- 入口与 `Main` 分开：`vunac pack --entry app/Debug/BuiltinArtifact.vuna` 走同一条
 -- build.sh + 链接路径，但产出的二进制只服务这个生成器，不进 compiler 入口闭包/种子。
+
 import Base
 import Vunac.Base.Check
 import Vunac.Base.Encoding

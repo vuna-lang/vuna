@@ -1,7 +1,4 @@
 -- | Core 项（`Term`）的规范编码 + 解析器（内容寻址的哈希输入格式）。
-module Vunac.Core.Canonical where
-
-import Base
 -- Vunac.Core.Canonical：Core `Term` 的规范字节编码（哈希输入侧）。
 --
 -- 关键规范化（见 docs/reference/cache.md）：
@@ -14,6 +11,9 @@ import Base
 --
 -- 解码器只为 roundtrip 自检/测试存在（生产写侧只编码）：`encode∘decode∘encode = encode`
 -- 是「编码确实无损且规范」的判据（span 已被有意丢弃，所以比较两边编码而不是原值）。
+module Vunac.Core.Canonical where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe

@@ -1,11 +1,11 @@
 -- | 可折叠容器（方法 `fold`）与顶层 `foldMap`。
 --
 -- 方法名是 `fold` 而不是 `foldr`：`Base.Data.List.foldr` 在 `import Base` 后可见，同名会让短名歧义；`fold` 的语义就是右折叠。
+-- `foldMap` 是**顶层约束函数**而不是 class 方法：class 方法签名当前不能写 `Monoid m =>` 这类约束，
+-- 约束只能落在顶层签名上；实例方法体只需要 `fold`。
 module Base.Class.Foldable where
 
 import Core
--- `foldMap` 是**顶层约束函数**而不是 class 方法：class 方法签名当前不能写 `Monoid m =>` 这类约束，
--- 约束只能落在顶层签名上；实例方法体只需要 `fold`。
 import Base.Class.Monoid
 
 -- | 可折叠容器：`fold` 是右折叠，参数顺序为 `(元素 -> 累加器 -> 累加器) -> 初始值 -> 容器`。

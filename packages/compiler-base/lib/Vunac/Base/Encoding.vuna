@@ -1,7 +1,4 @@
 -- | 规范字节编码的原子层：自定界原子 + 对应的解析器（roundtrip 与载荷解码共用）。
-module Vunac.Base.Encoding where
-
-import Base
 -- Vunac.Base.Encoding：内容寻址的**规范字节格式**（哈希输入侧 + 载荷解码侧）。
 --
 -- 编码目标：把语义值写成一串**自定界**字节，供 SHA-256 取摘要，也可作为缓存载荷落盘。
@@ -29,6 +26,9 @@ import Base
 -- 燃料（显式 `Int`）仍然保留并逐原子递减：光标前进不体现在参数结构上，`Nat`/结构递归
 -- 无法证明终止（与 `storeEnsureDirEff` 的 fuel 同级惯例）。每次进入递归组 fuel 严格下降。
 -- 解析只在**载荷读回**与 roundtrip 自检里用；写侧只编码。
+module Vunac.Base.Encoding where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

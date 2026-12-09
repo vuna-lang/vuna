@@ -1,12 +1,12 @@
-module Vunac.Driver.Dt.Seal where
-
-import Base
 -- Vunac.Driver.Dt.Seal：模块边界的 opaque / abstract seal（纯层）。
 --
 -- opaque 在模块末尾 seal（定义模块自身可展开）；abstract 在其 `DFun` 之后立即 seal
 -- （定义模块自身也不能展开）。seal 是内部 `DAxiom`，名字带 `vuna_seal_` 前缀，
 -- `elabBodies` 见到后从 deftbl 移除目标体；体仍留在 ecDefs 供 codegen。
 -- 只吃 `List Module` / `List Decl`，不加载、不读盘。
+module Vunac.Driver.Dt.Seal where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Loader.Load

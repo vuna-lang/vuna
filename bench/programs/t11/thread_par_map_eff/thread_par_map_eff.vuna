@@ -1,5 +1,6 @@
 -- effectful 并行 map：parMapEff 用 identity runner 把纯 `Eff []` 体收成 `Eff []`，
 -- 结果按输入顺序合并后求和。wasm 上 parallelism=1，自动走同一份顺序路径。
+
 import Base.Data.List
 import Base.Effect.Core
 import Base.Thread.Par as Par

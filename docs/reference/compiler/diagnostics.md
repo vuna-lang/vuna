@@ -169,6 +169,35 @@ JSON 字段是机器契约：`code/severity/phase/category/message/labels[]/fiel
 非法值是该清单的结构诊断（`PKG_InvalidDiagFormat` / `PKG_InvalidDiagMaxErrors`）；未知 key 报
 `PKG_UnknownKey`。
 
+## `[check.rules]` 与 `vuna-check:` 抑制
+
+只作用于默认 warning 的 `UN_` 码；错误码不可关闭 / 降级。配置从文件所在目录向上收集
+manifest，外层先应用、内层覆盖：
+
+```toml
+[check.rules]
+UN_CatchAllHidesCtor = "off"    # off | warn | error；缺省 = warn
+```
+
+- `off`：丢弃诊断，`--fix` 也不应用它的 suggestion；`warn`：默认；`error`：直接按 error
+  计入失败（不需要 `--deny-warnings`）。
+- 未知码 / 非 warning 码 / 非法级别是 `vuna.toml` 配置错误（exit 2）。
+- `[check.rules]` 只影响诊断去留 / severity，不进 check / build 缓存身份；有配置时仍会强制
+  本包重新精化以拿到 warning（与 `-W` 同一口径）。
+
+源码抑制与 `vuna-lint:` 同语法，前缀改为 `vuna-check:`：
+
+```vuna
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
+-- vuna-check: disable UN_CatchAllHidesCtor
+-- vuna-check: enable UN_CatchAllHidesCtor
+-- vuna-check: disable-line UN_CatchAllHidesCtor
+-- vuna-check: ignore-file
+```
+
+只接受 `UN_` code；未知 code / 指令是配置错误。抑制在 `--fix` 之前生效，因此被抑制的
+warning 不会被自动修。
+
 ## LSP 映射
 
 实现：`packages/lsp/lib/Vuna/Lsp/Diagnostics.vuna`。

@@ -12,7 +12,9 @@
 [diagnostics.md](../compiler/diagnostics.md)）、`[dependencies]`（依赖声明，见下）、
 `[app-dependencies]` / `[test-dependencies]`（只作用于 app / test 作用域）、`[layers]`
 （包内模块的依赖方向）、`[lint]`（lint 配置；编译器只做 TOML 结构放行，schema 由
-`vuna lint` 消费时校验，见 [lint.md](lint.md)）、`[registry]`（静态索引位置，见包 store 一节）。
+`vuna lint` 消费时校验，见 [lint.md](lint.md)）、`[check]`（check 规则开关 / 级别；编译器只做
+结构放行，schema 由 check 消费方校验，见 [diagnostics.md](../compiler/diagnostics.md)）、
+`[registry]`（静态索引位置，见包 store 一节）。
 
 TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内联表、表数组、多行字符串与
 `\uXXXX` 转义；**不支持**浮点与日期时间（显式报错，不静默近似）。未知 section / key、以及
@@ -29,7 +31,7 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
 
 - **workspace 根有两种形态**：根包（Cargo 风格，根 `vuna.toml` 同时含 `[workspace]` 与
   `[package]`）与虚拟根（只有 `[workspace]`，没有 `[package]`）。成员是子目录，各自有自己的
-  `vuna.toml`。虚拟根只允许 `[workspace]` 与工具配置段（`[lint]` / `[diagnostics]` /
+  `vuna.toml`。虚拟根只允许 `[workspace]` 与工具配置段（`[lint]` / `[check]` / `[diagnostics]` /
   `[registry]`）；`[package]` / `[export]` / `[layers]` / `[dependencies]` 是包语义段，出现在
   虚拟根是结构错误（不静默忽略）。虚拟根不是包：`run` / `test` / 代码生成按成员展开，
   `compile <虚拟根>` 报 `PKG_NotPackage`。REPL / LSP / 单文件检查在虚拟根上使用

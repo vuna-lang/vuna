@@ -1,5 +1,6 @@
 -- 派生实例：record 的 Show / Eq / Ord / Hashable 全部由 deriving 生成；循环里展示、比较、
 -- 求哈希并插入 HashSet，输出只取稳定量（集合大小 / 比较计数 / 展示长度）。
+
 import Base.Container.HashSet as HashSet
 import Base.Data.Nat as Nat
 

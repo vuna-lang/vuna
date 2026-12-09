@@ -1,6 +1,3 @@
-module Vunac.Driver.Owner where
-
-import Base
 -- **声明归属表**——声明名 / 实例名 / 方法投影名 / 派生实例名
 -- → 所属模块（入口模块是普通模块 `Main`；匿名入口归合成单元 `Main`）。
 --
@@ -11,6 +8,9 @@ import Base
 -- 归属来源只有 Loader-resolved 的声明结构：声明名、`DInstance` 头（与 Elab 同一
 -- `instanceSymbol` 实现）、`DData`/`DRecord` 的 deriving 实例名、`DClass` 的方法投影名与
 -- `Dict_<class>`。推导不到的带点名字回落到「模块前缀必须是已知模块」，否则报错。
+module Vunac.Driver.Owner where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Base.Intrinsics

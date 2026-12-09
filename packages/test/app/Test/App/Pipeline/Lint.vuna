@@ -15,6 +15,7 @@ import Vunac.Base.Check
 import Test.App.Pipeline.Action
 import Test.App.Pipeline.Env as VEnv
 import Test.App.Pipeline.Judge as Judge
+import Vuna.Fmt
 import Vuna.Lint
 
 -- | lint 输出与期望文本逐字比对。
@@ -54,21 +55,29 @@ fixBody _env timeout source expected =
     twice <- fixOnce source (firstOf once)
     end <- TEnv.hostClockNow
     Judge.recordAll
-      (append (TObserve.stagesExpectations (fixStages expectedText (firstOf once) (firstOf twice))) [Judge.withinBudgetExpectation timeout start end "fix"])
+      (append (TObserve.stagesExpectations (fixStages expectedText (firstOf once) (firstOf twice) (firstOf once /= sourceText))) [Judge.withinBudgetExpectation timeout start end "fix"])
 
--- | 内部：fix 的两条断言。
-fixStages : String -> String -> String -> List TObserve.Stage
-fixStages expectedText once twice =
-  [
-    TObserve.namedStage
-      "fix"
-      ({ TObserve.emptyObservation | obsOut = once })
-      [TExpect.EText expectedText],
-    TObserve.namedStage
-      "fix idempotent"
-      ({ TObserve.emptyObservation | obsOut = twice })
-      [TExpect.EBytes once]
-  ]
+-- | 内部：fix 的断言：产物等于期望、二次 fix 幂等、有改动时产物是 fmt 不动点。
+fixStages : String -> String -> String -> Bool -> List TObserve.Stage
+fixStages expectedText once twice changed =
+  append
+    [TObserve.namedStage "fix" ({ TObserve.emptyObservation | obsOut = once }) [TExpect.EText expectedText], TObserve.namedStage "fix idempotent" ({ TObserve.emptyObservation | obsOut = twice }) [TExpect.EBytes once]]
+    (if changed then [fmtStage once] else [])
+
+-- | 内部：fix 产物必须是 `vuna fmt` 的不动点。
+fmtStage : String -> TObserve.Stage
+fmtStage once =
+  case formatSourceWith once of
+    ErrC e =>
+      TObserve.namedStage
+        "fix fmt"
+        ({ TObserve.emptyObservation | obsOut = "error: ${diagText e}" })
+        []
+    OkC formatted =>
+      TObserve.namedStage
+        "fix fmt"
+        ({ TObserve.emptyObservation | obsOut = formatted })
+        [TExpect.EBytes once]
 
 -- | 跑一次进程内 `lint --fix`，返回 `(新源码, 错误文本)`；无改动时新源码与输入相同。
 fixOnce : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (String, String)

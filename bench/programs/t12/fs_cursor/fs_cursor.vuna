@@ -1,5 +1,6 @@
 -- fs_cursor：宿主 Fs 分块游标。写入 64 KiB 确定内容，再按 4 KiB 块读 N 遍并累加字节和。
 -- 路径取 ${TMPDIR:-/tmp} 下的临时文件，不写仓库；输出与 N 成正比。
+
 import Base.Effect.Core as Eff
 import Base.Effect.Cursor as EffCursor
 import Base.Effect.Env as EffEnv

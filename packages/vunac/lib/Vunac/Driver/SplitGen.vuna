@@ -1,6 +1,3 @@
-module Vunac.Driver.SplitGen where
-
-import Base
 -- 逐模块 split 生成（`compile` / `build` / `seed` 的唯一输出模型）。
 --
 -- 把同一份精化结果按「声明归属」切到各模块文件。每个单元只 `open Vuna_runtime`，
@@ -14,6 +11,9 @@ import Base
 -- 归属表**只从 Loader-resolved 的声明结构派生**（声明名、实例名、派生实例名、class
 -- 方法投影名与 `Dict_<class>`）；没有按字符串前缀猜归属的表。
 -- 推导不到的带点名字回落到「模块前缀必须是已知模块」，否则报错。
+module Vunac.Driver.SplitGen where
+
+import Base
 import Vunac.Base.Check
 import Base.Effect.CoreApi as EffTypes
 import Base.Container.HashMap as HashMap

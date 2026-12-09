@@ -1,7 +1,7 @@
+-- 入口（`main` 钩子）的已决策形态：动作 vs 值、展示函数、内建宿主 handler 序列。
 module Vunac.Lowering.Entry where
 
 import Base
--- 入口（`main` 钩子）的已决策形态：动作 vs 值、展示函数、内建宿主 handler 序列。
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List

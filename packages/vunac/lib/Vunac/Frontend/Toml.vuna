@@ -1,7 +1,4 @@
 -- | TOML 子集解析器（vuna.toml / suite.toml / 包索引的格式层）。
-module Vunac.Frontend.Toml where
-
-import Base
 -- Vunac.Frontend.Toml：TOML 子集解析器。
 --
 -- 支持（覆盖包格式需要的全部结构）：
@@ -30,6 +27,9 @@ import Base
 -- 表定义冲突（TOML 1.0 的主要规则）：重复 `[a]`、`[a]` 之后再 `[[a]]`、点键定义过的
 -- 表再 `[a]`、`[a]` 之后再 `[a.b]`（合法）等按规范处理；表数组元素内部再声明子表
 -- 这类 corner case 不支持，边界见文档。
+module Vunac.Frontend.Toml where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog.Package
 import Vunac.Frontend.Lexer as Lexer

@@ -1,5 +1,6 @@
 -- 效应基准：非尾递归到深度 N 才 perform 一次，测续延捕获/恢复的深度成本。
 -- 手写 OCaml 对照见 eff_deep.ml（Effect.Deep，同算法）。
+
 import Base.Effect.Core as Eff
 import Base.Data.Nat as Nat
 

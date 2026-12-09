@@ -179,7 +179,6 @@ let 值里的 if）需要上下文分发（case-of-case），会复制代码与�
 | `LN_NatLiteral` | `nat-literal` | 是 | 表达式/类型/模式位置的闭合 `Zero` / `Succ` 链（`Succ k` 等开放链不动） |
 | `LN_TodoMarker` | `todo-marker` | 否 | 注释里的 `TODO` / `FIXME` / `XXX`；默认关闭，`--select` / all 预设启用 |
 | `LN_RedundantIf` | `redundant-if` | 是 | `if True/False then a else b` 的常量条件；默认关闭，`--select` / all 预设启用 |
-| `LN_ClosedAdtCatchAll` | `closed-adt-catch-all` | 否 | case 的兜底分支代替了本文件 / 显式 import 闭包 `data` 族未写的构造子（显式分支 ≥2 的遍历形态）；在 recommended 里，有意保留的兜底写行级抑制 |
 
 dispatch 两条规则（`literal-if-chain` / `dispatch-lift`）共用同一套 lane 判定与 as-pattern
 渲染，区别只在 dispatch 源（if 链 vs case / let）。`list-literal` / `pair-sugar` / `nat-literal`
@@ -306,33 +305,6 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   「直接作为 `Nat` 签名绑定体」的位置；嵌套实参、局部 `let` 推断位置等只报告
   （`not auto-fixable`）。模式 / 类型位置不受这条限制。
 
-### `closed-adt-catch-all`
-
-- **触发**：`case` 的显式 `PCon` 分支全属同一个 `data` 族、显式分支 ≥2、但仍缺构造子，
-  并且存在兜底分支（`_` 或裸变量）。finding 落在兜底分支上，消息列出缺失构造子。族的
-  范围是**同文件声明的 `data` + 本文件显式 import 闭包里各模块声明的 `data`**（跨文件的
-  `export data` 也算；判定仍是名字级，不需要类型信息）。
-- **不触发**：显式分支覆盖全族（即使保留兜底）；分支里出现不同族的构造子；模式是
-  字面量 / record（没有 `PCon`）；**显式分支少于 2 个**——只写一个构造子 + 兜底是
-  **成对 / 单点匹配**（`sameValue` 里 `VInt i => …; _ => False` 这类外层已匹配了一个
-  构造子的比较），兜底不是「代替了族里没写的构造子」，也不是遍历形态；**同一个构造子
-  集合能同时匹配两个族**（跨文件后可能出现同名族，名字无从区分归属，宁可漏报也不误报——
-  `List` / `Maybe` / `Bool` 这类标准库族因为名字不唯一或没被 import，通常落在这一条）。
-- **为什么有用**：封闭 ADT 的遍历定义一旦用 `_` 兜底，新增构造子会静默降级；这条规则把
-  「漏写构造子」变成可见 finding。它在 `recommended` 里（gh#305 收口），`vuna-lint` 的第一遍与
-  `--select closed-adt-catch-all` 第二遍都覆盖它。
-- **有意保留的兜底写行级抑制**：确实是「开放分类法」的站点（如 native 后端的 `Instr` 派发，
-  62 个构造子，兜底语义是「这条指令不参与本 pass 就透传」）用
-  `-- vuna-lint: disable-next-line closed-adt-catch-all` 加一句「为什么这里可以兜底」压住，
-  理由落在站点旁边，不再有单独的 allowlist 文件；新增构造子时抑制仍只作用于那一行，
-  别的站点照常报。
-- **不做自动修复**：每个缺失分支应写什么体无法安全生成。
-- **结构遍历**：走 `Frontend.AstWalk`（`foldExpr` / `foldDecl`），因此覆盖 class 参数 kind、
-  record update 字段与模板洞；族表来自 `FixityEnv.importedDeclsOf`（与 fixity 共用同一份
-  已加载模块图，没有额外加载），同一文件单独 lint 与和别的文件一起 lint 结果一致。
-- **已知边界**：只覆盖 `case` 分支形态；函数多子句的反射兜底（`f _ = …`）不在判据内。
-  行级抑制按兜底分支所在行生效。
-
 ## 语料与测试
 
 包 manifest 的 `[test.family.*]` 里有两个 family：`lint`（kind `lint`）与 `fix`（kind `fix`）。
@@ -341,8 +313,6 @@ clause（多 alt 拆分）；外层是嵌套 alt 时该 alt 是父 case 的最�
   规则、Bool 变量 if 的 clause/alt 报告与不报形态、`list-literal`、`pair-sugar`、`nat-literal`
   的正例与「不报」形态。
 - `packages/lint/test/corpus/fix/*.vuna` + `.expected`：`--fix` 产物与二次运行幂等。
-- `closed-adt-catch-all` 的规则级回归在 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
-  （部分覆盖 / 全覆盖 / 非构造子匹配 / 单分支成对匹配 / 缺构造子 / 跨文件族 / 同名族歧义）。
 - `packages/cli/test/cases/39_lint_cli/case.toml`：`vuna.toml [lint]`、源码抑制、`--format json`
   （含结束位置与 fixable）、「未知规则只由 lint 认领、`vuna check` 仍通过」、`--select` /
   `--fix` / 幂等 / 修完 `check` 通过。
@@ -385,9 +355,6 @@ Bool / 字面量分派同样适用：`keep b = if b then b else b` → `keep b@T
   名字与注释不报；同名用户族与 `Core.Nat` 并存时只报告、不修复；表达式位置只在
   `Nat` 签名绑定体上修复。模式改写取决于精化器让 Nat 字面量模式按 `Zero` / `Succ` 视图
   参与矩阵（[types.md](../language/types.md)）。
-- **`closed-adt-catch-all` 只认本文件与显式 import 闭包里的 `data` 族、且只认 `case` 形态**：
-  显式分支少于 2 个的兜底不算命中（成对 / 单点匹配，或族名无从推断）；同名族歧义时漏报；
-  函数多子句的反射兜底（`f _ = …`）不在判据内。
 - **提升只在直接体**：嵌套 dispatch 需要上下文分发，lint 不做；保持原形。
 - **子句拆分只对单 clause 函数**：多 clause 函数里拆子句可能暴露 unreachable clause，
   因此 `if` / `case` 的 clause 拆分都要求 `countFunClauses == 1`；多 clause 函数的 Bool

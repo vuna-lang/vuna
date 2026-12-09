@@ -1,6 +1,3 @@
-module Vuna.Ir.Alias where
-
-import Base
 -- Vuna.Ir.Alias：零参定义作为「别名」的判据与解析。
 --
 -- 为什么在这里：擦除后 Core 会把 `plus = natAdd`、`foo = bar` 这类 η-收缩定义压成
@@ -10,6 +7,9 @@ import Base
 -- 必须在入口期求值一次再读全局。
 --
 -- 边界：本模块只 import `Ir.Model` 与 `Ir.Tail`；不 import Core/Elab/Intrinsics 与任何后端。
+module Vuna.Ir.Alias where
+
+import Base
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.TailMark

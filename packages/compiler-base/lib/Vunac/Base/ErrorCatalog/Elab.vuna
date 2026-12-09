@@ -1,6 +1,3 @@
-module Vunac.Base.ErrorCatalog.Elab where
-
-import Base
 -- Vunac.Base.ErrorCatalog.Elab：TC_ 域（精化 / 终止性 / 覆盖性诊断）。
 --
 -- 对外名字集合不变，门面仍是 `Vunac.Base.ErrorCatalog`（选择性重导出，调用点零改动）。
@@ -10,6 +7,9 @@ import Base
 -- `allValues` 生成，新增错误构造子若没接上码/模板/说明就**编译失败**。
 --
 -- 约定：符号语义稳定、只增不删；一个码只承载一种语义；占位符 `<k>` 每个只出现一次。
+module Vunac.Base.ErrorCatalog.Elab where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat

@@ -1,6 +1,7 @@
 -- MutVec 原地读写：Vec.tabulate 按位置生成种子，Fin 下标遍历整条向量；第一遍
 -- 读出加十写回并累加旧值，第二遍读出写回后的值。
 -- 手写 OCaml 对照见 mut_vec.ml（Array.init + 两遍下标循环，同算法）。
+
 import Base.Effect.Core
 import Base.Effect.MutOp
 import Base.Container.MutVec as MutVec

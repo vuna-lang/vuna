@@ -1,18 +1,18 @@
 -- | 字符串工具。长度以 UTF-8 字节计（`Nat`）；底层只使用字符串原语（`strAt` / `strLength` / `strSubstring` / `strConcatMany` / `++`，以及 `Hashable` 用的 `strHash`）与 [Base.Data.List]。`split` / `trim` / `contains` / `parseInt` / `parseNat` 都按**字节索引**扫描，不建 `List Int` 中间链（`strUnpack` / `strPack` 只留给真正需要字节列表的调用方）；`split` 用显式 fuel 计步（上界 `2*len(text)+len(sep)+2`）满足终止性检查，空分隔符退化为逐字节切分。`Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块。
+-- `String` 是 primitive 类型，Eq / Ord 实例跟类型模块走（落点规则见 Base/Eq.vuna）。
+-- `+` / `-` / `*` / `/` 的 fixity 在 Base.Internal.Operator；本模块的算术运算符需要它进入闭包。
+-- 模板字符串降级引用 Base.Class.Template.interp（split 依赖需要显式 import）。
 module Base.Data.String where
 
 import Core
 import Base.Data.List
 import Base.Data.Bool
 import Base.Data.Maybe
--- `String` 是 primitive 类型，Eq / Ord 实例跟类型模块走（落点规则见 Base/Eq.vuna）。
 import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Class.Ord
--- `+` / `-` / `*` / `/` 的 fixity 在 Base.Internal.Operator；本模块的算术运算符需要它进入闭包。
 import Base.Data.Int
 import Base.Data.Nat
--- 模板字符串降级引用 Base.Class.Template.interp（split 依赖需要显式 import）。
 import Base.Class.Template
 import Base.Class.Monoid
 import Base.Class.Num

@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Live where
-
-import Base
 -- 帧内死槽清零（逐帧保守扫根的补充）。
 --
 -- GC 沿 `rbp` 链整帧保守扫根，所以帧里**已经死掉**的指针槽仍会被当成根：`gc_low_live`
@@ -25,6 +22,9 @@ import Base
 -- 死存储（写了但整函数不读的槽）与这条无关，总是删掉。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
+module Vuna.Target.Native.Live where
+
+import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int

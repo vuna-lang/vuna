@@ -1,7 +1,4 @@
 -- | 后端能力：内建宿主效应标签在某个目标上是否可用。
-module Vunac.Base.Capabilities where
-
-import Base
 -- 内建效应家族的清单在 `Vunac.Base.Intrinsics`（`BuiltinEffectKind`）；这里只声明
 -- 目标对家族的可用性。粒度是**家族**：`CapUnavailable` 表示该家族的核心操作在目标上会
 -- 运行期 trap（或已被 IR 校验拒绝）；`CapAvailable` 表示核心可用，逐操作缺口
@@ -14,6 +11,9 @@ import Base
 --
 -- 入口行告警（`rowCapabilityWarnings`）也只在这里有一份：wasm 与 native 插件从 entry 的
 -- 行标签取出标签列表后共用它，后端不再各写一张会漂移的表。
+module Vunac.Base.Capabilities where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Vunac.Base.ErrorCatalog.Usage

@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Affine where
-
-import Base
 -- 循环仿射累加折叠。
 --
 -- 自递归函数 `f xᵢ = if c then E else f (uᵢ)` 如果 `E` 与每个 `uᵢ` 都是形参上的
@@ -15,6 +12,9 @@ import Base
 -- 不需要不溢出前提；`E` 必须是纯全函数（只允许仿射算术语），提前求值不改变语义。
 --
 -- 边界：只 import Base 与 `Vuna.Ir.{Analysis,Model,Synthetic,Tail}`；不改 ABI。
+module Vuna.Target.Native.Affine where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

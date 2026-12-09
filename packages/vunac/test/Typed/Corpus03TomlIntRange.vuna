@@ -1,10 +1,10 @@
+-- TOML 整数按 `maxIntLiteral` 判界：越界报 `PKG_TomlSyntax`，不再静默回绕。
 module Typed.Corpus03TomlIntRange where
 
 import Base.Data.Int
 import Test.Case
 import Test.Env
 import Test.Expect
--- TOML 整数按 `maxIntLiteral` 判界：越界报 `PKG_TomlSyntax`，不再静默回绕。
 import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Toml

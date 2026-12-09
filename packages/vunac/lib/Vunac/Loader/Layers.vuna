@@ -1,6 +1,3 @@
-module Vunac.Loader.Layers where
-
-import Base
 -- 层依赖约束（`[layers]`）。
 --
 -- 层 = 模块前缀；`[layers]` 只写需要严格方向的层，值是「该层允许直接依赖的层」，
@@ -13,6 +10,9 @@ import Base
 -- 依赖包的模块恒放行：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
 -- 包入口 `app/Main.vuna` 是普通模块 `Main`，和 app 模块一样参与检查；未声明匹配层时
 -- 仍不约束（opt-in）。匿名入口（ad-hoc / REPL）没有模块名，不参与检查。
+module Vunac.Loader.Layers where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Vunac.Base.ErrorCatalog.Load

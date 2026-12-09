@@ -5,12 +5,12 @@
 --
 -- `hashStr` 是 `String` 的满 63-bit 哈希：intrinsic `strHash` 的 63-bit 多项式结果再经
 -- 本模块的 avalanche；`hashCombine` 供复合键与 `deriving (Hashable)` 使用，同样做 avalanche。
-module Base.Class.Hashable where
-
-import Core
 -- `Base.Class.Num` 让 `hashCombine` 的内建算术 `a * 31 + b` 有效：`*` / `+` 是 `Num` 方法别名，
 -- 由精化器特化成 Int 原语。`Base.Class.Num` 是叶模块（不 import 任何模块），
 -- `Base.Data.Bits` 也只 import 它，因此不会形成 `Hashable ↔ Int` 的环。
+module Base.Class.Hashable where
+
+import Core
 import Base.Class.Num
 import Base.Data.Bits
 

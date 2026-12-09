@@ -1,6 +1,3 @@
-module Vunac.Driver.Compile.Scan where
-
-import Base
 -- Vunac.Driver.Compile.Scan：源目录扫描（目录遍历 + 读文件 + 摘要 + header import）。
 --
 -- 它是 `Compile` 里唯一的「扫描」实现：`ScanDigest` 只要源摘要（build meta / 编译器身份），
@@ -9,6 +6,9 @@ import Base
 --
 -- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Content.skipSourceDir`），
 -- 避免出现两套规则。
+module Vunac.Driver.Compile.Scan where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Hash
 import Vunac.Base.Encoding

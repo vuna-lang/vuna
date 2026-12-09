@@ -1171,6 +1171,13 @@ flatDoc env at e =
     Just s => verbatim s
     Nothing => empty
 
+-- | 内部：不补源码括号的单行文本（调用方已经由 `exprDoc` 处理过 parenDepth）。
+flatDocBare : List FixityDecl -> FmtCtx -> Expr -> Doc
+flatDocBare env at e =
+  case inlineBareGo formatFuelBound env at 0 e of
+    Just s => verbatim s
+    Nothing => empty
+
 -- | 内部：括号包块布局（块结构必须整体另起一行，闭合括号也独占一行）。
 blockParenDoc : Doc -> Doc
 blockParenDoc d =
@@ -1300,10 +1307,10 @@ exprDocCore fuel env at e =
       ERecUpdate base fields _ => recUpdateDoc (fuel - 1) env at base fields
       EDo stmts _ => appendDoc (text "do") (nest 2 (appendDoc hard (stmtsDoc (fuel - 1) env at stmts)))
       inner@(EInterp parts _) => verbatim (interpText (fuel - 1) env at (interpMulti at inner) parts)
-      EVar _ _ => flatDoc env at e
-      EInt _ _ => flatDoc env at e
-      EStr _ _ => flatDoc env at e
-      EFloat _ _ => flatDoc env at e
+      EVar _ _ => flatDocBare env at e
+      EInt _ _ => flatDocBare env at e
+      EStr _ _ => flatDocBare env at e
+      EFloat _ _ => flatDocBare env at e
 
 -- | 内部：`case` 分支序列。
 altsDoc : Int -> List FixityDecl -> FmtCtx -> List Alt -> Doc

@@ -1,6 +1,3 @@
-module Vuna.Ir.Cps where
-
-import Base
 -- Vuna.Ir.Cps：把 `Eff` / `Scoped` 的 thunk 降到显式 CPS。
 --
 -- 只改写**效应 thunk**，纯代码保持直接风格：
@@ -15,6 +12,9 @@ import Base
 --
 -- 边界：本模块只 import `Ir.Model` / `Ir.Analysis` 与 Base 的纯数据结构；不 import
 -- Core / Elab / Intrinsics / 任何后端。输出仍是 `Ir`；CPS 符号只由本模块产生，后端按需实现。
+module Vuna.Ir.Cps where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

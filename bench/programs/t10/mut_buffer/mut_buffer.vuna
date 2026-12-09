@@ -1,6 +1,7 @@
 -- MutBuffer 字节构建：追加 8 字节分片 N 次（容量按倍数增长），取快照后清空，
 -- 再把快照追加回去；输出各阶段的字节数。
 -- 手写 OCaml 对照见 mut_buffer.ml（Buffer.add_string + contents + clear，同算法）。
+
 import Base.Effect.Core
 import Base.Effect.MutOp
 import Base.Container.MutBuffer as MutBuffer

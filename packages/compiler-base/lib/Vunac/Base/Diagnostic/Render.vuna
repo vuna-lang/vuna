@@ -1,7 +1,4 @@
 -- | 诊断渲染：short（首行）/ human（源码片段 + notes）/ JSON。
-module Vunac.Base.Diagnostic.Render where
-
-import Base
 -- Vunac.Base.Diagnostic.Render：诊断的唯一渲染层。
 --
 -- 三个视图共享同一个 `Diagnostic`：
@@ -12,6 +9,9 @@ import Base
 --
 -- 列单位沿用编译器内部约定：1-based，UTF-8 字节（见 `Source`）。JSON 同时给出
 -- 行/列；LSP 适配器负责转 UTF-16。
+module Vunac.Base.Diagnostic.Render where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Loc
 import Vunac.Base.Diagnostic

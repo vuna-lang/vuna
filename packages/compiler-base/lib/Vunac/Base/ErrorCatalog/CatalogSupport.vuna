@@ -1,7 +1,4 @@
 -- | TC_/CG_ 等域共享的诊断拼装 helper。
-module Vunac.Base.ErrorCatalog.CatalogSupport where
-
-import Base
 -- Vunac.Base.ErrorCatalog.CatalogSupport：与具体域枚举无关的机械逻辑。
 --
 -- 诊断重设计后这里只做三件事：
@@ -10,6 +7,9 @@ import Base
 --   3. 给诊断补位置/定义级上下文（`withDiagSpan` / `withDiagDef`）。
 -- code / 模板 / arity 仍由各域枚举唯一持有（`ErrorCatalog.Elab` / `ErrorCatalog.Codegen`）。
 -- 本模块不依赖 `Elab/Types`（避免 Elab ↔ ErrorCatalog 成环）。
+module Vunac.Base.ErrorCatalog.CatalogSupport where
+
+import Base
 import Vunac.Base.Check
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec

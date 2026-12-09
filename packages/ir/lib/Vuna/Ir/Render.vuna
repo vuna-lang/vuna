@@ -1,8 +1,8 @@
+-- IR 的确定性调试文本（native 后端 dump 与 `vuna-dev ir dump` 共用）。
+-- 只用于 diff / 观测，不是后端输入，也不承诺稳定 ABI。
 module Vuna.Ir.Render where
 
 import Base
--- IR 的确定性调试文本（native 后端 dump 与 `vuna-dev ir dump` 共用）。
--- 只用于 diff / 观测，不是后端输入，也不承诺稳定 ABI。
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

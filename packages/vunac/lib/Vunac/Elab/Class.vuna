@@ -1,8 +1,8 @@
+-- Vunac.Elab.Class：class/instance 声明与派生：类参数 kind、方法投影、实例头检查、
+-- 实例方法体、字典提升、实例体批量调度、定义参数模式绑定与 `elabFunDef`。
 module Vunac.Elab.Class where
 
 import Base
--- Vunac.Elab.Class：class/instance 声明与派生：类参数 kind、方法投影、实例头检查、
--- 实例方法体、字典提升、实例体批量调度、定义参数模式绑定与 `elabFunDef`。
 import Base.Data.List as List
 import Vunac.Base.Check as Check
 import Base.Container.HashMap as HashMap

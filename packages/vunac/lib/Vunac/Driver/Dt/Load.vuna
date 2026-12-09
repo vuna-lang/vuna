@@ -1,11 +1,11 @@
-module Vunac.Driver.Dt.Load where
-
-import Base
 -- Vunac.Driver.Dt.Load：检查目标的加载入口（全量与接口预置两条路径）。
 --
 -- 只负责「加载 + resolve 并保留模块归属」：不精化、不检查、不写回。`Dt.Check` 与
 -- `Compile` / `Target` / `IrDump` 从这里取 `CheckTarget` 与加载函数。本模块不 import
 -- `Vunac.Driver.Dt`，对 `Dt` 零出边。
+module Vunac.Driver.Dt.Load where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.CompilerObs
 import Base.Data.String as String

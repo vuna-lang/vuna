@@ -1,12 +1,12 @@
-module Vunac.Driver.Dt.Util where
-
-import Base
 -- Vunac.Driver.Dt.Util：`Dt` 的纯工具层。
 --
 -- 这里只放**无状态**、对 `Dt` 其余定义零出边的函数：解析结果（`ResolvedProject`）的
 -- 只读视图、声明/缓存的拼接与命名、REPL 合成定义的摘除、增量精化的 elab 桥，以及
 -- codegen 检查的薄封装。`Dt` 与按阶段切出的 `Dt.Check*` / `Dt.Eval*` / `Dt.Repl*`
 -- 都从这里取工具，不再把同一份解包/拼接逻辑留在共享核心。
+module Vunac.Driver.Dt.Util where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.CompilerObs
 import Vunac.Frontend.Ast

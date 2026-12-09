@@ -1,12 +1,12 @@
-module Vunac.Loader.Load where
-
-import Base
 -- Vunac.Loader.Load：模块导出表计算、加载流程与 flatten。
 --
 -- 依赖 `Loader.Modules`（模块/导出表）与 `Loader.Resolve`（名字解析）：先算每个模块的
 -- 导出表，再按 import 图递归加载（含自动注入的 Core）。
 -- 入口统一吃 `PackageContext`（最近 manifest 的包 + 依赖闭包 roots）；DT 精化由
 -- `Driver.Dt` 按「依赖序列 + 入口声明」拼接。
+module Vunac.Loader.Load where
+
+import Base
 import Vunac.Frontend.Cst
 import Base.Data.List as List
 import Base.Data.String as String

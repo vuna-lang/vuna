@@ -1,6 +1,3 @@
-module Vunac.Driver.Dt.Interp where
-
-import Base
 -- Vunac.Driver.Dt.Interp：`main` 的求值与类别判定。
 --
 -- 纯 `Check` 层：吃 `DtProgram` / `List DtDef`，不加载、不读盘。`Dt` 在 `eval` / `test`
@@ -10,6 +7,9 @@ import Base
 -- interp 是**纯**的：只归约，不执行效果。动作 main（`Eff` 行）在这里一律报错，
 -- 而不是「尝试归约、卡住才报错」——后者会把效果静默丢弃（`do consolePrint "hi";
 -- pure 7` 也会算出一个值），对用户是误导。
+module Vunac.Driver.Dt.Interp where
+
+import Base
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List

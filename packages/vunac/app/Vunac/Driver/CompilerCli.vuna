@@ -1,6 +1,3 @@
-module Vunac.Driver.CompilerCli where
-
-import Base
 -- 编译器自己的 CLI（vunac）。
 --
 -- 唯一路径是 DT（精化 + 逐模块擦除 codegen）：compile / check / build。
@@ -12,6 +9,9 @@ import Base
 -- 拼装）保持纯函数。`CliOpts` 也没有 ambient 存储：入口构造一次后作为显式参数沿命令链
 -- 传递，需要写回的地方（manifest 诊断配置、sarif/json 收集）返回更新后的 `CliOpts`
 -- （`Pair Int CliOpts`）。
+module Vunac.Driver.CompilerCli where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Driver.CliSupport
 import Vunac.Loader.ClosureGraph
@@ -33,6 +33,7 @@ import Vunac.Base.Version
 import Vunac.Base.Diagnostic
 import Vunac.Base.Diagnostic.Render
 import Vunac.Frontend.Manifest
+import Vunac.Driver.CheckPolicy
 import Base.Data.Nat as Nat
 import Base.Data.List as List
 import Base.Data.String as String
@@ -100,6 +101,8 @@ record CliOpts where
   optFix : Bool
   -- | `check` 的检查面；`Nothing` = 未给 scope flag（默认 `--lib`）。
   optCheckScopes : Maybe CheckScopes
+  -- | `[check.rules]` 的原始规则表；语义由 `Vunac.Driver.CheckPolicy` 校验。
+  optCheckRules : List (String, String)
 
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
@@ -164,6 +167,7 @@ markTarget t o =
     o.optExplain
     o.optFix
     o.optCheckScopes
+    o.optCheckRules
 
 -- | 强制「格式由命令行显式给出」（机器格式的单文档契约用；成员 manifest 不得改格式）。
 -- 位构造而非记录更新：记录更新在该位置触发当前精化器的 erased binder 问题。
@@ -191,6 +195,7 @@ markFormatExplicit o =
     o.optExplain
     o.optFix
     o.optCheckScopes
+    o.optCheckRules
 
 -- 显式 state 辅助：把不改 opts 的动作结果带回（退出码 + 当前 CliOpts）。
 withOpts : {r : Row} -> CliOpts -> Eff r Int -> Eff r (Int, CliOpts)
@@ -298,6 +303,7 @@ applyManifestOpts (Just pkg) o =
     o.optExplain
     o.optFix
     o.optCheckScopes
+    man.manifestCheckRules
 
 -- --fail-fast：只显示首条诊断（与 --max-errors 取较小者语义）。
 maxErrorsOf : CliOpts -> Int
@@ -567,7 +573,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 2 False False Nothing
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "ocaml" 3 2 False False Nothing []
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
@@ -1097,7 +1103,8 @@ checkPackageSeq pkg code o =
     o1 = applyDiagConfig (Just pkg) o
     -- warning 需要本包模块重新精化（warning 不持久化）；-W / --deny-warnings / --fix 时
     -- 跳过 check 缓存与干净模块复用（依赖仍走接口摘要）。
-    wantWarnings = o1.optShowWarnings || o1.optDenyWarnings || o1.optFix
+    wantWarnings =
+      o1.optShowWarnings || o1.optDenyWarnings || o1.optFix || length o1.optCheckRules > 0
   in do
     r <- checkPackageCode pkg wantWarnings o1
     pure (if firstOf r > code then firstOf r else code, secondOf r)
@@ -1340,12 +1347,84 @@ applyFixableWarnings ws =
                     OkC count => OkC (count, map preparedPath prepared)
                 )
 
+-- | 应用 `[check.rules]` 与源码 `vuna-check:` 抑制；配置/指令错误返回工具错误。
+export applyCheckPolicy : Member nFs FsOp r => CliOpts -> List Diagnostic -> Eff r (Check (List Diagnostic))
+applyCheckPolicy o ds =
+  case parseCheckRules "vuna.toml" o.optCheckRules of
+    ErrC e => pure (ErrC e)
+    OkC rules =>
+      do
+        suppsR <- loadSuppressions (warningFiles ds) []
+        pure (
+            case suppsR of
+              ErrC e => ErrC e
+              OkC supps => OkC (filter (keepDiagnostic supps) (applyCheckRules rules ds))
+          )
+
+-- | 读取涉及 warning 的文件并解析抑制指令；读不到源码时按空抑制表处理。
+loadSuppressions : Member nFs FsOp r => List String -> List (String, CheckSuppression) -> Eff r (Check (List (String, CheckSuppression)))
+loadSuppressions [] acc = pure (OkC (reverse acc))
+loadSuppressions (path :: rest) acc =
+  do
+    exists <- fsFileExists path
+    if not exists then
+      loadSuppressions rest acc
+    else
+      do
+        text <- fsReadFile path
+        case parseSourceDetailed path text of
+          ErrC _ => loadSuppressions rest acc
+          OkC parsed =>
+            case parseCheckSuppression parsed.parsedComments of
+              ErrC e => pure (ErrC e)
+              OkC supp => loadSuppressions rest ((path, supp) :: acc)
+
+-- | warning 诊断涉及的唯一文件表。
+warningFiles : List Diagnostic -> List String
+warningFiles ds = warningFilesGo ds []
+
+-- | `warningFiles` 的累加实现。
+warningFilesGo : List Diagnostic -> List String -> List String
+warningFilesGo [] acc = reverse acc
+warningFilesGo (d :: rest) acc =
+  if not (isWarnCode d.diagCode) then
+    warningFilesGo rest acc
+  else
+    case diagSpan d of
+      Nothing => warningFilesGo rest acc
+      Just sp => if memName sp.spanFile acc then warningFilesGo rest acc else warningFilesGo rest (sp.spanFile :: acc)
+
+-- | 诊断的首个主 span。
+diagSpan : Diagnostic -> Maybe Span
+diagSpan d =
+  case d.diagLabels of
+    [] => Nothing
+    l :: _ => l.labelSpan
+
+keepDiagnostic : List (String, CheckSuppression) -> Diagnostic -> Bool
+keepDiagnostic supps d =
+  if not (isWarnCode d.diagCode) then
+    True
+  else
+    case diagSpan d of
+      Nothing => True
+      Just sp => not (checkSuppressed (lookupSupp sp.spanFile supps) (spanStartLine sp) d.diagCode)
+
+lookupSupp : String -> List (String, CheckSuppression) -> CheckSuppression
+lookupSupp path [] = emptyCheckSuppression
+lookupSupp path ((p, s) :: rest) = if p == path then s else lookupSupp path rest
+
+-- | 列表里是否有 error 级诊断。
+anyErrorDiag : List Diagnostic -> Bool
+anyErrorDiag [] = False
+anyErrorDiag (d :: rest) = isErrorDiag d || anyErrorDiag rest
+
 -- | 一次 check 后的 warning 收尾：`--fix` 时仍显示剩余 warning。
 finishPackageWarnings : Member nFs FsOp r, Member nConsole ConsoleOp r => Package -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
 finishPackageWarnings pkg ws o =
   let
-    shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else []
-    failed = if o.optDenyWarnings && length ws > 0 then 1 else 0
+    shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else filter isErrorDiag ws
+    failed = if o.optDenyWarnings && length ws > 0 then 1 else if anyErrorDiag ws then 1 else 0
   in do
     r1 <- printDiagList o "[${packageName pkg}] " shown
     pure (failed, secondOf r1)
@@ -1362,16 +1441,24 @@ checkPackageWithFixes pkg wantWarnings scopes o passes =
     case r of
       ErrC e => checkPackageErr pkg e o
       OkC ws0 =>
-        let
-          ws = filter (ownedByPackage pkg) (dedupeWarnings ws0)
-        in if passes <= 0 then
-          finishPackageWarnings pkg ws o
-        else
-          do
-            fixed <- applyFixableWarnings ws
-            case fixed of
-              ErrC e => printDiag o e
-              OkC (count, _) => if count == 0 then finishPackageWarnings pkg ws o else checkPackageWithFixes pkg wantWarnings scopes o (passes - 1)
+        do
+          pol <- applyCheckPolicy o ws0
+          case pol of
+            ErrC e =>
+              do
+                _ <- printDiag o e
+                pure (2, o)
+            OkC ws1 =>
+              let
+                ws = filter (ownedByPackage pkg) (dedupeWarnings ws1)
+              in if passes <= 0 then
+                finishPackageWarnings pkg ws o
+              else
+                do
+                  fixed <- applyFixableWarnings ws
+                  case fixed of
+                    ErrC e => printDiag o e
+                    OkC (count, _) => if count == 0 then finishPackageWarnings pkg ws o else checkPackageWithFixes pkg wantWarnings scopes o (passes - 1)
 
 -- ---------------------------------------------------------------
 -- check --tests
@@ -1457,7 +1544,15 @@ checkPackageCode pkg wantWarnings o =
             r <- checkPackage o.optRelease wantWarnings scopes pkg
             case r of
               ErrC e => checkPackageErr pkg e o
-              OkC ws0 => finishPackageWarnings pkg (filter (ownedByPackage pkg) (dedupeWarnings ws0)) o
+              OkC ws0 =>
+                do
+                  pol <- applyCheckPolicy o ws0
+                  case pol of
+                    ErrC e =>
+                      do
+                        _ <- printDiag o e
+                        pure (2, o)
+                    OkC ws1 => finishPackageWarnings pkg (filter (ownedByPackage pkg) (dedupeWarnings ws1)) o
       else
         pure (0, o)
     if not scopes.csTests then
@@ -1497,11 +1592,23 @@ isModuleFileEntry _ctx path =
 finishFileWarnings : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
 finishFileWarnings _path ws o =
   let
-    shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else []
-    failed = if o.optDenyWarnings && length ws > 0 then 1 else 0
+    shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else filter isErrorDiag ws
+    failed = if o.optDenyWarnings && length ws > 0 then 1 else if anyErrorDiag ws then 1 else 0
   in do
     r <- printDiagList o "" shown
     pure (failed, secondOf r)
+
+-- | 单文件 warning 收尾：先应用 `[check.rules]` 与 `vuna-check:`，再按文件过滤。
+finishFileWarningsP : Member nFs FsOp r, Member nConsole ConsoleOp r => String -> List Diagnostic -> CliOpts -> Eff r (Int, CliOpts)
+finishFileWarningsP path ws o =
+  do
+    pol <- applyCheckPolicy o ws
+    case pol of
+      ErrC e =>
+        do
+          _ <- printDiag o e
+          pure (2, o)
+      OkC ws1 => finishFileWarnings path (filter (ownedByFile path) (dedupeWarnings ws1)) o
 
 -- 单文件库模块检查：错误直接上报（`--continue-on-error` 的恢复只支持入口文件）；
 -- 成功时只打印/统计本文件的告警（依赖模块不刷屏）。
@@ -1514,7 +1621,7 @@ checkModuleFileEntry ctx path o =
       checked <- dtCheckModuleFile ctx path
       case checked of
         ErrC e => printDiag o e
-        OkC ws0 => finishFileWarnings path (filter (ownedByFile path) (dedupeWarnings ws0)) o
+        OkC ws0 => finishFileWarningsP path ws0 o
 
 checkModuleFileFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Int -> Eff r (Int, CliOpts)
 checkModuleFileFixes ctx path o passes =
@@ -1523,16 +1630,24 @@ checkModuleFileFixes ctx path o passes =
     case checked of
       ErrC e => printDiag o e
       OkC ws0 =>
-        let
-          ws = filter (ownedByFile path) (dedupeWarnings ws0)
-        in if passes <= 0 then
-          finishFileWarnings path ws o
-        else
-          do
-            fixed <- applyFixableWarnings ws
-            case fixed of
-              ErrC e => printDiag o e
-              OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkModuleFileFixes ctx path o (passes - 1)
+        do
+          pol <- applyCheckPolicy o ws0
+          case pol of
+            ErrC e =>
+              do
+                _ <- printDiag o e
+                pure (2, o)
+            OkC ws1 =>
+              let
+                ws = filter (ownedByFile path) (dedupeWarnings ws1)
+              in if passes <= 0 then
+                finishFileWarnings path ws o
+              else
+                do
+                  fixed <- applyFixableWarnings ws
+                  case fixed of
+                    ErrC e => printDiag o e
+                    OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkModuleFileFixes ctx path o (passes - 1)
 
 -- 入口文件检查（无 module 头；唯一支持 `--continue-on-error` 恢复的路径）。
 checkEntryFile : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Eff r (Int, CliOpts)
@@ -1544,7 +1659,7 @@ checkEntryFile ctx path o =
       checked <- dtCheck ctx path
       case checked of
         ErrC e => handleEntryCheckError ctx path o e
-        OkC ws0 => finishFileWarnings path (filter (ownedByFile path) (dedupeWarnings ws0)) o
+        OkC ws0 => finishFileWarningsP path ws0 o
 
 checkEntryFileFixes : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Int -> Eff r (Int, CliOpts)
 checkEntryFileFixes ctx path o passes =
@@ -1553,16 +1668,24 @@ checkEntryFileFixes ctx path o passes =
     case checked of
       ErrC e => handleEntryCheckError ctx path o e
       OkC ws0 =>
-        let
-          ws = filter (ownedByFile path) (dedupeWarnings ws0)
-        in if passes <= 0 then
-          finishFileWarnings path ws o
-        else
-          do
-            fixed <- applyFixableWarnings ws
-            case fixed of
-              ErrC e => printDiag o e
-              OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkEntryFileFixes ctx path o (passes - 1)
+        do
+          pol <- applyCheckPolicy o ws0
+          case pol of
+            ErrC e =>
+              do
+                _ <- printDiag o e
+                pure (2, o)
+            OkC ws1 =>
+              let
+                ws = filter (ownedByFile path) (dedupeWarnings ws1)
+              in if passes <= 0 then
+                finishFileWarnings path ws o
+              else
+                do
+                  fixed <- applyFixableWarnings ws
+                  case fixed of
+                    ErrC e => printDiag o e
+                    OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkEntryFileFixes ctx path o (passes - 1)
 
 handleEntryCheckError : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PackageContext -> String -> CliOpts -> Diagnostic -> Eff r (Int, CliOpts)
 handleEntryCheckError ctx path o e =

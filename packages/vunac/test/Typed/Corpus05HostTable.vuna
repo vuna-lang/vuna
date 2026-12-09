@@ -1,11 +1,11 @@
+-- 宿主表唯一真源：entry 预装（impl / error impl）与静态直连（send key → opH / 错误文本）
+-- 都在 `builtinEffects` 上；`sendCore` 的两种名字（派发前 / 派发后）都算直连入口。
 module Typed.Corpus05HostTable where
 
 import Base.Data.Int
 import Test.Case
 import Test.Env
 import Test.Expect
--- 宿主表唯一真源：entry 预装（impl / error impl）与静态直连（send key → opH / 错误文本）
--- 都在 `builtinEffects` 上；`sendCore` 的两种名字（派发前 / 派发后）都算直连入口。
 import Base
 import Vunac.Base.Intrinsics as I
 

@@ -1,6 +1,3 @@
-module Vunac.Elab.InstCoherence where
-
-import Base
 -- Vunac.Elab.InstCoherence：实例的一致性（coherence）判定。
 --
 -- 实例头判重（duplicate / overlap）与重叠判定所需的 α-等价 / 头合一工具。
@@ -15,6 +12,9 @@ import Base
 -- 但具体实例之间仍按原规则禁止重叠（`TC_OverlappingInstances`），同一类出现两个
 -- blanket（头 α-等价）仍按 `TC_DuplicateInstance` 拒绝。搜索侧的“具体优先”在
 -- `Elab/Dict.vuna` 的 `searchInstFuel` 里实现。
+module Vunac.Elab.InstCoherence where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Encoding
 import Vunac.Base.Hash

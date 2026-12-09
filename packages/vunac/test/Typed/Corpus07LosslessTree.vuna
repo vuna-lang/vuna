@@ -1,13 +1,13 @@
+-- parser 发射的无损树：叶序列 == token 序列、逐字节还原、嵌套区间互不交叉。
+--
+-- 这是 D18「parser 发射无损树」的第一条等价证据：树的区间来自 parser 的递归点
+-- （`NodeEvent`），而不是从缩进或括号反推；AST 与 canonical 编码在这一步不变。
 module Typed.Corpus07LosslessTree where
 
 import Base.Data.Int
 import Test.Case
 import Test.Env
 import Test.Expect
--- parser 发射的无损树：叶序列 == token 序列、逐字节还原、嵌套区间互不交叉。
---
--- 这是 D18「parser 发射无损树」的第一条等价证据：树的区间来自 parser 的递归点
--- （`NodeEvent`），而不是从缩进或括号反推；AST 与 canonical 编码在这一步不变。
 import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List

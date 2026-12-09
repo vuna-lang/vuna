@@ -1,6 +1,3 @@
-module Vunac.Elab.Records where
-
-import Base
 -- Vunac.Elab.Records：`record` 的**语法**与结构化元数据。
 --
 -- 字段名不是构造子 binder 名里编码的字符串，而是下面
@@ -10,6 +7,9 @@ import Base
 -- **DRecord 不降级成 DData**。本模块只收集 `RecordMeta`，并把
 -- record 表达式/模式降级成对**合成位置构造子**的引用（构造子名 = record 名）；合成构造子
 -- 由 `Elab.Data.elabDataBodies` 在精化期直接建立（服务 TMk/eval/codegen）。
+module Vunac.Elab.Records where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog.Elab
 import Vunac.Base.ErrorCatalog.CatalogSupport

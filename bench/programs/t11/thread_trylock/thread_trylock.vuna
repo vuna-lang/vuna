@@ -1,5 +1,6 @@
 -- tryLock 争用：4 个线程各成功自增 20000 次；抢不到就 yieldNow 后重试。
 -- Nat 燃料按尝试次数递减，重试风暴也不会让循环无界。
+
 import Base.Data.Nat
 import Base.Effect.Core
 import Base.Thread as Thread

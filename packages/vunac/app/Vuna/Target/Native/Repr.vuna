@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Repr where
-
-import Base
 -- 槽与值的运行时 kind 统计（只读分析，不生成代码）。
 --
 -- kind 判据（类型 → kind、运行时符号 → 结果 kind、值位置 → kind）在 `Ir.Kinds`：
@@ -19,6 +16,9 @@ import Base
 -- `IrTyFloat` 是堆上 leaf 对象，因此按 `Ptr` 计；`.rodata` 静态闭包按 `Static` 计。
 --
 -- 边界：只 import Base 与 `Ir.Model`；不 import 编译器阶段，也不参与 codegen。
+module Vuna.Target.Native.Repr where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

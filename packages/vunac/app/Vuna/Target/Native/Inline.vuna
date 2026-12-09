@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Inline where
-
-import Base
 -- 已知小函数的调用点内联：特化把函数值形参换成了直调，但直调仍是一次 `call`；
 -- 这里把「体足够小、非递归、实参可重复求值」的顶层函数直接代进调用点，连调用都省掉。
 --
@@ -22,6 +19,9 @@ import Base
 -- `IrTail` 只对原定义成立，带进非尾位置会让 codegen 提前跳走。
 --
 -- 边界：只 import Base 与 `Vuna.Ir.*`；不改 ABI、运行时与栈帧布局。
+module Vuna.Target.Native.Inline where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

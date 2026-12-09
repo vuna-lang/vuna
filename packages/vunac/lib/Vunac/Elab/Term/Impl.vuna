@@ -1,7 +1,7 @@
+-- Vunac.Elab.Term.Impl：项检查的 fuel 版实现（组内互递归只经 *Fuel 名）。
 module Vunac.Elab.Term.Impl where
 
 import Base
--- Vunac.Elab.Term.Impl：项检查的 fuel 版实现（组内互递归只经 *Fuel 名）。
 import Base.Data.List as List
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
@@ -2082,7 +2082,7 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
               a :: _rest => tcErr0 (exprSpan a) TooManyArgs
       -- `LinFun` 只可能是 `VNeutral`；其余头部（类型 / 值 / 构造子）都不能当函数用，
       -- 统一落到 TooManyArgs。
-      -- vuna-lint: disable-next-line closed-adt-catch-all
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ =>
         case args of
           [] => OkC ([], forced, ec)

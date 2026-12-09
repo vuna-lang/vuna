@@ -1,7 +1,4 @@
 -- | 诊断告警去重（纯 helper）。
-module Vunac.Base.Diagnostic.Dedupe where
-
-import Base
 -- Vunac.Base.Diagnostic.Dedupe：warning 去重。
 --
 -- 本模块不持有状态；诊断的来源与去向：
@@ -12,6 +9,9 @@ import Base
 -- 复杂度：按 `sameDiag` 的等价关系建**一次**键表（`HashMap String Bool`），O(n)（逐项
 -- 扫历史是 O(n²)：`UN_UnusedDefinition` 一次几千条时尾部 ~830 ms）。键必须与 `sameDiag`
 -- 等价：码 + 消息 + 严重度 + **全部 label 的 span 序列**（其余字段（建议/备注）不参与）。
+module Vunac.Base.Diagnostic.Dedupe where
+
+import Base
 import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
 import Base.Data.List as List

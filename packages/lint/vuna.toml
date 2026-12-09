@@ -8,6 +8,7 @@ vunac-base = "../compiler-base"
 vunac = "../vunac"
 vuna-plugin-kit = "../plugin-kit"
 vuna-toolkit = "../toolkit"
+vuna-fmt = "../fmt"
 vuna-json = "../json"
 vuna-obs = "../obs"
 

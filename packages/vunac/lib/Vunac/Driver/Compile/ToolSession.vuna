@@ -1,6 +1,3 @@
-module Vunac.Driver.Compile.ToolSession where
-
-import Base
 -- Vunac.Driver.Compile.ToolSession：会话化工具（LSP / REPL / test runner）的
 -- 依赖接口与会话上下文。
 --
@@ -10,6 +7,9 @@ import Base
 -- 「编译器指纹 + 包名 + manifest 内容 + 闭包源文件 stat」缓存，失效时重建。
 --
 -- 包扫描 / 身份表 / 整包接口读写仍由 `Vunac.Driver.Compile` 提供，本模块只消费。
+module Vunac.Driver.Compile.ToolSession where
+
+import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.Maybe as Maybe
 import Base.Data.List as List

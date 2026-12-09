@@ -457,3 +457,20 @@ attachAtTop ctx r doc =
     cs = stripLeadingBlanks (leadOf ctx.ctxAt (nodeRefId r))
     lead = if isNilList cs then empty else vsep (map commentLeadDoc cs) `appendDoc` hard
   in trailingDoc ctx.ctxAt r (lead `appendDoc` doc)
+
+-- | 某个节点挂的前置注释（已去掉最前面的空行标记）。
+export leadingCommentsAt : FmtCtx -> NodeRef -> List Comment
+leadingCommentsAt ctx r = stripLeadingBlanks (leadOf ctx.ctxAt (nodeRefId r))
+
+-- | 某个节点挂的行尾注释。
+export trailingCommentsAt : FmtCtx -> NodeRef -> List Comment
+trailingCommentsAt ctx r = trailOf ctx.ctxAt (nodeRefId r)
+
+-- | 顶层条目的前置注释 + 额外注释块（用于把 import 注释上移到模块注释之后）。
+export attachAtTopAfter : FmtCtx -> NodeRef -> List Comment -> Doc -> Doc
+attachAtTopAfter ctx r extra doc =
+  let
+    cs = leadingCommentsAt ctx r
+    lead = if isNilList cs then empty else vsep (map commentLeadDoc cs) `appendDoc` hard
+    extraDoc = if isNilList extra then empty else eofCommentsDoc extra `appendDoc` hard
+  in trailingDoc ctx.ctxAt r (lead `appendDoc` extraDoc `appendDoc` doc)

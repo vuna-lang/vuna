@@ -7,10 +7,10 @@
 --
 -- 递归穿过 `Array.get` 得到的子节点不是终止性检查认可的 subterm，所有节点递归都带显式
 -- `fuel`（13 层）；`fuel <= 1` 时进入非递归的 bottom 分支。
+-- base 模块不自动注入 Core，`==` / `+` / `-` 的方法名与实例需要显式 import。
 module Base.Container.HashMap where
 
 import Core
--- base 模块不自动注入 Core，`==` / `+` / `-` 的方法名与实例需要显式 import。
 import Base.Container.ArrayCore
 import Base.Data.Bits
 import Base.Data.Bool

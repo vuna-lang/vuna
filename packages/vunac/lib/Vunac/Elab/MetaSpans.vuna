@@ -1,7 +1,4 @@
 -- | 元变量创建点登记：`newMetaAt` 在创建元变量时记录源 span，诊断按 id 反查。
-module Vunac.Elab.MetaSpans where
-
-import Base
 -- Vunac.Elab.MetaSpans：元变量 → 创建点 span 的显式状态（存在 `Ec.ecMetaSpans`）。
 --
 -- 约束：id 在每个 Ec 内唯一，新创建覆盖旧 id（前插 + 查首个匹配）；未登记的元变量
@@ -9,6 +6,9 @@ import Base
 --
 -- 依赖方向：`Ec` 定义在 `Elab.Types`（叶子模块），本模块在它之上做纯状态操作，
 -- 因此没有进程内可变登记表；调用方通过 Ec 把登记表穿起来。
+module Vunac.Elab.MetaSpans where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Vunac.Core.Term

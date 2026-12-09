@@ -1,7 +1,7 @@
 -- | 把 lint 规则给出的编辑描述应用到源码，并驱动 `--fix` 的多轮修复循环。
 --
--- 编辑按起点降序排列、从后往前应用，前面的替换不会让后面的行号与列号漂移；每轮修完用
--- `parseSource` 复验，改完不合法就整体当作失败，不写回部分结果。
+-- 编辑按起点降序排列、从后往前应用，前面的替换不会让后面的行号与列号漂移；每轮修完先
+-- 用 `vuna fmt` 收成规范形，再用 `parseSource` 复验，改完不合法就整体当作失败，不写回部分结果。
 module Vuna.Lint.Fix where
 
 import Base
@@ -10,6 +10,7 @@ import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vuna.Lint.Config
 import Vuna.Lint.Rules
+import Vuna.Fmt
 
 -- | 内部：按 `editStart` 降序排序编辑（插入排序）。
 sortEdits : List Edit -> List Edit
@@ -93,10 +94,13 @@ fixLoop cfg programFixities importedDecls source findings passes total =
   else
     case applyFixes source findings of
       ErrC e => ErrC e
-      OkC (count, newSource) =>
+      OkC (count, newSource0) =>
         if count == 0 then
           OkC (total, source)
         else
-          case lintSourceWithImports cfg programFixities importedDecls newSource of
+          case formatSourceWith newSource0 of
             ErrC e => ErrC e
-            OkC remaining => fixLoop cfg programFixities importedDecls newSource remaining (passes - 1) (total + count)
+            OkC newSource =>
+              case lintSourceWithImports cfg programFixities importedDecls newSource of
+                ErrC e => ErrC e
+                OkC remaining => fixLoop cfg programFixities importedDecls newSource remaining (passes - 1) (total + count)

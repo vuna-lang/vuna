@@ -1,4 +1,5 @@
 -- nat-literal：闭合 Zero / Succ 链改写成十进制字面量；开放链、带前缀名、跨行与注释行不动。
+
 import Base.Data.Nat as Nat
 
 data TcErr : Nat -> Type where

@@ -1,7 +1,4 @@
 -- | 内建声明的唯一真源：内建/原语的运行时目标、签名形状、interp 归约标签与可见性。
-module Vunac.Base.Intrinsics where
-
-import Base
 -- **内建声明的唯一真源**。
 --
 -- 这里只有目标中立的纯数据：内建/原语的运行时符号（IrRtContractSym）、签名形状（BuiltinTy）、interp 归约标签
@@ -18,6 +15,9 @@ import Base
 --   - Bool / List / Nat 是 base 的普通 data，身份 = 完整限定名
 --     `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`（见 `Loader`/`Codegen` 的常量）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
+module Vunac.Base.Intrinsics where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.RuntimeSym
 import Base.Data.String as Str

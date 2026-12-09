@@ -1,7 +1,4 @@
 -- | 诊断载荷的规范编码（`Store` 对象用）。
-module Vunac.Base.Diagnostic.Codec where
-
-import Base
 -- Vunac.Base.Diagnostic.Codec：`Diagnostic` / `DiagBundle` 的显式规范字节编码。
 --
 -- 为什么不用 marshal：缓存载荷必须是**输入的纯函数**（跨进程 / 跨机器可复现），
@@ -10,6 +7,9 @@ import Base
 --
 -- 位置路径的规范化（绝对 → 包相对）在 `Driver.Compile` 的存储边界做，本模块只编码
 -- 值本身；因此同一份内容在不同 checkout 下编码一致。
+module Vunac.Base.Diagnostic.Codec where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.Encoding
 import Base.Data.List as List

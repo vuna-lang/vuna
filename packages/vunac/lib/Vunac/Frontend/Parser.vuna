@@ -1,7 +1,7 @@
+-- vuna 源码 parser：offside layout，返回 AST 与 imports；表示层产物是无损树 + AST 载荷。
 module Vunac.Frontend.Parser where
 
 import Base
--- vuna 源码 parser：offside layout，返回 AST 与 imports；表示层产物是无损树 + AST 载荷。
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import qualified Base.Data.Vec as Vec

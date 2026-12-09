@@ -5,10 +5,11 @@ data Wrap : Type where
   Other : Wrap
 
 h : (Wrap, Int) -> Int
-h p = case firstOf p of
-  Other => 0
-  Wrap True n => n
-  Wrap False n => 0
+h p =
+  case firstOf p of
+    Other => 0
+    Wrap True n => n
+    Wrap False n => 0
 
 main : Int
 main = h (Wrap True 1, 0)
