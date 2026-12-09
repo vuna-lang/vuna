@@ -24,7 +24,7 @@ import Test.App.Matrix as Matrix
 import Test.App.Pipeline.Judge as Judge
 import Test.App.Typed as TTyped
 import Test.App.CaseToml as CaseToml
-import Test.Action as TAction
+import Test.Exec as TExec
 import Test.Observe as TObserve
 import Base.Data.Int
 import Base.Data.List
@@ -296,13 +296,12 @@ printSideObserve spec =
   do
     _ <-
       consolePrint
-        "  observe: ${actionText (observeAction spec)}\n    expect: ${join ", " (map TExpect.expectLabelOf (observeExpects spec))}\n"
+        "  observe: ${executorText spec}\n    expect: ${join ", " (map TExpect.expectLabelOf spec.soExpect)}\n"
     pure MkUnit
 
--- | 内部：动作的展示文本。
-actionText : TAction.Action -> String
-actionText (TAction.AExec argv) = "exec ${join " " argv}"
-actionText (TAction.ARun args) = "run ${join " " args}"
+-- | 内部：执行器与参数的展示文本。
+executorText : CaseToml.SidecarObserve -> String
+executorText spec = "${spec.soExec.eoExecutor} ${join " " spec.soExec.eoArgv}"
 
 -- | 内部：发现后运行 / 列表。
 runPackagesGo : Member nFs FsOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PkgTestOpts -> List Package -> String -> Eff r (Check Int)
@@ -802,7 +801,7 @@ timeoutCheckOf cap spec observed =
       TExpect.expectTrue
         "timeout"
         False
-        "timed out after ${strFromInt (effectiveTimeout cap spec.soTimeoutSecs)}s"
+        "timed out after ${strFromInt (effectiveTimeout cap spec.soExec.eoTimeoutSecs)}s"
     ]
   else
     []
@@ -853,13 +852,9 @@ allObserveExpects : List CaseToml.SidecarObserve -> List TExpect.Expect
 allObserveExpects [] = []
 allObserveExpects (spec :: rest) = append (observeExpects spec) (allObserveExpects rest)
 
--- | 内部：侧车观测的动作。
-observeAction : CaseToml.SidecarObserve -> TAction.Action
-observeAction spec = spec.soObserve.obsAction
-
 -- | 内部：侧车观测的断言。
 observeExpects : CaseToml.SidecarObserve -> List TExpect.Expect
-observeExpects spec = spec.soObserve.obsExpect
+observeExpects spec = spec.soExpect
 
 -- | 内部：逐条执行观测并收集产物。
 runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] SideObserved
@@ -867,37 +862,33 @@ runSideObserve sctx cap env sidecar caseTmp observe =
   do
     now <- TEnv.hostClockNow
     let
-      stdinText = if isEmptyList observe.soStdin then Nothing else Just (join "" observe.soStdin)
+      exec = observe.soExec
+      isRun = exec.eoExecutor == TExec.executorRun
+      stdinText = if isEmptyList exec.eoStdin then Nothing else Just (join "" exec.eoStdin)
       cwd = sideCwd sctx sidecar
       subst = substSideText sctx env sidecar caseTmp
       envPrefix = sideEnvPrefix sctx env sidecar caseTmp
-      timeout = effectiveTimeout cap observe.soTimeoutSecs
-    res <-
-      case observeAction observe of
-        TAction.AExec argv =>
-          runSideProc
-            cwd
-            timeout
-            observe.soMerge
-            stdinText
-            ("${env.envTmp}/sidecar-${strFromInt now}")
-            (append envPrefix (map subst argv))
-        TAction.ARun args =>
-          runSideProc
-            cwd
-            timeout
-            False
-            stdinText
-            ("${env.envTmp}/sidecar-run-${strFromInt now}")
-            (append envPrefix (append [sctx.sctxVuna, "run", sidecar.scPkgDir, "--"] args))
+      timeout = effectiveTimeout cap exec.eoTimeoutSecs
+      argv =
+        if isRun then
+          append envPrefix (append [sctx.sctxVuna, "run", sidecar.scPkgDir, "--"] exec.eoArgv)
+        else
+          append envPrefix (map subst exec.eoArgv)
+      outDir =
+        if isRun then
+          "${env.envTmp}/sidecar-run-${strFromInt now}"
+        else
+          "${env.envTmp}/sidecar-${strFromInt now}"
+      step = TExec.ExecStep argv cwd timeout exec.eoMerge stdinText outDir
+    observed <-
+      case TExec.builtinOf exec.eoExecutor of
+        Just run => run step
+        Nothing =>
+          do
+            _ <- TEnv.hardFail (TExpect.failureAt "unknown executor: ${exec.eoExecutor}")
+            pure TObserve.emptyObservation
     artifacts <- collectArtifacts cwd subst (allObserveExpects sidecar.scObserves)
-    let
-      observed = TObserve.observationOfProc res
-      outText =
-        if TAction.isRun (observeAction observe) then
-          TObserve.stripBuildProgress (observed.obsOut ++ observed.obsErr)
-        else if observe.soMerge then observed.obsOut ++ observed.obsErr else observed.obsOut
-    pure (SideObserved ({ observed | obsOut = outText, obsArtifacts = artifacts }))
+    pure (SideObserved { observed | obsArtifacts = artifacts })
 
 -- | 内部：侧车的 cwd。
 sideCwd : SideCtx -> CaseToml.Sidecar -> String
@@ -933,13 +924,6 @@ sideEnvPrefix sctx env sidecar caseTmp =
 optEnv : String -> String -> String
 optEnv _ "" = ""
 optEnv key value = "${key}=${value}"
-
--- | 内部：跑一个观测进程。
-runSideProc : String -> Int -> Bool -> Maybe String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] THost.ProcResult
-runSideProc cwd timeout merge stdinText outDir argv =
-  do
-    _ <- TEnv.hostEnsureDir outDir
-    TEnv.hostRun (THost.ProcRequest argv cwd timeout merge outDir stdinText)
 
 -- | 内部：`--timeout` 是包内 case 的全局上限；与声明的超时取小（`<= 0` = 未声明）。
 effectiveTimeout : Int -> Int -> Int

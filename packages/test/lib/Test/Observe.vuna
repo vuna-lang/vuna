@@ -1,7 +1,7 @@
 -- | 观测：一次可被观察的过程，以及把 `Observation` 投影成断言的纯函数。
 --
 -- 进程内代码与子进程产出同一形状（退出码 / stdout / stderr / 超时 / 值 / 产物），
--- 所以断言只写一遍；`Test.Action` 只有两个声明式动作，进程内定制测试是普通 Vuna 代码。
+-- 所以断言只写一遍；执行器只负责把输入变成 `Observation`（见 `Test.Exec`）。
 module Test.Observe where
 
 import Base
@@ -11,9 +11,6 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Core
-import Test.Action
-import Test.Env
 import Test.Expect
 import Test.Host
 
@@ -57,13 +54,6 @@ observationOfMerged res = { (observationOfProc res) | obsOut = res.procStdout ++
 -- | 只填进程内值的观测。
 export observationOfValue : String -> Observation
 observationOfValue value = { emptyObservation | obsValue = Just value }
-
--- | 一条观测及其期望。
-export record Observe where
-  -- | 做什么。
-  obsAction : Action
-  -- | 看什么。
-  obsExpect : List Expect
 
 -- | 一段已完成的观测与它的期望：执行侧跑完后只剩判定。
 --
@@ -112,47 +102,6 @@ decorateStage st e =
         renameExpectation "${st.stageLabel}: ${expectationNameOf e}" e
   in if st.stageHint == "" then renamed else appendHint "\n${st.stageHint}" renamed
 
--- | 一次运行的执行策略（隔离 / 重复 / 超时 / 标签）。
-export record ExecPolicy where
-  -- | `shared` 或 `private`。
-  policyIsolation : String
-  -- | 重复次数（`0` / `1` = 一次）。
-  policyRepeat : Int
-  -- | 超时预算（秒；`0` = 沿用外层预算）。
-  policyTimeoutSecs : Int
-  -- | 额外标签。
-  policyLabels : List String
-
--- | 默认策略：共享隔离、跑一次、沿用外层超时。
-export defaultPolicy : ExecPolicy
-defaultPolicy = ExecPolicy "shared" 1 0 []
-
--- | 被测程序的输入来源。
-export data Program(..) : Type where
-  -- | 单文件入口。
-  PFile : String -> Program
-  -- | 包目录。
-  PPackage : String -> Program
-
--- | 起一个子进程并观测它（cwd 是仓库根；`$VUNA` 由调用方展开）。
-export observeExec : Member n TestEnv r => List String -> Eff r Observation
-observeExec argv =
-  do
-    env <- askEnv
-    let outDir = "${env.envTmp}/observe"
-    _ <- hostEnsureDir outDir
-    res <- hostRun (ProcRequest argv env.envRepo 0 False outDir Nothing)
-    pure (observationOfProc res)
-
--- | 构建并运行被测程序；`$VUNA` 缺省时用 `PATH` 上的 `vuna`。
-export observeRun : Member n TestEnv r => Program -> List String -> Eff r Observation
-observeRun program args =
-  do
-    vunaEnv <- hostGetEnv "VUNA"
-    let vuna = fromMaybe "vuna" vunaEnv
-    res <- observeExec (append [vuna, "run", programTarget program, "--"] args)
-    pure ({ res | obsOut = stripBuildProgress res.obsOut })
-
 -- | 去掉 `vuna run` 前导的构建进度行（生成的 `build.sh` 会打印 `compile` / `built` 等）。
 -- 只剥离开头连续匹配的行；程序自己的输出从第一条不匹配的行开始。
 export stripBuildProgress : String -> String
@@ -169,11 +118,6 @@ isBuildLine line =
   startsWith "compile " line
     || startsWith "built " line
     || startsWith "up to date: " line || startsWith "skipped (library): " line
-
--- | 程序输入的目标路径。
-export programTarget : Program -> String
-programTarget (PFile path) = path
-programTarget (PPackage dir) = dir
 
 -- ---------------------------------------------------------------
 -- 断言
