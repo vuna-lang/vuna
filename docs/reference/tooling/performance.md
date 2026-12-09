@@ -55,6 +55,10 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   `gc.steady`，按启动后分配排序并标 `zero-gc` / `allocates` / `n/a`（wasm 不插桩）。
   nightly 的 `checks.vuna-zero-gc-steady` 固定检查 `t1` 纯标量夹具：OCaml steady 必须为 0，
   native 不得建堆（无 `gc n=` / `gcstart` 行）。
+- 分配点归因：`run.sh --alloc-top` 对 native 额外做一次 `--obs-sample` 构建（不影响计时样本），
+  运行后把 stderr 的 `alloc <def>=<count>` 汇总成 `alloc_top`（`[{"def","count"}]`，最多 20 条）。
+  计数归属到「分配发生时所在的用户定义」；运行时 helper（字符串拼接等）的分配也归到调用它的
+  定义。归因构建会在每个分配入口多一次指针检查，普通构建不受影响。
 - 基线：`bench/baselines/programs.json` 一份（全部生成程序 × ocaml/native/wasm × 三指标）；
   `--check` 只比本次实际跑的 target / benchmark。重标：
   `VUNA=$PWD/result/bin/vuna ./bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json`

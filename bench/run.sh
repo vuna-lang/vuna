@@ -55,6 +55,7 @@ GATE_SLACK=0.05
 ONLY=""
 TIER_FILTER=""
 C_REF=auto
+ALLOC_TOP=0
 TARGET=ocaml
 STORE_MODE=isolated
 # 运行超时：每个 case 用参照实现（手写 C / OCaml 里更快的那个）的实测时间推导，
@@ -136,6 +137,8 @@ while [ $# -gt 0 ]; do
     --c-ref) [ $# -ge 2 ] || die "--c-ref needs a value"; C_REF=$2; shift 2 ;;
     --c-ref=*) C_REF=${1#*=}; shift ;;
     --no-c-ref) C_REF=off; shift ;;
+    --alloc-top) ALLOC_TOP=1; shift ;;
+    --alloc-top=*) ALLOC_TOP=1; shift ;;
     --timeout-x) [ $# -ge 2 ] || die "--timeout-x needs a value"; TIMEOUT_X=$2; shift 2 ;;
     --timeout-x=*) TIMEOUT_X=${1#*=}; shift ;;
     --timeout-min-ms) [ $# -ge 2 ] || die "--timeout-min-ms needs a value"; TIMEOUT_MIN_MS=$2; shift 2 ;;
@@ -547,7 +550,7 @@ declare -A BENCH_REF MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
   GCU_ALLOC GCU_ALLOC_OP GCU_COLL_MINOR GCU_COLL_FULL GCU_TIME GCU_TIME_OP \
   GCU_LIVE GCU_TOP GCU_MAPPED GCU_MEM \
   GCU_STEADY_ALLOC GCU_STEADY_ALLOC_OP GCU_STEADY_COLL_MINOR GCU_STEADY_COLL_FULL \
-  GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC \
+  GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC ALLOC_TOP_JSON \
   ART_BYTES ART_LINES WASM_BYTES SAMPLE_LOG \
   WASM_READ_MS WASM_COMPILE_MS WASM_INSTANTIATE_MS WASM_START_MS \
   ART_FILES ART_MAX_PATH ART_MAX_BYTES ART_MAX_LINES BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
@@ -762,6 +765,38 @@ gc_measure() { # name target
   fi
 }
 
+# native 分配点归因：profile 构建后跑一次，取 `alloc <def>=<count>` 的 top-N。
+alloc_top_for() { # name
+  local name=$1
+  local bdir=${BENCH_DIR[$name]}
+  local src=$bdir/$name.vuna
+  local dir=$WORK/$name-alloc
+  local log=$dir.build.log runlog=$dir.run.log
+  mkdir -p "$dir"
+  if ! "$VUNA_BIN" compile "$src" "$dir" --target native --obs-sample >"$log" 2>&1; then
+    note "  alloc-top: build failed (see $log)"
+    ALLOC_TOP_JSON[$name]=null
+    return 0
+  fi
+  if ! vuna_toolchain native "$dir" >"$dir.link.log" 2>&1; then
+    note "  alloc-top: link failed (see $dir.link.log)"
+    ALLOC_TOP_JSON[$name]=null
+    return 0
+  fi
+  timeout 120 "$dir/prog" >/dev/null 2>"$runlog" || true
+  local body
+  body=$(grep -E '^alloc .+=[0-9]+$' "$runlog" | sed 's/^alloc //' | awk -F= '$2 + 0 > 0 { print $2, $1 }' | sort -rn | head -20 | awk '{ printf "%s{\"def\":\"%s\",\"count\":%s}", (NR>1 ? "," : ""), $2, $1 }' || true)
+  if [ -n "$body" ]; then
+    ALLOC_TOP_JSON[$name]="[$body]"
+    local top5
+    top5=$(grep -E '^alloc .+=[0-9]+$' "$runlog" | sed 's/^alloc //' | awk -F= '$2 + 0 > 0 { print $2" "$1 }' | sort -rn | head -5 | awk '{ printf "%s%s=%s", (NR>1 ? " " : ""), $2, $1 }' || true)
+    note "  alloc-top(native): $top5"
+  else
+    ALLOC_TOP_JSON[$name]=null
+    note "  alloc-top: no allocations recorded"
+  fi
+}
+
 run_bench() { # name
   local name=$1
   local bdir=${BENCH_DIR[$name]}
@@ -941,6 +976,9 @@ run_bench() { # name
     fi
     gc_measure "$name" "$t"
   done
+  if [ "$ALLOC_TOP" = 1 ] && [ -n "${PROGS[native]:-}" ] && [ -z "${SKIP["$name:native"]:-}" ]; then
+    alloc_top_for "$name"
+  fi
 
   # native 默认栈探针：只在计时之外记录，崩溃不中断基线。
   if [ -n "${PROGS[native]:-}" ] && [ -z "${SKIP["$name:native"]:-}" ]; then
@@ -1107,6 +1145,9 @@ emit_backend() {
   esac
   if [ "$target" = native ] && [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
     printf ', "default_stack_ok": %s' "${DEFAULT_STACK["$name:native"]}"
+  fi
+  if [ "$target" = native ]; then
+    printf ', "alloc_top": %s' "${ALLOC_TOP_JSON[$name]:-null}"
   fi
   if [ "$target" = wasm ] && [ -n "${WASM_START_MS[$name]:-}" ]; then
     printf ', "startup": { "read_ms": %s, "compile_ms": %s, "instantiate_ms": %s, "start_ms": %s }' \
