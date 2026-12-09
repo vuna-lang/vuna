@@ -159,7 +159,6 @@ areas = ["compiler-core", "ir", "codegen-ocaml", "codegen-wasm", "codegen-native
 dir = "test/corpus/pure_cross"
 interp = false
 check = true
-compare_interp = false
 matrix = "pure-cross"
 tags = ["parity"]
 
@@ -169,7 +168,6 @@ areas = ["compiler-core", "ir", "runtime", "codegen-ocaml", "codegen-wasm", "cod
 dir = "test/corpus/effect/common"
 interp = false
 check = true
-compare_interp = false
 matrix = "effect-common"
 tags = ["effect"]
 
@@ -181,7 +179,6 @@ areas = ["compiler-core", "runtime", "codegen-ocaml", "codegen-wasm", "codegen-n
 dir = "test/corpus/effect/perf"
 interp = false
 check = true
-compare_interp = false
 matrix = "effect-common"
 timeout = 60
 tags = ["effect", "perf"]
@@ -192,7 +189,6 @@ areas = ["compiler-core", "ir", "runtime", "codegen-ocaml", "codegen-native"]
 dir = "test/corpus/effect/native"
 interp = false
 check = true
-compare_interp = false
 matrix = "effect-native"
 tags = ["effect"]
 
@@ -202,7 +198,6 @@ areas = ["compiler-core", "ir", "runtime", "codegen-ocaml", "codegen-wasm"]
 dir = "test/corpus/effect/wasm"
 interp = false
 check = true
-compare_interp = false
 matrix = "effect-wasm"
 tags = ["effect"]
 
@@ -281,7 +276,6 @@ areas = ["compiler-frontend", "compiler-core"]
 dir = "test/corpus/type_ok"
 interp = false
 check = true
-compare_interp = false
 tags = ["types"]
 
 [test.family.type_err]
@@ -290,7 +284,6 @@ dir = "test/corpus/type_err"
 interp = false
 check = true
 run = false
-compare_interp = false
 tags = ["types", "error"]
 
 [test.family.typed_ok]
@@ -298,7 +291,6 @@ areas = ["compiler-frontend", "compiler-core"]
 dir = "test/corpus/typed_ok"
 interp = false
 check = true
-compare_interp = false
 tags = ["types"]
 
 [test.family.type_modules]
@@ -307,7 +299,6 @@ dir = "test/corpus/type_modules"
 entry = "app/Main.vuna"
 interp = false
 check = true
-compare_interp = false
 tags = ["types", "modules"]
 
 # 只跑 check 的夹具（终止性）。

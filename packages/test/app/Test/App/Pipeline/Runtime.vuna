@@ -1,4 +1,4 @@
--- | 产物运行期（`.run.out` / `.run.err` / `.run.exit`）夹具的 `Test.Case` body。
+-- | 产物运行期（`.run.out` / `.run.err`）夹具的 `Test.Case` body。
 module Test.App.Pipeline.Runtime where
 
 import Base

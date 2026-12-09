@@ -128,7 +128,41 @@ defaultSuiteOpts =
     False
     False
 
--- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑，但 `.interp.out` 分支例外——它强制 interp）。
+-- | family 的 case 形态（闭合集合）；配置文本只作为 ABI 映射。
+export data FamilyKind(..) : Type where
+  -- | 按期望文件后缀推导。
+  KindAuto : FamilyKind
+  -- | 只 check，期望通过。
+  KindCheckOk : FamilyKind
+  -- | 只 check，期望诊断。
+  KindCheckError : FamilyKind
+  -- | 会话式 check（多文件），期望诊断。
+  KindCheckSession : FamilyKind
+  -- | 只跑 lint，比较输出。
+  KindLint : FamilyKind
+  -- | 跑 lint --fix，比较改后源码。
+  KindFix : FamilyKind
+
+-- | 配置文本（ABI）。
+export familyKindName : FamilyKind -> String
+familyKindName KindAuto = "auto"
+familyKindName KindCheckOk = "check-ok"
+familyKindName KindCheckError = "check-error"
+familyKindName KindCheckSession = "check-session"
+familyKindName KindLint = "lint"
+familyKindName KindFix = "fix"
+
+-- | 解析配置文本。
+parseFamilyKind : String -> Maybe FamilyKind
+parseFamilyKind "auto" = Just KindAuto
+parseFamilyKind "check-ok" = Just KindCheckOk
+parseFamilyKind "check-error" = Just KindCheckError
+parseFamilyKind "check-session" = Just KindCheckSession
+parseFamilyKind "lint" = Just KindLint
+parseFamilyKind "fix" = Just KindFix
+parseFamilyKind _ = Nothing
+
+-- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑）。
 export record Family(..) where
   -- | family 名（`[test.family.<name>]` 的 `<name>`）。
   familyName : String
@@ -136,9 +170,8 @@ export record Family(..) where
   familyOwner : String
   -- | 夹具目录（`dir` 键，相对 suite 的 test 根，必填）。
   familyDir : String
-  -- | case 种类：`auto` / `golden` / `error` / `check-ok` / `check-error` /
-  -- `check-session` / `lint` / `fix`。
-  familyKind : String
+  -- | case 形态。
+  familyKind : FamilyKind
   -- | 目录型 family 的入口文件名；设置时每个子目录一个 case。
   familyEntry : Maybe String
   -- | 是否允许 interp 阶段。
@@ -348,7 +381,6 @@ familyKeys =
     "check",
     "compile",
     "run",
-    "compare_interp",
     "tags",
     "timeout",
     "exclude",
@@ -392,7 +424,7 @@ record FamilyOpts where
   -- | `matrix` 键（缺省按 `tool` 处理）。
   familyOptMatrix : Maybe String
 
--- | family 的各阶段旗标、tag 与超时的原始取值（`Nothing` = 未配置）。
+-- | family 的各阶段旗标、tag、超时与文件过滤的原始取值（`Nothing` = 未配置）。
 record FamilyFlags where
   -- | `interp` 键。
   familyFlagInterp : Maybe Bool
@@ -402,12 +434,14 @@ record FamilyFlags where
   familyFlagCompile : Maybe Bool
   -- | `run` 键。
   familyFlagRun : Maybe Bool
-  -- | `compare_interp` 键。
-  familyFlagCompare : Maybe Bool
   -- | `tags` 键。
   familyFlagTags : Maybe (List String)
   -- | `timeout` 键。
   familyFlagTimeout : Maybe Int
+  -- | `exclude` 键。
+  familyFlagExclude : Maybe (List String)
+  -- | `include` 键。
+  familyFlagInclude : Maybe (List String)
 
 -- | 内部：读 `kind` / `entry` / `matrix`。
 readFamilyOpts : List String -> List TomlEntry -> Check FamilyOpts
@@ -423,9 +457,9 @@ readFamilyOpts section entries =
           )
     )
 
--- | 内部：读各阶段旗标、`compare_interp`、`tags` 与 `timeout`。
-readFamilyFlags : List String -> List TomlEntry -> Check FamilyFlags
-readFamilyFlags section entries =
+-- | 内部：读阶段旗标（interp / check / compile / run）。
+readStageFlags : List String -> List TomlEntry -> Check (Maybe Bool, Maybe Bool, Maybe Bool, Maybe Bool)
+readStageFlags section entries =
   getBool section "interp" entries
     >>= (
       \interpOpt =>
@@ -436,26 +470,61 @@ readFamilyFlags section entries =
                 >>= (
                   \compileOpt =>
                     getBool section "run" entries
-                      >>= (
-                        \runOpt =>
-                          getBool section "compare_interp" entries
-                            >>= (
-                              \compareOpt =>
-                                getList section "tags" entries
-                                  >>= (
-                                    \tagsOpt =>
-                                      getInt section "timeout" entries
-                                        >>= (
-                                          \timeoutOpt =>
-                                            OkC
-                                              (FamilyFlags interpOpt checkOpt compileOpt runOpt compareOpt tagsOpt timeoutOpt)
-                                        )
-                                  )
-                            )
-                      )
+                      >>= (\runOpt => OkC (interpOpt, checkOpt, compileOpt, runOpt))
                 )
           )
     )
+
+-- | 内部：读 tags / timeout / exclude / include。
+readFamilyMeta : List String -> List TomlEntry -> Check (Maybe (List String), Maybe Int, Maybe (List String), Maybe (List String))
+readFamilyMeta section entries =
+  getList section "tags" entries
+    >>= (
+      \tagsOpt =>
+        getInt section "timeout" entries
+          >>= (
+            \timeoutOpt =>
+              getList section "exclude" entries
+                >>= (
+                  \excludeOpt =>
+                    getList section "include" entries
+                      >>= (\includeOpt => OkC (tagsOpt, timeoutOpt, excludeOpt, includeOpt))
+                )
+          )
+    )
+
+-- | 内部：读各阶段旗标、tags、timeout 与文件过滤。
+readFamilyFlags : List String -> List TomlEntry -> Check FamilyFlags
+readFamilyFlags section entries =
+  readStageFlags section entries >>= (
+      \stages =>
+        readFamilyMeta section entries >>= (
+            \meta =>
+              let
+                interpOpt = firstOf4 stages
+                checkOpt = secondOf4 stages
+                compileOpt = thirdOf4 stages
+                runOpt = fourthOf4 stages
+                tagsOpt = firstOf4 meta
+                timeoutOpt = secondOf4 meta
+                excludeOpt = thirdOf4 meta
+                includeOpt = fourthOf4 meta
+              in OkC (FamilyFlags interpOpt checkOpt compileOpt runOpt tagsOpt timeoutOpt excludeOpt includeOpt)
+          )
+    )
+
+-- | 内部：四元组投影。
+firstOf4 : (a, b, c, d) -> a
+firstOf4 (a, _, _, _) = a
+
+secondOf4 : (a, b, c, d) -> b
+secondOf4 (_, b, _, _) = b
+
+thirdOf4 : (a, b, c, d) -> c
+thirdOf4 (_, _, c, _) = c
+
+fourthOf4 : (a, b, c, d) -> d
+fourthOf4 (_, _, _, d) = d
 
 -- 长 `>>=` 链在 Result 管道上会触发推断 fuel 问题；这里用显式 case 展开。
 -- | 内部：由 `[family.<name>]` 条目构造 `Family`；缺 `dir` 或 `kind` 非法报错。
@@ -482,31 +551,38 @@ buildFamily suite entries name =
                         ErrC e => ErrC e
                         OkC areasOpt =>
                           let
-                            excludeList =
-                              case lookupEntry section "exclude" entries of
-                                Just (TArray xs) => fromMaybe [] (arrayStrings xs)
-                                _ => []
-                            includeList =
-                              case lookupEntry section "include" entries of
-                                Just (TArray xs) => fromMaybe [] (arrayStrings xs)
-                                _ => []
-                            kind = strOr "auto" opts.familyOptKind
+                            excludeList = listOr [] flags.familyFlagExclude
+                            includeList = listOr [] flags.familyFlagInclude
+                            kindText = strOr "auto" opts.familyOptKind
                             matrix = strOr "tool" opts.familyOptMatrix
                             areas = listOr [] areasOpt
+                            interpOn = boolOr True flags.familyFlagInterp
+                            compileOn = boolOr True flags.familyFlagCompile
+                            runOn = boolOr True flags.familyFlagRun
                             tags =
                               append
                                 (append (listOr [] flags.familyFlagTags) (matrixTags matrix))
                                 (areaTags areas)
-                          in if kind == "auto" || kind == "golden" || kind == "error" || kind == "check-ok" || kind == "check-error" || kind == "check-session" || kind == "lint" || kind == "fix" then
-                            if memName matrix Matrix.classes then
-                              OkC
-                                (Family name suite.suiteOwner dir kind opts.familyOptEntry (boolOr True flags.familyFlagInterp) (boolOr False flags.familyFlagCheck) (boolOr True flags.familyFlagCompile) (boolOr True flags.familyFlagRun) (boolOr True flags.familyFlagCompare) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas)
-                            else
+                          in case parseFamilyKind kindText of
+                            Nothing =>
                               err
-                                (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm/effect-ocaml, got `${matrix}`")
-                          else
-                            err
-                              (sectionText section ++ ": kind must be auto/golden/error/check-ok/check-error/check-session/lint/fix, got `${kind}`")
+                                (sectionText section ++ ": kind must be auto/check-ok/check-error/check-session/lint/fix, got `${kindText}`")
+                            Just kind =>
+                              case entryKindError kind opts.familyOptEntry of
+                                Just msg => err msg
+                                Nothing =>
+                                  if memName matrix Matrix.classes then
+                                    OkC
+                                      (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas)
+                                  else
+                                    err
+                                      (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm/effect-ocaml, got `${matrix}`")
+
+-- | 内部：`entry` 目录型的 case 形态由入口决定；只有 `auto` 的期望后缀推导适用。
+entryKindError : FamilyKind -> Maybe String -> Maybe String
+entryKindError KindAuto _ = Nothing
+entryKindError _ Nothing = Nothing
+entryKindError _ (Just _) = Just "entry-mode family only supports kind = \"auto\""
 
 -- | 内部：从 entries 收集 family 名（保持首次出现顺序）。
 familyNames : List TomlEntry -> List String
@@ -584,66 +660,81 @@ isFixtureName name = endsWith ".vuna" name && not (startsWith "_" name) && not (
 -- ---------------------------------------------------------------
 -- 期望文件：`<base>.diag.json`（负例）与 `<base>.out` 系列（正例）
 -- ---------------------------------------------------------------
--- | 一个夹具名下探测到的期望文件（`Nothing` = 该形态不存在）。
---
--- check / compile 类负例的期望载体是结构化诊断 `.diag.json`；run 类负例用 `.run.err` /
--- `.run.exit`。阶段参与由「后缀存在性」推导，family 旗标只是上限（关掉即不跑）；矛盾组合
--- 显式 `Broken`，不静默跳过。
-record FixtureWant where
-  -- | 结构化诊断期望（`.diag.json`）。
-  fwDiag : Maybe String
-  -- | interp golden（`.interp.out`）。
-  fwInterpOut : Maybe String
-  -- | run golden（`.run.out`）。
-  fwRunOut : Maybe String
-  -- | 运行期输出片段期望（`.run.err`）。
-  fwRunErr : Maybe String
-  -- | 期望退出码文件（`.run.exit`）。
-  fwRunExit : Maybe String
+-- | 期望载体（闭合集合）：一个夹具只能有一种期望文件。
+export data FixtureSuffix(..) : Type where
   -- | interp 与 run 共享的 golden（`.out`）：默认只 interp，`--verify-compile` 时断言两者一致。
-  fwSharedOut : Maybe String
+  SuffixOut : FixtureSuffix
+  -- | run golden（`.run.out`）：必须 compile + run。
+  SuffixRunOut : FixtureSuffix
+  -- | 结构化诊断期望（`.diag.json`）。
+  SuffixDiag : FixtureSuffix
+  -- | 运行期输出片段期望（`.run.err`）：必须 run，退出码非 0。
+  SuffixRunErr : FixtureSuffix
 
--- | 内部：`Maybe` 是否有值。
-hasOpt : Maybe a -> Bool
-hasOpt (Just _) = True
-hasOpt Nothing = False
+-- | 期望载体在错误消息里的名字。
+suffixName : FixtureSuffix -> String
+suffixName SuffixOut = ".out"
+suffixName SuffixRunOut = ".run.out"
+suffixName SuffixDiag = ".diag.json"
+suffixName SuffixRunErr = ".run.err"
 
--- | 内部：探测夹具 base 名下的全部期望文件。阶段限定后缀优先；裸 `.out` 默认只 interp，
--- `--verify-compile` 时同时跑 run 并对拍。
+-- | 一个夹具名下探测到的期望文件（错误时 `fwError` 非空）。
+record FixtureWant where
+  -- | 命中的载体。
+  fwSuffix : FixtureSuffix
+  -- | 期望文件路径。
+  fwPath : String
+  -- | 缺失 / 冲突说明。
+  fwError : Maybe String
+
+-- | 内部：探测 file 型夹具的期望文件。
 parseWant : Member nFs FsOp r => String -> Eff r FixtureWant
 parseWant base =
   do
     diag <- firstExisting ["${base}.diag.json"]
-    interpOut <- firstExisting ["${base}.interp.out"]
     runOut <- firstExisting ["${base}.run.out"]
     runErr <- firstExisting ["${base}.run.err"]
-    runExit <- firstExisting ["${base}.run.exit"]
     sharedOut <- firstExisting ["${base}.out"]
-    pure (FixtureWant diag interpOut runOut runErr runExit sharedOut)
+    pure
+      (chooseWant [(SuffixDiag, diag), (SuffixRunOut, runOut), (SuffixRunErr, runErr), (SuffixOut, sharedOut)])
 
--- | 内部：读 `.run.exit` 的期望退出码（取前导十进制数字；没有数字时 0）。
-readExitCode : Member nFs FsOp r => String -> Eff r Int
-readExitCode path = fmap (\text => parseExitDigits (strUnpack (trim text)) 0 0) (fsReadFile path)
-
--- | 内部：解析十进制数字直到首个非数字；没有数字时给 0。
-parseExitDigits : List Int -> Int -> Int -> Int
-parseExitDigits [] acc seen = if seen == 0 then 0 else acc
-parseExitDigits (c :: rest) acc seen =
-  if c >= 48 && c <= 57 then
-    parseExitDigits rest (acc * 10 + (c - 48)) 1
-  else if seen == 0 then parseExitDigits rest acc 0 else acc
-
--- | 内部：目录型夹具的期望文件（`expected.*`；`expected.diag.json` 是 check / compile 类负例的载体）。
+-- | 内部：目录型夹具的期望文件（`expected.*`）。
 dirWant : Member nFs FsOp r => String -> Eff r FixtureWant
 dirWant caseDir =
   do
     diag <- firstExisting ["${caseDir}/expected.diag.json"]
-    interpOut <- firstExisting ["${caseDir}/expected.interp.out"]
     runOut <- firstExisting ["${caseDir}/expected.run.out"]
     runErr <- firstExisting ["${caseDir}/expected.run.err"]
-    runExit <- firstExisting ["${caseDir}/expected.run.exit"]
     sharedOut <- firstExisting ["${caseDir}/expected.out"]
-    pure (FixtureWant diag interpOut runOut runErr runExit sharedOut)
+    pure
+      (chooseWant [(SuffixDiag, diag), (SuffixRunOut, runOut), (SuffixRunErr, runErr), (SuffixOut, sharedOut)])
+
+-- | 内部：0 / 1 / 多载体 → 唯一期望或显式冲突。
+chooseWant : List (FixtureSuffix, Maybe String) -> FixtureWant
+chooseWant pairs =
+  let
+    found = filterFound pairs
+  in case found of
+    [] =>
+      FixtureWant
+        SuffixOut
+        ""
+        (Just "no expect file (need `.out` / `.run.out` / `.diag.json` / `.run.err`)")
+    [only] => FixtureWant (firstOf only) (secondOf only) Nothing
+    _ =>
+      FixtureWant SuffixOut "" (Just "conflicting expect files: ${join ", " (map foundName found)}")
+
+-- | 内部：命中的 `(载体, 路径)`。
+filterFound : List (FixtureSuffix, Maybe String) -> List (FixtureSuffix, String)
+filterFound [] = []
+filterFound (pair :: rest) =
+  case secondOf pair of
+    Just path => (firstOf pair, path) :: filterFound rest
+    Nothing => filterFound rest
+
+-- | 内部：冲突消息里的一项。
+foundName : (FixtureSuffix, String) -> String
+foundName pair = suffixName (firstOf pair)
 
 -- | 内部：按顺序返回第一个存在的文件。
 firstExisting : Member nFs FsOp r => List String -> Eff r (Maybe String)
@@ -653,65 +744,65 @@ firstExisting (p :: rest) =
     exists <- pathExistsFile p
     if exists then pure (Just p) else firstExisting rest
 
--- | 内部：从 want 推导 case。`.run.exit` 的读取是本函数内唯一的效果；读完后的判定保持纯。
-wantCase : Member nFs FsOp r => Family -> String -> String -> FixtureWant -> Eff r (Check Case)
+-- | 内部：从唯一期望推导 case；阶段不允许时显式 `ErrC`（→ `Broken`）。
+wantCase : Family -> String -> String -> FixtureWant -> Check Case
 wantCase family source id want =
-  do
-    exitCode <-
-      case want.fwRunExit of
-        Just p => readExitCode p
-        Nothing => pure 0
-    pure (wantCaseWith family source id want exitCode)
-
--- | 内部：纯判定部分——矛盾组合 / family 不允许的阶段显式 `ErrC`（→ `Broken`）；
--- 退出码哨兵 256 表示断言恰好 0，0 表示断言非 0。
-wantCaseWith : Family -> String -> String -> FixtureWant -> Int -> Check Case
-wantCaseWith family source id want exitCode =
-  let
-    negRun = hasOpt want.fwRunErr || hasOpt want.fwRunExit
-    negAny = hasOpt want.fwDiag || negRun
-    posAny = hasOpt want.fwInterpOut || hasOpt want.fwSharedOut || hasOpt want.fwRunOut
-  in if posAny && negAny then
-    err "conflicting expect: golden (`.out`/`.interp.out`/`.run.out`) with `.diag.json`/`.run.err`"
-  else if hasOpt want.fwRunOut && negRun then
-    err "conflicting expect: `.run.out` with `.run.err`/`.run.exit`"
-  else if negRun then
-    if not family.familyRun then
-      err "family does not allow run expectations"
-    else
-      let
-        expect = fromMaybe "" want.fwRunErr
-        code = if hasOpt want.fwRunExit then if exitCode == 0 then 256 else exitCode else 0
-        lines = ["compile+run ${source}", "expect ${expect}"]
-      in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect code)
-  else if hasOpt want.fwDiag then
-    let
-      diagPath = fromMaybe "" want.fwDiag
-      interpOn = family.familyInterp
-      lines = ["check ${source}", "expect ${diagPath}"]
-    in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, diagPath] 300 (\env => TError.errorBody env family.familyTimeout id source diagPath interpOn family.familyCheck family.familyCompile)
-  else if hasOpt want.fwRunOut then
-    if not family.familyCompile || not family.familyRun then
-      err "family does not allow compile+run"
-    else
-      let
-        out = fromMaybe "" want.fwRunOut
-        lines = ["compile+run ${source}", "expect ${out}"]
-      in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
-  else if hasOpt want.fwSharedOut then
-    let
-      out = fromMaybe "" want.fwSharedOut
-      interpLine = if family.familyInterp then ["interp ${source}"] else []
-      runLine = if family.familyCompile && family.familyRun then ["compile+run ${source}"] else []
-      lines = append interpLine (append runLine ["expect ${out}"])
-    in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp family.familyMatrix)
-  else if hasOpt want.fwInterpOut then
-    let
-      out = fromMaybe "" want.fwInterpOut
-      lines = ["interp ${source}", "expect ${out}"]
-    in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out True family.familyCheck False False False family.familyMatrix)
-  else
-    err "no expect file (need `.out` / `.interp.out` / `.run.out` / `.diag.json`)"
+  case want.fwError of
+    Just msg => err msg
+    Nothing =>
+      case want.fwSuffix of
+        SuffixDiag =>
+          let
+            diagPath = want.fwPath
+            interpOn = family.familyInterp
+            lines = ["check ${source}", "expect ${diagPath}"]
+          in OkC
+            $ withExplain lines
+            $ mkCase
+              id
+              family.familyTags
+              family.familyTimeout
+              "fast"
+              family.familyMatrix
+              TCase.InProc
+              [source, diagPath]
+              300
+              (\env => TError.errorBody env family.familyTimeout id source diagPath interpOn family.familyCheck family.familyCompile)
+        SuffixRunErr =>
+          if not family.familyRun then
+            err "family does not allow run expectations"
+          else
+            let
+              expect = want.fwPath
+              lines = ["compile+run ${source}", "expect ${expect}"]
+            in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
+        SuffixRunOut =>
+          if not family.familyCompile || not family.familyRun then
+            err "family does not allow compile+run"
+          else
+            let
+              out = want.fwPath
+              lines = ["compile+run ${source}", "expect ${out}"]
+            in OkC $ withExplain lines $ mkCase id family.familyTags family.familyTimeout "standard" family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
+        SuffixOut =>
+          let
+            out = want.fwPath
+            interpLine = if family.familyInterp then ["interp ${source}"] else []
+            runLine =
+              if family.familyCompile && family.familyRun then ["compile+run ${source}"] else []
+            lines = append interpLine (append runLine ["expect ${out}"])
+          in OkC
+            $ withExplain lines
+            $ mkCase
+              id
+              family.familyTags
+              family.familyTimeout
+              "fast"
+              family.familyMatrix
+              TCase.InProc
+              [source, out]
+              300
+              (\env => TGolden.dispatch env family.familyTimeout id source out family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp family.familyMatrix)
 
 -- | 内部：负例期望路径 `<base>.diag.json`（结构化诊断是唯一真源）。
 expectPath : Member nFs FsOp r => String -> Eff r String
@@ -745,9 +836,8 @@ oneDir family dir entry name =
     if isDir && isFile then
       do
         want <- dirWant caseDir
-        derived <- wantCase family source id want
         pure (
-            case derived of
+            case wantCase family source id want of
               ErrC msg => [brokenFamilyCase family (diagText msg)]
               OkC c => [c]
           )
@@ -900,34 +990,85 @@ fileCase : Member nFs FsOp r => Family -> String -> String -> String -> Eff r (C
 fileCase family source base rel =
   let
     id = "${family.familyOwner}/${family.familyName}/${rel}"
-  in if family.familyKind == "lint" then
-    let
-      expected = "${base}.out"
-    in do
-      exists <- pathExistsFile expected
-      if exists then pure $ OkC $ withExplain ["lint ${source}", "expect ${expected}"] $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.lintBody env family.familyTimeout source expected) else pure (err "expected file not found: ${expected}")
-  else if family.familyKind == "fix" then
-    let
-      expected = "${base}.expected"
-    in do
-      exists <- pathExistsFile expected
-      if exists then pure (OkC (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected)))) else pure (err "expected file not found: ${expected}")
-  else if family.familyKind == "check-ok" then
-    pure $ OkC $ withExplain ["check ${source}"] $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source] 100 (\env => TCheck.checkBody env source True "")
-  else if family.familyKind == "check-error" then
-    do
-      expected <- expectPath base
-      exists <- pathExistsFile expected
-      if exists then pure $ OkC $ withExplain ["check ${source}", "expect ${expected}"] $ mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.checkBody env source False expected) else pure (err "expected file not found: ${expected}")
-  else if family.familyKind == "check-session" then
-    do
-      expected <- expectPath base
-      exists <- pathExistsFile expected
-      if exists then pure (OkC (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected)))) else pure (err "expected file not found: ${expected}")
-  else
-    do
-      want <- parseWant base
-      wantCase family source id want
+  in case family.familyKind of
+    KindLint =>
+      let
+        expected = "${base}.out"
+      in do
+        exists <- pathExistsFile expected
+        if exists then
+          pure
+            $ OkC
+            $ withExplain ["lint ${source}", "expect ${expected}"]
+            $ mkCase
+              id
+              family.familyTags
+              family.familyTimeout
+              "fast"
+              family.familyMatrix
+              TCase.InProc
+              [source, expected]
+              100
+              (\env => TLint.lintBody env family.familyTimeout source expected)
+        else
+          pure (err "expected file not found: ${expected}")
+    KindFix =>
+      let
+        expected = "${base}.expected"
+      in do
+        exists <- pathExistsFile expected
+        if exists then
+          pure
+            (OkC (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected))))
+        else
+          pure (err "expected file not found: ${expected}")
+    KindCheckOk =>
+      pure
+        $ OkC
+        $ withExplain ["check ${source}"]
+        $ mkCase
+          id
+          family.familyTags
+          family.familyTimeout
+          "fast"
+          family.familyMatrix
+          TCase.InProc
+          [source]
+          100
+          (\env => TCheck.checkBody env source True "")
+    KindCheckError =>
+      do
+        expected <- expectPath base
+        exists <- pathExistsFile expected
+        if exists then
+          pure
+            $ OkC
+            $ withExplain ["check ${source}", "expect ${expected}"]
+            $ mkCase
+              id
+              family.familyTags
+              family.familyTimeout
+              "fast"
+              family.familyMatrix
+              TCase.InProc
+              [source, expected]
+              100
+              (\env => TCheck.checkBody env source False expected)
+        else
+          pure (err "expected file not found: ${expected}")
+    KindCheckSession =>
+      do
+        expected <- expectPath base
+        exists <- pathExistsFile expected
+        if exists then
+          pure
+            (OkC (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout "fast" family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected))))
+        else
+          pure (err "expected file not found: ${expected}")
+    KindAuto =>
+      do
+        want <- parseWant base
+        pure (wantCase family source id want)
 
 -- | 内部：family 级错误的占位 case（id 以 `__missing__` 结尾，cost 记 `slow`）。
 brokenFamilyCase : Family -> String -> Case
@@ -1008,7 +1149,27 @@ buildPackageTest path dir repoRoot defaults entries =
         TomlEntry ["suite"] "jobs" (TInt (firstOf defaults)) 0,
         TomlEntry ["suite"] "timeout" (TInt (secondOf defaults)) 0
       ]
-  in buildSuiteWithEntries path repoRoot (append normalized derived)
+  in case checkTestEntries entries of
+    ErrC e => ErrC e
+    OkC _ => buildSuiteWithEntries path repoRoot (append normalized derived)
+
+-- | 内部：`[test]` 只接受 name / owner / jobs / timeout；`[test.family.<name>]` 之外的
+-- `[test.*]` 子段与更深的 family 段都是配置错误。
+checkTestEntries : List TomlEntry -> Check Int
+checkTestEntries [] = OkC 0
+checkTestEntries (e :: rest) =
+  case e.tomlEntrySection of
+    "test" :: parts =>
+      case parts of
+        [] =>
+          if memName e.tomlEntryKey ["name", "owner", "jobs", "timeout"] then
+            checkTestEntries rest
+          else
+            err "unknown key `${e.tomlEntryKey}` in [test]"
+        ["family", _] => checkTestEntries rest
+        "family" :: _ => err "nested [test.family.…] is not supported"
+        other => err "unknown section [${join "." ("test" :: other)}]"
+    _ => checkTestEntries rest
 
 -- | 内部：测试配置的 section 归一：`[test.family.x]` → `[family.x]`，`[test]` → `[suite]`。
 normalizeTestEntry : TomlEntry -> TomlEntry

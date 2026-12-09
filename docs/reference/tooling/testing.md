@@ -97,22 +97,22 @@ timeout = 60
 
 | 字段 | 作用 | 默认 |
 | --- | --- | --- |
-| `dir` | 夹具目录，相对 suite 文件所在目录（即 `<pkg>/test`） | 必填 |
-| `kind` | `auto` / `golden` / `error` / `check-ok` / `check-error` / `check-session` / `lint` / `fix` | `auto` |
-| `entry` | 目录型 family 的入口文件；设置后每个子目录一个 case | 无 |
+| `dir` | 夹具目录，相对包根（即 `vuna.toml` 所在目录） | 必填 |
+| `kind` | `auto` / `check-ok` / `check-error` / `check-session` / `lint` / `fix`；闭合集合，非法值报错 | `auto` |
+| `entry` | 目录型 family 的入口文件；设置后每个子目录一个 case（只允许 `kind = "auto"`） | 无 |
 | `interp` / `check` / `compile` / `run` | 各阶段上限（关掉即不跑）；`.out` 默认解释优先，编译由 `--verify-compile` 打开 | `true` / **`false`** / `true` / `true` |
-| `compare_interp` | 要求 interp 与 run 输出一致（只有两者都跑时生效） | `true` |
 | `tags` / `areas` | 附加 tag / 影响面（派生 `area:*`） | `[]` |
 | `timeout` | case 超时秒数 | `[test].timeout`（300） |
-| `exclude` / `include` | 文件名子串排除 / 白名单 | `[]` |
+| `exclude` / `include` | 文件名子串排除 / 白名单（类型错误报错） | `[]` |
 | `matrix` | 后端矩阵分类（`tool` / `pure` / `pure-cross` / `effect-*`） | `tool` |
 
-`check` 默认是 `false`：语言 fixture 要跑 check 阶段必须显式写 `check = true`。
-`kind = "error"` 与 `auto` 走同一条「按期望文件后缀推导」的路径，只是语义提示。
+`check` 默认是 `false`：`kind = "auto"` 的语言 fixture 要跑 check 阶段必须显式写
+`check = true`；`check-*` / `lint` / `fix` 由 kind 决定动作，不再看这四个阶段旗标。
+interp 与 run 都跑时才比较两边输出（不再有 `compare_interp` 键）。
 
 **`.out` 的执行策略**：默认 `--exec=auto`，对 `interp = true` 的纯 case 只跑进程内解释，
 不再 `compile + build + run`；需要同时验证 codegen / runtime 时加 `--verify-compile`
-（夜间 `checks.vuna-tests-verify` / 发布前全量）。`.run.out` / `.run.err` / `.run.exit`
+（夜间 `checks.vuna-tests-verify` / 发布前全量）。`.run.out` / `.run.err`
 仍然只走编译执行，`effect-*` 与跨后端矩阵也不受影响。暂时不能解释的 case 逐行列在
 `test/suite/interp-compile.txt`（case id，不含 `.vuna`）；未登记的 interp 失败按用例失败处理，
 防止把真实回归静默降级成编译。`--exec=compile` 可对单次 run 强制编译执行。
@@ -264,19 +264,17 @@ property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 
 | 期望文件 | 语义 |
 | --- | --- |
 | `<base>.diag.json` | **负例的唯一期望载体**：结构化诊断（`check --json` 聚合文档）。断言 `(severity, code, file, line, col)` 多重集 + 条数，**不比对文案**；`--bless-diag` 生成 |
-| `<base>.interp.out` | 只跑 interp golden（无 compile/run） |
 | `<base>.run.out` | 只做 compile+build+run golden |
 | `<base>.run.err` | 产物运行期错误片段；退出码断言非 0 |
-| `<base>.run.exit` | 期望退出码（n=0 断言恰好 0；n>0 断言恰好 n） |
 | `<base>.out` | **共享** golden：interp 与 compile+run 都开，断言输出一致 |
 | `expected.diag.json` | 目录型夹具的负例期望（同上，路径相对夹具目录） |
 | `expected.out` / `expected.run.*` | 目录型夹具的正例期望 |
 
-矛盾组合进入 `Broken` 状态，不静默跳过：golden（`.out`/`.interp.out`/`.run.out`）与
-`.diag.json` 并存、`.run.out` 与 `.run.err`/`.run.exit` 并存、family 关掉某阶段但夹具带
-该阶段期望、无任何期望文件。「只跑 compile+run、不跑 interp」由「有 run 期望而无 interp
-期望」表达。负例只用结构化返回值：`warning` 由 `.diag.json` 里 `severity = "warning"` 的条目
-表达；「warning 让退出码变 1」是 `--deny-warnings` 的 CLI 语义，由 sidecar / typed 覆盖。
+一个夹具只能有一种期望文件；多个并存、family 关掉某阶段但夹具带该阶段期望、没有任何
+期望文件都进入 `Broken`，不静默取优先级。「只跑 compile+run、不跑 interp」由 `run.out` /
+`run.err` 表达（interp 只跑 `.out`）。负例只用结构化返回值：`warning` 由 `.diag.json` 里
+`severity = "warning"` 的条目表达；「warning 让退出码变 1」是 `--deny-warnings` 的 CLI 语义，
+由 sidecar / typed 覆盖。
 
 ## 后端矩阵分层
 
@@ -388,13 +386,12 @@ file-contains = ["<path> <fragment>"]
 
 | family `kind` | body / 语义 |
 | --- | --- |
-| `auto` | 按期望文件后缀推导 golden/error/runtime（见阶段矩阵）；缺期望文件进入 `Broken` |
-| `golden` / `error` | 与 auto 同一推导路径（kind 只剩语义提示） |
+| `auto` | 按期望文件后缀推导 golden / 诊断 / 运行期错误（见阶段矩阵）；缺期望文件进入 `Broken` |
 | `check-ok` / `check-error` | `Test.App.Pipeline.Check`：只跑 `vuna check`，必须 exit 0 / 必须 fail |
 | `check-session` | `Test.App.Pipeline.Check`：单文件会话（`InProc.checkFileSessioned`）的诊断 vs `.diag.json`；会话不可用即失败 |
 | `lint` / `fix` | `Test.App.Pipeline.Lint`：`vuna lint` 输出 vs `.out` + 期望退出码；`--fix` 后内容 vs `.expected` 并验证幂等 |
-| runtime | `Test.App.Pipeline.Runtime`：compile+build+run；片段（可选）+ 退出码（`.run.err`/`.run.exit`） |
-| seed | `Test.App.Pipeline.Seed`：用 `VUNA_SEED` 编译运行，验证 seed 冒烟 |
+| 运行期错误（`.run.err`） | `Test.App.Pipeline.Runtime`：compile+build+run；输出片段 + 退出码非 0 |
+| seed | `discoverCases` 固定追加的冒烟 case（`Test.App.Pipeline.Seed`），不是 family kind |
 | discovery 失败 | `Case.caseState = Broken`，显式失败而不是静默跳过 |
 
 ## 执行模型
