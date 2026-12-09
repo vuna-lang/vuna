@@ -1213,8 +1213,8 @@ vuna_gv_Core_x46_joinEff:
 vuna_gv_Core_x46_not:
   mov rdi, rsi
   jmp vuna_Core_x46_not
-.globl vuna_Core_x46_liftA2_x36_s9285_lam85
-vuna_Core_x46_liftA2_x36_s9285_lam85:
+.globl vuna_Core_x46_liftA2_x36_s9293_lam85
+vuna_Core_x46_liftA2_x36_s9293_lam85:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -1237,8 +1237,8 @@ vuna_Core_x46_liftA2_x36_s9285_lam85:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46_liftA2_x36_s9285
-vuna_Core_x46_liftA2_x36_s9285:
+.globl vuna_Core_x46_liftA2_x36_s9293
+vuna_Core_x46_liftA2_x36_s9293:
   push rbp
   mov rbp, rsp
   sub rsp, 112
@@ -1259,7 +1259,7 @@ vuna_Core_x46_liftA2_x36_s9285:
   mov rax, [rdx+16]
   mov rax, [rdx+24]
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9285_lam85_2]
+  lea rax, [rip + vuna_static_vuna_Core_x46_liftA2_x36_s9293_lam85_2]
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-96], rax
@@ -1298,8 +1298,8 @@ vuna_Core_x46_liftA2_x36_s9285:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Core_x46__x60__x61__x36_s9328
-vuna_Core_x46__x60__x61__x36_s9328:
+.globl vuna_Core_x46__x60__x61__x36_s9336
+vuna_Core_x46__x60__x61__x36_s9336:
   push rbp
   mov rbp, rsp
   sub rsp, 32

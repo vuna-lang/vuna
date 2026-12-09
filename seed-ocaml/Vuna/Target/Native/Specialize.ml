@@ -164,7 +164,7 @@ let rec v_findDef = (fun (mc0 : string) (mc1 : Vuna_dIr_dModel.t_IrDef Core.t_Li
 let v_partialArity = (fun (n : string) (defs : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (let nd_uscrut2 = ((v_findDef n) defs) in (match nd_uscrut2 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__86) -> (match dtb__86 with
   | Vuna_dIr_dModel.C_IrDef_IrDef (dtb__87, dtb__88, dtb__89, dtb__90, dtb__91, dtb__92, dtb__93, dtb__94) -> (match dtb__91 with
-  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__95, dtb__96, dtb__97) -> (B_dData_dMaybe.C_Maybe_Just ((B_dData_dList.v_length (v_runtimeBindersOf dtb__95))))
+  | Vuna_dIr_dModel.C_Ir_IrLam (dtb__95, dtb__96, dtb__97) -> (B_dData_dMaybe.C_Maybe_Just ((Core.v_toInt (B_dData_dList.v_length (v_runtimeBindersOf dtb__95)))))
   | _ -> B_dData_dMaybe.C_Maybe_Nothing
 )
   | _ -> failwith "DT: impossible branch"
