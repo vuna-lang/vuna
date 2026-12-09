@@ -9,10 +9,19 @@ import Vuna.Ir.Sym
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Target.Native.Affine
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseFailures "affine" problems
+-- | @name affine/problems
+export case_affine_problems : Test.Case.TestFn
+case_affine_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems = append wideProblems rotateProblems

@@ -12,10 +12,26 @@ import Base.Data.Maybe
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = caseOf "ir-codec/generated-roundtrip" generatedCase :: caseTable "ir-codec" results
+-- | @name ir-codec/generated-roundtrip
+export case_ir_codec_generated_roundtrip : Test.Case.TestFn
+case_ir_codec_generated_roundtrip = generatedCase
+
+-- | @name ir-codec/program-roundtrip
+export case_ir_codec_program_roundtrip : Test.Case.TestFn
+case_ir_codec_program_roundtrip = check (expectTrue "program-roundtrip" (programRoundtrip) "")
+
+-- | @name ir-codec/unit-roundtrip
+export case_ir_codec_unit_roundtrip : Test.Case.TestFn
+case_ir_codec_unit_roundtrip = check (expectTrue "unit-roundtrip" (unitRoundtrip) "")
+
+-- | @name ir-codec/truncated-rejected
+export case_ir_codec_truncated_rejected : Test.Case.TestFn
+case_ir_codec_truncated_rejected = check (expectTrue "truncated-rejected" (truncatedRejected) "")
+
+-- | @name ir-codec/empty-rejected
+export case_ir_codec_empty_rejected : Test.Case.TestFn
+case_ir_codec_empty_rejected = check (expectTrue "empty-rejected" (emptyRejected) "")
 
 -- | 生成式 roundtrip 失败时把 seed / size 带进断言消息。
 generatedCase : Eff [TestActionOp, TestEnv] Unit
@@ -23,15 +39,6 @@ generatedCase =
   case generatedFailure of
     Just msg => check (expectTrue "generated-roundtrip" False msg)
     Nothing => check (expectTrue "generated-roundtrip" True "")
-
-results : List (String, Bool)
-results =
-  [
-    ("program-roundtrip", programRoundtrip),
-    ("unit-roundtrip", unitRoundtrip),
-    ("truncated-rejected", truncatedRejected),
-    ("empty-rejected", emptyRejected)
-  ]
 
 -- ---------------------------------------------------------------
 -- 夹具：每个构造子至少出现一次

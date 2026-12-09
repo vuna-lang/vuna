@@ -10,20 +10,33 @@ import Vunac.Core.Term
 import Vunac.Elab.Types
 import Vunac.Elab.Meta
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "constraint-store-split" results
+-- | @name constraint-store-split/ctor-index-follows-table
+export case_constraint_store_split_ctor_index_follows_table : Test.Case.TestFn
+case_constraint_store_split_ctor_index_follows_table =
+  check (expectTrue "ctor-index-follows-table" (ctorIndexFollowsTable) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("ctor-index-follows-table", ctorIndexFollowsTable),
-    ("ctor-index-detached-from-constraints", ctorIndexDetachedFromConstraints),
-    ("solved-count-matches-entries", solvedCountMatchesEntries),
-    ("pass-marker-tracks-id-and-sols", passMarkerTracksIdAndSols),
-    ("retry-table-independent-of-queue", retryTableIndependentOfQueue)
-  ]
+-- | @name constraint-store-split/ctor-index-detached-from-constraints
+export case_constraint_store_split_ctor_index_detached_from_constraints : Test.Case.TestFn
+case_constraint_store_split_ctor_index_detached_from_constraints =
+  check (expectTrue "ctor-index-detached-from-constraints" (ctorIndexDetachedFromConstraints) "")
+
+-- | @name constraint-store-split/solved-count-matches-entries
+export case_constraint_store_split_solved_count_matches_entries : Test.Case.TestFn
+case_constraint_store_split_solved_count_matches_entries =
+  check (expectTrue "solved-count-matches-entries" (solvedCountMatchesEntries) "")
+
+-- | @name constraint-store-split/pass-marker-tracks-id-and-sols
+export case_constraint_store_split_pass_marker_tracks_id_and_sols : Test.Case.TestFn
+case_constraint_store_split_pass_marker_tracks_id_and_sols =
+  check (expectTrue "pass-marker-tracks-id-and-sols" (passMarkerTracksIdAndSols) "")
+
+-- | @name constraint-store-split/retry-table-independent-of-queue
+export case_constraint_store_split_retry_table_independent_of_queue : Test.Case.TestFn
+case_constraint_store_split_retry_table_independent_of_queue =
+  check (expectTrue "retry-table-independent-of-queue" (retryTableIndependentOfQueue) "")
 
 demoCtor : DtCtor
 demoCtor = DtCtor "Demo.C" "Demo" [] (TGlobal "Demo") Nothing

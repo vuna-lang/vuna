@@ -10,18 +10,23 @@ import Vunac.Frontend.Ast
 import Vunac.Elab.Termination
 import Vunac.Elab.Termination.Measure
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "termination-budget" results
+-- | @name termination-budget/weak-reach-fuel-gives-up
+export case_termination_budget_weak_reach_fuel_gives_up : Test.Case.TestFn
+case_termination_budget_weak_reach_fuel_gives_up =
+  check (expectTrue "weak-reach-fuel-gives-up" (weakReachFuelGivesUp) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("weak-reach-fuel-gives-up", weakReachFuelGivesUp),
-    ("weak-cycle-definite", weakCycleDefinite),
-    ("pos-facts-fuel-gives-up", posFactsFuelGivesUp)
-  ]
+-- | @name termination-budget/weak-cycle-definite
+export case_termination_budget_weak_cycle_definite : Test.Case.TestFn
+case_termination_budget_weak_cycle_definite =
+  check (expectTrue "weak-cycle-definite" (weakCycleDefinite) "")
+
+-- | @name termination-budget/pos-facts-fuel-gives-up
+export case_termination_budget_pos_facts_fuel_gives_up : Test.Case.TestFn
+case_termination_budget_pos_facts_fuel_gives_up =
+  check (expectTrue "pos-facts-fuel-gives-up" (posFactsFuelGivesUp) "")
 
 -- 步数耗尽：保守设为「可达」但同时给出 GaveUp，调用方才能报预算耗尽。
 weakReachFuelGivesUp : Bool

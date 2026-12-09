@@ -5,14 +5,14 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Test.Property
 import Base.Effect.Core
 import Vunac.Base.Diagnostic
 import Vuna.Fmt
 
-export cases : List Case
-cases = [caseOf "typed/property/fmt-idempotent" fmtBody]
+-- | @name typed/property/fmt-idempotent
+export case_typed_property_fmt_idempotent : Test.Case.TestFn
+case_typed_property_fmt_idempotent = fmtBody
 
 declTemplates : List String
 declTemplates =

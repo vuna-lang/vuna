@@ -7,24 +7,44 @@ import Vunac.Driver.Graph
 import Vunac.Loader.ClosureGraph
 import Vuna.Ir.PassTable
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "graph-nodes" results
+-- | @name graph-nodes/iface-key
+export case_graph_nodes_iface_key : Test.Case.TestFn
+case_graph_nodes_iface_key = check (expectTrue "iface-key" (ifaceKeyOk) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("iface-key", ifaceKeyOk),
-    ("iface-deps", ifaceDepsOk),
-    ("graph-layers", graphLayersOk),
-    ("graph-stats", graphStatsOk),
-    ("source-nodes", sourceNodesOk),
-    ("pass-nodes", passNodesOk),
-    ("plan-summary", planSummaryOk),
-    ("plan-actions", planActionsOk),
-    ("graph-cycle", graphCycleOk)
-  ]
+-- | @name graph-nodes/iface-deps
+export case_graph_nodes_iface_deps : Test.Case.TestFn
+case_graph_nodes_iface_deps = check (expectTrue "iface-deps" (ifaceDepsOk) "")
+
+-- | @name graph-nodes/graph-layers
+export case_graph_nodes_graph_layers : Test.Case.TestFn
+case_graph_nodes_graph_layers = check (expectTrue "graph-layers" (graphLayersOk) "")
+
+-- | @name graph-nodes/graph-stats
+export case_graph_nodes_graph_stats : Test.Case.TestFn
+case_graph_nodes_graph_stats = check (expectTrue "graph-stats" (graphStatsOk) "")
+
+-- | @name graph-nodes/source-nodes
+export case_graph_nodes_source_nodes : Test.Case.TestFn
+case_graph_nodes_source_nodes = check (expectTrue "source-nodes" (sourceNodesOk) "")
+
+-- | @name graph-nodes/pass-nodes
+export case_graph_nodes_pass_nodes : Test.Case.TestFn
+case_graph_nodes_pass_nodes = check (expectTrue "pass-nodes" (passNodesOk) "")
+
+-- | @name graph-nodes/plan-summary
+export case_graph_nodes_plan_summary : Test.Case.TestFn
+case_graph_nodes_plan_summary = check (expectTrue "plan-summary" (planSummaryOk) "")
+
+-- | @name graph-nodes/plan-actions
+export case_graph_nodes_plan_actions : Test.Case.TestFn
+case_graph_nodes_plan_actions = check (expectTrue "plan-actions" (planActionsOk) "")
+
+-- | @name graph-nodes/graph-cycle
+export case_graph_nodes_graph_cycle : Test.Case.TestFn
+case_graph_nodes_graph_cycle = check (expectTrue "graph-cycle" (graphCycleOk) "")
 
 mod : String -> String -> List String -> ClosureMod
 mod name addr deps = ClosureMod "pkg" "pk" "env" name "${name}.vuna" "src" 0 deps addr

@@ -12,10 +12,19 @@ import Base.Effect.Core
 import Vuna.Ir.Model
 import Vuna.Target.Native.Plugin
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseFailures "capability" problems
+-- | @name capability/problems
+export case_capability_problems : Test.Case.TestFn
+case_capability_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems = append (cleanTagProblem "stdin" stdinTag) (append cleanProblem nothingProblem)

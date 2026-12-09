@@ -10,11 +10,12 @@ import Test.Case as TCase
 import Test.Command as Command
 import Test.Env
 import Test.Expect
-import Test.Kit as Kit
 import Support.Matrix as Matrix
 
-export cases : List TCase.Case
-cases = [Kit.caseWith "wasm-js-host" (metaOf "effect-wasm") body]
+-- | @name wasm-js-host
+-- | @matrix effect-wasm
+export case_wasm_js_host : Test.Case.TestFn
+case_wasm_js_host = body
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

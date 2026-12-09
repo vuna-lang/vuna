@@ -9,19 +9,27 @@ import Vunac.Base.Check
 import Vunac.Core.Eval
 import Vunac.Core.Term
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "float-precision" results
+-- | @name float-precision/third-times-three-eq-one
+export case_float_precision_third_times_three_eq_one : Test.Case.TestFn
+case_float_precision_third_times_three_eq_one =
+  check (expectTrue "third-times-three-eq-one" (thirdTimesThreeEqOne) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("third-times-three-eq-one", thirdTimesThreeEqOne),
-    ("tenth-plus-fifth-ne-third", tenthPlusFifthNeThird),
-    ("third-times-three-is-one", thirdTimesThreeIsOne),
-    ("sign-preserved", signPreserved)
-  ]
+-- | @name float-precision/tenth-plus-fifth-ne-third
+export case_float_precision_tenth_plus_fifth_ne_third : Test.Case.TestFn
+case_float_precision_tenth_plus_fifth_ne_third =
+  check (expectTrue "tenth-plus-fifth-ne-third" (tenthPlusFifthNeThird) "")
+
+-- | @name float-precision/third-times-three-is-one
+export case_float_precision_third_times_three_is_one : Test.Case.TestFn
+case_float_precision_third_times_three_is_one =
+  check (expectTrue "third-times-three-is-one" (thirdTimesThreeIsOne) "")
+
+-- | @name float-precision/sign-preserved
+export case_float_precision_sign_preserved : Test.Case.TestFn
+case_float_precision_sign_preserved = check (expectTrue "sign-preserved" (signPreserved) "")
 
 defs : HashMap String Term
 defs = HashMap.fromList []

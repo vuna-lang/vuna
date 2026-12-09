@@ -6,23 +6,35 @@ import Base.Data.List as BList
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vunac.Loader.ContentAddress
 
-export cases : List Case
-cases =
-  [
-    caseOf "typed/parser/ok" okBody,
-    caseOf "typed/parser/error" errBody,
-    caseOf "typed/parser/header-parity" headerParityBody,
-    caseOf "typed/parser/header-body-error" headerBodyErrorBody,
-    caseOf "typed/parser/header-big-imports" headerBigImportsBody,
-    caseOf "typed/parser/dot-syntax" dotSyntaxBody
-  ]
+-- | @name typed/parser/ok
+export case_typed_parser_ok : Test.Case.TestFn
+case_typed_parser_ok = okBody
+
+-- | @name typed/parser/error
+export case_typed_parser_error : Test.Case.TestFn
+case_typed_parser_error = errBody
+
+-- | @name typed/parser/header-parity
+export case_typed_parser_header_parity : Test.Case.TestFn
+case_typed_parser_header_parity = headerParityBody
+
+-- | @name typed/parser/header-body-error
+export case_typed_parser_header_body_error : Test.Case.TestFn
+case_typed_parser_header_body_error = headerBodyErrorBody
+
+-- | @name typed/parser/header-big-imports
+export case_typed_parser_header_big_imports : Test.Case.TestFn
+case_typed_parser_header_big_imports = headerBigImportsBody
+
+-- | @name typed/parser/dot-syntax
+export case_typed_parser_dot_syntax : Test.Case.TestFn
+case_typed_parser_dot_syntax = dotSyntaxBody
 
 -- | `.` 分段在表达式 / 类型 / import / 记录构造 / 模式里都读出同一个名字形状；
 -- 空白与换行只影响 span，不改变名字；点边界（`a.` / `.b` / `a..b`）报语法错误。

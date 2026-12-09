@@ -10,30 +10,42 @@ import Vunac.Base.Check
 import Vunac.Driver.Compile.IfaceStore
 import Vunac.Loader.ClosureGraph
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 probeMod : ClosureMod
 probeMod = ClosureMod "pkg" "pk" "env" "M" "M.vuna" "src" 0 [] "same-input-addr"
 
-export cases : List Case
-cases = caseTable "state-key" results
+-- | @name state-key/tag-stable
+export case_state_key_tag_stable : Test.Case.TestFn
+case_state_key_tag_stable =
+  check (expectTrue "tag-stable" (stateTagOf "compiler-a" == stateTagOf "compiler-a") "")
 
-results : List (String, Bool)
-results =
-  [
-    ("tag-stable", stateTagOf "compiler-a" == stateTagOf "compiler-a"),
-    ("tag-distinct", stateTagOf "compiler-a" /= stateTagOf "compiler-b"),
-    ("tag-domain", startsWith "vuna-object 1/module-state/" (stateTagOf "compiler-a")),
-    ("hit-same",
-      stateFrameMatches
-        "compiler-a"
-        (stateTagOf "compiler-a")
-        (stateCodecOf probeMod.cmAddr)
-        probeMod),
-    ("miss-other-identity",
-      not
-        (stateFrameMatches "compiler-b" (stateTagOf "compiler-a") (stateCodecOf probeMod.cmAddr) probeMod)),
-    ("miss-other-input",
-      not
-        (stateFrameMatches "compiler-a" (stateTagOf "compiler-a") (stateCodecOf "other-input") probeMod))
-  ]
+-- | @name state-key/tag-distinct
+export case_state_key_tag_distinct : Test.Case.TestFn
+case_state_key_tag_distinct =
+  check (expectTrue "tag-distinct" (stateTagOf "compiler-a" /= stateTagOf "compiler-b") "")
+
+-- | @name state-key/tag-domain
+export case_state_key_tag_domain : Test.Case.TestFn
+case_state_key_tag_domain =
+  check
+    (expectTrue "tag-domain" (startsWith "vuna-object 1/module-state/" (stateTagOf "compiler-a")) "")
+
+-- | @name state-key/hit-same
+export case_state_key_hit_same : Test.Case.TestFn
+case_state_key_hit_same =
+  check
+    (expectTrue "hit-same" (stateFrameMatches "compiler-a" (stateTagOf "compiler-a") (stateCodecOf probeMod.cmAddr) probeMod) "")
+
+-- | @name state-key/miss-other-identity
+export case_state_key_miss_other_identity : Test.Case.TestFn
+case_state_key_miss_other_identity =
+  check
+    (expectTrue "miss-other-identity" (not (stateFrameMatches "compiler-b" (stateTagOf "compiler-a") (stateCodecOf probeMod.cmAddr) probeMod)) "")
+
+-- | @name state-key/miss-other-input
+export case_state_key_miss_other_input : Test.Case.TestFn
+case_state_key_miss_other_input =
+  check
+    (expectTrue "miss-other-input" (not (stateFrameMatches "compiler-a" (stateTagOf "compiler-a") (stateCodecOf "other-input") probeMod)) "")

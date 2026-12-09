@@ -2,7 +2,6 @@ module Typed.Corpus06ParseDetailed where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 工具级解析（`parseSourceDetailed`）：**一次**词法同时给出 AST、注释表与 token 流；
@@ -39,5 +38,6 @@ score =
         + (if commentCount p.parsedComments == 2 then 2 else 0)
         + (if moduleName p == "M" then 4 else 0)
 
-export cases : List Case
-cases = [caseOf "06_parse_detailed" (check (expectEq "score" "7" (strFromInt score)))]
+-- | @name 06_parse_detailed
+export case_06_parse_detailed : Test.Case.TestFn
+case_06_parse_detailed = (check (expectEq "score" "7" (strFromInt score)))

@@ -12,11 +12,12 @@ import Test.Case as TCase
 import Test.Command as Command
 import Test.Env
 import Test.Expect
-import Test.Kit as Kit
 import Support.Matrix as Matrix
 
-export cases : List TCase.Case
-cases = [Kit.caseWith "wasm-engine-probe" (metaOf "effect-wasm") body]
+-- | @name wasm-engine-probe
+-- | @matrix effect-wasm
+export case_wasm_engine_probe : Test.Case.TestFn
+case_wasm_engine_probe = body
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

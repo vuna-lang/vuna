@@ -15,25 +15,56 @@ import Vunac.Base.Check
 import Vunac.Frontend.Budget
 import Vunac.Frontend.Lexer
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "lexer-budget" results
+-- | @name lexer-budget/budget-shape
+export case_lexer_budget_budget_shape : Test.Case.TestFn
+case_lexer_budget_budget_shape = check (expectTrue "budget-shape" (budgetShape) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("budget-shape", budgetShape),
-    ("per-char-covers-audit", perCharCoversAudit),
-    ("covers-across-lengths", allTrue (map coversOne lengths)),
-    ("monotone", monotoneOk),
-    ("short-inputs-no-fuel-error", enumCount shortInputs 0 == 0),
-    ("short-inputs-deterministic", deterministicOk),
-    ("adversarial-required-within-budget", adversarialOk),
-    ("one-per-char-insufficient", onePerCharInsufficient),
-    ("malformed-codes-preserved", malformedOk),
-    ("positions-match-offsets", positionsOk)
-  ]
+-- | @name lexer-budget/per-char-covers-audit
+export case_lexer_budget_per_char_covers_audit : Test.Case.TestFn
+case_lexer_budget_per_char_covers_audit =
+  check (expectTrue "per-char-covers-audit" (perCharCoversAudit) "")
+
+-- | @name lexer-budget/covers-across-lengths
+export case_lexer_budget_covers_across_lengths : Test.Case.TestFn
+case_lexer_budget_covers_across_lengths =
+  check (expectTrue "covers-across-lengths" (allTrue (map coversOne lengths)) "")
+
+-- | @name lexer-budget/monotone
+export case_lexer_budget_monotone : Test.Case.TestFn
+case_lexer_budget_monotone = check (expectTrue "monotone" (monotoneOk) "")
+
+-- | @name lexer-budget/short-inputs-no-fuel-error
+export case_lexer_budget_short_inputs_no_fuel_error : Test.Case.TestFn
+case_lexer_budget_short_inputs_no_fuel_error =
+  check (expectTrue "short-inputs-no-fuel-error" (enumCount shortInputs 0 == 0) "")
+
+-- | @name lexer-budget/short-inputs-deterministic
+export case_lexer_budget_short_inputs_deterministic : Test.Case.TestFn
+case_lexer_budget_short_inputs_deterministic =
+  check (expectTrue "short-inputs-deterministic" (deterministicOk) "")
+
+-- | @name lexer-budget/adversarial-required-within-budget
+export case_lexer_budget_adversarial_required_within_budget : Test.Case.TestFn
+case_lexer_budget_adversarial_required_within_budget =
+  check (expectTrue "adversarial-required-within-budget" (adversarialOk) "")
+
+-- | @name lexer-budget/one-per-char-insufficient
+export case_lexer_budget_one_per_char_insufficient : Test.Case.TestFn
+case_lexer_budget_one_per_char_insufficient =
+  check (expectTrue "one-per-char-insufficient" (onePerCharInsufficient) "")
+
+-- | @name lexer-budget/malformed-codes-preserved
+export case_lexer_budget_malformed_codes_preserved : Test.Case.TestFn
+case_lexer_budget_malformed_codes_preserved =
+  check (expectTrue "malformed-codes-preserved" (malformedOk) "")
+
+-- | @name lexer-budget/positions-match-offsets
+export case_lexer_budget_positions_match_offsets : Test.Case.TestFn
+case_lexer_budget_positions_match_offsets =
+  check (expectTrue "positions-match-offsets" (positionsOk) "")
 
 -- 派生预算必须就是 `linearFuel perChar len slack`（两个入口同口径）。
 budgetShape : Bool

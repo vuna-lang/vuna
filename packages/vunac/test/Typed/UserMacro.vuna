@@ -18,29 +18,65 @@ import Vunac.Loader.Macro
 import Vunac.Loader.Modules
 import Vunac.Loader.Resolve
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "user-macro" results
+-- | @name user-macro/parse-decl
+export case_user_macro_parse_decl : Test.Case.TestFn
+case_user_macro_parse_decl = check (expectTrue "parse-decl" (parseDeclOk) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("parse-decl", parseDeclOk),
-    ("parse-detailed-two", parseDetailedTwoOk),
-    ("expand-param", expandParamOk),
-    ("expand-duplicates-args", expandDuplicateOk),
-    ("hygiene-binder", hygieneBinderOk),
-    ("dotted-param", dottedParamOk),
-    ("dotted-binder", dottedBinderOk),
-    ("template-binder", templateBinderOk),
-    ("nested-call", nestedCallOk),
-    ("arity", arityOk),
-    ("cycle", cycleOk),
-    ("param-shadow", paramShadowOk),
-    ("ambiguous", ambiguousOk),
-    ("reserved", reservedOk)
-  ]
+-- | @name user-macro/parse-detailed-two
+export case_user_macro_parse_detailed_two : Test.Case.TestFn
+case_user_macro_parse_detailed_two = check (expectTrue "parse-detailed-two" (parseDetailedTwoOk) "")
+
+-- | @name user-macro/expand-param
+export case_user_macro_expand_param : Test.Case.TestFn
+case_user_macro_expand_param = check (expectTrue "expand-param" (expandParamOk) "")
+
+-- | @name user-macro/expand-duplicates-args
+export case_user_macro_expand_duplicates_args : Test.Case.TestFn
+case_user_macro_expand_duplicates_args =
+  check (expectTrue "expand-duplicates-args" (expandDuplicateOk) "")
+
+-- | @name user-macro/hygiene-binder
+export case_user_macro_hygiene_binder : Test.Case.TestFn
+case_user_macro_hygiene_binder = check (expectTrue "hygiene-binder" (hygieneBinderOk) "")
+
+-- | @name user-macro/dotted-param
+export case_user_macro_dotted_param : Test.Case.TestFn
+case_user_macro_dotted_param = check (expectTrue "dotted-param" (dottedParamOk) "")
+
+-- | @name user-macro/dotted-binder
+export case_user_macro_dotted_binder : Test.Case.TestFn
+case_user_macro_dotted_binder = check (expectTrue "dotted-binder" (dottedBinderOk) "")
+
+-- | @name user-macro/template-binder
+export case_user_macro_template_binder : Test.Case.TestFn
+case_user_macro_template_binder = check (expectTrue "template-binder" (templateBinderOk) "")
+
+-- | @name user-macro/nested-call
+export case_user_macro_nested_call : Test.Case.TestFn
+case_user_macro_nested_call = check (expectTrue "nested-call" (nestedCallOk) "")
+
+-- | @name user-macro/arity
+export case_user_macro_arity : Test.Case.TestFn
+case_user_macro_arity = check (expectTrue "arity" (arityOk) "")
+
+-- | @name user-macro/cycle
+export case_user_macro_cycle : Test.Case.TestFn
+case_user_macro_cycle = check (expectTrue "cycle" (cycleOk) "")
+
+-- | @name user-macro/param-shadow
+export case_user_macro_param_shadow : Test.Case.TestFn
+case_user_macro_param_shadow = check (expectTrue "param-shadow" (paramShadowOk) "")
+
+-- | @name user-macro/ambiguous
+export case_user_macro_ambiguous : Test.Case.TestFn
+case_user_macro_ambiguous = check (expectTrue "ambiguous" (ambiguousOk) "")
+
+-- | @name user-macro/reserved
+export case_user_macro_reserved : Test.Case.TestFn
+case_user_macro_reserved = check (expectTrue "reserved" (reservedOk) "")
 
 site : MacroSite
 site =

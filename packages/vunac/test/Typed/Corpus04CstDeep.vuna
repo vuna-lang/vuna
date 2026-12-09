@@ -2,7 +2,6 @@ module Typed.Corpus04CstDeep where
 
 import Base.Data.Int
 import Test.Case
-import Test.Kit
 import Test.Env
 import Test.Expect
 -- 建树不靠缩进猜测：区间由 parser 的递归栈发出（`NodeEvent`），组装只做一遍线性遍历。
@@ -35,5 +34,6 @@ score =
     tree = nestToTree toks events
   in if renderCstTree tree == renderCst toks then 1 else 0
 
-export cases : List Case
-cases = [caseOf "04_cst_deep" (check (expectEq "score" "1" (strFromInt score)))]
+-- | @name 04_cst_deep
+export case_04_cst_deep : Test.Case.TestFn
+case_04_cst_deep = (check (expectEq "score" "1" (strFromInt score)))

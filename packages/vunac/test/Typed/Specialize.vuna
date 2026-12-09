@@ -12,7 +12,8 @@ import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Target.Native.Specialize
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 fnBinder : IrBinder
 fnBinder = mkIrBinderTyped 10 "f" (IrTyFun IrTyInt IrTyInt)
@@ -193,8 +194,16 @@ dataDefs = specializeDefs [useDictDef, dictCafDef, dataMainDef]
 outNames : List String
 outNames = map defNameOf outDefs
 
-export cases : List Case
-cases = caseFailures "specialize" problems
+-- | @name specialize/problems
+export case_specialize_problems : Test.Case.TestFn
+case_specialize_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

@@ -6,12 +6,12 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases =
-  [caseOf "bad/io" (
-        do
-          _ <- hostPrint "test-m30: io-fail (expected failure)\n"
-          check (expectTrue "fail" False "expected failure")
-      )]
+-- | @name bad/io
+export case_bad_io : Test.Case.TestFn
+case_bad_io =
+  (
+    do
+      _ <- hostPrint "test-m30: io-fail (expected failure)\n"
+      check (expectTrue "fail" False "expected failure")
+  )

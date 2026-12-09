@@ -11,7 +11,8 @@ import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Module
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 fn : String -> List Instr -> NativeFunc
 fn label body = NativeFunc label 0 body ["test"]
@@ -44,8 +45,16 @@ expectInit label heap stack cpus scratch n =
         ++ flag n.inStack ++ " cpus=" ++ flag n.inCpus ++ " scratch=" ++ flag n.inScratch
     ]
 
-export cases : List Case
-cases = caseFailures "init" problems
+-- | @name init/problems
+export case_init_problems : Test.Case.TestFn
+case_init_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

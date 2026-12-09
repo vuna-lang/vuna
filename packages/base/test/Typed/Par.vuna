@@ -15,7 +15,6 @@ import Base.Thread.Par as Par
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
 -- 断言失败时返回标签，成功返回空列表。
 problem : String -> Bool -> List String
@@ -48,8 +47,9 @@ report : List String -> String
 report [] = ""
 report (x :: rest) = " " ++ x ++ report rest
 
-export cases : List Case
-cases = [caseOf "base-par/parallel" checkCase]
+-- | @name base-par/parallel
+export case_base_par_parallel : Test.Case.TestFn
+case_base_par_parallel = checkCase
 
 -- 固定行的子计算：typed case 的 ambient row 没有这些效应，`parMapEff` 需要具体形状。
 consoleComp : Eff [ConsoleOp] Nat

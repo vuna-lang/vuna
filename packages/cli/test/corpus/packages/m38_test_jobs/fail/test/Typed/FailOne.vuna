@@ -6,7 +6,7 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = [caseOf "fail/one" (check (expectTrue "fail" False "deliberate failure"))]
+-- | @name fail/one
+export case_fail_one : Test.Case.TestFn
+case_fail_one = (check (expectTrue "fail" False "deliberate failure"))

@@ -9,22 +9,23 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Base.Effect.Core
 import Base.Data.List
 import Base.Data.String
 import Vunac.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
-export cases : List Case
-cases =
-  [
-    caseOf
-      "typed/perform-handle/head-default"
-      (checkOk "PerformHandleHeadDefault" headDefaultSource),
-    caseOf "typed/perform-handle/head-hole" (checkOk "PerformHandleHeadHole" headHoleSource),
-    caseOf "typed/perform-handle/row-first" (checkOk "PerformHandleRowFirst" rowFirstSource)
-  ]
+-- | @name typed/perform-handle/head-default
+export case_typed_perform_handle_head_default : Test.Case.TestFn
+case_typed_perform_handle_head_default = (checkOk "PerformHandleHeadDefault" headDefaultSource)
+
+-- | @name typed/perform-handle/head-hole
+export case_typed_perform_handle_head_hole : Test.Case.TestFn
+case_typed_perform_handle_head_hole = (checkOk "PerformHandleHeadHole" headHoleSource)
+
+-- | @name typed/perform-handle/row-first
+export case_typed_perform_handle_row_first : Test.Case.TestFn
+case_typed_perform_handle_row_first = (checkOk "PerformHandleRowFirst" rowFirstSource)
 
 checkOk : String -> String -> Eff [TestActionOp, TestEnv] Unit
 checkOk name source =

@@ -11,13 +11,13 @@ import Base.Effect.Fs
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Vunac.Base.Check
 import Vunac.Frontend.Canonical.Pkg
 import Vunac.Frontend.Packages.Content
 
-export cases : List Case
-cases = [caseOf "package-files/skip" checkCase]
+-- | @name package-files/skip
+export case_package_files_skip : Test.Case.TestFn
+case_package_files_skip = checkCase
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =

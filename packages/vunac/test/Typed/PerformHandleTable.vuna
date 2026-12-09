@@ -12,26 +12,46 @@ import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Elab.Term.Impl
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
-export cases : List Case
-cases = caseTable "perform-handle-table" results
+-- | @name perform-handle-table/row-first-order
+export case_perform_handle_table_row_first_order : Test.Case.TestFn
+case_perform_handle_table_row_first_order =
+  check
+    (expectTrue "row-first-order" (orderIs (handleCandidateOrder True) [HandleRowRem, HandleAtHole, HandleAtDefault]) "")
 
-results : List (String, Bool)
-results =
-  [
-    ("row-first-order",
-      orderIs (handleCandidateOrder True) [HandleRowRem, HandleAtHole, HandleAtDefault]),
-    ("head-first-order",
-      orderIs (handleCandidateOrder False) [HandleAtDefault, HandleAtHole, HandleRowRem]),
-    ("bare-var-is-simple", isSimpleComp (EVar "x" (detachedNodeRef spanEmpty))),
-    ("application-is-not-simple",
-      not
-        (isSimpleComp (EApp (EVar "f" (detachedNodeRef spanEmpty)) [EVar "x" (detachedNodeRef spanEmpty)] (detachedNodeRef spanEmpty)))),
-    ("all-fail-keeps-first", allFailKeepsFirst),
-    ("first-success-wins", firstSuccessWins),
-    ("later-success-wins", laterSuccessWins)
-  ]
+-- | @name perform-handle-table/head-first-order
+export case_perform_handle_table_head_first_order : Test.Case.TestFn
+case_perform_handle_table_head_first_order =
+  check
+    (expectTrue "head-first-order" (orderIs (handleCandidateOrder False) [HandleAtDefault, HandleAtHole, HandleRowRem]) "")
+
+-- | @name perform-handle-table/bare-var-is-simple
+export case_perform_handle_table_bare_var_is_simple : Test.Case.TestFn
+case_perform_handle_table_bare_var_is_simple =
+  check (expectTrue "bare-var-is-simple" (isSimpleComp (EVar "x" (detachedNodeRef spanEmpty))) "")
+
+-- | @name perform-handle-table/application-is-not-simple
+export case_perform_handle_table_application_is_not_simple : Test.Case.TestFn
+case_perform_handle_table_application_is_not_simple =
+  check
+    (expectTrue "application-is-not-simple" (not (isSimpleComp (EApp (EVar "f" (detachedNodeRef spanEmpty)) [EVar "x" (detachedNodeRef spanEmpty)] (detachedNodeRef spanEmpty)))) "")
+
+-- | @name perform-handle-table/all-fail-keeps-first
+export case_perform_handle_table_all_fail_keeps_first : Test.Case.TestFn
+case_perform_handle_table_all_fail_keeps_first =
+  check (expectTrue "all-fail-keeps-first" (allFailKeepsFirst) "")
+
+-- | @name perform-handle-table/first-success-wins
+export case_perform_handle_table_first_success_wins : Test.Case.TestFn
+case_perform_handle_table_first_success_wins =
+  check (expectTrue "first-success-wins" (firstSuccessWins) "")
+
+-- | @name perform-handle-table/later-success-wins
+export case_perform_handle_table_later_success_wins : Test.Case.TestFn
+case_perform_handle_table_later_success_wins =
+  check (expectTrue "later-success-wins" (laterSuccessWins) "")
 
 orderIs : List HandleCandidate -> List HandleCandidate -> Bool
 orderIs [] expected =

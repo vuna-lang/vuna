@@ -6,7 +6,7 @@ import Base.Effect.Core
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
-export cases : List Case
-cases = [caseOf "member/pure" (check (expectTrue "ok" True ""))]
+-- | @name member/pure
+export case_member_pure : Test.Case.TestFn
+case_member_pure = (check (expectTrue "ok" True ""))

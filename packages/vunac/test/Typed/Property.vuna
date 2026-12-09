@@ -5,7 +5,6 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Test.Property
 import Base.Effect.Core
 import Vunac.Base.Diagnostic
@@ -13,12 +12,13 @@ import Vunac.Base.Diagnostic.Codec
 import Vunac.Frontend.Cst
 import Support.CompilerKit
 
-export cases : List Case
-cases =
-  [
-    caseOf "typed/property/cst-roundtrip" cstRoundtripBody,
-    caseOf "typed/property/checker-determinism" checkerDeterminismBody
-  ]
+-- | @name typed/property/cst-roundtrip
+export case_typed_property_cst_roundtrip : Test.Case.TestFn
+case_typed_property_cst_roundtrip = cstRoundtripBody
+
+-- | @name typed/property/checker-determinism
+export case_typed_property_checker_determinism : Test.Case.TestFn
+case_typed_property_checker_determinism = checkerDeterminismBody
 
 -- ---------------------------------------------------------------
 -- CST：token 流逐字节往返

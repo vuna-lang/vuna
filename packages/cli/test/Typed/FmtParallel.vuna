@@ -11,12 +11,14 @@ import Base.Effect.Core
 import Test.Case as TCase
 import Test.Env
 import Test.Expect
-import Test.Kit as Kit
 import Test.Observe as TObserve
 import Test.Command as Command
 
-export cases : List TCase.Case
-cases = [Kit.caseTagged "fmt-parallel" ["area:toolchain", "area:tests"] body]
+-- | @name fmt-parallel
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_fmt_parallel : Test.Case.TestFn
+case_fmt_parallel = body
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

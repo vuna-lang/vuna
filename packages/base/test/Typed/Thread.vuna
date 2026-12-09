@@ -10,7 +10,6 @@ import Base.Thread as Thread
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 
 -- 断言失败时返回标签，成功返回空列表（末尾统一判定，避免每条断言都分叉）。
 problem : String -> Bool -> List String
@@ -130,8 +129,9 @@ awaitCount fuel cell n =
             _ <- Thread.yieldNow
             awaitCount k cell n
 
-export cases : List Case
-cases = [caseOf "base-thread/primitives" checkCase]
+-- | @name base-thread/primitives
+export case_base_thread_primitives : Test.Case.TestFn
+case_base_thread_primitives = checkCase
 
 checkCase : Eff [TestActionOp, TestEnv] Unit
 checkCase =

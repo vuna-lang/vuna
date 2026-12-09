@@ -13,11 +13,12 @@ import Test.Case as TCase
 import Test.Command as Command
 import Test.Env
 import Test.Expect
-import Test.Kit as Kit
 import Support.Matrix as Matrix
 
-export cases : List TCase.Case
-cases = [Kit.caseWith "term-size-cap" (metaOf "tool") body]
+-- | @name term-size-cap
+-- | @matrix tool
+export case_term_size_cap : Test.Case.TestFn
+case_term_size_cap = body
 
 body : Eff [TestActionOp, TestEnv] Unit
 body =

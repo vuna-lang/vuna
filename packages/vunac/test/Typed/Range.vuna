@@ -14,7 +14,8 @@ import Vuna.Ir.Sym
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Range
 import Test.Case
-import Test.Kit
+import Test.Env
+import Test.Expect
 
 xBinder : IrBinder
 xBinder = mkIrBinderTyped 10 "x" IrTyInt
@@ -33,8 +34,16 @@ varX = IrVar xBinder
 cmp : IrRtSym -> Ir -> Ir -> Ir
 cmp sym a b = IrRtApp sym [a, b]
 
-export cases : List Case
-cases = caseFailures "range" problems
+-- | @name range/problems
+export case_range_problems : Test.Case.TestFn
+case_range_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
 
 problems : List String
 problems =

@@ -5,18 +5,21 @@ import Base
 import Test.Case
 import Test.Env
 import Test.Expect
-import Test.Kit
 import Base.Effect.Core
 import Vunac.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
-export cases : List Case
-cases =
-  [
-    caseOf "typed/elab/arith" (evalCase "1 + 1" "2"),
-    caseOf "typed/elab/precedence" (evalCase "2 * 3 + 1" "7"),
-    caseOf "typed/elab/error" errorCase
-  ]
+-- | @name typed/elab/arith
+export case_typed_elab_arith : Test.Case.TestFn
+case_typed_elab_arith = (evalCase "1 + 1" "2")
+
+-- | @name typed/elab/precedence
+export case_typed_elab_precedence : Test.Case.TestFn
+case_typed_elab_precedence = (evalCase "2 * 3 + 1" "7")
+
+-- | @name typed/elab/error
+export case_typed_elab_error : Test.Case.TestFn
+case_typed_elab_error = errorCase
 
 -- | 内部：求值成功路径的 case 体。
 evalCase : String -> String -> Eff [TestActionOp, TestEnv] Unit
