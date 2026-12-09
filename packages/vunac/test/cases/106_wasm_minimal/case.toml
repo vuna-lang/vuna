@@ -1,0 +1,53 @@
+[case]
+id = "steps_native/106_wasm_minimal"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/min", "$WORK/min"]
+merge = true
+exit = 0
+file-exists = ["$TMPDIR/min/main.wat", "$TMPDIR/min/build.sh", "$TMPDIR/min/main.wasm"]
+file-contains = ["$TMPDIR/min/main.wat (module", "$TMPDIR/min/main.wat (func $_start", "$TMPDIR/min/main.wat wasi_snapshot_preview1", "$TMPDIR/min/build.sh wasm-opt"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/min\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm 2>&1"]
+merge = true
+exit = 0
+out-equals = "42"
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--wasm-opt", "0", "--out", "$TMPDIR/o0", "$WORK/o0"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/o0/build.sh wasm-tools parse"]
+
+[[observe]]
+exec = ["sh", "-c", "cd \"$TMPDIR/o0\" && node \"$VUNA_SUITE_ROOT/wasm-host/run.mjs\" main.wasm 2>&1"]
+merge = true
+exit = 0
+out-equals = "42"
+
+[[observe]]
+exec = ["sh", "-c", "a=$(wc -c <\"$TMPDIR/min/main.wasm\"); b=$(wc -c <\"$TMPDIR/o0/main.wasm\"); test \"$b\" -gt \"$a\""]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -c wasm-opt \"$TMPDIR/o0/build.sh\" | tr -d ' ' | grep -q '^0$'"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -c path_symlink \"$TMPDIR/min/main.wat\" || true"]
+merge = true
+exit = 0
+out-equals = "0"

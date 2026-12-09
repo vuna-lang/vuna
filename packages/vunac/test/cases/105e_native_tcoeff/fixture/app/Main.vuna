@@ -1,0 +1,19 @@
+import Base.Effect.Core as Eff
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+
+data POp : Type -> Type where
+  P : Int -> POp Int
+
+loop : Nat -> Int -> Int
+loop n acc = case n of
+  Zero => acc
+  Succ k => loop k (acc + strLength (strFromInt k))
+
+work : Eff [POp] Int
+work = do
+  x <- perform (P 1)
+  pure (loop (natFromInt 20000) x)
+
+main : Int
+main = runPure (handle work { P n k -> k n })

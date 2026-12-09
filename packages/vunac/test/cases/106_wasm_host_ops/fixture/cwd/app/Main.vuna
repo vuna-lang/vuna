@@ -1,0 +1,5 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Env as EffEnv
+
+main : Eff [EnvOp] String
+main = envGetCwd

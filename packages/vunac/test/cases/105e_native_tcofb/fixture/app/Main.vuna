@@ -1,0 +1,8 @@
+narrow : Int -> Int
+narrow n = if n <= 0 then 42 else wide8 (n - 1) (strLength "x") 2 3 4 5 6 n
+
+wide8 : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int
+wide8 n a b c d e f g = narrow n
+
+main : Int
+main = narrow 50000

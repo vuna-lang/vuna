@@ -1,0 +1,5 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Fs as EffFs
+
+main : Eff [FsOp] Int
+main = fsSymlink "target" "link"

@@ -1,0 +1,5 @@
+[package]
+name = "arr"
+
+[dependencies]
+vuna-base = "/home/grass/workspace/personal/vuna/.local/worktrees/native-batch/packages/base"

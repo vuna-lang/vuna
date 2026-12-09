@@ -1,0 +1,22 @@
+import Base.Effect.Core
+import Base.Effect.MutOp
+import Base.Container.MutRef as MutRef
+import Base.Data.Nat as Nat
+import Base.Class.Monad
+
+bump : {r : Row} -> {w : Member MutOp r} -> MutRef Int -> Nat -> Eff r Int
+bump cell 0 = MutRef.read cell
+bump cell (Succ m) =
+  do
+    v <- MutRef.read cell
+    MutRef.write cell (v + 1)
+    bump cell m
+
+body : MutRef Int -> Eff (MutOp :: Nil) Int
+body cell =
+  do
+    _ <- bump cell (natFromInt 2000)
+    MutRef.read cell
+
+main : Int
+main = MutRef.withMutRefPure 0 body

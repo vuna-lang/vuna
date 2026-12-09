@@ -1,0 +1,7 @@
+import Base.Data.Nat as Nat
+
+main : Int
+main =
+  let
+    a = Nat.fromIntClamp 800000
+  in Nat.toInt (Nat.plus (Nat.fromIntClamp 1) (Nat.mult a (Nat.fromIntClamp 2)))

@@ -1,0 +1,20 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Thread.Par as Par
+
+square : Int -> Int
+square x = x * x
+
+wrap : Int -> String
+wrap x = "[" ++ strFromInt x ++ "]"
+
+main : Eff [ConsoleOp] Int
+main =
+  do
+    xs <- Par.parMap square (range 1 5)
+    folded <- Par.parFoldMap wrap (range 1 5)
+    _ <- consolePrint ("wasm-par=" ++ strFromInt (natToInt (length xs)) ++ " " ++ folded)
+    pure 0

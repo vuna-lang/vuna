@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/105e_native_natmul"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/natmul"]
+merge = true
+exit = 0
+out-equals = "959998800000"
+
+[[observe]]
+exec = ["sh", "-c", "! grep -q cmovno \"$TMPDIR/out/Main.s\""]
+exit = 0

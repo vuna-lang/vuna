@@ -1,0 +1,18 @@
+[case]
+id = "steps_native/106_wasm_shape"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/out/main.wat (func $f_Main_x46_apply", "$TMPDIR/out/main.wat (elem declare func", "$TMPDIR/out/main.wat ref.func"]

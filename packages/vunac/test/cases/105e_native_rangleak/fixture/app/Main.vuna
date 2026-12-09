@@ -1,0 +1,7 @@
+import Base.Data.String as String
+
+f : Int -> Int
+f n = if n <= 0 then n - 1 else n + 1
+
+main : Int
+main = f (strLength "abc")

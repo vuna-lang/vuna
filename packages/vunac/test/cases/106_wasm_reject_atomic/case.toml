@@ -1,0 +1,19 @@
+[case]
+id = "steps_native/106_wasm_reject_atomic"
+cost = "slow"
+matrix = "effect-wasm"
+areas = ["tests"]
+requires = ["wasm-tools", "wasm-opt", "node"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 1
+out-contains = ["is not supported by this target", "CG_RuntimeSymbolUnsupported"]
+file-absent = ["$TMPDIR/out/main.wasm"]
