@@ -132,7 +132,9 @@ hello world）、`defs-{10,100,1000}`（单文件顶层定义数）、`mods-{10,
 - **阶段边界的时间戳行**：`log! "debug" label`（`VUNA_LOG=debug`），相邻两行相减即阶段耗时；
   适合快速定位与跨进程对齐（trace 与日志是两条独立通道）。
 - **IR / 槽位分布**：`vuna-dev ir dump --after repr|repr-cps <带入口的包>` 给 binder 槽与值位置
-  的 kind 分布（GC 根集模型与移动 / 压缩评估的输入）；其它 pass 视图见 [debugging.md](debugging.md)。
+  的 kind 分布（GC 根集模型与移动 / 压缩评估的输入）。分析在 `Vuna.Ir.Repr`：`missing`
+  应恒为 0（CPS 合成 binder 都带类型）；剩余 `opaque` / `var` 是擦除多态与依赖符号。
+  其它 pass 视图见 [debugging.md](debugging.md)。
 - **LSP**：`bench/lsp-probe.py` 是可重复探针（hover 非洞行 / 洞上 / 重复、codeAction、
   documentSymbol、pull 诊断）。
 - **手动 perf / gdb**：`nix/tools/obs.sh` 给配方；`perf` / `gdb` 不在默认 devShell，

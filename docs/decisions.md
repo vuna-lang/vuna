@@ -11,7 +11,7 @@
 | DEC-nat | Nat 算术饱和到 `max_int`（因此 `Succ max = max`）；字面量按整数精确相等，不再有链长上限 | [elaboration.md](reference/compiler/elaboration.md) §2、[primitives.md](reference/language/primitives.md) §3.1 |
 | 前端不支持清单 | guard / `\case` / 类型层 lambda / 模式宏与声明宏等已决边界；表达式模板宏已落地 | [syntax.md](reference/language/syntax.md) §11 |
 | 无 manifest 能力门控 | `prim_*`（纯原语）任意包可直调；宿主效应原语是隐藏名；`@vuna@` 内部名只对第一方包（`vuna-base` / `vunac-base` / `vunac` / `vuna-obs`）放行，判据是包归属而非模块名前缀 | [effects.md](reference/language/effects.md) §8.6 |
-| CPS 机器节点类型 | 机器级类型（`Control` / 续延 / `Step`）不进 `IrTy`，机器 pass 的节点类型槽统一 `IrTyOpaque`；空槽由 `Ir.Validate` 拒绝 | [ir.md](reference/compiler/ir.md)「已知边界」 |
+| CPS 机器节点类型 | 机器级类型（`Control` / 续延 / `Step`）不进 `IrTy`；节点类型槽按表示落 `IrTyBoxed`（确定是堆对象）或 `IrTyOpaque`（连同类型面一起不可命名）。续延 binder 记 `IrTyFun dom ans`；空槽由 `Ir.Validate` 拒绝 | [ir.md](reference/compiler/ir.md)「已知边界」 |
 | native 线程表固定 4096 槽 | 表容量与并发解耦（GC 按 `rt_thread_hi` 扫、槽在 join 时 CAS 复用）；上限显式 trap `too many threads`，不做动态扩容——真正的上限是内核 task 数 / 地址空间 | [primitives.md](reference/language/primitives.md) §6.2 |
 | native 子进程 pid 表进程级 64 槽 | 语义正确的一侧（SIGALRM 要看到全进程的子进程）；写者一把 futex 锁、读者（信号处理器）不拿锁；槽满时收掉新子进程并报 `ProcessTooManyChildren` | [native-runtime.md](reference/backends/native-runtime.md) §4 |
 | DEC-stack | 不用 stacked PR：phase 串行推进，有硬代码依赖时等前一 phase 合并进 `main` 再从 `origin/main` 切分支，每个 PR 一律 `--base main`；stack 在本仓库的合并队列里按独立 entry 处理，eject 与 retarget 的成本高于收益 | [github.md](reference/process/github.md)「合并队列」、技能 `vuna-phase` |
@@ -19,7 +19,7 @@
 | DEC-phase-remote | 远端写（push / PR / label / arm / enqueue / merge / teardown）只由 orchestrator 执行；phase agent 只改代码、跑验证、commit | 技能 `vuna-phase` |
 | DEC-phase-seed | 改动 seed 闭包的 PR 必须在同一 PR 内轮换 `seed-ocaml/` 与 `seed-native/`，不再按需延迟；每个 phase 独立满足「种子与当前源码同步」，不假设后续 phase 补齐 | [bootstrap.md](reference/compiler/bootstrap.md)「种子策略」 |
 | DEC-deadslot | native 死槽清零保留：递归 / 带回边函数在指针槽最后一次读后写 0，让已死对象当轮可回收；`self` 产物约 +1.5 MB 文本是接受的代价。不做按槽 kind 的逐帧精确扫（保守根见 D3） | [native.md](reference/backends/native.md) §3 / §5.3 |
-| DEC-nocompact | 不做移动 / 压缩 GC：精确根按槽 kind 过滤只省约 11% 的字，且 CPS 后约 39% 值位置 kind 未知；因此不为压缩 GC 补 CPS 合成 binder 的 kind | [native.md](reference/backends/native.md) §3 / §5.3 |
+| DEC-nocompact | 不做移动 / 压缩 GC：精确根按槽 kind 过滤只省约 11% 的字。CPS 合成 binder 的 kind 已补（`IrTyBoxed` 区分「确定堆值」与「表示未知」），但剩余未知来自擦除多态（`IrTyVar` / 泛型 `IrTyOpaque`）与依赖符号，不是补 binder 注解能消掉的；移动 GC 还需要对象字段 pointer map 与逐 safepoint 栈图，留待表示层决策 | [native.md](reference/backends/native.md) §3 / §5.3 |
 | DEC-native-eff | native 的无限制 one-shot handler 用**栈式续延（fiber / 栈段）**承载，不用 CPS 的堆闭包；`perform` 捕获或切换栈段，`resume` 恢复。理由：`Ir.Direct` 的 bind 融合只在 direct-style 调用约定下成立，堆续延每 op 0.2–2 KB 也无法靠 IR pass 消掉。代价：栈段表示与 token 显式性由 gh#637 的 P0 gate 定；wasm v1 保留 CPS | [native.md](reference/backends/native.md)、[ir.md](reference/compiler/ir.md) |
 | DEC-wasmstack | wasm 不追浏览器默认 1 MB 栈：非尾深程序在 `.bench` 里显式 `targets=ocaml,native` 排除，不为了凑 wasm 覆盖改程序机制；`--stack-size` 只用于本地诊断 | [wasm.md](reference/backends/wasm.md) §8、[TIERS.md](../bench/programs/TIERS.md)「目标矩阵」 |
 | DEC-opt | 优化级别只选 vuna 侧 IR 管线的集合与预算（`O2` = 既有链，产物逐字节不变）；OCaml / wasm 的 codegen 优化仍由 `ocamlopt` / `binaryen` 决定。`psScope` / `psCache` 声明可缓存性，但「中间表示不建域」政策不变，模块 IR 缓存在接入前不启用 | [pipeline.md](reference/compiler/pipeline.md)「优化级别与作用域」、[ir.md](reference/compiler/ir.md)「pass 表与观测」 |
