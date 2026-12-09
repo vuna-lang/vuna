@@ -2,12 +2,14 @@
 --
 -- 分配与读写要求行里有 `Base.Effect.MutOp.MutOp`；`withMutRef` 打开标记、结束时关闭，
 -- 所以 `Eff []` 里读不到任何句柄。句柄本身可以存进 record、从函数返回、被闭包捕获。
+-- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 -- 读写都是原地操作（同一块存储），不是函数式 state 的线程化。
 module Base.Container.MutRef where
 
 import Core
 import Base.Effect.Core
 import Base.Effect.MutOp
+import Base.Container.Scope
 import Base.Class.Monad
 import Base.Data.Unit
 
@@ -48,3 +50,40 @@ withMutRef init body = dropEffHead (body (MutRef (@vuna@prim_mrefNew init)))
 -- | 纯端点：body 只剩标记行，执行完丢弃最终状态。
 export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 withMutRefPure init body = runPure (withMutRef init body)
+
+-- | 作用域内单元句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
+export linear newtype Scoped s a : Type where
+  MkScoped : @vuna@Cell a -> Scoped s a
+
+-- | 在作用域内分配一个单元；body 对 `s` 全称量化，句柄不能逃逸。
+export withScoped : {a : Type} -> {b : Type} -> a -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
+withScoped init body = withScope (\s => body (newScoped s init))
+
+-- | 在给定作用域内分配一个单元。
+export newScoped : {s : Type} -> {a : Type} -> Scope s -> a -> Scoped s a
+newScoped _ init = MkScoped (@vuna@prim_mrefNew init)
+
+-- | 读当前值；返回线性结果，解构后继续持有句柄。
+export readScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
+readScoped h =
+  case h of
+    MkScoped c => MkScopedRead (MkScoped c) (runPure (@vuna@prim_mrefRead c))
+
+-- | 原地写新值。
+export writeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> a -> Scoped s a
+writeScoped h v =
+  case h of
+    MkScoped c =>
+      let
+        _ = runPure (@vuna@prim_mrefWrite c v)
+      in MkScoped c
+
+-- | 读-改-写一次完成。
+export modifyScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> (a -> a) -> Scoped s a
+modifyScoped h f =
+  case readScoped h of
+    MkScopedRead h2 x => writeScoped h2 (f x)
+
+-- | 显式释放句柄（不读值）。
+export releaseScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Unit
+releaseScoped (MkScoped _) = MkUnit

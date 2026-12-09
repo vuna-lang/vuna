@@ -226,9 +226,10 @@
 - 越界行为：`arrayGet` / `arraySet` / `arrayInsertAt` / `arrayRemoveAt` 越界是宿主
   `Invalid_argument`（不是 `strAt` 的 -1 哨兵，也没有语言层诊断）；`Array.set` 先
   `Array.copy`，原数组不变。
-- 可变数据的安全边界：可变容器操作返回 `Eff []`，但要求 `MutOp` 标记；句柄是普通值，可以
-  逃逸（GC 所有权）。没有 region / ST 令牌；也没有依赖 multiplicity（一次性闭包由 `LinFun`
-  表达）。
+- 可变数据的安全边界：可变容器操作返回 `Eff []`，但要求 `MutOp` 标记。`Mut*` 句柄是普通
+  值，可以逃逸（GC 所有权）；`Scoped*` 句柄带类型级作用域参数，不能逃逸（见
+  [effects.md](effects.md)）。没有行里的 region / ST 令牌；也没有依赖 multiplicity
+  （一次性闭包由 `LinFun` 表达）。
 
 ## 多线程原语
 

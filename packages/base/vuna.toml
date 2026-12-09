@@ -25,6 +25,7 @@ modules = [
   "Base.Container.MutDynArray",
   "Base.Container.MutRef",
   "Base.Container.MutVec",
+  "Base.Container.Scope",
   "Base.Container.PriorityQueue",
   "Base.Container.Queue",
   "Base.Container.Region",

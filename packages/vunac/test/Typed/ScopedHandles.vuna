@@ -1,0 +1,65 @@
+-- typed case：作用域句柄的封印——`Scoped*` 是线性值，不能带出 `withScoped`。
+--
+-- `Scoped s a` 的 `s` 是类型级作用域参数；`withScoped` 的 body 对它隐式全称量化，
+-- 返回类型不能提到 `s`。句柄同时是线性的，所以也不能被闭包捕获。用例锁住
+-- 「直接返回被拒 / 闭包捕获被拒 / 同作用域正常消费通过」。
+module Typed.ScopedHandles where
+
+import Base
+import Base.Effect.Core
+import Base.Data.List
+import Base.Data.String
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Support.CompilerKit as CompilerKit
+import Test.Case
+import Test.Env
+import Test.Expect
+import Test.Kit
+
+export cases : List Case
+cases =
+  [
+    caseOf "mut/scope/escape" escapeRejected,
+    caseOf "mut/scope/closure" closureRejected,
+    caseOf "mut/scope/ok" normalUse
+  ]
+
+escapeSrc : String
+escapeSrc =
+  "import Base.Container.MutRef as MutRef\n\nescape : Int -> MutRef.Scoped Int Int\nescape n = MutRef.withScoped n (\\h => h)\n\nmain : Int\nmain = 0\n"
+
+closureSrc : String
+closureSrc =
+  "import Base.Container.MutRef as MutRef\nimport Base.Container.Scope as Scope\n\nescape : Int -> (Int -> Int)\nescape n = MutRef.withScoped n (\\h => \\x => case MutRef.readScoped h of Scope.MkScopedRead h2 v => v)\n\nmain : Int\nmain = 0\n"
+
+normalSrc : String
+normalSrc =
+  "import Base.Container.MutBuffer as MutBuffer\nimport Base.Container.MutRef as MutRef\nimport Base.Container.Scope as Scope\n\nbuild : Int\nbuild =\n  MutRef.withScoped 1 (\\h =>\n      case MutRef.readScoped (MutRef.writeScoped h 10) of\n        Scope.MkScopedRead h2 v =>\n          case MutRef.readScoped h2 of\n            Scope.MkScopedRead h3 v2 =>\n              let\n                _ = MutRef.releaseScoped h3\n              in v + v2\n  )\n\ntext : String\ntext =\n  MutBuffer.withScoped (\\b => MutBuffer.toStringScoped (MutBuffer.appendScoped b \"ok\"))\n\nmain : Int\nmain = build + strLength text\n"
+
+-- | 逃逸：句柄出现在 body 的返回类型里，必须被拒。
+escapeRejected : Eff [TestActionOp, TestEnv] Unit
+escapeRejected =
+  do
+    res <- CompilerKit.checkSource "ScopedEscape" escapeSrc
+    case res of
+      ErrC _ => check (expectTrue "mut/scope/escape" True "")
+      OkC ds => check (expectTrue "mut/scope/escape" (length (filter (\d => Vunac.Base.Diagnostic.diagCode d == "TC_TypeMismatch") ds) > 0) "expected TC_TypeMismatch")
+
+-- | 闭包捕获：线性句柄不能进闭包捕获环境，必须被拒。
+closureRejected : Eff [TestActionOp, TestEnv] Unit
+closureRejected =
+  do
+    res <- CompilerKit.checkSource "ScopedClosure" closureSrc
+    case res of
+      ErrC _ => check (expectTrue "mut/scope/closure" True "")
+      OkC ds => check (expectTrue "mut/scope/closure" (length (filter (\d => Vunac.Base.Diagnostic.diagCode d == "TC_LinearCaptureEscapes") ds) > 0) "expected TC_LinearCaptureEscapes")
+
+-- | 同一作用域正常消费句柄：零诊断。
+normalUse : Eff [TestActionOp, TestEnv] Unit
+normalUse =
+  do
+    res <- CompilerKit.checkSource "ScopedOk" normalSrc
+    case res of
+      ErrC e => check (expectTrue "mut/scope/ok" False (diagText e))
+      OkC ds => check (expectTrue "mut/scope/ok" (length ds == 0) (join "; " (map diagText ds)))

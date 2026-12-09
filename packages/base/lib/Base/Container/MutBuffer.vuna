@@ -2,11 +2,13 @@
 --
 -- 追加原地进行，容量不足时按倍数增长；`toString` 取一次快照（复制成新字符串）。
 -- 分配与读写要求 `Member MutOp r`，`withMutBuffer` 在结束时关闭标记。
+-- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 module Base.Container.MutBuffer where
 
 import Core
 import Base.Effect.Core
 import Base.Effect.MutOp
+import Base.Container.Scope
 import Base.Class.Monad
 import Base.Data.Unit
 import Base.Data.Nat
@@ -59,3 +61,58 @@ withMutBuffer body = dropEffHead (body (MutBuffer (@vuna@prim_mbufNew (natToInt 
 -- | 纯端点：body 只剩标记行，执行完丢弃缓冲。
 export withMutBufferPure : {b : Type} -> (MutBuffer -> Eff (MutOp :: Nil) b) -> b
 withMutBufferPure body = runPure (withMutBuffer body)
+
+-- | 作用域内字节缓冲句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
+export linear newtype Scoped s : Type where
+  MkScoped : @vuna@MBuffer -> Scoped s
+
+-- | 在作用域内分配一个空缓冲。
+export withScoped : {b : Type} -> ({s : Type} -> (1 h : Scoped s) -> b) -> b
+withScoped body = withScope (\s => body (newScoped s))
+
+-- | 在给定作用域内分配一个空缓冲。
+export newScoped : {s : Type} -> Scope s -> Scoped s
+newScoped _ = MkScoped (@vuna@prim_mbufNew (natToInt 0))
+
+-- | 追加一个字符串的字节。
+export appendScoped : {s : Type} -> (1 h : Scoped s) -> String -> Scoped s
+appendScoped h str =
+  case h of
+    MkScoped buf =>
+      let
+        _ = runPure (@vuna@prim_mbufAppend buf str)
+      in MkScoped buf
+
+-- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
+export appendCharScoped : {s : Type} -> (1 h : Scoped s) -> Int -> Scoped s
+appendCharScoped h c =
+  case h of
+    MkScoped buf =>
+      let
+        _ = runPure (@vuna@prim_mbufAppendChar buf c)
+      in MkScoped buf
+
+-- | 当前字节数。
+export sizeScoped : {s : Type} -> (1 h : Scoped s) -> ScopedRead (Scoped s) Nat
+sizeScoped h =
+  case h of
+    MkScoped buf => MkScopedRead (MkScoped buf) (natFromInt (@vuna@prim_mbufLen buf))
+
+-- | 清空内容（容量保留）。
+export clearScoped : {s : Type} -> (1 h : Scoped s) -> Scoped s
+clearScoped h =
+  case h of
+    MkScoped buf =>
+      let
+        _ = runPure (@vuna@prim_mbufClear buf)
+      in MkScoped buf
+
+-- | 取当前内容的快照字符串（消费句柄）。
+export toStringScoped : {s : Type} -> (1 h : Scoped s) -> String
+toStringScoped h =
+  case h of
+    MkScoped buf => @vuna@prim_mbufToString buf
+
+-- | 显式释放句柄。
+export releaseScoped : {s : Type} -> (1 h : Scoped s) -> Unit
+releaseScoped (MkScoped _) = MkUnit

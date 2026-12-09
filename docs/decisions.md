@@ -30,3 +30,4 @@
 | DEC-test-target | 包内测试固定跑 OCaml，不给 `vuna test` 加 `--target`；跨后端覆盖由 suite 的 `matrix` 承担 | [testing.md](reference/tooling/testing.md) §3 |
 | DEC-builtin-artifact | 内建 `Core` 以**精化产物**（`ModuleState` 规范编码 + 源摘要 + docstring）随编译器分发，不再内嵌源码；产物不是缓存（没有运行时 fallback，坏了就是编译器坏了），身份 = codec 版本 + 源摘要，同步由 `checks.vuna-builtin-artifact` 与 `stage1 == stage2` 守 | [cache.md](reference/compiler/cache.md)、[pipeline.md](reference/compiler/pipeline.md) |
 | DEC-closed-linear | 线性值是**封闭子集**：线性性按类型结构传播；非线性类型构造子不允许线性实参（`List Token` / `Eff r Token` 是类型错误），非线性族不允许 rig-1 字段；不做 multiplicity 多态（触发条件见 gh#97） | [types.md](reference/language/types.md) §5 / §9 |
+| DEC-mut-scope | 局部可变保留两档：`Mut*` 是可逃逸的 GC 所有权、操作在 `Eff r` + `MutOp` 下（长生命周期共享状态 / 与其它效应组合）；`Scoped*` 是纯的线性句柄，`Scope s` 的刚性 phantom 封印生命周期，闭包捕获被线性规则拒绝。不把 `Mut*` 整体改成线性：线性值进不了 `Eff` 的捕获环境，会切断 effectful 路径；`Scoped*` 是零 GC 友好的纯子集 | [effects.md](reference/language/effects.md)「可变数据」、[data.md](reference/language/data.md)「作用域句柄」 |

@@ -67,7 +67,8 @@ elab）。`vuna-base` 声明 `core` 依赖，`Base.Data.Bool` / `Base.Data.List`
 | `Base.Effect.Core` | 通用运行时效应的库级核心：行 `Row` / `Named` / `Member` / `rowRem`、动作 `Eff` 与三个实例在 `Core`（本模块重导出 `runPure` / `runEff`）；本模块提供 `sendCore` / `handleCore` / `handleCoreLin`、`handleWith` / `handleWithAt` + `EffSig` / `sigFn` / `sigOf` / `resIdx`、`bracket` / `finally`、`joinEff` / `raise` / `weakenRow` |
 | `Base.Effect.Reader` / `.State` | 标签 `ReaderOp s` / `StateOp s`：`ask` / `handleReader` / `handleReaderLin` / `local`；`get` / `put` / `handleState`（answer `s -> (a, s)` 线程状态） |
 | `Base.Effect.MutOp` | 内部可变状态标记 `MutOp`（空 data，无操作 / 无实例名 / 无 handler）；`with*` 在作用域结束时关闭它。见 [effects.md](effects.md) |
-| `Base.Container.MutRef` / `.MutArray` / `.MutVec` / `.MutDynArray` / `.MutBuffer` | 值句柄可变容器：`new` / 读写 / `size` 等 + `with*` / `with*Pure`；句柄可以逃逸，读写要求 `Member MutOp r`；越界 trap，`toArray` / `toVec` / `toString` 是复制快照 |
+| `Base.Container.MutRef` / `.MutArray` / `.MutVec` / `.MutDynArray` / `.MutBuffer` | 值句柄可变容器：`new` / 读写 / `size` 等 + `with*` / `with*Pure`；句柄可以逃逸，读写要求 `Member MutOp r`；越界 trap，`toArray` / `toVec` / `toString` 是复制快照。`Scoped*` 变体是纯线性句柄，由 `Scope` 封印生命周期 |
+| `Base.Container.Scope` | 作用域令牌 `Scope s`（类型级 phantom、运行时 0 擦除）+ `withScope` + 线性读结果 `ScopedRead`；`s` 全称量化，返回类型不能提到 `s`；同一作用域可铸造多个 `Scoped*` 句柄。见 [data.md](data.md)「作用域句柄」 |
 | `Base.Container.Region` | 作用域字节 region（`Region s`，`s` 是类型级 phantom、逃逸在类型层被拒）：`withRegion` 交出线性令牌，`appendByte` / `appendString` / `snapshot` / `clear` / `finish` / `release` 消费令牌；payload 只含字节、GC 不扫描。见 [data.md](data.md) |
 | `Base.Effect.Fs` / `.Console` / `.Clock` / `.Env` / `.Stdin` / `.Tty` / `.Process` | 宿主效应标签与 handler（实例名并进标签）；entry 预装的 `runXHost`、worker 用的 `runXEff` / `runXResult`、失败收口。逐条语义与失败分类见 [effects.md](effects.md) |
 | `Base.Effect.Error` / `.ScopedError` | 一阶 Error 效应 + 作用域 `catch`；高阶 / 作用域 Error（`Try` 携带 `Eff` 子计算，`handleExn` / `runExn` / `catchExn` / `bracketExn`） |
