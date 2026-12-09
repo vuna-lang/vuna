@@ -120,7 +120,12 @@ expandPath : Member nFs FsOp r => String -> Eff r (List String)
 expandPath path =
   do
     exists <- pathExistsDir path
-    if exists then collectVunaFiles path else pure [path]
+    if exists then
+      do
+        files <- collectVunaFiles path
+        pure (filter fmtScanKeep files)
+    else
+      pure [path]
 
 -- | 内部：保序去重。显式 PATH 与目录展开可能重叠；并发写同一路径会竞争，所以进入 worker
 -- 前只保留首次出现。
