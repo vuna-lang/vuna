@@ -10,7 +10,7 @@ name: merge-queue-sweep
 # 手动执行：scripts/github/merge-queue.sh sweep [--dry-run] [<pr>...]
 on:
   workflow_run:
-    workflows: [ci, gates]
+    workflows: [verify]
     types: [completed]
   schedule:
     - cron: "*/10 * * * *"
