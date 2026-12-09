@@ -52,17 +52,16 @@ sidecar。typed wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
 id = "cases/greet"
 
 [input]
-package = "."              # run 的目标；省略时用所在包根
+fixture = "fixture"        # 递归复制到 $TMPDIR/work；cwd 与 run 目标默认指向副本
 
 [[observe]]
 run = []
 exit = 0
-out-equals = "hello"
+out-equals = "hi hi hi|n2 n1"
 
 [[observe]]
-exec = ["sh", "-c", "printf hi"]
+exec = ["$VUNA", "lint", "--max-warnings", "0", "$WORK/lib/Main.vuna"]
 exit = 0
-out-equals = "hi"
 
 [cross]
 of = [0, 1]                # 多个观测的输出一致
@@ -71,17 +70,20 @@ of = [0, 1]                # 多个观测的输出一致
 timeout = 60
 ```
 
+- **夹具落盘**：case 目录下的 `fixture/` 是入库的真实源码树（可直接编辑、走 fmt/lint），
+  运行前复制到 case 私有的 `$TMPDIR/work`，`--fix` / build 不污染仓库；`$WORK` 与 `cwd`
+  都指向这份副本。`fixture` 不能与 `[input].package` / `cwd` / `root` 组合，也不能和
+  `[case].executor` 同时出现。
 - 观测产出统一形状：退出码 / stdout / stderr / 超时 / 进程内值 / 会话逐轮输出 / 产物；
   断言池是 `EText` / `EBytes` / `EExit` / `EFile` / `EMultisetText` / `EValue` / `ECross` /
   `ETurn` / `EContains` / `ENotContains` / `EFileExists` / `EFileAbsent`（`Test.Expect`）。
 - `run` 走 `vuna run <input> -- <args>`，执行侧剥掉 `build.sh` 开头连续的 `compile` / `built` /
   `skipped (library)` 进度行，所以断言看到的是被测程序自己的 stdout。
-- `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$PKG` 在执行时展开。
-- `[[observe]] timeout`（秒）是单条观测的硬超时，按进程组收尾（`sh -c` 起的孙进程一并退出）；
-  包内 case 的实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT` 的较小非零值。超时记一条
-  `timeout: timed out after Ns` 失败，并附带该步命令与捕获输出尾部。
-- 解析失败是 discovery 失败（`Broken`），不静默跳过；`--filter` / `--only` 同时作用于 typed
-  与 sidecar（sidecar 的相对 id 是 `sidecar/<目录名>`）。
+- `exec` 的 argv 里 `$VUNA` / `$TMPDIR` / `$WORK` / `$PKG` 在执行时展开。
+- `[[observe]] timeout`（秒）是单条观测的硬超时，省略时继承 `[policy].timeout`；包内 case 的
+  实际超时是它与 `--timeout` / `VUNA_TEST_TIMEOUT` 的较小非零值。
+- 未知键（拼错或已删除的字段）是 discovery 失败（`Broken`），不静默忽略；`--filter` / `--only`
+  同时作用于 typed 与 sidecar（sidecar 的相对 id 是 `<scope>/<[case].id>`）。
 
 ## family 配置
 
@@ -345,14 +347,14 @@ sidecar 用 `[case] areas` 声明 area tag。
 ```toml
 [case]
 id = "steps_native/48_run_cmd"   # 保留的 id 前缀；owner 由包派生
-tier = "e2e"
 matrix = "tool"
 areas = ["toolchain", "tests"]
 requires = ["node"]              # PATH 上必须存在；缺项 skip
 requires-env = ["NODE"]          # 环境变量必须非空
 
 [input]
-root = "repo"                    # cwd = 项目根；也可 "test" 或相对 case 目录的路径
+root = "repo"                    # cwd = 项目根；也支持 "test"（包 test/）
+# fixture = "fixture"            # 或：复制夹具到 $TMPDIR/work（与 root/package/cwd 互斥）
 
 [policy]
 isolation = "private"            # 可选：私有 VUNA_PKG_STATE（旧 store-isolated）
@@ -361,7 +363,7 @@ timeout = 300
 [[observe]]
 exec = ["sh", "-c", "…"]         # 或 ["$VUNA", "check", "…"] / run = [...]
 merge = true                     # stdout + stderr 合并后断言
-timeout = 300
+timeout = 300                    # 可省略：继承 [policy].timeout
 exit = 0                         # 或 "nonzero"
 out-equals = "…"
 out-equals-file = "path"         # 与文件内容比较（去尾部换行）
@@ -372,9 +374,9 @@ file-absent = ["…"]
 file-contains = ["<path> <fragment>"]
 ```
 
-`$VUNA` / `$VUNA_BASE` / `$VUNA_SUITE_ROOT` / `$VUNA_TEST_ROOT` / `$TMPDIR` / `$PKG`
+`$VUNA` / `$VUNA_BASE` / `$VUNA_SUITE_ROOT` / `$VUNA_TEST_ROOT` / `$TMPDIR` / `$WORK` / `$PKG`
 在 argv、文件断言路径与 `out-equals-file` 里展开。`requires` / `requires-env` 在 discovery
-阶段探针，缺项记 skip；`--strict-skips` 仍把 skip 视为失败。
+阶段探针，缺项记 skip；`--strict-skips` 仍把 skip 视为失败。未知键是 discovery 失败。
 
 ## case 类型
 
