@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/73_nat_repr.vuna", "$TMPDIR/nat-repr"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/73_nat_repr.vuna", "$TMPDIR/nat-repr"]
 merge = true
 timeout = 300
 out-equals = ""
@@ -31,7 +31,7 @@ exit = 0
 out-contains = ["bi_natAdd"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/82_eff_cps.vuna", "$TMPDIR/d27-opaque"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/82_eff_cps.vuna", "$TMPDIR/d27-opaque"]
 merge = true
 timeout = 300
 out-equals = ""
@@ -45,7 +45,7 @@ exit = 0
 out-contains = ["Obj.t", "Obj.magic"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/01_id.vuna", "$TMPDIR/d27-plain"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt/01_id.vuna", "$TMPDIR/d27-plain"]
 merge = true
 timeout = 300
 out-equals = ""
@@ -58,7 +58,7 @@ timeout = 300
 exit = "nonzero"
 
 [[observe]]
-exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/39_meta_cast.vuna", "$TMPDIR/d27-meta"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_base/39_meta_cast.vuna", "$TMPDIR/d27-meta"]
 merge = true
 timeout = 300
 out-equals = ""

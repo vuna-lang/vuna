@@ -57,7 +57,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/c49/out\" \"$TMPDIR/c49/cache\"; TMPDIR=\"$TMPDIR/c49/cache\" VUNA_IFACE_AUDIT=1 VUNA_LOG=debug \"$VUNA\" pack --no-compile --out \"$TMPDIR/c49/out\" \"$TMPDIR/c49/pkg\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/c49/out\" \"$TMPDIR/c49/cache\"; TMPDIR=\"$TMPDIR/c49/cache\" VUNA_IFACE_AUDIT=1 VUNA_LOG=debug \"$VUNA\" pack --target ocaml --no-compile --out \"$TMPDIR/c49/out\" \"$TMPDIR/c49/pkg\" 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

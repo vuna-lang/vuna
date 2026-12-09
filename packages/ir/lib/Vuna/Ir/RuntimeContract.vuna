@@ -107,7 +107,7 @@ irRtBridgedNames =
 
 -- | 全部 target 名（能力查询的缺省值）。
 export irRtAllTargets : List String
-irRtAllTargets = ["ocaml", "native", "wasm", "llvm"]
+irRtAllTargets = ["ocaml", "native", "wasm"]
 
 -- | 一个符号支持的 target 列表。契约符号的支持类来自
 -- `RuntimeSym.rtTargetSupportOf`（按构造子穷尽）；机器符号是 IR pass 内部约定，三个

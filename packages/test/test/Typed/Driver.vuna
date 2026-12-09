@@ -38,11 +38,11 @@ layerOf matrix =
   else if startsWith "effect" matrix then "effect" else "tool"
 
 backendsOf : String -> List String
-backendsOf "pure-cross" = ["ocaml", "wasm", "native"]
-backendsOf "effect-common" = ["ocaml", "wasm", "native"]
-backendsOf "effect-native" = ["ocaml", "native"]
-backendsOf "effect-wasm" = ["ocaml", "wasm"]
-backendsOf _ = ["ocaml"]
+backendsOf "pure-cross" = ["native", "wasm"]
+backendsOf "effect-common" = ["native", "wasm"]
+backendsOf "effect-native" = ["native"]
+backendsOf "effect-wasm" = ["wasm"]
+backendsOf _ = ["native"]
 
 -- | 内部：来源（三个分类不同的 case）。
 src : Source.Source
@@ -89,11 +89,11 @@ case_driver_backend_wasm =
   check
     (expectTrue "backend-wasm" (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["wasm"] } base) == ["pkg/b"]) "")
 
--- | @name driver/backend-ocaml-all
-export case_driver_backend_ocaml_all : Test.Case.TestFn
-case_driver_backend_ocaml_all =
+-- | @name driver/backend-native
+export case_driver_backend_native : Test.Case.TestFn
+case_driver_backend_native =
   check
-    (expectTrue "backend-ocaml-all" (natToInt (length (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["ocaml"] } base))) == 3) "")
+    (expectTrue "backend-native" (idsOf (withEngineOpts { Engine.defaultOpts | optsBackends = ["native"] } base) == ["pkg/a", "pkg/c"]) "")
 
 -- | @name driver/shard-union
 export case_driver_shard_union : Test.Case.TestFn

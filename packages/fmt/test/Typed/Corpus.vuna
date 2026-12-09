@@ -115,16 +115,10 @@ compileRun root repo tag src =
   do
     let outDir = "${root}/${tag}"
     _ <- hostEnsureDir outDir
-    c <- Command.runVunaIn repo "fmt-compile" [] Nothing ["compile", src, outDir]
+    c <-
+      Command.runVunaIn repo "fmt-compile" [] Nothing ["compile", "--target", "native", src, outDir]
     Command.checkObs c [EExit 0]
-    ocamlopt <- hostGetEnv "OCAMLOPT"
-    build <-
-      Command.runArgvIn
-        outDir
-        "fmt-build"
-        [("OCAMLOPT", fromMaybe "ocamlopt" ocamlopt)]
-        Nothing
-        ["sh", "build.sh", "${outDir}/exe"]
+    build <- Command.runArgvIn outDir "fmt-build" [] Nothing ["sh", "build.sh", "${outDir}/exe"]
     Command.checkObs build [EExit 0]
     run <- Command.runArgvIn outDir "fmt-run" [] Nothing ["${outDir}/exe"]
     pure run.obsOut

@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "pack", "--out", "$TMPDIR/out", "$WORK"]
+exec = ["$VUNA", "pack", "--target", "ocaml", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
 

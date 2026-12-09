@@ -16,6 +16,7 @@ import Vuna.Ir.Codec
 import Vuna.Ir.Model
 import Vunac.Base.Capabilities
 import Vunac.Base.Diagnostic
+import Vunac.Base.ErrorCatalog.Codegen
 import Vunac.Base.Diagnostic.Codec
 import Base.Data.List as List
 import Base.Data.String as String
@@ -28,6 +29,7 @@ import Base.Effect.CoreApi as EffTypes
 
 -- | 后端错误 → 诊断（插件侧构造，编译器只消费编码后的诊断）。
 nativeErrDiag : NativeErr -> Diagnostic
+nativeErrDiag NativeNoMain = cgMsg NoMain []
 nativeErrDiag err = diagNoLoc SevError PhCodegen CatCodegen "" (nativeErrText err)
 
 -- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦

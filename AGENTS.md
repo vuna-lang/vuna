@@ -173,7 +173,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 
 全部命令与 flag 以 `nix run .#vuna -- help` 为准；完整清单见
 [README.md](README.md) 的「工具与自举链」、[tooling.md](docs/reference/tooling/index.md)、
-[packages.md](docs/reference/tooling/packages.md)。编译后端用 `compile/build --target ocaml|wasm|native`。
+[packages.md](docs/reference/tooling/packages.md)。编译后端用 `compile/build --target native|wasm`。
 
 ## 目录速览
 
@@ -183,7 +183,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 **进 seed**；编译器与后端插件都依赖它）；`packages/target-ocaml/` = OCaml 后端 `vuna-target-ocaml`
 （`Vuna.Target.Ocaml.*`：IR→OCaml 文本，**进 seed**——编译器用它把自身编译成 OCaml）；
 `packages/vunac/lib/Vuna/Target/Native/` = native 后端（`Vuna.Target.Native.*`，**进 seed**：
-`--target native` 在进程内完成，不再有单独的后端插件）；`packages/target-llvm/` = LLVM 后端插件（实验性，不进 seed；`--target llvm` 发文本 LLVM IR，由 `clang` 汇编链接）；`packages/target-wasm/` = wasm 后端插件
+`--target native` 在进程内完成，不再有单独的后端插件）；`packages/target-wasm/` = wasm 后端插件
 （`Vuna.Target.Wasm.*`，**不进 seed**：编译器按 `--target wasm` 把 IR 编码后起子进程，
 见 [cli.md](docs/reference/tooling/cli.md)「后端插件协议」）；`packages/dev/` = 开发/维护插件
 （二进制 `vuna-dev`，提供 `vuna-dev …`；测试账本 / obs / 错误码文档 / IR dump，**不进 seed**）；`packages/core/` =

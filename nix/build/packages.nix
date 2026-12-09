@@ -72,7 +72,6 @@ let
     "test"
     "dev"
     "target-wasm"
-    "target-llvm"
   ];
   libDirs = builtins.filter (d: !(builtins.elem d pluginDirs)) graph.topo;
   # 每个库包一个派生，集合与顺序都由 manifest 派生（依赖在前）。
@@ -180,7 +179,7 @@ let
       # 接口影子写完后这个 store 不会再被读，接口计算与落盘是纯开销。
       export VUNA_IFACE_WRITE=0
       export VUNA_ELAB_FULL=1
-      ${vunac-ocaml-seed}/bin/vunac-seed pack --no-compile --out stage1 packages/vunac
+      ${vunac-ocaml-seed}/bin/vunac-seed pack --no-compile --target ocaml --out stage1 packages/vunac
       sh stage1/build.sh "$out/bin/vunac"
       sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
       if [ -f stage1/build-id ]; then cp stage1/build-id "$out/build-id"; fi
@@ -334,7 +333,7 @@ let
         chmod -R u+w "$TMPDIR/vuna-state"
         export VUNA_PKG_STATE="$TMPDIR/vuna-state"
         export VUNA_ELAB_FULL=1
-        ${vunac-ocaml-seed}/bin/vunac-seed pack "packages/${dir}" --out "$TMPDIR/vuna-out"
+        ${vunac-ocaml-seed}/bin/vunac-seed pack --target ocaml "packages/${dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${installAs}"
         # 产品 / 自动化工具面的编译器插件就是 seed 二进制（`vunac-seed`），
         # 库包 store 也由 seed 构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
@@ -424,15 +423,6 @@ let
     propagateStore = true;
   };
 
-  vuna-target-llvm = mkPlugin {
-    name = "vuna-target-llvm-${version}";
-    pkg = "vuna-target-llvm";
-    dir = "target-llvm";
-    deps = pkgDeps.target-llvm;
-    description = "vuna LLVM backend plugin (experimental)";
-    propagateStore = true;
-  };
-
   vuna-dev = mkPlugin {
     name = "vuna-dev-${version}";
     pkg = "vuna-dev";
@@ -497,7 +487,6 @@ let
     vuna-test
     vunac-seed
     vuna-target-wasm
-    vuna-target-llvm
   ];
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
 
@@ -599,7 +588,6 @@ let
   };
   pluginBins = {
     wasm = vuna-target-wasm;
-    llvm = vuna-target-llvm;
   };
   mkCompilerWith =
     {
@@ -632,12 +620,6 @@ let
     name = "vunac-ocaml-with-wasm-${version}";
     host = "ocaml";
     backends = [ "wasm" ];
-  };
-
-  vunac-ocaml-with-llvm = mkCompilerWith {
-    name = "vunac-ocaml-with-llvm-${version}";
-    host = "ocaml";
-    backends = [ "llvm" ];
   };
 
   vunac-native-with-native = vunac-native;
@@ -766,7 +748,6 @@ let
       vuna-dev
       vunac-seed
       vuna-target-wasm
-      vuna-target-llvm
       # `devShells.check` 用它的 store 做 suite 预热（VUNA_PKG_STATE_SEED）。
       libPkgs.vunac
       vuna
@@ -789,7 +770,6 @@ in
     vuna-builtin-artifact
     vuna-native-ir
     vuna-target-wasm
-    vuna-target-llvm
     vunac-ocaml-seed
     vunac-seed
     vunac-native-seed
@@ -798,7 +778,6 @@ in
     vunac-ocaml-with-ocaml
     vunac-ocaml-with-native
     vunac-ocaml-with-wasm
-    vunac-ocaml-with-llvm
     vunac-native-with-ocaml
     vunac-native-with-native
     vuna-bench

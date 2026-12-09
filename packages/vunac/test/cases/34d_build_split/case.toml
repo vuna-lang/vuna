@@ -18,7 +18,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack \"$TMPDIR/dt-build-pkg\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml \"$TMPDIR/dt-build-pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -32,7 +32,7 @@ out-equals-file = "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec/ex
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "rm -rf \"$TMPDIR/dt-build-pkg/.output\"; \"$VUNA\" pack --no-compile \"$TMPDIR/dt-build-pkg\" 2>&1"]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/dt-build-pkg/.output\"; \"$VUNA\" pack --target ocaml --no-compile \"$TMPDIR/dt-build-pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -46,7 +46,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --no-compile --out \"$TMPDIR/dt-build-b\" \"$TMPDIR/dt-build-pkg\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml --no-compile --out \"$TMPDIR/dt-build-b\" \"$TMPDIR/dt-build-pkg\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -58,7 +58,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "rm -rf \"$TMPDIR/dt-split\"; \"$VUNA\" compile \"$TMPDIR/dt-build-pkg\" \"$TMPDIR/dt-split\" 2>&1"]
+exec = ["sh", "-c", "rm -rf \"$TMPDIR/dt-split\"; \"$VUNA\" compile --target ocaml \"$TMPDIR/dt-build-pkg\" \"$TMPDIR/dt-split\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -78,7 +78,7 @@ out-equals-file = "$VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/01_exec/ex
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/02_lib 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" pack --target ocaml $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_pkg/02_lib 2>&1"]
 merge = true
 timeout = 300
 exit = "nonzero"

@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/01_workspace\" \"$TMPDIR/split-01_workspace\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/01_workspace\" \"$TMPDIR/split-01_workspace\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -49,7 +49,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/02_abstract\" \"$TMPDIR/split-02_abstract\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/02_abstract\" \"$TMPDIR/split-02_abstract\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -81,7 +81,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/03_reexport\" \"$TMPDIR/split-03_reexport\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/03_reexport\" \"$TMPDIR/split-03_reexport\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -113,7 +113,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/04_prelude\" \"$TMPDIR/split-04_prelude\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/04_prelude\" \"$TMPDIR/split-04_prelude\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -145,7 +145,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/05_entry_data\" \"$TMPDIR/split-05_entry_data\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/05_entry_data\" \"$TMPDIR/split-05_entry_data\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -177,7 +177,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/06_entry_class\" \"$TMPDIR/split-06_entry_class\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/06_entry_class\" \"$TMPDIR/split-06_entry_class\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -209,7 +209,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/07_prim_direct\" \"$TMPDIR/split-07_prim_direct\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/07_prim_direct\" \"$TMPDIR/split-07_prim_direct\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -241,7 +241,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/08_module_scope\" \"$TMPDIR/split-08_module_scope\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/08_module_scope\" \"$TMPDIR/split-08_module_scope\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -273,7 +273,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/10_prim_io\" \"$TMPDIR/split-10_prim_io\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/10_prim_io\" \"$TMPDIR/split-10_prim_io\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -305,7 +305,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/11_run_args\" \"$TMPDIR/split-11_run_args\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/11_run_args\" \"$TMPDIR/split-11_run_args\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -337,7 +337,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" compile \"$TMPDIR/pkgs/13_eff_main\" \"$TMPDIR/split-13_eff_main\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" compile --target ocaml \"$TMPDIR/pkgs/13_eff_main\" \"$TMPDIR/split-13_eff_main\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -444,7 +444,7 @@ exit = 0
 out-contains = ["each_unit parallel", "wait \"$p\""]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/rtmin\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"rtmin\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 42\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" compile \"$d\" \"$TMPDIR/rtmin-out\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/rtmin\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"rtmin\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : Int\\nmain = 42\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" compile --target ocaml \"$d\" \"$TMPDIR/rtmin-out\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -462,7 +462,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/rtstr\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"rtstr\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : String\\nmain = \\\"hi\\\"\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" compile \"$d\" \"$TMPDIR/rtstr-out\"; grep -q \"dt_show_string\" \"$TMPDIR/rtstr-out/Vuna_runtime.ml\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/rtstr\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"rtstr\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"main : String\\nmain = \\\"hi\\\"\\n\" > \"$d/app/Main.vuna\"; \"$VUNA\" compile --target ocaml \"$d\" \"$TMPDIR/rtstr-out\"; grep -q \"dt_show_string\" \"$TMPDIR/rtstr-out/Vuna_runtime.ml\"'"]
 merge = true
 timeout = 300
 exit = 0

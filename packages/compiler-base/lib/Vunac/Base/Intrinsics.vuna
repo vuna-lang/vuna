@@ -410,7 +410,7 @@ builtinEffectExistsRest tag (e :: rest) =
 -- ---------------------------------------------------------------
 -- | 三个产品后端（`build --target` 的取值）。
 export hostTargetNames : List String
-hostTargetNames = ["ocaml", "native", "wasm", "llvm"]
+hostTargetNames = ["ocaml", "native", "wasm"]
 
 -- | 内建宿主标签在某个后端上的实现程度。
 --

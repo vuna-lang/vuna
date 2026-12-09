@@ -38,7 +38,7 @@ rotation 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现
 nix build .#vunac-native-with-native --out-link result-native
 nix run .#backend-check -- --compiler native --scope selfhost
 nix run .#backend-check -- --compiler native --scope selfhost-stress
-nix run .#backend-check -- --compiler native --scope parity --target ocaml,native --jobs 8
+nix run .#backend-check -- --compiler native --scope parity --target native,wasm --jobs 8
 nix run .#backend-check -- --compiler native --scope corpus --jobs 8
 ```
 
