@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 为 gates 计算 PR 标签（merge_group / workflow_dispatch / pull_request）。
 #
-# 由 `.github/workflows/_build.yml` 在 checkout 之后、装 Nix 之前调用：标签是纯文本
+# 由 `.github/workflows/_verify.yml` 的 plan job 在 checkout 之后、装 Nix 之前调用：标签是纯文本
 # 与 gh 读操作，不需要工具链。输入全部来自环境变量（GitHub 事件字段）：
 #
 #   GH_TOKEN REPO EVENT PR BASE BRANCH MERGE_BASE_SHA MERGE_HEAD_SHA MERGE_HEAD_REF

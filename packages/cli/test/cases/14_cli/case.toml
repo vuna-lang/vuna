@@ -326,13 +326,13 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cd \"$VUNA_SUITE_ROOT\" && \"$VUNA_DEV\" checks plan --list | grep -q \"^vuna-static\"'"]
+exec = ["sh", "-c", "sh -c 'cd \"$VUNA_SUITE_ROOT\" && vuna-dev verify list | grep -q \"^vuna-static\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA_DEV\" checks list 2>&1"]
+exec = ["sh", "-c", "vuna-dev verify bogus 2>&1"]
 merge = true
 timeout = 300
 exit = 2
