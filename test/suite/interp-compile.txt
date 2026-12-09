@@ -11,3 +11,4 @@ base/stdlib/34_fin
 base/stdlib/98_mutvec_roundtrip
 compiler/dt_base/74_nat_index
 compiler/dt_base/101_linfun_discard
+compiler/classes_files/31_row_goal_ctx
