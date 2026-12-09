@@ -101,7 +101,7 @@ nameSelRange lines sp name =
 -- ---------------------------------------------------------------
 -- | 内部：洞上下文里的一条条目（`- \`名字\` : 类型` + 换行）。
 ctxLine : (String, String) -> String
-ctxLine kv = "- `${firstOf kv}` : ${secondOf kv}\n"
+ctxLine kv = "- `${firstOf kv}` : ${shortCoreType (secondOf kv)}\n"
 
 -- | 内部：洞目标的「Context:」段落；上下文为空时返回 ""。
 contextBlock : List (String, String) -> String
@@ -116,11 +116,8 @@ ${join "" (map ctxLine ctx)}"""
 goalContents : DtGoalInfo -> Json
 goalContents g =
   let
-    label =
-      if g.dtGoalInfoName == "" then
-        g.dtGoalInfoGoal
-      else
-        "${g.dtGoalInfoName} : ${g.dtGoalInfoGoal}"
+    goalTy = shortCoreType g.dtGoalInfoGoal
+    label = if g.dtGoalInfoName == "" then goalTy else "${g.dtGoalInfoName} : ${goalTy}"
   in JObj
     [("kind", JStr "markdown"), ("value", JStr "```vuna\n${label}\n```\n${contextBlock g.dtGoalInfoCtx}")]
 
