@@ -28,8 +28,8 @@
   .quad 3258
   .ascii "#!/bin/sh\012# \347\224\261 vuna \347\224\237\346\210\220\357\274\232\345\210\206\347\246\273\347\274\226\350\257\221\346\236\204\345\273\272\350\204\232\346\234\254\357\274\210\347\233\264\346\216\245\344\276\235\350\265\226\350\241\250 + \345\206\205\345\256\271\345\223\210\345\270\214\345\242\236\351\207\217 + \345\210\206\345\261\202\345\271\266\350\241\214\357\274\211\343\200\202\347\224\250\346\263\225: ./build.sh [OUT]\012# \345\215\225\345\205\203\350\241\250\345\234\250\346\234\254\346\226\207\344\273\266\346\234\253\345\260\276\347\232\204 `VUNA_UNIT_TABLE` \351\207\214\357\274\232`@` \345\210\206\351\232\224\345\271\266\350\241\214\345\261\202\357\274\214\345\205\266\344\275\231\346\257\217\350\241\214 `\345\215\225\345\205\203 \346\272\220\350\267\257\345\276\204 \347\233\264\346\216\245\344\276\235\350\265\226...`\012# \357\274\210\346\213\223\346\211\221\345\272\217\357\274\211\343\200\202\346\272\220\346\226\207\344\273\266\346\214\211\346\250\241\345\235\227\350\267\257\345\276\204\345\255\230\346\224\276\357\274\233\350\204\232\346\234\254\346\212\212\345\256\203\344\273\254\346\230\240\345\260\204\345\210\260 `.vuna-build/<\345\215\225\345\205\203>.ml` \345\220\216\347\274\226\350\257\221\343\200\202\012# \345\271\262\345\207\200\346\236\204\345\273\272\344\270\224 JOBS<=1\357\274\232\344\270\200\346\254\241 ocamlopt \347\274\226\350\257\221\345\205\250\351\203\250 .mli/.ml\357\274\233\345\205\266\344\275\231\346\214\211\345\206\205\345\256\271\345\223\210\345\270\214\351\200\220\345\215\225\345\205\203\347\274\226\350\257\221\343\200\202\012# \345\242\236\351\207\217\347\232\204\345\210\244\346\215\256\346\230\257\343\200\214\346\234\254\345\215\225\345\205\203 .ml/.mli + \347\233\264\346\216\245\344\276\235\350\265\226\347\232\204 .cmx\343\200\215\357\274\232\344\276\235\350\265\226\345\256\236\347\216\260\345\217\230\344\272\206\345\260\261\351\207\215\347\274\226\344\270\213\346\270\270\357\274\214\344\276\235\350\265\226\012# \345\217\252\346\230\257\351\207\215\346\226\260\347\224\237\346\210\220\344\272\206\345\220\214\346\240\267\347\232\204 .cmx \345\210\231\350\267\263\350\277\207\343\200\202\347\250\213\345\272\217\350\207\252\345\267\261\347\232\204\345\256\232\344\271\211\344\275\215\347\275\256\350\241\250\345\234\250\347\213\254\347\253\213\345\215\225\345\205\203\357\274\210`Vuna_deflocs`\357\274\211\357\274\214\012# `Vuna_runtime` \344\270\216 base \345\215\225\345\205\203\350\267\250\347\250\213\345\272\217\344\277\235\346\214\201\345\220\214\344\270\200\344\273\275 .cmx\343\200\202\012set -eu\012cd \"$(dirname \"$0\")\"\012ORIG=$PWD\012OUT=${1:-program}\012case \"$OUT\" in\012  /*) ;;\012  *) OUT=\"$ORIG/$OUT\" ;;\012esac\012outdir=\"${OUT%/*}\"\012if [ -n \"$outdir\" ]; then mkdir -p \"$outdir\"; fi\012BUILD=\"$ORIG/.vuna-build\"\012mkdir -p \"$BUILD\"\012cd \"$BUILD\"\012FLAGS=\"-g -w -a+39 -warn-error +39\"\012JOBS=${VUNA_BUILD_JOBS:-}\012if [ -z \"$JOBS\" ]; then\012  JOBS=$(nproc 2>/dev/null || echo 1)\012  case \"${NIX_BUILD_CORES:-}\" in\012    ''|*[!0-9]*) ;;\012    0) ;;\012    *) JOBS=$NIX_BUILD_CORES ;;\012  esac\012fi\012hash_of() {\012  for f in \"$@\"; do\012    if [ -f \"$f\" ]; then cat \"$f\"; else printf '%s' '-'; fi\012  done | sha256sum | awk '{print $1}'\012}\012stamp_want() {\012  base=$1\012  shift\012  deps=\"\"\012  for d in \"$@\"; do deps=\"$deps $d.cmx\"; done\012  hash_of \"$base.ml\" \"$base.mli\" $deps\012}\012compile_mod() {\012  base=$1\012  shift\012  want=$(stamp_want \"$base\" \"$@\")\012  if [ -f \"$base.cmx\" ] && [ -f \"$base.stamp\" ] && [ \"$(cat \"$base.stamp\")\" = \"$want\" ]; then return 0; fi\012  echo \"compile $base\"\012  if [ -f \"$base.mli\" ]; then ocamlopt $FLAGS -I +unix -c \"$base.mli\"; fi\012  ocamlopt $FLAGS -I +unix -c \"$base.ml\"\012  printf '%s' \"$want\" > \"$base.stamp\"\012}\012pids=\"\"\012flush_layer() {\012  for p in $pids; do wait \"$p\" || exit 1; done\012  pids=\"\"\012}\012# \346\214\211\345\215\225\345\205\203\350\241\250\351\251\261\345\212\250\357\274\214\344\272\224\347\247\215\347\224\250\351\200\224\345\205\261\347\224\250\345\220\214\344\270\200\344\273\275\344\276\235\350\265\226\350\241\250\357\274\232\012#   materialize \346\212\212\346\272\220\350\267\257\345\276\204\346\230\240\345\260\204\345\210\260 `.vuna-build/<\345\215\225\345\205\203>.ml`\357\274\210\346\240\271\345\215\225\345\205\203\350\267\263\350\277\207\357\274\211\012#   clean    \346\216\242\346\265\213\346\230\257\345\220\246\345\267\262\346\234\211 .cmx\357\274\210\345\206\263\345\256\232\350\265\260\345\215\225\346\254\241\350\260\203\347\224\250\350\277\230\346\230\257\351\200\220\345\215\225\345\205\203\350\267\257\345\276\204\357\274\211\012#   source   \346\224\266\351\233\206\345\215\225\346\254\241 ocamlopt \347\232\204\345\205\250\351\203\250\350\276\223\345\205\245\357\274\210SOURCES\357\274\211\344\270\216\351\223\276\346\216\245\345\272\217\357\274\210CMXS\357\274\211\012#   parallel \351\200\220\345\261\202\345\271\266\350\241\214\347\274\226\350\257\221\357\274\232\345\261\202\345\206\205 `&`\357\274\214\345\261\202\346\234\253 flush_layer \351\200\220\344\270\252 wait\012#   stamps   \345\271\262\345\207\200\346\236\204\345\273\272\345\220\216\350\241\245\345\206\231\346\257\217\345\215\225\345\205\203 .stamp\357\274\210\345\242\236\351\207\217\346\236\204\345\273\272\347\232\204\350\276\223\345\205\245\357\274\211\012each_unit() {\012  mode=$1\012  while IFS= read -r line; do\012    case \"$line\" in\012      ''|'#'*) continue ;;\012      '@') flush_layer; continue ;;\012    esac\012    set -- $line\012    base=$1\012    src=$2\012    shift 2\012    case \"$mode\" in\012      materialize)\012        ln -sf \"$ORIG/$src\" \"$base.ml\"\012        mli=\"${src%.ml}.mli\"\012        if [ -f \"$ORIG/$mli\" ]; then ln -sf \"$ORIG/$mli\" \"$base.mli\"; fi\012        ;;\012      clean) if [ -f \"$base.cmx\" ]; then clean=0; fi ;;\012      source)\012        CMXS=\"$CMXS $base.cmx\"\012        if [ -f \"$base.mli\" ]; then SOURCES=\"$SOURCES $base.mli\"; fi\012        SOURCES=\"$SOURCES $base.ml\"\012        ;;\012      parallel)\012        CMXS=\"$CMXS $base.cmx\"\012        compile_mod \"$base\" \"$@\" &\012        pids=\"$pids $!\"\012        ;;\012      stamps) printf '%s' \"$(stamp_want \"$base\" \"$@\")\" > \"$base.stamp\" ;;\012    esac\012  done <<'VUNA_UNIT_TABLE'\012"
 .Llit_9:
-  .quad 632
-  .ascii "VUNA_UNIT_TABLE\012  flush_layer\012}\012each_unit materialize\012# \345\256\277\344\270\273\350\277\220\350\241\214\346\227\266\357\274\210`dtHostRuntime`\357\274\211\346\230\257\345\224\257\344\270\200\345\274\225\347\224\250 `Unix.` \347\232\204\345\235\227\357\274\233\344\270\215\347\224\250\345\256\277\344\270\273\345\216\237\350\257\255\347\232\204\347\250\213\345\272\217\344\270\215\351\223\276\346\216\245\012# `unix.cmxa`\342\200\224\342\200\224\345\256\203\347\232\204\346\250\241\345\235\227\345\210\235\345\247\213\345\214\226\345\234\250\350\277\233\347\250\213\345\220\257\345\212\250\346\227\266\345\200\274\345\207\240\347\231\276\345\276\256\347\247\222\343\200\202\012UNIX=\"\"\012if grep -q 'Unix\\.' Vuna_runtime.ml 2>/dev/null; then UNIX=\"unix.cmxa\"; fi\012clean=1\012each_unit clean\012if [ \"$clean\" -eq 1 ] && [ \"$JOBS\" -le 1 ]; then\012  SOURCES=\"\"\012  CMXS=\"\"\012  each_unit source\012  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $SOURCES\012  each_unit stamps\012  echo \"built $OUT\"\012  exit 0\012fi\012CMXS=\"\"\012each_unit parallel\012ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $CMXS\012echo \"built $OUT\"\012"
+  .quad 3728
+  .ascii "VUNA_UNIT_TABLE\012  flush_layer\012}\012each_unit materialize\012# \345\256\277\344\270\273\350\277\220\350\241\214\346\227\266\357\274\210`dtHostRuntime`\357\274\211\346\230\257\345\224\257\344\270\200\345\274\225\347\224\250 `Unix.` \347\232\204\345\235\227\357\274\233\344\270\215\347\224\250\345\256\277\344\270\273\345\216\237\350\257\255\347\232\204\347\250\213\345\272\217\344\270\215\351\223\276\346\216\245\012# `unix.cmxa`\342\200\224\342\200\224\345\256\203\347\232\204\346\250\241\345\235\227\345\210\235\345\247\213\345\214\226\345\234\250\350\277\233\347\250\213\345\220\257\345\212\250\346\227\266\345\200\274\345\207\240\347\231\276\345\276\256\347\247\222\343\200\202\012UNIX=\"\"\012if grep -q 'Unix\\.' Vuna_runtime.ml 2>/dev/null; then UNIX=\"unix.cmxa\"; fi\012# pty \345\210\206\351\205\215 / \347\252\227\345\217\243\345\260\272\345\257\270\351\234\200\350\246\201 ioctl\357\274\214OCaml \347\232\204 Unix \344\270\215\346\217\220\344\276\233\357\274\232\350\277\220\350\241\214\346\227\266\346\226\207\346\234\254\351\207\214\345\207\272\347\216\260 `vuna_pty_*`\012# \346\227\266\351\232\217\346\236\204\345\273\272\347\224\237\346\210\220\344\270\200\344\270\252 C \346\241\251\343\200\202\345\217\252\346\234\211\347\224\250\345\210\260\345\256\277\344\270\273\350\277\220\350\241\214\346\227\266\347\232\204\344\272\247\347\211\251\346\211\215\344\273\230\345\207\272\350\277\231\346\254\241\347\274\226\350\257\221\343\200\202\012STUB=\"\"\012if grep -q 'vuna_pty_open' Vuna_runtime.ml 2>/dev/null; then\012  cat > vuna_host_stub.c <<'VUNA_HOST_C_STUB'\012#define _GNU_SOURCE\012#include <caml/mlvalues.h>\012#include <caml/alloc.h>\012#include <caml/memory.h>\012#include <fcntl.h>\012#include <unistd.h>\012#include <sys/ioctl.h>\012#include <spawn.h>\012#include <stdio.h>\012#include <stdlib.h>\012#include <string.h>\012\012extern char **environ;\012\012/* \350\277\224\345\233\236 (master, slave)\357\274\233\345\244\261\350\264\245 -1\343\200\202slave \345\234\250\347\210\266\350\277\233\347\250\213\351\207\214\345\205\263\346\216\211\357\274\214master \346\230\257\344\274\232\350\257\235 fd\343\200\202 */\012CAMLprim value vuna_pty_open(value vcols, value vrows)\012{\012  CAMLparam2(vcols, vrows);\012  CAMLlocal1(pair);\012  int master = open(\"/dev/ptmx\", O_RDWR | O_NOCTTY | O_CLOEXEC);\012  if (master < 0) CAMLreturn(Val_int(-1));\012  int unlock = 0;\012  if (ioctl(master, TIOCSPTLCK, &unlock) < 0) { close(master); CAMLreturn(Val_int(-1)); }\012  int ptn = -1;\012  if (ioctl(master, TIOCGPTN, &ptn) < 0) { close(master); CAMLreturn(Val_int(-1)); }\012  char path[64];\012  snprintf(path, sizeof(path), \"/dev/pts/%d\", ptn);\012  int slave = open(path, O_RDWR);\012  if (slave < 0) { close(master); CAMLreturn(Val_int(-1)); }\012  struct winsize ws;\012  memset(&ws, 0, sizeof(ws));\012  ws.ws_col = Int_val(vcols);\012  ws.ws_row = Int_val(vrows);\012  (void)ioctl(master, TIOCSWINSZ, &ws);\012  pair = caml_alloc_tuple(2);\012  Store_field(pair, 0, Val_int(master));\012  Store_field(pair, 1, Val_int(slave));\012  CAMLreturn(pair);\012}\012\012/* \347\224\250 posix_spawn \350\265\267\345\255\220\350\277\233\347\250\213\357\274\210\344\270\215\345\234\250 fork \344\271\213\345\220\216\350\277\233 OCaml runtime\357\274\211\357\274\232\346\226\260\344\274\232\350\257\235 + slave \346\216\245\345\210\260\012   0/1/2\357\274\214\346\210\220\345\212\237\350\277\224\345\233\236 pid\357\274\214\345\244\261\350\264\245 -1\343\200\202 */\012CAMLprim value vuna_pty_spawn(value vslave, value vargv)\012{\012  CAMLparam2(vslave, vargv);\012  int slave = Int_val(vslave);\012  mlsize_t argc = Wosize_val(vargv);\012  char **argv = malloc((argc + 1) * sizeof(char *));\012  if (argv == NULL) CAMLreturn(Val_int(-1));\012  for (mlsize_t i = 0; i < argc; i++) argv[i] = strdup(String_val(Field(vargv, i)));\012  argv[argc] = NULL;\012  posix_spawn_file_actions_t fa;\012  posix_spawnattr_t attr;\012  posix_spawn_file_actions_init(&fa);\012  posix_spawnattr_init(&attr);\012  posix_spawn_file_actions_adddup2(&fa, slave, 0);\012  posix_spawn_file_actions_adddup2(&fa, slave, 1);\012  posix_spawn_file_actions_adddup2(&fa, slave, 2);\012  posix_spawn_file_actions_addclose(&fa, slave);\012  posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);\012  pid_t pid = -1;\012  int rc = posix_spawnp(&pid, argv[0], &fa, &attr, argv, environ);\012  posix_spawn_file_actions_destroy(&fa);\012  posix_spawnattr_destroy(&attr);\012  for (mlsize_t i = 0; i < argc; i++) free(argv[i]);\012  free(argv);\012  if (rc != 0) CAMLreturn(Val_int(-1));\012  CAMLreturn(Val_int(pid));\012}\012\012CAMLprim value vuna_pty_resize(value vfd, value vcols, value vrows)\012{\012  struct winsize ws;\012  memset(&ws, 0, sizeof(ws));\012  ws.ws_col = Int_val(vcols);\012  ws.ws_row = Int_val(vrows);\012  if (ioctl(Int_val(vfd), TIOCSWINSZ, &ws) < 0) return Val_int(-1);\012  return Val_int(0);\012}\012VUNA_HOST_C_STUB\012  ocamlopt -c vuna_host_stub.c\012  STUB=\"vuna_host_stub.o\"\012fi\012clean=1\012each_unit clean\012if [ \"$clean\" -eq 1 ] && [ \"$JOBS\" -le 1 ]; then\012  SOURCES=\"\"\012  CMXS=\"\"\012  each_unit source\012  ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $STUB $SOURCES\012  each_unit stamps\012  echo \"built $OUT\"\012  exit 0\012fi\012CMXS=\"\"\012each_unit parallel\012ocamlopt $FLAGS -I +unix -o \"$OUT\" $UNIX $STUB $CMXS\012echo \"built $OUT\"\012"
 .section .text
 .globl vuna_Vunac_x46_Driver_x46_Split_x46_ensureSplitDirFuel_lam3
 vuna_Vunac_x46_Driver_x46_Split_x46_ensureSplitDirFuel_lam3:
@@ -665,7 +665,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_pruneNames:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-72]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9208
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9237
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -759,7 +759,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_depthOfUnit:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9208
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9237
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1086,7 +1086,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_splitLayers:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-48]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov rsi, rax
@@ -1144,7 +1144,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_pathOfUnit:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9208
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9237
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1618,7 +1618,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_tieTableOf:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-56]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-72], rax
   mov rdi, [rbp-48]
   mov rsi, rax
@@ -1639,7 +1639,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_tieTableOf:
   mov rsi, rax
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  jmp vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
 .globl vuna_Vunac_x46_Driver_x46_Split_x46_tieOf
 vuna_Vunac_x46_Driver_x46_Split_x46_tieOf:
   push rbp
@@ -1652,7 +1652,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_tieOf:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-24]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9208
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9237
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1930,7 +1930,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_convergedWithin:
   mov qword ptr [rbp-24], rax
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-32], rax
   jmp .L135
   .L139:
@@ -1979,7 +1979,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_fixDepths:
   mov qword ptr [rbp-24], rax
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-40]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-32], rax
   jmp .L140
   .L144:
@@ -2112,7 +2112,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_filesOfDepthEntries:
   mov rdi, [rbp-64]
   mov rsi, [rbp-88]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9208
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9237
   mov qword ptr [rbp-104], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -4142,12 +4142,12 @@ vuna_Vunac_x46_Driver_x46_Split_x46_pruneSplitFiles:
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-144]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-128]
   mov rsi, [rbp-136]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9195
+  call vuna_Base_x46_Container_x46_HashMap_x46_insertAll_x36_s9224
   mov qword ptr [rbp-168], rax
   mov rax, [rbp-120]
   mov qword ptr [rbp-176], rax
@@ -4161,7 +4161,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_pruneSplitFiles:
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-200]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-216], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-224], rax
@@ -4239,7 +4239,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_buildScript:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-64], rax
   lea rax, [rip + .Llit_8]
   mov qword ptr [rbp-72], rax
@@ -4311,7 +4311,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_splitGraphAcyclic:
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-24]
   call vuna_Base_x46_Data_x46_List_x46_length
@@ -4522,7 +4522,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_canonicalTopo:
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-72], rax
   mov rax, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov qword ptr [rbp-80], rax
@@ -4536,7 +4536,7 @@ vuna_Vunac_x46_Driver_x46_Split_x46_canonicalTopo:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-80]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-24]
   call vuna_Base_x46_Data_x46_List_x46_length

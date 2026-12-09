@@ -8896,7 +8896,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9208
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9237
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]

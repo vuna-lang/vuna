@@ -517,7 +517,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_checkGroupOrder:
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9197
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
   mov qword ptr [rbp-56], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-64], rax
@@ -546,7 +546,7 @@ vuna_Vuna_x46_Ir_x46_Validate_x46_irSaturatedArity:
   mov rdx, [rdx+8]
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 191
+  cmp qword ptr [rbp-56], 197
   jne .L33
   mov rax, [rip + rt_caf_Vuna_x46_Ir_x46_RuntimeContract_x46_irRtLocArity]
   jmp .L34
