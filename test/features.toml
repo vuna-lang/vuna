@@ -24,6 +24,7 @@ cases = [
 cases = [
   "compiler/dt/",
   "compiler/dt_base/",
+  "compiler/dt_ocaml/",
   "compiler/dt_err/",
   "compiler/classes_files/",
   "compiler/classes_dirs/",
