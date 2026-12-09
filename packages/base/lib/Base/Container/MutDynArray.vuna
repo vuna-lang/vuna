@@ -134,6 +134,12 @@ clearScoped h =
         _ = runPure (@vuna@prim_dynClear arr)
       in MkScoped arr
 
+-- | 把已用前缀复制成不可变数组（消费句柄）。
+export toArrayScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Array a
+toArrayScoped h =
+  case h of
+    MkScoped arr => @vuna@prim_dynToArray arr
+
 -- | 把已用前缀复制成列表（消费句柄）。
 export toListScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> List a
 toListScoped h =
