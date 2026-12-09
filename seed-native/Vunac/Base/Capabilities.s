@@ -276,7 +276,6 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -305,11 +304,9 @@ vuna_Vunac_x46_Base_x46_Capabilities_x46_rowCapabilityWarnings:
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0

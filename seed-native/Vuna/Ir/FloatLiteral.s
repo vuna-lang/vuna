@@ -58,7 +58,6 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDropFirstChar:
   jne .L4
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   jmp .L5
   .L4:
@@ -113,7 +112,6 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripZerosGo:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -135,11 +133,9 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irStripZerosGo:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L13:
@@ -211,7 +207,6 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatIntDigitsOf:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
   mov rdx, rax
@@ -221,7 +216,6 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irFloatIntDigitsOf:
   jne .L22
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
-  mov rdx, [rbp-88]
   mov rdx, [rdx+16]
   mov rax, [rdx]
   mov qword ptr [rbp-128], rax
@@ -275,7 +269,6 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -296,7 +289,6 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
@@ -338,7 +330,6 @@ vuna_Vuna_x46_Ir_x46_FloatLiteral_x46_irDigitGeGo:
   jne .L37
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
-  mov rdx, [rbp-96]
   mov qword ptr [rbp-96], 0
   mov rax, [rdx+16]
   mov rax, 0

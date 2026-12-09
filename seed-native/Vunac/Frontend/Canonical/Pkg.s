@@ -121,7 +121,6 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_hashFile:
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -175,13 +174,10 @@ vuna_Vunac_x46_Frontend_x46_Canonical_x46_Pkg_x46_identityOfSource:
   mov rdx, [rbp-104]
   mov qword ptr [rdx], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov rsp, rbp

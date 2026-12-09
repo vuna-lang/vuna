@@ -19,12 +19,9 @@ vuna_Base_x46_Class_x46_Ord_x46_max:
   jne .L1
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
-  mov rdx, [rbp-40]
   mov rax, [rdx+32]
   mov rax, [rbp-64]
   mov qword ptr [rbp-88], rax

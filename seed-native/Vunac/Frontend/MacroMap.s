@@ -21,13 +21,11 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_foldDecls:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-16]
   mov qword ptr [rbp-72], rax
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-24]
@@ -131,10 +129,8 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addMacroName:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L12:
@@ -171,9 +167,7 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-48]
   mov qword ptr [rbp-72], rax
@@ -185,7 +179,6 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr:
   mov rdx, [rbp-72]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-72]
   mov rax, [rdx+16]
   mov rdi, [rbp-88]
   mov rsi, [rbp-16]
@@ -203,7 +196,6 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rdi, [rbp-104]
   mov rsi, [rbp-16]
@@ -297,7 +289,6 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rdi, [rbp-48]
   mov rsi, [rbp-16]
@@ -316,10 +307,8 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_addVarName:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L28:
@@ -354,7 +343,6 @@ vuna_Vunac_x46_Frontend_x46_MacroMap_x46_macroBodyNamesOf:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax

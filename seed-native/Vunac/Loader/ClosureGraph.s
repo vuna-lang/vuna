@@ -26,7 +26,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_depsReadyGo:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -215,7 +214,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   mov qword ptr [rdx], 0
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -271,19 +269,14 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   lea rax, [rip + vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo_lam19]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+40], rax
   mov qword ptr [rbp-152], rdx
   mov rax, [rbp-48]
@@ -321,19 +314,14 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   lea rax, [rip + vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo_lam22]
   mov rdx, [rbp-208]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+40], rax
   mov qword ptr [rbp-216], rdx
   mov rax, [rbp-48]
@@ -362,10 +350,8 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoLayersGo:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-240]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-248]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-56], rdx
   jmp .L12
@@ -441,7 +427,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -487,7 +472,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_findByName:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -549,7 +533,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rdx], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -575,7 +558,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rdx], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -603,11 +585,9 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rdx], 1
   mov rax, [rbp-136]
   mov qword ptr [rbp-136], 0
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-144]
   mov qword ptr [rbp-144], 0
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-152], 0
@@ -624,7 +604,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rdx], rax
   mov rax, [rbp-168]
   mov qword ptr [rbp-168], 0
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-176], 0
@@ -687,11 +666,9 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rdx], 1
   mov rax, [rbp-248]
   mov qword ptr [rbp-248], 0
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-256]
   mov qword ptr [rbp-256], 0
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-264], 0
@@ -700,7 +677,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-280], rax
   sub rsp, 8
-  mov rax, [rbp-280]
   mov qword ptr [rbp-280], 0
   push rax
   mov rdi, [rbp-192]
@@ -735,11 +711,9 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rdx], 1
   mov rax, [rbp-312]
   mov qword ptr [rbp-312], 0
-  mov rdx, [rbp-328]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-320]
   mov qword ptr [rbp-320], 0
-  mov rdx, [rbp-328]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-328], 0
@@ -759,7 +733,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisit:
   mov qword ptr [rdx], rax
   mov rax, [rbp-344]
   mov qword ptr [rbp-344], 0
-  mov rdx, [rbp-352]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-352], 0
@@ -810,7 +783,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
   mov qword ptr [rdx], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -839,7 +811,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
   mov qword ptr [rdx], rax
   mov rax, [rbp-120]
   mov qword ptr [rbp-120], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -851,7 +822,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
   mov rdx, [rbp-96]
   mov rax, [rdx+8]
   mov qword ptr [rbp-136], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rbp-96], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-144], rax
@@ -871,7 +841,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoVisitAll:
   mov qword ptr [rbp-64], 0
   mov qword ptr [rbp-200], rax
   sub rsp, 8
-  mov rax, [rbp-200]
   push rax
   mov rdi, r11
   mov rsi, [rbp-160]
@@ -945,7 +914,6 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_topoOrderBy:
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-112], rax
   sub rsp, 8
-  mov rax, [rbp-112]
   push rax
   mov rdi, [rbp-64]
   mov rsi, [rbp-72]
@@ -972,22 +940,14 @@ vuna_Vunac_x46_Loader_x46_ClosureGraph_x46_cmName:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
-  mov rdx, [rbp-24]
   mov rax, [rdx+40]
-  mov rdx, [rbp-24]
   mov rax, [rdx+48]
-  mov rdx, [rbp-24]
   mov rax, [rdx+56]
-  mov rdx, [rbp-24]
   mov rax, [rdx+64]
   mov rax, [rbp-56]
   mov rsp, rbp

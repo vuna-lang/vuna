@@ -156,14 +156,11 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   mov qword ptr [rdx], 0
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -175,7 +172,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   mov qword ptr [rdx], 3
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -198,11 +194,9 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnvGo:
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L11:
@@ -319,7 +313,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceExact:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
@@ -472,7 +465,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_instanceKey:
   mov qword ptr [rbp-64], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-72], rax
-  mov rax, [rbp-56]
   mov qword ptr [rbp-80], rax
   mov rdi, rax
   call vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleAlphaEnv
@@ -546,11 +538,9 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -562,7 +552,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   mov qword ptr [rdx], 3
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -585,11 +574,9 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_teleGlobalEnvGo:
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   .L33:
@@ -626,10 +613,8 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam36:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov rax, [rbp-24]
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov rsp, rbp
@@ -664,7 +649,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-88]
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
   lea rax, [rip + vuna_static_vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne_lam36_1]
@@ -733,7 +717,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rdx, [rbp-256]
   mov qword ptr [rdx], rax
   mov rax, [rbp-248]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L38
@@ -754,7 +737,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlapOne:
   mov rdx, [rbp-288]
   mov qword ptr [rdx], rax
   mov rax, [rbp-280]
-  mov rdx, [rbp-288]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L40
@@ -802,7 +784,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_headsOverlap:
   mov rdx, [rbp-104]
   mov qword ptr [rdx], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L45
@@ -858,7 +839,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   jne .L47
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
-  mov rdx, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rax, [rdx+16]
   mov rax, [rbp-48]
@@ -872,7 +852,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rdx, [rbp-88]
   mov rax, [rdx+8]
   mov qword ptr [rbp-104], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-112], rax
@@ -972,7 +951,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-280], rax
-  mov rdx, [rbp-272]
   mov rax, [rdx+8]
   mov qword ptr [rbp-288], rax
   mov rax, [rbp-280]
@@ -992,7 +970,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx], 1
   mov rax, [rbp-304]
   mov qword ptr [rbp-304], 0
-  mov rdx, [rbp-312]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-312], 0
@@ -1009,7 +986,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx], rax
   mov rax, [rbp-328]
   mov qword ptr [rbp-328], 0
-  mov rdx, [rbp-336]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-336], 0
@@ -1047,7 +1023,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx], rax
   mov rax, [rbp-352]
   mov qword ptr [rbp-352], 0
-  mov rdx, [rbp-360]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-360], 0
@@ -1072,7 +1047,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rdx, [rbp-368]
   mov rax, [rdx+8]
   mov qword ptr [rbp-384], rax
-  mov rdx, [rbp-368]
   mov qword ptr [rbp-368], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-392], rax
@@ -1172,7 +1146,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-560], rax
-  mov rdx, [rbp-552]
   mov rax, [rdx+8]
   mov qword ptr [rbp-568], rax
   mov rax, [rbp-560]
@@ -1192,7 +1165,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx], 1
   mov rax, [rbp-584]
   mov qword ptr [rbp-584], 0
-  mov rdx, [rbp-592]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-592], 0
@@ -1209,7 +1181,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx], rax
   mov rax, [rbp-608]
   mov qword ptr [rbp-608], 0
-  mov rdx, [rbp-616]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-616], 0
@@ -1247,7 +1218,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_anyInstanceOverlap:
   mov qword ptr [rdx], rax
   mov rax, [rbp-632]
   mov qword ptr [rbp-632], 0
-  mov rdx, [rbp-640]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-640], 0
@@ -1332,7 +1302,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-120]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-136], rdx
   mov rax, [rbp-16]
@@ -1344,7 +1313,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov rdx, [rbp-152]
   mov qword ptr [rdx], rax
   mov rax, [rbp-144]
-  mov rdx, [rbp-152]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L79
@@ -1362,7 +1330,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-160]
-  mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-176], rdx
   mov rax, [rbp-16]
@@ -1374,7 +1341,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov rdx, [rbp-192]
   mov qword ptr [rdx], rax
   mov rax, [rbp-184]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L81
@@ -1406,7 +1372,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-240]
-  mov rdx, [rbp-248]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-256], rdx
   mov rax, [rbp-16]
@@ -1418,7 +1383,6 @@ vuna_Vunac_x46_Elab_x46_InstCoherence_x46_findInstanceClash:
   mov rdx, [rbp-272]
   mov qword ptr [rdx], rax
   mov rax, [rbp-264]
-  mov rdx, [rbp-272]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L83

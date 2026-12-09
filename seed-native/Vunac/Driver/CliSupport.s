@@ -95,7 +95,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-48]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L3
@@ -120,7 +119,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L5
@@ -145,7 +143,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-128]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L7
@@ -170,7 +167,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-168]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L9
@@ -195,7 +191,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-208]
-  mov rdx, [rbp-216]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L11
@@ -220,7 +215,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-248]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L13
@@ -245,7 +239,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-288]
-  mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L15
@@ -270,7 +263,6 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-328]
-  mov rdx, [rbp-336]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L17

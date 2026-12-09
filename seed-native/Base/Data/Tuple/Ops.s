@@ -14,7 +14,6 @@ vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_firstOf:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rax, [rbp-32]
   mov rsp, rbp
@@ -33,7 +32,6 @@ vuna_Base_x46_Data_x46_Tuple_x46_Ops_x46_secondOf:
   mov qword ptr [rbp-24], rax
   mov rdx, rax
   mov rax, [rdx]
-  mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov rsp, rbp
   pop rbp

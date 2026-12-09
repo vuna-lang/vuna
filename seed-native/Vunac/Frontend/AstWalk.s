@@ -32,10 +32,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingSigExprs:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -107,7 +105,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clauseExprsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -130,11 +127,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clauseExprsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -191,10 +186,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingValueExprsOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L15
@@ -226,7 +219,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingExprsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -296,7 +288,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsExprsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -319,11 +310,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsExprsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -362,7 +351,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsExprsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -382,11 +370,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsExprsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -432,7 +418,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -446,10 +431,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
   jne .L34
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
-  mov rdx, [rbp-64]
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+24]
   mov rax, [rbp-88]
@@ -467,11 +450,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -483,7 +464,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov rax, [rbp-128]
@@ -501,11 +481,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-144]
   mov qword ptr [rbp-144], 0
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
   mov qword ptr [rbp-152], 0
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-160], 0
@@ -517,7 +495,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtExprsOnto:
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-168], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov rax, [rbp-168]
@@ -581,7 +558,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_interpExprsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -621,11 +597,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_interpExprsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -670,7 +644,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rdi, [rbp-48]
   mov rsi, [rbp-24]
@@ -686,7 +659,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rdi, [rbp-64]
   mov rsi, [rbp-24]
@@ -702,10 +674,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-80]
   mov qword ptr [rbp-104], rax
@@ -718,10 +688,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L57
@@ -731,10 +699,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   .L56x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-136], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rdi, [rbp-136]
   mov rsi, [rbp-24]
@@ -750,9 +716,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-152]
   mov qword ptr [rbp-176], rax
@@ -763,10 +727,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-176]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-184]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L61
@@ -777,13 +739,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-200], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-208], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-216], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov rax, [rbp-200]
   mov qword ptr [rbp-232], rax
@@ -798,10 +757,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-248]
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-256]
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-272], rdx
   call rt_alloc32
@@ -809,10 +766,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-240]
-  mov rdx, [rbp-280]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-272]
-  mov rdx, [rbp-280]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-288], rdx
   call rt_alloc32
@@ -820,10 +775,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-232]
-  mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-288]
-  mov rdx, [rbp-296]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L63
@@ -834,10 +787,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-304], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-312], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-304]
   mov qword ptr [rbp-328], rax
@@ -850,10 +801,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-328]
-  mov rdx, [rbp-344]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-336]
-  mov rdx, [rbp-344]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L65
@@ -864,12 +813,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-352], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-360], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov rax, [rbp-352]
   mov qword ptr [rbp-384], rax
@@ -882,10 +828,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-392]
-  mov rdx, [rbp-408]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-400]
-  mov rdx, [rbp-408]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-416], rax
@@ -902,17 +846,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   .L66x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov qword ptr [rbp-448], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+40]
   mov qword ptr [rbp-456], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+48]
   mov rax, [rbp-448]
   mov qword ptr [rbp-472], rax
@@ -925,10 +864,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-480]
-  mov rdx, [rbp-496]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-488]
-  mov rdx, [rbp-496]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-504], rdx
   call rt_alloc32
@@ -936,10 +873,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-472]
-  mov rdx, [rbp-512]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-504]
-  mov rdx, [rbp-512]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L69
@@ -950,10 +885,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-520], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-528], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-520]
   mov qword ptr [rbp-544], rax
@@ -966,10 +899,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-544]
-  mov rdx, [rbp-560]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-552]
-  mov rdx, [rbp-560]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L71
@@ -979,10 +910,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   .L70x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-576], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-576]
   mov qword ptr [rbp-592], rax
@@ -993,10 +922,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-592]
-  mov rdx, [rbp-608]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-600]
-  mov rdx, [rbp-608]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L73
@@ -1006,7 +933,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   .L72x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L75
@@ -1016,7 +942,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   .L74x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L77
@@ -1026,7 +951,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   .L76x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L79
@@ -1036,7 +960,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprChildrenOnto:
   .L78x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L81
@@ -1081,7 +1004,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_ctorTypes:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -1102,11 +1024,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_ctorTypes:
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -1143,7 +1063,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldTypes:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -1164,11 +1083,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldTypes:
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -1206,7 +1123,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_classMethodTypes:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -1231,11 +1147,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_classMethodTypes:
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -1290,7 +1204,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_paramKindExprs:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
@@ -1326,11 +1239,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_paramKindExprs:
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -1373,7 +1284,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsPatsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -1393,11 +1303,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_fieldsPatsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -1436,10 +1344,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   jne .L112
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rdi, [rbp-56]
   mov rsi, [rbp-24]
@@ -1454,7 +1360,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   .L112x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L115
@@ -1464,7 +1369,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   .L114x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L117
@@ -1474,10 +1378,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   .L116x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-112], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rdi, [rbp-112]
   mov rsi, [rbp-24]
@@ -1500,10 +1402,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   .L120x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-144], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-144]
   mov qword ptr [rbp-160], rax
@@ -1514,10 +1414,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-160]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-168]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L123
@@ -1527,7 +1425,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patChildrenOnto:
   .L122x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L125
@@ -1565,7 +1462,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_clausePatsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -1661,7 +1557,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingPatsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -1696,11 +1591,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_bindingPatsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -1740,7 +1633,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsPatsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -1763,11 +1655,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_altsPatsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -1812,7 +1702,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -1826,9 +1715,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto:
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
-  mov rdx, [rbp-64]
   mov rax, [rdx+16]
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+24]
   mov rax, [rbp-80]
@@ -1846,11 +1733,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -1861,7 +1746,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto:
   .L149x:
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov rax, [rbp-56]
@@ -1877,7 +1761,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_doStmtPatsOnto:
   mov rdx, [rbp-64]
   mov rax, [rdx+8]
   mov qword ptr [rbp-144], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+16]
   mov rax, [rbp-144]
@@ -1935,7 +1818,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   jne .L158
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L159
@@ -1946,7 +1828,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rdi, [rbp-64]
   mov rsi, [rbp-24]
@@ -1961,9 +1842,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L160x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-24]
   jmp .L163
@@ -1973,9 +1852,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L162x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-24]
   jmp .L165
@@ -1985,9 +1862,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L164x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-24]
   jmp .L167
@@ -1997,11 +1872,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L166x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov rax, [rbp-24]
   jmp .L169
@@ -2011,10 +1883,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L168x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-192], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rdi, [rbp-192]
   mov rsi, [rbp-24]
@@ -2030,11 +1900,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-208], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov rdi, [rbp-208]
   mov rsi, [rbp-24]
@@ -2049,15 +1916,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L172x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
-  mov rdx, [rbp-32]
   mov rax, [rdx+40]
-  mov rdx, [rbp-32]
   mov rax, [rdx+48]
   mov rax, [rbp-24]
   jmp .L175
@@ -2067,9 +1929,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L174x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-24]
   jmp .L177
@@ -2079,9 +1939,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L176x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov rax, [rbp-24]
   jmp .L179
@@ -2091,7 +1949,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L178x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L181
@@ -2101,7 +1958,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L180x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L183
@@ -2111,7 +1967,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L182x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L185
@@ -2121,7 +1976,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_exprPatsOnto:
   .L184x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   jmp .L187
@@ -2215,13 +2069,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-40], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+32]
   mov rax, [rbp-40]
@@ -2238,11 +2089,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
   mov qword ptr [rbp-80], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -2278,16 +2127,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   .L190x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-160], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
   mov qword ptr [rbp-168], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+40]
   mov rdi, [rbp-152]
@@ -2321,18 +2166,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   .L192x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-232], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
-  mov rdx, [rbp-24]
   mov rax, [rdx+40]
-  mov rdx, [rbp-24]
   mov rax, [rdx+48]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+56]
   mov rdi, [rbp-232]
@@ -2347,12 +2186,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   .L194x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-288], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+32]
   mov rax, [rbp-288]
@@ -2366,11 +2202,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   mov qword ptr [rdx], 1
   mov rax, [rbp-304]
   mov qword ptr [rbp-304], 0
-  mov rdx, [rbp-320]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-312]
   mov qword ptr [rbp-312], 0
-  mov rdx, [rbp-320]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-320], 0
@@ -2381,13 +2215,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   .L196x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-336], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-344], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+32]
   mov rax, [rbp-336]
@@ -2404,11 +2235,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   mov qword ptr [rdx], 1
   mov rax, [rbp-368]
   mov qword ptr [rbp-368], 0
-  mov rdx, [rbp-384]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-376]
   mov qword ptr [rbp-376], 0
-  mov rdx, [rbp-384]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-384], 0
@@ -2427,10 +2256,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   .L198x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-408], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   mov rax, [rbp-408]
@@ -2444,11 +2271,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   mov qword ptr [rdx], 1
   mov rax, [rbp-424]
   mov qword ptr [rbp-424], 0
-  mov rdx, [rbp-440]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-432]
   mov qword ptr [rbp-432], 0
-  mov rdx, [rbp-440]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-440], 0
@@ -2459,25 +2284,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   .L200x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-464], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
   mov qword ptr [rbp-472], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+40]
-  mov rdx, [rbp-24]
   mov rax, [rdx+48]
-  mov rdx, [rbp-24]
   mov rax, [rdx+56]
-  mov rdx, [rbp-24]
   mov rax, [rdx+64]
-  mov rdx, [rbp-24]
   mov rax, [rdx+72]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+80]
   mov rax, [rbp-464]
@@ -2493,11 +2309,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declExprs:
   mov qword ptr [rdx], 1
   mov rax, [rbp-528]
   mov qword ptr [rbp-528], 0
-  mov rdx, [rbp-544]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-536]
   mov qword ptr [rbp-536], 0
-  mov rdx, [rbp-544]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-544], 0
@@ -2577,13 +2391,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   jne .L205
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+40]
   lea rax, [rip + rt_zero_ctor]
@@ -2594,17 +2404,11 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   .L205x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
-  mov rdx, [rbp-24]
   mov rax, [rdx+40]
-  mov rdx, [rbp-24]
   mov rax, [rdx+48]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+56]
   lea rax, [rip + rt_zero_ctor]
@@ -2615,11 +2419,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   .L207x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+32]
   lea rax, [rip + rt_zero_ctor]
@@ -2630,9 +2431,7 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   .L209x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   lea rax, [rip + rt_zero_ctor]
@@ -2643,23 +2442,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   .L211x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
-  mov rdx, [rbp-24]
   mov rax, [rdx+32]
-  mov rdx, [rbp-24]
   mov rax, [rdx+40]
-  mov rdx, [rbp-24]
   mov rax, [rdx+48]
-  mov rdx, [rbp-24]
   mov rax, [rdx+56]
-  mov rdx, [rbp-24]
   mov rax, [rdx+64]
-  mov rdx, [rbp-24]
   mov rax, [rdx+72]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+80]
   lea rax, [rip + rt_zero_ctor]
@@ -2670,12 +2460,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   .L213x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
   mov qword ptr [rbp-288], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+32]
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Frontend_x46_AstWalk_x46_declPats_1]
@@ -2697,12 +2484,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_declPats:
   .L215x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-328], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+24]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+32]
   mov rax, [rbp-328]
@@ -2766,14 +2550,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprWork:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
   sub rbx, 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
-  mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-32]
@@ -2849,10 +2631,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExpr:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -2903,14 +2683,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatWork:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
   sub rbx, 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-80], rax
-  mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-88], rax
   mov rax, [rbp-32]
@@ -3002,7 +2780,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldExprPatWork:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-80], rax
@@ -3128,7 +2905,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList_lam254:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -3140,11 +2916,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList_lam254:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -3156,7 +2930,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList_lam254:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3185,11 +2958,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList_lam253:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList_lam254]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -3223,7 +2994,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -3263,15 +3033,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList_lam253]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -3295,7 +3062,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprList:
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -3350,7 +3116,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr_lam263:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], rax
@@ -3360,7 +3125,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr_lam263:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3413,13 +3177,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr_lam260:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr_lam263]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -3470,13 +3231,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr_lam260]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-96], rax
@@ -3497,7 +3255,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingSigExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L265
@@ -3554,15 +3311,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr_lam272:
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -3576,11 +3330,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr_lam272:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -3592,7 +3344,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr_lam272:
   mov qword ptr [rdx], 0
   mov rax, [rbp-128]
   mov qword ptr [rbp-128], 0
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3626,15 +3377,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr_lam271:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr_lam272]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -3669,7 +3417,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -3711,19 +3458,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr_lam271]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -3747,7 +3490,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClauseExpr:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -3773,7 +3515,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingValueExpr_lam278:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-40], rax
@@ -3783,7 +3524,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingValueExpr_lam278:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3803,7 +3543,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingValueExpr_lam283:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-24]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-40], rax
@@ -3813,7 +3552,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingValueExpr_lam283:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3930,13 +3668,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr_lam286:
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-96], rax
@@ -3946,7 +3681,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr_lam286:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -3983,13 +3717,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr_lam285:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr_lam286]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -4030,13 +3761,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExpr_lam285]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -4054,7 +3782,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr_lam291:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -4066,11 +3793,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr_lam291:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -4082,7 +3807,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr_lam291:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4111,11 +3835,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr_lam290:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr_lam291]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -4149,7 +3871,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -4167,15 +3888,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr_lam290]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -4199,7 +3917,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExpr:
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -4247,11 +3964,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr_lam300:
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -4265,11 +3980,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr_lam300:
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -4281,7 +3994,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr_lam300:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4315,15 +4027,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr_lam299:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr_lam300]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -4358,7 +4067,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -4400,19 +4108,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr_lam299]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -4436,7 +4140,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExpr:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -4475,7 +4178,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs_lam309:
   mov qword ptr [rdx], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -4489,11 +4191,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs_lam309:
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -4505,7 +4205,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs_lam309:
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4539,15 +4238,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs_lam308:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs_lam309]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -4581,7 +4277,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -4620,19 +4315,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs_lam308]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -4656,7 +4347,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFieldExprs:
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -4678,17 +4368,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam315:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -4698,7 +4385,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam315:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4714,17 +4400,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam320:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -4734,7 +4417,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam320:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4766,13 +4448,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam325:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -4782,7 +4461,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam325:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -4809,7 +4487,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
@@ -4821,10 +4498,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam315]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -4842,7 +4517,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-96], rax
   mov rax, [rbp-16]
@@ -4874,10 +4548,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam320]
   mov rdx, [rbp-128]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-96]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-136], rax
@@ -4895,10 +4567,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-144], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-16]
@@ -4934,13 +4604,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExpr_lam325]
   mov rdx, [rbp-192]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-144]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-160]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-200], rax
@@ -4970,7 +4637,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr_lam330:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -4982,11 +4648,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr_lam330:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -4998,7 +4662,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr_lam330:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5027,11 +4690,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr_lam329:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr_lam330]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -5065,7 +4726,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -5083,15 +4743,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr_lam329]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -5115,7 +4772,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExpr:
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -5141,7 +4797,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneInterpExpr_lam338:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-40], rax
@@ -5151,7 +4806,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneInterpExpr_lam338:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5220,7 +4874,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneInterpExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov qword ptr [rbp-112], rdx
   call rt_alloc32
@@ -5229,7 +4882,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneInterpExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L340
@@ -5249,7 +4901,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr_lam345:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -5261,11 +4912,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr_lam345:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -5277,7 +4926,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr_lam345:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5306,11 +4954,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr_lam344:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr_lam345]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -5344,7 +4990,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -5362,15 +5007,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr_lam344]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -5394,7 +5036,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapInterpExpr:
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -5416,17 +5057,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam351:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 13
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -5436,7 +5074,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam351:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5452,17 +5089,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam354:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 12
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -5472,7 +5106,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam354:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5489,7 +5122,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam360:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -5504,13 +5136,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam360:
   mov rdx, rax
   mov qword ptr [rdx], 11
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -5520,7 +5149,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam360:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5552,13 +5180,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam359:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam360]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -5596,13 +5221,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam363:
   mov rdx, rax
   mov qword ptr [rdx], 10
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -5612,7 +5234,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam363:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5643,13 +5264,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam368:
   mov rdx, rax
   mov qword ptr [rdx], 9
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -5659,7 +5277,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam368:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5694,16 +5311,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam379:
   mov rdx, rax
   mov qword ptr [rdx], 8
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -5713,7 +5326,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam379:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5767,16 +5379,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam376:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam379]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -5835,19 +5443,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam373:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam376]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -5870,7 +5473,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam385:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -5885,13 +5487,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam385:
   mov rdx, rax
   mov qword ptr [rdx], 7
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -5901,7 +5500,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam385:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -5933,13 +5531,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam384:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam385]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -5964,7 +5559,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam391:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   mov qword ptr [rbp-40], rsi
-  mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-56], rax
@@ -5980,16 +5574,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam391:
   mov rdx, rax
   mov qword ptr [rdx], 6
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -5999,7 +5589,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam391:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -6053,16 +5642,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam388:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam391]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -6109,22 +5694,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam399:
   mov rdx, rax
   mov qword ptr [rdx], 5
   mov rax, [rbp-64]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-120], rax
@@ -6134,7 +5713,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam399:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-120]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -6190,22 +5768,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam396:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam399]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-104], rax
@@ -6228,7 +5800,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam405:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -6243,13 +5814,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam405:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -6259,7 +5827,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam405:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -6291,13 +5858,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam404:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam405]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-64], rax
@@ -6335,13 +5899,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam410:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -6351,7 +5912,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam410:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -6378,7 +5938,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
   mov rdi, [rbp-16]
@@ -6390,10 +5949,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam351]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -6411,7 +5968,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-16]
@@ -6423,10 +5979,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam354]
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-96]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], rax
@@ -6444,10 +5998,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-136], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-16]
@@ -6482,16 +6034,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam359]
   mov rdx, [rbp-176]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-144]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-184], rax
@@ -6509,10 +6057,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-200], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-208], rax
   mov rdi, [rbp-16]
@@ -6528,13 +6074,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam363]
   mov rdx, [rbp-224]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-192]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-208]
-  mov rdx, [rbp-224]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-232], rax
@@ -6552,10 +6095,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-240], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-248], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-256], rax
   mov rax, [rbp-16]
@@ -6591,13 +6132,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam368]
   mov rdx, [rbp-288]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-288]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-248]
-  mov rdx, [rbp-288]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-256]
-  mov rdx, [rbp-288]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-296], rax
@@ -6615,13 +6153,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-304], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-312], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-320], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov qword ptr [rbp-328], rax
   mov rax, [rbp-16]
@@ -6655,19 +6190,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam373]
   mov rdx, [rbp-360]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-360]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-360]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-312]
-  mov rdx, [rbp-360]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-320]
-  mov rdx, [rbp-360]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-328]
-  mov rdx, [rbp-360]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-368], rax
@@ -6685,10 +6215,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-376], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-384], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-392], rax
   mov rax, [rbp-16]
@@ -6723,16 +6251,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam384]
   mov rdx, [rbp-424]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-424]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-424]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-384]
-  mov rdx, [rbp-424]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-392]
-  mov rdx, [rbp-424]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-432], rax
@@ -6750,13 +6274,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-440], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-448], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-456], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov qword ptr [rbp-464], rax
   mov rdi, [rbp-16]
@@ -6770,19 +6291,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam388]
   mov rdx, [rbp-480]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-448]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-456]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-464]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-488], rax
@@ -6800,19 +6316,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-496], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-504], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-512], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+32]
   mov qword ptr [rbp-520], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+40]
   mov qword ptr [rbp-528], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+48]
   mov qword ptr [rbp-536], rax
   mov rax, [rbp-16]
@@ -6852,25 +6363,18 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam396]
   mov rdx, [rbp-568]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-496]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-504]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-512]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-528]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-536]
-  mov rdx, [rbp-568]
   mov qword ptr [rdx+56], rax
   mov rax, rdx
   mov qword ptr [rbp-576], rax
@@ -6888,10 +6392,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-584], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-592], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-600], rax
   mov rax, [rbp-16]
@@ -6926,16 +6428,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam404]
   mov rdx, [rbp-632]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-632]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-632]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-592]
-  mov rdx, [rbp-632]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-600]
-  mov rdx, [rbp-632]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-640], rax
@@ -6953,10 +6451,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-648], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-656], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-664], rax
   mov rax, [rbp-16]
@@ -6992,13 +6488,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr_lam410]
   mov rdx, [rbp-696]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-696]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-648]
-  mov rdx, [rbp-696]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-664]
-  mov rdx, [rbp-696]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-704], rax
@@ -7015,7 +6508,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   .L406x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   mov qword ptr [rbp-728], rax
@@ -7025,7 +6517,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-728]
-  mov rdx, [rbp-736]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L412
@@ -7035,7 +6526,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   .L411x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   mov qword ptr [rbp-760], rax
@@ -7045,7 +6535,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-760]
-  mov rdx, [rbp-768]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L414
@@ -7055,7 +6544,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   .L413x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   mov qword ptr [rbp-792], rax
@@ -7065,7 +6553,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-792]
-  mov rdx, [rbp-800]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L416
@@ -7075,7 +6562,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   .L415x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   mov qword ptr [rbp-824], rax
@@ -7085,7 +6571,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-824]
-  mov rdx, [rbp-832]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L418
@@ -7146,13 +6631,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam424:
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-96], rax
@@ -7162,7 +6644,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam424:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -7201,16 +6682,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam423:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam424]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -7252,16 +6729,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam422:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam423]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -7319,13 +6792,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingOneExprPat_lam422]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -7343,7 +6813,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat_lam429:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -7355,11 +6824,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat_lam429:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -7371,7 +6838,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat_lam429:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -7403,11 +6869,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat_lam428:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat_lam429]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -7443,7 +6907,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -7461,19 +6924,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat_lam428]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -7497,7 +6956,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapBindingExprPat:
   mov qword ptr [rdx], 0
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -7544,11 +7002,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam441:
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -7562,11 +7018,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam441:
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -7578,7 +7032,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam441:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -7617,19 +7070,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam440:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam441]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -7694,27 +7143,21 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam437:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam440]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -7749,7 +7192,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -7790,23 +7232,18 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat_lam437]
   mov rdx, [rbp-104]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -7830,7 +7267,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapAltExprPat:
   mov qword ptr [rdx], 0
   mov rax, [rbp-120]
   mov qword ptr [rbp-120], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -7852,17 +7288,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam447:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -7872,7 +7305,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam447:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -7888,17 +7320,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam452:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -7908,7 +7337,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam452:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -7925,7 +7353,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam460:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -7940,13 +7367,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam460:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -7956,7 +7380,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam460:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -8008,13 +7431,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam457:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam460]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -8048,7 +7468,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
@@ -8061,10 +7480,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam447]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -8082,7 +7499,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-104], rax
   mov rax, [rbp-16]
@@ -8114,10 +7530,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam452]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-104]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-144], rax
@@ -8135,10 +7549,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-160], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-168], rax
   mov rax, [rbp-24]
@@ -8173,16 +7585,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapOneDoStmtExprPat_lam457]
   mov rdx, [rbp-200]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-160]
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-168]
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-208], rax
@@ -8212,7 +7620,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat_lam465:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -8224,11 +7631,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat_lam465:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -8240,7 +7645,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat_lam465:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -8272,11 +7676,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat_lam464:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat_lam465]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -8312,7 +7714,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -8330,19 +7731,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat_lam464]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -8366,7 +7763,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDoStmtExprPat:
   mov qword ptr [rdx], 0
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -8388,17 +7784,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam471:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 12
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -8408,7 +7801,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam471:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -8425,7 +7817,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam477:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -8440,13 +7831,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam477:
   mov rdx, rax
   mov qword ptr [rdx], 7
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -8456,7 +7844,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam477:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -8492,13 +7879,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam476:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam477]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -8523,7 +7907,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam483:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   mov qword ptr [rbp-40], rsi
-  mov rax, [rbp-32]
   mov qword ptr [rbp-48], rax
   mov rax, rsi
   mov qword ptr [rbp-56], rax
@@ -8539,16 +7922,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam483:
   mov rdx, rax
   mov qword ptr [rdx], 6
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -8558,7 +7937,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam483:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -8612,16 +7990,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam480:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam483]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -8655,7 +8029,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
@@ -8668,10 +8041,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam471]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -8689,10 +8060,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-104], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-112], rax
   mov rax, [rbp-16]
@@ -8726,19 +8095,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam476]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-112]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-152], rax
@@ -8756,13 +8120,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-160], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-168], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-176], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+32]
   mov qword ptr [rbp-184], rax
   mov rdi, [rbp-16]
@@ -8777,19 +8138,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapExprPat_lam480]
   mov rdx, [rbp-200]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-168]
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-176]
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-184]
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-208], rax
@@ -9018,10 +8374,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-64], rax
@@ -9038,19 +8392,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg_lam487]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -9070,10 +8420,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-104], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-112], rax
@@ -9090,19 +8438,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg_lam492]
   mov rdx, [rbp-128]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -9122,10 +8466,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-144], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+24]
   mov qword ptr [rbp-160], rax
@@ -9142,19 +8484,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg_lam497]
   mov rdx, [rbp-176]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-144]
   mov qword ptr [rbp-144], 0
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-160]
   mov qword ptr [rbp-160], 0
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-176], 0
@@ -9174,7 +8512,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-200], rax
@@ -9226,7 +8563,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-240], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-248], rax
@@ -9319,7 +8655,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlg:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-320], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-328], rax
@@ -9387,7 +8722,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList_lam520:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -9399,11 +8733,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList_lam520:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -9415,7 +8747,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList_lam520:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -9444,11 +8775,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList_lam519:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList_lam520]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -9482,7 +8811,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -9500,15 +8828,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList_lam519]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], 0
@@ -9532,7 +8857,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgList:
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -9572,7 +8896,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam527:
   mov qword ptr [rdx], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -9590,7 +8913,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam527:
   mov qword ptr [rdx], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -9604,11 +8926,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam527:
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -9620,7 +8940,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam527:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -9654,15 +8973,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam526:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam527]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -9696,7 +9012,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -9719,19 +9034,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields_lam526]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -9755,7 +9066,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_foldPatAlgFields:
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -9776,7 +9086,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList_lam536:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -9788,11 +9097,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList_lam536:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -9804,7 +9111,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList_lam536:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -9833,11 +9139,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList_lam535:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList_lam536]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -9871,7 +9175,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -9911,15 +9214,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList_lam535]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -9943,7 +9243,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatList:
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -9982,7 +9281,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields_lam545:
   mov qword ptr [rdx], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -9996,11 +9294,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields_lam545:
   mov qword ptr [rdx], 1
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -10012,7 +9308,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields_lam545:
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -10046,15 +9341,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields_lam544:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields_lam545]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -10088,7 +9380,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -10127,19 +9418,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields_lam544]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -10163,7 +9450,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPatFields:
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -10201,13 +9487,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam551:
   mov rdx, rax
   mov qword ptr [rdx], 6
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -10217,7 +9500,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam551:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -10249,13 +9531,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam554:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -10265,7 +9544,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam554:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -10297,13 +9575,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam559:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -10313,7 +9588,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam559:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -10340,10 +9614,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-64], rax
   mov rdi, [rbp-16]
@@ -10359,13 +9631,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam551]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -10383,10 +9652,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-104], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-112], rax
   mov rdi, [rbp-16]
@@ -10402,13 +9669,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam554]
   mov rdx, [rbp-128]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-96]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-112]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-136], rax
@@ -10426,10 +9690,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-144], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-32]
   mov rax, [rdx+24]
   mov qword ptr [rbp-160], rax
   mov rax, [rbp-16]
@@ -10465,13 +9727,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat_lam559]
   mov rdx, [rbp-192]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-144]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-160]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-200], rax
@@ -10488,7 +9747,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   .L555x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   mov qword ptr [rbp-224], rax
@@ -10498,7 +9756,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-224]
-  mov rdx, [rbp-232]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L561
@@ -10508,7 +9765,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   .L560x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   mov qword ptr [rbp-256], rax
@@ -10518,7 +9774,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-256]
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L563
@@ -10536,7 +9791,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-280]
-  mov rdx, [rbp-288]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L565
@@ -10546,7 +9800,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   .L564x:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
-  mov rdx, [rbp-32]
   mov rax, [rdx+16]
   mov rax, [rbp-24]
   mov qword ptr [rbp-312], rax
@@ -10556,7 +9809,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapPat:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-312]
-  mov rdx, [rbp-320]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L567
@@ -10620,15 +9872,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam574:
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -10642,11 +9891,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam574:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -10658,7 +9905,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam574:
   mov qword ptr [rdx], 0
   mov rax, [rbp-128]
   mov qword ptr [rbp-128], 0
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -10692,15 +9938,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam573:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam574]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -10735,7 +9978,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -10777,19 +10019,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam573]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -10813,7 +10051,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -10861,11 +10098,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields_lam583:
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -10879,11 +10114,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields_lam583:
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -10895,7 +10128,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields_lam583:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -10929,15 +10161,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields_lam582:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields_lam583]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-56]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-56], 0
@@ -10972,7 +10201,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -11014,19 +10242,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields_lam582]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -11050,7 +10274,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapFields:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -11107,15 +10330,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam593:
   mov qword ptr [rdx], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -11129,11 +10349,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam593:
   mov qword ptr [rdx], 1
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -11145,7 +10363,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam593:
   mov qword ptr [rdx], 0
   mov rax, [rbp-128]
   mov qword ptr [rbp-128], 0
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -11181,19 +10398,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam592:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam593]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-64], 0
@@ -11258,23 +10471,18 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam589:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam592]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -11309,7 +10517,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -11335,19 +10542,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods_lam589]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0
@@ -11371,7 +10574,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassMethods:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-120], 0
@@ -11392,7 +10594,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams_lam602:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -11404,11 +10605,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams_lam602:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -11420,7 +10619,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams_lam602:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -11449,11 +10647,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams_lam601:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams_lam602]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -11487,7 +10683,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -11527,15 +10722,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams_lam601]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -11559,7 +10751,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapClassParams:
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -11580,7 +10771,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith_lam611:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-24], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-32], rax
   mov rax, rsi
@@ -11592,11 +10782,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith_lam611:
   mov qword ptr [rdx], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -11608,7 +10796,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith_lam611:
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -11637,11 +10824,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith_lam610:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith_lam611]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-48], 0
@@ -11675,7 +10860,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith:
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-32]
   mov qword ptr [rbp-32], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-56], rax
@@ -11715,15 +10899,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith_lam610]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-88], 0
@@ -11747,7 +10928,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclsWith:
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
   mov qword ptr [rbp-104], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -11788,16 +10968,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam621:
   mov rdx, rax
   mov qword ptr [rdx], 6
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -11807,7 +10983,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam621:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -11841,16 +11016,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam620:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam621]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -11910,19 +11081,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam617:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam620]
   mov rdx, [rbp-88]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-96], rax
@@ -11966,19 +11132,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam626:
   mov rdx, rax
   mov qword ptr [rdx], 5
   mov rax, [rbp-56]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-104], rax
@@ -11988,7 +11149,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam626:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -12022,19 +11182,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam625:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam626]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -12073,22 +11228,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam624:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam625]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -12146,25 +11295,18 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam629:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov rax, [rbp-72]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-112]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-120]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+56], rax
   mov rax, rdx
   mov qword ptr [rbp-136], rax
@@ -12174,7 +11316,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam629:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-136]
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -12209,16 +11350,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam635:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -12228,7 +11365,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam635:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -12282,16 +11418,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam632:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam635]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -12332,16 +11464,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam641:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -12351,7 +11479,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam641:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -12405,16 +11532,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam638:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam641]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -12452,13 +11575,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam646:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -12468,7 +11588,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam646:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -12529,34 +11648,24 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam652:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-96]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-112]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-120]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-128]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-136]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-144]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+64], rax
   mov rax, [rbp-160]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+72], rax
   mov rax, [rbp-168]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+80], rax
   mov rax, rdx
   mov qword ptr [rbp-184], rax
@@ -12566,7 +11675,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam652:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-184]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -12614,34 +11722,24 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam651:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam652]
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+64], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+72], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+80], rax
   mov rax, rdx
   mov qword ptr [rbp-120], rax
@@ -12677,13 +11775,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-72], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-80], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+24]
   mov qword ptr [rbp-88], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+32]
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-16]
@@ -12696,22 +11791,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam617]
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-120], rax
@@ -12729,16 +11818,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-128], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-136], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+24]
   mov qword ptr [rbp-144], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+32]
   mov qword ptr [rbp-152], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+40]
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-40]
@@ -12751,22 +11836,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam624]
   mov rdx, [rbp-176]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-128]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-144]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-160]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-184], rax
@@ -12784,22 +11863,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-200], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+24]
   mov qword ptr [rbp-208], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+32]
   mov qword ptr [rbp-216], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+40]
   mov qword ptr [rbp-224], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+48]
   mov qword ptr [rbp-232], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+56]
   mov qword ptr [rbp-240], rax
   mov rdi, [rbp-16]
@@ -12819,25 +11892,18 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam629]
   mov rdx, [rbp-256]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-192]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-200]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-216]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-224]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-232]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-240]
-  mov rdx, [rbp-256]
   mov qword ptr [rdx+56], rax
   mov rax, rdx
   mov qword ptr [rbp-264], rax
@@ -12855,13 +11921,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-272], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-280], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+24]
   mov qword ptr [rbp-288], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+32]
   mov qword ptr [rbp-296], rax
   mov rdi, [rbp-24]
@@ -12875,19 +11938,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam632]
   mov rdx, [rbp-312]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-312]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-312]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-272]
-  mov rdx, [rbp-312]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-288]
-  mov rdx, [rbp-312]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-296]
-  mov rdx, [rbp-312]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-320], rax
@@ -12905,13 +11963,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-328], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-336], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+24]
   mov qword ptr [rbp-344], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+32]
   mov qword ptr [rbp-352], rax
   mov rdi, [rbp-16]
@@ -12925,19 +11980,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam638]
   mov rdx, [rbp-368]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-368]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-368]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-328]
-  mov rdx, [rbp-368]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-344]
-  mov rdx, [rbp-368]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-352]
-  mov rdx, [rbp-368]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-376], rax
@@ -12955,10 +12005,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-384], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-392], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+24]
   mov qword ptr [rbp-400], rax
   mov rax, [rbp-16]
@@ -12994,13 +12042,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam646]
   mov rdx, [rbp-432]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-432]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-384]
-  mov rdx, [rbp-432]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-400]
-  mov rdx, [rbp-432]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-440], rax
@@ -13018,31 +12063,22 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-448], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+16]
   mov qword ptr [rbp-456], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+24]
   mov qword ptr [rbp-464], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+32]
   mov qword ptr [rbp-472], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+40]
   mov qword ptr [rbp-480], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+48]
   mov qword ptr [rbp-488], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+56]
   mov qword ptr [rbp-496], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+64]
   mov qword ptr [rbp-504], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+72]
   mov qword ptr [rbp-512], rax
-  mov rdx, [rbp-56]
   mov rax, [rdx+80]
   mov qword ptr [rbp-520], rax
   mov rax, [rbp-16]
@@ -13078,37 +12114,26 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapDeclWith_lam651]
   mov rdx, [rbp-552]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-448]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-456]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-472]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-480]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-488]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-496]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+64], rax
   mov rax, [rbp-504]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+72], rax
   mov rax, [rbp-512]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+80], rax
   mov rax, [rbp-520]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+88], rax
   mov rax, rdx
   mov qword ptr [rbp-560], rax
@@ -13168,11 +12193,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam662:
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -13186,11 +12209,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam662:
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -13202,7 +12223,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam662:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -13246,19 +12266,15 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam661:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam662]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -13294,7 +12310,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam658:
   mov rdx, rsi
   mov rax, [rdx]
   mov qword ptr [rbp-72], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
@@ -13349,31 +12364,24 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam658:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam661]
   mov rdx, [rbp-128]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+56], rax
   mov rax, rdx
   mov qword ptr [rbp-128], 0
@@ -13410,7 +12418,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov qword ptr [rbp-48], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
@@ -13450,27 +12457,21 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat_lam658]
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-112], 0
@@ -13494,7 +12495,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAltsPat:
   mov qword ptr [rdx], 0
   mov rax, [rbp-128]
   mov qword ptr [rbp-128], 0
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-136], 0
@@ -13598,10 +12598,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   jne .L669
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-48], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders_lam671_1]
@@ -13623,7 +12621,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   .L669x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   lea rax, [rip + rt_zero_ctor]
@@ -13634,7 +12631,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   .L672x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   lea rax, [rip + rt_zero_ctor]
@@ -13645,10 +12641,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   .L674x:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-120], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders_1]
@@ -13680,10 +12674,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-160], rax
-  mov rdx, [rbp-24]
   mov rax, [rdx+16]
   mov qword ptr [rbp-168], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+24]
   mov rax, [rbp-160]
@@ -13699,11 +12691,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   mov qword ptr [rdx], 1
   mov rax, [rbp-184]
   mov qword ptr [rbp-184], 0
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-192]
   mov qword ptr [rbp-192], 0
-  mov rdx, [rbp-200]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-200], 0
@@ -13715,7 +12705,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
   mov qword ptr [rbp-208], rax
-  mov rdx, [rbp-24]
   mov qword ptr [rbp-24], 0
   mov rax, [rdx+16]
   mov rax, [rbp-208]
@@ -13729,11 +12718,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_patBinders:
   mov qword ptr [rdx], 1
   mov rax, [rbp-224]
   mov qword ptr [rbp-224], 0
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-232]
   mov qword ptr [rbp-232], 0
-  mov rdx, [rbp-240]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-240], 0
@@ -13788,11 +12775,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts_lam690:
   mov qword ptr [rdx], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
   mov qword ptr [rbp-72], 0
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-80], 0
@@ -13806,11 +12791,9 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts_lam690:
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
   mov qword ptr [rbp-96], 0
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-104], 0
@@ -13822,7 +12805,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts_lam690:
   mov qword ptr [rdx], 0
   mov rax, [rbp-112]
   mov qword ptr [rbp-112], 0
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -13861,15 +12843,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts_lam689:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts_lam690]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
   mov qword ptr [rbp-32], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
   mov qword ptr [rbp-48], 0
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-64], 0
@@ -13905,7 +12884,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax
@@ -13967,23 +12945,18 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts_lam689]
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
   mov qword ptr [rbp-16], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
   mov qword ptr [rbp-24], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
   mov qword ptr [rbp-56], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-64]
   mov qword ptr [rbp-64], 0
-  mov rdx, [rbp-144]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-144], 0
@@ -14007,7 +12980,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedAlts:
   mov qword ptr [rdx], 0
   mov rax, [rbp-160]
   mov qword ptr [rbp-160], 0
-  mov rdx, [rbp-168]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-168], 0
@@ -14029,17 +13001,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam702:
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-16]
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
   mov rdx, rax
   mov qword ptr [rdx], 13
   mov rax, [rbp-32]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-56], rax
@@ -14049,7 +13018,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam702:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14066,7 +13034,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam710:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -14081,13 +13048,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam710:
   mov rdx, rax
   mov qword ptr [rdx], 11
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14097,7 +13061,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam710:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14158,13 +13121,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam707:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam710]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-104], rax
@@ -14202,13 +13162,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam715:
   mov rdx, rax
   mov qword ptr [rdx], 10
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14218,7 +13175,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam715:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14249,13 +13205,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam720:
   mov rdx, rax
   mov qword ptr [rdx], 9
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14265,7 +13218,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam720:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14300,16 +13252,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam731:
   mov rdx, rax
   mov qword ptr [rdx], 8
   mov rax, [rbp-48]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-88], rax
@@ -14319,7 +13267,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam731:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-88]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14379,16 +13326,12 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam728:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam731]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, rdx
   mov qword ptr [rbp-104], rax
@@ -14452,22 +13395,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam725:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam728]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-96]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-104], rax
@@ -14490,7 +13427,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam737:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -14505,13 +13441,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam737:
   mov rdx, rax
   mov qword ptr [rdx], 7
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14521,7 +13454,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam737:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14557,13 +13489,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam736:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam737]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14610,22 +13539,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam745:
   mov rdx, rax
   mov qword ptr [rdx], 5
   mov rax, [rbp-64]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-88]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-104]
-  mov rdx, [rbp-112]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-120], rax
@@ -14635,7 +13558,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam745:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-120]
-  mov rdx, [rbp-128]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14673,10 +13595,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam742:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-96]
-  mov rdx, [rbp-104]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-112], rax
@@ -14710,22 +13630,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam742:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam745]
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-32]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-40]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-136]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-144], rax
@@ -14748,7 +13662,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam751:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -14763,13 +13676,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam751:
   mov rdx, rax
   mov qword ptr [rdx], 4
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14779,7 +13689,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam751:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14815,13 +13724,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam750:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam751]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14859,13 +13765,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam756:
   mov rdx, rax
   mov qword ptr [rdx], 3
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -14875,7 +13778,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam756:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -14902,7 +13804,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   jne .L694
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   lea rax, [rip + .Llit_0]
   mov qword ptr [rbp-72], rax
@@ -14918,11 +13819,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   .L694x:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
-  mov rdx, [rbp-40]
   mov rax, [rdx+32]
   lea rax, [rip + .Llit_1]
   mov qword ptr [rbp-112], rax
@@ -14939,7 +13837,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-120], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-128], rax
   mov rax, [rbp-16]
@@ -14977,10 +13874,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam702]
   mov rdx, [rbp-176]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-128]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-184], rax
@@ -14998,10 +13893,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-200], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-208], rax
   mov rax, [rbp-16]
@@ -15039,19 +13932,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam707]
   mov rdx, [rbp-248]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-248]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-248]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-248]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-200]
-  mov rdx, [rbp-248]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-208]
-  mov rdx, [rbp-248]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-256], rax
@@ -15069,10 +13957,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-264], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-272], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-280], rax
   mov rax, [rbp-16]
@@ -15114,13 +14000,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam715]
   mov rdx, [rbp-328]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-328]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-264]
-  mov rdx, [rbp-328]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-280]
-  mov rdx, [rbp-328]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-336], rax
@@ -15138,10 +14021,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-344], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-352], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-360], rax
   mov rax, [rbp-16]
@@ -15181,13 +14062,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam720]
   mov rdx, [rbp-400]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-400]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-352]
-  mov rdx, [rbp-400]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-360]
-  mov rdx, [rbp-400]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-408], rax
@@ -15205,13 +14083,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-416], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-424], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-432], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+32]
   mov qword ptr [rbp-440], rax
   mov rax, [rbp-16]
@@ -15248,22 +14123,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam725]
   mov rdx, [rbp-480]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-424]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-432]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-440]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-488], rax
@@ -15281,10 +14150,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-496], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-504], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-512], rax
   mov rax, [rbp-16]
@@ -15322,19 +14189,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam736]
   mov rdx, [rbp-552]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-504]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-512]
-  mov rdx, [rbp-552]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-560], rax
@@ -15352,19 +14214,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-568], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-576], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-584], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+32]
   mov qword ptr [rbp-592], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+40]
   mov qword ptr [rbp-600], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+48]
   mov qword ptr [rbp-608], rax
   mov rax, [rbp-16]
@@ -15407,28 +14264,20 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam742]
   mov rdx, [rbp-648]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-568]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-576]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-584]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+48], rax
   mov rax, [rbp-600]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+56], rax
   mov rax, [rbp-608]
-  mov rdx, [rbp-648]
   mov qword ptr [rdx+64], rax
   mov rax, rdx
   mov qword ptr [rbp-656], rax
@@ -15446,10 +14295,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-664], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-672], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-680], rax
   mov rax, [rbp-16]
@@ -15487,19 +14334,14 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam750]
   mov rdx, [rbp-720]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-720]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-720]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-720]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-672]
-  mov rdx, [rbp-720]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-680]
-  mov rdx, [rbp-720]
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-728], rax
@@ -15517,10 +14359,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-736], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-744], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+24]
   mov qword ptr [rbp-752], rax
   mov rax, [rbp-16]
@@ -15572,13 +14412,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr_lam756]
   mov rdx, [rbp-824]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-824]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-736]
-  mov rdx, [rbp-824]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-752]
-  mov rdx, [rbp-824]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-832], rax
@@ -15596,7 +14433,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-840], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-848], rax
   mov rax, [rbp-840]
@@ -15608,10 +14444,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 14
   mov rax, [rbp-856]
-  mov rdx, [rbp-872]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-864]
-  mov rdx, [rbp-872]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-880], rdx
   call rt_alloc32
@@ -15620,7 +14454,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-880]
-  mov rdx, [rbp-888]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L758
@@ -15631,7 +14464,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-896], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-904], rax
   mov rax, [rbp-896]
@@ -15643,10 +14475,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 2
   mov rax, [rbp-912]
-  mov rdx, [rbp-928]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-920]
-  mov rdx, [rbp-928]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-936], rdx
   call rt_alloc32
@@ -15655,7 +14485,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-936]
-  mov rdx, [rbp-944]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L760
@@ -15666,7 +14495,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-952], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-960], rax
   mov rax, [rbp-952]
@@ -15678,10 +14506,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-968]
-  mov rdx, [rbp-984]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-976]
-  mov rdx, [rbp-984]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-992], rdx
   call rt_alloc32
@@ -15690,7 +14516,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-992]
-  mov rdx, [rbp-1000]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L762
@@ -15701,7 +14526,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-1008], rax
-  mov rdx, [rbp-40]
   mov rax, [rdx+16]
   mov qword ptr [rbp-1016], rax
   mov rax, [rbp-1008]
@@ -15713,10 +14537,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-1024]
-  mov rdx, [rbp-1040]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1032]
-  mov rdx, [rbp-1040]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1048], rdx
   call rt_alloc32
@@ -15725,7 +14547,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExpr:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-1048]
-  mov rdx, [rbp-1056]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L764
@@ -15762,7 +14583,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat_lam771:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   mov qword ptr [rbp-32], rsi
-  mov rax, [rbp-24]
   mov qword ptr [rbp-40], rax
   mov rax, rsi
   mov qword ptr [rbp-48], rax
@@ -15777,13 +14597,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat_lam771:
   mov rdx, rax
   mov qword ptr [rdx], 7
   mov rax, [rbp-40]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-48]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-64]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-72], rax
@@ -15793,7 +14610,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat_lam771:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-72]
-  mov rdx, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -15831,13 +14647,10 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat_lam770:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat_lam771]
   mov rdx, [rbp-72]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-48]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-80], rax
@@ -15870,10 +14683,8 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat:
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
-  mov rdx, [rbp-48]
   mov rax, [rdx+16]
   mov qword ptr [rbp-72], rax
-  mov rdx, [rbp-48]
   mov rax, [rdx+24]
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-16]
@@ -15910,22 +14721,16 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat:
   lea rax, [rip + vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapScopedExprPat_lam770]
   mov rdx, [rbp-120]
   mov qword ptr [rdx], rax
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+8], 1
   mov rax, [rbp-16]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-24]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+24], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-72]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+40], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-120]
   mov qword ptr [rdx+48], rax
   mov rax, rdx
   mov qword ptr [rbp-128], rax

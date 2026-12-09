@@ -149,7 +149,6 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_SessionCache_x46_dtAuxOfCache:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   jmp .L6

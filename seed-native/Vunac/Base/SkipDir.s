@@ -176,10 +176,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-56]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-64]
-  mov rdx, [rbp-72]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-80], rdx
   call rt_alloc32
@@ -187,10 +185,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-40]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-80]
-  mov rdx, [rbp-88]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L29
@@ -222,10 +218,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-144]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-152]
-  mov rdx, [rbp-160]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-168], rdx
   call rt_alloc32
@@ -233,10 +227,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-128]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-168]
-  mov rdx, [rbp-176]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-184], rdx
   call rt_alloc32
@@ -244,10 +236,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-112]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-184]
-  mov rdx, [rbp-192]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-200], rdx
   call rt_alloc32
@@ -255,10 +245,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-96]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-200]
-  mov rdx, [rbp-208]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L31
@@ -285,10 +273,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-248]
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-256]
-  mov rdx, [rbp-264]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-272], rdx
   call rt_alloc32
@@ -296,10 +282,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-232]
-  mov rdx, [rbp-280]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-272]
-  mov rdx, [rbp-280]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-288], rdx
   call rt_alloc32
@@ -307,10 +291,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-216]
-  mov rdx, [rbp-296]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-288]
-  mov rdx, [rbp-296]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L33
@@ -342,10 +324,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-352]
-  mov rdx, [rbp-368]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-360]
-  mov rdx, [rbp-368]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-376], rdx
   call rt_alloc32
@@ -353,10 +333,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-336]
-  mov rdx, [rbp-384]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-376]
-  mov rdx, [rbp-384]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-392], rdx
   call rt_alloc32
@@ -364,10 +342,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-320]
-  mov rdx, [rbp-400]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-392]
-  mov rdx, [rbp-400]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-408], rdx
   call rt_alloc32
@@ -375,10 +351,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-304]
-  mov rdx, [rbp-416]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-408]
-  mov rdx, [rbp-416]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L35
@@ -408,10 +382,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-464]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-472]
-  mov rdx, [rbp-480]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-488], rdx
   call rt_alloc32
@@ -419,10 +391,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-448]
-  mov rdx, [rbp-496]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-488]
-  mov rdx, [rbp-496]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-504], rdx
   call rt_alloc32
@@ -430,10 +400,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-432]
-  mov rdx, [rbp-512]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-504]
-  mov rdx, [rbp-512]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L37
@@ -463,10 +431,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-560]
-  mov rdx, [rbp-576]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-568]
-  mov rdx, [rbp-576]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-584], rdx
   call rt_alloc32
@@ -474,10 +440,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-544]
-  mov rdx, [rbp-592]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-584]
-  mov rdx, [rbp-592]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-600], rdx
   call rt_alloc32
@@ -485,10 +449,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-528]
-  mov rdx, [rbp-608]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-600]
-  mov rdx, [rbp-608]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L39
@@ -520,10 +482,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-664]
-  mov rdx, [rbp-680]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-672]
-  mov rdx, [rbp-680]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-688], rdx
   call rt_alloc32
@@ -531,10 +491,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-648]
-  mov rdx, [rbp-696]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-688]
-  mov rdx, [rbp-696]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-704], rdx
   call rt_alloc32
@@ -542,10 +500,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-632]
-  mov rdx, [rbp-712]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-704]
-  mov rdx, [rbp-712]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-720], rdx
   call rt_alloc32
@@ -553,10 +509,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-616]
-  mov rdx, [rbp-728]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-720]
-  mov rdx, [rbp-728]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L41
@@ -588,10 +542,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-784]
-  mov rdx, [rbp-800]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-792]
-  mov rdx, [rbp-800]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-808], rdx
   call rt_alloc32
@@ -599,10 +551,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-768]
-  mov rdx, [rbp-816]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-808]
-  mov rdx, [rbp-816]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-824], rdx
   call rt_alloc32
@@ -610,10 +560,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-752]
-  mov rdx, [rbp-832]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-824]
-  mov rdx, [rbp-832]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-840], rdx
   call rt_alloc32
@@ -621,10 +569,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-736]
-  mov rdx, [rbp-848]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-840]
-  mov rdx, [rbp-848]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L43
@@ -644,10 +590,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-864]
-  mov rdx, [rbp-880]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-872]
-  mov rdx, [rbp-880]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L45
@@ -679,10 +623,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-936]
-  mov rdx, [rbp-952]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-944]
-  mov rdx, [rbp-952]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-960], rdx
   call rt_alloc32
@@ -690,10 +632,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-920]
-  mov rdx, [rbp-968]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-960]
-  mov rdx, [rbp-968]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-976], rdx
   call rt_alloc32
@@ -701,10 +641,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-904]
-  mov rdx, [rbp-984]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-976]
-  mov rdx, [rbp-984]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-992], rdx
   call rt_alloc32
@@ -712,10 +650,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-888]
-  mov rdx, [rbp-1000]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-992]
-  mov rdx, [rbp-1000]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L47
@@ -742,10 +678,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1040]
-  mov rdx, [rbp-1056]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1048]
-  mov rdx, [rbp-1056]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1064], rdx
   call rt_alloc32
@@ -753,10 +687,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1024]
-  mov rdx, [rbp-1072]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1064]
-  mov rdx, [rbp-1072]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1080], rdx
   call rt_alloc32
@@ -764,10 +696,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1008]
-  mov rdx, [rbp-1088]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1080]
-  mov rdx, [rbp-1088]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L49
@@ -794,10 +724,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1128]
-  mov rdx, [rbp-1144]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1136]
-  mov rdx, [rbp-1144]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1152], rdx
   call rt_alloc32
@@ -805,10 +733,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1112]
-  mov rdx, [rbp-1160]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1152]
-  mov rdx, [rbp-1160]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1168], rdx
   call rt_alloc32
@@ -816,10 +742,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1096]
-  mov rdx, [rbp-1176]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1168]
-  mov rdx, [rbp-1176]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L51
@@ -851,10 +775,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1232]
-  mov rdx, [rbp-1248]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1240]
-  mov rdx, [rbp-1248]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1256], rdx
   call rt_alloc32
@@ -862,10 +784,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1216]
-  mov rdx, [rbp-1264]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1256]
-  mov rdx, [rbp-1264]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1272], rdx
   call rt_alloc32
@@ -873,10 +793,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1200]
-  mov rdx, [rbp-1280]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1272]
-  mov rdx, [rbp-1280]
   mov qword ptr [rdx+16], rax
   mov qword ptr [rbp-1288], rdx
   call rt_alloc32
@@ -884,10 +802,8 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirRoles:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-1184]
-  mov rdx, [rbp-1296]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-1288]
-  mov rdx, [rbp-1296]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   jmp .L53
@@ -933,7 +849,6 @@ vuna_Vunac_x46_Base_x46_SkipDir_x46_skipDirInGo:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-56], rax
-  mov rdx, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov rax, [rdx+16]
   mov qword ptr [rbp-64], rax

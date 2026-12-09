@@ -63,7 +63,6 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtContractSyms_lam0:
   mov rdx, rax
   mov qword ptr [rdx], 0
   mov rax, [rbp-24]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -98,7 +97,6 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_irRtMachineSyms_lam1:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-24]
-  mov rdx, [rbp-32]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
@@ -320,7 +318,6 @@ vuna_Vuna_x46_Ir_x46_Sym_x46_symTbl_lam40:
   mov rdx, [rbp-40]
   mov qword ptr [rdx], rax
   mov rax, [rbp-32]
-  mov rdx, [rbp-40]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov rsp, rbp
