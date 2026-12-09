@@ -403,6 +403,8 @@ findFrame fuel key name chain =
 machineScoped : Int -> MSt ObjTy -> Frame ObjTy -> Scoped ((ObjTy -> Control ObjTy) -> Control ObjTy) -> ObjTy
 machineScoped fuel st f (MkScoped th) =
   let
+    -- 作用域子计算在**当前**链下运行：`f` 只提供同一层 handler 的 key/name/ret/opH。
+    -- 不能用 `framePrev f`——续延重装后帧的 prev 是创建时的快照，可能比当前链短。
     frame =
       MkFrame
         (frameKey f)
@@ -411,7 +413,7 @@ machineScoped fuel st f (MkScoped th) =
         (frameOpH f)
         (\_ => th 0)
         (\x => MkDone x)
-        (Just f)
+        st.msFrames
         st.msCleanDepth
         st.msNext
   in runGo
