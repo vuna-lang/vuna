@@ -36,8 +36,8 @@ export record Sidecar where
   scExecutor : String
   -- | 超时预算（秒；`0` = 沿用外层）。
   scTimeoutSecs : Int
-  -- | 重复次数。
-  scRepeats : Int
+  -- | 夹具目录（相对 case 目录解析；运行前复制到 `$TMPDIR/work`）。
+  scFixture : Maybe String
   -- | 观测列表（有序）。
   scObserves : List SidecarObserve
   -- | case 级期望（跨观测）。
@@ -83,7 +83,7 @@ brokenAt id dir pkg cwd msg =
     cwd
     ""
     0
-    1
+    Nothing
     noObserves
     noExpect
     (Just msg)
@@ -110,7 +110,7 @@ parseSidecar caseDir pkgDir text =
         caseDir
         ""
         0
-        1
+        Nothing
         noObserves
         noExpect
         (Just msg)
@@ -131,29 +131,33 @@ buildSidecar caseDir pkgDir entries =
     id = fromMaybe (baseName caseDir) (entryStr ["case"] "id" entries)
     executor = fromMaybe "" (entryStr ["case"] "executor" entries)
     inputPkg = entryStr ["input"] "package" entries
+    inputCwd = entryStr ["input"] "cwd" entries
+    inputRoot = entryStr ["input"] "root" entries
+    fixture = entryStr ["input"] "fixture" entries
     target =
       case inputPkg of
         Just rel => resolvePath caseDir rel
         Nothing => pkgDir
     cwd =
-      case entryStr ["input"] "cwd" entries of
+      case inputCwd of
         Just rel => resolvePath caseDir rel
         Nothing => target
     timeout = fromMaybe 0 (entryInt ["policy"] "timeout" entries)
-    repeats = fromMaybe 1 (entryInt ["policy"] "repeat" entries)
     cost = fromMaybe "fast" (entryStr ["case"] "cost" entries)
     areas = entryStrs ["case"] "areas" entries
     matrix = fromMaybe "tool" (entryStr ["case"] "matrix" entries)
     requires = entryStrs ["case"] "requires" entries
     requiresEnv = entryStrs ["case"] "requires-env" entries
     isolation = fromMaybe "shared" (entryStr ["policy"] "isolation" entries)
-    cwdMode = fromMaybe "" (entryStr ["input"] "root" entries)
+    cwdMode = fromMaybe "" inputRoot
     indices = sectionsUnder ["observe"] entries
     parsed = map (parseObserve executor entries) indices
     observes = collectObserves parsed
     errs = collectErrors parsed
     crosses = parseCross entries
-    err = firstError (append errs crosses.crossErrors)
+    inputErrs = fixtureErrors executor inputPkg inputCwd inputRoot fixture
+    keyErrs = unknownKeyErrors entries
+    err = firstError $ append keyErrs $ append inputErrs $ append errs crosses.crossErrors
   in Sidecar
     id
     caseDir
@@ -161,7 +165,7 @@ buildSidecar caseDir pkgDir entries =
     cwd
     executor
     timeout
-    repeats
+    fixture
     observes
     crosses.crossExpects
     err
@@ -173,6 +177,80 @@ buildSidecar caseDir pkgDir entries =
     requiresEnv
     (isolation == "private")
     cwdMode
+
+-- | 内部：`fixture` 与显式输入目标互斥，且只服务内建 `exec` / `run`。
+fixtureErrors : String -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> List String
+fixtureErrors _ _ _ _ Nothing = []
+fixtureErrors executor pkg cwd root (Just rel) =
+  append (fixturePathError rel)
+    $ append (executorFixtureError executor)
+    $ append (fixtureConflict "package" pkg)
+    $ append (fixtureConflict "cwd" cwd) $ fixtureConflict "root" root
+
+-- | 内部：夹具路径必须是相对 case 目录的。
+fixturePathError : String -> List String
+fixturePathError rel =
+  if startsWith "/" rel then ["`[input].fixture` must be relative to the case directory"] else []
+
+-- | 内部：夹具只服务内建 `exec` / `run` case。
+executorFixtureError : String -> List String
+executorFixtureError executor =
+  if executor == "" then [] else ["`[input].fixture` is only for built-in `exec` / `run` cases"]
+
+-- | 内部：`fixture` 与单个输入键的冲突。
+fixtureConflict : String -> Maybe String -> List String
+fixtureConflict _ Nothing = []
+fixtureConflict key (Just _) = ["`[input].fixture` cannot be combined with `[input].${key}`"]
+
+-- | 内部：未知键 / 未知段是发现失败，不静默忽略。
+unknownKeyErrors : List TomlEntry -> List String
+unknownKeyErrors [] = []
+unknownKeyErrors ((TomlEntry sec key _ line) :: rest) =
+  if allowedKey sec key then
+    unknownKeyErrors rest
+  else
+    ("line ${strFromInt line}: unknown key `${key}` in [${join "." sec}]") :: unknownKeyErrors rest
+
+-- | 内部：各段允许的键。
+allowedKey : List String -> String -> Bool
+allowedKey ["case"] key =
+  member key ["id", "executor", "cost", "areas", "matrix", "requires", "requires-env"]
+allowedKey ["input"] key = member key ["package", "cwd", "root", "fixture"]
+allowedKey ["policy"] key = member key ["timeout", "isolation"]
+allowedKey ["cross"] key = key == "of"
+allowedKey ["observe", _] key = member key observeKeys
+allowedKey ["observe", _, "params"] _ = True
+allowedKey _ _ = False
+
+-- | 内部：`[[observe]]` 允许的键。
+observeKeys : List String
+observeKeys =
+  [
+    "exec",
+    "run",
+    "timeout",
+    "stdin",
+    "merge",
+    "params",
+    "input-argv",
+    "input-file",
+    "input-package",
+    "input-text",
+    "out-equals",
+    "out-equals-file",
+    "out-contains",
+    "out-not-contains",
+    "exit",
+    "file-exists",
+    "file-absent",
+    "file-contains",
+    "value"
+  ]
+
+-- | 内部：字符串是否在表里。
+member : String -> List String -> Bool
+member _ [] = False
+member x (y :: rest) = if x == y then True else member x rest
 
 -- | 内部：解析一条 `[[observe]]`；错误收集到第二个分量。
 parseObserve : String -> List TomlEntry -> String -> (List SidecarObserve, List String)

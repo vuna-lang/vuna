@@ -767,12 +767,65 @@ sidecarBody sctx cap sidecar =
             env <- TEnv.askEnv
             let caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scId}"
             _ <- TEnv.hostEnsureDir caseTmp
-            observations <- runSideObserves sctx cap env sidecar caseTmp sidecar.scObserves
-            checks <- obsChecks sctx cap env sidecar caseTmp observations sidecar.scObserves
+            active <- prepareFixture sctx sidecar caseTmp
+            observations <- runSideObserves sctx cap env active caseTmp active.scObserves
+            checks <- obsChecks sctx cap env active caseTmp observations active.scObserves
             let
               obsValues = map sideObservation observations
-              crossChecks = crossChecksOf obsValues sidecar.scExpect
+              crossChecks = crossChecksOf obsValues active.scExpect
             Judge.recordAll (append checks crossChecks)
+
+-- | 内部：`[input].fixture` 复制到 case 私有目录；复制后 cwd 与 `run` 目标都指向副本。
+--
+-- 副本放在 `<caseTmp>/repo/<case 相对路径>/<fixture>`，并逐层把仓库同级条目软链进来，
+-- 这样夹具 manifest 里的相对依赖（如 `../../../../../../packages/base`）仍然指向真实仓库，
+-- 而写入与构建只落在副本内。
+prepareFixture : SideCtx -> CaseToml.Sidecar -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] CaseToml.Sidecar
+prepareFixture sctx sidecar caseTmp =
+  case sidecar.scFixture of
+    Nothing => pure sidecar
+    Just rel =>
+      let
+        work = fixtureWorkDir sctx sidecar caseTmp
+        src = "${sidecar.scDir}/${rel}"
+        root = "${caseTmp}/repo"
+        caseRel = stripPrefix "${sctx.sctxRepo}/" sidecar.scDir
+        relPath = "${caseRel}/${rel}"
+      in do
+        _ <- TEnv.hostRemoveTree root
+        _ <- TEnv.hostEnsureDir root
+        _ <- TEnv.hostEnsureDir "${caseTmp}/copy"
+        copied <-
+          TEnv.hostRun
+            (ProcRequest ["sh", "-c", fixtureCopyScript, "fixture", sctx.sctxRepo, relPath, src, root] caseTmp 0 False "${caseTmp}/copy" Nothing)
+        if copied.procExit == 0 then
+          pure { sidecar | scPkgDir = work, scCwd = work, scCwdMode = "" }
+        else
+          do
+            _ <- TEnv.hardFail (TExpect.failureAt "fixture copy failed: ${src}: ${copied.procStderr}")
+            pure sidecar
+
+-- | 内部：夹具副本根；未声明 `fixture` 时为空。
+fixtureWorkDir : SideCtx -> CaseToml.Sidecar -> String -> String
+fixtureWorkDir sctx sidecar caseTmp =
+  case sidecar.scFixture of
+    Nothing => ""
+    Just rel => "${caseTmp}/repo/${stripPrefix "${sctx.sctxRepo}/" sidecar.scDir}/${rel}"
+
+-- | 内部：夹具复制脚本：建 case 相对路径的目录链，同级条目软链回真实仓库，再复制夹具。
+fixtureCopyScript : String
+fixtureCopyScript =
+  join
+    "\n"
+    ["set -eu", "repo=$1", "rel=$2", "src=$3", "root=$4", "anc=$(dirname \"$rel\")", "cur=$root", "srcdir=$repo", "oldifs=$IFS", "IFS=/", "for seg in $anc; do", "  if [ \"$seg\" = \".\" ]; then continue; fi", "  mkdir -p \"$cur/$seg\"", "  for e in \"$srcdir\"/* \"$srcdir\"/.[!.]*; do", "    if [ -e \"$e\" ] || [ -L \"$e\" ]; then", "      b=$(basename \"$e\")", "      if [ \"$b\" != \"$seg\" ] && [ ! -e \"$cur/$b\" ] && [ ! -L \"$cur/$b\" ]; then ln -s \"$e\" \"$cur/$b\"; fi", "    fi", "  done", "  cur=$cur/$seg", "  srcdir=$srcdir/$seg", "done", "IFS=$oldifs", "dest=$root/$rel", "mkdir -p \"$dest\"", "cp -R \"$src/.\" \"$dest\""]
+
+-- | 内部：去掉前缀（不存在时原样返回）。
+stripPrefix : String -> String -> String
+stripPrefix prefix text =
+  if startsWith prefix text then
+    substring (byteLength prefix) (byteLength text - byteLength prefix) text
+  else
+    text
 
 -- | 内部：一条观测结果。
 record SideObserved where
@@ -1074,7 +1127,7 @@ runSideObserve sctx cap env sidecar caseTmp observe =
       cwd = sideCwd sctx sidecar
       subst = substSideText sctx env sidecar caseTmp
       envPrefix = sideEnvPrefix sctx env sidecar caseTmp
-      timeout = effectiveTimeout cap exec.eoTimeoutSecs
+      timeout = effectiveTimeout cap (observeTimeout sidecar exec)
       argv =
         if isRun then
           append
@@ -1153,7 +1206,15 @@ substSideText sctx env sidecar caseTmp text =
     masked = replaceAll "$VUNA_" sentinel prepared
     withVuna = replaceAll "$VUNA" sctx.sctxVuna masked
     restored = replaceAll sentinel "$VUNA_" withVuna
-  in replaceAll "$TMPDIR" caseTmp (replaceAll "$PKG" sidecar.scPkgDir restored)
+  in replaceAll
+    "$TMPDIR"
+    caseTmp
+    (replaceAll "$WORK" (fixtureWorkDir sctx sidecar caseTmp) (replaceAll "$PKG" sidecar.scPkgDir restored))
+
+-- | 内部：单条观测的超时；未声明时沿用 case 级 `[policy].timeout`。
+observeTimeout : CaseToml.Sidecar -> TExec.ExecObserve -> Int
+observeTimeout sidecar exec =
+  if exec.eoTimeoutSecs <= 0 then sidecar.scTimeoutSecs else exec.eoTimeoutSecs
 
 -- | 内部：文本替换。
 replaceAll : String -> String -> String -> String

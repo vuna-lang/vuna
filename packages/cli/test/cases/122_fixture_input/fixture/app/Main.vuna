@@ -1,0 +1,11 @@
+module Main where
+
+import Base
+import Base.Effect.Console
+import Base.Effect.Process
+
+main : Eff [ConsoleOp, ProcessOp] Int
+main =
+  do
+    _ <- consolePrint "fixture-ok"
+    selfExit 0
