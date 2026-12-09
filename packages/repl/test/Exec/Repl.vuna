@@ -1,4 +1,4 @@
--- | REPL 交互执行器：pty 下的括号粘贴与窗口 resize。
+-- | REPL 执行器：历史编码、pty 括号粘贴、resize 与参数位补全。
 module Exec.Repl where
 
 import Base
@@ -8,6 +8,7 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
 import Base.Effect.Core
+import Test.Command as Command
 import Test.Env
 import Test.Expect
 import Test.Exec
@@ -30,47 +31,203 @@ runAll ec (obs :: rest) =
 -- | 内部：一条步骤。
 runObserve : ExecCase -> ExecObserve -> Eff [TestActionOp, TestEnv] Observation
 runObserve ec obs =
+  case lookupPair "op" obs.eoParams of
+    Just "history-multiline" =>
+      historyCase ec obs (fromMaybe "" (lookupPair "stdin" obs.eoParams)) False
+    Just "history-restore" => historyCase ec obs ":history\n:q\n" True
+    Just "history-v1" => historyCase ec obs ":history\n2 + 2\n:q\n" True
+    Just "history-unwritable" => oneShot ec obs "/proc/vuna-repl-gaps/hist"
+    Just "history-notty" => oneShot ec obs ""
+    Just "paste" => ptyCase ec obs pasteAction
+    Just "resize" => ptyCase ec obs resizeAction
+    Just "send" => ptyCase ec obs sendAction
+    Just "history-up" => ptyCase ec obs historyUpAction
+    Just "cpu" => ptyCase ec obs cpuAction
+    _ => pure ({ emptyObservation | obsExit = 2, obsOut = "unknown repl op" })
+
+-- | 内部：非 pty 的一次性 REPL；`histOverride` 非空时用它当历史路径。
+oneShot : ExecCase -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] Observation
+oneShot ec obs histOverride =
   do
-    exe <- hostGetEnv "VUNA"
     dir <- caseDir ec
     _ <- hostEnsureDir dir
+    let hist = if histOverride == "" then "${dir}/history" else histOverride
+    res <-
+      Command.runVunaIn
+        ec.ecCwd
+        "repl"
+        []
+        (Just (fromMaybe "" (lookupPair "stdin" obs.eoParams)))
+        ["repl", "--history", hist]
+    histText <- readText hist
+    pure ({ res | obsArtifacts = [Artifact "history" histText] })
+
+-- | 内部：历史编码 / 恢复；`seed` = 先写入 history 的文本。
+historyCase : ExecCase -> ExecObserve -> String -> Bool -> Eff [TestActionOp, TestEnv] Observation
+historyCase ec obs stdinText seed =
+  do
+    dir <- opDir ec obs
+    _ <- hostEnsureDir dir
     let hist = "${dir}/history"
-    sid <- spawnPty 80 24 [fromMaybe "vuna" exe, "repl", "--history", hist]
+    _ <-
+      if seed then
+        hostWriteFile hist (fromMaybe "" (lookupPair "seed" obs.eoParams))
+      else
+        pure MkUnit
+    res <- Command.runVunaIn ec.ecCwd "repl" [] (Just stdinText) ["repl", "--history", hist]
+    histText <- readText hist
+    pure ({ res | obsArtifacts = [Artifact "history" histText] })
+
+-- | 内部：pty 会话（先等 banner）。
+ptyCase : ExecCase -> ExecObserve -> (Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String) -> Eff [TestActionOp, TestEnv] Observation
+ptyCase ec obs action =
+  do
+    exe <- hostGetEnv "VUNA"
+    dir <- opDir ec obs
+    _ <- hostEnsureDir dir
+    let hist = "${dir}/history-pty"
+    _ <-
+      case lookupPair "seed" obs.eoParams of
+        Just seed => hostWriteFile hist seed
+        Nothing => pure MkUnit
+    cwd <- ptyCwd ec obs
+    let cmd = "cd \"${cwd}\" && exec \"${fromMaybe "vuna" exe}\" repl --history \"${hist}\""
+    sid <- spawnPty 80 24 ["sh", "-c", cmd]
     banner <- readUntil 100 sid 100000 (contains "vuna> ") ""
-    out <-
-      case lookupPair "op" obs.eoParams of
-        Just "resize" => resizeCase sid obs banner
-        _ => pasteCase sid obs banner
+    out <- action sid obs banner
     _ <- closeSession sid
     pure ({ emptyObservation | obsExit = 0, obsOut = out })
 
 -- | 内部：括号粘贴一次提交。
-pasteCase : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
-pasteCase sid obs banner =
+pasteAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+pasteAction sid obs banner =
   do
     let payload = fromMaybe "x = 40 + 2" (lookupPair "paste" obs.eoParams)
     _ <- sendBytes sid (pasteSeq payload ++ "\n")
     _ <- sendBytes sid "x\n"
-    out <- readUntil 150 sid 200000 (contains "42") banner
+    out <-
+      readUntil 150 sid 200000 (contains (fromMaybe "42" (lookupPair "marker" obs.eoParams))) banner
     _ <- sendBytes sid ":q\n"
     pure out
 
 -- | 内部：窗口 resize 后按新宽度重绘。
-resizeCase : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
-resizeCase sid obs banner =
+resizeAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+resizeAction sid obs banner =
   do
     let line = fromMaybe "0123456789abcdefghij" (lookupPair "line" obs.eoParams)
     let cols = parseIntOr 20 (fromMaybe "20" (lookupPair "cols" obs.eoParams))
     _ <- sendBytes sid line
     _ <- resizePty sid cols 24
-    out <- readUntil 150 sid 200000 (contains "6789abcdefghij") banner
+    out <-
+      readUntil
+        150
+        sid
+        200000
+        (contains (fromMaybe "6789abcdefghij" (lookupPair "marker" obs.eoParams)))
+        banner
     _ <- sendBytes sid (strPack [3])
     _ <- sendBytes sid ":q\n"
     pure out
 
+-- | 内部：↑ 恢复多行历史，再回车重放。
+historyUpAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+historyUpAction sid obs banner =
+  do
+    _ <- sendBytes sid (strPack [27] ++ "[A")
+    shown <-
+      readUntil
+        150
+        sid
+        200000
+        (contains (fromMaybe "↵" (lookupPair "marker" obs.eoParams)))
+        banner
+    _ <- sendBytes sid "\n"
+    replayed <- readUntil 150 sid 200000 (contains "42") shown
+    _ <- sendBytes sid "y\n"
+    final <- readUntil 50 sid 200000 (contains "42") replayed
+    _ <- sendBytes sid ":q\n"
+    pure final
+
+-- | 内部：空闲 2s 的 CPU tick 增量（> 30 tick 视为忙等；/proc 不可用按通过）。
+cpuAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+cpuAction sid _ banner =
+  do
+    before <- cpuTicks sid
+    _ <- Command.runArgvIn "/" "cpu-sleep" [] Nothing ["sleep", "2"]
+    after <- cpuTicks sid
+    _ <- sendBytes sid ":q\n"
+    let
+      ok =
+        case before of
+          Just a =>
+            case after of
+              Just b => b - a <= 30
+              Nothing => True
+          Nothing => True
+    pure (if ok then "ok" else "busy")
+
+-- | 内部：读 `/proc/<pid>/stat` 的 utime+stime。
+cpuTicks : Int -> Eff [TestActionOp, TestEnv] (Maybe Int)
+cpuTicks sid =
+  do
+    content <- hostReadFile "/proc/${strFromInt sid}/stat"
+    case content of
+      Nothing => pure Nothing
+      Just text =>
+        do
+          let fields = split " " text
+          pure (addMaybe (nthInt 13 fields) (nthInt 14 fields))
+
+-- | 内部：第 n 个（0-based）整数。
+nthInt : Int -> List String -> Maybe Int
+nthInt _ [] = Nothing
+nthInt n (x :: rest) = if n <= 0 then Just (parseIntOr 0 x) else nthInt (n - 1) rest
+
+-- | 内部：两个 `Maybe Int` 相加。
+addMaybe : Maybe Int -> Maybe Int -> Maybe Int
+addMaybe Nothing _ = Nothing
+addMaybe _ Nothing = Nothing
+addMaybe (Just a) (Just b) = Just (a + b)
+
+-- | 内部：`send` 步骤的输入（`up` = ↑ 键）。
+sendPayload : ExecObserve -> String
+sendPayload obs =
+  if lookupPair "up" obs.eoParams == Just "true" then
+    strPack [27] ++ "[A\n"
+  else
+    fromMaybe "" (lookupPair "send" obs.eoParams)
+
+-- | 内部：free-form 输入后读到 marker。
+sendAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+sendAction sid obs banner =
+  do
+    _ <- sendBytes sid (sendPayload obs)
+    out <-
+      readUntil 150 sid 200000 (contains (fromMaybe "" (lookupPair "marker" obs.eoParams))) banner
+    _ <- sendBytes sid ":q\n"
+    pure out
+
+-- | 内部：pty 会话的 cwd（`params.cwd` 相对 case 目录）。
+ptyCwd : ExecCase -> ExecObserve -> Eff [TestActionOp, TestEnv] String
+ptyCwd ec obs =
+  case lookupPair "cwd" obs.eoParams of
+    Just rel => pure (resolve ec.ecDir rel)
+    Nothing => pure ec.ecCwd
+
+-- | 内部：相对路径按 base 解析。
+resolve : String -> String -> String
+resolve base path = if startsWith "/" path then path else "${base}/${path}"
+
 -- | 内部：括号粘贴序列。
 pasteSeq : String -> String
 pasteSeq text = strPack [27] ++ "[200~" ++ text ++ strPack [27] ++ "[201~"
+
+-- | 内部：每个 observe 独立的目录（`params.tag`）。
+opDir : ExecCase -> ExecObserve -> Eff [TestActionOp, TestEnv] String
+opDir ec obs =
+  do
+    base <- caseDir ec
+    pure "${base}-${fromMaybe "default" (lookupPair "tag" obs.eoParams)}"
 
 -- | 内部：case 私有目录。
 caseDir : ExecCase -> Eff [TestActionOp, TestEnv] String
@@ -79,3 +236,10 @@ caseDir ec =
     env <- askEnv
     let tag = join "_" (split "/" ec.ecId)
     pure "${env.envTmp}/repl-${tag}"
+
+-- | 内部：读文件（缺失给空串）。
+readText : String -> Eff [TestActionOp, TestEnv] String
+readText path =
+  do
+    content <- hostReadFile path
+    pure (fromMaybe "" content)

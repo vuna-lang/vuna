@@ -1,0 +1,4 @@
+module Sub.Bar where
+
+export barVal : Int
+barVal = 7
