@@ -265,7 +265,7 @@ foldOfLoop params loop =
                   else
                     let
                       dAff = affSub eAfter eAff
-                      seed = dedupeBinders (append condBs (map firstOf dAff.afTerms))
+                      seed = dedupeBinders $ append condBs $ map firstOf dAff.afTerms
                       retained0 = closeRetained params updates (length params + 1) seed
                       retained = filter (\b => memBinder b retained0) params
                     in if length retained + 1 < length params && updatesSubset retained params updates && affTermsSubset retained dAff then Just (applyShift params retained updates dAff) else Nothing
@@ -607,7 +607,7 @@ buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt
         arity
         deps
         ty
-        (IrLam (intifyBinders bs) rt (IrTail (Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB])))
+        (IrLam (intifyBinders bs) rt $ IrTail $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB])
         recOk
         False
         span
@@ -622,7 +622,7 @@ buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt
         arity
         deps
         ty
-        (IrLam bs rt (IrIf cond (IrTail fastCall) (IrTail slowCall)))
+        (IrLam bs rt $ IrIf cond (IrTail fastCall) $ IrTail slowCall)
         recOk
         guard
         span

@@ -73,7 +73,7 @@ sessionCheckBody env source diagPath =
           hit
           "incremental session unavailable: falling back to the full path would not cover the session diagnostic surface"
     Judge.recordAll
-      (append [Judge.withinBudgetExpectation 15 start end "in-process session check", hitA] (append (TObserve.stagesExpectations stages) (Diag.keyExpectations env diagPath expectedR r)))
+      (append [Judge.withinBudgetExpectation 15 start end "in-process session check", hitA] $ append (TObserve.stagesExpectations stages) $ Diag.keyExpectations env diagPath expectedR r)
     if env.envBlessDiag then blessIfAny env diagPath r else pure MkUnit
 
 -- | 有诊断时把 `.diag.json` 写成实际诊断。

@@ -92,7 +92,7 @@ axiomNamesOf (d :: rest) =
 
 isTypeLevelDef : HashMap String Term -> DtDef -> Bool
 isTypeLevelDef tbl d =
-  isTypeLayerSignature (force tbl solsEmpty defaultFuel (eval [] (dtDefType d)))
+  isTypeLayerSignature $ force tbl solsEmpty defaultFuel $ eval [] $ dtDefType d
 
 -- 类型级 / 运行时分区。`axiom` 是擦除/不透明顶层——**无论它的类型是什么**
 -- 都进类型级分区（没有运行时定义体，不能被 codegen 生成）；它的运行时使用由

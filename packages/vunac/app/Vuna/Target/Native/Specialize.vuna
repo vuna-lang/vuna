@@ -46,7 +46,7 @@ freeVarsIn env (IrCase _ _ scrut alts) =
 freeVarsIn env (IrNatCase scrut _ z s c) =
   append
     (freeVarsIn env scrut)
-    (append (freeVarsAltMaybe env z) (append (freeVarsAltMaybe env s) (freeVarsAltMaybe env c)))
+    (append (freeVarsAltMaybe env z) $ append (freeVarsAltMaybe env s) $ freeVarsAltMaybe env c)
 freeVarsIn env (IrEffThunk _ _ _ _ prim) = freeVarsIn env prim
 freeVarsIn env (IrCtor _ _ _ args) = concatMap (freeVarsIn env) args
 freeVarsIn env (IrProj base _ _ _) = freeVarsIn env base
@@ -56,7 +56,7 @@ freeVarsIn env (IrRtApp _ args) = concatMap (freeVarsIn env) args
 freeVarsIn env (IrCast _ _ inner) = freeVarsIn env inner
 freeVarsIn env (IrTail inner) = freeVarsIn env inner
 freeVarsIn env (IrIf c t e) =
-  append (freeVarsIn env c) (append (freeVarsIn env t) (freeVarsIn env e))
+  append (freeVarsIn env c) $ append (freeVarsIn env t) $ freeVarsIn env e
 freeVarsIn env (IrConcatMany parts) = concatMap (freeVarsIn env) parts
 freeVarsIn _ _ = []
 
@@ -226,7 +226,7 @@ fnKeyOf defs ir =
 partialArity : String -> List IrDef -> Maybe Int
 partialArity n defs =
   case findDef n defs of
-    Just (IrDef _ _ _ _ (IrLam bs _ _) _ _ _) => Just (length (runtimeBindersOf bs))
+    Just (IrDef _ _ _ _ (IrLam bs _ _) _ _ _) => Just $ toInt $ length $ runtimeBindersOf bs
     _ => Nothing
 
 -- | 部分应用的实参只收平凡值：特化会把实参复制进体里，复杂表达式不在这里重复求值。
@@ -723,7 +723,7 @@ drain fuel st (d :: rest) =
           p = rwIr (64 + 8 * irSize body) st body
           st1 = secondOf p
           st2 = { st1 | spDefs = replaceDefBody (irDefName d) (firstOf p) st1.spDefs }
-        in drain (fuel - 1) st2 (append rest (drop before st2.spDefs))
+        in drain (fuel - 1) st2 $ append rest $ drop before st2.spDefs
 
 replaceDefBody : String -> Ir -> List IrDef -> List IrDef
 replaceDefBody n body ds =

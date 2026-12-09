@@ -711,7 +711,7 @@ tcMsg e args =
 
 -- TC 诊断带位置（渲染器负责 `文件:行:列: [CODE] 消息`）。
 export tcErr : {n : Nat} -> Span -> TcError n -> Vec n String -> Check a
-tcErr sp e args = ErrC (withDiagSpan sp (tcMsg e args))
+tcErr sp e args = ErrC $ withDiagSpan sp $ tcMsg e args
 
 -- ---------------------------------------------------------------
 -- 人体工学：按 arity 分档的 throw（调用点不必手搓 Vec）
@@ -751,13 +751,13 @@ tcErr2NoLoc e a0 a1 = ErrC (tcMsg e [a0, a1])
 export tcTypeMismatch : Span -> String -> String -> Check a
 tcTypeMismatch sp expected found =
   ErrC
-    (withField (FieldFound found) (withField (FieldExpected expected) (withDiagSpan sp (withTrace (TraceFrame PhUnify "unify: expected ${expected}" Nothing []) (withTrace (TraceFrame PhUnify "unify: found ${found}" Nothing []) (tcMsg (TypeMismatch expected found) [expected, found]))))))
+    (withField (FieldFound found) $ withField (FieldExpected expected) $ withDiagSpan sp $ withTrace (TraceFrame PhUnify "unify: expected ${expected}" Nothing []) $ withTrace (TraceFrame PhUnify "unify: found ${found}" Nothing []) $ tcMsg (TypeMismatch expected found) [expected, found])
 
 -- | 诊断构造辅助：tcTypeMismatchNoLoc（code/template 见本模块目录）。
 export tcTypeMismatchNoLoc : String -> String -> Check a
 tcTypeMismatchNoLoc expected found =
   ErrC
-    (withField (FieldFound found) (withField (FieldExpected expected) (withTrace (TraceFrame PhUnify "unify: expected ${expected}" Nothing []) (withTrace (TraceFrame PhUnify "unify: found ${found}" Nothing []) (tcMsg (TypeMismatch expected found) [expected, found])))))
+    (withField (FieldFound found) $ withField (FieldExpected expected) $ withTrace (TraceFrame PhUnify "unify: expected ${expected}" Nothing []) $ withTrace (TraceFrame PhUnify "unify: found ${found}" Nothing []) $ tcMsg (TypeMismatch expected found) [expected, found])
 
 -- | 诊断构造辅助：tcErr3（code/template 见本模块目录）。
 export tcErr3 : Span -> TcError 3 -> String -> String -> String -> Check a
@@ -771,7 +771,7 @@ tcCoverageMissing sp ctors =
     joined = join ", " (map firstOf ctors)
     cands = map coverageCandidate ctors
   in ErrC
-    (withField (FieldCandidates cands) (withDiagSpan sp (tcMsg (NotExhaustive joined) [joined])))
+    (withField (FieldCandidates cands) $ withDiagSpan sp $ tcMsg (NotExhaustive joined) [joined])
 
 -- | 单个缺失构造子 → 候选（带声明 span）。
 coverageCandidate : (String, Maybe Span) -> Candidate

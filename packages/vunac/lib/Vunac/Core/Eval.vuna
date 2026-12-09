@@ -54,7 +54,7 @@ evalFuel fuel env t =
       TCon c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
       TMk c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
       -- R4：record 类型应用按 `TGlobal name` 的应用脊求值（与 TApp 链归一）。
-      TRecord name args => VNeutral (NGlobal name (evalArgTermsFuel (fuel - 1) env args))
+      TRecord name args => VNeutral $ NGlobal name $ evalArgTermsFuel (fuel - 1) env args
       TCase scrut alts => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env scrut) (evalAlts env alts)
       TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele i fi
       -- R3：记录更新原语的语义 = 单分支 case。
@@ -270,15 +270,15 @@ force defs sols fuel v =
           f2 = force defs sols (fuel - 1) f
         in case f2 of
           VLam _name _rig clo => force defs sols (fuel - 1) (applyClosure clo a)
-          VMeta m sp => force defs sols (fuel - 1) (VMeta m (append sp [a]))
-          VNeutral n => force defs sols (fuel - 1) (VNeutral (spineAppend n a))
+          VMeta m sp => force defs sols (fuel - 1) $ VMeta m $ append sp [a]
+          VNeutral n => force defs sols (fuel - 1) $ VNeutral $ spineAppend n a
           VType _ => VApp f2 a
           VPi _ _ _ _ _ => VApp f2 a
           VApp _ _ => VApp f2 a
           VCon c [] =>
             if c == natSuccCtor then
               case a of
-                VNat n => force defs sols (fuel - 1) (VNat (natSatAdd n 1))
+                VNat n => force defs sols (fuel - 1) $ VNat $ natSatAdd n 1
                 _ => VApp f2 a
             else
               VApp f2 a
@@ -341,7 +341,7 @@ export natValue : Int -> Value
 natValue n = VNat (natClamp n)
 
 export natValueMaybe : Int -> Maybe Value
-natValueMaybe n = Just (VNat (natClamp n))
+natValueMaybe n = Just $ VNat $ natClamp n
 
 export natValueToInt : Value -> Maybe Int
 natValueToInt (VInt n) = Just n
@@ -415,7 +415,7 @@ floatMagOfChars cs =
       p = floatSplitExp cs
       q = floatMantissaOf (firstOf p)
       k = secondOf p - secondOf q
-    in scaleFloatPow10 k (floatFromInt (firstOf q))
+    in scaleFloatPow10 k $ floatFromInt $ firstOf q
 
 -- | `e` / `E` 之前是尾数，之后是十进制指数（可带符号）。
 floatSplitExp : List Int -> (List Int, Int)
@@ -499,7 +499,7 @@ asFloat _ = Nothing
 floatPrim1 : List Value -> (Float -> Float) -> Maybe Value
 floatPrim1 [a] f =
   case asFloat a of
-    Just x => Just (VFloat (f x))
+    Just x => Just $ VFloat $ f x
     Nothing => Nothing
 floatPrim1 _ = Nothing
 
@@ -508,7 +508,7 @@ floatPrim2 [a, b] f =
   case asFloat a of
     Just x =>
       case asFloat b of
-        Just y => Just (VFloat (f x y))
+        Just y => Just $ VFloat $ f x y
         Nothing => Nothing
     Nothing => Nothing
 floatPrim2 _ = Nothing
@@ -518,7 +518,7 @@ floatBool2 [a, b] f =
   case asFloat a of
     Just x =>
       case asFloat b of
-        Just y => Just (VBool (f x y))
+        Just y => Just $ VBool $ f x y
         Nothing => Nothing
     Nothing => Nothing
 floatBool2 _ = Nothing
@@ -649,7 +649,7 @@ cmpInt a b = if a == b then 0 else if a < b then 0 - 1 else 1
 export genericPrim2 : List Value -> (Int -> Bool) -> Maybe Value
 genericPrim2 [a, b] pred =
   case genericCmp a b of
-    Just o => Just (VBool (pred o))
+    Just o => Just $ VBool $ pred o
     Nothing => Nothing
 genericPrim2 sp pred = Nothing
 
@@ -745,8 +745,8 @@ valueListEqFuel fuel _ _ = Just False
 export forceLabelArgs : HashMap String Term -> Sols -> Int -> Value -> Value
 forceLabelArgs defs sols fuel v =
   case force defs sols fuel v of
-    VNeutral (NGlobal g sp) => VNeutral (NGlobal g (map (\a => force defs sols fuel a) sp))
-    VNeutral (NVar name lvl sp) => VNeutral (NVar name lvl (map (\a => force defs sols fuel a) sp))
+    VNeutral (NGlobal g sp) => VNeutral $ NGlobal g $ map (\a => force defs sols fuel a) sp
+    VNeutral (NVar name lvl sp) => VNeutral $ NVar name lvl $ map (\a => force defs sols fuel a) sp
     other => other
 
 -- | 标签值是不是宿主标记（`HostOp`，含 `Named n HostOp`）。按值形状判断，不做 delta
@@ -882,12 +882,12 @@ primReduce defs sols fuel g sp =
           OpFloatSqrt => floatPrim1 sp floatSqrt
           OpStrFromFloat =>
             case sp of
-              [VFloat x] => Just (VStr (showFloatOf x))
+              [VFloat x] => Just $ VStr $ showFloatOf x
               _ => Nothing
           OpFloatFromInt => intPrim1 sp (\n => VFloat (floatFromInt n))
           OpIntFromFloat =>
             case sp of
-              [VFloat x] => Just (VInt (intFromFloat x))
+              [VFloat x] => Just $ VInt $ intFromFloat x
               _ => Nothing
           -- interp 边界（显式分类，见 docs/reference/primitives.md）：List 桥接依赖 base 的
           -- `Base.Data.List.List` 构造子表示，核心求值器无法安全构造；除零/运行期失败同理。
@@ -936,11 +936,11 @@ obsReduce g sp =
     Just (VInt 0)
   else if g == obsSpanIntrinsicName then
     case sp of
-      _ :: _ :: k :: _ => Just (applyValue k (VInt 0))
+      _ :: _ :: k :: _ => Just $ applyValue k $ VInt 0
       _ => Just (VInt 0)
   else if g == obsSpanLabIntrinsicName then
     case sp of
-      _ :: _ :: _ :: k :: _ => Just (applyValue k (VInt 0))
+      _ :: _ :: _ :: k :: _ => Just $ applyValue k $ VInt 0
       _ => Just (VInt 0)
   else
     Nothing
@@ -959,7 +959,7 @@ atPrim [a, b] =
   case asStr a of
     Just s =>
       case asInt b of
-        Just i => Just (VInt (strAtBytes s i))
+        Just i => Just $ VInt $ strAtBytes s i
         Nothing => Nothing
     Nothing => Nothing
 atPrim _ = Nothing
@@ -980,7 +980,7 @@ substringPrim [startV, lenV, strV] =
       case asInt lenV of
         Just len =>
           case asStr strV of
-            Just s => Just (VStr (substringBytes start len s))
+            Just s => Just $ VStr $ substringBytes start len s
             Nothing => Nothing
         Nothing => Nothing
     Nothing => Nothing
@@ -992,7 +992,7 @@ substringBytes start len s =
     n = strLength s
     st = if start < 0 then 0 else if start > n then n else start
     ln = if len < 0 then 0 else if st + len > n then n - st else len
-  in strPack (takeBytes ln (dropBytes st (strUnpack s)))
+  in strPack $ takeBytes ln $ dropBytes st $ strUnpack s
 
 takeBytes : Int -> List Int -> List Int
 takeBytes n xs =
@@ -1102,7 +1102,7 @@ normalizeNeutralFuel fuel defs sols evalFuel n =
     VNeutral n
   else
     case n of
-      NVar name level sp => VNeutral (NVar name level (map (normalizeFuel (fuel - 1) defs sols evalFuel) sp))
+      NVar name level sp => VNeutral $ NVar name level $ map (normalizeFuel (fuel - 1) defs sols evalFuel) sp
       NGlobal g sp =>
         let
           sp2 = map (normalizeFuel (fuel - 1) defs sols evalFuel) sp
@@ -1151,8 +1151,8 @@ quoteFuelWith rigs fuel depth v =
   else
     case v of
       VType l => TType l
-      VPi name implicit rig dom cod => TPi name implicit rig (quoteFuelWith rigs (fuel - 1) depth dom) (quoteFuelWith rigs (fuel - 1) (depth + 1) (applyClosure cod (freshVar name depth)))
-      VLam name rig clo => TLam name rig Nothing spanEmpty (quoteFuelWith rigs (fuel - 1) (depth + 1) (applyClosure clo (freshVar name depth)))
+      VPi name implicit rig dom cod => TPi name implicit rig (quoteFuelWith rigs (fuel - 1) depth dom) $ quoteFuelWith rigs (fuel - 1) (depth + 1) $ applyClosure cod $ freshVar name depth
+      VLam name rig clo => TLam name rig Nothing spanEmpty $ quoteFuelWith rigs (fuel - 1) (depth + 1) $ applyClosure clo $ freshVar name depth
       VNeutral n => quoteNeutralFuelWith rigs (fuel - 1) depth n
       VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
       VCon c args => TCon c (quoteArgValuesWith rigs (argRigsFor rigs c) (fuel - 1) depth args)
@@ -1164,7 +1164,7 @@ quoteFuelWith rigs fuel depth v =
       VStr s => TStr s
       VFloat x => TFloat (showFloatOf x)
       VBool b => TBool b
-      VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth (evalClosure th)) (quoteFuelWith rigs (fuel - 1) depth (evalClosure el))
+      VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth (evalClosure th)) $ quoteFuelWith rigs (fuel - 1) depth $ evalClosure el
 
 -- 分支绑定子的 level 约定：第一个实参 level 最低（quote 后 index 最大）。
 export quoteCaseAlt : Int -> VCaseAlt -> CaseAlt

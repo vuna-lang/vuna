@@ -465,7 +465,7 @@ rtFunc name frame body =
   in NativeFunc
     (nativeRtLabel name)
     actual
-    (append (nativePrologue actual) (append (mapRetTo endLabel body) (append [ILabel endLabel] nativeEpilogue)))
+    (append (nativePrologue actual) $ append (mapRetTo endLabel body) $ append [ILabel endLabel] nativeEpilogue)
     nativeRuntimeModule
 
 -- | 直接以 ret/exit 结束、无 prologue 的入口/陷阱。
@@ -483,7 +483,7 @@ nativeNameChar c = if isNativeNameChar c then strPack [c] else "_x${strFromInt c
 
 -- | Vuna 全限定名 -> 汇编标识符片段（只含 `[A-Za-z0-9_]`）。
 export nativeName : String -> String
-nativeName name = strPack (concatMap (\c => strUnpack (nativeNameChar c)) (strUnpack name))
+nativeName name = strPack $ concatMap (\c => strUnpack (nativeNameChar c)) $ strUnpack name
 
 -- | 用户定义的函数标签。
 export nativeFuncLabel : String -> String

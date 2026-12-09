@@ -148,7 +148,7 @@ encSpan : Span -> List String -> List String
 encSpan sp acc =
   encStr
     sp.spanFile
-    (encInt sp.spanStartLine (encInt sp.spanStartCol (encInt sp.spanEndLine (encInt sp.spanEndCol (encInt sp.spanStartOffset (encInt sp.spanEndOffset acc))))))
+    (encInt sp.spanStartLine $ encInt sp.spanStartCol $ encInt sp.spanEndLine $ encInt sp.spanEndCol $ encInt sp.spanStartOffset $ encInt sp.spanEndOffset acc)
 
 decSpan : Int -> Cur -> Maybe (Span, Cur)
 decSpan fuel c =
@@ -188,7 +188,7 @@ encLabel l acc =
   encMaybe
     encSpan
     l.labelSpan
-    (encStr l.labelText (encTag (styleTag l.labelStyle) (encMaybe encSpan l.labelProvenance acc)))
+    (encStr l.labelText $ encTag (styleTag l.labelStyle) $ encMaybe encSpan l.labelProvenance acc)
 
 decLabel : Int -> Cur -> Maybe (Label, Cur)
 decLabel fuel c =
@@ -248,7 +248,7 @@ encCall : CallInfo -> List String -> List String
 encCall ci acc =
   encStr
     ci.callCallee
-    (encStr ci.callArg (encStr ci.callRelation (encMaybe encSpan ci.callSpan acc)))
+    (encStr ci.callArg $ encStr ci.callRelation $ encMaybe encSpan ci.callSpan acc)
 
 decCall : Int -> Cur -> Maybe (CallInfo, Cur)
 decCall fuel c =
@@ -264,10 +264,10 @@ encField (FieldName s) acc = encTag 2 (encStr s acc)
 encField (FieldCandidates cs) acc = encTag 3 (encList encCandidate cs acc)
 encField (FieldCall ci) acc = encTag 4 (encCall ci acc)
 encField (FieldQuantity name declared observed) acc =
-  encTag 5 (encStr name (encInt declared (encInt observed acc)))
+  encTag 5 $ encStr name $ encInt declared $ encInt observed acc
 encField (FieldEffect s) acc = encTag 6 (encStr s acc)
 encField (FieldModule s) acc = encTag 7 (encStr s acc)
-encField (FieldSpan name sp) acc = encTag 8 (encStr name (encSpan sp acc))
+encField (FieldSpan name sp) acc = encTag 8 $ encStr name $ encSpan sp acc
 encField (FieldNote s) acc = encTag 9 (encStr s acc)
 
 decField : Int -> Cur -> Maybe (DiagField, Cur)
@@ -304,7 +304,7 @@ decOrigin fuel c =
 
 encIce : IceInfo -> List String -> List String
 encIce (IceInfo iphase ifn iinv ifp ihint) acc =
-  encTag (phaseTag iphase) (encStr ifn (encStr iinv (encStr ifp (encStr ihint acc))))
+  encTag (phaseTag iphase) $ encStr ifn $ encStr iinv $ encStr ifp $ encStr ihint acc
 
 decIce : Int -> Cur -> Maybe (IceInfo, Cur)
 decIce fuel c =
@@ -334,13 +334,13 @@ encDiagListGo (d :: rest) acc = encDiag d (encDiagListGo rest acc)
 encTrace : TraceFrame -> List String -> List String
 -- trace 子帧不落缓存（生产侧只生成单层；如未来需要嵌套，bump diag codec）。
 encTrace (TraceFrame tphase ttext tsp _tkids) acc =
-  encTag (phaseTag tphase) (encStr ttext (encMaybe encSpan tsp ("[0:" :: acc)))
+  encTag (phaseTag tphase) $ encStr ttext $ encMaybe encSpan tsp ("[0:" :: acc)
 
 encDiag : Diagnostic -> List String -> List String
 encDiag (Diagnostic did dsev dphase dcat dcode dmsg dlabels dfields dtrace dnotes dsugs dorigin dkids dinternal dice dabsent dstab) acc =
   encInt
     did
-    (encTag (sevTag dsev) (encTag (phaseTag dphase) (encTag (catTag dcat) (encStr dcode (encStr dmsg (encList encLabel dlabels (encList encField dfields (encList encTrace dtrace (encList encStr dnotes (encList encSuggestion dsugs (encOrigin dorigin (encDiagList dkids (encBool dinternal (encMaybe encIce dice (encMaybe absentEnc dabsent (encTag (stabilityTag dstab) acc))))))))))))))))
+    (encTag (sevTag dsev) $ encTag (phaseTag dphase) $ encTag (catTag dcat) $ encStr dcode $ encStr dmsg $ encList encLabel dlabels $ encList encField dfields $ encList encTrace dtrace $ encList encStr dnotes $ encList encSuggestion dsugs $ encOrigin dorigin $ encDiagList dkids $ encBool dinternal $ encMaybe encIce dice $ encMaybe absentEnc dabsent $ encTag (stabilityTag dstab) acc)
 
 decDiag : Int -> Cur -> Maybe (Diagnostic, Cur)
 decDiag fuel c =

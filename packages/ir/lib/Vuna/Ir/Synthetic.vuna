@@ -121,7 +121,7 @@ effCaseToLetAltM fuel m =
   else
     case m of
       Nothing => Nothing
-      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (effCaseToLet (fuel - 1) a.irAltBody))
+      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ effCaseToLet (fuel - 1) a.irAltBody
 
 export effCaseToLetDef : IrDef -> IrDef
 effCaseToLetDef (IrDef n ar deps sigTy body r g sp) =

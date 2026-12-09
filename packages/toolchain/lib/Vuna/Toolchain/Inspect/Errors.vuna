@@ -83,7 +83,7 @@ allInfos : List Info
 allInfos =
   append
     (map tcInfo tcAll)
-    (append (map cgInfo cgAll) (append (map icInfo icAll) (append (map lexInfo lexAll) (append (map psInfo psAll) (append (map rnInfo rnAll) (append (map pkgInfo pkgAll) (append (map warnInfo warnAll) (append (map ldInfo ldAll) (map lintInfo lintAll)))))))))
+    (append (map cgInfo cgAll) $ append (map icInfo icAll) $ append (map lexInfo lexAll) $ append (map psInfo psAll) $ append (map rnInfo rnAll) $ append (map pkgInfo pkgAll) $ append (map warnInfo warnAll) $ append (map ldInfo ldAll) $ map lintInfo lintAll)
 
 -- | 内部：按错误码精确查找。
 findInfo : String -> List Info -> Maybe Info
@@ -187,7 +187,7 @@ infoJson i =
   do
     example <- exampleOf i.infoCode
     pure
-      ("{" ++ join "," [field "code" (jsonQuote i.infoCode), field "message" (jsonQuote i.infoTemplate), field "meaning" (jsonQuote i.infoDesc), field "severity" (jsonQuote (diagSeverityOf (codeDomain i.infoCode))), field "phase" (jsonQuote (diagPhaseOf (codeDomain i.infoCode))), field "category" (jsonQuote (diagCategoryOf (codeDomain i.infoCode))), field "example" (maybeJsonString example)] ++ "}")
+      ("{" ++ join "," [field "code" (jsonQuote i.infoCode), field "message" (jsonQuote i.infoTemplate), field "meaning" (jsonQuote i.infoDesc), field "severity" (jsonQuote $ diagSeverityOf $ codeDomain i.infoCode), field "phase" (jsonQuote $ diagPhaseOf $ codeDomain i.infoCode), field "category" (jsonQuote $ diagCategoryOf $ codeDomain i.infoCode), field "example" (maybeJsonString example)] ++ "}")
 
 -- | 内部：`"key":value` 片段（`value` 已渲染好，可以是字符串、`null` 或 `true`/`false`）。
 field : String -> String -> String

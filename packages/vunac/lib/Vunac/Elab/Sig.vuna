@@ -52,7 +52,7 @@ exprMaxAppArity pname e = foldExpr (addMaxAppArity pname) 0 e
 
 addMaxAppArity : String -> Int -> Expr -> Int
 addMaxAppArity pname acc (EApp (EVar f _) args _) =
-  if f == pname then maxInt2 acc (natToInt (length args)) else acc
+  if f == pname then maxInt2 acc $ natToInt $ length args else acc
 addMaxAppArity pname acc (EVar _ _) = acc
 addMaxAppArity pname acc (EInt _ _) = acc
 addMaxAppArity pname acc (EStr _ _) = acc
@@ -351,7 +351,7 @@ quantifySigGroup bannedLocal paramKinds ctx ty sp =
   let
     scan = scanSigExprs paramKinds (append ctx [ty])
     lower = nubNames scan.stLower
-    names = keepOut bannedLocal (dropPiBound lower (piBoundNames ty))
+    names = keepOut bannedLocal $ dropPiBound lower $ piBoundNames ty
     memberOverrides = memberDomainOverrides ctx
   in quantifyTopKindsWith (kindOverrideOf memberOverrides scan) names scan ty sp
 

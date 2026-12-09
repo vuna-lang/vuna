@@ -77,7 +77,7 @@ printHelp : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, Stdi
 printHelp path =
   case helpForPath path of
     Just text => printText text
-    Nothing => printText (unknownCommandText (join " " path))
+    Nothing => printText $ unknownCommandText $ join " " path
 
 -- | 内部：分派——查接线表，未知命令给建议。
 dispatch : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, StdinOp, TtyOp] Int

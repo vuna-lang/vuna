@@ -384,12 +384,12 @@ irStringsOf (IrLet _ scrut body) = append (irStringsOf scrut) (irStringsOf body)
 irStringsOf (IrLam _ _ body) = irStringsOf body
 irStringsOf (IrApp _ f a) = append (irStringsOf f) (irStringsOf a)
 irStringsOf (IrTail inner) = irStringsOf inner
-irStringsOf (IrIf c t e) = append (irStringsOf c) (append (irStringsOf t) (irStringsOf e))
+irStringsOf (IrIf c t e) = append (irStringsOf c) $ append (irStringsOf t) $ irStringsOf e
 irStringsOf (IrCase _ _ scrut alts) = append (irStringsOf scrut) (concatMap irStringsOfAlt alts)
 irStringsOf (IrNatCase scrut _ z s c) =
   append
     (irStringsOf scrut)
-    (append (irStringsOfAltMaybe z) (append (irStringsOfAltMaybe s) (irStringsOfAltMaybe c)))
+    (append (irStringsOfAltMaybe z) $ append (irStringsOfAltMaybe s) $ irStringsOfAltMaybe c)
 irStringsOf (IrConcatMany parts) = concatMap irStringsOf parts
 irStringsOf (IrEffThunk _ _ _ _ prim) = irStringsOf prim
 irStringsOf (IrVar _) = []
@@ -423,12 +423,12 @@ irFloatLitsOf (IrLet _ scrut body) = append (irFloatLitsOf scrut) (irFloatLitsOf
 irFloatLitsOf (IrLam _ _ body) = irFloatLitsOf body
 irFloatLitsOf (IrApp _ f a) = append (irFloatLitsOf f) (irFloatLitsOf a)
 irFloatLitsOf (IrTail inner) = irFloatLitsOf inner
-irFloatLitsOf (IrIf c t e) = append (irFloatLitsOf c) (append (irFloatLitsOf t) (irFloatLitsOf e))
+irFloatLitsOf (IrIf c t e) = append (irFloatLitsOf c) $ append (irFloatLitsOf t) $ irFloatLitsOf e
 irFloatLitsOf (IrCase _ _ scrut alts) = append (irFloatLitsOf scrut) (concatMap floatsOfAlt alts)
 irFloatLitsOf (IrNatCase scrut _ z s c) =
   append
     (irFloatLitsOf scrut)
-    (append (floatsOfAltMaybe z) (append (floatsOfAltMaybe s) (floatsOfAltMaybe c)))
+    (append (floatsOfAltMaybe z) $ append (floatsOfAltMaybe s) $ floatsOfAltMaybe c)
 irFloatLitsOf (IrConcatMany parts) = concatMap irFloatLitsOf parts
 irFloatLitsOf (IrEffThunk _ _ _ _ prim) = irFloatLitsOf prim
 irFloatLitsOf (IrVar _) = []
@@ -467,12 +467,12 @@ irGlobalsOf (IrCast _ _ e) = irGlobalsOf e
 irGlobalsOf (IrLet _ v body) = append (irGlobalsOf v) (irGlobalsOf body)
 irGlobalsOf (IrLam _ _ body) = irGlobalsOf body
 irGlobalsOf (IrApp _ f a) = append (irGlobalsOf f) (irGlobalsOf a)
-irGlobalsOf (IrIf c t e) = append (irGlobalsOf c) (append (irGlobalsOf t) (irGlobalsOf e))
+irGlobalsOf (IrIf c t e) = append (irGlobalsOf c) $ append (irGlobalsOf t) $ irGlobalsOf e
 irGlobalsOf (IrCase _ _ sc alts) = append (irGlobalsOf sc) (concatMap globalsOfAlt alts)
 irGlobalsOf (IrNatCase sc _ z su c) =
   append
     (irGlobalsOf sc)
-    (append (globalsOfAltMaybe z) (append (globalsOfAltMaybe su) (globalsOfAltMaybe c)))
+    (append (globalsOfAltMaybe z) $ append (globalsOfAltMaybe su) $ globalsOfAltMaybe c)
 irGlobalsOf (IrConcatMany xs) = concatMap irGlobalsOf xs
 irGlobalsOf (IrEffThunk _ _ _ _ p) = irGlobalsOf p
 irGlobalsOf (IrTail inner) = irGlobalsOf inner
@@ -516,7 +516,7 @@ refsOfDef : (String -> Bool) -> IrDef -> List String
 refsOfDef keepDep d =
   case irDefBody d of
     Nothing => filter keepDep (irDefDeps d)
-    Just b => append (irGlobalsOf b) (filter keepDep (irDefDeps d))
+    Just b => append (irGlobalsOf b) $ filter keepDep $ irDefDeps d
 
 closeRefsByRefs : Int -> HashMap String IrDef -> (String -> Bool) -> List String -> HashMap String Bool -> HashMap String Bool
 closeRefsByRefs fuel tbl keepDep work seen =

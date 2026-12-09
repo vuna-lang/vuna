@@ -233,7 +233,7 @@ splitFirstColonChars (c :: rest) acc =
 
 -- | 内部：按字符反转字符串。
 reverseString : String -> String
-reverseString s = strPack (reverse (strUnpack s))
+reverseString s = strPack $ reverse $ strUnpack s
 
 -- | 内部：非负十进制整数解析（空串或含非数字 = `Nothing`）。
 nonNegIntOf : String -> Maybe Int

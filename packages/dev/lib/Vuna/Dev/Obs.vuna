@@ -161,7 +161,7 @@ baselineOf parsed =
         traceR <- readTraceFull path
         case traceR of
           ErrC e => pure (err "baseline: ${diagText e}")
-          OkC trace => pure (OkC (Just (summarizeTrace trace)))
+          OkC trace => pure $ OkC $ Just $ summarizeTrace trace
 
 -- | 内部：逐个 TRACE 读入并输出摘要；首个非 0 退出码即停（不吞错误）。空列表返回 0，
 -- 「没有 TRACE」的用法错误由调用方挡掉。
@@ -182,11 +182,11 @@ emitSummary : Member nConsole ConsoleOp r => Parsed -> Int -> Maybe ObsSummary -
 emitSummary parsed threshold Nothing path summary =
   if flagSet parsed "json" then
     do
-      _ <- obsLine (renderJson (summaryJson summary))
+      _ <- obsLine $ renderJson $ summaryJson summary
       pure 0
   else
     do
-      rows <- pure (append (append ["trace: ${path}"] (renderStageTable summary)) (append (renderCounterTable summary) (renderSampleSection summary)))
+      rows <- pure $ append (append ["trace: ${path}"] (renderStageTable summary)) $ append (renderCounterTable summary) $ renderSampleSection summary
       _ <- printRows rows
       pure 0
 emitSummary parsed threshold (Just baseSummary) path summary =
@@ -205,11 +205,11 @@ emitDeltaGo parsed threshold summary path deltas =
     exceeds = maxPct > threshold
   in if flagSet parsed "json" then
     do
-      _ <- obsLine (renderJson (summaryWithBaselineJson summary deltas))
+      _ <- obsLine $ renderJson $ summaryWithBaselineJson summary deltas
       pure (if exceeds then 1 else 0)
   else
     do
-      rows <- pure (append ["trace: ${path}"] (append (renderStageTable summary) (renderDeltaTable deltas)))
+      rows <- pure $ append ["trace: ${path}"] $ append (renderStageTable summary) $ renderDeltaTable deltas
       _ <- printRows rows
       if exceeds then
         do

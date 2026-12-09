@@ -445,7 +445,7 @@ encCachedProgram cp acc =
   encList
     encDtData
     cp.cachedDatas
-    (encList encDtDef cp.cachedDefs (encList encGlobalPair cp.cachedGlobals (encList encDtInst cp.cachedInsts (encList encDtClass cp.cachedClasses (encList encStr cp.cachedOpaque acc)))))
+    (encList encDtDef cp.cachedDefs $ encList encGlobalPair cp.cachedGlobals $ encList encDtInst cp.cachedInsts $ encList encDtClass cp.cachedClasses $ encList encStr cp.cachedOpaque acc)
 
 encGlobalPair : (String, Term) -> List String -> List String
 encGlobalPair (n, t) acc = encStr n (encTerm t acc)
@@ -466,7 +466,7 @@ decCachedProgram fuel c =
 -- | 定义位置表条目：vuna 全名 → (spanFile, spanStartLine)。模块状态自带这张表
 -- （`#line` / 运行时回溯不依赖模块源码）。
 export encDefLoc : (String, String, Int) -> List String -> List String
-encDefLoc (name, file, line) acc = encStr name (encStr file (encInt line acc))
+encDefLoc (name, file, line) acc = encStr name $ encStr file $ encInt line acc
 
 export decDefLoc : Int -> Cur -> Maybe ((String, String, Int), Cur)
 decDefLoc fuel c =

@@ -226,7 +226,7 @@ flushSarif code o =
     do
       if o.optWithSources then
         do
-          sources <- sourcePairsEff (reverse (collectLabelFiles shown []))
+          sources <- sourcePairsEff $ reverse $ collectLabelFiles shown []
           _ <- consolePrint (renderJsonListWithSources o.optDiagLang shown sources ++ "\n")
           pure code
       else
@@ -478,7 +478,7 @@ sourceRefEff file =
       if exists then
         do
           text <- fsReadFile abs
-          pure (strFromInt (Vunac.Loader.CompilerId.textHashOf text))
+          pure $ strFromInt $ Vunac.Loader.CompilerId.textHashOf text
       else
         pure ""
     root <- findPkgRootGo 12 (dirOf abs)
@@ -578,7 +578,7 @@ runCompilerCliFor prog args =
       helpFor prog
     else
       do
-        r <- runCompilerCliFor1 prog (stripFailFast (stripWithSources (stripShowCascade (firstOf strippedContinue)))) opts
+        r <- runCompilerCliFor1 prog (stripFailFast $ stripWithSources $ stripShowCascade $ firstOf strippedContinue) opts
         flushSarif (firstOf r) (secondOf r)
 
 -- 剥离 `--max-errors N`（写入全局上限；缺省 20，0 = 不限）。
@@ -995,7 +995,7 @@ checkSpawnArgs o dir =
     maxArgs = if o.optMaxErrors > 0 then ["--max-errors", strFromInt o.optMaxErrors] else []
   in append
     base3
-    (append langArgs (append maxArgs (append cascadeArgs (append sourceArgs (append failFastArgs explainArgs)))))
+    (append langArgs $ append maxArgs $ append cascadeArgs $ append sourceArgs $ append failFastArgs explainArgs)
 
 -- 机器格式（json/sarif）的判定：这些格式要求 stdout **恰好一份**文档。
 isMachineFormat : String -> Bool
@@ -1069,7 +1069,7 @@ checkMembersParallel members code o =
       mapEff (
           \pkg =>
             do
-              pid <- childSpawn (checkSpawnArgs o (packageDir pkg))
+              pid <- childSpawn $ checkSpawnArgs o $ packageDir pkg
               pure (pkg, pid)
         ) members
     codes <- mapEff (\pr => childWait (secondOf pr)) started
@@ -1358,12 +1358,12 @@ applyCheckPolicy o ds =
         pure (
             case suppsR of
               ErrC e => ErrC e
-              OkC supps => OkC (filter (keepDiagnostic supps) (applyCheckRules rules ds))
+              OkC supps => OkC $ filter (keepDiagnostic supps) $ applyCheckRules rules ds
           )
 
 -- | 读取涉及 warning 的文件并解析抑制指令；读不到源码时按空抑制表处理。
 loadSuppressions : Member nFs FsOp r => List String -> List (String, CheckSuppression) -> Eff r (Check (List (String, CheckSuppression)))
-loadSuppressions [] acc = pure (OkC (reverse acc))
+loadSuppressions [] acc = pure $ OkC $ reverse acc
 loadSuppressions (path :: rest) acc =
   do
     exists <- fsFileExists path
@@ -1488,7 +1488,7 @@ collectCheckTestSources pkg =
         if hasTyped then
           do
             typedNames <- fsReadDir "${testDir}/Typed"
-            pure (map (\n => "${testDir}/Typed/${n}") (filter isVunaName typedNames))
+            pure $ map (\n => "${testDir}/Typed/${n}") $ filter isVunaName typedNames
         else
           pure []
 
@@ -1803,7 +1803,7 @@ buildRun noCompile dir outM pkgM entryM o =
               Just _ => pure False
               Nothing => isSingleLibraryPackage (workspaceAllPackages workspace)
           if libOnly then
-            withOpts o (printErr (libraryOnlyMessage (workspaceAllPackages workspace)))
+            withOpts o $ printErr $ libraryOnlyMessage $ workspaceAllPackages workspace
           else
             case selectBuildTargets pkgM (workspaceAllPackages workspace) of
               ErrC e => printDiag o e

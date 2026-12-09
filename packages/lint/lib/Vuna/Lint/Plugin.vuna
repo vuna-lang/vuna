@@ -50,7 +50,7 @@ printHelp : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, StdinOp] Int
 printHelp path =
   case helpForPathIn commands noDelegated path of
     Just text => printText text
-    Nothing => printText (unknownCommandText (join " " path))
+    Nothing => printText $ unknownCommandText $ join " " path
 
 -- | 内部：分派——本插件只有 `lint` 一条命令。
 dispatch : List String -> Eff [FsOp, ConsoleOp, EnvOp, ProcessOp, StdinOp] Int

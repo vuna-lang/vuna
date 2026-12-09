@@ -190,7 +190,7 @@ messageWithExtras d =
   let
     notes = map (\n => "note: ${n}") d.diagNotes
     fixes = map suggestionHelp d.diagSuggestions
-  in join "\n" (append [d.diagMessage] (append notes fixes))
+  in join "\n" $ append [d.diagMessage] $ append notes fixes
 
 -- | 内部：建议的展示行（`help: <标题>`）。
 suggestionHelp : Suggestion -> String
@@ -376,7 +376,7 @@ buildSession ctx label text modName =
           in do
             manifestInfo <- sourceInfoForPath "${contextDir ctx}/vuna.toml"
             key <- ctxKeyOf ctx
-            pure (Just (DiagCache label key ctx (Just tool) clean builtSec (append tool.tcStats [manifestInfo]) Nothing emptyFixityEnv emptyLintConfigEnv))
+            pure $ Just $ DiagCache label key ctx (Just tool) clean builtSec (append tool.tcStats [manifestInfo]) Nothing emptyFixityEnv emptyLintConfigEnv
 
 -- | 内部：会话里的工具接口可用且闭包未扩大 ⇒ 直接复用；否则（一次）重建。
 usableSession : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Maybe DiagCache -> PackageContext -> String -> String -> Maybe String -> List Import -> Eff r (Maybe DiagCache)
@@ -581,7 +581,7 @@ findingDiagJson f =
         LintWarn => 2
         LintOff => 2
   in JObj
-    (append [("range", lspRange f.findingLine f.findingCol f.findingEndLine f.findingEndCol), ("severity", JNum sev), ("source", JStr "vuna")] (append (if f.findingCode == "" then [] else [("code", JStr f.findingCode)]) (append [("message", JStr f.findingMessage)] (if f.findingCode == "" then [] else [("codeDescription", JObj [("href", JStr "https://github.com/vuna-lang/vuna/blob/main/docs/reference/lint.md")])]))))
+    (append [("range", lspRange f.findingLine f.findingCol f.findingEndLine f.findingEndCol), ("severity", JNum sev), ("source", JStr "vuna")] $ append (if f.findingCode == "" then [] else [("code", JStr f.findingCode)]) $ append [("message", JStr f.findingMessage)] (if f.findingCode == "" then [] else [("codeDescription", JObj [("href", JStr "https://github.com/vuna-lang/vuna/blob/main/docs/reference/lint.md")])]))
 
 -- ---------------------------------------------------------------
 -- 一次请求的完整诊断链
@@ -640,7 +640,7 @@ diagnosticsForCached cache uri text =
                             case cache2 of
                               Just _ => Just (firstOf linted)
                               Nothing => Nothing
-                        in pure (cache3, label, append warns (append (secondOf linted) (filter (diagOwns label) (dedupeWarnings errs))))
+                        in pure (cache3, label, append warns (append (secondOf linted) $ filter (diagOwns label) $ dedupeWarnings errs))
 
 -- | 洞目标（hover / case split）：URI + buffer 文本 → （新缓存,（是否依赖完整, 目标列表））。
 -- 三级来源：1) 增量装配（依赖包接口 + 本包干净模块预置，import 闭包不再逐个从磁盘 parse +

@@ -65,7 +65,7 @@ contentKey s = digestIntOf (prehashOfString s)
 -- | **内容地址**（64 位十六进制）：`digestHex (digestOfString (prehashOfString s))`。
 -- 与 `contentKey` 同一折叠，输出可展示/可比较的地址（ast 缓存 key、内容寻址文件名）。
 export contentAddress : String -> String
-contentAddress s = digestHex (digestOfString (prehashOfString s))
+contentAddress s = digestHex $ digestOfString $ prehashOfString s
 
 -- | 一次预折叠同时给出内容键与内容地址：`(contentKey s, contentAddress s)`。
 --
@@ -225,19 +225,19 @@ rotrC x n m = bor (shr32 x n) (shl32 x m)
 
 -- | 小写 sigma0：`rotr 7 ^ rotr 18 ^ shr 3`。
 sigma0Small : Int -> Int
-sigma0Small x = bxor (rotrC x 7 25) (bxor (rotrC x 18 14) (shr32 x 3))
+sigma0Small x = bxor (rotrC x 7 25) $ bxor (rotrC x 18 14) $ shr32 x 3
 
 -- | 小写 sigma1：`rotr 17 ^ rotr 19 ^ shr 10`。
 sigma1Small : Int -> Int
-sigma1Small x = bxor (rotrC x 17 15) (bxor (rotrC x 19 13) (shr32 x 10))
+sigma1Small x = bxor (rotrC x 17 15) $ bxor (rotrC x 19 13) $ shr32 x 10
 
 -- | 大写 Sigma0：`rotr 2 ^ rotr 13 ^ rotr 22`。
 bigSigma0 : Int -> Int
-bigSigma0 x = bxor (rotrC x 2 30) (bxor (rotrC x 13 19) (rotrC x 22 10))
+bigSigma0 x = bxor (rotrC x 2 30) $ bxor (rotrC x 13 19) $ rotrC x 22 10
 
 -- | 大写 Sigma1：`rotr 6 ^ rotr 11 ^ rotr 25`。
 bigSigma1 : Int -> Int
-bigSigma1 x = bxor (rotrC x 6 26) (bxor (rotrC x 11 21) (rotrC x 25 7))
+bigSigma1 x = bxor (rotrC x 6 26) $ bxor (rotrC x 11 21) $ rotrC x 25 7
 
 -- 消息表扩展：以 16 字为一组，组内用 16 个局部量一次展开。窗口只解构一次，
 -- 组内依赖直接用 `let` 绑定的名字表达，不维护滑动窗口。
@@ -270,7 +270,7 @@ ch32 e f g = bxor (band e f) (band (bnot e) g)
 
 -- | `maj`：三者多数。
 maj32 : Int -> Int -> Int -> Int
-maj32 a b c = bxor (band a b) (bxor (band a c) (band b c))
+maj32 a b c = bxor (band a b) $ bxor (band a c) $ band b c
 
 -- | 16 轮压缩：状态以 8 个参数传递，消息与轮常量按序消费（列表头 O(1)）。
 rounds16 : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> List Int -> List Int -> List Int
@@ -320,11 +320,11 @@ zipAdd xs _ = xs
 
 -- | 处理一个 64 字节块：更新 8 字状态。
 compressBlock : List Int -> List Int -> List Int
-compressBlock st block = zipAdd st (compress st (chunkWords block))
+compressBlock st block = zipAdd st $ compress st $ chunkWords block
 
 -- | SHA-256：字节序列 → 8 个 32-bit 大端字。
 sha256Bytes : List Int -> List Int
-sha256Bytes bytes = foldl compressBlock shaInit (chunk64 (padMessage bytes))
+sha256Bytes bytes = foldl compressBlock shaInit $ chunk64 $ padMessage bytes
 
 -- ---------------------------------------------------------------
 -- SHA-256（字符串直读版：不建逐字节列表）
@@ -385,7 +385,7 @@ blocksGo s n total k b st =
   if k <= 0 then
     st
   else
-    blocksGo s n total (k - 1) (b + 1) (zipAdd st (compress st (chunkWordsString s n total b)))
+    blocksGo s n total (k - 1) (b + 1) $ zipAdd st $ compress st $ chunkWordsString s n total b
 
 -- | 字符串 → 8 个 32-bit 大端字（语义与 `sha256Bytes (strUnpack s)` 相同）。
 sha256OfString : String -> List Int

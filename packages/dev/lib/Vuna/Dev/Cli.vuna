@@ -119,7 +119,7 @@ runDumpMixed out names dir =
       OkC localText =>
         do
           native <- dumpNativeOnly natives dir
-          if firstOf native /= 0 then pure (firstOf native) else emitOut out (join "\n\n" (filter (\t => t /= "") [localText, secondOf native]))
+          if firstOf native /= 0 then pure (firstOf native) else emitOut out $ join "\n\n" $ filter (\t => t /= "") [localText, secondOf native]
 
 -- | 内部：native pass / repr 由调试入口批量输出（`--only` 可重复）。用 `--out` 落临时文件，
 -- 工具侧再拼接到本地文本里；退出码非 0 时保留子进程已打印的错误。

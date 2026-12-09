@@ -340,7 +340,7 @@ writeStateOfModEff ctx m st =
     prev <- if length (msDefLocsOf st) > 0 then pure Nothing else readStateOfModEff ctx m
     let
       st2 = mergeDefLocsFrom prev st
-    in obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff tag (stateCodecOf m.cmAddr) path (encModuleState st2))
+    in obsSpanEff "vuna.cache.write" "vuna.cache" $ storeWriteIfChangedEff tag (stateCodecOf m.cmAddr) path $ encModuleState st2
 
 -- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
 export writeStates : Member nFs FsOp r, Member nEnv EnvOp r => PackageContext -> List ClosureMod -> List ModuleState -> Eff r Int

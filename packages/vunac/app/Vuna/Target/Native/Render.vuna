@@ -191,7 +191,7 @@ padOct c =
   in "${strFromInt a}${strFromInt b}${strFromInt d}"
 
 asmString : String -> String
-asmString s = strPack (concatMap (\c => strUnpack (asmEscapeChar c)) (strUnpack s))
+asmString s = strPack $ concatMap (\c => strUnpack (asmEscapeChar c)) $ strUnpack s
 
 renderRodata : NativeRodata -> List String
 renderRodata d = [".globl ${d.nrLabel}", "${d.nrLabel}:", indent ".ascii \"${asmString d.nrText}\""]
@@ -214,7 +214,7 @@ renderBss b =
   let
     alignLine = if b.nbAlign > 0 then [".align ${strFromInt b.nbAlign}"] else []
     dataLine = if b.nbSize > 0 then [indent ".zero ${strFromInt b.nbSize}"] else []
-  in append [".globl ${b.nbLabel}"] (append alignLine (append ["${b.nbLabel}:"] dataLine))
+  in append [".globl ${b.nbLabel}"] $ append alignLine $ append ["${b.nbLabel}:"] dataLine
 
 renderClosure : NativeClosure -> List String
 renderClosure c =
@@ -282,12 +282,12 @@ renderProgramFile p key =
     rodataFloats = concatMap renderFloatLit (floatsOfKey key p.npModuleFloats)
     rodataConsts = if isRuntime then concatMap renderRodata p.npRodata else []
     rodataClosures = if isRuntime then concatMap renderClosure p.npClosures else []
-    rodataPart = append rodataConsts (append rodataClosures (append rodataLits rodataFloats))
+    rodataPart = append rodataConsts $ append rodataClosures $ append rodataLits rodataFloats
     rodataSection = if isEmpty rodataPart then [] else ".section .rodata" :: rodataPart
     bssPart = if isRuntime then concatMap renderBss p.npBss else []
     bssSection = if isEmpty bssPart then [] else ".section .bss" :: bssPart
     textSection = ".section .text" :: concatMap renderFunc funcs
-    body = append [".intel_syntax noprefix"] (append rodataSection (append bssSection textSection))
+    body = append [".intel_syntax noprefix"] $ append rodataSection $ append bssSection textSection
   in join "\n" (append body [".section .note.GNU-stack,\"\",@progbits"]) ++ "\n"
 
 -- | 程序 -> 文件集（相对路径, 文本）。`runtime.s` 携带 `.rodata` 常量、`.bss` 与

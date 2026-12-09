@@ -229,7 +229,7 @@ anfAltMaybe fuel next m =
       Just a =>
         let
           b = anf (fuel - 1) next a.irAltBody
-        in AnfAltM (Just (IrAlt a.irAltCtor a.irAltBinders (letsIn b.anfLets b.anfExpr))) b.anfNext
+        in AnfAltM (Just $ IrAlt a.irAltCtor a.irAltBinders $ letsIn b.anfLets b.anfExpr) b.anfNext
 
 -- | 统计本定义里已有的 `__anf<n>` binder 个数。第二次 ANF（CPS 输出再规范化）必须从
 --   高一位的编号开始，否则会与第一次 ANF 的 binder 同名，后端按名字解析时会静默错绑。

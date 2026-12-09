@@ -93,9 +93,9 @@ clauseGlobalsOf fuel e =
       IrLet _ rhs body => append (clauseGlobalsOf (fuel - 1) rhs) (clauseGlobalsOf (fuel - 1) body)
       IrLam _ _ body => clauseGlobalsOf (fuel - 1) body
       IrTail inner => clauseGlobalsOf (fuel - 1) inner
-      IrIf c t el => append (clauseGlobalsOf (fuel - 1) c) (append (clauseGlobalsOf (fuel - 1) t) (clauseGlobalsOf (fuel - 1) el))
+      IrIf c t el => append (clauseGlobalsOf (fuel - 1) c) $ append (clauseGlobalsOf (fuel - 1) t) $ clauseGlobalsOf (fuel - 1) el
       IrCase _ _ sc alts => append (clauseGlobalsOf (fuel - 1) sc) (clauseGlobalsOfAlts (fuel - 1) alts)
-      IrNatCase sc _ z su ca => append (clauseGlobalsOf (fuel - 1) sc) (append (clauseGlobalsOfAltM (fuel - 1) z) (append (clauseGlobalsOfAltM (fuel - 1) su) (clauseGlobalsOfAltM (fuel - 1) ca)))
+      IrNatCase sc _ z su ca => append (clauseGlobalsOf (fuel - 1) sc) $ append (clauseGlobalsOfAltM (fuel - 1) z) $ append (clauseGlobalsOfAltM (fuel - 1) su) $ clauseGlobalsOfAltM (fuel - 1) ca
       IrConcatMany xs => clauseGlobalsOfList (fuel - 1) xs
       IrEffThunk _ _ _ _ prim => clauseGlobalsOf (fuel - 1) prim
       IrVar _ => []
@@ -240,7 +240,7 @@ expandOpH clones opH0 =
   case stripClauseWrap opH0 of
     IrGlobal g =>
       case lookupClone clones g of
-        Just c => Just (ClauseInfo (IrGlobal (irDefName (cloneDefOf c))) (cloneAnswerOf c))
+        Just c => Just $ ClauseInfo (IrGlobal $ irDefName $ cloneDefOf c) $ cloneAnswerOf c
         Nothing => Nothing
     _ => transformClause False opH0
 
@@ -390,7 +390,7 @@ substArgsAltM fuel env m =
   else
     case m of
       Nothing => Nothing
-      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (substArgs (fuel - 1) env a.irAltBody))
+      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ substArgs (fuel - 1) env a.irAltBody
 
 -- | 命中的包装调用原地代换；没命中的应用重建 head / 实参。
 inlineAppIn : List (String, Wrapper) -> Int -> Ir -> (Ir, Bool)
@@ -776,7 +776,7 @@ peelFun t = t
 -- | 命名 clause 是否是 answer row。派发 / 擦除之后 clause lambda 自己的返回标注可能
 --   已经成了 `Opaque`（`envOpHIOHost` 就是这种），但定义签名仍带着 `Core.Eff` 结果。
 defIsAnswer : IrDef -> Bool
-defIsAnswer d = isAnswerTy (resultTyOf (irDefTy d))
+defIsAnswer d = isAnswerTy $ resultTyOf $ irDefTy d
 
 -- | 只接受 `\op k -> body` 且 `k : _ -> _`：clause 的每条执行路径上最多 resume 一次。
 --   resume 在尾位置时改成 `@ir@d@resume`（不返回）；非尾位置改成 `@ir@d@resumeNt`
@@ -859,7 +859,7 @@ answerGo fuel k e =
                     case answerAltM (fuel - 1) k ca of
                       Nothing => Nothing
                       Just rca =>
-                        case addUses rs.crUses (maxUses rz.atUses (maxUses rsu.atUses rca.atUses)) of
+                        case addUses rs.crUses $ maxUses rz.atUses $ maxUses rsu.atUses rca.atUses of
                           Nothing => Nothing
                           Just n => Just (ClauseRewrite (IrNatCase rs.crBody fr rz.atAlt rsu.atAlt rca.atAlt) n (rs.crNonTail || (rz.atNonTail || (rsu.atNonTail || rca.atNonTail))))
       IrIf c t el =>
@@ -1005,7 +1005,7 @@ betaReduceAltM fuel m =
   else
     case m of
       Nothing => Nothing
-      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (betaReduceAll (fuel - 1) a.irAltBody))
+      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ betaReduceAll (fuel - 1) a.irAltBody
 
 -- | abort clause 的结果必须是可命名的非 `Eff` / 非函数类型；`Opaque` 无法证明，
 --   保守拒绝。
@@ -1168,7 +1168,7 @@ clauseGo fuel isTail k e =
                     case clauseAltM (fuel - 1) isTail k ca of
                       Nothing => Nothing
                       Just rca =>
-                        case addUses rs.crUses (maxUses rz.atUses (maxUses rsu.atUses rca.atUses)) of
+                        case addUses rs.crUses $ maxUses rz.atUses $ maxUses rsu.atUses rca.atUses of
                           Nothing => Nothing
                           Just n => Just (ClauseRewrite (IrNatCase rs.crBody fr rz.atAlt rsu.atAlt rca.atAlt) n (rs.crNonTail || (rz.atNonTail || (rsu.atNonTail || rca.atNonTail))))
       IrCast cFrom cTo inner =>
@@ -1219,7 +1219,7 @@ clauseApp fuel isTail k e =
           if kFreeAt (fuel - 1) k v then
             let
               sym = if isTail then RtIrDResume else RtIrDResumeNt
-            in Just (ClauseRewrite (IrRtApp (RtM sym) [IrVar k, v]) 1 (not isTail))
+            in Just $ ClauseRewrite (IrRtApp (RtM sym) [IrVar k, v]) 1 $ not isTail
           else
             Nothing
         _ => Nothing

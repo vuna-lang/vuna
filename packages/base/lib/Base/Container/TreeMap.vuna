@@ -218,7 +218,7 @@ instance Show k, Show v => Show (TreeMap k v) where
   show t = "fromList " `++` show (toAscList t)
 
 instance Ord k => Functor (TreeMap k) where
-  fmap f m = fromList (map (\p => (firstOf p, f (secondOf p))) (toAscList m))
+  fmap f m = fromList $ map (\p => (firstOf p, f (secondOf p))) $ toAscList m
 
 instance Ord k => Foldable (TreeMap k) where
   fold f z m = foldr (\p, acc => f (secondOf p) acc) z (toAscList m)

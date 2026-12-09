@@ -343,7 +343,7 @@ patSpan (PRecord name fields r) = nodeRefSpan r
 -- | 把模式**根构造子**的 id 换成给定值，区间保持不变（parser 在 `parsePatternSingle`
 -- 的区间出口把该区间的节点 id 贴到结果上；子模式保留自己的身份）。
 export withPatId : Int -> Pat -> Pat
-withPatId nid p = withPatRef (NodeRef nid (nodeRefSpan (patRef p))) p
+withPatId nid p = withPatRef (NodeRef nid $ nodeRefSpan $ patRef p) p
 
 -- | 把模式**根构造子**的身份换成给定 `NodeRef`（子模式保留自己的身份）。
 export withPatRef : NodeRef -> Pat -> Pat
@@ -415,7 +415,7 @@ exprSpan e = nodeRefSpan (exprRef e)
 -- 区间刻意不从区间根改写：parser 给降级后的链节点留的是「从运算符起」的 span
 -- （诊断指向运算符本身），而树的 `expr` 节点覆盖整个表达式；两者的 id 仍是一一对应的。
 export withExprId : Int -> Expr -> Expr
-withExprId nid e = withExprRef (NodeRef nid (nodeRefSpan (exprRef e))) e
+withExprId nid e = withExprRef (NodeRef nid $ nodeRefSpan $ exprRef e) e
 
 -- | 把表达式**根构造子**的身份换成给定 `NodeRef`（子表达式保留自己的身份）。
 export withExprRef : NodeRef -> Expr -> Expr
@@ -521,7 +521,7 @@ export funArity : String -> List Decl -> Maybe Int
 funArity name decls =
   case clausesFor decls name of
     [] => Nothing
-    (pats, body) :: _ => Just (natToInt (length pats))
+    (pats, body) :: _ => Just $ natToInt $ length pats
 
 -- canonical 构造子名的最后一段（短名）。data 构造子的 canonical 形如
 -- `Module.Data.Ctor`（entry 文件是 `Data.Ctor`），短名用于族内查找/OCaml 名字/诊断。
@@ -559,7 +559,7 @@ declCtorArity name (d :: rest) =
         Just arity => Just arity
         Nothing => declCtorArity name rest
     DRecord dname _params fields _derivings _viaField _lin _sp =>
-      if name == dname then Just (natToInt (length fields)) else declCtorArity name rest
+      if name == dname then Just $ natToInt $ length fields else declCtorArity name rest
     DAxiom name _ty _sp => declCtorArity name rest
     DSig name _ctx _ty _sp => declCtorArity name rest
     DFun name _pats _body _sp => declCtorArity name rest

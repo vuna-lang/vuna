@@ -110,7 +110,7 @@ posFilterTbl ((f, i) :: rest) neg =
 
 -- 并集：fresh 在前，facts 中不在 fresh 的在后（集合语义与 `posUnion facts fresh` 一致）。
 export posUnionTbl : List (String, Int) -> List (String, Int) -> List (String, Int)
-posUnionTbl facts fresh = append fresh (posFilterTbl facts (posTblOf fresh))
+posUnionTbl facts fresh = append fresh $ posFilterTbl facts $ posTblOf fresh
 
 -- 一轮正性扫描结束后的去重（哈希分组 + 每组 memInt 去重；顺序不影响语义）。
 export posNormalize : List (String, Int) -> List (String, Int)
@@ -722,7 +722,7 @@ extendLocalClauses projs sizes [] = sizes
 extendLocalClauses projs sizes (c :: rest) =
   extendLocalClauses
     projs
-    (extendSizesStrict projs sizes c.lcBody (PWild (detachedNodeRef spanEmpty)))
+    (extendSizesStrict projs sizes c.lcBody $ PWild $ detachedNodeRef spanEmpty)
     rest
 
 export sizeOfVarStrict : String -> List (String, Int, Int, List Int) -> Maybe (Int, Int, List Int)
@@ -1064,7 +1064,7 @@ recordFieldEntries (d :: rest) =
 
 fieldIndexOfEntries : String -> List (String, Int) -> Maybe Int
 fieldIndexOfEntries name entries =
-  case dedupInts (map fieldEntryIndex (filter (\p => fieldEntryName p == name) entries)) of
+  case dedupInts $ map fieldEntryIndex $ filter (\p => fieldEntryName p == name) entries of
     [k] => Just k
     _ => Nothing
 

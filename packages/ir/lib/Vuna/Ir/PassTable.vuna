@@ -269,7 +269,7 @@ wasmPasses = [wasmHostRewrite, wasmPrune, wasmCps, wasmAnf, wasmTailAnnotate]
 
 -- | 全部 pass 名字（供 `--only` 校验与观测词汇表使用）。
 export allPassNames : List String
-allPassNames = map psNameOf (append irPasses (append nativePasses wasmPasses))
+allPassNames = map psNameOf $ append irPasses $ append nativePasses wasmPasses
 
 psNameOf : PassSpec -> String
 psNameOf spec = spec.psName

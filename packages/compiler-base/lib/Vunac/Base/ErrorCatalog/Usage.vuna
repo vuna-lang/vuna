@@ -124,7 +124,7 @@ targetEffectWarn target tag =
     PhCodegen
     CatCodegen
     (warnCode (TargetEffectUnavailable target tag))
-    (diagBody (warnTemplate (warnCodeOf (TargetEffectUnavailable target tag))) [target, tag])
+    (diagBody (warnTemplate $ warnCodeOf $ TargetEffectUnavailable target tag) [target, tag])
 
 -- | 诊断域实现：Vunac.Base.ErrorCatalog.Usage.WarnEntry（目录/模板见 diagnostics.md）。
 export record WarnEntry(..) where

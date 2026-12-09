@@ -40,7 +40,7 @@ closureGo fuel mods visited (n :: rest) =
   else
     case findModule mods n of
       Nothing => closureGo (fuel - 1) mods (n :: visited) rest
-      Just m => closureGo (fuel - 1) mods (n :: visited) (append rest (importsOfModuleNames m))
+      Just m => closureGo (fuel - 1) mods (n :: visited) $ append rest $ importsOfModuleNames m
 
 -- | 按 import 闭包过滤 `Project` 的模块表，返回过滤后的 project 与保留下来的模块。
 export filterProjectToImports : String -> Project -> (Project, List Module)

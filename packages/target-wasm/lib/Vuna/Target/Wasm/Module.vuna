@@ -519,11 +519,11 @@ genIf fuel st c th el =
         in case genExpr (fuel - 1) base th of
           Err e => Err e
           Ok pt =>
-            case genExpr (fuel - 1) (withRepr st (resumeArm base (secondOf pt))) el of
+            case genExpr (fuel - 1) (withRepr st $ resumeArm base $ secondOf pt) el of
               Err e => Err e
               Ok pe =>
                 let
-                  merged = withRepr st (mergeArmState (secondOf pt) (secondOf pe))
+                  merged = withRepr st $ mergeArmState (secondOf pt) $ secondOf pe
                 in Ok (append (firstOf pc) [IRefCast "i31", II31GetU, IIf (resultTyText st) (firstOf pt) (firstOf pe)], merged)
 
 -- | `let`：单运行时 binder；装箱 case 降级的多 binder 走 `genLetBound` 的逐项分支。
@@ -652,7 +652,7 @@ genGlobalCall fuel st name args =
             -- （装箱调用方看不到 `i64`）。尾位置也走普通 `call`：`return_call`
             -- 要求两边结果类型一致，装箱调用方的结果类型是 anyref。
             Just _ =>
-              case genArgsThenI64 (fuel - 1) st args (ICall (watFuncNameOf name)) of
+              case genArgsThenI64 (fuel - 1) st args $ ICall $ watFuncNameOf name of
                 Err e => Err e
                 Ok p => Ok (append (firstOf p) [boxInt], secondOf p)
             Nothing => genArgsThen (fuel - 1) st args (if st.gsTail then IReturnCall (watFuncNameOf name) else ICall (watFuncNameOf name))
@@ -661,7 +661,7 @@ genGlobalCall fuel st name args =
         else
           case splitAt arity args of
             (headArgs, rest) =>
-              case genArgsThen (fuel - 1) st headArgs (ICall (watFuncNameOf name)) of
+              case genArgsThen (fuel - 1) st headArgs $ ICall $ watFuncNameOf name of
                 Err e => Err e
                 Ok p => genApplyArgs (fuel - 1) st.gsTail (secondOf p) (firstOf p) rest
 
@@ -737,7 +737,7 @@ genLamValue fuel st bs rt body =
                     Ok q =>
                       let
                         stF = secondOf q
-                        lamFunc = WatFunc lamName "" [("$p0", WvAnyRef), ("$p1", WvAnyRef)] [WvAnyRef] stF.gsLocals (append (firstOf cp) (append [ILocalGet "$p1", ILocalSet pl] (firstOf q)))
+                        lamFunc = WatFunc lamName "" [("$p0", WvAnyRef), ("$p1", WvAnyRef)] [WvAnyRef] stF.gsLocals $ append (firstOf cp) $ append [ILocalGet "$p1", ILocalSet pl] $ firstOf q
                         capVals = capGetInstrs caps
                         envInstrs = if ncap == 0 then [IRefNull] else append capVals [IArrayNewFixed "$env" ncap]
                         mkClo = append [IRefFunc lamName] (append envInstrs [IStructNew "$clo"])
@@ -911,11 +911,11 @@ genNatCase fuel st scrut zero succ catch =
             in case genNatArm (fuel - 1) st1 zeroAlt zeroValue of
               Err e => Err e
               Ok pz =>
-                case genNatArm (fuel - 1) (withRepr st1 (resumeArm st1 (secondOf pz))) succAlt succBoxed of
+                case genNatArm (fuel - 1) (withRepr st1 $ resumeArm st1 $ secondOf pz) succAlt succBoxed of
                   Err e => Err e
                   Ok psu =>
                     let
-                      merged = withRepr st (mergeArmState (secondOf pz) (secondOf psu))
+                      merged = withRepr st $ mergeArmState (secondOf pz) $ secondOf psu
                       cond = append (unboxLocalInt scLocal) [IConstI64 0, IBinop "i64.eq"]
                     in Ok (append (firstOf ps) (append [ILocalSet scLocal] (append cond [IIf (resultTyText st) (firstOf pz) (firstOf psu)])), merged)
 
@@ -1091,16 +1091,16 @@ genCase fuel st caseTy scrut alts =
       Err e => Err e
       Ok p =>
         let
-          st1 = ensureLocal scrutSlot WvAnyRef (withRepr st (secondOf p))
+          st1 = ensureLocal scrutSlot WvAnyRef $ withRepr st $ secondOf p
         in case caseFamilyOf caseTy alts of
-          Nothing => prepend (scrutInstrs p) (restoreTail st (genCatchAllOnly (fuel - 1) st1 scrutSlot alts))
+          Nothing => prepend (scrutInstrs p) $ restoreTail st $ genCatchAllOnly (fuel - 1) st1 scrutSlot alts
           Just family =>
             case famOrFail st1 family of
               Err e => Err e
               Ok fam =>
                 case fam.wasmFamKind of
-                  FamRecord => prepend (scrutInstrs p) (restoreTail st (genRecordCase (fuel - 1) st1 scrutSlot family fam alts))
-                  _ => prepend (scrutInstrs p) (restoreTail st (genVariantCase (fuel - 1) st1 scrutSlot family fam alts))
+                  FamRecord => prepend (scrutInstrs p) $ restoreTail st $ genRecordCase (fuel - 1) st1 scrutSlot family fam alts
+                  _ => prepend (scrutInstrs p) $ restoreTail st $ genVariantCase (fuel - 1) st1 scrutSlot family fam alts
 
 -- | case 的固定前导槽：scrutinee 求值后 `local.set` 到这里；同名槽在函数内只声明一次。
 scrutSlot : String
@@ -1367,9 +1367,9 @@ cmpFamBody fam =
         IStructGet ty 0,
         ICall "$rt_cmpI32",
         ILocalTee "$c",
-        IIf "i32" [ILocalGet "$c"] (cmpFields ty (range 1 (fam.wasmFamMaxFields + 1)))
+        IIf "i32" [ILocalGet "$c"] $ cmpFields ty $ range 1 (fam.wasmFamMaxFields + 1)
       ]
-    FamRecord => cmpFields ty (range 0 (length fam.wasmFamRecordFields))
+    FamRecord => cmpFields ty $ range 0 $ toInt $ length fam.wasmFamRecordFields
     FamUnboxed => [IConstI32 0]
 
 cmpFamFlat : WasmFam -> List Instr
@@ -1415,7 +1415,7 @@ cmpDispatch fams =
     famB = concatMap cmpFamFlat concrete
   in append
     i31B
-    (append intB (append floatB (append strB (append arrB (append famB [ILocalGet "$a", ILocalGet "$b", ICall "$rt_cmpTrap"])))))
+    (append intB $ append floatB $ append strB $ append arrB $ append famB [ILocalGet "$a", ILocalGet "$b", ICall "$rt_cmpTrap"])
 
 rtCompareFunc : List WasmFam -> WatFunc
 rtCompareFunc fams =
@@ -2026,7 +2026,7 @@ buildModule fuel st ordered entry printResult listFamM =
             funcs =
               append
                 rtSelected
-                (append (wasmCompareFuncs st.gsConsts st.gsFams) (append (wasmBridgeFuncs listFamM) (append userFuncs (append lamFuncs [startFunc]))))
+                (append (wasmCompareFuncs st.gsConsts st.gsFams) $ append (wasmBridgeFuncs listFamM) $ append userFuncs $ append lamFuncs [startFunc])
             famTypes = concatMapType st.gsFams
             allTypes = append baseTypes famTypes
             tags = []
@@ -2095,20 +2095,20 @@ abortSend textName op =
 
 -- | 一个节点：先改写子项，再把脊椎是 `sendCore` 的节点换成直连调用。
 rw : String -> Ir -> Ir
-rw n (IrCtor f c _ args) = rwSpine n (IrCtor f c Nothing (map (rw n) args))
+rw n (IrCtor f c _ args) = rwSpine n $ IrCtor f c Nothing $ map (rw n) args
 rw n (IrProj b f fd _) = rwSpine n (IrProj (rw n b) f fd Nothing)
 rw n (IrRecUpd b f fields _) = rwSpine n (IrRecUpd (rw n b) f (map (rwField n) fields) Nothing)
-rw n (IrRtApp sym args) = rwSpine n (IrRtApp sym (map (rw n) args))
-rw n (IrCast cFrom cTo e) = rwSpine n (IrCast cFrom cTo (rw n e))
-rw n (IrLet bs v body) = rwSpine n (IrLet bs (rw n v) (rw n body))
-rw n (IrLam bs rt body) = rwSpine n (IrLam bs rt (rw n body))
-rw n (IrApp _ f a) = rwSpine n (IrApp Nothing (rw n f) (rw n a))
-rw n (IrIf c t e) = rwSpine n (IrIf (rw n c) (rw n t) (rw n e))
-rw n (IrCase caseTy _ sc alts) = rwSpine n (IrCase caseTy Nothing (rw n sc) (map (rwAlt n) alts))
+rw n (IrRtApp sym args) = rwSpine n $ IrRtApp sym $ map (rw n) args
+rw n (IrCast cFrom cTo e) = rwSpine n $ IrCast cFrom cTo $ rw n e
+rw n (IrLet bs v body) = rwSpine n $ IrLet bs (rw n v) $ rw n body
+rw n (IrLam bs rt body) = rwSpine n $ IrLam bs rt $ rw n body
+rw n (IrApp _ f a) = rwSpine n $ IrApp Nothing (rw n f) $ rw n a
+rw n (IrIf c t e) = rwSpine n $ IrIf (rw n c) (rw n t) $ rw n e
+rw n (IrCase caseTy _ sc alts) = rwSpine n $ IrCase caseTy Nothing (rw n sc) $ map (rwAlt n) alts
 rw n (IrNatCase sc i z su c) =
-  rwSpine n (IrNatCase (rw n sc) i (rwAltMaybe n z) (rwAltMaybe n su) (rwAltMaybe n c))
-rw n (IrConcatMany xs) = rwSpine n (IrConcatMany (map (rw n) xs))
-rw n (IrEffThunk f c t a p) = rwSpine n (IrEffThunk f c t a (rw n p))
+  rwSpine n $ IrNatCase (rw n sc) i (rwAltMaybe n z) (rwAltMaybe n su) $ rwAltMaybe n c
+rw n (IrConcatMany xs) = rwSpine n $ IrConcatMany $ map (rw n) xs
+rw n (IrEffThunk f c t a p) = rwSpine n $ IrEffThunk f c t a $ rw n p
 rw n (IrTail inner) = IrTail (rw n inner)
 rw n ir = rwSpine n ir
 
@@ -2218,7 +2218,7 @@ export data WasmBuildResult(..) : Type where
 withStageChecks : List (PassSpec, List IrDef) -> (Int -> WasmBuildResult) -> WasmBuildResult
 withStageChecks stages k =
   case PassTable.checkAfterAll stages of
-    Err msg => WasmBuildOutcome (WasmRejected (WasmInternal msg))
+    Err msg => WasmBuildOutcome $ WasmRejected $ WasmInternal msg
     Ok _ => k 0
 
 -- | 链首输入的 before 校验（`psCheckBefore`）。`after(n-1)` 与 `before(n)` 是同一次遍历，
@@ -2226,7 +2226,7 @@ withStageChecks stages k =
 withHeadCheck : List IrDef -> WasmBuildResult -> WasmBuildResult
 withHeadCheck head0 k =
   case PassTable.checkPassBefore PassTable.wasmHostRewrite head0 of
-    Err msg => WasmBuildOutcome (WasmRejected (WasmInternal msg))
+    Err msg => WasmBuildOutcome $ WasmRejected $ WasmInternal msg
     Ok _ => k
 
 export build : IrProgram -> Bool -> WasmOutcome
@@ -2279,7 +2279,7 @@ buildWith program printResult dump =
     buildAnf : List IrDef -> Maybe IrEntry -> Maybe WasmListFam -> WasmBuildResult
     buildAnf ds entry0 lf =
       case PassTable.passSpan PassTable.wasmAnf (\_ => anfProgramDefs ds) of
-        Err msg => WasmBuildOutcome (WasmRejected (WasmInternal ("ANF: " ++ msg)))
+        Err msg => WasmBuildOutcome $ WasmRejected $ WasmInternal ("ANF: " ++ msg)
         Ok ds1 =>
           case dump of
             Just "wasm.anf" => WasmBuildDump ds1
@@ -2288,7 +2288,7 @@ buildWith program printResult dump =
                   \_ =>
                     case PassTable.passSpan PassTable.wasmTailAnnotate (\_ => annotateDefs ds1) of
                       -- 第二次 ANF（CPS 输出再规范化）会丢掉输入里的尾标记；ANF 之后重新标记。
-                      Err msg => WasmBuildOutcome (WasmRejected (WasmInternal ("tail: " ++ msg)))
+                      Err msg => WasmBuildOutcome $ WasmRejected $ WasmInternal ("tail: " ++ msg)
                       Ok ds2 =>
                         case dump of
                           Just "wasm.tail.annotate" => WasmBuildDump ds2
@@ -2297,11 +2297,11 @@ buildWith program printResult dump =
                                 \_ =>
                                   case buildModule 100000 (mkSt ds2) ds2 entry0 printResult lf of
                                     Ok m => WasmBuildOutcome (WasmOk m)
-                                    Err msg => WasmBuildOutcome (WasmRejected (classifyWasmErr msg))
+                                    Err msg => WasmBuildOutcome $ WasmRejected $ classifyWasmErr msg
                               )
                 )
   in case entry of
-    Nothing => WasmBuildOutcome (WasmRejected (WasmUnsupported "wasm target: no main definition"))
+    Nothing => WasmBuildOutcome $ WasmRejected $ WasmUnsupported "wasm target: no main definition"
     Just e =>
       let
         runSeeds =
@@ -2313,11 +2313,11 @@ buildWith program printResult dump =
           case irEntryShowOf e of
             IrRt (RtC RtIrShowFloat) =>
               reachableDefs
-                (append machineSeedRoots (append [irEntryMainOf e, floatRenderName] (append runSeeds handlerSeeds)))
+                (append machineSeedRoots $ append [irEntryMainOf e, floatRenderName] $ append runSeeds handlerSeeds)
                 defs
             _ =>
               reachableDefs
-                (append machineSeedRoots (append [irEntryMainOf e] (append runSeeds handlerSeeds)))
+                (append machineSeedRoots $ append [irEntryMainOf e] $ append runSeeds handlerSeeds)
                 defs
         listShapeM =
           Layout.irListShapeOf (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
@@ -2367,7 +2367,7 @@ buildWith program printResult dump =
                           case dump of
                             Just "wasm.cps" => WasmBuildDump cpsOrdered
                             _ => withStageChecks [(PassTable.wasmCps, cpsOrdered)] (\_ => buildAnf cpsOrdered (Just e) listFamM)
-                        Err msg => WasmBuildOutcome (WasmRejected (WasmUnsupported msg))
+                        Err msg => WasmBuildOutcome $ WasmRejected $ WasmUnsupported msg
                 )
             )
 

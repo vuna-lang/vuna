@@ -35,7 +35,7 @@ hasNoExplicitPiFuel fuel ec v =
     True
   else
     case forceVal ec v of
-      VPi _ True _ dom clo => hasNoExplicitPiFuel (fuel - 1) ec (applyClosure clo (forceVal ec dom))
+      VPi _ True _ dom clo => hasNoExplicitPiFuel (fuel - 1) ec $ applyClosure clo $ forceVal ec dom
       VPi _ False _ dom clo => False
       _ => True
 
@@ -56,7 +56,7 @@ instantiateNullaryCtorFuel fuel ec ctx v =
         if isImplicitDomain ctx ec dom then
           case newMeta ctx ec of
             (metaTerm, ec1) =>
-              Vunac.Base.Check.bind (instantiateNullaryCtorFuel (fuel - 1) ec1 ctx (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm))) (
+              Vunac.Base.Check.bind (instantiateNullaryCtorFuel (fuel - 1) ec1 ctx $ applyClosure clo $ eval (ctxEnv CtxEnvDeclared ctx) metaTerm) (
                   \p =>
                     case p of
                       (ty, metas, ec2) => OkC (ty, (::) metaTerm metas, ec2)
@@ -70,7 +70,7 @@ instantiateNullaryCtorFuel fuel ec ctx v =
 export nullaryCtorTerm : DtCtor -> List Term -> Term
 nullaryCtorTerm ctor metas =
   if length metas == length (dtCtorTelescope ctor) then
-    TCon (dtCtorName ctor) (zipTeleRigs metas (dtCtorTelescope ctor))
+    TCon (dtCtorName ctor) $ zipTeleRigs metas $ dtCtorTelescope ctor
   else
     TGlobal (dtCtorName ctor)
 
@@ -133,7 +133,7 @@ convEc ec depth expected actual =
           case metaSpanOf ec expected of
             Just sp => ErrC (withFallbackSpan sp e)
             Nothing => ErrC e
-    OkC sols2 => OkC (ecPutSols ec (solsList sols2))
+    OkC sols2 => OkC $ ecPutSols ec $ solsList sols2
 
 -- 未解元变量：返回第一个未解的编号。
 export unsolvedFrom : Int -> Int -> HashMap Int Value -> Maybe Int
@@ -187,7 +187,7 @@ termMetasRuntime (TStr s) = []
 termMetasRuntime (TFloat raw) = []
 termMetasRuntime (TBool b) = []
 termMetasRuntime (TIf c th el) =
-  append (termMetasRuntime c) (append (termMetasRuntime th) (termMetasRuntime el))
+  append (termMetasRuntime c) $ append (termMetasRuntime th) $ termMetasRuntime el
 
 -- 全部位置（类型里出现的元变量也算）。
 export termMetasAll : Term -> List Int
@@ -216,7 +216,7 @@ termMetasAll (TNat n) = []
 termMetasAll (TStr s) = []
 termMetasAll (TFloat raw) = []
 termMetasAll (TBool b) = []
-termMetasAll (TIf c th el) = append (termMetasAll c) (append (termMetasAll th) (termMetasAll el))
+termMetasAll (TIf c th el) = append (termMetasAll c) $ append (termMetasAll th) $ termMetasAll el
 
 termMetasAllMaybe : Maybe Term -> List Int
 termMetasAllMaybe Nothing = []
@@ -464,7 +464,7 @@ expectedFamilyOfFuel fuel ec v =
   else
     case forceVal ec v of
       VNeutral (NGlobal fam args) => Just fam
-      VPi name implicit rig dom clo => expectedFamilyOfFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_over" 0 [])))
+      VPi name implicit rig dom clo => expectedFamilyOfFuel (fuel - 1) ec $ applyClosure clo $ VNeutral $ NVar "_over" 0 []
       VType _ => Nothing
       VLam _ _ _ => Nothing
       VNeutral _ => Nothing
@@ -931,7 +931,7 @@ neutralBinderType ctx _ec lvl =
   else
     case ctxItemAt idx ctx.ctxItems of
       Nothing => Nothing
-      Just item => Just (varTypeValue ctx idx (secondOf item))
+      Just item => Just $ varTypeValue ctx idx $ secondOf item
 
 -- 「kind 形态」：Pi 链每个域都是类型（type-like），终点是宇宙。
 -- 例：`Type`、`Type -> Type`、`a -> Type`（a 是类型变量）、`Nat -> Type`。
@@ -946,7 +946,7 @@ isKindWithCtxFuel fuel ctx ec v =
   else
     case forceVal ec v of
       VType _l => True
-      VPi _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "kind" 0 [])))
+      VPi _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure clo $ VNeutral $ NVar "kind" 0 [])
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -971,7 +971,7 @@ isTypeLikeWithCtx fuel ctx ec v =
   else
     case forceVal ec v of
       VType _l => True
-      VPi _ _ _ _d clo => isTypeLikeWithCtx (fuel - 1) ctx ec (applyClosure clo (VNeutral (NVar "ty" 0 [])))
+      VPi _ _ _ _d clo => isTypeLikeWithCtx (fuel - 1) ctx ec $ applyClosure clo $ VNeutral $ NVar "ty" 0 []
       VNeutral n =>
         case n of
           NVar _name lvl _sp =>
@@ -1031,7 +1031,7 @@ isTypeLayerSignatureFuel fuel v =
   else
     case v of
       VType _l => True
-      VPi name _implicit _rig _dom clo => isTypeLayerSignatureFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
+      VPi name _implicit _rig _dom clo => isTypeLayerSignatureFuel (fuel - 1) $ applyClosure clo $ VNeutral $ NVar name 0 []
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -1059,7 +1059,7 @@ isTypeDomainFuel fuel v =
   else
     case v of
       VType _l => True
-      VPi pname _implicit _rig dom clo => isTypeDomainFuel (fuel - 1) dom && isTypeDomainFuel (fuel - 1) (applyClosure clo (VNeutral (NVar pname 0 [])))
+      VPi pname _implicit _rig dom clo => isTypeDomainFuel (fuel - 1) dom && isTypeDomainFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar pname 0 [])
       VLam _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
@@ -1122,20 +1122,20 @@ headArgRigsOf globals insts datas g =
 ctorTelescopeRigsIn : String -> List DtData -> Maybe (List Rig)
 ctorTelescopeRigsIn g datas =
   case dtCtorLookup g datas of
-    Just ctor => Just (map secondOf (dtCtorTelescope ctor))
+    Just ctor => Just $ map secondOf $ dtCtorTelescope ctor
     Nothing => Nothing
 
 dataParamRigsIn : String -> List DtData -> Maybe (List Rig)
 dataParamRigsIn g [] = Nothing
 dataParamRigsIn g (d :: rest) =
-  if dtDataName d == g then Just (map secondOf (dtDataParams d)) else dataParamRigsIn g rest
+  if dtDataName d == g then Just $ map secondOf $ dtDataParams d else dataParamRigsIn g rest
 
 -- 字典签名：`Π tele(Rig0). Π ctx(RigOmega). head`，与 `instTypeOf` 的唯一构造点对齐。
 instSignatureRigsIn : String -> List DtInst -> Maybe (List Rig)
 instSignatureRigsIn g [] = Nothing
 instSignatureRigsIn g (i :: rest) =
   if dtInstSym i == g then
-    Just (append (map (\_p => Rig0) (dtInstTele i)) (map (\_c => RigOmega) (dtInstCtx i)))
+    Just $ append (map (\_p => Rig0) (dtInstTele i)) $ map (\_c => RigOmega) $ dtInstCtx i
   else
     instSignatureRigsIn g rest
 
@@ -1179,7 +1179,7 @@ isFamilyKindFuel fuel v =
     False
   else
     case v of
-      VPi name _implicit _rig dom clo => not (isUniverseValue dom) || isFamilyKindFuel (fuel - 1) (applyClosure clo (VNeutral (NVar name 0 [])))
+      VPi name _implicit _rig dom clo => not (isUniverseValue dom) || isFamilyKindFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar name 0 [])
       _ => False
 
 isUniverseValue : Value -> Bool
@@ -1212,7 +1212,7 @@ valueHasImplicitPiFuel fuel v =
     False
   else
     case v of
-      VPi nm implicit _rig _dom clo => implicit || valueHasImplicitPiFuel (fuel - 1) (applyClosure clo (VNeutral (NVar nm 0 [])))
+      VPi nm implicit _rig _dom clo => implicit || valueHasImplicitPiFuel (fuel - 1) (applyClosure clo $ VNeutral $ NVar nm 0 [])
       _ => False
 
 valueOpaqueGo : Int -> (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> Value -> Bool
@@ -1231,7 +1231,7 @@ valueOpaqueGo fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
       VPi name _implicit _rig dom clo =>
         let
           fam2 = if isFamilyKindValue (forceV dom) then (::) depth famLevels else famLevels
-        in valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure clo (VNeutral (NVar name depth [])))
+        in valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure clo $ VNeutral $ NVar name depth [])
       -- 类型族展开后卡住的形态（VCase/VIf 悬挂在中性值上）、以及不可能出现在类型位置
       -- 的构造子/字面量：都不可命名。
       VLam _ _ _ => True
@@ -1384,7 +1384,7 @@ wrapOpaqueVar depth idxs name i =
   if i < depth then
     TVar name i (Span "" 0 0 0 0 0 0)
   else if memLevel (i - depth) idxs then
-    castErased (TVar name i (Span "" 0 0 0 0 0 0))
+    castErased $ TVar name i $ Span "" 0 0 0 0 0 0
   else
     TVar name i (Span "" 0 0 0 0 0 0)
 
@@ -1482,7 +1482,7 @@ containmentInTypeFuel fuel ec v =
       VPi name _ _ dom clo =>
         case linearContainmentOf ec dom of
           Just head => Just head
-          Nothing => containmentInTypeFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar name 0 [])))
+          Nothing => containmentInTypeFuel (fuel - 1) ec $ applyClosure clo $ VNeutral $ NVar name 0 []
       _ => linearContainmentOf ec v
 
 -- | 一次性闭包类型 `LinFun a b` 拆出定义域与余域；其它类型返回 `Nothing`。

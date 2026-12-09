@@ -112,7 +112,7 @@ bodyBlock header docs =
   if isNilList docs then
     text header
   else
-    appendDoc (text header) (nest 2 (appendDoc hard (vsep docs)))
+    appendDoc (text header) $ nest 2 $ appendDoc hard $ vsep docs
 
 -- | 内部：`deriving` 行（顶格，空列表为空）。
 derivingBlock : List Doc -> Doc
@@ -191,7 +191,7 @@ renderDeclBody mods env at (DClass name params supers methods sp) =
   in if isNilList methodDocs then
     text header
   else
-    appendDoc (text header) (nest 2 (appendDoc hard (vsep methodDocs)))
+    appendDoc (text header) $ nest 2 $ appendDoc hard $ vsep methodDocs
 renderDeclBody mods env at (DInstance ctxE head methods sp) =
   let
     headD = appendDoc (text "instance ${renderInstanceCtx env at ctxE}") (renderExpr env at head)
@@ -200,7 +200,7 @@ renderDeclBody mods env at (DInstance ctxE head methods sp) =
   in if isNilList methodDocs then
     header
   else
-    appendDoc header (nest 2 (appendDoc hard (vsep methodDocs)))
+    appendDoc header $ nest 2 $ appendDoc hard $ vsep methodDocs
 
 -- | 内部：声明位的运算符名要带括号（`(==) : ...` / `(::) : ...`）。
 declNameText : String -> String
@@ -255,9 +255,9 @@ renderClause env at name pats body =
     ELet binds inner recFlag _ =>
       if recFlag && not (isNilList binds) then
         let
-          bodyD = group (appendDoc (text (header ++ " =")) (nest 2 (appendDoc (if multilineExpr inner then hard else line) (renderExpr env at inner))))
+          bodyD = group $ appendDoc (text (header ++ " =")) $ nest 2 $ appendDoc (if multilineExpr inner then hard else line) $ renderExpr env at inner
           bindDocs = map (renderBinding env at) binds
-        in appendDoc bodyD (nest 2 (appendDoc hard (appendDoc (text "where") (nest 2 (appendDoc hard (vsep bindDocs))))))
+        in appendDoc bodyD $ nest 2 $ appendDoc hard $ appendDoc (text "where") $ nest 2 $ appendDoc hard $ vsep bindDocs
       else
         renderBindingValue env at header body
     _ => renderBindingValue env at header body
@@ -277,7 +277,7 @@ renderTopRest mods env at prev [] = empty
 renderTopRest mods env at prev (d :: rest) =
   let
     sep = if attachDecl prev d then hard else appendDoc hard hard
-  in appendDoc sep (appendDoc (renderDeclAt mods env at d) (renderTopRest mods env at d rest))
+  in appendDoc sep $ appendDoc (renderDeclAt mods env at d) $ renderTopRest mods env at d rest
 
 -- | 内部：下一条是否紧贴上一条（同名的函数子句，不空行）。
 attachDecl : Decl -> Decl -> Bool
@@ -306,7 +306,7 @@ renderExplicitModDecl at name sorted =
   if anyItemHasComments at sorted then
     renderExportListBlock at name sorted
   else
-    group (appendDoc (text "module ${name} (") (appendDoc (commaItems at sorted) (text ") where")))
+    group $ appendDoc (text "module ${name} (") $ appendDoc (commaItems at sorted) $ text ") where"
 
 -- | 内部：导出项逐个用 `, ` 连接（展平用）。
 commaItems : FmtCtx -> List ExportItem -> Doc
@@ -315,7 +315,7 @@ commaItems at [item] = renderExportItemDoc at item
 commaItems at (item :: rest) =
   appendDoc
     (renderExportItemDoc at item)
-    (appendDoc (text ",") (appendDoc line (commaItems at rest)))
+    (appendDoc (text ",") $ appendDoc line $ commaItems at rest)
 
 -- | 内部：多行导出列表（逗号前置）：首项 `( a`，其余 `, b`，收尾 `) where`。
 renderExportListBlock : FmtCtx -> String -> List ExportItem -> Doc
@@ -323,11 +323,11 @@ renderExportListBlock at name [] = text "module ${name} () where"
 renderExportListBlock at name (first :: rest) =
   appendDoc
     (text "module ${name}")
-    (nest 2 (appendDoc hard (appendDoc (appendDoc (text "( ") (renderExportItemDoc at first)) (appendDoc (hcat (map (\item => appendDoc hard (appendDoc (text ", ") (renderExportItemDoc at item))) rest)) (appendDoc hard (text ") where"))))))
+    (nest 2 $ appendDoc hard $ appendDoc (appendDoc (text "( ") (renderExportItemDoc at first)) $ appendDoc (hcat (map (\item => appendDoc hard (appendDoc (text ", ") (renderExportItemDoc at item))) rest)) $ appendDoc hard $ text ") where")
 
 -- | 内部：单条导出项（贴上该项的注释）。
 renderExportItemDoc : FmtCtx -> ExportItem -> Doc
-renderExportItemDoc at item = attachAt at (exportItemRef item) (text (renderExportItem item))
+renderExportItemDoc at item = attachAt at (exportItemRef item) $ text $ renderExportItem item
 
 -- | 内部：导出项文本（`name` / `name(..)` / `name(a, b)` / `module M`）。
 renderExportItem : ExportItem -> String
@@ -388,7 +388,7 @@ renderFixityDecl (FixityDecl op level assoc sp) = "${assocKeyword assoc} ${level
 
 -- | 内部：单条 `infix*` 声明行（贴上该声明的注释）。
 renderFixityLine : FmtCtx -> FixityDecl -> Doc
-renderFixityLine at d = attachAtTop at d.fixityRef (text (renderFixityDecl d))
+renderFixityLine at d = attachAtTop at d.fixityRef $ text $ renderFixityDecl d
 
 -- | 内部：单条 `macro name p1 p2 = body`（贴上该声明的注释）。
 renderMacroLine : List FixityDecl -> FmtCtx -> MacroDecl -> Doc
@@ -396,7 +396,7 @@ renderMacroLine env at m =
   attachAtTop
     at
     m.macroRef
-    (group (hsep (append (append [text "macro", text m.macroName] (map text m.macroParams)) [text "=", renderExpr env at m.macroBody])))
+    (group $ hsep $ append (append [text "macro", text m.macroName] (map text m.macroParams)) [text "=", renderExpr env at m.macroBody])
 
 -- | 内部：模块头 section（匿名 / 无名模块不输出）；`extra` 是从 import 行上移的注释。
 renderHeader : FmtCtx -> Maybe ModDecl -> List Comment -> Doc
@@ -435,7 +435,7 @@ importPrefixText imp =
 -- | 内部：文本以 `prefix` 开头时去掉它，否则原样返回。
 dropPrefixText : String -> String -> String
 dropPrefixText prefix text =
-  if startsWith prefix text then strPack (dropNChars (strLength prefix) (strUnpack text)) else text
+  if startsWith prefix text then strPack $ dropNChars (strLength prefix) $ strUnpack text else text
 
 -- | 内部：丢掉前 `n` 个字符。
 dropNChars : Int -> List Int -> List Int
@@ -557,7 +557,7 @@ renderImportLines at hdr imports =
     importDocs =
       map (
           \imp =>
-            case dedupeReexportItems (importPrefixText imp) (itemsForImport imp (headerReexports hdr)) of
+            case dedupeReexportItems (importPrefixText imp) $ itemsForImport imp $ headerReexports hdr of
               [] => renderImportLine imp
               items => text (renderReexportLine imp items)
         ) (dedupeImports imports)
@@ -585,7 +585,7 @@ sectionsDoc sections = sectionsDocGo (filter (\d => not (isDocEmpty d)) sections
 sectionsDocGo : List Doc -> Doc
 sectionsDocGo [] = empty
 sectionsDocGo [d] = d
-sectionsDocGo (d :: rest) = appendDoc d (appendDoc hard (appendDoc hard (sectionsDocGo rest)))
+sectionsDocGo (d :: rest) = appendDoc d $ appendDoc hard $ appendDoc hard $ sectionsDocGo rest
 
 -- | 内部：表达式是否以块结构开头（绑定值要另起一行，缩进才稳定）。
 multilineExpr : Expr -> Bool

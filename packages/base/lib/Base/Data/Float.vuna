@@ -101,7 +101,7 @@ export trunc : Float -> Float
 trunc x =
   if x /= x then
     x
-  else if abs x >= _integralLimit then x else _keepZeroSign x (intToFloat (floatToIntTrunc x))
+  else if abs x >= _integralLimit then x else _keepZeroSign x $ intToFloat $ floatToIntTrunc x
 
 -- | 向下取整，返回 `Float`；NaN / ±inf / 绝对值 ≥ 2^52 时原样返回。
 export floor : Float -> Float
@@ -192,7 +192,7 @@ trimZerosRev (d :: rest) = if d == 0 then trimZerosRev rest else d :: rest
 -- | 内部：去掉正序数字串尾部的零；全零时保留单个 `0`。
 trimZeros : List Int -> List Int
 trimZeros ds =
-  case reverse (trimZerosRev (reverse ds)) of
+  case reverse $ trimZerosRev $ reverse ds of
     [] => [0]
     r => r
 
@@ -207,7 +207,7 @@ digitsText ds = foldl (\acc => \d => acc ++ strFromInt d) "" ds
 
 -- | 内部：`n` 个 `0` 的文本；`n <= 0` 时为空。
 zerosText : Int -> String
-zerosText n = digitsText (map (\_ => 0) (range 0 n))
+zerosText n = digitsText $ map (\_ => 0) $ range 0 n
 
 -- | 内部：科学计数法的指数后缀（`e+05` / `e-05`，指数至少两位）。
 expSuffix : Int -> String

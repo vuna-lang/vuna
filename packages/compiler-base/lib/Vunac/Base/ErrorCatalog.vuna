@@ -178,7 +178,7 @@ allDescPairs : List (String, String)
 allDescPairs =
   append
     (tcDescPairs tcAll)
-    (append (cgDescPairs cgAll) (append (icDescPairs icAll) (append (lexDescPairs lexAll) (append (psDescPairs psAll) (append (rnDescPairs rnAll) (append (pkgDescPairs pkgAll) (append (warnDescPairs warnAll) (ldDescPairs ldAll))))))))
+    (append (cgDescPairs cgAll) $ append (icDescPairs icAll) $ append (lexDescPairs lexAll) $ append (psDescPairs psAll) $ append (rnDescPairs rnAll) $ append (pkgDescPairs pkgAll) $ append (warnDescPairs warnAll) $ ldDescPairs ldAll)
 
 -- | 按 code 查说明。
 lookupDesc : String -> List (String, String) -> Maybe String

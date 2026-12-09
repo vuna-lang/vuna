@@ -640,19 +640,19 @@ usesInExpr fuel ctx e =
       EPi _n _implicit _qty dom cod _ => append (usesInExpr (fuel - 1) ctx dom) (usesInExpr (fuel - 1) ctx cod)
       ELet binds body _isRec _ => append (concatMap (bindUses (fuel - 1) ctx) binds) (usesInExpr (fuel - 1) ctx body)
       ECase scrut alts _ => append (usesInExpr (fuel - 1) ctx scrut) (concatMap (altUses (fuel - 1) ctx) alts)
-      EIf c t f _ => append (usesInExpr (fuel - 1) ctx c) (append (usesInExpr (fuel - 1) ctx t) (usesInExpr (fuel - 1) ctx f))
+      EIf c t f _ => append (usesInExpr (fuel - 1) ctx c) $ append (usesInExpr (fuel - 1) ctx t) $ usesInExpr (fuel - 1) ctx f
       EField base fname sp => append (efieldNamePos ctx base (nodeRefSpan sp) fname) (usesInExpr (fuel - 1) ctx base)
       ERecord rname fields _ =>
         let
           start = spanStart (exprSpan e)
           rnUses = if not (useFieldKind ctx) && rname == ctx.ucName then [start] else []
           labelUses = if useFieldKind ctx then recordLabelUses ctx start fields else []
-        in append labelUses (append rnUses (concatMap (fieldValueUses (fuel - 1) ctx) fields))
+        in append labelUses $ append rnUses $ concatMap (fieldValueUses (fuel - 1) ctx) fields
       ERecUpdate base fields _ =>
         let
           start = spanStart (exprSpan e)
           labelUses = if useFieldKind ctx then recordLabelUses ctx start fields else []
-        in append labelUses (append (usesInExpr (fuel - 1) ctx base) (concatMap (fieldValueUses (fuel - 1) ctx) fields))
+        in append labelUses $ append (usesInExpr (fuel - 1) ctx base) $ concatMap (fieldValueUses (fuel - 1) ctx) fields
       EDo stmts _ => concatMap (stmtUses (fuel - 1) ctx) stmts
 
 -- | 内部：模式里的使用位置——`PCon` 取构造子名，`PRecord` 取类型名与字段标签，
@@ -674,7 +674,7 @@ patUses fuel ctx pat =
           start = spanStart (patSpan pat)
           rnUses = if not (useFieldKind ctx) && rname == ctx.ucName then [start] else []
           labelUses = if useFieldKind ctx then patLabelUses ctx start fields else []
-        in append labelUses (append rnUses (concatMap (patUses (fuel - 1) ctx) (map secondOf fields)))
+        in append labelUses $ append rnUses $ concatMap (patUses (fuel - 1) ctx) $ map secondOf fields
 
 -- | 内部：该位置不是同名局部绑定的使用（用来过滤被遮蔽的位置）。
 notLocalUse : SourceFile -> String -> (Int, Int) -> Bool
@@ -745,7 +745,7 @@ crossModuleRefs idx target _curUri curText =
     let
       refs = filter (refNameMatches target) idx.indexRefs
       curModule = moduleNameOfText curText
-      candidates = filter (\m => m /= target.rtModule && m /= curModule) (distinctStrings (map refModule refs))
+      candidates = filter (\m => m /= target.rtModule && m /= curModule) $ distinctStrings $ map refModule refs
     in concatMapEff (crossModuleUseRefs idx target) candidates
 
 -- Scan 对 `Dep.name` 记一条 refName = "Dep.name" 的引用（名字是整段合成的标识符）。
@@ -904,7 +904,7 @@ symbolEdits uri curText target midx =
       declRefs = declEditRefs target
       targetUses = useRefs target.rtUri target.rtText target.rtSf target.rtName target.rtKind
       curUses = if uri == target.rtUri then [] else currentUseRefs uri curText target
-    in pure (dedupeEdits (append declRefs (append targetUses (append curUses crossRefs))))
+    in pure $ dedupeEdits $ append declRefs $ append targetUses $ append curUses crossRefs
 
 -- | 内部：当前缓冲里的使用位置（目标声明不在当前缓冲时补上）；解析失败为空表。
 currentUseRefs : String -> String -> RenameTarget -> List EditRef

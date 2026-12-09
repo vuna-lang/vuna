@@ -151,7 +151,7 @@ packageDirs repo =
                 (_seen, extra) = collectPackageDependencies workspaceDirs (concatMap packageDependencies workspaceList)
                 workspacePkgs = map (\p => IndexPackage p (normalizePath (packageDir p)) (packageName p) True) workspaceList
                 depPkgs = map (\p => IndexPackage p (normalizePath (packageDir p)) (packageName p) False) extra
-              in pure (OkC (append workspacePkgs depPkgs))
+              in pure $ OkC $ append workspacePkgs depPkgs
 
 -- ---------------------------------------------------------------
 -- 符号抽取（doc 来自 DocTable，普通注释不进 `symDoc`）
@@ -374,7 +374,7 @@ refsInDecl sMod (DData name params kind ctors derivings viaField dataKind style 
 refsInDecl sMod (DRecord name params fields derivings viaField lin sp) acc =
   refsInFieldTypes sMod fields acc
 refsInDecl sMod (DClass name params supers methods sp) acc =
-  refsInMethods sMod methods (refsInExprs sMod supers (refsInParamKinds sMod params acc))
+  refsInMethods sMod methods $ refsInExprs sMod supers $ refsInParamKinds sMod params acc
 refsInDecl sMod (DInstance ctxE head methods sp) acc =
   refsInDeclsGo sMod methods (refsInExprGo sMod head acc)
 
@@ -421,7 +421,7 @@ refsInFields sMod ((fname, value) :: rest) acc =
 refsInBinds : String -> List Binding -> List Ref -> List Ref
 refsInBinds sMod [] acc = acc
 refsInBinds sMod (b :: rest) acc =
-  refsInBinds sMod rest (refsInBindingValue sMod b.bindValue (refsInBindingSig sMod b.bindSig acc))
+  refsInBinds sMod rest $ refsInBindingValue sMod b.bindValue $ refsInBindingSig sMod b.bindSig acc
 
 -- | 内部：绑定右值的引用（普通表达式递归；局部函数组只看各 clause 的 body）。
 refsInBindingValue : String -> BindingValue -> List Ref -> List Ref
@@ -480,7 +480,7 @@ refsInExprGo sMod e acc =
     EPi _n _i _ dom cod _ => refsInExprGo sMod cod (refsInExprGo sMod dom acc)
     ELet binds body _isRec _ => refsInBinds sMod binds (refsInExprGo sMod body acc)
     ECase scrut alts _ => refsInAlts sMod alts (refsInExprGo sMod scrut acc)
-    EIf c t e2 _ => refsInExprGo sMod c (refsInExprGo sMod t (refsInExprGo sMod e2 acc))
+    EIf c t e2 _ => refsInExprGo sMod c $ refsInExprGo sMod t $ refsInExprGo sMod e2 acc
     EField r _fname _ => refsInExprGo sMod r acc
     ERecord _tn fields _ => refsInFields sMod fields acc
     ERecUpdate r fields _ => refsInExprGo sMod r (refsInFields sMod fields acc)
@@ -617,10 +617,10 @@ indexContextFor pkg first =
   if pkg.indexPackageScanApp && not (startsWith "${pkg.indexPackageDir}/lib/" first) then
     contextForFile first
   else
-    pure (OkC (packageContext pkg.indexPackagePkg))
+    pure $ OkC $ packageContext pkg.indexPackagePkg
 
 resolveIndexUnitsGo : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Int -> List IndexPackage -> List IndexUnit -> Eff r (Check (List IndexUnit))
-resolveIndexUnitsGo _ [] acc = pure (OkC (reverse acc))
+resolveIndexUnitsGo _ [] acc = pure $ OkC $ reverse acc
 resolveIndexUnitsGo pkgIndex (pkg :: rest) acc =
   do
     files <- packageSources pkg
@@ -790,7 +790,7 @@ buildIndex repo =
         let
           bins = assignIndexBins indexMaxWorkers units
         in if length bins == 0 then
-          pure (OkC (Index [] [] []))
+          pure $ OkC $ Index [] [] []
         else
           do
             ran <- Par.parMapEff runFsResult indexBin bins
@@ -799,7 +799,7 @@ buildIndex repo =
               OkC rows =>
                 let
                   acc = mergeIndexAccs (Sort.sortBy indexRowLe rows)
-                in pure (OkC (Index (reverse acc.accModules) (dedupeSymbols (reverse acc.accSymbols)) (reverse acc.accRefs)))
+                in pure $ OkC $ Index (reverse acc.accModules) (dedupeSymbols (reverse acc.accSymbols)) $ reverse acc.accRefs
 
 -- ---------------------------------------------------------------
 -- 索引构建入口

@@ -213,7 +213,7 @@ depIfacesForToolSourceDetailed ctx label source =
               do
                 _ <- obsMarkEff "vuna.tool.ifaces.ready"
                 stats <- mapEff statOfClosureMod depMods
-                pure (Just (ToolContext ifs depHashes needed ownNames stats))
+                pure $ Just $ ToolContext ifs depHashes needed ownNames stats
     else
       do
         _ <- obsMarkEff "vuna.tool.ifaces.disabled"

@@ -30,7 +30,7 @@ import Base.Effect.CoreApi as EffTypes
 export argKindOf : List Int -> Int -> Int
 argKindOf buf cur =
   let
-    text = trimLeft (strPack (take cur buf))
+    text = trimLeft $ strPack $ take cur buf
     (word, _rest) = splitFirstWord text
   in if byteLength text <= byteLength word then
     0
@@ -68,7 +68,7 @@ argCompletions kind roots token =
     do
       mods <- if kind == 2 then moduleCompletions roots token else if containsSlash token then pure [] else moduleCompletions roots token
       paths <- if kind == 2 then pure [] else pathCompletions token
-      pure (dedupStrs (append mods paths))
+      pure $ dedupStrs $ append mods paths
 
 -- | 内部：字符串是否含 `/`（含 `/` 的 token 只走文件路径补全）。
 containsSlash : String -> Bool
@@ -120,7 +120,7 @@ walkEntry fuel root dir name =
 
 -- | 内部：把路径里的 `/` 换成模块名的 `.`。
 dotsOf : String -> String
-dotsOf s = strPack (mapSlashToDot (strUnpack s))
+dotsOf s = strPack $ mapSlashToDot $ strUnpack s
 
 -- | 内部：逐字节把 `/`（47）替换为 `.`（46）。
 mapSlashToDot : List Int -> List Int

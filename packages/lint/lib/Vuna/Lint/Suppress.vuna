@@ -128,7 +128,7 @@ parseTarget arg line =
 
 -- | 内部：逐个解析规则名。
 parseRuleNames : List String -> List LintRule -> Int -> Check SuppressTarget
-parseRuleNames [] acc line = OkC (SuppressSome (reverse acc))
+parseRuleNames [] acc line = OkC $ SuppressSome $ reverse acc
 parseRuleNames (name :: rest) acc line =
   case lintRuleOfName name of
     Nothing => err "${line}: unknown lint rule: ${name}"
@@ -136,7 +136,7 @@ parseRuleNames (name :: rest) acc line =
 
 -- | 内部：按逗号与空白拆词。
 words : String -> List String
-words text = filter (\w => w /= "") (concatMap (split " ") (split "," text))
+words text = filter (\w => w /= "") $ concatMap (split " ") $ split "," text
 
 -- | 内部：列表拼接映射。
 concatMap : (a -> List b) -> List a -> List b

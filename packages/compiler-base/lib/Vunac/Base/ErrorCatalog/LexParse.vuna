@@ -461,7 +461,7 @@ psMsg e args =
 
 -- | 带位置的词法诊断：span 的 `file` 可以为空（由入口注入）。
 export lexErrAt : Span -> {n : Nat} -> LexError n -> Vec.Vec n String -> Check a
-lexErrAt sp e args = ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (lexMsg e args))
+lexErrAt sp e args = ErrC $ withLabel (Label (Just sp) "" LabelPrimary Nothing) $ lexMsg e args
 
 -- | 带位置的语法诊断。
 export psErrAt : Span -> {n : Nat} -> PsError n -> Vec.Vec n String -> Check a
@@ -469,8 +469,8 @@ psErrAt sp e args =
   case e of
     ExpectedToken s =>
       ErrC
-        (withLabel (Label (Just sp) "" LabelPrimary Nothing) (withField (FieldExpected s) (psMsg e args)))
-    _ => ErrC (withLabel (Label (Just sp) "" LabelPrimary Nothing) (psMsg e args))
+        (withLabel (Label (Just sp) "" LabelPrimary Nothing) $ withField (FieldExpected s) $ psMsg e args)
+    _ => ErrC $ withLabel (Label (Just sp) "" LabelPrimary Nothing) $ psMsg e args
 
 -- | 零元词法诊断（带位置）。
 export lexErr0At : Span -> LexError 0 -> Check a

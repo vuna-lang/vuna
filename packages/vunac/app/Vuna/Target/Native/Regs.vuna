@@ -319,7 +319,7 @@ raxChainFuel fuel (i :: rest) =
           Just (d, middle, rest1) =>
             let
               init = if sameReg src d then [] else [IMov (OpReg d) (OpReg src)]
-            in if regFreeAhead Rax rest1 then append init (append (map (retargetRax d) middle) (raxChainFuel (fuel - 1) rest1)) else i :: raxChainFuel (fuel - 1) rest
+            in if regFreeAhead Rax rest1 then append init $ append (map (retargetRax d) middle) $ raxChainFuel (fuel - 1) rest1 else i :: raxChainFuel (fuel - 1) rest
           Nothing => i :: raxChainFuel (fuel - 1) rest
       _ => i :: raxChainFuel (fuel - 1) rest
 
@@ -443,7 +443,7 @@ promoteLoops slotCls instrs =
       rest = filterInts top candidates
       extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
       extra = pickTop (length extraRegs) rest scores
-      reps = append identity (append (List.zip top promotableRegs) (List.zip extra extraRegs))
+      reps = append identity $ append (List.zip top promotableRegs) $ List.zip extra extraRegs
       saved = map secondOf (List.zip top promotableRegs)
       saveBytes = 8 * length saved + (if odd (length saved) then 8 else 0)
       body0 = map (\i => mapValueOperands (substOperand reps) i) instrs
@@ -461,7 +461,7 @@ promoteLoops slotCls instrs =
       rest = filterInts top candidates
       extraRegs = take maxExtraPromoted (filter (\r => not (writesRegIn r instrs)) extraPromotableRegs)
       extra = pickTop (length extraRegs) rest scores
-      reps = append identity (append (List.zip top promotableRegs) (List.zip extra extraRegs))
+      reps = append identity $ append (List.zip top promotableRegs) $ List.zip extra extraRegs
       saved = map secondOf (List.zip top promotableRegs)
       saveBytes = 8 * length saved + (if odd (length saved) then 8 else 0)
       body0 = map (\i => mapValueOperands (substOperand reps) i) instrs
@@ -1177,7 +1177,7 @@ dispRegOf p = dispReg (secondOf p)
 
 deadStateRegs : List (String, ThrDisp) -> List ThrGuard -> List Instr -> List Reg
 deadStateRegs disps guards instrs =
-  uniqRegs (filter (\r => safeStateWrites r disps guards instrs) (map dispRegOf disps))
+  uniqRegs $ filter (\r => safeStateWrites r disps guards instrs) $ map dispRegOf disps
 
 uniqRegs : List Reg -> List Reg
 uniqRegs [] = []
@@ -1319,7 +1319,7 @@ foldConstCopies [] = []
 export optimizeDispatch : List Instr -> List Instr
 optimizeDispatch raw =
   let
-    folded = foldSelectPass (hoistLoopConsts (foldConstCopies raw))
+    folded = foldSelectPass $ hoistLoopConsts $ foldConstCopies raw
     instrs = folded
     disps = collectDisps instrs
     guards = collectGuards instrs
@@ -1333,7 +1333,7 @@ optimizeDispatch raw =
       blocks = map (addFallLabelToBlock guards) (splitBlocks instrs)
       deadRegs = deadStateRegs disps guards instrs
       threaded = threadBlocks disps tables guards safeArms safeDisps deadRegs blocks
-    in alignSmallLoops (foldDivSignChains (foldDivChains (dropRedundantTests (dropDeadFlagWrites (rotateSelfLoops (rotateGuardBlocks guards (splitBlocks threaded)))))))
+    in alignSmallLoops $ foldDivSignChains $ foldDivChains $ dropRedundantTests $ dropDeadFlagWrites $ rotateSelfLoops $ rotateGuardBlocks guards $ splitBlocks threaded
 
 -- ---------------------------------------------------------------
 -- 标量三元选择（cmov）
@@ -1434,8 +1434,8 @@ selectEmit a m =
     middle = map (retargetRax m.smDst) m.smMiddle
     cmp = [ICmp (OpReg m.smDst) m.smBound]
   in case m.smSlow of
-    OpReg _ => append init (append middle (append cmp [ICmov m.smCc m.smDst m.smSlow]))
-    OpMem _ _ => append init (append middle (append cmp [ICmov m.smCc m.smDst m.smSlow]))
+    OpReg _ => append init $ append middle $ append cmp [ICmov m.smCc m.smDst m.smSlow]
+    OpMem _ _ => append init $ append middle $ append cmp [ICmov m.smCc m.smDst m.smSlow]
     -- 立即数 / 32 位 / rip / 索引寻址不能用条件移动，改走 jcc 慢路径。
     OpImm _ =>
       append
@@ -1493,7 +1493,7 @@ rotateGuardBlock guards i b rest =
                 Nothing =>
                   case resolveGuardEdge guards 8 pre g0 of
                     Just p2 =>
-                      if secondOf p2 then trimFallthrough rest (append pre (firstOf p2)) else b
+                      if secondOf p2 then trimFallthrough rest $ append pre $ firstOf p2 else b
                     Nothing => b
             Nothing => b
         _ => b
@@ -1619,7 +1619,7 @@ rotateSelfBlocks (b :: rest) =
           case selfGuard g of
             Just (r, cc, target) =>
               if sameReg (firstOf p) r && secondOf p >= 1 && cc == "jg" then
-                append b (append [IJcc "jg" target] (rotateSelfBlocks (g :: more)))
+                append b $ append [IJcc "jg" target] $ rotateSelfBlocks (g :: more)
               else
                 append b (rotateSelfBlocks (g :: more))
             Nothing => append b (rotateSelfBlocks (g :: more))
@@ -1663,7 +1663,7 @@ dropDeadFlagWrites instrs =
     else
       let
         drop = concatMap (\r => writesAfterRead instrs r) dead
-      in map secondOf (filter (\p => not (memIndex (firstOf p) drop)) (indexInstrs instrs))
+      in map secondOf $ filter (\p => not (memIndex (firstOf p) drop)) $ indexInstrs instrs
 
 flagCandidateRegs : List Reg
 flagCandidateRegs = [Rbx, R12, R13, R14, R15, Rdi, Rsi, Rdx, Rcx, R8, R9, R10, R11]
@@ -1821,7 +1821,7 @@ zeroOneEdge d guard pre tables rest =
               fall = fallLabelOf guard
               tests = if fastGuardOnTest guard pre then [] else [guard.tgTest]
               tail = if nextBlockLabel rest == Just arm0 then [IJmp arm1] else [ITest d.tdReg d.tdReg, IJcc "je" arm0, IJmp arm1]
-            in Just (append pre (append (append tests [IJcc inv fall]) tail))
+            in Just $ append pre $ append (append tests [IJcc inv fall]) tail
 
 zeroOneArms : ThrDisp -> List (String, List String) -> Maybe (String, String)
 zeroOneArms d tables =

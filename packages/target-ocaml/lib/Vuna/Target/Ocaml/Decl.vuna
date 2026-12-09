@@ -44,7 +44,7 @@ sanitizeChar 35 = [95, 104]
 sanitizeChar c = if isAsciiAlphaNum c then [c] else strUnpack "_x${c}_"
 
 export sanitizeName : String -> String
-sanitizeName name = strPack (concatMap sanitizeChar (strUnpack name))
+sanitizeName name = strPack $ concatMap sanitizeChar $ strUnpack name
 
 ocamlPad3 : String -> String
 ocamlPad3 s = if strLength s == 1 then "00${s}" else if strLength s == 2 then "0${s}" else s
@@ -68,7 +68,7 @@ ocamlString s = "\"${strPack (concatMap ocamlEscapeChar (strUnpack s))}\""
 -- 单元内重名由 `Lowering.ensureUniqueOcamlNamesIn` 在生成前报错，不会退化成 OCaml 的
 -- 静默 shadowing。
 export localName : String -> String
-localName name = secondOf (Loc.splitLastDot (Loc.splitOnDot name))
+localName name = secondOf $ Loc.splitLastDot $ Loc.splitOnDot name
 
 export valueName : String -> String
 valueName name = "v_${sanitizeName (localName name)}"
@@ -254,7 +254,7 @@ toODecl vecFlat (IrVariantDecl name n ctors) =
   if name == irEffTypeName then
     ODAlias n (typeName name) OTOpaque
   else if vecFlat && name == vecTypeName then
-    ODAlias n (typeName name) (OTArray (OTVar 0))
+    ODAlias n (typeName name) $ OTArray $ OTVar 0
   else
     ODVariant n (typeName name) (map (toOCtor name) ctors)
 toODecl vecFlat (IrRecordDecl name n fields tys) =

@@ -71,7 +71,7 @@ encIdentity : PackageIdentity -> List String -> List String
 encIdentity pi acc =
   encTag
     identityTag
-    (encStr pi.piName (encList encStr pi.piExports (encList encStrPair pi.piDeps (encList encStrPair pi.piFiles acc))))
+    (encStr pi.piName $ encList encStr pi.piExports $ encList encStrPair pi.piDeps $ encList encStrPair pi.piFiles acc)
 
 -- | 身份编码：`#2;(name, exports, (alias, hash)*, (path, hash)*)`。
 export encPackageIdentity : PackageIdentity -> String

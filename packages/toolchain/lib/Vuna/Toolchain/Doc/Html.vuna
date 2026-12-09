@@ -21,7 +21,7 @@ concat2 a b = a ++ b
 -- ---------------------------------------------------------------
 -- | 锚点：小写字母与数字保留，空格和 `-` 变成 `-`，其余字符丢弃。
 slug : String -> String
-slug s = strConcatMany (concatMap slugChar (strUnpack s))
+slug s = strConcatMany $ concatMap slugChar $ strUnpack s
 
 -- | 内部：单个字符的锚点片段（丢弃时为空列表）。
 slugChar : Int -> List String
@@ -38,12 +38,12 @@ moduleAnchor m = slug (moduleName m)
 
 -- | 内部：条目锚点（`模块名.条目名`）。
 itemAnchor : String -> DocItem -> String
-itemAnchor modName item = slug (concat2 modName (concat2 "." (itemName item)))
+itemAnchor modName item = slug $ concat2 modName $ concat2 "." $ itemName item
 
 -- | 内部：成员锚点（`模块名.父名.成员名`）。
 memberAnchor : String -> String -> DocItem -> String
 memberAnchor modName parent member =
-  slug (concat2 modName (concat2 "." (concat2 parent (concat2 "." (itemName member)))))
+  slug $ concat2 modName $ concat2 "." $ concat2 parent $ concat2 "." $ itemName member
 
 -- | 交叉引用表：只放全名（`[Module.name]` 形式）。
 --
@@ -65,7 +65,7 @@ itemLinks modName item =
 -- | 内部：一个成员的链接项。
 memberLink : String -> String -> DocItem -> (String, String)
 memberLink modName parent member =
-  (concat2 modName (concat2 "." (concat2 parent (concat2 "." (itemName member)))),
+  (concat2 modName (concat2 "." $ concat2 parent $ concat2 "." $ itemName member),
     memberAnchor modName parent member)
 
 -- ---------------------------------------------------------------
@@ -75,7 +75,7 @@ memberLink modName parent member =
 export renderPage : DocBook -> String
 renderPage book =
   strConcatMany
-    ["<!doctype html>\n<html lang='zh-CN'>\n<head>\n", "<meta charset='utf-8'>\n", "<meta name='viewport' content='width=device-width, initial-scale=1'>\n", "<title>vuna API</title>\n<style>\n", css, "</style>\n</head>\n<body>\n", sidebar book, "<main>\n", header book, "<div id='results' hidden></div>\n<div id='doc-content'>\n", strConcatMany (map (renderModule (linkMap book)) (bookModules book)), "</div>\n</main>\n", "<script type='application/json' id='vuna-index'>", scriptSafe (renderJson (JArr (searchEntries book))), "</script>\n<script>\n", js, "\n</script>\n</body>\n</html>\n"]
+    ["<!doctype html>\n<html lang='zh-CN'>\n<head>\n", "<meta charset='utf-8'>\n", "<meta name='viewport' content='width=device-width, initial-scale=1'>\n", "<title>vuna API</title>\n<style>\n", css, "</style>\n</head>\n<body>\n", sidebar book, "<main>\n", header book, "<div id='results' hidden></div>\n<div id='doc-content'>\n", strConcatMany (map (renderModule (linkMap book)) (bookModules book)), "</div>\n</main>\n", "<script type='application/json' id='vuna-index'>", scriptSafe (renderJson $ JArr $ searchEntries book), "</script>\n<script>\n", js, "\n</script>\n</body>\n</html>\n"]
 
 -- | 内部：侧栏（搜索框、过滤下拉、按包的目录）。
 sidebar : DocBook -> String
@@ -105,7 +105,7 @@ packageOption pkg =
 tocPackage : DocBook -> String -> String
 tocPackage book pkg =
   strConcatMany
-    ["<div class='toc-pkg'>\n<h2>", htmlEscape (displayPackage pkg), "</h2>\n<ul>\n", strConcatMany (map moduleTocItem (filter (packageModule pkg) (bookModules book))), "</ul>\n</div>\n"]
+    ["<div class='toc-pkg'>\n<h2>", htmlEscape (displayPackage pkg), "</h2>\n<ul>\n", strConcatMany (map moduleTocItem $ filter (packageModule pkg) $ bookModules book), "</ul>\n</div>\n"]
 
 -- | 内部：模块是否属于该包。
 packageModule : String -> DocModule -> Bool
@@ -170,7 +170,7 @@ moduleEntries m =
 itemEntries : DocModule -> DocItem -> List Json
 itemEntries m item =
   entryJson
-    (concat2 (moduleName m) (concat2 "." (itemName item)))
+    (concat2 (moduleName m) $ concat2 "." $ itemName item)
     (moduleName m)
     (modulePackage m)
     (itemKind item)
@@ -182,7 +182,7 @@ itemEntries m item =
 memberEntry : DocModule -> DocItem -> DocItem -> Json
 memberEntry m parent member =
   entryJson
-    (concat2 (moduleName m) (concat2 "." (itemName member)))
+    (concat2 (moduleName m) $ concat2 "." $ itemName member)
     (moduleName m)
     (modulePackage m)
     (itemKind member)
@@ -198,7 +198,7 @@ entryJson name modName pkg kind sig doc anchor =
 
 -- | 内部：把 `<` 转成 `\u003c`，避免 JSON 里出现 `</script` 提前闭合。
 scriptSafe : String -> String
-scriptSafe s = strConcatMany (map scriptSafeChar (strUnpack s))
+scriptSafe s = strConcatMany $ map scriptSafeChar $ strUnpack s
 
 -- | 内部：`scriptSafe` 的逐字符片段。
 scriptSafeChar : Int -> String
@@ -209,7 +209,7 @@ scriptSafeChar c = if c == 60 then "\\u003c" else strPack [c]
 -- ---------------------------------------------------------------
 -- | 内部：包名去重，保持首次出现的顺序。
 packageNames : DocBook -> List String
-packageNames book = distinctStrings (map modulePackage (bookModules book))
+packageNames book = distinctStrings $ map modulePackage $ bookModules book
 
 -- | 内部：字符串列表去重，保留首次出现的顺序。
 distinctStrings : List String -> List String
@@ -227,11 +227,11 @@ displayPackage pkg = if pkg == "" then "(no package)" else pkg
 
 -- | 内部：符号总数（条目数 + 成员数）。
 symbolCount : DocBook -> Int
-symbolCount book = sumCounts (map moduleSymbolCount (bookModules book))
+symbolCount book = sumCounts $ map moduleSymbolCount $ bookModules book
 
 -- | 内部：一个模块的符号数。
 moduleSymbolCount : DocModule -> Int
-moduleSymbolCount m = sumCounts (map itemSymbolCount (moduleItems m))
+moduleSymbolCount m = sumCounts $ map itemSymbolCount $ moduleItems m
 
 -- | 内部：一个条目算 1 个符号，再加上它的成员数。
 itemSymbolCount : DocItem -> Int

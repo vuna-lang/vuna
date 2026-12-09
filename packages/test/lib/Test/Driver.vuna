@@ -134,7 +134,7 @@ shardBy cost index count cases =
   else
     let
       bins = lpt count (map (\c => Job c (cost c)) cases)
-      total = natToInt (length (concatCases bins))
+      total = natToInt $ length $ concatCases bins
     in if total /= natToInt (length cases) then [] else concatCases (takeBin index bins)
 
 -- | 内部：取第 `n` 个桶（越界给空）。
@@ -206,7 +206,7 @@ renderSummaryLine d results =
     failed = sumOf (map failureCountOf shown)
     bad = filter (\r => isFailure (statusOf r)) shown
     badCases = natToInt (length bad)
-    skips = natToInt (length (filter (\r => isSkip (statusOf r)) shown))
+    skips = natToInt $ length $ filter (\r => isSkip (statusOf r)) shown
     skipNote = if skips == 0 then "" else " (${strFromInt skips} skipped)"
     strictBad = if d.driverOpts.driverEngine.optsStrictSkips then skips else 0
   in if failed == 0 && badCases == 0 && strictBad == 0 then

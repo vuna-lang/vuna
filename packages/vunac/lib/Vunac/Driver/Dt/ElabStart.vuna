@@ -40,7 +40,7 @@ depStartOf progs =
     defGlobals =
       filter
         (\p => memName (firstOf p) dataKeys == False)
-        (dedupGlobals (append builtinGlobals (concatMap cachedGlobals progs)))
+        (dedupGlobals $ append builtinGlobals $ concatMap cachedGlobals progs)
     globals = append defGlobals (map (\d => (dtDataName d, dtDataKind d)) datas)
     opaqueNames = map opaqueBaseName (concatMap cachedOpaqueOf progs)
     bodies =
@@ -49,8 +49,8 @@ depStartOf progs =
         (dedupDefBodies (concatMap cachedDefs progs))
     ec0 = ecEmpty
     ec1 = addDatasEc ec0 datas
-    ec2 = addInstsEc ec1 (dedupInsts (concatMap cachedInsts progs))
-    ec3 = addClassesEc ec2 (dedupClasses (concatMap cachedClasses progs))
+    ec2 = addInstsEc ec1 $ dedupInsts $ concatMap cachedInsts progs
+    ec3 = addClassesEc ec2 $ dedupClasses $ concatMap cachedClasses progs
     ec4 = ecPutNext ec3 0
     ec5 = ecPutGlobalsTbl ec4 (HashMap.fromList globals)
     ec6 = ecPutDefTbl ec5 (HashMap.fromList bodies)

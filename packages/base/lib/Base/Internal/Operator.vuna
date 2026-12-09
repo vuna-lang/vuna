@@ -1,7 +1,0 @@
-module Base.Internal.Operator where
-
-import Core
-
-infixr 0 $
-infixl 1 |>
-infixr 5 ++

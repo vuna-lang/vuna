@@ -154,8 +154,8 @@ rangeOfRt env "/" [a, IrInt d] = divRange (rangeOf env a) d
 rangeOfRt env "bitAnd" [_, IrInt m] = if m >= 0 then (0, minInt2 m nativeMaxInt) else fullRange
 rangeOfRt env "natFromInt" [a] = clampNonNeg (rangeOf env a)
 rangeOfRt env "natToInt" [a] = clampNonNeg (rangeOf env a)
-rangeOfRt env "natAdd" [a, b] = clampNonNeg (addRanges (rangeOf env a) (rangeOf env b))
-rangeOfRt env "natSub" [a, b] = clampNonNeg (subRanges (rangeOf env a) (rangeOf env b))
+rangeOfRt env "natAdd" [a, b] = clampNonNeg $ addRanges (rangeOf env a) $ rangeOf env b
+rangeOfRt env "natSub" [a, b] = clampNonNeg $ subRanges (rangeOf env a) $ rangeOf env b
 rangeOfRt _ _ _ = fullRange
 
 export rangeOf : List (Int, Int, Int) -> Ir -> (Int, Int)

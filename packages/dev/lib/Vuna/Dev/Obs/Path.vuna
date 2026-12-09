@@ -12,7 +12,7 @@ import Vunac.Base.Check
 
 -- | 路径最后一段：`a/b/c` → `c`，`/abs/x` → `x`，无 `/` 原样，空串 → 空串。
 export baseNameOf : String -> String
-baseNameOf path = strPack (reverse (lastSegment (strUnpack path) []))
+baseNameOf path = strPack $ reverse $ lastSegment (strUnpack path) []
 
 -- | 内部：扫描到末尾的「最后一段」：遇 `/` 清空累积（尾递归，反向积累）。
 lastSegment : List Int -> List Int -> List Int

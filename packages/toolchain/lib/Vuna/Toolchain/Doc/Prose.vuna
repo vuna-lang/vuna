@@ -13,7 +13,7 @@ import Vunac.Base.Check
 -- ---------------------------------------------------------------
 -- | HTML 转义 `&`、`<`、`>`、`"`、`'`（逐字符生成片段，末尾一次拼接）。
 export htmlEscape : String -> String
-htmlEscape s = strConcatMany (map htmlEscapeChar (strUnpack s))
+htmlEscape s = strConcatMany $ map htmlEscapeChar $ strUnpack s
 
 -- | 内部：单个字符的转义串；无需转义的字符原样返回。
 htmlEscapeChar : Int -> String
@@ -30,7 +30,7 @@ htmlEscapeChar c = strPack [c]
 -- | 入口：docstring 文本 -> HTML 片段；按围栏切成代码块与正文，代码块整段转义，正文按空行分段。
 export renderProse : List (String, String) -> String -> String
 renderProse links text =
-  join "\n" (filterNonEmpty (renderFenceParts links (split "```" text) False))
+  join "\n" $ filterNonEmpty $ renderFenceParts links (split "```" text) False
 
 -- | 内部：交替处理正文段与代码段；`isCode` 标记当前段是否落在围栏内。
 renderFenceParts : List (String, String) -> List String -> Bool -> List String
@@ -61,7 +61,7 @@ isLanguageTag s = not (contains " " s) && strLength s <= 16
 -- | 内部：正文 -> `<p>` 列表；段内换行渲染成 `<br>`。
 renderParagraphs : List (String, String) -> String -> List String
 renderParagraphs links text =
-  map (\para => "<p>${join "<br>" (map (renderInline links) para)}</p>") (paragraphs (lines text))
+  map (\para => "<p>${join "<br>" (map (renderInline links) para)}</p>") $ paragraphs $ lines text
 
 -- | 内部：按空行把行列表切成段落，段内保留原始行。
 paragraphs : List String -> List (List String)

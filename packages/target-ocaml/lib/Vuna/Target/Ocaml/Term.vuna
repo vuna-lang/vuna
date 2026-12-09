@@ -2801,7 +2801,7 @@ let dtp_substTemplate tmpl xs =
 -- 全量/增量产物因此逐字节一致，运行时 `assoc_opt` 查找不依赖顺序。
 export dtDefLocTable : (String -> String) -> (String -> String) -> List (String, String, Int) -> String
 dtDefLocTable norm unitOf rows =
-  ocamlString (strConcatMany (sortLocRows (map (locRowOf norm unitOf) rows)))
+  ocamlString $ strConcatMany $ sortLocRows $ map (locRowOf norm unitOf) rows
 
 sortLocRows : List String -> List String
 sortLocRows rows = sortBy (\a, b => a <= b) rows
@@ -3230,7 +3230,7 @@ genAssignedFields st family (f :: rest) =
                     (fields, st2) =>
                       let
                         st3 = gsDepOfFamily st2 family
-                        label = recordLabelOf st3 family (recordFieldLabel family (firstOf f))
+                        label = recordLabelOf st3 family $ recordFieldLabel family $ firstOf f
                       in OkC ((label, term) :: fields, st3)
               )
     )
@@ -3245,7 +3245,7 @@ genRecordFields st family (f :: fs) (t :: ts) =
     Just p =>
       let
         st1 = gsDepOfFamily (secondOf p) family
-        label = recordLabelOf st1 family (recordFieldLabel family (secondOf f))
+        label = recordLabelOf st1 family $ recordFieldLabel family $ secondOf f
       in Just ((label, t) :: firstOf p, st1)
     Nothing => Nothing
 
@@ -3313,7 +3313,7 @@ genArms st (alt :: rest) =
 genArm : GenSt -> IrAlt -> Check ((OPat, OTerm), GenSt)
 genArm st alt =
   let
-    envPats = filter (\n => n /= "") (map nonErasedBinderText (irAltBindersOf alt))
+    envPats = filter (\n => n /= "") $ map nonErasedBinderText $ irAltBindersOf alt
   in Vunac.Base.Check.bind (genIr st (irAltBodyOf alt)) (
       \p =>
         case p of
@@ -3397,7 +3397,7 @@ genNatAlt st (Just alt) bindExpr =
       \p =>
         case p of
           (bodyTerm, st1) =>
-            case filter (\n => n /= "") (map nonErasedBinderText (irAltBindersOf alt)) of
+            case filter (\n => n /= "") $ map nonErasedBinderText $ irAltBindersOf alt of
               [] => OkC (Just bodyTerm, st1)
               nm :: rest =>
                 case rest of

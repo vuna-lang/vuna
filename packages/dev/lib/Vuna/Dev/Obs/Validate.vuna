@@ -63,7 +63,7 @@ validateTrace trace =
     orderIssues = checkOrder evs
     truncIssues = truncationWarnings trace.traceWarnings
   in ValidateReport
-    (append schemaIssues (append fieldIssues (append nameIssues (append orderIssues truncIssues))))
+    (append schemaIssues $ append fieldIssues $ append nameIssues $ append orderIssues truncIssues)
     (length evs)
     (countPh "X" evs)
     (countPh "C" evs)
@@ -141,7 +141,7 @@ checkFields ((line, ev) :: rest) = append (fieldIssuesOf line ev) (checkFields r
 fieldIssuesOf : Int -> ObsEvent -> List ValidateIssue
 fieldIssuesOf line (ObsMetaEvent _) = []
 fieldIssuesOf line (ev@(ObsSpanEvent _ dur)) =
-  append (tsRequired line ev) (append (durRequired line dur) (allocWordsIssue line ev))
+  append (tsRequired line ev) $ append (durRequired line dur) $ allocWordsIssue line ev
 fieldIssuesOf line (ev@(ObsCounterEvent _ value)) =
   append (tsRequired line ev) (counterValueIssue line value)
 fieldIssuesOf line (ev@(ObsInstantEvent _)) =
@@ -253,7 +253,7 @@ checkNames ((line, ev) :: rest) =
 -- ---------------------------------------------------------------
 -- | 数某一严重级别的问题条数（`countErrors` / `countWarnings` 的共用实现）。
 export countSeverity : Severity -> ValidateReport -> Int
-countSeverity sev report = length (filter (sameSeverity sev) (map issueSev report.validateIssues))
+countSeverity sev report = length $ filter (sameSeverity sev) $ map issueSev report.validateIssues
 
 -- | 内部：取一条问题的严重级别。
 issueSev : ValidateIssue -> Severity

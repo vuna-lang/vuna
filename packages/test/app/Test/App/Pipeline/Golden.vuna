@@ -227,7 +227,7 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
         []
   in append
     interpStages
-    (append checkStages (append compileStages (append syncStages (append buildStages (append runStages compareStages)))))
+    (append checkStages $ append compileStages $ append syncStages $ append buildStages $ append runStages compareStages)
 
 -- | 内部：跨后端 case 私有包目录。
 prepareCrossPackage : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String

@@ -93,7 +93,7 @@ allEntries : List Entry
 allEntries =
   append
     (map tcEntryToEntry tcAll)
-    (append (map cgEntryToEntry cgAll) (append (map lintEntryToEntry lintAll) (append (map lexEntryToEntry lexAll) (append (map psEntryToEntry psAll) (append (map icEntryToEntry icAll) (append (map rnEntryToEntry rnAll) (append (map pkgEntryToEntry pkgAll) (append (map warnEntryToEntry warnAll) (map ldEntryToEntry ldAll)))))))))
+    (append (map cgEntryToEntry cgAll) $ append (map lintEntryToEntry lintAll) $ append (map lexEntryToEntry lexAll) $ append (map psEntryToEntry psAll) $ append (map icEntryToEntry icAll) $ append (map rnEntryToEntry rnAll) $ append (map pkgEntryToEntry pkgAll) $ append (map warnEntryToEntry warnAll) $ map ldEntryToEntry ldAll)
 
 -- | 生成 `errors.md` 与 `errors.json` 并打印写出的码条数。`root` 必须是目录，否则打印
 -- `error: ...` 并返回 2。
@@ -226,7 +226,7 @@ escapeMsg m = join "'" (split "`" m)
 
 -- | 内部：`FX_` 条目：从可修复的 `LN_` 条目推导。
 fixEntries : List Entry -> List Entry
-fixEntries entries = map fxOf (filter entryFixable (filter (isDomain "LN_") entries))
+fixEntries entries = map fxOf $ filter entryFixable $ filter (isDomain "LN_") entries
 
 -- | 内部：`LN_` 条目 → `FX_` 条目（code = `FX_` + 规则名去 `-`）。
 fxOf : Entry -> Entry

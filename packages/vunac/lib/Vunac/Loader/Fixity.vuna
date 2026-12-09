@@ -118,7 +118,7 @@ fixityOf t c =
       if c.chainIsBacktick then
         OkC (9, 1)
       else
-        onErrDiag (withFallbackSpan (nodeRefSpan c.chainRef)) (ErrC (unknownFixityMsg c.chainOp))
+        onErrDiag (withFallbackSpan (nodeRefSpan c.chainRef)) $ ErrC $ unknownFixityMsg c.chainOp
 
 -- rename 模式在名字解析前把 `>>` 派生成 `>>=`（keep 模式留给工具按原形打印）。
 -- 两种模式都产出普通应用；反引号写法只影响 fixity 默认值，不影响 AST。
@@ -143,7 +143,7 @@ isChainNode t e =
 
 -- 链步是否反引号写法（表面事实；普通符号中缀不在表里）。
 chainBacktick : FixityTable -> Expr -> Bool
-chainBacktick t e = backtickOfFacts t.fixFacts (nodeRefId (exprRef e))
+chainBacktick t e = backtickOfFacts t.fixFacts $ nodeRefId $ exprRef e
 
 -- 重排递归的显式上界：合法 AST 远低于它，只防实现 bug；每个节点至少消费 1。
 fixityFuel : Int
