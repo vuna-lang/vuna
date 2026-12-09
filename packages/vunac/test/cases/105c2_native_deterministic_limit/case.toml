@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/105c2_native_deterministic_limit"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/app/Main.vuna", "$TMPDIR/a", "--target", "native"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=1 VUNA_NATIVE_CPUS=1 VUNA_NATIVE_STACK_MB=64 \"$VUNA\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["diff", "-r", "$TMPDIR/a", "$TMPDIR/b"]
+merge = true
+exit = 0

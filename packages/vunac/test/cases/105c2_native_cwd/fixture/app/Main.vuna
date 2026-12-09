@@ -1,0 +1,10 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Env as EffEnv
+import Base.Effect.Process as EffProcess
+
+main : Eff [EnvOp, ProcessOp] Int
+main = do
+  before <- envGetCwd
+  _ <- childRunIn "/tmp" ["pwd"]
+  after <- envGetCwd
+  pure (if before == after then 1 else 0)

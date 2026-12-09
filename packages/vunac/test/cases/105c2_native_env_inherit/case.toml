@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/105c2_native_env_inherit"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=12345 \"$TMPDIR/out/bin/envinh\""]
+merge = true
+exit = 0
+out-equals = "1"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=12345 VUNA_NATIVE_INHERIT=1 \"$TMPDIR/out/bin/envinh\""]
+merge = true
+exit = 0
+out-equals = "0"

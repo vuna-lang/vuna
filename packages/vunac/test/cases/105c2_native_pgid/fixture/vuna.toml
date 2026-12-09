@@ -1,0 +1,5 @@
+[package]
+name = "pgid"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/105c2_native_timeout_kill"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_TIMEOUT_MS=300 \"$TMPDIR/out/bin/timeoutkill\" 2>&1"]
+merge = true
+exit = 2
+out-equals = "vuna: runtime error: timeout exceeded"
+
+[[observe]]
+exec = ["sh", "-c", "pid=$(cat \"$TMPDIR/child.pid\" 2>/dev/null); [ -n \"$pid\" ] || { echo \"no child pid recorded\"; exit 1; }; st=$(awk '{print $3}' \"/proc/$pid/stat\" 2>/dev/null || echo gone); [ \"$st\" != S ] || { echo \"child $pid still running\"; exit 1; }; echo swept"]
+merge = true
+exit = 0
+out-equals = "swept"
