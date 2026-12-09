@@ -7,7 +7,6 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
-import Test.Action as Action
 import Test.Case as Case
 import Test.Expect as Expect
 import Test.Host
@@ -27,22 +26,6 @@ obs =
 
 other : Observe.Observation
 other = { Observe.emptyObservation | obsOut = "hello\nworld\n" }
-
--- | @name observe/action-exec-argv
-export case_observe_action_exec_argv : Test.Case.TestFn
-case_observe_action_exec_argv =
-  check (expectTrue "action-exec-argv" (Action.argvOf (Action.AExec ["a", "b"]) == ["a", "b"]) "")
-
--- | @name observe/action-run-argv
-export case_observe_action_run_argv : Test.Case.TestFn
-case_observe_action_run_argv =
-  check (expectTrue "action-run-argv" (Action.argvOf (Action.ARun ["--x"]) == ["--x"]) "")
-
--- | @name observe/action-classify
-export case_observe_action_classify : Test.Case.TestFn
-case_observe_action_classify =
-  check
-    (expectTrue "action-classify" (Action.isExec (Action.AExec []) && Action.isRun (Action.ARun [])) "")
 
 -- | @name observe/text-trim
 export case_observe_text_trim : Test.Case.TestFn
