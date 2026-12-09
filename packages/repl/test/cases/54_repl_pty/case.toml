@@ -1,0 +1,48 @@
+[case]
+id = "steps_native/54_repl_pty"
+executor = "Exec.Repl"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+root = "repo"
+
+[policy]
+timeout = 300
+
+[[observe]]
+input-text = "pty"
+params = { tag = "recall", op = "history-recall" }
+exit = 0
+out-equals = "2"
+
+[[observe]]
+input-text = "pty"
+params = { tag = "rsearch", op = "reverse-search" }
+exit = 0
+out-equals = "2"
+
+[[observe]]
+input-text = "pty"
+params = { tag = "backspace", op = "backspace-edit" }
+exit = 0
+out-equals = "1"
+
+[[observe]]
+input-text = "pty"
+params = { tag = "ctrlc", op = "ctrl-c-cancel" }
+exit = 0
+out-equals = "0,1"
+
+[[observe]]
+input-text = "pty"
+params = { tag = "ctrld", op = "ctrl-d-eof" }
+exit = 0
+out-equals = "eof"
+
+[[observe]]
+input-text = "pty"
+params = { tag = "help", op = "complete-help" }
+exit = 0
+out-contains = ["命令："]

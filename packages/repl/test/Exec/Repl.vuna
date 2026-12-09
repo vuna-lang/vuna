@@ -7,7 +7,9 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
+import Base.Data.Nat
 import Base.Effect.Core
+import Base.Effect.Process
 import Test.Command as Command
 import Test.Env
 import Test.Expect
@@ -42,6 +44,12 @@ runObserve ec obs =
     Just "resize" => ptyCase ec obs resizeAction
     Just "send" => ptyCase ec obs sendAction
     Just "history-up" => ptyCase ec obs historyUpAction
+    Just "history-recall" => ptyCase ec obs historyRecallAction
+    Just "reverse-search" => ptyCase ec obs reverseSearchAction
+    Just "backspace-edit" => ptyCase ec obs backspaceEditAction
+    Just "ctrl-c-cancel" => ptyCase ec obs ctrlCCancelAction
+    Just "ctrl-d-eof" => ptyCase ec obs ctrlDEofAction
+    Just "complete-help" => ptyCase ec obs completeHelpAction
     Just "cpu" => ptyCase ec obs cpuAction
     _ => pure ({ emptyObservation | obsExit = 2, obsOut = "unknown repl op" })
 
@@ -147,6 +155,107 @@ historyUpAction sid obs banner =
     final <- readUntil 50 sid 200000 (contains "42") replayed
     _ <- sendBytes sid ":q\n"
     pure final
+
+-- | 内部：↑ 召回上一条输入并回车重放，返回结果行 `2` 的出现次数。
+historyRecallAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+historyRecallAction sid _ banner =
+  do
+    _ <- sendBytes sid "1 + 1\n"
+    first <- readUntil 200 sid 200000 (doneLine "2") banner
+    _ <- sendBytes sid (strPack [27] ++ "[A\n")
+    second <- readUntil 200 sid 200000 (doneLine "2") ""
+    _ <- sendBytes sid ":q\n"
+    pure (strFromInt (countLine "2" first + countLine "2" second))
+
+-- | 内部：Ctrl-R 反向搜索历史并回车重放，返回结果行 `2` 的出现次数。
+reverseSearchAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+reverseSearchAction sid _ banner =
+  do
+    _ <- sendBytes sid "1 + 1\n"
+    first <- readUntil 200 sid 200000 (doneLine "2") banner
+    _ <- sendBytes sid (strPack [18] ++ "1 + 1\r\r")
+    second <- readUntil 200 sid 200000 (doneLine "2") ""
+    _ <- sendBytes sid ":q\n"
+    pure (strFromInt (countLine "2" first + countLine "2" second))
+
+-- | 内部：输入 `12`、左移、退格后回车，返回结果行 `2` 的出现次数。
+backspaceEditAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+backspaceEditAction sid _ banner =
+  do
+    _ <- sendBytes sid ("12" ++ strPack [27] ++ "[D" ++ strPack [127] ++ "\n")
+    out <- readUntil 200 sid 200000 (doneLine "2") banner
+    _ <- sendBytes sid ":q\n"
+    pure (strFromInt (countLine "2" out))
+
+-- | 内部：`1 + 1` 后 Ctrl-C 取消，再求值 `2 + 2`；返回 `2,4` 两行各自出现次数。
+ctrlCCancelAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+ctrlCCancelAction sid _ banner =
+  do
+    _ <- sendBytes sid ("1 + 1" ++ strPack [3])
+    cancelled <- readUntil 200 sid 200000 (doneLine "^C") banner
+    _ <- sendBytes sid "2 + 2\n"
+    out <- readUntil 200 sid 200000 (doneLine "4") cancelled
+    _ <- sendBytes sid ":q\n"
+    pure (strFromInt (countLine "2" out) ++ "," ++ strFromInt (countLine "4" out))
+
+-- | 内部：Ctrl-D 关会话；读端见到 EOF 记 `eof`，否则 `timeout`。
+ctrlDEofAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+ctrlDEofAction sid _ _ =
+  do
+    _ <- sendBytes sid (strPack [4])
+    eof <- waitEof 100 sid
+    pure (if eof then "eof" else "timeout")
+
+-- | 内部：`:he` + Tab 补全成 `:help`；返回输出供断言帮助标题。
+completeHelpAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
+completeHelpAction sid _ banner =
+  do
+    _ <- sendBytes sid ":he\t\n"
+    out <- readUntil 400 sid 200000 (contains "命令：") banner
+    _ <- sendBytes sid ":q\n"
+    pure out
+
+-- | 内部：反复读直到 EOF 或超时；返回是否见到 EOF。
+waitEof : Int -> Int -> Eff [TestActionOp, TestEnv] Bool
+waitEof fuel sid =
+  if fuel <= 0 then
+    pure False
+  else
+    do
+      chunk <- readBytes sid 4096 200000
+      case chunk of
+        ChildEof => pure True
+        ChildTimeout => pure False
+        ChildData _ => waitEof (fuel - 1) sid
+
+-- | 内部：去掉 CR 后，整行等于 `needle` 的行数。
+countLine : String -> String -> Int
+countLine needle text =
+  natToInt
+    (length (filter (\line => line == needle) (split "\n" (replaceAll "\r" "" (stripAnsi text)))))
+
+-- | 内部：是否已有整行等于 `needle`（先剥离 ANSI，避开转义里的数字）。
+doneLine : String -> String -> Bool
+doneLine needle text = countLine needle text > 0
+
+-- | 内部：去掉 CSI 转义序列（`ESC [ ... final`），只留可见文本。
+stripAnsi : String -> String
+stripAnsi text = strPack (stripGo (strUnpack text) 0)
+
+-- | 内部：逐字节剥离转义；`mode` 0 普通 / 1 刚见 ESC / 2 CSI 参数中。
+stripGo : List Int -> Int -> List Int
+stripGo [] _ = []
+stripGo (b :: rest) mode =
+  if mode == 1 then
+    if b == 91 then stripGo rest 2 else stripGo rest 0
+  else if mode == 2 then
+    if b >= 64 && b <= 126 then stripGo rest 0 else stripGo rest 2
+  else if b == 27 then stripGo rest 1 else b :: stripGo rest 0
+
+-- | 内部：文本替换。
+replaceAll : String -> String -> String -> String
+replaceAll needle replacement text =
+  if byteLength needle == 0 then text else join replacement (split needle text)
 
 -- | 内部：空闲 2s 的 CPU tick 增量（> 30 tick 视为忙等；/proc 不可用按通过）。
 cpuAction : Int -> ExecObserve -> String -> Eff [TestActionOp, TestEnv] String
