@@ -21,7 +21,9 @@ import Base.Data.List as List
 export sysNr : String -> Int
 sysNr "read" = 0
 sysNr "write" = 1
+sysNr "poll" = 7
 sysNr "close" = 3
+sysNr "dup2" = 33
 sysNr "lseek" = 8
 sysNr "mmap" = 9
 sysNr "mprotect" = 10
@@ -47,6 +49,7 @@ sysNr "rename" = 82
 sysNr "rmdir" = 84
 sysNr "readlink" = 89
 sysNr "setpgid" = 109
+sysNr "setsid" = 112
 sysNr "getpgid" = 121
 sysNr "gettid" = 186
 sysNr "futex" = 202
@@ -129,6 +132,35 @@ atSymlinkNofollow = 256
 export ioctlTcgets : Int
 ioctlTcgets = 21505
 
+-- | pty 分配 / 窗口尺寸：`TIOCSPTLCK`（解锁 slave）、`TIOCGPTN`（取 pts 编号）、
+--   `TIOCSCTTY`（把 slave 设为控制终端）、`TIOCSWINSZ`（窗口尺寸）。
+export ioctlSptlck : Int
+ioctlSptlck = 1074025521
+
+export ioctlGptn : Int
+ioctlGptn = 2147767344
+
+export ioctlSctty : Int
+ioctlSctty = 21518
+
+export ioctlSwinsz : Int
+ioctlSwinsz = 21524
+
+-- | `openat` flags：读写、不当控制终端（`O_RDWR|O_NOCTTY`，pty master / slave 用）。
+export openPtmx : Int
+openPtmx = 258
+
+-- | `poll` 事件：可读（`POLLIN`）。
+export pollIn : Int
+pollIn = 1
+
+-- | `struct winsize` 与 `struct pollfd`（x86-64 Linux）的字节数。
+export winsizeBytes : Int
+winsizeBytes = 8
+
+export pollfdBytes : Int
+pollfdBytes = 8
+
 -- ---------------------------------------------------------------
 -- 内核结构布局（x86-64）
 -- ---------------------------------------------------------------
@@ -200,6 +232,10 @@ errnoEinval = 22
 
 export errnoEisdir : Int
 errnoEisdir = 21
+
+-- | pty 对端关闭后 master 的 `read` 给 `EIO`：按 EOF 处理。
+export errnoEio : Int
+errnoEio = 5
 
 export errnoEnospc : Int
 errnoEnospc = 28
