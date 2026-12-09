@@ -1,0 +1,4 @@
+module RootLib where
+
+export rootVal : Int
+rootVal = 1

@@ -5,33 +5,24 @@ matrix = "tool"
 areas = ["tests"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/fx\"; rm -rf \"$S\"; mkdir -p \"$S/d1/lib\" \"$S/d2/lib\" \"$S/p/app\"; printf \"[package]\\nname = \\\"d1\\\"\\n[export]\\nmodules = [\\\"D1\\\"]\\n\" > \"$S/d1/vuna.toml\"; printf \"module D1 where\\n\\ninfixl 6 <+>\\n\\n(<+>) : Int -> Int -> Int\\n(<+>) a b = a\\n\\nexport v1 : Int\\nv1 = 1\\n\" > \"$S/d1/lib/D1.vuna\"; printf \"[package]\\nname = \\\"d2\\\"\\n[export]\\nmodules = [\\\"D2\\\"]\\n\" > \"$S/d2/vuna.toml\"; printf \"module D2 where\\n\\ninfixr 5 <+>\\n\\n(<+>) : Int -> Int -> Int\\n(<+>) a b = b\\n\\nexport v2 : Int\\nv2 = 2\\n\" > \"$S/d2/lib/D2.vuna\"; printf \"[package]\\nname = \\\"p\\\"\\n\\n[dependencies.d1]\\npath = \\\"../d1\\\"\\n[dependencies.d2]\\npath = \\\"../d2\\\"\\n\" > \"$S/p/vuna.toml\"; printf \"import D1\\nimport D2\\n\\nmain : Int\\nmain = v1\\n\" > \"$S/p/app/Main.vuna\"'"]
+exec = ["$VUNA", "check", "$WORK/d1"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/fx/d1"]
+exec = ["$VUNA", "check", "$WORK/d2"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/fx/d2"]
+exec = ["$VUNA", "check", "$WORK/p"]
 merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["$VUNA", "check", "$TMPDIR/fx/p"]
-merge = true
-timeout = 300
 exit = 1
 out-contains = ["RN_DuplicateFixity"]
