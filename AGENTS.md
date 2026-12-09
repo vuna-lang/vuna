@@ -202,7 +202,7 @@ Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 
 `seed-ocaml/` = 提交入库的 OCaml 信任锚点（生成物，禁止手改、别读）；`wasm-host/` = wasm 产物的
 WASI preview1 宿主（Node / 浏览器共用）与 Node loader；`checks/` = 门禁登记表（`registry.toml`）、
 入口脚本（POSIX sh）、共享实现（`lib/`）与基线（`data/`）；`test/` = 仓库测试账本（`features.toml`、`ledger.toml`、`suite/` 全局名单）；
-各包 `test/` = 夹具（`corpus/` + `steps/`）与 `vuna test` 单元测试；family 配置在包 `vuna.toml` 的
+各包 `test/` = 夹具（`corpus/` + `cases/`）与 `vuna test` 单元测试；family 配置在包 `vuna.toml` 的
 `[test.family.*]`；`bench/`（仓库根）= 生成程序与编译器基准；
 `examples/` = 多包示例；`.agents/` = AI 规则与技能；`vscode/` = VSCode 扩展（高亮 + LSP +
 lint/fmt/check/build，`dist/` 提交）；`nix/` = 构建图（`build/`）+ CI 门禁（`checks/`）+

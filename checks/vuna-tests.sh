@@ -74,7 +74,7 @@ for matrix in ${VUNA_TEST_MATRICES:-}; do
   MATRIX_ARGS="$MATRIX_ARGS --matrix $matrix"
 done
 # 影响面切片：VUNA_TEST_AREAS 是空格分隔的 area 名（见 checks/registry.toml 的 [slices]），
-# 由包 manifest 的 `[test.family.*].areas` / steps 的 `# areas:` 认领。
+# 由包 manifest 的 `[test.family.*].areas` 认领。
 AREA_ARGS=""
 for area in ${VUNA_TEST_AREAS:-}; do
   AREA_ARGS="$AREA_ARGS --area $area"

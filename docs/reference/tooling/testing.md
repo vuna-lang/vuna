@@ -37,7 +37,7 @@ nix run .#vuna -- fmt <改动的文件或目录>                   # 写完格�
 `vuna test` 当作用例发现。
 
 需要起子进程的工具链用例写成 typed（`Test.Command` + `Test.Host.hostRun`）或
-sidecar；旧的 `*.steps` DSL 已移除。typed wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
+sidecar。typed wrapper 注入 `VUNA` / `VUNA_SUITE_ROOT` /
 `VUNA_TEST_ROOT` / `VUNA_SEED` / `OCAMLOPT` / `VUNA_BUILD_JOBS`，文件准备用
 `hostWriteFile` / `hostEnsureDir`，断言仍走 `Test.Observe` / `Test.Expect`。
 
@@ -272,7 +272,7 @@ property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 
 
 ## 后端矩阵分层
 
-三个后端的能力面不同，suite 用 family 的 `matrix` 键（旧 steps 已迁到 sidecar / typed）把用例分成
+三个后端的能力面不同，suite 用 family 的 `matrix` 键把用例分成
 两层六类；分类决定该 case 参与哪些目标：
 
 | matrix | 层 | 执行目标 | 内容 |
@@ -322,7 +322,7 @@ sidecar 用 `[case] areas` 声明 area tag。
 
 ## 声明式侧车（`test/cases/<name>/case.toml`）
 
-旧的 `*.steps` 行式 DSL 已移除；需要起子进程的工具链用例改由两种形态承担：
+需要起子进程的工具链用例由两种形态承担：
 
 - **侧车**：数据驱动，`[[observe]]` 的 `exec` / `run` 内建执行器 + `Test.Expect` 断言；
   一个 `[[observe]]` 就是一次执行，执行器只产出 `Observation`，判定统一走
@@ -344,7 +344,7 @@ sidecar 用 `[case] areas` 声明 area tag。
 
 ```toml
 [case]
-id = "steps_native/48_run_cmd"   # 保留旧 steps id；owner 由包派生
+id = "steps_native/48_run_cmd"   # 保留的 id 前缀；owner 由包派生
 tier = "e2e"
 matrix = "tool"
 areas = ["toolchain", "tests"]
@@ -497,7 +497,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 `caseTimeout` 即失败。
 
 **子进程用例**：工具链里需要真实 CLI / 终端 / 多进程 store 的场景写成 typed
-`Test.Command` 或 sidecar（`[[observe]] exec`）；不再有 steps 进程绑定登记与 ratchet。
+`Test.Command` 或 sidecar（`[[observe]] exec`）；进程绑定由 suite discovery 与 sidecar 统一管理。
 `requires` / `requires-env` 由 sidecar discovery 探针，缺项记 skip。
 
 **诊断面与全量一致**：增量会话（`dtCheckSourceIncremental`）汇总 loader + `dtProgWarnings`；
@@ -529,7 +529,7 @@ vuna test --all                      # workspace 全部包（family + 包内 typ
 vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ discovery JSONL
 vuna test --all --explain            # 列出每个 case 的输入、动作序列与断言来源（不执行）
 vuna test --all --filter compiler/dt/03  # 按 case id/tag 子串（跨 suite）
-vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（旧 steps 已迁出的工具链用例）
+vuna test --all --cost fast|e2e      # 只跑 fast 层（golden/error/lint/fix）或 e2e 层（工具链 sidecar / typed 用例）
 vuna test --all --backend wasm | --matrix pure-cross | --area compiler-frontend
 vuna test --all --shard 0/4          # 按耗时均衡切 4 份、只跑第 0 份（CI 分片）
 vuna test --all --json               # 机器可读汇总（每个 suite 一行）

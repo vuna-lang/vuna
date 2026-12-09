@@ -1,5 +1,5 @@
 #!/bin/sh
-# 引擎支持矩阵探针（suite steps 用）。
+# 引擎支持矩阵探针（suite case 用）。
 #
 # 用法：sh probe.sh <path-to-vuna>
 #   环境：VUNA_BASE（vuna-base 目录，默认 <repo>/base）
