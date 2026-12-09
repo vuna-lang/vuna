@@ -2272,7 +2272,7 @@ vuna_Vunac_x46_Frontend_x46_Ast_x46_typeNamesOf:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9306
+  jmp vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9308
 .globl vuna_Vunac_x46_Frontend_x46_Ast_x46_nodeRefId
 vuna_Vunac_x46_Frontend_x46_Ast_x46_nodeRefId:
   push rbp
@@ -2902,7 +2902,7 @@ vuna_Vunac_x46_Frontend_x46_Ast_x46_ctorsOf:
   mov rdi, [rbp-16]
   mov rsp, rbp
   pop rbp
-  jmp vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9307
+  jmp vuna_Base_x46_Data_x46_List_x46_concatMap_x36_s9309
 .globl vuna_Vunac_x46_Frontend_x46_Ast_x46_importName
 vuna_Vunac_x46_Frontend_x46_Ast_x46_importName:
   push rbp
