@@ -1,3 +1,5 @@
+import Base.Internal.Operator
+
 msg : String -> String
 msg name = "hi ${name}"
 
