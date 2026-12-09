@@ -5,7 +5,7 @@
 | 设施 | 测什么 | 入口 |
 | --- | --- | --- |
 | `bench/bootstrap.sh` | 编译器**构建/编译**墙钟、OCaml 文本尺寸、codegen 计数 | `nix run .#vuna-bench` |
-| `bench/run.sh` | **生成程序运行时**（vuna 产物 vs 手写 OCaml）；target = ocaml / native / wasm / both / all；另记每个后端的产物文件数/二进制大小/构建耗时 | `nix run .#vuna-perf` |
+| `bench/run.sh` | **生成程序运行时**（vuna 产物 vs 手写 OCaml）；target = ocaml / native / wasm / llvm / both / compare / all；另记每个后端的产物文件数/二进制大小/构建耗时 | `nix run .#vuna-perf` |
 | `bench/artifact.sh` | **三端产物基线**：`.ml` / `.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix run .#vuna-artifacts` |
 | `bench/compiler.sh` | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热） | `sh bench/compiler.sh` |
 | `bench/native.sh` | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`） | `sh bench/native.sh`（需 `result-native`） |
@@ -30,7 +30,7 @@
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna / OCaml 侧用字面量 N。`vuna Int` 是 **63 位**补码（同 OCaml），
   输出依赖回绕的用例在 C 侧按 63 位模拟并配 `cc_flags=-fwrapv`。
-- `--target ocaml|native|wasm|both|all` 选择被测后端（默认 `ocaml`）；`--no-c-ref` 关闭 C 对照
+- `--target ocaml|native|wasm|llvm|both|compare|all` 选择被测后端（默认 `ocaml`；`compare` = ocaml + native + llvm）；`--no-c-ref` 关闭 C 对照
   （`--c-ref on` 则要求每个用例都有 `<name>.c`）。
 - 超时用于**首次 golden 校验**：`timeout_x × t_ref + 200ms`，夹在 `--timeout-min-ms`
   （1000）与 `--timeout-max-ms`（30000）之间；`t_ref` 取两个参照里**较慢**的那个（C 普遍比
