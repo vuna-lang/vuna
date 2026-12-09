@@ -1,0 +1,11 @@
+f : Int -> Int -> Int -> Int
+f a b c = a * 100 + b * 10 + c
+
+q : Int -> Int -> Int
+q = f 1
+
+q2 : Int -> Int
+q2 = q 5
+
+main : Int
+main = q2 6

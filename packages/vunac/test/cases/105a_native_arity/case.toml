@@ -1,0 +1,45 @@
+[case]
+id = "steps_native/105a_native_arity"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/nine", "$WORK/nine"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/nine/bin/argv"]
+merge = true
+exit = 0
+out-equals = "123456789"
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/seven", "$WORK/seven"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/seven/bin/argv"]
+merge = true
+exit = 0
+out-equals = "28"
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/rec", "$WORK/rec"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/rec/bin/argv"]
+merge = true
+exit = 0
+out-equals = "12"

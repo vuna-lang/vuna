@@ -1,0 +1,5 @@
+[package]
+name = "inline2"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

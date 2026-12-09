@@ -1,0 +1,5 @@
+poly : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int
+poly a b c d e f g = a + b + c + d + e + f + g
+
+main : Int
+main = poly 1 2 3 4 5 6 7

@@ -1,0 +1,5 @@
+poly : Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int
+poly a b c d e f g h i = a * 100000000 + b * 10000000 + c * 1000000 + d * 100000 + e * 10000 + f * 1000 + g * 100 + h * 10 + i
+
+main : Int
+main = poly 1 2 3 4 5 6 7 8 9

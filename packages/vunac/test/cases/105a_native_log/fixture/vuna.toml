@@ -1,0 +1,5 @@
+[package]
+name = "dbg"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
