@@ -52,7 +52,7 @@ fmtRun check paths =
       Nothing =>
         do
           expanded <- expandPaths paths
-          let targets = dedupePaths expanded
+          let targets = dedupePaths (filter fmtScanKeep expanded)
           fmtFiles check (length targets) targets 0 0
 
 -- | 内部：批量存在性检查，一次给出第一个缺失的路径（不静默跳过）。
@@ -63,12 +63,13 @@ firstMissingPath (path :: rest) =
     exists <- fsFileExists path
     if exists then firstMissingPath rest else pure (Just path)
 
--- | 内部：默认扫描（无参）跳过 `test/suite/fixtures/`——那里的 `.vuna` 是 sidecar 拼进临时包的
--- **片段**（例如只 import 一个同目录模块、没有自己的 manifest），用仓库根上下文解析必然
--- 报 `LD_ModuleNotFound`，于是整条扫描在第一个片段处中止、后面的文件根本没检查。
--- 显式传路径时不禁用（`vuna fmt test/suite/fixtures/...` 仍按上下文尽力格式化）。
+-- | 内部：默认扫描（无参）跳过 `test/suite/fixtures/` 与 `test/cases/`。前者的 `.vuna` 是
+-- sidecar 拼进临时包的**片段**（只 import 同目录模块、没有自己的 manifest），用仓库根
+-- 上下文解析必然报 `LD_ModuleNotFound`；后者是位置敏感的 sidecar 夹具，源码行列本身就是
+-- 断言的一部分，格式化会移动 hover / edit 的位置。
+-- 显式传路径时也跳过：批量 `fmt packages/lsp` 不能改到位置敏感的夹具。
 fmtScanKeep : String -> Bool
-fmtScanKeep path = not (contains "/test/suite/fixtures/" path)
+fmtScanKeep path = not (contains "/test/suite/fixtures/" path || contains "/test/cases/" path)
 
 -- | 内部：省略 PATH 时的默认目标——workspace 内所有包的 lib/app/test。
 --
