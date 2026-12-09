@@ -193,7 +193,7 @@ nix run .#vuna -- map find <Module.name> # 定位符号；另有 map impact / ap
 门面 `Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)`
 是推荐入口，需要时显式 `import Base`）；`packages/obs/` = 应用面观测库 `vuna-obs`（模块 `Obs`，生态包，
 **不进 seed**，显式依赖后使用）；`packages/test/` = 测试引擎通用层 `vuna-test`（模块 `Test.*`：Case / Expect /
-Fixture / Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 base；`test` 命令在 `app/`（用 `[app-dependencies]`）；**不进 seed**）；`packages/cli/` = 入口包 `vuna`（`Vuna.Cli` / `Vuna.Cli.Discover`，只做发现与路由；**不进 seed**）；
+Host / Schedule / Engine / Report / Bundle / Project / Property，lib 只依赖 base；`test` 命令在 `app/`（用 `[app-dependencies]`）；**不进 seed**）；`packages/cli/` = 入口包 `vuna`（`Vuna.Cli` / `Vuna.Cli.Discover`，只做发现与路由；**不进 seed**）；
 `packages/toolkit/` = 共享库 `vuna-toolkit`（SourceScan/FixityCache/Index/Interp/EffectExec/TypeRender/Doc/Cli 参数）；
 `packages/json/` = `vuna-json`（Json + Frame/Rpc/Server）；`packages/{fmt,lint,lsp,repl}/` = 对应命令插件（`vuna-{fmt,lint,lsp,repl}`）；
 `packages/toolchain/` = 产品工具链实现与命令接线表（二进制 `vuna-toolchain`）；

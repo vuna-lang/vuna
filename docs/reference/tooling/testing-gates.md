@@ -177,8 +177,9 @@ store 里留下 `<out>.lock`（root 0600），非 root 的 tar 读不动会让�
   （不算 skip，`--strict-skips` 不抓）。ocaml 的完整门禁仍由 `vuna-tests-gate` 逐份调用各包
   suite 承担。
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / 对象库域名 / **suite 清单**）——
-  family 配置随包 manifest（`[test.family.*]`），`test/ledger.toml` 必须给出 `[min_cases]`，且每个 family
-  带 `owner` 与正的 `min_cases`。对象库域名与 `checks/data/store-domains.txt` 比对，扫描为空同样失败。
+  family 配置随包 manifest（`[test.family.*]`），每个 family 必须声明非空 `areas`；`test/ledger.toml`
+  必须给出 `[min_cases]`（计数由 `nix/tools/test-inventory.sh` 校验）。对象库域名与
+  `checks/data/store-domains.txt` 比对，扫描为空同样失败。
 - `vuna-lint`：`closed-adt-catch-all` 在 `recommended` 里，`--max-warnings 0` 已经覆盖；
   「它必须留在 recommended」的收口断言由 `packages/toolchain/test/Typed/ClosedAdtCatchAll.vuna`
   承担（toolchain 切片包含 `packages/toolchain`），不再对整个 workspace 跑第二遍 `--select`。
