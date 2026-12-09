@@ -25,6 +25,12 @@ mopH i op k =
     ChildRunIn dir args => k 0
     ChildSpawn args => k 9
     ChildWait h => k 0
+    ChildSpawnPiped args => k 9
+    ChildSpawnPty cols rows args => k 9
+    ChildWrite h s => k 0
+    ChildRead h n t => k ChildEof
+    ChildClose h => k 0
+    ChildResize h cols rows => k 0
 
 main : Eff [ConsoleOp, ProcessOp] Int
 main =
@@ -32,7 +38,6 @@ main =
     _ <-
       consolePrint
         ("mock " ++ strFromInt (runPure (handleProcess "mock" mret mopH (prog "mock"))) ++ "\n")
-    observed <-
-      pure (runHost (joinEff (handleProcessHostWith "observed" (prog "observed"))))
+    observed <- pure (runHost (joinEff (handleProcessHostWith "observed" (prog "observed"))))
     _ <- consolePrint ("observed " ++ strFromInt observed ++ "\n")
     pure 0
