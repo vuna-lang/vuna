@@ -1,0 +1,13 @@
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+
+work : Int -> Int
+work x = strLength ("abcdefghij" ++ strFromInt x) + strLength (strFromInt (x + 1))
+
+go : Nat -> Int -> Int
+go n acc = case n of
+  Zero => acc
+  Succ k => go k (acc + work k)
+
+main : Int
+main = go (natFromInt 40000) 0

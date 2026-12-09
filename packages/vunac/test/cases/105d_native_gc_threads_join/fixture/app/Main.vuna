@@ -1,0 +1,19 @@
+import Base.Effect.Core
+import Base.Thread as Thread
+
+work : Int -> Int -> Eff [] Int
+work acc n = if n <= 0 then pure acc else do
+  k <- pure (strLength (strFromInt n))
+  work (acc + k) (n - 1)
+
+after : Int -> Int -> Int
+after acc n = if n <= 0 then acc else after (acc + strLength (strFromInt n)) (n - 1)
+
+main : Eff [] Int
+main = do
+  a <- Thread.spawn (work 0 300)
+  b <- Thread.spawn (work 0 301)
+  x <- Thread.join a
+  c <- Thread.join b
+  p <- pure (after 0 2000)
+  pure (if x >= 0 && c >= 0 && p > 0 then 1 else 0)

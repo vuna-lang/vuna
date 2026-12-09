@@ -1,0 +1,29 @@
+[case]
+id = "steps_native/105d_native_gc_threads_reuse"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/gcreuse"]
+merge = true
+exit = 0
+out-equals = "1"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_MIN=2048 \"$TMPDIR/out/bin/gcreuse\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "1"
