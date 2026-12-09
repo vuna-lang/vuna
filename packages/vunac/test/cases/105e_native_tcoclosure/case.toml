@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/105e_native_tcoclosure"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/tcoclosure"]
+merge = true
+exit = 0
+out-equals = "0"
+
+[[observe]]
+exec = ["sh", "-c", "grep -q 'jmp r11' \"$TMPDIR/out/Main.s\""]
+exit = 0

@@ -1,0 +1,9 @@
+import Base.Data.Nat as Nat
+
+loop : Nat -> Int
+loop n = case n of
+  Zero => 0
+  Succ k => let x = 1 in loop k
+
+main : Int
+main = loop (natFromInt 1000)

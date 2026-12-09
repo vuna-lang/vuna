@@ -1,0 +1,5 @@
+apply : (Int -> Int) -> Int -> Int
+apply f x = f x
+
+main : Int
+main = apply (\x => x + 1) 41

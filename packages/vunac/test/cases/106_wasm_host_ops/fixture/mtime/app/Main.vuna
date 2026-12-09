@@ -1,0 +1,12 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Fs as EffFs
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+
+main : Eff [FsOp] String
+main = do
+  _ <- fsWriteFile "mtime-probe" "x"
+  m <- fsFileMtime "mtime-probe"
+  pure (case m of
+    Nothing => "none"
+    Just _ => "some")

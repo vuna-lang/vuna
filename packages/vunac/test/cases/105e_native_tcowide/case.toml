@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/105e_native_tcowide"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/tcowide"]
+merge = true
+exit = 0
+out-equals = "1000001"
+file-contains = ["$TMPDIR/out/Main.s jmp .L"]
+
+[[observe]]
+exec = ["sh", "-c", "! grep -q 'jmp vuna_Main_x46_step$' \"$TMPDIR/out/Main.s\""]
+exit = 0

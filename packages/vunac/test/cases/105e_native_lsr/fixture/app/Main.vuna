@@ -1,0 +1,5 @@
+loop : Int -> Int -> Int
+loop acc n = if n <= 0 then acc else loop (acc + (n - 5000000) / 1000) (n - 1)
+
+main : Int
+main = loop 0 1000000

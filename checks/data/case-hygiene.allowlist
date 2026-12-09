@@ -67,12 +67,10 @@ packages/vunac/test/cases/105c1a_native_host
 packages/vunac/test/cases/105c1b_native_host
 packages/vunac/test/cases/105c3a_native_host
 packages/vunac/test/cases/105c3b_native_host
-packages/vunac/test/cases/105e_native_tco
 packages/vunac/test/cases/105f1a_native_artifacts
 packages/vunac/test/cases/105f1b_native_artifacts
 packages/vunac/test/cases/105f3a_native_artifacts
 packages/vunac/test/cases/105f3b_native_artifacts
-packages/vunac/test/cases/106_wasm_backend
 packages/vunac/test/cases/107_llvm_backend
 packages/vunac/test/cases/111_host_error
 packages/vunac/test/cases/116_fixity_global

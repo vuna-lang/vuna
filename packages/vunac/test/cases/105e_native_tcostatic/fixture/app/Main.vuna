@@ -1,0 +1,15 @@
+import Base.Data.List as List
+import Base.Data.Nat as Nat
+
+direct : Nat -> Int
+direct n = case n of
+  Zero => 0
+  Succ k => direct k
+
+pick : List (Nat -> Int) -> Nat -> Int
+pick fs n = case fs of
+  f :: _ => f n
+  [] => 0
+
+main : Int
+main = pick [direct] (natFromInt 1000)

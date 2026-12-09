@@ -1,0 +1,8 @@
+import Base.Data.Nat as Nat
+
+loop : Nat -> Nat -> Nat
+loop acc 0 = acc
+loop acc (Succ k) = loop (Nat.plus acc (Nat.mult k 3)) k
+
+main : Int
+main = Nat.toInt (loop 0 (Nat.fromIntClamp 800000))
