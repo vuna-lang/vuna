@@ -9,6 +9,7 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
 import Vuna.Ir.Model
+import Vuna.Ir.Repr as IrRepr
 import Vuna.Target.Native.Repr
 import Test.Case
 import Test.Env
@@ -54,6 +55,7 @@ tyChecks =
     expectCls "fun" NClsPtr (Just (nKindOfTy [] (Just (IrTyFun IrTyInt IrTyInt)))),
     expectCls "tyvar" NClsVar (Just (nKindOfTy [] (Just (IrTyVar 0)))),
     expectCls "opaque" NClsOpaque (Just (nKindOfTy [] (Just IrTyOpaque))),
+    expectCls "boxed" NClsPtr (Just (nKindOfTy [] (Just IrTyBoxed))),
     expectCls "missing" NClsMissing (Just (nKindOfTy [] Nothing)),
     expectCls "data" NClsPtr (Just (nKindOfTy [] (Just (IrTyData "Pair" [])))),
     expectCls "unboxed-int" NClsScalar (Just (nKindOfTy tyDecls (Just (IrTyData "BoxInt" [])))),
@@ -91,15 +93,12 @@ checkEq label want got =
 walkChecks : List String
 walkChecks =
   let
-    w = nReprCounts [] sampleDefs
+    w = IrRepr.reprOfDefs [] sampleDefs
   in [
-    checkEq "walk binders scalar" 1 w.nwBinders.ncScalar,
-    checkEq "walk values ptr" 1 w.nwValues.ncPtr,
-    checkEq "walk values scalar" 1 w.nwValues.ncScalar,
-    checkEq
-      "walk values unknown"
-      0
-      (w.nwValues.ncVar + w.nwValues.ncOpaque + w.nwValues.ncMissing + w.nwValues.ncSymbol)
+    checkEq "walk binders scalar" 1 w.rpBinders.kcInt,
+    checkEq "walk values ptr" 1 (w.rpValues.kcRef + w.rpValues.kcStr),
+    checkEq "walk values scalar" 1 w.rpValues.kcInt,
+    checkEq "walk values unknown" 0 (IrRepr.kcUnknown w.rpValues)
   ]
 
 -- 缺类型的 `let` binder 从 scrutinee 推断；case 分支 binder 从构造子字段类型推断。
@@ -137,12 +136,12 @@ caseDefs =
 inferChecks : List String
 inferChecks =
   let
-    wLet = nReprCounts [] inferDefs
-    wCase = nReprCounts optionDecls caseDefs
+    wLet = IrRepr.reprOfDefs [] inferDefs
+    wCase = IrRepr.reprOfDefs optionDecls caseDefs
   in [
-    checkEq "infer let binder ptr" 1 wLet.nwBinders.ncPtr,
-    checkEq "infer let binder missing" 0 wLet.nwBinders.ncMissing,
-    checkEq "infer let value ptr" 3 wLet.nwValues.ncPtr,
-    checkEq "infer case binder ptr" 1 wCase.nwBinders.ncPtr,
-    checkEq "infer case binder missing" 0 wCase.nwBinders.ncMissing
+    checkEq "infer let binder ptr" 1 (wLet.rpBinders.kcRef + wLet.rpBinders.kcStr),
+    checkEq "infer let binder missing" 0 wLet.rpBinders.kcMissing,
+    checkEq "infer let value ptr" 3 (wLet.rpValues.kcRef + wLet.rpValues.kcStr),
+    checkEq "infer case binder ptr" 1 (wCase.rpBinders.kcRef + wCase.rpBinders.kcStr),
+    checkEq "infer case binder missing" 0 wCase.rpBinders.kcMissing
   ]

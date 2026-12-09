@@ -24,6 +24,7 @@ modules = [
   "Vuna.Ir.FamilyShape",
   "Vuna.Ir.Model",
   "Vuna.Ir.PassTable",
+  "Vuna.Ir.Repr",
   "Vuna.Ir.Render",
   "Vuna.Ir.RuntimeContract",
   "Vuna.Ir.Simplify",

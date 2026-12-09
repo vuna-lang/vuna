@@ -684,6 +684,7 @@ tyNamesInto IrTyStr acc = acc
 tyNamesInto IrTyBool acc = acc
 tyNamesInto IrTyFloat acc = acc
 tyNamesInto IrTyOpaque acc = acc
+tyNamesInto IrTyBoxed acc = acc
 tyNamesInto (IrTyArray a) acc = tyNamesInto a acc
 tyNamesInto (IrTyRef a) acc = tyNamesInto a acc
 tyNamesInto (IrTyFun d c) acc = tyNamesInto c (tyNamesInto d acc)

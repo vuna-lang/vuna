@@ -74,6 +74,7 @@ tyChecks =
     checkKind "fun" KRef (Just (irKindOfTy [] (Just (IrTyFun IrTyInt IrTyInt)))),
     checkKind "tyvar" KVar (Just (irKindOfTy [] (Just (IrTyVar 0)))),
     checkKind "opaque" KOpaque (Just (irKindOfTy [] (Just IrTyOpaque))),
+    checkKind "boxed" KRef (Just (irKindOfTy [] (Just IrTyBoxed))),
     checkKind "missing" KMissing (Just (irKindOfTy [] Nothing)),
     checkKind "data" KRef (Just (irKindOfTy [] (Just (IrTyData "List" [])))),
     checkKind "unboxed-int" KInt (Just (irKindOfTy tyDecls (Just (IrTyData "BoxInt" [])))),
@@ -158,8 +159,17 @@ valueChecks =
       (irKindOfValue [] [] [] (IrApp (Just (IrTyInt, IrTyBool)) (IrInt 1) (IrInt 2))),
     checkKindMissing
       "no value for let"
-      (irKindOfValue [] [] [] (IrLet [mkIrBinder 1 "x"] (IrInt 0) (IrInt 1)))
+      (irKindOfValue [] [] [] (IrLet [mkIrBinder 1 "x"] (IrInt 0) (IrInt 1))),
+    checkBool
+      "ctor result boxed"
+      True
+      (isBoxedTy (irResultTyOf (IrCtor "Option" "Some" Nothing []))),
+    checkBool "rt value boxed" True (isBoxedTy (irResultTyOf (IrRt (RtC RtNatAdd))))
   ]
+
+isBoxedTy : Maybe IrTy -> Bool
+isBoxedTy (Just IrTyBoxed) = True
+isBoxedTy _ = False
 
 checkKindMissing : String -> Maybe IrKind -> String
 checkKindMissing label got =

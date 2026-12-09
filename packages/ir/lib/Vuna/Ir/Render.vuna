@@ -45,6 +45,7 @@ tyText IrTyStr = "String"
 tyText IrTyBool = "Bool"
 tyText IrTyFloat = "Float"
 tyText IrTyOpaque = "Opaque"
+tyText IrTyBoxed = "Boxed"
 tyText (IrTyArray x) = "Array " ++ tyText x
 tyText (IrTyRef x) = "Ref " ++ tyText x
 tyText (IrTyData n args) = n ++ " " ++ String.join " " (map tyText args)

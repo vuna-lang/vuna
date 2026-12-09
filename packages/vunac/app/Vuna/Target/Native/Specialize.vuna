@@ -168,6 +168,7 @@ tyKey1 IrTyStr = "s"
 tyKey1 IrTyBool = "b"
 tyKey1 IrTyFloat = "f"
 tyKey1 IrTyOpaque = "o"
+tyKey1 IrTyBoxed = "x"
 tyKey1 (IrTyArray a) = "a" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyRef a) = "r" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyData n args) = "d" ++ wrapKey n ++ tysKey args

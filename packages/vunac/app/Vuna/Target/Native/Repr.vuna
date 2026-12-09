@@ -1,21 +1,14 @@
--- 槽与值的运行时 kind 统计（只读分析，不生成代码）。
+-- 槽与值的运行时 kind：native 的槽分类 `NCls` 与报告投影。
 --
--- kind 判据（类型 → kind、运行时符号 → 结果 kind、值位置 → kind）在 `Ir.Kinds`：
--- 同一套判据 wasm 与 `vuna dev ir dump` 也在用，各写一份必然漂移。本模块只做
--- **native 自己的那一层**：
+-- 判据（类型 → kind、值位置 → kind）在 `Ir.Kinds`，遍历在 `Ir.Repr`；两者都在
+-- `vuna-ir`，wasm 与 dump 共用。本模块只做 **native 独有的一层**：
 --   * 把 `IrKind` 映到本后端的槽分类 `NCls`（native 把 Float 装箱在堆上，所以
 --     `KFloat` 记 `Ptr`；`IrRt sym` 作为值是 `.rodata` 静态闭包，记 `Static`——
 --     这是 native 独有的表示，不写进共享判据）；
---   * 遍历 IR 统计 binder 槽与值位置，并分开记 `Unknown` 的来源
---     （类型变量 / `IrTyOpaque` / 缺类型 / 未登记符号），作为换根集模型的决策输入。
+--   * 报告文本把共享计数换成 native 的槽分类口径。
 --
--- 分类先读 binder 自带的类型槽；`Nothing` 时按绑定点的值 kind 推断（`let` 的
--- scrutinee、`case` 分支 binder 的构造子字段类型、Nat 分支的标量），因此 CPS 合成的
--- 无类型 binder 能从它的定义值拿到 kind。声明的类型永远优先于推断。
---
--- `IrTyFloat` 是堆上 leaf 对象，因此按 `Ptr` 计；`.rodata` 静态闭包按 `Static` 计。
---
--- 边界：只 import Base 与 `Ir.Model`；不 import 编译器阶段，也不参与 codegen。
+-- 边界：只 import Base 与 `Ir.Model` / `Ir.Kinds` / `Ir.Repr`；不 import 编译器阶段，
+-- 也不参与 codegen 决策以外的分析。
 module Vuna.Target.Native.Repr where
 
 import Base
@@ -26,25 +19,18 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Ir.Kinds as Kinds
+import Vuna.Ir.Repr as IrRepr
 
 -- ---------------------------------------------------------------
--- 分类
+-- 槽分类
 -- ---------------------------------------------------------------
--- | 一个槽/值的运行时 kind。
-export data NKind(..) : Type where
-  -- | 堆指针（String / Float / Array / 可变单元 / data / record / 闭包）。
-  NKindPtr : NKind
-  -- | 只读指针（`.rodata` 静态闭包），GC 不需要扫描或清零。
-  NKindStatic : NKind
-  -- | 未装箱标量（Int / Nat / Bool）。
-  NKindScalar : NKind
-  -- | 无法判定。
-  NKindUnknown : NKind
-
--- | 分类结果：三个确定 kind + 四类 `Unknown` 来源。
+-- | 一个槽/值的运行时槽分类。
 export data NCls(..) : Type where
+  -- | 堆指针（String / Float / Array / 可变单元 / data / record / 闭包）。
   NClsPtr : NCls
+  -- | 只读指针（`.rodata` 静态闭包），GC 不需要扫描或清零。
   NClsStatic : NCls
+  -- | 未装箱标量（Int / Nat / Bool）。
   NClsScalar : NCls
   -- | 类型相关：类型参数槽，或结果类型随实参/元素而定的运行时符号。
   NClsVar : NCls
@@ -64,8 +50,69 @@ nClsText NClsOpaque = "unknown:opaque"
 nClsText NClsMissing = "unknown:missing"
 nClsText NClsSymbol = "unknown:symbol"
 
+-- | `IrKind` → 本后端的槽分类。
+--
+--   * Float 在 native 是堆上的 leaf 对象 → `Ptr`；
+--   * 四个未知类各自保留来源，不能合并（合并会把「缺类型」误记成「不可命名」）。
+nClsOfKind : Kinds.IrKind -> NCls
+nClsOfKind Kinds.KInt = NClsScalar
+nClsOfKind Kinds.KBool = NClsScalar
+nClsOfKind Kinds.KFloat = NClsPtr
+nClsOfKind Kinds.KStr = NClsPtr
+nClsOfKind Kinds.KRef = NClsPtr
+nClsOfKind Kinds.KOpaque = NClsOpaque
+nClsOfKind Kinds.KMissing = NClsMissing
+nClsOfKind Kinds.KVar = NClsVar
+nClsOfKind Kinds.KSymbol = NClsSymbol
+
+-- | 运行时类型 → 槽分类。判据在 `Ir.Kinds`；这里只负责 native 的那一层映射。
+export nKindOfTy : List IrTyDecl -> Maybe IrTy -> NCls
+nKindOfTy decls mty = nClsOfKind (Kinds.irKindOfTy decls mty)
+
 -- ---------------------------------------------------------------
--- 计数
+-- 运行时符号 → 分类
+-- ---------------------------------------------------------------
+-- | 符号名 → 槽分类。判据在 `Ir.Kinds`（`irRtKind`）；未登记的名字落 `unknown:symbol`。
+--
+--   符号的结果 kind 只说「回什么」，没有说「是不是静态闭包」——`IrRt sym` 作为**值**
+--   是 `.rodata` 里的静态闭包，这一点由 `nValueCls` 直接给 `Static`，不经过这里。
+export nRtCls : String -> NCls
+nRtCls sym = nClsOfKind (Kinds.irRtKindToValue (Kinds.irRtKind sym))
+
+-- ---------------------------------------------------------------
+-- 值位置 → 槽分类
+-- ---------------------------------------------------------------
+nBinderEq : IrBinder -> IrBinder -> Bool
+nBinderEq a b = sameBinderId a b
+
+nLookupEnv : IrBinder -> List (IrBinder, NCls) -> Maybe NCls
+nLookupEnv _ [] = Nothing
+nLookupEnv b (p :: rest) = if nBinderEq b (firstOf p) then Just (secondOf p) else nLookupEnv b rest
+
+-- | 一个值位置的槽分类；控制构造（`let` / `if` / 尾标记）不产出独立的值，返回 `Nothing`。
+--
+--   只有两处是 native 独有、不能交给共享判据：
+--   * `IrVar`：作用域环境的哪一条是 `Static`（`.rodata` 静态闭包）只有本后端知道，
+--     且 binder 声明类型优先于环境；
+--   * `IrRt`：运行时符号**作为值**是静态闭包（作为调用目标时它的结果 kind 才走
+--     `nRtCls`）。
+--   其余形状一律以 `Ir.Kinds` 为准（`env` 不传给共享判据：`IrVar` 已被上面拦截）。
+export nValueCls : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
+nValueCls decls defs env (IrVar b) =
+  case b.irBinderTy of
+    Just ty => Just (nKindOfTy decls (Just ty))
+    Nothing =>
+      case nLookupEnv b env of
+        Just cls => Just cls
+        Nothing => Just NClsMissing
+nValueCls decls defs env (IrRt _) = Just NClsStatic
+nValueCls decls defs env ir =
+  case Kinds.irKindOfValue decls defs [] ir of
+    Just k => Just (nClsOfKind k)
+    Nothing => Nothing
+
+-- ---------------------------------------------------------------
+-- 报告（native 槽分类口径）
 -- ---------------------------------------------------------------
 export record NCounts(..) where
   ncPtr : Int
@@ -75,29 +122,6 @@ export record NCounts(..) where
   ncOpaque : Int
   ncMissing : Int
   ncSymbol : Int
-
-nZeroCounts : NCounts
-nZeroCounts = NCounts 0 0 0 0 0 0 0
-
-nAddCounts : NCounts -> NCounts -> NCounts
-nAddCounts a b =
-  NCounts
-    (a.ncPtr + b.ncPtr)
-    (a.ncStatic + b.ncStatic)
-    (a.ncScalar + b.ncScalar)
-    (a.ncVar + b.ncVar)
-    (a.ncOpaque + b.ncOpaque)
-    (a.ncMissing + b.ncMissing)
-    (a.ncSymbol + b.ncSymbol)
-
-nBump : NCls -> NCounts -> NCounts
-nBump NClsPtr c = { c | ncPtr = c.ncPtr + 1 }
-nBump NClsStatic c = { c | ncStatic = c.ncStatic + 1 }
-nBump NClsScalar c = { c | ncScalar = c.ncScalar + 1 }
-nBump NClsVar c = { c | ncVar = c.ncVar + 1 }
-nBump NClsOpaque c = { c | ncOpaque = c.ncOpaque + 1 }
-nBump NClsMissing c = { c | ncMissing = c.ncMissing + 1 }
-nBump NClsSymbol c = { c | ncSymbol = c.ncSymbol + 1 }
 
 nTotal : NCounts -> Int
 nTotal c = c.ncPtr + c.ncStatic + c.ncScalar + c.ncVar + c.ncOpaque + c.ncMissing + c.ncSymbol
@@ -134,314 +158,37 @@ nCountsText c =
     ++ strFromInt c.ncSymbol
     ++ ")" ++ " need-clear=" ++ strFromInt (nPct (nNeedClear c) (nTotal c)) ++ "%"
 
--- ---------------------------------------------------------------
--- IrKind → 槽分类（native 的表示差异）
--- ---------------------------------------------------------------
--- | `IrKind` → 本后端的槽分类。
---
---   * Float 在 native 是堆上的 leaf 对象 → `Ptr`；
---   * 四个未知类各自保留来源，不能合并（合并会把「缺类型」误记成「不可命名」）。
-nClsOfKind : Kinds.IrKind -> NCls
-nClsOfKind Kinds.KInt = NClsScalar
-nClsOfKind Kinds.KBool = NClsScalar
-nClsOfKind Kinds.KFloat = NClsPtr
-nClsOfKind Kinds.KStr = NClsPtr
-nClsOfKind Kinds.KRef = NClsPtr
-nClsOfKind Kinds.KOpaque = NClsOpaque
-nClsOfKind Kinds.KMissing = NClsMissing
-nClsOfKind Kinds.KVar = NClsVar
-nClsOfKind Kinds.KSymbol = NClsSymbol
-
--- | 运行时类型 → 分类。判据在 `Ir.Kinds`；这里只负责 native 的那一层映射。
-export nKindOfTy : List IrTyDecl -> Maybe IrTy -> NCls
-nKindOfTy decls mty = nClsOfKind (Kinds.irKindOfTy decls mty)
-
--- ---------------------------------------------------------------
--- 运行时符号 → 分类
--- ---------------------------------------------------------------
--- | 符号名 → 槽分类。判据在 `Ir.Kinds`（`irRtKind`）；未登记的名字落 `unknown:symbol`。
---
---   符号的结果 kind 只说「回什么」，没有说「是不是静态闭包」——`IrRt sym` 作为**值**
---   是 `.rodata` 里的静态闭包，这一点由 `nValueCls` 直接给 `Static`，不经过这里。
-export nRtCls : String -> NCls
-nRtCls sym = nClsOfKind (Kinds.irRtKindToValue (Kinds.irRtKind sym))
-
--- ---------------------------------------------------------------
--- 绑定环境（推断）
--- ---------------------------------------------------------------
-nBinderEq : IrBinder -> IrBinder -> Bool
-nBinderEq a b = sameBinderId a b
-
-nLookupEnv : IrBinder -> List (IrBinder, NCls) -> Maybe NCls
-nLookupEnv _ [] = Nothing
-nLookupEnv b (p :: rest) = if nBinderEq b (firstOf p) then Just (secondOf p) else nLookupEnv b rest
-
--- | binder 的 kind：声明类型优先；缺类型时用绑定点的推断值。
-nBinderCls : List IrTyDecl -> Maybe NCls -> IrBinder -> NCls
-nBinderCls decls fallback b =
-  case b.irBinderTy of
-    Just ty => nKindOfTy decls (Just ty)
-    Nothing =>
-      case fallback of
-        Just cls => cls
-        Nothing => NClsMissing
-
-nIsMissing : NCls -> Bool
-nIsMissing NClsMissing = True
-nIsMissing _ = False
-
--- | 分支 binder 按构造子字段类型入环境（字段下标在运行时字段序上按非擦除位推进）。
-nAltEnvGo : List IrTyDecl -> Maybe IrTy -> Maybe (String, String) -> List IrBinder -> Int -> NBind -> NBind
-nAltEnvGo decls _ _ [] _ acc = acc
-nAltEnvGo decls caseTy mctor (b :: rest) idx acc =
-  if b.irBinderErased then
-    nAltEnvGo decls caseTy mctor rest idx acc
-  else
-    let
-      cls = nBinderCls decls (nAltBinderFallback decls caseTy mctor idx) b
-      miss = if nIsMissing cls then acc.nbMissing + 1 else acc.nbMissing
-    in nAltEnvGo decls caseTy mctor rest (idx + 1) (NBind ((b, cls) :: acc.nbEnv) (nBump cls acc.nbCounts) miss)
-
--- | 把一组 binder 加进环境；返回新环境、这些 binder 的计数（擦除占位不计）
---   与其中缺 kind 的个数。
-export record NBind(..) where
-  nbEnv : List (IrBinder, NCls)
-  nbCounts : NCounts
-  nbMissing : Int
-
-nBindAll : List IrTyDecl -> List IrBinder -> Maybe NCls -> List (IrBinder, NCls) -> NBind
-nBindAll decls bs fallback env = nBindAllGo decls bs fallback (NBind env nZeroCounts 0)
-
-nBindAllGo : List IrTyDecl -> List IrBinder -> Maybe NCls -> NBind -> NBind
-nBindAllGo decls [] _ acc = acc
-nBindAllGo decls (b :: rest) fallback acc =
-  if b.irBinderErased then
-    nBindAllGo decls rest fallback acc
-  else
-    let
-      cls = nBinderCls decls fallback b
-      miss = if nIsMissing cls then acc.nbMissing + 1 else acc.nbMissing
-    in nBindAllGo decls rest fallback (NBind ((b, cls) :: acc.nbEnv) (nBump cls acc.nbCounts) miss)
-
--- ---------------------------------------------------------------
--- 值位置 → 分类
--- ---------------------------------------------------------------
--- | 一个值位置的分类；控制构造（`let` / `if` / 尾标记）不产出独立的值，返回 `Nothing`。
---
---   只有两处是 native 独有、不能交给共享判据：
---   * `IrVar`：作用域环境的哪一条是 `Static`（`.rodata` 静态闭包）只有本后端知道，
---     且 binder 声明类型优先于环境；
---   * `IrRt`：运行时符号**作为值**是静态闭包（作为调用目标时它的结果 kind 才走
---     `nRtCls`）。
---   其余形状一律以 `Ir.Kinds` 为准（`env` 不传给共享判据：`IrVar` 已被上面拦截）。
-export nValueCls : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
-nValueCls decls defs env (IrVar b) =
-  case b.irBinderTy of
-    Just ty => Just (nKindOfTy decls (Just ty))
-    Nothing =>
-      case nLookupEnv b env of
-        Just cls => Just cls
-        Nothing => Just NClsMissing
-nValueCls decls defs env (IrRt _) = Just NClsStatic
-nValueCls decls defs env ir =
-  case Kinds.irKindOfValue decls defs [] ir of
-    Just k => Just (nClsOfKind k)
-    Nothing => Nothing
-
--- ---------------------------------------------------------------
--- case 分支 binder：按构造子字段类型推断
--- ---------------------------------------------------------------
--- | 分支 binder 的 fallback：字段类型代入 scrutinee 的运行时类型实参（判据在
---   `Ir.Kinds`；这里只换成 native 的槽分类）。
-nAltBinderFallback : List IrTyDecl -> Maybe IrTy -> Maybe (String, String) -> Int -> Maybe NCls
-nAltBinderFallback decls caseTy mctor idx =
-  case Kinds.irAltBinderKindFallback decls caseTy mctor idx of
-    Just k => Just (nClsOfKind k)
-    Nothing => Nothing
-
--- ---------------------------------------------------------------
--- 遍历
--- ---------------------------------------------------------------
-export record NWalk(..) where
-  nwBinders : NCounts
-  nwValues : NCounts
-  -- | 缺 kind 的 binder，按绑定位置拆开。
-  nwMissLam : Int
-  nwMissLet : Int
-  nwMissAlt : Int
-  -- | 缺 kind 的值位置，按节点形状拆开。
-  nwMissVar : Int
-  nwMissApp : Int
-  nwMissOther : Int
-
-nEmptyWalk : NWalk
-nEmptyWalk = NWalk nZeroCounts nZeroCounts 0 0 0 0 0 0
-
-nAddWalk : NWalk -> NWalk -> NWalk
-nAddWalk a b =
-  NWalk
-    (nAddCounts a.nwBinders b.nwBinders)
-    (nAddCounts a.nwValues b.nwValues)
-    (a.nwMissLam + b.nwMissLam)
-    (a.nwMissLet + b.nwMissLet)
-    (a.nwMissAlt + b.nwMissAlt)
-    (a.nwMissVar + b.nwMissVar)
-    (a.nwMissApp + b.nwMissApp)
-    (a.nwMissOther + b.nwMissOther)
-
-nWalkList : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> List Ir -> NWalk
-nWalkList decls defs env xs = nWalkListGo decls defs env xs nEmptyWalk
-
-nWalkListGo : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> List Ir -> NWalk -> NWalk
-nWalkListGo decls defs env [] acc = acc
-nWalkListGo decls defs env (x :: rest) acc =
-  nWalkListGo decls defs env rest (nAddWalk (nWalk decls defs env x) acc)
-
-nWalkFields : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> List (String, Ir) -> NWalk
-nWalkFields decls defs env fields = nWalkFieldsGo decls defs env fields nEmptyWalk
-
-nWalkFieldsGo : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> List (String, Ir) -> NWalk -> NWalk
-nWalkFieldsGo decls defs env [] acc = acc
-nWalkFieldsGo decls defs env (p :: rest) acc =
-  nWalkFieldsGo decls defs env rest (nAddWalk (nWalk decls defs env (secondOf p)) acc)
-
-nWalkAlt : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Maybe IrTy -> Maybe IrAlt -> NWalk
-nWalkAlt decls defs env caseTy Nothing = nEmptyWalk
-nWalkAlt decls defs env caseTy (Just alt) =
-  let
-    bound = nAltEnvGo decls caseTy alt.irAltCtor alt.irAltBinders 0 (NBind env nZeroCounts 0)
-    bodyWalk = nWalk decls defs bound.nbEnv alt.irAltBody
-  in nAddWalk (NWalk bound.nbCounts nZeroCounts 0 0 bound.nbMissing 0 0 0) bodyWalk
-
-nWalkAlts : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Maybe IrTy -> List IrAlt -> NWalk
-nWalkAlts decls defs env caseTy alts = nWalkAltsGo decls defs env caseTy alts nEmptyWalk
-
-nWalkAltsGo : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Maybe IrTy -> List IrAlt -> NWalk -> NWalk
-nWalkAltsGo decls defs env caseTy [] acc = acc
-nWalkAltsGo decls defs env caseTy (a :: rest) acc =
-  nWalkAltsGo decls defs env caseTy rest (nAddWalk (nWalkAlt decls defs env caseTy (Just a)) acc)
-
--- | Nat 分支的 binder（前驱 / 兜底）都是 Nat 标量。
-nWalkNatAlt : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Maybe IrAlt -> NWalk
-nWalkNatAlt decls defs env Nothing = nEmptyWalk
-nWalkNatAlt decls defs env (Just alt) =
-  let
-    bound = nBindAll decls alt.irAltBinders (Just NClsScalar) env
-    bodyWalk = nWalk decls defs bound.nbEnv alt.irAltBody
-  in nAddWalk (NWalk bound.nbCounts nZeroCounts 0 0 bound.nbMissing 0 0 0) bodyWalk
-
--- | 缺 kind 的值位置：按节点形状记账，决定下一步补哪一类推断。
-nMissingValueWalk : Ir -> NWalk
-nMissingValueWalk (IrVar _) = NWalk nZeroCounts (nBump NClsMissing nZeroCounts) 0 0 0 1 0 0
-nMissingValueWalk (IrApp _ _ _) = NWalk nZeroCounts (nBump NClsMissing nZeroCounts) 0 0 0 0 1 0
-nMissingValueWalk _ = NWalk nZeroCounts (nBump NClsMissing nZeroCounts) 0 0 0 0 0 1
-
-nWalk : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> NWalk
-nWalk decls defs env ir =
-  let
-    kids = nKids decls defs env ir
-    ownB =
-      case ir of
-        IrLam bs _ _ =>
-          let
-            bound = nBindAll decls bs Nothing env
-          in NWalk bound.nbCounts nZeroCounts bound.nbMissing 0 0 0 0 0
-        IrLet bs scrut _ =>
-          let
-            bound = nBindAll decls bs (nValueCls decls defs env scrut) env
-          in NWalk bound.nbCounts nZeroCounts 0 bound.nbMissing 0 0 0 0
-        IrVar _ => nEmptyWalk
-        IrGlobal _ => nEmptyWalk
-        IrCtor _ _ _ _ => nEmptyWalk
-        IrProj _ _ _ _ => nEmptyWalk
-        IrRecUpd _ _ _ _ => nEmptyWalk
-        IrRt _ => nEmptyWalk
-        IrRtApp _ _ => nEmptyWalk
-        IrCast _ _ _ => nEmptyWalk
-        IrInt _ => nEmptyWalk
-        IrStr _ => nEmptyWalk
-        IrBool _ => nEmptyWalk
-        IrFloatLit _ => nEmptyWalk
-        IrApp _ _ _ => nEmptyWalk
-        IrTail _ => nEmptyWalk
-        IrIf _ _ _ => nEmptyWalk
-        IrCase _ _ _ _ => nEmptyWalk
-        IrNatCase _ _ _ _ _ => nEmptyWalk
-        IrConcatMany _ => nEmptyWalk
-        IrEffThunk _ _ _ _ _ => nEmptyWalk
-    ownV =
-      case nValueCls decls defs env ir of
-        Just cls =>
-          if nIsMissing cls then
-            nMissingValueWalk ir
-          else
-            NWalk nZeroCounts (nBump cls nZeroCounts) 0 0 0 0 0 0
-        Nothing => nEmptyWalk
-  in nAddWalk (nAddWalk ownB ownV) kids
-
-nKids : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> NWalk
-nKids decls defs env (IrVar _) = nEmptyWalk
-nKids decls defs env (IrGlobal _) = nEmptyWalk
-nKids decls defs env (IrCtor _ _ _ args) = nWalkList decls defs env args
-nKids decls defs env (IrProj base _ _ _) = nWalk decls defs env base
-nKids decls defs env (IrRecUpd base _ fields _) =
-  nAddWalk (nWalk decls defs env base) (nWalkFields decls defs env fields)
-nKids decls defs env (IrRt _) = nEmptyWalk
-nKids decls defs env (IrRtApp _ args) = nWalkList decls defs env args
-nKids decls defs env (IrCast _ _ inner) = nWalk decls defs env inner
-nKids decls defs env (IrInt _) = nEmptyWalk
-nKids decls defs env (IrStr _) = nEmptyWalk
-nKids decls defs env (IrBool _) = nEmptyWalk
-nKids decls defs env (IrFloatLit _) = nEmptyWalk
-nKids decls defs env (IrLet bs scrut body) =
-  let
-    bound = nBindAll decls bs (nValueCls decls defs env scrut) env
-  in nAddWalk (nWalk decls defs env scrut) (nWalk decls defs bound.nbEnv body)
-nKids decls defs env (IrLam bs _ body) =
-  let
-    bound = nBindAll decls bs Nothing env
-  in nWalk decls defs bound.nbEnv body
-nKids decls defs env (IrApp _ f a) = nAddWalk (nWalk decls defs env f) (nWalk decls defs env a)
-nKids decls defs env (IrTail inner) = nWalk decls defs env inner
-nKids decls defs env (IrIf c th el) =
-  nAddWalk (nWalk decls defs env c) (nAddWalk (nWalk decls defs env th) (nWalk decls defs env el))
-nKids decls defs env (IrCase caseTy _ scrut alts) =
-  nAddWalk (nWalk decls defs env scrut) (nWalkAlts decls defs env caseTy alts)
-nKids decls defs env (IrNatCase scrut _ z s c) =
-  nAddWalk
-    (nWalk decls defs env scrut)
-    (nAddWalk (nWalkNatAlt decls defs env z) (nAddWalk (nWalkNatAlt decls defs env s) (nWalkNatAlt decls defs env c)))
-nKids decls defs env (IrConcatMany parts) = nWalkList decls defs env parts
-nKids decls defs env (IrEffThunk _ _ _ _ prim) = nWalk decls defs env prim
-
-nWalkDefs : List IrTyDecl -> List IrDef -> List IrDef -> NWalk
-nWalkDefs decls defs [] = nEmptyWalk
-nWalkDefs decls defs ((IrDef _ _ _ _ body _ _ _) :: rest) =
-  nAddWalk (nWalk decls defs [] body) (nWalkDefs decls defs rest)
-
--- | binder（槽）与值位置的 kind 分布。缺类型的 binder 按绑定点推断。
-export nReprCounts : List IrTyDecl -> List IrDef -> NWalk
-nReprCounts decls defs = nWalkDefs decls defs defs
+-- | 共享 kind 计数 → native 槽分类计数（Float / String 记 Ptr，静态闭包不计）。
+nCountsOfKinds : IrRepr.KindCounts -> NCounts
+nCountsOfKinds c =
+  NCounts
+    (c.kcRef + c.kcStr + c.kcFloat)
+    0
+    (c.kcInt + c.kcBool)
+    c.kcVar
+    c.kcOpaque
+    c.kcMissing
+    c.kcSymbol
 
 -- | 确定性报告文本（`vuna dev ir dump --after repr|repr-cps`）。
 export nReprReport : String -> List IrTyDecl -> List IrDef -> String
 nReprReport mode decls defs =
   let
-    w = nReprCounts decls defs
+    w = IrRepr.reprOfDefs decls defs
   in "repr["
     ++ mode
     ++ "] defs="
     ++ strFromInt (length defs)
     ++ "\n  binders "
-    ++ nCountsText w.nwBinders
+    ++ nCountsText (nCountsOfKinds w.rpBinders)
     ++ "\n  values  "
-    ++ nCountsText w.nwValues
+    ++ nCountsText (nCountsOfKinds w.rpValues)
     ++ "\n  miss    lam="
-    ++ strFromInt w.nwMissLam
+    ++ strFromInt w.rpMissLam
     ++ " let="
-    ++ strFromInt w.nwMissLet
+    ++ strFromInt w.rpMissLet
     ++ " alt="
-    ++ strFromInt w.nwMissAlt
+    ++ strFromInt w.rpMissAlt
     ++ " var="
-    ++ strFromInt w.nwMissVar
-    ++ " app=" ++ strFromInt w.nwMissApp ++ " other=" ++ strFromInt w.nwMissOther
+    ++ strFromInt w.rpMissVar
+    ++ " app=" ++ strFromInt w.rpMissApp ++ " other=" ++ strFromInt w.rpMissOther
