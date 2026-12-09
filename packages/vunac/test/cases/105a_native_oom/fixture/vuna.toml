@@ -1,0 +1,5 @@
+[package]
+name = "oom"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,19 @@
+data Expr : Type where
+  Lit : Int -> Expr
+  Add : Expr -> Expr -> Expr
+  Mul : Expr -> Expr -> Expr
+  Max : Expr -> Expr -> Expr
+  Min : Expr -> Expr -> Expr
+
+bound : Int -> Int
+bound x = x - x / 1000003 * 1000003
+
+eval : Expr -> Int
+eval (Lit n) = n
+eval (Add a b) = 0
+eval (Mul a b) = bound (eval a) * bound (eval b)
+eval (Max a b) = 0
+eval (Min a b) = 0
+
+main : Int
+main = eval (Mul (Lit 3) (Lit 4))

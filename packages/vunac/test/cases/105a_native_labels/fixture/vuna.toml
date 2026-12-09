@@ -1,0 +1,5 @@
+[package]
+name = "labels"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

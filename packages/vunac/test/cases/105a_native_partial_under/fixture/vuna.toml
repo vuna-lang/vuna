@@ -1,0 +1,5 @@
+[package]
+name = "partialunder"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

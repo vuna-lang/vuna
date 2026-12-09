@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/105a_native_deterministic"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/app/Main.vuna", "$TMPDIR/a", "--target", "native"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$VUNA", "compile", "$WORK/app/Main.vuna", "$TMPDIR/b", "--target", "native"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["diff", "-r", "$TMPDIR/a", "$TMPDIR/b"]
+merge = true
+exit = 0

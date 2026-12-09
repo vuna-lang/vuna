@@ -1,0 +1,8 @@
+mk : Int -> Int -> (Int -> Int)
+mk a b = if a > 0 then \x => a + x else \x => b + x
+
+p : Int -> Int -> Int
+p = mk 1
+
+main : Int
+main = p 2 3

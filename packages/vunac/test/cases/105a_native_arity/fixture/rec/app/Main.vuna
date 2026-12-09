@@ -1,0 +1,9 @@
+import Base.Data.Nat as Nat
+
+g : Nat -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int
+g a b c d e f h i = case a of
+  Zero => i
+  Succ k => g k b c d e f h (i + 1)
+
+main : Int
+main = g (natFromInt 5) 1 2 3 4 5 6 7
