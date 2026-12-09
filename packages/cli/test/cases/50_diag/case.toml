@@ -337,7 +337,7 @@ exec = ["sh", "-c", "\"$VUNA\" check \"$TMPDIR/m43-fields.vuna\" --error-format 
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["= expected: Int", "= found: String", "= trace[unify]:"]
+out-contains = ["= expected: Core.Int", "= found: Core.String", "= trace[unify]:"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" check $VUNA_SUITE_ROOT/packages/vunac/test/corpus/dt_err/28_multi_clause_coverage.vuna --error-format human 2>&1"]
@@ -529,7 +529,7 @@ exit = 0
 out-not-contains = ["UN_ShadowedBinder"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/m45-inst-shadow.vuna\"; printf \"%s\\n\" \"class T f where\" \"  m3 : (a -> b -> c) -> f a -> f b -> f c\" \"\" \"instance T Maybe where\" \"  m3 f (Just a) (Just b) = Just (f a b)\" \"  m3 _ _ _ = Nothing\" \"\" \"main : Int\" \"main = 0\" > \"$d\"'"]
+exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/m45-inst-shadow.vuna\"; printf \"%s\\n\" \"import Base\" \"\" \"class T f where\" \"  m3 : (a -> b -> c) -> f a -> f b -> f c\" \"\" \"instance T Maybe where\" \"  m3 f (Just a) (Just b) = Just (f a b)\" \"  m3 _ _ _ = Nothing\" \"\" \"main : Int\" \"main = 0\" > \"$d\"'"]
 merge = true
 timeout = 300
 exit = 0
