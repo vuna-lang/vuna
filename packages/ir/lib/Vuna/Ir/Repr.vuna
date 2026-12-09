@@ -308,13 +308,13 @@ kidsOf decls defs env (IrLam bs _ body) =
 kidsOf decls defs env (IrApp _ f a) = rpAdd (walk decls defs env f) (walk decls defs env a)
 kidsOf decls defs env (IrTail inner) = walk decls defs env inner
 kidsOf decls defs env (IrIf c th el) =
-  rpAdd (walk decls defs env c) (rpAdd (walk decls defs env th) (walk decls defs env el))
+  rpAdd (walk decls defs env c) $ rpAdd (walk decls defs env th) $ walk decls defs env el
 kidsOf decls defs env (IrCase caseTy _ scrut alts) =
   rpAdd (walk decls defs env scrut) (walkAlts decls defs env caseTy alts)
 kidsOf decls defs env (IrNatCase scrut _ z s c) =
   rpAdd
     (walk decls defs env scrut)
-    (rpAdd (walkNatAlt decls defs env z) (rpAdd (walkNatAlt decls defs env s) (walkNatAlt decls defs env c)))
+    (rpAdd (walkNatAlt decls defs env z) $ rpAdd (walkNatAlt decls defs env s) $ walkNatAlt decls defs env c)
 kidsOf decls defs env (IrConcatMany parts) = walkList decls defs env parts
 kidsOf decls defs env (IrEffThunk _ _ _ _ prim) = walk decls defs env prim
 
