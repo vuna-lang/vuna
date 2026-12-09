@@ -88,6 +88,8 @@ wakeThreadEvent                  "futex"
 writeErrMsg                      "write"
 writeErrRaw                      "write"
 # bss buffers（标签 字节数）
+allocOwnerLabel 8
+allocSitePtrLabel 8
 argcLabel 8
 argvLabel 8
 cgBufLabel 64
