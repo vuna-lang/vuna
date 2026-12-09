@@ -1,0 +1,28 @@
+[case]
+id = "steps_native/115_lint_fix"
+cost = "standard"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "--fix", "--select", "redundant-if", "$WORK/lib/fix"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "grep -l 'probe x = 1' \"$WORK\"/lib/fix/*.vuna | wc -l | tr -d ' '"]
+merge = true
+exit = 0
+out-equals = "8"
+
+[[observe]]
+exec = ["$VUNA", "lint", "--fix", "--diff", "--select", "redundant-if", "$WORK/lib/diff"]
+merge = true
+exit = 1
+out-contains = ["---", "+++"]
+file-contains = ["lib/diff/H1.vuna probe x = if True then 1 else 2", "lib/diff/H2.vuna probe x = if True then 1 else 2"]

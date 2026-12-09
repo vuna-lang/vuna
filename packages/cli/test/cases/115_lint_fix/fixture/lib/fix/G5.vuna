@@ -1,0 +1,4 @@
+module G5 where
+
+probe : Int -> Int
+probe x = if True then 1 else 2
