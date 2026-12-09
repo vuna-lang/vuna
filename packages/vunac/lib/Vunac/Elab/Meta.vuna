@@ -1087,6 +1087,7 @@ rigOfQty implicit isTypeDom qty =
       Nothing => RigOmega
       Just Q0 => Rig0
       Just Q1 => Rig1
+      Just QAtMost1 => RigAtMost1
 
 -- ---------------------------------------------------------------
 -- 值层 quote 的实参 rig 来源

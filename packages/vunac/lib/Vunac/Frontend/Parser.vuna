@@ -2398,6 +2398,7 @@ consumeQty st (Just q) =
   case peekTok st of
     PTok (TInt 0) _ => OkC (advance st)
     PTok (TInt 1) _ => OkC (advance st)
+    PTok (TSym "?") _ => OkC (advance st)
     _ => ps0 st ExpectedIdentifier
 
 -- `{ f = e, ... }`：构造与更新的公共字段列表（进入时已在 `{` 之后）。

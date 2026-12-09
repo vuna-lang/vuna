@@ -88,15 +88,24 @@ export data InterpPart(..) : Type where
   IPText : String -> InterpPart
   IPHole : Expr -> InterpPart
 
--- 显式 binder quantity。源码写法 `(0 x : A)` / `(1 x : A)`；不写 = ω。
--- 只列可写出的两档；`RigOmega` 由「没有 Qty」表示，不引入 ω 字形。
+-- 显式 binder quantity。源码写法 `(0 x : A)` / `(1 x : A)` / `(? x : A)`；不写 = ω。
+-- 只列可写出的三档；`RigOmega` 由「没有 Qty」表示，不引入 ω 字形。
+-- `?` 是「至多一次」（仿射）：0 次或 1 次都合法，多条分支合计不超过一次。
 export data Qty(..) : Type where
   Q0 : Qty
   Q1 : Qty
+  QAtMost1 : Qty
 
 export qtyIsZero : Qty -> Bool
 qtyIsZero Q0 = True
 qtyIsZero Q1 = False
+qtyIsZero QAtMost1 = False
+
+-- | quantity 是否为仿射档（`?`，至多一次）。
+export qtyIsAtMost1 : Qty -> Bool
+qtyIsAtMost1 QAtMost1 = True
+qtyIsAtMost1 Q0 = False
+qtyIsAtMost1 Q1 = False
 
 -- | `data` 族的表示：普通 `data` 恒装箱；`newtype` 是显式透明包装。
 export data DataKind(..) : Type where
