@@ -8,6 +8,12 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrShowInt -> "string_of_int"
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrAt -> "Obj.magic"
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrNatSucc -> "bi_natSucc"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildResize -> "dtp_childResize"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildClose -> "dtp_childClose"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildRead -> "dtp_childRead"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildWrite -> "dtp_childWrite"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPty -> "dtp_spawnPty"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPiped -> "(fun args -> dtp_spawnPiped (dtp_ocamlOf args))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawn -> "(fun args -> dtp_spawn (dtp_ocamlOf args))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostGetArgs -> "(dtp_listOf (dtp_getArgs ()))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffGetArgsProcessHost -> "(dtp_listOf (dtp_getArgs ()))"
@@ -201,5 +207,5 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 233 "Vuna/Target/Ocaml/RuntimeSym.vuna"
+# 239 "Vuna/Target/Ocaml/RuntimeSym.vuna"
 let v_ocamlRtHelperNames = (Core.C_List__x58__x58_ ("dtp_unpack", (Core.C_List__x58__x58_ ("dtp_pack", (Core.C_List__x58__x58_ ("dtp_listOf", (Core.C_List__x58__x58_ ("dtp_ocamlOf", (Core.C_List__x58__x58_ ("dtp_concatMany", (Core.C_List__x58__x58_ ("dtp_substTemplate", Core.C_List_Nil))))))))))))

@@ -1137,6 +1137,12 @@ let v_nativeRtTarget = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrShowInt -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrAt -> B_dData_dMaybe.C_Maybe_Nothing
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrNatSucc -> B_dData_dMaybe.C_Maybe_Nothing
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildResize -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "child_resize")))
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildClose -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "child_close")))
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildRead -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "child_read")))
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildWrite -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "child_write")))
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPty -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "spawn_pty")))
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPiped -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "spawn_piped")))
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawn -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "spawn_self")))
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostGetArgs -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "getArgs")))
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffGetArgsProcessHost -> (B_dData_dMaybe.C_Maybe_Just ((Vuna_dTarget_dNative_dAbi.v_nativeRtLabel "getArgs")))
@@ -1332,7 +1338,7 @@ let v_nativeRtTarget = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 2780 "app/Vuna/Target/Native/Runtime.vuna"
+# 2786 "app/Vuna/Target/Native/Runtime.vuna"
 let v_nativeRtValueArity = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__6) -> (match dtb__6 with
   | Vuna_dIr_dSym.C_IrRtMachineSym_RtIrDSelf -> 0
@@ -1361,6 +1367,12 @@ let v_nativeRtValueArity = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 wi
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrShowInt -> 0
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrAt -> 0
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrNatSucc -> 0
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildResize -> 3
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildClose -> 1
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildRead -> 3
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildWrite -> 2
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPty -> 3
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPiped -> 1
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawn -> 1
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostGetArgs -> 0
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffGetArgsProcessHost -> 0
