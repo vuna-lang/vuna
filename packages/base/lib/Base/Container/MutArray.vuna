@@ -2,11 +2,13 @@
 --
 -- 读写下标是 `Nat`，越界是宿主 trap（与 `arrayGet` 一致）；`set` 写穿同一块存储，
 -- 不返回新数组。分配与读写要求 `Member MutOp r`，`withMutArray` 在结束时关闭标记。
+-- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 module Base.Container.MutArray where
 
 import Core
 import Base.Effect.Core
 import Base.Effect.MutOp
+import Base.Container.Scope
 import Base.Class.Monad
 import Base.Data.Unit
 import Base.Data.Nat
@@ -49,3 +51,46 @@ withMutArray cap init body = dropEffHead (body (MutArray (@vuna@prim_marrNew (na
 -- | 纯端点：body 只剩标记行，执行完丢弃数组。
 export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a -> Eff (MutOp :: Nil) b) -> b
 withMutArrayPure cap init body = runPure (withMutArray cap init body)
+
+-- | 作用域内定长数组句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
+export linear newtype Scoped s a : Type where
+  MkScoped : @vuna@MArray a -> Scoped s a
+
+-- | 在作用域内分配长度为 `cap`、元素全为 `init` 的数组。
+export withScoped : {a : Type} -> {b : Type} -> Nat -> a -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
+withScoped cap init body = withScope (\s => body (newScoped s cap init))
+
+-- | 在给定作用域内分配长度为 `cap`、元素全为 `init` 的数组。
+export newScoped : {s : Type} -> {a : Type} -> Scope s -> Nat -> a -> Scoped s a
+newScoped _ cap init = MkScoped (@vuna@prim_marrNew (natToInt cap) init)
+
+-- | 按下标读元素；返回线性结果，解构后继续持有句柄。
+export getScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> ScopedRead (Scoped s a) a
+getScoped h i =
+  case h of
+    MkScoped arr => MkScopedRead (MkScoped arr) (runPure (@vuna@prim_marrGet arr (natToInt i)))
+
+-- | 按下标原地写元素。
+export setScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> a -> Scoped s a
+setScoped h i v =
+  case h of
+    MkScoped arr =>
+      let
+        _ = runPure (@vuna@prim_marrSet arr (natToInt i) v)
+      in MkScoped arr
+
+-- | 数组长度。
+export sizeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) Nat
+sizeScoped h =
+  case h of
+    MkScoped arr => MkScopedRead (MkScoped arr) (natFromInt (@vuna@prim_marrLen arr))
+
+-- | 把当前内容复制成不可变数组（消费句柄）。
+export toArrayScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Array a
+toArrayScoped h =
+  case h of
+    MkScoped arr => @vuna@prim_marrToArray arr
+
+-- | 显式释放句柄。
+export releaseScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Unit
+releaseScoped (MkScoped _) = MkUnit

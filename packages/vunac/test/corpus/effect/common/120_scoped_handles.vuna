@@ -1,0 +1,25 @@
+import Base
+-- 作用域句柄：`Scoped*` 是线性值，`Scope.withScope` 封印生命周期；同一作用域可铸造多个句柄。
+import Base.Container.MutBuffer as MutBuffer
+import Base.Container.MutRef as MutRef
+import Base.Container.Scope as Scope
+import Base.Data.String
+
+main : Int
+main =
+  Scope.withScope (
+      \s =>
+        let
+          a = MutRef.newScoped s 0
+          b = MutRef.newScoped s 0
+          buf = MutBuffer.newScoped s
+        in case MutRef.readScoped (MutRef.writeScoped a 10) of
+          Scope.MkScopedRead a2 x =>
+            case MutRef.readScoped (MutRef.writeScoped b 41) of
+              Scope.MkScopedRead b2 y =>
+                let
+                  text = MutBuffer.toStringScoped (MutBuffer.appendScoped buf "ab")
+                  _ = MutRef.releaseScoped b2
+                  _ = MutRef.releaseScoped a2
+                in x + y + strLength text
+    )

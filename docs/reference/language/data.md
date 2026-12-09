@@ -21,13 +21,37 @@
 | --- | --- | --- |
 | 成员 | `List` / `Array` / `Vec` / `Stream` / `Cursor` / `Queue` / `PriorityQueue` / `HashMap` / `TreeMap` / `HashSet` / `TreeSet` | `MutRef` / `MutArray` / `MutVec` / `MutDynArray` / `MutBuffer` |
 | 变更 | 返回新值，入参不变（结构共享） | 原地写穿同一块存储 |
-| 类型 | `T a`，操作是纯函数 | `MutX a`，操作是 `Eff r` 且要求 `Member MutOp r` |
-| 生命周期 | 不受作用域约束 | `with*` 打开 `MutOp` 标记、结束时关闭；`with*Pure` 收成 `Eff []` |
-| 共享 | 共享读安全 | 非线程安全；句柄可逃逸（GC 所有权），但没有 region / ST 令牌 |
+| 类型 | `T a`，操作是纯函数 | `MutX a` 的操作是 `Eff r` 且要求 `Member MutOp r`；`ScopedX s a` 是线性值，操作是纯函数 |
+| 生命周期 | 不受作用域约束 | `with*` 打开 `MutOp` 标记、结束时关闭；`Scoped*` 由 `Scope s` 封印在作用域内 |
+| 共享 | 共享读安全 | 非线程安全；`MutX` 可逃逸（GC 所有权），`ScopedX` 线性且不能逃逸 |
 
 `MutOp` 是空标记，没有操作、实例名与 handler。按构造，`Eff []` 的行里没有 `MutOp`，所以纯
 签名里读不到任何可变句柄；句柄可以存进 record、从函数返回、被闭包捕获，但读写都要求某个
 `MutOp` 作用域。多用不被禁止（没有线性句柄）。
+
+### 作用域句柄
+
+每个 `Mut*` 模块另有 `Scoped*` 变体，表示与 `Mut*` 相同（运行时 0 擦除），但带类型级
+作用域参数 `s`，并且是**线性值**：
+
+```vuna
+Scoped s a          -- 构造子不导出
+Scope.withScope    : ({s : Type} -> Scope s -> b) -> b
+newScoped          : Scope s -> a -> Scoped s a
+withScoped         : a -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
+readScoped         : (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
+writeScoped        : (1 h : Scoped s a) -> a -> Scoped s a
+releaseScoped      : (1 h : Scoped s a) -> Unit
+```
+
+`withScope` / `withScoped` 的 body 对 `s` 隐式全称量化，返回类型不能提到 `s`，所以句柄
+不能直接返回；句柄是线性值，闭包捕获它会被 `TC_LinearCaptureEscapes` 拒绝，所以也不能
+通过闭包逃逸。操作消费句柄并返回新句柄，读 / size 返回 `ScopedRead`（句柄 + 值）。同一个
+`Scope s` 可以铸造多个句柄；同时持有多个时用 `Scope.withScope` 一次取到，避免嵌套
+`withScoped` 的 body 闭包捕获外层线性句柄。
+
+`Scoped*` 是纯 API（底层是 `Eff []` 原语）：作用域内的可变状态不可观察，所以不需要
+`MutOp`；需要与其它效应组合或长生命周期共享时继续用 `Mut*`。
 
 ### 形状
 

@@ -1,0 +1,21 @@
+-- | 作用域令牌与线性读结果。
+--
+-- `Scope s` 的 `s` 是类型级作用域参数（运行时 0 擦除），构造子不导出；`withScope` 的
+-- body 对 `s` 隐式全称量化，所以返回类型不能提到 `s`。作用域内的句柄是线性值：
+-- 操作消费句柄并返回新句柄，读 / size 返回 `ScopedRead`（句柄 + 值）。线性句柄不能进
+-- 闭包捕获环境，因此作用域句柄既不能直接返回，也不能通过闭包逃逸。
+module Base.Container.Scope where
+
+import Core
+
+-- | 作用域令牌：`s` 是类型级 phantom（运行时 0 擦除）。
+export data Scope s : Type where
+  MkScope : Scope s
+
+-- | 在作用域内运行纯计算；`body` 对 `s` 全称量化，返回类型不能提到 `s`。
+export withScope : {b : Type} -> ({s : Type} -> Scope s -> b) -> b
+withScope body = body MkScope
+
+-- | 线性读结果：`(1 h : x)` 保证句柄恰好消费一次，`value` 是读出的值。
+export linear data ScopedRead x a(..) : Type where
+  MkScopedRead : (1 h : x) -> (value : a) -> ScopedRead x a

@@ -2,11 +2,13 @@
 --
 -- `push` 原地追加，容量不足时按倍数增长；`size` 是已用长度，`clear` 保留容量。
 -- 分配与读写要求 `Member MutOp r`，`withMutDynArray` 在结束时关闭标记。
+-- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 module Base.Container.MutDynArray where
 
 import Core
 import Base.Effect.Core
 import Base.Effect.MutOp
+import Base.Container.Scope
 import Base.Class.Monad
 import Base.Data.Int
 import Base.Data.List
@@ -80,3 +82,72 @@ withMutDynArray body = dropEffHead (body (MutDynArray (@vuna@prim_dynNew (natToI
 -- | 纯端点：body 只剩标记行，执行完丢弃容器。
 export withMutDynArrayPure : {a : Type} -> {b : Type} -> (MutDynArray a -> Eff (MutOp :: Nil) b) -> b
 withMutDynArrayPure body = runPure (withMutDynArray body)
+
+-- | 作用域内变长容器句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
+export linear newtype Scoped s a : Type where
+  MkScoped : @vuna@MDynArray a -> Scoped s a
+
+-- | 在作用域内分配一个空容器。
+export withScoped : {a : Type} -> {b : Type} -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
+withScoped body = withScope (\s => body (newScoped s))
+
+-- | 在给定作用域内分配一个空容器。
+export newScoped : {s : Type} -> {a : Type} -> Scope s -> Scoped s a
+newScoped _ = MkScoped (@vuna@prim_dynNew (natToInt 0))
+
+-- | 按下标读元素；返回线性结果，解构后继续持有句柄。
+export getScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> ScopedRead (Scoped s a) a
+getScoped h i =
+  case h of
+    MkScoped arr => MkScopedRead (MkScoped arr) (runPure (@vuna@prim_dynGet arr (natToInt i)))
+
+-- | 按下标原地写元素。
+export setScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> a -> Scoped s a
+setScoped h i v =
+  case h of
+    MkScoped arr =>
+      let
+        _ = runPure (@vuna@prim_dynSet arr (natToInt i) v)
+      in MkScoped arr
+
+-- | 在末尾原地追加元素。
+export pushScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> a -> Scoped s a
+pushScoped h v =
+  case h of
+    MkScoped arr =>
+      let
+        _ = runPure (@vuna@prim_dynPush arr v)
+      in MkScoped arr
+
+-- | 已用长度。
+export sizeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) Nat
+sizeScoped h =
+  case h of
+    MkScoped arr => MkScopedRead (MkScoped arr) (natFromInt (@vuna@prim_dynLen arr))
+
+-- | 清空内容（容量保留）。
+export clearScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Scoped s a
+clearScoped h =
+  case h of
+    MkScoped arr =>
+      let
+        _ = runPure (@vuna@prim_dynClear arr)
+      in MkScoped arr
+
+-- | 把已用前缀复制成列表（消费句柄）。
+export toListScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> List a
+toListScoped h =
+  case h of
+    MkScoped arr => dynToList arr 0 (@vuna@prim_dynLen arr) []
+
+-- | 内部：`toListScoped` 的倒计数循环。
+dynToList : {a : Type} -> @vuna@MDynArray a -> Int -> Int -> List a -> List a
+dynToList arr i k acc =
+  if k <= 0 then
+    reverse acc
+  else
+    dynToList arr (i + 1) (k - 1) (runPure (@vuna@prim_dynGet arr i) :: acc)
+
+-- | 显式释放句柄。
+export releaseScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Unit
+releaseScoped (MkScoped _) = MkUnit

@@ -2,6 +2,7 @@
 --
 -- 越界在编译期不可能，运行时没有边界检查。存储是定长数组，`set` 写穿同一块存储，
 -- 不返回新向量。分配与读写要求 `Member MutOp r`，`withMutVec` 在结束时关闭标记。
+-- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 -- 长度索引是 Rig0（运行时擦除），运行时长度就是存储数组的长度。
 --
 -- 句柄是 newtype：`n` 不参与运行时字段，record 参数的 kind 无法从字段反推；
@@ -11,6 +12,7 @@ module Base.Container.MutVec where
 import Core
 import Base.Effect.Core
 import Base.Effect.MutOp
+import Base.Container.Scope
 import Base.Class.Monad
 import Base.Data.Unit
 import Base.Data.Nat
@@ -63,3 +65,47 @@ withMutVec seed body = dropEffHead (body (seedStorage seed))
 -- | 纯端点：body 只剩标记行，执行完丢弃向量。
 export withMutVecPure : {n : Nat} -> {a : Type} -> {b : Type} -> Vec n a -> (MutVec n a -> Eff (MutOp :: Nil) b) -> b
 withMutVecPure seed body = runPure (withMutVec seed body)
+
+-- | 作用域内向量句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
+export linear newtype Scoped : Type -> Nat -> Type -> Type where
+  MkScoped : {s : Type} -> {n : Nat} -> {a : Type} -> @vuna@MArray a -> Scoped s n a
+
+-- | 在作用域内分配一个内容来自种子 `Vec n a` 的向量。
+export withScoped : {n : Nat} -> {a : Type} -> {b : Type} -> Vec n a -> ({s : Type} -> (1 h : Scoped s n a) -> b) -> b
+withScoped seed body = withScope (\s => body (newScoped s seed))
+
+-- | 在给定作用域内分配一个内容来自种子 `Vec n a` 的向量。
+export newScoped : {s : Type} -> {n : Nat} -> {a : Type} -> Scope s -> Vec n a -> Scoped s n a
+newScoped _ seed = MkScoped (@vuna@prim_marrFromArray (@vuna@prim_vecToArray seed))
+
+-- | 按 `Fin n` 读元素；返回线性结果，解构后继续持有句柄。
+export getScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a) -> Fin n -> ScopedRead (Scoped s n a) a
+getScoped h i =
+  case h of
+    MkScoped arr =>
+      MkScopedRead (MkScoped arr) (runPure (@vuna@prim_marrGet arr (natToInt (finToNat i))))
+
+-- | 按 `Fin n` 原地写元素。
+export setScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a) -> Fin n -> a -> Scoped s n a
+setScoped h i v =
+  case h of
+    MkScoped arr =>
+      let
+        _ = runPure (@vuna@prim_marrSet arr (natToInt (finToNat i)) v)
+      in MkScoped arr
+
+-- | 向量长度。
+export sizeScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a) -> ScopedRead (Scoped s n a) Nat
+sizeScoped h =
+  case h of
+    MkScoped arr => MkScopedRead (MkScoped arr) (natFromInt (@vuna@prim_marrLen arr))
+
+-- | 把当前内容复制成 `Vec n a`（消费句柄）。
+export toVecScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a) -> Vec n a
+toVecScoped h =
+  case h of
+    MkScoped arr => @vuna@prim_vecFromArray (@vuna@prim_marrToArray arr)
+
+-- | 显式释放句柄。
+export releaseScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a) -> Unit
+releaseScoped (MkScoped _) = MkUnit

@@ -355,10 +355,11 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
 
 - **运行时不做所有权检查**：线性是静态纪律；擦除只按 `rigIsErased`（0 擦除，1/ω 保留）。
   运行时没有引用计数，也没有析构器。
-- 当前 base 里的线性值只有 `Base.Container.Region`（作用域字节缓冲）和它配套的
-  `Snapshot`。编译器内建的 `LinFun a b` 是一次性闭包类型，但它是函数值，不是待释放资源。
-  `MutRef` / `MutArray` / `MutBuffer` 等是 ω 值句柄，靠 `MutOp` 行标记 + `with*` 关闭，不是
-  所有权（见 [effects.md](effects.md)）。
+- 当前 base 里的线性值有 `Base.Container.Region`（作用域字节缓冲）和它配套的
+  `Snapshot`，以及各 `Mut*` 模块的 `Scoped*` 句柄（`ScopedRead` 是线性读结果）。编译器
+  内建的 `LinFun a b` 是一次性闭包类型，但它是函数值，不是待释放资源。`MutRef` /
+  `MutArray` / `MutBuffer` 等非 `Scoped` 的句柄是 ω 值，靠 `MutOp` 行标记 + `with*` 关闭，
+  不是所有权。见 [effects.md](effects.md)。
 - **drop 是显式函数**：`Region.release : (1 r : Region) -> Unit` 消费令牌、丢弃内容（不付
   `finish` 的拷贝）。drop 不能做成类型类（实例方法的形参默认 ω，线性值传不进去；擦除后也
   没有运行时字典可选析构），释放函数按具体资源类型定义。
@@ -369,6 +370,10 @@ curried 多参数可以直接用嵌套 `LinFun`（`LinFun a (LinFun b c)`）。c
   检查，因此返回类型 `a` 不能提到 `s`：令牌既不能直接返回，也不能经 helper / 线性包装返回
   （`TC_TypeMismatch`）。这是 ST 风格的生成性参数，用现有的依赖 Pi + 隐式 binder 实现，
   不需要新的类型系统原语；`s` 运行时 0 擦除。回归锁 `compiler/typed/Typed/RegionSeal.vuna`。
+  `Mut*` 的 `Scoped*` 变体与 `Scope.withScope` 用同一机制封印生命周期（回归锁
+  `compiler/typed/Typed/ScopedHandles.vuna`）：`Scoped*` 句柄是线性值，所以闭包捕获也会被
+  `TC_LinearCaptureEscapes` 拒绝，逃逸有两个出口都被堵住。`Region` 是纯线性缓冲，
+  `Scoped*` 是纯线性容器句柄；两者都不与 `Eff` 的捕获环境组合。
 - **非 GC 堆按后端**：`Region` 的 payload 在三端都**不被 GC 扫描**。OCaml 是 `bytes`
   （no-pointer block，major heap）；WASM 是 WasmGC `array i8`（无引用，不被 tracing 扫描）；
   Native 是 `mmap` 的匿名页（不在 GC 段内），句柄是 3 字 GC 块（leaf，不扫描 payload 指针、

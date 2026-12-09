@@ -300,7 +300,8 @@ handle comp {
 
 局部可变是**值**，不是行条目：`Base.Container.Mut{Ref,Array,Vec,DynArray,Buffer}` 提供可逃逸
 的句柄；分配与读写要求行里有 `Base.Effect.MutOp.MutOp`，`with*` 打开标记并在作用域结束时
-关闭，`with*Pure` 是 `runPure` 端点。
+关闭，`with*Pure` 是 `runPure` 端点。需要类型级生命周期时用同模块的 `Scoped*` 变体 +
+`Base.Container.Scope`（见下）。
 
 ```vuna
 count : Eff [] Int
@@ -327,16 +328,37 @@ withMutRef     : a -> (MutRef a -> Eff (MutOp :: r) b) -> Eff r b
 withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
 ```
 
-- **身份在值上**：句柄是普通值（`newtype` 包住隐藏表示，构造 / 投影是定义性恒等；
+- **身份在值上**：`Mut*` 句柄是普通值（`newtype` 包住隐藏表示，构造 / 投影是定义性恒等；
   `MutVec n a` 用显式 kind 把 `n` 固定在类型层）。句柄可以存进 record、从函数返回、被闭包
-  捕获。
+  捕获。`Scoped*` 句柄是线性值，只能在线性作用域内消费。
 - **`MutOp` 是标记**：空 data，无操作 / 无实例名 / 无 handler，与 `HostOp` 同构；`with*` 用
   `dropEffHead` 消掉它（标记消除，不是 handler 解释）。`Eff []` 里因此读不到任何句柄。
 - **没有派发**：操作直接走隐藏原语（`@vuna@prim_mref*` / `marr*` / `dyn*` / `mbuf*`），没有
   名字查找、没有精化期句柄合成、没有 `Member (Named …)` 约束。
 - **嵌套作用域**：重复的 `MutOp` 条目是同一标记，`Member` 取最近的头部；不需要名字消歧。
-- **逃逸**：允许（GC 所有权）。句柄离开 `with*` 后仍然存在，但任何读写都要求某个 `MutOp`
-  作用域；要严格禁止逃逸需要线性句柄。
+- **逃逸**：`Mut*` 允许（GC 所有权；长生命周期共享状态）。需要类型级生命周期时用
+  `Scoped*` 变体 + `Scope`：线性句柄既不能直接返回，也不能被闭包捕获。
+- **作用域句柄**：`Scoped*` 与 `Mut*` 同表示，但带类型级作用域参数 `s`，且是**线性值**
+  （构造子不导出）：
+
+  ```vuna
+  Scoped s a
+  Scope.withScope   : ({s : Type} -> Scope s -> b) -> b
+  newScoped         : Scope s -> a -> Scoped s a
+  withScoped        : a -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
+  readScoped        : (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
+  writeScoped       : (1 h : Scoped s a) -> a -> Scoped s a
+  releaseScoped     : (1 h : Scoped s a) -> Unit
+  ```
+
+  - `withScope` / `withScoped` 的 body 对 `s` 隐式全称量化，返回类型 `b` 不能提到 `s`，
+    句柄不能直接返回（`TC_TypeMismatch`）；
+  - 句柄是线性值，捕获它的闭包被拒（`TC_LinearCaptureEscapes`），所以也不能通过闭包逃逸；
+  - 操作消费句柄并返回新句柄；读 / size 返回 `ScopedRead`（句柄 + 值），解构后继续；
+  - 同一个 `Scope s` 可以铸造多个句柄（`newScoped`）；同时持有多个句柄时用 `withScope`
+    一次取到，不要再嵌套 `withScoped` 的 body 闭包（内层闭包会捕获外层的线性句柄）。
+  - `Scoped*` 是纯 API（`Eff []` 原语）：作用是局部的、不可观察的；需要与其它效应组合时
+    用 `Mut*`。
 
 | 类型 | 表示 | 操作 |
 | --- | --- | --- |
@@ -399,8 +421,9 @@ base 帧（用户 def 的帧不进栈）。收口只给操作上下文；崩溃�
   （高阶作用域错误用 `Base.Effect.ScopedError`）；没有 `MonadIO` 式能力类、
   `Base.StateT` / `ReaderT` / `ErrorT`，也没有 `Base.EffAsync`。纯表示版本
   `Base.Effect.Pure.*` 与 handler 版并存，二者不互相派生。
-- **没有 `Base.ST`**：局部可变是 `Mut*` 值句柄 + `MutOp` 标记，没有 region 令牌；
-  句柄本身是普通值，可以逃逸（GC 所有权）。
+- **没有 `Base.ST`**：局部可变是 `Mut*` / `Scoped*` 值句柄 + `MutOp` 标记；`Mut*` 可逃逸
+  （GC 所有权），`Scoped*` 是纯的线性句柄、由 `Scope` 封印生命周期，但不是行里的 region
+  令牌，也不能与其它效应组合。句柄身份在值上。
 - **箭头行 direct-style 不做**（`a ->{r} b`）：效应只进 `Eff r a`，箭头类型没有效应域。
 - **没有多线程之外的并行层**：多线程走 `Base.Thread`（OS 线程 / OCaml `Domain`），线程体是
   `Eff [] a`、续延不跨线程；宿主效应要在任务体内显式安装真实 handler
