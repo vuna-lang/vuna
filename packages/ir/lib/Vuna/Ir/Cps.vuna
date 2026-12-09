@@ -149,6 +149,7 @@ boundTy e =
     Just ty => ty
     Nothing => IrTyOpaque
 
+-- | `Maybe IrTy` 的未知兜底：没有类型时落 `IrTyOpaque`。
 tyOrOpaque : Maybe IrTy -> IrTy
 tyOrOpaque Nothing = IrTyOpaque
 tyOrOpaque (Just ty) = ty
