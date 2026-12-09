@@ -1,16 +1,3 @@
-# PR area smoke：area<TAB>case-id。
+# PR 的 slow 样本：area<TAB>case-id。
 #
-# 每个 area 选 10–15 个 e2e case，作为 PR 切片之外的第二层「真实工具链」冒烟；
-# 完整 e2e 仍在 nightly 的 `suite` 组。选择口径：
-#   * 该 area 的改动最可能打坏的进程边界（fmt / lint / REPL / LSP / pack / build）；
-#   * 优先便宜 case（baseline 权重 < 3s），单 area 总预算 < 60s（暖 store，CI 4 核）；
-#   * 每行必须存在：`VUNA_TEST_MIN_CASES` 按行数校验，改名 / 删除会直接失败。
-#
-# 新 case 只在「该 area 的真实回归」场景加入；不要为了数量凑数。
-
-
-
-
-
-
-
+# 当前没有登记的 slow 样本；完整 slow 覆盖由 nightly 的 vuna-tests-e2e 承担。

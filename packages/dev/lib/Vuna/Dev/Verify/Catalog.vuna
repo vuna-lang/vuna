@@ -1,0 +1,263 @@
+-- | 验证登记表（`checks/registry.toml`）的解析与查询。
+--
+-- 一个 check 只描述四件事：验什么（`kind`）、多贵（`cost`）、怎么跑（`script` / `package`）、
+-- 什么时候该跑（`triggers`）。选择由 [Vuna.Dev.Verify.Plan] 计算，执行由
+-- [Vuna.Dev.Verify.Cli] 负责；本模块只做解析与静态查询。
+module Vuna.Dev.Verify.Catalog where
+
+import Base
+import Vunac.Base.Check
+import Vunac.Frontend.Toml
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.CoreApi as EffTypes
+
+-- | 一个 check 的运行触发条件（各字段取并集）。
+export record Triggers where
+  trigAlways : Bool
+  trigAreas : List String
+  trigTypes : List String
+  trigSeed : Bool
+
+-- | 一个登记 check。
+export record CheckSpec where
+  checkName : String
+  checkKind : String
+  checkCost : String
+  checkScript : String
+  checkPackage : String
+  checkNeeds : List String
+  checkEnv : List (String, String)
+  checkEstimate : Int
+  checkShard : Bool
+  checkSample : Bool
+  checkOnly : List String
+  checkTriggers : Triggers
+
+-- | 登记表快照：仓库根、全部 check、area 词表。
+export record Registry where
+  registryRoot : String
+  registryChecks : List CheckSpec
+  registryAreas : List String
+
+-- | 一个执行档案：允许的 cost、预算（秒，0 = 不限）、是否全量、是否带 slow 样本。
+export record Profile where
+  profileName : String
+  profileCosts : List String
+  profileBudget : Int
+  profileScopeAll : Bool
+  profileSample : Bool
+  profileParallel : Int
+  profileDeferTo : String
+
+-- | 能提供符号能力的 devShell / 环境变量。`validate` 用它拒绝拼错的能力名。
+export knownNeeds : List String
+knownNeeds =
+  [
+    "vuna",
+    "vuna-dev",
+    "builtin-artifact",
+    "exec-path",
+    "wasm-runner",
+    "seed",
+    "alt-native",
+    "base",
+    "obs-pkg"
+  ]
+
+-- | 能力名 → 环境变量名。
+export needEnvName : String -> String
+needEnvName "vuna" = "VUNA"
+needEnvName "vuna-dev" = "VUNA_DEV"
+needEnvName "builtin-artifact" = "VUNA_BUILTIN_ARTIFACT"
+needEnvName "exec-path" = "VUNA_EXEC_PATH"
+needEnvName "wasm-runner" = "VUNA_WASM_RUNNER"
+needEnvName "seed" = "VUNA_SEED"
+needEnvName "alt-native" = "VUNA_ALT_NATIVE"
+needEnvName "base" = "VUNA_BASE"
+needEnvName "obs-pkg" = "VUNA_OBS_PKG"
+needEnvName other = other
+
+-- | 全部 profile。预算是墙钟秒数；`main` / `nightly` 不设上限，由事件兜底。
+export profiles : List Profile
+profiles =
+  [
+    Profile "edit" ["fast"] 120 False False 4 "precommit",
+    Profile "precommit" ["fast", "standard"] 300 False False 4 "pr",
+    Profile "pr" ["fast", "standard"] 480 False True 4 "merge",
+    Profile "merge" ["fast", "standard", "slow"] 1080 False True 4 "main",
+    Profile "main" ["fast", "standard"] 0 True False 4 "nightly",
+    Profile "nightly" ["fast", "standard", "slow"] 0 True False 4 ""
+  ]
+
+-- | 按名字取 profile。
+export profileOf : String -> Maybe Profile
+profileOf name = firstMatch (profileNamed name) profiles
+
+-- | 全部 profile 名。
+export profileNames : List String
+profileNames = map profileNameOf profiles
+
+-- | 合法的 check cost。
+export validCosts : List String
+validCosts = ["fast", "standard", "slow"]
+
+-- | 合法的 check kind。
+export validKinds : List String
+validKinds = ["static", "test", "bootstrap", "perf", "artifact", "backend", "package", "build"]
+
+-- | 读登记表：仓库根取 `VUNA_REPO_ROOT`（devShell 注入），未设置时用 cwd。
+export loadRegistry : Member nFs FsOp r, Member nEnv EnvOp r => Eff r (Check Registry)
+loadRegistry =
+  do
+    envRoot <- envGetEnv "VUNA_REPO_ROOT"
+    cwd <- envGetCwd
+    let root = if envRoot == "" then cwd else envRoot
+    exists <- fsFileExists "${root}/checks/registry.toml"
+    if not exists then
+      pure (err "找不到 ${root}/checks/registry.toml：请在仓库根运行，或设置 VUNA_REPO_ROOT")
+    else
+      do
+        text <- fsReadFile "${root}/checks/registry.toml"
+        pure (buildRegistry root text)
+
+-- | 内部：解析 TOML 树。
+buildRegistry : String -> String -> Check Registry
+buildRegistry root text =
+  bind (parseTomlDoc "${root}/checks/registry.toml" text) (
+      \doc =>
+        case lookupValue "meta" doc of
+          Just (TTable meta) =>
+            bind (metaAreas meta) (
+                \areas =>
+                  case lookupValue "checks" doc of
+                    Just (TTable entries) => bind (traverse parseCheck entries) (\checks => OkC (Registry root checks areas))
+                    Just _ => err "[checks] 必须是表"
+                    Nothing => err "缺少 [checks]"
+              )
+          Just _ => err "[meta] 必须是表"
+          Nothing => err "缺少 [meta]"
+    )
+
+metaAreas : List (String, TomlValue) -> Check (List String)
+metaAreas meta =
+  case lookupValue "areas" meta of
+    Just (TArray xs) =>
+      case arrayStrings xs of
+        Just ss => OkC ss
+        Nothing => err "[meta].areas 必须是字符串数组"
+    Just _ => err "[meta].areas 必须是字符串数组"
+    Nothing => err "缺少 [meta].areas"
+
+-- | 内部：一条 `[checks.<name>]`。
+parseCheck : (String, TomlValue) -> Check CheckSpec
+parseCheck (name, TTable fields) =
+  bind
+    (strField "kind" fields)
+    (\kind => bind (strField "cost" fields) (\cost => bind (optStrField "script" fields) (\script => bind (optStrField "package" fields) (\pkg => bind (optStrListField "needs" fields) (\needs => bind (envField fields) (\env => bind (optIntField "estimate" fields) (\estimate => bind (optBoolField "shard" fields) (\shard => bind (optBoolField "sample" fields) (\sample => bind (optStrListField "only" fields) (\only => bind (triggersField fields) (\triggers => OkC (CheckSpec name kind cost (fromMaybe "" script) (fromMaybe "" pkg) needs env (fromMaybe 60 estimate) (fromMaybe False shard) (fromMaybe False sample) only triggers))))))))))))
+parseCheck (name, _) = err "[checks.${name}] 必须是表"
+
+-- | 内部：`triggers = { always / areas / types / seed }`。
+triggersField : List (String, TomlValue) -> Check Triggers
+triggersField fields =
+  case lookupValue "triggers" fields of
+    Just (TTable tr) =>
+      bind
+        (optBoolField "always" tr)
+        (\always => bind (optStrListField "areas" tr) (\areas => bind (optStrListField "types" tr) (\types => bind (optBoolField "seed" tr) (\seed => OkC (Triggers (fromMaybe False always) areas types (fromMaybe False seed))))))
+    Just _ => err "`triggers` 必须是内联表"
+    Nothing => OkC (Triggers False [] [] False)
+
+-- | 内部：树视图里按键取值。
+lookupValue : String -> List (String, TomlValue) -> Maybe TomlValue
+lookupValue key [] = Nothing
+lookupValue key ((k, v) :: rest) = if k == key then Just v else lookupValue key rest
+
+-- | 内部：必填字符串字段。
+strField : String -> List (String, TomlValue) -> Check String
+strField key fields =
+  case lookupValue key fields of
+    Just (TStr s) => OkC s
+    Just _ => err "`${key}` 必须是字符串"
+    Nothing => err "缺少 `${key}`"
+
+-- | 内部：可选字符串字段。
+optStrField : String -> List (String, TomlValue) -> Check (Maybe String)
+optStrField key fields =
+  case lookupValue key fields of
+    Just (TStr s) => OkC (Just s)
+    Just _ => err "`${key}` 必须是字符串"
+    Nothing => OkC Nothing
+
+-- | 内部：可选整数字段。
+optIntField : String -> List (String, TomlValue) -> Check (Maybe Int)
+optIntField key fields =
+  case lookupValue key fields of
+    Just (TInt n) => OkC (Just n)
+    Just _ => err "`${key}` 必须是整数"
+    Nothing => OkC Nothing
+
+-- | 内部：可选布尔字段。
+optBoolField : String -> List (String, TomlValue) -> Check (Maybe Bool)
+optBoolField key fields =
+  case lookupValue key fields of
+    Just (TBool b) => OkC (Just b)
+    Just _ => err "`${key}` 必须是布尔"
+    Nothing => OkC Nothing
+
+-- | 内部：必填字符串数组字段。
+-- | 内部：可选字符串数组字段（缺省空）。
+optStrListField : String -> List (String, TomlValue) -> Check (List String)
+optStrListField key fields =
+  case lookupValue key fields of
+    Just (TArray xs) =>
+      case arrayStrings xs of
+        Just ss => OkC ss
+        Nothing => err "`${key}` 必须是字符串数组"
+    Just _ => err "`${key}` 必须是字符串数组"
+    Nothing => OkC []
+
+-- | 内部：`env` 内联表（缺省空）。
+envField : List (String, TomlValue) -> Check (List (String, String))
+envField fields =
+  case lookupValue "env" fields of
+    Just (TTable kvs) => traverse envPair kvs
+    Just _ => err "`env` 必须是内联表"
+    Nothing => OkC []
+
+envPair : (String, TomlValue) -> Check (String, String)
+envPair (key, TStr s) = OkC (key, s)
+envPair (key, _) = err "env.${key} 必须是字符串"
+
+-- | 按名字取登记项。
+export findCheck : Registry -> String -> Maybe CheckSpec
+findCheck reg name = firstMatch (checkNamed name) reg.registryChecks
+
+-- | 全部登记名（按登记顺序）。
+export allNames : Registry -> List String
+allNames reg = map checkNameOf reg.registryChecks
+
+-- | 名字 → 值。
+export lookupName : String -> List (String, a) -> Maybe a
+lookupName key [] = Nothing
+lookupName key ((k, v) :: rest) = if k == key then Just v else lookupName key rest
+
+profileNamed : String -> Profile -> Bool
+profileNamed name profile = profile.profileName == name
+
+profileNameOf : Profile -> String
+profileNameOf profile = profile.profileName
+
+checkNamed : String -> CheckSpec -> Bool
+checkNamed name spec = spec.checkName == name
+
+checkNameOf : CheckSpec -> String
+checkNameOf spec = spec.checkName
+
+export isEmpty : List a -> Bool
+isEmpty [] = True
+isEmpty _ = False
+
+firstMatch : (a -> Bool) -> List a -> Maybe a
+firstMatch _ [] = Nothing
+firstMatch pred (x :: rest) = if pred x then Just x else firstMatch pred rest

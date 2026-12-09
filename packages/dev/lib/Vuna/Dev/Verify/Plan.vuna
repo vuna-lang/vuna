@@ -1,0 +1,140 @@
+-- | 验证计划：把 profile + 改动标签 + 登记表折叠成确定的一串执行项。
+--
+-- 计划是本地与 CI 的唯一契约：同一份 `plan.json` 两地执行，分片只是执行层的参数。
+module Vuna.Dev.Verify.Plan where
+
+import Base
+import Vuna.Dev.Verify.Catalog
+import Base.Data.List as List
+
+-- | 一个执行项；`itemShard` 是 `i/N`，非分片为空。
+export record PlanItem where
+  itemId : String
+  itemCost : String
+  itemShard : String
+  itemEstimate : Int
+  itemEssential : Bool
+
+-- | 计划结果。
+export record Plan where
+  planProfile : String
+  planItems : List PlanItem
+  planDeferred : List (String, String)
+  planEstimated : Int
+
+-- | 计算计划。`labels` 是 `type:*` / `area:*` / `pkg:*` / `seed` 的并集。
+export planOf : Registry -> Profile -> List String -> Plan
+planOf reg profile labels =
+  let
+    selected = filter (selectedBy profile labels) reg.registryChecks
+    expanded = concatMap expandItem selected
+    kept = applyBudget profile expanded
+    items = budgetKept kept
+    deferred = budgetDeferred kept
+    total = foldl addEstimate 0 items
+    estimated = ceilDiv total profile.profileParallel
+  in Plan profile.profileName items deferred estimated
+
+addEstimate : Int -> PlanItem -> Int
+addEstimate acc item = acc + item.itemEstimate
+
+-- | 内部：单个 check 是否进入本 profile。
+selectedBy : Profile -> List String -> CheckSpec -> Bool
+selectedBy profile labels spec =
+  allowedByOnly profile spec
+    && allowedByCost profile spec
+    && (spec.checkSample == False || profile.profileSample || memName "slow" profile.profileCosts)
+    && (profile.profileScopeAll || triggersMatch labels spec)
+
+allowedByOnly : Profile -> CheckSpec -> Bool
+allowedByOnly profile spec = isEmpty spec.checkOnly || memName profile.profileName spec.checkOnly
+
+allowedByCost : Profile -> CheckSpec -> Bool
+allowedByCost profile spec =
+  memName spec.checkCost profile.profileCosts || (spec.checkSample && profile.profileSample)
+
+triggersMatch : List String -> CheckSpec -> Bool
+triggersMatch labels spec =
+  let
+    tr = spec.checkTriggers
+    areaHit = anyLabel "area" tr.trigAreas labels
+    typeHit = anyLabel "type" tr.trigTypes labels
+    seedHit = tr.trigSeed && memName "seed" labels
+  in tr.trigAlways || areaHit || typeHit || seedHit
+
+anyLabel : String -> List String -> List String -> Bool
+anyLabel prefix wanted labels = anyName (\w => memName "${prefix}:${w}" labels) wanted
+
+anyName : (String -> Bool) -> List String -> Bool
+anyName _ [] = False
+anyName pred (x :: rest) = if pred x then True else anyName pred rest
+
+-- | 内部：把 check 展开成执行项；分片数是按估算时长的划分，不改变覆盖。
+expandItem : CheckSpec -> List PlanItem
+expandItem spec =
+  if spec.checkShard then
+    let
+      n = clampInt 1 8 (ceilDiv spec.checkEstimate 300)
+      per = ceilDiv spec.checkEstimate n
+    in map (\i => PlanItem spec.checkName spec.checkCost "${strFromInt i}/${strFromInt n}" per (itemEssentialOf spec)) (List.range 0 n)
+  else
+    [PlanItem spec.checkName spec.checkCost "" spec.checkEstimate (itemEssentialOf spec)]
+
+itemEssentialOf : CheckSpec -> Bool
+itemEssentialOf spec =
+  spec.checkCost
+    == "fast"
+    || spec.checkKind == "bootstrap" || (spec.checkKind == "test" && spec.checkSample == False)
+
+ceilDiv : Int -> Int -> Int
+ceilDiv a b = if b <= 0 then a else (a + b - 1) / b
+
+clampInt : Int -> Int -> Int -> Int
+clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
+
+record BudgetResult where
+  budgetKept : List PlanItem
+  budgetDeferred : List (String, String)
+
+record DeferAcc where
+  deferKeptRev : List PlanItem
+  deferDeferredRev : List (String, String)
+
+-- | 内部：超预算时从尾部推迟非 fast 项；fast 项永不被预算挤掉。
+applyBudget : Profile -> List PlanItem -> BudgetResult
+applyBudget profile items =
+  let
+    total = foldl addEstimate 0 items
+  in if profile.profileBudget <= 0 || ceilDiv total profile.profileParallel <= profile.profileBudget then
+    BudgetResult items []
+  else
+    let
+      acc =
+        deferLoop
+          profile.profileBudget
+          profile.profileParallel
+          profile.profileDeferTo
+          total
+          (reverse items)
+          (DeferAcc [] [])
+    in BudgetResult (reverse acc.deferKeptRev) (reverse acc.deferDeferredRev)
+
+deferLoop : Int -> Int -> String -> Int -> List PlanItem -> DeferAcc -> DeferAcc
+deferLoop budget parallel owner total [] acc = acc
+deferLoop budget parallel owner total (item :: rest) acc =
+  if ceilDiv total parallel <= budget || item.itemEssential then
+    deferLoop
+      budget
+      parallel
+      owner
+      total
+      rest
+      (DeferAcc (item :: acc.deferKeptRev) acc.deferDeferredRev)
+  else
+    deferLoop
+      budget
+      parallel
+      owner
+      (total - item.itemEstimate)
+      rest
+      (DeferAcc acc.deferKeptRev ((item.itemId, owner) :: acc.deferDeferredRev))

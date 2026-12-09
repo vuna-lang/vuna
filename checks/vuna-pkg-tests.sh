@@ -37,10 +37,10 @@ if [ -n "${VUNA_TEST_SHARD:-}" ]; then
   SHARD_ARGS="--shard $VUNA_TEST_SHARD"
 fi
 
-TIER_ARGS=""
-if [ -n "${VUNA_TEST_TIERS:-}" ]; then
-  for t in $VUNA_TEST_TIERS; do
-    TIER_ARGS="$TIER_ARGS --tier $t"
+COST_ARGS=""
+if [ -n "${VUNA_TEST_COSTS:-}" ]; then
+  for t in $VUNA_TEST_COSTS; do
+    COST_ARGS="$COST_ARGS --cost $t"
   done
 fi
 
@@ -56,4 +56,4 @@ if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
 fi
 
 # shellcheck disable=SC2086
-exec "$VUNA" test --all --pkg-tests-only --jobs "$JOBS" $SHARD_ARGS $TIER_ARGS
+exec "$VUNA" test --all --pkg-tests-only --jobs "$JOBS" $SHARD_ARGS $COST_ARGS
