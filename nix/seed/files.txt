@@ -12,6 +12,7 @@ Base/Container/HashMap.ml
 Base/Container/MutDynArray.ml
 Base/Container/MutRef.ml
 Base/Container/Queue.ml
+Base/Container/Scope.ml
 Base/Data/Bits.ml
 Base/Data/Float.ml
 Base/Data/Int.ml
