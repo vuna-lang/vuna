@@ -1,0 +1,23 @@
+[case]
+id = "corpus/lsp/03_didchange_clear"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/didchange.jsonl"
+params = { await = "1,0,0,2,0" }
+exit = 0
+out-contains = [
+  "\"severity\":1",
+  "\"version\":2",
+  "\"diagnostics\":[]",
+]

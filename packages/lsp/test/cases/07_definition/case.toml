@@ -1,0 +1,23 @@
+[case]
+id = "corpus/lsp/07_definition"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/definition.jsonl"
+params = { await = "1,0,2,3,0", only = "2" }
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "fixture/lib/Dep.vuna",
+  "\"result\":[{",
+]

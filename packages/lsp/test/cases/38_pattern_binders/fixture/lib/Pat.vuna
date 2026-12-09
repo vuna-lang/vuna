@@ -1,0 +1,27 @@
+module Pat where
+
+record Box where
+  boxValue : Int
+
+unbox : Box -> Int
+unbox (Box v) = v
+
+boxAlias : Box -> Int
+boxAlias b@(Box w) = w
+
+data Wrap : Type where
+  MkWrap : Int -> Wrap
+
+unwrap : Wrap -> Int
+unwrap (MkWrap u) = u
+
+firstOfPair : (Int, String) -> Int
+firstOfPair (p, _) = p
+
+headOr : List Int -> Int
+headOr (x :: _) = x
+
+boxField : Box -> Int
+boxField b =
+  case b of
+    Box { boxValue = q } => q

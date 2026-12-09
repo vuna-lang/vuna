@@ -1,0 +1,5 @@
+[package]
+name = "lsp-21-codeaction-lint"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,23 @@
+[case]
+id = "corpus/lsp/41_export_case_split"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/export.jsonl"
+params = { await = "1,0,2,3,4,0", only = "2,3" }
+exit = 0
+out-contains = [
+  "\"id\":2,\"result\":[]",
+  "\"title\":\"case split on o\"",
+  "\"newText\":\"case o of\\n  A => _\\n  B => _\"",
+]

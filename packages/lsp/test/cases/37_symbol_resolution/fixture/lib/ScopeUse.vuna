@@ -1,0 +1,9 @@
+module ScopeUse where
+
+import ScopeDep
+
+local : Int
+local = depHelper 1
+
+prim : String -> Int -> Int
+prim = \s, i => strAt s i

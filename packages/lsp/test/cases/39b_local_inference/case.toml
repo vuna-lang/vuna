@@ -1,0 +1,27 @@
+[case]
+id = "corpus/lsp/39b_local_inference"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/infer.jsonl"
+params = { await = "1,0,2,3,4,5,6,7,8,9,0", only = "2,3,4,5,6,7,8" }
+exit = 0
+out-contains = [
+  "x : Int",
+  "y : Int",
+  "x : Bool",
+  "pair : ",
+  "Tuple2",
+  "px : Int",
+  "\"id\":8,\"result\":null",
+]

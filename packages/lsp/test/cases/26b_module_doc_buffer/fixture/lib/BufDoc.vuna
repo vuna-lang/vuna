@@ -1,0 +1,6 @@
+-- | 磁盘版模块文档。
+module BufDoc where
+
+-- | 磁盘版函数文档。
+export helper3 : Int -> Int
+helper3 n = n

@@ -1,0 +1,5 @@
+[package]
+name = "lsp-38-pattern-binders"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

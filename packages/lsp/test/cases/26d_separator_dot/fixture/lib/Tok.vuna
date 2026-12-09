@@ -1,0 +1,6 @@
+module Tok where
+
+import Base.Data.Maybe as Maybe
+
+v : Base.Data.Maybe.Maybe Int
+v = Base.Data.Maybe.Nothing

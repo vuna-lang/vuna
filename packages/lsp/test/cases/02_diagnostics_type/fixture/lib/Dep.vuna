@@ -1,0 +1,14 @@
+module Dep where
+
+export depHelper : Int -> Int
+depHelper n = n
+
+export data Box a(..) : Type where
+  Box : a -> Box a
+
+export record Point(..) where
+  px : Int
+  py : Int
+
+export class Shape a(..) where
+  area : a -> Int

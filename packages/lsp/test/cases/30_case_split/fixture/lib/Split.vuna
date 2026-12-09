@@ -1,0 +1,52 @@
+module Split where
+
+export data Color(..) : Type where
+  Red : Color
+  Green : Color
+  Blue : Color
+
+export data Box a(..) : Type where
+  Box : a -> Box a
+
+data H : Type where
+  MkH : {n : Int} -> H
+
+pick : Color -> Bool -> Int
+pick c b = _
+
+unbox : Box Int -> Int
+unbox bx = _
+
+wrap : Color -> Int
+wrap c =
+  _
+
+apply : (Int -> Int) -> Int
+apply f = _
+
+hval : H -> Int
+hval h = _
+
+still : Color -> Int
+still c = 0
+
+record Pt where
+  ptX : Int
+  ptY : Bool
+
+record Pairing a b where
+  left : a
+  right : b
+
+data Either a b : Type where
+  Left : a -> Either a b
+  Right : b -> Either a b
+
+rgb : Pt -> Int
+rgb r = _
+
+either : Either Int Bool -> Int
+either e = _
+
+pairof : Pairing Int Bool -> Int
+pairof p = _

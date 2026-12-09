@@ -1,0 +1,28 @@
+module Q where
+
+import qualified Dep
+
+pick : Dep.Color -> Int
+pick c = _
+
+named : Dep.Color -> Int
+named c = ?goal
+
+pickR : Dep.Point -> Int
+pickR p = _
+
+axiom Opaque : Type
+
+opq : Opaque -> Int
+opq o = _
+
+data Nat : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+data Vec : Type -> Nat -> Type where
+  VNil : (a : Type) -> Vec a Zero
+  VCons : (a : Type) -> (n : Nat) -> a -> Vec a n -> Vec a (Succ n)
+
+vhead : (a : Type) -> (n : Nat) -> Vec a (Succ n) -> Int
+vhead a n xs = _

@@ -1,0 +1,5 @@
+[package]
+name = "lsp-26d-separator-dot"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,55 @@
+[case]
+id = "corpus/lsp/22b_unused_import"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/unused.jsonl"
+params = { await = "1,0,2,0" }
+exit = 0
+out-contains = [
+  "\"method\":\"textDocument/publishDiagnostics\"",
+  "UN_UnusedImport",
+  "\"severity\":2",
+]
+
+[[observe]]
+input-file = "frames/open.jsonl"
+params = { await = "1,0,2,0" }
+exit = 0
+out-not-contains = [
+  "UN_UnusedImport",
+]
+
+[[observe]]
+input-file = "frames/instance.jsonl"
+params = { await = "1,0,2,0" }
+exit = 0
+out-not-contains = [
+  "UN_UnusedImport",
+]
+
+[[observe]]
+input-file = "frames/incremental.jsonl"
+params = { await = "1,0,2,0,3,0,4,5,0", only = "2,4" }
+exit = 0
+out-not-contains = [
+  "UN_UnusedImport",
+]
+
+[[observe]]
+input-file = "frames/incremental.jsonl"
+params = { await = "1,0,2,0,3,0,4,5,0", only = "3" }
+exit = 0
+out-contains = [
+  "UN_UnusedImport",
+]

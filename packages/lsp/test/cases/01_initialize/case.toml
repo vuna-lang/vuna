@@ -1,0 +1,39 @@
+[case]
+id = "corpus/lsp/01_initialize"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 120
+
+[[observe]]
+input-file = "frames/init.jsonl"
+params = { await = "1,0,0", only = "1" }
+exit = 0
+out-contains = [
+  "\"id\":1",
+  "\"textDocumentSync\"",
+  "\"change\":1",
+  "\"completionProvider\"",
+  "\"definitionProvider\":true",
+  "\"referencesProvider\":true",
+  "\"renameProvider\":{\"prepareProvider\":true}",
+  "\"documentSymbolProvider\":true",
+  "\"documentFormattingProvider\":true",
+  "\"documentHighlightProvider\":true",
+  "\"foldingRangeProvider\":true",
+  "\"semanticTokensProvider\"",
+  "\"workspaceSymbolProvider\":true",
+  "\"hoverProvider\":true",
+  "\"codeActionProvider\"",
+  "\"executeCommandProvider\"",
+  "vuna.fixAllLint",
+  "\"diagnosticProvider\"",
+  "vuna-lsp",
+]

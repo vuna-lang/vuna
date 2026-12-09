@@ -1,0 +1,5 @@
+[package]
+name = "lsp-26c-module-token"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

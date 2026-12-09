@@ -1,0 +1,26 @@
+[case]
+id = "corpus/lsp/26g_semantic_tokens"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/semantic.jsonl"
+params = { await = "1,0,2,3,4,5,6,0", only = "2,3,4,5" }
+exit = 0
+out-contains = [
+  "\"data\":[",
+  "{\"range\":{\"start\":{\"line\":9,\"character\":6},\"end\":{\"line\":9,\"character\":7}},\"kind\":1}",
+  "{\"range\":{\"start\":{\"line\":9,\"character\":35},\"end\":{\"line\":9,\"character\":36}},\"kind\":1}",
+  "\"result\":[]",
+  "\"startLine\":13,\"endLine\":15",
+  "\"startLine\":12,\"endLine\":16",
+]

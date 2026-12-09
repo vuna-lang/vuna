@@ -1,0 +1,9 @@
+module Priv where
+
+export data Secret : Type where
+  S1 : Secret
+  S2 : Secret
+
+export data Open(..) : Type where
+  A : Open
+  B : Open

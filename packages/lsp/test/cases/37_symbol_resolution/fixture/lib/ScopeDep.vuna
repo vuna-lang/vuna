@@ -1,0 +1,13 @@
+module ScopeDep where
+
+export depHelper : Int -> Int
+depHelper n = n
+
+hiddenHelper : Int -> Int
+hiddenHelper n = n + 1
+
+strAt : Int -> String
+strAt n = strFromInt n
+
+selfUse : Int -> String
+selfUse = strAt

@@ -1,0 +1,22 @@
+module Rename where
+
+topFn : Int -> Int
+topFn n = n + 1
+
+useTop : Int
+useTop = topFn 1
+
+shadow : Int -> Int
+shadow n =
+  let n = n + 1
+  in n
+
+export record Point(..) where
+  px : Int
+  py : Int
+
+moveX : Point -> Int
+moveX p = p.px
+
+mk : Int -> Point
+mk v = Point { px = v, py = 0 }

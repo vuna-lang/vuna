@@ -1,0 +1,5 @@
+[package]
+name = "lsp-31-fix-all-command"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

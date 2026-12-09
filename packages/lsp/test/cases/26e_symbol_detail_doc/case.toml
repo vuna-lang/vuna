@@ -1,0 +1,26 @@
+[case]
+id = "corpus/lsp/26e_symbol_detail_doc"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/symbol_detail.jsonl"
+params = { await = "1,0,2,3,4,5,0", only = "2,3,4" }
+exit = 0
+out-contains = [
+  "\"name\":\"fn\",\"kind\":12,\"detail\":\"fn : Int -> Int\"",
+  "\"name\":\"Wrap\",\"kind\":23,\"detail\":\"data Wrap a\"",
+  "\"name\":\"Mk\",\"kind\":22,\"detail\":\"Mk : a -> Wrap a\"",
+  "\"name\":\"px\",\"kind\":8,\"detail\":\"px : Int\"",
+  "wrap docs.",
+  "px docs.",
+]

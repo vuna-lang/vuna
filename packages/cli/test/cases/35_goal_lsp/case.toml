@@ -11,12 +11,6 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh $VUNA_SUITE_ROOT/packages/lsp/test/corpus/lsp/smoke.sh \"$VUNA\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
 exec = ["sh", "-c", "sh -c 'named=\"$TMPDIR/named-hole-pkg\"; mkdir -p \"$named/lib\"; printf \"[package]\\nname = \\\"named-hole-pkg\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\\n[export]\\nmodules = [\\\"Named\\\"]\\n\" \"$VUNA_BASE\" > \"$named/vuna.toml\"; printf \"%s\\n\" \"module Named where\" \"\" \"g : Int -> Int\" \"g n =\" \"  let m = n + 1\" \"  in ?goal\" > \"$named/lib/Named.vuna\"'"]
 merge = true
 timeout = 300

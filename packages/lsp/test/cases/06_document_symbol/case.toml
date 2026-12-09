@@ -1,0 +1,28 @@
+[case]
+id = "corpus/lsp/06_document_symbol"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/document_symbol.jsonl"
+params = { await = "1,0,2,3,0", only = "2" }
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "\"name\":\"depHelper\"",
+  "\"name\":\"Box\"",
+  "\"name\":\"Point\"",
+  "\"name\":\"Shape\"",
+  "\"name\":\"px\"",
+  "\"name\":\"area\"",
+  "\"children\"",
+]

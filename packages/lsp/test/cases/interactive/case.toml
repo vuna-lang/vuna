@@ -9,6 +9,7 @@ areas = ["toolchain", "tests"]
 package = "fixture"
 
 [policy]
+isolation = "private"
 timeout = 300
 
 [[observe]]

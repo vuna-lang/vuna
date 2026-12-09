@@ -1,0 +1,5 @@
+[package]
+name = "lsp-26g-semantic-tokens"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

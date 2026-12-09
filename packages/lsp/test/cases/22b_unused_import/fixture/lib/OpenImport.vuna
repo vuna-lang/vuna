@@ -1,0 +1,6 @@
+module OpenImport where
+
+import Dep
+
+use : Int
+use = depHelper 1

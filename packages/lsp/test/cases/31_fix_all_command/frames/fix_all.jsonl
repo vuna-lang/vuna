@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Linty.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/Linty.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Linty.vuna"},"range":{"start":{"line":4,"character":0},"end":{"line":6,"character":0}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":3,"method":"workspace/executeCommand","params":{"command":"vuna.fixAllLint","arguments":["file://$CASE/fixture/lib/Linty.vuna"]}}
+{"jsonrpc":"2.0","id":4,"method":"workspace/executeCommand","params":{"command":"vuna.nope","arguments":[]}}
+{"jsonrpc":"2.0","id":5,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

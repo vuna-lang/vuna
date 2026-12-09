@@ -1,0 +1,31 @@
+module Inf where
+
+import Base
+
+twice : Int -> Int -> Int
+twice = \x, y => x + y
+
+useInt : Int -> Int
+useInt = \x => x
+
+useBool : Bool -> Bool
+useBool = \x => x
+
+firstOf : (Int, Bool) -> Int
+firstOf p =
+  case p of
+    pair@(a, b) => a
+
+record Pt where
+  px : Int
+  py : Bool
+
+getX : Pt -> Int
+getX r =
+  case r of
+    Pt { px } => px
+
+discard : Int -> Int
+discard n =
+  case n of
+    _ => 0

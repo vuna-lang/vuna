@@ -1,0 +1,5 @@
+[package]
+name = "lsp-19-symbol-hover-range"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,8 @@
+module PiTest where
+
+apply : (f : Int -> Int) -> Int
+apply f = f 0
+
+apply2 : (fn : Int -> Int) -> Int
+apply2 fn = fn 0
+  where zero = 0

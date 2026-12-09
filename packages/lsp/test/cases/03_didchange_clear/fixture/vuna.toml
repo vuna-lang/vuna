@@ -1,0 +1,5 @@
+[package]
+name = "lsp-03-didchange-clear"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

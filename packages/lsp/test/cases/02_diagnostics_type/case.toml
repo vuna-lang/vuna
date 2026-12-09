@@ -1,0 +1,26 @@
+[case]
+id = "corpus/lsp/02_diagnostics_type"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/diagnostics.jsonl"
+params = { await = "1,0,2,0" }
+exit = 0
+out-contains = [
+  "\"method\":\"textDocument/publishDiagnostics\"",
+  "fixture/lib/Main.vuna",
+  "\"severity\":1",
+  "type mismatch",
+  "\"line\":5",
+]
+out-not-contains = ["fixture/lib/Dep.vuna"]

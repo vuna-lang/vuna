@@ -1,0 +1,5 @@
+[package]
+name = "lsp-39b-local-inference"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

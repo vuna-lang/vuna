@@ -1,0 +1,5 @@
+[package]
+name = "lsp-14-shutdown-pull"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

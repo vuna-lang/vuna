@@ -1,0 +1,5 @@
+[package]
+name = "lsp-27-local-binding"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

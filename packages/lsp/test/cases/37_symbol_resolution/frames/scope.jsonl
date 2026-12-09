@@ -1,0 +1,16 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeDep.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/ScopeDep.vuna"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeUse.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/ScopeUse.vuna"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopePrivate.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/ScopePrivate.vuna"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeOpen.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/ScopeOpen.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeUse.vuna"},"position":{"line":5,"character":8}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeUse.vuna"},"position":{"line":8,"character":16}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeUse.vuna"},"position":{"line":8,"character":16}}}
+{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeUse.vuna"},"position":{"line":7,"character":17}}}
+{"jsonrpc":"2.0","id":6,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopePrivate.vuna"},"position":{"line":5,"character":7}}}
+{"jsonrpc":"2.0","id":7,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeOpen.vuna"},"position":{"line":3,"character":8}}}
+{"jsonrpc":"2.0","id":8,"method":"textDocument/prepareRename","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeUse.vuna"},"position":{"line":8,"character":16}}}
+{"jsonrpc":"2.0","id":9,"method":"textDocument/prepareRename","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeUse.vuna"},"position":{"line":5,"character":8}}}
+{"jsonrpc":"2.0","id":10,"method":"textDocument/definition","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/ScopeDep.vuna"},"position":{"line":12,"character":10}}}
+{"jsonrpc":"2.0","id":11,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

@@ -1,0 +1,11 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/Inf.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna"},"position":{"line":5,"character":9}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna"},"position":{"line":5,"character":12}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna"},"position":{"line":8,"character":10}}}
+{"jsonrpc":"2.0","id":5,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna"},"position":{"line":11,"character":11}}}
+{"jsonrpc":"2.0","id":6,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna"},"position":{"line":16,"character":4}}}
+{"jsonrpc":"2.0","id":7,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna"},"position":{"line":25,"character":9}}}
+{"jsonrpc":"2.0","id":8,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Inf.vuna"},"position":{"line":30,"character":4}}}
+{"jsonrpc":"2.0","id":9,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

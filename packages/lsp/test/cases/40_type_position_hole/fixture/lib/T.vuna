@@ -1,0 +1,4 @@
+module T where
+
+holeInType : (n : Nat) -> _
+holeInType n = n

@@ -1,0 +1,26 @@
+[case]
+id = "corpus/lsp/28_hole_hover_context"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/hole_hover.jsonl"
+params = { await = "1,0,0,2,3,4,0", only = "2,3" }
+exit = 0
+out-contains = [
+  "Int",
+  "Context:",
+  "`m` : Int",
+  "`n` : Int",
+  "?goal : Int",
+  "\"range\":{\"start\":{\"line\":5,\"character\":5},\"end\":{\"line\":5,\"character\":10}}",
+]

@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Main.vuna","languageId":"vuna","version":1,"text":"module Main where\n\nimport Dep\n\nuseDep : Int\nuseDep = depHelper \"oops\"\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Main.vuna","version":2},"contentChanges":[{"text":"$FILE:fixture/lib/Main.vuna"}]}}
+{"jsonrpc":"2.0","id":2,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

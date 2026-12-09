@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/BufDoc.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/BufDoc.vuna"}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/BufDoc.vuna","version":2},"contentChanges":[{"text":"-- | 缓冲版模块文档。\nmodule BufDoc where\n\n-- | 缓冲版函数文档。\nexport helper3 : Int -> Int\nhelper3 n = n\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/BufUse.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/BufUse.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/BufDoc.vuna"},"position":{"line":1,"character":8}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/BufUse.vuna"},"position":{"line":2,"character":8}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/BufDoc.vuna"},"position":{"line":4,"character":11}}}
+{"jsonrpc":"2.0","id":5,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

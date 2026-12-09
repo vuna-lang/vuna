@@ -1,0 +1,5 @@
+[package]
+name = "lsp-29-rename"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

@@ -1,0 +1,5 @@
+[package]
+name = "lsp-07-definition"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
