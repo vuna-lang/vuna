@@ -1,0 +1,13 @@
+[case]
+id = "vuna-tests-frontend-syntax"
+cost = "standard"
+tags = ["kind:test", "area:compiler-frontend-syntax", "only:pr", "only:merge"]
+weight = 120
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "compiler-frontend 的语法 / 解析子切片"
+
+[suite]
+areas = ["compiler-frontend-syntax"]
+costs = ["fast", "standard"]
+min-cases = 374
+shards = 1

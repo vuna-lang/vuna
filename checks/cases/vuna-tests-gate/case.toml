@@ -1,0 +1,12 @@
+[case]
+id = "vuna-tests-gate"
+cost = "standard"
+tags = ["kind:test", "always", "only:main", "only:nightly"]
+weight = 600
+requires = ["vuna", "vuna-dev", "exec-path", "seed"]
+description = "完整 fast+integration（main push / 本地）"
+
+[suite]
+costs = ["fast", "standard"]
+min-cases = 600
+shards = 2

@@ -55,14 +55,35 @@ parseCases (line :: rest) acc =
 -- | 内部：一行 inventory → SuiteCase。
 suiteCaseOf : Json -> Maybe SuiteCase
 suiteCaseOf json =
-  bindMaybe
-    (jsonGet "id" json)
-    (\idJson => bindMaybe (jsonAsStr idJson) (\id => bindMaybe (jsonGet "cost" json) (\costJson => bindMaybe (jsonAsStr costJson) (\cost => bindMaybe (jsonGet "areas" json) (\areasJson => bindMaybe (jsonAsArr areasJson) (\areas => Just (SuiteCase id cost (mapMaybe jsonAsStr areas))))))))
+  case jsonGet "id" json of
+    Nothing => Nothing
+    Just idJson =>
+      case jsonAsStr idJson of
+        Nothing => Nothing
+        Just id =>
+          case jsonGet "cost" json of
+            Nothing => Nothing
+            Just costJson =>
+              case jsonAsStr costJson of
+                Nothing => Nothing
+                Just cost =>
+                  case jsonGet "areas" json of
+                    Nothing => Nothing
+                    Just areasJson =>
+                      case jsonAsArr areasJson of
+                        Nothing => Nothing
+                        Just areas =>
+                          Just $ SuiteCase id cost (mapMaybe jsonAsStr areas) $ backendsOf json
 
--- | 内部：`Maybe` 单子绑定（避免调用方嵌套）。
-bindMaybe : Maybe a -> (a -> Maybe b) -> Maybe b
-bindMaybe Nothing _ = Nothing
-bindMaybe (Just x) f = f x
+-- | 内部：inventory 的 backends；缺失时为空。
+backendsOf : Json -> List String
+backendsOf json =
+  case jsonGet "backends" json of
+    Just value =>
+      case jsonAsArr value of
+        Just xs => mapMaybe jsonAsStr xs
+        Nothing => []
+    Nothing => []
 
 -- | 内部：目录不存在时创建。
 fsEnsureDir : Member nFs FsOp r, Member nProcess ProcessOp r => String -> Eff r Unit

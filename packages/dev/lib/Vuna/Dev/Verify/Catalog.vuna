@@ -26,14 +26,17 @@ export record Triggers where
 export record SelectSpec where
   selAreas : List String
   selCosts : List String
+  selBackends : List String
   selMinCases : Int
   selShards : Int
+  selVerifyCompile : Bool
 
 -- | suite discovery 的一个 case（只保留选择需要的字段）。
 export record SuiteCase where
   suiteCaseId : String
   suiteCaseCost : String
   suiteCaseAreas : List String
+  suiteCaseBackends : List String
 
 -- | 一条 case 声明的执行步骤。
 export record GateStep where
@@ -246,11 +249,11 @@ parseGateCase file dir text =
                                                         err "case id 必须与目录名一致：${dir} vs ${id}"
                                                       else
                                                         case lookupValue "suite" doc of
-                                                          Just (TTable suiteFields) => bind (parseSelect suiteFields) (\sel => OkC (CheckSpec id (fromMaybe "test" (tagValue "kind:" tags)) (fromMaybe "standard" cost) "" "" requires [] (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" [] description (Just sel)))
+                                                          Just (TTable suiteFields) => bind (parseSelect suiteFields) (\sel => OkC (CheckSpec id (fromMaybe "test" (tagValue "kind:" tags)) (fromMaybe "standard" cost) "" "" requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" [] description (Just sel)))
                                                           Just _ => err "suite 必须是表"
                                                           Nothing =>
                                                             case lookupValue "observe" doc of
-                                                              Just (TTableArray observes) => bind (traverse (parseGateStep (fromMaybe 0 timeout)) observes) (\steps => OkC (CheckSpec id (fromMaybe "static" (tagValue "kind:" tags)) (fromMaybe "fast" cost) "" "" requires [] (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" steps description Nothing))
+                                                              Just (TTableArray observes) => bind (traverse (parseGateStep (fromMaybe 0 timeout)) observes) (\steps => OkC (CheckSpec id (fromMaybe "static" (tagValue "kind:" tags)) (fromMaybe "fast" cost) "" "" requires (envPairsOf fields) (fromMaybe 60 weight) (memName "shard" tags) (memName "sample" tags) (tagValues "only:" tags) (triggersOfTags tags) "checks/cases/${dir}" steps description Nothing))
                                                               Just _ => err "observe 必须是表数组"
                                                               Nothing => err "缺少 [[observe]] 或 [suite]"
                                                   )
@@ -263,6 +266,18 @@ parseGateCase file dir text =
           Just _ => err "[case] 必须是表"
           Nothing => err "缺少 [case]"
     )
+
+-- | 内部：`[case].env` 的字符串键值；非字符串值忽略。
+envPairsOf : List (String, TomlValue) -> List (String, String)
+envPairsOf fields =
+  case lookupValue "env" fields of
+    Just (TTable kvs) => mapMaybe envPairOf kvs
+    _ => []
+
+-- | 内部：一条 env 键值。
+envPairOf : (String, TomlValue) -> Maybe (String, String)
+envPairOf (key, TStr value) = Just (key, value)
+envPairOf _ = Nothing
 
 -- | 内部：由 tags 派生触发条件。
 triggersOfTags : List String -> Triggers
@@ -300,7 +315,7 @@ parseSelect : List (String, TomlValue) -> Check SelectSpec
 parseSelect fields =
   bind
     (optStrListField "areas" fields)
-    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optIntField "min-cases" fields) (\minCases => bind (optIntField "shards" fields) (\shards => if isEmpty areas then err "[suite].areas 不能为空" else if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 minCases <= 0 then err "[suite].min-cases 必须大于 0" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec areas costs (fromMaybe 1 minCases) (fromMaybe 1 shards))))))
+    (\areas => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optIntField "min-cases" fields) (\minCases => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 minCases <= 0 then err "[suite].min-cases 必须大于 0" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec areas costs backends (fromMaybe 1 minCases) (fromMaybe 1 shards) (fromMaybe False verifyCompile))))))))
 
 -- | 按 area / cost 选 suite case。
 export selectCases : SelectSpec -> List SuiteCase -> List SuiteCase
@@ -309,12 +324,20 @@ selectCases sel cases = filter (matchesSelect sel) cases
 -- | 内部：单个 case 是否命中切片。
 matchesSelect : SelectSpec -> SuiteCase -> Bool
 matchesSelect sel c =
-  memName c.suiteCaseCost sel.selCosts && anySelectArea sel.selAreas c.suiteCaseAreas
+  memName c.suiteCaseCost sel.selCosts
+    && (isEmpty sel.selAreas || anySelectArea sel.selAreas c.suiteCaseAreas)
+    && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.suiteCaseBackends)
 
 -- | 内部：任一切片 area 命中。
 anySelectArea : List String -> List String -> Bool
 anySelectArea [] _ = False
 anySelectArea (a :: rest) areas = if memName a areas then True else anySelectArea rest areas
+
+-- | 内部：任一切片 backend 命中。
+anySelectBackend : List String -> List String -> Bool
+anySelectBackend [] _ = False
+anySelectBackend (b :: rest) backends =
+  if memName b backends then True else anySelectBackend rest backends
 
 -- | 切片分桶；Plan 与 Run 共用同一份确定性 LPT。
 export suiteBins : Int -> List SuiteCase -> List (List SuiteCase)

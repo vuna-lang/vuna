@@ -93,7 +93,7 @@ casesOfPlanGo reg suiteCases host timeout (item :: rest) acc =
               state = if missing /= [] then TCase.Skipped "缺少环境：${join " " (map needEnvName missing)}" else if isJust spec.checkSelect && isEmpty bin then TCase.Skipped "切片分桶为空" else TCase.Ready
               body =
                 case spec.checkSelect of
-                  Just _ => suiteBody reg.registryRoot outDir pairs vuna idsPath bin timeout
+                  Just sel => suiteBody reg.registryRoot outDir pairs vuna idsPath bin sel.selVerifyCompile timeout
                   Nothing => gateBody reg.registryRoot outDir pairs expansions steps timeout
             casesOfPlanGo reg suiteCases host timeout rest (TCase.Case baseName meta state body :: acc)
 
@@ -169,28 +169,39 @@ clampInt : Int -> Int -> Int -> Int
 clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
 
 -- | 内部：切片 body：写 ids 文件，交给 `vuna test` 的 Test 引擎执行。
-suiteBody : String -> String -> List (String, String) -> String -> String -> List SuiteCase -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-suiteBody root outDir pairs vuna idsPath ids timeout =
+suiteBody : String -> String -> List (String, String) -> String -> String -> List SuiteCase -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+suiteBody root outDir pairs vuna idsPath ids verifyCompile timeout =
   do
     _ <- TEnv.hostEnsureDir outDir
+    _ <- TEnv.hostEnsureDir "${outDir}/tmp"
+    _ <- TEnv.hostEnsureDir "${outDir}/state"
+    _ <- TEnv.hostEnsureDir "${outDir}/cache"
     _ <- TEnv.hostWriteFile idsPath $ join "\n" $ map suiteIdOf ids
-    let argv = suiteArgv pairs vuna idsPath
+    let isolated = isolatedPairs outDir pairs
+    let argv = suiteArgv isolated vuna idsPath outDir verifyCompile
     obs <-
       TExec.runBuiltinExec
         (TExec.ExecStep argv root (if timeout > 0 then timeout else 0) True Nothing outDir)
     _ <- TEnv.check $ TObserve.checkObservation obs $ TExpect.EExit 0
     pure MkUnit
 
+-- | 内部：切片进程的私有临时 / 对象库 / 缓存根。
+isolatedPairs : String -> List (String, String) -> List (String, String)
+isolatedPairs outDir pairs =
+  append
+    [("TMPDIR", "${outDir}/tmp"), ("VUNA_PKG_STATE", "${outDir}/state"), ("XDG_CACHE_HOME", "${outDir}/cache")]
+    pairs
+
 -- | 内部：取 suite case id。
 suiteIdOf : SuiteCase -> String
 suiteIdOf c = c.suiteCaseId
 
 -- | 内部：切片执行的 argv（env 前缀 + `vuna test --ids-file`）。
-suiteArgv : List (String, String) -> String -> String -> List String
-suiteArgv pairs vuna idsPath =
+suiteArgv : List (String, String) -> String -> String -> String -> Bool -> List String
+suiteArgv pairs vuna idsPath outDir verifyCompile =
   append
     ["env"]
-    (append (mapEnv pairs) [vuna, "test", "--all", "--no-pkg-tests", "--ids-file", idsPath, "--jobs", "auto"])
+    (append (mapEnv pairs) (append [vuna, "test", "--all", "--no-pkg-tests", "--ids-file", idsPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"] (if verifyCompile then ["--verify-compile"] else [])))
 
 -- | 内部：case body：建输出目录，逐步执行并记录断言。
 gateBody : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
