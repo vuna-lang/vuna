@@ -122,9 +122,10 @@ id 只需沿作用域链唯一，不同定义 / 单元可复用。Pass 里的合
 ### 类型表面 `IrTy`
 
 `IrTyVar i`（族参数槽）、`IrTyInt` / `IrTyStr` / `IrTyBool` / `IrTyFloat`、`IrTyOpaque`
-（`Obj.t`）、`IrTyArray` / `IrTyRef`（内建类型构造子）、`IrTyData name args`（程序数据族）、
-`IrTyFun dom cod`（显式函数；隐式 Pi 已剥掉）。隐式 Pi / 索引 / telescope 在 Lowering
-消解，不进 IR。
+（运行时类型不可命名、表示也未定，`Obj.t`）、`IrTyBoxed`（**表示确定为堆引用**、类型不可
+命名：机器对象 / 宿主句柄 / 擦除包装后的闭包）、`IrTyArray` / `IrTyRef`（内建类型构造子）、
+`IrTyData name args`（程序数据族）、`IrTyFun dom cod`（显式函数；隐式 Pi 已剥掉）。隐式 Pi /
+索引 / telescope 在 Lowering 消解，不进 IR。
 
 ### 声明、定义与单元
 
@@ -217,15 +218,18 @@ OCaml 表达式在 `Vuna.Target.Ocaml.RuntimeSym`（后端表）。
 CPS 之后与 `native.simplify` 之后各跑一遍；OCaml 后端不跑（宿主编译器自己做同类化简）。
 实现不 import 任何后端，也不做跨定义内联 / 严格性分析 / 表示决策。
 
-## 运行时 kind（`Vuna.Ir.Kinds`）
+## 运行时 kind（`Vuna.Ir.Kinds` + `Vuna.Ir.Repr`）
 
 IR 的类型槽是选择性填充的，因此「这条 binder / 这个值位置落在哪种机器表示」需要一层
-显式判据。`Ir.Kinds` 是**唯一**的一份：
+显式分析：`Ir.Kinds` 是唯一一份**判据**（表在下面），`Ir.Repr` 是唯一一份**遍历**
+（沿作用域线程化 binder 环境，统计槽 / 值分布并把缺 kind 按绑定点与节点形状拆开）。
+后端只做目标投影：native 的 `Target.Native.Repr` 把 `IrKind` 映到槽分类，wasm 用它选
+local 值类型；没有任何后端再写一份判据或遍历。
 
 | 判据 | 入口 | 说明 |
 | --- | --- | --- |
 | 运行时类型 → kind | `irKindOfTy` | 走 `IrTy`；`IrTyData` 落在去装箱族时按保留字段继续递归 |
-| 运行时符号 → 结果 kind | `irRtKindOf`（按 `IrRtSym` 穷尽）/ `irRtKind`（文本薄壳）/ `irRtKindToValue` | 符号只说「调什么」，这张表补「回什么」；`IrRtKind` 同样 `deriving (Enumerate)`，新增符号必须显式给出决策（含 `RtKUnknown`） |
+| 运行时符号 → 结果 kind | `irRtKindOf`（按 `IrRtSym` 穷尽）/ `irRtKind`（文本薄壳）/ `irRtKindToValue` / `irRtKindToTy` | 符号只说「调什么」，这张表补「回什么」；`irRtKindToTy` 把确定结果写成 `IrTyInt` / `IrTyBool` / `IrTyFloat`，堆引用写 `IrTyBoxed`；`IrRtKind` 同样 `deriving (Enumerate)`，新增符号必须显式给出决策（含 `RtKUnknown`） |
 | 值位置 → kind | `irKindOfValue` | 读节点自带类型槽；`IrVar` 缺类型时回落到 binder 环境 |
 | binder → kind | `irBinderKind` | 声明类型优先，缺类型时用绑定点的推断值 |
 | case 分支 binder → kind | `irAltBinderKindFallback` | 按构造子字段类型（代入 scrutinee 的运行时类型实参） |
@@ -236,10 +240,13 @@ kind 是**目标中立**的：`KInt` / `KFloat` / `KBool` / `KStr` / `KRef`，�
 「不可命名」，而 native 的换根集评估正需要这个区分。
 
 `irKindIsScalar` 只认 `KInt` / `KBool`：**Float 不在其中**——native 把 Float 装箱在堆上，
-wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。native 侧由 `Target.Native.Repr`
-的 `nClsOfKind` 把 kind 映成自己的槽分类，并把「`IrRt sym` 作为值是 `.rodata` 静态闭包」
-这条 native 独有的事实留在 `nValueCls`。消费方：native 的槽 kind 表（GC 栈图输入）、
-wasm 的 local 值类型选择、`vuna-dev ir dump --after repr|repr-cps` 的槽 kind 统计。
+wasm 用原始 `f64`，这是各后端的表示决策，不写进共享判据。`IrTyBoxed` 映射为 `KRef`：
+它与 `IrTyOpaque` 的差别只在表示层，前者一定是堆值。
+
+native 侧由 `Target.Native.Repr` 的 `nClsOfKind` 把 kind 映成自己的槽分类，并把
+「`IrRt sym` 作为值是 `.rodata` 静态闭包」这条 native 独有的事实留在 `nValueCls`。
+消费方：native 的槽 kind 表（GC 栈图输入）、wasm 的 local 值类型选择、
+`vuna-dev ir dump --after repr|repr-cps` 的槽 kind 统计。
 
 ## 尾位置标记（`Vuna.Ir.TailMark`）
 
@@ -409,8 +416,10 @@ wasm 后端插件是独立进程，IR 必须能落成字节再读回（协议见
   （只数运行时 binder），类型面（`TLam` 槽、`TApp` 的 `Rig0` 实参、`TCon` 族参数、
   telescope）原样保留；CPS 的 `isEffResultTy` 因此仍有类型依据。擦除 binder / 类型实参
   **就是类型面**，有意保留；IR 侧 `IrLam` 不再携带擦除占位，节点类型槽都填成 `Just`
-  （未知落 `IrTyOpaque`）。CPS 机器 pass 的节点类型是机器级（`Control` / 续延 / 步进），
-  `IrTy` 无法命名，统一落 `IrTyOpaque`；`Ir.Validate` 拒绝空的节点类型槽。
+  （未知落 `IrTyOpaque`）。CPS 合成的续延 / 机器 binder 也带类型：续延是
+  `IrTyFun dom ans`，值 binder 取绑定点的运行时类型（`let` / `case` / 实参 / 应用结果）；
+  机器级对象（`Control` / 步进 / 续延恢复产物）无法命名但表示确定，落 `IrTyBoxed`；
+  只有擦除多态与依赖符号仍落 `IrTyOpaque`。`Ir.Validate` 拒绝空的节点类型槽。
 - binder 类型走**两种口径**：`annotTyOfTotal` 保留结构（`a -> b` 是 `Opaque -> Opaque`，
   不是整体未知），写入 `IrBinder`；OCaml 的 lambda 注解另由 `irTyAnnotatable` 过滤，
   **含 `IrTyOpaque` / 类型变量槽的类型不写进 OCaml**（那会固定多态性）。顶层 λ 链优先用
