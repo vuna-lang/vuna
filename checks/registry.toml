@@ -470,7 +470,7 @@ estimate = 50
 script = "vuna-tests.sh"
 needs = ["vuna", "vuna-dev", "exec-path", "seed"]
 triggers = { areas = ["toolchain"] }
-env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "96" }
+env = { VUNA_TEST_AREAS = "toolchain", VUNA_TEST_COSTS = "fast standard", VUNA_TEST_MIN_CASES = "98" }
 only = ["pr", "merge"]
 
 [checks.vuna-tests-wasm]
