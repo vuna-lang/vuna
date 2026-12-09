@@ -128,7 +128,8 @@ record LspState where
   stateIndex : Maybe Index
   -- | 是否尝试过构建索引（失败一次后不再重试）。
   stateIndexTried : Bool
-  -- | 工作区根线索：首个打开文档的 uri（`workspace/symbol` 用它推断根）。
+  -- | 工作区根线索：客户端 `initialize.rootUri`（显式根，`explicit|` 前缀），否则是
+  -- 首个打开文档的 uri（索引与 `workspace/symbol` 用它推断根）。
   stateRootHint : Maybe String
   -- | 内存累积的日志行（退出时一次写出）。
   stateLogs : List String
@@ -178,6 +179,11 @@ setIndex idx (LspState docs s pull _ tried hint logs dc dsess gs canc fe) =
 setIndexTried : Bool -> LspState -> LspState
 setIndexTried tried (LspState docs s pull idx _ hint logs dc dsess gs canc fe) =
   LspState docs s pull idx tried hint logs dc dsess gs canc fe
+
+-- | 内部：显式根（initialize `rootUri`）用哨兵前缀保存，区分「首个打开文档的线索」。
+setRootExplicit : String -> LspState -> LspState
+setRootExplicit hint (LspState docs s pull idx tried _ logs dc dsess gs canc fe) =
+  LspState docs s pull idx tried (Just ("explicit|" ++ hint)) logs dc dsess gs canc fe
 
 -- | 内部：仅在还没有根线索时写入。
 setRootHintIfEmpty : String -> LspState -> LspState
@@ -270,17 +276,29 @@ logTo line (LspState docs s pull idx tried hint logs dc dsess gs canc fe) =
 flushLogs : Member nConsole ConsoleOp r => LspState -> Eff r Int
 flushLogs st = flushLogLines st.stateLogs
 
+-- | 内部：显式根线索（`explicit|` 前缀）→ 真正的 URI。
+explicitRootOf : Maybe String -> Maybe String
+explicitRootOf Nothing = Nothing
+explicitRootOf (Just hint) =
+  if startsWith "explicit|" hint then Just (strSubstring 9 (strLength hint - 9) hint) else Nothing
+
 -- | 内部：首次需要索引时构建；失败一次后不再重试（避免每个请求都全量扫描磁盘）。
 ensureIndex : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> LspState -> Eff r (LspState, Maybe Index)
 ensureIndex uri st =
-  case st.stateIndex of
+  let
+    rootUri = fromMaybe uri st.stateRootHint
+    explicit = explicitRootOf st.stateRootHint
+  in case st.stateIndex of
     Just idx => pure (st, Just idx)
     Nothing =>
       if st.stateIndexTried then
         pure (st, Nothing)
       else
         do
-          root <- workspaceRoot uri
+          root <-
+            case explicit of
+              Just pinned => nearestRoot pinned
+              Nothing => workspaceRoot rootUri
           r <- loadOrBuild root
           case r of
             OkC idx =>
@@ -900,7 +918,13 @@ handleCancel msg state =
 -- | method 名 → handler；未知 method 回 `MethodNotFound`（`$/` 前缀的通知静默忽略）。
 dispatch : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => String -> Json -> LspState -> Eff r (Bool, LspState, List Json)
 dispatch "initialize" msg state =
-  pure (False, setClientPull (clientSupportsPull msg) state, [initializeResult msg])
+  let
+    rootHint =
+      case jsonGet "rootUri" (paramsOf msg) >>= jsonAsStr of
+        Just uri => uri
+        Nothing => ""
+    state1 = if rootHint == "" then state else setRootExplicit rootHint state
+  in pure (False, setClientPull (clientSupportsPull msg) state1, [initializeResult msg])
 dispatch "initialized" msg state = pure (False, state, [])
 dispatch "shutdown" msg state = pure (False, setShutdown True state, [responseOk (idOf msg) JNull])
 dispatch "exit" msg state = pure (True, state, [])
