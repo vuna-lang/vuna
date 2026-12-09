@@ -18,6 +18,7 @@ modules = [
   "Vunac.Core.Eval",
   "Vunac.Core.NatView",
   "Vunac.Core.Term",
+  "Vunac.Driver.BuiltinState",
   "Vunac.Driver.Cache",
   "Vunac.Driver.Compile",
   "Vunac.Driver.Compile.Semantics",
