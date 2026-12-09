@@ -1,0 +1,28 @@
+[case]
+id = "corpus/lsp/43_suggestion_quickfix"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/quickfix.jsonl"
+params = { await = "1,0,2,0,0", only = "2" }
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "\"title\":\"remove redundant constructor branch\"",
+  "\"title\":\"rename unused binder `x` to `_x`\"",
+  "\"kind\":\"quickfix\"",
+  "\"range\":{\"start\":{\"line\":9,\"character\":0},\"end\":{\"line\":10,\"character\":0}}",
+  "\"newText\":\"\"",
+  "\"range\":{\"start\":{\"line\":13,\"character\":2},\"end\":{\"line\":13,\"character\":3}}",
+  "\"newText\":\"_x\"",
+]
