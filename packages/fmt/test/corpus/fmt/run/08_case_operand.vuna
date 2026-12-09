@@ -1,5 +1,8 @@
 -- `case` 作非末尾链操作数：链余项必须留在分支体之外。
 -- 若链余项被并进最后一条分支体，程序输出会从 `"b!"` 变成 `"b"`。
+
+import Base.Internal.Operator
+
 main : String
 main =
   let
