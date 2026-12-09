@@ -47,6 +47,7 @@ Vuna/Ir/FloatLiteral.ml
 Vuna/Ir/Kinds.ml
 Vuna/Ir/Model.ml
 Vuna/Ir/PassTable.ml
+Vuna/Ir/Repr.ml
 Vuna/Ir/RuntimeContract.ml
 Vuna/Ir/Simplify.ml
 Vuna/Ir/Sym.ml
