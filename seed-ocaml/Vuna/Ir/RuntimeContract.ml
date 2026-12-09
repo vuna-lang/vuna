@@ -42,7 +42,7 @@ let v_irRtWasmSeqThreadNames = ((B_dData_dList.v_map Vuna_dIr_dSym.v_irRtSymText
 let v_irRtBridgedNames = (Core.C_List__x58__x58_ ("strUnpack", (Core.C_List__x58__x58_ ("strPack", (Core.C_List__x58__x58_ ("strConcatMany", (Core.C_List__x58__x58_ ("strSubstTemplate", (Core.C_List__x58__x58_ ("arrayFromList", (Core.C_List__x58__x58_ ("@vuna@prim_marrFromList", (Core.C_List__x58__x58_ ("arrayToList", (Core.C_List__x58__x58_ ("@vuna@prim_eff_getArgs", (Core.C_List__x58__x58_ ("@vuna@host@tryReadDir", (Core.C_List__x58__x58_ ("@vuna@host@tryRunIn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_runIn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_getArgs_process_host", (Core.C_List__x58__x58_ ("@vuna@host@getArgs", (Core.C_List__x58__x58_ ("@vuna@prim_eff_spawn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_spawnPiped", (Core.C_List__x58__x58_ ("@vuna@prim_eff_spawnPty", Core.C_List_Nil))))))))))))))))))))))))))))))))
 
 # 110 "Vuna/Ir/RuntimeContract.vuna"
-let v_irRtAllTargets = (Core.C_List__x58__x58_ ("ocaml", (Core.C_List__x58__x58_ ("native", (Core.C_List__x58__x58_ ("wasm", Core.C_List_Nil))))))
+let v_irRtAllTargets = (Core.C_List__x58__x58_ ("ocaml", (Core.C_List__x58__x58_ ("native", (Core.C_List__x58__x58_ ("wasm", (Core.C_List__x58__x58_ ("llvm", Core.C_List_Nil))))))))
 
 # 126 "Vuna/Ir/RuntimeContract.vuna"
 let v_rtSupportTargets = (fun (mc0 : Base_dRuntimeSym.t_RtTargetSupport) -> (match mc0 with
