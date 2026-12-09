@@ -29,10 +29,11 @@ noSpan = Span "" 0 0 0 0 0 0
 -- ---------------------------------------------------------------
 -- 编码
 -- ---------------------------------------------------------------
--- | multiplicity 的三档（`Rig0` / `Rig1` / `RigOmega`）。
+-- | multiplicity 的四档（`Rig0` / `Rig1` / `RigAtMost1` / `RigOmega`）。
 export encRig : Rig -> List String -> List String
 encRig Rig0 acc = encTag 0 acc
 encRig Rig1 acc = encTag 1 acc
+encRig RigAtMost1 acc = encTag 3 acc
 encRig RigOmega acc = encTag 2 acc
 
 -- | 带 multiplicity 的实参（构造子/记录应用、`TApp`）。
@@ -105,7 +106,7 @@ encTermBytes t = encTop encTerm t
 -- 解码（roundtrip 自检用）
 -- ---------------------------------------------------------------
 -- | 解析 multiplicity：tag 0/1/2。
--- | 解析 multiplicity：tag 0/1/2。
+-- | 解析 multiplicity：tag 0/1/2/3。
 export decRig : Int -> Cur -> Maybe (Rig, Cur)
 decRig fuel bytes =
   if fuel <= 0 then
@@ -118,6 +119,7 @@ decRig fuel bytes =
           0 => Just (Rig0, b1)
           1 => Just (Rig1, b1)
           2 => Just (RigOmega, b1)
+          3 => Just (RigAtMost1, b1)
           _ => Nothing
 
 -- | 解析带 multiplicity 的实参：项 + multiplicity。

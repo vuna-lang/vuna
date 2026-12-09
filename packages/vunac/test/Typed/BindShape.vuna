@@ -77,6 +77,7 @@ shapeIsNothing ty =
 rigCode : Rig -> Int
 rigCode Rig0 = 0
 rigCode Rig1 = 1
+rigCode RigAtMost1 = 3
 rigCode RigOmega = 2
 
 -- 签名构造：望远镜位置 0..5 与余域，de Bruijn 索引按各自深度写死。

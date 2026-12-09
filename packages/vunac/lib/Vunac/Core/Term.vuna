@@ -3,7 +3,7 @@
 -- 这里定义 Term/Value/Neutral/Closure/CaseAlt/VCaseAlt/Rig/Level 等数据（唯一
 -- 真源），以及不涉及求值/quote/conv 的项变换（shift/subst/显示/自由变量检查）。
 --
--- **表示层定型**：擦除标志用三值 `Rig`（QTT 预留），宇宙层级用不透明
+-- **表示层定型**：擦除标志用四值 `Rig`（QTT 预留），宇宙层级用不透明
 -- `Level`。`Vunac.Core` 之外**禁止**解构 `Rig` / `Level`，只能走字段/访问器；
 -- 详见 docs/reference/core.md 的映射表与不变量。
 --
@@ -20,14 +20,16 @@ export import Base.Data (not)
 -- 表示层定型（QTT 预留）
 -- ---------------------------------------------------------------
 --
--- Rig 是「这个 binder 在运行时用几次」的三值格子。精化器三值都产生（Rig0 / Rig1 / RigOmega）；
--- 擦除与用量判据只读 Rig（`rigIsErased`），codegen 的下游
+-- Rig 是「这个 binder 在运行时用几次」的格子：0 / 1 / ≤1（仿射）/ ω。
+-- 精化器四个值都可能产生；擦除与用量判据只读 Rig（`rigIsErased`），codegen 的下游
 -- 逻辑（判「是否擦除」）不变。
 export data Rig(..) : Type where
   -- 运行时零次：类型级 binder、隐式实参。擦除 = 不进运行时表示。
   Rig0 : Rig
   -- 运行时恰好一次：普通值 binder。
   Rig1 : Rig
+  -- 运行时至多一次（仿射）：0 次或 1 次都合法；多分支合计不超过一次。
+  RigAtMost1 : Rig
   -- QTT 预留：不受限使用。当前不产生。
   RigOmega : Rig
 
@@ -35,11 +37,17 @@ export data Rig(..) : Type where
 export rigIsErased : Rig -> Bool
 rigIsErased Rig0 = True
 rigIsErased Rig1 = False
+rigIsErased RigAtMost1 = False
 rigIsErased RigOmega = False
 
 export rigIsLinear : Rig -> Bool
 rigIsLinear Rig1 = True
 rigIsLinear _ = False
+
+-- | 是否「至多一次」（仿射档，0 次或 1 次都合法）。
+export rigIsAtMost1 : Rig -> Bool
+rigIsAtMost1 RigAtMost1 = True
+rigIsAtMost1 _ = False
 
 export rigIsOmega : Rig -> Bool
 rigIsOmega RigOmega = True
@@ -55,10 +63,10 @@ rigOfBinder False False = RigOmega
 export defaultExplicitRig : Rig
 defaultExplicitRig = RigOmega
 
--- Rig 三值半环。唯一实现；Elab/Usage 不自己写三值分支。
+-- Rig 半环。唯一实现；Elab/Usage 不自己写格运算分支。
 --   add   ：同一变量多次出现 / 顺序组合
 --   scale ：把一段 usage 按 binder quantity 放大
---   join  ：分支合并（0∨1 = ω：线性值必须在每条路径上都被消费）
+--   join  ：分支合并（0∨1 = 至多一次；声明 1 时由 `rigFits` 拒绝「只在部分路径消费」）
 export rigAdd : Rig -> Rig -> Rig
 rigAdd Rig0 b = b
 rigAdd a Rig0 = a
@@ -69,6 +77,9 @@ export rigScale : Rig -> Rig -> Rig
 rigScale Rig0 _ = Rig0
 rigScale _ Rig0 = Rig0
 rigScale Rig1 u = u
+rigScale RigAtMost1 Rig1 = RigAtMost1
+rigScale RigAtMost1 RigAtMost1 = RigAtMost1
+rigScale RigAtMost1 RigOmega = RigOmega
 rigScale RigOmega u = RigOmega
 
 export rigJoin : Rig -> Rig -> Rig
@@ -76,19 +87,24 @@ rigJoin Rig0 Rig0 = Rig0
 rigJoin Rig1 Rig1 = Rig1
 rigJoin RigOmega _ = RigOmega
 rigJoin _ RigOmega = RigOmega
-rigJoin _ _ = RigOmega
+rigJoin _ _ = RigAtMost1
 
--- 声明的 quantity 与实测 usage 是否兼容（0/1 精确；ω 任意）。
-export rigExact : Rig -> Rig -> Bool
-rigExact Rig0 Rig0 = True
-rigExact Rig0 _ = False
-rigExact Rig1 Rig1 = True
-rigExact Rig1 _ = False
-rigExact RigOmega _ = True
+-- | 声明的 quantity 能否容纳实测 usage（偏序：0 ⊑ 至多一次 ⊑ ω；1 ⊑ 至多一次）。
+export rigFits : Rig -> Rig -> Bool
+rigFits Rig0 used = isZero used
+rigFits Rig1 used = rigIsLinear used
+rigFits RigAtMost1 used = not (rigIsOmega used)
+rigFits RigOmega _ = True
+
+-- 内部：usage 是否为 0（`Rig0`）。
+isZero : Rig -> Bool
+isZero Rig0 = True
+isZero _ = False
 
 export showRig : Rig -> String
 showRig Rig0 = "0"
 showRig Rig1 = "1"
+showRig RigAtMost1 = "≤1"
 showRig RigOmega = "ω"
 
 -- 应用脊 / 构造子实参的 rig 来源：符号名 → 该签名 Pi 前缀的 multiplicity 列表。

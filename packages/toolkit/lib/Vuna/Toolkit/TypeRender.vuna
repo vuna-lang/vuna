@@ -106,6 +106,7 @@ renderQty : Maybe Qty -> String
 renderQty Nothing = ""
 renderQty (Just Q0) = "0 "
 renderQty (Just Q1) = "1 "
+renderQty (Just QAtMost1) = "? "
 
 -- | 打印带签名约束前缀的类型（`C a, D b => τ`）；空 ctx 时输出不带前缀。
 export renderTypeInCtx : List Expr -> Expr -> String

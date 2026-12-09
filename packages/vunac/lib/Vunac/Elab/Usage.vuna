@@ -69,25 +69,31 @@ uDrop n us =
 -- 声明与实测是否相符；不符时给 TC 诊断。返回的 Int 只是占位（错误已短路）。
 -- `ec` 是当前显式状态：使用点登记在 `Ec.ecUseSpans` 上，诊断在此就地取。
 checkBinderRig : Ec -> Span -> String -> Rig -> Rig -> Check Int
-checkBinderRig ec sp name Rig0 used =
-  if isRigZero used then
+checkBinderRig ec sp name declared used =
+  if rigFits declared used then
     OkC 0
   else
+    case declared of
+      Rig0 => onErrDiag (\d => withUseFields ec name (withField (FieldQuantity name 0 1) d)) (tcErr1 sp (ErasedBinderUsed name) name)
+      Rig1 => checkLinearUsed ec sp name used
+      RigAtMost1 => onErrDiag (\d => withUseFields ec name (withField (FieldQuantity name 1 2) d)) (tcErr1 sp (AffineOverused name) name)
+      RigOmega => OkC 0
+
+-- | 声明用量为 1 时的三种不符：从未用 / 只在部分路径用 / 用多于一次。
+checkLinearUsed : Ec -> Span -> String -> Rig -> Check Int
+checkLinearUsed ec sp name used =
+  if isRigZero used then
     onErrDiag
-      (\d => withUseFields ec name (withField (FieldQuantity name 0 1) d))
-      (tcErr1 sp (ErasedBinderUsed name) name)
-checkBinderRig ec sp name Rig1 used =
-  case used of
-    Rig0 =>
-      onErrDiag
-        (\d => withUseFields ec name (withField (FieldQuantity name 1 0) d))
-        (tcErr1 sp (LinearUnused name) name)
-    Rig1 => OkC 0
-    RigOmega =>
-      onErrDiag
-        (\d => withUseFields ec name (withField (FieldQuantity name 1 2) d))
-        (tcErr1 sp (LinearOverused name) name)
-checkBinderRig ec sp name RigOmega used = OkC 0
+      (\d => withUseFields ec name (withField (FieldQuantity name 1 0) d))
+      (tcErr1 sp (LinearUnused name) name)
+  else if rigIsAtMost1 used then
+    onErrDiag
+      (\d => withUseFields ec name (withField (FieldQuantity name 1 1) d))
+      (tcErr1 sp (LinearPartialUse name) name)
+  else
+    onErrDiag
+      (\d => withUseFields ec name (withField (FieldQuantity name 1 2) d))
+      (tcErr1 sp (LinearOverused name) name)
 
 -- binder 自身的 span 为空（合成 binder）时回落到定义位置：诊断仍有位置，但不提供编辑。
 resolvedBinderSpan : Span -> Span -> Span

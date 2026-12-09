@@ -38,7 +38,9 @@ checkFieldLinearity famLin fam sp ec remaining ty =
       TPi name _ rig _ cod =>
         case rig of
           Rig1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
-          _ => checkFieldLinearity famLin fam sp ec 0 cod
+          RigAtMost1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
+          Rig0 => checkFieldLinearity famLin fam sp ec 0 cod
+          RigOmega => checkFieldLinearity famLin fam sp ec 0 cod
       _ => OkC 0
 
 export elabCtor : List (String, Term) -> Term -> String -> Int -> Bool -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
