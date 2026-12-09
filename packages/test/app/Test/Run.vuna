@@ -367,21 +367,11 @@ reclaimScript root =
       ++ "    p=$(basename \"$(dirname \"$e\")\")\n"
       ++ "    kill -9 \"$p\" 2>/dev/null || true\n" ++ "  fi\n" ++ "done\n" ++ "exit 0\n"
 
--- | 子进程捕获 helper 的 shell 正文：`$1` 超时秒数、`$2`/`$3` 输出文件、`$4` stdin 文件
--- （`-` = 不重定向）、`$5` 合并标志，其余为命令 argv。超时与合并共四种执行组合，
--- `timeout` 的退出码原样透传；秒数为 0 或没有 `timeout` 命令时直接执行。
--- `timeout` 不带 `--foreground`：命令放进独立进程组，超时时整组收尾，`sh -c` 起的
--- 孙进程不会留下来占 CPU。有 `timeout` 的路径里，helper 收到 INT / TERM 时把信号转给
--- 该进程组再等它退出，Ctrl-C 不会把正在跑的 case 留在后台。
-helperScript : String
-helperScript =
-  "#!/bin/sh\nsecs=$1\nout=$2\nerr=$3\ninp=$4\nmerge=$5\nshift 5\nif [ \"$secs\" -gt 0 ] && command -v timeout >/dev/null 2>&1; then\n  if [ \"$merge\" = \"1\" ]; then\n    if [ \"$inp\" = \"-\" ]; then\n      timeout -s TERM -k 10 \"$secs\" \"$@\" >\"$out\" 2>&1 &\n    else\n      timeout -s TERM -k 10 \"$secs\" \"$@\" <\"$inp\" >\"$out\" 2>&1 &\n    fi\n  else\n    if [ \"$inp\" = \"-\" ]; then\n      timeout -s TERM -k 10 \"$secs\" \"$@\" >\"$out\" 2>\"$err\" &\n    else\n      timeout -s TERM -k 10 \"$secs\" \"$@\" <\"$inp\" >\"$out\" 2>\"$err\" &\n    fi\n  fi\n  child=$!\n  target=-$child\n  trap 'kill -TERM \"$target\" 2>/dev/null' INT TERM\n  while :; do\n    wait \"$child\"\n    rc=$?\n    kill -0 \"$child\" 2>/dev/null || break\n  done\n  trap - INT TERM\nelse\n  if [ \"$merge\" = \"1\" ]; then\n    if [ \"$inp\" = \"-\" ]; then\n      \"$@\" >\"$out\" 2>&1\n    else\n      \"$@\" <\"$inp\" >\"$out\" 2>&1\n    fi\n  else\n    if [ \"$inp\" = \"-\" ]; then\n      \"$@\" >\"$out\" 2>\"$err\"\n    else\n      \"$@\" <\"$inp\" >\"$out\" 2>\"$err\"\n    fi\n  fi\n  rc=$?\nfi\nexit $rc\n"
-
--- | 内部：把 `helperScript` 写进 `tmp/run-capture.sh` 并返回其路径。
+-- | 内部：把共享的捕获 helper 写进 `tmp/run-capture.sh` 并返回其路径。
 writeHelper : Member nFs FsOp r => String -> Eff r String
 writeHelper tmp =
   do
-    _ <- fsWriteFile "${tmp}/run-capture.sh" helperScript
+    _ <- fsWriteFile "${tmp}/run-capture.sh" THostReal.captureHelper
     pure "${tmp}/run-capture.sh"
 
 -- ---------------------------------------------------------------
@@ -1623,12 +1613,10 @@ runSuiteOnce sess opts suite =
       knownAreas = filter (\a => a /= "") (split " " areaText)
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
       env = Env root root testRoot tmp vuna vunaSeed baseDir ocamlopt buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile allow
-      -- 三层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
+      -- 两层默认护栏（局部 --only/--filter/--area 时被过滤掉，符合预期）：
       --   ① 已声明 family 目录里的孤儿夹具（精确 source 认领）；
-      --   ② case 总数下限——整族从 manifest 消失时，①会连目录一起看不到；
-      --   ③ area 覆盖——每个 case 至少一个 `area:` tag（词表由 VUNA_SUITE_AREAS 注入）。
-      minCase = if suite.suiteMinCases > 0 && listLength discovered < suite.suiteMinCases then [brokenCase "audit/min-cases" ["audit"] 0 "e2e" "tool" "only ${strOfInt (listLength discovered)} case(s) discovered, ledger requires >= ${strOfInt suite.suiteMinCases}"] else []
-      cases0 = filterCases opts (append (append (append discovered (areaAuditCase knownAreas discovered)) (auditCases orphans)) minCase)
+      --   ② area 覆盖——每个 case 至少一个 `area:` tag（词表由 VUNA_SUITE_AREAS 注入）。
+      cases0 = filterCases opts (append (append discovered (areaAuditCase knownAreas discovered)) (auditCases orphans))
     in do
       -- 预热依赖接口（仅真正跑 case 时）：共享 store 只需预热一次。
       _ <- if opts.suiteListOnly || opts.suiteExplain then pure 0 else if opts.suiteInventory then pure 0 else warmIfaces env

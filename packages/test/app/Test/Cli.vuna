@@ -230,9 +230,7 @@ runSuites _ _ _ _ _ _ _ [] _ = pure 0
 runSuites parsed jobs timeout exec shard repeat seed (suite :: rest) k =
   do
     rc <-
-      runSuite
-        (suiteOptsOf parsed jobs timeout exec (fmap (shiftShard k) shard) repeat seed suite)
-        suite
+      runSuite (suiteOptsOf parsed jobs timeout exec (fmap (shiftShard k) shard) repeat seed) suite
     more <- runSuites parsed jobs timeout exec shard repeat seed rest (k + 1)
     pure (if rc /= 0 then rc else more)
 
@@ -246,10 +244,9 @@ shiftShard k pair =
   in (s - s / n * n, n)
 
 -- | 内部：拆包选项（字段顺序与 `SuiteOpts` 一致）。
-suiteOptsOf : Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> Suite -> SuiteOpts
-suiteOptsOf parsed jobs timeout exec shard repeat seed suite =
+suiteOptsOf : Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> SuiteOpts
+suiteOptsOf parsed jobs timeout exec shard repeat seed =
   SuiteOpts
-    "${suite.suiteRoot}/vuna.toml"
     jobs
     (flagSet parsed "list")
     (flagSet parsed "verbose")

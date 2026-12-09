@@ -132,9 +132,9 @@ readMaybeFile path =
     else
       pure ""
 
--- | 捕获 helper：`$1` 超时秒数、`$2`/`$3` 输出文件、`$4` stdin 文件（`-` = 不重定向）、
--- `$5` 合并标志，其余为命令 argv；`timeout` 的退出码原样透传。有 `timeout` 时收到
--- INT / TERM 把信号转给它的进程组，再等它退出。
-captureHelper : String
+-- | 捕获 helper（suite runner 与 typed 宿主共用同一份 shell 正文）：`$1` 超时秒数、
+-- `$2`/`$3` 输出文件、`$4` stdin 文件（`-` = 不重定向）、`$5` 合并标志，其余为命令 argv；
+-- `timeout` 的退出码原样透传。有 `timeout` 时收到 INT / TERM 把信号转给它的进程组，再等它退出。
+export captureHelper : String
 captureHelper =
   "#!/bin/sh\nsecs=$1\nout=$2\nerr=$3\ninp=$4\nmerge=$5\nshift 5\nif [ \"$secs\" -gt 0 ] && command -v timeout >/dev/null 2>&1; then\n  if [ \"$merge\" = \"1\" ]; then\n    if [ \"$inp\" = \"-\" ]; then\n      timeout -s TERM -k 10 \"$secs\" \"$@\" >\"$out\" 2>&1 &\n    else\n      timeout -s TERM -k 10 \"$secs\" \"$@\" <\"$inp\" >\"$out\" 2>&1 &\n    fi\n  else\n    if [ \"$inp\" = \"-\" ]; then\n      timeout -s TERM -k 10 \"$secs\" \"$@\" >\"$out\" 2>\"$err\" &\n    else\n      timeout -s TERM -k 10 \"$secs\" \"$@\" <\"$inp\" >\"$out\" 2>\"$err\" &\n    fi\n  fi\n  child=$!\n  target=-$child\n  trap 'kill -TERM \"$target\" 2>/dev/null' INT TERM\n  while :; do\n    wait \"$child\"\n    rc=$?\n    kill -0 \"$child\" 2>/dev/null || break\n  done\n  trap - INT TERM\nelse\n  if [ \"$merge\" = \"1\" ]; then\n    if [ \"$inp\" = \"-\" ]; then\n      \"$@\" >\"$out\" 2>&1\n    else\n      \"$@\" <\"$inp\" >\"$out\" 2>&1\n    fi\n  else\n    if [ \"$inp\" = \"-\" ]; then\n      \"$@\" >\"$out\" 2>\"$err\"\n    else\n      \"$@\" <\"$inp\" >\"$out\" 2>\"$err\"\n    fi\n  fi\n  rc=$?\nfi\nexit $rc\n"
