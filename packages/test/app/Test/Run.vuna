@@ -1377,9 +1377,10 @@ printOrphans (rel :: rest) =
     _ <- printLine "orphan ${rel}"
     printOrphans rest
 
--- | 内部：`corpus/codegen/` 下的产物不参与审计。
+-- | 内部：`corpus/codegen/` 下的产物与 `corpus/lib/` 下的共享夹具模块不参与审计。
+-- 后者由导入方使用，不是独立 case。
 auditPathIgnored : String -> Bool
-auditPathIgnored path = contains "/corpus/codegen/" path
+auditPathIgnored path = contains "/corpus/codegen/" path || contains "/corpus/lib/" path
 
 -- | 内部：全量 corpus 里没有被任何 case / section 脚本认领的夹具。family 配置漏掉一整族
 -- （或期望文件改错名）时 suite 会「少跑 case 却依然全绿」；本函数只服务 `--audit`，默认
