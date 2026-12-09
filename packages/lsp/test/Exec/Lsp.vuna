@@ -1,0 +1,108 @@
+-- | LSP 会话执行器：把 JSONL 帧文件写成 `Content-Length` 帧，按 id 等响应。
+--
+-- `params.await` 是逗号分隔的 id 列表（与帧一一对应；`0` = 该帧不等响应）。
+-- 帧文本里的 `$CASE` 会替换成 case 目录，`$TMPDIR` 替换成本次 run 的临时根。
+module Exec.Lsp where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Effect.Core
+import Test.Env
+import Test.Expect
+import Test.Exec
+import Test.Observe
+import Test.Session
+
+-- | 执行器入口。
+export run : ExecCase -> Eff [TestActionOp, TestEnv] (List Observation)
+run ec = runAll ec ec.ecObserves
+
+-- | 内部：逐步骤执行（保持顺序）。
+runAll : ExecCase -> List ExecObserve -> Eff [TestActionOp, TestEnv] (List Observation)
+runAll _ [] = pure []
+runAll ec (obs :: rest) =
+  do
+    here <- runObserve ec obs
+    more <- runAll ec rest
+    pure (here :: more)
+
+-- | 内部：一条步骤 = 一次完整会话。
+runObserve : ExecCase -> ExecObserve -> Eff [TestActionOp, TestEnv] Observation
+runObserve ec obs =
+  do
+    env <- askEnv
+    let
+      framesPath =
+        case obs.eoInput of
+          IFile path => resolve ec.ecDir path
+          _ => resolve ec.ecDir "frames.jsonl"
+      awaits = parseAwaits (fromMaybe "" (lookupPair "await" obs.eoParams))
+    frames <- readLines framesPath
+    exe <- hostGetEnv "VUNA"
+    sid <- spawnPiped [fromMaybe "vuna" exe, "lsp"]
+    out <- drive sid (map (substFrame ec env) frames) awaits ""
+    _ <- closeSession sid
+    pure
+      ({ emptyObservation | obsExit = 0, obsOut = stripCR out, obsValue = Just (strFromInt (natToInt (length frames))) })
+
+-- | 内部：写一帧，必要时按 id 等响应；结果累积到 `acc`。
+drive : Int -> List String -> List Int -> String -> Eff [TestActionOp, TestEnv] String
+drive _ [] _ acc = pure acc
+drive sid (frame :: rest) awaits acc =
+  do
+    _ <- sendBytes sid (wireFrame frame)
+    let
+      want =
+        case awaits of
+          w :: _ => w
+          [] => 0
+      moreAwaits =
+        case awaits of
+          _ :: ws => ws
+          [] => []
+    got <-
+      if want <= 0 then
+        pure acc
+      else
+        readUntil 100 sid 100000 (contains ("\"id\":" ++ strFromInt want)) acc
+    drive sid rest moreAwaits got
+
+-- | 内部：帧文本 → `Content-Length` 帧（body 后不补换行）。
+wireFrame : String -> String
+wireFrame body = "Content-Length: " ++ strFromInt (byteLength body) ++ "\r\n\r\n" ++ body
+
+-- | 内部：读文件并拆行（空行丢弃）。
+readLines : String -> Eff [TestActionOp, TestEnv] (List String)
+readLines path =
+  do
+    content <- hostReadFile path
+    pure (filter (\line => not (line == "")) (split "\n" (fromMaybe "" content)))
+
+-- | 内部：`await` 参数（逗号分隔；非法项按 0）。
+parseAwaits : String -> List Int
+parseAwaits raw = if raw == "" then [] else map parseInt (split "," raw)
+
+-- | 内部：整数解析（失败给 0）。
+parseInt : String -> Int
+parseInt text = parseIntOr 0 text
+
+-- | 内部：帧文本里的路径占位符。
+substFrame : ExecCase -> Env -> String -> String
+substFrame ec env text = replaceAll "$TMPDIR" env.envTmp (replaceAll "$CASE" ec.ecDir text)
+
+-- | 内部：相对路径按 cwd 解析。
+resolve : String -> String -> String
+resolve base path = if startsWith "/" path then path else "${base}/${path}"
+
+-- | 内部：去掉 CR。
+stripCR : String -> String
+stripCR text = replaceAll "\r" "" text
+
+-- | 内部：文本替换。
+replaceAll : String -> String -> String -> String
+replaceAll needle replacement text =
+  if byteLength needle == 0 then text else join replacement (split needle text)

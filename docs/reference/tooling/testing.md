@@ -113,7 +113,7 @@ timeout = 60
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 通用测试库 | `packages/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Bundle` / `Host` / `Schedule` / `Report` / `Property` |
+| 通用测试库 | `packages/test/lib/Test/*`（只依赖 `vuna-base`） | `Case` / `Source` / `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Session` / `Bundle` / `Host` / `Schedule` / `Report` / `Property` |
 | 仓库测试适配器 | `packages/test/app/Vuna/*`（插件 `vuna-test`） | 发现包内 typed / family / sidecar，适配成 `Test.Case`，经 `Test.Driver` / `Test.Engine` 执行，维护构建桶 |
 
 两条执行路径：**suite**（`vuna test --all` → `Test.Cli` → `Test.Run.runSuite` → `Test.Driver`，

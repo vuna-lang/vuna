@@ -41,5 +41,6 @@ modules = [
   "Test.Property",
   "Test.Report",
   "Test.Schedule",
+  "Test.Session",
   "Test.Source"
 ]
