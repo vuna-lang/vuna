@@ -94,7 +94,7 @@
 | 模板字符串 | `"hi ${name}"` | `Base.Class.Template.interp e` + `++` 链 | `Loader.Resolve`、本页「模板字符串」 |
 | 洞 | `_` / `?name` | goal（check 位必须有期望类型） | `Elab.Term.Support`、[language.md](language.md) |
 | 内置宏 | `log! "level" msg` / `mark! name` | `Loader.Expand` 展开成隐藏 runtime 原语 | `Loader.Expand` |
-| 元组 | `(a, b, c)` | 扁平 n 元应用 `TupleN a b c`（N = 2..8 的闭合集合；超出报 `PS_TupleTooManyElements`） | `Frontend.Parser`、`Loader.Resolve` |
+| 元组 | `(a, b, c)` | 扁平 n 元应用 `Base.Data.Tuple.TupleN a b c`（N = 2..8 的闭合集合；超出报 `PS_TupleTooManyElements`）；糖绑定 canonical 族，用户自定义同名 `TupleN` 不捕获 | `Frontend.Parser`、`Loader.Resolve` |
 | unit | `()` | 类型位置是 `Unit`，值 / 模式位置是 `MkUnit`（要求可见） | `Loader.Resolve` |
 | 类型标注 | `(e : T)` | parser 编码成 `@vuna@ascribe`，Elab 在应用处按 `T` 检查 `e` | `Elab.Term.Impl` |
 | 低优先级应用 / 管道 | `f $ x` / `x \|> f` | 普通运算符：定义在 `Base.Data.Function`，fixity 在 `Base.Internal.Operator` | [operators.md](operators.md) |
@@ -112,7 +112,7 @@
 | as-pattern | `x@pat` / `_@x` | 整个值绑定到 `x`；case 分支里降成 `let` | `Elab.Match` |
 | 记录模式 | `R { x = p, y }` | 可省略字段（= 通配）；`{ y }` 是 pun | `Elab.Records` |
 | 列表模式 | `[]` / `[a, b]` / `x :: xs` | 按 scrutinee 族展开 | `Elab.Term.Impl` |
-| 元组模式 | `(a, b)` / `(a, b, c)` | 扁平匹配 `TupleN`；`()` 是 `MkUnit` | `Elab.Match` |
+| 元组模式 | `(a, b)` / `(a, b, c)` | 扁平匹配 `Base.Data.Tuple.TupleN`；`()` 是 `MkUnit` | `Elab.Match` |
 | 重复 binder | `f x x = ...` | 拒绝（`PS_RepeatedPatternBinder`）；不实现相等约束 | `Frontend.Parser` |
 | `let` / `where` 绑定左端 | `MkPoint x y = e` | 必须不可失败（穷尽）；绑定出的名字在后续绑定与 body 可见 | `Elab.Term.Impl` |
 
@@ -130,7 +130,7 @@
 | `Member` 签名糖 | `Member n ConsoleOp r => ...` | 展开成 `Member (Named n e) r` + 隐式 `Rig0` 证明 binder | [effects.md](effects.md) |
 | 类型层字面量 | `Vec 3 a`、`Box "books"` | 只放行 `Int` / `String`；其它（含浮点）报 invalid type expression | [types.md](types.md) |
 | 索引族应用 | `Vec (Succ n) a` | 索引构造子按名字解析 | [types.md](types.md) |
-| 元组类型 | `(Int, String)` | `Tuple2 Int String`（扁平，不嵌套） | `Loader.Resolve` |
+| 元组类型 | `(Int, String)` | `Base.Data.Tuple.Tuple2 Int String`（扁平，不嵌套；糖绑定 canonical 族） | `Loader.Resolve` |
 | unit 类型 | `()` | `Unit` | `Loader.Resolve` |
 
 不支持：类型层 lambda `\n => ...`、类型位置 `_` 洞、`f {e}` 隐式实参、`@T` 类型应用、
