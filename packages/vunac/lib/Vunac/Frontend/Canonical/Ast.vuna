@@ -81,6 +81,7 @@ encTagAt xs t acc = encTag (tagIndexOf xs t) acc
 data QtyTag : Type where
   QtyTagZero : QtyTag
   QtyTagOne : QtyTag
+  QtyTagAtMost1 : QtyTag
 deriving (Eq, Enumerate)
 
 qtyTags : List QtyTag
@@ -225,10 +226,11 @@ opacityTags = allValues
 -- ---------------------------------------------------------------
 -- 编码（累积器风格：`encX x acc` 把 x 的分片前插到 acc）
 -- ---------------------------------------------------------------
--- | 显式 quantity：tag 来自 `qtyTags` 的声明序（`Q0` / `Q1`）。
+-- | 显式 quantity：tag 来自 `qtyTags` 的声明序（`Q0` / `Q1` / `QAtMost1`）。
 encQty : Qty -> List String -> List String
 encQty Q0 acc = encTagAt qtyTags QtyTagZero acc
 encQty Q1 acc = encTagAt qtyTags QtyTagOne acc
+encQty QAtMost1 acc = encTagAt qtyTags QtyTagAtMost1 acc
 
 -- | data 表示：普通 data / newtype（tag 来自 `dataKindTags`）。
 encDataKind : DataKind -> List String -> List String
@@ -513,6 +515,7 @@ decQty fuel bytes =
             Nothing => Nothing
             Just QtyTagZero => Just (Q0, b1)
             Just QtyTagOne => Just (Q1, b1)
+            Just QtyTagAtMost1 => Just (QAtMost1, b1)
       )
 
 -- | 解析 data 表示：tag 落回 `dataKindTags`。

@@ -1585,7 +1585,7 @@ inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
                     Nothing => False
                 badLinQty =
                   case qty of
-                    Just q => qtyIsZero q && isLinDom
+                    Just q => (qtyIsZero q || qtyIsAtMost1 q) && isLinDom
                     Nothing => False
               in if badQty then
                 if implicit then tcErr1 sp (MultiplicityImplicit name) name else tcErr1 sp (MultiplicityTypeDomain name) name

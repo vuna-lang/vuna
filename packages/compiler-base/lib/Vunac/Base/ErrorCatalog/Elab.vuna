@@ -98,6 +98,8 @@ export data TcError(..) : Nat -> Type where
   -- QTT 用量检查。
   LinearUnused : String -> TcError 1
   LinearOverused : String -> TcError 1
+  LinearPartialUse : String -> TcError 1
+  AffineOverused : String -> TcError 1
   ErasedBinderUsed : String -> TcError 1
   MultiplicityImplicit : String -> TcError 1
   MultiplicityTypeDomain : String -> TcError 1
@@ -231,6 +233,8 @@ data TcCode : Type where
   TC_UnsolvedMetavarInfer : TcCode
   TC_LinearUnused : TcCode
   TC_LinearOverused : TcCode
+  TC_LinearPartialUse : TcCode
+  TC_AffineOverused : TcCode
   TC_ErasedBinderUsed : TcCode
   TC_MultiplicityImplicit : TcCode
   TC_MultiplicityTypeDomain : TcCode
@@ -354,6 +358,8 @@ tcCodeOf (UnsolvedHole _) = TC_UnsolvedHole
 tcCodeOf (UnsolvedMetavarInfer _) = TC_UnsolvedMetavarInfer
 tcCodeOf (LinearUnused _) = TC_LinearUnused
 tcCodeOf (LinearOverused _) = TC_LinearOverused
+tcCodeOf (LinearPartialUse _) = TC_LinearPartialUse
+tcCodeOf (AffineOverused _) = TC_AffineOverused
 tcCodeOf (ErasedBinderUsed _) = TC_ErasedBinderUsed
 tcCodeOf (MultiplicityImplicit _) = TC_MultiplicityImplicit
 tcCodeOf (MultiplicityTypeDomain _) = TC_MultiplicityTypeDomain
@@ -530,6 +536,10 @@ tcTemplate TC_LinearUnused =
   "linear binder <0> must be used exactly once at runtime (it is never used)"
 tcTemplate TC_LinearOverused =
   "linear binder <0> must be used exactly once at runtime (it is used more than once)"
+tcTemplate TC_LinearPartialUse =
+  "linear binder <0> must be used exactly once at runtime (it is used on only some paths)"
+tcTemplate TC_AffineOverused =
+  "affine binder <0> may be used at most once at runtime (it is used more than once)"
 tcTemplate TC_ErasedBinderUsed = "binder <0> has multiplicity 0 (it is used at runtime)"
 tcTemplate TC_MultiplicityImplicit = "implicit binder <0> must have multiplicity 0"
 tcTemplate TC_MultiplicityTypeDomain =
@@ -624,6 +634,8 @@ tcDesc TC_UnsolvedHole = "未填写的洞"
 tcDesc TC_UnsolvedMetavarInfer = "无法推断类型（存在未求解的元变量）"
 tcDesc TC_LinearUnused = "用量为 1 的 binder 在运行时未使用"
 tcDesc TC_LinearOverused = "用量为 1 的 binder 在运行时使用多于一次"
+tcDesc TC_LinearPartialUse = "用量为 1 的 binder 只在部分路径上被消费"
+tcDesc TC_AffineOverused = "用量至多 1 的 binder 在运行时使用多于一次"
 tcDesc TC_ErasedBinderUsed = "用量为 0 的 binder 在运行时被使用"
 tcDesc TC_MultiplicityImplicit = "隐式 binder 的用量必须为 0"
 tcDesc TC_MultiplicityTypeDomain = "类型层 binder 的用量必须为 0"

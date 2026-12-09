@@ -1052,6 +1052,7 @@ qtyPrefix : Maybe Qty -> String
 qtyPrefix Nothing = ""
 qtyPrefix (Just Q0) = "0 "
 qtyPrefix (Just Q1) = "1 "
+qtyPrefix (Just QAtMost1) = "? "
 
 -- | 内部：应用的单行渲染：符号名 / canonical 别名的两参应用还原成中缀 `a op b`
 -- （哪怕无声明也按 9 左打印），其余按应用形式。中缀链步按源码顺序打印。
