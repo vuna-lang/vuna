@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/105c2_native_missing_dir"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/runinmiss"]
+merge = true
+exit = 1
+out-contains = ["no such directory"]

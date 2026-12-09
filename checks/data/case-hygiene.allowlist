@@ -66,7 +66,6 @@ packages/vunac/test/cases/104_ir_runtime_contract
 packages/vunac/test/cases/105b_native_effects
 packages/vunac/test/cases/105c1a_native_host
 packages/vunac/test/cases/105c1b_native_host
-packages/vunac/test/cases/105c2_native_host
 packages/vunac/test/cases/105c3a_native_host
 packages/vunac/test/cases/105c3b_native_host
 packages/vunac/test/cases/105d_native_gc

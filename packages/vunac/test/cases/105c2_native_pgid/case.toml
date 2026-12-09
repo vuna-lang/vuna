@@ -1,0 +1,23 @@
+[case]
+id = "steps_native/105c2_native_pgid"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc", "ps"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "out=$(\"$TMPDIR/out/bin/pgid\" | head -n 1 | tr -d ' '); me=$(ps -o pgid= -p $$ | tr -d ' '); [ \"$out\" = \"$me\" ] || { echo \"pgid $out != $me\"; exit 1; }; echo same-group"]
+merge = true
+exit = 0
+out-equals = "same-group"

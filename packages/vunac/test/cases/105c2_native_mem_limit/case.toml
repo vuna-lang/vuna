@@ -1,0 +1,30 @@
+[case]
+id = "steps_native/105c2_native_mem_limit"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+file-contains = ["$TMPDIR/out/runtime.s 1073741824"]
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/memlim"]
+merge = true
+exit = 0
+out-equals = "80000"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=1000 \"$TMPDIR/out/bin/memlim\" 2>&1"]
+merge = true
+exit = 2
+out-equals = "vuna: runtime error: memory limit exceeded"

@@ -1,0 +1,5 @@
+[package]
+name = "detlim"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

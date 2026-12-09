@@ -1,0 +1,5 @@
+[package]
+name = "runinmiss"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
