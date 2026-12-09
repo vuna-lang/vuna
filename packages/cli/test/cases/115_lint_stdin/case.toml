@@ -1,0 +1,17 @@
+[case]
+id = "steps_native/115_lint_stdin"
+cost = "standard"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "lint", "--max-warnings", "0", "-", "$WORK/lib/F1.vuna"]
+stdin = ["module S where\n\nprobe : Int -> Int\nprobe x = if x == 1 then 1 else if x == 2 then 2 else 3\n"]
+merge = true
+exit = 1
+out-contains = ["<stdin>:", "F1.vuna:"]

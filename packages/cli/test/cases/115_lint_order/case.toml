@@ -1,0 +1,27 @@
+[case]
+id = "steps_native/115_lint_order"
+cost = "standard"
+areas = ["toolchain", "tests"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" lint --max-warnings 0 \"$WORK/lib/F2.vuna\" \"$WORK/lib/F1.vuna\" \"$WORK/lib/F3.vuna\" > \"$TMPDIR/order.txt\" 2>&1 || true; cut -d: -f1 \"$TMPDIR/order.txt\" | xargs -n1 basename | paste -sd, -"]
+merge = true
+exit = 0
+out-equals = "F2.vuna,F1.vuna,F3.vuna"
+
+[[observe]]
+exec = ["$VUNA", "lint", "--max-warnings", "0", "$WORK/lib/F2.vuna", "$WORK/lib/F1.vuna", "$WORK/lib/F3.vuna"]
+merge = true
+exit = 1
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" lint \"$WORK/lib/F1.vuna\" \"$WORK/lib/F1.vuna\" 2>&1 | grep -c \"F1.vuna:\""]
+merge = true
+exit = 0
+out-equals = "1"
