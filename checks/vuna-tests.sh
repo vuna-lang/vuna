@@ -107,9 +107,11 @@ if [ -n "${VUNA_TEST_SHARD:-}" ]; then
 fi
 # 切片过滤后 case 数下限：先 `--list` 数一遍，低于下限直接失败——挡住「area 名打错 /
 # family 掉出切片」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
+# 下限按**未分片**的切片总数校验：`--shard` 按耗时均衡装箱，各片 case 数本来就不相等，
+# 用分片后的计数对比平均下限会把正常的不均衡误判成掉用例。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-selected=$("$VUNA" test --all --list --no-pkg-tests $COST_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS $SHARD_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+selected=$("$VUNA" test --all --list --no-pkg-tests $COST_ARGS $BACKEND_ARGS $MATRIX_ARGS $AREA_ARGS $ONLY_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
