@@ -1,0 +1,5 @@
+RN_MacroArity
+RN_UnknownMacro
+RN_MacroReservedName
+RN_MacroParamShadow
+RN_MacroCycle
