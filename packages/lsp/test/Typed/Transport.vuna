@@ -1,4 +1,4 @@
--- | `lsp` 传输层 / CLI 参数面的 typed 回归（从 `corpus/lsp/smoke.sh` 迁入）。
+-- | `lsp` 传输层 / CLI 参数面的 typed 回归。
 --
 -- 这些断言必须看 stderr、喂原始/畸形字节或直接驱动交互式会话，表驱动的
 -- `Exec.Lsp`（只有 stdout 转录、只能喂合法帧）覆盖不到。子进程统一走
