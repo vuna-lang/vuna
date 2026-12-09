@@ -227,7 +227,7 @@ build program printResult =
               _ => []
           seeds = append [irEntryMainOf entry] (append showSeed (irEntryHandlersOf entry))
           defs = Analysis.reachableDefs seeds allDefs
-          defMap = map (\p => (irDefName (firstOf p), secondOf p)) (indexedPairs defs)
+          defMap = map (\p => (irDefName (firstOf p), (secondOf p, irDefArity (firstOf p)))) (indexedPairs defs)
         in case emitDefs 1000000 fams defMap (indexedPairs defs) emptyLlState of
           Err e => Err e
           Ok p =>
@@ -235,7 +235,7 @@ build program printResult =
               Err e => Err e
               Ok q => Ok (renderAll defs (firstOf p) (firstOf q, secondOf q))
 
-emitDefs : Int -> List FamShape -> List (String, Int) -> List (IrDef, Int) -> LlState -> Result (List String, LlState)
+emitDefs : Int -> List FamShape -> List (String, (Int, Int)) -> List (IrDef, Int) -> LlState -> Result (List String, LlState)
 emitDefs _ _ _ [] st = Ok ([], st)
 emitDefs fuel fams defMap ((d, i) :: rest) st =
   case irDefBody d of
@@ -249,11 +249,71 @@ emitDefs fuel fams defMap ((d, i) :: rest) st =
               "define i64 @init_"
                 ++ strFromInt i
                 ++ "() {\n" ++ joinLines em.emLines ++ "  ret i64 " ++ em.emVal ++ "\n}\n"
-          in case emitDefs 1000000 fams defMap rest em.emState of
+          in case emitDirectFn (fuel - 1) fams defMap d i body em.emState of
             Err e => Err e
-            Ok p => Ok (fn :: firstOf p, secondOf p)
+            Ok dp =>
+              let
+                st1 = secondOf dp
+              in case emitDefs 1000000 fams defMap rest st1 of
+                Err e => Err e
+                Ok p => Ok (fn :: firstOf p, secondOf p)
 
-emitEntry : Int -> List FamShape -> List (String, Int) -> IrEntry -> Bool -> LlState -> Result (String, LlState)
+-- | 顶层饱和调用的直接入口：参数逐个落到 binder 的 alloca，体走正常发射。
+emitDirectFn : Int -> List FamShape -> List (String, (Int, Int)) -> IrDef -> Int -> Ir -> LlState -> Result (Maybe String, LlState)
+emitDirectFn fuel fams defMap d idx body st =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    let
+      ar = irDefArity d
+    in if ar <= 0 then
+      Ok (Nothing, st)
+    else
+      case lamParts ar body of
+        Nothing => Ok (Nothing, st)
+        Just p =>
+          let
+            binders = firstOf p
+            inner = secondOf p
+          in case emitExpr (fuel - 1) fams defMap binders st inner of
+            Err e => Err e
+            Ok em =>
+              let
+                params = paramBindLines binders 0
+                text = "define i64 @fn_" ++ strFromInt idx ++ "(" ++ String.join ", " (mapParamNames binders 0) ++ ") {\n" ++ joinLines params ++ joinLines em.emLines ++ "  ret i64 " ++ em.emVal ++ "\n}\n"
+              in Ok (Just text, { em.emState | lsFuncs = text :: em.emState.lsFuncs })
+
+lamParts : Int -> Ir -> Maybe (List IrBinder, Ir)
+lamParts n e =
+  if n <= 0 then
+    Just ([], e)
+  else
+    case e of
+      IrLam bs _ body =>
+        let
+          k = count bs
+        in if k <= 0 || k > n then
+          Nothing
+        else
+          case lamParts (n - k) body of
+            Nothing => Nothing
+            Just p => Just (append bs (firstOf p), secondOf p)
+      _ => Nothing
+
+paramBindLines : List IrBinder -> Int -> List String
+paramBindLines [] _ = []
+paramBindLines (b :: bs) i =
+  let
+    p = "%a" ++ strFromInt i
+    l1 = "  " ++ binderAddr b ++ " = alloca i64"
+    l2 = "  store i64 " ++ p ++ ", i64* " ++ binderAddr b
+  in l1 :: l2 :: paramBindLines bs (i + 1)
+
+mapParamNames : List IrBinder -> Int -> List String
+mapParamNames [] _ = []
+mapParamNames (_ :: bs) i = ("i64 %a" ++ strFromInt i) :: mapParamNames bs (i + 1)
+
+emitEntry : Int -> List FamShape -> List (String, (Int, Int)) -> IrEntry -> Bool -> LlState -> Result (String, LlState)
 emitEntry fuel fams defMap entry printResult st =
   case irEntryShowOf entry of
     IrRt sym =>
@@ -276,7 +336,7 @@ emitEntry fuel fams defMap entry printResult st =
 -- ---------------------------------------------------------------
 -- 表达式
 -- ---------------------------------------------------------------
-emitExpr : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Result Emitted
+emitExpr : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Ir -> Result Emitted
 emitExpr fuel fams defMap env st ir =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -290,11 +350,11 @@ emitExpr fuel fams defMap env st ir =
       IrGlobal name =>
         case List.lookupPair name defMap of
           Nothing => Err (llvmErrText (LlvmInternal ("unknown global: " ++ name)))
-          Just i =>
+          Just p =>
             let
               n = st.lsNext
               t = tmpName "v" n
-            in Ok (Emitted ["  " ++ t ++ " = load i64, i64* " ++ cafName i] t { st | lsNext = n + 1 })
+            in Ok (Emitted ["  " ++ t ++ " = load i64, i64* " ++ cafName (firstOf p)] t { st | lsNext = n + 1 })
       IrInt n =>
         let
           a = st.lsNext
@@ -350,7 +410,7 @@ emitExpr fuel fams defMap env st ir =
           st1 = { st | lsNext = n + 1 }
         in emitClosure (fuel - 1) fams defMap env st1 [b] prim
 
-emitApp : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Result Emitted
+emitApp : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Ir -> Result Emitted
 emitApp fuel fams defMap env st ir =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -362,8 +422,8 @@ emitApp fuel fams defMap env st ir =
     in case head of
       IrLam binders _ body => applyLam (fuel - 1) fams defMap env st binders args body
       IrRt sym => emitRtApp (fuel - 1) fams defMap env st sym args
+      IrGlobal name => emitGlobalApp (fuel - 1) fams defMap env st name args
       IrVar _ => applyGeneric (fuel - 1) fams defMap env st head args
-      IrGlobal _ => applyGeneric (fuel - 1) fams defMap env st head args
       IrCtor _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
       IrProj _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
       IrRecUpd _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
@@ -382,7 +442,33 @@ emitApp fuel fams defMap env st ir =
       IrConcatMany _ => applyGeneric (fuel - 1) fams defMap env st head args
       IrEffThunk _ _ _ _ _ => applyGeneric (fuel - 1) fams defMap env st head args
 
-applyGeneric : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> List Ir -> Result Emitted
+-- | 顶层全局的饱和调用：直接跳到 `@fn_<idx>`，不再为每次调用构造中间闭包。
+emitGlobalApp : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> String -> List Ir -> Result Emitted
+emitGlobalApp fuel fams defMap env st name args =
+  if fuel <= 0 then
+    Err "llvm codegen fuel exhausted"
+  else
+    case List.lookupPair name defMap of
+      Just p =>
+        let
+          idx = firstOf p
+          ar = secondOf p
+        in if ar > 0 && count args == ar then
+          case emitArgs (fuel - 1) fams defMap env st args of
+            Err e => Err e
+            Ok a =>
+              let
+                n = a.t3_2.lsNext
+                r = tmpName "dc" n
+                callArgs = String.join ", " (map (\v => "i64 " ++ v) a.t3_1)
+                line = "  " ++ r ++ " = call i64 @fn_" ++ strFromInt idx ++ "(" ++ callArgs ++ ")"
+                st1 = { a.t3_2 | lsNext = n + 1 }
+              in Ok (Emitted (append a.t3_0 [line]) r st1)
+        else
+          applyGeneric (fuel - 1) fams defMap env st (IrGlobal name) args
+      Nothing => applyGeneric (fuel - 1) fams defMap env st (IrGlobal name) args
+
+applyGeneric : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Ir -> List Ir -> Result Emitted
 applyGeneric fuel fams defMap env st head args =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -411,7 +497,7 @@ applyGeneric fuel fams defMap env st head args =
                     )
           )
 
-applyRest : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> List Ir -> Result (List String, String, LlState)
+applyRest : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> String -> List Ir -> Result (List String, String, LlState)
 applyRest fuel _ _ _ st v [] =
   if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], v, st)
 applyRest fuel fams defMap env st v (x :: xs) =
@@ -438,7 +524,7 @@ collectApps (IrApp _ f a) =
   in (firstOf p, append (secondOf p) [a])
 collectApps e = (e, [])
 
-applyLam : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List IrBinder -> List Ir -> Ir -> Result Emitted
+applyLam : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> List IrBinder -> List Ir -> Ir -> Result Emitted
 applyLam fuel fams defMap env st binders args body =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -468,7 +554,7 @@ listEmpty : List a -> Bool
 listEmpty [] = True
 listEmpty _ = False
 
-emitIf : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Ir -> Ir -> Result Emitted
+emitIf : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Ir -> Ir -> Ir -> Result Emitted
 emitIf fuel fams defMap env st c t e =
   bindE (emitExpr (fuel - 1) fams defMap env st c) (
       \cl =>
@@ -498,7 +584,7 @@ emitIf fuel fams defMap env st c t e =
               )
     )
 
-emitCase : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> IrTy -> Ir -> List IrAlt -> Result Emitted
+emitCase : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> IrTy -> Ir -> List IrAlt -> Result Emitted
 emitCase fuel fams defMap env st _scrutTy sc alts =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -565,7 +651,7 @@ firstArm : (CaseArm -> Bool) -> List CaseArm -> Maybe CaseArm
 firstArm _ [] = Nothing
 firstArm pred (a :: rest) = if pred a then Just a else firstArm pred rest
 
-emitArms : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> String -> String -> String -> Int -> List (IrAlt, Int) -> Result (List String, LlState)
+emitArms : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> String -> String -> String -> String -> Int -> List (IrAlt, Int) -> Result (List String, LlState)
 emitArms fuel _ _ _ st _ _ _ _ _ [] =
   if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], st)
 emitArms fuel fams defMap env st p sv resAddr joinL n ((alt, k) :: rest) =
@@ -576,7 +662,7 @@ emitArms fuel fams defMap env st p sv resAddr joinL n ((alt, k) :: rest) =
         Err e => Err e
         Ok r => Ok (append (firstOf q) (firstOf r), secondOf r)
 
-emitArm : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> String -> String -> String -> Int -> IrAlt -> Int -> Result (List String, LlState)
+emitArm : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> String -> String -> String -> String -> Int -> IrAlt -> Int -> Result (List String, LlState)
 emitArm fuel fams defMap env st p sv resAddr joinL n alt k =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -615,7 +701,7 @@ fieldBindLines p (b :: bs) i base =
     l3 = "  store i64 " ++ v ++ ", i64* " ++ binderAddr b
   in l0 :: l1 :: l2 :: l3 :: fieldBindLines p bs (i + 1) base
 
-emitNatCase : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Result Emitted
+emitNatCase : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Ir -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Result Emitted
 emitNatCase fuel fams defMap env st sc zeroA succA catchA =
   bindE (emitExpr (fuel - 1) fams defMap env st sc) (
       \sl =>
@@ -654,7 +740,7 @@ emitNatCase fuel fams defMap env st sc zeroA succA catchA =
                         in Ok (Emitted (append sl (append pre (append zeroLines recLines))) res (secondOf s))
     )
 
-emitMaybeAlt : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Maybe String -> String -> String -> Maybe IrAlt -> Result (List String, LlState)
+emitMaybeAlt : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Maybe String -> String -> String -> Maybe IrAlt -> Result (List String, LlState)
 emitMaybeAlt fuel _ _ _ st _ _ _ Nothing =
   if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], st)
 emitMaybeAlt fuel fams defMap env st bindVal resAddr joinL (Just alt) =
@@ -678,7 +764,7 @@ emitMaybeAlt fuel fams defMap env st bindVal resAddr joinL (Just alt) =
         (\bl => \bv => \st1 => Ok (append [storeLine] (append bl ["  store i64 " ++ bv ++ ", i64* " ++ resAddr]), st1))
     _ => Err "llvm target: alternative with multiple binders is not implemented"
 
-emitConcatMany : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List Ir -> Result Emitted
+emitConcatMany : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> List Ir -> Result Emitted
 emitConcatMany fuel _ _ _ st [] =
   if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok (Emitted [] "1" st)
 emitConcatMany fuel fams defMap env st (p :: ps) =
@@ -691,7 +777,7 @@ emitConcatMany fuel fams defMap env st (p :: ps) =
               _ => bindE (emitConcatMany (fuel - 1) fams defMap env st1 ps) (\rl => \rv => \st2 => emitRtAppDirect (fuel - 1) fams defMap env st2 (append pl rl) "rt_concat" 2 [pv, rv])
     )
 
-emitCtor : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> String -> String -> List Ir -> Result Emitted
+emitCtor : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> String -> String -> List Ir -> Result Emitted
 emitCtor fuel fams defMap env st fam ctor args =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -746,7 +832,7 @@ fieldStoreLines q (v :: vs) i base =
     st = "  store i64 " ++ v ++ ", i64* " ++ g
   in line :: st :: fieldStoreLines q vs (i + 1) base
 
-emitProj : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> String -> String -> Result Emitted
+emitProj : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Ir -> String -> String -> Result Emitted
 emitProj fuel fams defMap env st e fam field =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -770,7 +856,7 @@ emitProj fuel fams defMap env st e fam field =
                       in Ok (Emitted (append el lines) r { st1 | lsNext = n + 1 })
               )
 
-emitRecUpd : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Ir -> String -> List (String, Ir) -> Result Emitted
+emitRecUpd : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Ir -> String -> List (String, Ir) -> Result Emitted
 emitRecUpd fuel fams defMap env st e fam updates =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -820,7 +906,7 @@ copyFieldLines op q size i base =
       l4 = "  store i64 " ++ v ++ ", i64* " ++ g2
     in l1 :: l2 :: l3 :: l4 :: copyFieldLines op q size (i + 1) base
 
-emitUpdates : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List (String, Ir) -> Result (List String, List (String, String), LlState)
+emitUpdates : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> List (String, Ir) -> Result (List String, List (String, String), LlState)
 emitUpdates fuel _ _ _ st [] =
   if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], [], st)
 emitUpdates fuel fams defMap env st ((name, e) :: rest) =
@@ -845,7 +931,7 @@ updateStore q shape name v base =
         "  store i64 " ++ v ++ ", i64* " ++ g
       ]
 
-emitArgs : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List Ir -> Result (List String, List String, LlState)
+emitArgs : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> List Ir -> Result (List String, List String, LlState)
 emitArgs fuel _ _ _ st [] = if fuel <= 0 then Err "llvm codegen fuel exhausted" else Ok ([], [], st)
 emitArgs fuel fams defMap env st (x :: xs) =
   bindE (emitExpr (fuel - 1) fams defMap env st x) (
@@ -858,7 +944,7 @@ emitArgs fuel fams defMap env st (x :: xs) =
     )
 
 -- | 直接调用 C 运行期函数并登记 `declare`。
-emitRtAppDirect : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List String -> String -> Int -> List String -> Result Emitted
+emitRtAppDirect : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> List String -> String -> Int -> List String -> Result Emitted
 emitRtAppDirect _ _ _ _ st argLines name arity vals =
   let
     n = st.lsNext
@@ -868,7 +954,7 @@ emitRtAppDirect _ _ _ _ st argLines name arity vals =
     st1 = { st | lsNext = n + 1, lsDecls = declareOf name arity :: st.lsDecls }
   in Ok (Emitted (append argLines [line]) r st1)
 
-emitRtApp : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> IrRtSym -> List Ir -> Result Emitted
+emitRtApp : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> IrRtSym -> List Ir -> Result Emitted
 emitRtApp fuel fams defMap env st sym args =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -883,7 +969,7 @@ emitRtApp fuel fams defMap env st sym args =
 -- ---------------------------------------------------------------
 -- 运行期函数值（`IrRt` 作为一等函数）
 -- ---------------------------------------------------------------
-emitRtValue : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> IrRtSym -> Result Emitted
+emitRtValue : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> IrRtSym -> Result Emitted
 emitRtValue fuel fams defMap env st sym =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -969,7 +1055,7 @@ rtWrapperCopyLine i =
 -- ---------------------------------------------------------------
 -- 闭包
 -- ---------------------------------------------------------------
-emitClosure : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> List IrBinder -> Ir -> Result Emitted
+emitClosure : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> List IrBinder -> Ir -> Result Emitted
 emitClosure fuel fams defMap env st binders body =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
@@ -979,7 +1065,7 @@ emitClosure fuel fams defMap env st binders body =
       [b] => emitCodeAndClosure (fuel - 1) fams defMap env st (Just b) body
       b :: rest => emitClosure (fuel - 1) fams defMap env st [b] (IrLam rest Nothing body)
 
-emitCodeAndClosure : Int -> List FamShape -> List (String, Int) -> List IrBinder -> LlState -> Maybe IrBinder -> Ir -> Result Emitted
+emitCodeAndClosure : Int -> List FamShape -> List (String, (Int, Int)) -> List IrBinder -> LlState -> Maybe IrBinder -> Ir -> Result Emitted
 emitCodeAndClosure fuel fams defMap env st binderM body =
   if fuel <= 0 then
     Err "llvm codegen fuel exhausted"
