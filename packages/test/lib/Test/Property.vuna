@@ -62,7 +62,7 @@ genChar alphabet =
 
 -- | 最多 `maxLen` 个字符的字符串。
 export genString : String -> Int -> Gen String
-genString alphabet maxLen = mapGen (join "") (genList maxLen (genChar alphabet))
+genString alphabet maxLen = mapGen (join "") $ genList maxLen $ genChar alphabet
 
 -- | 最多 `maxLen` 个元素的列表。
 export genList : Int -> Gen a -> Gen (List a)
@@ -95,7 +95,7 @@ genPair ga gb = Gen (\seed, size => (ga.genRun seed size, gb.genRun (seed + 1) s
 export oneOfGen : a -> List (Gen a) -> Gen a
 oneOfGen fallback gens =
   Gen
-    (\seed, size => (nthGen (genConst fallback) gens (nonNegMod seed (natToInt (length gens)))).genRun seed size)
+    (\seed, size => (nthGen (genConst fallback) gens $ nonNegMod seed $ natToInt $ length gens).genRun seed size)
 
 -- | 内部：按下标取生成器（空表回退到 `fallback`）。
 nthGen : Gen a -> List (Gen a) -> Int -> Gen a
@@ -250,7 +250,7 @@ runSamples p pred remaining =
     else
       let
         shrunk = shrinkValue p.propertyShrink pred value 1000
-      in PropertyResult False p.propertyRuns (Just (Counterexample seed size value shrunk.ssValue shrunk.ssSteps p.propertyRuns))
+      in PropertyResult False p.propertyRuns $ Just $ Counterexample seed size value shrunk.ssValue shrunk.ssSteps p.propertyRuns
 
 -- | 内部：贪心收缩；没有更小的失败候选或燃料耗尽即停止。
 shrinkValue : Shrink a -> (a -> Bool) -> a -> Int -> ShrinkState a

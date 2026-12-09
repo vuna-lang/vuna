@@ -33,7 +33,7 @@ isDictValue ec (VNeutral n) =
 isDictValue ec _ = False
 
 isDictFamily : Ec -> String -> Bool
-isDictFamily ec g = memName g (map (\c => dictTypeName (dtClassName c)) (ecClasses ec))
+isDictFamily ec g = memName g $ map (\c => dictTypeName (dtClassName c)) $ ecClasses ec
 
 -- 实例搜索：
 --   1. 先查**局部上下文**里的字典 binder（实例方法体的 tele ctx 字典）；
@@ -113,7 +113,7 @@ findClass cn (c :: rest) = if dtClassName c == cn then Just c else findClass cn 
 famOfClass : Ec -> String -> Maybe String
 famOfClass ec cn =
   case findClass cn (ecClasses ec) of
-    Just c => Just (dictTypeName (dtClassName c))
+    Just c => Just $ dictTypeName $ dtClassName c
     Nothing => Nothing
 
 -- | 判断类名列表里是否有某个类的字典族名等于给定族名。
@@ -171,7 +171,7 @@ viaWrapperData ec fam w wargs =
 -- | 对可去装箱的单构造子包装族，取唯一保留字段的域作为 via 字段类型。
 viaWrapperShape : Ec -> DtData -> List Value -> Maybe Value
 viaWrapperShape ec d wargs =
-  if memName (dtDataName d) (unboxedFamilySet (ecDatas ec)) then
+  if memName (dtDataName d) $ unboxedFamilySet $ ecDatas ec then
     case dtDataCtors d of
       [] => Nothing
       c :: _ => viaFieldType ec d c wargs
@@ -217,7 +217,7 @@ tryViaArgs globals ctx depth ec sp fam (arg :: rest) idx =
     Nothing => tryViaArgs globals ctx depth ec sp fam rest (idx + 1)
     Just fieldTy =>
       Vunac.Base.Check.bind
-        (searchInstFuel globals ctx (depth - 1) ec (VNeutral (NGlobal fam (replaceAt idx fieldTy (arg :: rest)))) sp)
+        (searchInstFuel globals ctx (depth - 1) ec (VNeutral $ NGlobal fam $ replaceAt idx fieldTy (arg :: rest)) sp)
         (\p => OkC (Just p))
 
 -- 实例搜索的候选集合——按 `dom` 的字典族**精确取桶**，不扫全实例表。
@@ -279,7 +279,7 @@ exhaustedInstance ec dom sp =
 -- 诊断用：把值按当前解渲染成类型文本。`showValue` 不解元变量，会把已解出的类型显示成
 -- `?N`（插值缺实例时最需要的是真实类型名，例如 `Foo`）。
 showResolvedValue : Ec -> Value -> String
-showResolvedValue ec v = showTerm (zonkTerm ec 0 (quote 0 (forceVal ec v)))
+showResolvedValue ec v = showTerm $ zonkTerm ec 0 $ quote 0 $ forceVal ec v
 
 -- 未解字典目标里第一个插值目标（诊断用）——`Elab.Driver` 在报“未解元变量”之前
 -- 先命中它，给出可操作的 `TC_InterpNoInstance`（类型参数已确定的那些）。
@@ -354,7 +354,7 @@ solveLocalDictGoalsGo ctx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: re
             if lvl >= cdepth then
               solveLocalDictGoalsGo ctx ec rest (g :: kept)
             else
-              case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (lvl + 1) m [] (VNeutral (NVar name lvl [])) of
+              case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (lvl + 1) m [] $ VNeutral $ NVar name lvl [] of
                 OkC sols2 => solveLocalDictGoalsGo ctx (ecPutSols ec1 (solsList sols2)) rest kept
                 ErrC _e => solveLocalDictGoalsGo ctx ec rest (g :: kept)
 
@@ -398,7 +398,7 @@ valueDictFamily _ = ""
 -- 候选直接取 `Dict_Interp` 的族桶（桶键即实例头族名），不扫全表。
 export hasSpecificInterpInstance : Ec -> String -> Bool
 hasSpecificInterpInstance ec tyName =
-  hasSpecificInterpInstanceGo tyName (ecInstsFamily ec (dictTypeName interpTypeName))
+  hasSpecificInterpInstanceGo tyName $ ecInstsFamily ec $ dictTypeName interpTypeName
 
 hasSpecificInterpInstanceGo : String -> List DtInst -> Bool
 hasSpecificInterpInstanceGo tyName [] = False
@@ -802,14 +802,14 @@ ctxMemberProofUnifyGo ctx ((name, ty) :: rest) idx ec dom =
 solveRowMeta : Ec -> Int -> Int -> Value -> Check Ec
 solveRowMeta ec depth m v =
   case solveMeta (ecDefTbl ec) (ecSolsP ec) depth m [] v of
-    OkC sols2 => OkC (ecPutSols ec (solsList sols2))
+    OkC sols2 => OkC $ ecPutSols ec $ solsList sols2
     ErrC e => ErrC e
 
 export resolveRowGoalsCtx : List (String, Term) -> Ctx -> Ec -> Span -> Check Ec
 resolveRowGoalsCtx globals ctx ec sp = resolveRowGoalsCtxGo globals ctx sp (ecPendingList ec) ec []
 
 resolveRowGoalsCtxGo : List (String, Term) -> Ctx -> Span -> List Constraint -> Ec -> List Constraint -> Check Ec
-resolveRowGoalsCtxGo globals ctx sp [] ec kept = OkC (ecPutPending ec (reverse kept))
+resolveRowGoalsCtxGo globals ctx sp [] ec kept = OkC $ ecPutPending ec $ reverse kept
 resolveRowGoalsCtxGo globals ctx sp ((c@(Constraint cid kind m dom cspan cdepth)) :: rest) ec kept =
   case isMemberDomain ec dom of
     True =>
@@ -955,7 +955,7 @@ tryResolveDictGoal globals ec (Constraint cid kind m dom cspan cdepth) forced =
             -- 短路径成缺实例，这里视作「本轮解不动」（保留目标待后续提升）。
             OkC (instTerm, ec2) =>
               case solveMeta (ecDefTbl ec2) (ecSolsP ec2) cdepth m [] (eval [] instTerm) of
-                OkC sols2 => Just (ecPutSols ec2 (solsList sols2))
+                OkC sols2 => Just $ ecPutSols ec2 $ solsList sols2
                 ErrC _e => Nothing
             ErrC e => Nothing
 
@@ -996,7 +996,7 @@ dictArgKinds ec dom =
         Just dd =>
           case dtDataCtors dd of
             [] => Nothing
-            c :: _ => Just (ctorParamKinds ec (forceVal ec (eval [] (dtCtorType c))) 0 [])
+            c :: _ => Just (ctorParamKinds ec (forceVal ec $ eval [] $ dtCtorType c) 0 [])
 
 -- 构造子类型的前导隐式 binder 就是类参数（字段 binder 都显式，`foldPiFieldTys` 保证）。
 ctorParamKinds : Ec -> Value -> Int -> List Value -> List Value
@@ -1008,7 +1008,7 @@ ctorParamKindsFuel fuel ec v lvl acc =
     reverse acc
   else
     case v of
-      VPi name implicit _rig dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec (applyClosure clo (VNeutral (NVar name lvl [])))) (lvl + 1) (dom :: acc) else reverse acc
+      VPi name implicit _rig dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec $ applyClosure clo $ VNeutral $ NVar name lvl []) (lvl + 1) (dom :: acc) else reverse acc
       _ => reverse acc
 
 -- 第一个类参数的 kind（单参数路径与诊断共用）。
@@ -1032,7 +1032,7 @@ argHeadMatchesKind globals ec ctx forced argKind =
     VNeutral (NGlobal g []) =>
       case typeHeadLookup globals ec g of
         Just dictSig =>
-          case convEc ec (ctxDepth ctx) argKind (forceVal ec (eval [] dictSig)) of
+          case convEc ec (ctxDepth ctx) argKind $ forceVal ec $ eval [] dictSig of
             OkC _ec2 => True
             ErrC _e => False
         Nothing => True
@@ -1362,7 +1362,7 @@ firstUnsolvedMemberGoalGo ec [] = Nothing
 firstUnsolvedMemberGoalGo ec ((Constraint cid kind m dom cspan cdepth) :: rest) =
   if isMemberDomain ec dom then
     case metaLookup m (ecSolTbl ec) of
-      Nothing => Just (showValue (forceVal ec dom))
+      Nothing => Just $ showValue $ forceVal ec dom
       Just _ => firstUnsolvedMemberGoalGo ec rest
   else
     firstUnsolvedMemberGoalGo ec rest
@@ -1520,7 +1520,7 @@ ctxMemberWeakenGo ctx ((name, ty) :: rest) idx ec dom =
           case convEc ec (ctxDepth ctx) eGoal eAssump of
             ErrC _ => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
             OkC ec1 =>
-              case memberWeakenProof 64 ec1 (ctxDepth ctx) eGoal rGoal rAssump (VNeutral (NVar name idx [])) of
+              case memberWeakenProof 64 ec1 (ctxDepth ctx) eGoal rGoal rAssump $ VNeutral $ NVar name idx [] of
                 Nothing => ctxMemberWeakenGo ctx rest (idx + 1) ec dom
                 Just (proofVal, ec2) =>
                   Just (quoteWith (argRigsOfEc ec2) (ctxDepth ctx) proofVal, ec2)

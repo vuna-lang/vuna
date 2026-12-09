@@ -78,7 +78,7 @@ foldedRowsOf samples = sortFoldedRows (foldl addSampleRow [] samples)
 
 -- | 内部：把一个采样并入折叠表（栈名先反转成根在前，再用 `;` 连接）。
 addSampleRow : List FoldedRow -> CpuSample -> List FoldedRow
-addSampleRow rows sample = matchRow rows (join ";" (reverse sample.cpuSampleFrames))
+addSampleRow rows sample = matchRow rows $ join ";" $ reverse sample.cpuSampleFrames
 
 -- | 内部：命中同名栈就计数 +1，否则追加一行（计数从 1 起）。
 matchRow : List FoldedRow -> String -> List FoldedRow

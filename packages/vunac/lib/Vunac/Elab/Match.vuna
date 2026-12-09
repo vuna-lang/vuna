@@ -107,7 +107,7 @@ multiToExprWith reach table clauses =
             \_ =>
               let
                 names = paramNames n
-              in Vunac.Base.Check.bind (buildColumnExpr table clauses names (firstPatSpan clauses) (coverageFuelFor (matrixOf clauses))) (\body => OkC (wrapLambdas names body))
+              in Vunac.Base.Check.bind (buildColumnExpr table clauses names (firstPatSpan clauses) $ coverageFuelFor $ matrixOf clauses) (\body => OkC (wrapLambdas names body))
           )
 
 -- | 每个子句必须匹配到前面子句没覆盖的值。
@@ -168,7 +168,7 @@ stripAsPat p = p
 
 arityOf : List (List Pat, Expr) -> Maybe Int
 arityOf [] = Nothing
-arityOf ((pats, body) :: rest) = Just (natToInt (length pats))
+arityOf ((pats, body) :: rest) = Just $ natToInt $ length pats
 
 paramNames : Int -> List String
 paramNames n = paramNamesGo (n - 0) n []
@@ -203,11 +203,11 @@ litAltExprGo table clauses pos restParams fb fuel =
         case p of
           PVar _pname _psp => buildColumnExpr table (prepVarColumn pos clauses) restParams fb (fuel - 1)
           PWild _psp => buildColumnExpr table (stripFirstCol clauses) restParams fb (fuel - 1)
-          PAs _ _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PCon _ _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PInt _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PStr _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
-          PRecord _ _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") (detachedNodeRef (Span "" 0 0 0 0 0 0))) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] (detachedNodeRef (patSpan p))) bodyExpr restExpr (detachedNodeRef (patSpan p)))))
+          PAs _ _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
+          PCon _ _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
+          PInt _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
+          PStr _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
+          PRecord _ _ _ => Vunac.Base.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Base.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
       -- 该字面量分支的子矩阵不只是「当前行 + 剩余列」——同一字面量的后续行与
       -- 变量/通配行也匹配这个字面量，必须一起进入子矩阵，否则内层列会缺分支
       -- （`TCon "a" [] => ...; TCon "b" _ => ...; TCon _ _ => ...` 报 missing Cons，
@@ -261,7 +261,7 @@ litPatMatches _ p = False
 litPatExpr : Pat -> Expr
 litPatExpr (PInt n sp) = EInt n sp
 litPatExpr (PStr s sp) = EStr s sp
-litPatExpr _ = EInt 0 (detachedNodeRef (Span "" 0 0 0 0 0 0))
+litPatExpr _ = EInt 0 $ detachedNodeRef $ Span "" 0 0 0 0 0 0
 
 -- | 模式矩阵的列下降：按当前列（`pos`）的模式形态分派成 case / if 表达式。
 buildColumnExpr : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> Span -> Int -> Check Expr
@@ -340,7 +340,7 @@ ctorColumn table clauses pos restParams fbSp fuel =
           let
             caseSp = firstPatSpan clauses
           in case familyCoverVerdict table (matrixHeads clauses) of
-            CoverProved => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) alts (detachedNodeRef caseSp))
+            CoverProved => OkC $ ECase (EVar (pos) (detachedNodeRef caseSp)) alts $ detachedNodeRef caseSp
             _ => Vunac.Base.Check.bind (fallbackAltList table pos clauses restParams fbSp (fuel - 1)) (\fbAlts => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) (append alts fbAlts) (detachedNodeRef caseSp)))
       )
 
@@ -518,7 +518,7 @@ allEmptyPats (c :: rest) =
 
 bodyOfFirst : List (List Pat, Expr) -> Expr
 bodyOfFirst ((pats, body) :: rest) = body
-bodyOfFirst [] = EInt 0 (detachedNodeRef (Span "" 0 0 0 0 0 0))
+bodyOfFirst [] = EInt 0 $ detachedNodeRef $ Span "" 0 0 0 0 0 0
 
 isVarPatD : Pat -> Bool
 isVarPatD p = patIsBinder p
@@ -676,7 +676,7 @@ matrixHeads clauses =
   let
     heads = ctorHeads clauses
   in if memName natZeroCtor heads || memName natSuccCtor heads then
-    nubNames (append heads (natPatHeads clauses))
+    nubNames $ append heads $ natPatHeads clauses
   else
     heads
 
@@ -702,7 +702,7 @@ ctorAltListGo table clauses (cname :: rest) pos restParams fbSp fuel =
       -- 合成 alt 的构造子 span 指回源模式：alt 上的诊断（参数过多/过少）才能报出位置。
       headSp = ctorHeadSpan clauses cname fbSp
       expanded = clausesForCtor cname branchPats pos clauses
-    in Vunac.Base.Check.bind (buildColumnExpr table expanded subParams fbSp (fuel - 1)) (\bodyExpr => Vunac.Base.Check.bind (ctorAltListGo table clauses rest pos restParams fbSp (fuel - 1)) (\tail => OkC ((::) (Alt (PCon (cname) branchPats (detachedNodeRef headSp)) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))) tail)))
+    in Vunac.Base.Check.bind (buildColumnExpr table expanded subParams fbSp (fuel - 1)) (\bodyExpr => Vunac.Base.Check.bind (ctorAltListGo table clauses rest pos restParams fbSp (fuel - 1)) (\tail => OkC ((::) (Alt (PCon (cname) branchPats (detachedNodeRef headSp)) bodyExpr $ detachedNodeRef $ Span "" 0 0 0 0 0 0) tail)))
 
 -- | 该构造子第一次出现在源模式里的位置；没有就回落到矩阵的 fallback span。
 ctorHeadSpan : List (List Pat, Expr) -> String -> Span -> Span
@@ -831,7 +831,7 @@ fallbackAltList table pos clauses restParams fbSp fuel =
   else
     case prepFallbacks pos (filterFallback clauses) of
       [] => OkC []
-      fbs => Vunac.Base.Check.bind (buildColumnExpr table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild (detachedNodeRef (Span "" 0 0 0 0 0 0))) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
+      fbs => Vunac.Base.Check.bind (buildColumnExpr table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild $ detachedNodeRef $ Span "" 0 0 0 0 0 0) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
 
 prepFallbacks : String -> List (List Pat, Expr) -> List (List Pat, Expr)
 prepFallbacks pos clauses = prepColumn False pos clauses

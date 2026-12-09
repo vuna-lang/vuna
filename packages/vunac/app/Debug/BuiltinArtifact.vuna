@@ -216,7 +216,7 @@ renderModule digest payload =
 -- | 模板字符串转义：反斜杠总是转义；`"` 转义；`$` 只在 `{` 前转义（避免插值，
 -- 其余 `$` 保持原样，与 fmt 的规范形式一致）。
 escapePayload : String -> String
-escapePayload s = strPack (escapeChars (strUnpack s))
+escapePayload s = strPack $ escapeChars $ strUnpack s
 
 escapeChars : List Int -> List Int
 escapeChars [] = []

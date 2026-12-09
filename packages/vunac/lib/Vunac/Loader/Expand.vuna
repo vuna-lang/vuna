@@ -252,5 +252,5 @@ macroArityMismatch : String -> Int -> List Expr -> NodeRef -> Check Expr
 macroArityMismatch name expected args sp =
   let
     expectedText = strFromInt expected
-    actualText = strFromInt (natToInt (length args))
+    actualText = strFromInt $ natToInt $ length args
   in rnAt3 (nodeRefSpan sp) (MacroArity name expectedText actualText) name expectedText actualText

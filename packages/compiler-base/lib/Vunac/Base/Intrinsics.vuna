@@ -1093,9 +1093,9 @@ baseIntrinsics =
     Intrinsic RtStrHash (IFun IStr IInt) OpStrHash True,
     Intrinsic RtEffectId (IFun IStr IInt) OpStrDispatchId True,
     Intrinsic RtStrAt (IFun IStr (IFun IInt IInt)) OpStrAt True,
-    Intrinsic RtStrSubstring (IFun IInt (IFun IInt (IFun IStr IStr))) OpStrSubstring True,
+    Intrinsic RtStrSubstring (IFun IInt $ IFun IInt $ IFun IStr IStr) OpStrSubstring True,
     Intrinsic RtStrShow (IFun IStr IStr) OpStrShow True,
-    Intrinsic RtErase (IPi "a" (IFun (IVar "a") (IVar "a"))) OpIdentity False,
+    Intrinsic RtErase (IPi "a" $ IFun (IVar "a") $ IVar "a") OpIdentity False,
     Intrinsic RtNatAdd (IFun INat (IFun INat INat)) OpNatAdd True,
     Intrinsic RtNatSub (IFun INat (IFun INat INat)) OpNatSub True,
     Intrinsic RtNatMul (IFun INat (IFun INat INat)) OpNatMul True,
@@ -1103,57 +1103,57 @@ baseIntrinsics =
     Intrinsic RtNatToInt (IFun INat IInt) OpNatToInt True,
     Intrinsic RtNatFromInt (IFun IInt INat) OpNatFromInt True,
     Intrinsic RtArrayLength (IPi "a" (IFun (IArray (IVar "a")) IInt)) OpNone True,
-    Intrinsic RtArrayEmpty (IPi "a" (IArray (IVar "a"))) OpNone True,
-    Intrinsic RtArrayGet (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IVar "a")))) OpNone True,
+    Intrinsic RtArrayEmpty (IPi "a" $ IArray $ IVar "a") OpNone True,
+    Intrinsic RtArrayGet (IPi "a" $ IFun (IArray (IVar "a")) $ IFun IInt $ IVar "a") OpNone True,
     Intrinsic
       RtArraySet
-      (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))))
+      (IPi "a" $ IFun (IArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IArray $ IVar "a")
       OpNone
       True,
     Intrinsic
       RtArrayInsertAt
-      (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))))
+      (IPi "a" $ IFun (IArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IArray $ IVar "a")
       OpNone
       True,
     Intrinsic
       RtArrayRemoveAt
-      (IPi "a" (IFun (IArray (IVar "a")) (IFun IInt (IArray (IVar "a")))))
+      (IPi "a" $ IFun (IArray (IVar "a")) $ IFun IInt $ IArray $ IVar "a")
       OpNone
       True,
-    Intrinsic RtArrayMake (IPi "a" (IFun IInt (IFun (IVar "a") (IArray (IVar "a"))))) OpNone True,
+    Intrinsic RtArrayMake (IPi "a" $ IFun IInt $ IFun (IVar "a") $ IArray $ IVar "a") OpNone True,
     Intrinsic
       RtPrimVecToArray
-      (IPiNat "n" (IPi "a" (IFun (IVec (IVar "n") (IVar "a")) (IArray (IVar "a")))))
+      (IPiNat "n" $ IPi "a" $ IFun (IVec (IVar "n") (IVar "a")) $ IArray $ IVar "a")
       OpNone
       True,
     Intrinsic
       RtPrimVecFromArray
-      (IPiNat "n" (IPi "a" (IFun (IArray (IVar "a")) (IVec (IVar "n") (IVar "a")))))
+      (IPiNat "n" $ IPi "a" $ IFun (IArray (IVar "a")) $ IVec (IVar "n") $ IVar "a")
       OpNone
       True,
     Intrinsic
       RtPrimVecGet
-      (IPiNat "n" (IPi "a" (IFun (IVec (IVar "n") (IVar "a")) (IFun IInt (IVar "a")))))
+      (IPiNat "n" $ IPi "a" $ IFun (IVec (IVar "n") (IVar "a")) $ IFun IInt $ IVar "a")
       OpNone
       True,
-    Intrinsic RtArrayFromList (IPi "a" (IFun (IList (IVar "a")) (IArray (IVar "a")))) OpNone True,
-    Intrinsic RtArrayToList (IPi "a" (IFun (IArray (IVar "a")) (IList (IVar "a")))) OpNone True,
+    Intrinsic RtArrayFromList (IPi "a" $ IFun (IList (IVar "a")) $ IArray $ IVar "a") OpNone True,
+    Intrinsic RtArrayToList (IPi "a" $ IFun (IArray (IVar "a")) $ IList $ IVar "a") OpNone True,
     Intrinsic
       RtEffectPerformId
-      (IPi "a" (IPi "b" (IFun IStr (IFun IStr (IFun IInt (IFun IInt (IFun (IVar "a") (IVar "b"))))))))
+      (IPi "a" $ IPi "b" $ IFun IStr $ IFun IStr $ IFun IInt $ IFun IInt $ IFun (IVar "a") $ IVar "b")
       OpNone
       True,
     Intrinsic
       RtEffectHandleId
-      (IPi "u" (IPi "a" (IPi "b" (IPi "ret" (IPi "h" (IFun IStr (IFun IStr (IFun IInt (IFun IInt (IFun (IVar "ret") (IFun (IVar "h") (IFun (IFun (IVar "u") (IVar "a")) (IFun (IVar "u") (IVar "b"))))))))))))))
+      (IPi "u" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IStr $ IFun IInt $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IFun (IVar "u") (IVar "a")) $ IFun (IVar "u") $ IVar "b")
       OpNone
       True,
-    Intrinsic RtEffectSelf (IPi "a" (IPi "b" (IFun (IFun IInt (IVar "a")) (IVar "b")))) OpNone True,
+    Intrinsic RtEffectSelf (IPi "a" $ IPi "b" $ IFun (IFun IInt (IVar "a")) $ IVar "b") OpNone True,
     Intrinsic RtCleanupPush (IFun (IFun IInt IInt) IInt) OpNone True,
     Intrinsic RtCleanupPop (IFun IInt IInt) OpNone True,
-    Intrinsic RtFail (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
-    Intrinsic RtAssert (IPi "a" (IFun IBool (IFun IStr (IFun (IVar "a") (IVar "a"))))) OpNone True,
-    Intrinsic RtTodo (IPi "a" (IFun IStr (IVar "a"))) OpNone True,
+    Intrinsic RtFail (IPi "a" $ IFun IStr $ IVar "a") OpNone True,
+    Intrinsic RtAssert (IPi "a" $ IFun IBool $ IFun IStr $ IFun (IVar "a") $ IVar "a") OpNone True,
+    Intrinsic RtTodo (IPi "a" $ IFun IStr $ IVar "a") OpNone True,
     Intrinsic RtEqInt (IFun IInt (IFun IInt IBool)) OpEqInt False,
     Intrinsic RtNeqInt (IFun IInt (IFun IInt IBool)) OpNeqInt False,
     Intrinsic RtEqStr (IFun IStr (IFun IStr IBool)) OpEqStr False,
@@ -1211,78 +1211,78 @@ effIntrinsics : List Intrinsic
 -- MutBuffer 的私有字节缓冲原语：类型 `@vuna@MBuffer` 不对用户开放。
 effIntrinsics =
   [
-    Intrinsic RtPrimToObj (IPi "a" (IFun (IVar "a") (IGlobal "Base.Effect.Core.Obj"))) OpNone False,
+    Intrinsic RtPrimToObj (IPi "a" $ IFun (IVar "a") $ IGlobal "Base.Effect.Core.Obj") OpNone False,
     Intrinsic
       RtPrimFromObj
-      (IPi "a" (IFun (IGlobal "Base.Effect.Core.Obj") (IVar "a")))
+      (IPi "a" $ IFun (IGlobal "Base.Effect.Core.Obj") $ IVar "a")
       OpNone
       False,
     Intrinsic RtEffTimeUs (IEffHost IInt) OpNone True,
     Intrinsic RtPrimEffSleep (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimMrefNew (IPi "a" (IFun (IVar "a") (ICell (IVar "a")))) OpNone False,
-    Intrinsic RtPrimMrefRead (IPi "a" (IFun (ICell (IVar "a")) (IEff (IVar "a")))) OpNone False,
+    Intrinsic RtPrimMrefNew (IPi "a" $ IFun (IVar "a") $ ICell $ IVar "a") OpNone False,
+    Intrinsic RtPrimMrefRead (IPi "a" $ IFun (ICell (IVar "a")) $ IEff $ IVar "a") OpNone False,
     Intrinsic
       RtPrimMrefWrite
-      (IPi "a" (IFun (ICell (IVar "a")) (IFun (IVar "a") (IEff IInt))))
+      (IPi "a" $ IFun (ICell (IVar "a")) $ IFun (IVar "a") $ IEff IInt)
       OpNone
       False,
     Intrinsic
       RtPrimMarrNew
-      (IPi "a" (IFun IInt (IFun (IVar "a") (IMArray (IVar "a")))))
+      (IPi "a" $ IFun IInt $ IFun (IVar "a") $ IMArray $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimMarrGet
-      (IPi "a" (IFun (IMArray (IVar "a")) (IFun IInt (IEff (IVar "a")))))
+      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IEff $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimMarrSet
-      (IPi "a" (IFun (IMArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IEff IInt)))))
+      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IEff IInt)
       OpNone
       False,
     Intrinsic RtPrimMarrLen (IPi "a" (IFun (IMArray (IVar "a")) IInt)) OpNone False,
     Intrinsic
       RtPrimMarrFromList
-      (IPi "a" (IFun (IList (IVar "a")) (IMArray (IVar "a"))))
+      (IPi "a" $ IFun (IList (IVar "a")) $ IMArray $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimMarrFromArray
-      (IPi "a" (IFun (IArray (IVar "a")) (IMArray (IVar "a"))))
+      (IPi "a" $ IFun (IArray (IVar "a")) $ IMArray $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimMarrToArray
-      (IPi "a" (IFun (IMArray (IVar "a")) (IArray (IVar "a"))))
+      (IPi "a" $ IFun (IMArray (IVar "a")) $ IArray $ IVar "a")
       OpNone
       False,
-    Intrinsic RtPrimDynNew (IPi "a" (IFun IInt (IMDynArray (IVar "a")))) OpNone False,
+    Intrinsic RtPrimDynNew (IPi "a" $ IFun IInt $ IMDynArray $ IVar "a") OpNone False,
     Intrinsic
       RtPrimDynGet
-      (IPi "a" (IFun (IMDynArray (IVar "a")) (IFun IInt (IEff (IVar "a")))))
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IEff $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimDynSet
-      (IPi "a" (IFun (IMDynArray (IVar "a")) (IFun IInt (IFun (IVar "a") (IEff IInt)))))
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IEff IInt)
       OpNone
       False,
     Intrinsic
       RtPrimDynPush
-      (IPi "a" (IFun (IMDynArray (IVar "a")) (IFun (IVar "a") (IEff IInt))))
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun (IVar "a") $ IEff IInt)
       OpNone
       False,
     Intrinsic RtPrimDynLen (IPi "a" (IFun (IMDynArray (IVar "a")) IInt)) OpNone False,
-    Intrinsic RtPrimDynClear (IPi "a" (IFun (IMDynArray (IVar "a")) (IEff IInt))) OpNone False,
+    Intrinsic RtPrimDynClear (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IEff IInt) OpNone False,
     Intrinsic
       RtPrimDynToArray
-      (IPi "a" (IFun (IMDynArray (IVar "a")) (IArray (IVar "a"))))
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IArray $ IVar "a")
       OpNone
       False,
     Intrinsic RtPrimMbufNew (IFun IInt IMBuffer) OpNone False,
-    Intrinsic RtPrimMbufAppend (IFun IMBuffer (IFun IStr (IEff IInt))) OpNone False,
-    Intrinsic RtPrimMbufAppendChar (IFun IMBuffer (IFun IInt (IEff IInt))) OpNone False,
+    Intrinsic RtPrimMbufAppend (IFun IMBuffer $ IFun IStr $ IEff IInt) OpNone False,
+    Intrinsic RtPrimMbufAppendChar (IFun IMBuffer $ IFun IInt $ IEff IInt) OpNone False,
     Intrinsic RtPrimMbufLen (IFun IMBuffer IInt) OpNone False,
     Intrinsic RtPrimMbufClear (IFun IMBuffer (IEff IInt)) OpNone False,
     Intrinsic RtPrimMbufToString (IFun IMBuffer IStr) OpNone False,
@@ -1300,7 +1300,7 @@ effIntrinsics =
     Intrinsic RtPrimEffGetArgs (IEffHost (IList IStr)) OpNone False,
     Intrinsic
       RtHostTryReadFileRange
-      (IFun IStr (IFun IInt (IFun IInt (IEffHost IStr))))
+      (IFun IStr $ IFun IInt $ IFun IInt $ IEffHost IStr)
       OpNone
       False,
     Intrinsic RtHostFileExists (IFun IStr (IEffHost IBool)) OpNone False,
@@ -1308,20 +1308,20 @@ effIntrinsics =
     Intrinsic RtHostFileSize (IFun IStr (IEffHost IInt)) OpNone False,
     Intrinsic RtPrimEffHostStatus (IEffHost IInt) OpNone False,
     Intrinsic RtHostTryReadFile (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic RtHostTryWriteFile (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic RtHostTryWriteFileAtomic (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic RtHostTryReadDir (IFun IStr (IEffHost (IList IStr))) OpNone False,
+    Intrinsic RtHostTryWriteFile (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
+    Intrinsic RtHostTryWriteFileAtomic (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
+    Intrinsic RtHostTryReadDir (IFun IStr $ IEffHost $ IList IStr) OpNone False,
     Intrinsic RtHostTryIsDirectory (IFun IStr (IEffHost IBool)) OpNone False,
     Intrinsic RtHostTryMakeDir (IFun IStr (IEffHost IInt)) OpNone False,
     Intrinsic RtHostTryRemoveFile (IFun IStr (IEffHost IInt)) OpNone False,
     Intrinsic RtHostTryRemoveTree (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostTryRename (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic RtHostTrySymlink (IFun IStr (IFun IStr (IEffHost IInt))) OpNone False,
+    Intrinsic RtHostTryRename (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
+    Intrinsic RtHostTrySymlink (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
     Intrinsic RtHostTryMakeDirExclusive (IFun IStr (IEffHost IInt)) OpNone False,
     Intrinsic RtHostIsTty (IEffHost IBool) OpNone False,
-    Intrinsic RtHostTryRunIn (IFun IStr (IFun (IList IStr) (IEffHost IInt))) OpNone False,
+    Intrinsic RtHostTryRunIn (IFun IStr $ IFun (IList IStr) $ IEffHost IInt) OpNone False,
     Intrinsic RtPrimEffExit (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffRunIn (IFun IStr (IFun (IList IStr) (IEffHost IInt))) OpNone False,
+    Intrinsic RtPrimEffRunIn (IFun IStr $ IFun (IList IStr) $ IEffHost IInt) OpNone False,
     Intrinsic RtEffTimeUsHost (IEffHost IInt) OpNone True,
     Intrinsic RtHostSleep (IFun IInt (IEffHost IInt)) OpNone False,
     Intrinsic RtHostGetenv (IFun IStr (IEffHost IStr)) OpNone False,
@@ -1338,13 +1338,13 @@ effIntrinsics =
     Intrinsic RtPrimEffSpawnPiped (IFun (IList IStr) (IEffHost IInt)) OpNone False,
     Intrinsic
       RtPrimEffSpawnPty
-      (IFun IInt (IFun IInt (IFun (IList IStr) (IEffHost IInt))))
+      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IEffHost IInt)
       OpNone
       False,
-    Intrinsic RtPrimEffChildWrite (IFun IInt (IFun IStr (IEffHost IInt))) OpNone False,
-    Intrinsic RtPrimEffChildRead (IFun IInt (IFun IInt (IFun IInt (IEffHost IStr)))) OpNone False,
+    Intrinsic RtPrimEffChildWrite (IFun IInt $ IFun IStr $ IEffHost IInt) OpNone False,
+    Intrinsic RtPrimEffChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IEffHost IStr) OpNone False,
     Intrinsic RtPrimEffChildClose (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffChildResize (IFun IInt (IFun IInt (IFun IInt (IEffHost IInt)))) OpNone False,
+    Intrinsic RtPrimEffChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IEffHost IInt) OpNone False,
     Intrinsic RtPrimEffWait (IFun IInt (IEffHost IInt)) OpNone False,
     Intrinsic RtPrimEffGetenv (IFun IStr (IEffHost IStr)) OpNone False,
     Intrinsic RtPrimEffGetcwd (IEffHost IStr) OpNone False,
@@ -1362,15 +1362,15 @@ threadIntrinsics =
   [
     Intrinsic
       RtPrimEffThreadSpawn
-      (IPi "a" (IFun (IFun IInt (IVar "a")) (IEff (IThread (IVar "a")))))
+      (IPi "a" $ IFun (IFun IInt (IVar "a")) $ IEff $ IThread $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimEffThreadJoin
-      (IPi "a" (IFun (IThread (IVar "a")) (IEff (IVar "a"))))
+      (IPi "a" $ IFun (IThread (IVar "a")) $ IEff $ IVar "a")
       OpNone
       False,
-    Intrinsic RtPrimEffThreadDetach (IPi "a" (IFun (IThread (IVar "a")) (IEff IInt))) OpNone False,
+    Intrinsic RtPrimEffThreadDetach (IPi "a" $ IFun (IThread (IVar "a")) $ IEff IInt) OpNone False,
     Intrinsic RtPrimEffThreadYield (IEff IInt) OpNone False,
     Intrinsic RtPrimEffThreadId (IEff IInt) OpNone False,
     Intrinsic RtPrimEffThreadParallelism (IEff IInt) OpNone False,
@@ -1379,17 +1379,17 @@ threadIntrinsics =
     Intrinsic RtPrimEffMutexTryLock (IFun IMutex (IEff IBool)) OpNone False,
     Intrinsic RtPrimEffMutexUnlock (IFun IMutex (IEff IInt)) OpNone False,
     Intrinsic RtPrimEffCondvarNew (IEff ICondvar) OpNone False,
-    Intrinsic RtPrimEffCondvarWait (IFun ICondvar (IFun IMutex (IEff IInt))) OpNone False,
+    Intrinsic RtPrimEffCondvarWait (IFun ICondvar $ IFun IMutex $ IEff IInt) OpNone False,
     Intrinsic RtPrimEffCondvarSignal (IFun ICondvar (IEff IInt)) OpNone False,
     Intrinsic RtPrimEffCondvarBroadcast (IFun ICondvar (IEff IInt)) OpNone False,
     Intrinsic RtPrimEffAtomicNew (IFun IInt (IEff IAtomic)) OpNone False,
     Intrinsic RtPrimEffAtomicLoad (IFun IAtomic (IEff IInt)) OpNone False,
-    Intrinsic RtPrimEffAtomicStore (IFun IAtomic (IFun IInt (IEff IInt))) OpNone False,
-    Intrinsic RtPrimEffAtomicFetchAdd (IFun IAtomic (IFun IInt (IEff IInt))) OpNone False,
-    Intrinsic RtPrimEffAtomicExchange (IFun IAtomic (IFun IInt (IEff IInt))) OpNone False,
+    Intrinsic RtPrimEffAtomicStore (IFun IAtomic $ IFun IInt $ IEff IInt) OpNone False,
+    Intrinsic RtPrimEffAtomicFetchAdd (IFun IAtomic $ IFun IInt $ IEff IInt) OpNone False,
+    Intrinsic RtPrimEffAtomicExchange (IFun IAtomic $ IFun IInt $ IEff IInt) OpNone False,
     Intrinsic
       RtPrimEffAtomicCompareExchange
-      (IFun IAtomic (IFun IInt (IFun IInt (IEff IInt))))
+      (IFun IAtomic $ IFun IInt $ IFun IInt $ IEff IInt)
       OpNone
       False
   ]
@@ -1405,7 +1405,7 @@ threadIntrinsicNames = map intrinsicName threadIntrinsics
 export internalIntrinsics : List Intrinsic
 internalIntrinsics =
   append
-    [Intrinsic RtLogOn (IFun IInt (IFun IStr IBool)) OpNone False, Intrinsic RtLogEmit (IFun IInt (IFun IStr (IFun IStr IInt))) OpNone False, Intrinsic RtObsLevel (IFun IInt IInt) OpNone False, Intrinsic RtObsSpan (IPi "a" (IFun IStr (IFun IStr (IFun (IFun IInt (IVar "a")) (IVar "a"))))) OpNone False, Intrinsic RtObsSpanLab (IPi "a" (IFun IStr (IFun IStr (IFun IStr (IFun (IFun IInt (IVar "a")) (IVar "a")))))) OpNone False, Intrinsic RtObsCounter (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsMark (IFun IStr IInt) OpNone False, Intrinsic RtObsSpanBegin (IFun IStr (IFun IStr IInt)) OpNone False, Intrinsic RtObsSpanEnd (IFun IInt IInt) OpNone False, Intrinsic RtObsSampleStart (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsSampleStop (IFun IInt IInt) OpNone False]
+    [Intrinsic RtLogOn (IFun IInt (IFun IStr IBool)) OpNone False, Intrinsic RtLogEmit (IFun IInt $ IFun IStr $ IFun IStr IInt) OpNone False, Intrinsic RtObsLevel (IFun IInt IInt) OpNone False, Intrinsic RtObsSpan (IPi "a" $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsSpanLab (IPi "a" $ IFun IStr $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsCounter (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsMark (IFun IStr IInt) OpNone False, Intrinsic RtObsSpanBegin (IFun IStr (IFun IStr IInt)) OpNone False, Intrinsic RtObsSpanEnd (IFun IInt IInt) OpNone False, Intrinsic RtObsSampleStart (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsSampleStop (IFun IInt IInt) OpNone False]
     (append (filter (\i => not (intrinsicVisible i)) effIntrinsics) (filter (\i => not (intrinsicVisible i)) threadIntrinsics))
 
 -- | 文本日志原语名：codegen 据此按需追加文本日志 runtime（`usesTrace`）。
@@ -1438,7 +1438,7 @@ internalIntrinsicNames = append (map intrinsicName internalIntrinsics) [discardL
 -- | 所有内建声明：基础表 + 浮点表 + 宿主效应表 + 编译器 tracing 表。
 export allIntrinsics : List Intrinsic
 allIntrinsics =
-  append baseIntrinsics (append floatIntrinsics (append effIntrinsics internalIntrinsics))
+  append baseIntrinsics $ append floatIntrinsics $ append effIntrinsics internalIntrinsics
 
 -- | 全部与 Float 有关的内建名（字面量/算术/比较/转换/格式化）：核心求值/REPL 的
 -- 求值 guard 与 codegen 的按需 runtime helper 都按它判定「程序是否使用浮点」。

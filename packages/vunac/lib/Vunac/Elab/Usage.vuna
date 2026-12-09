@@ -228,7 +228,7 @@ checkTerm ec sp env t =
     TBool _b => OkC (uZeroOf (natToInt (length env)), ec)
 
 checkArgs : Ec -> Span -> List (String, Rig) -> List (Term, Rig) -> Check (List Rig, Ec)
-checkArgs ec sp env args = checkArgsGo ec sp env args (uZeroOf (natToInt (length env)))
+checkArgs ec sp env args = checkArgsGo ec sp env args $ uZeroOf $ natToInt $ length env
 
 checkArgsGo : Ec -> Span -> List (String, Rig) -> List (Term, Rig) -> List Rig -> Check (List Rig, Ec)
 checkArgsGo ec sp env [] acc = OkC (acc, ec)
@@ -437,7 +437,7 @@ recordUseSpan ec name sp = ecPutUseSpans ec ((name, sp) :: ecUseSpans ec)
 
 -- | 取某名字的全部使用点（按出现顺序）。
 usesOf : Ec -> String -> List Span
-usesOf ec name = reverse (map secondOf (filter (\p => firstOf p == name) (ecUseSpans ec)))
+usesOf ec name = reverse $ map secondOf $ filter (\p => firstOf p == name) $ ecUseSpans ec
 
 -- | 把某名字的使用点挂成 fields.span。
 withUseFields : Ec -> String -> Diagnostic -> Diagnostic

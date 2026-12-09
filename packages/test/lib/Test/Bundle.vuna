@@ -62,7 +62,7 @@ bundleFailed b = anyFailed b.bundleExpectations
 
 -- | 失败断言数。
 export failureCount : Bundle -> Int
-failureCount b = natToInt (length (filter (\e => not (expectationOkOf e)) b.bundleExpectations))
+failureCount b = natToInt $ length $ filter (\e => not (expectationOkOf e)) b.bundleExpectations
 
 -- | 断言总数。
 export expectationCount : Bundle -> Int

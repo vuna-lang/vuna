@@ -118,7 +118,7 @@ metaIdsOf (TLam _ _ slot _ body) =
 metaIdsOf (TApp f a _ _sp) = append (metaIdsOf f) (metaIdsOf a)
 metaIdsOf (TCon _ args) = metaIdsOfArgs args
 metaIdsOf (TCase scrut alts) = append (metaIdsOf scrut) (concatMap metaIdsOfAlt alts)
-metaIdsOf (TIf c th el) = append (metaIdsOf c) (append (metaIdsOf th) (metaIdsOf el))
+metaIdsOf (TIf c th el) = append (metaIdsOf c) $ append (metaIdsOf th) $ metaIdsOf el
 metaIdsOf _ = []
 
 -- | `metaIdsOf` 对可选子项的版本。
@@ -143,7 +143,7 @@ dedupInts (x :: rest) = if memMetaId x rest then dedupInts rest else (::) x (ded
 -- | 某个元变量在类型项里被应用的最大元数（决定泛化后的 kind）。
 export maxMetaArity : Int -> Term -> Int
 maxMetaArity m (TApp f a r sp) =
-  imax (applyArity m (TApp f a r sp)) (imax (maxMetaArity m f) (maxMetaArity m a))
+  imax (applyArity m (TApp f a r sp)) $ imax (maxMetaArity m f) $ maxMetaArity m a
 maxMetaArity m (TPi _ _ _ dom cod) = imax (maxMetaArity m dom) (maxMetaArity m cod)
 maxMetaArity m (TLam _ _ slot _ body) =
   let
@@ -155,7 +155,7 @@ maxMetaArity m (TLam _ _ slot _ body) =
 maxMetaArity m (TCon _ args) = maxMetaArityArgs m args
 maxMetaArity m (TCase scrut alts) = imax (maxMetaArity m scrut) (maxMetaArityAlts m alts)
 maxMetaArity m (TIf c th el) =
-  imax (maxMetaArity m c) (imax (maxMetaArity m th) (maxMetaArity m el))
+  imax (maxMetaArity m c) $ imax (maxMetaArity m th) $ maxMetaArity m el
 maxMetaArity m _ = 0
 
 -- | `maxMetaArity` 对可选子项的版本。

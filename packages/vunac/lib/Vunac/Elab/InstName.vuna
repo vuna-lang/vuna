@@ -37,7 +37,7 @@ instanceSymbol cname headExpr =
   sanitizeInstName "${baseNameOf cname}_${classDigest cname}_${derivedInstName headExpr}"
 
 classDigest : String -> String
-classDigest cname = String.substring 0 16 (digestHex (digestOfString cname))
+classDigest cname = String.substring 0 16 $ digestHex $ digestOfString cname
 
 -- | 实例符号名里的转义：非 `[A-Za-z0-9_]` 字符写成 `$<code>$`。
 --
@@ -45,14 +45,14 @@ classDigest cname = String.substring 0 16 (digestHex (digestOfString cname))
 -- `A_B`。实例名不带 `.`（codegen 不会把它误判成模块前缀）；`$` 由各后端按自己的
 -- 标识符规则再渲染（OCaml `_x36_`、wasm `_x36_`、native 汇编允许 `$`）。
 export sanitizeInstName : String -> String
-sanitizeInstName s = strPack (concatMap instNameChar (strUnpack s))
+sanitizeInstName s = strPack $ concatMap instNameChar $ strUnpack s
 
 instNameChar : Int -> List Int
 instNameChar c =
   if isAsciiAlphaNum c || c == 95 then
     [c]
   else
-    append (strUnpack "$") (append (strUnpack (strFromInt c)) (strUnpack "$"))
+    append (strUnpack "$") $ append (strUnpack (strFromInt c)) $ strUnpack "$"
 
 isAsciiAlphaNum : Int -> Bool
 isAsciiAlphaNum c = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)

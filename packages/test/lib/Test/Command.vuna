@@ -130,7 +130,7 @@ runArgvIn cwd tag extra stdin argv =
 
 -- | 记录一组观测断言（保持顺序）。
 export checkObs : Member n TestEnv r => TObserve.Observation -> List TExpect.Expect -> Eff r Unit
-checkObs obs expects = recordAll (TObserve.stageExpectations (TObserve.stageOf obs expects))
+checkObs obs expects = recordAll $ TObserve.stageExpectations $ TObserve.stageOf obs expects
 
 -- | `PATH` 上缺少任一命令时整条 case `skip`（对应 sidecar `[case] requires`）。
 export requireCommands : Member n TestEnv r => List String -> Eff r Unit
@@ -176,7 +176,7 @@ envArg pair = "${firstOf pair}=${secondOf pair}"
 
 -- | 内部：文件名安全化（与 suite 的 `safeName` 同口径）。
 safeName : String -> String
-safeName s = strPack (map safeChar (strUnpack s))
+safeName s = strPack $ map safeChar $ strUnpack s
 
 -- | 内部：单个字节的安全化判定。
 safeChar : Int -> Int

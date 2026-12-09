@@ -71,7 +71,7 @@ auditKeys defs (IrLet bs scrut body) =
     (append (if auditRuntimeBinders bs > 1 then ["multi-binder-let"] else []) (auditKeys defs scrut))
     (auditKeys defs body)
 auditKeys defs (IrIf c t e) =
-  append (auditKeys defs c) (append (auditKeys defs t) (auditKeys defs e))
+  append (auditKeys defs c) $ append (auditKeys defs t) $ auditKeys defs e
 auditKeys defs (IrCtor _ _ _ args) = concatMap (auditKeys defs) args
 auditKeys defs (IrProj base _ _ _) = auditKeys defs base
 auditKeys defs (IrRecUpd base _ fields _) =
@@ -81,7 +81,7 @@ auditKeys defs (IrCase _ _ scrut alts) =
 auditKeys defs (IrNatCase scrut _ z s c) =
   append
     (auditKeys defs scrut)
-    (append (auditAltMaybeKeys defs z) (append (auditAltMaybeKeys defs s) (auditAltMaybeKeys defs c)))
+    (append (auditAltMaybeKeys defs z) $ append (auditAltMaybeKeys defs s) $ auditAltMaybeKeys defs c)
 auditKeys defs (IrConcatMany parts) = concatMap (auditKeys defs) parts
 auditKeys defs (IrLam _ _ body) = auditKeys defs body
 auditKeys defs (IrApp _ f a) = append (auditKeys defs f) (auditKeys defs a)
@@ -140,7 +140,7 @@ auditInCategory cat key = auditPrefixOf key == cat
 
 auditCategoryExamples : String -> List String -> List String
 auditCategoryExamples cat keys =
-  take 3 (auditUniq (map auditRestOf (filter (auditInCategory cat) keys)))
+  take 3 $ auditUniq $ map auditRestOf $ filter (auditInCategory cat) keys
 
 auditExamplesText : String -> List String -> String
 auditExamplesText cat keys =

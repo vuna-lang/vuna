@@ -128,7 +128,7 @@ docBlocksGo marker (c :: rest) open acc =
           case open of
             Just ob =>
               if continuesOpen ob c then
-                docBlocksGo marker rest (Just (appendOpenLine ob (stripOneSpace c.commentText))) acc
+                docBlocksGo marker rest (Just $ appendOpenLine ob $ stripOneSpace c.commentText) acc
               else
                 docBlocksGo marker rest Nothing (closeOpenBlock open acc)
             Nothing => docBlocksGo marker rest Nothing acc
@@ -210,9 +210,9 @@ blockDocMarker text =
 dedent : String -> String
 dedent text =
   let
-    ls0 = dropTrailingEmpty (dropLeadingEmpty (lines text))
+    ls0 = dropTrailingEmpty $ dropLeadingEmpty $ lines text
     indent = minIndent ls0
-  in trimRight (join "\n" (map (dropLeadingSpaces indent) ls0))
+  in trimRight $ join "\n" $ map (dropLeadingSpaces indent) ls0
 
 -- | 内部：去掉开头的空行。
 dropLeadingEmpty : List String -> List String
@@ -221,7 +221,7 @@ dropLeadingEmpty (l :: rest) = if trim l == "" then dropLeadingEmpty rest else l
 
 -- | 内部：去掉结尾的空行。
 dropTrailingEmpty : List String -> List String
-dropTrailingEmpty ls = reverse (dropLeadingEmpty (reverse ls))
+dropTrailingEmpty ls = reverse $ dropLeadingEmpty $ reverse ls
 
 -- | 内部：非空行的最小前导缩进；没有非空行时为 0。
 minIndent : List String -> Int
@@ -251,7 +251,7 @@ leadingSpacesChars _ acc = acc
 
 -- | 内部：去掉至多 n 个前导空格或制表符。
 dropLeadingSpaces : Int -> String -> String
-dropLeadingSpaces n s = strPack (dropLeadingSpacesChars n (strUnpack s))
+dropLeadingSpaces n s = strPack $ dropLeadingSpacesChars n $ strUnpack s
 
 -- | 内部：`dropLeadingSpaces` 的字符层实现。
 dropLeadingSpacesChars : Int -> List Int -> List Int

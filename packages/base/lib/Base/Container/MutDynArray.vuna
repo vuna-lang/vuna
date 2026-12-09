@@ -77,7 +77,7 @@ toListFrom m i k acc =
 
 -- | 引入一个空容器的作用域：结束时标记关闭、内容丢弃。
 export withMutDynArray : {a : Type} -> {b : Type} -> {r : Row} -> (MutDynArray a -> Eff (MutOp :: r) b) -> Eff r b
-withMutDynArray body = dropEffHead (body (MutDynArray (@vuna@prim_dynNew (natToInt 0))))
+withMutDynArray body = dropEffHead $ body $ MutDynArray (@vuna@prim_dynNew (natToInt 0))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃容器。
 export withMutDynArrayPure : {a : Type} -> {b : Type} -> (MutDynArray a -> Eff (MutOp :: Nil) b) -> b

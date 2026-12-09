@@ -339,7 +339,7 @@ coverageWitness table fuel pending rows qs =
                       coverageWitness
                         table
                         fuel2
-                        (Just (orderedCtors ctors (ctorHeadsOf rows)))
+                        (Just $ orderedCtors ctors $ ctorHeadsOf rows)
                         rows
                         qsRest
 

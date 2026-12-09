@@ -145,7 +145,7 @@ isSpan ev = eventPh ev == "X"
 groupStageStats : ((Int, Int), List (Int, ObsEvent)) -> List SpanSample
 groupStageStats (_, items) =
   let
-    spans = sortBySpanTs (map secondOf (filterSpanRows (List.reverse items)))
+    spans = sortBySpanTs $ map secondOf $ filterSpanRows $ List.reverse items
   in (foldSpans spans (FoldState [] [])).foldSamples
 
 -- | 内部：过滤出 span 行（保留行号）。
@@ -318,7 +318,7 @@ isCounter ev = eventPh ev == "C"
 
 -- | 内部：把计数器事件按名字聚合成计数表。
 aggregateCounters : List (Int, ObsEvent) -> List CounterStat
-aggregateCounters evs = foldl addCounter [] (map secondOf (filterCounterRows evs))
+aggregateCounters evs = foldl addCounter [] $ map secondOf $ filterCounterRows evs
 
 -- | 内部：过滤出计数器行。
 filterCounterRows : List (Int, ObsEvent) -> List (Int, ObsEvent)
@@ -328,7 +328,7 @@ filterCounterRows ((row@(_, ev)) :: rest) =
 
 -- | 内部：累加一条计数器事件（`args.value` 缺失按 0）。
 addCounter : List CounterStat -> ObsEvent -> List CounterStat
-addCounter counters ev = insertCounter counters (eventName ev) (fromMaybe 0 (eventValue ev))
+addCounter counters ev = insertCounter counters (eventName ev) $ fromMaybe 0 $ eventValue ev
 
 -- | 内部：按名字累加计数器的求和、末值与次数。
 insertCounter : List CounterStat -> String -> Int -> List CounterStat
@@ -357,7 +357,7 @@ sampleTablesOf evs =
 
 -- | 内部：某个种类取 top 20 热点（命中次数降序、帧名升序）。
 hotEntries : String -> List (Int, ObsEvent) -> List SampleEntry
-hotEntries kind evs = take 20 (sortBy hotLt (foldl addHot [] (filterSamples kind evs)))
+hotEntries kind evs = take 20 $ sortBy hotLt $ foldl addHot [] $ filterSamples kind evs
 
 -- | 内部：过滤出某个种类的采样行。
 filterSamples : String -> List (Int, ObsEvent) -> List (Int, ObsEvent)

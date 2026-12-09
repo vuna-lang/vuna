@@ -385,7 +385,7 @@ checkOneEntry path (TomlEntry section key value line) =
       TArray _ => OkC 0
       _ => pkgAt1 path line (ExpectedStringArray key) key
   else if isLayersSection section then
-    pkgAt1 path line (LayerKeyMustBeQuoted (joinDots (append section [key]))) (joinDots (append section [key]))
+    pkgAt1 path line (LayerKeyMustBeQuoted $ joinDots $ append section [key]) $ joinDots $ append section [key]
   else if isDepTableSectionFor "app-dependencies" section then
     case lookupDepSourceField key manifestSchema.schemaDepKeys of
       Just _ => OkC 0
@@ -777,11 +777,11 @@ validateManifest (Manifest name members isWorkspace exports deps appDeps testDep
 
 -- manifest 所在目录：`a/b/vuna.toml` -> `a/b`；没有目录成分 -> "."。
 export manifestDir : String -> String
-manifestDir path = dirFromRev (reverse (strUnpack path))
+manifestDir path = dirFromRev $ reverse $ strUnpack path
 
 dirFromRev : List Int -> String
 dirFromRev [] = "."
-dirFromRev (c :: rest) = if c == 47 then dirResult (strPack (reverse rest)) else dirFromRev rest
+dirFromRev (c :: rest) = if c == 47 then dirResult $ strPack $ reverse rest else dirFromRev rest
 
 dirResult : String -> String
 dirResult dir = if dir == "" then "/" else dir

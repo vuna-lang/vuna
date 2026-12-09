@@ -1,0 +1,21 @@
+-- dollar-application：右尾嵌套应用改写成 `$` 链；中缀操作数 / 跨行 / 注释行保持原样。
+
+import Base
+
+two = f $ g $ h x
+
+withArgs = f a $ g b $ h c
+
+wrapped = (f $ g $ h x) + 1
+
+keepLeft = f (g (h x)) + 1
+
+keepRight = 1 + f (g (h x))
+
+keepApplied = f (g (h x)) y
+
+keepPiped = f (g (h x)) |> h
+
+keepMulti = f $ g $ h x
+
+keepComment = f (g (h x)) -- keep

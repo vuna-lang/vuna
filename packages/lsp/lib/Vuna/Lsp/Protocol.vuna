@@ -60,7 +60,7 @@ dropDotCodes (c :: rest) = if c == 46 then dropDotCodes rest else c :: rest
 
 -- | 去掉字符串末尾的连续 `.`（`Base.Data.List.` → `Base.Data.List`）。
 export stripTrailingDots : String -> String
-stripTrailingDots s = strPack (reverse (dropDotCodes (reverse (strUnpack s))))
+stripTrailingDots s = strPack $ reverse $ dropDotCodes $ reverse $ strUnpack s
 
 -- | 列表最后一个元素。
 export lastElem : List a -> Maybe a
@@ -120,7 +120,7 @@ uriSafe c = isWordCode c || c == 47 || c == 46 || c == 45 || c == 126
 
 -- | 把路径里的非安全字符编码成 `%XX`。
 export percentEncode : String -> String
-percentEncode s = strPack (reverse (percentEncodeChars (strUnpack s) []))
+percentEncode s = strPack $ reverse $ percentEncodeChars (strUnpack s) []
 
 -- | `percentEncode` 的字符级实现（逆序累积）。
 export percentEncodeChars : List Int -> List Int -> List Int
@@ -287,4 +287,4 @@ logLine s = "[vuna-lsp] ${s}\n"
 -- stderr 是管道时没有可替换的目标，写入会失败，客户端（VSCode 等）里就完全看不到服务器日志。
 export flushLogLines : Member n ConsoleOp r => List String -> Eff r Int
 flushLogLines [] = pure 0
-flushLogLines logs = consoleEprint (join "" (map logLine (reverse logs)))
+flushLogLines logs = consoleEprint $ join "" $ map logLine $ reverse logs

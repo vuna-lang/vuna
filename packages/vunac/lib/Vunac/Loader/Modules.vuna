@@ -234,11 +234,11 @@ qualifierCandidates imports q =
   let
     strong =
       nubNames
-        (append (map importName (filter (\imp => importName imp == q) imports)) (map importName (filter (\imp => aliasIs q imp) imports)))
+        (append (map importName (filter (\imp => importName imp == q) imports)) $ map importName $ filter (\imp => aliasIs q imp) imports)
   in if notEmptyList strong then
     strong
   else
-    nubNames (map importName (filter (\imp => lastSegment (importName imp) == q) imports))
+    nubNames $ map importName $ filter (\imp => lastSegment (importName imp) == q) imports
 
 aliasIs : String -> Import -> Bool
 aliasIs q imp =
@@ -684,10 +684,10 @@ findModuleFile roots name importerPkg importerSpan =
         case allowed of
           [] =>
             case hidden of
-              [] => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotFound name (joinRootDirs roots)) name (joinRootDirs roots))
-              _pkgs => onErrDiag (withImporterSpan importerSpan) (ldErr2 (ModuleNotExported name (_joinNames hidden)) name (_joinNames hidden))
+              [] => onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots
+              _pkgs => onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotExported name (_joinNames hidden)) name $ _joinNames hidden
           [only] => OkC only
-          candidates => onErrDiag (withImporterSpan importerSpan) (rnNoLoc2 (AmbiguousModule name (_joinNames (map candidateDir allowed))) name (_joinNames (map candidateDir allowed)))
+          candidates => onErrDiag (withImporterSpan importerSpan) $ rnNoLoc2 (AmbiguousModule name $ _joinNames $ map candidateDir allowed) name $ _joinNames $ map candidateDir allowed
       )
 
 -- | 在模块 `m` 的命名空间导出里按最长点号前缀走路径，返回最终目标模块名。
@@ -722,7 +722,7 @@ longestIndexPrefix idx segs k =
   if k <= 0 then
     Nothing
   else
-    case findExportModuleIn idx (joinDots (takeSegsLocal k segs)) of
+    case findExportModuleIn idx $ joinDots $ takeSegsLocal k segs of
       Just e => Just (e.target, k)
       Nothing => longestIndexPrefix idx segs (k - 1)
 

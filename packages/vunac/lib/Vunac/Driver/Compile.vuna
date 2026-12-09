@@ -190,7 +190,7 @@ checkPackageAt ctx raw fuel wantWarnings scopes pkg =
                   pure (combineCheckResults (dropSecondOk appR) (dropSecondOk libR))
     else
       case packageExports pkg of
-        Nothing => if scopes.csLib then pure (pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) (packageName pkg)) else pure (OkC [])
+        Nothing => if scopes.csLib then pure $ pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) $ packageName pkg else pure (OkC [])
         Just names =>
           if not scopes.csLib then
             pure (OkC [])
@@ -332,7 +332,7 @@ codegenReuseFor inputs outDir =
       do
         tag <- cacheTagEff
         let keys = map (codegenReuseKey tag) inputs.siClosure
-        pure (Just (SplitReuse outDir keys))
+        pure $ Just $ SplitReuse outDir keys
 
 -- | 单个闭包模块的 codegen 复用键。
 codegenReuseKey : String -> ClosureMod -> (String, String)
@@ -398,7 +398,7 @@ auditCompile inputs ctx entry printResult outDir =
     let
       _ = log! "info" "iface-audit subject=compile entry=${entry}"
     in do
-      compared <- pure (auditCompare "compile" entry (splitSignatureOf summary) (splitSignatureOf full))
+      compared <- pure $ auditCompare "compile" entry (splitSignatureOf summary) $ splitSignatureOf full
       case compared of
         ErrC e => pure (ErrC e)
         -- 一致性证明成立才落盘：落盘本身与构建路径共用 `publishChecked`（干净模块表为空，
@@ -631,7 +631,7 @@ contextIfaceModsEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv En
 contextIfaceModsEff raw ctx =
   do
     pkgs <- pkgTableEff ctx
-    pure (ifaceModsWithRaw pkgs (closureModsOfRoots raw (contextScanRoots ctx)))
+    pure $ ifaceModsWithRaw pkgs $ closureModsOfRoots raw $ contextScanRoots ctx
 
 -- | 摘要路径与 iface 影子写共用的闭包扫描：无包上下文时给出空表
 -- （`depIfacesOfWith` 对无包上下文直接返回 `Nothing`，不会用到它）。
@@ -693,7 +693,7 @@ depIfacesOfWithAt raw fuel ctx mods =
                 _ = log! "debug" "iface-reject=dep-iface-missing"
               in do
                 pure Nothing
-          Just ps => pure (Just (withBuiltinIfaces ctx (map secondOf ps)))
+          Just ps => pure $ Just $ withBuiltinIfaces ctx $ map secondOf ps
 
 closureName : ClosureMod -> String
 closureName m = m.cmName
@@ -852,7 +852,7 @@ checkUncachedAt raw fuel wantWarnings ctx target =
             -- 本包模块状态，这里再调 `cleanForWrite` 会把同一批状态整体重读一遍
             -- （热 check 的 state 解码量因此翻倍）。审计路径不复用它的结果，仍自己算。
             parts <- summaryCheckPartsAt raw fuel wantWarnings ctx mods target
-            checkAndShadowWithClean ctx (Just mods) (firstOf parts) (pure (secondOf parts))
+            checkAndShadowWithClean ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
 
 -- 摘要路径（**不落盘**）：接口不可用 ⇒ 全量（只是不直接写缓存）。
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
@@ -915,7 +915,7 @@ auditCheckAt raw fuel wantWarnings ctx mods target =
     let summary = secondOf parts
     full <- dtCheckTargetParts ctx target
     do
-      compared <- pure (auditCompare kind subject (checkSignatureOf summary) (checkSignatureOf full))
+      compared <- pure $ auditCompare kind subject (checkSignatureOf summary) $ checkSignatureOf full
       case compared of
         ErrC e => pure (ErrC e)
         OkC _ =>
@@ -974,7 +974,7 @@ export depStateKeyTable : Member nFs FsOp r, Member nClock ClockOp r, Member nEn
 depStateKeyTable ctx =
   do
     mods <- ifaceModsEff ctx
-    pure (map modHashPair (depModsOf ctx mods))
+    pure $ map modHashPair $ depModsOf ctx mods
 
 -- 包环境指纹（`peEnv`）：本包 manifest 内容 + 依赖**接口身份** + 编译器标签。
 -- **不含目录**：目录字符串依赖入口写法（相对/绝对/`.` 分量），把它算进环境会让同一个包
@@ -1120,7 +1120,7 @@ explainContextEff ctx =
       stale <- mapEff (missPairEff ctx) missingMods
       let
         staleLines = map (\p => "explain ${pkg} ${firstOf p} stale:${secondOf p}") stale
-        lines = append (map (\n => "explain ${pkg} ${n} hit") hits) (append staleLines (map (\n => "explain ${pkg} ${n} stale:reexport-dirty") reexported))
+        lines = append (map (\n => "explain ${pkg} ${n} hit") hits) $ append staleLines $ map (\n => "explain ${pkg} ${n} stale:reexport-dirty") reexported
       in pure (Sort.mergeSort lines)
 
 export explainPackageEff : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Package -> Eff r (List String)

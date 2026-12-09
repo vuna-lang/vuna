@@ -185,7 +185,7 @@ depthOfUnit depths unit =
 graphMaxDepth : List (String, List String) -> HashMap String Int -> Int -> Int
 graphMaxDepth [] depths acc = acc
 graphMaxDepth ((unit, deps) :: rest) depths acc =
-  graphMaxDepth rest depths (maxInt acc (depthOfUnit depths unit))
+  graphMaxDepth rest depths $ maxInt acc $ depthOfUnit depths unit
 
 maxInt : Int -> Int -> Int
 maxInt a b = if a > b then a else b
@@ -477,7 +477,7 @@ unitTieKey name = Vunac.Base.Hash.contentKey "t:${name}"
 nameSetOf : List (String, List String) -> HashMap String Bool -> HashMap String Bool
 nameSetOf [] seen = seen
 nameSetOf ((unit, deps) :: rest) seen =
-  nameSetOf rest (markNames deps (HashMap.insert unit True seen))
+  nameSetOf rest $ markNames deps $ HashMap.insert unit True seen
 
 markNames : List String -> HashMap String Bool -> HashMap String Bool
 markNames [] seen = seen
@@ -486,7 +486,7 @@ markNames (n :: rest) seen = markNames rest (HashMap.insert n True seen)
 tieTableOf : List (String, List String) -> HashMap String Int
 tieTableOf graph =
   HashMap.fromList
-    (map (\n => (n, unitTieKey n)) (map firstOf (HashMap.toList (nameSetOf graph (HashMap.fromList [])))))
+    (map (\n => (n, unitTieKey n)) $ map firstOf $ HashMap.toList $ nameSetOf graph $ HashMap.fromList [])
 
 tieOf : HashMap String Int -> String -> Int
 tieOf ties name =
@@ -558,14 +558,14 @@ canonicalTopo files =
   in map (normalizeFileDeps ties) (filesOfDepthEntries fileTable ordered)
 
 sortDepsByTie : HashMap String Int -> List String -> List String
-sortDepsByTie ties deps = map firstOf (sortDepEntries (map (\d => (d, tieOf ties d)) deps))
+sortDepsByTie ties deps = map firstOf $ sortDepEntries $ map (\d => (d, tieOf ties d)) deps
 
 sortDepEntries : List (String, Int) -> List (String, Int)
 sortDepEntries xs = sortBy (\a, b => secondOf a <= secondOf b) xs
 
 normalizeFileDeps : HashMap String Int -> SplitFile -> SplitFile
 normalizeFileDeps ties f =
-  SplitFile (splitName f) (splitPath f) (splitText f) (sortDepsByTie ties (splitDeps f))
+  SplitFile (splitName f) (splitPath f) (splitText f) $ sortDepsByTie ties $ splitDeps f
 
 -- ---------------------------------------------------------------
 -- 规范编码（audit 对拍签名）
@@ -576,7 +576,7 @@ normalizeFileDeps ties f =
 -- | `SplitFile` 的规范编码：单元名 / 路径 / 文本 / 依赖表。
 export encSplitFile : SplitFile -> List String -> List String
 encSplitFile f acc =
-  encStr f.splitName (encStr f.splitPath (encStr f.splitText (encList encStr f.splitDeps acc)))
+  encStr f.splitName $ encStr f.splitPath $ encStr f.splitText $ encList encStr f.splitDeps acc
 
 -- | `List SplitFile` 的规范编码（audit 对拍签名）。
 export encSplitFiles : List SplitFile -> List String -> List String

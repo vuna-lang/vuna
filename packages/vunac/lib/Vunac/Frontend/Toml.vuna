@@ -749,7 +749,7 @@ parseInlineFields fuel path cs fields =
                         [] => failAt path line2 "expected '=' in inline table"
                         c2 :: rest2 =>
                           if c2 == 61 then
-                            case parseValue (fuel - 1) path (skipBlank (TomlCursor rest2 line2 (col2 + 1))) of
+                            case parseValue (fuel - 1) path $ skipBlank $ TomlCursor rest2 line2 (col2 + 1) of
                               ErrC e => ErrC e
                               OkC (value, afterValue) =>
                                 case insertValue (pathFuel keyPath) path line2 keyPath (sectionOfPath keyPath) value fields of
@@ -886,7 +886,7 @@ parseTableArrayLine fuel path cs _currentPath fields =
   if fuel <= 0 then
     icFuel "toml"
   else
-    case parseKeyPath path (advanceCursor (advanceCursor cs)) of
+    case parseKeyPath path $ advanceCursor $ advanceCursor cs of
       ErrC e => ErrC e
       OkC (newSection, afterPath) =>
         case skipBlank afterPath of

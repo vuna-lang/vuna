@@ -217,7 +217,7 @@ _insertAtNew shift fuel h key v (HamtBranch bm kids) =
     i = _indexOf bm bit
     idx = natFromInt i
   in if band bm bit == 0 then
-    _branchOrFull (bor bm bit) (_arrayInsertAt kids i (HamtBucket h [(key, v)]))
+    _branchOrFull (bor bm bit) $ _arrayInsertAt kids i $ HamtBucket h [(key, v)]
   else if fuel <= 1 then
     case _insertBottomNew h key v (Base.Container.ArrayCore.get kids idx) of
       HamtNil => HamtNil
@@ -309,7 +309,7 @@ _lookupAt shift fuel h key (HamtBranch bm kids) =
     in if fuel <= 1 then _lookupBottom key child else _lookupAt (shift + 5) (fuel - 1) h key child
 _lookupAt shift fuel h key (HamtFull kids) =
   let
-    child = Base.Container.ArrayCore.get kids (natFromInt (_fragOf h shift))
+    child = Base.Container.ArrayCore.get kids $ natFromInt $ _fragOf h shift
   in case child of
     HamtNil => Nothing
     _ => if fuel <= 1 then _lookupBottom key child else _lookupAt (shift + 5) (fuel - 1) h key child
@@ -411,7 +411,7 @@ _removeAt shift fuel h key (node@(HamtFull kids)) =
           case child2 of
             HamtNil =>
               let
-                bm2 = bxor _fullBitmap (shl 1 (_fragOf h shift))
+                bm2 = bxor _fullBitmap $ shl 1 $ _fragOf h shift
               in (True, HamtBranch bm2 (_arrayRemoveAt kids idx))
             HamtBucket _ _ => (True, HamtFull (Base.Container.ArrayCore.set kids idx child2))
             HamtBranch _ _ => (True, HamtFull (Base.Container.ArrayCore.set kids idx child2))
@@ -478,7 +478,7 @@ instance Show k, Show v => Show (HashMap k v) where
   show m = "fromList " `++` show (toList m)
 
 instance Eq k, Hashable k => Functor (HashMap k) where
-  fmap f m = fromList (map (\p => (firstOf p, f (secondOf p))) (toList m))
+  fmap f m = fromList $ map (\p => (firstOf p, f (secondOf p))) $ toList m
 
 instance Eq k, Hashable k => Foldable (HashMap k) where
   fold f z m = Base.Data.List.foldr (\p, acc => f (secondOf p) acc) z (toList m)

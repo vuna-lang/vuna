@@ -35,9 +35,8 @@
    立即应用」（`(+ e) a` ⇒ `a + e`）。
 3. **重排后 AST 里没有未展开的 section**：Elab / codegen 看到的是普通应用 / λ。
 4. **fixity 唯一来源 = 源码里的 `infixl` / `infixr` / `infix` 声明**（库或用户）；核心运算符
-   （`==` `/=` `<` `<=` `>` `>=` `+` `-` `*` `/` `::` `>>=` `>>`）的声明在 `Core`，随每个
-   模块自动可见；`++` / `$` / `|>` 的声明在 `Base.Internal.Operator`，随 `Base` 门面可见；
-   用户模块仍就地声明。编译器只为内建符号（`->`、`&&`、`||`）提供固定声明
+   （`==` `/=` `<` `<=` `>` `>=` `+` `-` `*` `/` `::` `++` `>>=` `>>` `$` `|>`）的声明在
+   `Core`，随每个模块自动可见；用户模块仍就地声明。编译器只为内建符号（`->`、`&&`、`||`）提供固定声明
    （`Loader.Fixity.builtinFixityDecls`），用户对它们声明 fixity 报 `RN_BuiltinFixity`。
 5. **未知运算符 = 报错**：符号运算符用于中缀、但可见表里没有声明 ⇒
    `unknown fixity for operator <op> (declare it with infixl/infixr/infix)`，check / compile
@@ -96,17 +95,21 @@
 | `&&` `\|\|` | 3 / 2 左 | 编译器内建 | 短路内建（不是 class 方法） |
 | `+` `-` | 6 左 | `Core` | `Num` 方法（实例由精化器特化回内建原语） |
 | `*` `/` | 7 左 | `Core` | `Num` 方法 |
-| `++` | 5 右 | `Base.Data.String` | String 内建值；fixity 在 `Base.Internal.Operator` |
+| `++` | 5 右 | `Core` | String 内建值；fixity 在 `Core` |
 | `::` | 5 右 | `Core` | `List` 与 `Row` 两个族各自的 cons 构造子（同名，按期望族定向解析） |
 | `>>=` | 1 右 | `Core` | `Monad` 方法（经门面可见） |
 | `>>` | 1 左 | `Core` | `a >> b` 展开为 `(>>=) a (\_ => b)`（Loader 的 do 派生，用调用点可见的 `>>=`） |
-| `$` | 0 右 | `Base.Data.Function` | 低优先级应用：`f $ x` ≡ `f x`；fixity 在 `Base.Internal.Operator` |
-| `\|>` | 1 左 | `Base.Data.Function` | 正向管道：`x \|> f` ≡ `f x`；fixity 在 `Base.Internal.Operator` |
+| `$` | 0 右 | `Core` | 低优先级应用：`f $ x` ≡ `f x`；fixity 与定义都在 `Core` |
+| `\|>` | 1 左 | `Core` | 正向管道：`x \|> f` ≡ `f x`；fixity 与定义都在 `Core` |
 
 `>>` 留在 Loader 的 do 派生里：它需要「丢弃第一个结果」的适配，且必须用**调用点可见**的
 `>>=`（模块内自定义 Monad class 时也要绑对）；`Core` 提供它的 fixity 声明与
 `(>>) : Monad m => m a -> m b -> m b` 的等价定义。`Core` 对每个模块恒可见，因此核心运算符
-不需要额外 import；`++` / `$` / `|>` 这类 base 运算符需要 `import Base`（或具体 `Base.*`）。
+（含 `++` / `$` / `|>`）都不需要额外 import。
+
+`$` / `|>` 是**表面语法**：Loader 在宏展开后、名字解析前把完全应用的 `f $ x` 还原成 `f x`、
+把 `x |> f` 还原成 `f x`（`Loader.Load.desugarApplyOps`）。因此它们与括号写法在名字解析
+（按元数消歧）、Nat→Int 隐式提升与终止性分析里完全等价；`($)` / `(|>)` 作为值仍可正常使用。
 
 `pure` 在 `Core` 的 `Applicative` class（`Base.Class` / `Base` 门面可见）；`Applicative` 的
 三个方法 `pure` / `ap` / `liftA2` 都由实例显式实现。把 `liftA2` 写成从 `ap` 派生的顶层
@@ -169,7 +172,7 @@
   `>>` 都由声明表提供 fixity（`>>` 另走 do 派生）。`[]` / `[a, b]` 列表字面量与 pattern 仍以
   `(::)` / `Nil` 折叠（语法糖，不是运算符）。
 - **`&&` / `||`** 是短路内建（不是 class 方法），fixity 由编译器固定。
-- **`++`** 是 String 内建值，fixity 来自 `Base.Internal.Operator`；**`+` / `-` / `*` / `/`**
+- **`++`** 是 String 内建值，fixity 来自 `Core`；**`+` / `-` / `*` / `/`**
   是 `Core` 的 `Num` 方法（fixity 也在 `Core`），内建名只保留给 codegen / 核心求值的
   runtime 映射（`intrinsicVisible=False`）。
 
@@ -205,7 +208,7 @@
 | 方法投影判定 / 特化 | `Elab.Dict.isEqMethod` / `isCmpMethod` / `specializeEqTy` / `specializeCmpTy` |
 | 内建 runtime 名 | `Vunac.Base.Intrinsics.allIntrinsics`（`bi_*` 仅内部可见） |
 | 核心 class 声明 | `packages/core/lib/Core.vuna` |
-| 核心 fixity | `packages/core/lib/Core.vuna`；`++` / `$` / `|>` 在 `packages/base/lib/Base/Internal/Operator.vuna` |
+| 核心 fixity | `packages/core/lib/Core.vuna`（含 `++` / `$` / `|>`） |
 | `>>` 的展开 | `Loader.Fixity.infixTerm`（`bind a (\_ -> b)`） |
 | 终止性守卫识别 | `Elab.Termination.Measure.guardPosVar`（按 `Ord` 方法短名；实现也接受 `lt` / `le` / `ge` 形状） |
 

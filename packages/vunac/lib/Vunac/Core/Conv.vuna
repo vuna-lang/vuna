@@ -810,7 +810,7 @@ patternSolution : List (String, Int) -> Int -> Int -> Term -> Value
 -- 这里取 n=0 的自然延拓：不包 λ，直接在 `patternEnv` 下求值，不伪造排序值。
 patternSolution [] created depth body = eval (patternEnv created depth) body
 patternSolution ((name, lvl) :: rest) created depth body =
-  VLam name RigOmega (Closure (patternEnv created depth) (wrapPatternLams rest body))
+  VLam name RigOmega $ Closure (patternEnv created depth) $ wrapPatternLams rest body
 
 -- 空 spine：直接存解，但先就地检查作用域（自由变量必须早于创建深度）。
 -- `?m = ?m`（同一个未解元变量）是恒真约束，不能走 occurs 检查。

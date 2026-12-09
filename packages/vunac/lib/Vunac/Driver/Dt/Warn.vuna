@@ -29,7 +29,7 @@ import Vunac.Elab.Types
 -- 不能被误报。
 export warnUnusedDefsKeeping : HashMap String (List String) -> (String -> Bool) -> List DtDef -> List Diagnostic
 warnUnusedDefsKeeping fieldTbl keep defs =
-  warnUnusedDefsTbl keep defs (HashMap.ofNames (dtDefsUsedNames fieldTbl defs []))
+  warnUnusedDefsTbl keep defs $ HashMap.ofNames $ dtDefsUsedNames fieldTbl defs []
 
 -- | 全部定义的引用名（逆序累积；只喂给名字集合，顺序不重要）。
 dtDefsUsedNames : HashMap String (List String) -> List DtDef -> List String -> List String
@@ -144,7 +144,7 @@ unusedWarns ctx mods instSyms datas defs =
     pub = pkgExportedNamesOf ctx mods
     fieldTbl = HashMap.fromList (map recordFieldNamesOf datas)
     selectors = concatMap selectorNamesOf datas
-    keepTbl = HashMap.ofNames (append pub (append instSyms (append runtimeContractNames selectors)))
+    keepTbl = HashMap.ofNames $ append pub $ append instSyms $ append runtimeContractNames selectors
   in warnUnusedDefsKeeping fieldTbl (\n => HashMap.member n keepTbl) own
 
 -- | 一条 data 的「构造子名 → 字段名表」；非 record 的字段表为空。
@@ -155,4 +155,4 @@ recordFieldNamesOf dd = (dtDataName dd, map dtFieldName (dtDataFields dd))
 -- 「字段没人读」不属于未使用定义（selector 总在 record 声明处生成）。
 selectorNamesOf : DtData -> List String
 selectorNamesOf dd =
-  map (\f => selectorNameOf (dtDataName dd) f) (map dtFieldName (dtDataFields dd))
+  map (\f => selectorNameOf (dtDataName dd) f) $ map dtFieldName $ dtDataFields dd

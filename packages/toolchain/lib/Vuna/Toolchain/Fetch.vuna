@@ -229,7 +229,7 @@ fetchOrRefetch root locked dep digest refetch =
         if originRecorded dep originText then
           do
             _ <- consolePrint "fetch: ${depAliasOf dep} cached\n"
-            pure (Just (materializedDir root digest))
+            pure $ Just $ materializedDir root digest
         else if locked then
           do
             _ <- printDiagEff (provenanceDiagnostic dep originText)
@@ -248,7 +248,7 @@ fetchedMaterialized root fetched =
     got <- fetched
     case got of
       Nothing => pure Nothing
-      Just digest => pure (Just (materializedDir root digest))
+      Just digest => pure $ Just $ materializedDir root digest
 
 -- | 内部：读出处记录（缺失 ⇒ 空串）。
 readOriginRecordEff : Member nFs FsOp r => String -> Eff r String

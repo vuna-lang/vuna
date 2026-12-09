@@ -484,7 +484,7 @@ elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
         (filter (\n => isTypeName globals ec0 n) (definedNamesInFile allDecls sp.spanFile))
     -- kind 回退（按应用次数）的扫描目标：头实参 + ctx 实参。是一组表达式，不是伪应用。
     scanExprs = append argExprs ctxArgs
-    kindMaybe = dictArgKinds ec0 (VNeutral (NGlobal (dictTypeName (dtClassName cls)) []))
+    kindMaybe = dictArgKinds ec0 $ VNeutral $ NGlobal (dictTypeName (dtClassName cls)) []
   in case kindMaybe of
     Nothing => tcErr0 sp InstanceHeadNotApp
     Just kindVals =>
@@ -552,7 +552,7 @@ isLowerStart n = isLowerName n
 -- tele 顺序是自由小写名按出现顺序去重，保留最后一次出现的位置。
 instanceTeleMetas : HashMap String Bool -> List Expr -> List (String, Term) -> Ec -> (List (String, Term), Ec)
 instanceTeleMetas banned exprs seeds ec =
-  teleMetasInit (nubNames (keepOutBanned banned (concatMap exprFreeLower exprs))) seeds ec
+  teleMetasInit (nubNames $ keepOutBanned banned $ concatMap exprFreeLower exprs) seeds ec
 
 teleMetasInit : List String -> List (String, Term) -> Ec -> (List (String, Term), Ec)
 teleMetasInit [] seeds ec = ([], ec)
@@ -596,7 +596,7 @@ ctxBareTeleSeeds classes ec ((cname, argExprs) :: rest) =
   case findClass cname classes of
     Nothing => ctxBareTeleSeeds classes ec rest
     Just cls =>
-      case dictArgKinds ec (VNeutral (NGlobal (dictTypeName (dtClassName cls)) [])) of
+      case dictArgKinds ec $ VNeutral $ NGlobal (dictTypeName (dtClassName cls)) [] of
         Nothing => ctxBareTeleSeeds classes ec rest
         Just kinds => append (bareTeleSeeds argExprs kinds) (ctxBareTeleSeeds classes ec rest)
 
@@ -662,7 +662,7 @@ elabConstraintDomains classes globals ctx ((cname, argExprs) :: rest) sp ec =
   case findClass cname classes of
     Nothing => tcErr1 sp (UnknownClass cname) cname
     Just cls =>
-      case dictArgKinds ec (VNeutral (NGlobal (dictTypeName (dtClassName cls)) [])) of
+      case dictArgKinds ec $ VNeutral $ NGlobal (dictTypeName (dtClassName cls)) [] of
         Nothing => tcErr0 sp ConstraintNotDict
         Just kindVals =>
           let
@@ -846,7 +846,7 @@ classMethodSpanOf cls mname decls =
 -- 实例注册用的头类型：`Dict_C <arg1> .. <argn>`，供实例搜索按头统一。
 export ctorResultType : DtClass -> List Term -> Term
 ctorResultType cls args =
-  foldAppTerms (TGlobal (dictTypeName (dtClassName cls))) (map (\a => (a, Rig0)) args)
+  foldAppTerms (TGlobal $ dictTypeName $ dtClassName cls) (map (\a => (a, Rig0)) args)
 
 -- 类名 → `DtClass` 的查找只有一份实现（`Elab.Dict.findClass`，层更低）；本模块直接用。
 -- 方法实现：逐个把 `m p1..pn = body` 变成一个 lambda 字段值。
@@ -999,7 +999,7 @@ solveCtxGoalsGo ctx nCtx ec ((g@(Constraint cid kind m dom cspan cdepth)) :: res
         Just i =>
           let
             k = nCtx - 1 - i
-          in case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) m [] (VNeutral (NVar (ctxDictName k) (ctxDepth ctx - nCtx + k) [])) of
+          in case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) m [] $ VNeutral $ NVar (ctxDictName k) (ctxDepth ctx - nCtx + k) [] of
             OkC sols2 =>
               solveCtxGoalsGo ctx nCtx (ecPutSols ec (solsList sols2)) rest kept ((m, k) :: acc)
             ErrC _e => solveCtxGoalsGo ctx nCtx ec rest kept acc
@@ -1048,7 +1048,7 @@ resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid kind m dom cspan c
       ErrC e => tcErr1 sp (InstanceContextMissing (showValue dom)) (showValue dom)
       OkC (rep, ec1) =>
         case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) rep) of
-          OkC sols2 => resolveRigidGoalsGo globals ctx sp minCid rest kept ((m, rep) :: acc) (ecPutSols ec1 (solsList sols2))
+          OkC sols2 => resolveRigidGoalsGo globals ctx sp minCid rest kept ((m, rep) :: acc) $ ecPutSols ec1 $ solsList sols2
           -- 解不进去就不许替换：acc 不变、goal 退回 kept（与 `solveCtxGoalsGo` /
           -- `Driver.solveDeclaredDictGoalsGo` 的失败分支同形）。残留的未解 ?m 会在收尾
           -- 报 `TC_UnsolvedMetavar`，比静默写入一个没过 occurs / 作用域检查的字典好。
@@ -1179,7 +1179,7 @@ domainsEqual ec a b =
 -- 解的作用域在 Core.Conv 求解点就地检查，这里不再事后复核。
 export solveLiftedMeta : Ec -> String -> Int -> Int -> Ec
 solveLiftedMeta ec name level m =
-  case solveMeta (ecDefTbl ec) (ecSolsP ec) (level + 1) m [] (VNeutral (NVar name level [])) of
+  case solveMeta (ecDefTbl ec) (ecSolsP ec) (level + 1) m [] $ VNeutral $ NVar name level [] of
     OkC sols2 => ecPutSols ec (solsList sols2)
     ErrC _e => ec
 
@@ -1444,7 +1444,7 @@ checkInstanceHeadsGo allDecls ((d@(decl, dsp)) :: rest) classes globals ec acc i
                   isym = instanceSymbol (instSigClass info) headExpr
                   ikey = instanceKey ec1 (instSigClass info) (instSigTele info) (instSigHead info)
                   ty = instTypeOf info
-                  inst = DtInst iname isym ikey (instSigTele info) (instSigCtx info) (instSigHead info) (Just (nodeRefSpan msp))
+                  inst = DtInst iname isym ikey (instSigTele info) (instSigCtx info) (instSigHead info) $ Just $ nodeRefSpan msp
                 in case findInstanceClash ec1 iname isym ikey (instSigTele info) (instSigHead info) (append (ecInstList ec1) seen) of
                   (Just ClashDuplicate, ec2) => tcErr1 (nodeRefSpan msp) (DuplicateInstance iname) iname
                   (Just ClashOverlap, ec2) => tcErr1 (nodeRefSpan msp) (OverlappingInstances iname) iname
@@ -1484,7 +1484,7 @@ elabInstanceBodiesGo recover (d :: rest) allDecls classes datas globals ec acc =
               \newDefs =>
                 let
                   -- 实例生成的字典/方法定义统一挂**实例声明 span**（`d` 的 span）。
-                  ecTbl = ecPutGlobalsTbl ec1 (HashMap.insertAll gs (ecGlobalsTbl ec1))
+                  ecTbl = ecPutGlobalsTbl ec1 $ HashMap.insertAll gs $ ecGlobalsTbl ec1
                 in elabInstanceBodiesGo recover rest allDecls classes datas (append globals gs) ecTbl (append newDefs acc)
             )
 

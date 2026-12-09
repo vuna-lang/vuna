@@ -162,7 +162,7 @@ decInt fuel c =
     case curChar c of
       105 =>
         case curChar (curSkip c) of
-          45 => thenPair (decNumStop (fuel - 1) 59 0 (curSkip (curSkip c))) (\n, b => Just (0 - n, b))
+          45 => thenPair (decNumStop (fuel - 1) 59 0 $ curSkip $ curSkip c) (\n, b => Just (0 - n, b))
           _ => thenPair (decNumStop (fuel - 1) 59 0 (curSkip c)) (\n, b => Just (n, b))
       _ => Nothing
 

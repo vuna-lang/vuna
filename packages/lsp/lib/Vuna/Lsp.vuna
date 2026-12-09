@@ -303,7 +303,7 @@ ensureIndex uri st =
           case r of
             OkC idx =>
               let
-                st1 = logTo "index ready: ${root}" (setIndexTried True (setIndex (Just idx) st))
+                st1 = logTo "index ready: ${root}" $ setIndexTried True $ setIndex (Just idx) st
               in pure (st1, Just idx)
             ErrC e =>
               let
@@ -385,7 +385,7 @@ changedText params =
     Just changes =>
       case lastJson changes of
         Nothing => ""
-        Just change => jsonStrOr "" (fromMaybe JNull (jsonGet "text" change))
+        Just change => jsonStrOr "" $ fromMaybe JNull $ jsonGet "text" change
 
 -- | 内部：`initialize` 的成功响应，capabilities + serverInfo。
 initializeResult : Json -> Json
@@ -806,7 +806,7 @@ handleReferences msg state =
       midx = secondOf indexPair
     in do
       scoped <- docScope state1 uri text
-      pure (False, firstOf scoped, [responseOk (idOf msg) (JArr (referencesResult uri line col text midx (secondOf scoped)))])
+      pure (False, firstOf scoped, [responseOk (idOf msg) (JArr $ referencesResult uri line col text midx $ secondOf scoped)])
 
 -- | prepareRename：光标 token 的范围 + 占位名（无法改名 → null）。
 handlePrepareRename : Member nFs FsOp r, Member nClock ClockOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => Json -> LspState -> Eff r (Bool, LspState, List Json)

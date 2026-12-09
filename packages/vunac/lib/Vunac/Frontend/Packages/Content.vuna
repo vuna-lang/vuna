@@ -58,7 +58,7 @@ packageFilesEff root =
                 testR <- collectDirFiles ignoreCtx pkgSourceDepth root "test"
                 case testR of
                   ErrC e => pure (ErrC e)
-                  OkC testFiles => pure (OkC (sortByPath (append manifestFiles (append libFiles (append appFiles testFiles)))))
+                  OkC testFiles => pure $ OkC $ sortByPath $ append manifestFiles $ append libFiles $ append appFiles testFiles
 
 -- 目录深度预算只在**下钻**时消耗（同一层的兄弟项共用父级的预算）。合法树受宿主路径
 -- 长度约束（PATH_MAX 4096，每层至少 2 字节 ⇒ 深度 ≤ 2048），因此 4096 对合法输入
@@ -110,7 +110,7 @@ collectNames ctx fuel root rel (name :: rest) =
             thereR <- collectNames ctx fuel root rel rest
             case thereR of
               ErrC e => pure (ErrC e)
-              OkC there => pure (OkC (append here there))
+              OkC there => pure $ OkC $ append here there
 
 walkName : Member nFs FsOp r => IgnoreContext -> Int -> String -> String -> String -> Eff r (Check (List PackageFile))
 walkName ctx fuel root rel name =
@@ -154,7 +154,7 @@ packageSourceEff root manifest =
     filesR <- packageFilesEff root
     case filesR of
       ErrC e => pure (ErrC e)
-      OkC files => pure (OkC (PackageSource (packageNameOf manifest) (exportsOf manifest) (map depKeyOf manifest.manifestDependencies) files))
+      OkC files => pure $ OkC $ PackageSource (packageNameOf manifest) (exportsOf manifest) (map depKeyOf manifest.manifestDependencies) files
 
 packageNameOf : Manifest -> String
 packageNameOf manifest =
@@ -188,4 +188,4 @@ contentHashOf ps = contentAddress (encPackageContent ps.psFiles)
 
 -- | 语义身份：包名 + 导出 + 依赖摘要 + 文件内容摘要。
 export identityHashOf : PackageSource -> String
-identityHashOf ps = contentAddress (encPackageIdentity (identityOfSource ps))
+identityHashOf ps = contentAddress $ encPackageIdentity $ identityOfSource ps

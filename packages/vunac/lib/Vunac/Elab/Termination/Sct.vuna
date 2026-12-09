@@ -282,7 +282,7 @@ argBasesGoF fuel sizes locals e =
       EPi _n _implicit _qty dom cod _sp => append (argBasesGoF (fuel - 1) sizes locals dom) (argBasesGoF (fuel - 1) sizes locals cod)
       ELet binds body _rec_ _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
       ECase scrut alts _sp => append (argBasesGoF (fuel - 1) sizes locals scrut) (argBasesAltsF (fuel - 1) sizes locals alts)
-      EIf c t el _sp => append (argBasesGoF (fuel - 1) sizes locals c) (append (argBasesGoF (fuel - 1) sizes locals t) (argBasesGoF (fuel - 1) sizes locals el))
+      EIf c t el _sp => append (argBasesGoF (fuel - 1) sizes locals c) $ append (argBasesGoF (fuel - 1) sizes locals t) $ argBasesGoF (fuel - 1) sizes locals el
       EField base _f _sp => argBasesGoF (fuel - 1) sizes locals base
       ERecord _rn fields _sp => argBasesFieldsF (fuel - 1) sizes locals fields
       ERecUpdate base fields _sp => append (argBasesGoF (fuel - 1) sizes locals base) (argBasesFieldsF (fuel - 1) sizes locals fields)
@@ -330,7 +330,7 @@ argBasesBindingF fuel sizes locals b =
           BVal e => argBasesGoF (fuel - 1) sizes locals e
           BClauses cs => argBasesClausesF (fuel - 1) sizes locals cs
     in case b.bindSig of
-      Just sig => append value (append (argBasesExprsF (fuel - 1) sizes locals sig.sigCtx) (argBasesGoF (fuel - 1) sizes locals sig.sigType))
+      Just sig => append value $ append (argBasesExprsF (fuel - 1) sizes locals sig.sigCtx) $ argBasesGoF (fuel - 1) sizes locals sig.sigType
       Nothing => value
 
 -- | 表达式列表的 arg-bases 收集。
@@ -497,7 +497,7 @@ sctBadTextGo (((f, g), gs) :: rest) =
   if f == g then append (badGraphText f gs) (sctBadTextGo rest) else sctBadTextGo rest
 
 sctDiag : HashMap String (HashMap String (List (List ScEdge))) -> String
-sctDiag table = joinComma (dedup (sctBadText table))
+sctDiag table = joinComma $ dedup $ sctBadText table
 
 -- 盲调用（callee 以值传递 / 遍历预算耗尽）只按弱边计入；单独点名，避免与
 -- 「有调用但关系证不出」的图混在一起读。
@@ -509,7 +509,7 @@ blindPairText s = "${s.siteCaller}->${s.siteCallee}"
 
 blindDetailOf : List Site -> String
 blindDetailOf sites =
-  case dedup (map blindPairText (filter isBlindSite sites)) of
+  case dedup $ map blindPairText $ filter isBlindSite sites of
     [] => ""
     ns =>
       "SCT 未识别调用：${joinComma ns}（callee 以值传递或遍历预算耗尽，只按弱边计入）"
@@ -584,15 +584,15 @@ sctCheckGo comp defTbl ctors projs facts msg =
               if sctCheckTable table1 then
                 OkC 0
               else if blind == "" then
-                ErrC (appendMessage note (appendMessage " [SCT 无下降环：${sctDiag table1}]" msg))
+                ErrC $ appendMessage note $ appendMessage " [SCT 无下降环：${sctDiag table1}]" msg
               else
                 case firstBlindSpan sites of
                   Nothing => ErrC (gaveUpDiagnostic subject blind msg)
-                  Just sp => ErrC (withFallbackSpan sp (gaveUpDiagnostic subject blind msg))
+                  Just sp => ErrC $ withFallbackSpan sp $ gaveUpDiagnostic subject blind msg
             else
-              ErrC (appendMessage note (gaveUpDiagnostic subject sctGaveUpDetail msg))
+              ErrC $ appendMessage note $ gaveUpDiagnostic subject sctGaveUpDetail msg
       else
-        ErrC (appendMessage note (gaveUpDiagnostic subject sctGaveUpDetail msg))
+        ErrC $ appendMessage note $ gaveUpDiagnostic subject sctGaveUpDetail msg
 
 -- ===============================================================
 -- 12. fuel 线程判据：组内函数的某个形参是 Int fuel（通常第 0 个，也可能在别的
@@ -837,7 +837,7 @@ onlyUnguarded unguarded ((((c, g), m), sp) :: rest) =
 -- 不含守卫的子图是否有环：有环 ⇒ 存在一条永不触底的路径，判据不成立。
 unguardedCycle : List String -> List (((String, String), Int), Span) -> (Bool, GiveUp)
 unguardedCycle unguarded edges =
-  hasWeakCycle unguarded (allWeakEdges (onlyUnguarded unguarded edges))
+  hasWeakCycle unguarded $ allWeakEdges $ onlyUnguarded unguarded edges
 
 -- | 守卫条件：全组都守卫，或任何环都穿过守卫节点（不含守卫的子图无环）。
 -- 后者覆盖「守卫只写在少数几个入口函数上」的写法，仍然 sound：无限下降必然反复
@@ -855,7 +855,7 @@ tryFuelThread comp defTbl ctors projs facts msg =
   let
     sites = siteCollect comp ctors projs defTbl facts
     edges = fuelEdgesOf comp defTbl sites
-    strictCount = length (filterModes (map edgeModeOf edges))
+    strictCount = length $ filterModes $ map edgeModeOf edges
     subject = joinComma comp
   in if strictCount <= 0 then
     ErrC msg
@@ -1140,7 +1140,7 @@ boundWalk fuel f arity p b sizes facts e =
         in case head of
           EVar g _gsp => if g == f then resAdd (boundCallOk p b arity sizes facts cargs, 1) (boundArgsRes (fuel - 1) f arity p b sizes facts cargs) else resAdd (boundWalk (fuel - 1) f arity p b sizes facts (EVar g _gsp)) (boundArgsRes (fuel - 1) f arity p b sizes facts cargs)
           _ => resAdd (boundWalk (fuel - 1) f arity p b sizes facts head) (boundArgsRes (fuel - 1) f arity p b sizes facts cargs)
-      EIf c t el _sp => resAdd (boundWalk (fuel - 1) f arity p b sizes facts c) (resAdd (boundWalk (fuel - 1) f arity p b sizes (append (strictThenFacts c) facts) t) (boundWalk (fuel - 1) f arity p b sizes (append (strictElseFacts c) facts) el))
+      EIf c t el _sp => resAdd (boundWalk (fuel - 1) f arity p b sizes facts c) $ resAdd (boundWalk (fuel - 1) f arity p b sizes (append (strictThenFacts c) facts) t) $ boundWalk (fuel - 1) f arity p b sizes (append (strictElseFacts c) facts) el
       ECase scrut alts _sp => resAdd (boundWalk (fuel - 1) f arity p b sizes facts scrut) (boundAltsRes (fuel - 1) f arity p b sizes facts alts)
       ELam ns body _sp => boundWalk (fuel - 1) f arity p b sizes (dropUpFacts (map firstOf ns) facts) body
       ELet binds body _rec_ _sp =>

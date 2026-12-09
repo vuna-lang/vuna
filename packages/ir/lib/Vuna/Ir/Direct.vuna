@@ -151,7 +151,7 @@ substAltM fuel b arg m =
   else
     case m of
       Nothing => Nothing
-      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (substFuel (fuel - 1) b arg a.irAltBody))
+      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ substFuel (fuel - 1) b arg a.irAltBody
 
 binderSafeName : IrBinder -> String
 binderSafeName b =
@@ -196,7 +196,7 @@ directCallOf eff action token =
       case eff f of
         Just ar =>
           if ar > 0 && listLen args == ar then
-            Just (applyAll (IrGlobal (f ++ "__direct")) (append args [token]))
+            Just $ applyAll (IrGlobal (f ++ "__direct")) $ append args [token]
           else
             Nothing
         Nothing => Nothing
@@ -268,7 +268,7 @@ runAltM eff fuel m token =
   else
     case m of
       Nothing => Nothing
-      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (runAction eff (fuel - 1) a.irAltBody token))
+      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ runAction eff (fuel - 1) a.irAltBody token
 
 runAlt : (String -> Maybe Int) -> Int -> List IrAlt -> Ir -> List IrAlt
 runAlt eff fuel alts token =
@@ -431,7 +431,7 @@ directAltM eff fuel m =
   else
     case m of
       Nothing => Nothing
-      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (directIr eff (fuel - 1) a.irAltBody))
+      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ directIr eff (fuel - 1) a.irAltBody
 
 -- ---------------------------------------------------------------
 -- binder 全局唯一化（融合后作用域合并，名字必须唯一）
@@ -571,7 +571,7 @@ etaTwin n ar0 u =
         (range 0 ar0)
     argVars = map (\x => IrVar x) xs
     action = applyAll (IrGlobal n) argVars
-  in IrLam (append xs [u]) Nothing (IrApp Nothing (IrCast Nothing Nothing action) (IrVar u))
+  in IrLam (append xs [u]) Nothing $ IrApp Nothing (IrCast Nothing Nothing action) $ IrVar u
 
 -- | 体内是否还有 Eff thunk 节点。只有这类定义会被融合/双发射改写；其余定义
 --   原样保留 binder 名（`safeIr` 的唯一化只在改写后的作用域里才必要）。

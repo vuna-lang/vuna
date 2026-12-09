@@ -18,7 +18,7 @@ import Test.App.Lock as Lock
 
 -- | 模块集 key（名字强哈希之和）。
 export buildSetKey : List String -> String
-buildSetKey names = strFromInt (nonNegTotal (map hashTextStrong names))
+buildSetKey names = strFromInt $ nonNegTotal $ map hashTextStrong names
 
 -- | 内部：一组哈希的绝对值之和。
 nonNegTotal : List Int -> Int

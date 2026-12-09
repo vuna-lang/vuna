@@ -156,7 +156,7 @@ fmtOne check path =
   do
     textR <- readText path
     case textR of
-      ErrC e => pure (FmtFailed (diagText e))
+      ErrC e => pure $ FmtFailed $ diagText e
       OkC original =>
         case formatSourceWith original of
           ErrC e => pure (FmtFailed "${path}: ${diagText e}")

@@ -46,7 +46,7 @@ elabProgramWithBuiltinFrom ctx startEc startGlobals decls =
 
 -- | 内建接口贡献的起始 `Ec` / globals（REPL 需要在它上面继续分配元变量）。
 export builtinStart : PackageContext -> (Ec, List (String, Term))
-builtinStart ctx = depStartOf (depProgramsOf (builtinIfacesForCodegen ctx))
+builtinStart ctx = depStartOf $ depProgramsOf $ builtinIfacesForCodegen ctx
 
 -- | 用给定接口（不查上下文）作为起始依赖精化。
 export elabProgramWithIfaces : List ModuleState -> List Decl -> Check DtProgram
@@ -71,7 +71,7 @@ assembleWithIfaces ifaces prog =
     (append (concatMap cachedDefs deps) (dtProgDefs prog))
     (dtProgGoals prog)
     (dtProgSols prog)
-    (dedupGlobals (append (concatMap cachedGlobals deps) (dtProgGlobals prog)))
+    (dedupGlobals $ append (concatMap cachedGlobals deps) $ dtProgGlobals prog)
     (append (concatMap cachedInsts deps) (dtProgInsts prog))
     (append (concatMap cachedClasses deps) (dtProgClasses prog))
     prog.dtProgNext

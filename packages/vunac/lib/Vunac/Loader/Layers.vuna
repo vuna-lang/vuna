@@ -105,7 +105,7 @@ checkImports allRules matched srcName srcPkg checkedPkg modules (imp :: rest) =
       if srcPkg == checkedPkg && length (matchingLayers allRules (importName imp)) > 0 then
         Vunac.Base.Check.bind
           (importAllowed allRules matched (importName imp))
-          (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (importName imp) (labelOf allRules srcName) (labelOf allRules (importName imp))))
+          (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (importName imp) (labelOf allRules srcName) $ labelOf allRules $ importName imp))
       else
         checkImports allRules matched srcName srcPkg checkedPkg modules rest
     Just t =>
@@ -114,7 +114,7 @@ checkImports allRules matched srcName srcPkg checkedPkg modules (imp :: rest) =
       else
         Vunac.Base.Check.bind
           (importAllowed allRules matched (moduleNameOf t))
-          (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (moduleNameOf t) (labelOf allRules srcName) (labelOf allRules (moduleNameOf t))))
+          (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (moduleNameOf t) (labelOf allRules srcName) $ labelOf allRules $ moduleNameOf t))
 
 checkModules : List Root -> String -> List Module -> List Module -> Check Unit
 checkModules roots checkedPkg all [] = OkC MkUnit

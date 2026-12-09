@@ -109,7 +109,7 @@ filesForScopes scopes = traverseScopes scopes []
 
 -- | 内部：`filesForScopes` 的遍历实现。
 traverseScopes : Member nFs FsOp r => List DocScope -> List (DocScope, List String) -> Eff r (Check (List (DocScope, List String)))
-traverseScopes [] acc = pure (OkC (reverse acc))
+traverseScopes [] acc = pure $ OkC $ reverse acc
 traverseScopes (s :: rest) acc =
   do
     files <- scopeSourceFiles s
@@ -178,7 +178,7 @@ docBookOf (scope :: restScopes) groups =
         OkC mods1 =>
           case docBookOf restScopes restGroups of
             ErrC e => ErrC e
-            OkC book => OkC (DocBook (append mods1 (bookModules book)))
+            OkC book => OkC $ DocBook $ append mods1 $ bookModules book
 
 -- | 内部：按 scope 身份（名字 + 目录）查源文件表。
 lookupScopeFiles : DocScope -> List (DocScope, List String) -> Maybe (List String)
@@ -223,10 +223,10 @@ scopesFor dir pkgFilter =
         pure (
             case packagesR of
               ErrC e => ErrC e
-              OkC packages => OkC (filterScopes pkgFilter (mapToScopes packages))
+              OkC packages => OkC $ filterScopes pkgFilter $ mapToScopes packages
           )
     else
-      pure (OkC (filterScopes pkgFilter [DocScope dir "" Nothing]))
+      pure $ OkC $ filterScopes pkgFilter [DocScope dir "" Nothing]
 
 -- | 内部：包列表 -> scope 列表。
 mapToScopes : List Package -> List DocScope

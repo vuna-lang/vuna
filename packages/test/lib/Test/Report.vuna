@@ -67,7 +67,7 @@ summarize results =
 -- | 内部：某个终态的 case 数。
 countStatus : Status -> List CaseResult -> Int
 countStatus status results =
-  natToInt (length (filter (\r => sameStatus status (statusOf r)) results))
+  natToInt $ length $ filter (\r => sameStatus status (statusOf r)) results
 
 -- | 内部：两个终态是否相同。
 sameStatus : Status -> Status -> Bool
@@ -184,7 +184,7 @@ jsonEscape s =
   replaceText
     "\\"
     "\\\\"
-    (replaceText "\"" "\\\"" (replaceText "\n" "\\n" (replaceText "\r" "\\r" (replaceText "\t" "\\t" s))))
+    (replaceText "\"" "\\\"" $ replaceText "\n" "\\n" $ replaceText "\r" "\\r" $ replaceText "\t" "\\t" s)
 
 -- | 内部：XML 文本转义。
 xmlEscape : String -> String
@@ -192,7 +192,7 @@ xmlEscape s =
   replaceText
     "&"
     "&amp;"
-    (replaceText "<" "&lt;" (replaceText ">" "&gt;" (replaceText "\"" "&quot;" s)))
+    (replaceText "<" "&lt;" $ replaceText ">" "&gt;" $ replaceText "\"" "&quot;" s)
 
 -- | 内部：文本替换（`split` + `join`，空 needle 原样返回）。
 replaceText : String -> String -> String -> String

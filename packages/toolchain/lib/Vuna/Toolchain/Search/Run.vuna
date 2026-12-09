@@ -61,7 +61,7 @@ runOnIndex parsed (mode@TypeMode) query limit index =
     ErrC e => toolError (diagText e)
     OkC hits => finish parsed mode query (filterHits parsed limit hits)
 runOnIndex parsed (mode@(NameDocMode nameOnly docOnly)) query limit index =
-  finish parsed mode query (filterHits parsed limit (searchNameDoc index query nameOnly docOnly))
+  finish parsed mode query $ filterHits parsed limit $ searchNameDoc index query nameOnly docOnly
 
 -- | 内部：先按 `--module` 前缀过滤，再取前 `limit` 条。
 filterHits : Parsed -> Int -> List SearchHit -> List SearchHit

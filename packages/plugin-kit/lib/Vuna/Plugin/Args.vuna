@@ -85,7 +85,7 @@ specOf name (spec :: rest) = if specName spec == name then Just spec else specOf
 parseGo : Bool -> List ArgSpec -> List String -> List String -> List (String, String) -> List String -> ParseOut
 parseGo literal specs args flags values items =
   case args of
-    [] => POk (Parsed (reverse flags) (reverse values) (reverse items))
+    [] => POk $ Parsed (reverse flags) (reverse values) $ reverse items
     arg :: rest =>
       if literal then
         parseGo True specs rest flags values (arg :: items)

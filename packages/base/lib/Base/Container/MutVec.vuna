@@ -60,7 +60,7 @@ toVec m =
 
 -- | 引入一个内容来自种子 `Vec n a` 的作用域：结束时标记关闭、内容丢弃。
 export withMutVec : {n : Nat} -> {a : Type} -> {b : Type} -> {r : Row} -> Vec n a -> (MutVec n a -> Eff (MutOp :: r) b) -> Eff r b
-withMutVec seed body = dropEffHead (body (seedStorage seed))
+withMutVec seed body = dropEffHead $ body $ seedStorage seed
 
 -- | 纯端点：body 只剩标记行，执行完丢弃向量。
 export withMutVecPure : {n : Nat} -> {a : Type} -> {b : Type} -> Vec n a -> (MutVec n a -> Eff (MutOp :: Nil) b) -> b

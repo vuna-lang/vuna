@@ -30,7 +30,6 @@ import Base.Data.Unit
 import Base.Class.Eq
 import Base.Class.Num
 import Base.Class.Ord
-import Base.Internal.Operator
 
 -- 编译器侧镜像 `Intrinsics.effDefaultInstance`。
 -- | 默认实例名：行字面量的裸标签展开为 `Named "default" e`；`handleWithAt` 共用。

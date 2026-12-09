@@ -70,19 +70,19 @@ renderTyIntrinsicWith : (Value -> IrTy) -> String -> List Value -> Maybe IrTy
 renderTyIntrinsicWith render g args =
   if g == arrayTypeName then
     case args of
-      [a] => Just (IrTyArray (render a))
+      [a] => Just $ IrTyArray $ render a
       _ => Nothing
   else if g == linFunTypeName then
     case args of
-      [a, b] => Just (IrTyFun (render a) (render b))
+      [a, b] => Just $ IrTyFun (render a) $ render b
       _ => Nothing
   else if g == cellTypeName then
     case args of
-      [a] => Just (IrTyRef (render a))
+      [a] => Just $ IrTyRef $ render a
       _ => Nothing
   else if g == marrayTypeName then
     case args of
-      [a] => Just (IrTyArray (render a))
+      [a] => Just $ IrTyArray $ render a
       _ => Nothing
   else if g == mdynArrayTypeName then
     case args of
@@ -138,7 +138,7 @@ renderPiTyFuel fuel levels table dataTbl lvl v =
     case v of
       VPi name _implicit rig dom clo =>
         let
-          next = applyClosure clo (VNeutral (NVar name lvl []))
+          next = applyClosure clo $ VNeutral $ NVar name lvl []
         in if rigIsErased rig then renderPiTyFuel (fuel - 1) levels table dataTbl (lvl + 1) next else IrTyFun (renderPiTyFuel (fuel - 1) levels table dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table dataTbl (lvl + 1) next)
       _ => renderTyFuel fuel levels table dataTbl v
 
@@ -209,7 +209,7 @@ ctorFieldTys levels table dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: 
     case v of
       VPi pname _implicit _ dom clo =>
         let
-          next = applyClosure clo (VNeutral (NVar pname lvl []))
+          next = applyClosure clo $ VNeutral $ NVar pname lvl []
         in if keep then
           if opq then
             Vunac.Base.Check.bind (ctorFieldTys levels table dataTbl flags opqs rest (lvl + 1) next slot) (
@@ -444,7 +444,7 @@ annotRunCalleeTy env binders (TGlobal g) = annotGlobalTy env binders g
 annotRunCalleeTy env binders (t@(TApp _ _ _ _sp)) =
   case flattenAnnotAppRig t of
     (TGlobal g, args) => annotCalleeTy env binders t
-    (head, args) => peelIrFuns (countRuntimeArgs args) (Just (annotRunTyOfTotal env binders head))
+    (head, args) => peelIrFuns (countRuntimeArgs args) $ Just $ annotRunTyOfTotal env binders head
 annotRunCalleeTy env binders t = annotRunTyOf env binders t
 
 annotRunTyOfTotal : LwEnv -> List IrBinder -> Term -> IrTy
@@ -463,8 +463,8 @@ annotCalleeTy env binders (t@(TApp _ _ _ _sp)) =
       else
         case globalTyTermOf env g of
           Just ty => peelPiArgsTy 256 env (eval [] ty) args
-          Nothing => peelIrFuns (countRuntimeArgs args) (annotTyOf env binders (TGlobal g))
-    (head, args) => peelIrFuns (countRuntimeArgs args) (Just (annotTyOfTotal env binders head))
+          Nothing => peelIrFuns (countRuntimeArgs args) $ annotTyOf env binders $ TGlobal g
+    (head, args) => peelIrFuns (countRuntimeArgs args) $ Just $ annotTyOfTotal env binders head
 annotCalleeTy env binders t = annotTyOf env binders t
 
 -- | 全局名的**类型项**：运行时定义走 `lwDefTbl`，其余（class 方法选择子等）走
@@ -482,7 +482,7 @@ annotGlobalTy env binders g =
     annotTyOf env binders (TGlobal g)
   else
     case globalTyTermOf env g of
-      Just ty => Just (renderPiTy [] env.lwTyParams env.lwDataTbl 0 (eval [] ty))
+      Just ty => Just $ renderPiTy [] env.lwTyParams env.lwDataTbl 0 $ eval [] ty
       Nothing => annotTyOf env binders (TGlobal g)
 
 -- 应用脊展平（保留每个实参的 rig；`TRecord` 等价于它的 `TGlobal` 应用脊）。
@@ -541,11 +541,11 @@ peelPiArgsTy fuel env v args =
       VPi name _implicit rig _dom clo =>
         if rigIsErased rig then
           case args of
-            (arg, arig) :: rest => if rigIsErased arig then peelPiArgsTy (fuel - 1) env (applyClosure clo (eval [] arg)) rest else peelPiArgsTy (fuel - 1) env (applyClosure clo (VNeutral (NVar name 0 []))) args
+            (arg, arig) :: rest => if rigIsErased arig then peelPiArgsTy (fuel - 1) env (applyClosure clo (eval [] arg)) rest else peelPiArgsTy (fuel - 1) env (applyClosure clo $ VNeutral $ NVar name 0 []) args
             [] => Just (renderPiTy [] env.lwTyParams env.lwDataTbl 0 v)
         else
           case args of
-            (_, _) :: rest => peelPiArgsTy (fuel - 1) env (applyClosure clo (VNeutral (NVar name 0 []))) rest
+            (_, _) :: rest => peelPiArgsTy (fuel - 1) env (applyClosure clo $ VNeutral $ NVar name 0 []) rest
             [] => Just (renderPiTy [] env.lwTyParams env.lwDataTbl 0 v)
       _ => Just (renderPiTy [] env.lwTyParams env.lwDataTbl 0 v)
 
