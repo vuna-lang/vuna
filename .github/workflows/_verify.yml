@@ -89,6 +89,7 @@ jobs:
             set -- "$@" .#vunac-native
           fi
           paths=$(nix build --no-link --print-out-paths "$@")
+          # shellcheck disable=SC2086
           cachix push vuna-lang $paths
 
   run:
@@ -106,6 +107,10 @@ jobs:
           push: false
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
+      # fork PR 拿不到写入 token，plan 的产物进不了缓存；这里兜底一次（命中时只是查询）。
+      - name: 预热工具链
+        run: nix build --max-jobs 4 --cores 1 --no-link .#prewarm
+
       - name: ${{ matrix.item.name }}
         env:
           REFS: ${{ matrix.item.refs }}
@@ -113,6 +118,7 @@ jobs:
         run: |
           set -o pipefail
           set --
+          # shellcheck disable=SC2086
           for ref in $REFS; do set -- "$@" --check "$ref"; done
           nix develop .#check -c vuna-dev verify run "$@" --jobs "$JOBS" | tee .ci/run.log
 
