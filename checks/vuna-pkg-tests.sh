@@ -46,10 +46,9 @@ fi
 
 # 分片过滤后 case 数下限：先 `--list` 数一遍，低于下限直接失败——挡住「tier 名打错 /
 # 用例掉出包内发现」变成 0 个 case 的全绿。`--list` 不编译、不执行 case。
-# 下限按**未分片**的切片总数校验：`--shard` 按耗时均衡装箱，各片 case 数本来就不相等。
 if [ -n "${VUNA_TEST_MIN_CASES:-}" ]; then
   # shellcheck disable=SC2086
-  selected=$("$VUNA" test --all --list --pkg-tests-only $TIER_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
+  selected=$("$VUNA" test --all --list --pkg-tests-only $SHARD_ARGS $COST_ARGS | grep -cE '^[A-Za-z][A-Za-z-]*/[A-Za-z0-9_]+/' || true)
   if [ "$selected" -lt "$VUNA_TEST_MIN_CASES" ]; then
     echo "vuna-tests: only $selected case(s) selected, VUNA_TEST_MIN_CASES requires >= $VUNA_TEST_MIN_CASES" >&2
     exit 1
