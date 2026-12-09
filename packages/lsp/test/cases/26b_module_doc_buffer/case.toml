@@ -1,0 +1,26 @@
+[case]
+id = "corpus/lsp/26b_module_doc_buffer"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/buffer_doc.jsonl"
+params = { await = "1,0,0,0,2,3,4,5,0", only = "2,3,4" }
+exit = 0
+out-contains = [
+  "缓冲版模块文档",
+  "缓冲版函数文档",
+]
+out-not-contains = [
+  "磁盘版模块文档",
+  "磁盘版函数文档",
+]

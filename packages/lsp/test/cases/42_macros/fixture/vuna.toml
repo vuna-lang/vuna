@@ -1,0 +1,5 @@
+[package]
+name = "lsp-42-macros"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

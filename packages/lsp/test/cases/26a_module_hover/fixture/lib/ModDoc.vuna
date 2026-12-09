@@ -1,0 +1,6 @@
+-- | ModDoc module docs.
+-- | second line.
+module ModDoc where
+
+export helper2 : Int -> Int
+helper2 n = n

@@ -1,0 +1,5 @@
+[package]
+name = "lsp-06-document-symbol"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

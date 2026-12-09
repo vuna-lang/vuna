@@ -1,0 +1,5 @@
+[package]
+name = "lsp-26a-module-hover"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

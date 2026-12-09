@@ -1,0 +1,6 @@
+module IncrementalImport where
+
+import Dep
+
+use : Int
+use = depHelper 1

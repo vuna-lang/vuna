@@ -1,0 +1,5 @@
+[package]
+name = "lsp-37-symbol-resolution"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

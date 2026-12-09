@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Holes.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/Holes.vuna"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Named.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/Named.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Holes.vuna"},"position":{"line":5,"character":5}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Named.vuna"},"position":{"line":5,"character":8}}}
+{"jsonrpc":"2.0","id":4,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

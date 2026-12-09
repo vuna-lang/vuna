@@ -1,0 +1,17 @@
+module Macro where
+
+logger : Int -> Int
+logger n = n
+
+useLog : Int
+useLog =
+  log! "info" "hello"
+
+useMark : Int
+useMark = mark! "phase"
+
+useFn : Int
+useFn = logger 1
+
+unknown : Int
+unknown = nope! "x"

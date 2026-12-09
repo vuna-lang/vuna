@@ -1,0 +1,23 @@
+[case]
+id = "corpus/lsp/11_uri_decode"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/uri_decode.jsonl"
+params = { await = "1,0,2,0" }
+exit = 0
+out-contains = [
+  "\"method\":\"textDocument/publishDiagnostics\"",
+  "fixture/lib/sp%20ace.vuna",
+  "\"diagnostics\":[]",
+]

@@ -1,0 +1,7 @@
+module Dep where
+
+export depHelper : Int -> Int
+depHelper n = n
+
+useIt : Int
+useIt = depHelper 1

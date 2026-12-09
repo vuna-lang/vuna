@@ -1,0 +1,23 @@
+[case]
+id = "corpus/lsp/19_symbol_hover_range"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/symbol_hover.jsonl"
+params = { await = "1,0,2,3,0", only = "2" }
+exit = 0
+out-contains = [
+  "\"id\":2",
+  "Int -> Int",
+  "\"range\":{\"start\":{\"line\":6,\"character\":8},\"end\":{\"line\":6,\"character\":17}}",
+]

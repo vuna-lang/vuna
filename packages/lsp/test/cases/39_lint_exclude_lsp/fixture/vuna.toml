@@ -1,0 +1,9 @@
+[package]
+name = "lsp-39-lint-exclude"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
+
+[lint]
+preset = "recommended"
+exclude = ["test/**"]

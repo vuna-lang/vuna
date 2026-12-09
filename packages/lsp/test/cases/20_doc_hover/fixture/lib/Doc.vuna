@@ -1,0 +1,13 @@
+module Doc where
+
+-- | Helper docs.
+-- | second line.
+export depHelper : Int -> Int
+depHelper n = n
+
+-- ordinary note
+other : Int
+other = 2
+
+useIt : Int
+useIt = depHelper 1

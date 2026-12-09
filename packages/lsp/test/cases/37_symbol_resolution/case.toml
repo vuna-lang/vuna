@@ -1,0 +1,49 @@
+[case]
+id = "corpus/lsp/37_symbol_resolution"
+executor = "Exec.Lsp"
+cost = "slow"
+matrix = "tool"
+areas = ["toolchain", "tests"]
+
+[input]
+package = "fixture"
+
+[policy]
+isolation = "private"
+timeout = 300
+
+[[observe]]
+input-file = "frames/scope.jsonl"
+params = { await = "1,0,0,0,0,2,3,4,5,6,7,8,9,10,11,0", only = "2,3,4,5,6,7,8,9,10" }
+exit = 0
+out-contains = [
+  "fixture/lib/ScopeDep.vuna",
+  "\"result\":null",
+  "strAt : String -> Int -> Int",
+  "内建原语",
+  "Int : Type",
+  "\"placeholder\":\"depHelper\"",
+]
+out-not-contains = [
+  "strAt : Int -> String",
+]
+
+[[observe]]
+input-file = "frames/scope.jsonl"
+params = { await = "1,0,0,0,0,2,3,4,5,6,7,8,9,10,11,0", only = "2,3,10" }
+exit = 0
+out-contains = [
+  "\"id\":2,\"result\":[", "fixture/lib/ScopeDep.vuna",
+  "\"id\":3,\"result\":null",
+  "\"id\":10,\"result\":[", "fixture/lib/ScopeDep.vuna",
+]
+
+[[observe]]
+input-file = "frames/scope.jsonl"
+params = { await = "1,0,0,0,0,2,3,4,5,6,7,8,9,10,11,0", only = "6,7,8" }
+exit = 0
+out-contains = [
+  "\"id\":6,\"result\":null",
+  "\"id\":7,\"result\":null",
+  "\"id\":8,\"result\":null",
+]

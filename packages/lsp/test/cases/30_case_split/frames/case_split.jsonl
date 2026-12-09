@@ -1,0 +1,16 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna","languageId":"vuna","version":1,"text":"$FILE:fixture/lib/Split.vuna"}}}
+{"jsonrpc":"2.0","id":2,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":14,"character":11},"end":{"line":14,"character":11}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":3,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":17,"character":11},"end":{"line":17,"character":11}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":4,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":21,"character":2},"end":{"line":21,"character":2}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":5,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":24,"character":10},"end":{"line":24,"character":10}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":6,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":27,"character":9},"end":{"line":27,"character":9}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":7,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":30,"character":11},"end":{"line":30,"character":11}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":8,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":14,"character":11},"end":{"line":14,"character":11}},"context":{"diagnostics":[],"only":["refactor"]}}}
+{"jsonrpc":"2.0","id":9,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":14,"character":11},"end":{"line":14,"character":11}},"context":{"diagnostics":[],"only":["source.organizeImports"]}}}
+{"jsonrpc":"2.0","id":10,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":14,"character":11},"end":{"line":14,"character":11}},"context":{"diagnostics":[],"only":["quickfix"]}}}
+{"jsonrpc":"2.0","id":12,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":45,"character":8},"end":{"line":45,"character":8}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":13,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":48,"character":11},"end":{"line":48,"character":11}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":14,"method":"textDocument/codeAction","params":{"textDocument":{"uri":"file://$CASE/fixture/lib/Split.vuna"},"range":{"start":{"line":51,"character":11},"end":{"line":51,"character":11}},"context":{"diagnostics":[]}}}
+{"jsonrpc":"2.0","id":11,"method":"shutdown","params":null}
+{"jsonrpc":"2.0","method":"exit","params":null}

@@ -1,0 +1,413 @@
+-- | `lsp` 传输层 / CLI 参数面的 typed 回归（从 `corpus/lsp/smoke.sh` 迁入）。
+--
+-- 这些断言必须看 stderr、喂原始/畸形字节或直接驱动交互式会话，表驱动的
+-- `Exec.Lsp`（只有 stdout 转录、只能喂合法帧）覆盖不到。子进程统一走
+-- `Test.Command.runVunaIn`（stdout / stderr / 退出码都在 `Observation` 里），
+-- 交互式读取走 `Test.Session`（`readUntil`，不用 sleep）。
+module Typed.Transport where
+
+import Base
+import Base.Data.Bool
+import Base.Data.Int
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.Nat
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core
+import Test.Case as TCase
+import Test.Command as Command
+import Test.Env
+import Test.Expect
+import Test.Host
+import Test.Observe
+import Test.Session
+
+-- ---------------------------------------------------------------
+-- 传输卫生：19 帧会话 + stdout 只有协议帧
+-- ---------------------------------------------------------------
+
+-- | @cost slow
+-- | @name transport_hygiene
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_hygiene : TCase.TestFn
+case_transport_hygiene =
+  do
+    repo <- Command.repoRoot
+    root <- Command.caseDir "lsp-transport-hygiene"
+    pkg <- prepareFixture root repo
+    let stdin = wireAll (sessionBodies pkg root)
+    obs <-
+      runLspRaw
+        pkg
+        "lsp-transport-hygiene"
+        [("VUNA_BASE", "${repo}/packages/base")]
+        (Just stdin)
+        ["lsp"]
+    check (expectEq "hygiene-exit" "0" (strFromInt obs.obsExit))
+    check (expectTrue "hygiene-stdout-no-log" (not (contains "[vuna-lsp]" obs.obsOut)) obs.obsOut)
+    check
+      (expectTrue "hygiene-body-no-cr" (not (contains "\r" (join "" (map secondOf (framesOf obs.obsOut))))) obs.obsOut)
+    check (expectContains "hygiene-stderr-start" "[vuna-lsp] starting" obs.obsErr)
+    checkFrames obs.obsOut
+
+-- | 内部：逐帧断言正文长度 == `Content-Length`，并断言帧数（8 通知 + 10 响应 + 1 pull）。
+checkFrames : String -> Eff [TestActionOp, TestEnv] Unit
+checkFrames out =
+  do
+    let fs = framesOf out
+    check (expectEq "frame-count" "19" (strFromInt (natToInt (length fs))))
+    checkFrameLengths fs 1
+
+-- | 内部：逐帧正文长度。
+checkFrameLengths : List (Int, String) -> Int -> Eff [TestActionOp, TestEnv] Unit
+checkFrameLengths [] _ = pure MkUnit
+checkFrameLengths ((declared, body) :: rest) i =
+  do
+    check
+      (expectEq ("frame-${strFromInt i}-length") (strFromInt declared) (strFromInt (strLength body)))
+    checkFrameLengths rest (i + 1)
+
+-- | 内部：把 stdout 转录拆成 `(声明长度, 正文)`；首块（第一个 `Content-Length:` 之前）丢弃。
+framesOf : String -> List (Int, String)
+framesOf text = map frameOf (drop 1 (split "Content-Length: " text))
+
+-- | 内部：单块 `长度\r\n\r\n正文` → `(长度, 正文)`。
+frameOf : String -> (Int, String)
+frameOf piece =
+  case split "\r\n\r\n" piece of
+    header :: rest => (parseIntOr (-1) (trim header), join "\r\n\r\n" rest)
+    [] => (-1, "")
+
+-- | 内部：一条帧文本 → `Content-Length` 帧（body 后不补换行）。
+wire : String -> String
+wire body = "Content-Length: " ++ strFromInt (natToInt (byteLength body)) ++ "\r\n\r\n" ++ body
+
+-- | 内部：条帧文本 → 一段字节流。
+wireAll : List String -> String
+wireAll bodies = strConcatMany (map wire bodies)
+
+-- ---------------------------------------------------------------
+-- 帧分隔符兼容：LF-only header，然后 CRLF
+-- ---------------------------------------------------------------
+
+-- | @cost slow
+-- | @name transport_lf_crlf
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_lf_crlf : TCase.TestFn
+case_transport_lf_crlf =
+  do
+    let
+      lfBody =
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"capabilities\":{}}}"
+      stdin =
+        "Content-Length: "
+          ++ strFromInt (natToInt (byteLength lfBody))
+          ++ "\n\n" ++ lfBody ++ wireAll [shutdownBody, exitBody]
+    obs <- runLsp "lsp-transport-lf-crlf" [] (Just stdin)
+    Command.checkObs obs [EExit 0, EContains "\"id\":1", EContains "\"id\":2"]
+
+-- ---------------------------------------------------------------
+-- 退出码：shutdown→exit 退 0；EOF 未 exit 退 1；空 stdin 退 1
+-- ---------------------------------------------------------------
+
+-- | @cost slow
+-- | @name transport_exit_codes
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_exit_codes : TCase.TestFn
+case_transport_exit_codes =
+  do
+    ok <- runLsp "lsp-exit-ok" [] (Just (wireAll [shutdownBody, exitBody]))
+    Command.checkObs ok [EExit 0]
+    eof <- runLsp "lsp-exit-eof" [] (Just (wire shutdownBody))
+    Command.checkObs eof [EExit 1]
+    empty <- runLsp "lsp-exit-empty" [] (Just "")
+    Command.checkObs empty [EExit 1]
+
+-- ---------------------------------------------------------------
+-- CLI 参数面：`--stdio` 空操作、未知 flag 只写 stderr
+-- ---------------------------------------------------------------
+
+-- | @cost slow
+-- | @name transport_cli_flags
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_cli_flags : TCase.TestFn
+case_transport_cli_flags =
+  do
+    stdio <- runLsp "lsp-cli-stdio" ["--stdio"] (Just (wireAll [shutdownBody, exitBody]))
+    Command.checkObs stdio [EExit 0, EContains "\"id\":2,\"result\":null"]
+    bogus <- runLsp "lsp-cli-bogus" ["--bogus"] (Just "")
+    check (expectEq "cli-bogus-exit" "2" (strFromInt bogus.obsExit))
+    -- stdout / stderr 已分离：协议通道不能被打脏。
+    check (expectEq "cli-bogus-stdout-empty" "" bogus.obsOut)
+    check (expectContains "cli-bogus-stderr" "unknown flag" bogus.obsErr)
+    -- stderr 是管道（客户端接管、不是重定向到文件）时启动日志也要写出来；用 `| cat`
+    -- 让子进程的 stderr 真正落在管道上，输出再经 cat 回到可断言的 stdout。
+    exe <- Command.vunaPath
+    pipe <- Command.sh "lsp-cli-pipe" [] Nothing "${exe} lsp </dev/null 2>&1 | cat"
+    check (expectContains "cli-stderr-pipe-start" "[vuna-lsp] starting" pipe.obsOut)
+
+-- ---------------------------------------------------------------
+-- 传输层边界：坏 JSON / 无 Content-Length / 超大 / 短 body
+-- ---------------------------------------------------------------
+
+-- | @cost slow
+-- | @name transport_bad_json
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_bad_json : TCase.TestFn
+case_transport_bad_json =
+  do
+    let stdin = "Content-Length: 3\r\n\r\n{xx" ++ wireAll [shutdownBody, exitBody]
+    obs <- runLsp "lsp-transport-bad-json" [] (Just stdin)
+    check (expectEq "bad-json-exit" "0" (strFromInt obs.obsExit))
+    check (expectContains "bad-json-shutdown" "\"id\":2,\"result\":null" obs.obsOut)
+    check (expectContains "bad-json-stderr" "malformed frame" obs.obsErr)
+
+-- | @cost slow
+-- | @name transport_no_content_length
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_no_content_length : TCase.TestFn
+case_transport_no_content_length =
+  do
+    let stdin = "X-Ignored: 1\r\n\r\n" ++ wireAll [shutdownBody, exitBody]
+    obs <- runLsp "lsp-transport-no-content-length" [] (Just stdin)
+    check (expectEq "no-content-length-exit" "0" (strFromInt obs.obsExit))
+    check (expectContains "no-content-length-stderr" "without Content-Length" obs.obsErr)
+
+-- | @cost slow
+-- | @name transport_too_large
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_too_large : TCase.TestFn
+case_transport_too_large =
+  do
+    obs <- runLsp "lsp-transport-too-large" [] (Just "Content-Length: 20000000\r\n\r\n")
+    check (expectEq "too-large-exit" "1" (strFromInt obs.obsExit))
+    check (expectContains "too-large-stderr" "frame too large" obs.obsErr)
+
+-- | @cost slow
+-- | @name transport_short_body
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_transport_short_body : TCase.TestFn
+case_transport_short_body =
+  do
+    obs <- runLsp "lsp-transport-short-body" [] (Just "Content-Length: 100\r\n\r\nshort")
+    check (expectEq "short-body-exit" "1" (strFromInt obs.obsExit))
+
+-- ---------------------------------------------------------------
+-- 交互式读取：body 后没有换行时 initialize 也必须立刻响应
+-- ---------------------------------------------------------------
+
+-- | @cost slow
+-- | @name interactive_no_newline
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_interactive_no_newline : TCase.TestFn
+case_interactive_no_newline =
+  do
+    exe <- Command.vunaPath
+    sid <- spawnPiped [exe, "lsp"]
+    _ <- sendBytes sid (wire initBody)
+    first <- readUntil 200 sid 2000000 (contains "\"id\":1,\"result\"") ""
+    check
+      (expectTrue "interactive-init-before-next-frame" (contains "\"id\":1,\"result\"" first) first)
+    _ <- sendBytes sid (wireAll [shutdownBody, exitBody])
+    rest <- readUntil 200 sid 2000000 (contains "\"id\":2") first
+    code <- closeSession sid
+    check (expectEq "interactive-exit" "0" (strFromInt code))
+    check (expectTrue "interactive-shutdown" (contains "\"id\":2" rest) rest)
+
+-- ---------------------------------------------------------------
+-- `[lint] exclude`：CLI 按目录跳过，显式点名文件仍命中
+-- ---------------------------------------------------------------
+
+-- | @cost slow
+-- | @name lint_exclude_cli
+-- | @tag area:toolchain
+-- | @tag area:tests
+export case_lint_exclude_cli : TCase.TestFn
+case_lint_exclude_cli =
+  do
+    repo <- Command.repoRoot
+    root <- Command.caseDir "lsp-lint-exclude"
+    let ws = "${root}/ws"
+    _ <- hostEnsureDir "${ws}/test"
+    _ <-
+      hostWriteFile
+        "${ws}/vuna.toml"
+        "[package]\nname = \"exclws\"\n\n[dependencies]\nvuna-base = \"${repo}/packages/base\"\n\n[lint]\npreset = \"recommended\"\nexclude = [\"test/**\"]\n"
+    _ <-
+      hostWriteFile
+        "${ws}/test/Excluded.vuna"
+        "module Excluded where\n\nsign : String -> Int\nsign name =\n  if name == \"+\" then 1\n  else if name == \"-\" then 2\n  else 0\n"
+    byDir <- Command.runVunaIn ws "lsp-lint-exclude-dir" [] Nothing ["lint", "${ws}/test"]
+    Command.checkObs byDir [ENotContains "LN_LiteralIfChain"]
+    byFile <-
+      Command.runVunaIn ws "lsp-lint-exclude-file" [] Nothing ["lint", "${ws}/test/Excluded.vuna"]
+    Command.checkObs byFile [EContains "LN_LiteralIfChain"]
+
+-- ---------------------------------------------------------------
+-- 公共壳 / 夹具
+-- ---------------------------------------------------------------
+
+-- | 内部：跑一次 `vuna lsp`（cwd = 仓库根，带原始 stdin），stdout / stderr 分离。
+runLsp : String -> List String -> Maybe String -> Eff [TestActionOp, TestEnv] Observation
+runLsp tag args stdin =
+  do
+    repo <- Command.repoRoot
+    runLspRaw repo tag [] stdin ("lsp" :: args)
+
+-- | 内部：跑一次 `vuna lsp` 并保留 **stdout / stderr 分离**（`Command.runVuna` 把两者合并
+-- 进 `obsOut`，断言「stdout 只有协议帧」会误读 stderr 日志）。cwd、额外环境与原始 stdin
+-- 的口径与 `Command.runVunaIn` 一致。
+runLspRaw : String -> String -> List (String, String) -> Maybe String -> List String -> Eff [TestActionOp, TestEnv] Observation
+runLspRaw cwd tag extra stdin args =
+  do
+    exe <- Command.vunaPath
+    env <- askEnv
+    root <- Command.caseDir tag
+    let
+      procOut = "${root}/proc"
+      caseEnv =
+        [
+          ("TMPDIR", root),
+          ("XDG_CACHE_HOME", "${root}/cache"),
+          ("XDG_STATE_HOME", "${root}/state"),
+          ("VUNA_PKG_STATE", env.envStore)
+        ]
+      argv = append ["env"] (append (map envArg (append caseEnv extra)) (exe :: args))
+    _ <- hostEnsureDir procOut
+    res <- hostRun (ProcRequest argv cwd 0 False procOut stdin)
+    pure
+      ({ emptyObservation | obsExit = res.procExit, obsOut = res.procStdout, obsErr = res.procStderr })
+
+-- | 内部：`(键, 值)` → `键=值`（与 `Command.runVunaIn` 同一口径）。
+envArg : (String, String) -> String
+envArg (key, value) = "${key}=${value}"
+
+-- | 内部：写一个两模块包 + ad-hoc 文件，返回包目录。
+prepareFixture : String -> String -> Eff [TestActionOp, TestEnv] String
+prepareFixture root repo =
+  do
+    let pkg = "${root}/fixture"
+    _ <- hostEnsureDir "${pkg}/lib"
+    _ <-
+      hostWriteFile
+        "${pkg}/vuna.toml"
+        "[package]\nname = \"lsp-fixture\"\n\n[dependencies]\nvuna-base = \"${repo}/packages/base\"\n"
+    _ <- hostWriteFile "${pkg}/lib/Dep.vuna" depText
+    _ <-
+      hostWriteFile
+        "${pkg}/lib/Main.vuna"
+        "module Main where\n\nimport Dep\n\nuseDep : Int\nuseDep = depHelper 41\n"
+    _ <-
+      hostWriteFile
+        "${pkg}/lib/Main2.vuna"
+        "module Main2 where\n\nimport Dep\n\nother : Int\nother = depHe\n"
+    _ <- hostWriteFile "${pkg}/lib/Linty.vuna" lintyText
+    _ <- hostWriteFile "${pkg}/lib/sp ace.vuna" "module Spaced where\n\nvalue : Int\nvalue = 1\n"
+    _ <- hostWriteFile "${pkg}/fmt.vuna" "x:Int\nx = 1\n"
+    _ <-
+      hostWriteFile
+        "${pkg}/hole.vuna"
+        "id : (a : Type) -> a -> a\nid a x = x\n\nmain : Int\nmain = id _ 7\n"
+    pure pkg
+
+-- | 内部：19 帧会话对应的 21 条输入帧正文（输出侧 8 通知 + 10 响应 + 1 pull = 19 帧）。
+sessionBodies : String -> String -> List String
+sessionBodies pkg root =
+  let
+    depUri = "file://${pkg}/lib/Dep.vuna"
+    mainUri = "file://${pkg}/lib/Main.vuna"
+    main2Uri = "file://${pkg}/lib/Main2.vuna"
+    lintyUri = "file://${pkg}/lib/Linty.vuna"
+    spacedUri = "file://${pkg}/lib/sp%20ace.vuna"
+    fmtUri = "file://${pkg}/fmt.vuna"
+    holeUri = "file://${pkg}/hole.vuna"
+    mainBad = "module Main where\n\nimport Dep\n\nuseDep : Int\nuseDep = depHelper \"oops\"\n"
+    mainGood = "module Main where\n\nimport Dep\n\nuseDep : Int\nuseDep = depHelper 41\n"
+    depSource = depText
+    lintySource = lintyText
+    fmtSource = "x:Int\nx = 1\n"
+    holeSource = "id : (a : Type) -> a -> a\nid a x = x\n\nmain : Int\nmain = id _ 7\n"
+    spacedSource = "module Spaced where\n\nvalue : Int\nvalue = 1\n"
+    main2Source = "module Main2 where\n\nimport Dep\n\nother : Int\nother = depHe\n"
+  in [
+    initBody,
+    "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}",
+    openBody mainUri mainBad,
+    changeBody mainUri mainGood,
+    openBody lintyUri lintySource,
+    openBody fmtUri fmtSource,
+    openBody depUri depSource,
+    openBody spacedUri spacedSource,
+    openBody holeUri holeSource,
+    openBody main2Uri main2Source,
+    "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"textDocument/hover\",\"params\":{\"textDocument\":{\"uri\":\"${holeUri}\"},\"position\":{\"line\":4,\"character\":10}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"textDocument/formatting\",\"params\":{\"textDocument\":{\"uri\":\"${fmtUri}\"},\"options\":{\"tabSize\":2,\"insertSpaces\":true}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"textDocument/documentSymbol\",\"params\":{\"textDocument\":{\"uri\":\"${depUri}\"}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"textDocument/definition\",\"params\":{\"textDocument\":{\"uri\":\"${mainUri}\"},\"position\":{\"line\":5,\"character\":12}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"textDocument/references\",\"params\":{\"textDocument\":{\"uri\":\"${depUri}\"},\"position\":{\"line\":3,\"character\":2},\"context\":{\"includeDeclaration\":true}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"textDocument/completion\",\"params\":{\"textDocument\":{\"uri\":\"${main2Uri}\"},\"position\":{\"line\":5,\"character\":13}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"workspace/symbol\",\"params\":{\"query\":\"depHelper\"}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"textDocument/unknownMethod\",\"params\":{\"textDocument\":{\"uri\":\"${mainUri}\"}}}",
+    "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"shutdown\",\"params\":null}",
+    "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"textDocument/diagnostic\",\"params\":{\"textDocument\":{\"uri\":\"${lintyUri}\"}}}",
+    exitBody
+  ]
+
+-- | 内部：`didOpen` 帧正文。
+openBody : String -> String -> String
+openBody uri text =
+  "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{\"textDocument\":{\"uri\":\"${uri}\",\"languageId\":\"vuna\",\"version\":1,\"text\":\"${jsonEscape text}\"}}}"
+
+-- | 内部：`didChange` 帧正文。
+changeBody : String -> String -> String
+changeBody uri text =
+  "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\"${uri}\",\"version\":2},\"contentChanges\":[{\"text\":\"${jsonEscape text}\"}]}}"
+
+-- | 内部：JSON 字符串转义（先反斜杠、再引号、最后换行；夹具文本没有需要转义的控制符）。
+jsonEscape : String -> String
+jsonEscape s = escapeNewlines (escapeQuotes (escapeBackslashes s))
+
+-- | 内部：转义反斜杠。
+escapeBackslashes : String -> String
+escapeBackslashes s = join "\\\\" (split "\\" s)
+
+-- | 内部：转义双引号。
+escapeQuotes : String -> String
+escapeQuotes s = join "\\\"" (split "\"" s)
+
+-- | 内部：换行 → `\n`。
+escapeNewlines : String -> String
+escapeNewlines s = join "\\n" (split "\n" s)
+
+-- | 内部：initialize 帧正文。
+initBody : String
+initBody =
+  "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"rootUri\":null,\"capabilities\":{}}}"
+
+-- | 内部：shutdown 帧正文。
+shutdownBody : String
+shutdownBody = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"shutdown\",\"params\":null}"
+
+-- | 内部：exit 通知正文。
+exitBody : String
+exitBody = "{\"jsonrpc\":\"2.0\",\"method\":\"exit\",\"params\":null}"
+
+-- | 内部：夹具 `Dep.vuna` 源码。
+depText : String
+depText =
+  "module Dep where\n\nexport depHelper : Int -> Int\ndepHelper n = n\n\nexport data Box a(..) : Type where\n  Box : a -> Box a\n\nexport record Point(..) where\n  px : Int\n  py : Int\n\nexport class Shape a(..) where\n  area : a -> Int\n"
+
+-- | 内部：夹具 `Linty.vuna` 源码（触发 `LN_LiteralIfChain`）。
+lintyText : String
+lintyText =
+  "module Linty where\n\nnameArity : String -> Int\nnameArity name =\n  if name == \"+\" then 2\n  else if name == \"-\" then 2\n  else 0\n"

@@ -1,0 +1,6 @@
+module BufUse where
+
+import BufDoc
+
+useIt3 : Int
+useIt3 = BufDoc.helper3 1

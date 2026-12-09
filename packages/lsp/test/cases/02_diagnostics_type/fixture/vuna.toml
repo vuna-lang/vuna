@@ -1,0 +1,5 @@
+[package]
+name = "lsp-02-diagnostics-type"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
