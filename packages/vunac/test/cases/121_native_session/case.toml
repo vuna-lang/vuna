@@ -6,26 +6,18 @@ areas = ["tests"]
 requires = ["cc"]
 
 [input]
-root = "repo"
+fixture = "fixture"
 
 [policy]
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/sess\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"nsess\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; cp \"$VUNA_SUITE_ROOT/packages/vunac/test/cases/121_native_session/Main.vuna\" \"$d/app/Main.vuna\"'"]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
-timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" pack --target native --out \"$TMPDIR/sess-out\" \"$TMPDIR/sess\""]
+exec = ["sh", "-c", "timeout 30 \"$TMPDIR/out/bin/nsess\" 2>&1"]
 merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "timeout 30 \"$TMPDIR/sess-out/bin/nsess\" 2>&1"]
-merge = true
-timeout = 300
 exit = 0
 out-contains = ["PIPE[0]=[got:hi", "done", "TTY", "12 50"]

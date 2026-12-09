@@ -1,0 +1,35 @@
+[case]
+id = "steps_native/105f2_native_float_inf"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/n", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/n/bin/flitinf"]
+merge = true
+exit = 0
+out-equals = "\"inf\""
+file-contains = ["$TMPDIR/n/Main.s .double inf"]
+
+[[observe]]
+exec = ["$VUNA", "pack", "--out", "$TMPDIR/o", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/o/bin/flitinf"]
+merge = true
+exit = 0
+out-equals = "\"inf\""

@@ -1,0 +1,6 @@
+import Base
+import Base.Data.Float as Float
+import Base.Data.String as String
+
+main : String
+main = show (1.5 + sqrt (abs (0.0 - 4.0)) * 0.25 - 0.5)
