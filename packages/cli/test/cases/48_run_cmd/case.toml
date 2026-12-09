@@ -114,4 +114,4 @@ exec = ["sh", "-c", "\"$VUNA\" run \"$TMPDIR/m38-run-target\" --target wat 2>&1"
 merge = true
 timeout = 300
 exit = 2
-out-contains = ["--target ocaml|wasm|native|llvm"]
+out-contains = ["--target native|wasm"]

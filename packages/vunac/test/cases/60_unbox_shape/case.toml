@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/unbox-shape/Main.vuna", "$TMPDIR/unbox-shape/out"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "--no-print", "$TMPDIR/unbox-shape/Main.vuna", "$TMPDIR/unbox-shape/out"]
 merge = true
 timeout = 300
 exit = 0
@@ -39,7 +39,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/unbox-shape/Deleg.vuna", "$TMPDIR/unbox-shape/deleg"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "--no-print", "$TMPDIR/unbox-shape/Deleg.vuna", "$TMPDIR/unbox-shape/deleg"]
 merge = true
 timeout = 300
 exit = 0

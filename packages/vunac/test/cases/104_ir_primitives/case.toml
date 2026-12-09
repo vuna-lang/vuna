@@ -11,37 +11,37 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/at.vuna", "$TMPDIR/at"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK/at.vuna", "$TMPDIR/at"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/at/Main.ml String.unsafe_get b k"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/bit.vuna", "$TMPDIR/bit"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK/bit.vuna", "$TMPDIR/bit"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/bit/Main.ml (6 land 3)"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/shr.vuna", "$TMPDIR/shr"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK/shr.vuna", "$TMPDIR/shr"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/shr/Main.ml (if 1 < 0 || 1 >= 63 then 0 else (0 - 1) lsr 1)"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/eq.vuna", "$TMPDIR/eq"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK/eq.vuna", "$TMPDIR/eq"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/eq/Main.ml (1 = 1)"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/cat.vuna", "$TMPDIR/cat"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK/cat.vuna", "$TMPDIR/cat"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/cat/Main.ml (String.concat \"\" [\"a\"; \"b\"; \"c\"])"]
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/bridge.vuna", "$TMPDIR/bridge"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK/bridge.vuna", "$TMPDIR/bridge"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/bridge/Main.ml (Core.dtp_unpack \"ab\")"]

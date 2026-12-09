@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "$TMPDIR/p/dv.vuna", "$TMPDIR/p/out-dv"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$TMPDIR/p/dv.vuna", "$TMPDIR/p/out-dv"]
 merge = true
 timeout = 300
 exit = 0

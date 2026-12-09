@@ -6,7 +6,7 @@
 # 两个能直接抓到后端回归的 scope：
 #
 #   selfhost  宿主 native 的编译器 `check <member> --error-format json`，逐成员一个进程
-#   parity    `corpus/pure_cross/*.vuna` 在 ocaml / native 两个目标上对拍（ocaml 是 oracle）
+#   parity    `corpus/pure_cross/*.vuna` 在 native / wasm 两个目标上对拍
 #
 # `corpus`（900+ 夹具的诊断对拍）留在 `native` 组：它主要守编译器前端，与后端改动弱相关，
 # 成本 1.5–2 分钟，PR 上不值得。
@@ -19,7 +19,7 @@ OUT=${1:?usage: native-conformance.sh OUT}
 : "${VUNA_ALT_NATIVE:?VUNA_ALT_NATIVE 未设置（自举出的 native 编译器）}"
 
 SCOPES=${VUNA_CONFORMANCE_SCOPES:-selfhost,parity}
-TARGETS=${VUNA_CONFORMANCE_TARGETS:-ocaml,native}
+TARGETS=${VUNA_CONFORMANCE_TARGETS:-native,wasm}
 SELFHOST_JOBS=${VUNA_BACKEND_SELFHOST_JOBS:-2}
 JOBS=${VUNA_BACKEND_JOBS:-4}
 MAX_FAILS=${VUNA_BACKEND_MAX_FAILS:-10}

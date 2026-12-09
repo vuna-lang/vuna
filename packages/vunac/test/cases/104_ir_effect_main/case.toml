@@ -11,7 +11,7 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["$VUNA", "compile", "$WORK/eff.vuna", "$TMPDIR/eff"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "$WORK/eff.vuna", "$TMPDIR/eff"]
 merge = true
 exit = 0
 file-contains = ["$TMPDIR/eff/Main.ml v_runMain", "$TMPDIR/eff/Main.ml v_runConsoleHost", "$TMPDIR/eff/Main.ml dtp_sched_main"]

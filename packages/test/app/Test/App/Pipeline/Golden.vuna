@@ -29,7 +29,7 @@ dispatch env timeout caseId source expected wantInterp wantCheck wantCompile wan
     crossBody env timeout caseId source expected targets
   else
     case targets of
-      ["ocaml"] => goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare
+      ["native"] => goldenBody env timeout caseId source expected wantInterp wantCheck wantCompile wantRun wantCompare
       others => crossBody env timeout caseId source expected others
 
 -- | 内部：矩阵分类对应的目标。
@@ -37,7 +37,7 @@ selectedTargets : VEnv.Env -> String -> List String
 selectedTargets env matrix =
   let
     allowed = matrixTargetsOf matrix
-    wanted = if env.envBackends == [] then ["ocaml"] else env.envBackends
+    wanted = if env.envBackends == [] then ["native"] else env.envBackends
   in if memName "all" wanted then allowed else filter (\b => memName b allowed) wanted
 
 -- | 内部：矩阵分类允许的后端。

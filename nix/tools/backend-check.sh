@@ -4,12 +4,12 @@
 # 四个 scope（口径见 docs/reference/testing-checks.md「后端自举 conformance」）：
 #   selfhost         逐成员 `check --lib --app <member> --error-format json`（整仓 = 所有成员各查一遍）
 #   selfhost-stress  整仓单进程 `check --lib --app . --error-format json`（堆规模读数，不阻塞：超时记 skip）
-#   parity           packages/vunac/test/corpus/pure_cross/*.vuna 在 ocaml / wasm / native 三个输出目标上对拍
+#   parity           packages/vunac/test/corpus/pure_cross/*.vuna 在 native / wasm 两个输出目标上对拍
 #   corpus           packages/*/test/corpus 的每个夹具：负例比结构化诊断，正例要求零 error
 #
 # 用法:
 #   backend-check --compiler native [--scope selfhost,selfhost-stress,parity,corpus] [--jobs N]
-#                 [--target ocaml,wasm,native] [--filter PAT] [--compiler-bin PATH]
+#                 [--target native,wasm] [--filter PAT] [--compiler-bin PATH]
 #                 [--keep] [--list]
 #
 # 依赖 PATH：wasm-tools / node / cc / ocamlopt / jq / timeout（由 `nix run .#backend-check` 注入）。
@@ -24,7 +24,7 @@ set -euo pipefail
 compiler=
 compiler_bin=
 scopes=
-targets=ocaml,wasm,native
+targets=native,wasm
 jobs=${VUNA_BACKEND_JOBS:-8}
 max_fails=${VUNA_BACKEND_MAX_FAILS:-0}
 filter=
@@ -270,13 +270,6 @@ parity_one() {
   cp "$fixture" "$outdir/src.vuna"
 
   case $target in
-    ocaml)
-      run_limited "$alt" compile "$outdir/src.vuna" "$outdir/o" --target ocaml >"$outdir/build.log" 2>&1 || status=$?
-      if [ "$status" = 0 ]; then
-        ( cd "$outdir/o" && run_limited sh build.sh prog ) >>"$outdir/build.log" 2>&1 || status=$?
-      fi
-      if [ "$status" = 0 ]; then got=$(run_limited "$outdir/o/prog" 2>&1) || status=$?; fi
-      ;;
     wasm)
       run_limited "$alt" compile "$outdir/src.vuna" "$outdir/w" --target wasm >"$outdir/build.log" 2>&1 || status=$?
       if [ "$status" = 0 ]; then

@@ -23,6 +23,7 @@ import Vunac.Base.Check
 import Vunac.Driver.Dt.Eval
 import Vunac.Base.Diagnostic
 import Vunac.Driver.Compile
+import Vunac.Driver.NativeBuild
 import Vunac.Driver.Dt.Check
 import Vunac.Base.Diagnostic.Dedupe
 import Vunac.Frontend.Packages.Pkg
@@ -212,16 +213,16 @@ interpFile path =
 -- ---------------------------------------------------------------
 -- compile
 -- ---------------------------------------------------------------
--- | `vuna compile <file> <outDir>` 的进程内形态：目录 codegen（含 `build.sh` 与 ffi
--- 复制），返回模块数与诊断。`printResult = True` 与 CLI 默认一致（影响 codegen 的
--- 入口展示，进输入摘要）。
+-- | `vuna compile <file> <outDir>` 的进程内形态：native codegen + `build.sh`，
+-- 产物名固定为 `prog`（测试的构建缓存与运行都按这个名字取）。`printResult = True`
+-- 与 CLI 默认一致（影响 codegen 的入口展示，进输入摘要）。
 export compileFile : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r => String -> String -> Eff r (Check (Int, List Diagnostic))
 compileFile path outDir =
   do
     ctxR <- contextForFile path
     case ctxR of
       ErrC e => pure (ErrC e)
-      OkC ctx => compileToDir ctx path True outDir
+      OkC ctx => writeNativeOut ctx path outDir "prog"
 
 -- | 包目录 compile（`vuna compile <dir> <outDir>`）：先要求可执行包（入口文件存在），
 -- 再编入口。
@@ -238,7 +239,19 @@ compilePackageAt dir outDir =
           ctxR <- packageAppContext pkg
           case ctxR of
             ErrC e => pure (ErrC e)
-            OkC ctx => if exists then compileToDir ctx entries True outDir else pure (err "package ${packageName pkg} has no app entry")
+            OkC ctx => if exists then writeNativeOut ctx entries outDir "prog" else pure (err "package ${packageName pkg} has no app entry")
+
+-- | 内部：native codegen + `build.sh`，返回文件数。
+writeNativeOut : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r, Member nConsole ConsoleOp r, Member nClock ClockOp r => PackageContext -> String -> String -> String -> Eff r (Check (Int, List Diagnostic))
+writeNativeOut ctx entry outDir name =
+  do
+    r <- writeNativeToDir ctx entry True outDir name
+    case r of
+      ErrC e =>
+        do
+          _ <- EffFs.fsRemoveTree outDir
+          pure (ErrC e)
+      OkC n => pure (OkC (n, []))
 
 -- ---------------------------------------------------------------
 -- lint / fix

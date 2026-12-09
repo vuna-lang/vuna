@@ -17,7 +17,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/newtype-shape/Main.vuna", "$TMPDIR/newtype-shape/out"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "--no-print", "$TMPDIR/newtype-shape/Main.vuna", "$TMPDIR/newtype-shape/out"]
 merge = true
 timeout = 300
 exit = 0
@@ -39,7 +39,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "compile", "--no-print", "$TMPDIR/newtype-shape/Deleg.vuna", "$TMPDIR/newtype-shape/deleg"]
+exec = ["$VUNA", "compile", "--target", "ocaml", "--no-print", "$TMPDIR/newtype-shape/Deleg.vuna", "$TMPDIR/newtype-shape/deleg"]
 merge = true
 timeout = 300
 exit = 0

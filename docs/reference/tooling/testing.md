@@ -15,7 +15,7 @@ conformance 与本地 check 命令见 [testing-gates.md](testing-gates.md)；测
 | **typed** | `<pkg>/test/Typed/<Name>.vuna`（只扫一层） | `vuna test <pkg>` | `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@cost`（`fast` / `standard` / `slow`）/ `@area` 等给元数据 |
 | **sidecar** | `<pkg>/test/cases/<name>/case.toml` | `vuna test <pkg>` | 声明式 `run` / `exec` + `exit` / `out-equals` 等 `Test.Expect` |
 | **component** | `<pkg>/test/corpus/<family-dir>/` | `vuna test` | 期望文件后缀（`.out` / `.diag.json` / …） |
-| **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在三端逐字一致 |
+| **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致 |
 
 真实示例：`packages/obs/test/Typed/Smoke.vuna`、`packages/vunac/test/Typed/Elab.vuna`、
 `examples/multi/test/cases/greet/case.toml`、`packages/cli/test/cases/48_run_cmd/case.toml`、
@@ -283,29 +283,28 @@ property 用例属于 typed / 包内测试，用 `vuna test <pkg>` 跑；不进 
 
 | matrix | 层 | 执行目标 | 内容 |
 | --- | --- | --- | --- |
-| `tool`（缺省） | 前端 / 工具 | ocaml | lint / fix / type_* / term / 诊断；不产生目标代码 |
-| `pure` | L1 纯 | ocaml（全量门禁） | 纯函数与纯代数效应 |
-| `pure-cross` | L1 纯 | ocaml + wasm + native | 三端差分精选集 |
-| `effect-common` | L2 副作用 | ocaml + wasm + native | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
-| `effect-native` | L2 副作用 | ocaml + native | process / sleep / mtime / 真实 cwd |
-| `effect-wasm` | L2 副作用 | ocaml + wasm | preopen 根、cwd=`/`、execPath=`""`、mtime=`Nothing` |
-| `effect-ocaml` | L2 副作用 | ocaml | stdin（另两端没有宿主实现） |
+| `tool`（缺省） | 前端 / 工具 | native | lint / fix / type_* / term / 诊断；不产生目标代码 |
+| `pure` | L1 纯 | native | 单后端语义 / codegen 夹具 |
+| `pure-ocaml` | L1 纯 | ocaml | native 后端尚未覆盖的夹具（临时清单） |
+| `pure-cross` | L1 纯 | native + wasm | 跨后端差分精选集 |
+| `effect-common` | L2 副作用 | native + wasm | Console / 值句柄可变容器（`MutOp`）/ getenv / getArgs / exit / 经标签的相对路径 FS |
+| `effect-native` | L2 副作用 | native | process / sleep / mtime / 真实 cwd |
+| `effect-wasm` | L2 副作用 | wasm | preopen 根、cwd=`/`、execPath=`""`、mtime=`Nothing` |
 
 - 取值在 `[test.family.<name>]` 的 `matrix` 键；sidecar 用 `[case] matrix` 覆盖
   family 默认。未知取值是配置错误。
-- 后端能力的唯一真源是 `Compiler.Base.Intrinsics.hostSupportOf`（标签 × `ocaml` / `native` /
-  `wasm` → `full` / `partial` / `none`）。`partial` 表示「该标签下有 op 没实现」，家族分档是
+- 后端能力的唯一真源是 `Compiler.Base.Intrinsics.hostSupportOf`（标签 × `native` / `wasm` → `full` / `partial` / `none`）。`partial` 表示「该标签下有 op 没实现」，家族分档是
   粗粒度近似：用例只要不碰缺的那条 op 仍可进该后端（如 wasm 的 `FsOp` 缺 symlink，
-  `effect-common` 的相对路径 FS 仍在三端跑）。包内测试固定跑 OCaml，不提供 `--target`。
-- `--backend ocaml|wasm|native|all` 选执行目标：只保留 `matrixTargets` 允许该目标的 case；
+  `effect-common` 的相对路径 FS 仍在 native / wasm 跑）。包内测试走 native，不提供 `--target`。
+- `--backend native|wasm|all` 选执行目标：只保留 `matrixTargets` 允许该目标的 case；
   未选中是**排除**，不是 skip（不影响 `--strict-skips`）。`--matrix <分类>` 精确筛选，
   `--filter layer:pure|effect` 按层次筛选；每个 case 自动带 `layer:<层次>` 与
   `matrix:<分类>` 两个 tag。
 - 跨后端 golden：夹具写进 case 私有包目录（`app/Main.vuna` + 指向 base 的 `vuna.toml`），
   对每个目标 `pack --target` 后执行；wasm 走 `node wasm-host/run.mjs ... --dir <case-dir>`
-  （WASI preopen），native 直接跑静态产物，三者都以 case 私有目录为 cwd，FS 用例不污染源码树。
-- 期望文件按目标覆盖：`<base>.<backend>.out` 优先，否则共享 `<base>.out`——共享期望即三端
-  差分。没有 `--backend` 时只跑 ocaml；`effect-*` 分类即使只跑 ocaml 也走私有包目录。
+  （WASI preopen），native 直接跑静态产物，两者都以 case 私有目录为 cwd，FS 用例不污染源码树。
+- 期望文件按目标覆盖：`<base>.<backend>.out` 优先，否则共享 `<base>.out`——共享期望即两后端
+  差分。没有 `--backend` 时只跑 native；`effect-*` 分类始终走私有包目录。
   机制断言（trap 文本、WAT / ELF 形状、import 缺失、ABI）留在 typed / sidecar 的单后端用例，不进差分。
 
 ## 影响面（area）
@@ -464,12 +463,12 @@ file-contains = ["<path> <fragment>"]
 
 分类维度：
 
-- 语言夹具只走 DT：`interp`（DT 精化 + 核心求值）、`check`、`compile` + `ocamlopt`。
+- 语言夹具只走 DT：`interp`（DT 精化 + 核心求值）、`check`、`compile` + `cc`。
 - 效果程序（`main : Eff r a`）与核心求值器不可归约的夹具（`strUnpack` / `strPack` /
   `strConcatMany` / `strSubstTemplate`）用 `<base>.run.out` 表达「只 compile+run」。
 - 负例统一用 `<base>.diag.json`（结构化诊断），interp / compile 共用同一份。
-- `corpus/pure_cross/`（family `pure-cross`）是三端**共享语义**的唯一来源：每份程序配一个
-  `.out`，`--backend all` 时对拍三端输出；新增共享能力先加夹具，再实现两个后端（一侧缺失即失败）。
+- `corpus/pure_cross/`（family `pure-cross`）是 native / wasm **共享语义**的唯一来源：每份程序配一个
+  `.out`，`--backend all` 时对拍 native / wasm 输出；新增共享能力先加夹具，再实现两个后端（一侧缺失即失败）。
 - native / wasm 的机制断言（产物形状、trap、ABI、WASM 拒绝面）留在 typed / sidecar 的单后端用例。
 - 需要跨模块 / 多包语义的目录各自带 `vuna.toml`；目录型负例把 `expected.*` 放在夹具目录里。
 
