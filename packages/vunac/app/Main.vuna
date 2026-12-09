@@ -1,14 +1,15 @@
 -- vunac：编译器 CLI 入口（seed 与 stage 1 编译器共用）。
 -- main : Eff [] Int——由运行时执行；getArgs/exit 走宿主原语 @vuna@prim_eff_getArgs / @vuna@prim_eff_exit。
-import Vunac.Driver.CompilerCli
-import Vuna.Target.Ocaml.Model
-import Vuna.Target.Ocaml.Render
-import Vunac.Base.CompilerObs
 -- 编译器包的导出面由 `compiler/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
 -- 不要在这里手写；新增导出模块不需要改本文件。只服务工具链/调试的模块不要进
 -- `[export]`：放到 `packages/cli/`（例：`Vuna.Dev.Ir.Dump`），否则会进 seed
 -- （越过「工具链不进 TCB」）。
 -- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。
+
+import Vunac.Driver.CompilerCli
+import Vuna.Target.Ocaml.Model
+import Vuna.Target.Ocaml.Render
+import Vunac.Base.CompilerObs
 import Base.Class.Monad as Monad
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Clock as EffClock

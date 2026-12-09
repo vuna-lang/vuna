@@ -1,5 +1,6 @@
 -- deriving via field：单字段 newtype 的 Show / Eq / Ord / Hashable 全部委托给 Int 实例。
 -- 循环里展示、比较、求哈希并插入 HashSet，输出只取稳定量（集合大小 / 比较计数 / 展示长度）。
+
 import Base.Container.HashSet as HashSet
 import Base.Data.Nat as Nat
 

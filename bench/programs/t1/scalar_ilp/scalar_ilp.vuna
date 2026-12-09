@@ -1,5 +1,6 @@
 -- T1 micro：4 个独立累加器 + 循环计数，压寄存器分配 / 槽提升与 ILP。
 -- 手写 OCaml 对照见 scalar_ilp.ml（同算法）。
+
 import Base.Data.Bits as Bits
 
 loop : Int -> Int -> Int -> Int -> Int -> Int

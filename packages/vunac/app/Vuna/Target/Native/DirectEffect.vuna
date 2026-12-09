@@ -1,6 +1,3 @@
-module Vuna.Target.Native.DirectEffect where
-
-import Base
 -- Vuna.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
@@ -19,6 +16,9 @@ import Base
 -- fiber 收尾。
 --
 -- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
+module Vuna.Target.Native.DirectEffect where
+
+import Base
 import Base.Data.List as List
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
@@ -271,7 +271,7 @@ wrapperOfDef d =
             Just (Wrapper rbs body)
           else
             Nothing
-        -- vuna-lint: disable-next-line closed-adt-catch-all
+        -- vuna-check: disable-next-line UN_CatchAllHidesCtor
         _ => Nothing
     _ => Nothing
 
@@ -895,7 +895,7 @@ answerGo fuel k e =
           Just r => Just (ClauseRewrite (IrTail r.crBody) r.crUses r.crNonTail)
       -- 其余形状（变量 / 应用 / 投影 / 字面量 …）不产出 `Eff` 的结构，按严格值处理；
       -- 新增 `Ir` 构造子落到这条兜底也是安全方向（更保守，宁可回退）。
-      -- vuna-lint: disable-next-line closed-adt-catch-all
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => clauseGo (fuel - 1) False k e
 
 -- | answer 位置的分支：每个分支都产出 `Eff`。
@@ -1104,7 +1104,7 @@ resumeArgsOf k e =
         x :: rest => if isVarOf k x then Just rest else Nothing
         [] => Nothing
     -- 其它 head 不是 resume 形状。
-    -- vuna-lint: disable-next-line closed-adt-catch-all
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => Nothing
 
 -- | 逐路径改写 clause 体：`isTail` 表示当前位置是 clause 的尾位置。
@@ -1369,7 +1369,7 @@ rewriteExpr clones fuel next e =
             case rewriteList clones (fuel - 1) next args0 of
               q => (applyAllIr head (firstOf q), secondOf q)
           -- 其它 head（变量 / lambda / ctor …）：递归改写 head 与实参。
-          -- vuna-lint: disable-next-line closed-adt-catch-all
+          -- vuna-check: disable-next-line UN_CatchAllHidesCtor
           _ =>
             case rewriteExpr clones (fuel - 1) next head of
               q =>

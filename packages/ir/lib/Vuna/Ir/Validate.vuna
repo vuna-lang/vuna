@@ -1,6 +1,3 @@
-module Vuna.Ir.Validate where
-
-import Base
 -- 擦除后中间表示（IR）的单元/程序级校验。
 --
 -- 分层：
@@ -10,6 +7,9 @@ import Base
 --
 -- 谁 import 谁：
 -- 数据定义在 `Ir.Model`，运行时符号契约在 `Ir.Runtime`，SCC 分组在 `Ir.Analysis`。
+module Vuna.Ir.Validate where
+
+import Base
 import Base.Data.Maybe as Maybe
 import Base.Container.HashMap as HashMap
 import Vuna.Ir.Model

@@ -1,6 +1,3 @@
-module Vuna.Target.Native.Render where
-
-import Base
 -- Vuna.Target.Native.Render：NativeProgram -> Intel 语法汇编文件集。
 --
 -- 输出是 canonical 的（D16 同构）：段顺序、缩进、指令文本固定；不嵌入时间戳/
@@ -12,6 +9,9 @@ import Base
 -- `.intel_syntax noprefix` 开头、`.note.GNU-stack` 结尾。
 --
 -- 边界：只 import Base 与 `Native.{Model,Abi}`。
+module Vuna.Target.Native.Render where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List

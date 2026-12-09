@@ -1,7 +1,4 @@
 -- | 编译器身份：构建期烘焙的内容常量（`build-id`）与缓存 tag 的唯一来源。
-module Vunac.Loader.CompilerId where
-
-import Base
 -- 编译器缓存键里的「编译器身份」段。
 --
 -- `check` 缓存、build 视图、iface 分桶与 `pkgEnv` 都要求同一段身份，
@@ -20,6 +17,9 @@ import Base
 --
 -- 为什么不用二进制内容哈希：OCaml 后端的 DWARF 会写构建目录（`DW_AT_comp_dir`），
 -- 同源两次构建的二进制字节必然不同，内容哈希因此无法表达「同源同身份」。
+module Vunac.Loader.CompilerId where
+
+import Base
 import Base.Effect.CoreApi as EffTypes
 import Base.Data.Nat as Nat
 import Base.Effect.Env as EffEnv

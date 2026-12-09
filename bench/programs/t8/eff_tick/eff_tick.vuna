@@ -1,5 +1,6 @@
 -- 效应基准：尾递归里顺序 perform + resume（浅续延），测一次 handler 派发的成本。
 -- 手写 OCaml 对照见 eff_tick.ml（Effect.Deep，同算法）。
+
 import Base.Effect.Core as Eff
 import Base.Data.Nat as Nat
 

@@ -1,11 +1,11 @@
+-- 工具级解析（`parseSourceDetailed`）：**一次**词法同时给出 AST、注释表与 token 流；
+-- 由这三份重组出的 trivia 流仍逐字节还原源码（注释与空白不丢）。
 module Typed.Corpus06ParseDetailed where
 
 import Base.Data.Int
 import Test.Case
 import Test.Env
 import Test.Expect
--- 工具级解析（`parseSourceDetailed`）：**一次**词法同时给出 AST、注释表与 token 流；
--- 由这三份重组出的 trivia 流仍逐字节还原源码（注释与空白不丢）。
 import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Ast

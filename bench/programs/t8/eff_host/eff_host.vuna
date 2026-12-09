@@ -1,5 +1,6 @@
 -- 效应基准：Console handler 的 answer 是 Eff（answer row），每轮额外发一个 Tick。
 -- 手写 OCaml 对照见 eff_host.ml（Effect.Deep，同算法）。
+
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 import Base.Data.Nat as Nat

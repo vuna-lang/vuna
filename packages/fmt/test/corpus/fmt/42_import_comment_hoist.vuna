@@ -1,0 +1,6 @@
+module Dup where
+
+import Base
+-- 标准库列表
+import Base.Data.List as List
+import Base.Data.List as List -- 重复导入的说明

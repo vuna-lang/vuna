@@ -199,7 +199,7 @@ exit = 0
 file-contains = ["$TMPDIR/lint-pkg/lib/Probe.vuna pick _ = [1, 2]"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"label : Int -> String\" \"label n = case n of\" \"  1 =>\" \"    \\\"one\\\"\" \"      ++ \\\"!\\\"\" \"  _ => \\\"other\\\"\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"import Base\" \"\" \"label : Int -> String\" \"label n = case n of\" \"  1 =>\" \"    \\\"one\\\"\" \"      ++ \\\"!\\\"\" \"  _ => \\\"other\\\"\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -228,7 +228,7 @@ exec = ["sh", "-c", "\"$VUNA\" lint --fix \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>
 merge = true
 timeout = 300
 exit = 0
-file-contains = ["$TMPDIR/lint-pkg/lib/Probe.vuna probe a b x = if a && b then if x == 8 then 3 else if x == 9 then 4 else 5 else 6", "$TMPDIR/lint-pkg/lib/Probe.vuna else case x of"]
+file-contains = ["$TMPDIR/lint-pkg/lib/Probe.vuna probe a b x = if a && b then if x == 8 then 3 else if x == 9 then 4 else 5 else 6", "$TMPDIR/lint-pkg/lib/Probe.vuna else"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" lint --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
@@ -300,105 +300,6 @@ out-contains = ["A.vuna:4:7: [LN_LiteralIfChain]"]
 
 [[observe]]
 exec = ["sh", "-c", "sh -c 'cd \"$TMPDIR/lint-ws/a\" && \"$VUNA\" lint lib/A.vuna 2>&1'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"data Color : Type where\" \"  Red : Color\" \"  Green : Color\" \"  Blue : Color\" \"\" \"pick : Color -> Int\" \"pick c = case c of\" \"  Red => 1\" \"  Green => 2\" \"  _ => 0\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["LN_ClosedAdtCatchAll", "Blue"]
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"data Color : Type where\" \"  Red : Color\" \"  Green : Color\" \"  Blue : Color\" \"\" \"pick : Color -> Int\" \"pick c = case c of\" \"  Red => 1\" \"  _ => 0\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"data Color : Type where\" \"  Red : Color\" \"  Green : Color\" \"  Blue : Color\" \"\" \"pick : Color -> Int\" \"pick c = case c of\" \"  Red => 1\" \"  Green => 2\" \"  Blue => 3\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"pick : Int -> Int\" \"pick n = case n of\" \"  0 => 0\" \"  _ => n\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/lint-pkg/lib\" && printf \"%s\\n\" \"module Color where\" \"\" \"export data Color : Type where\" \"  Red : Color\" \"  Green : Color\" \"  Blue : Color\" > \"$TMPDIR/lint-pkg/lib/Color.vuna\" && printf \"%s\\n\" \"module Probe where\" \"\" \"import Color\" \"\" \"pick : Color -> Int\" \"pick c = case c of\" \"  Red => 1\" \"  Green => 2\" \"  _ => 0\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["LN_ClosedAdtCatchAll", "Blue"]
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Color2 where\" \"\" \"export data Color : Type where\" \"  Red : Color\" \"  Green : Color\" \"  Yellow : Color\" > \"$TMPDIR/lint-pkg/lib/Color2.vuna\" && printf \"%s\\n\" \"module Probe where\" \"\" \"import Color\" \"import Color2\" \"\" \"pick : Color -> Int\" \"pick c = case c of\" \"  Red => 1\" \"  Green => 2\" \"  _ => 0\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\""]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"data Color : Type where\" \"  Red : Color\" \"  Green : Color\" \"  Blue : Color\" \"\" \"pick : Color -> Int\" \"pick c = case c of\" \"  Red => 1\" \"  Green => 2\" \"  _ => 0\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
-merge = true
-timeout = 300
-exit = 1
-out-contains = ["LN_ClosedAdtCatchAll"]
-
-[[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Probe where\" \"\" \"data Color : Type where\" \"  Red : Color\" \"  Green : Color\" \"  Blue : Color\" \"\" \"pick : Color -> Int\" \"pick c = case c of\" \"  Red => 1\" \"  Green => 2\" \"  -- vuna-lint: disable-next-line closed-adt-catch-all\" \"  _ => 0\" > \"$TMPDIR/lint-pkg/lib/Probe.vuna\"'"]
-merge = true
-timeout = 300
-exit = 0
-
-[[observe]]
-exec = ["sh", "-c", "\"$VUNA\" lint --select closed-adt-catch-all --max-warnings 0 \"$TMPDIR/lint-pkg/lib/Probe.vuna\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0

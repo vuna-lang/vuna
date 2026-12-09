@@ -1,6 +1,3 @@
-module Vunac.Core.Eval where
-
-import Base
 -- NbE 求值与 quote。
 --
 -- 包含：beta 求值（eval/apply*）、delta 展开（force）、prelude 原语归约
@@ -9,6 +6,9 @@ import Base
 --
 -- 定义性相等（beta + delta + eta）在 Vunac.Core.Conv；本模块是它的下游依赖。
 -- 依赖 Core.Term 的表示层与纯数据操作。
+module Vunac.Core.Eval where
+
+import Base
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
 import Vunac.Core.Term

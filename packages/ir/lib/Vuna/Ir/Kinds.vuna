@@ -1,6 +1,3 @@
-module Vuna.Ir.Kinds where
-
-import Base
 -- Vuna.Ir.Kinds：IR 值的**运行时 kind**（表示层分类的唯一真源）。
 --
 -- 为什么在这里：擦除后 IR 只保证「运行时类型槽可能缺失」，而「这个 binder / 这个值位置
@@ -22,6 +19,9 @@ import Base
 --
 -- 边界：本模块只 import `Ir.Model` 与 `Ir.Layout`；不 import Core / Elab / Intrinsics，
 -- 也不 import 任何后端。纯函数、确定性、无 fuel 预算外的截断。
+module Vuna.Ir.Kinds where
+
+import Base
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe

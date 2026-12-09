@@ -1,11 +1,11 @@
-module Vunac.Loader.Resolve where
-
-import Base
 -- Vunac.Loader.Resolve：名字解析。
 --
 -- 从模块/导出表查询（`Loader.Modules`）出发，把 parse 后的声明与表达式解析成带模块前缀
 -- 的名字；同时负责 DT prelude 名字放行（`builtinArity` 也在这里）。
 -- 导出表计算、加载流程与 flatten 在 `Loader.Flatten`。
+module Vunac.Loader.Resolve where
+
+import Base
 import Base.Data.List as List
 import Vunac.Base.ErrorCatalog.LexParse
 import Vunac.Base.Check
@@ -1499,7 +1499,7 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       EPi name implicit qty dom cod sp => Vunac.Base.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vunac.Base.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
       -- 兜底只产生统一诊断，不按构造子分派（抛错形状见 `invalidTypeExpr`）：新增构造子
       -- 默认仍报同一 `InvalidTypeExpression`，不需要在这里补分支。
-      -- vuna-lint: disable-next-line closed-adt-catch-all
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => invalidTypeExpr ty
 
 -- | 类型位置的应用节点：头与实参各自按类型表达式解析（`Type` 头的结构放行在调用点）。

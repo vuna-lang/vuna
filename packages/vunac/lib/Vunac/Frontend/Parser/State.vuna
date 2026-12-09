@@ -1,9 +1,9 @@
-module Vunac.Frontend.Parser.State where
-
-import Base
 -- Vunac.Frontend.Parser.State：parser 的状态类型（PState）与 token/游标
 -- 辅助（lookahead、advance、span、fuel、infix 表、token 分类）。解析规则留在
 -- `Parser.vuna`；拆出本模块是为满足 `checks/data/context.budget` 的 max_module_lines。
+module Vunac.Frontend.Parser.State where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Budget

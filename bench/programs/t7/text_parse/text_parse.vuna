@@ -1,5 +1,6 @@
 -- 十进制往返：strFromInt 生成、parseInt / parseNat 解析、再格式化；累加解析值之和与长度。
 -- 手写 OCaml 对照见 text_parse.ml（string_of_int / int_of_string）。
+
 import Base.Data.Nat as Nat
 
 -- 单个值的往返；拆出循环体，让 loop 保持直接尾调用（wasm 栈只占常量帧）。

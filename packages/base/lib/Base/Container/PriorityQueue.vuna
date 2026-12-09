@@ -1,10 +1,11 @@
 -- | 键泛型的优先队列：左偏堆（min-heap），元素需 `Ord`。`push` / `pop` 是 O(log n)，
 -- `peek` / `size` 是 O(1)。同优先级元素的出队顺序由堆结构决定：确定但**不是插入序**。
 -- 构造器不导出。
+-- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
+-- `meld` / `push` 的 `<=` 提升成 `Dict_Ord`；显式 import 保证类存在与 split 单元顺序。
 module Base.Container.PriorityQueue where
 
 import Core
--- base 模块不自动注入 Core，运算符 fixity 与实例需要显式 import。
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
@@ -14,7 +15,6 @@ import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Class.Eq
 import Base.Class.Num
--- `meld` / `push` 的 `<=` 提升成 `Dict_Ord`；显式 import 保证类存在与 split 单元顺序。
 import Base.Class.Ord
 import Base.Class.Show
 

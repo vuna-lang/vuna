@@ -1,8 +1,8 @@
+-- Vunac.Elab.Data：data 声明与构造子精化：elabCtor/elabDataHead/elabDataHeads/elabDataBodies/elabDatas，
+-- 消费方直接 import 本模块；没有 `Elab` 门面。
 module Vunac.Elab.Data where
 
 import Base
--- Vunac.Elab.Data：data 声明与构造子精化：elabCtor/elabDataHead/elabDataHeads/elabDataBodies/elabDatas，
--- 消费方直接 import 本模块；没有 `Elab` 门面。
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vunac.Base.Check

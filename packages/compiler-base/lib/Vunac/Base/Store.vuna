@@ -1,7 +1,4 @@
 -- | 缓存载荷的**唯一存储层**：自描述 framing v2 + 原子写 + 目录布局。
-module Vunac.Base.Store where
-
-import Base
 -- 磁盘缓存载荷的统一存储层。
 --
 -- 缓存字节不能是「本编译器内存表示」的函数（随字段顺序 / 运行时版本漂移），
@@ -30,6 +27,9 @@ import Base
 --
 -- 代价：写侧多一次内容地址（本机 ~2.2 ms/MB）；读侧同样。check marker 载荷为 0 字节，
 -- split/unit 载荷只在 miss 路径写。
+module Vunac.Base.Store where
+
+import Base
 import Vunac.Base.Check
 import Base.Data.Nat as Nat
 import Vunac.Base.Hash

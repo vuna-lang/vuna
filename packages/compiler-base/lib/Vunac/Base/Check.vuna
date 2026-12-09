@@ -1,7 +1,4 @@
 -- | 编译器门面：源码位置 + 结构化诊断结果通道（`Check`/`OkC`/`ErrC`/`bind`/`step`/`traverse`）。
-module Vunac.Base.Check where
-
-import Base
 -- Vunac.Base.Check：编译器门面（诊断重设计后）。
 --
 -- 分工：`Loc` 只含位置/路径/近似名工具；`Diagnostic` 只含诊断模型与
@@ -16,6 +13,9 @@ import Base
 -- `Row(..)` 构造子），避免与 `Base.Data.List` 的 `Cons`/`Nil` 在无期望类型的列表表达式上
 -- 产生 TC_AmbiguousCtor，也避免每个模块重复 `import Base.Effect.Core`。需要行/续延等接口的模块
 -- 仍显式 `import Base.Effect.Core`。
+module Vunac.Base.Check where
+
+import Base
 export import Core (Eff)
 import Base.Class.Monad as Monad
 export module Vunac.Base.Loc

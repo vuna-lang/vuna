@@ -398,15 +398,27 @@ renderMacroLine env at m =
     m.macroRef
     (group (hsep (append (append [text "macro", text m.macroName] (map text m.macroParams)) [text "=", renderExpr env at m.macroBody])))
 
--- | 内部：模块头 section（匿名 / 无名模块不输出）。
-renderHeader : FmtCtx -> Maybe ModDecl -> Doc
-renderHeader at Nothing = empty
-renderHeader at (Just m) =
-  if m.modDeclName == "" then empty else attachAtTop at m.modDeclRef (renderModDecl at m)
+-- | 内部：模块头 section（匿名 / 无名模块不输出）；`extra` 是从 import 行上移的注释。
+renderHeader : FmtCtx -> Maybe ModDecl -> List Comment -> Doc
+renderHeader at Nothing extra = if isNilList extra then empty else eofCommentsDoc extra
+renderHeader at (Just m) extra =
+  if m.modDeclName == "" then
+    if isNilList extra then empty else eofCommentsDoc extra
+  else
+    attachAtTopAfter at m.modDeclRef extra (renderModDecl at m)
 
--- | 内部：单条 import 行（贴上该 import 的注释）。
-renderImportLine : FmtCtx -> Import -> Doc
-renderImportLine at imp = attachAtTop at imp.importRef (text (renderImport imp))
+-- | 内部：单条 import 行（注释已在模块头统一输出，import 行不再挂注释）。
+renderImportLine : Import -> Doc
+renderImportLine imp = text (renderImport imp)
+
+-- | 内部：单个 import 节点上的前置 / 行尾注释。
+importCommentsAt : FmtCtx -> Import -> List Comment
+importCommentsAt at imp =
+  append (leadingCommentsAt at imp.importRef) (trailingCommentsAt at imp.importRef)
+
+-- | 内部：收集 import 节点上的前置 / 行尾注释（在去重之前调用，重复 import 的注释也不丢）。
+hoistedImportComments : FmtCtx -> List Import -> List Comment
+hoistedImportComments at imports = concatMap (importCommentsAt at) imports
 
 -- | 内部：模块头里的 `export import` 重导出项（`export import` 行由它派生）。
 headerReexports : Maybe ModDecl -> List ExportItem
@@ -546,8 +558,8 @@ renderImportLines at hdr imports =
       map (
           \imp =>
             case dedupeReexportItems (importPrefixText imp) (itemsForImport imp (headerReexports hdr)) of
-              [] => renderImportLine at imp
-              items => attachAtTop at imp.importRef (text (renderReexportLine imp items))
+              [] => renderImportLine imp
+              items => text (renderReexportLine imp items)
         ) (dedupeImports imports)
     nsDocs =
       map
@@ -564,7 +576,7 @@ renderEofComments comments = eofCommentsDoc comments
 export renderSourceSections : List FixityDecl -> Maybe ModDecl -> List Import -> List FixityDecl -> List MacroDecl -> List Decl -> FmtCtx -> List Comment -> Doc
 renderSourceSections env hdr imports fixities macros decls at eof =
   sectionsDoc
-    [renderHeader at hdr, renderImportLines at hdr imports, vsep (map (renderFixityLine at) fixities), vsep (map (renderMacroLine env at) macros), renderTopDecls (buildFmtDeclMods hdr) env at decls, renderEofComments eof]
+    [renderHeader at hdr (hoistedImportComments at imports), renderImportLines at hdr imports, vsep (map (renderFixityLine at) fixities), vsep (map (renderMacroLine env at) macros), renderTopDecls (buildFmtDeclMods hdr) env at decls, renderEofComments eof]
 
 -- | 内部：丢掉空 section，非空 section 之间空一行。
 sectionsDoc : List Doc -> Doc

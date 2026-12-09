@@ -1,9 +1,9 @@
-module Vunac.Elab.Termination.Sct where
-
-import Base
 -- Vunac.Elab.Termination.Sct：终止性判据的 SCT 引擎与兜底判据——
 -- 参数级 size-change 图、传递闭包、幂等图严格边判定（SCT 定理），以及 fuel 线程与
 -- 有界升序计数器。
+module Vunac.Elab.Termination.Sct where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog
 import Vunac.Base.CompilerObs

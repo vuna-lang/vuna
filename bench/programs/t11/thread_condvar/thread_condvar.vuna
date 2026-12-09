@@ -1,5 +1,6 @@
 -- 有界环形缓冲的生产者/消费者：Mutex 保护 4 槽环，两个 Condvar 交接 notEmpty/notFull，
 -- N 项全部消费后的总和与调度顺序无关。等待带燃料，耗尽即失败返回，不会无限阻塞。
+
 import Base.Effect.Core
 import Base.Thread as Thread
 

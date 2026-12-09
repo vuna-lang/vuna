@@ -1,7 +1,4 @@
 -- | 结构化诊断模型与编译器结果通道（`Check` 的 `ErrC` 载荷是 `Diagnostic`）。
-module Vunac.Base.Diagnostic where
-
-import Base
 -- 诊断的唯一数据模型。
 --
 -- 约定（诊断重设计）：
@@ -13,6 +10,9 @@ import Base
 --   * `rawAt`/`rawNoLoc` 只用于尚未分类的裸消息。
 --
 -- 本模块不 import `Check`（避免 Check -> Diagnostic -> Check 成环）：Span 来自 `Loc`。
+module Vunac.Base.Diagnostic where
+
+import Base
 import Vunac.Base.Loc
 import Vunac.Base.ErrorCatalog.Internal
 import Base.Class.Monad as Monad

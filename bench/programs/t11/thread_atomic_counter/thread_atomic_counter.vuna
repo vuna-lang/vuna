@@ -1,4 +1,5 @@
 -- 原子自增吞吐：4 个线程各 200000 次 fetchAdd。
+
 import Base.Effect.Core
 import Base.Thread as Thread
 

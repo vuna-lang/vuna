@@ -1,5 +1,6 @@
 -- 大对象 GC 压力：每轮 fromList 建数组 + Array.set 的 copy-on-write 复制后丢弃。
 -- 手写 OCaml 对照见 gc_array_churn.ml（同算法：Array.of_list + Array.copy/set）。
+
 import Base.Container.Array as Array
 import Base.Data.List as List
 import Base.Data.Nat as Nat

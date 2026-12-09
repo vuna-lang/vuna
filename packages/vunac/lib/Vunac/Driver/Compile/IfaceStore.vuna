@@ -1,6 +1,3 @@
-module Vunac.Driver.Compile.IfaceStore where
-
-import Base
 -- 模块状态的落盘位置与读写。
 --
 -- 物理路径由**包身份 + 模块名**决定：`<包状态>/modules/<pkgKey>/<模块名路径>.state`。
@@ -18,6 +15,9 @@ import Base
 --
 -- 读侧一律「读到即自证」：帧头不符 / 解码失败都当作缺失，调用方回退全量；写侧按内容
 -- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
+module Vunac.Driver.Compile.IfaceStore where
+
+import Base
 import Vunac.Base.Encoding
 import Vunac.Base.Check
 import Vunac.Builtin

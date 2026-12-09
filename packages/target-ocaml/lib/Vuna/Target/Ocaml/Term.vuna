@@ -1,6 +1,3 @@
-module Vuna.Target.Ocaml.Term where
-
-import Base
 -- IR → OCaml 文本 + DT 运行时前缀。
 --
 -- 本模块**只消费 IR**（`Vuna.Ir`）：擦除判定、表示决策、
@@ -12,6 +9,9 @@ import Base
 --
 -- 没有 fuel：codegen 不按嵌套深度消耗预算（正常源码不会触发
 -- `IC_FuelExhausted (codegen)`）。
+module Vuna.Target.Ocaml.Term where
+
+import Base
 import Base.Data.Sort as Sort
 import Base.Data.List as List
 import Vunac.Base.Check

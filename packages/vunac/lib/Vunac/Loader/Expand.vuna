@@ -1,6 +1,3 @@
-module Vunac.Loader.Expand where
-
-import Base
 -- Vunac.Loader.Expand：内置宏与用户宏的 AST→AST 展开 pass。
 --
 -- 时机：parser 已产出 `name!` 的保留名标记（`@vuna@macro@name`，见 `Frontend/Ast`），
@@ -21,6 +18,9 @@ import Base
 -- 用户宏：定义在 `macro name p1 p2 = body`（`Loader.Macro` 已在定义期把模板自由名
 -- 落到定义模块、把模板 binder 换成 `#macro…`）。展开做成参数替换；模板里的嵌套宏
 -- 按**定义模块**的可见表递归展开，循环报 `RN_MacroCycle`。
+module Vunac.Loader.Expand where
+
+import Base
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Vunac.Base.Check
@@ -79,7 +79,7 @@ expandExpr fuel ctx e =
               Nothing => mapExpr (expandExpr (fuel - 1) ctx) e
           _ => mapExpr (expandExpr (fuel - 1) ctx) e
       -- 兜底刻意指向 `AstWalk.mapExpr`（形状表在那里）；叶子以外的新构造子登记后自动覆盖。
-      -- vuna-lint: disable-next-line closed-adt-catch-all
+      -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => mapExpr (expandExpr (fuel - 1) ctx) e
 
 -- | 展开一个 `name!` 调用：内置宏优先，其次查当前可见表里的用户宏。

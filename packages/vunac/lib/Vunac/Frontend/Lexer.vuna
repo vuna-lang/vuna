@@ -1,6 +1,3 @@
-module Vunac.Frontend.Lexer where
-
-import Base
 -- vuna 源码 lexer：字符游标、token 与 pos。
 --
 -- 注释与 token **规则同源**：注释正文的识别/嵌套（`collectLineBody` / `collectBlockBody`）
@@ -17,6 +14,9 @@ import Base
 --     位置仍是绝对源码位置）——parser 直接拿这段 token 解析成表达式，无需二次词法。
 -- 洞内注释（`--` / `{- -}`）随洞 token 一起被 `skipTrivia` 跳过：插值洞里的注释
 -- **不进入 AST / 注释表**（fmt 会丢失它们），这是已知边界，见 docs/reference/templates.md。
+module Vunac.Frontend.Lexer where
+
+import Base
 import Base.Data.Bits as Bits
 import Base.Data.List as List
 import Base.Data.String as String

@@ -1,9 +1,9 @@
-module Vunac.Elab.Termination.Measure where
-
-import Base
 -- Vunac.Elab.Termination.Measure：DT 终止性判据的共享底座——
 -- 基础工具、定义分组、构造子名、size 表、守卫 Int 的正事实、投影分析、调用点关系、
 -- 以及弱边/环检测。入口与 SCC 判定在 `Vunac.Elab.Termination`，SCT 在 `.Scc`。
+module Vunac.Elab.Termination.Measure where
+
+import Base
 import Vunac.Base.Check
 import Base.Container.HashMap as HashMap
 import Vunac.Frontend.Ast

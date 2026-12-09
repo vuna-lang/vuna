@@ -1,6 +1,3 @@
-module Vunac.Frontend.Manifest where
-
-import Base
 -- Vunac.Frontend.Manifest：vuna.toml 的语义模型（包管理基础件）。
 --
 -- 简单字段（section / key / 值类型）的真源是本文件的 `manifestSchema`；白名单判定、
@@ -19,6 +16,9 @@ import Base
 -- `hash = "sha256:<64 hex>"`（裸 64 位十六进制也接受）。
 -- parseManifest 只解析，不检查文件是否存在；validateManifest 做结构校验。
 -- 本模块不做文件 I/O：调用方用自己的 fsReadFile 读入内容后传入。
+module Vunac.Frontend.Manifest where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Frontend.Toml
 import Vunac.Base.ErrorCatalog.Package
@@ -89,6 +89,8 @@ export record Manifest(..) where
   manifestRegistryIndex : Maybe String
   -- | `[layers]`：层依赖约束（层 = 模块前缀；值 = 该层允许直接依赖的层）。
   manifestLayers : List Layer
+  -- | `[check.rules]`：warning 码 → 级别（`off` / `warn` / `error`）；语义由 check 消费方校验。
+  manifestCheckRules : List (String, String)
 
 -- ---------------------------------------------------------------- schema
 -- vuna.toml 字段的真源：
@@ -352,6 +354,10 @@ isLintSection : List String -> Bool
 isLintSection ("lint" :: _) = True
 isLintSection _ = False
 
+isCheckSection : List String -> Bool
+isCheckSection ("check" :: _) = True
+isCheckSection _ = False
+
 isTestSection : List String -> Bool
 isTestSection ("test" :: _) = True
 isTestSection _ = False
@@ -399,6 +405,8 @@ checkOneEntry path (TomlEntry section key value line) =
   else if sameSection section ["test-dependencies"] then
     OkC 0
   else if isLintSection section then
+    OkC 0
+  else if isCheckSection section then
     OkC 0
   else if isTestSection section then
     OkC 0
@@ -661,6 +669,17 @@ checkRootSections path entries (name :: rest) =
   else
     checkRootSections path entries rest
 
+-- | `[check.rules]` 的原始键值（级别语义由消费方校验）。
+collectCheckRules : List TomlEntry -> List (String, String)
+collectCheckRules [] = []
+collectCheckRules ((TomlEntry section key value line) :: rest) =
+  if sameSection section ["check", "rules"] then
+    case value of
+      TStr sev => (key, sev) :: collectCheckRules rest
+      _ => collectCheckRules rest
+  else
+    collectCheckRules rest
+
 buildManifest : String -> List TomlEntry -> Check Manifest
 buildManifest path entries =
   do
@@ -679,11 +698,12 @@ buildManifest path entries =
     diagLang <- stringField path ["diagnostics"] "lang" entries
     diagDeny <- boolField path ["diagnostics"] "deny-warnings" entries
     regIndex <- stringField path ["registry"] "index" entries
+    let checkRules = collectCheckRules entries
     _ <- validateDiagFormat path diagFmt
     _ <- validateDiagMax path diagMax
     _ <- validateDiagLang path diagLang
     pure
-      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
+      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules)
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =
@@ -745,7 +765,7 @@ validateExports path Nothing = OkC 0
 validateExports path (Just modules) = validateModules path modules
 
 export validateManifest : Manifest -> Check Manifest
-validateManifest (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers) =
+validateManifest (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules) =
   do
     _ <- validateName isWorkspace members path name
     _ <- validateMembers path members
@@ -753,7 +773,7 @@ validateManifest (Manifest name members isWorkspace exports deps appDeps testDep
     _ <- validateDependencies path (append deps appDeps)
     _ <- validateLayers path layers layers
     pure
-      (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers)
+      (Manifest name members isWorkspace exports deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules)
 
 -- manifest 所在目录：`a/b/vuna.toml` -> `a/b`；没有目录成分 -> "."。
 export manifestDir : String -> String

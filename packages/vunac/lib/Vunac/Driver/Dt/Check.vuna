@@ -1,10 +1,10 @@
-module Vunac.Driver.Dt.Check where
-
-import Base
 -- Vunac.Driver.Dt.Check：检查面（全量 / 接口预置 / 增量）与检查结果。
 --
 -- 只负责「加载 → 精化 → 检查 → 告警收尾」，不 import `Vunac.Driver.Dt`；
 -- 对 `Dt` 零出边。`Dt` 的 split / eval 入口从这里取 `CheckedPackage` 与增量核心。
+module Vunac.Driver.Dt.Check where
+
+import Base
 import Vunac.Base.Check
 import Vunac.Base.CompilerObs
 import Vunac.Frontend.Ast

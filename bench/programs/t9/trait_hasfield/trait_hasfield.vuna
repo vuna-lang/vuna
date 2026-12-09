@@ -1,4 +1,5 @@
 -- HasField 泛型字段访问：两个不同 record 都有 `id : Int`，同一份 getId 约束在两者上使用。
+
 import Base.Class.Record as Record
 
 record User where

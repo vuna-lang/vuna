@@ -2,6 +2,7 @@
 --  A（step）：外层 `if` 两支都不是直接自调用，内层两支都自调用；
 --  B（guard）：条件是 `&&` 复合式，`condBranch` 不成立。
 -- 一次 op 是一次尾调用；手写 OCaml 对照见 tco_unrotated.ml（同算法）。
+
 import Base.Data.Bits as Bits
 
 step : Bool -> Int -> Int -> Int

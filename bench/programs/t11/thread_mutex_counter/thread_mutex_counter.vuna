@@ -1,4 +1,5 @@
 -- 互斥争用成本：4 个线程各在锁保护下自增 50000 次。
+
 import Base.Effect.Core
 import Base.Thread as Thread
 

@@ -1,6 +1,3 @@
-module Vuna.Ir.Synthetic where
-
-import Base
 -- Vuna.Ir.Synthetic：后端在降级期合成的 IR 片段（助记符 + 保留 binder 区间）。
 --
 -- 为什么在这里：native 与 wasm 都要把 `IrEffThunk` 展开成
@@ -12,6 +9,9 @@ import Base
 -- 调用方自己拼 `IrApp (Just …)`，CPS 的 `applyAll` 就是那种情形，不复用这里的版本。
 --
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym`；不 import Core/Elab/Intrinsics 与任何后端。
+module Vuna.Ir.Synthetic where
+
+import Base
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 

@@ -1,7 +1,7 @@
+-- Vunac.Elab.Term.Support：Term 的非递归叶子 helper（无组内递归）。
 module Vunac.Elab.Term.Support where
 
 import Base
--- Vunac.Elab.Term.Support：Term 的非递归叶子 helper（无组内递归）。
 import Vunac.Base.Check
 import Vunac.Core.Term
 import Vunac.Core.Eval

@@ -1,5 +1,6 @@
 -- 纯函数并行：parMap 把 4 个元素分给 4 个线程（每块累加 0..1499999），
 -- 结果按输入顺序返回后求和（测分块 + spawn 成本）。
+
 import Base.Effect.Core
 import Base.Class.Num
 import Base.Class.Ord

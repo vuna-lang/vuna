@@ -1,6 +1,3 @@
-module Vunac.Loader.Fixity where
-
-import Base
 -- Vunac.Loader.Fixity：中缀重排。
 --
 -- parser 不做优先级判断：中缀链按源码顺序右嵌套，但降级成普通应用
@@ -18,6 +15,9 @@ import Base
 --
 -- 重排后 AST 不含 section 与未展开的链步；Elab / codegen 不应看到它们
 -- （残留即 internal error）。
+module Vunac.Loader.Fixity where
+
+import Base
 import Vunac.Frontend.Cst
 import Vunac.Base.Check
 import Vunac.Frontend.Ast

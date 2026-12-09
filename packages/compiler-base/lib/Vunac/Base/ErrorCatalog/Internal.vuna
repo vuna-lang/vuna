@@ -1,11 +1,11 @@
 -- | IC_ 域：编译器内部错误（不变量/燃料耗尽）的目录项与模板。
-module Vunac.Base.ErrorCatalog.Internal where
-
-import Base
 -- Vunac.Base.ErrorCatalog.Internal：IC_ 域的**目录真源**（code + 模板 + 说明）。
 -- 抛出 helper（`icFuel` / `icInternal`）在 `Vunac.Base.Diagnostic`（所有编译器模块都可见）。
 -- 渲染时阶段 = Internal，`diagInternal = True`；渲染器输出 internal compiler error，
 -- 退出码 2。
+module Vunac.Base.ErrorCatalog.Internal where
+
+import Base
 import Base.Data.Nat as Nat
 import Base.Class.Enumerate
 import Base.Class.Show

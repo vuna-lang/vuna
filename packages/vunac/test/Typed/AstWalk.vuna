@@ -297,7 +297,7 @@ ctorTag e =
     ERecUpdate _ _ _ => "recupdate"
     EDo _ _ => "do"
     EInterp _ _ => "interp"
-    -- vuna-lint: disable-next-line closed-adt-catch-all
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => "other"
 
 tagStep : List String -> Expr -> List String
@@ -329,7 +329,7 @@ exprPayload (ERecord name fields _) = "${name}|${join "," (map firstOf fields)}"
 exprPayload (ERecUpdate _ fields _) = join "," (map firstOf fields)
 exprPayload (EInterp parts _) = join "," (interpTexts parts)
 -- `EApp` / `ECase` / `EIf` / `EDo` 的载荷都在子节点里。
--- vuna-lint: disable-next-line closed-adt-catch-all
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
 exprPayload _ = ""
 
 interpTexts : List InterpPart -> List String
@@ -345,7 +345,7 @@ patFootprint (PInt i r) = "${refText r}|int|${strFromInt i}"
 patFootprint (PStr s r) = "${refText r}|str|${s}"
 patFootprint (PRecord n fields r) = "${refText r}|record|${n}|${join "," (map firstOf fields)}"
 -- `PWild` 是唯一无载荷的形态；新增模式形态落到这里。
--- vuna-lint: disable-next-line closed-adt-catch-all
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
 patFootprint p = "${refText (patRef p)}|wild"
 
 exprFootprintStep : List String -> Expr -> List String
@@ -377,7 +377,7 @@ declHead d =
     DAxiom name _ _ => ["axiom|${name}"]
     DInstance _ _ _ _ => ["instance"]
     -- 上面八种就是 `Decl` 的全部形态；新增声明先让 `AstWalk.mapDeclWith` 编译失败。
-    -- vuna-lint: disable-next-line closed-adt-catch-all
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => []
 
 -- 子表名字列：`map` 的 lambda 拿不到载荷类型，经这里带类型。

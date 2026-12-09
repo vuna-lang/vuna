@@ -627,11 +627,11 @@ matchMention (MRt s) (IrRtApp x _) = sameRt s x
 matchMention (MContract s) (IrRt (RtC x)) = sameContract s x
 matchMention (MContract s) (IrRtApp (RtC x) _) = sameContract s x
 -- 测试辅助只关心目标符号；其它形状一律不命中。
--- vuna-lint: disable-next-line closed-adt-catch-all
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
 matchMention (MGlobal _) _ = False
--- vuna-lint: disable-next-line closed-adt-catch-all
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
 matchMention (MRt _) _ = False
--- vuna-lint: disable-next-line closed-adt-catch-all
+-- vuna-check: disable-next-line UN_CatchAllHidesCtor
 matchMention (MContract _) _ = False
 
 mentions : Int -> Mention -> Ir -> Bool
