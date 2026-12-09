@@ -1,0 +1,23 @@
+import Base.Effect.Core as Eff
+import Base.Effect.MutOp
+import Base.Container.MutRef as MutRef
+import Base.Data.Int as Int
+import Base.Data.String as String
+
+churn : Int -> Int -> Int
+churn n acc = if n <= 0 then acc else churn (n - 1) (acc + strLength (strFromInt (10000000 + n)))
+
+pad : Int -> String -> String
+pad n s = if n <= 0 then s else pad (n - 1) (s ++ "ab")
+
+body : {r : Row} -> {w : Member MutOp r} -> MutRef String -> Eff r Int
+body cell =
+  do
+    let n1 = churn 50000 0
+    MutRef.write cell (pad 5 "xy")
+    let n2 = churn 50000 0
+    v <- MutRef.read cell
+    pure (if n1 >= 0 && n2 >= 0 then strLength v else 0 - 1)
+
+main : Eff [] Int
+main = MutRef.withMutRef "seed" body

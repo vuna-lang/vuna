@@ -1,0 +1,56 @@
+[case]
+id = "steps_native/105d_native_gc_grow"
+cost = "slow"
+matrix = "effect-native"
+areas = ["tests"]
+requires = ["cc"]
+
+[input]
+fixture = "fixture"
+
+[policy]
+timeout = 300
+
+[[observe]]
+exec = ["$VUNA", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["$TMPDIR/out/bin/gcgrow"]
+merge = true
+exit = 0
+out-equals = "777784"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=1048576 \"$TMPDIR/out/bin/gcgrow\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "777784"
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=1048576 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1"]
+merge = true
+exit = 0
+out-contains = ["gc n=", "live=", "span=", "segs=", "mapped=", "objs=", "gcus="]
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1 >/dev/null | awk -F'[ =]' '/^gcstart/{a=$3} /^gcend/{e=$3} END{exit !(e>a)}'"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_STRESS=1024 \"$TMPDIR/out/bin/gcgrow\" 2>&1"]
+merge = true
+exit = 0
+out-equals = "777784"
+
+[[observe]]
+exec = ["sh", "-c", "n=$(VUNA_NATIVE_GC_STRESS=1024 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcgrow\" 2>&1 >/dev/null | grep -c 'gc n='); echo \"sampled=$n\"; test \"$n\" -gt 0 && test \"$n\" -lt 1000"]
+merge = true
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "\"$VUNA\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/a\" --target native && VUNA_NATIVE_GC_MIN=4096 VUNA_NATIVE_GC_LOG=1 VUNA_NATIVE_GC_STRESS=1 \"$VUNA\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native && diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
+merge = true
+exit = 0

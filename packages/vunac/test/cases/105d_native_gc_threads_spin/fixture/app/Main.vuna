@@ -1,0 +1,20 @@
+import Base.Effect.Core
+import Base.Thread as Thread
+
+spin : Int -> Int -> Int
+spin acc n = if n <= 0 then acc else spin (acc + 1) (n - 1)
+
+churn : Int -> Int -> Int
+churn n acc = if n <= 0 then acc else churn (n - 1) (acc + strLength (strFromInt (2000000 + n)))
+
+spinBody : Eff [] Int
+spinBody = do
+  _ <- pure 0
+  pure (spin 0 3000000)
+
+main : Eff [] Int
+main = do
+  t <- Thread.spawn spinBody
+  n <- pure (churn 30000 0)
+  v <- Thread.join t
+  pure (if v == 3000000 && n > 0 then 1 else 0)

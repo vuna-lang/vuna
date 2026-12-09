@@ -1,0 +1,35 @@
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Effect.Core
+import Base.Thread as Thread
+
+work : Int -> Int
+work n = if n <= 0 then 0 else strLength (strFromInt n) + work (n - 1)
+
+body : Int -> Eff [] Int
+body k = pure (work 2000 + k)
+
+spawnAll : Int -> Eff [] (List (Thread Int))
+spawnAll k =
+  if k <= 0 then pure []
+  else do
+    t <- Thread.spawn (body k)
+    ts <- spawnAll (k - 1)
+    pure (t :: ts)
+
+joinAll : List (Thread Int) -> Eff [] Int
+joinAll ts =
+  case ts of
+    [] => pure 1
+    t :: rest => do
+      v <- Thread.join t
+      r <- joinAll rest
+      pure (if v >= 1 && r == 1 then 1 else 0)
+
+main : Eff [] Int
+main = do
+  ts <- spawnAll 64
+  ok <- joinAll ts
+  n <- pure (work 20000)
+  pure (if ok == 1 && n > 0 then 1 else 0)

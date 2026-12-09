@@ -1,0 +1,11 @@
+import Base.Effect.Core as Eff
+import Base.Container.Array as Array
+import Base.Data.Int as Int
+import Base.Data.Nat as Nat
+import Base.Data.String as String
+
+main : Eff [] Int
+main = do
+  a <- pure (Array.length (Array.make (natFromInt 8400000) 7))
+  n <- pure (strLength (strFromInt 10000000))
+  pure (if a == natFromInt 8400000 && n >= 0 then 1 else 0)

@@ -1,0 +1,21 @@
+import Base.Effect.Core as Eff
+import Base.Container.Array as Array
+import Base.Data.Int as Int
+import Base.Data.Nat as Nat
+
+mk : Int -> Array Int
+mk n = Array.make (natFromInt n) 7
+
+churn : Int -> Int -> Int
+churn n acc = if n <= 0 then acc else churn (n - 1) (acc + Nat.toInt (Array.length (Array.make (natFromInt 8000) 3)))
+
+main : Eff [] Int
+main = do
+  a <- pure (mk 200000)
+  b <- pure (mk 250000)
+  c <- pure (mk 300000)
+  n <- pure (churn 150 0)
+  la <- pure (Array.length a)
+  lb <- pure (Array.length b)
+  lc <- pure (Array.length c)
+  pure (if la == natFromInt 200000 && lb == natFromInt 250000 && lc == natFromInt 300000 && n >= 0 then 1 else 0)

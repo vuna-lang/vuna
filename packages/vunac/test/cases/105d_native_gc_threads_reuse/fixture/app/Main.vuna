@@ -1,0 +1,15 @@
+import Base.Effect.Core
+import Base.Thread as Thread
+
+round : Int -> Eff [] Int
+round k =
+  if k <= 0 then pure 0
+  else do
+    t <- Thread.spawn (pure k)
+    v <- Thread.join t
+    if v == k then round (k - 1) else pure 1
+
+main : Eff [] Int
+main = do
+  n <- round 2000
+  pure (if n == 0 then 1 else 0)

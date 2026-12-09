@@ -1,0 +1,38 @@
+import Base.Data.Nat
+import Base.Effect.Core
+import Base.Thread as Thread
+
+churn : Int -> Int -> Int
+churn n acc = if n <= 0 then acc else churn (n - 1) (acc + strLength (strFromInt (1000000 + n)))
+
+waitFlag : Nat -> Condvar -> Mutex -> Atomic -> Eff [] Int
+waitFlag fuel c m r = case fuel of
+  0 => pure 0
+  Succ k => do
+    x <- Thread.atomicLoad r
+    if x >= 1 then pure 0 else do
+      _ <- Thread.condWait c m
+      waitFlag k c m r
+
+waiter : Condvar -> Mutex -> Atomic -> Eff [] Int
+waiter c m r = do
+  _ <- Thread.lockMutex m
+  v <- waitFlag 4096 c m r
+  _ <- Thread.unlockMutex m
+  pure v
+
+setFlag : Condvar -> Atomic -> Eff [] Int
+setFlag c r = do
+  _ <- Thread.atomicStore r 1
+  Thread.condBroadcast c
+
+main : Eff [] Int
+main = do
+  m <- Thread.newMutex
+  c <- Thread.newCondvar
+  r <- Thread.newAtomic 0
+  w <- Thread.spawn (waiter c m r)
+  n <- pure (churn 30000 0)
+  _ <- Thread.withMutex m (setFlag c r)
+  v <- Thread.join w
+  pure (if v == 0 && n > 0 then 1 else 0)
