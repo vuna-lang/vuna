@@ -12,7 +12,7 @@ let v_ocamlRtText = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildClose -> "dtp_childClose"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildRead -> "dtp_childRead"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffChildWrite -> "dtp_childWrite"
-  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPty -> "dtp_spawnPty"
+  | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPty -> "(fun cols rows args -> dtp_spawnPty cols rows (dtp_ocamlOf args))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawnPiped -> "(fun args -> dtp_spawnPiped (dtp_ocamlOf args))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtPrimEffSpawn -> "(fun args -> dtp_spawn (dtp_ocamlOf args))"
   | Base_dRuntimeSym.C_IrRtContractSym_RtHostGetArgs -> "(dtp_listOf (dtp_getArgs ()))"
