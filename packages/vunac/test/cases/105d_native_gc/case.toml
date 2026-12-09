@@ -52,6 +52,19 @@ timeout = 300
 exit = 0
 
 [[observe]]
+exec = ["sh", "-c", "sh -c 'timeout 120 \"$VUNA\" pack --target native --obs-sample --out \"$TMPDIR/alloc-site-out\" \"$TMPDIR/gcgrow\"'"]
+merge = true
+timeout = 300
+exit = 0
+
+[[observe]]
+exec = ["sh", "-c", "sh -c '\"$TMPDIR/alloc-site-out/bin/gcgrow\" 2>&1 >/dev/null | grep -E \"^alloc .+=[1-9][0-9]*$\" | head -1'"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["alloc "]
+
+[[observe]]
 exec = ["sh", "-c", "sh -c 'd=\"$TMPDIR/gcstress\"; mkdir -p \"$d/app\"; printf \"[package]\\nname = \\\"gcstress\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$d/vuna.toml\"; printf \"import Base.Effect.Core as Eff\\nimport Base.Data.Nat as Nat\\nimport Base.Data.String as String\\n\\ndata POp : Type -> Type where\\n  P : Int -> POp Int\\n\\npad : String -> Int\\npad s = strLength (s ++ \\\"0123456789\\\")\\n\\nmany : Nat -> Eff [POp] Int\\nmany n = case n of\\n  Zero => pure 0\\n  Succ m => do\\n    x <- perform (P (pad \\\"abc\\\"))\\n    y <- many m\\n    pure (x + y)\\n\\nmain : Int\\nmain = runPure (handle (many (natFromInt 12)) { P n k -> k n })\\n\" > \"$d/app/Main.vuna\"; timeout 120 \"$VUNA\" pack --target native --out \"$TMPDIR/gcstress-out\" \"$d\"'"]
 merge = true
 timeout = 300

@@ -83,6 +83,11 @@ compileBackend ctx target entry printResult outDir =
 
 export compileBackendWith : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
 compileBackendWith level ctx target entry printResult outDir =
+  compileBackendWithObs level ctx target entry printResult outDir False
+
+-- | 归因构建：`forceObs` 为真时把分配入口计数编进 native 产物（`--obs-sample`）。
+export compileBackendWithObs : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool -> Eff r (Check (List String, List Diagnostic))
+compileBackendWithObs level ctx target entry printResult outDir forceObs =
   do
     _ <- ensureDirPath outDir
     checked <- dtCheckTargetParts ctx (TargetEntry entry)
@@ -93,7 +98,11 @@ compileBackendWith level ctx target entry printResult outDir =
           pkg = secondOf pair
         in case lowerProgramCheckedOf pkg.checkedProgram.dtProgDatas pkg.checkedProgram.dtProgDefs pkg.checkedProgram.dtProgGlobals of
           ErrC e => pure (ErrC e)
-          OkC program => dispatch level target program printResult outDir
+          OkC program => dispatch level target (forceObsProgram forceObs program) printResult outDir
+
+forceObsProgram : Bool -> IrProgram -> IrProgram
+forceObsProgram False p = p
+forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedUsesObs = True } }
 
 dispatch : Member nFs FsOp r, Member nEnv EnvOp r, Member nProcess ProcessOp r => PassTable.OptLevel -> String -> IrProgram -> Bool -> String -> Eff r (Check (List String, List Diagnostic))
 dispatch level "native" program printResult outDir =
