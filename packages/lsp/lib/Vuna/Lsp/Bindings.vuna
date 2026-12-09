@@ -128,11 +128,11 @@ bindingHoverAt inferred buffers uri line col text =
           do
             mref <- moduleRefAt buffers uri line col text sf tokStart token
             case mref of
-              Just ref => pure (Just (moduleHoverJson ref line tokStart token))
+              Just ref => pure $ Just $ moduleHoverJson ref line tokStart token
               Nothing =>
                 case localBindAt line col text sf tokStart token of
                   Nothing => pure Nothing
-                  Just lb => pure (Just (localHoverJson (withInferredType inferred lb) line tokStart token))
+                  Just lb => pure $ Just $ localHoverJson (withInferredType inferred lb) line tokStart token
 
 -- | 光标处的局部绑定是否需要精化器补推断类型：命中一个语法类型为空的局部 binder 时为
 -- `True`（调用方据此跑一次容错精化并缓存结果）。
@@ -211,7 +211,7 @@ bindingDefinitionAt buffers uri line col text =
               Nothing =>
                 case localBindAt line col text sf tokStart token of
                   Nothing => pure Nothing
-                  Just lb => pure (Just (JArr [JObj [("uri", JStr uri), ("range", localRange lb)]]))
+                  Just lb => pure $ Just $ JArr [JObj [("uri", JStr uri), ("range", localRange lb)]]
 
 -- ---------------------------------------------------------------
 -- rename：局部绑定的身份与全部出现位置
@@ -241,7 +241,7 @@ bindingRenameOccurrences line col text =
         Just (tokStart, token) =>
           case localBindAt line col text sf tokStart token of
             Nothing => Nothing
-            Just target => Just (filter (sameBinding sf text target) (wordOccurrences text token))
+            Just target => Just $ filter (sameBinding sf text target) $ wordOccurrences text token
 
 -- | 内部：位置 `pos` 上的名字是否解析到同一个 binder（名字与定义位置都相同）。
 sameBinding : SourceFile -> String -> LocalBind -> (Int, Int) -> Bool
@@ -855,7 +855,7 @@ declCtorDomains (d :: rest) name =
 ctorDomainsIn : String -> List Ctor -> Maybe (List Expr)
 ctorDomainsIn name [] = Nothing
 ctorDomainsIn name (c :: rest) =
-  if ctorName c == name then Just (arrowDomains (ctorType c)) else ctorDomainsIn name rest
+  if ctorName c == name then Just $ arrowDomains $ ctorType c else ctorDomainsIn name rest
 
 -- | 内部：元组模式 `(a, b, …)` 的元素类型：被匹配类型是同名 n 元 tuple 应用时取类型实参。
 -- 只认 parser 的元组保留名——普通构造子与类型同名（`data Box a where Box : …`）时不能按
