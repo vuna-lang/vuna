@@ -46,9 +46,15 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [testing-gates.md](t
   `default_stack_ok`（8 MiB soft limit 下能否正常退出，探针不参与计时）、`run_ok` +
   `skip_reason`（sidecar 里 `targets=ocaml,native` 的显式排除）、`gc` 对象
   （`alloc_bytes` / `collections_minor` / `gc_time_us` / `live_bytes` / `top_heap_bytes` /
-  `mapped_bytes` / `memory_bytes`，不可得写 `null`）、wasm 的 `net_*`（减掉 node 启动 / RSS
+  `mapped_bytes` / `memory_bytes`，不可得写 `null`）、`gc.startup.alloc_bytes` 与
+  `gc.steady`（入口之后的 `alloc_bytes` / `alloc_bytes_per_op` / `collections_*` /
+  `gc_time_us`；零 GC 子集的口径）、wasm 的 `net_*`（减掉 node 启动 / RSS
   地板后的净值）、`VN_PERF_STATS=1` 下的 `startup`（`read_ms` / `compile_ms` /
   `instantiate_ms` / `start_ms`）。
+- 零 GC 进度：`sh bench/zero-gc.sh <report.json> [--json-out FILE]` 读 `run.sh --json` 的
+  `gc.steady`，按启动后分配排序并标 `zero-gc` / `allocates` / `n/a`（wasm 不插桩）。
+  nightly 的 `checks.vuna-zero-gc-steady` 固定检查 `t1` 纯标量夹具：OCaml steady 必须为 0，
+  native 不得建堆（无 `gc n=` / `gcstart` 行）。
 - 基线：`bench/baselines/programs.json` 一份（全部生成程序 × ocaml/native/wasm × 三指标）；
   `--check` 只比本次实际跑的 target / benchmark。重标：
   `VUNA=$PWD/result/bin/vuna ./bench/run.sh --target all --runs 5 --warmup 2 --json bench/baselines/programs.json`

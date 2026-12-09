@@ -26,7 +26,14 @@
   `top_heap_bytes` / `mapped_bytes` / `memory_bytes`；不可得的字段写 `null`，不省略。
   `vuna_ocaml` 取 `VN_PERF` 行（`allocated_words` 已是字节），native 汇总全部
   `VUNA_NATIVE_GC_LOG` 行（`gcus` 末值为累计 GC 时间，`alloc` 之和是到末次 GC 的下界），
-  wasm 只记 `memory_bytes`。报告另给一张 GC 表；这些读数**只记录、不参与门禁**。
+  wasm 只记 `memory_bytes`。
+  另有 `gc.startup.alloc_bytes`（入口之前的初始化分配）与 `gc.steady`（入口之后到退出：
+  `alloc_bytes` / `alloc_bytes_per_op` / `collections_minor` / `collections_full` /
+  `gc_time_us`）。steady 是零 GC 进度的口径：OCaml 取 `VN_PERF` 的 `steady_*` 字段（已扣掉
+  探针自身分配），native 取 `gcend total/n/gcus` 与 `gcstart` 之差（精确累计，不是下界），
+  wasm 为 `null`。`sh bench/zero-gc.sh <report.json>` 把结果按 steady 分配排序成进度表；
+  这些读数**只记录、不参与 `--check` 门禁**，零 GC 子集另由 nightly 的
+  `checks.vuna-zero-gc-steady` 判定。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna / OCaml 侧用字面量 N。`vuna Int` 是 **63 位**补码（同 OCaml），
   输出依赖回绕的用例在 C 侧按 63 位模拟并配 `cc_flags=-fwrapv`。

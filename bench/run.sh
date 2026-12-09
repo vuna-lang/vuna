@@ -546,6 +546,8 @@ declare -A BENCH_REF MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
   DEFAULT_STACK SKIP CASE_TIMEOUT \
   GCU_ALLOC GCU_ALLOC_OP GCU_COLL_MINOR GCU_COLL_FULL GCU_TIME GCU_TIME_OP \
   GCU_LIVE GCU_TOP GCU_MAPPED GCU_MEM \
+  GCU_STEADY_ALLOC GCU_STEADY_ALLOC_OP GCU_STEADY_COLL_MINOR GCU_STEADY_COLL_FULL \
+  GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC \
   ART_BYTES ART_LINES WASM_BYTES SAMPLE_LOG \
   WASM_READ_MS WASM_COMPILE_MS WASM_INSTANTIATE_MS WASM_START_MS \
   ART_FILES ART_MAX_PATH ART_MAX_BYTES ART_MAX_LINES BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
@@ -646,7 +648,7 @@ gc_measure() { # name target
   ops=$(bench_meta "$name" ops 0)
   case $target in
     vuna_ocaml)
-      local line minor major minorc majorc top alloc
+      local line minor major minorc majorc top alloc salloc sminor smajor sstart
       line=$(grep '^VN_PERF ' "$log" | tail -n 1 || true)
       [ -n "$line" ] || return 0
       minor=$(printf '%s' "$line" | sed -n 's/.*minor_words=\([0-9][0-9]*\).*/\1/p')
@@ -655,13 +657,22 @@ gc_measure() { # name target
       majorc=$(printf '%s' "$line" | sed -n 's/.*major_collections=\([0-9][0-9]*\).*/\1/p')
       top=$(printf '%s' "$line" | sed -n 's/.*top_heap_words=\([0-9][0-9]*\).*/\1/p')
       alloc=$(printf '%s' "$line" | sed -n 's/.*allocated_words=\([0-9][0-9]*\).*/\1/p')
+      salloc=$(printf '%s' "$line" | sed -n 's/.*steady_alloc_bytes=\([0-9][0-9]*\).*/\1/p')
+      sminor=$(printf '%s' "$line" | sed -n 's/.*steady_minor_collections=\([0-9][0-9]*\).*/\1/p')
+      smajor=$(printf '%s' "$line" | sed -n 's/.*steady_major_collections=\([0-9][0-9]*\).*/\1/p')
+      sstart=$(grep '^VN_PERF_START ' "$log" | tail -n 1 | sed -n 's/.*allocated_bytes=\([0-9][0-9]*\).*/\1/p' || true)
       GCU_ALLOC[$key]=${alloc:-0}
       GCU_COLL_MINOR[$key]=${minorc:-0}
       GCU_COLL_FULL[$key]=${majorc:-0}
       GCU_TOP[$key]=$(( ${top:-0} * 8 ))
+      GCU_STEADY_ALLOC[$key]=${salloc:-}
+      GCU_STEADY_COLL_MINOR[$key]=${sminor:-}
+      GCU_STEADY_COLL_FULL[$key]=${smajor:-}
+      GCU_STARTUP_ALLOC[$key]=${sstart:-}
       ;;
     native)
       local agg alloc cmin cfull gc_time live mapped
+      local stline enline stot etot sn en sgc egc sm st
       agg=$(grep '^gc ' "$log" | awk '
         {
           seen = 1
@@ -681,17 +692,48 @@ gc_measure() { # name target
           else { printf "%d %d %d %d %d %d", sumalloc, minor, full, gcus, maxlive, maxmapped }
         }
       ' || true)
+      stline=$(grep '^gcstart ' "$log" | tail -n 1 || true)
+      enline=$(grep '^gcend ' "$log" | tail -n 1 || true)
       if [ "$agg" = "NA" ]; then
-        return 0
+        # 没有堆（或进程没分配到触发 GC 的量）：启动与稳态分配都按 0 记。
+        GCU_STEADY_ALLOC[$key]=0
+        GCU_STEADY_COLL_MINOR[$key]=0
+        GCU_STEADY_COLL_FULL[$key]=0
+        GCU_STARTUP_ALLOC[$key]=0
+      else
+        read -r alloc cmin cfull gc_time live mapped <<<"$agg"
+        GCU_ALLOC[$key]=$alloc
+        GCU_COLL_MINOR[$key]=$cmin
+        GCU_COLL_FULL[$key]=$cfull
+        GCU_TIME[$key]=$gc_time
+        GCU_LIVE[$key]=$live
+        GCU_TOP[$key]=$mapped
+        GCU_MAPPED[$key]=$mapped
+        if [ -n "$stline" ] && [ -n "$enline" ]; then
+          stot=$(printf '%s' "$stline" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
+          etot=$(printf '%s' "$enline" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
+          sn=$(printf '%s' "$stline" | sed -n 's/.* n=\([0-9][0-9]*\).*/\1/p')
+          en=$(printf '%s' "$enline" | sed -n 's/.* n=\([0-9][0-9]*\).*/\1/p')
+          sgc=$(printf '%s' "$stline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
+          egc=$(printf '%s' "$enline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
+          GCU_STARTUP_ALLOC[$key]=${stot:-}
+          GCU_STEADY_ALLOC[$key]=$(( ${etot:-0} - ${stot:-0} ))
+          GCU_STEADY_TIME[$key]=$(( ${egc:-0} - ${sgc:-0} ))
+          sm=$(grep '^gc ' "$log" | awk -v s="${sn:-0}" '
+            {
+              n = 0; gen = ""
+              for (i = 1; i <= NF; i++) {
+                split($i, kv, "=")
+                if (kv[1] == "n") n = kv[2] + 0
+                if (kv[1] == "gen") gen = kv[2]
+              }
+              if (n > s) { if (gen == "minor") mi++; else if (gen == "full") fu++ }
+            }
+            END { printf "%d %d", mi + 0, fu + 0 }
+          ')
+          read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
+        fi
       fi
-      read -r alloc cmin cfull gc_time live mapped <<<"$agg"
-      GCU_ALLOC[$key]=$alloc
-      GCU_COLL_MINOR[$key]=$cmin
-      GCU_COLL_FULL[$key]=$cfull
-      GCU_TIME[$key]=$gc_time
-      GCU_LIVE[$key]=$live
-      GCU_TOP[$key]=$mapped
-      GCU_MAPPED[$key]=$mapped
       ;;
     wasm)
       local line
@@ -710,6 +752,12 @@ gc_measure() { # name target
     fi
     if [ -n "${GCU_TIME[$key]:-}" ]; then
       GCU_TIME_OP[$key]=$(awk -v n="${GCU_TIME[$key]}" -v o="$ops" 'BEGIN { printf "%.2f", n / o }')
+    fi
+    if [ -n "${GCU_STEADY_ALLOC[$key]:-}" ]; then
+      GCU_STEADY_ALLOC_OP[$key]=$(awk -v n="${GCU_STEADY_ALLOC[$key]}" -v o="$ops" 'BEGIN { printf "%.2f", n / o }')
+    fi
+    if [ -n "${GCU_STEADY_TIME[$key]:-}" ]; then
+      GCU_STEADY_TIME_OP[$key]=$(awk -v n="${GCU_STEADY_TIME[$key]}" -v o="$ops" 'BEGIN { printf "%.2f", n / o }')
     fi
   fi
 }
@@ -950,9 +998,10 @@ run_bench() { # name
   for t in $TARGETS; do
     local gkey="$name:$t"
     if [ -n "${GCU_ALLOC[$gkey]:-}${GCU_TIME[$gkey]:-}${GCU_LIVE[$gkey]:-}${GCU_MEM[$gkey]:-}" ]; then
-      local galloc gop gtime glive gcoll
+      local galloc gop gsteady gtime glive gcoll
       galloc=$(disp "${GCU_ALLOC[$gkey]:-}"); [ "$galloc" = '-' ] || galloc="${galloc}B"
       gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}"); [ "$gop" = '-' ] || gop="${gop}B/op"
+      gsteady=$(disp "${GCU_STEADY_ALLOC_OP[$gkey]:-}"); [ "$gsteady" = '-' ] || gsteady="${gsteady}B/op"
       gtime=$(disp "${GCU_TIME[$gkey]:-}"); [ "$gtime" = '-' ] || gtime="${gtime}us"
       glive=$(disp "${GCU_LIVE[$gkey]:-}"); [ "$glive" = '-' ] || glive="${glive}B"
       if [ -n "${GCU_COLL_MINOR[$gkey]:-}" ]; then
@@ -960,7 +1009,7 @@ run_bench() { # name
       else
         gcoll='-'
       fi
-      note "  gc($t) alloc=$galloc alloc/op=$gop gc_time=$gtime live=$glive coll=$gcoll"
+      note "  gc($t) alloc=$galloc alloc/op=$gop steady/op=$gsteady gc_time=$gtime live=$glive coll=$gcoll"
     fi
   done
   local wkey="$name:wasm"
@@ -1036,7 +1085,7 @@ emit_backend() {
   case "$target" in
     vuna_ocaml|native|wasm|llvm)
       local gkey="$name:$target"
-      printf ', "gc": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s }' \
+      printf ', "gc": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
         "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \
         "$(json_or_null "${GCU_ALLOC_OP[$gkey]:-}")" \
         "$(json_or_null "${GCU_COLL_MINOR[$gkey]:-}")" \
@@ -1046,7 +1095,14 @@ emit_backend() {
         "$(json_or_null "${GCU_LIVE[$gkey]:-}")" \
         "$(json_or_null "${GCU_TOP[$gkey]:-}")" \
         "$(json_or_null "${GCU_MAPPED[$gkey]:-}")" \
-        "$(json_or_null "${GCU_MEM[$gkey]:-}")"
+        "$(json_or_null "${GCU_MEM[$gkey]:-}")" \
+        "$(json_or_null "${GCU_STARTUP_ALLOC[$gkey]:-}")" \
+        "$(json_or_null "${GCU_STEADY_ALLOC[$gkey]:-}")" \
+        "$(json_or_null "${GCU_STEADY_ALLOC_OP[$gkey]:-}")" \
+        "$(json_or_null "${GCU_STEADY_COLL_MINOR[$gkey]:-}")" \
+        "$(json_or_null "${GCU_STEADY_COLL_FULL[$gkey]:-}")" \
+        "$(json_or_null "${GCU_STEADY_TIME[$gkey]:-}")" \
+        "$(json_or_null "${GCU_STEADY_TIME_OP[$gkey]:-}")"
       ;;
   esac
   if [ "$target" = native ] && [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
@@ -1063,7 +1119,7 @@ emit_backend() {
 emit_json() {
   local first=1 name t first_t
   printf '{\n'
-  printf '  "schema": 6,\n'
+  printf '  "schema": 7,\n'
   printf '  "meta": {\n'
   printf '    "timestamp": "%s",\n' "$(json_escape "$TIMESTAMP")"
   printf '    "git_head": "%s",\n' "$(json_escape "$GIT_HEAD")"
@@ -1222,9 +1278,9 @@ print_table() {
   done
 
   note ""
-  note "-- GC 口径（alloc = 累计分配；gc_time = native gcus；live = 峰值 live；coll = minor/full；只记录，不参与门禁）"
-  printf '  %-16s %-6s %-10s %12s %10s %12s %12s %10s\n' benchmark tier backend alloc_bytes alloc/op gc_time_us live_bytes coll
-  local galloc gop gtime glive gcoll gkey
+  note "-- GC 口径（alloc = 累计分配；steady = 入口之后到退出的分配；gc_time = native gcus；live = 峰值 live；coll = minor/full；只记录，不参与门禁）"
+  printf '  %-16s %-6s %-10s %12s %10s %10s %12s %12s %10s\n' benchmark tier backend alloc_bytes alloc/op steady/op gc_time_us live_bytes coll
+  local galloc gop gsteady gtime glive gcoll gkey
   for name in "${ORDER[@]}"; do
     tier=${BENCH_TIER[$name]}
     for t in $TARGETS; do
@@ -1232,6 +1288,7 @@ print_table() {
       gkey="$name:$t"
       galloc=$(disp "${GCU_ALLOC[$gkey]:-}")
       gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}")
+      gsteady=$(disp "${GCU_STEADY_ALLOC_OP[$gkey]:-}")
       gtime=$(disp "${GCU_TIME[$gkey]:-}")
       glive=$(disp "${GCU_LIVE[$gkey]:-}")
       if [ -n "${GCU_COLL_MINOR[$gkey]:-}" ]; then
@@ -1239,8 +1296,8 @@ print_table() {
       else
         gcoll='-'
       fi
-      printf '  %-16s %-6s %-10s %12s %10s %12s %12s %10s\n' "$name" "$tier" "$t" \
-        "$galloc" "$gop" "$gtime" "$glive" "$gcoll"
+      printf '  %-16s %-6s %-10s %12s %10s %10s %12s %12s %10s\n' "$name" "$tier" "$t" \
+        "$galloc" "$gop" "$gsteady" "$gtime" "$glive" "$gcoll"
     done
   done
 }
