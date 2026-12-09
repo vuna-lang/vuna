@@ -1,0 +1,17 @@
+[case]
+id = "vuna-fmt"
+cost = "fast"
+tags = ["area:ci", "kind:static", "always"]
+groups = ["gate"]
+weight = 20
+timeout = 60
+requires = ["vuna", "exec-path"]
+description = "全仓格式化一致"
+
+[input]
+root = "repo"
+
+[[observe]]
+exec = ["sh", "checks/vuna-fmt.sh", "$OUT"]
+merge = true
+exit = 0

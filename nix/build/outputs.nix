@@ -41,9 +41,10 @@ let
         dev = packages.vuna-dev;
         execPath = lib.concatMapStringsSep ":" (p: "${p}/bin") automationPlugins;
       };
-      # `checks/registry.toml` 是 check 的唯一登记；选择由 `vuna-dev verify plan` 计算。
-      # 求值期只做结构校验：脚本/包二选一、kind/cost 合法、trigger 非空、area 在
-      # 词表内、package 存在，以及 check-ledger 的覆盖关系。
+      # `checks/registry.toml` 与 `checks/cases/` 是 check 的登记来源；选择由
+      # `vuna-dev verify plan` 计算。求值期只校验 registry 结构：脚本/包二选一、
+      # kind/cost 合法、trigger 非空、area 在词表内、package 存在，以及 check-ledger
+      # 的覆盖关系；case 条目由 `vuna-dev verify validate` 校验。
       registry = builtins.fromTOML (builtins.readFile ../../checks/registry.toml);
       registryNames = builtins.attrNames registry.checks;
       areas = registry.meta.areas;
