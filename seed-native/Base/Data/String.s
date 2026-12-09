@@ -1706,4 +1706,9 @@ vuna_gv_Base_x46_Data_x46_String_x46_split:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Base_x46_Data_x46_String_x46_split
+.globl vuna_gv_Base_x46_Data_x46_String_x46_startsWith
+vuna_gv_Base_x46_Data_x46_String_x46_startsWith:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Base_x46_Data_x46_String_x46_startsWith
 .section .note.GNU-stack,"",@progbits

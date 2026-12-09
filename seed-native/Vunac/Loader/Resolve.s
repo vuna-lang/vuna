@@ -9081,7 +9081,7 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_modulePackageIn:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9302
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -20224,7 +20224,6 @@ vuna_Vunac_x46_Loader_x46_Resolve_x46_resolveExprRaw_lam1109:
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-64]
-  mov qword ptr [rbp-64], 0
   mov rsi, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rdx, [rbp-80]

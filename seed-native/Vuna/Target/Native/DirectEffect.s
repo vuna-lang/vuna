@@ -693,7 +693,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_zipBinderArgs:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-144], rax
   mov rax, [rbp-128]
-  mov qword ptr [rbp-128], 0
   mov rdx, [rbp-144]
   mov qword ptr [rdx], rax
   mov rax, [rbp-136]
@@ -916,7 +915,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_substArgs:
   mov rdi, [rbp-64]
   mov qword ptr [rbp-64], 0
   mov rsi, rax
-  mov qword ptr [rbp-80], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_lookupArg
   mov qword ptr [rbp-88], rax
   mov rdx, rax
@@ -5990,7 +5988,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandle:
   call rt_alloc32
   mov qword ptr [rbp-456], rax
   mov rdx, rax
-  mov qword ptr [rdx], 8
+  mov qword ptr [rdx], 9
   mov rax, [rbp-440]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-448]
@@ -6326,7 +6324,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_buildHandleAnswer:
   call rt_alloc32
   mov qword ptr [rbp-504], rax
   mov rdx, rax
-  mov qword ptr [rdx], 8
+  mov qword ptr [rdx], 9
   mov rax, [rbp-488]
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-496]
@@ -6580,7 +6578,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAnswerTy:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-56], rax
-  cmp qword ptr [rbp-56], 8
+  cmp qword ptr [rbp-56], 9
   jne .L323
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
@@ -6616,7 +6614,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_peelFun:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-32], rax
-  cmp qword ptr [rbp-32], 9
+  cmp qword ptr [rbp-32], 10
   jne .L326
   mov rdx, [rbp-24]
   mov rax, [rdx+8]
@@ -6715,14 +6713,14 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAbortResult:
   mov rdx, rax
   mov rax, [rdx]
   mov rbx, rax
-  cmp rbx, 7
+  cmp rbx, 8
   jne .L337
   mov rdx, [rbp-48]
   mov rax, [rdx+8]
   mov rax, 1
   jmp .L338
   .L337:
-  cmp rbx, 6
+  cmp rbx, 7
   jne .L339
   .L337x:
   mov rdx, [rbp-48]
@@ -6754,7 +6752,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isAbortResult:
   mov rax, 1
   jmp .L348
   .L347:
-  cmp rbx, 8
+  cmp rbx, 9
   jne .L349
   .L347x:
   mov rdx, [rbp-48]
@@ -8008,7 +8006,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_isFunBinder:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
-  cmp qword ptr [rbp-64], 9
+  cmp qword ptr [rbp-64], 10
   jne .L458
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
@@ -12223,9 +12221,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-672], rax
   mov rdi, [rbp-656]
-  mov qword ptr [rbp-656], 0
   mov rsi, rax
-  mov qword ptr [rbp-672], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-680], rax
   mov rdx, rax
@@ -12470,13 +12466,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-1048], rax
   mov rdi, [rbp-1032]
-  mov qword ptr [rbp-1032], 0
   mov rsi, rax
-  mov qword ptr [rbp-1048], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-1056], rax
   mov rdi, [rbp-1016]
-  mov qword ptr [rbp-1016], 0
   mov rsi, rax
   mov qword ptr [rbp-1056], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
@@ -12707,9 +12700,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-1384], rax
   mov rdi, [rbp-1368]
-  mov qword ptr [rbp-1368], 0
   mov rsi, rax
-  mov qword ptr [rbp-1384], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-1392], rax
   mov rdx, rax
@@ -13001,19 +12992,15 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-1856], rax
   mov rdi, [rbp-1840]
-  mov qword ptr [rbp-1840], 0
   mov rsi, rax
-  mov qword ptr [rbp-1856], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-1864], rax
   mov rdi, [rbp-1824]
-  mov qword ptr [rbp-1824], 0
   mov rsi, rax
   mov qword ptr [rbp-1864], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-1872], rax
   mov rdi, [rbp-1808]
-  mov qword ptr [rbp-1808], 0
   mov rsi, rax
   mov qword ptr [rbp-1872], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
@@ -13276,10 +13263,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rdx, [rbp-2224]
   mov qword ptr [rdx], rax
   mov rax, [rbp-2200]
-  mov qword ptr [rbp-2200], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2216]
-  mov qword ptr [rbp-2216], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-2224], 0
@@ -13378,10 +13363,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rdx, [rbp-2376]
   mov qword ptr [rdx], rax
   mov rax, [rbp-2352]
-  mov qword ptr [rbp-2352], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2368]
-  mov qword ptr [rbp-2368], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-2376], 0
@@ -13504,10 +13487,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rdx, [rbp-2568]
   mov qword ptr [rdx], rax
   mov rax, [rbp-2544]
-  mov qword ptr [rbp-2544], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2560]
-  mov qword ptr [rbp-2560], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-2568], 0
@@ -13632,10 +13613,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rdx, [rbp-2768]
   mov qword ptr [rdx], rax
   mov rax, [rbp-2744]
-  mov qword ptr [rbp-2744], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2760]
-  mov qword ptr [rbp-2760], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-2768], 0
@@ -13747,9 +13726,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-2952], rax
   mov rdi, [rbp-2936]
-  mov qword ptr [rbp-2936], 0
   mov rsi, rax
-  mov qword ptr [rbp-2952], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-2960], rax
   mov rdx, rax
@@ -13945,10 +13922,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rdx, [rbp-3224]
   mov qword ptr [rdx], rax
   mov rax, [rbp-3200]
-  mov qword ptr [rbp-3200], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3216]
-  mov qword ptr [rbp-3216], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-3224], 0
@@ -14052,10 +14027,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseGo:
   mov rdx, [rbp-3384]
   mov qword ptr [rdx], rax
   mov rax, [rbp-3360]
-  mov qword ptr [rbp-3360], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-3376]
-  mov qword ptr [rbp-3376], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-3384], 0
@@ -14549,9 +14522,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseListApp:
   mov rax, [rdx+8]
   mov qword ptr [rbp-192], rax
   mov rdi, [rbp-176]
-  mov qword ptr [rbp-176], 0
   mov rsi, rax
-  mov qword ptr [rbp-192], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-200], rax
   mov rdx, rax
@@ -14797,9 +14768,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseList:
   mov rax, [rdx+8]
   mov qword ptr [rbp-248], rax
   mov rdi, [rbp-232]
-  mov qword ptr [rbp-232], 0
   mov rsi, rax
-  mov qword ptr [rbp-248], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-256], rax
   mov rdx, rax
@@ -15035,9 +15004,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseFields:
   mov rax, [rdx+8]
   mov qword ptr [rbp-224], rax
   mov rdi, [rbp-208]
-  mov qword ptr [rbp-208], 0
   mov rsi, rax
-  mov qword ptr [rbp-224], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-232], rax
   mov rdx, rax
@@ -15408,9 +15375,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAlts:
   mov rax, [rdx+8]
   mov qword ptr [rbp-368], rax
   mov rdi, [rbp-352]
-  mov qword ptr [rbp-352], 0
   mov rsi, rax
-  mov qword ptr [rbp-368], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-376], rax
   mov rax, [rbp-184]
@@ -15644,10 +15609,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_clauseAltM:
   mov rdx, [rbp-296]
   mov qword ptr [rdx], rax
   mov rax, [rbp-272]
-  mov qword ptr [rbp-272], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-288]
-  mov qword ptr [rbp-288], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-296], 0
@@ -15781,10 +15744,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rdx, [rbp-176]
   mov qword ptr [rdx], rax
   mov rax, [rbp-152]
-  mov qword ptr [rbp-152], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-168]
-  mov qword ptr [rbp-168], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-176], 0
@@ -15900,10 +15861,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rdx, [rbp-352]
   mov qword ptr [rdx], rax
   mov rax, [rbp-328]
-  mov qword ptr [rbp-328], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-344]
-  mov qword ptr [rbp-344], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-352], 0
@@ -16013,9 +15972,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-528], rax
   mov rdi, [rbp-512]
-  mov qword ptr [rbp-512], 0
   mov rsi, rax
-  mov qword ptr [rbp-528], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-536], rax
   mov rdx, rax
@@ -16256,13 +16213,10 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-888], rax
   mov rdi, [rbp-872]
-  mov qword ptr [rbp-872], 0
   mov rsi, rax
-  mov qword ptr [rbp-888], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-896], rax
   mov rdi, [rbp-856]
-  mov qword ptr [rbp-856], 0
   mov rsi, rax
   mov qword ptr [rbp-896], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
@@ -16565,19 +16519,15 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-1352], rax
   mov rdi, [rbp-1336]
-  mov qword ptr [rbp-1336], 0
   mov rsi, rax
-  mov qword ptr [rbp-1352], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-1360], rax
   mov rdi, [rbp-1320]
-  mov qword ptr [rbp-1320], 0
   mov rsi, rax
   mov qword ptr [rbp-1360], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-1368], rax
   mov rdi, [rbp-1304]
-  mov qword ptr [rbp-1304], 0
   mov rsi, rax
   mov qword ptr [rbp-1368], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
@@ -16834,9 +16784,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rax, [rdx+8]
   mov qword ptr [rbp-1720], rax
   mov rdi, [rbp-1704]
-  mov qword ptr [rbp-1704], 0
   mov rsi, rax
-  mov qword ptr [rbp-1720], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_addUses
   mov qword ptr [rbp-1728], rax
   mov rdx, rax
@@ -17168,10 +17116,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerGo:
   mov rdx, [rbp-2248]
   mov qword ptr [rdx], rax
   mov rax, [rbp-2224]
-  mov qword ptr [rbp-2224], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-2240]
-  mov qword ptr [rbp-2240], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-2248], 0
@@ -17528,9 +17474,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAlts:
   mov rax, [rdx+8]
   mov qword ptr [rbp-344], rax
   mov rdi, [rbp-328]
-  mov qword ptr [rbp-328], 0
   mov rsi, rax
-  mov qword ptr [rbp-344], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_maxUses
   mov qword ptr [rbp-352], rax
   mov rax, [rbp-168]
@@ -17760,10 +17704,8 @@ vuna_Vuna_x46_Target_x46_Native_x46_DirectEffect_x46_answerAltM:
   mov rdx, [rbp-280]
   mov qword ptr [rdx], rax
   mov rax, [rbp-256]
-  mov qword ptr [rbp-256], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-272]
-  mov qword ptr [rbp-272], 0
   mov qword ptr [rdx+16], rax
   mov rax, rdx
   mov qword ptr [rbp-280], 0

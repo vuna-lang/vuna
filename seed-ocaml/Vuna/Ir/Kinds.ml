@@ -2,7 +2,7 @@ open Vuna_runtime
 type t_IrKind = C_IrKind_KInt | C_IrKind_KFloat | C_IrKind_KBool | C_IrKind_KStr | C_IrKind_KRef | C_IrKind_KOpaque | C_IrKind_KMissing | C_IrKind_KVar | C_IrKind_KSymbol
 and t_IrRtKind = C_IrRtKind_RtKInt | C_IrRtKind_RtKUnit | C_IrRtKind_RtKBool | C_IrRtKind_RtKFloat | C_IrRtKind_RtKRef | C_IrRtKind_RtKDependent | C_IrRtKind_RtKUnknown
 
-# 163 "Vuna/Ir/Kinds.vuna"
+# 164 "Vuna/Ir/Kinds.vuna"
 let v_Enumerate_u6f4d383ea39441f9_uVuna_x36_46_x36_Ir_x36_46_x36_Kinds_x36_46_x36_IrRtKind = (B_dClass_dEnumerate.C_Enumerate_Enumerate ((Core.C_List__x58__x58_ (C_IrRtKind_RtKInt, (Core.C_List__x58__x58_ (C_IrRtKind_RtKUnit, (Core.C_List__x58__x58_ (C_IrRtKind_RtKBool, (Core.C_List__x58__x58_ (C_IrRtKind_RtKFloat, (Core.C_List__x58__x58_ (C_IrRtKind_RtKRef, (Core.C_List__x58__x58_ (C_IrRtKind_RtKDependent, (Core.C_List__x58__x58_ (C_IrRtKind_RtKUnknown, Core.C_List_Nil))))))))))))))))
 
 # 57 "Vuna/Ir/Kinds.vuna"
@@ -84,6 +84,7 @@ let rec v_irKindOfTyGo = (fun (fuel : int) (decls : Vuna_dIr_dModel.t_IrTyDecl C
   | Vuna_dIr_dModel.C_IrTy_IrTyFun (dtb__6, dtb__7) -> C_IrKind_KRef
   | Vuna_dIr_dModel.C_IrTy_IrTyVar (dtb__8) -> C_IrKind_KVar
   | Vuna_dIr_dModel.C_IrTy_IrTyOpaque -> C_IrKind_KOpaque
+  | Vuna_dIr_dModel.C_IrTy_IrTyBoxed -> C_IrKind_KRef
   | Vuna_dIr_dModel.C_IrTy_IrTyData (dtb__9, dtb__10) -> (let nd_uscrut5 = ((Vuna_dIr_dFamilyShape.v_irDeclOf dtb__9) decls) in (match nd_uscrut5 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__11) -> (match dtb__11 with
   | Vuna_dIr_dModel.C_IrTyDecl_IrUnboxedDecl (dtb__12, dtb__13, dtb__14) -> (((v_irKindOfTyGo (fuel - 1)) decls) ((Vuna_dIr_dModel.v_irTySubstVars dtb__10) dtb__14))
@@ -104,7 +105,7 @@ let v_irKindOfTyFuel = (fun (fuel : int) (decls : Vuna_dIr_dModel.t_IrTyDecl Cor
 # 123 "Vuna/Ir/Kinds.vuna"
 let v_irKindOfTy = (fun (decls : Vuna_dIr_dModel.t_IrTyDecl Core.t_List) (mty : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) -> (((v_irKindOfTyFuel 64) decls) mty))
 
-# 181 "Vuna/Ir/Kinds.vuna"
+# 182 "Vuna/Ir/Kinds.vuna"
 let v_irRtKindText = (fun (mc0 : t_IrRtKind) -> (match mc0 with
   | C_IrRtKind_RtKUnknown -> "unknown:symbol"
   | C_IrRtKind_RtKDependent -> "unknown:var"
@@ -116,7 +117,19 @@ let v_irRtKindText = (fun (mc0 : t_IrRtKind) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 191 "Vuna/Ir/Kinds.vuna"
+# 193 "Vuna/Ir/Kinds.vuna"
+let v_irRtKindToTy = (fun (mc0 : t_IrRtKind) -> (match mc0 with
+  | C_IrRtKind_RtKUnknown -> Vuna_dIr_dModel.C_IrTy_IrTyOpaque
+  | C_IrRtKind_RtKDependent -> Vuna_dIr_dModel.C_IrTy_IrTyOpaque
+  | C_IrRtKind_RtKRef -> Vuna_dIr_dModel.C_IrTy_IrTyBoxed
+  | C_IrRtKind_RtKFloat -> Vuna_dIr_dModel.C_IrTy_IrTyFloat
+  | C_IrRtKind_RtKBool -> Vuna_dIr_dModel.C_IrTy_IrTyBool
+  | C_IrRtKind_RtKUnit -> Vuna_dIr_dModel.C_IrTy_IrTyInt
+  | C_IrRtKind_RtKInt -> Vuna_dIr_dModel.C_IrTy_IrTyInt
+  | _ -> failwith "DT: impossible branch"
+))
+
+# 203 "Vuna/Ir/Kinds.vuna"
 let v_irRtKindToValue = (fun (mc0 : t_IrRtKind) -> (match mc0 with
   | C_IrRtKind_RtKUnknown -> C_IrKind_KSymbol
   | C_IrRtKind_RtKDependent -> C_IrKind_KVar
@@ -128,7 +141,7 @@ let v_irRtKindToValue = (fun (mc0 : t_IrRtKind) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 212 "Vuna/Ir/Kinds.vuna"
+# 224 "Vuna/Ir/Kinds.vuna"
 let v_irRtKindOfContract = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (match mc0 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrShowBool -> C_IrRtKind_RtKRef
   | Base_dRuntimeSym.C_IrRtContractSym_RtIrShowFloat -> C_IrRtKind_RtKRef
@@ -336,7 +349,7 @@ let v_irRtKindOfContract = (fun (mc0 : Base_dRuntimeSym.t_IrRtContractSym) -> (m
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 418 "Vuna/Ir/Kinds.vuna"
+# 430 "Vuna/Ir/Kinds.vuna"
 let v_irRtKindOfMachine = (fun (mc0 : Vuna_dIr_dSym.t_IrRtMachineSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtMachineSym_RtIrDSelf -> C_IrRtKind_RtKUnknown
   | Vuna_dIr_dSym.C_IrRtMachineSym_RtIrDHandleA -> C_IrRtKind_RtKUnknown
@@ -357,21 +370,21 @@ let v_irRtKindOfMachine = (fun (mc0 : Vuna_dIr_dSym.t_IrRtMachineSym) -> (match 
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 208 "Vuna/Ir/Kinds.vuna"
+# 220 "Vuna/Ir/Kinds.vuna"
 let v_irRtKindOf = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__16) -> (v_irRtKindOfMachine dtb__16)
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__17) -> (v_irRtKindOfContract dtb__17)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 201 "Vuna/Ir/Kinds.vuna"
+# 213 "Vuna/Ir/Kinds.vuna"
 let v_irRtKind = (fun (name : string) -> (match (Vuna_dIr_dSym.v_irRtSymOfText name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__18) -> (v_irRtKindOf dtb__18)
   | B_dData_dMaybe.C_Maybe_Nothing -> C_IrRtKind_RtKUnknown
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 440 "Vuna/Ir/Kinds.vuna"
+# 452 "Vuna/Ir/Kinds.vuna"
 let v_irBinderKind = (fun (decls : Vuna_dIr_dModel.t_IrTyDecl Core.t_List) (fallback : t_IrKind B_dData_dMaybe.t_Maybe) (b : Vuna_dIr_dModel.t_IrBinder) -> (match ((v_irKindOfTy decls) (b).Vuna_dIr_dModel.f_IrBinder_irBinderTy) with
   | C_IrKind_KMissing -> (match fallback with
   | B_dData_dMaybe.C_Maybe_Just (dtb__19) -> dtb__19
@@ -381,21 +394,21 @@ let v_irBinderKind = (fun (decls : Vuna_dIr_dModel.t_IrTyDecl Core.t_List) (fall
   | dtb__20 -> dtb__20
 ))
 
-# 450 "Vuna/Ir/Kinds.vuna"
+# 462 "Vuna/Ir/Kinds.vuna"
 let rec v_irKindEnvLookup = (fun (mc0 : int) (mc1 : (int, t_IrKind) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__21, dtb__22) -> (if ((B_dData_dTuple_dOps.v_firstOf dtb__21) = mc0) then (B_dData_dMaybe.C_Maybe_Just ((B_dData_dTuple_dOps.v_secondOf dtb__21))) else ((v_irKindEnvLookup mc0) dtb__22))
   | Core.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 492 "Vuna/Ir/Kinds.vuna"
+# 504 "Vuna/Ir/Kinds.vuna"
 let rec v_irDefTyNamed = (fun (mc0 : string) (mc1 : Vuna_dIr_dModel.t_IrDef Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__23, dtb__24) -> (if ((Vuna_dIr_dModel.v_irDefName dtb__23) = mc0) then (Vuna_dIr_dModel.v_irDefTy dtb__23) else ((v_irDefTyNamed mc0) dtb__24))
   | Core.C_List_Nil -> B_dData_dMaybe.C_Maybe_Nothing
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 459 "Vuna/Ir/Kinds.vuna"
+# 471 "Vuna/Ir/Kinds.vuna"
 let v_irKindOfValue = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl Core.t_List) (mc1 : Vuna_dIr_dModel.t_IrDef Core.t_List) (mc2 : (int, t_IrKind) B_dData_dTuple.t_Tuple2 Core.t_List) (mc3 : Vuna_dIr_dModel.t_Ir) -> (match mc3 with
   | Vuna_dIr_dModel.C_Ir_IrIf (dtb__25, dtb__26, dtb__27) -> B_dData_dMaybe.C_Maybe_Nothing
   | Vuna_dIr_dModel.C_Ir_IrTail (dtb__28) -> B_dData_dMaybe.C_Maybe_Nothing
@@ -432,14 +445,14 @@ let v_irKindOfValue = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl Core.t_List) (mc1 :
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 517 "Vuna/Ir/Kinds.vuna"
+# 529 "Vuna/Ir/Kinds.vuna"
 let rec v_ctorFieldsIn = (fun (mc0 : string) (mc1 : (string, Vuna_dIr_dModel.t_IrTy Core.t_List) B_dData_dTuple.t_Tuple2 Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__80, dtb__81) -> (if ((B_dData_dTuple_dOps.v_firstOf dtb__80) = mc0) then (B_dData_dTuple_dOps.v_secondOf dtb__80) else ((v_ctorFieldsIn mc0) dtb__81))
   | Core.C_List_Nil -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 512 "Vuna/Ir/Kinds.vuna"
+# 524 "Vuna/Ir/Kinds.vuna"
 let v_ctorFieldTysOf = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl) (mc1 : string) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrTyDecl_IrUnboxedDecl (dtb__82, dtb__83, dtb__84) -> Core.C_List_Nil
   | Vuna_dIr_dModel.C_IrTyDecl_IrRecordDecl (dtb__85, dtb__86, dtb__87, dtb__88) -> dtb__88
@@ -447,7 +460,7 @@ let v_ctorFieldTysOf = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl) (mc1 : string) ->
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 501 "Vuna/Ir/Kinds.vuna"
+# 513 "Vuna/Ir/Kinds.vuna"
 let v_irAltBinderKindFallback = (fun (mc0 : Vuna_dIr_dModel.t_IrTyDecl Core.t_List) (mc1 : Vuna_dIr_dModel.t_IrTy B_dData_dMaybe.t_Maybe) (mc2 : (string, string) B_dData_dTuple.t_Tuple2 B_dData_dMaybe.t_Maybe) (mc3 : int) -> (match mc2 with
   | B_dData_dMaybe.C_Maybe_Nothing -> (B_dData_dMaybe.C_Maybe_Just (((v_irKindOfTy mc0) mc1)))
   | B_dData_dMaybe.C_Maybe_Just (dtb__92) -> (match dtb__92 with

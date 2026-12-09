@@ -470,7 +470,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_posTblOfGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-72]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9302
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
   mov qword ptr [rbp-88], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -587,7 +587,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_posTblOf:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9291
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
   mov qword ptr [rbp-48], rax
   mov rdi, [rbp-24]
   mov rsi, rax
@@ -660,7 +660,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_posHasTbl:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9302
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
   mov qword ptr [rbp-40], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1253,7 +1253,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_groupDefsGo:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-80]
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9302
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
   mov qword ptr [rbp-136], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1398,7 +1398,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_groupDefs_lam109:
   mov qword ptr [rbp-24], rsi
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9302
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -1451,7 +1451,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_groupDefs:
   mov qword ptr [rbp-32], rax
   mov rdi, [rbp-24]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9291
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
   mov qword ptr [rbp-40], rax
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-48], rax
@@ -3814,7 +3814,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_clausesOfDefTbl:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_String]
   mov rsi, [rbp-16]
   mov rdx, [rbp-24]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9302
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9311
   mov qword ptr [rbp-32], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -12784,7 +12784,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_fwdReduceTaken:
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-64]
   mov rsi, rax
-  mov qword ptr [rbp-80], 0
   call rt_ge_int
   test rax, rax
   je .L1104
@@ -12797,7 +12796,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_fwdReduceTaken:
   mov rax, [rbp-40]
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
-  mov qword ptr [rbp-96], 0
   mov rsi, rax
   mov qword ptr [rbp-104], 0
   call vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_takeArgs
@@ -12812,7 +12810,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_fwdReduceTaken:
   mov qword ptr [rbp-40], 0
   mov qword ptr [rbp-136], rax
   mov rdi, [rbp-128]
-  mov qword ptr [rbp-128], 0
   mov rsi, rax
   mov qword ptr [rbp-136], 0
   call vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_dropArgs
@@ -12893,7 +12890,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_fwdReduceTaken:
   mov rax, 0
   mov qword ptr [rbp-264], rax
   mov rdi, [rbp-256]
-  mov qword ptr [rbp-256], 0
   mov rsi, rax
   call rt_ge_int
   test rax, rax
@@ -12910,7 +12906,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_fwdReduceTaken:
   mov rdi, [rbp-272]
   mov qword ptr [rbp-272], 0
   mov rsi, rax
-  mov qword ptr [rbp-288], 0
   call vuna_Vunac_x46_Elab_x46_Termination_x46_Measure_x46_nthExpr
   mov qword ptr [rbp-296], rax
   mov rdx, rax

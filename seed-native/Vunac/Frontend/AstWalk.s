@@ -9874,7 +9874,6 @@ vuna_Vunac_x46_Frontend_x46_AstWalk_x46_mapCtors_lam574:
   mov qword ptr [rbp-56], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-72]
-  mov qword ptr [rbp-72], 0
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-88]
   mov qword ptr [rbp-88], 0

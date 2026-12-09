@@ -309,27 +309,99 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgModulesDirOf:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam18
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam18:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20:
   push rbp
   mov rbp, rsp
-  sub rsp, 48
+  sub rsp, 64
   mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-64], 0
+  mov qword ptr [rbp-32], 0
   mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-16], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
   mov rax, rsi
-  mov qword ptr [rbp-32], rdx
-  mov rax, 0
-  mov qword ptr [rbp-40], rax
-  call rt_alloc32
+  mov qword ptr [rbp-40], rdx
+  mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
+  call rt_alloc32
+  mov qword ptr [rbp-56], rax
   mov rdx, rax
   mov qword ptr [rdx], 1
-  mov rax, [rbp-32]
-  mov qword ptr [rdx+8], rax
   mov rax, [rbp-40]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-48]
   mov qword ptr [rdx+16], rax
   mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 32
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-16], rsi
+  call rt_alloc32
+  mov qword ptr [rbp-24], rax
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20]
+  mov rdx, [rbp-24]
+  mov qword ptr [rdx], rax
+  mov qword ptr [rdx+8], 2
+  mov rax, [rbp-16]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam16
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam16:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 96
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-72], 0
+  mov qword ptr [rbp-56], 0
+  mov qword ptr [rbp-40], 0
+  mov rax, [rdi+16]
+  mov qword ptr [rbp-16], rax
+  mov rax, [rdi+24]
+  mov qword ptr [rbp-24], rax
+  mov rax, [rdi+32]
+  mov qword ptr [rbp-32], rax
+  mov rax, rsi
+  mov qword ptr [rbp-48], rdx
+  mov rax, [rbp-32]
+  test rax, rax
+  je .L17
+  lea rax, [rip + vuna_static_vuna_gv_Base_x46_Effect_x46_Fs_x46_fsIsDirectory_2]
+  mov rdi, [rbp-16]
+  mov rsi, [rbp-24]
+  call vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory
+  mov qword ptr [rbp-64], rax
+  mov rdi, rax
+  mov rsi, [rbp-48]
+  mov rsp, rbp
+  pop rbp
+  jmp rt_m_run_eff
+  .L17:
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19_1]
+  mov qword ptr [rbp-80], rax
+  mov rax, 0
+  mov qword ptr [rbp-88], rax
+  mov rsi, rax
+  mov rdi, [rbp-80]
+  mov r11, [rdi]
+  call r11
+  mov qword ptr [rbp-96], rax
+  mov rdi, rax
+  mov rsi, [rbp-48]
+  mov rsp, rbp
+  pop rbp
+  jmp rt_m_run_eff
+  .L18:
   mov rsp, rbp
   pop rbp
   ret
@@ -337,28 +409,35 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam18:
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam15:
   push rbp
   mov rbp, rsp
-  sub rsp, 32
+  sub rsp, 48
   mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-32], 0
+  mov qword ptr [rbp-48], 0
   mov rax, [rdi+16]
   mov qword ptr [rbp-16], rax
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
-  test rsi, rsi
-  je .L16
-  mov rdi, [rbp-16]
-  mov rsi, rax
-  mov rsp, rbp
-  pop rbp
-  jmp vuna_Base_x46_Effect_x46_Fs_x46_fsIsDirectory
-  .L16:
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam18_2]
-  .L17:
+  mov qword ptr [rbp-32], rsi
+  mov rdi, 40
+  call rt_alloc_fast
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-40], rax
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam16]
+  mov rdx, [rbp-40]
+  mov qword ptr [rdx], rax
+  mov qword ptr [rdx+8], 2
+  mov rax, [rbp-16]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rdx+24], rax
+  mov rax, [rbp-32]
+  mov qword ptr [rdx+32], rax
+  mov rax, rdx
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam22
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam22:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -388,14 +467,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L21
+  jne .L23
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L22
-  .L21:
+  jmp .L24
+  .L23:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -405,12 +484,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L22:
+  .L24:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam21
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam21:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -431,7 +510,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam20]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam22]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -446,14 +525,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L23
+  jne .L25
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L24
-  .L23:
+  jmp .L26
+  .L25:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -463,7 +542,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L24:
+  .L26:
   mov rsp, rbp
   pop rbp
   ret
@@ -501,7 +580,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-56], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam19]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir_lam21]
   mov rdx, [rbp-56]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -513,8 +592,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam28
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam28:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam30
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam30:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -538,58 +617,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam28:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam35
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam35:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-16], 0
-  mov rax, rsi
-  mov qword ptr [rbp-32], rdx
-  mov rax, 0
-  mov qword ptr [rbp-40], rax
-  call rt_alloc32
-  mov qword ptr [rbp-48], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-40]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam39
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam39:
-  push rbp
-  mov rbp, rsp
-  sub rsp, 48
-  mov qword ptr [rbp-8], 0
-  mov qword ptr [rbp-24], 0
-  mov qword ptr [rbp-16], 0
-  mov rax, rsi
-  mov qword ptr [rbp-32], rdx
-  mov rax, 0
-  mov qword ptr [rbp-40], rax
-  call rt_alloc32
-  mov qword ptr [rbp-48], rax
-  mov rdx, rax
-  mov qword ptr [rdx], 1
-  mov rax, [rbp-32]
-  mov qword ptr [rbp-32], 0
-  mov qword ptr [rdx+8], rax
-  mov rax, [rbp-40]
-  mov qword ptr [rdx+16], rax
-  mov rax, rdx
-  mov rsp, rbp
-  pop rbp
-  ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam44
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam44:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam37
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam37:
   push rbp
   mov rbp, rsp
   sub rsp, 48
@@ -617,6 +646,56 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam44:
 vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam41:
   push rbp
   mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-16], 0
+  mov rax, rsi
+  mov qword ptr [rbp-32], rdx
+  mov rax, 0
+  mov qword ptr [rbp-40], rax
+  call rt_alloc32
+  mov qword ptr [rbp-48], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-40]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 48
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-24], 0
+  mov qword ptr [rbp-16], 0
+  mov rax, rsi
+  mov qword ptr [rbp-32], rdx
+  mov rax, 0
+  mov qword ptr [rbp-40], rax
+  call rt_alloc32
+  mov qword ptr [rbp-48], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-32]
+  mov qword ptr [rbp-32], 0
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-40]
+  mov qword ptr [rdx+16], rax
+  mov rax, rdx
+  mov rsp, rbp
+  pop rbp
+  ret
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam43
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam43:
+  push rbp
+  mov rbp, rsp
   sub rsp, 32
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-32], 0
@@ -625,22 +704,22 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam41:
   mov rax, [rdi+24]
   mov qword ptr [rbp-24], rax
   test rsi, rsi
-  je .L42
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam44_2]
-  jmp .L43
-  .L42:
+  je .L44
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46_2]
+  jmp .L45
+  .L44:
   mov rdi, [rbp-16]
   mov qword ptr [rbp-16], 0
   mov rsi, [rbp-24]
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Effect_x46_Fs_x46_fsMakeDir
-  .L43:
+  .L45:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam48
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam48:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -676,7 +755,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L47
+  jne .L49
   mov rsi, [rbp-80]
   mov qword ptr [rbp-80], 0
   mov rdx, [rbp-88]
@@ -685,8 +764,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46:
   mov qword ptr [rbp-72], 0
   mov r11, [rdi]
   call r11
-  jmp .L48
-  .L47:
+  jmp .L50
+  .L49:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -696,12 +775,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L48:
+  .L50:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam45
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam45:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam47
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam47:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -723,7 +802,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam45:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam46]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam48]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -742,7 +821,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam45:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L49
+  jne .L51
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rdx, [rbp-72]
@@ -751,8 +830,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam45:
   mov qword ptr [rbp-48], 0
   mov r11, [rdi]
   call r11
-  jmp .L50
-  .L49:
+  jmp .L52
+  .L51:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -762,12 +841,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam45:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L50:
+  .L52:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam40
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam40:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam42
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam42:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -788,7 +867,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam40:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam41]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam43]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -807,7 +886,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam40:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam45]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam47]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -821,8 +900,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam40:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam52
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam52:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam54
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam54:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -858,7 +937,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam52:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L53
+  jne .L55
   mov rsi, [rbp-80]
   mov qword ptr [rbp-80], 0
   mov rdx, [rbp-88]
@@ -867,8 +946,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam52:
   mov qword ptr [rbp-72], 0
   mov r11, [rdi]
   call r11
-  jmp .L54
-  .L53:
+  jmp .L56
+  .L55:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -878,12 +957,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam52:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L54:
+  .L56:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam51
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam51:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam53
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam53:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -905,7 +984,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam51:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam52]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam54]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -924,7 +1003,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam51:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L55
+  jne .L57
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rdx, [rbp-72]
@@ -933,8 +1012,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam51:
   mov qword ptr [rbp-48], 0
   mov r11, [rdi]
   call r11
-  jmp .L56
-  .L55:
+  jmp .L58
+  .L57:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -944,12 +1023,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam51:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L56:
+  .L58:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam36
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam36:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam38
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam38:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -962,10 +1041,10 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam36:
   mov rax, [rdi+32]
   mov qword ptr [rbp-32], rax
   test rsi, rsi
-  je .L37
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam39_2]
-  jmp .L38
-  .L37:
+  je .L39
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam41_2]
+  jmp .L40
+  .L39:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
@@ -989,7 +1068,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam36:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam40]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam42]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1008,7 +1087,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam36:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam51]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam53]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1019,12 +1098,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam36:
   mov qword ptr [rbp-88], 0
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  .L38:
+  .L40:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam58
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam58:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam60
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam60:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1060,7 +1139,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam58:
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L59
+  jne .L61
   mov rsi, [rbp-80]
   mov qword ptr [rbp-80], 0
   mov rdx, [rbp-88]
@@ -1069,8 +1148,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam58:
   mov qword ptr [rbp-72], 0
   mov r11, [rdi]
   call r11
-  jmp .L60
-  .L59:
+  jmp .L62
+  .L61:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1080,12 +1159,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam58:
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L60:
+  .L62:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam57
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam57:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam59
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam59:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1107,7 +1186,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam57:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam58]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam60]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1126,7 +1205,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam57:
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L61
+  jne .L63
   mov rsi, [rbp-56]
   mov qword ptr [rbp-56], 0
   mov rdx, [rbp-72]
@@ -1135,8 +1214,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam57:
   mov qword ptr [rbp-48], 0
   mov r11, [rdi]
   call r11
-  jmp .L62
-  .L61:
+  jmp .L64
+  .L63:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1146,7 +1225,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam57:
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L62:
+  .L64:
   mov rsp, rbp
   pop rbp
   ret
@@ -1159,13 +1238,13 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L25:
+  .L27:
   mov rax, [rbp-24]
   test rax, rax
-  jg .L26
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam28_2]
-  jmp .L27
-  .L26:
+  jg .L28
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam30_2]
+  jmp .L29
+  .L28:
   mov rax, [rbp-32]
   mov qword ptr [rbp-40], rax
   lea rax, [rip + .Llit_2]
@@ -1176,10 +1255,10 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
   mov qword ptr [rbp-48], 0
   call rt_str_eq
   test rax, rax
-  je .L29
+  je .L31
   mov rax, 1
-  jmp .L30x
-  .L29:
+  jmp .L32x
+  .L31:
   mov rax, [rbp-32]
   mov qword ptr [rbp-56], rax
   lea rax, [rip + .Llit_5]
@@ -1189,13 +1268,13 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
   mov rsi, rax
   mov qword ptr [rbp-64], 0
   call rt_str_eq
-  .L30:
+  .L32:
   test rax, rax
-  je .L31
-  .L30x:
+  je .L33
+  .L32x:
   mov rax, 1
-  jmp .L32x
-  .L31:
+  jmp .L34x
+  .L33:
   mov rax, [rbp-32]
   mov qword ptr [rbp-72], rax
   lea rax, [rip + .Llit_3]
@@ -1205,13 +1284,13 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
   mov rsi, rax
   mov qword ptr [rbp-80], 0
   call rt_str_eq
-  .L32:
+  .L34:
   test rax, rax
-  je .L33
-  .L32x:
-  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam35_2]
-  jmp .L34
-  .L33:
+  je .L35
+  .L34x:
+  lea rax, [rip + vuna_static_vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam37_2]
+  jmp .L36
+  .L35:
   mov rdi, [rbp-16]
   mov rsi, [rbp-32]
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pathIsDir
@@ -1221,7 +1300,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam36]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam38]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1242,7 +1321,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-112], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam57]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff_lam59]
   mov rdx, [rbp-112]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1253,13 +1332,13 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensureDirEff:
   mov qword ptr [rbp-104], 0
   mov qword ptr [rdx+24], rax
   mov rax, rdx
-  .L34:
-  .L27:
+  .L36:
+  .L29:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam66
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam66:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68:
   push rbp
   mov rbp, rsp
   sub rsp, 64
@@ -1285,8 +1364,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam66
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam65
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam65:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67:
   push rbp
   mov rbp, rsp
   sub rsp, 32
@@ -1297,7 +1376,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam65
   mov rax, rsi
   call rt_alloc32
   mov qword ptr [rbp-32], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam66]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68]
   mov rdx, [rbp-32]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1307,8 +1386,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam65
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam70
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam70:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1338,14 +1417,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L69
+  jne .L71
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L70
-  .L69:
+  jmp .L72
+  .L71:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1355,12 +1434,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L70:
+  .L72:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam69
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam69:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1381,7 +1460,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam68]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam70]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1396,14 +1475,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L71
+  jne .L73
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L72
-  .L71:
+  jmp .L74
+  .L73:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1413,12 +1492,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L72:
+  .L74:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam64
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam64:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam66
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam66:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1445,7 +1524,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam64
   mov qword ptr [rbp-72], rax
   call rt_alloc32
   mov qword ptr [rbp-80], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam65]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67]
   mov rdx, [rbp-80]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1459,7 +1538,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam64
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-96], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam67]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam69]
   mov rdx, [rbp-96]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1471,8 +1550,8 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam64
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam74
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam74:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam76
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam76:
   push rbp
   mov rbp, rsp
   sub rsp, 96
@@ -1502,14 +1581,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam74
   mov rax, [rbp-72]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L75
+  jne .L77
   mov rsi, [rbp-80]
   mov rdx, [rbp-88]
   mov rdi, [rbp-72]
   mov r11, [rdi]
   call r11
-  jmp .L76
-  .L75:
+  jmp .L78
+  .L77:
   mov rax, [rbp-88]
   push rax
   mov rax, [rbp-80]
@@ -1519,12 +1598,12 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam74
   mov rdi, [rbp-72]
   call rt_apply
   add rsp, 16
-  .L76:
+  .L78:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam73
-vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam73:
+.globl vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam75
+vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam75:
   push rbp
   mov rbp, rsp
   sub rsp, 80
@@ -1545,7 +1624,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam73
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam74]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam76]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1560,14 +1639,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam73
   mov rax, [rbp-48]
   mov rax, [rax+8]
   cmp rax, 2
-  jne .L77
+  jne .L79
   mov rsi, [rbp-56]
   mov rdx, [rbp-72]
   mov rdi, [rbp-48]
   mov r11, [rdi]
   call r11
-  jmp .L78
-  .L77:
+  jmp .L80
+  .L79:
   mov rax, [rbp-72]
   push rax
   mov rax, [rbp-56]
@@ -1577,7 +1656,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam73
   mov rdi, [rbp-48]
   call rt_apply
   add rsp, 16
-  .L78:
+  .L80:
   mov rsp, rbp
   pop rbp
   ret
@@ -1590,14 +1669,14 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff:
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
-  .L63:
+  .L65:
   mov rdi, [rbp-24]
   mov rsi, [rbp-32]
   call vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff
   mov qword ptr [rbp-40], rax
   call rt_alloc32
   mov qword ptr [rbp-48], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam64]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam66]
   mov rdx, [rbp-48]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1
@@ -1610,7 +1689,7 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff:
   mov qword ptr [rax+40], 0
   mov qword ptr [rax+48], 0
   mov qword ptr [rbp-64], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam73]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff_lam75]
   mov rdx, [rbp-64]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 2
@@ -1622,4 +1701,9 @@ vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_ensurePkgStateDirEff:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff
+vuna_gv_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Vunac_x46_Frontend_x46_Packages_x46_StateDir_x46_pkgStateDirEff
 .section .note.GNU-stack,"",@progbits

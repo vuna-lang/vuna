@@ -3488,4 +3488,8 @@ vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan:
   mov rdi, rsi
   mov rsi, rdx
   jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_withFallbackSpan
+.globl vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_err
+vuna_gv_Vunac_x46_Base_x46_Diagnostic_x46_err:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Base_x46_Diagnostic_x46_err
 .section .note.GNU-stack,"",@progbits

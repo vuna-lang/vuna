@@ -279,4 +279,8 @@ vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_gv_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint
+vuna_gv_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Driver_x46_CliSupport_x46_removedFlagHint
 .section .note.GNU-stack,"",@progbits

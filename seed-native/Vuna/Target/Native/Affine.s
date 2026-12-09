@@ -1871,7 +1871,7 @@ vuna_Vuna_x46_Target_x46_Native_x46_Affine_x46_intArrowTy:
   call rt_alloc32
   mov qword ptr [rbp-64], rax
   mov rdx, rax
-  mov qword ptr [rdx], 9
+  mov qword ptr [rdx], 10
   mov rax, [rbp-40]
   mov qword ptr [rbp-40], 0
   mov qword ptr [rdx+8], rax
@@ -6485,7 +6485,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Affine_x46_rewriteArgs:
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-88]
   mov rsi, rax
-  mov qword ptr [rbp-104], 0
   call rt_eq_int
   jmp .L471
   .L470:

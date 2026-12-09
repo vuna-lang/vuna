@@ -8499,7 +8499,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_validateLayers:
   mov rdi, [rbp-160]
   mov qword ptr [rbp-160], 0
   mov rsi, [rbp-176]
-  mov qword ptr [rbp-176], 0
   mov rdx, [rbp-208]
   mov qword ptr [rbp-208], 0
   mov rcx, rax
@@ -8557,7 +8556,6 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_validateLayers:
   mov rdi, [rbp-232]
   mov qword ptr [rbp-232], 0
   mov rsi, [rbp-248]
-  mov qword ptr [rbp-248], 0
   mov rdx, [rbp-280]
   mov qword ptr [rbp-280], 0
   mov rcx, rax
@@ -11490,4 +11488,8 @@ vuna_Vunac_x46_Frontend_x46_Manifest_x46_parseManifest:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_Check_x46_bind
+.globl vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_manifestDir
+vuna_gv_Vunac_x46_Frontend_x46_Manifest_x46_manifestDir:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Frontend_x46_Manifest_x46_manifestDir
 .section .note.GNU-stack,"",@progbits

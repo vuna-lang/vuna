@@ -436,4 +436,8 @@ vuna_Vunac_x46_Driver_x46_Dt_x46_Util_x46_dtCheckScoped:
   mov rsp, rbp
   pop rbp
   jmp vuna_Vunac_x46_Base_x46_CompilerObs_x46_obsCheck
+.globl vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Util_x46_resolvedParts
+vuna_gv_Vunac_x46_Driver_x46_Dt_x46_Util_x46_resolvedParts:
+  mov rdi, rsi
+  jmp vuna_Vunac_x46_Driver_x46_Dt_x46_Util_x46_resolvedParts
 .section .note.GNU-stack,"",@progbits

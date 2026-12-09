@@ -5751,7 +5751,6 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_recordAltBindings:
   mov rax, [rdx+64]
   mov qword ptr [rbp-168], rax
   mov rdi, rax
-  mov qword ptr [rbp-168], 0
   call vuna_Core_x46_not
   test rax, rax
   je .L465
@@ -6509,7 +6508,6 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_recordFieldLookupGo:
   call rt_alloc32
   mov qword ptr [rbp-136], rax
   mov rax, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov rdx, [rbp-136]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], rbx
@@ -39384,7 +39382,6 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_elabEFieldFuel_lam2278:
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-152]
   mov rsi, rax
-  mov qword ptr [rbp-168], 0
   call rt_add
   mov qword ptr [rbp-176], rax
   mov rax, [rbp-32]
@@ -39411,7 +39408,6 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_elabEFieldFuel_lam2278:
   mov rax, [rbp-176]
   mov qword ptr [rdx+32], rax
   mov rax, [rbp-192]
-  mov qword ptr [rbp-192], 0
   mov qword ptr [rdx+40], rax
   mov rax, rdx
   mov qword ptr [rbp-200], 0
@@ -39906,7 +39902,6 @@ vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_elabERecUpdateFuel_lam2289:
   mov rax, [rbp-40]
   mov qword ptr [rbp-288], rax
   mov rdi, [rbp-280]
-  mov qword ptr [rbp-280], 0
   mov rsi, rax
   mov qword ptr [rbp-288], 0
   call vuna_Vunac_x46_Elab_x46_Term_x46_Impl_x46_recordFieldPats
