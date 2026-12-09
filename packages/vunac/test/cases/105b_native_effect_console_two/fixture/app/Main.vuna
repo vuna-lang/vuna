@@ -1,0 +1,9 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+import Base.Data.Nat as Nat
+
+main : Eff [ConsoleOp] Nat
+main = do
+  a <- consolePrint "a"
+  b <- consolePrint "b"
+  pure (a * 10 + b)

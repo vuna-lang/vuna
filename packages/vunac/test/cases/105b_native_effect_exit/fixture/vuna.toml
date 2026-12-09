@@ -1,0 +1,5 @@
+[package]
+name = "effexit"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"

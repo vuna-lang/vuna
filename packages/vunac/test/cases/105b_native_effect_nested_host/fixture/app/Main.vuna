@@ -1,0 +1,13 @@
+import Base.Effect.Core as Eff
+import Base.Effect.Process
+import Base.Effect.Fs as EffFs
+import Base.Data.Int as Int
+import Base.Data.String as String
+
+main : Eff [FsOp, ProcessOp] Int
+main = do
+  s <- fsReadFile "in.txt"
+  _ <- selfArgs
+  t <- fsReadFile "in.txt"
+  _ <- selfArgs
+  pure (strLength s + strLength t)
