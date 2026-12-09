@@ -1,0 +1,5 @@
+[package]
+name = "effhost"
+
+[dependencies]
+vuna-base = "../../../../../../packages/base"
