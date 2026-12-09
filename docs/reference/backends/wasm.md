@@ -273,7 +273,7 @@ shim**：它描述的是浏览器平台能提供什么，不是实现路径。�
 | TCP / UDP | 无 raw socket | 无 | 非目标 |
 | DNS | 需宿主 adapter | 无 | 非目标 |
 | terminal | adapter-backed；默认无资源 | `isTty` | 恒 `False` |
-| process spawn / exec | 无 | `ProcessOp.ChildSpawn` / `ChildWait` / `ChildRunIn` | 不支持（trap） |
+| process spawn / exec | 无 | `ProcessOp.ChildSpawn` / `ChildWait` / `ChildRunIn` / `ChildSpawnPiped` / `ChildSpawnPty` / `ChildWrite` / `ChildRead` / `ChildClose` / `ChildResize` | 不支持（trap） |
 | threads / signals | 无 | `Base.Thread` | 调度子集顺序退化；Mutex / Condvar / Atomic 与信号在 IR 校验拒绝 |
 
 已砍 / 降级的能力：
@@ -291,7 +291,7 @@ shim**：它描述的是浏览器平台能提供什么，不是实现路径。�
   不承诺 rename 的原子性。
 - **递归删除**：`RemoveTree` 在 guest 侧用 `fd_readdir` 逐条递归（深度上限 512，超出按 `FsIo`
   失败收口）；宿主 `path_unlink_file` 用 `lstat` 判定，不跟随链接。
-- **进程**：`ProcessOp.SelfArgs` / `SelfExit` 可用；`ChildSpawn` / `ChildWait` / `RunIn` 运行期
+- **进程**：`ProcessOp.SelfArgs` / `SelfExit` 可用；`Child*`（含管道 / pty 会话）运行期
   trap。家族整体仍按不可用告警。
 - **stdin / raw 网络**：stdin 运行期 trap；raw 网络在 IR 校验阶段拒绝。
 - **文件系统失败面**：`FsOp` handler 走 `@vuna@host@try*`，是可用路径；`tryReadFileRange` /

@@ -310,7 +310,7 @@ parallelism）三端都支持，wasm 上按单线程顺序退化（`spawn` 立�
 | `Base.Effect.Fs` | `FsOp` | `fsReadFile` / `fsReadFileRange` / `fsWriteFile` / `fsWriteFileAtomic` / `fsReadDir` / `fsIsDirectory` / `fsMakeDir` / `fsRemoveFile` / `fsFileExists` / `fsFileMtime` / `fsFileSize` / `fsRemoveTree` / `fsRename` / `fsSymlink` / `fsMakeDirExclusive` | `@vuna@host@try*` + `@vuna@prim_eff_hostStatus` |
 | `Base.Effect.Clock` | `ClockOp` | `clockNow` / `clockSleepMicros` | `effTimeUs` / `@vuna@prim_eff_sleep` |
 | `Base.Effect.Env` | `EnvOp` | `envGetEnv` / `envGetCwd` / `envExecPath` / `envRealPath` | `@vuna@prim_eff_getenv` / `getcwd` / `execPath` / `realPath` |
-| `Base.Effect.Process` | `ProcessOp` | `childRunIn` / `childSpawn` / `childWait` / `selfArgs` / `selfExit` | `@vuna@prim_eff_runIn` / `spawn` / `wait` / `getArgs` / `exit`；宿主行变体 `@vuna@host@tryRunIn`、`@vuna@prim_eff_*_process_host` |
+| `Base.Effect.Process` | `ProcessOp` | `childRunIn` / `childSpawn` / `childWait` / `childSpawnPiped` / `childSpawnPty` / `childWrite` / `childRead` / `childClose` / `childResize` / `selfArgs` / `selfExit` | `@vuna@prim_eff_runIn` / `spawn` / `wait` / `spawnPiped` / `spawnPty` / `childWrite` / `childRead` / `childClose` / `childResize` / `getArgs` / `exit`；宿主行变体 `@vuna@host@tryRunIn`、`@vuna@prim_eff_*_process_host` |
 | `Base.Effect.Stdin` | `StdinOp` | `stdinReadLine`（`Maybe String`）/ `stdinReadBytes` | `@vuna@host@readLine` / `readBytes`；无 handler 行的库路径回落到 `@vuna@prim_eff_readLine` / `readBytes` |
 | `Base.Effect.Tty` | `TtyOp` | `ttyIsTty`（结果 `Bool`） | `@vuna@host@isTty`（wasm 恒 `False`） |
 | （隐藏）`@vuna@Cell` | `Base.Container.MutRef` 句柄的内部表示 | — | `@vuna@prim_mrefNew` / `read` / `write` |
@@ -345,7 +345,7 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 | --- | --- | --- |
 | `console` | `consolePrint` / `consoleEprint` | `@vuna@host@print`、`@vuna@prim_eff_eprint` |
 | `fs` | `fs*`（见上表） | `@vuna@host@try*` + `@vuna@prim_eff_hostStatus` |
-| `process` | `childRunIn` / `childSpawn` / `childWait` / `selfArgs` / `selfExit` | `@vuna@prim_eff_{runIn,spawn,wait,getArgs,exit}`、`@vuna@host@tryRunIn`、`@vuna@prim_eff_{exit,getArgs}_process_host` |
+| `process` | `childRunIn` / `childSpawn` / `childWait` / `childSpawnPiped` / `childSpawnPty` / `childWrite` / `childRead` / `childClose` / `childResize` / `selfArgs` / `selfExit` | `@vuna@prim_eff_{runIn,spawn,wait,spawnPiped,spawnPty,childWrite,childRead,childClose,childResize,getArgs,exit}`、`@vuna@host@tryRunIn`、`@vuna@prim_eff_{exit,getArgs}_process_host` |
 | `env` | `envGetEnv` / `envGetCwd` / `envExecPath` / `envRealPath` | `@vuna@prim_eff_{getenv,getcwd,execPath,realPath}` |
 | `clock` | `clockNow` / `clockSleepMicros` | `effTimeUs`、`@vuna@prim_eff_sleep` |
 | `stdin` | `stdinReadLine` / `stdinReadBytes` | `@vuna@host@{readLine,readBytes}`、`@vuna@prim_eff_{readLine,readBytes}` |
@@ -375,7 +375,7 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 | --- | --- | --- |
 | `@vuna@host@print` / `@vuna@prim_eff_eprint` | 写 stdout / stderr 并 flush，返回**字节数** | `consolePrint`（`Nat`）/ `consoleEprint` |
 | `@vuna@prim_eff_readFile` 等 strict 文件族 | `dtp_readFile` 等仍是 `dtp_tryReadFile` 的实现细节，**不是契约符号**；`try*` 失败写状态槽、返回默认值 | `fsReadFile` 等；base 抛 `FsErrorOp`，`runFsError` 可局部收成 `Result` |
-| `@vuna@host@{fileExists,fileMtime,fileSize,isTty}` | 路径不存在给 `False`；mtime / size 取不到给状态（`Maybe` 在 base 侧）；isTty 探测 stdin | `fsFileExists` / `fsFileMtime` / `fsFileSize` / REPL 行编辑 |
+| `@vuna@host@{fileExists,fileMtime,fileSize,isTty}` | 路径不存在给 `False`；mtime / size 取不到给状态（`Maybe` 在 base 侧）；isTty 探测 stdout | `fsFileExists` / `fsFileMtime` / `fsFileSize` / REPL 行编辑 |
 | `@vuna@prim_eff_readLine` / `@vuna@host@readLine` | 读一行；EOF 返回 `""`（与空行不可区分） | `stdinReadLine`（`Maybe`） |
 | `@vuna@prim_eff_readBytes` / `@vuna@host@readBytes` | 最多读 n 字节，**有数据就立即返回**；EOF 返回 `""` | `stdinReadBytes` |
 | `@vuna@prim_eff_getenv` | 未设置或空串都返回 `""` | `envGetEnv`（`envGetEnvNonEmpty` 给 `Maybe`） |
@@ -388,6 +388,8 @@ exit 1）。`fsFileMtime` / `fsFileSize` 返回 `Maybe`，`fsRemoveFile` / `fsRe
 | `effTimeUs` | `Unix.gettimeofday` 换算微秒（可见内建，唯一例外） | `clockNow` |
 | `@vuna@prim_eff_runIn` / `@vuna@host@tryRunIn` | 在给定目录执行 `sh` 命令并返回退出码（被信号终止给 255，同 `Sys.command`）；cwd 只切在子进程里（父进程 cwd 不动），目录不存在给状态槽 1、存在但不可进入给 2，都不 spawn、不打印。子进程登记在进程表里，父进程收到 TERM / HUP / QUIT / INT 时先收掉子进程再按原信号退出（INT 先发 INT，其余先发 TERM） | `childRunIn` |
 | `@vuna@prim_eff_spawn` / `wait` | 异步启动子进程（argv 列表，继承 stdio）返回 pid；等待返回退出码（signal / stopped 归 1）；同样登记在进程表里，随父进程的终止信号一起收掉 | `childSpawn` / `childWait` |
+| `@vuna@prim_eff_spawnPiped` / `spawnPty` | `args[0]` 是可执行文件（按 `PATH` 查找）；前者把子进程 stdin / stdout 接到管道（stderr 继承），后者把 0/1/2 接到 pty。返回的 pid 同时是会话句柄，登记在进程表里 | `childSpawnPiped` / `childSpawnPty` |
+| `@vuna@prim_eff_childWrite` / `childRead` / `childClose` / `childResize` | 向会话写全部字节；读最多 n 字节（`timeoutMicros < 0` 阻塞、`0` 只轮询；状态槽 0 = 数据、1 = EOF、2 = 超时，pty 对端关闭的 `EIO` 归 EOF）；关闭父进程端 fd；`ioctl(TIOCSWINSZ)` 设 pty 窗口尺寸。`wait` 之后未读完的缓冲仍可读 | `childWrite` / `childRead` / `childClose` / `childResize` |
 | `@vuna@prim_mrefNew` / `read` / `write` | `ref` / `!` / `:=`（命名可变单元，原地读写） | `Base.Container.MutRef`（句柄由精化器合成） |
 | `@vuna@prim_eff_hostStatus` | 宿主 try 变体的失败码状态槽（0 = 成功；OCaml 用 Domain.DLS） | 仅 base 的 handler 读取 |
 
