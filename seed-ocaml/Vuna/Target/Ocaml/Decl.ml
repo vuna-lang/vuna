@@ -95,6 +95,7 @@ let rec v_toOTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrTy_IrTyFun (dtb__10, dtb__11) -> (Vuna_dTarget_dOcaml_dModel.C_OTy_OTFun ((v_toOTy dtb__10), (v_toOTy dtb__11)))
   | Vuna_dIr_dModel.C_IrTy_IrTyRef (dtb__12) -> (Vuna_dTarget_dOcaml_dModel.C_OTy_OTRef ((v_toOTy dtb__12)))
   | Vuna_dIr_dModel.C_IrTy_IrTyArray (dtb__13) -> (Vuna_dTarget_dOcaml_dModel.C_OTy_OTArray ((v_toOTy dtb__13)))
+  | Vuna_dIr_dModel.C_IrTy_IrTyBoxed -> Vuna_dTarget_dOcaml_dModel.C_OTy_OTOpaque
   | Vuna_dIr_dModel.C_IrTy_IrTyOpaque -> Vuna_dTarget_dOcaml_dModel.C_OTy_OTOpaque
   | Vuna_dIr_dModel.C_IrTy_IrTyFloat -> Vuna_dTarget_dOcaml_dModel.C_OTy_OTFloat
   | Vuna_dIr_dModel.C_IrTy_IrTyBool -> Vuna_dTarget_dOcaml_dModel.C_OTy_OTBool
@@ -107,13 +108,13 @@ let rec v_toOTy = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 with
 # 229 "Vuna/Target/Ocaml/Decl.vuna"
 let v_irTyText = (fun (qc : t_QualCtx) (ty : Vuna_dIr_dModel.t_IrTy) -> ((Vuna_dTarget_dOcaml_dRender.v_renderTy (v_qualFamOf qc)) (v_toOTy ty)))
 
-# 264 "Vuna/Target/Ocaml/Decl.vuna"
+# 265 "Vuna/Target/Ocaml/Decl.vuna"
 let v_toOCtor = (fun (mc0 : string) (mc1 : (string, Vuna_dIr_dModel.t_IrTy Core.t_List) B_dData_dTuple.t_Tuple2) -> (match mc1 with
   | { B_dData_dTuple.f_Tuple2_t2_u0 = dtb__15; B_dData_dTuple.f_Tuple2_t2_u1 = dtb__16 } -> { Vuna_dTarget_dOcaml_dModel.f_OCtor_ocName = ((v_ctorOcamlName mc0) dtb__15); Vuna_dTarget_dOcaml_dModel.f_OCtor_ocFields = ((B_dData_dList.v_map v_toOTy) dtb__16) }
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 267 "Vuna/Target/Ocaml/Decl.vuna"
+# 268 "Vuna/Target/Ocaml/Decl.vuna"
 let[@tail_mod_cons] rec v_recordFieldsOf = (fun (mc0 : string) (mc1 : (int, string) B_dData_dTuple.t_Tuple2 Core.t_List) (mc2 : Vuna_dIr_dModel.t_IrTy Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__17, dtb__18) -> (match mc2 with
   | Core.C_List_Nil -> Core.C_List_Nil
@@ -124,7 +125,7 @@ let[@tail_mod_cons] rec v_recordFieldsOf = (fun (mc0 : string) (mc1 : (int, stri
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 252 "Vuna/Target/Ocaml/Decl.vuna"
+# 253 "Vuna/Target/Ocaml/Decl.vuna"
 let v_toODecl = (fun (mc0 : bool) (mc1 : Vuna_dIr_dModel.t_IrTyDecl) -> (match mc1 with
   | Vuna_dIr_dModel.C_IrTyDecl_IrUnboxedDecl (dtb__21, dtb__22, dtb__23) -> (Vuna_dTarget_dOcaml_dModel.C_ODecl_ODAlias (dtb__22, (v_typeName dtb__21), (v_toOTy dtb__23)))
   | Vuna_dIr_dModel.C_IrTyDecl_IrRecordDecl (dtb__24, dtb__25, dtb__26, dtb__27) -> (Vuna_dTarget_dOcaml_dModel.C_ODecl_ODRecord (dtb__25, (v_typeName dtb__24), (((v_recordFieldsOf dtb__24) dtb__26) dtb__27)))
@@ -132,15 +133,16 @@ let v_toODecl = (fun (mc0 : bool) (mc1 : Vuna_dIr_dModel.t_IrTyDecl) -> (match m
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 275 "Vuna/Target/Ocaml/Decl.vuna"
+# 276 "Vuna/Target/Ocaml/Decl.vuna"
 let v_irTypeDeclsText = (fun (vecFlat : bool) (qc : t_QualCtx) (decls : Vuna_dIr_dModel.t_IrTyDecl Core.t_List) -> ((Vuna_dTarget_dOcaml_dRender.v_renderDecls (v_qualFamOf qc)) ((B_dData_dList.v_map (v_toODecl vecFlat)) decls)))
 
-# 282 "Vuna/Target/Ocaml/Decl.vuna"
+# 283 "Vuna/Target/Ocaml/Decl.vuna"
 let rec v_irTyGlobalNames = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 with
   | Vuna_dIr_dModel.C_IrTy_IrTyData (dtb__31, dtb__32) -> (Core.C_List__x58__x58_ (dtb__31, ((B_dData_dList.v_concatMap v_irTyGlobalNames) dtb__32)))
   | Vuna_dIr_dModel.C_IrTy_IrTyFun (dtb__33, dtb__34) -> ((B_dData_dList.v_append (v_irTyGlobalNames dtb__33)) (v_irTyGlobalNames dtb__34))
   | Vuna_dIr_dModel.C_IrTy_IrTyRef (dtb__35) -> (v_irTyGlobalNames dtb__35)
   | Vuna_dIr_dModel.C_IrTy_IrTyArray (dtb__36) -> (v_irTyGlobalNames dtb__36)
+  | Vuna_dIr_dModel.C_IrTy_IrTyBoxed -> Core.C_List_Nil
   | Vuna_dIr_dModel.C_IrTy_IrTyOpaque -> Core.C_List_Nil
   | Vuna_dIr_dModel.C_IrTy_IrTyFloat -> Core.C_List_Nil
   | Vuna_dIr_dModel.C_IrTy_IrTyBool -> Core.C_List_Nil
@@ -150,14 +152,14 @@ let rec v_irTyGlobalNames = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) -> (match mc0 wi
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 294 "Vuna/Target/Ocaml/Decl.vuna"
+# 296 "Vuna/Target/Ocaml/Decl.vuna"
 let rec v_irTyDepsGo = (fun (mc0 : t_QualCtx) (mc1 : string Core.t_List) (mc2 : string Core.t_List) -> (match mc1 with
   | Core.C_List__x58__x58_ (dtb__38, dtb__39) -> (let owner = ((v_unitOfTbl (mc0).f_QualCtx_qcDatas) dtb__38) in (if (if (owner = "") then true else (owner = (mc0).f_QualCtx_qcUnit)) then (((v_irTyDepsGo mc0) dtb__39) mc2) else (if ((B_dData_dList.v_memName owner) mc2) then (((v_irTyDepsGo mc0) dtb__39) mc2) else (((v_irTyDepsGo mc0) dtb__39) (Core.C_List__x58__x58_ (owner, mc2))))))
   | Core.C_List_Nil -> (B_dData_dList.v_reverse mc2)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 279 "Vuna/Target/Ocaml/Decl.vuna"
+# 280 "Vuna/Target/Ocaml/Decl.vuna"
 let v_irTyDeclDeps = (fun (qc : t_QualCtx) (tys : Vuna_dIr_dModel.t_IrTy Core.t_List) -> (((v_irTyDepsGo qc) ((B_dData_dList.v_concatMap v_irTyGlobalNames) tys)) Core.C_List_Nil))
 
 # 110 "Vuna/Target/Ocaml/Decl.vuna"

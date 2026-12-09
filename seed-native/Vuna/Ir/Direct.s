@@ -8224,7 +8224,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_irTyPeel:
   mov rdx, rax
   mov rax, [rdx]
   mov qword ptr [rbp-40], rax
-  cmp qword ptr [rbp-40], 8
+  cmp qword ptr [rbp-40], 9
   jne .L502
   mov rdx, [rbp-32]
   mov rax, [rdx+8]
@@ -8256,7 +8256,7 @@ vuna_Vuna_x46_Ir_x46_Direct_x46_irTyPeel:
   .L505:
   jmp .L503
   .L502:
-  cmp qword ptr [rbp-40], 9
+  cmp qword ptr [rbp-40], 10
   jne .L506
   .L502x:
   mov rdx, [rbp-32]

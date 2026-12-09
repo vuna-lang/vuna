@@ -1791,4 +1791,12 @@ vuna_gv_Vunac_x46_Base_x46_Store_x46_storeParentOf:
 vuna_Vunac_x46_Base_x46_Store_x46_storeParentPathOf:
   lea rax, [rip + vuna_static_vuna_gv_Vunac_x46_Base_x46_Store_x46_storeParentOf_1]
   ret
+.globl vuna_gv_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff
+vuna_gv_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff:
+  mov rdi, rsi
+  mov rsi, rdx
+  mov rdx, rcx
+  mov rcx, r8
+  mov r8, r9
+  jmp vuna_Vunac_x46_Base_x46_Store_x46_storeWriteIfChangedEff
 .section .note.GNU-stack,"",@progbits

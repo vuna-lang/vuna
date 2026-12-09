@@ -765,10 +765,8 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_toTrivComments:
   mov qword ptr [rbp-216], 0
   mov qword ptr [rdx+8], rax
   mov rax, [rbp-232]
-  mov qword ptr [rbp-232], 0
   mov qword ptr [rdx+16], rax
   mov rax, [rbp-248]
-  mov qword ptr [rbp-248], 0
   mov qword ptr [rdx+24], rax
   mov rax, rdx
   mov qword ptr [rbp-256], 0
@@ -1108,7 +1106,6 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_gapTrivia:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-120], rax
   mov rax, [rbp-88]
-  mov qword ptr [rbp-88], 0
   mov rdx, [rbp-120]
   mov qword ptr [rdx], rax
   mov rax, [rbp-112]
@@ -1229,7 +1226,6 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_takeCommentsBefore:
   mov rax, [rbp-16]
   mov qword ptr [rbp-80], rax
   mov rdi, [rbp-72]
-  mov qword ptr [rbp-72], 0
   mov rsi, rax
   call rt_lt_int
   test rax, rax
@@ -1603,7 +1599,6 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_buildTokens:
   mov qword ptr [rbp-24], 0
   mov qword ptr [rbp-152], rax
   mov rdi, [rbp-144]
-  mov qword ptr [rbp-144], 0
   mov rsi, rax
   mov qword ptr [rbp-152], 0
   call vuna_Vunac_x46_Frontend_x46_Cst_x46_takeCommentsBefore
@@ -1684,7 +1679,6 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_buildTokens:
   mov qword ptr [rax+16], 0
   mov qword ptr [rbp-280], rax
   mov rax, [rbp-264]
-  mov qword ptr [rbp-264], 0
   mov rdx, [rbp-280]
   mov qword ptr [rdx], rax
   mov rax, [rbp-272]
@@ -3581,7 +3575,7 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_emptyParenTable:
   mov qword ptr [rbp-96], rax
   mov rdi, [rbp-40]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9305
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9314
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
@@ -3636,7 +3630,7 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_parenDepthOfFacts:
   mov rdi, [rbp-32]
   mov rsi, [rbp-40]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9304
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9313
   mov qword ptr [rbp-64], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -3977,7 +3971,7 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_applySurfaceTree:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, rbx
   mov rdx, [rbp-16]
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9304
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9313
   mov qword ptr [rbp-128], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -4237,7 +4231,7 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_nestToTreeWithSurface:
   .L239:
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-32]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9305
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9314
   mov qword ptr [rbp-80], rax
   mov rax, [rbp-40]
   mov qword ptr [rbp-88], rax
@@ -4365,7 +4359,6 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_factsStep:
   mov rax, 0
   mov qword ptr [rbp-120], rax
   mov rdi, [rbp-112]
-  mov qword ptr [rbp-112], 0
   mov rsi, rax
   call rt_gt_int
   test rax, rax
@@ -4389,7 +4382,6 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_factsStep:
   mov rdx, [rbp-168]
   mov qword ptr [rdx], rax
   mov rax, [rbp-160]
-  mov qword ptr [rbp-160], 0
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-168], 0
@@ -4806,7 +4798,7 @@ vuna_Vunac_x46_Frontend_x46_Cst_x46_fixityFactsOfParts:
   mov qword ptr [rbp-192], rax
   mov rdi, [rip + rt_caf_Eq_e3b81211eb806eeb_Core_x36_46_x36_Int]
   mov rsi, [rbp-128]
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9305
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9314
   mov qword ptr [rbp-200], rax
   mov rax, [rbp-160]
   mov qword ptr [rbp-208], rax

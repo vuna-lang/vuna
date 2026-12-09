@@ -3008,7 +3008,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_initParams:
   call vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_initRange
   mov qword ptr [rbp-168], rax
   mov rdi, [rbp-128]
-  mov qword ptr [rbp-128], 0
   mov rsi, rax
   mov qword ptr [rbp-168], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_mkFact
@@ -3195,7 +3194,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_stepParams:
   call vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_unionAt
   mov qword ptr [rbp-160], rax
   mov rdi, [rbp-128]
-  mov qword ptr [rbp-128], 0
   mov rsi, rax
   mov qword ptr [rbp-160], 0
   call vuna_Vuna_x46_Target_x46_Native_x46_Params_x46_mkFact

@@ -4442,7 +4442,6 @@ vuna_Vunac_x46_Elab_x46_Usage_x46_checkTerm:
   mov rax, 0
   mov qword ptr [rbp-104], rax
   mov rdi, [rbp-96]
-  mov qword ptr [rbp-96], 0
   mov rsi, rax
   call rt_eq_int
   test rax, rax

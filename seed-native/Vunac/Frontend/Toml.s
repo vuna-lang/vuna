@@ -5812,7 +5812,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseHexCode:
   mov rdi, [rbp-136]
   mov qword ptr [rbp-136], 0
   mov rsi, [rbp-152]
-  mov qword ptr [rbp-152], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -5873,7 +5872,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseHexCode:
   mov rdi, [rbp-200]
   mov qword ptr [rbp-200], 0
   mov rsi, [rbp-216]
-  mov qword ptr [rbp-216], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -5948,7 +5946,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseBasicChars:
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov rsi, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -6022,7 +6019,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseBasicChars:
   mov rdi, [rbp-184]
   mov qword ptr [rbp-184], 0
   mov rsi, [rbp-200]
-  mov qword ptr [rbp-200], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -6153,7 +6149,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseBasicEscape:
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov rsi, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -6613,7 +6608,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseBasicEscape:
   mov rdi, [rbp-680]
   mov qword ptr [rbp-680], 0
   mov rsi, [rbp-696]
-  mov qword ptr [rbp-696], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -6714,7 +6708,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseUnicodeEscape:
   mov rdi, [rbp-176]
   mov qword ptr [rbp-176], 0
   mov rsi, [rbp-192]
-  mov qword ptr [rbp-192], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -6739,7 +6732,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseUnicodeEscape:
   mov rdi, [rbp-208]
   mov qword ptr [rbp-208], 0
   mov rsi, [rbp-224]
-  mov qword ptr [rbp-224], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -6937,7 +6929,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseLiteralChars:
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov rsi, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -7011,7 +7002,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseLiteralChars:
   mov rdi, [rbp-184]
   mov qword ptr [rbp-184], 0
   mov rsi, [rbp-200]
-  mov qword ptr [rbp-200], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -7435,7 +7425,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseMultilineBasicChars:
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov rsi, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -7705,7 +7694,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseMultilineEscape:
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov rsi, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -7747,7 +7735,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseMultilineEscape:
   mov rax, 1
   mov qword ptr [rbp-184], rax
   mov rdi, [rbp-176]
-  mov qword ptr [rbp-176], 0
   mov rsi, rax
   call rt_add
   mov qword ptr [rbp-192], rax
@@ -7976,7 +7963,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseMultilineLiteralChars:
   mov rdi, [rbp-88]
   mov qword ptr [rbp-88], 0
   mov rsi, [rbp-104]
-  mov qword ptr [rbp-104], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -9662,7 +9648,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseIntegerDigits:
   mov rdi, [rbp-208]
   mov qword ptr [rbp-208], 0
   mov rsi, [rbp-224]
-  mov qword ptr [rbp-224], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -10198,7 +10183,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseValue:
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rsi, [rbp-88]
-  mov qword ptr [rbp-88], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -10511,7 +10495,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseValue:
   mov rdi, [rbp-456]
   mov qword ptr [rbp-456], 0
   mov rsi, [rbp-472]
-  mov qword ptr [rbp-472], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -10593,7 +10576,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseArrayValue:
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rsi, [rbp-88]
-  mov qword ptr [rbp-88], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -11102,7 +11084,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseInlineTable:
   mov rdi, [rbp-72]
   mov qword ptr [rbp-72], 0
   mov rsi, [rbp-88]
-  mov qword ptr [rbp-88], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -13130,7 +13111,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseKeyLine:
   mov rdi, [rbp-168]
   mov qword ptr [rbp-168], 0
   mov rsi, [rbp-184]
-  mov qword ptr [rbp-184], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp
@@ -13202,7 +13182,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseKeyLine:
   mov rdx, [rbp-264]
   mov qword ptr [rbp-264], 0
   mov rcx, [rbp-280]
-  mov qword ptr [rbp-280], 0
   mov r8, [rbp-288]
   mov qword ptr [rbp-288], 0
   mov r9, [rbp-296]
@@ -13226,7 +13205,6 @@ vuna_Vunac_x46_Frontend_x46_Toml_x46_parseKeyLine:
   mov rdi, [rbp-312]
   mov qword ptr [rbp-312], 0
   mov rsi, [rbp-328]
-  mov qword ptr [rbp-328], 0
   mov rdx, rax
   mov rsp, rbp
   pop rbp

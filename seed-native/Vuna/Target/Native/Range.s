@@ -1949,7 +1949,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_rangeOf:
   mov qword ptr [rbp-16], 0
   mov qword ptr [rbp-144], rax
   mov rdi, [rbp-136]
-  mov qword ptr [rbp-136], 0
   mov rsi, rax
   mov rsp, rbp
   pop rbp
@@ -3115,7 +3114,6 @@ vuna_Vuna_x46_Target_x46_Native_x46_Range_x46_scrutBinderId:
   mov rdx, rax
   mov qword ptr [rdx], 1
   mov rax, [rbp-88]
-  mov qword ptr [rbp-88], 0
   mov qword ptr [rdx+8], rax
   mov rax, rdx
   mov qword ptr [rbp-96], 0

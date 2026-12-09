@@ -603,6 +603,7 @@ and v_tyNamesInto = (fun (mc0 : Vuna_dIr_dModel.t_IrTy) (mc1 : string Core.t_Lis
   | Vuna_dIr_dModel.C_IrTy_IrTyFun (dtb__266, dtb__267) -> ((v_tyNamesInto dtb__267) ((v_tyNamesInto dtb__266) mc1))
   | Vuna_dIr_dModel.C_IrTy_IrTyRef (dtb__268) -> ((v_tyNamesInto dtb__268) mc1)
   | Vuna_dIr_dModel.C_IrTy_IrTyArray (dtb__269) -> ((v_tyNamesInto dtb__269) mc1)
+  | Vuna_dIr_dModel.C_IrTy_IrTyBoxed -> mc1
   | Vuna_dIr_dModel.C_IrTy_IrTyOpaque -> mc1
   | Vuna_dIr_dModel.C_IrTy_IrTyFloat -> mc1
   | Vuna_dIr_dModel.C_IrTy_IrTyBool -> mc1

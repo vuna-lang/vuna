@@ -235,7 +235,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_strCfg:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9291
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
   mov qword ptr [rbp-136], rax
   mov rdi, 64
   call rt_alloc_fast
@@ -303,7 +303,7 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_siteCfg:
   mov qword ptr [rbp-128], rax
   mov rdi, [rbp-120]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9291
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9300
   mov qword ptr [rbp-136], rax
   mov rdi, 64
   call rt_alloc_fast
@@ -3898,7 +3898,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupOrHof:
   mov rax, 1
   mov qword ptr [rbp-464], rax
   mov rdi, [rbp-456]
-  mov qword ptr [rbp-456], 0
   mov rsi, rax
   call rt_eq_int
   test rax, rax
@@ -4161,7 +4160,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkGroupCall:
   mov qword ptr [rbp-200], 0
   push rax
   mov rdi, [rbp-120]
-  mov qword ptr [rbp-120], 0
   mov rsi, [rbp-128]
   mov qword ptr [rbp-128], 0
   mov rdx, [rbp-136]
@@ -5772,7 +5770,6 @@ vuna_Vunac_x46_Elab_x46_Termination_x46_Visit_x46_walkMapPartialInline:
   mov qword ptr [rbp-416], 0
   push rax
   mov rdi, [rbp-336]
-  mov qword ptr [rbp-336], 0
   mov rsi, [rbp-344]
   mov qword ptr [rbp-344], 0
   mov rdx, [rbp-352]
