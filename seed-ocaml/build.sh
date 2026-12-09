@@ -413,7 +413,7 @@ CAMLprim value vuna_pty_spawn(value vslave, value vargv)
   posix_spawn_file_actions_addclose(&fa, slave);
   posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
   pid_t pid = -1;
-  int rc = posix_spawnp(&pid, argv[0], &fa, &attr, environ, argv);
+  int rc = posix_spawnp(&pid, argv[0], &fa, &attr, argv, environ);
   posix_spawn_file_actions_destroy(&fa);
   posix_spawnattr_destroy(&attr);
   for (mlsize_t i = 0; i < argc; i++) free(argv[i]);

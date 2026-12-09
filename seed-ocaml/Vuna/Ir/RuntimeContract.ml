@@ -39,12 +39,12 @@ let v_irRtWasmSeqThreadSyms = ((B_dData_dList.v_map (fun _heta0 -> (Vuna_dIr_dSy
 let v_irRtWasmSeqThreadNames = ((B_dData_dList.v_map Vuna_dIr_dSym.v_irRtSymText) v_irRtWasmSeqThreadSyms)
 
 # 88 "Vuna/Ir/RuntimeContract.vuna"
-let v_irRtBridgedNames = (Core.C_List__x58__x58_ ("strUnpack", (Core.C_List__x58__x58_ ("strPack", (Core.C_List__x58__x58_ ("strConcatMany", (Core.C_List__x58__x58_ ("strSubstTemplate", (Core.C_List__x58__x58_ ("arrayFromList", (Core.C_List__x58__x58_ ("@vuna@prim_marrFromList", (Core.C_List__x58__x58_ ("arrayToList", (Core.C_List__x58__x58_ ("@vuna@prim_eff_getArgs", (Core.C_List__x58__x58_ ("@vuna@host@tryReadDir", (Core.C_List__x58__x58_ ("@vuna@host@tryRunIn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_runIn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_getArgs_process_host", (Core.C_List__x58__x58_ ("@vuna@host@getArgs", (Core.C_List__x58__x58_ ("@vuna@prim_eff_spawn", Core.C_List_Nil))))))))))))))))))))))))))))
+let v_irRtBridgedNames = (Core.C_List__x58__x58_ ("strUnpack", (Core.C_List__x58__x58_ ("strPack", (Core.C_List__x58__x58_ ("strConcatMany", (Core.C_List__x58__x58_ ("strSubstTemplate", (Core.C_List__x58__x58_ ("arrayFromList", (Core.C_List__x58__x58_ ("@vuna@prim_marrFromList", (Core.C_List__x58__x58_ ("arrayToList", (Core.C_List__x58__x58_ ("@vuna@prim_eff_getArgs", (Core.C_List__x58__x58_ ("@vuna@host@tryReadDir", (Core.C_List__x58__x58_ ("@vuna@host@tryRunIn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_runIn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_getArgs_process_host", (Core.C_List__x58__x58_ ("@vuna@host@getArgs", (Core.C_List__x58__x58_ ("@vuna@prim_eff_spawn", (Core.C_List__x58__x58_ ("@vuna@prim_eff_spawnPiped", (Core.C_List__x58__x58_ ("@vuna@prim_eff_spawnPty", Core.C_List_Nil))))))))))))))))))))))))))))))))
 
-# 108 "Vuna/Ir/RuntimeContract.vuna"
+# 110 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtAllTargets = (Core.C_List__x58__x58_ ("ocaml", (Core.C_List__x58__x58_ ("native", (Core.C_List__x58__x58_ ("wasm", Core.C_List_Nil))))))
 
-# 124 "Vuna/Ir/RuntimeContract.vuna"
+# 126 "Vuna/Ir/RuntimeContract.vuna"
 let v_rtSupportTargets = (fun (mc0 : Base_dRuntimeSym.t_RtTargetSupport) -> (match mc0 with
   | Base_dRuntimeSym.C_RtTargetSupport_RtSupportOcamlOnly -> (Core.C_List__x58__x58_ ("ocaml", Core.C_List_Nil))
   | Base_dRuntimeSym.C_RtTargetSupport_RtSupportOcamlWasm -> (Core.C_List__x58__x58_ ("ocaml", (Core.C_List__x58__x58_ ("wasm", Core.C_List_Nil))))
@@ -53,7 +53,7 @@ let v_rtSupportTargets = (fun (mc0 : Base_dRuntimeSym.t_RtTargetSupport) -> (mat
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 114 "Vuna/Ir/RuntimeContract.vuna"
+# 116 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtTargets = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtSym_RtM (dtb__0) -> (match dtb__0 with
   | Vuna_dIr_dSym.C_IrRtMachineSym_RtIrDSelf -> (Core.C_List__x58__x58_ ("native", Core.C_List_Nil))
@@ -68,13 +68,13 @@ let v_irRtTargets = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 131 "Vuna/Ir/RuntimeContract.vuna"
+# 133 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtSupports = (fun (target : string) (sym : Vuna_dIr_dSym.t_IrRtSym) -> ((B_dData_dList.v_memName target) (v_irRtTargets sym)))
 
-# 135 "Vuna/Ir/RuntimeContract.vuna"
+# 137 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtPreCpsSyms = ((B_dData_dList.v_map (fun _heta0 -> (Vuna_dIr_dSym.C_IrRtSym_RtC (_heta0)))) (Core.C_List__x58__x58_ (Base_dRuntimeSym.C_IrRtContractSym_RtEffectPerformId, (Core.C_List__x58__x58_ (Base_dRuntimeSym.C_IrRtContractSym_RtEffectHandleId, (Core.C_List__x58__x58_ (Base_dRuntimeSym.C_IrRtContractSym_RtEffectSelf, Core.C_List_Nil)))))))
 
-# 138 "Vuna/Ir/RuntimeContract.vuna"
+# 140 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtIsPreCpsSym = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__2) -> (match dtb__2 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtEffectSelf -> true
@@ -85,7 +85,7 @@ let v_irRtIsPreCpsSym = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | _ -> false
 ))
 
-# 148 "Vuna/Ir/RuntimeContract.vuna"
+# 150 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtMayRaise = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__3) -> (match dtb__3 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtTodo -> true
@@ -105,7 +105,7 @@ let v_irRtMayRaise = (fun (mc0 : Vuna_dIr_dSym.t_IrRtSym) -> (match mc0 with
   | _ -> false
 ))
 
-# 176 "Vuna/Ir/RuntimeContract.vuna"
+# 178 "Vuna/Ir/RuntimeContract.vuna"
 let v_nonzeroIntDivisor = (fun (mc0 : Vuna_dIr_dModel.t_Ir Core.t_List) -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__4, dtb__5) -> (match dtb__5 with
   | Core.C_List__x58__x58_ (dtb__6, dtb__7) -> (match dtb__6 with
@@ -120,7 +120,7 @@ let v_nonzeroIntDivisor = (fun (mc0 : Vuna_dIr_dModel.t_Ir Core.t_List) -> (matc
   | _ -> false
 ))
 
-# 165 "Vuna/Ir/RuntimeContract.vuna"
+# 167 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtAppMayRaise = (fun (sym : Vuna_dIr_dSym.t_IrRtSym) (args : Vuna_dIr_dModel.t_Ir Core.t_List) -> (if (Core.v_not (v_irRtMayRaise sym)) then false else (let nd_uscrut2 = sym in (match nd_uscrut2 with
   | Vuna_dIr_dSym.C_IrRtSym_RtC (dtb__9) -> (match dtb__9 with
   | Base_dRuntimeSym.C_IrRtContractSym_RtNatDiv -> (Core.v_not (v_nonzeroIntDivisor args))
@@ -130,30 +130,30 @@ let v_irRtAppMayRaise = (fun (sym : Vuna_dIr_dSym.t_IrRtSym) (args : Vuna_dIr_dM
   | _ -> true
 ))))
 
-# 181 "Vuna/Ir/RuntimeContract.vuna"
+# 183 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtBridgesList = (fun (sym : Vuna_dIr_dSym.t_IrRtSym) -> ((B_dData_dList.v_memName (Vuna_dIr_dSym.v_irRtSymText sym)) v_irRtBridgedNames))
 
-# 185 "Vuna/Ir/RuntimeContract.vuna"
+# 187 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtContract = Vuna_dIr_dSym.v_irRtContractSyms
 
-# 189 "Vuna/Ir/RuntimeContract.vuna"
+# 191 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtNames = ((B_dData_dList.v_map Vuna_dIr_dSym.v_irRtSymText) Vuna_dIr_dSym.v_irRtContractSyms)
 
-# 193 "Vuna/Ir/RuntimeContract.vuna"
+# 195 "Vuna/Ir/RuntimeContract.vuna"
 let v_irRtIsKnown = (fun (name : string) -> (match (Vuna_dIr_dSym.v_irRtSymOfText name) with
   | B_dData_dMaybe.C_Maybe_Just (dtb__10) -> (Vuna_dIr_dSym.v_irRtIsContractSym dtb__10)
   | B_dData_dMaybe.C_Maybe_Nothing -> false
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 206 "Vuna/Ir/RuntimeContract.vuna"
+# 208 "Vuna/Ir/RuntimeContract.vuna"
 let rec v_irListLength = (fun mc0 -> (match mc0 with
   | Core.C_List__x58__x58_ (dtb__11, dtb__12) -> (1 + (v_irListLength dtb__12))
   | Core.C_List_Nil -> 0
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 211 "Vuna/Ir/RuntimeContract.vuna"
+# 213 "Vuna/Ir/RuntimeContract.vuna"
 let rec v_irSymbolsOf = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrEffThunk (dtb__13, dtb__14, dtb__15, dtb__16, dtb__17) -> (v_irSymbolsOf dtb__17)
   | Vuna_dIr_dModel.C_Ir_IrConcatMany (dtb__18) -> ((B_dData_dList.v_concatMap v_irSymbolsOf) dtb__18)
@@ -178,30 +178,30 @@ let rec v_irSymbolsOf = (fun (mc0 : Vuna_dIr_dModel.t_Ir) -> (match mc0 with
   | Vuna_dIr_dModel.C_Ir_IrVar (dtb__64) -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
-# 239 "Vuna/Ir/RuntimeContract.vuna"
+# 241 "Vuna/Ir/RuntimeContract.vuna"
 and v_irSymbolsOfField = (fun (p : (string, Vuna_dIr_dModel.t_Ir) B_dData_dTuple.t_Tuple2) -> (v_irSymbolsOf (B_dData_dTuple_dOps.v_secondOf p)))
-# 242 "Vuna/Ir/RuntimeContract.vuna"
+# 244 "Vuna/Ir/RuntimeContract.vuna"
 and v_irSymbolsOfAlt = (fun (alt : Vuna_dIr_dModel.t_IrAlt) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irAltBodyOf alt)))
-# 245 "Vuna/Ir/RuntimeContract.vuna"
+# 247 "Vuna/Ir/RuntimeContract.vuna"
 and v_irSymbolsOfAltMaybe = (fun (mc0 : Vuna_dIr_dModel.t_IrAlt B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__65) -> (v_irSymbolsOfAlt dtb__65)
   | B_dData_dMaybe.C_Maybe_Nothing -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 249 "Vuna/Ir/RuntimeContract.vuna"
+# 251 "Vuna/Ir/RuntimeContract.vuna"
 let v_irSymbolsOfDef = (fun (d : Vuna_dIr_dModel.t_IrDef) -> (match (Vuna_dIr_dModel.v_irDefBody d) with
   | B_dData_dMaybe.C_Maybe_Nothing -> Core.C_List_Nil
   | B_dData_dMaybe.C_Maybe_Just (dtb__66) -> (v_irSymbolsOf dtb__66)
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 262 "Vuna/Ir/RuntimeContract.vuna"
+# 264 "Vuna/Ir/RuntimeContract.vuna"
 let v_irSymbolsOfEntry = (fun (mc0 : Vuna_dIr_dModel.t_IrEntry B_dData_dMaybe.t_Maybe) -> (match mc0 with
   | B_dData_dMaybe.C_Maybe_Just (dtb__67) -> (v_irSymbolsOf (Vuna_dIr_dModel.v_irEntryShowOf dtb__67))
   | B_dData_dMaybe.C_Maybe_Nothing -> Core.C_List_Nil
   | _ -> failwith "DT: impossible branch"
 ))
 
-# 256 "Vuna/Ir/RuntimeContract.vuna"
+# 258 "Vuna/Ir/RuntimeContract.vuna"
 let v_irSymbolsOfUnit = (fun (u : Vuna_dIr_dModel.t_IrUnit) -> ((B_dData_dList.v_append ((B_dData_dList.v_concatMap v_irSymbolsOfDef) ((B_dData_dList.v_concatMap Vuna_dIr_dModel.v_irGroupDefs) (u).Vuna_dIr_dModel.f_IrUnit_irUnitGroups))) (v_irSymbolsOfEntry (u).Vuna_dIr_dModel.f_IrUnit_irUnitEntry)))

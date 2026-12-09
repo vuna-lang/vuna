@@ -1275,6 +1275,7 @@ let dtp_arm_children () =
    内部是 `execvp`，与旧路径一样按 PATH 查找（`Sys.executable_name` 可能不带目录）。 *)
 let dtp_spawn_prog (prog : string) (argv : string array) : int =
   dtp_arm_children ();
+  dtp_hostReset ();
   let pid = Unix.create_process prog argv Unix.stdin Unix.stdout Unix.stderr in
   dtp_child_add pid;
   if !dtp_terminating then (try Unix.kill pid Sys.sigkill with _ -> ());
@@ -1332,6 +1333,7 @@ let dtp_spawn (args : string list) : int =
   let prog = Sys.executable_name in
   dtp_spawn_prog prog (Array.of_list (prog :: args))
 let dtp_wait (pid : int) : int =
+  dtp_hostReset ();
   let rec go () =
     match Unix.waitpid [] pid with
     | (_, Unix.WEXITED c) -> c
@@ -1486,6 +1488,7 @@ let dtp_childRead pid (maxBytes : int) (timeoutUs : int) : string =
         | exception Unix.Unix_error (Unix.EINTR, _, _) -> ""
         | exception e -> dtp_hostMark (dtp_hostCode e) e; ""
 let dtp_childClose pid : int =
+  dtp_hostReset ();
   match dtp_session_find pid with
   | None -> 0
   | Some sess -> dtp_session_close sess; 0
