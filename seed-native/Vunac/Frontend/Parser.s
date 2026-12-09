@@ -2633,7 +2633,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_emptyDeclBlock:
   mov qword ptr [rbp-40], rax
   mov rdi, [rbp-32]
   mov rsi, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9226
+  call vuna_Base_x46_Container_x46_HashMap_x46_fromList_x36_s9274
   mov qword ptr [rbp-48], rax
   mov rax, 0
   mov qword ptr [rbp-56], rax
@@ -3424,7 +3424,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_reopenDiag:
   mov rdi, [rbp-40]
   mov rsi, [rbp-48]
   mov rdx, rax
-  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9237
+  call vuna_Base_x46_Container_x46_HashMap_x46_lookup_x36_s9285
   mov qword ptr [rbp-72], rax
   mov rdx, rax
   mov rax, [rdx]
@@ -54985,6 +54985,184 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceCore:
   mov rsp, rbp
   pop rbp
   ret
+.globl vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceDetailed
+vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceDetailed:
+  push rbp
+  mov rbp, rsp
+  sub rsp, 416
+  mov qword ptr [rbp-8], 0
+  mov qword ptr [rbp-16], rdi
+  mov qword ptr [rbp-24], rsi
+  .L2157:
+  call rt_alloc16
+  mov qword ptr [rbp-32], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 2
+  mov qword ptr [rbp-40], rdx
+  mov rax, [rbp-16]
+  mov qword ptr [rbp-48], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-56], rax
+  mov rdi, [rbp-40]
+  mov rsi, [rbp-48]
+  mov rdx, rax
+  call vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceCore
+  mov qword ptr [rbp-64], rax
+  mov rdx, rax
+  mov rax, [rdx]
+  mov qword ptr [rbp-72], rax
+  cmp qword ptr [rbp-72], 1
+  jne .L2158
+  mov rdx, [rbp-64]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-88], rax
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-96], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 1
+  mov rax, [rbp-88]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L2159
+  .L2158:
+  cmp qword ptr [rbp-72], 0
+  jne .L2160
+  .L2158x:
+  mov rdx, [rbp-64]
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-104], rax
+  mov qword ptr [rbp-112], rax
+  mov rdx, rax
+  mov rax, [rdx+24]
+  mov qword ptr [rbp-120], rax
+  mov rdi, rax
+  call vuna_Vunac_x46_Frontend_x46_Parser_x46_State_x46_eventsOf
+  mov qword ptr [rbp-128], rax
+  mov rax, [rbp-24]
+  mov qword ptr [rbp-136], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-144], rax
+  mov rdx, rax
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-152], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-160], rax
+  mov rdx, rax
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-168], rax
+  mov rdi, [rbp-136]
+  mov rsi, [rbp-152]
+  mov rdx, rax
+  call vuna_Vunac_x46_Frontend_x46_Cst_x46_lexTokensOf
+  mov qword ptr [rbp-176], rax
+  mov qword ptr [rbp-184], rax
+  mov rax, [rbp-128]
+  mov qword ptr [rbp-192], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-200], rax
+  mov rdx, rax
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-208], rax
+  mov rax, [rbp-128]
+  mov qword ptr [rbp-216], rax
+  mov rdi, [rbp-208]
+  mov rsi, rax
+  call vuna_Vunac_x46_Frontend_x46_Cst_x46_parenEntriesOf
+  mov qword ptr [rbp-224], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-232], rax
+  mov rdx, rax
+  mov rax, [rdx+24]
+  mov qword ptr [rbp-240], rax
+  mov rdx, rax
+  mov rax, [rdx+88]
+  mov qword ptr [rbp-248], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-256], rax
+  mov rdx, rax
+  mov rax, [rdx+24]
+  mov qword ptr [rbp-264], rax
+  mov rdx, rax
+  mov rax, [rdx+96]
+  mov qword ptr [rbp-272], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-280], rax
+  mov rdx, rax
+  mov rax, [rdx+24]
+  mov qword ptr [rbp-288], rax
+  mov rdx, rax
+  mov rax, [rdx+104]
+  mov qword ptr [rbp-296], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-304], rax
+  mov rdx, rax
+  mov rax, [rdx+24]
+  mov qword ptr [rbp-312], rax
+  mov rdx, rax
+  mov rax, [rdx+112]
+  mov qword ptr [rbp-320], rax
+  sub rsp, 8
+  push rax
+  mov rdi, [rbp-184]
+  mov rsi, [rbp-192]
+  mov rdx, [rbp-224]
+  mov rcx, [rbp-248]
+  mov r8, [rbp-272]
+  mov r9, [rbp-296]
+  call vuna_Vunac_x46_Frontend_x46_Cst_x46_nestToTreeWithSurface
+  add rsp, 16
+  mov qword ptr [rbp-328], rax
+  mov rdi, rax
+  call vuna_Vunac_x46_Frontend_x46_AstView_x46_ofTree
+  mov qword ptr [rbp-336], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-344], rax
+  mov rdx, rax
+  mov rax, [rdx+8]
+  mov qword ptr [rbp-352], rax
+  mov rax, [rbp-104]
+  mov qword ptr [rbp-360], rax
+  mov rdx, rax
+  mov rax, [rdx+16]
+  mov qword ptr [rbp-368], rax
+  mov rax, [rbp-328]
+  mov qword ptr [rbp-376], rax
+  mov rax, [rbp-176]
+  mov qword ptr [rbp-384], rax
+  mov rdi, 40
+  call rt_alloc_fast
+  mov qword ptr [rax+40], 0
+  mov qword ptr [rax+48], 0
+  mov qword ptr [rbp-392], rax
+  mov rax, [rbp-336]
+  mov rdx, [rbp-392]
+  mov qword ptr [rdx], rax
+  mov rax, [rbp-352]
+  mov qword ptr [rdx+8], rax
+  mov rax, [rbp-368]
+  mov qword ptr [rdx+16], rax
+  mov rax, [rbp-376]
+  mov qword ptr [rdx+24], rax
+  mov rax, [rbp-384]
+  mov qword ptr [rdx+32], rax
+  mov qword ptr [rbp-400], rdx
+  call rt_alloc32
+  mov qword ptr [rax+16], 0
+  mov qword ptr [rbp-408], rax
+  mov rdx, rax
+  mov qword ptr [rdx], 0
+  mov rax, [rbp-400]
+  mov qword ptr [rdx+8], rax
+  mov rax, rdx
+  jmp .L2161
+  .L2160:
+  call rt_trap_impossible
+  .L2161:
+  .L2159:
+  mov rsp, rbp
+  pop rbp
+  ret
 .globl vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceWithComments
 vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceWithComments:
   push rbp
@@ -54993,7 +55171,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceWithComments:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L2157:
+  .L2162:
   lea rax, [rip + rt_zero_ctor]
   mov qword ptr [rbp-32], rax
   mov rax, [rbp-16]
@@ -55009,7 +55187,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceWithComments:
   mov rax, [rdx]
   mov qword ptr [rbp-64], rax
   cmp qword ptr [rbp-64], 1
-  jne .L2158
+  jne .L2163
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-80], rax
@@ -55021,11 +55199,11 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceWithComments:
   mov rax, [rbp-80]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L2159
-  .L2158:
+  jmp .L2164
+  .L2163:
   cmp qword ptr [rbp-64], 0
-  jne .L2160
-  .L2158x:
+  jne .L2165
+  .L2163x:
   mov rdx, [rbp-56]
   mov rax, [rdx+8]
   mov qword ptr [rbp-96], rax
@@ -55055,11 +55233,11 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceWithComments:
   mov rax, [rbp-144]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L2161
-  .L2160:
+  jmp .L2166
+  .L2165:
   call rt_trap_impossible
-  .L2161:
-  .L2159:
+  .L2166:
+  .L2164:
   mov rsp, rbp
   pop rbp
   ret
@@ -55071,7 +55249,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSource:
   mov qword ptr [rbp-8], 0
   mov qword ptr [rbp-16], rdi
   mov qword ptr [rbp-24], rsi
-  .L2162:
+  .L2167:
   mov rdi, [rbp-16]
   mov rsi, [rbp-24]
   call vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceWithComments
@@ -55080,7 +55258,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSource:
   mov rax, [rdx]
   mov qword ptr [rbp-48], rax
   cmp qword ptr [rbp-48], 0
-  jne .L2163
+  jne .L2168
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-64], rax
@@ -55098,11 +55276,11 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSource:
   mov rax, [rbp-88]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L2164
-  .L2163:
+  jmp .L2169
+  .L2168:
   cmp qword ptr [rbp-48], 1
-  jne .L2165
-  .L2163x:
+  jne .L2170
+  .L2168x:
   mov rdx, [rbp-40]
   mov rax, [rdx+8]
   mov qword ptr [rbp-112], rax
@@ -55114,16 +55292,16 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSource:
   mov rax, [rbp-112]
   mov qword ptr [rdx+8], rax
   mov rax, rdx
-  jmp .L2166
-  .L2165:
+  jmp .L2171
+  .L2170:
   call rt_trap_impossible
-  .L2166:
-  .L2164:
+  .L2171:
+  .L2169:
   mov rsp, rbp
   pop rbp
   ret
-.globl vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens_lam2168
-vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens_lam2168:
+.globl vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens_lam2173
+vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens_lam2173:
   push rbp
   mov rbp, rsp
   sub rsp, 224
@@ -55228,7 +55406,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens:
   mov qword ptr [rbp-24], rsi
   mov qword ptr [rbp-32], rdx
   mov qword ptr [rbp-40], rcx
-  .L2167:
+  .L2172:
   mov rax, [rbp-16]
   mov qword ptr [rbp-48], rax
   mov rax, [rbp-24]
@@ -55260,7 +55438,7 @@ vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens:
   mov qword ptr [rbp-120], rax
   call rt_alloc32
   mov qword ptr [rbp-128], rax
-  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens_lam2168]
+  lea rax, [rip + vuna_Vunac_x46_Frontend_x46_Parser_x46_parseSourceRecoveringTokens_lam2173]
   mov rdx, [rbp-128]
   mov qword ptr [rdx], rax
   mov qword ptr [rdx+8], 1

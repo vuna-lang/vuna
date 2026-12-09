@@ -1701,4 +1701,9 @@ vuna_Base_x46_Data_x46_String_x46_trim:
   mov rsp, rbp
   pop rbp
   jmp vuna_Base_x46_Data_x46_String_x46_trimLeftGo
+.globl vuna_gv_Base_x46_Data_x46_String_x46_split
+vuna_gv_Base_x46_Data_x46_String_x46_split:
+  mov rdi, rsi
+  mov rsi, rdx
+  jmp vuna_Base_x46_Data_x46_String_x46_split
 .section .note.GNU-stack,"",@progbits
